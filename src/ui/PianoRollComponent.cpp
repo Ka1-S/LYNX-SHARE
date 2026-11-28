@@ -6105,6 +6105,11 @@ bool PianoRollComponent::runAction (const std::string& id)
         repaint();
         return true;
     }
+    if (id == "pianoRoll.selectAll" || id == "pianoRoll.copy" || id == "pianoRoll.cut" || id == "pianoRoll.paste" || id == "pianoRoll.duplicate"
+        || id == "pianoRoll.portamento" || id == "pianoRoll.deselect" || id == "pianoRoll.muteNotes" || id == "pianoRoll.unmuteNotes"
+        || id == "pianoRoll.transposeUp" || id == "pianoRoll.transposeDown" || id == "pianoRoll.octaveUp" || id == "pianoRoll.octaveDown"
+        || id == "pianoRoll.shiftLeft" || id == "pianoRoll.shiftRight")
+        return editKeyAction (id); // (issue #327, round 190sj)
     if (is ("pianoRoll.arpeggiate")) openNoteTool (NoteTool::arpeggiate);
     else if (is ("pianoRoll.strum")) openNoteTool (NoteTool::strum);
     else if (is ("pianoRoll.flip")) openNoteTool (NoteTool::flip);
@@ -6864,41 +6869,6 @@ bool PianoRollComponent::handleKey (const juce::KeyPress& key)
         return true;
     }
 
-    if (cmd && letter == 'A')
-    {
-        selectAll();
-        return true;
-    }
-
-    if (cmd && ! shift && ! alt && letter == 'C') // (Ctrl+Shift+C: pattern.clone; round 190rw: Ctrl+Alt+C is the global Consolidate)
-    {
-        copySelection();
-        return true;
-    }
-
-    if (cmd && letter == 'X')
-    {
-        // round 190rw (Q1): with nothing selected FL 2026 cuts all of the channel's notes (checked live); LYNX copied them
-        // all and deleted none
-        const auto doomed = selectionOrAll();
-        copySelection();
-        setSelection (doomed);
-        deleteSelection();
-        return true;
-    }
-
-    if (cmd && ! shift && letter == 'V') // (Ctrl+Shift+V: pianoRoll.pasteMidiClipboard)
-    {
-        paste();
-        return true;
-    }
-
-    if (cmd && letter == 'B')
-    {
-        duplicateSelection();
-        return true;
-    }
-
     // quick note operations: one undo step each, on the selection (or all notes). The quantize ones are key map
     // actions (pianoRoll.quickQuantize / quantizeStarts / quantizeHalf) so they can be reassigned.
     if (cmd && ! shift && ! alt && letter == 'U') // (round 190rw: Ctrl+Shift+U is the key map's pianoRoll.liveQuantizeSettings)
@@ -6932,11 +6902,44 @@ bool PianoRollComponent::handleKey (const juce::KeyPress& key)
         return true;
     }
 
-    // FL's editor keys (ShortcutsModule EEMuteAction / EEUnmuteAction / EEDeselAction, round 167j): Alt+M mutes,
-    // Shift+Alt+M unmutes, Ctrl+D deselects. (Ctrl+M stays FL's metronome.)
-    if (alt && ! cmd && letter == 'M')
+    // (the tools and the other single letters are key map actions now: runKeyAction, issue #12; issue #327, round 190sj:
+    // Ctrl+A / C / X / V / B / P / D, Alt+M, Shift+Alt+M and the arrows too, editKeyAction)
+    return false;
+}
+
+// Issue #327 (round 190sj): the F1 sheet's editing keys, key-map actions now (Manage shortcuts lists them, a remap reaches
+// them); before, handleKey caught the keys themselves. False when there is nothing to do (the arrows without a selection),
+// so the key goes on as before.
+bool PianoRollComponent::editKeyAction (const std::string& id)
+{
+    const juce::ScopeGuard followEdit { [this, before = engine.getPublishCount()] {
+        EditorGlobals::get().pauseFollowIfEdited (EditorGlobals::FollowView::pianoRoll, before, engine.getPublishCount());
+    } };
+    auto is = [&id] (const char* name) { return id == name; };
+    if (is ("pianoRoll.selectAll")) selectAll();
+    else if (is ("pianoRoll.copy")) copySelection();
+    else if (is ("pianoRoll.cut"))
     {
-        auto mute = ! shift;
+        // round 190rw (Q1): with nothing selected FL 2026 cuts all of the channel's notes (checked live); LYNX copied them
+        // all and deleted none
+        const auto doomed = selectionOrAll();
+        copySelection();
+        setSelection (doomed);
+        deleteSelection();
+    }
+    else if (is ("pianoRoll.paste")) paste();
+    else if (is ("pianoRoll.duplicate")) duplicateSelection();
+    else if (is ("pianoRoll.portamento")) togglePorta();
+    else if (is ("pianoRoll.deselect"))
+    {
+        setSelection ({});
+        setTimeSelection (-1, -1);
+        rulerMark = -1;
+    }
+    else if (is ("pianoRoll.muteNotes") || is ("pianoRoll.unmuteNotes"))
+    {
+        // FL's editor keys (ShortcutsModule EEMuteAction / EEUnmuteAction, round 167j): Alt+M mutes, Shift+Alt+M unmutes
+        auto mute = is ("pianoRoll.muteNotes");
         // issue #249 (round 190oq, LYNX extra, off = FL): Alt+M on notes that are all muted unmutes them
         if (mute && mutekeys::toggles())
         {
@@ -6947,43 +6950,18 @@ bool PianoRollComponent::handleKey (const juce::KeyPress& key)
             });
         }
         setNotesMuted (mute);
-        return true;
     }
-
-    if (cmd && ! alt && ! shift && letter == 'D')
+    else
     {
-        setSelection ({});
-        setTimeSelection (-1, -1);
-        rulerMark = -1;
-        return true;
+        // FL's editor arrow keys (EEShiftU/D, EEShiftU12/D12, EEShiftL/R): a semitone, an octave, one grid step
+        const auto keys = is ("pianoRoll.transposeUp") ? 1 : is ("pianoRoll.transposeDown") ? -1
+                        : is ("pianoRoll.octaveUp") ? 12 : is ("pianoRoll.octaveDown") ? -12 : 0;
+        const auto steps = is ("pianoRoll.shiftRight") ? 1 : is ("pianoRoll.shiftLeft") ? -1 : 0;
+        if ((keys == 0 && steps == 0) || selection.empty())
+            return false;
+        nudge (steps * gridTicks(), keys);
     }
-
-    if (cmd && letter == 'P')
-    {
-        togglePorta();
-        return true;
-    }
-
-    // FL's editor arrow keys (noteedit::arrowMove): Shift+Up/Down a semitone, Ctrl+Up/Down an octave,
-    // Shift+Left/Right one grid step
-    if (! selection.empty())
-    {
-        using noteedit::Arrow;
-        const auto arrow = code == juce::KeyPress::upKey ? std::optional<Arrow> (Arrow::up)
-                         : code == juce::KeyPress::downKey ? std::optional<Arrow> (Arrow::down)
-                         : code == juce::KeyPress::leftKey ? std::optional<Arrow> (Arrow::left)
-                         : code == juce::KeyPress::rightKey ? std::optional<Arrow> (Arrow::right)
-                         : std::nullopt;
-        if (arrow)
-            if (const auto move = noteedit::arrowMove (*arrow, cmd, shift, alt); move.handled)
-            {
-                nudge (move.gridSteps * grid, move.keys);
-                return true;
-            }
-    }
-
-    // (the tools and the other single letters are key map actions now: runKeyAction, issue #12)
-    return false;
+    return true;
 }
 
 bool PianoRollComponent::runKeyAction (const std::string& id)
