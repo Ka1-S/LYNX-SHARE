@@ -8,7 +8,7 @@
 <meta property="og:title" content="Undo and history · LYNX SHARE">
 <meta property="og:description" content="Step back through your edits, and find the backups LYNX SHARE keeps.">
 <meta property="og:site_name" content="LYNX SHARE">
-<meta property="og:image" content="https://lynx-share.com/assets/img/hero.webp?v=0.1.31">
+<meta property="og:image" content="https://lynx-share.com/assets/img/hero.webp?v=0.1.32">
 <meta property="og:url" content="https://lynx-share.com/wiki/undo-history/">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
@@ -59,7 +59,7 @@ lang=pick(q)||pick(saved);
 if(!lang){var nl=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];for(var i=0;i<nl.length&&!lang;i++)lang=pick(nl[i]);}
 lang=lang||"en";
 if(q&&pick(q))try{localStorage.setItem("lynx-lang",lang);}catch(e){}
-window.LYNX_LANG=lang;window.LYNX_V="00028658";
+window.LYNX_LANG=lang;window.LYNX_V="3d937a49";
 var F={"ja":"JP","ko":"KR","zh-Hans":"SC","zh-Hant":"TC"};
 (window.LYNX_FONT=function(l){if(!F[l]||document.getElementById("cjk-"+l))return;var k=document.createElement("link");k.id="cjk-"+l;k.rel="stylesheet";
   k.href="https://fonts.googleapis.com/css2?family=Noto+Sans+"+F[l]+":wght@400;500;700&display=swap";document.head.appendChild(k);})(lang);
@@ -77,7 +77,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=00028658">
+<link rel="stylesheet" href="/assets/site.css?v=3d937a49">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -109,9 +109,9 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <div class="tablewrap"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>File › Revert to last backup...</code></td><td>Replaces the open project with its newest backup, after asking. The project file itself only changes when you save</td></tr><tr><td><code>File › Open autosave folder</code></td><td>Shows the backups in the file manager</td></tr><tr><td><code>File › Save new version</code> (<code>Ctrl+Alt+S</code>; <code>Ctrl+N</code> in the Pattern layout)</td><td>Saves as <code>Song_2</code>, <code>Song_3</code> and so on, next to the current file</td></tr></tbody></table></div>
 <p>The <code>Backup</code> section of <code>Options › General settings...</code> has these settings:</p>
 <div class="tablewrap"><table><thead><tr><th>Setting</th><th>What it does</th></tr></thead><tbody><tr><td><code>Save a backup copy</code></td><td><code>Never</code>, or an interval in minutes</td></tr><tr><td><code>Backups kept per project</code></td><td>1, 3, 5, 10, 20 or 50</td></tr><tr><td><code>Wait with backups while the song plays or a MIDI keyboard is being played</code></td><td>Holds a backup back so it does not interrupt you</td></tr><tr><td><code>Longest wait between backups</code></td><td>5 to 60 minutes. A backup is made after this time even while you play</td></tr></tbody></table></div>
-<p>If the last session ended unexpectedly, the next start offers to open the newest backup that session saved.</p>
+<p>If the last session ended unexpectedly, the next start offers to open the newest backup that session saved. <code>Open backup without third-party plugins</code> opens it with those plugins switched off and their settings kept. It is the default button when a plugin's window was open as the session ended.</p>
 <h2 id="good-to-know">Good to know</h2>
-<ul><li>The history is not saved with the project. Opening a project or starting a new one empties it.</li><li>When the history is full, the oldest steps are dropped.</li><li>In a live online session, undo and redo only bring back your own edits, never other people's.</li><li>With <code>Save a backup copy</code> on <code>Never</code>, the copies made when you save over a file are still kept.</li><li>The settings folder is <code>%APPDATA%\LYNX</code> on Windows, <code>~/Library/Application Support/LYNX</code> on macOS and <code>~/.config/LYNX</code> on Linux.</li></ul>
+<ul><li>The history is not saved with the project. Opening a project or starting a new one empties it.</li><li>When the history is full, or its steps hold more than 1 GB of memory, the oldest steps are dropped.</li><li>In a live online session, undo and redo only bring back your own edits, never other people's.</li><li>With <code>Save a backup copy</code> on <code>Never</code>, the copies made when you save over a file are still kept.</li><li>The settings folder is <code>%APPDATA%\LYNX</code> on Windows, <code>~/Library/Application Support/LYNX</code> on macOS and <code>~/.config/LYNX</code> on Linux.</li></ul>
 <h2 id="related">Related</h2>
 <ul><li><a href="/wiki/shortcuts/">Shortcuts</a></li><li><a href="/wiki/settings/">Settings</a></li><li><a href="/wiki/file-formats/">File formats</a></li><li><a href="/wiki/troubleshooting/">Troubleshooting</a></li><li><a href="/why/#crash">What only LYNX SHARE does: crash safety</a></li></ul></div></div><nav class="wpn"><a href="/wiki/midi-controllers/"><span data-i18n="wiki.prev">Previous</span><b data-i18n="wk.midi-controllers.t">MIDI controllers</b></a><a href="/wiki/online-sessions/" style="text-align:right"><span data-i18n="wiki.next">Next</span><b data-i18n="wk.online-sessions.t">Online sessions</b></a></nav></article></div>
 </main>
@@ -123,8 +123,8 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
   <p class="legal" data-i18n="legal">LYNX SHARE is an independent project, not affiliated with or endorsed by Image-Line, Ableton or BandLab. FL Studio and FL Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG; BandLab is a trademark of BandLab Technologies.</p>
 </div></footer>
 <script>window.LYNX_EN={"dl.yours":"Your system","aria.step":"{0}, step {1}","ws.none":"Nothing found","ws.ph":"Search the wiki"};</script>
-<script src="/assets/site.js?v=00028658" defer></script>
-<script src="/assets/wiki.js?v=00028658" defer></script>
-<script src="/assets/motion.js?v=00028658" defer></script>
+<script src="/assets/site.js?v=3d937a49" defer></script>
+<script src="/assets/wiki.js?v=3d937a49" defer></script>
+<script src="/assets/motion.js?v=3d937a49" defer></script>
 </body>
 </html>
