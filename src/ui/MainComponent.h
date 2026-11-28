@@ -106,6 +106,8 @@ public:
     void showSetupWizard(); // first run, or Options > Setup wizard (an overlay over this component)
     void closeSetupWizardForSnapshot() { setupOverlay.reset(); }
     void refreshTweakReadoutForSnapshot() { refreshTweakReadout(); resized(); }
+    // round 190sk (--selftest "menuwindows190sk"): a menu of the menu bar as clicking its name builds it
+    juce::PopupMenu menuForCheck (int index, const juce::String& name) { return getMenuForIndex (index, name); }
 
     // Asks "save changes?" if there are any; `then` runs unless the user cancels.
     void confirmDiscard (std::function<void()> then);
