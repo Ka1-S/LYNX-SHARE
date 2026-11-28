@@ -298,6 +298,13 @@
             void press (int code, int mods, juce::juce_wchar character = 0)
             {
                 const juce::ModifierKeys m (mods);
+                juce::String arrived;
+                lynx::MainComponent::keySeenForCheck = [&arrived] (const juce::KeyPress& k) { arrived << k.getTextDescription() << " "; };
+                const juce::ScopeGuard report { [&] {
+                    lynx::MainComponent::keySeenForCheck = nullptr;
+                    line ("    pressed " + juce::KeyPress (code, m, character).getTextDescription() + ", the main window got: "
+                          + (arrived.isEmpty() ? juce::String ("nothing") : arrived));
+                } };
                #if JUCE_WINDOWS
                 int vk = code;
                 if (code == juce::KeyPress::upKey) vk = 0x26; // (VK_UP)
@@ -391,6 +398,10 @@
                             if (notes.size() > 3)
                                 notes.resize (3);
                         });
+                        // the control: a plain Space, as --simplekeytest presses it (playback starts)
+                        press (juce::KeyPress::spaceKey, 0, ' ');
+                        check ("control: Space plays", engine->getTransport().playing.load());
+                        engine->stop();
                         transposeCase ("after a click in the Piano roll");
                         break;
                     case 4:
