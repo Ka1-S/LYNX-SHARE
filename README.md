@@ -374,7 +374,7 @@ for guests who don't have the host's plugins. The host can let a guest only list
   one that crashes goes silent instead of taking your project down. A performance monitor shows what each plugin costs.
 - **The plugin pack:** 39 of LYNX SHARE's own effects and instruments, from Facet EQ to LYNX Model, also work in other
   DAWs: every one in a single CLAP, a short list also as VST3 and, on Linux, LV2. It is an optional `LYNX-Plugins` download for Windows,
-  macOS and Linux (on Windows take the `.7z`, about 20 MB; the `.zip` has the same files); see
+  macOS and Linux (on Windows take the `.7z`, about 19 MB; the `.zip`, about 190 MB, has the same files); see
   [`docs/PLUGINS-PACK.md`](docs/PLUGINS-PACK.md).
 
 ### Performance
