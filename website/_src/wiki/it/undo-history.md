@@ -1,5 +1,5 @@
 ---
-source: e2ff3c3bd4
+source: 464d564d1a
 ---
 ![La finestra Cronologia annullamenti: sei passi da Start a Add notes, con Mute: Kick come passo corrente](/assets/img/wiki/history.webp)
 
@@ -65,12 +65,12 @@ La sezione `Backup` di `Opzioni › Impostazioni generali...` ha queste impostaz
 | `Attendi per i backup mentre il brano suona o si suona una tastiera MIDI` | Trattiene un backup per non interromperti |
 | `Attesa massima tra i backup` | Da 5 a 60 minuti. Un backup viene fatto dopo questo tempo anche mentre suoni |
 
-Se l'ultima sessione è finita in modo inatteso, al successivo avvio viene offerto di aprire il backup più recente salvato da quella sessione.
+Se l'ultima sessione è finita in modo inatteso, al successivo avvio viene offerto di aprire il backup più recente salvato da quella sessione. `Apri il backup senza plugin di terze parti` lo apre con quei plugin disattivati e le loro impostazioni conservate. È il pulsante predefinito quando la finestra di un plugin era aperta alla fine della sessione.
 
 ## Da sapere
 
 - La cronologia non viene salvata con il progetto. Aprire un progetto o iniziarne uno nuovo la svuota.
-- Quando la cronologia è piena, i passi più vecchi vengono scartati.
+- Quando la cronologia è piena, o i suoi passi occupano più di 1 GB di memoria, i passi più vecchi vengono scartati.
 - In una sessione online live, annulla e ripeti ripristinano solo le tue modifiche, mai quelle degli altri.
 - Con `Salva una copia di backup` su `Mai`, le copie fatte quando salvi sopra un file vengono comunque conservate.
 - La cartella delle impostazioni è `%APPDATA%\LYNX` su Windows, `~/Library/Application Support/LYNX` su macOS e `~/.config/LYNX` su Linux.

@@ -1,5 +1,5 @@
 ---
-source: a6ed7cbd39
+source: 48e61579fd
 ---
 ![El Mixer](/assets/img/mixer.webp)
 
@@ -49,7 +49,7 @@ El panel de efectos muestra las ranuras del insert seleccionado, diez filas a la
 
 - Arrastra una ranura, o usa la rueda sobre ella, para subirla o bajarla.
 - Haz clic derecho en una ranura para ver sus opciones (reemplazar, mover, eliminar).
-- Mientras el menú de una ranura está abierto, `Del` elimina el plugin de esa ranura.
+- `Eliminar...` en el menú de una ranura, o `Del` mientras el menú está abierto, pregunta antes de eliminar el plugin, como en FL Studio. Con `Recordar mi elección` marcado ya no pregunta, y `Gestionar mensajes` en la configuración general vuelve a activar la pregunta.
 - `Agrupar en rack de efectos de audio` en el menú de la ranura mete el efecto en un rack nuevo, y `Agrupar todo en rack de efectos de audio` lo hace con toda la cadena. `Desagrupar` devuelve a las ranuras los efectos de un rack de una sola cadena.
 - El interruptor de la cabecera del panel activa o desactiva todos los efectos del insert.
 - Puedes arrastrar un efecto desde la base de plugins del [Browser](/wiki/browser/) a un insert o a una ranura de efecto.

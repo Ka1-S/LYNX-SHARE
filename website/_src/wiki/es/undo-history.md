@@ -1,5 +1,5 @@
 ---
-source: e2ff3c3bd4
+source: 464d564d1a
 ---
 ![La ventana del historial de deshacer: seis pasos de Start a Add notes, con Mute: Kick como el actual](/assets/img/wiki/history.webp)
 
@@ -65,12 +65,12 @@ La sección `Copia de seguridad` de `Opciones › Configuración general...` tie
 | `Esperar para hacer copias de seguridad mientras suena la canción o se toca un teclado MIDI` | Retiene una copia para no interrumpirte |
 | `Espera máxima entre copias` | De 5 a 60 minutos. Se hace una copia pasado este tiempo incluso mientras tocas |
 
-Si la última sesión terminó de forma inesperada, el siguiente arranque ofrece abrir la copia más reciente que guardó esa sesión.
+Si la última sesión terminó de forma inesperada, el siguiente arranque ofrece abrir la copia más reciente que guardó esa sesión. `Abrir copia sin plugins de terceros` la abre con esos plugins desactivados y sus ajustes conservados. Es el botón predeterminado cuando la ventana de un plugin estaba abierta al terminar la sesión.
 
 ## Conviene saber
 
 - El historial no se guarda con el proyecto. Al abrir un proyecto o empezar uno nuevo, se vacía.
-- Cuando el historial se llena, se descartan los pasos más antiguos.
+- Cuando el historial se llena, o sus pasos ocupan más de 1 GB de memoria, se descartan los pasos más antiguos.
 - En una sesión online en vivo, deshacer y rehacer solo recuperan tus propias ediciones, nunca las de otras personas.
 - Con `Guardar una copia de seguridad` en `Nunca`, las copias que se hacen al guardar sobre un archivo se siguen conservando.
 - La carpeta de configuración es `%APPDATA%\LYNX` en Windows, `~/Library/Application Support/LYNX` en macOS y `~/.config/LYNX` en Linux.

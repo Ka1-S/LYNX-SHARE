@@ -1,5 +1,5 @@
 ---
-source: a6ed7cbd39
+source: 48e61579fd
 ---
 ![Mixer](/assets/img/mixer.webp)
 
@@ -49,7 +49,7 @@ Panel efektów pokazuje sloty zaznaczonego insertu, po dziesięć wierszy naraz;
 
 - Przeciągnij slot albo użyj kółka nad nim, żeby przesunąć go w górę lub w dół.
 - Kliknij slot prawym przyciskiem, żeby zobaczyć jego opcje (zastąp, przesuń, usuń).
-- Gdy menu slotu jest otwarte, `Del` usuwa plugin w tym slocie.
+- `Usuń...` w menu slotu, albo `Del`, gdy menu jest otwarte, pyta przed usunięciem pluginu, tak jak w FL Studio. Z zaznaczonym `Zapamiętaj wybór` już nie pyta, a `Zarządzaj komunikatami` w ustawieniach ogólnych przywraca pytanie.
 - `Grupuj w rack efektów audio` w menu slotu wkłada efekt do nowego racka, a `Grupuj wszystko w rack efektów audio` robi to dla całego łańcucha. `Rozgrupuj` wkłada efekty racka z jednym łańcuchem z powrotem do slotów.
 - Przełącznik w nagłówku panelu włącza lub wyłącza wszystkie efekty insertu.
 - Efekt z bazy pluginów w [Browserze](/wiki/browser/) możesz przeciągnąć na insert albo slot efektu.

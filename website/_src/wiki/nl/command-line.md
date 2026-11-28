@@ -1,5 +1,5 @@
 ---
-source: ca313fc42b
+source: 4ad450a61a
 ---
 LYNX SHARE draait ook zonder zijn venster te openen. Eén optie rendert een project naar audio, andere zetten het om naar een FL Studio-project of een Ableton Live-set, en een aantal bestaat voor tests. De eigen controles van het project gebruiken dezelfde opties.
 
@@ -40,6 +40,7 @@ Opent een `.lynx`-project zonder zijn plugins van derden te laden, zoals `Bestan
 | `--export-flm <project> <out.flm>` | Schrijft een FL Studio Mobile-project en kopieert de samples naar een map `<name> Samples` ernaast |
 | `--export-als <project> <folder>` | Schrijft een Ableton Live-set naar `<folder>/<name> Project/<name>.als`, voor Live 12 |
 | `--export-als ... --live11` | Schrijft de set voor Live 11 |
+| `--export-dawproject <project> <out.dawproject>` | Schrijft een DAWproject-bestand, zoals `Bestand › Exporteren › DAWproject (.dawproject)...` doet |
 | `--export-bundle <project> <folder>` | Schrijft het pakket van `Bestand › Exporteren › Voor andere apps...` in de map |
 | `--export-bundle ... --zip` | Zipt de map. Die wordt vervangen door `<folder>.zip` |
 | `--export-bundle ... --no-mixdown` | Laat de mixdown uit het pakket weg |
@@ -48,7 +49,7 @@ Opent een `.lynx`-project zonder zijn plugins van derden te laden, zoals `Bestan
 | `--lang <id>` | Gebruikt voor deze keer een andere interfacetaal, bijvoorbeeld `--lang pt-BR` |
 | `--menu-entry on` of `uit` | Alleen Linux AppImage: voegt LYNX SHARE toe aan het toepassingenmenu, of verwijdert het |
 
-`--export`, `--stems` en `--export-flp` nemen een `.lynx`, `.flp` of `.als` als project. `--export-als` neemt ook `.flm`. `--export-bundle` neemt een `.lynx`, `.flp` of `.als`.
+`--export-flp`, `--export-flm` en `--export-dawproject` nemen elk project dat `Bestand › Openen...` opent: `.lynx`, `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx` en trackermodules (`.mod`, `.xm`, `.s3m`, `.it`). `--export-als` neemt hetzelfde, behalve `.dawproject`. `--export` neemt een `.lynx`, `.flp`, `.als` of trackermodule, en `--stems` en `--export-bundle` een `.lynx`, `.flp` of `.als`.
 
 Voorbeelden:
 
@@ -89,7 +90,7 @@ LYNX --devicetest PipeWire "System default" out.txt
 
 ## Goed om te weten
 
-- Resultaten gaan naar bestanden, niet naar de terminal. `--export` schrijft `<out>.txt`, `--export-flp` schrijft `<out.flp>.txt`, `--export-als` schrijft `export-als.txt` in de map, `--export-bundle` schrijft `export-bundle.txt` in de map en `--stems` schrijft `<base.wav>.txt`.
+- Resultaten gaan naar bestanden, niet naar de terminal. `--export` schrijft `<out>.txt`, `--export-flp` schrijft `<out.flp>.txt`, `--export-als` schrijft `export-als.txt` in de map, `--export-bundle` schrijft `export-bundle.txt` in de map, `--export-dawproject` schrijft `<out.dawproject>.txt` en `--stems` schrijft `<base.wav>.txt`.
 - Het programma leest de standaardinvoer. Voeg in een shell-lus `< /dev/null` toe aan elke aanroep.
 - `--snapshot` tekent op 1280x720, tenzij de omgevingsvariabele `LYNX_SNAPSHOT_SIZE` iets anders zegt, bijvoorbeeld `1920x1080`.
 - `--lang` accepteert de id's van de talen in `Opties › Algemene instellingen...`, zoals `en`, `pt-BR`, `de`, `es`, `fr` of `ja`. Een onbekende id wordt genegeerd.

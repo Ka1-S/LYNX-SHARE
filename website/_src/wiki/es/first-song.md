@@ -1,11 +1,11 @@
 ---
-source: 6b79d642bc
+source: 96c7b1f3ff
 ---
 Esta página recorre una vez todo el camino: un patrón de batería, una melodía, un arreglo, una mezcla y un archivo exportado. Cada parte enlaza con la página que cubre su ventana al completo. Si en algún momento no oyes nada, consulta [Configuración de audio](/wiki/audio-setup/).
 
 ## Hacer un patrón de batería
 
-1. Elige `Archivo › Nuevo desde plantilla › Vacío`. El proyecto empieza con cinco canales, Kick, Clap, Hat, Snare y Synth, y sin pasos.
+1. Elige `Archivo › Nuevo`, deja seleccionado `Predeterminado` en la ventana `Nuevo proyecto` y haz clic en `Crear`. El proyecto empieza con cinco canales, Kick, Clap, Hat, Snare y Synth, y sin pasos. (`Archivo › Nuevo desde plantilla › Vacío` es, en cambio, el proyecto vacío de FL Studio: un canal Sampler y nada más.)
 2. Pulsa `F6` si el [Channel Rack](/wiki/channel-rack/) no se ve.
 3. Haz clic en algunos pasos de la fila Kick. Si arrastras, dibujas varios, y el clic derecho borra.
 4. Pulsa `Space`. El transporte está en modo Patrón, así que el patrón suena en bucle. Pulsa `Space` otra vez para detenerlo.

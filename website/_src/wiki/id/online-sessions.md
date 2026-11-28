@@ -1,5 +1,5 @@
 ---
-source: 415534558a
+source: bcc9f238f9
 ---
 Ada dua cara mengerjakan proyek bersama orang lain, dan keduanya ada di `File › Sesi online`. Paket adalah file yang kamu kirim ke teman, yang lalu mengirim sebuah bagian kembali. Tidak butuh jaringan, akun, atau server. Sesi live menghubungkan semua orang lewat internet melalui relay LYNX SHARE, dan setiap perubahan sampai ke semua orang. Hingga 4 orang ikut dalam satu proyek, termasuk kamu.
 
@@ -108,7 +108,8 @@ Sesi live hanya terhubung selama kamu berada di dalamnya. Semuanya lewat relay `
 ## Baik diketahui
 
 - `Hanya bagiannya sendiri` adalah kesopanan antar musisi, bukan perlindungan salin. Paketnya zip biasa.
-- Kedua pihak sebaiknya memakai versi LYNX SHARE yang sama. Ringkasan paket memberi peringatan kalau berbeda.
+- Semua orang dalam sesi harus memakai LYNX SHARE 0.1.32. Tamu dengan 0.1.31.x tetap memakai tempo dan pengaturan proyeknya sendiri, dan host diberi tahu. Ringkasan paket memberi peringatan kalau versinya berbeda.
+- Belum dibagikan dalam sesi langsung: VCA, volume utama, modulator, kisi klip, groove, snapshot mix, dan tampilan Master. Perubahan pada salah satunya tetap di komputermu, dan sebuah petunjuk menyebutkannya saat pertama kali.
 - Tamu yang koneksinya putus tersambung kembali sendiri dan suntingannya tetap ada.
 - Kalau LYNX SHARE milik host tertutup selama sesi, saat dijalankan berikutnya program menawarkan untuk melanjutkannya, dan para tamu tersambung kembali sendiri.
 - Jika LYNX SHARE milik tamu tertutup selama sesi, saat dibuka berikutnya akan ditanya apakah mau masuk kembali. `Masuk lagi` mengembalikanmu sebagai orang yang sama, dengan bagianmu dan semua yang sudah kamu ubah. Ini berlaku selama 12 jam.
