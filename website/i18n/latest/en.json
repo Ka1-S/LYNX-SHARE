@@ -14,5 +14,6 @@
 "u.0.1.32.f2": "<strong>Crashes</strong>: undo while dragging, closing Cakewalk's SI instruments, and more found by crash reports and stress tests; after a crash LYNX saves your work and can open the backup without third-party plugins.",
 "u.0.1.32.f3": "GitHub issues #247, #270, #271, #272, #296, #299, #301, #303, #305, #309, #313, #317, #319, #323, #324 and #325, and the Discord reports on missing SoundFonts, marker skips and track grouping.",
 "u.0.1.32.f4": "<strong>Shortcuts and plugins</strong>: every key of the F1 shortcut sheet is in Manage shortcuts and works while its panel has the keyboard, including the Piano roll's Shift / Ctrl+arrows (#327); u-he plugins (Zebra, Podolski, Tyrell…) no longer crash LYNX on Linux when they are removed after their editor was closed (#329).",
+"u.0.1.32.f5": "<strong>File › Export › DAWproject</strong> and <strong>Save a copy as FL Studio Mobile project</strong> did nothing in 0.1.31.x; they open their file window again.",
 "u.0.1.32.k0": "#199, #223, #253 and #258 could not be reproduced here and wait for the reporters' files. With many instances of a hosted plugin LYNX can use a little more memory than FL Studio (8 Surge XT: 382 vs 355 MB). A profile's very first start still reads FL Studio's plugin database once."
 }
