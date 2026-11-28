@@ -14,5 +14,6 @@
 "u.0.1.32.f2": "<strong>Crash</strong>: undo saat menyeret, menutup instrumen SI Cakewalk, dan lainnya yang ditemukan lewat laporan crash dan uji beban; setelah crash LYNX menyimpan pekerjaanmu dan bisa membuka cadangan tanpa plugin pihak ketiga.",
 "u.0.1.32.f3": "Issue GitHub #247, #270, #271, #272, #296, #299, #301, #303, #305, #309, #313, #317, #319, #323, #324, dan #325, serta laporan Discord tentang SoundFont yang hilang, lompatan marker, dan pengelompokan track.",
 "u.0.1.32.f4": "<strong>Pintasan dan plugin</strong>: setiap tombol di lembar pintasan F1 ada di Kelola pintasan dan berfungsi selama panelnya memegang keyboard, termasuk Shift / Ctrl+panah di Piano roll (#327); plugin u-he (Zebra, Podolski, Tyrell…) tidak lagi membuat LYNX crash di Linux saat dihapus setelah editornya ditutup (#329).",
+"u.0.1.32.f5": "<strong>File › Ekspor › DAWproject</strong> dan <strong>Simpan salinan sebagai proyek FL Studio Mobile (.flm)</strong> tidak melakukan apa-apa di 0.1.31.x; keduanya kembali membuka jendela file-nya.",
 "u.0.1.32.k0": "#199, #223, #253, dan #258 tidak bisa direproduksi di sini dan menunggu file dari para pelapor. Dengan banyak instans plugin yang di-host, LYNX bisa memakai sedikit lebih banyak memori daripada FL Studio (8 Surge XT: 382 vs 355 MB). Start pertama sebuah profil masih membaca database plugin FL Studio satu kali."
 }

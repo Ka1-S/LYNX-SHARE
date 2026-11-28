@@ -165,6 +165,8 @@ GitHub notes)
 - DAWproject export writes a sample other apps can't read as lossless FLAC only when its audio is exactly 16- or 24-bit;
   copying samples for an export is faster and checked as it goes.
 - A looped time selection that runs past the song's end no longer plays the clips at the end again (#324).
+- *File › Export › DAWproject* and *Save a copy as FL Studio Mobile project* did nothing in 0.1.31.x (the file window was
+  closed before it opened); they open their file window again (Discord).
 - Every key of the F1 shortcut sheet is in *Manage shortcuts* and works while its panel has the keyboard, including the Piano
   roll's Shift / Ctrl+arrows (transpose, octave, move) and Ctrl+D; on Windows a docked panel's keys reach it; on macOS the
   sheet names ⌘ / ⌥ (#327).
