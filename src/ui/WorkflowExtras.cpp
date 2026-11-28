@@ -213,6 +213,8 @@ bool readUiOption (const juce::String& key, bool on)
         markerjump::numberKeys = on;
     else if (key == "emptyDoubleClick")
         emptyworkspace::doubleClick = on;
+    else if (key == "alwaysPianoRoll")
+        patternclipopen::enabled() = on;
     else
         return false;
     return true;
@@ -271,7 +273,8 @@ juce::String uiOptionsText()
            + "\nplaylistWideMeters=" + juce::String (widemeter::on ? 1 : 0) + "\ntoolbarMeterValues=" + juce::String (toolbarextras::meterValues ? 1 : 0)
            + "\nsecondaryTime=" + juce::String (toolbarextras::secondaryTime ? 1 : 0)
            + "\nsecondaryTimeUnit=" + juce::String (toolbarextras::unitToInt (toolbarextras::secondaryUnit))
-           + "\nmarkerNumberKeys=" + juce::String (markerjump::numberKeys ? 1 : 0) + "\nemptyDoubleClick=" + juce::String (emptyworkspace::doubleClick ? 1 : 0);
+           + "\nmarkerNumberKeys=" + juce::String (markerjump::numberKeys ? 1 : 0) + "\nemptyDoubleClick=" + juce::String (emptyworkspace::doubleClick ? 1 : 0)
+           + "\nalwaysPianoRoll=" + juce::String (patternclipopen::enabled() ? 1 : 0);
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -359,6 +362,8 @@ std::optional<bool> extraOn (std::string_view id)
         return markerjump::numberKeys;
     if (id == "general.emptyDoubleClick")
         return emptyworkspace::doubleClick;
+    if (id == "playlist.alwaysPianoRoll")
+        return patternclipopen::enabled();
     return std::nullopt;
 }
 
@@ -450,6 +455,8 @@ bool setExtra (std::string_view id, bool on)
         markerjump::numberKeys = on;
     else if (id == "general.emptyDoubleClick") // round 190so (#305)
         emptyworkspace::doubleClick = on;
+    else if (id == "playlist.alwaysPianoRoll")
+        patternclipopen::enabled() = on;
     else
         return false;
     if (onChanged)
