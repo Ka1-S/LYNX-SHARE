@@ -129,7 +129,8 @@ void showFlmExportDialog (AudioEngine& engine, juce::Component* parent, const ju
         auto chooser = std::shared_ptr<juce::FileChooser> (
             ui::makeFileChooser (tr ("Save a copy as FL Studio Mobile project"), suggestedFolder.getChildFile (stem + ".flm"), "*.flm").release());
         ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                           [&engine, safe] (const juce::FileChooser& c) {
+                           // (round 190sk) the callback keeps the chooser alive (it died here before: nothing happened)
+                           [&engine, safe, chooser] (const juce::FileChooser& c) {
                                auto target = c.getResult();
                                if (target == juce::File())
                                    return;

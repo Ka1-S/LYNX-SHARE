@@ -268,7 +268,10 @@ void showDawProjectExport (AudioEngine& engine, juce::Component* parent, const j
     auto chooser = std::shared_ptr<juce::FileChooser> (
         ui::makeFileChooser (tr ("Export DAWproject"), suggestedFolder.getChildFile (stem + ".dawproject"), "*.dawproject").release());
     ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                       [&engine, safe = juce::Component::SafePointer<juce::Component> (parent)] (const juce::FileChooser& c) {
+                       // (round 190sk, Discord norenkae 11-28: "export to DAWproject does nothing") the callback keeps the
+                       // chooser: launchChooser's shared_ptr form relies on that. Without it the chooser died when this
+                       // function returned, its dialog with it, and the export never ran (0.1.31.x).
+                       [&engine, chooser, safe = juce::Component::SafePointer<juce::Component> (parent)] (const juce::FileChooser& c) {
                            auto target = c.getResult();
                            if (target == juce::File())
                                return;
