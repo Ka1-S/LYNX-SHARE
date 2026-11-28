@@ -1,5 +1,5 @@
 ---
-source: a6ed7cbd39
+source: 48e61579fd
 ---
 ![O Mixer](/assets/img/mixer.webp)
 
@@ -49,7 +49,7 @@ O painel de efeitos mostra os slots do insert selecionado, dez linhas por vez; a
 
 - Arraste um slot, ou use a roda sobre ele, para movê-lo para cima ou para baixo.
 - Clique com o botão direito em um slot para ver as opções dele (substituir, mover, apagar).
-- Com o menu de um slot aberto, `Del` exclui o plugin desse slot.
+- `Excluir...` no menu de um slot, ou `Del` com o menu aberto, pergunta antes de excluir o plugin, como no FL Studio. Com `Lembrar minha escolha` marcado, ele deixa de perguntar, e `Gerenciar mensagens` nas configurações gerais traz a pergunta de volta.
 - `Agrupar em rack de efeitos de áudio` no menu do slot coloca o efeito em um novo rack, e `Agrupar tudo em rack de efeitos de áudio` faz isso com a cadeia inteira. `Desagrupar` devolve aos slots os efeitos de um rack de uma só cadeia.
 - O interruptor no cabeçalho do painel liga ou desliga todos os efeitos do insert.
 - Você pode arrastar um efeito do banco de plugins do [Browser](/wiki/browser/) para um insert ou slot de efeito.

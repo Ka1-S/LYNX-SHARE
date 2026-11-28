@@ -1,5 +1,5 @@
 ---
-source: a6ed7cbd39
+source: 48e61579fd
 ---
 ![Mixer](/assets/img/mixer.webp)
 
@@ -49,7 +49,7 @@ Efekt paneli, seçili insert'in yuvalarını bir seferde on satır olarak göste
 
 - Bir yuvayı yukarı veya aşağı taşımak için sürükleyin ya da üzerinde tekerleği kullanın.
 - Seçenekleri (değiştir, taşı, sil) için bir yuvaya sağ tıklayın.
-- Bir yuvanın menüsü açıkken `Del`, o yuvadaki plugin'i siler.
+- Bir yuvanın menüsündeki `Sil...` veya menü açıkken `Del`, FL Studio'daki gibi plugin'i silmeden önce sorar. `Seçimimi hatırla` işaretliyse artık sormaz; Genel ayarlardaki `Mesajları yönet` soruyu geri getirir.
 - Yuva menüsündeki `Ses efekti rafında grupla` efekti yeni bir rack'e koyar, `Tümünü ses efekti rafında grupla` bunu tüm zincir için yapar. `Grubu çöz`, tek zincirli bir rack'in efektlerini yuvalara geri koyar.
 - Panelin başlığındaki anahtar, insert'in tüm efektlerini açar veya kapatır.
 - Bir efekti [Browser](/wiki/browser/)'ın Plugin veritabanından bir insert'in veya efekt yuvasının üzerine sürükleyebilirsiniz.
