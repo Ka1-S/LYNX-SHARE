@@ -159,6 +159,10 @@ void postClickForTest (void* window, juce::Point<int> clientPoint);
 // window that has the system's keyboard focus (when it is one of LYNX's own; else `fallback`), then the thread's
 // messages pumped for a moment (TranslateMessage makes the character, as for a real key). True when it was posted.
 bool pressSpaceForTest (void* fallback);
+// Tests (Windows; elsewhere false), round 190sj (issue #327): any key pressed the same way, with Ctrl / Shift / Alt held in
+// the thread's keyboard state for its messages (SetKeyboardState: what JUCE reads for the modifiers; no system input).
+// `virtualKey` is a Windows virtual-key code ('A'...'Z', '0'...'9', VK_UP...).
+bool pressKeyForTest (void* fallback, int virtualKey, bool ctrl, bool shift, bool alt);
 // Tests (Windows; elsewhere 0): the system's hit test of the component's own native window at its local point: 1
 // (HTCLIENT) = the window takes the mouse there, -1 (HTTRANSPARENT) = the click goes to the window under it. (Round
 // 190cj: an attached component that is not opaque answers "transparent" wherever its hitTest says no.)

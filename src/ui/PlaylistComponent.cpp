@@ -14215,6 +14215,13 @@ bool PlaylistComponent::runAction (const std::string& id)
 {
     auto is = [&id] (const char* name) { return id == name; };
 
+    // issue #327 (round 190sj): the F1 sheet's editing keys, key-map actions now (Manage shortcuts lists them)
+    if (is ("playlist.selectAll")) { selectAllWithTime(); return true; }
+    if (is ("playlist.copy")) { copySelection(); return true; }
+    if (is ("playlist.cut")) { copySelection(); deleteSelection(); return true; }
+    if (is ("playlist.paste")) { pasteClips(); return true; }
+    if (is ("playlist.duplicate")) { duplicateSelection (false); return true; }
+
     // round 190qu (Discord 11-24): the selected automation clips into their tracks' lanes, and the time selection of the
     // selected track's lanes as automation clips (no default keys: FL and Live have none)
     if (is ("playlist.selectedClipsToLanes"))
@@ -15390,36 +15397,8 @@ bool PlaylistComponent::handleKey (const juce::KeyPress& key)
         return true;
     }
 
-    if (cmd && letter == 'A')
-    {
-        selectAllWithTime();
-        return true;
-    }
-
-    if (cmd && ! mods.isShiftDown() && ! mods.isAltDown() && letter == 'C') // (Ctrl+Shift+C: pattern.clone; Ctrl+Alt+C: consolidate)
-    {
-        copySelection();
-        return true;
-    }
-
-    if (cmd && letter == 'X')
-    {
-        copySelection();
-        deleteSelection();
-        return true;
-    }
-
-    if (cmd && ! mods.isShiftDown() && letter == 'V') // (Ctrl+Shift+V: playlist.makeUnique)
-    {
-        pasteClips();
-        return true;
-    }
-
-    if (cmd && ! mods.isShiftDown() && letter == 'B') // (Ctrl+Shift+B: playlist.cloneTracks; Ctrl+Alt+B: linked copies, round 190ne)
-    {
-        duplicateSelection (mods.isAltDown());
-        return true;
-    }
+    // (issue #327, round 190sj: Ctrl+A / C / X / V / B are the key map's playlist.selectAll / copy / cut / paste / duplicate now;
+    // Ctrl+Alt+B is playlist.duplicateLinked)
 
     // (the tool letters are key map actions now: runKeyAction, issue #12)
     return false;

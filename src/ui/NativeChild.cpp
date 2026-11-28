@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <map>
 #include <utility>
 #include <vector>
@@ -1516,6 +1517,52 @@ void postClickForTest (void* window, juce::Point<int> clientPoint)
     PostMessageW (h, WM_LBUTTONUP, 0, at);
    #else
     juce::ignoreUnused (window, clientPoint);
+   #endif
+}
+
+bool pressKeyForTest (void* fallback, int virtualKey, bool ctrl, bool shift, bool alt)
+{
+   #if JUCE_WINDOWS
+    auto to = GetFocus();
+    DWORD pid = 0;
+    if (to != nullptr)
+        GetWindowThreadProcessId (to, &pid);
+    if (to == nullptr || pid != GetCurrentProcessId())
+        to = static_cast<HWND> (fallback);
+    if (to == nullptr)
+        return false;
+    BYTE before[256] {}, held[256] {};
+    GetKeyboardState (before);
+    std::copy (std::begin (before), std::end (before), std::begin (held));
+    const auto set = [&held] (int vk, bool down) { held[vk] = (BYTE) (down ? 0x80 : 0); };
+    set (VK_CONTROL, ctrl);
+    set (VK_LCONTROL, ctrl);
+    set (VK_SHIFT, shift);
+    set (VK_LSHIFT, shift);
+    set (VK_MENU, alt);
+    set (VK_LMENU, alt);
+    SetKeyboardState (held);
+    const auto scan = MapVirtualKeyW ((UINT) virtualKey, MAPVK_VK_TO_VSC);
+    const auto extended = (virtualKey >= VK_PRIOR && virtualKey <= VK_DOWN) || virtualKey == VK_INSERT || virtualKey == VK_DELETE ? (1u << 24) : 0u;
+    const auto down = alt ? WM_SYSKEYDOWN : WM_KEYDOWN, up = alt ? WM_SYSKEYUP : WM_KEYUP;
+    PostMessageW (to, down, (WPARAM) virtualKey, (LPARAM) (1u | (scan << 16) | extended | (alt ? (1u << 29) : 0u)));
+    PostMessageW (to, up, (WPARAM) virtualKey, (LPARAM) (1u | (scan << 16) | extended | (alt ? (1u << 29) : 0u) | (1u << 30) | (1u << 31)));
+    const auto until = GetTickCount64() + 120;
+    MSG m;
+    while (GetTickCount64() < until)
+    {
+        while (PeekMessageW (&m, nullptr, 0, 0, PM_REMOVE))
+        {
+            TranslateMessage (&m);
+            DispatchMessageW (&m);
+        }
+        Sleep (5);
+    }
+    SetKeyboardState (before);
+    return true;
+   #else
+    juce::ignoreUnused (fallback, virtualKey, ctrl, shift, alt);
+    return false;
    #endif
 }
 
