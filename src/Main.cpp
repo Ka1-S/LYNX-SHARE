@@ -1133,7 +1133,7 @@ public:
 
         // round 190jg (BUILD-LIST 11 + 18, engine/HostingTests.h): grouped plugin processes, CLAP extensions, timing
         if (args.contains ("--sandboxgrouptest") || args.contains ("--sandboxbench") || args.contains ("--clapext")
-            || args.contains ("--automationtimingtest") || args.contains ("--pluginbench"))
+            || args.contains ("--automationtimingtest") || args.contains ("--pluginbench") || args.contains ("--temposynctest"))
         {
             const auto value = [&args] (const char* name, int fallback) {
                 return args.contains (name) ? args[args.indexOf (name) + 1].getIntValue() : fallback;
@@ -1155,6 +1155,13 @@ public:
                 code = lynx::runClapExtTest (args[c + 1].unquoted(), args[c + 2].unquoted());
             else if (const auto t = args.indexOf ("--automationtimingtest"); t >= 0)
                 code = lynx::runAutomationTimingTest (args[t + 1].unquoted(), args[t + 2].unquoted());
+            else if (const auto ts = args.indexOf ("--temposynctest"); ts >= 0) // round 190sj (Discord 10.net): engine/HostingTests.h
+            {
+                juce::StringArray plugins;
+                for (int k = ts + 2; k < args.size() && ! args[k].startsWith ("--"); ++k)
+                    plugins.add (args[k].unquoted());
+                code = lynx::runTempoSyncTest (plugins, args[ts + 1].unquoted());
+            }
             setApplicationReturnValue (code);
             quit();
             return;
