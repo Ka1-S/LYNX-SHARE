@@ -132,6 +132,8 @@ bool readUiOption (const juce::String& key, bool on)
         startpage::setEnabled (on);
     else if (key == "rangeEdits") // round 190pa (P14, LYNX extra): Ctrl+Alt+drag ranges in the Pattern layout
         rangeedit::patternLayoutOn() = on;
+    else if (id == "playlist.alwaysPianoRoll")
+        patternclipopen::enabled() = on;
     else
         return false;
     return true;
@@ -167,6 +169,7 @@ juce::String uiOptionsText()
            + "\ntrackVersions=" + juce::String (trackversions::patternMenus() ? 1 : 0) // (round 190pe, P20)
            + "\nmuteKeyToggles=" + juce::String (mutekeys::toggles() ? 1 : 0) // (round 190oq, issue #249)
            + "\nstartPage=" + juce::String (startpage::enabled() ? 1 : 0) // (round 190oq, issue #252)
+           + "\nalwaysPianoRoll" + juce::String (patternclipopen::enabled() ? 1 : 0)
            + "\nrangeEdits=" + juce::String (rangeedit::patternLayoutOn() ? 1 : 0); // (round 190pa, P14)
 }
 
@@ -214,6 +217,8 @@ std::optional<bool> extraOn (std::string_view id)
         return startpage::enabled();
     if (id == "playlist.rangeEdits") // round 190pa (P14)
         return rangeedit::patternLayoutOn();
+    if (id == "playlist.alwaysPianoRoll")
+        return patternclipopen::enabled();
     return std::nullopt;
 }
 
@@ -265,6 +270,8 @@ bool setExtra (std::string_view id, bool on)
         startpage::setEnabled (on);
     else if (id == "playlist.rangeEdits") // round 190pa (P14)
         rangeedit::patternLayoutOn() = on;
+    else if (id == "playlist.alwaysPianoRoll")
+        patternclipopen::enabled() = on;
     else
         return false;
     if (onChanged)

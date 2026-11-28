@@ -16,6 +16,7 @@
 #include "ui/Motion.h"
 #include "ui/ShotShowing.h"
 #include "core/FlSettings.h"
+#include "core/PlaylistViewOptions.h"
 #include "core/RulerGestures.h"
 #include "ui/ColourPicker.h"
 #include "ui/TrackIcons.h"
@@ -14903,7 +14904,7 @@ void PlaylistComponent::openClipSource (int hit, bool other)
                     onOpenPianoRoll();
                 return;
             }
-        auto pianoRoll = editPatternsIn == 2
+        auto pianoRoll = patternclipopen::enabled() || editPatternsIn == 2
                          || (editPatternsIn == 0 && clip.pattern < (int) engine.getSong().patterns.size()
                              && hasPianoRollNotes (engine.getSong().patterns[(std::size_t) clip.pattern]));
         if (other)
