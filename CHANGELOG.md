@@ -169,7 +169,8 @@ GitHub notes)
   roll's Shift / Ctrl+arrows (transpose, octave, move) and Ctrl+D; on Windows a docked panel's keys reach it; on macOS the
   sheet names ⌘ / ⌥ (#327).
 - u-he plugins (Zebra, Podolski, Tyrell…) no longer crash LYNX on Linux when they are removed some seconds after their editor
-  was closed (#329, #255; reproduced with the free u-he VST3s on 0.1.30 and 0.1.31.2, gone in 0.1.32).
+  was closed (#329, and possibly #255; reproduced with the free u-he VST3s on 0.1.30 and 0.1.31.2, gone in
+  0.1.32).
 - The plugin window's pin (*Always on top*) no longer leaves a plugin's editor blank on Linux (#319); the empty Playlist's
   "Your song is built here" card no longer ghosts while you zoom or resize (#313); with every window closed, the workspace's
   card lists the window keys (F5, F6, F7, F9, Alt+F8) readably on any background (#305).
