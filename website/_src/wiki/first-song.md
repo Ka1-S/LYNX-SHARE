@@ -7,7 +7,7 @@ This page walks once through the whole path: a drum pattern, a melody, an arrang
 
 ## Make a drum pattern
 
-1. Choose `File › New from template › Empty`. The project starts with five channels, Kick, Clap, Hat, Snare and Synth, and no steps.
+1. Choose `File › New`, keep `Default` selected in the `New project` window and click `Create`. The project starts with five channels, Kick, Clap, Hat, Snare and Synth, and no steps. (`File › New from template › Empty` is FL Studio's empty project instead: one Sampler channel and nothing else.)
 2. Press `F6` if the [Channel rack](/wiki/channel-rack/) is not showing.
 3. Click some steps on the Kick row. Dragging draws several, and right-click erases.
 4. Press `Space`. The transport is in Pattern mode, so the pattern plays in a loop. Press `Space` again to stop.

@@ -3,7 +3,7 @@ title: Importing projects
 summary: Open FL Studio, Ableton Live, FL Studio Mobile, DAWproject, GarageBand, BandLab and MIDI files in LYNX SHARE.
 status: full
 ---
-`File › Open...` (`Ctrl+O`) opens LYNX SHARE's own `.lynx` projects and also `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx` and `.mid` files. A project from another program is an import: it becomes a new, unsaved LYNX SHARE project, and the original file is never written.
+`File › Open...` (`Ctrl+O`) opens LYNX SHARE's own `.lynx` projects and also `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` and tracker module (`.mod`, `.xm`, `.s3m`, `.it`) files. A project from another program is an import: it becomes a new, unsaved LYNX SHARE project, and the original file is never written.
 
 ## Open a project from another program
 
