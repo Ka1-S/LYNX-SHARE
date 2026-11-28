@@ -49,7 +49,7 @@ LYNX SHARE alfa aşamasındadır: bazı pürüzler olabilir, lütfen sorunları 
 
 ## What's new
 
-LYNX SHARE 0.1.32 bir kalite sürümüdür. Dolu bir diske kaydetmek artık projeyi yok etmez; dışa aktarılan .flp dosyaları FL Studio'da artık DC olarak çalmaz (0.1.31.x ile yapılan .flp dosyalarını yeniden dışa aktarın); .als dışa aktarımları artık Live'ı çökertmez; tempoya senkron CLAP eklentileri artık şarkıyı izler. Bir Online oturumundaki herkesin güncellemesi önerilir. Ayrıca: 3x Osc, DX10, Granulizer ve BeepMap için FL Studio'nun Plugin options sekmesi, sürekli kaydırma, 25'e kadar mixer slotu, bildirilen sorunlar için düzeltmeler ve üç katkıda bulunanın çalışması.
+LYNX SHARE 0.1.32 bir kalite sürümüdür. Dolu bir diske kaydetmek artık projeyi yok etmez; dışa aktarılan .flp dosyaları FL Studio'da artık DC olarak çalmaz (0.1.31, 0.1.31.1 veya 0.1.31.2 ile yapılan .flp dosyalarını yeniden dışa aktarın); .als dışa aktarımları artık Live'ı çökertmez; tempoya senkron CLAP eklentileri artık şarkıyı izler. Bir Online oturumundaki herkesin güncellemesi önerilir. Ayrıca: 3x Osc, DX10, Granulizer ve BeepMap için FL Studio'nun Plugin options sekmesi, sürekli kaydırma, 25'e kadar mixer slotu, bildirilen sorunlar için düzeltmeler ve üç katkıda bulunanın çalışması.
 
 LYNX SHARE 0.1.31: tracker modüllerini (.mod, .xm, .s3m, .it) de açan yerleşik bir Tracker; marimba, vibrafon,
 ksilofon, glockenspiel, tüp çanlar ve kalimbanın fiziksel modelleri olan LYNX Model; JSFX efekt ve enstrüman

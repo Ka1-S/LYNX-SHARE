@@ -59,7 +59,7 @@ lang=pick(q)||pick(saved);
 if(!lang){var nl=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];for(var i=0;i<nl.length&&!lang;i++)lang=pick(nl[i]);}
 lang=lang||"en";
 if(q&&pick(q))try{localStorage.setItem("lynx-lang",lang);}catch(e){}
-window.LYNX_LANG=lang;window.LYNX_V="ec8cc248";
+window.LYNX_LANG=lang;window.LYNX_V="7dc3d96d";
 var F={"ja":"JP","ko":"KR","zh-Hans":"SC","zh-Hant":"TC"};
 (window.LYNX_FONT=function(l){if(!F[l]||document.getElementById("cjk-"+l))return;var k=document.createElement("link");k.id="cjk-"+l;k.rel="stylesheet";
   k.href="https://fonts.googleapis.com/css2?family=Noto+Sans+"+F[l]+":wght@400;500;700&display=swap";document.head.appendChild(k);})(lang);
@@ -77,7 +77,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=ec8cc248">
+<link rel="stylesheet" href="/assets/site.css?v=7dc3d96d">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -163,7 +163,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <section class="sec" id="latest">
   <div class="wrap">
     <h2 data-i18n="home.latestT">Latest update</h2>
-    <div class="latest"><div><div class="ver">0.1.32-alpha</div><time datetime="2026-11-28">2026-11-28</time><a class="tlink" href="https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.32-alpha" data-i18n="up.gh">Full notes on GitHub</a></div><div><h3 data-i18n="u.0.1.32.t">The quality release: safer saves and exports, the promised fixes, three contributors</h3><p class="muted" data-i18n="u.0.1.32.s">LYNX SHARE 0.1.32 is a quality release: saving on a full disk no longer destroys the project, exported .flp files no longer play as DC in FL Studio, .als exports no longer crash Live, PipeWire channels are in the right order, CLAP plugins follow the song's tempo, and it brings the fixes promised on GitHub and Discord, FL Studio's Plugin options tab for four stock synths, continuous scrolling and the work of three contributors.</p><ul style="margin-top:12px"><li data-i18n="u.0.1.32.n0"><strong>Please update everyone in an Online session</strong> to 0.1.32: a 0.1.31.x guest keeps its own tempo and project settings, and the host is now told so.</li><li data-i18n="u.0.1.32.n1"><strong>Re-export .flp files made with 0.1.31.x</strong>: some plugin values at the song's start were written on the wrong range, so FL Studio could play the project as loud DC. Turn the volume down before opening such a file in FL Studio and export it again with 0.1.32.</li><li data-i18n="u.0.1.32.n2"><strong>CLAP plugins get the song's transport</strong>: tempo-synced CLAP plugins now follow the song's tempo and position, so a project that uses one can sound different from 0.1.31.</li><li data-i18n="u.0.1.32.n3"><strong>FL Studio's Plugin options tab</strong> for 3x Osc, DX10, Granulizer and BeepMap (#311), Link to controller lists the project's automation clips (#310), and hosted effect windows show ON and MIX LEVEL (#321).</li></ul><p class="more"><a class="tlink" href="/updates/#v0.1.32-alpha" data-i18n="home.latestAll">Everything in this release, and earlier ones</a></p></div></div>
+    <div class="latest"><div><div class="ver">0.1.32-alpha</div><time datetime="2026-11-28">2026-11-28</time><a class="tlink" href="https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.32-alpha" data-i18n="up.gh">Full notes on GitHub</a></div><div><h3 data-i18n="u.0.1.32.t">The quality release: safer saves and exports, the promised fixes, three contributors</h3><p class="muted" data-i18n="u.0.1.32.s">LYNX SHARE 0.1.32 is a quality release: saving on a full disk no longer destroys the project, exported .flp files no longer play as DC in FL Studio, .als exports no longer crash Live, PipeWire channels are in the right order, CLAP plugins follow the song's tempo, and it brings the fixes promised on GitHub and Discord, FL Studio's Plugin options tab for four stock synths, continuous scrolling and the work of three contributors.</p><ul style="margin-top:12px"><li data-i18n="u.0.1.32.n0"><strong>Please update everyone in an Online session</strong> to 0.1.32: a 0.1.31.x guest keeps its own tempo and project settings, and the host is now told so.</li><li data-i18n="u.0.1.32.n1"><strong>Re-export .flp files made with 0.1.31, 0.1.31.1 or 0.1.31.2</strong>: those versions wrote some plugin values at the song's start on the wrong range, so FL Studio could play the project as loud DC. Turn the volume down before opening such a file in FL Studio and export it again with 0.1.32.</li><li data-i18n="u.0.1.32.n2"><strong>CLAP plugins get the song's transport</strong>: tempo-synced CLAP plugins now follow the song's tempo and position, so a project that uses one can sound different from 0.1.31.</li><li data-i18n="u.0.1.32.n3"><strong>FL Studio's Plugin options tab</strong> for 3x Osc, DX10, Granulizer and BeepMap (#311), Link to controller lists the project's automation clips (#310), and hosted effect windows show ON and MIX LEVEL (#321).</li></ul><p class="more"><a class="tlink" href="/updates/#v0.1.32-alpha" data-i18n="home.latestAll">Everything in this release, and earlier ones</a></p></div></div>
   </div>
 </section>
 
@@ -236,7 +236,7 @@ LYNX --showcase Demo.lynx     # writes the demo project</code></pre>
   <p class="legal" data-i18n="legal">LYNX SHARE is an independent project, not affiliated with or endorsed by Image-Line, Ableton or BandLab. FL Studio and FL Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG; BandLab is a trademark of BandLab Technologies.</p>
 </div></footer>
 <script>window.LYNX_EN={"dl.yours":"Your system","aria.step":"{0}, step {1}","ws.none":"Nothing found","ws.ph":"Search the wiki"};</script>
-<script src="/assets/site.js?v=ec8cc248" defer></script>
-<script src="/assets/motion.js?v=ec8cc248" defer></script>
+<script src="/assets/site.js?v=7dc3d96d" defer></script>
+<script src="/assets/motion.js?v=7dc3d96d" defer></script>
 </body>
 </html>

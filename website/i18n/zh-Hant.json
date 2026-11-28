@@ -394,7 +394,7 @@
 "why.online.f3": "合併一個部分：以朋友的顏色加入",
 "why.online.cap": "來自 LYNX SHARE 0.1.25：即時工作階段進行中的線上工作階段選單、開始即時工作階段的視窗，以及工作階段聊天。",
 "why.projects.t": "開啟並寫出其他 DAW 的專案",
-"why.projects.l": "FL Studio 專案、Ableton Live 的 set、FL Studio Mobile 專案、DAWproject 和 MIDI 檔案可用 檔案 › 開啟 開啟，也能寫回去。GarageBand 和 BandLab 專案以及 Tracker 模組同樣可以開啟。",
+"why.projects.l": "FL Studio 專案、Ableton Live 的 set、FL Studio Mobile 專案、DAWproject 和 MIDI 檔案可透過 檔案 › 開啟 來開啟，也能寫回去。GarageBand 和 BandLab 專案以及 Tracker 模組同樣可以開啟。",
 "why.projects.p1": "開啟 .flp 時會帶入通道、取樣、樣式、編排、自動化和混音器。Live 11 或 12 的套裝（.als）會帶入軌道、片段和 Session 檢視，Session 檢視會放進片段格線。FL Studio Mobile 專案（.flm）會匯入編排、取樣、鼓組、DW Sampler 和 DirectWave 程式、Slicer、其中五種合成器、效果器、自動化和和弦組。.flp 中的 FL Studio Mobile Rack 通道會在相同的引擎上播放。原始檔案不會被更動：儲存時會寫成 .lynx 檔。",
 "why.projects.c1": "格式",
 "why.projects.c2": "開啟",
