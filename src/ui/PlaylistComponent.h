@@ -202,6 +202,9 @@ public:
 
     // Editing shortcuts; the main window forwards keys when the Playlist is visible.
     bool handleKey (const juce::KeyPress& key);
+    // Tests / shots (round 190sj): a key as the main window runs it with this panel focused: its own keys, then the default
+    // key map's action here (Ctrl+C / V / X / A / B... are key-map actions since issue #327)
+    bool keyForTests (const juce::KeyPress& key);
     void splitSelectionForLive(); // round 190im (R12): Live's Ctrl+E Split of the selected clips
     // issue #285 (round 190rc): the selected clips (else every clip) that cross the song position are cut there, one
     // undo step; the pieces are selected. Returns the number of cuts.

@@ -58,7 +58,7 @@
             ws.show (Panel::playlist);
             ws.activate (Panel::playlist);
             auto& pl = ui.getPlaylistForSnapshot();
-            pl.handleKey (juce::KeyPress ('a', juce::ModifierKeys::commandModifier, 0));
+            pl.keyForTests (juce::KeyPress ('a', juce::ModifierKeys::commandModifier, 0));
             const auto selected = ! pl.getSelectedClips().empty();
             ui.keyPressed (esc);
             check ("Playlist with clips selected: the first Esc clears the selection, the Playlist stays",
