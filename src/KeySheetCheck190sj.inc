@@ -306,17 +306,32 @@
                           + (arrived.isEmpty() ? juce::String ("nothing") : arrived));
                 } };
                #if JUCE_WINDOWS
-                int vk = code;
-                if (code == juce::KeyPress::upKey) vk = 0x26; // (VK_UP)
-                else if (code == juce::KeyPress::downKey) vk = 0x28; // (VK_DOWN)
-                else if (code == juce::KeyPress::leftKey) vk = 0x25; // (VK_LEFT)
-                else if (code == juce::KeyPress::rightKey) vk = 0x27; // (VK_RIGHT)
-                else if (code >= 'a' && code <= 'z') vk = code - 'a' + 'A';
-                if (lynx::nativechild::pressKeyForTest (main->getWindowHandle(), vk, m.isCtrlDown(), m.isShiftDown(), m.isAltDown()))
-                    return;
+                // a plain key: posted to the window with the system's focus (Windows makes the character, as for a real key).
+                // With modifiers: JUCE reads them from the hardware (GetAsyncKeyState), which only real input sets, so the key
+                // goes to the JUCE peer of that same window instead (the routing from there on is the real one)
+                if (! m.isAnyModifierKeyDown())
+                {
+                    int vk = code;
+                    if (code == juce::KeyPress::upKey) vk = 0x26; // (VK_UP)
+                    else if (code == juce::KeyPress::downKey) vk = 0x28; // (VK_DOWN)
+                    else if (code == juce::KeyPress::leftKey) vk = 0x25; // (VK_LEFT)
+                    else if (code == juce::KeyPress::rightKey) vk = 0x27; // (VK_RIGHT)
+                    else if (code >= 'a' && code <= 'z') vk = code - 'a' + 'A';
+                    if (lynx::nativechild::pressKeyForTest (main->getWindowHandle(), vk, false, false, false))
+                        return;
+                }
+                juce::ComponentPeer* systemPeer = nullptr;
+                if (auto* window = lynx::nativechild::focusedWindowForTest())
+                    for (int i = 0; i < juce::ComponentPeer::getNumPeers(); ++i)
+                        if (auto* candidate = juce::ComponentPeer::getPeer (i); candidate != nullptr && candidate->getNativeHandle() == window)
+                            systemPeer = candidate;
+                line ("    (the system's focus: " + (systemPeer != nullptr ? describe (&systemPeer->getComponent()) : juce::String ("not a LYNX window: the main one")) + ")");
                #endif
                 auto* focused = juce::Component::getCurrentlyFocusedComponent();
                 auto* peer = focused != nullptr && focused->getPeer() != nullptr ? focused->getPeer() : main->getPeer();
+               #if JUCE_WINDOWS
+                peer = systemPeer != nullptr ? systemPeer : main->getPeer();
+               #endif
                 juce::ModifierKeys::currentModifiers = m;
                 if (peer != nullptr)
                     peer->handleKeyPress (juce::KeyPress (code, m, character));
@@ -435,6 +450,23 @@
                         transposeCase ("after a click in the Browser's search box, then the Piano roll");
                         break;
                     case 7:
+                    {
+                        // Windows: a real click on the Piano roll's native child window may give it the system's focus
+                       #if JUCE_WINDOWS
+                        if (auto* frame = roll.getPeer(); frame != nullptr && frame != main->getPeer())
+                        {
+                            lynx::nativechild::focusWindowForTest (frame->getNativeHandle());
+                            engine->editSong ([] (lynx::Song& s) {
+                                auto& notes = s.patterns[(std::size_t) s.currentPattern].notes;
+                                if (notes.size() > 3)
+                                    notes.resize (3);
+                            });
+                            transposeCase ("with the system's focus in the Piano roll's own native window");
+                        }
+                       #endif
+                        break;
+                    }
+                    case 8:
                     {
                         // Ctrl+T after a click in each panel
                         using Panel = lynx::workspace::Panel;
