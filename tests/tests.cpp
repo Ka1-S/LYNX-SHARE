@@ -18220,3 +18220,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Q3190ryTests.inc" // round 190ry (0.1.32 stage Q3, fluidity): native engines offered without listing FL's folders; the big UI project
 #include "Issues190seTests.inc" // round 190se: #324 a looped time selection past the song's end plays its clips once, #323 the Browser's double click
 #include "Issue325Tests.inc" // round 190sg (issue #325): a sample dropped on an audio clip replaces its channel's sample (FL 2026)
+#include "KeySheet190sjTests.inc" // round 190sj (issue #327): every F1 sheet key is a key-map action, in its panel

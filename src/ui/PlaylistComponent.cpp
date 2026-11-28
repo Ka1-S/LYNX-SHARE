@@ -52,6 +52,7 @@
 #include "ui/AudioToMidi.h"
 
 #include "core/KeyMap.h"
+#include "ui/ShortcutManager.h"
 #include "core/MarkerPlan.h"
 #include "core/Performance.h"
 #include "core/Templates.h"
@@ -9747,9 +9748,9 @@ juce::PopupMenu PlaylistComponent::editMenu()
         return i >= 0 && i < (int) song.playlist.size() && song.playlist[(std::size_t) i].kind == ClipKind::audio;
     });
     juce::PopupMenu m;
-    m.addItem (tr ("Cut") + "\tCtrl+X", any, false, [this] { copySelection(); deleteSelection(); });
-    m.addItem (tr ("Copy") + "\tCtrl+C", any, false, [this] { copySelection(); });
-    m.addItem (tr ("Paste") + "\tCtrl+V", canPasteClips(), false, [this] { pasteClips(); });
+    m.addItem (tr ("Cut") + key ("playlist.cut"), any, false, [this] { copySelection(); deleteSelection(); });
+    m.addItem (tr ("Copy") + key ("playlist.copy"), any, false, [this] { copySelection(); });
+    m.addItem (tr ("Paste") + key ("playlist.paste"), canPasteClips(), false, [this] { pasteClips(); });
     m.addItem (tr ("Duplicate") + "\tCtrl+B", any || time, false, [this] { duplicateSelection(); });
     // round 190ne (core/TrackClips.h): copies that keep sharing the clip's notes (only track clips differ from Duplicate)
     m.addItem (tr ("Duplicate as linked copies") + key ("playlist.duplicateLinked"), any || time, false, [this] { duplicateSelection (true); });
@@ -12033,18 +12034,20 @@ juce::PopupMenu PlaylistComponent::rulerMenu (int x, int y)
     // FL's Playlist menu › Time markers (REA_rodada165f-markers §1.4)
     {
         juce::PopupMenu timeMarkers;
+        // (round 190sj, issue #327: the key map's keys, a remapped one too; they were written in)
+        auto markerKey = [] (const char* id) { return shortcutText != nullptr ? shortcutText (id) : juce::String(); };
         juce::PopupMenu every;
         for (auto [bars, text] : { std::pair { 1, TR_NOOP ("Bar") }, { 2, TR_NOOP ("2 bars") }, { 4, TR_NOOP ("4 bars") }, { 8, TR_NOOP ("8 bars") } })
             every.addItem (tr (text), [this, bars = bars] {
                 engine.editSong ([bars] (Song& s) { markers::addEvery (s, bars); });
             });
-        timeMarkers.addItem (tr ("Add one...") + "\tAlt+T", [this] { runAction ("playlist.markerAdd"); });
-        timeMarkers.addItem (tr ("Add auto") + "\tCtrl+T", [this] { runAction ("playlist.markerAuto"); });
+        timeMarkers.addItem (tr ("Add one...") + markerKey ("playlist.markerAdd"), [this] { runAction ("playlist.markerAdd"); });
+        timeMarkers.addItem (tr ("Add auto") + markerKey ("playlist.markerAuto"), [this] { runAction ("playlist.markerAuto"); });
         timeMarkers.addSubMenu (tr ("Add one every"), every);
         timeMarkers.addItem (tr ("Add jump to next bar"), [this, tick] {
             engine.editSong ([tick] (Song& s) { markers::addJumpToNextBar (s, tick); });
         });
-        timeMarkers.addItem (tr ("Add time signature change...") + "\tShift+Alt+T", [this] { runAction ("playlist.markerSignature"); });
+        timeMarkers.addItem (tr ("Add time signature change...") + markerKey ("playlist.markerSignature"), [this] { runAction ("playlist.markerSignature"); });
         // round 190hq (B11, LYNX extra; FL has no tempo marker): at the time selection's start, else the song position
         timeMarkers.addItem (tr ("Add tempo change...") + " (LYNX)", [this] {
             const auto& sg = engine.getSong();
@@ -14215,6 +14218,13 @@ bool PlaylistComponent::runAction (const std::string& id)
 {
     auto is = [&id] (const char* name) { return id == name; };
 
+    // issue #327 (round 190sj): the F1 sheet's editing keys, key-map actions now (Manage shortcuts lists them)
+    if (is ("playlist.selectAll")) { selectAllWithTime(); return true; }
+    if (is ("playlist.copy")) { copySelection(); return true; }
+    if (is ("playlist.cut")) { copySelection(); deleteSelection(); return true; }
+    if (is ("playlist.paste")) { pasteClips(); return true; }
+    if (is ("playlist.duplicate")) { duplicateSelection (false); return true; }
+
     // round 190qu (Discord 11-24): the selected automation clips into their tracks' lanes, and the time selection of the
     // selected track's lanes as automation clips (no default keys: FL and Live have none)
     if (is ("playlist.selectedClipsToLanes"))
@@ -15316,6 +15326,15 @@ void PlaylistComponent::duplicateSelection (bool linked)
     sortClips (added);
 }
 
+bool PlaylistComponent::keyForTests (const juce::KeyPress& key)
+{
+    if (handleKey (key))
+        return true;
+    static const keys::KeyMap defaults;
+    const auto id = defaults.find (chordFromKeyPress (key), keys::Context::playlist, false);
+    return ! id.empty() && runAction (id);
+}
+
 bool PlaylistComponent::handleKey (const juce::KeyPress& key)
 {
     // round 190im (R15): a key that changed the song is an edit by hand: Follow pauses (when that option is on)
@@ -15390,36 +15409,8 @@ bool PlaylistComponent::handleKey (const juce::KeyPress& key)
         return true;
     }
 
-    if (cmd && letter == 'A')
-    {
-        selectAllWithTime();
-        return true;
-    }
-
-    if (cmd && ! mods.isShiftDown() && ! mods.isAltDown() && letter == 'C') // (Ctrl+Shift+C: pattern.clone; Ctrl+Alt+C: consolidate)
-    {
-        copySelection();
-        return true;
-    }
-
-    if (cmd && letter == 'X')
-    {
-        copySelection();
-        deleteSelection();
-        return true;
-    }
-
-    if (cmd && ! mods.isShiftDown() && letter == 'V') // (Ctrl+Shift+V: playlist.makeUnique)
-    {
-        pasteClips();
-        return true;
-    }
-
-    if (cmd && ! mods.isShiftDown() && letter == 'B') // (Ctrl+Shift+B: playlist.cloneTracks; Ctrl+Alt+B: linked copies, round 190ne)
-    {
-        duplicateSelection (mods.isAltDown());
-        return true;
-    }
+    // (issue #327, round 190sj: Ctrl+A / C / X / V / B are the key map's playlist.selectAll / copy / cut / paste / duplicate now;
+    // Ctrl+Alt+B is playlist.duplicateLinked)
 
     // (the tool letters are key map actions now: runKeyAction, issue #12)
     return false;

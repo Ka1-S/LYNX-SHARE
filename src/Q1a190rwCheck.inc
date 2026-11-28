@@ -319,12 +319,16 @@
             const auto shadowed = ! roll.handleKey (juce::KeyPress ('L', juce::ModifierKeys (ctrl | alt), 0))
                                   && ! roll.handleKey (juce::KeyPress ('C', juce::ModifierKeys (ctrl | alt), 0))
                                   && ! roll.handleKey (juce::KeyPress ('U', juce::ModifierKeys (ctrl | shift), 0));
-            const auto own = roll.handleKey (juce::KeyPress ('C', juce::ModifierKeys (ctrl), 0)) && roll.handleKey (juce::KeyPress ('U', juce::ModifierKeys (ctrl), 0));
+            // (round 190sj, issue #327: Ctrl+C / X / V are the key map's pianoRoll.copy / cut / paste now, not handleKey's)
+            const keys::KeyMap map;
+            const auto own = map.find ({ 'C', keys::ctrl }, keys::Context::pianoRoll, false) == "pianoRoll.copy"
+                             && map.find ({ 'C', keys::ctrl | keys::alt }, keys::Context::pianoRoll, false) == "tools.consolidateSelection"
+                             && roll.handleKey (juce::KeyPress ('U', juce::ModifierKeys (ctrl), 0));
             check ("piano roll: Ctrl+Alt+L / Ctrl+Alt+C / Ctrl+Shift+U reach their own actions; Ctrl+C / Ctrl+U stay the editor's", shadowed && own);
             const auto before = engine.getSong().patterns.front().notes.size();
-            roll.handleKey (juce::KeyPress ('X', juce::ModifierKeys (ctrl), 0));
+            roll.runAction (map.find ({ 'X', keys::ctrl }, keys::Context::pianoRoll, false));
             const auto after = engine.getSong().patterns.front().notes.size();
-            roll.handleKey (juce::KeyPress ('V', juce::ModifierKeys (ctrl), 0));
+            roll.runAction (map.find ({ 'V', keys::ctrl }, keys::Context::pianoRoll, false));
             check ("piano roll: Ctrl+X with nothing selected cuts the channel's notes, Ctrl+V brings them back (FL)",
                    before > 0 && after == 0 && engine.getSong().patterns.front().notes.size() == before);
         }

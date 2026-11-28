@@ -67,7 +67,7 @@
             engine.editSong ([] (Song&) {}); // (the editor's change listener learns the pattern first, as in use)
             engine.dispatchPendingMessages();
             roll.selectAll();
-            roll.handleKey (juce::KeyPress ('c', juce::ModifierKeys::commandModifier, 0));
+            roll.keyForTests (juce::KeyPress ('c', juce::ModifierKeys::commandModifier, 0));
             const auto notes = [&]() -> const std::vector<Note>& { return engine.getSong().patterns.front().notes; };
             const auto pasted = [&] {
                 std::vector<std::int64_t> starts;
@@ -77,7 +77,7 @@
                 return starts;
             };
             const auto paste = [&] {
-                roll.handleKey (juce::KeyPress ('v', juce::ModifierKeys::commandModifier, 0));
+                roll.keyForTests (juce::KeyPress ('v', juce::ModifierKeys::commandModifier, 0));
                 engine.dispatchPendingMessages();
                 return pasted();
             };
@@ -185,8 +185,8 @@
             pl.setViewForSnapshot (80.0, 0, 0);
             engine.editSong ([] (Song&) {}); // (the editor's change listener learns the song first, as in use)
             engine.dispatchPendingMessages();
-            pl.handleKey (juce::KeyPress ('a', juce::ModifierKeys::commandModifier, 0));
-            pl.handleKey (juce::KeyPress ('c', juce::ModifierKeys::commandModifier, 0));
+            pl.keyForTests (juce::KeyPress ('a', juce::ModifierKeys::commandModifier, 0));
+            pl.keyForTests (juce::KeyPress ('c', juce::ModifierKeys::commandModifier, 0));
             // (Ctrl+A also makes a time selection from bar 1, as in FL (capture p01): no anchor, FL's f04)
             // a clip at bar 41 (after the copy) makes the song long enough to scroll far right
             engine.editSong ([bar] (Song& s) {
@@ -207,7 +207,7 @@
                 return out;
             };
             const auto paste = [&] {
-                pl.handleKey (juce::KeyPress ('v', juce::ModifierKeys::commandModifier, 0));
+                pl.keyForTests (juce::KeyPress ('v', juce::ModifierKeys::commandModifier, 0));
                 engine.dispatchPendingMessages();
                 return pasted();
             };
@@ -395,7 +395,7 @@
             check ("213_pr_ctrl_click_clears", roll.timeSelectionForTests().first < 0);
             // Ctrl+D (Deselect) clears it as well
             roll.setTimeSelectionForTests (bar, 2 * bar);
-            roll.handleKey (juce::KeyPress ('d', juce::ModifierKeys::commandModifier, 0));
+            roll.keyForTests (juce::KeyPress ('d', juce::ModifierKeys::commandModifier, 0));
             check ("213_pr_ctrl_d_clears", roll.timeSelectionForTests().first < 0);
         }
         {

@@ -100,8 +100,12 @@ public:
 
     // Editing shortcuts; the main window forwards keys when the Piano Roll is visible.
     bool handleKey (const juce::KeyPress& key);
+    // Tests / shots (round 190sj): a key as the main window runs it with this panel focused: its own keys, then the default
+    // key map's action here (Ctrl+C / V / X / A / B... are key-map actions since issue #327)
+    bool keyForTests (const juce::KeyPress& key);
     // The key map's actions of this editor (its tools and single letters: "pianoRoll.tool.knife"...); false if not one.
     bool runKeyAction (const std::string& id);
+    bool editKeyAction (const std::string& id); // issue #327: the F1 sheet's editing keys (key-map actions)
     // The tool buttons' tooltips show the keys the key map gives them (`keyOf`: action id -> key text, "" = none).
     void refreshToolKeys (const std::function<juce::String (const std::string&)>& keyOf);
 

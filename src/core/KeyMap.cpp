@@ -345,6 +345,27 @@ std::vector<Action> makeActions()
         { "pianoRoll.nextChannel", TR_NOOP ("Next channel"), Context::pianoRoll, { chord ('K') } },
         { "pianoRoll.previousChannelWithNotes", TR_NOOP ("Previous channel with notes"), Context::pianoRoll, { chord ('H') } },
         { "pianoRoll.nextChannelWithNotes", TR_NOOP ("Next channel with notes"), Context::pianoRoll, { chord ('J') } },
+        // issue #327 (round 190sj): the editing keys of the F1 sheet were fixed in the Piano roll's own key handler, so Manage
+        // shortcuts had no entry for them (no "octave") and a remap could not reach them. FL 2026's ShortcutsModule has each
+        // as an action of its own (EEShiftUAction / EEShiftDAction "Transpose up / down" Shift+Up/Down, EEShiftU12Action /
+        // EEShiftD12Action "Transpose one octave up / down" Ctrl+Up/Down, EEShiftLAction / EEShiftRAction "Shift left /
+        // right" Shift+Left/Right, EEMuteAction Alt+M, EEUnmuteAction Shift+Alt+M, EEDeselAction Ctrl+D; REA 167j). The plain
+        // arrows (a LYNX extra since round 167j) are their second key.
+        { "pianoRoll.selectAll", TR_NOOP ("Select all notes"), Context::pianoRoll, { chord ('A', ctrl) } },
+        { "pianoRoll.copy", TR_NOOP ("Copy the selected notes"), Context::pianoRoll, { chord ('C', ctrl) } },
+        { "pianoRoll.cut", TR_NOOP ("Cut the selected notes (all when none is selected)"), Context::pianoRoll, { chord ('X', ctrl) } },
+        { "pianoRoll.paste", TR_NOOP ("Paste notes"), Context::pianoRoll, { chord ('V', ctrl) } },
+        { "pianoRoll.duplicate", TR_NOOP ("Duplicate the selected notes (to the right)"), Context::pianoRoll, { chord ('B', ctrl) } },
+        { "pianoRoll.portamento", TR_NOOP ("Portamento on/off (the selected notes)"), Context::pianoRoll, { chord ('P', ctrl) } },
+        { "pianoRoll.deselect", TR_NOOP ("Deselect (notes and time)"), Context::pianoRoll, { chord ('D', ctrl) } },
+        { "pianoRoll.muteNotes", TR_NOOP ("Mute the selected notes (all when none is selected)"), Context::pianoRoll, { chord ('M', alt) } },
+        { "pianoRoll.unmuteNotes", TR_NOOP ("Unmute the selected notes (all when none is selected)"), Context::pianoRoll, { chord ('M', shift | alt) } },
+        { "pianoRoll.transposeUp", TR_NOOP ("Transpose up (the selected notes, a semitone)"), Context::pianoRoll, { chord (up, shift), chord (up) } },
+        { "pianoRoll.transposeDown", TR_NOOP ("Transpose down (the selected notes, a semitone)"), Context::pianoRoll, { chord (down, shift), chord (down) } },
+        { "pianoRoll.octaveUp", TR_NOOP ("Transpose one octave up (the selected notes)"), Context::pianoRoll, { chord (up, ctrl) } },
+        { "pianoRoll.octaveDown", TR_NOOP ("Transpose one octave down (the selected notes)"), Context::pianoRoll, { chord (down, ctrl) } },
+        { "pianoRoll.shiftLeft", TR_NOOP ("Shift left (the selected notes, one grid step)"), Context::pianoRoll, { chord (left, shift), chord (left) } },
+        { "pianoRoll.shiftRight", TR_NOOP ("Shift right (the selected notes, one grid step)"), Context::pianoRoll, { chord (right, shift), chord (right) } },
 
         // Playlist (focused)
         { "playlist.zoomIn", TR_NOOP ("Zoom in"), Context::playlist, { chord (pageUp) } },
@@ -491,6 +512,13 @@ std::vector<Action> makeActions()
         { "playlist.cropClips", TR_NOOP ("Crop the selected clips to the time selection"), Context::playlist, {} },
         { "playlist.automationFollowsClips", TR_NOOP ("Automation follows clips on/off"), Context::playlist, {} },
         { "playlist.deselect", TR_NOOP ("Deselect (clips and time)"), Context::playlist, { chord ('D', ctrl) } },
+        // issue #327 (round 190sj): the Playlist's editing keys of the F1 sheet, fixed in its key handler before (FL's keys:
+        // the FL manual's shortcut list, Playlist and Piano roll: Ctrl+A select all, Ctrl+C / X / V, Ctrl+B duplicate to the right)
+        { "playlist.selectAll", TR_NOOP ("Select all (clips and time)"), Context::playlist, { chord ('A', ctrl) } },
+        { "playlist.copy", TR_NOOP ("Copy the selected clips"), Context::playlist, { chord ('C', ctrl) } },
+        { "playlist.cut", TR_NOOP ("Cut the selected clips"), Context::playlist, { chord ('X', ctrl) } },
+        { "playlist.paste", TR_NOOP ("Paste clips"), Context::playlist, { chord ('V', ctrl) } },
+        { "playlist.duplicate", TR_NOOP ("Duplicate the selected clips (to the right)"), Context::playlist, { chord ('B', ctrl) } },
         { "playlist.selectBySource", TR_NOOP ("Select by selected source"), Context::playlist, { chord ('C', shift) } },
         { "playlist.invertSelection", TR_NOOP ("Invert selection"), Context::playlist, { chord ('I', shift) } },
         // round 189g: FL's Edit / Select options ([DFM ShortcutsModule] EEMakeUniqueAsSampleAction, EELeftResizingAction
@@ -1616,5 +1644,191 @@ std::string KeyMap::overridesJson() const
 
     return out + (first ? "}\n" : "\n}\n");
 }
+
+// --- the F1 shortcut sheet (issue #327, round 190sj) ------------------------------------------------------------------
+
+namespace sheet
+{
+const std::vector<Row>& rows()
+{
+    using S = Section;
+    static const std::vector<Row> list {
+        { S::general, "", { "transport.playStop" }, TR_NOOP ("Play / stop (back to where playback started)") },
+        { S::general, "", { "transport.pause" }, TR_NOOP ("Play / pause") },
+        { S::general, "", { "edit.undo", "edit.redo" }, TR_NOOP ("Undo / redo") },
+        { S::general, "", { "file.new", "file.open" }, TR_NOOP ("New project / open") },
+        { S::general, "", { "file.save", "file.saveAs" }, TR_NOOP ("Save / save as") },
+        { S::general, "", { "file.export" }, TR_NOOP ("Export audio") },
+        { S::general, "", { "panel.maximisePlaylist" }, TR_NOOP ("Maximize or restore the Playlist") },
+        { S::general, "", { "transport.toggleMode" }, TR_NOOP ("Pattern / song mode") },
+        { S::general, "", { "view.typingPiano" }, TR_NOOP ("Typing keyboard to piano on/off") },
+        { S::general, "Z..M  Q..P", {}, TR_NOOP ("PC keyboard as a piano (selected channels)"), true },
+        { S::general, "", { "pattern.next", "pattern.previous" }, TR_NOOP ("Next / previous pattern") },
+        { S::general, "", { "pattern.insert" }, TR_NOOP ("Insert an empty pattern before the current one") },
+
+        { S::workspace, TR_NOOP ("Drag a panel title"), {}, TR_NOOP ("Move (snaps; Alt: free)") },
+        { S::workspace, TR_NOOP ("Double-click a title"), {}, TR_NOOP ("Maximize / restore") },
+        { S::workspace, TR_NOOP ("Title buttons"), {}, TR_NOOP ("Detach into a window, maximize, close") },
+        { S::workspace, TR_NOOP ("View menu"), {}, TR_NOOP ("Reset, save and load layouts") },
+
+        { S::channelRackMixer, TR_NOOP ("Click the name"), {}, TR_NOOP ("Open/close the editor (Alt keeps others open)") },
+        { S::channelRackMixer, TR_NOOP ("Ctrl+click the name"), {}, TR_NOOP ("Audition the channel") },
+        { S::channelRackMixer, TR_NOOP ("Selector"), { "rack.selectPrevious", "rack.selectNext" }, TR_NOOP ("Select (Ctrl: add, Shift: range)") },
+        { S::channelRackMixer, "", { "rack.moveUp", "rack.moveDown" }, TR_NOOP ("Move the selected channels") },
+        { S::channelRackMixer, "", { "rack.clone", "rack.deleteSelected" }, TR_NOOP ("Clone / delete the selected channels") },
+        { S::channelRackMixer, "", { "rack.sendToInserts" }, TR_NOOP ("Route to free mixer track") },
+        { S::channelRackMixer, "",
+          { "rack.mute1", "rack.mute2", "rack.mute3", "rack.mute4", "rack.mute5", "rack.mute6", "rack.mute7", "rack.mute8", "rack.mute9", "rack.mute10",
+            "rack.solo1", "rack.solo2", "rack.solo3", "rack.solo4", "rack.solo5", "rack.solo6", "rack.solo7", "rack.solo8", "rack.solo9", "rack.solo10" },
+          TR_NOOP ("Mute / solo channels 1-10 (typing piano off)") },
+        { S::channelRackMixer, TR_NOOP ("Knobs and faders"), {}, TR_NOOP ("Drag (Ctrl: fine), wheel, Alt+click or middle-click resets") },
+        { S::channelRackMixer, TR_NOOP ("Right-click a knob/fader"), {}, TR_NOOP ("Type value, reset, automation, MIDI link") },
+        { S::channelRackMixer, TR_NOOP ("Right-click Pattern / Song"), {}, TR_NOOP ("Show the Channel Rack / Playlist") },
+        { S::channelRackMixer, TR_NOOP ("Double-click Stop"), {}, TR_NOOP ("All notes off") },
+
+        { S::pianoRoll, TR_NOOP ("Click"), {}, TR_NOOP ("Create a note (or chord, via the selector)") },
+        { S::pianoRoll, TR_NOOP ("Drag"), {}, TR_NOOP ("Move; the right edge changes the length") },
+        { S::pianoRoll, TR_NOOP ("Right-click"), {}, TR_NOOP ("Delete") },
+        { S::pianoRoll, TR_NOOP ("Ctrl+drag"), {}, TR_NOOP ("Select (Ctrl+click adds to the selection)") },
+        { S::pianoRoll, TR_NOOP ("Shift+drag"), {}, TR_NOOP ("Copy") },
+        { S::pianoRoll, "", { "pianoRoll.selectAll", "pianoRoll.copy", "pianoRoll.cut", "pianoRoll.paste" }, TR_NOOP ("Select all, copy, cut, paste") },
+        { S::pianoRoll, "", { "pianoRoll.duplicate", "pianoRoll.quickQuantize" }, TR_NOOP ("Duplicate / quantize") },
+        { S::pianoRoll, "", { "pianoRoll.muteNotes", "pianoRoll.unmuteNotes" }, TR_NOOP ("Mute / unmute") },
+        { S::pianoRoll, "", { "pianoRoll.portamento", "pianoRoll.deselect" }, TR_NOOP ("Portamento / deselect") },
+        { S::pianoRoll, "", { "pianoRoll.transposeUp", "pianoRoll.transposeDown", "pianoRoll.shiftLeft", "pianoRoll.shiftRight" },
+          TR_NOOP ("Transpose a semitone / move by the grid") },
+        { S::pianoRoll, "", { "pianoRoll.octaveUp", "pianoRoll.octaveDown" }, TR_NOOP ("Transpose an octave") },
+        { S::pianoRoll, TR_NOOP ("Alt / Ctrl+wheel"), {}, TR_NOOP ("Disable snap / zoom") },
+
+        { S::playlist, TR_NOOP ("Click"), {}, TR_NOOP ("Paint the current pattern") },
+        { S::playlist, TR_NOOP ("Drag on the ruler"), {}, TR_NOOP ("Set the loop (right-click clears)") },
+        { S::playlist, TR_NOOP ("Right-click a clip name"), {}, TR_NOOP ("Split, make unique...") },
+        { S::playlist, TR_NOOP ("Track LED"), {}, TR_NOOP ("Mute the track") },
+        { S::playlist, "", { "playlist.selectAll", "playlist.copy", "playlist.cut", "playlist.paste", "playlist.duplicate" }, TR_NOOP ("Edit and duplicate") },
+    };
+    return list;
+}
+
+const char* sectionTitle (Section section)
+{
+    switch (section)
+    {
+        case Section::general: return TR_NOOP ("General");
+        case Section::workspace: return TR_NOOP ("Workspace");
+        case Section::channelRackMixer: return TR_NOOP ("Channel Rack and Mixer");
+        case Section::pianoRoll: return "Piano roll";
+        case Section::playlist: return "Playlist";
+    }
+    return "";
+}
+
+Context sectionContext (Section section)
+{
+    switch (section)
+    {
+        case Section::channelRackMixer: return Context::channelRack;
+        case Section::pianoRoll: return Context::pianoRoll;
+        case Section::playlist: return Context::playlist;
+        case Section::general:
+        case Section::workspace: break;
+    }
+    return Context::global;
+}
+
+namespace
+{
+    // Pattern layout with FL's File keys, Ctrl+N still Save new version's
+    bool newIsSaveVersion (const KeyMap& map)
+    {
+        return map.flFileKeys() && map.chordsFor ("file.saveNewVersion") == map.defaultsFor ("file.saveNewVersion");
+    }
+
+    // the panels where the row's (global) action's first key runs another action
+    bool keyTakenInEditors (const Row& row, const KeyMap& map)
+    {
+        if (row.actions.size() != 1 || row.actions.front() != "view.typingPiano")
+            return false;
+        const auto& keys = map.chordsFor (row.actions.front());
+        if (keys.empty())
+            return false;
+        for (const auto c : { Context::playlist, Context::pianoRoll })
+            if (const auto other = map.find (keys.front(), c, false); ! other.empty() && other != row.actions.front())
+                return true;
+        return false;
+    }
+}
+
+std::vector<std::string> shownActions (const Row& row, const KeyMap& map)
+{
+    auto out = row.actions;
+    if (newIsSaveVersion (map))
+        for (auto& id : out)
+            if (id == "file.new")
+                id = "file.saveNewVersion";
+    return out;
+}
+
+const char* description (const Row& row, const KeyMap& map)
+{
+    if (newIsSaveVersion (map) && std::find (row.actions.begin(), row.actions.end(), "file.new") != row.actions.end())
+        return TR_NOOP ("Save new version / open");
+    // FL 2026 (REA 168t2, measured): with the Playlist (or the Piano roll) focused, Ctrl+T adds an "Auto" time marker
+    if (keyTakenInEditors (row, map))
+        return TR_NOOP ("Typing keyboard to piano on/off (with the Playlist or Piano roll focused: a time marker, as in FL)");
+    return row.description;
+}
+
+std::string keysText (const Row& row, const KeyMap& map, modmap::Os os, const std::string* gesture)
+{
+    // each action's first key, grouped by modifiers in order of appearance
+    struct Group
+    {
+        std::uint8_t mods;
+        std::vector<std::string> names;
+    };
+    std::vector<Group> groups;
+    for (const auto& id : shownActions (row, map))
+    {
+        const auto& keys = map.chordsFor (id);
+        if (keys.empty())
+            continue;
+        const auto& c = keys.front();
+        auto name = toString (Chord { c.key, none });
+        auto it = std::find_if (groups.begin(), groups.end(), [&c] (const Group& g) { return g.mods == c.mods; });
+        if (it == groups.end())
+        {
+            groups.push_back ({ c.mods, {} });
+            it = groups.end() - 1;
+        }
+        it->names.push_back (name);
+    }
+
+    std::string out = gesture != nullptr ? *gesture : std::string (row.gesture);
+    for (const auto& g : groups)
+    {
+        auto prefix = toString (Chord { 'X', g.mods });
+        prefix.pop_back(); // ("Ctrl+")
+        std::string keys;
+        if (g.names.size() >= 4 && std::all_of (g.names.begin(), g.names.end(), [] (const std::string& n) { return n.size() == 1 && n[0] >= '0' && n[0] <= '9'; }))
+            keys = g.names.front() + ".." + g.names.back(); // ("1..0")
+        else
+        {
+            // a word the names share ("Numpad +", "Numpad -"): once
+            std::string common;
+            if (const auto space = g.names.front().find (' '); space != std::string::npos && g.names.size() > 1)
+            {
+                common = g.names.front().substr (0, space + 1);
+                for (const auto& n : g.names)
+                    if (n.compare (0, common.size(), common) != 0)
+                        common.clear();
+            }
+            for (std::size_t i = 0; i < g.names.size(); ++i)
+                keys += (i == 0 ? g.names[i] : "/" + g.names[i].substr (common.size()));
+        }
+        out += (out.empty() ? "" : " / ") + prefix + keys;
+    }
+    return modmap::keyNames (out, os);
+}
+} // namespace sheet
 
 } // namespace lynx::keys
