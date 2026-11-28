@@ -165,6 +165,11 @@ GitHub notes)
 - DAWproject export writes a sample other apps can't read as lossless FLAC only when its audio is exactly 16- or 24-bit;
   copying samples for an export is faster and checked as it goes.
 - A looped time selection that runs past the song's end no longer plays the clips at the end again (#324).
+- Every key of the F1 shortcut sheet is in *Manage shortcuts* and works while its panel has the keyboard, including the Piano
+  roll's Shift / Ctrl+arrows (transpose, octave, move) and Ctrl+D; on Windows a docked panel's keys reach it; on macOS the
+  sheet names ⌘ / ⌥ (#327).
+- u-he plugins (Zebra, Podolski, Tyrell…) no longer crash LYNX on Linux when they are removed some seconds after their editor
+  was closed (#329, #255; reproduced with the free u-he VST3s on 0.1.30 and 0.1.31.2, gone in 0.1.32).
 - The plugin window's pin (*Always on top*) no longer leaves a plugin's editor blank on Linux (#319); the empty Playlist's
   "Your song is built here" card no longer ghosts while you zoom or resize (#313); with every window closed, the workspace's
   card lists the window keys (F5, F6, F7, F9, Alt+F8) readably on any background (#305).
@@ -190,7 +195,8 @@ GitHub notes)
   WAV), clip gain and pitch are kept. MIDI files carry the tempo map, time signatures and the name; File › Open takes the
   meter. FL Studio Mobile export lists tempo and signature changes and markers, and leaves out clips of muted tracks.
 - Hosted plugins: a plugin window resizing itself in a loop no longer freezes LYNX; CLAP plugins get a buffer per audio port
-  (FabFilter's CLAP effects crashed), a Sidechain input and the transport; a plugin installed in several formats loads VST3,
+  (FabFilter's CLAP effects crashed), a Sidechain input and the transport, so tempo-synced CLAP plugins follow the song's
+  tempo (Discord); a plugin installed in several formats loads VST3,
   then CLAP, then VST2.
 - The undo history is capped at 1 GB as well as its step count (a big project's 100 steps reached ~1 GB); the splash goes at
   the logo drop on Linux and macOS.
