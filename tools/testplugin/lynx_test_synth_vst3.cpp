@@ -11,7 +11,7 @@
 // Sound: one sine voice per note on (a second note on of a sounding key adds a second voice, as a polyphonic synth
 // does). The voices are kept by noteId, the VST3 way (round 190fg): a note off with an id ends the voice of that id;
 // without one (-1) it ends the oldest voice of its key. With the environment variable LYNX_TEST_SYNTH_LOG = a file path
-// it appends to <path>.<instance> one line per process call ("P<instance> <ppq> <samples> <playing> <rt|off> <voices>") and per
+// it appends to <path>.<instance> one line per process call ("P<instance> <ppq> <samples> <playing> <rt|off> <voices> <tempo>") and per
 // event ("E<instance> on|off <key> <sampleOffset> <noteId>"): what the host sent and when.
 // Round 190hn (issue #138): LYNX_TEST_SYNTH_BOOT_MS = n makes each instance behave like a hardware emulator booting its
 // firmware (gearmulator's JE-8086, ...): for its first n ms of processed audio after it was made, note ons are dropped
@@ -210,7 +210,9 @@ public:
             const auto* c = data.processContext;
             const auto playing = c != nullptr && (c->state & ProcessContext::kPlaying) != 0;
             const auto ppq = c != nullptr && (c->state & ProcessContext::kProjectTimeMusicValid) != 0 ? c->projectTimeMusic : -1.0;
-            std::fprintf (log, "P%d %.9f %d %d %s %d\n", id, ppq, (int) n, playing ? 1 : 0, offline ? "off" : "rt", voiceCount);
+            // (round 190sj: the tempo it was given last, -1 for none; synthlog.py reads the first six fields)
+            const auto tempo = c != nullptr && (c->state & ProcessContext::kTempoValid) != 0 ? c->tempo : -1.0;
+            std::fprintf (log, "P%d %.9f %d %d %s %d %.3f\n", id, ppq, (int) n, playing ? 1 : 0, offline ? "off" : "rt", voiceCount, tempo);
         }
 
         float* left = nullptr;

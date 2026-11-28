@@ -206,12 +206,12 @@
                 drawn = i;
         // Ctrl+B: a unique copy; Ctrl+Alt+B: a linked one
         pl.selectClipsForSnapshot ({ drawn });
-        pl.handleKey (juce::KeyPress ('b', juce::ModifierKeys::commandModifier, 0));
+        pl.keyForTests (juce::KeyPress ('b', juce::ModifierKeys::commandModifier, 0));
         engine.dispatchPendingMessages();
         check ("ctrl_b_copy_is_unique", song.patterns.size() == patternsBefore + 2 && trackclips::uses (song).back() == 1
                                             && pl.clipSelectionForTests().size() == 1
                                             && song.playlist[(std::size_t) pl.clipSelectionForTests().front()].pattern == (int) song.patterns.size() - 1);
-        pl.handleKey (juce::KeyPress ('b', juce::ModifierKeys::commandModifier | juce::ModifierKeys::altModifier, 0));
+        pl.keyForTests (juce::KeyPress ('b', juce::ModifierKeys::commandModifier | juce::ModifierKeys::altModifier, 0));
         engine.dispatchPendingMessages();
         const auto linkedPattern = pl.clipSelectionForTests().empty() ? -1 : song.playlist[(std::size_t) pl.clipSelectionForTests().front()].pattern;
         check ("ctrl_alt_b_copy_is_linked", song.patterns.size() == patternsBefore + 2 && trackclips::uses (song)[(std::size_t) linkedPattern] == 2);
@@ -223,7 +223,7 @@
                 if (song.playlist[(std::size_t) i].pattern == linkedPattern)
                     both.push_back (i);
             pl.selectClipsForSnapshot (both);
-            pl.handleKey (juce::KeyPress (juce::KeyPress::deleteKey));
+            pl.keyForTests (juce::KeyPress (juce::KeyPress::deleteKey));
             engine.dispatchPendingMessages();
             check ("delete_last_clips_deletes_the_track_clip", song.patterns.size() == patternsBefore + 1, juce::String ((int) song.patterns.size()));
             engine.undo();
@@ -238,11 +238,11 @@
                     lead3 = i;
             const auto notes = lead3 >= 0 ? song.patterns[(std::size_t) song.playlist[(std::size_t) lead3].pattern].notes : std::vector<Note> {};
             pl.selectClipsForSnapshot ({ lead3 });
-            pl.handleKey (juce::KeyPress ('x', juce::ModifierKeys::commandModifier, 0));
+            pl.keyForTests (juce::KeyPress ('x', juce::ModifierKeys::commandModifier, 0));
             engine.dispatchPendingMessages();
             const auto afterCut = song.patterns.size();
             check ("cut_deletes_the_track_clip", lead3 >= 0 && afterCut == patternsBefore + 1, juce::String ((int) afterCut));
-            pl.handleKey (juce::KeyPress ('v', juce::ModifierKeys::commandModifier, 0));
+            pl.keyForTests (juce::KeyPress ('v', juce::ModifierKeys::commandModifier, 0));
             engine.dispatchPendingMessages();
             check ("paste_brings_a_copy", song.patterns.size() == afterCut + 1 && song.patterns.back().trackClip && song.patterns.back().notes == notes
                                               && trackclips::uses (song).back() == 1);

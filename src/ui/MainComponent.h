@@ -185,6 +185,10 @@ public:
     // The Clip-launch workflow's detail view (round 183a), made with the grid; nullptr until then.
     DetailView* getDetailViewForSnapshot() const noexcept { return detailView.get(); }
     bool runActionForSnapshot (const std::string& id) { return runAction (id); }
+    // Tests (round 190sj): sees every action before it runs; false = taken as run without running it (the F1 sheet check
+    // presses keys that would open file choosers and dialogs)
+    static std::function<bool (const std::string&)> actionFilterForCheck;
+    static std::function<void (const juce::KeyPress&)> keySeenForCheck; // (tests: every key MainComponent::keyPressed gets)
     // round 190mz (--undoshot190mz): Settings › General › "Alternate undo mode"
     bool getAlternateUndo() const noexcept { return alternateUndo; }
     void setAlternateUndoForSnapshot (bool on) noexcept { alternateUndo = on; }
@@ -223,6 +227,7 @@ public:
     void openQuickAddForTest() { showQuickAdd(); } // --windowtest
     Workspace& workspaceForTest() { return workspace; } // --plugwintest dock mode (issue #116)
     const keys::KeyMap& getKeyMapForSnapshot() const { return keyMap; }
+    keys::KeyMap& keyMapForCheck() { return keyMap; } // (round 190sj: a remap, as Manage shortcuts makes one)
     juce::Component* setupOverlayForTest() const { return setupOverlay.get(); }
     // --- round 190np: first-run onboarding (core/Onboarding.h, ui/Onboarding.h, ui/MainOnboarding.cpp) ---------------------
     // The welcome card ("Where are you coming from?"): at the first start of a fresh profile, and from Help › Welcome...
@@ -265,6 +270,7 @@ public:
     juce::Component& typingPianoButtonForTest() noexcept { return typingPianoButton; } // (hotfix 0.1.31.2, round 190ra)
     void showShortcutManagerForTest() { showShortcutManager(); } // (round 190ra, #244)
     void setTypingPianoForTest (bool on) { setTypingPiano (on); } // (round 190ra)
+    bool typingPianoForCheck() const noexcept { return typingPiano; } // (round 190sj, issue #327)
     liveui::Context getLiveContextForSnapshot() { return liveContext(); } // (rollup 0.1.31 step 3: --rollup031s3shot)
     // issue #232 stage 2 (round 190nz, --tabs2shot190nz): the Window menu and the audio device bar without other windows
     juce::PopupMenu windowMenuForSnapshot() { return windowMenu(); }

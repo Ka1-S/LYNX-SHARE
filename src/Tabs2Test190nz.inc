@@ -247,7 +247,7 @@
                     engine.editSong ([] (Song& s) { s.currentPattern = 0; });
                     engine.dispatchPendingMessages();
                     roll.selectAll();
-                    roll.handleKey (ctrl ('c'));
+                    roll.keyForTests (ctrl ('c'));
                 }
                 else if (step == "big")
                 {
@@ -255,7 +255,7 @@
                     engine.editSong ([] (Song& s) { s.currentPattern = 1; });
                     engine.dispatchPendingMessages();
                     roll.selectAll();
-                    roll.handleKey (ctrl ('c'));
+                    roll.keyForTests (ctrl ('c'));
                     const auto text = juce::SystemClipboard::getTextFromClipboard();
                     check ("A: 6,000 notes go through the side file (the clipboard holds its path, " + juce::String (text.length()) + " characters)",
                            text.contains ("\nfile ") && text.length() < 1000);
@@ -263,7 +263,7 @@
                 else if (step == "clips")
                 {
                     playlist.selectForSnapshot ({ 0, 1, 2 });
-                    playlist.handleKey (ctrl ('c'));
+                    playlist.keyForTests (ctrl ('c'));
                 }
                 else if (step == "steps")
                 {
@@ -326,7 +326,7 @@
                     }, 60);
                     check ("B: the system clipboard (the other process's X11 selection) holds A's notes", arrived);
                     const auto before = (int) s.patterns[0].notes.size();
-                    roll.handleKey (ctrl ('v'));
+                    roll.keyForTests (ctrl ('v'));
                     engine.dispatchPendingMessages();
                     std::vector<int> keys;
                     for (const auto& n : engine.getSong().patterns[0].notes)
@@ -345,7 +345,7 @@
                     engine.setSelectedChannel (2);
                     engine.dispatchPendingMessages();
                     const auto before = (int) s.patterns[0].notes.size();
-                    roll.handleKey (ctrl ('v'));
+                    roll.keyForTests (ctrl ('v'));
                     engine.dispatchPendingMessages();
                     line ("pasted " + juce::String ((int) engine.getSong().patterns[0].notes.size() - before) + " notes");
                     check ("B: 6,000 notes pasted from the side file", (int) engine.getSong().patterns[0].notes.size() == before + 6000);
@@ -353,7 +353,7 @@
                 else if (step == "clips")
                 {
                     const auto channels = s.channels.size(), clips = s.playlist.size(), patterns = s.patterns.size();
-                    playlist.handleKey (ctrl ('v'));
+                    playlist.keyForTests (ctrl ('v'));
                     engine.dispatchPendingMessages();
                     const auto& after = engine.getSong();
                     check ("B: Ctrl+V in the Playlist pastes the three clips", after.playlist.size() == clips + 3);
@@ -383,7 +383,7 @@
                     }
                     // a second paste: nothing new but the clips
                     const auto channels2 = engine.getSong().channels.size(), patterns2 = engine.getSong().patterns.size();
-                    playlist.handleKey (ctrl ('v'));
+                    playlist.keyForTests (ctrl ('v'));
                     engine.dispatchPendingMessages();
                     check ("B: pasted again, the same channels and pattern are used", engine.getSong().channels.size() == channels2
                                                                                         && engine.getSong().patterns.size() == patterns2 && engine.getSong().playlist.size() == clips + 6);

@@ -813,6 +813,33 @@ struct Workspace::EditorWatch final : juce::ComponentListener
     Workspace& owner;
 };
 
+// Issue #327 (round 190sj, Windows): a docked panel is a native child window of the main window there (issue #116), and a
+// click can give it the system's keyboard focus. Its keys then reached only the global actions (the secondary windows'
+// path, nativechild::forwardUnusedKeys): the Piano roll's Shift / Ctrl+arrows, tools and the other panel keys did nothing,
+// and Ctrl+T in the Playlist switched the typing keyboard instead of FL's marker. They take the main window's own key
+// handling now, as a detached panel's window does. (Its key-down stays taken on Windows, as the forwarder's was: JUCE
+// would otherwise post it on to the main window, which would press it a second time.)
+struct Workspace::PanelKeyRouter final : juce::KeyListener
+{
+    explicit PanelKeyRouter (Workspace& w) : owner (w) {}
+    Workspace& owner;
+
+    bool keyPressed (const juce::KeyPress& key, juce::Component*) override
+    {
+        return owner.onKeyInDetachedWindow != nullptr && owner.onKeyInDetachedWindow (key);
+    }
+
+    bool keyStateChanged (bool isKeyDown, juce::Component* origin) override
+    {
+       #if JUCE_WINDOWS
+        return isKeyDown && origin != nullptr && nativechild::isAttached (*origin);
+       #else
+        juce::ignoreUnused (isKeyDown, origin);
+        return false;
+       #endif
+    }
+};
+
 Workspace::Workspace()
 {
     for (int i = 0; i < workspace::panelCount; ++i)
@@ -821,6 +848,7 @@ Workspace::Workspace()
         addChildComponent (*frames[(std::size_t) i]);
     }
 
+    panelKeyRouter = std::make_unique<PanelKeyRouter> (*this);
     setWantsKeyboardFocus (false);
     setMouseClickGrabsKeyboardFocus (false);
     if (nativechild::dockingEnabled())
@@ -834,7 +862,10 @@ Workspace::~Workspace()
     peerWatch.reset();
     // the native child frames go before the main window's native window does
     for (auto& f : frames)
+    {
         nativechild::detach (*f);
+        f->removeKeyListener (panelKeyRouter.get());
+    }
     for (auto& f : dockedFrames)
         if (f != nullptr)
             nativechild::detach (*f);
@@ -1589,6 +1620,7 @@ void Workspace::applyLayout (bool fadePanels)
                 if (nativeFader != nullptr)
                     nativeFader->stop (frame);
                 nativechild::detach (frame);
+                frame.removeKeyListener (panelKeyRouter.get());
                 removeChildComponent (&frame);
                 frame.setVisible (true);
                 frame.setSize (state.bounds.w, state.bounds.h);
@@ -1615,7 +1647,7 @@ void Workspace::applyLayout (bool fadePanels)
             {
                 removeChildComponent (&frame);
                 if (nativechild::attach (frame, *this))
-                    nativechild::forwardUnusedKeys (frame);
+                    frame.addKeyListener (panelKeyRouter.get()); // (issue #327: not nativechild::forwardUnusedKeys, the global keys only)
                 else
                     addChildComponent (frame); // (no native window yet: PeerWatch tries again when it comes)
             }
@@ -1624,6 +1656,7 @@ void Workspace::applyLayout (bool fadePanels)
                 if (nativeFader != nullptr)
                     nativeFader->stop (frame);
                 nativechild::detach (frame);
+                frame.removeKeyListener (panelKeyRouter.get());
                 addChildComponent (frame);
             }
 

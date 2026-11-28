@@ -1,4 +1,5 @@
 #include "ui/AutoLookEditor.h"
+#include "ui/FlMods.h"
 #include "engine/SafeWrite.h"
 #include "ui/ControllerBridge.h"
 #include "ui/KeyFocus.h"
@@ -2524,8 +2525,12 @@ bool MainComponent::shouldDropFilesWhenDraggedExternally (const juce::DragAndDro
     return externaldrag::shouldDropFiles (details, &engine.getSong(), files, canMoveFiles);
 }
 
+std::function<void (const juce::KeyPress&)> MainComponent::keySeenForCheck;
+
 bool MainComponent::keyPressed (const juce::KeyPress& key)
 {
+    if (keySeenForCheck != nullptr) // (round 190sj: --keyroute190sjtest reports the keys that arrive)
+        keySeenForCheck (key);
     // round 190rx: Esc ends "Link to MIDI controller (move a knob...)" when no controller moved (with none connected it
     // waited for ever, the hint bar held on its message); first, so no other Esc (focus give-back, close the panel)
     // takes it
@@ -2929,8 +2934,13 @@ void MainComponent::showActionSearch()
     actionSearch->toFront (false);
 }
 
+std::function<bool (const std::string&)> MainComponent::actionFilterForCheck;
+
 bool MainComponent::runAction (const std::string& id)
 {
+    // (round 190sj, --selftest "keysheet190sj": every key of the F1 sheet pressed; false = recorded, not run)
+    if (actionFilterForCheck != nullptr && ! actionFilterForCheck (id))
+        return true;
     auto is = [&id] (const char* name) { return id == name; };
 
     if (id == "simple.touchMode") // round 190pm (P23, LYNX extra): View › Touch mode (Simple layout)
@@ -12769,72 +12779,32 @@ void MainComponent::rememberRecent (const juce::File& file)
 
 std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::KeyMap* keyMapIn, std::function<void()> onManageShortcuts)
 {
-    // shortcut sheet: sections of "keys - action" rows, in two columns
+    // shortcut sheet: sections of "keys - action" rows, in two columns. Issue #327 (round 190sj): the rows are keys::sheet's
+    // (core/KeyMap.h): every key shown is a key-map action, written with the live map's keys (a remapped one too; macOS: ⌘ / ⌥)
     struct Row
     {
-        const char* keys;
-        const char* action;
+        juce::String keys, action;
     };
     struct Section
     {
-        const char* title;
+        juce::String title;
         std::vector<Row> rows;
     };
 
-    static const std::vector<Section> sections {
-        { TR_NOOP ("General"),
-          { { TR_NOOP ("Space"), TR_NOOP ("Play / stop (back to where playback started)") },
-            { "Ctrl+Space", TR_NOOP ("Play / pause") },
-            { "Ctrl+Z / Ctrl+Y", TR_NOOP ("Undo / redo") },
-            { "Ctrl+N / Ctrl+O", TR_NOOP ("New project / open") },
-            { "Ctrl+S / Ctrl+Shift+S", TR_NOOP ("Save / save as") },
-            { "Ctrl+R", TR_NOOP ("Export audio") },
-            { "Enter", TR_NOOP ("Maximize or restore the Playlist") },
-            { "L", TR_NOOP ("Pattern / song mode") },
-            { "Ctrl+T", TR_NOOP ("Typing keyboard to piano on/off") },
-            { "Z..M  Q..P", TR_NOOP ("PC keyboard as a piano (selected channels)") },
-            { "Numpad +/-", TR_NOOP ("Next / previous pattern") },
-            { "Ctrl+Shift+Ins", TR_NOOP ("Insert an empty pattern before the current one") } } },
-        { TR_NOOP ("Workspace"),
-          { { TR_NOOP ("Drag a panel title"), TR_NOOP ("Move (snaps; Alt: free)") },
-            { TR_NOOP ("Double-click a title"), TR_NOOP ("Maximize / restore") },
-            { TR_NOOP ("Title buttons"), TR_NOOP ("Detach into a window, maximize, close") },
-            { TR_NOOP ("View menu"), TR_NOOP ("Reset, save and load layouts") } } },
-        { TR_NOOP ("Channel Rack and Mixer"),
-          { { TR_NOOP ("Click the name"), TR_NOOP ("Open/close the editor (Alt keeps others open)") },
-            { TR_NOOP ("Ctrl+click the name"), TR_NOOP ("Audition the channel") },
-            { TR_NOOP ("Selector / Up, Down"), TR_NOOP ("Select (Ctrl: add, Shift: range)") },
-            { "Alt+Up / Alt+Down", TR_NOOP ("Move the selected channels") },
-            { "Alt+C / Alt+Del", TR_NOOP ("Clone / delete the selected channels") },
-            { "Ctrl+L", TR_NOOP ("Route to free mixer track") },
-            { TR_NOOP ("1..0 / Ctrl+1..0"), TR_NOOP ("Mute / solo channels 1-10 (typing piano off)") },
-            { TR_NOOP ("Knobs and faders"), TR_NOOP ("Drag (Ctrl: fine), wheel, Alt+click or middle-click resets") },
-            { TR_NOOP ("Right-click a knob/fader"), TR_NOOP ("Type value, reset, automation, MIDI link") },
-            { TR_NOOP ("Right-click Pattern / Song"), TR_NOOP ("Show the Channel Rack / Playlist") },
-            { TR_NOOP ("Double-click Stop"), TR_NOOP ("All notes off") } } },
-        { "Piano roll",
-          { { TR_NOOP ("Click"), TR_NOOP ("Create a note (or chord, via the selector)") },
-            { TR_NOOP ("Drag"), TR_NOOP ("Move; the right edge changes the length") },
-            { TR_NOOP ("Right-click"), TR_NOOP ("Delete") },
-            { TR_NOOP ("Ctrl+drag"), TR_NOOP ("Select (Ctrl+click adds to the selection)") },
-            { TR_NOOP ("Shift+drag"), TR_NOOP ("Copy") },
-            { "Ctrl+A/C/X/V", TR_NOOP ("Select all, copy, cut, paste") },
-            { "Ctrl+B / Ctrl+Q", TR_NOOP ("Duplicate / quantize") },
-            { "Alt+M / Shift+Alt+M", TR_NOOP ("Mute / unmute") },
-            { "Ctrl+P / Ctrl+D", TR_NOOP ("Portamento / deselect") },
-            { TR_NOOP ("Shift+arrows"), TR_NOOP ("Transpose a semitone / move by the grid (Ctrl+Up/Down: an octave)") },
-            { TR_NOOP ("Alt / Ctrl+wheel"), TR_NOOP ("Disable snap / zoom") } } },
-        { "Playlist",
-          { { TR_NOOP ("Click"), TR_NOOP ("Paint the current pattern") },
-            { TR_NOOP ("Drag on the ruler"), TR_NOOP ("Set the loop (right-click clears)") },
-            { TR_NOOP ("Right-click a clip name"), TR_NOOP ("Split, make unique...") },
-            { TR_NOOP ("Track LED"), TR_NOOP ("Mute the track") },
-            { "Ctrl+A/C/X/V  Ctrl+B", TR_NOOP ("Edit and duplicate") } } },
-    };
-
-    // the fourth column: every F-key of the live key map (issue #23: the sheet listed no F-keys), custom keys included
     const keys::KeyMap defaults;
     const auto& map = keyMapIn != nullptr ? *keyMapIn : defaults;
+    std::vector<Section> sections;
+    for (const auto& r : keys::sheet::rows())
+    {
+        const auto title = tr (keys::sheet::sectionTitle (r.section));
+        if (sections.empty() || sections.back().title != title)
+            sections.push_back ({ title, {} });
+        const auto gesture = r.typingKeys ? std::string (r.gesture) : tr (r.gesture).toStdString();
+        sections.back().rows.push_back ({ juce::String::fromUTF8 (keys::sheet::keysText (r, map, modmap::hostOs(), &gesture).c_str()),
+                                          flmods::keyNames (tr (keys::sheet::description (r, map))) });
+    }
+
+    // the fourth column: every F-key of the live key map (issue #23: the sheet listed no F-keys), custom keys included
     std::vector<std::pair<juce::String, juce::String>> functionKeys;
     for (const auto& b : map.functionKeyBindings())
         if (const auto* action = keys::findAction (b.actionId))
@@ -12852,7 +12822,8 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
 
     struct Sheet final : juce::Component
     {
-        Sheet (std::vector<std::pair<juce::String, juce::String>> f, std::function<void()> onManage) : fkeys (std::move (f))
+        Sheet (std::vector<Section> s, std::vector<std::pair<juce::String, juce::String>> f, std::function<void()> onManage)
+            : sections (std::move (s)), fkeys (std::move (f))
         {
             // issue #234 (round 190ns): the way to change these keys, in the free space under the first columns (FL's
             // shortcut list and its Manage shortcuts window are apart too; LYNX's sheet links them so the keys are found)
@@ -12910,12 +12881,12 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
                 g.fillRoundedRectangle ((float) x, (float) y + 4.0f, 3.0f, 12.0f, 1.5f);
                 g.setColour (colour::textPrimary);
                 g.setFont (font (type::title, true));
-                g.drawText (tr (section.title), x + 10, y, columnWidth - 10, 20, juce::Justification::centredLeft);
+                g.drawText (section.title, x + 10, y, columnWidth - 10, 20, juce::Justification::centredLeft);
                 y += 28;
 
                 for (const auto& row : section.rows)
                 {
-                    const auto keys = tr (row.keys);
+                    const auto& keys = row.keys;
                     g.setFont (font (type::small, true));
                     const auto keyWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), keys)) + 14;
                     g.setColour (colour::bg4);
@@ -12925,7 +12896,7 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
                     g.setColour (colour::textSecondary);
                     g.setFont (font (type::body));
                     // (round 190oj WG-4: an action that does not fit on one line at 85 % takes two lines, instead of "res...")
-                    const auto action = flFileKeys && juce::String (row.action) == "New project / open" ? tr ("Save new version / open") : tr (row.action);
+                    const auto& action = row.action; // (round 190rs's "Save new version / open": keys::sheet::description)
                     const auto room = columnWidth - keyWidth - 10;
                     if (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), action) * 0.85f > (float) room)
                     {
@@ -12969,15 +12940,13 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
             }
         }
 
+        std::vector<Section> sections;
         std::vector<std::pair<juce::String, juce::String>> fkeys;
-        bool flFileKeys = false; // round 190rs (D-4): the Pattern layout's Ctrl+N is FL's Save new version
         juce::Label manageNote;
         juce::HyperlinkButton manage;
     };
 
-    auto sheet = std::make_unique<Sheet> (std::move (functionKeys), std::move (onManageShortcuts));
-    sheet->flFileKeys = map.flFileKeys() && map.chordsFor ("file.saveNewVersion") == map.defaultsFor ("file.saveNewVersion");
-    return sheet;
+    return std::make_unique<Sheet> (std::move (sections), std::move (functionKeys), std::move (onManageShortcuts));
 }
 
 void MainComponent::showHelp()

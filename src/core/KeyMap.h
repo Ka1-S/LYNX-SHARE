@@ -9,6 +9,8 @@
 // Modified chords (Ctrl/Alt), F-keys and the non-printable keys (Space, Enter, arrows, Delete...)
 // always work.
 
+#include "core/ModifierMap.h"
+
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -243,6 +245,37 @@ private:
     std::vector<char> userSet;     // parallel to actions(): set by setChords / loadJson (the user's own keys)
     std::vector<Chord> defaultChords (std::size_t index) const;
 };
+
+// The F1 shortcut sheet's first three columns as data (issue #327, round 190sj). Every key it names is a key-map action:
+// the sheet shows the live map's keys (a remapped one too, and on macOS FL-for-Mac's ⌘ / ⌥), Manage shortcuts lists
+// them, and a test presses each one in its panel. The rows without actions are mouse gestures and places ("Click", "Drag
+// a panel title"); "Z..M  Q..P" is the typing keyboard's layout (its notes, chosen in the typing keyboard's menu).
+namespace sheet
+{
+    enum class Section { general, workspace, channelRackMixer, pianoRoll, playlist };
+    struct Row
+    {
+        Section section;
+        const char* gesture;              // a mouse gesture or a place, shown before the keys; "" for none
+        std::vector<std::string> actions; // the key-map actions of the row's keys (none: a mouse row)
+        const char* description;          // English (translated by the UI)
+        bool typingKeys = false;          // the typing keyboard's note keys
+    };
+    const std::vector<Row>& rows();
+    const char* sectionTitle (Section section); // English
+    // The panel a section's keys need (the key map's context); global for General
+    Context sectionContext (Section section);
+    // The actions a row shows with `map` (Pattern layout, FL's File keys: Ctrl+N is Save new version, so the New project /
+    // open row names that action while its key is still the default one).
+    std::vector<std::string> shownActions (const Row& row, const KeyMap& map);
+    // The row's description with `map` (English): "Save new version / open" in that case.
+    const char* description (const Row& row, const KeyMap& map);
+    // The row's keys with `map`: each shown action's first key; keys with the same modifiers joined ("Ctrl+A/C/X/V",
+    // "Alt+Up/Down", "Numpad +/-"), four or more in a row as a range ("1..0"), the groups apart with " / "; the gesture
+    // first ("Selector / Up/Down"; `gesture`: its translation, else the English one). An action without a key is left out.
+    // On macOS (`os`) with FL-for-Mac's key names.
+    std::string keysText (const Row& row, const KeyMap& map, modmap::Os os = modmap::hostOs(), const std::string* gesture = nullptr);
+}
 
 // F10 / F11 (MIDI settings / Project info), FL's rule (FLEngine 0x13545f0, round 167o): when the Settings window is
 // open on the asked page the key closes it; open on another page it switches to the asked one; closed, it opens.

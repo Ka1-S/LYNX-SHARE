@@ -13,7 +13,8 @@
  *   state-context  a state saved for a preset / a duplicate / the project ("save context=<n>", "load context=<n>")
  *   remote-controls one page "Test / Main": Level, Width, then empty knobs
  *   preset-discovery + preset-load: three presets inside the plugin ("Low" 0.25, "Mid" 0.5, "High" 0.75)
- * and the parameter events it received ("P <time> <value> n=<frames>", the first 400).
+ * and the parameter events it received ("P <time> <value> n=<frames>", the first 400), and (round 190sj) the transport's
+ * tempo each time it changes ("T <tempo> <playing>", "T none <playing>" when the host gives no transport).
  */
 #include <clap/clap.h>
 #include <stdatomic.h>
@@ -70,6 +71,8 @@ typedef struct
     clap_plugin_t plugin;
     const clap_host_t* host;
     double level, width;
+    double lastTempo; /* round 190sj: the last tempo logged */
+    int lastPlaying;
     int calls, logged;
     atomic_int tasks;
     atomic_ullong threadIds[8];
@@ -314,6 +317,20 @@ static clap_process_status p_process (const clap_plugin_t* p, const clap_process
     for (; next < events; ++next)
         apply_event (e, proc->in_events->get (proc->in_events, next), n);
 
+    /* round 190sj: the tempo the host's transport says, each time it changes ("T <tempo> <playing>"; "T none" without one) */
+    {
+        const double tempo = proc->transport != NULL && (proc->transport->flags & CLAP_TRANSPORT_HAS_TEMPO) ? proc->transport->tempo : -1.0;
+        const int playing = proc->transport != NULL && (proc->transport->flags & CLAP_TRANSPORT_IS_PLAYING) ? 1 : 0;
+        if (e->calls == 0 || tempo != e->lastTempo || playing != e->lastPlaying)
+        {
+            char line[64];
+            if (tempo < 0.0) snprintf (line, sizeof (line), "T none %d\n", playing);
+            else snprintf (line, sizeof (line), "T %.3f %d\n", tempo, playing);
+            say (line);
+            e->lastTempo = tempo;
+            e->lastPlaying = playing;
+        }
+    }
     if (e->calls == 4)
     {
         /* round 190rk: what the host passed (one buffer per port; a transport) */
