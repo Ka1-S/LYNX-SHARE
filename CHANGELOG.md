@@ -167,9 +167,7 @@ GitHub notes)
 - A looped time selection that runs past the song's end no longer plays the clips at the end again (#324).
 - *File › Export › DAWproject* and *Save a copy as FL Studio Mobile project* did nothing in 0.1.31.x (the file window was
   closed before it opened); they open their file window again (Discord).
-- Every key of the F1 shortcut sheet is in *Manage shortcuts* and works while its panel has the keyboard, including the Piano
-  roll's Shift / Ctrl+arrows (transpose, octave, move) and Ctrl+D; on Windows a docked panel's keys reach it; on macOS the
-  sheet names ⌘ / ⌥ (#327).
+- On macOS the F1 shortcut sheet names ⌘ / ⌥ instead of Ctrl / Alt (#327).
 - u-he plugins (Zebra, Podolski, Tyrell…) no longer crash LYNX on Linux when they are removed some seconds after their editor
   was closed (#329, and possibly #255; reproduced with the free u-he VST3s on 0.1.30 and 0.1.31.2, gone in
   0.1.32).
