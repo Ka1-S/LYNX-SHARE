@@ -1,9 +1,9 @@
 ---
-source: 6916fc82b3
+source: a2ec4e231c
 ---
 ![Das Fenster Tastenkürzel verwalten: eine durchsuchbare Liste von Aktionen mit ihren Tasten](/assets/img/wiki/shortcuts.webp)
 
-Das sind die Standardtasten in 0.1.26 Alpha. `Hilfe › Tastenkürzel` (`F1`) zeigt die Tastenkürzel-Übersicht in der App. `Optionen › Tastenkürzel verwalten...` öffnet den Editor aus dem Bild, in dem du sie änderst.
+Das sind die Standardtasten in 0.1.32 Alpha. `Hilfe › Tastenkürzel` (`F1`) zeigt die Tastenkürzel-Übersicht in der App. `Optionen › Tastenkürzel verwalten...` öffnet den Editor aus dem Bild, in dem du sie änderst.
 
 > Unter macOS zeigt die App die Tasten mit Mac-Namen: Ctrl erscheint als ⌘ und Alt als ⌥.
 

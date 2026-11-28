@@ -1,5 +1,5 @@
 ---
-source: e2ff3c3bd4
+source: 464d564d1a
 ---
 ![Das Fenster Rückgängig-Verlauf: sechs Schritte von Start bis Add notes, mit Mute: Kick als aktuellem](/assets/img/wiki/history.webp)
 
@@ -65,12 +65,12 @@ Der Bereich `Sicherung` unter `Optionen › Allgemeine Einstellungen...` hat die
 | `Sicherungen warten, solange der Song läuft oder auf einem MIDI-Keyboard gespielt wird` | Hält ein Backup zurück, damit es dich nicht unterbricht |
 | `Längste Pause zwischen Backups` | 5 bis 60 Minuten. Nach dieser Zeit wird auch während des Spielens ein Backup angelegt |
 
-Ist die letzte Sitzung unerwartet beendet worden, bietet der nächste Start an, das neueste Backup dieser Sitzung zu öffnen.
+Ist die letzte Sitzung unerwartet beendet worden, bietet der nächste Start an, das neueste Backup dieser Sitzung zu öffnen. `Sicherung ohne Plugins von Drittanbietern öffnen` öffnet es mit ausgeschalteten Plugins und behält deren Einstellungen. Es ist die Standardschaltfläche, wenn das Fenster eines Plugins beim Ende der Sitzung offen war.
 
 ## Gut zu wissen
 
 - Der Verlauf wird nicht mit dem Projekt gespeichert. Ein Projekt zu öffnen oder ein neues zu beginnen leert ihn.
-- Ist der Verlauf voll, fallen die ältesten Schritte weg.
+- Ist der Verlauf voll oder belegen seine Schritte mehr als 1 GB Speicher, fallen die ältesten Schritte weg.
 - In einer Live-Online-Session holen Rückgängig und Wiederholen nur deine eigenen Änderungen zurück, nie die anderer.
 - Steht `Sicherungskopie speichern` auf `Nie`, bleiben die Kopien, die beim Überspeichern einer Datei entstehen, trotzdem erhalten.
 - Der Einstellungsordner ist `%APPDATA%\LYNX` unter Windows, `~/Library/Application Support/LYNX` unter macOS und `~/.config/LYNX` unter Linux.

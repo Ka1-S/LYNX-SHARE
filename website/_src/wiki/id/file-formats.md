@@ -1,14 +1,14 @@
 ---
-source: 96ea3b3012
+source: 2b3ac1f443
 ---
-LYNX SHARE menyimpan proyek sebagai file `.lynx`. Program ini juga membuka proyek dari program lain, memuat file audio yang umum, dan mengekspor audio, MIDI, dan proyek untuk program lain. Tabel mencantumkan setiap format di 0.1.31 alpha.
+LYNX SHARE menyimpan proyek sebagai file `.lynx`. Program ini juga membuka proyek dari program lain, memuat file audio yang umum, dan mengekspor audio, MIDI, dan proyek untuk program lain. Tabel mencantumkan setiap format di 0.1.32 alpha.
 
 Proyek yang dibuka dari format program lain adalah impor. `File › Simpan` lalu menanyakan tempat menulis file `.lynx`, dan file aslinya tidak pernah diubah.
 
 ## Membuka proyek dari program lain
 
 1. Pilih `File › Buka...` (`Ctrl+O`).
-2. Pilih file `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, atau `.zip`.
+2. Pilih file `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip`, atau modul tracker (`.mod`, `.xm`, `.s3m`, `.it`).
 3. Pilih `Bantuan › Laporan impor proyek terakhir` untuk membaca apa yang diperkirakan atau dilewati.
 4. Pilih `File › Simpan` lalu tentukan tempat menulis file `.lynx`.
 
@@ -75,6 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 - `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, atau `.blx` tidak pernah ditulis saat kamu menyimpan. Perintah ekspor menulis file baru.
 - File `.wv` hanya bisa dibaca.
 - `.zip` diekstrak ke folder dulu, lalu proyek di dalamnya dibuka.
+- File `.bwproject` milik Bitwig Studio sendiri tidak bisa dibuka. Ekspor DAWproject dari Bitwig lalu buka itu, dan untuk kembali pakai `File › Ekspor › DAWproject (.dawproject)...`.
 
 ## Terkait
 

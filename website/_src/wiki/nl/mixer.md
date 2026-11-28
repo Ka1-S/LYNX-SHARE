@@ -1,5 +1,5 @@
 ---
-source: a6ed7cbd39
+source: 48e61579fd
 ---
 ![De Mixer](/assets/img/mixer.webp)
 
@@ -49,7 +49,7 @@ Het effectenpaneel toont de slots van de geselecteerde insert, tien rijen tegeli
 
 - Sleep een slot, of gebruik het wiel erboven, om het omhoog of omlaag te verplaatsen.
 - Klik met rechts op een slot voor zijn opties (vervangen, verplaatsen, verwijderen).
-- Zolang het menu van een slot open is, verwijdert `Del` de plugin in dat slot.
+- `Verwijderen...` in het menu van een slot, of `Del` zolang het menu open is, vraagt eerst om bevestiging voordat de plugin wordt verwijderd, zoals in FL Studio. Met `Mijn keuze onthouden` aangevinkt vraagt het niet meer, en `Berichten beheren` in de algemene instellingen brengt de vraag terug.
 - `Groeperen in audio-effectrack` in het menu van het slot zet het effect in een nieuw rack, en `Alles groeperen in audio-effectrack` doet dat voor de hele keten. `Groep opheffen` zet de effecten van een rack met één keten terug in de slots.
 - De schakelaar in de kop van het paneel zet alle effecten van de insert aan of uit.
 - Je kunt een effect uit de Plugindatabase van de [Browser](/wiki/browser/) naar een insert of een effectslot slepen.

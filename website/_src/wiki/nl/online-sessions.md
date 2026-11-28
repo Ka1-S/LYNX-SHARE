@@ -1,5 +1,5 @@
 ---
-source: 415534558a
+source: bcc9f238f9
 ---
 Er zijn twee manieren om met anderen aan een project te werken, en beide staan onder `Bestand › Online sessie`. Een pakket is een bestand dat je naar een vriend stuurt, die een deel terugstuurt. Het heeft geen netwerk, account of server nodig. Een livesessie verbindt iedereen via internet door het LYNX SHARE-relay, en elke wijziging bereikt iedereen. Aan één project doen maximaal 4 mensen mee, jou meegerekend.
 
@@ -108,7 +108,8 @@ Een livesessie maakt alleen verbinding zolang je in een sessie zit. Alles gaat v
 ## Goed om te weten
 
 - `Alleen het eigen deel` is een beleefdheid tussen muzikanten, geen kopieerbeveiliging. Het pakket is een gewone zip.
-- Beide kanten moeten dezelfde versie van LYNX SHARE gebruiken. De samenvatting van het pakket waarschuwt als ze verschillen.
+- Iedereen in een sessie moet LYNX SHARE 0.1.32 gebruiken. Een gast met 0.1.31.x houdt zijn eigen tempo en projectinstellingen, en de host wordt hiervan op de hoogte gesteld. De samenvatting van het pakket waarschuwt als de versies verschillen.
+- Nog niet gedeeld in een live sessie: VCA's, het hoofdvolume, modulators, het clipraster, grooves, mixsnapshots en het uiterlijk van de Master. Een wijziging in een van deze blijft op je computer, en een hint zegt dat de eerste keer.
 - Een gast wiens verbinding wegvalt, maakt zelf opnieuw verbinding en houdt zijn bewerkingen.
 - Sluit LYNX SHARE van de host tijdens een sessie, dan biedt de volgende start aan om hem te hervatten, en de gasten verbinden zelf opnieuw.
 - Als LYNX SHARE van een gast tijdens een sessie sluit, vraagt de volgende start of je weer naar binnen wilt. Met `Weer meedoen` kom je terug als dezelfde persoon, met je deel en alles wat je had veranderd. Dit werkt 12 uur lang.
