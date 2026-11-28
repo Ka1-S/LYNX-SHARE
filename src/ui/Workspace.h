@@ -173,6 +173,10 @@ private:
 
     struct PeerWatch;
     std::unique_ptr<PeerWatch> peerWatch;
+    // issue #327 (round 190sj, Windows): the keys of a panel that is a native child window go to the main window's own key
+    // handling (onKeyInDetachedWindow: the panel's keys, the user's, the key map in the panel's context)
+    struct PanelKeyRouter;
+    std::unique_ptr<PanelKeyRouter> panelKeyRouter;
     std::vector<juce::Component::SafePointer<juce::Component>> dockedFrames;
     void nativeToFront (Panel panel);
     void rehostNativeFrames(); // the main window's native window was (re)created or the desktop moved in it
