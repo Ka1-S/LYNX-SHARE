@@ -1,14 +1,14 @@
 ---
-source: 96ea3b3012
+source: 2b3ac1f443
 ---
-LYNX SHARE 把工程保存为 `.lynx` 文件。它也能打开其他程序的工程，加载常见的音频文件，并导出供其他程序使用的音频、MIDI 和工程。下表列出了 0.1.31 alpha 的所有格式。
+LYNX SHARE 把工程保存为 `.lynx` 文件。它也能打开其他程序的工程，加载常见的音频文件，并导出供其他程序使用的音频、MIDI 和工程。下表列出了 0.1.32 alpha 的所有格式。
 
 从其他程序的格式打开的工程属于导入。此时 `文件 › 保存` 会询问把 `.lynx` 文件写到哪里，原始文件永远不会被改动。
 
 ## 打开其他程序的工程
 
 1. 选择 `文件 › 打开...`（`Ctrl+O`）。
-2. 选取 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx`、`.mid` 或 `.zip` 文件。
+2. 选取 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx`、`.mid`、`.zip` 或 tracker 模块（`.mod`、`.xm`、`.s3m`、`.it`）文件。
 3. 选择 `帮助 › 上次工程导入报告`，查看哪些内容被近似处理或舍去。
 4. 选择 `文件 › 保存`，并选择 `.lynx` 文件的写入位置。
 
@@ -75,6 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 - 保存时永远不会写入 `.flp`、`.als`、`.flm`、`.dawproject`、`.band` 或 `.blx`。导出命令会写出新文件。
 - `.wv` 文件是只读的。
 - `.zip` 会先解压到一个文件夹，再打开其中的工程。
+- Bitwig Studio 自己的 `.bwproject` 文件无法打开。请从 Bitwig 导出 DAWproject 再打开它，要回到 Bitwig 则用 `文件 › 导出 › DAWproject (.dawproject)...`。
 
 ## 相关页面
 

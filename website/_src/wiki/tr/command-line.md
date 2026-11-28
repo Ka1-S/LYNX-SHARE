@@ -1,5 +1,5 @@
 ---
-source: ca313fc42b
+source: 4ad450a61a
 ---
 LYNX SHARE penceresini açmadan da çalışır. Bir seçenek projeyi sese render eder, diğerleri onu FL Studio projesine veya Ableton Live set'ine dönüştürür, birkaçı da test içindir. Projenin kendi kontrolleri de aynı seçenekleri kullanır.
 
@@ -40,6 +40,7 @@ Bir `.lynx` projesini, `Dosya › Üçüncü taraf plugin'ler olmadan aç...` gi
 | `--export-flm <project> <out.flm>` | Bir FL Studio Mobile projesi yazar ve sample'ları yanındaki `<name> Samples` klasörüne kopyalar |
 | `--export-als <project> <folder>` | Live 12 için `<folder>/<name> Project/<name>.als` konumuna bir Ableton Live set'i yazar |
 | `--export-als ... --live11` | Set'i Live 11 için yazar |
+| `--export-dawproject <project> <out.dawproject>` | `Dosya › Dışa aktar › DAWproject (.dawproject)...` gibi bir DAWproject dosyası yazar |
 | `--export-bundle <project> <folder>` | `Dosya › Dışa aktar › Diğer uygulamalar için...` paketini klasöre yazar |
 | `--export-bundle ... --zip` | Klasörü zipler. Yerine `<folder>.zip` gelir |
 | `--export-bundle ... --no-mixdown` | Mixdown'ı paketin dışında bırakır |
@@ -48,7 +49,7 @@ Bir `.lynx` projesini, `Dosya › Üçüncü taraf plugin'ler olmadan aç...` gi
 | `--lang <id>` | Bu çalıştırma için başka bir arayüz dili kullanır, örneğin `--lang pt-BR` |
 | `--menu-entry on` veya `kapalı` | Yalnızca Linux AppImage: LYNX SHARE'i uygulamalar menüsüne ekler veya kaldırır |
 
-`--export`, `--stems` ve `--export-flp` proje olarak bir `.lynx`, `.flp` veya `.als` alır. `--export-als` ayrıca `.flm` de alır. `--export-bundle` bir `.lynx`, `.flp` veya `.als` alır.
+`--export-flp`, `--export-flm` ve `--export-dawproject`, `Dosya › Aç...` komutunun açtığı her projeyi alır: `.lynx`, `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx` ve tracker modülleri (`.mod`, `.xm`, `.s3m`, `.it`). `--export-als` aynılarını alır, `.dawproject` hariç. `--export` bir `.lynx`, `.flp`, `.als` veya tracker modülü alır; `--stems` ve `--export-bundle` ise bir `.lynx`, `.flp` veya `.als` alır.
 
 Örnekler:
 
@@ -89,7 +90,7 @@ LYNX --devicetest PipeWire "System default" out.txt
 
 ## Bilmekte fayda var
 
-- Sonuçlar terminale değil dosyalara gider. `--export` `<out>.txt` yazar, `--export-flp` `<out.flp>.txt` yazar, `--export-als` klasöre `export-als.txt` yazar, `--export-bundle` klasöre `export-bundle.txt` yazar ve `--stems` `<base.wav>.txt` yazar.
+- Sonuçlar terminale değil dosyalara gider. `--export` `<out>.txt` yazar, `--export-flp` `<out.flp>.txt` yazar, `--export-als` klasöre `export-als.txt` yazar, `--export-bundle` klasöre `export-bundle.txt` yazar, `--export-dawproject` `<out.dawproject>.txt` yazar ve `--stems` `<base.wav>.txt` yazar.
 - Program standart girdiyi okur. Bir kabuk döngüsünde her çağrıya `< /dev/null` ekleyin.
 - `--snapshot`, `LYNX_SNAPSHOT_SIZE` ortam değişkeni aksini söylemedikçe (örneğin `1920x1080`) 1280x720 boyutunda çizer.
 - `--lang`, `Seçenekler › Genel ayarlar...` içinde listelenen dillerin kimliklerini alır, örneğin `en`, `pt-BR`, `de`, `es`, `fr` veya `ja`. Bilinmeyen bir kimlik yok sayılır.

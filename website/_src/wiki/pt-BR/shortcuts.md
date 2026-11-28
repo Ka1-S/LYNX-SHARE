@@ -1,9 +1,9 @@
 ---
-source: 6916fc82b3
+source: a2ec4e231c
 ---
 ![A janela Manage shortcuts: uma lista pesquisável de ações com as teclas de cada uma](/assets/img/wiki/shortcuts.webp)
 
-Estas são as teclas padrão na versão 0.1.26 alfa. `Ajuda › Atalhos` (`F1`) mostra a folha de atalhos dentro do app. `Opções › Gerenciar atalhos...` abre o editor da imagem, onde você os altera.
+Estas são as teclas padrão na versão 0.1.32 alfa. `Ajuda › Atalhos` (`F1`) mostra a folha de atalhos dentro do app. `Opções › Gerenciar atalhos...` abre o editor da imagem, onde você os altera.
 
 > No macOS o app mostra as teclas com os nomes do Mac: Ctrl aparece como ⌘ e Alt como ⌥.
 

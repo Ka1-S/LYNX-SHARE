@@ -1,5 +1,5 @@
 ---
-source: ca313fc42b
+source: 4ad450a61a
 ---
 LYNX SHARE может работать и без открытия окна. Одна опция рендерит проект в аудио, другие конвертируют его в проект FL Studio или сет Ableton Live, а несколько нужны для тестирования. Собственные проверки проекта используют те же опции.
 
@@ -40,6 +40,7 @@ LYNX.exe --no-plugins project.lynx
 | `--export-flm <project> <out.flm>` | Записывает проект FL Studio Mobile и копирует сэмплы в папку `<name> Samples` рядом |
 | `--export-als <project> <folder>` | Записывает сет Ableton Live в `<folder>/<name> Project/<name>.als` для Live 12 |
 | `--export-als ... --live11` | Записывает сет для Live 11 |
+| `--export-dawproject <project> <out.dawproject>` | Записывает файл DAWproject, как `Файл › Экспорт › DAWproject (.dawproject)...` |
 | `--export-bundle <project> <folder>` | Записывает в папку пакет `Файл › Экспорт › Для других приложений...` |
 | `--export-bundle ... --zip` | Упаковывает папку в zip. Вместо нее остается `<folder>.zip` |
 | `--export-bundle ... --no-mixdown` | Оставляет микс-даун вне пакета |
@@ -48,7 +49,7 @@ LYNX.exe --no-plugins project.lynx
 | `--lang <id>` | Использует другой язык интерфейса на время этого запуска, например `--lang pt-BR` |
 | `--menu-entry on` или `выкл.` | Только для Linux AppImage: добавляет LYNX SHARE в меню приложений или убирает его |
 
-`--export`, `--stems` и `--export-flp` принимают в качестве проекта `.lynx`, `.flp` или `.als`. `--export-als` принимает и `.flm`. `--export-bundle` принимает `.lynx`, `.flp` или `.als`.
+`--export-flp`, `--export-flm` и `--export-dawproject` принимают любой проект, который открывает `Файл › Открыть...`: `.lynx`, `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx` и трекерные модули (`.mod`, `.xm`, `.s3m`, `.it`). `--export-als` принимает то же, кроме `.dawproject`. `--export` принимает `.lynx`, `.flp`, `.als` или трекерный модуль, а `--stems` и `--export-bundle` принимают `.lynx`, `.flp` или `.als`.
 
 Примеры:
 
@@ -89,7 +90,7 @@ LYNX --devicetest PipeWire "System default" out.txt
 
 ## Что стоит знать
 
-- Результаты записываются в файлы, а не выводятся в терминал. `--export` пишет `<out>.txt`, `--export-flp` пишет `<out.flp>.txt`, `--export-als` пишет `export-als.txt` в папке, `--export-bundle` пишет `export-bundle.txt` в папке, а `--stems` пишет `<base.wav>.txt`.
+- Результаты записываются в файлы, а не выводятся в терминал. `--export` пишет `<out>.txt`, `--export-flp` пишет `<out.flp>.txt`, `--export-als` пишет `export-als.txt` в папке, `--export-bundle` пишет `export-bundle.txt` в папке, `--export-dawproject` пишет `<out.dawproject>.txt`, а `--stems` пишет `<base.wav>.txt`.
 - Программа читает стандартный ввод. В цикле оболочки добавляйте `< /dev/null` к каждому вызову.
 - `--snapshot` рисует в 1280x720, если переменная окружения `LYNX_SNAPSHOT_SIZE` не задает другое значение, например `1920x1080`.
 - `--lang` принимает идентификаторы языков из списка в `Опции › Общие настройки...`, такие как `en`, `pt-BR`, `de`, `es`, `fr` или `ja`. Неизвестный идентификатор игнорируется.
