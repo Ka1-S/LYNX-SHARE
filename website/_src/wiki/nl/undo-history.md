@@ -1,5 +1,5 @@
 ---
-source: e2ff3c3bd4
+source: 464d564d1a
 ---
 ![Het venster Bewerkgeschiedenis: zes stappen van Start tot Add notes, met Mute: Kick als de huidige](/assets/img/wiki/history.webp)
 
@@ -65,12 +65,12 @@ De sectie `Back-up` van `Opties › Algemene instellingen...` heeft deze instell
 | `Wacht met back-ups zolang het nummer speelt of er op een MIDI-keyboard wordt gespeeld` | Houdt een back-up tegen zodat hij je niet onderbreekt |
 | `Langste wachttijd tussen back-ups` | 5 tot 60 minuten. Na deze tijd wordt een back-up gemaakt, ook terwijl je speelt |
 
-Als de laatste sessie onverwacht eindigde, biedt de volgende start aan de nieuwste back-up van die sessie te openen.
+Als de laatste sessie onverwacht eindigde, biedt de volgende start aan de nieuwste back-up van die sessie te openen. `Back-up openen zonder plugins van derden` opent hem met die plugins uitgezet en hun instellingen bewaard. Het is de standaardknop als het venster van een plugin open was toen de sessie eindigde.
 
 ## Goed om te weten
 
 - De geschiedenis wordt niet met het project opgeslagen. Een project openen of een nieuw beginnen maakt haar leeg.
-- Als de geschiedenis vol is, vallen de oudste stappen weg.
+- Als de geschiedenis vol is, of de stappen meer dan 1 GB geheugen gebruiken, vallen de oudste stappen weg.
 - In een online livesessie brengen ongedaan maken en opnieuw alleen je eigen bewerkingen terug, nooit die van anderen.
 - Met `Back-up opslaan` op `Nooit` worden de kopieën die ontstaan als je over een bestand heen opslaat nog steeds bewaard.
 - De instellingenmap is `%APPDATA%\LYNX` op Windows, `~/Library/Application Support/LYNX` op macOS en `~/.config/LYNX` op Linux.

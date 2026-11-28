@@ -1,11 +1,11 @@
 ---
-source: 6b79d642bc
+source: 96c7b1f3ff
 ---
 Ta strona przechodzi raz przez całą drogę: pattern perkusyjny, melodia, aranżacja, miks i wyeksportowany plik. Każda część odsyła do strony, która opisuje dane okno w całości. Jeśli w którymkolwiek momencie nic nie słychać, zajrzyj do [Ustawień audio](/wiki/audio-setup/).
 
 ## Zrób pattern perkusyjny
 
-1. Wybierz `Plik › Nowy z szablonu › Pusty`. Projekt startuje z pięcioma kanałami: Kick, Clap, Hat, Snare i Synth, i bez żadnych kroków.
+1. Wybierz `Plik › Nowy`, zostaw zaznaczone `Domyślny` w oknie `Nowy projekt` i kliknij `Utwórz`. Projekt startuje z pięcioma kanałami: Kick, Clap, Hat, Snare i Synth, i bez żadnych kroków. (`Plik › Nowy z szablonu › Pusty` to natomiast pusty projekt FL Studio: jeden kanał Sampler i nic więcej.)
 2. Naciśnij `F6`, jeśli [Channel Rack](/wiki/channel-rack/) nie jest widoczny.
 3. Kliknij kilka kroków w wierszu Kick. Przeciąganie rysuje kilka naraz, a prawy klik kasuje.
 4. Naciśnij `Space`. Transport jest w trybie Pattern, więc pattern gra w pętli. Naciśnij `Space` ponownie, aby zatrzymać.

@@ -1,11 +1,11 @@
 ---
-source: 6b79d642bc
+source: 96c7b1f3ff
 ---
 Diese Seite geht einmal den ganzen Weg durch: ein Drum-Pattern, eine Melodie, ein Arrangement, ein Mix und eine exportierte Datei. Jeder Abschnitt verweist auf die Seite, die sein Fenster vollständig behandelt. Wenn du an irgendeiner Stelle nichts hörst, lies [Audio einrichten](/wiki/audio-setup/).
 
 ## Ein Drum-Pattern bauen
 
-1. Wähle `Datei › Neu aus Vorlage › Leer`. Das Projekt startet mit fünf Kanälen, Kick, Clap, Hat, Snare und Synth, und ohne Steps.
+1. Wähle `Datei › Neu`, lass im Fenster `Neues Projekt` `Standard` ausgewählt und klicke auf `Erstellen`. Das Projekt startet mit fünf Kanälen, Kick, Clap, Hat, Snare und Synth, und ohne Steps. (`Datei › Neu aus Vorlage › Leer` ist dagegen das leere Projekt von FL Studio: ein Sampler-Kanal und sonst nichts.)
 2. Drücke `F6`, falls das [Channel Rack](/wiki/channel-rack/) nicht zu sehen ist.
 3. Klicke ein paar Steps in der Zeile Kick an. Ziehen zeichnet mehrere, Rechtsklick löscht.
 4. Drücke `Space`. Der Transport steht im Pattern-Modus, das Pattern läuft also in einer Schleife. Drücke `Space` noch einmal, um zu stoppen.

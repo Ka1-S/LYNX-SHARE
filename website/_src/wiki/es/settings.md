@@ -1,5 +1,5 @@
 ---
-source: b925236cdd
+source: ccab7a3c45
 ---
 ![La página General de la ventana Configuración, con las pestañas de página arriba](/assets/img/wiki/settings-general.webp)
 
@@ -10,6 +10,7 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 1. Abre el menú `Opciones` y elige una página, por ejemplo `Configuración general...`.
 2. Haz clic en otra pestaña de arriba para pasar a otra página.
 3. Cambia el ajuste. Se aplica al instante, salvo el idioma y la fuente de la interfaz, que se aplican cuando LYNX SHARE se reinicia.
+4. Para empezar una página de nuevo, haz clic en `Restablecer esta página` en la parte inferior de la ventana y confirma. `Deshacer` lo revierte durante unos segundos. Lo que hace tuya la configuración se queda: el idioma y el estilo de diseño, los dispositivos de audio y MIDI, los enlaces de controladores y tus presets de tema guardados. Las páginas Proyecto, Información y Archivos no tienen restablecimiento.
 
 `F10` abre la página MIDI y `F11` la página Información.
 
@@ -78,10 +79,10 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 
 | Ajuste | Qué hace |
 |---|---|
-| Caja de tema | Elige un preset. `Importar...` y `Exportar...` leen y escriben archivos `.lynxtheme`, `Guardar preset...` guarda el tema actual, `Predeterminado` lo restablece |
+| Caja de tema | Elige un preset. `Importar...` y `Exportar...` leen y escriben archivos `.lynxtheme`, `Guardar preset...` guarda el tema actual, `Tema predeterminado` vuelve a poner el tema predeterminado |
 | `Color de acento`, `Fondo`, `Espacio de trabajo` | Los tres colores de un tema. El color del espacio de trabajo puede seguir al fondo automáticamente |
 | Imagen del espacio de trabajo | Un PNG, JPEG o GIF detrás de las ventanas, con `Ajuste de imagen`, `Opacidad de la imagen` y `Oscurecer la imagen` |
-| Sonido de inicio | Un sonido tuyo de 30 segundos o menos, o el propio de LYNX SHARE |
+| Sonido de inicio | Un sonido tuyo de 30 segundos o menos, o el propio de LYNX SHARE (`Sonido predeterminado`) |
 
 ## Archivos
 
@@ -95,7 +96,7 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 
 ## LYNX extras
 
-`Opciones › Extras de LYNX...`. Las incorporaciones propias de LYNX SHARE en un solo lugar. Algunas que solo cambian el aspecto están activadas por defecto, y también unas pocas incorporaciones pequeñas: los archivos MIDI soltados en la Playlist se convierten en clips de patrón, el control de ganancia del clip sigue a la vista, los proyectos nuevos del diseño Clip-launch tienen una pista de mezclador para cada pista, la lista Recientes y una fila por plugin en las listas de plugins, y la vista previa de MIDI y el autocompletado con Tab en el Browser. Dos de las activadas cambian el sonido: los clips de patrón estirados repiten su patrón y, en el diseño Simple, un loop soltado toma el tempo y la tonalidad hallados en su audio. Las demás están desactivadas. **Igual que FL** desactiva todos los extras, **Recomendado** devuelve cada uno a su valor por defecto. Cada interruptor es el mismo ajuste que el del menú o la página que nombra su línea, y la línea de cada uno activado por defecto lo dice.
+`Opciones › Extras de LYNX...`. Las incorporaciones propias de LYNX SHARE en un solo lugar. Algunas que solo cambian el aspecto están activadas por defecto, y también unas pocas incorporaciones pequeñas: los archivos MIDI soltados en la Playlist se convierten en clips de patrón, el control de ganancia del clip sigue a la vista, los proyectos nuevos del diseño Clip-launch tienen una pista de mezclador para cada pista, la lista Recientes y una fila por plugin en las listas de plugins, y la vista previa de MIDI y el autocompletado con Tab en el Browser. Dos de las activadas cambian el sonido: los clips de patrón estirados repiten su patrón y, en el diseño Simple, un loop soltado toma el tempo y la tonalidad hallados en su audio. Las demás están desactivadas. **Igual que FL** desactiva todos los extras salvo dos que FL Studio también tiene: Esc cierra la ventana con el foco y la pantalla de inicio. **Recomendado** devuelve cada uno a su valor por defecto. Cada interruptor es el mismo ajuste que el del menú o la página que nombra su línea, y la línea de cada uno activado por defecto lo dice.
 
 | Ajuste | Qué hace |
 |---|---|

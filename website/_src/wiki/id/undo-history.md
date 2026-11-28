@@ -1,5 +1,5 @@
 ---
-source: e2ff3c3bd4
+source: 464d564d1a
 ---
 ![Jendela Riwayat urungkan: enam langkah dari Start sampai Add notes, dengan Mute: Kick sebagai langkah saat ini](/assets/img/wiki/history.webp)
 
@@ -65,12 +65,12 @@ Bagian `Cadangan` di `Opsi › Pengaturan umum...` punya pengaturan berikut:
 | `Tunda cadangan saat lagu diputar atau keyboard MIDI sedang dimainkan` | Menahan cadangan supaya tidak mengganggumu |
 | `Jeda terlama antar cadangan` | 5 sampai 60 menit. Cadangan dibuat setelah waktu ini walaupun kamu sedang bermain |
 
-Kalau sesi terakhir berakhir tiba-tiba, saat dijalankan berikutnya program menawarkan untuk membuka cadangan terbaru yang disimpan sesi itu.
+Kalau sesi terakhir berakhir tiba-tiba, saat dijalankan berikutnya program menawarkan untuk membuka cadangan terbaru yang disimpan sesi itu. `Buka cadangan tanpa plugin pihak ketiga` membukanya dengan plugin itu dimatikan dan pengaturannya tetap tersimpan. Itu tombol bawaan kalau jendela sebuah plugin terbuka saat sesi berakhir.
 
 ## Baik diketahui
 
 - Riwayat tidak disimpan bersama proyek. Membuka proyek atau memulai yang baru mengosongkannya.
-- Saat riwayat penuh, langkah tertua dibuang.
+- Saat riwayat penuh, atau langkah-langkahnya memakai lebih dari 1 GB memori, langkah tertua dibuang.
 - Dalam sesi online live, urungkan dan ulangi hanya mengembalikan suntinganmu sendiri, tidak pernah suntingan orang lain.
 - Dengan `Simpan salinan cadangan` pada `Tidak pernah`, salinan yang dibuat saat kamu menyimpan menimpa file tetap disimpan.
 - Folder pengaturannya adalah `%APPDATA%\LYNX` di Windows, `~/Library/Application Support/LYNX` di macOS, dan `~/.config/LYNX` di Linux.

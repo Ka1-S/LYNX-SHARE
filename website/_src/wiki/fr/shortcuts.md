@@ -1,9 +1,9 @@
 ---
-source: 6916fc82b3
+source: a2ec4e231c
 ---
 ![La fenêtre Gérer les raccourcis : une liste d'actions avec recherche et les touches de chacune](/assets/img/wiki/shortcuts.webp)
 
-Ce sont les touches par défaut de la 0.1.26 alpha. `Aide › Raccourcis` (`F1`) affiche la fiche des raccourcis dans l'application. `Options › Gérer les raccourcis...` ouvre l'éditeur de l'image, où vous les modifiez.
+Ce sont les touches par défaut de la 0.1.32 alpha. `Aide › Raccourcis` (`F1`) affiche la fiche des raccourcis dans l'application. `Options › Gérer les raccourcis...` ouvre l'éditeur de l'image, où vous les modifiez.
 
 > Sous macOS, l'application affiche les touches avec leurs noms Mac : Ctrl s'affiche ⌘ et Alt s'affiche ⌥.
 

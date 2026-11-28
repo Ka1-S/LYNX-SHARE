@@ -1,5 +1,5 @@
 ---
-source: a6ed7cbd39
+source: 48e61579fd
 ---
 ![Le Mixer](/assets/img/mixer.webp)
 
@@ -49,7 +49,7 @@ Le panneau d'effets montre les emplacements de l'insert sélectionné, dix ligne
 
 - Faites glisser un emplacement, ou utilisez la molette dessus, pour le monter ou le descendre.
 - Faites un clic droit sur un emplacement pour ses options (remplacer, déplacer, supprimer).
-- Tant que le menu d'un emplacement est ouvert, `Del` supprime le plugin de cet emplacement.
+- `Supprimer...` dans le menu d'un emplacement, ou `Del` tant que le menu est ouvert, demande confirmation avant de supprimer le plugin, comme dans FL Studio. Avec `Mémoriser mon choix` coché, il ne demande plus, et `Gérer les messages` dans les réglages généraux fait revenir la question.
 - `Grouper dans un rack d'effets audio` dans le menu de l'emplacement place l'effet dans un nouveau rack, et `Tout grouper dans un rack d'effets audio` le fait pour toute la chaîne. `Dégrouper` remet dans les emplacements les effets d'un rack à une seule chaîne.
 - L'interrupteur dans l'en-tête du panneau active ou désactive tous les effets de l'insert.
 - Vous pouvez faire glisser un effet depuis la Base de plugins du [Browser](/wiki/browser/) sur un insert ou un emplacement d'effet.

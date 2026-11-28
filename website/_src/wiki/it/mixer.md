@@ -1,5 +1,5 @@
 ---
-source: a6ed7cbd39
+source: 48e61579fd
 ---
 ![Il Mixer](/assets/img/mixer.webp)
 
@@ -49,7 +49,7 @@ Il pannello degli effetti mostra gli slot dell'insert selezionato, dieci righe a
 
 - Trascina uno slot, o usa la rotellina su di esso, per spostarlo su o giù.
 - Clic destro su uno slot per le sue opzioni (sostituisci, sposta, elimina).
-- Mentre il menu di uno slot è aperto, `Del` elimina il plugin in quello slot.
+- `Elimina...` nel menu di uno slot, o `Del` mentre il menu è aperto, chiede conferma prima di eliminare il plugin, come in FL Studio. Con `Ricorda la mia scelta` spuntato non chiede più, e `Gestisci messaggi` nelle impostazioni generali fa tornare la domanda.
 - `Raggruppa in un rack di effetti audio` nel menu dello slot mette l'effetto in un nuovo rack, e `Raggruppa tutto in un rack di effetti audio` lo fa per l'intera catena. `Separa` rimette negli slot gli effetti di un rack a una sola catena.
 - L'interruttore nell'intestazione del pannello attiva o disattiva tutti gli effetti dell'insert.
 - Puoi trascinare un effetto dal Database dei plugin del [Browser](/wiki/browser/) su un insert o su uno slot effetto.
