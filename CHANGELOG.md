@@ -36,6 +36,8 @@ The short version of each release. The full notes, with measurements, known issu
   instrument icon opens the instrument (Discord).
 
 **Changed**
+- Every key on the F1 shortcut sheet is now in Manage shortcuts and can be changed there, including the Piano roll's transpose
+  and octave keys and the Piano roll / Playlist editing keys (select all, copy, cut, paste, ...); menus show the keys you set (#327).
 - Smaller plugin downloads: the Windows plugin zip is about 190 MB (6.5 MB less), the .7z 6 % and the Linux archive 10 %
   smaller. The plugins themselves are unchanged.
 - A sample dropped on an audio clip in the Playlist replaces that clip's sound, as in FL Studio 2026: its audio clip channel
@@ -86,6 +88,8 @@ The short version of each release. The full notes, with measurements, known issu
   imported tracks or a paste) goes back as one, so FL Studio's trial treats it as its own save; other projects are unchanged.
 
 **Fixed**
+- Windows: with a docked Piano roll or Playlist focused, Shift / Ctrl + Up / Down transpose the notes again, and Ctrl+T adds a
+  marker as in FL Studio instead of toggling the typing keyboard (#327).
 - **Saving on a full disk no longer destroys the project.** Since 0.1.30 a save (and Save as, autosave, every export and
   settings file) could replace the project with a cut file when the disk filled up, and only said so afterwards. Every file
   LYNX writes for you now goes through one checked writer (projects, exports, settings, and the samples, takes and state
