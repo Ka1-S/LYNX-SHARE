@@ -22,6 +22,7 @@
 #include "core/LayoutStyle.h"
 #include "core/TrackOnly.h"
 #include "core/KeyMap.h"
+#include "ui/ShortcutManager.h"
 #include "core/NoteNames.h"
 
 #include "core/TransportEdit.h"
@@ -6795,6 +6796,15 @@ void PianoRollComponent::nudge (std::int64_t ticks, int keys)
     }
 
     sortNotes();
+}
+
+bool PianoRollComponent::keyForTests (const juce::KeyPress& key)
+{
+    if (handleKey (key))
+        return true;
+    static const keys::KeyMap defaults;
+    const auto id = defaults.find (chordFromKeyPress (key), keys::Context::pianoRoll, false);
+    return ! id.empty() && runAction (id);
 }
 
 bool PianoRollComponent::handleKey (const juce::KeyPress& key)

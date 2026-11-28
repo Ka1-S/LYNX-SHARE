@@ -52,6 +52,7 @@
 #include "ui/AudioToMidi.h"
 
 #include "core/KeyMap.h"
+#include "ui/ShortcutManager.h"
 #include "core/MarkerPlan.h"
 #include "core/Performance.h"
 #include "core/Templates.h"
@@ -15323,6 +15324,15 @@ void PlaylistComponent::duplicateSelection (bool linked)
     });
     setSelection (added);
     sortClips (added);
+}
+
+bool PlaylistComponent::keyForTests (const juce::KeyPress& key)
+{
+    if (handleKey (key))
+        return true;
+    static const keys::KeyMap defaults;
+    const auto id = defaults.find (chordFromKeyPress (key), keys::Context::playlist, false);
+    return ! id.empty() && runAction (id);
 }
 
 bool PlaylistComponent::handleKey (const juce::KeyPress& key)
