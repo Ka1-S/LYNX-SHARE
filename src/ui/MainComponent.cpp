@@ -2525,8 +2525,12 @@ bool MainComponent::shouldDropFilesWhenDraggedExternally (const juce::DragAndDro
     return externaldrag::shouldDropFiles (details, &engine.getSong(), files, canMoveFiles);
 }
 
+std::function<void (const juce::KeyPress&)> MainComponent::keySeenForCheck;
+
 bool MainComponent::keyPressed (const juce::KeyPress& key)
 {
+    if (keySeenForCheck != nullptr) // (round 190sj: --keyroute190sjtest reports the keys that arrive)
+        keySeenForCheck (key);
     // round 190rx: Esc ends "Link to MIDI controller (move a knob...)" when no controller moved (with none connected it
     // waited for ever, the hint bar held on its message); first, so no other Esc (focus give-back, close the panel)
     // takes it

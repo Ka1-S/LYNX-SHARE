@@ -5814,7 +5814,7 @@ juce::PopupMenu PianoRollComponent::selectMenu()
     auto choose = [this] (std::function<std::vector<int> (const Pattern&, const std::vector<int>&)> pick) {
         setSelection (pick (currentPattern (engine.getSong()), channelNotes()));
     };
-    menu.addItem (theme::mnemonic (tr ("All"), 'a') + "\tCtrl+A", [this] { selectAll(); });
+    menu.addItem (theme::mnemonic (tr ("All"), 'a') + keyText ("pianoRoll.selectAll"), [this] { selectAll(); });
     menu.addItem (theme::mnemonic (tr ("Invert selection"), 'I') + "\tShift+I", [this] { runAction ("pianoRoll.invertSelection"); });
     menu.addItem (theme::mnemonic (tr ("Deselect"), 'D') + "\tEsc", ! selection.empty(), false, [this] { setSelection ({}); });
     menu.addSeparator();
@@ -7721,21 +7721,21 @@ juce::PopupMenu PianoRollComponent::editMenu()
     const auto hasTime = timeFrom >= 0 && timeTo > timeFrom;
     const auto grid = gridTicks();
     juce::PopupMenu menu;
-    menu.addItem (theme::mnemonic (tr ("Cut"), 't') + "\tCtrl+X", ! selection.empty(), false, [this] { copySelection(); deleteSelection(); });
-    menu.addItem (theme::mnemonic (tr ("Copy"), 'C') + "\tCtrl+C", [this] { copySelection(); });
+    menu.addItem (theme::mnemonic (tr ("Cut"), 't') + keyText ("pianoRoll.cut"), ! selection.empty(), false, [this] { copySelection(); deleteSelection(); });
+    menu.addItem (theme::mnemonic (tr ("Copy"), 'C') + keyText ("pianoRoll.copy"), [this] { copySelection(); });
     menu.addItem (tr ("Copy ghost notes"), ! visibleGhostNotes().empty(), false, [this] { copyGhostNotes(); }); // (LYNX, round 177d)
-    menu.addItem (theme::mnemonic (tr ("Paste"), 'P') + "\tCtrl+V", ! clipboard.empty() || windowclip::hasIncoming (crossclipboard::Kind::notes), false,
+    menu.addItem (theme::mnemonic (tr ("Paste"), 'P') + keyText ("pianoRoll.paste"), ! clipboard.empty() || windowclip::hasIncoming (crossclipboard::Kind::notes), false,
                   [this] { paste(); });
-    menu.addItem (theme::mnemonic (tr ("Duplicate"), 'u') + "\tCtrl+B", [this] { duplicateSelection(); });
+    menu.addItem (theme::mnemonic (tr ("Duplicate"), 'u') + keyText ("pianoRoll.duplicate"), [this] { duplicateSelection(); });
     menu.addItem (theme::mnemonic (tr ("Delete"), 'D') + "\tDel", ! selection.empty(), false, [this] { deleteSelection(); });
     menu.addItem (theme::mnemonic (tr ("Delete all"), 'a') + keyText ("pianoRoll.deleteAll"), [this] { runAction ("pianoRoll.deleteAll"); });
     menu.addSeparator();
-    menu.addItem (tr ("Shift left") + "\tShift+Left", ! selection.empty(), false, [this, grid] { nudge (-grid, 0); });
-    menu.addItem (tr ("Shift right") + "\tShift+Right", ! selection.empty(), false, [this, grid] { nudge (grid, 0); });
-    menu.addItem (tr ("Transpose up") + "\tShift+Up", ! selection.empty(), false, [this] { nudge (0, 1); });
-    menu.addItem (tr ("Transpose down") + "\tShift+Down", ! selection.empty(), false, [this] { nudge (0, -1); });
-    menu.addItem (tr ("Transpose one octave up") + "\tCtrl+Up", ! selection.empty(), false, [this] { nudge (0, 12); });
-    menu.addItem (tr ("Transpose one octave down") + "\tCtrl+Down", ! selection.empty(), false, [this] { nudge (0, -12); });
+    menu.addItem (tr ("Shift left") + keyText ("pianoRoll.shiftLeft"), ! selection.empty(), false, [this, grid] { nudge (-grid, 0); });
+    menu.addItem (tr ("Shift right") + keyText ("pianoRoll.shiftRight"), ! selection.empty(), false, [this, grid] { nudge (grid, 0); });
+    menu.addItem (tr ("Transpose up") + keyText ("pianoRoll.transposeUp"), ! selection.empty(), false, [this] { nudge (0, 1); });
+    menu.addItem (tr ("Transpose down") + keyText ("pianoRoll.transposeDown"), ! selection.empty(), false, [this] { nudge (0, -1); });
+    menu.addItem (tr ("Transpose one octave up") + keyText ("pianoRoll.octaveUp"), ! selection.empty(), false, [this] { nudge (0, 12); });
+    menu.addItem (tr ("Transpose one octave down") + keyText ("pianoRoll.octaveDown"), ! selection.empty(), false, [this] { nudge (0, -12); });
     menu.addSeparator();
     menu.addItem (tr ("Insert space") + keyText ("pianoRoll.insertSpace"), hasTime, false, [this] { runAction ("pianoRoll.insertSpace"); });
     menu.addItem (tr ("Slice & insert space") + keyText ("pianoRoll.sliceInsertSpace"), hasTime, false, [this] { runAction ("pianoRoll.sliceInsertSpace"); });

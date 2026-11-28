@@ -188,6 +188,7 @@ public:
     // Tests (round 190sj): sees every action before it runs; false = taken as run without running it (the F1 sheet check
     // presses keys that would open file choosers and dialogs)
     static std::function<bool (const std::string&)> actionFilterForCheck;
+    static std::function<void (const juce::KeyPress&)> keySeenForCheck; // (tests: every key MainComponent::keyPressed gets)
     // round 190mz (--undoshot190mz): Settings › General › "Alternate undo mode"
     bool getAlternateUndo() const noexcept { return alternateUndo; }
     void setAlternateUndoForSnapshot (bool on) noexcept { alternateUndo = on; }
