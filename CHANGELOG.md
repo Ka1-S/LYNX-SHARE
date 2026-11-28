@@ -79,6 +79,9 @@ GitHub notes)
 - Routing hints (a LYNX extra, on): an unassigned Playlist track's header says where its clips are heard.
 - Clip-launch layout: Live's track keys in the clip grid (Ctrl+D / Del on a selected track title, Ctrl+Shift+T, Ctrl+Alt+T)
   and Live's track header menu; the Simple layout's *Finish* can save M4A where the system encodes AAC.
+- New LYNX extras, off by default: *Zoom around the song position* for the Playlist and the Piano roll (#276), and a
+  sound and a window when an export finishes (#280). Key actions *Create volume / pan automation for the selected channel*,
+  with no key by default, as FL Studio has none (#275).
 - Track-only mode and the Simple layout: the Piano roll shows the other tracks' notes as ghosts; a click on a Simple track's
   instrument icon opens the instrument (Discord).
 
@@ -109,6 +112,9 @@ GitHub notes)
 - Pattern layout: **Ctrl+N** is FL Studio's *Save new version* (Ctrl+Alt+S still works) and *File › New* has no key, as in FL;
   the Clip-launch and Simple layouts keep Ctrl+N for a new project, and a key you set yourself stays as you set it.
 - Dragging the tempo hides the pointer and is not stopped by the screen's edge, as in FL Studio (#283).
+- The Playlist and the Piano roll zoom in as far as FL Studio 2026 (8 px a tick), and at the deepest zoom an audio clip shows
+  its samples (#277); the Channel rack shows one bar of the pattern's time signature (3/4: 12 steps) and shades every beat,
+  as FL Studio (#279).
 - *Settings › LYNX extras* also lists the track colors taken from the accent (#238), the Recent list and the one row per plugin
   in the plugin lists, and the Browser's MIDI preview and Tab completion (all on, as they were).
 - Clearer names: Interface size, Menu spacing, Darken image, Waveform colors, Always on top (plugin windows), *Let other apps
