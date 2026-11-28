@@ -1520,6 +1520,29 @@ void postClickForTest (void* window, juce::Point<int> clientPoint)
    #endif
 }
 
+void focusWindowForTest (void* window)
+{
+   #if JUCE_WINDOWS
+    if (window != nullptr)
+        SetFocus (static_cast<HWND> (window));
+   #else
+    juce::ignoreUnused (window);
+   #endif
+}
+
+void* focusedWindowForTest()
+{
+   #if JUCE_WINDOWS
+    auto to = GetFocus();
+    DWORD pid = 0;
+    if (to != nullptr)
+        GetWindowThreadProcessId (to, &pid);
+    return to != nullptr && pid == GetCurrentProcessId() ? (void*) to : nullptr;
+   #else
+    return nullptr;
+   #endif
+}
+
 bool pressKeyForTest (void* fallback, int virtualKey, bool ctrl, bool shift, bool alt)
 {
    #if JUCE_WINDOWS

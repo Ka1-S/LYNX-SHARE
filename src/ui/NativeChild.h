@@ -163,6 +163,13 @@ bool pressSpaceForTest (void* fallback);
 // the thread's keyboard state for its messages (SetKeyboardState: what JUCE reads for the modifiers; no system input).
 // `virtualKey` is a Windows virtual-key code ('A'...'Z', '0'...'9', VK_UP...).
 bool pressKeyForTest (void* fallback, int virtualKey, bool ctrl, bool shift, bool alt);
+// Tests (Windows; elsewhere nullptr), round 190sj: the native window of LYNX's own process that has the system's keyboard
+// focus (where a real key goes), or nullptr. JUCE reads the modifier keys from the hardware (GetAsyncKeyState), so a posted
+// key can't carry them: a test hands the key to that window's JUCE peer instead.
+void* focusedWindowForTest();
+// Tests (Windows; elsewhere nothing): gives the system's keyboard focus to a native window of LYNX (SetFocus), as a real
+// click on a native child window can
+void focusWindowForTest (void* window);
 // Tests (Windows; elsewhere 0): the system's hit test of the component's own native window at its local point: 1
 // (HTCLIENT) = the window takes the mouse there, -1 (HTTRANSPARENT) = the click goes to the window under it. (Round
 // 190cj: an attached component that is not opaque answers "transparent" wherever its hitTest says no.)
