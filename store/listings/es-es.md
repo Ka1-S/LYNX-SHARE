@@ -9,7 +9,7 @@ LYNX SHARE
 
 ## Short description
 
-DAW gratuito y de código abierto con tres diseños en un solo programa: patrones al estilo de FL Studio (Channel Rack, Piano Roll, Playlist, Mixer), lanzamiento de clips al estilo de Ableton Live y un diseño sencillo de una sola ventana al estilo de BandLab y FL Studio Mobile. Abre proyectos .flp, .als, .flm, .dawproject, .band de GarageBand y .blx de BandLab, y exporta .flp, .als, .dawproject y .flm.
+DAW gratuito y de código abierto con tres diseños en un solo programa: patrones al estilo de FL Studio (Channel Rack, Piano Roll, Playlist, Mixer), lanzamiento de clips al estilo de Ableton Live y un diseño sencillo de una sola ventana al estilo de BandLab y FL Studio Mobile. Abre proyectos .flp (también comprimidos), .als, .flm, .dawproject, .band de GarageBand y .blx de BandLab, módulos tracker y archivos MIDI, y exporta .flp, .als, .dawproject, .flm y archivos MIDI.
 
 ## Description
 
@@ -25,12 +25,12 @@ Mobile: pistas y línea de tiempo, loops, pads y grabación rápida, con una pri
 
 El primer inicio pregunta de dónde vienes y abre el diseño que corresponde.
 
-Está hecho para seguir siendo ligero y rápido en cualquier PC.
+Está hecho para seguir siendo ligero y rápido.
 
 • Ligero: un motor de audio sin bloqueos (lock-free) que reparte los canales y las pistas del mixer entre los núcleos de tu CPU, se salta los canales inactivos y lee el audio largo directamente desde el disco.
 • Completo: más de 100 instrumentos y efectos integrados —sintetizadores (wavetable, FM y los modelos físicos de instrumentos de láminas de LYNX Model), cajas de ritmos, samplers, ecualizadores, compresores, limitadores, reverbs, delays, corrección de afinación, visualizadores y mucho más, además de moduladores (LFO, seguidores de envolvente, secuenciadores por pasos y más) para cualquier mando.
 • Tus plugins: carga instrumentos y efectos VST3, CLAP y VST2, cada uno opcionalmente en su propio proceso aislado (sandbox), para que un plugin que se cuelgue no tumbe tu sesión.
-• Tus proyectos: abre proyectos de FL Studio (.flp) con sus patrones, notas, mixer, automatización y samples; abre y guarda sets de Ableton Live 11/12 (.als), con los clips de Session; abre y guarda archivos DAWproject (.dawproject) para Bitwig, Studio One, Cubase y otras apps; exporta .flp de vuelta a FL Studio y guarda copias en .flm para FL Studio Mobile; importa proyectos de FL Studio Mobile (.flm, parcial), de GarageBand (.band, parcial), de BandLab (.blx, parcial) y archivos MIDI.
+• Tus proyectos: abre proyectos de FL Studio (.flp, también comprimidos) con sus patrones, notas, mixer, automatización y samples; abre y guarda sets de Ableton Live 11/12 (.als), con los clips de Session; abre y guarda archivos DAWproject (.dawproject) para Bitwig, Studio One, Cubase y otras apps; exporta .flp de vuelta a FL Studio, guarda copias en .flm para FL Studio Mobile y exporta archivos MIDI; importa proyectos de FL Studio Mobile (.flm, parcial), de GarageBand (.band, parcial), de BandLab (.blx, parcial) y archivos MIDI. LYNX SHARE no abre los archivos .bwproject propios de Bitwig: exporta un DAWproject desde Bitwig.
 • Módulos de tracker: los archivos .mod, .xm, .s3m e .it se abren con sus samples, patrones y tempo, y un tracker
 integrado edita las notas.
 • Arregla más rápido: un carril de Secciones para partes enteras de la canción, clips de pista con sus propias notas, pistas que se ocultan o se desactivan para ahorrar CPU, una búsqueda de comandos para cada acción y dos proyectos abiertos lado a lado con copiar y pegar entre ellos.
@@ -51,26 +51,18 @@ LYNX SHARE está en fase alfa: puede tener asperezas; por favor, informa de cual
 
 ## What's new
 
-LYNX SHARE 0.1.31.2 corrige una causa probable de un cierre inesperado de la página de inicio, el ajuste de teclado "LYNX primero" sobre plugins VST3 acoplados, los clips estirados que repetían su primer compás, las pistas de automatización creadas de proyectos de FL, los .flp exportados que FL rechazaba, los presets de los sintetizadores de FL en el Browser y algunos problemas menores.
+LYNX SHARE 0.1.32 es una versión de calidad. Guardar en un disco lleno ya no destruye el proyecto; los .flp exportados ya no suenan como DC en FL Studio (vuelve a exportar los .flp hechos con 0.1.31.x); las exportaciones .als ya no hacen que Live se cierre; los plugins CLAP sincronizados con el tempo ahora siguen la canción. Todos los de una sesión Online deberían actualizar. Además: la pestaña Plugin options de FL Studio para 3x Osc, DX10, Granulizer y BeepMap, desplazamiento continuo, hasta 25 slots de mixer, correcciones de problemas reportados y el trabajo de tres colaboradores.
 
-LYNX SHARE 0.1.31: un Tracker integrado que también abre módulos tracker (.mod, .xm, .s3m, .it); LYNX Model, modelos
-físicos de marimba, vibráfono, xilófono, glockenspiel, campanas tubulares y kalimba; scripts JSFX de efectos e
-instrumentos; una tarjeta de bienvenida que prepara el diseño adecuado y una página de inicio con tus proyectos
-recientes; una búsqueda que encuentra cada comando; dos proyectos lado a lado con copiar y pegar entre ellos; un
-carril de secciones, una pista de acordes con Smart Tempo y versiones de pista; modos de escritura de automatización,
-Capture automation y moduladores para cualquier control; exportación .flm para FL Studio Mobile; los dispositivos de
-rack de Live en línea con un Macro Map y Solo / Cue en el Diseño de lanzamiento de clips; Atenuar bajo y envíos de Eco
-en el Diseño simple; plugins ARA en un inserto del mezclador; proyectos de FL Studio que suenan más cerca de FL; y
-correcciones para unos 30 problemas notificados.
+LYNX SHARE 0.1.31: un Tracker integrado que también abre módulos tracker (.mod, .xm, .s3m, .it); LYNX Model, modelos físicos de marimba, vibráfono, xilófono, glockenspiel, campanas tubulares y kalimba; scripts JSFX de efectos e instrumentos; una tarjeta de bienvenida que prepara el diseño adecuado y una página de inicio con tus proyectos recientes; una búsqueda que encuentra cada comando; dos proyectos lado a lado con copiar y pegar entre ellos; un carril de secciones, una pista de acordes con Smart Tempo y versiones de pista; modos de escritura de automatización, Capture automation y moduladores para cualquier control; exportación .flm para FL Studio Mobile; plugins ARA en un inserto del mezclador; proyectos de FL Studio que suenan más cerca de FL; y correcciones para unos 30 problemas notificados.
 
 ## Features
 
 1. Tres diseños en un solo programa: patrones al estilo de FL Studio por defecto, lanzamiento de clips al estilo de Ableton Live o un diseño simple al estilo de BandLab y FL Studio Mobile
-2. Abre proyectos de FL Studio (.flp y comprimidos), Ableton Live (.als), FL Studio Mobile (.flm), DAWproject, GarageBand y BandLab y archivos MIDI; guarda copias .flp, .als, .dawproject y .flm
+2. Abre FL Studio (.flp y comprimidos), Ableton Live (.als), FL Studio Mobile (.flm), DAWproject, GarageBand, BandLab y MIDI; guarda .flp, .als, .dawproject, copias .flm y MIDI
 3. Más de 100 instrumentos y efectos integrados
 4. Carga plugins VST3, CLAP y VST2, opcionalmente aislados en su propio proceso
 5. Audio de baja latencia: ASIO, WASAPI compartido y exclusivo
-6. Motor multinúcleo que sigue siendo ligero en PCs antiguos
+6. Motor multinúcleo que usa menos CPU y memoria que FL Studio en las canciones de demostración de FL Studio (medido en un PC)
 7. Grabación de audio y MIDI, editor de audio, clips de automatización
 8. Exporta a WAV, FLAC, MP3, OGG, AIFF, M4A y stems
 9. Interfaz en 15 idiomas, incluido el español
