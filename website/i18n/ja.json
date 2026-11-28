@@ -487,7 +487,7 @@
 "fix.link": "DAWのよくある不満と、LYNX SHAREの対応",
 "home.latestT": "最新のアップデート",
 "home.srcT": "ソースコード",
-"home.src1": "LYNX SHAREはC++20とJUCE 8で書かれています。コード、テスト、再現しているFL Studioの動作ごとのメモは、1つの公開リポジトリにあります。FL StudioとLiveは外から観察して調べ、コードはゼロから書きました。Image-LineやAbletonのものは一切含まれていません。",
+"home.src1": "LYNX SHAREはC++20とJUCE 8で書かれています。コード、テスト、再現しているFL Studioの動作ごとのメモは、1つの公開リポジトリにあります。コードはゼロから書きました。Image-LineやAbletonのものは一切含まれていません。",
 "home.src2": "バグ報告とプルリクエストを歓迎します。最近のリリースの修正のいくつかは、ユーザーからのものでした。",
 "home.issues": "バグを報告",
 "home.commT": "コミュニティ",

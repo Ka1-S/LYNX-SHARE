@@ -487,7 +487,7 @@
 "fix.link": "DAW에 대한 흔한 불만과 LYNX SHARE의 대응",
 "home.latestT": "최신 업데이트",
 "home.srcT": "소스 코드",
-"home.src1": "LYNX SHARE는 JUCE 8과 C++20으로 작성했습니다. 코드, 테스트, 그리고 재현한 FL Studio 동작 하나하나에 대한 기록이 모두 하나의 공개 저장소에 있습니다. FL Studio와 Live는 외부에서 관찰만 했고 코드는 처음부터 새로 작성했습니다. Image-Line이나 Ableton의 코드는 들어 있지 않습니다.",
+"home.src1": "LYNX SHARE는 JUCE 8과 C++20으로 작성했습니다. 코드, 테스트, 그리고 재현한 FL Studio 동작 하나하나에 대한 기록이 모두 하나의 공개 저장소에 있습니다. 코드는 처음부터 새로 작성했습니다. Image-Line이나 Ableton의 코드는 들어 있지 않습니다.",
 "home.src2": "버그 신고와 풀 리퀘스트를 환영합니다. 최근 릴리스의 수정 몇 건은 사용자가 보내 준 것입니다.",
 "home.issues": "버그 신고",
 "home.commT": "커뮤니티",

@@ -487,7 +487,7 @@
 "fix.link": "DAW'lar hakkında sık dile getirilen şikâyetler ve LYNX SHARE'in bunlar için yaptıkları",
 "home.latestT": "Son güncelleme",
 "home.srcT": "Kaynak kod",
-"home.src1": "LYNX SHARE, JUCE 8 ile C++20 kullanılarak yazıldı. Kod, testler ve yeniden ürettiği her FL Studio davranışının notları tek bir herkese açık depoda. FL Studio ve Live dışarıdan incelendi ve kod sıfırdan yazıldı: içinde Image-Line'dan veya Ableton'dan hiçbir şey yok.",
+"home.src1": "LYNX SHARE, JUCE 8 ile C++20 kullanılarak yazıldı. Kod, testler ve yeniden ürettiği her FL Studio davranışının notları tek bir herkese açık depoda. Kod sıfırdan yazıldı: içinde Image-Line'dan veya Ableton'dan hiçbir şey yok.",
 "home.src2": "Hata raporları ve pull request'ler memnuniyetle karşılanır. Son sürümlerdeki birkaç düzeltme kullanıcılardan geldi.",
 "home.issues": "Hata bildir",
 "home.commT": "Topluluk",

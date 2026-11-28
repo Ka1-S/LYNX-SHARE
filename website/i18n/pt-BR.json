@@ -487,7 +487,7 @@
 "fix.link": "Reclamações comuns sobre as DAWs, e o que o LYNX SHARE faz a respeito",
 "home.latestT": "Última atualização",
 "home.srcT": "Código-fonte",
-"home.src1": "O LYNX SHARE é escrito em C++20 com JUCE 8. O código, os testes e as notas sobre cada comportamento do FL Studio que ele reproduz estão em um único repositório público. O FL Studio e o Live foram estudados por fora e o código foi escrito do zero: não há nada da Image-Line nem da Ableton nele.",
+"home.src1": "O LYNX SHARE é escrito em C++20 com JUCE 8. O código, os testes e as notas sobre cada comportamento do FL Studio que ele reproduz estão em um único repositório público. O código foi escrito do zero: não há nada da Image-Line nem da Ableton nele.",
 "home.src2": "Relatos de bugs e pull requests são bem-vindos. Várias correções das últimas versões vieram de usuários.",
 "home.issues": "Relatar um bug",
 "home.commT": "Comunidade",
