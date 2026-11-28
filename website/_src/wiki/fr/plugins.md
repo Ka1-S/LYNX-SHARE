@@ -1,5 +1,5 @@
 ---
-source: a6e85677ce
+source: d0d9cb802d
 ---
 ![La partie basse du Gestionnaire de plugins, avec sa note disant que chaque fichier de plugin est examiné dans un processus séparé](/assets/img/wiki/plugin-manager-scan.webp)
 
