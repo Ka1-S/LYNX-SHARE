@@ -11,10 +11,10 @@ on GitHub and Discord, and the work of three contributors.
 **Please read before you update**
 - **Online sessions: everyone in a session should update to 0.1.32.** A 0.1.31.x guest keeps its own tempo and project
   settings instead of the host's; the host is now told when a guest's LYNX SHARE is too old to follow.
-- **Re-export `.flp` files made with 0.1.31, 0.1.31.1 or 0.1.31.2.** Their song-start values of some plugins were written
-  on the wrong range, so FL Studio could play the project as loud DC from the first sample (LYNX's export of FL's demo
-  Thief did). Turn the volume down before you open such a file in FL Studio, and export it again from your project with
-  0.1.32.
+- **Export again every `.flp` file made with 0.1.31, 0.1.31.1 or 0.1.31.2.** Those versions wrote the song-start values
+  of plugin parameters on the wrong range, so FL Studio could play such a file as full-scale DC from the first sample (it
+  did with LYNX's export of FL's demo *Thief*). Turn the volume down before you open one in FL Studio, then export the
+  project again with 0.1.32.
 - **CLAP plugins now get the song's transport**, so tempo-synced CLAP plugins (delays, LFOs, arpeggiators) follow the
   song's tempo and position (before, they never got it). A project that uses one can sound different from 0.1.31: it
   now plays in time.
@@ -37,18 +37,18 @@ GitHub notes)
   (6.8 s). FL's demo **Exoplanet**: 46.8 % (80.7 %), 382 MB (906 MB). Live's demo **Patience** on Live's device: 69.0 %
   (Live 125.6 %), 436 MB (1,762 MB), opens in 3.2 s (about 15 s).
 - An empty start shows the window in 0.9 s (FL Studio 1.5 s) with 144 MB (308 MB); after a profile's first start, the first
-  15 s use about 5 % of one core. Eight Surge XT instances: 34 % (FL Studio 77 %), but 382 MB
-  against FL Studio's 355 MB: with many hosted plugins LYNX is not lighter on memory yet.
+  15 s use about 5 % of one core. Eight Surge XT instances: 34 % (FL Studio 77 %), but 382 MB against FL Studio's
+  355 MB: with many hosted plugins LYNX is not lighter on memory yet.
 - Against 0.1.31 the playing CPU of the same projects is unchanged within the runs' spread; Patience uses 115 MB less.
 
 **From contributors**
-- Eight commits by @DERALKERAL (PRs #262, #263, #264, #266, #268): the Empty template is FL Studio's one-Sampler project;
-  a new project's name is filled in for you and never clashes, and a folder name ending in a space is kept; MIDI files
+- Eight commits by @DERALKERAL (PRs #261, #262, #263, #264, #266, #267 and #268): the Empty template is FL Studio's
+  one-Sampler project; a new project's name is filled in for you and never clashes, and a folder name ending in a space is kept; MIDI files
   dropped on a Channel rack channel, with a drop indicator; the Playlist shades every 4 bars, as FL's grid; a switched-off
   track (its LED dark) goes dark, and with a track selected the other tracks step back (*Dim unselected tracks*, off by
   default for now); the Piano roll's scale box opens its menu again after the first click.
 - Continuous scrolling, as in FL Studio (right-click the Playlist's Follow button): the view scrolls smoothly with the
-  playhead held near its left edge, instead of jumping a page at the edge. Off by default. PR #308 by @FKHR26.
+  playhead held at a third of the view, instead of jumping a page at the edge. Off by default. PR #308 by @FKHR26.
 - A Mixer insert can hold up to 25 effect slots, as in FL Studio 2026.2: the slot list keeps its ten rows and scrolls, a
   "+" tab under it adds a slot, and Options › General settings sets how many slots new mixer tracks get. PR #260 by
   @codewithamoako.
@@ -123,8 +123,7 @@ GitHub notes)
   sample was not loaded) are gone.
 - LYNX extras that only change the look are now on by default (the Chord lane's chord in the Piano roll, effects on
   linked track headers, the project name in the Simple layout, Live's scale control in the Clip-launch layout, darkened
-  switched-off Playlist tracks); extras you switched
-  yourself keep your choice, and *Settings › LYNX extras* has **FL-exact** and **Recommended** buttons.
+  switched-off Playlist tracks); extras you switched yourself keep your choice, and *Settings › LYNX extras* has **FL-exact** and **Recommended** buttons.
 - The Mixer's peak values and correlation bars (*Mixer › View*) are off by default: with them on, every fader and meter is
   19 px shorter than FL Studio's. *Dim unselected tracks* (*Playlist › View*) is off by default too, until it draws for
   less. If you switched them on yourself, they stay on.
@@ -187,7 +186,7 @@ GitHub notes)
 - Export to FL Studio: a one-step note on a LYNX Sampler whose ADSR is on keeps its length (FL played it to the end of the
   sample) (#309).
 - Export to FL Studio: plugin values at the song's start are written on the plugin's own range (FL rendered LYNX's export of
-  Thief as silence with a DC offset). DAWproject: every sample gets its real format (FL's Ogg-in-WAV and .wv are written as
+  Thief as full-scale DC). DAWproject: every sample gets its real format (FL's Ogg-in-WAV and .wv are written as
   WAV), clip gain and pitch are kept. MIDI files carry the tempo map, time signatures and the name; File › Open takes the
   meter. FL Studio Mobile export lists tempo and signature changes and markers, and leaves out clips of muted tracks.
 - Hosted plugins: a plugin window resizing itself in a loop no longer freezes LYNX; CLAP plugins get a buffer per audio port

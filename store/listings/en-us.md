@@ -63,7 +63,7 @@ LYNX SHARE is in alpha: expect rough edges, and please report problems on GitHub
 
 ## What's new
 
-LYNX SHARE 0.1.32 is a quality release. Saving on a full disk no longer destroys the project; exported .flp files no longer play as DC in FL Studio (export again .flp files made with 0.1.31.x); .als exports no longer crash Live; tempo-synced CLAP plugins now follow the song. Everyone in an Online session should update. Also: FL Studio's Plugin options tab for 3x Osc, DX10, Granulizer and BeepMap, continuous scrolling, up to 25 mixer slots, fixes for reported issues and work by three contributors.
+LYNX SHARE 0.1.32 is a quality release. Saving on a full disk no longer destroys the project; exported .flp files no longer play as DC in FL Studio (export again .flp files made with 0.1.31, 0.1.31.1 or 0.1.31.2); .als exports no longer crash Live; tempo-synced CLAP plugins now follow the song. Everyone in an Online session should update. Also: FL Studio's Plugin options tab for 3x Osc, DX10, Granulizer and BeepMap, continuous scrolling, up to 25 mixer slots, fixes for reported issues and work by three contributors.
 
 LYNX SHARE 0.1.31: a built-in Tracker that also opens tracker modules (.mod, .xm, .s3m, .it); LYNX Model, physical
 models of marimba, vibraphone, xylophone, glockenspiel, tubular bells and kalimba; JSFX effect and instrument scripts; a

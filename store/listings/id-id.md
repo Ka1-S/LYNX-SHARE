@@ -49,7 +49,7 @@ LYNX SHARE masih dalam tahap alfa: mungkin masih ada kekurangan di sana-sini, ja
 
 ## What's new
 
-LYNX SHARE 0.1.32 adalah rilis kualitas. Menyimpan di disk penuh tidak lagi merusak proyek; file .flp hasil ekspor tidak lagi diputar sebagai DC di FL Studio (ekspor ulang file .flp dari 0.1.31.x); ekspor .als tidak lagi membuat Live crash; plugin CLAP yang sinkron tempo kini mengikuti lagu. Semua orang dalam sesi Online sebaiknya memperbarui. Juga: tab Plugin options FL Studio untuk 3x Osc, DX10, Granulizer, dan BeepMap, scroll kontinu, hingga 25 slot mixer, perbaikan untuk masalah yang dilaporkan, dan karya tiga kontributor.
+LYNX SHARE 0.1.32 adalah rilis kualitas. Menyimpan di disk penuh tidak lagi merusak proyek; file .flp hasil ekspor tidak lagi diputar sebagai DC di FL Studio (ekspor ulang file .flp dari 0.1.31, 0.1.31.1 atau 0.1.31.2); ekspor .als tidak lagi membuat Live crash; plugin CLAP yang sinkron tempo kini mengikuti lagu. Semua orang dalam sesi Online sebaiknya memperbarui. Juga: tab Plugin options FL Studio untuk 3x Osc, DX10, Granulizer, dan BeepMap, scroll kontinu, hingga 25 slot mixer, perbaikan untuk masalah yang dilaporkan, dan karya tiga kontributor.
 
 LYNX SHARE 0.1.31: Tracker bawaan yang juga membuka modul tracker (.mod, .xm, .s3m, .it); LYNX Model, model fisik
 marimba, vibraphone, xylophone, glockenspiel, tubular bells, dan kalimba; skrip efek dan instrumen JSFX; kartu

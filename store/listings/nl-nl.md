@@ -49,7 +49,7 @@ LYNX SHARE is in alfa: verwacht nog wat ruwe randjes en meld problemen alsjeblie
 
 ## What's new
 
-LYNX SHARE 0.1.32 is een kwaliteitsrelease. Opslaan op een volle schijf vernietigt het project niet meer; geëxporteerde .flp-bestanden spelen in FL Studio niet meer als DC (exporteer .flp-bestanden uit 0.1.31.x opnieuw); .als-exports laten Live niet meer crashen; tempogesynchroniseerde CLAP-plugins volgen nu het nummer. Iedereen in een Online-sessie moet updaten. Ook: het tabblad Plugin options van FL Studio voor 3x Osc, DX10, Granulizer en BeepMap, continu scrollen, tot 25 mixerslots, oplossingen voor gemelde problemen en het werk van drie bijdragers.
+LYNX SHARE 0.1.32 is een kwaliteitsrelease. Opslaan op een volle schijf vernietigt het project niet meer; geëxporteerde .flp-bestanden spelen in FL Studio niet meer als DC (exporteer .flp-bestanden uit 0.1.31, 0.1.31.1 of 0.1.31.2 opnieuw); .als-exports laten Live niet meer crashen; tempogesynchroniseerde CLAP-plugins volgen nu het nummer. Iedereen in een Online-sessie moet updaten. Ook: het tabblad Plugin options van FL Studio voor 3x Osc, DX10, Granulizer en BeepMap, continu scrollen, tot 25 mixerslots, oplossingen voor gemelde problemen en het werk van drie bijdragers.
 
 LYNX SHARE 0.1.31: een ingebouwde Tracker die ook trackermodules (.mod, .xm, .s3m, .it) opent; LYNX Model, fysieke
 modellen van marimba, vibrafoon, xylofoon, glockenspiel, buisklokken en kalimba; JSFX-effect- en instrumentscripts;
