@@ -487,7 +487,7 @@
 "fix.link": "Keluhan umum tentang DAW, dan apa yang dilakukan LYNX SHARE untuk mengatasinya",
 "home.latestT": "Pembaruan terbaru",
 "home.srcT": "Kode sumber",
-"home.src1": "LYNX SHARE ditulis dalam C++20 dengan JUCE 8. Kode, tes, dan catatan tentang setiap perilaku FL Studio yang ditirunya ada di satu repositori publik. FL Studio dan Live dipelajari dari luar dan kodenya ditulis dari nol: tidak ada apa pun dari Image-Line atau Ableton di dalamnya.",
+"home.src1": "LYNX SHARE ditulis dalam C++20 dengan JUCE 8. Kode, tes, dan catatan tentang setiap perilaku FL Studio yang ditirunya ada di satu repositori publik. Kodenya ditulis dari nol: tidak ada apa pun dari Image-Line atau Ableton di dalamnya.",
 "home.src2": "Laporan bug dan pull request diterima dengan senang hati. Beberapa perbaikan di rilis-rilis terakhir datang dari pengguna.",
 "home.issues": "Laporkan bug",
 "home.commT": "Komunitas",
