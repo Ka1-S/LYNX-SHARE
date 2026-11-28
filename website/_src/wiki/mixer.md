@@ -51,7 +51,7 @@ The effects panel shows the slots of the selected insert, ten rows at a time; th
 
 - Drag a slot, or use the wheel over it, to move it up or down.
 - Right-click a slot for its options (replace, move, delete).
-- While a slot's menu is open, `Del` deletes the plugin in that slot.
+- `Delete...` in a slot's menu, or `Del` while the menu is open, asks before it deletes the plugin, as in FL Studio. With `Remember my choice` ticked it no longer asks, and `Manage messages` in the General settings brings the question back.
 - `Group into Audio Effect Rack` in the slot's menu puts the effect into a new rack, and `Group all into Audio Effect Rack` does it for the whole chain. `Ungroup` puts a one-chain rack's effects back into the slots.
 - The switch in the panel's header turns all effects of the insert on or off.
 - You can drag an effect from the [Browser](/wiki/browser/)'s Plugin database onto an insert or an effect slot.
