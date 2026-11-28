@@ -12,6 +12,7 @@ The Settings window has eight pages: Audio, MIDI, General, Theme, Files, LYNX ex
 1. Open the `Options` menu and choose a page, for example `General settings...`.
 2. Click another tab along the top to move to another page.
 3. Change the setting. It applies at once, except the language and the interface font, which apply when LYNX SHARE restarts.
+4. To start a page over, click `Reset this page` at the bottom of the window and confirm. `Undo` takes it back for a few seconds. What makes the setup yours stays: the language and the layout style, the audio and MIDI devices, the controller links and your saved theme presets. The Project, Info and Files pages have no reset.
 
 `F10` opens the MIDI page and `F11` the Info page.
 
@@ -80,10 +81,10 @@ The Settings window has eight pages: Audio, MIDI, General, Theme, Files, LYNX ex
 
 | Setting | What it does |
 |---|---|
-| Theme box | Picks a preset. `Import...` and `Export...` read and write `.lynxtheme` files, `Save preset...` keeps the current theme, `Default` resets it |
+| Theme box | Picks a preset. `Import...` and `Export...` read and write `.lynxtheme` files, `Save preset...` keeps the current theme, `Default theme` puts the default theme back |
 | `Accent color`, `Background`, `Workspace` | The three colors of a theme. The workspace color can follow the background automatically |
 | Workspace image | A PNG, JPEG or GIF behind the windows, with `Image fit`, `Image opacity` and `Darken image` |
-| Startup sound | Your own sound of 30 seconds or less, or LYNX SHARE's own |
+| Startup sound | Your own sound of 30 seconds or less, or LYNX SHARE's own (`Default sound`) |
 
 ## Files
 
@@ -97,7 +98,7 @@ The Settings window has eight pages: Audio, MIDI, General, Theme, Files, LYNX ex
 
 ## LYNX extras
 
-`Options › LYNX extras...`. LYNX SHARE's own additions in one place. Some that only change the look are on by default, and so are a few small additions: MIDI files dropped on the Playlist become pattern clips, the clip gain handle stays in view, new Clip-launch projects get a mixer track for every track, the Recent list and one row per plugin in the plugin lists, and the MIDI preview and the Tab completion in the Browser. Two that are on change the sound: stretched pattern clips loop their pattern, and in the Simple layout a dropped loop takes the tempo and key found in its audio. The rest are off. **FL-exact** turns every extra off, **Recommended** puts each one back at its default. Each switch is the same setting as in the menu or page its line names, and the line of each one on by default says so.
+`Options › LYNX extras...`. LYNX SHARE's own additions in one place. Some that only change the look are on by default, and so are a few small additions: MIDI files dropped on the Playlist become pattern clips, the clip gain handle stays in view, new Clip-launch projects get a mixer track for every track, the Recent list and one row per plugin in the plugin lists, and the MIDI preview and the Tab completion in the Browser. Two that are on change the sound: stretched pattern clips loop their pattern, and in the Simple layout a dropped loop takes the tempo and key found in its audio. The rest are off. **FL-exact** turns every extra off except two that FL Studio does too, Esc closing the focused window and the start page. **Recommended** puts each one back at its default. Each switch is the same setting as in the menu or page its line names, and the line of each one on by default says so.
 
 | Setting | What it does |
 |---|---|
