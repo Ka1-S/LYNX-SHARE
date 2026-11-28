@@ -1,14 +1,14 @@
 ---
-source: 96ea3b3012
+source: 2b3ac1f443
 ---
-LYNX SHARE projeleri `.lynx` dosyası olarak kaydeder. Ayrıca başka programların projelerini açar, yaygın ses dosyalarını yükler ve ses, MIDI ve diğer programlar için projeleri dışa aktarır. Tablo, 0.1.31 alpha sürümünün bütün formatlarını listeler.
+LYNX SHARE projeleri `.lynx` dosyası olarak kaydeder. Ayrıca başka programların projelerini açar, yaygın ses dosyalarını yükler ve ses, MIDI ve diğer programlar için projeleri dışa aktarır. Tablo, 0.1.32 alpha sürümünün bütün formatlarını listeler.
 
 Başka bir programın formatından açılan proje bir içe aktarmadır. `Dosya › Kaydet` o zaman bir `.lynx` dosyasını nereye yazacağını sorar ve özgün dosya asla değişmez.
 
 ## Başka bir programın projesini açmak
 
 1. `Dosya › Aç...` (`Ctrl+O`) yolunu seçin.
-2. Bir `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid` veya `.zip` dosyası seçin.
+2. Bir `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` veya tracker modülü (`.mod`, `.xm`, `.s3m`, `.it`) dosyası seçin.
 3. Nelerin yaklaşık karşılandığını veya dışarıda bırakıldığını okumak üzere `Yardım › Son proje içe aktarma raporu` yolunu seçin.
 4. `Dosya › Kaydet` yolunu seçin ve `.lynx` dosyasının yazılacağı yeri seçin.
 
@@ -75,6 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 - Kaydettiğinizde bir `.flp`, `.als`, `.flm`, `.dawproject`, `.band` veya `.blx` asla yazılmaz. Dışa aktarma komutları yeni dosyalar yazar.
 - `.wv` dosyaları yalnızca okunur.
 - Bir `.zip` önce bir klasöre çıkarılır, sonra içindeki proje açılır.
+- Bitwig Studio'nun kendi `.bwproject` dosyaları açılmaz. Bitwig'den bir DAWproject dışa aktarıp onu açın; geri dönmek için `Dosya › Dışa aktar › DAWproject (.dawproject)...` kullanın.
 
 ## İlgili sayfalar
 

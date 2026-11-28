@@ -1,5 +1,5 @@
 ---
-source: b925236cdd
+source: ccab7a3c45
 ---
 ![Settings penceresinin General sayfası, üstte sayfa sekmeleri](/assets/img/wiki/settings-general.webp)
 
@@ -10,6 +10,7 @@ Ayarlar penceresinin sekiz sayfası vardır: Audio, MIDI, General, Theme, Files,
 1. `Seçenekler` menüsünü açın ve bir sayfa seçin, örneğin `Genel ayarlar...`.
 2. Başka bir sayfaya geçmek için üstteki başka bir sekmeye tıklayın.
 3. Ayarı değiştirin. Dil ve arayüz yazı tipi dışında hemen uygulanır; bu ikisi LYNX SHARE yeniden başlatıldığında uygulanır.
+4. Bir sayfayı baştan başlatmak için pencerenin altındaki `Bu sayfayı sıfırla`'ya tıklayın ve onaylayın. `Geri al` onu birkaç saniye boyunca geri getirir. Kurulumu size ait kılan şeyler kalır: dil ve düzen stili, ses ve MIDI cihazları, kontrolcü bağlantıları ve kayıtlı tema presetleriniz. Proje, Bilgi ve Dosyalar sayfalarında sıfırlama yoktur.
 
 `F10` MIDI sayfasını, `F11` Bilgi sayfasını açar.
 
@@ -78,10 +79,10 @@ Ayarlar penceresinin sekiz sayfası vardır: Audio, MIDI, General, Theme, Files,
 
 | Ayar | Ne yapar |
 |---|---|
-| Tema kutusu | Bir preset seçer. `İçe aktar...` ve `Dışa aktar...` `.lynxtheme` dosyalarını okur ve yazar, `Preset kaydet...` geçerli temayı saklar, `Varsayılan` sıfırlar |
+| Tema kutusu | Bir preset seçer. `İçe aktar...` ve `Dışa aktar...` `.lynxtheme` dosyalarını okur ve yazar, `Preset kaydet...` geçerli temayı saklar, `Varsayılan tema` varsayılan temayı geri getirir |
 | `Vurgu rengi`, `Arka plan`, `Çalışma alanı` | Bir temanın üç rengi. Çalışma alanı rengi arka planı kendiliğinden izleyebilir |
 | Çalışma alanı görüntüsü | Pencerelerin arkasında bir PNG, JPEG veya GIF; `Görüntü sığdırma`, `Görüntü opaklığı` ve `Görüntüyü karart` ile |
-| Açılış sesi | 30 saniye veya daha kısa kendi sesiniz ya da LYNX SHARE'in kendi sesi |
+| Açılış sesi | 30 saniye veya daha kısa kendi sesiniz ya da LYNX SHARE'in kendi sesi (`Varsayılan ses`) |
 
 ## Dosyalar
 
@@ -95,7 +96,7 @@ Ayarlar penceresinin sekiz sayfası vardır: Audio, MIDI, General, Theme, Files,
 
 ## LYNX extras
 
-`Seçenekler › LYNX ekstraları...`. LYNX SHARE'in kendi eklemeleri tek bir yerde. Yalnızca görünümü değiştirenlerin bazıları varsayılan olarak açıktır, birkaç küçük ekleme de öyle: Playlist'e bırakılan MIDI dosyaları pattern klibi olur, klibin kazanç tutamacı görünür kalır, Clip-launch düzenindeki yeni projelerde her parça için bir mikser parçası olur, eklenti listelerinde Son kullanılanlar listesi ve eklenti başına tek satır, Browser'da MIDI önizlemesi ve Tab ile tamamlama. Açık olanlardan ikisi sesi değiştirir: uzatılmış pattern klipleri pattern'lerini tekrarlar ve Simple düzeninde bırakılan bir döngü, sesinde bulunan tempoyu ve tonu alır. Diğerleri kapalıdır. **FL ile aynı** tüm ekstraları kapatır, **Önerilen** her birini varsayılanına döndürür. Her anahtar, satırının adını verdiği menüdeki veya sayfadaki ayarın aynısıdır ve varsayılan olarak açık olan her birinin satırı bunu söyler.
+`Seçenekler › LYNX ekstraları...`. LYNX SHARE'in kendi eklemeleri tek bir yerde. Yalnızca görünümü değiştirenlerin bazıları varsayılan olarak açıktır, birkaç küçük ekleme de öyle: Playlist'e bırakılan MIDI dosyaları pattern klibi olur, klibin kazanç tutamacı görünür kalır, Clip-launch düzenindeki yeni projelerde her parça için bir mikser parçası olur, eklenti listelerinde Son kullanılanlar listesi ve eklenti başına tek satır, Browser'da MIDI önizlemesi ve Tab ile tamamlama. Açık olanlardan ikisi sesi değiştirir: uzatılmış pattern klipleri pattern'lerini tekrarlar ve Simple düzeninde bırakılan bir döngü, sesinde bulunan tempoyu ve tonu alır. Diğerleri kapalıdır. **FL ile aynı**, FL Studio'nun da yaptığı iki ekstra dışında tüm ekstraları kapatır: Esc ile odaktaki pencerenin kapanması ve başlangıç sayfası. **Önerilen** her birini varsayılanına döndürür. Her anahtar, satırının adını verdiği menüdeki veya sayfadaki ayarın aynısıdır ve varsayılan olarak açık olan her birinin satırı bunu söyler.
 
 | Ayar | Ne yapar |
 |---|---|

@@ -1,9 +1,9 @@
 ---
-source: 6916fc82b3
+source: a2ec4e231c
 ---
 ![Kısayolları yönet penceresi: her eylemin tuşlarıyla aranabilir bir liste](/assets/img/wiki/shortcuts.webp)
 
-Bunlar 0.1.26 alfadaki varsayılan tuşlardır. `Yardım › Kısayollar` (`F1`) uygulamanın içinde kısayol listesini gösterir. `Seçenekler › Kısayolları yönet...` resimdeki, tuşları değiştirdiğiniz editörü açar.
+Bunlar 0.1.32 alfadaki varsayılan tuşlardır. `Yardım › Kısayollar` (`F1`) uygulamanın içinde kısayol listesini gösterir. `Seçenekler › Kısayolları yönet...` resimdeki, tuşları değiştirdiğiniz editörü açar.
 
 > macOS'ta uygulama tuşları Mac adlarıyla gösterir: Ctrl, ⌘ olarak ve Alt, ⌥ olarak görünür.
 

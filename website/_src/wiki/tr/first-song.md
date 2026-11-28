@@ -1,11 +1,11 @@
 ---
-source: 6b79d642bc
+source: 96c7b1f3ff
 ---
 Bu sayfa tüm yolu bir kez baştan sona gösterir: bir davul pattern'i, bir melodi, bir aranjman, bir mix ve dışa aktarılmış bir dosya. Her bölüm, penceresini ayrıntısıyla anlatan sayfaya bağlanır. Herhangi bir noktada hiçbir şey duymuyorsanız [Ses ayarı](/wiki/audio-setup/) sayfasına bakın.
 
 ## Davul pattern'i yapma
 
-1. `Dosya › Şablondan yeni › Boş` komutunu seçin. Proje beş kanalla başlar: Kick, Clap, Hat, Snare ve Synth; hiç step yoktur.
+1. `Dosya › Yeni` komutunu seçin, `Yeni proje` penceresinde `Varsayılan` seçili kalsın ve `Oluştur`'a tıklayın. Proje beş kanalla başlar: Kick, Clap, Hat, Snare ve Synth; hiç step yoktur. (`Dosya › Şablondan yeni › Boş` ise bunun yerine FL Studio'nun boş projesidir: tek bir Sampler kanalı ve başka hiçbir şey.)
 2. [Channel Rack](/wiki/channel-rack/) görünmüyorsa `F6` tuşuna basın.
 3. Kick satırında birkaç step'e tıklayın. Sürüklemek birkaçını birden çizer, sağ tık siler.
 4. `Space` tuşuna basın. Transport Pattern modundadır, bu yüzden pattern döngüde çalar. Durdurmak için `Space` tuşuna yeniden basın.

@@ -1,14 +1,14 @@
 ---
-source: 96ea3b3012
+source: 2b3ac1f443
 ---
-O LYNX SHARE salva projetos como arquivos `.lynx`. Ele também abre projetos de outros programas, carrega os arquivos de áudio comuns e exporta áudio, MIDI e projetos para outros programas. A tabela lista todos os formatos da 0.1.31 alpha.
+O LYNX SHARE salva projetos como arquivos `.lynx`. Ele também abre projetos de outros programas, carrega os arquivos de áudio comuns e exporta áudio, MIDI e projetos para outros programas. A tabela lista todos os formatos da 0.1.32 alpha.
 
 Um projeto aberto a partir do formato de outro programa é uma importação. `Arquivo › Salvar` então pergunta onde gravar um arquivo `.lynx`, e o arquivo original nunca é alterado.
 
 ## Abrir um projeto de outro programa
 
 1. Escolha `Arquivo › Abrir...` (`Ctrl+O`).
-2. Selecione um arquivo `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid` ou `.zip`.
+2. Selecione um arquivo `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` ou de módulo tracker (`.mod`, `.xm`, `.s3m`, `.it`).
 3. Escolha `Ajuda › Último relatório de importação de projeto` para ler o que foi aproximado ou deixado de fora.
 4. Escolha `Arquivo › Salvar` e indique onde gravar o arquivo `.lynx`.
 
@@ -75,6 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 - Um `.flp`, `.als`, `.flm`, `.dawproject`, `.band` ou `.blx` nunca é gravado quando você salva. Os comandos de exportação gravam arquivos novos.
 - Os arquivos `.wv` são só de leitura.
 - Um `.zip` é extraído primeiro para uma pasta, e depois o projeto que está dentro é aberto.
+- Os arquivos `.bwproject` do próprio Bitwig Studio não abrem. Exporte um DAWproject do Bitwig e abra esse, e volte com `Arquivo › Exportar › DAWproject (.dawproject)...`.
 
 ## Veja também
 

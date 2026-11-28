@@ -1,14 +1,14 @@
 ---
-source: 96ea3b3012
+source: 2b3ac1f443
 ---
-LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專案、載入常見的音訊檔案，並匯出音訊、MIDI 和給其他程式使用的專案。下表列出 0.1.31 alpha 的所有格式。
+LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專案、載入常見的音訊檔案，並匯出音訊、MIDI 和給其他程式使用的專案。下表列出 0.1.32 alpha 的所有格式。
 
 從其他程式的格式開啟的專案屬於匯入。此時 `檔案 › 儲存` 會詢問要把 `.lynx` 檔案寫到哪裡，原始檔案絕不會被更改。
 
 ## 開啟其他程式的專案
 
 1. 選擇 `檔案 › 開啟...`（`Ctrl+O`）。
-2. 選取 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx`、`.mid` 或 `.zip` 檔案。
+2. 選取 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx`、`.mid`、`.zip` 或 tracker 模組（`.mod`、`.xm`、`.s3m`、`.it`）檔案。
 3. 請選擇 `說明 › 上次專案匯入報告`，查看哪些內容被近似處理或略過。
 4. 選擇 `檔案 › 儲存`，並選擇 `.lynx` 檔案要寫到哪裡。
 
@@ -75,6 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 - 儲存時絕不會寫入 `.flp`、`.als`、`.flm`、`.dawproject`、`.band` 或 `.blx`。要用匯出指令來寫入新檔案。
 - `.wv` 檔案是唯讀的。
 - `.zip` 會先解壓縮到資料夾，再開啟裡面的專案。
+- Bitwig Studio 自己的 `.bwproject` 檔案無法開啟。請從 Bitwig 匯出 DAWproject 再開啟它，要回到 Bitwig 則用 `檔案 › 匯出 › DAWproject (.dawproject)...`。
 
 ## 相關頁面
 
