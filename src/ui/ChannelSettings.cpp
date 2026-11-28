@@ -7474,39 +7474,107 @@ public:
 
     void paintButton (juce::Graphics& g, bool over, bool /*down*/) override
     {
-        const auto r = getLocalBounds().toFloat();
-        const auto cx = r.getCentreX(), cy = r.getCentreY();
+        const auto bounds = getLocalBounds().toFloat();
+        const float cx = bounds.getCentreX();
+        const float cy = bounds.getCentreY();
 
-        constexpr int   numTeeth        = 6;
-        constexpr float bodyR           = 4.5f; // radius of the gear's core disc
-        constexpr float holeR           = 2.9f; // radius of the centre hole
-        constexpr float toothHalfW      = 1.6f; // half-width -> ~39° tooth / ~21° gap
-        constexpr float toothLen        = 1.5f; // short protrusion - reference teeth only poke out ~33% past bodyR
-        constexpr float toothOverLap    = 1.0f; // just enough root overlap to blend into the body with no seam
+        const float side = juce::jmin (bounds.getWidth(), bounds.getHeight());
 
-        juce::Path p; // non-zero winding (the default): body + teeth union together, however much they overlap
+        if (side <= 0.0f)
+            return;
 
-        p.addEllipse (cx - bodyR, cy - bodyR, bodyR * 2.0f, bodyR * 2.0f); 
+        // Gear dimensions are relative to the button size.
+        const float outerRadius = side * 0.38f;
+        const float rootRadius  = outerRadius * 0.68f;
+        const float flankRadius = outerRadius * 0.88f;
+        const float holeRadius  = outerRadius * 0.34f;
 
-        for (int i = 0; i < numTeeth; i++)
+        constexpr int numTeeth = 6;
+        constexpr int pointsPerTooth = 8;
+
+        // Mechanical gear profile.
+        // Flat tooth tips replace the rounded petal-like teeth.
+        constexpr float toothAngles[] =
         {
-            juce::Path tooth;
-            tooth.addRoundedRectangle (-toothHalfW, -(bodyR + toothLen), toothHalfW * 2.0f,
-                                        toothLen + toothOverLap, toothHalfW); // fully rounded ends -> soft, petal-like lobe
-            tooth.applyTransform (juce::AffineTransform::rotation (juce::MathConstants<float>::twoPi * (float) i / (float) numTeeth)
-                                        .translated (cx, cy));
-            p.addPath (tooth);
+            -26.0f, -20.0f, -15.0f, -12.0f,
+            12.0f, 15.0f, 20.0f, 26.0f
+        };
+
+        const float radii[pointsPerTooth] =
+        {
+            rootRadius, rootRadius,
+            flankRadius, outerRadius,
+            outerRadius, flankRadius,
+            rootRadius, rootRadius
+        };
+
+        juce::Array<juce::Point<float>> points;
+        points.ensureStorageAllocated (numTeeth * pointsPerTooth);
+
+        // Construct the six-tooth gear
+        for (int tooth = 0; tooth < numTeeth; tooth++)
+        {
+            const float toothRotation = juce::MathConstants<float>::twoPi * static_cast<float> (tooth) / static_cast<float> (numTeeth);
+            
+            for (int i = 0; i < pointsPerTooth; i++)
+            {
+                const float angle = toothRotation + toothAngles[i] * juce::MathConstants<float>::pi / 180.f - juce::MathConstants<float>::halfPi;
+
+                const float radius = radii[i];
+
+                points.add ({ cx + std::cos (angle) * radius, cy + std::sin (angle) * radius });
+            }
+            
         }
 
-        // Centre hole: a mirrored copy of a plain circle. Mirroring reverses its winding direction
-        // without changing its shape, so it subtracts from the union above instead of adding to it.
-        juce::Path hole;
-        hole.addEllipse (-holeR, -holeR, holeR * 2.0f, holeR * 2.0f);
-        hole.applyTransform (juce::AffineTransform::scale (-1.0f, 1.0f).translated (cx, cy));
+        // Small corner rounding for a clean, modern appearance.
+        const float cornerRadius = outerRadius * 0.045f;
 
-        p.addPath (hole);
+        auto pointOnEdge = [] (juce::Point<float> from, juce::Point<float> to, float distance)
+        {
+            const float length = from.getDistanceFrom (to);
+
+            if (length <= 0.0001f)
+                return from;
+
+            return from + (to - from) * (distance / length);
+        };
+
+        juce::Path gear;
+
+        const int pointCount = points.size();
+
+        for (int i = 0; i < pointCount; i++)
+        {
+            const auto current = points[i];
+            const auto previous = points[(i + pointCount - 1) % pointCount];
+            const auto next = points[(i + 1) % pointCount];
+            const auto entry = pointOnEdge (current, previous, cornerRadius);
+            const auto exit = pointOnEdge (current, next, cornerRadius);
+
+            if (i == 0)
+                gear.startNewSubPath (entry);
+            else
+                gear.lineTo (entry);
+
+            gear.quadraticTo (current, exit);
+        }
+        
+        gear.closeSubPath();
+
+        // Create the circular centre hole.
+        juce::Path hole;
+
+        hole.addEllipse (-holeRadius, -holeRadius, holeRadius * 2.0f, holeRadius * 2.0f);
+
+        // Reverse winding so the circle is subtracted from the gear.
+        hole.applyTransform (juce::AffineTransform::scale (-1.0f, 1.0f).translated (cx, cy));
+        
+        gear.addPath (hole);
+
+        // Preserve LYNX's existing toggle and hover colours.
         g.setColour (getToggleState() || over ? theme::colour::accent : theme::colour::textSecondary);
-        g.fillPath (p);
+        g.fillPath (gear);
     }
 };
 
