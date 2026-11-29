@@ -2661,6 +2661,9 @@ struct PlaylistTrack
     // LYNX extra, round 190op (P4): "Hide track". The row (and in the Clip-launch layout its column) is left out of view
     // until "Show hidden tracks" is on; the track still plays. View only; saved ("playlistTracksHidden").
     bool hidden = false;
+    // LYNX extra, round 190so (issue #293, REAPER's "Pin tracks to top of arrange view"; core/PinnedTracks.h): the row stays
+    // in a band at the top of the Playlist while the other tracks scroll. View only; saved ("playlistTracksPinned").
+    bool pinned = false;
     // LYNX extra, round 190pe (P20): the track's versions (TrackVersion); empty = none, the track as always. With some,
     // there are at least two and versions[activeVersion] holds only its name. They belong to the arrangement with index
     // `versionArrangement` (clips are per arrangement; the lanes and the mixer are shared). Saved ("playlistTrackVersions").

@@ -71,6 +71,9 @@ struct Action
     Context context;
     std::vector<Chord> defaults;
     bool whilePiano = false; // a plain printable key that keeps working while the typing piano is on
+    // the focused panel takes the key before the typing piano plays it (FL 2026's Playlist 7 / 8 / 9: its KeyDown pitches or
+    // reverses the selected clips and consumes the key, with the typing keyboard on too; live check and REA round 190so)
+    bool beforePiano = false;
 };
 
 // The built-in actions with LYNX's default chords.
@@ -178,6 +181,8 @@ public:
     // runs it before the panels' own keys, so a key you chose always does what you chose (issue #12: Metronome on
     // 'C' did nothing because the focused Playlist took 'C' for its Knife).
     std::string findUserBound (const Chord& chord, Context focus, bool typingPiano) const;
+    // round 190so: the focused panel's action marked beforePiano that has `chord` ("" = none)
+    std::string findBeforePiano (const Chord& chord, Context focus) const;
     // The actions of the other places (global vs a panel) bound to `chord` too: where both apply, the user's own key
     // wins over a default one, else the panel's (the Shortcut manager tells which).
     std::vector<std::string> shadowedBy (const Chord& chord, const std::string& actionId) const;
