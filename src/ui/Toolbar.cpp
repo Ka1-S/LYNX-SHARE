@@ -3742,6 +3742,11 @@ void WorkTimePanel::visibilityChanged()
 void WorkTimePanel::paint (juce::Graphics& g)
 {
     using namespace theme;
+    if (total.isEmpty()) // (painted before its first tick: off screen, a picture)
+    {
+        total = format (totalSeconds != nullptr ? totalSeconds() : 0.0);
+        session = format (sessionSeconds != nullptr ? sessionSeconds() : 0.0);
+    }
     const auto area = getLocalBounds();
     g.setColour (colour::bg1);
     g.fillRoundedRectangle (area.toFloat(), radius::md);

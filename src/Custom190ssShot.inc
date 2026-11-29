@@ -188,7 +188,8 @@
         juce::String menuPin, menuPinName;
         {
             const auto names = ui.getMenuNamesForSnapshot();
-            for (juce::PopupMenu::MenuItemIterator it (ui.getMenuForSnapshot (0)); it.next();)
+            const auto fileMenu = ui.getMenuForSnapshot (0); // (an iterator over a temporary menu would read freed items)
+            for (juce::PopupMenu::MenuItemIterator it (fileMenu); it.next();)
                 if (it.getItem().action != nullptr && it.getItem().subMenu == nullptr && it.getItem().text.isNotEmpty())
                 {
                     menuPinName = it.getItem().text.upToFirstOccurrenceOf ("\t", false, false).trim();
@@ -197,9 +198,9 @@
                 }
         }
         check ("#352 a menu item resolves by its id (" + menuPin + ")", menuPin.isNotEmpty() && ui.resolvePaletteEntry (menuPin.toStdString()).run != nullptr);
-        check ("#352 a key-map action and a LYNX extra resolve", ui.resolvePaletteEntry ("view.mixer").run != nullptr && ui.resolvePaletteEntry ("extra:playlist.wheelZones").run != nullptr);
+        check ("#352 a key-map action and a LYNX extra resolve", ui.resolvePaletteEntry ("panel.mixer").run != nullptr && ui.resolvePaletteEntry ("extra:playlist.wheelZones").run != nullptr);
         check ("#352 an id that no longer exists has no run (its chip shows greyed)", ui.resolvePaletteEntry ("menu:Nope > Nothing").run == nullptr);
-        ui.pinActionForSnapshot ("view.mixer", tr ("Mixer"));
+        ui.pinActionForSnapshot ("panel.mixer", tr ("Mixer"));
         ui.pinActionForSnapshot ("extra:playlist.wheelZones", tr ("Wheel: scroll over the track headers, zoom over the arrangement"));
         ui.pinActionForSnapshot (menuPin.toStdString(), menuPinName);
         ui.pinActionForSnapshot ("menu:Nope > Nothing", "Gone");
@@ -333,6 +334,9 @@
         {
             auto l = ui.getToolbarLayoutForSnapshot();
             l.pins.clear();
+            // (at 1920 px the default toolbar has no room to spare: two panels hidden give the widths their room)
+            l.setShown (toolbarlayout::Group::record, false);
+            l.setShown (toolbarlayout::Group::file, false);
             l.setWidth (toolbarlayout::Group::snap, 260);
             l.setWidth (toolbarlayout::Group::output, 200);
             l.hintWidth = 420;
@@ -363,6 +367,17 @@
             pump (60);
             check ("widths, one row: every item placed", ui.checkToolbarItemsForSnapshot().isEmpty());
             both (ui, ui.getToolbarBoundsForSnapshot(), "widths-onerow-1920");
+            // the default panels at 1920 px: a width set by hand takes only the room left, never a panel's place
+            ui.setToolbarLayoutForSnapshot (base);
+            pump (40);
+            const auto baseOverflow = ui.getToolbarOverflowForSnapshot();
+            l = base;
+            l.setWidth (toolbarlayout::Group::snap, 600);
+            l.hintWidth = 900;
+            ui.setToolbarLayoutForSnapshot (l);
+            pump (60);
+            check ("widths: a width bigger than the room left sends no panel to the overflow", ui.getToolbarOverflowForSnapshot() == baseOverflow
+                                                                                                && ui.checkToolbarItemsForSnapshot().isEmpty());
             ui.setToolbarLayoutForSnapshot (base);
             pump (60);
         }
