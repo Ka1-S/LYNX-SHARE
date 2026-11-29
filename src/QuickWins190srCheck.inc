@@ -137,6 +137,11 @@
             PlaylistComponent::answerLinkConfirmation = nullptr;
             engine.dispatchPendingMessages();
             const auto insert = engine.getSong().playlistTracks.empty() ? -1 : engine.getSong().playlistTracks[0].mixerTrack;
+            if (insert > 0) // (the link may give the track another insert than the channel's: the two effects go there)
+                engine.editSong ([insert] (Song& s) {
+                    s.mixer[(std::size_t) insert].effects = { makeEffectSlot (EffectKind::compressor), makeEffectSlot (EffectKind::delay) };
+                });
+            engine.dispatchPendingMessages();
             const auto list = pl.insertsListForSnapshot (0);
             check ("320 the linked track shows its effects list", insert > 0 && ! list.isEmpty() && engine.getSong().mixer[(std::size_t) insert].effects.size() == 2,
                    list.toString() + " insert " + juce::String (insert));
@@ -210,4 +215,80 @@
         }
         check ("273 the extra is off by default", ! extras::defaultOn ("editing.selectToolResizes") && ! gesture::selectToolResizes());
         return result;
+    }
+
+    // --quickwins190srshot <prefix>: the quick wins' pictures at 100 % and 150 %
+    bool runQuickWins190srShot (const juce::String& prefix)
+    {
+        using namespace lynx;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const auto both = [&prefix] (juce::Component& c, const juce::String& name, juce::Rectangle<int> area = {}) {
+            const auto r = area.isEmpty() ? c.getLocalBounds() : area;
+            savePng (c.createComponentSnapshot (r, true, 1.0f), prefix + "-" + name + ".png");
+            savePng (c.createComponentSnapshot (r, true, 1.5f), prefix + "-" + name + "@150.png");
+        };
+        {
+            auto about = MainComponent::makeAboutWindow();
+            std::function<juce::Component* (juce::Component&)> find = [&] (juce::Component& c) -> juce::Component* {
+                if (c.getComponentID() == "about.version")
+                    return &c;
+                for (auto* ch : c.getChildren())
+                    if (auto* f = find (*ch))
+                        return f;
+                return nullptr;
+            };
+            if (auto* line = dynamic_cast<juce::TextEditor*> (find (*about)))
+                line->selectAll();
+            both (*about, "318-about");
+        }
+        {
+            auto panel = makeShortcutManagerPanel (false);
+            panel->setSize (860, 620);
+            findShortcutForCheck (*panel, keys::Chord { keys::space, keys::none });
+            both (*panel, "298-find-by-keys");
+        }
+        {
+            auto panel = makeShortcutManagerPanel (false);
+            panel->setSize (860, 620);
+            changeShortcutForCheck (*panel, "pattern.next", keys::Chord {});
+            both (*panel, "351-change-shortcut-waiting");
+        }
+        {
+            AudioEngine engine (false);
+            auto panel = makeSettingsPanel (engine, SettingsPage::general, false, {});
+            panel->setSize (760, 700);
+            settingsShowPageForSnapshot (*panel, SettingsPage::general);
+            settingsFindForSnapshot (*panel, tr ("Mouse wheel on knobs and faders"));
+            both (*panel, "302-settings-general");
+        }
+        {
+            layoutstyle::setCurrent (layoutstyle::Style::pattern);
+            AudioEngine engine (false);
+            auto song = Song::makeDefault();
+            song.playlist.clear();
+            Clip c;
+            c.kind = ClipKind::pattern;
+            c.pattern = 0;
+            c.track = 0;
+            c.length = 4 * ppq;
+            song.playlist.push_back (c);
+            song.playlistTracks.resize (2);
+            song.playlistTracks[0].height = 70;
+            engine.setSong (song);
+            PlaylistComponent pl (engine);
+            pl.setBounds (0, 0, 1000, 300);
+            pl.setVisible (true);
+            PlaylistComponent::answerLinkConfirmation = [] (const autolink::Report&) { return true; };
+            const auto insertsWere = std::exchange (PlaylistComponent::showTrackInserts, true);
+            pl.runAction ("playlist.linkTracks");
+            PlaylistComponent::answerLinkConfirmation = nullptr;
+            if (const auto insert = engine.getSong().playlistTracks[0].mixerTrack; insert > 0)
+                engine.editSong ([insert] (Song& s) {
+                    s.mixer[(std::size_t) insert].effects = { makeEffectSlot (EffectKind::compressor), makeEffectSlot (EffectKind::delay) };
+                });
+            engine.dispatchPendingMessages();
+            both (pl, "320-track-fx-switch", { 0, 0, 520, 160 });
+            PlaylistComponent::showTrackInserts = insertsWere;
+        }
+        return true;
     }
