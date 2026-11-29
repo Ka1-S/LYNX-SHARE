@@ -2920,24 +2920,34 @@ void meterPower (MeterBank* meters, int track, const float* l, const float* r, i
         meters->accumulateCorrelation (track, productsOf (l, r, n), squaresOf (l, n), squaresOf (r, n));
 }
 
-// No NaN / inf in the block? Round 190ge: by the exponent bits (all ones only for an inf or a NaN), four lanes at a
-// time. (The form before, x · 0 summed — 0 for every finite x — was one serial chain of float additions on every
-// compiler: the order of a float sum may not change. It ran after every effect slot, every block.)
+// No NaN / inf in the block? Round 190ge: four lanes at a time. (The form before 190ge, x · 0 summed — 0 for every finite
+// x — was one serial chain of scalar float additions on every compiler: the order of a float sum may not change. It ran
+// after every effect slot, every block.) Round 190sp: x − x in SSE lanes, two sums, 8 samples a turn (below).
 bool finiteBlock (const float* l, const float* r, int n) noexcept
 {
     int k = 0;
     auto bad = false;
 #if defined(LYNX_X86)
     {
-        const auto exponent = _mm_set1_epi32 (0x7f800000);
-        auto acc = _mm_setzero_si128();
+        // round 190sp (the instrument guard of round 190sm made this run once per channel and block, besides once per
+        // effect): x - x is exactly 0 for every finite x and NaN for an inf or a NaN, and a NaN stays in a sum, so two
+        // running sums say it with a subtraction and an addition per vector (was: and, compare, or), 8 samples a turn
+        auto accL = _mm_setzero_ps(), accR = _mm_setzero_ps();
+        for (; k + 8 <= n; k += 8)
+        {
+            const auto a0 = _mm_loadu_ps (l + k), a1 = _mm_loadu_ps (l + k + 4);
+            const auto b0 = _mm_loadu_ps (r + k), b1 = _mm_loadu_ps (r + k + 4);
+            accL = _mm_add_ps (accL, _mm_add_ps (_mm_sub_ps (a0, a0), _mm_sub_ps (a1, a1)));
+            accR = _mm_add_ps (accR, _mm_add_ps (_mm_sub_ps (b0, b0), _mm_sub_ps (b1, b1)));
+        }
         for (; k + 4 <= n; k += 4)
         {
-            const auto a = _mm_and_si128 (_mm_castps_si128 (_mm_loadu_ps (l + k)), exponent);
-            const auto b = _mm_and_si128 (_mm_castps_si128 (_mm_loadu_ps (r + k)), exponent);
-            acc = _mm_or_si128 (acc, _mm_or_si128 (_mm_cmpeq_epi32 (a, exponent), _mm_cmpeq_epi32 (b, exponent)));
+            const auto a = _mm_loadu_ps (l + k), b = _mm_loadu_ps (r + k);
+            accL = _mm_add_ps (accL, _mm_sub_ps (a, a));
+            accR = _mm_add_ps (accR, _mm_sub_ps (b, b));
         }
-        bad = _mm_movemask_epi8 (acc) != 0;
+        const auto acc = _mm_add_ps (accL, accR);
+        bad = _mm_movemask_ps (_mm_cmpunord_ps (acc, acc)) != 0;
     }
 #endif
     for (; k < n; ++k)
