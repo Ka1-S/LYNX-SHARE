@@ -128,7 +128,7 @@ double tempoAtIn (const Song& song, const Clips& playlist, double tick) noexcept
 // its loops from 0) in pattern mode.
 inline double tempoAt (const Song& song, double tick) noexcept
 {
-    return tempoAtIn (song, song.playlist, tick);
+    return tempoAtIn (song, song.playlist.vec(), tick); // (round 190sp: the std::vector itself: its loop reads no CowVector)
 }
 
 // tempoAt over `playlist` (the song's playlist, or a part of it in its order that holds every clip tempoClips gives)
