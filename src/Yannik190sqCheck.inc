@@ -82,8 +82,12 @@
                        text.replace ("\n", " | "));
                 closeModals();
             }
-            check ("346 the text: the path, then the reason", ui::couldNotOpenText (juce::File ("/x/%F"), "file not found") == "/x/%F\n\nfile not found"
-                                                                  && ui::couldNotOpenText (juce::File ("/x/a.zip"), "bad /x/a.zip") == "bad /x/a.zip");
+            {
+                const auto codeFile = root.getChildFile ("%F"), zip = root.getChildFile ("a.zip");
+                check ("346 the text: the path, then the reason",
+                       ui::couldNotOpenText (codeFile, "file not found") == codeFile.getFullPathName() + "\n\nfile not found"
+                           && ui::couldNotOpenText (zip, "bad " + zip.getFullPathName()) == "bad " + zip.getFullPathName());
+            }
         }
 
         // ---- #251 follow-up: "Always collect and save" on, the first save of a new project makes <dir>/<name>/<name>.lynx
