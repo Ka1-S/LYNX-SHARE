@@ -1,14 +1,14 @@
 ---
-source: 96ea3b3012
+source: 2b3ac1f443
 ---
-LYNX SHARE slaat projecten op als `.lynx`-bestanden. Het opent ook projecten van andere programma's, laadt de gangbare audiobestanden en exporteert audio, MIDI en projecten voor andere programma's. De tabel toont elk formaat van 0.1.31 alpha.
+LYNX SHARE slaat projecten op als `.lynx`-bestanden. Het opent ook projecten van andere programma's, laadt de gangbare audiobestanden en exporteert audio, MIDI en projecten voor andere programma's. De tabel toont elk formaat van 0.1.32 alpha.
 
 Een project dat uit het formaat van een ander programma is geopend, is een import. `Bestand › Opslaan` vraagt dan waar een `.lynx`-bestand moet komen, en het originele bestand wordt nooit gewijzigd.
 
 ## Een project van een ander programma openen
 
 1. Kies `Bestand › Openen...` (`Ctrl+O`).
-2. Kies een `.flp`-, `.als`-, `.flm`-, `.dawproject`-, `.band`-, `.blx`-, `.mid`- of `.zip`-bestand.
+2. Kies een `.flp`-, `.als`-, `.flm`-, `.dawproject`-, `.band`-, `.blx`-, `.mid`- of `.zip`-bestand of een trackermodule (`.mod`, `.xm`, `.s3m`, `.it`).
 3. Kies `Help › Laatste projectimportrapport` om te lezen wat benaderd of weggelaten is.
 4. Kies `Bestand › Opslaan` en kies waar het `.lynx`-bestand moet komen.
 
@@ -75,6 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 - Een `.flp`, `.als`, `.flm`, `.dawproject`, `.band` of `.blx` wordt bij opslaan nooit geschreven. De exportopdrachten schrijven nieuwe bestanden.
 - `.wv`-bestanden worden alleen gelezen.
 - Een `.zip` wordt eerst naar een map uitgepakt, daarna wordt het project erin geopend.
+- De eigen `.bwproject`-bestanden van Bitwig Studio openen niet. Exporteer in Bitwig een DAWproject en open dat, en ga terug met `Bestand › Exporteren › DAWproject (.dawproject)...`.
 
 ## Gerelateerd
 

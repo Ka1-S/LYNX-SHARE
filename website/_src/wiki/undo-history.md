@@ -67,12 +67,12 @@ The `Backup` section of `Options › General settings...` has these settings:
 | `Wait with backups while the song plays or a MIDI keyboard is being played` | Holds a backup back so it does not interrupt you |
 | `Longest wait between backups` | 5 to 60 minutes. A backup is made after this time even while you play |
 
-If the last session ended unexpectedly, the next start offers to open the newest backup that session saved.
+If the last session ended unexpectedly, the next start offers to open the newest backup that session saved. `Open backup without third-party plugins` opens it with those plugins switched off and their settings kept. It is the default button when a plugin's window was open as the session ended.
 
 ## Good to know
 
 - The history is not saved with the project. Opening a project or starting a new one empties it.
-- When the history is full, the oldest steps are dropped.
+- When the history is full, or its steps hold more than 1 GB of memory, the oldest steps are dropped.
 - In a live online session, undo and redo only bring back your own edits, never other people's.
 - With `Save a backup copy` on `Never`, the copies made when you save over a file are still kept.
 - The settings folder is `%APPDATA%\LYNX` on Windows, `~/Library/Application Support/LYNX` on macOS and `~/.config/LYNX` on Linux.

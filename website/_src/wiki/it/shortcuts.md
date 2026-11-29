@@ -1,9 +1,9 @@
 ---
-source: 6916fc82b3
+source: a2ec4e231c
 ---
 ![La finestra Gestisci scorciatoie: un elenco di azioni con ricerca e i tasti di ciascuna](/assets/img/wiki/shortcuts.webp)
 
-Questi sono i tasti predefiniti nella 0.1.26 alpha. `Aiuto › Scorciatoie` (`F1`) mostra l'elenco delle scorciatoie dentro l'app. `Opzioni › Gestisci scorciatoie...` apre l'editor mostrato nell'immagine, dove le cambi.
+Questi sono i tasti predefiniti nella 0.1.32 alpha. `Aiuto › Scorciatoie` (`F1`) mostra l'elenco delle scorciatoie dentro l'app. `Opzioni › Gestisci scorciatoie...` apre l'editor mostrato nell'immagine, dove le cambi.
 
 > Su macOS l'app mostra i tasti con i nomi del Mac: Ctrl appare come ⌘ e Alt come ⌥.
 

@@ -1,11 +1,11 @@
 ---
 title: Shortcuts
-summary: The default keyboard shortcuts of LYNX SHARE 0.1.26, by window.
+summary: The default keyboard shortcuts of LYNX SHARE 0.1.32, by window.
 status: full
 ---
 ![The Manage shortcuts window: a searchable list of actions with the keys of each](/assets/img/wiki/shortcuts.webp)
 
-These are the default keys in 0.1.26 alpha. `Help › Shortcuts` (`F1`) shows the shortcut sheet inside the app. `Options › Manage shortcuts...` opens the editor in the picture, where you change them.
+These are the default keys in 0.1.32 alpha. `Help › Shortcuts` (`F1`) shows the shortcut sheet inside the app. `Options › Manage shortcuts...` opens the editor in the picture, where you change them.
 
 > On macOS the app shows the keys with Mac names: Ctrl is shown as ⌘ and Alt as ⌥.
 

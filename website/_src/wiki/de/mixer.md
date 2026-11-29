@@ -1,5 +1,5 @@
 ---
-source: a6ed7cbd39
+source: 48e61579fd
 ---
 ![Der Mixer](/assets/img/mixer.webp)
 
@@ -49,7 +49,7 @@ Der Effektbereich zeigt die Slots des gewählten Inserts, zehn Zeilen auf einmal
 
 - Ziehe einen Slot oder nutze das Mausrad darüber, um ihn nach oben oder unten zu verschieben.
 - Klicke mit rechts auf einen Slot für seine Optionen (ersetzen, verschieben, löschen).
-- Solange das Menü eines Slots offen ist, löscht `Del` das Plugin in diesem Slot.
+- `Löschen...` im Menü eines Slots, oder `Del`, solange das Menü offen ist, fragt nach, bevor es das Plugin löscht, wie in FL Studio. Mit angehaktem `Meine Auswahl merken` fragt es nicht mehr, und `Meldungen verwalten` in den Allgemeinen Einstellungen bringt die Frage zurück.
 - `In Audio-Effekt-Rack gruppieren` im Menü des Slots legt den Effekt in ein neues Rack, und `Alle in Audio-Effekt-Rack gruppieren` tut das für die ganze Kette. `Gruppierung aufheben` legt die Effekte eines Racks mit einer Kette wieder in die Slots.
 - Der Schalter in der Kopfzeile des Bereichs schaltet alle Effekte des Inserts ein oder aus.
 - Du kannst einen Effekt aus der Plugin-Datenbank des [Browsers](/wiki/browser/) auf ein Insert oder einen Effekt-Slot ziehen.

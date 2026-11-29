@@ -1,5 +1,5 @@
 ---
-source: e2ff3c3bd4
+source: 464d564d1a
 ---
 ![La fenêtre Historique des annulations : six étapes de Start à Add notes, avec Muet : Kick comme étape actuelle](/assets/img/wiki/history.webp)
 
@@ -65,12 +65,12 @@ La section `Sauvegarde` de `Options › Réglages généraux...` contient ces r�
 | `Attendre pour les sauvegardes pendant la lecture du morceau ou le jeu sur un clavier MIDI` | Retient une sauvegarde pour qu'elle ne vous interrompe pas |
 | `Attente maximale entre sauvegardes` | 5 à 60 minutes. Une sauvegarde est faite après ce délai même pendant que vous jouez |
 
-Si la dernière session s'est terminée de façon inattendue, le démarrage suivant propose d'ouvrir la sauvegarde la plus récente de cette session.
+Si la dernière session s'est terminée de façon inattendue, le démarrage suivant propose d'ouvrir la sauvegarde la plus récente de cette session. `Ouvrir la sauvegarde sans plugins tiers` l'ouvre avec ces plugins désactivés et leurs réglages conservés. C'est le bouton par défaut quand la fenêtre d'un plugin était ouverte à la fin de la session.
 
 ## Bon à savoir
 
 - L'historique n'est pas enregistré avec le projet. Ouvrir un projet ou en démarrer un nouveau le vide.
-- Quand l'historique est plein, les étapes les plus anciennes sont abandonnées.
+- Quand l'historique est plein, ou que ses étapes occupent plus de 1 Go de mémoire, les étapes les plus anciennes sont abandonnées.
 - Dans une session en ligne en direct, annuler et rétablir ne ramènent que vos propres modifications, jamais celles des autres.
 - Avec `Enregistrer une copie de sauvegarde` sur `Jamais`, les copies faites quand vous enregistrez par-dessus un fichier sont tout de même conservées.
 - Le dossier des réglages est `%APPDATA%\LYNX` sous Windows, `~/Library/Application Support/LYNX` sous macOS et `~/.config/LYNX` sous Linux.

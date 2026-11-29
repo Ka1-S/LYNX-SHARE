@@ -8,7 +8,7 @@ LYNX SHARE
 
 ## Short description
 
-Tek programda üç iş akışı sunan ücretsiz, açık kaynaklı DAW: FL Studio tarzı pattern'ler (Channel Rack, Piano Roll, Playlist, Mixer), Ableton Live tarzı klip başlatma ve BandLab ile FL Studio Mobile tarzında basit, tek pencereli bir mod. .flp, .als, .flm, .dawproject, GarageBand .band ve BandLab .blx projelerini açar; .flp, .als, .dawproject ve .flm olarak dışa aktarır.
+Tek programda üç iş akışı sunan ücretsiz, açık kaynaklı DAW: FL Studio tarzı pattern'ler (Channel Rack, Piano Roll, Playlist, Mixer), Ableton Live tarzı klip başlatma ve BandLab ile FL Studio Mobile tarzında basit, tek pencereli bir mod. .flp (sıkıştırılmış olanlar dahil), .als, .flm, .dawproject, GarageBand .band ve BandLab .blx projelerini, tracker modüllerini ve MIDI dosyalarını açar; .flp, .als, .dawproject, .flm ve MIDI dosyası olarak dışa aktarır.
 
 ## Description
 
@@ -23,12 +23,12 @@ ve zaman çizelgesi, loop'lar, pad'ler ve hızlı kayıt, rehberli bir ilk şark
 
 İlk açılışta LYNX SHARE nereden geldiğinizi sorar ve uygun yerleşimi açar.
 
-Her PC'de hafif ve hızlı kalacak şekilde yapıldı.
+Hafif ve hızlı kalacak şekilde yapıldı.
 
 • Hafif: kanalları ve mixer kanallarını işlemci çekirdeklerine dağıtan, boştaki kanalları atlayan ve uzun ses dosyalarını doğrudan diskten akıtan kilitsiz (lock-free) bir ses motoru.
 • Eksiksiz: 100'den fazla dahili enstrüman ve efekt — synth'ler (wavetable, FM ve LYNX Model'in mallet enstrümanlarının fiziksel modelleri), davul makineleri, sampler'lar, EQ'lar, kompresörler, limiter'lar, reverb'ler, delay'ler, perde düzeltme, görselleştiriciler ve daha fazlası; ayrıca her knob için modülatörler (LFO'lar, zarf takipçileri, step sequencer'lar ve daha fazlası).
 • Kendi eklentileriniz: VST3, CLAP ve VST2 enstrüman ve efektlerini çalıştırır; isterseniz her biri kendi sandbox işleminde çalışır, böylece çöken bir eklenti oturumunuzu çökertemez.
-• Projelerin: FL Studio projelerini (.flp) pattern'leri, notaları, mixer'ı, otomasyonu ve sample'larıyla açar; Ableton Live 11/12 setlerini (.als) Session klipleriyle birlikte açar ve kaydeder; Bitwig, Studio One, Cubase ve diğer uygulamalar için DAWproject dosyalarını (.dawproject) açar ve kaydeder; .flp'yi FL Studio'ya geri aktarır ve FL Studio Mobile için .flm kopyaları kaydeder; FL Studio Mobile (.flm, kısmen), GarageBand (.band, kısmen) ve BandLab (.blx, kısmen) projelerini ve MIDI dosyalarını içe aktarır.
+• Projelerin: FL Studio projelerini (.flp, sıkıştırılmış olanlar dahil) pattern'leri, notaları, mixer'ı, otomasyonu ve sample'larıyla açar; Ableton Live 11/12 setlerini (.als) Session klipleriyle birlikte açar ve kaydeder; Bitwig, Studio One, Cubase ve diğer uygulamalar için DAWproject dosyalarını (.dawproject) açar ve kaydeder; .flp'yi FL Studio'ya geri aktarır, FL Studio Mobile için .flm kopyaları kaydeder ve MIDI dosyalarını dışa aktarır; FL Studio Mobile (.flm, kısmen), GarageBand (.band, kısmen) ve BandLab (.blx, kısmen) projelerini ve MIDI dosyalarını içe aktarır. LYNX SHARE, Bitwig'in kendi .bwproject dosyalarını açmaz: Bitwig'den bir DAWproject dışa aktarın.
 • Tracker modülleri: .mod, .xm, .s3m ve .it dosyaları sample'ları, pattern'leri ve temposuyla açılır, yerleşik bir
 tracker notaları düzenler.
 • Daha hızlı aranje edin: bütün şarkı bölümleri için bir Bölümler şeridi, kendi notalarına sahip iz klipleri, CPU kazanmak için gizlenen veya devre dışı bırakılan izler, her eylem için bir komut araması ve aralarında kopyala-yapıştır ile yan yana açık iki proje.
@@ -49,9 +49,7 @@ LYNX SHARE alfa aşamasındadır: bazı pürüzler olabilir, lütfen sorunları 
 
 ## What's new
 
-LYNX SHARE 0.1.31.2 başlangıç sayfasındaki bir çökmenin olası nedenini, yerleştirilmiş VST3 eklentileri üzerindeki "önce LYNX" klavye ayarını, ilk ölçüsünü tekrarlayan uzatılmış klipleri, FL projelerinden oluşturulan otomasyon şeritlerini, FL'nin reddettiği dışa aktarılmış .flp dosyalarını, Browser'daki FL synth preset'lerini ve birkaç küçük sorunu düzeltiyor.
-
-LYNX SHARE 0.1.31.1, 0.1.31'de bildirdiklerinizi düzeltir: kontrollerde FL projelerinin otomasyonu, açılmaz olan eklenti pencereleri, Device görünümü, dosya adında klasörle dışa aktarma, enstrüman izlerindeki klipler, ipucu çubuğunda bir çökme ve açılıştaki bellek.
+LYNX SHARE 0.1.32 bir kalite sürümüdür. Dolu bir diske kaydetmek artık projeyi yok etmez; dışa aktarılan .flp dosyaları FL Studio'da artık DC olarak çalmaz (0.1.31, 0.1.31.1 veya 0.1.31.2 ile yapılan .flp dosyalarını yeniden dışa aktarın); .als dışa aktarımları artık Live'ı çökertmez; tempoya senkron CLAP eklentileri artık şarkıyı izler. Bir Online oturumundaki herkesin güncellemesi önerilir. Ayrıca: 3x Osc, DX10, Granulizer ve BeepMap için FL Studio'nun Plugin options sekmesi, sürekli kaydırma, 25'e kadar mixer slotu, bildirilen sorunlar için düzeltmeler ve üç katkıda bulunanın çalışması.
 
 LYNX SHARE 0.1.31: tracker modüllerini (.mod, .xm, .s3m, .it) de açan yerleşik bir Tracker; marimba, vibrafon,
 ksilofon, glockenspiel, tüp çanlar ve kalimbanın fiziksel modelleri olan LYNX Model; JSFX efekt ve enstrüman
@@ -65,11 +63,11 @@ projeleri; ve bildirilen yaklaşık 30 sorun için düzeltmeler.
 ## Features
 
 1. Tek programda üç iş akışı: varsayılan olarak FL Studio tarzı pattern'ler, Ableton Live tarzı klip başlatma ya da BandLab ve FL Studio Mobile tarzında bir Basit iş akışı
-2. FL Studio (.flp ve sıkıştırılmış), Ableton Live (.als), FL Studio Mobile (.flm), DAWproject, GarageBand, BandLab projelerini ve MIDI'yi açar; .flp, .als, .dawproject ve .flm kopyaları kaydeder
+2. FL Studio (.flp ve sıkıştırılmış), Ableton Live (.als), FL Studio Mobile (.flm), DAWproject, GarageBand, BandLab ve MIDI'yi açar; .flp, .als, .dawproject, .flm kopyaları ve MIDI kaydeder
 3. 100'den fazla dahili enstrüman ve efekt
 4. VST3, CLAP ve VST2 eklenti desteği, isteğe bağlı olarak ayrı işlemde izole
 5. Düşük gecikmeli ses: ASIO, paylaşımlı ve özel modda WASAPI
-6. Eski bilgisayarlarda bile hafif kalan çok çekirdekli motor
+6. FL Studio'nun demo şarkılarında ondan daha az CPU ve bellek kullanan çok çekirdekli motor (tek bir PC'de ölçüldü)
 7. Ses ve MIDI kaydı, ses düzenleyici, otomasyon klipleri
 8. WAV, FLAC, MP3, OGG, AIFF, M4A ve stem olarak dışa aktarma
 9. Türkçe dahil 15 dilde arayüz

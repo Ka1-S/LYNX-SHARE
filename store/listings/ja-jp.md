@@ -8,7 +8,7 @@ LYNX SHARE
 
 ## Short description
 
-1つのプログラムに3つのワークフローを備えた無料・オープンソースのDAW。FL Studio風のパターン (Channel Rack、Piano Roll、Playlist、Mixer)、Ableton Live風のクリップ起動、BandLabとFL Studio Mobileのスタイルのシンプルな1ウィンドウモード。.flp、.als、.flm、.dawproject、GarageBandの.band、BandLabの.blxのプロジェクトを開け、.flp、.als、.dawproject、.flmに書き出せます。
+1つのプログラムに3つのワークフローを備えた無料・オープンソースのDAW。FL Studio風のパターン (Channel Rack、Piano Roll、Playlist、Mixer)、Ableton Live風のクリップ起動、BandLabとFL Studio Mobileのスタイルのシンプルな1ウィンドウモード。.flp (zipも)、.als、.flm、.dawproject、GarageBandの.band、BandLabの.blxのプロジェクト、トラッカーモジュール、MIDIファイルを開け、.flp、.als、.dawproject、.flm、MIDIファイルに書き出せます。
 
 ## Description
 
@@ -20,12 +20,12 @@ LYNX SHAREは、ビートや曲を作るための無料・オープンソース�
 
 最初の起動で、どこから来たかを尋ね、合ったワークフローを開きます。
 
-どんなPCでも軽快に動くよう作られています。
+軽快に動くよう作られています。
 
 • 軽快：ロックフリーのオーディオエンジンがチャンネルとミキサートラックをCPUの各コアに分散。鳴っていないチャンネルは処理をスキップし、長いオーディオはディスクからストリーミング再生します。
 • 充実：シンセ (ウェーブテーブル、FM、LYNX Modelのマレット楽器の物理モデル)、ドラムマシン、サンプラー、EQ、コンプレッサー、リミッター、リバーブ、ディレイ、ピッチ補正、ビジュアライザーなど、100種類以上の内蔵インストゥルメントとエフェクトに加え、あらゆるノブに使えるモジュレーター (LFO、エンベロープフォロワー、ステップシーケンサーなど)。
 • お気に入りのプラグインも：VST3、CLAP、VST2のインストゥルメントとエフェクトをホスト。各プラグインを個別のサンドボックスプロセスで動かすこともでき、プラグインがクラッシュしてもセッションは落ちません。
-• あなたのプロジェクト: FL Studioのプロジェクト (.flp) をパターン、ノート、ミキサー、オートメーション、サンプルごと開けます。Ableton Live 11/12のセット (.als) をSessionのクリップも含めて開いて保存でき、Bitwig、Studio One、Cubaseなどのアプリ向けにDAWprojectファイル (.dawproject) も開いて保存できます。.flpとしてFL Studioへ書き出せ、FL Studio Mobile用に.flmのコピーも保存でき、FL Studio Mobileのプロジェクト (.flm、一部)、GarageBandのプロジェクト (.band、一部)、BandLabのプロジェクト (.blx、一部)、MIDIファイルもインポートできます。
+• あなたのプロジェクト: FL Studioのプロジェクト (.flp、zipも) をパターン、ノート、ミキサー、オートメーション、サンプルごと開けます。Ableton Live 11/12のセット (.als) をSessionのクリップも含めて開いて保存でき、Bitwig、Studio One、Cubaseなどのアプリ向けにDAWprojectファイル (.dawproject) も開いて保存できます。.flpとしてFL Studioへ書き出せ、FL Studio Mobile用に.flmのコピーも保存でき、MIDIファイルも書き出せ、FL Studio Mobileのプロジェクト (.flm、一部)、GarageBandのプロジェクト (.band、一部)、BandLabのプロジェクト (.blx、一部)、MIDIファイルもインポートできます。Bitwig独自の.bwprojectファイルは開けません。BitwigからDAWprojectを書き出してください。
 • トラッカーモジュール：.mod、.xm、.s3m、.it ファイルをサンプル、パターン、テンポごと開き、内蔵トラッカーでノートを
 編集できます。
 • 速いアレンジ：曲のパート全体を扱うセクションレーン、自分のノートを持つトラッククリップ、CPUを節約するトラックの非表示と無効化、あらゆるアクションを探せるコマンド検索、2つのプロジェクトを並べて開いてコピー＆ペースト。
@@ -44,20 +44,18 @@ LYNX SHAREはアルファ版です。粗削りな部分もありますので、�
 
 ## What's new
 
-LYNX SHARE 0.1.31.2 では、スタートページのクラッシュの原因と考えられる不具合、ドッキングした VST3 プラグイン上でのキーボード設定「LYNX を優先」、最初の小節だけを繰り返していた引き伸ばしクリップ、FL プロジェクトから作ったオートメーションレーン、FL が開けなかった書き出し .flp、Browser の FL 純正シンセのプリセット、その他いくつかの小さな問題を修正しました。
-
-LYNX SHARE 0.1.31.1 は 0.1.31 で報告された問題を修正します：コントロール上の FL プロジェクトのオートメーション、開かなくなったプラグインウィンドウ、Device ビュー、ファイル名にフォルダを含むエクスポート、インストゥルメントトラックのクリップ、ヒントバーのクラッシュ、起動時のメモリ。
+LYNX SHARE 0.1.32 は品質重視のリリースです。ディスクがいっぱいの状態で保存してもプロジェクトが壊れなくなり、書き出した .flp が FL Studio で DC として鳴ることがなくなり (0.1.31、0.1.31.1、0.1.31.2 で作った .flp は書き出し直してください)、.als の書き出しで Live がクラッシュしなくなり、テンポ同期する CLAP プラグインが曲に追従します。オンラインセッションの全員が更新することをお勧めします。ほかに、3x Osc、DX10、Granulizer、BeepMap 向けの FL Studio の Plugin options タブ、連続スクロール、最大 25 のミキサースロット、報告された問題の修正、3 人のコントリビューターの成果。
 
 LYNX SHARE 0.1.31: トラッカーモジュール (.mod、.xm、.s3m、.it) も開ける内蔵トラッカー。マリンバ、ビブラフォン、シロフォン、グロッケンシュピール、チューブラーベル、カリンバの物理モデルLYNX Model。JSFXのエフェクトとインストゥルメントのスクリプト。合ったレイアウトを設定するウェルカムカードと、最近のプロジェクトを並べたスタートページ。すべてのコマンドを見つける検索。コピーと貼り付けができる、2つのプロジェクトの並列表示。セクションレーン、Smart Tempo付きのコードレーン、トラックバージョン。オートメーションの書き込みモード、Capture automation、任意のノブ用のモジュレーター。FL Studio Mobileの.flmエクスポート。クリップ起動ワークフローには、Live風のラックデバイスのインライン表示とMacro Map、Solo / Cue。シンプルワークフローには、ダッキング元とエコーのセンド。ミキサーインサートでのARAプラグイン。FLに近い再生になったFL Studioのプロジェクト。そして報告された約30件の問題の修正。
 
 ## Features
 
 1. 1つのプログラムに3つのワークフロー: 既定はFL Studio風のパターン、Ableton Live風のクリップ起動、またはBandLabとFL Studio Mobileのスタイルのシンプルワークフロー
-2. FL Studio (.flp、zipも)、Ableton Live (.als)、FL Studio Mobile (.flm)、DAWproject、GarageBand、BandLabのプロジェクトとMIDIファイルを開き、.flp、.als、.dawproject、.flmのコピーとして保存
+2. FL Studio (.flp、zipも)、Ableton Live (.als)、FL Studio Mobile (.flm)、DAWproject、GarageBand、BandLabのプロジェクト、トラッカーモジュール、MIDIファイルを開き、.flp、.als、.dawproject、.flmのコピー、MIDIファイルとして保存
 3. 100種類以上の内蔵インストゥルメントとエフェクト
 4. VST3、CLAP、VST2プラグインをホスト。個別プロセスでのサンドボックス実行も可能
 5. 低レイテンシーのオーディオ：ASIO、WASAPI共有モード・排他モード
-6. 古いPCでも軽快に動くマルチコア対応エンジン
+6. FL Studioのデモ曲で、FL StudioよりCPUとメモリの使用量が少ないマルチコア対応エンジン (1台のPCで計測)
 7. オーディオとMIDIのレコーディング、オーディオエディター、オートメーションクリップ
 8. WAV、FLAC、MP3、OGG、AIFF、M4A、ステムへの書き出し
 9. 日本語を含む15言語のインターフェース

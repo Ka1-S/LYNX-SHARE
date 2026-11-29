@@ -1,5 +1,5 @@
 ---
-source: b925236cdd
+source: ccab7a3c45
 ---
 ![La pagina Generale della finestra Impostazioni, con le schede delle pagine in alto](/assets/img/wiki/settings-general.webp)
 
@@ -10,6 +10,7 @@ La finestra Impostazioni ha otto pagine: Audio, MIDI, Generale, Tema, File, LYNX
 1. Apri il menu `Opzioni` e scegli una pagina, per esempio `Impostazioni generali...`.
 2. Clicca un'altra scheda in alto per passare a un'altra pagina.
 3. Cambia l'impostazione. Si applica subito, tranne la lingua e il carattere dell'interfaccia, che si applicano al riavvio di LYNX SHARE.
+4. Per ricominciare una pagina, fai clic su `Ripristina questa pagina` in basso nella finestra e conferma. `Annulla` la riporta indietro per qualche secondo. Ciò che rende tua la configurazione resta: la lingua e lo stile del layout, i dispositivi audio e MIDI, i collegamenti dei controller e i tuoi preset di tema salvati. Le pagine Progetto, Info e File non hanno il ripristino.
 
 `F10` apre la pagina MIDI e `F11` la pagina Info.
 
@@ -78,10 +79,10 @@ La finestra Impostazioni ha otto pagine: Audio, MIDI, Generale, Tema, File, LYNX
 
 | Impostazione | Cosa fa |
 |---|---|
-| Riquadro del tema | Sceglie un preset. `Importa...` ed `Esporta...` leggono e scrivono file `.lynxtheme`, `Salva preset...` conserva il tema corrente, `Predefinito` lo ripristina |
+| Riquadro del tema | Sceglie un preset. `Importa...` ed `Esporta...` leggono e scrivono file `.lynxtheme`, `Salva preset...` conserva il tema corrente, `Tema predefinito` rimette il tema predefinito |
 | `Colore principale`, `Sfondo`, `Area di lavoro` | I tre colori di un tema. Il colore dell'area di lavoro può seguire automaticamente lo sfondo |
 | Immagine dell'area di lavoro | Un PNG, JPEG o GIF dietro le finestre, con `Adattamento immagine`, `Opacità dell'immagine` e `Scurisci l'immagine` |
-| Suono di avvio | Un tuo suono di 30 secondi o meno, oppure quello di LYNX SHARE |
+| Suono di avvio | Un tuo suono di 30 secondi o meno, oppure quello di LYNX SHARE (`Suono predefinito`) |
 
 ## File
 
@@ -95,7 +96,7 @@ La finestra Impostazioni ha otto pagine: Audio, MIDI, Generale, Tema, File, LYNX
 
 ## LYNX extras
 
-`Opzioni › Extra di LYNX...`. Le aggiunte proprie di LYNX SHARE in un solo posto. Alcune che cambiano solo l'aspetto sono attive per impostazione predefinita, e così poche piccole aggiunte: i file MIDI trascinati sulla Playlist diventano clip di pattern, la maniglia del guadagno della clip resta in vista, i nuovi progetti del layout Clip-launch hanno una traccia del mixer per ogni traccia, l'elenco Recenti e una riga per plugin negli elenchi dei plugin, e l'anteprima MIDI e il completamento con Tab nel Browser. Due di quelle attive cambiano il suono: le clip di pattern allungate ripetono il loro pattern e, nel layout Simple, un loop trascinato prende il tempo e la tonalità trovati nel suo audio. Le altre sono disattivate. **Come FL** disattiva tutti gli extra, **Consigliato** rimette ognuno al suo valore predefinito. Ogni interruttore è la stessa impostazione del menu o della pagina che la sua riga nomina, e la riga di ognuno attivo per impostazione predefinita lo dice.
+`Opzioni › Extra di LYNX...`. Le aggiunte proprie di LYNX SHARE in un solo posto. Alcune che cambiano solo l'aspetto sono attive per impostazione predefinita, e così poche piccole aggiunte: i file MIDI trascinati sulla Playlist diventano clip di pattern, la maniglia del guadagno della clip resta in vista, i nuovi progetti del layout Clip-launch hanno una traccia del mixer per ogni traccia, l'elenco Recenti e una riga per plugin negli elenchi dei plugin, e l'anteprima MIDI e il completamento con Tab nel Browser. Due di quelle attive cambiano il suono: le clip di pattern allungate ripetono il loro pattern e, nel layout Simple, un loop trascinato prende il tempo e la tonalità trovati nel suo audio. Le altre sono disattivate. **Come FL** disattiva tutti gli extra tranne due che ha anche FL Studio: Esc che chiude la finestra attiva e la schermata iniziale. **Consigliato** rimette ognuno al suo valore predefinito. Ogni interruttore è la stessa impostazione del menu o della pagina che la sua riga nomina, e la riga di ognuno attivo per impostazione predefinita lo dice.
 
 | Impostazione | Cosa fa |
 |---|---|

@@ -1,5 +1,5 @@
 ---
-source: a6ed7cbd39
+source: 48e61579fd
 ---
 ![Mixer](/assets/img/mixer.webp)
 
@@ -49,7 +49,7 @@ Panel efek menampilkan slot dari insert terpilih, sepuluh baris sekaligus; dafta
 
 - Seret sebuah slot, atau pakai roda di atasnya, untuk memindahkannya ke atas atau ke bawah.
 - Klik kanan sebuah slot untuk opsinya (ganti, pindah, hapus).
-- Selama menu sebuah slot terbuka, `Del` menghapus plugin di slot itu.
+- `Hapus...` di menu sebuah slot, atau `Del` selama menu terbuka, bertanya dulu sebelum menghapus plugin, seperti di FL Studio. Dengan `Ingat pilihan saya` dicentang, ia tidak bertanya lagi, dan `Kelola pesan` di pengaturan umum memunculkan lagi pertanyaannya.
 - `Kelompokkan ke rak efek audio` di menu slot memasukkan efek ke rack baru, dan `Kelompokkan semua ke rak efek audio` melakukannya untuk seluruh chain. `Pisahkan grup` mengembalikan efek rack satu-chain ke slot-slot.
 - Sakelar di header panel menyalakan atau mematikan semua efek insert itu.
 - Kamu bisa menyeret efek dari database Plugin di [Browser](/wiki/browser/) ke sebuah insert atau slot efek.

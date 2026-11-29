@@ -1,9 +1,9 @@
 ---
-source: 6916fc82b3
+source: a2ec4e231c
 ---
 ![La ventana Gestionar atajos: una lista con búsqueda de acciones con las teclas de cada una](/assets/img/wiki/shortcuts.webp)
 
-Estas son las teclas por defecto de la 0.1.26 alfa. `Ayuda › Atajos` (`F1`) muestra la hoja de atajos dentro de la app. `Opciones › Gestionar atajos...` abre el editor de la imagen, donde los cambias.
+Estas son las teclas por defecto de la 0.1.32 alfa. `Ayuda › Atajos` (`F1`) muestra la hoja de atajos dentro de la app. `Opciones › Gestionar atajos...` abre el editor de la imagen, donde los cambias.
 
 > En macOS la app muestra las teclas con nombres de Mac: Ctrl se muestra como ⌘ y Alt como ⌥.
 

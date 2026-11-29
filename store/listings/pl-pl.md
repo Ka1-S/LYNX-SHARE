@@ -8,7 +8,7 @@ LYNX SHARE
 
 ## Short description
 
-Darmowy DAW o otwartym kodzie z trzema układami w jednym programie: patterny w stylu FL Studio (Channel Rack, Piano Roll, Playlist, Mixer), uruchamianie klipów w stylu Ableton Live i prosty układ w jednym oknie w stylu BandLab i FL Studio Mobile. Otwiera projekty .flp, .als, .flm, .dawproject, .band z GarageBand i .blx z BandLab oraz eksportuje .flp, .als, .dawproject i .flm.
+Darmowy DAW o otwartym kodzie z trzema układami w jednym programie: patterny w stylu FL Studio (Channel Rack, Piano Roll, Playlist, Mixer), uruchamianie klipów w stylu Ableton Live i prosty układ w jednym oknie w stylu BandLab i FL Studio Mobile. Otwiera projekty .flp (także spakowane), .als, .flm, .dawproject, .band z GarageBand i .blx z BandLab, moduły trackerowe i pliki MIDI oraz eksportuje .flp, .als, .dawproject, .flm i pliki MIDI.
 
 ## Description
 
@@ -23,12 +23,12 @@ i oś czasu, pętle, pady i szybkie nagrywanie, z prowadzonym pierwszym utworem.
 
 Pierwsze uruchomienie pyta, skąd przychodzisz, i otwiera odpowiedni układ.
 
-Został zbudowany tak, by pozostać lekki i szybki na każdym PC.
+Został zbudowany tak, by pozostać lekki i szybki.
 
 • Lekki: silnik audio bez blokad (lock-free), który rozkłada kanały i ścieżki miksera na rdzenie procesora, pomija nieaktywne kanały i strumieniuje długie pliki audio prosto z dysku.
 • Kompletny: ponad 100 wbudowanych instrumentów i efektów – syntezatory (wavetable, FM i fizyczne modele instrumentów perkusyjnych melodycznych w LYNX Model), automaty perkusyjne, samplery, korektory EQ, kompresory, limitery, pogłosy, delaye, korekcja wysokości dźwięku, wizualizery i wiele więcej – plus modulatory (LFO, followery obwiedni, sekwencery krokowe i inne) dla każdego pokrętła.
 • Twoje wtyczki: obsługuje instrumenty i efekty VST3, CLAP i VST2, opcjonalnie każdy we własnym procesie (sandbox), więc crash wtyczki nie położy całej sesji.
-• Twoje projekty: otwiera projekty FL Studio (.flp) z patternami, nutami, mikserem, automatyką i samplami; otwiera i zapisuje sety Ableton Live 11/12 (.als) razem z klipami z Session; otwiera i zapisuje pliki DAWproject (.dawproject) dla Bitwiga, Studio One, Cubase i innych aplikacji; eksportuje .flp z powrotem do FL Studio i zapisuje kopie jako .flm dla FL Studio Mobile; importuje projekty FL Studio Mobile (.flm, częściowo), GarageBand (.band, częściowo), BandLab (.blx, częściowo) i pliki MIDI.
+• Twoje projekty: otwiera projekty FL Studio (.flp, także spakowane) z patternami, nutami, mikserem, automatyką i samplami; otwiera i zapisuje sety Ableton Live 11/12 (.als) razem z klipami z Session; otwiera i zapisuje pliki DAWproject (.dawproject) dla Bitwiga, Studio One, Cubase i innych aplikacji; eksportuje .flp z powrotem do FL Studio, zapisuje kopie jako .flm dla FL Studio Mobile i eksportuje pliki MIDI; importuje projekty FL Studio Mobile (.flm, częściowo), GarageBand (.band, częściowo), BandLab (.blx, częściowo) i pliki MIDI. LYNX SHARE nie otwiera własnych plików .bwproject z Bitwiga: wyeksportuj z Bitwiga DAWproject.
 • Moduły trackerowe: pliki .mod, .xm, .s3m i .it otwierają się z samplami, patternami i tempem, a wbudowany tracker
 edytuje nuty.
 • Szybsza aranżacja: ścieżka sekcji dla całych części utworu, klipy ścieżek z własnymi nutami, ukrywanie lub dezaktywacja ścieżek, by oszczędzić CPU, wyszukiwarka poleceń dla każdej akcji i dwa projekty otwarte obok siebie z kopiowaniem i wklejaniem między nimi.
@@ -49,9 +49,7 @@ LYNX SHARE jest w fazie alfa: możesz trafić na niedoróbki – zgłaszaj probl
 
 ## What's new
 
-LYNX SHARE 0.1.31.2 naprawia prawdopodobną przyczynę awarii strony startowej, ustawienie klawiatury „najpierw LYNX” nad zadokowanymi wtyczkami VST3, rozciągnięte klipy powtarzające pierwszy takt, ścieżki automatyki tworzone z projektów FL, eksportowane pliki .flp, których FL nie otwierał, presety syntezatorów FL w Browserze i kilka mniejszych problemów.
-
-LYNX SHARE 0.1.31.1 naprawia to, co zgłosiliście w 0.1.31: automatyzację projektów FL na kontrolkach, okna wtyczek, które przestawały się otwierać, widok Device, eksport z folderem w nazwie pliku, klipy na ścieżkach instrumentów, awarię w pasku podpowiedzi i pamięć po starcie.
+LYNX SHARE 0.1.32 to wydanie jakościowe. Zapis na pełnym dysku nie niszczy już projektu; wyeksportowane pliki .flp nie grają już w FL Studio jako DC (wyeksportuj ponownie pliki .flp z 0.1.31, 0.1.31.1 lub 0.1.31.2); eksporty .als nie powodują już awarii Live; wtyczki CLAP zsynchronizowane z tempem podążają teraz za utworem. Wszyscy w sesji Online powinni zaktualizować. Do tego: karta Plugin options z FL Studio dla 3x Osc, DX10, Granulizer i BeepMap, ciągłe przewijanie, do 25 slotów miksera, poprawki zgłoszonych problemów i praca trzech współtwórców.
 
 LYNX SHARE 0.1.31: wbudowany Tracker, który otwiera też moduły trackerowe (.mod, .xm, .s3m, .it); LYNX Model, fizyczne
 modele marimby, wibrafonu, ksylofonu, dzwonków, dzwonów rurowych i kalimby; skrypty efektów i instrumentów JSFX; karta
@@ -65,11 +63,11 @@ grają bliżej FL; i poprawki dla około 30 zgłoszonych problemów.
 ## Features
 
 1. Trzy układy w jednym programie: domyślnie patterny w stylu FL Studio, uruchamianie klipów w stylu Ableton Live albo Prosty układ w stylu BandLab i FL Studio Mobile
-2. Otwiera projekty FL Studio (.flp i spakowane), Ableton Live (.als), FL Studio Mobile (.flm), DAWproject, GarageBand, BandLab i pliki MIDI; zapisuje .flp, .als, .dawproject i kopie .flm
+2. Otwiera FL Studio (.flp i spakowane), Ableton Live (.als), FL Studio Mobile (.flm), DAWproject, GarageBand, BandLab i MIDI; zapisuje .flp, .als, .dawproject, kopie .flm i MIDI
 3. Ponad 100 wbudowanych instrumentów i efektów
 4. Obsługuje wtyczki VST3, CLAP i VST2, opcjonalnie izolowane we własnym procesie
 5. Audio o niskich opóźnieniach: ASIO, WASAPI współdzielony i wyłączny
-6. Wielordzeniowy silnik, który pozostaje lekki nawet na starszych PC
+6. Wielordzeniowy silnik, który zużywa mniej CPU i pamięci niż FL Studio na utworach demo FL Studio (zmierzone na jednym PC)
 7. Nagrywanie audio i MIDI, edytor audio, klipy automatyki
 8. Eksport do WAV, FLAC, MP3, OGG, AIFF, M4A i stemów
 9. Interfejs w 15 językach, w tym po polsku

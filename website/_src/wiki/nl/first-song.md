@@ -1,11 +1,11 @@
 ---
-source: 6b79d642bc
+source: 96c7b1f3ff
 ---
 Deze pagina loopt één keer het hele traject door: een drumpattern, een melodie, een arrangement, een mix en een geëxporteerd bestand. Elk onderdeel verwijst naar de pagina die het bijbehorende venster volledig behandelt. Hoor je op enig moment niets, zie dan [Audio instellen](/wiki/audio-setup/).
 
 ## Een drumpattern maken
 
-1. Kies `Bestand › Nieuw vanuit sjabloon › Leeg`. Het project begint met vijf kanalen, Kick, Clap, Hat, Snare en Synth, en zonder steps.
+1. Kies `Bestand › Nieuw`, laat `Standaard` geselecteerd in het venster `Nieuw project` en klik op `Maken`. Het project begint met vijf kanalen, Kick, Clap, Hat, Snare en Synth, en zonder steps. (`Bestand › Nieuw vanuit sjabloon › Leeg` is juist het lege project van FL Studio: één Sampler-kanaal en verder niets.)
 2. Druk op `F6` als het [Channel Rack](/wiki/channel-rack/) niet zichtbaar is.
 3. Klik op een paar steps in de rij van Kick. Slepen tekent er meerdere, en rechtsklikken wist.
 4. Druk op `Space`. Het transport staat in de Pattern-modus, dus het pattern speelt in een lus. Druk nog een keer op `Space` om te stoppen.

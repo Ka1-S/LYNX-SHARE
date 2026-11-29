@@ -1,11 +1,11 @@
 ---
-source: 6b79d642bc
+source: 96c7b1f3ff
 ---
 Esta página percorre uma vez o caminho inteiro: um pattern de bateria, uma melodia, um arranjo, uma mixagem e um arquivo exportado. Cada parte tem um link para a página que cobre a janela correspondente por completo. Se você não ouvir nada em algum ponto, veja [Configuração de áudio](/wiki/audio-setup/).
 
 ## Fazer um pattern de bateria
 
-1. Escolha `Arquivo › Novo a partir de modelo › Vazio`. O projeto começa com cinco canais, Kick, Clap, Hat, Snare e Synth, e nenhum step.
+1. Escolha `Arquivo › Novo`, deixe `Padrão` selecionado na janela `Novo projeto` e clique em `Criar`. O projeto começa com cinco canais, Kick, Clap, Hat, Snare e Synth, e nenhum step. (`Arquivo › Novo a partir de modelo › Vazio` é, em vez disso, o projeto vazio do FL Studio: um canal Sampler e mais nada.)
 2. Pressione `F6` se o [Channel Rack](/wiki/channel-rack/) não estiver aparecendo.
 3. Clique em alguns steps na linha do Kick. Arrastar desenha vários, e o clique com o botão direito apaga.
 4. Pressione `Space`. O transporte está no modo Pattern, então o pattern toca em loop. Pressione `Space` de novo para parar.

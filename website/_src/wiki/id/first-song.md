@@ -1,11 +1,11 @@
 ---
-source: 6b79d642bc
+source: 96c7b1f3ff
 ---
 Halaman ini menelusuri seluruh jalurnya sekali jalan: pattern drum, melodi, aransemen, mix, dan file hasil ekspor. Setiap bagian menaut ke halaman yang membahas jendelanya secara lengkap. Jika di titik mana pun kamu tidak mendengar apa-apa, lihat [Pengaturan audio](/wiki/audio-setup/).
 
 ## Membuat pattern drum
 
-1. Pilih `File › Baru dari template › Kosong`. Proyek dimulai dengan lima channel, Kick, Clap, Hat, Snare, dan Synth, tanpa step.
+1. Pilih `File › Baru`, biarkan `Bawaan` terpilih di jendela `Proyek baru`, lalu klik `Buat`. Proyek dimulai dengan lima channel, Kick, Clap, Hat, Snare, dan Synth, tanpa step. (`File › Baru dari template › Kosong` justru proyek kosong milik FL Studio: satu channel Sampler dan tidak ada yang lain.)
 2. Tekan `F6` jika [Channel Rack](/wiki/channel-rack/) belum tampil.
 3. Klik beberapa step di baris Kick. Menyeret menggambar beberapa sekaligus, dan klik kanan menghapus.
 4. Tekan `Space`. Transport dalam mode Pattern, jadi pattern diputar dalam loop. Tekan `Space` lagi untuk berhenti.
