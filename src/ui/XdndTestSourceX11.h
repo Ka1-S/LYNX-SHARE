@@ -52,6 +52,13 @@ struct PathResult : Result
 PathResult runPath (unsigned long target, const std::vector<Step>& path, const std::string& uri, Style style, int dataDelayMs, bool drop,
                     std::atomic<int>* stepsDone = nullptr, std::atomic<bool>* dropping = nullptr);
 
+// Round 190sq (issue #347, JUCE fix 190sq): a ClientMessage sent to `window` from a connection of its own (flushed);
+// then, on `display` (JUCE's), a round trip (XSync: Xlib reads what arrived into its queue, as any reply does) and the
+// number of events Xlib now holds; and that number without reading. -1 when libX11 can't be used.
+bool sendClientMessageFromOutside (unsigned long window);
+int queuedAfterRoundTrip (void* display);
+int queuedNow (void* display);
+
 // Round 190sk (issue #337, JUCE fix 58): the pixel at (x, y) of `window` on `display` (JUCE's connection) as the X server
 // holds it now, after an XSync (0xRRGGBB; -1 when it can't be read). Before the program paints, that is the window's
 // background, or with none, what was on screen there.
