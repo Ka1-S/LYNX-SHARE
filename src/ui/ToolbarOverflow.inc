@@ -194,6 +194,8 @@ void MainComponent::placeOverflowButton (juce::Rectangle<int> area)
                                                                               : tr (toolbarlayout::itemName (item)); // a single switch
         names.addIfNotAlreadyThere (text);
     }
+    if (secondaryInOverflow) // (round 190so)
+        names.add (tr ("Second time readout (LYNX)"));
     const auto text = tr ("More toolbar items: what this window size has no room for") + " (" + names.joinIntoString (", ") + ")";
     if (overflowButton.getTooltip() != text)
     {
@@ -396,6 +398,13 @@ juce::PopupMenu MainComponent::makeToolbarOverflowMenu()
             section = group;
         }
         addOverflowItem (menu, item);
+    }
+    // round 190so (#343): the second time readout when the toolbar has no room for it (a live readout, as the time display's)
+    if (secondaryInOverflow)
+    {
+        menu.addSectionHeader (tr (toolbarlayout::groupName (toolbarlayout::Group::transport)));
+        addWidget (menu, Icon::song, tr ("Second time readout (LYNX)"), std::make_unique<toolbar::SecondaryTime> (timeDisplay), 132, 26,
+                   [] (juce::Component& c) { static_cast<toolbar::SecondaryTime&> (c).update(); });
     }
     menu.addSeparator();
     menu.addItem (tr ("Customize toolbar..."), [this] { showCustomizeToolbar(); });

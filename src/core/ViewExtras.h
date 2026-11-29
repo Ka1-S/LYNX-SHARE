@@ -11,7 +11,7 @@
 
 namespace lynx::toolbarextras
 {
-inline bool meterValues = false;
+inline bool meterValues = true; // (on by default: the coordinator's 190so review, +0.2..0.5 % a toolbar frame)
 
 // The second readout's unit (the time display's right-click menu › Secondary time unit). `automatic`: the other kind of
 // the main display's (time while it shows bars or beats, bars while it shows time or SMPTE).

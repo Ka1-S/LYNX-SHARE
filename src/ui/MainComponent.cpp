@@ -1569,6 +1569,7 @@ void MainComponent::resized()
         return;
     }
     secondaryTime.setVisible (false); // (round 190so: only the Pattern toolbar's two-row layout below places it, while its extra is on)
+    secondaryInOverflow = false;
     // round 190qg: FL's "Single line" toolbar (core/ToolbarLayout.h Layout::oneRow; ui/ToolbarOverflow.inc)
     if (toolbarLayout.oneRow && toolbarLayout.visible)
     {
@@ -1920,6 +1921,17 @@ void MainComponent::resized()
             spare = juce::jmax (0, spare - need);
             secondaryWidth = secondaryWanted;
             widths[(std::size_t) Group::transport] += need;
+        }
+        else // (coordinator 190so: never a silent "nothing happens") it goes into the » menu, as the panels that don't fit
+        {
+            secondaryInOverflow = true;
+            if (overflowArea.isEmpty()) // (no » yet: its button takes its room from the hint column, or the spare room)
+            {
+                const auto take = juce::jmin (ow, spare);
+                spare -= take;
+                hintWidth -= ow - take;
+                overflowArea = toolbar.removeFromRight (ow).withTrimmedLeft (6);
+            }
         }
     }
     auto grant = [&spare, grouped] (int share, int most) {

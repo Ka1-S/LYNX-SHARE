@@ -295,7 +295,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:toolbarMeterValues" },
     // #343: REAPER's "Secondary time unit", Logic's two-line display; FL shows one unit at a time
     { "toolbar.secondaryTime", TR_NOOP ("Toolbar"), TR_NOOP ("A second time readout beside the song position (LYNX)"),
-      TR_NOOP ("Beside the toolbar's time display a smaller readout shows the song position in another unit at the same time (bars when the main one shows time, time when it shows bars, or SMPTE), as REAPER's secondary time unit and Logic's display do. The main display stays as it is. Also in the time display's right-click menu › Secondary time unit (LYNX)."),
+      TR_NOOP ("Beside the toolbar's time display a smaller readout shows the song position in another unit at the same time (bars when the main one shows time, time when it shows bars, or SMPTE), as REAPER's secondary time unit and Logic's display do. The main display stays as it is; when the toolbar has no room for it, it is in the » menu at the toolbar's right end. Also in the time display's right-click menu › Secondary time unit (LYNX)."),
       "ui-options.txt:secondaryTime" },
     // #312: REAPER's number keys; FL 2026 uses them in its Playlist (1-5 zoom, 7-9 pitch / reverse clips, notes with the typing keyboard)
     { "playlist.markerNumberKeys", TR_NOOP ("Playlist"), TR_NOOP ("Number keys 1-9 jump to time markers (REAPER)"),

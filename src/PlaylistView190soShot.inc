@@ -369,8 +369,16 @@
                     check ("#343 at 1920 px: the second readout right of the time display, the main display's height and digits as before",
                            second.isVisible() && second.getX() > timeNow.getRight() && timeNow.getHeight() == timeBefore.getHeight());
                 else
-                    check ("#343 at 1366 px: the second readout shows or gives way, never over another panel (" + juce::String (second.isVisible() ? "shown" : "left out") + ")",
-                           ! second.isVisible() || second.getX() > timeNow.getRight());
+                {
+                    // (coordinator 190so: no silent failure) without room it is in the » menu, as a panel that doesn't fit
+                    juce::StringArray texts;
+                    const auto overflowMenu = ui.makeToolbarOverflowMenuForSnapshot(); // (kept: the iterator reads it)
+                    for (juce::PopupMenu::MenuItemIterator it (overflowMenu); it.next();)
+                        texts.add (it.getItem().text);
+                    check ("#343 at 1366 px: the second readout shows, or is in the overflow menu (" + juce::String (second.isVisible() ? "shown" : "in the overflow menu") + ")",
+                           (second.isVisible() && second.getX() > timeNow.getRight())
+                               || (ui.secondaryInOverflowForSnapshot() && texts.contains (tr ("Second time readout (LYNX)"))));
+                }
                 toolbarextras::secondaryTime = false;
                 ui.resized();
                 pump (20);
@@ -462,6 +470,9 @@
                 ui.getOutputForSnapshot().setSidesForShot (0.62f, 0.55f, false, false);
                 pump (50);
                 both (ui, ui.getToolbarBoundsForSnapshot(), "toolbar-" + juce::String (width));
+                if (ui.secondaryInOverflowForSnapshot()) // (round 190so: the » menu holding it)
+                    saveMenus (juce::StringArray { "Toolbar overflow menu" }, std::vector<juce::PopupMenu> { ui.makeToolbarOverflowMenuForSnapshot() },
+                               prefix + "-overflow-" + juce::String (width) + ".png");
                 toolbarextras::meterValues = toolbarextras::secondaryTime = false;
                 ui.resized();
                 pump (30);
