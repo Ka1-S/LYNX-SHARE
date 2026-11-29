@@ -109,6 +109,7 @@ struct StateData
     std::array<int, 3> eqtype {};
     std::array<ArtData, 13> arts;
     std::array<CurveData, 4> maps; // 13 forced, 14 impulse, 15 decay, 16 release
+    std::vector<std::uint8_t> comment; // as stored (bytes below version 18, UTF-16 from 18)
     bool autogun = false;          // Autogun's variant of the state (REA_rodada57 §1)
     std::uint8_t byte (int plugOffset) const noexcept { return body[(std::size_t) (plugOffset - 0x12c)]; }
 };
@@ -175,6 +176,7 @@ bool readCurve (Reader& r, CurveData& c, int cfg, double centre)
     if (! r.ok || n < 0 || n > 100000)
         return false;
     c.pts.resize ((std::size_t) n);
+    double previous = 0.0; // a NaN level takes the previous point's (0 at the first), as the plugin's reader does
     for (auto& p : c.pts)
     {
         if (c.ver >= 2)
@@ -187,6 +189,9 @@ bool readCurve (Reader& r, CurveData& c, int cfg, double centre)
             p.dx = (double) r.f32v();
             p.y = (double) r.f32v();
         }
+        if (std::isnan (p.y))
+            p.y = previous;
+        previous = p.y;
         p.T = (double) r.f32v();
         if (c.ver >= 1)
         {
@@ -208,6 +213,68 @@ bool readCurve (Reader& r, CurveData& c, int cfg, double centre)
     return r.ok;
 }
 
+// FL 2026's factory presets of versions 0–9 whose sound LYNX's engine does not match yet (round 190su's per-preset gate:
+// the waveform residual against the installation's DLL is above −60 dB, the 1/3-octave band levels differ by more than
+// FL's own run-to-run spread, and FL renders them the same every time). Their states are read exactly (the same as FL's
+// own re-save) but stay unreadable ("This preset could not be read") until the engine follow-up; FNV-1a 64 of the state.
+bool knownEngineMismatch (const std::vector<std::uint8_t>& blob) noexcept
+{
+    static constexpr std::uint64_t hashes[] {
+        0x47aee1c6d158445dull, // v0 Bell/Just married
+        0x957f9e1c98638b2full, // v0 Pad/Mulder
+        0xc100b171a6e50a05ull, // v7 Cymbal/Gong 2
+        0xd63ab3cec092a7c2ull, // v7 Cymbal/Gong 3
+        0xc203c820cb6976e2ull, // v7 Cymbal/Gong alike
+        0x1b4b975f98e32700ull, // v7 Pad/Alone in the woods
+        0x94da3f7cf2958b97ull, // v8 Cymbal/Gong 4
+        0xb617b7abd06fc44aull, // v9 Cymbal/Cymbal alike 2
+        0x6194646160b40d72ull, // v9 Cymbal/Gong 5
+        0xb366e38c1d576ebbull, // v9 Cymbal/Lo-fi gong
+        0xed67613f4938554full, // v9 Cymbal/Low weird gong
+        0xdd68b07ababaa4f2ull, // v9 Misc/Dramatic
+    };
+    std::uint64_t h = 0xcbf29ce484222325ull;
+    for (const auto x : blob)
+        h = (h ^ x) * 0x100000001b3ull;
+    return std::find (std::begin (hashes), std::end (hashes), h) != std::end (hashes);
+}
+
+// an articulator as Ogun's loader resets one that an old version did not store (REA_rodada190su §3): base 0, envelope
+// and LFO amounts 1, the default envelope (off), knobs 128/128/0/128, the default LFO (off, speed 40898), flat maps at 1
+// (product articulators) or 0.5 (sum articulators)
+ArtData defaultArticulator (int k)
+{
+    ArtData a;
+    const auto c = artCentre[k];
+    const auto point = [] (double dx, double y, double t, int mode) {
+        Point p;
+        p.dx = dx, p.y = y, p.T = t, p.mode = mode;
+        return p;
+    };
+    const auto t = (double) 0.2f;
+    a.base = 0.0, a.envamt = 1.0, a.lfoamt = 1.0;
+    a.env.type = 1, a.env.ver = 3, a.env.cfg = cfgEnv, a.env.centre = c;
+    a.env.pts = { point (0.0, 0.0, 0.0, 0), point (0.75, 1.0, t, 0), point (1.5, 0.5, t, 0), point (0.25, 0.0, t, 0) };
+    a.env.flags = 0, a.env.enabled = 0, a.env.decay = 1, a.env.loop = -1, a.env.sus = 2;
+    a.adsr = { 128, 128, 0, 128 };
+    a.lfo.type = 2, a.lfo.ver = 3, a.lfo.cfg = cfgLfo, a.lfo.centre = 0.5;
+    a.lfo.pts = { point (0.0, 0.5, 0.0, 0), point (1.0, 0.5, 0.0, 0), point (0.25, 1.0, 0.0, 0), point (1.0, 0.5, 0.0, 0) };
+    a.lfo.flags = 0, a.lfo.enabled = 0, a.lfo.decay = -1, a.lfo.loop = -1, a.lfo.sus = 2;
+    a.lfoKnobs = { 40898, 0, 0, 0 };
+    a.lfoExtra = 0;
+    const auto level = artMode[k] == 1 ? 0.5 : 1.0;
+    for (auto* m : { &a.key, &a.vel, &a.X, &a.Y })
+    {
+        m->type = 3, m->ver = 3, m->cfg = cfgMap, m->centre = c;
+        m->pts = { point (0.0, level, 0.0, 0), point (1.0, level, 0.0, 0) };
+        m->flags = 0, m->enabled = -1, m->decay = -1, m->loop = -1, m->sus = -1;
+    }
+    a.mode = artMode[k];
+    return a;
+}
+
+void logAxisMap (CurveData& m, int p52); // (after the curve evaluator)
+
 std::optional<StateData> parseState (const std::vector<std::uint8_t>& blob, bool autogun = false)
 {
     if (blob.size() < 8)
@@ -217,27 +284,35 @@ std::optional<StateData> parseState (const std::vector<std::uint8_t>& blob, bool
     StateData S;
     S.autogun = autogun;
     S.version = (int) (vw > 0xffff ? vw >> 16 : vw);
-    if (S.version < 10 || vw == 0x7fffffffu || vw >= 0x130004u)
+    // Ogun reads every version below 0x130004 (FL's presets go back to version 0, round 190su); Autogun's from 10 on
+    if (S.version < (autogun ? 10 : 0) || vw == 0x7fffffffu || vw >= 0x130004u)
+        return std::nullopt;
+    if (S.version < 10 && knownEngineMismatch (blob))
         return std::nullopt;
     auto body = inflateZlib (blob.data() + 4, blob.size() - 4, false, 16u << 20);
     if (! body)
         return std::nullopt;
     if (S.version < 14)
     {
-        // versions 10…13 (FL's Plugin database Ogun is version 11, round 169l): SaveRestoreState FUN_00864d00 first sets
-        // the parameter bytes at plugin +0x20f…+0x22b (P + 0xe3…0xff: 0, 0, 1, 0, 0, 16 × 0, 0, 0, –, 0, i32 430), then
-        // reads 12 bytes into P + 0 and fewer bytes than today into P + 12 (0xf4 − 1 (v < 11) − 1 (v < 12) − 6
-        // (v < 13)), and clears +0x226 (P + 0xfa) below version 14; the rest of the stream is today's layout
-        const std::size_t n = 12 + 0xf4 - (S.version < 11 ? 1u : 0u) - (S.version < 12 ? 1u : 0u) - (S.version < 13 ? 6u : 0u);
-        if (body->size() < n)
+        // versions 0…13 (FL's Plugin database Ogun is version 11, round 169l; FL's presets go back to 0, round 190su):
+        // SaveRestoreState FUN_00864d00 first sets the parameter bytes at plugin +0x20f…+0x22b (P + 0xe3…0xff: 0, 0, 1,
+        // 0, 0, 16 × 0, 0, 0, –, 0, i32 430), then reads 12 bytes into P + 0 (8 below version 8: P[2] stays 0) and
+        // fewer bytes than today into P + 12 (0xf4 − 1 (v < 1) − 3 (v < 2) − 1 (v < 7) − 16 (v < 9) − 1 (v < 11) − 1
+        // (v < 12) − 6 (v < 13)), and clears +0x226 (P + 0xfa) below version 14; the rest of the stream follows
+        const auto v = S.version;
+        const std::size_t first = v < 8 ? 8u : 12u;
+        const std::size_t n = 0xf4u - (v < 1 ? 1u : 0u) - (v < 2 ? 3u : 0u) - (v < 7 ? 1u : 0u) - (v < 9 ? 16u : 0u)
+                              - (v < 11 ? 1u : 0u) - (v < 12 ? 1u : 0u) - (v < 13 ? 6u : 0u);
+        if (body->size() < first + n)
             return std::nullopt;
         std::vector<std::uint8_t> image (0x100, 0);
         image[0xe5] = 1;
         const std::int32_t dust = 0x1ae;
         std::memcpy (image.data() + 0xfc, &dust, 4);
-        std::copy (body->begin(), body->begin() + (std::ptrdiff_t) n, image.begin());
+        std::copy (body->begin(), body->begin() + (std::ptrdiff_t) first, image.begin());
+        std::copy (body->begin() + (std::ptrdiff_t) first, body->begin() + (std::ptrdiff_t) (first + n), image.begin() + 12);
         image[0xfa] = 0;
-        image.insert (image.end(), body->begin() + (std::ptrdiff_t) n, body->end());
+        image.insert (image.end(), body->begin() + (std::ptrdiff_t) (first + n), body->end());
         *body = std::move (image);
     }
     if (body->size() < 0x100 + 3 + 12)
@@ -252,8 +327,9 @@ std::optional<StateData> parseState (const std::vector<std::uint8_t>& blob, bool
     if (S.version < 18)
     {
         const auto n = r.i32();
-        if (n < 0)
+        if (n < 0 || ! r.need ((std::size_t) n))
             return std::nullopt;
+        S.comment.assign (r.b + r.i, r.b + r.i + n);
         r.skip ((std::size_t) n);
     }
     else
@@ -275,6 +351,13 @@ std::optional<StateData> parseState (const std::vector<std::uint8_t>& blob, bool
     {
         auto& a = S.arts[(std::size_t) k];
         const auto c = artCentre[k];
+        // not stored before version 4 (4 unison pitch, 5 unison phase) / 10 (11 rotation, 12 EQ shift): the loader
+        // resets them (FUN_00866e00; REA_rodada190su §3)
+        if ((S.version < 4 && (k == 4 || k == 5)) || (S.version < 10 && (k == 11 || k == 12)))
+        {
+            a = defaultArticulator (k);
+            continue;
+        }
         r.i32(); // version
         a.base = r.f32v();
         a.envamt = r.f32v();
@@ -293,11 +376,32 @@ std::optional<StateData> parseState (const std::vector<std::uint8_t>& blob, bool
             return std::nullopt;
         a.mode = artMode[k];
     }
-    for (auto& m : S.maps)
+    for (std::size_t j = 0; j < S.maps.size(); ++j)
+    {
+        auto& m = S.maps[j];
+        if (S.version < 5 && j == 0)
+        {
+            // no Forced harmonics map before version 5: the loader sets a flat line at 0 (FUN_0078b150)
+            m = CurveData {};
+            m.type = 3, m.ver = 3, m.cfg = cfgMap, m.enabled = -1;
+            m.pts.resize (2);
+            m.pts[1].dx = 1.0;
+            continue;
+        }
         if (! readCurve (r, m, cfgMap, 0.0))
             return std::nullopt;
+    }
     if (! r.ok)
         return std::nullopt;
+    if (S.version < 6)
+    {
+        // before version 6 the per-partial maps ran over a linear partial axis: the loader resamples them on today's
+        // logarithmic one and switches it on (REA_rodada190su §3)
+        for (std::size_t j = S.version < 5 ? 1u : 0u; j < S.maps.size(); ++j)
+            logAxisMap (S.maps[j], S.P[52]);
+        S.body[0xe7] = 1; // +0x213: logarithmic partial axis
+        std::memcpy (S.P.data(), S.body.data(), 256);
+    }
     return S;
 }
 
@@ -738,6 +842,100 @@ struct Curve
         return true;
     }
 };
+
+// The loader's point insertion (FUN_007851b0): a point at x (absolute, within the map), level y (float), tension 0,
+// placed before the first point that lies after x; its distance from the previous point is rounded to float
+void insertPoint (std::vector<Point>& pts, double x, double y)
+{
+    std::size_t at = pts.size();
+    double before = 0.0;
+    if (! pts.empty())
+    {
+        double t = pts[0].dx;
+        before = t;
+        for (std::size_t i = 1; i < pts.size(); ++i)
+        {
+            const auto next = t + pts[i].dx;
+            if (x < next)
+            {
+                at = i, before = t;
+                break;
+            }
+            t = next;
+            before = t;
+        }
+    }
+    Point p;
+    p.dx = std::max ((double) f32 (x - before), 0.0);
+    p.y = f32 (y);
+    pts.insert (pts.begin() + (std::ptrdiff_t) at, p);
+    if (at + 1 < pts.size())
+        pts[at + 1].dx -= p.dx;
+}
+
+// The loader's clean-up of a map (FUN_00784a40 + FUN_00784bb0): an inner point on a flat stretch (same level as the
+// previous one, and the next one at that level too or both of them holds) is removed, its distance going to the next
+void dropFlatPoints (std::vector<Point>& pts)
+{
+    const auto n = pts.size();
+    std::vector<bool> drop (n, false);
+    for (std::size_t i = 1; i + 1 < n; ++i)
+        drop[i] = pts[i - 1].y == pts[i].y && (pts[i + 1].y == pts[i].y || (pts[i + 1].mode == 2 && pts[i].mode == 2));
+    std::vector<Point> out;
+    double carry = 0.0;
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        if (drop[i])
+        {
+            carry += pts[i].dx;
+            continue;
+        }
+        out.push_back (pts[i]);
+        out.back().dx += carry;
+        carry = 0.0;
+    }
+    pts = std::move (out);
+}
+
+// A per-partial map of a state older than version 6 on today's logarithmic partial axis (FUN_00864d00, REA_rodada190su
+// §3): the old map (x = partial / 32767) is squeezed to the partials Richness allows ((2^(P52 − 1) − 1) / 32767), held at
+// its last level to the end, and read at partials 2^i (i = 0…15), which become today's points at x = i / 15
+void logAxisMap (CurveData& m, int p52)
+{
+    auto pts = m.pts;
+    // as the loader keeps a map: total length 1, a first point at 0
+    if (pts.empty())
+        pts.push_back (Point {});
+    else if (pts[0].dx > 0.0)
+    {
+        Point p0;
+        p0.y = pts[0].y;
+        pts.insert (pts.begin(), p0);
+    }
+    double total = 0.0;
+    for (const auto& p : pts)
+        total += p.dx;
+    if (total > 0.0)
+        for (auto& p : pts)
+            p.dx = p.dx * (1.0 / total);
+    else
+        pts.back().dx = pts.size() > 1 ? 1.0 : 0.0;
+    const auto squeeze = (double) ((1 << ((p52 - 1) & 31)) - 1) / 32767.0;
+    for (auto& p : pts)
+        p.dx *= squeeze;
+    insertPoint (pts, 1.0, pts.back().y);
+    dropFlatPoints (pts);
+    CurveData old = m;
+    old.pts = pts;
+    old.centre = 0.0;
+    const Curve reading (old, 1.0);
+    std::vector<Point> fresh;
+    for (int i = 0; i < 16; ++i)
+        insertPoint (fresh, i / 15.0, f32 (reading.valueAt ((double) (1 << i) / 32767.0)));
+    dropFlatPoints (fresh);
+    m.pts = std::move (fresh);
+    m.ver = 3;
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // envelope / LFO time engine (§1.5)
@@ -4044,6 +4242,66 @@ bool ogunStateUsable (const std::vector<std::uint8_t>& state)
     }
 }
 
+namespace
+{
+// A parsed state written in version 14's layout (every curve as a version-3 record): P, the 3 delay bytes, the EQ band
+// types, the comment (u32 byte count + bytes), the 13 articulators, the 4 per-partial maps
+std::vector<std::uint8_t> writeVersion14 (const StateData& S)
+{
+    std::vector<std::uint8_t> b (S.body.begin(), S.body.begin() + 256);
+    const auto put = [&b] (const void* p, std::size_t n) { b.insert (b.end(), (const std::uint8_t*) p, (const std::uint8_t*) p + n); };
+    const auto i32 = [&put] (std::int32_t x) { put (&x, 4); };
+    const auto f32w = [&put] (double x) { const auto f = (float) x; put (&f, 4); };
+    const auto f64 = [&put] (double x) { put (&x, 8); };
+    const auto curve = [&] (const CurveData& c) {
+        i32 (c.type);
+        i32 (3);
+        i32 ((std::int32_t) c.pts.size());
+        for (const auto& p : c.pts)
+        {
+            f64 (p.dx);
+            f64 (p.y);
+            f32w (p.T);
+            const std::uint8_t fl[4] { (std::uint8_t) p.mode, 0, 0, 0 };
+            put (fl, 4);
+        }
+        i32 (c.flags);
+        i32 (c.enabled);
+        i32 (c.decay);
+        i32 (c.loop);
+        i32 (c.sus);
+    };
+    put (S.b358.data(), 3);
+    for (const auto t : S.eqtype)
+        i32 (t);
+    i32 ((std::int32_t) S.comment.size());
+    put (S.comment.data(), S.comment.size());
+    for (const auto& a : S.arts)
+    {
+        i32 (3);
+        f32w (a.base);
+        f32w (a.envamt);
+        f32w (a.lfoamt);
+        curve (a.env);
+        for (const auto v : a.adsr)
+            i32 (v);
+        curve (a.lfo);
+        for (const auto v : a.lfoKnobs)
+            i32 (v);
+        i32 (a.lfoExtra);
+        for (const auto* m : { &a.key, &a.vel, &a.X, &a.Y })
+            curve (*m);
+    }
+    for (const auto& m : S.maps)
+        curve (m);
+    std::vector<std::uint8_t> out (4, 0);
+    out[0] = 14;
+    const auto z = zlibStored (b);
+    out.insert (out.end(), z.begin(), z.end());
+    return out;
+}
+} // namespace
+
 std::vector<std::uint8_t> ogunCurrentLayout (const std::vector<std::uint8_t>& state)
 {
     std::uint32_t vw = 0;
@@ -4057,6 +4315,8 @@ std::vector<std::uint8_t> ogunCurrentLayout (const std::vector<std::uint8_t>& st
         const auto S = parseState (state);
         if (! S)
             return state;
+        if (version < 10)
+            return writeVersion14 (*S); // (round 190su: articulators, maps and P block as the loader leaves them)
         // the parsed body is already in version 14's layout (64 parameters, then the rest as stored)
         std::vector<std::uint8_t> out (4, 0);
         out[0] = 14;

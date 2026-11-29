@@ -1932,7 +1932,9 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                 if (sytrus::stateUsable (c.pluginState))
                 {
                     def.instrument = InstrumentKind::sytrus;
-                    def.pluginState = c.pluginState;
+                    // a state of Sytrus versions 5–16 (FL's older presets, issue #288) is stored in today's layout, as
+                    // FL re-saves it (REA_rodada190su); today's states as they are
+                    def.pluginState = sytrus::upgradeState (c.pluginState).value_or (c.pluginState);
                     adoptedFromPlugin = true;
                 }
                 else if (synthFromSytrus (c.pluginState, song.bpm, fromPlugin, pluginGain))

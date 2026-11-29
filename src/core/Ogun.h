@@ -39,7 +39,8 @@
 
 namespace lynx
 {
-// true when the exact engine can play this Ogun state (version ≥ 14, every articulator and curve parsed)
+// true when the exact engine can play this Ogun state (every version Ogun reads, 0…19 — FL's older presets since round
+// 190su, issue #288 —, every articulator and curve parsed)
 bool ogunStateUsable (const std::vector<std::uint8_t>& state);
 // the same for an Autogun state (Autogun_x64.dll: Ogun's layout plus a 4-byte seed after the comment from version 19 on;
 // REA_rodada57)
@@ -50,8 +51,10 @@ bool autogunStateUsable (const std::vector<std::uint8_t>& state);
 bool ogunLinksVelocity (const std::vector<std::uint8_t>& state, bool autogun = false);
 
 // Raw integer parameter P[index] (0…63) of a state, or nullopt
-// An Ogun state of version 10…13 (FL's Plugin database Ogun is version 11) rewritten in version 14's layout, as Ogun's
-// own loader reads it (round 169l); newer or unreadable states unchanged. Keeps ogunParam / ogunSetParam valid.
+// An Ogun state of version 0…13 (FL's Plugin database Ogun is version 11; FL's presets go back to version 0) rewritten in
+// version 14's layout, as Ogun's own loader reads it (round 169l; versions 0…9: round 190su, REA_rodada190su §3 — the
+// articulators and Forced map those versions did not store, the per-partial maps of versions below 6 on today's
+// logarithmic axis); newer or unreadable states unchanged. Keeps ogunParam / ogunSetParam valid.
 std::vector<std::uint8_t> ogunCurrentLayout (const std::vector<std::uint8_t>& state);
 // index 53 is the reverb's on switch (P[53]'s low byte); 64 / 65 are the delay's tempo-sync and on switches, the two
 // bytes after P (round 170i3: the editor had no switch for them, so a new channel's delay knobs did nothing)
