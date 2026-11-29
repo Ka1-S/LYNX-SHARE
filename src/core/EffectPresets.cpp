@@ -10,7 +10,10 @@
 
 #include "core/Effects.h"
 #include "core/FruityBasicFx.h"
+#include "core/DistructorFx.h"
 #include "core/GrossBeat.h"
+#include "core/MaximusFx.h"
+#include "core/NativeSlots.h"
 #include "core/EffectPresetTable.inc"
 #include "core/EffectBanks168r.inc" // round 168r: LYNX's banks for the FL effects and the simple built-ins
 
@@ -194,11 +197,14 @@ void addGrossBeat (Table& table)
     }
 }
 
+#include "core/EffectBanks190sn.inc"
+
 const Table& table()
 {
     static const auto t = [] {
         auto parsed = parseTable();
         addGrossBeat (parsed);
+        addOwnStateBanks (parsed); // round 190sn
         return parsed;
     }();
     return t;

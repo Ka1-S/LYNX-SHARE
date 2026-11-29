@@ -130,6 +130,9 @@ places with every size checked. DrumSynth is checked by its resource. No FL byte
 
 Settings > Files > FL Studio folder. `LYNX_FL_INSTALL` wins over it. The folder is looked at on a worker thread; a caller on the
 message thread waits at most 0.8 s (a project import 15 s), then goes on with what was found last, and the rest follows when the disk answers.
+Round 190sn (owner review of 11-25): the status says apart a saved folder that is not there now ("…used again when the drive
+is mounted") and one that is there but holds no FL ("Choose the folder FL Studio is installed in"); Browse says the same for
+the folder picked.
 
 ## 14. Harmor, Autogun, the .flp export, FL 2026's own check
 
@@ -144,3 +147,82 @@ message thread waits at most 0.8 s (a project import 15 s), then goes on with wh
 - Check: FL64 /R renders every bank preset in FL 2026 (one project per engine) and LYNX renders the same .flp on FL's data; per preset level
   differences over 3 dB were explained by free-running phases (LYNX's own spread over 24 starting points) or the preset was dropped
   (FL-LOAD-TABLE.md in the round folder).
+
+## 15. Cabinets — Hardcore's 20, Distructor's 55 (round 190sn), revision 1
+
+`core/NativeCabinets.h`. FL ships the cabinet impulses as files (Hardcore `Imp\Model A…T.wav`, Distructor
+`module\impulses\*.wv`); without them Hardcore's Cabinet menu bypassed the cabinet and Distructor's amp / cabinet module
+played dry. LYNX's own impulse is a textbook loudspeaker response, run as RBJ cookbook biquads (R. Bristow-Johnson,
+"Cookbook formulae for audio EQ biquad filter coefficients") on a unit impulse, 2048 samples at 44.1 kHz:
+
+- the box's low resonance (a second-order high-pass at 70–120 Hz, Q 0.8–1.4), a mid scoop (350–800 Hz), the cone's
+  presence peak (1.8–3.2 kHz), a notch above it (the microphone's comb), a treble shelf at 1.5 kHz and a 12 kHz low-pass;
+  five families of corners (closed 1×12, open 2×12, 4×12, small combo, bass-heavy 4×12) are cycled over the models;
+- Distructor's microphone distances ("Closest" … "Farther") add three floor / wall reflections that grow with the
+  distance; a stereo impulse is two microphones whose notch and reflections lie a little apart.
+
+Three numbers per impulse come from rendered audio: pink noise through FL's impulse, as the effect convolves it (the expected
+output of a 1/f spectrum, 20 Hz–20 kHz), gives the level, the balance of the lows (the 125 and 250 Hz octaves against 1 and
+2 kHz) and the broad tilt (least-squares slope of the octave levels 500 Hz…8 kHz, dB per octave); a bass shelf at 250 Hz and a
+treble shelf at 1.5 kHz are chosen so LYNX's impulse has the same balance and tilt, then its level is matched. Nothing else of
+FL's impulses is used; the shape is not fitted to them point by point. FL's files are always preferred when they are on the
+computer; a slot whose state carries FL's impulses keeps them.
+
+Quality gate (round 190sn, `scripts/fxparity.py` scores 0–10 against FL's impulse, a distorted guitar part through the cabinet
+stage alone): before (no cabinet: what played without FL) vs after (LYNX's impulse). Hardcore: 19 × 2 → 2, 1 × 1 → 2; Distructor's
+55: 45 better (1 → 2…4, 2 → 3), 10 equal, none worse. A first version with the level and the tilt only made Hardcore's models A–E worse
+(2 → 1: their lows were 8–10 dB off) and was replaced by this one.
+
+## 16. Harmless' and Harmor's rack compressor (round 190sn): not landed
+
+FL keeps one Maximus preset per compressor type (`Harmless\Data\Compression\<n>.fst`, `Harmor\System\Compression\<n>.fst`,
+types 1…4); without them the compressor does nothing. Four Maximus states of LYNX's own were written (a soft-knee law,
+Giannoulis, Massberg, Reiss, JAES 2012, eq. 4, on Maximus' curve axes; a glue, multiband 2.5:1, multiband 4:1, a maximiser) with
+the level per type and instrument from rendered audio. Against FL's presets (both on LYNX's exact Maximus engine, the round's
+mix at −22 and −12 LUFS) they scored lower than no compressor at all on most types (e.g. Harmless 1: off 7, LYNX's 4; Harmor 3:
+off 6, LYNX's 4; FL's types 1 and 3 barely act at these levels). By the plugin quality gate they were not landed: without FL the
+compressor stays off, as before. Making them closer would mean fitting their laws to FL's presets' behaviour, which this
+round's clean-room rule leaves out. Owner decision (report).
+
+## 17. FL Keys — "Rhodes", "Grand Piano", "Roto Organ" (round 190sn), revision 1
+
+`core/NativeKeys.h`. FL Keys plays wavetables (.wti + samples) from FL's folder. Without FL (coordinator's decisions of 11-29,
+from the owner's D3):
+- "Rhodes": the **mda ePiano** by Paul Kellett — its samples (`third_party/mda-epiano/mdaEPianoData.h`, the 2015 source
+  release, unmodified) and its keygroups, velocity layers (above 48 / 80), 32 kHz rate, starting level 3 and release law from
+  that release's `mdaEPiano.cpp`, under the **MIT** option of its MIT-or-GPL licence. FL's own "Rhodes" wavetable is this data
+  (its .wti names "Rhodes (mda ePiano)" and Paul Kellett); the round's test compares the two sample tables (identical, FL's file
+  one sample shorter). Nothing is read from FL's files to build it.
+- "Grand Piano": an **upright** — VCSL's "Upright Piano, Yamaha", a remaster of VSCO 2 CE's "Upright Nr1", CC0 1.0
+  (`third_party/vcsl-upright`, cut by `tools/make_vcsl_piano.py`): 13 notes (C and G, C0…C6 = MIDI 24…96), two layers (VCSL's
+  vl2 / vl3, above velocity 80), mono, 6 / 4 / 2.5 s, Ogg Vorbis. Not FL's grand: PLUGINS.md and THIRD_PARTY.md say so.
+- "Roto Organ": LYNX's own tonewheel organ — additive partials at the drawbar footage ratios (16' … 1'), a key click (a 3 ms
+  noise burst and a 4 ms rise), one loop per zone holding a whole number of cycles of every partial; 15 zones from C1. The
+  rotary effect is FL Keys' own Pan/Trem LFO. Level from rendered audio.
+"mda Piano" has none. An FM electric piano of LYNX's own, written first, was replaced by the mda data. Bank: 14 presets
+(`core/FlKeysBank.cpp`).
+
+## 18. New effects' own starting states (round 190sn)
+
+Round 190rh's neutral states left Maximus', EQUO's and Love Philter's controls with nothing to act on in the no-FL audit.
+Measured against FL's own Default presets (on LYNX's exact engines, the round's mix): FL's Default Maximus is itself close to
+neutral (190rh's neutral state: 10/10 at −22 LUFS, 5/10 at −12 LUFS). A "useful" start that glued and limited (tried first) scored
+3 and 1 and was dropped. Maximus now starts with no compression and a 0 dBFS ceiling on the master, the usual maximiser start:
+10/10 and 7/10. EQUO and Love Philter keep 190rh's neutral states (flat banks, unit 1 a low-pass), as FL's Default presets are
+described (REA_rodada61 §0: flat, no send; FxAudit: unit 1 on, no articulator drawn).
+Vocodex's own state takes its contour from the consonants (no sound change while "To mod" and "To noise" are off), so those two
+switches act. Saved projects keep the state they were saved with.
+
+## 19. Soundgoodizer without FL (round 190sn)
+
+Without FL's `a…d.dat`, Soundgoodizer plays the approximation of REA_rodada8 (compressor + limiter). Its scores against FL's
+presets A–D (amount 600, the round's mix): 2, 2, 4, 4. Four Maximus states of LYNX's own on the exact engine would have to beat
+that with only a level taken from rendered audio; they were not written. The approximation stays (and stays out of the Add list
+without FL, as before).
+
+## 20. Effect presets (round 190sn)
+
+LYNX's own presets for the FL effects whose settings live in the plugin's state, written from the documented layouts
+(`core/EffectBanks190sn.inc`): Maximus 9 (a clean start, glue, loud master, brickwall, low end, vocal, drum punch, parallel,
+wide air) and Distructor 6 (two amp / cabinet chains, a clean chorus, a far-room amp, a small box, a fuzz chorus). They show in
+the effect window's preset list beside FL's when FL is installed. Nothing is taken from FL's preset files.

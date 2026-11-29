@@ -1,6 +1,7 @@
 #include "core/FlCurve.h"
 #include "core/StepSlide.h"
 #include "core/FlpImport.h"
+#include "core/NativeKeys.h"
 #include "core/NativeData.h"
 #include "core/RackAutomation.h" // round 190oo (PAT-7)
 #include "core/FlmImport.h" // round 190fn: the FL Studio Mobile Rack generator
@@ -1623,6 +1624,19 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     def.zones = std::move (zones);
                     def.sampler.release = 0.4f; // the piano releases the note with a short release
                 }
+            }
+        // round 190sn: FL's wavetable is not on this computer, and LYNX has one of its own of that name (core/NativeKeys.h):
+        // FL's engine on LYNX's set
+        if (c.pluginName == "FL Keys" && ! flKeysExact && def.instrument != InstrumentKind::sampler)
+            if (const auto s = flkeys::parseState (c.pluginState); s && nativekeys::hasOwn (s->wavetable))
+            {
+                def.instrument = InstrumentKind::flkeys;
+                def.pluginState = c.pluginState;
+                def.zones.clear();
+                def.modelParams.clear();
+                def.samplePath = nativedata::ownPath (InstrumentKind::flkeys);
+                if (options.report != nullptr)
+                    ++options.report->notReproduced["FL Keys: FL's wavetable not found (FL Studio is not on this computer): LYNX SHARE's own set plays"];
             }
 
         // Wave Traveller: FL's engine (REA_rodada167f) on FL's state, with the sample its state names (FL loads that

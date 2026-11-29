@@ -14,6 +14,7 @@
 #include "core/FlangusFastDist.h"
 #include "core/FruityDelay.h"
 #include "core/WavPack.h"
+#include "core/NativeCabinets.h"
 
 // Distructor (REA_rodada71): see DistructorFx.h. The module keeps FL's own operation order and types (float32 where
 // the plugin computes in float, double where it does, the x87 routines in long double with the plugin's precision)
@@ -2426,6 +2427,8 @@ struct Module::Impl
         DecodedAudio a;
         if (! bytes.empty() && decodeWavPack (bytes.data(), bytes.size(), a) && ! a.channels.empty())
             cab.setImpulse (a.channels[0], a.channels.size() > 1 ? a.channels[1] : a.channels[0], info.level);
+        else if (std::vector<float> l, r; bytes.empty() && nativecab::distructorImpulse (st.impulse, l, r))
+            cab.setImpulse (l, r, info.level); // round 190sn: FL's impulse is not here: LYNX's own (core/NativeCabinets.h)
         cab.setSeparation (0, st.p[41]);
         cab.setSeparation (1, st.p[42]);
     }

@@ -4,6 +4,7 @@
 // off), which is what makes it bit-identical to the plug-in.
 
 #include "core/HardcoreFx.h"
+#include "core/NativeCabinets.h"
 
 #include "core/Effects.h"
 #include "core/IlFxKit.h"
@@ -1460,8 +1461,18 @@ class HardcoreEffect final : public Effect
 public:
     explicit HardcoreEffect (const std::vector<std::uint8_t>& state)
     {
+        std::array<bool, numCabinets + 1> has {};
         for (auto& [idx, bytes] : unpackFiles (state))
+        {
+            if (idx >= 1 && idx <= numCabinets)
+                has[(std::size_t) idx] = true;
             engine.setCabinetFile (idx, std::move (bytes));
+        }
+        // round 190sn: a cabinet whose FL impulse is not in the slot plays LYNX's own (core/NativeCabinets.h); before, the
+        // Cabinet menu bypassed the cabinet without FL Studio
+        for (int c = 1; c <= numCabinets; ++c)
+            if (! has[(std::size_t) c])
+                engine.setCabinetFile (c, nativecab::hardcoreCabinet (c));
     }
     void prepare (double sampleRate) noexcept override
     {

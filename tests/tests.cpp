@@ -18224,3 +18224,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issue325Tests.inc" // round 190sg (issue #325): a sample dropped on an audio clip replaces its channel's sample (FL 2026)
 #include "KeySheet190sjTests.inc" // round 190sj (issue #327): every F1 sheet key is a key-map action, in its panel
 #include "Noflnatives190rhTests.inc" // round 190rh (0.1.33): FL natives without FL Studio: LYNX's own data sets and banks
+#include "Nofl190snTests.inc" // round 190sn (0.1.33): FL natives without FL Studio, step 6 (cabinets, compressors, FL Keys, effect starts)

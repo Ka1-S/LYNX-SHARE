@@ -323,6 +323,9 @@ add_library(lynx_core STATIC
     src/core/OgunBank.cpp
     src/core/MorphineBank.cpp
     src/core/NativeSlots.cpp
+    src/core/NativeCabinets.cpp
+    src/core/NativeKeys.cpp
+    src/core/FlKeysBank.cpp
     src/core/KeplerBank.cpp
     src/core/SlayerBank.cpp
     src/core/HarmorBank.cpp

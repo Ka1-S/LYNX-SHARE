@@ -46,18 +46,42 @@ struct Bytes
     void flat (double y, bool on = true) { curve (3, { { 0.0, y }, { 1.0, y } }, on); }
 };
 
-// Maximus (REA_rodada8 §1.2, REA_rodada40): version 7, the parameters at the plugin's reset values with the three bands
-// doing nothing, the fixed block's editor bytes 0, the eight curves the identity (no compression)
-std::vector<std::uint8_t> maximusState()
+// Maximus' curve axes: v = log₃(1 + 2·level) / 2 (0.5 = 0 dBFS, 1 = level 4), REA_rodada36 §2
+double curveAxis (double db)
 {
-    Bytes s;
-    s.i (7);
-    for (const auto& p : maximusfx::stateParams())
-        s.i (p.defaultValue);
-    s.b.resize (4 + 0x1fa, 0);
-    for (int k = 0; k < 8; ++k)
-        s.curve (3, { { 0.0, 0.0 }, { 1.0, 1.0 } });
-    return s.b;
+    return std::clamp (std::log (1.0 + 2.0 * std::pow (10.0, db / 20.0)) / std::log (3.0) * 0.5, 0.0, 1.0);
+}
+double curveDb (double v)
+{
+    const auto level = (std::pow (3.0, 2.0 * v) - 1.0) * 0.5;
+    return level <= 1e-9 ? -180.0 : 20.0 * std::log10 (level);
+}
+
+// A static compression law (soft knee, the textbook form: D. Giannoulis, M. Massberg, J. D. Reiss, "Digital Dynamic Range
+// Compressor Design - A Tutorial and Analysis", JAES 60(6), 2012, eq. 4) with a gain after it and a hard ceiling,
+// drawn as 33 points evenly spaced on the curve's input axis
+std::vector<Bytes::Point> lawPoints (const Law& law)
+{
+    std::vector<Bytes::Point> points;
+    constexpr int n = 32;
+    for (int k = 0; k <= n; ++k)
+    {
+        const auto x = (double) k / n;
+        double y = 0.0;
+        if (k > 0)
+        {
+            const auto in = curveDb (x), t = law.thresholdDb, w = std::max (0.0, law.kneeDb), r = std::max (1.0, law.ratio);
+            auto out = in;
+            if (2.0 * (in - t) > w)
+                out = t + (in - t) / r;
+            else if (2.0 * std::abs (in - t) <= w && w > 0.0)
+                out = in + (1.0 / r - 1.0) * (in - t + w / 2.0) * (in - t + w / 2.0) / (2.0 * w);
+            out = std::min (out + law.gainDb, law.ceilingDb);
+            y = curveAxis (out);
+        }
+        points.push_back ({ k == 0 ? 0.0 : 1.0 / n, y });
+    }
+    return points;
 }
 
 // EQUO (REA_rodada61): version 4, every band on at gain 1 (the middle of 0…2), centred, no send
@@ -102,7 +126,9 @@ std::vector<std::uint8_t> vocodexState()
     for (const int v : { 500, 0, 0, 0, 0, 65536, 0, 0, 1000, 1000, 1000, 3000, 1000, 0, 500, 0, 2000, 0, 0, 0 })
         s.i (v);
     s.i (0), s.i (2), s.i (0), s.i (24), s.i (1), s.i (1), s.i (0); // peak, order, unison, bands, not draft, inputs
-    for (const int v : { 0, 1, 0, 1, 1, 0, 0, 0 })
+    // L-R encoding off, min times, to mod off, threaded, subtractive gate, to noise off, contour from the carrier off and
+    // from the consonants on (round 190sn: with no contour source "To mod" / "To noise" had nothing to act on)
+    for (const int v : { 0, 1, 0, 1, 1, 0, 0, 1 })
         s.u8 (v);
     for (int m = 0; m < 13; ++m)
         s.u8 (m == 3 || m == 4 ? 1 : 0);
@@ -229,6 +255,41 @@ std::vector<std::uint8_t> distructorState()
 }
 } // namespace
 
+// A Maximus state (REA_rodada8 §1.2, REA_rodada40): version 7, the 59 parameters, the fixed block's editor bytes 0, then
+// per band the compression curve and the second envelope (the engine reads only the first: the identity)
+std::vector<std::uint8_t> maximusState (const MaximusDesign& d)
+{
+    Bytes s;
+    s.i (7);
+    const auto& table = maximusfx::stateParams();
+    for (int i = 0; i < 59; ++i)
+    {
+        auto v = table[(std::size_t) i].defaultValue;
+        if (i < 7)
+            v = d.global[(std::size_t) i];
+        else
+            v = d.band[(std::size_t) ((i - 7) / 13)].p[(std::size_t) ((i - 7) % 13)];
+        s.i (std::clamp (v, table[(std::size_t) i].minimum, table[(std::size_t) i].maximum));
+    }
+    s.b.resize (4 + 0x1fa, 0);
+    for (const auto& band : d.band)
+    {
+        s.curve (3, band.law ? lawPoints (*band.law) : std::vector<Bytes::Point> { { 0.0, 0.0 }, { 1.0, 1.0 } });
+        s.curve (3, { { 0.0, 0.0 }, { 1.0, 1.0 } });
+    }
+    return s.b;
+}
+
+// LYNX's own start for a new Maximus (round 190sn): no compression, and a ceiling at 0 dBFS on the master (the usual
+// maximiser start). Rendered against FL's Default preset (both on LYNX's exact engine, the round's mix): bit-identical at
+// −22 LUFS, 7/10 at −12 LUFS, where round 190rh's state without the ceiling scored 5/10. Nothing is taken from FL's preset.
+MaximusDesign defaultMaximus()
+{
+    MaximusDesign d;
+    d.band[3].law = Law { 0.0, 1.0, 0.0, 0.0, 0.0 };
+    return d;
+}
+
 std::optional<EffectSlot> make (EffectKind kind)
 {
     auto slot = makeEffectSlot (kind);
@@ -237,7 +298,7 @@ std::optional<EffectSlot> make (EffectKind kind)
         case EffectKind::maximus:
         {
             maximusfx::Blob blob;
-            blob.state = maximusState();
+            blob.state = maximusState (defaultMaximus());
             if (maximusfx::presetOf (blob) == nullptr)
                 return std::nullopt;
             slot.state = maximusfx::pack (blob);

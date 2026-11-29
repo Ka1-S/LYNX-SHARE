@@ -221,7 +221,7 @@ instruments (built-in synth, sampler, drums) or any VST3/CLAP plugin.
 | LYNX SHARE engine | Compatible with / inspired by (FL Studio) | Status | Notes, what is missing |
 |---|---|---|---|
 | 3x Osc engine | 3x Osc | Exact | 239/239 non-HQ states bit-identical at 44.1/48/96 kHz; HQ oscillators within −137 dB; random start phases are per instrument (FL: per session) |
-| FL Keys engine † | FL Keys | Exact | all demo states and 150-note stress runs bit-identical |
+| FL Keys engine †‡ | FL Keys | Exact | all demo states and 150-note stress runs bit-identical; without FL: "Rhodes" plays the mda ePiano's samples by Paul Kellett (MIT, the same data as FL's), "Grand Piano" an **upright** piano sample set (VCSL / VSCO 2 CE, CC0: not FL's grand), "Roto Organ" LYNX SHARE's own additive organ (similar, not the same); "mda Piano" needs FL; 14 LYNX presets |
 | DirectWave engine † | DirectWave | Exact | all 57 demo programs bit-identical with their own samples |
 | DX10 engine | Fruity DX10 | Exact | 64/64 installation states and 12/12 project channels |
 | SimSynth engine | SimSynth | Exact | all 76 installation states; automation not wired |
@@ -292,7 +292,7 @@ instruments (built-in synth, sampler, drums) or any VST3/CLAP plugin.
 | Fruity Free Filter | Fruity Free Filter | Insert | Exact | |
 | Fruity Filter | Fruity Filter | Insert | Exact | |
 | Frequency Splitter | Frequency Splitter | Insert | Exact | IIR mode; FFT mode within −113 dB |
-| Hardcore † | Hardcore | Insert | Exact | cabinet impulses from the installation |
+| Hardcore †‡ | Hardcore | Insert | Exact | cabinet impulses from the installation; without them LYNX SHARE's own 20 cabinet impulses (similar level and tone) |
 | Vocoder | Fruity Vocoder | Insert | Exact | every state, 500 random runs |
 | Love Philter | Fruity Love Philter | Import | Exact | all 86 states, live and export; FL's editor (unit page, articulator envelopes, LFOs and maps), edits written back in FL's state (round 173d3) |
 | Pitch Shifter | Pitch Shifter | Import | Exact | all 15 states and 70 random ones |
@@ -313,7 +313,7 @@ instruments (built-in synth, sampler, drums) or any VST3/CLAP plugin.
 | Maximus † | Maximus | Import | Near-exact | 96/100 demo states within −139 dB; v15 linear-phase split and Master Mid keep an approximation |
 | Soundgoodizer † | Soundgoodizer | Import | Near-exact | within −126 dB on every preset/amount |
 | Convolver † | Fruity Convolver | Import | Near-exact | −127…−152 dB; shaped EQ curves −124…−133 dB (FL's linear-phase FIR from the curve, round 173d3); the equalizer page draws and edits the curve |
-| Distructor † | Distructor | Import | Near-exact | bit-identical except the Harmor shapes and the cabinet |
+| Distructor †‡ | Distructor | Import | Near-exact | bit-identical except the Harmor shapes and the cabinet; without FL the amp / cabinet module plays LYNX SHARE's own impulses |
 | Vocodex † | Vocodex | Import | Near-exact | −136…−145 dB (internal Sytrus carrier −112 dB); all 13 maps read, edited and played (≤ −141 dB, round 173d3) |
 | Vintage Phaser | Vintage Phaser | Import | Near-exact | within −121 dB |
 | Pitch correction | Pitcher | Insert | Close | bit-exact with the reference model; MIDI mode / Harmonize take the notes of the MIDI Out channels on its MIDI port, as in FL (round 190ee) |

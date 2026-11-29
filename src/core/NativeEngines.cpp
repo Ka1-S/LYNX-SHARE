@@ -493,6 +493,8 @@ const FlData* flDataOf (InstrumentKind kind) noexcept
 
 DataSource dataSource (const ChannelDef& channel)
 {
+    if (channel.instrument == InstrumentKind::flkeys) // (round 190sn: FL's wavetables are files of a folder, not one path)
+        return nativedata::isOwn (channel.samplePath) ? DataSource::own : DataSource::notNeeded;
     const auto* data = flDataOf (channel.instrument);
     if (data == nullptr || transistorBassIsFlm (channel) || miniSynthIsFlm (channel) || gmsIsFlm (channel)) // (FL Studio Mobile's builds of the engines have their own rules)
         return DataSource::notNeeded;

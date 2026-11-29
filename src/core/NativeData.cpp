@@ -28,6 +28,7 @@ constexpr OwnSet ownSets[] = {
     { InstrumentKind::boobass, "boobass", 1 },
     { InstrumentKind::slayer, "slayer", 1 },
     { InstrumentKind::keplerExo, "keplerexo", 1 },
+    { InstrumentKind::flkeys, "flkeys", 1 }, // (round 190sn: core/NativeKeys.h, two of its four wavetables)
 };
 
 const OwnSet* setOf (InstrumentKind kind) noexcept

@@ -43,6 +43,8 @@ COMPONENTS = {
     "File-format references": dict(shipped=False),
     "stb_vorbis 1.22": dict(concluded="MIT", declared="MIT OR Unlicense", folders=["stb_vorbis"]),
     "minimp3": dict(version="ea99364f61c14656440e8d77e9c233ccf3124633", concluded="CC0-1.0", folders=["minimp3"]),
+    "mda ePiano sample data": dict(version="mda-vst-src-2015-06-18", concluded="MIT", declared="MIT OR GPL-2.0-or-later", folders=["mda-epiano"]),
+    "VCSL \"Upright Piano, Yamaha\"": dict(version="VCSL master (2026-11-29)", name="VCSL Upright Piano, Yamaha (samples)", concluded="CC0-1.0", folders=["vcsl-upright"]),
     "Signalsmith Stretch 1.4": dict(concluded="MIT", folders=["signalsmith"]),
     "Signalsmith Linear 0.6.6": dict(concluded="MIT", folders=["signalsmith"]),
     "pocketpy 2.2.0": dict(concluded="MIT", folders=["pocketpy"]),

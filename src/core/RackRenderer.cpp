@@ -1,5 +1,7 @@
 #include "core/Crossfader.h"
 #include "core/RackRenderer.h"
+#include "core/NativeData.h"
+#include "core/NativeKeys.h"
 #include "core/Vocodex.h"
 #include "core/SytrusEngine.h"
 #include "core/Harmor.h"
@@ -127,6 +129,25 @@ public:
 // (Grand Piano holds 40 MB of 16-bit samples)
 std::shared_ptr<const flkeys::Wavetable> flKeysWavetable (const ChannelDef& channel, const RackState::SampleProvider& samples)
 {
+    // round 190sn: LYNX's own wavetable (core/NativeKeys.h), by the name the state holds; one per process
+    if (nativedata::isOwn (channel.samplePath))
+    {
+        const auto st = flkeys::parseState (channel.pluginState);
+        if (! st || ! nativekeys::hasOwn (st->wavetable))
+            return nullptr;
+        static std::mutex ownLock;
+        static std::map<std::string, std::shared_ptr<const flkeys::Wavetable>> own;
+        std::lock_guard<std::mutex> guard (ownLock);
+        auto& w = own[st->wavetable];
+        if (w == nullptr)
+        {
+            flkeys::FlKeysTable table;
+            std::vector<flkeys::FileSamples> files;
+            if (nativekeys::build (st->wavetable, table, files))
+                w = flkeys::buildWavetable (table, files);
+        }
+        return w;
+    }
     const auto table = flkeys::FlKeysTable::decode (channel.modelParams);
     if (! table || ! samples || table->files.size() != channel.zones.size())
         return nullptr;
