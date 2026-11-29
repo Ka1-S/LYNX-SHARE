@@ -34,6 +34,10 @@
 #include "core/MidiPreview.h"
 #include "core/BrowserTags.h"
 #include "core/BrowserDoubleClick.h" // round 190se (issue #323)
+#include "core/MarkerJump.h"  // round 190so (#312)
+#include "core/MixerRows.h"   // round 190so (#294, #295)
+#include "core/PinnedTracks.h" // round 190so (#293)
+#include "core/ViewExtras.h"  // round 190so (#294, #305, #343)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -190,6 +194,25 @@ bool readUiOption (const juce::String& key, bool on)
         browsertags::tabCompletes() = on;
     else if (key == "browserDoubleClickAdds") // issue #323 (round 190se, LYNX extra)
         browserclick::doubleClickAdds() = on;
+    // round 190so (0.1.33 block A3, the Playlist view group)
+    else if (key == "pinnedTracks")
+        pinned::enabled = on;
+    else if (key == "playlistMixerRows")
+        mixerrows::shown = on;
+    else if (key == "mixerRowsReturns")
+        mixerrows::returnsShown = on;
+    else if (key == "mixerRowsMaster")
+        mixerrows::masterShown = on;
+    else if (key == "playlistWideMeters")
+        widemeter::on = on;
+    else if (key == "toolbarMeterValues")
+        toolbarextras::meterValues = on;
+    else if (key == "secondaryTime")
+        toolbarextras::secondaryTime = on;
+    else if (key == "markerNumberKeys")
+        markerjump::numberKeys = on;
+    else if (key == "emptyDoubleClick")
+        emptyworkspace::doubleClick = on;
     else
         return false;
     return true;
@@ -197,6 +220,11 @@ bool readUiOption (const juce::String& key, bool on)
 
 bool readUiValue (const juce::String& key, const juce::String& value)
 {
+    if (key == "secondaryTimeUnit") // round 190so (#343): the second readout's unit (core/ViewExtras.h)
+    {
+        toolbarextras::secondaryUnit = toolbarextras::unitFromInt (value.getIntValue());
+        return true;
+    }
     if (key != "headerWidthExtra") // round 190jq (issue #164): px added to the header column's own width
         return false;
     headerwidth::extra = headerwidth::clampExtra (value.getIntValue());
@@ -236,7 +264,14 @@ juce::String uiOptionsText()
            // (round 190qi's lists; rollup 0.1.32 step 3)
            + "\npluginRecent=" + juce::String (pluginpicks::recentShown() ? 1 : 0) + "\npluginOneRow=" + juce::String (pluginpicks::oneRowPerPlugin() ? 1 : 0)
            + "\nbrowserMidiPreview=" + juce::String (midipreview::enabled() ? 1 : 0) + "\nbrowserTabCompletes=" + juce::String (browsertags::tabCompletes() ? 1 : 0)
-           + "\nbrowserDoubleClickAdds=" + juce::String (browserclick::doubleClickAdds() ? 1 : 0); // (round 190se, issue #323)
+           + "\nbrowserDoubleClickAdds=" + juce::String (browserclick::doubleClickAdds() ? 1 : 0) // (round 190se, issue #323)
+           // (round 190so, 0.1.33 block A3)
+           + "\npinnedTracks=" + juce::String (pinned::enabled ? 1 : 0) + "\nplaylistMixerRows=" + juce::String (mixerrows::shown ? 1 : 0)
+           + "\nmixerRowsReturns=" + juce::String (mixerrows::returnsShown ? 1 : 0) + "\nmixerRowsMaster=" + juce::String (mixerrows::masterShown ? 1 : 0)
+           + "\nplaylistWideMeters=" + juce::String (widemeter::on ? 1 : 0) + "\ntoolbarMeterValues=" + juce::String (toolbarextras::meterValues ? 1 : 0)
+           + "\nsecondaryTime=" + juce::String (toolbarextras::secondaryTime ? 1 : 0)
+           + "\nsecondaryTimeUnit=" + juce::String (toolbarextras::unitToInt (toolbarextras::secondaryUnit))
+           + "\nmarkerNumberKeys=" + juce::String (markerjump::numberKeys ? 1 : 0) + "\nemptyDoubleClick=" + juce::String (emptyworkspace::doubleClick ? 1 : 0);
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -309,6 +344,21 @@ std::optional<bool> extraOn (std::string_view id)
         return browsertags::tabCompletes();
     if (id == "browser.doubleClickAdds") // round 190se (issue #323)
         return browserclick::doubleClickAdds();
+    // round 190so (0.1.33 block A3)
+    if (id == "playlist.pinnedTracks")
+        return pinned::enabled;
+    if (id == "playlist.mixerRows")
+        return mixerrows::shown;
+    if (id == "playlist.wideMeters")
+        return widemeter::on;
+    if (id == "toolbar.meterValues")
+        return toolbarextras::meterValues;
+    if (id == "toolbar.secondaryTime")
+        return toolbarextras::secondaryTime;
+    if (id == "playlist.markerNumberKeys")
+        return markerjump::numberKeys;
+    if (id == "general.emptyDoubleClick")
+        return emptyworkspace::doubleClick;
     return std::nullopt;
 }
 
@@ -386,6 +436,20 @@ bool setExtra (std::string_view id, bool on)
         browsertags::tabCompletes() = on;
     else if (id == "browser.doubleClickAdds") // round 190se (issue #323)
         browserclick::doubleClickAdds() = on;
+    else if (id == "playlist.pinnedTracks") // round 190so (#293)
+        pinned::enabled = on;
+    else if (id == "playlist.mixerRows") // round 190so (#294, kainproctor)
+        mixerrows::shown = on;
+    else if (id == "playlist.wideMeters") // round 190so (#295)
+        widemeter::on = on;
+    else if (id == "toolbar.meterValues") // round 190so (#294)
+        toolbarextras::meterValues = on;
+    else if (id == "toolbar.secondaryTime") // round 190so (#343)
+        toolbarextras::secondaryTime = on;
+    else if (id == "playlist.markerNumberKeys") // round 190so (#312)
+        markerjump::numberKeys = on;
+    else if (id == "general.emptyDoubleClick") // round 190so (#305)
+        emptyworkspace::doubleClick = on;
     else
         return false;
     if (onChanged)
@@ -399,7 +463,8 @@ bool runAction (const std::string& id)
 {
     if (id == "playlist.wheelZones" || id == "editing.tempTools" || id == "playlist.midiDrop" || id == "layout.trackOnly" || id == "playlist.headerWidth"
         || id == "playlist.clipLanesFolded" || id == "controlBar.liveScale" // (round 190oo: CS O-3, O-5)
-        || id == "simple.dropStrip") // (round 190qu)
+        || id == "simple.dropStrip" // (round 190qu)
+        || id == "playlist.mixerRows" || id == "playlist.wideMeters" || id == "toolbar.meterValues" || id == "toolbar.secondaryTime") // (round 190so)
         return setExtra (id, ! extraOn (id).value_or (true));
     // round 190jq: the pointer-click switch itself (toolbar button, menu, key); on also shows its button
     if (id == "playlist.pointerClick")

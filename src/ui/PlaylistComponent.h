@@ -20,6 +20,7 @@
 #include "core/InsertMark.h"
 #include "core/MagicLasso.h"
 #include "core/MeterBallistics.h"
+#include "core/MixerRows.h" // round 190so (#294, #295)
 #include "core/TrackHeaderGestures.h"
 #include "core/PickerSelection.h"
 #include "core/PlaylistOps.h"
@@ -48,6 +49,7 @@ class Shared; // (ui/LoopInfo.h, round 190kx)
 std::unique_ptr<juce::Component> makeSliceDialogForSnapshot (AudioEngine& engine, int clipIndex, int per);
 
 class PatternBlocksView;
+class MixerRowsView;
 class EffectsPanel;
 class PatternPicker;
 class VideoLanesView;
@@ -335,6 +337,27 @@ public:
     struct ViewForSnapshot { double pixelsPerTick, scrollTicks; int scrollY; };
     ViewForSnapshot viewForSnapshot() const noexcept { return { pixelsPerTick, scrollTicks, scrollY }; }
     void zoomAllForSnapshot() { zoomAll(); }
+    // round 190so (--playlistview190soshot, --selftest "playlistview190so")
+    int pinnedBandForSnapshot() const { return pinnedBand(); }
+    int pinnedRowsForSnapshot() const noexcept { return pinnedRows; }
+    int trackAtYForSnapshot (int y) const { return yToTrack (y); }
+    int trackYForSnapshot (int track) const { return trackToY (track); }
+    int tracksTopForSnapshot() const { return tracksTop(); }
+    juce::Rectangle<int> wideMeterWellForSnapshot (int track) const { return wideMeterWell (track); }
+    int bandScrollForSnapshot() const noexcept { return bandScroll; }
+    juce::PopupMenu viewTrackMenuForSnapshot (int track) { return buildTrackMenu (track); }
+    // the header levels a meter shows (insert: level and hold per side) and its highest peak, as a frame would set them
+    void setHeaderLevelsForSnapshot (int insert, float left, float right, float peakMax)
+    {
+        auto& l = headerLevels[insert];
+        l[0].level = left;
+        l[1].level = right;
+        l[0].peak = left * 1.1f;
+        l[1].peak = right * 1.1f;
+        headerPeakMax[insert].gain = peakMax;
+        repaint();
+    }
+    void stepMetersForSnapshot() { updateMeterColumn(); updateHeaderWidth(); refreshTrackLayout(); updateScrollBars(); resized(); repaint(); }
     // round 190qr (--selftest issues190qr): the gain handle of a clip (#274), a y on the markers' tags (#281)
     juce::Rectangle<float> gainHandleForSnapshot (int clip) const { return gainHandle (clip); }
     int markerTagYForSnapshot() const noexcept { return rulerTop + timelineHeight - 6; }
@@ -553,6 +576,10 @@ public:
     // on (ui/PatternBlocksView.h). `height` = the section's height in px (the divider drag); clamped to the window.
     void setBlocksHeight (int height);
     int blocksSectionHeight() const;
+    int mixerRowsSectionHeight() const;                       // round 190so (0: off or no row)
+    int bottomSectionsHeight() const { return blocksSectionHeight() + mixerRowsSectionHeight(); }
+    void setMixerRowsHeight (int height);
+    MixerRowsView* getMixerRowsForSnapshot() { return mixerRows.get(); }
     void togglePatternBlocks();       // the option, asking what to do with existing blocks when it goes off
     void turnBlocksIntoClips();       // FL's "Turn pattern instances into clips"
     void scrollTicksBy (double ticks); // (the blocks section's drag past its edges)
@@ -649,6 +676,17 @@ private:
     // #191.3: automation clips drawn as lanes under their owner track (a projection of the rows; the song is untouched)
     cliplanes::Projection projection;
     std::uint64_t projectionStamp = ~(std::uint64_t) 0;
+    // Round 190so (issue #293, core/PinnedTracks.h): the pinned rows are the projection's first `pinnedRows` rows, drawn in a
+    // band under the ruler that doesn't scroll with the others (`pinnedTotal` px tall; the band shows at most 40 % of the
+    // view and scrolls inside by `bandScroll` beyond that). Painted in two passes: the scrolled rows with the band left out,
+    // then the band alone (paintBody runs once while no track is pinned).
+    int pinnedRows = 0, pinnedTotal = 0, bandScroll = 0;
+    enum class BandPass : std::uint8_t { all, scrolled, band };
+    BandPass bandPass = BandPass::all;
+    int pinnedBand() const; // the band's height in px (0: nothing pinned)
+    juce::Rectangle<int> pinnedBandArea() const;
+    void paintBody (juce::Graphics& g);
+    void paintPinMarks (juce::Graphics& g);
     std::vector<juce::String> laneNames; // [track] the name a lane's header shows (its clips' automation)
     bool clipLanesShown() const noexcept;
     void updateProjection (int count);
@@ -1156,7 +1194,7 @@ private:
     IconButton followButton { "follow", Icon::follow }; // Follow (auto scrolling) on/off, EditorGlobals (round 162)
     void quantizeClips (double strength); // the selected clips' starts (all clips without a selection)
     // FL 2026's keys 7 / 8 / 9 (round 167k): the selected audio clips' own pitch one semitone down / up, reverse
-    void pitchSelectedAudioClips (int semitones);
+    void pitchSelectedAudioClips (int semitones, bool incremental = false);
     void reverseSelectedAudioClips();
     int titleInsetLeft = 0, titleInsetRight = 0; // the window's title and buttons share the toolbar row
     bool toolbarFitsNarrow = false; // (round 181a; beside the clip grid only)
@@ -1424,7 +1462,11 @@ private:
     int meterColumn = 0;             // px at the right of the headers for the meters (0 = no track shows one)
     // the column at the headers' right edge: FL's selection strip (9 px, live check 190gu B1; the meters sit in it), or
     // in the Simple headers the meters' column alone
-    int rightColumn() const noexcept { return simpleHeaders ? meterColumn : trackhdr::selectionStripWidth; }
+    int rightColumn() const noexcept { return simpleHeaders || wideMeters() ? meterColumn : trackhdr::selectionStripWidth; }
+    // round 190so (issue #295, LYNX extra): the header meters wide (core/MixerRows.h › widemeter), left of FL's 9 px strip
+    bool wideMeters() const noexcept { return widemeter::on && ! simpleHeaders && meterColumn == widemeter::width; }
+    std::map<int, widemeter::PeakMax> headerPeakMax; // per mixer track shown: the highest peak since a reset
+    juce::Rectangle<int> wideMeterWell (int track) const; // the meter of a header (empty: none)
     std::map<int, std::array<meters::PeakHold, 2>> headerLevels; // per mixer track shown
     double headerMeterMs = -1.0;
 
@@ -1488,6 +1530,10 @@ private:
     // Pattern Blocks (round 170f)
     friend class PatternBlocksView;
     std::unique_ptr<PatternBlocksView> blocksView;
+    // round 190so (#294, kainproctor): the Master and return rows under the clip tracks (ui/MixerRowsView.h)
+    friend class MixerRowsView;
+    std::unique_ptr<MixerRowsView> mixerRows;
+    int mixerRowsHeight = 0; // the dragged height (0: every row at its full height)
     int blocksHeight = 0; // 0 = the default (a third of the grid)
     bool blocksShown = false;
     // Video tracks (round 174d)

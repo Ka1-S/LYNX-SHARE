@@ -60,6 +60,7 @@ public:
     ui::Hint hintAt (juce::Point<int> position) override;
     bool showsTime() const noexcept { return mode == Mode::clock || mode == Mode::smpte; }
     juce::String textForSnapshot() const { return text(); } // round 190kn (--details190knshot)
+    juce::PopupMenu secondaryUnitMenu(); // round 190so (#343): "Secondary time unit" (also the second readout's right-click)
     // round 190iv: the Simple capsule's time segment, or Live's 17 px position box ("1. 1. 1"); FL's look is unchanged
     void setLook (toolbarlayout::Look l);
 
@@ -70,6 +71,8 @@ public:
         smpte,
         beats  // round 190jo: LYNX's "1 : 1 : 1" (bar : beat : step) kept in the Pattern toolbar's menu
     };
+
+    juce::String textFor (Mode m) const; // round 190so: the readout in another mode (the second readout, #343)
 
 private:
     juce::String text() const;
@@ -91,6 +94,31 @@ private:
     } fit;
     Mode mode = Mode::bars;
     int smpteRate = 5; // timecode::rates index (30 fps)
+};
+
+// Round 190so (issue #343, LYNX extra "A second time readout beside the song position", off): the song position in a second
+// unit beside the time display (REAPER's "Secondary time unit", Logic's two-line display); the main display is unchanged.
+// A click steps the unit (time, SMPTE, bars), the right-click menu is the time display's "Secondary time unit".
+class SecondaryTime final : public juce::Component,
+                            public ui::HintSource
+{
+public:
+    explicit SecondaryTime (TimeDisplay& m) : main (m)
+    {
+        setRepaintsOnMouseActivity (true);
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    }
+    void update();
+    void paint (juce::Graphics& g) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+    ui::Hint hintAt (juce::Point<int> position) override;
+    juce::String textForSnapshot() const { return main.textFor (modeNow()); }
+
+private:
+    TimeDisplay::Mode modeNow() const;
+    TimeDisplay& main;
+    juce::String shown;
+    juce::uint32 shownAt = 0;
 };
 
 // Master volume (the Master insert's fader) or master pitch (cents, Song::masterPitch): a small knob with
@@ -445,6 +473,8 @@ private:
     std::array<float, 128> bands {};       // spectrum: smoothed level per band, 0..1
     float peak = 0.0f, held = 0.0f;
     std::array<float, 2> sidePeak {}, sideHeld {};   // (round 190kn) the stereo bars: falling peak and hold line per side
+    std::array<float, 2> sideMax {};                 // (round 190so, #294) the highest peak per side since a reset
+    juce::Rectangle<float> valuesArea() const;       // (round 190so) the numbers beside the bars (empty: the extra is off)
     std::array<double, 2> sideHoldMs {}, sideClipMs {};
     float column = 0.0f;                   // the long view's next column: the loudest frame since the last one
     double holdMs = 0.0, clipMs = 0.0, columnMs = 0.0, lastMs = 0.0;

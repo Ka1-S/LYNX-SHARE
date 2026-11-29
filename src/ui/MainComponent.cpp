@@ -55,6 +55,9 @@
 #include "ui/UiTrace.h"
 #include "core/LoadTrace.h"
 #include "ui/MainComponent.h"
+#include "core/MarkerJump.h" // round 190so (#312)
+#include "core/MixerRows.h" // round 190so
+#include "core/ViewExtras.h" // round 190so
 #include "ui/ModRing.h"
 #include "ui/ChordHelper.h"
 #include "core/SmartDisableTip.h"
@@ -316,6 +319,9 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         {
             safe->saveUiSettings();
             safe->playlist.refreshViewOptions(); // (round 190jq: header width, pointer click, automation clip lanes)
+            safe->resized();                     // (round 190so: the second time readout in or out of the toolbar)
+            safe->output.repaint();              // (round 190so: the meter's numbers)
+            safe->workspace.repaint();           // (round 190so: the empty workspace card's second line)
             safe->refreshKeyPanel(); // (round 190oo, O-5: Live's three-part scale control on / off)
             safe->keyPanel.repaint();
             if (workflowextras::trackOnlySwitchedOn()) // (issue #246: only when the mode comes on; the rack may be opened after)
@@ -920,6 +926,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         addAndMakeVisible (c);
         c->setMouseClickGrabsKeyboardFocus (false); // the PC keyboard stays with the main window
     }
+    addChildComponent (secondaryTime); // round 190so (#343): placed by the Pattern toolbar's layout while its extra is on
+    secondaryTime.setMouseClickGrabsKeyboardFocus (false);
     // the dancers of the project's dance channels (FL's Fruity Dance) over the workspace (round 165e)
     danceStage = std::make_unique<DanceStage> (engine);
     danceStage->setMouseClickGrabsKeyboardFocus (false);
@@ -1556,6 +1564,7 @@ void MainComponent::resized()
         layoutUnderToolbar();
         return;
     }
+    secondaryTime.setVisible (false); // (round 190so: only the Pattern toolbar's two-row layout below places it, while its extra is on)
     // round 190qg: FL's "Single line" toolbar (core/ToolbarLayout.h Layout::oneRow; ui/ToolbarOverflow.inc)
     if (toolbarLayout.oneRow && toolbarLayout.visible)
     {
@@ -1576,6 +1585,10 @@ void MainComponent::resized()
     std::array<int, toolbarlayout::groupCount> widths {};
     const int tapWidth = juce::roundToInt (h * 0.8f); // the tempo tapper, right of the tempo (round 170e3)
     widths[(std::size_t) Group::transport] = modeWidth + 8 + 3 * (bigWidth + 4) + 4 + tempoWidth + 2 + tapWidth + 4 + timeWidth;
+    // round 190so (#343, LYNX extra): the second time readout right of the time display, given only from the spare room once
+    // every panel has its place (below), so it never sends a panel to the overflow
+    const auto secondaryWanted = toolbarextras::secondaryTime && layoutStyle == layoutstyle::Style::pattern ? 86 + grow / 2 : 0;
+    int secondaryWidth = 0;
     widths[(std::size_t) Group::master] = 2 * (h + 26) + 4; // two big knobs side by side (round 170e3)
     widths[(std::size_t) Group::record] = 5 * h + 8; // five per row (round 170e3)
     widths[(std::size_t) Group::snap] = captionWidth + gridWidth;
@@ -1882,6 +1895,29 @@ void MainComponent::resized()
     // round 170e3: the spare room goes to useful things first (a wider output monitor, snap and pattern boxes, song
     // position and hint bar), then a little air between the panels, so no dead zone opens anywhere on a wide window
     auto spare = juce::jmax (0, layoutRoom - used - hintWidth);
+    // (round 190so) the second time readout, which the user turned on: from the spare room, then from the hint column down to
+    // the menus' own width (they share it), and only then the Chord panel ("- - -") moves into the » overflow, which must be
+    // there already; no other panel ever gives way for it (else it is left out)
+    if (secondaryWanted > 0 && ! noTime && visible[(std::size_t) Group::transport])
+    {
+        const auto need = 4 + secondaryWanted;
+        const auto fromHint = [&] { return juce::jmax (0, hintWidth - juce::jmax (160, menuWidth + 8)); };
+        if (spare + fromHint() < need && visible[(std::size_t) Group::chord] && ! overflowList.empty()
+            && spare + fromHint() + widths[(std::size_t) Group::chord] + gap >= need)
+        {
+            visible[(std::size_t) Group::chord] = false;
+            listOverflow();
+            used -= widths[(std::size_t) Group::chord] + gap;
+            spare += widths[(std::size_t) Group::chord] + gap;
+        }
+        if (spare + fromHint() >= need)
+        {
+            hintWidth -= juce::jmax (0, need - spare);
+            spare = juce::jmax (0, spare - need);
+            secondaryWidth = secondaryWanted;
+            widths[(std::size_t) Group::transport] += need;
+        }
+    }
     auto grant = [&spare, grouped] (int share, int most) {
         if (grouped) // (round 190qg: the Grouped look's panels keep their widths; the room is its one spacer)
             return 0;
@@ -2055,7 +2091,10 @@ void MainComponent::resized()
                     hide ({ &timeDisplay });
                 else
                     put (timeDisplay, displays.withTrimmedLeft (tempoWidth + tapRoom + 4).withWidth (timeWidth).withHeight (displayHeight));
-                put (songPosition, displays.withTop (displays.getY() + displayHeight + 1).withWidth (tempoWidth + tapRoom + timeRoom));
+                const auto secondaryRoom = noTime || secondaryWidth <= 0 ? 0 : 4 + secondaryWidth;
+                if (secondaryRoom > 0) // round 190so (#343)
+                    put (secondaryTime, displays.withTrimmedLeft (tempoWidth + tapRoom + timeRoom + 4).withWidth (secondaryWidth).withHeight (displayHeight));
+                put (songPosition, displays.withTop (displays.getY() + displayHeight + 1).withWidth (tempoWidth + tapRoom + timeRoom + secondaryRoom));
                 break;
             }
             case Group::master: // master volume beside master pitch, each a big knob with its name and value under it
@@ -2561,6 +2600,20 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
         }
     const auto chord = chordFromKeyPress (key);
 
+    // round 190so: keys of the focused Playlist that come before the typing piano and the key map
+    if (workspace.getFocused() == Panel::playlist && workspace.isPanelVisible (Panel::playlist) && ! pianoRollKeysHere()
+        && dynamic_cast<juce::TextEditor*> (juce::Component::getCurrentlyFocusedComponent()) == nullptr)
+    {
+        // issue #312 (LYNX extra, off): plain 1-9 jump to time marker N while the typing keyboard is off (REAPER)
+        if (markerjump::numberKeys)
+            if (const auto n = markerjump::numberOfKey (chord.key, chord.mods != 0, typingPiano); n > 0)
+                return runAction ("playlist.jumpMarker" + std::to_string (n));
+        // FL 2026: 7 / 8 / 9 pitch and reverse the selected clips with the typing keyboard on too (KeyMap beforePiano)
+        if (typingPiano)
+            if (const auto first = keyMap.findBeforePiano (chord, focusContext()); ! first.empty() && runAction (first))
+                return true;
+    }
+
     // 1. the typing piano: the keys its layout takes (notes, FL's LOCK) win over the shortcuts; FL's FREE keys don't
     const auto typed = typingKey (key);
     if (typed.taken)
@@ -3045,6 +3098,19 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("transport.toStart") || is ("playlist.toStart") || is ("pianoRoll.toStart")) moveToStart(); // (issue #195)
     else if (is ("transport.toggleMode")) toggleMode();
     else if (is ("transport.nextMarker")) engine.jumpToNextMarker (true);
+    else if (id.rfind ("playlist.jumpMarker", 0) == 0 && id.size() == 20) // round 190so (issue #312): "Jump to time marker N"
+    {
+        const auto n = id.back() - '0';
+        const auto& markers = engine.getSong().markers();
+        if (const auto index = markerjump::indexOf (markers, n); index >= 0)
+        {
+            engine.jumpToMarker (index);
+            const auto& m = markers[(std::size_t) index];
+            ui::postHint ({ tr ("Time marker {0}", { juce::String (n) }), m.name.empty() ? juce::String() : juce::String::fromUTF8 (m.name.c_str()), false, false }, 1500);
+        }
+        else
+            ui::postHint ({ tr ("No time marker {0} in this arrangement", { juce::String (n) }), {} }, 1500);
+    }
     else if (is ("transport.previousMarker")) engine.jumpToNextMarker (false);
     else if (is ("view.typingPiano")) toggleTypingPiano();
     else if (is ("options.multilink")) engine.setMultilink (! engine.isMultilinkOn());
@@ -6080,6 +6146,9 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                 option (tr ("Show controls on audio tracks"), PlaylistComponent::showAudioTrackControls);
                 option (tr ("Show levels on audio tracks"), PlaylistComponent::showAudioTrackLevels);
                 option (tr ("Show levels on instrument tracks"), PlaylistComponent::showInstrumentTrackLevels);
+                // round 190so (#295, LYNX extra): the header meters wide, with the dB scale and the peak
+                view.addItem (tr ("Wide track meters with the dB scale (LYNX)"), true, widemeter::on,
+                              [] { workflowextras::setExtra ("playlist.wideMeters", ! widemeter::on); });
                 // round 190ol (research190oe P1, owner decision O-1): LYNX's Sections lane, off by default in this layout (the
                 // Simple layout has its title bar button, the Clip-launch layout none)
                 view.addSeparator();
@@ -6106,6 +6175,9 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                     playlist.headerOptionsChanged();
                     saveUiSettings();
                 });
+                // round 190so (#294, kainproctor; LYNX extra): the returns and the Master at the bottom (Live / Bitwig)
+                view.addItem (tr ("Master and return rows at the bottom of the Playlist (LYNX)"), layoutStyle != layoutstyle::Style::simple, mixerrows::shown,
+                              [] { workflowextras::setExtra ("playlist.mixerRows", ! mixerrows::shown); });
                 menu.addSubMenu (tr ("View"), view);
             }
             {
@@ -8457,6 +8529,7 @@ bool MainComponent::toolbarFrame (double nowMs)
 {
     const auto moved = output.update (nowMs);
     timeDisplay.update();
+    secondaryTime.update(); // (round 190so: nothing while hidden)
     songPosition.update();
     return moved || engine.getTransport().playing.load (std::memory_order_relaxed);
 }

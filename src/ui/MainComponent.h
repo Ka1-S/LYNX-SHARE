@@ -347,6 +347,9 @@ public:
     void setMetersForSnapshot (double cpu, std::int64_t memory, int polyphony) { perfMeter.setValues (cpu, memory, polyphony); }
     // round 190kn (--details190knshot): the toolbar's output display, CPU panel and hint bar
     toolbar::OutputMonitor& getOutputForSnapshot() noexcept { return output; }
+    toolbar::TimeDisplay& getTimeDisplayForSnapshot() noexcept { return timeDisplay; }        // (round 190so)
+    toolbar::SecondaryTime& getSecondaryTimeForSnapshot() noexcept { return secondaryTime; }  // (round 190so)
+    Workspace& getWorkspaceForSnapshot() noexcept { return workspace; }                      // (round 190so)
     juce::Component& getAudioEditorButtonForSnapshot() noexcept { return audioEditorButton; } // (round 190mv, DF-35)
     juce::Component& getMasterPitchForSnapshot() noexcept { return masterPitch; }             // (round 190mv, DF-22)
     void openMasterAudioEditorForSnapshot (bool newOne) { openMasterAudioEditor (newOne); }
@@ -957,6 +960,7 @@ private:
 
     // the time display with the song position slider under it, master volume and pitch, meters
     toolbar::TimeDisplay timeDisplay { engine };
+    toolbar::SecondaryTime secondaryTime { timeDisplay }; // round 190so (#343, LYNX extra)
     toolbar::SongPositionBar songPosition { engine };
     toolbar::MasterKnob masterVolume { engine, toolbar::MasterKnob::Kind::volume };
     toolbar::MasterKnob masterPitch { engine, toolbar::MasterKnob::Kind::pitch };

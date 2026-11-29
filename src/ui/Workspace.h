@@ -115,6 +115,7 @@ public:
 
     void paint (juce::Graphics& g) override;
     void resized() override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override; // round 190so (#305): the empty workspace shows the Playlist
     void childrenChanged() override; // (round 190jy: an editor drawn here put in front by toFront)
 
     // used by the frames

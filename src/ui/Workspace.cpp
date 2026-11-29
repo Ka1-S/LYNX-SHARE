@@ -1,4 +1,5 @@
 #include "ui/Workspace.h"
+#include "core/ViewExtras.h" // round 190so (#305)
 #include "engine/SafeWrite.h"
 #include "ui/HowTo.h" // round 190qx
 #include "ui/Motion.h"
@@ -1838,8 +1839,36 @@ void Workspace::paint (juce::Graphics& g)
         g.drawRoundedRectangle (card.reduced (0.5f), 8.0f, 1.0f);
         g.setFont (lineFont);
         g.setColour (colour::textPrimary);
-        g.drawFittedText (text, card.toNearestInt().reduced (16, 0), juce::Justification::centred, 1, 0.6f);
+        if (! emptyworkspace::doubleClick)
+        {
+            g.drawFittedText (text, card.toNearestInt().reduced (16, 0), juce::Justification::centred, 1, 0.6f);
+            return;
+        }
+        // round 190so (issue #305, LYNX extra, on): a double click here shows the Playlist; the card's second line says so
+        const auto second = tr ("Double-click here to show the Playlist");
+        const juce::Font secondFont (font (type::body));
+        const auto tall = card.withSizeKeepingCentre (card.getWidth(), lineFont.getHeight() + secondFont.getHeight() + 36.0f);
+        g.setColour (colour::bg2.withAlpha (0.96f));
+        g.fillRoundedRectangle (tall, 8.0f);
+        g.setColour (colour::borderStrong);
+        g.drawRoundedRectangle (tall.reduced (0.5f), 8.0f, 1.0f);
+        auto inner = tall.toNearestInt().reduced (16, 14);
+        g.setColour (colour::textPrimary);
+        g.drawFittedText (text, inner.removeFromTop ((int) std::ceil (lineFont.getHeight())), juce::Justification::centred, 1, 0.6f);
+        inner.removeFromTop (6);
+        g.setFont (secondFont);
+        g.setColour (colour::textSecondary);
+        g.drawFittedText (second, inner, juce::Justification::centred, 1, 0.6f);
     }
+}
+
+// Round 190so (issue #305, LYNX extra "Double-click the empty workspace to show the Playlist", on): FL 2026 does nothing on a
+// double click there (live check 190so); here it shows the Playlist (and brings it to the front)
+void Workspace::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (! emptyworkspace::doubleClick || e.eventComponent != this || ! e.mods.isLeftButtonDown())
+        return;
+    show (Panel::playlist);
 }
 
 void Workspace::resetLayout()

@@ -1,4 +1,6 @@
 #include <cstring>
+#include "core/MixerRows.h"    // round 190so (#294, #295)
+#include "core/PinnedTracks.h" // round 190so (#293)
 #include "core/TransientNav.h" // round 190on (P8)
 #include "core/TrackIconScale.h"
 #include "core/SelectionRename.h"
@@ -46,6 +48,8 @@
 #include "core/EventEdit.h"
 #include "ui/EventEditor.h"
 #include "ui/PatternBlocksView.h"
+#include "ui/MixerRowsView.h"  // round 190so
+#include "ui/WideMeterPaint.h" // round 190so
 #include "ui/VideoTracks.h"
 #include "core/PatternBlocks.h"
 #include "ui/StemExtract.h"
@@ -935,7 +939,7 @@ private:
 // What the cached picture depends on beyond what repaints say (round 174e2)
 PlaylistComponent::CacheView PlaylistComponent::cacheView() const
 {
-    return { scrollTicks, scrollY, pixelsPerTick, trackTops.empty() ? 0 : trackTops.back(), (int) trackTops.size(),
+    return { scrollTicks, scrollY + bandScroll * 1000003 + pinnedRows * 7919, pixelsPerTick, trackTops.empty() ? 0 : trackTops.back(), (int) trackTops.size(),
              ripple || engine.getSong().performanceMode, getWidth(), getHeight() };
 }
 
@@ -950,6 +954,8 @@ PlaylistComponent::CacheShift PlaylistComponent::cacheShift (const CacheView& fr
     const auto grid = gridArea();
     const auto dxExact = (from.scrollTicks - to.scrollTicks) * to.pixelsPerTick;
     const auto dx = (int) std::lround (dxExact), dy = from.scrollY - to.scrollY;
+    if (dy != 0 && pinnedRows > 0) // (round 190so: the pinned band does not move with the rows: painted again)
+        return {};
     const auto whole = [scale] (int d) { return std::abs ((float) d * scale - (float) juce::roundToInt ((float) d * scale)) < 0.01f; };
     if (std::abs (dxExact - dx) > 0.01 || (dx != 0 && dy != 0) || ! whole (dx) || ! whole (dy))
         return {};
@@ -1294,6 +1300,8 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
     // FL's legacy Pattern Blocks (round 170f): shown under the clip tracks while the project's option is on
     blocksView = std::make_unique<PatternBlocksView> (engine, *this);
     addChildComponent (*blocksView);
+    mixerRows = std::make_unique<MixerRowsView> (engine, *this); // round 190so (#294): shown while its extra is on
+    addChildComponent (*mixerRows);
     videoLanes = std::make_unique<VideoLanesView> (engine, *this);
     addChildComponent (*videoLanes);
     sectionsLane = std::make_unique<SectionsLaneView> (engine, *this); // round 190ol
@@ -1522,7 +1530,27 @@ juce::Colour PlaylistComponent::patternColour (const Song& song, int pattern)
 juce::Rectangle<int> PlaylistComponent::gridArea() const
 {
     return getLocalBounds().withTrimmedLeft (headerWidth).withTrimmedTop (tracksTop())
-        .withTrimmedRight (scrollBarSize).withTrimmedBottom (blocksSectionHeight());
+        .withTrimmedRight (scrollBarSize).withTrimmedBottom (bottomSectionsHeight());
+}
+
+// Round 190so (#294, kainproctor): the mixer rows' section: every row at its full height, or the dragged height; the clip
+// tracks keep two rows and the section never takes more than 45 % of the Playlist
+int PlaylistComponent::mixerRowsSectionHeight() const
+{
+    if (! mixerrows::shown || mixerRows == nullptr || simpleHeaders || mixerRows->insertsShown().empty())
+        return 0;
+    const auto available = getHeight() - tracksTop() - blocksSectionHeight();
+    const auto least = MixerRowsView::dividerHeight + 24;
+    const auto most = juce::jmax (least, juce::jmin (available - 2 * baseRowHeight(), getHeight() * 45 / 100));
+    const auto natural = mixerRows->contentHeight();
+    return juce::jlimit (least, most, mixerRowsHeight > 0 ? juce::jmin (mixerRowsHeight, natural) : natural);
+}
+
+void PlaylistComponent::setMixerRowsHeight (int height)
+{
+    mixerRowsHeight = juce::jmax (1, height);
+    resized();
+    repaint();
 }
 
 int PlaylistComponent::blocksSectionHeight() const
@@ -1696,6 +1724,45 @@ void PlaylistComponent::refreshTrackLayout()
         const auto t = projection.trackAt (r);
         trackTops[(std::size_t) r + 1] = trackTops[(std::size_t) r] + heightOf (t) + laneBlockHeight (t); // (+ its lanes: round 177b)
     }
+    pinnedTotal = pinnedRows > 0 ? trackTops[(std::size_t) juce::jmin (pinnedRows, count)] : 0; // round 190so
+    bandScroll = juce::jlimit (0, juce::jmax (0, pinnedTotal - pinnedBand()), bandScroll);
+}
+
+// --- round 190so (issue #293): the pinned band --------------------------------------------------------------------------
+int PlaylistComponent::pinnedBand() const
+{
+    if (pinnedRows <= 0 || pinnedTotal <= 0)
+        return 0;
+    const auto view = getHeight() - tracksTop() - bottomSectionsHeight();
+    return pinned::bandHeight (pinnedTotal, view);
+}
+
+juce::Rectangle<int> PlaylistComponent::pinnedBandArea() const
+{
+    const auto band = pinnedBand();
+    return band > 0 ? juce::Rectangle<int> (0, tracksTop(), getWidth() - scrollBarSize, band) : juce::Rectangle<int>();
+}
+
+// a pin on each pinned header (lanes drawn under a pinned track get none), at the top of FL's 9 px strip right of the plate
+// (free there: no name, icon or LED under it): a round white head with a dark ring, on a short needle
+void PlaylistComponent::paintPinMarks (juce::Graphics& g)
+{
+    const auto& song = engine.getSong();
+    const auto x = (float) (headerWidth - trackhdr::selectionStripWidth);
+    for (int r = 0; r < pinnedRows; ++r)
+    {
+        const auto t = projection.trackAt (r);
+        const auto y = trackToY (t), h = heightOf (t);
+        if (h < 12 || projection.isChild (t) || ! pinned::isPinned (song, t))
+            continue;
+        const auto head = juce::Rectangle<float> (x + 1.0f, (float) y + 2.0f, 7.0f, 7.0f);
+        g.setColour (theme::colour::bg0);
+        g.fillEllipse (head.expanded (1.0f));
+        g.fillRect (juce::Rectangle<float> (head.getCentreX() - 1.5f, head.getBottom() - 1.0f, 3.0f, 5.0f));
+        g.setColour (juce::Colours::white);
+        g.fillEllipse (head);
+        g.fillRect (juce::Rectangle<float> (head.getCentreX() - 0.5f, head.getBottom() - 1.0f, 1.0f, 4.0f));
+    }
 }
 
 // --- round 190jq (issue #191.3, core/PlaylistViewOptions.h › cliplanes) --------------------------------------------------
@@ -1709,13 +1776,15 @@ void PlaylistComponent::updateProjection (int count)
     const auto on = clipLanesShown();
     // (worked out again after a song change or a switch; a zoom or a scroll keeps it)
     // (round 190oo: + the Clip-launch look, whose envelope lists are made here too)
-    const auto stamp = (engine.getPublishCount() * 1000003u + (std::uint64_t) count) * 4u + (on ? 1u : 0u) + (liveStyle ? 2u : 0u);
+    const auto stamp = ((engine.getPublishCount() * 1000003u + (std::uint64_t) count) * 4u + (on ? 1u : 0u) + (liveStyle ? 2u : 0u)) * 2u
+                       + (pinned::enabled ? 1u : 0u); // (round 190so: the pins' switch)
     if (stamp == projectionStamp && (int) projection.order.size() == count)
         return;
     projectionStamp = stamp;
     const auto& song = engine.getSong();
     anyHiddenTracks = trackstates::hiddenCount (song) > 0; // (round 190op: heightOf looks no further without any)
     projection = cliplanes::project (song, count, on);
+    pinnedRows = pinned::pinFirst (song, projection); // round 190so (#293): the pinned rows first (0: none, the order as before)
     laneNames.assign ((std::size_t) count, {});
     laneClips.clear(); // (round 190oo, CS-19: rebuilt below while lanes are drawn)
     if (! projection.any())
@@ -1804,6 +1873,8 @@ void PlaylistComponent::paintClipLaneHeader (juce::Graphics& g, int t, int y, in
 void PlaylistComponent::refreshViewOptions()
 {
     pointerButton.setToggleState (pointerclick::on, juce::dontSendNotification);
+    updateMeterColumn(); // (round 190so: wide or thin header meters)
+    projectionStamp = ~(std::uint64_t) 0; // (round 190so: the pins' switch)
     headerWidth = -1; // (laid out again: the dragged width, or the layout's own)
     resized();
     refreshTrackLayout();
@@ -1829,11 +1900,31 @@ int PlaylistComponent::trackToY (int track) const
     const auto top = trackTops.empty() ? track * defaultRowHeight()
                      : track <= last   ? trackTops[(std::size_t) juce::jmax (0, projection.row (track))] // (round 190jq: its drawn row)
                                        : trackTops.back() + (track - last) * defaultRowHeight();
+    if (pinnedRows > 0) // round 190so (#293): the band's rows stay under the ruler, the others scroll under the band
+    {
+        constexpr auto away = -1000000; // (a paint pass that leaves these rows out)
+        const auto row = track <= last ? projection.row (track) : track;
+        if (row < pinnedRows)
+            return bandPass == BandPass::scrolled ? away : tracksTop() + top - bandScroll;
+        if (bandPass == BandPass::band)
+            return away;
+        return tracksTop() + pinnedBand() + (top - pinnedTotal) - scrollY;
+    }
     return tracksTop() + top - scrollY;
 }
 
 int PlaylistComponent::yToTrack (int y) const
 {
+    if (pinnedRows > 0 && trackTops.size() >= 2) // round 190so (#293)
+    {
+        const auto band = pinnedBand();
+        const auto inBand = y < tracksTop() + band;
+        const auto offset = inBand ? y - tracksTop() + bandScroll : y - tracksTop() - band + pinnedTotal + scrollY;
+        const auto it = std::upper_bound (trackTops.begin(), trackTops.end(), offset);
+        auto index = (int) (it - trackTops.begin()) - 1;
+        index = inBand ? juce::jlimit (0, pinnedRows - 1, index) : juce::jlimit (juce::jmin (pinnedRows, numTracks() - 1), numTracks() - 1, index);
+        return projection.trackAt (index);
+    }
     const auto offset = y - tracksTop() + scrollY;
 
     if (trackTops.size() < 2)
@@ -1956,8 +2047,10 @@ void PlaylistComponent::updateScrollBars()
 
     hBar.setRangeLimits (0.0, total, juce::dontSendNotification);
     hBar.setCurrentRange (scrollTicks, grid.getWidth() / pixelsPerTick, juce::dontSendNotification);
-    vBar.setRangeLimits (0.0, (double) tracksHeight(), juce::dontSendNotification);
-    vBar.setCurrentRange (scrollY, grid.getHeight(), juce::dontSendNotification);
+    // (round 190so: the pinned rows' band takes its height from the view and its rows from the scrolled content)
+    const auto band = pinnedBand();
+    vBar.setRangeLimits (0.0, (double) (tracksHeight() - pinnedTotal), juce::dontSendNotification);
+    vBar.setCurrentRange (scrollY, grid.getHeight() - band, juce::dontSendNotification);
     scrollTicks = hBar.getCurrentRangeStart();
     scrollY = (int) vBar.getCurrentRangeStart();
     overview.minLength = grid.getWidth() / (maxPixelsPerTick);
@@ -2031,9 +2124,13 @@ void PlaylistComponent::resized()
     }
     const auto blocks = blocksSectionHeight();
     blocksShown = blocks > 0;
-    vBar.setBounds (getWidth() - scrollBarSize, tracksTop(), scrollBarSize, getHeight() - tracksTop() - blocks);
+    mixerRows->refresh(); // (round 190so: the rows the song has now)
+    const auto rowsHeight = mixerRowsSectionHeight();
+    vBar.setBounds (getWidth() - scrollBarSize, tracksTop(), scrollBarSize, getHeight() - tracksTop() - blocks - rowsHeight);
     blocksView->setBounds (0, getHeight() - blocks, getWidth(), blocks);
     blocksView->setVisible (blocksShown);
+    mixerRows->setBounds (0, getHeight() - blocks - rowsHeight, getWidth(), rowsHeight); // (round 190so: above the blocks)
+    mixerRows->setVisible (rowsHeight > 0);
     const auto video = videoSectionHeight();
     const auto lane = sectionsLaneHeight(); // round 190ol: the Sections lane, right under the ruler
     laidOutSectionsHeight = lane;
@@ -2084,6 +2181,39 @@ void PlaylistComponent::showSongAfterOpen (bool newProject)
 }
 
 void PlaylistComponent::paint (juce::Graphics& g)
+{
+    // round 190so (#293): with pinned tracks, the scrolled rows with the band left out, then the band, then its divider
+    if (trackTops.size() != (std::size_t) numTracks() + 1)
+        refreshTrackLayout();
+    const auto band = pinnedBandArea();
+    if (band.isEmpty())
+    {
+        paintBody (g);
+        return;
+    }
+    {
+        const juce::Graphics::ScopedSaveState state (g);
+        const juce::ScopedValueSetter<BandPass> pass (bandPass, BandPass::scrolled);
+        g.excludeClipRegion (band);
+        paintBody (g);
+    }
+    if (g.clipRegionIntersects (band))
+    {
+        const juce::Graphics::ScopedSaveState state (g);
+        const juce::ScopedValueSetter<BandPass> pass (bandPass, BandPass::band);
+        g.reduceClipRegion (band);
+        paintBody (g);
+        paintPinMarks (g);
+    }
+    const auto line = juce::Rectangle<int> (0, band.getBottom() - 2, band.getWidth(), 2);
+    if (g.clipRegionIntersects (line))
+    {
+        g.setColour (theme::colour::accent);
+        g.fillRect (line);
+    }
+}
+
+void PlaylistComponent::paintBody (juce::Graphics& g)
 {
     const uitrace::Scope trace ("PlaylistComponent paint", true, g.getClipBounds());
     if (trackTops.size() != (std::size_t) numTracks() + 1) // the track list grew or shrank since the last change message
@@ -2941,7 +3071,15 @@ void PlaylistComponent::paint (juce::Graphics& g)
 
                 // round 190w: FL's track header level (View › Show levels on audio / instrument tracks): a stereo peak
                 // meter in a column right of the plate, the mixer track's level with its hold line, as FL 2026 draws it
-                if (const auto insert = meteredInsertOf (t); insert >= 0 && meterColumn > 0)
+                if (const auto insert = meteredInsertOf (t); insert >= 0 && wideMeters()) // round 190so (#295, LYNX extra)
+                {
+                    const auto found = headerLevels.find (insert);
+                    const float level[2] = { found == headerLevels.end() ? 0.0f : found->second[0].level, found == headerLevels.end() ? 0.0f : found->second[1].level };
+                    const float hold[2] = { found == headerLevels.end() ? 0.0f : found->second[0].peak, found == headerLevels.end() ? 0.0f : found->second[1].peak };
+                    const auto max = headerPeakMax.find (insert);
+                    ui::paintWideMeter (g, wideMeterWell (t), level, hold, max == headerPeakMax.end() ? 0.0f : max->second.gain);
+                }
+                else if (const auto insert = meteredInsertOf (t); insert >= 0 && meterColumn > 0)
                 {
                     const auto well = juce::Rectangle<int> (headerWidth - rightColumn(), y + 2, rightColumn() - 2, trackHeight - 5);
                     g.setColour (colour::bg1);
@@ -6435,6 +6573,18 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
 {
     if (touchInput.mouseDown (e)) // round 190pm (P23): a finger in Touch mode is held back until it means something
         return;
+    // round 190so (#295): a press on a wide header meter's value resets it (Alt: every one); the rest of the column and FL's
+    // strip keep their gestures
+    if (wideMeters() && e.mods.isLeftButtonDown() && e.x < headerWidth && e.y >= tracksTop())
+        if (const auto t = yToTrack (e.y); ui::wideMeterValueBox (wideMeterWell (t)).contains (e.getPosition()))
+        {
+            if (e.mods.isAltDown())
+                headerPeakMax.clear();
+            else
+                headerPeakMax.erase (meteredInsertOf (t));
+            repaint (0, tracksTop(), headerWidth, getHeight() - tracksTop());
+            return;
+        }
     const AudioEngine::UndoGesture undoGesture (engine, AudioEngine::UndoGesture::begin); // (round 190jv: one undo step per gesture)
     // round 190rw: the press's own edits are done when it returns: from then on a song change is someone else's
     dragAbandoned = false;
@@ -10173,7 +10323,9 @@ void PlaylistComponent::updateHeaderWidth()
     headerBaseWidth = base;
     // round 190jq (issue #164, LYNX extra): the width dragged at the column's right edge (FL's own width by default; Simple
     // and Live's measured header keep theirs)
-    const auto width = simpleHeaders || liveHeaders() ? base : headerwidth::widthOf (base);
+    auto width = simpleHeaders || liveHeaders() ? base : headerwidth::widthOf (base);
+    if (wideMeters()) // round 190so (#295): the wide meters get their own room; FL's plates keep their width
+        width += widemeter::width - trackhdr::selectionStripWidth;
     if (width == headerWidth)
         return;
     headerWidth = width;
@@ -11448,6 +11600,32 @@ juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
     const auto tracks = tracksForMenu (track);
     menu.addItem (theme::mnemonic (tr ("Move up"), 'u'), tracks.front() > 0, false, [this, tracks] { moveTracksBy (tracks, -1); });
     menu.addItem (theme::mnemonic (tr ("Move down"), 'd'), tracks.back() + 1 < count, false, [this, tracks] { moveTracksBy (tracks, 1); });
+    // round 190so (issue #293, LYNX extra, REAPER's "Pin tracks to top of arrange view"): after FL's items; the selected tracks
+    // with it, a group header with its group
+    if (pinned::enabled && ! simpleHeaders)
+    {
+        const auto isPinned = pinned::isPinned (song, track);
+        menu.addSeparator();
+        menu.addItem (isPinned ? tr ("Unpin from the top") : tr ("Pin to top"), [this, isPinned, tracks] {
+            std::vector<int> targets;
+            for (const auto t : tracks)
+                for (const auto p : pinned::pinTargets (engine.getSong(), t))
+                    targets.push_back (p);
+            engine.editSong ([targets, isPinned] (Song& s) {
+                for (const auto t : targets)
+                {
+                    if (t < 0 || t >= 500)
+                        continue;
+                    if ((int) s.playlistTracks.size() <= t)
+                        s.playlistTracks.resize ((std::size_t) t + 1);
+                    s.playlistTracks[(std::size_t) t].pinned = ! isPinned;
+                }
+            });
+            refreshTrackLayout();
+            updateScrollBars();
+            repaint();
+        });
+    }
     return menu;
 }
 
@@ -14355,6 +14533,8 @@ bool PlaylistComponent::runAction (const std::string& id)
     else if (is ("playlist.markerLoop")) placeLoopMarker();
     else if (is ("playlist.pitchClipsDown")) pitchSelectedAudioClips (-1);
     else if (is ("playlist.pitchClipsUp")) pitchSelectedAudioClips (1);
+    else if (is ("playlist.pitchClipsDownIncremental")) pitchSelectedAudioClips (-1, true); // round 190so (FL's Ctrl+7)
+    else if (is ("playlist.pitchClipsUpIncremental")) pitchSelectedAudioClips (1, true);    // (FL's Ctrl+8)
     else if (is ("playlist.reverseClips")) reverseSelectedAudioClips();
     else if (is ("playlist.quantizeStarts")) quantizeClips (1.0);
     else if (is ("playlist.quantizeHalf")) quantizeClips (0.5);
@@ -15102,11 +15282,14 @@ void PlaylistComponent::placeLoopMarker()
     engine.editSong ([tick] (Song& s) { markers::placeSongLoop (s, tick); });
 }
 
-void PlaylistComponent::pitchSelectedAudioClips (int semitones)
+void PlaylistComponent::pitchSelectedAudioClips (int semitones, bool incremental)
 {
-    // FL (FUN_00e2d7b0): only the selected clips that are audio clips; nothing selected, nothing changes
+    // FL (FUN_00e2d7b0): only the selected clips that are audio clips; nothing selected, nothing changes. Its hint names
+    // the step (round 190so: "... (incremental)" for Ctrl+7 / Ctrl+8)
     const auto targets = selection;
-    engine.editSong ([targets, semitones] (Song& s) { clipops::pitchAudioClips (s, targets, semitones); });
+    engine.editSong ([targets, semitones, incremental] (Song& s) { clipops::pitchAudioClips (s, targets, semitones, incremental); });
+    ui::postHint ({ (semitones < 0 ? tr ("Pitch selected clips one semitone down") : tr ("Pitch selected clips one semitone up"))
+                        + (incremental ? " " + tr ("(incremental)") : juce::String()), {} }, 1500);
     repaint();
 }
 
@@ -16542,6 +16725,15 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
         return;
     }
 
+    // round 190so (#293): over a pinned band taller than the room it has, the plain wheel scrolls the band itself
+    if (! ctrl && ! alt && ! shift && wheel.deltaY != 0.0f && pinnedRows > 0 && pinnedBandArea().contains (e.getPosition())
+        && pinnedTotal > pinnedBand())
+    {
+        bandScroll = juce::jlimit (0, pinnedTotal - pinnedBand(), bandScroll - juce::roundToInt (wheel.deltaY * 120.0f));
+        repaint();
+        return;
+    }
+
     // issue #254 (round 190ou): a notch of the horizontal wheel (a tilt wheel, a second wheel) moves the view 1.5 beats
     // sideways whatever the zoom, as in FL 2026 (a trackpad's swipe and Shift+wheel keep their own ways below)
     if (! ctrl && ! alt)
@@ -16720,6 +16912,8 @@ void PlaylistComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
     if (chordLane != nullptr && chordLane->isVisible())
         chordLane->repaint(); // (its own picture is kept while the chords and the view stay the same)
     blocksView->refresh();
+    if (mixerRows != nullptr && mixerRows->isVisible()) // round 190so (#294): names, mutes, a new return
+        mixerRows->refresh();
     videoLanes->refresh();
     updateScrollBars();
     repaint();
@@ -17012,6 +17206,8 @@ bool PlaylistComponent::liveFrame (double nowMs)
     // round 190w: the track headers' level meters
     if (stepHeaderMeters (nowMs))
         live = true;
+    if (mixerRows != nullptr && mixerRows->isVisible() && mixerRows->step (playheadTick)) // round 190so (#294)
+        live = true;
 
     // round 177d: a recording in progress grows on its tracks (its rows, from where it starts to the playhead; 30 Hz)
     if (engine.isLiveRecording() && isShowing())
@@ -17061,20 +17257,27 @@ bool PlaylistComponent::updateMeterColumn()
     if (showAudioTrackLevels || showInstrumentTrackLevels)
         for (int t = 0, n = (int) engine.getSong().playlistTracks.size(); t < n && ! any; ++t)
             any = meteredInsertOf (t) >= 0;
-    const auto width = any ? 9 : 0;
+    const auto width = any ? (widemeter::on && ! simpleHeaders && ! liveHeaders() ? widemeter::width : 9) : 0; // (round 190so: wide)
     if (width == meterColumn)
         return false;
     meterColumn = width;
     if (! any)
+    {
         headerLevels.clear();
+        headerPeakMax.clear();
+    }
     return true;
 }
 
 bool PlaylistComponent::stepHeaderMeters (double nowMs)
 {
     if (updateMeterColumn())
+    {
+        updateHeaderWidth(); // (round 190so: the wide meters' room comes and goes with them)
         repaint (0, tracksTop(), headerWidth, getHeight() - tracksTop());
-    if (meterColumn == 0 || ! isShowing())
+    }
+    const auto rowsShown = mixerRows != nullptr && mixerRows->isVisible(); // (round 190so: the mixer rows read the same levels)
+    if ((meterColumn == 0 && ! rowsShown) || ! isShowing())
     {
         headerMeterMs = -1.0;
         return false;
@@ -17101,24 +17304,47 @@ bool PlaylistComponent::stepHeaderMeters (double nowMs)
             next[insert] = levels;
         }
         const auto y = trackToY (t), h = heightOf (t);
+        const auto rose = wideMeters() && headerPeakMax[insert].take (juce::jmax (next[insert][0].level, next[insert][1].level)); // (round 190so)
         if (y + h >= grid.getY() && y <= grid.getBottom())
         {
             const auto& before = headerLevels.count (insert) > 0 ? headerLevels[insert] : std::array<meters::PeakHold, 2> {};
             const auto& after = next[insert];
-            if (before[0].level != after[0].level || before[1].level != after[1].level || before[0].peak != after[0].peak
+            if (rose || before[0].level != after[0].level || before[1].level != after[1].level || before[0].peak != after[0].peak
                 || before[1].peak != after[1].peak)
                 dirty = dirty.getUnion (juce::Rectangle<int> (headerWidth - rightColumn(), y, rightColumn(), h));
         }
     }
+    if (rowsShown) // round 190so: the mixer rows' inserts no header shows
+        for (const auto insert : mixerRows->insertsShown())
+            if (next.find (insert) == next.end())
+            {
+                auto levels = headerLevels.count (insert) > 0 ? headerLevels[insert] : std::array<meters::PeakHold, 2> {};
+                for (int side = 0; side < 2; ++side)
+                    levels[(std::size_t) side].advance (bank.takeViewPeak (insert, side), elapsed);
+                moving = moving || levels[0].level > 0.0f || levels[1].level > 0.0f || levels[0].peak > 0.0f || levels[1].peak > 0.0f;
+                next[insert] = levels;
+            }
     headerLevels = std::move (next);
     if (! dirty.isEmpty())
         repaint (dirty.getIntersection (juce::Rectangle<int> (0, tracksTop(), headerWidth, getHeight() - tracksTop())));
     return moving;
 }
 
+// Round 190so (#295): a header's wide meter, left of FL's 9 px selection strip (which keeps its clicks and its lit box)
+juce::Rectangle<int> PlaylistComponent::wideMeterWell (int track) const
+{
+    if (! wideMeters() || meteredInsertOf (track) < 0)
+        return {};
+    const auto h = heightOf (track);
+    if (h < 8)
+        return {};
+    return { headerWidth - widemeter::width, trackToY (track) + 1, widemeter::width - trackhdr::selectionStripWidth - 1, h - 3 };
+}
+
 void PlaylistComponent::headerOptionsChanged()
 {
-    updateMeterColumn();
+    if (updateMeterColumn())
+        updateHeaderWidth(); // (round 190so)
     refreshTrackLayout(); // (round 190jf: "Hide collapsed grouped tracks" changes the rows' heights)
     updateScrollBars();
     repaint();
