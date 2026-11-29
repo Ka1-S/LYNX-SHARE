@@ -309,3 +309,16 @@ TEST (issue32d_the_brush_does_not_stack_a_copy_on_the_same_clip)
     audio.start += lynx::ppq / 2;
     CHECK (lynx::noteedit::paintWouldStack (playlist, audio));
 }
+
+// Issue #348 (round 190sq): the paint brush's stride is the clip's length rounded up to whole snap steps (FL 2026)
+TEST (paint_stride_rounds_up_to_the_snap_190sq)
+{
+    using lynx::noteedit::paintStride;
+    CHECK (paintStride (624, 960) == 960);        // a 0.65-beat one-shot, Beat snap: every beat
+    CHECK (paintStride (1664, 960) == 1920);      // 1.73 beats: every 2 beats
+    CHECK (paintStride (1664, 240) == 1680);      // Step snap: 7 steps
+    CHECK (paintStride (2688, 240) == 2880);      // 2.8 beats: 12 steps
+    CHECK (paintStride (1920, 960) == 1920);      // a whole multiple stays
+    CHECK (paintStride (624, 1) == 624 && paintStride (624, 0) == 624); // no snap: end to end
+    CHECK (paintStride (0, 960) == 960 && paintStride (0, 1) == 1);
+}

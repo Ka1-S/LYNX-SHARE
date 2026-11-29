@@ -6,6 +6,7 @@
 #include "engine/AudioEngine.h"
 #include "engine/Exporter.h"
 #include "ui/DialogFrame.h"
+#include "ui/CouldNotOpen.h"
 #include "ui/I18n.h"
 #include "ui/Icons.h"
 #include "ui/NewProjectDialog.h"
@@ -249,7 +250,7 @@ void StartFromPanel::open (int index)
     if (! song)
     {
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Start from"),
-                                                tr ("{0} could not be opened.", { list[(std::size_t) index].name }));
+                                                ui::couldNotOpenText (templateFileOf (list[(std::size_t) index].choice), tr ("{0} could not be opened.", { list[(std::size_t) index].name })));
         return;
     }
     if (hooks.open)

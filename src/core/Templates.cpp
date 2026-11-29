@@ -5,6 +5,7 @@
 #include "core/SynthPresets.h"
 
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <optional>
 #include <system_error>
@@ -164,6 +165,31 @@ std::string newProjectPath (const NewProjectSetup& setup, const char* extension)
         folder.pop_back();
     const auto name = legalProjectName (setup.name);
     return folder + "/" + (setup.ownFolder ? name + "/" : std::string()) + name + extension;
+}
+
+std::string projectFolderSavePath (const std::string& chosenFile, const char* extension)
+{
+    const auto slash = chosenFile.find_last_of ("/\\");
+    auto dir = slash == std::string::npos ? std::string() : slash == 0 ? std::string ("/") : chosenFile.substr (0, slash);
+    auto name = slash == std::string::npos ? chosenFile : chosenFile.substr (slash + 1);
+    const std::string ext (extension);
+    const auto lower = [] (std::string t) {
+        for (auto& c : t)
+            c = (char) std::tolower ((unsigned char) c);
+        return t;
+    };
+    if (name.size() > ext.size() && lower (name.substr (name.size() - ext.size())) == lower (ext))
+        name.erase (name.size() - ext.size());
+    name = legalProjectName (name);
+    for (auto& c : dir)
+        if (c == '\\')
+            c = '/';
+    while (dir.size() > 1 && dir.back() == '/')
+        dir.pop_back();
+    const auto last = dir.find_last_of ('/');
+    const auto dirName = last == std::string::npos ? dir : dir.substr (last + 1);
+    const auto prefix = dir.empty() ? std::string() : dir == "/" ? dir : dir + "/";
+    return prefix + (dirName == name ? std::string() : name + "/") + name + ext;
 }
 
 std::string freeProjectName (const std::string& folder, const std::string& base, bool ownFolder, const char* extension)

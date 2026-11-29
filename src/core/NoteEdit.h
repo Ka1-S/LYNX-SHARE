@@ -153,6 +153,12 @@ void slip (Clip& clip, std::int64_t delta);
 // Stacked copies played the pattern twice ("later on playback they sound doubled (louder)").
 bool paintWouldStack (const std::vector<Clip>& playlist, const Clip& c);
 
+// Issue #348 (round 190sq): how far apart the Playlist's paint brush puts its copies. FL 2026 (checked live, shots/
+// 348-fl2026-paint-stepping.png): with snap on, the clip's length rounded UP to whole snap steps (a 0.65-beat one-shot at
+// Beat snap: every beat; a 1.73-beat one: every 2 beats at Beat, every 7 steps at Step; 2.8 beats: every 12 steps), so
+// each copy starts on the grid as one placed by hand; with snap off ("(none)", Alt) end to end. `grid` <= 1: no snap.
+std::int64_t paintStride (std::int64_t length, std::int64_t grid);
+
 // Inserts `length` ticks of silence at `at`: clips starting at or after it (and markers) move right.
 void insertTime (std::vector<Clip>& clips, std::vector<Marker>& markers, std::int64_t at, std::int64_t length);
 

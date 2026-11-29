@@ -29,6 +29,12 @@ std::string legalProjectName (const std::string& name);
 // when there is no folder. Uses '/' (the caller converts).
 std::string newProjectPath (const NewProjectSetup& setup, const char* extension);
 
+// Issue #251 follow-up (round 190sq, the LYNX extra "Always collect and save" on): the first save of a new project makes
+// a folder for it, as Live does. `chosenFile` is what the save dialog gave ("<dir>/<typed name><ext>", '/' or '\\');
+// the result is "<dir>/<name>/<name><ext>" with the name made legal (legalProjectName, as the New project window does),
+// or "<dir>/<name><ext>" when <dir> already is that folder (it has the project's name). Uses '/' (the caller converts).
+std::string projectFolderSavePath (const std::string& chosenFile, const char* extension);
+
 // FL's new projects are named for you (FL 2026's Save as window for a new project, round 190qj): with no name of the
 // user's (`base` empty) the first of "Project_1", "Project_2"... whose project file (and, with ownFolder, whose project
 // folder) is not in `folder` yet; a name of the user's that is taken gets "_2", "_3"... (FL's Save new version). Never an

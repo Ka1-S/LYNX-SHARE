@@ -196,8 +196,23 @@ int agoValue (std::int64_t seconds, int& unit) noexcept;
 // "beat.v2" -> "beat.v2.lynx", never "beat.lynx" (which could be another project).
 std::string withProjectExtension (const std::string& name, const std::string& extension);
 
-// Whether a start-up argument names a file rather than an option ("--lang", macOS's "-psn_0_123").
+// Whether a start-up argument names a file rather than an option ("--lang", macOS's "-psn_0_123") or an unreplaced
+// desktop-entry field code (issue #346).
 bool isFileArgument (const std::string& argument);
+
+// Issue #346 (round 190sq): a desktop-entry field code the launcher left in place. A launcher that reads a .desktop
+// file replaces %f %F %u %U %i %c %k with files, URLs, the icon, the name and the entry's path (or drops them); a
+// command copied out of the entry and run by hand or from a keyboard shortcut (Gear Lever's "env DESKTOPINTEGRATION=1
+// <AppImage> %F") passes them on as they are. The deprecated %d %D %n %N %v %m count too. Never a file.
+bool isDesktopFieldCode (const std::string& argument);
+
+// The path a file argument names: as given, unless that is not a file and the same with a desktop entry's escaped
+// percent ("%%") as "%" is (an Exec line run without its launcher). `exists` tells whether a path is a file.
+std::string fileArgumentPath (const std::string& argument, const std::function<bool (const std::string&)>& exists);
+
+// The index of the start-up argument that names the file to open (the first argument after any unreplaced field codes,
+// when it is a file argument), or -1.
+int startupFileArgument (const std::vector<std::string>& arguments);
 
 // The files in the string the operating system hands to a running application (macOS: one string, a path with spaces
 // in double quotes, a quote inside a path as \"). Options are left out.

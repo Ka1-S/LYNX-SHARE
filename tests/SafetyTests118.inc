@@ -126,3 +126,32 @@ TEST (safety_project_extension_and_open_requests)
     CHECK (filesInCommandLine ("/say\\\"hi\\\".lynx") == Files { "/say\"hi\".lynx" });
     CHECK (filesInCommandLine ("-psn_0_123 /x/m\xc3\xbasica.lynx") == Files { "/x/m\xc3\xbasica.lynx" });
 }
+
+// Issue #346 (round 190sq): a desktop entry's field codes left in the command (Gear Lever's "<AppImage> %F" run from a
+// keyboard shortcut) are no files; "%%" is an escaped "%"
+TEST (safety_desktop_field_codes_190sq)
+{
+    using namespace lynx::safety;
+    for (const auto* code : { "%f", "%F", "%u", "%U", "%i", "%c", "%k", "%d", "%D", "%n", "%N", "%v", "%m" })
+        CHECK (isDesktopFieldCode (code) && ! isFileArgument (code));
+    for (const auto* name : { "%%", "%x", "%", "%FF", "a%F", "%F.lynx", "100%.lynx", "beat.lynx" })
+        CHECK (! isDesktopFieldCode (name));
+    CHECK (isFileArgument ("%F.lynx") && isFileArgument ("100%.lynx") && isFileArgument ("%%"));
+
+    CHECK (startupFileArgument ({}) == -1);
+    CHECK (startupFileArgument ({ "%F" }) == -1);
+    CHECK (startupFileArgument ({ "%U", "%i", "/x/beat.lynx" }) == 2);
+    CHECK (startupFileArgument ({ "beat.lynx", "%F" }) == 0);
+    CHECK (startupFileArgument ({ "--lang", "de" }) == -1 && startupFileArgument ({ "%F", "--lang", "de" }) == -1);
+
+    using Files = std::vector<std::string>;
+    CHECK (filesInCommandLine ("%F") == Files {});
+    CHECK (filesInCommandLine ("%U /x/a.lynx %i") == Files { "/x/a.lynx" });
+
+    const std::set<std::string> disk { "/x/100% beat.lynx", "/y/a%%b.lynx" };
+    const auto exists = [&] (const std::string& p) { return disk.count (p) > 0; };
+    CHECK (fileArgumentPath ("/x/100%% beat.lynx", exists) == "/x/100% beat.lynx"); // (escaped, only the unescaped name is there)
+    CHECK (fileArgumentPath ("/y/a%%b.lynx", exists) == "/y/a%%b.lynx");            // (a real "%%" in the name wins)
+    CHECK (fileArgumentPath ("/z/none%%.lynx", exists) == "/z/none%%.lynx");        // (neither: as given, "Could not open" names it)
+    CHECK (fileArgumentPath ("/x/plain.lynx", exists) == "/x/plain.lynx");
+}

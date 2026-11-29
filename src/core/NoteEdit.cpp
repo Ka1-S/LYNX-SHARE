@@ -362,6 +362,14 @@ std::int64_t snapRound (double tick, std::int64_t step)
     return (std::int64_t) std::floor (tick / (double) step + 0.5) * step;
 }
 
+std::int64_t paintStride (std::int64_t length, std::int64_t grid)
+{
+    length = std::max<std::int64_t> (1, length);
+    if (grid <= 1)
+        return length;
+    return (length + grid - 1) / grid * grid;
+}
+
 bool paintWouldStack (const std::vector<Clip>& playlist, const Clip& c)
 {
     for (const auto& other : playlist)

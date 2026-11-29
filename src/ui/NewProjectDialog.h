@@ -21,6 +21,8 @@ void showNewProjectDialog (NewProjectCallback onCreate);
 // Whether File › New opens the window (the "Don't show this again" choice), and the user templates' folder.
 bool newProjectDialogEnabled();
 juce::File userTemplatesFolder();
+// A user template's file (issue #346: the "could not be opened" box names it); an invalid file for the built-in ones.
+juce::File templateFileOf (const TemplateChoice& choice);
 
 // The default template (issue #123; FL's Options › General › "Default template"): what LYNX opens at start-up and what
 // File › New starts from, always as a new untitled project. Kept in new-project.txt ("defaultTemplate=").
