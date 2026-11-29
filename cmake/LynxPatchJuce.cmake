@@ -401,6 +401,22 @@
 #    The peer now asks the window manager for _NET_WM_STATE_ABOVE (EWMH client message; a window not mapped yet gets it in
 #    its _NET_WM_STATE property) on the same window and keeps JUCE's count of always-on-top windows.
 #
+# 57. (round 190sk; issues #332 / #333, audio2000, Debian 13 X11) Linux/BSD only, juce_gui_basics/native/juce_DragAndDrop_linux.cpp:
+#    as a drop target JUCE asked the drag source for the dragged files (XConvertSelection on XdndSelection) with the time
+#    taken from the client message's l[2] whatever the message was. Only XdndDrop has its timestamp there; XdndPosition has
+#    the pointer's root coordinates in l[2] (its timestamp is l[3]) and XdndEnter a type atom. GTK answers any request,
+#    but Qt's source (Dolphin, PCManFM-Qt, every Qt file manager) answers only for the time it sent in XdndPosition or
+#    CurrentTime, so during a Qt drag no request was answered: no file list until the drop, no drop indicator in the
+#    Playlist, and drop targets that look at the files while dragging refused the drag. The time is now l[3] for
+#    XdndPosition, l[2] for XdndDrop and CurrentTime for XdndEnter (the XDND spec's own fields).
+#
+# 58. (round 190sk; issue #337, audio2000, Debian 13 X11) Linux/BSD only, juce_gui_basics/native/juce_XWindowSystem_linux.cpp:
+#    JUCE makes every X window with background_pixmap None, so a new window (a plugin's, a channel's) showed the screen under
+#    it until LYNX's first paint, ~25-30 ms (the toolbar, the Playlist, the Mixer it was opened from). An opaque window now
+#    gets the background pixel in `juce::lynxX11WindowBackground`, which LYNX sets to its background colour at start
+#    (0, the default, keeps JUCE's None); the X server fills the window when it is mapped or grows. Semi-transparent windows
+#    (popups with shadows) keep None.
+#
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -447,6 +463,10 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("no stale drop state" "LYNX patch (issue #11): not left over"
             "        dragInfo.clear();|NL|        srcMimeTypeAtomList.clear();|NL||NL|        dragAndDropCurrentMimeType = 0;"
             "        dragInfo.clear();|NL|        srcMimeTypeAtomList.clear();|NL|        finishAfterDropDataReceived = false; // LYNX patch (issue #11): not left over from a failed drop|NL||NL|        dragAndDropCurrentMimeType = 0;")
+
+        lynx_juce_fix("XDND target: the selection request's time (fix 57)" "LYNX patch (fix 57, issues #332 / #333)"
+            "            X11Symbols::getInstance()->xConvertSelection (display, getAtoms().XdndSelection, dragAndDropCurrentMimeType,|NL|                                                          XWindowSystemUtilities::Atoms::getCreating (display, \"JXSelectionWindowProperty\"),|NL|                                                          requestor, (::Time) clientMsg.data.l[2]);"
+            "            // LYNX patch (fix 57, issues #332 / #333): the time of the message's own timestamp field. XdndPosition has the|NL|            // pointer's coordinates in l[2] and its time in l[3], XdndEnter a type atom; only XdndDrop has its time in l[2].|NL|            // Qt's drag source answers only for the time it sent (or CurrentTime): with the coordinates as the time no file|NL|            // list came until the drop.|NL|            const auto lynxTime = clientMsg.message_type == getAtoms().XdndPosition ? (::Time) clientMsg.data.l[3]|NL|                                : clientMsg.message_type == getAtoms().XdndDrop     ? (::Time) clientMsg.data.l[2]|NL|                                                                                    : (::Time) CurrentTime;|NL|            X11Symbols::getInstance()->xConvertSelection (display, getAtoms().XdndSelection, dragAndDropCurrentMimeType,|NL|                                                          XWindowSystemUtilities::Atoms::getCreating (display, \"JXSelectionWindowProperty\"),|NL|                                                          requestor, lynxTime);")
 
         lynx_juce_fix("XDND target: the deepest aware window" "LYNX patch (issue #174): a deeper XdndAware window"
             "        if (isWindowDnDAware (target))|NL|            return target;|NL|"
@@ -565,6 +585,15 @@ function(lynx_patch_juce_file file)
             "        // All of the nodes should have a parent|NL|        jassert (node.parent != nullptr);|NL|"
             "        // LYNX patch (issue #45): a monitor that touches no other one keeps its own place (physical / scale)|NL|        if (node.parent == nullptr)|NL|            node.logicalArea = node.display->totalArea.toDouble() / node.display->scale;|NL|")
     elseif(file MATCHES "juce_XWindowSystem_linux.cpp$")
+        lynx_juce_fix("window background: the global (fix 58)" "LYNX patch (fix 58, issue #337): the background pixel"
+            "static std::unordered_map<LinuxComponentPeer*, X11DragState> dragAndDropStateMap;"
+            "static std::unordered_map<LinuxComponentPeer*, X11DragState> dragAndDropStateMap;|NL||NL|// LYNX patch (fix 58, issue #337): the background pixel of new opaque windows (0xFFRRGGBB; 0 = none, as JUCE makes them)|NL|unsigned long lynxX11WindowBackground = 0;")
+        lynx_juce_fix("window background: the attributes (fix 58)" "LYNX patch (fix 58, issue #337): an opaque window"
+            "    swa.border_pixel = 0;|NL|    swa.background_pixmap = None;"
+            "    swa.border_pixel = 0;|NL|    swa.background_pixmap = None;|NL|    // LYNX patch (fix 58, issue #337): an opaque window gets LYNX's background colour (set by the app; 0: none, JUCE's|NL|    // way), so the X server fills it when it is mapped or grows: with no background a new window showed the screen|NL|    // under it (the main window's toolbar, the Mixer) until its first paint|NL|    const auto lynxBackground = (styleFlags & ComponentPeer::windowIsSemiTransparent) == 0 && lynxX11WindowBackground != 0;|NL|    swa.background_pixel = lynxX11WindowBackground;")
+        lynx_juce_fix("window background: the mask (fix 58)" "(lynxBackground ? CWBackPixel : CWBackPixmap)"
+            "                                                             CWBorderPixel | CWColormap | CWBackPixmap | CWEventMask | CWOverrideRedirect,"
+            "                                                             CWBorderPixel | CWColormap | (lynxBackground ? CWBackPixel : CWBackPixmap) | CWEventMask | CWOverrideRedirect,")
         lynx_juce_fix("raise without activating" "LYNX patch (issue #45): raise only"
             "void XWindowSystem::toFront (::Window windowH, bool) const|NL|{|NL|    jassert (windowH != 0);|NL|"
             "void XWindowSystem::toFront (::Window windowH, bool makeActive) const|NL|{|NL|    jassert (windowH != 0);|NL||NL|    // LYNX patch (issue #45): raise only, without activating, when the window should not become active|NL|    if (! makeActive)|NL|    {|NL|        XWindowSystemUtilities::ScopedXLock xLock;|NL|        XWindowAttributes atts;|NL||NL|        if (X11Symbols::getInstance()->xGetWindowAttributes (display, windowH, &atts) && atts.map_state == IsViewable)|NL|            X11Symbols::getInstance()->xMapRaised (display, windowH);|NL||NL|        X11Symbols::getInstance()->xSync (display, False);|NL|        return;|NL|    }|NL||NL|")

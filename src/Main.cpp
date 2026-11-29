@@ -158,6 +158,9 @@
 #if JUCE_LINUX
  #include <dlfcn.h> // (round 190ou: --hwheel254test presses X11 buttons through XTest)
 namespace juce { void* lynxX11Display(); } // (JUCE fix 41's accessor of its X11 display; round 190rv's #319 check)
+#if JUCE_LINUX || JUCE_BSD
+namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58, issue #337: round 190sk)
+#endif
  #include <sys/prctl.h> // (round 190ou: --multieditor255test LYNX_ME_PTRACE=1)
  #include <sys/socket.h> // (round 190rf: --qa190rfchild display)
  #include <unistd.h>
@@ -325,6 +328,10 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "ui/ProjectPickerView.h" // (round 190my)
 #include "ui/WindowPlaces.h" // (round 190oa)
 #include "ui/HintBar.h" // (round 190oa)
+#if JUCE_LINUX || JUCE_BSD
+ #include "ui/XdndTestSourceX11.h" // (round 190sk, issues #332 / #333)
+ #include <thread>
+#endif
 #include "core/EventEdit.h"
 #include "core/FacetEq.h"
 #include "core/LimiterLaw.h" // (rollup step 9: the copy for 0.1.28 self-test)
@@ -928,6 +935,11 @@ public:
 
     void initialise (const juce::String& commandLine) override
     {
+       #if JUCE_LINUX || JUCE_BSD
+        // issue #337 (round 190sk, JUCE fix 58): new X windows get LYNX's background colour, filled by the X server when
+        // they are mapped, instead of showing the screen under them until the first paint
+        juce::lynxX11WindowBackground = (unsigned long) lynx::theme::colour::bg1.getARGB() | 0xFF000000ul;
+       #endif
         // round 190nx: --offline (or LYNX_OFFLINE=1) = no network connection of LYNX's own, before anything can start one
         if (juce::StringArray::fromTokens (commandLine, true).contains ("--offline"))
             lynx::offline::set (true);
@@ -2309,6 +2321,16 @@ public:
             juce::String log;
             const auto result = iox190rmCheck (log);
             juce::File (args[args.indexOf ("--iox190rmtest") + 1].unquoted()).replaceWithText (log + "iox190rm=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--issues330sktest"))
+        {
+            // LYNX --issues330sktest report.txt (round 190sk, audio2000's Linux issues #330-#342; also in --selftest): src/Issues330skCheck.inc
+            juce::String log;
+            const auto result = issues330skCheck (log);
+            juce::File (args[args.indexOf ("--issues330sktest") + 1].unquoted()).replaceWithText (log + "issues330sk=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -10647,6 +10669,9 @@ private:
         // round 190sb (stage Q2): FL's plugin database kept between starts (src/Perf190sbCheck.inc)
         juce::String perf190sbLog;
         const auto perf190sbResult = perf190sbCheck (perf190sbLog);
+        // round 190sk: audio2000's Linux issues #330-#342 (src/Issues330skCheck.inc)
+        juce::String issues330skLog;
+        const auto issues330skResult = issues330skCheck (issues330skLog);
 
         // round 190rb (0.1.32 quality release): the crash / memory fixes of the crash reports, the sanitizer build and the
         // UI monkey test (src/Qa190rbCheck.inc)
@@ -12088,7 +12113,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && autolinks190ovResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && issues330skResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && autolinks190ovResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -12220,6 +12245,7 @@ private:
                << "issues190rt=" << issues190rtResult << "\n" << issues190rtLog
                << "perf190rn=" << perf190rnResult << "\n"
                << "perf190sb=" << perf190sbResult << (perf190sbResult == "OK" ? juce::String() : " | " + perf190sbLog.replace ("\n", "; ")) << "\n"
+               << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
                << "qa190rb=" << qa190rbResult << "\n"
                << "bugs190rv=" << bugs190rvResult << (bugs190rvResult == "OK" ? juce::String() : " | " + bugs190rvLog.replace ("\n", "; ")) << "\n"
                << "q6190sa=" << q6190saResult << (q6190saResult == "OK" ? juce::String() : " | " + q6190saLog.replace ("\n", "; ")) << "\n"
@@ -22654,6 +22680,7 @@ private:
 #include "Community190riCheck.inc" // round 190ri: the 0.1.32 community batch
 #include "Perf190rnCheck.inc" // round 190rn: the undo history's memory cap
 #include "Perf190sbCheck.inc" // round 190sb: FL's plugin database kept between starts
+#include "Issues330skCheck.inc" // round 190sk: audio2000's Linux issues #330-#342
 #include "Backlog190rcCheck.inc" // round 190rc: #288 native presets, #287 MIDI drop, #283 #285 #286, PR #284, Discord 11-24
 #include "Bugs190rvCheck.inc" // round 190rv: 0.1.32 open bug issues (#317 header LED, #319 pin)
 #include "Q6Check190sa.inc" // round 190sa: 0.1.32 Q6 (files) + the Simple layout's sound drop

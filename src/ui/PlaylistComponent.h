@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/DragSongWatch.h"
+#include "ui/WheelScrollBar.h" // (issue #336)
 #include <array>
 #include <functional>
 #include <map>
@@ -327,6 +328,8 @@ public:
     void setScrollTickForSnapshot (double tick) { scrollTicks = tick; repaint(); }
     // round 190ig (--design190igshot): the vertical scroll in px, and one frame step (the playhead, FL's activity column)
     void setScrollYForSnapshot (int y) { scrollY = juce::jmax (0, y); updateScrollBars(); repaint(); }
+    juce::ScrollBar& vBarForCheck() noexcept { return vBar; } // (round 190sk, issue #336)
+    int scrollYForCheck() const noexcept { return scrollY; }
     // round 190nr: the site / Store picture "-playlist-fit.png" (the song zoomed to fit, as before 0.1.30's FL open zoom),
     // then the view as it was
     struct ViewForSnapshot { double pixelsPerTick, scrollTicks; int scrollY; };
@@ -1142,7 +1145,8 @@ private:
     std::unique_ptr<juce::Component> addTrackButton;
 
     AudioEngine& engine;
-    juce::ScrollBar hBar { false }, vBar { true }; // hBar is hidden: the overview strip scrolls sideways
+    juce::ScrollBar hBar { false };
+    ui::WheelScrollBar vBar { true }; // hBar is hidden: the overview strip scrolls sideways (vBar: issue #336, the wheel scrolls as over the grid)
     OverviewBar overview;
     void paintOverview (juce::Graphics& g, juce::Rectangle<float> area, double total);
     std::size_t overviewSignature = 0; // the clips drawn in the overview (repaints it when they change)

@@ -22,6 +22,7 @@ PatternBlocksView::PatternBlocksView (AudioEngine& e, PlaylistComponent& p)
     setMouseClickGrabsKeyboardFocus (false);
     vBar.addListener (this);
     vBar.setAutoHide (false);
+    vBar.onWheel = [this] (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) { mouseWheelMove (e.getEventRelativeTo (this), wheel); }; // (issue #336)
     addAndMakeVisible (vBar);
 }
 

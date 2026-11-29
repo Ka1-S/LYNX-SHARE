@@ -302,7 +302,7 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     setWantsKeyboardFocus (false);
     setMouseClickGrabsKeyboardFocus (false);
 
-    for (auto* bar : { &hBar, &vBar })
+    for (auto* bar : std::initializer_list<juce::ScrollBar*> { &hBar, &vBar })
     {
         bar->addListener (this);
         bar->setAutoHide (false);
@@ -311,6 +311,8 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
 
     // the overview strip is the horizontal scroller (FL's Piano Roll has its preview bar on top)
     hBar.setVisible (false);
+    // issue #336 (round 190sk): the wheel over the vertical bar scrolls as it does over the notes
+    vBar.onWheel = [this] (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) { mouseWheelMove (e.getEventRelativeTo (this), wheel); };
     overview.paintContent = [this] (juce::Graphics& g, juce::Rectangle<float> area, double total) { paintOverview (g, area, total); };
     overview.onChange = [this] (double start, double length) {
         const auto width = (double) gridArea().getWidth();

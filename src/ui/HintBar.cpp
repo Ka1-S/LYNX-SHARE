@@ -667,6 +667,17 @@ QuickTipWindow::QuickTipWindow() : juce::TooltipWindow (nullptr, 400), look (std
     setLookAndFeel (look.get());
 }
 
+float QuickTipWindow::scaleFor (const juce::Component* underMouse)
+{
+    const auto global = juce::Desktop::getInstance().getGlobalScaleFactor();
+    return underMouse != nullptr ? juce::Component::getApproximateScaleFactorForComponent (underMouse) * global : global;
+}
+
+float QuickTipWindow::getDesktopScaleFactor() const
+{
+    return scaleFor (juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse());
+}
+
 QuickTipWindow::~QuickTipWindow()
 {
     hideTip();
