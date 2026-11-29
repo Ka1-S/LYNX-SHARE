@@ -1,4 +1,7 @@
 #include "ui/Theme.h"
+#if JUCE_LINUX || JUCE_BSD
+namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58, issue #337)
+#endif
 #include "engine/SafeWrite.h"
 #include "ui/ModRing.h"
 #include "ui/LiveLook.h"
@@ -1234,6 +1237,12 @@ void setPalette (const themes::Palette& p)
     rowWhite = c (p.rowWhite); rowBlack = c (p.rowBlack);
     noteSoft = c (p.noteSoft); noteHard = c (p.noteHard); noteMuted = c (p.noteMuted); ledOff = c (p.ledOff);
     colour::outline = c (p.outline);
+
+   #if JUCE_LINUX || JUCE_BSD
+    // issue #337 (round 190sk, JUCE fix 58): the colour the X server fills a new window with before its first paint follows
+    // the palette (a light theme or the Soft look never flashes a dark window)
+    juce::lynxX11WindowBackground = (unsigned long) bg1.getARGB() | 0xFF000000ul;
+   #endif
 
     // the legacy names
     theme::window = bg1; theme::panel = bg2; theme::toolbar = bg3; theme::channelButton = bg4; theme::channelButtonSelected = bg6;

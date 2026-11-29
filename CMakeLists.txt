@@ -897,6 +897,8 @@ if(LYNX_BUILD_APP)
         # the X server draws the moving marks (round 190jx, ui/MotionOverlayX11.h; libX11 / libXrender loaded at run time
         # as JUCE loads them: only their headers are needed)
         target_sources(LYNX PRIVATE src/ui/MotionOverlayX11.cpp)
+        # round 190sk (issues #332 / #333): an XDND drag source on its own connection, for the self-test of file drops
+        target_sources(LYNX PRIVATE src/ui/XdndTestSourceX11.cpp)
     endif()
 
     # the UI font on Linux and the BSDs (src/ui/Theme.cpp); Windows and macOS use their own and don't carry the files

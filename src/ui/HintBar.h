@@ -63,6 +63,12 @@ public:
     QuickTipWindow();
     ~QuickTipWindow() override;
     juce::String getTipFor (juce::Component& c) override;
+    // Issue #331 (round 190sk, audio2000): JUCE gives a tooltip window the scale of the component under the mouse
+    // WITHOUT the global UI zoom (Component::getApproximateScaleFactorForComponent divides it out), so with LYNX's
+    // interface zoom (Options › UI scale, 150 %...) the bubble was drawn unzoomed and placed in unzoomed pixels: far to the
+    // left of the control (at 150 %, two thirds of its x). The window's scale is that one times the global zoom.
+    float getDesktopScaleFactor() const override;
+    static float scaleFor (const juce::Component* underMouse);
 
 private:
     struct Look;

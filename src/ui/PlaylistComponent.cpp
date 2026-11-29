@@ -1269,7 +1269,7 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
     setWantsKeyboardFocus (false);
     setMouseClickGrabsKeyboardFocus (false);
 
-    for (auto* bar : { &hBar, &vBar })
+    for (auto* bar : std::initializer_list<juce::ScrollBar*> { &hBar, &vBar })
     {
         bar->addListener (this);
         bar->setAutoHide (false);
@@ -1278,6 +1278,8 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
 
     // the overview strip is the horizontal scroller (FL's Playlist has its preview bar on top)
     hBar.setVisible (false);
+    // issue #336 (round 190sk): the wheel over the vertical bar scrolls as it does over the tracks
+    vBar.onWheel = [this] (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) { mouseWheelMove (e.getEventRelativeTo (this), wheel); };
     overview.paintContent = [this] (juce::Graphics& g, juce::Rectangle<float> area, double total) { paintOverview (g, area, total); };
     overview.onChange = [this] (double start, double length) {
         const auto width = (double) gridArea().getWidth();
@@ -16558,8 +16560,12 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
     {
         const auto track = yToTrack (e.y);
         const auto other = track + (wheel.deltaY > 0 ? -1 : 1);
+        // issue #342 (round 190sk): in the Simple layout a track never goes into the "Drop a loop, audio or MIDI file
+        // here" row (the first empty track) or past it: that left a gap the strip then filled, with tracks under it
+        const auto lane = dropLaneTrack();
+        const auto intoLane = lane >= 0 && (other == lane || track == lane || (track < lane) != (other < lane));
 
-        if (other >= 0 && other < numTracks())
+        if (other >= 0 && other < numTracks() && ! intoLane)
         {
             setSelection ({});
             engine.editSong ([track, other] (Song& s) { noteedit::swapTracks (s, track, other); });

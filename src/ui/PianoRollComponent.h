@@ -6,6 +6,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "ui/TouchInput.h"
+#include "ui/WheelScrollBar.h" // (issue #336)
 #include "ui/DragSongWatch.h"
 
 #include "core/EventPaneSplit.h"
@@ -535,7 +536,8 @@ private:
     void nudge (std::int64_t ticks, int keys);
 
     AudioEngine& engine;
-    juce::ScrollBar hBar { false }, vBar { true }; // hBar is hidden: the overview strip scrolls sideways
+    juce::ScrollBar hBar { false };
+    ui::WheelScrollBar vBar { true }; // hBar is hidden: the overview strip scrolls sideways (vBar: issue #336)
     OverviewBar overview;
     void paintOverview (juce::Graphics& g, juce::Rectangle<float> area, double total);
     std::size_t overviewSignature = 0; // the notes drawn in the overview (repaints it when they change)
