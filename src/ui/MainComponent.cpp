@@ -12614,7 +12614,7 @@ std::unique_ptr<juce::AlertWindow> MainComponent::makeAboutWindow()
     // round 190jp (design190ia SG-22): LYNX's own layout, every block on the dialog's centre line (JUCE's AlertWindow put
     // the logo 56 px left of it and wrapped the donation line to a lone word); the version on a quiet line under the
     // title, the logo 128 px, the texts in balanced centred lines; OK is the accent default, Support the secondary
-    static constexpr int width = 432, logoSize = 128; // (a local class can't have static members)
+    static constexpr int width = 432, logoSize = 128, versionHeight = 24; // (a local class can't have static members)
     struct Body final : juce::Component
     {
         struct Block
@@ -12624,7 +12624,22 @@ std::unique_ptr<juce::AlertWindow> MainComponent::makeAboutWindow()
         Body()
         {
             const auto quiet = theme::colour::textSecondary;
-            add (version, tr ("Version {0}", { JUCE_APPLICATION_VERSION_STRING }), theme::font (theme::type::body), quiet);
+            // issue #318 (round 190sr): the version line is text that can be selected and copied (Ctrl+C, right-click > Copy)
+            versionLine.setReadOnly (true);
+            versionLine.setCaretVisible (false);
+            versionLine.setScrollbarsShown (false);
+            versionLine.setPopupMenuEnabled (true);
+            versionLine.setJustification (juce::Justification::centred);
+            versionLine.setFont (theme::font (theme::type::body));
+            versionLine.setColour (juce::TextEditor::backgroundColourId, juce::Colours::transparentBlack);
+            versionLine.setColour (juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
+            versionLine.setColour (juce::TextEditor::focusedOutlineColourId, juce::Colours::transparentBlack);
+            versionLine.setColour (juce::TextEditor::textColourId, quiet);
+            versionLine.setColour (juce::TextEditor::highlightColourId, theme::colour::accentMuted);
+            versionLine.setText (tr ("Version {0}", { JUCE_APPLICATION_VERSION_STRING }), false);
+            versionLine.setComponentID ("about.version");
+            addAndMakeVisible (versionLine);
+            versionLine.setBounds (0, 0, width, versionHeight);
             add (about,
                  tr ("Lightweight C++/JUCE DAW: FL Studio-style patterns and Ableton Live-style clips.\n"
                      "Independent implementation: no Image-Line or Ableton code was copied.")
@@ -12638,7 +12653,7 @@ std::unique_ptr<juce::AlertWindow> MainComponent::makeAboutWindow()
                  theme::font (theme::type::small), quiet);
             // round 190fq: one short line under the logo, and a button to the Support window (Help › Support LYNX SHARE...)
             add (support, tr ("LYNX SHARE is free and open source. Donations are optional and help it keep going."), theme::font (theme::type::body), quiet);
-            setSize (width, top (version) + 14 + logoSize + 14 + height (about) + 10 + height (credits) + 14 + height (support));
+            setSize (width, versionHeight + 14 + logoSize + 14 + height (about) + 10 + height (credits) + 14 + height (support));
         }
         // (each paragraph in lines of balanced length: no lone word on a line of its own)
         void add (Block& b, const juce::String& text, const juce::Font& font, juce::Colour colour)
@@ -12661,7 +12676,6 @@ std::unique_ptr<juce::AlertWindow> MainComponent::makeAboutWindow()
                 h += (int) std::ceil (l.getHeight()) + 2;
             return h;
         }
-        static int top (const Block& b) { return height (b); }
         void paint (juce::Graphics& g) override
         {
             auto y = 0.0f;
@@ -12673,14 +12687,15 @@ std::unique_ptr<juce::AlertWindow> MainComponent::makeAboutWindow()
                 }
                 y += gapAfter;
             };
-            block (version, 14.0f);
+            y = (float) versionHeight + 14.0f; // (the version line: the TextEditor above)
             g.drawImageWithin (logoImage(), (width - logoSize) / 2, (int) y, logoSize, logoSize, juce::RectanglePlacement::centred);
             y += (float) logoSize + 14.0f;
             block (about, 10.0f);
             block (credits, 14.0f);
             block (support, 0.0f);
         }
-        Block version, about, credits, support;
+        Block about, credits, support;
+        juce::TextEditor versionLine;
     };
     struct About final : ui::dialog::Dialog
     {
