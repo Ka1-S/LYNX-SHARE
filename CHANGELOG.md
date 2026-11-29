@@ -7,6 +7,9 @@ The short version of each release. The full notes, with measurements, known issu
 
 The feature release. This section grows as the work lands in the 0.1.33 rollup.
 
+**From contributors**
+- The settings (gear) button in the header of channel and plugin windows has a new, cleaner icon. PR #326 by @FKHR26.
+
 **Added**
 - **FL Studio's native plugins without FL Studio installed.** Transistor Bass, MiniSynth, Sawer, BassDrum, GMS, Morphine,
   Kepler / Kepler Exo, Toxic, DrumSynth Live, BooBass and FL Slayer play LYNX SHARE's own data sets (computed from textbook
@@ -38,6 +41,8 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   engine's truncating rounding there, so it played louder and some settings grew until they broke off.
 - A channel whose instrument puts out invalid values (NaN / infinity) is muted for that moment and its notes cut, so
   they never reach the mixer or the master, also on a mixer track without effects.
+- macOS on Apple Silicon and Linux on arm64: Fruity Granulizer renders exactly as it does on Windows (it was slightly
+  off there), and Gross Beat and Fruity Love Philter follow FL's rounding there too.
 
 ## 0.1.32 alpha
 
