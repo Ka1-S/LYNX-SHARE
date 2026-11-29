@@ -17785,6 +17785,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Slicer190fTests.inc"
 #include "Issue160Tests.inc"
 #include "Issue353Tests.inc"
+#include "AudioEdit190stTests.inc"
 #include "Issue159Tests.inc"
 #include "Issue165Tests.inc"
 #include "Bugs190gyTests.inc"

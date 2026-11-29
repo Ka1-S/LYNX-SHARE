@@ -11,6 +11,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <limits>
 #include <vector>
 
@@ -345,6 +346,17 @@ struct SampleData
     // a WAV's cue points / regions (their starts, ascending) and ACID beat count (0 = none): what FL hands a plugin as
     // the sample's regions and beats (Fruity Granulizer's slices and tempo sync)
     std::vector<std::int64_t> markerStarts;
+    // issue #316 (round 190st): the same cue points with their labels (labl, else note) and region ends (ltxt; end ==
+    // start for a plain marker), sorted by start: what FL 2026 draws on a Playlist audio clip and names in its
+    // "Select region" menu
+    struct FileMarker
+    {
+        std::int64_t start = 0, end = 0;
+        std::string name;
+        bool isRegion() const noexcept { return end > start; }
+        bool operator== (const FileMarker&) const = default;
+    };
+    std::vector<FileMarker> fileMarkers;
     float acidBeats = 0.0f;
     // round 190ey (live check 190ew SMP-1 / SMP-7): the file's slice markers (FL's ACID "strc" list, its entries after the
     // first; 0 = none) and its sample format (bits per sample, 0 = unknown; float or integer), as FL's Sampler page shows them

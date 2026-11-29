@@ -1632,8 +1632,13 @@ WavExtras decodeWavExtras (const std::uint8_t* data, std::size_t size, std::int6
     bool any = false;
     parseMarkers (data, size, d, (std::size_t) frames, any);
     for (const auto& m : d.markers)
+    {
         x.markerStarts.push_back (std::min (m.start, frames - 1));
+        const auto start = std::clamp<std::int64_t> (m.start, 0, frames - 1);
+        x.cues.push_back ({ start, std::clamp<std::int64_t> (m.end, start, frames), m.name });
+    }
     std::sort (x.markerStarts.begin(), x.markerStarts.end());
+    std::stable_sort (x.cues.begin(), x.cues.end(), [] (const WavExtras::Cue& a, const WavExtras::Cue& b) { return a.start < b.start; });
     for (std::size_t p = 12; p + 8 <= size;)
     {
         const auto len = (std::size_t) get32 (data + p + 4);

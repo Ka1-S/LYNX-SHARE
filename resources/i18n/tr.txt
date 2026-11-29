@@ -13367,3 +13367,10 @@ countries: tr
 # --- Not in pt-BR.txt (yet)
 "[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] editörü aç/kapat  [Alt]+[LMB] diğerlerini açık tut  [Ctrl]+[LMB] dinle  [2xLMB] Piano Roll  [LMB] yukarı/aşağı sürükle sıralar  [RMB] kanal menüsü"
 "Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "Peak hold'lu tepe ölçer (sol/sağ)  [LMB] clip ışığını temizler"
+"Slice cancelled" = "Kesme iptal edildi"
+"Slicing at the line  [Shift] slanted  [Alt] no snap" = "Çizgide kesiliyor  [Shift] eğik  [Alt] yapışmasız"
+"[Esc] cancels" = "[Esc] iptal eder"
+"Escape cancels a slice in progress (LYNX)" = "Esc, devam eden kesmeyi iptal eder (LYNX)"
+"While the Slice tool is held down in the Playlist, Escape drops the cut and nothing changes. FL Studio cuts when you let go, whatever you press. Its only switch is here." = "Playlist'te Slice aracı basılıyken Esc kesmeyi bırakır ve hiçbir şey değişmez. FL Studio, neye basarsanız basın bıraktığınızda keser. Tek anahtarı buradadır."
+"The Slice tool shows its line before you click (LYNX)" = "Slice aracı çizgisini tıklamadan önce gösterir (LYNX)"
+"With the Slice tool, a faint line follows the mouse over the clips and shows where a click would cut, snapped to the grid as the cut will be. FL Studio shows its line only while the button is held. Its only switch is here." = "Slice aracıyla soluk bir çizgi klipler üzerinde fareyi izler ve bir tıklamanın nereden keseceğini, kesmenin yapışacağı gibi ızgaraya yapışmış olarak gösterir. FL Studio çizgisini yalnızca düğme basılıyken gösterir. Tek anahtarı buradadır."

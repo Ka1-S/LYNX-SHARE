@@ -13367,3 +13367,10 @@ countries: kr
 # --- Not in pt-BR.txt (yet)
 "[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] 에디터 열기/닫기  [Alt]+[LMB] 다른 에디터 유지  [Ctrl]+[LMB] 미리 듣기  [2xLMB] 피아노 롤  [LMB] 위/아래 드래그로 순서 변경  [RMB] 채널 메뉴"
 "Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "피크 홀드 기능이 있는 피크 미터(좌/우)  [LMB] 클립 표시등 지우기"
+"Slice cancelled" = "자르기 취소됨"
+"Slicing at the line  [Shift] slanted  [Alt] no snap" = "선 위치에서 자르기  [Shift] 기울임  [Alt] 스냅 없음"
+"[Esc] cancels" = "[Esc] 취소"
+"Escape cancels a slice in progress (LYNX)" = "Esc로 진행 중인 자르기 취소 (LYNX)"
+"While the Slice tool is held down in the Playlist, Escape drops the cut and nothing changes. FL Studio cuts when you let go, whatever you press. Its only switch is here." = "Playlist에서 Slice 도구를 누르고 있는 동안 Esc를 누르면 자르기가 취소되고 아무것도 바뀌지 않습니다. FL Studio는 무엇을 누르든 손을 떼면 자릅니다. 스위치는 여기에만 있습니다."
+"The Slice tool shows its line before you click (LYNX)" = "Slice 도구가 클릭 전에 선을 표시 (LYNX)"
+"With the Slice tool, a faint line follows the mouse over the clips and shows where a click would cut, snapped to the grid as the cut will be. FL Studio shows its line only while the button is held. Its only switch is here." = "Slice 도구를 쓰면 클립 위에서 희미한 선이 마우스를 따라가며 클릭하면 어디가 잘리는지, 실제 자르기처럼 그리드에 맞춰 보여 줍니다. FL Studio는 버튼을 누르고 있을 때만 선을 보여 줍니다. 스위치는 여기에만 있습니다."

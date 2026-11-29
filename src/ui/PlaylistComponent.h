@@ -323,6 +323,28 @@ public:
     // For snapshots: the tool in use and a time selection over [fromBar, toBar).
     void setToolForSnapshot (EditTool tool) { tools.setTool (tool); }
     EditTool currentTool() const noexcept { return tools.getTool(); }
+    // round 190st (#339, #340): the Slice tool's hover line and a press / drag / Escape of it, for the checks
+    void sliceHoverForSnapshot (juce::Point<int> p) { updateSliceHover (p, true); }
+    int sliceHoverXForSnapshot() const noexcept { return sliceHoverX; }
+    bool slicingForSnapshot() const noexcept { return drag == Drag::knife; }
+    void slicePressForSnapshot (juce::Point<int> at)
+    {
+        drag = Drag::knife;
+        knifeFrom = knifeTo = at;
+        knifeSlanted = false;
+        knifeSnaps = true;
+        sliceHoverX = -1;
+        repaint();
+    }
+    void sliceDragForSnapshot (juce::Point<int> to, bool shift) { knifeTo = to; knifeSlanted = shift; repaint(); }
+    void sliceReleaseForSnapshot (bool snapOn = true)
+    {
+        if (drag == Drag::knife)
+            cutWithKnife (knifeFrom, knifeTo, snapOn, knifeSlanted);
+        drag = Drag::none;
+        repaint();
+    }
+    bool sliceKeyForSnapshot (const juce::KeyPress& key) { return handleKey (key); }
     void setTimeSelectionForSnapshot (int fromBar, int toBar);
     // the selected clips (indices into the Playlist), for Tools › Consolidate playlist selection (round 168e)
     const std::vector<int>& getSelectedClips() const noexcept { return selection; }
@@ -877,7 +899,11 @@ private:
     int clipAt (int x, int y, bool& onRightEdge, bool& onLeftEdge) const;
     Clip makeBrushClip (int track, std::int64_t start) const; // what a click on empty space places
     Clip makeSourceClip (ClipKind kind, int index, int track, std::int64_t start) const; // a Picker entry's plain clip
-    void cutWithKnife (juce::Point<int> from, juce::Point<int> to, bool snapOn);
+    // FL's Slice (round 190st, live check raw/g-s*): a plain drag cuts every track from the press's to the pointer's at the
+    // pointer's x; `slanted` (Shift held, as FL) cuts each track where the line from the press point passes its middle
+    void cutWithKnife (juce::Point<int> from, juce::Point<int> to, bool snapOn, bool slanted = true);
+    // the rows a plain Slice drag cuts (the press's track to the pointer's), as y from / to (round 190st)
+    juce::Range<int> sliceRows (juce::Point<int> from, juce::Point<int> to) const;
     void zoomToTicks (double from, double to);
     void zoomIn (int anchorX);
     void zoomOut (int anchorX);
@@ -1257,6 +1283,15 @@ private:
     std::int64_t nextPaintTick = 0;
     Clip paintClip;
     juce::Point<int> knifeFrom, knifeTo;
+    // issue #340 (round 190st, LYNX extra sliceextras::hoverLine): the x where a click of the Slice tool would cut, while
+    // the tool hovers the arrangement (−1: none)
+    int sliceHoverX = -1;
+    bool knifeSlanted = false; // round 190st: Shift held during the Slice drag (FL's slanted line)
+    bool knifeSnaps = true;    // round 190st: Alt not held (the held line sits where the snapped cut lands)
+    void updateSliceHover (juce::Point<int> p, bool snapOn);
+    int sliceCutX (int x, bool snapOn) const; // the x a Slice click at `x` cuts at (cutWithKnife's rounding)
+    void paintSliceLine (juce::Graphics& g, int x, int toY, float alpha) const; // the hover line
+    void paintKnifeLine (juce::Graphics& g) const; // FL's held line (vertical, or slanted with Shift)
     std::size_t knownClipCount = 0;
     static inline std::vector<Clip> clipboard;
     static inline trackclips::Carried clipboardPatterns; // round 190ne: the track clips the clipboard's clips play

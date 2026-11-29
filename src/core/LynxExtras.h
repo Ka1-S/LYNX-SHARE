@@ -326,6 +326,14 @@ inline constexpr Item items[] = {
     { "playlist.headerRoom", TR_NOOP ("Playlist"), TR_NOOP ("Wide linked track headers show an I/O column (LYNX)"),
       TR_NOOP ("When the track header column is made wider, a linked track's volume fader stops at 150 px and the room shows the track's input, output and sends instead, as REAPER's track panel does. Off: the fader gets as long as the header. Also in Customize › Track header, with the choice of what the linked headers show."),
       "ui-options.txt:headerRoom" },
+    // #339 / #340 (round 190st): FL 2026 cuts on release whatever Escape does, and draws its blue line only while the
+    // Slice tool is held (live check 190sk)
+    { "playlist.sliceEscape", TR_NOOP ("Playlist"), TR_NOOP ("Escape cancels a slice in progress (LYNX)"),
+      TR_NOOP ("While the Slice tool is held down in the Playlist, Escape drops the cut and nothing changes. FL Studio cuts when you let go, whatever you press. Its only switch is here."),
+      "ui-options.txt:sliceEscape" },
+    { "playlist.sliceHoverLine", TR_NOOP ("Playlist"), TR_NOOP ("The Slice tool shows its line before you click (LYNX)"),
+      TR_NOOP ("With the Slice tool, a faint line follows the mouse over the clips and shows where a click would cut, snapped to the grid as the cut will be. FL Studio shows its line only while the button is held. Its only switch is here."),
+      "ui-options.txt:sliceHoverLine" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },
@@ -350,7 +358,8 @@ constexpr int sectionRank (std::string_view section) noexcept
 inline constexpr std::string_view visualIds[] = { "mixer.loudness",        "mixer.stripInserts",     "playlist.trackInserts", "playlist.sectionsLane",
                                                   "playlist.chordLane",    "playlist.shadeFadedAudio", "pianoRoll.chordHighlight", "simple.projectName",
                                                   "controlBar.liveScale",  "general.hoverValues",    "pianoRoll.songBarsRuler", "mixer.peakValues",
-                                                  "mixer.correlation",     "playlist.dimUnselectedTracks", "playlist.darkenMutedTracks", "toolbar.grouped" };
+                                                  "mixer.correlation",     "playlist.dimUnselectedTracks", "playlist.darkenMutedTracks", "toolbar.grouped",
+                                                  "playlist.sliceHoverLine" };
 
 constexpr bool isVisual (std::string_view id) noexcept
 {

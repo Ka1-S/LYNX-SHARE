@@ -41,6 +41,7 @@
 #include "core/SlotAltClick.h" // round 190sr (issue #320)
 #include "core/EditorGestures.h" // round 190sr (issue #273)
 #include "core/TrackHeaderLayout.h" // round 190ss (#300)
+#include "core/SliceExtras.h" // round 190st (#339, #340)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -216,6 +217,10 @@ bool readUiOption (const juce::String& key, bool on)
         markerjump::numberKeys = on;
     else if (key == "emptyDoubleClick")
         emptyworkspace::doubleClick = on;
+    else if (key == "sliceEscape") // round 190st (#339)
+        sliceextras::escapeCancels = on;
+    else if (key == "sliceHoverLine") // round 190st (#340)
+        sliceextras::hoverLine = on;
     else if (key == "alwaysPianoRoll")
         patternclipopen::enabled() = on;
     else if (key == "slotAltClickDeletes") // issue #320 (round 190sr, LYNX extra)
@@ -298,7 +303,8 @@ juce::String uiOptionsText()
            // (round 190ss, 0.1.33 block C)
            + "\npinnedActions=" + juce::String (toolbarextras::pinnedActions ? 1 : 0) + "\nkeyboardMiddleClick=" + juce::String (toolbarextras::keyboardMiddleClick ? 1 : 0)
            + "\nheaderRoom=" + juce::String (toolbarextras::headerRoom ? 1 : 0)
-           + "\ntrackHeader=" + juce::String (trackheader::current().toString());
+           + "\ntrackHeader=" + juce::String (trackheader::current().toString())
+           + "\nsliceEscape=" + juce::String (sliceextras::escapeCancels ? 1 : 0) + "\nsliceHoverLine=" + juce::String (sliceextras::hoverLine ? 1 : 0);
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -392,6 +398,10 @@ std::optional<bool> extraOn (std::string_view id)
         return markerjump::numberKeys;
     if (id == "general.emptyDoubleClick")
         return emptyworkspace::doubleClick;
+    if (id == "playlist.sliceEscape") // round 190st (#339)
+        return sliceextras::escapeCancels;
+    if (id == "playlist.sliceHoverLine") // round 190st (#340)
+        return sliceextras::hoverLine;
     if (id == "playlist.alwaysPianoRoll")
         return patternclipopen::enabled();
     if (id == "mixer.altClickDeletes") // round 190sr (issue #320)
@@ -495,6 +505,10 @@ bool setExtra (std::string_view id, bool on)
         markerjump::numberKeys = on;
     else if (id == "general.emptyDoubleClick") // round 190so (#305)
         emptyworkspace::doubleClick = on;
+    else if (id == "playlist.sliceEscape") // round 190st (#339)
+        sliceextras::escapeCancels = on;
+    else if (id == "playlist.sliceHoverLine") // round 190st (#340)
+        sliceextras::hoverLine = on;
     else if (id == "playlist.alwaysPianoRoll")
         patternclipopen::enabled() = on;
     else if (id == "mixer.altClickDeletes") // round 190sr (issue #320)
