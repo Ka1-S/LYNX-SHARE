@@ -884,9 +884,13 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             return;
         openPianoRoll();
     };
-    picker.onOpenPattern = [this] (bool altDown) {
-        auto pianoRoll = patternclipopen::enabled();
-        if (altDown || pianoRoll)
+    // FL 2026 (round 190so): a Picker pattern opens what "Edit patterns in" says, as a clip does; Alt changes nothing there.
+    // PR #344's extra: always the Piano roll (core/PlaylistViewOptions.h › patternclipopen)
+    picker.onOpenPattern = [this] (bool) {
+        const auto& song = engine.getSong();
+        const auto p = song.currentPattern;
+        const auto notes = p >= 0 && p < (int) song.patterns.size() && hasPianoRollNotes (song.patterns[(std::size_t) p]);
+        if (patternclipopen::opensPianoRoll (PlaylistComponent::editPatternsIn, notes, false))
             openPianoRoll();
         else
             showPanel (Panel::channelRack);

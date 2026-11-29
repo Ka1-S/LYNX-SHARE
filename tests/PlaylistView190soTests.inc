@@ -260,3 +260,26 @@ TEST (playlistview190so_extras_listed_and_defaults_match)
     CHECK (toolbarextras::resolve (toolbarextras::Secondary::smpte, false) == toolbarextras::Secondary::smpte);
     CHECK (toolbarextras::unitFromInt (99) == toolbarextras::Secondary::automatic);
 }
+
+TEST (playlistview190so_pr344_pattern_double_click_follows_edit_patterns_in_and_the_extra)
+{
+    using namespace lynx;
+    // FL 2026 (round 190so: the form's own hint and a live check): Automatic (0) = the Piano roll when the pattern has notes,
+    // else the Channel rack; 1 Channel rack; 2 Piano roll; Alt on a clip = the other one. The Picker passes no Alt.
+    const auto was = patternclipopen::enabled();
+    patternclipopen::enabled() = false;
+    CHECK (patternclipopen::opensPianoRoll (0, true, false));
+    CHECK (! patternclipopen::opensPianoRoll (0, false, false)); // an empty pattern: the Channel rack (FL's default)
+    CHECK (patternclipopen::opensPianoRoll (0, false, true));    // Alt: the other one
+    CHECK (! patternclipopen::opensPianoRoll (1, true, false));
+    CHECK (patternclipopen::opensPianoRoll (1, true, true));
+    CHECK (patternclipopen::opensPianoRoll (2, false, false));
+    CHECK (! patternclipopen::opensPianoRoll (2, false, true));
+    // PR #344's extra: every pattern in the Piano roll, Alt on a clip the Channel rack
+    patternclipopen::enabled() = true;
+    CHECK (patternclipopen::opensPianoRoll (0, false, false));
+    CHECK (patternclipopen::opensPianoRoll (1, true, false));
+    CHECK (! patternclipopen::opensPianoRoll (1, false, true));
+    patternclipopen::enabled() = was;
+    CHECK (! extras::defaultOn ("playlist.alwaysPianoRoll"));
+}
