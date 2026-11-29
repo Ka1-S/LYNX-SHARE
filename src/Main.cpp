@@ -2364,6 +2364,12 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--quickwins190srshot"))
+        {
+            setApplicationReturnValue (runQuickWins190srShot (args[args.indexOf ("--quickwins190srshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--smallbugs190srshot"))
         {
             setApplicationReturnValue (runSmallBugs190srShot (args[args.indexOf ("--smallbugs190srshot") + 1].unquoted()) ? 0 : 1);

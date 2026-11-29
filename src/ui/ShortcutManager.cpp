@@ -699,7 +699,8 @@ juce::String changeShortcutForCheck (juce::Component& panel, const std::string& 
     auto* p = dynamic_cast<ShortcutPanel*> (&panel);
     if (p == nullptr || ! p->changeKeysOf (id) || p->selectedIdForCheck() != id || ! p->catchingForCheck())
         return "not catching";
-    p->caughtForCheck (press);
+    if (press.isValid()) // (no key: left waiting, for the pictures)
+        p->caughtForCheck (press);
     return p->messageForCheck();
 }
 
