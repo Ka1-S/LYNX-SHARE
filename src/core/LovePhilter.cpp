@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cfenv>
 #include <cmath>
 #include <cstring>
 #ifdef LP_DEBUG
@@ -100,9 +101,15 @@ inline long double x87Sin (long double v) noexcept
     return r;
 }
 #else
+// other CPUs (round 190sm): the same rounding mode through <cfenv> (FL's engine truncates while a unit interpolates); the
+// precision stays the target's long double. x87Int below rounds by this mode too.
 struct X87Mode
 {
-    explicit X87Mode (bool) noexcept {}
+    int saved = FE_TONEAREST;
+    explicit X87Mode (bool truncate) noexcept : saved (std::fegetround()) { std::fesetround (truncate ? FE_TOWARDZERO : FE_TONEAREST); }
+    ~X87Mode() { std::fesetround (saved); }
+    X87Mode (const X87Mode&) = delete;
+    X87Mode& operator= (const X87Mode&) = delete;
 };
 inline long long x87Int (long double v) noexcept { return (long long) std::nearbyint (v); }
 inline long double x87Cos (long double v) noexcept { return dmath::cos (v); }

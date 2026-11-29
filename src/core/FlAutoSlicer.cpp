@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cfenv>
 #include <cmath>
 #include <complex>
 #include <cstring>
@@ -12,6 +13,17 @@
 #pragma clang fp contract(off)
 #elif defined(__GNUC__)
 #pragma GCC optimize ("fp-contract=off")
+#endif
+
+
+// round 190sm: other CPUs switch the rounding mode through <cfenv> (below): the compiler must not assume round-to-nearest
+// there (x86 keeps its code generation: its x87 control word is set by asm, as before)
+#if ! ((defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__)))
+#if defined(__clang__)
+#pragma STDC FENV_ACCESS ON
+#elif defined(__GNUC__)
+#pragma GCC optimize ("rounding-math")
+#endif
 #endif
 
 namespace lynx::flslice
@@ -105,6 +117,12 @@ struct X87Down
 #else
 struct X87Down
 {
+    // other CPUs (round 190sm): rounding toward −∞ through <cfenv> for the guard's scope, as the x87 control word does
+    int saved = FE_TONEAREST;
+    X87Down() noexcept : saved (std::fegetround()) { std::fesetround (FE_DOWNWARD); }
+    ~X87Down() { std::fesetround (saved); }
+    X87Down (const X87Down&) = delete;
+    X87Down& operator= (const X87Down&) = delete;
 };
 #endif
 

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cfenv>
 #include <cmath>
 #include <thread>
 #include <cstring>
@@ -471,7 +472,14 @@ struct Follower
     #define LYNX_GB_X87 1
 #endif
 
-#if LYNX_GB_X87
+#if ! LYNX_GB_X87 // (round 190sm: readerSetup switches the rounding mode through <cfenv> on other CPUs)
+#if defined(__clang__)
+#pragma STDC FENV_ACCESS ON
+#elif defined(__GNUC__)
+#pragma GCC optimize ("rounding-math")
+#endif
+#endif
+#if LYNX_GB_X87 || defined(__GNUC__) || defined(__clang__) // (round 190sm: noinline on other CPUs too)
 __attribute__ ((noinline))
 #endif
 void readerSetup (double fr, double c80, double cutoff, double cw, double cc, float* A, float* B, float* X) noexcept
@@ -484,17 +492,29 @@ void readerSetup (double fr, double c80, double cutoff, double cw, double cc, fl
     __asm__ volatile ("" : "+m"(fr), "+m"(c80), "+m"(cutoff), "+m"(cw), "+m"(cc));
     const ext pie = 0xC.90FDAA22168C234p-2L; // the x87 π rounded toward −∞
 #else
-    const ext pie = 3.14159265358979323846264338327950288L;
+    // other CPUs (round 190sm): the x87 steps round toward −∞ through <cfenv>; the sines below (SSE on x86) to nearest
+    const int lynxSavedMode = std::fegetround();
+    std::fesetround (FE_DOWNWARD);
+    // (barriers, as the x86 path's: the inputs are read again after each switch, so no float step moves across it)
+    __asm__ volatile ("" : "+m"(fr), "+m"(c80), "+m"(cutoff), "+m"(cw), "+m"(cc));
+    const ext pie = 0xC.90FDAA22168C234p-2L; // the x87 π rounded toward −∞ (as on x86)
 #endif
     const ext e0 = (ext) fr * (ext) (-c80) + (ext) 1.5707963267948966;
     const ext e1 = e0 + (ext) (-c80);
     const ext e2 = (ext) fr * (ext) cutoff;
     const ext e3 = e2 + (ext) cutoff;
     volatile double d0 = (double) e0, d1 = (double) e1, d2 = (double) e2, d3 = (double) e3;
+#if ! LYNX_GB_X87
+    std::fesetround (FE_TONEAREST);
+#endif
     // FL takes these four sines from IPP's 50-bit vector sine; LYNX uses the C library's, which agrees after the float
     // rounding below except at whole-sample positions, where IPP gives 1 − 2⁻⁵³ for the first one (EXEC)
-    const double s0 = d0 == 1.5707963267948963 ? 0.99999999999999989 : std::sin (d0);
-    const double s1 = std::sin (d1), s2 = std::sin (d2), s3 = std::sin (d3);
+    double s0 = d0 == 1.5707963267948963 ? 0.99999999999999989 : std::sin (d0);
+    double s1 = std::sin (d1), s2 = std::sin (d2), s3 = std::sin (d3);
+#if ! LYNX_GB_X87
+    std::fesetround (FE_DOWNWARD);
+    __asm__ volatile ("" : "+m"(fr), "+m"(cw), "+m"(cc), "+m"(s0), "+m"(s1), "+m"(s2), "+m"(s3));
+#endif
     const ext v = (ext) s0 * (ext) cw - (ext) s1;
     const ext v2 = v * (ext) cw - (ext) s0;
     const ext w = (ext) s2 * (ext) cc - (ext) s3;
@@ -508,6 +528,8 @@ void readerSetup (double fr, double c80, double cutoff, double cw, double cc, fl
     X[0] = (float) xm, X[1] = (float) x, X[2] = (float) (xm - pie), X[3] = (float) (x + pie);
 #if LYNX_GB_X87
     __asm__ volatile ("fldcw %0" : : "m"(saved) : "memory");
+#else
+    std::fesetround (lynxSavedMode);
 #endif
 }
 } // namespace

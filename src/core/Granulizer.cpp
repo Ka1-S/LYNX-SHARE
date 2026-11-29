@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cfenv>
 #include <cmath>
 #include <cstring>
 #include <memory>
@@ -21,6 +22,17 @@
 #pragma clang fp contract(off)
 #elif defined(__GNUC__)
 #pragma GCC optimize ("fp-contract=off")
+#endif
+
+
+// round 190sm: other CPUs switch the rounding mode through <cfenv> (below): the compiler must not assume round-to-nearest
+// there (x86 keeps its code generation: its x87 control word is set by asm, as before)
+#if ! ((defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__)))
+#if defined(__clang__)
+#pragma STDC FENV_ACCESS ON
+#elif defined(__GNUC__)
+#pragma GCC optimize ("rounding-math")
+#endif
 #endif
 
 namespace lynx
@@ -169,11 +181,22 @@ inline float x87Float (ld v) noexcept
     return r;
 }
 #else
-inline float x87Float (ld v) noexcept { return (float) v; }
+inline float x87Float (ld v) noexcept { return (float) v; } // (rounds by the current mode, as fstp does)
 struct X87Down
 {
+    // other CPUs (round 190sm): rounding toward −∞ through <cfenv> for the guard's scope, as the x87 control word does
+    int saved = FE_TONEAREST;
+    X87Down() noexcept : saved (std::fegetround()) { std::fesetround (FE_DOWNWARD); }
+    ~X87Down() { std::fesetround (saved); }
+    X87Down (const X87Down&) = delete;
+    X87Down& operator= (const X87Down&) = delete;
 };
+// (round 190sm: noinline here too, so the round-down scope stays the function's: the float kernel after it keeps nearest)
+#if defined(__GNUC__) || defined(__clang__)
+#define LYNX_NOINLINE __attribute__ ((noinline))
+#else
 #define LYNX_NOINLINE
+#endif
 #endif
 
 // the kernel's x87 set-up, part 1 (0x5f8c40): the window and sinc arguments
