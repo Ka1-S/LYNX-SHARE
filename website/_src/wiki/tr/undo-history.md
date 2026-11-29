@@ -1,5 +1,5 @@
 ---
-source: 2298a70fec
+source: 464d564d1a
 ---
 ![Geri alma geçmişi penceresi: Start'tan Add notes'a altı adım, geçerli adım olarak Mute: Kick](/assets/img/wiki/history.webp)
 
@@ -54,7 +54,7 @@ Var olan bir proje dosyasının üzerine her kaydedişinizde, yerine geçilen s�
 |---|---|
 | `Dosya › Son yedeğe dön...` | Sorduktan sonra açık projeyi en yeni yedeğiyle değiştirir. Proje dosyasının kendisi yalnızca kaydettiğinizde değişir |
 | `Dosya › Otomatik kayıt klasörünü aç` | Yedekleri dosya yöneticisinde gösterir |
-| `Dosya › Yeni sürüm kaydet` (`Ctrl+Alt+S`) | Geçerli dosyanın yanına `Song_2`, `Song_3` gibi kaydeder |
+| `Dosya › Yeni sürüm kaydet` (`Ctrl+Alt+S`; Pattern yerleşiminde `Ctrl+N`) | Geçerli dosyanın yanına `Song_2`, `Song_3` gibi kaydeder |
 
 `Seçenekler › Genel ayarlar...` içindeki `Yedek` bölümünde şu ayarlar bulunur:
 
@@ -65,12 +65,12 @@ Var olan bir proje dosyasının üzerine her kaydedişinizde, yerine geçilen s�
 | `Şarkı çalarken veya MIDI klavye çalınırken yedeklemeyi beklet` | Sizi bölmemesi için yedeği bekletir |
 | `Yedekler arası en uzun bekleme` | 5 ile 60 dakika arası. Siz çalarken bile bu süreden sonra bir yedek alınır |
 
-Son oturum beklenmedik şekilde sona erdiyse bir sonraki açılış, o oturumun kaydettiği en yeni yedeği açmayı önerir.
+Son oturum beklenmedik şekilde sona erdiyse bir sonraki açılış, o oturumun kaydettiği en yeni yedeği açmayı önerir. `Yedeği üçüncü taraf plugin'ler olmadan aç`, yedeği bu plugin'ler kapalı ve ayarları korunmuş olarak açar. Oturum biterken bir plugin'in penceresi açıksa varsayılan düğme budur.
 
 ## Bilmekte fayda var
 
 - Geçmiş projeyle birlikte kaydedilmez. Bir proje açmak ya da yenisini başlatmak geçmişi boşaltır.
-- Geçmiş dolunca en eski adımlar atılır.
+- Geçmiş dolunca veya adımları 1 GB'tan fazla bellek tutunca en eski adımlar atılır.
 - Canlı bir çevrimiçi oturumda geri al ve yinele yalnızca sizin düzenlemelerinizi geri getirir, başkalarınınkini asla.
 - `Yedek kopya kaydet` `Asla` iken bile bir dosyanın üzerine kaydederken alınan kopyalar yine tutulur.
 - Ayarlar klasörü Windows'ta `%APPDATA%\LYNX`, macOS'ta `~/Library/Application Support/LYNX` ve Linux'ta `~/.config/LYNX` yoludur.

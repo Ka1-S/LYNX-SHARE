@@ -1,15 +1,17 @@
 #pragma once
 
-// Settings › "LYNX extras" (round 190am, decision D7): the list of LYNX's own improvements that are landed but off by
-// default, so FL Studio's look and behaviour stay untouched until someone asks for them. The page shows each one with
-// a switch and one line of explanation.
+// Settings › "LYNX extras" (round 190am, decision D7): the list of LYNX's own improvements, each with a switch and one
+// line of explanation on the page. Until 0.1.31 every one was off by default; since round 190qk (the owner's policy of
+// 2026-11-23) the ones that only change the look are on, and core/ExtrasDefaults.h says which are on and how an existing
+// profile follows a default (the page's "FL-exact" and "Recommended" buttons use it too).
 //
 // This is only the list: every switch reads and writes the preference the feature already has (the same variable and
-// the same settings key as its menu item or Settings page), so there is no second place where the state lives. An
-// extra that is off by default and has its own switch elsewhere belongs here; add it when it lands.
+// the same settings key as its menu item or Settings page), so there is no second place where the state lives. Every
+// LYNX extra with its own switch elsewhere belongs here, on or off by default; add it when it lands.
 //
 // No JUCE: tested in tests/Extras190amTests.inc. The texts are English keys (TR_NOOP), translated by the page.
 
+#include <iterator>
 #include <string_view>
 
 #ifndef TR_NOOP
@@ -43,6 +45,14 @@ inline constexpr Item items[] = {
     { "mixer.followPlaylist", TR_NOOP ("Mixer"), TR_NOOP ("Mixer groups follow the Playlist (LYNX)"),
       TR_NOOP ("The mixer's groups mirror the Playlist's track groups after every change. Also in the Mixer menu."),
       "ui-options.txt:mixerFollowPlaylist" },
+    // round 190qh (D2-VF5, D2-MX3; listed in rollup 0.1.32 step 2, on by default: owner 2026-11-23, visual only): FL 2026
+    // shows a strip's peak in the hint bar only and has no correlation meter
+    { "mixer.peakValues", TR_NOOP ("Mixer"), TR_NOOP ("Peak values under meters (LYNX)"),
+      TR_NOOP ("Each Mixer strip shows its highest peak since a reset, in dBFS, in a box under its meter: a click resets it, Alt+click resets every one. The meters get a little shorter. FL Studio has no such box: switch this off for FL's look. Also in the Mixer menu › View."),
+      "ui-options.txt:mixerPeakValues" },
+    { "mixer.correlation", TR_NOOP ("Mixer"), TR_NOOP ("Correlation bars (LYNX)"),
+      TR_NOOP ("A thin bar under each Mixer strip's meter shows the stereo correlation of its output, from −1 to +1 (green to the right, red to the left), measured only while the bars show. FL Studio has no such bar: switch this off for FL's look. Also in the Mixer menu › View."),
+      "ui-options.txt:mixerCorrelation" },
     { "playlist.automationLanes", TR_NOOP ("Playlist"), TR_NOOP ("Automation lanes"),
       TR_NOOP ("Automation can sit in lanes under a Playlist track; automation clips keep working as before. Also in the Playlist menu."),
       "ui-options.txt:automationLanes" },
@@ -99,6 +109,11 @@ inline constexpr Item items[] = {
     { "general.hoverValues", TR_NOOP ("Editing"), TR_NOOP ("Show a control's value next to the mouse when hovering over it (LYNX)"),
       TR_NOOP ("The value of the knob or fader under the mouse shows beside the cursor, not only in the hint bar. Also on the General page."),
       "ui-options.txt:hoverValues" },
+    // issue #25 (the owner's choice, round 168k): FL plays a pattern clip stretched past its pattern once and is silent after;
+    // on by default since then (round 190qk: listed here, so Settings › LYNX extras' "FL-exact" turns it off too)
+    { "general.stretchedClipsLoop", TR_NOOP ("Editing"), TR_NOOP ("Stretched pattern clips loop their pattern (LYNX)"),
+      TR_NOOP ("A pattern clip made longer than its pattern plays the pattern again until the clip ends; FL Studio plays it once and is silent after it. On by default. Also on the General page."),
+      "ui-options.txt:stretchedClipsLoop" },
     // round 190lo: the polyphonic note editor's clips with edits get their notes' masks built on a background thread at open
     { "polyEdit.prepareOnOpen", TR_NOOP ("Editing"), TR_NOOP ("Prepare edited clips when a project opens (LYNX)"),
       TR_NOOP ("When a project opens, the audio clips whose notes were edited in Edit notes (polyphonic) are prepared in the background, so the editor opens ready to play a dragged note. Also in that editor's Options menu."),
@@ -115,6 +130,14 @@ inline constexpr Item items[] = {
     { "simple.projectName", TR_NOOP ("Simple workflow"), TR_NOOP ("Project name at the top (BandLab)"),
       TR_NOOP ("In the Simple layout the project's name shows centred at the top of the window, over the transport, as BandLab shows it. Also in the View menu of the Simple layout."),
       "ui-options.txt:simpleProjectName" },
+    // round 190pm (research190oe P23): a tablet or a touch screen (FL Studio Mobile and BandLab by finger, interpreted)
+    // round 190qu (Discord 11-24, sidthenugget): the drop strip is for an empty project; once there are tracks it goes
+    { "simple.dropStrip", TR_NOOP ("Simple workflow"), TR_NOOP ("Show the drop strip under the tracks when the project has tracks"),
+      TR_NOOP ("The Simple layout shows the \"Drop a loop, audio or MIDI file here\" strip with its + under the tracks only while the project is empty; on, it stays under the tracks. Files can be dropped under the tracks either way, and + Add track is in the title bar. Also in the Playlist menu of the Simple layout."),
+      "ui-options.txt:simpleDropStrip" },
+    { "simple.touchMode", TR_NOOP ("Simple workflow"), TR_NOOP ("Touch mode"),
+      TR_NOOP ("For a touch screen: in the Simple layout the controls are finger-sized, two fingers scroll the timeline and the editor and a pinch zooms them, and a long press on a knob opens a value pop-up with - and +. In every layout a long press opens the menu of what is under the finger. A mouse works as before. Suggested once when a finger is first used. Also in the View menu of the Simple layout."),
+      "ui-options.txt:touchMode" },
     { "record.lastLoopPassPlays", TR_NOOP ("Recording"), TR_NOOP ("After loop recording, only the last pass plays"),
       TR_NOOP ("The earlier passes stay under it, muted, to pick from. Also in the recording options menu."),
       "ui-options.txt:recordLastPassPlays" },
@@ -148,6 +171,18 @@ inline constexpr Item items[] = {
     { "playlist.shadeFadedAudio", TR_NOOP ("Playlist"), TR_NOOP ("Shade faded audio (LYNX)"),
       TR_NOOP ("The Pattern layout also darkens the part of an audio clip that a fade takes away, as the Clip-launch layout and Live do; FL Studio draws only the fade curve. Also in Playlist › View."),
       "ui-options.txt:shadeFadedAudio" },
+    // PR #267 (round 190qj, on by default: owner 2026-11-23): FL 2026 marks a selected track with a strip at its lane's start only
+    { "playlist.dimUnselectedTracks", TR_NOOP ("Playlist"), TR_NOOP ("Dim unselected tracks (LYNX)"),
+      TR_NOOP ("In the Pattern layout, while Playlist tracks are selected, the other tracks' rows step back under a light dark veil, so the selection is where the eye goes. FL Studio doesn't dim them: switch this off for FL's look. Also in Playlist › View."),
+      "ui-options.txt:dimUnselectedTracks" },
+    // PR #268 (round 190qm, on by default: owner 2026-11-23): FL 2026 greys a switched-off track's clips and header only
+    { "playlist.darkenMutedTracks", TR_NOOP ("Playlist"), TR_NOOP ("Darken switched-off tracks (LYNX)"),
+      TR_NOOP ("In the Pattern layout, a Playlist track switched off (its LED dark) also steps back as a whole row: its lane and clips go under a dark veil. FL Studio greys only the track's clips and header: switch this off for FL's look. Also in Playlist › View."),
+      "ui-options.txt:darkenMutedTracks" },
+    // round 190rs (G-01, queue item 92; on by default: text only, the owner's 2026-11-23 rule): FL's hint shows the name only
+    { "playlist.routingHints", TR_NOOP ("Playlist"), TR_NOOP ("Routing hints (LYNX)"),
+      TR_NOOP ("A Playlist track holds clips only: each clip plays through its channels' mixer inserts. Pointing at a track header that has no instrument or audio link says where its clips are heard, for example \"plays Kick → insert 1\". FL Studio shows only the track's name: switch this off for FL's hint. Its only switch is here."),
+      "ui-options.txt:routingHints" },
     // round 190oo (CS O-3): Live folds a track's automation lanes; LYNX's Clip-launch arrangement shows them open
     { "playlist.clipLanesFolded", TR_NOOP ("Playlist"), TR_NOOP ("Automation lanes start folded when a project opens (Clip-launch layout)"),
       TR_NOOP ("As in Live, a project opened or imported shows its tracks' automation lanes folded the first time the Clip-launch arrangement shows it; each track's lane arrow unfolds them. Also in the Playlist menu of the Clip-launch layout."),
@@ -176,8 +211,100 @@ inline constexpr Item items[] = {
     { "playlist.rangeEdits", TR_NOOP ("Playlist"), TR_NOOP ("Range edits on chosen tracks (Ctrl+Alt+drag)"),
       TR_NOOP ("Ctrl+Alt+drag in the Playlist draws a time range over only the tracks (or the one automation lane) it crosses: Delete, Cut, Copy, Paste, Duplicate, Split and Render to audio then act on just that part, clips and automation lanes, and a drag inside it moves it. The other tracks stay as they are. Also always on in the Clip-launch layout's Arrangement."),
       "ui-options.txt:rangeEdits" },
+    // round 190qo (issue #251): Live's Collect All and Save on every save; FL and Live save the project where it is
+    { "file.alwaysCollect", TR_NOOP ("Files"), TR_NOOP ("Always collect and save"),
+      TR_NOOP ("Every save first copies the files the project uses from outside its folder into its Samples/Imported folder and makes the project use the copies (File › Collect all and save), so the project's folder always opens complete, here or on another computer. It takes more disk space. Also in the File menu, under Collect all and save."),
+      "ui-options.txt:alwaysCollect" },
+    // round 190qo (issue #215): FL asks where to save every export
+    { "export.noDialog", TR_NOOP ("Files"), TR_NOOP ("Export to the File name's folder without asking"),
+      TR_NOOP ("The Export window's Export... writes straight to the name its File name field gives, wildcards and folders included, inside the folder you last exported to (or the project's folder), without the file dialog. A file that exists already is still confirmed. The line under File name shows the whole path. Also in the Export window's Wildcards menu."),
+      "ui-options.txt:exportNoDialog" },
+    // round 190qr (issue #276): REAPER's "Horizontal zoom center: edit cursor or play cursor"; FL zooms around the mouse
+    { "editing.zoomAtSongPosition", TR_NOOP ("Editing"), TR_NOOP ("Zoom around the song position"),
+      TR_NOOP ("The wheel and the zoom keys of the Playlist and the Piano roll keep the song position (the playhead) where it is on screen while it is in view, so an exact edit point stays under the eye. Off, as in FL Studio: the wheel zooms around the mouse pointer. Also in the Playlist ruler's right-click menu › Zoom."),
+      "ui-options.txt:zoomAtSongPosition" },
+    // round 190ro (EXTRAS-2.md D-2; FL 2026 checked live 11-26): round 190qe's zoom keys, which had no switch. FL zooms around
+    // the pointer and a second Shift+5 changes nothing, so the LYNX behaviour is an extra, off in the Pattern layout
+    { "editing.zoomKeysLynx", TR_NOOP ("Editing"), TR_NOOP ("Zoom keys: LYNX's anchor, and Shift+5 again goes back (LYNX)"),
+      TR_NOOP ("PgUp and PgDn zoom the Playlist and the Piano roll around the playhead while it plays on screen, else around the selected clips or notes, else around the view's centre, and the zoom-to-selection key (Shift+5) pressed again goes back to the view before. Off, as in FL Studio: the keys zoom around the mouse pointer (or keep the view's left edge when the pointer is elsewhere) and Shift+5 pressed again changes nothing. Always on in the Clip-launch and Simple layouts. Also in the Playlist ruler's right-click menu › Zoom."),
+      "ui-options.txt:zoomKeysLynx" },
+    // round 190qr (issue #274): FL draws the clip gain handle in the clip's middle, off screen when zoomed in on a long clip
+    { "playlist.gainHandleFollowsView", TR_NOOP ("Playlist"), TR_NOOP ("The clip gain handle stays in view"),
+      TR_NOOP ("An audio clip's gain handle (the half circle on its bottom edge) moves to the middle of the part of the clip that shows when the clip's own middle is scrolled out of view, so it can be reached at any zoom. Off, as in FL Studio: it stays in the clip's middle. Also in the gain handle's right-click menu."),
+      "ui-options.txt:gainHandleFollowsView" },
+    // round 190qr (issue #280): FL 2026 closes its render window and says nothing (the hint bar shows the result in LYNX)
+    { "export.doneSound", TR_NOOP ("Export"), TR_NOOP ("Play a sound when an export finishes"),
+      TR_NOOP ("A short chime plays when Export audio, stems or sections are written, so a long render can run while you do something else. FL Studio plays nothing. Also in File › Export."),
+      "ui-options.txt:exportDoneSound" },
+    { "export.doneWindow", TR_NOOP ("Export"), TR_NOOP ("Show a window when an export finishes"),
+      TR_NOOP ("A window names the file(s) written, with the peak level, and a button that shows them in their folder. Off, as in FL Studio: the hint bar says it for a few seconds. Also in File › Export."),
+      "ui-options.txt:exportDoneWindow" },
+    // round 190ld (DP-58, owner decision PL2; listed in rollup 0.1.32 step 2, off: it changes FL's wheel gesture): FL's
+    // Edison zooms with the wheel
+    { "audioEditor.wheelScrolls", TR_NOOP ("Audio editor"), TR_NOOP ("Wheel scrolls (LYNX)"),
+      TR_NOOP ("In the audio editor the mouse wheel scrolls and Ctrl+wheel zooms, as in LYNX's earlier versions. Off, as in FL Studio's Edison: the wheel zooms around the mouse and Shift+wheel scrolls. Also in the audio editor's View menu."),
+      "ui-options.txt:audioEditorWheelScrolls" },
+    // round 190qg (listed in rollup 0.1.32 step 2, off: it moves every toolbar button; round 190qk's EXTRAS.md § 5)
+    { "toolbar.grouped", TR_NOOP ("Toolbar"), TR_NOOP ("Grouped look (framed panels, steady spacing)"),
+      TR_NOOP ("The main toolbar draws each panel in a raised frame and keeps the panels in their places when the window is resized (the spare room goes into one gap). Off, as in FL Studio: sunk panels spread over the width. Pattern layout. Also in the toolbar's right-click menu."),
+      "ui-options.txt:toolbarGrouped" },
+    // round 190qw (queue item 67, Discord 11-23): 0.1.29's flatter look as a theme option; kept in the theme, not in ui-options
+    { "theme.softLook", TR_NOOP ("Appearance"), TR_NOOP ("Soft look (flat, muted colors, slimmer rows)"),
+      TR_NOOP ("Flat steps and buttons, muted track, pattern and channel colors, slimmer Channel rack rows and plugin header, close to how LYNX 0.1.29 looked. The FL-like look stays the default. Also in Options › Theme › Appearance."),
+      "theme.lynxtheme:look" },
+    // rollup 0.1.32 step 3 (the owner's step-2 decisions): issue #238's theme option (round 190qj, kept in the theme) and
+    // round 190qi's picker / Browser extras (LYNX-only lists; they had no switch), at their defaults: on
+    { "theme.tracksFromAccent", TR_NOOP ("Appearance"), TR_NOOP ("Tracks take a muted shade of the accent color"),
+      TR_NOOP ("Tracks, mixer tracks and channels without a color of their own take a muted shade of the accent. Off, or with LYNX's own red accent: FL's grey. The Tracks dot overrides it. Also in Options › Theme."),
+      "theme.lynxtheme:tracksFromAccent" },
+    { "plugins.recent", TR_NOOP ("Plugins"), TR_NOOP ("Recent plugins in the plugin lists"),
+      TR_NOOP ("The last 8 plugins you picked, at the top of the Quick-add palette, the Plugin picker, the empty mixer slot's menu and the Channel rack's + menu. FL Studio has no Recent list. Its only switch is here."),
+      "ui-options.txt:pluginRecent" },
+    { "plugins.oneRow", TR_NOOP ("Plugins"), TR_NOOP ("One row per plugin installed in several formats"),
+      TR_NOOP ("A plugin installed as VST3, CLAP and VST is one row: a new pick loads VST3, else CLAP, else VST, and a right-click picks another. Off, as in FL Studio: one row per build. Projects keep the format they hold. Its only switch is here."),
+      "ui-options.txt:pluginOneRow" },
+    { "browser.midiPreview", TR_NOOP ("Browser"), TR_NOOP ("MIDI files play when clicked in the Browser"),
+      TR_NOOP ("A .mid file clicked in the Browser (or Space / Play) plays its notes on the selected channel at the project's tempo, up to 30 s. Off, as in FL Studio: nothing plays. Its only switch is here."),
+      "ui-options.txt:browserMidiPreview" },
+    { "browser.tabCompletes", TR_NOOP ("Browser"), TR_NOOP ("Tab completes the Browser's search"),
+      TR_NOOP ("While you type in the Browser's search, the rest of a tag (#word) or a folder name shows greyed after the text, and Tab takes it. Off: nothing is completed. Its only switch is here."),
+      "ui-options.txt:browserTabCompletes" },
+    // issue #323 (round 190se; FL 2026 checked live 11-27): FL's double click on a sample only previews it; LYNX's new channel
+    // from it is an extra, off in the Pattern and Simple layouts, always on in Clip-launch (Live loads it into the track)
+    { "browser.doubleClickAdds", TR_NOOP ("Browser"), TR_NOOP ("Double-click a sample in the Browser to add it to a new channel (LYNX)"),
+      TR_NOOP ("A double click on an audio file in the Browser makes a new Sampler channel with it. Off, as in FL Studio: a double click only previews the sample, Enter loads it into the selected channel and the right-click menu's \"Open in a new channel\" adds it. Always on in the Clip-launch layout, as in Live. Its only switch is here."),
+      "ui-options.txt:browserDoubleClickAdds" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },
 };
+
+// Round 190qx (the owner's "make the options easy"): the page shows the extras grouped by area, in this order (the list
+// above is in the order the extras landed, so one area's items are spread over it). A section missing here goes last.
+inline constexpr std::string_view sectionOrder[] = { TR_NOOP ("Windows"),     TR_NOOP ("Appearance"),  TR_NOOP ("Toolbar"),     TR_NOOP ("Editing"),     TR_NOOP ("Transport"),
+                                                     TR_NOOP ("Playlist"),    TR_NOOP ("Piano Roll"),  TR_NOOP ("Mixer"),       TR_NOOP ("Audio editor"),
+                                                     TR_NOOP ("Recording"),   TR_NOOP ("Export"),      TR_NOOP ("Files"),       TR_NOOP ("Browser"),     TR_NOOP ("Plugins"),       TR_NOOP ("Device view"),
+                                                     TR_NOOP ("Clip-launch workflow"), TR_NOOP ("Simple workflow"), TR_NOOP ("Controllers") };
+
+constexpr int sectionRank (std::string_view section) noexcept
+{
+    for (int i = 0; i < (int) std::size (sectionOrder); ++i)
+        if (sectionOrder[i] == section)
+            return i;
+    return (int) std::size (sectionOrder);
+}
+
+// Round 190qx: the extras that only change what you see (the page draws a small picture of each beside its switch)
+inline constexpr std::string_view visualIds[] = { "mixer.loudness",        "mixer.stripInserts",     "playlist.trackInserts", "playlist.sectionsLane",
+                                                  "playlist.chordLane",    "playlist.shadeFadedAudio", "pianoRoll.chordHighlight", "simple.projectName",
+                                                  "controlBar.liveScale",  "general.hoverValues",    "pianoRoll.songBarsRuler", "mixer.peakValues",
+                                                  "mixer.correlation",     "playlist.dimUnselectedTracks", "playlist.darkenMutedTracks", "toolbar.grouped" };
+
+constexpr bool isVisual (std::string_view id) noexcept
+{
+    for (const auto v : visualIds)
+        if (v == id)
+            return true;
+    return false;
+}
 } // namespace lynx::extras

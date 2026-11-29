@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/LayoutStyle.h"
 #include "core/Song.h"
 
 namespace lynx
@@ -98,17 +99,28 @@ int gotoFirstEmptyPattern (Song& song);
 // and selects it. Returns the new index.
 int insertPattern (Song& song, int index, const std::string& name);
 
-// Creates one pattern per channel that has notes in pattern `index`, named "<pattern> - <channel>"
-// and coloured after the channel, inserted right after it. The original pattern is unchanged.
-// Returns how many patterns were created.
-int splitPatternByChannel (Song& song, int index);
+// FL's Patterns › "Split by channel" (round 190qu, checked live in FL 2026 [EXEC]: a pattern with Kick and HiHat steps placed
+// twice in the Playlist became "808 Kick" — the same pattern, its clips unchanged, with the Kick's notes only — and a new
+// "808 HiHat" pattern right after it, placed nowhere; shots in /mnt/e/lynx-work/discord1124_190qu/shots/ref/fl-split-*):
+// the pattern keeps the notes of its first channel (the lowest index) and is named after it; every other channel that has
+// notes gets a new pattern, named after the channel, inserted right after it in channel order (the Playlist clips of
+// later patterns follow). Each part keeps the pattern's length and colour; the pattern's events, markers and automation
+// clip steps stay with the first. Nothing is placed. `keepPatternName`: the parts are called "<pattern> - <channel>"
+// instead (LYNX's "Convert project to Track-only"). Returns how many patterns were created (0: fewer than two channels).
+int splitPatternByChannel (Song& song, int index, bool keepPatternName = false);
 
 // Default name for a new pattern: "Pattern N" with the lowest N not in use.
 std::string newPatternName (const Song& song);
 
-// Copies pattern `index` (notes, length, colour) right after it, named "<name> #2" (or the next free
-// number), and selects it. Playlist clips keep pointing at the same patterns. Returns the new index.
+// Copies pattern `index` (notes, length, colour) right after it, named as FL names it (core/CopyName.h: "foo" ->
+// "foo #2" -> "foo #3"; "Pattern 1" -> "Pattern 2", the later default names moving down one), and selects it. Playlist clips keep pointing at the same patterns. Returns the new index.
 int clonePattern (Song& song, int index);
+
+// FL's "Transpose..." (Patterns menu and the Picker's pattern menu: every picked pattern, all channels) and "Transpose
+// selected..." (Channel rack menu: the selected channels in the current pattern): steps and piano roll notes move by
+// `semitones`, each note stopping at the first / last key (FL 2026, round 190ri: 129 + 2 and 131 + 2 -> 131, FL's last key;
+// LYNX's keys end at 127). `channels` empty = every channel. Returns how many notes changed.
+int transposePatterns (Song& song, const std::vector<int>& patterns, const std::vector<int>& channels, int semitones);
 
 // Swaps pattern `index` with its neighbour above (delta < 0) or below; clips and the current pattern
 // follow. Returns false at the ends.
@@ -134,7 +146,7 @@ int mergeIdenticalPatterns (Song& song);
 
 // --- step sequencer (docs/WORKFLOW_FL.md P2: fill, Euclidean fill, rotate, graph lanes) --------------
 
-// Steps the pattern shows in the rack (its length in sixteenths, at least 16).
+// Steps the pattern shows in the rack (its length in sixteenths; an empty pattern: one bar of the time signature).
 int patternSteps (const Song& song, const Pattern& pattern) noexcept;
 
 // True when the channel's notes in the pattern cannot be shown as step buttons: a note starts off the step
@@ -260,15 +272,22 @@ int insertChannel (Song& song, int index, ChannelDef channel);
 // default one ("Insert N", Master's "Master"); a name the user gave the insert stays.
 int addChannelRouted (Song& song, ChannelDef channel, int insert = -1);
 
+// Round 190rs (owner decision D-3, live check in FL 2026 26.1.7: a 3x Osc added from the Channel rack's "+" reads "---"
+// and its window "3x Osc (Master)"; the FL manual says the same): where a channel added to the Channel rack plays. In the
+// Pattern layout (FL's) the Master; Ctrl+L or the route box's menu gives it a free insert. In the Clip-launch and Simple
+// layouts a free insert of its own, as a new Live or BandLab track has its own mixer channel.
+int newChannelInsert (Song& song, layoutstyle::Style style);
+
 // Removes several channels (any order). Returns how many were removed.
 int removeChannels (Song& song, std::vector<int> channels);
 
-// An insert nobody uses yet: no channel routes to it, it has no effects and no insert sends into it.
-bool isInsertFree (const Song& song, int track) noexcept;
+// An insert nobody uses yet: no channel routes to it, it has no effects and no insert sends into it, and nothing else
+// Song::insertInUse counts (a name of its own, an input, a Playlist track...; round 190rz, FL 2026).
+bool isInsertFree (const Song& song, int track);
 
 // Routes each channel to its own free insert (adding inserts at the end if needed, up to
 // maxMixerTracks), named and coloured after the channel. Returns the insert of each channel
-// (0 = could not get one).
+// (0 = could not get one). A channel that already is the only one on its insert keeps it (FL 2026, round 190rz).
 std::vector<int> sendChannelsToFreeInserts (Song& song, const std::vector<int>& channels);
 
 // --- Channel settings "Misc" tab (REA round 143b; FL's channel window: Levels, Polyphony, Time, Group, Arpeggiator) --

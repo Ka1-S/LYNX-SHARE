@@ -1,11 +1,11 @@
 ---
-source: de4ead4a7a
+source: 96c7b1f3ff
 ---
 Cette page parcourt une fois tout le chemin : un pattern de batterie, une mélodie, un arrangement, un mixage et un fichier exporté. Chaque partie renvoie à la page qui couvre sa fenêtre en détail. Si vous n'entendez rien à un moment ou un autre, voyez [Configuration audio](/wiki/audio-setup/).
 
 ## Faire un pattern de batterie
 
-1. Choisissez `Fichier › Nouveau à partir d'un modèle › Vide`. Le projet démarre avec cinq canaux, Kick, Clap, Hat, Snare et Synth, et aucun step.
+1. Choisissez `Fichier › Nouveau`, laissez `Par défaut` sélectionné dans la fenêtre `Nouveau projet` et cliquez sur `Créer`. Le projet démarre avec cinq canaux, Kick, Clap, Hat, Snare et Synth, et aucun step. (`Fichier › Nouveau à partir d'un modèle › Vide` est en revanche le projet vide de FL Studio : un seul canal Sampler et rien d'autre.)
 2. Appuyez sur `F6` si le [Channel Rack](/wiki/channel-rack/) n'est pas affiché.
 3. Cliquez sur quelques steps de la ligne Kick. Un glissé en dessine plusieurs, et un clic droit efface.
 4. Appuyez sur `Space`. Le transport est en mode Pattern : le pattern joue donc en boucle. Appuyez de nouveau sur `Space` pour arrêter.
@@ -34,10 +34,10 @@ Pour ajouter un son qui n'y est pas, cliquez sur la case `+ ajouter un canal` so
 
 ## Mixer et ajouter un effet
 
-1. Appuyez sur `F9` pour afficher le [Mixer](/wiki/mixer/). Les cinq canaux de départ passent déjà par les inserts 1 à 5, et un canal ajouté depuis le menu `+ ajouter un canal` prend un insert libre. Le numéro dans la case de routage du canal, dans le Channel Rack, indique lequel.
+1. Appuyez sur `F9` pour afficher le [Mixer](/wiki/mixer/). Une piste du Mixer s'appelle aussi un insert. Les cinq canaux de départ passent déjà par les inserts 1 à 5 (les pistes de la Playlist ne contiennent que des clips, donc la piste 1 de la Playlist n'est pas l'insert 1), et un canal ajouté depuis le menu `+ ajouter un canal` joue dans le Master (sa case de routage affiche `---`), comme dans FL Studio. Le numéro dans la case de routage du canal, dans le Channel Rack, indique lequel.
 2. Pour donner aux canaux des inserts libres bien à eux, sélectionnez-les dans le Channel Rack et appuyez sur `Ctrl+L`. Chaque insert prend le nom et la couleur du canal.
 3. Glissez le fader d'un insert pour régler son niveau.
-4. Cliquez sur un insert pour le sélectionner. Le panneau d'effets à droite affiche ses dix slots.
+4. Cliquez sur un insert pour le sélectionner. Le panneau d'effets à droite affiche ses slots d'effet (dix lignes, la liste défile).
 5. Cliquez sur un slot vide et choisissez un effet. Cliquez sur le nom du slot pour afficher ou masquer la fenêtre de l'effet. Le voyant du slot met l'effet en bypass.
 
 ## Exporter le morceau
@@ -60,7 +60,7 @@ Pour ajouter un son qui n'y est pas, cliquez sur la case `+ ajouter un canal` so
 | Playlist | `F5` | Affiche ou masque la Playlist |
 | Mode Pattern ou Song | `L` | Change ce que joue `Space` |
 | Mixer | `F9` | Affiche ou masque le Mixer |
-| Envoyer vers des inserts libres | `Ctrl+L` | Donne aux canaux sélectionnés leurs propres inserts du Mixer |
+| Router vers une piste de mixage libre | `Ctrl+L` | Donne aux canaux sélectionnés leurs propres inserts du Mixer |
 | Enregistrer | `Ctrl+S` | Enregistre le projet en `.lynx` |
 | Export | `Ctrl+R` | Ouvre la fenêtre d'export avec le dernier format utilisé |
 

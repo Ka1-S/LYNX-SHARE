@@ -161,12 +161,20 @@ std::uint32_t withAlpha (std::uint32_t c, double alpha)
 }
 } // namespace
 
+std::uint32_t accentTextFill (const Palette& p)
+{
+    if ((p.accent | 0xff000000u) == defaultAccent && (p.onAccent | 0xff000000u) == 0xffffffffu)
+        return defaultAccentTextFill;
+    return withContrast (p.accent, p.onAccent, accentTextContrastFloor);
+}
+
 ButtonLook buttonLook (const Palette& p, ButtonKind kind, bool on, double hoverIn, bool down, bool enabled)
 {
     const auto hover = enabled ? std::clamp (hoverIn, 0.0, 1.0) : 0.0;
     const auto flat = kind != ButtonKind::secondary;
-    // text drawn on the accent keeps 4.5:1 (LYNX red with white text is 4.2:1: a hair deeper red where text sits on it)
-    const auto accentFill = flat ? p.accent : withContrast (p.accent, p.onAccent, textContrastFloor);
+    // text drawn on the accent keeps its contrast (LYNX red with white text is 4.2:1: a hair deeper red where text sits on
+    // it, accentTextFill); hover lights only the edge, pressed is accentPressed (5.8:1)
+    const auto accentFill = flat ? p.accent : accentTextFill (p);
     ButtonLook look {};
 
     if (! enabled)
@@ -512,5 +520,23 @@ bool parseHex (const std::string& textIn, std::uint32_t& argb)
     }
     argb = 0xff000000u | value;
     return true;
+}
+std::uint32_t mutedAccent (std::uint32_t accent)
+{
+    // a Material-style muted shade (issue #238): the accent's hue, its saturation brought down (a greyish accent stays
+    // greyish) and the brightness of FL's grey, so white text and the clips on it read as on the grey
+    auto x = toHsv (accent);
+    x.s = std::min (0.35, x.s * 0.45);
+    x.v = toHsv (flTrackGrey).v + 0.03;
+    return fromHsv (x, 0xff000000u);
+}
+
+std::uint32_t defaultTrackColour (const Spec& spec)
+{
+    if (const auto dot = spec.dots[(std::size_t) Dot::tracks]; dot != 0)
+        return dot | 0xff000000u;
+    if (spec.tracksFromAccent && (spec.accent | 0xff000000u) != defaultAccent)
+        return mutedAccent (spec.accent);
+    return flTrackGrey;
 }
 } // namespace lynx::themes

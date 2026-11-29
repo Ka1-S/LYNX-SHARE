@@ -9,6 +9,9 @@
 // Modified chords (Ctrl/Alt), F-keys and the non-printable keys (Space, Enter, arrows, Delete...)
 // always work.
 
+#include "core/ModifierMap.h"
+
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -107,6 +110,27 @@ struct TypingKey
     std::vector<int> notes;
     bool taken = false;
 };
+
+// Issue #270 (round 190qo): more layouts after FL's. LYNX adds "+ Chords" (the number row plays the scale's triads, the
+// letters single notes) and "Chordmap" layouts for FL's seven-note scales that FL ships without them (Minor Melodic,
+// Minor Harmonic, Dorian...), made by the rule FL's own Major / Minor Natural chord files follow; and, as FL does, the
+// user's own .scr files (FL's "Typing to piano" folders and LYNX's), listed after them.
+namespace typingpiano
+{
+    enum class Source { fl, lynx, user };
+    Source layoutSource (int layout) noexcept;
+    std::string layoutFolder (int layout); // a user file's sub folder ("" at the top of its folder)
+    struct UserLayout
+    {
+        std::string name, folder, text; // the file's name without .scr, its sub folder, its contents
+    };
+    // Puts these files after the built-in layouts (replacing the ones set before). A file named as a built-in layout
+    // in the same place is left out; one that has no readable key too. Message thread.
+    void setUserLayouts (const std::vector<UserLayout>& files);
+    // FL's .scr text -> the keys, by layoutKeys' order (47 keys). False when no line sets a note or a LOCK.
+    bool parseScr (const std::string& text, std::array<TypingKey, 47>& keys);
+    std::string chordRuleCheck(); // "OK" when LYNX's rule gives FL's own chord layouts back (tests, --selftest)
+}
 TypingKey typingPianoKey (int key, int octave, int root, int layout);
 std::vector<int> typingPianoNotes (int key, int octave, int root, int layout); // typingPianoKey().notes
 
@@ -145,6 +169,11 @@ public:
     // Action triggered by `chord` with `focus` focused; "" for none. `typingPiano`: the piano is on.
     std::string find (const Chord& chord, Context focus, bool typingPiano) const;
 
+    // FL 2026 (live, round 190ri): while the typing keyboard is on, the letters play notes and Alt + a tool's letter picks
+    // the tool in the Playlist and the Piano roll (Alt+C Slice, Alt+D Delete, Alt+E Select, Alt+B Paint, Alt+Y, Alt+S), unless
+    // that Alt key has a job there (Piano roll: Alt+C colours the notes). Off, Alt + the letter does nothing. "" for none.
+    std::string findToolWithAlt (const Chord& chord, Context focus, bool typingPiano) const;
+
     // Like find(), but only an action the user gave `chord` himself (not one of its default keys). The main window
     // runs it before the panels' own keys, so a key you chose always does what you chose (issue #12: Metronome on
     // 'C' did nothing because the focused Playlist took 'C' for its Knife).
@@ -170,6 +199,18 @@ public:
     const std::vector<Chord>& chordsFor (const std::string& actionId) const;
     void setChords (const std::string& actionId, std::vector<Chord> chords); // [] = unbound
     void resetToDefaults();
+
+    // Round 190rs (owner decision D-4): FL 2026's File menu gives Ctrl+N to "Save new version"; LYNX gives it to New
+    // project. In the Pattern layout (FL's) the defaults follow FL: Save new version gets Ctrl+N (and keeps Ctrl+Alt+S) and
+    // New project takes flNewProjectChords() (FL's own key for it, none when FL has none); the Clip-launch and Simple
+    // layouts keep LYNX's. Switching moves only the actions still at their defaults: a key the user set himself stays, and
+    // Save new version doesn't take Ctrl+N while one of the user's own bindings uses it (keys.json keeps only overrides, so
+    // it reads the same either way).
+    void setFlFileKeys (bool on);
+    bool flFileKeys() const noexcept { return flFile; }
+    // The default chords of an action under the current layout's rule (the Shortcut manager's "Reset to default")
+    std::vector<Chord> defaultsFor (const std::string& actionId) const;
+    static std::vector<Chord> flNewProjectChords();
 
     // Overrides from a JSON object {"action.id": "Ctrl+L", "other.id": ["F4", "Shift+F4"], "x": ""}.
     // Unknown ids and unreadable chords are reported in `errors` and skipped. Returns false if the
@@ -199,7 +240,42 @@ public:
 
 private:
     std::vector<std::vector<Chord>> chords; // parallel to actions()
+    bool flFile = false;
+    bool ctrlNTakenByUser = false; // (set by setFlFileKeys: one of the user's own bindings uses Ctrl+N)
+    std::vector<char> userSet;     // parallel to actions(): set by setChords / loadJson (the user's own keys)
+    std::vector<Chord> defaultChords (std::size_t index) const;
 };
+
+// The F1 shortcut sheet's first three columns as data (issue #327, round 190sj). Every key it names is a key-map action:
+// the sheet shows the live map's keys (a remapped one too, and on macOS FL-for-Mac's ⌘ / ⌥), Manage shortcuts lists
+// them, and a test presses each one in its panel. The rows without actions are mouse gestures and places ("Click", "Drag
+// a panel title"); "Z..M  Q..P" is the typing keyboard's layout (its notes, chosen in the typing keyboard's menu).
+namespace sheet
+{
+    enum class Section { general, workspace, channelRackMixer, pianoRoll, playlist };
+    struct Row
+    {
+        Section section;
+        const char* gesture;              // a mouse gesture or a place, shown before the keys; "" for none
+        std::vector<std::string> actions; // the key-map actions of the row's keys (none: a mouse row)
+        const char* description;          // English (translated by the UI)
+        bool typingKeys = false;          // the typing keyboard's note keys
+    };
+    const std::vector<Row>& rows();
+    const char* sectionTitle (Section section); // English
+    // The panel a section's keys need (the key map's context); global for General
+    Context sectionContext (Section section);
+    // The actions a row shows with `map` (Pattern layout, FL's File keys: Ctrl+N is Save new version, so the New project /
+    // open row names that action while its key is still the default one).
+    std::vector<std::string> shownActions (const Row& row, const KeyMap& map);
+    // The row's description with `map` (English): "Save new version / open" in that case.
+    const char* description (const Row& row, const KeyMap& map);
+    // The row's keys with `map`: each shown action's first key; keys with the same modifiers joined ("Ctrl+A/C/X/V",
+    // "Alt+Up/Down", "Numpad +/-"), four or more in a row as a range ("1..0"), the groups apart with " / "; the gesture
+    // first ("Selector / Up/Down"; `gesture`: its translation, else the English one). An action without a key is left out.
+    // On macOS (`os`) with FL-for-Mac's key names.
+    std::string keysText (const Row& row, const KeyMap& map, modmap::Os os = modmap::hostOs(), const std::string* gesture = nullptr);
+}
 
 // F10 / F11 (MIDI settings / Project info), FL's rule (FLEngine 0x13545f0, round 167o): when the Settings window is
 // open on the asked page the key closes it; open on another page it switches to the asked one; closed, it opens.

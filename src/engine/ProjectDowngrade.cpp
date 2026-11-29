@@ -20,7 +20,9 @@
 #include "core/MixSuite.h"
 #include "core/Ogun.h"
 #include "core/SytrusEngine.h"
+#include "core/ThreeOsc.h"
 #include "core/NewtoneFx.h"
+#include "core/NoteRepeat.h"
 #include "core/PeakShapes.h"
 #include "core/RackRenderer.h"
 #include "core/TrackVersions.h"
@@ -1419,6 +1421,73 @@ void keyMarkersFor0130 (juce::var& root, Losses& lost)
                           juce::String (keyMarkers), false });
 }
 
+// Round 190pm (research190oe P19): a note's ratchets and Condition (note array [21 … 25]). 0.1.31 and 0.1.30 read up to
+// [20], FL's repeat (rollup 0.1.32 step 1: called from toRelease0131). Ratchets become their strikes as notes of their own (the same sound: even parts of the note, each at its
+// velocity bend; FL's repeat, when set, wins as in this release, so those notes just lose the extra fields); a Condition
+// can't be kept: the note plays on every pass there.
+void noteRepeatsFor0131 (juce::var& root, Losses& lost)
+{
+    int ratcheted = 0, conditioned = 0;
+    if (auto* patterns = arrayOf (root["patterns"]))
+        for (auto& p : *patterns)
+        {
+            auto* notes = arrayOf (p["notes"]);
+            if (notes == nullptr)
+                continue;
+            bool split = false;
+            juce::Array<juce::var> out;
+            for (auto& n : *notes)
+            {
+                auto* fields = arrayOf (n);
+                if (fields == nullptr || fields->size() <= 21)
+                {
+                    out.add (n);
+                    continue;
+                }
+                const auto ratchets = juce::jlimit (0, noterepeat::maxRatchets, (int) (*fields)[21]);
+                const auto bend = fields->size() > 22 ? (float) (double) (*fields)[22] : 0.0f;
+                const auto condition = fields->size() > 23 ? (int) (*fields)[23] : 0;
+                const auto cycle = fields->size() > 24 ? (int) (*fields)[24] : 0;
+                if (condition != 0 || cycle > 1)
+                    ++conditioned;
+                fields->removeRange (21, fields->size() - 21);
+                const auto start = (juce::int64) (*fields)[0], length = (juce::int64) (*fields)[1];
+                if (ratchets <= 1 || (int) (*fields)[20] != 0 || length < ratchets)
+                {
+                    out.add (n);
+                    continue;
+                }
+                ++ratcheted;
+                split = true;
+                Note shape; // (the strikes as the scheduler plays them: core/NoteRepeat.h)
+                shape.ratchets = ratchets;
+                shape.ratchetVelocity = bend;
+                const auto velocity = (float) (double) (*fields)[4];
+                noterepeat::forEachStrike (shape, start, length, [&] (std::int64_t at, std::int64_t strikeLength, int k) {
+                    juce::Array<juce::var> strike (*fields);
+                    strike.set (0, (juce::int64) at);
+                    strike.set (1, (juce::int64) strikeLength);
+                    const auto v = noterepeat::strikeVelocity (velocity, noterepeat::strikeGain (shape, k, ratchets));
+                    strike.set (4, v == velocity ? (*fields)[4] : juce::var (juce::roundToInt (v * 1000.0f) / 1000.0));
+                    out.add (strike);
+                });
+            }
+            if (split)
+            {
+                std::stable_sort (out.begin(), out.end(), [] (const juce::var& a, const juce::var& b) {
+                    return (juce::int64) a[0] < (juce::int64) b[0];
+                });
+                *notes = out;
+            }
+        }
+    if (ratcheted > 0)
+        lost.push_back ({ TR_NOOP ("{0} note(s) with ratchets become their strikes as notes of their own (the sound is the same)"),
+                          juce::String (ratcheted), false });
+    if (conditioned > 0)
+        lost.push_back ({ TR_NOOP ("{0} note(s) with a Condition (first pass, fill, cycle) play on every pass in this release"),
+                          juce::String (conditioned), true });
+}
+
 // Rollup 0.1.31 (round 190no): what the 0.1.31 rounds save that 0.1.30 cannot hold, each loss reported only when the
 // project has it. A copy for an older release runs this step first, so the later steps never see these. Round 190nc's
 // Macro Map writes ordinary macro mappings (targets 0.1.30 has): nothing to change for it.
@@ -1471,9 +1540,62 @@ void jsfxFor0130 (juce::var& root, Losses& lost)
                           listOf (where), true });
 }
 
+// PR #260 / round 190qf (0.1.32; FL 2026.2's 25 slots): an insert may show more than 10 effect slots ("slotRows") and
+// hold effects in slots 11 .. 25. 0.1.31 and older hold 10 per insert (they keep the first 10 effects and squeeze their
+// rows into the 10 places): the effects in the slots past 10 are left out (their automation is detached; the slots before
+// them keep their places) and "slotRows" goes. One line names them. Rollup 0.1.32 step 1: called from toRelease0131 (the
+// copy for 0.1.31; the older copies run that step first).
+void slotsFor0131 (juce::var& root, Losses& lost)
+{
+    constexpr int oldSlots = 10;
+    auto& o = *objectOf (root);
+    juce::StringArray where;
+    if (auto* mixer = arrayOf (root["mixer"]))
+        for (int t = 0; t < mixer->size(); ++t)
+        {
+            auto* track = objectOf ((*mixer)[t]);
+            if (track == nullptr)
+                continue;
+            drop (*track, "slotRows");
+            auto* fx = arrayOf (track->getProperty ("effects"));
+            if (fx == nullptr)
+                continue;
+            // the rows as LYNX places them (core/MixerOps.cpp effectRows): rising, an effect without a row follows the
+            // one before; never past the last slot
+            const auto n = fx->size();
+            std::vector<int> rows ((std::size_t) n);
+            int previous = -1;
+            for (int i = 0; i < n; ++i)
+            {
+                const auto wanted = objectOf ((*fx)[i]) != nullptr ? (int) (*fx)[i].getProperty ("row", -1) : -1;
+                previous = wanted > previous ? wanted : previous + 1;
+                rows[(std::size_t) i] = previous;
+            }
+            for (int i = n - 1; i >= 0; --i)
+                rows[(std::size_t) i] = std::min (rows[(std::size_t) i], i == n - 1 ? maxEffectSlots - 1 : rows[(std::size_t) i + 1] - 1);
+            int keep = n;
+            for (int i = 0; i < n; ++i)
+                if (rows[(std::size_t) i] >= oldSlots)
+                {
+                    keep = i;
+                    break;
+                }
+            for (int i = keep; i < n; ++i)
+            {
+                where.add (insertName (o.getProperty ("mixer"), t) + juce::String::fromUTF8 (" \u203a ") + juce::String (rows[(std::size_t) i] + 1));
+                detachTargets (root, t, i);
+            }
+            fx->removeRange (keep, n - keep);
+        }
+    if (! where.isEmpty())
+        lost.push_back ({ TR_NOOP ("This release holds 10 effect slots per insert: the effects in the slots past 10 are left out: {0}"), listOf (where), true });
+}
+
 void toRelease0130 (juce::var& root, Losses& lost)
 {
     auto& o = *objectOf (root);
+    // (rollup 0.1.32 step 1: PR #260's slots past 10 and round 190pm's ratchets / Conditions are the 0.1.31 step's now,
+    // toRelease0131 below, which every copy for 0.1.30 and older runs first)
 
     jsfxFor0130 (root, lost); // (round 190pj)
 
@@ -1549,11 +1671,12 @@ void toRelease0130 (juce::var& root, Losses& lost)
     }
 
     // round 190nh: the Kilohearts part-2 laws on Effector (hidden [12] codes 41 … 48; round 190oc: 49, the Nonlinear
-    // Filter; set only by the Kilohearts translator). 0.1.30 reads [12] in eighths (round 190nb's five laws, codes 8 … 40,
-    // which stay), so codes 41 … 43 would play its Shaper law on these values: [12 …] are cut and Effector plays the
-    // algorithm its visible Type names (the Nonlinear Filter: Filter)
+    // Filter; round 190py: 50 Flanger, 51 Dual Delay, 52 Ensemble; set only by the Kilohearts translator). 0.1.30 reads
+    // [12] in eighths (round 190nb's five laws, codes 8 … 40, which stay), so codes 41 … 43 would play its Shaper law on
+    // these values: [12 …] are cut and Effector plays the algorithm its visible Type names (the Nonlinear Filter: Filter;
+    // the Flanger: Flanger; the Dual Delay: Delay)
     {
-        juce::StringArray laws, nonlinear;
+        juce::StringArray laws, nonlinear, flangerDelay;
         forEachEffect (root, [&] (juce::DynamicObject& e, const juce::String& where) {
             auto* params = arrayOf (e.getProperty ("params"));
             if (params == nullptr || e.getProperty ("kind").toString() != "effector" || params->size() <= khsdsp::lawParam)
@@ -1561,7 +1684,8 @@ void toRelease0130 (juce::var& root, Losses& lost)
             const auto law = khsdsp::lawOf ((float) (double) (*params)[khsdsp::lawParam]);
             if (khsdsp::lawCode (law) < 41)
                 return;
-            addOnce (law == khsdsp::Law::nonlinearFilter ? nonlinear : laws, where);
+            addOnce (law == khsdsp::Law::nonlinearFilter ? nonlinear
+                     : law == khsdsp::Law::flanger || law == khsdsp::Law::dualDelay ? flangerDelay : laws, where);
             params->removeRange (khsdsp::lawParam, params->size() - khsdsp::lawParam);
         });
         if (! laws.isEmpty())
@@ -1570,6 +1694,9 @@ void toRelease0130 (juce::var& root, Losses& lost)
         if (! nonlinear.isEmpty())
             lost.push_back ({ TR_NOOP ("Effector's Kilohearts Nonlinear Filter law (the kHs Nonlinear Filter stand-in) plays Effector's own Filter: {0}"),
                               listOf (nonlinear), true });
+        if (! flangerDelay.isEmpty())
+            lost.push_back ({ TR_NOOP ("Effector's Kilohearts Flanger and Dual Delay laws (the kHs Flanger and kHs Dual Delay stand-ins) play Effector's own Flanger and Delay: {0}"),
+                              listOf (flangerDelay), true });
     }
 
     // round 190oc: Helix round 4 (a fourth state block after 0.1.30's, revision 4): unison on the granular and spectral
@@ -1770,7 +1897,15 @@ void toRelease0130 (juce::var& root, Losses& lost)
                 if (auto* po = objectOf (p))
                 {
                     if (auto* h = arrayOf (po->getProperty ("heldNotes")))
-                        held += h->size();
+                    {
+                        // (a slide note of no length, issue #272, is kept as one tick, which 0.1.30 plays as one: not counted)
+                        const auto* notes = arrayOf (po->getProperty ("notes"));
+                        for (const auto& at : *h)
+                        {
+                            const auto* note = notes != nullptr && juce::isPositiveAndBelow ((int) at, notes->size()) ? notes->getReference ((int) at).getArray() : nullptr;
+                            held += note == nullptr || note->size() < 9 || ! (bool) (*note)[8] ? 1 : 0;
+                        }
+                    }
                     drop (*po, "heldNotes");
                 }
         if (held > 0)
@@ -2239,9 +2374,203 @@ void toRelease0130 (juce::var& root, Losses& lost)
     // written at 2. Revision 3 changes only Harmor and Sytrus (both written at 2 above) and revision 2 only SimSynth and
     // Ogun / Autogun (written at 1 above), so the copy plays the same here and in newer LYNX, and a channel 0.1.30 later
     // turns into a Harmor or Sytrus cannot carry revision 3's laws back into a newer LYNX. 0.1.28 drops the key.
+    // (Round 190py's revision 4 is written at 3 by the 0.1.31 step, toRelease0131, which runs first.)
     forEachChannel (root, [&] (juce::DynamicObject& c, int) {
         if (c.hasProperty ("engineRev") && (int) c.getProperty ("engineRev") > 2)
             c.setProperty ("engineRev", 2);
+    });
+}
+
+// --- 0.1.32 → 0.1.31 ------------------------------------------------------------------------------------------------------
+// Rollup 0.1.32 step 1 (round 190qn): what the 0.1.32 rounds save that 0.1.31 cannot hold, each loss reported only when the
+// project has it. A copy for an older release runs this step first, so the later steps never see these.
+// - PR #260 / round 190qf: effects in the slots past 10 and "slotRows" (slotsFor0131);
+// - round 190pm: a note's ratchets and Condition (noteRepeatsFor0131);
+// - round 190py: the channel PITCH target and a desktop 3x Osc's live automation (lines), ChannelDef::engineRev 4 written at
+//   3 (revision 4 changes only that 3x Osc automation, so every channel plays the same in 0.1.31);
+// - round 190py-khs: Effector's hidden Kilohearts laws 50 Flanger, 51 Dual Delay, 52 Ensemble (0.1.31 reads codes 41 … 49
+//   only: a newer code plays Effector's visible Type there): [12 …] are cut with 0.1.30's lines for them;
+// - round 190qz-khs: Effector's hidden Kilohearts laws 53 Ring Mod (the plug-in's 2× path), 54 Formant Filter, 55 Delay,
+//   56 Clipper: a Ring Mod slot goes back to round 190nb's law 8 (its frequency re-encoded; the oversampling and the
+//   15 Hz high pass go), the other three are cut (Effector plays its visible Type: Vowel, Delay, Distort), one line.
+// - round 190qz: Peak / Envelope Controller links before the controller's first value (a line), EffectSlot::engineRev 3
+//   written at 2 (revision 3 changes only the Peak Controller's first value).
+// Not in projects, so nothing to change here: round 190px's caches (a stretched copy with identical channels has header
+// channels −2, which 0.1.31 refuses and stretches again; the stream cache's .R.same marker leaves no .R.pcm, which 0.1.31
+// takes for a missing cache and decodes again), 190qh's views (ui-options), Touch mode (ui-options), the new-track slot
+// count (ui-options), 190pz's recording sync.
+// Kept as it is, without a line (rollup 0.1.32 step 3): round 190qt's "flTrialSaved" (a project from an FL trial save;
+// 0.1.31 ignores the key, so only the trial mark of a later Export to FL Studio from 0.1.31 is lost, as with 0.1.31.1's
+// FlOrigin "trial"; a copy opened again here keeps it). Not in projects: round 190qx's settings index and tips (settings
+// folder, ui-options), round 190qw's Soft look (.lynxtheme "look", which 0.1.31 ignores), the extras' new ui-options keys,
+// round 190rc's and round 190rb's fixes, round 190rd's caches of the paint (in memory).
+void toRelease0131 (juce::var& root, Losses& lost)
+{
+    slotsFor0131 (root, lost); // (first, so the later steps see 10 slots at most)
+    noteRepeatsFor0131 (root, lost);
+
+    // round 190py: (a) FL's channel PITCH knob as an automation target (channelParam channelPitchParam) — 0.1.31 has no such
+    // target: the clip plays nothing there; (b) a desktop 3x Osc follows FL's automation of its parameters from
+    // ChannelDef::engineRev 4 on, 0.1.31 ignores it (written at 3 below). Lines; the data stays
+    {
+        juce::StringArray pitchClips, oscClips;
+        std::set<int> oscChannels;
+        forEachChannel (root, [&] (juce::DynamicObject& c, int i) {
+            if (c.getProperty ("instrument").toString() == "threeosc" && (int) c.getProperty ("engineRev") >= 4)
+                oscChannels.insert (i);
+        });
+        const auto pitch = [] (const juce::var& t) {
+            return t.isArray() && t.size() >= 4 && t[0].toString() == "channelParam" && (int) t[3] == channelPitchParam;
+        };
+        const auto osc = [&] (const juce::var& t) {
+            return t.isArray() && t.size() >= 4 && t[0].toString() == "channelParam" && oscChannels.count ((int) t[1]) != 0
+                   && threeosc::isFlTarget ((int) t[3]);
+        };
+        if (auto* automations = arrayOf (root["automations"]))
+            for (const auto& a : *automations)
+            {
+                if (pitch (a["target"]))
+                    addOnce (pitchClips, a["name"].toString());
+                if (osc (a["target"]))
+                    addOnce (oscClips, a["name"].toString());
+            }
+        if (auto* patterns = arrayOf (root["patterns"]))
+            for (const auto& p : *patterns)
+                if (auto* lanes = arrayOf (p["events"]))
+                    for (const auto& l : *lanes)
+                    {
+                        if (pitch (l["target"]))
+                            addOnce (pitchClips, p["name"].toString());
+                        if (osc (l["target"]))
+                            addOnce (oscClips, p["name"].toString());
+                    }
+        if (! pitchClips.isEmpty())
+            lost.push_back ({ TR_NOOP ("Automation of a channel's Pitch knob does nothing in this release: {0}"), listOf (pitchClips), true });
+        if (! oscClips.isEmpty())
+            lost.push_back ({ TR_NOOP ("Automation of 3x Osc's parameters does nothing in this release: {0}"), listOf (oscClips), true });
+    }
+
+    {
+        juce::StringArray ensemble, flangerDelay;
+        forEachEffect (root, [&] (juce::DynamicObject& e, const juce::String& where) {
+            auto* params = arrayOf (e.getProperty ("params"));
+            if (params == nullptr || e.getProperty ("kind").toString() != "effector" || params->size() <= khsdsp::lawParam)
+                return;
+            const auto law = khsdsp::lawOf ((float) (double) (*params)[khsdsp::lawParam]);
+            if (law != khsdsp::Law::flanger && law != khsdsp::Law::dualDelay && law != khsdsp::Law::ensemble2)
+                return;
+            addOnce (law == khsdsp::Law::ensemble2 ? ensemble : flangerDelay, where);
+            params->removeRange (khsdsp::lawParam, params->size() - khsdsp::lawParam);
+        });
+        if (! ensemble.isEmpty())
+            lost.push_back ({ TR_NOOP ("Effector's newer Kilohearts laws (the Comb Filter, Chorus, Trance Gate, Phaser, Distortion, Bitcrush, Frequency Shifter and Ensemble stand-ins) play Effector's own algorithm: {0}"),
+                              listOf (ensemble), true });
+        if (! flangerDelay.isEmpty())
+            lost.push_back ({ TR_NOOP ("Effector's Kilohearts Flanger and Dual Delay laws (the kHs Flanger and kHs Dual Delay stand-ins) play Effector's own Flanger and Delay: {0}"),
+                              listOf (flangerDelay), true });
+    }
+
+    // round 190qo (issue #271), ChannelDef::engineRev 5: (a) slide notes move the sounding notes' velocity and pan on the
+    // SoundFont, DX10, BeepMap, Granulizer, Fruit Kick, Wave Traveller, BooBass and Patcher channels (0.1.31: the pitch
+    // only); (b) the SoundFont plays FL's velocity curve (0.1.31: the SF2 curve, low velocities much quieter); (c) BooBass
+    // plays the note's velocity (0.1.31: every note at full level). One line each, naming the channels that have such notes
+    {
+        static const juce::StringArray sliding { "soundfont", "dx10", "beepmap", "granulizer", "fruitkick", "wavetraveller", "boobass", "patcher" };
+        std::map<int, std::pair<juce::String, juce::String>> rev5; // channel -> (kind, name)
+        forEachChannel (root, [&] (juce::DynamicObject& c, int i) {
+            const auto kind = c.getProperty ("instrument").toString();
+            if (sliding.contains (kind) && (int) c.getProperty ("engineRev") >= 5)
+                rev5[i] = { kind, c.getProperty ("name").toString() };
+        });
+        juce::StringArray slides, fonts, boobass;
+        if (! rev5.empty())
+            if (auto* patterns = arrayOf (root["patterns"]))
+                for (const auto& p : *patterns)
+                    if (auto* notes = arrayOf (p["notes"]))
+                        for (const auto& n : *notes)
+                            if (auto* f = arrayOf (n); f != nullptr && f->size() > 4)
+                                if (const auto it = rev5.find ((int) (*f)[2]); it != rev5.end())
+                                {
+                                    const auto velocity = (double) (*f)[4];
+                                    const auto otherVelocity = std::abs (velocity - 0.78125) > 0.001; // (FL's 100)
+                                    if (f->size() > 8 && (bool) (*f)[8])
+                                        addOnce (slides, it->second.second);
+                                    if (otherVelocity && it->second.first == "soundfont")
+                                        addOnce (fonts, it->second.second);
+                                    if (otherVelocity && it->second.first == "boobass")
+                                        addOnce (boobass, it->second.second);
+                                }
+        if (! slides.isEmpty())
+            lost.push_back ({ TR_NOOP ("Slide notes move only the pitch on these channels in this release, not the velocity and pan: {0}"), listOf (slides), true });
+        if (! fonts.isEmpty())
+            lost.push_back ({ TR_NOOP ("SoundFont channels play low velocities much quieter in this release (the older velocity curve): {0}"), listOf (fonts), true });
+        if (! boobass.isEmpty())
+            lost.push_back ({ TR_NOOP ("BooBass plays every note at full level in this release, whatever its velocity: {0}"), listOf (boobass), true });
+    }
+
+    // round 190qz: a Peak Controller (EffectSlot::engineRev 3) or an Envelope Controller (ChannelDef::engineRev 6) leaves its
+    // links' targets at their own values until it sends its first value, as FL's do; 0.1.31 sends 0 / the output's base from
+    // the start. A line naming the controllers that have links; the slots are written at revision 2 (the channels at 3
+    // below), so the copy plays the same in newer LYNX.
+    {
+        juce::StringArray controllers;
+        if (auto* automations = arrayOf (root["automations"]))
+            for (const auto& a : *automations)
+            {
+                const auto& src = a["source"];
+                if (! src.isArray() || src.size() < 4)
+                    continue;
+                const int track = src[0], slot = src[1], channel = src[3];
+                if (channel >= 0)
+                {
+                    const auto& c = root["channels"][channel];
+                    if (c.isObject() && c["instrument"].toString() == "controller" && (int) c["engineRev"] >= 6)
+                        addOnce (controllers, channelName (c, channel));
+                }
+                else if (track >= 0 && slot >= 0)
+                {
+                    const auto& e = root["mixer"][track]["effects"][slot];
+                    if (e.isObject() && e["kind"].toString() == "peakController" && (int) e["engineRev"] >= 3)
+                        addOnce (controllers, insertName (root["mixer"], track));
+                }
+            }
+        if (! controllers.isEmpty())
+            lost.push_back ({ TR_NOOP ("Peak and Envelope Controller links set their targets from the start in this release, before the controller has sent a value: {0}"),
+                              listOf (controllers), true });
+        forEachEffect (root, [] (juce::DynamicObject& e, const juce::String&) {
+            if ((int) e.getProperty ("engineRev") > 2)
+                e.setProperty ("engineRev", 2);
+        });
+    }
+
+    // round 190qz-khs: laws 53 … 56 (0.1.31 reads codes up to 49; 50 … 52 are cut above)
+    {
+        juce::StringArray khs;
+        forEachEffect (root, [&] (juce::DynamicObject& e, const juce::String& where) {
+            auto* params = arrayOf (e.getProperty ("params"));
+            if (params == nullptr || e.getProperty ("kind").toString() != "effector" || params->size() <= khsdsp::lawParam)
+                return;
+            const auto law = khsdsp::lawOf ((float) (double) (*params)[khsdsp::lawParam]);
+            if (law != khsdsp::Law::ringMod2 && law != khsdsp::Law::formant && law != khsdsp::Law::delay && law != khsdsp::Law::clipper)
+                return;
+            addOnce (khs, where);
+            if (law == khsdsp::Law::ringMod2 && params->size() > khsdsp::valueParam)
+            {
+                const double hz = std::clamp ((double) (*params)[khsdsp::valueParam], 0.0, 1.0) * 32768.0;
+                params->set (khsdsp::lawParam, (double) khsdsp::lawValue (khsdsp::Law::ringMod));
+                params->set (khsdsp::valueParam, (double) khsdsp::enc::ringHzValue (hz));
+                return;
+            }
+            params->removeRange (khsdsp::lawParam, params->size() - khsdsp::lawParam);
+        });
+        if (! khs.isEmpty())
+            lost.push_back ({ TR_NOOP ("Effector's newer Kilohearts laws (the kHs Ring Mod's oversampled path; the kHs Formant Filter, kHs Delay and kHs Clipper stand-ins) play the earlier Ring Mod law and Effector's own Vowel, Delay and Distort: {0}"),
+                              listOf (khs), true });
+    }
+
+    forEachChannel (root, [&] (juce::DynamicObject& c, int) {
+        if (c.hasProperty ("engineRev") && (int) c.getProperty ("engineRev") > 3)
+            c.setProperty ("engineRev", 3);
     });
 }
 
@@ -2251,7 +2580,7 @@ struct Step
     void (*apply) (juce::var&, Losses&);
 };
 // newest first: a copy for release R runs every step down to R's
-constexpr Step steps[] = { { "0.1.30", toRelease0130 }, { "0.1.28", toRelease0128 }, { "0.1.27", toRelease0127 } };
+constexpr Step steps[] = { { "0.1.31", toRelease0131 }, { "0.1.30", toRelease0130 }, { "0.1.28", toRelease0128 }, { "0.1.27", toRelease0127 } };
 } // namespace
 
 juce::StringArray releases()

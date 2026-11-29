@@ -1,5 +1,5 @@
 ---
-source: ca313fc42b
+source: 4ad450a61a
 ---
 LYNX SHARE juga bisa berjalan tanpa membuka jendelanya. Satu opsi merender proyek menjadi audio, opsi lain mengonversinya ke proyek FL Studio atau set Ableton Live, dan beberapa lagi ada untuk pengujian. Pemeriksaan milik proyek ini sendiri memakai opsi yang sama.
 
@@ -40,6 +40,7 @@ Membuka proyek `.lynx` tanpa memuat plugin pihak ketiganya, seperti yang dilakuk
 | `--export-flm <project> <out.flm>` | Menulis proyek FL Studio Mobile dan menyalin sample ke folder `<name> Samples` di sebelahnya |
 | `--export-als <project> <folder>` | Menulis set Ableton Live ke `<folder>/<name> Project/<name>.als`, untuk Live 12 |
 | `--export-als ... --live11` | Menulis set untuk Live 11 |
+| `--export-dawproject <project> <out.dawproject>` | Menulis file DAWproject, seperti yang dilakukan `File › Ekspor › DAWproject (.dawproject)...` |
 | `--export-bundle <project> <folder>` | Menulis paket dari `File › Ekspor › Untuk aplikasi lain...` ke dalam folder |
 | `--export-bundle ... --zip` | Meng-zip folder. Folder diganti dengan `<folder>.zip` |
 | `--export-bundle ... --no-mixdown` | Tidak menyertakan mixdown di paket |
@@ -48,7 +49,7 @@ Membuka proyek `.lynx` tanpa memuat plugin pihak ketiganya, seperti yang dilakuk
 | `--lang <id>` | Memakai bahasa antarmuka lain untuk satu kali jalan, misalnya `--lang pt-BR` |
 | `--menu-entry on` atau `nonaktif` | Khusus AppImage Linux: menambahkan LYNX SHARE ke menu aplikasi, atau menghapusnya |
 
-`--export`, `--stems`, dan `--export-flp` menerima `.lynx`, `.flp`, atau `.als` sebagai proyek. `--export-als` juga menerima `.flm`. `--export-bundle` menerima `.lynx`, `.flp`, atau `.als`.
+`--export-flp`, `--export-flm`, dan `--export-dawproject` menerima semua proyek yang dibuka `File › Buka...`: `.lynx`, `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, dan modul tracker (`.mod`, `.xm`, `.s3m`, `.it`). `--export-als` menerima yang sama kecuali `.dawproject`. `--export` menerima `.lynx`, `.flp`, `.als`, atau modul tracker, dan `--stems` serta `--export-bundle` menerima `.lynx`, `.flp`, atau `.als`.
 
 Contoh:
 
@@ -89,7 +90,7 @@ LYNX --devicetest PipeWire "System default" out.txt
 
 ## Perlu diketahui
 
-- Hasilnya masuk ke file, bukan ke terminal. `--export` menulis `<out>.txt`, `--export-flp` menulis `<out.flp>.txt`, `--export-als` menulis `export-als.txt` di folder itu, `--export-bundle` menulis `export-bundle.txt` di folder itu, dan `--stems` menulis `<base.wav>.txt`.
+- Hasilnya masuk ke file, bukan ke terminal. `--export` menulis `<out>.txt`, `--export-flp` menulis `<out.flp>.txt`, `--export-als` menulis `export-als.txt` di folder itu, `--export-bundle` menulis `export-bundle.txt` di folder itu, `--export-dawproject` menulis `<out.dawproject>.txt`, dan `--stems` menulis `<base.wav>.txt`.
 - Program membaca standard input. Dalam loop shell, tambahkan `< /dev/null` pada setiap pemanggilan.
 - `--snapshot` menggambar pada 1280x720 kecuali variabel lingkungan `LYNX_SNAPSHOT_SIZE` menyatakan lain, misalnya `1920x1080`.
 - `--lang` menerima id bahasa yang tercantum di `Opsi › Pengaturan umum...`, seperti `en`, `pt-BR`, `de`, `es`, `fr`, atau `ja`. Id yang tidak dikenal diabaikan.

@@ -7,6 +7,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <csignal>
 #include <cstdlib>
 #include <cerrno>
 #include <cstring>
@@ -534,6 +535,21 @@ std::vector<std::pair<std::string, std::string>> sessionInfo; // "info.<key>=val
 std::vector<std::string> sessionPlugins;                       // "plugin=" lines: third-party plugins loaded
 constexpr std::size_t maxSteps = 60; // (round 159: the crash report sends the last 60; was 10)
 
+// Round 190rf (ThreadSanitizer): std::localtime's result is one buffer for the process; the hang watch's thread and the
+// message thread both stamp lines (Windows' is per thread)
+const std::tm* localTime (std::time_t now, std::tm& parts) noexcept
+{
+#if defined(_WIN32)
+    if (const auto* t = std::localtime (&now))
+        parts = *t;
+    else
+        return nullptr;
+    return &parts;
+#else
+    return localtime_r (&now, &parts);
+#endif
+}
+
 std::FILE* openUtf8 (const std::string& path, const char* mode)
 {
 #if defined(_WIN32)
@@ -594,7 +610,7 @@ void note (const std::string& step) noexcept
             return;
         char stamp[32] = {};
         const auto now = std::time (nullptr);
-        if (const auto* t = std::localtime (&now))
+        if (std::tm parts {}; const auto* t = localTime (now, parts))
             std::strftime (stamp, sizeof (stamp), "%H:%M:%S ", t);
         std::string line = stamp + step;
         for (auto& c : line)
@@ -1561,7 +1577,11 @@ struct HangWatch
 };
 HangWatch& hangWatch()
 {
-    static HangWatch w;
+    // round 190rf (crash reports 0.1.29 / 0.1.30 / 0.1.31, Linux: abort at exit): kept for the process' life, never
+    // destroyed. A process that ends through exit() without LYNX's own shutdown (Xlib's after the X server went away,
+    // any exit() call) ran the static's destructor while its thread still ran: ~std::thread of a joinable thread is
+    // std::terminate. Only stopHangWatch() ends the thread.
+    static HangWatch& w = *new HangWatch;
     return w;
 }
 
@@ -1585,6 +1605,7 @@ void* sampledFrames[64];
 std::uintptr_t sampledStackTop = 0; // the sampled (UI) thread's stack end, from startHangWatch (0: unknown)
 void onSampleSignal (int, siginfo_t*, void* context)
 {
+    const auto kept = errno; // (round 190rf: as below)
     auto n = backtrace (sampledFrames, 64);
     if (n < 5 && context != nullptr) // (fewer than 3 frames beyond the handler and the trampoline)
     {
@@ -1612,11 +1633,14 @@ void onSampleSignal (int, siginfo_t*, void* context)
         }
     }
     sampledCount.store (n, std::memory_order_release);
+    errno = kept;
 }
 #else
 void onSampleSignal (int)
 {
+    const auto kept = errno; // (round 190rf, ThreadSanitizer: the interrupted code may be about to read its own errno)
     sampledCount.store (backtrace (sampledFrames, 64), std::memory_order_release);
+    errno = kept;
 }
 #endif
 
@@ -1656,7 +1680,7 @@ std::string timeStamp (const char* format)
 {
     char stamp[40] = {};
     const auto now = std::time (nullptr);
-    if (const auto* t = std::localtime (&now))
+    if (std::tm parts {}; const auto* t = localTime (now, parts))
         std::strftime (stamp, sizeof (stamp), format, t);
     return stamp;
 }
@@ -1745,6 +1769,12 @@ std::string endSignalStep (int sig)
 
 void hardenSignals() noexcept
 {
+#if defined(_WIN32)
+    // round 190rp: abort() ended the process with exit code 3 and nothing written; now it raises an exception the crash
+    // handler (the top-level filter) gets, with this thread's stack
+    ::signal (SIGABRT, [] (int) { RaiseException (abortExceptionCode, EXCEPTION_NONCONTINUABLE, 0, nullptr); });
+    _set_abort_behavior (0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
 #if ! defined(_WIN32)
     try
     {
@@ -1850,6 +1880,38 @@ void heartbeat() noexcept
 {
     hangWatch().lastBeat.store (nowMs());
 }
+
+#if defined(__linux__) || defined(__FreeBSD__)
+namespace
+{
+void (*displayLostHook)() = nullptr;
+
+int onDisplayIoError (void*)
+{
+    static std::atomic<bool> once { false };
+    if (! once.exchange (true))
+    {
+        note ("the display connection was lost (the X server went away): LYNX ends");
+        if (displayLostHook != nullptr)
+            displayLostHook();
+    }
+    exitNow (1);
+}
+} // namespace
+
+void watchDisplayConnection (void (*lost)()) noexcept
+{
+    using Handler = int (*) (void*);
+    using SetHandler = Handler (*) (Handler);
+    displayLostHook = lost;
+    // (libX11 as JUCE loaded it: nothing happens in a process that never opened a display)
+    if (auto* xlib = dlopen ("libX11.so.6", RTLD_LAZY | RTLD_LOCAL | RTLD_NOLOAD))
+        if (auto set = (SetHandler) dlsym (xlib, "XSetIOErrorHandler"))
+            set (onDisplayIoError);
+}
+#else
+void watchDisplayConnection (void (*)()) noexcept {}
+#endif
 
 void stopHangWatch() noexcept
 {
@@ -2818,6 +2880,40 @@ void armCrashWatchdog (void* exceptionPointers) noexcept
 #endif
 }
 
+const char* abortMessage() noexcept
+{
+#if defined(__GLIBC__)
+    // glibc keeps the text of its fatal message for core files (struct abort_msg_s { unsigned int size; char msg[]; })
+    struct AbortMessage
+    {
+        unsigned int size;
+        char msg[1];
+    };
+    static void* const symbol = dlsym (RTLD_DEFAULT, "__abort_msg");
+    if (symbol == nullptr)
+        return "";
+    const auto* m = *static_cast<AbortMessage* const*> (symbol);
+    return m != nullptr ? m->msg : "";
+#else
+    return "";
+#endif
+}
+
+namespace
+{
+// the allocator's own words in glibc's abort message (malloc.c's malloc_printerr texts)
+bool allocatorMessage (const char* m) noexcept
+{
+    if (m == nullptr || m[0] == 0)
+        return false;
+    for (const char* word : { "malloc", "free(", "free ", "realloc", "memalign", "corrupted", "chunk", "tcache", "unsorted", "top size", "invalid pointer",
+                              "invalid size", "double free", "arena" })
+        if (std::strstr (m, word) != nullptr)
+            return true;
+    return false;
+}
+} // namespace
+
 bool heapCorruptionCrash (void* exceptionPointers) noexcept
 {
 #if defined(_WIN32)
@@ -2826,9 +2922,15 @@ bool heapCorruptionCrash (void* exceptionPointers) noexcept
 #elif defined(LYNX_EXECINFO)
     if ((int) reinterpret_cast<std::intptr_t> (exceptionPointers) != SIGABRT)
         return false;
+   #if defined(__APPLE__)
     void* frames[64];
     const auto n = backtrace (frames, 64);
     return libraryAbort (frames, n);
+   #else
+    // round 190rp: only the allocator's own abort; glibc's other fatal aborts ("exception not rethrown" after a thread was
+    // killed) and every abort without a message get the emergency save (until then they all skipped it)
+    return allocatorMessage (abortMessage());
+   #endif
 #else
     (void) exceptionPointers;
     return false;
@@ -2878,7 +2980,15 @@ void writeHeapCrashFile (void* exceptionPointers) noexcept
     h = putNumber (h, (unsigned long long) reinterpret_cast<std::uintptr_t> (exceptionPointers));
     *h = 0;
     writeAll (fd, head);
-    writeAll (fd, ", abort). The emergency save was skipped: the heap is broken.\n--- frames\n");
+    writeAll (fd, ", abort). The emergency save was skipped: the heap is broken.\n");
+    if (const char* m = abortMessage(); m != nullptr && m[0] != 0)
+    {
+        writeAll (fd, "C library: ");
+        writeAll (fd, m);
+        if (m[std::strlen (m) - 1] != '\n')
+            writeAll (fd, "\n");
+    }
+    writeAll (fd, "--- frames\n");
  #if defined(LYNX_EXECINFO)
     void* frames[64];
     const auto n = backtrace (frames, 64);
@@ -2915,6 +3025,39 @@ void heapCorruptionForTest() noexcept
     RaiseException (0xC0000374u, EXCEPTION_NONCONTINUABLE, 0, nullptr); // (Windows: the code its heap raises)
 #endif
     std::abort(); // (not reached when the C library noticed)
+}
+
+void abortForTest (int kind) noexcept
+{
+#if defined(__GLIBC__)
+    if (kind == 2)
+    {
+        // a thread blocked in a cancellation point, cancelled; its catch-all swallows the forced unwind: glibc aborts
+        pthread_t t {};
+        pthread_create (&t, nullptr, [] (void*) -> void* {
+            try
+            {
+                for (;;)
+                    ::pause();
+            }
+            catch (...) // NOLINT (on purpose: what JUCE's threadEntryPoint does)
+            {
+            }
+            return nullptr;
+        }, nullptr);
+        ::usleep (100000);
+        pthread_cancel (t);
+        pthread_join (t, nullptr);
+    }
+#endif
+    if (kind == 1)
+    {
+        struct Unhandled
+        {
+        };
+        [] () noexcept (false) { throw Unhandled {}; }(); // (the process has no handler for it: std::terminate)
+    }
+    std::abort();
 }
 
 void setHangInCrashHandlerForTest() noexcept { hangForTest = true; }

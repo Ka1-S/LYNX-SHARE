@@ -1,4 +1,5 @@
 #include "ui/AudioEditor.h"
+#include "engine/SafeWrite.h"
 
 #include "core/TransientNav.h" // round 190on (P8)
 #include "ui/AudioEditorTools.h"
@@ -17,6 +18,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include "core/ClipEnvelope.h"
+#include "core/CopyName.h"
 #include "core/AudioCapture.h"
 #include "core/AudioEditTools.h"
 #include "core/AutoWarp.h"
@@ -51,6 +53,7 @@
 #include "ui/Icons.h"
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
+#include "core/KeyMap.h"
 #include "ui/NativeChild.h"
 #include "ui/WindowOwner.h"
 
@@ -70,11 +73,7 @@ bool& clickFreeEditing()
 
 // round 190ld (DP-58, owner decision PL2): FL Edison's wheel (zoom; Shift+wheel scrolls) by default; View › "Wheel
 // scrolls (LYNX)" switches every audio editor of the session to LYNX's earlier mapping (wheel scrolls, Ctrl+wheel zooms)
-bool& wheelScrollsLynx()
-{
-    static bool on = false;
-    return on;
-}
+bool& wheelScrollsLynx() { return audioEditorWheelScrollsLynx(); }
 
 // one clipboard for every editor window (copy in one, paste in another); Tools › Clipboard saves it (round 181b)
 ae::Audio& clipboard()
@@ -2179,7 +2178,11 @@ public:
         const auto ctrl = k.getModifiers().isCtrlDown() || k.getModifiers().isCommandDown();
         const auto shift = k.getModifiers().isShiftDown();
         const auto c = juce::CharacterFunctions::toLowerCase (k.getTextCharacter());
-        const auto code = k.getKeyCode();
+        // round 190rz: X11 hands JUCE a Ctrl+letter as the lower-case key ('z') with a control character as its text
+        // (0x1A), so on Linux none of the Ctrl+letter keys below matched: Ctrl+Z went on to the main window and undid the
+        // PROJECT's last step (it removed the channel being edited), Ctrl+A / C / X / V / S did the main window's. The
+        // letter is read upper-case, as the key map reads it (Windows already sends it so).
+        const auto code = keys::letterOfKeyCode (k.getKeyCode()) != 0 ? keys::letterOfKeyCode (k.getKeyCode()) : k.getKeyCode();
 
         if (warpMode && warpSelected > 0 && (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey))
         {
@@ -2317,7 +2320,7 @@ public:
         const auto whole = range.start == 0 && range.end == doc.audio.frames();
         const auto file = folder.getNonexistentChildFile (safeTitle() + (whole ? " (edit)" : " (part)"), ".wav");
         const auto bytes = ae::encodeWav (part, bits);
-        if (! file.replaceWithData (bytes.data(), bytes.size()))
+        if (! safewrite::replaceWithData (file, bytes.data(), bytes.size()))
         {
             setStatus (tr ("Could not write {0}", { file.getFullPathName() }), true);
             return {};
@@ -3928,7 +3931,7 @@ private:
             if (! file.existsAsFile())
             {
                 file.getParentDirectory().createDirectory();
-                file.replaceWithText (juce::String::fromUTF8 (lastScript.source.c_str()), false, false, "\n");
+                safewrite::replaceWithText (file, juce::String::fromUTF8 (lastScript.source.c_str()), false, false, "\n");
             }
             lastScript.file = file;
             lastScript.key = file.getFullPathName();
@@ -4568,7 +4571,7 @@ private:
     bool writeWav (const juce::File& file, ae::WavFormat format)
     {
         const auto bytes = ae::encodeWav (doc, format);
-        if (! file.replaceWithData (bytes.data(), bytes.size()))
+        if (! safewrite::replaceWithData (file, bytes.data(), bytes.size()))
         {
             setStatus (tr ("Could not write {0}", { file.getFullPathName() }), true);
             return false;
@@ -4661,7 +4664,7 @@ private:
                                       const auto name = names[i].empty() ? self->safeTitle() + " " + juce::String (i + 1).paddedLeft ('0', 2)
                                                                          : juce::File::createLegalFileName (juce::String::fromUTF8 (names[i].c_str()));
                                       const auto bytes = ae::encodeWav (part, self->bits);
-                                      written += fc.getResult().getNonexistentChildFile (name, ".wav").replaceWithData (bytes.data(), bytes.size()) ? 1 : 0;
+                                      written += safewrite::replaceWithData (fc.getResult().getNonexistentChildFile (name, ".wav"), bytes.data(), bytes.size()) ? 1 : 0;
                                   }
                                   self->setStatus (tr ("{0} files written", { juce::String (written) }), false);
                               });
@@ -4726,7 +4729,7 @@ private:
         folder.createDirectory();
         const auto file = folder.getNonexistentChildFile (safeTitle() + " (part)", ".wav");
         const auto bytes = ae::encodeWav (part, bits);
-        if (! file.replaceWithData (bytes.data(), bytes.size()))
+        if (! safewrite::replaceWithData (file, bytes.data(), bytes.size()))
         {
             setStatus (tr ("Could not write {0}", { file.getFullPathName() }), true);
             return;
@@ -5862,7 +5865,9 @@ private:
         auto copy = doc.markers[(std::size_t) index];
         if (copy.name.empty())
             copy.name = (copy.isRegion() ? tr ("Region") : tr ("Marker")).toStdString();
-        copy.name += " #2";
+        copy.name = copyname::next (copy.name, [this] (const std::string& name) {
+            return std::any_of (doc.markers.begin(), doc.markers.end(), [&name] (const auto& m) { return m.name == name; });
+        });
         copy.keyNum = -1;
         if (! copy.isRegion()) // (a marker cloned "as region": to the next marker, else to the end)
         {
@@ -6877,5 +6882,10 @@ juce::StringArray audioEditorMenuForSnapshot (juce::Component& component)
     };
     walk (editor->mainMenu(), {});
     return lines;
+}
+bool& audioEditorWheelScrollsLynx()
+{
+    static bool on = false;
+    return on;
 }
 } // namespace lynx

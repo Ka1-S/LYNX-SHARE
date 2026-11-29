@@ -1,5 +1,5 @@
 ---
-source: 2298a70fec
+source: 464d564d1a
 ---
 ![A janela do histórico de desfazer: seis passos de Start a Add notes, com Mudo: Kick como o atual](/assets/img/wiki/history.webp)
 
@@ -54,7 +54,7 @@ Cada vez que você salva por cima de um arquivo de projeto existente, a versão 
 |---|---|
 | `Arquivo › Voltar ao último backup...` | Substitui o projeto aberto pela cópia mais nova dele, depois de perguntar. O arquivo do projeto só muda quando você salva |
 | `Arquivo › Abrir pasta de salvamento automático` | Mostra as cópias no gerenciador de arquivos |
-| `Arquivo › Salvar nova versão` (`Ctrl+Alt+S`) | Salva como `Song_2`, `Song_3` e assim por diante, ao lado do arquivo atual |
+| `Arquivo › Salvar nova versão` (`Ctrl+Alt+S`; `Ctrl+N` no Layout Pattern) | Salva como `Song_2`, `Song_3` e assim por diante, ao lado do arquivo atual |
 
 A seção `Cópia de segurança` de `Opções › Configurações gerais...` tem estas configurações:
 
@@ -65,12 +65,12 @@ A seção `Cópia de segurança` de `Opções › Configurações gerais...` tem
 | `Esperar para fazer backups enquanto a música toca ou um teclado MIDI está sendo tocado` | Segura uma cópia para não interromper você |
 | `Espera máxima entre backups` | 5 a 60 minutos. Uma cópia é feita depois desse tempo mesmo enquanto você toca |
 
-Se a última sessão terminou de forma inesperada, na próxima abertura o programa oferece abrir a cópia mais nova que ela salvou.
+Se a última sessão terminou de forma inesperada, na próxima abertura o programa oferece abrir a cópia mais nova que ela salvou. `Abrir backup sem plugins de terceiros` abre a cópia com esses plugins desligados e com as configurações deles mantidas. É o botão padrão quando a janela de um plugin estava aberta quando a sessão terminou.
 
 ## Bom saber
 
 - O histórico não é salvo com o projeto. Abrir um projeto ou começar um novo o esvazia.
-- Quando o histórico enche, os passos mais antigos são descartados.
+- Quando o histórico enche, ou seus passos ocupam mais de 1 GB de memória, os passos mais antigos são descartados.
 - Em uma sessão online ao vivo, desfazer e refazer trazem de volta só as suas edições, nunca as de outras pessoas.
 - Com `Salvar uma cópia de segurança` em `Nunca`, as cópias feitas quando você salva por cima de um arquivo continuam sendo mantidas.
 - A pasta de configurações é `%APPDATA%\LYNX` no Windows, `~/Library/Application Support/LYNX` no macOS e `~/.config/LYNX` no Linux.

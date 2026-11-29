@@ -1,14 +1,14 @@
 ---
-source: e1ff018baf
+source: 2b3ac1f443
 ---
-LYNX SHARE slaat projecten op als `.lynx`-bestanden. Het opent ook projecten van andere programma's, laadt de gangbare audiobestanden en exporteert audio, MIDI en projecten voor andere programma's. De tabel toont elk formaat van 0.1.31 alpha.
+LYNX SHARE slaat projecten op als `.lynx`-bestanden. Het opent ook projecten van andere programma's, laadt de gangbare audiobestanden en exporteert audio, MIDI en projecten voor andere programma's. De tabel toont elk formaat van 0.1.32 alpha.
 
 Een project dat uit het formaat van een ander programma is geopend, is een import. `Bestand › Opslaan` vraagt dan waar een `.lynx`-bestand moet komen, en het originele bestand wordt nooit gewijzigd.
 
 ## Een project van een ander programma openen
 
 1. Kies `Bestand › Openen...` (`Ctrl+O`).
-2. Kies een `.flp`-, `.als`-, `.flm`-, `.dawproject`-, `.band`-, `.blx`-, `.mid`- of `.zip`-bestand.
+2. Kies een `.flp`-, `.als`-, `.flm`-, `.dawproject`-, `.band`-, `.blx`-, `.mid`- of `.zip`-bestand of een trackermodule (`.mod`, `.xm`, `.s3m`, `.it`).
 3. Kies `Help › Laatste projectimportrapport` om te lezen wat benaderd of weggelaten is.
 4. Kies `Bestand › Opslaan` en kies waar het `.lynx`-bestand moet komen.
 
@@ -16,7 +16,7 @@ Een project dat uit het formaat van een ander programma is geopend, is een impor
 
 | Formaat | Openen | Opslaan / Exporteren | Opmerkingen |
 |---|---|---|---|
-| `.lynx` | `Bestand › Openen...` | `Bestand › Opslaan`, met automatisch opslaan | Het eigen projectformaat van LYNX SHARE (JSON). `Bestand › Een kopie opslaan voor een oudere LYNX...` schrijft een kopie die 0.1.27 of 0.1.28 opent, en somt op wat die versie niet kan bewaren |
+| `.lynx` | `Bestand › Openen...` | `Bestand › Opslaan`, met automatisch opslaan | Het eigen projectformaat van LYNX SHARE (JSON). `Bestand › Een kopie opslaan voor een oudere LYNX...` schrijft een kopie die 0.1.27, 0.1.28, 0.1.30 of 0.1.31 opent, en somt op wat die versie niet kan bewaren |
 | `.zip` | `Bestand › Openen...` pakt het uit naar een map en opent het project erin | `Bestand › Exporteren › Gezipt looppakket...` | Opent ook het gezipte looppakket van FL Studio |
 | `.lynxpack` | Opent na een samenvatting. Een deel wordt samengevoegd met het project van de host | `Bestand › Online sessie › Project versturen...` | Een project of een deel dat in een [online sessie](/wiki/online-sessions/) is verstuurd. Delen met plugins van derden reizen mee als audiorenders plus de plugininstellingen |
 | `.flp` | `Bestand › Openen...` | `Bestand › Exporteren › FL Studio-project...`, een FL Studio 2026-project of een gezipt looppakket | Native plugins spelen op nagebouwde engines van wisselende exactheid. FLEX-packs worden nooit geopend. Bij export worden instrumenten en effecten die alleen in LYNX bestaan naar audio gerenderd of vervangen door de dichtstbijzijnde FL-plugin, en modulators worden weggelaten. Zie [Overstappen van FL Studio](/wiki/coming-from-fl-studio/) |
@@ -75,6 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 - Een `.flp`, `.als`, `.flm`, `.dawproject`, `.band` of `.blx` wordt bij opslaan nooit geschreven. De exportopdrachten schrijven nieuwe bestanden.
 - `.wv`-bestanden worden alleen gelezen.
 - Een `.zip` wordt eerst naar een map uitgepakt, daarna wordt het project erin geopend.
+- De eigen `.bwproject`-bestanden van Bitwig Studio openen niet. Exporteer in Bitwig een DAWproject en open dat, en ga terug met `Bestand › Exporteren › DAWproject (.dawproject)...`.
 
 ## Gerelateerd
 

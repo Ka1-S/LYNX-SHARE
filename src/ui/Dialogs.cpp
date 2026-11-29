@@ -13,6 +13,7 @@
 #include "ui/ColourPicker.h"
 #include "ui/DialogFrame.h"
 #include "ui/I18n.h"
+#include "ui/InlineTypeIn.h"
 #include "ui/Theme.h"
 #include "ui/TrackIcons.h"
 #include "ui/WindowOwner.h"
@@ -231,7 +232,7 @@ public:
     RecordChoiceWindow()
         : ui::dialog::Alert (tr ("Recording"), tr ("What would you like to record?"), juce::MessageBoxIconType::NoIcon, nullptr, 400)
     {
-        dontAsk.setButtonText (tr ("Don't ask again (right-click the record button for the recording filter)"));
+        dontAsk.setButtonText (tr ("Remember my choice (right-click the record button for the recording filter)"));
         // as wide as the longest text needs (round 190cj), within the choices' limits; longer notes wrap
         auto width = juce::jmax ((int) RecordChoiceButton::minWidth,
                                  juce::GlyphArrangement::getStringWidthInt (getLookAndFeel().getAlertWindowMessageFont(), dontAsk.getButtonText()) + 44);
@@ -528,6 +529,12 @@ void showEventLaneMidiImportDialog (const juce::String& fileName, const midiimpo
     keepAboveMainWindow (*window);
 }
 
+midiimport::Options& channelMidiImportOptions()
+{
+    static midiimport::Options remembered;
+    return remembered;
+}
+
 std::unique_ptr<juce::AlertWindow> makeMidiImportDialog()
 {
     midiimport::ParsedMidi midi;
@@ -556,6 +563,37 @@ ui::TrackIconPicker* iconPickerOfNameDialog (juce::AlertWindow& dialog)
 {
     auto* w = dynamic_cast<NameAndColourWindow*> (&dialog);
     return w != nullptr ? w->iconPicker() : nullptr;
+}
+
+int transposeSemitones (const juce::String& typed)
+{
+    auto text = typed.trim();
+    const auto negative = text.startsWithChar ('-');
+    if (negative || text.startsWithChar ('+'))
+        text = text.substring (1);
+    if (text.isEmpty() || ! text.containsOnly ("0123456789"))
+        return 0;
+    const auto value = (int) juce::jmin<juce::int64> (1000, text.getLargeIntValue()); // (each note is clamped anyway)
+    return negative ? -value : value;
+}
+
+// (round 190ri, coordinator review) FL 2026 asks the semitones in its small in-place box "Semitones" (TNameEditForm, 202 x 51
+// px, its bottom-right corner just past the mouse), not in a window; LYNX's box takes a signed whole number (FL's takes any
+// text; each note is clamped on its own, FL to key 131, LYNX to 127)
+void showTransposeDialog (std::function<void (int)> onDone)
+{
+    if (auto* box = ui::openInlineTypeIn ({}, tr ("Semitones"), [onDone] (const juce::String& typed) {
+            if (const auto semitones = transposeSemitones (typed); semitones != 0 && onDone)
+                onDone (semitones);
+        }))
+        box->restrict (5, "+-0123456789");
+}
+
+std::unique_ptr<juce::Component> makeTransposeBoxForSnapshot()
+{
+    auto box = std::make_unique<ui::InlineTypeIn> ("-12", tr ("Semitones"));
+    box->setSize (202, ui::InlineTypeIn::boxHeight + ui::InlineTypeIn::hintHeight);
+    return box;
 }
 
 void showNameAndColourDialog (const juce::String& title, const juce::String& name, std::uint32_t colour,
@@ -973,6 +1011,7 @@ const std::vector<Entry>& all()
     // (round 190jv: FL's next record, 0x33, "TrimUnusedMixerTracks" in File/Data — the Trim unused tracks question)
     static const std::vector<Entry> entries { { "DeleteMixerTrack", TR_NOOP ("Delete mixer track"), TR_NOOP ("File/Data") },
                                               { "TrimUnusedMixerTracks", TR_NOOP ("Trim unused mixer tracks"), TR_NOOP ("File/Data") },
+                                              { "DeletePlugin", TR_NOOP ("Delete plugin"), TR_NOOP ("File/Data") }, // (round 190rx: the slot menu's Delete...)
                                               { "RecAutoSwitchExternalInput", TR_NOOP ("Auto switch to external input only"), TR_NOOP ("Audio") } };
     return entries;
 }

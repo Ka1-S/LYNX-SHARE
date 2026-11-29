@@ -1,4 +1,5 @@
 #include <optional>
+#include "engine/SafeWrite.h"
 #include "ui/ModRing.h"
 #include "ui/DemoMode.h" // round 190pl
 #include "ui/WindowOwner.h"
@@ -6,6 +7,7 @@
 #include "ui/ChannelSettings.h"
 #include "core/EditorScale.h"
 #include "core/FlControlMenus.h"
+#include "core/FlVoiceBlock.h"
 #include "core/FlmDwSampler.h"
 #include "core/SamplerPage.h"
 #include "ui/NewtoneEditor.h"
@@ -21,6 +23,7 @@
 #include "ui/BrowserComponent.h"
 
 #include "core/MixerOps.h"
+#include "ui/PluginHeader.h"
 #include "core/ClipOps.h"
 #include "core/TempoDetect.h"
 #include "ui/AudioClipboard.h"
@@ -2948,7 +2951,7 @@ private:
                                          return;
                                      if (! file.hasFileExtension ("mid;midi"))
                                          file = file.withFileExtension ("mid");
-                                     if (! file.replaceWithData (smf->getData(), smf->getSize()))
+                                     if (! safewrite::replaceWithData (file, smf->getData(), smf->getSize()))
                                          juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, juce::String ("MIDI"),
                                                                                  tr ("Could not write {0}", { file.getFullPathName() }));
                                  });
@@ -4260,7 +4263,7 @@ private:
                                                          : sample->bitsPerSample > 16                    ? audioedit::WavFormat::int24
                                                                                                          : audioedit::WavFormat::int16;
                                      const auto bytes = audioedit::encodeWav (doc, format);
-                                     target.withFileExtension ("wav").replaceWithData (bytes.data(), bytes.size());
+                                     safewrite::replaceWithData (target.withFileExtension ("wav"), bytes.data(), bytes.size());
                                  });
     }
 
@@ -6822,7 +6825,16 @@ public:
         // next insert, double-click shows the insert in the Mixer, the menu has "Assign to free mixer track"
         headerKnob ([this, name] {
                         return ui::digitWheel (countSpec (name() + " - " + tr ("Target mixer track"), maxMixerTracks - 1, 0,
-                                                          [] (int t) { return t == 0 ? tr ("Master") : juce::String (t); }));
+                                                          [this] (int t) {
+                                                              if (t == 0)
+                                                                  return tr ("Master");
+                                                              // round 190rs (G-04): the insert's own name after its number
+                                                              const auto& mixer = engine.getSong().mixer;
+                                                              const auto own = t < (int) mixer.size() ? juce::String (juce::CharPointer_UTF8 (mixer[(std::size_t) t].name.c_str())).trim()
+                                                                                                      : juce::String();
+                                                              return own.isEmpty() || own == "Insert " + juce::String (t) ? juce::String (t)
+                                                                                                                          : juce::String (t) + " · " + own;
+                                                          }));
                     },
                     [] (const ChannelDef& d) { return (double) d.mixerTrack; },
                     [] (Song& s, int ch, double v) {
@@ -6886,6 +6898,83 @@ private:
     std::vector<std::unique_ptr<FrameKnob>> header;
 };
 
+// Issue #321 (round 190rv): FL's ON and MIX LEVEL at the right end of an effect's wrapper strip (FL 2026, an effect
+// window's "Detailed settings": raw/fl9onc.png of round 190rv; ON = the mixer slot's LED, "Mute / solo"; MIX LEVEL = the
+// slot's mix knob, "Mix level: 100%"). The same edits as the Mixer slot's LED (pluginheader::clickLed) and mix knob.
+class EffectHeaderControls final : public juce::Component,
+                                   private juce::ChangeListener
+{
+public:
+    static constexpr int preferredWidth = 82;
+
+    EffectHeaderControls (AudioEngine& e, int t, int sl) : engine (e), track (t), slot (sl)
+    {
+        on.setTooltip (pluginheader::ledHint());
+        on.setClickingTogglesState (false);
+        on.onClick = [this] {
+            if (fx() != nullptr)
+                pluginheader::clickLed (engine, track, slot, juce::ModifierKeys::currentModifiers);
+        };
+        addAndMakeVisible (on);
+        mix = std::make_unique<FrameKnob> (
+            engine,
+            [this] {
+                const auto& song = engine.getSong();
+                const auto* f = fx();
+                const auto insert = track < (int) song.mixer.size() ? juce::String::fromUTF8 (song.mixer[(std::size_t) track].name.c_str()) : juce::String();
+                auto spec = ui::percentSpec (insert + " - " + (f != nullptr ? juce::String::fromUTF8 (effectInfo (f->kind).name) : juce::String()) + " - "
+                                                 + tr ("Mix level"),
+                                             1.0);
+                spec.target = AutomationTarget { AutomationTargetKind::effectMix, track, slot };
+                return spec;
+            },
+            [this] { const auto* f = fx(); return f != nullptr ? (double) f->mix : 1.0; },
+            [this] (double v) {
+                engine.editSong ([t = track, sl = slot, v] (Song& s) {
+                    if (t < (int) s.mixer.size() && sl < (int) s.mixer[(std::size_t) t].effects.size())
+                        s.mixer[(std::size_t) t].effects[(std::size_t) sl].mix = (float) juce::jlimit (0.0, 1.0, v);
+                });
+            },
+            tr ("Mix level"));
+        mix->headerLook = true;
+        mix->restArc = juce::Colour (0xffffa830); // FL's orange MIX LEVEL ring (raw/fl9on.png: 255, 168, 48)
+        addAndMakeVisible (*mix);
+        refresh();
+        engine.addChangeListener (this);
+    }
+
+    ~EffectHeaderControls() override { engine.removeChangeListener (this); }
+
+    void resized() override
+    {
+        // FL's places from the right edge (round 190rv raw/fl9onc.png: ON's LED 65 px, MIX LEVEL's knob 30 px to the centre)
+        const auto w = getWidth(), h = getHeight();
+        on.setBounds (w - 80, 0, 30, h);
+        mix->setBounds (w - 50, 0, 40, h);
+    }
+
+private:
+    const EffectSlot* fx() const
+    {
+        const auto& m = engine.getSong().mixer;
+        if (track < 0 || track >= (int) m.size() || slot < 0 || slot >= (int) m[(std::size_t) track].effects.size())
+            return nullptr;
+        return &m[(std::size_t) track].effects[(std::size_t) slot];
+    }
+    void refresh()
+    {
+        const auto* f = fx();
+        on.setToggleState (f != nullptr && f->enabled, juce::dontSendNotification);
+        mix->repaint();
+    }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
+
+    AudioEngine& engine;
+    int track, slot;
+    OnLed on;
+    std::unique_ptr<FrameKnob> mix;
+};
+
 // The frame: header strip (tabs on the left; ON, PAN, VOL, TRACK on the right) over the page of the selected tab.
 // Round 190in (design190ia FW-1, FW-5): FL's 46 px strip — the tabs are FL's 44 px icon tabs flush at the left (the
 // shown one raised, its icon green), the preset ◀ name ▶ and FL's ▸ menu go to the window's title bar when the window
@@ -6942,8 +7031,16 @@ public:
                 addPage (std::move (instrumentPage), tr ("Plugin"), tip, Icon::pluginPicker);
             }
         }
+        // round 190rt (issue #311): a plugin generator's page of FL's plugin voice processor is FL 2026's "Plugin options"
+        // tab (3x Osc, DX10, Fruity Slicer: the tab's hint, live check 190rt); the Sampler / Synth keep LYNX's page name
+        const auto pluginVoice = [&] {
+            const auto* d = channel >= 0 && channel < (int) engine.getSong().channels.size() ? &engine.getSong().channels[(std::size_t) channel] : nullptr;
+            return d != nullptr && (d->instrument == InstrumentKind::fruityslicer || flvoiceblock::has (*d));
+        }();
         if (envelopePage != nullptr)
-            addPage (std::move (envelopePage), tr ("Envelope / instrument"), tr ("Envelope / instrument settings: the filter and pitch envelopes and the LFOs"),
+            addPage (std::move (envelopePage), pluginVoice ? tr ("Plugin options") : tr ("Envelope / instrument"),
+                     pluginVoice ? tr ("The voice's envelopes and LFOs (Panning, Volume, Mod X, Mod Y, Pitch) and its filter")
+                                 : tr ("Envelope / instrument settings: the filter and pitch envelopes and the LFOs"),
                      Icon::envelope);
         if (node)
         {
@@ -7257,6 +7354,23 @@ std::unique_ptr<juce::Component> makeEnvelopePage (AudioEngine& engine, const Ch
             });
     if (hasEnvelopeTab (kind))
         return std::make_unique<ModulationPanel> (engine, ref);
+    // round 190rt (issue #311): 3x Osc, DX10, Granulizer and BeepMap carry the plugin voice processor's block in their
+    // state (core/FlVoiceBlock.h) and had no tab for it, so their envelopes (a pluck's volume decay) could not be set
+    if (const auto* def = ref.get (engine); def != nullptr && def->instrument == kind && flvoiceblock::has (*def))
+        return makeFlVoicePanel (
+            engine,
+            [&engine, ref, kind] () -> std::optional<flvoice::Settings> {
+                const auto* d = ref.get (engine);
+                if (d == nullptr || d->instrument != kind)
+                    return std::nullopt;
+                return flvoiceblock::read (*d);
+            },
+            [&engine, ref, kind] (const flvoice::Settings& settings) {
+                ref.edit (engine, [settings, kind] (ChannelDef& d) {
+                    if (d.instrument == kind)
+                        flvoiceblock::write (d, settings);
+                });
+            });
     if (kind != InstrumentKind::fruityslicer)
         return nullptr;
     return makeFlVoicePanel (
@@ -7996,6 +8110,18 @@ std::unique_ptr<juce::Component> makeChannelHeaderControls (AudioEngine& engine,
 int channelHeaderControlsWidth() noexcept
 {
     return ChannelHeaderControls::preferredWidth;
+}
+
+std::unique_ptr<juce::Component> makeEffectHeaderControls (AudioEngine& engine, int track, int slot)
+{
+    if (track < 0 || track >= (int) engine.getSong().mixer.size() || slot < 0)
+        return nullptr;
+    return std::make_unique<EffectHeaderControls> (engine, track, slot);
+}
+
+int effectHeaderControlsWidth() noexcept
+{
+    return EffectHeaderControls::preferredWidth;
 }
 
 std::unique_ptr<juce::Component> makeChannelFrame (AudioEngine& engine, int channel, int tab)

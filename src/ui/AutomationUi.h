@@ -30,7 +30,10 @@ juce::String automationPointValueText (const AutomationTarget& target, float val
 // hosted plugin's own text); "" when there is none.
 juce::String targetValueTextAt (AudioEngine& engine, const AutomationTarget& target, float value);
 float& copiedAutomationValue();
-void typeAutomationPointValue (AudioEngine& engine, int automation, int point);
+// `lfoAmplitude` (round 190rx): the point is one of the LFO's amplitude points (the editor's LFO mode edits those, so its
+// point numbers count them), not one of the clip's own points.
+void typeAutomationPointValue (AudioEngine& engine, int automation, int point, bool lfoAmplitude = false);
+
 
 // Round 190bw, FL's per-point curve modes. FL's envelope editor remembers the mode and the tension last used and gives
 // them to the next new point [DECOMP FLEngine 0xcce3b0: new point; 0xcd79f0: "change point curve"; 0xcc9790: tension
@@ -99,12 +102,18 @@ extern std::function<void (const AutomationTarget&)> onEditEventsInPianoRoll;
 struct ControllerOutput
 {
     int track = -1, slot = 0, output = 0; // a mixer slot's controller effect, or
-    int channel = -1;                     // a controller channel
+    int channel = -1;                     // a controller channel, or
     juce::String label;
+    // round 190rt (issue #310): an automation clip (index into Song::automations) — FL lists every clip under
+    // "Automation clips" in "Link to controller"'s Internal controller list
+    int automation = -1;
 };
 std::vector<ControllerOutput> controllerOutputs (const Song& song);
-// Drives `target` live from that output (replaces the target's previous controller link).
-void linkToController (AudioEngine& engine, const AutomationTarget& target, const ControllerOutput& source);
+// Drives `target` live from that output (replaces the target's previous controller link). An automation clip output
+// links the clip to `target` as FL's Accept does: with `removeConflicts` (FL's "Remove conflicts", on by default) the
+// clip drives `target` alone (its other targets go: a re-target), without it `target` joins the clip's target links.
+void linkToController (AudioEngine& engine, const AutomationTarget& target, const ControllerOutput& source, bool removeConflicts = true);
+// (the clip side: core/ClipLinks.h)
 // "Link to internal controller" submenu.
 void addControllerLinkItems (juce::PopupMenu& menu, AudioEngine& engine, const AutomationTarget& target);
 

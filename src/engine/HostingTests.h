@@ -41,4 +41,7 @@ int runAutomationTimingTest (const juce::String& pluginPath, const juce::String&
 // PluginInstrument) against the bare processBlock; with --editors the editor's open time and memory. No audio device.
 int runPluginBench (const juce::String& listOrPlugin, const juce::String& reportPath, int block, double rate, double seconds, int typesPerFile,
                     const juce::String& nameFilter, bool editors);
+// Round 190sj (Discord, 10.net): the song's tempo as hosted plugins read it, in LYNX and in a process of their own, with a
+// tempo automation clip and a tempo change (LYNX --temposynctest report.txt plugin [plugin ...]; test plugins that report it)
+int runTempoSyncTest (const juce::StringArray& pluginPaths, const juce::String& reportPath);
 } // namespace lynx

@@ -1,7 +1,12 @@
 #pragma once
 
+#include "core/StepSlide.h"
 #include "core/ChordLane.h"
+#include "core/EditorFeel.h" // round 190qe (R1)
 #include <juce_gui_basics/juce_gui_basics.h>
+
+#include "ui/TouchInput.h"
+#include "ui/DragSongWatch.h"
 
 #include "core/EventPaneSplit.h"
 #include "ui/LiveClipLook.h"
@@ -52,7 +57,7 @@ class ChordHelperPanel; // (round 190mc, ui/ChordHelper.h)
 namespace pianoroll
 {
 // the toolbar's chord stamp box when the full box (100 px) doesn't fit: its icon and its arrow
-constexpr int compactChordBoxWidth = 46;
+constexpr int compactChordBoxWidth = 46; // (the scale box too, round 190ri)
 } // namespace pianoroll
 
 class PianoRollComponent final : public juce::Component,
@@ -85,11 +90,22 @@ public:
     void feedMagicLasso (juce::Point<int> p, bool buttonDown); // FL's Magic lasso (round 190mp, DE-71)
     // trackpad pinch (macOS; Windows touch screens): time zoom around the pointer, with Alt the vertical zoom (round 170e)
     void mouseMagnify (const juce::MouseEvent& e, float scale) override;
+    // Touch mode (round 190pm, research190oe P23; ui/TouchInput.h): the editor's fingers (long press = context menu; in the
+    // Simple layout two fingers pan and pinch)
+    ui::touchmode::Deferral& touchInputForTests() noexcept { return touchInput; }
+    void touchPan (float dx, float dy);
+    void touchPinch (float scale, juce::Point<float> centre);
+    void touchLongPress (const juce::MouseEvent& rightClick);
+    juce::String lastTouchActionForSnapshot; // ("clip menu 3", "note inspector 2", "menu", "right click")
 
     // Editing shortcuts; the main window forwards keys when the Piano Roll is visible.
     bool handleKey (const juce::KeyPress& key);
+    // Tests / shots (round 190sj): a key as the main window runs it with this panel focused: its own keys, then the default
+    // key map's action here (Ctrl+C / V / X / A / B... are key-map actions since issue #327)
+    bool keyForTests (const juce::KeyPress& key);
     // The key map's actions of this editor (its tools and single letters: "pianoRoll.tool.knife"...); false if not one.
     bool runKeyAction (const std::string& id);
+    bool editKeyAction (const std::string& id); // issue #327: the F1 sheet's editing keys (key-map actions)
     // The tool buttons' tooltips show the keys the key map gives them (`keyOf`: action id -> key text, "" = none).
     void refreshToolKeys (const std::function<juce::String (const std::string&)>& keyOf);
 
@@ -254,6 +270,8 @@ public:
     EditTool currentTool() const noexcept { return tools.getTool(); } // (round 190iu: temporary tools)
     void setScaleForSnapshot (int root, int scale) { setScale (root, scale); }
     // issue #242 (round 190od): the toolbar scale box as a click opens it (JUCE's ComboBox marks the popup active first)
+    juce::Rectangle<float> noteRectForTests (const Note& n) const { return noteRect (n); } // (round 190ri, issue #272)
+    void setPixelsPerTickForTests (double p) { pixelsPerTick = p; updateScrollBars(); repaint(); }
     juce::ComboBox& scaleBoxForTests() noexcept { return scaleBox; }
     ui::DeleteFade& deleteFadeForSnapshot() noexcept { return deleteFade; } // (round 190oq, issue #250)
     void deleteSelectionForSnapshot() { deleteSelection(); }
@@ -300,7 +318,9 @@ public:
     static constexpr int laneVelocity = 1, lanePan = 2, laneFinePitch = 3, laneRelease = 4, laneModX = 5, laneModY = 6, laneChance = 7,
                          laneVelocityRange = 8,
                          // MPE stage 2 (issue #108, core/NoteCurves.h): the notes' own pitch bend / slide / pressure curves
-                         laneMpePitch = 9, laneMpeSlide = 10, laneMpePressure = 11, laneLast = 11;
+                         laneMpePitch = 9, laneMpeSlide = 10, laneMpePressure = 11,
+                         // Note Repeats and Conditions (round 190pm, research190oe P19; core/NoteConditions.h)
+                         laneRatchets = 12, laneRatchetVelocity = 13, laneCondition = 14, laneLast = 14;
     static constexpr bool isMpeLane (int id) noexcept { return id >= laneMpePitch && id <= laneMpePressure; }
     // The Clip-launch layout's MPE tab (Live 11+'s note expression editor, round 190hy): the bottom lane becomes the three
     // expression lanes stacked (pitch bend, slide, pressure) and the notes show their pitch curves
@@ -452,6 +472,11 @@ private:
     std::int64_t newNoteLength() const;
     // round 190jo (FM-15): a note's box, FL's anatomy: the whole row but the 1 px line under it, from its start to 1 px
     // before its end (at least 4 px wide)
+    juce::Rectangle<float> noteRect (const Note& n) const // (a slide note of no length: FL's pill, centred on its start)
+    {
+        auto r = noteRect (n.start, n.length, n.key);
+        return stepslide::is (n) ? r.withX ((float) tickToX ((double) n.start) - std::floor (stepslide::pillWidth * 0.5f)).withWidth (stepslide::pillWidth) : r;
+    }
     juce::Rectangle<float> noteRect (std::int64_t start, std::int64_t length, int key) const
     {
         return { (float) tickToX ((double) start), (float) keyToY (key), juce::jmax (4.0f, (float) (length * pixelsPerTick) - 1.0f),
@@ -559,6 +584,13 @@ private:
     };
     std::vector<juce::Rectangle<int>> laneAreas() const; // stacked lanes top to bottom, then the bottom lane
     int laneId() const noexcept { return laneOverride != 0 ? laneOverride : laneBox.getSelectedId(); }
+    juce::String laneValueText (float value) const; // round 190pm
+public:
+    juce::PopupMenu repeatsMenu(); // round 190pm: Ratchets, Condition, Fill (also --snapshot)
+private:
+public:
+    static juce::String conditionText (const Note& n); // round 190pm: "Always", "First pass", "2:4", "Not first, 1:2"
+private:
     juce::String laneName() const;
     int stackedLaneId (const StackedLane& lane) const;
     int stackedLaneAt (juce::Point<int> p) const;  // -1: none
@@ -573,32 +605,44 @@ private:
     {
     public:
         using IconComboBox::IconComboBox;
-        std::function<void()> onPopup;
+        // The menu a click opens instead of the box's item list (issue #203, FL's View › Scale highlighting menu). The box
+        // shows it itself, so it also has to close it: ComboBox::showPopupIfNotActive() marks the box as having a menu
+        // open before showPopup(), and ComboBox clears that mark from the result callback of the menu *it* shows. With a
+        // menu of our own, a click after the first one did nothing (the mark stayed set).
+        std::function<juce::PopupMenu()> onPopup;
+        bool rightClickKeepsOpen = false; // (round 190ri) FL: "Right-click: multi-select menu options"
         void showPopup() override
         {
-            if (! onPopup)
+            if (onPopup == nullptr)
             {
                 IconComboBox::showPopup();
                 return;
             }
-            onPopup();
-            // issue #242 (round 190od): juce::ComboBox marks its popup active before showPopup() and clears the mark only
-            // in its own menu's callback, so a box whose click opens another menu stayed "active" after that menu
-            // closed and never opened again. The menu onPopup() showed is the modal component now: its end clears it.
-            if (auto* menu = juce::Component::getCurrentlyModalComponent())
-                juce::ModalComponentManager::getInstance()->attachCallback (
-                    menu, juce::ModalCallbackFunction::create ([box = juce::Component::SafePointer<ScaleBox> (this)] (int) {
-                        if (box != nullptr)
-                            box->popupClosed();
-                    }));
-            else
-                popupClosed();
+            const juce::Component::SafePointer<ScaleBox> box (this);
+            if (rightClickKeepsOpen)
+                watch = std::make_unique<ButtonWatch>();
+            onPopup().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()),
+                                     [box] (int result) {
+                                         if (box == nullptr)
+                                             return;
+                                         const auto again = box->watch != nullptr && box->watch->right && result != 0;
+                                         box->watch.reset();
+                                         box->hidePopup();
+                                         if (again) // (the item's own action runs first)
+                                             juce::MessageManager::callAsync ([box] { if (box != nullptr && box->isShowing()) box->showPopup(); });
+                                     });
         }
-        void popupClosed()
+
+    private:
+        // the button of the last press while the menu is open
+        struct ButtonWatch final : juce::MouseListener
         {
-            if (isPopupActive())
-                hidePopup();
-        }
+            ButtonWatch() { juce::Desktop::getInstance().addGlobalMouseListener (this); }
+            ~ButtonWatch() override { juce::Desktop::getInstance().removeGlobalMouseListener (this); }
+            void mouseDown (const juce::MouseEvent& e) override { right = e.mods.isRightButtonDown(); }
+            bool right = false;
+        };
+        std::unique_ptr<ButtonWatch> watch;
     };
     // chord created on each click (like FL's "stamp"); round 190nu: a click opens the Stamp menu (FL's stamp button opens
     // its menu), with the Scale degree chord and its options on top
@@ -706,6 +750,50 @@ private:
     void zoomToSelection();
     void zoomAll();
     void centreOnPlayhead();
+
+    // Round 190qe (TOP-NEXT R1, core/EditorFeel.h): the view runs while notes, a selection box, a brush stroke or a lane
+    // stroke (velocity, the event lanes) are dragged past the editor's edge (FL's measured law in the Pattern layout, the
+    // Live-like one elsewhere; up and down too for the notes); the view stack of "Zoom to the selection"; the zoom glide;
+    // the selection history
+    edgescroll::Scroller edgeScroller;
+    std::optional<juce::MouseEvent> edgeDragEvent;
+    bool edgeLayout = false;
+    double dragDownTick = 0.0;
+    int dragDownContentY = 0;
+    bool edgeOnLane() const;
+    bool edgeScrollsX() const;
+    bool edgeScrollsY() const;
+    bool edgeScrollFrame (double nowMs);
+    bool feelFrame (double nowMs);
+    viewstack::Stack viewStack;
+    glide::Glide viewGlide;
+    viewstack::View currentView() const;
+    void applyView (const viewstack::View& v);
+    void showView (const viewstack::View& v);
+    viewstack::View clampedView (const viewstack::View& v);
+    void settleViewGlide();
+    double keyZoomAnchorPx() const;
+    struct NoteKey
+    {
+        int channel = 0, key = 0;
+        std::int64_t start = 0, length = 0;
+        bool operator== (const NoteKey&) const = default;
+        auto operator<=> (const NoteKey&) const = default;
+    };
+    std::vector<NoteKey> noteKeys (const std::vector<int>& indices) const;
+    selhistory::History<NoteKey> selectionHistory;
+    std::vector<NoteKey> selectionAtPress;
+
+public:
+    void restoreSelection();
+    void previousView();
+    bool edgeScrollRunning() const noexcept { return edgeScroller.isRunning(); }
+    std::size_t viewStackDepth() const noexcept { return viewStack.depth(); }
+    bool feelFrameForTests (double nowMs) { return feelFrame (nowMs); }
+    juce::Rectangle<int> laneAreaForSnapshot() const { return velocityArea(); }
+    viewstack::View viewNowForTests() const { return currentView(); }
+
+private:
     juce::PopupMenu toolsMenu();
 
     // --- scripts (Tools › Scripts: FL's Piano roll scripts, round 190as; ui/PianoRollScripts.cpp) ---------------------
@@ -848,6 +936,14 @@ private:
     int scrollY = (127 - 84) * rowHeight;       // starts showing roughly C6..C3
 
     Drag drag = Drag::none;
+    // round 190rw (Q1, ui/DragSongWatch.h): the song replaced under a held drag (undo, an Online Session guest, Remote
+    // Control, a plugin load...): the drag goes on only while the pattern's notes are the ones it holds, else it ends with
+    // no write (notes have no ids: the pattern, the channel and a fingerprint of the notes are compared)
+    ui::DragSongWatch dragWatch;
+    std::uint64_t dragNotesPrint = 0;
+    bool dragAbandoned = false;
+    std::uint64_t notesPrint() const;
+    bool dragSurvivesSwap();
     int dragNote = -1;              // grabbed note (reference for snap and preview)
     std::vector<int> dragIndices;   // notes that follow the drag
     std::vector<Note> dragOriginals;
@@ -924,6 +1020,11 @@ private:
     void eventPaneChanged(); // after a change: lay out, repaint, show the percentage, remember it
     int knownPattern = -1, knownChannel = -1;
     std::size_t knownNoteCount = 0;
+    // round 190rs (G-31): the current pattern's note keys in index order as last seen, and the song stamp they belong to
+    // (an undo / redo re-finds the selection by them, core/SelectionKeep.h)
+    std::vector<NoteKey> knownKeys;
+    std::uint64_t knownKeysStamp = 0;
+    std::vector<NoteKey> keysInOrder() const;
 
     static inline std::vector<Note> clipboard;
 
@@ -956,6 +1057,10 @@ private:
     // issue #250 (round 190oq): deleted notes fade out as FL's do (ui/DeleteFade.h); `fadeOut` before they go
     ui::DeleteFade deleteFade { *this, ui::DeleteFade::pianoRollMs };
     void fadeOut (const std::vector<int>& notes);
+
+    ui::touchmode::Deferral touchInput { ui::touchmode::Deferral::Hooks { this, [this] (const juce::MouseEvent& e) { touchLongPress (e); },
+                                                                         [this] (float dx, float dy) { touchPan (dx, dy); },
+                                                                         [this] (float scale, juce::Point<float> c) { touchPinch (scale, c); } } };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PianoRollComponent)
     std::unique_ptr<ui::TimerWhileShowing> showingTimer; // the polling timer, only while on screen (round 174f)

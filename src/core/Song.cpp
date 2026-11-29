@@ -819,6 +819,17 @@ bool Song::canRoute (int from, int to) const
             for (int o = 0; o < maxSlotSends; ++o)
                 if (const auto target = slotSendTarget (fx, o); target > 0 && target < n)
                     stack.push_back (target);
+        // round 190rz: an effect listening to `t` as its sidechain needs `t` first (mixerOrder's edge), even without a
+        // send — a project's compressor linked to the Kick (the demo's Bass) had none, so Pluck -> Kick closed the loop
+        // Kick -> Bass -> Pad -> Pluck and mixerOrder fell back to its "corrupt file" order
+        for (int u = 1; u < n; ++u)
+            if (u != t && ! seen[(std::size_t) u])
+                for (const auto& fx : mixer[(std::size_t) u].effects)
+                    if (fx.sidechain == t || fx.sidechain2 == t)
+                    {
+                        stack.push_back (u);
+                        break;
+                    }
     }
 
     return true;
@@ -1377,6 +1388,19 @@ void set (SamplerSettings& s, int param, float value) noexcept
 }
 } // namespace samplerparam
 
+float channelPitchShift (const ChannelDef& c) noexcept
+{
+    return (float) (60 - c.misc.rootNote) + (c.sampler.keepPitch ? (float) c.sampler.flStretchPitch / 100.0f : 0.0f);
+}
+float channelPitchValue (const ChannelDef& c) noexcept
+{
+    return std::clamp (((c.sampler.pitch - channelPitchShift (c)) / 48.0f + 1.0f) * 0.5f, 0.0f, 1.0f);
+}
+float channelPitchSemitones (const ChannelDef&, float v) noexcept
+{
+    return (std::clamp (v, 0.0f, 1.0f) * 2.0f - 1.0f) * 48.0f; // (the knob's range does not hold it: see Song.h)
+}
+
 float Song::targetValue (const AutomationTarget& t) const noexcept
 {
     const auto validChannel = t.index >= 0 && t.index < (int) channels.size();
@@ -1403,6 +1427,8 @@ float Song::targetValue (const AutomationTarget& t) const noexcept
                 return mixer[(std::size_t) t.index].effects[(std::size_t) t.slot].params[(std::size_t) t.param];
             return validTrack ? 0.5f : -1.0f; // plugin parameter: the value lives in the plugin
         case AutomationTargetKind::channelParam:
+            if (validChannel && t.param == channelPitchParam) // (round 190py: the PITCH knob)
+                return channelPitchValue (channels[(std::size_t) t.index]);
             if (! validChannel)
                 return -1.0f;
             // an Envelope Controller's global Mod X / Y (round 164f): the value lives in its state
@@ -1528,6 +1554,12 @@ bool Song::setTargetValue (const AutomationTarget& t, float v) noexcept
             }
             return false;
         case AutomationTargetKind::channelParam:
+            if (validChannel && t.param == channelPitchParam) // (round 190py: the PITCH knob, as FL's song-start value sets it)
+            {
+                auto& c = channels[(std::size_t) t.index];
+                c.sampler.pitch = channelPitchShift (c) + channelPitchSemitones (c, v);
+                return true;
+            }
             if (validChannel && channels[(std::size_t) t.index].instrument == InstrumentKind::controller
                 && (t.param == envelopeControllerModXParam || t.param == envelopeControllerModYParam))
                 if (auto ec = parseEnvelopeController (channels[(std::size_t) t.index].controllerState))
@@ -1630,14 +1662,18 @@ double Song::secondsForTicks (std::int64_t ticks) const
     if (! tempomap::active (*this))
         return (double) ticks * 60.0 / (std::max (1.0, bpm) * ppq);
 
-    // integrate in 1/16 steps (playback changes tempo block by block; the difference is minimal)
+    // integrate in 1/16 steps (playback changes tempo block by block; the difference is minimal). Round 190ry (Q3): each
+    // step's lookup reads the playlist's tempo clips only (tempomap::tempoClips: tempoAtIn over them is tempoAt, the same
+    // value): it walked every clip of the song per 16th, 1.6-1.8 s per call on a 1,728-bar project of 17,928 clips, paid
+    // by the message thread at every edit while the song played
     double seconds = 0.0;
     constexpr std::int64_t step = ticksPerStep;
+    const auto clips = tempomap::tempoClips (*this);
 
     for (std::int64_t t = 0; t < ticks; t += step)
     {
         const auto n = std::min (step, ticks - t);
-        seconds += (double) n * 60.0 / (std::max (1.0, tempoAt ((double) t)) * ppq);
+        seconds += (double) n * 60.0 / (std::max (1.0, tempomap::tempoAtIn (*this, clips, (double) t)) * ppq);
     }
 
     return seconds;

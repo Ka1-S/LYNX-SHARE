@@ -1,11 +1,11 @@
 ---
-source: de4ead4a7a
+source: 96c7b1f3ff
 ---
 Deze pagina loopt één keer het hele traject door: een drumpattern, een melodie, een arrangement, een mix en een geëxporteerd bestand. Elk onderdeel verwijst naar de pagina die het bijbehorende venster volledig behandelt. Hoor je op enig moment niets, zie dan [Audio instellen](/wiki/audio-setup/).
 
 ## Een drumpattern maken
 
-1. Kies `Bestand › Nieuw vanuit sjabloon › Leeg`. Het project begint met vijf kanalen, Kick, Clap, Hat, Snare en Synth, en zonder steps.
+1. Kies `Bestand › Nieuw`, laat `Standaard` geselecteerd in het venster `Nieuw project` en klik op `Maken`. Het project begint met vijf kanalen, Kick, Clap, Hat, Snare en Synth, en zonder steps. (`Bestand › Nieuw vanuit sjabloon › Leeg` is juist het lege project van FL Studio: één Sampler-kanaal en verder niets.)
 2. Druk op `F6` als het [Channel Rack](/wiki/channel-rack/) niet zichtbaar is.
 3. Klik op een paar steps in de rij van Kick. Slepen tekent er meerdere, en rechtsklikken wist.
 4. Druk op `Space`. Het transport staat in de Pattern-modus, dus het pattern speelt in een lus. Druk nog een keer op `Space` om te stoppen.
@@ -34,10 +34,10 @@ Om een geluid toe te voegen dat er niet is, klik je op het vak `+ kanaal toevoeg
 
 ## Mixen en een effect toevoegen
 
-1. Druk op `F9` om de [Mixer](/wiki/mixer/) te tonen. De vijf beginkanalen spelen al via insert 1 tot 5, en een kanaal dat je via het menu `+ kanaal toevoegen` toevoegt, neemt een vrije insert. Het nummer in het routevak van het kanaal in het Channel Rack geeft aan welke.
+1. Druk op `F9` om de [Mixer](/wiki/mixer/) te tonen. Een Mixer-track heet ook een insert. De vijf beginkanalen spelen al via insert 1 tot 5 (Playlist-tracks bevatten alleen clips, dus Playlist-track 1 is niet insert 1), en een kanaal dat je via het menu `+ kanaal toevoegen` toevoegt, speelt naar de Master (zijn routevak toont `---`), zoals in FL Studio. Het nummer in het routevak van het kanaal in het Channel Rack geeft aan welke.
 2. Om kanalen naar eigen vrije inserts te verplaatsen, selecteer je ze in het Channel Rack en druk je op `Ctrl+L`. Elke insert neemt de naam en kleur van het kanaal over.
 3. Sleep aan de fader van een insert om het niveau in te stellen.
-4. Klik op een insert om hem te selecteren. Het effectenpaneel rechts toont de tien slots ervan.
+4. Klik op een insert om hem te selecteren. Het effectenpaneel rechts toont de effectslots ervan (tien rijen, de lijst scrolt).
 5. Klik op een leeg slot en kies een effect. Klik op de naam van het slot om het venster van het effect te tonen of te verbergen. Het lampje van het slot zet het effect op bypass.
 
 ## Het nummer exporteren
@@ -60,7 +60,7 @@ Om een geluid toe te voegen dat er niet is, klik je op het vak `+ kanaal toevoeg
 | Playlist | `F5` | Toont of verbergt de Playlist |
 | Pattern- of Song-modus | `L` | Wisselt wat `Space` afspeelt |
 | Mixer | `F9` | Toont of verbergt de Mixer |
-| Naar vrije inserts sturen | `Ctrl+L` | Geeft de geselecteerde kanalen hun eigen Mixer-inserts |
+| Naar vrij mixerspoor leiden | `Ctrl+L` | Geeft de geselecteerde kanalen hun eigen Mixer-inserts |
 | Opslaan | `Ctrl+S` | Slaat het project op als `.lynx` |
 | Exporteren | `Ctrl+R` | Opent het exportvenster met het laatst gebruikte formaat |
 

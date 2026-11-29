@@ -1,5 +1,5 @@
 ---
-source: f6f0977999
+source: ee6ca2a4d9
 ---
 LYNX SHARE mantiene el diseño que ya conoces: un Channel Rack, patrones, una Playlist y un Mixer, con las mismas teclas. Abre proyectos `.flp` directamente y puede escribir uno de vuelta.
 
@@ -14,7 +14,7 @@ LYNX SHARE es un programa independiente. No está afiliado a Image-Line, ni cuen
 Qué es distinto de FL Studio:
 
 - Los plugins propios de FL Studio suenan con motores que LYNX SHARE recreó, cada uno con un nivel de calidad (abajo). No hace falta FL Studio para abrir un `.flp`.
-- Las incorporaciones propias de LYNX SHARE están desactivadas hasta que las actives en `Opciones › Extras de LYNX...`.
+- Las incorporaciones propias de LYNX SHARE que cambian lo que hacen las teclas, los clics o los archivos están desactivadas hasta que las actives en `Opciones › Extras de LYNX...`; las que solo cambian el aspecto están activadas, y el botón **Igual que FL** de la página las desactiva todas.
 - Otros dos diseños funcionan sobre el mismo proyecto: el de lanzamiento de clips (una cuadrícula de clips con escenas) y el Simple (una ventana con pistas, loops y grabación rápida).
 - Una [sesión en línea](/learn/online-session/) reúne hasta 4 personas en un proyecto, en directo.
 
@@ -35,9 +35,9 @@ Qué es distinto de FL Studio:
 | Browser | `Alt+F8` |
 | Modo Pattern / Song | `L` |
 | Deshacer | `Ctrl+Z` deshace, o rehace tras un deshacer. `Ctrl+Alt+Z` deshace hacia atrás |
-| Guardar nueva versión | `Ctrl+Alt+S` |
+| Guardar nueva versión | `Ctrl+N` (como en FL Studio) o `Ctrl+Alt+S` |
 | Exportar | `Ctrl+R`, MP3 en `Ctrl+Shift+R`, MIDI en `Ctrl+Shift+M` |
-| Inserts, envíos y sidechain del Mixer | Igual, con 10 ranuras de efecto por insert |
+| Inserts, envíos y sidechain del Mixer | Igual, con hasta 25 ranuras de efecto por insert (10 por defecto) |
 | Fruity Wrapper | Los plugins de terceros se alojan directamente, mira [Plugins de terceros](/wiki/plugins/) |
 | Generadores y efectos nativos | Suenan con motores que LYNX SHARE recreó, mira más abajo |
 | Archivo de proyecto `.flp` | Archivo de proyecto `.lynx` |

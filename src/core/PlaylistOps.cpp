@@ -5,6 +5,7 @@
 #include "core/QuickRender.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <limits>
 
@@ -528,7 +529,9 @@ int addMixerTrack (Song& song)
     // inserts reserved for another participant are added as plain inserts and skipped (Song::claimFreeInsert's rule)
     while (true)
     {
-        song.mixer.emplace_back().name = "Insert " + std::to_string (song.mixer.size());
+        auto& added = song.mixer.emplace_back();
+        added.name = "Insert " + std::to_string (song.mixer.size() - 1);
+        mixerops::giveNewTrackSlots (added); // (FL 2026.2's "Number of effect slots on new mixer tracks", round 190qf)
         if (const auto t = (int) song.mixer.size() - 1; ! song.session.reservedForOther (true, t))
             return t;
     }
@@ -805,6 +808,43 @@ std::string describe (const Song& song, int track)
     return {};
 }
 
+RouteSummary routeSummary (const Song& song, int track)
+{
+    RouteSummary r;
+    const auto channelCount = song.channels.size();
+    std::vector<char> plays (channelCount, 0), patternSeen (song.patterns.size(), 0);
+    for (const auto& c : song.playlist)
+    {
+        if (c.track != track)
+            continue;
+        if (c.kind == ClipKind::audio)
+        {
+            r.clips = true;
+            if (c.channel >= 0 && (std::size_t) c.channel < channelCount)
+                plays[(std::size_t) c.channel] = 1;
+        }
+        else if (c.kind == ClipKind::pattern)
+        {
+            r.clips = true;
+            if (c.pattern < 0 || (std::size_t) c.pattern >= song.patterns.size() || patternSeen[(std::size_t) c.pattern])
+                continue;
+            patternSeen[(std::size_t) c.pattern] = 1;
+            for (const auto& n : song.patterns[(std::size_t) c.pattern].notes)
+                if (n.channel >= 0 && (std::size_t) n.channel < channelCount)
+                    plays[(std::size_t) n.channel] = 1;
+        }
+    }
+    for (std::size_t ch = 0; ch < channelCount; ++ch)
+        if (plays[ch])
+        {
+            r.channels.push_back ((int) ch);
+            r.inserts.push_back (std::max (0, song.channels[ch].mixerTrack));
+        }
+    std::sort (r.inserts.begin(), r.inserts.end());
+    r.inserts.erase (std::unique (r.inserts.begin(), r.inserts.end()), r.inserts.end());
+    return r;
+}
+
 int armableInsert (const Song& song, int track)
 {
     if (track < 0 || track >= (int) song.playlistTracks.size())
@@ -1068,6 +1108,43 @@ void loadSampleInto (ChannelDef& channel, const std::string& path, const std::st
     // FL's General › "Auto name channels" (round 190bx): off = a channel that has a name keeps it
     if (autoName || channel.name.empty())
         channel.name = name;
+}
+
+bool replaceClipSample (Song& song, int clip, const std::string& path, const std::string& name, std::int64_t oldTicks,
+                        std::int64_t newTicks, bool autoName)
+{
+    if (clip < 0 || clip >= (int) song.playlist.size() || path.empty())
+        return false;
+    const auto index = song.playlist[(std::size_t) clip].channel;
+    if (song.playlist[(std::size_t) clip].kind != ClipKind::audio || index < 0 || index >= (int) song.channels.size())
+        return false;
+    auto& channel = song.channels[(std::size_t) index];
+    if (channel.instrument != InstrumentKind::audioClip)
+        return false;
+    loadSampleInto (channel, path, name, autoName);
+    channel.zones.clear();
+    channel.sampler.slices.clear();
+    channel.sampler.loopStart = channel.sampler.loopEnd = -1;
+    channel.sampler.warp.clear();
+    channel.sampler.stretchBeats = 0.0f;
+    channel.sampler.stretchMul = 0;
+    if (oldTicks <= 0 || newTicks <= 0)
+        return true;
+    song.forEachClipList ([&] (std::vector<Clip>& clips) {
+        for (auto& c : clips)
+        {
+            if (c.kind != ClipKind::audio || c.channel != index || c.offset != 0 || std::abs (c.offsetFraction) > 1.0e-3f)
+                continue;
+            const auto stretch = c.stretch > 0.0 ? c.stretch : 1.0;
+            const auto whole = (double) oldTicks * stretch;
+            if (std::abs ((double) c.length - whole) > std::max (1.0, whole * 0.002)) // (a trimmed clip keeps its length)
+                continue;
+            c.length = std::max<std::int64_t> (1, (std::int64_t) std::llround ((double) newTicks * stretch));
+            c.fadeIn = std::min (c.fadeIn, c.length);
+            c.fadeOut = std::min (c.fadeOut, c.length - c.fadeIn);
+        }
+    });
+    return true;
 }
 } // namespace lynx::audioclips
 
@@ -1565,6 +1642,34 @@ int linkedInsertOf (const Song& song, int track)
     if (t.mode == PlaylistTrackMode::instrument)
         return t.channel >= 0 && t.channel < (int) song.channels.size() ? song.channels[(std::size_t) t.channel].mixerTrack : t.mixerTrack;
     return -1;
+}
+
+std::vector<int> otherInsertsOnTrack (const Song& song, int track, int insert)
+{
+    std::vector<int> out;
+    const auto add = [&] (int channel) {
+        if (channel < 0 || channel >= (int) song.channels.size())
+            return;
+        const auto m = song.channels[(std::size_t) channel].mixerTrack;
+        if (m != insert && std::find (out.begin(), out.end(), m) == out.end())
+            out.push_back (m);
+    };
+    std::vector<char> seen (song.patterns.size(), 0);
+    for (const auto& clip : song.playlist)
+    {
+        if (clip.track != track || clip.length <= 0)
+            continue;
+        if (clip.kind == ClipKind::audio)
+            add (clip.channel);
+        else if (clip.kind == ClipKind::pattern && clip.pattern >= 0 && clip.pattern < (int) song.patterns.size() && ! seen[(std::size_t) clip.pattern])
+        {
+            seen[(std::size_t) clip.pattern] = 1;
+            for (const auto& n : song.patterns[(std::size_t) clip.pattern].notes)
+                add (n.channel);
+        }
+    }
+    std::sort (out.begin(), out.end());
+    return out;
 }
 
 bool isNeutral (const Song& song, int mixer)

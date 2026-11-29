@@ -277,16 +277,23 @@ double secondsForTicksCached (const Song& song, std::uint64_t stamp, std::int64_
         int mode = -1, pattern = -1;
         std::int64_t whole = 0; // ticks summed (whole 16ths)
         double seconds = 0.0;
+        // round 190rd (perf 9): the playlist's tempo clips only (tempomap::tempoClips; tempoAtIn over them is tempoAt):
+        // after an edit the sum starts again from 0, and each 16th's lookup walked every clip of the song (Thief: ~800
+        // 16ths x ~500 clips at each edit while it plays, the message thread's top function in --uiperf's edit steps)
+        const Song* song = nullptr;
+        std::vector<const Clip*> clips;
     };
     static Sum sum;
-    if (sum.stamp != stamp || sum.bpm != song.bpm || sum.mode != (int) song.mode || sum.pattern != song.currentPattern || ticks < sum.whole)
-        sum = { stamp, song.bpm, (int) song.mode, song.currentPattern, 0, 0.0 };
+    if (sum.stamp != stamp || sum.bpm != song.bpm || sum.mode != (int) song.mode || sum.pattern != song.currentPattern || ticks < sum.whole
+        || sum.song != &song)
+        sum = { stamp, song.bpm, (int) song.mode, song.currentPattern, 0, 0.0, &song, tempomap::tempoClips (song) };
+    const auto tempo = [&song] (double tick) { return tempomap::tempoAtIn (song, sum.clips, tick); };
     constexpr std::int64_t step = ticksPerStep;
     for (; sum.whole + step <= ticks; sum.whole += step)
-        sum.seconds += (double) step * 60.0 / (std::max (1.0, song.tempoAt ((double) sum.whole)) * ppq);
+        sum.seconds += (double) step * 60.0 / (std::max (1.0, tempo ((double) sum.whole)) * ppq);
     auto seconds = sum.seconds;
     if (const auto rest = ticks - sum.whole; rest > 0)
-        seconds += (double) rest * 60.0 / (std::max (1.0, song.tempoAt ((double) sum.whole)) * ppq);
+        seconds += (double) rest * 60.0 / (std::max (1.0, tempo ((double) sum.whole)) * ppq);
     return seconds;
 }
 } // namespace
@@ -455,7 +462,8 @@ void TimeDisplay::paint (juce::Graphics& g)
         {
             fit = key;
             fit.caption = textcache::stringWidth (captionFont, caption);
-            const auto room = (float) area.getWidth() - 8.0f;
+            // round 190qg: a short display (FL's one-row toolbar) keeps the caption's corner free of digits
+            const auto room = (float) area.getWidth() - 8.0f - (area.getHeight() < 36 ? fit.caption + 6.0f : 0.0f);
             for (int i = 0; i < 16 && textcache::stringWidth (big, readout) > room; ++i)
                 big = big.withHeight (big.getHeight() * 0.94f);
             fit.digits = big.getHeight();
@@ -463,7 +471,8 @@ void TimeDisplay::paint (juce::Graphics& g)
         big = big.withHeight (fit.digits);
         const auto captionWidth = fit.caption;
         g.setFont (big);
-        g.drawText (readout, area.withTrimmedTop (2), juce::Justification::centred, false);
+        g.drawText (readout, (area.getHeight() < 36 ? area.withTrimmedRight ((int) std::ceil (captionWidth) + 6) : area).withTrimmedTop (2),
+                    juce::Justification::centred, false);
         g.setColour (colour::textSecondary);
         g.setFont (captionFont);
         g.drawText (caption, area.withTrimmedRight (4).withTrimmedTop (2).withHeight (10).withLeft (area.getRight() - 4 - (int) std::ceil (captionWidth) - 1),
@@ -977,7 +986,7 @@ void PerformanceMeter::setSplit (std::uint64_t liveNs, std::uint64_t aheadNs, st
 juce::Rectangle<float> PerformanceMeter::barBox() const
 {
     auto area = getLocalBounds();
-    auto row1 = area.removeFromTop (area.getHeight() / 2).reduced (0, 4);
+    auto row1 = area.removeFromTop (area.getHeight() / 2).reduced (0, getHeight() < 50 ? 1 : 4); // (round 190qg: as paint)
     row1.removeFromLeft (30);
     row1.removeFromRight (34);
     if (underruns > 0)
@@ -1098,8 +1107,9 @@ void PerformanceMeter::paint (juce::Graphics& g)
         return;
     }
     auto area = getLocalBounds();
-    auto row1 = area.removeFromTop (area.getHeight() / 2).reduced (0, 4);
-    auto row2 = area.reduced (0, 4);
+    const auto pad = getHeight() < 50 ? 1 : 4; // (round 190qg: FL's one-row toolbar gives the panel ~37 px)
+    auto row1 = area.removeFromTop (area.getHeight() / 2).reduced (0, pad);
+    auto row2 = area.reduced (0, pad);
     const juce::Font caption (font (type::caption - 1.0f, true)), number (font (type::caption));
 
     // CPU: caption, bar, percent
@@ -1260,7 +1270,11 @@ void ChordPanel::mouseDown (const juce::MouseEvent& e)
 
 ui::Hint ChordPanel::hintAt (juce::Point<int>)
 {
-    return { tr ("Detected chord"), {}, false, false };
+    // issue #303 (round 190ri): while nothing is detected ("---") the hint says what the panel is for
+    if (text.trim().isEmpty() || text.removeCharacters ("- ").isEmpty())
+        return { tr ("Chord detection: play notes (MIDI keyboard or the typing keyboard) or select notes in the Piano roll and the chord's name shows here  [RMB] chord style and display delay"),
+                 {}, false, true };
+    return { tr ("Detected chord"), {}, false, true };
 }
 
 // --- Ableton Link toggle (round 190gl) ---------------------------------------------------------------------------
@@ -1744,6 +1758,22 @@ bool OutputMonitor::update (double nowMs)
         stopOverlay();
         return false;
     }
+    // Round 190sb (the first 15 s after start-up): the oscilloscope and the spectrum stop once the silence has let every
+    // part of their picture fall out of sight (the bars below -60 dB, no hold line, no clip light, the bands under
+    // 1e-4 of their height), not only when the long view's 8.5 s of history has scrolled out too: the start-up sound
+    // kept the toolbar at the display's rate for ~13 s after every start (1-20 % of a core on the message thread,
+    // Windows), the same picture over and over. The long view's history still scrolls at the idle poll's rate, so
+    // switching to it shows what it would have.
+    const auto settled = mode != longView && silentMs > 0.0 && clipMs <= 0.0 && sideClipMs[0] <= 0.0 && sideClipMs[1] <= 0.0
+                         && sideHeld[0] == 0.0f && sideHeld[1] == 0.0f && sidePeak[0] < 1.0e-3f && sidePeak[1] < 1.0e-3f
+                         && std::all_of (bands.begin(), bands.end(), [] (float b) { return b < visible; });
+    if (settled)
+    {
+        peak = held = 0.0f; // (none of these show: the bars start at -60 dB, the bands' height is under 1e-4)
+        sidePeak.fill (0.0f);
+        bands.fill (0.0f);
+        stopOverlay();
+    }
 
     // long view: the level scrolls from right to left, one column per 1/30 s (the loudest frame of it)
     column = juce::jmax (column, now);
@@ -1758,6 +1788,8 @@ bool OutputMonitor::update (double nowMs)
         if (mode == longView)
             frameChanged();
     }
+    if (settled)
+        return false; // (the idle poll goes on stepping it: the display's rate again at the next sound)
 
     if (mode == spectrum)
     {
@@ -2241,7 +2273,7 @@ void CustomizePanel::paint (juce::Graphics& g)
     g.setColour (colour::textSecondary);
     g.drawText (tr ("Icon size"), bottom.removeFromTop (28).withWidth (104), juce::Justification::centredLeft);
     bottom.removeFromTop (6);
-    g.drawText (tr ("UI scale"), bottom.removeFromTop (28).withWidth (104), juce::Justification::centredLeft);
+    g.drawText (tr ("Interface size"), /* (round 190qw, 190qx §2.1: one value, one name, as Settings) */ bottom.removeFromTop (28).withWidth (104), juce::Justification::centredLeft);
 }
 
 void CustomizePanel::mouseDown (const juce::MouseEvent& e)

@@ -1,14 +1,14 @@
 ---
-source: e1ff018baf
+source: 2b3ac1f443
 ---
-LYNX SHARE salva i progetti come file `.lynx`. Apre anche i progetti di altri programmi, carica i comuni file audio ed esporta audio, MIDI e progetti per altri programmi. La tabella elenca ogni formato della 0.1.31 alpha.
+LYNX SHARE salva i progetti come file `.lynx`. Apre anche i progetti di altri programmi, carica i comuni file audio ed esporta audio, MIDI e progetti per altri programmi. La tabella elenca ogni formato della 0.1.32 alpha.
 
 Un progetto aperto dal formato di un altro programma è un'importazione. `File › Salva` chiede allora dove scrivere un file `.lynx`, e il file originale non viene mai modificato.
 
 ## Aprire un progetto di un altro programma
 
 1. Scegli `File › Apri...` (`Ctrl+O`).
-2. Seleziona un file `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid` o `.zip`.
+2. Seleziona un file `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` o un modulo tracker (`.mod`, `.xm`, `.s3m`, `.it`).
 3. Scegli `Aiuto › Ultimo report di importazione del progetto` per leggere cosa è stato approssimato o tralasciato.
 4. Scegli `File › Salva` e seleziona dove scrivere il file `.lynx`.
 
@@ -16,7 +16,7 @@ Un progetto aperto dal formato di un altro programma è un'importazione. `File �
 
 | Formato | Apri | Salva / Esporta | Note |
 |---|---|---|---|
-| `.lynx` | `File › Apri...` | `File › Salva`, con salvataggio automatico | Il formato di progetto di LYNX SHARE (JSON). `File › Salva una copia per un LYNX precedente...` scrive una copia che 0.1.27 o 0.1.28 apre, ed elenca ciò che quella versione non può conservare |
+| `.lynx` | `File › Apri...` | `File › Salva`, con salvataggio automatico | Il formato di progetto di LYNX SHARE (JSON). `File › Salva una copia per un LYNX precedente...` scrive una copia che 0.1.27, 0.1.28, 0.1.30 o 0.1.31 apre, ed elenca ciò che quella versione non può conservare |
 | `.zip` | `File › Apri...` lo estrae in una cartella e apre il progetto al suo interno | `File › Esporta › Pacchetto di loop zippato...` | Apre anche il pacchetto di loop zippato di FL Studio |
 | `.lynxpack` | Si apre dopo un riepilogo. Una parte viene unita al progetto dell'host | `File › Sessione online › Invia progetto...` | Un progetto o una parte inviati in una [sessione online](/wiki/online-sessions/). Le parti con plugin di terze parti viaggiano come render audio più le impostazioni del plugin |
 | `.flp` | `File › Apri...` | `File › Esporta › Progetto FL Studio...`, un progetto FL Studio 2026 o un pacchetto di loop zippato | I plugin nativi suonano su motori ricreati con diversi gradi di esattezza. I pacchetti FLEX non vengono mai aperti. In esportazione, gli strumenti e gli effetti solo LYNX vengono renderizzati in audio o sostituiti con il plugin FL più vicino, e i modulatori vengono tralasciati. Vedi [Se vieni da FL Studio](/wiki/coming-from-fl-studio/) |
@@ -75,6 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 - Un `.flp`, `.als`, `.flm`, `.dawproject`, `.band` o `.blx` non viene mai scritto quando salvi. I comandi di esportazione scrivono file nuovi.
 - I file `.wv` sono di sola lettura.
 - Uno `.zip` viene prima estratto in una cartella, poi si apre il progetto al suo interno.
+- I file `.bwproject` di Bitwig Studio non si aprono. Esporta un DAWproject da Bitwig e apri quello, e per tornare indietro usa `File › Esporta › DAWproject (.dawproject)...`.
 
 ## Correlati
 

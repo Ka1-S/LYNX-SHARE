@@ -1,5 +1,5 @@
 ---
-source: 933ca35b0b
+source: d0d9cb802d
 ---
 ![Plugin yöneticisinin alt kısmı; her plugin dosyasının ayrı bir süreçte incelendiğini belirten notla](/assets/img/wiki/plugin-manager-scan.webp)
 
@@ -50,7 +50,7 @@ Standart klasörler ve sizin eklediğiniz klasörler taranır:
 
 ## Yerleşik ve ayrı plugin pencereleri
 
-Bir plugin'in editörü, diğer paneller gibi ana pencerenin içinde açılır. Plugin penceresinin menüsündeki `Ayrılmış` o plugin'e kendi penceresini verir, aynı menüdeki `Üste sabitle` ise ayrılmış bir pencereyi LYNX SHARE'in diğer pencerelerinin üstünde tutar.
+Bir plugin'in editörü, diğer paneller gibi ana pencerenin içinde açılır. Plugin penceresinin menüsündeki `Ayrılmış` o plugin'e kendi penceresini verir, aynı menüdeki `Her zaman üstte` ise ayrılmış bir pencereyi LYNX SHARE'in diğer pencerelerinin üstünde tutar.
 
 `Seçenekler › Genel ayarlar...` içindeki `Tüm yeni eklentileri ayır`, eklediğiniz her plugin'i ayrı pencerede açar. `Araçlar › Tüm plugin düzenleyicilerini şuna geçir` projedeki tüm plugin'ler için `Yerleşik` veya `Ayrılmış` ayarlar.
 
@@ -111,7 +111,7 @@ LYNX SHARE'in kendi efektleri ve enstrümanları, örneğin Facet EQ, Apex Limit
 
 - Bütün pluginler tek bir CLAP dosyasında, `LYNX Plugins.clap` içindedir. Kısa bir liste VST3 olarak, Linux'ta ise LV2 olarak da gelir.
 - Paketteki enstrümanlar: LYNX FM10, LYNX Model, LYNX Fourfold, LYNX Wavecoil ve LYNX Duoloom.
-- Windows'ta `LYNX-Plugins-<version>-win-x64.7z` dosyasını alın (yaklaşık 20 MB). `.zip` (yaklaşık 195 MB) aynı dosyaları içerir.
+- Windows'ta `LYNX-Plugins-<version>-win-x64.7z` dosyasını alın (yaklaşık 20 MB). `.zip` (yaklaşık 190 MB) aynı dosyaları içerir.
 - Arşivdeki kurulum betiğini çalıştırın (Windows'ta `install.cmd`, macOS ve Linux'ta `install.sh`), ardından DAW'ınızda pluginleri yeniden tarayın.
 - Bir plugin LYNX SHARE içindekiyle aynı editörü açar ve durumu LYNX SHARE'de proje olarak açılır.
 

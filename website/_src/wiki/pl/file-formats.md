@@ -1,14 +1,14 @@
 ---
-source: e1ff018baf
+source: 2b3ac1f443
 ---
-LYNX SHARE zapisuje projekty jako pliki `.lynx`. Otwiera też projekty innych programów, wczytuje typowe pliki audio oraz eksportuje audio, MIDI i projekty dla innych programów. Tabela wylicza każdy format wersji 0.1.31 alpha.
+LYNX SHARE zapisuje projekty jako pliki `.lynx`. Otwiera też projekty innych programów, wczytuje typowe pliki audio oraz eksportuje audio, MIDI i projekty dla innych programów. Tabela wylicza każdy format wersji 0.1.32 alpha.
 
 Projekt otwarty z formatu innego programu to import. `Plik › Zapisz` pyta wtedy, gdzie zapisać plik `.lynx`, a oryginalny plik nigdy nie jest zmieniany.
 
 ## Otwórz projekt z innego programu
 
 1. Wybierz `Plik › Otwórz...` (`Ctrl+O`).
-2. Wskaż plik `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid` lub `.zip`.
+2. Wskaż plik `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` lub moduł trackerowy (`.mod`, `.xm`, `.s3m`, `.it`).
 3. Wybierz `Pomoc › Ostatni raport importu projektu`, żeby przeczytać, co zostało przybliżone lub pominięte.
 4. Wybierz `Plik › Zapisz` i wskaż, gdzie zapisać plik `.lynx`.
 
@@ -16,7 +16,7 @@ Projekt otwarty z formatu innego programu to import. `Plik › Zapisz` pyta wted
 
 | Format | Otwieranie | Zapis / eksport | Uwagi |
 |---|---|---|---|
-| `.lynx` | `Plik › Otwórz...` | `Plik › Zapisz`, z autozapisem | Własny format projektu LYNX SHARE (JSON). `Plik › Zapisz kopię dla starszego LYNX...` zapisuje kopię, którą otworzy 0.1.27 lub 0.1.28, i wymienia, czego ta wersja nie zachowa |
+| `.lynx` | `Plik › Otwórz...` | `Plik › Zapisz`, z autozapisem | Własny format projektu LYNX SHARE (JSON). `Plik › Zapisz kopię dla starszego LYNX...` zapisuje kopię, którą otworzy 0.1.27, 0.1.28, 0.1.30 lub 0.1.31, i wymienia, czego ta wersja nie zachowa |
 | `.zip` | `Plik › Otwórz...` rozpakowuje go do folderu i otwiera projekt w środku | `Plik › Eksportuj › Spakowany pakiet loopów...` | Otwiera też spakowaną paczkę pętli FL Studio |
 | `.lynxpack` | Otwiera się po podsumowaniu. Partia jest scalana z projektem gospodarza | `Plik › Sesja online › Wyślij projekt...` | Projekt lub partia wysłana w [sesji online](/wiki/online-sessions/). Partie pluginów zewnętrznych podróżują jako rendery audio plus ustawienia pluginu |
 | `.flp` | `Plik › Otwórz...` | `Plik › Eksportuj › Projekt FL Studio...`, projekt FL Studio 2026 albo spakowana paczka pętli | Natywne pluginy grają na odtworzonych silnikach o różnej dokładności. Paczki FLEX nigdy nie są otwierane. Przy eksporcie instrumenty i efekty tylko z LYNX są renderowane do audio albo zamieniane na najbliższy plugin FL, a modulatory są pomijane. Zobacz [Przejście z FL Studio](/wiki/coming-from-fl-studio/) |
@@ -75,6 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 - Pliki `.flp`, `.als`, `.flm`, `.dawproject`, `.band` i `.blx` nigdy nie są nadpisywane przy zapisie. Polecenia eksportu zapisują nowe pliki.
 - Pliki `.wv` są tylko do odczytu.
 - Plik `.zip` jest najpierw rozpakowywany do folderu, a potem otwierany jest projekt w środku.
+- Własne pliki `.bwproject` programu Bitwig Studio się nie otwierają. Wyeksportuj z Bitwiga DAWproject i otwórz go, a z powrotem przejdziesz przez `Plik › Eksportuj › DAWproject (.dawproject)...`.
 
 ## Powiązane
 

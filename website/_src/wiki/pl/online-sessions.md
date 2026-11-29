@@ -1,5 +1,5 @@
 ---
-source: bf45e1d436
+source: bcc9f238f9
 ---
 Z innymi osobami można pracować nad projektem na dwa sposoby, oba w `Plik › Sesja online`. Paczka to plik, który wysyłasz znajomemu, a on odsyła partię z powrotem. Nie potrzebuje sieci, konta ani serwera. Sesja na żywo łączy wszystkich przez internet przez przekaźnik LYNX SHARE, a każda zmiana trafia do wszystkich. W jednym projekcie bierze udział do 4 osób, razem z tobą.
 
@@ -108,7 +108,8 @@ Sesja na żywo łączy się tylko wtedy, gdy w niej jesteś. Wszystko idzie prze
 ## Warto wiedzieć
 
 - `Tylko własna partia` to uprzejmość między muzykami, nie ochrona przed kopiowaniem. Paczka to zwykły zip.
-- Obie strony powinny używać tej samej wersji LYNX SHARE. Podsumowanie paczki ostrzega, gdy się różnią.
+- Wszyscy w sesji muszą używać LYNX SHARE 0.1.32. Gość z wersją 0.1.31.x zachowuje własne tempo i ustawienia projektu, a gospodarz zostaje o tym poinformowany. Podsumowanie paczki ostrzega, gdy wersje się różnią.
+- Jeszcze niewspółdzielone w sesji na żywo: VCA, głośność główna, modulatory, siatka klipów, grooves, migawki miksu i wygląd Mastera. Zmiana któregoś z nich zostaje na twoim komputerze, a podpowiedź mówi o tym za pierwszym razem.
 - Gość, któremu zerwie się połączenie, łączy się sam ponownie i zachowuje swoje zmiany.
 - Jeśli LYNX SHARE gospodarza zamknie się w trakcie sesji, przy następnym starcie program proponuje jej wznowienie, a goście łączą się sami ponownie.
 - Jeśli LYNX SHARE gościa zamknie się w trakcie sesji, przy następnym starcie program pyta, czy wrócić. `Wróć` przywraca cię jako tę samą osobę, z twoją partią i wszystkim, co zmieniłeś. Działa to przez 12 godzin.

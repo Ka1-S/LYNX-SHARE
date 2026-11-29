@@ -1,5 +1,5 @@
 ---
-source: 933ca35b0b
+source: d0d9cb802d
 ---
 ![Het onderste deel van het Pluginbeheer, met de opmerking dat elk pluginbestand in een apart proces wordt onderzocht](/assets/img/wiki/plugin-manager-scan.webp)
 
@@ -50,7 +50,7 @@ De standaardmappen worden gescand, plus die je zelf toevoegt:
 
 ## Vastgemaakte en losgemaakte pluginvensters
 
-De editor van een plugin opent in het hoofdvenster, net als de andere panelen. Met `Losgemaakt` in het menu van het pluginvenster krijgt die plugin een eigen venster, en met `Bovenop vastzetten` in hetzelfde menu blijft een losgemaakt venster boven de andere vensters van LYNX SHARE.
+De editor van een plugin opent in het hoofdvenster, net als de andere panelen. Met `Losgemaakt` in het menu van het pluginvenster krijgt die plugin een eigen venster, en met `Altijd bovenop` in hetzelfde menu blijft een losgemaakt venster boven de andere vensters van LYNX SHARE.
 
 Met `Alle nieuwe plug-ins losmaken` in `Opties › Algemene instellingen...` opent elke plugin die je toevoegt losgemaakt. Met `Extra › Alle plugin-editors omschakelen naar` stel je `Vastgemaakt` of `Losgemaakt` in voor alle plugins van het project.
 
@@ -111,7 +111,7 @@ De eigen effecten en instrumenten van LYNX SHARE, zoals Facet EQ, Apex Limiter, 
 
 - Alle plugins zitten in één CLAP-bestand, `LYNX Plugins.clap`. Een korte lijst is er ook als VST3 en, op Linux, als LV2.
 - Instrumenten in het pakket: LYNX FM10, LYNX Model, LYNX Fourfold, LYNX Wavecoil en LYNX Duoloom.
-- Neem op Windows `LYNX-Plugins-<version>-win-x64.7z` (ongeveer 20 MB). De `.zip` (ongeveer 195 MB) bevat dezelfde bestanden.
+- Neem op Windows `LYNX-Plugins-<version>-win-x64.7z` (ongeveer 20 MB). De `.zip` (ongeveer 190 MB) bevat dezelfde bestanden.
 - Start het installatiescript in het archief (`install.cmd` op Windows, `install.sh` op macOS en Linux) en laat je DAW de plugins opnieuw scannen.
 - Een plugin opent dezelfde editor als in LYNX SHARE, en zijn status opent in LYNX SHARE als project.
 

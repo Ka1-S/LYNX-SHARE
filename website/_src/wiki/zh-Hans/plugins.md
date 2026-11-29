@@ -1,5 +1,5 @@
 ---
-source: 933ca35b0b
+source: d0d9cb802d
 ---
 ![插件管理器的下半部分，带有一条说明：每个插件文件都在独立进程中检查](/assets/img/wiki/plugin-manager-scan.webp)
 
@@ -50,7 +50,7 @@ JSFX 脚本是 REAPER 的效果器和乐器格式，可在所有系统上运行�
 
 ## 停靠和分离的插件窗口
 
-插件的编辑器像其他面板一样在主窗口内打开。插件窗口菜单中的 `已分离` 会给该插件一个独立窗口，同一菜单中的 `固定在最前` 会让分离的窗口保持在 LYNX SHARE 其他窗口之上。
+插件的编辑器像其他面板一样在主窗口内打开。插件窗口菜单中的 `已分离` 会给该插件一个独立窗口，同一菜单中的 `总在最前` 会让分离的窗口保持在 LYNX SHARE 其他窗口之上。
 
 `选项 › 常规设置...` 中的 `分离所有新插件` 会让你添加的每个插件都以分离方式打开。`工具 › 将所有插件编辑器切换为` 可把工程中所有插件设为 `已停靠` 或 `已分离`。
 
@@ -111,7 +111,7 @@ LYNX SHARE 自己的效果器和乐器，例如 Facet EQ、Apex Limiter、LYNX T
 
 - 所有插件都在一个 CLAP 文件 `LYNX Plugins.clap` 里。其中一小部分也提供 VST3 版本，在 Linux 上还提供 LV2 版本。
 - 包中的乐器：LYNX FM10、LYNX Model、LYNX Fourfold、LYNX Wavecoil 和 LYNX Duoloom。
-- 在 Windows 上，请选 `LYNX-Plugins-<version>-win-x64.7z`（约 20 MB）。`.zip`（约 195 MB）里的文件完全相同。
+- 在 Windows 上，请选 `LYNX-Plugins-<version>-win-x64.7z`（约 20 MB）。`.zip`（约 190 MB）里的文件完全相同。
 - 运行压缩包里的安装脚本（Windows 用 `install.cmd`，macOS 和 Linux 用 `install.sh`），然后在你的 DAW 里重新扫描插件。
 - 插件打开的编辑器和 LYNX SHARE 里的一样，它的状态可以在 LYNX SHARE 中作为工程打开。
 

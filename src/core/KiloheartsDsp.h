@@ -11,7 +11,10 @@
 // keeps law 0 = FL's Effector, bit for bit):
 //   [12] law: code / 64 — 8 Ring Mod, 16 Reverser, 24 Resonator, 32 Phase Distortion, 40 Shaper (round 190nb's k / 8,
 //        the same floats), round 190nh: 41 Comb Filter, 42 Chorus, 43 Trance Gate, 44 Distortion, 45 Bitcrush,
-//        46 Frequency Shifter, 47 Phaser, 48 Ensemble, 49 Nonlinear Filter; 0 = none
+//        46 Frequency Shifter, 47 Phaser, 48 Ensemble, 49 Nonlinear Filter; round 190py: 50 Flanger, 51 Dual Delay,
+//        52 Ensemble with the plug-in's own voice motions (48 stays for slots saved with it); round 190qz: 53 Ring Mod
+//        with the plug-in's own 2× path (8 stays for slots saved with it), 54 Formant Filter, 55 Delay, 56 Clipper
+//        (slots saved with their earlier stand-ins, Facet EQ / Echoform / Fruity Soft Clipper, keep them); 0 = none
 //   [13 …] the law's values (encodings below); the mix is Effector's own Wet knob [2]
 //   Shaper: [17] point count / 16, [18 + 2 k] x, [19 + 2 k] y as (v + 1) / 2, k < 12
 //   Trance Gate: [24 + k] step k as (on + 2 tie) / 3, k < 64
@@ -25,7 +28,10 @@
 namespace lynx::khsdsp
 {
 enum class Law { none = 0, ringMod, reverser, resonator, phaseDistortion, shaper,
-                 comb, chorus, tranceGate, distortion, bitcrush, freqShift, phaser, ensemble, nonlinearFilter };
+                 comb, chorus, tranceGate, distortion, bitcrush, freqShift, phaser, ensemble, nonlinearFilter,
+                 flanger, dualDelay, ensemble2, // round 190py: codes 50, 51, 52 (ensemble2: the plug-in's own voice motions)
+                 ringMod2, formant, delay, clipper }; // round 190qz: codes 53 (Ring Mod with the plug-in's own 2× path),
+                                                      // 54 (Formant Filter), 55 (Delay), 56 (Clipper)
 constexpr int lawParam = 12;
 constexpr int valueParam = 13; // + k
 constexpr int shaperCountParam = 17, shaperPointParam = 18, maxShaperPoints = 12;
@@ -43,11 +49,13 @@ inline Law lawOf (float v) noexcept
     const int c = (int) std::lround (v * 64.0f);
     if (c >= 8 && c <= 40 && c % 8 == 0)
         return (Law) (c / 8);
-    return c >= 41 && c <= 49 ? (Law) (6 + c - 41) : Law::none;
+    return c >= 41 && c <= 56 ? (Law) (6 + c - 41) : Law::none;
 }
 inline float lawValue (Law l) noexcept { return (float) lawCode (l) / 64.0f; }
-// the latency a law reports (the comb filter's 16-tap sinc read is centred 7 samples late, dry and wet alike)
-inline int lawLatency (Law l) noexcept { return l == Law::comb ? 7 : 0; }
+// the latency a law reports (the comb filter's 16-tap sinc read is centred 7 samples late, dry and wet alike; round
+// 190py: the Flanger's dry and wet come 16 samples late, the centre of its 2× up-sampler's 32 taps)
+// round 190qz: the Ring Mod's 2× path (its two 15-tap half-bands) makes dry and wet 7 samples late
+inline int lawLatency (Law l) noexcept { return l == Law::comb || l == Law::ringMod2 ? 7 : l == Law::flanger ? 16 : 0; }
 
 constexpr double pi = 3.141592653589793, twoPi = 6.283185307179586;
 
@@ -92,11 +100,18 @@ constexpr double driveLo = 0.25, driveHi = 16.0;
 // [18] quantize; the mix is Wet
 constexpr double crushLo = 100.0, crushHi = 50000.0;
 // Frequency Shifter: [13] shift (v − ½) · 10 kHz (±5 kHz)
-// Ensemble: [13] voices / 16, [14] detune, [15] spread, [16] motion / 2 (random, symmetric, sine); the mix is Wet
+// Ensemble (laws 48 and 52): [13] voices / 16, [14] detune, [15] spread, [16] motion / 2 (random, symmetric, sine); the mix is Wet
 // round 190oc — Nonlinear Filter: [13] type / 4 (low, band, high pass, notch, all-pass), [14] mode / 8 (clean, saturated,
 // tubular, clipped, warm, biased, fuzzy, metallic, digital: the plug-in's order), [15] cutoff logv 20 … 20 480 Hz,
 // [16] Q logv 0.5 … 24, [17] drive; the mix is Wet
 constexpr double nlfCutLo = 20.0, nlfCutHi = 20480.0, nlfQLo = 0.5, nlfQHi = 24.0;
+// round 190py — Flanger: [13] delay × 64 s, [14] depth × 64 s (powers of two: the snapin's floats come back exactly),
+// [15] rate / 32 Hz, [16] offset (v + 1) / 2, [17] motion (v + 10) / 20 Hz, [18] feedback (v + 1) / 2, [19] spread,
+// [20] barber-pole (1); the mix is Wet
+constexpr float flSeconds = 64.0f, flRateHz = 32.0f;
+// Dual Delay: [13] time / 16 s, [14] ratio / 4, [15] steps / 64, [16] denominator index / 6 (4, 4t, 8, 8t, 16, 16t, 32),
+// [17] sync (1), [18] feedback, [19] cross-talk, [20] spread, [21] tone (v + 1) / 2, [22] duck; the mix is Wet
+constexpr float ddSeconds = 16.0f, ddRatio = 4.0f;
 inline double gateStepsPerBeat (float v) noexcept
 {
     static constexpr double steps[7] { 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0 };
@@ -138,8 +153,9 @@ struct Ring
 class Engine
 {
 public:
-    // buffers (Reverser, Resonator) are allocated only for a slot that holds a Kilohearts law when it is created
-    void prepare (double sampleRate, bool allocate)
+    // buffers (Reverser, Resonator) are allocated only for a slot that holds a Kilohearts law when it is created; round
+    // 190py: the Dual Delay's second pair of lines only for a slot created with that law
+    void prepare (double sampleRate, bool allocate, Law createdWith = Law::none)
     {
         fs = sampleRate;
         if (allocate)
@@ -150,6 +166,9 @@ public:
                 c.allocate ((std::size_t) (fs / 8.0) + 16);
             for (auto& c : line) // round 190nh: comb (1 / 10 Hz), chorus (0.1 + 0.1 s) and ensemble (31 ms) lines
                 c.allocate ((std::size_t) (0.25 * fs) + 64);
+            if (createdWith == Law::dualDelay) // round 190py: the second time's lines (time × ratio, up to 2.56 s × 2)
+                for (auto& c : ddLine2)
+                    c.allocate ((std::size_t) (5.2 * fs) + 16);
         }
         reset();
     }
@@ -205,11 +224,27 @@ public:
         for (auto& v : ensAp)
             v = {};
         nlfReset();
+        flReset();
+        ddReset();
+        ens2Reset();
+        rm2Reset();
+        fmReset();
+        dlReset();
+        clReset();
     }
     void setSongBeats (double b) noexcept { songBeats = b; songKnown = true; }
     // round 190oc: LYNX's own half-band (the Nonlinear Filter's 2× resampler): its all-pass coefficients, A0's at the even
     // places, A1's at the odd ones (tests, docs)
     static std::vector<double> nonlinearHalfBand() { const auto& a = nlfHalfBand().a; return { a.begin(), a.end() }; }
+    // round 190qz: the Ring Mod law's half-band, its four odd taps on one side (tests, docs)
+    static std::vector<float> ringMod2Taps() { const auto& t = rm2Taps(); return { t.begin(), t.end() }; }
+    // round 190py: one of the Ensemble law's voice curves (motion 0 random / 1 symmetric / 2 sine, voice 0 … 15, curve 0
+    // delay / 1 cutoff), its 1024 points (tests, docs)
+    static std::vector<float> ensembleCurve (int motion, int voice, int curve)
+    {
+        const float* t = ensCurves().data() + ((std::size_t) (std::clamp (motion, 0, 2) * 16 + std::clamp (voice, 0, 15)) * 2 + (std::size_t) std::clamp (curve, 0, 1)) * ensStride;
+        return { t, t + ensPoints };
+    }
     // round 190nh: the Trance Gate follows a song position only when it moves (a stopped transport: free running)
 
     void process (Law law, float* l, float* r, int n, const float* p, float mix, double bpm) noexcept
@@ -230,6 +265,13 @@ public:
             case Law::freqShift: freqShift (l, r, n, p, mix); break;
             case Law::ensemble: ensemble (l, r, n, p, mix); break;
             case Law::nonlinearFilter: nonlinearFilter (l, r, n, p, mix); break;
+            case Law::flanger: flanger (l, r, n, p, mix); break;
+            case Law::dualDelay: dualDelay (l, r, n, p, mix, bpm); break;
+            case Law::ensemble2: ensemble2 (l, r, n, p, mix); break;
+            case Law::ringMod2: ringMod2 (l, r, n, p, mix); break;
+            case Law::formant: formant (l, r, n, p, mix); break;
+            case Law::delay: delay (l, r, n, p, mix, bpm); break;
+            case Law::clipper: clipper (l, r, n, p, mix); break;
             default: break;
         }
     }
@@ -1364,6 +1406,650 @@ private:
             r[i] = (float) ((1.0 - mix) * line[1].back (b) + sr);
         }
     }
+    // ==== round 190py =============================================================================================
+    // FlangerDsp and DualdelayDsp read statically in HeartCore 2.4 (docs/analise/REA_rodada190py-khs.md) and fitted on
+    // round 190nb's references; LYNX's own code restating the laws as formulas (the up-sampler's taps are LYNX's own).
+
+    // HeartCore's parameter ramp: the first block after a reset (or a sleeping block) takes the setting at once; later a
+    // change moves linearly across the block from the last setting, and a change under 1e-15 holds
+    struct Ramp
+    {
+        float start = 0.0f, target = 0.0f, value = 0.0f, inc = 0.0f, t = 0.0f;
+        bool fresh = true;
+        void set (float v, int steps) noexcept
+        {
+            t = 0.0f;
+            if (fresh)
+            {
+                start = target = value = v;
+                inc = 0.0f;
+                fresh = false;
+            }
+            else if ((double) std::abs (v - target) < 1e-15)
+            {
+                start = target = value = v;
+                inc = 0.0f;
+            }
+            else
+            {
+                start = value = target;
+                target = v;
+                inc = 1.0f / (float) steps;
+            }
+        }
+        void snap (float v) noexcept { start = target = value = v, inc = 0.0f, t = 0.0f, fresh = false; }
+        float step() noexcept
+        {
+            t += 1.0f;
+            value = (target - start) * t * inc + start;
+            return value;
+        }
+    };
+    // a delay line as the snapins keep it: read before the write, the read clamped to what has been written (from 3)
+    struct Line
+    {
+        Ring* ring = nullptr;
+        std::uint32_t fill = 3;
+        void clear() noexcept
+        {
+            if (ring != nullptr && ring->ready())
+                ring->clear();
+            fill = 3;
+        }
+        void push (float v) noexcept
+        {
+            ring->push (v);
+            fill = std::min (fill + 1, ring->mask + 1);
+        }
+        float at (std::uint32_t d) const noexcept { return ring->back (std::min (d, fill)); } // d + 1 samples late
+        // the Catmull-Rom read at `d` samples (taps from ⌊d⌋ + 2 back, t = 1 − frac d)
+        float catmull (float d) const noexcept
+        {
+            const auto i0 = (std::uint32_t) (int) d;
+            const std::uint32_t i = std::min (i0 + 2u, fill);
+            const float t = (1.0f - d) + (float) (int) d, t2 = t * t;
+            const float p0 = ring->back (i), p1 = ring->back (i - 1), p2 = ring->back (i - 2), p3 = ring->back (i - 3);
+            return ((-0.5f * t + 0.0f) + (-0.5f * t + 1.0f) * t2) * p0 + ((0.0f * t + 1.0f) + (1.5f * t - 2.5f) * t2) * p1
+                   + ((0.5f * t + 0.0f) + (-1.5f * t + 2.0f) * t2) * p2 + ((0.0f * t + 0.0f) + (0.5f * t - 0.5f) * t2) * p3;
+        }
+    };
+
+    // ---- Flanger -----------------------------------------------------------------------------------------------
+    // [STATIC] FlangerDsp: the input up 2× (even samples: the input 16 samples late; odd ones: a 32-tap interpolator),
+    // at 2 fs per channel: d = (delay − 1.5 / fs + depth · (½ sin 2π (φ ∓ spread / 4) + ½)) · 2 fs, the line read by
+    // Catmull-Rom (wet) and written with x + feedback · wet; only the even 2× samples are kept (no down-sampling filter):
+    // out = cos (mix π/4) · x + sin (mix π/4) · wet. φ (in turns, double) += rate / 2 fs a 2× sample, wrapped a block.
+    // Barber-pole: an analytic pair (I, Q) of the 2× input feeds two lines per channel (A, B, read at d); with
+    // ψ = 2π (θ − (offset ∓ spread / 4) / 2) (left −, right +), θ += −motion / 4 fs a 2× sample (wrapped a block):
+    // w = cos ψ · A − sin ψ · B, A ← I + fb · w, B ← Q + fb · (cos ψ · B + sin ψ · A), out = dry · (sin ψ · Q + cos ψ · I) +
+    // wet · w. The plug-in's 90° pair is its own design: LYNX uses its own (round 190nb's minimax pair), so the barber-pole
+    // matches in kind, not sample for sample. Asleep (HeartCore's tail: 10 ms), φ and θ advance by the block at once.
+    // The interpolator: LYNX's own windowed sinc at the odd half-sample positions (a Kaiser window over the 32 taps,
+    // β = 5.5, chosen black-box on the references: lab/sweepfl.sh, REA_rodada190py-khs §3), unity at DC.
+    static constexpr double flUpBeta = 5.5;
+    static const std::array<float, 32>& flUpTaps() noexcept
+    {
+        static const std::array<float, 32> taps = [] {
+            auto i0 = [] (double x) { double s = 1.0, t = 1.0; for (int k = 1; k < 40; ++k) { t *= (x / (2.0 * k)) * (x / (2.0 * k)); s += t; } return s; };
+            std::array<double, 32> h {};
+            double sum = 0.0;
+            for (int k = 0; k < 32; ++k)
+            {
+                const double u = k - 15.5, r = u / 16.0;
+                h[(std::size_t) k] = std::sin (pi * u) / (pi * u) * i0 (flUpBeta * std::sqrt (std::max (0.0, 1.0 - r * r))) / i0 (flUpBeta);
+                sum += h[(std::size_t) k];
+            }
+            std::array<float, 32> f {};
+            for (int k = 0; k < 32; ++k)
+                f[(std::size_t) k] = (float) (h[(std::size_t) k] / sum);
+            return f;
+        }();
+        return taps;
+    }
+    struct FlUp
+    {
+        std::array<float, 32> x {}; // x[k]: the input k samples back
+    };
+    std::array<FlUp, 2> flUp {};
+    std::array<Line, 4> flLines {}; // A left / right (line[0, 1]), B left / right (res[0, 1]: barber-pole)
+    std::array<Hilbert, 2> flHil {};
+    Ramp flDelay, flDepth, flFeedback, flOffset, flDry, flWet;
+    std::array<float, 2> flSpreadOld {}, flSpreadNew {};
+    float flSpreadT = 0.0f, flSpreadInc = 0.0f;
+    bool flSpreadFresh = true, flBarber = false;
+    double flPhase = 0.0, flScroll = 0.0;
+    void flReset() noexcept
+    {
+        flLines[0].ring = &line[0], flLines[1].ring = &line[1], flLines[2].ring = &res[0], flLines[3].ring = &res[1];
+        for (auto& ln : flLines)
+            ln.fill = 3;
+        flUp = {};
+        flHil = {};
+        for (auto* r : { &flDelay, &flDepth, &flFeedback, &flOffset, &flDry, &flWet })
+            *r = {};
+        flSpreadOld = flSpreadNew = {};
+        flSpreadT = flSpreadInc = 0.0f;
+        flSpreadFresh = true;
+        flBarber = false;
+        flPhase = flScroll = 0.0;
+    }
+    void flanger (float* l, float* r, int n, const float* p, float mix) noexcept
+    {
+        if (! line[0].ready() || ! res[0].ready())
+            return;
+        const float sr = (float) fs, sr2 = sr + sr;
+        const float delay = (float) std::clamp ((double) p[valueParam], 0.0, 1.0) / enc::flSeconds;
+        const float depth = (float) std::clamp ((double) p[valueParam + 1], 0.0, 1.0) / enc::flSeconds;
+        const float rate = (float) std::clamp ((double) p[valueParam + 2], 0.0, 1.0) * enc::flRateHz;
+        const float offset = (float) (2.0 * std::clamp ((double) p[valueParam + 3], 0.0, 1.0) - 1.0);
+        const float scroll = (float) (20.0 * std::clamp ((double) p[valueParam + 4], 0.0, 1.0) - 10.0);
+        const float fb = (float) (2.0 * std::clamp ((double) p[valueParam + 5], 0.0, 1.0) - 1.0);
+        const float spread = (float) std::clamp ((double) p[valueParam + 6], 0.0, 1.0);
+        const bool barber = p[valueParam + 7] >= 0.5f;
+        const float a = mix * 0.7853981852531433f, dryV = std::cos (a), wetV = std::sin (a);
+        const std::array<float, 2> sv { spread * -0.25f, spread * 0.25f };
+        auto clearLines = [&] { for (auto& ln : flLines) ln.clear(); };
+        // [MEASURED as round 190nh's sleep] asleep (HeartCore's tail: 10 ms), the LFOs advance by the block at once
+        if (sleeping (l, r, n, std::ceil (0.01 * fs + 0.01) - 61.0))
+        {
+            flOffset.snap (-offset), flDelay.snap (delay), flDepth.snap (depth), flFeedback.snap (fb), flDry.snap (dryV), flWet.snap (wetV);
+            flSpreadOld = flSpreadNew = sv, flSpreadT = flSpreadInc = 0.0f, flSpreadFresh = false;
+            const double dS = barber ? (double) -scroll / (double) sr2 : 0.0;
+            if (barber != flBarber)
+                clearLines();
+            flBarber = barber;
+            flPhase += (double) n * (double) rate / (double) sr;
+            flScroll = barber ? dS * (double) n + flScroll : 0.0;
+            flScroll -= std::floor (flScroll);
+            flPhase -= std::floor (flPhase);
+            return;
+        }
+        flOffset.set (-offset, 2 * n), flDelay.set (delay, 2 * n), flDepth.set (depth, 2 * n), flFeedback.set (fb, 2 * n);
+        if (flSpreadFresh)
+            flSpreadOld = flSpreadNew = sv, flSpreadInc = 0.0f, flSpreadFresh = false;
+        else
+            flSpreadOld = flSpreadNew, flSpreadNew = sv, flSpreadInc = 1.0f / (float) (2 * n);
+        flSpreadT = 0.0f;
+        flDry.set (dryV, n), flWet.set (wetV, n);
+        const double dS = barber ? (double) scroll / (double) (-4.0f * sr) : 0.0;
+        if (! barber)
+            flScroll = 0.0;
+        if (barber != flBarber)
+            clearLines();
+        flBarber = barber;
+        const double dRate = (double) rate / (double) sr2;
+        const float lead = 1.5f / sr;
+        const auto& taps = flUpTaps();
+        float* io[2] { l, r };
+        for (int i = 0; i < n; ++i)
+        {
+            const float dry = flDry.step(), wet = flWet.step();
+            float sub[2][2]; // [2× sample][channel]
+            for (int c = 0; c < 2; ++c)
+            {
+                auto& h = flUp[(std::size_t) c].x;
+                for (int k = 31; k > 0; --k)
+                    h[(std::size_t) k] = h[(std::size_t) k - 1];
+                h[0] = io[c][i];
+                float odd = 0.0f;
+                for (int k = 0; k < 32; ++k)
+                    odd += taps[(std::size_t) k] * h[(std::size_t) k];
+                sub[0][c] = h[16];
+                sub[1][c] = odd;
+            }
+            for (int s = 0; s < 2; ++s)
+            {
+                const float dep = flDepth.step(), fbv = flFeedback.step(), del = flDelay.step(), off = flOffset.step();
+                flSpreadT += 1.0f;
+                const float f = flSpreadT * flSpreadInc, g = 1.0f - f;
+                const float vec[2] { f * flSpreadNew[0] + g * flSpreadOld[0], f * flSpreadNew[1] + g * flSpreadOld[1] };
+                flPhase += dRate;
+                const auto ph = (float) flPhase;
+                float d[2];
+                for (int c = 0; c < 2; ++c)
+                    d[c] = ((del - lead) + dep * (std::sin ((ph + vec[c]) * twoPiF) * 0.5f + 0.5f)) * sr2;
+                if (! barber)
+                {
+                    for (int c = 0; c < 2; ++c)
+                    {
+                        auto& ln = flLines[(std::size_t) c];
+                        const float w = ln.catmull (d[c]);
+                        ln.push (fbv * w + sub[s][c]);
+                        if (s == 0)
+                            io[c][i] = dry * sub[0][c] + wet * w;
+                    }
+                    continue;
+                }
+                flScroll += dS;
+                const auto th = (float) flScroll;
+                for (int c = 0; c < 2; ++c)
+                {
+                    double re, im;
+                    analytic (flHil[(std::size_t) c], (double) sub[s][c], re, im);
+                    const auto in = (float) re, q = (float) im;
+                    const float psi = (th + (off - vec[c]) * 0.5f) * twoPiF, sn = std::sin (psi), cs = std::cos (psi);
+                    auto& A = flLines[(std::size_t) c];
+                    auto& B = flLines[(std::size_t) c + 2];
+                    const float ra = A.catmull (d[c]), rb = B.catmull (d[c]);
+                    const float w = cs * ra - sn * rb;
+                    A.push (w * fbv + in);
+                    B.push ((rb * cs + ra * sn) * fbv + q);
+                    if (s == 0)
+                        io[c][i] = dry * (sn * q + cs * in) + wet * w;
+                }
+            }
+        }
+        flScroll -= std::floor (flScroll);
+        flPhase -= std::floor (flPhase);
+    }
+
+    // ---- Dual Delay --------------------------------------------------------------------------------------------
+    // [STATIC] DualdelayDsp: two stereo lines at T1 = [time · fs] and T2 = [ratio · time · fs] samples (synced: steps ×
+    // the note at the tempo), each read one sample after its time; a time change crossfades the reads over 50 ms
+    // (smoothstep). Feedback with cross-talk as a rotation: u1 = x + fb c · a1 − fb s · a2, u2 = x + fb s · a1 + fb c · a2
+    // (c, s = cos, sin of cross-talk · π/4), each through a tone shelf (a state-variable filter at min (800 Hz, 0.4999 fs),
+    // Q ½: tone ≥ 0 scales its low pass, below 0 its high pass, by 10^(−48 dB · T · |tone| / 20), T the mean time in
+    // seconds: 48 dB a second of echo; the band pass × (0.586 g + 1.414)) into its line. Out: wet_L = √2 (sin β · a1_L +
+    // cos β · a2_L), wet_R = √2 (cos β · a1_R + sin β · a2_R), β = π/4 (1 + spread) (the block's spread takes effect a
+    // block later); ducking: an RMS follower e (e += k (p / e − e), p = the input's mean square, from 0.005) and
+    // gain = clamp (1 − 10 duck² · e, 0, 1); out = (1 − mix) · x + mix · gain · wet.
+    std::array<Ring, 2> ddLine2;
+    std::array<Line, 4> ddLines {}; // line 1 left / right (rev[0, 1]), line 2 left / right (ddLine2)
+    int ddT[2] { -1, -1 }, ddPrev[2] { -1, -1 }, ddXfLeft = 0;
+    Ramp ddFb, ddCt, ddDry, ddWet, ddDuck;
+    std::array<float, 2> ddSpread {};
+    bool ddSpreadFresh = true;
+    float ddEnv = 0.005f;
+    double ddS1[2][2] {}, ddS2[2][2] {}; // the tone filters' states [line][channel]
+    void ddReset() noexcept
+    {
+        ddLines[0].ring = &rev[0], ddLines[1].ring = &rev[1], ddLines[2].ring = &ddLine2[0], ddLines[3].ring = &ddLine2[1];
+        for (auto& ln : ddLines)
+            ln.clear();
+        ddT[0] = ddT[1] = ddPrev[0] = ddPrev[1] = -1;
+        ddXfLeft = 0;
+        for (auto* r : { &ddFb, &ddCt, &ddDry, &ddWet, &ddDuck })
+            *r = {};
+        ddSpread = {};
+        ddSpreadFresh = true;
+        ddEnv = 0.005f;
+        for (auto& a : ddS1)
+            a[0] = a[1] = 0.0;
+        for (auto& a : ddS2)
+            a[0] = a[1] = 0.0;
+    }
+    void dualDelay (float* l, float* r, int n, const float* p, float mix, double bpm) noexcept
+    {
+        if (! rev[0].ready() || ! ddLine2[0].ready())
+            return;
+        const float sr = (float) fs;
+        const float time = (float) std::clamp ((double) p[valueParam], 0.0, 1.0) * enc::ddSeconds;
+        const float ratio = (float) std::clamp ((double) p[valueParam + 1], 0.0, 1.0) * enc::ddRatio;
+        const bool sync = p[valueParam + 4] >= 0.5f;
+        const float fbk = (float) std::clamp ((double) p[valueParam + 5], 0.0, 1.0);
+        const float cross = (float) std::clamp ((double) p[valueParam + 6], 0.0, 1.0);
+        const float spread = (float) std::clamp ((double) p[valueParam + 7], 0.0, 1.0);
+        const float tone = (float) (2.0 * std::clamp ((double) p[valueParam + 8], 0.0, 1.0) - 1.0);
+        const float duck = (float) std::clamp ((double) p[valueParam + 9], 0.0, 1.0);
+        const int xfLen = (int) std::round (sr * 0.05f);
+        // the lines' times (whole samples), at a block's start when no crossfade runs
+        if (ddXfLeft < 1)
+        {
+            ddPrev[0] = ddT[0], ddPrev[1] = ddT[1];
+            float t;
+            if (! sync)
+                t = time;
+            else
+            {
+                const int steps = std::max (1, (int) std::lround (64.0 * std::clamp ((double) p[valueParam + 2], 0.0, 1.0)));
+                const int den = (int) std::lround (6.0 * std::clamp ((double) p[valueParam + 3], 0.0, 1.0));
+                t = (float) ((double) steps * enc::reverserBeats (den) / (double) (float) (std::max (bpm, 1.0) / 60.0));
+            }
+            const float maxT = (float) ((double) ddLines[0].ring->mask / fs) - 0.01f, maxT2 = (float) ((double) ddLine2[0].mask / fs) - 0.01f;
+            t = std::min (std::max (t, 0.0f), maxT);
+            const float t2 = std::min (std::max (ratio * t, 0.0f), maxT2);
+            const int n1 = (int) std::round (t * sr), n2 = (int) std::round (t2 * sr);
+            if (n1 != ddT[0] || n2 != ddT[1])
+            {
+                const bool first = ddT[0] < 0;
+                ddT[0] = n1, ddT[1] = n2;
+                if (first)
+                    ddPrev[0] = n1, ddPrev[1] = n2;
+                else
+                    ddXfLeft = xfLen;
+            }
+        }
+        const float invFs = 1.0f / sr;
+        const float meanNow = (float) (ddT[0] + ddT[1]) * 0.5f * invFs, meanWas = (float) (ddPrev[0] + ddPrev[1]) * 0.5f;
+        const float xf = std::min (1.0f, std::max (0.0f, (float) std::max (0, ddXfLeft - n) / (float) xfLen));
+        const float meanT = xf * xf * (meanWas * invFs - meanNow) * (3.0f - (xf + xf)) + meanNow;
+        // gains: the rotation, the mix, the duck depth (ramped over the block)
+        const float ang = cross * 0.7853981852531433f;
+        ddFb.set (std::cos (ang) * fbk, n), ddCt.set (std::sin (ang) * fbk, n), ddDry.set (1.0f - mix, n), ddWet.set (mix, n);
+        ddDuck.set (duck * duck * 10.0f, n);
+        const float be = spread * 0.7853981852531433f + 0.7853981852531433f;
+        const std::array<float, 2> sp { std::sin (be) * 1.4142135381698608f, std::cos (be) * 1.4142135381698608f };
+        std::array<float, 2> spUse = ddSpread; // the spread set by the block before
+        if (ddSpreadFresh)
+            spUse = sp, ddSpreadFresh = false;
+        ddSpread = sp;
+        // the tone shelf
+        const float x = meanT * 48.0f * tone;
+        double gH = 1.0, gL = 1.0, gB;
+        if (x >= 0.0f)
+        {
+            const float g = std::exp2 (x * -0.16609640419483185f);
+            gL = (double) g, gB = (double) (g * 0.5857864618301392f + 1.4142135381698608f);
+        }
+        else
+        {
+            const float g = std::exp2 (x * 0.16609640419483185f);
+            gH = (double) g, gB = (double) (g * 0.5857864618301392f + 1.4142135381698608f);
+        }
+        const double gc = std::tan (std::min (0.4999 * (double) sr, 800.0) * pi / (double) sr);
+        const double A = 2.0 + gc, D = 1.0 / (A * gc + 1.0), E = D * gc, G = gc + gc;
+        const float k = ddFollow();
+        // HeartCore's sleep: the input silent for longer than the tail (the longer time + 64, as the plug-in reports it;
+        // round 190nh's offset), a block whose echoes reach 2^-20 counting as sound; no advance call
+        if (sleeping (l, r, n, (double) std::max (ddT[0], ddT[1]) + 3.0))
+            return;
+        float peak = 0.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            const float fbv = ddFb.step(), ctv = ddCt.step(), dry = ddDry.step(), wet = ddWet.step(), dk = ddDuck.step();
+            const float x0[2] { l[i], r[i] };
+            float a1[2], a2[2];
+            for (int c = 0; c < 2; ++c)
+            {
+                a1[c] = ddLines[(std::size_t) c].at ((std::uint32_t) ddT[0]);
+                a2[c] = ddLines[(std::size_t) c + 2].at ((std::uint32_t) ddT[1]);
+            }
+            if (ddXfLeft > 0)
+            {
+                --ddXfLeft;
+                float f = std::min (1.0f, std::max (0.0f, (float) ddXfLeft / (float) xfLen));
+                f = (3.0f - (f + f)) * f * f;
+                for (int c = 0; c < 2; ++c)
+                {
+                    a1[c] += (ddLines[(std::size_t) c].at ((std::uint32_t) ddPrev[0]) - a1[c]) * f;
+                    a2[c] += (ddLines[(std::size_t) c + 2].at ((std::uint32_t) ddPrev[1]) - a2[c]) * f;
+                }
+            }
+            for (int c = 0; c < 2; ++c)
+            {
+                const double u[2] { (double) ((fbv * a1[c] + x0[c]) - a2[c] * ctv), (double) (ctv * a1[c] + fbv * a2[c] + x0[c]) };
+                for (int j = 0; j < 2; ++j)
+                {
+                    double& s1 = ddS1[j][c];
+                    double& s2 = ddS2[j][c];
+                    const double v = gc * u[j] + s1;
+                    const double hp = u[j] - (v * A + s2) * D;
+                    const double bp = hp * gc + s1;
+                    const double lp = (v - s2 * gc) * E + s2;
+                    s1 = ((u[j] - lp) - (bp + bp)) * G + s1;
+                    s2 = bp * G + s2;
+                    ddLines[(std::size_t) (c + 2 * j)].push ((float) (hp * gH + lp * gL + bp * gB));
+                }
+            }
+            const float wl = a1[0] * spUse[0] + a2[0] * spUse[1], wr = a1[1] * spUse[1] + a2[1] * spUse[0];
+            peak = std::max (peak, std::max (std::abs (wl), std::abs (wr)));
+            const float pw = std::max ((x0[0] * x0[0] + x0[1] * x0[1]) * 0.5f, 9.5367431640625e-07f);
+            ddEnv = (pw / ddEnv - ddEnv) * k + ddEnv;
+            const float gain = std::min (1.0f, std::max (0.0f, 1.0f - ddEnv * dk)) * wet;
+            l[i] = gain * wl + dry * x0[0];
+            r[i] = gain * wr + dry * x0[1];
+        }
+        if (peak > 9.5367431640625e-07f)
+            quietRun = 0;
+    }
+    // the ducking follower's step: ½ (1 − 2^(−1 / (fs · 50 ms))) [STATIC form; the 50 ms fitted on the Duck renders]
+    float ddFollow() const noexcept { return 0.5f - std::exp2 (-1.0f / ((float) fs * 0.05f)) * 0.5f; }
+    // ---- Ensemble (round 190py: the plug-in's own voice motions) -----------------------------------------------
+    // [STATIC] UnisonDsp, as round 190nh's law 48 but with the plug-in's motion curves and its 2× line: the input goes up
+    // 2× (the Flanger's up-sampler) into one stereo line; voice v reads it by Catmull-Rom 2 d_v − 1 2× samples behind
+    // the newest (d_v = (B − D) + 2D · m_v (u), B = ⌈0.016 fs⌉, D = 0.015 fs; the up-sampler's 16 samples on top), through
+    // its own all-pass (TPT state-variable, Q 1/√2) at f_v = e^(3.912 + 2.996 c_v (w)) Hz (50 … 1000 Hz, ≤ 0.4999 fs, once
+    // a block); gains mix / √n · √2 (cos, sin) θ_v, θ = π/4 ± spread · π/4 (odd voices left, even right, the first centred
+    // when n is odd), voices 2, 3, 6, 7 … inverted, ramped over the block; out = (1 − mix) · x (t − 15 − B) + Σ voices.
+    // u (in curve turns) += (8 detune² + 0.4) / 1024 fs a sample, w += n / 128 fs a block; both wrap.
+    // The curves m_v, c_v (16 voices × delay / cutoff × random / symmetric / sine, 1024 points + 4) are generated as the
+    // plug-in generates them at start-up: random — 1024 draws of the 48-bit linear congruential generator (a · 0x5DEECE66D
+    // + 11, the POSIX drand48 recurrence) from seed 123124439, uniform [0, 1) from bits 24 … 47, three passes of a circular
+    // two-point average, scaled to 0 … 1; symmetric — the random ones, except that odd voices' delay curves mirror the
+    // voice before (1 − m); sine — ½ sin 2π (k · 100 / 1024 + 0.618034 · (16 · curve + v)) + ½. LYNX's own code of that
+    // generator (no table of the plug-in is kept: the curves are made at first use).
+    static constexpr int ensPoints = 1024, ensStride = 1028;
+    static const std::vector<float>& ensCurves() noexcept
+    {
+        static const std::vector<float> t = [] {
+            std::vector<float> c ((std::size_t) 3 * 16 * 2 * ensStride, 0.0f);
+            auto at = [&] (int motion, int voice, int curve) { return c.data() + ((std::size_t) (motion * 16 + voice) * 2 + (std::size_t) curve) * ensStride; };
+            constexpr std::uint64_t mask = (1ULL << 48) - 1;
+            std::uint64_t s = 0x756bad7ULL & mask;
+            auto next = [&] {
+                s = (s * 0x5DEECE66DULL + 0xBULL) & mask;
+                return (float) (int) (s >> 24) * 1.0f * 5.9604644775390625e-08f + 0.0f;
+            };
+            std::vector<float> a ((std::size_t) ensPoints);
+            for (int v = 0; v < 16; ++v)
+                for (int curve = 0; curve < 2; ++curve)
+                    for (int motion = 0; motion < 3; ++motion)
+                    {
+                        float* T = at (motion, v, curve);
+                        if (motion == 0 || (motion == 1 && ((v & 1) == 0 || curve == 1)))
+                        {
+                            for (auto& x : a)
+                                x = next();
+                            auto smooth = [] (const float* from, float* to) {
+                                for (int i = 0; i < ensPoints; ++i)
+                                    to[i] = (from[i] + from[(i + 1) & (ensPoints - 1)]) * 0.5f;
+                            };
+                            smooth (a.data(), T);
+                            smooth (T, a.data());
+                            smooth (a.data(), T);
+                            float lo = 1.0f, hi = 0.0f;
+                            for (int i = 0; i < ensPoints; ++i)
+                                lo = std::min (lo, T[i]), hi = std::max (hi, T[i]);
+                            const float k = 1.0f / (hi - lo);
+                            for (int i = 0; i < ensPoints; ++i)
+                                T[i] = (T[i] - lo) * k;
+                        }
+                        else if (motion == 1)
+                        {
+                            const float* before = at (1, v - 1, curve);
+                            for (int i = 0; i < ensPoints; ++i)
+                                T[i] = 1.0f - before[i];
+                        }
+                        else
+                        {
+                            const float ph = (float) (curve * 16 + v) * 0.6180340051651001f;
+                            for (int i = 0; i < ensPoints; ++i)
+                                T[i] = std::sin (((float) i * 0.09765625f + ph) * 6.2831854820251465f) * 0.5f + 0.5f;
+                        }
+                        for (int i = 0; i < 4; ++i)
+                            T[ensPoints + i] = T[i];
+                    }
+            return c;
+        }();
+        return t;
+    }
+    // a curve at position u (in points): Catmull-Rom from point ⌊u⌋, between ⌊u⌋ + 1 and ⌊u⌋ + 2
+    static float ensAt (const float* T, int i, float f) noexcept
+    {
+        const float f2 = f * f;
+        const float* q = T + (i & (ensPoints - 1));
+        const float w0 = (f * -0.5f + 0.0f) + (f * -0.5f + 1.0f) * f2, w1 = (f * 0.0f + 1.0f) + (f * 1.5f - 2.5f) * f2;
+        const float w2 = (f * 0.5f + 0.0f) + (f * -1.5f + 2.0f) * f2, w3 = (f * 0.0f + 0.0f) + (f * 0.5f - 0.5f) * f2;
+        return w0 * q[0] + w1 * q[1] + w2 * q[2] + w3 * q[3];
+    }
+    struct RampD
+    {
+        double start = 0.0, target = 0.0, value = 0.0, inc = 0.0, t = 0.0;
+        bool fresh = true;
+        void set (double v, int steps) noexcept
+        {
+            t = 0.0;
+            if (fresh)
+                start = target = value = v, inc = 0.0, fresh = false;
+            else if (std::abs (v - target) < 1e-15)
+                start = target = value = v, inc = 0.0;
+            else
+                start = value = target, target = v, inc = (double) (1.0f / (float) steps);
+        }
+        double step() noexcept
+        {
+            t += 1.0;
+            value = (target - start) * t * inc + start;
+            return value;
+        }
+    };
+    struct EnsVoice2
+    {
+        std::array<float, 2> gOld {}, gNew {};
+        float gT = 0.0f, gInc = 0.0f;
+        bool gFresh = true;
+        Ramp cut;
+        double s1[2] {}, s2[2] {};
+    };
+    std::array<EnsVoice2, 16> ens2 {};
+    FlUp ensUp2[2] {};
+    Line ensLine2x[2] {};
+    RampD ensSpeed;
+    Ramp ensDry;
+    double ensU = 0.0, ensW = 0.0;
+    int ensVoicesWas = 0;
+    void ens2Reset() noexcept
+    {
+        ensLine2x[0].ring = &line[0], ensLine2x[1].ring = &line[1];
+        ens2 = {};
+        ensUp2[0] = {}, ensUp2[1] = {};
+        ensSpeed = {};
+        ensDry = {};
+        ensU = ensW = 0.0;
+        ensVoicesWas = 0;
+    }
+    void ensemble2 (float* l, float* r, int n, const float* p, float mix) noexcept
+    {
+        if (! line[0].ready())
+            return;
+        const int voices = std::clamp ((int) std::lround (16.0 * p[valueParam]), 2, 16);
+        const auto detune = (float) std::clamp ((double) p[valueParam + 1], 0.0, 1.0);
+        const auto spread = (float) std::clamp ((double) p[valueParam + 2], 0.0, 1.0);
+        const int motion = std::clamp ((int) std::lround (2.0 * p[valueParam + 3]), 0, 2);
+        const float sr = (float) fs;
+        // HeartCore's sleep: asleep once the input has been silent for 37.5 ms; no advance call (the voices' curves stand
+        // still). [MEASURED] the best single tail on the references (B + D … 2 (B + D) tried: lab/ensvar.sh, REA §4); the
+        // plug-in's own rule after a long silence is not resolved
+        if (sleeping (l, r, n, 0.0375 * fs))
+            return;
+        ensDry.set (1.0f - mix, n);
+        if (ensVoicesWas == 0)
+            ensVoicesWas = voices;
+        const int active = std::max (ensVoicesWas, voices);
+        ensVoicesWas = voices;
+        const auto& curves = ensCurves();
+        const float* delayCurve0 = curves.data() + (std::size_t) motion * 16 * 2 * ensStride;
+        {
+            const double w = ensW * 1024.0;
+            const int wi = (int) std::floor ((float) w);
+            const float wf = (float) w - (float) wi;
+            for (int v = 0; v < 16; ++v)
+            {
+                auto& e = ens2[(std::size_t) v];
+                if (v >= active)
+                {
+                    e.gOld = e.gNew = {}, e.gT = e.gInc = 0.0f, e.gFresh = true;
+                    e.cut = {};
+                    continue;
+                }
+                float g = v < voices ? mix / std::sqrt ((float) voices) : 0.0f;
+                const bool centred = (voices & 1) != 0 && v == 0;
+                if (! centred && (v & 2) != 0)
+                    g = -g;
+                float th = 0.7853981852531433f;
+                if (! centred)
+                    th += spread * ((v & 1) == 0 ? 0.7853981852531433f : -0.7853981852531433f);
+                g *= 1.4142135381698608f;
+                const std::array<float, 2> pair { g * std::cos (th), g * std::sin (th) };
+                if (e.gFresh)
+                    e.gOld = e.gNew = pair, e.gInc = 0.0f, e.gFresh = false;
+                else
+                    e.gOld = e.gNew, e.gNew = pair, e.gInc = 1.0f / (float) n;
+                e.gT = 0.0f;
+                const float c = ensAt (delayCurve0 + ((std::size_t) v * 2 + 1) * ensStride, wi, wf);
+                const double hz = std::min ((double) std::exp (c * 2.995732307434082f + 3.9120230674743652f), (double) sr * 0.4999);
+                e.cut.set ((float) std::tan (hz * pi / (double) sr), n);
+            }
+        }
+        ensSpeed.set ((double) ((detune * detune * 8.0f + 0.4000000059604645f) / (1024.0f * sr)), n);
+        const int B = (int) std::ceil (0.016f * sr);
+        const float D = sr * 0.015f;
+        const auto& taps = flUpTaps();
+        constexpr double sq2 = 1.4142135865763297;
+        for (int i = 0; i < n; ++i)
+        {
+            const double speed = ensSpeed.step();
+            const float dry = ensDry.step();
+            ensU += speed;
+            float* io[2] { l + i, r + i };
+            for (int c = 0; c < 2; ++c)
+            {
+                auto& h = ensUp2[c].x;
+                for (int k = 31; k > 0; --k)
+                    h[(std::size_t) k] = h[(std::size_t) k - 1];
+                h[0] = *io[c];
+                float odd = 0.0f;
+                for (int k = 0; k < 32; ++k)
+                    odd += taps[(std::size_t) k] * h[(std::size_t) k];
+                ensLine2x[c].push (h[16]);
+                ensLine2x[c].push (odd);
+            }
+            float wet[2] { 0.0f, 0.0f };
+            const double u = ensU * 1024.0;
+            const int ui = (int) std::floor ((float) u);
+            const float uf = (float) u - (float) ui;
+            for (int v = 0; v < active; ++v)
+            {
+                auto& e = ens2[(std::size_t) v];
+                e.gT += 1.0f;
+                const float f = e.gT * e.gInc, fo = 1.0f - f;
+                const float gl = f * e.gNew[0] + fo * e.gOld[0], gr = f * e.gNew[1] + fo * e.gOld[1];
+                const double g = (double) e.cut.step();
+                const float m = ensAt (delayCurve0 + (std::size_t) v * 2 * ensStride, ui, uf);
+                float pos = (D + D) * m + ((float) B - D);
+                pos = pos + pos;
+                const int pi0 = (int) std::floor (pos);
+                const float t = pos - (float) pi0, t2 = t * t;
+                const float w0 = (t * -0.5f + 0.0f) + (t * -0.5f + 1.0f) * t2, w1 = (t * 0.0f + 1.0f) + (t * 1.5f - 2.5f) * t2;
+                const float w2 = (t * 0.5f + 0.0f) + (t * -1.5f + 2.0f) * t2, w3 = (t * 0.0f + 0.0f) + (t * 0.5f - 0.5f) * t2;
+                const double A = g + sq2, Dn = 1.0 / (A * g + 1.0), g2 = g + g;
+                for (int c = 0; c < 2; ++c)
+                {
+                    const Ring& rg = *ensLine2x[c].ring;
+                    const auto b = (std::uint32_t) (pi0 - 2);
+                    const double x = (double) ((w0 * rg.back (b) + w1 * rg.back (b + 1)) + (w2 * rg.back (b + 2) + w3 * rg.back (b + 3)));
+                    double& s1 = e.s1[c];
+                    double& s2 = e.s2[c];
+                    const double v1 = g * x + s1;
+                    const double hp = x - (A * v1 + s2) * Dn;
+                    const double bp = hp * g + s1;
+                    const double lp = Dn * g * (v1 - g * s2) + s2;
+                    const double bk = bp * -sq2;
+                    s1 = ((x - lp) + bk) * g2 + s1;
+                    s2 = bp * g2 + s2;
+                    wet[c] += (float) (lp + hp + bk) * (c == 0 ? gl : gr);
+                }
+            }
+            // the dry: 2 B + 1 2× samples back as the plug-in indexes its line, two nearer in LYNX's (16 + B − 1 samples
+            // late; [MEASURED] the mix-0 renders null bit for bit); the voices' reads likewise
+            const auto bd = (std::uint32_t) (std::lround (2.0f * (float) B + 1.0f) - 2);
+            for (int c = 0; c < 2; ++c)
+                *io[c] = dry * ensLine2x[c].ring->back (bd) + wet[c];
+        }
+        ensW += (double) n * (double) (0.0078125f / sr);
+        ensW -= std::floor (ensW);
+        ensU -= std::floor (ensU);
+    }
     // ---- Nonlinear Filter (round 190oc) ------------------------------------------------------------------------
     // DirtyFilterDsp read in HeartCore 2.4 (REA_rodada190oc): a state-variable filter of the Chamberlin form at eight
     // times the rate, hp = x − lp + k · bp, bp += g · hp, lp += g · bp (k = (1 − e^(g / Q)) / g; g solves g + g³ / 24 = ω,
@@ -1695,6 +2381,446 @@ private:
         for (auto& ch : nlfCh)
             ch = {};
         nlfMode = -1;
+    }
+
+    // ---- round 190qz: Ring Mod with the plug-in's own signal path (law 53) ---------------------------------------
+    // [STATIC] RingModDsp (REA_rodada190qz-khs §2): the whole effect runs at 2 fs. Up 2×: the even 2× sample is the
+    // input 4 samples back, the odd one a half-band interpolation of the 8 samples around it; the sine modulator
+    // (phase in turns, double, += f / 2 fs a 2× sample, wrapped once a block; the left channel at φ + s, the right at
+    // φ − s, s = spread / 4, evaluated in float) goes through the rectifier with first-order antiderivative
+    // anti-aliasing (F (m) = ½ (g+ max (m, 0)² + g− min (m, 0)²), y = (F (m) − F (m₋₁)) / (m − m₋₁), or f at the mean
+    // when |m − m₋₁| < 5·10⁻⁶), then m' = 1 + mix · (bias − 1 + y) multiplies the 2× input; down 2× through the same
+    // half-band, then a 15 Hz cookbook high pass (Q 1/√2, direct form II in double). Dry and wet come 7 samples late
+    // (the law reports 7). The plug-in's half-band coefficients are a fixed table: LYNX uses its own design (a
+    // Kaiser-windowed sinc, 15 taps, unity at DC; β = 4.55 chosen black-box on the references, REA §2). Asleep as round
+    // 190nb's law: from a reset until the first block with sound, and from the second all-zero block on.
+    // Encodings: [13] frequency / 32 768 Hz (a power of two: the plug-in's float comes back exactly), [14] spread,
+    // [15] bias, [16] rectify (r + 1) / 2; the mix is Wet.
+    static constexpr double rm2Beta = 4.55;
+    // the half-band's odd taps t[k] (k = 0 nearest the centre … 3) on one side, Σ t = ¼ (with the centre tap ½ and the
+    // other side: unity at DC); the interpolated sample is 2 Σ t[k] (x[c − k] + x[c + 1 + k])
+    static const std::array<float, 4>& rm2Taps() noexcept
+    {
+        static const std::array<float, 4> taps = [] {
+            auto i0 = [] (double x) { double s = 1.0, t = 1.0; for (int k = 1; k < 40; ++k) { t *= (x / (2.0 * k)) * (x / (2.0 * k)); s += t; } return s; };
+            std::array<double, 4> h {};
+            double sum = 0.0;
+            for (int k = 0; k < 4; ++k)
+            {
+                const double u = 2.0 * k + 1.0, r = u / 8.0; // the 2× tap's distance from the centre (15 taps: ±7)
+                h[(std::size_t) k] = std::sin (0.5 * pi * u) / (pi * u) * i0 (rm2Beta * std::sqrt (std::max (0.0, 1.0 - r * r))) / i0 (rm2Beta);
+                sum += h[(std::size_t) k];
+            }
+            std::array<float, 4> f {};
+            for (int k = 0; k < 4; ++k)
+                f[(std::size_t) k] = (float) (0.25 * h[(std::size_t) k] / sum);
+            return f;
+        }();
+        return taps;
+    }
+    struct Rm2Channel
+    {
+        std::array<float, 8> x {};   // the input, x[0] newest
+        std::array<float, 15> u {};  // the 2× stream, u[0] newest
+        float mPrev = 0.0f;          // the previous 2× modulator value (anti-aliasing)
+        double w1 = 0.0, w2 = 0.0;   // the high pass (direct form II)
+    };
+    std::array<Rm2Channel, 2> rm2 {};
+    RampD rm2Inc;
+    Ramp rm2Spread, rm2Bias, rm2Rect, rm2Mix;
+    double rm2Phase = 0.0, rm2HpFor = -1.0;
+    double rm2Hp[5] {}; // b0, b1, b2, a1, a2
+    void rm2Reset() noexcept
+    {
+        rm2 = {};
+        rm2Inc = {};
+        rm2Spread = {}, rm2Bias = {}, rm2Rect = {}, rm2Mix = {};
+        rm2Phase = 0.0;
+    }
+    void ringMod2 (float* l, float* r, int n, const float* p, float mix) noexcept
+    {
+        bool silent = true;
+        for (int i = 0; i < n && silent; ++i)
+            silent = l[i] == 0.0f && r[i] == 0.0f;
+        if (silent)
+        {
+            if (ringAsleep || ++ringSilent > 1)
+            {
+                ringAsleep = true;
+                return;
+            }
+        }
+        else
+        {
+            ringAsleep = false;
+            ringSilent = 0;
+        }
+        if (rm2HpFor != fs)
+        {
+            rm2HpFor = fs;
+            const double w0 = twoPi * 15.0 / fs, cs = std::cos (w0), al = std::sin (w0) / (2.0 * 0.7071067811865476), a0 = 1.0 + al;
+            rm2Hp[0] = (1.0 + cs) / 2.0 / a0, rm2Hp[1] = -(1.0 + cs) / a0, rm2Hp[2] = rm2Hp[0];
+            rm2Hp[3] = -2.0 * cs / a0, rm2Hp[4] = (1.0 - al) / a0;
+        }
+        const int n2 = 2 * n;
+        const double hz = std::clamp ((double) p[valueParam], 0.0, 1.0) * 32768.0;
+        rm2Inc.set (hz / (2.0 * fs), n2);
+        rm2Spread.set (0.25f * std::clamp (p[valueParam + 1], 0.0f, 1.0f), n2);
+        rm2Bias.set (std::clamp (p[valueParam + 2], 0.0f, 1.0f), n2);
+        rm2Rect.set (2.0f * (2.0f * std::clamp (p[valueParam + 3], 0.0f, 1.0f) - 1.0f), n2); // 2 · rectify (−2 … 2)
+        rm2Mix.set (std::clamp (mix, 0.0f, 1.0f), n2);
+        const auto& t = rm2Taps();
+        float* io[2] { l, r };
+        for (int i = 0; i < n; ++i)
+        {
+            // two 2× samples: the modulator for both channels at each
+            float m[2][2]; // [2× sample][channel]
+            float g[2];    // the mix at each
+            float b[2], rp[2], rn[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                // (the odd 2× sample's phase is φ + the even one's increment; φ moves by both)
+                const double inc = rm2Inc.step();
+                const double ph = k == 0 ? rm2Phase : rm2Phase + rm2PrevInc;
+                if (k == 1)
+                    rm2Phase += rm2PrevInc + inc;
+                else
+                    rm2PrevInc = inc;
+                const float s = rm2Spread.step();
+                const float pf = (float) ph;
+                m[k][0] = std::sin ((pf + s) * 6.2831855f);
+                m[k][1] = std::sin ((pf - s) * 6.2831855f);
+                b[k] = rm2Bias.step();
+                const float rr = rm2Rect.step();
+                rp[k] = std::min (1.0f, 1.0f + rr);
+                rn[k] = std::min (1.0f, 1.0f - rr);
+                g[k] = rm2Mix.step();
+            }
+            for (int c = 0; c < 2; ++c)
+            {
+                auto& ch = rm2[(std::size_t) c];
+                for (int j = 7; j > 0; --j)
+                    ch.x[(std::size_t) j] = ch.x[(std::size_t) (j - 1)];
+                ch.x[0] = io[c][i];
+                // the even 2× sample (x 4 back) and the odd one between x[4] and x[3]
+                const float odd = 2.0f * (t[0] * (ch.x[4] + ch.x[3]) + t[1] * (ch.x[5] + ch.x[2]) + t[2] * (ch.x[6] + ch.x[1]) + t[3] * (ch.x[7] + ch.x[0]));
+                const float up[2] { ch.x[4], odd };
+                for (int k = 0; k < 2; ++k)
+                {
+                    const float mv = m[k][c], mp = ch.mPrev;
+                    ch.mPrev = mv;
+                    float y;
+                    const float d = mv - mp;
+                    if (std::abs (d) < 4.9999999e-06f)
+                    {
+                        const float a = (mv + mp) * 0.5f;
+                        y = (a < 0.0f ? rn[k] : rp[k]) * a;
+                    }
+                    else
+                    {
+                        const float ap = std::max (mv, 0.0f), an = std::min (mv, 0.0f), bp = std::max (mp, 0.0f), bn = std::min (mp, 0.0f);
+                        y = ((ap * ap - bp * bp) * rp[k] + (an * an - bn * bn) * rn[k]) * 0.5f / d;
+                    }
+                    const float mod = g[k] * (b[k] - 1.0f + y) + 1.0f;
+                    for (int j = 14; j > 0; --j)
+                        ch.u[(std::size_t) j] = ch.u[(std::size_t) (j - 1)];
+                    ch.u[0] = up[k] * mod;
+                }
+                // down 2× (centred 7 2× samples back), then the high pass
+                const float dn = 0.5f * ch.u[7] + t[0] * (ch.u[8] + ch.u[6]) + t[1] * (ch.u[10] + ch.u[4]) + t[2] * (ch.u[12] + ch.u[2]) + t[3] * (ch.u[14] + ch.u[0]);
+                const double w = (double) dn - (rm2Hp[4] * ch.w2 + rm2Hp[3] * ch.w1);
+                const double o = rm2Hp[2] * ch.w2 + rm2Hp[1] * ch.w1 + rm2Hp[0] * w;
+                ch.w2 = ch.w1, ch.w1 = w;
+                io[c][i] = (float) o;
+            }
+        }
+        rm2Phase -= std::floor (rm2Phase);
+    }
+    double rm2PrevInc = 0.0;
+
+    // ---- round 190qz: Formant Filter (law 54) ---------------------------------------------------------------------
+    // [STATIC] VocalFilterDsp (REA_rodada190qz-khs §3): two cookbook biquads in a row, both at the plug-in's Q: at the
+    // lower of the two cutoffs a peak of 20 · log10 (Q) dB (Lows on) or a high pass (Lows off), at the higher one a peak
+    // of the same gain (Highs on) or a low pass (Highs off); the cutoffs held at most 0.49 fs. Direct form I in double,
+    // the first section's output rounded to float before the second. The designer is the textbook cookbook (peak:
+    // A = 10^(dB / 40), α = sin w0 / 2Q; the gain in dB taken in float). Encodings: [13] cutoff 1 / 32 768 Hz,
+    // [14] cutoff 2 / 32 768 Hz, [15] Q / 64 (powers of two: the plug-in's floats come back exactly), [16] Lows (1),
+    // [17] Highs (1); the mix is Wet (the plug-in has none: 1).
+    struct FmSection
+    {
+        double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0;
+        double x1[2] {}, x2[2] {}, y1[2] {}, y2[2] {};
+        double run (int c, double x) noexcept
+        {
+            const double y = b2 * x2[c] + b1 * x1[c] + b0 * x - (a2 * y2[c] + a1 * y1[c]);
+            x2[c] = x1[c], x1[c] = x, y2[c] = y1[c], y1[c] = y;
+            return y;
+        }
+        void clear() noexcept { for (int c = 0; c < 2; ++c) x1[c] = x2[c] = y1[c] = y2[c] = 0.0; }
+    };
+    std::array<FmSection, 2> fm {};
+    float fmFor[6] { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f };
+    void fmReset() noexcept
+    {
+        for (auto& s : fm)
+            s.clear();
+    }
+    // the cookbook designer for the three shapes the plug-in uses (0 low pass, 2 high pass, 5 peak)
+    static void fmDesign (FmSection& s, int shape, double rate, double hz, double q, double db) noexcept
+    {
+        const double f = std::min (hz, 0.49 * rate);
+        const double w0 = f * twoPi / rate, cs = std::cos (w0), sn = std::sin (w0), al = sn / (q + q);
+        double b0, b1, b2, a0, a1, a2;
+        if (shape == 5)
+        {
+            const double A = std::exp2 (db * 0.08304820237218406);
+            b0 = 1.0 + al * A, b1 = -2.0 * cs, b2 = 1.0 - al * A;
+            a0 = 1.0 + al / A, a1 = -2.0 * cs, a2 = 1.0 - al / A;
+        }
+        else if (shape == 2)
+        {
+            b0 = (1.0 + cs) * 0.5, b1 = -(1.0 + cs), b2 = (1.0 + cs) * 0.5;
+            a0 = 1.0 + al, a1 = -2.0 * cs, a2 = 1.0 - al;
+        }
+        else
+        {
+            b0 = (1.0 - cs) * 0.5, b1 = 1.0 - cs, b2 = (1.0 - cs) * 0.5;
+            a0 = 1.0 + al, a1 = -2.0 * cs, a2 = 1.0 - al;
+        }
+        const double g = 1.0 / a0;
+        s.b0 = b0 * g, s.b1 = b1 * g, s.b2 = b2 * g, s.a1 = a1 * g, s.a2 = a2 * g;
+    }
+    void formant (float* l, float* r, int n, const float* p, float mix) noexcept
+    {
+        const float c1 = std::clamp (p[valueParam], 0.0f, 1.0f) * 32768.0f, c2 = std::clamp (p[valueParam + 1], 0.0f, 1.0f) * 32768.0f;
+        const float q = std::max (std::clamp (p[valueParam + 2], 0.0f, 1.0f) * 64.0f, 1.0e-3f);
+        const float lows = p[valueParam + 3] >= 0.5f ? 1.0f : 0.0f, highs = p[valueParam + 4] >= 0.5f ? 1.0f : 0.0f;
+        const float key[6] { c1, c2, q, lows, highs, (float) fs };
+        if (! std::equal (key, key + 6, fmFor))
+        {
+            std::copy (key, key + 6, fmFor);
+            const float db = std::log10 (q) * 20.0f;
+            fmDesign (fm[0], lows > 0.0f ? 5 : 2, fs, (double) std::min (c1, c2), (double) q, (double) db);
+            fmDesign (fm[1], highs > 0.0f ? 5 : 0, fs, (double) std::max (c1, c2), (double) q, (double) db);
+        }
+        float* io[2] { l, r };
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < n; ++i)
+            {
+                const float x = io[c][i];
+                const auto v = (float) fm[0].run (c, (double) x);
+                const auto y = (float) fm[1].run (c, (double) v);
+                io[c][i] = mix >= 1.0f ? y : x + mix * (y - x);
+            }
+    }
+    // ---- round 190qz: Delay (law 55) ------------------------------------------------------------------------------
+    // [STATIC] DelayDsp (REA_rodada190qz-khs §4): one stereo line at T seconds (synced: steps × the note at the tempo,
+    // as the Dual Delay), at most 5 s. A change of T glides: the time moves linearly from where it was to the new one
+    // over 50 ms (then per sample across the block; while it moves the line is read between samples), else the read is
+    // round (T fs − 7) + 7 samples back from the newest before the write (each echo one sample after that), clamped to what
+    // has been written (from 15). Into the line: the input through the pan gains (√2 cos, √2 sin of (pan + 1) π/4,
+    // crossfaded across a block on a change) plus feedback × the read, Bounce (ping-pong) crossing the channels, each
+    // through the Dual Delay's tone shelf (48 dB a second of echo, the current time). Ducking as the Dual Delay's (an RMS
+    // follower from 0.005, k = ½ (1 − 2^(−1 / (50 ms · fs))), depth 10 duck²), but here it scales the mix:
+    // out = x + clamp (1 − e · depth, 0, 1) · mix · (wet − x). Asleep after T + 64 samples of silence (a block whose
+    // echoes reach 2^-20 counts as sound); the follower relaxes while asleep: e = (1 − k)^n (e − 2^-20) + 2^-20.
+    // Encodings: [13] time / 16 s, [14] steps / 64, [15] the denominator's index / 6, [16] sync (1), [17] feedback,
+    // [18] pan (v + 1) / 2, [19] bounce (1), [20] duck, [21] tone (v + 1) / 2; the mix is Wet.
+    std::array<Line, 2> dlLines {};
+    float dlTime = 0.0f, dlFrom = 0.0f, dlTarget = -1.0f, dlGlide = 1.0f;
+    bool dlGlideFresh = true;
+    Ramp dlT, dlFb, dlDuck, dlMix;
+    std::array<float, 2> dlPanOld {}, dlPanNew {};
+    float dlPanT = 0.0f, dlPanInc = 0.0f;
+    bool dlPanFresh = true;
+    float dlEnv = 0.005f;
+    bool dlAsleep = true;
+    double dlS1[2] {}, dlS2[2] {};
+    void dlReset() noexcept
+    {
+        dlLines[0].ring = &rev[0], dlLines[1].ring = &rev[1];
+        for (auto& ln : dlLines)
+            ln.clear(), ln.fill = 15;
+        dlTime = dlFrom = 0.0f, dlTarget = -1.0f, dlGlide = 1.0f;
+        dlGlideFresh = true;
+        for (auto* r : { &dlT, &dlFb, &dlDuck, &dlMix })
+            *r = {};
+        dlPanOld = dlPanNew = {};
+        dlPanT = dlPanInc = 0.0f;
+        dlPanFresh = true;
+        dlEnv = 0.005f;
+        dlAsleep = true;
+        dlS1[0] = dlS1[1] = dlS2[0] = dlS2[1] = 0.0;
+    }
+    void delay (float* l, float* r, int n, const float* p, float mix, double bpm) noexcept
+    {
+        if (! rev[0].ready())
+            return;
+        const float sr = (float) fs;
+        float t;
+        if (p[valueParam + 3] < 0.5f)
+            t = std::clamp (p[valueParam], 0.0f, 1.0f) * enc::ddSeconds;
+        else
+        {
+            const int steps = std::max (1, (int) std::lround (64.0 * std::clamp ((double) p[valueParam + 1], 0.0, 1.0)));
+            const int den = (int) std::lround (6.0 * std::clamp ((double) p[valueParam + 2], 0.0, 1.0));
+            t = (float) ((double) steps * enc::reverserBeats (den) / (double) (float) (std::max (bpm, 1.0) / 60.0));
+        }
+        t = std::min (std::max (t, 0.0f), 5.0f);
+        // the glide (50 ms) towards a new time
+        if (std::abs (t - dlTarget) >= 1.1920928955078125e-07f)
+            dlFrom = dlTime, dlGlide = 0.0f;
+        dlTarget = t;
+        if (dlGlideFresh)
+            dlTime = t, dlGlide = 1.0f, dlGlideFresh = false;
+        else
+        {
+            if (dlGlide < 1.0f)
+            {
+                dlGlide = (float) n / (0.05f * sr) + dlGlide;
+                if (dlGlide < 1.0f)
+                    t = (t - dlFrom) * dlGlide + dlFrom;
+            }
+            dlTime = t;
+        }
+        const bool moving = ! dlT.fresh && std::abs (t - dlT.target) >= 1e-15f;
+        dlT.set (t, n);
+        const float fbk = std::clamp (p[valueParam + 4], 0.0f, 1.0f);
+        dlFb.set (fbk, n);
+        const float pan = std::clamp (p[valueParam + 5], 0.0f, 1.0f);
+        const float ang = pan * 1.5707963705062866f;
+        const std::array<float, 2> pg { (float) ((double) std::cos (ang) * 1.4142135623730951), (float) ((double) std::sin (ang) * 1.4142135623730951) };
+        if (dlPanFresh)
+            dlPanOld = dlPanNew = pg, dlPanInc = 0.0f, dlPanFresh = false;
+        else
+            dlPanOld = dlPanNew, dlPanNew = pg, dlPanInc = 1.0f / (float) n;
+        dlPanT = 0.0f;
+        const bool bounce = p[valueParam + 6] >= 0.5f;
+        const float duck = std::clamp (p[valueParam + 7], 0.0f, 1.0f);
+        dlDuck.set (duck * duck * 10.0f, n);
+        dlMix.set (std::clamp (mix, 0.0f, 1.0f), n);
+        const float tone = 2.0f * std::clamp (p[valueParam + 8], 0.0f, 1.0f) - 1.0f;
+        // the tone shelf at the current time
+        const float x = t * 48.0f * tone;
+        double gH = 1.0, gL = 1.0, gB;
+        if (x >= 0.0f)
+        {
+            const float g = std::exp2 (x * -0.16609640419483185f);
+            gL = (double) g, gB = (double) (g * 0.5857864618301392f + 1.4142135381698608f);
+        }
+        else
+        {
+            const float g = std::exp2 (x * 0.16609640419483185f);
+            gH = (double) g, gB = (double) (g * 0.5857864618301392f + 1.4142135381698608f);
+        }
+        const double gc = std::tan (std::min (0.4999 * (double) sr, 800.0) * pi / (double) sr);
+        const double A = 2.0 + gc, D = 1.0 / (A * gc + 1.0), E = D * gc, G = gc + gc;
+        const float k = ddFollow();
+        const bool wasAsleep = dlAsleep;
+        dlAsleep = sleeping (l, r, n, (double) (t * sr) + 3.0);
+        // a block that wakes: its leading silence still sleeps (HeartCore wakes on the first sound; the references show no
+        // follower steps before it, whatever the host's block grid), so the result does not depend on the block size
+        int from = 0;
+        if (wasAsleep && ! dlAsleep)
+            while (from < n && l[from] == 0.0f && r[from] == 0.0f)
+                ++from;
+        if (dlAsleep || from > 0)
+        {
+            dlEnv = (float) std::pow (1.0 - (double) k, (double) (dlAsleep ? n : from)) * (dlEnv - 9.5367431640625e-07f) + 9.5367431640625e-07f;
+            if (dlAsleep)
+                return;
+        }
+        const auto maxRead = (std::uint32_t) dlLines[0].ring->mask;
+        float peak = 0.0f;
+        for (int i = from; i < n; ++i)
+        {
+            const float tv = dlT.step();
+            dlPanT += 1.0f;
+            const float pf = dlPanT * dlPanInc, pa = 1.0f - pf;
+            const float pl = pf * dlPanNew[0] + pa * dlPanOld[0], pr = pf * dlPanNew[1] + pa * dlPanOld[1];
+            const float fb = dlFb.step(), dk = dlDuck.step(), mx = dlMix.step();
+            const float x0[2] { l[i], r[i] };
+            float a[2];
+            if (moving)
+            {
+                const float d = std::max (tv * sr - 1.0f, 0.0f);
+                for (int c = 0; c < 2; ++c)
+                    a[c] = dlLines[(std::size_t) c].catmull (std::min (d, (float) maxRead - 4.0f));
+            }
+            else
+            {
+                const auto d = (std::uint32_t) std::min ((int) std::round (tv * sr - 7.0f) + 7, (int) maxRead);
+                for (int c = 0; c < 2; ++c)
+                    a[c] = dlLines[(std::size_t) c].at (d);
+            }
+            const double u[2] { (double) (fb * a[0] + (bounce ? pr : pl) * x0[0]), (double) (fb * a[1] + (bounce ? pl : pr) * x0[1]) };
+            float w[2];
+            for (int c = 0; c < 2; ++c)
+            {
+                double& s1 = dlS1[c];
+                double& s2 = dlS2[c];
+                const double v = gc * u[c] + s1;
+                const double hp = u[c] - (v * A + s2) * D;
+                const double bp = hp * gc + s1;
+                const double lp = (v - s2 * gc) * E + s2;
+                s1 = ((u[c] - lp) - (bp + bp)) * G + s1;
+                s2 = bp * G + s2;
+                w[c] = (float) (hp * gH + lp * gL + bp * gB);
+            }
+            if (bounce)
+                std::swap (w[0], w[1]);
+            dlLines[0].push (w[0]), dlLines[1].push (w[1]);
+            peak = std::max (peak, std::max (std::abs (a[0]), std::abs (a[1])));
+            const float pw = std::max ((x0[0] * x0[0] + x0[1] * x0[1]) * 0.5f, 9.5367431640625e-07f);
+            dlEnv = (pw / dlEnv - dlEnv) * k + dlEnv;
+            const float gain = std::min (1.0f, std::max (0.0f, 1.0f - dlEnv * dk)) * mx;
+            l[i] = gain * (a[0] - x0[0]) + x0[0];
+            r[i] = gain * (a[1] - x0[1]) + x0[1];
+        }
+        if (peak > 9.5367431640625e-07f)
+            quietRun = 0;
+    }
+    // ---- round 190qz: Clipper (law 56) -----------------------------------------------------------------------------
+    // [STATIC] ClipperDsp (REA_rodada190qz-khs §5): memoryless, at the base rate. u = x · pre gain, a = |u|; with the
+    // threshold T and knee K: a ≤ (1 − K) T passes, a > (1 + K) T gives T, between them a quadratic knee
+    // T (1 − (a / T − 1 − K)² / 4K); the sign restored, × post gain. The four values ramp across a block on a change.
+    // Encodings: [13] threshold / 2, [14] knee, [15] pre gain / 16, [16] post gain / 16 (linear gains: the plug-in's
+    // floats come back exactly); the mix is Wet (the plug-in has none: 1).
+    Ramp clT, clK, clPre, clPost;
+    void clReset() noexcept
+    {
+        for (auto* r : { &clT, &clK, &clPre, &clPost })
+            *r = {};
+    }
+    void clipper (float* l, float* r, int n, const float* p, float mix) noexcept
+    {
+        clT.set (std::clamp (p[valueParam], 0.0f, 1.0f) * 2.0f, n);
+        clK.set (std::clamp (p[valueParam + 1], 0.0f, 1.0f), n);
+        clPre.set (std::clamp (p[valueParam + 2], 0.0f, 1.0f) * 16.0f, n);
+        clPost.set (std::clamp (p[valueParam + 3], 0.0f, 1.0f) * 16.0f, n);
+        auto shape = [] (float u, float T, float K) noexcept {
+            const float sg = u < 0.0f ? -1.0f : 1.0f, a = sg * u;
+            float y = T;
+            if (a <= (K + 1.0f) * T)
+            {
+                if (a <= (1.0f - K) * T)
+                    y = a;
+                else
+                {
+                    const float z = (-1.0f - K) + a / T;
+                    y = ((z * z) / (K * -4.0f) + 1.0f) * T;
+                }
+            }
+            return y * sg;
+        };
+        for (int i = 0; i < n; ++i)
+        {
+            const float T = clT.step(), K = clK.step(), pre = clPre.step(), post = clPost.step();
+            const float xl = l[i], xr = r[i];
+            const float yl = shape (xl * pre, T, K) * post, yr = shape (pre * xr, T, K) * post;
+            l[i] = mix >= 1.0f ? yl : xl + mix * (yl - xl);
+            r[i] = mix >= 1.0f ? yr : xr + mix * (yr - xr);
+        }
     }
 };
 } // namespace lynx::khsdsp

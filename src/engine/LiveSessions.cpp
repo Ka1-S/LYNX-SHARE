@@ -1,4 +1,5 @@
 #include "engine/LiveSessions.h"
+#include "engine/SafeWrite.h"
 
 #include "core/LiveRekey.h" // round 190on (removing a guest)
 
@@ -379,6 +380,11 @@ void LiveSessionManager::setState (State s, const juce::String& text)
 {
     state = s;
     status = text;
+    if (s == State::live && ! keptSeen) // (round 190rj: what this copy has when it goes live is no change of its own)
+    {
+        keptSeen.emplace();
+        live::copyKeptLocal (engine.getSong(), *keptSeen);
+    }
     if (onChange)
         onChange();
 }
@@ -390,6 +396,8 @@ juce::String LiveSessionManager::hostName() const
 
 void LiveSessionManager::start (const Options& o)
 {
+    keptSeen.reset();
+    keptHinted.clear();
     if (isActive())
         return;
     options = o;
@@ -507,6 +515,8 @@ void LiveSessionManager::onRoomCreated (const juce::String& room, const juce::St
 
 void LiveSessionManager::join (const juce::String& code, const Options& o)
 {
+    keptSeen.reset();
+    keptHinted.clear();
     if (isActive())
         return;
     options = o;
@@ -953,6 +963,8 @@ void LiveSessionManager::handleEvent (const livelink::Event& e)
             why = tr ("The host removed you from the live session.");
         else if (e.code == 401)
             why = tr ("The invite code is wrong.");
+        else if (e.code == 404 && running) // (round 190rx: before the plain 404, which said "or the code is wrong" to someone already in)
+            why = tr ("The live session is over: the relay no longer has it.");
         else if (e.code == 404)
             why = tr ("There is no such session: it has ended, or the code is wrong.");
         else if (e.code == 409)
@@ -963,8 +975,6 @@ void LiveSessionManager::handleEvent (const livelink::Event& e)
             why = host ? tr ("The relay closed the session.") : tr ("The host ended the live session.");
         else if (e.code == 4001)
             why = tr ("The LYNX SHARE relay closed this live session: it reached the relay's traffic limit or stayed open too long.");
-        else if (e.code == 404 && running)
-            why = tr ("The live session is over: the relay no longer has it.");
         else
             why = tr ("The connection to the session was lost.");
         const bool keep = ! host && ! keepFull;
@@ -1448,7 +1458,11 @@ void LiveSessionManager::accept (int from)
     peer.accepted = true;
     sendSnapshot (from);
     sendPeople (true);
-    if (onHint)
+    // round 190rj: a guest of 0.1.31.x keeps his own tempo and project settings against the host's: say who should update
+    // (in place of the "joined" hint, which would replace it at once in the one hint line)
+    if (onHint && live::keepsOwnSettings (utf8 (peer.version), JUCE_APPLICATION_VERSION_STRING))
+        onHint (tr ("{0} uses LYNX SHARE {1}: update it so the tempo and project settings stay in sync", { name, peer.version }));
+    else if (onHint)
         onHint (tr ("{0} joined the live session", { name }));
     setState (State::live, tr ("Live"));
 }
@@ -1459,6 +1473,7 @@ void LiveSessionManager::sendSnapshot (int to, bool resumed)
     if (it == peers.end())
         return;
     Song song = authority->confirmed();
+    live::copyKeptLocal (engine.getSong(), song); // (round 190rj: not shared yet, but a guest starts from the host's)
     if (! ensureHashed (song))
     {
         pendingSnapshots[to] = resumed; // (a big sample is still being hashed: in a moment)
@@ -1766,6 +1781,7 @@ void LiveSessionManager::pollLocal()
         return;
     lastStamp = engine.getSongStamp();
     lastLocalChangeMs = juce::Time::currentTimeMillis();
+    noteKeptLocal();
     auto p = replica->poll (engine.getSong());
     if (! p)
         return;
@@ -1782,6 +1798,22 @@ void LiveSessionManager::pollLocal()
     set (m, "base", (juce::int64) p->baseRev);
     set (m, "patch", patchToVar (p->patch));
     sendJson (hostPeer, m);
+}
+
+void LiveSessionManager::noteKeptLocal()
+{
+    // round 190rj: a change of something the session does not share yet stays on this computer: say so, once per item
+    const auto& now = engine.getSong();
+    if (! keptSeen)
+    {
+        keptSeen.emplace();
+        live::copyKeptLocal (now, *keptSeen);
+        return;
+    }
+    for (const auto item : live::keptLocalChanges (*keptSeen, now))
+        if (keptHinted.insert ((int) item).second && onHint)
+            onHint (tr ("{0} isn't shared in Online sessions yet: the others won't hear this change", { tr (live::keptLocalName (item)) }));
+    live::copyKeptLocal (now, *keptSeen);
 }
 
 void LiveSessionManager::sendPresence()
@@ -2728,7 +2760,7 @@ void LiveSessionManager::writeJournal (bool now)
     auto write = [file, text]() -> Worker::Done {
         file.getParentDirectory().createDirectory();
         juce::TemporaryFile temp (file);
-        if (temp.getFile().replaceWithText (text))
+        if (safewrite::replaceWithText (temp.getFile(), text))
             temp.overwriteTargetFileWithTemporary();
         return {};
     };
@@ -2933,7 +2965,7 @@ void LiveSessionManager::writeGuestJournal (bool now)
     auto write = [file, text]() -> Worker::Done {
         file.getParentDirectory().createDirectory();
         juce::TemporaryFile temp (file);
-        if (temp.getFile().replaceWithText (text))
+        if (safewrite::replaceWithText (temp.getFile(), text))
             temp.overwriteTargetFileWithTemporary();
         return {};
     };

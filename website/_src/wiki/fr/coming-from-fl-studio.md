@@ -1,5 +1,5 @@
 ---
-source: f6f0977999
+source: ee6ca2a4d9
 ---
 LYNX SHARE garde la disposition que vous connaissez : un Channel Rack, des patterns, une Playlist et un Mixer, avec les mêmes touches. Il ouvre directement les projets `.flp` et peut en réécrire un.
 
@@ -14,7 +14,7 @@ LYNX SHARE est un programme indépendant. Il n'est ni affilié à Image-Line, ni
 Ce qui est différent de FL Studio :
 
 - Les plugins propres à FL Studio jouent sur des moteurs que LYNX SHARE a recréés, chacun avec un niveau de qualité (ci-dessous). FL Studio lui-même n'est pas nécessaire pour ouvrir un `.flp`.
-- Les ajouts propres à LYNX SHARE sont désactivés jusqu'à ce que vous les activiez dans `Options › Extras LYNX...`.
+- Les ajouts propres à LYNX SHARE qui changent ce que font les touches, les clics ou les fichiers sont désactivés jusqu'à ce que vous les activiez dans `Options › Extras LYNX...` ; ceux qui ne changent que l'apparence sont activés, et le bouton **Comme FL** de la page les désactive tous.
 - Deux autres dispositions fonctionnent sur le même projet : Lancement de clips (une grille de clips avec des scènes) et Simple (une fenêtre avec des pistes, des boucles et l'enregistrement rapide).
 - Une [session en ligne](/learn/online-session/) réunit jusqu'à 4 personnes dans un même projet, en direct.
 
@@ -35,9 +35,9 @@ Ce qui est différent de FL Studio :
 | Browser | `Alt+F8` |
 | Mode Pattern / Song | `L` |
 | Annuler | `Ctrl+Z` annule, ou rétablit après une annulation. `Ctrl+Alt+Z` annule en arrière |
-| Enregistrer une nouvelle version | `Ctrl+Alt+S` |
+| Enregistrer une nouvelle version | `Ctrl+N` (comme dans FL Studio) ou `Ctrl+Alt+S` |
 | Exporter | `Ctrl+R`, MP3 sur `Ctrl+Shift+R`, MIDI sur `Ctrl+Shift+M` |
-| Inserts, envois et sidechain du Mixer | Identiques, avec 10 emplacements d'effets par insert |
+| Inserts, envois et sidechain du Mixer | Identiques, avec jusqu'à 25 emplacements d'effets par insert (10 par défaut) |
 | Fruity Wrapper | Les plugins tiers sont hébergés directement, voir [Plugins tiers](/wiki/plugins/) |
 | Générateurs et effets natifs | Joués par des moteurs que LYNX SHARE a recréés, voir plus bas |
 | Fichier de projet `.flp` | Fichier de projet `.lynx` |

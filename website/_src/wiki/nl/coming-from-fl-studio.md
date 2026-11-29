@@ -1,5 +1,5 @@
 ---
-source: f6f0977999
+source: ee6ca2a4d9
 ---
 LYNX SHARE behoudt de workflow die je kent: een Channel Rack, patterns, een Playlist en een Mixer, op dezelfde toetsen. Het opent `.flp`-projecten rechtstreeks en kan er ook een terugschrijven.
 
@@ -14,7 +14,7 @@ LYNX SHARE is een onafhankelijk programma. Het is niet verbonden aan Image-Line,
 Wat anders is dan in FL Studio:
 
 - De eigen plugins van FL Studio spelen op engines die LYNX SHARE heeft nagebouwd, elk met een kwaliteitsniveau (hieronder). FL Studio zelf is niet nodig om een `.flp` te openen.
-- De eigen toevoegingen van LYNX SHARE staan uit totdat je ze aanzet in `Opties › LYNX-extra's...`.
+- De eigen toevoegingen van LYNX SHARE die veranderen wat toetsen, klikken of bestanden doen staan uit totdat je ze aanzet in `Opties › LYNX-extra's...`; de toevoegingen die alleen het uiterlijk veranderen staan aan, en de knop **Als FL** op de pagina zet ze allemaal uit.
 - Twee andere lay-outs werken op hetzelfde project: Clipstart (een clipraster met scènes) en Eenvoudig (één venster met tracks, loops en snel opnemen).
 - Een [online sessie](/learn/online-session/) zet tot 4 mensen live in één project.
 
@@ -35,9 +35,9 @@ Wat anders is dan in FL Studio:
 | Browser | `Alt+F8` |
 | Pattern- / Song-modus | `L` |
 | Ongedaan maken | `Ctrl+Z` maakt ongedaan, of doet opnieuw na een ongedaan maken. `Ctrl+Alt+Z` maakt achterwaarts ongedaan |
-| Nieuwe versie opslaan | `Ctrl+Alt+S` |
+| Nieuwe versie opslaan | `Ctrl+N` (zoals in FL Studio) of `Ctrl+Alt+S` |
 | Exporteren | `Ctrl+R`, MP3 op `Ctrl+Shift+R`, MIDI op `Ctrl+Shift+M` |
-| Mixer-inserts, sends en sidechain | Hetzelfde, met 10 effectslots per insert |
+| Mixer-inserts, sends en sidechain | Hetzelfde, met tot 25 effectslots per insert (standaard 10) |
 | Fruity Wrapper | Plugins van derden worden rechtstreeks gehost, zie [Plugins van derden](/wiki/plugins/) |
 | Native generators en effecten | Spelen op engines die LYNX SHARE nagebouwd heeft, zie hieronder |
 | `.flp`-projectbestand | `.lynx`-projectbestand |

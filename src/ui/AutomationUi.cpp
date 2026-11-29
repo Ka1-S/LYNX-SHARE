@@ -1,7 +1,11 @@
+#include "core/ClipLinks.h"
 #include "core/FlCurve.h"
 #include "ui/FlMods.h"
 #include "ui/WindowOwner.h"
+#include "ui/DragSongWatch.h"
 #include "ui/AutomationUi.h"
+#include "core/TypedValue.h"
+#include "ui/HowTo.h" // round 190qx
 #include "ui/DemoMode.h" // round 190pl
 #include "ui/RemoteControl.h"
 #include "core/PlaylistOps.h"
@@ -364,6 +368,12 @@ public:
         if (a == nullptr || ! plotArea().contains (e.getPosition()))
             return;
 
+        // round 190rw: the press's own edits are done when it returns: from then on a song change is someone else's
+        const struct ArmWatch
+        {
+            AutomationEditor& ed;
+            ~ArmWatch() { ed.noteHeldPoints (true); }
+        } armWatch { *this };
         const auto hit = pointAt (e.position);
 
         downMods = e.mods;
@@ -461,8 +471,44 @@ public:
         automationPointMemory() = { p.mode < flcurve::modeCount ? (int) p.mode : 0, p.tension };
     }
 
+    // round 190rw (Q1, ui/DragSongWatch.h): the song replaced under a held point / tension drag (undo, an Online Session
+    // guest, Remote Control...): it goes on only on the same clip with the same points, else it ends with no write
+    void noteHeldPoints (bool arm)
+    {
+        if (arm)
+            dragWatch.arm (engine);
+        else
+            dragWatch.mark (engine);
+        const auto* a = current();
+        heldUid = a != nullptr ? a->uid : 0;
+        heldCount = a != nullptr ? editedPoints (*a).size() : 0;
+    }
+
+    bool heldPointsGone()
+    {
+        if (! dragWatch.foreign (engine))
+            return false;
+        const auto* a = current();
+        if (a != nullptr && a->uid == heldUid && editedPoints (*a).size() == heldCount)
+        {
+            noteHeldPoints (false);
+            return false;
+        }
+        dragPoint = tensionPoint = -1;
+        dragWatch.disarm();
+        repaint();
+        return true;
+    }
+
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        if (heldPointsGone())
+            return;
+        const struct MarkWatch
+        {
+            AutomationEditor& ed;
+            ~MarkWatch() { ed.noteHeldPoints (false); }
+        } markWatch { *this };
         const auto* a = current();
 
         if (a == nullptr)
@@ -576,7 +622,11 @@ private:
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
     }
 
-    void typeValue (int point) { typeAutomationPointValue (engine, automation, point); }
+    void typeValue (int point)
+    {
+        const auto* a = current();
+        typeAutomationPointValue (engine, automation, point, a != nullptr && a->lfo.on);
+    }
 
     juce::PopupMenu curveMenu()
     {
@@ -886,6 +936,9 @@ private:
     double pixelsPerTick = 120.0 / (4 * ppq);
     double scroll = 0.0;
     int dragPoint = -1, hoverPoint = -1, tensionPoint = -1, hoverHandle = -1;
+    ui::DragSongWatch dragWatch; // (round 190rw)
+    std::uint64_t heldUid = 0;
+    std::size_t heldCount = 0;
     bool panning = false;
     double panStart = 0.0;
     float tensionStart = 0.0f, tensionSign = 1.0f;
@@ -971,26 +1024,36 @@ void addAutomationModeItems (juce::PopupMenu& menu, int current, bool enabled, s
     }
 }
 
-void typeAutomationPointValue (AudioEngine& engine, int automation, int point)
+void typeAutomationPointValue (AudioEngine& engine, int automation, int point, bool lfoAmplitude)
 {
     const auto& song = engine.getSong();
-    if (automation < 0 || automation >= (int) song.automations.size() || point < 0 || point >= (int) song.automations[(std::size_t) automation].points.size())
+    if (automation < 0 || automation >= (int) song.automations.size())
         return;
     const auto& a = song.automations[(std::size_t) automation];
-    const auto tempo = a.target.kind == AutomationTargetKind::tempo;
-    const auto value = a.points[(std::size_t) point].value;
+    // round 190rx: in the editor's LFO mode the point is one of the LFO's amplitude points (FL's LFO tab edits those);
+    // the dialog used to show, and write, the clip point with the same number
+    const auto& points = lfoAmplitude ? a.lfo.amp : a.points;
+    if (point < 0 || point >= (int) points.size())
+        return;
+    const auto tempo = ! lfoAmplitude && a.target.kind == AutomationTargetKind::tempo;
+    const auto value = points[(std::size_t) point].value;
     auto* window = new juce::AlertWindow (tr ("Point value"), tempo ? tr ("BPM") : tr ("Percent (0 to 100)"), juce::MessageBoxIconType::NoIcon);
     window->addTextEditor ("value", tempo ? juce::String (tempoFromValue (value), 2) : juce::String (value * 100.0f, 1));
     window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
     window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
-    window->enterModalState (true, juce::ModalCallbackFunction::create ([&engine, automation, point, tempo, window] (int result) {
+    window->enterModalState (true, juce::ModalCallbackFunction::create ([&engine, automation, point, tempo, lfoAmplitude, window] (int result) {
                                  if (result != 1)
                                      return;
-                                 const auto typed = window->getTextEditorContents ("value").retainCharacters ("0123456789.,-").replaceCharacter (',', '.').getDoubleValue();
-                                 const auto v = juce::jlimit (0.0f, 1.0f, tempo ? valueFromTempo (typed) : (float) typed / 100.0f);
-                                 engine.editSong ([automation, point, v] (Song& s) {
-                                     if (automation < (int) s.automations.size() && point < (int) s.automations[(std::size_t) automation].points.size())
-                                         s.automations[(std::size_t) automation].points[(std::size_t) point].value = v;
+                                 const auto v = typedAutomationValue (window->getTextEditorContents ("value").toStdString(), tempo);
+                                 if (! v) // (no number typed: nothing changes, as the knobs' own "Type in value..." does)
+                                     return;
+                                 engine.editSong ([automation, point, lfoAmplitude, v = *v] (Song& s) {
+                                     if (automation >= (int) s.automations.size())
+                                         return;
+                                     auto& x = s.automations[(std::size_t) automation];
+                                     auto& pts = lfoAmplitude ? x.lfo.amp : x.points;
+                                     if (point < (int) pts.size())
+                                         pts[(std::size_t) point].value = v;
                                  });
                              }),
                              true);
@@ -1017,6 +1080,9 @@ juce::String describeAutomationTarget (AudioEngine& engine, const AutomationTarg
         case AutomationTargetKind::mixerPan: return trackName + " - " + tr ("Pan");
 
         case AutomationTargetKind::channelParam:
+            if (t.param == channelPitchParam) // (round 190py: the channel's PITCH knob, FL's channel parameter 4)
+                return channelName + " - " + tr ("Pitch");
+            [[fallthrough]];
         case AutomationTargetKind::effectParam:
         {
             juce::String param = tr ("Param {0}", { juce::String (t.param + 1) });
@@ -1098,6 +1164,14 @@ juce::String describeAutomationTarget (AudioEngine& engine, const AutomationTarg
 juce::String targetValueTextAt (AudioEngine& engine, const AutomationTarget& target, float value)
 {
     value = juce::jlimit (0.0f, 1.0f, value);
+    if (target.kind == AutomationTargetKind::channelParam && target.param == channelPitchParam) // (round 190py)
+    {
+        const auto& song = engine.getSong();
+        if (target.index < 0 || target.index >= (int) song.channels.size())
+            return {};
+        const auto cents = juce::roundToInt (channelPitchSemitones (song.channels[(std::size_t) target.index], value) * 100.0f);
+        return (cents > 0 ? "+" : "") + juce::String (cents) + " " + tr ("cents");
+    }
     if (target.kind == AutomationTargetKind::channelParam || target.kind == AutomationTargetKind::effectParam)
     {
         if (midictl::isMidiParam (target.param))
@@ -1181,6 +1255,7 @@ void createAutomationLane (AudioEngine& engine, const AutomationTarget& target, 
     });
     if (placed >= 0)
         ui::postHint ({ tr ("Automation lane added under {0}", { tr ("Track {0}", { juce::String (placed + 1) }) }), juce::String::fromUTF8 (name.c_str()) }, 3000);
+        howto::windowShown (howto::Window::automation, nullptr); // (round 190qx: the one-time tip)
 }
 
 void addAutomationClip (AudioEngine& engine, const AutomationTarget& target, const std::string& name, float value)
@@ -2163,11 +2238,35 @@ std::vector<ControllerOutput> controllerOutputs (const Song& song)
                 out.push_back ({ t, s, 0, -1, tr ("Peak Controller") + " " + where + " - " + tr ("Peak + LFO") });
             }
         }
+    // round 190rt (issue #310): FL's "Automation clips" group of the list, each clip by its name
+    for (int a = 0; a < (int) song.automations.size(); ++a)
+        if (const auto& clip = song.automations[(std::size_t) a]; cliplinks::linkable (clip))
+        {
+            ControllerOutput o;
+            o.automation = a;
+            o.label = juce::String::fromUTF8 (clip.name.c_str());
+            out.push_back (o);
+        }
     return out;
 }
 
-void linkToController (AudioEngine& engine, const AutomationTarget& target, const ControllerOutput& source)
+void linkToController (AudioEngine& engine, const AutomationTarget& target, const ControllerOutput& source, bool removeConflicts)
 {
+    if (source.automation >= 0) // round 190rt (issue #310): the clip drives the control (FL: one controller per control)
+    {
+        engine.editSong ([&] (Song& s) {
+            auto clip = source.automation;
+            for (int i = (int) s.automations.size() - 1; i >= 0; --i)
+                if (i != clip && s.automations[(std::size_t) i].isLive() && s.automations[(std::size_t) i].target == target)
+                {
+                    s.removeAutomation (i);
+                    if (i < clip)
+                        --clip; // (the clip's index moves down with each live link removed before it)
+                }
+            cliplinks::link (s, clip, target, removeConflicts);
+        });
+        return;
+    }
     const auto name = describeAutomationTarget (engine, target).toStdString() + " <- " + source.label.toStdString();
     engine.editSong ([&] (Song& s) {
         // one controller per target (FL's Link dialog replaces the old link)
@@ -2192,8 +2291,18 @@ void addControllerLinkItems (juce::PopupMenu& menu, AudioEngine& engine, const A
     const auto current = std::find_if (song.automations.begin(), song.automations.end(),
                                        [&] (const Automation& a) { return a.isLive() && a.target == target; });
     juce::PopupMenu sub;
+    bool clipsHeader = false;
     for (const auto& o : outputs)
     {
+        if (o.automation >= 0) // round 190rt (issue #310): the clips, under FL's group title
+        {
+            if (! clipsHeader)
+                sub.addSectionHeader (tr ("Automation clips"));
+            clipsHeader = true;
+            const auto ticked = o.automation < (int) song.automations.size() && cliplinks::drives (song.automations[(std::size_t) o.automation], target);
+            sub.addItem (o.label, true, ticked, [&engine, target, o] { linkToController (engine, target, o); });
+            continue;
+        }
         const auto ticked = current != song.automations.end() && current->source.track == o.track && current->source.slot == o.slot
                             && current->source.output == o.output && current->source.channel == o.channel;
         sub.addItem (o.label, true, ticked, [&engine, target, o] { linkToController (engine, target, o); });

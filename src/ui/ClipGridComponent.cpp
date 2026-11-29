@@ -7,6 +7,8 @@
 #include "ui/PluginOffTag.h"
 #include "core/CrossPaste.h"   // issue #232 stage 2 (round 190nz)
 #include "ui/WindowClipboard.h"
+#include "ui/FrameTicker.h"
+#include "core/EditorFeel.h" // round 190qe (R1)
 
 #include <algorithm>
 #include <set>
@@ -25,6 +27,7 @@
 #include "core/GrooveAudio.h"
 #include "core/SessionKeys.h"
 #include "core/SessionOps.h"
+#include "core/NoteEdit.h"
 #include "engine/SampleLibrary.h"
 #include "ui/BrowserComponent.h"
 #include "ui/ColourPicker.h"
@@ -267,6 +270,16 @@ public:
                 {
                     g.setColour (theme::livelook::raised);
                     g.fillRect (rest.getIntersection ({ lastX, rowY (selectedScene), rest.getWidth(), (int) rowHeight - 1 }).getIntersection (cells));
+                }
+                // round 190rs (G-17, ref/live-l02): Live names this drop area (files make clips, devices make tracks), centred
+                // over the scene rows; cached text, drawn only where the repaint reaches
+                const auto rowsBottom = juce::jmin (cells.getBottom(), rowY (scenes));
+                const juce::Rectangle<int> label (lastX, (int) headerHeight, cells.getRight() - lastX, juce::jmax ((int) rowHeight, rowsBottom - (int) headerHeight));
+                if (label.getWidth() > 160 && (! ui::paintCache() || g.clipRegionIntersects (label)))
+                {
+                    g.setColour (theme::livelook::text);
+                    g.setFont (liveFont());
+                    textcache::drawText (g, tr ("Drop Files and Devices Here"), label, juce::Justification::centred, true);
                 }
             }
         }
@@ -607,6 +620,8 @@ public:
         {
             dragTrack = hit.track; // (a drag from the clip's name moves it, with Ctrl copies it)
             dragScene = hit.scene;
+            const auto held = session::copyOf (engine.getSong(), dragTrack, dragScene);
+            dragUid = held ? held->clip.uid : 0; // (round 190rw: the clip the press took)
         }
     }
 
@@ -614,12 +629,30 @@ public:
     {
         if (fieldScene >= 0)
         {
+            // (round 190rw: the song replaced under the drag with fewer scenes: the drag ends with no write)
+            const auto* grid = gridOf();
+            if (grid == nullptr || fieldScene >= (int) grid->scenes.size())
+            {
+                fieldScene = -1;
+                return;
+            }
             dragSceneField (e);
             return;
         }
         if (rubberBand) // round 190lr (DL-29): the rectangle from the empty slot pressed to the slot under the pointer
         {
-            const auto hit = hitTestCell (e.getPosition());
+            // round 190qe (D2-PL1): past the slots' edge the grid scrolls (Live-like law), the range grows into what comes in
+            if (! edgeReplaying)
+            {
+                edgePointer = e.position;
+                edgeDragEvent.emplace (e);
+                edgeFromDrop = false;
+                edgeFrames.wake();
+            }
+            const auto cells = cellArea();
+            const auto at = juce::Point<int> ((int) edgescroll::clampInto (e.x, cells.getX(), cells.getRight()),
+                                              (int) edgescroll::clampInto (e.y, cells.getY(), cells.getBottom()));
+            const auto hit = hitTestCell (at);
             if (hit.track >= 0 && hit.scene >= 0 && (hit.track != selectedTrack || hit.scene != selectedScene || ! rangeLive()))
             {
                 if (! rangeLive())
@@ -637,8 +670,17 @@ public:
         if (container == nullptr || container->isDragAndDropActive())
             return;
         const juce::Rectangle<int> cell (columnX (dragTrack), rowY (dragScene), columnWidth, rowHeight);
-        container->startDragging (juce::String (gridDragDescription) + "|" + juce::String (dragTrack) + "|" + juce::String (dragScene), this,
-                                  juce::ScaledImage (createComponentSnapshot (cell)), false);
+        // (round 190rw: with the clip's uid, so a drop after the song was replaced meanwhile moves nothing else; and only
+        // the clip the press took: the song may have changed since)
+        const auto held = session::copyOf (engine.getSong(), dragTrack, dragScene);
+        if (! held || held->clip.uid != dragUid)
+        {
+            dragTrack = dragScene = -1;
+            return;
+        }
+        container->startDragging (juce::String (gridDragDescription) + "|" + juce::String (dragTrack) + "|" + juce::String (dragScene)
+                                      + "|" + juce::String::toHexString ((juce::int64) (held ? held->clip.uid : 0)),
+                                  this, juce::ScaledImage (createComponentSnapshot (cell)), false);
     }
 
     // --- drops: a clip of the grid, a pattern or a file from the Browser, files from outside (round 190bv) ---
@@ -654,6 +696,11 @@ public:
     void itemDragEnter (const SourceDetails& details) override { itemDragMove (details); }
     void itemDragMove (const SourceDetails& details) override
     {
+        // round 190qe (D2-PL1): a clip, a pattern or a file dragged near the slots' edge scrolls the grid (Live-like law)
+        edgePointer = details.localPosition.toFloat();
+        edgeDragEvent.reset();
+        edgeFromDrop = true;
+        edgeFrames.wake();
         int insert = 0, slot = 0;
         if (detailDeviceDrag (details.description, insert, slot) || BrowserComponent::isGeneratorDrag (details) || BrowserComponent::isEffectDrag (details))
         {
@@ -664,11 +711,13 @@ public:
     }
     void itemDragExit (const SourceDetails&) override
     {
+        stopEdgeScroll();
         setDropCell ({ -1, -1 });
         setDeviceDropTrack (-1);
     }
     void itemDropped (const SourceDetails& details) override
     {
+        stopEdgeScroll();
         if (BrowserComponent::isGeneratorDrag (details) || BrowserComponent::isEffectDrag (details))
         {
             setDeviceDropTrack (-1);
@@ -693,7 +742,7 @@ public:
                 return;
             if (to < (int) engine.getSong().mixer.size() && (int) engine.getSong().mixer[(std::size_t) to].effects.size() >= maxEffectSlots)
             {
-                ui::postHint ({ tr ("This insert has no free slot (10 effects)"), {} }, 3000);
+                ui::postHint ({ tr ("This insert has no free slot ({0} effects)", { juce::String (maxEffectSlots) }), {} }, 3000);
                 return;
             }
             const auto copy = juce::ModifierKeys::currentModifiers.isCommandDown();
@@ -709,11 +758,15 @@ public:
         int fromTrack = 0, fromScene = 0;
         if (clipGridDrag (details.description, fromTrack, fromScene))
         {
+            if (! clipGridDragHolds (engine.getSong(), details.description)) // (round 190rw: the song changed under the drag)
+                return;
             const auto copy = juce::ModifierKeys::currentModifiers.isCommandDown();
             engine.editSong ([=] (Song& s) { session::moveClip (s, fromTrack, fromScene, hit.track, hit.scene, copy); });
         }
         else if (int index = 0; playlistClipDrag (details.description, index))
         {
+            if (! playlistClipDragHolds (engine.getSong(), details.description)) // (round 190rw)
+                return;
             // round 190ef: a Playlist clip dragged onto a slot: a copy of it there (the Playlist keeps it)
             engine.editSong ([=] (Song& s) { session::fromPlaylist (s, (std::size_t) index, hit.track, hit.scene, false); });
         }
@@ -825,6 +878,7 @@ public:
 
     void mouseUp (const juce::MouseEvent&) override
     {
+        stopEdgeScroll(); // (round 190qe)
         if (stopAllDown) // (round 190iv)
         {
             stopAllDown = false;
@@ -959,6 +1013,29 @@ public:
             deleteScene (selectedScene);
             return true;
         }
+        // round 190rs (G-30): Live's Del on a selected track title deletes the track (Clip-launch layout)
+        if (code == juce::KeyPress::deleteKey && titleSelected && ! key.getModifiers().isAnyModifierKeyDown()
+            && sessionkeys::defaultKeyActs (sessionkeys::Command::gridDeleteTrack))
+        {
+            deleteTrackNow (selectedTrack);
+            return true;
+        }
+        // round 190rs (G-30): Live's Insert MIDI Track (Ctrl+Shift+T) and Insert Return Track (Ctrl+Alt+T), right of the
+        // selected track; free keys in this layout (Ctrl+T stays the typing keyboard)
+        if (key.getModifiers().isCommandDown() && juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) code) == 'T')
+        {
+            const auto shift = key.getModifiers().isShiftDown(), alt = key.getModifiers().isAltDown();
+            if (shift && ! alt && sessionkeys::defaultKeyActs (sessionkeys::Command::gridInsertMidiTrack))
+            {
+                insertMidiTrackNow (juce::jmax (0, selectedTrack));
+                return true;
+            }
+            if (alt && ! shift && sessionkeys::defaultKeyActs (sessionkeys::Command::gridInsertReturnTrack))
+            {
+                insertReturnTrackNow();
+                return true;
+            }
+        }
         if (code == juce::KeyPress::deleteKey)
         {
             if (rangeLive()) // round 190lr (DL-29): every slot of the rectangle, one undo step
@@ -1014,6 +1091,11 @@ public:
             if (! shift && letter == 'V')
             {
                 pasteSlot (selectedTrack, selectedScene);
+                return true;
+            }
+            if (! shift && letter == 'D' && titleSelected && ! sceneSelected && sessionkeys::defaultKeyActs (sessionkeys::Command::gridDuplicateTrack))
+            {
+                duplicateTrackNow (selectedTrack); // round 190rs (G-30): Live's Ctrl+D on a selected track title
                 return true;
             }
             if (! shift && letter == 'D')
@@ -1290,6 +1372,7 @@ public:
     int selectedTrack = 0, selectedScene = 0;
     int pressedTrack = -1, pressedScene = -1;
     int dragTrack = -1, dragScene = -1; // the clip a drag would take
+    std::uint64_t dragUid = 0;          // (round 190rw) its uid at the press
     int dropTrack = -1, dropScene = -1; // the slot a drag is over
     int deviceDropTrack = -1;           // round 190dr: the track a dragged device is over
     // round 190ef: a scene (its cell clicked) or a column's title is the selection Duplicate / Rename act on
@@ -1488,6 +1571,54 @@ public:
         return next >= 0 ? next : columnCount();
     }
     int firstRow() const noexcept { return juce::jmax (0, scrollY / rowHeight); }
+
+    // Round 190qe (TOP-NEXT R1, core/EditorFeel.h): the grid scrolls while a range is dragged past the slots' edge, or a
+    // clip / pattern / file is dragged over the grid near it (the Clip-launch layout: the Live / Logic-like law); it stops
+    // on the release, the drop, leaving the grid, or Esc (until the pointer is back inside)
+    edgescroll::Scroller edgeScroller;
+    std::optional<juce::Point<float>> edgePointer;
+    std::optional<juce::MouseEvent> edgeDragEvent;
+    bool edgeFromDrop = false, edgeReplaying = false;
+    ui::FrameTicker edgeFrames { *this, [this] (double ms) { return edgeFrame (ms); } };
+    void stopEdgeScroll()
+    {
+        edgeScroller.stop();
+        edgePointer.reset();
+        edgeDragEvent.reset();
+    }
+    bool edgeFrame (double nowMs)
+    {
+        if (! edgePointer.has_value() || ! (edgeFromDrop ? juce::Desktop::getInstance().getMainMouseSource().isDragging() : (rubberBand && isMouseButtonDown())))
+        {
+            edgeScroller.stop();
+            return false;
+        }
+        if (juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::escapeKey))
+            edgeScroller.hold();
+        const auto cells = cellArea();
+        const auto quantum = (double) edgescroll::wholeQuantum (juce::Component::getApproximateScaleFactorForComponent (this));
+        const auto step = edgeScroller.update (nowMs, edgePointer->x, edgePointer->y, cells.getX(), cells.getY(), cells.getRight(), cells.getBottom(), true,
+                                               true, edgescroll::Law::smooth, quantum);
+        if (step.dx == 0.0 && step.dy == 0.0)
+            return step.running;
+        const auto oldX = scrollX, oldY = scrollY;
+        scrollX += (int) step.dx;
+        scrollY += (int) step.dy;
+        clampScroll();
+        if (scrollX != oldX || scrollY != oldY)
+        {
+            repaint();
+            if (edgeFromDrop)
+                setDropCell (edgePointer->toInt());
+            else if (edgeDragEvent.has_value())
+            {
+                const juce::ScopedValueSetter<bool> replay (edgeReplaying, true);
+                const auto event = *edgeDragEvent;
+                mouseDrag (event);
+            }
+        }
+        return step.running;
+    }
 
     void clampScroll()
     {
@@ -2894,6 +3025,56 @@ public:
         });
     }
 
+    // round 190rs (G-30): Live's track commands, from the header menu and their keys (core/SessionKeys.h), one undo step each
+    void duplicateTrackNow (int track)
+    {
+        engine.editSong ([track] (Song& s) { session::duplicateTrack (s, track); });
+        repaint();
+    }
+    void deleteTrackNow (int track)
+    {
+        engine.editSong ([track] (Song& s) { noteedit::removeTrack (s, track); });
+        selectedTrack = juce::jmax (0, juce::jmin (selectedTrack, track - 1));
+        clearRange();
+        repaint();
+        notify (GridPick::select);
+    }
+    void insertAudioTrackNow (int track)
+    {
+        auto trial = engine.getSong(); // (no free mixer track: nothing changes, no undo step)
+        noteedit::insertTrack (trial, track + 1);
+        if (! trackmodes::makeAudioTrack (trial, track + 1))
+            return;
+        engine.editSong ([track] (Song& s) {
+            noteedit::insertTrack (s, track + 1);
+            trackmodes::makeAudioTrack (s, track + 1);
+        });
+        selectedTrack = track + 1;
+        clearRange();
+        repaint();
+        notify (GridPick::select);
+    }
+    void insertMidiTrackNow (int track)
+    {
+        engine.editSong ([track] (Song& s) { noteedit::insertTrack (s, track + 1); });
+        selectedTrack = track + 1;
+        clearRange();
+        repaint();
+        notify (GridPick::select);
+    }
+    void insertReturnTrackNow()
+    {
+        if ((int) sessionmixer::returnsOf (engine.getSong()).size() >= sessionmixer::maxReturns)
+            return;
+        engine.editSong ([] (Song& s) {
+            launcher::ensureGrid (s);
+            sessionmixer::insertReturn (s, "Return");
+        });
+        if (auto* parent = getParentComponent())
+            parent->resized();
+        repaint();
+    }
+
 public:
     // A column title's menu: Rename and the colour (round 190ef, the reference's track title menu); the reference's
     // Freeze Track / Unfreeze Track and Bounce Track in Place (round 190ff; round 190ay had the channel freeze here).
@@ -2903,6 +3084,20 @@ public:
         const auto channel = detailchain::forTrack (song, track).channel;
         const auto valid = channel >= 0 && channel < (int) song.channels.size();
         juce::PopupMenu menu;
+        // round 190rs (G-30, ref/live-l06): Live's track title menu, in Live's order, over LYNX's own operations (one undo
+        // step each); LYNX's own items after a line at the end
+        // (no copy of the song to test them on: the enabling rules are the operations' own, checked here directly)
+        const auto gridClips = song.clipGrid.has_value()
+                               && std::any_of (song.clipGrid->clips.begin(), song.clipGrid->clips.end(), [track] (const Clip& c) { return c.track == track; });
+        {
+            const auto* info = track < (int) song.playlistTracks.size() ? &song.playlistTracks[(std::size_t) track] : nullptr;
+            const auto canDuplicate = (info != nullptr && (! info->name.empty() || info->colour != 0 || info->mode != PlaylistTrackMode::unassigned))
+                                      || std::any_of (song.playlist.begin(), song.playlist.end(), [track] (const Clip& c) { return c.track == track; });
+            menu.addItem (tr ("Duplicate") + sessionkeys::menuKey (sessionkeys::Command::gridDuplicateTrack), canDuplicate, false,
+                          [this, track] { duplicateTrackNow (track); });
+        }
+        menu.addItem (tr ("Delete") + sessionkeys::menuKey (sessionkeys::Command::gridDeleteTrack), [this, track] { deleteTrackNow (track); });
+        menu.addSeparator();
         menu.addItem (tr ("Rename") + sessionkeys::menuKey (sessionkeys::Command::gridRename), [this, track] { renameTrack (track); });
         menu.addSeparator();
         const auto frozen = valid && song.channels[(std::size_t) channel].freeze.on();
@@ -2920,8 +3115,44 @@ public:
             bounceTrackInPlace (engine, channel);
             repaint();
         });
+        // round 190rs (G-30): Live's Insert Audio / MIDI / Return Track (a new track right of this one: an audio track on a
+        // free mixer track, an empty track for notes — dropping an instrument on it makes it a MIDI track, as Live's empty
+        // MIDI track says; a return after the others)
+        menu.addSeparator();
+        {
+            menu.addItem (tr ("Insert Audio Track"), [this, track] { insertAudioTrackNow (track); }); // (Live's Ctrl+T is LYNX's typing keyboard)
+        }
+        menu.addItem (tr ("Insert MIDI Track") + sessionkeys::menuKey (sessionkeys::Command::gridInsertMidiTrack), [this, track] { insertMidiTrackNow (track); });
+        menu.addItem (tr ("Insert Return Track") + sessionkeys::menuKey (sessionkeys::Command::gridInsertReturnTrack),
+                      (int) sessionmixer::returnsOf (song).size() < sessionmixer::maxReturns, false, [this] { insertReturnTrackNow(); });
+        menu.addSeparator();
+        // Live's Select Track Content: every slot of the column (the grid's rectangle selection)
+        menu.addItem (tr ("Select Track Content"), rowCount() > 0, false, [this, track] {
+            sceneSelected = titleSelected = false;
+            rangeTrack0 = track, rangeScene0 = 0, selectedTrack = track, selectedScene = juce::jmax (0, rowCount() - 1);
+            markRangeEnd();
+            repaint();
+            notify (GridPick::select);
+        });
+        menu.addSeparator();
+        const auto colour = track < (int) song.playlistTracks.size() ? song.playlistTracks[(std::size_t) track].colour : 0u;
+        menu.addSubMenu (tr ("Change color"), ui::colourMenu (colour, [this, track] (std::uint32_t c) {
+            engine.editSong ([track, c] (Song& s) {
+                if ((int) s.playlistTracks.size() <= track)
+                    s.playlistTracks.resize ((std::size_t) track + 1);
+                s.playlistTracks[(std::size_t) track].colour = c;
+            });
+            repaint();
+        }, mouseArea()));
+        {
+            menu.addItem (tr ("Assign Track Color to Clips"), gridClips, false, [this, track] {
+                engine.editSong ([track] (Song& s) { session::assignTrackColourToClips (s, track); });
+                repaint();
+            });
+        }
         // round 190op (P4, LYNX extras; owner decision O-3): Deactivate Track unloads the track's devices (the Track
         // Activator stays Live's mute); Hide takes the column out of view (Show hidden tracks, Playlist menu)
+        menu.addSeparator();
         {
             const auto units = trackstates::unitsOfTrack (song, track);
             const auto off = trackstates::trackDeactivated (song, units);
@@ -2936,16 +3167,6 @@ public:
                 repaint();
             });
         }
-        menu.addSeparator();
-        const auto colour = track < (int) song.playlistTracks.size() ? song.playlistTracks[(std::size_t) track].colour : 0u;
-        menu.addSubMenu (tr ("Change color"), ui::colourMenu (colour, [this, track] (std::uint32_t c) {
-            engine.editSong ([track, c] (Song& s) {
-                if ((int) s.playlistTracks.size() <= track)
-                    s.playlistTracks.resize ((std::size_t) track + 1);
-                s.playlistTracks[(std::size_t) track].colour = c;
-            });
-            repaint();
-        }, mouseArea()));
         return menu;
     }
 
@@ -3856,11 +4077,24 @@ bool clipGridDrag (const juce::var& description, int& track, int& scene)
     if (! text.startsWith (juce::String (gridDragDescription) + "|"))
         return false;
     const auto parts = juce::StringArray::fromTokens (text, "|", {});
-    if (parts.size() != 3)
+    if (parts.size() != 3 && parts.size() != 4) // (round 190rw: a 4th part, the clip's uid)
         return false;
     track = parts[1].getIntValue();
     scene = parts[2].getIntValue();
     return track >= 0 && scene >= 0;
+}
+
+bool clipGridDragHolds (const Song& song, const juce::var& description)
+{
+    int track = 0, scene = 0;
+    if (! clipGridDrag (description, track, scene))
+        return false;
+    const auto parts = juce::StringArray::fromTokens (description.toString(), "|", {});
+    const auto uid = parts.size() == 4 ? (std::uint64_t) parts[3].getHexValue64() : 0;
+    if (uid == 0)
+        return true;
+    const auto now = session::copyOf (song, track, scene);
+    return now && now->clip.uid == uid;
 }
 
 std::vector<int> clipGridSelectedTracks (juce::Component& grid)
@@ -4081,9 +4315,21 @@ bool isClipGrid (const juce::Component* component)
     return false;
 }
 
-juce::String playlistClipDragDescription (int index)
+juce::String playlistClipDragDescription (int index, std::uint64_t uid)
 {
-    return juce::String (playlistDragDescription) + "|" + juce::String (index);
+    return juce::String (playlistDragDescription) + "|" + juce::String (index) + (uid != 0 ? "|" + juce::String::toHexString ((juce::int64) uid) : juce::String());
+}
+
+bool playlistClipDragHolds (const Song& song, const juce::var& description)
+{
+    int index = 0;
+    if (! playlistClipDrag (description, index))
+        return false;
+    const auto parts = juce::StringArray::fromTokens (description.toString(), "|", {});
+    const auto uid = parts.size() >= 3 ? (std::uint64_t) parts[2].getHexValue64() : 0;
+    if (index >= (int) song.playlist.size())
+        return false;
+    return uid == 0 || song.playlist[(std::size_t) index].uid == uid;
 }
 
 bool playlistClipDrag (const juce::var& description, int& index)

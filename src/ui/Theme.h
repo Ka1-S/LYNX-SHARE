@@ -60,6 +60,12 @@ inline juce::Colour warning { 0xfff5b942 };                      // markers, mis
 inline juce::Colour meterLow { 0xff3ddc84 };
 inline juce::Colour meterMid { 0xfff5c542 };
 inline juce::Colour meterClip { 0xffff3b3f };
+// Round 190qh (D2-MX7, Options › Theme › "Own meter thresholds", a LYNX extra): where the track meters turn yellow and red
+// (dBFS). Off = each meter keeps its own (the Mixer's FL gradient: green to -18, yellow at -6, red from 0).
+inline bool meterZonesOwn = false;
+inline float meterYellowDb = -6.0f, meterRedDb = 0.0f;
+inline float meterYellowAt (float ownDb) noexcept { return meterZonesOwn ? meterYellowDb : ownDb; }
+inline float meterRedAt (float ownDb) noexcept { return meterZonesOwn ? meterRedDb : ownDb; }
 
 // step sequencer / editors
 inline juce::Colour knobArc { 0xffc5c9d1 };     // rotary value arcs at rest (accent while touched)
@@ -83,6 +89,22 @@ inline juce::Colour audioClip { 0xff5a87b8 };
 // Theme › Tracks)
 inline juce::Colour defaultTrack { 0xff485156 };
 } // namespace colour
+
+// --- Options › Theme › "Soft look" (round 190qw, queue item 67; Discord 11-23: the flatter 0.1.29 look as a switch) -------
+// A LYNX option, off by default (the FL-like look stays the default): flat steps and plates instead of FL's keycaps and
+// gradients, track / pattern / channel / mixer colours muted towards the panels, slimmer Channel rack rows and plugin
+// header. Saved in the theme (themes::Spec::soft, "look": "soft" in a .lynxtheme); set by ThemeSettings before the palette
+// (whose stamp keys the cached tiles), so every tile drawn in the other look is redrawn.
+inline bool softLook = false;
+inline bool soft() noexcept { return softLook; }
+// A user colour (a track's, a channel's, a pattern's) as the Soft look fills with it: its saturation down to 62 % and its
+// brightness held at or under 0.5, so the colour still tells the rows apart without shouting. Unchanged when Soft is off.
+inline juce::Colour softened (juce::Colour c)
+{
+    if (! softLook || c.getAlpha() == 0)
+        return c;
+    return c.withMultipliedSaturation (0.62f).withBrightness (juce::jmin (c.getBrightness(), 0.5f));
+}
 
 // User themes (round 162d): the tokens above hold LYNX's built-in look until a theme replaces them (ui/ThemeSettings.h
 // applies one live). Code reads the tokens when it paints, so never copy one into a member or a static.
@@ -217,6 +239,12 @@ inline constexpr float sm = 3.0f, md = 4.0f, lg = 6.0f;
 inline juce::Colour stepOff (int step)
 {
     return (step / 4) % 2 == 0 ? colour::stepOff : colour::stepOffAlt; // alternating groups of 4
+}
+// issue #279 (round 190qr): FL's Channel Rack alternates the colour every beat, `group` steps (16 / the time signature's
+// denominator: 4 in x/4, 2 in x/8; FL 2026 shots 279-fl-rack-*.png)
+inline juce::Colour stepOff (int step, int group)
+{
+    return (step / std::max (1, group)) % 2 == 0 ? colour::stepOff : colour::stepOffAlt;
 }
 
 inline juce::Colour muteLed (bool muted)
@@ -424,6 +452,18 @@ juce::String paintCacheSelfTest();
 juce::String softwareRendererSelfTest();
 
 // --- LookAndFeel ---------------------------------------------------------------------------------
+// Issue #299 (round 190ri, Linux AppImage): a knob's value bubble (juce::Slider's popup display) stayed on screen after the
+// page scrolled under a still mouse — JUCE closes it on the knob's mouse-exit or its hover timer, and a scroll sends neither.
+// Watched from its creation, the bubble closes once its knob is no longer under the pointer (moved away, scrolled out of
+// view or under another part), is hidden (the page or the window changed) or its window loses the focus; never while
+// the knob is being dragged. theme::LookAndFeel watches every slider's bubble; another look and feel calls this from its
+// getSliderPopupPlacement.
+void watchSliderPopup (juce::Slider& slider);
+// (tests) one pass of the watch now; returns how many bubbles it closed
+int checkSliderPopupsNow();
+// (tests) whether the pointer at `screen` is on the part of `c` that can be seen (its parents' bounds clip it)
+bool pointOnVisiblePart (const juce::Component& c, juce::Point<int> screen);
+
 class LookAndFeel final : public juce::LookAndFeel_V4
 {
 public:
@@ -451,6 +491,8 @@ public:
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour& backgroundColour, bool highlighted, bool down) override;
     void drawButtonText (juce::Graphics&, juce::TextButton&, bool highlighted, bool down) override;
     juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
+    // issue #299 (round 190ri): every slider's value bubble is watched (watchSliderPopup) from its creation
+    int getSliderPopupPlacement (juce::Slider& slider) override;
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool highlighted, bool down) override;
     void drawTickBox (juce::Graphics&, juce::Component&, float x, float y, float w, float h, bool ticked, bool enabled, bool highlighted, bool down) override;
 

@@ -1,5 +1,5 @@
 ---
-source: bf45e1d436
+source: bcc9f238f9
 ---
 Há duas formas de trabalhar em um projeto com outras pessoas, e as duas estão em `Arquivo › Sessão online`. Um pacote é um arquivo que você manda a um amigo, que devolve uma parte. Não precisa de rede, conta nem servidor. Uma sessão ao vivo conecta todo mundo pela internet por meio do relay do LYNX SHARE, e cada alteração chega a todos. Até 4 pessoas participam de um projeto, você incluído.
 
@@ -108,7 +108,8 @@ Uma sessão ao vivo só se conecta enquanto você está em uma. Tudo passa pelo 
 ## Bom saber
 
 - `Só a própria parte` é uma cortesia entre músicos, não proteção contra cópia. O pacote é um zip comum.
-- Os dois lados devem usar a mesma versão do LYNX SHARE. O resumo do pacote avisa quando elas diferem.
+- Todos em uma sessão devem usar o LYNX SHARE 0.1.32. Um convidado na 0.1.31.x mantém o próprio andamento e as próprias configurações do projeto, e o anfitrião é avisado disso. O resumo do pacote avisa quando as versões diferem.
+- Ainda não compartilhados em uma sessão ao vivo: VCAs, o volume principal, moduladores, a grade de clipes, grooves, snapshots de mix e o visual do Master. Uma mudança em um deles fica só no seu computador, e uma dica avisa isso na primeira vez.
 - Um convidado cuja conexão cai reconecta sozinho e mantém as edições dele.
 - Se o LYNX SHARE de quem criou a sessão fechar durante ela, na próxima abertura ele oferece retomá-la, e os convidados reconectam sozinhos.
 - Se o LYNX SHARE de um convidado fecha durante uma sessão, na próxima abertura ele pergunta se quer voltar. `Voltar` leva você de volta como a mesma pessoa, com a sua parte e tudo o que você tinha mudado. Isso funciona por 12 horas.

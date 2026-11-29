@@ -1,5 +1,5 @@
 ---
-source: 933ca35b0b
+source: d0d9cb802d
 ---
 ![Bagian bawah Pengelola plugin, dengan catatan bahwa setiap file plugin diperiksa di proses terpisah](/assets/img/wiki/plugin-manager-scan.webp)
 
@@ -50,7 +50,7 @@ Folder standar dipindai, ditambah yang kamu tambahkan:
 
 ## Jendela plugin yang menempel dan yang terpisah
 
-Editor plugin terbuka di dalam jendela utama, seperti panel lainnya. `Terlepas` di menu jendela plugin memberi plugin itu jendelanya sendiri, dan `Sematkan di atas` di menu yang sama menjaga jendela yang terpisah tetap di atas jendela LYNX SHARE yang lain.
+Editor plugin terbuka di dalam jendela utama, seperti panel lainnya. `Terlepas` di menu jendela plugin memberi plugin itu jendelanya sendiri, dan `Selalu di atas` di menu yang sama menjaga jendela yang terpisah tetap di atas jendela LYNX SHARE yang lain.
 
 `Lepaskan semua plugin baru` di `Opsi › Pengaturan umum...` membuka setiap plugin yang kamu tambahkan dalam keadaan terpisah. `Alat › Alihkan semua editor plugin ke` mengatur `Terpasang` atau `Terlepas` untuk semua plugin di proyek.
 
@@ -111,7 +111,7 @@ Efek dan instrumen milik LYNX SHARE sendiri, seperti Facet EQ, Apex Limiter, LYN
 
 - Semua plugin ada dalam satu file CLAP, `LYNX Plugins.clap`. Daftar pendek juga tersedia sebagai VST3 dan, di Linux, sebagai LV2.
 - Instrumen dalam paket: LYNX FM10, LYNX Model, LYNX Fourfold, LYNX Wavecoil, dan LYNX Duoloom.
-- Di Windows, pilih `LYNX-Plugins-<version>-win-x64.7z` (sekitar 20 MB). `.zip` (sekitar 195 MB) berisi file yang sama.
+- Di Windows, pilih `LYNX-Plugins-<version>-win-x64.7z` (sekitar 20 MB). `.zip` (sekitar 190 MB) berisi file yang sama.
 - Jalankan skrip instalasi di dalam arsip (`install.cmd` di Windows, `install.sh` di macOS dan Linux), lalu pindai ulang plugin di DAW Anda.
 - Plugin membuka editor yang sama seperti di dalam LYNX SHARE, dan state-nya bisa dibuka di LYNX SHARE sebagai proyek.
 

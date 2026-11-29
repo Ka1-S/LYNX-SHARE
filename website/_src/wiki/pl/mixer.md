@@ -1,9 +1,9 @@
 ---
-source: 6d9e90a4d1
+source: 48e61579fd
 ---
 ![Mixer](/assets/img/mixer.webp)
 
-Każdy kanał gra przez insert Mixera. Każdy insert ma suwak, panoramę, wyciszenie i solo, miernik szczytów, dziesięć slotów efektów z własną ilością dry/wet oraz wbudowany korektor. Wszystkie inserty kończą w Masterze, chyba że poprowadzisz je gdzie indziej. Naciśnij `F9`, żeby pokazać lub ukryć Mixer.
+Każdy kanał gra przez insert Mixera (ścieżkę Mixera, nazywaną też insertem). Ścieżki Playlisty nie są ścieżkami Mixera: zawierają tylko klipy, a klip gra przez inserty swoich kanałów, gdziekolwiek leży, więc ścieżka Playlisty 1 to nie insert 1. Każdy insert ma suwak, panoramę, wyciszenie i solo, miernik szczytów, do 25 slotów efektów z własną ilością dry/wet oraz wbudowany korektor. Wszystkie inserty kończą w Masterze, chyba że poprowadzisz je gdzie indziej. Naciśnij `F9`, żeby pokazać lub ukryć Mixer.
 
 Projekt może mieć do 500 insertów. Mixer ma pasek dodawania nowego. Pole w pasku tytułu Mixera wybiera jeden z ośmiu układów pasków, od `Kompaktowy` do `Bardzo duży`.
 
@@ -21,7 +21,9 @@ W Channel Racku przeciągnij pole trasy kanału (albo użyj na nim kółka), że
 
 `Ctrl+L` w Channel Racku działa na kilku zaznaczonych kanałach naraz. Każdy trafia do własnego wolnego insertu.
 
-Przy aktywnym Mixerze `Ctrl+L` łączy zaznaczone kanały z zaznaczonym insertem, a `Ctrl+Shift+L` łączy je z kolejnymi insertami, zaczynając od niego.
+Przy aktywnym Mixerze `Ctrl+L` (`Kieruj zaznaczone kanały do tej ścieżki`) kieruje zaznaczone kanały do zaznaczonego insertu, a `Ctrl+Shift+L` (`Kieruj zaznaczone kanały, zaczynając od tej ścieżki`) kieruje je do kolejnych insertów, zaczynając od niego.
+
+Żeby połączyć ścieżki Playlisty z insertami w pary, `Połącz ścieżki Playlisty ze ścieżkami miksera` w menu Playlisty łączy ścieżkę 1 z insertem 1, ścieżkę 2 z insertem 2 i tak dalej, w bieżącym projekcie. Wskazanie nagłówka ścieżki Playlisty mówi, gdzie słychać jej klipy (`Podpowiedzi routingu (LYNX)` w Ustawienia › Dodatki LYNX).
 
 ## Zaznaczaj i przesuwaj inserty
 
@@ -43,11 +45,11 @@ Wyciszony insert nadal porusza miernikiem. W nowych projektach i w zaimportowany
 
 ## Efekty
 
-Panel efektów pokazuje dziesięć slotów zaznaczonego insertu.
+Panel efektów pokazuje sloty zaznaczonego insertu, po dziesięć wierszy naraz; lista się przewija, gdy insert ma ich więcej. Karta `+` pod listą dodaje slot, jeden na kliknięcie, do 25.
 
 - Przeciągnij slot albo użyj kółka nad nim, żeby przesunąć go w górę lub w dół.
 - Kliknij slot prawym przyciskiem, żeby zobaczyć jego opcje (zastąp, przesuń, usuń).
-- Gdy menu slotu jest otwarte, `Del` usuwa plugin w tym slocie.
+- `Usuń...` w menu slotu, albo `Del`, gdy menu jest otwarte, pyta przed usunięciem pluginu, tak jak w FL Studio. Z zaznaczonym `Zapamiętaj wybór` już nie pyta, a `Zarządzaj komunikatami` w ustawieniach ogólnych przywraca pytanie.
 - `Grupuj w rack efektów audio` w menu slotu wkłada efekt do nowego racka, a `Grupuj wszystko w rack efektów audio` robi to dla całego łańcucha. `Rozgrupuj` wkłada efekty racka z jednym łańcuchem z powrotem do slotów.
 - Przełącznik w nagłówku panelu włącza lub wyłącza wszystkie efekty insertu.
 - Efekt z bazy pluginów w [Browserze](/wiki/browser/) możesz przeciągnąć na insert albo slot efektu.
@@ -90,7 +92,7 @@ Grupy Mixera zwija się strzałką (albo `Alt`+klik dla wszystkich grup). Suwak 
 
 Każdy insert ma przycisk uzbrojenia nagrywania. Gdy insert jest uzbrojony, Nagrywaj i Odtwórz nagrywają jego wejście audio do klipu Playlisty. `Shift+R` uzbraja zaznaczony insert i od razu zaczyna nagrywanie. Zobacz [Nagrywanie](/wiki/recording/).
 
-Gdy wybierzesz wejście zewnętrzne dla insertu, który nagrywa też inne audio, LYNX SHARE pyta, czy przełączyć go na `Tylko wejście zewnętrzne`, aby nagranie zawierało samo wejście. `Mixer › Nagrywanie na dysk › Kompensacja opóźnienia` w menu insertu jest domyślnie włączone. Po wyłączeniu nagrane ujęcia są umieszczane bez żadnej kompensacji opóźnienia.
+Gdy wybierzesz wejście zewnętrzne dla insertu, który nagrywa też inne audio, LYNX SHARE pyta, czy przełączyć go na `Tylko wejście zewnętrzne`, aby nagranie zawierało samo wejście. `Mixer › Nagrywanie na dysk › Wyrównuj nagrania do opóźnienia audio` w menu insertu jest domyślnie włączone. Po wyłączeniu nagrane ujęcia są umieszczane bez żadnej kompensacji opóźnienia.
 
 ## Klawisze
 
@@ -112,10 +114,12 @@ Gdy wybierzesz wejście zewnętrzne dla insertu, który nagrywa też inne audio,
 ## Warto wiedzieć
 
 - `Miernik głośności obok Mastera (LYNX)` w `Opcje › Mixer` pokazuje głośność krótkoterminową i zintegrowaną (LUFS) oraz true peak wyjścia Mastera, z przyciskiem `Resetuj`.
+- `Kompensuj też automatykę suwaka i routingu (LYNX)` w `Kompensacja opóźnień pluginów` w menu insertu jest włączone w nowych projektach. To ustawienie całego projektu. Przy wtyczkach dodających opóźnienie odtwarza automatykę suwaków, panoramy, wysyłek i suwaków VCA tak późno jak audio, na które działa. FL Studio opóźnia tylko automatykę pokręteł wtyczek, więc tam ten sam projekt brzmi trochę inaczej. Projekty z FL Studio i starsze projekty mają je wyłączone, a `Jak w FL` go nie zmienia.
 - Plugin instrumentu z kilkoma wyjściami może grać każde wyjście na własnym insercie. Zobacz [Pluginy innych producentów](/wiki/plugins/).
 - `Ctrl+L` robi co innego w Channel Racku i w Mixerze. W racku wybiera wolne inserty. W Mixerze używa zaznaczonego insertu.
 - Przełączniki tras pojawiają się na innych paskach, nie na zaznaczonym.
-- Limit to 500 insertów na projekt i dziesięć slotów efektów na insert.
+- Limit to 500 insertów na projekt i do 25 slotów efektów na insert (w FL Studio domyślnie 10). Pliki `.flp` i `.flm` niosą 10 slotów FL; eksport `.flp` wymienia efekty za slotem 10 jako pominięte.
+- `Liczba slotów efektów w nowych ścieżkach miksera`, w `Opcje › Ustawienia ogólne`, ustala, ile slotów (od 1 do 25, domyślnie 10) mają dodawane przez ciebie inserty.
 - Nagranie Edisona jest przechowywane jako plik WAV w folderze projektu, a nie w pliku projektu.
 - Mikser sesji pod siatką klipów należy tylko do układu Clip-launch. Pokazuje te same inserty co ten Mixer. Zobacz [Układy](/wiki/layouts/).
 

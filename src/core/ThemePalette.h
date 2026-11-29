@@ -65,6 +65,12 @@ struct ButtonLook
 
     bool operator== (const ButtonLook&) const = default;
 };
+// The fill under text on the accent (a primary / "on" text button). Owner 2026-11-27 (round 190sc): with LYNX's red it is
+// #DD3336, 4.56:1 with white (the 4.5 floor alone gave #DD3639, 4.51:1); another accent is deepened to the same ratio. The
+// flat kinds (icons on the accent) keep the brand red.
+constexpr std::uint32_t defaultAccentTextFill = 0xffdd3336;
+constexpr double accentTextContrastFloor = 4.56;
+std::uint32_t accentTextFill (const Palette& palette);
 // `hover` 0..1 (IconButton fades it over 120 ms); `on`: toggled on (or a primary button).
 ButtonLook buttonLook (const Palette& palette, ButtonKind kind, bool on, double hover, bool down, bool enabled);
 
@@ -155,6 +161,9 @@ constexpr int dotCount = 9;
 const char* dotId (Dot dot); // "selection", "highlight", ... (the .lynxtheme keys)
 
 // A theme: what a .lynxtheme file holds and what Options › Theme edits.
+// (round 190qh) the meter thresholds' ranges (dBFS): yellow −40 … −1, red −20 … +6, red at least 1 dB over yellow
+constexpr float meterYellowMin = -40.0f, meterYellowMax = -1.0f, meterRedMin = -20.0f, meterRedMax = 6.0f;
+
 struct Spec
 {
     std::string name = "LYNX";
@@ -177,16 +186,34 @@ struct Spec
     // .flstheme OverrideClips, hint "Use the note color list to find random colors for new clips"): a new audio clip
     // channel or automation clip takes a random colour of the 16 note colours instead of the default grey
     bool clipsUseNoteColours = false;
+    // Round 190qh (D2-MX7, a LYNX extra beside the Meters dot): the track meters' own thresholds (dBFS) where they turn
+    // yellow and red; off = each meter keeps its own (the Mixer's: yellow at -6, red from 0)
+    bool meterZones = false;
+    float meterYellowDb = -6.0f, meterRedDb = 0.0f;
+    // Issue #238 (round 190qj, LYNX extra; Material's "a main colour and its muted shades"): Playlist tracks, mixer tracks
+    // and channels without a colour of their own take a muted shade of the accent instead of FL's grey, when the theme's
+    // accent is not LYNX's default (the default look stays FL's). Off: FL's grey. The Tracks dot overrides both.
+    bool tracksFromAccent = true;
+    // Round 190qw (queue item 67): the Soft look (ui/Theme.h theme::softLook): flat steps and plates, muted user colours,
+    // slimmer Channel rack rows and plugin header. A LYNX option, off by default
+    bool soft = false;
 
     bool hasAdjustments() const noexcept { return hue != 0.0f || saturation != 0.0f || brightness != 0.0f || contrast != 0.0f || text != 0.0f; }
     bool hasDots() const noexcept { return std::any_of (dots.begin(), dots.end(), [] (std::uint32_t c) { return c != 0; }); }
     bool isDefaultLook() const noexcept
     {
         return accent == defaultAccent && background == defaultBackground && workspace == 0 && image.empty() && ! hasAdjustments() && ! hasDots()
-               && ! clipsUseNoteColours;
+               && ! clipsUseNoteColours && ! meterZones && ! soft;
     }
     bool operator== (const Spec&) const = default;
 };
+
+// Issue #238 (round 190qj): the colour drawn for tracks, mixer tracks and channels with no colour of their own: the Tracks
+// dot when set, else (tracksFromAccent, an accent other than LYNX's default) a muted shade of the accent at the
+// brightness of FL's grey, else FL's grey #485156.
+constexpr std::uint32_t flTrackGrey = 0xff485156;
+std::uint32_t mutedAccent (std::uint32_t accent); // the accent's hue, saturation <= 0.35, FL's grey's brightness
+std::uint32_t defaultTrackColour (const Spec& spec);
 
 // The palette a theme draws with: derivePalette, then its grid line intensity.
 Palette paletteFor (const Spec& spec);

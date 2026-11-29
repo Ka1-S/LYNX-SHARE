@@ -11,6 +11,7 @@
 #include "core/TrackVersions.h" // round 190pe (P20)
 
 #include "core/LaneView.h"
+#include "core/SimpleTracks.h"
 #include "core/LayoutStyle.h"
 #include "core/LiveScaleControl.h" // round 190oo (O-5)
 #include "core/MidiDrop.h"
@@ -20,10 +21,19 @@
 #include "core/TakeCleanup.h"
 #include "core/TransportEdit.h"
 #include "core/MuteKeys.h"
+#include "core/SaveExtras.h" // round 190qo (#215, #251)
 #include "core/StartPage.h"
 #include "core/TrackOnly.h"
 #include "core/WheelZones.h"
 #include "core/RangeEdit.h" // round 190pa (P14)
+#include "core/ZoomAnchor.h" // round 190qr (#276)
+#include "core/EditorFeel.h" // round 190ro (D-2: zoomanchor::lynxKeys)
+#include "core/ExportDone.h" // round 190qr (#280)
+#include "core/ClipHandle.h" // round 190qr (#274)
+#include "core/PluginPicks.h" // round 190qi (rollup 0.1.32 step 3: the extras' switches)
+#include "core/MidiPreview.h"
+#include "core/BrowserTags.h"
+#include "core/BrowserDoubleClick.h" // round 190se (issue #323)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -79,6 +89,28 @@ void addLayoutItems (juce::PopupMenu& menu, bool patternLayout)
     menu.addSeparator();
     menu.addItem (tr ("Track-only mode (1 track = 1 instrument, the Channel rack hidden)"), patternLayout, trackonly::enabled(),
                   [] { setExtra ("layout.trackOnly", ! trackonly::enabled()); });
+    // round 190qu (Discord 11-24, sidthenugget): a pattern project into 1 track = 1 instrument, with FL's Split by channel
+    menu.addItem (tr ("Convert project to Track-only..."), patternLayout && boundEngine != nullptr, false, [] { runAction ("layout.convertTrackOnly"); });
+}
+
+// Round 190qu: "Convert project to Track-only" (trackonly::convertProject) after a confirmation; switches the mode on
+static void convertToTrackOnly()
+{
+    if (boundEngine == nullptr)
+        return;
+    juce::AlertWindow::showOkCancelBox (
+        juce::MessageBoxIconType::QuestionIcon, tr ("Convert project to Track-only"),
+        tr ("Every pattern clip of the arrangement is split by channel (Patterns › Split by channel) and each part goes onto its instrument's own track, at the same place. The song sounds the same; one step: Edit › Undo takes it back. Track-only mode is switched on."),
+        tr ("Convert"), tr ("Cancel"), nullptr, juce::ModalCallbackFunction::create ([] (int result) {
+            if (result != 1 || boundEngine == nullptr)
+                return;
+            trackonly::ConvertReport report;
+            boundEngine->editSong ([&report] (Song& s) { report = trackonly::convertProject (s); });
+            if (! trackonly::enabled())
+                setExtra ("layout.trackOnly", true);
+            ui::postHint ({ tr ("Track-only: {0} clips on their instruments' tracks, {1} patterns split, {2} tracks made",
+                                { juce::String (report.clipsMoved), juce::String (report.patternsSplit), juce::String (report.tracksMade) }), {} }, 5000);
+        }));
 }
 
 // --- settings ---------------------------------------------------------------------------------------------------------
@@ -112,6 +144,16 @@ bool readUiOption (const juce::String& key, bool on)
         trackclips::setShownInSelector (on);
     else if (key == "rulerSeeksAnyTool") // issue #227 (round 190nq, LYNX extra)
         ruler::seekWithAnyTool() = on;
+    else if (key == "zoomAtSongPosition") // issue #276 (round 190qr, LYNX extra)
+        zoomanchor::atSongPosition() = on;
+    else if (key == "zoomKeysLynx") // round 190ro (D-2): round 190qe's zoom keys, a LYNX extra
+        zoomanchor::lynxKeys() = on;
+    else if (key == "exportDoneSound") // issue #280 (round 190qr, LYNX extra)
+        exportdone::sound() = on;
+    else if (key == "exportDoneWindow")
+        exportdone::window() = on;
+    else if (key == "gainHandleFollowsView") // issue #274 (round 190qr, LYNX extra)
+        cliphandle::gainFollowsView() = on;
     else if (key == "sectionsLane") // round 190ol (P1): the Pattern layout's Sections lane
         sections::patternLaneOn() = on;
     else if (key == "chordLane") // round 190pf (P13): the Chord lane, every layout
@@ -134,6 +176,22 @@ bool readUiOption (const juce::String& key, bool on)
         rangeedit::patternLayoutOn() = on;
     else if (key == "alwaysPianoRoll")
         patternclipopen::enabled() = on;
+    else if (key == "alwaysCollect")
+        saveextras::setAlwaysCollect (on);
+    else if (key == "exportNoDialog")
+        saveextras::setExportNoDialog (on);
+    else if (key == "simpleDropStrip")
+        simpletracks::dropStripAlways = on;
+    else if (key == "pluginRecent")
+        pluginpicks::recentShown() = on;
+    else if (key == "pluginOneRow")
+        pluginpicks::oneRowPerPlugin() = on;
+    else if (key == "browserMidiPreview")
+        midipreview::enabled() = on;
+    else if (key == "browserTabCompletes")
+        browsertags::tabCompletes() = on;
+    else if (key == "browserDoubleClickAdds")
+        browserclick::doubleClickAdds() = on;
     else
         return false;
     return true;
@@ -160,6 +218,10 @@ juce::String uiOptionsText()
            + "\nescClosesWindows=" + juce::String (escclose::enabled() ? 1 : 0) // (round 190ng, issue #217)
            + "\ntrackClipsShown=" + juce::String (trackclips::shownInSelector() ? 1 : 0) // (round 190ne)
            + "\nrulerSeeksAnyTool=" + juce::String (ruler::seekWithAnyTool() ? 1 : 0) // (round 190nq, issue #227)
+           + "\nzoomAtSongPosition=" + juce::String (zoomanchor::atSongPosition() ? 1 : 0) // (round 190qr, issue #276)
+           + "\nzoomKeysLynx=" + juce::String (zoomanchor::lynxKeys() ? 1 : 0) // (round 190ro, D-2)
+           + "\nexportDoneSound=" + juce::String (exportdone::sound() ? 1 : 0) + "\nexportDoneWindow=" + juce::String (exportdone::window() ? 1 : 0) // (#280)
+           + "\ngainHandleFollowsView=" + juce::String (cliphandle::gainFollowsView() ? 1 : 0) // (round 190qr, issue #274)
            + "\nsectionsLane=" + juce::String (sections::patternLaneOn() ? 1 : 0) // (round 190ol, P1)
            + "\nchordLane=" + juce::String (chordlane::laneOn() ? 1 : 0) // (round 190pf, P13)
            + "\nprChordHighlight=" + juce::String (chordlane::pianoRollHighlight() ? 1 : 0) // (round 190pf, P13)
@@ -169,8 +231,24 @@ juce::String uiOptionsText()
            + "\ntrackVersions=" + juce::String (trackversions::patternMenus() ? 1 : 0) // (round 190pe, P20)
            + "\nmuteKeyToggles=" + juce::String (mutekeys::toggles() ? 1 : 0) // (round 190oq, issue #249)
            + "\nstartPage=" + juce::String (startpage::enabled() ? 1 : 0) // (round 190oq, issue #252)
-           + "\nalwaysPianoRoll=" + juce::String (patternclipopen::enabled() ? 1 : 0)
-           + "\nrangeEdits=" + juce::String (rangeedit::patternLayoutOn() ? 1 : 0); // (round 190pa, P14)
+    else if (id == "playlist.alwaysPianoRoll")
+        patternclipopen::enabled() = on;
+    else if (id == "file.alwaysCollect")
+        saveextras::setAlwaysCollect (on);
+    else if (id == "export.noDialog")
+        saveextras::setExportNoDialog (on);
+    else if (id == "simple.dropStrip")
+        simpletracks::dropStripAlways = on;
+    else if (id == "plugins.recent")
+        pluginpicks::recentShown() = on;
+    else if (id == "plugins.oneRow")
+        pluginpicks::oneRowPerPlugin() = on;
+    else if (id == "browser.midiPreview")
+        midipreview::enabled() = on;
+    else if (id == "browser.tabCompletes")
+        browsertags::tabCompletes() = on;
+    else if (id == "browser.doubleClickAdds")
+        browserclick::doubleClickAdds() = on;
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -197,6 +275,16 @@ std::optional<bool> extraOn (std::string_view id)
         return escclose::enabled();
     if (id == "playlist.rulerSeeksAnyTool") // round 190nq (issue #227)
         return ruler::seekWithAnyTool();
+    if (id == "editing.zoomAtSongPosition") // round 190qr (issue #276)
+        return zoomanchor::atSongPosition();
+    if (id == "editing.zoomKeysLynx") // round 190ro (D-2)
+        return zoomanchor::lynxKeys();
+    if (id == "export.doneSound") // round 190qr (issue #280)
+        return exportdone::sound();
+    if (id == "export.doneWindow")
+        return exportdone::window();
+    if (id == "playlist.gainHandleFollowsView") // round 190qr (issue #274)
+        return cliphandle::gainFollowsView();
     if (id == "playlist.sectionsLane") // round 190ol (P1)
         return sections::patternLaneOn();
     if (id == "playlist.chordLane") // round 190pf (P13)
@@ -219,6 +307,22 @@ std::optional<bool> extraOn (std::string_view id)
         return rangeedit::patternLayoutOn();
     if (id == "playlist.alwaysPianoRoll")
         return patternclipopen::enabled();
+    if (id == "file.alwaysCollect")
+        return saveextras::alwaysCollect();
+    if (id == "export.noDialog")
+        return saveextras::exportNoDialog();
+    if (id == "simple.dropStrip")
+        return simpletracks::dropStripAlways;
+    if (id == "plugins.recent")
+        return pluginpicks::recentShown();
+    if (id == "plugins.oneRow")
+        return pluginpicks::oneRowPerPlugin();
+    if (id == "browser.midiPreview")
+        return midipreview::enabled();
+    if (id == "browser.tabCompletes")
+        return browsertags::tabCompletes();
+    if (id == "browser.doubleClickAdds")
+        return browserclick::doubleClickAdds();
     return std::nullopt;
 }
 
@@ -250,6 +354,16 @@ bool setExtra (std::string_view id, bool on)
         escclose::enabled() = on;
     else if (id == "playlist.rulerSeeksAnyTool") // round 190nq (issue #227)
         ruler::seekWithAnyTool() = on;
+    else if (id == "editing.zoomAtSongPosition") // round 190qr (issue #276)
+        zoomanchor::atSongPosition() = on;
+    else if (id == "editing.zoomKeysLynx") // round 190ro (D-2)
+        zoomanchor::lynxKeys() = on;
+    else if (id == "export.doneSound") // round 190qr (issue #280)
+        exportdone::sound() = on;
+    else if (id == "export.doneWindow")
+        exportdone::window() = on;
+    else if (id == "playlist.gainHandleFollowsView") // round 190qr (issue #274)
+        cliphandle::gainFollowsView() = on;
     else if (id == "playlist.sectionsLane") // round 190ol (P1)
         sections::patternLaneOn() = on;
     else if (id == "playlist.chordLane") // round 190pf (P13)
@@ -270,8 +384,14 @@ bool setExtra (std::string_view id, bool on)
         startpage::setEnabled (on);
     else if (id == "playlist.rangeEdits") // round 190pa (P14)
         rangeedit::patternLayoutOn() = on;
-    else if (id == "playlist.alwaysPianoRoll")
-        patternclipopen::enabled() = on;
+           + "\nalwaysPianoRoll=" + juce::String (patternclipopen::enabled() ? 1 : 0)
+           + "\nrangeEdits=" + juce::String (rangeedit::patternLayoutOn() ? 1 : 0)
+           + "\nalwaysCollect=" + juce::String (saveextras::alwaysCollect() ? 1 : 0)
+           + "\nexportNoDialog=" + juce::String (saveextras::exportNoDialog() ? 1 : 0)
+           + "\nsimpleDropStrip=" + juce::String (simpletracks::dropStripAlways ? 1 : 0)
+           + "\npluginRecent=" + juce::String (pluginpicks::recentShown() ? 1 : 0) + "\npluginOneRow=" + juce::String (pluginpicks::oneRowPerPlugin() ? 1 : 0)
+           + "\nbrowserMidiPreview=" + juce::String (midipreview::enabled() ? 1 : 0) + "\nbrowserTabCompletes=" + juce::String (browsertags::tabCompletes() ? 1 : 0)
+           + "\nbrowserDoubleClickAdds=" + juce::String (browserclick::doubleClickAdds() ? 1 : 0); // round 190se
     else
         return false;
     if (onChanged)
@@ -284,7 +404,8 @@ bool setExtra (std::string_view id, bool on)
 bool runAction (const std::string& id)
 {
     if (id == "playlist.wheelZones" || id == "editing.tempTools" || id == "playlist.midiDrop" || id == "layout.trackOnly" || id == "playlist.headerWidth"
-        || id == "playlist.clipLanesFolded" || id == "controlBar.liveScale") // (round 190oo: CS O-3, O-5)
+        || id == "playlist.clipLanesFolded" || id == "controlBar.liveScale" // (round 190oo: CS O-3, O-5)
+        || id == "simple.dropStrip") // (round 190qu)
         return setExtra (id, ! extraOn (id).value_or (true));
     // round 190jq: the pointer-click switch itself (toolbar button, menu, key); on also shows its button
     if (id == "playlist.pointerClick")
@@ -315,6 +436,23 @@ bool runAction (const std::string& id)
             onChanged();
         return true;
     }
+    if (id == "layout.convertTrackOnly") // round 190qu (Discord 11-24)
+    {
+        if (layoutstyle::current() == layoutstyle::Style::pattern)
+            convertToTrackOnly();
+        return true;
+    }
+    if (id == "playlist.lanesToClips") // round 190qu (Discord 11-24): the way back, every lane of the tracks a clip again
+    {
+        if (boundEngine == nullptr || laneview::laneCount (boundEngine->getSong()) == 0)
+            return true;
+        int made = 0;
+        boundEngine->editSong ([&made] (Song& s) { made = autolanes::lanesToClips (s); });
+        ui::postHint ({ tr ("{0} automation lanes turned back into clips (Edit › Undo takes it back)", { juce::String (made) }), {} }, 3000);
+        if (onChanged)
+            onChanged();
+        return true;
+    }
     return false;
 }
 
@@ -325,7 +463,13 @@ void addPlaylistMenuItems (const std::function<void (const char*, const juce::St
     {
         const auto movable = boundEngine != nullptr ? (int) laneview::movableClips (boundEngine->getSong()).size() : 0;
         add ("playlist.clipsToLanes", tr ("Move automation clips into their tracks' lanes ({0})", { juce::String (movable) }), movable > 0, false);
+        // round 190qu (Discord 11-24): and back
+        const auto lanes = boundEngine != nullptr ? laneview::laneCount (boundEngine->getSong()) : 0;
+        add ("playlist.lanesToClips", tr ("Turn automation lanes back into clips ({0})", { juce::String (lanes) }), lanes > 0, false);
     }
+    // round 190qu (Discord 11-24): the Simple layout's drop strip once the project has tracks
+    if (layoutstyle::current() == layoutstyle::Style::simple)
+        add ("simple.dropStrip", tr ("Show the drop strip under the tracks when the project has tracks"), true, simpletracks::dropStripAlways);
     // round 190jq (issues #191.3, #191, #164)
     {
         const auto style = layoutstyle::current();

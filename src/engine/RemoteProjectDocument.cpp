@@ -65,9 +65,25 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
         // formulas and targets, as remoteMappings)
         add (S::root, "playlistRowHeight linkTracksToMixer");
         add (S::root, "slideNoteProps"); // (issue #236, round 190od: slide notes move the note properties)
+        // Round 190rj: fields of 0.1.30 / 0.1.31 that were never reviewed here. exportMarkers is in every new project
+        // (round 190pr), so each of these made every edit of its object — the root: of the whole project — refused.
+        // Plain musical / view data is editable; rows that hold effect chains or other objects pass through unchanged.
+        add (S::root, "exportMarkers playlistTrackNest playlistOwnClips");
+        add (S::root, "playlistTrackVersions tracker araDocuments", S::readOnly);
+        add (S::mixer, "cue current");
+        add (S::pattern, "trackClip heldNotes markerKeys");
+        add (S::arrangement, "sections chords");
+        add (S::channel, "followChords");
+        add (S::channel, "ara polyEdit", S::readOnly);
+        add (S::effect, "displayView");
+        add (S::effect, "ara", S::readOnly);
+        add (S::origin, "trial", S::readOnly);
+        add (S::grid, "cue", S::readOnly);
+        add (S::gridClip, "startMarker clipScale");
         add (S::root, "beatsLaw190gx", S::readOnly);
         add (S::root, "warpLaw190ik", S::readOnly); // (round 190ik: the Beats detector / Texture / Complex Pro laws' mark)
         add (S::root, "clipNotes190lq", S::readOnly); // (round 190lq: FL's law for the notes of audio clip channels' mark)
+        add (S::root, "flTrialSaved", S::readOnly); // (round 190qt: the project came from an FL trial save; never cleared from outside)
         add (S::root, "sfModBase190he", S::readOnly); // (round 190he: the mark of a song saved with the real Soundfont modulator centre)
         add (S::root, "windowLayout", S::readOnly); // (round 190mr, DF-141: each user's own window layout, never merged)
         add (S::root, "mixerLevelPdc190hq"); // (round 190hq: Mixer › Plugin delay compensation › compensate fader and route automations)
@@ -128,7 +144,7 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
              "boost eq ringMix ringFreq stereoDelay cutoff resonance reverb reverbType pogo clip");
         add (S::mixer, "name volume pan muted solo soloSources lockState threaded separator folded dock toMaster masterLevel colour stereo "
              "invertPhase swap input inputMono monitor recordSafe recordTo recordSource recordDryToo latencyMs latencyBypass "
-             "compensateMaster icon output outputMode eq eqBypassed sends lostSends preSends chainBlend chainPreset "
+             "compensateMaster icon output outputMode eq eqBypassed sends lostSends preSends chainBlend chainPreset slotRows "
              "liveReturn returnPre returnSendsOn crossfade smartControls"); // (smartControls: 190ke, rollup step 6)
         add (S::mixer, "deactivated"); // (round 190op, P4)
         add (S::mixer, "effects", S::effect, true);

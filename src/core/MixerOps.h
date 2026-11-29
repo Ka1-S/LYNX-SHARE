@@ -228,11 +228,23 @@ bool moveEffectSlot (Song& song, int track, int from, int to);
 std::vector<int> effectRows (const std::vector<EffectSlot>& effects);
 // The index of the effect in `row`, or -1 (an empty slot).
 int effectAtRow (const std::vector<EffectSlot>& effects, int row);
+// The effect slot rows an insert shows (PR #260 / round 190qf, FL 2026.2): MixerTrack::slotRows (0 = FL's 10), or more
+// when an effect sits further down; 1 .. maxEffectSlots.
+int effectRowCount (const MixerTrack& track);
+// FL 2026.2's "+" tab under the slots: one more row (false at maxEffectSlots). removeEffectRow is LYNX's own (FL 2026.2's
+// notes and video show no way to take a slot away; to verify with 2026.2): one row less, only when the last row is empty
+// (false at 1 row).
+bool addEffectRow (Song& song, int track);
+bool removeEffectRow (Song& song, int track);
+// FL 2026.2's General setting "Number of effect slots on new mixer tracks" (10 as in FL; 1 .. maxEffectSlots), given to
+// the inserts the user adds (insertTracks, trackmodes::addMixerTrack, the mixer's "+"); imports and new projects keep 10.
+int& newTrackSlots() noexcept;
+void giveNewTrackSlots (MixerTrack& track) noexcept;
 // FL's move: effect `index` goes to `row`; an effect already there takes its old row (the two swap), an empty row
 // just takes it. The chain order follows the rows; automations follow the effects. False when nothing changed.
 bool moveEffectToRow (Song& song, int track, int index, int row);
-// FL's Move up / Move down and the wheel over a slot: one row up (-1) or down (+1), wrapping around the 10 slots as FL
-// does (slot 1 up = slot 10). Returns the effect's new index, or -1.
+// FL's Move up / Move down and the wheel over a slot: one row up (-1) or down (+1), wrapping around the rows shown as FL
+// does around its 10 (slot 1 up = the last slot; effectRowCount). Returns the effect's new index, or -1.
 int moveEffectBy (Song& song, int track, int index, int delta);
 // Adds `fx` into the empty `row` (FL: a plugin picked on an empty slot lands in that slot). Returns its index, or -1
 // (row taken, insert full).
@@ -251,7 +263,8 @@ int removeEffectsOfKind (Song& song, EffectKind kind);
 
 // --- FL's mixer track menu (REA round 143) ---------------------------------------------------------------
 // "Reset selected track(s) to default": level, pan, stereo separation, phase, swap and EQ back to the defaults,
-// mute and solo off (name, colour, effects and routing stay).
+// mute and solo off, every effect removed as FL's Default.fst does, the name and colour back to the defaults (FL 2026,
+// live check 190rc); the routing stays.
 void resetToDefault (Song& song, const std::vector<int>& tracks);
 // FL's "Solo selected track(s)" (S) and "Alt solo selected track(s)" (Alt+S) (FUN_0127c2a0 → FUN_0127bb10,
 // REA_rodada167l §4): the targets play with their path to Master; the alt solo also keeps the tracks that feed them.
@@ -260,6 +273,37 @@ void soloSelected (Song& song, const std::vector<int>& targets, bool alt);
 // FL's mute-switch modifiers (manual "Mixer › Mute Switch", round 190kn): Ctrl+right-click = "Unmute All" (every insert
 // unmuted and every solo cleared; a track with its state locked keeps its mute), Shift+click = "Lock/Unlock State".
 void unmuteAll (Song& song);
+
+// Round 190qh (D2-MX1, a LYNX extra after Studio One's Ctrl+Shift+S / M): "Un-solo all / restore" and "Un-mute all /
+// restore". With a solo (a mute) on, the call clears every one and remembers them in `memory`; with none on, it brings
+// the remembered ones back (an insert counts only while it keeps its place and name). Mutes: the inserts and the
+// Master; a track whose state is locked (FL's Shift+click) keeps its mute, as FL's Unmute All. Returns what it did.
+struct SwitchMemory
+{
+    struct Entry
+    {
+        int track = 0;
+        std::string name;
+        bool soloSources = true; // (solos: FL's alt solo)
+    };
+    std::vector<Entry> entries;
+};
+enum class SwitchRestore { nothing, cleared, restored };
+bool anySolo (const Song& song) noexcept;
+bool anyMute (const Song& song) noexcept; // (a locked mute doesn't count: the action leaves it)
+SwitchRestore unsoloAllOrRestore (Song& song, SwitchMemory& memory);
+SwitchRestore unmuteAllOrRestore (Song& song, SwitchMemory& memory);
+// The remembered entries that would come back now (the chip shows "restore" while there are some)
+bool canRestore (const Song& song, const SwitchMemory& memory) noexcept;
+
+// Round 190qh (D2-MX8, a LYNX extra): "Input monitoring on/off" for one track. Off → On; On → the mode it had before
+// (`before`, kept by the caller; When armed for an insert without one, Off for the Master). Returns the new mode.
+InputMonitor toggledMonitor (const Song& song, int track, InputMonitor before) noexcept;
+
+// Round 190qh (D2-MX12, a LYNX extra): the same effect slot's LED on several selected inserts. `on` is the state the
+// clicked slot takes; every target insert with an effect in the mixer slot `row` (FL's slot place, effectRows: an
+// imported insert may have empty slots before its effects) takes it too (a locked slot keeps its state).
+void setSlotEnabledOn (Song& song, const std::vector<int>& tracks, int row, bool on);
 void toggleLockState (Song& song, int track);
 // FL's effect-slot LED: Ctrl/Alt+click = "Solo/Unsolo" the slot (manual "Mute/Disable LED - The same as for the Mixer
 // Track mute LEDs"): only this effect of the insert stays on; again on a soloed slot turns every effect of it on.
@@ -398,6 +442,10 @@ int routeSelectedTo (Song& song, const std::vector<int>& selected, int to, Route
 int switchSelectedRoute (Song& song, const std::vector<int>& selected, int to, bool on);
 // "This track to selected tracks": `from` is routed into every selected track but itself (0 = the Master).
 int routeToSelected (Song& song, int from, const std::vector<int>& selected, RouteKind kind);
+// Round 190rx: the routes from each of `from` into each of `to` that can't be made because the sound of the target
+// already reaches the source (a loop; Song::canRoute), as (from, to) pairs. Routes that exist, the source itself and
+// the Master as a target are never in it.
+std::vector<std::pair<int, int>> loopingRoutes (const Song& song, const std::vector<int>& from, const std::vector<int>& to);
 // "Create submix...": the selected inserts are routed only into `to`; `to` is renamed "<name> master" (when `name` is
 // not empty), the routed inserts take its colour and the unnamed ones (no name or "Insert n") the name; when they are
 // contiguous in one dock they become a group (separators; `to` joins when it is next to them). Returns how many
@@ -425,18 +473,20 @@ void setAllEffectsEnabled (Song& song, int track, bool enabled);
 bool anyEffectEnabled (const Song& song, int track) noexcept;
 
 // --- FL's Disk recording (round 167a, REA_rodada167a §4 / §7) -------------------------------------------------------
-// "Auto-create audio clip": what "Render armed tracks to wave file(s)" puts in the project afterwards. Per file, as FL
-// 2026 does [SHOT s28–s37]: a new audio clip channel named after the file (target "---", the Master), at the end of
-// the Channel Rack, and a clip of the whole file from the song's start on the first Playlist track after every used
-// track (the tracks keep their names). Files with no frames are skipped. Returns how many clips were placed.
+// "Auto-create audio clip": what "Render armed / selected tracks to wave file(s)" puts in the project afterwards. Per file,
+// as FL 2026 does [SHOT s28–s37; live check round 190ri]: a new audio clip channel named after the file (target "---", the
+// Master), at the end of the Channel Rack, and, when the song was rendered, a clip of the whole file from `start` on the
+// first Playlist track with no clip there (with clips on tracks 1 and 4: track 2, then 3; whatever the insert's number);
+// the tracks keep their names. A render of the pattern (`onPlaylist` false) only adds the channel (the Picker shows it).
+// Files with no frames are skipped. Returns how many files were added.
 struct RenderedFile
 {
     std::string path;
     double frames = 0.0, sampleRate = 0.0;
 };
-int placeRenderedFiles (Song& song, const std::vector<RenderedFile>& files);
-// The first Playlist track after every track that holds a clip (0 on an empty Playlist).
-int firstTrackAfterUsed (const Song& song) noexcept;
+int placeRenderedFiles (Song& song, const std::vector<RenderedFile>& files, bool onPlaylist = true, std::int64_t start = 0);
+// The first Playlist track with no clip from `start` to `end` that is not linked to an insert or a channel.
+int firstTrackFreeIn (const Song& song, std::int64_t start, std::int64_t end) noexcept;
 // FL's "Record <insert> to" default name (REA_rodada167a §7 [SHOT s20–s27]): "<project>_<yyyy-mm-dd hh-mm-ss>_<insert>"
 // (as a take's name, safety::recordingName), the insert's own name or "Insert N".
 std::string insertDisplayName (const Song& song, int track);

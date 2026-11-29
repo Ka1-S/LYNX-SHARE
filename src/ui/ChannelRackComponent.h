@@ -15,6 +15,7 @@
 #include "core/RackZip.h"
 #include "engine/AudioEngine.h"
 #include "ui/TimerWhileShowing.h"
+#include "ui/DragSongWatch.h"
 #include "ui/FrameTicker.h"
 #include "ui/ValueControl.h"
 #include "ui/WrapperMenu.h"
@@ -47,6 +48,9 @@ class ChannelRackComponent final : public juce::Component,
                                    private juce::Timer
 {
 public:
+    // round 190qr (--selftest issues190qr, #279): the steps shown for the pattern and an off step's colour
+    int numStepsForSnapshot() const { return numSteps(); }
+    juce::Colour stepOffForSnapshot (int step) const { return stepOffAt (step); }
     // LYNX extra (on by default; Options › General "Playhead column in the Channel Rack"): a soft highlight of the
     // playing step's column under every row's steps, and the first step of each bar marked on the playing-step strip
     static inline std::atomic<bool> playheadColumn { true };
@@ -108,6 +112,16 @@ public:
 
     bool isInterestedInFileDrag (const juce::StringArray& files) override;
     void filesDropped (const juce::StringArray& files, int x, int y) override;
+    // a file dragged over the rack (FL's marks): the channel the drop goes into (its name button outlined), or a new
+    // channel below the last one (a line under it)
+    void fileDragEnter (const juce::StringArray& files, int x, int y) override;
+    void fileDragMove (const juce::StringArray& files, int x, int y) override;
+    void fileDragExit (const juce::StringArray& files) override;
+    static constexpr int noDrop = -1, newChannelDrop = -2;
+    int fileDropRowForSnapshot() const noexcept { return fileDropRow; }
+    bool shiftDropForTests = false; // (a test's drop "with Shift held": FL's import without the window)
+    // a .mid dropped below the channels: FL's full "Import MIDI data" window (MainComponent::importMidiFileWithWindow)
+    std::function<void (const juce::File&)> onImportMidiFile;
 
     // files dragged from the LYNX browser
     bool isInterestedInDragSource (const SourceDetails& details) override;
@@ -217,11 +231,14 @@ public:
     juce::String filterName() const;
     void showFilterMenu (juce::Component* target);
     void rename (int channel); // "Rename and color..." (F2; issue #201: a new colour goes to every selected channel)
+    void transposeSelected(); // FL's "Transpose selected..." (round 190ri): the selected channels' notes in the current pattern
     void groupSelected (); // "Group selected..." (Alt+G): the selected channels go into a new, named group
     void moveSelectedToGroup (int group); // -1 = no group
     bool isShown (int row) const;          // not hidden by the filter
     std::function<void()> onFilterChanged; // the title shows the filter's name and the graph editor's state
 
+    // (round 190qw: FL's pitch in the Soft look too, whose plates and steps are drawn slimmer inside it: a variable row
+    // height cost +1 % instructions on the rack's playhead-column frames, over the paint gate)
     static constexpr int rowHeight = 30;
     static constexpr int muteWidth = 26;
     static constexpr int knobWidth = 28;
@@ -259,6 +276,9 @@ private:
     void moved() override;
     int stickyX = 0; // how far the viewport scrolled the rack sideways (the controls column stays in view)
     int numSteps() const;   // the pattern's steps
+    // issue #279 (round 190qr): the steps of a beat (16 / the song's denominator), FL's colour groups, and an off step's colour
+    int stepGroup() const;
+    juce::Colour stepOffAt (int step) const;
     int shownSteps() const; // plus FL's ghost steps: the free width after the pattern's end (issue #11)
     int ghostSteps = 0;
     // channel looping: the row's loop point in steps (0: the row doesn't loop), the advanced controls' column (FL's
@@ -372,6 +392,10 @@ private:
     void openNewGenerator (int row, InstrumentKind kind); // the window a new / replaced generator opens with
     void assignSample (int channel, const juce::File& file);
     void assignSampleNow (int channel, const juce::File& file); // (no Speech properties step)
+    // A .mid dropped on a channel's row: FL's "Import MIDI data" window for that channel (`withWindow`; Shift: at once with
+    // the window's last choices), its notes into that channel's part of the current pattern. channel < 0 (below the
+    // channels): FL's full window (onImportMidiFile).
+    void importMidiOnChannel (int channel, const juce::File& file, bool withWindow);
     void openPluginWindow (int channel);
     // Freeze (round 190ay, ui/ExportDialog.h freezeChannel): the frozen channel's hint; "Unfreeze to edit" in the hint
     // bar when an edit of a frozen channel is refused (true = refused); Freeze / Re-freeze of several channels, one
@@ -408,9 +432,15 @@ private:
     void showTip (Area area, int row, bool transient);
     Area hoverArea = Area::none;
     int hoverRow = -1, hoverStep = -1;
+    int fileDropRow = noDrop;    // (a file dragged over the rack: the channel it would go into, newChannelDrop, noDrop)
+    void paintFileDropTarget (juce::Graphics& g); // the drop mark, over the rows
 
     // the control contract for the row's knobs and route box
     ui::ValueSpec specFor (Area area, int row) const;
+    // round 190rs (G-06): whether channel `row` is linked to a Playlist instrument track (cached per song stamp)
+    bool linkedToInstrumentTrack (int row) const;
+    mutable std::vector<char> instrumentTrackLinks;
+    mutable std::uint64_t instrumentTrackLinksStamp = 0;
     double valueOf (Area area, int row) const;
     void setValue (Area area, int row, double value);
 
@@ -426,6 +456,15 @@ private:
     int lastPaintedRow = -1, lastPaintedStep = -1;
 
     Area knobDrag = Area::none;
+    // round 190rw (Q1, ui/DragSongWatch.h): the song replaced under a held drag (undo, an Online Session guest, Remote
+    // Control, a plugin load...): the drag goes on only while the rows are the same channels and automation clips of the
+    // same pattern, else it ends with no write
+    ui::DragSongWatch dragWatch;
+    std::uint64_t dragRowsPrint = 0;
+    bool dragAbandoned = false;
+    std::uint64_t rowsPrint() const;
+    bool dragSurvivesSwap();
+    void endDragState();
     int knobRow = -1;
     ui::ValueDrag drag;
     HeldNotes previews;        // Ctrl+click audition and step-click previews: they stop on mouse up
@@ -459,6 +498,17 @@ public:
         const auto p = rack.getLocalPoint (this, juce::Point<int> (x, y));
         rack.filesDropped (files, p.x, p.y);
     }
+    void fileDragEnter (const juce::StringArray& files, int x, int y) override
+    {
+        const auto p = rack.getLocalPoint (this, juce::Point<int> (x, y));
+        rack.fileDragEnter (files, p.x, p.y);
+    }
+    void fileDragMove (const juce::StringArray& files, int x, int y) override
+    {
+        const auto p = rack.getLocalPoint (this, juce::Point<int> (x, y));
+        rack.fileDragMove (files, p.x, p.y);
+    }
+    void fileDragExit (const juce::StringArray& files) override { rack.fileDragExit (files); }
     bool isInterestedInDragSource (const SourceDetails& details) override { return rack.isInterestedInDragSource (details); }
     void itemDropped (const SourceDetails& details) override
     {

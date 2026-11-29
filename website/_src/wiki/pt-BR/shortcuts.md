@@ -1,9 +1,9 @@
 ---
-source: 3043ff188d
+source: a2ec4e231c
 ---
 ![A janela Manage shortcuts: uma lista pesquisável de ações com as teclas de cada uma](/assets/img/wiki/shortcuts.webp)
 
-Estas são as teclas padrão na versão 0.1.26 alfa. `Ajuda › Atalhos` (`F1`) mostra a folha de atalhos dentro do app. `Opções › Gerenciar atalhos...` abre o editor da imagem, onde você os altera.
+Estas são as teclas padrão na versão 0.1.32 alfa. `Ajuda › Atalhos` (`F1`) mostra a folha de atalhos dentro do app. `Opções › Gerenciar atalhos...` abre o editor da imagem, onde você os altera.
 
 > No macOS o app mostra as teclas com os nomes do Mac: Ctrl aparece como ⌘ e Alt como ⌥.
 
@@ -42,11 +42,11 @@ Algumas dessas teclas fazem outra coisa dentro de um editor que tem o foco. No P
 
 | Tecla | O que faz |
 |---|---|
-| `Ctrl+N` | Novo projeto |
+| `Ctrl+N` | Salvar nova versão no Layout Pattern (como no FL Studio); Novo projeto nos layouts Clip-launch e Simple |
 | `Ctrl+O` | Abrir projeto |
 | `Ctrl+S` | Salvar |
 | `Ctrl+Shift+S` | Salvar como |
-| `Ctrl+Alt+S` | Salvar nova versão |
+| `Ctrl+Alt+S` | Salvar nova versão (todos os layouts) |
 | `Ctrl+R` | Exportar áudio |
 | `Ctrl+Shift+R` | Exportar um arquivo MP3 |
 | `Ctrl+Shift+M` | Exportar um arquivo MIDI |
@@ -118,7 +118,7 @@ Estas teclas funcionam só no layout de lançamento de clipes.
 | `Alt+C` | Clona os canais selecionados |
 | `Alt+Del` | Exclui os canais selecionados |
 | `Alt+G` | Agrupa os canais selecionados |
-| `Ctrl+L` | Envia os canais selecionados para inserts livres do Mixer |
+| `Ctrl+L` | Rotear para trilha de mixer livre (os canais selecionados recebem inserts livres do Mixer) |
 | `Ctrl+K` | Liga ou desliga as faixas de gráfico dos steps |
 | `1` a `0` | Silencia ou reativa os canais 1 a 10 |
 | `Ctrl+1` a `Ctrl+0` | Coloca em solo os canais 1 a 10 |
@@ -239,12 +239,13 @@ Cada tecla abre a caixa de diálogo de uma ferramenta de notas no Piano Roll.
 | `F2` | Renomeia e colore o insert selecionado |
 | `S` | Coloca em solo os inserts selecionados |
 | `Alt+S` | Coloca em solo os inserts selecionados junto com os inserts que os alimentam |
-| `Ctrl+L` | Vincula os canais selecionados ao insert selecionado |
-| `Ctrl+Shift+L` | Vincula os canais selecionados a inserts a partir do selecionado |
+| `Ctrl+L` | Rotear canais selecionados para esta faixa (o insert selecionado) |
+| `Ctrl+Shift+L` | Rotear canais selecionados a partir desta faixa (o insert selecionado) |
 | `Alt+L` | Seleciona os canais vinculados ao insert selecionado |
 | `Del` | Excluir os inserts selecionados. O LYNX SHARE pergunta antes |
 | `Ctrl+E` | Abre o editor de áudio |
 | `Shift+E` | Abre o editor de áudio e grava |
+| `Ctrl+Shift+S` | Salva o estado do insert selecionado como... (um estado de faixa do Mixer; fora do Mixer é Salvar como) |
 | `Alt+R` | Renderiza os inserts armados em arquivos wave |
 | `Shift+Alt+R` | Renderiza os inserts selecionados em arquivos wave |
 

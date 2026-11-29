@@ -1,5 +1,5 @@
 ---
-source: f6f0977999
+source: ee6ca2a4d9
 ---
 LYNX SHARE behält die Arbeitsweise, die du kennst: ein Channel Rack, Patterns, eine Playlist und einen Mixer, auf denselben Tasten. Es öffnet `.flp`-Projekte direkt und kann auch eines zurückschreiben.
 
@@ -14,7 +14,7 @@ LYNX SHARE ist ein eigenständiges Programm. Es ist weder mit Image-Line verbund
 Was anders ist als in FL Studio:
 
 - Die eigenen Plugins von FL Studio laufen auf Engines, die LYNX SHARE nachgebaut hat, jede mit einer Qualitätsstufe (unten). FL Studio selbst wird zum Öffnen einer `.flp` nicht gebraucht.
-- Die eigenen Extras von LYNX SHARE sind aus, bis du sie in `Optionen › LYNX-Extras...` einschaltest.
+- Die eigenen Extras von LYNX SHARE, die ändern, was Tasten, Klicks oder Dateien bewirken, sind aus, bis du sie in `Optionen › LYNX-Extras...` einschaltest; die, die nur das Aussehen ändern, sind an, und die Schaltfläche **Wie FL** der Seite schaltet alle aus.
 - Zwei weitere Layouts arbeiten am selben Projekt: Clip-Start (ein Clip-Raster mit Szenen) und Einfach (ein Fenster mit Spuren, Loops und schneller Aufnahme).
 - Eine [Online-Sitzung](/learn/online-session/) bringt bis zu 4 Personen live in ein Projekt.
 
@@ -35,9 +35,9 @@ Was anders ist als in FL Studio:
 | Browser | `Alt+F8` |
 | Pattern-/Song-Modus | `L` |
 | Rückgängig | `Ctrl+Z` macht rückgängig, oder wiederholt nach einem Rückgängig. `Ctrl+Alt+Z` macht rückwärts rückgängig |
-| Neue Version speichern | `Ctrl+Alt+S` |
+| Neue Version speichern | `Ctrl+N` (wie in FL Studio) oder `Ctrl+Alt+S` |
 | Exportieren | `Ctrl+R`, MP3 auf `Ctrl+Shift+R`, MIDI auf `Ctrl+Shift+M` |
-| Mixer-Inserts, Sends und Sidechain | Dasselbe, mit 10 Effekt-Slots pro Insert |
+| Mixer-Inserts, Sends und Sidechain | Dasselbe, mit bis zu 25 Effekt-Slots pro Insert (Standard 10) |
 | Fruity Wrapper | Plugins von Drittanbietern werden direkt gehostet, siehe [Plugins von Drittanbietern](/wiki/plugins/) |
 | Native Generatoren und Effekte | Laufen auf Engines, die LYNX SHARE nachgebaut hat, siehe unten |
 | `.flp`-Projektdatei | `.lynx`-Projektdatei |

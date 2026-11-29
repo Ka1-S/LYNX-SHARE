@@ -16,7 +16,7 @@ LYNX SHARE is an independent program. It is not affiliated with, endorsed or spo
 What is different from FL Studio:
 
 - FL Studio's own plugins play on engines LYNX SHARE recreated, each with a quality level (below). FL Studio itself is not needed to open a `.flp`.
-- LYNX SHARE's own additions are off until you switch them on in `Options › LYNX extras...`.
+- LYNX SHARE's own additions that change what keys, clicks or files do are off until you switch them on in `Options › LYNX extras...`; the ones that only change the look are on, and the page's **FL-exact** button turns them all off.
 - Two more layouts work on the same project: Clip-launch (a clip grid with scenes) and Simple (one window with tracks, loops and quick recording).
 - An [online session](/learn/online-session/) puts up to 4 people in one project, live.
 
@@ -37,9 +37,9 @@ What is different from FL Studio:
 | Browser | `Alt+F8` |
 | Pattern / Song mode | `L` |
 | Undo | `Ctrl+Z` undoes, or redoes after an undo. `Ctrl+Alt+Z` undoes backwards |
-| Save new version | `Ctrl+Alt+S` |
+| Save new version | `Ctrl+N` (as in FL Studio) or `Ctrl+Alt+S` |
 | Export | `Ctrl+R`, MP3 on `Ctrl+Shift+R`, MIDI on `Ctrl+Shift+M` |
-| Mixer inserts, sends and sidechain | The same, with 10 effect slots per insert |
+| Mixer inserts, sends and sidechain | The same, with up to 25 effect slots per insert (10 by default) |
 | Fruity Wrapper | Third-party plugins are hosted directly, see [Third-party plugins](/wiki/plugins/) |
 | Native generators and effects | Play on engines LYNX SHARE recreated, see below |
 | `.flp` project file | `.lynx` project file |

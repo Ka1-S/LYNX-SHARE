@@ -1,5 +1,5 @@
 ---
-source: 69754c6d42
+source: ccab7a3c45
 ---
 ![Halaman Umum di jendela Pengaturan, dengan tab halaman di bagian atas](/assets/img/wiki/settings-general.webp)
 
@@ -10,6 +10,7 @@ Jendela Pengaturan punya delapan halaman: Audio, MIDI, Umum, Tema, File, Ekstra 
 1. Buka menu `Opsi` dan pilih sebuah halaman, misalnya `Pengaturan umum...`.
 2. Klik tab lain di bagian atas untuk pindah ke halaman lain.
 3. Ubah pengaturannya. Berlaku seketika, kecuali bahasa dan font antarmuka, yang berlaku saat LYNX SHARE dijalankan ulang.
+4. Untuk memulai ulang sebuah halaman, klik `Atur ulang halaman ini` di bagian bawah jendela lalu konfirmasi. `Urungkan` mengembalikannya selama beberapa detik. Yang membuat pengaturan itu milikmu tetap ada: bahasa dan gaya tata letak, perangkat audio dan MIDI, tautan kontroler, dan preset tema yang kamu simpan. Halaman Proyek, Info, dan File tidak punya atur ulang.
 
 `F10` membuka halaman MIDI dan `F11` halaman Info.
 
@@ -51,7 +52,7 @@ Jendela Pengaturan punya delapan halaman: Audio, MIDI, Umum, Tema, File, Ekstra 
 | `Template bawaan`, `Proyek saat mulai` | Template yang terbuka dengan `File › Baru`, dan apa yang terbuka saat start: `Proyek kosong`, `Template bawaan`, atau `Proyek terakhir digunakan`. `File › Simpan sebagai template...` menambahkan milikmu sendiri |
 | `Klip sesi dari set Live` | Tempat clip sesi dari set Live yang diimpor: kisi clip, atau Playlist setelah aransemen |
 | `Bahasa`, `Font antarmuka` | Berlaku pada start berikutnya |
-| `Ukuran antarmuka`, `Kepadatan menu` | Skala seluruh antarmuka, dan menu yang ringkas atau lapang |
+| `Ukuran antarmuka`, `Jarak menu` | Skala seluruh antarmuka, dan menu yang ringkas atau lapang |
 | `Bentuk gelombang` | Bersih (warna clip) atau warna spektral, opsional dengan channel stereo terpisah |
 | `Nama not`, `Tuts hitam` | Nama Inggris, Jerman, atau solfegio, dengan kres atau mol |
 | `Gaya plugin` | Tampilan jendela plugin bawaan: otomatis, atau satu gaya untuk setiap plugin |
@@ -78,10 +79,10 @@ Jendela Pengaturan punya delapan halaman: Audio, MIDI, Umum, Tema, File, Ekstra 
 
 | Pengaturan | Fungsinya |
 |---|---|
-| Kotak tema | Memilih preset. `Impor...` dan `Ekspor...` membaca dan menulis file `.lynxtheme`, `Simpan preset...` menyimpan tema saat ini, `Bawaan` meresetnya |
+| Kotak tema | Memilih preset. `Impor...` dan `Ekspor...` membaca dan menulis file `.lynxtheme`, `Simpan preset...` menyimpan tema saat ini, `Tema bawaan` mengembalikan tema bawaan |
 | `Warna aksen`, `Latar belakang`, `Ruang kerja` | Tiga warna sebuah tema. Warna ruang kerja bisa mengikuti latar belakang secara otomatis |
-| Gambar ruang kerja | PNG, JPEG, atau GIF di belakang jendela, dengan `Penyesuaian gambar`, `Opasitas gambar`, dan `Redupkan` |
-| Suara pembuka | Suaramu sendiri sepanjang 30 detik atau kurang, atau suara bawaan LYNX SHARE |
+| Gambar ruang kerja | PNG, JPEG, atau GIF di belakang jendela, dengan `Penyesuaian gambar`, `Opasitas gambar`, dan `Gelapkan gambar` |
+| Suara pembuka | Suaramu sendiri sepanjang 30 detik atau kurang, atau suara bawaan LYNX SHARE (`Suara bawaan`) |
 
 ## File
 
@@ -95,7 +96,7 @@ Jendela Pengaturan punya delapan halaman: Audio, MIDI, Umum, Tema, File, Ekstra 
 
 ## Ekstra LYNX
 
-`Opsi › Ekstra LYNX...`. Tambahan khas LYNX SHARE di satu tempat. Semuanya mati secara bawaan. Tiap sakelar adalah pengaturan yang sama dengan yang ada di menu atau halaman yang disebut barisnya.
+`Opsi › Ekstra LYNX...`. Tambahan milik LYNX SHARE sendiri di satu tempat. Beberapa yang hanya mengubah tampilan menyala secara bawaan, begitu pula beberapa tambahan kecil: file MIDI yang dijatuhkan ke Playlist menjadi clip pattern, pegangan gain clip tetap terlihat, proyek baru di tata letak Clip-launch mendapat satu track mixer untuk setiap track, daftar Terbaru dan satu baris per plugin di daftar plugin, serta pratinjau MIDI dan pelengkapan dengan Tab di Browser. Dua yang menyala mengubah suara: clip pattern yang diregangkan mengulang pattern-nya, dan di tata letak Simple loop yang dijatuhkan mengambil tempo dan kunci yang ditemukan di audionya. Sisanya mati. **Sama seperti FL** mematikan semua ekstra kecuali dua yang juga dimiliki FL Studio: Esc menutup jendela yang sedang fokus, dan splash screen. **Direkomendasikan** mengembalikan masing-masing ke bawaannya. Setiap sakelar adalah pengaturan yang sama dengan di menu atau halaman yang disebut barisnya, dan baris setiap yang menyala secara bawaan menyebutkannya.
 
 | Pengaturan | Fungsinya |
 |---|---|

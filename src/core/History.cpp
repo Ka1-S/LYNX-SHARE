@@ -12,7 +12,8 @@ bool sameNote (const Note& a, const Note& b) noexcept
            && a.pan == b.pan && a.finePitch == b.finePitch && a.muted == b.muted && a.slide == b.slide && a.porta == b.porta && a.held == b.held
            && a.release == b.release && a.modX == b.modX && a.modY == b.modY && a.colour == b.colour && a.group == b.group && a.repeat == b.repeat
            && a.chance == b.chance && a.velocityRange == b.velocityRange && a.chanceGroup == b.chanceGroup && a.chanceOne == b.chanceOne
-           && a.curves == b.curves;
+           && a.curves == b.curves && a.ratchets == b.ratchets && a.ratchetVelocity == b.ratchetVelocity && a.condition == b.condition
+           && a.cycle == b.cycle && a.cycleMask == b.cycleMask;
 }
 
 bool sameNotes (const std::vector<Note>& a, const std::vector<Note>& b) noexcept
@@ -105,6 +106,23 @@ ChangeLabel describeChange (const Song& before, const Song& after)
     if (before.patterns.size() != after.patterns.size())
         return label (after.patterns.size() > before.patterns.size() ? TR_NOOP ("Add pattern") : TR_NOOP ("Delete pattern"));
 
+    // round 190rw (Q1): channels added, deleted or moved are named before the notes they renumber (a clone, a delete or a
+    // move of a channel with notes read "Edit notes: Pattern 1")
+    if (before.channels.size() != after.channels.size())
+        return label (after.channels.size() > before.channels.size() ? TR_NOOP ("Add channel") : TR_NOOP ("Delete channel"));
+    {
+        bool reordered = false, allIds = true;
+        for (std::size_t c = 0; c < after.channels.size(); ++c)
+        {
+            allIds = allIds && before.channels[c].uid != 0 && after.channels[c].uid != 0;
+            reordered = reordered || before.channels[c].uid != after.channels[c].uid;
+        }
+        if (allIds && reordered
+            && std::is_permutation (before.channels.begin(), before.channels.end(), after.channels.begin(), after.channels.end(),
+                                    [] (const ChannelDef& a, const ChannelDef& b) { return a.uid == b.uid; }))
+            return label (TR_NOOP ("Move channels"));
+    }
+
     for (std::size_t p = 0; p < after.patterns.size(); ++p)
     {
         const auto& a = before.patterns[p];
@@ -141,6 +159,10 @@ ChangeLabel describeChange (const Song& before, const Song& after)
     // channels
     if (before.channels.size() != after.channels.size())
         return label (after.channels.size() > before.channels.size() ? TR_NOOP ("Add channel") : TR_NOOP ("Delete channel"));
+    // round 190rx: inserts put in or taken out before the last one renumber the inserts the channels play into; the step
+    // is named for the inserts (Mixer › Insert multiple... was "Channel: Hat")
+    if (before.mixer.size() != after.mixer.size())
+        return label (after.mixer.size() > before.mixer.size() ? TR_NOOP ("Add insert") : TR_NOOP ("Remove insert"));
 
     for (std::size_t c = 0; c < after.channels.size(); ++c)
     {

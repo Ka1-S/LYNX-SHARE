@@ -1,5 +1,8 @@
 #include "ui/ShortcutManager.h"
 
+#include <cstring>
+#include "engine/SafeWrite.h"
+
 #include "core/SearchQuery.h"
 #include "engine/PluginHost.h"
 #include "ui/I18n.h"
@@ -47,6 +50,17 @@ keys::Chord chordFromKeyPress (const juce::KeyPress& key)
 
     if (const auto letter = keys::letterOfKeyCode (code))
         c.key = letter;
+
+    // round 190rw (Q1): on Linux (X11 hands JUCE the shifted character) Shift+1 arrived as '!', so every Shift+digit key
+    // (the Playlist's and the Piano roll's Shift+1...5, Shift+0, Shift+6 zooms) and Shift+/ did nothing there. With Shift
+    // held, the US layout's shifted symbols are their keys again (Windows already sends the key itself)
+    if (mods.isShiftDown())
+    {
+        static constexpr const char* shifted = ")!@#$%^&*(?_+{}|:\"<>~";
+        static constexpr const char* plain = "0123456789/-=[]\\;',.`";
+        if (const auto* at = std::strchr (shifted, c.key); c.key > 0 && c.key < 0x7f && at != nullptr)
+            c.key = plain[at - shifted];
+    }
 
     return c;
 }
@@ -135,12 +149,13 @@ class ShortcutPanel final : public juce::Component,
                             private juce::ListBoxModel
 {
 public:
-    ShortcutPanel (bool keep, std::function<void()> changed) : persistent (keep), onChanged (std::move (changed))
+    ShortcutPanel (bool keep, std::function<void()> changed, bool flFileKeys = false) : persistent (keep), onChanged (std::move (changed))
     {
         if (persistent && keyMapFile().existsAsFile())
             map.loadJson (keyMapFile().loadFileAsString().toStdString());
         else if (! persistent)
             map.setChords ("pattern.next", { { keys::f9, keys::ctrl | keys::shift } }); // a changed one for the snapshot
+        map.setFlFileKeys (flFileKeys); // round 190rs (D-4): the Pattern layout's FL Ctrl+N, as the main window has it
 
         search.setTextToShowWhenEmpty (tr ("Search an action or a key (e.g. \"Ctrl+L\")"), theme::colour::textDisabled);
         search.setFont (theme::font (theme::type::body));
@@ -188,7 +203,7 @@ public:
         clearKeys.onClick = [this] { setChords ({}); };
         resetOne.onClick = [this] {
             if (const auto* a = selectedAction())
-                setChords (a->defaults);
+                setChords (map.defaultsFor (a->id)); // (round 190rs: the layout's defaults, FL's Ctrl+N in Pattern)
         };
         resetAll.onClick = [this] { confirmResetAll(); };
         openFile.onClick = [this] {
@@ -456,7 +471,8 @@ private:
             if (const auto* o = keys::findAction (other))
             {
                 // the key the user just chose wins over a default key of the other action; two keys of his own: the panel's
-                const auto otherIsDefault = std::find (o->defaults.begin(), o->defaults.end(), chord) != o->defaults.end();
+                const auto otherDefaults = map.defaultsFor (o->id); // (round 190rs: the layout's defaults)
+                const auto otherIsDefault = std::find (otherDefaults.begin(), otherDefaults.end(), chord) != otherDefaults.end();
                 if (otherIsDefault)
                     names.add ("\"" + tr (o->description) + "\" (" + contextName (o->context) + ")");
             }
@@ -513,7 +529,7 @@ private:
     {
         if (! persistent)
             return;
-        keyMapFile().replaceWithText (juce::String (map.overridesJson()));
+        safewrite::replaceWithText (keyMapFile(), juce::String (map.overridesJson()));
         if (onChanged)
             onChanged();
     }
@@ -537,9 +553,9 @@ private:
 };
 } // namespace
 
-void showShortcutManager (std::function<void()> onChanged)
+void showShortcutManager (std::function<void()> onChanged, bool flFileKeys)
 {
-    openToolWindow (std::make_unique<ShortcutPanel> (true, std::move (onChanged)), tr ("Manage shortcuts"), "shortcuts");
+    openToolWindow (std::make_unique<ShortcutPanel> (true, std::move (onChanged), flFileKeys), tr ("Manage shortcuts"), "shortcuts");
 }
 
 std::unique_ptr<juce::Component> makeShortcutManagerPanel (bool persistent, std::function<void()> onChanged)

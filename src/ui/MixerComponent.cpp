@@ -1,11 +1,14 @@
 #include "core/MeterScale.h"
+#include "engine/SafeWrite.h"
 #include "ui/CleanVoiceMenu.h"
 #include "ui/FlMods.h"
 #include "platform/Paths.h"
 #include "ui/ColourPicker.h"
 #include "ui/FileChoosers.h"
 #include "ui/ImageReadback.h"
+#include "engine/Mp3Format.h"
 #include "ui/MixerComponent.h"
+#include "ui/Notices.h" // round 190qx
 #include "ui/AraMenu.h"
 #include "core/SelectionRename.h"
 #include "core/MixSnapshots.h"
@@ -16,6 +19,8 @@
 #include "core/ValueMath.h"
 #include "ui/UiTrace.h"
 #include "ui/TextCache.h"
+#include "ui/ImageCaches.h"
+#include "ui/PaintAB.h"
 
 #include "core/Patcherize.h"
 #include "core/Rack.h"
@@ -37,6 +42,7 @@
 #include "ui/ExportDialog.h"
 
 #include <cmath>
+#include <limits>
 #include <complex>
 
 #include "core/Biquad.h"
@@ -49,6 +55,10 @@
 #include "ui/ParametricEqEditor.h"
 #include "ui/PluginEditors.h"
 #include "ui/PluginWindow.h"
+#include "ui/PluginPresetMenu.h"
+#include "ui/WrapperMenu.h"
+#include "ui/ChannelSettings.h"
+#include "core/PluginHelp.h"
 #include "ui/HintBar.h"
 #include "core/StandIns.h"
 #include "ui/I18n.h"
@@ -168,6 +178,131 @@ ui::ValueSpec sendSpec (const juce::String& name)
     auto spec = ui::faderSpec (name, unityFader);
     spec.pixelsForRange = 120.0;
     return spec;
+}
+
+// Round 190qh (D2-MX7): a level's colour with the theme's own meter thresholds
+juce::Colour meterZoneColour (float gain) noexcept
+{
+    using namespace theme;
+    const auto db = juce::Decibels::gainToDecibels (gain, -100.0f);
+    return db >= colour::meterRedDb ? colour::meterClip : db >= colour::meterYellowDb ? colour::meterMid : colour::meterLow;
+}
+
+// Round 190rd (perf 9, the peak values on by default): a peak value's text from a small opaque picture of the glyphs on
+// the box's flat inside, made once per text, colour, font and box size, then only copied into place. Only with JUCE's
+// software renderer at a physical scale of 1, and only when the glyphs keep clear of the box's rounded corners: there a
+// copy of the picture's rows is the same pixels as the glyphs drawn on the box (PixelRGB and PixelARGB blend over an
+// opaque pixel alike, and an opaque RGB row is copied). Anything else (another renderer, a scale, glyphs reaching a
+// corner, LYNX_PAINT_CACHE=0): drawn straight, as before. `draw` draws the text in the box it is given.
+void drawTextStamped (juce::Graphics& g, juce::Rectangle<int> box, float corner, juce::Colour background, juce::Colour ink, std::uint64_t textKey,
+                      const std::function<void (juce::Graphics&, juce::Rectangle<int>)>& draw)
+{
+    if (box.isEmpty() || ! g.clipRegionIntersects (box))
+        return;
+    if (! ui::paintCache() || ! background.isOpaque() || g.getInternalContext().getPhysicalPixelScaleFactor() != 1.0f
+        || dynamic_cast<juce::LowLevelGraphicsSoftwareRenderer*> (&g.getInternalContext()) == nullptr)
+    {
+        draw (g, box);
+        return;
+    }
+    struct Stamp
+    {
+        juce::Image image; // (null: the glyphs reach a corner, drawn straight)
+        juce::Point<int> at;
+    };
+    static std::unordered_map<std::uint64_t, Stamp> cache;
+    static const bool registered = ui::registerImageCache ([] { cache.clear(); }); (void) registered;
+    const auto mix = [] (std::uint64_t h, std::uint64_t v) { return (h ^ v) * 0x100000001b3ull; };
+    const auto& font = g.getCurrentFont();
+    auto key = mix (mix (mix (mix (0x84caa73b6a09e667ull, textKey), (std::uint64_t) box.getWidth()), (std::uint64_t) box.getHeight()), (std::uint64_t) ink.getARGB());
+    key = mix (mix (mix (mix (key, (std::uint64_t) background.getARGB()), (std::uint64_t) std::llround (corner * 8.0f)),
+                    (std::uint64_t) std::llround (font.getHeight() * 1000.0f)), (std::uint64_t) (font.getTypefaceName() + "|" + font.getTypefaceStyle()).hashCode64());
+    auto it = cache.find (key);
+    if (it == cache.end())
+    {
+        if (cache.size() > 512) // (a long session's values: start again rather than grow)
+            cache.clear();
+        Stamp stamp;
+        // where the glyphs fall: drawn alone into a clear picture of the box
+        juce::Image probe (juce::Image::ARGB, box.getWidth(), box.getHeight(), true, juce::SoftwareImageType());
+        {
+            juce::Graphics pg (probe);
+            pg.setFont (font);
+            draw (pg, box.withZeroOrigin());
+        }
+        juce::Rectangle<int> footprint;
+        {
+            const juce::Image::BitmapData data (probe, juce::Image::BitmapData::readOnly);
+            for (int y = 0; y < data.height; ++y)
+                for (int x = 0; x < data.width; ++x)
+                    if (data.getPixelColour (x, y).getAlpha() != 0)
+                        footprint = footprint.isEmpty() ? juce::Rectangle<int> (x, y, 1, 1) : footprint.getUnion ({ x, y, 1, 1 });
+        }
+        // the corners' squares (the rounded edge's blended pixels lie inside them)
+        const auto c = (int) std::ceil (corner) + 1;
+        const auto w = box.getWidth(), h = box.getHeight();
+        const juce::Rectangle<int> corners[] { { 0, 0, c, c }, { w - c, 0, c, c }, { 0, h - c, c, c }, { w - c, h - c, c, c } };
+        if (! footprint.isEmpty() && std::none_of (std::begin (corners), std::end (corners), [&footprint] (juce::Rectangle<int> k) { return k.intersects (footprint); }))
+        {
+            juce::Image image (juce::Image::RGB, footprint.getWidth(), footprint.getHeight(), false, juce::SoftwareImageType());
+            {
+                juce::Graphics ig (image);
+                ig.setColour (background);
+                ig.fillAll();
+                ig.setOrigin (-footprint.getPosition());
+                ig.setFont (font);
+                draw (ig, box.withZeroOrigin());
+            }
+            stamp.image = std::move (image);
+            stamp.at = footprint.getPosition();
+        }
+        it = cache.emplace (key, std::move (stamp)).first;
+    }
+    if (it->second.image.isNull())
+    {
+        draw (g, box);
+        return;
+    }
+    g.setColour (juce::Colours::black); // (an image is drawn with the current colour's alpha as its opacity)
+    g.drawImageAt (it->second.image, box.getX() + it->second.at.x, box.getY() + it->second.at.y);
+    g.setColour (ink); // (the colour the text leaves set)
+}
+
+// Round 190rx (0.1.32 Q1): a route the user asks for that would make a loop is said, not dropped in silence. The arrow
+// is not drawn under such a track for the selected one, but the selection's other tracks, the arrow's Ctrl / Shift
+// clicks and Track routing's items reach them; they changed nothing and left an empty "Edit" undo step. Returns how
+// many of the routes from `from` into `to` are refused, and how many could change at all (`asked`).
+struct LoopCheck
+{
+    int refused = 0, asked = 0;
+    bool nothingToDo() const noexcept { return refused > 0 && refused == asked; }
+};
+
+LoopCheck explainLoopingRoutes (const Song& song, const std::vector<int>& from, const std::vector<int>& to)
+{
+    LoopCheck check;
+    for (const auto f : from)
+        for (const auto t : to)
+            if (f > 0 && f < (int) song.mixer.size() && t > 0 && t < (int) song.mixer.size() && f != t && ! song.routes (f, t))
+                ++check.asked;
+    const auto loops = mixerops::loopingRoutes (song, from, to);
+    check.refused = (int) loops.size();
+    if (loops.empty())
+        return check;
+    const auto name = [&song] (int t) {
+        const auto own = juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str()).trim();
+        const auto insert = tr ("Insert {0}", { juce::String (t) });
+        return own.isEmpty() || own == insert ? insert : insert + " (" + own + ")";
+    };
+    ui::Notice notice;
+    notice.kind = ui::Notice::Kind::problem;
+    notice.id = "mixer.routeLoop";
+    notice.text = tr ("{0} can't be routed to {1}: that would make a loop", { name (loops.front().first), name (loops.front().second) });
+    notice.detail = tr ("The sound of {0} already reaches {1}.", { name (loops.front().second), name (loops.front().first) });
+    if (loops.size() > 1)
+        notice.detail += " " + tr ("{0} more route(s) would make a loop too.", { juce::String ((int) loops.size() - 1) });
+    ui::notify (notice);
+    return check;
 }
 } // namespace
 
@@ -586,6 +721,12 @@ MixerStrips::Rows MixerStrips::rows() const noexcept
         r.insertsTop = laneTop() - arrowRowHeight - 2 - r.insertsHeight;
         bottom = r.insertsTop - r.readoutHeight - 4;
     }
+    // round 190qh: the correlation bar and the peak value box (LYNX extras, off by default) under the dB read-out
+    if (const auto extras = extrasHeight(); extras > 0)
+    {
+        bottom -= extras;
+        r.extrasTop = bottom + r.readoutHeight + 2;
+    }
     if (compact)
     {
         r.armY = bottom - 14;
@@ -604,8 +745,9 @@ MixerStrips::Rows MixerStrips::rows() const noexcept
 
 juce::Rectangle<int> MixerStrips::foldArea (int t) const
 {
-    // the chevron left of the number on a group's first strip (round 177a)
-    return { stripX (t) + 1, 3, 12, 15 };
+    // the chevron on a group's first strip (round 177a), left of the icon (round 190qw: it was drawn over the record-arm dot
+    // left of the number)
+    return { stripX (t) + 1, rows().iconY, 12, 16 };
 }
 
 float MixerStrips::tabLevel (int t) const noexcept
@@ -1020,7 +1162,7 @@ void MixerStrips::paintCurrentStrip (juce::Graphics& g)
     const auto meter = currentMeter();
     theme::fillRoundRect (g, meter.toFloat(), 2.0f, colour::bg0);
     g.setFont (font (8.0f));
-    g.setColour (colour::textDisabled);
+    g.setColour (colour::textSecondary); // (round 190qw, design190oj PAT-12: textDisabled read faint at 8 px)
     for (int db = 3; db >= -39; db -= 3)
     {
         const auto y = (float) meter.getBottom() - meterPosition (juce::Decibels::decibelsToGain ((float) db)) * (float) meter.getHeight();
@@ -1211,6 +1353,19 @@ juce::Rectangle<int> MixerStrips::nameArea (int t) const
     return { stripX (t), r.nameTop, nameWidth, r.nameHeight };
 }
 
+bool MixerStrips::linkedToAudioTrack (const Song& song, int t) const
+{
+    if (audioTrackLinksStamp != engine.getSongStamp())
+    {
+        audioTrackLinksStamp = engine.getSongStamp();
+        audioTrackLinks.assign (song.mixer.size(), 0);
+        for (const auto& track : song.playlistTracks)
+            if (track.mode == PlaylistTrackMode::audio && track.mixerTrack > 0 && track.mixerTrack < (int) audioTrackLinks.size())
+                audioTrackLinks[(std::size_t) track.mixerTrack] = 1;
+    }
+    return t > 0 && t < (int) audioTrackLinks.size() && audioTrackLinks[(std::size_t) t] != 0;
+}
+
 juce::Rectangle<int> MixerStrips::iconArea (int t) const
 {
     const auto w = stripWidthOf (t) - spec().gap;
@@ -1310,6 +1465,26 @@ juce::Rectangle<int> MixerStrips::faderArea (int t) const
 juce::Rectangle<int> MixerStrips::meterArea (int t) const
 {
     return faderArea (t).withWidth (spec().meterWidth * 2 + 2);
+}
+
+// Round 190qh (D2-MX3, D2-VF5): under the dB read-out, as wide as the strip's plate (the meters alone are too narrow for
+// a number), the correlation bar first, then the peak value box
+juce::Rectangle<int> MixerStrips::correlationArea (int t) const
+{
+    if (! showCorrelation)
+        return {};
+    const auto r = rows();
+    const auto fader = faderArea (t);
+    return { fader.getX(), r.extrasTop + 1, fader.getWidth(), correlationRowHeight - 2 };
+}
+
+juce::Rectangle<int> MixerStrips::peakValueArea (int t) const
+{
+    if (! showPeakValues)
+        return {};
+    const auto r = rows();
+    const auto fader = faderArea (t);
+    return { fader.getX(), r.extrasTop + (showCorrelation ? correlationRowHeight : 0), fader.getWidth(), peakRowHeight - 1 };
 }
 
 juce::Rectangle<int> MixerStrips::grArea (int t) const
@@ -1589,7 +1764,7 @@ bool MixerStrips::insertsMouseUp (const juce::MouseEvent& e)
     if (insert < 0 || insert >= (int) engine.getSong().mixer.size())
         return true;
     const auto copy = flmods::ctrl (e.mods);
-    const auto full = [] { ui::postHint ({ tr ("This insert has no free slot (10 effects)"), {} }, 3000); };
+    const auto full = [] { ui::postHint ({ tr ("This insert has no free slot ({0} effects)", { juce::String (maxEffectSlots) }), {} }, 3000); };
     if (dragged)
     {
         const auto target = item >= 0 ? dropTrack : -1; // (outside a list: nothing changes)
@@ -1971,8 +2146,22 @@ void MixerStrips::paint (juce::Graphics& g)
         {
         g.setColour (bandInk);
         g.setFont (font (compactLayout ? 10.0f : type::body, true));
-        textcache::drawFittedText (g, t == 0 ? juce::String ("M") : juce::String (t), juce::Rectangle<int> (x, 4, plateWidth, 14),
-                                   juce::Justification::centred, 1, 0.6f);
+        {
+            // round 190qw: centred on the band, moved right just enough to clear the record-arm dot where the centred number
+            // would touch it (two-digit numbers on the narrow strips: "20" was drawn over the dot)
+            const auto number = t == 0 ? juce::String ("M") : juce::String (t);
+            auto box = juce::Rectangle<int> (x, 4, plateWidth, 14);
+            const auto textWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), number));
+            auto justification = juce::Justification (juce::Justification::centred);
+            if (const auto arm = armArea (t); t > 0 && rows().armY < 0 && x + (plateWidth - textWidth) / 2 < arm.getRight() + 2)
+            {
+                // (and clear of the effects dot narrow strips draw at the band's right; a number that still doesn't fit narrows)
+                const auto rightLimit = x + plateWidth - (! track.effects.empty() && sp.fxBadge && plateWidth < 56 ? 8 : 1);
+                box = juce::Rectangle<int> (arm.getRight() + 2, 4, textWidth + 2, 14).getIntersection (juce::Rectangle<int>::leftTopRightBottom (x, 4, rightLimit, 18));
+                justification = juce::Justification::centredLeft;
+            }
+            textcache::drawFittedText (g, number, box, justification, 1, 0.6f);
+        }
 
         if (t < (int) foldHead.size() && foldHead[(std::size_t) t]) // round 177a: fold / unfold the group
         {
@@ -1985,10 +2174,19 @@ void MixerStrips::paint (juce::Graphics& g)
                          hovered (Part::fold) ? colour::textPrimary : colour::textSecondary);
         }
 
-        if (const auto icon = trackicons::iconFor (track.icon); icon != trackicons::Icon::none)
-            ui::drawTrackIcon (g, icon, iconArea (t).toFloat(),
-                               track.muted ? bandInk.withAlpha (0.5f)
-                                           : (track.colour != 0 ? juce::Colour (track.colour) : band).withMultipliedSaturation (0.45f).withBrightness (1.0f));
+        // round 190rs (G-06, FL 2026 pairs/16): an insert linked to a Playlist audio track and without an icon of its own
+        // shows LYNX's waveform glyph there, as FL marks the link
+        {
+            const auto ink = [&] {
+                return track.muted ? bandInk.withAlpha (0.5f)
+                                   : (track.colour != 0 ? juce::Colour (track.colour) : band).withMultipliedSaturation (0.45f).withBrightness (1.0f);
+            };
+            if (const auto own = trackicons::iconFor (track.icon); own != trackicons::Icon::none)
+                ui::drawTrackIcon (g, own, iconArea (t).toFloat(), ink());
+            // (coordinator 11-26, option b: static marks are left out of repaints that don't reach them, e.g. the meters')
+            else if (g.clipRegionIntersects (iconArea (t)) && linkedToAudioTrack (song, t))
+                ui::drawTrackIconCached (g, trackicons::Icon::audio, iconArea (t).toFloat(), ink()); // (from the picture cache)
+        }
 
         if (! track.effects.empty() && sp.fxBadge)
         {
@@ -2143,6 +2341,12 @@ void MixerStrips::paint (juce::Graphics& g)
             }
             if (! cachePainting && meterWaveforms) // round 190lr (DF-60): FL's Waveforms view instead of the two bars
                 paintMeterWave (g, t, meters.withWidth (2 * sp.meterWidth + 2));
+            // round 190qh: the correlation bar and the peak value box. Round 190rd: with their values in the cached picture
+            // too (not drawn over it every frame); a shown value that changes repaints its box in the picture (advanceExtras)
+            if (showCorrelation)
+                paintCorrelation (g, t);
+            if (showPeakValues)
+                paintPeakValue (g, t);
 
             if (hovered (Part::meter))
             {
@@ -2497,6 +2701,7 @@ void MixerStrips::mouseDown (const juce::MouseEvent& e)
                 return;
             auto& track = s.mixer.emplace_back();
             track.name = "Insert " + std::to_string (s.mixer.size() - 1);
+            mixerops::giveNewTrackSlots (track); // (FL 2026.2's "Number of effect slots on new mixer tracks", round 190qf)
         });
         if (added < (int) engine.getSong().mixer.size())
         {
@@ -2529,7 +2734,14 @@ void MixerStrips::mouseDown (const juce::MouseEvent& e)
         if (flmods::popup (e.mods)) // FL: "Record <insert> to" (round 167a); the input box keeps the input menu
             mixerinput::chooseRecordTo (engine, t);
         else
+        {
             mixerinput::toggleArm (engine, t, this);
+            // round 190qh (D2-MX12, a LYNX extra): on a strip of a multi-selection, the other selected inserts follow
+            if (const auto armed = engine.isInsertArmed (t); selection.size() > 1 && std::binary_search (selection.begin(), selection.end(), t))
+                for (const auto other : selection)
+                    if (other > 0 && other != t && other < (int) engine.getSong().mixer.size() && engine.isInsertArmed (other) != armed)
+                        engine.setInsertArmed (other, armed);
+        }
         repaint();
         return;
     }
@@ -2540,6 +2752,24 @@ void MixerStrips::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
+    // round 190qh (D2-MX2, Pro Tools' Alt+C as a gesture): Alt+click on a meter (or a peak value box) clears every meter
+    if ((part == Part::meter || peakValueArea (t).contains (e.getPosition())) && e.mods.isAltDown() && ! flmods::popup (e.mods)
+        && ! flmods::ctrl (e.mods))
+    {
+        resetAllMeters();
+        ui::postHint ({ tr ("Every meter's clip light and peak hold cleared"), {}, false, false }, 2000);
+        return;
+    }
+    if (peakValueArea (t).contains (e.getPosition()) && ! flmods::popup (e.mods)) // round 190qh (D2-VF5): a click resets it
+    {
+        if ((std::size_t) t < peakHeld.size())
+            peakHeld[(std::size_t) t] = 0.0f;
+        for (int ch = 0; ch < 2; ++ch)
+            if (const auto i = (std::size_t) t * 2 + (std::size_t) ch; i < levels.size())
+                levels[i].resetClip();
+        repaint (meterArea (t).expanded (2).getUnion (peakValueArea (t)));
+        return;
+    }
     if (part == Part::meter && ! flmods::popup (e.mods)) // clears the clip latch and the peak hold, and selects (as FL)
     {
         for (int ch = 0; ch < 2; ++ch)
@@ -2626,6 +2856,8 @@ void MixerStrips::mouseDown (const juce::MouseEvent& e)
             return;
         }
         const auto on = engine.getSong().routes (from, t);
+        if (! on && t > 0 && explainLoopingRoutes (engine.getSong(), sources, { t }).nothingToDo())
+            return;
         engine.editSong ([sources, t, on] (Song& s) { mixerops::switchSelectedRoute (s, sources, t, ! on); });
 
         if (! on && engine.getSong().routes (from, t)) // just enabled (at 0 dB): dragging adjusts the level, like the route knob
@@ -2698,23 +2930,35 @@ void MixerStrips::mouseDown (const juce::MouseEvent& e)
     }
 
     const auto& track = engine.getSong().mixer[(std::size_t) t];
+    // round 190qh (D2-MX12, a LYNX extra like the faders and pans that already move together): a switch clicked on a
+    // strip of a multi-selection sets every selected strip to the clicked one's new state
+    const auto group = selection.size() > 1 && std::binary_search (selection.begin(), selection.end(), t) ? selection : std::vector<int> { t };
+    auto setAll = [this, &group] (bool MixerTrack::*field, bool on, bool inserts) {
+        engine.editSong ([&group, field, on, inserts] (Song& s) {
+            for (const auto g : group)
+                if (g >= (inserts ? 1 : 0) && g < (int) s.mixer.size())
+                    s.mixer[(std::size_t) g].*field = on;
+        });
+        if (onSwitchesChanged)
+            onSwitchesChanged();
+    };
 
     switch (part)
     {
         case Part::mute:
-            engine.editSong ([t] (Song& s) { s.mixer[(std::size_t) t].muted = ! s.mixer[(std::size_t) t].muted; });
+            setAll (&MixerTrack::muted, ! track.muted, false);
             return;
 
         case Part::invert: // round 190lr (DF-80)
-            engine.editSong ([t] (Song& s) { s.mixer[(std::size_t) t].invertPhase = ! s.mixer[(std::size_t) t].invertPhase; });
+            setAll (&MixerTrack::invertPhase, ! track.invertPhase, false);
             return;
 
         case Part::swap:
-            engine.editSong ([t] (Song& s) { s.mixer[(std::size_t) t].swapChannels = ! s.mixer[(std::size_t) t].swapChannels; });
+            setAll (&MixerTrack::swapChannels, ! track.swapChannels, false);
             return;
 
         case Part::solo:
-            engine.editSong ([t] (Song& s) { s.mixer[(std::size_t) t].solo = ! s.mixer[(std::size_t) t].solo; });
+            setAll (&MixerTrack::solo, ! track.solo, true);
             return;
 
         case Part::header:
@@ -3177,6 +3421,8 @@ void MixerStrips::routeSelection (int t, mixerops::RouteKind kind)
 {
     using K = mixerops::RouteKind;
     int linked = 0;
+    if (t > 0 && explainLoopingRoutes (engine.getSong(), selection, { t }).nothingToDo())
+        return;
     engine.editSong ([sources = selection, t, kind, &linked] (Song& s) {
         mixerops::routeSelectedTo (s, sources, t, kind);
         if (t >= 0 && t < (int) s.mixer.size())
@@ -3332,6 +3578,19 @@ ui::Hint MixerStrips::hintAt (juce::Point<int> p)
     const auto name = juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str());
     const auto gesture = ui::valueGestures();
 
+    // round 190qh: the peak value box and the correlation bar (LYNX extras)
+    if (! active && peakValueArea (t).contains (p))
+    {
+        h.text = name + " - " + tr ("Highest peak since the last reset  [LMB] reset  [Alt]+[LMB] reset every meter");
+        return h;
+    }
+    if (! active && correlationArea (t).expanded (0, 1).contains (p))
+    {
+        h.text = name + " - " + tr ("Stereo correlation: +1 = mono, 0 = wide, below 0 = out of phase (mono playback loses sound)");
+        h.value = juce::String (shownCorrelation (t), 2);
+        return h;
+    }
+
     // the channels that play into this insert (FL shows them by the insert; LYNX in the hint)
     auto feeds = [&song, t, tracks = (int) song.mixer.size()] {
         juce::StringArray names;
@@ -3383,7 +3642,7 @@ ui::Hint MixerStrips::hintAt (juce::Point<int> p)
         case Part::swap: h.text = name + " - " + tr ("Swap left and right"); h.value = song.mixer[(std::size_t) t].swapChannels ? tr ("On") : tr ("Off"); break;
         case Part::meter:
         {
-            h.text = name + " - " + tr ("Peak meter (left/right) with peak hold  [LMB] selects the track and clears the clip light");
+            h.text = name + " - " + tr ("Peak meter (left/right) with peak hold  [LMB] selects the track and clears the clip light  [Alt]+[LMB] clears every meter");
             // FL: "hovering your cursor over most peak meters will show the value at the pointer position" (round 190kn)
             const auto m = meterArea (t);
             const auto pos = juce::jlimit (0.0f, 1.0f, (float) (m.getBottom() - p.y) / (float) juce::jmax (1, m.getHeight()));
@@ -3858,6 +4117,13 @@ static std::vector<MixerTrack>& copiedTrackStates()
     return states;
 }
 
+// round 190qt: the copied states came from a project of an FL trial save (Song::flTrialSaved); a paste passes it on
+static bool& copiedTrackStatesTrial()
+{
+    static bool trial = false;
+    return trial;
+}
+
 static void copyTrackStates (AudioEngine& engine, std::vector<int> tracks)
 {
     std::sort (tracks.begin(), tracks.end());
@@ -3873,9 +4139,11 @@ static void copyTrackStates (AudioEngine& engine, std::vector<int> tracks)
     if (states.empty())
         return;
     copiedTrackStates() = states;
+    copiedTrackStatesTrial() = song.flTrialSaved;
     crossclipboard::Payload copy;
     copy.kind = crossclipboard::Kind::mixerTracks;
     copy.mixerTracks = std::move (states);
+    copy.flTrialSaved = song.flTrialSaved;
     windowclip::publish (std::move (copy));
 }
 
@@ -3890,10 +4158,13 @@ static void pasteTrackStates (AudioEngine& engine, std::vector<int> targets)
 {
     const auto incoming = windowclip::incoming (crossclipboard::Kind::mixerTracks);
     const auto& states = incoming ? incoming->mixerTracks : copiedTrackStates();
+    const bool trial = incoming ? incoming->flTrialSaved : copiedTrackStatesTrial();
     std::sort (targets.begin(), targets.end());
     if (states.empty() || targets.empty())
         return;
     engine.editSong ([&] (Song& s) {
+        if (trial) // (round 190qt: content from an FL trial save keeps the mark, never the reverse)
+            s.flTrialSaved = true;
         const auto count = (int) s.mixer.size();
         for (std::size_t i = 0; i < (states.size() == 1 ? targets.size() : states.size()); ++i)
         {
@@ -3912,20 +4183,27 @@ bool saveMixerTrackState (AudioEngine& engine, int track, const juce::File& file
         return false;
     engine.capturePluginStates(); // the plugins' current settings go into the state
     file.getParentDirectory().createDirectory();
-    return file.replaceWithText (ProjectFile::mixerTrackStateToJson (engine.getSong().mixer[(std::size_t) track]));
+    return safewrite::replaceWithText (file, ProjectFile::mixerTrackStateToJson (engine.getSong().mixer[(std::size_t) track]));
 }
 
 // FL's "Auto-create audio clip" (round 167a [SHOT s28–s37]): the rendered files go on the Playlist, one undo step
-static void placeRenderedFiles (AudioEngine& engine, const std::vector<juce::File>& files)
+void placeRenderedTracks (AudioEngine& engine, const std::vector<juce::File>& files, const exportopts::Options& options)
 {
     std::vector<mixerops::RenderedFile> list;
     juce::AudioFormatManager formats;
-    formats.registerBasicFormats();
+    registerAudioFormats (formats); // (round 190ri: MP3 too; with JUCE's basic formats an .mp3 render was never placed)
     for (const auto& f : files)
         if (std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (f)); reader != nullptr)
             list.push_back ({ f.getFullPathName().toStdString(), (double) reader->lengthInSamples, reader->sampleRate });
-    if (! list.empty())
-        engine.editSong ([list] (Song& s) { mixerops::placeRenderedFiles (s, list); });
+    if (list.empty())
+        return;
+    // FL: a song render goes on the Playlist from where it was rendered; a pattern render is only a clip to place
+    const auto onPlaylist = options.range != exportopts::Range::pattern;
+    const auto& song = engine.getSong();
+    const auto start = options.range == exportopts::Range::selection && exportopts::hasSelection (song) ? song.loopStart : 0;
+    engine.editSong ([list, onPlaylist, start] (Song& s) { mixerops::placeRenderedFiles (s, list, onPlaylist, start); });
+    if (mixeroptions::pickAudioClip)
+        mixeroptions::pickAudioClip ((int) engine.getSong().channels.size() - 1);
 }
 
 std::unique_ptr<juce::AlertWindow> MixerStrips::makeInsertMultipleBox (bool adding)
@@ -4234,7 +4512,15 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
             openAudioEditorRecording (engine);
     });
     menu.addSeparator(); // (FL: a line before Reset)
-    menu.addItem (tr ("Reset selected track(s) to default"), [this, targets] { engine.editSong ([targets] (Song& s) { mixerops::resetToDefault (s, targets); }); });
+    menu.addItem (tr ("Reset selected track(s) to default"), [this, targets] {
+        // FL warns first: the reset removes the plugins (FUN_012a39c0)
+        juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::WarningIcon, tr ("Warning"),
+                                            tr ("This will reset the selected mixer track(s) and remove all plugins."), tr ("OK"), tr ("Cancel"), nullptr,
+                                            juce::ModalCallbackFunction::create ([this, targets] (int r) {
+                                                if (r == 1)
+                                                    engine.editSongStructural ([targets] (Song& s) { mixerops::resetToDefault (s, targets); });
+                                            }));
+    });
 
     // --- FL's "Routing" section -----------------------------------------------------------------------
     menu.addSectionHeader (tr ("Routing"));
@@ -4263,8 +4549,16 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
         juce::PopupMenu routing;
         routing.addSectionHeader (tr ("Selected tracks to this track"));
         using K = mixerops::RouteKind;
-        auto selToThis = [this, others, t] (K kind) { engine.editSong ([others, t, kind] (Song& s) { mixerops::routeSelectedTo (s, others, t, kind); }); };
-        auto thisToSel = [this, others, t] (K kind) { engine.editSong ([others, t, kind] (Song& s) { mixerops::routeToSelected (s, t, others, kind); }); };
+        auto selToThis = [this, others, t] (K kind) {
+            if (explainLoopingRoutes (engine.getSong(), others, { t }).nothingToDo())
+                return;
+            engine.editSong ([others, t, kind] (Song& s) { mixerops::routeSelectedTo (s, others, t, kind); });
+        };
+        auto thisToSel = [this, others, t] (K kind) {
+            if (explainLoopingRoutes (engine.getSong(), { t }, others).nothingToDo())
+                return;
+            engine.editSong ([others, t, kind] (Song& s) { mixerops::routeToSelected (s, t, others, kind); });
+        };
         routing.addItem (tr ("Route selected to this track"), any, false, [selToThis] { selToThis (K::route); });
         routing.addItem (tr ("Route selected to this track only"), any, false, [selToThis] { selToThis (K::routeOnly); });
         routing.addItem (tr ("Sidechain selected to this track"), any && t > 0, false, [selToThis] { selToThis (K::sidechain); });
@@ -4536,17 +4830,20 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
         auto& eng = engine;
         disk.addItem (tr ("Render armed tracks to wave file(s)...") + "\tAlt+R", ! armed.empty(), false, [armed, &eng] {
             if (mixeroptions::renderTracks)
-                mixeroptions::renderTracks (armed, [armed, &eng] (const std::vector<juce::File>& files) {
+                mixeroptions::renderTracks (armed, [armed, &eng] (const std::vector<juce::File>& files, const exportopts::Options& options) {
                     if (eng.getRecordOptions().unarmAfterRender) // FL's "Auto-unarm" (round 166e)
                         for (auto t : armed)
                             eng.setInsertArmed (t, false);
                     if (eng.getRecordOptions().autoCreateClip) // FL's "Auto-create audio clip" (round 167a)
-                        placeRenderedFiles (eng, files);
+                        placeRenderedTracks (eng, files, options);
                 });
         });
-        disk.addItem (tr ("Render selected tracks to wave file(s)...") + "\tShift+Alt+R", ! targets.empty(), false, [targets] {
-            if (mixeroptions::renderTracks)
-                mixeroptions::renderTracks (targets, {});
+        disk.addItem (tr ("Render selected tracks to wave file(s)...") + "\tShift+Alt+R", ! targets.empty(), false, [targets, &eng] {
+            if (mixeroptions::renderTracks) // (FL creates the audio clips here too; the arm states stay: round 190ri)
+                mixeroptions::renderTracks (targets, [&eng] (const std::vector<juce::File>& files, const exportopts::Options& options) {
+                    if (eng.getRecordOptions().autoCreateClip)
+                        placeRenderedTracks (eng, files, options);
+                });
         });
         // FL's Disk recording "Options" (round 166e) and LYNX's own disarm after a take (issue #16)
         disk.addSectionHeader (tr ("Options"));
@@ -4564,7 +4861,8 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
                       [setRecord] { setRecord ([] (AudioEngine::RecordOptions& r) { r.autoCreateClip = ! r.autoCreateClip; }); });
         // FL's "Latency compensation" (RecLatCompMenu, checked by default; round 190dx): off, recorded takes are not moved
         // back by the round trip, the fine adjust and the PDC (Options › Audio › Recording)
-        disk.addItem (tr ("Latency compensation"), true, ro.latencyCompensation,
+        // (LYNX caption: the owner's wording, 11-25; FL's name stays in core/FlTrackMenus.h)
+        disk.addItem (tr ("Line up recordings with the audio latency"), true, ro.latencyCompensation,
                       [setRecord] { setRecord ([] (AudioEngine::RecordOptions& r) { r.latencyCompensation = ! r.latencyCompensation; }); });
         disk.addItem (tr ("Disarm the inserts when recording stops"), true, ro.disarmOnStop,
                       [setRecord] { setRecord ([] (AudioEngine::RecordOptions& r) { r.disarmOnStop = ! r.disarmOnStop; }); });
@@ -4618,6 +4916,20 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
             if (mixeroptions::changed)
                 mixeroptions::changed();
         });
+        // round 190qh: LYNX extras (on by default since rollup 0.1.32), and every meter's clip light at once (also Alt+click
+        // on a meter)
+        view.addSeparator();
+        view.addItem (tr ("Peak values under meters (LYNX)"), true, showPeakValues, [this] {
+            setShowPeakValues (! showPeakValues);
+            if (mixeroptions::changed)
+                mixeroptions::changed();
+        });
+        view.addItem (tr ("Correlation bars (LYNX)"), true, showCorrelation, [this] {
+            setShowCorrelation (! showCorrelation);
+            if (mixeroptions::changed)
+                mixeroptions::changed();
+        });
+        view.addItem (tr ("Clear every meter's clip light") + "\t" + tr ("Alt+click a meter"), [this] { resetAllMeters(); });
         menu.addSubMenu (tr ("View"), view);
     }
     menu.addSubMenu (tr ("Mixer layout"), MixerLayoutBox::menu (*this)); // as the title bar's drop-down (issue #52)
@@ -4697,6 +5009,8 @@ void MixerStrips::changeListenerCallback (juce::ChangeBroadcaster*)
         selection = { selected };
     updateSize();
     repaint();
+    if (onSwitchesChanged) // (round 190qh: the title bar's S / M chips follow every solo / mute)
+        onSwitchesChanged();
 }
 
 float MixerStrips::shownVolume (int t) const
@@ -4829,6 +5143,204 @@ float loudnessBarPosition (float lufs) noexcept
 }
 constexpr int loudnessRowsTop = 24, loudnessRowHeight = 16;
 } // namespace
+
+void MixerStrips::paintCorrelation (juce::Graphics& g, int t) const
+{
+    using namespace theme;
+    const auto area = correlationArea (t);
+    if (area.isEmpty())
+        return;
+    theme::fillRoundRect (g, area.toFloat(), 1.5f, colour::bg0);
+    const auto mid = (float) area.getCentreX();
+    const auto half = (float) area.getWidth() * 0.5f - 1.0f;
+    const auto v = juce::jlimit (-1.0f, 1.0f, shownCorrelation (t));
+    if (std::abs (v) >= 0.02f)
+    {
+        // (+1 mono, 0 wide: the meters' green; below 0, out of phase: their red)
+        g.setColour ((v >= 0.0f ? colour::meterLow : colour::meterClip).withAlpha (isSilenced (t) ? 0.45f : 0.9f));
+        const auto w = half * std::abs (v);
+        g.fillRect (juce::Rectangle<float> (v >= 0.0f ? mid : mid - w, (float) area.getY(), w, (float) area.getHeight()));
+    }
+    g.setColour (colour::textDisabled);
+    g.fillRect (juce::Rectangle<float> (mid - 0.5f, (float) area.getY() - 1.0f, 1.0f, (float) area.getHeight() + 2.0f));
+}
+
+void MixerStrips::paintPeakValue (juce::Graphics& g, int t) const
+{
+    using namespace theme;
+    const auto area = peakValueArea (t);
+    if (area.isEmpty())
+        return;
+    theme::fillRoundRect (g, area.toFloat(), 2.0f, colour::bg0);
+    const auto peak = heldPeak (t);
+    g.setFont (font (9.0f, true));
+    if (peak <= 1.0e-5f)
+    {
+        static const auto dash = juce::String::fromUTF8 ("\xe2\x80\x94"); // (nothing yet)
+        drawTextStamped (g, area, 2.0f, colour::bg0, colour::textDisabled, (std::uint64_t) dash.hashCode64(), [] (juce::Graphics& k, juce::Rectangle<int> box) {
+            k.setColour (colour::textDisabled);
+            textcache::drawText (k, dash, box, juce::Justification::centred, false);
+        });
+        return;
+    }
+    const auto db = juce::Decibels::gainToDecibels (peak, -100.0f);
+    const auto ink = db >= colour::meterRedAt (0.0f) ? colour::meterClip : db >= colour::meterYellowAt (-6.0f) ? colour::meterMid : colour::textSecondary;
+    const auto text = (db > 0.05f ? "+" : "") + juce::String (db, 1);
+    drawTextStamped (g, area, 2.0f, colour::bg0, ink, (std::uint64_t) text.hashCode64() ^ 0x5be0cd19137e2179ull, [&text, ink] (juce::Graphics& k, juce::Rectangle<int> box) {
+        k.setColour (ink);
+        textcache::drawFittedText (k, text, box, juce::Justification::centred, 1, 0.7f);
+    });
+}
+
+void MixerStrips::setShowPeakValues (bool on)
+{
+    showPeakValues = on;
+    peakShown.clear();
+    updateSize();
+    repaint();
+}
+
+void MixerStrips::setShowCorrelation (bool on)
+{
+    showCorrelation = on;
+    engine.getMeters().correlationWanted.store (on, std::memory_order_relaxed);
+    correlation.clear();
+    correlationShown.clear();
+    updateSize();
+    repaint();
+}
+
+void MixerStrips::setCorrelationForSnapshot (int t, float value)
+{
+    if (t < 0)
+        return;
+    if ((std::size_t) t >= correlation.size())
+        correlation.resize ((std::size_t) t + 1, 0.0f);
+    correlation[(std::size_t) t] = value;
+    repaint (correlationArea (t).expanded (1));
+}
+
+void MixerStrips::resetAllMeters()
+{
+    for (auto& m : levels)
+        m.resetClip();
+    std::fill (peakHeld.begin(), peakHeld.end(), 0.0f);
+    peakShown.clear();
+    repaint();
+}
+
+// The meters' extras each frame (round 190qh): the highest peak per strip (from the frame's peaks, as the bars), and
+// the correlation from the tap's sums, smoothed (about 300 ms); only a box whose shown value changes is repainted.
+// Round 190rd (perf 9): their values live in the cached picture, so a changed box is repainted there (a repaint of its own,
+// not part of the meters' rectangle), and at the extras' own rate (15 Hz; the smoothing still runs every frame). True
+// while a changed value waits for its turn (the frames go on until it shows).
+bool MixerStrips::advanceExtras (float elapsedMs, bool showing)
+{
+    const auto tracks = engine.getSong().mixer.size();
+    extrasSinceMs += elapsedMs;
+    const auto due = extrasSinceMs >= 1000.0f / 15.0f;
+    if (due)
+        extrasSinceMs = 0.0f;
+    auto pending = false;
+    if (showCorrelation)
+    {
+        auto& bank = engine.getMeters();
+        bank.correlationWanted.store (true, std::memory_order_relaxed);
+        bank.correlationReadMs = juce::Time::getMillisecondCounter();
+        correlation.resize (tracks, 0.0f);
+        correlationShown.resize (tracks, 0);
+        const auto keep = std::exp (-elapsedMs / 300.0f);
+        for (std::size_t t = 0; t < tracks; ++t)
+        {
+            float lr = 0.0f, ll = 0.0f, rr = 0.0f;
+            bank.takeCorrelationSums ((int) t, lr, ll, rr);
+            // (silence: the bar falls back to the middle; a one-sided signal reads 0, as on a hardware meter)
+            const auto now = ll > 1.0e-9f && rr > 1.0e-9f ? juce::jlimit (-1.0f, 1.0f, lr / std::sqrt (ll * rr)) : 0.0f;
+            correlation[t] = now + (correlation[t] - now) * keep;
+            if (std::abs (correlation[t]) < 1.0e-3f)
+                correlation[t] = 0.0f;
+            const auto area = correlationArea ((int) t);
+            const auto px = juce::roundToInt (correlation[t] * (float) area.getWidth() * 0.5f);
+            if (px != correlationShown[t])
+            {
+                if (! due)
+                {
+                    pending = true;
+                    continue;
+                }
+                correlationShown[t] = px;
+                if (showing && ! isHidden ((int) t) && ! isFoldTab ((int) t))
+                    repaint (area.expanded (0, 1));
+            }
+        }
+    }
+    if (showPeakValues)
+    {
+        peakShown.resize (tracks, std::numeric_limits<int>::min());
+        for (std::size_t t = 0; t < tracks; ++t)
+        {
+            const auto peak = t < peakHeld.size() ? peakHeld[t] : 0.0f;
+            const auto tenths = peak <= 1.0e-5f ? std::numeric_limits<int>::min() + 1 : juce::roundToInt (10.0f * juce::Decibels::gainToDecibels (peak, -100.0f));
+            if (tenths != peakShown[t])
+            {
+                if (! due)
+                {
+                    pending = true;
+                    continue;
+                }
+                peakShown[t] = tenths;
+                if (showing && ! isHidden ((int) t) && ! isFoldTab ((int) t))
+                    repaint (peakValueArea ((int) t));
+            }
+        }
+    }
+    return pending;
+}
+
+void MixerStrips::unsoloAllOrRestore()
+{
+    auto result = mixerops::SwitchRestore::nothing;
+    auto memory = soloMemory;
+    engine.editSong ([&] (Song& s) { result = mixerops::unsoloAllOrRestore (s, memory); });
+    soloMemory = memory;
+    ui::postHint ({ result == mixerops::SwitchRestore::cleared   ? tr ("Un-solo all: every solo cleared (again: restore them)")
+                    : result == mixerops::SwitchRestore::restored ? tr ("Solos restored")
+                                                                  : tr ("No solo to clear or restore"), {}, false, false }, 2500);
+    if (onSwitchesChanged)
+        onSwitchesChanged();
+}
+
+void MixerStrips::unmuteAllOrRestore()
+{
+    auto result = mixerops::SwitchRestore::nothing;
+    auto memory = muteMemory;
+    engine.editSong ([&] (Song& s) { result = mixerops::unmuteAllOrRestore (s, memory); });
+    muteMemory = memory;
+    ui::postHint ({ result == mixerops::SwitchRestore::cleared   ? tr ("Un-mute all: every mute cleared, locked tracks kept (again: restore them)")
+                    : result == mixerops::SwitchRestore::restored ? tr ("Mutes restored")
+                                                                  : tr ("No mute to clear or restore"), {}, false, false }, 2500);
+    if (onSwitchesChanged)
+        onSwitchesChanged();
+}
+
+void MixerStrips::toggleInputMonitoring()
+{
+    const auto t = juce::jlimit (0, juce::jmax (0, (int) engine.getSong().mixer.size() - 1), selected);
+    if (t >= (int) engine.getSong().mixer.size())
+        return;
+    const auto now = engine.getSong().mixer[(std::size_t) t].monitor;
+    const auto it = monitorBefore.find (t);
+    const auto next = mixerops::toggledMonitor (engine.getSong(), t, it != monitorBefore.end() ? it->second : InputMonitor::whenArmed);
+    if (next == InputMonitor::on)
+        monitorBefore[t] = now;
+    else
+        monitorBefore.erase (t);
+    engine.setInsertMonitor (t, next);
+    const auto name = juce::String::fromUTF8 (engine.getSong().mixer[(std::size_t) t].name.c_str());
+    ui::postHint ({ tr ("Input monitoring"), name + ": " + (next == InputMonitor::on ? tr ("On") : next == InputMonitor::off ? tr ("Off") : next == InputMonitor::automatic ? tr ("Auto (when armed, not while playing back)") : tr ("When armed")), false, false },
+                  2500);
+    repaint();
+}
 
 void MixerStrips::setShowLoudness (bool on)
 {
@@ -5024,7 +5536,8 @@ void MixerStrips::paintMeterWave (juce::Graphics& g, int t, juce::Rectangle<int>
         if (l <= 1.0e-4f && r <= 1.0e-4f)
             continue;
         const auto loud = juce::jmax (l, r);
-        g.setColour (tone (loud >= 1.0f ? theme::colour::meterClip : loud >= meters::flTickOrange ? theme::colour::meterMid : theme::colour::meterLow));
+        g.setColour (tone (theme::colour::meterZonesOwn ? meterZoneColour (loud) // (round 190qh)
+                                                        : loud >= 1.0f ? theme::colour::meterClip : loud >= meters::flTickOrange ? theme::colour::meterMid : theme::colour::meterLow));
         const auto wl = half * meterPosition (l), wr = half * meterPosition (r);
         g.fillRect (juce::Rectangle<float> (mid - wl, (float) (area.getY() + y), wl + wr, 1.0f));
     }
@@ -5044,9 +5557,11 @@ void MixerStrips::paintMeterLevel (juce::Graphics& g, int t, int ch, juce::Recta
         const auto lit = bar.withTop (bar.getBottom() - h);
         // (vertical: every meter of the same height shares one gradient, so JUCE's Direct2D brush cache hits)
         juce::ColourGradient gradient (tone (colour::meterClip), 0.0f, (float) bar.getY(), tone (colour::meterLow), 0.0f, (float) bar.getBottom(), false);
-        gradient.addColour (1.0 - meterPosition (juce::Decibels::decibelsToGain (0.0f)), tone (colour::meterClip)); // above 0 dB: clip zone
-        gradient.addColour (1.0 - meterPosition (juce::Decibels::decibelsToGain (-6.0f)), tone (colour::meterMid));
-        gradient.addColour (1.0 - meterPosition (juce::Decibels::decibelsToGain (-18.0f)), tone (colour::meterLow));
+        // (round 190qh: the theme's own thresholds when set; green blends up to 12 dB under the yellow, as FL's -18 / -6)
+        const auto yellowDb = colour::meterYellowAt (-6.0f), redDb = colour::meterRedAt (0.0f);
+        gradient.addColour (1.0 - meterPosition (juce::Decibels::decibelsToGain (redDb)), tone (colour::meterClip)); // above 0 dB: clip zone
+        gradient.addColour (1.0 - meterPosition (juce::Decibels::decibelsToGain (yellowDb)), tone (colour::meterMid));
+        gradient.addColour (1.0 - meterPosition (juce::Decibels::decibelsToGain (yellowDb - 12.0f)), tone (colour::meterLow));
         g.setGradientFill (gradient);
         g.fillRect (lit);
     }
@@ -5056,7 +5571,8 @@ void MixerStrips::paintMeterLevel (juce::Graphics& g, int t, int ch, juce::Recta
         const auto peakY = bar.getBottom() - (int) (meterPosition (meter.peak) * (float) bar.getHeight());
         // FL's peak tick is in the meter's own colour (its lime; details190if fl-mixer-meters-strips-3frames.png; round 190io),
         // orange above about -3 dB (live check 190iw Q6, round 190jd)
-        g.setColour (tone (meter.peak >= 1.0f ? colour::meterClip : meter.peak >= meters::flTickOrange ? colour::meterMid : colour::meterLow));
+        g.setColour (tone (colour::meterZonesOwn ? meterZoneColour (meter.peak) // (round 190qh)
+                                                 : meter.peak >= 1.0f ? colour::meterClip : meter.peak >= meters::flTickOrange ? colour::meterMid : colour::meterLow));
         g.fillRect (bar.getX(), juce::jmax (bar.getY(), peakY - 1), bar.getWidth(), 2);
     }
 
@@ -5102,12 +5618,25 @@ void MixerStrips::paintMeterLevels (juce::Graphics& g) const
         const auto bars = nameBars (t);
         const auto meterShown = meters.intersects (clip) && g.clipRegionIntersects (meters);
         const auto barsShown = ! bars.isEmpty() && bars.intersects (clip) && g.clipRegionIntersects (bars);
+        // (round 190rd: the correlation bars and peak values are in the picture; a change repaints their box there)
         if (! meterShown && ! barsShown)
             continue;
-        const juce::Graphics::ScopedSaveState state (g);
+        // rollup 0.1.32 step 2: one saved state per strip, and only for a strip that a pinned dock block covers part of (the
+        // others draw straight: nothing to exclude)
+        auto covered = false;
         if (dockOf (t) == MixerDock::middle)
+        {
+            const auto column = meters.getUnion (bars);
+            for (const auto& r : pinned)
+                covered = covered || r.intersects (column);
+        }
+        std::optional<juce::Graphics::ScopedSaveState> state;
+        if (covered)
+        {
+            state.emplace (g);
             for (const auto& r : pinned)
                 g.excludeClipRegion (r);
+        }
         if (meterShown && meterWaveforms) // round 190lr (DF-60): FL's Waveforms view instead of the two bars
             paintMeterWave (g, t, meters.withWidth (2 * sp.meterWidth + 2));
         else if (meterShown)
@@ -5200,7 +5729,14 @@ bool MixerStrips::liveFrame (double nowMs)
         auto& m = levels[i];
         const auto before = m;
         const auto peak = meters.takePeak ((int) (i / 2), (int) (i % 2));
-        m.advanceFl (peak, elapsed); // ~20 dB/s bar falloff; FL's 2.6 s peak hold, then an accelerating fall (round 190jd)
+        m.advanceFl (peak, elapsed);
+        if (showPeakValues) // round 190qh (D2-VF5): the strip's highest peak since a reset
+        {
+            if (peakHeld.size() < levels.size() / 2)
+                peakHeld.resize (levels.size() / 2, 0.0f);
+            auto& held = peakHeld[i / 2];
+            held = juce::jmax (held, std::isfinite (peak) ? peak : 0.0f);
+        } // ~20 dB/s bar falloff; FL's 2.6 s peak hold, then an accelerating fall (round 190jd)
         if (meterWaveforms && i < waveFrameMax.size()) // (round 190lr: the frame's peak for the waveform's next row)
             waveFrameMax[i] = juce::jmax (waveFrameMax[i], peak);
         // "Show only used inserts" (round 190am): an insert that receives audio always shows, whatever feeds it
@@ -5260,6 +5796,11 @@ bool MixerStrips::liveFrame (double nowMs)
                 }
                 was = level;
             }
+    }
+    if (showPeakValues || showCorrelation) // round 190qh
+    {
+        moving = advanceExtras ((float) elapsed, showing) || moving;
+        moving = moving || std::any_of (correlation.begin(), correlation.end(), [] (float c) { return c != 0.0f; });
     }
     if (meterWaveforms) // round 190lr (DF-60)
     {
@@ -5482,7 +6023,8 @@ juce::Rectangle<int> EffectsPanel::armBounds() const
 
 juce::Rectangle<int> EffectsPanel::inputBoxBounds() const
 {
-    return { 38, panelHeader + 2, getWidth() - 46, inputRowHeight - 8 };
+    const auto left = track > 0 ? 38 : 8; // (round 190qw: the Master has no arm button, its box lines up with the slots)
+    return { left, panelHeader + 2, getWidth() - 8 - left, inputRowHeight - 8 };
 }
 
 void EffectsPanel::groupIntoRack (int slot, bool all)
@@ -5551,6 +6093,8 @@ void EffectsPanel::timerCallback()
 
 void EffectsPanel::setTrack (int t)
 {
+    if (t != track)
+        slotScroll = 0; // (round 190qf: another insert's list starts at its first slot)
     track = t;
     const auto* s = slots();
     selectedSlot = s != nullptr && ! s->empty() ? 0 : -1;
@@ -5934,7 +6478,9 @@ std::function<void()> changed;
 std::function<void (bool)> setShowUsedOnly;
 std::function<void (bool)> setShowLoudness;
 std::function<void (bool)> setShowStripInserts;
-std::function<void (std::vector<int>, std::function<void (const std::vector<juce::File>&)>)> renderTracks;
+std::function<void (bool)> setShowPeakValues, setShowCorrelation; // (rollup 0.1.32 step 2)
+std::function<void (std::vector<int>, std::function<void (const std::vector<juce::File>&, const exportopts::Options&)>)> renderTracks;
+std::function<void (int)> pickAudioClip;
 std::function<void (std::vector<int>)> selectPlaylistTracks;
 
 namespace
@@ -6282,9 +6828,97 @@ void showMenu (AudioEngine& engine, int track, juce::Component* target, juce::Re
 }
 } // namespace mixeroutput
 
+// FL 2026.2's effect slots (PR #260 by codewithamoako, round 190qf; FL's video "Coming to FL Studio 2026.2: Mixer
+// updates"): the list keeps the height of FL's 10 rows and scrolls when the insert has more (a thin bar on its right);
+// the "+" tab centred under it adds one slot and shows it. A row scrolled out of view has empty bounds.
+constexpr int slotScrollBarWidth = 6, addTabHeight = 12;
+
 juce::Rectangle<int> EffectsPanel::slotBounds (int slot) const
 {
-    return { 8, slotsTop + slot * slotHeight, getWidth() - 16, slotHeight - 3 };
+    const auto first = firstRow();
+    if (slot < first || slot >= first + flEffectSlots)
+        return {};
+    return { 8, slotsTop + (slot - first) * slotHeight, getWidth() - 16 - (slotsScroll() ? slotScrollBarWidth + 2 : 0), slotHeight - 3 };
+}
+
+int EffectsPanel::rowCount() const
+{
+    const auto& song = engine.getSong();
+    return track >= 0 && track < (int) song.mixer.size() ? mixerops::effectRowCount (song.mixer[(std::size_t) track]) : flEffectSlots;
+}
+
+int EffectsPanel::firstRow() const
+{
+    return juce::jlimit (0, juce::jmax (0, rowCount() - flEffectSlots), slotScroll);
+}
+
+juce::Rectangle<int> EffectsPanel::listBounds() const
+{
+    return { 8, slotsTop, getWidth() - 16, flEffectSlots * slotHeight - 3 };
+}
+
+juce::Rectangle<int> EffectsPanel::slotScrollBounds() const
+{
+    if (! slotsScroll())
+        return {};
+    return listBounds().removeFromRight (slotScrollBarWidth);
+}
+
+juce::Rectangle<int> EffectsPanel::addTabBounds() const
+{
+    const auto list = listBounds();
+    return { list.getCentreX() - 30, list.getBottom() + 2, 60, addTabHeight };
+}
+
+int EffectsPanel::slotsBottom() const
+{
+    return listBounds().getBottom() + 3 + addTabHeight;
+}
+
+void EffectsPanel::scrollSlotsTo (int first)
+{
+    const auto was = firstRow();
+    slotScroll = juce::jlimit (0, juce::jmax (0, rowCount() - flEffectSlots), first);
+    if (firstRow() != was)
+    {
+        hoverSlot = -1;
+        repaint (listBounds().expanded (2));
+    }
+}
+
+void EffectsPanel::revealRow (int row)
+{
+    const auto first = firstRow();
+    if (row < first)
+        scrollSlotsTo (row);
+    else if (row >= first + flEffectSlots)
+        scrollSlotsTo (row - flEffectSlots + 1);
+}
+
+void EffectsPanel::addSlotRow()
+{
+    bool added = false;
+    engine.editSong ([t = track, &added] (Song& song) { added = mixerops::addEffectRow (song, t); });
+    if (added)
+        revealRow (rowCount() - 1); // (FL shows the new slot)
+    refit();
+    repaint();
+}
+
+void EffectsPanel::showAddTabMenu()
+{
+    // LYNX's own (FL 2026.2's notes and video show no way to take a slot away): a right-click on the "+" tab removes the
+    // last slot when it is empty
+    const auto rows = rowCount();
+    juce::PopupMenu menu;
+    menu.addItem (tr ("Add slot"), rows < maxEffectSlots, false, [this] { addSlotRow(); });
+    menu.addItem (tr ("Remove slot"), rows > 1 && effectIn (rows - 1) < 0, false, [this] {
+        engine.editSong ([t = track] (Song& song) { mixerops::removeEffectRow (song, t); });
+        scrollSlotsTo (slotScroll);
+        refit();
+        repaint();
+    });
+    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
 }
 
 namespace
@@ -6308,7 +6942,7 @@ juce::Rectangle<int> EffectsPanel::knobBounds (int param) const
 
 juce::Rectangle<int> EffectsPanel::knobBoundsIn (int param, int areaBottom) const
 {
-    auto top = slotsTop + maxEffectSlots * slotHeight + 40;
+    auto top = slotsBottom() + 40;
     // many parameters (Effector: 12): 4 columns and shorter rows to fit the height
     int count = 0;
     if (const auto* s = slots(); ! gateSelected() && s != nullptr && selectedSlot >= 0 && selectedSlot < (int) s->size())
@@ -6336,8 +6970,8 @@ juce::Rectangle<int> EffectsPanel::knobBoundsIn (int param, int areaBottom) cons
 
 int EffectsPanel::selectedEffectBottom() const
 {
-    const auto slotsBottom = slotsTop + maxEffectSlots * slotHeight;
-    auto bottom = slotsBottom + 64; // the effect's title row
+    const auto slotsEnd = slotsBottom();
+    auto bottom = slotsEnd + 64; // the effect's title row
     const auto* s = slots();
     if (s == nullptr || selectedSlot < 0 || selectedSlot >= (int) s->size())
         return bottom;
@@ -6363,7 +6997,7 @@ bool EffectsPanel::gateSelected() const
 
 juce::Rectangle<int> EffectsPanel::gateStepsBounds() const
 {
-    return { 10, slotsTop + maxEffectSlots * slotHeight + 40, getWidth() - 20, 90 };
+    return { 10, slotsBottom() + 40, getWidth() - 20, 90 };
 }
 
 void EffectsPanel::setGateStep (juce::Point<int> p)
@@ -6390,7 +7024,7 @@ bool EffectsPanel::tuneSelected() const
 
 juce::Rectangle<int> EffectsPanel::tuneKeysBounds() const
 {
-    return { 10, slotsTop + maxEffectSlots * slotHeight + 40, getWidth() - 20, 54 };
+    return { 10, slotsBottom() + 40, getWidth() - 20, 54 };
 }
 
 namespace
@@ -6431,7 +7065,7 @@ void EffectsPanel::toggleTuneNote (juce::Point<int> p)
 
 juce::Rectangle<int> EffectsPanel::bandLevelsBounds() const
 {
-    return { 10, slotsTop + maxEffectSlots * slotHeight + 40, getWidth() - 20, 70 };
+    return { 10, slotsBottom() + 40, getWidth() - 20, 70 };
 }
 
 namespace
@@ -6635,9 +7269,9 @@ void EffectsPanel::paint (juce::Graphics& g)
 
     g.setFont (font (type::body));
 
-    // the 10 slots, as FL draws them: options arrow, name ("Slot N" when empty), mix knob, LED
-    // (rows: FL's slot places, an effect may sit below empty slots, round 170b)
-    for (int row = 0; row < maxEffectSlots; ++row)
+    // the slots, as FL draws them: options arrow, name ("Slot N" when empty), mix knob, LED (rows: FL's slot places, an
+    // effect may sit below empty slots, round 170b); the 10 rows in view (FL 2026.2's list scrolls past them, round 190qf)
+    for (int row = firstRow(), end = juce::jmin (rowCount(), firstRow() + flEffectSlots); row < end; ++row)
     {
         const auto i = effectIn (row); // the effect shown here, -1 = empty
         const auto r = slotBounds (row);
@@ -6742,6 +7376,35 @@ void EffectsPanel::paint (juce::Graphics& g)
             textcache::drawText (g, tr ("Slot {0}", { juce::String (row + 1) }), textArea, juce::Justification::centredLeft);
             g.setFont (font (type::body));
         }
+    }
+
+    // FL 2026.2's slot list scroll bar (a thin bar on the right) and the "+" tab under the list (round 190qf; LYNX vectors)
+    if (const auto bar = slotScrollBounds(); ! bar.isEmpty())
+    {
+        const auto rows = rowCount();
+        theme::fillRoundRect (g, bar.toFloat(), 3.0f, colour::bg0);
+        const auto h = juce::jmax (12.0f, (float) bar.getHeight() * (float) flEffectSlots / (float) rows);
+        const auto y = (float) bar.getY() + ((float) bar.getHeight() - h) * (float) firstRow() / (float) juce::jmax (1, rows - flEffectSlots);
+        theme::fillRoundRect (g, juce::Rectangle<float> ((float) bar.getX() + 1.0f, y, (float) bar.getWidth() - 2.0f, h), 2.5f,
+                              slotScrollDrag ? colour::textSecondary : colour::borderStrong);
+    }
+    {
+        const auto tab = addTabBounds().toFloat();
+        const auto canAdd = rowCount() < maxEffectSlots;
+        juce::Path shape; // a trapezoid, wide side up, as FL's tab
+        shape.startNewSubPath (tab.getX() + 0.5f, tab.getY() + 0.5f);
+        shape.lineTo (tab.getRight() - 0.5f, tab.getY() + 0.5f);
+        shape.lineTo (tab.getRight() - 6.0f, tab.getBottom() - 0.5f);
+        shape.lineTo (tab.getX() + 6.0f, tab.getBottom() - 0.5f);
+        shape.closeSubPath();
+        const auto tint = ! canAdd ? colour::textDisabled : hoverAddTab ? colour::accent.brighter (0.2f) : colour::textSecondary; // (round 190qw)
+        g.setColour (hoverAddTab && canAdd ? colour::accent.withAlpha (0.18f) : colour::bg2);
+        g.fillPath (shape);
+        g.setColour (tint);
+        g.strokePath (shape, juce::PathStrokeType (1.2f, juce::PathStrokeType::curved));
+        const auto c = tab.getCentre().translated (0.0f, -0.5f);
+        g.fillRect (juce::Rectangle<float> (7.0f, 1.6f).withCentre (c));
+        g.fillRect (juce::Rectangle<float> (1.6f, 7.0f).withCentre (c));
     }
 
     paintEq (g);
@@ -6973,7 +7636,7 @@ bool EffectsPanel::refuseFrozenSlots (juce::Point<int> p)
     if (channel < 0)
         return false;
     bool inSlots = fxSwitchBounds().contains (p) || sidechainButtonBounds().contains (p) || knobAt (p) >= 0;
-    for (int row = 0; row < maxEffectSlots && ! inSlots; ++row)
+    for (int row = 0; row < rowCount() && ! inSlots; ++row)
         inSlots = slotBounds (row).contains (p);
     if (! inSlots)
         return false;
@@ -6994,6 +7657,25 @@ void EffectsPanel::mouseDown (const juce::MouseEvent& e)
     if (const auto sc = sidechainButtonBounds(); ! sc.isEmpty() && sc.contains (e.getPosition()))
     {
         pluginheader::showSidechainPicker (engine, track, selectedSlot, this, sc);
+        return;
+    }
+
+    // FL 2026.2's "+" tab (round 190qf): a click adds a slot; LYNX's right-click menu can also remove an empty last one
+    if (addTabBounds().contains (e.getPosition()) && track >= 0)
+    {
+        if (flmods::popup (e.mods))
+            showAddTabMenu();
+        else if (e.mods.isLeftButtonDown())
+            addSlotRow();
+        return;
+    }
+    // the slot list's scroll bar: a click or a drag puts the thumb under the mouse
+    if (const auto bar = slotScrollBounds(); ! bar.isEmpty() && bar.expanded (1, 0).contains (e.getPosition()) && e.mods.isLeftButtonDown())
+    {
+        slotScrollDrag = true;
+        const auto spare = rowCount() - flEffectSlots;
+        scrollSlotsTo (juce::roundToInt ((float) spare * (float) (e.y - bar.getY()) / (float) juce::jmax (1, bar.getHeight())));
+        repaint (bar.expanded (2));
         return;
     }
 
@@ -7086,7 +7768,7 @@ void EffectsPanel::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    for (int row = 0; row < maxEffectSlots; ++row)
+    for (int row = 0; row < rowCount(); ++row)
     {
         const auto r = slotBounds (row);
 
@@ -7149,10 +7831,20 @@ void EffectsPanel::mouseDown (const juce::MouseEvent& e)
             // FL's slot LED: "Solo/Unsolo - (Ctrl+Left-Click), (Alt/Opt+Left-Click)" (round 190kn)
             engine.editSong ([t = track, i] (Song& song) { mixerops::soloSlot (song, t, i); });
         else if (ledBounds (row).contains (e.getPosition())) // LED: bypass
-            engine.editSong ([t = track, i] (Song& song) {
-                auto& slot = song.mixer[(std::size_t) t].effects[(std::size_t) i];
-                slot.enabled = ! slot.enabled;
+        {
+            // round 190qh (D2-MX12, a LYNX extra): with several strips selected (this insert among them), the same slot of
+            // every selected insert takes the clicked LED's new state
+            auto targets = selectedInserts ? selectedInserts() : std::vector<int> {};
+            if (targets.size() < 2 || std::find (targets.begin(), targets.end(), track) == targets.end())
+                targets = { track };
+            engine.editSong ([t = track, i, row = rowOf (i), targets] (Song& song) {
+                auto& clicked = song.mixer[(std::size_t) t].effects[(std::size_t) i];
+                clicked.enabled = ! clicked.enabled;
+                auto others = targets;
+                others.erase (std::remove (others.begin(), others.end(), t), others.end());
+                mixerops::setSlotEnabledOn (song, others, row, clicked.enabled); // (the same mixer slot, FL's place)
             });
+        }
         else
             dragSlot = i; // dragging the name moves the effect to another slot (a click shows its window)
         return;
@@ -7409,8 +8101,19 @@ void EffectsPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseW
         return;
     }
 
+    // FL 2026.2 (round 190qf): over a slot list longer than its 10 rows the wheel scrolls it, and Shift+wheel moves the
+    // effect ("(Shift+Mouse-Wheel) moves effect slots again"). With 10 rows the plain wheel still moves it, as FL 2026.1
+    // (to verify with 2026.2).
+    if (slotsScroll() && ! e.mods.isShiftDown() && listBounds().contains (e.getPosition()))
+    {
+        const auto delta = (wheel.isReversed ? -1.0 : 1.0) * (wheel.deltaY != 0.0f ? wheel.deltaY : -wheel.deltaX);
+        if (const auto steps = controls::slotWheelSteps (slotScrollWheel, delta, wheel.isSmooth, wheel.isInertial); steps != 0)
+            scrollSlotsTo (firstRow() + (steps > 0 ? -1 : 1) * std::abs (steps));
+        return;
+    }
+
     // FL (REA FUN_012ab750): the wheel over a slot moves its effect one slot up or down (into an empty slot too,
-    // wrapping around the 10 slots) and the mouse pointer follows it. A trackpad's small steps add up to one move.
+    // wrapping around the rows) and the mouse pointer follows it. A trackpad's small steps add up to one move.
     if (const auto slot = slotAt (e.getPosition()); slot >= 0)
     {
         const auto delta = (wheel.isReversed ? -1.0 : 1.0) * (wheel.deltaY != 0.0f ? wheel.deltaY : -wheel.deltaX);
@@ -7426,6 +8129,7 @@ void EffectsPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseW
         if (now >= 0)
         {
             selectedSlot = wheelSlot = now;
+            revealRow (rowOf (now)); // (round 190qf: a move past the rows in view scrolls the list)
             const auto target = slotBounds (rowOf (now));
             juce::Desktop::getInstance().getMainMouseSource().setScreenPosition (localPointToGlobal (juce::Point<int> (e.x, target.getCentreY())).toFloat());
         }
@@ -7519,7 +8223,20 @@ ui::Hint EffectsPanel::hintAt (juce::Point<int> p)
         return h;
     }
 
-    for (int i = 0; i < maxEffectSlots; ++i)
+    if (addTabBounds().contains (p)) // (round 190qf)
+    {
+        h.text = rowCount() < maxEffectSlots ? tr ("Add an effect slot (up to {0})", { juce::String (maxEffectSlots) })
+                                             : tr ("{0} slots (the most)", { juce::String (maxEffectSlots) });
+        h.hasMenu = true;
+        return h;
+    }
+    if (slotScrollBounds().contains (p))
+    {
+        h.text = tr ("Scroll the effect slots (or the mouse wheel over them; Shift+wheel moves an effect)");
+        return h;
+    }
+
+    for (int i = 0; i < rowCount(); ++i)
         if (slotBounds (i).contains (p))
         {
             const auto used = effectIn (i) >= 0;
@@ -7543,11 +8260,24 @@ ui::Hint EffectsPanel::hintAt (juce::Point<int> p)
 
 void EffectsPanel::mouseDrag (const juce::MouseEvent& e)
 {
+    if (slotScrollDrag)
+    {
+        const auto bar = slotScrollBounds();
+        const auto spare = rowCount() - flEffectSlots;
+        scrollSlotsTo (juce::roundToInt ((float) spare * (float) (e.y - bar.getY()) / (float) juce::jmax (1, bar.getHeight())));
+        return;
+    }
     if (dragSlot >= 0)
     {
         if (e.getDistanceFromDragStart() > 4)
         {
-            const auto target = juce::jlimit (0, maxEffectSlots - 1, (e.y - slotsTop) / slotHeight); // (empty slots too, as FL)
+            // past the list's top or bottom edge, the list scrolls one row a step (round 190qf)
+            if (e.y < slotsTop && firstRow() > 0)
+                scrollSlotsTo (firstRow() - 1);
+            else if (e.y >= listBounds().getBottom() && e.y < slotsBottom() + slotHeight && firstRow() + flEffectSlots < rowCount())
+                scrollSlotsTo (firstRow() + 1);
+            const auto target = juce::jlimit (firstRow(), juce::jmin (rowCount(), firstRow() + flEffectSlots) - 1,
+                                              firstRow() + (e.y - slotsTop) / slotHeight); // (empty slots too, as FL)
             if (target != dropSlot)
             {
                 dropSlot = target;
@@ -7645,7 +8375,7 @@ void EffectsPanel::mouseMove (const juce::MouseEvent& e)
     auto param = -1;
     auto led = false;
 
-    for (int i = 0; i < maxEffectSlots; ++i)
+    for (int i = 0; i < rowCount(); ++i)
         if (slotBounds (i).contains (p))
             slot = i;
 
@@ -7663,7 +8393,7 @@ void EffectsPanel::mouseMove (const juce::MouseEvent& e)
     const auto eq = eqControlAt (p);
     const auto output = outputBounds().contains (p);
     auto arrow = false;
-    for (int i = 0; i < maxEffectSlots; ++i)
+    for (int i = 0; i < rowCount(); ++i)
         if (arrowBounds (i).contains (p))
         {
             slot = i;
@@ -7676,6 +8406,11 @@ void EffectsPanel::mouseMove (const juce::MouseEvent& e)
     {
         hoverSidechain = ! hoverSidechain;
         repaint (sc);
+    }
+    if (const auto tab = addTabBounds(); tab.contains (p) != hoverAddTab) // (round 190qf)
+    {
+        hoverAddTab = ! hoverAddTab;
+        repaint (tab.expanded (2));
     }
 
     if (slot != hoverSlot || param != hoverParam || led != hoverLed || input != hoverInput || eq != hoverEq || output != hoverOutput || arrow != hoverArrow)
@@ -7693,6 +8428,8 @@ void EffectsPanel::mouseMove (const juce::MouseEvent& e)
 
 void EffectsPanel::mouseExit (const juce::MouseEvent&)
 {
+    if (std::exchange (hoverAddTab, false))
+        repaint (addTabBounds().expanded (2));
     if (hoverSlot >= 0 || hoverParam != -1 || hoverInput != 0 || hoverEq != 0 || hoverOutput || hoverArrow)
     {
         hoverEq = 0;
@@ -7731,6 +8468,11 @@ void EffectsPanel::mouseUp (const juce::MouseEvent& e)
 {
     if (std::exchange (eqLevelDrag, false)) // (round 190oa: the curve's own colour again)
         repaint (eqGraphBounds());
+    if (std::exchange (slotScrollDrag, false))
+    {
+        repaint (slotScrollBounds().expanded (2));
+        return;
+    }
     // a click on the slot's name (not a drag, not the second click of a double-click) shows or hides its window (FL)
     if (dragSlot >= 0 && dropSlot < 0 && ! e.mouseWasDraggedSinceMouseDown() && e.getNumberOfClicks() == 1)
     {
@@ -7773,7 +8515,7 @@ void EffectsPanel::mouseDoubleClick (const juce::MouseEvent& e)
 
     // issue #206: a double-click on an empty slot that reached the panel (no menu came between the clicks)
     if (! e.mods.isAnyModifierKeyDown())
-        for (int row = 0; row < maxEffectSlots; ++row)
+        for (int row = 0; row < rowCount(); ++row)
             if (slotBounds (row).contains (e.getPosition()) && effectIn (row) < 0)
             {
                 juce::PopupMenu::dismissAllActiveMenus();
@@ -7880,7 +8622,7 @@ bool EffectsPanel::dropEffect (EffectSlot fx, juce::Point<int> position)
         return false;
 
     auto target = -1, emptyRow = -1;
-    for (int row = 0; row < maxEffectSlots; ++row)
+    for (int row = 0; row < rowCount(); ++row)
         if (slotBounds (row).contains (position))
         {
             target = effectIn (row);
@@ -7943,7 +8685,7 @@ void EffectsPanel::toggleAllWindows()
 
 juce::Rectangle<int> EffectsPanel::pluginButtonBounds() const
 {
-    return { 20, slotsTop + maxEffectSlots * slotHeight + 30, getWidth() - 40, 30 };
+    return { 20, slotsBottom() + 30, getWidth() - 40, 30 };
 }
 
 void EffectsPanel::openEditor (int slot)
@@ -8093,8 +8835,14 @@ void EffectsPanel::openPluginWindow (int slot)
         return;
     }
 
-    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Plugin"),
-                                            tr ("This plugin could not be loaded (it is not installed or has not been scanned)."));
+    // round 190qx: a notice, not a box to click away (the plugin's name in it)
+    {
+        const auto& song = engine.getSong();
+        juce::String name;
+        if (juce::isPositiveAndBelow (track, (int) song.mixer.size()) && juce::isPositiveAndBelow (slot, (int) song.mixer[(std::size_t) track].effects.size()))
+            name = quickpick::slotName (engine, song.mixer[(std::size_t) track].effects[(std::size_t) slot]);
+        ui::pluginNotLoaded (name);
+    }
 }
 
 void EffectsPanel::showAddMenu (int row)
@@ -8112,6 +8860,8 @@ void EffectsPanel::showAddMenu (int row)
     };
     auto picks = quickpick::renamedEffects (engine, addFx);
     quickpick::addPicks (menu, picks);
+    // round 190qi (LYNX-own, Studio One's "Recent"): the effects picked last, newest first, above FL's categories
+    quickpick::addRecentItems (menu, engine, std::function<void (EffectSlot)> (addFx));
     // rounds 166f / 170b (Busy Works: "random order"): every effect under its category heading, A-Z, as FL's slot menu
     // (LYNX SHARE first, then FL's Plugin database categories, the user's own folders among them)
     quickpick::addFolderGroups (menu, engine, std::function<void (EffectSlot)> (addFx));
@@ -8190,7 +8940,7 @@ std::unique_ptr<juce::Component> EffectsPanel::makeSlotSearch (int row)
 void EffectsPanel::showSlotSearch (int row)
 {
     disarmSecondClick();
-    if (row < 0 || row >= maxEffectSlots || effectIn (row) >= 0)
+    if (row < 0 || row >= rowCount() || effectIn (row) >= 0)
         return; // (the slot was filled meanwhile)
     openToolWindow (makeSlotSearch (row), tr ("Find an effect"), "slotsearch");
 }
@@ -8221,7 +8971,7 @@ void EffectsPanel::showSlotMenu (int slot)
     if (extendSlotMenu != nullptr) // (round 183a: the Device View's card adds Fold / Unfold first; the Mixer adds nothing)
         extendSlotMenu (menu, slot);
     menu.addSubMenu (tr ("Replace"), replace);
-    menu.addItem (tr ("Delete...") + "\tDel", [this, slot] { deleteSlot (slot); });
+    menu.addItem (tr ("Delete...") + "\tDel", [this, slot] { askDeleteSlot (slot); });
 
     // FL's Patcherize / Patcherize all (round 165m): the effect (or the whole chain) into a new Patcher, same sound
     menu.addSeparator();
@@ -8277,8 +9027,21 @@ void EffectsPanel::showSlotMenu (int slot)
         }
         menu.addSubMenu (tr ("Presets"), presets, presets.getNumItems() > 0);
     }
-    menu.addItem (tr ("Browse presets"), false, false, [] {});
-    menu.addItem (tr ("Save preset as..."), false, false, [] {});
+    // round 190rz (Q1 part C, FL parity: FL's slot menu has them working): a hosted plugin's Browse presets / Save preset
+    // as... as its window's wrapper menu does (ui/PluginWindow.cpp: the plugin's folder of user presets, in the Browser;
+    // the "Save preset" name box). A built-in effect keeps them greyed here (its editor's preset bar has them).
+    if (isPlugin && livePlugin != nullptr && locateInBrowserHandler())
+        menu.addItem (tr ("Browse presets"), [folder = pluginpresetui::folderFor (livePlugin->getInstance().getName())] {
+            folder.createDirectory();
+            if (locateInBrowserHandler())
+                locateInBrowserHandler() (folder);
+        });
+    else
+        menu.addItem (tr ("Browse presets"), false, false, [] {});
+    if (isPlugin && livePlugin != nullptr)
+        menu.addItem (tr ("Save preset as..."), [this, slot] { savePluginPresetAs (slot); });
+    else
+        menu.addItem (tr ("Save preset as..."), false, false, [] {});
     if (isPlugin)
     {
         // FL's "Add to plugin database (flag as favorite)": LYNX's favourites (the picker's stars), as the wrapper menu
@@ -8316,7 +9079,12 @@ void EffectsPanel::showSlotMenu (int slot)
             targets = allPluginParameterTargets (livePlugin->getInstance(), { AutomationTargetKind::effectParam, track, slot, 0 });
         menu.addItem (tr ("Link all parameters..."), ! targets.empty(), false, [this, targets] { openRemoteControlSettings (engine, targets, false); });
     }
-    menu.addItem (tr ("Browse parameters"), false, false, [] {});
+    // round 190rz: FL's Browse parameters, as the plugin window's (round 190oa): the Browser's Current project › Effects
+    // entry of this slot, open on its parameters
+    menu.addItem (tr ("Browse parameters"), wrappermenu::browseParametersHandler() != nullptr, false, [t = track, slot] {
+        if (wrappermenu::browseParametersHandler())
+            wrappermenu::browseParametersHandler() (true, t, slot);
+    });
 
     // FL's slot menu "CPU" section (REA round 139): Allow threaded processing (plugins), Smart disable
     menu.addSectionHeader (tr ("CPU"));
@@ -8356,7 +9124,14 @@ void EffectsPanel::showSlotMenu (int slot)
     menu.addItem (tr ("Change icon..."), false, false, [] {});
     menu.addSeparator();
     menu.addSubMenu (tr ("Scaling"), juce::PopupMenu(), false);
-    menu.addItem (tr ("Help"), false, false, [] {});
+    // round 190rz: FL's Help opens the plugin's manual page: a built-in effect's page of LYNX's wiki (as a channel window's
+    // wrapper menu, round 190oa); a hosted plugin has none of LYNX's
+    if (! isPlugin)
+        menu.addItem (tr ("Help"), [url = pluginhelp::pageFor (effectInfo (fx.kind).name, false)] {
+            juce::URL (juce::String::fromUTF8 (url.c_str())).launchInDefaultBrowser();
+        });
+    else
+        menu.addItem (tr ("Help"), false, false, [] {});
 
     // LYNX's own items
     menu.addSeparator();
@@ -8486,10 +9261,63 @@ void EffectsPanel::showSlotMenu (int slot)
                                  return false;
                              juce::MessageManager::callAsync ([safe, slot] {
                                  if (safe != nullptr)
-                                     safe->deleteSlot (slot);
+                                     safe->askDeleteSlot (slot);
                              });
                              return true;
                          });
+}
+
+// FL 2026's slot menu "Delete..." (and Del with the menu open) asks first: "Confirm | The selected plugin is about to be
+// deleted." with Ok / Cancel and "Remember my choice" (checked live, round 190rx: shots/fl/fl-slot-delete-confirm.png);
+// a remembered Ok skips it (Settings › General › Manage messages shows it again). LYNX deleted at once.
+void EffectsPanel::askDeleteSlot (int slot)
+{
+    const auto* s = slots();
+    if (s == nullptr || slot < 0 || slot >= (int) s->size())
+        return;
+    if (! messages::shown ("DeletePlugin"))
+    {
+        deleteSlot (slot);
+        return;
+    }
+    FlMessage box { tr ("Confirm"), tr ("The selected plugin is about to be deleted."), { tr ("OK"), tr ("Cancel") }, true };
+    box.icon = juce::MessageBoxIconType::WarningIcon; // (FL's "!")
+    showFlMessage (box,
+                   [safe = juce::Component::SafePointer<EffectsPanel> (this), slot] (int button, bool remember) {
+                       if (button != 1 || safe == nullptr)
+                           return;
+                       if (remember)
+                           messages::setShown ("DeletePlugin", false);
+                       safe->deleteSlot (slot);
+                   });
+}
+
+// round 190rz: the slot menu's "Save preset as..." for a hosted plugin — the plugin window's own (PresetBar::saveAs in
+// ui/PluginPresetMenu.cpp): a name, then <settings>/Presets/Plugins/<plugin>/<name>.lynxpreset
+void EffectsPanel::savePluginPresetAs (int slot)
+{
+    auto* effect = dynamic_cast<PluginEffect*> (engine.getEffect (track, slot).get());
+    if (effect == nullptr)
+        return;
+    auto* window = new juce::AlertWindow (tr ("Save preset"), tr ("Name of the preset:"), juce::MessageBoxIconType::NoIcon, this);
+    window->addTextEditor ("name", tr ("My preset"));
+    window->addButton (tr ("Save"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    juce::Component::SafePointer<EffectsPanel> safe (this);
+    window->enterModalState (true, juce::ModalCallbackFunction::create ([safe, window, t = track, slot] (int result) {
+        const auto name = window->getTextEditorContents ("name").trim();
+        if (result != 1 || name.isEmpty() || safe == nullptr)
+            return;
+        // (looked up again: the slot may have changed while the box was open)
+        auto* fx = dynamic_cast<PluginEffect*> (safe->engine.getEffect (t, slot).get());
+        if (fx == nullptr)
+            return;
+        auto& plugin = fx->getInstance();
+        const auto file = pluginpresetui::folderFor (plugin.getName()).getChildFile (juce::File::createLegalFileName (name) + pluginpresets::extension);
+        juce::String error;
+        if (! pluginpresetui::save (plugin, file, name, error))
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Save preset"), error);
+    }), true);
 }
 
 void EffectsPanel::deleteSlot (int slot)
@@ -8887,6 +9715,82 @@ void MixerLayoutBox::mouseDown (const juce::MouseEvent&)
     menu (strips).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
 }
 
+MixerSwitchChips::MixerSwitchChips (AudioEngine& e, MixerStrips& s)
+    : engine (e),
+      strips (s)
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+
+juce::Rectangle<int> MixerSwitchChips::chipBounds (bool solo) const
+{
+    auto r = getLocalBounds().reduced (2, 4);
+    const auto w = (r.getWidth() - 4) / 2;
+    return solo ? r.removeFromLeft (w) : r.removeFromRight (w);
+}
+
+MixerSwitchChips::Look MixerSwitchChips::lookOf (bool solo) const
+{
+    const auto& song = engine.getSong();
+    if (solo ? mixerops::anySolo (song) : mixerops::anyMute (song))
+        return Look::lit;
+    return mixerops::canRestore (song, solo ? MixerStrips::soloMemory : MixerStrips::muteMemory) ? Look::restore : Look::hidden;
+}
+
+void MixerSwitchChips::paint (juce::Graphics& g)
+{
+    using namespace theme;
+    const auto mouse = getMouseXYRelative();
+    for (const auto solo : { true, false })
+    {
+        const auto look = lookOf (solo);
+        if (look == Look::hidden)
+            continue;
+        const auto chip = chipBounds (solo).toFloat();
+        const auto hot = isMouseOver() && chipBounds (solo).contains (mouse);
+        if (look == Look::lit) // (S in the strips' solo colour; M in the meters' amber: something is silenced)
+        {
+            const auto fill = solo ? colour::accent : colour::meterMid;
+            theme::fillRoundRect (g, chip, radius::sm, hot ? fill.brighter (0.2f) : fill);
+            g.setColour (solo ? colour::onAccent : colour::bg0);
+        }
+        else // restore: outlined
+        {
+            theme::fillRoundRect (g, chip, radius::sm, hot ? colour::bg4 : colour::bg2);
+            g.setColour (hot ? colour::textPrimary : colour::textSecondary);
+            g.drawRoundedRectangle (chip.reduced (0.5f), radius::sm, 1.0f);
+        }
+        g.setFont (font (type::caption, true));
+        textcache::drawText (g, solo ? "S" : "M", chip.toNearestInt(), juce::Justification::centred);
+    }
+}
+
+juce::String MixerSwitchChips::getTooltip()
+{
+    const auto solo = getMouseXYRelative().x < getWidth() / 2;
+    switch (lookOf (solo))
+    {
+        case Look::lit: return solo ? tr ("Un-solo all (click again to restore)") : tr ("Un-mute all (click again to restore)");
+        case Look::restore: return solo ? tr ("Restore the solos") : tr ("Restore the mutes");
+        case Look::hidden: break;
+    }
+    return {};
+}
+
+void MixerSwitchChips::mouseDown (const juce::MouseEvent& e)
+{
+    for (const auto solo : { true, false })
+        if (chipBounds (solo).contains (e.getPosition()) && lookOf (solo) != Look::hidden)
+        {
+            if (solo)
+                strips.unsoloAllOrRestore();
+            else
+                strips.unmuteAllOrRestore();
+            repaint();
+            return;
+        }
+}
+
 MixerComponent::MixerComponent (AudioEngine& e)
     : engine (e),
       strips (e),
@@ -8915,6 +9819,14 @@ MixerComponent::MixerComponent (AudioEngine& e)
             onInstrumentDropped (track, std::move (c));
     };
     effects.onInstrumentDropped = strips.onInstrumentDropped;
+    // round 190qh (D2-MX12): a slot LED acts on the same slot of every selected insert; (D2-MX1) the title bar's chips
+    effects.selectedInserts = [this] { return strips.getSelection(); };
+    strips.onSwitchesChanged = [safe = juce::Component::SafePointer<MixerSwitchChips> (&switchChips)] {
+        if (safe != nullptr)
+            safe->repaint();
+    };
+    if (MixerStrips::showCorrelation) // (a saved option: the tap sums while the bars show)
+        engine.getMeters().correlationWanted.store (true, std::memory_order_relaxed);
 }
 
 bool MixerComponent::runAction (const std::string& id)
@@ -8941,6 +9853,8 @@ bool MixerComponent::runAction (const std::string& id)
         return strips.runMenuItem (tr ("Open audio editor"));
     else if (id == "mixer.audioEditorRecord")
         return strips.runMenuItem (tr ("Open audio editor and record"));
+    else if (id == "mixer.saveTrackState") // (round 190rx: FL's Ctrl+Shift+S in the Mixer)
+        return strips.runMenuItem (tr ("Save mixer track state as..."));
     else if (id == "mixer.rename") // FL's mixer menu keys (round 167k): the menu's own items
         return strips.runMenuItem (tr ("Rename, color and icon..."));
     else if (id == "mixer.changeIcon") // issue #220 (round 190ng): F3, the icon picker of the selected track(s)
@@ -8957,6 +9871,12 @@ bool MixerComponent::runAction (const std::string& id)
         strips.deleteSelectedTracks();
     else if (id == "mixer.deleteEffect") // FL: Delete on the selected effect slot (issue #11)
         effects.deleteSlot (effects.getSelectedSlot());
+    else if (id == "mixer.unsoloAll") // round 190qh (D2-MX1)
+        strips.unsoloAllOrRestore();
+    else if (id == "mixer.unmuteAll")
+        strips.unmuteAllOrRestore();
+    else if (id == "mixer.inputMonitoring") // round 190qh (D2-MX8)
+        strips.toggleInputMonitoring();
     else
         return false;
 

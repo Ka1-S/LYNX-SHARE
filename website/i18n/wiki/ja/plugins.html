@@ -13,7 +13,7 @@
 <p>標準のフォルダーに加えて、追加したフォルダーがスキャンされます。</p>
 <ul><li>Windows: <code>Common Files\VST3</code>、<code>Common Files\CLAP</code>、<code>Common Files\VST2</code>、Program Files内の <code>VSTPlugins</code> と <code>Steinberg\VSTPlugins</code>。FL Studioがインストールされていれば、FL Studioが使うフォルダーも含まれます。</li><li>macOS: <code>~/Library/Audio/Plug-Ins</code> と <code>/Library/Audio/Plug-Ins</code> にある <code>VST3</code>、<code>Components</code>、<code>CLAP</code>。</li><li>Linux: <code>~/.vst3</code>、<code>~/.clap</code>、<code>~/.lv2</code>、<code>~/.vst</code>、および <code>/usr/lib</code> と <code>/usr/local/lib</code> の下の同じフォルダー。</li></ul>
 <h2 id="docked-and-detached-plugin-windows">ドッキングしたプラグインウィンドウと独立したプラグインウィンドウ</h2>
-<p>プラグインのエディターは、ほかのパネルと同じようにメインウィンドウの中で開きます。プラグインウィンドウのメニューにある <code>切り離し</code> を選ぶと、そのプラグインは専用のウィンドウになります。同じメニューの <code>手前に固定</code> を選ぶと、独立したウィンドウがLYNX SHAREのほかのウィンドウより前面に残ります。</p>
+<p>プラグインのエディターは、ほかのパネルと同じようにメインウィンドウの中で開きます。プラグインウィンドウのメニューにある <code>切り離し</code> を選ぶと、そのプラグインは専用のウィンドウになります。同じメニューの <code>常に手前に表示</code> を選ぶと、独立したウィンドウがLYNX SHAREのほかのウィンドウより前面に残ります。</p>
 <p><code>オプション › 全般設定...</code> の <code>新しいプラグインをすべて切り離す</code> をオンにすると、追加するプラグインがすべて独立したウィンドウで開きます。<code>ツール › すべてのプラグインエディターを切り替え</code> では、プロジェクトのすべてのプラグインを <code>ドッキング</code> か <code>切り離し</code> にまとめて切り替えられます。</p>
 <h2 id="run-plugins-in-a-separate-process">プラグインを別プロセスで実行する</h2>
 <p>初期設定では、プラグインはLYNX SHAREの中で動くので、クラッシュしたプラグインがプログラムごと落とすことがあります。オプションを使うと、プラグインごとに専用のプロセスで動かせます。</p>
@@ -37,7 +37,7 @@
 <p>FL Studioプラグインが<code>読み込み失敗</code>と表示されている場合は、<code>オプション › プラグインマネージャー...</code>で右クリックして、<code>再試行 (今すぐこのファイルをスキャン)</code>を選びます。</p>
 <h2 id="lynx-s-own-plugins-in-other-daws">LYNXの独自プラグインをほかのDAWで</h2>
 <p>Facet EQ、Apex Limiter、LYNX Tune、LYNX ModelなどLYNX SHARE独自のエフェクトとインストゥルメントは、ほかのDAW用のプラグインとしても提供されています。<a href="https://github.com/Ka1-S/LYNX-SHARE/releases">リリースページ</a>にある別の任意のダウンロードで、Windows、macOS、Linux用の<code>LYNX-Plugins-&lt;version&gt;</code>です。</p>
-<ul><li>すべてのプラグインが1つのCLAPファイル<code>LYNX Plugins.clap</code>に入っています。一部はVST3としても、LinuxではLV2としても提供されます。</li><li>パックの音源: LYNX FM10、LYNX Model、LYNX Fourfold、LYNX Wavecoil、LYNX Duoloom。</li><li>Windowsでは<code>LYNX-Plugins-&lt;version&gt;-win-x64.7z</code>（約20 MB）をダウンロードしてください。<code>.zip</code>（約195 MB）にも同じファイルが入っています。</li><li>アーカイブ内のインストールスクリプト（Windowsは<code>install.cmd</code>、macOSとLinuxは<code>install.sh</code>）を実行し、DAWでプラグインを再スキャンしてください。</li><li>プラグインはLYNX SHARE内と同じエディターを開き、その状態はLYNX SHAREでプロジェクトとして開けます。</li></ul>
+<ul><li>すべてのプラグインが1つのCLAPファイル<code>LYNX Plugins.clap</code>に入っています。一部はVST3としても、LinuxではLV2としても提供されます。</li><li>パックの音源: LYNX FM10、LYNX Model、LYNX Fourfold、LYNX Wavecoil、LYNX Duoloom。</li><li>Windowsでは<code>LYNX-Plugins-&lt;version&gt;-win-x64.7z</code>（約20 MB）をダウンロードしてください。<code>.zip</code>（約190 MB）にも同じファイルが入っています。</li><li>アーカイブ内のインストールスクリプト（Windowsは<code>install.cmd</code>、macOSとLinuxは<code>install.sh</code>）を実行し、DAWでプラグインを再スキャンしてください。</li><li>プラグインはLYNX SHARE内と同じエディターを開き、その状態はLYNX SHAREでプロジェクトとして開けます。</li></ul>
 <p>一覧は<a href="https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/PLUGINS-PACK.md">PLUGINS-PACK.md</a>にあります。</p>
 <h2 id="the-plugin-database-folder">Plugin databaseフォルダー</h2>
 <p><a href="/wiki/browser/">ブラウザー</a>のPlugin databaseのフォルダー、プラグインピッカー、プラグインのメニューは、ディスク上の1つのフォルダー、つまりドキュメントフォルダー内の <code>LYNX/Plugin database</code> です。開くには、ブラウザーで <code>プラグインデータベース</code> を右クリックして <code>開く</code> を選びます。</p>

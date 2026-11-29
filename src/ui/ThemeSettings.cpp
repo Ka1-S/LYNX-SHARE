@@ -1,4 +1,5 @@
 #include "ui/ThemeSettings.h"
+#include "engine/SafeWrite.h"
 
 #include <array>
 #include <map>
@@ -120,7 +121,11 @@ void applyDrawingDots (const themes::Spec& spec)
     colour::audioClip = dot (themes::Dot::waves, audioClip);
     colour::stepOn = theme::stepOn = dot (themes::Dot::steps, colour::accent);
     colour::selection = dot (themes::Dot::selection, colour::accent);
-    colour::defaultTrack = dot (themes::Dot::tracks, juce::Colour (0xff485156)); // (issue #238: FL's grey unless set)
+    colour::defaultTrack = juce::Colour (themes::defaultTrackColour (spec)); // (issue #238: the dot, a muted accent or FL's grey)
+    // round 190qh (D2-MX7): the track meters' own thresholds, when set
+    colour::meterZonesOwn = spec.meterZones;
+    colour::meterYellowDb = spec.meterYellowDb;
+    colour::meterRedDb = std::max (spec.meterRedDb, spec.meterYellowDb + 1.0f);
     // FL's "Audio and automation clips use note colors" (round 190od): the engine's new clips pick from the note colours
     std::array<std::uint32_t, newclipcolours::count> notes {};
     for (int i = 0; i < newclipcolours::count; ++i)
@@ -133,6 +138,7 @@ void apply (const themes::Spec& spec, bool save)
     const auto before = theme::currentPalette();
     state() = spec;
     const auto after = themes::adjustedPalette (spec); // (round 190jp: with the Adjustments and the colour dots)
+    theme::softLook = spec.soft; // (round 190qw: before the palette, whose new stamp redraws the cached tiles)
     theme::setPalette (after);
     applyDrawingDots (spec);
     theme::menus::setStyle (spec.menuStyle);
@@ -152,6 +158,7 @@ void loadSaved()
     if (auto spec = loadFile (savedFile()))
     {
         state() = *spec;
+        theme::softLook = spec->soft; // (round 190qw)
         theme::setPalette (themes::adjustedPalette (*spec));
         applyDrawingDots (*spec);
         theme::menus::setStyle (spec->menuStyle);
@@ -194,6 +201,15 @@ juce::String toJson (const themes::Spec& spec)
         o->setProperty ("menuStyle", juce::String (themes::menuStyleId (spec.menuStyle)));
     if (spec.clipsUseNoteColours) // (round 190od: FL's OverrideClips)
         o->setProperty ("clipsUseNoteColors", true);
+    if (spec.soft) // (round 190qw: the Soft look; files without it keep the default look)
+        o->setProperty ("look", "soft");
+    if (spec.meterZones) // (round 190qh: the meters' own thresholds; files without them keep each meter's own)
+    {
+        o->setProperty ("meterYellowDb", spec.meterYellowDb);
+        o->setProperty ("meterRedDb", spec.meterRedDb);
+    }
+    if (! spec.tracksFromAccent) // (issue #238, round 190qj: on unless the file says off)
+        o->setProperty ("tracksFromAccent", false);
     return juce::JSON::toString (juce::var (o));
 }
 
@@ -233,13 +249,21 @@ std::optional<themes::Spec> fromJson (const juce::String& json)
         spec.gridIntensity = (float) juce::jlimit (themes::gridIntensityMin, themes::gridIntensityMax, (double) v["gridIntensity"]);
     spec.menuStyle = themes::menuStyleFromId (v["menuStyle"].toString().toStdString());
     spec.clipsUseNoteColours = (bool) v.getProperty ("clipsUseNoteColors", false);
+    spec.soft = v["look"].toString() == "soft"; // (round 190qw)
+    if (! v["meterYellowDb"].isVoid() && ! v["meterRedDb"].isVoid())
+    {
+        spec.meterZones = true;
+        spec.meterYellowDb = juce::jlimit (themes::meterYellowMin, themes::meterYellowMax, (float) (double) v["meterYellowDb"]);
+        spec.meterRedDb = juce::jlimit (std::max (themes::meterRedMin, spec.meterYellowDb + 1.0f), themes::meterRedMax, (float) (double) v["meterRedDb"]);
+    }
+    spec.tracksFromAccent = (bool) v.getProperty ("tracksFromAccent", true);
     return spec;
 }
 
 bool saveFile (const themes::Spec& spec, const juce::File& file)
 {
     file.getParentDirectory().createDirectory();
-    return file.replaceWithText (toJson (spec));
+    return safewrite::replaceWithText (file, toJson (spec));
 }
 
 std::optional<themes::Spec> loadFile (const juce::File& file)
@@ -266,7 +290,7 @@ juce::File backgroundsFolder()
         if (beside.isDirectory() || beside.createDirectory().wasOk())
         {
             const auto probe = beside.getChildFile (".lynx-write-test");
-            const auto ok = probe.replaceWithText ("x") && probe.existsAsFile();
+            const auto ok = safewrite::replaceWithText (probe, "x") && probe.existsAsFile();
             probe.deleteFile();
             if (ok)
                 return beside;
@@ -625,17 +649,62 @@ public:
                                                                  &removeImage, &imageName, &fitLabel, &fitBox, &opacityLabel, &opacitySlider, &dimLabel,
                                                                  &dimSlider, &imageListLabel, &imageList, &openBackgrounds, &imageNote, &soundTitle,
                                                                  &soundName, &soundButton, &soundPlay, &soundDefault, &soundNote, &slotA, &slotB, &abNote, &lookTitle,
-                                                                 &menuStyleLabel, &menuStyleBox, &gridLabel, &gridSlider, &lookNote,
-                                                                 &optionsTitle, &clipsNoteColours })
+                                                                 &lookLabel, &lookBox, &menuStyleLabel, &menuStyleBox, &gridLabel, &gridSlider, &lookNote,
+                                                                 &optionsTitle, &clipsNoteColours, &meterZones, &meterYellowLabel, &meterYellow,
+                                                                 &meterRedLabel, &meterRed, &tracksFromAccent })
             add (*c);
+        // round 190qh (D2-MX7, a LYNX extra next to the Meters dot): where the track meters turn yellow and red
+        meterZones.setButtonText (tr ("Own meter thresholds"));
+        meterZones.setTooltip (tr ("Off: each meter keeps its own colors (the Mixer: yellow from -6 dB, red from 0 dB)"));
+        meterZones.setComponentID ("theme.meterZones");
+        meterZones.onClick = [this] { edit ([on = meterZones.getToggleState()] (themes::Spec& s) { s.meterZones = on; }); };
+        styleLabel (meterYellowLabel, tr ("Yellow from"));
+        styleLabel (meterRedLabel, tr ("Red from"));
+        for (auto* box : { &meterYellow, &meterRed })
+        {
+            box->setSliderStyle (juce::Slider::IncDecButtons);
+            box->setTextBoxStyle (juce::Slider::TextBoxLeft, false, 52, 20);
+            box->setIncDecButtonsMode (juce::Slider::incDecButtonsDraggable_Vertical);
+            box->setTextValueSuffix (" dB");
+        }
+        meterYellow.setRange (themes::meterYellowMin, themes::meterYellowMax, 0.5);
+        meterRed.setRange (themes::meterRedMin, themes::meterRedMax, 0.5);
+        meterYellow.setComponentID ("theme.meterYellow");
+        meterRed.setComponentID ("theme.meterRed");
+        meterYellow.onValueChange = [this] {
+            editSoon ([v = (float) meterYellow.getValue()] (themes::Spec& s) {
+                s.meterZones = true;
+                s.meterYellowDb = v;
+                s.meterRedDb = std::max (s.meterRedDb, v + 1.0f);
+            });
+        };
+        meterRed.onValueChange = [this] {
+            editSoon ([v = (float) meterRed.getValue()] (themes::Spec& s) {
+                s.meterZones = true;
+                s.meterRedDb = v;
+                s.meterYellowDb = std::min (s.meterYellowDb, v - 1.0f);
+            });
+        };
         // FL's Theme › Options (round 190od): "Audio and automation clips use note colors"
         clipsNoteColours.setButtonText (tr ("Audio and automation clips use note colors"));
         clipsNoteColours.setTooltip (tr ("Use the note color list to find random colors for new clips"));
         clipsNoteColours.setComponentID ("theme.clipsNoteColours");
         clipsNoteColours.onClick = [this] { edit ([on = clipsNoteColours.getToggleState()] (themes::Spec& s) { s.clipsUseNoteColours = on; }); };
+        // issue #238 (round 190qj, LYNX extra): tracks take a muted shade of the accent (off: FL's grey)
+        tracksFromAccent.setButtonText (tr ("Tracks take a muted shade of the accent color (LYNX extra)"));
+        tracksFromAccent.setTooltip (tr ("Tracks, mixer tracks and channels without a color of their own take a muted shade of the accent. Off, or with LYNX's own red accent: FL's grey. The Tracks dot overrides it."));
+        tracksFromAccent.setComponentID ("theme.tracksFromAccent");
+        tracksFromAccent.onClick = [this] { edit ([on = tracksFromAccent.getToggleState()] (themes::Spec& s) { s.tracksFromAccent = on; }); };
 
         // round 190je: the menus' palette (FL's classic light grey as an option, design190ia FW-16) and how strongly the
         // editors' grid lines show (Live's "Grid Line Intensity", FM-18); presets leave both alone
+        // round 190qw (queue item 67, a LYNX option): the Soft look, flatter and quieter than the FL-like default
+        styleLabel (lookLabel, tr ("Appearance"));
+        lookBox.addItem (tr ("LYNX (default)"), 1);
+        lookBox.addItem (tr ("Soft (flat, muted colors, slimmer rows)"), 2);
+        lookBox.setTooltip (tr ("Soft: flat steps and buttons, muted track, pattern and channel colors, slimmer Channel rack rows and plugin header"));
+        lookBox.setComponentID ("theme.look");
+        lookBox.onChange = [this] { edit ([soft = lookBox.getSelectedId() == 2] (themes::Spec& s) { s.soft = soft; }); };
         styleLabel (menuStyleLabel, tr ("Menu style"));
         menuStyleBox.addItem (tr ("LYNX dark (default)"), 1);
         menuStyleBox.addItem (tr ("FL classic (light)"), 2);
@@ -787,7 +856,7 @@ public:
             fitBox.addItem (fits[i], i + 1);
         fitBox.onChange = [this] { edit ([this] (themes::Spec& s) { s.fit = (themes::ImageFit) juce::jlimit (0, themes::imageFitCount - 1, fitBox.getSelectedId() - 1); }); };
         styleLabel (opacityLabel, tr ("Image opacity"));
-        styleLabel (dimLabel, tr ("Dim"));
+        styleLabel (dimLabel, tr ("Darken image")); // (round 190qw, 190qx §2.1: "Dim" alone read as a noun)
         for (auto* s : { &opacitySlider, &dimSlider })
         {
             s->setRange (0.0, 100.0, 1.0);
@@ -797,6 +866,42 @@ public:
         opacitySlider.onValueChange = [this] { edit ([v = (float) opacitySlider.getValue() / 100.0f] (themes::Spec& s) { s.imageOpacity = v; }, false); };
         dimSlider.onValueChange = [this] { edit ([v = (float) dimSlider.getValue() / 100.0f] (themes::Spec& s) { s.dim = v; }, false); };
         styleNote (imageName, {});
+
+        // round 190qx: one-line tooltips where a control had neither a tooltip nor a note, and the words people type into
+        // Settings' find bar (English, not translated)
+        {
+            const auto words = [] (juce::Component& c, const char* text) { c.getProperties().set ("lynxSearchText", text); };
+            words (presetNote, "theme preset skin colors colours dark light");
+            resetButton.setTooltip (tr ("Back to LYNX SHARE's default theme"));
+            const juce::String knobTips[] = { tr ("Turns every color of the theme around the color wheel (double-click: 0)"),
+                                              tr ("Makes the theme's colors stronger or greyer (double-click: 0)"),
+                                              tr ("Makes the whole theme lighter or darker (double-click: 0)"),
+                                              tr ("More or less difference between the light and the dark parts (double-click: 0)"),
+                                              tr ("Makes the text lighter or darker against the panels (double-click: 0)") };
+            for (int i = 0; i < knobCount; ++i)
+                knobs[(std::size_t) i].setTooltip (knobTips[i]);
+            meterYellow.setTooltip (tr ("Track meters turn yellow from this level"));
+            meterRed.setTooltip (tr ("Track meters turn red from this level"));
+            words (meterZones, "meter colors clip red yellow peak level");
+            accentWell.setTooltip (tr ("The color of selections, lit buttons and highlights. Click: edit it with the picker below"));
+            backgroundWell.setTooltip (tr ("The color of the panels. Click: edit it with the picker below"));
+            workspaceWell.setTooltip (tr ("The color behind the panels. Click: edit it with the picker below"));
+            autoWorkspace.setTooltip (tr ("On: the workspace color is worked out from the background color"));
+            imageButton.setTooltip (tr ("Choose a picture to show behind the panels"));
+            words (imageButton, "wallpaper background image picture");
+            removeImage.setTooltip (tr ("Removes the workspace image"));
+            imageList.setTooltip (tr ("The images in the Backgrounds folder: pick one to show it behind the panels"));
+            fitBox.setTooltip (tr ("How the image fills the workspace"));
+            opacitySlider.setTooltip (tr ("How strongly the image shows (0 %: hidden)"));
+            dimSlider.setTooltip (tr ("Darkens the image so the panels stay easy to read"));
+            menuStyleBox.setTooltip (tr ("The colors of every menu: LYNX's dark menus or FL Studio's classic light grey ones"));
+            words (menuStyleBox, "menu light dark FL classic grey");
+            words (gridSlider, "grid lines contrast piano roll playlist");
+            soundButton.setTooltip (tr ("Choose an audio file of 30 seconds or less to play at start-up"));
+            soundPlay.setTooltip (tr ("Plays the startup sound now"));
+            soundDefault.setTooltip (tr ("Back to LYNX SHARE's own startup sound"));
+            words (soundButton, "startup sound jingle intro");
+        }
 
         refresh();
         select (&accentWell);
@@ -865,9 +970,27 @@ private:
             for (auto& d : dots)
                 d.setBounds (r.removeFromLeft (pitch));
         }
+        {
+            // round 190qh: the meters' own thresholds, under the dots (the Meters dot sets their green)
+            auto r = row (24);
+            meterZones.setBounds (r.removeFromLeft (juce::jmin (220, r.getWidth() / 3)));
+            const auto label = juce::jmin (90, r.getWidth() / 6);
+            meterYellowLabel.setBounds (r.removeFromLeft (label));
+            meterYellow.setBounds (r.removeFromLeft (juce::jmin (110, r.getWidth() / 2)));
+            r.removeFromLeft (8);
+            meterRedLabel.setBounds (r.removeFromLeft (label));
+            meterRed.setBounds (r.removeFromLeft (juce::jmin (110, r.getWidth())));
+        }
         adjustNote.setBounds (row (18));
         optionsTitle.setBounds (row (24)); // (FL's Options, round 190od)
+        {
+            // round 190qw (queue item 67): Appearance, LYNX (default) or Soft
+            auto r = row (26);
+            lookLabel.setBounds (r.removeFromLeft (130));
+            lookBox.setBounds (r.removeFromLeft (juce::jmin (300, r.getWidth())));
+        }
         clipsNoteColours.setBounds (row (24));
+        tracksFromAccent.setBounds (row (24));
 
         coloursTitle.setBounds (row (24));
         {
@@ -899,6 +1022,13 @@ private:
             r.removeFromLeft (8);
             openBackgrounds.setBounds (r.removeFromLeft (juce::jmin (130, r.getWidth())));
         }
+        // (round 190qw: the image's fit, opacity and dim in its own section, above its note; they were laid out under "Menus and grid")
+        for (auto [label, control] : { std::pair<juce::Component*, juce::Component*> { &fitLabel, &fitBox }, { &opacityLabel, &opacitySlider }, { &dimLabel, &dimSlider } })
+        {
+            auto r = row (26);
+            label->setBounds (r.removeFromLeft (130));
+            control->setBounds (r.removeFromLeft (juce::jmin (300, r.getWidth())));
+        }
         imageNote.setBounds (row (32));
         lookTitle.setBounds (row (24));
         for (auto [label, control] : { std::pair<juce::Component*, juce::Component*> { &menuStyleLabel, &menuStyleBox }, { &gridLabel, &gridSlider } })
@@ -908,12 +1038,6 @@ private:
             control->setBounds (r.removeFromLeft (juce::jmin (300, r.getWidth())));
         }
         lookNote.setBounds (row (32));
-        for (auto [label, control] : { std::pair<juce::Component*, juce::Component*> { &fitLabel, &fitBox }, { &opacityLabel, &opacitySlider }, { &dimLabel, &dimSlider } })
-        {
-            auto r = row (26);
-            label->setBounds (r.removeFromLeft (130));
-            control->setBounds (r.removeFromLeft (juce::jmin (300, r.getWidth())));
-        }
 
         soundTitle.setBounds (row (24));
         {
@@ -922,7 +1046,7 @@ private:
             r.removeFromLeft (8);
             soundPlay.setBounds (r.removeFromLeft (80));
             r.removeFromLeft (8);
-            soundDefault.setBounds (r.removeFromLeft (90));
+            soundDefault.setBounds (r.removeFromLeft (120)); // (round 190qw: "Default sound")
             r.removeFromLeft (10);
             soundName.setBounds (r.withTrimmedTop (6));
         }
@@ -1015,7 +1139,7 @@ private:
             case D::meters: return theme::colour::meterLow;
             case D::waves: return theme::colour::audioClip;
             case D::text: return juce::Colour (palette.textPrimary);
-            case D::tracks: return juce::Colour (0xff485156); // (FL's grey)
+            case D::tracks: return juce::Colour (themes::defaultTrackColour (spec)); // (FL's grey or a muted accent, issue #238)
         }
         return juce::Colour (palette.textPrimary);
     }
@@ -1028,6 +1152,12 @@ private:
         workspaceWell.note = spec.workspace == 0 ? tr ("Automatic") : juce::String();
         autoWorkspace.setToggleState (spec.workspace == 0, juce::dontSendNotification);
         clipsNoteColours.setToggleState (spec.clipsUseNoteColours, juce::dontSendNotification);
+        meterZones.setToggleState (spec.meterZones, juce::dontSendNotification);
+        meterYellow.setValue (spec.meterYellowDb, juce::dontSendNotification);
+        meterRed.setValue (spec.meterRedDb, juce::dontSendNotification);
+        for (auto* c : std::initializer_list<juce::Component*> { &meterYellow, &meterRed, &meterYellowLabel, &meterRedLabel })
+            c->setAlpha (spec.meterZones ? 1.0f : 0.55f);
+        tracksFromAccent.setToggleState (spec.tracksFromAccent, juce::dontSendNotification);
         const auto palette = themes::adjustedPalette (spec);
         for (int i = 0; i < themes::dotCount; ++i)
         {
@@ -1106,6 +1236,7 @@ private:
         for (auto* c : std::initializer_list<juce::Component*> { &fitBox, &opacitySlider, &dimSlider })
             c->setEnabled (! spec.image.empty());
         menuStyleBox.setSelectedId (spec.menuStyle == themes::MenuStyle::flClassic ? 2 : 1, juce::dontSendNotification);
+        lookBox.setSelectedId (spec.soft ? 2 : 1, juce::dontSendNotification);
         gridSlider.setValue (std::round (spec.gridIntensity * 100.0f), juce::dontSendNotification);
     }
 
@@ -1124,8 +1255,10 @@ private:
                 const auto sound = s.startupSound;
                 const auto menuStyle = s.menuStyle;
                 const auto grid = s.gridIntensity; // (presets leave the menus and the grid alone, round 190je)
+                const auto soft = s.soft;          // (and the Soft look, round 190qw)
                 s = chosen.spec;
                 s.menuStyle = menuStyle;
+                s.soft = soft;
                 s.gridIntensity = grid;
                 s.image = image;
                 s.fit = fit;
@@ -1255,7 +1388,7 @@ private:
     PresetGrid presetGrid;
     std::size_t shownPresets = 0;
     juce::TextButton importButton { tr ("Import...") }, exportButton { tr ("Export...") }, savePreset { tr ("Save preset...") },
-        resetButton { tr ("Default") }, imageButton { tr ("Choose image...") }, removeImage { tr ("Remove") };
+        resetButton { tr ("Default theme") } /* (round 190qw, 190qx §2.1: two "Default" buttons on one page) */, imageButton { tr ("Choose image...") }, removeImage { tr ("Remove") };
     juce::Label presetNote, adjustNote, contrastNote, imageName, fitLabel, opacityLabel, dimLabel, imageListLabel, imageNote, soundName, soundNote, abNote;
     std::array<juce::Slider, knobCount> knobs;
     std::array<juce::Label, knobCount> knobLabels;
@@ -1278,11 +1411,15 @@ private:
     juce::ComboBox imageList;
     juce::Array<juce::File> backgroundFiles;
     juce::TextButton openBackgrounds { tr ("Open folder") }, soundButton { tr ("Choose sound...") }, soundPlay { tr ("Play") },
-        soundDefault { tr ("Default") };
+        soundDefault { tr ("Default sound") }; // (round 190qw, 190qx §2.1)
     SectionTitle soundTitle { tr ("Startup sound") }, lookTitle { tr ("Menus and grid") }, optionsTitle { tr ("Options") };
     juce::ToggleButton clipsNoteColours;
-    juce::Label menuStyleLabel, gridLabel, lookNote;
-    juce::ComboBox menuStyleBox;
+    juce::ToggleButton meterZones; // (round 190qh)
+    juce::Label meterYellowLabel, meterRedLabel;
+    juce::Slider meterYellow, meterRed;
+    juce::ToggleButton tracksFromAccent; // (issue #238, round 190qj)
+    juce::Label lookLabel, menuStyleLabel, gridLabel, lookNote;
+    juce::ComboBox lookBox, menuStyleBox; // (lookBox: round 190qw)
     juce::Slider gridSlider { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     ColourWell accentWell { tr ("Accent color") }, backgroundWell { tr ("Background") }, workspaceWell { tr ("Workspace") };
     ColourWell* selected = nullptr;

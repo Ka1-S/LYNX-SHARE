@@ -1,9 +1,9 @@
 ---
-source: 6d9e90a4d1
+source: 48e61579fd
 ---
 ![Le Mixer](/assets/img/mixer.webp)
 
-Chaque canal passe par un insert du Mixer. Chaque insert a un fader, un pan, un bouton Muet et un solo, un vumètre de crête, dix emplacements d'effets avec chacun un taux dry/wet, et un EQ intégré. Tous les inserts finissent dans le Master, sauf si vous les routez ailleurs. Appuyez sur `F9` pour afficher ou masquer le Mixer.
+Chaque canal passe par un insert du Mixer (une piste du Mixer, aussi appelée insert). Les pistes de la Playlist ne sont pas des pistes du Mixer : elles ne contiennent que des clips, et un clip joue à travers les inserts de ses canaux où qu'il se trouve, donc la piste 1 de la Playlist n'est pas l'insert 1. Chaque insert a un fader, un pan, un bouton Muet et un solo, un vumètre de crête, jusqu'à 25 emplacements d'effets avec chacun un taux dry/wet, et un EQ intégré. Tous les inserts finissent dans le Master, sauf si vous les routez ailleurs. Appuyez sur `F9` pour afficher ou masquer le Mixer.
 
 Un projet peut avoir jusqu'à 500 inserts. Le Mixer a une bande d'ajout pour en créer un nouveau. La liste dans la barre de titre du Mixer choisit l'une des huit dispositions de bandes, de `Compacte` à `Très grand`.
 
@@ -21,7 +21,9 @@ Dans le Channel Rack, faites glisser la case de routage du canal (ou utilisez la
 
 `Ctrl+L` dans le Channel Rack agit sur plusieurs canaux sélectionnés à la fois. Chacun va sur son propre insert libre.
 
-Quand le Mixer a le focus, `Ctrl+L` lie les canaux sélectionnés à l'insert sélectionné, et `Ctrl+Shift+L` les lie à des inserts consécutifs à partir de celui-ci.
+Quand le Mixer a le focus, `Ctrl+L` (`Router les canaux sélectionnés vers cette piste`) envoie les canaux sélectionnés vers l'insert sélectionné, et `Ctrl+Shift+L` (`Router les canaux sélectionnés à partir de cette piste`) les envoie vers des inserts consécutifs à partir de celui-ci.
+
+Pour associer les pistes de la Playlist aux inserts, `Lier les pistes de la Playlist aux pistes de mixage` dans le menu de la Playlist lie la piste 1 à l'insert 1, la piste 2 à l'insert 2 et ainsi de suite, pour le projet actuel. Pointer l'en-tête d'une piste de la Playlist indique où ses clips sont entendus (`Indications de routage (LYNX)` dans Réglages › Extras LYNX).
 
 ## Sélectionner et déplacer des inserts
 
@@ -43,11 +45,11 @@ Un insert muet garde son vumètre actif. Dans les nouveaux projets et dans les p
 
 ## Effets
 
-Le panneau d'effets montre les dix emplacements de l'insert sélectionné.
+Le panneau d'effets montre les emplacements de l'insert sélectionné, dix lignes à la fois ; la liste défile quand l'insert en a plus. L'onglet `+` sous la liste ajoute un emplacement, un par clic, jusqu'à 25.
 
 - Faites glisser un emplacement, ou utilisez la molette dessus, pour le monter ou le descendre.
 - Faites un clic droit sur un emplacement pour ses options (remplacer, déplacer, supprimer).
-- Tant que le menu d'un emplacement est ouvert, `Del` supprime le plugin de cet emplacement.
+- `Supprimer...` dans le menu d'un emplacement, ou `Del` tant que le menu est ouvert, demande confirmation avant de supprimer le plugin, comme dans FL Studio. Avec `Mémoriser mon choix` coché, il ne demande plus, et `Gérer les messages` dans les réglages généraux fait revenir la question.
 - `Grouper dans un rack d'effets audio` dans le menu de l'emplacement place l'effet dans un nouveau rack, et `Tout grouper dans un rack d'effets audio` le fait pour toute la chaîne. `Dégrouper` remet dans les emplacements les effets d'un rack à une seule chaîne.
 - L'interrupteur dans l'en-tête du panneau active ou désactive tous les effets de l'insert.
 - Vous pouvez faire glisser un effet depuis la Base de plugins du [Browser](/wiki/browser/) sur un insert ou un emplacement d'effet.
@@ -90,7 +92,7 @@ Les groupes du Mixer se replient avec leur chevron (ou `Alt`+clic pour tous les 
 
 Chaque insert a un bouton d'armement d'enregistrement. Avec un insert armé, Rec et Play enregistrent son entrée audio dans un clip de Playlist. `Shift+R` arme l'insert sélectionné et lance l'enregistrement en une seule étape. Voir [Enregistrement](/wiki/recording/).
 
-Quand vous choisissez une entrée externe pour un insert qui enregistre aussi d'autres audios, LYNX SHARE demande s'il faut le passer sur `Entrée externe seule`, pour que la prise ne contienne que l'entrée. `Mixer › Enregistrement sur disque › Compensation de latence`, dans le menu de l'insert, est activé par défaut. Désactivé, les prises enregistrées sont placées sans aucune compensation de latence.
+Quand vous choisissez une entrée externe pour un insert qui enregistre aussi d'autres audios, LYNX SHARE demande s'il faut le passer sur `Entrée externe seule`, pour que la prise ne contienne que l'entrée. `Mixer › Enregistrement sur disque › Aligner les enregistrements sur la latence audio`, dans le menu de l'insert, est activé par défaut. Désactivé, les prises enregistrées sont placées sans aucune compensation de latence.
 
 ## Touches
 
@@ -112,10 +114,12 @@ Quand vous choisissez une entrée externe pour un insert qui enregistre aussi d'
 ## Bon à savoir
 
 - `Mesure de sonie à côté du Master (LYNX)`, dans `Options › Mixer`, affiche la sonie à court terme et intégrée (LUFS) et le true peak de la sortie du Master, avec un bouton `Réinitialiser`.
+- `Compenser aussi les automations de fader et de routage (LYNX)`, dans `Compensation de latence des plugins` du menu de l'insert, est activé dans les nouveaux projets. C'est un réglage du projet entier. Avec des plugins qui ajoutent de la latence, il joue l'automation des faders, panoramiques, envois et faders VCA aussi tard que l'audio sur lequel elle agit. FL Studio ne retarde que l'automation des boutons des plugins, donc le même projet sonne un peu différemment là-bas. Les projets venus de FL Studio et les projets plus anciens l'ont désactivé, et `Comme FL` ne le change pas.
 - Un plugin instrument à plusieurs sorties peut jouer chaque sortie sur son propre insert. Voir [Plugins tiers](/wiki/plugins/).
 - `Ctrl+L` ne fait pas la même chose dans le Channel Rack et dans le Mixer. Dans le Channel Rack, il choisit des inserts libres. Dans le Mixer, il utilise l'insert sélectionné.
 - Les interrupteurs de routage apparaissent sur les autres bandes, pas sur celle qui est sélectionnée.
-- La limite est de 500 inserts par projet et de dix emplacements d'effets par insert.
+- La limite est de 500 inserts par projet et jusqu'à 25 emplacements d'effets par insert (10 par défaut dans FL Studio). Les fichiers `.flp` et `.flm` gardent les 10 emplacements de FL ; un export `.flp` liste les effets au-delà du 10e comme abandonnés.
+- `Nombre de slots d'effet des nouvelles pistes du mixeur`, dans `Options › Réglages généraux`, fixe le nombre d'emplacements (de 1 à 25, 10 par défaut) des inserts que vous ajoutez.
 - L'enregistrement d'Edison est conservé sous forme de fichier WAV dans le dossier du projet, et non dans le fichier du projet.
 - La table de mixage de session sous la grille de clips n'appartient qu'à la disposition par lancement de clips. Elle affiche les mêmes inserts que ce Mixer. Voir [Dispositions](/wiki/layouts/).
 

@@ -1,4 +1,5 @@
 #include "core/RenderAhead.h"
+#include "core/OverloadGuard.h"
 
 #include <algorithm>
 #include <cmath>
@@ -132,6 +133,8 @@ struct RenderAhead::Entry
     // round 190lr (DL-108): the blocks' sums of squares and their frames, kept only while the Session mixer's RMS bars show
     std::array<float, 2 * maxMixerTracks> power {};
     std::array<int, maxMixerTracks> powerFrames {};
+    // round 190qh (D2-MX3): the blocks' L·R, L², R² sums, kept only while the Mixer's correlation bars show
+    std::array<float, 3 * maxMixerTracks> correlation {};
 };
 
 struct RenderAhead::Partition
@@ -213,7 +216,7 @@ void RenderAhead::prepare (double rate, int maxBlockSize)
     flagPool.assign ((std::size_t) maxEntries * RackRenderer::SplitBlock::maxChunks * RackRenderer::Split::maxSlots, 0);
     scratchL.assign ((std::size_t) maxBlock, 0.0f);
     scratchR.assign ((std::size_t) maxBlock, 0.0f);
-    entryCount = 0;
+    entryCount.store (0, std::memory_order_relaxed);
     readIndex.store (0);
     writeIndex.store (0);
 }
@@ -634,11 +637,12 @@ bool RenderAhead::engage (const RackState& state, const Block& b) noexcept
     if (! computePartition (state, b, *next))
         return false;
     stride = b.model->deviceBlock;
-    entryCount = std::min (maxEntries, poolSamples / std::max (1, stride));
-    if (entryCount < 2 || stride > maxBlock)
+    const auto rings = std::min (maxEntries, poolSamples / std::max (1, stride));
+    entryCount.store (rings, std::memory_order_relaxed);
+    if (rings < 2 || stride > maxBlock)
         return false;
-    targetFill = std::clamp ((windowSamples + stride - 1) / stride, 1, entryCount - 1);
-    for (int e = 0; e < entryCount; ++e)
+    targetFill.store (std::clamp ((windowSamples + stride - 1) / stride, 1, rings - 1), std::memory_order_relaxed);
+    for (int e = 0; e < rings; ++e)
     {
         auto& block = entries[(std::size_t) e]->block;
         block.audio = audioPool.data() + (std::size_t) e * RackRenderer::Split::maxSlots * 2 * (std::size_t) stride;
@@ -688,7 +692,7 @@ bool RenderAhead::engage (const RackState& state, const Block& b) noexcept
     counters.aheadChannels.store (current->aheadChannelCount, std::memory_order_relaxed);
     counters.aheadTracks.store (current->aheadTrackCount, std::memory_order_relaxed);
     counters.boundary.store (current->liveSplit.slots, std::memory_order_relaxed);
-    counters.window.store (targetFill * stride, std::memory_order_relaxed);
+    counters.window.store (targetFill.load (std::memory_order_relaxed) * stride, std::memory_order_relaxed);
     return true;
 }
 
@@ -757,8 +761,8 @@ bool RenderAhead::producing() const noexcept
         || halted.load (std::memory_order_acquire))
         return false;
     const auto fill = writeIndex.load (std::memory_order_relaxed) - readIndex.load (std::memory_order_acquire);
-    const auto target = tweakHoldSamples.load (std::memory_order_relaxed) > 0 ? 1 : targetFill;
-    return fill < target && fill < entryCount - 1;
+    const auto target = tweakHoldSamples.load (std::memory_order_relaxed) > 0 ? 1 : targetFill.load (std::memory_order_relaxed);
+    return fill < target && fill < entryCount.load (std::memory_order_relaxed) - 1;
 }
 
 void RenderAhead::wakeThread() noexcept
@@ -800,7 +804,7 @@ void RenderAhead::threadLoop (std::function<void()> onStart)
         }
         const auto w = writeIndex.load (std::memory_order_relaxed);
         const auto fill = w - readIndex.load (std::memory_order_acquire);
-        auto& entry = *entries[(std::size_t) (w % entryCount)];
+        auto& entry = *entries[(std::size_t) (w % entryCount.load (std::memory_order_relaxed))];
         const auto sb = planSubBlock (model, nextPosition, nextDone, transportTps (ahead->currentBpm(), model.sampleRate));
         // (serial while the window is comfortable: no hand-off cost; the workers when it runs thin)
         // (macOS: the workers may sit in the device's Audio Workgroup, round 190gt; render-ahead is not deadline work and
@@ -811,8 +815,10 @@ void RenderAhead::threadLoop (std::function<void()> onStart)
        #else
         // (the workers when the window runs thin, or for good while one thread can't keep up — a serial block now and
         // then, with the window comfortable, measures that again)
-        const auto heavy = serialLoad >= serialLimit && ! (jobsSinceSerial >= 256 && fill >= targetFill / 2);
-        const auto useWorkers = pool != nullptr && (fill < std::max (1, targetFill / 3) || heavy);
+        const auto heavy = serialLoad >= serialLimit && ! (jobsSinceSerial >= 256 && fill >= targetFill.load (std::memory_order_relaxed) / 2);
+        // round 190px: while the UI starves ("Safe overloads"), the workers only when the ring is about to run dry
+        const auto starving = uiGuard != nullptr && uiClock != nullptr && uiGuard->uiStarving (uiClock());
+        const auto useWorkers = pool != nullptr && (starving ? fill < 2 : (fill < std::max (1, targetFill.load (std::memory_order_relaxed) / 3) || heavy));
        #endif
         const auto jobStart = ProcessTimes::now();
         const auto jobCpu = WorkerPool::threadCpuNs();
@@ -833,10 +839,23 @@ void RenderAhead::threadLoop (std::function<void()> onStart)
         nextPosition = sb.next;
         nextDone = nextDone + sb.samples >= model.deviceBlock ? 0 : nextDone + sb.samples;
         modelStop.store (sb.last, std::memory_order_release);
-        if (useWorkers && (fill + 1 >= targetFill || sb.last))
+        if (useWorkers && (fill + 1 >= targetFill.load (std::memory_order_relaxed) || sb.last))
             pool->park(); // (the window is full: the workers sleep instead of spinning)
         writeIndex.store (w + 1, std::memory_order_release);
         owner.store (0, std::memory_order_release);
+       #if ! defined(__APPLE__)
+        // round 190px (perf 7, fluidity): the UI starving while two or more blocks wait in the ring — the callbacks are
+        // served — the thread gives the screen as long as the block took (0.5 … 4 ms), so a window refilled after an
+        // overload no longer keeps both CPUs of a small PC busy (the samples rendered are the same; only when)
+        if (starving && fill + 1 >= 2 && ! sb.last)
+        {
+            const auto ms = std::clamp ((double) jobNs * 1.0e-6, 0.5, 4.0);
+            if (useWorkers)
+                pool->park();
+            OverloadGuard::sleepFor (ms);
+            uiGuard->notePaced (ms);
+        }
+       #endif
     }
 }
 
@@ -874,6 +893,8 @@ void RenderAhead::harvestMeters (Entry& entry) noexcept
         entry.power[(std::size_t) (i * 2)] = pl;
         entry.power[(std::size_t) (i * 2 + 1)] = pr;
         entry.powerFrames[(std::size_t) i] = frames;
+        m.takeCorrelationSums (t, entry.correlation[(std::size_t) (i * 3)], entry.correlation[(std::size_t) (i * 3 + 1)],
+                               entry.correlation[(std::size_t) (i * 3 + 2)]); // (zeros while nobody wants them)
     }
 }
 
@@ -883,6 +904,8 @@ void RenderAhead::replayMeters (const Entry& entry, MeterBank* meters) noexcept
         return;
     const auto power = meters->powerWanted.load (std::memory_order_relaxed);
     aheadMeters->powerWanted.store (power, std::memory_order_relaxed); // (round 190lr: the part rendered ahead sums them too)
+    const auto correlation = meters->correlationWanted.load (std::memory_order_relaxed);
+    aheadMeters->correlationWanted.store (correlation, std::memory_order_relaxed); // (round 190qh: and these)
     for (int i = 0; i < current->aheadTrackCount; ++i)
     {
         const auto l = entry.peaks[(std::size_t) (i * 2)], r = entry.peaks[(std::size_t) (i * 2 + 1)];
@@ -891,6 +914,9 @@ void RenderAhead::replayMeters (const Entry& entry, MeterBank* meters) noexcept
         if (power && entry.powerFrames[(std::size_t) i] > 0)
             meters->accumulatePower (current->aheadTrackList[(std::size_t) i], entry.power[(std::size_t) (i * 2)], entry.power[(std::size_t) (i * 2 + 1)],
                                      entry.powerFrames[(std::size_t) i]);
+        if (correlation)
+            meters->accumulateCorrelation (current->aheadTrackList[(std::size_t) i], entry.correlation[(std::size_t) (i * 3)],
+                                           entry.correlation[(std::size_t) (i * 3 + 1)], entry.correlation[(std::size_t) (i * 3 + 2)]);
     }
 }
 
@@ -1301,7 +1327,7 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
         const auto w = writeIndex.load (std::memory_order_acquire);
         if (r != w)
         {
-            auto& front = *entries[(std::size_t) (r % entryCount)];
+            auto& front = *entries[(std::size_t) (r % entryCount.load (std::memory_order_relaxed))];
             if (front.playing == b.playing && front.start == b.startTick && front.samples == b.samples)
             {
                 entry = &front;
@@ -1369,7 +1395,7 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
             aheadState = s;
             aheadAck.store (s, std::memory_order_release);
         }
-        auto& slot = *entries[(std::size_t) (writeIndex.load (std::memory_order_relaxed) % entryCount)];
+        auto& slot = *entries[(std::size_t) (writeIndex.load (std::memory_order_relaxed) % entryCount.load (std::memory_order_relaxed))];
         jobBlock = b; // (the transport options as they are now: a user's jump chases in both parts)
         renderJob (slot, *aheadState, b.startTick, b.samples, b.playing, pool != nullptr);
         entry = &slot;
@@ -1441,7 +1467,7 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
         running.store (true, std::memory_order_release);
     // the thread refills the ring from half the window: at small buffers one wake-up every few blocks, not one per block
     const auto fill = writeIndex.load (std::memory_order_relaxed) - readIndex.load (std::memory_order_relaxed);
-    const auto target = tweakHoldSamples.load (std::memory_order_relaxed) > 0 ? 1 : targetFill;
+    const auto target = tweakHoldSamples.load (std::memory_order_relaxed) > 0 ? 1 : targetFill.load (std::memory_order_relaxed);
     if (claimed || fill <= target / 2)
         wakeThread();
 }

@@ -1,5 +1,8 @@
 #include "ui/Workspace.h"
+#include "engine/SafeWrite.h"
+#include "ui/HowTo.h" // round 190qx
 #include "ui/Motion.h"
+#include "ui/TextCache.h"
 #include "ui/ThemeSettings.h"
 
 #include "engine/PluginHost.h"
@@ -190,6 +193,12 @@ public:
         if (! owner.isBrowserDockedPanel (panel))
             menu.addItem (tr ("Maximized"), ! detached, owner.isMaximised (panel), [this] { owner.toggleMaximised (panel); });
         menu.addItem (tr ("Close"), [this] { owner.hide (panel); });
+        // round 190qx (the owner's "make the options easy"): a short guide to this window and its Learn tutorial
+        {
+            const howto::Window guides[] = { howto::Window::playlist, howto::Window::channelRack, howto::Window::pianoRoll, howto::Window::mixer,
+                                             howto::Window::browser };
+            howto::addMenuItem (menu, owner.howToFor ? owner.howToFor (panel) : guides[juce::jlimit (0, workspace::panelCount - 1, (int) panel)], this);
+        }
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&menuButton));
     }
 
@@ -804,6 +813,33 @@ struct Workspace::EditorWatch final : juce::ComponentListener
     Workspace& owner;
 };
 
+// Issue #327 (round 190sj, Windows): a docked panel is a native child window of the main window there (issue #116), and a
+// click can give it the system's keyboard focus. Its keys then reached only the global actions (the secondary windows'
+// path, nativechild::forwardUnusedKeys): the Piano roll's Shift / Ctrl+arrows, tools and the other panel keys did nothing,
+// and Ctrl+T in the Playlist switched the typing keyboard instead of FL's marker. They take the main window's own key
+// handling now, as a detached panel's window does. (Its key-down stays taken on Windows, as the forwarder's was: JUCE
+// would otherwise post it on to the main window, which would press it a second time.)
+struct Workspace::PanelKeyRouter final : juce::KeyListener
+{
+    explicit PanelKeyRouter (Workspace& w) : owner (w) {}
+    Workspace& owner;
+
+    bool keyPressed (const juce::KeyPress& key, juce::Component*) override
+    {
+        return owner.onKeyInDetachedWindow != nullptr && owner.onKeyInDetachedWindow (key);
+    }
+
+    bool keyStateChanged (bool isKeyDown, juce::Component* origin) override
+    {
+       #if JUCE_WINDOWS
+        return isKeyDown && origin != nullptr && nativechild::isAttached (*origin);
+       #else
+        juce::ignoreUnused (isKeyDown, origin);
+        return false;
+       #endif
+    }
+};
+
 Workspace::Workspace()
 {
     for (int i = 0; i < workspace::panelCount; ++i)
@@ -812,6 +848,7 @@ Workspace::Workspace()
         addChildComponent (*frames[(std::size_t) i]);
     }
 
+    panelKeyRouter = std::make_unique<PanelKeyRouter> (*this);
     setWantsKeyboardFocus (false);
     setMouseClickGrabsKeyboardFocus (false);
     if (nativechild::dockingEnabled())
@@ -825,7 +862,10 @@ Workspace::~Workspace()
     peerWatch.reset();
     // the native child frames go before the main window's native window does
     for (auto& f : frames)
+    {
         nativechild::detach (*f);
+        f->removeKeyListener (panelKeyRouter.get());
+    }
     for (auto& f : dockedFrames)
         if (f != nullptr)
             nativechild::detach (*f);
@@ -1580,6 +1620,7 @@ void Workspace::applyLayout (bool fadePanels)
                 if (nativeFader != nullptr)
                     nativeFader->stop (frame);
                 nativechild::detach (frame);
+                frame.removeKeyListener (panelKeyRouter.get());
                 removeChildComponent (&frame);
                 frame.setVisible (true);
                 frame.setSize (state.bounds.w, state.bounds.h);
@@ -1606,7 +1647,7 @@ void Workspace::applyLayout (bool fadePanels)
             {
                 removeChildComponent (&frame);
                 if (nativechild::attach (frame, *this))
-                    nativechild::forwardUnusedKeys (frame);
+                    frame.addKeyListener (panelKeyRouter.get()); // (issue #327: not nativechild::forwardUnusedKeys, the global keys only)
                 else
                     addChildComponent (frame); // (no native window yet: PeerWatch tries again when it comes)
             }
@@ -1615,6 +1656,7 @@ void Workspace::applyLayout (bool fadePanels)
                 if (nativeFader != nullptr)
                     nativeFader->stop (frame);
                 nativechild::detach (frame);
+                frame.removeKeyListener (panelKeyRouter.get());
                 addChildComponent (frame);
             }
 
@@ -1760,17 +1802,43 @@ void Workspace::paint (juce::Graphics& g)
     using namespace theme;
     themeui::paintWorkspaceBackdrop (g, getLocalBounds()); // the theme's colour and image (Options › Theme, round 162d)
 
-    // an empty desktop says how to bring the panels back
+    // an empty desktop says how to bring the panels back (issue #305, round 190ri: also beside a docked Browser alone, in the
+    // room it leaves)
     bool any = false;
     for (int i = 0; i < workspace::panelCount; ++i)
-        any = any || (layout[(Panel) i].visible && ! layout[(Panel) i].detached);
+        if ((Panel) i != Panel::browser)
+            any = any || (layout[(Panel) i].visible && ! layout[(Panel) i].detached);
+    auto room = getLocalBounds();
+    if (const auto& browserPanel = layout[Panel::browser]; browserPanel.visible && ! browserPanel.detached)
+    {
+        if (browserPanel.maximised)
+            any = true;
+        else
+        {
+            const auto b = juce::Rectangle<int> (browserPanel.bounds.x, browserPanel.bounds.y, browserPanel.bounds.w, browserPanel.bounds.h);
+            room = b.getCentreX() < room.getCentreX() ? room.withLeft (juce::jmax (room.getX(), b.getRight()))
+                                                       : room.withRight (juce::jmin (room.getRight(), b.getX()));
+        }
+    }
 
     if (! any)
     {
-        g.setColour (colour::textDisabled);
-        g.setFont (font (type::body));
-        g.drawFittedText (tr ("F5 Playlist   F6 Channel Rack   F7 Piano Roll   F9 Mixer   Alt+F8 Browser"), getLocalBounds().reduced (20),
-                          juce::Justification::centred, 2);
+        // issue #305 (round 190ri, yannikthegenius): the only useful thing on an empty desktop was a small line in the disabled
+        // text colour, lost on the dark backdrop and on any workspace image. Now LYNX's empty-state card (Onboarding.cpp's
+        // EmptyHintCard: bg2, the strong border, 8 px corners) with the line at the title size in the primary text colour
+        const auto text = tr ("F5 Playlist   F6 Channel Rack   F7 Piano Roll   F9 Mixer   Alt+F8 Browser");
+        const auto area = room.reduced (20);
+        const juce::Font lineFont (font (type::title));
+        const auto textWidth = textcache::stringWidth (lineFont, text);
+        const auto width = juce::jmin ((float) area.getWidth(), textWidth + 48.0f);
+        const auto card = area.toFloat().withSizeKeepingCentre (width, lineFont.getHeight() + 30.0f);
+        g.setColour (colour::bg2.withAlpha (0.96f));
+        g.fillRoundedRectangle (card, 8.0f);
+        g.setColour (colour::borderStrong);
+        g.drawRoundedRectangle (card.reduced (0.5f), 8.0f, 1.0f);
+        g.setFont (lineFont);
+        g.setColour (colour::textPrimary);
+        g.drawFittedText (text, card.toNearestInt().reduced (16, 0), juce::Justification::centred, 1, 0.6f);
     }
 }
 
@@ -1830,7 +1898,7 @@ bool Workspace::saveLayoutAs (const juce::String& name)
 {
     const auto folder = layoutsFolder();
     folder.createDirectory();
-    return folder.getChildFile (juce::File::createLegalFileName (name) + ".txt").replaceWithText (getLayoutText());
+    return safewrite::replaceWithText (folder.getChildFile (juce::File::createLegalFileName (name) + ".txt"), getLayoutText());
 }
 
 bool Workspace::loadLayout (const juce::File& file)
@@ -1849,6 +1917,6 @@ void Workspace::setPersistent (bool shouldPersist)
 void Workspace::saveState()
 {
     if (persistent && layoutReady)
-        stateFile().replaceWithText (getLayoutText());
+        safewrite::replaceWithText (stateFile(), getLayoutText());
 }
 } // namespace lynx

@@ -1,5 +1,5 @@
 ---
-source: 933ca35b0b
+source: d0d9cb802d
 ---
 ![外掛管理器的下半部，附有每個外掛檔案都在獨立處理程序中檢查的說明](/assets/img/wiki/plugin-manager-scan.webp)
 
@@ -50,7 +50,7 @@ JSFX 腳本是 REAPER 的效果器和樂器格式，可在所有系統上執行�
 
 ## 停靠與分離的外掛視窗
 
-外掛的編輯器和其他面板一樣，在主視窗內開啟。外掛視窗選單中的 `已分離` 會讓該外掛有自己的視窗，同一選單中的 `固定在最前` 則讓分離的視窗保持在 LYNX SHARE 其他視窗之上。
+外掛的編輯器和其他面板一樣，在主視窗內開啟。外掛視窗選單中的 `已分離` 會讓該外掛有自己的視窗，同一選單中的 `總在最前` 則讓分離的視窗保持在 LYNX SHARE 其他視窗之上。
 
 `選項 › 一般設定...` 中的 `分離所有新外掛` 會讓你新增的每個外掛都以分離方式開啟。`工具 › 將所有外掛編輯器切換為` 可為專案的所有外掛設定 `已停靠` 或 `已分離`。
 
@@ -111,7 +111,7 @@ LYNX SHARE 自己的效果器與樂器，例如 Facet EQ、Apex Limiter、LYNX T
 
 - 所有外掛都在一個 CLAP 檔案 `LYNX Plugins.clap` 裡。其中一小部分也提供 VST3 版本，在 Linux 上還提供 LV2 版本。
 - 套件中的樂器：LYNX FM10、LYNX Model、LYNX Fourfold、LYNX Wavecoil 和 LYNX Duoloom。
-- 在 Windows 上，請選 `LYNX-Plugins-<version>-win-x64.7z`（約 20 MB）。`.zip`（約 195 MB）裡的檔案完全相同。
+- 在 Windows 上，請選 `LYNX-Plugins-<version>-win-x64.7z`（約 20 MB）。`.zip`（約 190 MB）裡的檔案完全相同。
 - 執行壓縮檔裡的安裝腳本（Windows 用 `install.cmd`，macOS 和 Linux 用 `install.sh`），然後在你的 DAW 裡重新掃描外掛。
 - 外掛開啟的編輯器和 LYNX SHARE 裡的一樣，它的狀態可以在 LYNX SHARE 中當作專案開啟。
 

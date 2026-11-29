@@ -1,5 +1,5 @@
 ---
-source: 69754c6d42
+source: ccab7a3c45
 ---
 ![A página General da janela Configurações, com as abas de página ao longo do topo](/assets/img/wiki/settings-general.webp)
 
@@ -10,6 +10,7 @@ A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, 
 1. Abra o menu `Opções` e escolha uma página, por exemplo `Configurações gerais...`.
 2. Clique em outra aba ao longo do topo para ir a outra página.
 3. Mude a configuração. Ela vale na hora, exceto o idioma e a fonte da interface, que valem quando o LYNX SHARE reinicia.
+4. Para recomeçar uma página, clique em `Redefinir esta página` na parte de baixo da janela e confirme. `Desfazer` traz de volta por alguns segundos. O que torna a configuração sua permanece: o idioma e o estilo de layout, os dispositivos de áudio e MIDI, as ligações de controladores e os seus presets de tema salvos. As páginas Projeto, Info e Arquivos não têm redefinição.
 
 `F10` abre a página MIDI e `F11` a página Info.
 
@@ -51,7 +52,7 @@ A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, 
 | `Modelo padrão`, `Projeto ao iniciar` | O template que abre com `Arquivo › Novo`, e o que abre na inicialização: `Projeto vazio`, `Modelo padrão` ou `Último projeto usado`. `Arquivo › Salvar como modelo...` adiciona os seus |
 | `Clipes de sessão de sets do Live` | Para onde vão os clipes de sessão de um set do Live importado: a grade de clipes, ou a Playlist depois do arranjo |
 | `Idioma`, `Fonte da interface` | Valem na próxima inicialização |
-| `Tamanho da interface`, `Densidade dos menus` | Escala da interface inteira, e menus compactos ou confortáveis |
+| `Tamanho da interface`, `Espaçamento dos menus` | Escala da interface inteira, e menus compactos ou confortáveis |
 | `Formas de onda` | Limpas (a cor do clipe) ou em cores espectrais, opcionalmente com os canais estéreo separados |
 | `Nomes das notas`, `Teclas pretas` | Nomes em inglês, germânicos ou em solfejo, com sustenidos ou bemóis |
 | `Estilo dos plugins` | O visual das janelas de plugins embutidos: automático, ou um só estilo para todos os plugins |
@@ -78,10 +79,10 @@ A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, 
 
 | Opção | O que faz |
 |---|---|
-| Caixa de tema | Escolhe um preset. `Importar...` e `Exportar...` leem e gravam arquivos `.lynxtheme`, `Salvar preset...` guarda o tema atual, `Padrão` o restaura |
+| Caixa de tema | Escolhe um preset. `Importar...` e `Exportar...` leem e gravam arquivos `.lynxtheme`, `Salvar preset...` guarda o tema atual, `Tema padrão` coloca o tema padrão de volta |
 | `Cor de destaque`, `Fundo`, `Área de trabalho` | As três cores de um tema. A cor da área de trabalho pode seguir o fundo automaticamente |
-| Imagem da área de trabalho | Um PNG, JPEG ou GIF atrás das janelas, com `Ajuste da imagem`, `Opacidade da imagem` e `Escurecer` |
-| Som de abertura | Um som seu de 30 segundos ou menos, ou o próprio do LYNX SHARE |
+| Imagem da área de trabalho | Um PNG, JPEG ou GIF atrás das janelas, com `Ajuste da imagem`, `Opacidade da imagem` e `Escurecer a imagem` |
+| Som de abertura | Um som seu de 30 segundos ou menos, ou o próprio do LYNX SHARE (`Som padrão`) |
 
 ## Arquivos
 
@@ -95,7 +96,7 @@ A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, 
 
 ## LYNX extras
 
-`Opções › Extras do LYNX...`. As adições próprias do LYNX SHARE num só lugar. Todas vêm desligadas por padrão. Cada chave é a mesma configuração do menu ou da página que a linha dela cita.
+`Opções › Extras do LYNX...`. As adições próprias do LYNX SHARE num só lugar. Algumas que só mudam o visual vêm ligadas por padrão, assim como algumas pequenas adições: arquivos MIDI soltos na Playlist viram clipes de pattern, a alça de ganho do clipe fica à vista, novos projetos do layout Clip-launch ganham uma faixa de mixer para cada faixa, a lista Recentes e uma linha por plugin nas listas de plugins, e a prévia de MIDI e a conclusão com Tab no Browser. Duas das que vêm ligadas mudam o som: clipes de pattern esticados repetem o pattern e, no layout Simple, um loop solto recebe o andamento e o tom encontrados no áudio. As demais vêm desligadas. **Igual ao FL** desliga todos os extras, exceto dois que o FL Studio também tem: Esc fechando a janela em foco e a página inicial, **Recomendado** devolve cada um ao seu padrão. Cada chave é a mesma configuração do menu ou da página que a linha dela cita, e a linha de cada uma que vem ligada diz isso.
 
 | Configuração | O que faz |
 |---|---|

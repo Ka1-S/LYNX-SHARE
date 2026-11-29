@@ -1,5 +1,5 @@
 ---
-source: 69754c6d42
+source: ccab7a3c45
 ---
 ![Die Seite Allgemein des Einstellungsfensters, mit den Seitenreitern oben](/assets/img/wiki/settings-general.webp)
 
@@ -10,6 +10,7 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 1. Öffne das Menü `Optionen` und wähle eine Seite, zum Beispiel `Allgemeine Einstellungen...`.
 2. Klicke oben auf einen anderen Reiter, um zu einer anderen Seite zu wechseln.
 3. Ändere die Einstellung. Sie gilt sofort, außer Sprache und Oberflächenschrift, die erst nach einem Neustart von LYNX SHARE gelten.
+4. Um eine Seite neu zu beginnen, klicke unten im Fenster auf `Diese Seite zurücksetzen` und bestätige. `Rückgängig` nimmt es einige Sekunden lang zurück. Was das Setup zu deinem macht, bleibt: die Sprache und der Layout-Stil, die Audio- und MIDI-Geräte, die Controller-Verknüpfungen und deine gespeicherten Theme-Presets. Die Seiten Projekt, Info und Dateien haben kein Zurücksetzen.
 
 `F10` öffnet die MIDI-Seite und `F11` die Info-Seite.
 
@@ -51,7 +52,7 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 | `Standardvorlage`, `Projekt beim Start` | Die Vorlage, die mit `Datei › Neu` öffnet, und was beim Start öffnet: `Leeres Projekt`, `Standardvorlage` oder `Zuletzt verwendetes Projekt`. Mit `Datei › Als Vorlage speichern...` fügst du eigene hinzu |
 | `Session-Clips aus Live-Sets` | Wohin die Session-Clips eines importierten Live-Sets gehen: ins Clip-Raster oder in die Playlist nach dem Arrangement |
 | `Sprache`, `Oberflächen-Schriftart` | Gelten ab dem nächsten Start |
-| `Oberflächengröße`, `Menüdichte` | Maßstab der ganzen Oberfläche sowie kompakte oder großzügige Menüs |
+| `Oberflächengröße`, `Menüabstand` | Maßstab der ganzen Oberfläche sowie kompakte oder großzügige Menüs |
 | `Wellenformen` | Schlicht (die Clipfarbe) oder Spektralfarben, wahlweise mit getrennten Stereokanälen |
 | `Notennamen`, `Schwarze Tasten` | Englische, germanische oder Solmisationsnamen, mit Kreuzen oder Bs |
 | `Plugin-Stil` | Das Aussehen der eingebauten Plugin-Fenster: automatisch oder ein Stil für alle Plugins |
@@ -78,10 +79,10 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 
 | Einstellung | Was sie tut |
 |---|---|
-| Theme-Feld | Wählt ein Preset. `Importieren...` und `Exportieren...` lesen und schreiben `.lynxtheme`-Dateien, `Preset speichern...` behält das aktuelle Theme, `Standard` setzt es zurück |
+| Theme-Feld | Wählt ein Preset. `Importieren...` und `Exportieren...` lesen und schreiben `.lynxtheme`-Dateien, `Preset speichern...` behält das aktuelle Theme, `Standard-Theme` setzt das Standard-Theme wieder ein |
 | `Akzentfarbe`, `Hintergrund`, `Arbeitsbereich` | Die drei Farben eines Themes. Die Arbeitsbereichsfarbe kann automatisch dem Hintergrund folgen |
-| Arbeitsbereichsbild | Ein PNG, JPEG oder GIF hinter den Fenstern, mit `Bildanpassung`, `Bilddeckkraft` und `Abdunkeln` |
-| Startklang | Dein eigener Klang von 30 Sekunden oder weniger, oder der von LYNX SHARE |
+| Arbeitsbereichsbild | Ein PNG, JPEG oder GIF hinter den Fenstern, mit `Bildanpassung`, `Bilddeckkraft` und `Bild abdunkeln` |
+| Startklang | Dein eigener Klang von 30 Sekunden oder weniger, oder der von LYNX SHARE (`Standardklang`) |
 
 ## Dateien
 
@@ -95,7 +96,7 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 
 ## LYNX extras
 
-`Optionen › LYNX-Extras...`. Die eigenen Zusätze von LYNX SHARE an einem Ort. Alle sind standardmäßig aus. Jeder Schalter ist dieselbe Einstellung wie im Menü oder auf der Seite, die seine Zeile nennt.
+`Optionen › LYNX-Extras...`. Die eigenen Zusätze von LYNX SHARE an einem Ort. Einige, die nur das Aussehen ändern, sind standardmäßig an, ebenso ein paar kleine Ergänzungen: auf die Playlist gezogene MIDI-Dateien werden zu Pattern-Clips, der Gain-Griff eines Clips bleibt im Blick, neue Projekte im Clip-launch-Layout bekommen für jede Spur eine Mixerspur, die Liste „Zuletzt verwendet“ und eine Zeile pro Plugin in den Plugin-Listen sowie die MIDI-Vorschau und die Tab-Vervollständigung im Browser. Zwei der eingeschalteten ändern den Klang: Gedehnte Pattern-Clips wiederholen ihr Pattern, und im Simple-Layout übernimmt ein abgelegter Loop Tempo und Tonart aus seinem Audio. Die übrigen sind aus. **Wie FL** schaltet alle Extras aus bis auf zwei, die auch FL Studio hat: Esc schließt das fokussierte Fenster, und der Startbildschirm. **Empfohlen** setzt jedes auf seinen Standard zurück. Jeder Schalter ist dieselbe Einstellung wie im Menü oder auf der Seite, die seine Zeile nennt, und die Zeile jedes standardmäßig eingeschalteten sagt es.
 
 | Einstellung | Was sie macht |
 |---|---|

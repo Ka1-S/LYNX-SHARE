@@ -1,5 +1,5 @@
 ---
-source: f6f0977999
+source: ee6ca2a4d9
 ---
 LYNX SHARE bildiğiniz iş akışını korur: Channel Rack, pattern'ler, Playlist ve Mixer, aynı tuşlarla. `.flp` projelerini doğrudan açar ve geri yazabilir.
 
@@ -14,7 +14,7 @@ LYNX SHARE bağımsız bir programdır. Image-Line ile bağlantısı yoktur, Ima
 FL Studio'dan farklı olanlar:
 
 - FL Studio'nun kendi plugin'leri LYNX SHARE'in yeniden oluşturduğu motorlarda çalar ve her birinin bir kalite seviyesi vardır (aşağıda). Bir `.flp` açmak için FL Studio'nun kendisi gerekmez.
-- LYNX SHARE'in kendi eklentileri, `Seçenekler › LYNX ekstraları...` içinde açana kadar kapalıdır.
+- LYNX SHARE'in tuşların, tıklamaların veya dosyaların ne yaptığını değiştiren kendi eklentileri, `Seçenekler › LYNX ekstraları...` içinde açana kadar kapalıdır; yalnızca görünümü değiştirenler açıktır ve sayfadaki **FL ile aynı** düğmesi hepsini kapatır.
 - Aynı proje üzerinde iki yerleşim daha çalışır: Klip başlatma (sahneli bir klip ızgarası) ve Basit (izler, loop'lar ve hızlı kayıt olan tek bir pencere).
 - Bir [çevrimiçi oturum](/learn/online-session/) en fazla 4 kişiyi tek bir projede canlı olarak buluşturur.
 
@@ -35,9 +35,9 @@ FL Studio'dan farklı olanlar:
 | Browser | `Alt+F8` |
 | Pattern / Song modu | `L` |
 | Geri al | `Ctrl+Z` geri alır, geri aldıktan sonra basılırsa yineler. `Ctrl+Alt+Z` geriye doğru geri alır |
-| Yeni sürüm kaydet | `Ctrl+Alt+S` |
+| Yeni sürüm kaydet | `Ctrl+N` (FL Studio'daki gibi) veya `Ctrl+Alt+S` |
 | Dışa aktar | `Ctrl+R`, MP3 için `Ctrl+Shift+R`, MIDI için `Ctrl+Shift+M` |
-| Mixer insert'leri, send'ler ve sidechain | Aynıdır; insert başına 10 efekt yuvası vardır |
+| Mixer insert'leri, send'ler ve sidechain | Aynıdır; insert başına en fazla 25 efekt yuvası vardır (varsayılan 10) |
 | Fruity Wrapper | Üçüncü taraf plugin'ler doğrudan barındırılır, bkz. [Üçüncü taraf plugin'ler](/wiki/plugins/) |
 | Yerel jeneratörler ve efektler | LYNX SHARE'in yeniden oluşturduğu motorlarda çalar, aşağıya bakın |
 | `.flp` proje dosyası | `.lynx` proje dosyası |

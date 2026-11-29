@@ -66,6 +66,111 @@ void unmuteAll (Song& song)
         song.mixer[0].muted = false;
 }
 
+bool anySolo (const Song& song) noexcept
+{
+    for (std::size_t i = 1; i < song.mixer.size(); ++i)
+        if (song.mixer[i].solo)
+            return true;
+    return false;
+}
+
+bool anyMute (const Song& song) noexcept
+{
+    for (const auto& m : song.mixer)
+        if (m.muted && ! m.lockState)
+            return true;
+    return false;
+}
+
+namespace
+{
+bool stillThere (const Song& song, const SwitchMemory::Entry& e) noexcept
+{
+    return e.track >= 0 && e.track < (int) song.mixer.size() && song.mixer[(std::size_t) e.track].name == e.name;
+}
+} // namespace
+
+bool canRestore (const Song& song, const SwitchMemory& memory) noexcept
+{
+    return std::any_of (memory.entries.begin(), memory.entries.end(), [&song] (const SwitchMemory::Entry& e) { return stillThere (song, e); });
+}
+
+SwitchRestore unsoloAllOrRestore (Song& song, SwitchMemory& memory)
+{
+    if (anySolo (song))
+    {
+        memory.entries.clear();
+        for (std::size_t i = 1; i < song.mixer.size(); ++i)
+            if (auto& m = song.mixer[i]; m.solo)
+            {
+                memory.entries.push_back ({ (int) i, m.name, m.soloSources });
+                m.solo = false;
+            }
+        return SwitchRestore::cleared;
+    }
+    auto any = false;
+    for (const auto& e : memory.entries)
+        if (e.track > 0 && stillThere (song, e))
+        {
+            auto& m = song.mixer[(std::size_t) e.track];
+            m.solo = true;
+            m.soloSources = e.soloSources;
+            any = true;
+        }
+    memory.entries.clear();
+    return any ? SwitchRestore::restored : SwitchRestore::nothing;
+}
+
+SwitchRestore unmuteAllOrRestore (Song& song, SwitchMemory& memory)
+{
+    if (anyMute (song))
+    {
+        memory.entries.clear();
+        for (std::size_t i = 0; i < song.mixer.size(); ++i)
+            if (auto& m = song.mixer[i]; m.muted && ! m.lockState)
+            {
+                memory.entries.push_back ({ (int) i, m.name, true });
+                m.muted = false;
+            }
+        return SwitchRestore::cleared;
+    }
+    auto any = false;
+    for (const auto& e : memory.entries)
+        if (stillThere (song, e) && ! song.mixer[(std::size_t) e.track].lockState)
+        {
+            song.mixer[(std::size_t) e.track].muted = true;
+            any = true;
+        }
+    memory.entries.clear();
+    return any ? SwitchRestore::restored : SwitchRestore::nothing;
+}
+
+InputMonitor toggledMonitor (const Song& song, int track, InputMonitor before) noexcept
+{
+    if (track < 0 || track >= (int) song.mixer.size())
+        return InputMonitor::off;
+    const auto now = song.mixer[(std::size_t) track].monitor;
+    if (track == 0) // the Master has no arm: its input plays unless monitoring is off
+        return now == InputMonitor::off ? InputMonitor::on : InputMonitor::off;
+    if (now != InputMonitor::on)
+        return InputMonitor::on;
+    return before == InputMonitor::on ? InputMonitor::whenArmed : before;
+}
+
+void setSlotEnabledOn (Song& song, const std::vector<int>& tracks, int row, bool on)
+{
+    for (const auto t : tracks)
+    {
+        if (t < 0 || t >= (int) song.mixer.size())
+            continue;
+        auto& effects = song.mixer[(std::size_t) t].effects;
+        const auto rows = effectRows (effects);
+        for (std::size_t i = 0; i < effects.size() && i < rows.size(); ++i)
+            if (rows[i] == row && ! effects[i].lockState)
+                effects[i].enabled = on;
+    }
+}
+
 void toggleLockState (Song& song, int track)
 {
     if (track >= 0 && track < (int) song.mixer.size())
@@ -1061,6 +1166,16 @@ int routeSelectedTo (Song& song, const std::vector<int>& selected, int to, Route
     return routed;
 }
 
+std::vector<std::pair<int, int>> loopingRoutes (const Song& song, const std::vector<int>& from, const std::vector<int>& to)
+{
+    std::vector<std::pair<int, int>> out;
+    for (const auto f : from)
+        for (const auto t : to)
+            if (isInsert (song, f) && t > 0 && t < (int) song.mixer.size() && f != t && ! song.routes (f, t) && ! song.canRoute (f, t))
+                out.emplace_back (f, t);
+    return out;
+}
+
 int switchSelectedRoute (Song& song, const std::vector<int>& selected, int to, bool on)
 {
     int changed = 0;
@@ -1230,6 +1345,50 @@ int effectAtRow (const std::vector<EffectSlot>& effects, int row)
     return it == rows.end() ? -1 : (int) (it - rows.begin());
 }
 
+int effectRowCount (const MixerTrack& track)
+{
+    const auto rows = effectRows (track.effects);
+    const auto used = rows.empty() ? 0 : rows.back() + 1;
+    const auto asked = track.slotRows > 0 ? track.slotRows : flEffectSlots;
+    return std::clamp (std::max (asked, used), 1, maxEffectSlots);
+}
+
+bool addEffectRow (Song& song, int track)
+{
+    if (track < 0 || track >= (int) song.mixer.size())
+        return false;
+    auto& t = song.mixer[(std::size_t) track];
+    const auto shown = effectRowCount (t);
+    if (shown >= maxEffectSlots)
+        return false;
+    t.slotRows = shown + 1 == flEffectSlots ? 0 : shown + 1;
+    return true;
+}
+
+bool removeEffectRow (Song& song, int track)
+{
+    if (track < 0 || track >= (int) song.mixer.size())
+        return false;
+    auto& t = song.mixer[(std::size_t) track];
+    const auto shown = effectRowCount (t);
+    if (shown <= 1 || effectAtRow (t.effects, shown - 1) >= 0)
+        return false;
+    t.slotRows = shown - 1 == flEffectSlots ? 0 : shown - 1;
+    return true;
+}
+
+int& newTrackSlots() noexcept
+{
+    static int count = flEffectSlots;
+    return count;
+}
+
+void giveNewTrackSlots (MixerTrack& track) noexcept
+{
+    const auto count = std::clamp (newTrackSlots(), 1, maxEffectSlots);
+    track.slotRows = count == flEffectSlots ? 0 : count;
+}
+
 bool moveEffectToRow (Song& song, int track, int index, int row)
 {
     if (track < 0 || track >= (int) song.mixer.size() || row < 0 || row >= maxEffectSlots)
@@ -1252,7 +1411,8 @@ int moveEffectBy (Song& song, int track, int index, int delta)
     if (track < 0 || track >= (int) song.mixer.size() || index < 0 || index >= (int) song.mixer[(std::size_t) track].effects.size() || delta == 0)
         return -1;
     const auto from = effectRows (song.mixer[(std::size_t) track].effects)[(std::size_t) index];
-    const auto to = ((from + delta) % maxEffectSlots + maxEffectSlots) % maxEffectSlots; // (FL wraps around)
+    const auto count = effectRowCount (song.mixer[(std::size_t) track]);
+    const auto to = ((from + delta) % count + count) % count; // (FL wraps around)
     if (! moveEffectToRow (song, track, index, to))
         return -1;
     return effectAtRow (song.mixer[(std::size_t) track].effects, to); // (the moved effect is the one there now)
@@ -1346,6 +1506,17 @@ void resetToDefault (Song& song, const std::vector<int>& tracks)
             m.invertPhase = m.swapChannels = false;
             m.eq = TrackEq {};
             m.muted = m.solo = false;
+            // FL loads Default.fst here (FUN_012a39c0, REA_rodada167q: "This will reset the selected mixer track(s) and
+            // remove all plugins"): the effect chain goes too, its automations with it
+            for (int i = (int) m.effects.size() - 1; i >= 0; --i)
+                removeEffectKeepRows (song, t, i);
+            m.chainBlend = 1.0f;
+            // round 190rc (live check, FL 2026 on Thief's insert 3 "HI TOM"): the name and the colour go back to the
+            // defaults too ("Insert 3", the theme's colour), as FL's manual says ("Deletes all FX and resets the track
+            // name and color to default"); the routing stays. The added slot rows go with the effects.
+            m.name.clear();
+            m.colour = 0;
+            m.slotRows = 0;
         }
 }
 
@@ -1423,7 +1594,10 @@ int insertTracks (Song& song, int at, int count)
     remapTrackReferences (song, [at, count] (int t) { return t >= at ? t + count : t; });
     std::vector<MixerTrack> added ((std::size_t) count);
     for (int i = 0; i < count; ++i)
+    {
         added[(std::size_t) i].name = "Insert " + std::to_string (at + i);
+        giveNewTrackSlots (added[(std::size_t) i]); // (FL 2026.2's "Number of effect slots on new mixer tracks")
+    }
     song.mixer.insert (song.mixer.begin() + at, std::make_move_iterator (added.begin()), std::make_move_iterator (added.end()));
     renumberDefaultNames (song, at + count, count);
     return count;
@@ -2023,12 +2197,15 @@ void dockTracks (Song& song, const std::vector<int>& tracks, MixerDock dock)
             song.mixer[(std::size_t) t].dock = dock;
 }
 
-int firstTrackAfterUsed (const Song& song) noexcept
+int firstTrackFreeIn (const Song& song, std::int64_t start, std::int64_t end) noexcept
 {
-    int track = 0;
-    for (const auto& c : song.playlist)
-        track = std::max (track, c.track + 1);
-    return track;
+    for (int t = 0;; ++t)
+    {
+        if (t < (int) song.playlistTracks.size() && song.playlistTracks[(std::size_t) t].mode != PlaylistTrackMode::unassigned)
+            continue;
+        if (std::none_of (song.playlist.begin(), song.playlist.end(), [t, start, end] (const Clip& c) { return c.track == t && c.start < end && c.end() > start; }))
+            return t;
+    }
 }
 
 std::string insertDisplayName (const Song& song, int track)
@@ -2039,10 +2216,9 @@ std::string insertDisplayName (const Song& song, int track)
     return name.empty() ? "Insert " + std::to_string (track) : name;
 }
 
-int placeRenderedFiles (Song& song, const std::vector<RenderedFile>& files)
+int placeRenderedFiles (Song& song, const std::vector<RenderedFile>& files, bool onPlaylist, std::int64_t start)
 {
     int placed = 0;
-    auto track = firstTrackAfterUsed (song);
     for (const auto& f : files)
     {
         if (f.path.empty() || ! (f.frames > 0.0) || ! (f.sampleRate > 0.0))
@@ -2060,11 +2236,13 @@ int placeRenderedFiles (Song& song, const std::vector<RenderedFile>& files)
         Clip clip;
         clip.kind = ClipKind::audio;
         clip.channel = (int) song.channels.size() - 1;
-        clip.track = track++;
-        clip.start = 0;
+        clip.start = std::max<std::int64_t> (0, start);
         clip.length = std::max<std::int64_t> (1, clipops::fileTicks (song.channels.back(), f.frames, f.sampleRate, song.bpm));
-        song.playlist.push_back (clip);
         ++placed;
+        if (! onPlaylist)
+            continue;
+        clip.track = firstTrackFreeIn (song, clip.start, clip.end());
+        song.playlist.push_back (clip);
     }
     if (placed > 0 && song.autoCrossfades)
         clipops::updateCrossfades (song);

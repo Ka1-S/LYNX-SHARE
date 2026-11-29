@@ -1,4 +1,5 @@
 #include "ui/SlicexEditor.h"
+#include "engine/SafeWrite.h"
 
 #include <optional>
 #include <utility>
@@ -9,6 +10,7 @@
 #include <cstring>
 
 #include "core/AudioEdit.h"
+#include "core/CopyName.h"
 #include "core/FlAutoSlicer.h"
 #include "core/Instruments.h"
 #include "core/Slicex.h"
@@ -2276,7 +2278,7 @@ public:
         else if (cmd == "savewav")
         {
             const auto& wav = state.decks[(std::size_t) deck].wav;
-            return juce::File (w[1]).replaceWithData (wav.data(), wav.size()) ? "saved " + juce::String ((int) wav.size()) + " bytes" : juce::String ("NOT saved");
+            return safewrite::replaceWithData (juce::File (w[1]), wav.data(), wav.size()) ? "saved " + juce::String ((int) wav.size()) + " bytes" : juce::String ("NOT saved");
         }
         else if (cmd != "state")
             return "unknown command";
@@ -2383,7 +2385,7 @@ public:
         folder.createDirectory();
         const auto base = juce::File (juce::String::fromUTF8 (paths[(std::size_t) deck].c_str())).getFileNameWithoutExtension();
         const auto file = folder.getNonexistentChildFile ((base.isNotEmpty() ? base : juce::String ("Slicex")) + " (appended)", ".wav");
-        if (! file.replaceWithData (wav.data(), wav.size()))
+        if (! safewrite::replaceWithData (file, wav.data(), wav.size()))
             return false;
         engine.getSampleLibrary().forget (file.getFullPathName());
         auto records = state.decks[(std::size_t) deck].regions;
@@ -3351,9 +3353,9 @@ private:
 
     void chooseSample (int deck)
     {
-        chooser = std::make_unique<juce::FileChooser> (tr ("Load sample"), juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.wv");
+        chooser = lynx::ui::makeFileChooser (tr ("Load sample"), juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.wv"); // (round 190rx: the shared chooser)
         juce::Component::SafePointer<SlicexEditor> self (this);
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [self, deck] (const juce::FileChooser& fc) {
+        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [self, deck] (const juce::FileChooser& fc) {
             if (self != nullptr && fc.getResult().existsAsFile())
                 self->loadSample (deck, fc.getResult().getFullPathName());
         });
@@ -3405,15 +3407,15 @@ private:
     void saveSample (int deck)
     {
         const auto name = nameLabel.getText().isNotEmpty() ? nameLabel.getText() : juce::String ("Slicex");
-        chooser = std::make_unique<juce::FileChooser> (tr ("Save sample as"), juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (name + ".wav"), "*.wav");
+        chooser = lynx::ui::makeFileChooser (tr ("Save sample as"), juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (name + ".wav"), "*.wav");
         juce::Component::SafePointer<SlicexEditor> self (this);
-        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
                               [self, deck] (const juce::FileChooser& fc) {
                                   if (self == nullptr || fc.getResult() == juce::File())
                                       return;
                                   const auto wav = self->deckWav (deck);
                                   if (! wav.empty())
-                                      fc.getResult().withFileExtension ("wav").replaceWithData (wav.data(), wav.size());
+                                      safewrite::replaceWithData (fc.getResult().withFileExtension ("wav"), wav.data(), wav.size());
                               });
     }
 
@@ -3716,7 +3718,9 @@ private:
         auto from = identity (list.size());
         // (FL names it "<name> #2", keeps start, length and purpose; the key stays with the first)
         auto copy = list[(std::size_t) index];
-        copy.name = slicex::regionName (copy, index) + " #2";
+        copy.name = copyname::next (slicex::regionName (copy, index), [&list] (const std::string& name) {
+            return std::any_of (list.begin(), list.end(), [&name] (const auto& r) { return r.name == name; });
+        });
         copy.marker = false;
         copy.key = -1;
         list.insert (list.begin() + index + 1, copy);

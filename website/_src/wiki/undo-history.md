@@ -11,9 +11,9 @@ Every edit to the project is a step in the undo history: a note you add, a clip 
 
 1. Choose `Edit › Undo history...`, or press `Ctrl+Alt+H`.
 2. The list shows the steps with the newest at the bottom. The first row, `Start`, is the project as it was opened.
-3. Click a step. The project goes back to the state right after it, and the later steps turn grey.
-4. Click a grey step to go forward again.
-5. Make a new edit to continue from the step you chose. The grey steps are then gone.
+3. Click a step. The project goes back to the state right after it, and the later steps turn gray.
+4. Click a gray step to go forward again.
+5. Make a new edit to continue from the step you chose. The gray steps are then gone.
 
 ## The undo keys
 
@@ -56,7 +56,7 @@ Each time you save over an existing project file, the version that is replaced i
 |---|---|
 | `File › Revert to last backup...` | Replaces the open project with its newest backup, after asking. The project file itself only changes when you save |
 | `File › Open autosave folder` | Shows the backups in the file manager |
-| `File › Save new version` (`Ctrl+Alt+S`) | Saves as `Song_2`, `Song_3` and so on, next to the current file |
+| `File › Save new version` (`Ctrl+Alt+S`; `Ctrl+N` in the Pattern layout) | Saves as `Song_2`, `Song_3` and so on, next to the current file |
 
 The `Backup` section of `Options › General settings...` has these settings:
 
@@ -67,12 +67,12 @@ The `Backup` section of `Options › General settings...` has these settings:
 | `Wait with backups while the song plays or a MIDI keyboard is being played` | Holds a backup back so it does not interrupt you |
 | `Longest wait between backups` | 5 to 60 minutes. A backup is made after this time even while you play |
 
-If the last session ended unexpectedly, the next start offers to open the newest backup that session saved.
+If the last session ended unexpectedly, the next start offers to open the newest backup that session saved. `Open backup without third-party plugins` opens it with those plugins switched off and their settings kept. It is the default button when a plugin's window was open as the session ended.
 
 ## Good to know
 
 - The history is not saved with the project. Opening a project or starting a new one empties it.
-- When the history is full, the oldest steps are dropped.
+- When the history is full, or its steps hold more than 1 GB of memory, the oldest steps are dropped.
 - In a live online session, undo and redo only bring back your own edits, never other people's.
 - With `Save a backup copy` on `Never`, the copies made when you save over a file are still kept.
 - The settings folder is `%APPDATA%\LYNX` on Windows, `~/Library/Application Support/LYNX` on macOS and `~/.config/LYNX` on Linux.

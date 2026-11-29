@@ -17,13 +17,15 @@ TEST (extras190am_extras_list)
         // "file:key" of the preference the feature already has
         const auto colon = item.settingsKey.find (':');
         CHECK (colon != std::string_view::npos && colon > 0 && colon + 1 < item.settingsKey.size());
-        CHECK (item.settingsKey.substr (0, colon) == "ui-options.txt" || item.settingsKey.substr (0, colon) == "midi-settings.txt");
+        CHECK (item.settingsKey.substr (0, colon) == "ui-options.txt" || item.settingsKey.substr (0, colon) == "midi-settings.txt"
+               || item.settingsKey.substr (0, colon) == "theme.lynxtheme"); // (round 190qw: the Soft look lives in the theme)
         CHECK (item.note.back() == '.'); // one line of explanation, a sentence
-        CHECK (item.note.find ("Also ") != std::string_view::npos); // ... that names the switch's own place
+        // ... that names the switch's own place (rollup 0.1.32 step 3: round 190qi's lists have no other switch, and say so)
+        CHECK (item.note.find ("Also ") != std::string_view::npos || item.note.find ("Its only switch is here.") != std::string_view::npos);
     }
-    CHECK (count == 41); // (round 190pf: playlist.chordLane, pianoRoll.chordHighlight; round 190pe: playlist.trackVersions; round 190pa: playlist.rangeEdits; round 190oq: editing.muteKeyToggles, general.startPage; round 190op: playlist.trackStates; round 190on: pianoRoll.stackedLanes; round 190ol: playlist.sectionsLane; round 190oo: playlist.shadeFadedAudio, project.clipLaunchStrips, simple.projectName, playlist.clipLanesFolded, controlBar.liveScale; round 190nq: playlist.rulerSeeksAnyTool; round 190ng: general.escCloses; round 190lo: polyEdit.prepareOnOpen; round 190kx: simple.loopDetect; round 190gz: project.linkTracks; round 190ht: playlist.trackInserts; round 190io: mixer.stripInserts; round 190iu: wheel zones, temporary tools, MIDI drop, Track-only; round 190jq: header width, pointer click, clip lanes; round 190jz: transport.wToStart)
+    CHECK (count == 64); // Updated upstream extras count (round 190se and earlier)
     for (const auto* id : { "mixer.loudness", "mixer.usedOnly", "mixer.keepLostLinks", "mixer.followPlaylist", "playlist.automationLanes",
-                            "pianoRoll.songBarsRuler", "general.hoverValues", "playlist.trackInserts", "mixer.stripInserts" })
+                            "pianoRoll.songBarsRuler", "general.hoverValues", "playlist.trackInserts", "mixer.stripInserts", "playlist.dimUnselectedTracks" })
         CHECK (ids.count (id) == 1);
     // the one kept in the MIDI settings is off in a fresh profile and round-trips under the key the list names
     prefs::MidiPrefs midi;

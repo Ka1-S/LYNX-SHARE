@@ -1,5 +1,5 @@
 ---
-source: 933ca35b0b
+source: d0d9cb802d
 ---
 ![La parte inferior del Gestor de plugins, con su nota de que cada archivo de plugin se examina en un proceso aparte](/assets/img/wiki/plugin-manager-scan.webp)
 
@@ -50,7 +50,7 @@ Se escanean las carpetas estándar, más las que añadas:
 
 ## Ventanas de plugin acopladas y separadas
 
-El editor de un plugin se abre dentro de la ventana principal, como los demás paneles. `Separado` en el menú de la ventana del plugin da a ese plugin una ventana propia, y `Fijar encima` en el mismo menú mantiene una ventana separada por encima de las demás ventanas de LYNX SHARE.
+El editor de un plugin se abre dentro de la ventana principal, como los demás paneles. `Separado` en el menú de la ventana del plugin da a ese plugin una ventana propia, y `Siempre visible` en el mismo menú mantiene una ventana separada por encima de las demás ventanas de LYNX SHARE.
 
 `Separar todos los plugins nuevos` en `Opciones › Configuración general...` abre separados todos los plugins que añadas. `Herram. › Cambiar todos los editores de plugins a` establece `Acoplado` o `Separado` para todos los plugins del proyecto.
 
@@ -111,7 +111,7 @@ Los efectos e instrumentos propios de LYNX SHARE, como Facet EQ, Apex Limiter, L
 
 - Todos los plugins están en un solo archivo CLAP, `LYNX Plugins.clap`. Una lista corta viene también como VST3 y, en Linux, como LV2.
 - Instrumentos del paquete: LYNX FM10, LYNX Model, LYNX Fourfold, LYNX Wavecoil y LYNX Duoloom.
-- En Windows, elige `LYNX-Plugins-<version>-win-x64.7z` (unos 20 MB). El `.zip` (unos 195 MB) tiene los mismos archivos.
+- En Windows, elige `LYNX-Plugins-<version>-win-x64.7z` (unos 20 MB). El `.zip` (unos 190 MB) tiene los mismos archivos.
 - Ejecuta el script de instalación del archivo (`install.cmd` en Windows, `install.sh` en macOS y Linux) y vuelve a buscar los plugins en tu DAW.
 - Un plugin abre el mismo editor que dentro de LYNX SHARE, y su estado se abre en LYNX SHARE como proyecto.
 

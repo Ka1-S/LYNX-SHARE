@@ -1,5 +1,5 @@
 ---
-source: 2298a70fec
+source: 464d564d1a
 ---
 ![Okno Historia cofania: sześć kroków od Start do Add notes, z Mute: Kick jako bieżącym](/assets/img/wiki/history.webp)
 
@@ -54,7 +54,7 @@ Za każdym razem, gdy zapisujesz nad istniejącym plikiem projektu, zastępowana
 |---|---|
 | `Plik › Przywróć ostatnią kopię zapasową...` | Zastępuje otwarty projekt jego najnowszą kopią, po zapytaniu. Sam plik projektu zmienia się dopiero, gdy zapiszesz |
 | `Plik › Otwórz folder autozapisu` | Pokazuje kopie w menedżerze plików |
-| `Plik › Zapisz nową wersję` (`Ctrl+Alt+S`) | Zapisuje jako `Song_2`, `Song_3` i tak dalej, obok bieżącego pliku |
+| `Plik › Zapisz nową wersję` (`Ctrl+Alt+S`; `Ctrl+N` w układzie Pattern) | Zapisuje jako `Song_2`, `Song_3` i tak dalej, obok bieżącego pliku |
 
 Sekcja `Kopia zapasowa` w `Opcje › Ustawienia ogólne...` ma te ustawienia:
 
@@ -65,12 +65,12 @@ Sekcja `Kopia zapasowa` w `Opcje › Ustawienia ogólne...` ma te ustawienia:
 | `Wstrzymaj kopie zapasowe podczas odtwarzania utworu lub gry na klawiaturze MIDI` | Wstrzymuje kopię, żeby ci nie przeszkadzała |
 | `Najdłuższa przerwa między kopiami` | Od 5 do 60 minut. Kopia powstaje po tym czasie nawet podczas gry |
 
-Jeśli ostatnia sesja skończyła się nieoczekiwanie, przy następnym starcie program proponuje otwarcie najnowszej kopii zapisanej w tej sesji.
+Jeśli ostatnia sesja skończyła się nieoczekiwanie, przy następnym starcie program proponuje otwarcie najnowszej kopii zapisanej w tej sesji. `Otwórz kopię bez pluginów innych firm` otwiera ją z wyłączonymi tymi pluginami i zachowanymi ich ustawieniami. To przycisk domyślny, gdy okno pluginu było otwarte w chwili końca sesji.
 
 ## Warto wiedzieć
 
 - Historia nie jest zapisywana z projektem. Otwarcie projektu albo rozpoczęcie nowego ją opróżnia.
-- Gdy historia jest pełna, najstarsze kroki są odrzucane.
+- Gdy historia jest pełna lub jej kroki zajmują ponad 1 GB pamięci, najstarsze kroki są odrzucane.
 - W sesji online na żywo cofanie i ponawianie przywracają tylko twoje własne zmiany, nigdy cudze.
 - Przy `Zapisuj kopię zapasową` ustawionym na `Nigdy` kopie robione przy zapisie nad plikiem są nadal zachowywane.
 - Folder ustawień to `%APPDATA%\LYNX` w Windows, `~/Library/Application Support/LYNX` w macOS i `~/.config/LYNX` w Linuksie.

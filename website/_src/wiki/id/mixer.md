@@ -1,9 +1,9 @@
 ---
-source: 6d9e90a4d1
+source: 48e61579fd
 ---
 ![Mixer](/assets/img/mixer.webp)
 
-Setiap channel diputar lewat sebuah insert Mixer. Setiap insert punya fader, pan, mute dan solo, meter puncak, sepuluh slot efek dengan jumlah dry/wet masing-masing, dan EQ bawaan. Semua insert berakhir di Master kecuali kamu mengarahkannya ke tempat lain. Tekan `F9` untuk menampilkan atau menyembunyikan Mixer.
+Setiap channel diputar lewat sebuah insert Mixer (track Mixer, juga disebut insert). Track Playlist bukan track Mixer: track Playlist hanya berisi klip, dan sebuah klip diputar lewat insert channel-nya di mana pun letaknya, jadi track Playlist 1 bukan insert 1. Setiap insert punya fader, pan, mute dan solo, meter puncak, hingga 25 slot efek dengan jumlah dry/wet masing-masing, dan EQ bawaan. Semua insert berakhir di Master kecuali kamu mengarahkannya ke tempat lain. Tekan `F9` untuk menampilkan atau menyembunyikan Mixer.
 
 Satu proyek bisa punya hingga 500 insert. Mixer punya strip tambah untuk insert baru. Kotak di bilah judul Mixer memilih satu dari delapan tata letak strip, dari `Ringkas` sampai `Ekstra besar`.
 
@@ -21,7 +21,9 @@ Di Channel Rack, seret kotak rute channel (atau pakai roda di atasnya) untuk mem
 
 `Ctrl+L` di Channel Rack bekerja pada beberapa channel terpilih sekaligus. Masing-masing masuk ke insert kosongnya sendiri.
 
-Saat Mixer sedang fokus, `Ctrl+L` menautkan channel terpilih ke insert terpilih, dan `Ctrl+Shift+L` menautkannya ke insert berurutan mulai dari situ.
+Saat Mixer sedang fokus, `Ctrl+L` (`Rutekan channel terpilih ke track ini`) mengirim channel terpilih ke insert terpilih, dan `Ctrl+Shift+L` (`Rutekan channel terpilih mulai dari track ini`) mengirimnya ke insert berurutan mulai dari situ.
+
+Untuk memasangkan track Playlist dengan insert, `Tautkan trek Playlist ke trek mixer` di menu Playlist menautkan track 1 ke insert 1, track 2 ke insert 2, dan seterusnya, untuk proyek ini. Menunjuk judul track Playlist memberi tahu di mana klipnya terdengar (`Petunjuk routing (LYNX)` di Pengaturan › Ekstra LYNX).
 
 ## Memilih dan memindahkan insert
 
@@ -43,11 +45,11 @@ Insert yang dibisukan tetap menggerakkan meternya. Di proyek baru dan di proyek 
 
 ## Efek
 
-Panel efek menampilkan sepuluh slot dari insert terpilih.
+Panel efek menampilkan slot dari insert terpilih, sepuluh baris sekaligus; daftarnya bisa digulir saat insert punya lebih banyak. Tab `+` di bawah daftar menambah satu slot, satu per klik, hingga 25.
 
 - Seret sebuah slot, atau pakai roda di atasnya, untuk memindahkannya ke atas atau ke bawah.
 - Klik kanan sebuah slot untuk opsinya (ganti, pindah, hapus).
-- Selama menu sebuah slot terbuka, `Del` menghapus plugin di slot itu.
+- `Hapus...` di menu sebuah slot, atau `Del` selama menu terbuka, bertanya dulu sebelum menghapus plugin, seperti di FL Studio. Dengan `Ingat pilihan saya` dicentang, ia tidak bertanya lagi, dan `Kelola pesan` di pengaturan umum memunculkan lagi pertanyaannya.
 - `Kelompokkan ke rak efek audio` di menu slot memasukkan efek ke rack baru, dan `Kelompokkan semua ke rak efek audio` melakukannya untuk seluruh chain. `Pisahkan grup` mengembalikan efek rack satu-chain ke slot-slot.
 - Sakelar di header panel menyalakan atau mematikan semua efek insert itu.
 - Kamu bisa menyeret efek dari database Plugin di [Browser](/wiki/browser/) ke sebuah insert atau slot efek.
@@ -90,7 +92,7 @@ Grup Mixer dilipat dengan chevron-nya (atau `Alt`+klik untuk semua grup). Fader 
 
 Setiap insert punya tombol siaga rekam. Dengan insert yang disiagakan, Rec dan Play merekam input audionya ke clip Playlist. `Shift+R` menyiagakan insert terpilih dan memulai rekaman dalam satu langkah. Lihat [Merekam](/wiki/recording/).
 
-Saat kamu memilih input eksternal untuk insert yang juga merekam audio lain, LYNX SHARE bertanya apakah akan mengalihkannya ke `Hanya input eksternal`, sehingga take hanya berisi input itu. `Mixer › Perekaman ke disk › Kompensasi latensi` di menu insert menyala secara bawaan. Jika dimatikan, take yang direkam ditempatkan tanpa kompensasi latensi sama sekali.
+Saat kamu memilih input eksternal untuk insert yang juga merekam audio lain, LYNX SHARE bertanya apakah akan mengalihkannya ke `Hanya input eksternal`, sehingga take hanya berisi input itu. `Mixer › Perekaman ke disk › Selaraskan rekaman dengan latensi audio` di menu insert menyala secara bawaan. Jika dimatikan, take yang direkam ditempatkan tanpa kompensasi latensi sama sekali.
 
 ## Tombol
 
@@ -112,10 +114,12 @@ Saat kamu memilih input eksternal untuk insert yang juga merekam audio lain, LYN
 ## Baik diketahui
 
 - `Pengukur loudness di samping Master (LYNX)`, di `Opsi › Mixer`, menampilkan loudness jangka pendek dan terintegrasi (LUFS) serta true peak dari output Master, dengan tombol `Reset`.
+- `Kompensasi juga otomasi fader dan rute (LYNX)`, di `Kompensasi delay plugin` pada menu insert, menyala di proyek baru. Ini pengaturan untuk seluruh proyek. Dengan plugin yang menambah latensi, ini memutar otomasi fader, pan, send, dan fader VCA selambat audio yang dipengaruhinya. FL Studio hanya menunda otomasi kenop plugin, jadi proyek yang sama terdengar sedikit berbeda di sana. Proyek dari FL Studio dan proyek lama mematikannya, dan `Sama seperti FL` tidak mengubahnya.
 - Plugin instrumen dengan beberapa output bisa memutar tiap output di insert-nya sendiri. Lihat [Plugin pihak ketiga](/wiki/plugins/).
 - `Ctrl+L` melakukan hal berbeda di Channel Rack dan di Mixer. Di rack ia memilih insert kosong. Di Mixer ia memakai insert terpilih.
 - Sakelar rute muncul di strip lain, bukan di strip yang terpilih.
-- Batasnya 500 insert per proyek dan sepuluh slot efek per insert.
+- Batasnya 500 insert per proyek dan hingga 25 slot efek per insert (bawaan FL Studio 10). File `.flp` dan `.flm` membawa 10 slot FL; ekspor `.flp` mencantumkan efek setelah slot 10 sebagai dibuang.
+- `Jumlah slot efek pada trek mixer baru`, di `Opsi › Pengaturan umum`, menentukan jumlah slot awal (1 sampai 25, bawaan 10) untuk insert yang kamu tambahkan.
 - Rekaman Edison disimpan sebagai file WAV di folder proyek, bukan di dalam file proyek.
 - Mixer Session di bawah grid clip hanya milik alur kerja Clip-launch. Ia menampilkan insert yang sama dengan Mixer ini. Lihat [Layout](/wiki/layouts/).
 

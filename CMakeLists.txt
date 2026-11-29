@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 # macOS: Big Sur or newer (universal builds pass -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"); set before project()
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
 
-project(LYNX VERSION 0.1.31.2 LANGUAGES C CXX)
+project(LYNX VERSION 0.1.32 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,6 +12,20 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # FMA; the exact FL engines rely on the plain operation order, as the Windows build compiles them)
 if(NOT MSVC)
     add_compile_options(-ffp-contract=off)
+endif()
+
+# Sanitizer builds (round 190rb, the 0.1.32 quality release): -DLYNX_SANITIZE=address,undefined (any -fsanitize= list:
+# address, undefined, thread, leak ...) for every target, app, tests and tools alike. GCC / Clang only. Use with
+# -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O1 -g -DNDEBUG" -DLYNX_LTO=OFF (scripts/build-sanitize.sh).
+# UBSan reports and goes on (the run lists every report); ASan stops at its first error, as always.
+set(LYNX_SANITIZE "" CACHE STRING "Build everything with -fsanitize=<list> (e.g. address,undefined); empty = off")
+if(LYNX_SANITIZE AND NOT MSVC)
+    add_compile_options(-fsanitize=${LYNX_SANITIZE} -fno-omit-frame-pointer -fno-optimize-sibling-calls)
+    add_link_options(-fsanitize=${LYNX_SANITIZE})
+    add_compile_definitions(LYNX_SANITIZER_BUILD=1)
+    # tests/tests.cpp is one huge translation unit: at -O1 under ASan + UBSan g++ 15 passed 20 GB for it alone (round
+    # 190rb), so it is compiled without optimisation there (the code it tests, lynx_core, keeps -O1)
+    set_source_files_properties(tests/tests.cpp PROPERTIES COMPILE_OPTIONS "-O0")
 endif()
 
 # Linux on ARM makes a plain `char` unsigned (x86 and Apple arm64: signed). The readers of FL's, Live's and the other
@@ -25,6 +39,15 @@ endif()
 # cause not isolated, REA round 117). Linux GCC builds compile it without inlining (Slayer about 1.7x slower there).
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|i.86")
     set_source_files_properties(src/core/Slayer.cpp PROPERTIES COMPILE_OPTIONS "-fno-inline")
+endif()
+
+# Round 190pz: the FL engines whose files say `#pragma GCC optimize ("fp-contract=off", "rounding-math")` give their own
+# functions other optimisation settings than the header templates they call (std::min / std::max / std::clamp ...), and
+# GCC does not inline across that: Kepler called std::min / std::max out of line for ~9 % of its time. The whole file
+# with -frounding-math has one setting, so they inline again (the arithmetic is the same: bit-identical renders).
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    set_source_files_properties(src/core/Kepler.cpp src/core/ChorusFx.cpp src/core/MultibandDelayFx.cpp src/core/LovePhilter.cpp
+                                src/core/FlangusFastDist.cpp PROPERTIES COMPILE_OPTIONS "-frounding-math")
 endif()
 
 # The plugins are shared libraries: everything they link must be position independent (the option is declared below)
@@ -507,6 +530,14 @@ add_executable(perfbench tools/perfbench.cpp)
 target_link_libraries(perfbench PRIVATE lynx_core)
 target_include_directories(perfbench PRIVATE tools)
 
+# every LYNX native effect and instrument: CPU per block, silence, automation, memory (round 190pz): nativebench [--fl <Data>] ...
+add_executable(nativebench tools/nativebench.cpp)
+target_link_libraries(nativebench PRIVATE lynx_core)
+target_include_directories(nativebench PRIVATE tools)
+# the recording path (take streams + WAV writers) without an audio device (round 190pz): recbench --dir <folder> [--takes N] ...
+add_executable(recbench tools/recbench.cpp)
+target_link_libraries(recbench PRIVATE lynx_core)
+
 # LYNX Model (round 190ni): renders notes for the timbre score / calibration and measures the cost per voice
 add_executable(physmodrender tools/physmodrender.cpp)
 target_link_libraries(physmodrender PRIVATE lynx_core)
@@ -590,6 +621,9 @@ if(LYNX_BUILD_APP)
         src/engine/DeviceChangeTest.cpp
         src/engine/ShortExportTest.cpp
         src/engine/ExportParityTest.cpp
+        src/engine/DeviceGuard.cpp
+        src/engine/RecoveryTest.cpp
+        src/engine/SampleZeroTest.cpp
         src/engine/MidiHotplugTest.cpp
         src/engine/MidiOutPortTest.cpp
         src/engine/PadRecordTest.cpp
@@ -771,6 +805,8 @@ if(LYNX_BUILD_APP)
         src/ui/MissingFilesDialog.cpp
         src/ui/SettingsDialog.cpp
         src/ui/SettingsPages.cpp
+        src/ui/Notices.cpp
+        src/ui/HowTo.cpp
         src/ui/WorkflowExtras.cpp
         src/ui/KeyFocus.cpp
         src/ui/PluginManager.cpp
@@ -788,6 +824,7 @@ if(LYNX_BUILD_APP)
         src/ui/MidiToolsPanel.cpp
         src/ui/ChordHelper.cpp
         src/ui/TouchKeyboard.cpp
+        src/ui/TouchInput.cpp
         src/ui/QuickAddPalette.cpp
         src/ui/PluginPickerView.cpp
         src/ui/PickerLook.cpp
@@ -890,7 +927,8 @@ if(LYNX_BUILD_APP)
     add_executable(lynx_remote_project_tests
         tests/RemoteProjectControlTests.cpp
         src/engine/RemoteProjectDocument.cpp
-        src/engine/ProjectFile.cpp)
+        src/engine/ProjectFile.cpp
+        tests/TrEnglish.cpp) # (ProjectFile.cpp's tr(), rollup 0.1.32 step 5)
     target_include_directories(lynx_remote_project_tests PRIVATE src)
     target_compile_definitions(lynx_remote_project_tests PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0
         JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
@@ -903,7 +941,8 @@ if(LYNX_BUILD_APP)
     add_executable(lynx_crossclipboard_tests
         tests/CrossClipboardTests.cpp
         src/engine/CrossClipboard.cpp
-        src/engine/ProjectFile.cpp)
+        src/engine/ProjectFile.cpp
+        tests/TrEnglish.cpp) # (ProjectFile.cpp's tr(), rollup 0.1.32 step 5)
     target_include_directories(lynx_crossclipboard_tests PRIVATE src)
     target_compile_definitions(lynx_crossclipboard_tests PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0
         JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")

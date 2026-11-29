@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "core/CopyName.h"
+#include "core/RackOps.h"
 #include "core/TrackClips.h"
 #include "core/Song.h"
 
@@ -80,7 +82,10 @@ inline std::int64_t songBarNumber (std::int64_t origin, std::int64_t bar, std::i
 // other pattern clips, mapped into `pattern`'s own time. FL draws these hollow. Muted clips are skipped; a clip longer
 // than its pattern loops it with stretchedClipsLoop() (LYNX extra), else plays it once (FL, round 168k). Empty when
 // the pattern is not in the Playlist.
-inline std::vector<Note> clipGhostNotes (const Song& song, int pattern, int channel, std::size_t limit = 2000)
+// `otherChannels` (round 190rc, Discord 11-24): the notes of every OTHER channel in those clips instead. In Track-only
+// mode and the Simple layout each clip is a pattern of one instrument, so FL's ghosts (the pattern's other channels) are
+// never there; the other tracks' clips playing at the same time take their place.
+inline std::vector<Note> clipGhostNotes (const Song& song, int pattern, int channel, std::size_t limit = 2000, bool otherChannels = false)
 {
     std::vector<Note> out;
     const Clip* home = nullptr;
@@ -116,7 +121,7 @@ inline std::vector<Note> clipGhostNotes (const Song& song, int pattern, int chan
         for (auto pass = firstPass; pass == firstPass || (loops && origin + pass * length < to); ++pass)
             for (const auto& n : other.notes)
             {
-                if (n.channel != channel || (loops && n.start >= length))
+                if ((otherChannels ? n.channel == channel : n.channel != channel) || (loops && n.start >= length))
                     continue;
 
                 const auto at = origin + pass * length + n.start;
@@ -243,14 +248,6 @@ struct TrackLayout
 // sharing one source share one copy). The copy is named after the source with " #2" (" #3"... when taken).
 inline void makeClipsUnique (Song& song, const std::vector<int>& clips)
 {
-    auto freeName = [] (const std::string& base, auto&& taken) {
-        for (int n = 2;; ++n)
-        {
-            auto name = base + " #" + std::to_string (n);
-            if (! taken (name))
-                return name;
-        }
-    };
     std::vector<std::pair<int, int>> patterns, automations; // source -> copy
 
     auto copyOf = [] (std::vector<std::pair<int, int>>& map, int source) {
@@ -279,8 +276,10 @@ inline void makeClipsUnique (Song& song, const std::vector<int>& clips)
                     copy.name = trackclips::newClipName (song, c.track);
                     copy.uid = 0;
                 }
+                else if (copyname::defaultPatternNumber (copy.name) != 0) // (FL: a pattern with no name shows its number)
+                    copy.name = newPatternName (song);
                 else
-                    copy.name = freeName (copy.name, [&song] (const std::string& n) {
+                    copy.name = copyname::next (copy.name, [&song] (const std::string& n) {
                         return std::any_of (song.patterns.begin(), song.patterns.end(), [&n] (const Pattern& p) { return p.name == n; });
                     });
                 song.patterns.push_back (std::move (copy));
@@ -297,7 +296,7 @@ inline void makeClipsUnique (Song& song, const std::vector<int>& clips)
             if (to < 0)
             {
                 auto copy = song.automations[(std::size_t) c.automation];
-                copy.name = freeName (copy.name, [&song] (const std::string& n) {
+                copy.name = copyname::next (copy.name, [&song] (const std::string& n) {
                     return std::any_of (song.automations.begin(), song.automations.end(), [&n] (const Automation& a) { return a.name == n; });
                 });
                 song.automations.push_back (std::move (copy));

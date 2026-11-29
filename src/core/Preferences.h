@@ -15,6 +15,11 @@ namespace lynx::prefs
 // Lines "key=value" (spaces around both trimmed); blank lines and lines without '=' are ignored, the last of a
 // repeated key wins.
 std::map<std::string, std::string> parseKeyValues (const std::string& text);
+// A path in such a file (the New project window's folder): parseKeyValues trims the values, so a folder name that ends
+// in a space (".../lunx ") would come back as ".../lunx" - another folder, and a second "lunx" in Finder. The encoder
+// marks such a path with a trailing separator and the decoder takes it off again; every other path is left as it is.
+std::string encodeSettingsPath (const std::string& path);
+std::string decodeSettingsPath (const std::string& value);
 
 // --- autosave (General page) ------------------------------------------------------------------------------------
 // The choices for "Save a backup copy every": 0 = never, else minutes.
@@ -337,9 +342,10 @@ struct PluginRow
     bool favourite = false;
     std::string bits = {}; // FL's Bits column (Windows, round 176a): "64", "32" or "32+64"
     bool separate = false; // round 190gg (LYNX-own): on the "always run in a separate process" list
+    bool hidden = false;   // round 190qi (LYNX-own): left out of the plugin lists (core/PluginPicks.h)
 };
 
-enum class PluginFilter { all, instruments, effects, favourites, failed };
+enum class PluginFilter { all, instruments, effects, favourites, failed, hidden };
 enum class PluginSort { name, vendor, format, type, status };
 
 // The rows to show (indices into `rows`): those passing `filter` whose name, vendor, format, category or file

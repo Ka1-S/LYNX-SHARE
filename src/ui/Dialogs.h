@@ -26,6 +26,9 @@ void showMidiImportDialog (const juce::String& fileName, const midiimport::Parse
 void showEventLaneMidiImportDialog (const juce::String& fileName, const midiimport::ParsedMidi& midi, const midiimport::Options& current,
                                     std::function<void (const midiimport::Options&)> onAccept);
 std::unique_ptr<juce::AlertWindow> makeMidiImportDialog();
+// The choices of the import into a channel (the Piano roll's "Import .mid into this channel..." and a .mid dropped on a
+// Channel rack row, round 190qj): FL's window remembers them, and FL's Shift+drop imports with them without the window.
+midiimport::Options& channelMidiImportOptions();
 
 // "Rename and color" dialog for patterns and channels (docs/WORKFLOW_FL.md, P1 item 4): a name field
 // and LYNX's palette (plus "automatic"); F2 inside the dialog picks a random palette color.
@@ -37,6 +40,14 @@ void showNameAndColourDialog (const juce::String& title, const juce::String& nam
 // `focusIcons`: the icon search box takes the keys first (the F3 key of the Playlist, Mixer and Channel rack).
 void showNameColourIconDialog (const juce::String& title, const juce::String& name, std::uint32_t colour, int icon,
                                std::function<void (const juce::String&, std::uint32_t, int)> onDone, bool focusIcons = false);
+
+// FL's "Transpose..." / "Transpose selected..." value box (round 190ri; FL's field starts empty, "Semitones" under it):
+// `onDone (semitones)` when the user confirms a number other than 0.
+// FL's Transpose... box (round 190ri, FL 2026 live): FL's small in-place box "Semitones" where the menu was (ui/InlineTypeIn.h),
+// a signed whole number; Enter or ✓ applies, Esc or ✕ cancels. `onDone` gets the semitones (not called for 0 or no number).
+void showTransposeDialog (std::function<void (int)> onDone);
+std::unique_ptr<juce::Component> makeTransposeBoxForSnapshot();
+int transposeSemitones (const juce::String& typed); // 0 = nothing to do (empty, not a whole number); at most ±1000
 
 // FL's "Gradient editor" (mixer "Gradient color...", REA_rodada177a §5): First and Last swatches with the blend over
 // `count` tracks, copy / swap buttons and LYNX's colour picker for the swatch being edited. Accept gives the two colours;

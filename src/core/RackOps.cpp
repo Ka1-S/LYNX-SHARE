@@ -2,6 +2,7 @@
 #include "core/RackAutomation.h" // round 190oo (PAT-7)
 #include "core/TrackClips.h"
 
+#include "core/CopyName.h"
 #include "core/MidiControls.h"
 #include "core/PatternBlocks.h"
 
@@ -140,7 +141,7 @@ int insertPattern (Song& song, int index, const std::string& name)
     return index;
 }
 
-int splitPatternByChannel (Song& song, int index)
+int splitPatternByChannel (Song& song, int index, bool keepPatternName)
 {
     if (index < 0 || index >= (int) song.patterns.size())
         return 0;
@@ -153,31 +154,46 @@ int splitPatternByChannel (Song& song, int index)
             channels.push_back (n.channel);
 
     std::sort (channels.begin(), channels.end());
-    std::vector<Pattern> created;
+    if (channels.size() < 2) // (FL: nothing to split)
+        return 0;
 
-    for (auto channel : channels)
-    {
-        Pattern p;
-        const auto channelName = channel >= 0 && channel < (int) song.channels.size() ? song.channels[(std::size_t) channel].name
-                                                                                         : "Channel " + std::to_string (channel + 1);
-        p.name = source.name + " - " + channelName;
-        p.lengthTicks = source.lengthTicks != 0 ? source.lengthTicks : source.effectiveLength (song.meter());
-        p.colour = channel >= 0 && channel < (int) song.channels.size() ? song.channels[(std::size_t) channel].colour : source.colour;
-
+    const auto length = source.lengthTicks != 0 ? source.lengthTicks : source.effectiveLength (song.meter());
+    const auto channelName = [&song] (int channel) {
+        return channel >= 0 && channel < (int) song.channels.size() ? song.channels[(std::size_t) channel].name : "Channel " + std::to_string (channel + 1);
+    };
+    const auto nameFor = [&] (int channel) { return keepPatternName ? source.name + " - " + channelName (channel) : channelName (channel); };
+    const auto only = [&source] (Pattern& p, int channel) {
+        p.notes.clear();
         for (const auto& n : source.notes)
             if (n.channel == channel)
                 p.notes.push_back (n);
-        p.loopOn = source.loopOn; // (the channel keeps its loop point)
-        p.loopMode = source.loopMode;
+        p.channelLoops.clear();
         for (const auto& l : source.channelLoops)
             if (l.channel == channel)
                 p.channelLoops.push_back (l);
+    };
 
-        created.push_back (std::move (p));
+    // the first channel stays in the pattern (its clips, events, markers and steps of automation clips with it), named
+    // after the channel; the pattern keeps its length so its clips loop as before
+    {
+        auto& first = song.patterns[(std::size_t) index];
+        only (first, channels.front());
+        first.name = nameFor (channels.front());
+        first.lengthTicks = length;
     }
 
-    if (created.empty())
-        return 0;
+    std::vector<Pattern> created;
+    for (std::size_t k = 1; k < channels.size(); ++k)
+    {
+        Pattern p;
+        p.name = nameFor (channels[k]);
+        p.lengthTicks = length;
+        p.colour = source.colour;
+        p.loopOn = source.loopOn; // (the channel keeps its loop point)
+        p.loopMode = source.loopMode;
+        only (p, channels[k]);
+        created.push_back (std::move (p));
+    }
 
     shiftPatternClips (song, index + 1, (int) created.size());
     song.patterns.insert (song.patterns.begin() + index + 1, created.begin(), created.end());
@@ -188,32 +204,51 @@ int splitPatternByChannel (Song& song, int index)
     return (int) created.size();
 }
 
-namespace
-{
-std::string nextCopyName (const std::string& base, const std::function<bool (const std::string&)>& taken)
-{
-    for (int n = 2;; ++n)
-    {
-        const auto name = base + " #" + std::to_string (n);
-        if (! taken (name))
-            return name;
-    }
-}
-} // namespace
-
 int clonePattern (Song& song, int index)
 {
     if (index < 0 || index >= (int) song.patterns.size())
         return -1;
 
     auto copy = song.patterns[(std::size_t) index];
-    copy.name = nextCopyName (copy.name, [&song] (const std::string& name) {
+    const auto taken = [&song] (const std::string& name) {
         return std::any_of (song.patterns.begin(), song.patterns.end(), [&] (const Pattern& p) { return p.name == name; });
-    });
+    };
+    if (copyname::defaultPatternNumber (copy.name) == 0)
+        copy.name = copyname::next (copy.name, taken);
+    else if (copy.name == "Pattern " + std::to_string (index + 1)) // (FL: a pattern with no name shows its position, so the
+    {                                                              // copy is the next number and the ones below move down one)
+        for (auto i = song.patterns.size(); i-- > (std::size_t) index + 1;)
+            if (song.patterns[i].name == "Pattern " + std::to_string (i + 1) && ! taken ("Pattern " + std::to_string (i + 2)))
+                song.patterns[i].name = "Pattern " + std::to_string (i + 2);
+        copy.name = "Pattern " + std::to_string (index + 2);
+        if (taken (copy.name))
+            copy.name = newPatternName (song);
+    }
+    else
+        copy.name = newPatternName (song);
     shiftPatternClips (song, index + 1, 1);
     song.patterns.insert (song.patterns.begin() + index + 1, std::move (copy));
     song.currentPattern = index + 1;
     return index + 1;
+}
+
+int transposePatterns (Song& song, const std::vector<int>& patterns, const std::vector<int>& channels, int semitones)
+{
+    int changed = 0;
+    for (std::size_t p = 0; p < song.patterns.size(); ++p)
+    {
+        if (std::find (patterns.begin(), patterns.end(), (int) p) == patterns.end())
+            continue;
+        for (auto& n : song.patterns[p].notes)
+        {
+            if (! channels.empty() && std::find (channels.begin(), channels.end(), n.channel) == channels.end())
+                continue;
+            const auto key = std::clamp (n.key + std::clamp (semitones, -127, 127), 0, 127);
+            changed += key != n.key ? 1 : 0;
+            n.key = key;
+        }
+    }
+    return changed;
 }
 
 bool movePattern (Song& song, int index, int delta)
@@ -432,7 +467,10 @@ int mergeIdenticalPatterns (Song& song)
 
 int patternSteps (const Song& song, const Pattern& pattern) noexcept
 {
-    return std::clamp ((int) (pattern.effectiveLength (song.meter()) / ticksPerStep), 16, 512);
+    // round 190rw (Q1): the steps the rack shows (issue #279: one bar of the time signature for an empty pattern, 3/4: 12,
+    // 7/8: 14), so Fill each N / Rotate / Euclidean fill work on them; at least 16 wrote steps past a 3/4 bar and made the
+    // pattern two bars long
+    return std::clamp ((int) (pattern.effectiveLength (song.meter()) / ticksPerStep), 1, 512);
 }
 
 bool showsNotePreview (const Pattern& pattern, int channel) noexcept
@@ -828,7 +866,7 @@ int addChannelRouted (Song& song, ChannelDef channel, int insert)
             return std::any_of (song.channels.begin(), song.channels.end(), [&] (const ChannelDef& c) { return c.name == name; });
         };
         if (! channel.name.empty() && taken (channel.name))
-            channel.name = nextCopyName (channel.name, taken);
+            channel.name = copyname::next (channel.name, taken);
 
         auto& track = song.mixer[(std::size_t) insert].name;
         if (! channel.name.empty() && (track.empty() || track == (insert == 0 ? std::string ("Master") : "Insert " + std::to_string (insert))))
@@ -841,6 +879,11 @@ int addChannelRouted (Song& song, ChannelDef channel, int insert)
 
     song.channels.push_back (std::move (channel));
     return (int) song.channels.size() - 1;
+}
+
+int newChannelInsert (Song& song, layoutstyle::Style style)
+{
+    return style == layoutstyle::Style::pattern ? 0 : song.claimFreeInsert();
 }
 
 int insertChannel (Song& song, int index, ChannelDef channel)
@@ -873,18 +916,9 @@ int cloneChannel (Song& song, int index)
 
     auto copy = song.channels[(std::size_t) index];
     copy.freeze = {}; // (round 190ay: the clone plays its own instrument; the frozen audio is the original's)
-    const auto base = copy.name;
-
-    for (int n = 2;; ++n)
-    {
-        const auto name = base + " #" + std::to_string (n);
-
-        if (std::none_of (song.channels.begin(), song.channels.end(), [&] (const ChannelDef& c) { return c.name == name; }))
-        {
-            copy.name = name;
-            break;
-        }
-    }
+    copy.name = copyname::next (copy.name, [&song] (const std::string& name) {
+        return std::any_of (song.channels.begin(), song.channels.end(), [&] (const ChannelDef& c) { return c.name == name; });
+    });
 
     return insertChannel (song, index + 1, std::move (copy));
 }
@@ -905,7 +939,7 @@ int removeChannels (Song& song, std::vector<int> channels)
     return removed;
 }
 
-bool isInsertFree (const Song& song, int track) noexcept
+bool isInsertFree (const Song& song, int track)
 {
     if (track <= 0 || track >= (int) song.mixer.size() || song.mixer[(std::size_t) track].current) // (round 190mv: FL's Current track)
         return false;
@@ -920,7 +954,10 @@ bool isInsertFree (const Song& song, int track) noexcept
         if (t != track && song.routes (t, track))
             return false;
 
-    return true;
+    // round 190rz (FL 2026, checked live: Ctrl+L skipped the empty inserts renamed "Bar" and "Foo" and took Insert 7):
+    // an insert the user has named, or given an input, a Playlist track or anything else Song::insertInUse counts, is
+    // not free either
+    return ! song.insertInUse (track);
 }
 
 std::vector<int> sendChannelsToFreeInserts (Song& song, const std::vector<int>& channels)
@@ -939,6 +976,14 @@ std::vector<int> sendChannelsToFreeInserts (Song& song, const std::vector<int>& 
         }
 
         int track = 0;
+
+        // round 190rz (FL 2026, checked live): a channel that is the only one on its insert keeps it (Ctrl+L on 808 Kick,
+        // alone on Insert 1, renamed Insert 1 "808 Kick"; 808 Clap, sharing Insert 1, moved to a free insert)
+        if (const auto own = song.channels[(std::size_t) channel].mixerTrack; own > 0 && own < (int) song.mixer.size()
+            && std::none_of (song.channels.begin(), song.channels.end(), [own, channel, &song] (const ChannelDef& c) {
+                   return c.mixerTrack == own && &c != &song.channels[(std::size_t) channel];
+               }))
+            track = own;
 
         for (int t = 1; t < (int) song.mixer.size() && track == 0; ++t)
             if (isInsertFree (song, t))

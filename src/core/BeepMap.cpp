@@ -1,6 +1,8 @@
 // FL Studio's BeepMap (REA_rodada65 §2). See BeepMap.h.
 
+#include "core/FlVoiceSettings.h"
 #include "core/BeepMap.h"
+#include "core/Vfx.h"
 #include "core/HostSlide.h"
 #include "core/ModelParams.h"
 
@@ -563,12 +565,14 @@ public:
 
     void configure (const ChannelDef& channel, double bpm) noexcept override
     {
+        voiceProps.store (channel.engineRev >= 5); // (issue #271)
         delete retired.exchange (nullptr);
         pitchCents.store (channel.sampler.pitch * 100.0f);
         maxPoly.store (channel.maxPolyphony == 1 ? 1 : 0 /* FL tells the generator its Max polyphony, not the Mono box (round 168l) */);
         const auto ppq = channel.modelParams.empty() ? 96 : std::clamp ((int) channel.modelParams[0], 1, 1 << 16);
         const auto tempo = bpm > 0.0 ? bpm : 140.0;
-        if (channel.pluginState == state && ppq == lastPpq && tempo == lastTempo)
+        const auto levelX = channel.misc.levels.modX, levelY = channel.misc.levels.modY; // (round 190rt, issue #311)
+        if (channel.pluginState == state && ppq == lastPpq && tempo == lastTempo && levelX == lastLevelX && levelY == lastLevelY)
             return;
         Params p;
         std::size_t at = 0;
@@ -584,8 +588,9 @@ public:
         lastMaxHeight = p.P[14];
         auto s = std::make_unique<Setup>();
         s->P = std::move (p);
+        flvoice::addLevelOffsets (s->P.snap.data(), levelX, levelY);
         s->ppq = ppq, s->tempo = tempo;
-        state = channel.pluginState, lastPpq = ppq, lastTempo = tempo;
+        state = channel.pluginState, lastPpq = ppq, lastTempo = tempo, lastLevelX = levelX, lastLevelY = levelY;
         delete incoming.exchange (s.release());
     }
 
@@ -648,6 +653,32 @@ public:
         nextPan = 0.0f;
         nextCents = 0.0f;
     }
+
+    // Issue #271 (round 190qo): a slide note's velocity and pan move the sounding voices' Final.Vol / Final.Pan, as FL's
+    // host does for its BeepMap (FL 2026 /R renders, REA_rodada190qo). From engine revision 5 on.
+    void voiceProperty (int key, int prop, float value) noexcept override
+    {
+        if (! voiceProps.load (std::memory_order_relaxed) || ! std::isfinite (value))
+            return;
+        for (int i = 0; i < engine->count; ++i)
+        {
+            const auto slot = engine->order[(std::size_t) i];
+            auto& v = engine->voices[(std::size_t) slot];
+            if (v.key != std::clamp (key, 0, 127) || v.proc.released)
+                continue;
+            if (prop == (int) vfx::Prop::velocity)
+            {
+                volFactor[(std::size_t) slot] = (float) ((std::pow (11.0, 1.28 * std::clamp ((double) value, 0.0, 1.0)) - 1.0) / 10.0);
+                v.fvol = (float) (channelVol * (double) volFactor[(std::size_t) slot]);
+            }
+            else if (prop == (int) vfx::Prop::pan)
+            {
+                notePan[(std::size_t) slot] = std::clamp (value, -1.0f, 1.0f);
+                v.fpan = (float) std::clamp ((double) notePan[(std::size_t) slot] + channelPan, -1.0, 1.0);
+            }
+        }
+    }
+    std::atomic<bool> voiceProps { true }; // (ChannelDef::engineRev >= 5)
 
     void noteOff (int key) noexcept override
     {
@@ -767,6 +798,7 @@ private:
     int lastMaxHeight = -1;
     int lastPpq = -1;
     double lastTempo = -1.0;
+    float lastLevelX = 0.0f, lastLevelY = 0.0f; // (round 190rt: Levels adjustment Mod X / Y)
     std::array<float, blockSize> bufL {}, bufR {};
     std::array<float, maxVoices> volFactor {}, notePan {};
     std::array<std::uint32_t, maxVoices> slotNote {}; // each voice slot's note id (round 190ej)

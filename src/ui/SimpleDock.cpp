@@ -1,4 +1,6 @@
 #include "ui/SimpleDock.h"
+#include "engine/SafeWrite.h"
+#include "core/PluginPicks.h" // round 190qi
 #include "ui/TrackerComponent.h"
 #include "ui/DemoMode.h" // (round 190np: the Drum Machine is a demo::CellSource)
 
@@ -36,6 +38,7 @@
 #include "ui/Motion.h"
 #include "ui/Theme.h"
 #include "ui/TouchKeyboard.h"
+#include "ui/TouchInput.h"
 
 namespace lynx
 {
@@ -144,6 +147,8 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        if (touch.mouseDown (e)) // round 190pm (P23): Touch mode, a long press opens the value pop-up
+            return;
         if (e.mods.isPopupMenu())
             return;
         dragging = true;
@@ -153,15 +158,31 @@ public:
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        if (touch.mouseDrag (e))
+            return;
         if (! dragging)
             return;
         const auto span = e.mods.isShiftDown() ? 640.0f : 160.0f;
         turnTo (start - (float) e.getDistanceFromDragStartY() / span);
     }
-    void mouseUp (const juce::MouseEvent&) override
+    void mouseUp (const juce::MouseEvent& e) override
     {
+        if (touch.mouseUp (e))
+            return;
         dragging = false;
         repaint();
+    }
+    // round 190pm (P23): the value pop-up with − and + (Touch mode's long press; tests call it)
+    void openValuePopup()
+    {
+        const juce::Component::SafePointer<DockKnob> safe (this);
+        ui::touchmode::showValuePopup (
+            *this, [safe] { return safe != nullptr ? safe->shown : 0.0f; },
+            [safe] (float v) {
+                if (safe != nullptr)
+                    safe->turnTo (v);
+            },
+            [safe] (float v) { return safe != nullptr && safe->valueText ? safe->valueText (v) : percent (v); });
     }
     void mouseDoubleClick (const juce::MouseEvent&) override { turnTo (resetValue); }
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel) override
@@ -186,6 +207,7 @@ public:
 private:
     float shown = 0.0f, start = 0.0f;
     bool dragging = false, dimmed = false;
+    ui::touchmode::Deferral touch { ui::touchmode::Deferral::Hooks { this, [this] (const juce::MouseEvent&) { openValuePopup(); }, {}, {}, false } };
 };
 
 // A small flat button of a card's title bar and of the sound picker (‹ › ×). Round 190jc (design190ia SG-9, SG-10): vector
@@ -461,6 +483,7 @@ public:
             // (round 190oj CS-26: with no track the knobs looked live next to a greyed Save and preset)
             blend.setDimmed (true);
             reverb.setDimmed (true);
+            echo.setDimmed (true); // (round 190qw: Echo too)
             emptyHint.setText (tr ("Select a track to see its effects."), juce::dontSendNotification);
             layoutStrip();
             return;
@@ -497,6 +520,7 @@ public:
         blend.setValue (mixer.chainBlend);
         blend.setDimmed (fx.empty());
         reverb.setDimmed (! reverb.isEnabled());
+        echo.setDimmed (! echo.isEnabled()); // (round 190qw)
         addCard.setEnabled ((int) fx.size() < maxEffectSlots);
         emptyHint.setText (fx.empty() ? tr ("No effects yet. Press + to add one, or pick a preset.") : juce::String(), juce::dontSendNotification);
         layoutStrip();
@@ -1501,11 +1525,19 @@ private:
     // the plugin host's scanned instruments (the list the plugin picker shows)
     void takePlugins()
     {
-        std::vector<soundlib::InstalledPlugin> installed;
-        for (const auto& t : engine.getPluginHost().getKnownPlugins().getTypes())
-            if (t.isInstrument)
-                installed.push_back ({ t.createIdentifierString().toStdString(), t.name.toStdString(), t.manufacturerName.toStdString(),
-                                       t.pluginFormatName.toStdString(), t.category.toStdString() });
+        // round 190qi (core/PluginPicks.h): none hidden in the Plugin manager, one entry per plugin (VST3 › CLAP › VST2)
+        std::vector<soundlib::InstalledPlugin> builds, installed;
+        std::vector<pluginpicks::Item> items;
+        auto& host = engine.getPluginHost();
+        for (const auto& t : host.getKnownPlugins().getTypes())
+            if (t.isInstrument && ! host.isHidden (t.createIdentifierString().toStdString()))
+            {
+                builds.push_back ({ t.createIdentifierString().toStdString(), t.name.toStdString(), t.manufacturerName.toStdString(),
+                                    t.pluginFormatName.toStdString(), t.category.toStdString() });
+                items.push_back ({ t.name.toStdString(), t.manufacturerName.toStdString(), t.pluginFormatName.toStdString(), true });
+            }
+        for (const auto& group : pluginpicks::groupByFormat (items))
+            installed.push_back (builds[(std::size_t) group.preferred()]);
         pluginSounds = soundlib::fromPlugins (installed);
         known = false;
     }
@@ -1557,7 +1589,7 @@ private:
                                      lines.removeEmptyStrings();
                                      lines.addIfNotAlreadyThere (fc.getResult().getFullPathName());
                                      soundFontFoldersFile().getParentDirectory().createDirectory();
-                                     soundFontFoldersFile().replaceWithText (lines.joinIntoString ("\n") + "\n");
+                                     safewrite::replaceWithText (soundFontFoldersFile(), lines.joinIntoString ("\n") + "\n");
                                      ensureSoundFontIndex (true);
                                      if (safe != nullptr)
                                          safe->refilter();
@@ -2627,7 +2659,7 @@ public:
         auto json = juce::JSON::parse (kitFile.loadFileAsString());
         if (auto* o = json.getDynamicObject())
             o->setProperty ("name", name);
-        return target.replaceWithText (juce::JSON::toString (json)) && kitFile.deleteFile();
+        return safewrite::replaceWithText (target, juce::JSON::toString (json)) && kitFile.deleteFile();
     }
 
     bool saveKit (const juce::String& rawName)
@@ -2665,7 +2697,7 @@ public:
         root->setProperty ("name", name);
         root->setProperty ("pads", pads);
         kitFolder().createDirectory();
-        return kitFolder().getChildFile (name + ".lynxkit").replaceWithText (juce::JSON::toString (juce::var (root.release())));
+        return safewrite::replaceWithText (kitFolder().getChildFile (name + ".lynxkit"), juce::JSON::toString (juce::var (root.release())));
     }
 
     bool openKit (const juce::File& file)
@@ -2922,16 +2954,16 @@ private:
         buffer.copyFrom (0, 0, recL.data(), (int) recL.size());
         if (recStereo)
             buffer.copyFrom (1, 0, recR.data(), (int) juce::jmin (recR.size(), recL.size()));
-        bool written = false;
-        if (auto out = std::unique_ptr<juce::FileOutputStream> (file.createOutputStream()))
-        {
+        // (rollup 0.1.32 step 6: round 190rm's checked writer)
+        juce::String why;
+        const auto written = safewrite::writeWithHandedStream (file, [&] (std::unique_ptr<juce::OutputStream>& out) {
             juce::WavAudioFormat wav;
-            if (auto writer = std::unique_ptr<juce::AudioFormatWriter> (wav.createWriterFor (out.get(), recRate, (unsigned) buffer.getNumChannels(), 24, {}, 0)))
-            {
-                out.release();
-                written = writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
-            }
-        }
+            auto writer = std::unique_ptr<juce::AudioFormatWriter> (wav.createWriterFor (out.get(), recRate, (unsigned) buffer.getNumChannels(), 24, {}, 0));
+            if (writer == nullptr)
+                return false;
+            out.release();
+            return writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
+        }, why);
         recL.clear();
         recR.clear();
         if (written)
@@ -3747,7 +3779,7 @@ bool SimpleDock::setFavouritePreset (const juce::String& name, bool on)
     else
         lines.removeString (name.trim());
     favouritesFile().getParentDirectory().createDirectory();
-    return favouritesFile().replaceWithText (lines.joinIntoString ("\n") + (lines.isEmpty() ? "" : "\n"));
+    return safewrite::replaceWithText (favouritesFile(), lines.joinIntoString ("\n") + (lines.isEmpty() ? "" : "\n"));
 }
 
 bool SimpleDock::saveUserPreset (AudioEngine& engine, int insert, const juce::String& rawName)
@@ -3759,7 +3791,7 @@ bool SimpleDock::saveUserPreset (AudioEngine& engine, int insert, const juce::St
     const auto file = userPresetFolder().getChildFile (name + ProjectFile::mixerTrackStateExtension);
     file.getParentDirectory().createDirectory();
     const auto state = chains::stateOf (engine.getSong().mixer[(std::size_t) insert], name.toStdString());
-    if (! file.replaceWithText (ProjectFile::mixerTrackStateToJson (state)))
+    if (! safewrite::replaceWithText (file, ProjectFile::mixerTrackStateToJson (state)))
         return false;
     engine.editSong ([insert, n = name.toStdString()] (Song& s) {
         if (insert < (int) s.mixer.size())

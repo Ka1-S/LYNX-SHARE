@@ -1,4 +1,5 @@
 #include "ui/Theme.h"
+#include "engine/SafeWrite.h"
 #include "ui/ModRing.h"
 #include "ui/LiveLook.h"
 #include "ui/TextCache.h"
@@ -152,7 +153,7 @@ bool savedCondensedLabels() { return condensedFile().loadFileAsString().trim() =
 void saveCondensedLabels (bool on)
 {
     if (on)
-        condensedFile().replaceWithText ("1");
+        safewrite::replaceWithText (condensedFile(), "1");
     else
         condensedFile().deleteFile();
 }
@@ -405,6 +406,8 @@ ClipLook clipBody (juce::Colour clipColour, juce::Colour trackColour, ClipKind k
     {
         case ClipStyle::flTint:
         {
+            clipColour = softened (clipColour); // (round 190qw: the Soft look's muted colours)
+            trackColour = softened (trackColour);
             look.headerTop = add (clipColour, -13);
             look.headerBottom = add (clipColour, -28);
             look.edge = liveShade (clipColour, 0.66f).withAlpha (1.0f);
@@ -475,6 +478,7 @@ float contrast (juce::Colour a, juce::Colour b)
 
 juce::Colour colourFill (juce::Colour c, float lo, float hi)
 {
+    c = softened (c); // (round 190qw: the Soft look's muted colours)
     return c.withBrightness (juce::jlimit (lo, hi, c.getBrightness()));
 }
 
@@ -498,7 +502,8 @@ juce::String fitMiddle (const juce::String& text, const juce::Font& font, float 
         juce::String fitted;
     };
     static std::unordered_multimap<std::uint64_t, Entry> cache;
-    const auto height = std::llround ((double) font.getHeight() * 100.0);
+    // (round 190qw: and its horizontal scale, as the Playlist's FL header names narrow before they lose letters)
+    const auto height = std::llround ((double) font.getHeight() * 100.0) * 1000 + std::llround ((double) font.getHorizontalScale() * 100.0);
     const auto quarters = juce::roundToInt (width * 4.0f);
     const auto name = font.getTypefaceName(), style = font.getTypefaceStyle();
     const auto h = mix (mix (mix (mix (mix (0x9b05688c2b3e6c1full, (std::uint64_t) text.hashCode64()), (std::uint64_t) height), (std::uint64_t) (std::uint32_t) quarters),
@@ -549,6 +554,17 @@ void drawKeycap (juce::Graphics& g, juce::Rectangle<int> r, juce::Colour fill, b
         return;
     const auto direct = [fill, lit] (juce::Graphics& k, juce::Rectangle<float> b) {
         using namespace colour;
+        if (softLook) // (round 190qw: the Soft look's flat step, as 0.1.29 drew it; lit: a hairline of the light edge)
+        {
+            k.setColour (fill);
+            k.fillRoundedRectangle (b, 2.0f);
+            if (lit)
+            {
+                k.setColour (fill.brighter (0.3f));
+                k.fillRect (juce::Rectangle<float> (b.getX() + 2.0f, b.getY(), b.getWidth() - 4.0f, 1.0f));
+            }
+            return;
+        }
         const auto x = b.getX(), y = b.getY(), w = b.getWidth(), h = b.getHeight();
         const auto slotY = y + std::round (h * 0.25f);
         k.setColour (fill);
@@ -577,6 +593,12 @@ void drawStepStrip (juce::Graphics& g, juce::Rectangle<int> firstCell, int pitch
         return;
     const auto w = (float) firstCell.getWidth();
     const auto cell = [ghost, w] (juce::Graphics& k, juce::Rectangle<float> c, juce::Colour fill) {
+        if (! ghost && softLook) // (round 190qw: the Soft look's flat step)
+        {
+            k.setColour (fill);
+            k.fillRoundedRectangle (c, 2.0f);
+            return;
+        }
         if (! ghost)
         {
             using namespace colour; // (drawKeycap's keycap, unlit)
@@ -657,6 +679,8 @@ void drawStepStripOver (juce::Graphics& g, juce::Rectangle<int> firstCell, int p
 
 void fillPlate (juce::Graphics& g, juce::Rectangle<float> r, float corner, juce::Colour top, juce::Colour bottom, bool squareBottom)
 {
+    if (softLook) // (round 190qw: the Soft look's plates are flat, the mean of the two colours)
+        top = bottom = top.interpolatedWith (bottom, 0.5f);
     if (r.isEmpty() || ! g.clipRegionIntersects (r.getSmallestIntegerContainer()))
         return;
     const auto direct = [corner, top, bottom, squareBottom] (juce::Graphics& k, juce::Rectangle<float> b) {
@@ -1621,7 +1645,7 @@ void saveTextSize (int percent)
     if (textsize::clamp (percent) == textsize::standard)
         textSizeFile().deleteFile();
     else
-        textSizeFile().replaceWithText (juce::String (textsize::clamp (percent)));
+        safewrite::replaceWithText (textSizeFile(), juce::String (textsize::clamp (percent)));
 }
 
 // --- Settings › General › Bold text (round 190jp) ------------------------------------------------------------
@@ -1645,7 +1669,7 @@ void saveBoldText (int setting)
     if (juce::jlimit (0, 2, setting) == 0)
         boldTextFile().deleteFile();
     else
-        boldTextFile().replaceWithText (juce::String (juce::jlimit (0, 2, setting)));
+        safewrite::replaceWithText (boldTextFile(), juce::String (juce::jlimit (0, 2, setting)));
 }
 
 juce::String savedUiFont() { return uiFontFile().loadFileAsString().trim(); }
@@ -1655,7 +1679,7 @@ void saveUiFont (const juce::String& family)
     if (family.isEmpty())
         uiFontFile().deleteFile();
     else
-        uiFontFile().replaceWithText (family);
+        safewrite::replaceWithText (uiFontFile(), family);
 }
 
 juce::String LookAndFeel::applyInterfaceFont (const juce::String& languageId, const juce::String& runOverride)
@@ -1831,6 +1855,116 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
     }
 }
 
+namespace
+{
+struct SliderPopupWatch final : juce::Timer
+{
+    struct Entry
+    {
+        juce::Component::SafePointer<juce::Slider> slider;
+        bool focused = false; // (its window had the focus when the bubble opened)
+    };
+    std::vector<Entry> list;
+
+    static bool windowFocused (const juce::Component& c)
+    {
+        auto* peer = c.getPeer();
+        return peer != nullptr && peer->isFocused();
+    }
+
+    void add (juce::Slider& s)
+    {
+        for (auto& e : list)
+            if (e.slider.getComponent() == &s)
+                return;
+        list.push_back ({ &s, windowFocused (s) });
+        if (! isTimerRunning())
+            startTimer (60);
+    }
+
+    static bool shouldClose (const Entry& e)
+    {
+        auto& s = *e.slider;
+        if (! s.isShowing())
+            return true;
+        if (s.isMouseButtonDown())
+            return false; // (dragged: the bubble follows the value)
+        if (e.focused && ! windowFocused (s))
+            return true;
+        const auto pointer = juce::Desktop::getInstance().getMainMouseSource().getScreenPosition().roundToInt();
+        return ! pointOnVisiblePart (s, pointer);
+    }
+
+    int check()
+    {
+        int closed = 0;
+        for (auto it = list.begin(); it != list.end();)
+        {
+            auto* s = it->slider.getComponent();
+            if (s == nullptr || s->getCurrentPopupDisplay() == nullptr)
+            {
+                it = list.erase (it);
+                continue;
+            }
+            if (shouldClose (*it))
+            {
+                // (Slider's own mouse-exit is what closes the bubble; called as the base's, an override cannot skip it)
+                const auto source = juce::Desktop::getInstance().getMainMouseSource();
+                const auto now = juce::Time::getCurrentTime();
+                const juce::MouseEvent exit (source, {}, juce::ModifierKeys::currentModifiers, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, s, s, now, {}, now, 0, false);
+                s->juce::Slider::mouseExit (exit);
+                ++closed;
+                it = list.erase (it);
+                continue;
+            }
+            ++it;
+        }
+        if (list.empty())
+            stopTimer();
+        return closed;
+    }
+
+    void timerCallback() override { check(); }
+};
+
+SliderPopupWatch& sliderPopupWatch()
+{
+    static SliderPopupWatch w;
+    return w;
+}
+} // namespace
+
+bool pointOnVisiblePart (const juce::Component& c, juce::Point<int> screen)
+{
+    auto area = c.getScreenBounds();
+    for (auto* p = c.getParentComponent(); p != nullptr && ! area.isEmpty(); p = p->getParentComponent())
+        area = area.getIntersection (p->getScreenBounds());
+    if (! area.contains (screen))
+        return false;
+    // (another window or a part drawn over it: the component under the pointer must be it or one of its own parts)
+    if (auto* top = c.getTopLevelComponent(); top != nullptr && top->isShowing())
+        if (auto* under = top->getComponentAt (top->getLocalPoint (nullptr, screen)); under != nullptr && under != &c && ! c.isParentOf (under))
+            if (dynamic_cast<juce::BubbleComponent*> (under) == nullptr)
+                return false;
+    return true;
+}
+
+void watchSliderPopup (juce::Slider& slider)
+{
+    sliderPopupWatch().add (slider);
+}
+
+int checkSliderPopupsNow()
+{
+    return sliderPopupWatch().check();
+}
+
+int LookAndFeel::getSliderPopupPlacement (juce::Slider& slider)
+{
+    watchSliderPopup (slider); // (asked once, as the bubble is made)
+    return juce::LookAndFeel_V4::getSliderPopupPlacement (slider);
+}
+
 juce::Font LookAndFeel::getTextButtonFont (juce::TextButton&, int buttonHeight)
 {
     return uiFont (juce::jmin ((float) type::body, (float) buttonHeight * 0.6f));
@@ -1861,6 +1995,17 @@ void LookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, b
         return;
     }
 
+    // round 190qw (design190oj WG-8): a close button labelled with the "×" glyph (welcome card, Next-3 card, tours, the
+    // Lyrics / Finish / Start-from panels, Browser search, automation rows...) gets the vector close icon: the text glyph was
+    // 5 px tall in a 30 px button (100 %) and read as a dot; the icon is 10 px at 100 % and scales crisply
+    // (compared as one character: no string is made on every paint)
+    const auto text = button.getButtonText(); // (a reference-counted copy)
+    if (auto c = text.getCharPointer(); *c == (juce::juce_wchar) 0xd7 && (++c).isEmpty())
+    {
+        const auto side = juce::jlimit (8.0f, 14.0f, (float) juce::jmin (button.getWidth(), button.getHeight()) * 0.42f);
+        icons::draw (g, Icon::close, button.getLocalBounds().toFloat().withSizeKeepingCentre (side * 24.0f / 11.0f, side * 24.0f / 11.0f), fg);
+        return;
+    }
     g.drawFittedText (button.getButtonText(), area, juce::Justification::centred, 2, 0.85f);
     tooltipIfCut (button, button, font, button.getButtonText(), area, 2, 0.85f);
 }
@@ -2283,10 +2428,16 @@ void LookAndFeel::drawMenuBarItem (juce::Graphics& g, int width, int height, int
 
 // --- sliders ---------------------------------------------------------------------------------------
 
+// A range symmetric round 0 (pan, pitch): the knobs draw their arc and (round 190qw) the linear sliders their fill from the centre
+static bool bipolarRange (const juce::Slider& slider)
+{
+    return slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0
+           && std::abs (slider.getMinimum() + slider.getMaximum()) < 1e-6 * (slider.getMaximum() - slider.getMinimum());
+}
+
 void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float pos, float, float, juce::Slider& slider)
 {
-    const auto bipolar = slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0
-                         && std::abs (slider.getMinimum() + slider.getMaximum()) < 1e-6 * (slider.getMaximum() - slider.getMinimum());
+    const auto bipolar = bipolarRange (slider);
     if (const auto* skinned = slider.getProperties().getVarPointer (skin::sliderProperty)) // a plugin page's knob (ui/PluginSkin.h)
     {
         const auto packed = (int) slider.getProperties().getWithDefault (skin::styleProperty, 0);
@@ -2359,7 +2510,13 @@ void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int width, 
     {
         const auto track = juce::Rectangle<float> (bounds.getCentreX() - trackWidth / 2, bounds.getY(), trackWidth, bounds.getHeight());
         fillRounded (g, track, trackWidth / 2, bg0);
-        fillRounded (g, track.withTop (sliderPos), trackWidth / 2, trackColour.withAlpha (0.85f));
+        if (bipolarRange (slider)) // (round 190qw, design190oj WG-20: from the centre, as the knobs)
+        {
+            const auto zero = (float) slider.getPositionOfValue (0.0);
+            fillRounded (g, track.withTop (juce::jmin (zero, sliderPos)).withBottom (juce::jmax (zero, sliderPos)), trackWidth / 2, trackColour.withAlpha (0.85f));
+        }
+        else
+            fillRounded (g, track.withTop (sliderPos), trackWidth / 2, trackColour.withAlpha (0.85f));
 
         // fader cap
         const auto capWidth = juce::jmin (bounds.getWidth() - 2.0f, 26.0f);
@@ -2373,7 +2530,13 @@ void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int width, 
     {
         const auto track = juce::Rectangle<float> (bounds.getX(), bounds.getCentreY() - trackWidth / 2, bounds.getWidth(), trackWidth);
         fillRounded (g, track, trackWidth / 2, bg0);
-        fillRounded (g, track.withRight (sliderPos), trackWidth / 2, trackColour.withAlpha (0.85f));
+        if (bipolarRange (slider)) // (round 190qw, WG-20: from the centre, as the knobs)
+        {
+            const auto zero = (float) slider.getPositionOfValue (0.0);
+            fillRounded (g, track.withLeft (juce::jmin (zero, sliderPos)).withRight (juce::jmax (zero, sliderPos)), trackWidth / 2, trackColour.withAlpha (0.85f));
+        }
+        else
+            fillRounded (g, track.withRight (sliderPos), trackWidth / 2, trackColour.withAlpha (0.85f));
 
         const auto thumb = juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ sliderPos, bounds.getCentreY() });
         g.setColour (active ? juce::Colour (0xfff4f5f7) : juce::Colour (0xffd4d7dd));
@@ -2449,8 +2612,10 @@ void LookAndFeel::drawTabButton (juce::TabBarButton& button, juce::Graphics& g, 
 
     if (front)
         fillRounded (g, area.reduced (2.0f, 4.0f), radius::md, bg3);
-    else if (isMouseOver || isMouseDown)
-        fillRounded (g, area.reduced (2.0f, 4.0f), radius::md, bg2);
+    else if (isMouseDown) // (round 190qw: the one state language, pressed = the inset colour)
+        fillRounded (g, area.reduced (2.0f, 4.0f), radius::md, bg0);
+    else if (isMouseOver) // (round 190qw: bg2 did not show on the bg2 tab bars, e.g. Settings: a lift towards the front tab's bg3)
+        fillRounded (g, area.reduced (2.0f, 4.0f), radius::md, bg2.interpolatedWith (bg4, 0.5f));
 
     if (front)
     {

@@ -1,5 +1,5 @@
 ---
-source: f6f0977999
+source: ee6ca2a4d9
 ---
 O LYNX SHARE mantém o layout que você conhece: um Channel Rack, patterns, uma Playlist e um Mixer, com as mesmas teclas. Ele abre projetos `.flp` diretamente e pode gravar um de volta.
 
@@ -14,7 +14,7 @@ O LYNX SHARE é um programa independente. Ele não é afiliado, endossado nem pa
 O que é diferente do FL Studio:
 
 - Os plugins próprios do FL Studio tocam em motores que o LYNX SHARE recriou, cada um com um nível de qualidade (abaixo). O FL Studio em si não é necessário para abrir um `.flp`.
-- As adições próprias do LYNX SHARE ficam desligadas até você ligá-las em `Opções › Extras do LYNX...`.
+- As adições próprias do LYNX SHARE que mudam o que teclas, cliques ou arquivos fazem ficam desligadas até você ligá-las em `Opções › Extras do LYNX...`; as que só mudam o visual vêm ligadas, e o botão **Igual ao FL** da página desliga todas.
 - Mais dois layouts funcionam no mesmo projeto: o de disparo de clipes (uma grade de clipes com cenas) e o Simples (uma janela com faixas, loops e gravação rápida).
 - Uma [sessão online](/learn/online-session/) põe até 4 pessoas em um só projeto, ao vivo.
 
@@ -35,9 +35,9 @@ O que é diferente do FL Studio:
 | Browser | `Alt+F8` |
 | Modo Pattern / Song | `L` |
 | Desfazer | `Ctrl+Z` desfaz, ou refaz depois de um desfazer. `Ctrl+Alt+Z` desfaz para trás |
-| Salvar nova versão | `Ctrl+Alt+S` |
+| Salvar nova versão | `Ctrl+N` (como no FL Studio) ou `Ctrl+Alt+S` |
 | Exportar | `Ctrl+R`, MP3 em `Ctrl+Shift+R`, MIDI em `Ctrl+Shift+M` |
-| Inserts, envios e sidechain do Mixer | Os mesmos, com 10 slots de efeito por insert |
+| Inserts, envios e sidechain do Mixer | Os mesmos, com até 25 slots de efeito por insert (padrão 10) |
 | Fruity Wrapper | Plugins de terceiros são hospedados diretamente, veja [Plugins de terceiros](/wiki/plugins/) |
 | Geradores e efeitos nativos | Tocam em motores que o LYNX SHARE recriou, veja abaixo |
 | Arquivo de projeto `.flp` | Arquivo de projeto `.lynx` |

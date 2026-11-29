@@ -545,6 +545,9 @@ int runClapExtTest (const juce::String& pluginPath, const juce::String& reportPa
         check (log.contains ("save context=0"), "plugin log: the project's state without a context (clap.state)");
         check (log.contains ("render offline") && log.contains ("render realtime"), "plugin log: render mode offline, then real-time");
         check (log.contains ("preset high level=0.75"), "plugin log: preset loaded through preset-load");
+        // round 190rk: one buffer per declared audio port (FabFilter's CLAP effects crashed without), and a transport
+        check (log.contains ("ports in=2 out=2 side_channels=2 aux_writable=1"), "plugin log: process() got a buffer for each of its 2 + 2 ports");
+        check (log.contains ("transport=1"), "plugin log: process() got the host's transport");
     }
     report << "--- plugin log ---\n" << log;
     report << "result=" << (failures == 0 ? "OK" : "FAILED") << "\n";
@@ -1156,5 +1159,312 @@ int runPluginBench (const juce::String& listOrPlugin, const juce::String& report
     }
     juce::File (reportPath).replaceWithText (out + "result=OK\n");
     return 0;
+}
+
+// Round 190sj (Discord, 10.net 11-26: "DAW 90 BPM, the plugin's internal tempo 140 BPM"): the song's tempo as each hosted
+// plugin reads it, in every hosting mode. Test plugins that say what they read: LYNX Test Synth (VST3, its log's last
+// field), LYNX Test Ext (CLAP, "T <tempo>" lines), lynx_test_vst2 (its state chunk: the last tempo / 1000) and a JSFX that
+// plays the tempo / 1000 as a constant (its output read back from the render). Each plugin is checked inside LYNX and in a process of its own (Settings › Plugin processes),
+// with the song at 90 BPM, then a tempo automation clip that goes to 150 BPM at bar 3, then the song's tempo changed to
+// 120 BPM between two renders. Offline renders (no device): the tempo comes from the same renderer as live playback.
+int runTempoSyncTest (const juce::StringArray& pluginPaths, const juce::String& reportPath)
+{
+    juce::String report;
+    auto failures = 0;
+    const auto check = [&] (bool ok, const juce::String& what) {
+        report << (ok ? "ok   " : "FAIL ") << what << "\n";
+        juce::File (reportPath).replaceWithText (report);
+        if (! ok)
+            ++failures;
+    };
+    constexpr double rate = 44100.0;
+    const auto logFile = juce::File (reportPath).getSiblingFile (juce::File (reportPath).getFileNameWithoutExtension() + "-plugin.txt");
+    const auto sameTempo = [] (double a, double b) { return std::abs (a - b) < 0.01; };
+
+    for (const auto& path : pluginPaths)
+        for (const auto separate : { false, true })
+        {
+            const auto modeBefore = pluginSandboxMode();
+            setPluginSandboxMode (separate ? SandboxMode::perPlugin : SandboxMode::inProcess);
+            const juce::ScopeGuard modeBack { [modeBefore] { setPluginSandboxMode (modeBefore); } };
+            const juce::String tag = juce::File (path).getFileName() + (separate ? " (own process)" : " (in LYNX)");
+
+            // what the plugin said it read: the tempi of its log while playing, or its own report after the render
+            struct Seen
+            {
+                std::vector<double> tempi; // in order, each change once
+                double last = -1.0;
+            };
+            enum class Kind { vst3Log, clapLog, vst2Chunk, jsfxSlider } kind {};
+            const auto readLog = [&] {
+                Seen seen;
+                juce::StringArray lines;
+                lines.addLines (logFile.loadFileAsString());
+                for (int i = 0; i < 32; ++i) // (the VST3 synth writes <path>.<instance>)
+                    if (const auto f = logFile.getFullPathName() + "." + juce::String (i); juce::File (f).existsAsFile())
+                        lines.addLines (juce::File (f).loadFileAsString());
+                for (const auto& l : lines)
+                {
+                    const auto parts = juce::StringArray::fromTokens (l, " ", "");
+                    double tempo = -2.0;
+                    if (kind == Kind::clapLog && parts.size() >= 3 && parts[0] == "T" && parts[2] == "1")
+                        tempo = parts[1] == "none" ? -1.0 : parts[1].getDoubleValue();
+                    else if (kind == Kind::vst3Log && parts.size() >= 7 && parts[0].startsWith ("P") && parts[3] == "1")
+                        tempo = parts[6].getDoubleValue();
+                    if (tempo > -2.0 && (seen.tempi.empty() || ! sameTempo (seen.tempi.back(), tempo)))
+                        seen.tempi.push_back (tempo);
+                }
+                if (! seen.tempi.empty())
+                    seen.last = seen.tempi.back();
+                return seen;
+            };
+
+            // one render of `seconds` from the song's start; `edit` changes the song first (a later render, same engine)
+            struct Engine
+            {
+                std::unique_ptr<AudioEngine> engine;
+                juce::AudioProcessorParameter* tempoParam = nullptr;
+            };
+            const auto makeSong = [&] (const juce::PluginDescription& type, bool automation) {
+                Song s;
+                s.mixer = Song::defaultMixer (2);
+                s.bpm = 90.0;
+                s.mode = PlayMode::song;
+                PluginRef ref;
+                ref.id = type.createIdentifierString().toStdString();
+                ref.name = type.name.toStdString();
+                if (type.isInstrument)
+                {
+                    ChannelDef c;
+                    c.name = ref.name;
+                    c.instrument = InstrumentKind::plugin;
+                    c.plugin = ref;
+                    c.mixerTrack = 1;
+                    s.channels.push_back (c);
+                    Pattern pat;
+                    pat.name = "Notes";
+                    for (int k = 0; k < 16; ++k)
+                    {
+                        Note n;
+                        n.channel = 0;
+                        n.key = 60;
+                        n.start = k * ppq;
+                        n.length = ppq / 2;
+                        pat.notes.push_back (n);
+                    }
+                    s.patterns = { pat };
+                    s.currentPattern = 0;
+                    Clip clip;
+                    clip.kind = ClipKind::pattern;
+                    clip.pattern = 0;
+                    clip.start = 0;
+                    clip.length = 16 * ppq;
+                    clip.track = 1;
+                    s.playlist.push_back (clip);
+                }
+                else
+                {
+                    EffectSlot slot;
+                    slot.kind = EffectKind::plugin;
+                    slot.smartDisable = false;
+                    slot.plugin = ref;
+                    s.mixer[0].effects.push_back (slot);
+                }
+                if (automation)
+                {
+                    Automation a;
+                    a.name = "Tempo";
+                    a.target = { AutomationTargetKind::tempo, 0, 0, 0 };
+                    AutomationPoint p0, p1;
+                    p0.tick = 0;
+                    p0.value = valueFromTempo (90.0);
+                    p0.mode = (std::uint8_t) flcurve::hold;
+                    p1.tick = 8 * ppq; // bar 3
+                    p1.value = valueFromTempo (150.0);
+                    p1.mode = (std::uint8_t) flcurve::hold;
+                    a.points = { p0, p1 };
+                    s.automations.push_back (a);
+                    Clip c;
+                    c.kind = ClipKind::automation;
+                    c.automation = 0;
+                    c.start = 0;
+                    c.length = 16 * ppq;
+                    c.track = 0;
+                    s.playlist.push_back (c);
+                }
+                return s;
+            };
+            const auto pluginOf = [] (AudioEngine& e, bool instrument) -> juce::AudioPluginInstance* {
+                if (instrument)
+                {
+                    if (auto* p = dynamic_cast<PluginInstrument*> (e.getChannelInstrument (0).get()))
+                        return &p->getInstance();
+                }
+                else if (auto* p = dynamic_cast<PluginEffect*> (e.getEffect (0, 0).get()))
+                    return &p->getInstance();
+                return nullptr;
+            };
+            // the plugin's own report after a render (VST2: its chunk; JSFX: its slider), else the log's last tempo
+            const auto reported = [&] (AudioEngine& e, bool instrument) {
+                if (kind == Kind::vst3Log || kind == Kind::clapLog)
+                    return readLog().last;
+                auto* plugin = pluginOf (e, instrument);
+                if (plugin == nullptr)
+                    return -3.0;
+                juce::MemoryBlock state;
+                plugin->getStateInformation (state);
+                const auto* b = static_cast<const char*> (state.getData());
+                for (std::size_t i = 0; i + 12 <= state.getSize(); ++i)
+                    if (std::memcmp (b + i, "LXV2", 4) == 0)
+                    {
+                        float tempo = 0.0f;
+                        std::memcpy (&tempo, b + i + 8, 4);
+                        return (double) tempo * 1000.0;
+                    }
+                // (JUCE's VST2 / LYNX's host may keep the chunk base64-encoded inside an XML)
+                if (auto xml = juce::parseXML (state.toString()))
+                    for (auto* el : xml->getChildIterator())
+                    {
+                        juce::MemoryBlock inner;
+                        if (inner.fromBase64Encoding (el->getAllSubText().trim()))
+                            for (std::size_t i = 0; i + 12 <= inner.getSize(); ++i)
+                                if (std::memcmp (static_cast<const char*> (inner.getData()) + i, "LXV2", 4) == 0)
+                                {
+                                    float tempo = 0.0f;
+                                    std::memcpy (&tempo, static_cast<const char*> (inner.getData()) + i + 8, 4);
+                                    return (double) tempo * 1000.0;
+                                }
+                    }
+                return -3.0;
+            };
+
+            setEnv ("LYNX_TEST_EXT_LOG", logFile.getFullPathName());
+            setEnv ("LYNX_TEST_SYNTH_LOG", logFile.getFullPathName());
+            // (emptied in place: a plugin keeps its log open, appending, while its module stays loaded)
+            const auto clearLogs = [&] {
+                const auto empty = [] (const juce::File& f) {
+                    if (! f.existsAsFile())
+                        return;
+                    juce::FileOutputStream out (f);
+                    if (out.openedOk())
+                    {
+                        out.setPosition (0);
+                        out.truncate();
+                    }
+                };
+                empty (logFile);
+                for (int i = 0; i < 32; ++i)
+                    empty (juce::File (logFile.getFullPathName() + "." + juce::String (i)));
+            };
+
+            // 1. a tempo automation clip: 90 BPM, 150 from bar 3
+            {
+                clearLogs();
+                AudioEngine offline (false);
+                auto& host = offline.getPluginHost();
+                const auto type = firstType (host, path);
+                if (! type)
+                {
+                    check (false, tag + ": the plugin is found");
+                    continue;
+                }
+                const auto format = type->pluginFormatName;
+                kind = format == "VST3" ? Kind::vst3Log : format == ClapPluginFormat::formatName ? Kind::clapLog : format == "JSFX" ? Kind::jsfxSlider : Kind::vst2Chunk;
+                offline.setSong (makeSong (*type, true));
+                const auto plugin = pluginOf (offline, type->isInstrument);
+                check (plugin != nullptr, tag + ": hosted (" + format + ")");
+                if (plugin == nullptr)
+                    continue;
+                double before = -3.0, after = -3.0;
+                if (kind == Kind::jsfxSlider)
+                {
+                    // (its output: the tempo / 1000 at 4 s, in bar 2 at 90 BPM, and at 6.5 s, in bar 3 at 150 BPM)
+                    const auto wavFile = logFile.getSiblingFile ("tempo-jsfx.wav");
+                    wavFile.deleteFile();
+                    {
+                        juce::WavAudioFormat wav;
+                        std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (wavFile.createOutputStream().release(), rate, 2, 32, {}, 0));
+                        if (writer != nullptr)
+                            offline.renderOffline (7.0, rate, writer.get());
+                    }
+                    juce::AudioFormatManager formats;
+                    formats.registerBasicFormats();
+                    if (std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (wavFile)); reader != nullptr)
+                    {
+                        juce::AudioBuffer<float> audio (2, (int) reader->lengthInSamples);
+                        reader->read (&audio, 0, (int) reader->lengthInSamples, 0, true, true);
+                        const auto at = [&audio] (double seconds) {
+                            const auto i = (int) (seconds * rate);
+                            return i < audio.getNumSamples() ? (double) audio.getSample (0, i) * 1000.0 : -3.0;
+                        };
+                        before = at (4.0);
+                        after = at (6.5);
+                    }
+                    wavFile.deleteFile();
+                }
+                else
+                {
+                    offline.renderOffline (4.0, rate); // (bar 1-2 at 90 BPM: 5.33 s)
+                    before = reported (offline, type->isInstrument);
+                    offline.renderOffline (7.0, rate); // (bar 3 from 5.33 s at 150 BPM: 3.2 s long; the clip ends at 8.53 s)
+                    after = reported (offline, type->isInstrument);
+                }
+                const auto log = kind == Kind::vst3Log || kind == Kind::clapLog ? readLog() : Seen {};
+                juce::String series;
+                for (auto t : log.tempi)
+                    series << juce::String (t, 2) << " ";
+                report << "     " << tag << ": before bar 3 " << juce::String (before, 2) << ", after " << juce::String (after, 2)
+                       << (series.isNotEmpty() ? ", log " + series : juce::String()) << "\n";
+                check (sameTempo (before, 90.0), tag + ": 90 BPM reaches the plugin");
+                check (sameTempo (after, 150.0), tag + ": the tempo automation (150 BPM from bar 3) reaches it");
+            }
+            // 2. the song's tempo changed between two renders (the same engine and plugin)
+            {
+                clearLogs();
+                AudioEngine offline (false);
+                auto& host = offline.getPluginHost();
+                const auto type = firstType (host, path);
+                if (! type)
+                    continue;
+                offline.setSong (makeSong (*type, false));
+                const auto renderAndRead = [&] {
+                    if (kind != Kind::jsfxSlider)
+                    {
+                        offline.renderOffline (1.0, rate);
+                        return reported (offline, type->isInstrument);
+                    }
+                    const auto wavFile = logFile.getSiblingFile ("tempo-jsfx.wav");
+                    wavFile.deleteFile();
+                    {
+                        juce::WavAudioFormat wav;
+                        std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (wavFile.createOutputStream().release(), rate, 2, 32, {}, 0));
+                        if (writer != nullptr)
+                            offline.renderOffline (1.0, rate, writer.get());
+                    }
+                    juce::AudioFormatManager formats;
+                    formats.registerBasicFormats();
+                    double v = -3.0;
+                    if (std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (wavFile)); reader != nullptr && reader->lengthInSamples > 22050)
+                    {
+                        juce::AudioBuffer<float> audio (2, (int) reader->lengthInSamples);
+                        reader->read (&audio, 0, (int) reader->lengthInSamples, 0, true, true);
+                        v = (double) audio.getSample (0, 22050) * 1000.0;
+                    }
+                    wavFile.deleteFile();
+                    return v;
+                };
+                const auto first = renderAndRead();
+                offline.editSong ([] (Song& s) { s.bpm = 120.0; });
+                clearLogs();
+                const auto second = renderAndRead();
+                report << "     " << tag << ": song at 90 BPM " << juce::String (first, 2) << ", changed to 120 BPM " << juce::String (second, 2) << "\n";
+                check (sameTempo (first, 90.0) && sameTempo (second, 120.0), tag + ": a tempo change reaches it (no stale tempo)");
+            }
+        }
+    setEnv ("LYNX_TEST_EXT_LOG", {});
+    setEnv ("LYNX_TEST_SYNTH_LOG", {});
+    report << (failures == 0 ? "result=OK" : "result=FAILED (" + juce::String (failures) + ")") << "\n";
+    juce::File (reportPath).replaceWithText (report);
+    return failures == 0 ? 0 : 1;
 }
 } // namespace lynx

@@ -1,5 +1,7 @@
 #include "ui/ExportDialog.h"
+#include "engine/SafeWrite.h"
 
+#include "core/ExportDone.h"
 #include "core/PatternBlocks.h"
 #include "core/ExportNaming.h"
 #include "core/ProjectKey.h"
@@ -22,6 +24,8 @@
 #include "core/HardwareInsert.h"
 #include "platform/Paths.h"
 #include "ui/FileChoosers.h"
+#include "ui/WorkflowExtras.h"
+#include "core/SaveExtras.h"
 #include "ui/WindowOwner.h"
 
 #include "engine/AacEncoder.h"
@@ -74,6 +78,29 @@ void writeVideoWithMix (const Song& song, const exportopts::Options& o, const ju
     }).detach();
 }
 
+// Issue #280 (round 190qr, LYNX extras, off by default; core/ExportDone.h): the window that says an export finished,
+// and the chime. The chime plays once the render has given the plugins back (the caller posts it after its own delete).
+void showExportDoneWindow (const juce::String& title, const juce::String& text, const juce::File& folderOf)
+{
+    auto* w = new juce::AlertWindow (title, text, juce::MessageBoxIconType::InfoIcon);
+    w->addButton (tr ("Show in folder"), 2);
+    w->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey), juce::KeyPress (juce::KeyPress::escapeKey));
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([folderOf] (int result) {
+                            if (result == 2)
+                                folderOf.revealToUser();
+                        }),
+                        true);
+}
+
+void playExportDoneSoundLater()
+{
+    if (exportdone::sound())
+        juce::MessageManager::callAsync ([] {
+            if (exportdone::playSound)
+                exportdone::playSound();
+        });
+}
+
 class ExportThread final : public juce::ThreadWithProgressWindow
 {
 public:
@@ -104,6 +131,16 @@ public:
 
             onDone (ok);
         }
+        else if (ok && exportdone::window()) // issue #280 (round 190qr, LYNX extra): a window says it is done
+        {
+            showExportDoneWindow (tr ("Export complete"),
+                                  file.getFullPathName() + "\n\n" + tr ("Peak: {0} dBFS", { juce::String (juce::Decibels::gainToDecibels (job->getPeak()), 1) })
+                                      + (job->getInfo().isEmpty() ? juce::String() : "\n" + job->getInfo())
+                                      + (job->getNotice().isEmpty() ? juce::String() : "\n\n" + job->getNotice()),
+                                  file);
+            if (reveal)
+                file.revealToUser();
+        }
         else if (ok && reveal)
             file.revealToUser(); // "Show the file(s) when complete"
         else if (ok && job->getNotice().isEmpty())
@@ -127,6 +164,8 @@ public:
             then();
         // the export engine is torn down on the UI thread (plugins require this)
         juce::MessageManager::callAsync ([this] { delete this; });
+        if (ok && ! onDone)
+            playExportDoneSoundLater(); // (issue #280: after the delete above, so the plugins play again)
     }
 
 private:
@@ -164,7 +203,7 @@ class StemsThread final : public juce::ThreadWithProgressWindow
 {
 public:
     StemsThread (const AudioEngine& e, exportopts::Options o, juce::File base, const std::vector<int>& onlyTracks = {},
-                 std::function<void (const std::vector<juce::File>&)> done = {})
+                 TrackRenderDone done = {})
         : juce::ThreadWithProgressWindow (exportopts::exportsSections (e.getSong(), o) && o.stems == exportopts::Stems::none ? tr ("Exporting sections...")
                                                                                                                          : tr ("Exporting stems..."),
                                           true, true),
@@ -197,8 +236,16 @@ public:
     {
         const auto sectioned = plan.sectioned;
         if (! cancelled && written > 0 && afterRender)
-            afterRender (files);
-        if (! cancelled && options.showWhenDone && written > 0)
+            afterRender (files, options);
+        if (! cancelled && written > 0 && exportdone::window()) // issue #280 (round 190qr, LYNX extra)
+        {
+            showExportDoneWindow (sectioned ? tr ("Sections exported") : tr ("Stems exported"),
+                                  tr ("{0} file(s) in {1}", { juce::String (written), baseFile.getParentDirectory().getFullPathName() }),
+                                  files.empty() ? baseFile : files.front());
+            if (options.showWhenDone)
+                baseFile.getParentDirectory().startAsProcess();
+        }
+        else if (! cancelled && options.showWhenDone && written > 0)
             baseFile.getParentDirectory().startAsProcess();
         else if (! cancelled && written > 0)
             ui::postHint ({ (sectioned ? tr ("Sections exported") : tr ("Stems exported")) + ": "
@@ -210,6 +257,8 @@ public:
                                                     tr ("{0} file(s) in {1}", { juce::String (written), baseFile.getParentDirectory().getFullPathName() }));
 
         juce::MessageManager::callAsync ([this] { delete this; });
+        if (! cancelled && written > 0)
+            playExportDoneSoundLater(); // (issue #280)
     }
 
 public:
@@ -217,7 +266,7 @@ public:
     std::shared_ptr<LiveExportHold> liveHold;
 
 private:
-    std::function<void (const std::vector<juce::File>&)> afterRender;
+    TrackRenderDone afterRender;
     exportopts::Options options;
     juce::File baseFile;
     StemPlan plan;
@@ -389,8 +438,13 @@ public:
         }
         rememberedStems = options.stems;
         rememberedStemsMaster = options.stemsIncludeMaster;
+        remembered = options;
         if (! onlyTracks.empty())
         {
+            // FL's "Rendering mixer track" window (round 190ri, live check of FL 2026): WAV, the files in the recordings folder
+            // under FL's recording name ("<project>_<yyyy-mm-dd hh-mm-ss>_<insert>"), no file dialog
+            options = withSingleFormat (options, Format::wav);
+            options.nameTemplate = "$project_$date $hour-$minute-$second_$track";
             options.stems = Stems::mixerTracks;
             options.stemsIncludeMaster = std::find (onlyTracks.begin(), onlyTracks.end(), 0) != onlyTracks.end();
         }
@@ -607,6 +661,8 @@ public:
         for (auto* c : std::initializer_list<juce::Component*> { &nameLabel, &nameEditor, &wildcardButton, &folderButton, &namePreview })
             c->setVisible (naming);
 
+        if (! onlyTracks.empty())
+            exportButton.setButtonText (trc ("@render button: Start")); // (FL's button; no file dialog follows)
         exportButton.setColour (juce::TextButton::buttonColourId, theme::colour::accent);
         exportButton.setColour (juce::TextButton::textColourOffId, theme::colour::onAccent);
         addAndMakeVisible (exportButton);
@@ -992,7 +1048,7 @@ private:
     void storePresets()
     {
         if (persistent)
-            exportPresetsFile().replaceWithText (juce::String::fromUTF8 (exportopts::presetsToText (presets).c_str()));
+            safewrite::replaceWithText (exportPresetsFile(), juce::String::fromUTF8 (exportopts::presetsToText (presets).c_str()));
     }
 
     void savePreset()
@@ -1144,6 +1200,8 @@ private:
     // the folder the file dialog opens in (and where $take looks)
     juce::File exportFolder() const
     {
+        if (! onlyTracks.empty()) // (round 190ri: FL renders mixer tracks into the recordings folder)
+            return trackFolder != juce::File() ? trackFolder : engine.getRecordingFolder();
         return lastFolder.isDirectory() ? lastFolder
                : suggestedFolder.isDirectory() ? suggestedFolder
                                                : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
@@ -1155,6 +1213,8 @@ private:
         const auto& song = engine.getSong();
         exportnaming::Context c;
         c.project = suggestedName.toStdString();
+        if (! onlyTracks.empty() && engine.getRecordingStem().isNotEmpty())
+            c.project = engine.getRecordingStem().toStdString();
         const auto now = nowForNaming != juce::Time() ? nowForNaming : juce::Time::getCurrentTime();
         c.year = now.getYear();
         c.month = now.getMonth() + 1;
@@ -1199,7 +1259,14 @@ private:
     // folder and the file, so Export... writes there at once (a file already there: asked once, as Same as last time).
     // A plain name keeps FL's order: the file dialog, opening in the export folder. (Not for track renders straight to
     // their "Record to" files, nor the demo takes: chooseFile handles those first.)
-    bool writesWithoutDialog() const { return naming && exportnaming::hasFolders (options.nameTemplate); }
+    // Round 190qo's LYNX extra "Export to the File name's folder without asking" (issue #215, off by default) does the same
+    // for every name (rollup 0.1.32 step 2: one path for both).
+    bool writesWithoutDialog() const
+    {
+        if (! onlyTracks.empty())
+            return true;
+        return naming && (exportnaming::hasFolders (options.nameTemplate) || (saveextras::exportNoDialog() && exportFolder().isDirectory()));
+    }
     juce::File directTarget() const { return exportFolder().getChildFile (resolvedName() + juce::String (exportopts::extension (options.format))); }
 
     void chooseExportFolder()
@@ -1217,7 +1284,7 @@ private:
 public:
     void setExportFolder (const juce::File& dir)
     {
-        lastFolder = dir;
+        (onlyTracks.empty() ? lastFolder : trackFolder) = dir;
         refreshName();
     }
     bool writesWithoutDialogForCheck() { readControls(); return writesWithoutDialog(); }
@@ -1261,6 +1328,13 @@ private:
             const auto token = juce::String (std::string (w.token));
             menu.addItem (id++, token + "   " + tr (juce::String (std::string (w.meaning))));
         }
+        // issue #215 (round 190qo, LYNX extra): Export... without the file dialog
+        menu.addSeparator();
+        menu.addItem (tr ("Export to the File name's folder without asking"), true, saveextras::exportNoDialog(), [safe = juce::Component::SafePointer<ExportPanel> (this)] {
+            workflowextras::setExtra ("export.noDialog", ! saveextras::exportNoDialog());
+            if (safe != nullptr)
+                safe->refreshName();
+        });
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&wildcardButton), [safe = juce::Component::SafePointer<ExportPanel> (this)] (int chosen) {
             if (safe != nullptr && chosen > 0 && chosen <= (int) std::size (exportnaming::wildcards))
                 safe->insertWildcard (juce::String (std::string (exportnaming::wildcards[(std::size_t) chosen - 1].token)));
@@ -1476,7 +1550,7 @@ private:
     void renderClip()
     {
         readControls();
-        clipRenderSettingsFile().replaceWithText (juce::String (exportopts::toText (options)));
+        safewrite::replaceWithText (clipRenderSettingsFile(), juce::String (exportopts::toText (options)));
         auto mode = clip;
         const auto o = options;
         close(); // deletes this panel: no `this` after this point
@@ -1489,20 +1563,23 @@ private:
     {
         if (persistent)
         {
-            auto remembered = options; // (the locked stem choice of a track render is not remembered)
+            auto kept = options; // (the locked stem choice, the format and the name of a track render are not remembered)
             if (! onlyTracks.empty())
             {
-                remembered.stems = rememberedStems;
-                remembered.stemsIncludeMaster = rememberedStemsMaster;
+                kept.stems = rememberedStems;
+                kept.stemsIncludeMaster = rememberedStemsMaster;
+                kept.format = remembered.format;
+                kept.moreFormats = remembered.moreFormats;
+                kept.nameTemplate = remembered.nameTemplate;
             }
             if (masterMode)
             {
-                remembered.master = false;
-                remembered.stems = beforeMaster.stems;
-                remembered.stemsIncludeMaster = beforeMaster.stemsIncludeMaster;
-                remembered.normalize = beforeMaster.normalize;
+                kept.master = false;
+                kept.stems = beforeMaster.stems;
+                kept.stemsIncludeMaster = beforeMaster.stemsIncludeMaster;
+                kept.normalize = beforeMaster.normalize;
             }
-            exportSettingsFile().replaceWithText (juce::String (exportopts::toText (remembered)));
+            safewrite::replaceWithText (exportSettingsFile(), juce::String (exportopts::toText (kept)));
         }
     }
 
@@ -1553,6 +1630,8 @@ private:
         {
             const auto target = directTarget();
             const auto write = [folder, target] (ExportPanel& panel) {
+                if (! panel.onlyTracks.empty())
+                    folder.createDirectory(); // (the recordings folder is made with the first recording)
                 makeFoldersFor (target, folder);
                 panel.startExport (target, folder);
             };
@@ -1620,7 +1699,8 @@ private:
     {
         if (startExportForCheck)
         {
-            lastFolder = base != juce::File() ? base : file.getParentDirectory();
+            if (onlyTracks.empty())
+                lastFolder = base != juce::File() ? base : file.getParentDirectory();
             startExportForCheck (file);
             return;
         }
@@ -1629,10 +1709,11 @@ private:
         const auto tracks = onlyTracks;
         const auto after = afterRender;
         const auto inRealTime = realtime;
-        lastFolder = base != juce::File() ? base : file.getParentDirectory();
+        if (onlyTracks.empty())
+            lastFolder = base != juce::File() ? base : file.getParentDirectory();
         // round 190ap: what "Same as last time" repeats (the plain Export window only)
         if (persistent && additions)
-            exportLastFile().replaceWithText (juce::String::fromUTF8 (exportopts::lastExportToText ({ o, file.getFullPathName().toStdString() }).c_str()));
+            safewrite::replaceWithText (exportLastFile(), juce::String::fromUTF8 (exportopts::lastExportToText ({ o, file.getFullPathName().toStdString() }).c_str()));
         engineRef.capturePluginStates(); // the copy carries the current plugin state
 
         if (inRealTime) // round 165c: through the device, in real time
@@ -1670,7 +1751,7 @@ private:
     }
 
 public:
-    std::function<void (const std::vector<juce::File>&)> afterRender; // showExportDialogForTracks: once the files are written
+    TrackRenderDone afterRender; // showExportDialogForTracks: once the files are written
 
 private:
     AudioEngine& engine;
@@ -1685,6 +1766,8 @@ private:
     juce::ComboBox masterBox;
     exportopts::Stems rememberedStems = exportopts::Stems::none;
     bool rememberedStemsMaster = false;
+    exportopts::Options remembered; // what the window opened with (a track render keeps the last export's format and name)
+    juce::File trackFolder;         // "Folder..." of a track render (this window only; none = the recordings folder)
     exportopts::Options options;
     juce::Label tracksLabel, tracksText;
 
@@ -2614,7 +2697,7 @@ int writeProjectBones (const Song& song, const juce::File& dir, juce::StringArra
         if (bone.kind == quickrender::Bone::Kind::mixer)
         {
             file = folder.getChildFile (name + ProjectFile::mixerTrackStateExtension);
-            ok = file.replaceWithText (ProjectFile::mixerTrackStateToJson (song.mixer[(std::size_t) bone.track]));
+            ok = safewrite::replaceWithText (file, ProjectFile::mixerTrackStateToJson (song.mixer[(std::size_t) bone.track]));
         }
         else if (bone.kind == quickrender::Bone::Kind::effect)
         {
@@ -2629,10 +2712,10 @@ int writeProjectBones (const Song& song, const juce::File& dir, juce::StringArra
                 juce::MemoryBlock state;
                 if (state.fromBase64Encoding (juce::String (slot.plugin.state)))
                     preset.state.assign ((const std::uint8_t*) state.getData(), (const std::uint8_t*) state.getData() + state.getSize());
-                ok = ! preset.state.empty() && file.replaceWithText (juce::String::fromUTF8 (pluginpresets::toText (preset).c_str()));
+                ok = ! preset.state.empty() && safewrite::replaceWithText (file, juce::String::fromUTF8 (pluginpresets::toText (preset).c_str()));
             }
             else
-                ok = file.replaceWithText (juce::String::fromUTF8 (presets::toText (slot.kind, bone.name, slot.params).c_str()));
+                ok = safewrite::replaceWithText (file, juce::String::fromUTF8 (presets::toText (slot.kind, bone.name, slot.params).c_str()));
         }
         else
         {
@@ -2754,7 +2837,7 @@ juce::String exportFolderTemplateCheck (AudioEngine& engine, const juce::File& f
         panel.clickExportForCheck();
         expect ("a second export goes to the same file", started.size() == 2 && started.back() == wanted);
         // the file is there: asked first (Replace / Cancel), nothing started until then
-        wanted.replaceWithText ("x");
+        safewrite::replaceWithText (wanted, "x");
         panel.clickExportForCheck();
         auto* modal = juce::Component::getCurrentlyModalComponent();
         expect ("an existing file asks first", started.size() == 2 && dynamic_cast<juce::AlertWindow*> (modal) != nullptr);
@@ -2765,9 +2848,70 @@ juce::String exportFolderTemplateCheck (AudioEngine& engine, const juce::File& f
         panel.setNameTemplateForSnapshot ("$project_$bpm", when);
         expect ("a plain name opens the file dialog", ! panel.writesWithoutDialogForCheck());
         expect ("its preview is the name alone", ! panel.namePreviewForSnapshot().contains (folder.getFullPathName()), panel.namePreviewForSnapshot());
+        // rollup 0.1.32 step 2: round 190qo's extra (issue #215) takes every name the same way
+        {
+            const auto kept = saveextras::exportNoDialog();
+            saveextras::setExportNoDialog (true);
+            panel.setNameTemplateForSnapshot ("$project_$bpm", when);
+            expect ("with the extra on a plain name writes without the dialog", panel.writesWithoutDialogForCheck());
+            const auto before2 = started.size();
+            panel.clickExportForCheck();
+            expect ("Export... started it in the export folder", started.size() == before2 + 1 && started.back().getParentDirectory() == folder,
+                    started.size() > before2 ? started.back().getFullPathName() : juce::String ("nothing"));
+            saveextras::setExportNoDialog (kept);
+        }
         panel.setExportFolder (before);
     }
     folder.getChildFile ("BOUNCE").deleteRecursively();
+    return failed.isEmpty() ? juce::String ("OK") : "ERROR " + failed.joinIntoString ("; ");
+}
+
+juce::String exportTracksWindowCheck (AudioEngine& engine, const juce::File& recordings, const juce::String& shotPrefix)
+{
+    juce::StringArray failed;
+    const auto expect = [&failed] (const char* what, bool ok, const juce::String& detail = {}) {
+        if (! ok)
+            failed.add (juce::String (what) + (detail.isEmpty() ? juce::String() : " (" + detail + ")"));
+    };
+    engine.setRecordingTarget (recordings, "Song");
+    const auto before = ExportPanel::baseFolderAfterForCheck();
+    {
+        ExportPanel panel (engine, juce::File(), "LYNX SHARE", false, -1, { 5, 2 });
+        panel.setSize (620, panel.getHeight());
+        std::vector<juce::File> started;
+        panel.startExportForCheck = [&started] (const juce::File& f) { started.push_back (f); };
+        expect ("no file dialog", panel.writesWithoutDialogForCheck());
+        const auto target = panel.directTargetForCheck();
+        expect ("WAV", target.hasFileExtension ("wav"), target.getFileName());
+        expect ("the recordings folder", target.getParentDirectory() == recordings, target.getFullPathName());
+        // "Song_2026-11-25 15-20-58_$track" ($track is each file's insert)
+        expect ("FL's recording name", target.getFileNameWithoutExtension().startsWith ("Song_2") && target.getFileNameWithoutExtension().endsWith ("_$track")
+                                           && target.getFileNameWithoutExtension().length() == juce::String ("Song_2026-11-25 15-20-58_$track").length(),
+                target.getFileName());
+        if (shotPrefix.isNotEmpty())
+            for (const auto scale : { 1.0f, 1.5f })
+            {
+                const juce::File png (shotPrefix + (scale > 1.0f ? "-1-render-window@150.png" : "-1-render-window.png"));
+                png.deleteFile();
+                juce::FileOutputStream out (png);
+                juce::PNGImageFormat().writeImageToStream (panel.createComponentSnapshot (panel.getLocalBounds(), true, scale), out);
+            }
+        panel.clickExportForCheck();
+        expect ("Start started it", started.size() == 1 && started.front().getParentDirectory() == recordings);
+        expect ("the recordings folder was made", recordings.isDirectory());
+        expect ("the Export window's folder is left alone", ExportPanel::baseFolderAfterForCheck() == before);
+        // the files: one per insert, the Master's too, "_2" for a second insert of the same name
+        auto song = engine.getSong();
+        song.mixer[2].name = song.mixer[5].name = "Vox";
+        exportopts::Options o;
+        o.stems = exportopts::Stems::mixerTracks;
+        o.stemsIncludeMaster = true;
+        const auto plan = planStemExport (song, o, recordings.getChildFile ("Song_x_$track.wav"), { 0, 2, 5 });
+        juce::StringArray names;
+        for (const auto& i : plan.items)
+            names.add (i.file.getFileName());
+        expect ("the files' names", names == juce::StringArray { "Song_x_Master.wav", "Song_x_Vox.wav", "Song_x_Vox_2.wav" }, names.joinIntoString (" | "));
+    }
     return failed.isEmpty() ? juce::String ("OK") : "ERROR " + failed.joinIntoString ("; ");
 }
 
@@ -2782,7 +2926,7 @@ std::unique_ptr<juce::Component> makeClipRenderPanel (AudioEngine& engine)
 }
 
 void showExportDialogForTracks (AudioEngine& engine, const juce::File& suggestedFolder, const juce::String& suggestedName,
-                                const std::vector<int>& tracks, std::function<void (const std::vector<juce::File>&)> afterRender)
+                                const std::vector<int>& tracks, TrackRenderDone afterRender)
 {
     juce::DialogWindow::LaunchOptions options;
     auto panel = std::make_unique<ExportPanel> (engine, suggestedFolder, suggestedName.isNotEmpty() ? suggestedName : "LYNX SHARE", true, -1, tracks);

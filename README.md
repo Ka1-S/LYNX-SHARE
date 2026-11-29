@@ -8,7 +8,7 @@
 Free and open source, for Windows, macOS and Linux. Opens your FL Studio, Ableton Live and FL Studio Mobile projects.</p>
 
 <p align="center">
-  <a href="https://github.com/Ka1-S/LYNX-SHARE/releases"><img src="https://img.shields.io/badge/Download-0.1.31.2%20alpha-d9534f?style=for-the-badge" alt="Download LYNX SHARE"></a>
+  <a href="https://github.com/Ka1-S/LYNX-SHARE/releases"><img src="https://img.shields.io/badge/Download-0.1.32%20alpha-d9534f?style=for-the-badge" alt="Download LYNX SHARE"></a>
   <a href="https://apps.microsoft.com/detail/9NQRFBFDCX6N"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="28" alt="Get it from Microsoft"></a>
   <a href="https://discord.gg/XHKkbtbkY"><img src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the LYNX SHARE Discord"></a>
   <br>
@@ -70,7 +70,7 @@ AGPL-3.0, and is still an **alpha**.
 - like to launch clips and scenes the way Ableton Live does, and want that next to patterns in the same program;
 - move projects between FL Studio, FL Studio Mobile, Ableton Live and other DAWs, or collaborate with people who use them;
 - are making your first song, maybe coming from BandLab, FL Studio Mobile or GarageBand, and want one simple window to start in;
-- have a modest computer (or a Raspberry Pi) and want a DAW that stays light.
+- want a light DAW (it also runs on a Raspberry Pi 4 or 5 with a 64-bit OS).
 
 ## Why LYNX SHARE
 
@@ -80,8 +80,8 @@ AGPL-3.0, and is still an **alpha**.
 | 📂 **Your projects come with you** | Opens `.flp` (also zipped), `.als` (Live 11 and 12), `.flm`, `.dawproject`, GarageBand `.band`, BandLab `.blx` and tracker modules (`.mod`, `.xm`, `.s3m`, `.it`); exports `.flp`, `.als`, `.dawproject` and `.flm`. FL Studio's native plugins play on LYNX SHARE's own engines, so a project that uses them plays without FL Studio installed. |
 | 🎛️ **Three layouts, one program** | The Pattern layout by default, a Clip-launch layout in the style of Ableton Live, and a Simple layout that mixes BandLab's one-window style with FL Studio Mobile's. The first start asks where you are coming from and picks one; switch any time in *View › Layout style*. |
 | 🤝 **Make music together** | Send a project to a friend as one file, or work on it live with up to three other people, end-to-end encrypted. |
-| ⚡ **Lightweight** | A lock-free engine that spreads channels and mixer tracks across CPU cores, skips idle channels, renders ahead what you are not playing live and streams long audio from disk. Measured on one Windows PC, while FL's *Thief* demo plays LYNX SHARE 0.1.31 uses 34.4 % of one CPU core and 564 MB of memory (FL Studio 2026: 905 MB), and opens it in 4.3 s (FL Studio: 7.1 s) ([0.1.31 notes](https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.31-alpha)). |
-| 🔒 **Free, private, clean-room** | No price, no account, no subscription, no telemetry, and nothing goes online before you say so. Every behaviour was studied from the outside and written from scratch: no Image-Line or Ableton code is in it. |
+| ⚡ **Lightweight** | A lock-free engine that spreads channels and mixer tracks across CPU cores, skips idle channels, renders ahead what you are not playing live and streams long audio from disk. Measured on one Windows PC, while FL's *Thief* demo plays LYNX SHARE 0.1.32 uses 33.9 % of one CPU core and 562 MB of memory (FL Studio 2026: 82.8 % and 899 MB), and opens it in 4.7 s (FL Studio: 6.8 s); [more numbers below](#performance). |
+| 🔒 **Free, private, clean-room** | No price, no account, no subscription, no telemetry, and nothing goes online before you say so. Everything is written from scratch: no Image-Line or Ableton code is in it. |
 
 ## Features
 
@@ -101,7 +101,7 @@ a channel can be frozen to audio, or deactivated so its instrument is unloaded u
 <img src="docs/img/piano-roll.png" alt="Piano Roll">
 
 **Piano Roll.** Snap, chords and scales, key markers that change the key along the song, a *Scale degree chord*
-stamp, note colours and groups, slide and porta notes, quantize, strum and arpeggiate tools, velocity, pan and pitch
+stamp, note colors and groups, slide and porta notes, quantize, strum and arpeggiate tools, velocity, pan and pitch
 lanes (optionally up to five stacked at once), ghost notes, and MIDI import and export.
 
 </td>
@@ -119,7 +119,7 @@ and, as LYNX extras, tracks can be hidden, or deactivated to free CPU and memory
 <td width="50%" valign="top">
 <img src="docs/img/mixer.png" alt="Mixer">
 
-**Mixer.** Up to 500 inserts with 10 effect slots each, sends, sidechain, a built-in EQ per track, VCA faders and
+**Mixer.** Up to 500 inserts with up to 25 effect slots each (FL Studio 2026.2's count; 10 are shown and the list scrolls), sends, sidechain, a built-in EQ per track, VCA faders and
 groups, delay compensation and smart disable, a loudness meter, Edison on any slot, ARA plugins on an insert, and any
 insert to any hardware output.
 
@@ -142,7 +142,7 @@ insert to any hardware output.
 </p>
 
 *View › Layout style › Clip-launch layout* adds an Ableton Live-style clip grid next to the arrangement: tracks are
-columns, scenes are rows. Clips have launch modes, quantisation, legato, loop and follow actions, and a selected clip
+columns, scenes are rows. Clips have launch modes, quantization, legato, loop and follow actions, and a selected clip
 opens in a Clip View with Live 12's MIDI tools. Under the grid there is a Session mixer with return tracks, sends, a
 crossfader and Live's Solo / Cue (a Cue Out for your headphones). The Device View shows instrument, audio-effect and
 MIDI-effect racks with their chains inline, and a Macro Map mode assigns any device parameter to a macro. There is
@@ -197,7 +197,7 @@ have ([below](#inspired-by-the-classics)).
 </table>
 
 Every one of them is listed, with a picture of its editor, in the
-[catalogue of instruments and effects](https://lynx-share.com/instruments-and-effects/).
+[catalog of instruments and effects](https://lynx-share.com/instruments-and-effects/).
 
 ### Audio editing, chords and sound design
 
@@ -224,7 +224,7 @@ insert and edit every clip routed there.
 <img src="docs/img/chord-helper.png" alt="The Chord helper next to the Piano Roll: related keys and borrowed chords">
 
 **Chord helper.** *Tools › Chord helper* in the Piano Roll reads the selected chord and suggests related keys and
-borrowed chords, with how each one moves and feels; hear one on hover, click it to insert it, and pin your favourites.
+borrowed chords, with how each one moves and feels; hear one on hover, click it to insert it, and pin your favorites.
 
 </td>
 <td width="50%" valign="top">
@@ -337,7 +337,7 @@ compensation.
   patterns, channels and mixer settings copy and paste between them.
 - **Safe by default:** undo on every edit with an undo history, autosave and project versions, *Save a copy for an
   older LYNX...*, and *Collect all and save*, which copies every sample the project uses next to it.
-- **Your look and language:** themes, automatic colours and icons by track name, and the interface in 15 languages.
+- **Your look and language:** themes, automatic colors and icons by track name, and the interface in 15 languages.
 
 ### Import and export
 
@@ -374,7 +374,7 @@ for guests who don't have the host's plugins. The host can let a guest only list
   one that crashes goes silent instead of taking your project down. A performance monitor shows what each plugin costs.
 - **The plugin pack:** 39 of LYNX SHARE's own effects and instruments, from Facet EQ to LYNX Model, also work in other
   DAWs: every one in a single CLAP, a short list also as VST3 and, on Linux, LV2. It is an optional `LYNX-Plugins` download for Windows,
-  macOS and Linux (on Windows take the `.7z`, about 20 MB; the `.zip` has the same files); see
+  macOS and Linux (on Windows take the `.7z`, about 19 MB; the `.zip`, about 190 MB, has the same files); see
   [`docs/PLUGINS-PACK.md`](docs/PLUGINS-PACK.md).
 
 ### Performance
@@ -383,8 +383,30 @@ for guests who don't have the host's plugins. The host can let a guest only list
   parts you are not playing live are rendered a little ahead, and long audio streams from disk.
 - *Safe overloads* (on by default, as in FL Studio) keeps the interface responsive when the CPU runs out; deactivating
   the tracks and channels you are not using frees their CPU and memory.
-- Every release is measured against FL Studio on the same PC, and the automated tests check the engine's and the
-  interface's cost on every change. The latest numbers are in the [table above](#why-lynx-share).
+- Every release is measured against FL Studio and Ableton Live on the same PC, and the automated tests check the
+  engine's and the interface's cost on every change. The 0.1.32 numbers:
+
+| Project (measured on one PC) | | LYNX SHARE 0.1.32 | FL Studio 2026 | Ableton Live 12 |
+|---|---|---|---|---|
+| Empty project | window shown after the start | **0.9 s** | 1.5 s | |
+| | memory | **144 MB** | 308 MB | |
+| FL's demo *Thief* | opening | **4.7 s** | 6.8 s | |
+| | CPU playing / stopped | **33.9 % / 3.8 %** | 82.8 % / 18.1 % | |
+| | memory | **562 MB** | 899 MB | |
+| FL's demo *Exoplanet* | CPU playing / stopped | **46.8 % / 13.5 %** | 80.7 % / 41.5 % | |
+| | memory | **382 MB** | 906 MB | |
+| Live's demo *Patience* (Live's audio device) | opening | **3.2 s** | | about 15 s |
+| | CPU playing / stopped | **69.0 % / 28.6 %** | | 125.6 % / 44.1 % |
+| | memory | **436 MB** | | 1,762 MB |
+| 8 x Surge XT (VST3), the same .flp | CPU playing / stopped | **34.3 % / 5.9 %** | 76.5 % / 42.5 % | |
+| | memory | 382 MB | **355 MB** | |
+
+Windows 11, Ryzen 5 3600; FL Studio 2026 (26.1.7) and LYNX SHARE on FL Studio ASIO, 44.1 kHz, 256 samples; Live 12.4
+(trial) on its own MME / DirectX device, and LYNX SHARE on the same device for *Patience*. CPU is the process's CPU in %
+of one core (100 % = one core), memory the private working set; medians of 2-6 runs, with nothing else running. With
+many instances of a hosted plugin LYNX SHARE is not lighter on memory yet (the Surge XT row). After a profile's first
+start, the first 15 s of an empty start use about 5 % of one core. Your results will differ; the method and the raw
+ranges are in the [0.1.32 release notes](https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.32-alpha).
 
 ### Platforms
 
@@ -423,7 +445,10 @@ approximated or left out. The original file is never changed: saving writes a `.
 | **BandLab** `.blx` (BandLab project downloaded by Cakewalk / Sonar) | ✅ partial | — | Tracks, MIDI and audio regions with their loops, tempo, key, levels, pan, mute, volume and pan automation and the common effects, as Simple-layout tracks. |
 | **Tracker modules** `.mod` `.xm` `.s3m` `.it` (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker) | ✅ partial | — | Instruments as Sampler channels with their samples, patterns, the order list as the Playlist, speed and tempo, note volume, pan, delay and cut. Volume and pan changes become the channel's events (MOD and XM), and slides, vibrato, arpeggios and pitch envelopes become the notes' pitch curves; what is left out is counted in the report. The built-in Tracker (*View › Tracker*) edits the notes the tracker way. |
 | **MIDI** `.mid` | ✅ | ✅ | Notes, into or out of the Piano Roll or the whole song. |
-| **LYNX SHARE** `.lynx` | ✅ | ✅ | The native format (JSON), with autosave. *File › Save a copy for an older LYNX...* writes a copy that 0.1.30, 0.1.28 or 0.1.27 can open, and lists what that release loses. |
+| **LYNX SHARE** `.lynx` | ✅ | ✅ | The native format (JSON), with autosave. *File › Save a copy for an older LYNX...* writes a copy that 0.1.31, 0.1.30, 0.1.28 or 0.1.27 can open, and lists what that release loses. |
+
+**Coming from Bitwig Studio?** LYNX SHARE does not open Bitwig's own `.bwproject` files: export a DAWproject from
+Bitwig and open that, and send your song back with *File › Export › DAWproject (.dawproject)...*.
 
 Instruments and samples of other samplers open too: DirectWave programs and banks (`.dwp`, `.dwb`), GigaStudio `.gig`
 instruments (as DirectWave channels) and Kontakt's `.ncw` samples. Kontakt `.nki` instruments need Kontakt itself as a
@@ -559,7 +584,7 @@ LYNX SHARE ships **native** plugins inspired by the third-party plugins producer
 | **Complete Access (role)** | channel strips (Slate Virtual Mix Rack) → **Ridge Strip** · bus / smart compressors (SSL Bus Compressor 2, G3, VBC, sonible smart:comp, pure:comp) → **Crest Compressor** · optical levelers (Slate FG-2A, SD-3A, Custom Opto) → **Glow Leveler** · limiters (Slate FG-X 2, SSL X-Limit, sonible smart:limit, pure:limit) → **Apex Limiter** · EQs (Slate FG-73 / FG-N / FG-S / SD-PE1 / CS-EQ, SSL X-EQ 2, sonible smart:EQ) → **Facet EQ** · de-essers (SSL DeEss, Slate FG-DS 902, Eiosis E2Deesser, sonible smart:deess) → **Hush De-esser** · gates (SSL X-Gate, Slate Gate Classic / Drums, Harrison Spectral Gate) → **Sentry Gate** · three-band bus compressor (SSL G3 MultiBusComp) → **Prism Multiband** · drum gate (Slate Gate Drums) → **Sentry Gate** · reverbs (LiquidSonics Lustrous Plates / Seventh Heaven / Cinematic Rooms, Slate VerbSuite Classics, SSL FlexVerb / PlateVerb / SpringVerb, sonible smart:reverb) → **Foil Plate** · delays (SSL X-Echo / X-Delay, Slate Stellar Echo SD-201, Harrison 3D Delay) → **Echoform** · saturators (Slate Heatwave / Revival, SSL Fusion Vintage Drive / X-Saturator, Harrison Tape Saturator) → **Ember Saturator** · pitch correction (Slate MetaTune) → **LYNX Tune** · vintage compressor models (Slate FG-116 / FG-76 / FG-401 / FG-A / FG-Dynamics, SSL X-ValveComp) → Compressor (stand-in) |
 | **D16 Group** | Repeater → **Echoform** |
 | **Eiosis (Slate Digital)** | AirEQ (Eiosis AirEQ, Slate VM AirEQ Air / Earth) → **Facet EQ** |
-| **Kilohearts** | Disperser → **Facet EQ** · kHs Haas → **Stereo Shaper** · kHs Filter → **Facet EQ** · kHs 3-Band EQ → **Facet EQ** · kHs Formant Filter → **Facet EQ** · kHs Gate → **Sentry Gate** · kHs Transient Shaper → **Strike Shaper** · kHs Delay → **Echoform** · kHs Dual Delay → **Echoform** · kHs Gain → Utility (stand-in) · kHs Channel Mixer → Utility (stand-in) · kHs Stereo → Utility (stand-in) · kHs Ladder Filter → Filter (stand-in) · kHs Nonlinear Filter → Effector (stand-in) · kHs Compressor → Compressor (stand-in) · kHs Compactor → Compressor (stand-in) · kHs Dynamics → Compressor (stand-in) · kHs Limiter → Limiter (stand-in) · kHs Clipper → Fruity Soft Clipper (stand-in) · kHs Distortion → Effector (stand-in) · Faturator → Distortion (stand-in) · kHs Bitcrush → Effector (stand-in) · kHs Frequency Shifter → Effector (stand-in) · kHs Pitch Shifter → Pitch shift (stand-in) · kHs Chorus → Effector (stand-in) · kHs Ensemble → Effector (stand-in) · kHs Phaser → Effector (stand-in) · kHs Flanger → Fruity Flanger (stand-in) · kHs Reverb → Reeverb 2 (stand-in) · kHs Tape Stop → Pocket Tape Stop (stand-in) · kHs Comb Filter → Effector (stand-in) · kHs Trance Gate → Effector (stand-in) · kHs Ring Mod → Effector (stand-in) · kHs Reverser → Effector (stand-in) · kHs Resonator → Effector (stand-in) · kHs Phase Distortion → Effector (stand-in) · kHs Shaper → Effector (stand-in) |
+| **Kilohearts** | Disperser → **Facet EQ** · kHs Haas → **Stereo Shaper** · kHs Filter → **Facet EQ** · kHs 3-Band EQ → **Facet EQ** · kHs Gate → **Sentry Gate** · kHs Transient Shaper → **Strike Shaper** · kHs Gain → Utility (stand-in) · kHs Channel Mixer → Utility (stand-in) · kHs Stereo → Utility (stand-in) · kHs Formant Filter → Effector (stand-in) · kHs Ladder Filter → Filter (stand-in) · kHs Nonlinear Filter → Effector (stand-in) · kHs Compressor → Compressor (stand-in) · kHs Compactor → Compressor (stand-in) · kHs Dynamics → Compressor (stand-in) · kHs Limiter → Limiter (stand-in) · kHs Clipper → Effector (stand-in) · kHs Distortion → Effector (stand-in) · Faturator → Distortion (stand-in) · kHs Bitcrush → Effector (stand-in) · kHs Frequency Shifter → Effector (stand-in) · kHs Pitch Shifter → Pitch shift (stand-in) · kHs Chorus → Effector (stand-in) · kHs Ensemble → Effector (stand-in) · kHs Phaser → Effector (stand-in) · kHs Flanger → Effector (stand-in) · kHs Reverb → Reeverb 2 (stand-in) · kHs Delay → Effector (stand-in) · kHs Dual Delay → Effector (stand-in) · kHs Tape Stop → Pocket Tape Stop (stand-in) · kHs Comb Filter → Effector (stand-in) · kHs Trance Gate → Effector (stand-in) · kHs Ring Mod → Effector (stand-in) · kHs Reverser → Effector (stand-in) · kHs Resonator → Effector (stand-in) · kHs Phase Distortion → Effector (stand-in) · kHs Shaper → Effector (stand-in) |
 | **SPL** | Transient Designer → **Strike Shaper** |
 | **Slate Digital (Complete Access)** | VCC Channel (console emulation) → **Kiln Channel** |
 | **Solid State Logic (Complete Access)** | Drumstrip (drum channel strip) → **Shell Channel** · Guitarstrip (guitar / bass channel strip) → **Fret Channel** |
@@ -571,7 +596,7 @@ LYNX SHARE ships **native** plugins inspired by the third-party plugins producer
 ## Download
 
 Get the latest build from the [releases page](https://github.com/Ka1-S/LYNX-SHARE/releases) or the
-[download page](https://lynx-share.com/download/) (`<v>` is the version, e.g. `0.1.27-alpha`):
+[download page](https://lynx-share.com/download/) (`<v>` is the version, e.g. `0.1.32-alpha`):
 
 | System | File | Notes |
 |---|---|---|
@@ -648,6 +673,7 @@ LYNX.exe --render project.flp out.wav 20       render 20 s of the current patter
 LYNX.exe --export-flp project.lynx out.flp     export an FL Studio project (.zip: with the samples)
 LYNX.exe --export-flm project.lynx out.flm     export an FL Studio Mobile project (samples in <name> Samples)
 LYNX.exe --export-als project.flp folder [--live11]  export an Ableton Live set (<name> Project/<name>.als)
+LYNX.exe --export-dawproject project.flp out.dawproject  export a DAWproject (Bitwig, Studio One, Cubase...)
 LYNX.exe --selftest report.txt [demo.lynx]     self-test without an audio device
 LYNX.exe --snapshot prefix project.flp         draw the UI (and its windows) to PNG
 LYNX.exe --showcase out.lynx [pattern]         generate the demo project used in these screenshots
@@ -668,7 +694,7 @@ LYNX.AppImage --menu-entry on|off              Linux AppImage: add to / remove f
 
 Contributed by @guike8 (PRs #71 and #76), in LYNX SHARE since 0.1.28.
 
-Enable **Settings > General > Remote control** to let authenticated local clients read and edit the open project. It is off by default. An active indicator appears under the toolbar; switching the setting off closes the listener and removes its discovery file. Automatic update checks keep their normal behavior.
+Enable **Settings › General › Let other apps on this PC control LYNX (Remote API)** to let authenticated local clients read and edit the open project. It is off by default. An active indicator appears under the toolbar; switching the setting off closes the listener and removes its discovery file. Automatic update checks keep their normal behavior.
 
 The vendor-neutral `lynx-control/1` API provides bounded project and device reads, complete paged native-project snapshots, atomic document edits, transport, revision/change tracking and guarded native undo. It uses an owner-private discovery file and mutual authentication on loopback. Windows, macOS and Linux use the same protocol.
 
@@ -784,18 +810,18 @@ docs/         architecture, status, roadmap and notes on FL Studio's behaviour
 | [`docs/PLUGINS.md`](docs/PLUGINS.md) | the built-in plugins, what each one is compatible with, and its status |
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | LYNX SHARE's own features, beyond the FL Studio workflow |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | project phases |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | how the engine and the UI are organised |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | how the engine and the UI are organized |
 | [`docs/CODE_SIGNING.md`](docs/CODE_SIGNING.md) | how releases are built and code-signed |
 | [`PRIVACY.md`](PRIVACY.md) | privacy policy: every network connection LYNX SHARE makes, and why |
 | [`docs/MANUAL_TESTING.md`](docs/MANUAL_TESTING.md) | a script for checking by ear and by hand what the automated tests don't cover |
-| [`docs/analise/`](docs/analise) | clean-room notes on FL Studio's and Live's behaviour and file formats |
+| [`docs/analise/`](docs/analise) | clean-room notes on FL Studio's and Live's behavior and file formats |
 
 Some of the older notes are still in Portuguese and are being translated.
 
 ## Credits and notice
 
 LYNX SHARE is an independent implementation. FL Studio, FL Studio Mobile and Ableton Live were studied only to
-understand their behaviour and file formats; no Image-Line or Ableton code was copied, and no protected content (such
+understand their behavior and file formats; no Image-Line or Ableton code was copied, and no protected content (such
 as FLEX packs) is ever opened.
 
 FL Studio and FL Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG;
@@ -805,7 +831,7 @@ them. VST is a registered trademark of Steinberg Media Technologies GmbH.
 Logo by **w3teal**.
 
 Built with [JUCE](https://juce.com), [CLAP](https://github.com/free-audio/clap), the [WavPack](https://www.wavpack.com)
-decoder, [ysfx](https://github.com/JoepVanlier/ysfx) with WDL's EEL2 (JSFX) and the Steinberg ASIO SDK; their licences are listed in [`THIRD_PARTY.md`](THIRD_PARTY.md). Thanks to everyone
+decoder, [ysfx](https://github.com/JoepVanlier/ysfx) with WDL's EEL2 (JSFX) and the Steinberg ASIO SDK; their licenses are listed in [`THIRD_PARTY.md`](THIRD_PARTY.md). Thanks to everyone
 who reported bugs and sent pull requests.
 
 ## Code signing policy

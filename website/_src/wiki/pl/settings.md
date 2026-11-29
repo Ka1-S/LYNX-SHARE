@@ -1,5 +1,5 @@
 ---
-source: 69754c6d42
+source: ccab7a3c45
 ---
 ![Strona Ogólne okna Ustawienia, z kartami stron na górze](/assets/img/wiki/settings-general.webp)
 
@@ -10,6 +10,7 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 1. Otwórz menu `Opcje` i wybierz stronę, na przykład `Ustawienia ogólne...`.
 2. Kliknij inną kartę na górze, żeby przejść na inną stronę.
 3. Zmień ustawienie. Działa od razu, z wyjątkiem języka i czcionki interfejsu, które działają po ponownym uruchomieniu LYNX SHARE.
+4. Aby zacząć stronę od nowa, kliknij `Zresetuj tę stronę` na dole okna i potwierdź. `Cofnij` przywraca ją przez kilka sekund. To, co czyni ustawienia twoimi, zostaje: język i styl układu, urządzenia audio i MIDI, powiązania kontrolerów oraz zapisane presety motywów. Strony Projekt, Info i Pliki nie mają resetu.
 
 `F10` otwiera stronę MIDI, a `F11` stronę Info.
 
@@ -51,7 +52,7 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 | `Domyślny szablon`, `Projekt przy starcie` | Szablon, który otwiera `Plik › Nowy`, i to, co otwiera się przy starcie: `Pusty projekt`, `Domyślny szablon` albo `Ostatnio używany projekt`. `Plik › Zapisz jako szablon...` dodaje twoje własne |
 | `Klipy sesji z zestawów Live` | Dokąd trafiają klipy sesji z zaimportowanego setu Live: do siatki klipów albo na Playlistę po aranżacji |
 | `Język`, `Czcionka interfejsu` | Zastosowane przy następnym uruchomieniu |
-| `Rozmiar interfejsu`, `Gęstość menu` | Skala całego interfejsu oraz kompaktowe lub przestronne menu |
+| `Rozmiar interfejsu`, `Odstępy w menu` | Skala całego interfejsu oraz kompaktowe lub przestronne menu |
 | `Przebiegi` | Clean (kolor klipu) albo kolory widmowe, opcjonalnie z osobnymi kanałami stereo |
 | `Nazwy nut`, `Czarne klawisze` | Nazwy angielskie, germańskie lub solfeżowe, z krzyżykami albo bemolami |
 | `Styl pluginów` | Wygląd okien wbudowanych pluginów: automatyczny albo jeden styl dla każdego pluginu |
@@ -78,10 +79,10 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 
 | Ustawienie | Co robi |
 |---|---|
-| Pole motywu | Wybiera preset. `Importuj...` i `Eksportuj...` czytają i zapisują pliki `.lynxtheme`, `Zapisz preset...` zachowuje bieżący motyw, `Domyślny` go resetuje |
+| Pole motywu | Wybiera preset. `Importuj...` i `Eksportuj...` czytają i zapisują pliki `.lynxtheme`, `Zapisz preset...` zachowuje bieżący motyw, `Domyślny motyw` przywraca motyw domyślny |
 | `Kolor akcentu`, `Tło`, `Obszar roboczy` | Trzy kolory motywu. Kolor obszaru roboczego może automatycznie podążać za tłem |
-| Obraz obszaru roboczego | PNG, JPEG lub GIF za oknami, z `Dopasowanie obrazu`, `Krycie obrazu` i `Przyciemnienie` |
-| Dźwięk startowy | Twój własny dźwięk do 30 sekund albo własny dźwięk LYNX SHARE |
+| Obraz obszaru roboczego | PNG, JPEG lub GIF za oknami, z `Dopasowanie obrazu`, `Krycie obrazu` i `Przyciemnij obraz` |
+| Dźwięk startowy | Twój własny dźwięk do 30 sekund albo własny dźwięk LYNX SHARE (`Domyślny dźwięk`) |
 
 ## Pliki
 
@@ -95,7 +96,7 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 
 ## Dodatki LYNX
 
-`Opcje › Dodatki LYNX...`. Własne dodatki LYNX SHARE w jednym miejscu. Wszystkie są domyślnie wyłączone. Każdy przełącznik to to samo ustawienie, co w menu lub na stronie, którą wymienia jego wiersz.
+`Opcje › Dodatki LYNX...`. Własne dodatki LYNX SHARE w jednym miejscu. Niektóre, które zmieniają tylko wygląd, są domyślnie włączone, podobnie jak kilka małych dodatków: pliki MIDI upuszczone na Playlist stają się klipami patternu, uchwyt wzmocnienia klipu zostaje w widoku, nowe projekty w układzie Clip-launch dostają ścieżkę miksera dla każdej ścieżki, lista Ostatnie i jeden wiersz na wtyczkę na listach wtyczek oraz podgląd MIDI i uzupełnianie klawiszem Tab w Browserze. Dwa z włączonych zmieniają brzmienie: rozciągnięte klipy patternu powtarzają swój pattern, a w układzie Simple upuszczona pętla przyjmuje tempo i tonację znalezione w jej audio. Pozostałe są wyłączone. **Jak w FL** wyłącza wszystkie dodatki oprócz dwóch, które ma też FL Studio: Esc zamykający okno z fokusem i ekran powitalny. **Zalecane** przywraca każdemu wartość domyślną. Każdy przełącznik to to samo ustawienie co w menu lub na stronie, które wymienia jego wiersz, a wiersz każdego domyślnie włączonego to mówi.
 
 | Ustawienie | Co robi |
 |---|---|

@@ -1,5 +1,7 @@
 #include "ui/FlMods.h"
+#include "engine/SafeWrite.h"
 #include "ui/EventEditor.h"
+#include "ui/DragSongWatch.h"
 #include "core/MidiControls.h"
 
 #include <algorithm>
@@ -18,6 +20,9 @@
 #include "ui/Dialogs.h"
 #include "ui/MidiClipboard.h"
 #include "ui/MotionOverlay.h"
+#include "ui/FrameTicker.h"
+#include "core/EditorFeel.h" // round 190qe (R1)
+#include "core/LayoutStyle.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
@@ -413,6 +418,7 @@ public:
         }
 
         beginGesture();
+        dragWatch.arm (engine); // (round 190rw: a song change from now on that isn't this stroke's ends it)
 
         if (lineButton.getToggleState() && ! e.mods.isRightButtonDown())
         {
@@ -427,6 +433,15 @@ public:
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        if (strokeLostItsSong())
+            return;
+        // round 190qe (D2-PL1): a stroke, a line or a selection past the plot's left or right edge scrolls it (FL's event
+        // editor window, measured in round 190qc: the same law as the Playlist's); the point stays at the edge meanwhile
+        if (e.mods.isAnyMouseButtonDown() && (lastDraw || lineFrom || (selectButton.getToggleState() && selectionAnchor >= 0)))
+        {
+            edgeDragEvent.emplace (e);
+            edgeFrames.wake();
+        }
         const auto tick = snap (xToTick (juce::jlimit (plotArea().getX(), plotArea().getRight() - 1, e.x)));
         hoverValue = yToValue (e.y);
 
@@ -454,6 +469,8 @@ public:
 
     void mouseUp (const juce::MouseEvent& e) override
     {
+        edgeScroller.stop(); // (round 190qe: the release ends the edge scroll)
+        edgeDragEvent.reset();
         if (selectButton.getToggleState())
         {
             if (selectionEnd <= selectionStart) // a click clears the selection
@@ -462,6 +479,10 @@ public:
             repaint();
             return;
         }
+
+        if (strokeLostItsSong())
+            return;
+        dragWatch.disarm();
 
         if (lineFrom)
         {
@@ -635,6 +656,35 @@ private:
         resized();
     }
 
+    // Round 190qe (core/EditorFeel.h): one frame of the edge scroll; the stroke goes on under the still pointer
+    bool edgeFrame (double nowMs)
+    {
+        if (! edgeDragEvent.has_value() || ! (isMouseButtonDown() || edgescroll::buttonHeldForTests) || ! (lastDraw || lineFrom || (selectButton.getToggleState() && selectionAnchor >= 0)))
+        {
+            edgeScroller.stop();
+            return false;
+        }
+        if (juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::escapeKey))
+            edgeScroller.hold();
+        const auto area = plotArea();
+        const auto law = layoutstyle::current() == layoutstyle::Style::pattern ? edgescroll::Law::fl : edgescroll::Law::smooth;
+        const auto quantum = (double) edgescroll::wholeQuantum (juce::Component::getApproximateScaleFactorForComponent (this));
+        const auto at = edgeDragEvent->position;
+        const auto step = edgeScroller.update (nowMs, at.x, at.y, area.getX(), area.getY(), area.getRight(), area.getBottom(), true, false, law, quantum);
+        if (step.dx != 0.0)
+        {
+            const auto old = scroll;
+            scroll = juce::jmax (0.0, scroll + step.dx / pixelsPerTick);
+            if (scroll != old)
+            {
+                repaint();
+                const auto event = *edgeDragEvent;
+                mouseDrag (event);
+            }
+        }
+        return step.running;
+    }
+
     void scrollBarMoved (juce::ScrollBar*, double start) override
     {
         const auto span = viewHigh - viewLow;
@@ -656,7 +706,24 @@ private:
     {
         const auto t = target;
         engine.editSong ([&] (Song& s) { fn (eventedit::laneFor (currentPattern (s), t)); }, false);
+        dragWatch.mark (engine);
         repaint();
+    }
+
+    // round 190rw (Q1, ui/DragSongWatch.h): the song was replaced under a held stroke (undo, an Online Session guest,
+    // Remote Control...): the stroke ends with no write (its commit would have put the gesture's old events back over it)
+    bool strokeLostItsSong()
+    {
+        if (! dragWatch.foreign (engine))
+            return false;
+        gestureStart.reset();
+        lastDraw.reset();
+        lineFrom.reset();
+        edgeScroller.stop();
+        edgeDragEvent.reset();
+        dragWatch.disarm();
+        repaint();
+        return true;
     }
 
     // replaces the live lane by `fn` applied to the gesture's starting state
@@ -672,6 +739,7 @@ private:
             p.events = start;
             fn (eventedit::laneFor (p, t));
         }, false);
+        dragWatch.mark (engine);
         repaint();
     }
 
@@ -839,7 +907,7 @@ private:
                                      const auto* l = eventedit::findLane (safe->currentPattern(), safe->target);
                                      const auto bytes = prtools::writeEventScore (l != nullptr ? l->events : std::vector<PatternEvent> {},
                                                                                   safe->target.kind == AutomationTargetKind::tempo ? 5u : 0u);
-                                     if (l == nullptr || l->events.empty() || ! file.replaceWithData (bytes.data(), bytes.size()))
+                                     if (l == nullptr || l->events.empty() || ! safewrite::replaceWithData (file, bytes.data(), bytes.size()))
                                          juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Save automation as"),
                                                                                  tr ("There are no events to save, or the file could not be written."));
                                  });
@@ -1074,7 +1142,12 @@ private:
     std::optional<std::pair<std::int64_t, float>> lineFrom, lastDraw;
     juce::Point<int> lineTo;
     std::optional<std::vector<PatternEvents>> gestureStart;
+    ui::DragSongWatch dragWatch; // (round 190rw)
     std::uint32_t seed = 1;
+    // round 190qe: the edge scroll of a stroke (at the display's rate while it runs, nothing otherwise)
+    edgescroll::Scroller edgeScroller;
+    std::optional<juce::MouseEvent> edgeDragEvent;
+    ui::FrameTicker edgeFrames { *this, [this] (double ms) { return edgeFrame (ms); } };
 };
 } // namespace
 

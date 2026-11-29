@@ -1,7 +1,3 @@
-// Hotfix 0.1.31.2 (round 190ra): the automation-lanes part of round 190qu (branch discord1124_190qu f015afe3c, tests
-// copied from its tests/Discord1124_190quTests.inc): Playlist › "Move automation clips into their tracks' lanes" (0.1.31.1)
-// put wrong values on the controls (kainproctor, Discord); core/LaneView.h now builds each lane from what the clips
-// played. The rest of that round (Clip View, Split by channel, Track-only conversion, Simple strip) stays for 0.1.32.
 // Round 190qu (0.1.32): Discord #general 11-24 after 0.1.31.1.
 //  - kainproctor: Playlist › "Move automation clips into their tracks' lanes" on a big FL import made the automations
 //    "act weird or stop working completely" (core/LaneView.h): the lanes now play what the clips played; the way back
@@ -15,7 +11,9 @@
 #include "core/MidiDrop.h"
 #include "core/PlaylistViewOptions.h"
 #include "core/RackOps.h"
+#include "core/SimpleTracks.h"
 #include "core/TrackClips.h"
+#include "core/TrackOnly.h"
 
 namespace discord190qu
 {
@@ -374,4 +372,152 @@ TEST (discord190qu_lanes_on_fl_demos)
         movedTotal += moved;
     }
     std::printf ("  %d demo projects, %d clips moved\n", projects, movedTotal);
+}
+
+TEST (discord190qu_split_by_channel_is_fl_s)
+{
+    using namespace lynx;
+    auto song = Song::makeDefault();
+    song.patterns.resize (2);
+    auto& p = song.patterns[0];
+    p.name = "Pattern 1";
+    p.colour = 0xff445566;
+    p.notes.clear();
+    for (int i = 0; i < 4; ++i) // (the Kick on steps 1 and 5, the HiHat on 3 and 7: FL's live check)
+        p.notes.push_back ({ (std::int64_t) i * 2 * ticksPerStep, ticksPerStep, i % 2 == 0 ? 0 : 2, 60 });
+    song.patterns[1].name = "After";
+    Clip a, b, later;
+    a.pattern = 0;
+    b.pattern = 0;
+    b.start = 4 * ppq;
+    later.pattern = 1;
+    song.playlist = { a, b, later };
+    CHECK (splitPatternByChannel (song, 0) == 1 && song.patterns.size() == 3);
+    // the pattern keeps the first channel's notes and is named after it; its clips stay
+    CHECK (song.patterns[0].name == song.channels[0].name && song.patterns[0].notes.size() == 2 && song.patterns[0].notes[0].channel == 0);
+    CHECK (song.patterns[1].name == song.channels[2].name && song.patterns[1].notes.size() == 2 && song.patterns[1].notes[0].channel == 2);
+    CHECK (song.patterns[1].colour == 0xff445566u && song.patterns[0].lengthTicks == song.patterns[1].lengthTicks);
+    CHECK (song.playlist[0].pattern == 0 && song.playlist[1].pattern == 0 && song.playlist.size() == 3); // (nothing placed)
+    CHECK (song.playlist[2].pattern == 2 && song.patterns[2].name == "After"); // (a later pattern's clips follow)
+    // one channel: nothing to split
+    CHECK (splitPatternByChannel (song, 0) == 0 && splitPatternByChannel (song, 99) == 0);
+}
+
+TEST (discord190qu_convert_project_to_track_only)
+{
+    using namespace lynx;
+    // two Synth channels in one pattern on track 0, placed twice; a one-channel pattern on track 1; a muted track
+    auto s = Song::makeDefault();
+    s.channels.clear();
+    s.playlist.clear();
+    s.patterns.clear();
+    s.automations.clear();
+    s.mixer = Song::defaultMixer (4);
+    s.mode = PlayMode::song;
+    for (int k = 0; k < 3; ++k)
+    {
+        ChannelDef c;
+        c.name = k == 0 ? "Bass" : k == 1 ? "Keys" : "Pad";
+        c.instrument = InstrumentKind::synth;
+        c.mixerTrack = 0;
+        s.channels.push_back (c);
+    }
+    Pattern both;
+    both.name = "Verse";
+    both.notes = { { 0, 2 * ppq, 0, 40 }, { ppq, 2 * ppq, 1, 64 } };
+    Pattern pad;
+    pad.name = "Pad";
+    pad.notes = { { 0, 4 * ppq, 2, 72 } };
+    s.patterns = { both, pad };
+    const auto clipOf = [] (int pattern, int track, std::int64_t start) {
+        Clip c;
+        c.kind = ClipKind::pattern;
+        c.pattern = pattern;
+        c.track = track;
+        c.start = start;
+        c.length = 4 * ppq;
+        return c;
+    };
+    s.playlist = { clipOf (0, 0, 0), clipOf (0, 0, 8 * ppq), clipOf (1, 1, 0), clipOf (1, 3, 8 * ppq) };
+    s.playlistTracks.resize (4);
+    s.playlistTracks[3].muted = true;
+    const auto before = s;
+    const auto report = trackonly::convertProject (s);
+    std::printf ("  %d clips moved, %d patterns split, %d tracks made\n", report.clipsMoved, report.patternsSplit, report.tracksMade);
+    CHECK (report.patternsSplit == 1 && report.tracksMade == 3 && report.clipsMoved == 6);
+    // every channel on its own instrument track, its clips there and nowhere else
+    for (int c = 0; c < 3; ++c)
+    {
+        const auto tracks = trackmodes::instrumentTracksOf (s, c);
+        CHECK (tracks.size() == 1);
+        if (tracks.empty())
+            continue;
+        CHECK (s.playlistTracks[(std::size_t) tracks[0]].ownClips);
+        int mine = 0;
+        for (const auto& clip : s.playlist)
+            if (clip.track == tracks[0])
+            {
+                ++mine;
+                for (const auto& n : s.patterns[(std::size_t) clip.pattern].notes)
+                    CHECK (n.channel == c);
+            }
+        CHECK (mine == 2);
+    }
+    CHECK (s.patterns.size() == 3 && s.patterns[0].name == "Verse - Bass" && s.patterns[1].name == "Verse - Keys");
+    // the clip of the muted track stays silent
+    int muted = 0;
+    for (const auto& clip : s.playlist)
+        muted += clip.muted ? 1 : 0;
+    CHECK (muted == 1);
+    // the same notes play at the same times (the scheduler's view: every clip's notes in song time)
+    const auto notesOf = [] (const Song& song) {
+        std::vector<std::tuple<std::int64_t, int, int>> out;
+        for (const auto& clip : song.playlist)
+            if (clip.kind == ClipKind::pattern && ! clip.muted && ! song.isTrackMuted (clip.track))
+                for (const auto& n : song.patterns[(std::size_t) clip.pattern].notes)
+                    out.push_back ({ clip.start + n.start, n.channel, n.key });
+        std::sort (out.begin(), out.end());
+        return out;
+    };
+    CHECK (notesOf (before) == notesOf (s));
+    // nothing left to do a second time
+    const auto again = trackonly::convertProject (s);
+    CHECK (again.clipsMoved == 0 && again.patternsSplit == 0);
+}
+
+TEST (discord190qu_pencil_new_clip_and_simple_strip)
+{
+    using namespace lynx;
+    auto s = Song::makeDefault();
+    s.playlist.clear();
+    s.channels.clear();
+    s.channels.push_back (mididrop::newChannel ("Lead"));
+    const auto layout = layoutstyle::current();
+    const auto trackOnly = trackonly::enabled();
+    layoutstyle::setCurrent (layoutstyle::Style::pattern);
+    trackonly::setEnabled (false);
+    CHECK (trackmodes::makeInstrumentTrack (s, 1, 0));
+    CHECK (! s.playlistTracks[1].ownClips);
+    CHECK (! trackclips::pencilMakesNewClip (s, 1)); // (FL's pencil: the channel's pattern)
+    trackonly::setEnabled (true);
+    CHECK (trackclips::pencilMakesNewClip (s, 1) && ! trackclips::pencilMakesNewClip (s, 0)); // (Track-only: a new clip on instrument tracks)
+    CHECK (trackclips::defaultOn());
+    trackonly::setEnabled (false);
+    layoutstyle::setCurrent (layoutstyle::Style::simple);
+    CHECK (trackclips::pencilMakesNewClip (s, 1));
+    layoutstyle::setCurrent (layoutstyle::Style::pattern);
+    CHECK (! trackclips::pencilMakesNewClip (s, 1));
+    layoutstyle::setCurrent (layout);
+    trackonly::setEnabled (trackOnly);
+
+    // the Simple drop strip and the chooser's start row: an empty project only
+    auto empty = Song::makeDefault();
+    empty.playlist.clear();
+    empty.playlistTracks.clear();
+    if (empty.clipGrid)
+        empty.clipGrid->clips.clear();
+    empty.arrangements.clear();
+    CHECK (! simpletracks::anyTrack (empty));
+    CHECK (simpletracks::anyTrack (s));
+    CHECK (! simpletracks::dropStripAlways);
 }

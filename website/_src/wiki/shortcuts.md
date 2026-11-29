@@ -1,11 +1,11 @@
 ---
 title: Shortcuts
-summary: The default keyboard shortcuts of LYNX SHARE 0.1.26, by window.
+summary: The default keyboard shortcuts of LYNX SHARE 0.1.32, by window.
 status: full
 ---
 ![The Manage shortcuts window: a searchable list of actions with the keys of each](/assets/img/wiki/shortcuts.webp)
 
-These are the default keys in 0.1.26 alpha. `Help › Shortcuts` (`F1`) shows the shortcut sheet inside the app. `Options › Manage shortcuts...` opens the editor in the picture, where you change them.
+These are the default keys in 0.1.32 alpha. `Help › Shortcuts` (`F1`) shows the shortcut sheet inside the app. `Options › Manage shortcuts...` opens the editor in the picture, where you change them.
 
 > On macOS the app shows the keys with Mac names: Ctrl is shown as ⌘ and Alt as ⌥.
 
@@ -44,11 +44,11 @@ Some of these keys do something else inside an editor that has focus. In the Pia
 
 | Key | What it does |
 |---|---|
-| `Ctrl+N` | New project |
+| `Ctrl+N` | Save new version in the Pattern layout (as in FL Studio); New project in the Clip-launch and Simple layouts |
 | `Ctrl+O` | Open project |
 | `Ctrl+S` | Save |
 | `Ctrl+Shift+S` | Save as |
-| `Ctrl+Alt+S` | Save new version |
+| `Ctrl+Alt+S` | Save new version (every layout) |
 | `Ctrl+R` | Export audio |
 | `Ctrl+Shift+R` | Export an MP3 file |
 | `Ctrl+Shift+M` | Export a MIDI file |
@@ -101,7 +101,7 @@ These keys work in the Clip-launch layout only.
 | `F4` | Next empty pattern, and name it |
 | `Ctrl+F4` | Next empty pattern, without naming |
 | `Shift+F4` | First empty pattern, and name it |
-| `F2` | Rename and colour the pattern |
+| `F2` | Rename and color the pattern |
 | `Ctrl+Shift+C` | Clone the pattern |
 | `Ctrl+Shift+Ins` | Insert an empty pattern before the current one |
 | `Ctrl+Shift+Del` | Delete the pattern |
@@ -120,7 +120,7 @@ These keys work in the Clip-launch layout only.
 | `Alt+C` | Clone the selected channels |
 | `Alt+Del` | Delete the selected channels |
 | `Alt+G` | Group the selected channels |
-| `Ctrl+L` | Send the selected channels to free Mixer inserts |
+| `Ctrl+L` | Route to free mixer track (the selected channels get free Mixer inserts) |
 | `Ctrl+K` | Step graph lanes on or off |
 | `1` to `0` | Mute or unmute channels 1 to 10 |
 | `Ctrl+1` to `Ctrl+0` | Solo channels 1 to 10 |
@@ -154,8 +154,8 @@ These keys work in the Clip-launch layout only.
 | `Alt+V` | Ghost notes on or off |
 | `Shift+I` | Invert the selection |
 | `Shift+G` / `Alt+G` | Group, ungroup the selected notes |
-| `Alt+C` | Colour the selected notes with the note colour |
-| `Shift+C` | Select the notes of the same colour |
+| `Alt+C` | Color the selected notes with the note color |
+| `Shift+C` | Select the notes of the same color |
 | `Shift+N` | Chord stamp: none (single notes) |
 | `Ctrl+Ins` / `Ctrl+Del` | Insert, delete space (the time selection) |
 | `Ctrl+M` | Import a MIDI file |
@@ -164,7 +164,7 @@ These keys work in the Clip-launch layout only.
 | `Shift+1` / `Shift+2` / `Shift+3` | Zoom to 1, 4, 16 bars |
 | `Shift+4` | Zoom to show everything |
 | `Shift+5` | Zoom to the selection |
-| `Shift+0` | Centre the view on the playhead |
+| `Shift+0` | Center the view on the playhead |
 
 ### Note tools
 
@@ -175,7 +175,7 @@ Each key opens the dialog of one note tool in the Piano roll.
 | `Alt+A` | Arpeggiate |
 | `Alt+S` | Strum |
 | `Alt+Y` | Flip |
-| `Alt+R` | Randomise |
+| `Alt+R` | Randomize |
 | `Alt+X` | Scale levels |
 | `Alt+K` | Limit to a range |
 | `Alt+Q` | Quantize |
@@ -231,22 +231,23 @@ Each key opens the dialog of one note tool in the Piano roll.
 | `Shift+1` / `Shift+2` / `Shift+3` | Zoom to 1, 4, 16 bars |
 | `Shift+4` | Zoom to show everything |
 | `Shift+5` | Zoom to the selection |
-| `Shift+0` | Centre the view on the playhead |
+| `Shift+0` | Center the view on the playhead |
 
 ## Mixer
 
 | Key | What it does |
 |---|---|
 | `Alt+Left` / `Alt+Right` | Move the selected inserts left, right |
-| `F2` | Rename and colour the selected insert |
+| `F2` | Rename and color the selected insert |
 | `S` | Solo the selected inserts |
 | `Alt+S` | Solo the selected inserts with the inserts that feed them |
-| `Ctrl+L` | Link the selected channels to the selected insert |
-| `Ctrl+Shift+L` | Link the selected channels to inserts starting from the selected one |
+| `Ctrl+L` | Route selected channels to this track (the selected insert) |
+| `Ctrl+Shift+L` | Route selected channels starting from this track (the selected insert) |
 | `Alt+L` | Select the channels linked to the selected insert |
 | `Del` | Delete the selected inserts. LYNX SHARE asks first |
 | `Ctrl+E` | Open the audio editor |
 | `Shift+E` | Open the audio editor and record |
+| `Ctrl+Shift+S` | Save the selected insert's state as... (a mixer track state; outside the Mixer it is Save as) |
 | `Alt+R` | Render the armed inserts to wave files |
 | `Shift+Alt+R` | Render the selected inserts to wave files |
 

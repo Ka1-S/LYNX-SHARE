@@ -8,7 +8,7 @@ LYNX SHARE
 
 ## Short description
 
-Gratis, opensource DAW met drie lay-outs in één programma: patterns in FL Studio-stijl (Channel Rack, Piano Roll, Playlist, Mixer), clips starten in Ableton Live-stijl en een eenvoudige lay-out met één venster in de stijl van BandLab en FL Studio Mobile. Opent .flp-, .als-, .flm-, .dawproject-, GarageBand-.band- en BandLab-.blx-projecten en exporteert .flp, .als, .dawproject en .flm.
+Gratis, opensource DAW met drie lay-outs in één programma: patterns in FL Studio-stijl (Channel Rack, Piano Roll, Playlist, Mixer), clips starten in Ableton Live-stijl en een eenvoudige lay-out met één venster in de stijl van BandLab en FL Studio Mobile. Opent .flp- (ook gezipt), .als-, .flm-, .dawproject-, GarageBand-.band- en BandLab-.blx-projecten, trackermodules en MIDI-bestanden en exporteert .flp, .als, .dawproject, .flm en MIDI-bestanden.
 
 ## Description
 
@@ -23,12 +23,12 @@ Studio Mobile: tracks en een tijdlijn, loops, pads en snel opnemen, met een bege
 
 De eerste start vraagt waar je vandaan komt en opent de bijpassende lay-out.
 
-Hij is gebouwd om licht en snel te blijven op elke pc.
+Hij is gebouwd om licht en snel te blijven.
 
 • Licht: een lock-free audio-engine die kanalen en mixertracks over je processorkernen verdeelt, inactieve kanalen overslaat en lange audiobestanden rechtstreeks van schijf streamt.
 • Compleet: meer dan 100 ingebouwde instrumenten en effecten — synths (wavetable, FM en de fysieke modellen van mallet-instrumenten van LYNX Model), drumcomputers, samplers, EQ's, compressors, limiters, reverbs, delays, toonhoogtecorrectie, visualizers en meer — plus modulatoren (LFO's, envelopevolgers, stepsequencers en meer) voor elke knop.
 • Je eigen plugins: host VST3-, CLAP- en VST2-instrumenten en -effecten, elk optioneel in een eigen sandboxproces, zodat een crashende plugin je sessie niet onderuit haalt.
-• Je projecten: opent FL Studio-projecten (.flp) met patterns, noten, mixer, automatisering en samples; opent en bewaart Ableton Live 11/12-sets (.als), inclusief Session-clips; opent en bewaart DAWproject-bestanden (.dawproject) voor Bitwig, Studio One, Cubase en andere apps; exporteert .flp terug naar FL Studio en bewaart kopieën als .flm voor FL Studio Mobile; importeert FL Studio Mobile-projecten (.flm, gedeeltelijk), GarageBand-projecten (.band, gedeeltelijk), BandLab-projecten (.blx, gedeeltelijk) en MIDI-bestanden.
+• Je projecten: opent FL Studio-projecten (.flp, ook gezipt) met patterns, noten, mixer, automatisering en samples; opent en bewaart Ableton Live 11/12-sets (.als), inclusief Session-clips; opent en bewaart DAWproject-bestanden (.dawproject) voor Bitwig, Studio One, Cubase en andere apps; exporteert .flp terug naar FL Studio, bewaart kopieën als .flm voor FL Studio Mobile en exporteert MIDI-bestanden; importeert FL Studio Mobile-projecten (.flm, gedeeltelijk), GarageBand-projecten (.band, gedeeltelijk), BandLab-projecten (.blx, gedeeltelijk) en MIDI-bestanden. LYNX SHARE opent de eigen .bwproject-bestanden van Bitwig niet: exporteer een DAWproject vanuit Bitwig.
 • Trackermodules: .mod-, .xm-, .s3m- en .it-bestanden gaan open met hun samples, patterns en tempo, en een ingebouwde
 tracker bewerkt de noten.
 • Sneller arrangeren: een sectiebaan voor hele nummerdelen, trackclips met hun eigen noten, tracks verbergen of deactiveren om cpu te besparen, een zoekfunctie voor elke actie en twee projecten naast elkaar open, met kopiëren en plakken ertussen.
@@ -49,7 +49,7 @@ LYNX SHARE is in alfa: verwacht nog wat ruwe randjes en meld problemen alsjeblie
 
 ## What's new
 
-LYNX SHARE 0.1.31.2 repareert een waarschijnlijke oorzaak van een crash op de startpagina, de toetsenbordinstelling "LYNX eerst" boven gedockte VST3-plugins, uitgerekte clips die hun eerste maat herhaalden, automatiseringsbanen gemaakt van FL-projecten, geëxporteerde .flp-bestanden die FL weigerde, presets van FL's eigen synths in de Browser en een paar kleinere problemen.
+LYNX SHARE 0.1.32 is een kwaliteitsrelease. Opslaan op een volle schijf vernietigt het project niet meer; geëxporteerde .flp-bestanden spelen in FL Studio niet meer als DC (exporteer .flp-bestanden uit 0.1.31, 0.1.31.1 of 0.1.31.2 opnieuw); .als-exports laten Live niet meer crashen; tempogesynchroniseerde CLAP-plugins volgen nu het nummer. Iedereen in een Online-sessie moet updaten. Ook: het tabblad Plugin options van FL Studio voor 3x Osc, DX10, Granulizer en BeepMap, continu scrollen, tot 25 mixerslots, oplossingen voor gemelde problemen en het werk van drie bijdragers.
 
 LYNX SHARE 0.1.31: een ingebouwde Tracker die ook trackermodules (.mod, .xm, .s3m, .it) opent; LYNX Model, fysieke
 modellen van marimba, vibrafoon, xylofoon, glockenspiel, buisklokken en kalimba; JSFX-effect- en instrumentscripts;
@@ -63,11 +63,11 @@ bij FL spelen; en fixes voor ongeveer 30 gemelde problemen.
 ## Features
 
 1. Drie lay-outs in één programma: patterns in FL Studio-stijl als standaard, clips starten in Ableton Live-stijl, of een Eenvoudige lay-out in de stijl van BandLab en FL Studio Mobile
-2. Opent FL Studio- (.flp en gezipt), Ableton Live- (.als), FL Studio Mobile- (.flm), DAWproject-, GarageBand-, BandLab-projecten en MIDI; bewaart .flp, .als, .dawproject en .flm-kopieën
+2. Opent FL Studio (.flp en gezipt), Ableton Live (.als), FL Studio Mobile (.flm), DAWproject, GarageBand, BandLab en MIDI; bewaart .flp, .als, .dawproject, .flm-kopieën en MIDI
 3. Meer dan 100 ingebouwde instrumenten en effecten
 4. Host VST3-, CLAP- en VST2-plugins, optioneel gesandboxt in een eigen proces
 5. Audio met lage latency: ASIO, WASAPI gedeeld en exclusief
-6. Multicore-engine die ook op oudere pc's licht blijft
+6. Multicore-engine die minder cpu en geheugen gebruikt dan FL Studio op de demonummers van FL Studio (gemeten op één pc)
 7. Audio- en MIDI-opname, audio-editor, automatiseringsclips
 8. Exporteer naar WAV, FLAC, MP3, OGG, AIFF, M4A en stems
 9. Interface in 15 talen, waaronder het Nederlands

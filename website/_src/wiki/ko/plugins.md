@@ -1,5 +1,5 @@
 ---
-source: 933ca35b0b
+source: d0d9cb802d
 ---
 ![각 플러그인 파일을 별도 프로세스에서 검사한다는 안내가 있는 플러그인 관리자 아래쪽](/assets/img/wiki/plugin-manager-scan.webp)
 
@@ -50,7 +50,7 @@ REAPER의 이펙트·악기 형식인 JSFX 스크립트는 모든 시스템에�
 
 ## 도킹된 플러그인 창과 분리된 플러그인 창
 
-플러그인 에디터는 다른 패널처럼 메인 창 안에서 열립니다. 플러그인 창 메뉴의 `분리됨`를 고르면 그 플러그인이 자체 창을 갖고, 같은 메뉴의 `위에 고정`을 고르면 분리된 창이 LYNX SHARE의 다른 창 위에 계속 떠 있습니다.
+플러그인 에디터는 다른 패널처럼 메인 창 안에서 열립니다. 플러그인 창 메뉴의 `분리됨`를 고르면 그 플러그인이 자체 창을 갖고, 같은 메뉴의 `항상 위에`을 고르면 분리된 창이 LYNX SHARE의 다른 창 위에 계속 떠 있습니다.
 
 `옵션 › 일반 설정...`의 `새 플러그인 모두 분리`는 추가하는 모든 플러그인을 분리된 창으로 엽니다. `도구 › 모든 플러그인 편집기 전환`는 프로젝트의 모든 플러그인을 `도킹됨` 또는 `분리됨`로 설정합니다.
 
@@ -111,7 +111,7 @@ Facet EQ, Apex Limiter, LYNX Tune, LYNX Model 같은 LYNX SHARE 자체 이펙트
 
 - 모든 플러그인이 CLAP 파일 하나, `LYNX Plugins.clap`에 들어 있습니다. 일부는 VST3로도, Linux에서는 LV2로도 제공됩니다.
 - 팩에 든 악기: LYNX FM10, LYNX Model, LYNX Fourfold, LYNX Wavecoil, LYNX Duoloom.
-- Windows에서는 `LYNX-Plugins-<version>-win-x64.7z`(약 20 MB)를 받으세요. `.zip`(약 195 MB)에도 같은 파일이 들어 있습니다.
+- Windows에서는 `LYNX-Plugins-<version>-win-x64.7z`(약 20 MB)를 받으세요. `.zip`(약 190 MB)에도 같은 파일이 들어 있습니다.
 - 압축 파일 안의 설치 스크립트(Windows는 `install.cmd`, macOS와 Linux는 `install.sh`)를 실행한 다음 DAW에서 플러그인을 다시 스캔하세요.
 - 플러그인은 LYNX SHARE 안에서와 같은 에디터를 열고, 그 상태는 LYNX SHARE에서 프로젝트로 열립니다.
 

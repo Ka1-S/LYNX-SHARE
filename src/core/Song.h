@@ -28,6 +28,11 @@ namespace lynx
 constexpr int ppq = 960;              // ticks per quarter note
 constexpr int stepsPerBeat = 4;       // step sequencer in sixteenth notes
 constexpr int ticksPerStep = ppq / stepsPerBeat;
+// Issue #277 (round 190qr): the Playlist's and the Piano roll's deepest zoom, FL 2026's: 8 px per tick of the project's
+// timebase (measured at 96 and 960 PPQ, Playlist and Piano roll: 400 px = 50 ticks at 960). LYNX's 960 PPQ is FL's
+// highest, so this is FL's deepest zoom: 7680 px a quarter note. (Was 200 px a quarter in the Playlist, 480 in the
+// Piano roll.)
+constexpr double maxPixelsPerTick = 8.0;
 
 // The song's meter (round 190fg): `beats` beats of a 1/`unit` note per bar (a time signature's numerator / denominator:
 // Live's "n / d", FL's playlist time signatures). LYNX's ticks count quarter notes at the tempo (ppq a quarter, the
@@ -1025,11 +1030,17 @@ struct StandIn
 // stay live). The insert's effects are not loaded while it plays the stems. It holds only while the channel still
 // plays into that insert and nothing else does (freeze::trackFreezeHolds); otherwise the channel and the insert play
 // live. -1 = its insert was deleted (it plays live). 0 = the channel freeze of round 190ay.
+//
+// Round 190rp (coordinator: Thief's frozen mix did not null): `levels` = a channel freeze whose stems hold the channel's
+// volume and pan (and what drives them), for an instrument they shape inside (freeze::levelsShapeSound: Harmless and
+// Harmor add their level / pan modulators to FL's channel level, so rendering at unity and scaling after does not give
+// the same sound). Its volume and pan then wait for the next freeze, as a track freeze's.
 struct FreezeState
 {
     std::vector<StandIn> stems;
     std::string source;
     int insert = 0;
+    bool levels = false;
     bool on() const noexcept { return ! stems.empty(); }
     bool operator== (const FreezeState&) const = default;
 };
@@ -1057,7 +1068,13 @@ struct ChannelDef
     // section) played as FL plays it (0: such a part plays its timbres, as LYNX did before). SimSynth: 2 = the note
     // velocity reaches its level through FL's Init.Vol law (round 190om; 0 and 1: every note at full level, as before).
     // Harmor 3 (round 190pr): automation of its filter frequencies and Mod X / Y / Z moves them as in FL (before: ignored).
-    int engineRev = 3;
+    // 3x Osc 4 (round 190py): FL's automation of its parameters and the channel's voice-processor values (filter cut /
+    // res, envelopes; threeosc::isFlTarget) moves them as in FL (before: ignored).
+    // SoundFont 5 (round 190qo, issue #271): a slide note moves the sounding notes' velocity and pan, as FL's SoundFont
+    // Player does (before: the pitch only).
+    // Envelope Controller 6 (round 190qz): an output sends nothing to its links before
+    // a note has reached it, so their targets keep their own values, as in FL (before: the output's base from the start).
+    int engineRev = 6;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1158,6 +1175,17 @@ struct ChannelDef
             flWrapperFlags = on ? (flWrapperFlags | 0x20) : (flWrapperFlags & ~0x20);
     }
 };
+
+// Round 190py: FL's channel parameter 4, a channel's PITCH knob, as an automation target — channelParam with this param
+// (past midictl's range) on any channel. 0..1 = −48 … +48 semitones (FL's parameter: cents −4800 … 4800, what .flp 0xD8
+// / pattern events carry; Lightning's "pling riser - pitch" clip at 0.625 plays +12 st in FL's render). The knob's range
+// (ChannelMisc::pitchRange) is its travel on screen only: FL saves and plays values past it (Bombs Away's "3x Osc #2" at
+// +1200 cents with range 2, its clip's ±12 semitones heard in FL's render). The knob is the part of
+// SamplerSettings::pitch that is not the root note's (60 − root) shift nor FL's stretch PITCH (FlpImport / FlpExport).
+constexpr int channelPitchParam = 0x10A0;
+float channelPitchShift (const ChannelDef& c) noexcept;           // semitones in sampler.pitch that are not the knob
+float channelPitchValue (const ChannelDef& c) noexcept;           // the knob as 0..1 over ±48 semitones
+float channelPitchSemitones (const ChannelDef& c, float v) noexcept; // the knob at value v (semitones)
 
 enum class EffectKind : std::uint8_t
 {
@@ -1325,7 +1353,12 @@ constexpr EffectKind lastEffectKind = EffectKind::harmonia;
 // round 165x: 160 → 192 (Ember had reached 160; a slot's parameters are 768 bytes, project files store only an engine's
 // own count, so older projects load unchanged). Round 150: 128 → 160 (Prism Multiband 155, Ember 133).
 constexpr int maxEffectParams = 192; // LuxeVerb uses 53 (FL's 49 controls + 4 sync switches); Facet EQ 88 (round 128); Echoform 102 (round 144)
-constexpr int maxEffectSlots = 10; // as in FL
+// More mixer slots (PR #260, round 190qf; FL 2026.2: "FX slots now expanded from 10 to 25 insert slots per track with
+// dynamic allocation"): an insert shows flEffectSlots rows by default (FL's General setting "Number of effect slots on
+// new mixer tracks" may set another count for new tracks) and grows one row per click on the "+" tab under the slots,
+// up to maxEffectSlots. FL's formats up to 2026.1 (.flp / .flm) keep FL's 10 slots.
+constexpr int maxEffectSlots = 25;
+constexpr int flEffectSlots = 10; // FL's slots per insert before 2026.2 (the default rows shown; .flp import / export)
 using EffectParams = std::array<float, maxEffectParams>;
 
 struct EffectSlot;
@@ -1370,8 +1403,10 @@ struct EffectSlot
     // smoothers keep their state in double precision instead of the x87 unit's (FL's own arithmetic; the same samples
     // on every demo state measured, the old law stays for old projects). 2 (round 190ok, owner decision D3, through the
     // plugin quality gate): LYNX's own devices compute their per-sample tanh / exp / log / pow / sin with core/FastMath.h
-    // (Effect::setEngineRev; a project saved with 0 or 1 keeps the C library's results, bit for bit).
-    int engineRev = 2;
+    // (Effect::setEngineRev; a project saved with 0 or 1 keeps the C library's results, bit for bit). 3 (round 190qz): the
+    // Peak Controller sends nothing to its links until it has processed a block (a slot bypassed from the start leaves its
+    // targets at their own values, as in FL; before: 0 from the start).
+    int engineRev = 3;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot
@@ -1672,6 +1707,10 @@ struct MixerTrack
     // and "Unmute all" leaves its mute as it is
     bool lockState = false;
     std::vector<EffectSlot> effects; // up to maxEffectSlots, processed in order
+    // The effect slot rows the insert shows (FL 2026.2; core/MixerOps.h effectRowCount): 0 = FL's 10, else 1 ..
+    // maxEffectSlots (rows added with the "+" tab, or FL's "Number of effect slots on new mixer tracks"). Rows holding an
+    // effect are always shown. Saved in .lynx ("slotRows") when not 0.
+    int slotRows = 0;
     bool toMaster = true;            // inserts: output to Master (besides the sends)
     float masterLevel = 1.0f;        // level of that route to Master (linear gain, 0..maxFaderGain; FL's route knob)
     float stereo = 0.0f;             // separation: -1 = widest, 0 = normal, +1 = mono (as in FL)
@@ -1809,6 +1848,20 @@ struct MixSnapshot
 };
 constexpr int maxMixSnapshots = 16;
 
+// A note's Condition (round 190pm, research190oe P19: Note::condition; core/NoteConditions.h)
+namespace notecondition
+{
+enum : std::uint8_t
+{
+    always = 0,
+    firstPass, // only the first pass (Elektron's FIRST, Bitwig's Occurrence "First")
+    notFirst,  // every pass but the first
+    fill,      // only while Fill is on (the Piano roll's Fill switch, live playback only)
+    notFill,   // only while Fill is off
+    count
+};
+}
+
 struct Note
 {
     std::int64_t start = 0;   // ticks
@@ -1852,6 +1905,21 @@ struct Note
     // (recorded from an MPE controller, drawn in the Piano roll's MPE lanes, Live's per-note expression); none = the
     // note plays its fine pitch, Mod X and Mod Y alone, as before
     NoteCurvesRef curves;
+    // Note Repeats and Conditions (round 190pm, research190oe P19; LYNX additions next to Chance, core/NoteChance.h: Bitwig's
+    // note Repeats / Occurrence / Recurrence and Elektron's trig conditions; FL 2026 and Live 12 have neither):
+    // - `ratchets` 2..8 strikes the note that many times, splitting its length evenly (0 or 1 = once); FL's `repeat` rate
+    //   above wins when it is set. `ratchetVelocity` (-1..1) bends the strikes' velocities in a line from the note's own to
+    //   velocity × (1 + ratchetVelocity) on the last (it bends FL's repeats too);
+    // - `condition` (NoteCondition) and the cycle (`cycle` 2..16 passes, `cycleMask` bit i = it plays on pass i + 1 of
+    //   the cycle; 0 = every pass) pick the loop passes the note plays on: a pattern's pass in Pattern mode, a clip's own
+    //   pass (its repeats, the song loop's and a launched clip's loops) elsewhere. Both must pass, then the Chance draws.
+    int ratchets = 0;
+    float ratchetVelocity = 0.0f;
+    std::uint8_t condition = 0;
+    std::uint8_t cycle = 0;
+    std::uint16_t cycleMask = 0;
+    bool hasRatchets() const noexcept { return ratchets > 1; }
+    bool hasCondition() const noexcept { return condition != 0 || cycle > 1; }
     bool operator== (const Note&) const = default; // (Online Sessions P2: entity comparison, round 169b)
 };
 
@@ -3217,6 +3285,12 @@ struct Song
     // project's hosted plugin channels follow FL (set by the .flp import, saved as "pluginLevels": "fl"). Off: LYNX's
     // own law, which every project saved before keeps (same sound as when it was made).
     bool flPluginLevels = false;
+    // Round 190qt (owner's option A, 11-24): the project came from an .flp an unregistered (trial) FL Studio saved (.flp
+    // event 0x1C = 0, REA round 190gy; FL's trial refuses to open such a project). Export to FL Studio (and its zipped
+    // loop package) writes it as a trial save again, so FL's own trial rules apply as if FL had saved it. Kept when the
+    // project is saved (.lynx "flTrialSaved"), and taken on by a project that imports tracks or pastes clips, channels or
+    // mixer track states from such a project; never cleared by LYNX. New projects and other formats: false.
+    bool flTrialSaved = false;
     // FL's mixer menu › Plugin delay compensation (REA round 168j, .flp 0x1D / 0x27): "Automatic" off = the delay
     // compensation ignores the plugins' latencies (FL's planner FUN_010ff3b0 skips the generators' and the effects'
     // latencies; the tracks' manual latencies still apply); "Compensate automations" = automation of a mixer effect

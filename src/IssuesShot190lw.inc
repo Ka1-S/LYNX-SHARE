@@ -149,6 +149,7 @@
             const auto& fx = engine.getSong().mixer[1].effects;
             check ("206_effect_lands_in_the_slot", fx.size() == 1 && juce::String (effectInfo (fx[0].kind).name).containsIgnoreCase ("limit"),
                    fx.empty() ? juce::String() : juce::String (effectInfo (fx[0].kind).name));
+            NativeEffectWindows::closeAll(); // (round 190rf, ASan: the new effect's editor lives on this block's engine)
         }
 
         // ================= #207: automation points =================
@@ -242,16 +243,16 @@
             shootPl ("-207-04-moved.png");
 
             // Ctrl+C, then Ctrl+V with the mouse on the second clip's curve: pasted there, selected
-            pl.handleKey (juce::KeyPress ('c', juce::ModifierKeys::commandModifier, 0));
+            pl.keyForTests (juce::KeyPress ('c', juce::ModifierKeys::commandModifier, 0));
             const auto target = pl.curveSpotXYForTests (1, bar * 2, 0.5f);
             pl.mouseMove (ev (target, {}, target, false));
-            pl.handleKey (juce::KeyPress ('v', juce::ModifierKeys::commandModifier, 0));
+            pl.keyForTests (juce::KeyPress ('v', juce::ModifierKeys::commandModifier, 0));
             engine.dispatchPendingMessages();
             check ("207_paste_on_other_curve", points (1).size() == 6 && pl.selectedPointsForTests().size() == 4, juce::String ((int) points (1).size()));
             shootPl ("-207-05-pasted.png");
 
             // Delete deletes the selected (pasted) points
-            pl.handleKey (juce::KeyPress (juce::KeyPress::deleteKey));
+            pl.keyForTests (juce::KeyPress (juce::KeyPress::deleteKey));
             engine.dispatchPendingMessages();
             check ("207_delete_points", points (1).size() == 2 && pl.selectedPointsForTests().empty(), juce::String ((int) points (1).size()));
 
@@ -306,7 +307,7 @@
             check ("207_live_lane_background_drag_selects_time_range", pl.selectedPointsForTests() == std::vector<int> ({ 1, 2, 3, 4, 5 }),
                    juce::String ((int) pl.selectedPointsForTests().size()));
             shootLane ("-207-09-live-lane-selected.png");
-            pl.handleKey (juce::KeyPress (juce::KeyPress::deleteKey));
+            pl.keyForTests (juce::KeyPress (juce::KeyPress::deleteKey));
             engine.dispatchPendingMessages();
             check ("207_live_lane_delete", points (laneA).size() == 4, juce::String ((int) points (laneA).size()));
             std::vector<juce::Point<int>> laneStroke;

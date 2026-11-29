@@ -1,4 +1,5 @@
 #include "core/EscClose.h"
+#include "engine/SafeWrite.h"
 #include "ui/WindowOwner.h"
 #include "ui/PluginWindow.h"
 #include "ui/PluginPicker.h"
@@ -17,6 +18,7 @@
 #include "core/MidiControls.h"
 #include "core/EditorLimit.h"
 #include "core/PinOnTop.h"
+#include "core/ResizeStorm.h"
 #include "core/Preferences.h"
 #include "core/FlWrapper.h"
 #include "core/MixerOps.h"
@@ -1149,6 +1151,10 @@ public:
             if (const auto index = page.channelIndex(); index >= 0)
                 if ((channelControls = makeChannelHeaderControls (engine, index)) != nullptr)
                     addAndMakeVisible (*channelControls);
+        // issue #321 (round 190rv): a mixer slot's plugin shows FL's ON / MIX LEVEL at the right, as FL's effect wrapper does
+        if (! channel && scTrack >= 0 && scSlot >= 0)
+            if ((effectControls = makeEffectHeaderControls (engine, scTrack, scSlot)) != nullptr)
+                addAndMakeVisible (*effectControls);
         pluginTab.onClick = [this] { show (false); };
         settingsTab.onClick = [this] { show (true); };
         addAndMakeVisible (editor.get());
@@ -1166,6 +1172,18 @@ public:
 
     bool isHeaderCollapsed() const noexcept { return headerCollapsed; }
 
+    // round 190qw: a theme change may switch the Soft look, whose header is slimmer
+    void lookAndFeelChanged() override
+    {
+        if (laidOutHeader != currentHeaderHeight())
+        {
+            laidOutHeader = currentHeaderHeight();
+            fitShownPage();
+            resized();
+        }
+    }
+    int laidOutHeader = 46; // (the strip height the window was last sized for)
+
     void setHeaderCollapsed (bool collapsed)
     {
         if (headerCollapsed == collapsed)
@@ -1177,6 +1195,8 @@ public:
         menuArrow.setVisible (visible && ! presetsInTitle);
         if (channelControls != nullptr)
             channelControls->setVisible (visible);
+        if (effectControls != nullptr)
+            effectControls->setVisible (visible);
         pin.setVisible (visible && onPin != nullptr);
         sidechain.setVisible (visible && hasSidechain);
         keyboardPriority.setVisible (visible);
@@ -1198,8 +1218,8 @@ public:
         onPin = std::move (set);
         pin.setVisible (onPin != nullptr);
         pin.setEnabled (available);
-        pin.setTooltip (available ? tr ("Pin on top: keep this window above LYNX SHARE's other windows")
-                                  : tr ("Pin on top is not available for a plugin in a separate process"));
+        pin.setTooltip (available ? tr ("Always on top: keep this window above LYNX SHARE's other windows") // (round 190qw, 190qx §2.1: the video
+                                  : tr ("Always on top is not available for a plugin in a separate process")); // window's name too)
         resized();
     }
     void showPinned (bool on) { pin.setToggleState (on, juce::dontSendNotification); }
@@ -1312,6 +1332,11 @@ public:
                 channelControls->setBounds (header.removeFromRight (channelHeaderControlsWidth()));
                 header.removeFromRight (4);
             }
+            if (effectControls != nullptr) // (FL's right end; LYNX's pin and side-chain picker go left of it)
+            {
+                effectControls->setBounds (header.removeFromRight (effectHeaderControlsWidth()));
+                header.removeFromRight (2);
+            }
             header = header.withSizeKeepingCentre (header.getWidth(), 26);
             if (pin.isVisible())
             {
@@ -1342,13 +1367,19 @@ public:
 
     void childBoundsChanged (juce::Component* child) override
     {
-        if (child == editor.get() && ! laying && ! settings && ! down)
+        // round 190rk: a resizable editor that answers every fit with a slightly different size of its own (LSP at a UI
+        // scale of 150 %, Linux) kept the window and the editor resizing each other for ever: past a burst, the window
+        // stops following until the editor is quiet again (core/ResizeStorm.h)
+        if (child == editor.get() && ! laying && ! settings && ! down
+            && (! editor->isResizable() || resizeStorm.allow (juce::Time::getMillisecondCounterHiRes())))
             fitEditor();
     }
 
 private:
     // round 190in (FW-5 / FW-7): FL's 46 px strip; ▸, two 44 px tabs, the keyboard button, the presets
-    static constexpr int headerHeight = 46;
+    // round 190qw (queue item 67): an effect's strip is 36 px in the Soft look (Options › Theme › Appearance); a channel's keeps
+    // FL's 46 px, where its ON / PAN / VOL / PITCH / TRACK captions sit under the knobs
+    int headerHeight() const noexcept { return theme::soft() && channelControls == nullptr && effectControls == nullptr ? 36 : 46; }
     // the window is at least as wide as its strip needs (round 190pw, PR #259: only what the strip shows: a docked
     // frame's title strip holds the ▸ and the presets, and a strip hidden by the gear needs nothing), so a small editor
     // never squeezes the tabs, the keyboard button or a channel's ON / PAN / VOL ... TRACK
@@ -1361,6 +1392,8 @@ private:
             width += 20 + 250 + 4;
         if (channelControls != nullptr)
             width += channelHeaderControlsWidth() + 4;
+        if (effectControls != nullptr)
+            width += effectHeaderControlsWidth() + 2;
         return width;
     }
     AudioEngine& engineRef;
@@ -1395,7 +1428,7 @@ private:
             fitEditor();
     }
 
-    int currentHeaderHeight() const noexcept { return headerCollapsed ? 0 : headerHeight; }
+    int currentHeaderHeight() const noexcept { return headerCollapsed ? 0 : headerHeight(); }
 
     void show (bool showSettings)
     {
@@ -1439,8 +1472,10 @@ private:
     IconButton pluginTab { tr ("Plugin"), Icon::pluginPicker }, settingsTab { tr ("Wrapper settings"), Icon::wrench };
     wrappermenu::MenuArrow menuArrow;
     std::unique_ptr<juce::Component> channelControls; // (a channel's plugin: FL's ON / PAN / VOL / PITCH / RANGE / TRACK)
+    std::unique_ptr<juce::Component> effectControls;  // (a mixer slot's plugin: FL's ON / MIX LEVEL, issue #321)
     bool settings = false, laying = false, down = false, presetsInTitle = false;
     bool headerCollapsed = false, hasSidechain = false;
+    ResizeStorm resizeStorm; // (round 190rk: see childBoundsChanged)
 };
 
 // Issue #116: FL's docked plugin windows (developer switch, ui/NativeChild.h). The desktop that hosts them, and whether
@@ -1851,7 +1886,7 @@ public:
 
     void addPinItem (juce::PopupMenu& menu) override
     {
-        menu.addItem (tr ("Pin on top"), pinnable(), pinned, [safe = juce::Component::SafePointer<PluginWindow> (this)] {
+        menu.addItem (tr ("Always on top"), pinnable(), pinned, [safe = juce::Component::SafePointer<PluginWindow> (this)] {
             if (safe != nullptr)
                 safe->setPinned (! safe->pinned, true);
         });
@@ -2266,10 +2301,35 @@ std::map<juce::AudioPluginInstance*, std::unique_ptr<EditorHost>>& windows()
     return open;
 }
 
+// Round 190rp (crash reports since 0.1.31.2, G4: Cakewalk SI-* VST2 editors fault in their own window code while the
+// editor closes, Vst2Editor::~Vst2Editor, 5 reports from one user): the editor window's teardown runs inside the plugin
+// guard (as onEditorFault's does). When the plugin faults there, the window object is left behind and LYNX goes on;
+// the session notes it as an editor crash (so a later unclean end offers the plugin a separate process) and
+// plugin-crashes.log lists it. The EditorHost keeps the plugin alive, so its name is read before.
+void destroyHost (const juce::AudioPluginInstance* key)
+{
+    auto& open = windows();
+    const auto it = open.find (const_cast<juce::AudioPluginInstance*> (key));
+    if (it == open.end())
+        return;
+    const auto name = it->first->getPluginDescription().name;
+    auto* raw = it->second.release();
+    open.erase (it);
+    if (const auto code = crashguard::run ([raw] { delete raw; }); code != 0)
+    {
+        crashguard::note ((juce::String (crashreport::editorCrashStepPrefix) + name + " (" + crashguard::describe (code)
+                           + " while its window closed): left behind")
+                              .toStdString());
+        PluginHost::settingsFolder().getChildFile ("plugin-crashes.log")
+            .appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  " + name + "  editor close: " + crashguard::describe (code) + " 0x"
+                         + juce::String::toHexString ((juce::int64) code) + "\n");
+    }
+}
+
 void closeHostOf (const juce::AudioPluginInstance* plugin)
 {
     // close after leaving this callback (the window deletes itself)
-    juce::MessageManager::callAsync ([plugin] { windows().erase (const_cast<juce::AudioPluginInstance*> (plugin)); });
+    juce::MessageManager::callAsync ([plugin] { destroyHost (plugin); });
 }
 
 // Round 190ao, "Pin on top": pinned plugin windows stay above LYNX's other secondary windows. Like them they are owned by
@@ -2347,7 +2407,7 @@ void setDetachedAndReopen (juce::AudioPluginInstance& plugin, bool detached, boo
     auto keep = it->second->keepAlive();
     const auto title = it->second->hostTitle();
     const auto context = it->second->getContext();
-    open.erase (it);
+    destroyHost (&plugin); // (round 190rp: inside the plugin guard)
     if (store && context.engine != nullptr && context.find)
         context.engine->editSong ([find = context.find, detached] (Song& song) {
             if (auto* ref = find (song))
@@ -2375,8 +2435,12 @@ public:
             juce::MessageManager::callAsync ([this] {
                 reaping = false;
                 auto& all = windows();
-                for (auto it = all.begin(); it != all.end();)
-                    it = it->second->orphaned() ? all.erase (it) : std::next (it);
+                std::vector<juce::AudioPluginInstance*> gone; // (round 190rp: each teardown inside the plugin guard)
+                for (const auto& [key, window] : all)
+                    if (window->orphaned())
+                        gone.push_back (key);
+                for (auto* key : gone)
+                    destroyHost (key);
                 if (all.empty())
                     stopTimer();
             });
@@ -2456,7 +2520,7 @@ void onEditorFault (const crashguard::WindowFault& fault)
     const auto folder = platform::settingsFile ("autosave");
     folder.createDirectory();
     const auto traceFile = folder.getChildFile ("editor-crash " + stamp + ".txt");
-    traceFile.replaceWithText ("LYNX: the editor of " + name + " crashed in its own window; LYNX closed the editor and went on\n"
+    safewrite::replaceWithText (traceFile, "LYNX: the editor of " + name + " crashed in its own window; LYNX closed the editor and went on\n"
                                + juce::String::fromUTF8 (fault.trace.c_str()));
     crashguard::note ((juce::String (crashreport::editorCrashStepPrefix) + name + " (" + crashguard::describe (fault.code) + " at "
                        + juce::String::fromUTF8 (fault.where.c_str()) + "), trace in autosave\\" + traceFile.getFileName())
@@ -2725,7 +2789,11 @@ void setPinnedOnTop (juce::AudioPluginInstance& plugin, bool pinned)
 
 void closeAll()
 {
-    windows().clear();
+    std::vector<juce::AudioPluginInstance*> keys; // (round 190rp: each window's teardown inside the plugin guard)
+    for (const auto& [key, window] : windows())
+        keys.push_back (key);
+    for (auto* key : keys)
+        destroyHost (key);
     reaper().stopTimer();
 }
 
@@ -2753,7 +2821,7 @@ bool isOpen (const juce::AudioPluginInstance& plugin)
 
 void close (const juce::AudioPluginInstance& plugin)
 {
-    windows().erase (const_cast<juce::AudioPluginInstance*> (&plugin));
+    destroyHost (&plugin); // (round 190rp: inside the plugin guard)
 }
 
 namespace
@@ -3055,14 +3123,19 @@ void addPluginItems (juce::PopupMenu& menu, AudioEngine& engine, bool instrument
     {
         if (type.isInstrument != instruments)
             continue;
-        ++kind;
         PluginRef ref;
         ref.id = type.createIdentifierString().toStdString();
         ref.name = type.name.toStdString();
+        if (engine.getPluginHost().isHidden (ref.id)) // (round 190qi: hidden in the Plugin manager)
+            continue;
+        ++kind;
         if (favourites.count (ref.id) == 0)
             continue;
         menu.addItem (juce::String::fromUTF8 ("\xe2\x98\x85 ") + type.name + " (" + type.manufacturerName + ")  [" + type.pluginFormatName + "]",
-                      [ref, onChosen] { onChosen (ref); });
+                      [&engine, ref, onChosen] {
+                          engine.getPluginHost().notePluginPicked (ref.id); // (round 190qi: Recent)
+                          onChosen (ref);
+                      });
     }
     if (menu.getNumItems() > 0)
         menu.addSeparator();

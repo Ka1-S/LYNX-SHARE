@@ -251,7 +251,7 @@ def frame(path, cur, title_key, desc_key, body, version, scripts=(), part="", ho
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:site_name" content="LYNX SHARE">
-<meta property="og:image" content="{SITE}/assets/img/hero.webp?v=0.1.31">
+<meta property="og:image" content="{SITE}/assets/img/hero.webp?v=0.1.32">
 <meta property="og:url" content="{url}">
 <meta property="og:locale" content="en_US">
 {ogl}<link rel="canonical" href="{url}">
@@ -704,7 +704,7 @@ COMING = [   # the "Coming from..." cards of the Learn hub: wiki page, string ke
     ("coming-from-bandlab", "lr.from.mobile", "BandLab, FL Studio Mobile or GarageBand"),
     ("coming-from-fl-studio", "lr.from.fl", "FL Studio"),
     ("coming-from-ableton", "lr.from.live", "Ableton Live or Bitwig"),
-    ("coming-from-other-daws", "lr.from.other", "Logic, Cubase or Reaper"),
+    ("coming-from-other-daws", "lr.from.other", "Logic, Cubase or REAPER"),
 ]
 
 

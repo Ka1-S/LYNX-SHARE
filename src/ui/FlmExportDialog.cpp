@@ -1,4 +1,6 @@
 #include "ui/FlmExportDialog.h"
+#include "engine/SafeWrite.h"
+#include "ui/Notices.h" // round 190qx
 
 #include <map>
 
@@ -95,18 +97,17 @@ bool writeFlmCopy (const Song& song, const juce::File& target, FlmExportResult& 
         if (to.existsAsFile() && to.getSize() == from.getSize() && to.hasIdenticalContentTo (from))
             continue;
         to.getParentDirectory().createDirectory();
-        if (! from.copyFileTo (to))
+        if (juce::String why; ! safewrite::copyFile (from, to, why)) // (round 190rm: checked)
         {
-            error = tr ("Could not write {0}", { to.getFullPathName() });
+            error = tr ("Not written: {0}. {1} was not changed.", { tr (why), to.getFileName() });
             return false;
         }
     }
     if (missing > 0)
         result.lost.push_back ({ "Samples not found on this computer ({0}): their notes stay, FL Studio Mobile plays nothing for them", std::to_string (missing), true });
-    juce::TemporaryFile temp (target);
-    if (! temp.getFile().replaceWithData (result.bytes.data(), result.bytes.size()) || ! temp.overwriteTargetFileWithTemporary())
+    if (juce::String why; ! safewrite::writeData (target, result.bytes.data(), result.bytes.size(), why)) // (round 190rm: checked)
     {
-        error = tr ("Could not write {0}", { target.getFullPathName() });
+        error = tr ("Not written: {0}. {1} was not changed.", { tr (why), target.getFileName() });
         return false;
     }
     return true;
@@ -128,7 +129,8 @@ void showFlmExportDialog (AudioEngine& engine, juce::Component* parent, const ju
         auto chooser = std::shared_ptr<juce::FileChooser> (
             ui::makeFileChooser (tr ("Save a copy as FL Studio Mobile project"), suggestedFolder.getChildFile (stem + ".flm"), "*.flm").release());
         ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                           [&engine, safe] (const juce::FileChooser& c) {
+                           // (round 190sk) the callback keeps the chooser alive (it died here before: nothing happened)
+                           [&engine, safe, chooser] (const juce::FileChooser& c) {
                                auto target = c.getResult();
                                if (target == juce::File())
                                    return;
@@ -143,7 +145,7 @@ void showFlmExportDialog (AudioEngine& engine, juce::Component* parent, const ju
                                                                            safe.getComponent());
                                    return;
                                }
-                               ui::postHint ({ tr ("Saved a copy for FL Studio Mobile"), target.getFileName() }, 6000);
+                               ui::savedFile (tr ("Saved a copy for FL Studio Mobile"), target); // (round 190qx)
                            });
     }), true);
 }
