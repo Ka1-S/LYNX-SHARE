@@ -748,9 +748,15 @@ private:
         else if (f.variable.isNotEmpty())
             lines.add (tr ("The LYNX_FL_INSTALL variable names a folder that is not there or is no FL Studio installation: {0}", { f.variable }));
         if (f.setting.isNotEmpty() && f.fl.source != FlStudioInstall::Source::setting && ! byVariable)
-            lines.add (f.saved.status == flinstall::Status::notReadable
-                           ? tr ("LYNX SHARE may not read the saved folder: check the drive's mount options and permissions. It is kept.")
-                           : tr ("The saved folder is not there now, or is no FL Studio installation. It is kept and used again when the drive is mounted."));
+        {
+            // (owner review 11-25: a folder that is there but holds no FL is not "a drive that is not mounted")
+            if (f.saved.status == flinstall::Status::notReadable)
+                lines.add (tr ("LYNX SHARE may not read the saved folder: check the drive's mount options and permissions. It is kept."));
+            else if (f.saved.status == flinstall::Status::missing)
+                lines.add (tr ("The saved folder is not there now: {0}. It is kept and used again when the drive is mounted.", { f.setting }));
+            else
+                lines.add (tr ("The saved folder has no FL Studio installation in it: {0}. Choose the folder FL Studio is installed in.", { f.setting }));
+        }
         if (! f.fl.installDir.isDirectory())
         {
             lines.add (tr ("No FL Studio installation was found. The engines play LYNX SHARE's own data sets."));
@@ -840,11 +846,13 @@ private:
                     row.setStatus (tr ("LYNX SHARE may not read this folder: {0}. Check the drive's mount options and permissions. Nothing was changed.", { folder }));
                     return;
                 case flinstall::Status::userData:
-                    row.setStatus (tr ("This is FL Studio's user data folder, not the installation. Choose the folder that holds FL64.exe and Data. Nothing was changed."));
+                    row.setStatus (tr ("This is FL Studio's user data folder, not the installation. Choose the folder FL Studio is installed in. Nothing was changed."));
                     return;
                 case flinstall::Status::missing:
+                    row.setStatus (tr ("This folder is not there now: {0}. Nothing was changed.", { folder }));
+                    return;
                 case flinstall::Status::notFl:
-                    row.setStatus (tr ("This folder is not an FL Studio installation: {0}. Choose the folder that holds FL64.exe and Data. Nothing was changed.", { folder }));
+                    row.setStatus (tr ("There is no FL Studio installation in this folder: {0}. Choose the folder FL Studio is installed in. Nothing was changed.", { folder }));
                     return;
             }
         });
