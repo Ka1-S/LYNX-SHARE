@@ -739,6 +739,22 @@ private:
         }
         return f;
     }
+    // the folder in use is already in the box (the saved folder, or the empty box's text when it was found automatically) or
+    // named by the LYNX_FL_INSTALL line
+    static bool pathShown (const Found& f)
+    {
+        using S = FlStudioInstall::Source;
+        return f.fl.source == S::variable || f.fl.source == S::setting || (f.fl.source == S::detected && f.setting.isEmpty())
+               || (f.setting.isNotEmpty() && juce::File (f.setting) == f.fl.installDir);
+    }
+    // the empty box's text: the folder found automatically, when there is one (round 190sr)
+    void showFoundInBox (const Found& f)
+    {
+        const auto automatic = f.setting.isEmpty() && f.fl.source == FlStudioInstall::Source::detected && f.fl.installDir.isDirectory();
+        path.setTextToShowWhenEmpty (automatic ? tr ("{0} (found automatically)", { f.fl.installDir.getFullPathName() }) : tr ("(found automatically)"),
+                                     theme::colour::textDisabled);
+        path.repaint();
+    }
     static juce::String describe (const Found& f)
     {
         juce::StringArray lines;
@@ -763,7 +779,12 @@ private:
             return lines.joinIntoString ("\n");
         }
         const auto where = f.fl.installDir.getFullPathName();
-        lines.add (f.inUse.version.empty() ? tr ("FL Studio found: {0}", { where }) : tr ("FL Studio {0} found: {1}", { u8s (f.inUse.version), where }));
+        // (QUEUE 0.1.33 item 43, round 190sr: the path is left out where it is already shown: the box (the saved folder, or
+        // the folder found automatically, which the empty box shows) or the variable's line above; it wrapped to two lines)
+        if (pathShown (f))
+            lines.add (f.inUse.version.empty() ? tr ("FL Studio found.") : tr ("FL Studio {0} found.", { u8s (f.inUse.version) }));
+        else
+            lines.add (f.inUse.version.empty() ? tr ("FL Studio found: {0}", { where }) : tr ("FL Studio {0} found: {1}", { u8s (f.inUse.version), where }));
         if (! f.inUse.missing.empty())
             lines.add (tr ("Its {0} folder is missing or can't be read, so presets or engine data are missing.", { u8s (f.inUse.missing) }));
         juce::StringArray yes, no;
@@ -790,12 +811,13 @@ private:
         if (! persistent) // (pictures: no disk)
         {
             path.setText ("/mnt/windows/Program Files/Image-Line/FL Studio 2026", false);
-            setStatus (tr ("FL Studio {0} found: {1}", { "26.1", path.getText() }) + "\n" + tr ("Engine data found for: {0}", { "Transistor Bass, Kepler, MiniSynth, Sawer" }));
+            setStatus (tr ("FL Studio {0} found.", { "26.1" }) + "\n" + tr ("Engine data found for: {0}", { "Transistor Bass, Kepler, MiniSynth, Sawer" }));
             return;
         }
         path.setText (flFolderSetting(), false);
         clear.setEnabled (path.getText().isNotEmpty());
         run ([] { return look(); }, [extra] (FlFolderRow& row, const Found& f) {
+            row.showFoundInBox (f);
             row.setStatus (describe (f) + (extra.isEmpty() ? juce::String() : "\n" + extra));
         });
     }

@@ -78,7 +78,7 @@ public:
     static constexpr int height = 30;
     void paint (juce::Graphics&) override;
     void resized() override;
-    void showForSnapshot (int state); // --snapshot: 0 available, 1 downloading, 2 failed, 3 ready, 4 going back, 5 went back
+    void showForSnapshot (int state); // --snapshot: 0 available, 1 downloading, 2 failed, 3 ready, 4 going back, 5 went back, 6 AppImage updated (old copy)
 
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;

@@ -199,6 +199,29 @@ struct InstallingNote
 std::string formatInstalling (const InstallingNote&);
 InstallingNote parseInstalling (const std::string& text);
 
+// --- the AppImage's note (round 190sr, QUEUE 0.1.33 item 42) -------------------------------------------------------
+// The Windows installer path tells the next start what it installed (installing.txt + the helper's result); the AppImage
+// had nothing, so after its update there was no "was updated to" bar, and the old copy stayed on disk unmentioned. Once
+// the new AppImage is in place (appimageupdatetool done, or the new file downloaded beside the old one) the updater writes
+// this note (appimage-update.txt in the settings folder): the version now on disk, the one it replaces, whether it went
+// back, and the old copy the user may delete (appimageupdatetool's "<file>.zs-old", or the old AppImage the download
+// was put beside).
+struct AppImageNote
+{
+    std::string version, from, oldCopy;
+    bool rollback = false;
+};
+std::string formatAppImageNote (const AppImageNote&);
+AppImageNote parseAppImageNote (const std::string& text);
+// What a start does with the note: `show` the bar (this is the version it names), `keep` it (the version it replaced
+// runs: the user started the old copy again before restarting, the new one may still start later), else `drop` it.
+enum class AppImageNoteUse { show, keep, drop };
+AppImageNoteUse appImageNoteUse (const AppImageNote& note, const Version& running);
+// The old copy an AppImage update leaves: appimageupdatetool (`byTool`) replaces `current` in place and keeps the old
+// one as "<current>.zs-old"; the download puts `downloaded` beside it, so `current` itself is the old copy. Empty when
+// there is none (no AppImage path, or the download landed on the same path).
+std::string appImageOldCopy (bool byTool, const std::string& current, const std::string& downloaded);
+
 // --- leftovers of a newer version (round 190nr) --------------------------------------------------------------------
 // Going back runs the OLDER version's installer over the folder, and its uninstall list doesn't know what newer
 // versions added (0.1.29 left 0.1.30's licenses\ behind, round 190nk). The helper of the version being left (a copy

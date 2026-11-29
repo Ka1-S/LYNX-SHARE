@@ -2165,7 +2165,7 @@ std::int64_t Automation::length() const noexcept
     return points.empty() ? 1 : std::max<std::int64_t> (1, points.back().tick);
 }
 
-Clip splitClip (Clip& clip, std::int64_t tick)
+Clip splitClip (Clip& clip, std::int64_t tick, std::int64_t cutFade)
 {
     Clip rest = clip;
     const auto head = std::clamp<std::int64_t> (tick - clip.start, 1, std::max<std::int64_t> (1, clip.length - 1));
@@ -2173,7 +2173,46 @@ Clip splitClip (Clip& clip, std::int64_t tick)
     rest.start = clip.start + head;
     rest.offset = clip.offset + head;
     rest.length -= head;
+    if (clip.kind == ClipKind::audio)
+    {
+        // (issue #349, round 190sr; FL 2026's Slice tool, checked live: shots/349-fl2026-slice.png, fl/fl2/*.flp) the fade-in
+        // stays on the left piece, the fade-out on the right one; the cut's sides lose their fade, tension, shape and manual
+        // bit and get FL's declicker choice "Automatic, joined seamlessly" (1, clipops::declickJoined), which FL's Slice
+        // tool writes there: the pieces play as the uncut clip did (FL's render of its cut = its uncut render, 3e-5)
+        clip.fadeOut = 0;
+        clip.fadeOutTension = 0.0f;
+        clip.linearFades = (std::uint8_t) (clip.linearFades & ~2u);
+        clip.fadeCurve = (std::uint8_t) (clip.fadeCurve & ~2u);
+        clip.flFadeFlags = (clip.flFadeFlags & ~(2u | (7u << 14) | (3u << 12))) | (1u << 14);
+        rest.fadeIn = 0;
+        rest.fadeInTension = 0.0f;
+        rest.linearFades = (std::uint8_t) (rest.linearFades & ~1u);
+        rest.fadeCurve = (std::uint8_t) (rest.fadeCurve & ~1u);
+        rest.flFadeFlags = (rest.flFadeFlags & ~(1u | (7u << 2) | (3u << 8))) | (1u << 2);
+        clip.fadeIn = std::min (clip.fadeIn, clip.length);
+        rest.fadeOut = std::min (rest.fadeOut, rest.length);
+        clip.crossfadeIn = std::min (clip.crossfadeIn, clip.length);
+        clip.crossfadeOut = 0;
+        rest.crossfadeIn = 0;
+        rest.crossfadeOut = std::min (rest.crossfadeOut, rest.length);
+        if (cutFade > 0)
+        {
+            // (a fade the user can see and move: FL keeps a fade only on a side marked manual)
+            clip.fadeOut = std::max<std::int64_t> (0, std::min (cutFade, clip.length - clip.fadeIn));
+            rest.fadeIn = std::max<std::int64_t> (0, std::min (cutFade, rest.length - rest.fadeOut));
+            if (clip.fadeOut > 0)
+                clip.flFadeFlags |= 2u;
+            if (rest.fadeIn > 0)
+                rest.flFadeFlags |= 1u;
+        }
+    }
     return rest;
+}
+
+std::int64_t cutFadeTicks (double bpm) noexcept
+{
+    const auto ticks = 5.0 / 1000.0 * std::max (1.0, bpm) / 60.0 * ppq; // (5 ms: REAPER's default split fade, DESIGN-fades of round 190sr)
+    return std::max<std::int64_t> (1, (std::int64_t) std::llround (ticks));
 }
 
 double TrackEq::peakQ (float w) noexcept
