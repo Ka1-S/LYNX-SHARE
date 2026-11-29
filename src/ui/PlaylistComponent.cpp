@@ -1784,7 +1784,9 @@ void PlaylistComponent::updateProjection (int count)
     const auto& song = engine.getSong();
     anyHiddenTracks = trackstates::hiddenCount (song) > 0; // (round 190op: heightOf looks no further without any)
     projection = cliplanes::project (song, count, on);
-    pinnedRows = pinned::pinFirst (song, projection); // round 190so (#293): the pinned rows first (0: none, the order as before)
+    // round 190so (#293): the pinned rows first (0: none, the order as before). The Pattern layout's Playlist only (FL's
+    // Playlist, where the issue is): Live's arrangement keeps its cached lanes, which a second paint pass would redraw
+    pinnedRows = liveStyle || simpleHeaders ? 0 : pinned::pinFirst (song, projection);
     laneNames.assign ((std::size_t) count, {});
     laneClips.clear(); // (round 190oo, CS-19: rebuilt below while lanes are drawn)
     if (! projection.any())
@@ -11602,7 +11604,7 @@ juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
     menu.addItem (theme::mnemonic (tr ("Move down"), 'd'), tracks.back() + 1 < count, false, [this, tracks] { moveTracksBy (tracks, 1); });
     // round 190so (issue #293, LYNX extra, REAPER's "Pin tracks to top of arrange view"): after FL's items; the selected tracks
     // with it, a group header with its group
-    if (pinned::enabled && ! simpleHeaders)
+    if (pinned::enabled && ! simpleHeaders && ! liveStyle)
     {
         const auto isPinned = pinned::isPinned (song, track);
         menu.addSeparator();
