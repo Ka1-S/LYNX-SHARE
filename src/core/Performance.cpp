@@ -581,7 +581,7 @@ void prepareForPerformance (Song& song, int count, std::int64_t spacing)
     count = std::clamp (count, 1, 256);
     spacing = std::max<std::int64_t> (1, spacing);
     const auto zone = (std::int64_t) count * spacing;
-    noteedit::insertTime (song.playlist, song.markers(), 0, zone);
+    noteedit::insertTime (song.playlist.edit(), song.markers(), 0, zone);
     sections::insertTime (song.sections(), 0, zone); // (round 190ol: the Sections lane follows)
     chordlane::insertTime (song.chords(), 0, zone);  // (round 190pf: the Chord lane too)
     for (int k = 0; k < count; ++k)

@@ -19,6 +19,7 @@
 
 #include "core/Adr.h"
 #include "core/AraLink.h"
+#include "core/CowVector.h" // round 190sp: the undo history shares the big containers
 #include "core/MidiGenerateOptions.h"
 #include "core/NoteCurves.h"
 #include "core/VideoTrack.h"
@@ -834,7 +835,7 @@ struct PatchParam
 
 struct PatcherDoc
 {
-    std::vector<PatchNode> nodes;
+    CowVector<PatchNode> nodes; // (round 190sp: shared with the undo history until changed, core/CowVector.h)
     std::vector<PatchWire> wires;
     std::vector<PatchParam> published; // [Patcher parameter]
     float inputX = 30.0f, inputY = 150.0f, outputX = 560.0f, outputY = 150.0f; // the host nodes in the editor
@@ -2040,7 +2041,7 @@ struct Marker
 struct Pattern
 {
     std::string name;
-    std::vector<Note> notes;  // sorted by start (kept by sortNotes)
+    CowVector<Note> notes;  // sorted by start (kept by sortNotes); round 190sp: shared with the undo history until changed (core/CowVector.h)
     std::int64_t lengthTicks = 0; // 0 = automatic (rounds up to bars)
     std::uint32_t colour = 0;     // 0xFFRRGGBB; 0 = automatic (by index)
     std::vector<PatternEvents> events; // event editor lanes (one per target)
@@ -2063,7 +2064,7 @@ struct Pattern
     // starts its automation clip from the clip's start and plays it while the note is held (FL's manual, "Triggering").
     // Note::channel is the index into Song::automations, never a channel; sorted by start. Kept apart from `notes`, so
     // no channel code (steps, Piano roll, scheduler, exports) meets an automation index. Empty = every pattern as before.
-    std::vector<Note> autoNotes;
+    CowVector<Note> autoNotes; // (round 190sp: core/CowVector.h)
 
     void sortNotes(); // (autoNotes too)
     std::int64_t effectiveLength (Meter meter) const noexcept; // (no length: whole bars of the song's meter)
@@ -3061,7 +3062,7 @@ struct Song
     std::vector<Pattern> patterns;
     int currentPattern = 0;
 
-    std::vector<Clip> playlist;
+    CowVector<Clip> playlist; // (round 190sp: shared with the undo history until changed, core/CowVector.h)
     // FL's legacy Pattern Blocks (round 170f, issue #60): the per-project option (Playlist menu "Pattern blocks") and the
     // current arrangement's blocks, sorted by pattern then start (core/PatternBlocks.h). They play only while it is on.
     bool patternBlocksOn = false;
@@ -3122,7 +3123,14 @@ struct Song
     template <typename Fn>
     void forEachClipList (Fn&& fn)
     {
-        fn (playlist);
+        fn (playlist.edit());
+        forEachStoredClipList (fn);
+    }
+    // Round 190sp: the clip lists other than the Playlist's (whose buffer the undo history may share: a pass that only
+    // reads it should read it through `std::as_const`, core/CowVector.h)
+    template <typename Fn>
+    void forEachStoredClipList (Fn&& fn)
+    {
         for (std::size_t i = 0; i < arrangements.size(); ++i)
             if ((int) i != currentArrangement)
                 fn (arrangements[i].clips);

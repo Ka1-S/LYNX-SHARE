@@ -3693,8 +3693,7 @@ double AudioEngine::shownTempo() const noexcept
 void AudioEngine::setUndoLevels (int levels)
 {
     maxUndoSteps = (std::size_t) prefs::clampUndoLevels (levels);
-    while (undoStack.size() > maxUndoSteps)
-        undoStack.pop_front();
+    trimUndoHistory(); // (round 190sp: the oldest kept step then counts what it held with the ones before)
 }
 
 juce::StringArray AudioEngine::getActiveMidiInputs() const
@@ -4161,7 +4160,14 @@ void AudioEngine::saveUndoStep()
 
     if (! samePress)
     {
-        undoStack.push_back ({ song, remote, {}, songbytes::song (song) });
+        {
+            // round 190sp (QUEUE item 13): the step shares with the song the containers an edit has not changed yet (its
+            // patterns' notes, the Patcher graphs' nodes, the playlist: core/CowVector.h); the song copies one for itself
+            // the first time it changes it. It counts what the step before it does not hold.
+            const ShareCopies share;
+            undoStack.push_back ({ song, remote, {}, 0 });
+        }
+        undoStack.back().bytes = songbytes::songAfter (undoStack.back().song, undoStack.size() > 1 ? &undoStack[undoStack.size() - 2].song : nullptr);
         redoStack.clear();
         trimUndoHistory();
         lastPushSize = undoStack.size();
@@ -4198,6 +4204,12 @@ void AudioEngine::trimUndoHistory()
         undoStack.pop_front();
         if (recordPassMarked)
             ++recordPassTrimmed;
+        if (! undoStack.empty()) // (round 190sp: the oldest step now holds on its own what it shared with the one before)
+        {
+            const auto whole = songbytes::song (undoStack.front().song);
+            bytes += whole - undoStack.front().bytes;
+            undoStack.front().bytes = whole;
+        }
     }
 }
 
@@ -4511,12 +4523,12 @@ void AudioEngine::historyStep (bool redo)
         const auto clock = song.info;
         if (remote) to.push_back (std::move (*inverse));
         else
-        {
-            const auto bytes = songbytes::song (song);
-            to.push_back ({ std::move (song), false, {}, bytes });
-        }
+            to.push_back ({ std::move (song), false, {}, 0 });
         song = std::move (from.back().song);
         from.pop_back();
+        // (round 190sp: what the step holds that the state before it does not: undo's step before is the song now,
+        // redo's the step under it)
+        to.back().bytes = songbytes::songAfter (to.back().song, redo ? (to.size() > 1 ? &to[to.size() - 2].song : nullptr) : &song);
         keepProjectClock (song.info, clock); // (round 190re: undo no longer turns the working time back)
         comp::setAudition (song, -1); // an old history state must not resume a comp audition
         modified = true;
@@ -4631,18 +4643,18 @@ void AudioEngine::jumpToHistory (int index)
     // move through the stacks, then publish once
     while (getHistoryPosition() > index && ! undoStack.empty())
     {
-        const auto bytes = songbytes::song (song);
-        redoStack.push_back ({ std::move (song), undoStack.back().remote, {}, bytes });
+        redoStack.push_back ({ std::move (song), undoStack.back().remote, {}, 0 });
         song = std::move (undoStack.back().song);
         undoStack.pop_back();
+        redoStack.back().bytes = songbytes::songAfter (redoStack.back().song, &song); // (round 190sp)
     }
 
     while (getHistoryPosition() < index && ! redoStack.empty())
     {
-        const auto bytes = songbytes::song (song);
-        undoStack.push_back ({ std::move (song), redoStack.back().remote, {}, bytes });
+        undoStack.push_back ({ std::move (song), redoStack.back().remote, {}, 0 });
         song = std::move (redoStack.back().song);
         redoStack.pop_back();
+        undoStack.back().bytes = songbytes::songAfter (undoStack.back().song, undoStack.size() > 1 ? &undoStack[undoStack.size() - 2].song : nullptr);
     }
 
     modified = true;

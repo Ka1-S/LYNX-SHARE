@@ -2,6 +2,7 @@
 
 #include <random>
 #include <unordered_set>
+#include <utility>
 
 namespace lynx::uids
 {
@@ -69,7 +70,7 @@ bool normalize (Song& song)
         for (const auto& c : a.clips)
             see (c.uid);
     }
-    for (const auto& c : song.playlist)
+    for (const auto& c : std::as_const (song.playlist)) // (reads only: the shared buffer stays shared, round 190sp)
         see (c.uid);
 
     // one set per kind: a uid seen before (or 0) gets a new one
@@ -104,7 +105,22 @@ bool normalize (Song& song)
     }
     {
         std::unordered_set<std::uint64_t> seen;
-        song.forEachClipList ([&] (std::vector<Clip>& list) {
+        // (round 190sp: the Playlist's clips are written only when one needs a uid: this runs at every publish, and the
+        // buffer the undo history shares stays shared, core/CowVector.h)
+        auto clean = true;
+        for (const auto& c : std::as_const (song.playlist))
+            if (c.uid == 0 || ! seen.insert (c.uid).second)
+            {
+                clean = false;
+                break;
+            }
+        if (! clean)
+        {
+            seen.clear();
+            for (auto& c : song.playlist.edit())
+                fix (seen, c.uid);
+        }
+        song.forEachStoredClipList ([&] (std::vector<Clip>& list) {
             for (auto& c : list)
                 fix (seen, c.uid);
         });

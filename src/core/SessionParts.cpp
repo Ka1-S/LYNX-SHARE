@@ -628,7 +628,7 @@ MergeReport merge (Song& host, const Song& part, std::uint32_t tag)
     }
     auto addClips = [&] (const std::vector<Clip>& list, int hostArrangement) {
         auto& target = hostArrangement == host.currentArrangement || hostArrangement < 0 || hostArrangement >= (int) host.arrangements.size()
-                           ? host.playlist
+                           ? host.playlist.edit()
                            : host.arrangements[(std::size_t) hostArrangement].clips;
         for (auto c : list)
         {

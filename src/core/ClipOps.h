@@ -258,10 +258,11 @@ inline std::vector<int> overlappingClips (const Song& song)
 // "Automatic crossfades" on, where an audio clip starts inside the previous audio clip of its track and ends after
 // it, the two crossfade over the whole overlap (the earlier one fades out, the later one fades in). Clips lying
 // completely inside another get none. Recomputed after every edit (AudioEngine::editSong / setSong); off = none.
-inline void updateCrossfades (std::vector<Clip>& clips, bool on)
+// (round 190sp) the crossfades `clips` should have, per clip; updateCrossfades sets them
+inline void crossfadesOf (const std::vector<Clip>& clips, bool on, std::vector<std::int64_t>& in, std::vector<std::int64_t>& out)
 {
-    for (auto& c : clips)
-        c.crossfadeIn = c.crossfadeOut = 0;
+    in.assign (clips.size(), 0);
+    out.assign (clips.size(), 0);
     if (! on)
         return;
 
@@ -284,14 +285,43 @@ inline void updateCrossfades (std::vector<Clip>& clips, bool on)
         if ((a.fadeCurve & 2) != 0 && (b.fadeCurve & 1) != 0) // a comp crossfade (round 177c) keeps its own curve
             continue;
         const auto overlap = a.end() - b.start;
-        a.crossfadeOut = std::max (a.crossfadeOut, overlap);
-        b.crossfadeIn = std::max (b.crossfadeIn, overlap);
+        auto& aOut = out[(std::size_t) order[k - 1]];
+        auto& bIn = in[(std::size_t) order[k]];
+        aOut = std::max (aOut, overlap);
+        bIn = std::max (bIn, overlap);
+    }
+}
+
+inline void updateCrossfades (std::vector<Clip>& clips, bool on)
+{
+    std::vector<std::int64_t> in, out;
+    crossfadesOf (clips, on, in, out);
+    for (std::size_t i = 0; i < clips.size(); ++i)
+    {
+        clips[i].crossfadeIn = in[i];
+        clips[i].crossfadeOut = out[i];
     }
 }
 
 inline void updateCrossfades (Song& song)
 {
-    song.forEachClipList ([on = song.autoCrossfades] (std::vector<Clip>& clips) { updateCrossfades (clips, on); });
+    // (round 190sp: the Playlist's clips are only written when a crossfade changes, so an edit elsewhere leaves the
+    // buffer the undo history shares alone)
+    std::vector<std::int64_t> in, out;
+    const auto& playlist = song.playlist.vec();
+    crossfadesOf (playlist, song.autoCrossfades, in, out);
+    for (std::size_t i = 0; i < playlist.size(); ++i)
+        if (playlist[i].crossfadeIn != in[i] || playlist[i].crossfadeOut != out[i])
+        {
+            auto& clips = song.playlist.edit();
+            for (std::size_t j = i; j < clips.size(); ++j)
+            {
+                clips[j].crossfadeIn = in[j];
+                clips[j].crossfadeOut = out[j];
+            }
+            break;
+        }
+    song.forEachStoredClipList ([on = song.autoCrossfades] (std::vector<Clip>& clips) { updateCrossfades (clips, on); });
 }
 
 // Issue #87 (round 178a): an audio clip that does not follow the tempo (its channel's Time stretch is off,

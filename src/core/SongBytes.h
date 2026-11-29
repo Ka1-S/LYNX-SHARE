@@ -1,11 +1,14 @@
 #pragma once
 // Round 190rn: about how many bytes of heap a copy of a Song holds: what one undo step costs. The undo history keeps
 // whole copies (AudioEngine::saveUndoStep), so the history is capped by these bytes as well as by its number of steps.
+// Round 190sp: the history's copies share the containers an edit left alone (core/CowVector.h); `shared` (the buffers
+// of the step before, collectShared) makes those count nothing, so a step costs what it holds on its own.
 // An estimate (the containers that make up nearly all of a big project: notes and their curves, patterns, channels,
 // mixer slots, Patcher graphs, clips, automation; a few small ones and the allocator's own overhead are left out).
 // Against the bytes a copy really allocates (round 190rn): Patience (Live 12 demo) 7.17 of 7.40 MB, Ookay - Thief 0.72
 // of 0.80 MB, Exoplanet 2.49 of 2.54 MB.
 #include <cstddef>
+#include <unordered_set>
 #include <string>
 #include <vector>
 
@@ -17,9 +20,14 @@ namespace lynx::songbytes
 inline std::size_t str (const std::string& s) noexcept { return s.size() > 15 ? s.size() + 1 : 0; } // (a copy: past the small-string buffer)
 template <typename T>
 std::size_t flat (const std::vector<T>& v) noexcept { return v.size() * sizeof (T); } // (a copy holds no spare capacity)
+template <typename T>
+std::size_t flat (const CowVector<T>& v) noexcept { return v.size() * sizeof (T); }
 
-std::size_t effect (const EffectSlot& e) noexcept;
-std::size_t channel (const ChannelDef& c) noexcept;
+using Shared = std::unordered_set<const void*>; // (buffers another step holds already: they cost nothing here)
+std::size_t effect (const EffectSlot& e, const Shared* shared = nullptr) noexcept;
+std::size_t channel (const ChannelDef& c, const Shared* shared = nullptr) noexcept;
+template <typename T>
+bool isShared (const CowVector<T>& v, const Shared* shared) noexcept { return shared != nullptr && v.identity() != nullptr && shared->contains (v.identity()); }
 
 inline std::size_t plugin (const PluginRef& p) noexcept
 {
@@ -27,22 +35,26 @@ inline std::size_t plugin (const PluginRef& p) noexcept
            + flat (p.foreign.state);
 }
 
-inline std::size_t patcher (const PatcherDoc& d) noexcept
+inline std::size_t patcher (const PatcherDoc& d, const Shared* shared = nullptr) noexcept
 {
-    std::size_t n = flat (d.nodes) + flat (d.wires) + flat (d.published) + flat (d.outputTracks) + flat (d.fromMidiPorts) + flat (d.toMidiPorts);
-    for (const auto& node : d.nodes)
+    std::size_t n = flat (d.wires) + flat (d.published) + flat (d.outputTracks) + flat (d.fromMidiPorts) + flat (d.toMidiPorts);
+    if (! isShared (d.nodes, shared))
     {
-        n += effect (node.effect) + channel (node.channel) + flat (node.busHeads) + flat (node.paramIns) + flat (node.paramOuts);
-        for (const auto& head : node.busHeads)
-            if (head.head)
-                n += effect (*head.head);
+        n += flat (d.nodes);
+        for (const auto& node : d.nodes)
+        {
+            n += effect (node.effect, shared) + channel (node.channel, shared) + flat (node.busHeads) + flat (node.paramIns) + flat (node.paramOuts);
+            for (const auto& head : node.busHeads)
+                if (head.head)
+                    n += effect (*head.head, shared);
+        }
     }
     for (const auto& p : d.published)
         n += flat (p.curve) + str (p.name);
     return n;
 }
 
-inline std::size_t effect (const EffectSlot& e) noexcept
+inline std::size_t effect (const EffectSlot& e, const Shared* shared) noexcept
 {
     std::size_t n = plugin (e.plugin) + plugin (e.substituteFor) + flat (e.state) + flat (e.abOther) + str (e.samplePath) + str (e.presetName)
                     + flat (e.branches) + flat (e.links);
@@ -50,57 +62,64 @@ inline std::size_t effect (const EffectSlot& e) noexcept
     {
         n += flat (b.chain);
         for (const auto& inner : b.chain)
-            n += effect (inner);
+            n += effect (inner, shared);
     }
     for (const auto& l : e.links)
         n += flat (l.curve);
     if (! e.patcher.nodes.empty())
-        n += patcher (e.patcher);
+        n += patcher (e.patcher, shared);
     return n;
 }
 
-inline std::size_t channel (const ChannelDef& c) noexcept
+inline std::size_t channel (const ChannelDef& c, const Shared* shared) noexcept
 {
     std::size_t n = str (c.name) + str (c.samplePath) + flat (c.zones) + plugin (c.plugin) + flat (c.controllerState) + flat (c.modelParams)
                     + flat (c.pluginState) + flat (c.polyEdit) + flat (c.standIns) + flat (c.layer.children) + c.keyLabels.size() * 64;
     for (const auto& z : c.zones)
         n += str (z.path);
     if (! c.patcher.nodes.empty())
-        n += patcher (c.patcher);
+        n += patcher (c.patcher, shared);
     return n;
 }
 
-inline std::size_t pattern (const Pattern& p) noexcept
+inline std::size_t notes (const CowVector<Note>& list, const Shared* shared) noexcept
 {
-    std::size_t n = str (p.name) + flat (p.notes) + flat (p.autoNotes) + flat (p.events) + flat (p.channelLoops) + flat (p.markers);
-    for (const auto* list : { &p.notes, &p.autoNotes })
-        for (const auto& note : *list)
-            if (const auto* curves = note.curves.get())
-            {
-                n += sizeof (NoteCurves);
-                for (const auto& lane : curves->lanes)
-                    n += flat (lane);
-            }
+    if (isShared (list, shared))
+        return 0;
+    std::size_t n = flat (list);
+    for (const auto& note : list)
+        if (const auto* curves = note.curves.get())
+        {
+            n += sizeof (NoteCurves);
+            for (const auto& lane : curves->lanes)
+                n += flat (lane);
+        }
+    return n;
+}
+
+inline std::size_t pattern (const Pattern& p, const Shared* shared = nullptr) noexcept
+{
+    std::size_t n = str (p.name) + notes (p.notes, shared) + notes (p.autoNotes, shared) + flat (p.events) + flat (p.channelLoops) + flat (p.markers);
     for (const auto& lane : p.events)
         n += flat (lane.events);
     return n;
 }
 
-inline std::size_t song (const Song& s) noexcept
+inline std::size_t song (const Song& s, const Shared* shared = nullptr) noexcept
 {
-    std::size_t n = sizeof (Song) + flat (s.channels) + flat (s.patterns) + flat (s.playlist) + flat (s.blocks) + flat (s.arrangements)
-                    + flat (s.mixer) + flat (s.automations) + flat (s.playlistTracks);
+    std::size_t n = sizeof (Song) + flat (s.channels) + flat (s.patterns) + (isShared (s.playlist, shared) ? 0 : flat (s.playlist)) + flat (s.blocks)
+                    + flat (s.arrangements) + flat (s.mixer) + flat (s.automations) + flat (s.playlistTracks);
     for (const auto& c : s.channels)
-        n += channel (c);
+        n += channel (c, shared);
     for (const auto& p : s.patterns)
-        n += pattern (p);
+        n += pattern (p, shared);
     for (const auto& a : s.arrangements)
         n += str (a.name) + flat (a.clips) + flat (a.markers) + flat (a.blocks) + flat (a.sections) + flat (a.chords);
     for (const auto& t : s.mixer)
     {
         n += str (t.name) + flat (t.effects) + flat (t.sends) + flat (t.lostSends) + flat (t.standIns);
         for (const auto& e : t.effects)
-            n += effect (e);
+            n += effect (e, shared);
     }
     for (const auto& a : s.automations)
     {
@@ -114,5 +133,54 @@ inline std::size_t song (const Song& s) noexcept
         for (const auto& v : t.versions)
             n += flat (v.clips);
     return n;
+}
+
+// Round 190sp: the CowVector buffers `s` holds (its patterns' notes, its Patcher graphs' nodes, its playlist), for song()'s
+// `shared` when the step after it is counted
+inline void collectShared (const PatcherDoc& d, Shared& out)
+{
+    if (d.nodes.identity() == nullptr || ! out.insert (d.nodes.identity()).second)
+        return;
+    for (const auto& node : d.nodes)
+    {
+        collectShared (node.effect.patcher, out);
+        collectShared (node.channel.patcher, out);
+        for (const auto& head : node.busHeads)
+            if (head.head)
+                collectShared (head.head->patcher, out);
+    }
+}
+
+inline void collectShared (const EffectSlot& e, Shared& out)
+{
+    collectShared (e.patcher, out);
+    for (const auto& b : e.branches)
+        for (const auto& inner : b.chain)
+            collectShared (inner, out);
+}
+
+inline void collectShared (const Song& s, Shared& out)
+{
+    for (const auto& p : s.patterns)
+        for (const auto* list : { &p.notes, &p.autoNotes })
+            if (list->identity() != nullptr)
+                out.insert (list->identity());
+    if (s.playlist.identity() != nullptr)
+        out.insert (s.playlist.identity());
+    for (const auto& c : s.channels)
+        collectShared (c.patcher, out);
+    for (const auto& t : s.mixer)
+        for (const auto& e : t.effects)
+            collectShared (e, out);
+}
+
+// what `s` holds that `before` (the step before it, or none) does not
+inline std::size_t songAfter (const Song& s, const Song* before)
+{
+    if (before == nullptr)
+        return song (s);
+    Shared shared;
+    collectShared (*before, shared);
+    return song (s, &shared);
 }
 } // namespace lynx::songbytes

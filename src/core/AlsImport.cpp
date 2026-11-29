@@ -2236,7 +2236,7 @@ void addAudioClip (Ctx& ctx, const Element& clip, int row, int mixerTrack, doubl
             c.fadeIn = std::clamp (ticksOf (clip.number ("Fades/FadeInLength", 0)), (std::int64_t) 0, c.length);
         if (&pass == &passes.back())
             c.fadeOut = std::clamp (ticksOf (clip.number ("Fades/FadeOutLength", 0)), (std::int64_t) 0, c.length);
-        (out != nullptr ? *out : ctx.song.playlist).push_back (c);
+        (out != nullptr ? *out : ctx.song.playlist.edit()).push_back (c);
     }
     // round 190gi: Live's clip envelopes on Clip Gain and Track Panning → the clips' own envelopes (clip beats → the same
     // content ticks as the clips' offsets; Live's values → LYNX's lane values on Live's measured laws). Round 190gx: Live
@@ -2249,7 +2249,7 @@ void addAudioClip (Ctx& ctx, const Element& clip, int row, int mixerTrack, doubl
     }
     else if (const auto envelope = clipEnvelopeOf (ctx, clip, contentTicks); envelope >= 0)
     {
-        auto& list = out != nullptr ? *out : ctx.song.playlist;
+        auto& list = out != nullptr ? *out : ctx.song.playlist.edit();
         for (std::size_t k = list.size() - std::min (list.size(), passes.size()); k < list.size(); ++k)
             list[k].envelope = envelope;
     }
@@ -2320,7 +2320,7 @@ void addMidiClip (Ctx& ctx, const Element& clip, int row, int channel, double at
     c.length = ticksOf (length);
     c.muted = clip.boolean ("Disabled", false);
     c.groove = grooveOfClip (ctx, clip); // (round 190fm; on the grid launcher::setClip hands it to the slot)
-    (out != nullptr ? *out : ctx.song.playlist).push_back (c);
+    (out != nullptr ? *out : ctx.song.playlist.edit()).push_back (c);
 }
 
 // A clip's or scene's FollowAction block [DATA: section 5; numbers LIVE: REA_rodada181a.md, read in Live 12's Clip View]

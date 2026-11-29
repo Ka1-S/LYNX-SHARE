@@ -4512,7 +4512,7 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
             for (auto& clip : clips)
                 clip.linearFades = (std::uint8_t) ((clip.fadeIn > 0 ? 1 : 0) | (clip.fadeOut > 0 ? 2 : 0));
     };
-    keepOldClipFades (song.playlist);
+    keepOldClipFades (song.playlist.edit());
     song.clipGrid = clipGridFromVar (root["clipGrid"], song);
     song.grooves = groovePoolFromVar (root["grooves"]);
     if (song.clipGrid) // (a clip never points at a groove the pool does not have)
