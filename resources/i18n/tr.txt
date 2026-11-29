@@ -13316,7 +13316,7 @@ countries: tr
 "Unpinned from the toolbar: {0}" = "Araç çubuğundan sabitleme kaldırıldı: {0}"
 "Pinned to the toolbar: {0}" = "Araç çubuğuna sabitlendi: {0}"
 "{0}: can't run now" = "{0}: şimdi çalıştırılamaz"
-"this action isn't there now: its menu item, LYNX extra or setting may be off, or the language changed" = "bu eylem şu an yok: menü öğesi, LYNX ekstrası veya ayarı kapalı olabilir ya da dil değişmiş olabilir"
+"this action isn't there now: its menu item, LYNX extra or setting may be off" = "bu eylem şu an yok: menü öğesi, LYNX ekstrası veya ayarı kapalı olabilir"
 "it is greyed in its menu too" = "menüsünde de soluk görünür"
 "Nothing pinned: right-click a row of the command palette › Pin to toolbar" = "Hiçbir şey sabitlenmedi: komut paletindeki bir satıra sağ tıklayın › Araç çubuğuna sabitle"
 "Rename the pinned action" = "Sabitlenen eylemi yeniden adlandır"

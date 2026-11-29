@@ -192,6 +192,8 @@ void MainComponent::savePresetAs (std::function<void()> then)
                 return;
             toolbarlayout::savePreset (safe->userPresets, name.toStdString(), safe->toolbarLayout);
             safe->writeUserPresets();
+            if (safe->toolbarEditor != nullptr)
+                safe->toolbarEditor->layoutChanged(); // (the edit tray's preset box lists it)
             ui::postHint ({ tr ("Toolbar preset saved: {0}", { name }) }, 3000);
             if (then)
                 then();
@@ -217,6 +219,8 @@ void MainComponent::deleteUserPreset (int index)
     const auto name = juce::String::fromUTF8 (userPresets[(std::size_t) index].name.c_str());
     userPresets.erase (userPresets.begin() + index);
     writeUserPresets();
+    if (toolbarEditor != nullptr)
+        toolbarEditor->layoutChanged();
     ui::postHint ({ tr ("Toolbar preset deleted: {0}", { name }) }, 3000);
 }
 
@@ -253,10 +257,15 @@ PaletteItem MainComponent::resolvePaletteEntry (const std::string& id)
     if (id.rfind ("menu:", 0) == 0)
     {
         // "menu:File > Export > MP3 file...": the menu named first (a main menu, or a panel's own menu)
+        // (round 190ss: the path is English since the coordinator's review; a name of the bar is matched by its English key)
         const auto path = juce::String::fromUTF8 (id.c_str() + 5);
         const auto top = path.upToFirstOccurrenceOf (" > ", false, false);
         const auto names = getMenuBarNames();
-        if (const auto index = names.indexOf (top); index >= 0)
+        auto index = -1;
+        for (int i = 0; i < names.size() && index < 0; ++i)
+            if (englishMenuPath (names[i]) == top || names[i] == top)
+                index = i;
+        if (index >= 0)
         {
             const juce::ScopedValueSetter<bool> indexing (indexingMenusForPalette, true);
             addMenuItems (items, getMenuForIndex (index, names[index]), names[index]);
@@ -268,7 +277,7 @@ PaletteItem MainComponent::resolvePaletteEntry (const std::string& id)
                                                              { Panel::pianoRoll, TR_NOOP ("Piano Roll") }, { Panel::mixer, TR_NOOP ("Mixer") },
                                                              { Panel::browser, TR_NOOP ("Browser") } };
             for (const auto& [panel, name] : panels)
-                if (tr (name) == top)
+                if (juce::String (name) == top || tr (name) == top || englishMenuPath (tr (name)) == top)
                 {
                     const juce::ScopedValueSetter<bool> indexing (indexingMenusForPalette, true);
                     juce::PopupMenu own;
@@ -320,6 +329,8 @@ PaletteItem MainComponent::resolvePaletteEntry (const std::string& id)
 
 void MainComponent::runPin (int index)
 {
+    if (! std::exchange (pinsMigrated, true))
+        migratePins();
     if (! juce::isPositiveAndBelow (index, (int) toolbarLayout.pins.size()))
         return;
     const auto pin = toolbarLayout.pins[(std::size_t) index];
@@ -343,10 +354,36 @@ void MainComponent::runPin (int index)
     });
 }
 
+// Round 190ss (coordinator review): pins of menu items saved before their ids were English ("menu:Datei > Neu"), read
+// back into the English path when the current language's table knows the parts and the item is there; saved at once
+void MainComponent::migratePins()
+{
+    auto layout = toolbarLayout;
+    bool changed = false;
+    for (auto& pin : layout.pins)
+    {
+        if (pin.id.rfind ("menu:", 0) != 0)
+            continue;
+        const auto shown = juce::String::fromUTF8 (pin.id.c_str() + 5);
+        const auto english = ("menu:" + englishMenuPath (shown)).toStdString();
+        if (english == pin.id || layout.indexOfPin (english) >= 0)
+            continue;
+        if (resolvePaletteEntry (english).run != nullptr)
+        {
+            pin.id = english;
+            changed = true;
+        }
+    }
+    if (changed)
+        setToolbarLayout (layout);
+}
+
 void MainComponent::refreshPinStates()
 {
     if (toolbarLayout.pins.empty() || ! toolbarextras::pinnedActions)
         return;
+    if (! std::exchange (pinsMigrated, true))
+        migratePins();
     std::vector<toolbar::PinnedBar::State> states;
     for (const auto& pin : toolbarLayout.pins)
     {
@@ -355,7 +392,7 @@ void MainComponent::refreshPinStates()
         st.enabled = item.run != nullptr && item.entry.enabled;
         st.lit = item.entry.state == tr ("on").toStdString();
         if (item.run == nullptr)
-            st.why = tr ("this action isn't there now: its menu item, LYNX extra or setting may be off, or the language changed");
+            st.why = tr ("this action isn't there now: its menu item, LYNX extra or setting may be off");
         else if (! item.entry.enabled)
             st.why = tr ("it is greyed in its menu too");
         states.push_back (st);
@@ -366,6 +403,8 @@ void MainComponent::refreshPinStates()
 
 juce::PopupMenu MainComponent::pinnedActionsMenu()
 {
+    if (! std::exchange (pinsMigrated, true))
+        migratePins();
     juce::PopupMenu menu;
     for (int i = 0; i < (int) toolbarLayout.pins.size(); ++i)
     {

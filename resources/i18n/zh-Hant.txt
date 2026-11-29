@@ -13316,7 +13316,7 @@ countries: tw hk mo
 "Unpinned from the toolbar: {0}" = "已從工具列取消固定：{0}"
 "Pinned to the toolbar: {0}" = "已固定到工具列：{0}"
 "{0}: can't run now" = "{0}：現在無法執行"
-"this action isn't there now: its menu item, LYNX extra or setting may be off, or the language changed" = "此動作現在無法使用：其選單項目、LYNX 附加功能或設定可能已關閉，或語言已變更"
+"this action isn't there now: its menu item, LYNX extra or setting may be off" = "此動作現在無法使用：其選單項目、LYNX 附加功能或設定可能已關閉"
 "it is greyed in its menu too" = "它在選單中也是灰色的"
 "Nothing pinned: right-click a row of the command palette › Pin to toolbar" = "沒有固定項目：在命令面板的某一列按右鍵 › 固定到工具列"
 "Rename the pinned action" = "重新命名固定的動作"

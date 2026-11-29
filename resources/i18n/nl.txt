@@ -13316,7 +13316,7 @@ countries: nl be
 "Unpinned from the toolbar: {0}" = "Losgemaakt van de werkbalk: {0}"
 "Pinned to the toolbar: {0}" = "Vastgezet op de werkbalk: {0}"
 "{0}: can't run now" = "{0}: kan nu niet worden uitgevoerd"
-"this action isn't there now: its menu item, LYNX extra or setting may be off, or the language changed" = "deze actie is er nu niet: het menu-item, LYNX-extra of de instelling staat misschien uit, of de taal is gewijzigd"
+"this action isn't there now: its menu item, LYNX extra or setting may be off" = "deze actie is er nu niet: het menu-item, LYNX-extra of de instelling staat misschien uit"
 "it is greyed in its menu too" = "hij is ook grijs in zijn menu"
 "Nothing pinned: right-click a row of the command palette › Pin to toolbar" = "Niets vastgezet: rechtsklik op een rij van het opdrachtenpalet › Vastzetten op de werkbalk"
 "Rename the pinned action" = "De vastgezette actie hernoemen"

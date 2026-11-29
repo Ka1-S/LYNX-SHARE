@@ -13316,7 +13316,7 @@ countries: pl
 "Unpinned from the toolbar: {0}" = "Odpięto od paska: {0}"
 "Pinned to the toolbar: {0}" = "Przypięto do paska: {0}"
 "{0}: can't run now" = "{0}: nie można teraz uruchomić"
-"this action isn't there now: its menu item, LYNX extra or setting may be off, or the language changed" = "tej akcji teraz nie ma: jej pozycja menu, dodatek LYNX lub ustawienie może być wyłączone albo zmienił się język"
+"this action isn't there now: its menu item, LYNX extra or setting may be off" = "tej akcji teraz nie ma: jej pozycja menu, dodatek LYNX lub ustawienie może być wyłączone"
 "it is greyed in its menu too" = "jest też wyszarzona w swoim menu"
 "Nothing pinned: right-click a row of the command palette › Pin to toolbar" = "Nic nie przypięto: kliknij prawym przyciskiem wiersz palety poleceń › Przypnij do paska"
 "Rename the pinned action" = "Zmień nazwę przypiętej akcji"

@@ -1067,6 +1067,8 @@ private:
     void showPinMenu (int index);
     juce::PopupMenu pinnedActionsMenu();                    // every pin as a menu item (the » and "⋯" menus)
     void refreshPinStates();
+    void migratePins();                                      // (round 190ss: translated menu paths -> English, once)
+    bool pinsMigrated = false;
     void placePinnedRow();                                   // the own row under the toolbar (or hides it)
     void showWorkTimeMenu();
     void openPlayedInstrument();                             // #307: the typing keyboard's instrument, else the Channel rack
@@ -1079,6 +1081,7 @@ public:
     toolbar::WorkTimePanel& workTimeForSnapshot() noexcept { return workTimePanel; }
     juce::PopupMenu pinnedActionsMenuForSnapshot() { return pinnedActionsMenu(); }
     void refreshPinStatesForSnapshot() { refreshPinStates(); }
+    void migratePinsForSnapshot() { migratePins(); }
     void showCustomizeForSnapshot (int tab) { showCustomize (tab); }
     juce::PopupMenu presetsMenuForSnapshot() { juce::PopupMenu m; addPresetItems (m); return m; }
     toolbar::CustomizePanel* customizeForSnapshot() const noexcept { return customizeDialog.getComponent(); }

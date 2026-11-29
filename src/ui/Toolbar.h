@@ -717,6 +717,7 @@ public:
         std::function<juce::Image (juce::Rectangle<int>)> snapshot; // how a panel looks (for the drag image)
         std::function<void()> done;
         std::function<int()> hintWidth; // round 190ss: the hint column's width now (its grip's start)
+        std::function<std::vector<toolbarlayout::UserPreset>()> userPresets; // round 190ss: listed in the preset box too
     };
 
     static constexpr int trayHeight = 92;
@@ -748,6 +749,8 @@ private:
     int gripAt (juce::Point<int> p) const;
     int gripX (int target) const;                      // the grip's x (-1: none)
     int resizeTarget = -1, resizeStart = 0, hoverGrip = -1;
+    void fillPresetBox();
+    static constexpr int userPresetId = 100;
     int chipAt (juce::Point<int> p) const;             // group or -1
     int dropX() const;                                 // where the dragged panel would land (x of the accent line), -1 none
     void apply (toolbarlayout::Layout layout);

@@ -13316,7 +13316,7 @@ countries: jp
 "Unpinned from the toolbar: {0}" = "ツールバーのピン留めを外しました：{0}"
 "Pinned to the toolbar: {0}" = "ツールバーにピン留めしました：{0}"
 "{0}: can't run now" = "{0}：今は実行できません"
-"this action isn't there now: its menu item, LYNX extra or setting may be off, or the language changed" = "このアクションは今はありません：メニュー項目、LYNX の追加機能、設定がオフか、言語が変わった可能性があります"
+"this action isn't there now: its menu item, LYNX extra or setting may be off" = "このアクションは今はありません：メニュー項目、LYNX の追加機能、設定がオフの可能性があります"
 "it is greyed in its menu too" = "メニューでもグレー表示です"
 "Nothing pinned: right-click a row of the command palette › Pin to toolbar" = "ピン留めなし：コマンドパレットの行を右クリック › ツールバーにピン留め"
 "Rename the pinned action" = "ピン留めアクションの名前を変更"

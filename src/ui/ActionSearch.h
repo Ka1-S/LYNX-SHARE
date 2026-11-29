@@ -70,5 +70,9 @@ std::vector<actionsearch::Entry> actionSearchEntries (const keys::KeyMap& map);
 // tab or in the item's shortcut column), ticked = "on", greyed when disabled. Items without an action, headers and
 // separators are left out; so are the items under a section heading named `skipSection` (the File menu's recent
 // projects: the palette lists them itself).
+// Round 190ss: "Datei > Exportieren > MP3..." -> "File > Export > MP3..." (each part's English key; a part that is no
+// translation, as a project's name, stays as it is): the menu entries' ids
+juce::String englishMenuPath (const juce::String& shownPath);
+
 void addMenuItems (std::vector<PaletteItem>& out, const juce::PopupMenu& menu, const juce::String& path, const juce::String& skipSection = {});
 } // namespace lynx
