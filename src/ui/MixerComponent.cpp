@@ -1,3 +1,4 @@
+#include "core/SlotAltClick.h" // (issue #320, round 190sr)
 #include "core/MeterScale.h"
 #include "engine/SafeWrite.h"
 #include "ui/CleanVoiceMenu.h"
@@ -7823,6 +7824,13 @@ void EffectsPanel::mouseDown (const juce::MouseEvent& e)
             return;
         }
 
+        // issue #320 (round 190sr, LYNX extra "mixer.altClickDeletes", off): Alt+click deletes the slot's effect (FL's confirm)
+        if (slotaltclick::deletes() && e.mods.isAltDown() && e.mods.isLeftButtonDown() && ! e.mods.isShiftDown() && ! flmods::ctrl (e.mods)
+            && ! ledBounds (row).contains (e.getPosition()))
+        {
+            askDeleteSlot (i);
+            return;
+        }
         if (flmods::popup (e.mods) || (e.mods.isShiftDown() && ! ledBounds (row).contains (e.getPosition()))) // (FL: Shift+click = the menu)
             showSlotMenu (i);
         else if (ledBounds (row).contains (e.getPosition()) && e.mods.isShiftDown())

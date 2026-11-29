@@ -305,6 +305,10 @@ inline constexpr Item items[] = {
     { "general.emptyDoubleClick", TR_NOOP ("Windows"), TR_NOOP ("Double-click the empty workspace to show the Playlist (LYNX)"),
       TR_NOOP ("A double click on the empty space behind the windows brings the Playlist back, and the card there says so. FL Studio does nothing there. Its only switch is here."),
       "ui-options.txt:emptyDoubleClick" },
+    // issue #320 (round 190sr; FL 2026 checked live: an Alt+click on a slot opens the plugin, as a click): off by default
+    { "mixer.altClickDeletes", TR_NOOP ("Mixer"), TR_NOOP ("Alt+click on an effect slot deletes it (LYNX)"),
+      TR_NOOP ("Alt+click on a filled insert slot, in the Mixer or in a linked Playlist track's effects list, deletes its effect after FL's confirmation (unless you ticked \"Remember my choice\"). Off, as in FL Studio: Alt+click opens the effect like a click. Its only switch is here."),
+      "ui-options.txt:slotAltClickDeletes" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },

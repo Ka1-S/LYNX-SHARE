@@ -13301,3 +13301,5 @@ countries: fr be ch ca lu
 "Turns them only with Ctrl held" = "Les tourne seulement avec Ctrl enfoncé"
 "Never turns them (the panel scrolls)" = "Ne les tourne jamais (le panneau défile)"
 "Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "Faire défiler le Channel Rack ou le Mixer au-dessus d'un bouton peut le modifier : ici la molette peut laisser les boutons et faders, ou demander Ctrl"
+"Alt+click on an effect slot deletes it (LYNX)" = "Alt+clic sur un emplacement d'effet le supprime (LYNX)"
+"Alt+click on a filled insert slot, in the Mixer or in a linked Playlist track's effects list, deletes its effect after FL's confirmation (unless you ticked \"Remember my choice\"). Off, as in FL Studio: Alt+click opens the effect like a click. Its only switch is here." = "Alt+clic sur un emplacement d'insert occupé, dans le Mixer ou dans la liste d'effets d'une piste liée de la Playlist, supprime son effet après la confirmation de FL (sauf si vous avez coché \"Mémoriser mon choix\"). Désactivé, comme dans FL Studio : Alt+clic ouvre l'effet comme un clic. Il ne se règle qu'ici."

@@ -13301,3 +13301,5 @@ countries: tr
 "Turns them only with Ctrl held" = "Yalnızca Ctrl basılıyken çevirir"
 "Never turns them (the panel scrolls)" = "Asla çevirmez (panel kayar)"
 "Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "Channel Rack veya Mixer'ı bir düğmenin üzerinden kaydırmak onu değiştirebilir: burada tekerlek düğme ve fader'lardan uzak tutulabilir ya da Ctrl gerektirebilir"
+"Alt+click on an effect slot deletes it (LYNX)" = "Bir efekt yuvasına Alt+tıklama onu siler (LYNX)"
+"Alt+click on a filled insert slot, in the Mixer or in a linked Playlist track's effects list, deletes its effect after FL's confirmation (unless you ticked \"Remember my choice\"). Off, as in FL Studio: Alt+click opens the effect like a click. Its only switch is here." = "Mixer'da veya bağlı bir Playlist parçasının efekt listesinde dolu bir insert yuvasına Alt+tıklama, FL'nin onayından sonra efekti siler (\"Seçimimi hatırla\" işaretlenmediyse). Kapalı, FL Studio'daki gibi: Alt+tıklama efekti bir tıklama gibi açar. Yalnızca buradan değiştirilir."

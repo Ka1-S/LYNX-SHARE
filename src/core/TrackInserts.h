@@ -21,6 +21,9 @@ namespace lynx::trackinserts
 constexpr int rowHeight = 13;
 constexpr int addRow = -2; // the "add" row's item
 constexpr int ledWidth = 11; // a row's on/off dot at its left
+// issue #320 (round 190sr): the insert's effects switch (the Mixer panel's "FX": every effect on / off) at the right end of
+// the "add" row, while the insert has effects
+constexpr int fxSwitchWidth = 28;
 
 // How many rows the list has for an insert with `effects` effects: one per effect, plus "add" while a slot is free.
 constexpr int itemCount (int effects) noexcept { return effects + (effects < maxEffectSlots ? 1 : 0); }

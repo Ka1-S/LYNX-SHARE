@@ -207,6 +207,9 @@ namespace juce { extern int (*lynxFdWithQueuedEvents)(); } // (JUCE fix 59, issu
 #include "ui/SettingsPages.h"
 #include "ui/ValueControl.h" // (round 190sr: #302 check)
 #include "core/KnobWheel.h"
+#include "core/SlotAltClick.h"
+#include "core/TrackInserts.h"
+#include "core/ExtrasDefaults.h"
 #include "core/ExtrasDefaults.h" // round 190qk (--selftest extras190qk)
 #include "ui/Notices.h" // round 190qx (--selftest optionsux190qx)
 #include "ui/HowTo.h"

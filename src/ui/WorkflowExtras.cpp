@@ -38,6 +38,7 @@
 #include "core/MixerRows.h"   // round 190so (#294, #295)
 #include "core/PinnedTracks.h" // round 190so (#293)
 #include "core/ViewExtras.h"  // round 190so (#294, #305, #343)
+#include "core/SlotAltClick.h" // round 190sr (issue #320)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -215,6 +216,8 @@ bool readUiOption (const juce::String& key, bool on)
         emptyworkspace::doubleClick = on;
     else if (key == "alwaysPianoRoll")
         patternclipopen::enabled() = on;
+    else if (key == "slotAltClickDeletes") // issue #320 (round 190sr, LYNX extra)
+        slotaltclick::deletes() = on;
     else
         return false;
     return true;
@@ -274,7 +277,8 @@ juce::String uiOptionsText()
            + "\nsecondaryTime=" + juce::String (toolbarextras::secondaryTime ? 1 : 0)
            + "\nsecondaryTimeUnit=" + juce::String (toolbarextras::unitToInt (toolbarextras::secondaryUnit))
            + "\nmarkerNumberKeys=" + juce::String (markerjump::numberKeys ? 1 : 0) + "\nemptyDoubleClick=" + juce::String (emptyworkspace::doubleClick ? 1 : 0)
-           + "\nalwaysPianoRoll=" + juce::String (patternclipopen::enabled() ? 1 : 0);
+           + "\nalwaysPianoRoll=" + juce::String (patternclipopen::enabled() ? 1 : 0)
+           + "\nslotAltClickDeletes=" + juce::String (slotaltclick::deletes() ? 1 : 0); // (round 190sr, issue #320)
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -364,6 +368,8 @@ std::optional<bool> extraOn (std::string_view id)
         return emptyworkspace::doubleClick;
     if (id == "playlist.alwaysPianoRoll")
         return patternclipopen::enabled();
+    if (id == "mixer.altClickDeletes") // round 190sr (issue #320)
+        return slotaltclick::deletes();
     return std::nullopt;
 }
 
@@ -457,6 +463,8 @@ bool setExtra (std::string_view id, bool on)
         emptyworkspace::doubleClick = on;
     else if (id == "playlist.alwaysPianoRoll")
         patternclipopen::enabled() = on;
+    else if (id == "mixer.altClickDeletes") // round 190sr (issue #320)
+        slotaltclick::deletes() = on;
     else
         return false;
     if (onChanged)
