@@ -13231,3 +13231,4 @@ countries: id
 "Transpose an octave" = "Transpos satu oktaf"
 "Typing keyboard to piano on/off (with the Playlist or Piano roll focused: a time marker, as in FL)" = "Keyboard ketik sebagai piano aktif/nonaktif (saat Playlist atau Piano roll fokus: penanda waktu, seperti di FL)"
 "Selector" = "Pemilih"
+"Save project (a folder named after it is created)" = "Simpan proyek (folder dengan namanya akan dibuat)"

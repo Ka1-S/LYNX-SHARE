@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <set>
+#include <string_view>
 
 #include "core/MissingFiles.h"
 #include "core/Preferences.h"
@@ -549,7 +550,35 @@ std::string withProjectExtension (const std::string& name, const std::string& ex
 
 bool isFileArgument (const std::string& argument)
 {
-    return ! argument.empty() && argument.front() != '-';
+    return ! argument.empty() && argument.front() != '-' && ! isDesktopFieldCode (argument);
+}
+
+bool isDesktopFieldCode (const std::string& argument)
+{
+    // (the desktop entry spec's field codes, current and deprecated; "%%" alone is a literal "%", not a code)
+    return argument.size() == 2 && argument[0] == '%' && std::string_view ("fFuUickdDnNvm").find (argument[1]) != std::string_view::npos;
+}
+
+std::string fileArgumentPath (const std::string& argument, const std::function<bool (const std::string&)>& exists)
+{
+    if (argument.find ("%%") == std::string::npos || (exists && exists (argument)))
+        return argument;
+    std::string unescaped;
+    for (std::size_t i = 0; i < argument.size(); ++i)
+    {
+        unescaped += argument[i];
+        if (argument[i] == '%' && i + 1 < argument.size() && argument[i + 1] == '%')
+            ++i;
+    }
+    return exists && exists (unescaped) ? unescaped : argument;
+}
+
+int startupFileArgument (const std::vector<std::string>& arguments)
+{
+    std::size_t i = 0;
+    while (i < arguments.size() && isDesktopFieldCode (arguments[i]))
+        ++i;
+    return i < arguments.size() && isFileArgument (arguments[i]) ? (int) i : -1;
 }
 
 std::vector<std::string> filesInCommandLine (const std::string& commandLine)

@@ -10,7 +10,9 @@
 #include "core/FirstSongTour.h"
 #include "ui/AudioCheck.h"
 #include "ui/FirstSongTour.h"
+#include "ui/CouldNotOpen.h"
 #include "ui/I18n.h"
+#include "ui/NewProjectDialog.h"
 #include "ui/StartFromPanel.h"
 #include "ui/StartPage.h"
 #include "ui/SetupWizard.h"
@@ -225,7 +227,7 @@ void MainComponent::showStartPage()
                     safe->startNewProject (std::move (*song), {});
                 else
                     juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("New from template"),
-                                                            tr ("{0} could not be opened.", { entry.name }));
+                                                            ui::couldNotOpenText (templateFileOf (entry.choice), tr ("{0} could not be opened.", { entry.name })));
             });
         });
     };

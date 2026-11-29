@@ -329,6 +329,8 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "ui/ProjectPickerView.h" // (round 190my)
 #include "ui/WindowPlaces.h" // (round 190oa)
 #include "ui/HintBar.h" // (round 190oa)
+#include "ui/CouldNotOpen.h" // (round 190sq, issue #346)
+#include "core/SaveExtras.h" // (round 190sq, issue #251)
 #if JUCE_LINUX || JUCE_BSD
  #include "ui/XdndTestSourceX11.h" // (round 190sk, issues #332 / #333)
  #include <thread>
@@ -2333,6 +2335,16 @@ public:
             juce::String log;
             const auto result = menuWindows190skCheck (log);
             juce::File (args[args.indexOf ("--menuwindows190sktest") + 1].unquoted()).replaceWithText (log + "menuwindows190sk=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--yannik190sqtest"))
+        {
+            // LYNX --yannik190sqtest report.txt (round 190sq, yannik's #346 / #251 / #347; also in --selftest): src/Yannik190sqCheck.inc
+            juce::String log;
+            const auto result = yannik190sqCheck (log);
+            juce::File (args[args.indexOf ("--yannik190sqtest") + 1].unquoted()).replaceWithText (log + "yannik190sq=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -5286,14 +5298,28 @@ public:
         startupTrace.mark ("options + file types");
         // Double-clicking a .lynx/.flp opens LYNX with the file as an argument; a path typed in a terminal may be relative
         // (D#92, round 180a: it was ignored, leaving the blank project with no message). A missing file gets "Could not open".
-        if (args.size() > 0 && lynx::safety::isFileArgument (args[0].unquoted().toStdString()))
-            fileToOpen = juce::File::getCurrentWorkingDirectory().getChildFile (args[0].unquoted());
+        // Issue #346 (round 190sq): a desktop-entry field code left in the command ("<AppImage> %F" run from a keyboard
+        // shortcut) is no file, and an escaped "%%" is a "%" when only that names a file
+        const auto startupFile = [] (const juce::String& argument) {
+            const auto cwd = juce::File::getCurrentWorkingDirectory();
+            const auto path = lynx::safety::fileArgumentPath (argument.unquoted().toStdString(), [&cwd] (const std::string& p) {
+                return cwd.getChildFile (juce::String::fromUTF8 (p.c_str())).exists();
+            });
+            return cwd.getChildFile (juce::String::fromUTF8 (path.c_str()));
+        };
+        {
+            std::vector<std::string> unquoted;
+            for (const auto& a : args)
+                unquoted.push_back (a.unquoted().toStdString());
+            if (const auto i = lynx::safety::startupFileArgument (unquoted); i >= 0)
+                fileToOpen = startupFile (args[i]);
+        }
         // LYNX --no-plugins project.lynx (round 190ap): File › "Open without third-party plugins..." from the command
         // line, for a project a plugin keeps from opening — no hosted plugin is created, each keeps its settings
         if (const auto i = args.indexOf ("--no-plugins"); i >= 0)
         {
             if (i + 1 < args.size() && lynx::safety::isFileArgument (args[i + 1].unquoted().toStdString()))
-                fileToOpen = juce::File::getCurrentWorkingDirectory().getChildFile (args[i + 1].unquoted());
+                fileToOpen = startupFile (args[i + 1]);
             startWithoutPlugins = fileToOpen.hasFileExtension ("lynx");
         }
         // LYNX_TEST_MODE=1 LYNX --open-event-test <ms> <file>: the file arrives the way macOS's Finder delivers it (a Linux
@@ -10708,6 +10734,10 @@ private:
         // round 190sk: audio2000's Linux issues #330-#342 (src/Issues330skCheck.inc)
         juce::String issues330skLog;
         const auto issues330skResult = issues330skCheck (issues330skLog);
+        // round 190sq: yannik's #346 (desktop-entry field codes, "Could not open" names the path), #251 follow-up (the
+        // project folder of "Always collect and save") and #347 (the drop outline follows an XWayland drag)
+        juce::String yannik190sqLog;
+        const auto yannik190sqResult = yannik190sqCheck (yannik190sqLog);
 
         // round 190rb (0.1.32 quality release): the crash / memory fixes of the crash reports, the sanitizer build and the
         // UI monkey test (src/Qa190rbCheck.inc)
@@ -12149,7 +12179,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && autolinks190ovResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && yannik190sqResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && autolinks190ovResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -12283,6 +12313,7 @@ private:
                << "perf190sb=" << perf190sbResult << (perf190sbResult == "OK" ? juce::String() : " | " + perf190sbLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
+               << "yannik190sq=" << yannik190sqResult << (yannik190sqResult == "OK" ? juce::String() : " | " + yannik190sqLog.replace ("\n", "; ")) << "\n"
                << "qa190rb=" << qa190rbResult << "\n"
                << "bugs190rv=" << bugs190rvResult << (bugs190rvResult == "OK" ? juce::String() : " | " + bugs190rvLog.replace ("\n", "; ")) << "\n"
                << "q6190sa=" << q6190saResult << (q6190saResult == "OK" ? juce::String() : " | " + q6190saLog.replace ("\n", "; ")) << "\n"
@@ -22721,6 +22752,7 @@ private:
 #include "Perf190sbCheck.inc" // round 190sb: FL's plugin database kept between starts
 #include "MenuWindows190skCheck.inc" // round 190sk: the File menu's "..." items open their windows (DAWproject export did nothing)
 #include "Issues330skCheck.inc" // round 190sk: audio2000's Linux issues #330-#342
+#include "Yannik190sqCheck.inc" // round 190sq: yannik's issues #346, #251 follow-up, #347
 #include "Backlog190rcCheck.inc" // round 190rc: #288 native presets, #287 MIDI drop, #283 #285 #286, PR #284, Discord 11-24
 #include "Bugs190rvCheck.inc" // round 190rv: 0.1.32 open bug issues (#317 header LED, #319 pin)
 #include "Q6Check190sa.inc" // round 190sa: 0.1.32 Q6 (files) + the Simple layout's sound drop

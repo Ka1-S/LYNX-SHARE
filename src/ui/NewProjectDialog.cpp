@@ -566,6 +566,11 @@ juce::File userTemplatesFolder()
     return lynx::platform::documentsFolder().getChildFile ("LYNX/Templates");
 }
 
+juce::File templateFileOf (const TemplateChoice& choice)
+{
+    return choice.kind == TemplateChoice::Kind::user ? userTemplatesFolder().getChildFile (juce::String::fromUTF8 (choice.name.c_str())) : juce::File();
+}
+
 bool newProjectDialogEnabled()
 {
     return loadRemembered().show;

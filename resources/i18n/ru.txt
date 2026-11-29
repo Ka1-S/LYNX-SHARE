@@ -13231,3 +13231,4 @@ countries: ru by kz
 "Transpose an octave" = "Транспонировать на октаву"
 "Typing keyboard to piano on/off (with the Playlist or Piano roll focused: a time marker, as in FL)" = "Клавиатура как пианино вкл./выкл. (когда в фокусе Playlist или Piano roll: маркер времени, как в FL)"
 "Selector" = "Селектор"
+"Save project (a folder named after it is created)" = "Сохранить проект (будет создана папка с его именем)"

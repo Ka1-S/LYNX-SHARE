@@ -13231,3 +13231,4 @@ countries: tw hk mo
 "Transpose an octave" = "移調一個八度"
 "Typing keyboard to piano on/off (with the Playlist or Piano roll focused: a time marker, as in FL)" = "電腦鍵盤當作鋼琴 開/關（Playlist 或 Piano roll 取得焦點時：與 FL 相同，加入時間標記）"
 "Selector" = "選擇器"
+"Save project (a folder named after it is created)" = "儲存專案（將建立以其命名的資料夾）"

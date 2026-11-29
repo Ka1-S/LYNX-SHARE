@@ -13231,3 +13231,4 @@ countries: it ch sm
 "Transpose an octave" = "Trasponi di un'ottava"
 "Typing keyboard to piano on/off (with the Playlist or Piano roll focused: a time marker, as in FL)" = "Tastiera del computer come pianoforte attiva/disattiva (con la Playlist o il Piano roll in primo piano: un marcatore di tempo, come in FL)"
 "Selector" = "Selettore"
+"Save project (a folder named after it is created)" = "Salva progetto (viene creata una cartella con il suo nome)"

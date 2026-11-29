@@ -13231,3 +13231,4 @@ countries: pl
 "Transpose an octave" = "Transponuj o oktawę"
 "Typing keyboard to piano on/off (with the Playlist or Piano roll focused: a time marker, as in FL)" = "Klawiatura jako pianino wł./wył. (gdy aktywna jest Playlist lub Piano roll: znacznik czasu, jak w FL)"
 "Selector" = "Selektor"
+"Save project (a folder named after it is created)" = "Zapisz projekt (zostanie utworzony folder o jego nazwie)"

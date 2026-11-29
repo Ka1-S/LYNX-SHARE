@@ -13231,3 +13231,4 @@ countries: nl be
 "Transpose an octave" = "Een octaaf transponeren"
 "Typing keyboard to piano on/off (with the Playlist or Piano roll focused: a time marker, as in FL)" = "Typtoetsenbord als piano aan/uit (met de Playlist of Piano roll in focus: een tijdmarkering, zoals in FL)"
 "Selector" = "Keuzeschakelaar"
+"Save project (a folder named after it is created)" = "Project opslaan (er wordt een map met de naam ervan gemaakt)"

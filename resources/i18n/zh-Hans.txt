@@ -13231,3 +13231,4 @@ countries: cn sg
 "Transpose an octave" = "移调一个八度"
 "Typing keyboard to piano on/off (with the Playlist or Piano roll focused: a time marker, as in FL)" = "电脑键盘作为钢琴 开/关（Playlist 或 Piano roll 获得焦点时：与 FL 一样添加时间标记）"
 "Selector" = "选择器"
+"Save project (a folder named after it is created)" = "保存工程（将创建以其命名的文件夹）"

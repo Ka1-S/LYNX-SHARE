@@ -372,6 +372,11 @@ public:
     // the Multilink button's right-click menu (round 190ey: shown by it, and the shot route's)
     juce::PopupMenu getMultilinkMenuForSnapshot();
     PlaylistComponent& getPlaylistForSnapshot() { return playlist; }
+    // round 190sq (issue #251 follow-up): Save / Save as with the dialog's answer given (no dialog), the dialog's title,
+    // and the project file now
+    void saveForCheck (bool askForFile, const juce::File& answer = {}) { saveChoiceForCheck = answer; save (askForFile); }
+    const juce::String& saveDialogTitle() const noexcept { return saveDialogTitleForCheck; }
+    const juce::File& currentFileForCheck() const noexcept { return currentFile; }
     juce::PopupMenu tempoMenuForSnapshot() { return tempoDisplay.buildMenu(); } // (round 190mp, DF-16)
     // round 190mr (--details190mrshot): the Extended Hint Panel, saves that keep the layout, the undo key, the drag reveal
     void showExtendedHintForSnapshot (bool on) { showExtendedHint (on); }
@@ -1211,6 +1216,8 @@ private:
     std::unique_ptr<juce::FileChooser> fileChooser;
     juce::File demoSaveTarget; // round 190pl (--demo file.save): the file the next Save as... writes without its file dialog
     juce::File currentFile;
+    juce::File saveChoiceForCheck;       // round 190sq: the save dialog's answer, given by a check (no dialog)
+    juce::String saveDialogTitleForCheck; // round 190sq: the last save dialog's title
     juce::File importedFlpFile; // the .flp the current project was imported from (until another project is opened)
     juce::String importedSuffix; // " (imported from FL Studio)" in the title until saved as .lynx
     juce::String projectName; // suggested name for export (also from an imported .flp)

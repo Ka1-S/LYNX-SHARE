@@ -170,6 +170,7 @@
 #include "ui/ParametricEqEditor.h"
 #include "ui/PluginWindow.h"
 #include "ui/I18n.h"
+#include "ui/CouldNotOpen.h"
 #include "core/TextFit.h"
 #include "ui/Theme.h"
 #include "ui/TypeAhead.h"
@@ -9564,7 +9565,7 @@ void MainComponent::openProjectAsCopy (const juce::File& file, const juce::Strin
     auto song = ProjectFile::load (file, error);
     if (! song)
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not open"), error);
+        ui::showCouldNotOpen (file, error);
         return;
     }
     engine.getPluginHost().applySubstitutes (*song);
@@ -9606,7 +9607,7 @@ void MainComponent::revertToLastBackup()
                             auto song = ProjectFile::load (backup, error);
                             if (! song)
                             {
-                                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not open"), error);
+                                ui::showCouldNotOpen (backup, error);
                                 return;
                             }
                             safe->engine.getPluginHost().applySubstitutes (*song);
@@ -10474,7 +10475,7 @@ void MainComponent::openFile (const juce::File& file)
         const auto project = ProjectPackage::extractZip (file, ProjectPackage::defaultExtractRoot(), error);
         if (project == juce::File())
         {
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not open"), error);
+            ui::showCouldNotOpen (file, error);
             return;
         }
         openFile (project);
@@ -10494,7 +10495,7 @@ void MainComponent::openFile (const juce::File& file)
 
         if (! song)
         {
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not open"), error);
+            ui::showCouldNotOpen (file, error);
             return;
         }
 
@@ -10536,7 +10537,7 @@ void MainComponent::openFile (const juce::File& file)
                 return;
             if (! ok)
             {
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not open"), error);
+                ui::showCouldNotOpen (file, error);
                 return;
             }
             safe->flpImported (file);
@@ -10555,7 +10556,7 @@ void MainComponent::importFlp (const juce::File& file)
     loadtrace::end();
     if (! ok)
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not open"), error);
+        ui::showCouldNotOpen (file, error);
         return;
     }
     flpImported (file);
@@ -10677,7 +10678,7 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
 
     if (! song)
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not open"), error);
+        ui::showCouldNotOpen (file, error);
         return;
     }
     withoutPlugins = withoutPlugins || std::exchange (nextOpenWithoutPlugins, false);
@@ -11136,7 +11137,7 @@ void MainComponent::showMissingFiles (bool afterOpening)
                 // FL import: imported again with the located samples (the channels become samplers, slices are read...)
                 juce::String error;
                 if (! safe->engine.importFlpFile (flp, error, relocations, true))
-                    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not open"), error);
+                    ui::showCouldNotOpen (flp, error);
             }
             else
                 safe->engine.editSong ([&relocations] (Song& s) { applyRelocations (s, relocations); });
@@ -11527,6 +11528,13 @@ void MainComponent::exportMidiFile()
                               });
 }
 
+// Issue #251 follow-up (round 190sq): where the first save of a new project goes with "Always collect and save" on
+static juce::File projectFolderFile (const juce::File& chosen)
+{
+    return juce::File (juce::String::fromUTF8 (projectFolderSavePath (chosen.getFullPathName().toStdString(), ProjectFile::extension).c_str())
+                           .replaceCharacter ('/', juce::File::getSeparatorChar()));
+}
+
 void MainComponent::save (bool askForFile, std::function<void()> afterSaved)
 {
     commitSongNotes(); // (round 190ch: notes still being typed are part of what is saved)
@@ -11590,12 +11598,16 @@ void MainComponent::save (bool askForFile, std::function<void()> afterSaved)
 
     const auto startFolder = currentFile.isAChildOf (autosaveFolder()) ? juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                                                                        : currentFile.getParentDirectory();
+    // Issue #251 follow-up (round 190sq, LYNX extra "Always collect and save" on): the first save of a new project (never
+    // saved as a .lynx: untitled, from a template, imported, or a backup being looked at) makes a folder named after it,
+    // as Live does, and the dialog's title says so. Off: saved where the dialog says (FL).
+    const auto ownFolder = saveextras::alwaysCollect() && (currentFile == juce::File() || currentFile.isAChildOf (autosaveFolder()));
     // (issue #251: FL's Save as also offers its zipped loop package, "Zipped song file (*.zip)")
-    fileChooser = lynx::ui::makeFileChooser (tr ("Save project"), startFolder, juce::String ("*") + ProjectFile::extension + ";*.zip");
+    fileChooser = lynx::ui::makeFileChooser (ownFolder ? tr ("Save project (a folder named after it is created)") : tr ("Save project"), startFolder,
+                                             juce::String ("*") + ProjectFile::extension + ";*.zip");
+    saveDialogTitleForCheck = ownFolder ? tr ("Save project (a folder named after it is created)") : tr ("Save project");
 
-    lynx::ui::launchChooser (fileChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                              [this, write] (const juce::FileChooser& chooser) {
-                                  const auto chosen = chooser.getResult();
+    const auto onChosen = [this, write, ownFolder] (const juce::File& chosen) {
                                   if (chosen == juce::File())
                                       return;
                                   if (chosen.hasFileExtension ("zip")) // FL: a .zip name saves the zipped loop package
@@ -11603,7 +11615,26 @@ void MainComponent::save (bool askForFile, std::function<void()> afterSaved)
                                       writePackage (chosen);
                                       return;
                                   }
-                                  const auto file = ProjectFile::withProjectExtension (chosen);
+                                  auto file = ProjectFile::withProjectExtension (chosen);
+                                  if (ownFolder)
+                                  {
+                                      file = projectFolderFile (file);
+                                      // (a project of that name in its folder already, or a file where the folder would go: never written over)
+                                      const auto folder = file.getParentDirectory();
+                                      if (file.existsAsFile() || folder.existsAsFile())
+                                      {
+                                          juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"),
+                                                                                  tr ("{0} already exists. Choose another name or folder.",
+                                                                                      { (folder.existsAsFile() ? folder : file).getFullPathName() }));
+                                          return;
+                                      }
+                                      if (! folder.isDirectory() && ! folder.createDirectory())
+                                      {
+                                          juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"),
+                                                                                  "could not create " + folder.getFullPathName());
+                                          return;
+                                      }
+                                  }
                                   // the dialog's overwrite warning was about the name typed, without the extension
                                   if (file != chosen && file != currentFile && file.existsAsFile())
                                   {
@@ -11629,7 +11660,16 @@ void MainComponent::save (bool askForFile, std::function<void()> afterSaved)
                                                               write (file);
                                                       }),
                                                       true);
-                              });
+                              };
+    // (round 190sq: a check gives the dialog's answer itself)
+    if (saveChoiceForCheck != juce::File())
+    {
+        fileChooser = nullptr;
+        onChosen (std::exchange (saveChoiceForCheck, juce::File()));
+        return;
+    }
+    lynx::ui::launchChooser (fileChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
+                              [onChosen] (const juce::FileChooser& chooser) { onChosen (chooser.getResult()); });
 }
 
 // round 190on (P2): the command palette's magnifier, a square as tall as the row: at the row's left (Clip-launch: right of
@@ -12086,7 +12126,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int barIndex, const juce::String
                     if (! song)
                     {
                         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("New from template"),
-                                                                tr ("{0} could not be opened.", { templateChoiceName (choice) }));
+                                                                ui::couldNotOpenText (templateFileOf (choice), tr ("{0} could not be opened.", { templateChoiceName (choice) })));
                         return;
                     }
                     startNewProject (std::move (*song), {});

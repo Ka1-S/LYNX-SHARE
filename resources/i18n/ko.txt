@@ -13231,3 +13231,4 @@ countries: kr
 "Transpose an octave" = "한 옥타브 조옮김"
 "Typing keyboard to piano on/off (with the Playlist or Piano roll focused: a time marker, as in FL)" = "타이핑 키보드를 피아노로 켜기/끄기 (Playlist나 Piano roll에 포커스가 있으면: FL처럼 시간 마커)"
 "Selector" = "선택기"
+"Save project (a folder named after it is created)" = "프로젝트 저장 (프로젝트 이름의 폴더가 만들어집니다)"

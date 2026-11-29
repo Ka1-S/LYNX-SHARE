@@ -13231,3 +13231,4 @@ countries: tr
 "Transpose an octave" = "Bir oktav transpoze et"
 "Typing keyboard to piano on/off (with the Playlist or Piano roll focused: a time marker, as in FL)" = "Yazı klavyesini piyano olarak kullan açık/kapalı (Playlist veya Piano roll odaktayken: FL'deki gibi bir zaman işaretçisi)"
 "Selector" = "Seçici"
+"Save project (a folder named after it is created)" = "Projeyi kaydet (adını taşıyan bir klasör oluşturulur)"

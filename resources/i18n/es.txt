@@ -13231,3 +13231,4 @@ countries: es mx ar co cl pe ve
 "Transpose an octave" = "Transponer una octava"
 "Typing keyboard to piano on/off (with the Playlist or Piano roll focused: a time marker, as in FL)" = "Teclado de escritura como piano activado/desactivado (con la Playlist o el Piano roll enfocados: un marcador de tiempo, como en FL)"
 "Selector" = "Selector"
+"Save project (a folder named after it is created)" = "Guardar proyecto (se crea una carpeta con su nombre)"

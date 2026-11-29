@@ -13231,3 +13231,4 @@ countries: jp
 "Transpose an octave" = "1オクターブ移調"
 "Typing keyboard to piano on/off (with the Playlist or Piano roll focused: a time marker, as in FL)" = "タイピングキーボードをピアノとして使う オン/オフ（Playlist または Piano roll にフォーカスがあるとき: FL と同じく時間マーカー）"
 "Selector" = "セレクター"
+"Save project (a folder named after it is created)" = "プロジェクトを保存（その名前のフォルダーが作成されます）"

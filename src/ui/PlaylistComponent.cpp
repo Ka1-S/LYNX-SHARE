@@ -7552,7 +7552,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         {
             drag = Drag::paint;
             paintClip = c;
-            nextPaintTick = c.end();
+            nextPaintTick = c.start + noteedit::paintStride (c.length, snapOn ? gridTicks() : 1); // (issue #348: the next copy on the grid)
             return;
         }
         drag = Drag::move;
@@ -7592,7 +7592,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
     {
         drag = Drag::paint;
         paintClip = c;
-        nextPaintTick = c.end();
+        nextPaintTick = c.start + noteedit::paintStride (c.length, snapOn ? gridTicks() : 1); // (issue #348: the next copy on the grid, FL)
         return;
     }
 
@@ -8293,9 +8293,10 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
 
         case Drag::paint:
         {
-            // copies of the painted clip, end to end, on the track under the mouse
+            // copies of the painted clip on the track under the mouse; issue #348 (round 190sq, FL 2026): with snap on each
+            // one starts on the grid (the clip's length rounded up to whole snap steps), with snap off end to end
             const auto tick = snap (xToTick (e.x), snapOn);
-            const auto length = juce::jmax<std::int64_t> (1, paintClip.length);
+            const auto length = noteedit::paintStride (paintClip.length, snapOn ? gridTicks() : 1);
 
             for (int guard = 0; tick >= nextPaintTick && guard < 64; ++guard)
             {
