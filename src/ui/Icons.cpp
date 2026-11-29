@@ -618,6 +618,18 @@ Shape make (Icon icon)
             polyline (st, { { 6.0f, 7.0f }, { 11.0f, 12.0f }, { 6.0f, 17.0f } });
             polyline (st, { { 13.0f, 7.0f }, { 18.0f, 12.0f }, { 13.0f, 17.0f } });
             break;
+        case Icon::pin: // round 190ss: a push pin, its head, the collar and the needle
+            st.addRoundedRectangle (8.5f, 3.5f, 7.0f, 7.0f, 2.0f);
+            line (st, 6.0f, 13.0f, 18.0f, 13.0f);
+            line (st, 9.5f, 10.5f, 8.0f, 13.0f);
+            line (st, 14.5f, 10.5f, 16.0f, 13.0f);
+            line (st, 12.0f, 13.0f, 12.0f, 20.5f);
+            break;
+        case Icon::clock: // round 190ss: a dial with its two hands
+            st.addEllipse (3.5f, 3.5f, 17.0f, 17.0f);
+            line (st, 12.0f, 12.0f, 12.0f, 7.0f);
+            line (st, 12.0f, 12.0f, 15.5f, 14.0f);
+            break;
         case Icon::search: // round 190on: a lens and its handle
             st.addEllipse (4.0f, 4.0f, 12.0f, 12.0f);
             line (st, 14.3f, 14.3f, 20.0f, 20.0f);
@@ -1126,6 +1138,8 @@ void IconButton::mouseDown (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu() && onRightClick != nullptr)
         return; // handled on mouse up, without pressing the button
+    if (e.mods.isMiddleButtonDown() && onMiddleClick != nullptr)
+        return; // (round 190ss: on mouse up too, without pressing the button)
 
     juce::Button::mouseDown (e);
 }
@@ -1136,6 +1150,12 @@ void IconButton::mouseUp (const juce::MouseEvent& e)
     {
         if (getLocalBounds().contains (e.getPosition()))
             onRightClick();
+        return;
+    }
+    if (e.mods.isMiddleButtonDown() && onMiddleClick != nullptr)
+    {
+        if (getLocalBounds().contains (e.getPosition()))
+            onMiddleClick();
         return;
     }
 

@@ -101,6 +101,8 @@ struct SettingsHooks
     std::function<void (bool)> showLinkToggle;
     std::function<bool()> toolbarGrouped;            // the toolbar's Grouped look (round 190qg; the LYNX extras page)
     std::function<void (bool)> setToolbarGrouped;
+    std::function<bool()> toolbarWorkTime;           // round 190ss (#306): the Working time panel shown
+    std::function<void (bool)> setToolbarWorkTime;
     // round 190qx: Settings › General › Hints and warnings "Show tips" (the main window keeps it with its onboarding state)
     std::function<bool()> tipsShown;
     std::function<void (bool)> showTips;

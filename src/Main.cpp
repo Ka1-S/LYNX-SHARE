@@ -4300,6 +4300,15 @@ public:
         }
 
         // --playlistview190soshot <prefix> [project] (round 190so, 0.1.33 block A3: the Playlist view group): src/PlaylistView190soShot.inc
+        // --custom190ssshot <prefix> (round 190ss, 0.1.33 block C: toolbar presets, pinned actions, track header elements):
+        // src/Custom190ssShot.inc
+        if (args.contains ("--custom190ssshot"))
+        {
+            setApplicationReturnValue (runCustom190ssShot (args[args.indexOf ("--custom190ssshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
+
         if (args.contains ("--playlistview190soshot"))
         {
             const auto i = args.indexOf ("--playlistview190soshot");
@@ -6463,6 +6472,10 @@ private:
         // digits and the marker keys, the toolbar's numbers and second readout, the empty workspace's double click
         juce::String playlistview190soResult;
         runPlaylistView190soShot ({}, {}, &playlistview190soResult);
+        // round 190ss (src/Custom190ssShot.inc, no pictures): toolbar presets, pinned actions, the working time panel, widths
+        // by hand, the Customize dialog, the linked headers' elements, the keyboard button's middle click
+        juce::String custom190ssResult;
+        runCustom190ssShot ({}, &custom190ssResult);
         // round 190qx (src/Optionsux190qx.inc): the extras page by area, the Settings options for the palette, tooltips,
         // Reset this page, the window tips, the How-to guides, the notices
         const auto optionsux190qxResult = runOptionsux190qxSelftest (offline);
@@ -12303,7 +12316,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && yannik190sqResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && autolinks190ovResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && yannik190sqResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && autolinks190ovResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -12454,6 +12467,7 @@ private:
                << "extras190qk=" << extras190qkResult << "\n"
                << "extras190ro=" << extras190roResult << "\n"
                << "playlistview190so=" << playlistview190soResult << "\n"
+               << "custom190ss=" << custom190ssResult << "\n"
                << "discord190qu=" << discord190quResult << "\n"
                << "nofl190rh=" << nofl190rhResult << " | " << nofl190rhLog.replace ("\n", "; ") << "\n"
                << "trialmark190qt=" << trialmark190qtResult << (trialmark190qtResult == "OK" ? juce::String() : " | " + trialmark190qtLog.replace ("\n", "; ")) << "\n"
@@ -22843,6 +22857,7 @@ private:
 #include "Extras190qkShot.inc" // round 190qk (the LYNX extras on by default)
 #include "Extras190roShot.inc" // round 190ro (LYNX extras review 2)
 #include "PlaylistView190soShot.inc" // round 190so (0.1.33 block A3, the Playlist view group)
+#include "Custom190ssShot.inc" // round 190ss (0.1.33 block C, the customisation group)
 #include "Q5fix190rsShot.inc" // round 190rs (0.1.32 stage Q5 fixes)
 #include "Optionsux190qx.inc" // round 190qx (the owner's "make the options easy")
 #include "SettingsShots190qx.inc" // round 190qx (Settings pages before / after)

@@ -73,7 +73,7 @@ TEST (toolbar190qg_fl_classic_preset_is_fl_single_line_order_on_one_row)
     const auto fl = applyPreset (base, Preset::flClassic);
     // FL 2026 "Single line": transport (PAT/SONG, play, stop, record, tempo) and time, monitor, pattern + snap, the windows,
     // the CPU panel; the rest hidden
-    CHECK (fl.orderToString() == "transport,output,snap,windows,meters,-link,-master,-record,-multilink,-file,-key,-chord");
+    CHECK (fl.orderToString() == "transport,output,snap,windows,meters,-link,-master,-record,-multilink,-file,-key,-chord,-pinned,-worktime");
     CHECK (fl.oneRow && fl.iconSize == IconSize::large && fl.grouped); // (presets keep the other options)
     CHECK (matchingPreset (fl) == (int) Preset::flClassic);
     // the other presets are two rows; the same groups on two rows are a custom layout
@@ -112,7 +112,7 @@ TEST (toolbar190qg_new_options_change_is_default_and_keep_old_lines)
     // an order line saved before this round reads as before (the options are separate keys in ui-options.txt)
     Layout r;
     r.orderFromString ("link,transport,master,record,snap,windows,-multilink,file,-key,chord,meters,output");
-    CHECK (r.orderToString() == "link,transport,master,record,snap,windows,-multilink,file,-key,chord,meters,output");
+    CHECK (r.orderToString() == "link,transport,master,record,snap,windows,-multilink,file,-key,-pinned,chord,-worktime,meters,output"); // (round 190ss: the two new panels, hidden)
     CHECK (! r.oneRow && ! r.grouped);
     // the Simple bar's "⋯" never leaves the bar (it holds what the bar leaves out)
     CHECK (simplebar::priority (simplebar::Part::more) == 100);

@@ -51,6 +51,13 @@ public:
     // the ids run from the palette lately, the latest first (kept in the settings folder; they go first in the list)
     static std::vector<std::string>& recentIds();
 
+    // Round 190ss (#352): a row's right-click menu gets the main window's items ("Pin to toolbar"), and a pinned row shows
+    // a pin. Kept as hooks, so other rounds' row items (#351 "Change shortcut...") sit beside them in the same menu.
+    static std::function<void (juce::PopupMenu&, const actionsearch::Entry&)>& rowMenuHook();
+    static std::function<bool (const std::string&)>& pinnedHook();
+    void showRowMenu (int row); // (--custom190ssshot: the menu of the row)
+    juce::PopupMenu rowMenuForSnapshot (int row);
+
 private:
     class Panel;
     std::unique_ptr<Panel> panel;

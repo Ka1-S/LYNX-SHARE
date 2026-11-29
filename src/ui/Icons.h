@@ -77,9 +77,11 @@ enum class Icon
     automationArm,     // two small rings joined by a rising line
     reEnableAutomation, // an arrow pointing left
     search,            // round 190on (P2): the command palette, a magnifier (no plus: Icon::zoom is the zoom tool's)
-    overflow           // round 190qg: the toolbar's overflow button, "»" (two chevrons pointing right; FL's is a ▸)
+    overflow,          // round 190qg: the toolbar's overflow button, "»" (two chevrons pointing right; FL's is a ▸)
+    pin,               // round 190ss (#352): a push pin (pinned palette actions)
+    clock              // round 190ss (#306): a clock face (the working time)
 };
-constexpr int iconCount = (int) Icon::overflow + 1;
+constexpr int iconCount = (int) Icon::clock + 1; // (round 190ss: + pin, clock)
 
 namespace icons
 {
@@ -164,6 +166,8 @@ public:
     // Optional extra gestures: when set, a right-click calls onRightClick instead of clicking the button,
     // and a double-click calls onDoubleClick (after the two single clicks).
     std::function<void()> onRightClick, onDoubleClick;
+    // Round 190ss: a middle click calls onMiddleClick (when set) instead of clicking the button
+    std::function<void()> onMiddleClick;
 
     void mouseDown (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;

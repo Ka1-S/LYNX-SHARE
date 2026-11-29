@@ -390,7 +390,8 @@ void MainComponent::hideToolbarParts()
                                           &songPosition, &masterVolume, &masterPitch, &metronomeButton, &typingPianoButton, &recordMenuButton, &countInButton,
                                           &waitInputButton, &blendButton, &loopRecordButton, &stepEditButton, &punchButton, &midiLight, &gridBox, &snapToggleButton,
                                           &patternBox, &newPatternButton, &patternMenuButton, &pluginPickerButton, &newButton, &openButton, &saveButton,
-                                          &exportButton, &undoButton, &redoButton, &audioEditorButton, &perfMeter, &output, &chordPanel, &multilinkButton, &keyPanel, &linkToggle };
+                                          &exportButton, &undoButton, &redoButton, &audioEditorButton, &perfMeter, &output, &chordPanel, &multilinkButton, &keyPanel, &linkToggle,
+                                          &pinnedBar, &workTimePanel }; // (round 190ss)
     for (auto& b : panelButtons)
         parts.push_back (&b);
     for (auto* c : lookOnlyParts())
@@ -1170,6 +1171,12 @@ juce::PopupMenu MainComponent::makeToolbarMoreMenu()
     file.addItem (tr ("Undo") + shortcutText ("edit.undo"), [this] { runAction ("edit.undo"); });
     file.addItem (tr ("Redo") + shortcutText ("edit.redo"), [this] { runAction ("edit.redo"); });
     menu.addSubMenu (tr (toolbarlayout::groupName (Group::file)), file);
+
+    // round 190ss: the pinned actions (#352; the Simple and Clip-launch bars have no row for them) and the working time (#306)
+    if (toolbarextras::pinnedActions && ! toolbarLayout.pins.empty())
+        menu.addSubMenu (tr (toolbarlayout::groupName (Group::pinned)), pinnedActionsMenu());
+    if (toolbarLayout.isShown (Group::worktime))
+        menu.addItem (tr (toolbarlayout::groupName (Group::worktime)) + ": " + toolbar::WorkTimePanel::format (engine.workSecondsNow()), [this] { showWorkTimeMenu(); });
 
     // the Session view's parts that left the footer row (Live: View menu, and the toggles under the Session)
     if (live && clipGridView != nullptr)

@@ -69,6 +69,11 @@ inline constexpr std::string_view onSince0133[] = {
     "playlist.pinnedTracks",
     "general.emptyDoubleClick",
     "toolbar.meterValues", // (visual only; measured +0.2..0.5 % in the views under the toolbar)
+    // round 190ss: shows nothing until something is pinned; a click FL leaves unused (live check 190ss); a wider header
+    // (itself an extra, off by default) uses its room
+    "toolbar.pinnedActions",
+    "toolbar.keyboardMiddleClick",
+    "playlist.headerRoom",
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

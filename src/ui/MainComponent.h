@@ -1039,6 +1039,56 @@ private:
     void layoutUnderToolbar();                              // the edit tray, the update bar and the workspace
     void paintLookToolbar (juce::Graphics& g);              // the Simple / Live band and capsules
     juce::PopupMenu makeToolbarMoreMenu();                  // "⋯": what the look leaves off its bar
+    // --- round 190ss (0.1.33 block C, ui/Customise190ss.inc): user toolbar presets (#297), pinned palette actions (#352), the
+    // Working time panel (#306), panels resized by hand, the keyboard button's middle-click (#307), the Customize dialog
+    toolbar::WorkTimePanel workTimePanel;
+    toolbar::PinnedBar pinnedBar;
+    void initCustomise();
+    static void askText (juce::Component& owner, const juce::String& title, const juce::String& initial, std::function<void (const juce::String&)> done);
+    void showCustomize (int tab);                           // Customize: 0 Toolbar, 1 Pinned actions, 2 Track header
+    toolbar::CustomizePanel::Host customizeHost();
+    juce::Component::SafePointer<toolbar::CustomizePanel> customizeDialog;
+    bool customizeApplying = false;
+    int pinRowHeight = 0;
+    int laidOutHint = 0;                                    // the hint column's width as laid out (the edit mode's grip)                                   // the pinned actions' own row under the toolbar (0: none)
+    std::vector<toolbarlayout::UserPreset> userPresets;     // FL's "User Presets" (settings folder, toolbar-presets.txt)
+    bool userPresetsRead = false;
+    double pinStatesAtMs = 0.0;                             // (when the pins' states were last asked for by the timer)
+    std::uint64_t pinStatesStamp = 0;                       // the publish count the pins' states were asked at
+    static juce::File userPresetsFile();
+    void readUserPresets();
+    void writeUserPresets();
+    void addPresetItems (juce::PopupMenu& presets);         // Factory presets, User presets, Save preset as..., Delete preset
+    void savePresetAs (std::function<void()> then = {});
+    void deleteUserPreset (int index);
+    void pinAction (const std::string& id, const juce::String& name); // (also unpins when pinned)
+    bool isPinned (const std::string& id) const { return toolbarLayout.indexOfPin (id) >= 0; }
+    void runPin (int index);
+    void showPinMenu (int index);
+    juce::PopupMenu pinnedActionsMenu();                    // every pin as a menu item (the » and "⋯" menus)
+    void refreshPinStates();
+    void placePinnedRow();                                   // the own row under the toolbar (or hides it)
+    void showWorkTimeMenu();
+    void openPlayedInstrument();                             // #307: the typing keyboard's instrument, else the Channel rack
+    int handWidth (toolbarlayout::Group g, int natural, int least) const; // a width set by hand, or `natural`
+public:
+    // (--custom190ssshot / --selftest)
+    std::vector<toolbarlayout::UserPreset>& userPresetsForSnapshot() { readUserPresets(); return userPresets; }
+    void pinActionForSnapshot (const std::string& id, const juce::String& name) { pinAction (id, name); }
+    toolbar::PinnedBar& pinnedBarForSnapshot() noexcept { return pinnedBar; }
+    toolbar::WorkTimePanel& workTimeForSnapshot() noexcept { return workTimePanel; }
+    juce::PopupMenu pinnedActionsMenuForSnapshot() { return pinnedActionsMenu(); }
+    void refreshPinStatesForSnapshot() { refreshPinStates(); }
+    void showCustomizeForSnapshot (int tab) { showCustomize (tab); }
+    juce::PopupMenu presetsMenuForSnapshot() { juce::PopupMenu m; addPresetItems (m); return m; }
+    toolbar::CustomizePanel* customizeForSnapshot() const noexcept { return customizeDialog.getComponent(); }
+    toolbar::CustomizePanel::Host customizeHostForSnapshot() { return customizeHost(); }
+    void openPlayedInstrumentForSnapshot() { openPlayedInstrument(); }
+    int pinRowHeightForSnapshot() const noexcept { return pinRowHeight; }
+    juce::Rectangle<int> panelBoundsForSnapshot (toolbarlayout::Group g) const { return panelBounds[(std::size_t) g]; }
+    juce::Rectangle<int> fixedToolbarAreaForSnapshot() const { return fixedToolbarArea; }
+    PaletteItem resolvePaletteEntry (const std::string& id); // a palette entry by its id (run / state), without the whole list
+private:
     void updateLookFields();                                // the main window's timer: signature, quantisation, states
     void refreshSaveStatus();
     std::vector<juce::Component*> lookOnlyParts();          // the parts the FL look never shows

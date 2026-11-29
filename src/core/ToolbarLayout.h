@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstddef>
 #include <sstream>
 #include <string>
@@ -36,6 +37,9 @@ enum class Group
     key,       // the project key button (round 184a S11; LYNX's own): hidden by default; Simple and Clip-launch show it
     link,      // Ableton Link's toggle and peer count (round 190gl): the reference DAW shows it first in its control bar
                // ("Show Link Toggle", on there); FL has none, so the Pattern layout hides it until the user shows it
+    pinned,    // round 190ss (#352, LYNX extra): the actions pinned from the command palette, as a panel of buttons. Hidden
+               // by default: the pinned actions then show in their own row under the toolbar (only while any is pinned)
+    worktime,  // round 190ss (#306, LYNX extra): the project's working time (FL's Project info value); hidden by default
     count_
 };
 
@@ -44,7 +48,7 @@ constexpr int groupCount = (int) Group::count_;
 // The id used in the settings line (stable; never translated).
 inline const char* groupId (Group g)
 {
-    static constexpr std::array<const char*, groupCount> ids { "transport", "master", "record", "snap", "windows", "file", "meters", "output", "chord", "multilink", "key", "link" };
+    static constexpr std::array<const char*, groupCount> ids { "transport", "master", "record", "snap", "windows", "file", "meters", "output", "chord", "multilink", "key", "link", "pinned", "worktime" };
     return ids[(std::size_t) g];
 }
 
@@ -54,7 +58,7 @@ inline const char* groupName (Group g)
     static constexpr std::array<const char*, groupCount> names {
         TR_NOOP ("Transport"), TR_NOOP ("Master volume and pitch"), TR_NOOP ("Recording options"), TR_NOOP ("Snap and pattern"),
         TR_NOOP ("Window shortcuts"), TR_NOOP ("File and undo"), TR_NOOP ("CPU, memory and polyphony"), TR_NOOP ("Output monitor"), TR_NOOP ("Chord detection"),
-        TR_NOOP ("Multilink to controllers"), TR_NOOP ("Project key"), TR_NOOP ("Ableton Link")
+        TR_NOOP ("Multilink to controllers"), TR_NOOP ("Project key"), TR_NOOP ("Ableton Link"), TR_NOOP ("Pinned actions"), TR_NOOP ("Working time")
     };
     return names[(std::size_t) g];
 }
@@ -64,18 +68,19 @@ inline const char* groupName (Group g)
 // Save / Undo are also in the File and Edit menus and their keys).
 inline int groupPriority (Group g)
 {
-    static constexpr std::array<int, groupCount> p { 100, 80, 70, 90, 75, 60, 55, 50, 45, 65, 72, 74 }; // (Multilink: one button, shown only on request; Key: shown only in the workflows that use it, round 184a S11; Link: one switch, round 190gl)
+    static constexpr std::array<int, groupCount> p { 100, 80, 70, 90, 75, 60, 55, 50, 45, 65, 72, 74, 58, 52 }; // (190ss: Pinned 58, Working time 52) // (Multilink: one button, shown only on request; Key: shown only in the workflows that use it, round 184a S11; Link: one switch, round 190gl)
     return p[(std::size_t) g];
 }
 
 // Groups that sit at the right end of the toolbar (after the spare room) by default.
-inline bool rightAligned (Group g) { return g == Group::meters || g == Group::output || g == Group::chord; }
+inline bool rightAligned (Group g) { return g == Group::meters || g == Group::output || g == Group::chord || g == Group::worktime; }
 
 // Shown on a new install: every group but the Multilink switch (FL keeps its MultiLinkBtn off the default toolbar; it
 // is shown from the toolbar's edit mode). Round 184a: the Key button is LYNX's own, so FL's Pattern workflow opens
 // without it; the Simple and Clip-launch workflows show it (MainComponent::setLayoutStyle) until the user decides.
 // Round 190gl: the Ableton Link toggle likewise (the Clip-launch workflow shows it, as the reference DAW does).
-inline bool shownByDefault (Group g) { return g != Group::multilink && g != Group::key && g != Group::link; }
+// Round 190ss: the Pinned actions panel and the Working time panel are LYNX's own, hidden until the user shows them.
+inline bool shownByDefault (Group g) { return g != Group::multilink && g != Group::key && g != Group::link && g != Group::pinned && g != Group::worktime; }
 
 // The toolbar's order on a new install. Round 181b: FL has its Chord detection panel on the default toolbar, on the
 // left of its meters (seen in FL 2026's toolbar edit mode).
@@ -84,8 +89,10 @@ inline const std::array<Group, groupCount>& defaultOrder()
     // round 177b-4: FL's MultiLinkBtn sits in its bottom toolbar after the window, pattern and edit buttons (DFM:
     // ... ParamCtrlBigBtn, DownloaderBtn, MultiLinkBtn, GopherBtn); LYNX's nearest neighbour is the window shortcuts
     // round 190gl: the Link toggle comes first, left of the transport, as the reference DAW's control bar starts with it
+    // round 190ss: the Pinned actions panel after the File panel, the Working time panel left of the CPU panel
     static constexpr std::array<Group, groupCount> order { Group::link, Group::transport, Group::master, Group::record, Group::snap, Group::windows,
-                                                           Group::multilink, Group::file, Group::key, Group::chord, Group::meters, Group::output };
+                                                           Group::multilink, Group::file, Group::key, Group::pinned, Group::chord, Group::worktime,
+                                                           Group::meters, Group::output };
     return order;
 }
 
@@ -131,6 +138,30 @@ struct Entry
     bool shown = true;
 };
 
+// --- round 190ss (#352, LYNX extra): an action pinned from the command palette ---------------------------------------
+// `id` is the palette entry's id (a key-map action "view.mixer", "extra:<id>", "settings:<page>", "menu:<path>"...), `name`
+// the text its button shows (the palette's name when it was pinned, or the user's own name), `icon` whether the button
+// shows the action's icon when it has one (else its name).
+struct Pin
+{
+    std::string id;
+    std::string name;
+    bool renamed = false; // the user gave it its own name
+    bool operator== (const Pin&) const = default;
+};
+
+// --- round 190ss (nynsai, QUEUE 6/39): panels resized by hand ---------------------------------------------------------
+// FL 2026's toolbar edit mode drags the right edge of its hint, position, pattern, output monitor and online panels (live
+// check 11-29, /mnt/e/lynx-work/custom_190ss/raw/fl-10-resize.png); its time, CPU, snap and button panels keep their
+// width. LYNX's panels that hold FL's: the hint column (`Layout::hintWidth`), the transport (FL's time + position), the
+// snap and pattern panel (FL's pattern panel), the output monitor; and LYNX's own text panels.
+inline bool resizable (Group g) noexcept
+{
+    return g == Group::transport || g == Group::snap || g == Group::output || g == Group::chord || g == Group::key || g == Group::pinned
+           || g == Group::worktime;
+}
+constexpr int maxPanelWidth = 900; // (a width set by hand, at 100 %)
+
 struct Layout
 {
     std::vector<Entry> entries; // every group exactly once, in toolbar order
@@ -144,6 +175,29 @@ struct Layout
     // Round 190qg: the "Grouped" look (LYNX's own): every panel in a raised frame, the frames evenly spaced and packed
     // left and right of one spacer, so nothing drifts while the window is resized. Off by default.
     bool grouped = false;
+    // Round 190ss: widths set by hand in the edit mode, per panel (0 = the toolbar's own width; resizable panels only) and
+    // the hint column's (0 = its own)
+    std::array<int, groupCount> widths {};
+    int hintWidth = 0;
+    // Round 190ss (#352): the pinned actions, in their order (the Pinned actions panel shows them, else their own row)
+    std::vector<Pin> pins;
+
+    int widthOf (Group g) const noexcept { return resizable (g) ? widths[(std::size_t) g] : 0; }
+    void setWidth (Group g, int px) noexcept
+    {
+        if (resizable (g))
+            widths[(std::size_t) g] = px <= 0 ? 0 : std::min (px, maxPanelWidth);
+    }
+    bool hasHandWidths() const noexcept { return hintWidth > 0 || std::any_of (widths.begin(), widths.end(), [] (int w) { return w > 0; }); }
+    // where the pinned actions show: the panel when the user shows it, else their own row (while any is pinned)
+    bool pinsInRow() const noexcept { return ! pins.empty() && ! isShown (Group::pinned); }
+    int indexOfPin (const std::string& id) const noexcept
+    {
+        for (std::size_t i = 0; i < pins.size(); ++i)
+            if (pins[i].id == id)
+                return (int) i;
+        return -1;
+    }
 
     static Layout makeDefault()
     {
@@ -216,8 +270,8 @@ struct Layout
     {
         const auto d = makeDefault();
         if (iconSize != d.iconSize || uiScale != d.uiScale || separators != d.separators || visible != d.visible || oneRow != d.oneRow
-            || grouped != d.grouped)
-            return false;
+            || grouped != d.grouped || hasHandWidths())
+            return false; // (round 190ss: the pinned actions are the user's, not the layout's look: "Reset" keeps them)
         for (std::size_t i = 0; i < entries.size(); ++i)
             if (entries[i].group != d.entries[i].group || entries[i].shown != d.entries[i].shown)
                 return false;
@@ -356,17 +410,22 @@ inline const char* presetName (Preset p)
 inline const std::array<Group, groupCount>& flClassicOrder()
 {
     static constexpr std::array<Group, groupCount> order { Group::transport, Group::output, Group::snap, Group::windows, Group::meters,
-                                                           Group::link, Group::master, Group::record, Group::multilink, Group::file, Group::key, Group::chord };
+                                                           Group::link, Group::master, Group::record, Group::multilink, Group::file, Group::key, Group::chord,
+                                                           Group::pinned, Group::worktime };
     return order;
 }
 constexpr int flClassicShownCount = 5; // the first five of flClassicOrder
 
 // The preset applied to `from` (icon size, UI scale and the other options are kept; the FL classic preset also turns the
-// one-row toolbar on, the others turn it off).
+// one-row toolbar on, the others turn it off). Round 190ss: a factory preset puts the panels back to their own widths and
+// keeps the pinned actions (they are the user's); the Pinned actions panel keeps being shown or not.
 inline Layout applyPreset (Layout from, Preset p)
 {
     const auto d = Layout::makeDefault();
+    const auto pinnedPanel = from.isShown (Group::pinned);
     from.entries = d.entries;
+    from.widths = {};
+    from.hintWidth = 0;
     from.oneRow = p == Preset::flClassic;
     auto show = [&from] (std::initializer_list<Group> groups) {
         for (auto& e : from.entries)
@@ -388,6 +447,7 @@ inline Layout applyPreset (Layout from, Preset p)
         case Preset::standard:
         case Preset::count_: break;
     }
+    from.setShown (Group::pinned, pinnedPanel);
     return from;
 }
 
@@ -395,7 +455,7 @@ inline Layout applyPreset (Layout from, Preset p)
 inline int matchingPreset (const Layout& l)
 {
     for (int p = 0; p < presetCount; ++p)
-        if (const auto a = applyPreset (l, (Preset) p); a.orderToString() == l.orderToString() && a.oneRow == l.oneRow)
+        if (const auto a = applyPreset (l, (Preset) p); a.orderToString() == l.orderToString() && a.oneRow == l.oneRow && ! l.hasHandWidths())
             return p;
     return presetCount;
 }
@@ -434,6 +494,7 @@ enum class Item
     playlist, channelRack, pianoRoll, mixer, browser, pluginPicker,                                        // windows
     newFile, open, save, exportFile, undo, redo, audioEditor,                                              // file
     meters, output, chord, multilink, key, link,
+    pinned, worktime, // round 190ss
     count_
 };
 constexpr int itemCount = (int) Item::count_;
@@ -453,6 +514,8 @@ inline Group groupOf (Item i) noexcept
         case Item::chord: return Group::chord;
         case Item::multilink: return Group::multilink;
         case Item::key: return Group::key;
+        case Item::pinned: return Group::pinned;
+        case Item::worktime: return Group::worktime;
         default: return Group::link;
     }
 }
@@ -464,7 +527,8 @@ inline const char* itemId (Item i)
         "patternSong", "play", "stop", "record", "tempo", "tapTempo", "time", "songPosition", "masterVolume", "masterPitch",
         "metronome", "waitInput", "countIn", "blend", "typingPiano", "loopRecord", "stepEdit", "punch", "recordMenu", "midiLight",
         "snap", "pattern", "patternMenu", "playlist", "channelRack", "pianoRoll", "mixer", "browser", "pluginPicker",
-        "newFile", "open", "save", "export", "undo", "redo", "audioEditor", "meters", "output", "chord", "multilink", "key", "link"
+        "newFile", "open", "save", "export", "undo", "redo", "audioEditor", "meters", "output", "chord", "multilink", "key", "link",
+        "pinned", "worktime"
     };
     return ids[(std::size_t) i];
 }
@@ -481,7 +545,7 @@ inline const char* itemName (Item i)
         TR_NOOP ("Snap"), TR_NOOP ("Patterns"), TR_NOOP ("Pattern options"), "Playlist", "Channel rack", "Piano roll", "Mixer", "Browser", TR_NOOP ("Plugin picker"),
         TR_NOOP ("New"), TR_NOOP ("Open..."), TR_NOOP ("Save"), TR_NOOP ("Export"), TR_NOOP ("Undo"), TR_NOOP ("Redo"), TR_NOOP ("Audio editor"),
         TR_NOOP ("CPU, memory and polyphony"), TR_NOOP ("Output monitor"), TR_NOOP ("Chord detection"), TR_NOOP ("Multilink to controllers"),
-        TR_NOOP ("Project key"), TR_NOOP ("Ableton Link")
+        TR_NOOP ("Project key"), TR_NOOP ("Ableton Link"), TR_NOOP ("Pinned actions"), TR_NOOP ("Working time")
     };
     return names[(std::size_t) i];
 }
@@ -597,6 +661,239 @@ inline void dropUntilFits (std::array<bool, groupCount>& visible, const std::arr
             return;
         visible[(std::size_t) lowest] = false;
     }
+}
+
+// --- round 190ss: the toolbar's whole look as one line of text (user presets, #297; pins, #352; widths) --------------
+// "v1|<order>|<icons>|<separators>|<visible>|<one row>|<grouped>|<widths>|<pins>": widths "hint:400,snap:196" (0 / missing =
+// the panel's own), pins "<id>:<name>:<renamed>" percent-encoded, comma separated. The Interface size is not kept (it is the
+// screen's: a preset that changed it would resize every window). Unknown or damaged parts keep the default's value.
+namespace text
+{
+inline std::string escape (const std::string& in)
+{
+    static constexpr char hex[] = "0123456789ABCDEF";
+    std::string out;
+    for (const auto c : in)
+    {
+        const auto u = (unsigned char) c;
+        if (u < 0x20 || c == '%' || c == '|' || c == ',' || c == ':' || c == '\t' || c == '\n' || c == '=')
+        {
+            out += '%';
+            out += hex[u >> 4];
+            out += hex[u & 15];
+        }
+        else
+            out += c;
+    }
+    return out;
+}
+
+inline std::string unescape (const std::string& in)
+{
+    const auto value = [] (char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; };
+    std::string out;
+    for (std::size_t i = 0; i < in.size(); ++i)
+    {
+        if (in[i] == '%' && i + 2 < in.size())
+            if (const auto hi = value (in[i + 1]), lo = value (in[i + 2]); hi >= 0 && lo >= 0)
+            {
+                out += (char) (hi * 16 + lo);
+                i += 2;
+                continue;
+            }
+        out += in[i];
+    }
+    return out;
+}
+
+inline std::vector<std::string> split (const std::string& in, char by)
+{
+    std::vector<std::string> parts;
+    std::string part;
+    for (const auto c : in)
+    {
+        if (c == by)
+        {
+            parts.push_back (part);
+            part.clear();
+        }
+        else
+            part += c;
+    }
+    parts.push_back (part);
+    return parts;
+}
+} // namespace text
+
+inline std::string widthsToString (const Layout& l)
+{
+    std::string s;
+    const auto add = [&s] (const char* id, int px) {
+        if (px <= 0)
+            return;
+        if (! s.empty())
+            s += ',';
+        s += std::string (id) + ':' + std::to_string (px);
+    };
+    add ("hint", l.hintWidth);
+    for (int g = 0; g < groupCount; ++g)
+        add (groupId ((Group) g), l.widthOf ((Group) g));
+    return s;
+}
+
+inline void widthsFromString (Layout& l, const std::string& line)
+{
+    l.widths = {};
+    l.hintWidth = 0;
+    if (line.empty())
+        return;
+    for (const auto& item : text::split (line, ','))
+    {
+        const auto parts = text::split (item, ':');
+        if (parts.size() != 2 || parts[1].empty() || parts[1].size() > 4
+            || ! std::all_of (parts[1].begin(), parts[1].end(), [] (char c) { return c >= '0' && c <= '9'; }))
+            continue;
+        const auto px = std::min (std::stoi (parts[1]), maxPanelWidth);
+        if (parts[0] == "hint")
+            l.hintWidth = px;
+        for (int g = 0; g < groupCount; ++g)
+            if (parts[0] == groupId ((Group) g))
+                l.setWidth ((Group) g, px);
+    }
+}
+
+inline std::string pinsToString (const std::vector<Pin>& pins)
+{
+    std::string s;
+    for (const auto& p : pins)
+    {
+        if (! s.empty())
+            s += ',';
+        s += text::escape (p.id) + ':' + text::escape (p.name) + ':' + (p.renamed ? "1" : "0");
+    }
+    return s;
+}
+
+inline std::vector<Pin> pinsFromString (const std::string& line)
+{
+    std::vector<Pin> pins;
+    if (line.empty())
+        return pins;
+    for (const auto& item : text::split (line, ','))
+    {
+        const auto parts = text::split (item, ':');
+        if (parts.size() < 2 || parts[0].empty())
+            continue;
+        Pin p { text::unescape (parts[0]), text::unescape (parts[1]), parts.size() > 2 && parts[2] == "1" };
+        if (std::none_of (pins.begin(), pins.end(), [&p] (const Pin& q) { return q.id == p.id; }))
+            pins.push_back (std::move (p));
+    }
+    return pins;
+}
+
+inline std::string toString (const Layout& l)
+{
+    return "v1|" + l.orderToString() + '|' + Layout::iconSizeId (l.iconSize) + '|' + (l.separators ? "1" : "0") + '|' + (l.visible ? "1" : "0") + '|'
+           + (l.oneRow ? "1" : "0") + '|' + (l.grouped ? "1" : "0") + '|' + widthsToString (l) + '|' + pinsToString (l.pins);
+}
+
+// `uiScale` is not in the text: the result keeps `keepScale`
+inline Layout fromString (const std::string& line, int keepScale = 100)
+{
+    auto l = Layout::makeDefault();
+    l.uiScale = keepScale;
+    const auto parts = text::split (line, '|');
+    if (parts.empty() || parts[0] != "v1")
+        return l;
+    const auto part = [&parts] (std::size_t i) { return i < parts.size() ? parts[i] : std::string(); };
+    if (! part (1).empty())
+        l.orderFromString (part (1));
+    if (! part (2).empty())
+        l.iconSize = Layout::iconSizeFromString (part (2));
+    l.separators = part (3) != "0";
+    l.visible = part (4) != "0";
+    l.oneRow = part (5) == "1";
+    l.grouped = part (6) == "1";
+    widthsFromString (l, part (7));
+    l.pins = pinsFromString (part (8));
+    return l;
+}
+
+// A layout the user saved under a name (FL's "User Presets", toolbar menu › Presets › "Save preset as...").
+struct UserPreset
+{
+    std::string name;
+    Layout layout;
+};
+
+// Two layouts look the same on the toolbar (the Interface size aside): the user preset that matches is ticked.
+inline bool sameLook (const Layout& a, const Layout& b)
+{
+    return a.orderToString() == b.orderToString() && a.iconSize == b.iconSize && a.separators == b.separators && a.oneRow == b.oneRow
+           && a.grouped == b.grouped && a.widths == b.widths && a.hintWidth == b.hintWidth && a.pins == b.pins;
+}
+
+inline int matchingUserPreset (const std::vector<UserPreset>& presets, const Layout& l)
+{
+    for (std::size_t i = 0; i < presets.size(); ++i)
+        if (sameLook (presets[i].layout, l))
+            return (int) i;
+    return -1;
+}
+
+// A user preset applied: its whole look, the current Interface size and toolbar visibility kept.
+inline Layout applyUserPreset (const Layout& from, const UserPreset& p)
+{
+    auto l = p.layout;
+    l.uiScale = from.uiScale;
+    l.visible = true;
+    return l;
+}
+
+// The settings file's lines ("<escaped name>=<layout text>"), one per preset, in the user's order.
+inline std::string presetsToText (const std::vector<UserPreset>& presets)
+{
+    std::string s;
+    for (const auto& p : presets)
+        s += text::escape (p.name) + '=' + toString (p.layout) + '\n';
+    return s;
+}
+
+inline std::vector<UserPreset> presetsFromText (const std::string& file, int keepScale = 100)
+{
+    std::vector<UserPreset> out;
+    for (auto line : text::split (file, '\n'))
+    {
+        while (! line.empty() && (line.back() == '\r' || line.back() == ' '))
+            line.pop_back();
+        const auto eq = line.find ('=');
+        if (eq == std::string::npos || eq == 0)
+            continue;
+        auto name = text::unescape (line.substr (0, eq));
+        if (name.empty() || std::any_of (out.begin(), out.end(), [&name] (const UserPreset& p) { return p.name == name; }))
+            continue;
+        out.push_back ({ std::move (name), fromString (line.substr (eq + 1), keepScale) });
+    }
+    return out;
+}
+
+// "Save preset as...": a new name is added at the end; an existing one (same text, any case) is replaced in its place.
+// Returns its index.
+inline int savePreset (std::vector<UserPreset>& presets, const std::string& name, const Layout& l)
+{
+    const auto lower = [] (std::string x) {
+        for (auto& c : x)
+            c = (char) std::tolower ((unsigned char) c);
+        return x;
+    };
+    for (std::size_t i = 0; i < presets.size(); ++i)
+        if (lower (presets[i].name) == lower (name))
+        {
+            presets[i] = { name, l };
+            return (int) i;
+        }
+    presets.push_back ({ name, l });
+    return (int) presets.size() - 1;
 }
 
 // --- round 190iv: one toolbar, a different layout per layout style (design190ia PLAN §2 "Toolbar per layout style") ---
