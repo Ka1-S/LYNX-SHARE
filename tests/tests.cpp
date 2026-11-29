@@ -17875,6 +17875,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Extras190amTests.inc"
 #include "Extras190qkTests.inc" // round 190qk: the extras on by default, the user-set list
 #include "Extras190roTests.inc" // round 190ro: Clip-launch strips on (the .flp export unchanged), one-row picks into .als
+#include "PlaylistView190soTests.inc" // round 190so: pinned tracks, mixer rows, wide meters, marker keys, FL's Playlist digits
 #include "Workflow190iuTests.inc" // round 190iu: issues #186 and #191
 #include "Reload190aoTests.inc"
 #include "Pin190aoTests.inc"

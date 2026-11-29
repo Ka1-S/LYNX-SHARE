@@ -63,6 +63,12 @@ inline constexpr std::string_view onSince0132[] = {
     // round 190rs (G-01, queue item 92): an unassigned Playlist track's header hint says where its clips are heard
     "playlist.routingHints",
 };
+// On by default since 0.1.33 (round 190so): new extras that show nothing until used (a pin) or take no FL gesture (FL does
+// nothing on a double-click on its empty workspace)
+inline constexpr std::string_view onSince0133[] = {
+    "playlist.pinnedTracks",
+    "general.emptyDoubleClick",
+};
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)
 inline constexpr std::string_view onBefore0132[] = { "general.escCloses", "general.startPage", "simple.loopDetect", "general.stretchedClipsLoop" };
@@ -79,7 +85,8 @@ constexpr bool listed (std::string_view id, const std::string_view* first, const
 // the default of a new profile (and of an extra the user never set)
 constexpr bool defaultOn (std::string_view id) noexcept
 {
-    return listed (id, std::begin (onSince0132), std::end (onSince0132)) || listed (id, std::begin (onBefore0132), std::end (onBefore0132));
+    return listed (id, std::begin (onSince0132), std::end (onSince0132)) || listed (id, std::begin (onSince0133), std::end (onSince0133))
+           || listed (id, std::begin (onBefore0132), std::end (onBefore0132));
 }
 // the default through 0.1.31 (files without the user-set list)
 constexpr bool defaultOnBefore0132 (std::string_view id) noexcept { return listed (id, std::begin (onBefore0132), std::end (onBefore0132)); }

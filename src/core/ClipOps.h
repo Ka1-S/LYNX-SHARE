@@ -91,14 +91,24 @@ inline bool playsBackwards (const ChannelDef& channel, const Clip& clip) noexcep
 
 // Keys 7 / 8 of FL's Playlist (EEPitchSelectedAudioClipsDown/UpAction → FUN_00e2d7b0): every selected audio clip's
 // pitch moves one semitone, clamped to -12..+12; the clips keep their place and length. False when none is audio.
-inline bool pitchAudioClips (Song& song, const std::vector<int>& clips, int semitones) noexcept
+// Ctrl+7 / Ctrl+8 (round 190so, FUN_00e2d7b0's second argument, hint "... (incremental)"): `incremental` = the step grows
+// by one semitone for each audio clip after the first, in the Playlist's clip order (FL walks its clip list): 1, 2, 3...
+inline bool pitchAudioClips (Song& song, std::vector<int> clips, int semitones, bool incremental = false)
 {
+    if (incremental)
+    {
+        std::sort (clips.begin(), clips.end());
+        clips.erase (std::unique (clips.begin(), clips.end()), clips.end());
+    }
     auto any = false;
+    auto step = semitones;
     for (auto i : clips)
         if (i >= 0 && i < (int) song.playlist.size() && song.playlist[(std::size_t) i].kind == ClipKind::audio)
         {
             auto& c = song.playlist[(std::size_t) i];
-            c.pitch = std::clamp (c.pitch + (float) semitones, -12.0f, 12.0f);
+            c.pitch = std::clamp (c.pitch + (float) step, -12.0f, 12.0f);
+            if (incremental)
+                step += semitones < 0 ? -1 : 1;
             any = true;
         }
     return any;

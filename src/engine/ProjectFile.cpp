@@ -3908,6 +3908,14 @@ juce::String toJson (const Song& song, bool stampVersion)
         if (! hiddenTracks.isEmpty())
             root->setProperty ("playlistTracksHidden", hiddenTracks);
 
+        // pinned tracks (round 190so, issue #293; core/PinnedTracks.h): the indices; a project without any has no such property
+        juce::Array<juce::var> pinnedTracks;
+        for (std::size_t i = 0; i < song.playlistTracks.size(); ++i)
+            if (song.playlistTracks[i].pinned)
+                pinnedTracks.add ((int) i);
+        if (! pinnedTracks.isEmpty())
+            root->setProperty ("playlistTracksPinned", pinnedTracks);
+
         // track versions (round 190pe, P20; core/TrackVersions.h): per track with versions {track, active, arrangement,
         // versions: [{name, clips, lanes [[automation, height]...], chain [effects]}]}; the active one holds only its name
         // (its content is the track's). A project without any has no such property; older LYNX skips it (the track then
@@ -5043,6 +5051,16 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
                 if (song.playlistTracks.size() <= index)
                     song.playlistTracks.resize (index + 1);
                 song.playlistTracks[index].hidden = true;
+            }
+
+    if (auto* pinnedTracks = root["playlistTracksPinned"].getArray()) // round 190so (issue #293)
+        for (const auto& t : *pinnedTracks)
+            if ((int) t >= 0 && (int) t < 500)
+            {
+                const auto index = (std::size_t) (int) t;
+                if (song.playlistTracks.size() <= index)
+                    song.playlistTracks.resize (index + 1);
+                song.playlistTracks[index].pinned = true;
             }
 
     if (auto* arrangements = root["arrangements"].getArray(); arrangements != nullptr && ! arrangements->isEmpty())

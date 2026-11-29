@@ -271,6 +271,36 @@ inline constexpr Item items[] = {
     { "browser.doubleClickAdds", TR_NOOP ("Browser"), TR_NOOP ("Double-click a sample in the Browser to add it to a new channel (LYNX)"),
       TR_NOOP ("A double click on an audio file in the Browser makes a new Sampler channel with it. Off, as in FL Studio: a double click only previews the sample, Enter loads it into the selected channel and the right-click menu's \"Open in a new channel\" adds it. Always on in the Clip-launch layout, as in Live. Its only switch is here."),
       "ui-options.txt:browserDoubleClickAdds" },
+    // round 190so (0.1.33 block A3, the Playlist view group; FL 2026 checked live 11-29, NOTES.md of the round)
+    // #293: REAPER's "Pin tracks to top of arrange view"; FL's track menu has no pin (on: nothing shows until a track is pinned)
+    { "playlist.pinnedTracks", TR_NOOP ("Playlist"), TR_NOOP ("Pin tracks to the top of the Playlist (LYNX)"),
+      TR_NOOP ("The Playlist track menu gets Pin to top: a pinned track stays in a band under the ruler while the other tracks scroll under it, as in REAPER (a pinned group header takes its group along). The pins are saved with the project. Off: the menu item goes and every track scrolls, as in FL Studio; the pins stay in the project. Its only switch is here."),
+      "ui-options.txt:pinnedTracks" },
+    // #294 (yannikthegenius) and kainproctor (Discord 11-25): Live's and Bitwig's return / effect tracks and Master at the
+    // bottom of the arrangement; FL's Playlist shows clip tracks only (off: it takes room from the clip tracks)
+    { "playlist.mixerRows", TR_NOOP ("Playlist"), TR_NOOP ("Master and return rows at the bottom of the Playlist (LYNX)"),
+      TR_NOOP ("A section under the Playlist's tracks shows the return inserts (the ones other inserts send to) and the Master, as Live and Bitwig keep them at the bottom of the arrangement: a level meter with the dB scale and the peak, mute, solo and the volume of each, without opening the Mixer. Its right-click menu picks the rows. Also in the Playlist menu › View."),
+      "ui-options.txt:playlistMixerRows" },
+    // #295: REAPER's track meter with the dB marks and the peak; FL's header level is a 9 px stereo bar (round 190w)
+    { "playlist.wideMeters", TR_NOOP ("Playlist"), TR_NOOP ("Wide track meters with the dB scale (LYNX)"),
+      TR_NOOP ("The level meters at the right of the Playlist's track headers get wider, with the dB scale on tall rows and the highest peak since a reset above the bars (a click on it resets it, Alt+click every one). The header column gets a little wider, so the track names keep their room. Off, as in FL Studio: a thin stereo bar. Also in the Playlist menu › View › Track headers."),
+      "ui-options.txt:playlistWideMeters" },
+    // #294's second part: FL 2026 shows the toolbar meter's level only in the hint bar, under the mouse
+    { "toolbar.meterValues", TR_NOOP ("Toolbar"), TR_NOOP ("Peak values on the output meter (LYNX)"),
+      TR_NOOP ("The toolbar's output meter shows the highest peak of each side since a reset as a number in dBFS beside its bars, red from 0 dB; a click on the numbers resets them. FL Studio shows the level only in the hint bar while the mouse is over the meter. Also in the output meter's right-click menu."),
+      "ui-options.txt:toolbarMeterValues" },
+    // #343: REAPER's "Secondary time unit", Logic's two-line display; FL shows one unit at a time
+    { "toolbar.secondaryTime", TR_NOOP ("Toolbar"), TR_NOOP ("A second time readout beside the song position (LYNX)"),
+      TR_NOOP ("Beside the toolbar's time display a smaller readout shows the song position in another unit at the same time (bars when the main one shows time, time when it shows bars, or SMPTE), as REAPER's secondary time unit and Logic's display do. The main display stays as it is. Also in the time display's right-click menu › Secondary time unit (LYNX)."),
+      "ui-options.txt:secondaryTime" },
+    // #312: REAPER's number keys; FL 2026 uses them in its Playlist (1-5 zoom, 7-9 pitch / reverse clips, notes with the typing keyboard)
+    { "playlist.markerNumberKeys", TR_NOOP ("Playlist"), TR_NOOP ("Number keys 1-9 jump to time markers (REAPER)"),
+      TR_NOOP ("With the Playlist focused and the typing keyboard off, 1 to 9 move the song position to the first to ninth time marker, as in REAPER. Off, as in FL Studio, where those keys zoom (1-5) and pitch or reverse the selected clips (7-9). \"Jump to time marker 1...9\" can also get keys of their own in Manage shortcuts. Its only switch is here."),
+      "ui-options.txt:markerNumberKeys" },
+    // #305: FL 2026 does nothing on a double-click on its empty workspace (live check 190so, w2-w4)
+    { "general.emptyDoubleClick", TR_NOOP ("Windows"), TR_NOOP ("Double-click the empty workspace to show the Playlist (LYNX)"),
+      TR_NOOP ("A double click on the empty space behind the windows brings the Playlist back, and the card there says so. FL Studio does nothing there. Its only switch is here."),
+      "ui-options.txt:emptyDoubleClick" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },

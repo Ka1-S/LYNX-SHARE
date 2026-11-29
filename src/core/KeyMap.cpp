@@ -370,11 +370,13 @@ std::vector<Action> makeActions()
         // Playlist (focused)
         { "playlist.zoomIn", TR_NOOP ("Zoom in"), Context::playlist, { chord (pageUp) } },
         { "playlist.zoomOut", TR_NOOP ("Zoom out"), Context::playlist, { chord (pageDown) } },
-        { "playlist.zoom1", TR_NOOP ("Zoom: one bar"), Context::playlist, { chord ('1', shift) }, true },
-        { "playlist.zoom2", TR_NOOP ("Zoom: four bars"), Context::playlist, { chord ('2', shift) }, true },
-        { "playlist.zoom3", TR_NOOP ("Zoom: sixteen bars"), Context::playlist, { chord ('3', shift) }, true },
-        { "playlist.zoomAll", TR_NOOP ("Zoom to show everything"), Context::playlist, { chord ('4', shift) }, true },
-        { "playlist.zoomSelection", TR_NOOP ("Zoom to the selection"), Context::playlist, { chord ('5', shift) }, true },
+        // round 190so (FL 2026 live check: with the typing keyboard off the plain 1-5 zoom the Playlist as Shift+1-5 do; with it
+        // on they play notes or nothing, so the plain keys are not kept while the typing piano is on)
+        { "playlist.zoom1", TR_NOOP ("Zoom: one bar"), Context::playlist, { chord ('1', shift), chord ('1') }, true },
+        { "playlist.zoom2", TR_NOOP ("Zoom: four bars"), Context::playlist, { chord ('2', shift), chord ('2') }, true },
+        { "playlist.zoom3", TR_NOOP ("Zoom: sixteen bars"), Context::playlist, { chord ('3', shift), chord ('3') }, true },
+        { "playlist.zoomAll", TR_NOOP ("Zoom to show everything"), Context::playlist, { chord ('4', shift), chord ('4') }, true },
+        { "playlist.zoomSelection", TR_NOOP ("Zoom to the selection"), Context::playlist, { chord ('5', shift), chord ('5') }, true },
         // round 190qe (D2-PL8, D2-PL9; LYNX's own, FL has neither, so no key by default: bind one in Manage shortcuts). Shift+5
         // again already goes back from a zoom to the selection
         { "playlist.previousView", TR_NOOP ("Previous view (before the zoom to the selection)"), Context::playlist, {} },
@@ -436,9 +438,17 @@ std::vector<Action> makeActions()
         { "playlist.markerSignature", TR_NOOP ("Time markers: Add time signature change..."), Context::playlist, { chord ('T', shift | alt) } },
         { "playlist.markerLoop", TR_NOOP ("Time markers: Place loop"), Context::playlist, { chord ('T', shift) } },
         // FL 2026's Playlist › Edit (round 167k: EEPitchSelectedAudioClipsDown/UpAction, EEReverseSelectedAudioClipsAction)
-        { "playlist.pitchClipsDown", TR_NOOP ("Pitch selected audio clips one semitone down"), Context::playlist, { chord ('7') } },
-        { "playlist.pitchClipsUp", TR_NOOP ("Pitch selected audio clips one semitone up"), Context::playlist, { chord ('8') } },
-        { "playlist.reverseClips", TR_NOOP ("Reverse selected audio clips"), Context::playlist, { chord ('9') } },
+        // round 190so (FL 2026 live check + REA FUN_00e52360 / FUN_00e2d7b0): FL's Playlist takes 7 / 8 / 9 with any modifier and
+        // before the typing keyboard; Ctrl makes the pitch "incremental" (the 1st selected audio clip moves 1 semitone, the
+        // 2nd 2, ...). Alt+7 / 8 / 9 stay FL's recent projects (global).
+        { "playlist.pitchClipsDown", TR_NOOP ("Pitch selected audio clips one semitone down"), Context::playlist, { chord ('7'), chord ('7', shift) }, true, true },
+        { "playlist.pitchClipsUp", TR_NOOP ("Pitch selected audio clips one semitone up"), Context::playlist, { chord ('8'), chord ('8', shift) }, true, true },
+        { "playlist.reverseClips", TR_NOOP ("Reverse selected audio clips"), Context::playlist,
+          { chord ('9'), chord ('9', shift), chord ('9', ctrl), chord ('9', ctrl | shift), chord ('9', ctrl | alt) }, true, true },
+        { "playlist.pitchClipsDownIncremental", TR_NOOP ("Pitch selected audio clips down, one semitone more for each (incremental)"), Context::playlist,
+          { chord ('7', ctrl), chord ('7', ctrl | shift), chord ('7', ctrl | alt) } },
+        { "playlist.pitchClipsUpIncremental", TR_NOOP ("Pitch selected audio clips up, one semitone more for each (incremental)"), Context::playlist,
+          { chord ('8', ctrl), chord ('8', ctrl | shift), chord ('8', ctrl | alt) } },
         { "playlist.quantizeStarts", TR_NOOP ("Quantize the clips' starts"), Context::playlist, { chord ('Q', ctrl) } },
         { "playlist.quantizeHalf", TR_NOOP ("Quantize the clips' starts 50% (halfway to the grid)"), Context::playlist, {} },
         { "playlist.follow", TR_NOOP ("Follow the playhead (auto scrolling) on/off"), Context::playlist, {} },
@@ -602,6 +612,13 @@ std::vector<Action> makeActions()
 
     for (int i = 0; i < 9; ++i)
         list.push_back ({ patternIds[i], TR_NOOP ("Select pattern {0}"), Context::global, { chord (numpad1 + i) } });
+
+    // round 190so (issue #312, REAPER's number keys; core/MarkerJump.h): no default key (FL 2026 uses the plain digits in its
+    // Playlist); the LYNX extra "Number keys 1-9 jump to time markers" gives them the plain keys
+    static const char* markerIds[] = { "playlist.jumpMarker1", "playlist.jumpMarker2", "playlist.jumpMarker3", "playlist.jumpMarker4", "playlist.jumpMarker5",
+                                       "playlist.jumpMarker6", "playlist.jumpMarker7", "playlist.jumpMarker8", "playlist.jumpMarker9" };
+    for (int i = 0; i < 9; ++i)
+        list.push_back ({ markerIds[i], TR_NOOP ("Jump to time marker {0}"), Context::playlist, {} });
 
     // number keys: mute (plain) / solo (Ctrl) channels 1-10 while the rack has focus
     static const char* muteIds[] = { "rack.mute1", "rack.mute2", "rack.mute3", "rack.mute4", "rack.mute5",
@@ -1343,9 +1360,25 @@ std::string KeyMap::findFromSecondaryWindow (const Chord& c, bool typingIntoText
     return find (c, Context::global, typingPiano);
 }
 
+// Round 190so: an action of the focused panel marked beforePiano that has chord `c` (FL's Playlist 7 / 8 / 9).
+std::string KeyMap::findBeforePiano (const Chord& c, Context focus) const
+{
+    if (focus == Context::global)
+        return {};
+    const auto& list = actions();
+    for (std::size_t i = 0; i < list.size(); ++i)
+        if (list[i].beforePiano && list[i].context == focus && std::find (chords[i].begin(), chords[i].end(), c) != chords[i].end())
+            return list[i].id;
+    return {};
+}
+
 std::string KeyMap::findUserBound (const Chord& c, Context focus, bool typingPiano) const
 {
-    if (! c.isValid() || playsNote (c, typingPiano))
+    if (! c.isValid())
+        return {};
+    if (typingPiano && ! findBeforePiano (c, focus).empty())
+        return {}; // (round 190so: find() gives it to the panel before the typing piano)
+    if (playsNote (c, typingPiano))
         return {};
 
     const auto plainPrintable = c.isPrintable() && (c.mods & (ctrl | alt)) == 0;
@@ -1396,7 +1429,12 @@ std::vector<std::string> KeyMap::shadowedBy (const Chord& c, const std::string& 
 
 std::string KeyMap::find (const Chord& c, Context focus, bool typingPiano) const
 {
-    if (! c.isValid() || playsNote (c, typingPiano))
+    if (! c.isValid())
+        return {};
+    if (typingPiano) // (round 190so) the focused panel's keys that come before the typing piano
+        if (auto first = findBeforePiano (c, focus); ! first.empty())
+            return first;
+    if (playsNote (c, typingPiano))
         return {};
 
     const auto plainPrintable = c.isPrintable() && (c.mods & (ctrl | alt)) == 0;
