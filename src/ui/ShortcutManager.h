@@ -20,6 +20,8 @@ void showShortcutManager (std::function<void()> onChanged, bool flFileKeys = fal
 std::unique_ptr<juce::Component> makeShortcutManagerPanel (bool persistent, std::function<void()> onChanged = {});
 // Issue #350 (round 190sr), checks: the panel shows a key conflict ("Assign anyway" / "Cancel") for its selected action.
 bool showShortcutConflictForCheck (juce::Component& panel);
+// Issue #298 (round 190sr), checks: "Find by keys" pressed with `chord`: the ids listed, and the count line
+juce::StringArray findShortcutForCheck (juce::Component& panel, keys::Chord chord, juce::String* countText = nullptr);
 
 // The key map file (%APPDATA%\LYNX\keys.json).
 juce::File keyMapFile();

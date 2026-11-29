@@ -34,5 +34,23 @@
                 check ("318 inside the window", line->getHeight() >= 18 && line->getWidth() >= 200);
             }
         }
+        // ---- #298: Manage shortcuts › "Find by keys": the actions a key combination runs, in every place
+        {
+            auto panel = makeShortcutManagerPanel (false);
+            panel->setSize (860, 620);
+            juce::String countText;
+            const auto ids = findShortcutForCheck (*panel, keys::Chord { keys::space, keys::none }, &countText);
+            check ("298 Space lists Play / stop", ids.contains ("transport.playStop"), ids.joinIntoString (", "));
+            keys::KeyMap map;
+            bool all = ! ids.isEmpty();
+            for (const auto& id : ids)
+            {
+                const auto& chords = map.chordsFor (id.toStdString());
+                all = all && std::find (chords.begin(), chords.end(), keys::Chord { keys::space, keys::none }) != chords.end();
+            }
+            check ("298 and only actions on Space", all, countText);
+            const auto none = findShortcutForCheck (*panel, keys::Chord { keys::f12, (std::uint8_t) (keys::ctrl | keys::alt | keys::shift) }, &countText);
+            check ("298 an unused combination lists nothing and says so", none.isEmpty() && countText.isNotEmpty(), countText);
+        }
         return result;
     }
