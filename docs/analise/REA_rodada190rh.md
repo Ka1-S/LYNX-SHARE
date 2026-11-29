@@ -207,8 +207,9 @@ from the owner's D3):
 Round 190rh's neutral states left Maximus', EQUO's and Love Philter's controls with nothing to act on in the no-FL audit.
 Measured against FL's own Default presets (on LYNX's exact engines, the round's mix): FL's Default Maximus is itself close to
 neutral (190rh's neutral state: 10/10 at −22 LUFS, 5/10 at −12 LUFS). A "useful" start that glued and limited (tried first) scored
-3 and 1 and was dropped. Maximus now starts with no compression and a 0 dBFS ceiling on the master, the usual maximiser start:
-10/10 and 7/10. EQUO and Love Philter keep 190rh's neutral states (flat banks, unit 1 a low-pass), as FL's Default presets are
+3 and 1 and was dropped. Maximus now starts with no compression and every band and the master held under 0 dBFS, the usual
+maximiser start: 10/10 at both levels (identical renders; a ceiling on the master only scored 10 and 7, and the bands' controls
+still had nothing to act on in the no-FL audit). EQUO and Love Philter keep 190rh's neutral states (flat banks, unit 1 a low-pass), as FL's Default presets are
 described (REA_rodada61 §0: flat, no send; FxAudit: unit 1 on, no articulator drawn).
 Vocodex's own state takes its contour from the consonants (no sound change while "To mod" and "To noise" are off), so those two
 switches act. Saved projects keep the state they were saved with.

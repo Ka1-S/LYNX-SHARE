@@ -280,13 +280,15 @@ std::vector<std::uint8_t> maximusState (const MaximusDesign& d)
     return s.b;
 }
 
-// LYNX's own start for a new Maximus (round 190sn): no compression, and a ceiling at 0 dBFS on the master (the usual
-// maximiser start). Rendered against FL's Default preset (both on LYNX's exact engine, the round's mix): bit-identical at
-// −22 LUFS, 7/10 at −12 LUFS, where round 190rh's state without the ceiling scored 5/10. Nothing is taken from FL's preset.
+// LYNX's own start for a new Maximus (round 190sn): no compression, and every band (and the master) held under 0 dBFS, the
+// usual maximiser start. Rendered against FL's Default preset (both on LYNX's exact engine, the round's mix at −22 and −12
+// LUFS): identical at both levels (10/10), where round 190rh's state without the ceilings scored 10 and 5 and its controls had
+// nothing to act on. Nothing is taken from FL's preset.
 MaximusDesign defaultMaximus()
 {
     MaximusDesign d;
-    d.band[3].law = Law { 0.0, 1.0, 0.0, 0.0, 0.0 };
+    for (auto& b : d.band)
+        b.law = Law { 0.0, 1.0, 0.0, 0.0, 0.0 };
     return d;
 }
 

@@ -181,7 +181,7 @@ TEST (nofl190sn_flkeys)
 TEST (nofl190sn_effect_starts_and_presets)
 {
     using namespace lynx;
-    // Maximus' own start: no compression (as FL's Default preset), a 0 dBFS ceiling on the master
+    // Maximus' own start: no compression (as FL's Default preset), every band held under 0 dBFS
     if (const auto slot = nativeslots::make (EffectKind::maximus))
     {
         const auto quiet = nofl190sn::programme();
