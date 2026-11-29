@@ -2035,6 +2035,10 @@ struct SamplerVoice
     int age = 0;
     int key = 60;
     double noteSemitones = 0.0; // its note's pitch at the start (semitones from the sample's own; round 190pi: a chord slide)
+    // the key a slide note's key counts from (issue #353): C5 for a note that transposes the sample (a slide to key K
+    // goes to K − 60), the note's own key for a slice (its key picks the slice, which plays at the sample's pitch: FL's
+    // Fruity Slicer bends it by the slide's interval, K − key, as Slicex does)
+    int slideFromKey = 60;
     std::uint32_t noteId = 0; // the note that started it (round 190ej): only that note's end releases it
     float env = 1.0f;      // envelope
     float envStep = 0.0f;  // attack step (> 0) or release step (< 0)
@@ -2467,6 +2471,7 @@ public:
         // FL's read speed: the rate ratio at the original pitch, else exp(cents·ln2/1200)·ratio
         target->rate = flrs::speedFor ((float) (semitones * 100.0), base);
         target->noteSemitones = semitones;
+        target->slideFromKey = sliced ? key : 60;
         target->reversed = backwards;
         if (asClip && data != nullptr && data->frames() > 0) // the DC a clip holds after its sample (a clip resumed past it)
         {
@@ -3066,7 +3071,10 @@ public:
             {
                 if (shift.on && ! shift.moves (v.key))
                     continue; // (a note of another colour keeps its pitch, round 190pi)
-                const auto semitones = shift.on ? v.noteSemitones + (double) shift.cents / 100.0 : slideSemitones;
+                // (a slice bends by the slide's interval from its own key, issue #353; FL 2026's renders of Fruity Slicer)
+                const auto semitones = shift.on                ? v.noteSemitones + (double) shift.cents / 100.0
+                                       : v.slideFromKey == 60 ? slideSemitones
+                                                              : (key - v.slideFromKey) + (double) pitch.load() + cents / 100.0;
                 // a shifted voice (stretch keeping pitch) glides its transposition, not its speed (round 162)
                 if (auto& ks = shifts[(std::size_t) (&v - voices.data())]; ks.on)
                 {
