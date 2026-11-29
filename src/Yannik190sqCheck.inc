@@ -11,6 +11,12 @@
             if (! ok && result == "OK")
                 result = "ERROR " + what;
         };
+#if JUCE_MAC
+        // (rollup 0.1.33 step 6: as 190sk's checks; the selftest has no message pump on macOS, and
+        // juce::detail::dispatchNextMessageOnSystemQueue exists only in JUCE's Linux and Windows message loops)
+        log << "skipped on macOS (the selftest has no message pump there)\n";
+        return result;
+#else
         const auto settle = [] (int ms) {
             const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
             while (juce::Time::getMillisecondCounter() < end)
@@ -524,4 +530,5 @@
         else
             log << "kept " << root.getFullPathName() << "\n";
         return result;
+#endif
     }
