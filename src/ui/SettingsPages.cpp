@@ -1,5 +1,6 @@
 #include "ui/AutoLookEditor.h"
 #include "ui/RemoteControl.h"
+#include "core/KnobWheel.h" // (issue #302, round 190sr)
 #include "core/EscClose.h"
 #include "ui/NumBox.h"
 #include "ui/DemoMode.h" // round 190pl
@@ -181,7 +182,7 @@ public:
         for (auto* c : std::initializer_list<juce::Component*> { &workflowTitle, &layoutStyleLabel, &layoutStyleBox, &layoutStyleNote, &alsSessionLabel, &alsSessionBox, &languageTitle, &displayTitle, &startupTitle, &editingTitle, &backupTitle,
                                                                  &pluginsTitle, &languageLabel, &languageBox, &languageNote, &scaleLabel, &scaleBox, &menuLabel, &menuBox,
                                                                  &wavesLabel, &wavesBox, &stereoWaves, &noteNamesLabel, &noteNamesBox, &blackNotesLabel, &blackNotesBox, &everyKeyNames, &rackColumn, &rackStepColour, &pluginStyleLabel, &pluginStyleBox, &artMotion, &reducedEffects, &uiAnimations, &animationLabel, &animationBox, &animationNote, &gpuRendering, &editorsInMain, &templateLabel, &templateBox, &templateNote, &startupProjectLabel, &startupProjectBox, &newTrackSlotsLabel, &newTrackSlotsBox, &splash, &startupSound, &scanAtStart, &supportNoteBox, &menuEntry,
-                                                                 &typingPiano, &keepEditors, &rememberSeek, &clipsLoop, &autoClipsAtPlayback, &firstChannel, &monoPaint, &altMeterScale, &autoSelectLinked, &noTypingPriority, &hoverValues, &escCloses, &editInLabel, &editInBox, &undoLabel,
+                                                                 &typingPiano, &keepEditors, &rememberSeek, &clipsLoop, &autoClipsAtPlayback, &firstChannel, &monoPaint, &altMeterScale, &autoSelectLinked, &noTypingPriority, &hoverValues, &escCloses, &editInLabel, &editInBox, &knobWheelLabel, &knobWheelBox, &undoLabel,
                                                                  &undoBox, &alternateUndo, &hintsTitle, &manageMessages, &messagesNote, &autosaveLabel, &autosaveBox, &keepLabel, &keepBox, &openBackups, &backupQuiet, &longestWaitLabel, &longestWaitBox, &unusedTakes, &detachNew,
                                                                  &sandboxLabel, &sandboxBox, &sandboxNote, &substitutes, &substitutesNote, &sampleAccurate, &limitEditors, &managePlugins, &manageShortcuts, &shortcutsNote,
                                                                  &reportsTitle, &crashLabel, &crashBox, &crashNote, &updatesTitle, &checkUpdates, &checkNow, &updatesNote,
@@ -420,6 +421,14 @@ public:
             editInBox.addItem (tr (choices[i]), i + 1);
         editInBox.setSelectedId (options.editPatternsIn + 1, juce::dontSendNotification);
         editInBox.onChange = [this] { change ([&] { options.editPatternsIn = editInBox.getSelectedId() - 1; }); };
+
+        // issue #302 (round 190sr): what the wheel does over a knob or fader
+        styleLabel (knobWheelLabel, tr ("Mouse wheel on knobs and faders"));
+        knobWheelBox.addItem (tr ("Always turns them (as in FL Studio)"), 1);
+        knobWheelBox.addItem (tr ("Turns them only with Ctrl held"), 2);
+        knobWheelBox.addItem (tr ("Never turns them (the panel scrolls)"), 3);
+        knobWheelBox.setSelectedId (knobwheel::clamp (options.knobWheel) + 1, juce::dontSendNotification);
+        knobWheelBox.onChange = [this] { change ([&] { options.knobWheel = knobWheelBox.getSelectedId() - 1; }); };
 
         styleLabel (undoLabel, tr ("Maximum undo levels"));
         for (auto n : { 25, 50, 100, 200, 500, 1000 })
@@ -689,6 +698,8 @@ public:
             escCloses.setTooltip (tr ("On, as in FL Studio: Esc closes the focused Playlist, Channel rack, Piano roll, Mixer or plugin window"));
             words (escCloses, "escape key close window");
             editInBox.setTooltip (tr ("Which editor a double-click on a pattern clip in the Playlist opens"));
+            knobWheelBox.setTooltip (tr ("Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl"));
+            words (knobWheelBox, "scroll wheel knob fader accidental pan volume mouse");
             undoBox.setTooltip (tr ("How many steps Undo can go back. More steps use more memory"));
             words (undoBox, "undo history steps levels");
             alternateUndo.setTooltip (tr ("On, as in FL Studio: Ctrl+Z keeps stepping back. Off: Ctrl+Z undoes, and pressed again it redoes"));
@@ -718,7 +729,7 @@ public:
             words (remoteControl, "API automation script local control");
         }
 
-        for (auto* b : { &templateBox, &startupProjectBox, &newTrackSlotsBox, &longestWaitBox, &languageBox, &fontBox, &textSizeBox, &scaleBox, &menuBox, &wavesBox, &noteNamesBox, &blackNotesBox, &pluginStyleBox, &animationBox, &editInBox, &undoBox, &longestWaitBox, &autosaveBox, &keepBox, &crashBox, &sandboxBox, &dataSizeBox })
+        for (auto* b : { &templateBox, &startupProjectBox, &newTrackSlotsBox, &longestWaitBox, &languageBox, &fontBox, &textSizeBox, &scaleBox, &menuBox, &wavesBox, &noteNamesBox, &blackNotesBox, &pluginStyleBox, &animationBox, &editInBox, &knobWheelBox, &undoBox, &longestWaitBox, &autosaveBox, &keepBox, &crashBox, &sandboxBox, &dataSizeBox })
             styleCombo (*b);
         juce::ignoreUnused (engine, persistent);
     }
@@ -795,6 +806,7 @@ private:
                          &restoreAfterSolo, &readSampleTempo, &hoverValues, &escCloses })
             t->setBounds (r.full (24));
         editInBox.setBounds (r.row (editInLabel, 0));
+        knobWheelBox.setBounds (r.row (knobWheelLabel, 0)); // (#302)
         r.section (undoTitle);
         undoBox.setBounds (r.row (undoLabel, 120));
         undoKnobTweaks.setBounds (r.full (24)); // (round 190mv: FL's Undo history panel, after Maximum undo levels)
@@ -1009,7 +1021,7 @@ private:
     SectionTitle languageTitle { tr ("Language and display") }, displayTitle, startupTitle { tr ("Startup") }, editingTitle { tr ("Editing") },
         inputTitle { tr ("Input") }, miscTitle { tr ("Miscellaneous") }, undoTitle { tr ("Undo history") }, // (round 190qx)
         backupTitle { tr ("Backup") }, hintsTitle { tr ("Hints and warnings") }, pluginsTitle { tr ("Plugins and shortcuts") }, reportsTitle { tr ("Crash reports") }, updatesTitle { tr ("Updates") }, remoteTitle { tr ("Remote control") };
-    juce::Label longestWaitLabel, animationLabel, animationNote, languageLabel, languageNote, scaleLabel, menuLabel, wavesLabel, noteNamesLabel, blackNotesLabel, pluginStyleLabel, editInLabel, undoLabel, autosaveLabel, keepLabel, sandboxLabel, sandboxNote, substitutesNote, shortcutsNote, crashLabel, crashNote, updatesNote, previousLabel;
+    juce::Label longestWaitLabel, animationLabel, animationNote, languageLabel, languageNote, scaleLabel, menuLabel, wavesLabel, noteNamesLabel, blackNotesLabel, pluginStyleLabel, editInLabel, knobWheelLabel, undoLabel, autosaveLabel, keepLabel, sandboxLabel, sandboxNote, substitutesNote, shortcutsNote, crashLabel, crashNote, updatesNote, previousLabel;
     juce::Label fontLabel, fontPreview, fontNote, textSizeLabel, boldLabel;
     juce::ComboBox fontBox, textSizeBox, boldBox;
     juce::ToggleButton condensedLabels;
@@ -1021,7 +1033,7 @@ private:
     juce::ToggleButton remoteControl;
     juce::Label remoteStatus;
     juce::HyperlinkButton translationLink;
-    juce::ComboBox animationBox, crashBox, languageBox, scaleBox, menuBox, wavesBox, noteNamesBox, blackNotesBox, pluginStyleBox, editInBox, undoBox, autosaveBox, keepBox, longestWaitBox, sandboxBox;
+    juce::ComboBox animationBox, crashBox, languageBox, scaleBox, menuBox, wavesBox, noteNamesBox, blackNotesBox, pluginStyleBox, editInBox, knobWheelBox, undoBox, autosaveBox, keepBox, longestWaitBox, sandboxBox;
     juce::ToggleButton detachNew, editorsInMain, stereoWaves, everyKeyNames, rackColumn, rackStepColour, artMotion, reducedEffects, uiAnimations, gpuRendering, splash, startupSound, scanAtStart, supportNoteBox, menuEntry, typingPiano, keepEditors, rememberSeek, clipsLoop, autoClipsAtPlayback, firstChannel, monoPaint, altMeterScale, hoverValues, alternateUndo, substitutes, sampleAccurate, limitEditors, backupQuiet, unusedTakes, checkUpdates, noTypingPriority, autoSelectLinked;
     juce::ToggleButton autoNameChannels, restoreAfterSolo, readSampleTempo, historyNewestFirst; // FL's options of round 190bx (core/FlSettings.h)
     juce::ToggleButton projectLayout, historyOnUndo; // round 190mr (DF-141, DF-135)

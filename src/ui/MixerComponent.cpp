@@ -3500,7 +3500,7 @@ void MixerStrips::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
             return;
         }
 
-    if (const auto i = vcaAt (e.x); i >= 0 && ! ui::wheelScrolling() && vcaPartAt (i, e.getPosition()) == Part::fader)
+    if (const auto i = vcaAt (e.x); i >= 0 && ! ui::wheelScrolling() && ui::wheelTurnsKnobs (e) && vcaPartAt (i, e.getPosition()) == Part::fader)
     {
         if (const auto v = ui::wheelValue (engine.getSong().vcas[(std::size_t) i].level, e, wheel, vcaSpec (i)))
         {
@@ -3525,7 +3525,8 @@ void MixerStrips::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
         }
 
     // (a spin that is scrolling the strips goes on scrolling over the faders and knobs, round 169c)
-    if (t >= 0 && t < (int) engine.getSong().mixer.size() && ! ui::wheelScrolling())
+    // (issue #302, round 190sr: and only when the wheel may turn knobs; else it scrolls the strips)
+    if (t >= 0 && t < (int) engine.getSong().mixer.size() && ! ui::wheelScrolling() && ui::wheelTurnsKnobs (e))
         if (const auto part = partAt (t, e.getPosition()); part == Part::pan || part == Part::fader || part == Part::stereo || part == Part::send)
         {
             if (const auto v = ui::wheelValue (valueOf (part, t), e, wheel, specFor (part, t)))

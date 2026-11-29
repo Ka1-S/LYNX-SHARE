@@ -79,5 +79,35 @@
             const auto said = changeShortcutForCheck (*panel, "pattern.next", keys::Chord { keys::space, keys::none });
             check ("351 Manage shortcuts opens on it, waiting for keys, and warns about a clash", said != "not catching" && said.contains ("Space"), said);
         }
+        // ---- #302: Settings › General › "Mouse wheel on knobs and faders": Always (FL) / Only with Ctrl / Never
+        {
+            juce::Component knob;
+            knob.setBounds (0, 0, 40, 40);
+            const auto event = [&knob] (juce::ModifierKeys mods) {
+                auto source = juce::Desktop::getInstance().getMainMouseSource();
+                const auto t = juce::Time::getCurrentTime();
+                return juce::MouseEvent (source, { 20.0f, 20.0f }, mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &knob, &knob, t, { 20.0f, 20.0f }, t, 1, false);
+            };
+            juce::MouseWheelDetails notch {};
+            notch.deltaY = (float) ui::wheelNotchSize();
+            ui::ValueSpec spec;
+            spec.minimum = 0.0;
+            spec.maximum = 1.0;
+            const auto before = knobwheel::mode();
+            const auto moves = [&] (int mode, bool ctrl) {
+                knobwheel::mode() = mode;
+                return ui::wheelValue (0.5, event (ctrl ? juce::ModifierKeys::ctrlModifier : juce::ModifierKeys()), notch, spec).has_value();
+            };
+            check ("302 Always: the wheel turns a knob, with or without Ctrl (FL)", moves (knobwheel::always, false) && moves (knobwheel::always, true));
+            check ("302 Only with Ctrl", ! moves (knobwheel::withCtrl, false) && moves (knobwheel::withCtrl, true));
+            check ("302 Never", ! moves (knobwheel::never, false) && ! moves (knobwheel::never, true));
+            knobwheel::mode() = knobwheel::withCtrl;
+            const auto plain = ui::wheelValue (0.5, event (juce::ModifierKeys::ctrlModifier), notch, spec);
+            knobwheel::mode() = knobwheel::always;
+            const auto normal = ui::wheelValue (0.5, event ({}), notch, spec);
+            check ("302 in Only with Ctrl, Ctrl turns at the normal speed", plain && normal && std::abs (*plain - *normal) < 1.0e-9);
+            knobwheel::mode() = before;
+            check ("302 the default is Always", GeneralOptions {}.knobWheel == knobwheel::always);
+        }
         return result;
     }

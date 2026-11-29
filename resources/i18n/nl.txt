@@ -13246,3 +13246,8 @@ countries: nl be
 "{0} runs 1 action" = "{0} voert 1 actie uit"
 "{0} runs {1} actions" = "{0} voert {1} acties uit"
 "Change shortcut..." = "Sneltoets wijzigen..."
+"Mouse wheel on knobs and faders" = "Muiswiel op knoppen en faders"
+"Always turns them (as in FL Studio)" = "Draait ze altijd (zoals in FL Studio)"
+"Turns them only with Ctrl held" = "Draait ze alleen met Ctrl ingedrukt"
+"Never turns them (the panel scrolls)" = "Draait ze nooit (het paneel scrolt)"
+"Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "Scrollen in de Channel Rack of de Mixer over een knop kan die wijzigen: hier kan het wiel van knoppen en faders af blijven, of Ctrl vereisen"

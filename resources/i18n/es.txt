@@ -13246,3 +13246,8 @@ countries: es mx ar co cl pe ve
 "{0} runs 1 action" = "{0} ejecuta 1 acción"
 "{0} runs {1} actions" = "{0} ejecuta {1} acciones"
 "Change shortcut..." = "Cambiar atajo..."
+"Mouse wheel on knobs and faders" = "Rueda del ratón en perillas y faders"
+"Always turns them (as in FL Studio)" = "Siempre los gira (como en FL Studio)"
+"Turns them only with Ctrl held" = "Solo los gira con Ctrl pulsado"
+"Never turns them (the panel scrolls)" = "Nunca los gira (el panel se desplaza)"
+"Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "Desplazar el Channel Rack o el Mixer sobre una perilla puede cambiarla: aquí la rueda puede dejar de mover perillas y faders, o necesitar Ctrl"

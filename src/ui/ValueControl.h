@@ -91,6 +91,9 @@ bool isResetClick (const juce::MouseEvent& e) noexcept;
 // Value after a wheel move over the control (nothing if the wheel did not move vertically, or while the wheel is
 // scrolling a view: wheelScrolling).
 std::optional<double> wheelValue (double value, const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel, const ValueSpec& spec);
+// Issue #302 (round 190sr): whether the wheel may turn a knob or fader now (Settings › General › "Mouse wheel on knobs and
+// faders", core/KnobWheel.h); when not, wheelValue gives nothing and the panels scroll instead.
+bool wheelTurnsKnobs (const juce::MouseEvent& e) noexcept;
 // One wheel notch's deltaY on this platform (what wheelValue counts as one step); offscreen checks send it.
 double wheelNotchSize() noexcept;
 

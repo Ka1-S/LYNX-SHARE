@@ -5,6 +5,7 @@
 #include "ui/KeyFocus.h"
 #include "ui/TrackIcons.h"
 #include "ui/WindowPlaces.h" // (round 190oa, DF-130)
+#include "core/KnobWheel.h" // (issue #302, round 190sr)
 #include "core/ExportDone.h" // round 190qr (#280)
 #include "core/Sections.h"
 #include "core/AutomationModes.h" // round 190pa (P21)
@@ -4245,6 +4246,8 @@ void MainComponent::loadUiSettings()
             backupLongestWaitMinutes = prefs::clampBackupLongestWait (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "hoverValues")
             hoverValues = on;
+        else if (key == "knobWheel") // issue #302 (round 190sr)
+            knobwheel::mode() = knobwheel::clamp (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "autosaveKeep")
             autosaveKeep = prefs::clampAutosaveKeep (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "metronomeSound" && ! flMetronomeSound) // (before 0.1.20: 0 LYNX click, 1..5 hi-hat..pulse)
@@ -4444,6 +4447,7 @@ void MainComponent::saveUiSettings()
                                       + "\ntrackerFollow=" + juce::String (TrackerComponent::follow ? 1 : 0)
                                       + "\nalternateUndo=" + juce::String (alternateUndo ? 1 : 0) // (read by older versions)
                                       + "\nalternateUndoMode=" + juce::String (alternateUndo ? 1 : 0)
+                                      + "\nknobWheel=" + juce::String (knobwheel::mode()) // (issue #302, round 190sr)
                                       + "\neditPatternsIn="
                                       + juce::String (PlaylistComponent::editPatternsIn) + "\nsplash=" + juce::String (startup.splash ? 1 : 0)
                                       + "\nstartupSound=" + juce::String (startup.sound ? 1 : 0)
@@ -10870,6 +10874,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.layoutStyle = (int) safe->layoutStyle;
         o.alsSessionOnPlaylist = AudioEngine::alsSessionOnPlaylist.load();
         o.editPatternsIn = PlaylistComponent::editPatternsIn;
+        o.knobWheel = knobwheel::mode(); // (issue #302)
         o.undoLevels = safe->engine.getUndoLevels();
         o.autosaveMinutes = safe->autosaveMinutes;
         o.autosaveKeep = safe->autosaveKeep;
@@ -10980,6 +10985,7 @@ SettingsHooks MainComponent::settingsHooks()
             self.repaint(); // the Playlist draws what plays
         }
         PlaylistComponent::editPatternsIn = juce::jlimit (0, 2, o.editPatternsIn);
+        knobwheel::mode() = knobwheel::clamp (o.knobWheel); // (issue #302)
         self.startup.splash = o.splash;
         if (o.supportNote != support::noteEnabled())
             support::setNoteEnabled (o.supportNote);

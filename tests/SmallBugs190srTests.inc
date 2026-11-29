@@ -3,6 +3,7 @@
 // app: --smallbugs190srtest (src/SmallBugs190srCheck.inc).
 #include "core/ClipOps.h"
 #include "core/UpdateCheck.h"
+#include "core/KnobWheel.h"
 
 namespace smallbugs190sr
 {
@@ -194,4 +195,15 @@ TEST (issue349_190sr_what_a_cut_sounds_like)
     other.playlist[1].offset += ppq;
     clipops::updateCrossfades (other);
     CHECK (clipops::declickChoice (other.playlist[1], 0) == clipops::declickAutomatic);
+}
+
+TEST (knobwheel_190sr_issue302_modes)
+{
+    using namespace lynx::knobwheel;
+    CHECK (turns (always, false) && turns (always, true));       // FL Studio
+    CHECK (! turns (withCtrl, false) && turns (withCtrl, true));
+    CHECK (! turns (never, false) && ! turns (never, true));
+    CHECK (ctrlIsFine (always) && ! ctrlIsFine (withCtrl) && ctrlIsFine (never));
+    CHECK (clamp (-3) == always && clamp (7) == never && clamp (1) == withCtrl);
+    CHECK (mode() == always); // (the default)
 }

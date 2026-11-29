@@ -13246,3 +13246,8 @@ countries: id
 "{0} runs 1 action" = "{0} menjalankan 1 aksi"
 "{0} runs {1} actions" = "{0} menjalankan {1} aksi"
 "Change shortcut..." = "Ubah pintasan..."
+"Mouse wheel on knobs and faders" = "Roda mouse pada kenop dan fader"
+"Always turns them (as in FL Studio)" = "Selalu memutarnya (seperti di FL Studio)"
+"Turns them only with Ctrl held" = "Hanya memutarnya saat Ctrl ditekan"
+"Never turns them (the panel scrolls)" = "Tidak pernah memutarnya (panel bergulir)"
+"Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "Menggulir Channel Rack atau Mixer melewati kenop dapat mengubahnya: di sini roda bisa dijauhkan dari kenop dan fader, atau perlu Ctrl"
