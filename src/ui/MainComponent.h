@@ -349,6 +349,7 @@ public:
     toolbar::OutputMonitor& getOutputForSnapshot() noexcept { return output; }
     toolbar::TimeDisplay& getTimeDisplayForSnapshot() noexcept { return timeDisplay; }        // (round 190so)
     toolbar::SecondaryTime& getSecondaryTimeForSnapshot() noexcept { return secondaryTime; }  // (round 190so)
+    bool secondaryInOverflowForSnapshot() const noexcept { return secondaryInOverflow; }     // (round 190so)
     Workspace& getWorkspaceForSnapshot() noexcept { return workspace; }                      // (round 190so)
     juce::Component& getAudioEditorButtonForSnapshot() noexcept { return audioEditorButton; } // (round 190mv, DF-35)
     juce::Component& getMasterPitchForSnapshot() noexcept { return masterPitch; }             // (round 190mv, DF-22)
@@ -961,6 +962,7 @@ private:
     // the time display with the song position slider under it, master volume and pitch, meters
     toolbar::TimeDisplay timeDisplay { engine };
     toolbar::SecondaryTime secondaryTime { timeDisplay }; // round 190so (#343, LYNX extra)
+    bool secondaryInOverflow = false; // (round 190so: the toolbar had no room for it: it is in the » menu)
     toolbar::SongPositionBar songPosition { engine };
     toolbar::MasterKnob masterVolume { engine, toolbar::MasterKnob::Kind::volume };
     toolbar::MasterKnob masterPitch { engine, toolbar::MasterKnob::Kind::pitch };

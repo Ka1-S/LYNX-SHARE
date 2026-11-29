@@ -251,7 +251,7 @@ TEST (playlistview190so_extras_listed_and_defaults_match)
         CHECK (std::any_of (std::begin (extras::items), std::end (extras::items), [id] (const extras::Item& i) { return i.id == id; }));
     CHECK (pinned::enabled == extras::defaultOn ("playlist.pinnedTracks") && pinned::enabled);
     CHECK (emptyworkspace::doubleClick == extras::defaultOn ("general.emptyDoubleClick") && emptyworkspace::doubleClick);
-    CHECK (toolbarextras::meterValues == extras::defaultOn ("toolbar.meterValues"));
+    CHECK (toolbarextras::meterValues == extras::defaultOn ("toolbar.meterValues") && toolbarextras::meterValues); // (on: coordinator 190so)
     CHECK (! toolbarextras::secondaryTime && ! extras::defaultOn ("toolbar.secondaryTime"));
     CHECK (! extras::flExactOn ("playlist.pinnedTracks") && ! extras::flExactOn ("general.emptyDoubleClick"));
     // the second readout's unit
