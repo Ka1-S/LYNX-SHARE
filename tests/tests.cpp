@@ -18227,3 +18227,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "KeySheet190sjTests.inc" // round 190sj (issue #327): every F1 sheet key is a key-map action, in its panel
 #include "Noflnatives190rhTests.inc" // round 190rh (0.1.33): FL natives without FL Studio: LYNX's own data sets and banks
 #include "Nofl190snTests.inc" // round 190sn (0.1.33): FL natives without FL Studio, step 6 (cabinets, compressors, FL Keys, effect starts)
+#include "Sytrus288_190suTests.inc" // round 190su (0.1.33, issue #288): FL's older Sytrus (5-16) and Ogun (0-9) presets

@@ -26,12 +26,19 @@ namespace sytrus
 {
 struct Patch; // parsed state + wavetables (immutable, shared)
 
-// Parses a Sytrus plugin state (record 0xD5 of an FL project, or an .fst's state). nullptr if the state cannot be
-// read or is older than the layout the engine knows (state version < 17).
+// Parses a Sytrus plugin state (record 0xD5 of an FL project, or an .fst's state) of any version FL's presets use (5…25;
+// round 190su, issue #288: the layouts of versions 5–16 in docs/analise/REA_rodada190su.md). nullptr if the state
+// cannot be read.
 std::shared_ptr<const Patch> parsePatch (const std::vector<std::uint8_t>& state);
 
 // true if parsePatch would succeed (cheap: no wavetables are built)
 bool stateUsable (const std::vector<std::uint8_t>& state);
+
+// A state saved by Sytrus versions 5–16 rewritten in today's layout (version 25, as FL 2026 saves it again after loading
+// it: the same values, the old fields moved, what the version did not store set as the plugin's loader sets it). Nothing
+// for a state that is already in today's layout (17 and up) or can't be read. LYNX keeps only today's layout: the
+// importer stores the result, and an edit (setSetting) of an old state writes it.
+std::optional<std::vector<std::uint8_t>> upgradeState (const std::vector<std::uint8_t>& state);
 
 // The "Main settings" page of Sytrus (REA_rodada74 §3): master level / LFO / pitch, the global volume and filter
 // envelope scales, unison, Mod X/Y, PORTA and the quality settings (oversampling order and envelope accuracy, live and

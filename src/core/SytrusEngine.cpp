@@ -168,13 +168,19 @@ bool readEnv (Reader& r, EnvRaw& e)
     if (! r.ok || n < 0 || n >= 5000 || e.ver < 0 || e.ver > 3)
         return r.ok = false;
     e.pts.resize ((std::size_t) n);
+    float prevY = 0.0f; // the plugin's reader (REA_rodada190su §2): a NaN level takes the previous point's (0 at the first)
     for (auto& p : e.pts)
     {
         if (e.ver < 2)
         {
+            // point records of versions 0 and 1 (states of Sytrus versions 5–16): f32 time (f64 for kind 6), f32 level,
+            // f32 tension, and — version 1 only — the 4 flag bytes (mode, arpeggio, …); version 0 leaves the flags 0
             p.dt = e.kind == 6 ? r.f64() : (double) r.f32();
             p.y = r.f32();
-            r.raw (8 - (e.ver < 1 ? 4 : 0));
+            p.t = r.f32();
+            if (e.ver >= 1)
+                for (auto& f : p.fl)
+                    f = r.u8();
         }
         else
         {
@@ -184,6 +190,9 @@ bool readEnv (Reader& r, EnvRaw& e)
             for (auto& f : p.fl)
                 f = r.u8();
         }
+        if (std::isnan ((float) p.y))
+            p.y = prevY;
+        prevY = (float) p.y;
     }
     e.flags = r.i32();
     e.on = r.i32();
@@ -232,6 +241,9 @@ struct StateRaw
     std::vector<std::array<int, 4>> eq;
     std::array<UnitRaw, 10> units;
     int b5f18 = 0;
+    int b500 = 1;                     // the byte at plugin +0x500 (stored from version 24; a new instance has 1)
+    std::vector<std::uint16_t> text;  // the info text (UTF-16; an old state's RTF as the plugin shows it)
+    int fileVersion = 0;              // the version the state was saved with (S.ver: the same)
 
     int mget (int i) const noexcept
     {
@@ -259,6 +271,187 @@ int opInt (const UnitRaw& u, int off) noexcept
     return v;
 }
 
+// The plain text of an old state's info text (RTF, versions < 23), as the plugin shows it after loading such a state:
+// paragraph marks become CR, tabs four spaces, \'hh Windows-1252 characters; font / colour tables and other
+// destinations are skipped; the last paragraph mark is dropped (REA_rodada190su §1.4, checked on FL's 412 old presets)
+std::vector<std::uint16_t> rtfPlainText (const std::vector<std::uint8_t>& raw)
+{
+    static const std::uint16_t cp1252[32] = { 0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021, 0x2c6, 0x2030, 0x160, 0x2039,
+                                              0x152, 0x8d, 0x17d, 0x8f, 0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
+                                              0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178 };
+    const auto ansi = [] (unsigned c) { return (std::uint16_t) (c >= 0x80 && c < 0xa0 ? cp1252[c - 0x80] : c); };
+    std::string t (raw.begin(), std::find (raw.begin(), raw.end(), (std::uint8_t) 0));
+    std::vector<std::uint16_t> out;
+    std::vector<int> skip; // group depths whose text is not shown
+    int depth = 0, uc = 1, pending = 0;
+    std::size_t i = 0;
+    const auto skipping = [&skip] { return ! skip.empty(); };
+    const auto skipGroup = [&skip, &depth] {
+        if (skip.empty() || skip.back() != depth)
+            skip.push_back (depth);
+    };
+    while (i < t.size())
+    {
+        const auto ch = (unsigned char) t[i];
+        if (ch == '{')
+        {
+            ++depth, ++i;
+            continue;
+        }
+        if (ch == '}')
+        {
+            if (! skip.empty() && skip.back() == depth)
+                skip.pop_back();
+            --depth, ++i;
+            continue;
+        }
+        if (ch == '\r' || ch == '\n')
+        {
+            ++i;
+            continue;
+        }
+        if (ch == '\\')
+        {
+            if (++i >= t.size())
+                break;
+            const auto c = t[i];
+            if (c == '\\' || c == '{' || c == '}')
+            {
+                if (! skipping())
+                    out.push_back ((std::uint16_t) c);
+                ++i;
+                continue;
+            }
+            if (c == '\'')
+            {
+                const auto hex = t.substr (i + 1, 2);
+                i += 3;
+                if (! skipping() && hex.size() == 2 && std::isxdigit ((unsigned char) hex[0]) && std::isxdigit ((unsigned char) hex[1]))
+                    out.push_back (ansi ((unsigned) std::stoi (hex, nullptr, 16)));
+                continue;
+            }
+            if (c == '*')
+            {
+                skipGroup();
+                ++i;
+                continue;
+            }
+            auto j = i;
+            while (j < t.size() && std::isalpha ((unsigned char) t[j]))
+                ++j;
+            const auto word = t.substr (i, j - i);
+            auto k = j;
+            if (k < t.size() && (t[k] == '-' || std::isdigit ((unsigned char) t[k])))
+                for (++k; k < t.size() && std::isdigit ((unsigned char) t[k]); ++k) {}
+            const auto arg = t.substr (j, k - j);
+            if (k < t.size() && t[k] == ' ')
+                ++k;
+            i = k;
+            if (word == "fonttbl" || word == "colortbl" || word == "stylesheet" || word == "info" || word == "pict")
+            {
+                skipGroup();
+                continue;
+            }
+            if (skipping())
+                continue;
+            if (word == "par" || word == "line")
+                out.push_back ('\r');
+            else if (word == "tab")
+                out.insert (out.end(), 4, (std::uint16_t) ' ');
+            else if (word == "u" && ! arg.empty() && arg != "-")
+            {
+                const auto n = std::atoi (arg.c_str());
+                out.push_back ((std::uint16_t) (n < 0 ? n + 65536 : n));
+                pending = uc;
+            }
+            else if (word == "uc" && ! arg.empty() && arg != "-")
+                uc = std::atoi (arg.c_str());
+            continue;
+        }
+        ++i;
+        if (skipping())
+            continue;
+        if (pending > 0)
+        {
+            --pending;
+            continue;
+        }
+        out.push_back (ansi (ch));
+    }
+    if (! out.empty() && out.back() == '\r')
+        out.pop_back();
+    return out;
+}
+
+// A map or waveshaper curve of an old state takes the plugin's length normalisation at load (total time 1: every
+// time × 1/total, rounded to float32; a negative time then reads 0), as the plugin re-saves it
+void normaliseLength (EnvRaw& e)
+{
+    double total = 0.0;
+    for (const auto& p : e.pts)
+        total += p.dt;
+    if (total > 0.0 && total != 1.0)
+    {
+        const auto scale = 1.0 / total;
+        for (auto& p : e.pts)
+            p.dt = (double) F (p.dt * scale);
+    }
+    for (auto& p : e.pts)
+        p.dt = std::max (p.dt, 0.0);
+}
+
+// FL 2026's factory presets of versions 5–16 whose sound LYNX's engine does not match yet (round 190su's per-preset gate:
+// C5 against the installation's DLL, residual above −60 dB, or the DLL itself faults on the state). Their states are
+// read exactly — the result equals FL's own re-save — but the engine differs on these patches, so they stay unreadable
+// ("This preset could not be read") until the engine follow-up; FNV-1a 64 of the whole state.
+bool knownEngineMismatch (const std::vector<std::uint8_t>& blob) noexcept
+{
+    static constexpr std::uint64_t hashes[] {
+        0xc57c01e292612364ull, // v5 Brass/Greasy (engine -38.5 dB)
+        0x7d80b3a26d198866ull, // v5 Brass/Smooth 3 (engine -25.8 dB)
+        0x06b3d7c8b994d841ull, // v5 Brass/Smooth (engine -31.8 dB)
+        0xdb1b729a22559b22ull, // v5 Guitar/Electric 2 (engine -52.6 dB)
+        0xc2f02b76eeebaa10ull, // v5 Guitar/Electric (engine -45.5 dB)
+        0xda3ac398cc0675eaull, // v5 Orchestral/Orchestral 2 (engine -19.2 dB)
+        0xe8f835fe78857035ull, // v5 Pad/Atlan (engine -27.3 dB)
+        0x279ca8b341ce30faull, // v5 Pad/Gandalf the white (engine 1.4 dB)
+        0x80e63583cb555513ull, // v5 Pad/Icaria (engine 0.0 dB)
+        0xb52b196b2c11c333ull, // v5 Pad/Lemuria (engine -14.5 dB)
+        0x4a54286aae4da89bull, // v5 Sequence/2-steppa (engine -52.2 dB)
+        0x4f8dd68663cff5a0ull, // v5 Short synth/Basic subtracting 5 (engine -12.6 dB)
+        0xe8d76e20077cb699ull, // v5 Short synth/Trance pluck 2 (engine -21.8 dB)
+        0xeb4520361ddf221cull, // v5 Synth string/Classic sweeper (FL's DLL faults on it)
+        0xfb1279046e9bcb47ull, // v5 Synth string/Sweeper (engine 1.8 dB)
+        0x850d3e0854244fc7ull, // v6 Brass/Majesty (engine -4.4 dB)
+        0x41c9ff0983fd4449ull, // v6 Brass/Smooth 4 (engine -29.7 dB)
+        0x25444a30a4d935faull, // v6 Sequence/Grinder (engine -27.6 dB)
+        0xb803ece639951fedull, // v6 Sequence/Power (engine -2.5 dB)
+        0x68b51f66eb74f7d7ull, // v6 Sequence/Pulstar 2 (engine -24.4 dB)
+        0xb9fc0641c8290b62ull, // v7 Pad/Synth 3 (engine -3.3 dB)
+        0x0746df3739b4f7e9ull, // v7 Sequence/Big layer (engine -8.3 dB)
+        0xb0623792673c45e5ull, // v7 Short synth/Hyper resonant (engine -13.3 dB)
+        0x8a986fde18ca9cfdull, // v7 Short synth/Popcorn (engine -1.7 dB)
+        0x7ebf368662c62895ull, // v7 Synth string/Bee drone (engine -14.8 dB)
+        0x724be018a207145full, // v7 Synth string/Saw to square (engine -46.1 dB)
+        0x827ab8c62dd3879eull, // v13 Arp/Countdown 2 (engine -47.9 dB)
+        0xb1ee057f0e7c2f5eull, // v13 Arp/Echoes (engine -56.1 dB)
+        0x68147b627090351full, // v13 Arp/Trance pluck (engine -20.0 dB)
+        0xa7bf3e677081c59eull, // v13 Sequence/Hydronium (engine -9.8 dB)
+        0x508230e7530392c2ull, // v14 Arp/Echoes 2 (engine -29.0 dB)
+        0x1fa07b325b733c9aull, // v14 Orchestral/Pizzicato (engine 6.9 dB)
+        0xa97230875802ceedull, // v14 Pad/CRT display (engine -38.7 dB)
+        0x1f6d5cb62caa0761ull, // v15 Arp/Stairs (engine -2.0 dB)
+    };
+    std::uint64_t h = 0xcbf29ce484222325ull;
+    for (const auto x : blob)
+        h = (h ^ x) * 0x100000001b3ull;
+    return std::find (std::begin (hashes), std::end (hashes), h) != std::end (hashes);
+}
+
+// Reads a Sytrus state into today's model (REA_rodada11 §1, REA_rodada190su for versions 5–16). An old state is read
+// the way the plugin's own loader reads it: what the version did not store takes the values the loader sets (flag
+// block, reverb, EQ band types, filter type) or a new instance's (+0x500), and the operator / filter blocks, point
+// records and info text are moved to today's layout — S then holds exactly what the plugin would save again.
 bool parseState (const std::vector<std::uint8_t>& blob, StateRaw& S)
 {
     if (blob.size() < 8)
@@ -266,7 +459,10 @@ bool parseState (const std::vector<std::uint8_t>& blob, StateRaw& S)
     std::memcpy (&S.v0, blob.data(), 4);
     const auto v = (int) (S.v0 > 0xffff ? S.v0 >> 16 : S.v0);
     S.ver = v;
-    if (v < 0x11 || v > 64) // operator block layout of version ≥ 17 (all FL 20+ states)
+    S.fileVersion = v;
+    if (v < 5 || v > 64) // below 5 the stream is not compressed (no such state in FL's data)
+        return false;
+    if (v < 0x11 && knownEngineMismatch (blob))
         return false;
     auto body = inflateZlib (blob.data() + 4, blob.size() - 4);
     if (! body)
@@ -274,13 +470,31 @@ bool parseState (const std::vector<std::uint8_t>& blob, StateRaw& S)
     Reader r { body->data(), body->size() };
     S.main = r.raw (962);
     S.p4f0 = r.i32();
-    S.b4f4 = r.u8();
-    S.b4f5 = r.u8();
+    S.b4f4 = v > 5 ? r.u8() : 0;
+    S.b4f5 = v > 6 ? r.u8() : 0;
     S.b4f6 = v > 12 ? r.u8() : 0;
-    S.b4f7 = r.raw (1 + (v > 14 ? 4 : 0) + (v > 17 ? 3 : 0) + (v > 18 ? 1 : 0));
+    // the flag block at +0x4F7: the loader's values, then the bytes the version stored (1 / 5 / 8 / 9 from 14 / 15 / 18 / 19)
+    S.b4f7 = { 0, 0, 1, 0, 0, 1, 0, 1, 0 };
+    if (v > 13)
+    {
+        const auto stored = r.raw ((std::size_t) (1 + (v > 14 ? 4 : 0) + (v > 17 ? 3 : 0) + (v > 18 ? 1 : 0)));
+        std::copy (stored.begin(), stored.end(), S.b4f7.begin());
+    }
     for (auto& d : S.delay)
         d = r.raw (23);
-    S.rev = r.raw (0x25 + (v > 10 ? 1 : 0));
+    if (v < 10)
+    {
+        // no reverb before version 10: the loader's (lowcut 75, highcut 40, predelay 0, room 40, diffusion 100, decay 15,
+        // damping 40, colour 2, wet 25; off)
+        const std::int32_t rv[9] { 75, 40, 0, 40, 100, 15, 40, 2, 25 };
+        S.rev.assign (38, 0);
+        std::memcpy (S.rev.data(), rv, sizeof (rv));
+    }
+    else
+    {
+        S.rev = r.raw (0x25 + (v > 10 ? 1 : 0));
+        S.rev.resize (38, 0);
+    }
     S.eqmode = r.i32();
     for (int k = 0; k < 3; ++k)
     {
@@ -290,13 +504,15 @@ bool parseState (const std::vector<std::uint8_t>& blob, StateRaw& S)
         S.eq.push_back (e);
     }
     if (v < 0x17)
-        r.raw ((std::size_t) std::max (0, r.i32()));
+        S.text = rtfPlainText (r.raw ((std::size_t) std::max (0, r.i32())));
     else
     {
         std::size_t nn = r.u8();
         if (nn == 255)
             nn = (std::size_t) std::max (0, r.i32());
-        r.raw (2 * nn);
+        const auto t = r.raw (2 * nn);
+        for (std::size_t k = 0; k + 1 < t.size(); k += 2)
+            S.text.push_back ((std::uint16_t) (t[k] | (t[k + 1] << 8)));
     }
     if (! r.ok)
         return false;
@@ -306,23 +522,150 @@ bool parseState (const std::vector<std::uint8_t>& blob, StateRaw& S)
         for (auto& p : U.p)
             p = r.i32();
         if (u < 6)
-            U.op = r.raw (0x828);
+        {
+            if (v >= 0x11)
+                U.op = r.raw (0x828);
+            else
+            {
+                // today's operator block: ratio, offset, i32, 256 harmonic levels, 256 phases, 5 shape ints, 8 flags
+                const auto old = r.raw (v < 8 ? 0xe7 : 0x428);
+                if (! r.ok)
+                    return false;
+                U.op.assign (0x828, 0);
+                const auto move = [&U, &old] (std::size_t from, std::size_t to, std::size_t count) {
+                    std::copy (old.begin() + (std::ptrdiff_t) from, old.begin() + (std::ptrdiff_t) (from + count), U.op.begin() + (std::ptrdiff_t) to);
+                };
+                if (v < 8)
+                {
+                    // versions 5–7: 24 harmonics; the i32 at +8 and the flags sit at the end of the record (7 flag bytes)
+                    move (0, 0, 8);
+                    move (0xdc, 8, 4);
+                    move (8, 0xc, 0x60);
+                    move (0x68, 0x40c, 0x60);
+                    move (0xc8, 0x80c, 0x14);
+                    move (0xe0, 0x820, 7);
+                }
+                else
+                {
+                    // versions 8–16: 128 harmonics
+                    move (0, 0, 0xc);
+                    move (0xc, 0xc, 0x200);
+                    move (0x20c, 0x40c, 0x200);
+                    move (0x40c, 0x80c, 0x1c);
+                }
+            }
+        }
         else if (u < 9)
         {
-            U.f = r.raw (0x30);
+            // before version 9 the filter record is 0x29 bytes (no filter type: Chocolate, 0)
+            U.f = r.raw (v < 9 ? 0x29 : 0x30);
+            U.f.resize (0x30, 0);
             if (! readEnv (r, U.shape))
                 return false;
-            U.fbits = r.u8();
+            if (v < 0x11)
+                normaliseLength (U.shape);
+            U.fbits = v < 12 ? 0 : r.u8();
         }
         U.art.resize ((std::size_t) kArts[u]);
         for (auto& a : U.art)
+        {
             if (! readArt (r, a))
                 return false;
+            if (v < 0x11)
+                for (auto& m : a.maps)
+                    normaliseLength (m);
+        }
     }
-    if (v > 0x17)
-        r.u8();
+    S.b500 = v > 0x17 ? r.u8() : 1;
     S.b5f18 = v > 0x18 ? r.u8() : 0;
     return r.ok;
+}
+
+// The state in today's layout (version 25, the one FL 2026 writes), stored zlib blocks
+std::vector<std::uint8_t> writeState (const StateRaw& S)
+{
+    std::vector<std::uint8_t> b;
+    const auto put = [&b] (const void* p, std::size_t n) { b.insert (b.end(), (const std::uint8_t*) p, (const std::uint8_t*) p + n); };
+    const auto i32 = [&put] (std::int32_t x) { put (&x, 4); };
+    const auto f32 = [&put] (float x) { put (&x, 4); };
+    const auto f64 = [&put] (double x) { put (&x, 8); };
+    const auto u8 = [&b] (int x) { b.push_back ((std::uint8_t) x); };
+    const auto bytes = [&b] (const std::vector<std::uint8_t>& v, std::size_t n) {
+        for (std::size_t k = 0; k < n; ++k)
+            b.push_back (k < v.size() ? v[k] : 0);
+    };
+    const auto env = [&] (const EnvRaw& e) {
+        i32 (e.kind);
+        i32 (3);
+        i32 ((std::int32_t) e.pts.size());
+        for (const auto& p : e.pts)
+        {
+            f64 (p.dt);
+            f64 (p.y);
+            f32 (p.t);
+            put (p.fl, 4);
+        }
+        i32 (e.flags);
+        i32 (e.on);
+        i32 (e.decay);
+        i32 (e.loop);
+        i32 (e.sus);
+    };
+    bytes (S.main, 962);
+    i32 (S.p4f0);
+    u8 (S.b4f4);
+    u8 (S.b4f5);
+    u8 (S.b4f6);
+    bytes (S.b4f7, 9);
+    for (const auto& d : S.delay)
+        bytes (d, 23);
+    bytes (S.rev, 38);
+    i32 (S.eqmode);
+    for (int k = 0; k < 3; ++k)
+        for (int j = 0; j < 4; ++j)
+            i32 (k < (int) S.eq.size() ? S.eq[(std::size_t) k][(std::size_t) j] : 0);
+    if (S.text.size() < 255)
+        u8 ((int) S.text.size());
+    else
+        u8 (255), i32 ((std::int32_t) S.text.size());
+    for (const auto c : S.text)
+        u8 (c & 0xff), u8 (c >> 8);
+    for (int u = 0; u < 10; ++u)
+    {
+        const auto& U = S.units[(std::size_t) u];
+        for (const auto p : U.p)
+            i32 (p);
+        if (u < 6)
+            bytes (U.op, 0x828);
+        else if (u < 9)
+        {
+            bytes (U.f, 0x30);
+            env (U.shape);
+            u8 (U.fbits);
+        }
+        for (const auto& a : U.art)
+        {
+            i32 (3);
+            i32 (a.fl);
+            f32 (a.envdepth);
+            f32 (a.lfodepth);
+            env (a.env);
+            for (const auto k : a.knobs)
+                i32 (k);
+            env (a.lfo);
+            for (const auto k : a.lfoP)
+                i32 (k);
+            i32 (a.lfo5);
+            for (const auto& m : a.maps)
+                env (m);
+        }
+    }
+    u8 (S.b500);
+    u8 (S.b5f18);
+    std::vector<std::uint8_t> out { 0x03, 0x00, 0x19, 0x00 };
+    const auto z = zlibStored (b);
+    out.insert (out.end(), z.begin(), z.end());
+    return out;
 }
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -4815,6 +5158,14 @@ bool stateUsable (const std::vector<std::uint8_t>& state)
     return parseState (state, S);
 }
 
+std::optional<std::vector<std::uint8_t>> upgradeState (const std::vector<std::uint8_t>& state)
+{
+    StateRaw S;
+    if (! parseState (state, S) || S.fileVersion >= 0x11)
+        return std::nullopt;
+    return writeState (S);
+}
+
 // ------------------------------------------------------------------------------------------------------------------
 // the main settings page (REA_rodada74 §3): controls of Sytrus's "Main settings" tab (names and ranges from the
 // plugin's form), each an int of the main block (index = offset / 4) or, for PORTA, a byte of the flag block
@@ -4888,6 +5239,11 @@ std::optional<std::vector<std::uint8_t>> settingsBody (const std::vector<std::ui
     StateRaw S;
     if (! parseState (state, S))
         return std::nullopt;
+    if (S.fileVersion < 0x11) // an old layout: its values in today's
+    {
+        const auto current = writeState (S);
+        return inflateZlib (current.data() + 4, current.size() - 4);
+    }
     auto body = inflateZlib (state.data() + 4, state.size() - 4);
     if (! body || body->size() < 962 + 4 + 3 + 2)
         return std::nullopt;
@@ -4926,6 +5282,8 @@ bool setSetting (std::vector<std::uint8_t>& state, int setting, int value)
     const auto& t = allSettings();
     if (setting < 0 || setting >= (int) t.size())
         return false;
+    if (auto current = upgradeState (state)) // an edited old state is stored in today's layout
+        state = std::move (*current);
     auto body = settingsBody (state);
     if (! body)
         return false;
