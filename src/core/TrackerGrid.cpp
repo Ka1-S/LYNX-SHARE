@@ -773,7 +773,7 @@ int typeNote (Pattern& pattern, const Layout& layout, const Cursor& at, int key,
     n.key = key;
     n.velocity = std::clamp (velocity, 0.0f, 1.0f);
     int index = -1;
-    insertSorted (pattern.notes, n, &index);
+    insertSorted (pattern.notes.edit(), n, &index);
     return index;
 }
 
@@ -802,7 +802,7 @@ bool typeOff (Pattern& pattern, const Layout& layout, const Cursor& at)
         }
     }
     changed = changed || ! erase.empty();
-    eraseIndices (pattern.notes, erase);
+    eraseIndices (pattern.notes.edit(), erase);
     return changed;
 }
 
@@ -837,7 +837,7 @@ bool clearCell (Pattern& pattern, const Layout& layout, const Cursor& at)
     {
         case Field::note:
         {
-            eraseIndices (pattern.notes, { cell.placed->note });
+            eraseIndices (pattern.notes.edit(), { cell.placed->note });
             return true;
         }
         case Field::vol:
@@ -1073,7 +1073,7 @@ bool deleteRow (Pattern& pattern, const Layout& layout, int track, std::int64_t 
     }
     changed = shiftVolumeEvents (pattern, layout, track, to, from, -rt) || changed;
     changed = changed || ! erase.empty();
-    eraseIndices (pattern.notes, erase);
+    eraseIndices (pattern.notes.edit(), erase);
     if (changed)
         pattern.sortNotes();
     return changed;
@@ -1138,7 +1138,7 @@ Clipboard copy (const Pattern& pattern, const Layout& layout, const Selection& s
 bool erase (Pattern& pattern, const Layout& layout, const Selection& s)
 {
     const auto notes = selectedNotes (layout, s);
-    eraseIndices (pattern.notes, notes);
+    eraseIndices (pattern.notes.edit(), notes);
     return ! notes.empty();
 }
 
@@ -1160,7 +1160,7 @@ std::vector<int> paste (Pattern& pattern, const Layout& layout, const Cursor& at
             if (inTrack (layout, t, n.channel) && n.start >= origin && n.start < endTick)
                 erase.push_back (i);
         }
-    eraseIndices (pattern.notes, erase);
+    eraseIndices (pattern.notes.edit(), erase);
     std::vector<Note> added;
     for (const auto& c : clip.notes)
     {
@@ -1178,7 +1178,7 @@ std::vector<int> paste (Pattern& pattern, const Layout& layout, const Cursor& at
         added.push_back (n);
     }
     for (const auto& n : added)
-        insertSorted (pattern.notes, n);
+        insertSorted (pattern.notes.edit(), n);
     // their indices after every insert
     for (int i = 0; i < (int) pattern.notes.size(); ++i)
         for (const auto& n : added)

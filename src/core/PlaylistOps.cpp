@@ -325,7 +325,7 @@ bool merge (Song& song, int source, MergeMode mode, std::int64_t at)
                 m.tick += length;
     }
     else if (mode == MergeMode::replace)
-        clearRange (song.playlist, at, at + length);
+        clearRange (song.playlist.edit(), at, at + length);
 
     for (auto c : incoming)
     {

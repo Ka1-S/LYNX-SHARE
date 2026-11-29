@@ -163,7 +163,7 @@ inline ConvertReport convertProject (Song& song)
     {
         std::vector<char> elsewhere (song.patterns.size(), 0);
         song.forEachClipList ([&song, &elsewhere] (const std::vector<Clip>& list) {
-            if (&list != &song.playlist)
+            if (&list != &song.playlist.vec())
                 for (const auto& c : list)
                     if (c.kind == ClipKind::pattern && c.pattern >= 0 && c.pattern < (int) elsewhere.size())
                         elsewhere[(std::size_t) c.pattern] = 1;

@@ -412,7 +412,7 @@ struct TrackerComponent::Impl
         builtChannels = std::move (channels);
         builtSettings = s.tracker;
         builtLength = length;
-        builtNotes = pattern != nullptr ? pattern->notes : std::vector<Note> {};
+        builtNotes = pattern != nullptr ? pattern->notes.vec() : std::vector<Note> {};
         shown.pan = s.tracker.showPan;
         shown.dly = s.tracker.showDelay;
         shown.fx = s.tracker.showFx;
@@ -1671,7 +1671,7 @@ void TrackerComponent::paint (juce::Graphics& g)
     }
 
     const auto pattern = i.patternIndex();
-    const auto* notes = pattern >= 0 ? &s.patterns[(std::size_t) pattern].notes : nullptr;
+    const auto* notes = pattern >= 0 ? &s.patterns[(std::size_t) pattern].notes.vec() : nullptr;
     const auto mono = monoFont (type::small + 1.0f);
     i.monoNow = mono;
     i.followNoteNames();

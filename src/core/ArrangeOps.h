@@ -237,7 +237,7 @@ inline void pasteTime (Song& song, std::int64_t at, const TimeClip& time)
 {
     if (time.empty() || at < 0)
         return;
-    noteedit::sliceInsertTime (song.playlist, song.markers(), at, time.length);
+    noteedit::sliceInsertTime (song.playlist.edit(), song.markers(), at, time.length);
     insertLaneTime (song, at, time.length);
     sections::insertTime (song.sections(), at, time.length); // (round 190ol: the Sections lane follows)
     chordlane::insertTime (song.chords(), at, time.length);   // (round 190pf: the Chord lane too)
@@ -268,7 +268,7 @@ inline void deleteTime (Song& song, std::int64_t from, std::int64_t to)
 {
     if (to <= from)
         return;
-    noteedit::deleteTime (song.playlist, song.markers(), from, to);
+    noteedit::deleteTime (song.playlist.edit(), song.markers(), from, to);
     deleteLaneTime (song, from, to);
     sections::deleteTime (song.sections(), from, to); // (round 190ol: the Sections lane follows)
     chordlane::deleteTime (song.chords(), from, to);  // (round 190pf: the Chord lane too)

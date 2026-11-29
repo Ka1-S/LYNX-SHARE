@@ -241,7 +241,7 @@ void schedulePatternLoop (const Pattern& pattern,
         const auto& note = pattern.notes[noteIndex];
         if ((! linear && note.start >= patternLength) || note.muted)
             continue; // outside the loop / muted note
-        chance::Roll noteRoll { place, &note, &pattern.notes, noteIndex };
+        chance::Roll noteRoll { place, &note, &pattern.notes.vec(), noteIndex };
         noteRoll.fill = fill; // (round 190pm: a note's Condition sees the pattern's pass, emitOccurrences' count)
         roll = chance::rolls (note) ? &noteRoll : nullptr;
 
@@ -834,7 +834,7 @@ void scheduleClip (const Song& song, const Clip& clip, std::size_t clipIndex, do
 
     const auto stopsAt = takeoverZoneEnd != nullptr ? stopsAtFor (song, clipIndex, index, *takeoverZoneEnd) : std::numeric_limits<std::int64_t>::max();
     const auto& pattern = song.patterns[(std::size_t) clip.pattern];
-    const auto& notes = pattern.notes;
+    const auto& notes = pattern.notes.vec();
     // LYNX extra (stretchedClipsLoop(), default on; issue #25): a pattern clip longer than its pattern loops it (FL
     // plays it once, round 168k; the Playlist draws what plays): pass k plays the pattern's notes k·L later, L = the
     // pattern's length. A clip within its pattern, or the option off, is one pass of the notes in [offset, offset + length).

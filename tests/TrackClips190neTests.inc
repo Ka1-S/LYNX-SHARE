@@ -218,7 +218,7 @@ TEST (trackclips190ne_clipboard_carries_track_clips)
     CHECK (carried.patterns.size() == 1 && carried.patterns[0].first == a);
     s.playlist.clear();
     CHECK (trackclips::collect (s) == 1 && s.patterns.size() == 2);
-    auto pasted = clipboard; // Ctrl+V
+    std::vector<Clip> pasted = clipboard; // Ctrl+V
     trackclips::materialize (s, pasted, carried);
     CHECK (s.patterns.size() == 3 && pasted[0].pattern == 2 && pasted[1].pattern == 0);
     CHECK (s.patterns[2].trackClip && s.patterns[2].notes.size() == 1 && s.patterns[2].notes[0].key == 64);

@@ -236,7 +236,7 @@
             for (int i = 0; i < (int) song.playlist.size(); ++i)
                 if (song.playlist[(std::size_t) i].track == 1 && song.playlist[(std::size_t) i].start == 8 * bar)
                     lead3 = i;
-            const auto notes = lead3 >= 0 ? song.patterns[(std::size_t) song.playlist[(std::size_t) lead3].pattern].notes : std::vector<Note> {};
+            const auto notes = lead3 >= 0 ? song.patterns[(std::size_t) song.playlist[(std::size_t) lead3].pattern].notes.vec() : std::vector<Note> {};
             pl.selectClipsForSnapshot ({ lead3 });
             pl.keyForTests (juce::KeyPress ('x', juce::ModifierKeys::commandModifier, 0));
             engine.dispatchPendingMessages();

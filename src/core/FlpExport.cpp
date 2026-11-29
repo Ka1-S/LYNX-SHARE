@@ -1839,7 +1839,7 @@ struct Converter
         {
             const auto current = i == song.currentArrangement;
             const auto& arrangement = song.arrangements[(std::size_t) i];
-            const auto& clips = current ? song.playlist : arrangement.clips;
+            const auto& clips = current ? song.playlist.vec() : arrangement.clips;
             flp::Arrangement a;
             a.index = i;
             a.name = arrangement.name;

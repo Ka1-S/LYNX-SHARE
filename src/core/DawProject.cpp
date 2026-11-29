@@ -700,7 +700,7 @@ struct Imp
     double bpm = 120.0;
     std::string tempoParam, signatureParam;
     std::vector<Clip>* sink = nullptr; // where new clips go (the Playlist, or a clip slot's clip being read)
-    std::vector<Clip>& clipsOut() { return sink != nullptr ? *sink : song.playlist; }
+    std::vector<Clip>& clipsOut() { return sink != nullptr ? *sink : song.playlist.edit(); }
 
     Imp (const DawProjectImportOptions& o, const zip::Reader& z) : options (o), report (o.common.report), zipr (z) {}
 

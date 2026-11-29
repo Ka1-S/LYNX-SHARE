@@ -6205,7 +6205,7 @@ juce::PopupMenu PlaylistComponent::fadeHandleMenu (int index, int side, bool cli
             menuClips.push_back (i);
     menu.addItem (tr ("Create crossfade"), clipops::canCreateCrossfade (song.playlist, menuClips, side, selection), false,
                   [this, index, side, chosen = selection] {
-                      engine.editSong ([index, side, chosen] (Song& s) { clipops::createCrossfades (s.playlist, index, side, chosen); });
+                      engine.editSong ([index, side, chosen] (Song& s) { clipops::createCrossfades (s.playlist.edit(), index, side, chosen); });
                       repaint();
                   });
     if (! clipMenu)
@@ -6279,7 +6279,7 @@ juce::PopupMenu PlaylistComponent::fadeTensionMenu (int index, int side)
             menuClips.push_back (i);
     menu.addItem (tr ("Create crossfade"), clipops::canCreateCrossfade (song.playlist, menuClips, side, selection), false,
                   [this, index, side, chosen = selection] {
-                      engine.editSong ([index, side, chosen] (Song& s) { clipops::createCrossfades (s.playlist, index, side, chosen); });
+                      engine.editSong ([index, side, chosen] (Song& s) { clipops::createCrossfades (s.playlist.edit(), index, side, chosen); });
                       repaint();
                   });
     menu.addItem (tr ("Copy value"), [handle] { copiedFadeTension = handle; hasCopiedFadeTension = true; });
@@ -6409,7 +6409,7 @@ std::vector<int> PlaylistComponent::sortClips (std::vector<int> placed, bool cha
     tracked.insert (tracked.end(), placed.begin(), placed.end());
     std::vector<int> conflicts;
     engine.editSong ([&tracked, &conflicts, selected, changedTrack] (Song& s) {
-        noteedit::sortByStartTracking (s.playlist, tracked);
+        noteedit::sortByStartTracking (s.playlist.edit(), tracked);
         // the placed audio clips on an audio track play through its mixer track (round 146a; issue #15: only those,
         // FL's way — a shared channel waits for the "Make clip unique?" answer)
         const std::vector<int> moved (tracked.begin() + (std::ptrdiff_t) selected, tracked.end());
@@ -8229,7 +8229,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
             std::vector<int> moved;
             engine.editSong ([&] (Song& s) {
                 s.playlist = timeMoveOriginals;
-                moved = noteedit::moveTimeRange (s.playlist, timeMoveFrom, timeMoveTo, delta, timeMoveCopy);
+                moved = noteedit::moveTimeRange (s.playlist.edit(), timeMoveFrom, timeMoveTo, delta, timeMoveCopy);
                 s.loopStart = timeMoveFrom + delta;
                 s.loopEnd = timeMoveTo + delta;
             });
@@ -8572,7 +8572,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
             {
                 engine.editSong ([this, length = juce::jmax (minimum, grabbed.length + delta)] (Song& s) {
                     s.playlist = rippleOriginals;
-                    noteedit::rippleResize (s.playlist, dragClip, length);
+                    noteedit::rippleResize (s.playlist.edit(), dragClip, length);
                 });
                 return;
             }
@@ -9196,7 +9196,7 @@ int PlaylistComponent::splitAtPlayhead()
     if (targets.empty())
         return 0;
     std::vector<int> pieces;
-    engine.editSong ([&targets, &pieces, tick] (Song& s) { pieces = splitat::split (s.playlist, targets, tick); });
+    engine.editSong ([&targets, &pieces, tick] (Song& s) { pieces = splitat::split (s.playlist.edit(), targets, tick); });
     setSelection ({});
     setSelection (pieces);
     sortClips();
@@ -9295,7 +9295,7 @@ void PlaylistComponent::insertTimeSelection()
         return;
 
     setSelection ({});
-    engine.editSong ([from = song.loopStart, to = song.loopEnd] (Song& s) { noteedit::insertTime (s.playlist, s.markers(), from, to - from);
+    engine.editSong ([from = song.loopStart, to = song.loopEnd] (Song& s) { noteedit::insertTime (s.playlist.edit(), s.markers(), from, to - from);
                                                                       sections::insertTime (s.sections(), from, to - from);
                                                                       chordlane::insertTime (s.chords(), from, to - from); }); // (round 190ol, 190pf)
     sortClips();
@@ -9309,7 +9309,7 @@ void PlaylistComponent::deleteTimeSelection()
         return;
 
     setSelection ({});
-    engine.editSong ([from = song.loopStart, to = song.loopEnd] (Song& s) { noteedit::deleteTime (s.playlist, s.markers(), from, to);
+    engine.editSong ([from = song.loopStart, to = song.loopEnd] (Song& s) { noteedit::deleteTime (s.playlist.edit(), s.markers(), from, to);
                                                                       sections::deleteTime (s.sections(), from, to);
                                                                       chordlane::deleteTime (s.chords(), from, to); }); // (round 190ol, 190pf)
     sortClips();
@@ -9701,7 +9701,7 @@ void PlaylistComponent::sliceInsertTimeSelection()
         return;
 
     setSelection ({});
-    engine.editSong ([from = song.loopStart, to = song.loopEnd] (Song& s) { noteedit::sliceInsertTime (s.playlist, s.markers(), from, to - from);
+    engine.editSong ([from = song.loopStart, to = song.loopEnd] (Song& s) { noteedit::sliceInsertTime (s.playlist.edit(), s.markers(), from, to - from);
                                                                       sections::insertTime (s.sections(), from, to - from);
                                                                       chordlane::insertTime (s.chords(), from, to - from); }); // (round 190ol, 190pf)
     sortClips();
@@ -9716,7 +9716,7 @@ void PlaylistComponent::trimTimeSelection()
 
     setSelection ({});
     engine.editSong ([from = song.loopStart, to = song.loopEnd] (Song& s) {
-        noteedit::trimTime (s.playlist, s.markers(), from, to);
+        noteedit::trimTime (s.playlist.edit(), s.markers(), from, to);
         sections::deleteTime (s.sections(), to, std::numeric_limits<std::int64_t>::max() / 4); // (round 190ol)
         sections::deleteTime (s.sections(), 0, from);
         chordlane::deleteTime (s.chords(), to, std::numeric_limits<std::int64_t>::max() / 4); // (round 190pf)
@@ -9769,7 +9769,7 @@ void PlaylistComponent::moveClips (std::vector<int> chosen, std::int64_t delta, 
     // the one move behind Shift+arrows, Alt+arrows and the Shift+Alt+wheel nudge (issue #147): the clips move together and
     // stop together at the song start and at the first / last track; nothing is recorded when they cannot move
     {
-        auto probe = engine.getSong().playlist;
+        std::vector<Clip> probe = engine.getSong().playlist;
         const auto time = delta != 0 ? clipops::shiftClipsInTime (probe, chosen, delta) : 0;
         const auto rows = tracks != 0 ? clipops::shiftClipsTrack (probe, chosen, tracks) : 0;
         if (chosen.empty() || (time == 0 && rows == 0))
@@ -9780,9 +9780,9 @@ void PlaylistComponent::moveClips (std::vector<int> chosen, std::int64_t delta, 
     auto rows = 0; // (what the move came to: 0 at the first / last track)
     engine.editSong ([&chosen, &edge, &rows, delta, tracks] (Song& s) {
         if (delta != 0)
-            clipops::shiftClipsInTime (s.playlist, chosen, delta);
+            clipops::shiftClipsInTime (s.playlist.edit(), chosen, delta);
         if (tracks != 0)
-            rows = clipops::shiftClipsTrack (s.playlist, chosen, tracks);
+            rows = clipops::shiftClipsTrack (s.playlist.edit(), chosen, tracks);
         for (auto i : chosen)
             if (i >= 0 && i < (int) s.playlist.size())
                 edge = delta < 0 ? std::min (edge, s.playlist[(std::size_t) i].start) : std::max (edge, s.playlist[(std::size_t) i].end());
@@ -13013,7 +13013,7 @@ juce::PopupMenu PlaylistComponent::buildClipMenu (int index, int mouseX)
             setSelection ({});
             engine.editSong ([targets, grid] (Song& s) {
                 for (auto i : targets) // chopping adds clips at the end: indices below stay valid
-                    noteedit::chopClip (s.playlist, i, grid);
+                    noteedit::chopClip (s.playlist.edit(), i, grid);
             });
             sortClips();
         };
@@ -13248,7 +13248,7 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
                 setSelection ({});
                 engine.editSong ([targets, grid] (Song& s) {
                     for (auto i : targets) // chopping adds clips at the end: indices below stay valid
-                        noteedit::chopClip (s.playlist, i, grid);
+                        noteedit::chopClip (s.playlist.edit(), i, grid);
                 });
                 sortClips();
             };
@@ -13343,7 +13343,7 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
             menu.addSubMenu (label (e), fadeHandleMenu (index, t == "Fade in curve" ? 0 : 1, true));
         else if (t == "Crossfade selected") // (round 189o: the same Create crossfade as the fade handle menu)
             menu.addItem (label (e), [this, index, chosen = selection] {
-                engine.editSong ([index, chosen] (Song& s) { clipops::createCrossfades (s.playlist, index, 0, chosen); });
+                engine.editSong ([index, chosen] (Song& s) { clipops::createCrossfades (s.playlist.edit(), index, 0, chosen); });
                 repaint();
             });
     }
@@ -13813,7 +13813,7 @@ int PlaylistComponent::splitClipsAtSilence (const std::vector<int>& targets, con
     setSelection ({});
     engine.editSong ([&] (Song& s) {
         for (const auto& [clip, pieces] : plans) // (pieces are appended: the indices of the other clips stay)
-            for (auto k : stripsilence::splitClip (s.playlist, clip, pieces))
+            for (auto k : stripsilence::splitClip (s.playlist.edit(), clip, pieces))
                 made.push_back (k);
     });
     sortClips();
@@ -14105,7 +14105,7 @@ void PlaylistComponent::rippleDeleteSelection()
 
     auto doomed = selection;
     setSelection ({});
-    engine.editSong ([&doomed] (Song& s) { noteedit::rippleDelete (s.playlist, doomed); });
+    engine.editSong ([&doomed] (Song& s) { noteedit::rippleDelete (s.playlist.edit(), doomed); });
 }
 
 void PlaylistComponent::zoomAroundCentre (double factor)
@@ -15339,7 +15339,7 @@ void PlaylistComponent::quantizeClips (double strength)
         return;
 
     const auto grid = gridTicks();
-    engine.editSong ([&targets, grid, strength] (Song& s) { transportedit::quantizeClipStarts (s.playlist, targets, grid, strength); });
+    engine.editSong ([&targets, grid, strength] (Song& s) { transportedit::quantizeClipStarts (s.playlist.edit(), targets, grid, strength); });
     sortClips();
 }
 
@@ -15399,7 +15399,7 @@ void PlaylistComponent::pasteClips (std::int64_t at)
 {
     // issue #232 (round 190nz): clips copied in another LYNX SHARE window come with what they play (core/CrossPaste.h)
     const auto incoming = windowclip::incoming (crossclipboard::Kind::clips);
-    const auto& source = incoming ? incoming->fragment.playlist : clipboard;
+    const auto& source = incoming ? incoming->fragment.playlist.vec() : clipboard;
     if (source.empty())
         return;
 
@@ -15472,7 +15472,7 @@ void PlaylistComponent::duplicateSelection (bool linked)
 
         std::vector<int> added;
         engine.editSong ([&] (Song& s) {
-            added = noteedit::repeatTime (s.playlist, from, to, sources);
+            added = noteedit::repeatTime (s.playlist.edit(), from, to, sources);
             if (! linked) // (round 190ne: copies of track clips are unique unless asked for linked ones)
                 trackclips::makeCopiesUnique (s, added);
             s.loopStart = to;
@@ -16839,7 +16839,7 @@ bool PlaylistComponent::nudgeWithWheel (juce::Point<int> p, float deltaY)
     const auto now = juce::Time::getMillisecondCounter();
     const auto newBurst = now - lastWheelEdit > 700;
     lastWheelEdit = now;
-    engine.editSong ([targets, delta] (Song& s) { clipops::shiftClipContent (s.playlist, targets, delta); }, newBurst);
+    engine.editSong ([targets, delta] (Song& s) { clipops::shiftClipContent (s.playlist.edit(), targets, delta); }, newBurst);
     return true;
 }
 

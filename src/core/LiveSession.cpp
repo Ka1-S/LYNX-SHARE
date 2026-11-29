@@ -136,7 +136,7 @@ U canon (const Song& in)
     if (s.arrangements.empty())
         s.arrangements.push_back ({ "Arrangement 1", {}, 0, 0, {} });
     const auto current = std::clamp (s.currentArrangement, 0, (int) s.arrangements.size() - 1);
-    s.arrangements[(std::size_t) current].clips = std::move (s.playlist);
+    s.arrangements[(std::size_t) current].clips = std::move (s.playlist.edit());
     s.playlist.clear();
     s.arrangements[(std::size_t) current].blocks = std::move (s.blocks); // Pattern Blocks (round 170f) likewise
     s.blocks.clear();

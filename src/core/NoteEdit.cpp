@@ -19,7 +19,7 @@ bool valid (const Pattern& p, int i)
 
 void sortTracking (Pattern& pattern, std::vector<int>& tracked)
 {
-    sortByStartTracking (pattern.notes, tracked);
+    sortByStartTracking (pattern.notes.edit(), tracked);
 }
 
 void remove (Pattern& pattern, std::vector<int> indices)

@@ -1212,7 +1212,7 @@ void Song::selectArrangement (int index)
         return;
 
     auto& from = arrangements[(std::size_t) currentArrangement];
-    from.clips = std::move (playlist);
+    from.clips = std::move (playlist.edit());
     from.blocks = std::move (blocks);
     from.loopStart = loopStart;
     from.loopEnd = loopEnd;

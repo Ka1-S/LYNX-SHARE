@@ -948,7 +948,7 @@ struct MidiToolsPanel::Body final : public juce::Component
             const auto& song = panel.engine.getSong();
             if (t.pattern < 0 || t.pattern >= (int) song.patterns.size())
                 return 1;
-            const auto& pattern = panel.session.valid && panel.session.pattern == t.pattern ? panel.session.base : song.patterns[(std::size_t) t.pattern].notes;
+            const auto& pattern = panel.session.valid && panel.session.pattern == t.pattern ? panel.session.base : song.patterns[(std::size_t) t.pattern].notes.vec();
             miditools::Notes chosen;
             for (auto i : panel.session.valid ? panel.session.indices : t.indices)
                 if (i >= 0 && i < (int) pattern.size())
