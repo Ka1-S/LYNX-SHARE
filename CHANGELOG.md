@@ -9,6 +9,8 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 
 **From contributors**
 - The settings (gear) button in the header of channel and plugin windows has a new, cleaner icon. PR #326 by @FKHR26.
+- "Pattern clips always open the Piano roll" (Settings › LYNX extras, off by default): a double click on a pattern clip
+  opens the Piano roll even when the pattern has no notes. PR #344 by @FKHR26.
 
 **Added**
 - **FL Studio's native plugins without FL Studio installed.** Transistor Bass, MiniSynth, Sawer, BassDrum, GMS, Morphine,
@@ -23,10 +25,32 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - **Settings › Files › FL Studio folder** (#291): Browse, Detect and Clear for an FL Studio installation that LYNX SHARE
   does not find itself, for example a Windows drive mounted on Linux. The page says what it found, or whether the saved
   folder is not there now or holds no FL Studio installation. LYNX SHARE only reads there.
+- **The Playlist view group** (LYNX extras, each with its own switch in Settings › LYNX extras):
+  - **Pin tracks to the top** (#293): "Pin to top" in the track menu keeps a track in a band under the ruler while the
+    others scroll. The pins are saved with the project.
+  - **Master and return rows** (#294, off by default): the Master and the return tracks at the bottom of the Playlist,
+    with their level, mute / solo and a wide meter.
+  - **Wide track meters** (#295, off by default), with the peak value and dB marks.
+  - **Peak numbers on the toolbar's output meter** (#294, on by default); a click on them resets them.
+  - **A second time readout** (#343, off by default) beside the main one, in the other unit or one you choose.
+  - **Number keys jump to time markers** (#312, off by default; FL's keys otherwise).
+  - **A double click on the empty workspace shows the Playlist** (#305, on by default).
+- The Playlist also takes FL Studio's plain 1-5 zoom keys, and 7 / 8 / 9 with FL's modifiers, including the incremental
+  pitch with Ctrl.
+- **Always collect and save** (Settings › LYNX extras) now makes a project folder on a new project's first save, named
+  after the project, with the samples in its Samples / Imported folder (#251).
 
 **Changed**
 - New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
   licence texts ship in every package's `licenses/` folder and they are in THIRD_PARTY.md and the SBOM.
+- **Ctrl+S no longer freezes the window while the project is written.** Save, Save as and Save new version write on
+  a background thread; a quit, New or Open waits for a save still being written. Live's demo Patience: 0.6-1.4 s of a
+  frozen window before, a few milliseconds now.
+- **Undo uses far less memory on big projects**: the history steps share what an edit left alone. Live's demo Patience
+  used about 7 MB a step, now 0.8 MB.
+- A project opened from a launcher that passes desktop field codes (`%F`, `%U`, as Gear Lever does) no longer shows
+  "Could not open: file not found"; every "Could not open" box now shows the full path of the file (#346).
+- The Playlist's Paint tool spaces its copies by the clip's length rounded up to the snap, as in FL Studio (#348).
 
 **Fixed**
 - Linux: dragging files from a Qt file manager onto the Playlist now shows the clip outline while dragging. LYNX asked for
@@ -43,6 +67,8 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   they never reach the mixer or the master, also on a mixer track without effects.
 - macOS on Apple Silicon and Linux on arm64: Fruity Granulizer renders exactly as it does on Windows (it was slightly
   off there), and Gross Beat and Fruity Love Philter follow FL's rounding there too.
+- Linux: during a drag from a Wayland file manager (through Xwayland, as on COSMIC), the drop outline follows the pointer
+  again instead of getting stuck (#347).
 
 ## 0.1.32 alpha
 
