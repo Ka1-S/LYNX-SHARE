@@ -3862,7 +3862,8 @@ void PinnedBar::layoutChips()
     int x = lead, x2 = 0;
     for (int i = 0; i < names.size(); ++i)
     {
-        const auto w = chipWidth (names[i]);
+        // (a chip is never wider than the panel: a long name is squeezed or cut, so a panel never shows only a » chip)
+        const auto w = juce::jmin (chipWidth (names[i]), juce::jmax (36, getWidth() - lead - (names.size() > 1 ? 30 : 0)));
         if (rows == 1)
         {
             chips.push_back ({ x, (getHeight() - h) / 2, w, h });
