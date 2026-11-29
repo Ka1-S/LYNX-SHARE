@@ -3,6 +3,7 @@
 
 #include "platform/Paths.h"
 #include "ui/I18n.h"
+#include "ui/Icons.h" // (round 190ss: the pin)
 #include "ui/Theme.h"
 
 namespace lynx
@@ -98,6 +99,18 @@ void addMenuItems (std::vector<PaletteItem>& out, const juce::PopupMenu& menu, c
         };
         out.push_back (std::move (p));
     }
+}
+
+std::function<void (juce::PopupMenu&, const actionsearch::Entry&)>& ActionSearchOverlay::rowMenuHook()
+{
+    static std::function<void (juce::PopupMenu&, const actionsearch::Entry&)> hook;
+    return hook;
+}
+
+std::function<bool (const std::string&)>& ActionSearchOverlay::pinnedHook()
+{
+    static std::function<bool (const std::string&)> hook;
+    return hook;
 }
 
 std::vector<std::string>& ActionSearchOverlay::recentIds()
@@ -273,9 +286,39 @@ private:
         g.setColour (e.keys.empty() ? theme::colour::textDisabled : theme::colour::textPrimary);
         g.drawText (e.keys.empty() ? juce::String::fromUTF8 ("\xe2\x80\x94") : juce::String::fromUTF8 (e.keys.c_str()), width - keysWidth, 0, keysWidth - 8, height,
                     juce::Justification::centredRight, true);
+        // round 190ss (#352): a pinned action shows the pin left of its place
+        if (auto& pinned = ActionSearchOverlay::pinnedHook(); pinned != nullptr && pinned (e.id))
+            icons::draw (g, Icon::pin, juce::Rectangle<float> ((float) (width - keysWidth - whereWidth - 26), (float) height * 0.5f - 8.0f, 16.0f, 16.0f),
+                         theme::colour::accent);
     }
 
     void listBoxItemDoubleClicked (int, const juce::MouseEvent&) override { owner.runSelected(); }
+
+    // round 190ss (#352): a right-click on a row: Run, then the hooks' items (Pin to toolbar)
+    void listBoxItemClicked (int row, const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            owner.showRowMenu (row);
+    }
+
+public:
+    juce::PopupMenu rowMenu (int row)
+    {
+        juce::PopupMenu menu;
+        if (! juce::isPositiveAndBelow (row, (int) shown.size()))
+            return menu;
+        list.selectRow (row);
+        const auto& e = entries[(std::size_t) shown[(std::size_t) row]];
+        menu.addItem (tr ("Run"), e.enabled, false, [safe = juce::Component::SafePointer<ActionSearchOverlay> (&owner)] {
+            if (safe != nullptr)
+                safe->runSelected();
+        });
+        if (auto& hook = ActionSearchOverlay::rowMenuHook(); hook != nullptr)
+            hook (menu, e);
+        return menu;
+    }
+
+private:
 
     ActionSearchOverlay& owner;
     std::vector<PaletteItem> items;
@@ -287,6 +330,17 @@ private:
 
     friend class ActionSearchOverlay;
 };
+
+juce::PopupMenu ActionSearchOverlay::rowMenuForSnapshot (int row) { return panel->rowMenu (row); }
+
+void ActionSearchOverlay::showRowMenu (int row)
+{
+    panel->rowMenu (row).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(),
+                                        [safe = juce::Component::SafePointer<ActionSearchOverlay> (this)] (int) {
+                                            if (safe != nullptr)
+                                                safe->panel->list.repaint(); // (a pin added or removed)
+                                        });
+}
 
 ActionSearchOverlay::ActionSearchOverlay (std::vector<PaletteItem> items)
     : panel (std::make_unique<Panel> (*this, std::move (items)))

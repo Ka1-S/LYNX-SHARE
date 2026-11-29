@@ -3135,8 +3135,19 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                     g.drawRect (strip, 2);
                 }
 
-                const auto led = trackLed (t).toFloat();
+                // (round 190ss, #300: a linked header with M hidden keeps M's place as the row's anchor)
+                const auto linkedRow = ! simpleHeaders && simpleInsert (t) > 0;
+                const auto led = (linkedRow && trackLed (t).isEmpty() ? linkedAnchor (t) : trackLed (t)).toFloat();
                 auto textRight = led.getX() - 2.0f;
+                if (linkedRow)
+                {
+                    auto left = (float) linkedFirstRowLeft (t);
+                    if (trackheader::current().volumeKnob)
+                        for (const auto& r : { trackVolume (t), trackPan (t) })
+                            if (! r.isEmpty())
+                                left = juce::jmin (left, (float) r.getX());
+                    textRight = juce::jmin (textRight, left - 2.0f);
+                }
                 if (simpleHeaders)
                     paintSimpleHeaderControls (g, t, plateArea, hovered);
                 else if (simpleInsert (t) > 0)
@@ -3159,11 +3170,14 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                         g.setFont (font (type::caption, true));
                         g.drawText (text, r, juce::Justification::centred, false);
                     };
-                    button (led, "M", m != nullptr ? (m->muted || (! simpleHeaders && muted)) : muted, colour::warning, hovered && hover.led);
+                    if (! trackLed (t).isEmpty())
+                        button (led, "M", m != nullptr ? (m->muted || (! simpleHeaders && muted)) : muted, colour::warning, hovered && hover.led);
+                    if (! simpleHeaders)
+                        paintIo (g, t, hovered); // round 190ss (#300)
                     if (const auto solo = trackSolo (t).toFloat(); ! solo.isEmpty() && m != nullptr)
                     {
                         button (solo, "S", m->solo, colour::info, hovered && hover.solo);
-                        textRight = solo.getX() - 2.0f;
+                        textRight = juce::jmin (textRight, solo.getX() - 2.0f);
                     }
                     if (auto menuArea = simpleAutoMenu (t).toFloat(); ! menuArea.isEmpty() && m != nullptr)
                     {
@@ -3184,17 +3198,41 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                             g.fillEllipse (juce::Rectangle<float> (5.0f, 5.0f).withCentre ({ menuArea.getX() - 5.0f, menuArea.getCentreY() }));
                         }
                     }
-                    else if (const auto bar = trackVolume (t).toFloat(); ! bar.isEmpty() && m != nullptr)
+                    else if (const auto bar = trackVolume (t).toFloat(); (! bar.isEmpty() || ! trackPan (t).isEmpty()) && m != nullptr)
                     {
+                        // round 190ss (#300): on a linked header the volume can be a knob (core/TrackHeaderLayout.h) or hidden,
+                        // the pan has its own place
+                        const auto volumeKnob = ! simpleHeaders && trackheader::current().volumeKnob;
+                        const auto litVolume = (hovered && hover.volume) || ((levelDrag == 1 || levelDrag == 3) && levelInsert == insert);
+                        if (bar.isEmpty())
+                            ;
+                        else if (volumeKnob)
+                        {
+                            // the volume knob: its arc from the left end (as the fader fills from the left), 0 dB marked
+                            const auto r = bar.getWidth() * 0.5f - 1.0f;
+                            g.setColour (colour::bg4);
+                            g.fillEllipse (bar.reduced (1.0f));
+                            const auto from = -2.356f, to = from + 4.712f * m->volume;
+                            juce::Path arc;
+                            arc.addCentredArc (bar.getCentreX(), bar.getCentreY(), r, r, 0.0f, from, to, true);
+                            g.setColour (litVolume ? colour::accentHover : colour::accent);
+                            g.strokePath (arc, juce::PathStrokeType (2.0f));
+                            g.setColour (colour::textPrimary);
+                            g.drawLine (bar.getCentreX(), bar.getCentreY(), bar.getCentreX() + (r - 1.0f) * std::sin (to), bar.getCentreY() - (r - 1.0f) * std::cos (to), 1.4f);
+                        }
+                        else
+                        {
                         // volume: a bar filled up to the fader position, a tick at 0 dB
                         g.setColour (colour::bg0);
                         g.fillRoundedRectangle (bar.withSizeKeepingCentre (bar.getWidth(), 6.0f), 3.0f);
-                        g.setColour ((hovered && hover.volume) || (levelDrag == 1 && levelInsert == insert) ? colour::accentHover : colour::accent);
+                        g.setColour (litVolume ? colour::accentHover : colour::accent);
                         g.fillRoundedRectangle (bar.withSizeKeepingCentre (bar.getWidth(), 6.0f).withWidth (juce::jmax (6.0f, bar.getWidth() * m->volume)), 3.0f);
                         g.setColour (colour::textSecondary.withAlpha (0.6f));
                         g.fillRect (bar.getX() + bar.getWidth() * unityFader - 0.5f, bar.getY(), 1.0f, bar.getHeight());
+                        }
                         // pan: a small knob, its arc from the top
-                        const auto pan = trackPan (t).toFloat();
+                        if (const auto pan = trackPan (t).toFloat(); ! pan.isEmpty())
+                        {
                         const auto knob = pan.getWidth() * 0.5f - 1.0f; // (7 px on the Simple headers, 6 on the linked ones)
                         g.setColour (colour::bg4);
                         g.fillEllipse (pan.reduced (1.0f));
@@ -3206,6 +3244,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                         g.setColour (colour::textPrimary);
                         g.drawLine (pan.getCentreX(), pan.getCentreY(), pan.getCentreX() + (knob - 1.0f) * std::sin (angle),
                                     pan.getCentreY() - (knob - 1.0f) * std::cos (angle), 1.4f);
+                        }
                         // "+FX", with the insert's effect count
                         if (const auto fx = trackFx (t).toFloat(); ! fx.isEmpty())
                         {
@@ -6911,9 +6950,15 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
                 });
                 return;
             }
+            if (const auto io = trackIo (track); io.contains (p) && ! trackPan (track).expanded (2).contains (p)) // round 190ss (#300)
+            {
+                if (onShowInsertRouting)
+                    onShowInsertRouting (insert);
+                return;
+            }
             if (trackVolume (track).expanded (0, 4).contains (p) || trackPan (track).expanded (2).contains (p))
             {
-                levelDrag = trackPan (track).expanded (2).contains (p) ? 2 : 1;
+                levelDrag = trackPan (track).expanded (2).contains (p) ? 2 : ! simpleHeaders && trackheader::current().volumeKnob ? 3 : 1;
                 levelInsert = insert;
                 levelWidth = trackVolume (track).getWidth();
                 const auto& m = engine.getSong().mixer[(std::size_t) insert];
@@ -7912,7 +7957,12 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
         // a Simple header's volume (along the bar) or pan (up / down, as a knob); Shift: fine
         const auto fine = e.mods.isShiftDown() ? 0.2f : 1.0f;
         const auto insert = levelInsert;
-        if (levelDrag == 1)
+        if (levelDrag == 3) // round 190ss (#300): the volume as a knob, up / down
+        {
+            const auto v = juce::jlimit (0.0f, 1.0f, levelStart - fine * (float) e.getDistanceFromDragStartY() / 120.0f);
+            engine.editLevels ([insert, v] (Song& s) { s.mixer[(std::size_t) insert].volume = v; });
+        }
+        else if (levelDrag == 1)
         {
             const auto v = juce::jlimit (0.0f, 1.0f, levelStart + fine * (float) e.getDistanceFromDragStartX() / (float) juce::jmax (40, levelWidth));
             engine.editLevels ([insert, v] (Song& s) { s.mixer[(std::size_t) insert].volume = v; });
@@ -10217,8 +10267,7 @@ juce::Rectangle<int> PlaylistComponent::trackLed (int track) const
         return { headerWidth - 10 - rightColumn() - 2 * z.button - z.gap, trackToY (track) + juce::jmin (z.top, juce::jmax (0, h / 2 - height / 2)), z.button, height };
     }
     if (simpleInsert (track) > 0) // a linked header's M button (round 190gz): the first row, or centred on a short row
-        return { headerWidth - 22 - rightColumn() - insertsColumn(), trackToY (track) + (h >= linkedTwoRows ? 4 : juce::jmax (1, (h - 14) / 2)), 18,
-                 juce::jmin (14, h - 2) };
+        return trackheader::current().isShown (trackheader::Element::mute) ? linkedAnchor (track) : juce::Rectangle<int>(); // (round 190ss, #300)
     if (liveHeaders()) // round 190jn: Live's activator, 46 x 13 with its frame, 2 px under the row's top (an expanded lane: at its top)
         return { headerWidth - rightColumn() - 4 - 46, trackToY (track) + juce::jmin (2, juce::jmax (0, (h - 2 - 13) / 2)), 46, juce::jmin (13, h - 2) };
     if (flHeaders() && h >= flTallHeader) // FL's tall track (round 190ig, FM-23): the LED at the bottom right
@@ -10343,13 +10392,113 @@ juce::Rectangle<int> PlaylistComponent::trackSolo (int track) const
         return {};
     if (simpleHeaders) // (round 190jc: right of M)
         return trackLed (track).translated (simpleSizes().button + simpleSizes().gap, 0);
-    return trackLed (track).translated (-20, 0);
+    // round 190ss (#300): the linked header's elements can be hidden; S takes M's place when M is hidden
+    if (! trackheader::current().isShown (trackheader::Element::solo))
+        return {};
+    return linkedAnchor (track).translated (trackheader::current().isShown (trackheader::Element::mute) ? -20 : 0, 0);
+}
+
+// Round 190ss (#300): where a linked header's M sits (the first row's right end, or centred on a short row); S, the record
+// arm and the knobs line up left of it
+juce::Rectangle<int> PlaylistComponent::linkedAnchor (int track) const
+{
+    const auto h = heightOf (track);
+    return { headerWidth - 22 - rightColumn() - insertsColumn(), trackToY (track) + (h >= linkedTwoRows ? 4 : juce::jmax (1, (h - 14) / 2)), 18, juce::jmin (14, h - 2) };
+}
+
+// the x of the leftmost button on a linked header's first row (M, S, the arm / input, the audition, the group arrow)
+int PlaylistComponent::linkedFirstRowLeft (int track) const
+{
+    auto left = linkedAnchor (track).getRight() + 2;
+    for (const auto& r : { trackLed (track), trackSolo (track), trackArm (track), trackInput (track), trackArrow (track), trackAudition (track) })
+        if (! r.isEmpty())
+            left = juce::jmin (left, r.getX());
+    return left;
+}
+
+// the second row's room: the fader, the pan knob and the I/O column (core/TrackHeaderLayout.h body)
+trackheader::Body PlaylistComponent::linkedBody (int track) const
+{
+    const auto left = juce::jmax (headerIndent (engine.getSong(), track) + 6, trackhdr::lockStripWidth + 1);
+    // (the LYNX extra "playlist.headerRoom" off: the fader as long as the header, no I/O column, as before 0.1.33)
+    auto layout = trackheader::current();
+    if (! toolbarextras::headerRoom)
+        layout.setShown (trackheader::Element::io, false);
+    return trackheader::body (layout, left, headerWidth - rightColumn() - insertsColumn(), toolbarextras::headerRoom ? trackheader::faderMax : 1 << 20);
+}
+
+juce::Rectangle<int> PlaylistComponent::trackIo (int track) const
+{
+    if (simpleHeaders || simpleInsert (track) <= 0 || noteedit::isFoldedAway (engine.getSong(), track) || heightOf (track) < linkedTwoRows)
+        return {};
+    const auto b = linkedBody (track);
+    if (b.ioWidth <= 0)
+        return {};
+    // under the first row (M, S and the arm sit at its right end), down to the row's bottom
+    const auto y = trackToY (track) + 18;
+    return { b.ioX, y, b.ioWidth, juce::jmax (13, trackToY (track) + heightOf (track) - 3 - y) };
+}
+
+// Round 190ss (#300): the I/O column: the input (an audio track's mixer track), the output, the sends with their levels
+void PlaylistComponent::paintIo (juce::Graphics& g, int track, bool hovered)
+{
+    using namespace theme;
+    const auto box = trackIo (track);
+    if (box.isEmpty())
+        return;
+    const auto& song = engine.getSong();
+    const auto insert = simpleInsert (track);
+    if (insert <= 0 || insert >= (int) song.mixer.size())
+        return;
+    const auto& m = song.mixer[(std::size_t) insert];
+    const auto nameOf = [&song] (int target) {
+        if (target <= 0 || target >= (int) song.mixer.size())
+            return tr ("Master");
+        const auto& name = song.mixer[(std::size_t) target].name;
+        return name.empty() ? tr ("Insert {0}", { juce::String (target) }) : juce::String::fromUTF8 (name.c_str());
+    };
+    g.setColour (colour::bg1.withAlpha (hovered && hover.io ? 0.95f : 0.7f));
+    g.fillRoundedRectangle (box.toFloat(), radius::sm);
+    constexpr int rowH = 13;
+    const auto hasInput = trackmodes::armableInsert (song, track) > 0;
+    const auto rows = trackheader::ioRows (box.getHeight() / rowH, hasInput, (int) m.sends.size());
+    auto r = box.reduced (5, 0);
+    g.setFont (font (type::caption));
+    const auto line = [&] (const juce::String& caption, const juce::String& value) {
+        auto row = r.removeFromTop (rowH);
+        g.setColour (colour::textSecondary);
+        const auto w = juce::roundToInt (textcache::stringWidth (g.getCurrentFont(), caption)) + 4;
+        g.drawText (caption, row.removeFromLeft (w), juce::Justification::centredLeft, false);
+        g.setColour (colour::textPrimary);
+        g.drawText (value, row, juce::Justification::centredLeft, true);
+    };
+    if (rows.input)
+        line (tr ("In:"), m.inputChannel >= 0 ? tr ("Input {0}", { juce::String (m.inputChannel + 1) + (m.inputStereo ? "-" + juce::String (m.inputChannel + 2) : juce::String()) })
+                                              : tr ("none"));
+    line (tr ("Out:"), m.toMaster ? tr ("Master") : tr ("none"));
+    for (int i = 0; i < rows.sends; ++i)
+    {
+        const auto& send = m.sends[(std::size_t) i];
+        const auto db = widemeter::gainToDb (send.level);
+        line (tr ("Send:"), nameOf (send.target) + "  " + (std::isfinite (db) ? juce::String (db, 1) + " dB" : juce::String ("-inf")));
+    }
+    if (rows.more)
+        line ({}, tr ("+{0} more", { juce::String ((int) m.sends.size() - rows.sends) }));
+}
+
+void PlaylistComponent::trackHeaderLayoutChanged()
+{
+    hover = {};
+    updateHeaderWidth();
+    resized();
+    repaint();
 }
 
 juce::Rectangle<int> PlaylistComponent::trackVolume (int track) const
 {
     const auto h = heightOf (track);
-    if (headerInsert (track) < 0 || h < (simpleHeaders ? simpleTwoRows() : linkedTwoRows) || noteedit::isFoldedAway (engine.getSong(), track))
+    const auto knobRow = ! simpleHeaders && trackheader::current().volumeKnob; // (round 190ss: the knob sits on the first row)
+    if (headerInsert (track) < 0 || (! knobRow && h < (simpleHeaders ? simpleTwoRows() : linkedTwoRows)) || noteedit::isFoldedAway (engine.getSong(), track))
         return {};
     if (simpleHeaders)
     {
@@ -10359,15 +10508,38 @@ juce::Rectangle<int> PlaylistComponent::trackVolume (int track) const
         return { 12, trackToY (track) + h - 6 - z.volumeHit, juce::jmax (20, right - 12), z.volumeHit };
     }
     // a linked header (round 190gz): the bar under the first row, the pan knob at its right (Logic / Bitwig's compact row)
-    const auto& song = engine.getSong();
-    const auto left = headerIndent (song, track);
     // (rollup 0.1.28: between 190gw's lock strip, the header's first 10 px, and its selection strip at the right edge)
-    const auto x = juce::jmax (left + 6, trackhdr::lockStripWidth + 1);
-    return { x, trackToY (track) + 20, headerWidth - rightColumn() - insertsColumn() - x - 26, 12 };
+    // round 190ss (#300): the bar stops at 150 px (the room goes to the I/O column), or the volume is a knob on the first row
+    const auto& layout = trackheader::current();
+    if (! layout.isShown (trackheader::Element::volume))
+        return {};
+    if (layout.volumeKnob)
+    {
+        const auto pan = trackPan (track);
+        const auto right = pan.isEmpty() ? linkedFirstRowLeft (track) - 4 : pan.getX() - 4;
+        const auto a = linkedAnchor (track);
+        return { right - trackheader::knob, a.getCentreY() - trackheader::knob / 2, trackheader::knob, trackheader::knob };
+    }
+    const auto b = linkedBody (track);
+    return { b.faderX, trackToY (track) + 20, b.faderWidth, 12 };
 }
 
 juce::Rectangle<int> PlaylistComponent::trackPan (int track) const
 {
+    if (! simpleHeaders && simpleInsert (track) > 0) // round 190ss (#300): the linked header's pan, shown or not on its own
+    {
+        const auto& layout = trackheader::current();
+        if (! layout.isShown (trackheader::Element::pan) || headerInsert (track) < 0 || noteedit::isFoldedAway (engine.getSong(), track))
+            return {};
+        if (layout.volumeKnob) // (with the volume knob: both on the first row, left of the buttons)
+        {
+            const auto a = linkedAnchor (track);
+            return { linkedFirstRowLeft (track) - 4 - trackheader::knob, a.getCentreY() - trackheader::knob / 2, trackheader::knob, trackheader::knob };
+        }
+        if (heightOf (track) < linkedTwoRows)
+            return {};
+        return { linkedBody (track).panX, trackToY (track) + 19, trackheader::knob, trackheader::knob };
+    }
     const auto v = trackVolume (track);
     if (v.isEmpty())
         return {};
@@ -10895,9 +11067,13 @@ juce::Rectangle<int> PlaylistComponent::trackArm (int track) const
 
     if (simpleHeaders && simpletracks::kindOf (engine.getSong(), track) == simpletracks::Kind::drums)
         return {}; // (a drum track is FL's audio track only to keep its insert: nothing to record on it)
+    if (! simpleHeaders && simpleInsert (track) > 0 && ! trackheader::current().isShown (trackheader::Element::arm))
+        return {}; // round 190ss (#300)
     const auto arrow = trackArrow (track);
     const auto solo = trackSolo (track);
-    const auto led = solo.isEmpty() ? trackLed (track) : solo.getX() < trackLed (track).getX() ? solo : trackLed (track); // (leftmost)
+    auto led = solo.isEmpty() ? trackLed (track) : solo.getX() < trackLed (track).getX() || trackLed (track).isEmpty() ? solo : trackLed (track); // (leftmost)
+    if (led.isEmpty() && ! simpleHeaders && simpleInsert (track) > 0) // (round 190ss: M and S hidden, the arm takes their place)
+        led = linkedAnchor (track).translated (20, 0);
     if (simpleHeaders || simpleInsert (track) > 0) // (the Simple and the linked headers: beside the S button)
         return { (arrow.isEmpty() ? led.getX() : arrow.getX()) - 17, led.getY() + (led.getHeight() - 12) / 2, 12, 12 };
     return { (arrow.isEmpty() ? led.getX() : arrow.getX()) - 15, led.getY(), 12, 12 };
@@ -11627,6 +11803,15 @@ juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
             refreshTrackLayout();
             updateScrollBars();
             repaint();
+        });
+    }
+    // round 190ss (#300): a linked header's elements (Customize › Track header), last, after FL's items
+    if (linkedHeaders() && simpleInsert (track) > 0 && onCustomizeHeader)
+    {
+        menu.addSeparator();
+        menu.addItem (tr ("Track header elements..."), [this] {
+            if (onCustomizeHeader)
+                onCustomizeHeader();
         });
     }
     return menu;
@@ -15757,6 +15942,7 @@ PlaylistComponent::Hover PlaylistComponent::hoverAt (juce::Point<int> p) const
             h.solo = trackSolo (h.track).contains (p);
             h.volume = trackVolume (h.track).expanded (0, 4).contains (p);
             h.pan = trackPan (h.track).expanded (2).contains (p);
+            h.io = ! h.pan && ! h.volume && trackIo (h.track).contains (p); // round 190ss (#300)
             h.fx = trackFx (h.track).contains (p);
             h.shared = trackSharedMark (h.track).contains (p); // round 190oo (CS-24)
             h.insertItem = insertsItemAt (h.track, p); // issue #154
@@ -15895,7 +16081,7 @@ void PlaylistComponent::updateCursor (juce::ModifierKeys mods)
         return;
     }
     if (hover.header)
-        cursor = hover.led || hover.arrow || hover.arm || hover.input || hover.audition || hover.solo || hover.volume || hover.pan
+        cursor = hover.led || hover.arrow || hover.arm || hover.input || hover.audition || hover.solo || hover.volume || hover.pan || hover.io
                          || hover.fx ? gesture::Cursor::point : gesture::Cursor::normal;
     else if (gridArea().contains (p))
     {
@@ -15998,6 +16184,17 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
             hint.value = quickpick::slotName (engine, m.effects[(std::size_t) h.insertItem]);
             hint.hasMenu = ! h.insertLed;
         }
+        return hint;
+    }
+
+    // round 190ss (#300): the linked header's I/O column
+    if (h.header && h.io)
+    {
+        const auto insert = simpleInsert (h.track);
+        hint.text = tr ("Track I/O: input, output and sends of its mixer track  [LMB] show it in the Mixer, where they are set");
+        hint.value = insert > 0 && insert < (int) song.mixer.size() && ! song.mixer[(std::size_t) insert].name.empty()
+                         ? juce::String::fromUTF8 (song.mixer[(std::size_t) insert].name.c_str())
+                         : tr ("Insert {0}", { juce::String (insert) });
         return hint;
     }
 

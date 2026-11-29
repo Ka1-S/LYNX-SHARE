@@ -3228,6 +3228,7 @@ bool lynxExtraOn (AudioEngine& engine, const SettingsHooks& hooks, std::string_v
     if (id == "mixer.correlation") return MixerStrips::showCorrelation;
     if (id == "audioEditor.wheelScrolls") return audioEditorWheelScrollsLynx(); // (round 190ld)
     if (id == "toolbar.grouped") return hooks.toolbarGrouped ? hooks.toolbarGrouped() : false; // (round 190qg)
+    if (id == "toolbar.workTime") return hooks.toolbarWorkTime ? hooks.toolbarWorkTime() : false; // (round 190ss)
     if (id == "playlist.automationLanes") return autolanes::shown();
     if (id == "playlist.trackInserts") return PlaylistComponent::showTrackInserts;
     if (id == "playlist.shadeFadedAudio") return PlaylistComponent::shadeFadedAudio; // (round 190oo O-1)
@@ -3299,6 +3300,11 @@ void setLynxExtra (AudioEngine& engine, const SettingsHooks& hooks, std::string_
     {
         if (hooks.setToolbarGrouped)
             hooks.setToolbarGrouped (on);
+    }
+    else if (id == "toolbar.workTime") // round 190ss (#306; the main window saves its layout)
+    {
+        if (hooks.setToolbarWorkTime)
+            hooks.setToolbarWorkTime (on);
     }
     else if (id == "mixer.loudness")
     {

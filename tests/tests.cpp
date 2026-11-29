@@ -18071,6 +18071,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Details190imTests.inc" // round 190im: activity meter reader, deactivated grid clips, Live keys 0 / Ctrl+E
 #include "Toolbar190ivTests.inc" // round 190iv: the toolbar per layout style (Simple capsules, Live control bar)
 #include "Toolbar190qgTests.inc" // round 190qg: nothing hidden silently, FL's single line, the Grouped look
+#include "Custom190ssTests.inc" // round 190ss: toolbar presets, pinned actions, working time, widths by hand, track header elements
 #include "MidiOutHw190jlTests.inc" // round 190jl: MIDI Out channels to hardware MIDI outputs (Discord #help)
 #include "Hosting190jgTests.inc" // round 190jg: sample-accurate automation for hosted plugins (BUILD-LIST 18)
 #include "G1menus190jeTests.inc" // round 190je: contrast floors, one state language, grid intensity, FL menus (design190ia G1, FW-S3)

@@ -5173,7 +5173,7 @@ private:
         showAutomation (true); // (issue #152: an automated knob keeps showing its automation)
 
         if (auto* w = findParentComponentOfClass<juce::DocumentWindow>())
-            w->setName (tr ("Synth settings - {0}", { juce::String::fromUTF8 (c->name.c_str()) }));
+            w->setName (tr ("LYNX Synth settings - {0}", { juce::String::fromUTF8 (c->name.c_str()) })); // (round 190ss, #307: the window names the instrument)
     }
 
     void apply()

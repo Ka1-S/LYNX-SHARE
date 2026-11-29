@@ -25,6 +25,8 @@
 #include "core/PickerSelection.h"
 #include "core/PlaylistOps.h"
 #include "core/PlaylistViewOptions.h"
+#include "core/TrackHeaderLayout.h" // round 190ss (#300)
+#include "core/ViewExtras.h"        // round 190ss (toolbarextras::headerRoom)
 #include "core/StripSilence.h"
 #include "core/TrackClips.h" // round 190ne
 #include "core/SimpleHeaderTarget.h" // round 190oo (CS-24)
@@ -372,6 +374,20 @@ public:
     int numTracksForSnapshot() const { return numTracks(); } // (round 190gw)
     juce::Rectangle<int> trackLedForSnapshot (int track) const { return trackLed (track); } // (round 190jf)
     int headerWidthForSnapshot() const noexcept { return headerWidth; }
+    // round 190ss (--custom190ssshot): a header element's place: 0 M, 1 S, 2 volume, 3 pan, 4 I/O, 5 record arm, 6 inserts column
+    juce::Rectangle<int> headerPartForSnapshot (int track, int part) const
+    {
+        switch (part)
+        {
+            case 0: return trackLed (track);
+            case 1: return trackSolo (track);
+            case 2: return trackVolume (track);
+            case 3: return trackPan (track);
+            case 4: return trackIo (track);
+            case 5: return trackArm (track);
+            default: return trackInserts (track);
+        }
+    }
     // round 190jq (core/PlaylistViewOptions.h): the layout's own header width (without the dragged extra), the rows as
     // drawn (automation clips as lanes), and the switches' state read again (after Settings, the menu or a key)
     int headerBaseWidthForSnapshot() const noexcept { return headerBaseWidth; }
@@ -1103,6 +1119,17 @@ private:
     juce::Rectangle<int> trackSolo (int track) const;
     juce::Rectangle<int> trackVolume (int track) const;
     juce::Rectangle<int> trackPan (int track) const;
+    // round 190ss (#300): the linked header's M place, its first row's leftmost button, its second row (fader, pan, I/O)
+    juce::Rectangle<int> linkedAnchor (int track) const;
+    int linkedFirstRowLeft (int track) const;
+    trackheader::Body linkedBody (int track) const;
+    juce::Rectangle<int> trackIo (int track) const; // the I/O column (empty: none)
+    void paintIo (juce::Graphics& g, int track, bool hovered);
+public:
+    std::function<void (int insert)> onShowInsertRouting; // a click on the I/O column: the insert in the Mixer
+    std::function<void()> onCustomizeHeader;              // the linked header's menu › Track header elements...
+    void trackHeaderLayoutChanged();                     // Customize › Track header changed the elements
+private:
     juce::Rectangle<int> trackFx (int track) const;
     juce::String simpleFxPreset (int track) const; // round 190ld (DS-13): the insert's chain preset ("" = none)
     int simpleFxWidth (int track) const;
@@ -1420,6 +1447,7 @@ private:
         bool solo = false, volume = false, pan = false, fx = false; // the Simple headers' controls (round 184a)
         bool addTrack = false; // round 190jc: the round "+" under the Simple tracks
         bool shared = false;   // round 190oo (CS-24): the Simple header's "shared" mark
+        bool io = false;       // round 190ss (#300): the linked header's I/O column
         int divider = -1; // the track whose bottom edge in the headers is under the mouse (resizes it)
         int insertItem = -1; // issue #154: the insert effects column's row (an effect, trackinserts::addRow; -1 none)
         bool insertLed = false; // ... and its on/off dot
@@ -1429,7 +1457,7 @@ private:
             return fade == o.fade && clip == o.clip && track == o.track && target == o.target && header == o.header && led == o.led && arrow == o.arrow
                    && arm == o.arm && input == o.input && audition == o.audition && solo == o.solo && volume == o.volume && pan == o.pan && fx == o.fx
                    && divider == o.divider && insertItem == o.insertItem && insertLed == o.insertLed && addTrack == o.addTrack
-                   && shared == o.shared;
+                   && shared == o.shared && io == o.io;
         }
     };
     Hover hover;

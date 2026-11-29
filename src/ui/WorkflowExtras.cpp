@@ -38,6 +38,7 @@
 #include "core/MixerRows.h"   // round 190so (#294, #295)
 #include "core/PinnedTracks.h" // round 190so (#293)
 #include "core/ViewExtras.h"  // round 190so (#294, #305, #343)
+#include "core/TrackHeaderLayout.h" // round 190ss (#300)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -215,6 +216,12 @@ bool readUiOption (const juce::String& key, bool on)
         emptyworkspace::doubleClick = on;
     else if (key == "alwaysPianoRoll")
         patternclipopen::enabled() = on;
+    else if (key == "pinnedActions") // round 190ss (#352)
+        toolbarextras::pinnedActions = on;
+    else if (key == "keyboardMiddleClick") // round 190ss (#307)
+        toolbarextras::keyboardMiddleClick = on;
+    else if (key == "headerRoom") // round 190ss (#300)
+        toolbarextras::headerRoom = on;
     else
         return false;
     return true;
@@ -225,6 +232,11 @@ bool readUiValue (const juce::String& key, const juce::String& value)
     if (key == "secondaryTimeUnit") // round 190so (#343): the second readout's unit (core/ViewExtras.h)
     {
         toolbarextras::secondaryUnit = toolbarextras::unitFromInt (value.getIntValue());
+        return true;
+    }
+    if (key == "trackHeader") // round 190ss (#300): the linked headers' elements (core/TrackHeaderLayout.h)
+    {
+        trackheader::current() = trackheader::Layout::fromString (value.trim().toStdString());
         return true;
     }
     if (key != "headerWidthExtra") // round 190jq (issue #164): px added to the header column's own width
@@ -274,7 +286,11 @@ juce::String uiOptionsText()
            + "\nsecondaryTime=" + juce::String (toolbarextras::secondaryTime ? 1 : 0)
            + "\nsecondaryTimeUnit=" + juce::String (toolbarextras::unitToInt (toolbarextras::secondaryUnit))
            + "\nmarkerNumberKeys=" + juce::String (markerjump::numberKeys ? 1 : 0) + "\nemptyDoubleClick=" + juce::String (emptyworkspace::doubleClick ? 1 : 0)
-           + "\nalwaysPianoRoll=" + juce::String (patternclipopen::enabled() ? 1 : 0);
+           + "\nalwaysPianoRoll=" + juce::String (patternclipopen::enabled() ? 1 : 0)
+           // (round 190ss, 0.1.33 block C)
+           + "\npinnedActions=" + juce::String (toolbarextras::pinnedActions ? 1 : 0) + "\nkeyboardMiddleClick=" + juce::String (toolbarextras::keyboardMiddleClick ? 1 : 0)
+           + "\nheaderRoom=" + juce::String (toolbarextras::headerRoom ? 1 : 0)
+           + "\ntrackHeader=" + juce::String (trackheader::current().toString());
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -356,6 +372,12 @@ std::optional<bool> extraOn (std::string_view id)
         return widemeter::on;
     if (id == "toolbar.meterValues")
         return toolbarextras::meterValues;
+    if (id == "toolbar.pinnedActions") // round 190ss
+        return toolbarextras::pinnedActions;
+    if (id == "toolbar.keyboardMiddleClick")
+        return toolbarextras::keyboardMiddleClick;
+    if (id == "playlist.headerRoom")
+        return toolbarextras::headerRoom;
     if (id == "toolbar.secondaryTime")
         return toolbarextras::secondaryTime;
     if (id == "playlist.markerNumberKeys")
@@ -449,6 +471,12 @@ bool setExtra (std::string_view id, bool on)
         widemeter::on = on;
     else if (id == "toolbar.meterValues") // round 190so (#294)
         toolbarextras::meterValues = on;
+    else if (id == "toolbar.pinnedActions") // round 190ss (#352)
+        toolbarextras::pinnedActions = on;
+    else if (id == "toolbar.keyboardMiddleClick") // round 190ss (#307)
+        toolbarextras::keyboardMiddleClick = on;
+    else if (id == "playlist.headerRoom") // round 190ss (#300)
+        toolbarextras::headerRoom = on;
     else if (id == "toolbar.secondaryTime") // round 190so (#343)
         toolbarextras::secondaryTime = on;
     else if (id == "playlist.markerNumberKeys") // round 190so (#312)
@@ -471,7 +499,8 @@ bool runAction (const std::string& id)
     if (id == "playlist.wheelZones" || id == "editing.tempTools" || id == "playlist.midiDrop" || id == "layout.trackOnly" || id == "playlist.headerWidth"
         || id == "playlist.clipLanesFolded" || id == "controlBar.liveScale" // (round 190oo: CS O-3, O-5)
         || id == "simple.dropStrip" // (round 190qu)
-        || id == "playlist.mixerRows" || id == "playlist.wideMeters" || id == "toolbar.meterValues" || id == "toolbar.secondaryTime") // (round 190so)
+        || id == "playlist.mixerRows" || id == "playlist.wideMeters" || id == "toolbar.meterValues" || id == "toolbar.secondaryTime" // (round 190so)
+        || id == "toolbar.pinnedActions" || id == "toolbar.keyboardMiddleClick" || id == "playlist.headerRoom") // (round 190ss)
         return setExtra (id, ! extraOn (id).value_or (true));
     // round 190jq: the pointer-click switch itself (toolbar button, menu, key); on also shows its button
     if (id == "playlist.pointerClick")

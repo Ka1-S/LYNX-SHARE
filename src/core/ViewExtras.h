@@ -27,6 +27,17 @@ inline Secondary resolve (Secondary unit, bool mainShowsTime) noexcept
     return unit;
 }
 
+// Round 190ss (0.1.33 block C):
+//  - pinnedActions (#352): actions pinned from the command palette show as toolbar buttons (their own row, or the Pinned
+//    actions panel). Shows nothing until something is pinned. FL 2026 has no palette (on by default: no FL gesture taken).
+//  - keyboardMiddleClick (#307): a middle click on the typing-keyboard button opens the instrument the typing keyboard
+//    plays (else the Channel rack). FL 2026 does nothing on that click (live check 190ss, raw/fl-13a/b).
+//  - headerRoom (#300): a linked track header made wider keeps its fader at 150 px and shows an I/O column in the room
+//    (REAPER's TCP); off: the fader stretches with the column, as before 0.1.33.
+inline bool pinnedActions = true;
+inline bool keyboardMiddleClick = true;
+inline bool headerRoom = true;
+
 inline int unitToInt (Secondary s) noexcept { return (int) s; }
 inline Secondary unitFromInt (int v) noexcept { return v >= 0 && v <= (int) Secondary::beats ? (Secondary) v : Secondary::automatic; }
 } // namespace lynx::toolbarextras

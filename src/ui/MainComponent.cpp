@@ -324,6 +324,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             safe->workspace.repaint();           // (round 190so: the empty workspace card's second line)
             safe->refreshKeyPanel(); // (round 190oo, O-5: Live's three-part scale control on / off)
             safe->keyPanel.repaint();
+            safe->setToolbarLayout (safe->toolbarLayout, false); // (round 190ss: the pinned actions' switch: their row in or out)
             if (workflowextras::trackOnlySwitchedOn()) // (issue #246: only when the mode comes on; the rack may be opened after)
                 safe->hidePanelForTrackOnly();
         }
@@ -679,6 +680,12 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         if (mixer.isShowing())
             mixer.selectTrack (insert);
     };
+    playlist.onCustomizeHeader = [this] { showCustomize (2); }; // round 190ss (#300)
+    playlist.onShowInsertRouting = [this] (int insert) { // round 190ss (#300): the I/O column: the insert in the Mixer
+        if (! workspace.isPanelVisible (Panel::mixer))
+            workspace.show (Panel::mixer);
+        mixer.selectTrack (insert);
+    };
     openMixerInsertHandler() = rack.onOpenMixerInsert; // and on the channel window's TRACK box (round 168s)
     channelWrapperItemsHandler() = [this] (int channel, wrappermenu::Spec& spec) { rack.fillWindowMenu (channel, spec); }; // (round 190in, R8)
     wrappermenu::browseParametersHandler() = [this] (bool effect, int index, int slot) { // (round 190oa, DF-120)
@@ -938,6 +945,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     }
     addChildComponent (secondaryTime); // round 190so (#343): placed by the Pattern toolbar's layout while its extra is on
     secondaryTime.setMouseClickGrabsKeyboardFocus (false);
+    initCustomise(); // round 190ss (ui/Customise190ss.inc): the pinned actions, the Working time panel, the keyboard button's middle click
     // the dancers of the project's dance channels (FL's Fruity Dance) over the workspace (round 165e)
     danceStage = std::make_unique<DanceStage> (engine);
     danceStage->setMouseClickGrabsKeyboardFocus (false);
@@ -1473,7 +1481,12 @@ void MainComponent::paint (juce::Graphics& g)
     {
         g.setColour (colour::border.brighter (0.08f));
         for (auto x : dividers)
-            g.fillRect (x, bar.getY() + 12, 1, bar.getHeight() - 24);
+            g.fillRect (x, bar.getY() + 12, 1, bar.getHeight() - pinRowHeight - 24);
+    }
+    if (pinRowHeight > 0) // round 190ss (#352): a hairline over the pinned actions' row
+    {
+        g.setColour (colour::border);
+        g.fillRect (8, bar.getBottom() - pinRowHeight - 1, getWidth() - 16, 1);
     }
 
     // Pattern / Song: one switch of two halves (round 170e3), the playing mode lit
@@ -1538,7 +1551,7 @@ void MainComponent::resized()
     if (const auto size = toolbarlayout::effectiveIconSize (toolbarLayout.iconSize, getWidth()); size != appliedIconSize)
         applyIconSizing (size);
     dividers.clear();
-    const auto bar = juce::Rectangle<int> (0, 0, getWidth(), toolbarHeight);
+    const auto bar = juce::Rectangle<int> (0, 0, getWidth(), toolbarHeight - pinRowHeight); // (round 190ss: the pinned row under it)
     auto toolbar = bar.reduced (8, toolbarLayout.visible ? 5 : 3);
     const auto row1 = toolbar.getY(), row2 = toolbar.getY() + rowHeight + 2, h = rowHeight;
     auto big = h + 14;                                        // transport buttons: big, centred on both rows (round 170e3)
@@ -1611,11 +1624,49 @@ void MainComponent::resized()
     widths[(std::size_t) Group::multilink] = h; // one button (FL's MultiLinkBtn)
     widths[(std::size_t) Group::key] = 112; // "Key" over "C# harmonic minor" (round 184a S11; the name shrinks to fit)
     widths[(std::size_t) Group::link] = toolbar::LinkToggle::idealWidth (h); // "Link" / "2 Links" and its arrow (round 190gl)
+    // round 190ss: the Pinned actions panel (its chips on two rows) and the Working time panel
+    pinnedBar.caption = true;
+    pinnedBar.setRows (2);
+    widths[(std::size_t) Group::pinned] = juce::jlimit (90, 420, pinnedBar.idealWidth (h));
+    widths[(std::size_t) Group::worktime] = 100 + grow;
 
     const auto room = toolbar.getWidth();
     // room for most hints on two lines; on a very wide window the hint bar takes more (round 170e3)
     auto minHint = juce::jmax (menuWidth + 8, 320);
     const auto maxHint = room >= 3000 ? 1000 : 620;
+    // round 190ss (nynsai): the widths set by hand in the edit mode, kept while they cost no panel (else the toolbar's own)
+    auto handHint = toolbarLayout.hintWidth > 0;
+    bool handOn = false;
+    {
+        auto hand = widths;
+        auto handTime = timeWidth;
+        for (int i = 0; i < toolbarlayout::groupCount; ++i)
+        {
+            const auto g = (Group) i;
+            if (toolbarLayout.widthOf (g) <= 0)
+                continue;
+            if (g == Group::transport) // (only wider: the time display and the song position take it)
+            {
+                const auto more = juce::jmax (0, toolbarLayout.widthOf (g) - hand[(std::size_t) i]);
+                handTime += more;
+                hand[(std::size_t) i] += more;
+            }
+            else
+                hand[(std::size_t) i] = handWidth (g, hand[(std::size_t) i], g == Group::snap ? captionWidth + 90 : 60);
+        }
+        const auto handMin = handHint ? juce::jmax (minHint, juce::jmin (toolbarLayout.hintWidth, maxHint)) : minHint;
+        const auto count = [] (const std::array<bool, toolbarlayout::groupCount>& v) { return (int) std::count (v.begin(), v.end(), true); };
+        if (count (toolbarlayout::fit (toolbarLayout, hand, gap, room, handMin)) >= count (toolbarlayout::fit (toolbarLayout, widths, gap, room, minHint)))
+        {
+            widths = hand;
+            timeWidth = handTime;
+            minHint = handMin;
+            handOn = true;
+        }
+        else
+            handHint = false; // (too narrow a window: the panels take their own widths, then the overflow rules apply)
+    }
+    const auto handSet = [&] (Group g) { return handOn && toolbarLayout.widthOf (g) > 0; };
     auto visible = toolbarlayout::fit (toolbarLayout, widths, gap, room, minHint);
     // round 190nk (0.1.30 release QA): the 0.1.30 toolbar grew (FL's hint and Last tweaked column, bigger transport
     // tiles, round 190mv's audio-editor button as a fourth File column), so at 1920 px the default toolbar dropped the
@@ -1901,8 +1952,10 @@ void MainComponent::resized()
     auto hintWidth = juce::jlimit (juce::jmin (minHint, juce::jmax (160, layoutRoom - used)), maxHint, layoutRoom - used);
     // round 190qg: the Grouped look keeps the hint column near its own width, so the panels stay where they are
     const auto grouped = toolbarLayout.grouped;
-    if (grouped)
+    if (grouped && ! handHint)
         hintWidth = juce::jmin (hintWidth, juce::jmax (minHint, 400));
+    if (handHint) // round 190ss: the width set by hand (the spare room then sits before the right-end panels)
+        hintWidth = juce::jlimit (juce::jmin (menuWidth + 8, layoutRoom - used), juce::jmax (menuWidth + 8, layoutRoom - used), toolbarLayout.hintWidth);
     // round 170e3: the spare room goes to useful things first (a wider output monitor, snap and pattern boxes, song
     // position and hint bar), then a little air between the panels, so no dead zone opens anywhere on a wide window
     auto spare = juce::jmax (0, layoutRoom - used - hintWidth);
@@ -1947,26 +2000,34 @@ void MainComponent::resized()
         spare -= g;
         return g;
     };
-    if (visible[(std::size_t) Group::output])
+    // (round 190ss: a panel whose width was set by hand keeps it)
+    if (visible[(std::size_t) Group::output] && ! handSet (Group::output))
         widths[(std::size_t) Group::output] += grant (40, 900);
-    if (visible[(std::size_t) Group::snap])
+    if (visible[(std::size_t) Group::snap] && ! handSet (Group::snap))
         widths[(std::size_t) Group::snap] += grant (20, 220);
-    if (const auto more = grant (15, 120); more > 0)
-    {
-        timeWidth += more;
-        widths[(std::size_t) Group::transport] += more;
-    }
-    hintWidth += grant (25, 500);
+    if (! handSet (Group::transport))
+        if (const auto more = grant (15, 120); more > 0)
+        {
+            timeWidth += more;
+            widths[(std::size_t) Group::transport] += more;
+        }
+    if (! handHint)
+        hintWidth += grant (25, 500);
     const auto shownGroups = (int) std::count (visible.begin(), visible.end(), true);
     // at most twice the normal gap between the panels; what is still left goes to the output monitor and the hint bar
     const auto extra = grouped ? 0 : toolbarlayout::extraGap (spare, shownGroups, gap);
     spare -= extra * shownGroups;
     if (spare > 0 && ! grouped)
     {
-        const auto toOutput = visible[(std::size_t) Group::output] ? spare / 2 : 0;
+        const auto toOutput = visible[(std::size_t) Group::output] && ! handSet (Group::output) ? spare / 2 : 0;
         widths[(std::size_t) Group::output] += toOutput;
-        hintWidth += spare - toOutput;
-        spare = 0;
+        if (handHint) // (round 190ss: the rest stays as the spacer before the right-end panels)
+            spare -= toOutput;
+        else
+        {
+            hintWidth += spare - toOutput;
+            spare = 0;
+        }
     }
 
     auto take = [&toolbar] (int width) { return toolbar.removeFromLeft (juce::jmin (width, toolbar.getWidth())); };
@@ -2010,6 +2071,7 @@ void MainComponent::resized()
     }
     else
     {
+        laidOutHint = hintWidth; // (round 190ss: the edit mode's grip starts from it)
         auto column = take (hintWidth);
         const auto menu = column.withY (row1).withHeight (h).removeFromLeft (juce::jmin (menuWidth + 8, column.getWidth()));
         put (menuBar, menu);
@@ -2021,7 +2083,7 @@ void MainComponent::resized()
         auto hintRow = column.withY (row2).withHeight (h).reduced (0, 1);
         placePaletteButton (hintRow, true);
         placeHintBar (hintRow);
-        fixedToolbarArea = juce::Rectangle<int> (column.getX() - 4, 0, column.getWidth() + 8, toolbarHeight);
+        fixedToolbarArea = juce::Rectangle<int> (column.getX() - 4, 0, column.getWidth() + 8, toolbarHeight - pinRowHeight);
     }
     // round 190oo (WG-11): the menu bar places its titles in its own resized(), which JUCE runs only when the bar's bounds
     // change; a new padding, face or squeeze at the same bounds would keep the titles where the old ones were
@@ -2066,6 +2128,8 @@ void MainComponent::resized()
                 case Group::multilink: hide ({ &multilinkButton }); break;
                 case Group::key: hide ({ &keyPanel }); break;
                 case Group::link: hide ({ &linkToggle }); break;
+                case Group::pinned: hide ({ &pinnedBar }); break;       // (round 190ss; placePinnedRow may show it as the row)
+                case Group::worktime: hide ({ &workTimePanel }); break; // (round 190ss)
                 case Group::count_: break;
             }
             continue;
@@ -2079,7 +2143,7 @@ void MainComponent::resized()
 
         divide();
         auto panel = take (widths[(std::size_t) group]);
-        panelBounds[(std::size_t) group] = juce::Rectangle<int> (panel.getX() - 5, 0, panel.getWidth() + 10, toolbarHeight);
+        panelBounds[(std::size_t) group] = juce::Rectangle<int> (panel.getX() - 5, 0, panel.getWidth() + 10, toolbarHeight - pinRowHeight);
 
         switch (group)
         {
@@ -2199,10 +2263,16 @@ void MainComponent::resized()
             case Group::multilink: put (multilinkButton, panel.withY (row1).withHeight (h)); break;
             case Group::key: put (keyPanel, panel.withY (row1).withHeight (2 * h + 2)); break;
             case Group::link: put (linkToggle, panel.withY (row1 + h / 2 + 1).withHeight (h).reduced (0, 1)); break; // (centred on the two rows)
+            case Group::pinned: // round 190ss (#352): the chips on two rows
+                pinnedBar.framed = false;
+                put (pinnedBar, panel.withY (row1).withHeight (2 * h + 2));
+                break;
+            case Group::worktime: put (workTimePanel, panel.withY (row1).withHeight (2 * h + 2)); break; // round 190ss (#306)
             case Group::count_: break;
         }
     }
     placeOverflowButton (overflowArea.isEmpty() ? overflowArea : overflowArea.withY (row1).withHeight (2 * h + 2)); // (round 190qg)
+    placePinnedRow(); // round 190ss
     layoutUnderToolbar();
     placeExtendedHint(); // round 190mr (DF-49)
 }
@@ -2270,6 +2340,10 @@ void MainComponent::applyIconSizing (toolbarlayout::IconSize size)
         toolbarHeight = toolbarlayout::oneRowHeight (rowHeight);
     if (toolbarLook == toolbarlayout::Look::live) // round 190iv: Live's menu row over its 38 px control bar
         toolbarHeight = toolbarlayout::livebar::menuRow + (toolbarLayout.visible ? toolbarlayout::livebar::band : 2);
+    // round 190ss (#352): the pinned actions' own row under the Pattern toolbar, only while something is pinned and the
+    // Pinned actions panel is not shown (Ctrl+F11 hides it with the panels)
+    pinRowHeight = toolbarLook == toolbarlayout::Look::fl && toolbarLayout.visible && toolbarextras::pinnedActions && toolbarLayout.pinsInRow() ? rowHeight - 2 : 0;
+    toolbarHeight += pinRowHeight;
 
     const auto fraction = toolbarlayout::iconFraction (size), maxPx = toolbarlayout::iconMaxPx (size);
     for (auto* b : { &newButton, &openButton, &saveButton, &exportButton, &undoButton, &redoButton, &audioEditorButton, &recordMenuButton, &newPatternButton,
@@ -2295,6 +2369,7 @@ void MainComponent::setToolbarLayout (const toolbarlayout::Layout& layout, bool 
     if (save && layout.isShown (toolbarlayout::Group::link) != toolbarLayout.isShown (toolbarlayout::Group::link))
         linkToggleFollowsStyle = false; // (round 190gl, the same for the Link toggle)
     toolbarLayout = layout;
+    pinnedBar.setPins (toolbarextras::pinnedActions ? toolbarLayout.pins : std::vector<toolbarlayout::Pin>()); // (round 190ss)
     applyIconSizing (toolbarlayout::effectiveIconSize (toolbarLayout.iconSize, getWidth()));
 
     if (save && scaleChanged)
@@ -2308,6 +2383,8 @@ void MainComponent::setToolbarLayout (const toolbarlayout::Layout& layout, bool 
     repaint();
     if (toolbarEditor != nullptr)
         toolbarEditor->layoutChanged();
+    if (customizeDialog != nullptr && ! customizeApplying) // (round 190ss: changed elsewhere, the dialog follows)
+        customizeDialog->refresh();
 
     if (save)
         saveUiSettings();
@@ -2356,13 +2433,7 @@ juce::PopupMenu MainComponent::makeToolbarMenu()
     });
 
     juce::PopupMenu presets;
-    const auto current = toolbarlayout::matchingPreset (toolbarLayout);
-    for (int p = 0; p < toolbarlayout::presetCount; ++p)
-        presets.addItem (tr (toolbarlayout::presetName ((toolbarlayout::Preset) p)), true, current == p, [this, p] {
-            auto layout = toolbarlayout::applyPreset (toolbarLayout, (toolbarlayout::Preset) p);
-            layout.visible = true;
-            setToolbarLayout (layout);
-        });
+    addPresetItems (presets); // round 190ss (#297): FL's Factory / User presets, "Save preset as...", "Delete preset"
     menu.addSubMenu (tr ("Presets"), presets);
 
     menu.addSectionHeader (tr ("Panels"));
@@ -2408,7 +2479,10 @@ juce::PopupMenu MainComponent::makeToolbarMenu()
     menu.addSeparator();
     menu.addItem (tr ("Customize toolbar..."), [this] { showCustomizeToolbar(); });
     menu.addItem (tr ("Reset toolbar to default"), ! toolbarLayout.isDefault(), false, [this] {
-        setToolbarLayout (toolbarlayout::Layout::makeDefault());
+        auto layout = toolbarlayout::Layout::makeDefault();
+        layout.pins = toolbarLayout.pins; // (round 190ss: the pinned actions are the user's; Unpin removes them)
+        layout.uiScale = toolbarLayout.uiScale;
+        setToolbarLayout (layout);
     });
     return menu;
 }
@@ -2441,6 +2515,7 @@ void MainComponent::setToolbarEditing (bool editing)
     host.setLayout = [this] (const toolbarlayout::Layout& layout) { setToolbarLayout (layout); };
     host.panels = [this] { return panelBounds; };
     host.fixedArea = [this] { return fixedToolbarArea; };
+    host.hintWidth = [this] { return laidOutHint; }; // (round 190ss: the hint column's grip)
     host.snapshot = [this] (juce::Rectangle<int> area) {
         // the panel as it looks, without the edit overlay on it
         if (toolbarEditor != nullptr)
@@ -2528,17 +2603,97 @@ void MainComponent::showToolbarMenu()
     makeToolbarMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
 }
 
-void MainComponent::showCustomizeToolbar()
+void MainComponent::showCustomizeToolbar() { showCustomize (0); }
+
+// Round 190ss (0.1.33 block C): "Customize", one place: Toolbar (presets, panels, widths, looks), Pinned actions, Track header
+toolbar::CustomizePanel::Host MainComponent::customizeHost()
 {
-    auto panel = std::make_unique<toolbar::CustomizePanel> (toolbarLayout);
-    panel->onChange = [safe = juce::Component::SafePointer<MainComponent> (this)] (const toolbarlayout::Layout& layout) {
-        if (safe != nullptr)
-            safe->setToolbarLayout (layout);
+    const juce::Component::SafePointer<MainComponent> safe (this);
+    toolbar::CustomizePanel::Host host;
+    host.layout = [safe] { return safe != nullptr ? safe->toolbarLayout : toolbarlayout::Layout::makeDefault(); };
+    host.setLayout = [safe] (const toolbarlayout::Layout& layout) {
+        if (safe == nullptr)
+            return;
+        const juce::ScopedValueSetter<bool> from (safe->customizeApplying, true);
+        safe->setToolbarLayout (layout);
     };
+    host.presets = [safe] {
+        if (safe == nullptr)
+            return std::vector<toolbarlayout::UserPreset>();
+        safe->readUserPresets();
+        return safe->userPresets;
+    };
+    host.saveAs = [safe] (std::function<void()> then) {
+        if (safe != nullptr)
+            safe->savePresetAs (std::move (then));
+    };
+    host.updatePreset = [safe] (int i) {
+        if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->userPresets.size()))
+            return;
+        safe->userPresets[(std::size_t) i].layout = safe->toolbarLayout;
+        safe->writeUserPresets();
+    };
+    host.deletePreset = [safe] (int i) {
+        if (safe != nullptr)
+            safe->deleteUserPreset (i);
+    };
+    host.renamePreset = [safe] (int i, std::function<void()> then) {
+        if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->userPresets.size()))
+            return;
+        askText (*safe, tr ("Rename the preset"), juce::String::fromUTF8 (safe->userPresets[(std::size_t) i].name.c_str()), [safe, i, then] (const juce::String& name) {
+            if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->userPresets.size()))
+                return;
+            safe->userPresets[(std::size_t) i].name = name.toStdString();
+            safe->writeUserPresets();
+            if (then)
+                then();
+        });
+    };
+    host.openPalette = [safe] {
+        if (safe != nullptr)
+            safe->showActionSearch();
+    };
+    host.renamePin = [safe] (int i) {
+        if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->toolbarLayout.pins.size()))
+            return;
+        askText (*safe, tr ("Rename the pinned action"), juce::String::fromUTF8 (safe->toolbarLayout.pins[(std::size_t) i].name.c_str()), [safe, i] (const juce::String& name) {
+            if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->toolbarLayout.pins.size()))
+                return;
+            auto layout = safe->toolbarLayout;
+            layout.pins[(std::size_t) i].name = name.toStdString();
+            layout.pins[(std::size_t) i].renamed = true;
+            safe->setToolbarLayout (layout);
+        });
+    };
+    host.headerChanged = [safe] {
+        if (safe == nullptr)
+            return;
+        safe->playlist.trackHeaderLayoutChanged();
+        safe->saveUiSettings();
+    };
+    host.extraOn = [safe] (const char* id) { return safe != nullptr && lynxExtraOn (safe->engine, safe->settingsHooks(), id); };
+    host.setExtra = [safe] (const char* id, bool on) {
+        if (safe != nullptr)
+            setLynxExtra (safe->engine, safe->settingsHooks(), id, on, true);
+    };
+    return host;
+}
+
+void MainComponent::showCustomize (int tab)
+{
+    if (customizeDialog != nullptr)
+    {
+        customizeDialog->showTab (tab);
+        if (auto* w = customizeDialog->findParentComponentOfClass<juce::DialogWindow>())
+            w->toFront (true);
+        return;
+    }
+    auto panel = std::make_unique<toolbar::CustomizePanel> (customizeHost(), tab);
+    customizeDialog = panel.get();
 
     juce::DialogWindow::LaunchOptions options;
     options.content.setOwned (fitContentToScreen (std::move (panel)).release());
-    options.dialogTitle = tr ("Customize toolbar");
+    options.dialogTitle = tr ("Customize");
     options.dialogBackgroundColour = theme::colour::bg2;
     options.useNativeTitleBar = true;
     options.resizable = false;
@@ -4306,6 +4461,10 @@ void MainComponent::loadUiSettings()
             toolbarLayout.oneRow = on;
         else if (key == "toolbarGrouped") // round 190qg: the Grouped look
             toolbarLayout.grouped = on;
+        else if (key == "toolbarWidths") // round 190ss: the panels' widths set by hand
+            toolbarlayout::widthsFromString (toolbarLayout, line.fromFirstOccurrenceOf ("=", false, false).trim().toStdString());
+        else if (key == "toolbarPins") // round 190ss (#352): the pinned palette actions
+            toolbarLayout.pins = toolbarlayout::pinsFromString (line.fromFirstOccurrenceOf ("=", false, false).trim().toStdString());
         else if (key == "menuDensity")
             theme::menus::setCompact (line.fromFirstOccurrenceOf ("=", false, false).trim() != "comfortable");
         else if (key == "uiScale")
@@ -4629,6 +4788,8 @@ void MainComponent::saveUiSettings()
                                       + "\ntoolbarVisible=" + juce::String (toolbarLayout.visible ? 1 : 0)
                                       + "\ntoolbarOneRow=" + juce::String (toolbarLayout.oneRow ? 1 : 0)
                                       + "\ntoolbarGrouped=" + juce::String (toolbarLayout.grouped ? 1 : 0)
+                                      + "\ntoolbarWidths=" + juce::String (toolbarlayout::widthsToString (toolbarLayout)) // (round 190ss)
+                                      + "\ntoolbarPins=" + juce::String::fromUTF8 (toolbarlayout::pinsToString (toolbarLayout.pins).c_str())
                                       + "\nautosaveMinutes=" + juce::String (autosaveMinutes) + "\nautosaveKeep=" + juce::String (autosaveKeep)
                                       + "\naskUnusedRecordings=" + juce::String (askUnusedRecordings ? 1 : 0)
                                       + "\nmessagesHidden=" + messages::hiddenList()
@@ -8955,6 +9116,13 @@ void MainComponent::timerCallback()
         updateRecordQuantise();
         snapToggleButton.setToggleState (EditorGlobals::get().getGridOption() != grid::noneOption, juce::dontSendNotification);
     }
+    // round 190ss (#352): the pinned actions' states (lit / greyed) after the song changed, at most every 0.8 s, only while they show
+    if (pinnedBar.isShowing() && ! toolbarLayout.pins.empty() && engine.getPublishCount() != pinStatesStamp)
+        if (const auto now = juce::Time::getMillisecondCounterHiRes(); now - pinStatesAtMs > 800.0)
+        {
+            pinStatesAtMs = now;
+            refreshPinStates();
+        }
     if (engine.isStepEdit())
         applyStepEdit();
     revealPanelUnderDrag(); // round 190mr (DF-34)
@@ -11111,6 +11279,14 @@ SettingsHooks MainComponent::settingsHooks()
             return;
         auto layout = safe->toolbarLayout;
         layout.grouped = on;
+        safe->setToolbarLayout (layout);
+    };
+    hooks.toolbarWorkTime = [safe] { return safe != nullptr && safe->toolbarLayout.isShown (toolbarlayout::Group::worktime); }; // (round 190ss)
+    hooks.setToolbarWorkTime = [safe] (bool on) {
+        if (safe == nullptr || safe->toolbarLayout.isShown (toolbarlayout::Group::worktime) == on)
+            return;
+        auto layout = safe->toolbarLayout;
+        layout.setShown (toolbarlayout::Group::worktime, on);
         safe->setToolbarLayout (layout);
     };
     hooks.showLinkToggle = [safe] (bool on) {
@@ -13394,3 +13570,4 @@ void MainComponent::gamepadChanges (const gamepad::Changes& c, const gamepad::St
 // round 190iv: the toolbar per layout style (Simple capsules, Live control bar); kept in its own file
 #include "ui/ToolbarLooks.inc"
 #include "ui/ToolbarOverflow.inc" // round 190qg
+#include "ui/Customise190ss.inc"  // round 190ss (0.1.33 block C)
