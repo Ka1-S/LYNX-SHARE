@@ -13278,3 +13278,5 @@ countries: id
 "[LMB] next unit  [RMB] secondary time unit" = "[LMB] satuan berikutnya  [RMB] satuan waktu sekunder"
 "Highest peak of each side since a reset, in dBFS (LYNX)  [LMB] reset" = "Peak tertinggi tiap sisi sejak reset, dalam dBFS (LYNX)  [LMB] reset"
 "Double-click here to show the Playlist" = "Klik dua kali di sini untuk menampilkan Playlist"
+"Pattern clips always open the Piano Roll" = "Klip pattern selalu membuka Piano Roll"
+"Double-clicking a pattern clip or a Picker pattern opens the Piano roll, instead of following \"Edit patterns in\" (General page) for a clip or always opening the Channel Rack for a Picker pattern. Alt+double-click still opens the Channel Rack on a pattern clip. Also on a Picker pattern, Alt+double-click opens the Piano roll." = "Klik dua kali pada klip pattern atau pattern di Picker akan membuka Piano Roll, alih-alih mengikuti \"Edit patterns in\" (halaman General) untuk klip atau selalu membuka Channel Rack untuk pattern di Picker. Alt+klik dua kali tetap membuka Channel Rack pada klip pattern. Begitu juga pada pattern di Picker, Alt+klik dua kali membuka Piano Roll."

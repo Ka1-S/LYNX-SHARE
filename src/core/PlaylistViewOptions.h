@@ -91,15 +91,6 @@ inline void setShownIn (bool clipLaunch, bool value) noexcept { (clipLaunch ? li
 // arrow unfolds them as before; nothing else changes. ui-options.txt clipLanesFoldedLive.
 inline bool foldedOnOpen = false;
 
-namespace lynx::patternclipopen
-{
-inline bool& enabled() noexcept
-{
-    static bool on = false;
-    return on;
-}
-} // namespace lynx::patternclipopen
-
 // The rows as drawn: `order[row]` = the track on that row, `rowOf[track]` = its row, `owner[track]` = the track it is
 // drawn under as a lane (-1: an ordinary row), `children[track]` = how many lanes are drawn under it.
 struct Projection
@@ -262,3 +253,12 @@ inline int movedTrack (const Projection& p, int fromTrack, int rows, int tracks)
     return p.isChild (track) ? -1 : track;
 }
 } // namespace lynx::cliplanes
+
+namespace lynx::patternclipopen
+{
+inline bool& enabled() noexcept
+{
+    static bool on = false;
+    return on;
+}
+} // namespace lynx::patternclipopen

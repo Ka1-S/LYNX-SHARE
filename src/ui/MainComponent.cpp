@@ -889,7 +889,13 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             return;
         openPianoRoll();
     };
-    picker.onOpenPattern = [this] { showPanel (Panel::channelRack); };
+    picker.onOpenPattern = [this] (bool altDown) {
+        auto pianoRoll = patternclipopen::enabled();
+        if (altDown || pianoRoll)
+            openPianoRoll();
+        else
+            showPanel (Panel::channelRack);
+    };
     picker.onPatternMenu = [this] { makePatternMenu (picker.pickedPatterns()).showMenuAsync (juce::PopupMenu::Options().withMousePosition()); };
     picker.onNewPattern = [this] { newPatternButton.onClick(); };
     playlist.onRenamePattern = [this] (int p) { showRenamePattern (p); };
