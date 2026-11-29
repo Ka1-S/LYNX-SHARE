@@ -52,5 +52,32 @@
             const auto none = findShortcutForCheck (*panel, keys::Chord { keys::f12, (std::uint8_t) (keys::ctrl | keys::alt | keys::shift) }, &countText);
             check ("298 an unused combination lists nothing and says so", none.isEmpty() && countText.isNotEmpty(), countText);
         }
+        // ---- #351: the command palette › a row's right-click › "Change shortcut...", which opens Manage shortcuts waiting for keys
+        {
+            keys::KeyMap map;
+            std::vector<PaletteItem> items;
+            for (auto& e : actionSearchEntries (map))
+                items.push_back ({ e, [] { return true; } });
+            ActionSearchOverlay palette (std::move (items));
+            palette.setSize (1200, 800);
+            std::string asked;
+            palette.onChangeShortcut = [&asked] (const std::string& id) { asked = id; };
+            palette.setQueryAndSelectForCheck ("pattern.next", 0);
+            const auto shownId = palette.selectedId();
+            const auto menu = palette.rowMenuForCheck (0);
+            bool ran = false;
+            for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                if (it.getItem().text == tr ("Change shortcut...") && it.getItem().action != nullptr)
+                {
+                    it.getItem().action();
+                    ran = true;
+                }
+            check ("351 an action's row has Change shortcut... and it names the row's action", ran && ! shownId.empty() && asked == shownId,
+                   juce::String (shownId) + " / " + juce::String (asked));
+            auto panel = makeShortcutManagerPanel (false);
+            panel->setSize (860, 620);
+            const auto said = changeShortcutForCheck (*panel, "pattern.next", keys::Chord { keys::space, keys::none });
+            check ("351 Manage shortcuts opens on it, waiting for keys, and warns about a clash", said != "not catching" && said.contains ("Space"), said);
+        }
         return result;
     }

@@ -13245,3 +13245,4 @@ countries: id
 "{0} does nothing yet" = "{0} belum melakukan apa pun"
 "{0} runs 1 action" = "{0} menjalankan 1 aksi"
 "{0} runs {1} actions" = "{0} menjalankan {1} aksi"
+"Change shortcut..." = "Ubah pintasan..."

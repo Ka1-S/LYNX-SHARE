@@ -13398,3 +13398,4 @@ countries: br
 "{0} does nothing yet" = "{0} ainda não faz nada"
 "{0} runs 1 action" = "{0} executa 1 ação"
 "{0} runs {1} actions" = "{0} executa {1} ações"
+"Change shortcut..." = "Mudar atalho..."

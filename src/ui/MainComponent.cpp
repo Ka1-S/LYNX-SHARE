@@ -2935,6 +2935,15 @@ void MainComponent::showActionSearch()
             }
         });
     };
+    // issue #351 (round 190sr): a row's right-click › "Change shortcut..." closes the palette and opens Manage shortcuts on it
+    actionSearch->onChangeShortcut = [safe = juce::Component::SafePointer<MainComponent> (this)] (const std::string& id) {
+        juce::MessageManager::callAsync ([safe, id] {
+            if (safe == nullptr)
+                return;
+            safe->actionSearch = nullptr;
+            safe->showShortcutManager (id);
+        });
+    };
     addAndMakeVisible (*actionSearch);
     actionSearch->setBounds (getLocalBounds());
     actionSearch->toFront (false);
@@ -11037,7 +11046,7 @@ void MainComponent::showPluginManager()
     });
 }
 
-void MainComponent::showShortcutManager()
+void MainComponent::showShortcutManager (const std::string& changeAction)
 {
     lynx::showShortcutManager ([safe = juce::Component::SafePointer<MainComponent> (this)] {
         if (safe == nullptr)
@@ -11045,7 +11054,7 @@ void MainComponent::showShortcutManager()
         safe->loadKeyMap();
         safe->setControlHints();
         safe->menuItemsChanged();
-    }, keyMap.flFileKeys());
+    }, keyMap.flFileKeys(), changeAction);
 }
 
 void MainComponent::showMissingFiles (bool afterOpening)

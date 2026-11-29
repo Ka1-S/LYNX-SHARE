@@ -13245,3 +13245,4 @@ countries: tr
 "{0} does nothing yet" = "{0} henüz bir şey yapmıyor"
 "{0} runs 1 action" = "{0} 1 eylem çalıştırır"
 "{0} runs {1} actions" = "{0} {1} eylem çalıştırır"
+"Change shortcut..." = "Kısayolu değiştir..."

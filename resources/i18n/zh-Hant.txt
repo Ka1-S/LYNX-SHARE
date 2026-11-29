@@ -13245,3 +13245,4 @@ countries: tw hk mo
 "{0} does nothing yet" = "{0} 尚未執行任何操作"
 "{0} runs 1 action" = "{0} 執行 1 個操作"
 "{0} runs {1} actions" = "{0} 執行 {1} 個操作"
+"Change shortcut..." = "變更快速鍵..."

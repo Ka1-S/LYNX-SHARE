@@ -42,6 +42,11 @@ public:
     void parentSizeChanged() override;
 
     std::function<void()> onClose; // the owner removes it (called once)
+    // issue #351 (round 190sr): a key-map action's row, right-click › "Change shortcut...": the owner opens Manage shortcuts
+    // on it, waiting for its new keys
+    std::function<void (const std::string& id)> onChangeShortcut;
+    juce::PopupMenu rowMenuForCheck (int row); // (the right-click menu of a shown row)
+    void setQueryAndSelectForCheck (const juce::String& text, int row);
 
     // the ids run from the palette lately, the latest first (kept in the settings folder; they go first in the list)
     static std::vector<std::string>& recentIds();

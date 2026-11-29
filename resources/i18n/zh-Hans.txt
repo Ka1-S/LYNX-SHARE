@@ -13245,3 +13245,4 @@ countries: cn sg
 "{0} does nothing yet" = "{0} 尚未执行任何操作"
 "{0} runs 1 action" = "{0} 执行 1 个操作"
 "{0} runs {1} actions" = "{0} 执行 {1} 个操作"
+"Change shortcut..." = "更改快捷键..."
