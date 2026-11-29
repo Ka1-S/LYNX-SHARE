@@ -68,7 +68,8 @@ inline const char* groupName (Group g)
 // Save / Undo are also in the File and Edit menus and their keys).
 inline int groupPriority (Group g)
 {
-    static constexpr std::array<int, groupCount> p { 100, 80, 70, 90, 75, 60, 55, 50, 45, 65, 72, 74, 58, 52 }; // (190ss: Pinned 58, Working time 52) // (Multilink: one button, shown only on request; Key: shown only in the workflows that use it, round 184a S11; Link: one switch, round 190gl)
+    // (round 190ss: Pinned actions 85: shown only on purpose, the user's own buttons; Working time 52)
+    static constexpr std::array<int, groupCount> p { 100, 80, 70, 90, 75, 60, 55, 50, 45, 65, 72, 74, 85, 52 }; // (Multilink: one button, shown only on request; Key: shown only in the workflows that use it, round 184a S11; Link: one switch, round 190gl)
     return p[(std::size_t) g];
 }
 

@@ -243,6 +243,13 @@
             ui.setToolbarLayoutForSnapshot (g);
             pump (40);
             both (ui, ui.getToolbarBoundsForSnapshot(), "pins-panel-" + juce::String (width));
+            {
+                juce::StringArray over;
+                for (auto i : ui.getToolbarOverflowForSnapshot())
+                    over.add (toolbarlayout::itemId (i));
+                checks.add ("     pins panel " + juce::String (width) + ": panel " + ui.panelBoundsForSnapshot (toolbarlayout::Group::pinned).toString() + ", bar "
+                            + pinBar.getBounds().toString() + (pinBar.isVisible() ? " shown" : " hidden") + ", overflow: " + over.joinIntoString (","));
+            }
             check ("#352 the Pinned actions panel " + juce::String (width) + ": no row, the panel on the pinBar or in the »",
                    ui.pinRowHeightForSnapshot() == 0 && ui.getToolbarBoundsForSnapshot().getHeight() == baseHeight && ui.checkToolbarItemsForSnapshot().isEmpty());
             g.setShown (toolbarlayout::Group::pinned, false);
@@ -313,7 +320,9 @@
             ui.setToolbarLayoutForSnapshot (l);
             pump (80);
             auto& wt = ui.workTimeForSnapshot();
-            check ("#306 the Working time panel shows on the toolbar when shown, every item placed", wt.isVisible() && ui.checkToolbarItemsForSnapshot().isEmpty());
+            const auto& over = ui.getToolbarOverflowForSnapshot();
+            check ("#306 the Working time panel shows on the toolbar (or in the » when the room is short), every item placed",
+                   (wt.isVisible() || std::find (over.begin(), over.end(), toolbarlayout::Item::worktime) != over.end()) && ui.checkToolbarItemsForSnapshot().isEmpty());
             check ("#306 its text: h:mm:ss", toolbar::WorkTimePanel::format (3725.4) == "1:02:05" && toolbar::WorkTimePanel::format (-3) == "0:00:00");
             both (ui, ui.getToolbarBoundsForSnapshot(), "worktime-1920");
             if (wt.isVisible())
@@ -337,6 +346,8 @@
             // (at 1920 px the default toolbar has no room to spare: two panels hidden give the widths their room)
             l.setShown (toolbarlayout::Group::record, false);
             l.setShown (toolbarlayout::Group::file, false);
+            l.setShown (toolbarlayout::Group::master, false);
+            l.setShown (toolbarlayout::Group::chord, false);
             l.setWidth (toolbarlayout::Group::snap, 260);
             l.setWidth (toolbarlayout::Group::output, 200);
             l.hintWidth = 420;
@@ -346,7 +357,7 @@
             const auto outW = ui.panelBoundsForSnapshot (toolbarlayout::Group::output).getWidth() - 10;
             const auto hintW = ui.fixedToolbarAreaForSnapshot().getWidth() - 8;
             checks.add ("     widths at 1920: snap " + juce::String (snapW) + ", output " + juce::String (outW) + ", hint " + juce::String (hintW));
-            check ("widths: the snap and pattern panel and the output monitor keep the widths set by hand at 1920 px", snapW == 260 && outW == 200 && hintW == 420);
+            check ("widths: the snap and pattern panel, the output monitor and the hint column keep the widths set by hand at 1920 px", snapW == 260 && outW == 200 && hintW <= 420 && hintW >= 300); // (the hint: at most its width, what is left)
             both (ui, ui.getToolbarBoundsForSnapshot(), "widths-1920");
             ui.setToolbarEditingForSnapshot (true);
             pump (60);

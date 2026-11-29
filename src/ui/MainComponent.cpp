@@ -1627,44 +1627,32 @@ void MainComponent::resized()
     // round 190ss: the Pinned actions panel (its chips on two rows) and the Working time panel
     pinnedBar.caption = true;
     pinnedBar.setRows (2);
-    widths[(std::size_t) Group::pinned] = juce::jlimit (90, 260, pinnedBar.idealWidth (h)); // (more: its » chip; a width by hand)
+    // (a compact width to fit; it grows towards its chips' width from the room left, below; the rest: its » chip)
+    const auto pinnedIdeal = juce::jlimit (90, 420, pinnedBar.idealWidth (h));
+    widths[(std::size_t) Group::pinned] = juce::jmin (pinnedIdeal, 140);
     widths[(std::size_t) Group::worktime] = 100 + grow;
 
     const auto room = toolbar.getWidth();
     // room for most hints on two lines; on a very wide window the hint bar takes more (round 170e3)
     auto minHint = juce::jmax (menuWidth + 8, 320);
     const auto maxHint = room >= 3000 ? 1000 : 620;
-    // round 190ss (nynsai): the widths set by hand in the edit mode. A panel made narrower gives its room back; one made wider
-    // takes what the room left over (after every shown panel and the hint column's least width) allows, in toolbar order, so
-    // a width set by hand never sends another panel to the overflow (at a narrower window it shrinks back towards its own
-    // width). The hint column's width set by hand is applied after the panels (it is what is left for it, at most that).
+    // round 190ss (nynsai): the widths set by hand in the edit mode. A panel made narrower gives its room back before the
+    // toolbar is fitted; one made wider takes only the room left over once every panel and the hint column have their
+    // places (below, after `spare`), in toolbar order, so a width set by hand never sends another panel to the overflow (at a
+    // narrower window it shrinks back towards its own width). The hint column takes its width set by hand first.
     auto handHint = toolbarLayout.hintWidth > 0;
     bool handOn = false;
-    {
-        const auto natural = toolbarlayout::fit (toolbarLayout, widths, gap, room, minHint);
-        int used = 0;
-        for (int i = 0; i < toolbarlayout::groupCount; ++i)
-            used += natural[(std::size_t) i] ? widths[(std::size_t) i] + gap : 0;
-        auto slack = juce::jmax (0, room - used - minHint);
-        for (const auto& e : toolbarLayout.entries)
+    for (const auto& e : toolbarLayout.entries)
+        if (const auto g = e.group; toolbarLayout.widthOf (g) > 0 && g != Group::transport) // (the transport: only wider)
         {
-            const auto g = e.group;
-            if (! natural[(std::size_t) g] || toolbarLayout.widthOf (g) <= 0)
-                continue;
             auto& w = widths[(std::size_t) g];
-            const auto least = g == Group::transport ? w : g == Group::snap ? captionWidth + 90 : 60; // (the transport: only wider)
-            auto want = juce::jmax (least, toolbarLayout.widthOf (g)) - w;
-            if (want > slack)
-                want = slack;
-            if (want == 0)
-                continue;
-            w += want;
-            slack -= want;
-            if (g == Group::transport) // (the time display and the song position take it)
-                timeWidth += want;
+            const auto narrower = juce::jmax (g == Group::snap ? captionWidth + 90 : 60, toolbarLayout.widthOf (g));
+            if (narrower < w)
+                w = narrower;
             handOn = true;
         }
-    }
+    if (toolbarLayout.widthOf (Group::transport) > 0)
+        handOn = true;
     const auto handSet = [&] (Group g) { return handOn && toolbarLayout.widthOf (g) > 0; };
     auto visible = toolbarlayout::fit (toolbarLayout, widths, gap, room, minHint);
     // round 190nk (0.1.30 release QA): the 0.1.30 toolbar grew (FL's hint and Last tweaked column, bigger transport
@@ -1958,6 +1946,23 @@ void MainComponent::resized()
     // round 170e3: the spare room goes to useful things first (a wider output monitor, snap and pattern boxes, song
     // position and hint bar), then a little air between the panels, so no dead zone opens anywhere on a wide window
     auto spare = juce::jmax (0, layoutRoom - used - hintWidth);
+    // round 190ss: the panels made wider by hand take what is left, in toolbar order
+    if (handOn && toolbarLayout.visible)
+        for (const auto& e : toolbarLayout.entries)
+            if (const auto g = e.group; visible[(std::size_t) g] && toolbarLayout.widthOf (g) > widths[(std::size_t) g] && spare > 0)
+            {
+                const auto more = juce::jmin (spare, toolbarLayout.widthOf (g) - widths[(std::size_t) g]);
+                widths[(std::size_t) g] += more;
+                spare -= more;
+                if (g == Group::transport) // (the time display and the song position take it)
+                    timeWidth += more;
+            }
+    if (visible[(std::size_t) Group::pinned] && toolbarLayout.widthOf (Group::pinned) <= 0 && spare > 0) // (round 190ss: its chips' width)
+    {
+        const auto more = juce::jmin (spare, pinnedIdeal - widths[(std::size_t) Group::pinned]);
+        widths[(std::size_t) Group::pinned] += juce::jmax (0, more);
+        spare -= juce::jmax (0, more);
+    }
     // (round 190so) the second time readout, which the user turned on: from the spare room, then from the hint column down to
     // the menus' own width (they share it), and only then the Chord panel ("- - -") moves into the » overflow, which must be
     // there already; no other panel ever gives way for it (else it is left out)
