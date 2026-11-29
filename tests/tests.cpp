@@ -103,6 +103,7 @@
 #include "core/IppCos.h"
 #include "core/Dx10.h"
 #include "core/Kepler.h"
+#include "core/NativeData.h"
 #include "core/ThreeOsc.h"
 #include "core/FlResampler.h"
 #include "core/FlKeys.h"
@@ -15713,7 +15714,7 @@ TEST (slayer_host_levels_and_automation)
 
 TEST (slayer_and_fruity_dance_import)
 {
-    // FL Slayer plays on the exact engine when the installation's engine DLL is there (otherwise it stays unsupported);
+    // FL Slayer plays on the exact engine when the installation's engine DLL is there (otherwise on the engine with LYNX SHARE's own data);
     // Fruity Dance (a visual plugin) becomes a silent channel that keeps its state
     std::vector<std::uint8_t> slayer (4 + 28 * 4, 0), dance (40, 1);
     FlpBuilder b;
@@ -15731,7 +15732,8 @@ TEST (slayer_and_fruity_dance_import)
     CHECK (plain.channels.size() == 2u);
     if (plain.channels.size() == 2u)
     {
-        CHECK (plain.channels[0].instrument != lynx::InstrumentKind::slayer);
+        // (round 190rh: without FL's engine it plays on LYNX SHARE's own picks)
+        CHECK (plain.channels[0].instrument == lynx::InstrumentKind::slayer && plain.channels[0].samplePath == lynx::nativedata::ownPath (lynx::InstrumentKind::slayer));
         CHECK (plain.channels[1].instrument == lynx::InstrumentKind::fruitydance && plain.channels[1].pluginState == dance);
     }
     auto inst = lynx::makeInstrument (lynx::InstrumentKind::fruitydance);
@@ -18221,3 +18223,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues190seTests.inc" // round 190se: #324 a looped time selection past the song's end plays its clips once, #323 the Browser's double click
 #include "Issue325Tests.inc" // round 190sg (issue #325): a sample dropped on an audio clip replaces its channel's sample (FL 2026)
 #include "KeySheet190sjTests.inc" // round 190sj (issue #327): every F1 sheet key is a key-map action, in its panel
+#include "Noflnatives190rhTests.inc" // round 190rh (0.1.33): FL natives without FL Studio: LYNX's own data sets and banks

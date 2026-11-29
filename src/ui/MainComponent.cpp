@@ -244,6 +244,11 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
       browser (e)
 {
     keyMap.setFlFileKeys (layoutStyle == layoutstyle::Style::pattern); // round 190rs (D-4): the Pattern layout's FL Ctrl+N from the start
+    // round 190rh: FL was found late (a slow drive) or a mounted drive brought it
+    flStudioChanged = [safe = juce::Component::SafePointer<MainComponent> (this)] {
+        if (safe != nullptr)
+            safe->browser.reloadUserFolders();
+    };
     if (startupMark != nullptr) startupMark ("main window: panels constructed (rack, piano roll, playlist, mixer, browser)"); // (round 190gd)
     rackcards::install(); // (round 183c: racks show as their own card in the Device View)
     // round 190nc (DL-95): Live's Macro Mappings list takes the Browser's place while a rack maps (Live's look)
@@ -1303,6 +1308,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
 
 MainComponent::~MainComponent()
 {
+    flStudioChanged = nullptr;
     ui::removeNoticeHost (this); // (round 190qx)
     howto::onWindowShown = nullptr;
     juce::Desktop::getInstance().removeGlobalMouseListener (&touchWatcher); // (round 190pm)
@@ -7038,7 +7044,7 @@ juce::File MainComponent::typingLayoutsFolder()
 int MainComponent::reloadTypingLayouts (const std::string& keep)
 {
     std::vector<keys::typingpiano::UserLayout> files;
-    static const auto flFolder = findFlStudio().installDir.getChildFile ("System").getChildFile ("Config").getChildFile ("Typing to piano");
+    const auto flFolder = findFlStudio().installDir.getChildFile ("System").getChildFile ("Config").getChildFile ("Typing to piano");
     for (const auto& folder : { flFolder, typingLayoutsFolder() })
     {
         if (folder == juce::File() || ! folder.isDirectory())

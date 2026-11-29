@@ -1,6 +1,7 @@
 #include "core/FlCurve.h"
 #include "core/StepSlide.h"
 #include "core/FlpImport.h"
+#include "core/NativeData.h"
 #include "core/RackAutomation.h" // round 190oo (PAT-7)
 #include "core/FlmImport.h" // round 190fn: the FL Studio Mobile Rack generator
 #include "core/FruityDance.h"
@@ -1661,7 +1662,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     if (drumSynthDll->empty() || ! options.fileExists || ! options.fileExists (*drumSynthDll) || ! drumSynthDllUsable (*drumSynthDll))
                         drumSynthDll = std::string();
                 }
-                def.samplePath = *drumSynthDll;
+                def.samplePath = drumSynthDll->empty() && options.roots.factoryData.empty() ? nativedata::ownPath (InstrumentKind::drumsynth) : *drumSynthDll; // (round 190rh: no FL here: LYNX's own waves)
             }
             else if (const auto sound = drumSynthLiveSound (c.pluginState))
                 for (const auto& candidate : drumSampleCandidates (*sound))
@@ -1764,6 +1765,16 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                 adoptedFromPlugin = true;
                 const auto g = channelGain (def.volume) * pluginGain;
                 def.volume = std::clamp ((float) (std::log (10.0 * g + 1.0) / std::log (11.0)), 0.0f, 1.0f);
+            };
+
+            // round 190rh: the engine on FL's state with LYNX's own data set, where FL's file is not on this computer
+            auto playOwnData = [&] (InstrumentKind kind, const char* what) {
+                def.instrument = kind;
+                def.pluginState = c.pluginState;
+                def.samplePath = nativedata::ownPath (kind);
+                adoptedFromPlugin = true;
+                if (options.report != nullptr)
+                    ++options.report->notReproduced[std::string (what) + " not found (FL Studio is not on this computer): LYNX SHARE's own set plays"];
             };
 
             if (name == "3x osc" && ! options.threeOscAsSynth && threeOscStateUsable (c.pluginState))
@@ -1881,6 +1892,8 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     def.samplePath = oscdata;
                     adoptedFromPlugin = true;
                 }
+                else if (miniSynthStateUsable (c.pluginState))
+                    playOwnData (InstrumentKind::minisynth, "MiniSynth: FL's oscillator table (oscdata.dat)");
                 else if (synthFromMiniSynth (c.pluginState, song.bpm, fromPlugin))
                     adopt();
             }
@@ -1964,6 +1977,8 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     def.samplePath = folder;
                     adoptedFromPlugin = true;
                 }
+                else if (gmsStateUsable (c.pluginState) && ! gmsDataUsable (folder)) // (round 190rh; with FL, a state of the user's own waves: as before)
+                    playOwnData (InstrumentKind::gms, "GMS: FL's oscillator waves");
                 else if (synthFromGms (c.pluginState, song.bpm, fromPlugin, pluginGain))
                     adopt();
             }
@@ -2052,6 +2067,11 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     def.modelParams = { c.rootNote >= 0 && c.rootNote <= 127 ? (float) (60 - c.rootNote) : 0.0f };
                     adoptedFromPlugin = true;
                 }
+                else if (slayerStateUsable (c.pluginState))
+                {
+                    playOwnData (InstrumentKind::slayer, "FL Slayer: FL's recorded picks, chords and glide tables");
+                    def.modelParams = { c.rootNote >= 0 && c.rootNote <= 127 ? (float) (60 - c.rootNote) : 0.0f };
+                }
             }
             else if (name == "fruity video player")
             {
@@ -2086,7 +2106,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
             else if (name == "transistor bass")
             {
                 // FL's engine from the raw state (REA_rodada57 §2) with the "303 Pulse" oscillator cycles read at run time
-                // from the user's own engine DLL; there is no conversion to fall back to (state or DLL not usable: the
+                // from the user's own engine DLL; without it LYNX's own cycles (round 190rh; the state not usable: the
                 // channel stays unsupported)
                 const auto dll = resolveFlPath ("%FLStudioFactoryData%\\Plugins\\Fruity\\Generators\\Transistor Bass\\engine_x64.dll", options.roots);
                 if (transistorBassStateUsable (c.pluginState) && ! dll.empty() && options.fileExists && options.fileExists (dll)
@@ -2097,6 +2117,8 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     def.samplePath = dll;
                     adoptedFromPlugin = true;
                 }
+                else if (transistorBassStateUsable (c.pluginState))
+                    playOwnData (InstrumentKind::transistorbass, "Transistor Bass: FL's recorded 303 Pulse cycles");
             }
             else if (name == "fruity soundfont player" || name == "soundfont player")
             {
@@ -2153,6 +2175,8 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     def.samplePath = saw;
                     adoptedFromPlugin = true;
                 }
+                else if (sawerStateUsable (c.pluginState))
+                    playOwnData (InstrumentKind::sawer, "Sawer: FL's oscillator cycle (data.saw)");
             }
             else if (name == "kepler")
             {
@@ -2167,6 +2191,8 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     def.samplePath = dll;
                     adoptedFromPlugin = true;
                 }
+                else if (keplerStateUsable (c.pluginState) && ! keplerExoState (c.pluginState))
+                    playOwnData (InstrumentKind::kepler, "Kepler: FL's LFO shape and noise");
                 else if (synthFromKepler (c.pluginState, fromPlugin, pluginGain))
                     adopt();
             }
@@ -2182,6 +2208,8 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     def.samplePath = dll;
                     adoptedFromPlugin = true;
                 }
+                else if (keplerExoState (c.pluginState) && keplerStateUsable (c.pluginState))
+                    playOwnData (InstrumentKind::keplerExo, "Kepler Exo: FL's LFO shape and noise");
             }
             else if (name == "boobass")
             {
@@ -2196,6 +2224,13 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     for (std::size_t k = 0; k < 3; ++k)
                         def.modelParams.push_back ((float) std::clamp ((int) word (4 + 4 * k), 0, 65535));
                     adoptedFromPlugin = true;
+                }
+                else if (c.pluginState.size() >= 16 && word (0) == 1 && (dll.empty() || ! options.fileExists || ! options.fileExists (dll)))
+                {
+                    playOwnData (InstrumentKind::boobass, "BooBass: FL's multisample");
+                    def.pluginState.clear(); // (its three knobs are the channel's parameters)
+                    for (std::size_t k = 0; k < 3; ++k)
+                        def.modelParams.push_back ((float) std::clamp ((int) word (4 + 4 * k), 0, 65535));
                 }
                 else if (synthFromBooBass (c.pluginState, fromPlugin))
                     adopt();
@@ -2230,6 +2265,8 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                         && ! options.fileExists (folder + "\\Noise Samples\\" + noise))
                         ++options.report->partialEffects["BassDrum noise sample (not found)"];
                 }
+                else if (bassDrumStateUsable (c.pluginState))
+                    playOwnData (InstrumentKind::bassdrum, "BassDrum: FL's oscillator table and noise samples");
                 else if (synthFromBassDrum (c.pluginState, fromPlugin, pluginGain))
                     adopt();
             }
@@ -2249,6 +2286,8 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                         def.samplePath = dll;
                     adoptedFromPlugin = true;
                 }
+                else if (toxicStateUsable (c.pluginState) && ! dllFound && (dll.empty() || ! options.fileExists || ! options.fileExists (dll)))
+                    playOwnData (InstrumentKind::toxic, "Toxic Biohazard: FL's built-in waves");
                 else if (synthFromToxic (c.pluginState, fromPlugin, pluginGain))
                     adopt();
             }
@@ -2268,8 +2307,13 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                                                          options.roots);
                         if (! path.empty() && options.fileExists && options.fileExists (path))
                             def.samplePath = path;
-                        else if (options.report != nullptr)
-                            ++options.report->partialEffects["Morphine noise sample (not found)"];
+                        else
+                        {
+                            if (options.roots.factoryData.empty()) // (round 190rh: no FL here: LYNX's own noise)
+                                def.samplePath = nativedata::ownPath (InstrumentKind::morphine);
+                            if (options.report != nullptr)
+                                ++options.report->partialEffects["Morphine noise sample (not found)"];
+                        }
                     }
                 }
                 else if (synthFromMorphine (c.pluginState, fromPlugin, pluginGain))

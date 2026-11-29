@@ -32,8 +32,14 @@ namespace lynx
 // true when the engine can read this BassDrum state ("SSLF", tag 1kiK/2kiK, 23 parameters)
 bool bassDrumStateUsable (const std::vector<std::uint8_t>& state);
 
+// true when `path` is BassDrum's folder with its table (here, or in this computer's FL installation: core/NativeData.h)
+bool bassDrumDataUsable (const std::string& path);
+
 // the noise sample's file name in a state ("" = none)
 std::string bassDrumNoiseName (const std::vector<std::uint8_t>& state);
+// The state for FL (the .flp export): a noise that is LYNX's own ("LYNX ...", core/NativeData.h) is taken out, FL would ask
+// for it as a missing file. true = there was one
+bool bassDrumTakeOutOwnNoise (std::vector<std::uint8_t>& state);
 
 // byte offset of parameter index (0…22, float 0…1) inside the state, or −1
 int bassDrumParamOffset (const std::vector<std::uint8_t>& state, int index);

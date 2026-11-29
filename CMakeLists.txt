@@ -310,6 +310,22 @@ add_library(lynx_core STATIC
     src/core/HelixBank.cpp
     src/core/LynxModelBank.cpp
     src/core/ModelParams.cpp
+    src/core/FlInstall.cpp
+    src/core/NativeData.cpp
+    src/core/NativeDataSets.cpp
+    src/core/TransistorBassBank.cpp
+    src/core/MiniSynthBank.cpp
+    src/core/SawerBank.cpp
+    src/core/BassDrumBank.cpp
+    src/core/NativeWavesGms.cpp
+    src/core/GmsBank.cpp
+    src/core/SytrusBank.cpp
+    src/core/OgunBank.cpp
+    src/core/MorphineBank.cpp
+    src/core/NativeSlots.cpp
+    src/core/KeplerBank.cpp
+    src/core/SlayerBank.cpp
+    src/core/HarmorBank.cpp
     src/core/ToxicBank.cpp
     src/core/BeepMapBank.cpp
     src/core/GranulizerBank.cpp

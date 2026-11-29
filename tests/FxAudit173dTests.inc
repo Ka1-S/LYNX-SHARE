@@ -144,7 +144,13 @@ bool needsFlFiles (const std::string& effect, const std::string& control)
 {
     // Hardcore's cabinet impulses are read from FL's Plugins\Fruity\Effects\Hardcore\Imp (natives::newEffect, never
     // bundled): without them every Cabinet choice is the bypass
-    return realFlpDir.empty() && effect == "Hardcore" && control == "Cabinet";
+    // Round 190rh: without FL, Vocodex starts from LYNX's own state, where "To mod" (option 110) has nothing to act on in this
+    // programme; why exactly was not found (FL's Default preset is not read without FL)
+    // Maximus, EQUO and Love Philter start from LYNX's neutral states (core/NativeSlots.cpp): no compression curve, flat bands, one
+    // filter unit; their other controls act once the curve, a gain or a unit is set (FL's Default presets set them: 190rh follow-up)
+    if (realFlpDir.empty() && (effect == "Maximus" || effect == "EQUO" || effect == "Fruity Love Philter"))
+        return true;
+    return realFlpDir.empty() && ((effect == "Hardcore" && control == "Cabinet") || (effect == "Vocodex" && control == "To mod"));
 }
 
 void auditRange (int from, int to)

@@ -246,6 +246,7 @@ namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58
 #include "ui/FruitySlicerEditor.h"
 #include "core/GrossBeat.h"
 #include "core/LynxBanks.h"
+#include "core/NativeData.h"
 #include "core/NativeEngines.h"
 #include "ui/ControllerEditors.h"
 #include "ui/NewtoneEditor.h"
@@ -4142,6 +4143,21 @@ public:
         {
             runSettingsShots190qx (args[args.indexOf ("--settingsshots190qx") + 1].unquoted());
             quit();
+            return;
+        }
+
+        if (args.contains ("--nofl190rhlynx"))
+        {
+            const auto i = args.indexOf ("--nofl190rhlynx");
+            setApplicationReturnValue (runNoFl190rhLynx (args[i + 1].unquoted(), args[i + 2].unquoted(), args[i + 3].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
+
+        // --nofl190rhshot <prefix> (round 190rh: Settings > Files > FL Studio folder): src/NoFl190rhCheck.inc
+        if (args.contains ("--nofl190rhshot"))
+        {
+            runNoFl190rhShot (args[args.indexOf ("--nofl190rhshot") + 1].unquoted());
             return;
         }
 
@@ -10647,6 +10663,11 @@ private:
         juce::String issue282Log;
         const auto issue282Result = issue282Check (issue282Log);
         // round 190qt (owner's option A): a project from an FL trial save goes back to FL as one (src/TrialMark190qtCheck.inc)
+        // round 190rh: the FL natives without FL Studio (src/NoFl190rhCheck.inc)
+        juce::String nofl190rhLog;
+        auto nofl190rhResult = noFl190rhCheck (nofl190rhLog);
+        if (nofl190rhResult == "OK")
+            nofl190rhResult = flFolder190rhCheck (nofl190rhLog);
         juce::String trialmark190qtLog;
         const auto trialmark190qtResult = trialMark190qtCheck (trialmark190qtLog);
 
@@ -12128,7 +12149,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && autolinks190ovResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && autolinks190ovResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -12275,6 +12296,7 @@ private:
                << "extras190qk=" << extras190qkResult << "\n"
                << "extras190ro=" << extras190roResult << "\n"
                << "discord190qu=" << discord190quResult << "\n"
+               << "nofl190rh=" << nofl190rhResult << " | " << nofl190rhLog.replace ("\n", "; ") << "\n"
                << "trialmark190qt=" << trialmark190qtResult << (trialmark190qtResult == "OK" ? juce::String() : " | " + trialmark190qtLog.replace ("\n", "; ")) << "\n"
                << "optionsux190qx=" << optionsux190qxResult << "\n"
                << "autolinks190ov=" << autolinks190ovResult << "\n"
@@ -22692,6 +22714,7 @@ private:
 #include "Issue282Check.inc" // round 190qs: issue #282, FL's trial mark and the Patcher generator in Export to FL Studio
 #include "ToolbarShot190qg.inc" // round 190qg: the toolbar never hides anything silently (walk, pictures)
 #include "Issues190qrCheck.inc" // round 190qr: issues #274-#281 (markers, rack meter, zoom, extras)
+#include "NoFl190rhCheck.inc" // round 190rh: the FL natives without FL Studio
 #include "TrialMark190qtCheck.inc" // round 190qt: a project from an FL trial save goes back to FL as one (option A)
 #include "Community190riCheck.inc" // round 190ri: the 0.1.32 community batch
 #include "Perf190rnCheck.inc" // round 190rn: the undo history's memory cap

@@ -24,6 +24,7 @@
 #include "engine/ProjectFile.h"
 #include "engine/RemoteError.h"
 #include "engine/RemoteHistory.h"
+#include "core/NativeData.h"
 #include "core/Sha256.h"
 
 #include "core/Comping.h"
@@ -173,15 +174,18 @@ void adoptCapturedRemoteDevices (Song& model, RackState& published, Song&& captu
 using IONode = juce::AudioProcessorGraph::AudioGraphIOProcessor;
 
 // The FL Studio installation (registry, else the usual folders) to resolve %FLStudio...%.
-FlPathRoots findFlStudioRoots()
+FlPathRoots findFlStudioRoots (int waitMs)
 {
     FlPathRoots roots;
-    const auto fl = findFlStudio();
+    const auto fl = waitMs < 0 ? findFlStudio() : findFlStudio (waitMs);
 
-    if (fl.installDir.isDirectory())
+    if (fl.installDir != juce::File()) // (findFlStudio looked: the drive is not asked again here)
     {
         roots.factoryData = fl.installDir.getFullPathName().toStdString();
         roots.data = fl.installDir.getChildFile ("Data").getFullPathName().toStdString();
+       #if ! JUCE_WINDOWS
+        roots.data = existingPathIgnoringCase (roots.data); // (a Windows drive mounted with other capitals)
+       #endif
     }
 
     if (fl.userData.isDirectory())
@@ -197,9 +201,11 @@ FlPathRoots findFlStudioRoots()
     return roots;
 }
 
-const natives::FlAccess& flStudioAccess()
+namespace
 {
-    static const natives::FlAccess cached = [] {
+natives::FlAccess makeFlAccess()
+{
+    return [] {
         natives::FlAccess access;
         access.roots = findFlStudioRoots();
         access.availability = std::make_shared<natives::FlAccess::AvailabilityMemo>(); // (round 190ry: F8 / layout switches)
@@ -252,7 +258,47 @@ const natives::FlAccess& flStudioAccess()
         };
         return access;
     }();
-    return cached;
+}
+
+std::mutex& flAccessLock()
+{
+    static std::mutex m;
+    return m;
+}
+std::atomic<const natives::FlAccess*>& flAccessNow()
+{
+    static std::atomic<const natives::FlAccess*> p { nullptr };
+    return p;
+}
+// every installation of this session: references handed out stay valid
+std::vector<std::unique_ptr<const natives::FlAccess>>& flAccessKept()
+{
+    static std::vector<std::unique_ptr<const natives::FlAccess>> kept;
+    return kept;
+}
+void buildFlAccess()
+{
+    auto made = std::make_unique<const natives::FlAccess> (makeFlAccess());
+    nativedata::setFactoryData (made->roots.factoryData); // (round 190rh: FL's engine data files, wherever FL is)
+    flAccessNow().store (made.get(), std::memory_order_release);
+    flAccessKept().push_back (std::move (made));
+}
+} // namespace
+
+const natives::FlAccess& flStudioAccess()
+{
+    if (const auto* now = flAccessNow().load (std::memory_order_acquire))
+        return *now;
+    const std::lock_guard<std::mutex> g (flAccessLock());
+    if (flAccessNow().load (std::memory_order_acquire) == nullptr)
+        buildFlAccess();
+    return *flAccessNow().load (std::memory_order_acquire);
+}
+
+void refreshFlStudioAccess()
+{
+    const std::lock_guard<std::mutex> g (flAccessLock());
+    buildFlAccess();
 }
 
 // --- engine/PowerHints.h (rollup 0.1.28, REA round 190hb actions 3 and 4) -------------------------------------------
@@ -602,6 +648,7 @@ AudioEngine::AudioEngine (bool openAudioDevice, int workerThreads, bool userPlug
 {
     // Harmor's resynthesis (round natives190kj): the sample a part names, found as FL finds it (path variables, then the
     // file re-rooted to this PC's FL folders) and decoded by the core (WAV, FL's Ogg-in-WAV, Ogg Vorbis, WavPack)
+    flStudioAccess(); // (round 190rh: found now, so FL's engine data is read from where FL is: core/NativeData.h)
     harmor::setSampleLoader ([] (const std::string& saved, harmor::SampleData& out) {
         const auto& fl = flStudioAccess();
         const auto path = locateFlSample (saved, fl.roots, {}, fl.fileExists);
@@ -4886,7 +4933,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
         loadtrace::add ("parse", loadtrace::msSince (started));
 
         FlpImportOptions options;
-        options.roots = findFlStudioRoots();
+        options.roots = findFlStudioRoots (flStudioImportWaitMs); // (round 190rh: the result depends on FL's files, so a slow drive is waited for)
         options.projectFolder = file.getParentDirectory().getFullPathName().toStdString();
         options.flmResourceRoots = flmResourceFolders(); // round 190fn (O1): FL Studio Mobile Rack generators in an .flp
         // samples on a drive that is not there (unplugged external drive, dead network share): one probe per root

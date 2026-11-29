@@ -1,5 +1,6 @@
 #include "core/NativeEngines.h"
 
+#include "core/BassDrum.h"
 #include "core/DirectWaveState.h"
 
 #include <algorithm>
@@ -9,16 +10,32 @@
 #include "core/FlEffects.h"
 #include "core/FlSamplers.h"
 #include "core/Fpc.h"
+#include "core/Gms.h"
+#include "core/GmsMobile.h"
 #include "core/GrossBeat.h"
 #include "core/HardcoreFx.h"
 #include "core/Harmless.h"
 #include "core/HarmlessFx.h"
+#include "core/DrumSynthLive.h"
+#include "core/Kepler.h"
 #include "core/LynxBanks.h"
 #include "core/MidiOut.h"
+#include "core/MiniSynth.h"
 #include "core/MixSuite.h"
+#include "core/NativeData.h"
+#include "core/NativeSlots.h"
 #include "core/PhysicalModels.h"
+#include "core/Sawer.h"
+#include "core/Slayer.h"
 #include "core/Slicex.h"
+#include "core/Toxic.h"
+#include "core/TransistorBass.h"
 #include "flp/Flp.h"
+
+// TR_NOOP marks the menu texts for translation (tools/i18n_keys.py); the UI translates them
+#ifndef TR_NOOP
+ #define TR_NOOP(text) text
+#endif
 
 namespace lynx::natives
 {
@@ -116,23 +133,26 @@ const std::vector<InstrumentEngine>& instrumentEngines()
 {
     // name, preset folder (Generators), needs, beta. Engines that play from an empty state (LYNX's own defaults) need
     // nothing; the rest start from the user's FL "Default" preset (with its data files: DLL tables, wave folders...).
+    // Round 190rh: an engine with a LYNX bank (core/LynxBankList.inc) and, where it reads FL data, a set of LYNX's own
+    // (core/NativeData.h) needs nothing; with FL installed it still starts from FL's preset.
     static const std::vector<InstrumentEngine> list = {
         { InstrumentKind::threeosc, "3x Osc", "3x Osc", own, false },
-        { InstrumentKind::sytrus, "Sytrus", "Sytrus", fl, false },
-        { InstrumentKind::harmor, "Harmor", "Harmor", fl, true },
+        { InstrumentKind::sytrus, "Sytrus", "Sytrus", own, false },
+        { InstrumentKind::harmor, "Harmor", "Harmor", own, true },
         { InstrumentKind::harmless, "Harmless", "Harmless", own, false },
-        { InstrumentKind::gms, "GMS", "GMS", fl, false },
-        { InstrumentKind::morphine, "Morphine", "Morphine", fl, false },
-        { InstrumentKind::ogun, "Ogun", "Ogun", fl, false },
-        { InstrumentKind::toxic, "Toxic Biohazard", "Toxic Biohazard", fl, false },
-        { InstrumentKind::poizone, "PoiZone", "PoiZone", fl, false },
-        { InstrumentKind::sakura, "Sakura", "Sakura", fl, false },
-        { InstrumentKind::kepler, "Kepler", "Kepler", fl, false },
-        { InstrumentKind::keplerExo, "Kepler Exo", "Kepler Exo", fl, false },
-        { InstrumentKind::transistorbass, "Transistor Bass", "Transistor Bass", fl, false },
-        { InstrumentKind::boobass, "BooBass", "", fl, false }, // (its multisample: the user's BooBass_Eng_x64.dll)
+        { InstrumentKind::gms, "GMS", "GMS", own, false },
+        { InstrumentKind::morphine, "Morphine", "Morphine", own, false },
+        { InstrumentKind::ogun, "Ogun", "Ogun", own, false },
+        { InstrumentKind::autogun, "Autogun", "", own, false }, // (round 190rh: Ogun's engine and bank; FL's plugin database lists it too)
+        { InstrumentKind::toxic, "Toxic Biohazard", "Toxic Biohazard", own, false },
+        { InstrumentKind::poizone, "PoiZone", "PoiZone", own, false },
+        { InstrumentKind::sakura, "Sakura", "Sakura", own, false },
+        { InstrumentKind::kepler, "Kepler", "Kepler", own, false },
+        { InstrumentKind::keplerExo, "Kepler Exo", "Kepler Exo", own, false },
+        { InstrumentKind::transistorbass, "Transistor Bass", "Transistor Bass", own, false },
+        { InstrumentKind::boobass, "BooBass", "", own, false }, // (its multisample: the user's BooBass_Eng_x64.dll)
         { InstrumentKind::simsynth, "SimSynth", "SimSynth", own, false },
-        { InstrumentKind::minisynth, "MiniSynth", "MiniSynth", fl, false },
+        { InstrumentKind::minisynth, "MiniSynth", "MiniSynth", own, false },
         { InstrumentKind::pocketSuperSaw, "Pocket SuperSaw", "", own, false }, // (FL Studio Mobile's SuperSaw: plays from its defaults)
         { InstrumentKind::tetra, "Tetra", "", own, false }, // (round 190hs: LYNX's own FM synth, plays from its defaults: one sine)
         { InstrumentKind::helix, "Helix", "", own, false }, // (round 190ja: LYNX's own wavetable synth, plays from its defaults)
@@ -140,20 +160,21 @@ const std::vector<InstrumentEngine>& instrumentEngines()
         { InstrumentKind::lynxModel, "LYNX Model", "", own, false }, // (round 190ni: LYNX's own physical models, from its bank's Marimba)
         { InstrumentKind::dx10, "Fruity DX10", "Fruity DX10", own, false },
         { InstrumentKind::plucked, "Plucked!", "Plucked!", own, false },
-        { InstrumentKind::sawer, "Sawer", "Sawer", fl, false },
-        { InstrumentKind::beepmap, "BeepMap", "BeepMap", fl, false },
+        { InstrumentKind::sawer, "Sawer", "Sawer", own, false },
+        { InstrumentKind::beepmap, "BeepMap", "BeepMap", own, false },
         { InstrumentKind::flkeys, "FL Keys", "FL Keys", fl, false },
-        { InstrumentKind::slayer, "FL Slayer", "FL Slayer", fl, false },
-        { InstrumentKind::granulizer, "Fruity Granulizer", "Fruity Granulizer", fl, false },
+        { InstrumentKind::slayer, "FL Slayer", "FL Slayer", own, false },
+        { InstrumentKind::granulizer, "Fruity Granulizer", "Fruity Granulizer", own, false },
         { InstrumentKind::wavetraveller, "Wave Traveller", "Wave Traveller", own, false },
         { InstrumentKind::fruityslicer, "Fruity Slicer", "Fruity Slicer", own, false },
         { InstrumentKind::slicex, "Slicex", "", own, false }, // (round 190r: a new one is FL's Default preset values, decks empty)
-        { InstrumentKind::drumaxx, "Drumaxx", "Drumaxx", fl, false },
-        { InstrumentKind::drumpad, "Drumpad", "Drumpad", fl, false },
+        { InstrumentKind::drumaxx, "Drumaxx", "Drumaxx", own, false },
+        { InstrumentKind::drumsynth, "Fruity DrumSynth Live", "", own, false }, // (round 190rh: from LYNX's bank; FL's own presets are 24-patch kits the engine does not read)
+        { InstrumentKind::drumpad, "Drumpad", "Drumpad", own, false },
         { InstrumentKind::fpc, "FPC", "FPC", own, false }, // (without FL: FL's empty kit; the kits are FL's and the user's .fst files)
         { InstrumentKind::directwave, "DirectWave", "", own, false }, // (round 190hz: FL's new DirectWave, 128 empty programs)
-        { InstrumentKind::fruitkick, "Fruit Kick", "Fruit Kick", fl, false },
-        { InstrumentKind::bassdrum, "BassDrum", "BassDrum", fl, false },
+        { InstrumentKind::fruitkick, "Fruit Kick", "Fruit Kick", own, false },
+        { InstrumentKind::bassdrum, "BassDrum", "BassDrum", own, false },
     };
     return list;
 }
@@ -161,13 +182,13 @@ const std::vector<InstrumentEngine>& instrumentEngines()
 const std::vector<EffectEngine>& effectEngines()
 {
     static const std::vector<EffectEngine> list = {
-        { EffectKind::maximus, "Maximus", fl, false },
-        { EffectKind::vocodex, "Vocodex", fl, false },
-        { EffectKind::equo, "EQUO", fl, false },
-        { EffectKind::distructor, "Distructor", fl, false },
-        { EffectKind::lovePhilter, "Fruity Love Philter", fl, false },
-        { EffectKind::grossBeat, "Gross Beat", fl, false },
-        { EffectKind::convolver, "Fruity Convolver", fl, false },
+        { EffectKind::maximus, "Maximus", own, false },
+        { EffectKind::vocodex, "Vocodex", own, false },
+        { EffectKind::equo, "EQUO", own, false },
+        { EffectKind::distructor, "Distructor", own, false },
+        { EffectKind::lovePhilter, "Fruity Love Philter", own, false },
+        { EffectKind::grossBeat, "Gross Beat", own, false },
+        { EffectKind::convolver, "Fruity Convolver", own, false },
         { EffectKind::flPitchShifter, "Pitch Shifter", own, false },
         { EffectKind::vintagePhaser, "Vintage Phaser", own, false },
         { EffectKind::squeeze, "Fruity Squeeze", own, false },
@@ -438,6 +459,101 @@ bool available (const EffectEngine& e, const FlAccess& access)
     return e.needs == Needs::nothing || remembered (access, 1, (int) e.kind, [&] { return hasPresetCandidate (e.presetFolder, false, access); });
 }
 
+namespace
+{
+// the engines that read a data file of FL's: where it is under the installation, and whether LYNX can read it
+struct FlData
+{
+    InstrumentKind kind;
+    const char* path;
+    bool (*usable) (const std::string&);
+};
+constexpr FlData flDataList[] = {
+    { InstrumentKind::transistorbass, "Plugins\\Fruity\\Generators\\Transistor Bass\\engine_x64.dll", &transistorBassDllUsable },
+    { InstrumentKind::minisynth, "Plugins\\Fruity\\Generators\\Minisynth\\oscdata.dat", &miniSynthDataUsable },
+    { InstrumentKind::bassdrum, "Plugins\\Fruity\\Generators\\BassDrum", &bassDrumDataUsable },
+    { InstrumentKind::gms, "Plugins\\Fruity\\Generators\\GMS\\Synth Waves", &gmsDataUsable },
+    { InstrumentKind::boobass, "Plugins\\Fruity\\Generators\\BooBass\\BooBass_Eng_x64.dll", &booBassDllUsable },
+    { InstrumentKind::slayer, "Plugins\\Fruity\\Generators\\FL Slayer\\Slayer_Engine.dll", &slayerDllUsable },
+    { InstrumentKind::drumsynth, "Plugins\\Fruity\\Generators\\Fruity DrumSynth Live\\drumsynth_eng_x64.dll", &drumSynthDllUsable },
+    { InstrumentKind::toxic, "Plugins\\Fruity\\Generators\\Toxic Biohazard\\Toxic Biohazard_x64.dll", &toxicDllUsable },
+    { InstrumentKind::kepler, "Plugins\\Fruity\\Generators\\Kepler\\engine_x64.dll", [] (const std::string& p) { return keplerDllUsable (p) && ! keplerExoDllUsable (p); } },
+    { InstrumentKind::keplerExo, "Plugins\\Fruity\\Generators\\Kepler Exo\\engine_x64.dll", &keplerExoDllUsable },
+    { InstrumentKind::sawer, "Plugins\\Fruity\\Generators\\Sawer\\data.saw", [] (const std::string& path) { return ! sawerReadTable (path).empty(); } },
+};
+
+const FlData* flDataOf (InstrumentKind kind) noexcept
+{
+    for (const auto& d : flDataList)
+        if (d.kind == kind)
+            return &d;
+    return nullptr;
+}
+} // namespace
+
+DataSource dataSource (const ChannelDef& channel)
+{
+    const auto* data = flDataOf (channel.instrument);
+    if (data == nullptr || transistorBassIsFlm (channel) || miniSynthIsFlm (channel) || gmsIsFlm (channel)) // (FL Studio Mobile's builds of the engines have their own rules)
+        return DataSource::notNeeded;
+    if ((channel.instrument == InstrumentKind::toxic || channel.instrument == InstrumentKind::drumsynth) && channel.samplePath.empty())
+        return DataSource::notNeeded; // (the drawn wave and the sine only: LYNX's bank before round 190rh)
+    if (nativedata::isOwn (channel.samplePath))
+        return DataSource::own;
+    if (! channel.samplePath.empty() && data->usable (channel.samplePath))
+        return DataSource::fl;
+    return nativedata::hasOwnSet (channel.instrument) && ! channel.samplePath.empty() ? DataSource::ownForFl : DataSource::missing;
+}
+
+std::string flDataPath (InstrumentKind kind, const FlAccess& access)
+{
+    const auto* data = flDataOf (kind);
+    if (data == nullptr || access.roots.factoryData.empty())
+        return {};
+    const auto path = resolveFlPath (std::string ("%FLStudioFactoryData%\\") + data->path, access.roots);
+    return ! path.empty() && data->usable (path) ? path : std::string();
+}
+
+std::vector<FlDataLine> flDataReport (const FlAccess& access)
+{
+    struct Row
+    {
+        const char* name;
+        const char* path; // a file under the installation
+        bool (*usable) (const std::string&); // null: its being there is enough
+    };
+    static const Row rows[] = {
+        { "Transistor Bass", "Plugins\\Fruity\\Generators\\Transistor Bass\\engine_x64.dll", &transistorBassDllUsable },
+        { "Kepler", "Plugins\\Fruity\\Generators\\Kepler\\engine_x64.dll", [] (const std::string& p) { return keplerDllUsable (p) && ! keplerExoDllUsable (p); } },
+        { "Kepler Exo", "Plugins\\Fruity\\Generators\\Kepler Exo\\engine_x64.dll", &keplerExoDllUsable },
+        { "FL Slayer", "Plugins\\Fruity\\Generators\\FL Slayer\\Slayer_Engine.dll", &slayerDllUsable },
+        { "BooBass", "Plugins\\Fruity\\Generators\\BooBass\\BooBass_Eng_x64.dll", &booBassDllUsable },
+        { "Fruity DrumSynth Live", "Plugins\\Fruity\\Generators\\Fruity DrumSynth Live\\drumsynth_eng_x64.dll", &drumSynthDllUsable },
+        { "Toxic Biohazard", "Plugins\\Fruity\\Generators\\Toxic Biohazard\\Toxic Biohazard_x64.dll", &toxicDllUsable },
+        { "MiniSynth", "Plugins\\Fruity\\Generators\\Minisynth\\oscdata.dat", &miniSynthDataUsable },
+        { "Sawer", "Plugins\\Fruity\\Generators\\Sawer\\data.saw", [] (const std::string& p) { return ! sawerReadTable (p).empty(); } },
+        { "BassDrum", "Plugins\\Fruity\\Generators\\BassDrum\\sounddata", nullptr },
+        { "GMS", "Plugins\\Fruity\\Generators\\GMS\\Synth Waves\\Saw.wav", nullptr },
+        { "FL Keys", "Plugins\\Fruity\\Generators\\FL Keys\\Wavtables\\default.wti", nullptr },
+    };
+    std::vector<FlDataLine> out;
+    for (const auto& r : rows)
+    {
+        FlDataLine line { r.name };
+        const auto path = resolveFlPath (std::string ("%FLStudioFactoryData%\\") + r.path, access.roots);
+        line.there = ! path.empty() && access.fileExists && access.fileExists (path);
+        if (line.there) // (a file this user may not read is there and not readable)
+            line.readable = r.usable != nullptr ? r.usable (path) : access.readFile && ! access.readFile (path).empty();
+        out.push_back (line);
+    }
+    return out;
+}
+
+std::string needsText (InstrumentKind kind)
+{
+    return kind == InstrumentKind::flkeys ? TR_NOOP ("{0} (needs FL Studio for its samples)") : "";
+}
+
 std::optional<ChannelDef> makeChannel (InstrumentKind kind, const FlAccess& access)
 {
     const auto* engine = instrumentEngine (kind);
@@ -447,12 +563,10 @@ std::optional<ChannelDef> makeChannel (InstrumentKind kind, const FlAccess& acce
     if (kind == InstrumentKind::boobass)
     {
         const auto dll = booBassDll (access);
-        if (dll.empty() || ! booBassDllUsable (dll))
-            return std::nullopt;
         ChannelDef def;
         def.name = engine->name;
         def.instrument = kind;
-        def.samplePath = dll;
+        def.samplePath = ! dll.empty() && booBassDllUsable (dll) ? dll : nativedata::ownPath (kind); // (round 190rh)
         // FL's new BooBass is its Plugin database state (Generators\Misc\BooBass.fst: version 1, the three knobs at
         // 0x7fff; round 169l)
         def.modelParams = { 32767.0f, 32767.0f, 32767.0f };
@@ -471,7 +585,18 @@ std::optional<ChannelDef> makeChannel (InstrumentKind kind, const FlAccess& acce
 
     // without FL: the first preset of LYNX's own bank (round 168n)
     if (auto def = banks::defaultChannel (kind, engine->name))
+    {
+        if (def->samplePath.empty() && (kind == InstrumentKind::toxic || kind == InstrumentKind::drumsynth)) // (round 190rh: their waves are LYNX's own)
+        {
+            const auto fl = flDataPath (kind, access);
+            def->samplePath = fl.empty() ? nativedata::ownPath (kind) : fl;
+        }
+        if (kind == InstrumentKind::autogun) // its Magic Dust stage, where FL has it
+            if (const auto dust = resolveFlPath ("%FLStudioFactoryData%\\Plugins\\Fruity\\Generators\\Autogun\\Data\\SG.dat", access.roots);
+                ! dust.empty() && access.fileExists && access.fileExists (dust))
+                def->samplePath = dust;
         return def;
+    }
 
     if (engine->needs != Needs::nothing)
         return std::nullopt;
@@ -565,6 +690,8 @@ std::optional<EffectSlot> makeSlot (EffectKind kind, const FlAccess& access, dou
 
     if (engine->needs != Needs::nothing)
         return std::nullopt;
+    if (auto slot = nativeslots::make (kind)) // (round 190rh: a state of LYNX's own)
+        return slot;
     return makeEffectSlot (kind);
 }
 
