@@ -2895,12 +2895,17 @@ EditOverlay::EditOverlay (Host h, int height) : host (std::move (h)), toolbarHei
     setWantsKeyboardFocus (true);
     setMouseCursor (juce::MouseCursor::DraggingHandCursor);
 
-    for (int p = 0; p < toolbarlayout::presetCount; ++p)
-        presetBox.addItem (tr (toolbarlayout::presetName ((toolbarlayout::Preset) p)), p + 1);
     presetBox.setTextWhenNothingSelected (tr ("Custom"));
+    fillPresetBox();
     presetBox.onChange = [this] {
         const auto id = presetBox.getSelectedId();
-        if (id > 0)
+        if (id >= userPresetId) // round 190ss: the user's own presets too (FL's tray lists its User Presets)
+        {
+            const auto presets = host.userPresets ? host.userPresets() : std::vector<toolbarlayout::UserPreset>();
+            if (juce::isPositiveAndBelow (id - userPresetId, (int) presets.size()))
+                apply (toolbarlayout::applyUserPreset (host.layout(), presets[(std::size_t) (id - userPresetId)]));
+        }
+        else if (id > 0)
             apply (toolbarlayout::applyPreset (host.layout(), (toolbarlayout::Preset) (id - 1)));
     };
     ui::setHint (presetBox, tr ("Toolbar presets: which panels show (LYNX SHARE's own layouts)"), false);
@@ -2910,6 +2915,7 @@ EditOverlay::EditOverlay (Host h, int height) : host (std::move (h)), toolbarHei
         const auto now = host.layout();
         l.iconSize = now.iconSize;
         l.uiScale = now.uiScale;
+        l.pins = now.pins; // (round 190ss: the pinned actions are the user's)
         apply (l);
     };
     ui::setHint (resetButton, tr ("Every panel back, in the default order"));
@@ -2935,10 +2941,31 @@ void EditOverlay::setToolbarHeight (int height)
     repaint();
 }
 
+void EditOverlay::fillPresetBox()
+{
+    presetBox.clear (juce::dontSendNotification);
+    for (int p = 0; p < toolbarlayout::presetCount; ++p)
+        presetBox.addItem (tr (toolbarlayout::presetName ((toolbarlayout::Preset) p)), p + 1);
+    const auto presets = host.userPresets ? host.userPresets() : std::vector<toolbarlayout::UserPreset>();
+    if (! presets.empty())
+    {
+        presetBox.addSectionHeading (tr ("User presets"));
+        for (int i = 0; i < (int) presets.size(); ++i)
+            presetBox.addItem (juce::String::fromUTF8 (presets[(std::size_t) i].name.c_str()), userPresetId + i);
+    }
+    const auto layout = host.layout();
+    if (const auto mine = toolbarlayout::matchingUserPreset (presets, layout); mine >= 0)
+        presetBox.setSelectedId (userPresetId + mine, juce::dontSendNotification);
+    else
+    {
+        const auto p = toolbarlayout::matchingPreset (layout);
+        presetBox.setSelectedId (p < toolbarlayout::presetCount ? p + 1 : 0, juce::dontSendNotification);
+    }
+}
+
 void EditOverlay::layoutChanged()
 {
-    const auto p = toolbarlayout::matchingPreset (host.layout());
-    presetBox.setSelectedId (p < toolbarlayout::presetCount ? p + 1 : 0, juce::dontSendNotification);
+    fillPresetBox();
     repaint();
 }
 

@@ -42,6 +42,11 @@ juce::String current();                       // id of the language in use
 juce::String saved();                         // id stored in the settings (default "en")
 void save (const juce::String& id);           // applied at the next start
 void initialise (const juce::StringArray& commandLine); // --lang <id> overrides the saved setting
+// Round 190ss: the texts of `id` in use from now on, in memory only (what initialise ends with; tests switch with it)
+void apply (const juce::String& id);
+// Round 190ss: the English key of a text shown in the current language ("Datei" -> "File"); the text itself when it is
+// not a translation (English, a name, a text with its values filled in)
+juce::String english (const juce::String& shown);
 
 // The embedded table for a language id (empty for English; English shows a few keys through its display table,
 // resources/i18n/en/display.txt -> ui/I18nEnglish.h, applied by initialise()).

@@ -13291,7 +13291,7 @@ countries: kr
 "Unpinned from the toolbar: {0}" = "툴바에서 고정 해제됨: {0}"
 "Pinned to the toolbar: {0}" = "툴바에 고정됨: {0}"
 "{0}: can't run now" = "{0}: 지금은 실행할 수 없음"
-"this action isn't there now: its menu item, LYNX extra or setting may be off, or the language changed" = "이 동작은 지금 없습니다. 메뉴 항목, LYNX 추가 기능 또는 설정이 꺼져 있거나 언어가 바뀌었을 수 있습니다"
+"this action isn't there now: its menu item, LYNX extra or setting may be off" = "이 동작은 지금 없습니다. 메뉴 항목, LYNX 추가 기능 또는 설정이 꺼져 있을 수 있습니다"
 "it is greyed in its menu too" = "해당 메뉴에서도 흐리게 표시됩니다"
 "Nothing pinned: right-click a row of the command palette › Pin to toolbar" = "고정된 항목 없음: 명령 팔레트의 행을 오른쪽 클릭 › 툴바에 고정"
 "Rename the pinned action" = "고정된 동작 이름 변경"

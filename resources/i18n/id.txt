@@ -13291,7 +13291,7 @@ countries: id
 "Unpinned from the toolbar: {0}" = "Sematan dilepas dari toolbar: {0}"
 "Pinned to the toolbar: {0}" = "Disematkan ke toolbar: {0}"
 "{0}: can't run now" = "{0}: tidak bisa dijalankan sekarang"
-"this action isn't there now: its menu item, LYNX extra or setting may be off, or the language changed" = "aksi ini tidak ada sekarang: item menu, ekstra LYNX, atau pengaturannya mungkin nonaktif, atau bahasa berubah"
+"this action isn't there now: its menu item, LYNX extra or setting may be off" = "aksi ini tidak ada sekarang: item menu, ekstra LYNX, atau pengaturannya mungkin nonaktif"
 "it is greyed in its menu too" = "di menunya juga tampak redup"
 "Nothing pinned: right-click a row of the command palette › Pin to toolbar" = "Belum ada yang disematkan: klik kanan sebuah baris palet perintah › Sematkan ke toolbar"
 "Rename the pinned action" = "Ganti nama aksi tersemat"

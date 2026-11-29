@@ -13291,7 +13291,7 @@ countries: ru by kz
 "Unpinned from the toolbar: {0}" = "Откреплено от панели: {0}"
 "Pinned to the toolbar: {0}" = "Закреплено на панели: {0}"
 "{0}: can't run now" = "{0}: сейчас нельзя выполнить"
-"this action isn't there now: its menu item, LYNX extra or setting may be off, or the language changed" = "этого действия сейчас нет: его пункт меню, дополнение LYNX или настройка могут быть выключены, либо изменился язык"
+"this action isn't there now: its menu item, LYNX extra or setting may be off" = "этого действия сейчас нет: его пункт меню, дополнение LYNX или настройка могут быть выключены"
 "it is greyed in its menu too" = "оно также неактивно в своём меню"
 "Nothing pinned: right-click a row of the command palette › Pin to toolbar" = "Ничего не закреплено: щёлкните правой кнопкой по строке палитры команд › Закрепить на панели"
 "Rename the pinned action" = "Переименовать закреплённое действие"

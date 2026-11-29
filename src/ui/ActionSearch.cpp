@@ -46,6 +46,27 @@ std::vector<actionsearch::Entry> actionSearchEntries (const keys::KeyMap& map)
     return out;
 }
 
+juce::String englishMenuPath (const juce::String& shownPath)
+{
+    juce::StringArray parts;
+    auto rest = shownPath;
+    for (auto at = rest.indexOf (" > "); at >= 0; at = rest.indexOf (" > "))
+    {
+        parts.add (rest.substring (0, at));
+        rest = rest.substring (at + 3);
+    }
+    parts.add (rest);
+    for (auto& part : parts)
+    {
+        part = part.trim();
+        auto key = i18n::english (part);
+        if (key == part && part.containsChar ('&')) // (a menu mnemonic's marker: the key has none)
+            key = i18n::english (part.removeCharacters ("&"));
+        part = key;
+    }
+    return parts.joinIntoString (" > ");
+}
+
 void addMenuItems (std::vector<PaletteItem>& out, const juce::PopupMenu& menu, const juce::String& path, const juce::String& skipSection)
 {
     bool skipping = false;
@@ -83,9 +104,10 @@ void addMenuItems (std::vector<PaletteItem>& out, const juce::PopupMenu& menu, c
             continue;
         PaletteItem p;
         p.entry.kind = actionsearch::Kind::menu;
-        p.entry.id = utf8 ("menu:" + path + " > " + text);
+        // round 190ss: the id is the item's English path, so a pin or a recent entry outlives a change of language
+        p.entry.id = utf8 ("menu:" + englishMenuPath (path + " > " + text));
         p.entry.text = utf8 (text);
-        p.entry.english = p.entry.text;
+        p.entry.english = utf8 (i18n::english (text));
         p.entry.where = utf8 (path);
         p.entry.keys = utf8 (keysText);
         p.entry.enabled = item.isEnabled;

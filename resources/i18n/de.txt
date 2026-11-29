@@ -13291,7 +13291,7 @@ countries: de at ch li lu
 "Unpinned from the toolbar: {0}" = "Von der Leiste gelöst: {0}"
 "Pinned to the toolbar: {0}" = "An die Leiste angeheftet: {0}"
 "{0}: can't run now" = "{0}: lässt sich jetzt nicht ausführen"
-"this action isn't there now: its menu item, LYNX extra or setting may be off, or the language changed" = "Diese Aktion gibt es jetzt nicht: Ihr Menüeintrag, LYNX-Extra oder ihre Einstellung ist vielleicht aus, oder die Sprache wurde geändert"
+"this action isn't there now: its menu item, LYNX extra or setting may be off" = "Diese Aktion gibt es jetzt nicht: Ihr Menüeintrag, LYNX-Extra oder ihre Einstellung ist vielleicht aus"
 "it is greyed in its menu too" = "sie ist auch in ihrem Menü ausgegraut"
 "Nothing pinned: right-click a row of the command palette › Pin to toolbar" = "Nichts angeheftet: Rechtsklick auf eine Zeile der Befehlspalette › An Leiste anheften"
 "Rename the pinned action" = "Angeheftete Aktion umbenennen"

@@ -240,6 +240,11 @@ void initialise (const juce::StringArray& args)
         save (id);
     }
 
+    apply (id);
+}
+
+void apply (const juce::String& id)
+{
     currentId() = id;
     // English has no translation table; its display table (resources/i18n/en/display.txt) changes what a few keys show
     const auto table = id == "en" ? juce::String::fromUTF8 (data::englishDisplay) : tableText (id);
@@ -257,6 +262,25 @@ void initialise (const juce::StringArray& args)
     std::atomic_store (&textMapSlot(), map);
     textGeneration().fetch_add (1, std::memory_order_release);
     juce::LocalisedStrings::setCurrentMappings (strings);
+}
+// Round 190ss: the English key of a text shown in the current language (the current table read backwards; the first key
+// when two translate alike). Built on first use and again after the language's texts changed. Message thread.
+juce::String english (const juce::String& shown)
+{
+    static unsigned builtFor = ~0u;
+    static std::unordered_map<juce::String, juce::String, StringHash> reverse;
+    const auto generation = textGeneration().load (std::memory_order_acquire);
+    if (builtFor != generation)
+    {
+        reverse.clear();
+        if (const auto map = textMap())
+            for (const auto& [key, value] : *map)
+                if (value != key)
+                    reverse.emplace (value, key);
+        builtFor = generation;
+    }
+    const auto it = reverse.find (shown);
+    return it != reverse.end() ? it->second : shown;
 }
 } // namespace i18n
 } // namespace lynx

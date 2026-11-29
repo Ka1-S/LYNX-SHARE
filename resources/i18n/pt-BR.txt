@@ -13465,7 +13465,7 @@ countries: br
 "Unpinned from the toolbar: {0}" = "Desafixado da barra: {0}"
 "Pinned to the toolbar: {0}" = "Fixado na barra: {0}"
 "{0}: can't run now" = "{0}: não pode executar agora"
-"this action isn't there now: its menu item, LYNX extra or setting may be off, or the language changed" = "esta ação não está disponível agora: o item de menu, o extra do LYNX ou a configuração dela pode estar desligado, ou o idioma mudou"
+"this action isn't there now: its menu item, LYNX extra or setting may be off" = "esta ação não está disponível agora: o item de menu, o extra do LYNX ou a configuração dela pode estar desligado"
 "it is greyed in its menu too" = "ela também está esmaecida no menu"
 "Nothing pinned: right-click a row of the command palette › Pin to toolbar" = "Nada fixado: clique com o botão direito numa linha da paleta de comandos › Fixar na barra"
 "Rename the pinned action" = "Renomear a ação fixada"

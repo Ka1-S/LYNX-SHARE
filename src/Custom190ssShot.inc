@@ -479,6 +479,44 @@
             pump (100);
         }
 
+        // ============ #352 (coordinator review): a pinned menu item outlives a change of language ========================
+        {
+            const auto langWas = i18n::current();
+            auto l = ui.getToolbarLayoutForSnapshot();
+            ui.pinActionForSnapshot (menuPin.toStdString(), menuPinName);
+            pump (40);
+            check ("#352 a menu item's id is its English path", menuPin.startsWith ("menu:File > ") || i18n::current() != "en");
+            i18n::apply ("de");
+            ui.refreshPinStatesForSnapshot();
+            const auto inGerman = ui.resolvePaletteEntry (menuPin.toStdString());
+            check ("#352 pinned in English, the language switched to German: still active (\"" + juce::String::fromUTF8 (inGerman.entry.text.c_str()) + "\")",
+                   inGerman.run != nullptr && inGerman.entry.enabled && ui.pinnedBarForSnapshot().hasPins());
+            // a pin kept under its German path (before the ids were English) is read back into the English one
+            juce::String germanId;
+            {
+                const auto deNames = ui.getMenuNamesForSnapshot();
+                const auto deMenu = ui.getMenuForSnapshot (0);
+                for (juce::PopupMenu::MenuItemIterator it (deMenu); it.next();)
+                    if (const auto text = it.getItem().text.upToFirstOccurrenceOf ("\t", false, false).trim(); it.getItem().action != nullptr
+                                                                                                                   && i18n::english (text) == menuPinName)
+                    {
+                        germanId = "menu:" + deNames[0] + " > " + text;
+                        break;
+                    }
+            }
+            auto old = ui.getToolbarLayoutForSnapshot();
+            old.pins = { { germanId.toStdString(), "old", false } };
+            ui.setToolbarLayoutForSnapshot (old);
+            ui.migratePinsForSnapshot();
+            const auto& now = ui.getToolbarLayoutForSnapshot().pins;
+            check ("#352 a pin saved under the German path (" + germanId + ") is migrated to the English id",
+                   germanId.isNotEmpty() && germanId != menuPin && now.size() == 1 && juce::String::fromUTF8 (now[0].id.c_str()) == menuPin);
+            i18n::apply (langWas);
+            l.pins.clear();
+            ui.setToolbarLayoutForSnapshot (l);
+            pump (40);
+        }
+
         ui::motion::enabled() = motionBefore;
         if (prefix.isNotEmpty())
             juce::File (prefix + "-checks.txt").replaceWithText (checks.joinIntoString ("\n") + "\nresult=" + (allOk ? "OK" : "FAIL") + "\n");

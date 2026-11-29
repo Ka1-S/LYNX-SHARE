@@ -13291,7 +13291,7 @@ countries: fr be ch ca lu
 "Unpinned from the toolbar: {0}" = "Désépinglé de la barre : {0}"
 "Pinned to the toolbar: {0}" = "Épinglé à la barre : {0}"
 "{0}: can't run now" = "{0} : exécution impossible maintenant"
-"this action isn't there now: its menu item, LYNX extra or setting may be off, or the language changed" = "cette action n'est pas disponible maintenant : son élément de menu, son extra LYNX ou son réglage est peut-être désactivé, ou la langue a changé"
+"this action isn't there now: its menu item, LYNX extra or setting may be off" = "cette action n'est pas disponible maintenant : son élément de menu, son extra LYNX ou son réglage est peut-être désactivé"
 "it is greyed in its menu too" = "elle est aussi grisée dans son menu"
 "Nothing pinned: right-click a row of the command palette › Pin to toolbar" = "Rien d'épinglé : clic droit sur une ligne de la palette de commandes › Épingler à la barre"
 "Rename the pinned action" = "Renommer l'action épinglée"

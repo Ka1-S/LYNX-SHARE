@@ -2520,6 +2520,10 @@ void MainComponent::setToolbarEditing (bool editing)
     host.panels = [this] { return panelBounds; };
     host.fixedArea = [this] { return fixedToolbarArea; };
     host.hintWidth = [this] { return laidOutHint; }; // (round 190ss: the hint column's grip)
+    host.userPresets = [this] {
+        readUserPresets();
+        return userPresets;
+    };
     host.snapshot = [this] (juce::Rectangle<int> area) {
         // the panel as it looks, without the edit overlay on it
         if (toolbarEditor != nullptr)
