@@ -63,3 +63,9 @@ is not there is passed over and kept. New instruments, presets and the Browser u
 project follow when it is opened again and the metronome's sounds after a restart. LYNX SHARE only reads there.
 
 Test hook: `LYNX_NO_FL=1` makes LYNX SHARE behave as on a computer without FL Studio (no installation, no user data), even where FL is installed; `0` or unset keeps the FL found.
+
+**Without FL Studio** (rounds 190rh / 190sn; docs/PLUGINS.md marks these engines ‡): the native engines play LYNX SHARE's own data
+sets and presets; Hardcore's and Distructor's cabinets are LYNX's own impulses; FL Keys plays the mda ePiano (MIT) as "Rhodes", an
+upright sample set (VCSL, CC0) as "Grand Piano" and LYNX's own organ as "Roto Organ". Still FL Studio's only: FL's own factory
+presets, FL Keys' "mda Piano", the rack compressor types of Harmless and Harmor (off without FL: LYNX's own settings scored
+below "off" against FL's in the plugin quality gate), Soundgoodizer's presets A–D (an approximation plays).
