@@ -12659,3 +12659,5 @@ countries: de at ch li lu
 "Move this rule up (the first matching rule wins)" = "Diese Regel nach oben verschieben (die erste passende Regel gilt)"
 "Move this rule down" = "Diese Regel nach unten verschieben"
 "Typing keyboard settings" = "Einstellungen: Tastatur als Klavier"
+"Pattern clips always open the Piano Roll" = "Pattern-Clips öffnen immer den Piano Roll"
+"Double-clicking a pattern clip or a Picker pattern opens the Piano roll, instead of following \"Edit patterns in\" (General page) for a clip or always opening the Channel Rack for a Picker pattern. Alt+double-click still opens the Channel Rack on a pattern clip. Also on a Picker pattern, Alt+double-click opens the Piano roll." = "Ein Doppelklick auf einen Pattern-Clip oder ein Pattern im Picker öffnet den Piano Roll, anstatt bei einem Clip der Einstellung \"Edit patterns in\" (Seite Allgemein) zu folgen oder bei einem Pattern im Picker immer das Channel Rack zu öffnen. Alt+Doppelklick öffnet bei einem Pattern-Clip weiterhin das Channel Rack. Auch bei einem Pattern im Picker öffnet Alt+Doppelklick den Piano Roll."

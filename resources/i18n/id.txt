@@ -12659,3 +12659,5 @@ countries: id
 "Move this rule up (the first matching rule wins)" = "Pindahkan aturan ini ke atas (aturan pertama yang cocok yang berlaku)"
 "Move this rule down" = "Pindahkan aturan ini ke bawah"
 "Typing keyboard settings" = "Pengaturan keyboard ketik ke piano"
+"Pattern clips always open the Piano Roll" = "Klip pattern selalu membuka Piano Roll"
+"Double-clicking a pattern clip or a Picker pattern opens the Piano roll, instead of following \"Edit patterns in\" (General page) for a clip or always opening the Channel Rack for a Picker pattern. Alt+double-click still opens the Channel Rack on a pattern clip. Also on a Picker pattern, Alt+double-click opens the Piano roll." = "Klik dua kali pada klip pattern atau pattern di Picker akan membuka Piano Roll, alih-alih mengikuti \"Edit patterns in\" (halaman General) untuk klip atau selalu membuka Channel Rack untuk pattern di Picker. Alt+klik dua kali tetap membuka Channel Rack pada klip pattern. Begitu juga pada pattern di Picker, Alt+klik dua kali membuka Piano Roll."

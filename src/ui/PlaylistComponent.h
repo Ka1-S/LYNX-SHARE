@@ -1377,7 +1377,7 @@ public:
     // order they were picked; empty when none is picked.
     std::vector<int> pickedPatterns() const;
 
-    std::function<void()> onOpenPattern;
+    std::function<void (bool altDown)> onOpenPattern;
     std::function<void()> onPatternMenu; // right click on a pattern (it is the current one by then)
     std::function<void()> onNewPattern;  // the "+" under the pattern list
     static constexpr int width = 150;
