@@ -2699,8 +2699,9 @@ void RackState::slotsOfTarget (const Song& song, const AutomationTarget& target,
 
 namespace
 {
-// a level as the UI last set it (RackState::live, round 171c); the snapshot's own value without one
-float liveLevel (const RackState& state, std::vector<std::atomic<float>> LiveLevels::*values, int index, float fallback) noexcept
+// a level as the UI last set it (RackState::live, round 171c); the snapshot's own value without one. (Round 190sp: always
+// inlined, as GCC did on its own before this file grew: once out of line it cost a call per track and block.)
+[[gnu::always_inline]] inline float liveLevel (const RackState& state, std::vector<std::atomic<float>> LiveLevels::*values, int index, float fallback) noexcept
 {
     if (state.live == nullptr || index < 0)
         return fallback;
@@ -8083,7 +8084,8 @@ void RackRenderer::pullInputs (const RackState& state, int t, int n) noexcept
 
 namespace
 {
-bool isSilentBlock (const float* l, const float* r, int n) noexcept
+// (round 190sp: always inlined, see liveLevel)
+[[gnu::always_inline]] inline bool isSilentBlock (const float* l, const float* r, int n) noexcept
 {
     int i = 0;
 #if defined(LYNX_X86)
