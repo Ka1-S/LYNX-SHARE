@@ -3846,7 +3846,7 @@ void ChannelRackComponent::mouseWheelMove (const juce::MouseEvent& e, const juce
     int row = 0;
     const auto area = areaAt (e.x, e.y, row);
 
-    if (area == Area::pan || area == Area::volume || area == Area::route)
+    if ((area == Area::pan || area == Area::volume || area == Area::route) && ui::wheelTurnsKnobs (e)) // (#302: else it scrolls)
     {
         if (const auto v = ui::wheelValue (valueOf (area, row), e, wheel, specFor (area, row)))
         {

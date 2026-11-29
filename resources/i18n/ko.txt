@@ -13296,3 +13296,8 @@ countries: kr
 "{0} runs 1 action" = "{0}은(는) 동작 1개를 실행합니다"
 "{0} runs {1} actions" = "{0}은(는) 동작 {1}개를 실행합니다"
 "Change shortcut..." = "단축키 변경..."
+"Mouse wheel on knobs and faders" = "노브와 페이더에서 마우스 휠"
+"Always turns them (as in FL Studio)" = "항상 돌림 (FL Studio와 같음)"
+"Turns them only with Ctrl held" = "Ctrl을 누를 때만 돌림"
+"Never turns them (the panel scrolls)" = "돌리지 않음 (패널이 스크롤됨)"
+"Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "Channel Rack이나 Mixer를 스크롤하다 노브 위를 지나면 값이 바뀔 수 있습니다. 여기서 휠이 노브와 페이더를 건드리지 않게 하거나 Ctrl이 필요하게 할 수 있습니다"

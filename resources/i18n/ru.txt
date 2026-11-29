@@ -13296,3 +13296,8 @@ countries: ru by kz
 "{0} runs 1 action" = "{0} выполняет 1 действие"
 "{0} runs {1} actions" = "{0} выполняет действий: {1}"
 "Change shortcut..." = "Изменить сочетание клавиш..."
+"Mouse wheel on knobs and faders" = "Колесо мыши на ручках и фейдерах"
+"Always turns them (as in FL Studio)" = "Всегда вращает их (как в FL Studio)"
+"Turns them only with Ctrl held" = "Вращает их только с зажатым Ctrl"
+"Never turns them (the panel scrolls)" = "Никогда не вращает (панель прокручивается)"
+"Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "Прокрутка Channel Rack или Mixer над ручкой может её изменить: здесь можно запретить колесу менять ручки и фейдеры или требовать Ctrl"

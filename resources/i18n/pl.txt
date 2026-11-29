@@ -13296,3 +13296,8 @@ countries: pl
 "{0} runs 1 action" = "{0} uruchamia 1 akcję"
 "{0} runs {1} actions" = "{0} uruchamia akcje: {1}"
 "Change shortcut..." = "Zmień skrót..."
+"Mouse wheel on knobs and faders" = "Kółko myszy na gałkach i suwakach"
+"Always turns them (as in FL Studio)" = "Zawsze je kręci (jak w FL Studio)"
+"Turns them only with Ctrl held" = "Kręci je tylko z wciśniętym Ctrl"
+"Never turns them (the panel scrolls)" = "Nigdy ich nie kręci (panel się przewija)"
+"Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "Przewijanie Channel Rack lub Miksera nad gałką może ją zmienić: tu kółko może omijać gałki i suwaki albo wymagać Ctrl"

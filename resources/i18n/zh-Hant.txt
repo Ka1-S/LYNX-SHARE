@@ -13296,3 +13296,8 @@ countries: tw hk mo
 "{0} runs 1 action" = "{0} 執行 1 個操作"
 "{0} runs {1} actions" = "{0} 執行 {1} 個操作"
 "Change shortcut..." = "變更快速鍵..."
+"Mouse wheel on knobs and faders" = "旋鈕和推桿上的滑鼠滾輪"
+"Always turns them (as in FL Studio)" = "一律轉動 (與 FL Studio 相同)"
+"Turns them only with Ctrl held" = "僅在按住 Ctrl 時轉動"
+"Never turns them (the panel scrolls)" = "從不轉動 (面板捲動)"
+"Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "在 Channel Rack 或 Mixer 中捲動經過旋鈕時可能會改變它：此處可讓滾輪不作用於旋鈕和推桿，或需要按住 Ctrl"

@@ -13296,3 +13296,8 @@ countries: fr be ch ca lu
 "{0} runs 1 action" = "{0} lance 1 action"
 "{0} runs {1} actions" = "{0} lance {1} actions"
 "Change shortcut..." = "Changer le raccourci..."
+"Mouse wheel on knobs and faders" = "Molette de la souris sur les boutons et faders"
+"Always turns them (as in FL Studio)" = "Les tourne toujours (comme dans FL Studio)"
+"Turns them only with Ctrl held" = "Les tourne seulement avec Ctrl enfoncé"
+"Never turns them (the panel scrolls)" = "Ne les tourne jamais (le panneau défile)"
+"Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "Faire défiler le Channel Rack ou le Mixer au-dessus d'un bouton peut le modifier : ici la molette peut laisser les boutons et faders, ou demander Ctrl"

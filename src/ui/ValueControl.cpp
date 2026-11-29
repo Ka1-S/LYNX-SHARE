@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "core/KnobWheel.h" // (issue #302, round 190sr)
 #include "core/ValueMath.h"
 #include "ui/AutomationUi.h"
 #include "ui/I18n.h"
@@ -253,22 +254,25 @@ std::optional<double> wheelValue (double value, const juce::MouseEvent& e, const
 {
     const auto delta = std::abs (wheel.deltaY) >= std::abs (wheel.deltaX) ? wheel.deltaY : -wheel.deltaX;
 
-    if (delta == 0.0f || wheelScrolling())
+    if (delta == 0.0f || wheelScrolling() || ! wheelTurnsKnobs (e))
         return std::nullopt;
 
     const auto notches = (wheel.isReversed ? -1.0 : 1.0) * controls::wheelNotches (delta, wheelNotchSize());
     reportTweak (spec);
+    const auto fineCtrl = e.mods.isCtrlDown() && knobwheel::ctrlIsFine (knobwheel::mode()); // (#302: Ctrl turns it in "Only with Ctrl")
 
     if (spec.wheelPerNotch > 0.0)
     {
-        const auto step = juce::jmax (spec.wheelPerNotch * controls::fineScale (e.mods.isCtrlDown(), e.mods.isShiftDown()), spec.interval);
+        const auto step = juce::jmax (spec.wheelPerNotch * controls::fineScale (fineCtrl, e.mods.isShiftDown()), spec.interval);
         // one step per wheel notch (round 168s: `notches` now counts a click as one notch on every platform; a fast
         // spin that the system sends as one event of several notches moves that many steps)
         return juce::jlimit (spec.minimum, spec.maximum, value + notches * step);
     }
 
-    return controls::wheelValueScaled (value, notches, spec.minimum, spec.maximum, controls::fineScale (e.mods.isCtrlDown(), e.mods.isShiftDown()), spec.interval);
+    return controls::wheelValueScaled (value, notches, spec.minimum, spec.maximum, controls::fineScale (fineCtrl, e.mods.isShiftDown()), spec.interval);
 }
+
+bool wheelTurnsKnobs (const juce::MouseEvent& e) noexcept { return knobwheel::turns (knobwheel::mode(), e.mods.isCtrlDown()); }
 
 // --- menu --------------------------------------------------------------------------------------
 

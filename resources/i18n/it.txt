@@ -13296,3 +13296,8 @@ countries: it ch sm
 "{0} runs 1 action" = "{0} esegue 1 azione"
 "{0} runs {1} actions" = "{0} esegue {1} azioni"
 "Change shortcut..." = "Cambia scorciatoia..."
+"Mouse wheel on knobs and faders" = "Rotella del mouse su manopole e fader"
+"Always turns them (as in FL Studio)" = "Li ruota sempre (come in FL Studio)"
+"Turns them only with Ctrl held" = "Li ruota solo con Ctrl premuto"
+"Never turns them (the panel scrolls)" = "Non li ruota mai (il pannello scorre)"
+"Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "Scorrere il Channel Rack o il Mixer passando su una manopola può cambiarla: qui la rotella può ignorare manopole e fader, o richiedere Ctrl"

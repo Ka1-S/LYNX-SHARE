@@ -13296,3 +13296,8 @@ countries: tr
 "{0} runs 1 action" = "{0} 1 eylem çalıştırır"
 "{0} runs {1} actions" = "{0} {1} eylem çalıştırır"
 "Change shortcut..." = "Kısayolu değiştir..."
+"Mouse wheel on knobs and faders" = "Düğme ve fader'larda fare tekerleği"
+"Always turns them (as in FL Studio)" = "Her zaman çevirir (FL Studio'daki gibi)"
+"Turns them only with Ctrl held" = "Yalnızca Ctrl basılıyken çevirir"
+"Never turns them (the panel scrolls)" = "Asla çevirmez (panel kayar)"
+"Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "Channel Rack veya Mixer'ı bir düğmenin üzerinden kaydırmak onu değiştirebilir: burada tekerlek düğme ve fader'lardan uzak tutulabilir ya da Ctrl gerektirebilir"

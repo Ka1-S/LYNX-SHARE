@@ -13296,3 +13296,8 @@ countries: jp
 "{0} runs 1 action" = "{0} は 1 個のアクションを実行します"
 "{0} runs {1} actions" = "{0} は {1} 個のアクションを実行します"
 "Change shortcut..." = "ショートカットを変更..."
+"Mouse wheel on knobs and faders" = "ノブとフェーダーでのマウスホイール"
+"Always turns them (as in FL Studio)" = "常に回す (FL Studio と同じ)"
+"Turns them only with Ctrl held" = "Ctrl を押しているときだけ回す"
+"Never turns them (the panel scrolls)" = "回さない (パネルがスクロール)"
+"Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "Channel Rack や Mixer をスクロール中にノブの上を通ると値が変わることがあります。ここでホイールをノブやフェーダーに効かせないか、Ctrl を必要にできます"
