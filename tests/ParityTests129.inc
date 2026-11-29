@@ -14,7 +14,7 @@ TEST (factory_presets_resolve_every_value_round129)
             if (! unresolved.empty())
                 std::printf ("  %s / %s: unresolved %s\n", lynx::effectInfo (kind).name, preset.name.c_str(), unresolved.front().c_str());
             CHECK (unresolved.empty());
-            CHECK (! preset.name.empty() && ! preset.values.empty());
+            CHECK (! preset.name.empty() && (! preset.values.empty() || ! preset.state.empty())); // (round 190sn: Maximus' presets are its whole state)
         }
 }
 

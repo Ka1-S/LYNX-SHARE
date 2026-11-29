@@ -444,14 +444,11 @@ bool remembered (const FlAccess& access, int group, int kind, Look&& look)
 
 bool available (const InstrumentEngine& e, const FlAccess& access)
 {
-    // an engine with a LYNX preset bank starts from it without FL (round 168n)
-    if (e.kind != InstrumentKind::boobass && (e.needs == Needs::nothing || banks::hasBank (e.kind)))
+    // an engine with a LYNX preset bank starts from it without FL (round 168n); BooBass plays LYNX's own multisample without
+    // FL's engine file (round 190rh; it was still listed only with the file, round 190sn)
+    if (e.needs == Needs::nothing || banks::hasBank (e.kind))
         return true;
-    return remembered (access, 0, (int) e.kind, [&] {
-        if (e.kind == InstrumentKind::boobass)
-            return ! booBassDll (access).empty();
-        return hasPresetCandidate (e.presetFolder, true, access);
-    });
+    return remembered (access, 0, (int) e.kind, [&] { return hasPresetCandidate (e.presetFolder, true, access); });
 }
 
 bool available (const EffectEngine& e, const FlAccess& access)

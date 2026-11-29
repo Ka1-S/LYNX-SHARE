@@ -93,6 +93,10 @@
                  || flStudioAccess().roots.factoryData != install.getFullPathName().toStdString() || nativedata::factoryData() != flStudioAccess().roots.factoryData)
             return done ("ERROR the FL Studio folder was not used without a restart");
         install.deleteRecursively();
+        // (the finder answers from its last look and looks again after 5 s: a folder that went away is passed over then;
+        // round 190sn: on Windows, without LYNX_FL_INSTALL, the check asked before that look)
+        for (int i = 0; i < 120 && findFlStudio().installDir == install; ++i)
+            juce::Thread::sleep (100);
         if (findFlStudio().installDir == install || flFolderSetting() != install.getFullPathName())
             return done ("ERROR a folder that is gone was used, or forgotten");
         return done ("OK");

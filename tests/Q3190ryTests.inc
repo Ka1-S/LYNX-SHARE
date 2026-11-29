@@ -132,13 +132,10 @@ TEST (q3190ry_availability_memo)
 {
     using namespace lynx;
     using q3190ry::FakeFl;
-    const natives::EffectEngine* engine = nullptr;
-    for (const auto& e : natives::effectEngines())
-        if (engine == nullptr && e.needs != natives::Needs::nothing && std::string (e.presetFolder).size() > 0)
-            engine = &e;
-    CHECK (engine != nullptr);
-    if (engine == nullptr)
-        return;
+    // (round 190sn: every listed FL effect now has a start of LYNX's own, so none looks for FL's presets; an engine that
+    // needs FL's Default preset, as the listed ones did before round 190rh, is made here)
+    const natives::EffectEngine needsFl { EffectKind::maximus, "Maximus", natives::Needs::flStudio, false };
+    const auto* engine = &needsFl;
     FakeFl f;
     f.files = { "/fl/Data/Patches/Plugin presets/Effects/" + std::string (engine->presetFolder) + "/Big hall.fst" };
     auto fl = f.access();
