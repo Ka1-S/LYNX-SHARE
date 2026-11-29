@@ -39,6 +39,7 @@
 #include "core/PinnedTracks.h" // round 190so (#293)
 #include "core/ViewExtras.h"  // round 190so (#294, #305, #343)
 #include "core/SlotAltClick.h" // round 190sr (issue #320)
+#include "core/EditorGestures.h" // round 190sr (issue #273)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -218,6 +219,8 @@ bool readUiOption (const juce::String& key, bool on)
         patternclipopen::enabled() = on;
     else if (key == "slotAltClickDeletes") // issue #320 (round 190sr, LYNX extra)
         slotaltclick::deletes() = on;
+    else if (key == "selectToolResizes") // issue #273 (round 190sr, LYNX extra)
+        gesture::selectToolResizes() = on;
     else
         return false;
     return true;
@@ -278,7 +281,8 @@ juce::String uiOptionsText()
            + "\nsecondaryTimeUnit=" + juce::String (toolbarextras::unitToInt (toolbarextras::secondaryUnit))
            + "\nmarkerNumberKeys=" + juce::String (markerjump::numberKeys ? 1 : 0) + "\nemptyDoubleClick=" + juce::String (emptyworkspace::doubleClick ? 1 : 0)
            + "\nalwaysPianoRoll=" + juce::String (patternclipopen::enabled() ? 1 : 0)
-           + "\nslotAltClickDeletes=" + juce::String (slotaltclick::deletes() ? 1 : 0); // (round 190sr, issue #320)
+           + "\nslotAltClickDeletes=" + juce::String (slotaltclick::deletes() ? 1 : 0) // (round 190sr, issue #320)
+           + "\nselectToolResizes=" + juce::String (gesture::selectToolResizes() ? 1 : 0); // (round 190sr, issue #273)
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -370,6 +374,8 @@ std::optional<bool> extraOn (std::string_view id)
         return patternclipopen::enabled();
     if (id == "mixer.altClickDeletes") // round 190sr (issue #320)
         return slotaltclick::deletes();
+    if (id == "editing.selectToolResizes") // round 190sr (issue #273)
+        return gesture::selectToolResizes();
     return std::nullopt;
 }
 
@@ -465,6 +471,8 @@ bool setExtra (std::string_view id, bool on)
         patternclipopen::enabled() = on;
     else if (id == "mixer.altClickDeletes") // round 190sr (issue #320)
         slotaltclick::deletes() = on;
+    else if (id == "editing.selectToolResizes") // round 190sr (issue #273)
+        gesture::selectToolResizes() = on;
     else
         return false;
     if (onChanged)

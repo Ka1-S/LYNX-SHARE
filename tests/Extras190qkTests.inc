@@ -52,7 +52,9 @@ TEST (extras190qk_default_lists)
                             // round 190se (issue #323): FL 2026's double click on a sample only previews it
                             "browser.doubleClickAdds",
                             // round 190sr (issue #320): FL 2026's Alt+click on a slot opens the effect
-                            "mixer.altClickDeletes" })
+                            "mixer.altClickDeletes",
+                            // round 190sr (issue #273): FL 2026's Select tool only selects
+                            "editing.selectToolResizes" })
         CHECK (! extras::defaultOn (id) && ! extras::flExactOn (id));
     // FL-exact: FL's own two on, the stretched clips' loop (issue #25) off
     CHECK (extras::flExactOn ("general.escCloses") && extras::flExactOn ("general.startPage"));
