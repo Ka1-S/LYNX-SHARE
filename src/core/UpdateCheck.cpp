@@ -1046,6 +1046,58 @@ InstallingNote parseInstalling (const std::string& text)
     return note;
 }
 
+std::string formatAppImageNote (const AppImageNote& note)
+{
+    return "version=" + note.version + "\nfrom=" + note.from + "\nrollback=" + std::string (note.rollback ? "1" : "0") + "\nold=" + note.oldCopy + "\n";
+}
+
+AppImageNote parseAppImageNote (const std::string& text)
+{
+    AppImageNote note;
+    std::istringstream in (text);
+    std::string line;
+    while (std::getline (in, line))
+    {
+        const auto eq = line.find ('=');
+        if (eq == std::string::npos)
+            continue;
+        const auto key = trim (line.substr (0, eq));
+        auto value = line.substr (eq + 1);
+        if (! value.empty() && value.back() == '\r')
+            value.pop_back();
+        if (key == "version")
+            note.version = trim (value);
+        else if (key == "from")
+            note.from = trim (value);
+        else if (key == "rollback")
+            note.rollback = trim (value) == "1";
+        else if (key == "old")
+            note.oldCopy = value; // (a path: its spaces are kept)
+    }
+    return note;
+}
+
+AppImageNoteUse appImageNoteUse (const AppImageNote& note, const Version& running)
+{
+    const auto version = parseVersion (note.version), from = parseVersion (note.from);
+    if (! version.valid || ! running.valid)
+        return AppImageNoteUse::drop;
+    if (compare (running, version) == 0)
+        return AppImageNoteUse::show;
+    if (from.valid && compare (running, from) == 0)
+        return AppImageNoteUse::keep;
+    return AppImageNoteUse::drop;
+}
+
+std::string appImageOldCopy (bool byTool, const std::string& current, const std::string& downloaded)
+{
+    if (current.empty())
+        return {};
+    if (byTool)
+        return current + ".zs-old";
+    return downloaded == current ? std::string() : current;
+}
+
 bool cacheFresh (std::int64_t lastCheckMs, std::int64_t nowMs)
 {
     return lastCheckMs > 0 && nowMs >= lastCheckMs && nowMs - lastCheckMs < cacheLifetimeMs;

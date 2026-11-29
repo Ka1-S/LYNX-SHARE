@@ -2672,7 +2672,13 @@ struct PlaylistTrack
 
 // Splits a clip at `tick` (absolute): the original keeps the start and the return value is the rest.
 // `tick` must be inside the clip.
-Clip splitClip (Clip& clip, std::int64_t tick);
+// Audio clips (issue #349, round 190sr): the original keeps its fade-in and the rest its fade-out; the two sides of the cut
+// lose the fade, its tension, shape and manual bit they had (before, both pieces kept both fades: a fade-out longer than the
+// left piece faded it over its whole length, and the right piece faded in where the cut is). `cutFade` (ticks): the
+// fade each side of the cut gets instead (cutFadeTicks).
+Clip splitClip (Clip& clip, std::int64_t tick, std::int64_t cutFade = 0);
+// Issue #349 (round 190sr): the fade a cut gives each of its sides at `bpm` (ticks)
+std::int64_t cutFadeTicks (double bpm) noexcept;
 
 // A Playlist arrangement (FL allows several per project).
 // A bar on the ruler: where it starts, how many beats (quarter notes) it has and its number (1, 2, ...).

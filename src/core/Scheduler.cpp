@@ -687,13 +687,18 @@ NoteEvent audioClipNote (const Song& song, const Clip& clip, std::size_t clipInd
 
     // FL's per-clip edge declicker (round 189i, clipops::declickChoice): a Disabled side plays without the channel's
     // declicker, a manual side neither. FL /R renders (round 189l): a side FL marks as joined seamlessly (choice 1)
-    // still takes it, so two clips that continue each other crossfade through the release and the attack
+    // still takes it, so two clips that continue each other crossfade through the release and the attack; round 190sr
+    // (issue #349, FL 2026's own Slice tool and /R render): a START marked joined takes no attack (the cut plays as the
+    // uncut clip)
     const auto declickBits = [&]
     {
         std::uint16_t bits = 0;
         for (int side = 0; side < 2; ++side)
         {
-            const auto off = clipops::declickChoice (clip, side) == clipops::declickDisabled;
+            // (issue #349, round 190sr: FL 2026 plays a start "joined seamlessly" (a cut's right piece) without the attack:
+            // its render of a cut clip equals the uncut one; clipops::updateJoins keeps the mark only while the pieces join)
+            const auto off = clipops::declickChoice (clip, side) == clipops::declickDisabled
+                             || (side == 0 && clipops::declickChoice (clip, side) == clipops::declickJoined);
             bits |= (std::uint16_t) ((off ? (side == 0 ? 32 : 64) : 0) | (clipops::manualFade (clip, side) ? (side == 0 ? 128 : 256) : 0));
         }
         return bits;

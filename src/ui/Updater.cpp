@@ -101,6 +101,13 @@ juce::File appImageFile()
     return juce::File::isAbsolutePath (path) && juce::File (path).existsAsFile() ? juce::File (path) : juce::File();
 }
 
+// set when this start follows an update: no automatic check this session (the "updated" bar stays)
+bool& justUpdatedFlag()
+{
+    static bool flag = false;
+    return flag;
+}
+
 void log (const juce::String& line)
 {
     updateFolder().createDirectory();
@@ -140,6 +147,8 @@ public:
     Host host;
     // round 190gh (B2): `release` is an older version being installed (Help › Go back to...), not an update
     bool rollingBack = false;
+    // round 190sr (QUEUE 0.1.33 item 42): after an AppImage update, the old copy still on disk (the bar offers to delete it)
+    juce::File oldCopy;
 
     void stop()
     {
@@ -650,6 +659,103 @@ void restartInto (const juce::File& program)
     });
 }
 
+// round 190sr (QUEUE 0.1.33 item 42): the AppImage's note for the next start (core/UpdateCheck.h AppImageNote): the bar
+// "was updated to" (or "went back to") and the old copy to offer for deletion. Written once the new AppImage is on disk.
+juce::File appImageNotePath() { return platform::settingsFile ("appimage-update.txt"); }
+juce::File appImageNotesPath() { return platform::settingsFile ("appimage-update-notes.md"); }
+
+void writeAppImageNote (const juce::File& current, const juce::File& downloaded, bool byTool)
+{
+    auto& c = controller();
+    update::AppImageNote note;
+    note.version = c.release.version.text();
+    note.from = runningVersion().text();
+    note.rollback = c.rollingBack;
+    note.oldCopy = update::appImageOldCopy (byTool, current != juce::File() ? utf8 (current.getFullPathName()) : std::string(),
+                                            downloaded != juce::File() ? utf8 (downloaded.getFullPathName()) : std::string());
+    safewrite::replaceWithText (appImageNotesPath(), fromUtf8 (c.release.body));
+    safewrite::replaceWithText (appImageNotePath(), fromUtf8 (update::formatAppImageNote (note)));
+    log ("AppImage note: " + fromUtf8 (note.version) + " replaces " + fromUtf8 (note.from) + (note.oldCopy.empty() ? juce::String() : ", old copy " + fromUtf8 (note.oldCopy)));
+}
+
+// the start after an AppImage update: the bar, once the version the note names runs
+void afterAppImageUpdate()
+{
+    const auto file = appImageNotePath();
+    if (! file.existsAsFile())
+        return;
+    const auto note = update::parseAppImageNote (utf8 (file.loadFileAsString()));
+    const auto use = update::appImageNoteUse (note, runningVersion());
+    if (use == update::AppImageNoteUse::keep)
+        return;
+    const auto body = appImageNotesPath().loadFileAsString();
+    file.deleteFile();
+    appImageNotesPath().deleteFile();
+    if (use != update::AppImageNoteUse::show)
+    {
+        log ("AppImage note of " + fromUtf8 (note.version) + " dropped: " + fromUtf8 (runningVersion().text()) + " runs");
+        return;
+    }
+    justUpdatedFlag() = true;
+    auto& c = controller();
+    c.rollingBack = note.rollback;
+    c.release = {};
+    const auto installed = update::parseVersion (note.version);
+    for (const auto& r : update::parseReleases (utf8 (cachePath().loadFileAsString())))
+        if (update::compare (r.version, installed) == 0)
+            c.release = r;
+    if (c.release.tag.empty())
+    {
+        c.release.version = installed;
+        c.release.body = utf8 (body);
+    }
+    // the old copy, when it is still there and is not the file running now
+    const auto old = juce::File::isAbsolutePath (fromUtf8 (note.oldCopy)) ? juce::File (fromUtf8 (note.oldCopy)) : juce::File();
+    c.oldCopy = old.existsAsFile() && old != appImageFile() ? old : juce::File();
+    log ("after start: AppImage updated to " + fromUtf8 (note.version) + (c.oldCopy != juce::File() ? ", old copy " + c.oldCopy.getFullPathName() : juce::String()));
+    c.setPhase (Phase::updated);
+}
+
+// the bar's "Delete the old copy...": asks first, names the file and its size
+void askToDeleteOldCopy()
+{
+    auto& c = controller();
+    const auto old = c.oldCopy;
+    if (! old.existsAsFile())
+    {
+        c.oldCopy = juce::File();
+        c.sendChangeMessage();
+        return;
+    }
+    const auto running = appImageFile();
+    // (juce::String (x, 0) writes every digit: "0.000413895")
+    const auto mb = (double) old.getSize() / (1024.0 * 1024.0);
+    const auto megabytes = mb >= 10.0 ? juce::String (juce::roundToInt (mb)) : juce::String (mb, 1);
+    const auto text = tr ("The copy of the version before the update is still on disk:\n{0} ({1} MB)\n\nLYNX SHARE {2} runs from {3}. Delete the old copy?",
+                          { old.getFullPathName(), megabytes, versionText (c.release),
+                            running != juce::File() ? running.getFullPathName() : juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName() });
+    // (the download path: the old AppImage itself, which a menu entry or a shortcut may still start)
+    const auto launcherNote = old.getFileExtension() == ".zs-old" ? juce::String()
+                                                                  : "\n\n" + tr ("A menu entry or shortcut that starts the old file stops working.");
+    if (platform::testMode())
+        platform::testModeLog ("update: asks to delete " + old.getFullPathName());
+    juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, tr ("Delete the old copy?"), text + launcherNote, tr ("Delete"), tr ("Cancel"), nullptr,
+                                        juce::ModalCallbackFunction::create ([old] (int result) {
+                                            if (result != 1)
+                                                return;
+                                            auto& ctl = controller();
+                                            if (old.deleteFile())
+                                            {
+                                                log ("deleted the old copy " + old.getFullPathName());
+                                                ctl.oldCopy = juce::File();
+                                                ctl.sendChangeMessage();
+                                            }
+                                            else
+                                                message (juce::MessageBoxIconType::WarningIcon, tr ("Delete the old copy?"),
+                                                         tr ("{0} could not be deleted.", { old.getFullPathName() }));
+                                        }));
+}
+
 void appImageUpdate()
 {
     auto& c = controller();
@@ -686,6 +792,7 @@ void appImageUpdate()
                 {
                     controller().result = current;
                     recordSwitch();
+                    writeAppImageNote (current, {}, true); // (round 190sr: the bar after the restart, the .zs-old)
                     controller().setPhase (Phase::ready);
                 }
                 else if (cancelled)
@@ -702,10 +809,11 @@ void appImageUpdate()
     if (! folder.hasWriteAccess())
         folder = downloadsFolder();
     folder.createDirectory();
-    downloadThen (folder, [] (const juce::File& file) {
+    downloadThen (folder, [current] (const juce::File& file) {
         file.setExecutePermission (true);
         controller().result = file;
         recordSwitch();
+        writeAppImageNote (current, file, false); // (round 190sr: the bar after the restart, the old AppImage)
         controller().setPhase (Phase::ready);
     });
 }
@@ -803,8 +911,6 @@ void setAutomatic (bool on)
 
 void setHost (Host host) { controller().host = std::move (host); }
 
-// set when this start follows an update: no automatic check this session (the "updated" bar stays)
-static bool justUpdated = false;
 
 void startAutomaticCheck()
 {
@@ -816,7 +922,7 @@ void startAutomaticCheck()
         goBack();
         return;
     }
-    if (! offered() || ! automatic() || justUpdated)
+    if (! offered() || ! automatic() || justUpdatedFlag())
         return;
     // issue #233 (round 190ns): never before the first start's welcome wizard was answered (it shows this choice; its
     // Finish starts the check when it is ticked)
@@ -978,7 +1084,7 @@ void afterStart()
         log ("after start: update result " + result + (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()));
         if (result == "ok")
         {
-            justUpdated = true;
+            justUpdatedFlag() = true;
             auto& c = controller();
             if (const auto replaced = update::parseVersion (utf8 (from)); replaced.valid)
             {
@@ -1007,6 +1113,7 @@ void afterStart()
     }
     folder.getChildFile ("installing.txt").deleteFile();
     folder.getChildFile ("installing-notes.md").deleteFile();
+    afterAppImageUpdate(); // (round 190sr)
     // the installer and the helper copy of LYNX.exe go (nothing has been downloaded yet in this session)
     for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "*.exe;*.part;*.tmp"))
         f.deleteFile();
@@ -1165,6 +1272,8 @@ UpdateBar::UpdateBar()
             c.result.revealToUser();
         else if (c.phase == Phase::failed)
             juce::URL (releasePage (c.release)).launchInDefaultBrowser();
+        else if (c.phase == Phase::updated)
+            askToDeleteOldCopy(); // (round 190sr)
     };
     closeButton.onClick = [] {
         auto& c = controller();
@@ -1258,6 +1367,9 @@ void UpdateBar::refresh()
                                  : tr ("LYNX SHARE was updated to {0}", { v });
             notesButton.setButtonText (tr ("What's new"));
             notesButton.setVisible (! c.release.body.empty() && ! c.rollingBack);
+            // round 190sr: after an AppImage update, the old copy (asks first)
+            otherButton.setButtonText (tr ("Delete the old copy..."));
+            otherButton.setVisible (c.oldCopy != juce::File());
             break;
         case Phase::idle:
         case Phase::checking: show = false; break;
@@ -1282,10 +1394,12 @@ void UpdateBar::showForSnapshot (int state)
     c.result = downloadsFolder().getChildFile ("LYNX-0.1.22-alpha-windows-x64.zip");
     c.error = tr ("the download is damaged (its checksum does not match)");
     c.progress = 0.42f;
-    c.rollingBack = state >= 4; // (round 190gh: going back, downloading; went back)
+    c.rollingBack = state == 4 || state == 5; // (round 190gh: going back, downloading; went back)
     if (c.rollingBack)
         c.release.version = update::parseVersion ("0.1.27");
-    c.phase = state == 1 || state == 4 ? Phase::downloading : state == 2 ? Phase::failed : state == 3 ? Phase::ready : state == 5 ? Phase::updated : Phase::available;
+    // (round 190sr: 6 = updated AppImage with its old copy on disk)
+    c.oldCopy = state == 6 ? downloadsFolder().getChildFile ("LYNX-0.1.21-alpha-x86_64.AppImage") : juce::File();
+    c.phase = state == 1 || state == 4 ? Phase::downloading : state == 2 ? Phase::failed : state == 3 ? Phase::ready : state == 5 || state == 6 ? Phase::updated : Phase::available;
     c.hidden = false;
     refresh();
 }

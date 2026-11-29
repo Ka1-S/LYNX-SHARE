@@ -18,6 +18,8 @@ void showShortcutManager (std::function<void()> onChanged, bool flFileKeys = fal
 
 // The content, for --snapshot mode (`persistent` false: a sample change, nothing saved).
 std::unique_ptr<juce::Component> makeShortcutManagerPanel (bool persistent, std::function<void()> onChanged = {});
+// Issue #350 (round 190sr), checks: the panel shows a key conflict ("Assign anyway" / "Cancel") for its selected action.
+bool showShortcutConflictForCheck (juce::Component& panel);
 
 // The key map file (%APPDATA%\LYNX\keys.json).
 juce::File keyMapFile();

@@ -263,7 +263,7 @@ public:
     void resized() override
     {
         auto area = getLocalBounds();
-        editorArea = area.removeFromBottom (150);
+        editorArea = area.removeFromBottom (editorHeight);
         area.reduce (14, 12);
         auto top = area.removeFromTop (30);
         search.setBounds (top.removeFromLeft (juce::jmin (340, top.getWidth() / 2)));
@@ -275,31 +275,55 @@ public:
         area.removeFromTop (10);
         list.setBounds (area);
 
-        auto e = editorArea.reduced (14, 12);
-        auto titleRow = e.removeFromTop (24);
+        auto e = editorArea.reduced (14, margin);
+        auto titleRow = e.removeFromTop (titleRowHeight);
         resetAll.setBounds (titleRow.removeFromRight (110));
         titleRow.removeFromRight (8);
         openFile.setBounds (titleRow.removeFromRight (120));
         actionTitle.setBounds (titleRow);
-        actionWhere.setBounds (e.removeFromTop (18));
-        e.removeFromTop (6);
-        chordsArea = e.removeFromTop (30);
+        actionWhere.setBounds (e.removeFromTop (whereRow));
+        e.removeFromTop (gap);
+        chordsArea = e.removeFromTop (chordsRow);
         catcher.setBounds (chordsArea.withWidth (juce::jmin (380, chordsArea.getWidth())));
-        e.removeFromTop (6);
-        auto buttons = e.removeFromTop (28);
+        e.removeFromTop (gap);
+        auto buttons = e.removeFromTop (buttonRow);
         for (auto* b : { &addKey, &replaceKey, &clearKeys, &resetOne })
         {
             b->setBounds (buttons.removeFromLeft (b == &resetOne ? 140 : 120));
             buttons.removeFromLeft (8);
         }
-        e.removeFromTop (6);
-        auto msg = e.removeFromTop (24);
+        e.removeFromTop (gap);
+        // (issue #350, round 190sr: the editor was 150 px with 12 px margins, so this row kept 8 px and "Assign anyway" /
+        // "Cancel" were drawn a few px tall; editorHeight now adds up every row)
+        auto msg = e.removeFromTop (buttonRow);
         cancel.setBounds (msg.removeFromRight (90));
         msg.removeFromRight (8);
         assign.setBounds (msg.removeFromRight (130));
         msg.removeFromRight (8);
         message.setBounds (msg);
     }
+
+    // issue #350 (round 190sr): a conflict shown for the check, as a caught key that another action of the same place
+    // uses; false when none was found
+    bool showConflictForCheck()
+    {
+        const auto* a = selectedAction();
+        if (a == nullptr)
+            return false;
+        for (const auto& other : keys::actions())
+            if (std::string (other.id) != a->id && other.context == a->context)
+                for (const auto& chord : map.chordsFor (other.id))
+                    if (! map.actionsWith (chord, a->context, a->id).empty())
+                    {
+                        caught (chord);
+                        return assign.isVisible();
+                    }
+        return false;
+    }
+
+    // the editor's rows, top to bottom (margins, title, place, keys, buttons, the conflict row)
+    static constexpr int margin = 12, gap = 6, titleRowHeight = 24, whereRow = 18, chordsRow = 30, buttonRow = 28;
+    static constexpr int editorHeight = margin + titleRowHeight + whereRow + gap + chordsRow + gap + buttonRow + gap + buttonRow + margin;
 
 private:
     // --- list --------------------------------------------------------------------------------------------------
@@ -561,5 +585,11 @@ void showShortcutManager (std::function<void()> onChanged, bool flFileKeys)
 std::unique_ptr<juce::Component> makeShortcutManagerPanel (bool persistent, std::function<void()> onChanged)
 {
     return std::make_unique<ShortcutPanel> (persistent, std::move (onChanged));
+}
+
+bool showShortcutConflictForCheck (juce::Component& panel)
+{
+    auto* p = dynamic_cast<ShortcutPanel*> (&panel);
+    return p != nullptr && p->showConflictForCheck();
 }
 } // namespace lynx
