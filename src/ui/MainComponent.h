@@ -608,6 +608,29 @@ private:
     // `afterSaved`: runs once the project is on disk, also when a "Save as" dialog had to ask first (never after a
     // cancelled dialog or a failed save).
     void save (bool askForFile, std::function<void()> afterSaved = {});
+public:
+    // Round 190sp (0.1.33 perf, QUEUE item 21): a save writes the project on a worker thread, as the timed backup does: the
+    // message thread reads the plugins' states and copies the song, then answers again (Patience: 0.6 s on a fast disk, 1.4 s
+    // on a hard disk before). The project counts as saved from that copy on (an edit made while the file is written marks it
+    // modified again); a write that fails says so, as before, and marks it modified. Waits for a save still being written
+    // and finishes it here (its title, Recent files, `afterSaved`): another save, Save changes? / quit, closing the window,
+    // and --demo's file.save (scripts expect the file on disk) call it.
+    void finishPendingSave();
+    bool isSaveWriting() const noexcept { return pendingSave != nullptr; }
+private:
+    struct SaveJob
+    {
+        juce::File file, backup; // the project's file; the copy of the version it replaces (none: no copy)
+        juce::String stem;       // the backups' name (rotated once the copy is good)
+        std::function<void()> onSaved; // message thread, after a good write
+        bool ok = false, backupOk = false, finished = false;
+        juce::String error;
+        juce::WaitableEvent written { true }; // (manual reset: it stays signalled once the file is written)
+    };
+    std::shared_ptr<SaveJob> pendingSave;
+    // the copy of the song and the layout go to the worker; `onSaved` runs on the message thread after a good write
+    void writeProjectInBackground (const juce::File& file, bool keepReplacedCopy, std::function<void()> onSaved);
+    void finishSave (const std::shared_ptr<SaveJob>& job);
     void exportAudio (int format = -1); // −1: the last export's format(s); 0 WAV, 1 MP3, 2 OGG, 3 FLAC alone
     void exportForOtherApps();          // File › Export › For other apps... (round 184a S9; also the Finish dock's row)
     void exportMidiFile();
@@ -658,7 +681,6 @@ private:
     liveui::Context liveContext();       // the live session's (round 169b)
     void startLiveFromCommandLine();     // --live-host code.txt / --live-join CODE|@code.txt (scripted GUI checks)
     void collectSamples();
-    void keepOverwrittenCopy (const juce::File& file); // the previous file of a save, kept in the backup folder
     void rotateBackups (const juce::String& stem);
     // unused recordings (REA round 134, FL's "Delete unused recorded files" / "Delete unused files and save project")
     void offerToDeleteUnusedRecordings (bool keepsCurrentState, std::function<void()> then);
