@@ -1,4 +1,7 @@
 #include "ui/Toolbar.h"
+#include "core/MixerRows.h"  // round 190so (widemeter::peakText)
+#include "core/ViewExtras.h" // round 190so
+#include "ui/WorkflowExtras.h"
 
 #include <juce_dsp/juce_dsp.h>
 
@@ -300,6 +303,12 @@ double secondsForTicksCached (const Song& song, std::uint64_t stamp, std::int64_
 
 juce::String TimeDisplay::text() const
 {
+    return textFor (mode);
+}
+
+// round 190so: the readout in mode `m` (the main display's own, or the second readout's, #343)
+juce::String TimeDisplay::textFor (Mode m) const
+{
     const auto& song = engine.getSong();
     // FL's count-in (round 190jd, live check 190iw Q7): "REC IN 4" ... "REC IN 1", one per beat, before the position
     // (the Pattern layout's FL look; the Clip-launch and Simple layouts keep showing the position)
@@ -325,13 +334,13 @@ juce::String TimeDisplay::text() const
     }
 
     const auto fl = look == toolbarlayout::Look::fl;
-    if (mode == Mode::bars && fl)
+    if (m == Mode::bars && fl)
         return barStepTick (song, ticks, song.meter());
-    if (mode == Mode::bars || mode == Mode::beats)
+    if (m == Mode::bars || m == Mode::beats)
         return barBeatStep (song, ticks, song.meter());
 
     const auto seconds = secondsForTicksCached (song, engine.getSongStamp(), (std::int64_t) ticks);
-    if (mode == Mode::smpte)
+    if (m == Mode::smpte)
         return juce::String (timecode::format (seconds, smpteRate));
     const auto whole = (int) seconds;
     // (round 190jo FM-6: FL's "M:S:CS" without the spaces in the Pattern toolbar)
@@ -532,7 +541,122 @@ void TimeDisplay::showMenu()
     menu.addItem (tr ("Minute : Second : Centisecond"), true, mode == Mode::clock, [set] { set (Mode::clock, -1); });
     for (int i = 0; i < timecode::rateCount; ++i)
         menu.addItem ("SMPTE " + juce::String (timecode::rates[i].name) + " fps", true, mode == Mode::smpte && smpteRate == i, [set, i] { set (Mode::smpte, i); });
+    if (look == toolbarlayout::Look::fl) // round 190so (issue #343, LYNX extra): REAPER's "Secondary time unit"
+        menu.addSubMenu (tr ("Secondary time unit (LYNX)"), secondaryUnitMenu());
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
+}
+
+juce::PopupMenu TimeDisplay::secondaryUnitMenu()
+{
+    using toolbarextras::Secondary;
+    juce::PopupMenu sub;
+    const auto pick = [] (Secondary unit) {
+        if (unit == Secondary::none)
+        {
+            workflowextras::setExtra ("toolbar.secondaryTime", false);
+            return;
+        }
+        toolbarextras::secondaryUnit = unit;
+        if (! toolbarextras::secondaryTime)
+            workflowextras::setExtra ("toolbar.secondaryTime", true);
+        else if (workflowextras::onChanged)
+            workflowextras::onChanged(); // (saved; the readout shows the new unit)
+    };
+    const auto on = toolbarextras::secondaryTime;
+    sub.addItem (tr ("None"), true, ! on, [pick] { pick (Secondary::none); });
+    sub.addItem (tr ("The other unit (time with bars, bars with time)"), true, on && toolbarextras::secondaryUnit == Secondary::automatic, [pick] { pick (Secondary::automatic); });
+    sub.addItem (tr ("Bar : step : tick"), true, on && toolbarextras::secondaryUnit == Secondary::bars, [pick] { pick (Secondary::bars); });
+    sub.addItem (tr ("Minutes : seconds : hundredths"), true, on && toolbarextras::secondaryUnit == Secondary::clock, [pick] { pick (Secondary::clock); });
+    sub.addItem (tr ("SMPTE time code"), true, on && toolbarextras::secondaryUnit == Secondary::smpte, [pick] { pick (Secondary::smpte); });
+    sub.addItem (tr ("Bar : beat : step"), true, on && toolbarextras::secondaryUnit == Secondary::beats, [pick] { pick (Secondary::beats); });
+    return sub;
+}
+
+// --- round 190so (issue #343): the second time readout ---------------------------------------------------------------
+TimeDisplay::Mode SecondaryTime::modeNow() const
+{
+    using toolbarextras::Secondary;
+    switch (toolbarextras::resolve (toolbarextras::secondaryUnit, main.showsTime()))
+    {
+        case Secondary::clock: return TimeDisplay::Mode::clock;
+        case Secondary::smpte: return TimeDisplay::Mode::smpte;
+        case Secondary::beats: return TimeDisplay::Mode::beats;
+        case Secondary::bars:
+        case Secondary::automatic:
+        case Secondary::none: break;
+    }
+    return TimeDisplay::Mode::bars;
+}
+
+void SecondaryTime::update()
+{
+    if (! isShowing())
+        return;
+    // (as the main display: the ticks alone repaint at most every 100 ms)
+    const auto m = modeNow();
+    const auto t = main.textFor (m);
+    const auto now = juce::Time::getMillisecondCounter();
+    const auto ticksOnly = m == TimeDisplay::Mode::bars && t.length() == shown.length() && t.length() > 3 && t.dropLastCharacters (2) == shown.dropLastCharacters (2);
+    if (t != shown && ! (ticksOnly && now - shownAt < 100u))
+    {
+        shown = t;
+        shownAt = now;
+        repaint();
+    }
+}
+
+void SecondaryTime::paint (juce::Graphics& g)
+{
+    using namespace theme;
+    const auto area = getLocalBounds();
+    g.setColour (colour::bg1);
+    g.fillRoundedRectangle (area.toFloat(), radius::md);
+    if (isMouseOver())
+    {
+        g.setColour (colour::borderStrong);
+        g.drawRoundedRectangle (area.toFloat().reduced (0.5f), radius::md, 1.0f);
+    }
+    const auto m = modeNow();
+    const auto caption = m == TimeDisplay::Mode::clock ? juce::String ("M:S:CS") : m == TimeDisplay::Mode::smpte ? juce::String ("SMPTE")
+                         : m == TimeDisplay::Mode::beats ? juce::String ("BAR:BEAT:STEP") : juce::String ("B:S:T");
+    g.setColour (colour::textSecondary);
+    g.setFont (font (8.0f, true));
+    g.drawText (caption, area.reduced (6, 0).withTrimmedTop (2).withHeight (10), juce::Justification::topLeft, false);
+    const auto readout = shown.isEmpty() ? main.textFor (m) : shown;
+    auto f = monoFont (juce::jmin (20.0f, (float) area.getHeight() * 0.5f));
+    for (int i = 0; i < 12 && textcache::stringWidth (f, readout) > (float) area.getWidth() - 10.0f; ++i)
+        f = f.withHeight (f.getHeight() * 0.92f);
+    g.setColour (colour::textPrimary);
+    g.setFont (f);
+    g.drawText (readout, area.withTrimmedTop (10), juce::Justification::centred, false);
+}
+
+void SecondaryTime::mouseUp (const juce::MouseEvent& e)
+{
+    if (! getLocalBounds().contains (e.getPosition()))
+        return;
+    if (e.mods.isPopupMenu())
+    {
+        main.secondaryUnitMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
+        return;
+    }
+    // a click: the next unit (time, bars, SMPTE), as the main display's click
+    using toolbarextras::Secondary;
+    const auto m = modeNow();
+    toolbarextras::secondaryUnit = m == TimeDisplay::Mode::clock ? Secondary::smpte : m == TimeDisplay::Mode::smpte ? Secondary::bars : Secondary::clock;
+    shown = {};
+    update();
+    repaint();
+    if (workflowextras::onChanged)
+        workflowextras::onChanged();
+}
+
+ui::Hint SecondaryTime::hintAt (juce::Point<int>)
+{
+    ui::Hint h;
+    h.text = tr ("Second time readout (LYNX)") + "  " + tr ("[LMB] next unit  [RMB] secondary time unit");
+    h.value = main.textFor (modeNow());
+    return h;
 }
 
 ui::Hint TimeDisplay::hintAt (juce::Point<int>)
@@ -1739,6 +1863,8 @@ bool OutputMonitor::update (double nowMs)
             sideHoldMs[c] = 1000.0;
         }
         sideClipMs[c] = v >= 0.999f ? 2000.0 : juce::jmax (0.0, sideClipMs[c] - elapsed);
+        if (toolbarextras::meterValues) // (round 190so: the numbers beside the bars, the highest since a reset)
+            sideMax[c] = juce::jmax (sideMax[c], v);
     }
     now = juce::jmax (now, juce::jmax (sideNow[0], sideNow[1]));
 
@@ -1906,7 +2032,14 @@ void OutputMonitor::mouseDown (const juce::MouseEvent& e)
                 onModeChanged(); // (saved with the mode)
         });
         menu.addSeparator();
+        // round 190so (issue #294, LYNX extra; also in Settings › LYNX extras)
+        menu.addItem (tr ("Peak values on the output meter (LYNX)"), true, toolbarextras::meterValues, [this] {
+            workflowextras::setExtra ("toolbar.meterValues", ! toolbarextras::meterValues);
+            sideMax.fill (0.0f);
+            repaint();
+        });
         menu.addItem (tr ("Reset the peak hold and clip light"), [this] {
+            sideMax.fill (0.0f);
             held = 0.0f;
             clipMs = holdMs = 0.0;
             sideHeld.fill (0.0f);
@@ -1918,6 +2051,13 @@ void OutputMonitor::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
+    // round 190so: a click on the numbers resets them (anywhere else it switches the display, FL's gesture)
+    if (e.mods.isLeftButtonDown() && valuesArea().expanded (1.0f, 3.0f).contains (e.position))
+    {
+        sideMax.fill (0.0f);
+        repaint();
+        return;
+    }
     if (e.mods.isLeftButtonDown())
         setMode ((mode + 1) % modeCount);
 }
@@ -1940,6 +2080,22 @@ void OutputMonitor::paintDisplay (juce::Graphics& g, bool software)
     // a side's bar turns red while it clipped recently (FL: "If the bars turn red your project is clipping")
     auto level = [] (float gain) { return juce::jlimit (0.0f, 1.0f, (juce::Decibels::gainToDecibels (gain, -60.0f) + 60.0f) / 60.0f); };
     area.removeFromRight (getLocalBounds().toFloat().getRight() - barsArea().getX() + 2.0f);
+    // round 190so (issue #294, LYNX extra): the highest peak of each side since a reset, in dBFS, left of its bar (red from
+    // 0 dB); the scope gives up that room. FL 2026 shows the level only in the hint bar (live check 190so tb2)
+    if (const auto values = valuesArea(); ! values.isEmpty())
+    {
+        area.removeFromRight (values.getWidth() + 2.0f);
+        const auto valueFont = font (9.0f, true);
+        g.setFont (valueFont);
+        for (int side = 0; side < 2; ++side)
+        {
+            const auto bar = barArea (side);
+            const auto gain = sideMax[(std::size_t) side];
+            g.setColour (gain >= 0.999f ? colour::meterClip : colour::textPrimary);
+            g.drawText (juce::String (widemeter::peakText (gain)), juce::Rectangle<float> (values.getX(), bar.getCentreY() - 6.0f, values.getWidth(), 12.0f),
+                        juce::Justification::centredRight, false);
+        }
+    }
     for (int side = 0; side < 2; ++side)
     {
         const auto bar = barArea (side);
@@ -2062,6 +2218,11 @@ ui::Hint OutputMonitor::hintAt (juce::Point<int> p)
     ui::Hint h;
     h.hasMenu = true;
     const auto bars = barsArea();
+    if (valuesArea().expanded (1.0f, 3.0f).contains (p.toFloat())) // (round 190so)
+    {
+        h.text = tr ("Highest peak of each side since a reset, in dBFS (LYNX)  [LMB] reset");
+        return h;
+    }
     if (bars.expanded (1.0f, 2.0f).contains (p.toFloat())) // FL: the level at the pointer's position on the peak meter
     {
         const auto x01 = juce::jlimit (0.0f, 1.0f, ((float) p.x + 0.5f - bars.getX()) / juce::jmax (1.0f, bars.getWidth()));
@@ -2085,6 +2246,14 @@ juce::Rectangle<float> OutputMonitor::barsArea() const
     const auto w = juce::jlimit (24.0f, 90.0f, std::round (area.getWidth() * 0.4f));
     const auto h = juce::jmin (area.getHeight(), 21.0f);
     return area.removeFromRight (w).withSizeKeepingCentre (w, h);
+}
+
+juce::Rectangle<float> OutputMonitor::valuesArea() const
+{
+    if (! toolbarextras::meterValues || getWidth() < 70)
+        return {};
+    const auto bars = barsArea();
+    return { bars.getX() - 28.0f, bars.getY(), 26.0f, bars.getHeight() };
 }
 
 juce::Rectangle<float> OutputMonitor::barArea (int side) const
@@ -2116,6 +2285,7 @@ void OutputMonitor::setSidesForShot (float left, float right, bool clipLeft, boo
     sidePeak = { left, right };
     sideHeld = { juce::jmin (1.0f, left * 1.12f), juce::jmin (1.0f, right * 1.12f) };
     sideClipMs = { clipLeft ? 2000.0 : 0.0, clipRight ? 2000.0 : 0.0 };
+    sideMax = { clipLeft ? 1.0f : juce::jmin (1.0f, left * 1.12f), clipRight ? 1.0f : juce::jmin (1.0f, right * 1.12f) }; // (round 190so)
     repaint();
 }
 

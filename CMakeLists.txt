@@ -671,6 +671,7 @@ if(LYNX_BUILD_APP)
         src/ui/PlaylistComponent.cpp
         src/ui/AraMenu.cpp
         src/ui/PatternBlocksView.cpp
+        src/ui/MixerRowsView.cpp
         src/ui/MixerComponent.cpp
         src/ui/QuickPick.cpp
         src/ui/PluginWindow.cpp
