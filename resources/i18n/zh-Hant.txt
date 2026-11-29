@@ -13251,3 +13251,5 @@ countries: tw hk mo
 "Turns them only with Ctrl held" = "僅在按住 Ctrl 時轉動"
 "Never turns them (the panel scrolls)" = "從不轉動 (面板捲動)"
 "Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "在 Channel Rack 或 Mixer 中捲動經過旋鈕時可能會改變它：此處可讓滾輪不作用於旋鈕和推桿，或需要按住 Ctrl"
+"Alt+click on an effect slot deletes it (LYNX)" = "Alt+按一下效果槽將其刪除 (LYNX)"
+"Alt+click on a filled insert slot, in the Mixer or in a linked Playlist track's effects list, deletes its effect after FL's confirmation (unless you ticked \"Remember my choice\"). Off, as in FL Studio: Alt+click opens the effect like a click. Its only switch is here." = "在 Mixer 或已連結的 Playlist 軌道的效果清單中，Alt+按一下已佔用的插入槽，會在 FL 的確認後刪除其效果（除非已勾選 \"記住我的選擇\"）。關閉時與 FL Studio 相同：Alt+按一下會像按一下一樣開啟效果。只能在此處切換。"

@@ -1,4 +1,5 @@
 #include <cstring>
+#include "core/SlotAltClick.h" // (issue #320, round 190sr)
 #include "core/TransientNav.h" // round 190on (P8)
 #include "core/TrackIconScale.h"
 #include "core/SelectionRename.h"
@@ -10326,7 +10327,19 @@ void PlaylistComponent::paintInserts (juce::Graphics& g, int track, bool hovered
         {
             g.setColour (under ? colour::textPrimary : colour::textSecondary.withAlpha (0.8f));
             g.drawText ("+", row.withWidth (trackinserts::ledWidth), juce::Justification::centred, false);
-            g.drawText (tr ("Add"), row.withTrimmedLeft (trackinserts::ledWidth + 1), juce::Justification::centredLeft, false);
+            g.drawText (tr ("Add"), row.withTrimmedLeft (trackinserts::ledWidth + 1).withTrimmedRight (effects > 0 ? trackinserts::fxSwitchWidth : 0),
+                        juce::Justification::centredLeft, false);
+            if (effects > 0) // issue #320 (round 190sr): the Mixer panel's "FX" switch, every effect of the insert on / off
+            {
+                const auto on = mixerops::anyEffectEnabled (song, insert);
+                const auto pill = insertsFxSwitch (row).toFloat();
+                g.setColour (on ? colour::bg5 : colour::bg0);
+                g.fillRoundedRectangle (pill, 2.0f);
+                g.setColour (theme::muteLed (! on));
+                g.fillEllipse (pill.withWidth (pill.getHeight()).reduced (3.0f).translated (1.0f, 0.0f));
+                g.setColour (on ? colour::textPrimary : colour::textDisabled);
+                g.drawText ("FX", pill.withTrimmedLeft (pill.getHeight() - 1.0f).toNearestInt(), juce::Justification::centredLeft, false);
+            }
             continue;
         }
         const auto& slot = fx[(std::size_t) item];
@@ -10405,12 +10418,27 @@ bool PlaylistComponent::insertsMouseDown (const juce::MouseEvent& e)
     return true;
 }
 
+juce::Rectangle<int> PlaylistComponent::insertsFxSwitch (juce::Rectangle<int> addRow)
+{
+    return addRow.removeFromRight (trackinserts::fxSwitchWidth).reduced (1, 1);
+}
+
+// issue #320 (round 190sr): the add row's "FX" switch under `p` (the row's y, the switch's x)
+bool PlaylistComponent::insertsOnFxSwitch (int track, juce::Point<int> p) const
+{
+    const auto box = trackInserts (track);
+    const auto insert = simpleInsert (track);
+    if (box.isEmpty() || insert <= 0 || engine.getSong().mixer[(std::size_t) insert].effects.empty() || insertsItemAt (track, p) != trackinserts::addRow)
+        return false;
+    return p.x >= box.getRight() - 1 - trackinserts::fxSwitchWidth;
+}
+
 bool PlaylistComponent::insertsAddSearch (juce::Point<int> p)
 {
     if (p.x >= headerWidth || p.y < tracksTop() || p.y >= gridArea().getBottom())
         return false;
     const auto track = yToTrack (p.y);
-    if (! trackInserts (track).contains (p) || insertsItemAt (track, p) != trackinserts::addRow)
+    if (! trackInserts (track).contains (p) || insertsItemAt (track, p) != trackinserts::addRow || insertsOnFxSwitch (track, p))
         return false;
     const auto insert = simpleInsert (track);
     if (insert <= 0)
@@ -10478,6 +10506,14 @@ bool PlaylistComponent::insertsMouseUp (const juce::MouseEvent& e)
         repaint (0, tracksTop(), headerWidth, getHeight() - tracksTop());
         return true;
     }
+    if (item == trackinserts::addRow && insertsOnFxSwitch (track, e.getMouseDownPosition()))
+    {
+        // issue #320 (round 190sr): the "FX" switch, as the Mixer panel's (every effect on, or every one off)
+        const auto on = ! mixerops::anyEffectEnabled (engine.getSong(), insert);
+        engine.editSong ([insert, on] (Song& s) { mixerops::setAllEffectsEnabled (s, insert, on); });
+        repaint (0, tracksTop(), headerWidth, getHeight() - tracksTop());
+        return true;
+    }
     if (item == trackinserts::addRow)
     {
         const auto row = trackinserts::nextFreeRow (engine.getSong().mixer[(std::size_t) insert].effects);
@@ -10499,6 +10535,11 @@ bool PlaylistComponent::insertsMouseUp (const juce::MouseEvent& e)
             if (item < (int) fx.size())
                 fx[(std::size_t) item].enabled = ! fx[(std::size_t) item].enabled;
         });
+        return true;
+    }
+    if (slotaltclick::deletes() && e.mods.isAltDown() && ! e.mods.isShiftDown() && ! flmods::ctrl (e.mods)) // (issue #320, LYNX extra)
+    {
+        insertActions (insert).askDeleteSlot (item);
         return true;
     }
     insertActions (insert).toggleSlotEditor (item); // the name: its window (as a click on a Mixer slot)

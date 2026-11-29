@@ -271,6 +271,10 @@ inline constexpr Item items[] = {
     { "browser.doubleClickAdds", TR_NOOP ("Browser"), TR_NOOP ("Double-click a sample in the Browser to add it to a new channel (LYNX)"),
       TR_NOOP ("A double click on an audio file in the Browser makes a new Sampler channel with it. Off, as in FL Studio: a double click only previews the sample, Enter loads it into the selected channel and the right-click menu's \"Open in a new channel\" adds it. Always on in the Clip-launch layout, as in Live. Its only switch is here."),
       "ui-options.txt:browserDoubleClickAdds" },
+    // issue #320 (round 190sr; FL 2026 checked live: an Alt+click on a slot opens the plugin, as a click): off by default
+    { "mixer.altClickDeletes", TR_NOOP ("Mixer"), TR_NOOP ("Alt+click on an effect slot deletes it (LYNX)"),
+      TR_NOOP ("Alt+click on a filled insert slot, in the Mixer or in a linked Playlist track's effects list, deletes its effect after FL's confirmation (unless you ticked \"Remember my choice\"). Off, as in FL Studio: Alt+click opens the effect like a click. Its only switch is here."),
+      "ui-options.txt:slotAltClickDeletes" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },

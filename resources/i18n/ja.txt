@@ -13251,3 +13251,5 @@ countries: jp
 "Turns them only with Ctrl held" = "Ctrl を押しているときだけ回す"
 "Never turns them (the panel scrolls)" = "回さない (パネルがスクロール)"
 "Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl" = "Channel Rack や Mixer をスクロール中にノブの上を通ると値が変わることがあります。ここでホイールをノブやフェーダーに効かせないか、Ctrl を必要にできます"
+"Alt+click on an effect slot deletes it (LYNX)" = "エフェクトスロットを Alt+クリックで削除 (LYNX)"
+"Alt+click on a filled insert slot, in the Mixer or in a linked Playlist track's effects list, deletes its effect after FL's confirmation (unless you ticked \"Remember my choice\"). Off, as in FL Studio: Alt+click opens the effect like a click. Its only switch is here." = "Mixer またはリンクした Playlist トラックのエフェクトリストで、埋まっているインサートスロットを Alt+クリックすると、FL と同じ確認のあとでエフェクトを削除します (\"選択を記憶する\" をオンにした場合を除く)。オフにすると FL Studio と同じく、Alt+クリックはクリックと同様にエフェクトを開きます。ここでのみ切り替えます。"

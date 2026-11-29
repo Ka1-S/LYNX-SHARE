@@ -1072,6 +1072,8 @@ private:
     // issue #154 (round 190ht): the insert effects column of a linked header (empty: not shown on this track), the
     // width it takes, the row under a point (an effect index, trackinserts::addRow, -1), its painting and gestures
     juce::Rectangle<int> trackInserts (int track) const;
+    static juce::Rectangle<int> insertsFxSwitch (juce::Rectangle<int> addRow); // (issue #320, round 190sr)
+    bool insertsOnFxSwitch (int track, juce::Point<int> p) const;
     int insertsColumn() const;
     int insertsItemAt (int track, juce::Point<int> p) const;
     int insertsFirst (int track) const; // the first row shown (the list's scroll)

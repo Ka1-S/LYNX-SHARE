@@ -34,6 +34,7 @@
 #include "core/MidiPreview.h"
 #include "core/BrowserTags.h"
 #include "core/BrowserDoubleClick.h" // round 190se (issue #323)
+#include "core/SlotAltClick.h" // round 190sr (issue #320)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -190,6 +191,8 @@ bool readUiOption (const juce::String& key, bool on)
         browsertags::tabCompletes() = on;
     else if (key == "browserDoubleClickAdds") // issue #323 (round 190se, LYNX extra)
         browserclick::doubleClickAdds() = on;
+    else if (key == "slotAltClickDeletes") // issue #320 (round 190sr, LYNX extra)
+        slotaltclick::deletes() = on;
     else
         return false;
     return true;
@@ -236,7 +239,8 @@ juce::String uiOptionsText()
            // (round 190qi's lists; rollup 0.1.32 step 3)
            + "\npluginRecent=" + juce::String (pluginpicks::recentShown() ? 1 : 0) + "\npluginOneRow=" + juce::String (pluginpicks::oneRowPerPlugin() ? 1 : 0)
            + "\nbrowserMidiPreview=" + juce::String (midipreview::enabled() ? 1 : 0) + "\nbrowserTabCompletes=" + juce::String (browsertags::tabCompletes() ? 1 : 0)
-           + "\nbrowserDoubleClickAdds=" + juce::String (browserclick::doubleClickAdds() ? 1 : 0); // (round 190se, issue #323)
+           + "\nbrowserDoubleClickAdds=" + juce::String (browserclick::doubleClickAdds() ? 1 : 0) // (round 190se, issue #323)
+           + "\nslotAltClickDeletes=" + juce::String (slotaltclick::deletes() ? 1 : 0); // (round 190sr, issue #320)
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -309,6 +313,8 @@ std::optional<bool> extraOn (std::string_view id)
         return browsertags::tabCompletes();
     if (id == "browser.doubleClickAdds") // round 190se (issue #323)
         return browserclick::doubleClickAdds();
+    if (id == "mixer.altClickDeletes") // round 190sr (issue #320)
+        return slotaltclick::deletes();
     return std::nullopt;
 }
 
@@ -386,6 +392,8 @@ bool setExtra (std::string_view id, bool on)
         browsertags::tabCompletes() = on;
     else if (id == "browser.doubleClickAdds") // round 190se (issue #323)
         browserclick::doubleClickAdds() = on;
+    else if (id == "mixer.altClickDeletes") // round 190sr (issue #320)
+        slotaltclick::deletes() = on;
     else
         return false;
     if (onChanged)
