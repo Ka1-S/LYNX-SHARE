@@ -13245,3 +13245,5 @@ countries: tw hk mo
 "[LMB] next unit  [RMB] secondary time unit" = "[LMB] 下一個單位  [RMB] 輔助時間單位"
 "Highest peak of each side since a reset, in dBFS (LYNX)  [LMB] reset" = "兩側自上次重設以來的最高峰值，單位 dBFS (LYNX)  [LMB] 重設"
 "Double-click here to show the Playlist" = "按兩下此處顯示播放清單"
+"Pattern clips always open the Piano Roll" = "Pattern片段永遠會開啟Piano Roll"
+"Double-clicking a pattern clip or a Picker pattern opens the Piano roll, instead of following \"Edit patterns in\" (General page) for a clip or always opening the Channel Rack for a Picker pattern. Alt+double-click still opens the Channel Rack on a pattern clip. Also on a Picker pattern, Alt+double-click opens the Piano roll." = "雙擊Pattern片段或Picker中的pattern會開啟Piano Roll,而不是對片段遵循\"Edit patterns in\"(General頁面)設定,或對Picker中的pattern永遠開啟Channel Rack。在pattern片段上Alt+雙擊仍會開啟Channel Rack。在Picker中的pattern上,Alt+雙擊同樣會開啟Piano Roll。"

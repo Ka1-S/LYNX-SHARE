@@ -18702,7 +18702,7 @@ void PatternPicker::mouseDoubleClick (const juce::MouseEvent& e)
     const auto i = rowAt (e.y);
 
     if (i >= 0 && list[(std::size_t) i].kind == ClipKind::pattern && ! list[(std::size_t) i].group && onOpenPattern)
-        onOpenPattern();
+        onOpenPattern (e.mods.isAltDown());
 }
 
 void PatternPicker::mouseMove (const juce::MouseEvent& e)

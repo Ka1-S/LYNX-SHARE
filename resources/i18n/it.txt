@@ -13245,3 +13245,5 @@ countries: it ch sm
 "[LMB] next unit  [RMB] secondary time unit" = "[LMB] unità successiva  [RMB] unità di tempo secondaria"
 "Highest peak of each side since a reset, in dBFS (LYNX)  [LMB] reset" = "Picco più alto di ogni lato da un azzeramento, in dBFS (LYNX)  [LMB] azzera"
 "Double-click here to show the Playlist" = "Fai doppio clic qui per mostrare la Playlist"
+"Pattern clips always open the Piano Roll" = "I clip di pattern aprono sempre il Piano Roll"
+"Double-clicking a pattern clip or a Picker pattern opens the Piano roll, instead of following \"Edit patterns in\" (General page) for a clip or always opening the Channel Rack for a Picker pattern. Alt+double-click still opens the Channel Rack on a pattern clip. Also on a Picker pattern, Alt+double-click opens the Piano roll." = "Un doppio clic su un clip di pattern o su un pattern del Picker apre il Piano Roll, invece di seguire \"Edit patterns in\" (pagina General) per un clip o aprire sempre il Channel Rack per un pattern del Picker. Alt+doppio clic apre comunque il Channel Rack su un clip di pattern. Anche su un pattern del Picker, Alt+doppio clic apre il Piano Roll."

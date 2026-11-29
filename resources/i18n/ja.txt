@@ -13245,3 +13245,5 @@ countries: jp
 "[LMB] next unit  [RMB] secondary time unit" = "[LMB] 次の単位  [RMB] セカンダリ時間単位"
 "Highest peak of each side since a reset, in dBFS (LYNX)  [LMB] reset" = "リセット以降の左右それぞれの最大ピーク、dBFS (LYNX)  [LMB] リセット"
 "Double-click here to show the Playlist" = "ここをダブルクリックしてプレイリストを表示"
+"Pattern clips always open the Piano Roll" = "パターンクリップは常にピアノロールを開く"
+"Double-clicking a pattern clip or a Picker pattern opens the Piano roll, instead of following \"Edit patterns in\" (General page) for a clip or always opening the Channel Rack for a Picker pattern. Alt+double-click still opens the Channel Rack on a pattern clip. Also on a Picker pattern, Alt+double-click opens the Piano roll." = "パターンクリップまたはPickerのパターンをダブルクリックすると、クリップの場合は \"Edit patterns in\"(Generalページ)の設定に従う代わりに、Pickerのパターンの場合は常にChannel Rackを開く代わりに、ピアノロールが開きます。パターンクリップでAlt+ダブルクリックすると、引き続きChannel Rackが開きます。Pickerのパターンでも、Alt+ダブルクリックするとピアノロールが開きます。"
