@@ -1129,7 +1129,12 @@ juce::var MainComponent::handleDemoOp (const juce::String& op, const juce::var& 
             saveNewVersion();
         else
             save (false);
-        return object ({ { "file", currentFile.getFullPathName() }, { "name", projectName }, { "modified", engine.isModified() } });
+        // (round 190sp: the file is written on a worker; a script gets it on disk, unless "wait": false, which answers as
+        // soon as the message thread is free again: the save's own stall, for the perf checks)
+        if (! (args["wait"].isBool() && ! (bool) args["wait"]))
+            finishPendingSave();
+        return object ({ { "file", currentFile.getFullPathName() }, { "name", projectName }, { "modified", engine.isModified() },
+                         { "writing", isSaveWriting() } });
     }
     // Notes and controllers from the virtual input "LYNX demo keyboard" (listed in Options › MIDI while --demo is on), at
     // their times from now: { events: [ { type: note, note, velocity (1-127), at (seconds), length (seconds), channel (1-16) },

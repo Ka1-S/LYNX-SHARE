@@ -1326,6 +1326,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
 
 MainComponent::~MainComponent()
 {
+    if (const auto job = pendingSave) // (round 190sp: the project being written reaches the disk before the window goes)
+        job->written.wait (-1);
     flStudioChanged = nullptr;
     ui::removeNoticeHost (this); // (round 190qx)
     howto::onWindowShown = nullptr;
@@ -9324,6 +9326,7 @@ std::unique_ptr<juce::AlertWindow> MainComponent::makeConfirmDiscardWindow()
 
 void MainComponent::confirmDiscard (std::function<void()> then)
 {
+    finishPendingSave(); // (round 190sp: a quit or another project waits for the file being written; a failed write asks)
     if (! engine.isModified())
     {
         offerToDeleteUnusedRecordings (true, std::move (then));
@@ -9558,20 +9561,6 @@ void MainComponent::rotateBackups (const juce::String& stem)
     }
 }
 
-void MainComponent::keepOverwrittenCopy (const juce::File& file)
-{
-    // FL moves the file a save replaces into its Backup folder as "Song (overwritten on ... at ...)"; LYNX copies it
-    // (the save itself still goes through a temporary file and a rename)
-    const auto folder = autosaveFolder();
-    if (! file.existsAsFile() || file.isAChildOf (folder))
-        return;
-    folder.createDirectory();
-    const auto stem = projectStem (file.getFileNameWithoutExtension());
-    // (round 190rm: a checked copy; the rotation, which deletes the oldest backups, runs only after a good one)
-    if (juce::String why; safewrite::copyFile (file, newBackupFile (folder, stem, safety::BackupKind::overwritten), why))
-        rotateBackups (stem);
-}
-
 bool MainComponent::openProjectFolder (bool open)
 {
     const auto folder = currentFile.existsAsFile() ? currentFile.getParentDirectory() : juce::File();
@@ -9588,6 +9577,7 @@ bool MainComponent::openProjectFolder (bool open)
 
 void MainComponent::saveNewVersion()
 {
+    finishPendingSave(); // (round 190sp: the next version's name follows the file a save still being written gets)
     commitSongNotes(); // (round 190ch: notes still being typed are part of what is saved)
     // FL's "Save new version": Song.flp -> Song_2.flp -> Song_3.flp, next to the current file
     if (currentFile == juce::File())
@@ -9600,21 +9590,17 @@ void MainComponent::saveNewVersion()
         return folder.getChildFile (juce::String::fromUTF8 (n.c_str()) + ProjectFile::extension).exists();
     });
     const auto file = folder.getChildFile (juce::String::fromUTF8 (name.c_str()) + ProjectFile::extension);
-    juce::String error;
     engine.capturePluginStates();
     engine.markCreatedNow(); // (issue #231)
-    if (! ProjectFile::save (engine.getSong(), file, error, currentWindowLayout()))
-    {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"), error);
-        return;
-    }
-    engine.markSaved();
-    rememberRecent (file);
-    currentFile = file;
-    projectName = file.getFileNameWithoutExtension();
-    importedSuffix = {};
-    updateTitle();
-    ui::savedFile (tr ("Saved as a new version"), file); // (round 190qx: a notice with Show in folder)
+    // (round 190sp: written on a worker, as Save)
+    writeProjectInBackground (file, false, [this, file] {
+        rememberRecent (file);
+        currentFile = file;
+        projectName = file.getFileNameWithoutExtension();
+        importedSuffix = {};
+        updateTitle();
+        ui::savedFile (tr ("Saved as a new version"), file); // (round 190qx: a notice with Show in folder)
+    });
 }
 
 void MainComponent::showVersions()
@@ -11622,13 +11608,79 @@ void MainComponent::exportMidiFile()
                               });
 }
 
+// Round 190sp (QUEUE 0.1.33 item 21): the project file is written on a worker thread, as MainComponent::autosave writes the
+// backup: here the song is copied (the plugins' states were read by the caller), the copy and the window layout go to the
+// worker, which keeps the replaced version (a checked copy into the backup folder: FL keeps it as "Song (overwritten on ... at ...)") and writes the
+// project through the checked writer (ProjectFile::save, engine/SafeWrite.h: a temporary file, flushed, then renamed).
+// The project is marked saved now, from this copy: an edit made while the file is written marks it modified again.
+// finishSave runs on the message thread once the file is written (or at once from finishPendingSave).
+void MainComponent::writeProjectInBackground (const juce::File& file, bool keepReplacedCopy, std::function<void()> onSaved)
+{
+    finishPendingSave();
+    auto job = std::make_shared<SaveJob>();
+    job->file = file;
+    job->onSaved = std::move (onSaved);
+    const auto folder = autosaveFolder();
+    if (keepReplacedCopy && file.existsAsFile() && ! file.isAChildOf (folder))
+    {
+        folder.createDirectory();
+        job->stem = projectStem (file.getFileNameWithoutExtension());
+        job->backup = newBackupFile (folder, job->stem, safety::BackupKind::overwritten);
+    }
+    auto copy = std::make_shared<Song> (engine.getSong());
+    auto layout = currentWindowLayout();
+    engine.markSaved();
+    pendingSave = job;
+    juce::Thread::launch ([job, copy, layout = std::move (layout), safe = juce::Component::SafePointer<MainComponent> (this)]() mutable {
+        if (job->backup != juce::File())
+        {
+            juce::String why; // (a copy that fails keeps the older backups: no rotation, as before)
+            job->backupOk = safewrite::copyFile (job->file, job->backup, why);
+        }
+        job->ok = ProjectFile::save (*copy, job->file, job->error, layout);
+        copy.reset(); // (the song's copy is freed here, not on the message thread)
+        juce::MessageManager::callAsync ([safe, job] {
+            if (safe != nullptr)
+                safe->finishSave (job);
+        });
+        job->written.signal(); // (after the message is posted: a quit that waits on this finds it queued)
+    });
+}
+
+void MainComponent::finishPendingSave()
+{
+    if (const auto job = pendingSave)
+    {
+        job->written.wait (-1);
+        finishSave (job);
+    }
+}
+
+void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
+{
+    if (std::exchange (job->finished, true))
+        return;
+    if (pendingSave == job)
+        pendingSave.reset();
+    if (job->backupOk)
+        rotateBackups (job->stem); // (the rotation deletes the oldest backups: only after a good copy, round 190rm)
+    if (! job->ok)
+    {
+        engine.markModified(); // (not on disk: Save changes? asks again)
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"), job->error);
+        return;
+    }
+    if (job->onSaved)
+        job->onSaved();
+}
+
 void MainComponent::save (bool askForFile, std::function<void()> afterSaved)
 {
+    finishPendingSave(); // (round 190sp: one save at a time; the one still being written ends first, its file named)
     commitSongNotes(); // (round 190ch: notes still being typed are part of what is saved)
     auto write = [this, afterSaved] (const juce::File& file) {
-        juce::String error;
+        const uitrace::Scope trace ("save: message thread", false);
         engine.capturePluginStates(); // plugin state lives in the plugins; copy it before saving
-        keepOverwrittenCopy (file);   // the version this save replaces goes to the backup folder (like FL)
         engine.markCreatedNow();      // issue #231: every saved project carries Project info › Created (FL's "started on")
         // issue #251 (round 190qo, LYNX extra "Always collect and save"): the files from outside the project's folder are
         // copied into <folder>/Samples/Imported and the project uses them, before it is written
@@ -11650,9 +11702,9 @@ void MainComponent::save (bool askForFile, std::function<void()> afterSaved)
             }
         }
 
-        if (ProjectFile::save (engine.getSong(), file, error, currentWindowLayout()))
-        {
-            engine.markSaved();
+        // round 190sp: the version this save replaces goes to the backup folder (like FL), then the project is written: both
+        // on a worker, in that order (they were 0.1-1.4 s of the message thread's time)
+        writeProjectInBackground (file, true, [this, file, afterSaved] {
             warnIfProjectTooBig (file); // round 190mr (DF-147)
             rememberRecent (file);
             currentFile = file;
@@ -11661,9 +11713,7 @@ void MainComponent::save (bool askForFile, std::function<void()> afterSaved)
             updateTitle();
             if (afterSaved)
                 afterSaved();
-        }
-        else
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"), error);
+        });
     };
 
     // a project opened from the backup folder is saved somewhere else (old backups there are deleted)
