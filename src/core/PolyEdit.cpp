@@ -647,6 +647,7 @@ std::shared_ptr<SampleData> fromChannels (const SampleData& source, std::vector<
     out->loopStart = source.loopStart;
     out->loopEnd = source.loopEnd;
     out->markerStarts = source.markerStarts;
+    out->fileMarkers = source.fileMarkers;
     out->acidBeats = source.acidBeats;
     out->sliceMarkers = source.sliceMarkers;
     out->bitsPerSample = source.bitsPerSample;

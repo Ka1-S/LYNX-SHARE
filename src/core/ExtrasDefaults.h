@@ -69,6 +69,8 @@ inline constexpr std::string_view onSince0133[] = {
     "playlist.pinnedTracks",
     "general.emptyDoubleClick",
     "toolbar.meterValues", // (visual only; measured +0.2..0.5 % in the views under the toolbar)
+    "playlist.sliceEscape",    // round 190st (#339): FL does nothing with Escape while slicing
+    "playlist.sliceHoverLine", // round 190st (#340): visual only, drawn while the Slice tool hovers
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

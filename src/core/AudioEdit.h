@@ -312,6 +312,13 @@ bool decodeWavProps (const std::uint8_t* data, std::size_t size, Document& out);
 struct WavExtras
 {
     std::vector<std::int64_t> markerStarts;
+    // issue #316 (round 190st): every cue point with its label and region end, sorted by start, clamped to the frames
+    struct Cue
+    {
+        std::int64_t start = 0, end = 0;
+        std::string name;
+    };
+    std::vector<Cue> cues;
     float acidBeats = 0.0f;
     int sliceMarkers = 0; // round 190ey: the entries of FL's "strc" slice list after its first (0 = no list)
 };

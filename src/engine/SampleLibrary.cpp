@@ -80,6 +80,7 @@ std::uint64_t contentPrint (const SampleData& d) noexcept
 bool sameContent (const SampleData& a, const SampleData& b) noexcept
 {
     return a.sampleRate == b.sampleRate && a.loopStart == b.loopStart && a.loopEnd == b.loopEnd && a.markerStarts == b.markerStarts
+           && a.fileMarkers == b.fileMarkers // (issue #316: same starts, other names or region ends)
            && a.acidBeats == b.acidBeats && a.sliceMarkers == b.sliceMarkers && a.bitsPerSample == b.bitsPerSample && a.floatData == b.floatData
            && a.cropped == b.cropped && a.cropFrom == b.cropFrom && a.cropTo == b.cropTo && a.left.size() == b.left.size()
            && a.right.size() == b.right.size() && ! a.isMapped() && ! b.isMapped()
@@ -1116,6 +1117,9 @@ void readWavExtras (const juce::File& file, SampleData& data)
         return;
     const auto x = audioedit::decodeWavExtras (riff.data(), riff.size(), (std::int64_t) data.frames());
     data.markerStarts = x.markerStarts;
+    data.fileMarkers.clear();
+    for (const auto& c : x.cues) // (issue #316, round 190st)
+        data.fileMarkers.push_back ({ c.start, c.end, c.name });
     data.sliceMarkers = x.sliceMarkers;
     // (FL's General › "Read sample tempo information", round 190bx: off = the tempo stored in the file is ignored)
     data.acidBeats = flsettings::sampleTempoBeats (x.acidBeats);

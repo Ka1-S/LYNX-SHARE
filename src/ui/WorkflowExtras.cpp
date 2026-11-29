@@ -38,6 +38,7 @@
 #include "core/MixerRows.h"   // round 190so (#294, #295)
 #include "core/PinnedTracks.h" // round 190so (#293)
 #include "core/ViewExtras.h"  // round 190so (#294, #305, #343)
+#include "core/SliceExtras.h" // round 190st (#339, #340)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -213,6 +214,10 @@ bool readUiOption (const juce::String& key, bool on)
         markerjump::numberKeys = on;
     else if (key == "emptyDoubleClick")
         emptyworkspace::doubleClick = on;
+    else if (key == "sliceEscape") // round 190st (#339)
+        sliceextras::escapeCancels = on;
+    else if (key == "sliceHoverLine") // round 190st (#340)
+        sliceextras::hoverLine = on;
     else if (key == "alwaysPianoRoll")
         patternclipopen::enabled() = on;
     else
@@ -274,7 +279,8 @@ juce::String uiOptionsText()
            + "\nsecondaryTime=" + juce::String (toolbarextras::secondaryTime ? 1 : 0)
            + "\nsecondaryTimeUnit=" + juce::String (toolbarextras::unitToInt (toolbarextras::secondaryUnit))
            + "\nmarkerNumberKeys=" + juce::String (markerjump::numberKeys ? 1 : 0) + "\nemptyDoubleClick=" + juce::String (emptyworkspace::doubleClick ? 1 : 0)
-           + "\nalwaysPianoRoll=" + juce::String (patternclipopen::enabled() ? 1 : 0);
+           + "\nalwaysPianoRoll=" + juce::String (patternclipopen::enabled() ? 1 : 0)
+           + "\nsliceEscape=" + juce::String (sliceextras::escapeCancels ? 1 : 0) + "\nsliceHoverLine=" + juce::String (sliceextras::hoverLine ? 1 : 0);
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -362,6 +368,10 @@ std::optional<bool> extraOn (std::string_view id)
         return markerjump::numberKeys;
     if (id == "general.emptyDoubleClick")
         return emptyworkspace::doubleClick;
+    if (id == "playlist.sliceEscape") // round 190st (#339)
+        return sliceextras::escapeCancels;
+    if (id == "playlist.sliceHoverLine") // round 190st (#340)
+        return sliceextras::hoverLine;
     if (id == "playlist.alwaysPianoRoll")
         return patternclipopen::enabled();
     return std::nullopt;
@@ -455,6 +465,10 @@ bool setExtra (std::string_view id, bool on)
         markerjump::numberKeys = on;
     else if (id == "general.emptyDoubleClick") // round 190so (#305)
         emptyworkspace::doubleClick = on;
+    else if (id == "playlist.sliceEscape") // round 190st (#339)
+        sliceextras::escapeCancels = on;
+    else if (id == "playlist.sliceHoverLine") // round 190st (#340)
+        sliceextras::hoverLine = on;
     else if (id == "playlist.alwaysPianoRoll")
         patternclipopen::enabled() = on;
     else

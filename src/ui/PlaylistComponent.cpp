@@ -131,6 +131,7 @@
 #include "ui/SmartTempo190pf.h"  // round 190pf (P12: Smart Tempo)
 #include "core/LoopAnalysis.h" // round 190kx
 #include "core/TrackClips.h" // round 190ne
+#include "core/SliceExtras.h" // round 190st (#339, #340)
 #include "ui/LoopInfo.h"
 
 #include <map>
@@ -2769,17 +2770,13 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
             g.drawRect (rubberBand);
         }
 
+        // the Slice tool's line (issue #340, round 190st; FL 2026 live check raw/g-s*): held, FL's blue line with a chevron
+        // at each end — vertical at the pointer over the tracks the cut takes, or slanted from the press with Shift; only
+        // hovering, the fainter line where a click would cut (LYNX extra)
         if (drag == Drag::knife)
-        {
-            juce::Path cut;
-            cut.startNewSubPath (knifeFrom.toFloat());
-            cut.lineTo (knifeTo.toFloat());
-            juce::Path dashed;
-            const float dash[] = { 5.0f, 3.0f };
-            juce::PathStrokeType (1.5f).createDashedStroke (dashed, cut, dash, 2);
-            g.setColour (colour::textPrimary);
-            g.fillPath (dashed);
-        }
+            paintKnifeLine (g);
+        else if (sliceHoverX >= 0 && sliceextras::hoverLine && currentTool() == EditTool::knife)
+            paintSliceLine (g, sliceHoverX, getHeight(), sliceextras::hoverAlpha);
 
         if (! cachePainting) // (the cached picture gets it from PlayheadCache::paint)
             paintTrackSelectionDim (g);
@@ -7397,6 +7394,9 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         case EditTool::knife:
             drag = Drag::knife;
             knifeFrom = knifeTo = e.getPosition();
+            knifeSlanted = e.mods.isShiftDown();
+            knifeSnaps = ! e.mods.isAltDown();
+            updateSliceHover ({ -1, -1 }, true); // (the held line replaces the hover line, issue #340)
             repaint();
             return;
 
@@ -8405,6 +8405,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
                     drag = Drag::knife;
                     knifeFrom = e.getMouseDownPosition();
                     knifeTo = e.getPosition();
+                    knifeSlanted = e.mods.isShiftDown();
                     repaint();
                     return;
                 }
@@ -8441,6 +8442,8 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
 
         case Drag::knife:
             knifeTo = e.getPosition();
+            knifeSlanted = e.mods.isShiftDown(); // (FL: Shift slants the line, round 190st)
+            knifeSnaps = ! e.mods.isAltDown();
             repaint();
             return;
 
@@ -8747,7 +8750,9 @@ bool PlaylistComponent::makeDragHint (ui::Hint& hint)
             break;
         case Drag::erase: hint.text = tr ("Deleting what the mouse crosses"); break;
         case Drag::muting: hint.text = tr ("Muting / unmuting what the mouse crosses"); break;
-        case Drag::knife: hint.text = tr ("Cutting along the line  [Alt] no snap"); break;
+        case Drag::knife: // (round 190st: FL's vertical line, slanted with Shift; Esc drops the cut, issue #339)
+            hint.text = tr ("Slicing at the line  [Shift] slanted  [Alt] no snap") + (sliceextras::escapeCancels ? "  " + tr ("[Esc] cancels") : juce::String());
+            break;
         case Drag::paint: hint.text = tr ("Painting clips  [Alt] no snap"); break;
         case Drag::timeMove: hint.text = tr ("Moving the time selection with its clips  [Alt] no snap"); break;
         case Drag::timeShift:
@@ -9029,7 +9034,7 @@ void PlaylistComponent::mouseUp (const juce::MouseEvent& e)
         return;
     }
     if (drag == Drag::knife)
-        cutWithKnife (knifeFrom, knifeTo, ! e.mods.isAltDown());
+        cutWithKnife (knifeFrom, knifeTo, ! e.mods.isAltDown(), e.mods.isShiftDown());
 
     if (drag == Drag::zoomRange)
     {
@@ -9203,7 +9208,7 @@ int PlaylistComponent::splitAtPlayhead()
     return (int) targets.size();
 }
 
-void PlaylistComponent::cutWithKnife (juce::Point<int> from, juce::Point<int> to, bool snapOn)
+void PlaylistComponent::cutWithKnife (juce::Point<int> from, juce::Point<int> to, bool snapOn, bool slanted)
 {
     const auto& playlist = engine.getSong().playlist;
     std::vector<std::pair<int, std::int64_t>> cuts;
@@ -9219,9 +9224,23 @@ void PlaylistComponent::cutWithKnife (juce::Point<int> from, juce::Point<int> to
                 tick > playlist[(std::size_t) hit].start && tick < playlist[(std::size_t) hit].end())
                 cuts.push_back ({ hit, tick });
     }
+    else if (! slanted)
+    {
+        // FL's plain Slice drag (round 190st, live check raw/g-s*): every clip on the tracks from the press's to the
+        // pointer's, cut at the pointer's x
+        const auto rows = sliceRows (from, to);
+        const auto tick = snap (xToTick (to.x) + round, snapOn);
+        for (int i = 0; i < (int) playlist.size(); ++i)
+        {
+            const auto& c = playlist[(std::size_t) i];
+            const auto rowY = trackToY (c.track) + heightOf (c.track) / 2;
+            if (rowY >= rows.getStart() && rowY < rows.getEnd() && tick > c.start && tick < c.end())
+                cuts.push_back ({ i, tick });
+        }
+    }
     else
     {
-        // every track the line crosses is cut where the line passes its middle
+        // with Shift (FL's slanted line): every track the line crosses is cut where the line passes its middle
         const auto top = juce::jmin (from.y, to.y), bottom = juce::jmax (from.y, to.y);
 
         for (int i = 0; i < (int) playlist.size(); ++i)
@@ -9254,6 +9273,97 @@ void PlaylistComponent::cutWithKnife (juce::Point<int> from, juce::Point<int> to
         }
     });
     sortClips();
+}
+
+// issue #340 (round 190st): the Slice tool's line. FL 2026 draws it only while the tool is held (live check raw/g-s*):
+// 1 px #72a3ff with an anti-aliased #3c77f2 column on its left, at the pointer, from the top of the press's track to the
+// bottom of the pointer's (FL's snap was off there: the line, the pointer and the cut were one x). LYNX draws it where the
+// cut lands, snapped as the release cuts (the pointer's x with Alt). The hover line (LYNX extra) is the same, fainter,
+// over the whole arrangement.
+int PlaylistComponent::sliceCutX (int x, bool snapOn) const
+{
+    const auto round = snapOn ? gridTicks() / 2.0 : 0.0;
+    return (int) std::lround (tickToX ((double) snap (xToTick (x) + round, snapOn)));
+}
+
+void PlaylistComponent::updateSliceHover (juce::Point<int> p, bool snapOn)
+{
+    const auto grid = gridArea();
+    const auto want = sliceextras::hoverLine && drag == Drag::none && currentTool() == EditTool::knife && grid.contains (p)
+                          ? sliceCutX (p.x, snapOn) : -1;
+    if (want == sliceHoverX)
+        return;
+    // (only the two columns repaint: the line costs nothing while the mouse rests or another tool is on)
+    if (sliceHoverX >= 0)
+        repaint (sliceHoverX - 2, grid.getY(), 5, grid.getHeight());
+    sliceHoverX = want;
+    if (sliceHoverX >= 0)
+        repaint (sliceHoverX - 2, grid.getY(), 5, grid.getHeight());
+}
+
+juce::Range<int> PlaylistComponent::sliceRows (juce::Point<int> from, juce::Point<int> to) const
+{
+    const auto a = yToTrack (from.y), b = yToTrack (to.y);
+    const auto first = juce::jmin (a, b), last = juce::jmax (a, b);
+    return { trackToY (first), trackToY (last) + heightOf (last) };
+}
+
+void PlaylistComponent::paintKnifeLine (juce::Graphics& g) const
+{
+    const auto grid = gridArea();
+    const juce::Graphics::ScopedSaveState clip (g);
+    if (! g.reduceClipRegion (grid))
+        return;
+    juce::Point<float> a, b;
+    if (knifeSlanted)
+    {
+        a = knifeFrom.toFloat();
+        b = knifeTo.toFloat();
+    }
+    else
+    {
+        const auto rows = sliceRows (knifeFrom, knifeTo);
+        const auto x = (float) sliceCutX (knifeTo.x, knifeSnaps) + 0.5f;
+        a = { x, (float) juce::jmax (grid.getY(), rows.getStart()) };
+        b = { x, (float) juce::jmin (grid.getBottom(), rows.getEnd()) - 1.0f };
+    }
+    const juce::Colour blue (sliceextras::lineColour);
+    if (! knifeSlanted)
+    {
+        // FL's crisp 1 px column with its darker anti-aliased one on the left (raw/g-s1: #3c77f2 | #72a3ff)
+        g.setColour (juce::Colour (sliceextras::lineEdgeColour));
+        g.fillRect (juce::Rectangle<float> (a.x - 1.5f, a.y, 1.0f, b.y - a.y));
+        g.setColour (blue);
+        g.fillRect (juce::Rectangle<float> (a.x - 0.5f, a.y, 1.0f, b.y - a.y));
+    }
+    else
+    {
+        g.setColour (blue);
+        g.drawLine ({ a, b }, 1.5f);
+    }
+    // the chevrons: at each end two arms reaching 6 px out and 6 px on past the end, about 2 px thick (FL, raw/g-s2:
+    // a 13 px wide, 6 px tall "^" under the pointer's track)
+    const auto dir = (b - a) / juce::jmax (1.0f, a.getDistanceFrom (b));
+    const auto arm = [&g, blue] (juce::Point<float> tip, juce::Point<float> back) {
+        const juce::Point<float> side { -back.y, back.x };
+        g.setColour (blue);
+        g.drawLine ({ tip, tip + (back + side) * 6.0f }, 2.2f);
+        g.drawLine ({ tip, tip + (back - side) * 6.0f }, 2.2f);
+    };
+    arm (b, dir);       // (the pointer's end: arms opening away from the line)
+    arm (a, -dir);
+}
+
+void PlaylistComponent::paintSliceLine (juce::Graphics& g, int x, int toY, float alpha) const
+{
+    const auto grid = gridArea();
+    if (x < grid.getX() || x >= grid.getRight())
+        return;
+    const auto bottom = juce::jlimit (grid.getY(), grid.getBottom(), toY);
+    g.setColour (juce::Colour (sliceextras::lineEdgeColour).withMultipliedAlpha (alpha));
+    g.fillRect (x - 1, grid.getY(), 1, bottom - grid.getY());
+    g.setColour (juce::Colour (sliceextras::lineColour).withMultipliedAlpha (alpha));
+    g.fillRect (x, grid.getY(), 1, bottom - grid.getY());
 }
 
 void PlaylistComponent::zoomToTicks (double from, double to)
@@ -15534,6 +15644,15 @@ bool PlaylistComponent::handleKey (const juce::KeyPress& key)
     const auto code = key.getKeyCode();
     const auto letter = keys::letterOfKeyCode (code); // (0 for F-keys, numpad, arrows: issue #12)
 
+    // issue #339 (round 190st, LYNX extra): Escape while the Slice tool is held drops the cut; the release then does
+    // nothing (FL 2026 cuts on release whatever is pressed: core/SliceExtras.h)
+    if (drag == Drag::knife && code == juce::KeyPress::escapeKey && sliceextras::escapeCancels)
+    {
+        abandonDrag();
+        ui::postHint ({ tr ("Slice cancelled"), {}, false, false }, 1500);
+        return true;
+    }
+
     if (pointKeyPressed (key)) // issue #207 (round 190lw): Delete / Esc / Ctrl+C / X / V on selected points
         return true;
     if (rangeKeyPressed (key)) // round 190pa (P14): the keys of a range on chosen tracks (only while there is one)
@@ -15623,6 +15742,7 @@ void PlaylistComponent::refreshToolKeys (const std::function<juce::String (const
 void PlaylistComponent::mouseMove (const juce::MouseEvent& e)
 {
     updateHover (e.getPosition(), e.mods);
+    updateSliceHover (e.getPosition(), ! e.mods.isAltDown()); // issue #340 (round 190st)
     feedMagicLasso (e.getPosition(), false);
 }
 
@@ -15696,6 +15816,7 @@ void PlaylistComponent::feedMagicLasso (juce::Point<int> p, bool buttonDown)
 void PlaylistComponent::mouseExit (const juce::MouseEvent&)
 {
     lastMouse = { -1, -1 };
+    updateSliceHover ({ -1, -1 }, true); // issue #340 (round 190st): the hover line goes with the mouse
 
     if (! (hover == Hover {}))
     {
