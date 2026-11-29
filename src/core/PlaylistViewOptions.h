@@ -254,11 +254,24 @@ inline int movedTrack (const Projection& p, int fromTrack, int rows, int tracks)
 }
 } // namespace lynx::cliplanes
 
+// PR #344 (FKHR26): "Pattern clips always open the Piano Roll", a LYNX extra (off). FL 2026 (live check and the form's
+// own hint, round 190so): a double click on a pattern clip and on a Picker pattern opens what the Playlist menu's
+// "Edit patterns in" says. Its default, Automatic, is "the piano roll when there are notes, otherwise the channel rack";
+// Alt+double-click on a clip opens the other one; Alt on the Picker changes nothing. The extra opens the Piano roll for
+// every pattern, empty too (Alt on a clip: the Channel rack).
 namespace lynx::patternclipopen
 {
 inline bool& enabled() noexcept
 {
     static bool on = false;
     return on;
+}
+
+// What a double click opens: true = the Piano roll, false = the Channel rack. `editPatternsIn`: 0 Automatic, 1 Channel
+// rack, 2 Piano roll (Settings › General); `other`: Alt on a clip (the Picker passes false).
+inline bool opensPianoRoll (int editPatternsIn, bool hasNotes, bool other) noexcept
+{
+    const auto pianoRoll = enabled() || editPatternsIn == 2 || (editPatternsIn == 0 && hasNotes);
+    return other ? ! pianoRoll : pianoRoll;
 }
 } // namespace lynx::patternclipopen

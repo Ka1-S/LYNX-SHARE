@@ -92,8 +92,9 @@ inline constexpr Item items[] = {
     { "layout.trackOnly", TR_NOOP ("Playlist"), TR_NOOP ("Track-only mode (1 track = 1 instrument, the Channel rack hidden)"),
       TR_NOOP ("In the Pattern layout every instrument you add gets its own instrument track, whose pencil places that instrument's own pattern. The Channel rack is hidden when the mode comes on; F6 still opens it, listing the same instruments, each playing through its track's mixer track. Also in View › Layout style."),
       "ui-options.txt:trackOnly" },
+    // PR #344 (FKHR26; FL 2026 checked in round 190so: FL follows "Edit patterns in", default Automatic)
     { "playlist.alwaysPianoRoll", TR_NOOP ("Playlist"), TR_NOOP ("Pattern clips always open the Piano Roll"),
-      TR_NOOP ("Double-clicking a pattern clip or a Picker pattern opens the Piano roll, instead of following \"Edit patterns in\" (General page) for a clip or always opening the Channel Rack for a Picker pattern. Alt+double-click still opens the Channel Rack on a pattern clip. Also on a Picker pattern, Alt+double-click opens the Piano roll."),
+      TR_NOOP ("Double-clicking a pattern clip or a Picker pattern always opens the Piano roll, empty or not, instead of following \"Edit patterns in\" (General page), whose Automatic opens the Channel rack for a pattern without notes, as FL Studio does. Alt+double-click on a clip still opens the Channel rack. Its only switch is here."),
       "ui-options.txt:alwaysPianoRoll" },
     { "pianoRoll.songBarsRuler", TR_NOOP ("Piano Roll"), TR_NOOP ("Ruler: song bars (LYNX)"),
       TR_NOOP ("The Piano roll's ruler shows the bar numbers of the place in the song where the pattern plays. Also in the Piano roll's View menu."),

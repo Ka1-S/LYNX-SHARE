@@ -16312,11 +16312,9 @@ void PlaylistComponent::openClipSource (int hit, bool other)
                     onOpenPianoRoll();
                 return;
             }
-        auto pianoRoll = patternclipopen::enabled() || editPatternsIn == 2
-                         || (editPatternsIn == 0 && clip.pattern < (int) engine.getSong().patterns.size()
-                             && hasPianoRollNotes (engine.getSong().patterns[(std::size_t) clip.pattern]));
-        if (other)
-            pianoRoll = ! pianoRoll;
+        const auto pianoRoll = patternclipopen::opensPianoRoll (editPatternsIn, clip.pattern < (int) engine.getSong().patterns.size()
+                                                                                    && hasPianoRollNotes (engine.getSong().patterns[(std::size_t) clip.pattern]),
+                                                                 other);
 
         if (pianoRoll && onOpenPianoRoll)
             onOpenPianoRoll();
