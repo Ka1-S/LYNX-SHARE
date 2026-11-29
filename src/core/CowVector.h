@@ -3,11 +3,13 @@
 //
 // The undo history keeps one copy of the song per step (AudioEngine::saveUndoStep). A big project's copy is mostly a few
 // containers that one edit leaves alone (Patience, Live 12's demo: the patterns' notes and the Patcher graphs' nodes are
-// 81 % of its 7.2 MB), so 100 steps held ~1.3 GB. CowVector<T> behaves as std::vector<T> (the same members, iterators and
-// conversion to const std::vector<T>&; a function that takes a std::vector<T>& gets `edit()`), with one difference: a copy made while a ShareCopies scope is open (the history's
-// copies only) shares the buffer instead of copying it, and the first change through either side copies the buffer for
-// itself first ("copy on write"). Every other copy is a deep copy, as std::vector's. A buffer that is shared is never
-// written, so a history step holds exactly the song it was taken from, without comparing anything.
+// 81 % of its 7.2 MB), so 100 steps held ~0.7 GB. CowVector<T> behaves as std::vector<T> (the same members, iterators and
+// conversion to const std::vector<T>&; a function that takes a std::vector<T>& gets `edit()`), with one difference: a copy
+// made while a ShareCopies scope is open (the history's copies only) shares the buffer instead of copying it, and the first
+// change through either side copies the buffer for itself first ("copy on write"). Every other copy is a deep copy, as
+// std::vector's. A buffer that is shared is never written, so a history step holds exactly the song it was taken from,
+// without comparing anything. A read through a non-const vector (operator[], begin(), a range-for over a non-const song)
+// counts as a change: read shared songs through `std::as_const` where it runs at every edit.
 //
 // Rules (they hold for std::vector too, but matter more here): a reference, pointer or iterator into the elements is only
 // good until the vector is next copied for the history (AudioEngine::editSong / editLevels / editSongPatternOrder take
