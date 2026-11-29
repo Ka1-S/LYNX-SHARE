@@ -169,5 +169,45 @@
             check ("320 the extra is off by default (FL opens the effect on an Alt+click)", ! extras::defaultOn ("mixer.altClickDeletes"));
             PlaylistComponent::showTrackInserts = insertsWere;
         }
+        // ---- #273: the Select tool resizes a clip from its edge only with the LYNX extra (FL 2026's only selects)
+        for (const auto extraOn : { false, true })
+        {
+            layoutstyle::setCurrent (layoutstyle::Style::pattern);
+            AudioEngine engine (false);
+            auto song = Song::makeDefault();
+            song.playlist.clear();
+            Clip c;
+            c.kind = ClipKind::pattern;
+            c.pattern = 0;
+            c.track = 0;
+            c.length = 4 * ppq;
+            song.playlist.push_back (c);
+            engine.setSong (song);
+            PlaylistComponent pl (engine);
+            pl.setBounds (0, 0, 1400, 500);
+            pl.setVisible (true);
+            pl.setViewForSnapshot (240.0, 0, 0);
+            pl.setToolForSnapshot (EditTool::lasso);
+            const auto r = pl.clipBoundsForSnapshot (0);
+            const auto was = std::exchange (gesture::selectToolResizes(), extraOn);
+            const auto source = juce::Desktop::getInstance().getMainMouseSource();
+            const auto now = juce::Time::getCurrentTime();
+            const juce::Point<int> from { r.getRight() - 2, r.getCentreY() }, to { r.getRight() + 120, r.getCentreY() };
+            const auto ev = [&] (juce::Point<int> p, bool down, bool dragged) {
+                return juce::MouseEvent (source, p.toFloat(), down ? juce::ModifierKeys::leftButtonModifier : juce::ModifierKeys(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                         &pl, &pl, now, from.toFloat(), now, 1, dragged);
+            };
+            pl.mouseMove (ev (from, false, false));
+            pl.mouseDown (ev (from, true, false));
+            pl.mouseDrag (ev ((from + to) / 2, true, true));
+            pl.mouseDrag (ev (to, true, true));
+            pl.mouseUp (ev (to, false, true));
+            engine.dispatchPendingMessages();
+            const auto length = engine.getSong().playlist.empty() ? 0 : engine.getSong().playlist[0].length;
+            check (extraOn ? "273 extra on: the Select tool's drag on the clip's edge resizes it" : "273 extra off (FL): the Select tool's drag on the edge only selects",
+                   extraOn ? length > 4 * ppq : length == 4 * ppq, juce::String (length));
+            gesture::selectToolResizes() = was;
+        }
+        check ("273 the extra is off by default", ! extras::defaultOn ("editing.selectToolResizes") && ! gesture::selectToolResizes());
         return result;
     }

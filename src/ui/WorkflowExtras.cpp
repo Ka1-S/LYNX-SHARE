@@ -35,6 +35,7 @@
 #include "core/BrowserTags.h"
 #include "core/BrowserDoubleClick.h" // round 190se (issue #323)
 #include "core/SlotAltClick.h" // round 190sr (issue #320)
+#include "core/EditorGestures.h" // round 190sr (issue #273)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -193,6 +194,8 @@ bool readUiOption (const juce::String& key, bool on)
         browserclick::doubleClickAdds() = on;
     else if (key == "slotAltClickDeletes") // issue #320 (round 190sr, LYNX extra)
         slotaltclick::deletes() = on;
+    else if (key == "selectToolResizes") // issue #273 (round 190sr, LYNX extra)
+        gesture::selectToolResizes() = on;
     else
         return false;
     return true;
@@ -240,7 +243,8 @@ juce::String uiOptionsText()
            + "\npluginRecent=" + juce::String (pluginpicks::recentShown() ? 1 : 0) + "\npluginOneRow=" + juce::String (pluginpicks::oneRowPerPlugin() ? 1 : 0)
            + "\nbrowserMidiPreview=" + juce::String (midipreview::enabled() ? 1 : 0) + "\nbrowserTabCompletes=" + juce::String (browsertags::tabCompletes() ? 1 : 0)
            + "\nbrowserDoubleClickAdds=" + juce::String (browserclick::doubleClickAdds() ? 1 : 0) // (round 190se, issue #323)
-           + "\nslotAltClickDeletes=" + juce::String (slotaltclick::deletes() ? 1 : 0); // (round 190sr, issue #320)
+           + "\nslotAltClickDeletes=" + juce::String (slotaltclick::deletes() ? 1 : 0) // (round 190sr, issue #320)
+           + "\nselectToolResizes=" + juce::String (gesture::selectToolResizes() ? 1 : 0); // (round 190sr, issue #273)
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -315,6 +319,8 @@ std::optional<bool> extraOn (std::string_view id)
         return browserclick::doubleClickAdds();
     if (id == "mixer.altClickDeletes") // round 190sr (issue #320)
         return slotaltclick::deletes();
+    if (id == "editing.selectToolResizes") // round 190sr (issue #273)
+        return gesture::selectToolResizes();
     return std::nullopt;
 }
 
@@ -394,6 +400,8 @@ bool setExtra (std::string_view id, bool on)
         browserclick::doubleClickAdds() = on;
     else if (id == "mixer.altClickDeletes") // round 190sr (issue #320)
         slotaltclick::deletes() = on;
+    else if (id == "editing.selectToolResizes") // round 190sr (issue #273)
+        gesture::selectToolResizes() = on;
     else
         return false;
     if (onChanged)

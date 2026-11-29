@@ -130,6 +130,22 @@ enum class Action
 
 // The action of a left press with `tool` on `target`. `playlist` selects the Playlist's extras
 // (slip, fades, inline automation, clip menu). Mirrors the editors' mouseDown.
+// Issue #273 (round 190sr): the LYNX extra "editing.selectToolResizes" (Settings › LYNX extras, ui-options.txt
+// "selectToolResizes", off by default): the Select tool resizes a clip or a note from its edges, as the Pencil does (a
+// press anywhere else still selects). FL Studio 2026's Select tool only selects there (checked live in the Playlist and
+// the Piano roll: shots/273-fl2026-*.png of round 190sr), so FL-exact keeps it off.
+inline bool& selectToolResizes() noexcept
+{
+    static bool on = false;
+    return on;
+}
+
+// the Select tool's press on an item's edge resizes it (the extra on, no Shift / Ctrl)
+constexpr bool selectResizesAt (EditTool tool, bool extraOn, bool onEdge, bool shift, bool ctrl) noexcept
+{
+    return tool == EditTool::lasso && extraOn && onEdge && ! shift && ! ctrl;
+}
+
 inline Action leftAction (EditTool tool, Target target, Mods mods, bool playlist)
 {
     const auto onItem = target != Target::empty;
@@ -143,6 +159,8 @@ inline Action leftAction (EditTool tool, Target target, Mods mods, bool playlist
 
     const auto painter = tool == EditTool::brush || tool == EditTool::drumPaint;
 
+    if (selectResizesAt (tool, selectToolResizes(), target == Target::rightEdge || target == Target::leftEdge, mods.shift, mods.ctrl))
+        return target == Target::rightEdge ? Action::resizeRight : Action::resizeLeft; // (issue #273, LYNX extra)
     if (tool == EditTool::lasso || (! onItem && mods.shift && ! painter))
         return Action::boxSelect;
 

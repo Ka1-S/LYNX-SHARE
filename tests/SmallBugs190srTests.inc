@@ -4,6 +4,7 @@
 #include "core/ClipOps.h"
 #include "core/UpdateCheck.h"
 #include "core/KnobWheel.h"
+#include "core/EditorGestures.h"
 
 namespace smallbugs190sr
 {
@@ -206,4 +207,20 @@ TEST (knobwheel_190sr_issue302_modes)
     CHECK (ctrlIsFine (always) && ! ctrlIsFine (withCtrl) && ctrlIsFine (never));
     CHECK (clamp (-3) == always && clamp (7) == never && clamp (1) == withCtrl);
     CHECK (mode() == always); // (the default)
+}
+
+TEST (selecttool_190sr_issue273_resizes_only_with_the_extra)
+{
+    using namespace lynx;
+    using namespace lynx::gesture;
+    const Mods none {};
+    CHECK (! selectToolResizes()); // off by default: FL's Select tool only selects
+    CHECK (leftAction (EditTool::lasso, Target::rightEdge, none, true) == Action::boxSelect);
+    selectToolResizes() = true;
+    CHECK (leftAction (EditTool::lasso, Target::rightEdge, none, true) == Action::resizeRight);
+    CHECK (leftAction (EditTool::lasso, Target::leftEdge, none, false) == Action::resizeLeft);
+    CHECK (leftAction (EditTool::lasso, Target::item, none, true) == Action::boxSelect); // (the body still selects)
+    CHECK (leftAction (EditTool::lasso, Target::rightEdge, Mods { true, false, false }, true) == Action::boxSelect); // (Shift adds to the selection)
+    CHECK (! selectResizesAt (EditTool::pencil, true, true, false, false)); // (the Pencil resizes by itself)
+    selectToolResizes() = false;
 }

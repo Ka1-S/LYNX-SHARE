@@ -7185,7 +7185,9 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    if ((hit < 0 && flmods::ctrl (e.mods)) || tool == EditTool::lasso
+    // (issue #273, round 190sr: with the LYNX extra, the Select tool's press on a clip's edge resizes it, below)
+    const auto selectResizes = hit >= 0 && gesture::selectResizesAt (tool, gesture::selectToolResizes(), rightEdge || leftEdge, e.mods.isShiftDown(), flmods::ctrl (e.mods));
+    if ((hit < 0 && flmods::ctrl (e.mods)) || (tool == EditTool::lasso && ! selectResizes)
         || (hit < 0 && e.mods.isShiftDown() && tool != EditTool::brush))
     {
         drag = Drag::select;
