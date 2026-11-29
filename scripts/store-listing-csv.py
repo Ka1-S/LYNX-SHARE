@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LISTINGS = os.path.join(ROOT, "store", "listings")
 # extra listing languages that reuse another file's text
 REUSE = {"es-mx": "es-es"}
-LIMITS = {"Description": 10000, "ReleaseNotes": 1500, "ShortDescription": 1000, "Title": 256,
+LIMITS = {"Description": 10000, "ReleaseNotes": 1500, "ShortDescription": 500, "Title": 256,
           "Feature": 200, "SearchTerm": 30, "Caption": 200}
 
 

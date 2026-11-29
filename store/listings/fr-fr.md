@@ -8,7 +8,7 @@ LYNX SHARE
 
 ## Short description
 
-DAW gratuite et open source avec trois dispositions dans un seul programme : des patterns à la manière de FL Studio (Channel Rack, Piano Roll, Playlist, Mixer), le lancement de clips à la manière d'Ableton Live et une disposition simple en une seule fenêtre dans le style de BandLab et de FL Studio Mobile. Ouvre les projets .flp (aussi zippés), .als, .flm, .dawproject, GarageBand .band et BandLab .blx, les modules tracker et les fichiers MIDI, et exporte en .flp, .als, .dawproject, .flm et fichiers MIDI.
+DAW gratuite et open source avec trois dispositions dans un seul programme : des patterns à la manière de FL Studio (Channel Rack, Piano Roll, Playlist, Mixer), le lancement de clips à la manière d'Ableton Live et une disposition simple en une fenêtre, style BandLab et FL Studio Mobile. Ouvre les projets .flp (aussi zippés), .als, .flm, .dawproject, GarageBand .band et BandLab .blx, les modules tracker et les fichiers MIDI, et exporte en .flp, .als, .dawproject, .flm et fichiers MIDI.
 
 ## Description
 
