@@ -320,12 +320,25 @@
                 const char* name;
                 xdndtest::Style style;
                 int delayMs;
+                bool roundTrips = false; // a timer making X round trips meanwhile (as the Channel rack's isShowing() does)
+                bool withoutLoopFix = false; // (for the log only: the event loop without fix 190sq's queued-events check)
             };
+            // (JUCE fix 190sq: Xlib reads events into its own queue during a round trip; the event loop then slept on a
+            // socket with nothing new, and a source that waits for each XdndStatus sent nothing more)
+            struct RoundTrips final : juce::Timer
+            {
+                juce::Component* c = nullptr;
+                int calls = 0;
+                void timerCallback() override { calls += c->isShowing() ? 1 : 1; }
+            } roundTrips;
+            roundTrips.c = &playlist;
             for (const auto& mode : { Mode { "GTK", xdndtest::Style::gtk, 0 }, Mode { "Qt", xdndtest::Style::qt, 0 },
                                       Mode { "XWayland (Smithay, files 5 ms)", xdndtest::Style::xwayland, 5 },
                                       Mode { "XWayland (Smithay, files 40 ms)", xdndtest::Style::xwayland, 40 },
                                       Mode { "XWayland (server times, files 40 ms)", xdndtest::Style::xwaylandServerTime, 40 },
-                                      Mode { "XWayland (files given once, 40 ms)", xdndtest::Style::xwaylandOneTransfer, 40 } })
+                                      Mode { "XWayland (files given once, 40 ms)", xdndtest::Style::xwaylandOneTransfer, 40 },
+                                      Mode { "XWayland (Smithay) with X round trips from a timer", xdndtest::Style::xwayland, 5, true },
+                                      Mode { "XWayland (Smithay) with X round trips, event loop without fix 190sq", xdndtest::Style::xwayland, 5, true, true } })
             {
                 // down from track 1 to track 8 in small moves, a rest on track 4 on the way, a rest at the end
                 std::vector<xdndtest::Step> path;
@@ -340,6 +353,11 @@
                 std::atomic<int> stepsDone { 0 };
                 std::atomic<bool> leaving { false }, done { false };
                 xdndtest::PathResult r;
+                if (mode.roundTrips)
+                    roundTrips.startTimer (3);
+                const auto loopFix = juce::lynxFdWithQueuedEvents;
+                if (mode.withoutLoopFix)
+                    juce::lynxFdWithQueuedEvents = nullptr;
                 std::thread source ([&] {
                     r = xdndtest::runPath (handle, path, juce::URL (wav).toString (false).toStdString(), mode.style, mode.delayMs, false, &stepsDone, &leaving);
                     done = true;
@@ -362,6 +380,8 @@
                         ghostAtEnd = g;
                 }
                 source.join();
+                roundTrips.stopTimer();
+                juce::lynxFdWithQueuedEvents = loopFix;
                 settle (150);
                 const auto wantMid = trackAt (y0 + (y1 - y0) * (steps / 2) / steps);
                 const auto wantEnd = trackAt (y1);
@@ -373,6 +393,11 @@
                                             + juce::String (r.positionsSent) + ", statuses " + juce::String (r.statuses) + ", file requests "
                                             + juce::String (r.requests) + " (answered " + juce::String (r.answered) + ", stale " + juce::String (r.staleFailed) + ")"
                                             + (r.error.empty() ? juce::String() : ", " + juce::String (r.error));
+                if (mode.withoutLoopFix) // (what the fix changes, shown in the log; not a check: other X traffic may wake the loop)
+                {
+                    log << "info 347 " << mode.name << ": " << detail << "\n";
+                    continue;
+                }
                 check (juce::String ("347 ") + mode.name + ": the drop outline follows the pointer (on the track under it at a rest and at the end)",
                        r.ran && ghostMid == wantMid && ghostAtEnd == wantEnd && tracksSeen.size() >= 5, detail);
                 check (juce::String ("347 ") + mode.name + ": cleared when the drag leaves", playlist.dropGhostForCheck().empty());
@@ -401,6 +426,33 @@
                 check ("347 XWayland: the drop lands on the track under the pointer (track 6)", clips.size() == 1 && clips[0].track == 5 && r.finished > 0,
                        juce::String ((int) clips.size()) + " clip(s)" + (clips.empty() ? juce::String() : ", track " + juce::String (clips[0].track + 1)));
             }
+            // JUCE fix 190sq's event loop: an event Xlib already read into its queue during a round trip (a timer's
+            // isShowing()) is handled before the loop sleeps; without the check the loop slept on a socket with nothing
+            // new (the stuck outline in Smithay's compositor: shots/347-anvil-*.png)
+            if (auto* display = juce::lynxX11Display())
+            {
+                const auto queuedHandled = [&] (bool withFix) {
+                    const auto keep = juce::lynxFdWithQueuedEvents;
+                    if (! withFix)
+                        juce::lynxFdWithQueuedEvents = nullptr;
+                    settle (50);
+                    xdndtest::sendClientMessageFromOutside (handle);
+                    juce::Thread::sleep (100); // (on the socket now)
+                    const auto before = xdndtest::queuedAfterRoundTrip (display);
+                    for (int i = 0; i < 20; ++i)
+                        juce::detail::dispatchNextMessageOnSystemQueue (true);
+                    const auto after = xdndtest::queuedNow (display);
+                    juce::lynxFdWithQueuedEvents = keep;
+                    settle (50); // (without the fix: the next X event or the check's end takes it)
+                    return std::make_pair (before, after);
+                };
+                const auto [before, after] = queuedHandled (true);
+                check ("347 an X event Xlib already queued is handled before the event loop sleeps (fix 190sq)", before > 0 && after == 0,
+                       juce::String (before) + " queued after the round trip, " + juce::String (after) + " left");
+                const auto [before0, after0] = queuedHandled (false);
+                log << "info 347 without the event loop's check: " << before0 << " queued, " << after0 << " left after 20 dispatches\n";
+            }
+
             window.setVisible (false);
             window.clearContentComponent();
 

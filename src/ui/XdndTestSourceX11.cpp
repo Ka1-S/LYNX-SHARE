@@ -377,6 +377,67 @@ PathResult runPath (unsigned long targetWindow, const std::vector<Step>& path, c
     return r;
 }
 
+bool sendClientMessageFromOutside (unsigned long window)
+{
+    Xlib x11;
+    if (! x11.load())
+        return false;
+    auto* d = x11.openDisplay (nullptr);
+    if (d == nullptr)
+        return false;
+    XEvent e;
+    std::memset (&e, 0, sizeof (e));
+    e.xclient.type = ClientMessage;
+    e.xclient.display = d;
+    e.xclient.window = (Window) window;
+    e.xclient.message_type = x11.internAtom (d, "LYNX_TEST_190SQ", False);
+    e.xclient.format = 32;
+    x11.sendEvent (d, (Window) window, False, NoEventMask, &e);
+    x11.flush (d);
+    x11.closeDisplay (d);
+    return true;
+}
+
+namespace
+{
+template <typename Fn>
+Fn x11Function (const char* name)
+{
+    auto* lib = dlopen ("libX11.so.6", RTLD_NOW | RTLD_GLOBAL);
+    return lib != nullptr ? reinterpret_cast<Fn> (dlsym (lib, name)) : nullptr;
+}
+} // namespace
+
+int queuedAfterRoundTrip (void* display)
+{
+    auto* sync = x11Function<decltype (&::XSync)> ("XSync");
+    auto* queued = x11Function<decltype (&::XEventsQueued)> ("XEventsQueued");
+    auto* lock = x11Function<decltype (&::XLockDisplay)> ("XLockDisplay");
+    auto* unlock = x11Function<decltype (&::XUnlockDisplay)> ("XUnlockDisplay");
+    if (display == nullptr || sync == nullptr || queued == nullptr || lock == nullptr || unlock == nullptr)
+        return -1;
+    auto* d = static_cast<Display*> (display);
+    lock (d);
+    sync (d, False);
+    const auto n = queued (d, QueuedAlready);
+    unlock (d);
+    return n;
+}
+
+int queuedNow (void* display)
+{
+    auto* queued = x11Function<decltype (&::XEventsQueued)> ("XEventsQueued");
+    auto* lock = x11Function<decltype (&::XLockDisplay)> ("XLockDisplay");
+    auto* unlock = x11Function<decltype (&::XUnlockDisplay)> ("XUnlockDisplay");
+    if (display == nullptr || queued == nullptr || lock == nullptr || unlock == nullptr)
+        return -1;
+    auto* d = static_cast<Display*> (display);
+    lock (d);
+    const auto n = queued (d, QueuedAlready);
+    unlock (d);
+    return n;
+}
+
 long probePixel (void* display, unsigned long window, int x, int y)
 {
     auto* lib = dlopen ("libX11.so.6", RTLD_NOW | RTLD_GLOBAL);
