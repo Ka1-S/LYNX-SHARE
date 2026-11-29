@@ -3,6 +3,38 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
+## 0.1.33 alpha (in progress)
+
+The feature release. This section grows as the work lands in the 0.1.33 rollup.
+
+**Added**
+- **FL Studio's native plugins without FL Studio installed.** Transistor Bass, MiniSynth, Sawer, BassDrum, GMS, Morphine,
+  Kepler / Kepler Exo, Toxic, DrumSynth Live, BooBass and FL Slayer play LYNX SHARE's own data sets (computed from textbook
+  formulas and cited literature), and 14 engines get LYNX banks of their own. Hardcore's 20 and Distructor's 55 cabinets are
+  LYNX's own impulses. FL Keys plays the mda ePiano data (MIT) as "Rhodes", an upright piano sample set (VCSL, CC0) as
+  "Grand Piano" and LYNX's own organ as "Roto Organ". Maximus, EQUO, Vocodex, Love Philter, Convolver and Distructor start
+  from their own neutral states, with new Maximus and Distructor presets. An `.flp` opened without FL Studio plays the real
+  engines on LYNX's data, with a line in the import report; a project made with FL Studio installed says so when FL's file is
+  not there. Still FL Studio's only: its factory presets, FL Keys' "mda Piano", the rack compressor types of Harmless and
+  Harmor (off without FL Studio) and Soundgoodizer's presets A-D (an approximation plays). Details: docs/FL_INTEGRATION.md.
+- **Settings › Files › FL Studio folder** (#291): Browse, Detect and Clear for an FL Studio installation that LYNX SHARE
+  does not find itself, for example a Windows drive mounted on Linux. The page says what it found, or whether the saved
+  folder is not there now or holds no FL Studio installation. LYNX SHARE only reads there.
+
+**Changed**
+- New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
+  licence texts ship in every package's `licenses/` folder and they are in THIRD_PARTY.md and the SBOM.
+
+**Fixed**
+- Linux: dragging files from a Qt file manager onto the Playlist now shows the clip outline while dragging. LYNX asked for
+  the file list with the wrong timestamp, which Qt programs refuse (#332; it may also help #333).
+- Linux: a new channel or plugin window no longer shows ~30 ms of whatever was on screen under it before its first paint;
+  it opens in LYNX's background colour (#337).
+- With Options › UI scale above 100 %, the quick tips are centred on their control again instead of drawn to its left (#331).
+- The mouse wheel over the Playlist's, Piano roll's and pattern blocks' scroll bars scrolls as far as over the view itself
+  (#336).
+- Simple layout: Shift+wheel on the last track no longer swaps it with the empty drop row under the tracks (#342).
+
 ## 0.1.32 alpha
 
 The quality release: no new big features, but the fixes, checks and details promised for 0.1.32, the issues reported
