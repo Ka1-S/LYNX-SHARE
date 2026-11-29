@@ -13295,3 +13295,4 @@ countries: es mx ar co cl pe ve
 "{0} does nothing yet" = "{0} todavía no hace nada"
 "{0} runs 1 action" = "{0} ejecuta 1 acción"
 "{0} runs {1} actions" = "{0} ejecuta {1} acciones"
+"Change shortcut..." = "Cambiar atajo..."

@@ -13295,3 +13295,4 @@ countries: kr
 "{0} does nothing yet" = "{0}은(는) 아직 아무것도 하지 않습니다"
 "{0} runs 1 action" = "{0}은(는) 동작 1개를 실행합니다"
 "{0} runs {1} actions" = "{0}은(는) 동작 {1}개를 실행합니다"
+"Change shortcut..." = "단축키 변경..."

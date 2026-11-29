@@ -340,6 +340,31 @@ public:
         return false;
     }
 
+    // #351 (round 190sr): the palette's "Change shortcut...": `id` selected (every place, no search) and its keys being caught
+    // (Change when it has keys, Add shortcut when it has none); the clash warning is the usual one
+    bool changeKeysOf (const std::string& id)
+    {
+        findChord = {};
+        search.setText ({}, false);
+        changedOnly.setToggleState (false, juce::dontSendNotification);
+        where.setSelectedId (1, juce::dontSendNotification);
+        refilter();
+        for (int row = 0; row < (int) visible.size(); ++row)
+            if (std::string (keys::actions()[(std::size_t) visible[(std::size_t) row]].id) == id)
+            {
+                list.selectRow (row);
+                list.scrollToEnsureRowIsOnscreen (row);
+                updateEditor();
+                startCatching (! map.chordsFor (id).empty());
+                return catcher.isVisible();
+            }
+        return false;
+    }
+    std::string selectedIdForCheck() const { const auto* a = selectedAction(); return a != nullptr ? std::string (a->id) : std::string(); }
+    bool catchingForCheck() const { return catcher.isVisible(); }
+    void caughtForCheck (keys::Chord c) { caught (c); }
+    juce::String messageForCheck() const { return message.getText(); }
+
     // #298, checks: what pressing `chord` in the finder shows
     juce::StringArray findForCheck (keys::Chord chord)
     {
@@ -652,14 +677,30 @@ private:
 };
 } // namespace
 
-void showShortcutManager (std::function<void()> onChanged, bool flFileKeys)
+void showShortcutManager (std::function<void()> onChanged, bool flFileKeys, const std::string& changeAction)
 {
-    openToolWindow (std::make_unique<ShortcutPanel> (true, std::move (onChanged), flFileKeys), tr ("Manage shortcuts"), "shortcuts");
+    auto panel = std::make_unique<ShortcutPanel> (true, std::move (onChanged), flFileKeys);
+    auto* raw = panel.get();
+    openToolWindow (std::move (panel), tr ("Manage shortcuts"), "shortcuts");
+    if (! changeAction.empty())
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<juce::Component> (raw), changeAction] {
+            if (auto* p = dynamic_cast<ShortcutPanel*> (safe.getComponent()))
+                p->changeKeysOf (changeAction);
+        });
 }
 
 std::unique_ptr<juce::Component> makeShortcutManagerPanel (bool persistent, std::function<void()> onChanged)
 {
     return std::make_unique<ShortcutPanel> (persistent, std::move (onChanged));
+}
+
+juce::String changeShortcutForCheck (juce::Component& panel, const std::string& id, keys::Chord press)
+{
+    auto* p = dynamic_cast<ShortcutPanel*> (&panel);
+    if (p == nullptr || ! p->changeKeysOf (id) || p->selectedIdForCheck() != id || ! p->catchingForCheck())
+        return "not catching";
+    p->caughtForCheck (press);
+    return p->messageForCheck();
 }
 
 juce::StringArray findShortcutForCheck (juce::Component& panel, keys::Chord chord, juce::String* countText)

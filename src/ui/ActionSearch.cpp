@@ -277,6 +277,32 @@ private:
 
     void listBoxItemDoubleClicked (int, const juce::MouseEvent&) override { owner.runSelected(); }
 
+    // issue #351 (round 190sr): right-click on a key-map action › "Change shortcut..."
+    juce::PopupMenu rowMenu (int row)
+    {
+        juce::PopupMenu menu;
+        if (! juce::isPositiveAndBelow (row, (int) shown.size()))
+            return menu;
+        const auto& e = entries[(std::size_t) shown[(std::size_t) row]];
+        if (e.kind != actionsearch::Kind::action)
+            return menu;
+        menu.addItem (tr ("Change shortcut..."), owner.onChangeShortcut != nullptr, false, [this, id = e.id] {
+            if (owner.onChangeShortcut)
+                owner.onChangeShortcut (id);
+        });
+        return menu;
+    }
+
+    void listBoxItemClicked (int row, const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            return;
+        list.selectRow (row);
+        auto menu = rowMenu (row);
+        if (menu.getNumItems() > 0)
+            menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&list).withMousePosition());
+    }
+
     ActionSearchOverlay& owner;
     std::vector<PaletteItem> items;
     std::vector<actionsearch::Entry> entries;
@@ -287,6 +313,14 @@ private:
 
     friend class ActionSearchOverlay;
 };
+
+juce::PopupMenu ActionSearchOverlay::rowMenuForCheck (int row) { return panel->rowMenu (row); }
+
+void ActionSearchOverlay::setQueryAndSelectForCheck (const juce::String& text, int row)
+{
+    panel->setText (text);
+    panel->list.selectRow (row);
+}
 
 ActionSearchOverlay::ActionSearchOverlay (std::vector<PaletteItem> items)
     : panel (std::make_unique<Panel> (*this, std::move (items)))

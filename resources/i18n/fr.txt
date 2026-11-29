@@ -13295,3 +13295,4 @@ countries: fr be ch ca lu
 "{0} does nothing yet" = "{0} ne fait encore rien"
 "{0} runs 1 action" = "{0} lance 1 action"
 "{0} runs {1} actions" = "{0} lance {1} actions"
+"Change shortcut..." = "Changer le raccourci..."

@@ -13295,3 +13295,4 @@ countries: nl be
 "{0} does nothing yet" = "{0} doet nog niets"
 "{0} runs 1 action" = "{0} voert 1 actie uit"
 "{0} runs {1} actions" = "{0} voert {1} acties uit"
+"Change shortcut..." = "Sneltoets wijzigen..."

@@ -421,7 +421,7 @@ private:
     SettingsHooks settingsHooks(); // (round 190on: openSettings' hooks, the command palette's too)
     int lastSettingsPage = 3; // the page openSettings showed last (SettingsPage::general at first): Ctrl+, opens it (issue #181)
     void showPluginManager();
-    void showShortcutManager();
+    void showShortcutManager (const std::string& changeAction = {}); // (#351, round 190sr: the palette's Change shortcut...)
     void showActionSearch(); // #228 (round 190nq): "?"
     std::vector<PaletteItem> commandPaletteItems(); // round 190on (P2): what the command palette lists
     double lastPaletteOpenMs = 0.0;                 // (how long the last open took: --snapshot)

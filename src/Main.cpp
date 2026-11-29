@@ -332,6 +332,7 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "ui/SettingsDialog.h"
 #include "ui/PluginManager.h"
 #include "ui/ShortcutManager.h"
+#include "ui/ActionSearch.h" // (round 190sr: #351 check)
 #include "ui/NoteToolDialogs.h"
 #include "ui/ChordStripView.h" // round 190kd (--prchord190kd)
 #include "ui/ChordHelper.h" // round 190mc (--modal190mc)
