@@ -157,9 +157,69 @@ TEST (fuzz_renderer_mutes_an_effect_that_outputs_nan)
     on.key = 60;
     on.velocity = 1.0f;
     live.push (on);
-    const auto before = RackRenderer::nonFiniteEffectBlocks();
+    const auto before = RackRenderer::nonFiniteEffectBlocks() + RackRenderer::nonFiniteInstrumentBlocks();
     std::vector<float> l (1024), rr (1024);
     r.process (st.get(), false, 0.0, 1024, l.data(), rr.data(), &live);
     CHECK (fuzz111::finite (l) && fuzz111::finite (rr));
-    CHECK (RackRenderer::nonFiniteEffectBlocks() > before);
+    // (round 190sm: the channel's own guard now mutes the NaN before the insert sees it; one of the two counts it)
+    CHECK (RackRenderer::nonFiniteEffectBlocks() + RackRenderer::nonFiniteInstrumentBlocks() > before);
+}
+
+TEST (guard190sm_an_instrument_that_outputs_nan_never_reaches_the_master)
+{
+    using namespace lynx;
+    // round 190sm: an instrument's NaN / inf on a mixer track WITHOUT insert effects (before: no guard on that way,
+    // so it went to the master); the block is muted, the instrument cut, and the master stays finite
+    Song s;
+    s.mixer = Song::defaultMixer (2);
+    ChannelDef c;
+    c.instrument = InstrumentKind::sampler;
+    c.samplePath = "nan";
+    c.volume = 1.0f;
+    c.mixerTrack = 1;
+    s.channels.push_back (c);
+    s.patterns.emplace_back();
+    CHECK (s.mixer[1].effects.empty() && s.mixer[0].effects.empty());
+    auto provider = [] (const std::string&) {
+        auto d = std::make_shared<SampleData>();
+        d->sampleRate = 48000.0;
+        d->left.assign (4800, 0.25f);
+        d->left[10] = std::numeric_limits<float>::infinity();
+        d->left[300] = std::numeric_limits<float>::quiet_NaN();
+        return std::shared_ptr<const SampleData> (d);
+    };
+    auto st = RackState::build (s, nullptr, 48000.0, provider);
+    RackRenderer r;
+    r.prepare (48000.0, 256);
+    LiveEventQueue live;
+    NoteEvent on;
+    on.channel = 0;
+    on.key = 60;
+    on.velocity = 1.0f;
+    live.push (on);
+    const auto before = RackRenderer::nonFiniteInstrumentBlocks();
+    const auto effectsBefore = RackRenderer::nonFiniteEffectBlocks();
+    std::vector<float> l (1024), rr (1024);
+    r.process (st.get(), false, 0.0, 1024, l.data(), rr.data(), &live);
+    CHECK (fuzz111::finite (l) && fuzz111::finite (rr));
+    CHECK (RackRenderer::nonFiniteInstrumentBlocks() > before);
+    CHECK (RackRenderer::nonFiniteEffectBlocks() == effectsBefore); // (no effect saw it)
+    // a finite sample plays as before: the guard changes nothing on finite blocks
+    auto clean = [] (const std::string&) {
+        auto d = std::make_shared<SampleData>();
+        d->sampleRate = 48000.0;
+        d->left.assign (4800, 0.25f);
+        return std::shared_ptr<const SampleData> (d);
+    };
+    auto st2 = RackState::build (s, nullptr, 48000.0, clean);
+    RackRenderer r2;
+    r2.prepare (48000.0, 256);
+    LiveEventQueue live2;
+    live2.push (on);
+    const auto quiet = RackRenderer::nonFiniteInstrumentBlocks();
+    std::fill (l.begin(), l.end(), 0.0f);
+    std::fill (rr.begin(), rr.end(), 0.0f);
+    r2.process (st2.get(), false, 0.0, 1024, l.data(), rr.data(), &live2);
+    CHECK (fuzz111::finite (l) && fuzz111::finite (rr) && RackRenderer::nonFiniteInstrumentBlocks() == quiet);
+    CHECK (*std::max_element (l.begin(), l.end()) > 0.01f);
 }

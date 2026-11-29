@@ -2946,6 +2946,7 @@ bool finiteBlock (const float* l, const float* r, int n) noexcept
 }
 
 std::atomic<std::uint64_t> nonFiniteBlocks { 0 };
+std::atomic<std::uint64_t> nonFiniteInstrumentBlocksCount { 0 }; // (round 190sm)
 
 // Any sample above `level`? Stops at the first: with sound (the common case) it costs almost nothing.
 bool anyAbove (const float* l, const float* r, int n, float level) noexcept
@@ -4680,6 +4681,17 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
         instrument.setNoteSource (0);
     renderUntil (n);
 
+    // round 190sm: an instrument that output NaN / inf (an unstable engine state: FL Slayer's bank on arm64 before its
+    // rounding fix, a broken sample) is muted for this block and its voices cut, as the effect slots' guard does, so the
+    // values never reach the mixer track, its effects or the master (a track without effects had no guard at all)
+    if (! finiteBlock (l, r, n))
+    {
+        std::memset (l, 0, sizeof (float) * (std::size_t) n);
+        std::memset (r, 0, sizeof (float) * (std::size_t) n);
+        instrument.cut();
+        nonFiniteInstrumentBlocksCount.fetch_add (1, std::memory_order_relaxed);
+    }
+
     // round 190oa (DF-29): released voices count until the channel's tail has died away (−100 dB); looked at only
     // while there are some
     if (auto& releasing = releasingVoices[(std::size_t) i]; releasing != 0)
@@ -5314,6 +5326,11 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
 std::uint64_t RackRenderer::nonFiniteEffectBlocks() noexcept
 {
     return nonFiniteBlocks.load (std::memory_order_relaxed);
+}
+
+std::uint64_t RackRenderer::nonFiniteInstrumentBlocks() noexcept
+{
+    return nonFiniteInstrumentBlocksCount.load (std::memory_order_relaxed);
 }
 
 void RackRenderer::process (const RackState* state,

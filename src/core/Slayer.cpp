@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cfenv>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -82,9 +83,17 @@ inline int fistp (ld x) noexcept
     return r;
 }
 #else
+// Other CPUs (arm64): the same truncating rounding through <cfenv> for the whole call (round 190sm). Without it the
+// engine ran there with round-to-nearest: the rack's feedback loops keep the energy truncation takes out on the x87, so
+// the LYNX bank played louder than on x86 and "Rotary" grew to inf (the arm64 CI's 0.1.33 step 2 run). The precision
+// stays the target's long double (arm64 Linux: 128-bit; Apple arm64: 64-bit); fistp below rounds by this mode too.
 struct X87Mode
 {
-    explicit X87Mode (bool) noexcept {}
+    int saved = FE_TONEAREST;
+    explicit X87Mode (bool chop) noexcept : saved (std::fegetround()) { std::fesetround (chop ? FE_TOWARDZERO : FE_TONEAREST); }
+    ~X87Mode() { std::fesetround (saved); }
+    X87Mode (const X87Mode&) = delete;
+    X87Mode& operator= (const X87Mode&) = delete;
 };
 inline ld fsin (ld x) noexcept { return std::sin (x); }
 inline ld fcos (ld x) noexcept { return std::cos (x); }

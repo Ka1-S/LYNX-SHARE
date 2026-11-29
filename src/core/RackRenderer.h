@@ -843,6 +843,8 @@ public:
     double lastWorkShare() const noexcept { return lastWorkShareValue; }
     // Blocks in which an insert effect output NaN / inf and was muted and reset (all renderers, since start; round 111)
     static std::uint64_t nonFiniteEffectBlocks() noexcept;
+    // Blocks in which a channel's instrument output NaN / inf and was muted and cut (all renderers, since start; round 190sm)
+    static std::uint64_t nonFiniteInstrumentBlocks() noexcept;
     void resetUnitTimes() noexcept;
 
     // FL's touched control wins over its playing automation while recording (REA round 146): the slots set here
