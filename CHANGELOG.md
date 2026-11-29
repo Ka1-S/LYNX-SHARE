@@ -34,6 +34,10 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - The mouse wheel over the Playlist's, Piano roll's and pattern blocks' scroll bars scrolls as far as over the view itself
   (#336).
 - Simple layout: Shift+wheel on the last track no longer swaps it with the empty drop row under the tracks (#342).
+- macOS on Apple Silicon and Linux on arm64: FL Slayer plays as it does on Windows and Linux x86. It ran without the
+  engine's truncating rounding there, so it played louder and some settings grew until they broke off.
+- A channel whose instrument puts out invalid values (NaN / infinity) is muted for that moment and its notes cut, so
+  they never reach the mixer or the master, also on a mixer track without effects.
 
 ## 0.1.32 alpha
 
