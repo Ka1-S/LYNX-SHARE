@@ -11515,8 +11515,9 @@ void MainComponent::exportMidiFile()
 
 // Round 190sp (QUEUE 0.1.33 item 21): the project file is written on a worker thread, as MainComponent::autosave writes the
 // backup: here the song is copied (the plugins' states were read by the caller), the copy and the window layout go to the
-// worker, which keeps the replaced version (a checked copy into the backup folder: FL keeps it as "Song (overwritten on ... at ...)") and writes the
-// project through the checked writer (ProjectFile::save, engine/SafeWrite.h: a temporary file, flushed, then renamed).
+// worker, which keeps the replaced version (a checked copy into the backup folder, FL's "Song (overwritten on ... at ...)")
+// and writes the project through the checked writer (ProjectFile::save, engine/SafeWrite.h: a temporary file, flushed,
+// then renamed).
 // The project is marked saved now, from this copy: an edit made while the file is written marks it modified again.
 // finishSave runs on the message thread once the file is written (or at once from finishPendingSave).
 void MainComponent::writeProjectInBackground (const juce::File& file, bool keepReplacedCopy, std::function<void()> onSaved)
