@@ -1,4 +1,10 @@
 #include <cfenv>
+#if defined(__has_include)
+ #if __has_include(<valgrind/callgrind.h>) // round 190sp: --stoppedbench190sp marks its measured blocks for callgrind (no-ops outside valgrind)
+  #include <valgrind/callgrind.h>
+  #define LYNX_STOPPEDBENCH_CALLGRIND 1
+ #endif
+#endif
 #include <juce_gui_basics/juce_gui_basics.h>
 #if JUCE_MAC
  #include <CoreFoundation/CoreFoundation.h> // (rollup 0.1.32 step 6: the message pump of Stab190rpCheck.inc on macOS)
@@ -1204,6 +1210,20 @@ public:
             const auto option = [&args] (const char* name) { return args.contains (name) ? args[args.indexOf (name) + 1].unquoted() : juce::String(); };
             runRealtimeStress (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()), seconds > 0.0 ? seconds : 30.0, buffer,
                                option ("--type"), option ("--device"), option ("--record"));
+            return;
+        }
+
+        if (args.contains ("--stoppedbench190sp"))
+        {
+            // LYNX --stoppedbench190sp project report [--blocks N] [--warmup W] [--settle S] [--buffer B] [--rate R] (round 190sp,
+            // src/StoppedBench190sp.inc): the engine's device callback while stopped, for instruction-count compares
+            const auto i = args.indexOf ("--stoppedbench190sp");
+            const auto value = [&args] (const char* name, double fallback) {
+                return args.contains (name) ? args[args.indexOf (name) + 1].getDoubleValue() : fallback;
+            };
+            runStoppedBench190sp (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()), (int) value ("--blocks", 400),
+                                  (int) value ("--warmup", 400), value ("--settle", 3.0), juce::jlimit (16, 4096, (int) value ("--buffer", 256)),
+                                  juce::jlimit (8000.0, 384000.0, value ("--rate", 44100.0)));
             return;
         }
 
@@ -22719,6 +22739,7 @@ private:
 #include "Community190riCheck.inc" // round 190ri: the 0.1.32 community batch
 #include "Perf190rnCheck.inc" // round 190rn: the undo history's memory cap
 #include "Perf190sbCheck.inc" // round 190sb: FL's plugin database kept between starts
+#include "StoppedBench190sp.inc" // round 190sp: the device callback while stopped, for instruction-count compares
 #include "MenuWindows190skCheck.inc" // round 190sk: the File menu's "..." items open their windows (DAWproject export did nothing)
 #include "Issues330skCheck.inc" // round 190sk: audio2000's Linux issues #330-#342
 #include "Backlog190rcCheck.inc" // round 190rc: #288 native presets, #287 MIDI drop, #283 #285 #286, PR #284, Discord 11-24
