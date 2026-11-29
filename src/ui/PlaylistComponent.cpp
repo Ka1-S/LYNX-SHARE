@@ -3349,7 +3349,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                     }
                     g.setColour (armed ? colour::record.brighter (lit ? 0.4f : 0.0f) : (lit ? colour::textPrimary : colour::textSecondary.withAlpha (0.7f)));
                     g.drawEllipse (b.withSizeKeepingCentre (10.0f, 10.0f), 1.2f);
-                    textRight = b.getX() - 2.0f;
+                    textRight = juce::jmin (textRight, b.getX() - 2.0f); // (round 190ss: the linked header's knobs may sit left of it)
 
                     if (const auto inBox = trackInput (t); ! inBox.isEmpty())
                     {
@@ -3366,7 +3366,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                         in.lineTo (r.getRight() - 6.5f, cy + 3.0f);
                         g.strokePath (in, juce::PathStrokeType (1.2f));
                         g.fillRect (juce::Rectangle<float> (r.getRight() - 1.5f, r.getY(), 1.3f, r.getHeight()));
-                        textRight = r.getX() - 2.0f;
+                        textRight = juce::jmin (textRight, r.getX() - 2.0f);
                     }
                 }
 

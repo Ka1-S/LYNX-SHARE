@@ -1627,44 +1627,43 @@ void MainComponent::resized()
     // round 190ss: the Pinned actions panel (its chips on two rows) and the Working time panel
     pinnedBar.caption = true;
     pinnedBar.setRows (2);
-    widths[(std::size_t) Group::pinned] = juce::jlimit (90, 420, pinnedBar.idealWidth (h));
+    widths[(std::size_t) Group::pinned] = juce::jlimit (90, 260, pinnedBar.idealWidth (h)); // (more: its » chip; a width by hand)
     widths[(std::size_t) Group::worktime] = 100 + grow;
 
     const auto room = toolbar.getWidth();
     // room for most hints on two lines; on a very wide window the hint bar takes more (round 170e3)
     auto minHint = juce::jmax (menuWidth + 8, 320);
     const auto maxHint = room >= 3000 ? 1000 : 620;
-    // round 190ss (nynsai): the widths set by hand in the edit mode, kept while they cost no panel (else the toolbar's own)
+    // round 190ss (nynsai): the widths set by hand in the edit mode. A panel made narrower gives its room back; one made wider
+    // takes what the room left over (after every shown panel and the hint column's least width) allows, in toolbar order, so
+    // a width set by hand never sends another panel to the overflow (at a narrower window it shrinks back towards its own
+    // width). The hint column's width set by hand is applied after the panels (it is what is left for it, at most that).
     auto handHint = toolbarLayout.hintWidth > 0;
     bool handOn = false;
     {
-        auto hand = widths;
-        auto handTime = timeWidth;
+        const auto natural = toolbarlayout::fit (toolbarLayout, widths, gap, room, minHint);
+        int used = 0;
         for (int i = 0; i < toolbarlayout::groupCount; ++i)
+            used += natural[(std::size_t) i] ? widths[(std::size_t) i] + gap : 0;
+        auto slack = juce::jmax (0, room - used - minHint);
+        for (const auto& e : toolbarLayout.entries)
         {
-            const auto g = (Group) i;
-            if (toolbarLayout.widthOf (g) <= 0)
+            const auto g = e.group;
+            if (! natural[(std::size_t) g] || toolbarLayout.widthOf (g) <= 0)
                 continue;
-            if (g == Group::transport) // (only wider: the time display and the song position take it)
-            {
-                const auto more = juce::jmax (0, toolbarLayout.widthOf (g) - hand[(std::size_t) i]);
-                handTime += more;
-                hand[(std::size_t) i] += more;
-            }
-            else
-                hand[(std::size_t) i] = handWidth (g, hand[(std::size_t) i], g == Group::snap ? captionWidth + 90 : 60);
-        }
-        const auto handMin = handHint ? juce::jmax (minHint, juce::jmin (toolbarLayout.hintWidth, maxHint)) : minHint;
-        const auto count = [] (const std::array<bool, toolbarlayout::groupCount>& v) { return (int) std::count (v.begin(), v.end(), true); };
-        if (count (toolbarlayout::fit (toolbarLayout, hand, gap, room, handMin)) >= count (toolbarlayout::fit (toolbarLayout, widths, gap, room, minHint)))
-        {
-            widths = hand;
-            timeWidth = handTime;
-            minHint = handMin;
+            auto& w = widths[(std::size_t) g];
+            const auto least = g == Group::transport ? w : g == Group::snap ? captionWidth + 90 : 60; // (the transport: only wider)
+            auto want = juce::jmax (least, toolbarLayout.widthOf (g)) - w;
+            if (want > slack)
+                want = slack;
+            if (want == 0)
+                continue;
+            w += want;
+            slack -= want;
+            if (g == Group::transport) // (the time display and the song position take it)
+                timeWidth += want;
             handOn = true;
         }
-        else
-            handHint = false; // (too narrow a window: the panels take their own widths, then the overflow rules apply)
     }
     const auto handSet = [&] (Group g) { return handOn && toolbarLayout.widthOf (g) > 0; };
     auto visible = toolbarlayout::fit (toolbarLayout, widths, gap, room, minHint);

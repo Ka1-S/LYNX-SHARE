@@ -336,7 +336,7 @@ TEST (toolbar181b_chord_panel_is_on_the_default_toolbar)
     using namespace lynx::toolbarlayout;
     auto d = Layout::makeDefault();
     CHECK (d.isShown (Group::chord) && d.isDefault());
-    CHECK (d.orderToString().find ("chord,meters") != std::string::npos); // on the left of the meters, as in FL
+    CHECK (d.orderToString().find ("chord,-worktime,meters") != std::string::npos); // on the left of the meters, as in FL (round 190ss: the hidden Working time panel between)
 
     Layout old;
     old.orderFromString ("transport,master,record,snap,windows,file,meters,output"); // from an older version
