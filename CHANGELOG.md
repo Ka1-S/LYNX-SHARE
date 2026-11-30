@@ -65,6 +65,15 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   extra, on by default: FL Studio does nothing on that click).
 - In the toolbar's edit mode, the hint, transport, snap / pattern and output panels can be resized by their edge, as in FL
   Studio (a double click goes back to Auto). The Customize dialog has tabs.
+- **A WAV file's markers on its clip** (#316): the cue points and regions a WAV file carries show as FL Studio's small flags on
+  the clip in the Playlist; Select region picks a region by its name, the hint bar names a flag under the mouse, and "Copy
+  file markers to the Playlist" turns them into song markers.
+- **Stretch markers on every audio clip** (#314): the clip menu's Stretch markers ▸ adds markers at the transients, warps,
+  quantizes or removes them; drag a marker to stretch, Shift+drag to slide the audio, double-click to remove it, and the
+  speed shows while you point at one. In the Clip-launch layout they are called warp markers.
+- **The stretch grip** (#291): with STRETCH on, drag the band at the bottom of a clip, or turn the wheel over it, to make
+  the clip longer or shorter by grid steps (on in the Clip-launch and Simple layouts, a LYNX extra in the Pattern layout).
+- The Slice tool shows its line before you click and Escape cancels a slice in progress (#339, #340; LYNX extras, on).
 
 **Changed**
 - New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
@@ -83,6 +92,8 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - About's version line can be selected and copied (#318).
 - Settings › Files › FL Studio folder no longer repeats the path the box already shows; a folder found automatically
   is shown in the box.
+- **The Slice tool cuts as FL Studio does** (#340): while held it draws FL's blue line at the pointer, and the release cuts
+  every clip on the tracks from the one you pressed on to the pointer's, at the pointer. Shift keeps the slanted cut.
 
 **Fixed**
 - Linux: dragging files from a Qt file manager onto the Playlist now shows the clip outline while dragging. LYNX asked for
@@ -102,6 +113,8 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - Linux: during a drag from a Wayland file manager (through Xwayland, as on COSMIC), the drop outline follows the pointer
   again instead of getting stuck (#347).
 - Manage shortcuts: the "Assign anyway" and "Cancel" buttons of a shortcut clash were only a few pixels tall (#350).
+- Fruity Slicer: a slide note bends the slice by the interval it slides, as in FL Studio. It went by the distance from C5,
+  so E5 to G5 slid 7 semitones instead of 3 (#353).
 
 ## 0.1.32 alpha
 
