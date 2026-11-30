@@ -1456,6 +1456,65 @@ int addPatternMarker (Pattern& pattern, const Marker& marker)
     return -1;
 }
 
+int addPatternMarkersEvery (Pattern& pattern, int bars, std::int64_t from, std::int64_t to, std::int64_t end, Meter meter)
+{
+    bars = std::max (1, bars);
+    const auto bar = std::max<std::int64_t> (1, meter.bar());
+    if (from < 0 || to <= from)
+    {
+        from = 0;
+        to = std::max<std::int64_t> (end, bar);
+    }
+    int added = 0;
+    for (auto tick = (from + bar - 1) / bar * bar; tick < to; tick += bar)
+    {
+        const auto number = tick / bar + 1;
+        if ((number - 1) % bars != 0
+            || std::any_of (pattern.markers.begin(), pattern.markers.end(), [tick] (const Marker& m) { return m.tick == tick; }))
+            continue;
+        Marker m;
+        m.tick = tick;
+        m.name = std::to_string (number);
+        addPatternMarker (pattern, m);
+        ++added;
+    }
+    return added;
+}
+
+int deletePatternMarkersIn (Pattern& pattern, std::int64_t from, std::int64_t to)
+{
+    const auto before = pattern.markers.size();
+    if (from >= 0 && to > from)
+        std::erase_if (pattern.markers, [from, to] (const Marker& m) { return m.tick >= from && m.tick < to; });
+    else
+        pattern.markers.clear();
+    return (int) (before - pattern.markers.size());
+}
+
+std::pair<std::int64_t, std::int64_t> spanOf (const std::vector<Note>& notes, const std::vector<int>& selected)
+{
+    std::int64_t from = -1, to = -1;
+    for (auto i : selected)
+        if (i >= 0 && i < (int) notes.size())
+        {
+            const auto& n = notes[(std::size_t) i];
+            from = from < 0 ? n.start : std::min (from, n.start);
+            to = std::max (to, n.start + std::max<std::int64_t> (1, n.length));
+        }
+    return { from, from < 0 ? -1 : to };
+}
+
+std::pair<std::int64_t, std::int64_t> movedTimeSelection (std::int64_t from, std::int64_t to, int direction)
+{
+    if (from < 0 || to <= from || direction == 0)
+        return { -1, -1 };
+    const auto length = to - from;
+    const auto start = from + (direction < 0 ? -length : length);
+    if (start < 0)
+        return { -1, -1 };
+    return { start, start + length };
+}
+
 int addPatternAutoMarker (Pattern& pattern, std::int64_t tick)
 {
     tick = std::max<std::int64_t> (0, tick);

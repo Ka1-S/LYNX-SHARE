@@ -18232,3 +18232,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Nofl190snTests.inc" // round 190sn (0.1.33): FL natives without FL Studio, step 6 (cabinets, compressors, FL Keys, effect starts)
 #include "SmallBugs190srTests.inc" // round 190sr (0.1.33 small bugs): #349 a cut audio clip's fades, item 42 the AppImage's update note
 #include "Sytrus288_190suTests.inc" // round 190su (0.1.33, issue #288): FL's older Sytrus (5-16) and Ogun (0-9) presets
+#include "Rea033_190taTests.inc" // round 190ta (0.1.33 REA gap-hunt): the small FL-exact gaps it fixed

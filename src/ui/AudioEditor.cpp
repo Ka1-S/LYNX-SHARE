@@ -6428,7 +6428,9 @@ juce::PopupMenu AudioEditor::mainMenu()
         repaint();
     });
     juce::PopupMenu precision;
-    for (int size : { 512, 1024, 2048, 4096, 8192 })
+    // round 190ta (the 0.1.33 REA gap-hunt): FL's eight sizes, 64 to 8192 bands (rea190bk/areas/sampleeditor.tsv
+    // sampleeditor-0252..0259); a view setting, nothing saved
+    for (int size : { 128, 256, 512, 1024, 2048, 4096, 8192, 16384 })
         precision.addItem (tr ("{0} bands", { juce::String (size / 2) }), true, fftSize == size, [this, size] {
             fftSize = size;
             repaint();

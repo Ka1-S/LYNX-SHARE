@@ -2649,6 +2649,15 @@ void MixerStrips::mouseDown (const juce::MouseEvent& e)
     if (part == Part::inserts && insertsMouseDown (e, t)) // issue #154 part 2 (round 190io)
         return;
 
+    // round 190ta (the 0.1.33 REA gap-hunt; FL 25.1's change log #19572 "Middle-click on the '+' buttons in the mixer
+    // shows the 'Add multiple' window", FL's Help/WhatsNew.htm): the "+" menu's Add multiple...
+    if (part == Part::add && e.mods.isMiddleButtonDown())
+    {
+        if (mixerops::roomForInserts (engine.getSong()) > 0)
+            askInsertMultiple (juce::jmax (1, (int) engine.getSong().mixer.size()), true);
+        return;
+    }
+
     if (part == Part::add && flmods::popup (e.mods))
     {
         // FL's "+" menu (round 166d [SHOT]): Add one / Add multiple...
@@ -4722,7 +4731,8 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
     {
         menu.addSectionHeader (tr ("Group"));
         const auto on = song.mixer[(std::size_t) t].separator;
-        menu.addItem (tr ("Separator"), true, on, [this, targets, on] {
+        // (round 190ta: FL's accelerators, P on Separator (FL 25.2.5 #21576), D on Delete (25.1 #19579); FL's Help/WhatsNew.htm)
+        menu.addItem (theme::mnemonic (tr ("Separator"), 'p'), true, on, [this, targets, on] {
             engine.editSong ([targets, on] (Song& s) { mixerops::setSeparator (s, targets, ! on); });
         });
         menu.addItem (tr ("Create group"), [this, targets, t] { engine.editSong ([targets, t] (Song& s) { mixerops::createGroup (s, targets, t); }); });
@@ -4799,7 +4809,7 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
             moveSelected (1);
         });
         menu.addSeparator();
-        menu.addItem (tr ("Delete") + "\tDel", ! isCurrent, false, [this, targets] { deleteTracks (targets); });
+        menu.addItem (theme::mnemonic (tr ("Delete"), 'D') + "\tDel", ! isCurrent, false, [this, targets] { deleteTracks (targets); }); // (round 190ta: FL's D)
         const auto room = (int) song.mixer.size() < maxMixerTracks && ! isCurrent;
         menu.addItem (tr ("Insert one"), room, false, [this, t] {
             engine.editSong ([t] (Song& s) { mixerops::insertTrack (s, t); });
@@ -7707,6 +7717,16 @@ void EffectsPanel::mouseDown (const juce::MouseEvent& e)
     // the built-in EQ and the output target (bottom section)
     if (outputBounds().contains (e.getPosition()))
     {
+        // round 190ta (the 0.1.33 REA gap-hunt; FL 26.1 change log #22015 "Reset input and output selectors on mixer track to
+        // (none) on Alt + left-click", FL's Help/WhatsNew.htm): an insert's output goes back to "(none) - through the Master
+        // only" (the Master keeps its device output: its "(none)" would silence the song)
+        if (e.mods.isAltDown() && e.mods.isLeftButtonDown())
+        {
+            if (track > 0)
+                engine.setTrackOutput (track, outputDefault, OutputMode::stereo);
+            repaint();
+            return;
+        }
         showOutputMenu();
         return;
     }
@@ -7754,6 +7774,13 @@ void EffectsPanel::mouseDown (const juce::MouseEvent& e)
 
     if (track >= 0 && inputBoxBounds().contains (e.getPosition()))
     {
+        if (e.mods.isAltDown() && e.mods.isLeftButtonDown()) // round 190ta: FL 26.1's Alt+click resets the input to (none)
+        {
+            if (engine.getSong().mixer[(std::size_t) track].inputChannel >= 0)
+                engine.setInsertInput (track, -1, true);
+            repaint();
+            return;
+        }
         mixerinput::showMenu (engine, track, this);
         return;
     }

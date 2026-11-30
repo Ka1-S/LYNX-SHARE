@@ -279,6 +279,12 @@ std::vector<Action> makeActions()
         { "pianoRoll.colourSelected", TR_NOOP ("Colour the selected notes with the note colour"), Context::pianoRoll, { chord ('C', alt) } },
         { "pianoRoll.selectByColour", TR_NOOP ("Select the notes of the same colour"), Context::pianoRoll, { chord ('C', shift) } },
         { "pianoRoll.invertSelection", TR_NOOP ("Invert the note selection"), Context::pianoRoll, { chord ('I', shift) } },
+        // round 190ta (the 0.1.33 REA gap-hunt): FL's editor-wide EESelAroundSelAction / EESelPrevAction / EESelNextAction
+        // (ShortCut 0x400D Ctrl+Enter, 0x4025 Ctrl+Left, 0x4027 Ctrl+Right; the Piano roll's Select menu, pianoroll-0227..0229),
+        // as the Playlist's playlist.selectTimeAround / timePrevious / timeNext
+        { "pianoRoll.selectTimeAround", TR_NOOP ("Select time around selection"), Context::pianoRoll, { chord (enter, ctrl) } },
+        { "pianoRoll.timePrevious", TR_NOOP ("Select previous time"), Context::pianoRoll, { chord (left, ctrl) } },
+        { "pianoRoll.timeNext", TR_NOOP ("Select next time"), Context::pianoRoll, { chord (right, ctrl) } },
         { "pianoRoll.groupNotes", TR_NOOP ("Group the selected notes"), Context::pianoRoll, { chord ('G', shift) } },
         { "pianoRoll.ungroupNotes", TR_NOOP ("Ungroup the selected notes"), Context::pianoRoll, { chord ('G', alt) } },
         { "pianoRoll.zoomIn", TR_NOOP ("Zoom in"), Context::pianoRoll, { chord (pageUp) } },
@@ -565,6 +571,8 @@ std::vector<Action> makeActions()
         // round 190lr (DF-96 FL's navigation history; DL-102 Live's Ctrl+[ / Ctrl+])
         { "browser.historyBack", TR_NOOP ("Previous location"), Context::browser, { chord (backspace), chord ('[', ctrl) } },
         { "browser.historyForward", TR_NOOP ("Next location"), Context::browser, { chord (backspace, shift), chord (']', ctrl) } },
+        // round 190ta (the 0.1.33 REA gap-hunt): FL's Browser collapse button, hint "Ctrl+Up Collapse structure" (SBCollapseBtn)
+        { "browser.collapseAll", TR_NOOP ("Collapse structure (close every folder)"), Context::browser, { chord (up, ctrl) } },
         // Round 190ce: the Browser's collections with the reference DAW's keys (1-7 put the selected item into a colour
         // collection or take it out, 0 takes it out of all; docs/analise/REA_rodada190ce.md §1). Plain keys: the typing
         // keyboard keeps them while it is on.

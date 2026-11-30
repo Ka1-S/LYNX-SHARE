@@ -85,6 +85,7 @@
 #include "ui/AutomationUi.h"
 #include "ui/RemoteControl.h"
 #include "ui/ChannelRackComponent.h"
+#include "ui/ChannelSettings.h" // round 190ta: openInNewChannelHandler
 #include "ui/MixerComponent.h"
 #include "ui/SoundFontEditor.h"
 #include "ui/SamplerImportUi.h"
@@ -5151,8 +5152,46 @@ void BrowserComponent::showViewMenu()
 juce::PopupMenu BrowserComponent::buildViewMenu()
 {
     juce::PopupMenu menu;
-    addViewItems (menu);
     juce::Component::SafePointer<BrowserComponent> safe (this);
+    {
+        // round 190ta (the 0.1.33 REA gap-hunt): FL's Browser options menu starts with "Search", "Navigation history",
+        // "Actions" and "Structure" (FL's DFM BrowserMenu, rea190bk/areas/edisontools.tsv edisontools-0441..0470); LYNX
+        // had them as keys and palette actions only. Each item runs the key map's action, so a remapped key shows here.
+        const auto key = [] (const char* id) {
+            const auto text = PlaylistComponent::shortcutText != nullptr ? PlaylistComponent::shortcutText (id) : juce::String();
+            return text.isNotEmpty() && ! text.startsWithChar ('\t') ? "\t" + text : text;
+        };
+        const auto run = [safe] (int what) {
+            return [safe, what] {
+                if (safe == nullptr)
+                    return;
+                switch (what)
+                {
+                    case 0: safe->findMatch (-1); break;
+                    case 1: safe->findMatch (1); break;
+                    case 2: safe->walkHistory (-1); break;
+                    case 3: safe->walkHistory (1); break;
+                    case 4: safe->step (-1, true); break;
+                    case 5: safe->step (1, true); break;
+                    default: safe->collapseStructure(); break;
+                }
+            };
+        };
+        menu.addSectionHeader (tr ("Search"));
+        const auto searching = effectiveQuery().isNotEmpty(); // (FL greys both without a search: capture details11_190oa fl-browser-menu.png)
+        menu.addItem (tr ("Find previous") + key ("browser.findPrevious"), searching, false, run (0));
+        menu.addItem (tr ("Find next") + key ("browser.findNext"), searching, false, run (1));
+        menu.addSectionHeader (tr ("Navigation history"));
+        menu.addItem (tr ("Previous") + key ("browser.historyBack"), run (2));
+        menu.addItem (tr ("Next") + key ("browser.historyForward"), run (3));
+        menu.addSectionHeader (tr ("Actions"));
+        menu.addItem (tr ("Send previous to selected channel") + key ("browser.swapPrevious"), run (4));
+        menu.addItem (tr ("Send next to selected channel") + key ("browser.swapNext"), run (5));
+        menu.addSectionHeader (tr ("Structure"));
+        menu.addItem (tr ("Collapse structure") + key ("browser.collapseAll"), run (6));
+        menu.addSectionHeader (tr ("Content"));
+    }
+    addViewItems (menu);
     menu.addSeparator();
     // round 190ce (the reference's preview switch): off = a selected file is shown, not played; Play on the strip plays it
     menu.addItem (tr ("Preview files when they are selected"), true, autoPreview, [safe] {
@@ -6114,6 +6153,18 @@ juce::PopupMenu BrowserComponent::buildFileMenu (const juce::File& file)
         menu.addItem (tr ("Send to the Playlist as an audio clip"), onSendToPlaylist != nullptr, false, [this, file] { onSendToPlaylist (file); });
         menu.addSeparator();
         menu.addItem (tr ("Edit in the audio editor..."), [this, file] { openAudioEditor (engine, file); });
+        // round 190ta (the 0.1.33 REA gap-hunt, REA round 143 B3: FL's sample menu "Open in new sampler / Granulizer / Slicer /
+        // Slicex channel", after the editors): the channel settings menu's items, through the same handler
+        menu.addSeparator();
+        for (const auto& [text, kind] : { std::pair { TR_NOOP ("Open in new sampler channel"), InstrumentKind::sampler },
+                                          { TR_NOOP ("Open in new Fruity Granulizer channel"), InstrumentKind::granulizer },
+                                          { TR_NOOP ("Open in new Fruity Slicer channel"), InstrumentKind::fruityslicer },
+                                          { TR_NOOP ("Open in new Slicex channel"), InstrumentKind::slicex } })
+            menu.addItem (tr (text), file.existsAsFile() && openInNewChannelHandler() != nullptr, false, [file, kind = kind] {
+                if (openInNewChannelHandler())
+                    openInNewChannelHandler() (file, kind);
+            });
+        menu.addSeparator();
         // FL's Sounds tab menu: "Open/Edit in...", then "Find similar samples" (FL asks FL Cloud; LYNX looks through
         // the Browser's own folders, round 190as)
         if (! file.hasFileExtension ("speech"))
@@ -7009,6 +7060,11 @@ void BrowserComponent::noteLocation (const juce::File& folder)
     if (locations.size() > 64)
         locations.erase (locations.begin());
     historyAt = (int) locations.size() - 1;
+}
+
+void BrowserComponent::collapseStructure()
+{
+    tree->collapseAll();
 }
 
 bool BrowserComponent::walkHistory (int delta)

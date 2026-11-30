@@ -540,7 +540,7 @@ void TimeDisplay::showMenu()
         menu.addItem (tr ("Bar : Beat : Step"), true, mode == Mode::bars || mode == Mode::beats, [set] { set (Mode::bars, -1); });
     menu.addItem (tr ("Minute : Second : Centisecond"), true, mode == Mode::clock, [set] { set (Mode::clock, -1); });
     for (int i = 0; i < timecode::rateCount; ++i)
-        menu.addItem ("SMPTE " + juce::String (timecode::rates[i].name) + " fps", true, mode == Mode::smpte && smpteRate == i, [set, i] { set (Mode::smpte, i); });
+        menu.addItem (juce::String (timecode::menuLabel (i)), true, mode == Mode::smpte && smpteRate == i, [set, i] { set (Mode::smpte, i); }); // (round 190ta: FL's words)
     if (look == toolbarlayout::Look::fl) // round 190so (issue #343, LYNX extra): REAPER's "Secondary time unit"
         menu.addSubMenu (tr ("Secondary time unit (LYNX)"), secondaryUnitMenu());
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));

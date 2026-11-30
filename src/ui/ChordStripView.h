@@ -801,8 +801,125 @@ private:
         edited();
     }
 
+    // Round 190ta (the 0.1.33 REA gap-hunt, prtools-0205..0261): FL's MultiSelMenu, the menu of a chord that is part of a
+    // selection of several (FL's DFM, rea190bc/areas/prtools.tsv: "Multiple selection", Lock / Unlock, Main notes and Bass
+    // note On / Off, Regenerate, Invert, Transpose, Fixed bass, Extra notes, Voicing, Color, Snap existing notes, Note
+    // linking, Copy, Paste, Delete): each item acts on every selected chord
+    juce::PopupMenu multiSelectionMenu()
+    {
+        const std::vector<int> targets (state.selected.begin(), state.selected.end());
+        const auto each = [this, targets] (std::function<void (chordstrip::Block&)> change) {
+            return [this, targets, change] {
+                for (auto t : targets)
+                    if (t >= 0 && t < (int) state.strip.blocks.size())
+                        change (state.strip.blocks[(std::size_t) t]);
+                edited();
+            };
+        };
+        juce::PopupMenu m;
+        m.addSectionHeader (tr ("Multiple selection"));
+        m.addItem (tr ("Lock"), each ([] (chordstrip::Block& x) { x.locked = true; }));
+        m.addItem (tr ("Unlock"), each ([] (chordstrip::Block& x) { x.locked = false; }));
+        {
+            juce::PopupMenu main, bass;
+            main.addItem (tr ("On"), each ([] (chordstrip::Block& x) { x.main = true; }));
+            main.addItem (tr ("Off"), each ([] (chordstrip::Block& x) { x.main = false; }));
+            bass.addItem (tr ("On"), each ([] (chordstrip::Block& x) { x.bass = true; }));
+            bass.addItem (tr ("Off"), each ([] (chordstrip::Block& x) { x.bass = false; }));
+            m.addSubMenu (tr ("Main notes"), main);
+            m.addSubMenu (tr ("Bass note"), bass);
+        }
+        m.addSectionHeader (tr ("Change chord"));
+        m.addItem (tr ("Regenerate"), [this, targets] {
+            for (auto t : targets)
+                if (t >= 0 && t < (int) state.strip.blocks.size())
+                    regenerate (t);
+        });
+        m.addSectionHeader (tr ("Change notes"));
+        {
+            juce::PopupMenu invert;
+            invert.addItem (tr ("Up"), each ([] (chordstrip::Block& x) { x.inversion++; }));
+            invert.addItem (tr ("Down"), each ([] (chordstrip::Block& x) { x.inversion--; }));
+            m.addSubMenu (tr ("Invert"), invert);
+        }
+        {
+            juce::PopupMenu t;
+            t.addItem (tr ("One semitone up"), each ([] (chordstrip::Block& x) { x.transpose += 1; }));
+            t.addItem (tr ("One semitone down"), each ([] (chordstrip::Block& x) { x.transpose -= 1; }));
+            t.addItem (tr ("One octave up"), each ([] (chordstrip::Block& x) { x.transpose += 12; }));
+            t.addItem (tr ("One octave down"), each ([] (chordstrip::Block& x) { x.transpose -= 12; }));
+            t.addItem (tr ("Bass: one octave up"), each ([] (chordstrip::Block& x) { x.bassTranspose += 1; }));
+            t.addItem (tr ("Bass: one octave down"), each ([] (chordstrip::Block& x) { x.bassTranspose -= 1; }));
+            m.addSubMenu (tr ("Transpose"), t);
+        }
+        {
+            juce::PopupMenu fixed;
+            static const char* names[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+            fixed.addItem (tr ("None"), each ([] (chordstrip::Block& x) { x.fixedBass = -1; }));
+            for (int r = 0; r < 12; ++r)
+                fixed.addItem (names[r], each ([r] (chordstrip::Block& x) { x.fixedBass = r; }));
+            m.addSubMenu (tr ("Fixed bass"), fixed);
+        }
+        {
+            juce::PopupMenu extra;
+            const auto setExtra = [this, targets] (int count, bool relative) {
+                return [this, targets, count, relative] {
+                    for (auto t : targets)
+                        if (t >= 0 && t < (int) state.strip.blocks.size())
+                        {
+                            const auto now = (int) state.strip.blocks[(std::size_t) t].chord.intervals.size() - 3;
+                            setExtraNotes (t, relative ? juce::jmax (0, now - 1) : count);
+                        }
+                };
+            };
+            extra.addItem (tr ("Remove 1 note"), setExtra (0, true));
+            extra.addItem (tr ("None"), setExtra (0, false));
+            extra.addItem (tr ("1 note"), setExtra (1, false));
+            extra.addItem (tr ("2 notes"), setExtra (2, false));
+            extra.addItem (tr ("3 notes"), setExtra (3, false));
+            m.addSubMenu (tr ("Extra notes"), extra);
+        }
+        {
+            juce::PopupMenu v;
+            const std::pair<chordstrip::Voicing, const char*> list[] = { { chordstrip::Voicing::block, TR_NOOP ("Block") }, { chordstrip::Voicing::open, TR_NOOP ("Open") },
+                                                                          { chordstrip::Voicing::octave, TR_NOOP ("Octave") }, { chordstrip::Voicing::stacked, TR_NOOP ("Stacked") } };
+            for (const auto& [voicing, name] : list)
+                v.addItem (tr (name), each ([voicing = voicing] (chordstrip::Block& x) { x.voicing = voicing; }));
+            m.addSubMenu (tr ("Voicing"), v);
+        }
+        {
+            juce::PopupMenu colour;
+            for (int c = 0; c < 8; ++c)
+                colour.addItem (juce::String (c + 1), each ([c] (chordstrip::Block& x) { x.colour = c; }));
+            m.addSubMenu (tr ("Color"), colour);
+        }
+        m.addSectionHeader (tr ("Piano roll notes"));
+        m.addItem (tr ("Snap existing notes"), [this, targets] {
+            if (onSnapExisting)
+                for (auto t : targets)
+                    onSnapExisting (t);
+        });
+        {
+            juce::PopupMenu linking; // (FL's Link / Unlink: not built, as in the one-chord menu)
+            linking.addItem (tr ("Link"), false, false, [] {});
+            linking.addItem (tr ("Unlink"), false, false, [] {});
+            m.addSubMenu (tr ("Note linking"), linking, false);
+        }
+        m.addSectionHeader (tr ("Chord actions"));
+        m.addItem (tr ("Copy"), [this, first = targets.front()] { state.clipboard = state.strip.blocks[(std::size_t) first]; });
+        m.addItem (tr ("Paste"), state.clipboard.has_value(), false, [this, targets] {
+            for (auto t : targets)
+                pasteInto (t);
+        });
+        m.addItem (tr ("Delete"), state.strip.blocks.size() > targets.size(), false, [this] { deleteSelected(); });
+        return m;
+    }
+
     juce::PopupMenu chordMenu (int i)
     {
+        // round 190ta: a chord of a selection of several gets FL's MultiSelMenu
+        if (state.selected.size() > 1 && state.selected.contains (i))
+            return multiSelectionMenu();
         // FL's ChordMenu, in FL's order and sections (shot f30-chordmenu)
         auto& b = state.strip.blocks[(std::size_t) i];
         juce::PopupMenu m;

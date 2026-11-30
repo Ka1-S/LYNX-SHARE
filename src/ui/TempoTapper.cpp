@@ -42,8 +42,9 @@ public:
         setWantsKeyboardFocus (true);
 
         applyTempo.setButtonText (tr ("Apply tempo"));
-        applyTempo.setToggleState (true, juce::dontSendNotification);
+        applyTempo.setToggleState (tempoTapperApplyTempo(), juce::dontSendNotification); // (round 190ta: remembered, as FL)
         applyTempo.onClick = [this] {
+            tempoTapperApplyTempo() = applyTempo.getToggleState();
             if (applyTempo.getToggleState() && lastBpm > 0.0)
                 setTempo (lastBpm);
             refreshHints();
@@ -289,6 +290,12 @@ private:
     HoldButton nudgeSlower, nudgeFaster;
 };
 } // namespace
+
+bool& tempoTapperApplyTempo()
+{
+    static bool on = true;
+    return on;
+}
 
 void openTempoTapper (AudioEngine& engine)
 {

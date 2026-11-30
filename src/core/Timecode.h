@@ -25,8 +25,24 @@ inline constexpr Rate rates[] = {
     { "30", 30.0, 30, false },  { "48", 48.0, 48, false },  { "50", 50.0, 50, false },
     { "59.94 drop", 60000.0 / 1001.0, 60, true }, { "59.94 non-drop", 60000.0 / 1001.0, 60, false },
     { "60", 60.0, 60, false },  { "72", 72.0, 72, false },
+    // round 190ta (the 0.1.33 REA gap-hunt): FL's 13th rate, "SMPTE 120 fps" (TimeDisp_SMPTE13Menu,
+    // rea190bc/areas/playlist.tsv playlist-0183); appended, so the indexes above stay
+    { "120", 120.0, 120, false },
 };
 inline constexpr int rateCount = (int) (sizeof (rates) / sizeof (rates[0]));
+
+// FL's words in its time display menu (rea190bc/areas/playlist.tsv playlist-0171..0183): "SMPTE 29.97 fps (drop)" and
+// "SMPTE 29.97 (non-drop)" for the two 29.97 / 59.94 kinds, "SMPTE 24 fps" for the others (round 190ta)
+inline std::string menuLabel (int rateIndex)
+{
+    const auto& rate = rates[rateIndex < 0 || rateIndex >= rateCount ? 1 : rateIndex];
+    std::string name (rate.name);
+    const auto space = name.find (' ');
+    if (space == std::string::npos)
+        return "SMPTE " + name + " fps";
+    const auto number = name.substr (0, space);
+    return rate.dropFrame ? "SMPTE " + number + " fps (drop)" : "SMPTE " + number + " (non-drop)";
+}
 
 // The label of the frame count `frames` (from zero): hours, minutes, seconds, frames.
 struct Label

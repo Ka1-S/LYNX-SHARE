@@ -4004,7 +4004,10 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
         }
 
         case Drag::knife:
-            knifeTo = e.getPosition();
+            // round 190ta (the 0.1.33 REA gap-hunt; FL 25.1 change log #19235 "Slice tool is now vertical in the playlist and the
+            // piano roll, unless Shift is held", FL's Help/WhatsNew.htm; the Playlist since round 190st): a straight cut
+            // down from the press, slanted with Shift
+            knifeTo = e.mods.isShiftDown() ? e.getPosition() : juce::Point<int> (knifeFrom.x, e.y);
             repaint();
             return;
 
@@ -5821,6 +5824,12 @@ juce::PopupMenu PianoRollComponent::selectMenu()
     };
     menu.addItem (theme::mnemonic (tr ("All"), 'a') + keyText ("pianoRoll.selectAll"), [this] { selectAll(); });
     menu.addItem (theme::mnemonic (tr ("Invert selection"), 'I') + "\tShift+I", [this] { runAction ("pianoRoll.invertSelection"); });
+    // round 190ta: FL's next three Select items (pianoroll-0227..0229), as the Playlist's
+    menu.addItem (tr ("Select time around selection") + keyText ("pianoRoll.selectTimeAround"), ! selection.empty(), false,
+                  [this] { runAction ("pianoRoll.selectTimeAround"); });
+    const auto hasTime = timeFrom >= 0 && timeTo > timeFrom;
+    menu.addItem (tr ("Select previous time") + keyText ("pianoRoll.timePrevious"), hasTime, false, [this] { runAction ("pianoRoll.timePrevious"); });
+    menu.addItem (tr ("Select next time") + keyText ("pianoRoll.timeNext"), hasTime, false, [this] { runAction ("pianoRoll.timeNext"); });
     menu.addItem (theme::mnemonic (tr ("Deselect"), 'D') + "\tEsc", ! selection.empty(), false, [this] { setSelection ({}); });
     menu.addSeparator();
     // FL's Select items with their keys (round 168g): they add to the selection
@@ -6154,6 +6163,9 @@ bool PianoRollComponent::runAction (const std::string& id)
         selectByColour (! selection.empty() && selection.front() < (int) notes.size() ? notes[(std::size_t) selection.front()].colour : noteColour);
     }
     else if (is ("pianoRoll.invertSelection")) setSelection (notetools::invertSelection (channelNotes(), selection));
+    else if (is ("pianoRoll.selectTimeAround")) selectTimeAroundSelection(); // round 190ta
+    else if (is ("pianoRoll.timePrevious")) moveTimeSelection (-1);
+    else if (is ("pianoRoll.timeNext")) moveTimeSelection (1);
     // round 168g: FL's View / Select / Stamp / Edit / File items
     else if (is ("pianoRoll.gridHighlights"))
     {
@@ -7397,6 +7409,29 @@ bool PianoRollComponent::playheadFrame (double nowMs)
 }
 // --- round 168g: FL's Piano roll File / Edit / View items ----------------------------------------------------------------
 
+// Round 190ta (the 0.1.33 REA gap-hunt): FL's Select › Select time around selection (Ctrl+Enter), as the Playlist's (FL
+// FUN_00eb1b90 → FUN_00e4ea50): the time selection spans the selected notes; the same span again clears it
+void PianoRollComponent::selectTimeAroundSelection()
+{
+    const auto& notes = currentPattern (engine.getSong()).notes;
+    const auto span = noteedit::spanOf (notes, selection);
+    if (span.first < 0)
+        return;
+    if (span.first == timeFrom && span.second == timeTo)
+        setTimeSelection (-1, -1);
+    else
+        setTimeSelection (span.first, span.second);
+}
+
+// FL's Select previous / next time (Ctrl+Left / Ctrl+Right, FUN_00e43ea0 with Tag -1 / +1): the time selection moves by its
+// own length, not before the pattern's start
+void PianoRollComponent::moveTimeSelection (int direction)
+{
+    const auto moved = noteedit::movedTimeSelection (timeFrom, timeTo, direction);
+    if (moved.first >= 0)
+        setTimeSelection (moved.first, moved.second);
+}
+
 void PianoRollComponent::setTimeSelection (std::int64_t from, std::int64_t to)
 {
     if (from < 0 || to <= from)
@@ -8010,6 +8045,21 @@ juce::PopupMenu PianoRollComponent::markersMenu()
     juce::PopupMenu menu;
     menu.addItem (tr ("Add one...") + keyText ("pianoRoll.markerAdd"), [this] { runAction ("pianoRoll.markerAdd"); });
     menu.addItem (tr ("Add auto") + keyText ("pianoRoll.markerAuto"), [this] { runAction ("pianoRoll.markerAuto"); });
+    {
+        // round 190ta: FL's "Add one every" › Bar / 2 / 4 / 8 bars (EEMarkerAddEvery*Menu, after Add auto as in FL's EEMenu):
+        // the time selection, else the whole pattern
+        juce::PopupMenu every;
+        for (auto [bars, text] : { std::pair { 1, TR_NOOP ("Bar") }, { 2, TR_NOOP ("2 bars") }, { 4, TR_NOOP ("4 bars") }, { 8, TR_NOOP ("8 bars") } })
+            every.addItem (tr (text), [this, bars = bars] {
+                const auto from = timeFrom, to = timeTo;
+                engine.editSong ([bars, from, to] (Song& s) {
+                    auto& p = currentPattern (s);
+                    noteedit::addPatternMarkersEvery (p, bars, from, to, p.effectiveLength (s.meter()), s.meter());
+                });
+                repaint();
+            });
+        menu.addSubMenu (tr ("Add one every"), every);
+    }
     menu.addItem (tr ("Add time signature change...") + keyText ("pianoRoll.markerSignature"), [this] { runAction ("pianoRoll.markerSignature"); });
     {
         // round 190nu: FL's "Add key marker" (at the time selection's start, else the playhead, as the other markers here)
@@ -8025,6 +8075,13 @@ juce::PopupMenu PianoRollComponent::markersMenu()
                          hasTime);
     }
     const auto any = ! currentPattern (engine.getSong()).markers.empty();
+    // round 190ta: FL's Time markers › "Delete" (EEMarkerDelAllMenu, after Add key marker / Place loop as in FL's EEMenu): the
+    // markers in the time selection, else every marker (the Playlist's item since #281)
+    menu.addItem (tr ("Delete"), any, false, [this] {
+        const auto from = timeFrom, to = timeTo;
+        engine.editSong ([from, to] (Song& s) { noteedit::deletePatternMarkersIn (currentPattern (s), from, to); });
+        repaint();
+    });
     menu.addSeparator();
     menu.addItem (tr ("Delete all markers"), any, false, [this] {
         engine.editSong ([] (Song& s) { currentPattern (s).markers.clear(); });
