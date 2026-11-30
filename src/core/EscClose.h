@@ -22,4 +22,20 @@ inline bool closesPanel (bool on, bool patternLayout, bool panelShown) noexcept
 {
     return on && patternLayout && panelShown;
 }
+
+// Round 190td (owner decision D1 on round 190tb's capture A3.2 / B4.2): FL 2026's Esc closes the Playlist or the Piano
+// roll at once and keeps the selection; LYNX's first Esc clears the selection (#217, issue #218). The LYNX extra "Esc
+// clears the selection first" (Settings › LYNX extras, ui-options.txt "escClearsSelection") is on by default; off, Esc
+// leaves the selection and closes the window as FL does. Where Esc closes nothing (the Clip-launch and Simple layouts,
+// or with "Esc closes the focused window" off) it still clears the selection.
+inline bool& clearsSelectionFirst() noexcept
+{
+    static bool on = true;
+    return on;
+}
+
+inline bool clearsSelection (bool hasSelection, bool clearsFirst, bool closesOn, bool patternLayout) noexcept
+{
+    return hasSelection && (clearsFirst || ! closesOn || ! patternLayout);
+}
 } // namespace lynx::escclose

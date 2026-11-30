@@ -865,6 +865,16 @@ private:
     int defaultRowHeight() const { return scaledHeight (baseRowHeight()); }
     juce::Rectangle<int> trackZoomHandle() const;
     void setTrackZoom (double zoom, int anchorY);
+    // round 190td (item 74): FL's zoom levels (0..132, the row 16 + 2 × level px) in the Pattern layout
+    static constexpr int flMaxZoomLevel = 132;
+    bool flZoomLevels() const noexcept;
+    int flZoomLevel() const;
+    void stepFlZoomLevel (int levels, int anchorY);
+public:
+    int flZoomLevelForCheck() const { return flZoomLevel(); }
+    void stepFlZoomLevelForCheck (int levels) { stepFlZoomLevel (levels, 0); }
+    double trackZoomForCheck() const noexcept { return trackZoom; }
+private:
     double trackZoomStart = 1.0;
     // FL 2026 middle-drag zooms (round 167t, issue #26): Ctrl+middle-drag on the clips = track height around the
     // track under the mouse; middle-drag on the ruler / Alt+middle-drag on the clips = time zoom

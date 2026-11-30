@@ -1,5 +1,6 @@
 #include "ui/AutoLookEditor.h"
 #include "ui/FlMods.h"
+#include "ui/UndoNameText.h" // round 190td
 #include "engine/SafeWrite.h"
 #include "ui/ControllerBridge.h"
 #include "ui/KeyFocus.h"
@@ -2593,8 +2594,7 @@ void MainComponent::undoRedo (bool redo)
         browser.showHistory();
     }
     ui::Hint h;
-    h.text = (redo ? tr ("Redone: {0}", { tr (label.text, { juce::String::fromUTF8 (label.arg.c_str()) }) })
-                   : tr ("Undone: {0}", { tr (label.text, { juce::String::fromUTF8 (label.arg.c_str()) }) }));
+    h.text = (redo ? tr ("Redone: {0}", { ui::undoStepName (label, true) }) : tr ("Undone: {0}", { ui::undoStepName (label, true) }));
     h.value = tr ("Level {0}/{1}", { juce::String (engine.getHistoryPosition() + 1), juce::String (engine.getHistorySize()) });
     ui::postHint (h, 2500);
 }
@@ -8457,13 +8457,20 @@ void MainComponent::TempoDisplay::mouseWheelMove (const juce::MouseEvent& e, con
     if (delta == 0.0f)
         return;
 
-    const auto step = isOnDecimals (e.x) ? 0.01 : 1.0;
+    // round 190td (item 77, capture 190tb C4): FL's display: 1 BPM a notch on the whole number (Ctrl and Alt the same),
+    // Shift 2; 0.001 on the decimals it shows. The Live and BandLab looks keep their steps.
+    const auto step = look == toolbarlayout::Look::fl ? controls::flTempoWheelStep (isOnDecimals (e.x), e.mods.isShiftDown())
+                                                      : (isOnDecimals (e.x) ? 0.01 : 1.0) * (e.mods.isCtrlDown() ? 0.1 : 1.0);
     engine.noteTweaked ({ AutomationTargetKind::tempo, 0 });
-    setBpm (engine.shownTempo() + (delta > 0.0f ? 1.0 : -1.0) * step * (e.mods.isCtrlDown() ? 0.1 : 1.0));
+    setBpm (engine.shownTempo() + (delta > 0.0f ? 1.0 : -1.0) * step);
 }
 
 ui::Hint MainComponent::TempoDisplay::hintAt (juce::Point<int> p)
 {
+    if (look == toolbarlayout::Look::fl) // (round 190td: FL's wheel steps)
+        return ui::valueHint (spec(), engine.shownTempo(),
+                              isOnDecimals (p.x) ? tr ("[LMB] drag the decimals for fine changes  [Wheel] 0.001  [2xLMB] type  [RMB] tap tempo, half, double")
+                                                 : tr ("[LMB] drag the whole number  [Ctrl] fine  [Wheel] 1 BPM, [Shift] 2  [2xLMB] type  [RMB] tap tempo, half, double"));
     return ui::valueHint (spec(), engine.shownTempo(),
                           isOnDecimals (p.x) ? tr ("[LMB] drag the decimals for fine changes  [Wheel] 0.01  [2xLMB] type  [RMB] tap tempo, half, double")
                                              : tr ("[LMB] drag the whole number  [Ctrl] fine  [Wheel] 1 BPM  [2xLMB] type  [RMB] tap tempo, half, double"));
@@ -12685,8 +12692,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int barIndex, const juce::String
             const auto liveStyle = layoutStyle != layoutstyle::Style::pattern;
             const auto position = engine.getHistoryPosition();
             const auto stepName = [this] (int step) {
-                const auto label = engine.getHistoryLabel (step);
-                auto name = tr (label.text, { juce::String::fromUTF8 (label.arg.c_str()) });
+                auto name = ui::undoStepName (engine.getHistoryLabel (step), false); // (round 190td: FL / Live / LYNX names)
                 return name.length() > 48 ? name.substring (0, 47).trimEnd() + "..." : name;
             };
             const auto undoItem = undokeys::undoMenuItem (alternateUndo, position, engine.canUndo(), engine.canRedo());

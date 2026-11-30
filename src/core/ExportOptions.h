@@ -334,6 +334,9 @@ std::vector<Preset> presetsFromText (const std::string& text);
 // by name.
 std::vector<Preset> withPreset (std::vector<Preset> presets, Preset preset);
 std::vector<Preset> withoutPreset (std::vector<Preset> presets, const std::string& name);
+// Issue #355 (round 190td): the preset named `from` named `to` (cleaned) with its choices; another preset already named
+// `to` is replaced, as Save as replaces it. Unchanged when `from` is not there or `to` is no name.
+std::vector<Preset> withPresetRenamed (std::vector<Preset> presets, const std::string& from, const std::string& to);
 
 // "Same as last time": what the last export was made with and where it went (the full path of the file chosen then,
 // extension included). `file` empty = nothing was exported yet.

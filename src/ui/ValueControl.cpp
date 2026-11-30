@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "core/KnobWheel.h" // (issue #302, round 190sr)
+#include "core/LayoutStyle.h" // (round 190td)
 #include "core/ValueMath.h"
 #include "ui/AutomationUi.h"
 #include "ui/I18n.h"
@@ -93,6 +94,8 @@ ValueSpec panSpec (const juce::String& name)
     s.minimum = -1.0;
     s.maximum = 1.0;
     s.defaultValue = 0.0;
+    s.flWheelStep = 0.06; // (round 190td: FL's pan knobs, 6 % a notch: captures 190tb C2 / D2; Ctrl as a channel knob's)
+    s.flWheelFine = 2.0 / 3.0;
     s.toText = [] (double v) {
         const auto percent = juce::roundToInt (std::abs (v) * 100.0);
         return percent == 0 ? tr ("Centered") : (v < 0 ? tr ("{0}% left", { juce::String (percent) }) : tr ("{0}% right", { juce::String (percent) }));
@@ -127,6 +130,10 @@ ValueSpec faderSpec (const juce::String& name, double defaultValue)
     s.name = name;
     s.defaultValue = defaultValue;
     s.pixelsForRange = 200.0;
+    // round 190td (item 77, capture 190td F3): FL's mixer fader, 1 % of its 0-125 % a notch, Ctrl about a third of it
+    s.flWheelStep = 1.0 / 125.0;
+    s.flWheelFine = 1.0 / 3.0;
+    s.flWheelStop = (double) unityFader; // (Alt+wheel: 0 %, 100 % = 0 dB, 125 %)
     s.toText = [] (double v) {
         const auto gain = faderGain ((float) v);
         return gain <= 1.0e-5f ? juce::String ("-inf dB") : juce::String (juce::Decibels::gainToDecibels (gain), 1) + " dB";
@@ -260,6 +267,12 @@ std::optional<double> wheelValue (double value, const juce::MouseEvent& e, const
     const auto notches = (wheel.isReversed ? -1.0 : 1.0) * controls::wheelNotches (delta, wheelNotchSize());
     reportTweak (spec);
     const auto fineCtrl = e.mods.isCtrlDown() && knobwheel::ctrlIsFine (knobwheel::mode()); // (#302: Ctrl turns it in "Only with Ctrl")
+
+    // round 190td (item 77): FL's steps and modifiers in the Pattern layout (Shift x2, Ctrl a fine share, Alt the next stop)
+    if (spec.wheelPerNotch <= 0.0 && layoutstyle::current() == layoutstyle::Style::pattern)
+        return controls::flWheelValue (value, notches, spec.minimum, spec.maximum, spec.flWheelStop,
+                                       spec.flWheelStep > 0.0 ? spec.flWheelStep : 0.05 * (spec.maximum - spec.minimum), spec.flWheelFine,
+                                       controls::flWheelMods (fineCtrl, e.mods.isShiftDown(), e.mods.isAltDown()));
 
     if (spec.wheelPerNotch > 0.0)
     {

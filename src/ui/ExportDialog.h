@@ -117,6 +117,9 @@ juce::String exportFolderTemplateCheck (AudioEngine& engine, const juce::File& f
 // Round 190ri: the same for the mixer track render window (WAV whatever the last export was, the recordings folder, FL's
 // recording name, no file dialog, the plain Export window's folder left alone). "OK" or what failed.
 juce::String exportTracksWindowCheck (AudioEngine& engine, const juce::File& recordings, const juce::String& shotPrefix = {});
+// Issue #355 (round 190td): the export window's preset row, Update / Rename... and the "modified" mark. "OK" or "ERROR ...";
+// with `shotPrefix`, pictures at 100 % and 150 %.
+juce::String exportPresets355Check (AudioEngine& engine, const juce::String& shotPrefix = {});
 // The render window of "Render as audio clip" (a pattern render: WAV, no file dialog; round 190gk's shot of FL's
 // Start button). Nothing renders.
 std::unique_ptr<juce::Component> makeClipRenderPanel (AudioEngine& engine);

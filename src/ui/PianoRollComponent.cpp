@@ -20,6 +20,7 @@
 #include "core/PastePlace.h"
 #include "ui/WindowClipboard.h" // issue #232 stage 2 (round 190nz)
 #include "core/LayoutStyle.h"
+#include "core/EscClose.h" // round 190td (D1)
 #include "core/TrackOnly.h"
 #include "core/KeyMap.h"
 #include "ui/ShortcutManager.h"
@@ -3426,6 +3427,7 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
         for (auto i : sources)
             ordered.push_back (currentPattern (engine.getSong()).notes[(std::size_t) i]);
 
+        engine.nameNextStep (undonames::Action::noteClone); // (round 190td: FL's "piano roll clone note", capture F1d)
         editNotes ([&] (Pattern& p) {
             added = noteedit::paste (p, ordered, 0);
             notetools::regroup (p, added);
@@ -3615,6 +3617,7 @@ void PianoRollComponent::holdFired (int serial)
         for (auto& n : ordered)
             n.start += step;
         std::vector<int> added;
+        engine.nameNextStep (undonames::Action::noteClone); // (round 190td)
         editNotes ([&] (Pattern& p) {
             added = noteedit::paste (p, ordered, 0);
             notetools::regroup (p, added);
@@ -3648,6 +3651,7 @@ void PianoRollComponent::holdFired (int serial)
     if (kind == Hold::glue && (drag == Drag::resize || drag == Drag::resizeLeft) && glueA >= 0 && glueB >= 0)
     {
         const auto keep = juce::jmin (glueA, glueB);
+        engine.nameNextStep (undonames::Action::noteGlue); // (round 190td: "piano roll glue")
         editNotes ([a = glueA, b = glueB] (Pattern& p) { noteedit::join (p, { a, b }); });
         drag = Drag::none;
         dragIndices.clear();
@@ -4480,7 +4484,7 @@ PianoRollComponent::Hover PianoRollComponent::hoverAt (juce::Point<int> p) const
 
     const auto& notes = currentPattern (engine.getSong()).notes;
     gesture::EdgeRules rules;
-    rules.allowLeft = resizeFromLeft;
+    rules.allowLeft = resizeFromLeft();
 
     // back to front: the note drawn on top wins
     for (int i = (int) notes.size() - 1; i >= 0; --i)
@@ -5007,6 +5011,12 @@ void PianoRollComponent::stepChannel (int direction, bool withNotesOnly)
     }
 }
 
+void PianoRollComponent::runNamedOperation (undonames::Action action, const std::function<std::vector<int> (Pattern&, const std::vector<int>&)>& op)
+{
+    const AudioEngine::NamedEdit named (engine, action); // (round 190td: FL's tool names, capture F5)
+    runOperation (op);
+}
+
 void PianoRollComponent::runOperation (const std::function<std::vector<int> (Pattern&, const std::vector<int>&)>& op)
 {
     const auto target = selectionOrAll();
@@ -5119,8 +5129,8 @@ juce::PopupMenu PianoRollComponent::moreMenu()
     menu.addSubMenu (tr ("Time markers"), markersMenu());
     menu.addSeparator();
     menu.addSectionHeader (tr ("Note operations (selection, or all notes)"));
-    menu.addItem (tr ("Chop to grid") + "\tCtrl+U", [this, grid] { runOperation ([grid] (Pattern& p, const std::vector<int>& t) { return noteedit::chop (p, t, grid); }); });
-    menu.addItem (tr ("Join touching notes") + "\tCtrl+G", [this] { runOperation ([] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; }); });
+    menu.addItem (tr ("Chop to grid") + "\tCtrl+U", [this, grid] { runNamedOperation (undonames::Action::noteChop, [grid] (Pattern& p, const std::vector<int>& t) { return noteedit::chop (p, t, grid); }); });
+    menu.addItem (tr ("Join touching notes") + "\tCtrl+G", [this] { runNamedOperation (undonames::Action::noteGlue, [] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; }); });
     menu.addItem (tr ("Make legato") + "\tCtrl+L", [this] { runOperation ([] (Pattern& p, const std::vector<int>& t) { noteedit::legato (p, t); return t; }); });
     menu.addItem (tr ("Shrink to grid") + "\tShift+D", [this, grid] { runOperation ([grid] (Pattern& p, const std::vector<int>& t) { noteedit::shrinkToGrid (p, t, grid); return t; }); });
     menu.addItem (tr ("Quantise starts") + keyText ("pianoRoll.quantizeStarts"), [this] { quantizeOperation (0); });
@@ -5168,7 +5178,10 @@ juce::PopupMenu PianoRollComponent::moreMenu()
             onNoteNamesChanged(); // (saved with the settings)
         repaint();
     });
-    menu.addItem (tr ("Resize notes from the left edge too") + "\tCtrl+Alt+Home", true, resizeFromLeft, [this] { resizeFromLeft = ! resizeFromLeft; });
+    // (round 190td: FL's name for it in the Pattern layout, its Edit menu's "Allow resizing from left")
+    menu.addItem ((layoutstyle::current() == layoutstyle::Style::pattern ? tr ("Allow resizing from left") : tr ("Resize notes from the left edge too"))
+                      + "\tCtrl+Alt+Home",
+                  true, resizeFromLeft(), [this] { toggleResizeFromLeft(); });
     // issue #183: FL keeps placed and dragged notes silent while the song / pattern plays; this hears them anyway
     menu.addItem (tr ("Preview notes while playing"), true, previewWhilePlaying, [] {
         previewWhilePlaying = ! previewWhilePlaying;
@@ -5349,10 +5362,10 @@ juce::PopupMenu PianoRollComponent::toolsMenu()
     menu.addItem (tr ("Quick quantize 50% (halfway to the grid)") + keyText ("pianoRoll.quantizeHalf"), [this] { quantizeOperation (2); });
     tool (NoteTool::quantize, "Alt+Q");
     menu.addSeparator();
-    menu.addItem (tr ("Quick chop") + "\tCtrl+U", [this, grid] { runOperation ([grid] (Pattern& p, const std::vector<int>& t) { return noteedit::chop (p, t, grid); }); });
+    menu.addItem (tr ("Quick chop") + "\tCtrl+U", [this, grid] { runNamedOperation (undonames::Action::noteChop, [grid] (Pattern& p, const std::vector<int>& t) { return noteedit::chop (p, t, grid); }); });
     tool (NoteTool::chop, "Alt+U");
     menu.addSeparator();
-    menu.addItem (tr ("Glue notes") + "\tCtrl+G", [this] { runOperation ([] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; }); });
+    menu.addItem (tr ("Glue notes") + "\tCtrl+G", [this] { runNamedOperation (undonames::Action::noteGlue, [] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; }); });
     menu.addSeparator();
     tool (NoteTool::arpeggiate, "Alt+A");
     tool (NoteTool::strum, "Alt+S");
@@ -6299,6 +6312,10 @@ void PianoRollComponent::wheelNoteProperty (int note, float deltaY, bool fine, j
     const auto now = juce::Time::getMillisecondCounter();
     const auto newBurst = now - lastWheelEdit > 700; // one undo step per burst of wheel moves
     lastWheelEdit = now;
+    // round 190td (item 72): FL's "piano roll increase / decrease velocity" (capture B6)
+    engine.nameNextStep (laneId() != laneVelocity ? undonames::Action::noteProperties
+                         : deltaY > 0.0f          ? undonames::Action::noteVelocityUp
+                                                  : undonames::Action::noteVelocityDown);
     editNotes ([&] (Pattern& p) {
         for (auto i : targets)
         {
@@ -6547,6 +6564,7 @@ void PianoRollComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::
             const auto newBurst = now - lastWheelEdit > 700;
             lastWheelEdit = now;
             const auto ticks = (wheel.deltaY > 0 ? 1 : -1) * gridTicks();
+            engine.nameNextStep (undonames::Action::noteShift); // (round 190td: "piano roll shift note")
             editNotes ([this, ticks] (Pattern& p) {
                 auto deltaTicks = ticks;
                 auto deltaKeys = 0;
@@ -6676,6 +6694,7 @@ void PianoRollComponent::copyGhostNotes()
 
 void PianoRollComponent::paste()
 {
+    const AudioEngine::NamedEdit named (engine, undonames::Action::notePaste); // (round 190td: "piano roll paste", capture F5)
     // issue #232 (round 190nz): notes copied in another LYNX SHARE window paste here, on the channel being edited
     auto incoming = windowclip::incoming (crossclipboard::Kind::notes);
     if (incoming && ! incoming->notes.empty())
@@ -6746,6 +6765,7 @@ void PianoRollComponent::duplicateSelection()
 
 void PianoRollComponent::quantizeOperation (int kind)
 {
+    const AudioEngine::NamedEdit named (engine, undonames::Action::noteQuantize); // (round 190td: "piano roll quick quantize")
     const auto grid = gridTicks();
     runOperation ([grid, kind] (Pattern& p, const std::vector<int>& t) {
         if (kind == 1)
@@ -6760,6 +6780,8 @@ void PianoRollComponent::nudge (std::int64_t ticks, int keys)
 {
     if (selection.empty())
         return;
+    // round 190td (item 72): FL names these "piano roll transpose note" / "piano roll shift note" (captures B3x)
+    const AudioEngine::NamedEdit named (engine, keys != 0 ? undonames::Action::noteTranspose : undonames::Action::noteShift);
 
     // folded to the scale (round 166d): Up / Down step through the shown keys (an octave stays an octave)
     if (folded() && keys != 0 && std::abs (keys) < 12)
@@ -6855,7 +6877,9 @@ bool PianoRollComponent::handleKey (const juce::KeyPress& key)
     if (code == juce::KeyPress::escapeKey)
     {
         // (issue #217, round 190ng: an Esc with nothing selected is left to the main window, which closes the Piano roll as FL)
-        if (selection.empty() && timeFrom < 0)
+        // (round 190td, D1: with "Esc clears the selection first" off, the selection stays and the Piano roll closes, as FL)
+        if (! escclose::clearsSelection (! selection.empty() || timeFrom >= 0, escclose::clearsSelectionFirst(), escclose::enabled(),
+                                         layoutstyle::current() == layoutstyle::Style::pattern))
             return false;
         setSelection ({});
         setTimeSelection (-1, -1);
@@ -6879,7 +6903,7 @@ bool PianoRollComponent::handleKey (const juce::KeyPress& key)
 
     if (cmd && alt && code == juce::KeyPress::homeKey)
     {
-        resizeFromLeft = ! resizeFromLeft;
+        toggleResizeFromLeft();
         return true;
     }
 
@@ -6887,13 +6911,13 @@ bool PianoRollComponent::handleKey (const juce::KeyPress& key)
     // actions (pianoRoll.quickQuantize / quantizeStarts / quantizeHalf) so they can be reassigned.
     if (cmd && ! shift && ! alt && letter == 'U') // (round 190rw: Ctrl+Shift+U is the key map's pianoRoll.liveQuantizeSettings)
     {
-        runOperation ([grid] (Pattern& p, const std::vector<int>& t) { return noteedit::chop (p, t, grid); });
+        runNamedOperation (undonames::Action::noteChop, [grid] (Pattern& p, const std::vector<int>& t) { return noteedit::chop (p, t, grid); });
         return true;
     }
 
     if (cmd && letter == 'G')
     {
-        runOperation ([] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; });
+        runNamedOperation (undonames::Action::noteGlue, [] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; });
         return true;
     }
 
@@ -7078,10 +7102,16 @@ void PianoRollComponent::changeListenerCallback (juce::ChangeBroadcaster*)
     if (engine.getSongStamp() != knownKeysStamp)
     {
         auto now = keysInOrder();
-        if (engine.getHistoryStepStamp() > knownKeysStamp && knownKeysStamp != 0 && drag == Drag::none && ! selection.empty()
-            && song.currentPattern == knownPattern && engine.getSelectedChannel() == knownChannel)
+        // round 190td (item 75): FL 2026 shows the notes an undo brought back selected (capture 190td F2a)
+        if (engine.getHistoryStepStamp() > knownKeysStamp && knownKeysStamp != 0 && drag == Drag::none
+            && (! selection.empty() || now.size() > knownKeys.size()) && song.currentPattern == knownPattern
+            && engine.getSelectedChannel() == knownChannel)
         {
-            setSelection (selkeep::remap (knownKeys, selection, now));
+            auto kept = selkeep::remap (knownKeys, selection, now, true);
+            const auto& notes = currentPattern (song).notes; // (only notes this view edits: another channel's stay unselected)
+            kept.erase (std::remove_if (kept.begin(), kept.end(), [&] (int i) { return i < 0 || i >= (int) notes.size() || ! edits (notes[(std::size_t) i]); }),
+                        kept.end());
+            setSelection (kept);
             knownNoteCount = count;
         }
         knownKeys = std::move (now);

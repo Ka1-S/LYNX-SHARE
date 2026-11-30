@@ -29,6 +29,11 @@ struct ValueSpec
     double pixelsForRange = 150.0;     // drag distance that sweeps the whole range
     double wheelPerNotch = 0.0;        // > 0: value change per wheel notch; 0 = 2% of the range (a 500-wide range moved 10)
                                        // (FL's number wheels, digitWheel(): one interval per notch, round 168s)
+    // round 190td (item 77): FL's wheel in the Pattern layout (controls::flWheelValue): the step a notch (0 = 5 % of the
+    // range, a plugin knob's) and the share of it Ctrl takes. Not used where wheelPerNotch is set.
+    double flWheelStep = 0.0;
+    double flWheelFine = 0.5;
+    std::optional<double> flWheelStop; // an Alt+wheel stop between the ends (a fader's 0 dB)
     // shown value <-> stored value (e.g. 0..1 volume shown as "78%"). Both optional.
     std::function<juce::String (double)> toText;
     std::function<std::optional<double> (const juce::String&)> fromText;

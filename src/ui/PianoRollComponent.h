@@ -3,6 +3,8 @@
 #include "core/StepSlide.h"
 #include "core/ChordLane.h"
 #include "core/EditorFeel.h" // round 190qe (R1)
+#include "core/LayoutStyle.h" // round 190td (item 76)
+#include <optional>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "ui/TouchInput.h"
@@ -497,6 +499,7 @@ private:
     void cutWithKnife (juce::Point<int> from, juce::Point<int> to, bool snapOn);
     void paintNoteAt (std::int64_t start, int key, bool monophonic);
     void runOperation (const std::function<std::vector<int> (Pattern&, const std::vector<int>&)>& op);
+    void runNamedOperation (undonames::Action action, const std::function<std::vector<int> (Pattern&, const std::vector<int>&)>& op); // (round 190td)
     void showMoreMenu();
     juce::PopupMenu moreMenu(); // (the menu showMoreMenu shows)
     void updateScrollBars();
@@ -984,7 +987,13 @@ private:
     void drumPaintAt (juce::Point<int> p, bool snapOn);
     std::int64_t lastDrumCell = -1;
     int lastDrumKey = -1;
-    bool resizeFromLeft = true;       // the left edge of a note resizes it (Ctrl+Alt+Home turns it off)
+    // the left edge of a note resizes it (Ctrl+Alt+Home switches it). Round 190td (QUEUE 0.1.33 item 76, capture 190td
+    // F1): FL 2026's Edit › "Allow resizing from left" is off, its left edge moves the note; so in the Pattern layout it
+    // starts off, the Clip-launch and Simple layouts keep it on (Live and BandLab resize a note from either end). The
+    // menu or the key sets it for every layout.
+    std::optional<bool> resizeFromLeftChoice;
+    bool resizeFromLeft() const noexcept { return resizeFromLeftChoice.value_or (layoutstyle::current() != layoutstyle::Style::pattern); }
+    void toggleResizeFromLeft() noexcept { resizeFromLeftChoice = ! resizeFromLeft(); }
     bool startedOnEmpty = false, erasedSomething = false, holdExpired = false;
     // Round 190mr (DE-63; capture 190mr A1.2): FL's click-and-hold functions (F10 › General › Input › "Click-and-hold &
     // special gesture functions", core/FlSettings.h clickHold, off as in FL). A press that stays still: from 390 ms a

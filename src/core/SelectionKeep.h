@@ -8,6 +8,9 @@
 // - the items that changed are paired in order (the k-th item of the old list that is gone with the k-th new item) when
 //   there are as many of each (a move, a transposition, a length change: the undone or redone edit of those items), and
 //   a new item is selected when its old partner was. When items were added or removed, only the kept ones stay selected.
+// Round 190td (QUEUE 0.1.33 item 75, FL 2026 capture A8.2): with `selectRestored`, an undo / redo that brings items back
+// (more new items than gone ones: a delete undone, a paste redone) selects the items that came back, as FL shows a clip
+// restored by undo selected (red); the kept selection stays with them.
 // JUCE-free; `Key` needs operator<.
 
 #include <algorithm>
@@ -17,7 +20,7 @@
 namespace lynx::selkeep
 {
 template <typename Key>
-std::vector<int> remap (const std::vector<Key>& before, const std::vector<int>& selected, const std::vector<Key>& after)
+std::vector<int> remap (const std::vector<Key>& before, const std::vector<int>& selected, const std::vector<Key>& after, bool selectRestored = false)
 {
     std::vector<char> chosen (before.size(), 0);
     for (const auto i : selected)
@@ -62,7 +65,10 @@ std::vector<int> remap (const std::vector<Key>& before, const std::vector<int>& 
         for (std::size_t n = 0; n < gone.size(); ++n)
             if (chosen[(std::size_t) gone[n]])
                 out.push_back (appeared[n]);
+    if (selectRestored && appeared.size() > gone.size()) // (round 190td: what the step brought back)
+        out.insert (out.end(), appeared.begin(), appeared.end());
     std::sort (out.begin(), out.end());
+    out.erase (std::unique (out.begin(), out.end()), out.end());
     return out;
 }
 } // namespace lynx::selkeep

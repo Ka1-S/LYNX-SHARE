@@ -82,6 +82,9 @@ inline constexpr std::string_view onSince0133[] = {
     // round 190sv (issue #304): only a marker named "!..." or "=START" / "=END" does anything; FL's actions are unchanged
     "markers.commands",
     "markers.range",
+    // round 190td (owner decision D1): LYNX's first Esc clears the selection (#217, as since 0.1.30), now with a switch;
+    // the page's "FL-exact" button turns it off (FL closes the window and keeps the selection)
+    "general.escClearsSelection",
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

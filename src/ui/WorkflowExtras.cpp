@@ -152,6 +152,8 @@ bool readUiOption (const juce::String& key, bool on)
         loopanalysis::dropDetects() = on;
     else if (key == "escClosesWindows") // issue #217 (round 190ng): FL's Esc closes the focused window
         escclose::enabled() = on;
+    else if (key == "escClearsSelection") // round 190td (D1): the first Esc clears the selection
+        escclose::clearsSelectionFirst() = on;
     else if (key == "trackClipsShown") // round 190ne: track clips listed in the pattern selector too (the Picker group's switch)
         trackclips::setShownInSelector (on);
     else if (key == "rulerSeeksAnyTool") // issue #227 (round 190nq, LYNX extra)
@@ -283,6 +285,7 @@ juce::String uiOptionsText()
            + "\nwToStart=" + juce::String (transportedit::wGoesToStart() ? 1 : 0) // (round 190jz, issue #195)
            + "\nsimpleLoopDetect=" + juce::String (loopanalysis::dropDetects().load() ? 1 : 0) // (round 190kx)
            + "\nescClosesWindows=" + juce::String (escclose::enabled() ? 1 : 0) // (round 190ng, issue #217)
+           + "\nescClearsSelection=" + juce::String (escclose::clearsSelectionFirst() ? 1 : 0) // (round 190td, D1)
            + "\ntrackClipsShown=" + juce::String (trackclips::shownInSelector() ? 1 : 0) // (round 190ne)
            + "\nrulerSeeksAnyTool=" + juce::String (ruler::seekWithAnyTool() ? 1 : 0) // (round 190nq, issue #227)
            + "\nzoomAtSongPosition=" + juce::String (zoomanchor::atSongPosition() ? 1 : 0) // (round 190qr, issue #276)
@@ -349,6 +352,8 @@ std::optional<bool> extraOn (std::string_view id)
         return loopanalysis::dropDetects().load();
     if (id == "general.escCloses") // round 190ng (issue #217)
         return escclose::enabled();
+    if (id == "general.escClearsSelection") // round 190td (D1)
+        return escclose::clearsSelectionFirst();
     if (id == "playlist.rulerSeeksAnyTool") // round 190nq (issue #227)
         return ruler::seekWithAnyTool();
     if (id == "editing.zoomAtSongPosition") // round 190qr (issue #276)
@@ -469,6 +474,8 @@ bool setExtra (std::string_view id, bool on)
         loopanalysis::dropDetects() = on;
     else if (id == "general.escCloses") // round 190ng (issue #217)
         escclose::enabled() = on;
+    else if (id == "general.escClearsSelection") // round 190td (D1)
+        escclose::clearsSelectionFirst() = on;
     else if (id == "playlist.rulerSeeksAnyTool") // round 190nq (issue #227)
         ruler::seekWithAnyTool() = on;
     else if (id == "editing.zoomAtSongPosition") // round 190qr (issue #276)

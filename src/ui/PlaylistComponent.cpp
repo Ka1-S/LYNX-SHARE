@@ -8,6 +8,7 @@
 #include "core/FlCurve.h"
 #include "core/DrawMode.h"
 #include "core/LayoutStyle.h"
+#include "core/EscClose.h" // round 190td (D1)
 #include "core/PastePlace.h"
 #include "ui/NewtoneEditor.h"
 #include "ui/PolyEditor.h"
@@ -1705,9 +1706,25 @@ juce::Rectangle<int> PlaylistComponent::trackZoomHandle() const
     return { getWidth() - scrollBarSize, toolbarHeight, scrollBarSize, headerHeight - toolbarHeight };
 }
 
+// Round 190td (QUEUE 0.1.33 item 74, FL 2026 capture 190td F4): FL's Playlist track height is a zoom level 0..132, the
+// row 16 + 2 × level px; Alt+wheel steps 3 levels a notch and the hint says "Zoom level N". The Pattern layout's rows
+// (not the Live or Simple looks) follow that law.
+bool PlaylistComponent::flZoomLevels() const noexcept { return ! liveStyle && ! simpleHeaders; }
+int PlaylistComponent::flZoomLevel() const
+{
+    return juce::jlimit (0, flMaxZoomLevel, juce::roundToInt ((defaultRowHeight() - polish::minTrackHeight) / 2.0));
+}
+void PlaylistComponent::stepFlZoomLevel (int levels, int anchorY)
+{
+    const auto level = juce::jlimit (0, flMaxZoomLevel, flZoomLevel() + levels);
+    setTrackZoom ((double) (polish::minTrackHeight + 2 * level) / (double) juce::jmax (1, baseRowHeight()), anchorY);
+}
+
 void PlaylistComponent::setTrackZoom (double zoom, int anchorY)
 {
-    zoom = juce::jlimit (0.5, 4.0, zoom);
+    // (round 190td: FL's levels reach 280 px rows in the Pattern layout)
+    const auto most = flZoomLevels() ? juce::jmax (4.0, (polish::minTrackHeight + 2.0 * flMaxZoomLevel) / juce::jmax (1, baseRowHeight())) : 4.0;
+    zoom = juce::jlimit (0.5, most, zoom);
     if (std::abs (zoom - trackZoom) < 1.0e-4)
         return;
 
@@ -1721,7 +1738,10 @@ void PlaylistComponent::setTrackZoom (double zoom, int anchorY)
     scrollY = juce::jmax (0, top + (int) std::lround (within * heightOf (track)) - (anchorY - tracksTop()));
     updateScrollBars();
     repaint();
-    ui::postHint ({ tr ("Track height (vertical zoom)"), juce::String (juce::roundToInt (trackZoom * 100.0)) + "%", false, false });
+    if (flZoomLevels()) // (round 190td, item 74: FL's hint)
+        ui::postHint ({ tr ("Zoom level {0}", { juce::String (flZoomLevel()) }), {}, false, false });
+    else
+        ui::postHint ({ tr ("Track height (vertical zoom)"), juce::String (juce::roundToInt (trackZoom * 100.0)) + "%", false, false });
 }
 
 void PlaylistComponent::refreshTrackLayout()
@@ -10006,6 +10026,7 @@ void PlaylistComponent::selectAllWithTime()
 
 void PlaylistComponent::shiftSelectedClips (int steps, int tracks, bool fine)
 {
+    const AudioEngine::NamedEdit named (engine, undonames::Action::clipShift); // (round 190td: "playlist shift clip", A9x)
     // the selected clips, else all of them (FL's menu offers these with nothing selected: FL's usual "selected, else all",
     // as Mute does, FUN_01061e80; the manual: "If no selection is made then all the Clips will be moved")
     auto chosen = selection;
@@ -15864,6 +15885,7 @@ bool PlaylistComponent::canPasteClips()
 
 void PlaylistComponent::pasteClips (std::int64_t at)
 {
+    const AudioEngine::NamedEdit named (engine, undonames::Action::clipPaste); // (round 190td: "playlist paste", capture F5)
     // issue #232 (round 190nz): clips copied in another LYNX SHARE window come with what they play (core/CrossPaste.h)
     const auto incoming = windowclip::incoming (crossclipboard::Kind::clips);
     const auto& source = incoming ? incoming->fragment.playlist.vec() : clipboard;
@@ -16066,8 +16088,10 @@ bool PlaylistComponent::handleKey (const juce::KeyPress& key)
 
     if (code == juce::KeyPress::escapeKey)
     {
-        // (issue #217, round 190ng: an Esc with nothing selected is left to the main window, which closes the Playlist as FL)
-        if (selection.empty())
+        // (issue #217, round 190ng: an Esc with nothing selected is left to the main window, which closes the Playlist as FL;
+        // round 190td, D1: with "Esc clears the selection first" off, a selection stays and the Playlist closes, as FL)
+        if (! escclose::clearsSelection (! selection.empty(), escclose::clearsSelectionFirst(), escclose::enabled(),
+                                         layoutstyle::current() == layoutstyle::Style::pattern))
             return false;
         setSelection ({});
         return true;
@@ -17280,7 +17304,7 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
         if (other >= 0 && other < numTracks() && ! intoLane)
         {
             setSelection ({});
-            engine.editSong ([track, other] (Song& s) { noteedit::swapTracks (s, track, other); });
+            engine.editSong (undonames::Action::trackMove, [track, other] (Song& s) { noteedit::swapTracks (s, track, other); });
             // the mouse follows the track, so the next wheel step moves it further
             refreshTrackLayout();
             juce::Desktop::setMousePosition (localPointToGlobal (juce::Point<int> (e.x, trackToY (other) + heightOf (other) / 2)));
@@ -17300,6 +17324,7 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
             const auto now = juce::Time::getMillisecondCounter();
             const auto newBurst = now - lastWheelEdit > 700; // one undo step per burst
             lastWheelEdit = now;
+            engine.nameNextStep (undonames::Action::clipShift); // (round 190td: "playlist shift clip")
             moveClips (selection, (wheel.deltaY > 0 ? 1 : -1) * gridTicks(), 0, newBurst, false); // (shared with Shift+arrows)
         }
         return;
@@ -17308,7 +17333,10 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
     if (alt && ! shift) // Alt+wheel (and Ctrl+Alt+wheel, as in the Piano Roll) zooms vertically: the track heights, around the mouse
     {
         gliding = false;
-        setTrackZoom (trackZoom * gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth), e.y);
+        if (flZoomLevels() && ! wheel.isSmooth && wheel.deltaY != 0.0f) // (round 190td, item 74: FL's 3 levels a notch)
+            stepFlZoomLevel (wheel.deltaY > 0 ? 3 : -3, e.y);
+        else
+            setTrackZoom (trackZoom * gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth), e.y);
         return;
     }
 
@@ -17358,7 +17386,7 @@ bool PlaylistComponent::nudgeWithWheel (juce::Point<int> p, float deltaY)
     const auto now = juce::Time::getMillisecondCounter();
     const auto newBurst = now - lastWheelEdit > 700;
     lastWheelEdit = now;
-    engine.editSong ([targets, delta] (Song& s) { clipops::shiftClipContent (s.playlist.edit(), targets, delta); }, newBurst);
+    engine.editSong (undonames::Action::clipShift, [targets, delta] (Song& s) { clipops::shiftClipContent (s.playlist.edit(), targets, delta); }, newBurst);
     return true;
 }
 
@@ -17389,8 +17417,12 @@ void PlaylistComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
     if (engine.getSongStamp() != knownClipKeysStamp)
     {
         auto now = clipKeysInOrder();
-        if (engine.getHistoryStepStamp() > knownClipKeysStamp && knownClipKeysStamp != 0 && drag == Drag::none && ! selection.empty())
-            setSelection (selkeep::remap (knownClipKeys, selection, now)); // (sets knownClipCount)
+        // round 190td (item 75): FL 2026 shows a clip an undo brought back selected (captures 190tb A8.2, 190td F2d); Live
+        // 12 does not (capture 190td L2: the clip is back, unselected), so the Clip-launch layout keeps it unselected
+        const auto selectRestored = layoutstyle::current() != layoutstyle::Style::clipLaunch;
+        if (engine.getHistoryStepStamp() > knownClipKeysStamp && knownClipKeysStamp != 0 && drag == Drag::none
+            && (! selection.empty() || (selectRestored && now.size() > knownClipKeys.size())))
+            setSelection (selkeep::remap (knownClipKeys, selection, now, selectRestored)); // (sets knownClipCount)
         knownClipKeys = std::move (now);
         knownClipKeysStamp = engine.getSongStamp();
     }

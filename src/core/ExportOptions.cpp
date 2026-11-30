@@ -1239,6 +1239,19 @@ std::vector<Preset> withoutPreset (std::vector<Preset> presets, const std::strin
     return presets;
 }
 
+std::vector<Preset> withPresetRenamed (std::vector<Preset> presets, const std::string& from, const std::string& to)
+{
+    const auto name = cleanPresetName (to);
+    const auto wanted = lowerAscii (cleanPresetName (from));
+    const auto it = std::find_if (presets.begin(), presets.end(), [&] (const Preset& p) { return lowerAscii (p.name) == wanted; });
+    if (name.empty() || it == presets.end())
+        return presets;
+    auto renamed = *it;
+    renamed.name = name;
+    presets.erase (it);
+    return withPreset (std::move (presets), std::move (renamed));
+}
+
 std::string lastExportToText (const LastExport& last)
 {
     std::string file;

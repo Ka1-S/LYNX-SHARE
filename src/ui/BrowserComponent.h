@@ -64,6 +64,7 @@ class BrowserComponent final : public juce::Component,
                                private juce::Timer
 {
 public:
+    static juce::String nothingFoundText (const juce::String& query); // (round 190td: Live's "No Results" in Clip-launch)
     // Live's pad menu › Next Similar (round 190el, ui/RackEditor.cpp): the samples most like `file` in the main
     // Browser's folders, nearest first, from its "Find similar samples" index (the first use starts the analysis, as the
     // Browser's own does). `done` runs on the message thread, with an empty list when there is no Browser or no match yet.
