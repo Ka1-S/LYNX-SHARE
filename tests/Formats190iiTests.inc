@@ -461,16 +461,19 @@ TEST (formats190ii_gig_regions_and_dimensions)
     CHECK (c.has_value() && r.instruments == 2 && r.name == "Test Keys");
     if (! c)
         return;
-    // region A: 2 velocity zones × 2 round-robin zones (release-trigger half skipped); region B: 1 zone
-    CHECK (c->instrument == InstrumentKind::directwave && c->zones.size() == 5 && r.zones == 5);
+    // region A: 2 velocity zones × 2 round-robin zones, and since round 190sx their release-trigger half as release
+    // samples (4 more zones); region B: 1 zone; region C (round 190sx): its compressed wave decoded (mode 0 frames)
+    CHECK (c->instrument == InstrumentKind::directwave && c->zones.size() == 10 && r.zones == 10);
     const auto st = dw::parseState (c->pluginState);
     CHECK (st.has_value());
     if (! st)
         return;
     const auto& zs = dw::playedProgram (*st)->zones;
-    CHECK (zs.size() == 5);
-    if (zs.size() != 5)
+    CHECK (zs.size() == 10);
+    if (zs.size() != 10)
         return;
+    for (int i = 0; i < 10; ++i)
+        CHECK (zs[(std::size_t) i].lynx == (i >= 4 && i < 8) && zs[(std::size_t) i].trigger == (i >= 4 && i < 8 ? 1 : 0));
     // dimension region order: vel 0 rr 0, vel 1 rr 0, vel 0 rr 1, vel 1 rr 1
     CHECK (zs[0].lowVel == 0 && zs[0].highVel == 63 && zs[1].lowVel == 64 && zs[1].highVel == 127);
     CHECK (zs[2].lowVel == 0 && zs[2].highVel == 63 && zs[3].lowVel == 64 && zs[3].highVel == 127);
@@ -481,17 +484,18 @@ TEST (formats190ii_gig_regions_and_dimensions)
     // round robin: the zones use the two waves (mono 1000 frames, stereo 2000)
     CHECK (zs[0].frames == 1000 && zs[0].channels == 1 && zs[2].frames == 2000 && zs[2].channels == 2);
     // region B: key group → exclusive group, the loop (start 100, length 400)
-    CHECK (zs[4].lowKey == 60 && zs[4].highKey == 72 && zs[4].exclusiveGroup == 3 && zs[4].altGroup == 0);
-    CHECK (zs[4].loopMode == 2 && zs[4].loopA == 100 && zs[4].loopB == 500 && zs[4].root == 66);
-    // two WAV files written (the shared waves once), and what was left out is reported
-    CHECK (disk.saved == 2);
+    CHECK (zs[8].lowKey == 60 && zs[8].highKey == 72 && zs[8].exclusiveGroup == 3 && zs[8].altGroup == 0);
+    CHECK (zs[8].loopMode == 2 && zs[8].loopA == 100 && zs[8].loopB == 500 && zs[8].root == 66);
+    CHECK (zs[9].lowKey == 80 && zs[9].frames == 499);
+    // three WAV files written (the shared waves once); release triggers and compressed samples are no longer left out
+    CHECK (disk.saved == 3);
     bool release = false, compressed = false;
     for (const auto& s : r.skipped)
     {
         release = release || s.find ("release trigger") != std::string::npos;
         compressed = compressed || s.find ("compressed") != std::string::npos;
     }
-    CHECK (release && compressed);
+    CHECK (! release && ! compressed);
     // the written WAVs hold the pool's audio as is
     const auto& wav = disk.files[c->zones[0].path];
     CHECK (wav.size() > 44 && std::memcmp (wav.data(), "RIFF", 4) == 0);
