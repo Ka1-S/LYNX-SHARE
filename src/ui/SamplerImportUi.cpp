@@ -74,7 +74,7 @@ msimport::Access diskAccess (const juce::File& source)
     return a;
 }
 
-void showReport (const juce::File& file, const msimport::Report& r, bool ok)
+void showReportBox (const juce::File& file, const msimport::Report& r, bool ok)
 {
     if (ok && r.skipped.empty() && r.missingSamples == 0)
         return;
@@ -130,7 +130,7 @@ void importInstrument (AudioEngine& engine, const juce::File& file, int instrume
         juce::MessageManager::callAsync ([&engine, file, report, def = std::move (def), channel]() mutable {
             if (def)
                 place (engine, std::move (*def), channel);
-            showReport (file, report, def.has_value());
+            showReportBox (file, report, def.has_value());
         });
     });
 }
@@ -139,6 +139,18 @@ void importInstrument (AudioEngine& engine, const juce::File& file, int instrume
 bool isSamplerInstrumentFile (const juce::File& file)
 {
     return msimport::handles (file.getFileExtension().trimCharactersAtStart (".").toStdString());
+}
+
+bool opensAsDirectWaveProgram (const juce::File& file)
+{
+    return msimport::opensAsProgram (file.getFileExtension().trimCharactersAtStart (".").toStdString());
+}
+
+msimport::Access samplerImportAccess (const juce::File& source) { return diskAccess (source); }
+
+void showSamplerImportReport (const juce::File& file, const msimport::Report& report, bool imported)
+{
+    showReportBox (file, report, imported);
 }
 
 void openSamplerInstrumentFile (AudioEngine& engine, const juce::File& file, int channel)

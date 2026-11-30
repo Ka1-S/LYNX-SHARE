@@ -13367,3 +13367,6 @@ countries: nl be
 # --- Not in pt-BR.txt (yet)
 "[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] editor openen/sluiten  [Alt]+[LMB] andere open houden  [Ctrl]+[LMB] voorbeluisteren  [2xLMB] Piano Roll  [LMB] omhoog/omlaag slepen herschikt  [RMB] kanaalmenu"
 "Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "Piekmeter (links/rechts) met peak hold  [LMB] wist het cliplampje"
+"Open in DirectWave" = "Openen in DirectWave"
+"Send to the selected DirectWave" = "Naar de geselecteerde DirectWave sturen"
+"Sampler instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  drag to the Channel Rack" = "Sampler-instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] nieuw DirectWave-kanaal  [Enter] in het geselecteerde DirectWave-kanaal  sleep naar het Channel Rack"

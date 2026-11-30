@@ -13367,3 +13367,6 @@ countries: cn sg
 # --- Not in pt-BR.txt (yet)
 "[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [2xLMB] Piano Roll  [LMB] drag up/down reorders  [RMB] channel menu" = "[LMB] 打开/关闭编辑器  [Alt]+[LMB] 保持其他编辑器打开  [Ctrl]+[LMB] 试听  [2xLMB] 钢琴卷帘  [LMB] 上下拖动重新排序  [RMB] 通道菜单"
 "Peak meter (left/right) with peak hold  [LMB] clears the clip light" = "峰值电平表（左/右）带峰值保持  [LMB] 清除削波指示灯"
+"Open in DirectWave" = "在 DirectWave 中打开"
+"Send to the selected DirectWave" = "发送到所选 DirectWave"
+"Sampler instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  drag to the Channel Rack" = "采样器乐器 (DirectWave, GigaStudio, Kontakt)：[2xLMB] 新建 DirectWave 通道  [Enter] 导入到所选 DirectWave 通道  拖到 Channel Rack"

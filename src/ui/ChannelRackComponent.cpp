@@ -5015,6 +5015,14 @@ void ChannelRackComponent::filesDropped (const juce::StringArray& files, int x, 
             target = -1;
             continue;
         }
+        if (file.hasFileExtension ("sf2;sf3") && target >= 0 && target < (int) engine.getSong().channels.size()
+            && engine.getSong().channels[(std::size_t) target].instrument == InstrumentKind::directwave)
+        {
+            // a SoundFont on a DirectWave channel (round 190sx, issue #149): one of its presets as the channel's program
+            openSamplerInstrumentFile (engine, file, target);
+            target = -1;
+            continue;
+        }
         if (file.hasFileExtension ("sf2;sf3;sfz"))
         {
             // a SoundFont: into the LYNX Soundfont channel it was dropped on, else a new channel

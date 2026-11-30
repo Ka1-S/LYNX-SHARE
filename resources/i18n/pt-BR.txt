@@ -13537,3 +13537,6 @@ countries: br
 "More pinned actions: the ones this row has no room for" = "Mais ações fixadas: as que não cabem nesta fileira"
 "Pinned actions: right-click a row of the command palette › Pin to toolbar to add one  [RMB] pinned actions menu" = "Ações fixadas: clique com o botão direito numa linha da paleta de comandos › Fixar na barra para incluir uma  [RMB] menu das ações fixadas"
 "Pinned: {0}  [LMB] run  drag to move  [RMB] rename, unpin" = "Fixada: {0}  [LMB] executar  arrastar para mover  [RMB] renomear, desafixar"
+"Open in DirectWave" = "Abrir no DirectWave"
+"Send to the selected DirectWave" = "Enviar para o DirectWave selecionado"
+"Sampler instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  drag to the Channel Rack" = "Instrumento de sampler (DirectWave, GigaStudio, Kontakt): [2xLMB] novo canal DirectWave  [Enter] no canal DirectWave selecionado  arraste para o Channel Rack"
