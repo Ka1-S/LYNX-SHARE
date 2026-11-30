@@ -23,7 +23,8 @@ constexpr auto kRiff = fourcc ("RIFF"), kList = fourcc ("LIST"), kDls = fourcc (
                kWsmp = fourcc ("wsmp"), kWlnk = fourcc ("wlnk"), k3lnk = fourcc ("3lnk"), k3prg = fourcc ("3prg"),
                k3ewl = fourcc ("3ewl"), k3ewa = fourcc ("3ewa"), kWvpl = fourcc ("wvpl"), kDwpl = fourcc ("dwpl"),
                kWave = fourcc ("wave"), kFmt = fourcc ("fmt "), kData = fourcc ("data"), kEwav = fourcc ("ewav"),
-               kInfo = fourcc ("INFO"), kInam = fourcc ("INAM"), kXfil = fourcc ("xfil"), kSmpl = fourcc ("smpl");
+               kInfo = fourcc ("INFO"), kInam = fourcc ("INAM"), kXfil = fourcc ("xfil"), kSmpl = fourcc ("smpl"),
+               kLart = fourcc ("lart"), k3ewg = fourcc ("3ewg");
 
 constexpr int kMaxChunks = 400000;            // per file walk (a large library has a few tens of thousands)
 constexpr std::size_t kMaxSampleBytes = (std::size_t) 512 << 20;
@@ -218,6 +219,7 @@ struct DimRegion
     std::int64_t startOffset = 0;
     int velocityUpper = 0;                      // gig 2
     std::uint8_t upper[8] {};                   // gig 3: each dimension's upper limit
+    int releaseTriggerDecay = 0;                // 0 … 8 (each step halves how fast a release sample fades with the hold time)
     bool filter = false;
     std::uint32_t wave = 0xFFFFFFFFu;           // wave pool index
 };
@@ -254,11 +256,181 @@ void read3ewa (const std::vector<std::uint8_t>& b, DimRegion& d)
     const int pan = b[109];
     d.pan = pan < 64 ? pan : -(pan - 63);
     d.velocityUpper = (std::int8_t) b[124];
+    d.releaseTriggerDecay = std::min<int> (b[128], 8);
     d.filter = (b[132] & 0x80) != 0;
     if (b.size() >= 148)
         std::memcpy (d.upper, b.data() + 140, 8);
 }
 
+// ------------------------------------------------------------------------------------------------ compressed samples
+// GigaStudio's lossless compression (round 190sx; the layout as described in REA_rodada190sx.md §3): frames of 2048
+// (16-bit) or 256 (24-bit) sample frames, each starting with one mode byte per channel and holding its own predictor
+// state, so frames decode on their own.
+struct ModeInfo
+{
+    int header, width, fullPayload;            // bytes, bits per stored value, bytes of a full frame's values
+};
+
+std::optional<ModeInfo> modeInfo (int mode, int bits)
+{
+    if (bits == 16)
+        switch (mode)
+        {
+            case 0: return ModeInfo { 0, 16, 4096 };
+            case 1: return ModeInfo { 4, 8, 2048 };
+            default: return std::nullopt;
+        }
+    switch (mode)
+    {
+        case 2: return ModeInfo { 0, 24, 768 };
+        case 3: return ModeInfo { 12, 16, 512 };
+        case 4: return ModeInfo { 12, 12, 384 };
+        case 5: return ModeInfo { 12, 8, 256 };
+        default: return std::nullopt;
+    }
+}
+
+std::int32_t s24 (const std::uint8_t* p)
+{
+    const std::int32_t v = p[0] | p[1] << 8 | p[2] << 16;
+    return (v & 0x800000) != 0 ? v - 0x1000000 : v;
+}
+
+// the n stored values of one channel (16-, 12- or 8-bit, signed) starting at p; `stride` bytes between values of
+// interleaved 16-bit stereo (0 = packed)
+std::int32_t storedValue (const std::uint8_t* p, int width, std::size_t i, std::size_t stride)
+{
+    switch (width)
+    {
+        case 8: return (std::int8_t) p[stride != 0 ? i * stride : i];
+        case 16: { const auto* q = p + (stride != 0 ? i * stride : 2 * i); return (std::int16_t) (q[0] | q[1] << 8); }
+        case 24: return s24 (p + 3 * i);
+        case 12:
+        {
+            const auto* q = p + 3 * (i / 2);
+            const int v = (i & 1) == 0 ? (q[0] | (q[1] & 0x0F) << 8) : ((q[1] >> 4) | q[2] << 4);
+            return v >= 2048 ? v - 4096 : v;
+        }
+        default: return 0;
+    }
+}
+
+// bytes a channel's `count` values take in a 24-bit frame's planar block
+std::size_t blockBytes (int width, std::size_t count)
+{
+    if (width == 12)
+        return (count + (count & 1)) * 12 / 8;
+    return count * (std::size_t) width / 8;
+}
+} // namespace
+
+std::vector<std::uint8_t> decompress (const std::uint8_t* data, std::size_t size, int channels, int bits, int truncatedBits,
+                                      std::int64_t& frames, std::size_t maxBytes)
+{
+    frames = 0;
+    std::vector<std::uint8_t> out;
+    if (data == nullptr || (channels != 1 && channels != 2) || (bits != 16 && bits != 24) || truncatedBits < 0 || truncatedBits > 23)
+        return out;
+    const std::size_t frameLength = bits == 16 ? 2048 : 256, outBytes = (std::size_t) (bits / 8);
+    std::size_t at = 0;
+    while (at + (std::size_t) channels <= size)
+    {
+        ModeInfo m[2] {};
+        for (int c = 0; c < channels; ++c)
+        {
+            const auto info = modeInfo (data[at + (std::size_t) c], bits);
+            if (! info)
+                return {}; // (an unknown mode: a damaged stream)
+            m[c] = *info;
+        }
+        at += (std::size_t) channels;
+        std::size_t body = 0, headers = 0, widths = 0;
+        for (int c = 0; c < channels; ++c)
+            body += (std::size_t) (m[c].header + m[c].fullPayload), headers += (std::size_t) m[c].header, widths += (std::size_t) m[c].width;
+        const auto remaining = size - at;
+        std::size_t count = frameLength;
+        const bool last = remaining <= body;
+        if (last)
+        {
+            if (remaining < headers)
+                break;
+            count = std::min (frameLength, (remaining - headers) * 8 / widths);
+        }
+        if (out.size() + count * (std::size_t) channels * outBytes > maxBytes)
+            return {};
+        const auto* headerAt = data + at;
+        const auto* values = headerAt + headers;
+        const auto first = out.size();
+        out.resize (first + count * (std::size_t) channels * outBytes);
+        for (int c = 0; c < channels; ++c)
+        {
+            const auto* h = headerAt + (c == 1 ? (std::size_t) m[0].header : 0);
+            // where this channel's values start and how far apart they are
+            const std::uint8_t* v = values;
+            std::size_t stride = 0;
+            if (bits == 16)
+            {
+                if (channels == 2)
+                {
+                    stride = (std::size_t) (m[0].width + m[1].width) / 8;
+                    v = values + (c == 1 ? (std::size_t) m[0].width / 8 : 0);
+                }
+            }
+            else if (c == 1)
+                v = values + (last ? blockBytes (m[0].width, count) : (std::size_t) m[0].fullPayload);
+            auto* o = out.data() + first + (std::size_t) c * outBytes;
+            const auto step = (std::size_t) channels * outBytes;
+            if (bits == 16)
+            {
+                std::int32_t y = 0, d = 0;
+                const bool coded = m[c].width == 8;
+                if (coded)
+                    y = (std::int16_t) (h[0] | h[1] << 8), d = (std::int16_t) (h[2] | h[3] << 8);
+                for (std::size_t i = 0; i < count; ++i, o += step)
+                {
+                    std::int32_t sample = storedValue (v, m[c].width, i, stride);
+                    if (coded)
+                    {
+                        d -= sample;
+                        y -= d;
+                        sample = y;
+                    }
+                    const auto u = (std::uint16_t) sample;
+                    o[0] = (std::uint8_t) u; o[1] = (std::uint8_t) (u >> 8);
+                }
+            }
+            else
+            {
+                const bool coded = m[c].width != 24;
+                std::int32_t y = 0, sl = 0, a = 0, b = 0;
+                if (coded)
+                    y = s24 (h), sl = s24 (h) - s24 (h + 3), a = s24 (h + 6), b = s24 (h + 9);
+                for (std::size_t i = 0; i < count; ++i, o += step)
+                {
+                    std::int32_t sample = storedValue (v, m[c].width, i, 0);
+                    if (coded)
+                    {
+                        b -= sample;
+                        a -= b;
+                        sl = -sl - a;
+                        y += sl;
+                        sample = y;
+                    }
+                    const auto u = (std::uint32_t) sample << truncatedBits;
+                    o[0] = (std::uint8_t) u; o[1] = (std::uint8_t) (u >> 8); o[2] = (std::uint8_t) (u >> 16);
+                }
+            }
+        }
+        frames += (std::int64_t) count;
+        if (last)
+            break;
+        at += body;
+    }
+    return out;
+}
+
+namespace
+{
 // ------------------------------------------------------------------------------------------------ samples
 struct Wave
 {
@@ -287,7 +459,7 @@ struct Reader
     std::string base;                           // the instrument's name (for the WAV files)
     std::map<std::uint32_t, Wave> waves;
     std::map<std::uint32_t, std::unique_ptr<File>> extFiles;
-    int compressed = 0, tooLarge = 0, unreadable = 0;
+    int compressed = 0, tooLarge = 0, unreadable = 0, decompressed = 0;
 
     File* poolFile (std::uint32_t fileNo, std::optional<Ck>& wvpl)
     {
@@ -354,12 +526,7 @@ struct Reader
         const auto kids = file->children (*wl);
         const auto* fmt = find (kids, kFmt);
         const auto* data = find (kids, kData);
-        if (find (kids, kEwav) != nullptr)
-        {
-            w.compressed = true;
-            ++compressed;
-            return w;
-        }
+        const auto* ewav = find (kids, kEwav);
         if (fmt == nullptr || data == nullptr)
         {
             w.unsupported = true;
@@ -393,6 +560,28 @@ struct Reader
             w.unsupported = true;
             ++unreadable;
             return w;
+        }
+        if (ewav != nullptr)
+        {
+            // GigaStudio's lossless compression (round 190sx): decoded here; 24-bit streams of 'ewav' version 3 and later
+            // may store the samples shifted right by a few bits (offset 64 mono / 84 stereo)
+            w.compressed = true;
+            const auto eb = file->body (*ewav, 128);
+            int truncated = 0;
+            if (u32 (eb, 0) > 2 && w.bits == 24)
+                truncated = (int) std::min<std::uint32_t> (u32 (eb, w.channels == 2 ? 84 : 64), 23);
+            std::int64_t frames = 0;
+            auto decoded = w.bits == 8 ? std::vector<std::uint8_t> {}
+                                       : decompress (pcm.data(), pcm.size(), w.channels, w.bits, truncated, frames, kMaxSampleBytes);
+            if (decoded.empty())
+            {
+                ++compressed;
+                w.unsupported = true;
+                return w;
+            }
+            ++decompressed;
+            pcm = std::move (decoded);
+            w.frames = frames;
         }
         if (w.bits == 8) // (WAV's 8-bit samples are unsigned, DLS's are signed)
             for (auto& s : pcm)
@@ -443,6 +632,11 @@ double timeOf (std::int32_t code)
     return std::pow (1.000000008813822, (double) code);
 }
 
+double releaseDecayRate (int decay)
+{
+    return 0.01053 * (double) (256 >> std::clamp (decay, 0, 8));
+}
+
 std::vector<std::string> instrumentNames (const std::string& path, const Access& access)
 {
     Gig g (access, path);
@@ -479,7 +673,22 @@ std::optional<Program> readInstrument (const std::string& path, const Access& ac
         program.name = "Instrument " + std::to_string (index + 1);
     report.name = program.name;
 
-    Reader reader { g, access, report, program.name, {}, {}, 0, 0, 0 };
+    Reader reader { g, access, report, program.name, {}, {}, 0, 0, 0, 0 };
+    // the key switch range ('lart' / '3ewg': byte 10 bits 1-7 the lowest switch key, byte 11 the highest; none when both
+    // are 0 or the range is not valid)
+    int switchLow = -1, switchHigh = -1;
+    if (const auto* lart = find (insKids, kList, kLart))
+    {
+        const auto lk = g.f.children (*lart);
+        if (const auto* ewg = find (lk, k3ewg))
+        {
+            const auto b = g.f.body (*ewg, 64);
+            const int lo = u8 (b, 10) >> 1, hi = u8 (b, 11);
+            if (b.size() >= 12 && (lo != 0 || hi != 0) && lo <= hi && hi <= 127)
+                switchLow = lo, switchHigh = hi;
+        }
+    }
+    int unreachableSwitch = 0;
     std::map<std::string, int> skippedDims; // dimension → dimension regions left out
     int filters = 0, decay2 = 0, nextGroup = 1, groupsShared = 0;
     const int dimBits = g.major > 2 ? 8 : 5;
@@ -573,15 +782,37 @@ std::optional<Program> readInstrument (const std::string& path, const Access& ac
             int idx = 0;
             for (std::size_t i = 0; i < dims.size(); ++i)
                 idx |= zone[i] << dims[i].bitpos;
-            bool plays = true;
-            int layer = 0, alternation = 0;
+            bool plays = true, release = false;
+            int layer = 0, alternation = 0, swLow = -1, swHigh = -1;
             for (std::size_t i = 0; i < dims.size(); ++i)
             {
                 const auto t = dims[i].type;
+                // a key switch: this zone plays under its share of the switch keys (LinuxSampler: key k selects zone
+                // ⌊(k − low)·zones / (high − low + 1)⌋), zone 0 too
+                if (t == 0x85 && switchLow >= 0)
+                {
+                    const int keys = switchHigh - switchLow + 1, zones = std::max<int> (1, dims[i].zones);
+                    int lo = -1, hi = -1;
+                    for (int k = 0; k < keys; ++k)
+                        if (k * zones / keys == zone[i])
+                        {
+                            lo = lo < 0 ? switchLow + k : lo;
+                            hi = switchLow + k;
+                        }
+                    if (lo < 0)
+                    {
+                        plays = false;
+                        ++unreachableSwitch;
+                    }
+                    swLow = lo, swHigh = hi;
+                    continue;
+                }
                 if (t == 0x82 || zone[i] == 0)
                     continue;
                 if (t == 0x81)
                     layer = zone[i];
+                else if (t == 0x84 && zone[i] == 1)
+                    release = true;
                 else if (t != 0x86 && t != 0x87 && t != 0x89)
                 {
                     plays = false;
@@ -653,6 +884,22 @@ std::optional<Program> readInstrument (const std::string& path, const Access& ac
                         z.sustain = std::clamp (d.sustain / 1000.0, 0.0, 1.0);
                         z.release = d.release;
                         z.exclusiveGroup = std::clamp (keyGroup, 0, 255);
+                        if (release)
+                        {
+                            // a release sample: started by the note off, it plays its sample out (no loop: nothing would
+                            // end it)
+                            z.trigger = 1;
+                            z.releaseDecay = releaseDecayRate (d.releaseTriggerDecay);
+                            z.loopMode = 0;
+                            z.loopStart = z.loopEnd = 0;
+                            z.exclusiveGroup = 0;
+                        }
+                        if (swLow >= 0)
+                        {
+                            z.switchLow = swLow;
+                            z.switchHigh = swHigh;
+                            z.switchDefault = switchLow;
+                        }
                         if (alternation != 0)
                         {
                             auto& gi = groupOf[layer];
@@ -686,10 +933,12 @@ std::optional<Program> readInstrument (const std::string& path, const Access& ac
     }
 
     auto& s = report.skipped;
+    if (unreachableSwitch > 0)
+        s.push_back (std::to_string (unreachableSwitch) + " keyswitch zone(s) that no switch key reaches (the instrument's switch range is shorter)");
     for (const auto& [name, count] : skippedDims)
         s.push_back (std::to_string (count) + " " + name + " dimension zone(s): only the zone a plain note plays was imported");
     if (reader.compressed > 0)
-        s.push_back (std::to_string (reader.compressed) + " compressed sample(s) (GigaStudio's lossless compression is not read)");
+        s.push_back (std::to_string (reader.compressed) + " compressed sample(s) whose data could not be decoded (a damaged stream or an unknown mode)");
     if (reader.tooLarge > 0)
         s.push_back (std::to_string (reader.tooLarge) + " sample(s) larger than 512 MB");
     if (reader.unreadable > 0)
