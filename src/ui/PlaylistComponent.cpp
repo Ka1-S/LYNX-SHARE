@@ -12707,12 +12707,14 @@ juce::PopupMenu PlaylistComponent::rulerMenu (int x, int y)
             editTempoMarker (sg.hasLoop() ? sg.loopStart : snap ((double) songPositionTick(), true), -1);
         });
         timeMarkers.addItem (tr ("Place loop") + "\tShift+T", [this] { runAction ("playlist.markerLoop"); });
-        // issue #281 (round 190qr): FL's Time markers › Delete, between Place loop and Change to marker loop
-        timeMarkers.addItem (tr ("Delete"), ! song.markers().empty(), false, [this] {
+        // issue #281 (round 190qr): FL's Time markers › Delete, between Place loop and Change to marker loop (queue item 82,
+        // round 190te: FL 2026's Playlist keeps both enabled with no marker and no time selection, live check 190te
+        // raw/fl-04c.png; without one they change nothing)
+        timeMarkers.addItem (tr ("Delete"), true, false, [this] {
             engine.editSong ([] (Song& s) { markers::deleteInSelection (s); });
             repaint();
         });
-        timeMarkers.addItem (tr ("Change to marker loop"), song.hasLoop(), false, [this] {
+        timeMarkers.addItem (tr ("Change to marker loop"), true, false, [this] {
             engine.editSong ([] (Song& s) { markers::changeToMarkerLoop (s); });
         });
         menu.addSubMenu (tr ("Time markers"), timeMarkers);
