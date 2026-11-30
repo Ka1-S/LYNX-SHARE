@@ -39,6 +39,32 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   pitch with Ctrl.
 - **Always collect and save** (Settings › LYNX extras) now makes a project folder on a new project's first save, named
   after the project, with the samples in its Samples / Imported folder (#251).
+- **Settings › General › "Mouse wheel on knobs and faders"** (#302): Always (FL Studio's way, the default), Only with Ctrl
+  or Never. With the last two, the wheel over the Channel Rack and the Mixer scrolls them instead of turning a knob.
+- Manage shortcuts › **Find by keys** (#298): press a key combination and the list shows every action it runs, in every
+  place, or says it does nothing yet.
+- The **?** command palette: a right-click on a shortcut action › **Change shortcut...** opens Manage shortcuts on it,
+  waiting for the new keys (#351).
+- The **FX** switch in a linked Playlist track's effects list, as in the Mixer (#320).
+- Two LYNX extras, off by default (FL Studio gives those gestures another meaning or none): **Alt+click on an effect slot
+  deletes it**, with FL's confirmation (#320), and **the Select tool resizes clips and notes from their edges** (#273).
+- Linux AppImage: after an update, the next start says "LYNX SHARE was updated to X" with What's new and **Delete the old
+  copy...**, which asks first and names the file.
+- **Toolbar presets of your own** (#297): Presets › Save preset as..., Delete preset and Manage presets..., with FL Studio's
+  names beside the factory presets. A preset keeps the whole toolbar: which panels show, their order, One row, Grouped,
+  Separators, the icon size and the widths set by hand.
+- **Pin any command to the toolbar** (#352): right-click a row of the command palette (?) › Pin to toolbar. Pinned actions
+  get a row under the toolbar, shown only while something is pinned, or the Pinned actions panel; a button lights while
+  its option is on. Pins survive a change of language.
+- **Customize › Track header** (#300, also from a linked track header's right-click): show or hide Mute, Solo, arm / input,
+  Volume, Pan and I/O, and pick a fader or a knob for the volume. On a widened header the fader stops at 150 px and an I/O
+  column shows the track's input, output and sends.
+- **Working time panel** (#306, hidden by default): how long the project has been worked on and the time since the last
+  save, with Reset working time and Project info in its menu.
+- A middle click on the typing keyboard button opens the selected channel's instrument, or the Channel rack (#307; a LYNX
+  extra, on by default: FL Studio does nothing on that click).
+- In the toolbar's edit mode, the hint, transport, snap / pattern and output panels can be resized by their edge, as in FL
+  Studio (a double click goes back to Auto). The Customize dialog has tabs.
 
 **Changed**
 - New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
@@ -51,6 +77,12 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - A project opened from a launcher that passes desktop field codes (`%F`, `%U`, as Gear Lever does) no longer shows
   "Could not open: file not found"; every "Could not open" box now shows the full path of the file (#346).
 - The Playlist's Paint tool spaces its copies by the clip's length rounded up to the snap, as in FL Studio (#348).
+- **Cutting an audio clip works as in FL Studio** (#349): the left piece keeps the fade-in and the right piece the
+  fade-out, the cut has no fade, and the two pieces play on without a click or a dip, as the uncut clip did. Moving a
+  piece away ends the join. Projects from FL Studio with sliced audio clips play their joins as FL Studio does.
+- About's version line can be selected and copied (#318).
+- Settings › Files › FL Studio folder no longer repeats the path the box already shows; a folder found automatically
+  is shown in the box.
 
 **Fixed**
 - Linux: dragging files from a Qt file manager onto the Playlist now shows the clip outline while dragging. LYNX asked for
@@ -69,6 +101,7 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   off there), and Gross Beat and Fruity Love Philter follow FL's rounding there too.
 - Linux: during a drag from a Wayland file manager (through Xwayland, as on COSMIC), the drop outline follows the pointer
   again instead of getting stuck (#347).
+- Manage shortcuts: the "Assign anyway" and "Cancel" buttons of a shortcut clash were only a few pixels tall (#350).
 
 ## 0.1.32 alpha
 
