@@ -14,7 +14,7 @@
  * Editor (Windows): a plain 240x120 child window. Environment (inherited by a bridge process):
  *   LYNX_TEST_VST2_CRASH=process  an access violation in the 20th processReplacing call (crash isolation tests)
  *   LYNX_TEST_VST2_LATENCY=<n>    reports n samples of latency (initialDelay)
- *   LYNX_TEST_VST2_TIMELOG=<file> the song position audioMasterGetTime gives in the first 64 processReplacing calls, one
+ *   LYNX_TEST_VST2_TIMELOG=<file> the song position audioMasterGetTime gives in the first 64 playing processReplacing calls, one
  *                                 line each: "S <ppqPos> <playing>" ("S none <playing>" without ppqPos) (round 190te)
  */
 #ifdef _WIN32
@@ -216,7 +216,9 @@ static void processReplacing (Effect* e, float** in, float** out, int32_t n)
     const TimeInfo* t = (const TimeInfo*) s->host (e, 7, 0, 0, 0, 0.0f);
     if (t != 0 && (t->flags & (1 << 10)))
         s->tempo = (float) (t->tempo / 1000.0);
-    if (s->timed < 64) /* round 190te (issue #356): the position, kPpqPosValid = 1 << 9, kVstTransportPlaying = 1 << 1 */
+    /* round 190te (issue #356): the position of the first 64 playing calls (a host's warm-up runs stopped),
+       kPpqPosValid = 1 << 9, kVstTransportPlaying = 1 << 1 */
+    if (s->timed < 64 && t != 0 && (t->flags & (1 << 1)))
     {
 #ifdef _WIN32
         /* (the process's environment as it is now: the C runtime's copy is the one of when the DLL was loaded) */
