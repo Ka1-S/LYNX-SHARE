@@ -8,6 +8,7 @@
 #include "engine/AudioEngine.h"
 #include "ui/MixerComponent.h"
 #include "ui/ValueControl.h"
+#include "core/LayoutStyle.h" // (round 190td)
 
 namespace lynx::mixerbasics
 {
@@ -77,7 +78,10 @@ inline juce::String run()
     const auto notchY = (float) ui::wheelNotchSize();
     const juce::MouseWheelDetails notch { 0.0f, notchY, false, false, false };
     strips.mouseWheelMove (at (strips, cap, cap, {}), notch);
-    check (near (volume (3), unityFader + 0.02f, 1.0e-3f), "the wheel over a fader isn't one step");
+    // (round 190td, item 77: FL 2026's fader moves 1 % of its 0-125 % a notch, captures 190tb D2 / 190td F3; the
+    // Clip-launch and Simple layouts keep LYNX's 2 % of the range)
+    const auto faderStep = layoutstyle::current() == layoutstyle::Style::pattern ? 1.0f / 125.0f : 0.02f;
+    check (near (volume (3), unityFader + faderStep, 1.0e-3f), "the wheel over a fader isn't one step");
     const juce::MouseWheelDetails down { 0.0f, -notchY, false, false, false };
     view.setViewPosition (0, 0);
     const auto others = volume (3);

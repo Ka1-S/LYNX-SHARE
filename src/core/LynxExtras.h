@@ -154,7 +154,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:escClosesWindows" },
     // round 190td (owner decision D1): FL 2026 closes the Playlist / Piano roll on Esc and keeps the selection
     { "general.escClearsSelection", TR_NOOP ("Windows"), TR_NOOP ("Esc clears the selection first"),
-      TR_NOOP ("On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays."),
+      TR_NOOP ("On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays. Its only switch is here."),
       "ui-options.txt:escClearsSelection" },
     // round 190nq (issue #227): FL keeps the song position when the Select tool clicks the ruler; this makes every tool scrub
     { "playlist.rulerSeeksAnyTool", TR_NOOP ("Playlist"), TR_NOOP ("A click on the ruler moves the song position with every tool"),
