@@ -115,6 +115,9 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - Manage shortcuts: the "Assign anyway" and "Cancel" buttons of a shortcut clash were only a few pixels tall (#350).
 - Fruity Slicer: a slide note bends the slice by the interval it slides, as in FL Studio. It went by the distance from C5,
   so E5 to G5 slid 7 semitones instead of 3 (#353).
+- FL Studio's older Sytrus and Ogun presets load (#288): 378 of the 412 Sytrus presets saved by Sytrus' versions 5-16 and 64 of
+  Ogun's 76 older ones now open and sound as in FL Studio (Sytrus reads 950 of its 984 factory presets, was 572; Ogun 217 of
+  229, was 153). The rest still say "This preset could not be read" until their engines match FL Studio on them.
 
 ## 0.1.32 alpha
 
