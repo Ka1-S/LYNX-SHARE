@@ -30,6 +30,12 @@ public:
     juce::PopupMenu getMenuForIndex (int index, const juce::String& name) override;
     void menuItemSelected (int itemId, int topLevelIndex) override { source.menuItemSelected (itemId, topLevelIndex); }
 
+    // Whether macOS can take `key` as a menu item's key equivalent: JUCE passes the key's character (or its key code) to
+    // NSMenuItem setKeyEquivalent, which throws (and ends the app) when that string is nil. On a Mac, KeyPress::insertKey is
+    // -1 (no Insert key), which made one: the first macOS CI run of this model died at "Invalid parameter not satisfying:
+    // aKeyEquivalent != nil". Keys without a usable code point stay without an equivalent (the item still works).
+    static bool usableKey (const juce::KeyPress& key) noexcept;
+
     // The menu as the system menu bar gets it (see above; for the checks too)
     juce::PopupMenu convert (const juce::PopupMenu& menu);
     juce::ApplicationCommandManager& commands() noexcept { return keys; }

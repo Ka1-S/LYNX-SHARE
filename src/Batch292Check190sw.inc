@@ -243,6 +243,30 @@
             walk (file);
             check ("322 no menu title keeps its shortcut text (macOS draws the key)", ! tabs);
             check ("322 shortcuts become key equivalents (Save: the command key + S)", saveKey && keyed >= 3, juce::String (keyed));
+            check ("322 every key equivalent is one macOS takes (a nil one ends the app: macOS CI run 46366524858)", [&] {
+                const auto all = model.getMenuBarNames();
+                bool ok = true;
+                std::function<void (const juce::PopupMenu&)> keysOf = [&] (const juce::PopupMenu& menu) {
+                    for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                    {
+                        const auto& item = it.getItem();
+                        if (item.commandManager != nullptr)
+                            for (const auto& k : item.commandManager->getKeyMappings()->getKeyPressesAssignedToCommand (item.itemID))
+                                ok = ok && MacMenuModel::usableKey (k);
+                        if (item.subMenu != nullptr)
+                            keysOf (*item.subMenu);
+                    }
+                };
+                for (int i = 0; i < all.size(); ++i)
+                    keysOf (model.getMenuForIndex (i, all[i]));
+                return ok && ! MacMenuModel::usableKey (juce::KeyPress (-1, juce::ModifierKeys::commandModifier, 0))
+                       && ! MacMenuModel::usableKey (juce::KeyPress (juce::KeyPress::deleteKey)) && MacMenuModel::usableKey (juce::KeyPress ('s', juce::ModifierKeys::commandModifier, 's'))
+                       && MacMenuModel::usableKey (juce::KeyPress (juce::KeyPress::spaceKey, 0, ' '))
+#if JUCE_MAC
+                       && MacMenuModel::usableKey (juce::KeyPress (juce::KeyPress::F5Key)) // (NSF5FunctionKey; Linux's F-key codes are past Unicode)
+#endif
+                    ;
+            }());
             const auto key = ui.keyForShortcutText (juce::String::fromUTF8 (keys::displayString (keys::Chord { 'S', keys::ctrl }).c_str()));
             check ("322 a shortcut text reads back as its key", key.has_value() && key->getModifiers().isCommandDown() && key->getKeyCode() == 's');
 

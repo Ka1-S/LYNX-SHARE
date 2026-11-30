@@ -35,6 +35,14 @@ int MacMenuModel::commandFor (const juce::KeyPress& key)
     return id;
 }
 
+bool MacMenuModel::usableKey (const juce::KeyPress& key) noexcept
+{
+    if (! key.isValid() || key.getKeyCode() <= 0 || key.getKeyCode() == juce::KeyPress::backspaceKey || key.getKeyCode() == juce::KeyPress::deleteKey)
+        return false;
+    const auto c = key.getTextCharacter() != 0 ? key.getTextCharacter() : (juce::juce_wchar) key.getKeyCode();
+    return c > 0 && c < 0x110000 && ! (c >= 0xd800 && c <= 0xdfff);
+}
+
 juce::PopupMenu MacMenuModel::convert (const juce::PopupMenu& menu)
 {
     juce::PopupMenu out;
@@ -48,7 +56,7 @@ juce::PopupMenu MacMenuModel::convert (const juce::PopupMenu& menu)
             const auto parts = macmenu::split (item.text.toStdString());
             item.text = juce::String::fromUTF8 (parts.title.c_str());
             if (! parts.shortcut.empty() && item.subMenu == nullptr && item.action != nullptr && keyFor)
-                if (const auto key = keyFor (juce::String::fromUTF8 (parts.shortcut.c_str())); key.has_value() && key->isValid())
+                if (const auto key = keyFor (juce::String::fromUTF8 (parts.shortcut.c_str())); key.has_value() && usableKey (*key))
                 {
                     item.commandManager = &keys;
                     item.itemID = commandFor (*key);
