@@ -5,8 +5,8 @@
     //   helper, built into Shrub) ends once the helper died of SIGTERM (it spun for ever: 100 % CPU in kill + wait4);
     // - a child (fork + exec) gets no blocked or ignored signal of the watched ones (SIGPIPE: LYNX catches it now, it
     //   ignored it) and no descriptor LYNX opened (only the ones LYNX was started with);
-    // - a forked copy (no exec) starts with the default action for SIGSEGV / SIGABRT / SIGTERM / SIGHUP / SIGPIPE, and
-    //   SIGTERM ends it (it ran LYNX's handler, which wrote into LYNX's pipe: LYNX ended, the copy lived on).
+    // - a forked copy (no exec) starts with the default action for SIGSEGV / SIGABRT / SIGTERM / SIGHUP / SIGPIPE and
+    //   without a SIGPIPE its thread blocked (libjack leaves it blocked on the message thread), and SIGTERM ends it (it ran LYNX's handler, which wrote into LYNX's pipe: LYNX ended, the copy lived on).
     juce::String children190thCheck (juce::String& log)
     {
         juce::String result = "OK";
@@ -88,13 +88,24 @@
         // a child's signals and descriptors (SIGPIPE as LYNX's windows inbox and the video export set it)
         lynx::crashguard::quietBrokenPipes();
         {
-            int fds[2] = { -1, -1 };
+            // two programs started straight from here (fork + exec, no shell: dash clears the signal mask it inherits):
+            // grep reads its own status, ls lists its own descriptors (its directory one aside)
             std::string out;
-            int status = 0;
-            pid_t pid = -1;
-            if (::pipe2 (fds, O_CLOEXEC) == 0)
-            {
-                pid = spawn ("grep -E '^Sig(Blk|Ign):' /proc/$$/status; ls -l /proc/$$/fd", fds[1]);
+            bool finished = true;
+            const auto run = [&] (const char* const* argv) {
+                int fds[2] = { -1, -1 };
+                if (::pipe2 (fds, O_CLOEXEC) != 0)
+                {
+                    finished = false;
+                    return;
+                }
+                const auto pid = ::fork();
+                if (pid == 0)
+                {
+                    ::dup2 (fds[1], 1);
+                    ::execv (argv[0], const_cast<char* const*> (argv));
+                    ::_exit (127);
+                }
                 ::close (fds[1]);
                 char buffer[1024];
                 for (;;)
@@ -106,11 +117,17 @@
                         break;
                 }
                 ::close (fds[0]);
-            }
-            const auto finished = pid > 0 && waitFor (pid, status, 3000.0);
-            if (pid > 0 && ! finished)
-                reapHard (pid);
-            check ("the probe child ran", finished && WIFEXITED (status), juce::String (out).substring (0, 200));
+                int status = 0;
+                const auto done = pid > 0 && waitFor (pid, status, 3000.0);
+                if (pid > 0 && ! done)
+                    reapHard (pid);
+                finished = finished && done && WIFEXITED (status) && WEXITSTATUS (status) == 0;
+            };
+            const char* const grep[] = { "/bin/grep", "-E", "^Sig(Blk|Ign):", "/proc/self/status", nullptr };
+            const char* const ls[] = { "/bin/ls", "-l", "/proc/self/fd", nullptr };
+            run (grep);
+            run (ls);
+            check ("the probe children ran", finished, juce::String (out).substring (0, 200));
             const auto field = [&out] (const char* name) {
                 const auto at = out.find (name);
                 return at == std::string::npos ? ~0ULL : std::strtoull (out.c_str() + at + std::strlen (name), nullptr, 16);
@@ -133,7 +150,8 @@
                 if (const auto arrow = line.indexOf (" -> "); arrow > 0)
                 {
                     const auto fd = line.substring (0, arrow).fromLastOccurrenceOf (" ", false, false).getIntValue();
-                    if (fd > 2 && ! lynx::childhygiene::startedWith (fd))
+                    const auto target = line.substring (arrow + 4).trim();
+                    if (fd > 2 && ! lynx::childhygiene::startedWith (fd) && ! (target.startsWith ("/proc/") && target.endsWith ("/fd")))
                         leaked.add (juce::String (fd) + " " + line.substring (arrow + 4));
                 }
             check ("a child gets no descriptor LYNX opened", leaked.isEmpty(), leaked.joinIntoString ("; "));
@@ -141,7 +159,12 @@
 
         if (! sanitizerOwnsSignals())
         {
-            // a forked copy's dispositions (pthread_atfork's child handler): bit k set = signal k of the list kept a handler
+            // a forked copy's dispositions and mask (pthread_atfork's child handler): bit k set = signal k of the list kept a
+            // handler; bit 6 = SIGPIPE still blocked (blocked here first, as libjack leaves the thread that opens a client)
+            sigset_t pipeOnly, before;
+            sigemptyset (&pipeOnly);
+            sigaddset (&pipeOnly, SIGPIPE);
+            pthread_sigmask (SIG_BLOCK, &pipeOnly, &before);
             const auto pid = ::fork();
             if (pid == 0)
             {
@@ -153,14 +176,18 @@
                         bits |= 1 << k;
                     ++k;
                 }
+                sigset_t now;
+                if (sigprocmask (SIG_SETMASK, nullptr, &now) != 0 || sigismember (&now, SIGPIPE))
+                    bits |= 1 << 6;
                 ::_exit (bits);
             }
+            pthread_sigmask (SIG_SETMASK, &before, nullptr);
             int status = 0;
             const auto finished = pid > 0 && waitFor (pid, status, 3000.0);
             if (pid > 0 && ! finished)
                 reapHard (pid);
             check ("a forked copy starts with the default actions", finished && WIFEXITED (status) && WEXITSTATUS (status) == 0,
-                   "kept (SEGV BUS ABRT TERM HUP PIPE bits): " + juce::String (finished && WIFEXITED (status) ? WEXITSTATUS (status) : -1));
+                   "kept (SEGV BUS ABRT TERM HUP PIPE, PIPE blocked bits): " + juce::String (finished && WIFEXITED (status) ? WEXITSTATUS (status) : -1));
 
             // SIGTERM ends a forked copy, and only the copy (LYNX goes on: this check returns)
             const auto copy = ::fork();

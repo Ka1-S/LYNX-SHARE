@@ -12,6 +12,10 @@
 #if JUCE_WINDOWS
  #include <windows.h>
 #endif
+#if JUCE_LINUX || JUCE_BSD
+ #include <pthread.h>
+ #include <signal.h>
+#endif
 
 namespace lynx::deviceguard
 {
@@ -328,7 +332,61 @@ public:
         return nullptr;
     }
 };
+#if JUCE_LINUX || JUCE_BSD
+// keepSignalMask's type: everything goes to the inner type, the thread's signal mask is put back after the calls that
+// may open a JACK client
+class MaskKeepingType final : public juce::AudioIODeviceType,
+                              private juce::AudioIODeviceType::Listener
+{
+public:
+    explicit MaskKeepingType (std::unique_ptr<juce::AudioIODeviceType> t)
+        : juce::AudioIODeviceType (t->getTypeName()), type (std::move (t))
+    {
+        type->addListener (this);
+    }
+    ~MaskKeepingType() override { type->removeListener (this); }
+
+    void scanForDevices() override
+    {
+        const Keep keep {};
+        type->scanForDevices();
+    }
+    juce::StringArray getDeviceNames (bool wantInputNames) const override { return type->getDeviceNames (wantInputNames); }
+    int getDefaultDeviceIndex (bool forInput) const override { return type->getDefaultDeviceIndex (forInput); }
+    int getIndexOfDevice (juce::AudioIODevice* d, bool asInput) const override { return type->getIndexOfDevice (d, asInput); }
+    bool hasSeparateInputsAndOutputs() const override { return type->hasSeparateInputsAndOutputs(); }
+    juce::AudioIODevice* createDevice (const juce::String& outputName, const juce::String& inputName) override
+    {
+        const Keep keep {};
+        return type->createDevice (outputName, inputName);
+    }
+
+private:
+    struct Keep
+    {
+        sigset_t mask;
+        bool saved = pthread_sigmask (SIG_SETMASK, nullptr, &mask) == 0;
+        ~Keep()
+        {
+            if (saved)
+                pthread_sigmask (SIG_SETMASK, &mask, nullptr);
+        }
+    };
+    void audioDeviceListChanged() override { callDeviceChangeListeners(); }
+
+    std::unique_ptr<juce::AudioIODeviceType> type;
+};
+#endif
 } // namespace
+
+std::unique_ptr<juce::AudioIODeviceType> keepSignalMask (std::unique_ptr<juce::AudioIODeviceType> inner)
+{
+#if JUCE_LINUX || JUCE_BSD
+    if (inner != nullptr)
+        return std::make_unique<MaskKeepingType> (std::move (inner));
+#endif
+    return inner;
+}
 
 std::unique_ptr<juce::AudioIODeviceType> wrap (std::unique_ptr<juce::AudioIODeviceType> inner)
 {
