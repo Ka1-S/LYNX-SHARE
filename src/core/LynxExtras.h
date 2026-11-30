@@ -204,6 +204,10 @@ inline constexpr Item items[] = {
     { "editing.muteKeyToggles", TR_NOOP ("Editing"), TR_NOOP ("Alt+M toggles: pressed again, it unmutes (LYNX)"),
       TR_NOOP ("In FL Studio Alt+M only mutes the selected clips or notes and Shift+Alt+M unmutes them. On: Alt+M on clips or notes that are all muted already unmutes them, in the Playlist and the Piano roll; Shift+Alt+M still unmutes. Also in the Playlist's Edit menu."),
       "ui-options.txt:muteKeyToggles" },
+    // round 190tb (capture 190tb A9x / B3x): FL's plain arrows scroll the editors; LYNX had them move the selection too
+    { "editing.plainArrowsMove", TR_NOOP ("Editing"), TR_NOOP ("Arrow keys move the selection without Shift (LYNX)"),
+      TR_NOOP ("In FL Studio the arrow keys alone scroll the Piano roll and the Playlist, and Shift+arrows move the selected notes or clips (Ctrl+Up / Down: an octave). On: the arrows alone move the selection too, in the Pattern layout as in the Clip-launch and Simple layouts. Its only switch is here."),
+      "ui-options.txt:plainArrowsMove" },
     // round 190oq (issue #252): a start page with the recent projects and templates (Bitwig's Dashboard, Studio One's Start page)
     { "general.startPage", TR_NOOP ("Windows"), TR_NOOP ("Show the start page when LYNX starts (recent projects and templates)"),
       TR_NOOP ("At start-up a page lists the recent projects (with a search box) and the templates over the start-up project, which stays open behind it (Esc keeps it). Not on the first start, which shows the welcome card, nor when a project is opened from a file. Also in File › Start page..."),

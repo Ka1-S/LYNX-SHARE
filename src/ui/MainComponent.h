@@ -872,6 +872,11 @@ private:
         explicit TempoDisplay (AudioEngine& e) : engine (e) {}
         // round 190iv: BandLab's tempo segment ("120 bpm") in Simple, Live's 17 px box ("167.00") in Clip-launch
         toolbarlayout::Look look = toolbarlayout::Look::fl;
+        // round 190tb (capture C4): FL's tempo shows the up-down pointer (drag up / down changes it)
+        juce::MouseCursor getMouseCursor() override
+        {
+            return look == toolbarlayout::Look::fl ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor;
+        }
         void paint (juce::Graphics& g) override;
         void mouseDown (const juce::MouseEvent& e) override;
         void mouseDrag (const juce::MouseEvent& e) override;

@@ -2031,6 +2031,8 @@ public:
     void mouseMove (const juce::MouseEvent& e) override
     {
         setHovered (rowAt (e.y));
+        // round 190tb (capture C3): FL's Browser shows the pointing hand over its entries (folders, files, plugins)
+        setMouseCursor (hovered >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
         // round 190iz: the hover star lights under the mouse (only its box repaints)
         if (const auto over = starBox (hovered).contains (e.getPosition()); over != overStar)
         {
@@ -3432,7 +3434,11 @@ class BrowserComponent::TabBar final : public juce::Component,
                                        public juce::TooltipClient
 {
 public:
-    explicit TabBar (BrowserComponent& b) : browser (b) { setRepaintsOnMouseActivity (true); }
+    explicit TabBar (BrowserComponent& b) : browser (b)
+    {
+        setRepaintsOnMouseActivity (true);
+        setMouseCursor (juce::MouseCursor::PointingHandCursor); // round 190tb (capture C3): FL's Browser buttons show the hand
+    }
 
     static constexpr int preferredHeight = 32;
 

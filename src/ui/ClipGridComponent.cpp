@@ -663,7 +663,8 @@ public:
             }
             return;
         }
-        if (dragTrack < 0 || e.getDistanceFromDragStart() < 5)
+        // round 190tb (capture 190tb L3, Live 12.4): a clip's drag starts at 4 px (1-3 px leave it selected)
+        if (dragTrack < 0 || e.getDistanceFromDragStart() < 4)
             return;
         auto* container = juce::DragAndDropContainer::findParentDragContainerFor (this);
         if (container == nullptr || container->isDragAndDropActive())
