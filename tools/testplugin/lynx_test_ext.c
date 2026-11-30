@@ -15,6 +15,9 @@
  *   preset-discovery + preset-load: three presets inside the plugin ("Low" 0.25, "Mid" 0.5, "High" 0.75)
  * and the parameter events it received ("P <time> <value> n=<frames>", the first 400), and (round 190sj) the transport's
  * tempo each time it changes ("T <tempo> <playing>", "T none <playing>" when the host gives no transport).
+ * Round 190te (issue #356): the song position the transport says in its first 64 playing process calls ("S <beats> <playing>",
+ * beats = quarter notes; "S none <playing>" without a position), and LYNX_TEST_EXT_LATENCY=<n> reports n samples of
+ * latency (its output is a constant, so nothing to delay): LYNX --latency356test.
  */
 #include <clap/clap.h>
 #include <stdatomic.h>
@@ -74,6 +77,7 @@ typedef struct
     double lastTempo; /* round 190sj: the last tempo logged */
     int lastPlaying;
     int calls, logged;
+    int positionsLogged; /* round 190te */
     atomic_int tasks;
     atomic_ullong threadIds[8];
 } Ext;
@@ -217,8 +221,18 @@ static bool context_load (const clap_plugin_t* p, const clap_istream_t* s, uint3
 }
 static const clap_plugin_state_context_t state_context = { context_save, context_load };
 
-/* latency 0, tail, render, voice info */
-static uint32_t latency_get (const clap_plugin_t* p) { (void) p; return 0; }
+/* latency (0, or LYNX_TEST_EXT_LATENCY: round 190te), tail, render, voice info */
+static uint32_t latency_get (const clap_plugin_t* p)
+{
+    (void) p;
+#if defined(_WIN32)
+    char text[32] = { 0 };
+    return GetEnvironmentVariableA ("LYNX_TEST_EXT_LATENCY", text, sizeof (text)) > 0 ? (uint32_t) atoi (text) : 0u;
+#else
+    const char* text = getenv ("LYNX_TEST_EXT_LATENCY");
+    return text != NULL ? (uint32_t) atoi (text) : 0u;
+#endif
+}
 static const clap_plugin_latency_t latency = { latency_get };
 static uint32_t tail_get (const clap_plugin_t* p) { (void) p; return 4800; }
 static const clap_plugin_tail_t tail = { tail_get };
@@ -330,6 +344,18 @@ static clap_process_status p_process (const clap_plugin_t* p, const clap_process
             e->lastTempo = tempo;
             e->lastPlaying = playing;
         }
+    }
+    /* round 190te (issue #356): the song position of the first 64 calls while playing (a host's warm-up runs stopped) */
+    if (e->positionsLogged < 64 && proc->transport != NULL && (proc->transport->flags & CLAP_TRANSPORT_IS_PLAYING))
+    {
+        char line[64];
+        const int playing = 1;
+        ++e->positionsLogged;
+        if (proc->transport->flags & CLAP_TRANSPORT_HAS_BEATS_TIMELINE)
+            snprintf (line, sizeof (line), "S %.9f %d\n", (double) proc->transport->song_pos_beats / (double) CLAP_BEATTIME_FACTOR, playing);
+        else
+            snprintf (line, sizeof (line), "S none %d\n", playing);
+        say (line);
     }
     if (e->calls == 4)
     {

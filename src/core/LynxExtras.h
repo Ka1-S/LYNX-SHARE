@@ -362,6 +362,14 @@ inline constexpr Item items[] = {
     { "playlist.stretchGripOther", TR_NOOP ("Playlist"), TR_NOOP ("Stretch grip under audio clip titles (Clip-launch and Simple layouts, LYNX)"),
       TR_NOOP ("The same stretch grip in the Clip-launch and Simple layouts, where no FL gesture uses that band. Its only switch is here."),
       "ui-options.txt:stretchGripOther" },
+    // issue #356 (round 190te, core/LatencyTransport.h): FL tells every slot the mixer's position; REAPER and Bitwig the
+    // position of the slot's own audio. An FL project can sound different with it on: off in the Pattern layout
+    { "plugins.latencyTransport", TR_NOOP ("Plugins"), TR_NOOP ("Tempo-synced effects follow the latency before them (Pattern layout, LYNX)"),
+      TR_NOOP ("An effect placed after effects that add latency (a linear-phase EQ, a look-ahead limiter) gets its audio that much later, but FL Studio tells it the song position of the insert's input, so an LFO or volume shaper (ShaperBox, LFOTool, Gross Beat) runs early. With this on, each effect is told the position of the audio it gets, as in REAPER and Bitwig. An FL project with such a chain then sounds different from FL Studio, so this is off in the Pattern layout. Its only switch is here."),
+      "ui-options.txt:latencyTransport" },
+    { "plugins.latencyTransportOther", TR_NOOP ("Plugins"), TR_NOOP ("Tempo-synced effects follow the latency before them (Clip-launch and Simple layouts, LYNX)"),
+      TR_NOOP ("The same in the Clip-launch and Simple layouts: each effect is told the song position of the audio it gets, so tempo-synced effects stay on the beat wherever they sit in a chain. Its only switch is here."),
+      "ui-options.txt:latencyTransportOther" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },

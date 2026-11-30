@@ -82,6 +82,9 @@ inline constexpr std::string_view onSince0133[] = {
     // round 190sv (issue #304): only a marker named "!..." or "=START" / "=END" does anything; FL's actions are unchanged
     "markers.commands",
     "markers.range",
+    // round 190te (issue #356): the Clip-launch and Simple layouts only (the Pattern layout's switch stays off: an FL
+    // project with a synced effect after a latent one would sound different from FL)
+    "plugins.latencyTransportOther",
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

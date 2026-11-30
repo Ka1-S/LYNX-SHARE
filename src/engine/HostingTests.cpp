@@ -15,8 +15,12 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "core/Denormals.h"
+#include "core/Effects.h"
 #include "core/FlCurve.h"
+#include "core/FacetEq.h"
 #include "core/Instruments.h"
+#include "core/LatencyTransport.h"
+#include "core/RackRenderer.h"
 #include "core/Song.h"
 #include "engine/AudioEngine.h"
 #include "engine/ClapFormat.h"
@@ -1463,6 +1467,400 @@ int runTempoSyncTest (const juce::StringArray& pluginPaths, const juce::String& 
         }
     setEnv ("LYNX_TEST_EXT_LOG", {});
     setEnv ("LYNX_TEST_SYNTH_LOG", {});
+    report << (failures == 0 ? "result=OK" : "result=FAILED (" + juce::String (failures) + ")") << "\n";
+    juce::File (reportPath).replaceWithText (report);
+    return failures == 0 ? 0 : 1;
+}
+// ---------------------------------------------------------------------------------------------------------------------
+// Round 190te (issue #356): see engine/HostingTests.h.
+namespace
+{
+// A stand-in plugin in LYNX's process: the song position LYNX's play head says at each block while playing (quarters);
+// with `latency` it reports that much and delays its input by it.
+class PositionProbe final : public juce::AudioPluginInstance
+{
+public:
+    explicit PositionProbe (int latencySamples)
+        : AudioPluginInstance (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
+                                                .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+          latency (latencySamples)
+    {
+        setLatencySamples (latency);
+        line.assign ((std::size_t) juce::jmax (1, latency) * 2, 0.0f);
+        seen.reserve (4096);
+    }
+    std::vector<double> seen;
+    const juce::String getName() const override { return "LYNX position probe"; }
+    void fillInPluginDescription (juce::PluginDescription& d) const override { d.name = getName(); d.pluginFormatName = "Internal"; }
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout&) const override { return true; }
+    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
+    {
+        if (auto* head = getPlayHead())
+            if (const auto p = head->getPosition(); p.hasValue() && p->getIsPlaying() && seen.size() < 4096)
+                seen.push_back (p->getPpqPosition().orFallback (-1.0e9));
+        if (latency <= 0)
+            return;
+        for (int i = 0; i < buffer.getNumSamples(); ++i, at = (at + 1) % latency)
+            for (int c = 0; c < 2 && c < buffer.getNumChannels(); ++c)
+                std::swap (line[(std::size_t) (at * 2 + c)], *buffer.getWritePointer (c, i));
+    }
+    double getTailLengthSeconds() const override { return 0.0; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+
+private:
+    int latency, at = 0;
+    std::vector<float> line;
+};
+
+constexpr double latencyTestRate = 48000.0, latencyTestBpm = 120.0;
+constexpr double samplesPerQuarter = latencyTestRate * 60.0 / latencyTestBpm; // 24000
+
+// The two switches and the layout, put back
+struct LatencyExtraScope
+{
+    bool pattern = latencytransport::patternOn.load(), other = latencytransport::otherOn.load();
+    layoutstyle::Style style = layoutstyle::current();
+    explicit LatencyExtraScope (bool on)
+    {
+        layoutstyle::setCurrent (layoutstyle::Style::pattern);
+        latencytransport::patternOn = on;
+    }
+    ~LatencyExtraScope()
+    {
+        latencytransport::patternOn = pattern;
+        latencytransport::otherOn = other;
+        layoutstyle::setCurrent (style);
+    }
+};
+
+// Pattern mode, a 4-bar pattern (no wrap in the renders), 120 BPM; `slots` on the Master
+Song latencySong (std::vector<EffectSlot> slots)
+{
+    Song s;
+    s.mixer = Song::defaultMixer (2);
+    s.bpm = latencyTestBpm;
+    Pattern pat;
+    pat.name = "Empty";
+    pat.lengthTicks = 16 * ppq;
+    s.patterns = { pat };
+    s.currentPattern = 0;
+    s.mode = PlayMode::pattern;
+    for (auto& slot : slots)
+        slot.smartDisable = false;
+    s.mixer[0].effects = std::move (slots);
+    return s;
+}
+
+EffectSlot pluginSlot (const juce::PluginDescription& type)
+{
+    EffectSlot slot;
+    slot.kind = EffectKind::plugin;
+    slot.plugin.id = type.createIdentifierString().toStdString();
+    slot.plugin.name = type.name.toStdString();
+    return slot;
+}
+
+EffectSlot facetLinear()
+{
+    auto slot = makeEffectSlot (EffectKind::facetEq);
+    slot.params[(std::size_t) facet::phaseParam] = 1.0f; // linear phase (the issue's first effect)
+    return slot;
+}
+
+// the JSFX pair, written to `dir`: a script that reports 480 samples of latency (and delays by them), one whose left
+// output is the position of its first playing block over its right output (a ratio: no fader or pan law in the way)
+struct JsfxPair
+{
+    juce::File latency, position;
+};
+JsfxPair writeJsfxPair (const juce::File& dir)
+{
+    dir.createDirectory();
+    JsfxPair p { dir.getChildFile ("lynx_latency_480.jsfx"), dir.getChildFile ("lynx_song_position.jsfx") };
+    p.latency.replaceWithText ("desc:LYNX latency 480 (round 190te test)\n"
+                               "@init\npdc_delay = 480;\npdc_bot_ch = 0;\npdc_top_ch = 2;\npos = 0;\n"
+                               "@sample\na = pos * 2;\nl = a[0];\nr = a[1];\na[0] = spl0;\na[1] = spl1;\nspl0 = l;\nspl1 = r;\n"
+                               "pos += 1;\npos >= 480 ? pos = 0;\n");
+    p.position.replaceWithText ("desc:LYNX song position (round 190te test)\n"
+                                "@init\next_noinit = 1;\nfirst = -1000;\ngot = 0;\n"
+                                "@block\nplay_state == 1 && got == 0 ? (\n  first = beat_position;\n  got = 1;\n);\n"
+                                "@sample\nspl0 = first / 100;\nspl1 = 1 / 100;\n");
+    return p;
+}
+
+// what a logger plugin said was the song position in its first playing block (quarters), from its log or its output
+struct FirstPosition
+{
+    bool found = false;
+    double quarters = 0.0;
+    juce::String how;
+};
+
+FirstPosition firstFromLog (const juce::File& log, const juce::String& format)
+{
+    FirstPosition r;
+    juce::StringArray lines;
+    lines.addLines (log.loadFileAsString());
+    for (int i = 0; i < 32; ++i) // (the VST3 synth writes <path>.<instance>)
+        if (const auto f = juce::File (log.getFullPathName() + "." + juce::String (i)); f.existsAsFile())
+            lines.addLines (f.loadFileAsString());
+    for (const auto& l : lines)
+    {
+        const auto parts = juce::StringArray::fromTokens (l, " ", "");
+        // CLAP / VST2 (round 190te): "S <beats> <playing>"; VST3 synth: "P<n> <ppq> <samples> <playing> ..."
+        if (parts.size() >= 3 && parts[0] == "S" && parts[2] == "1" && parts[1] != "none")
+            return { true, parts[1].getDoubleValue(), format + " log" };
+        if (parts.size() >= 4 && parts[0].startsWith ("P") && parts[0].substring (1).containsOnly ("0123456789") && parts[3] == "1")
+            return { true, parts[1].getDoubleValue(), format + " log" };
+    }
+    r.how = format + ": no playing position in its log";
+    return r;
+}
+
+// One render of 1 s from the song's start; the logger is the Master's slot 1. `latency` gets slot 0's latency.
+FirstPosition renderFirstPosition (const std::vector<EffectSlot>& slots, const juce::PluginDescription* logger, const juce::StringArray& files,
+                                   const juce::File& work, int& latency, juce::String& error)
+{
+    FirstPosition r;
+    AudioEngine offline (false);
+    for (const auto& f : files) // (the plugins the slots name, known to this engine's host)
+        if (f.isNotEmpty())
+            offline.getPluginHost().addPluginFile (juce::File (f));
+    offline.setSong (latencySong (slots));
+    const auto first = offline.getEffect (0, 0), second = offline.getEffect (0, 1);
+    if (first == nullptr || second == nullptr)
+    {
+        error = "a slot was not made";
+        return r;
+    }
+    latency = first->latencySamples();
+    const auto isJsfx = logger != nullptr && logger->pluginFormatName == "JSFX";
+    const auto wavFile = work.getChildFile ("position.wav");
+    wavFile.deleteFile();
+    {
+        std::unique_ptr<juce::AudioFormatWriter> writer;
+        if (isJsfx)
+        {
+            juce::WavAudioFormat wav;
+            writer.reset (wav.createWriterFor (wavFile.createOutputStream().release(), latencyTestRate, 2, 32, {}, 0));
+        }
+        offline.renderOffline (1.0, latencyTestRate, writer.get());
+    }
+    if (isJsfx)
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        if (std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (wavFile)); reader != nullptr && reader->lengthInSamples > 1000)
+        {
+            juce::AudioBuffer<float> audio (2, (int) reader->lengthInSamples);
+            reader->read (&audio, 0, (int) reader->lengthInSamples, 0, true, true);
+            const auto at = audio.getNumSamples() - 1;
+            const auto ref = audio.getSample (1, at);
+            if (std::abs (ref) > 1.0e-4f)
+                return { true, (double) audio.getSample (0, at) / (double) ref, "JSFX output" };
+        }
+        wavFile.deleteFile();
+        r.how = "JSFX: no output";
+    }
+    return r;
+}
+} // namespace
+
+juce::String latencyTransportSelfTest (juce::String& log)
+{
+    juce::String result = "OK";
+    const auto check = [&] (bool ok, const juce::String& what) {
+        log << (ok ? "ok   " : "FAIL ") << what << "\n";
+        if (! ok && result == "OK")
+            result = "ERROR " + what;
+    };
+    const auto closeTo = [] (double a, double b) { return std::abs (a - b) < 2.0e-5; };
+
+    // 1. a stand-in plugin (480 samples) then the probe, both inside PluginEffect, in a render: LYNX's play head
+    for (const auto on : { false, true })
+    {
+        const LatencyExtraScope scope (on);
+        PositionProbe* probe = nullptr;
+        Song s = latencySong ({});
+        for (const auto* id : { "latent", "probe" })
+        {
+            EffectSlot slot;
+            slot.kind = EffectKind::plugin;
+            slot.plugin.id = id;
+            slot.smartDisable = false;
+            s.mixer[0].effects.push_back (slot);
+        }
+        RackState::Factories f;
+        f.pluginEffects = [&probe] (const PluginRef& ref, double rate) -> std::shared_ptr<Effect> {
+            auto instance = std::make_unique<PositionProbe> (ref.id == "latent" ? 480 : 0);
+            if (ref.id == "probe")
+                probe = instance.get();
+            preparePlugin (*instance, rate, 256);
+            return std::make_shared<PluginEffect> (std::move (instance), 256);
+        };
+        auto state = RackState::build (s, nullptr, latencyTestRate, f);
+        RackRenderer renderer;
+        renderer.prepare (latencyTestRate, 256);
+        std::vector<float> l (256), r (256);
+        const auto tps = latencyTestBpm / 60.0 * ppq / latencyTestRate;
+        for (int b = 0; b < 8; ++b)
+            renderer.process (state.get(), true, b * 256 * tps, 256, l.data(), r.data());
+        const auto expected = on ? -480.0 / samplesPerQuarter : 0.0;
+        const auto ok = probe != nullptr && probe->seen.size() == 8 && closeTo (probe->seen[0], expected)
+                        && closeTo (probe->seen[7] - probe->seen[0], 7 * 256 / samplesPerQuarter);
+        check (ok, juce::String ("356 a plugin in LYNX's process after a 480-sample one is told ") + (on ? "its audio's position (-0.02 quarters at the start)" : "the insert's position (extra off)")
+                       + " [" + (probe != nullptr && ! probe->seen.empty() ? juce::String (probe->seen[0], 6) : juce::String ("nothing")) + "]");
+        check (hostLatencyShift() == 0, "356 no lag left on the thread after the render");
+    }
+
+    // 2. the JSFX pair through the engine (the JSFX host's time info), in LYNX's process and with a process for each plugin
+    const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lynx-latency356-" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+    const auto pair = writeJsfxPair (dir);
+    {
+        PluginHost probeHost;
+        const auto lat = firstType (probeHost, pair.latency.getFullPathName(), true);
+        const auto pos = firstType (probeHost, pair.position.getFullPathName(), true);
+        check (lat.has_value() && pos.has_value(), "356 the two test scripts load as JSFX");
+        if (lat && pos)
+            for (const auto separate : { false, true })
+                for (const auto on : { false, true })
+                {
+                    const LatencyExtraScope scope (on);
+                    const auto modeBefore = pluginSandboxMode();
+                    setPluginSandboxMode (separate ? SandboxMode::perPlugin : SandboxMode::inProcess);
+                    const juce::ScopeGuard modeBack { [modeBefore] { setPluginSandboxMode (modeBefore); } };
+                    int latency = -1;
+                    juce::String error;
+                    const auto first = renderFirstPosition ({ pluginSlot (*lat), pluginSlot (*pos) }, &*pos,
+                                                            { pair.latency.getFullPathName(), pair.position.getFullPathName() }, dir, latency, error);
+                    const auto expected = on ? -latency / samplesPerQuarter : 0.0;
+                    check (latency == 480 && first.found && closeTo (first.quarters, expected),
+                           juce::String ("356 JSFX after a JSFX that reports 480 samples") + (separate ? " (a process for each plugin)" : "") + (on ? ", extra on" : ", extra off")
+                               + ": position " + (first.found ? juce::String (first.quarters, 6) : first.how + error) + ", expected " + juce::String (expected, 6)
+                               + " (latency " + juce::String (latency) + ")");
+                }
+    }
+    dir.deleteRecursively();
+    return result;
+}
+
+int runLatencyTransportTest (const juce::StringArray& pluginPaths, const juce::String& reportPath)
+{
+    juce::String report;
+    auto failures = 0;
+    const auto builtIn = latencyTransportSelfTest (report);
+    if (builtIn != "OK")
+        ++failures;
+    const auto check = [&] (bool ok, const juce::String& what) {
+        report << (ok ? "ok   " : "FAIL ") << what << "\n";
+        juce::File (reportPath).replaceWithText (report);
+        if (! ok)
+            ++failures;
+    };
+    const auto closeTo = [] (double a, double b) { return std::abs (a - b) < 2.0e-5; };
+    const auto work = juce::File (reportPath).getParentDirectory().getChildFile ("latency356-work");
+    work.createDirectory();
+    const auto pair = writeJsfxPair (work);
+    const auto logFile = work.getChildFile ("plugin-log.txt");
+    const auto clearLogs = [&] {
+        const auto empty = [] (const juce::File& f) {
+            if (! f.existsAsFile())
+                return;
+            juce::FileOutputStream out (f);
+            if (out.openedOk())
+            {
+                out.setPosition (0);
+                out.truncate();
+            }
+        };
+        empty (logFile);
+        for (int i = 0; i < 32; ++i)
+            empty (juce::File (logFile.getFullPathName() + "." + juce::String (i)));
+    };
+    setEnv ("LYNX_TEST_EXT_LOG", logFile.getFullPathName());
+    setEnv ("LYNX_TEST_SYNTH_LOG", logFile.getFullPathName());
+    setEnv ("LYNX_TEST_VST2_TIMELOG", logFile.getFullPathName());
+
+    // "latent:<plugin>": a third-party effect that adds latency, put in front of the loggers too (the issue's Spectral
+    // Compressor, a linear-phase EQ)
+    juce::StringArray loggers, latents;
+    for (const auto& path : pluginPaths)
+    {
+        if (path.startsWith ("latent:"))
+            latents.add (path.substring (7));
+        else
+            loggers.add (path);
+    }
+    for (const auto& path : loggers)
+    {
+        PluginHost probeHost;
+        const auto type = firstType (probeHost, path, true);
+        const auto lat = firstType (probeHost, pair.latency.getFullPathName(), true);
+        if (! type || ! lat)
+        {
+            check (false, "356 " + juce::File (path).getFileName() + ": found");
+            continue;
+        }
+        std::vector<std::pair<juce::String, std::optional<juce::PluginDescription>>> fronts { { "Facet EQ linear phase", std::nullopt },
+                                                                                              { "the JSFX latency script", lat } };
+        for (const auto& l : latents)
+            if (const auto t = firstType (probeHost, l, true))
+                fronts.push_back ({ t->name + " (" + t->pluginFormatName + ")", t });
+            else
+                check (false, "356 latent plugin " + l + ": found");
+        const auto format = type->pluginFormatName;
+        for (std::size_t latent = 0; latent < fronts.size(); ++latent) // Facet EQ (LYNX's own), the JSFX script, the given ones
+            for (const auto separate : { false, true })
+                for (const auto on : { false, true })
+                {
+                    const LatencyExtraScope scope (on);
+                    const auto modeBefore = pluginSandboxMode();
+                    setPluginSandboxMode (separate ? SandboxMode::perPlugin : SandboxMode::inProcess);
+                    const juce::ScopeGuard modeBack { [modeBefore] { setPluginSandboxMode (modeBefore); } };
+                    clearLogs();
+                    // (a log of its own for each render: the VST3 synth and the VST2 plugin open theirs per instance, and an
+                    // instance of an earlier render may still write to the one before)
+                    static int caseNumber = 0;
+                    const auto caseLog = work.getChildFile ("case-" + juce::String (++caseNumber) + ".txt");
+                    setEnv ("LYNX_TEST_SYNTH_LOG", caseLog.getFullPathName());
+                    setEnv ("LYNX_TEST_VST2_TIMELOG", caseLog.getFullPathName());
+                    int latency = -1;
+                    juce::String error;
+                    const auto& front = fronts[latent].second;
+                    auto first = renderFirstPosition ({ front ? pluginSlot (*front) : facetLinear(), pluginSlot (*type) }, &*type,
+                                                      { front ? juce::String (front->fileOrIdentifier) : juce::String(), path }, work, latency, error);
+                    if (format == ClapPluginFormat::formatName)
+                        first = firstFromLog (logFile, format);
+                    else if (format != "JSFX")
+                        first = firstFromLog (caseLog, format);
+                    const auto tag = "356 " + juce::File (path).getFileName() + " (" + format + (separate ? ", own process" : ", in LYNX") + ") after "
+                                     + fronts[latent].first + (on ? ", extra on" : ", extra off");
+                    if (! first.found)
+                    {
+                        report << "info " << tag << ": " << first.how << error << " (the plugin reports no position: not counted)\n";
+                        continue;
+                    }
+                    const auto expected = on ? -latency / samplesPerQuarter : 0.0;
+                    check (latency > 0 && closeTo (first.quarters, expected), tag + ": first position " + juce::String (first.quarters, 6) + ", expected "
+                                                                              + juce::String (expected, 6) + " (latency " + juce::String (latency) + ", " + first.how + ")");
+                }
+    }
+    setEnv ("LYNX_TEST_EXT_LOG", {});
+    setEnv ("LYNX_TEST_SYNTH_LOG", {});
+    setEnv ("LYNX_TEST_VST2_TIMELOG", {});
+    work.deleteRecursively();
     report << (failures == 0 ? "result=OK" : "result=FAILED (" + juce::String (failures) + ")") << "\n";
     juce::File (reportPath).replaceWithText (report);
     return failures == 0 ? 0 : 1;

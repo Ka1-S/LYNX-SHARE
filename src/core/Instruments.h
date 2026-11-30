@@ -432,6 +432,9 @@ struct HostTimeline
     // there) said "the pattern's end + a few samples" and the next chunk jumped back to the start: Vital re-anchored
     // its synced chorus / LFOs a block into the note instead of at it. It now says where the song went on.
     std::atomic<double> wrapAt { 0.0 }, wrapTo { 0.0 };
+    // Issue #356 (round 190te): the position went back (a wrap) since playback started. tickLate reads it: the audio of a
+    // slot that is late by more than the time since the wrap is still from before it.
+    std::atomic<bool> passedWrap { false };
     double tickAt (int sampleOffset) const noexcept
     {
         const auto start = tick.load (std::memory_order_relaxed);
@@ -443,12 +446,39 @@ struct HostTimeline
             return wrapTo.load (std::memory_order_relaxed) + std::max (0.0, at - wrap);
         return at;
     }
+    // Issue #356 (round 190te): the position of the audio a slot gets `late` samples behind the song (the delay
+    // compensation holds it back by that much): tickAt `late` samples earlier. Stopped (no tempo per sample) or
+    // late <= 0: tickAt itself. Before the song's start it says a position below 0 (as a count-in, round 190ll); after a
+    // wrap (a pattern's or the loop's end) the late audio is still the pass before, so it says where that pass was.
+    double tickLate (int sampleOffset, int late) const noexcept
+    {
+        const auto tps = ticksPerSample.load (std::memory_order_relaxed);
+        if (late <= 0 || tps <= 0.0)
+            return tickAt (sampleOffset);
+        const auto start = tick.load (std::memory_order_relaxed);
+        const auto at = start + (double) (sampleOffset - late) * tps;
+        const auto wrap = wrapAt.load (std::memory_order_relaxed);
+        const auto to = wrapTo.load (std::memory_order_relaxed);
+        if (wrap > 0.0 && start < wrap && at >= wrap - 0.5 * tps)
+            return to + std::max (0.0, at - wrap);
+        if (wrap > to && start >= to && at < to && passedWrap.load (std::memory_order_relaxed))
+            return std::max (to, wrap - (to - at)); // (a delay longer than the loop: its start)
+        return at;
+    }
 };
 HostTimeline& hostTimeline() noexcept;
 // Where in the current chunk the plugin block this thread is about to process starts (samples). Set by the hosted
 // generator around its blocks and read by its play head; 0 everywhere else (effects get the whole chunk).
 void setHostBlockOffset (int samples) noexcept;
 int hostBlockOffset() noexcept;
+// Issue #356 (round 190te, a LYNX extra: core/LatencyTransport.h): how late the audio of the effect slot this thread is
+// about to process is against the song (samples: the delay compensation of the slots before it on its insert and of
+// the insert's input). The renderer sets it around each slot while the extra is on; 0 everywhere else.
+void setHostLatencyShift (int samples) noexcept;
+int hostLatencyShift() noexcept;
+// The song position (LYNX ticks) the play head of hosted plugins says on this thread: the block's start
+// (hostBlockOffset), as late as the slot's audio (hostLatencyShift)
+double hostPlayHeadTick() noexcept;
 
 // A hosted generator's sample position within the renderer's chunk (round 169c): render() is called for consecutive
 // stretches of the chunk, so the offset of each stretch is the sum of the ones before it in the same chunk.
