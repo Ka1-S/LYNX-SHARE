@@ -919,7 +919,7 @@ void scheduleClip (const Song& song, const Clip& clip, std::size_t clipIndex, do
             // FL's "Play truncated notes in clips" (FUN_010608a0): a note starting before the clip's offset keeps what is
             // left of it from the clip's start (dropped when nothing is left); off: dropped. A held step note has
             // nothing left (length 0 in FL, round 190oz)
-            const auto noLengthRule = note.heldStep() ? nolength::ruleFor (channelOf (&song.channels, note.channel)) : nolength::Rule::oneStep;
+            const auto noLengthRule = note.heldStep() ? nolength::ruleFor (channelOf (&song.channels.vec(), note.channel)) : nolength::Rule::oneStep;
             if (start < clip.offset && noLengthRule != nolength::Rule::oneStep)
                 continue;
             if (start < clip.offset)
