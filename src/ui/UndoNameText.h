@@ -1,0 +1,23 @@
+#pragma once
+
+// Round 190td (QUEUE 0.1.33 item 72): the text of an undo step in the layout shown now (core/UndoNames.h): FL's name in
+// the Pattern layout, Live's in Clip-launch (both in English, as the apps show them), LYNX's translated one in Simple.
+// `list`: a list row (the History, the hint after an undo: FL capitalises there), not a menu item ("Undo ...").
+
+#include <juce_core/juce_core.h>
+
+#include "core/History.h"
+#include "core/LayoutStyle.h"
+#include "core/UndoNames.h"
+#include "ui/I18n.h"
+
+namespace lynx::ui
+{
+inline juce::String undoStepName (const ChangeLabel& label, bool list)
+{
+    const auto app = undonames::inLayout (label.action, label.actionArg, layoutstyle::current(), list);
+    if (! app.empty())
+        return juce::String::fromUTF8 (app.c_str());
+    return tr (label.text, { juce::String::fromUTF8 (label.arg.c_str()) });
+}
+} // namespace lynx::ui

@@ -80,6 +80,51 @@ inline double wheelValue (double value, double notches, double minimum, double m
     return wheelValueScaled (value, notches, minimum, maximum, fine ? fineFactor : 1.0, interval);
 }
 
+// Round 190td (QUEUE 0.1.33 item 77; FL 2026 captures 190tb D3 / C4 and 190td F3): FL's wheel on a knob or a fader, the
+// Pattern layout's rule. One notch moves a step of the control's own (FL: 5 % of a plugin knob's range, 1 % of a mixer
+// fader's 0-125 %, 3 % of a channel's volume and pan knobs); Shift doubles it, Ctrl takes a fine share of it (a plugin
+// knob's half, a channel knob's two thirds, a fader's third), Ctrl+Shift stays LYNX's ultra-fine. Alt jumps to the next
+// stop in the wheel's direction: the minimum, the maximum and, where the range goes past it, a fader's 100 % (0 dB);
+// the default value is no stop (a channel's 78 % volume is skipped). Each notch is one undo step (the caller's edit).
+enum class WheelMods { plain, fine, coarse, ultraFine, jump };
+inline WheelMods flWheelMods (bool ctrlFine, bool shift, bool alt) noexcept
+{
+    if (alt) return WheelMods::jump;
+    if (ctrlFine) return shift ? WheelMods::ultraFine : WheelMods::fine;
+    return shift ? WheelMods::coarse : WheelMods::plain;
+}
+inline double flWheelValue (double value, double notches, double minimum, double maximum, std::optional<double> midStop, double step, double fineShare,
+                            WheelMods mods) noexcept
+{
+    if (notches == 0.0 || ! (maximum > minimum))
+        return value;
+    if (mods == WheelMods::jump)
+    {
+        const auto eps = (maximum - minimum) * 1.0e-6;
+        const double stops[] = { minimum, std::clamp (midStop.value_or (minimum), minimum, maximum), maximum };
+        if (notches > 0.0)
+        {
+            for (const auto s : stops)
+                if (s > value + eps)
+                    return s;
+            return maximum;
+        }
+        for (auto i = 2; i >= 0; --i)
+            if (stops[i] < value - eps)
+                return stops[i];
+        return minimum;
+    }
+    const auto scale = mods == WheelMods::fine ? fineShare : mods == WheelMods::coarse ? 2.0 : mods == WheelMods::ultraFine ? ultraFineFactor : 1.0;
+    return std::clamp (value + notches * step * scale, minimum, maximum);
+}
+
+// FL's tempo display under the wheel (capture 190tb C4): the whole number 1 BPM a notch (Ctrl and Alt the same), Shift
+// 2 BPM; the decimals 0.001 a notch (the thousandths FL shows), Shift 0.002.
+inline double flTempoWheelStep (bool onDecimals, bool shift) noexcept
+{
+    return (onDecimals ? 0.001 : 1.0) * (shift ? 2.0 : 1.0);
+}
+
 // A wheel that scrolls a view keeps scrolling it (round 169c, issue #32: "the mixer faders react to the mouse wheel
 // accidentally while scrolling"). LYNX's mixer scrolls its strips with the wheel over the parts that are no control
 // (FL's mixer does not scroll there at all [SHOT] r169c f03–f05), so a spin that started on a strip's blank part and

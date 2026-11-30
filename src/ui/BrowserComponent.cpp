@@ -3,6 +3,7 @@
 #include "ui/TypeAhead.h"
 #include "ui/DemoMode.h" // round 190pl
 #include "ui/PluginPresetMenu.h"
+#include "ui/UndoNameText.h" // round 190td
 #include "ui/ExternalDrag.h"
 #include "ui/GeneratorPresetMenu.h"
 #include "ui/FileChoosers.h"
@@ -2666,7 +2667,7 @@ private:
                         projectcontents::Item item;
                         item.kind = projectcontents::Kind::automation; // (unused for history rows)
                         item.index = i;
-                        item.name = tr (l.text, { juce::String::fromUTF8 (l.arg.c_str()) }).toStdString();
+                        item.name = ui::undoStepName (l, true).toStdString(); // (round 190td: FL / Live / LYNX names)
                         auto& node = add (std::move (item), Icon::undo, juce::Colour());
                         node.history = true;
                         node.current = i == at;
@@ -6368,7 +6369,7 @@ void BrowserComponent::setSearchForSnapshot (const juce::String& text)
         for (const auto& path : answer->second.paths)
             found.addIfNotAlreadyThere (juce::File (juce::String::fromUTF8 (path.c_str())));
     }
-    results->setFiles (found, scope, found.isEmpty() ? tr ("Nothing found for \"{0}\".", { text }) : juce::String());
+    results->setFiles (found, scope, found.isEmpty() ? nothingFoundText (text) : juce::String());
     if (! found.isEmpty())
         results->select (0, false);
 }
@@ -6707,7 +6708,7 @@ void BrowserComponent::runSearch (bool quiet)
     {
         auto found = FileTree::projectMatches (engine.getSong(), query);
         const auto none = found.empty();
-        results->setNodes (std::move (found), none ? tr ("Nothing found for \"{0}\".", { query }) : juce::String());
+        results->setNodes (std::move (found), none ? nothingFoundText (query) : juce::String());
         return;
     }
 
@@ -6716,7 +6717,7 @@ void BrowserComponent::runSearch (bool quiet)
     {
         // round 190ce: no folder to search, but the collections are still searched by their names
         const auto tagged = collectionMatches (query);
-        results->setFiles (tagged, {}, tagged.isEmpty() ? tr ("Nothing found for \"{0}\".", { query }) : juce::String());
+        results->setFiles (tagged, {}, tagged.isEmpty() ? nothingFoundText (query) : juce::String());
         return;
     }
 
@@ -6734,6 +6735,15 @@ void BrowserComponent::runSearch (bool quiet)
                                                       safe->searchAnswered (r, query, scope);
                                               });
                                           });
+}
+
+// Round 190td (QUEUE 0.1.33 item 78): the empty result's text. Live 12.4 shows "No Results" in its Browser (capture L2 of
+// round 190tb): the Clip-launch layout says it so; the other layouts keep LYNX's sentence (FL shows an empty list).
+juce::String BrowserComponent::nothingFoundText (const juce::String& query)
+{
+    if (layoutstyle::current() == layoutstyle::Style::clipLaunch)
+        return tr ("No Results");
+    return tr ("Nothing found for \"{0}\".", { query });
 }
 
 juce::Array<juce::File> BrowserComponent::collectionMatches (const juce::String& query) const
@@ -6766,7 +6776,7 @@ void BrowserComponent::searchAnswered (const search::SearchResult& r, const juce
     const auto scroll = resultsView->getViewPosition();
     results->setFiles (found, scope,
                        found.isEmpty() ? (r.partial ? tr ("Indexing the folders... nothing found for \"{0}\" yet.", { query })
-                                                    : tr ("Nothing found for \"{0}\".", { query }))
+                                                    : nothingFoundText (query))
                                        : juce::String());
     if (selected != juce::File())
         if (const auto row = found.indexOf (selected); row >= 0)

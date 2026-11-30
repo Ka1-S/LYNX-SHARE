@@ -2083,6 +2083,8 @@ ui::ValueSpec ChannelRackComponent::specFor (Area area, int row) const
     {
         auto spec = ui::percentSpec (name + " - " + tr ("Volume"), 0.78);
         spec.target = AutomationTarget { AutomationTargetKind::channelVolume, row };
+        spec.flWheelStep = 0.03; // (round 190td, capture F3: FL's channel volume knob, 3 % a notch, Ctrl 2 %, Shift 6 %)
+        spec.flWheelFine = 2.0 / 3.0;
         return spec;
     }
 
@@ -2463,7 +2465,7 @@ void ChannelRackComponent::cloneSelected()
     auto rows = engine.getSelectedChannels();
     std::vector<int> clones;
 
-    engine.editSong ([&] (Song& s) {
+    engine.editSong (undonames::Action::channelClone, [&] (Song& s) { // (round 190td: FL's "clone channel(s)")
         // from the bottom up, so earlier clones don't shift the rows still to clone
         for (auto it = rows.rbegin(); it != rows.rend(); ++it)
             cloneChannel (s, *it);
@@ -2879,7 +2881,7 @@ void ChannelRackComponent::setLaneValue (int step, float value)
 {
     const auto channel = graphRow();
     const auto level = (notetools::Level) graphLevel;
-    engine.editSong ([channel, step, value, level] (Song& s) {
+    engine.editSong (undonames::Action::stepEdit, [channel, step, value, level] (Song& s) {
         auto& p = s.activePattern();
         for (auto i : notesInStep (p, channel, step))
             notetools::setLevelValue (p.notes[(std::size_t) i], level, value);
@@ -4043,8 +4045,9 @@ void ChannelRackComponent::applyPaint (const juce::MouseEvent& e)
     lastPaintedStep = step;
     const auto on = paintMode == PaintMode::add;
 
-    // FL: setting a step is silent, stopped or playing (issue #11; Ctrl+click on the channel button auditions it)
-    engine.editSong ([row, step, on, mute = muteRemovedSteps] (Song& s) {
+    // FL: setting a step is silent, stopped or playing (issue #11; Ctrl+click on the channel button auditions it).
+    // FL names the undo step "step seq edit" (round 190td, capture C2)
+    engine.editSong (undonames::Action::stepEdit, [row, step, on, mute = muteRemovedSteps] (Song& s) {
         auto& p = s.activePattern();
         setStep (p, row, step, on, mute);
         // a ghost step of a pattern with a set length: the length grows to the bar holding it (automatic lengths

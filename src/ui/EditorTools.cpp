@@ -1193,8 +1193,9 @@ private:
             return;
         }
 
-        // only what was changed is written, so notes with different values keep theirs
-        engine.editSong ([&] (Song& s) {
+        // only what was changed is written, so notes with different values keep theirs; FL: "piano roll note
+        // properties edit" (round 190td, capture B5)
+        engine.editSong (undonames::Action::noteProperties, [&] (Song& s) {
             if (patternIndex >= (int) s.patterns.size())
                 return;
 

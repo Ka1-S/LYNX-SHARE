@@ -3,6 +3,7 @@
 #include "core/FlSettings.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
+#include "ui/UndoNameText.h"
 
 namespace lynx
 {
@@ -53,8 +54,7 @@ private:
         labels.clear();
         for (int i = 0; i < engine.getHistorySize(); ++i)
         {
-            const auto l = engine.getHistoryLabel (i);
-            labels.add (tr (l.text, { juce::String::fromUTF8 (l.arg.c_str()) }));
+            labels.add (ui::undoStepName (engine.getHistoryLabel (i), true)); // (round 190td: FL / Live / LYNX names)
         }
 
         position = engine.getHistoryPosition();
@@ -83,8 +83,7 @@ private:
             refresh();
         else if (labels.size() > 0) // the newest step may have been extended by a drag
         {
-            const auto l = engine.getHistoryLabel (labels.size() - 1);
-            labels.set (labels.size() - 1, tr (l.text, { juce::String::fromUTF8 (l.arg.c_str()) }));
+            labels.set (labels.size() - 1, ui::undoStepName (engine.getHistoryLabel (labels.size() - 1), true));
             list.repaintRow (rowOf (labels.size() - 1));
         }
     }

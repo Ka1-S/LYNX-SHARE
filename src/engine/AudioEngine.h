@@ -12,6 +12,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
+#include "core/UndoNames.h"
 #include "core/LinkFormula.h"
 #include "core/Multilink.h"
 #include "core/RemoteMap.h"
@@ -1039,6 +1040,26 @@ public:
     // all edits made while the same mouse click is held down
     // (dragging a note, turning a knob) become a single step.
     void editSong (const std::function<void (Song&)>& edit, bool undoable = true);
+    // Round 190td (QUEUE 0.1.33 item 72): the same, naming the undo step's action (core/UndoNames.h: FL's names in the
+    // Pattern layout, Live's in Clip-launch). Without a name the step is named from what changed (core/History.h).
+    void editSong (undonames::Action action, const std::function<void (Song&)>& edit, bool undoable = true)
+    {
+        nameNextStep (action);
+        editSong (edit, undoable);
+    }
+    // Names the undo step of the next undoable edit (or the open gesture's step, while it has no name yet). A gesture
+    // keeps the first name it gets. Cleared by the next edit, undoable or not.
+    void nameNextStep (undonames::Action action) noexcept { pendingAction = action; }
+    // `const AudioEngine::NamedEdit n (engine, undonames::Action::noteTranspose);` around code that edits through helpers
+    struct NamedEdit
+    {
+        NamedEdit (AudioEngine& e, undonames::Action a) noexcept : engine (e), previous (e.scopedAction) { engine.scopedAction = a; }
+        ~NamedEdit() { engine.scopedAction = previous; }
+        NamedEdit (const NamedEdit&) = delete;
+        NamedEdit& operator= (const NamedEdit&) = delete;
+        AudioEngine& engine;
+        undonames::Action previous;
+    };
     // One undo step per mouse gesture (queue item 73, round 190jv): an editor opens a gesture at its mouseDown and closes
     // it when its mouseUp returns (UndoGesture below); every undoable edit in between (each move of a drag, the
     // autoscroll's, the drop at mouseUp) shares the gesture's first undo step. Without an open gesture the engine falls
@@ -1952,13 +1973,22 @@ private:
     // round 190rn: the history is also capped by its memory (core/SongBytes.h's estimate of each step's copy): a big
     // project's 100 steps reached 1 GB (Patience, 7.4 MB a step). The oldest steps go first; one step always stays.
     std::size_t maxUndoBytes = std::size_t (1) << 30; // (1 GB; setUndoBytesForTest)
-    struct HistoryEntry { Song song; bool remote = false; juce::String deviceHash; std::size_t bytes = 0; };
+    // `action`: the name its code gave the step from this state to the next (redo: from the one before to this one;
+    // round 190td, item 72; none = named from the diff)
+    struct HistoryEntry { Song song; bool remote = false; juce::String deviceHash; std::size_t bytes = 0; undonames::Action action = undonames::Action::none; };
     std::deque<HistoryEntry> undoStack, redoStack;
     void trimUndoHistory(); // to maxUndoSteps and maxUndoBytes (the oldest undo steps go)
     // undo per user (round 169b): each local step as (before, after); `sessionAfterOpen` = the last step's "after" is
     // still the song (it is taken when the next step starts, a remote change comes in, or undo is used)
     bool sessionHistory = false, sessionAfterOpen = false;
-    struct SessionHistoryEntry { Song first, second; bool remote = false; juce::String deviceHash; };
+    struct SessionHistoryEntry { Song first, second; bool remote = false; juce::String deviceHash; undonames::Action action = undonames::Action::none; };
+    undonames::Action pendingAction = undonames::Action::none, scopedAction = undonames::Action::none; // (round 190td)
+    undonames::Action takeStepName() noexcept
+    {
+        const auto a = pendingAction != undonames::Action::none ? pendingAction : scopedAction;
+        pendingAction = undonames::Action::none;
+        return a;
+    }
     std::deque<SessionHistoryEntry> sessionUndo, sessionRedo;
     bool nextRemoteHistoryStep = false, remoteHistoryFailed = false, remoteHistoryUncertain = false;
     bool remoteHistoryApiStep = false; // device fences/cancellation apply only to API undo/redo, never native history

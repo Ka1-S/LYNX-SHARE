@@ -6,6 +6,7 @@
 #include <string>
 
 #include "core/Song.h"
+#include "core/UndoNames.h"
 
 #ifndef TR_NOOP
  #define TR_NOOP(text) text
@@ -17,6 +18,9 @@ struct ChangeLabel
 {
     const char* text = "Edit"; // English, may contain {0}; translated by the UI
     std::string arg;           // what {0} stands for (a pattern, channel or insert name)
+    // round 190td (item 72): the action, for FL's and Live's names (core/UndoNames.h); `text` stays LYNX's name
+    undonames::Action action = undonames::Action::edit;
+    std::string actionArg; // what {0} stands for in FL's / Live's name (an insert's name in "knob tweak (KICK - Volume)")
 };
 
 // What turned `before` into `after` (the first difference found, from the most specific).

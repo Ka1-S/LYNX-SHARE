@@ -152,6 +152,10 @@ inline constexpr Item items[] = {
     { "general.escCloses", TR_NOOP ("Windows"), TR_NOOP ("Esc closes the focused window"),
       TR_NOOP ("As in FL Studio, on by default: Esc closes the focused Playlist, Channel rack, Piano roll or Mixer (Pattern layout) and plugin and tool windows. While the Playlist or the Piano roll has a selection, the first Esc clears it. Off: Esc leaves the windows open. Also on the General page."),
       "ui-options.txt:escClosesWindows" },
+    // round 190td (owner decision D1): FL 2026 closes the Playlist / Piano roll on Esc and keeps the selection
+    { "general.escClearsSelection", TR_NOOP ("Windows"), TR_NOOP ("Esc clears the selection first"),
+      TR_NOOP ("On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays."),
+      "ui-options.txt:escClearsSelection" },
     // round 190nq (issue #227): FL keeps the song position when the Select tool clicks the ruler; this makes every tool scrub
     { "playlist.rulerSeeksAnyTool", TR_NOOP ("Playlist"), TR_NOOP ("A click on the ruler moves the song position with every tool"),
       TR_NOOP ("In FL Studio a click on the Playlist's or Piano roll's ruler with the Select or Zoom tool selects or zooms a time range and leaves the song position. On: those tools move the song position too, like the others; Ctrl+drag, a double-click drag or a right drag still select a range. Off by default. Also in the Playlist ruler's right-click menu."),

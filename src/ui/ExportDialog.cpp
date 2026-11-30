@@ -36,6 +36,7 @@
 #include "ui/I18n.h"
 #include "ui/SettingsPages.h"
 #include "ui/Theme.h"
+#include "ui/TextCache.h" // round 190td (#355)
 #include "ui/VideoTracks.h"
 
 #include <thread>
@@ -505,12 +506,26 @@ public:
         deletePresetButton.setTooltip (tr ("Removes the chosen preset"));
         savePresetButton.onClick = [this] { savePreset(); };
         deletePresetButton.onClick = [this] { deletePreset(); };
+        // issue #355 (round 190td): Update and Rename..., as the toolbar presets have them (#297, round 190ss), and a
+        // small "modified" mark while the window's choices differ from the chosen preset (Update would change it)
+        updatePresetButton.setTooltip (tr ("Saves the choices of this window into the chosen preset"));
+        renamePresetButton.setTooltip (tr ("Rename the preset"));
+        updatePresetButton.onClick = [this] { updatePreset(); };
+        renamePresetButton.onClick = [this] { renamePreset(); };
+        modifiedMark.setText (tr ("modified"), juce::dontSendNotification);
+        modifiedMark.setFont (theme::font (theme::type::small).italicised());
+        modifiedMark.setColour (juce::Label::textColourId, theme::colour::textSecondary);
+        modifiedMark.setJustificationType (juce::Justification::centredLeft);
+        modifiedMark.setTooltip (tr ("The choices differ from the chosen preset: Update keeps them in it"));
+        modifiedMark.setInterceptsMouseClicks (false, false);
         sameAsLastButton.onClick = [this] { exportSameAsLast(); };
-        for (auto* c : std::initializer_list<juce::Component*> { &presetLabel, &presetBox, &savePresetButton, &deletePresetButton, &sameAsLastButton })
+        for (auto* c : std::initializer_list<juce::Component*> { &presetLabel, &presetBox, &savePresetButton, &updatePresetButton, &renamePresetButton,
+                                                                 &deletePresetButton, &sameAsLastButton })
         {
             addChildComponent (c);
             c->setVisible (additions);
         }
+        addChildComponent (modifiedMark); // (over the preset box)
         fillPresets ({});
         if (! onlyTracks.empty())
         {
@@ -760,7 +775,8 @@ public:
         additions = false;
         options.sections = false;
         options.songSections = false;
-        for (auto* c : std::initializer_list<juce::Component*> { &sectionsToggle, &songSectionsToggle, &presetLabel, &presetBox, &savePresetButton, &deletePresetButton, &sameAsLastButton })
+        for (auto* c : std::initializer_list<juce::Component*> { &sectionsToggle, &songSectionsToggle, &presetLabel, &presetBox, &savePresetButton,
+                                                                 &updatePresetButton, &renamePresetButton, &deletePresetButton, &sameAsLastButton })
             c->setVisible (false);
         writeControls();
         setSize (620, wantedHeight());
@@ -778,11 +794,20 @@ public:
             // (round 190oo WG-13: the buttons grow by what their translation needs, ru "Сохранить..." was "Сохранит..."
             // in 72 px; English keeps 72)
             const auto buttonFont = theme::font (theme::type::body);
-            deletePresetButton.setBounds (row.removeFromRight (72 + juce::jmin (60, theme::translationExtra (buttonFont, { "Delete" }))));
-            row.removeFromRight (6);
-            savePresetButton.setBounds (row.removeFromRight (72 + juce::jmin (60, theme::translationExtra (buttonFont, { "Save..." }))));
-            row.removeFromRight (8);
+            // (issue #355, round 190td: Save as... | Update | Rename... | Delete, the toolbar presets' row; a little narrower)
+            const auto button = [&] (juce::Button& b, const char* english, int base) {
+                b.setBounds (row.removeFromRight (base + juce::jmin (48, theme::translationExtra (buttonFont, { english }))));
+                row.removeFromRight (4);
+            };
+            button (deletePresetButton, "Delete", 56);
+            button (renamePresetButton, "Rename...", 66);
+            button (updatePresetButton, "Update", 58);
+            button (savePresetButton, "Save as...", 66);
+            row.removeFromRight (4);
             presetBox.setBounds (row);
+            // the mark sits inside the box, left of its arrow, over the end of the name
+            const auto markWidth = juce::jmin (row.getWidth() / 2, 12 + juce::roundToInt (textcache::stringWidth (modifiedMark.getFont(), modifiedMark.getText())));
+            modifiedMark.setBounds (row.getRight() - 22 - markWidth, row.getY() + 1, markWidth, row.getHeight() - 2);
             area.removeFromTop (presetRowHeight - 26);
         }
         auto buttons = area.removeFromBottom (32);
@@ -1038,9 +1063,19 @@ private:
         updatePresetButtons();
     }
 
+    // issue #355: the window's choices differ from what the chosen preset sets
+    bool presetModified() const
+    {
+        const auto* p = chosenPreset();
+        return p != nullptr && ! (fitted (p->options) == options);
+    }
+
     void updatePresetButtons()
     {
         deletePresetButton.setEnabled (chosenPreset() != nullptr);
+        renamePresetButton.setEnabled (chosenPreset() != nullptr); // (issue #355)
+        updatePresetButton.setEnabled (presetModified());
+        modifiedMark.setVisible (additions && presetModified());
         const auto target = sameAsLastTarget();
         sameAsLastButton.setEnabled (target != juce::File());
         sameAsLastButton.setTooltip (target != juce::File()
@@ -1075,6 +1110,70 @@ private:
                             true);
     }
 
+    // issue #355 (round 190td): the window's choices into the chosen preset, under its name
+    void updatePreset()
+    {
+        readControls();
+        if (const auto* p = chosenPreset())
+        {
+            const auto name = p->name;
+            presets = exportopts::withPreset (std::move (presets), { name, options });
+            storePresets();
+            fillPresets (juce::String::fromUTF8 (name.c_str()));
+        }
+    }
+
+    // issue #355: a new name for the chosen preset (a preset that already has that name is replaced, as Save as does)
+    void renamePreset()
+    {
+        const auto* chosen = chosenPreset();
+        if (chosen == nullptr)
+            return;
+        const auto old = chosen->name;
+        auto* w = new juce::AlertWindow (tr ("Rename the preset"), {}, juce::MessageBoxIconType::NoIcon);
+        w->addTextEditor ("name", juce::String::fromUTF8 (old.c_str()));
+        w->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+        w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        w->enterModalState (true, juce::ModalCallbackFunction::create ([w, old, safe = juce::Component::SafePointer<ExportPanel> (this)] (int result) {
+                                if (result == 1 && safe != nullptr)
+                                    safe->renamePresetTo (old, w->getTextEditorContents ("name"));
+                            }),
+                            true);
+    }
+
+public:
+    void renamePresetTo (const std::string& old, const juce::String& typed)
+    {
+        const auto keptOptions = options; // (the window's choices stay as they are, modified or not)
+        const auto name = exportopts::cleanPresetName (typed.toStdString());
+        if (name.empty())
+            return;
+        presets = exportopts::withPresetRenamed (std::move (presets), old, name);
+        storePresets();
+        fillPresets (juce::String::fromUTF8 (name.c_str()));
+        options = keptOptions;
+        updatePresetButtons();
+    }
+    // tests (issue #355): the presets and the chosen one
+    void setPresetsForCheck (std::vector<exportopts::Preset> list, const juce::String& chosen)
+    {
+        presets = std::move (list);
+        fillPresets (chosen);
+        applyPreset();
+    }
+    const std::vector<exportopts::Preset>& presetsForCheck() const noexcept { return presets; }
+    juce::String chosenPresetForCheck() const { return presetBox.getText(); }
+    bool modifiedShownForCheck() const { return modifiedMark.isVisible(); }
+    bool updateEnabledForCheck() const { return updatePresetButton.isEnabled(); }
+    void updatePresetForCheck() { updatePreset(); }
+    void setNormalizeForCheck (bool on)
+    {
+        normalizeToggle.setToggleState (on, juce::dontSendNotification);
+        readControls();
+    }
+    exportopts::Options optionsForCheck() const { return options; }
+
+private:
     void deletePreset()
     {
         if (const auto* p = chosenPreset())
@@ -1424,9 +1523,9 @@ private:
             if (i != (int) previousFormat && alsoToggles[(std::size_t) i].getToggleState())
                 options.moreFormats |= 1u << i;
         options = clamped (options); // (the main format is not "more")
-        // (round 190ap: the preset's name stays only while the choices are still the preset's)
-        if (const auto* p = chosenPreset(); p != nullptr && ! (fitted (p->options) == options))
-            presetBox.setSelectedId (0, juce::dontSendNotification);
+        // (round 190ap: the preset's name stayed only while the choices were still the preset's; issue #355, round 190td:
+        // it stays, with the "modified" mark, so Update can keep the change)
+        updatePresetButtons();
 
         if (options.format != previousFormat)
             writeControls(); // the bit depth list changes with the format
@@ -1785,7 +1884,9 @@ private:
     bool songSectionsShown = false;
     juce::Label presetLabel;
     juce::ComboBox presetBox;
-    juce::TextButton savePresetButton { tr ("Save...") }, deletePresetButton { tr ("Delete") }, sameAsLastButton { tr ("Same as last time") };
+    juce::TextButton savePresetButton { tr ("Save as...") }, deletePresetButton { tr ("Delete") }, sameAsLastButton { tr ("Same as last time") };
+    juce::TextButton updatePresetButton { tr ("Update") }, renamePresetButton { tr ("Rename...") }; // (issue #355)
+    juce::Label modifiedMark; // (issue #355)
     std::vector<exportopts::Preset> presets;
     exportopts::LastExport lastExport;
     bool snapshotLast = false; // --versionsshot: the last export's folder need not exist
@@ -2999,5 +3100,57 @@ void showExportDialog (AudioEngine& engine, const juce::File& suggestedFolder, c
     options.escapeKeyTriggersCloseButton = true;
     if (auto* dialog = options.launchAsync())
         keepAboveMainWindow (*dialog);
+}
+} // namespace lynx
+
+namespace lynx
+{
+// Issue #355 (round 190td): the preset row's Update and Rename..., and the "modified" mark (also --selftest "details190td")
+juce::String exportPresets355Check (AudioEngine& engine, const juce::String& shotPrefix)
+{
+    juce::StringArray failed;
+    const auto expect = [&failed] (const char* what, bool ok, const juce::String& detail = {}) {
+        if (! ok)
+            failed.add (juce::String (what) + (detail.isEmpty() ? juce::String() : " (" + detail + ")"));
+    };
+    ExportPanel panel (engine, juce::File(), "Song", false, 0);
+    panel.setAdditionsForSnapshot(); // (two presets, "Stems for mixing" chosen; nothing is written: not persistent)
+    panel.setSize (620, panel.getHeight());
+    const auto stems = panel.presetsForCheck();
+    expect ("the preset is chosen", panel.chosenPresetForCheck() == "Stems for mixing", panel.chosenPresetForCheck());
+    expect ("not modified: no mark, Update off", ! panel.modifiedShownForCheck() && ! panel.updateEnabledForCheck());
+    const auto normalizeBefore = panel.optionsForCheck().normalize;
+    panel.setNormalizeForCheck (! normalizeBefore);
+    expect ("a changed choice keeps the preset chosen", panel.chosenPresetForCheck() == "Stems for mixing", panel.chosenPresetForCheck());
+    expect ("... with the modified mark and Update on", panel.modifiedShownForCheck() && panel.updateEnabledForCheck());
+    if (shotPrefix.isNotEmpty())
+        for (const auto scale : { 1.0f, 1.5f })
+        {
+            const juce::File png (shotPrefix + (scale > 1.0f ? "-355-modified@150.png" : "-355-modified.png"));
+            png.deleteFile();
+            juce::FileOutputStream out (png);
+            juce::PNGImageFormat().writeImageToStream (panel.createComponentSnapshot (panel.getLocalBounds(), true, scale), out);
+        }
+    panel.updatePresetForCheck();
+    const auto& after = panel.presetsForCheck();
+    const auto it = std::find_if (after.begin(), after.end(), [] (const exportopts::Preset& p) { return p.name == "Stems for mixing"; });
+    expect ("Update keeps the change in the preset", it != after.end() && it->options.normalize == ! normalizeBefore);
+    expect ("... the other preset untouched", after.size() == stems.size());
+    expect ("... and the mark goes", ! panel.modifiedShownForCheck() && ! panel.updateEnabledForCheck());
+    panel.renamePresetTo ("Stems for mixing", "  Stems (final)  ");
+    const auto& renamed = panel.presetsForCheck();
+    expect ("Rename: the new name, the same choices",
+            std::any_of (renamed.begin(), renamed.end(), [&] (const exportopts::Preset& p) { return p.name == "Stems (final)" && p.options.normalize == ! normalizeBefore; })
+                && std::none_of (renamed.begin(), renamed.end(), [] (const exportopts::Preset& p) { return p.name == "Stems for mixing"; }));
+    expect ("... still chosen", panel.chosenPresetForCheck() == "Stems (final)", panel.chosenPresetForCheck());
+    if (shotPrefix.isNotEmpty())
+        for (const auto scale : { 1.0f, 1.5f })
+        {
+            const juce::File png (shotPrefix + (scale > 1.0f ? "-355-renamed@150.png" : "-355-renamed.png"));
+            png.deleteFile();
+            juce::FileOutputStream out (png);
+            juce::PNGImageFormat().writeImageToStream (panel.createComponentSnapshot (panel.getLocalBounds(), true, scale), out);
+        }
+    return failed.isEmpty() ? juce::String ("OK") : "ERROR " + failed.joinIntoString ("; ");
 }
 } // namespace lynx

@@ -4149,6 +4149,7 @@ bool AudioEngine::followProjectOnDevice()
 
 void AudioEngine::saveUndoStep()
 {
+    const auto action = takeStepName(); // (round 190td, item 72)
     const auto remote = nextRemoteHistoryStep;
     nextRemoteHistoryStep = false;
     // Dozens of edits arrive during a drag; only the first one of the click saves the state.
@@ -4176,6 +4177,7 @@ void AudioEngine::saveUndoStep()
     }
 
     const auto nowMs = juce::Time::getMillisecondCounterHiRes();
+    const auto sameGesture = samePress; // (round 190td: a step this edit joins; not one a skipped tweak leaves as it is)
     if (! samePress && tweakSkipsStep (buttonDown, nowMs)) // (round 190mv: "Undo knob tweaks" off)
         samePress = true;
 
@@ -4186,7 +4188,7 @@ void AudioEngine::saveUndoStep()
             // patterns' notes, the Patcher graphs' nodes, the playlist: core/CowVector.h); the song copies one for itself
             // the first time it changes it. It counts what the step before it does not hold.
             const ShareCopies share;
-            undoStack.push_back ({ song, remote, {}, 0 });
+            undoStack.push_back ({ song, remote, {}, 0, action });
         }
         undoStack.back().bytes = songbytes::songAfter (undoStack.back().song, undoStack.size() > 1 ? &undoStack[undoStack.size() - 2].song : nullptr);
         redoStack.clear();
@@ -4197,11 +4199,18 @@ void AudioEngine::saveUndoStep()
         if (sessionHistory)
         {
             closeSessionStep();
-            sessionUndo.push_back ({ song, song, remote });
+            sessionUndo.push_back ({ song, song, remote, {}, action });
             sessionRedo.clear();
             if (sessionUndo.size() > maxUndoSteps)
                 sessionUndo.pop_front();
         }
+    }
+    else if (sameGesture && action != undonames::Action::none) // (the gesture's step had no name yet: the first one it gets)
+    {
+        if (! undoStack.empty() && undoStack.size() == lastPushSize && redoStack.empty() && undoStack.back().action == undonames::Action::none)
+            undoStack.back().action = action;
+        if (sessionHistory && ! sessionUndo.empty() && sessionUndo.back().action == undonames::Action::none)
+            sessionUndo.back().action = action;
     }
     if (sessionHistory)
         sessionAfterOpen = true;
@@ -4308,6 +4317,7 @@ void AudioEngine::editSong (const std::function<void (Song&)>& edit, bool undoab
         saveUndoStep();
         modified = true;
     }
+    pendingAction = undonames::Action::none; // (round 190td: a name is for the next edit only)
 
     auto lengthsBefore = patternLengths (song);
     const auto auditioned = comp::auditionedTrack (song);
@@ -4382,6 +4392,7 @@ void AudioEngine::editLevels (const std::function<void (Song&)>& edit, bool undo
         saveUndoStep();
         modified = true;
     }
+    pendingAction = undonames::Action::none;
     edit (song);
     if (! publishedLevels->matches (song)) // (an edit that was not only levels)
     {
@@ -4530,7 +4541,7 @@ void AudioEngine::historyStep (bool redo)
         // The model's saved blob can differ from the running vendor's normalized blob. Redo must restore the
         // actual state we are leaving, captured before any history movement, rather than the stale model bytes.
         std::optional<HistoryEntry> inverse;
-        if (remote) inverse.emplace (HistoryEntry { *before, true, {}, songbytes::song (*before) });
+        if (remote) inverse.emplace (HistoryEntry { *before, true, {}, songbytes::song (*before), from.back().action });
         const auto fresh = remote ? remoteFreshTargets (*before, from.back().song) : std::unordered_set<std::uint64_t>();
         const juce::ScopedValueSetter<std::unordered_set<std::uint64_t>> freshPolicy (remoteFreshInstances, fresh);
         if (remoteHistoryApiStep && remoteHistoryCancelled && remoteHistoryCancelled())
@@ -4544,7 +4555,7 @@ void AudioEngine::historyStep (bool redo)
         const auto clock = song.info;
         if (remote) to.push_back (std::move (*inverse));
         else
-            to.push_back ({ std::move (song), false, {}, 0 });
+            to.push_back ({ std::move (song), false, {}, 0, from.back().action }); // (round 190td: the step keeps its name)
         song = std::move (from.back().song);
         from.pop_back();
         // (round 190sp: what the step holds that the state before it does not: undo's step before is the song now,
@@ -4609,15 +4620,25 @@ const Song& historyState (const Entries& undo, const Song& current, const Entrie
 ChangeLabel AudioEngine::getHistoryLabel (int index) const
 {
     if (index <= 0 || index >= getHistorySize())
-        return { TR_NOOP ("Start"), {} };
+        return { TR_NOOP ("Start"), {}, undonames::Action::start, {} };
     if (sessionHistory) // (a live session: one's own steps, each named by its own before / after)
     {
         const auto i = (std::size_t) index - 1;
         const auto& step = i < sessionUndo.size() ? sessionUndo[i] : sessionRedo[sessionRedo.size() - 1 - (i - sessionUndo.size())];
-        return describeChange (step.first, i + 1 == sessionUndo.size() && sessionAfterOpen ? song : step.second);
+        auto label = describeChange (step.first, i + 1 == sessionUndo.size() && sessionAfterOpen ? song : step.second);
+        if (step.action != undonames::Action::none)
+            label.action = step.action;
+        return label;
     }
 
-    return describeChange (historyState (undoStack, song, redoStack, index - 1), historyState (undoStack, song, redoStack, index));
+    auto label = describeChange (historyState (undoStack, song, redoStack, index - 1), historyState (undoStack, song, redoStack, index));
+    // round 190td (item 72): the name the editing code gave the step (undo entries hold the step that leaves them, redo
+    // entries the step that reaches them)
+    const auto step = (std::size_t) index - 1;
+    const auto named = step < undoStack.size() ? undoStack[step].action : redoStack[redoStack.size() - 1 - (step - undoStack.size())].action;
+    if (named != undonames::Action::none)
+        label.action = named;
+    return label;
 }
 
 void AudioEngine::jumpToHistory (int index)
@@ -4664,7 +4685,7 @@ void AudioEngine::jumpToHistory (int index)
     // move through the stacks, then publish once
     while (getHistoryPosition() > index && ! undoStack.empty())
     {
-        redoStack.push_back ({ std::move (song), undoStack.back().remote, {}, 0 });
+        redoStack.push_back ({ std::move (song), undoStack.back().remote, {}, 0, undoStack.back().action });
         song = std::move (undoStack.back().song);
         undoStack.pop_back();
         redoStack.back().bytes = songbytes::songAfter (redoStack.back().song, &song); // (round 190sp)
@@ -4672,7 +4693,7 @@ void AudioEngine::jumpToHistory (int index)
 
     while (getHistoryPosition() < index && ! redoStack.empty())
     {
-        undoStack.push_back ({ std::move (song), redoStack.back().remote, {}, 0 });
+        undoStack.push_back ({ std::move (song), redoStack.back().remote, {}, 0, redoStack.back().action });
         song = std::move (redoStack.back().song);
         redoStack.pop_back();
         undoStack.back().bytes = songbytes::songAfter (undoStack.back().song, undoStack.size() > 1 ? &undoStack[undoStack.size() - 2].song : nullptr);
