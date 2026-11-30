@@ -261,7 +261,9 @@
 
         // ---- C. FL's "Keep labels on screen", three layouts -----------------------------------------------------------
         const auto labelStrip = [&pl, &offline, bar] {
-            // the left 120 px of the long clip's row with its start 2 bars left of the view
+            // the left 120 px of the long clip's row with its start 2 bars left of the view (round 190tc: the tracks' zoom
+            // back to 100 %: FL's Shift+5 above zoomed them too)
+            pl.resetTrackZoomForSnapshot();
             pl.setViewForSnapshot (48.0, 5, 0);
             offline.dispatchPendingMessages();
             const auto grid = pl.gridAreaForSnapshot();
