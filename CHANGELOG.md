@@ -91,6 +91,16 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   body, snap, tone, spread...), laid out like FL Studio's Fruit Kick, with presets on the window's arrows, a hit pad and
   automation, controller links and Smart Controls for every knob. Their defaults are the old sound, so existing projects play
   as before. The Drum Rack's pad menu gets a Drums submenu.
+- **Routing cables beside the Playlist** (#292; a LYNX extra, off by default): a strip left of the track headers draws each
+  track's routing as cables, as REAPER's "Graphical Sends": sends, sidechains and the Master route leave the track (red), what
+  comes in arrives in blue, and inserts out of view get numbered tags. The hint bar names each cable and its level; a double
+  click opens the Mixer on that insert.
+- **macOS: LYNX SHARE's menus in the Mac menu bar** (#322): Settings › General › "Menu bar (macOS)" chooses the Mac menu bar
+  (the default; the window's menu row is hidden and the toolbar gets its room), the Mac bar and the window (as FL Studio for
+  Mac), or the window only. Shortcuts show as the menu items' keys.
+- **Export to the hardware outputs** (#289; a LYNX extra): Export › Channels › "Hardware outputs, one channel each" writes one
+  multichannel file with a channel per audio device output, filled as the device would be (5.1 in the standard order). The
+  stereo export is unchanged.
 
 **Changed**
 - New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
