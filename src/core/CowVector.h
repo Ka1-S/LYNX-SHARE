@@ -191,19 +191,12 @@ public:
     const void* identity() const noexcept { return p.get(); }
 
     // ---- writing (the buffer is made this vector's own first) ----
+    // (round 190sz: the common case, a buffer of its own, inline; making one or copying a shared one out of line)
     vector_type& edit()
     {
-        if (p == nullptr)
-            p = std::make_shared<vector_type>();
-        else if (p.use_count() > 1)
-        {
-            // round 190sz: the elements' own shared containers (a channel's plugin state, an insert's effect slots...)
-            // stay shared with the history's copy: only this level is copied, each inner one when it is next changed
-            const ShareCopies inner;
-            p = std::make_shared<vector_type> (*p);
-            cowdetail::countSharedCopy (typeid (T).name(), p->size() * sizeof (T));
-        }
-        return *p;
+        if (p != nullptr && p.use_count() == 1)
+            return *p;
+        return makeOwn();
     }
     T& operator[] (size_type i) { return access()[i]; }
     T& at (size_type i) { return access().at (i); }
@@ -300,9 +293,23 @@ private:
     // the non-const element accessors: the buffer made this vector's own, or inside CowReads the buffer as it is
     vector_type& access()
     {
-        if (p != nullptr && CowReads::active())
+        if (p != nullptr && (p.use_count() == 1 || CowReads::active()))
             return *p;
-        return edit();
+        return makeOwn();
+    }
+    [[gnu::noinline]] vector_type& makeOwn()
+    {
+        if (p == nullptr)
+            p = std::make_shared<vector_type>();
+        else if (p.use_count() > 1)
+        {
+            // round 190sz: the elements' own shared containers (a channel's plugin state, an insert's effect slots...)
+            // stay shared with the history's copy: only this level is copied, each inner one when it is next changed
+            const ShareCopies inner;
+            p = std::make_shared<vector_type> (*p);
+            cowdetail::countSharedCopy (typeid (T).name(), p->size() * sizeof (T));
+        }
+        return *p;
     }
 
     static const vector_type& none() noexcept
