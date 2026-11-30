@@ -71,7 +71,7 @@ struct SfTarget
 
 const ChannelDef* channelOf (AudioEngine& engine, const SfTarget& target)
 {
-    const auto* c = target.locate ? target.locate (const_cast<Song&> (engine.getSong())) : nullptr;
+    const auto* c = target.locate ? cowRead ([&] { return target.locate (const_cast<Song&> (engine.getSong())); }) : nullptr;
     return c != nullptr && c->instrument == InstrumentKind::soundfont ? c : nullptr;
 }
 

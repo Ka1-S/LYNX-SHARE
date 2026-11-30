@@ -175,7 +175,7 @@ inline int clearRange (Song& song, const Range& r)
     }
     song.playlist = std::move (kept);
     for (const auto a : laneAutomations (song, r))
-        if (detail::clearCurve (song.automations[(std::size_t) a].points, r.from, r.to))
+        if (detail::clearCurve (song.automations[(std::size_t) a].points.edit(), r.from, r.to))
             ++changed;
     std::stable_sort (song.playlist.begin(), song.playlist.end(), [] (const Clip& a, const Clip& b) { return a.start < b.start; });
     return changed;
@@ -250,7 +250,7 @@ inline Range pasteRange (Song& song, std::int64_t at, int topTrack, const RangeC
         song.playlist.push_back (c);
     }
     for (const auto* lane : landing)
-        arrange::detail::lay (song.automations[(std::size_t) lane->automation].points, target.from, lane->points);
+        arrange::detail::lay (song.automations[(std::size_t) lane->automation].points.edit(), target.from, lane->points);
     std::stable_sort (song.playlist.begin(), song.playlist.end(), [] (const Clip& a, const Clip& b) { return a.start < b.start; });
     return target;
 }

@@ -1112,7 +1112,7 @@ int sendScaleToAll (Song& song, int track, int slot)
     publishScale (s);
     int n = 0;
     for (auto& t : song.mixer)
-        forEachTune (t.effects, [&] (EffectSlot& e) {
+        forEachTune (t.effects.edit(), [&] (EffectSlot& e) {
             if (&e == source || e.params[receiveScale] < 0.5f) return;
             applyScale (e.params.data(), s);
             ++n;

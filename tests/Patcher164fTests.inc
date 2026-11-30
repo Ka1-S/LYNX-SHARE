@@ -78,7 +78,7 @@ TEST (patcher164f_mixer_slot_patcher_notes_land_at_their_sample)
         song.channels[0].instrument = lynx::InstrumentKind::midiOut;
         lynx::midictl::MidiOutSettings s;
         s.port = 4;
-        lynx::midictl::writeMidiOut (song.channels[0].pluginState, s);
+        lynx::midictl::writeMidiOut (song.channels[0].pluginState.edit(), s);
         song.channels[0].mixerTrack = 1;
         lynx::EffectSlot slot = lynx::makeEffectSlot (lynx::EffectKind::patcher);
         slot.patcher.nodes = { generator (lynx::InstrumentKind::synth) };

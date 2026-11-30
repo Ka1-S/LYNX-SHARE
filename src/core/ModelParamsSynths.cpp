@@ -405,20 +405,20 @@ std::optional<float> dx10Get (const ChannelDef& c, const EngineParam& p)
     const auto v = dx10Param (c.pluginState, p.index);
     return v ? std::optional<float> ((float) *v) : std::nullopt;
 }
-bool dx10Set (ChannelDef& c, const EngineParam& p, float raw) { return dx10SetParam (c.pluginState, p.index, (int) std::lround (raw)); }
+bool dx10Set (ChannelDef& c, const EngineParam& p, float raw) { return dx10SetParam (c.pluginState.edit(), p.index, (int) std::lround (raw)); }
 
 // SimSynth: an empty state plays the plugin's defaults (simsynth::defaultState)
 std::optional<float> simGet (const ChannelDef& c, const EngineParam& p)
 {
     static const auto defaults = simsynth::defaultState();
-    const auto v = simsynth::hostParam (c.pluginState.empty() ? defaults : c.pluginState, p.index);
+    const auto v = simsynth::hostParam (c.pluginState.empty() ? defaults : c.pluginState.vec(), p.index);
     return v ? std::optional<float> ((float) *v) : std::nullopt;
 }
 bool simSet (ChannelDef& c, const EngineParam& p, float raw)
 {
     if (c.pluginState.empty())
         c.pluginState = simsynth::defaultState();
-    return simsynth::setHostParam (c.pluginState, p.index, (int) std::lround (raw));
+    return simsynth::setHostParam (c.pluginState.edit(), p.index, (int) std::lround (raw));
 }
 
 std::optional<float> ogunGet (const ChannelDef& c, const EngineParam& p)
@@ -426,7 +426,7 @@ std::optional<float> ogunGet (const ChannelDef& c, const EngineParam& p)
     const auto v = ogunParam (c.pluginState, p.index);
     return v ? std::optional<float> ((float) *v) : std::nullopt;
 }
-bool ogunSet (ChannelDef& c, const EngineParam& p, float raw) { return ogunSetParam (c.pluginState, p.index, (int) std::lround (raw)); }
+bool ogunSet (ChannelDef& c, const EngineParam& p, float raw) { return ogunSetParam (c.pluginState.edit(), p.index, (int) std::lround (raw)); }
 
 using Offset = int (*) (const std::vector<std::uint8_t>&, int);
 template <Offset offset>

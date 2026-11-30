@@ -27,7 +27,7 @@ lynx::PatchNode midiOutNode (int midiChannel, int port = 0)
     lynx::midictl::MidiOutSettings s;
     s.channel = midiChannel;
     s.port = port;
-    lynx::midictl::writeMidiOut (n.channel.pluginState, s);
+    lynx::midictl::writeMidiOut (n.channel.pluginState.edit(), s);
     return n;
 }
 
@@ -146,7 +146,7 @@ TEST (patcher_midi_out_channel_reaches_patchers_on_its_port)
     lynx::midictl::MidiOutSettings s;
     s.port = 4;
     s.channel = 2;
-    lynx::midictl::writeMidiOut (song.channels[0].pluginState, s);
+    lynx::midictl::writeMidiOut (song.channels[0].pluginState.edit(), s);
     song.channels[0].mixerTrack = 1;
     auto& target = song.channels[1];
     target = {};
@@ -185,7 +185,7 @@ TEST (patcher_midi_out_channel_reaches_patchers_on_its_port)
     auto other = song;
     lynx::midictl::MidiOutSettings s5 = s;
     s5.port = 5;
-    lynx::midictl::writeMidiOut (other.channels[0].pluginState, s5);
+    lynx::midictl::writeMidiOut (other.channels[0].pluginState.edit(), s5);
     CHECK (render (other) == 0.0); // another port: silence
 
     // the mixer-slot Patcher

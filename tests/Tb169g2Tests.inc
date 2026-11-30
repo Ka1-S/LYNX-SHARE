@@ -144,7 +144,7 @@ TEST (tb169g2_every_knob_moves_the_sound_sequencer_on)
         tb169g2::Player p (*c);
         p.inst->noteOn (40, 1.0f);
         CHECK (p.inst->selectedProgram() == 40);
-        CHECK (transistorBassSelectProgram (c->pluginState, 40));
+        CHECK (transistorBassSelectProgram (c->pluginState.edit(), 40));
         CHECK (transistorBassProgram (c->pluginState)->program == 40);
         tb169g2::sectionsOn (*c);
         const auto still = tb169g2::unmoved (*c, 40);
@@ -168,7 +168,7 @@ TEST (tb169g2_live_knob_after_note_program)
         std::vector<float> out;
         p.play (out, 10);
         auto followed = *c;
-        CHECK (transistorBassSelectProgram (followed.pluginState, p.inst->selectedProgram()));
+        CHECK (transistorBassSelectProgram (followed.pluginState.edit(), p.inst->selectedProgram()));
         p.inst->configure (followed, 140.0);
         CHECK (p.inst->selectedProgram() == 45); // (not rebuilt: still the note's program)
         p.play (out, 10);

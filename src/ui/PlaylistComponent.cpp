@@ -5213,7 +5213,7 @@ bool PlaylistComponent::laneMouseDown (const juce::MouseEvent& e)
     {
         if (point >= 0 && points.size() > 1)
             engine.editSong ([a, point] (Song& s) {
-                eraseAutomationPoint (s.automations[(std::size_t) a].points, point);
+                eraseAutomationPoint (s.automations[(std::size_t) a].points.edit(), point);
             });
         else if (point < 0)
             showLaneMenu (hit.track, hit.lane);
@@ -5254,7 +5254,7 @@ bool PlaylistComponent::laneMouseDown (const juce::MouseEvent& e)
     p.value = e.mods.isShiftDown() ? engine.getSong().automations[(std::size_t) a].valueAt ((double) p.tick)
                                    : laneValueOf (a, juce::jlimit (0.0f, 1.0f, (body.getBottom() - (float) e.y) / juce::jmax (1.0f, body.getHeight())));
     int added = -1;
-    engine.editSong ([a, p, &added] (Song& s) { added = insertAutomationPoint (s.automations[(std::size_t) a].points, p); });
+    engine.editSong ([a, p, &added] (Song& s) { added = insertAutomationPoint (s.automations[(std::size_t) a].points.edit(), p); });
     drag = Drag::lanePoint;
     autoPoint = added;
     return true;
@@ -5274,14 +5274,14 @@ void PlaylistComponent::laneDrawTo (const juce::MouseEvent& e)
     const auto fromValue = drawValue;
     if (drawFreehand)
         engine.editSong ([a, from, fromValue, tick, value] (Song& s) {
-            drawmode::drawLine (s.automations[(std::size_t) a].points, from, fromValue, tick, value);
+            drawmode::drawLine (s.automations[(std::size_t) a].points.edit(), from, fromValue, tick, value);
         });
     else
     {
         const auto steps = drawmode::stepsAlong (from, fromValue, tick, value, gridTicks());
         engine.editSong ([a, steps] (Song& s) {
             for (const auto& step : steps)
-                drawmode::drawStep (s.automations[(std::size_t) a].points, step.cell.from, step.cell.to, step.value);
+                drawmode::drawStep (s.automations[(std::size_t) a].points.edit(), step.cell.from, step.cell.to, step.value);
         });
     }
     drawTick = tick;
@@ -5680,7 +5680,7 @@ PlaylistComponent::CurveRef PlaylistComponent::curveOf (int clip) const
         return {};
     const auto& c = song.playlist[(std::size_t) clip];
     if (c.kind == ClipKind::automation && c.automation >= 0 && c.automation < (int) song.automations.size())
-        return { &song.automations[(std::size_t) c.automation].points, c.automation, 0 };
+        return { &song.automations[(std::size_t) c.automation].points.vec(), c.automation, 0 };
     if (const auto* e = clipenv::of (song, c); e != nullptr && e->shown != 0)
         return { &clipenv::laneOf (*e, e->shown), -1, e->shown };
     return {};
@@ -5693,7 +5693,7 @@ void PlaylistComponent::editCurve (int clip, const std::function<void (std::vect
             return;
         auto& c = s.playlist[(std::size_t) clip];
         if (c.kind == ClipKind::automation && c.automation >= 0 && c.automation < (int) s.automations.size())
-            fn (s.automations[(std::size_t) c.automation].points);
+            fn (s.automations[(std::size_t) c.automation].points.edit());
         else if (const auto* e = clipenv::of (s, c); e != nullptr && e->shown != 0)
         {
             auto& own = clipenv::own (s, c);
@@ -5860,11 +5860,11 @@ juce::PopupMenu PlaylistComponent::getAutomationPointMenuForSnapshot (int clip, 
         engine.editSong ([a, point] (Song& s) {
             auto& points = s.automations[(std::size_t) a].points;
             if (points.size() > 1)
-                eraseAutomationPoint (points, point);
+                eraseAutomationPoint (points.edit(), point);
         });
     });
     addAutomationModeItems (menu, automationPointMode (automation.points, point), point > 0, [this, a, point] (int mode) {
-        engine.editSong ([a, point, mode] (Song& s) { setAutomationPointMode (s.automations[(std::size_t) a].points, point, mode); });
+        engine.editSong ([a, point, mode] (Song& s) { setAutomationPointMode (s.automations[(std::size_t) a].points.edit(), point, mode); });
     });
     menu.addSeparator();
     menu.addItem (tr ("Copy value"), [value] { copiedAutomationValue() = value; });
@@ -5878,7 +5878,7 @@ juce::PopupMenu PlaylistComponent::getAutomationPointMenuForSnapshot (int clip, 
     menu.addItem (tr ("Type in value..."), [this, a, point] { typeAutomationPointValue (engine, a, point); });
     menu.addSeparator();
     menu.addItem (tr ("Straight segment (reset the curve)"), point + 1 < (int) automation.points.size(), false, [this, a, point] {
-        engine.editSong ([a, point] (Song& s) { setAutomationSegmentTension (s.automations[(std::size_t) a].points, point, 0.0f); });
+        engine.editSong ([a, point] (Song& s) { setAutomationSegmentTension (s.automations[(std::size_t) a].points.edit(), point, 0.0f); });
     });
     menu.addItem (tr ("Edit points..."), [this, a] { openAutomationEditor (engine, a); });
     return menu;
@@ -8261,7 +8261,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
             const auto range = juce::jmax (30.0f, laneBody (laneTrack, laneIndex).getHeight()) * (flmods::ctrl (e.mods) ? 4.0f : 1.0f);
             const auto up = -(float) e.getDistanceFromDragStartY() / range;
             const auto tension = juce::jlimit (-1.0f, 1.0f, tensionStart + tensionSign * up);
-            engine.editSong ([a, i = autoPoint, tension] (Song& s) { setAutomationSegmentTension (s.automations[(std::size_t) a].points, i, tension); });
+            engine.editSong ([a, i = autoPoint, tension] (Song& s) { setAutomationSegmentTension (s.automations[(std::size_t) a].points.edit(), i, tension); });
             return;
         }
 

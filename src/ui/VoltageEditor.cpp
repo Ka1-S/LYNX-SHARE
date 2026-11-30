@@ -193,7 +193,7 @@ private:
 
     voltage::Settings current() const
     {
-        if (const auto* c = locate (const_cast<Song&> (engine.getSong())))
+        if (const auto* c = cowRead ([&] { return locate (const_cast<Song&> (engine.getSong())); }))
             if (auto s = voltage::parse (c->pluginState))
                 return *s;
         return {};

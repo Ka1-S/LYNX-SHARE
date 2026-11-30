@@ -61,7 +61,7 @@ TEST (gen169l_drumaxx_through_fl_host_pan_law)
     CHECK (c.has_value());
     if (! c)
         return;
-    drumaxxSetParam (c->pluginState, 0x2cc, 0.0f); // (the master limiter off: the rest of the chain is linear in the gains)
+    drumaxxSetParam (c->pluginState.edit(), 0x2cc, 0.0f); // (the master limiter off: the rest of the chain is linear in the gains)
     const int lead = 8192, length = lead + 44100;
     const auto reference = [&] (double finalVol) {
         drumaxx::RefNote n;

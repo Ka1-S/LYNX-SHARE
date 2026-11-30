@@ -3570,11 +3570,11 @@ bool tbSetValue (ChannelDef& c, const EngineParam& p, float raw)
     if (p.index >= 0x2A)
     {
         const auto st = parseState (c.pluginState);
-        if (seqWriteInPlace (c.pluginState, st, p.index, raw))
+        if (seqWriteInPlace (c.pluginState.edit(), st, p.index, raw))
             return true;
         const auto field = (p.index - tbseq::firstStep) % 5;
         return st.usable && p.index >= tbseq::firstStep && field == 4 && std::isfinite (raw)
-            && addAccentByte (c.pluginState, st, (std::size_t) ((p.index - tbseq::firstStep) / 5), raw >= 0.5f);
+            && addAccentByte (c.pluginState.edit(), st, (std::size_t) ((p.index - tbseq::firstStep) / 5), raw >= 0.5f);
     }
     const auto at = transistorBassParamOffset (c.pluginState, p.index);
     if (at < 0 || ! std::isfinite (raw))

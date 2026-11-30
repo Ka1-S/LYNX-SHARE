@@ -574,7 +574,7 @@ void writeRecordedStretch (Automation& a, std::vector<AutomationPoint> fresh, Au
     if (hasAfter)
         a.points.push_back ({ l1 + 1, oldAfter, 0.0f });
     std::stable_sort (a.points.begin(), a.points.end(), [] (const AutomationPoint& x, const AutomationPoint& y) { return x.tick < y.tick; });
-    thinAutomation (a.points, from, l1);
+    thinAutomation (a.points.edit(), from, l1);
     w.lastLocal = l1;
 }
 

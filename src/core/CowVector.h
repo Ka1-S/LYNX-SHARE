@@ -15,12 +15,20 @@
 // good until the vector is next copied for the history (AudioEngine::editSong / editLevels / editSongPatternOrder take
 // that copy before they run their edit); the modifiers that take iterators (insert, erase, emplace) accept iterators of
 // either the const or the non-const view and work out their position before the buffer is made unique.
+//
+// Round 190sz (QUEUE item 54): the channel list, the mixer, each insert's effect slots, the other arrangements' clips, the
+// automation clips and their points, and the plugin states (ChannelDef::pluginState, EffectSlot::state, PluginRef::state
+// as a CowString) are CowVectors too. A buffer copied because it was shared copies its elements inside a ShareCopies
+// scope, so the containers in them stay shared: a channel's level changed copies the channel list (its ChannelDefs), not
+// every channel's plugin state. CowReads lets code that only reads go through a non-const view without copying.
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <iterator>
 #include <memory>
+#include <string>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -39,7 +47,57 @@ inline std::atomic<std::uint64_t>& sharedCopies() noexcept
     static std::atomic<std::uint64_t> n { 0 };
     return n;
 }
+// round 190sz: the bytes those copies took (their elements' own size; for checks)
+inline std::atomic<std::uint64_t>& sharedCopyBytes() noexcept
+{
+    static std::atomic<std::uint64_t> n { 0 };
+    return n;
+}
+// round 190sz: called on every such copy when set (the audit of non-const reads: --undomem190sp --trace prints where
+// it happened); `what` is the element type's name, `bytes` its elements' size
+using SharedCopyHook = void (*) (const char* what, std::size_t bytes);
+inline std::atomic<SharedCopyHook>& sharedCopyHook() noexcept
+{
+    static std::atomic<SharedCopyHook> hook { nullptr };
+    return hook;
+}
+inline void countSharedCopy (const char* what, std::size_t bytes) noexcept
+{
+    sharedCopies().fetch_add (1, std::memory_order_relaxed);
+    sharedCopyBytes().fetch_add (bytes, std::memory_order_relaxed);
+    if (const auto hook = sharedCopyHook().load (std::memory_order_relaxed))
+        hook (what, bytes);
+}
 } // namespace cowdetail
+
+namespace cowdetail
+{
+inline int& readDepth() noexcept
+{
+    thread_local int depth = 0;
+    return depth;
+}
+} // namespace cowdetail
+
+// Round 190sz: while one is open on this thread, a read through a non-const CowVector (operator[], begin(), front()...)
+// reads its buffer as it is, shared or not, instead of copying it first. Only for code that reads: the editors' lookups
+// through a locator that takes a Song& (a std::function<ChannelDef* (Song&)> also used for edits) and return a const
+// pointer, e.g. `cowRead ([&] { return locate (const_cast<Song&> (engine.getSong())); })`. A change made inside one
+// would reach the undo history's copy: edit(), the modifiers and assignments still copy a shared buffer first.
+struct CowReads
+{
+    CowReads() noexcept { ++cowdetail::readDepth(); }
+    ~CowReads() { --cowdetail::readDepth(); }
+    CowReads (const CowReads&) = delete;
+    CowReads& operator= (const CowReads&) = delete;
+    static bool active() noexcept { return cowdetail::readDepth() > 0; }
+};
+template <typename Fn>
+auto cowRead (Fn&& fn)
+{
+    const CowReads reads;
+    return fn();
+}
 
 // While one is open on this thread, copies of CowVectors share their buffers (the undo history's copies of the song).
 struct ShareCopies
@@ -139,22 +197,25 @@ public:
             p = std::make_shared<vector_type>();
         else if (p.use_count() > 1)
         {
+            // round 190sz: the elements' own shared containers (a channel's plugin state, an insert's effect slots...)
+            // stay shared with the history's copy: only this level is copied, each inner one when it is next changed
+            const ShareCopies inner;
             p = std::make_shared<vector_type> (*p);
-            cowdetail::sharedCopies().fetch_add (1, std::memory_order_relaxed);
+            cowdetail::countSharedCopy (typeid (T).name(), p->size() * sizeof (T));
         }
         return *p;
     }
-    T& operator[] (size_type i) { return edit()[i]; }
-    T& at (size_type i) { return edit().at (i); }
-    T& front() { return edit().front(); }
-    T& back() { return edit().back(); }
+    T& operator[] (size_type i) { return access()[i]; }
+    T& at (size_type i) { return access().at (i); }
+    T& front() { return access().front(); }
+    T& back() { return access().back(); }
     // (an empty vector hands out an empty range without making a buffer: no allocation, e.g. on the audio thread, which
     // reads its own copies of the song)
-    T* data() { return p != nullptr ? edit().data() : nullptr; }
-    iterator begin() { return p != nullptr ? edit().begin() : noneEditable().begin(); }
-    iterator end() { return p != nullptr ? edit().end() : noneEditable().end(); }
-    reverse_iterator rbegin() { return p != nullptr ? edit().rbegin() : noneEditable().rbegin(); }
-    reverse_iterator rend() { return p != nullptr ? edit().rend() : noneEditable().rend(); }
+    T* data() { return p != nullptr ? access().data() : nullptr; }
+    iterator begin() { return p != nullptr ? access().begin() : noneEditable().begin(); }
+    iterator end() { return p != nullptr ? access().end() : noneEditable().end(); }
+    reverse_iterator rbegin() { return p != nullptr ? access().rbegin() : noneEditable().rbegin(); }
+    reverse_iterator rend() { return p != nullptr ? access().rend() : noneEditable().rend(); }
 
     void clear() noexcept
     {
@@ -236,6 +297,14 @@ public:
 private:
     std::shared_ptr<vector_type> p; // null = empty
 
+    // the non-const element accessors: the buffer made this vector's own, or inside CowReads the buffer as it is
+    vector_type& access()
+    {
+        if (p != nullptr && CowReads::active())
+            return *p;
+        return edit();
+    }
+
     static const vector_type& none() noexcept
     {
         static const vector_type empty;
@@ -261,4 +330,110 @@ void swap (CowVector<T>& a, CowVector<T>& b) noexcept
 {
     a.swap (b);
 }
+
+// Round 190sz: a std::string the undo history can share in the same way (a hosted plugin's saved state, PluginRef::state:
+// base64 text that can be megabytes, the same in every step until the plugin's settings change). Reading never copies; a
+// change (edit(), assignment, clear) makes the text this string's own first. Converts to const std::string&.
+class CowString
+{
+public:
+    using size_type = std::string::size_type;
+    using const_iterator = std::string::const_iterator;
+    static constexpr size_type npos = std::string::npos;
+
+    CowString() noexcept = default;
+    CowString (const std::string& s) { if (! s.empty()) p = std::make_shared<std::string> (s); }
+    CowString (std::string&& s) { if (! s.empty()) p = std::make_shared<std::string> (std::move (s)); }
+    CowString (const char* s) : CowString (std::string (s != nullptr ? s : "")) {}
+    CowString (const CowString& o) : p (copyOf (o)) {}
+    CowString (CowString&& o) noexcept = default;
+    CowString& operator= (const CowString& o)
+    {
+        if (this != &o)
+            p = copyOf (o);
+        return *this;
+    }
+    CowString& operator= (CowString&& o) noexcept = default;
+    CowString& operator= (const std::string& s)
+    {
+        if (p != nullptr && p.use_count() == 1)
+            *p = s;
+        else
+            p = s.empty() ? nullptr : std::make_shared<std::string> (s);
+        return *this;
+    }
+    CowString& operator= (std::string&& s)
+    {
+        if (p != nullptr && p.use_count() == 1)
+            *p = std::move (s);
+        else
+            p = s.empty() ? nullptr : std::make_shared<std::string> (std::move (s));
+        return *this;
+    }
+    CowString& operator= (const char* s) { return *this = std::string (s != nullptr ? s : ""); }
+
+    // ---- reading (never copies) ----
+    const std::string& str() const noexcept { return p != nullptr ? *p : none(); }
+    operator const std::string&() const noexcept { return str(); }
+    size_type size() const noexcept { return p != nullptr ? p->size() : 0; }
+    size_type length() const noexcept { return size(); }
+    bool empty() const noexcept { return p == nullptr || p->empty(); }
+    const char* data() const noexcept { return str().data(); }
+    const char* c_str() const noexcept { return str().c_str(); }
+    const_iterator begin() const noexcept { return str().begin(); }
+    const_iterator end() const noexcept { return str().end(); }
+    char operator[] (size_type i) const noexcept { return (*p)[i]; }
+    std::string substr (size_type pos = 0, size_type n = npos) const { return str().substr (pos, n); }
+    int compare (const std::string& o) const noexcept { return str().compare (o); }
+    bool sharesWith (const CowString& o) const noexcept { return p != nullptr && p == o.p; }
+    const void* identity() const noexcept { return p.get(); }
+
+    // ---- writing ----
+    std::string& edit()
+    {
+        if (p == nullptr)
+            p = std::make_shared<std::string>();
+        else if (p.use_count() > 1)
+        {
+            p = std::make_shared<std::string> (*p);
+            cowdetail::countSharedCopy ("CowString", p->size());
+        }
+        return *p;
+    }
+    void clear() noexcept
+    {
+        if (p != nullptr && p.use_count() == 1)
+            p->clear();
+        else
+            p = nullptr;
+    }
+    template <typename... Args>
+    CowString& assign (Args&&... args)
+    {
+        edit().assign (std::forward<Args> (args)...);
+        return *this;
+    }
+    void swap (CowString& o) noexcept { p.swap (o.p); }
+
+    friend bool operator== (const CowString& a, const CowString& b) noexcept { return a.p == b.p || a.str() == b.str(); }
+    friend bool operator== (const CowString& a, const std::string& b) noexcept { return a.str() == b; }
+    friend bool operator== (const CowString& a, const char* b) noexcept { return a.str() == b; }
+    friend std::string operator+ (const CowString& a, const std::string& b) { return a.str() + b; }
+    friend std::string operator+ (const std::string& a, const CowString& b) { return a + b.str(); }
+
+private:
+    std::shared_ptr<std::string> p; // null = empty
+
+    static const std::string& none() noexcept
+    {
+        static const std::string empty;
+        return empty;
+    }
+    static std::shared_ptr<std::string> copyOf (const CowString& o)
+    {
+        if (o.p == nullptr || o.p->empty())
+            return nullptr;
+        return ShareCopies::active() ? o.p : std::make_shared<std::string> (*o.p);
+    }
+};
 } // namespace lynx

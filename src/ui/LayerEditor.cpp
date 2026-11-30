@@ -124,7 +124,7 @@ public:
                                 std::function<void (ChannelDef&, double)> set) {
                 k = std::make_unique<ctlui::Knob> (&engine, spec,
                                                    [this, get] {
-                                                       const auto* l = source.layer (const_cast<Song&> (engine.getSong()));
+                                                       const auto* l = cowRead ([&] { return source.layer (const_cast<Song&> (engine.getSong())); });
                                                        return l != nullptr ? get (*l) : 0.0;
                                                    },
                                                    [this, set] (double v) { editLayer ([set, v] (ChannelDef& l) { set (l, v); }); });
@@ -306,12 +306,12 @@ private:
     const LayerSettings& settings() const
     {
         static const LayerSettings none;
-        const auto* l = source.layer (const_cast<Song&> (engine.getSong()));
+        const auto* l = cowRead ([&] { return source.layer (const_cast<Song&> (engine.getSong())); });
         return l != nullptr ? l->layer : none;
     }
     std::vector<const ChannelDef*> children() const
     {
-        const auto kids = source.children (const_cast<Song&> (engine.getSong()));
+        const auto kids = cowRead ([&] { return source.children (const_cast<Song&> (engine.getSong())); });
         return { kids.begin(), kids.end() };
     }
     // a child's channel index (a Channel Rack Layer; −1 on a node)
@@ -391,7 +391,7 @@ private:
     {
         using namespace theme;
         const auto keysTop = (float) area.getY() + 26.0f;
-        const auto* self = source.layer (const_cast<Song&> (engine.getSong()));
+        const auto* self = cowRead ([&] { return source.layer (const_cast<Song&> (engine.getSong())); });
         const auto root = self != nullptr ? self->misc.rootNote : 60;
         // one lane per child above the keys (up to 4 lanes; more children share them)
         const auto lanes = juce::jlimit (1, 4, (int) kids.size());

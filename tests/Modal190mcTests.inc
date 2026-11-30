@@ -256,15 +256,15 @@ TEST (modal190mc_tb_program_row)
     const auto before = value (2);
     CHECK (modelparams::setRawValue (*c, 2, before > 0.5f ? 0.1f : 0.9f));
     CHECK (transistorBassBank (c->pluginState)->edited);
-    auto read = c->pluginState;
+    auto read = c->pluginState.vec();
     CHECK (transistorBassReadPatch (read));
     auto readChannel = *c;
     readChannel.pluginState = read;
     CHECK (modelparams::rawValue (readChannel, 2).value_or (-1.0f) == before && ! transistorBassBank (read)->edited);
-    auto written = c->pluginState;
+    auto written = c->pluginState.vec();
     CHECK (transistorBassWritePatch (written) && ! transistorBassBank (written)->edited);
     // renaming a patch and a sequence: the state stays readable, every value the same
-    auto renamed = c->pluginState;
+    auto renamed = c->pluginState.vec();
     CHECK (transistorBassRename (renamed, true, 10, "My acid line"));
     CHECK (transistorBassRename (renamed, false, 20, "Seq"));
     CHECK (transistorBassStateUsable (renamed));

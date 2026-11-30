@@ -1468,7 +1468,7 @@ void numberChorusInstances (Song& song)
         }
     };
     for (auto& t : song.mixer)
-        walk (t.effects);
+        walk (t.effects.edit());
 }
 std::optional<EffectSlot> chorusFromFl (const std::string& pluginName, const std::vector<std::uint8_t>& state)
 {

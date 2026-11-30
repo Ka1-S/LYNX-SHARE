@@ -12,13 +12,18 @@
         return lynx::ProjectFile::toJsonExact (copy);
     }
 
-    // one edit of the usual kinds, through the engine (one undo step each); `kindOut`: which one it was
-    static void undoEdit190sp (lynx::AudioEngine& engine, std::mt19937& rng, int* kindOut = nullptr)
+    // round 190sz: the kinds of undoEdit190sp (the first 7 are 190sp's: the same random sequence with `kinds` = 7)
+    static constexpr int undoKinds190sz = 12;
+
+    // one edit of the usual kinds, through the engine (one undo step each); `kindOut`: which one it was. `kinds` (round
+    // 190sz): 7 = 190sp's kinds; 12 adds a mixer slot's knob, an effect slot's saved state, a channel's plugin state, an
+    // effect slot added / removed and a channel renamed
+    static void undoEdit190sp (lynx::AudioEngine& engine, std::mt19937& rng, int* kindOut = nullptr, int kinds = 7)
     {
         using namespace lynx;
         const auto& s = engine.getSong();
         const auto pick = [&rng] (std::size_t n) { return n == 0 ? (std::size_t) 0 : (std::size_t) (rng() % n); };
-        const auto kind = rng() % 7;
+        const auto kind = rng() % (unsigned) juce::jlimit (1, undoKinds190sz, kinds);
         if (kindOut != nullptr)
             *kindOut = (int) kind;
         const auto p = pick (s.patterns.size());
@@ -58,14 +63,89 @@
                     break;
                 case 5: // a Patcher node moved (a Live rack's device)
                 {
-                    for (auto& ch : song.channels)
-                        if (! ch.patcher.nodes.empty())
+                    // (round 190sz: found through the const view, so only the channel that is changed is copied)
+                    for (std::size_t i = 0; i < song.channels.size(); ++i)
+                        if (const auto& nodes = std::as_const (song.channels)[i].patcher.nodes; ! nodes.empty())
                         {
-                            ch.patcher.nodes[pick (ch.patcher.nodes.size())].x += 5.0f;
+                            auto& ch = song.channels[i];
+                            ch.patcher.nodes[pick (nodes.size())].x += 5.0f;
                             return;
                         }
                     break;
                 }
+                // ---- round 190sz (QUEUE item 54) ----
+                case 7: // a mixer slot's knob
+                case 8: // an effect slot's saved state (FL's raw state, or a hosted plugin's)
+                {
+                    std::vector<std::pair<std::size_t, std::size_t>> slots;
+                    for (std::size_t t = 0; t < song.mixer.size(); ++t)
+                        for (std::size_t e = 0; e < std::as_const (song.mixer)[t].effects.size(); ++e)
+                        {
+                            const auto& slot = std::as_const (song.mixer)[t].effects[e];
+                            if (kind == 7 || ! slot.state.empty() || ! slot.plugin.state.empty())
+                                slots.emplace_back (t, e);
+                        }
+                    if (slots.empty())
+                        break;
+                    const auto [t, e] = slots[pick (slots.size())];
+                    auto& slot = song.mixer[t].effects[e];
+                    if (kind == 7)
+                        slot.params[pick (8)] = value;
+                    else if (! std::as_const (slot).state.empty())
+                        slot.state[pick (slot.state.size())] ^= 0x01;
+                    else
+                    {
+                        auto text = slot.plugin.state.str();
+                        auto& c = text[pick (text.size())];
+                        c = c == 'A' ? 'B' : 'A';
+                        slot.plugin.state = std::move (text);
+                    }
+                    break;
+                }
+                case 9: // a channel's plugin state (a native FL engine's saved state, or a hosted plugin's)
+                {
+                    std::vector<std::size_t> withState;
+                    for (std::size_t i = 0; i < song.channels.size(); ++i)
+                        if (const auto& ch = std::as_const (song.channels)[i]; ! ch.pluginState.empty() || ! ch.plugin.state.empty())
+                            withState.push_back (i);
+                    if (withState.empty())
+                        break;
+                    auto& ch = song.channels[withState[pick (withState.size())]];
+                    if (! std::as_const (ch).pluginState.empty())
+                    {
+                        // (its last byte flipped: another state, which the engine reads back)
+                        auto& last = ch.pluginState[ch.pluginState.size() - 1];
+                        last = (std::uint8_t) (last ^ 0x01);
+                    }
+                    else
+                    {
+                        auto text = ch.plugin.state.str();
+                        auto& c = text[pick (text.size())];
+                        c = c == 'A' ? 'B' : 'A';
+                        ch.plugin.state = std::move (text);
+                    }
+                    break;
+                }
+                case 10: // an effect slot added to an insert (or its last one removed when it is full)
+                {
+                    if (song.mixer.size() < 2)
+                        break;
+                    auto& track = song.mixer[1 + pick (song.mixer.size() - 1)];
+                    if (track.effects.size() >= 8)
+                        track.effects.pop_back();
+                    else
+                    {
+                        EffectSlot slot;
+                        slot.kind = EffectKind::eq;
+                        slot.params[0] = value;
+                        track.effects.push_back (slot);
+                    }
+                    break;
+                }
+                case 11: // a channel renamed
+                    if (c < song.channels.size())
+                        song.channels[c].name += "*";
+                    break;
                 default: // a note deleted
                     if (p < song.patterns.size() && ! song.patterns[p].notes.empty())
                         song.patterns[p].notes.erase (song.patterns[p].notes.cbegin() + (std::ptrdiff_t) pick (song.patterns[p].notes.size()));
@@ -89,6 +169,28 @@
             auto song = makeShowcaseSong (0);
             if (! song.channels.empty()) // (a Patcher graph whose nodes the history shares)
                 song.channels[0].patcher.nodes.resize (3);
+            // round 190sz: saved states the history shares too (an effect slot's FL state and a hosted plugin's text, a
+            // channel's native engine state and a hosted instrument's text), for the mixer and plugin state edits
+            if (song.mixer.size() < 3)
+                song.mixer.resize (3);
+            for (std::size_t t = 1; t < 3; ++t)
+            {
+                EffectSlot slot;
+                slot.kind = EffectKind::eq;
+                for (int b = 0; b < 64; ++b)
+                    slot.state.push_back ((std::uint8_t) (b * 7 + (int) t));
+                song.mixer[t].effects.push_back (slot);
+                EffectSlot hosted;
+                hosted.kind = EffectKind::eq;
+                hosted.plugin.state = std::string (96, 'A') + "==";
+                song.mixer[t].effects.push_back (hosted);
+            }
+            if (song.channels.size() > 2)
+            {
+                for (int b = 0; b < 48; ++b)
+                    song.channels[1].pluginState.push_back ((std::uint8_t) b);
+                song.channels[2].plugin.state = std::string (80, 'A');
+            }
             engine.setSong (std::move (song));
             engine.setUndoLevels (200);
             std::mt19937 rng (seed);
@@ -97,7 +199,7 @@
             for (int i = 0; i < edits; ++i)
             {
                 states.push_back (undoState190sp (engine.getSong()));
-                undoEdit190sp (engine, rng);
+                undoEdit190sp (engine, rng, nullptr, undoKinds190sz);
             }
             const auto end = undoState190sp (engine.getSong());
             check ("seed " + juce::String (seed) + ": " + juce::String (edits) + " edits, " + juce::String (engine.getHistoryPosition()) + " undo steps",
@@ -124,7 +226,7 @@
             engine.jumpToHistory (edits / 2);
             const auto middle = undoState190sp (engine.getSong());
             check ("seed " + juce::String (seed) + ": a jump to the middle", middle == states[(std::size_t) edits / 2]);
-            undoEdit190sp (engine, rng);
+            undoEdit190sp (engine, rng, nullptr, undoKinds190sz);
             engine.undo();
             check ("seed " + juce::String (seed) + ": an edit there, undone: the middle state again", undoState190sp (engine.getSong()) == middle);
             engine.jumpToHistory (0);
@@ -146,7 +248,23 @@
        #endif
     }
 
-    void runUndoMemory190sp (const juce::File& project, const juce::File& report, int steps)
+   #if JUCE_LINUX && __has_include(<execinfo.h>)
+    // round 190sz: --trace, where each shared container was copied (the non-const reads the audit looks for): the
+    // return addresses, for addr2line -f -C -e LYNX (the binary's offsets: the load address is subtracted)
+    static void traceSharedCopy190sz (const char* what, std::size_t bytes)
+    {
+        void* frames[24];
+        const auto n = backtrace (frames, 24);
+        Dl_info self {};
+        dladdr ((void*) &traceSharedCopy190sz, &self);
+        std::fprintf (stderr, "COPY %s %zu bytes:", what, bytes);
+        for (int f = 1; f < n; ++f)
+            std::fprintf (stderr, " 0x%zx", (std::size_t) ((const char*) frames[f] - (const char*) self.dli_fbase));
+        std::fprintf (stderr, "\n");
+    }
+   #endif
+
+    void runUndoMemory190sp (const juce::File& project, const juce::File& report, int steps, int kinds = 7, bool trace = false)
     {
         using namespace lynx;
         juce::String text;
@@ -168,34 +286,55 @@
         const auto copiesBefore = cowdetail::sharedCopies().load();
        #endif
         std::mt19937 rng (190);
+        if (kinds != 7)
+            line ("edit kinds: " + juce::String (kinds) + " (round 190sz)");
+       #if __has_include("core/CowVector.h") && JUCE_LINUX && __has_include(<execinfo.h>)
+        if (trace)
+            cowdetail::sharedCopyHook().store (&traceSharedCopy190sz);
+       #else
+        (void) trace;
+       #endif
+       #if __has_include("core/CowVector.h")
+        const auto bytesBefore = cowdetail::sharedCopyBytes().load();
+       #endif
         const auto t0 = juce::Time::getMillisecondCounterHiRes();
-        std::array<std::uint64_t, 7> kindCopies {}, kindCount {};
+        std::array<std::uint64_t, undoKinds190sz> kindCopies {}, kindCount {}, kindBytes {};
         for (int i = 0; i < steps; ++i)
         {
             int kind = 0;
            #if __has_include("core/CowVector.h")
             const auto c0 = cowdetail::sharedCopies().load();
+            const auto b0 = cowdetail::sharedCopyBytes().load();
            #endif
-            undoEdit190sp (*engine, rng, &kind);
+            undoEdit190sp (*engine, rng, &kind, kinds);
+            if (trace)
+                std::fprintf (stderr, "EDIT %d was kind %d\n", i, kind);
             ++kindCount[(std::size_t) kind];
            #if __has_include("core/CowVector.h")
             kindCopies[(std::size_t) kind] += cowdetail::sharedCopies().load() - c0;
+            kindBytes[(std::size_t) kind] += cowdetail::sharedCopyBytes().load() - b0;
            #endif
         }
+       #if __has_include("core/CowVector.h")
+        cowdetail::sharedCopyHook().store (nullptr);
+       #endif
         const auto editMs = juce::Time::getMillisecondCounterHiRes() - t0;
         {
             juce::String perKind;
-            const char* names[] = { "note up", "note added", "clip moved", "channel level", "mixer level", "Patcher node", "note deleted" };
-            for (std::size_t k = 0; k < kindCount.size(); ++k)
-                perKind << names[k] << " " << (juce::int64) kindCount[k] << "x/" << (juce::int64) kindCopies[k] << " copies; ";
-            line ("edits by kind (count / shared containers copied): " + perKind);
+            const char* names[] = { "note up", "note added", "clip moved", "channel level", "mixer level", "Patcher node", "note deleted",
+                                    "mixer slot knob", "effect slot state", "channel plugin state", "effect slot added / removed", "channel renamed" };
+            for (std::size_t k = 0; k < (std::size_t) kinds; ++k)
+                perKind << names[k] << " " << (juce::int64) kindCount[k] << "x/" << (juce::int64) kindCopies[k] << " copies ("
+                        << juce::String ((double) kindBytes[k] / 1024.0, 0) << " KB); ";
+            line ("edits by kind (count / shared containers copied (their bytes)): " + perKind);
         }
         const auto after = processMemoryMb190sp();
         line ("steps " + juce::String (engine->getHistoryPosition()) + " of " + juce::String (steps) + " edits, in " + juce::String (editMs, 0) + " ms ("
               + juce::String (editMs / juce::jmax (1, steps), 2) + " ms an edit)");
        #if __has_include("core/CowVector.h")
         line ("shared containers copied by the edits: " + juce::String ((juce::int64) (cowdetail::sharedCopies().load() - copiesBefore)) + " ("
-              + juce::String ((double) (cowdetail::sharedCopies().load() - copiesBefore) / juce::jmax (1, steps), 1) + " an edit)");
+              + juce::String ((double) (cowdetail::sharedCopies().load() - copiesBefore) / juce::jmax (1, steps), 1) + " an edit, "
+              + juce::String ((double) (cowdetail::sharedCopyBytes().load() - bytesBefore) / 1048576.0, 2) + " MB)");
        #endif
         line ("history bytes (the cap's count): " + juce::String ((double) engine->getUndoBytes() / 1048576.0, 2) + " MB");
         line ("process memory: " + juce::String (before, 1) + " MB before, " + juce::String (after, 1) + " MB after: +" + juce::String (after - before, 1) + " MB");

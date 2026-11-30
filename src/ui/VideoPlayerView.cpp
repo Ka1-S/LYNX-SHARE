@@ -529,7 +529,7 @@ private:
     static std::int64_t units (double s) noexcept { return (std::int64_t) std::llround (juce::jmax (0.0, s) * (double) video::unitsPerSecond); }
     double endTime() const { return settings.end > 0 ? seconds (settings.end) : info.duration; }
 
-    const ChannelDef* def() const { return locate ? locate (const_cast<Song&> (engine.getSong())) : nullptr; }
+    const ChannelDef* def() const { return locate ? cowRead ([&] { return locate (const_cast<Song&> (engine.getSong())); }) : nullptr; }
 
     void edit (std::function<void (video::Settings&)> change, bool undoable = true)
     {

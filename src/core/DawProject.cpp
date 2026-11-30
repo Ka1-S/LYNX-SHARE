@@ -358,7 +358,7 @@ std::optional<EffectSlot> effectFromStateText (const std::string& text)
         slot.params[k++] = f;
         at = sp + 1;
     }
-    if (v.count ("state") && ! unhex (v["state"], slot.state))
+    if (v.count ("state") && ! unhex (v["state"], slot.state.edit()))
         return std::nullopt;
     slot.samplePath = lineUnescape (v["sample"]);
     slot.presetName = lineUnescape (v["preset"]);

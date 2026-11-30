@@ -5072,7 +5072,7 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
             Arrangement arrangement;
             arrangement.name = a["name"].toString().toStdString();
             arrangement.clips = clipsFromVar (a["clips"], song);
-            keepOldClipFades (arrangement.clips);
+            keepOldClipFades (arrangement.clips.edit());
             for (auto& c : arrangement.clips) // (round 190fm: a clip never points at a groove the pool does not have)
                 if (c.groove != 0 && (c.kind != ClipKind::pattern || groove::find (song.grooves, c.groove) == nullptr))
                     c.groove = 0;

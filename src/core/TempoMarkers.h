@@ -172,12 +172,12 @@ inline int add (Song& song, std::int64_t tick, double bpm, bool glide = false)
         p.value = value;
         p.mode = flcurve::hold;
         points.push_back (p);
-        detail::sortPoints (points);
+        detail::sortPoints (points.edit());
         it = std::find_if (points.begin() + 1, points.end(), [at] (const AutomationPoint& q) { return q.tick == at; });
     }
     it->value = value;
     const auto i = (std::size_t) (it - points.begin());
-    detail::setSegment (points, i, glide);
+    detail::setSegment (points.edit(), i, glide);
     // the segment after it keeps its own mode; a new last point holds
     if (i + 1 == points.size())
         points[i].mode = flcurve::hold;
@@ -208,7 +208,7 @@ inline void setGlide (Song& song, int marker, bool glide)
 {
     if (! valid (song, marker))
         return;
-    detail::setSegment (song.automations[(std::size_t) automationIndex (song)].points, (std::size_t) marker + 1, glide);
+    detail::setSegment (song.automations[(std::size_t) automationIndex (song)].points.edit(), (std::size_t) marker + 1, glide);
 }
 
 // Moves a marker to `tick` (after the song's start; onto another marker: it takes that one's place). Returns its new
@@ -227,15 +227,15 @@ inline int move (Song& song, int marker, std::int64_t tick)
     points.erase (points.begin() + marker + 1);
     // (the segment that ended at it now ends at the next marker, with that marker's own glide)
     if ((std::size_t) marker + 1 < points.size())
-        detail::setSegment (points, (std::size_t) marker + 1, nextGlide);
+        detail::setSegment (points.edit(), (std::size_t) marker + 1, nextGlide);
     points.erase (std::remove_if (points.begin() + 1, points.end(), [at] (const AutomationPoint& p) { return p.tick == at; }), points.end());
     auto p = moved;
     p.tick = at;
     points.push_back (p);
-    detail::sortPoints (points);
+    detail::sortPoints (points.edit());
     const auto it = std::find_if (points.begin() + 1, points.end(), [at] (const AutomationPoint& q) { return q.tick == at; });
     const auto i = (std::size_t) (it - points.begin());
-    detail::setSegment (points, i, glide);
+    detail::setSegment (points.edit(), i, glide);
     if (i + 1 == points.size())
         points[i].mode = flcurve::hold;
     detail::fitClip (song, a);
@@ -252,7 +252,7 @@ inline void remove (Song& song, int marker)
     const auto nextGlide = (std::size_t) marker + 2 < points.size() && points[(std::size_t) marker + 1].mode != flcurve::hold;
     points.erase (points.begin() + marker + 1);
     if ((std::size_t) marker + 1 < points.size()) // (the next marker keeps its own glide)
-        detail::setSegment (points, (std::size_t) marker + 1, nextGlide);
+        detail::setSegment (points.edit(), (std::size_t) marker + 1, nextGlide);
     if (points.size() <= 1)
     {
         song.bpm = tempoFromValue (points.empty() ? valueFromTempo (song.bpm) : points.front().value);

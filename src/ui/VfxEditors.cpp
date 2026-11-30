@@ -3132,7 +3132,7 @@ private:
 
     std::optional<vfx::State> state() const
     {
-        const auto* c = locate (const_cast<Song&> (engine.getSong()));
+        const auto* c = cowRead ([&] { return locate (const_cast<Song&> (engine.getSong())); });
         return c != nullptr ? vfx::readState (c->pluginState) : std::nullopt;
     }
 

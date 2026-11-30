@@ -221,7 +221,7 @@ inline void project (Song& s, const Effective& e)
 {
     if (! e.any)
         return;
-    projectUnits (s.channels, s.mixer, e);
+    projectUnits (s.channels.edit(), s.mixer.edit(), e);
     auto gone = [&e] (const AutomationTarget& t) {
         switch (t.kind)
         {

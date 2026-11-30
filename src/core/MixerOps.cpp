@@ -1318,7 +1318,7 @@ void applyRows (Song& song, int track, std::vector<int> rows)
     }
     for (int pos = 0; pos < n; ++pos)
         fx[(std::size_t) pos].row = rows[(std::size_t) at[(std::size_t) pos]];
-    tidyRows (fx);
+    tidyRows (fx.edit());
 }
 } // namespace
 
@@ -1442,7 +1442,7 @@ void removeEffectKeepRows (Song& song, int track, int index)
     auto& fx = song.mixer[(std::size_t) track].effects;
     for (int i = 0; i < (int) fx.size(); ++i)
         fx[(std::size_t) i].row = rows[(std::size_t) i];
-    tidyRows (fx);
+    tidyRows (fx.edit());
 }
 
 int removeEffectsOfKind (Song& song, EffectKind kind)
@@ -1474,7 +1474,7 @@ bool moveEffectSlot (Song& song, int track, int from, int to)
     auto& fx = song.mixer[(std::size_t) track].effects;
     for (int i = 0; i < count; ++i) // (the rows stay where they were)
         fx[(std::size_t) i].row = rows[(std::size_t) i];
-    tidyRows (fx);
+    tidyRows (fx.edit());
 
     return true;
 }

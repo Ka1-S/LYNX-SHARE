@@ -200,7 +200,7 @@ TEST (convolver_engine)
     {
         const auto slot = lynx::convolverFromFl (stC);
         CHECK (slot.has_value());
-        auto blob = slot->state;
+        auto blob = slot->state.vec();
         const auto got = lynx::convolver::readEqCurve (blob);
         CHECK (got.has_value() && got->size() == curveC.size() && (*got)[4].mode == 10 && (*got)[2].tension == -0.3f && (*got)[1].y == 0.7);
         CHECK (lynx::convolver::writeEqCurve (blob, curveD));

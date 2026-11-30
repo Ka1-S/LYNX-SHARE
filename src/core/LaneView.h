@@ -242,7 +242,7 @@ inline std::vector<AutomationPoint> playedCurve (const Song& song, const std::ve
 {
     std::vector<AutomationPoint> out;
     if (clips.empty())
-        return lane != nullptr ? lane->points : out;
+        return lane != nullptr ? lane->points.vec() : out;
     std::vector<std::int64_t> edges;
     for (const auto i : clips)
     {

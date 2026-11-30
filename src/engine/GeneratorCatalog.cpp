@@ -55,7 +55,7 @@ std::vector<Entry> entries (AudioEngine& engine, bool withUnavailable)
             count += ch.instrument == InstrumentKind::midiOut;
         midictl::MidiOutSettings settings;
         settings.channel = count % 15 >= 9 ? count % 15 + 1 : count % 15;
-        midictl::writeMidiOut (c.pluginState, settings);
+        midictl::writeMidiOut (c.pluginState.edit(), settings);
         return std::optional<ChannelDef> (c);
     });
     builtIn ("Layer", juce::String ("Layer"), 1, InstrumentKind::layer);

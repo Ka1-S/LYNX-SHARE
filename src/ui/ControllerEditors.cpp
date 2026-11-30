@@ -1653,7 +1653,7 @@ public:
 private:
     std::optional<KeyboardControllerData> current() const
     {
-        const auto* c = locate (const_cast<Song&> (engine.getSong()));
+        const auto* c = cowRead ([&] { return locate (const_cast<Song&> (engine.getSong())); });
         return c != nullptr && c->instrument == InstrumentKind::controller ? parseKeyboardController (c->controllerState) : std::nullopt;
     }
 

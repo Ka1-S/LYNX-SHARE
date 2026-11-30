@@ -1158,7 +1158,7 @@ struct Converter
         {
             c.type = flp::ChannelType::instrument;
             c.pluginName = name;
-            c.pluginState = originMatches (def) && ! def.flOrigin.state.empty() ? def.flOrigin.state : def.pluginState;
+            c.pluginState = originMatches (def) && ! def.flOrigin.state.empty() ? def.flOrigin.state : def.pluginState.vec();
             // a dancer edited in LYNX keeps LYNX's text state: FL gets its own bytes (the sprite sheet's file included)
             if (def.instrument == InstrumentKind::fruitydance)
                 if (const auto dancer = dance::fromState (c.pluginState))
@@ -1839,7 +1839,7 @@ struct Converter
         {
             const auto current = i == song.currentArrangement;
             const auto& arrangement = song.arrangements[(std::size_t) i];
-            const auto& clips = current ? song.playlist.vec() : arrangement.clips;
+            const auto& clips = current ? song.playlist.vec() : arrangement.clips.vec();
             flp::Arrangement a;
             a.index = i;
             a.name = arrangement.name;

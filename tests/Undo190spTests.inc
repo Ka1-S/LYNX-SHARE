@@ -217,3 +217,239 @@ TEST (undo190sp_history_bytes_count_only_what_a_step_holds)
     CHECK (after > 40 * sizeof (Note)); // (pattern 2's notes are its own)
     CHECK (songbytes::songAfter (second, nullptr) == whole);
 }
+
+// ---- Round 190sz (0.1.33 perf block E part 2, QUEUE item 54): the channel list, the mixer, the effect slots, the other
+// arrangements' clips and the plugin states are shared too; a container copied because it was shared keeps the
+// containers inside its elements shared (only the level that is changed is copied) ----
+
+TEST (undo190sz_cowstring_copies_and_shares)
+{
+    using namespace lynx;
+    CowString a = std::string (1000, 'A');
+    auto deep = a;
+    CHECK (! deep.sharesWith (a) && deep == a);
+    CowString shared;
+    {
+        const ShareCopies scope;
+        shared = a;
+    }
+    CHECK (shared.sharesWith (a));
+    a = std::string (999, 'B'); // (an assignment over a shared text leaves the other side alone)
+    CHECK (! shared.sharesWith (a) && shared.size() == 1000 && shared.str() == std::string (1000, 'A') && a.size() == 999);
+    {
+        const ShareCopies scope;
+        shared = a;
+    }
+    a.edit()[0] = 'C';
+    CHECK (a.str()[0] == 'C' && shared.str()[0] == 'B' && shared.size() == 999);
+    {
+        const ShareCopies scope;
+        shared = a;
+    }
+    a.clear();
+    CHECK (a.empty() && shared.size() == 999);
+    const std::string& asString = shared; // (reads as a const std::string&)
+    CHECK (asString.size() == 999 && shared.c_str()[1] == 'B' && shared == std::string (asString));
+    CowString none;
+    CHECK (none.empty() && none.identity() == nullptr && none.str().empty() && none == "");
+}
+
+TEST (undo190sz_a_copied_list_keeps_its_elements_containers_shared)
+{
+    using namespace lynx;
+    CowVector<ChannelDef> channels (3);
+    for (std::size_t i = 0; i < 3; ++i)
+    {
+        channels[i].pluginState.assign (4096, (std::uint8_t) i);
+        channels[i].plugin.state = std::string (2048, (char) ('A' + i));
+        channels[i].patcher.nodes.resize (2);
+    }
+    CowVector<ChannelDef> history;
+    {
+        const ShareCopies scope;
+        history = channels;
+    }
+    CHECK (history.sharesWith (channels));
+    const auto copies0 = cowdetail::sharedCopies().load();
+    channels[1].volume = 0.25f; // (the list is copied; every channel's state and graph stay shared)
+    CHECK (! history.sharesWith (channels) && cowdetail::sharedCopies().load() == copies0 + 1);
+    for (std::size_t i = 0; i < 3; ++i)
+        CHECK (channels[i].pluginState.sharesWith (history[i].pluginState) && channels[i].plugin.state.sharesWith (history[i].plugin.state)
+               && channels[i].patcher.nodes.sharesWith (history[i].patcher.nodes));
+    CHECK (history[1].volume != 0.25f && channels[1].volume == 0.25f);
+    channels[2].pluginState[0] = 9; // (now that one state is copied, the rest stays shared)
+    CHECK (! channels[2].pluginState.sharesWith (history[2].pluginState) && history[2].pluginState[0] == 2 && channels[2].pluginState[0] == 9);
+    CHECK (channels[0].pluginState.sharesWith (history[0].pluginState) && channels[2].plugin.state.sharesWith (history[2].plugin.state));
+    // a deep copy (no scope: the audio thread's, an export's) shares nothing, at any level
+    const auto deep = channels;
+    for (std::size_t i = 0; i < 3; ++i)
+        CHECK (! deep[i].pluginState.sharesWith (channels[i].pluginState) && ! deep[i].plugin.state.sharesWith (channels[i].plugin.state)
+               && deep[i] == channels[i]);
+}
+
+namespace undo190sz
+{
+using namespace lynx;
+
+inline Song sampleSong()
+{
+    auto s = undo190sp::sampleSong();
+    if (s.mixer.size() < 4)
+        s.mixer.resize (4);
+    for (std::size_t t = 1; t < 4; ++t)
+        for (int e = 0; e < 2; ++e)
+        {
+            EffectSlot slot;
+            slot.state.assign (512, (std::uint8_t) (t * 3 + (std::size_t) e));
+            slot.plugin.state = std::string (700, (char) ('a' + e));
+            s.mixer[t].effects.push_back (slot);
+        }
+    for (std::size_t c = 0; c < s.channels.size(); ++c)
+    {
+        s.channels[c].pluginState.assign (1024, (std::uint8_t) c);
+        s.channels[c].plugin.state = std::string (900, (char) ('A' + c % 20));
+    }
+    Arrangement other;
+    other.name = "Other";
+    for (int k = 0; k < 20; ++k)
+    {
+        Clip clip;
+        clip.start = k * ppq;
+        clip.length = ppq;
+        other.clips.push_back (clip);
+    }
+    s.arrangements.push_back (other);
+    return s;
+}
+
+inline bool same (const Song& a, const Song& b)
+{
+    return undo190sp::same (a, b) && a.arrangements.size() == b.arrangements.size()
+           && std::equal (a.arrangements.begin(), a.arrangements.end(), b.arrangements.begin(),
+                          [] (const Arrangement& x, const Arrangement& y) { return x.name == y.name && x.clips == y.clips; });
+}
+
+// 190sp's edits plus the mixer slots, the plugin states, the slot lists, the channel list and the other arrangements
+inline void randomEdit (Song& s, std::mt19937& rng)
+{
+    const auto pick = [&rng] (std::size_t n) { return n == 0 ? 0 : (std::size_t) (rng() % n); };
+    switch (rng() % 10)
+    {
+        case 0: { auto& t = s.mixer[1 + pick (s.mixer.size() - 1)]; if (! t.effects.empty()) t.effects[pick (t.effects.size())].params[pick (8)] = (float) (rng() % 100) / 100.0f; break; }
+        case 1: { auto& t = s.mixer[1 + pick (s.mixer.size() - 1)]; if (! t.effects.empty()) { auto& st = t.effects[pick (t.effects.size())].state; if (! st.empty()) st[pick (st.size())] ^= 1; } break; }
+        case 2: { auto& t = s.mixer[1 + pick (s.mixer.size() - 1)]; if (! t.effects.empty()) t.effects[pick (t.effects.size())].plugin.state = std::string (700 + pick (50), 'z'); break; }
+        case 3: { auto& c = s.channels[pick (s.channels.size())]; if (! c.pluginState.empty()) c.pluginState[pick (c.pluginState.size())] ^= 2; break; }
+        case 4: { auto& c = s.channels[pick (s.channels.size())]; c.plugin.state.edit() += "Q"; break; }
+        case 5: { auto& t = s.mixer[1 + pick (s.mixer.size() - 1)]; if (t.effects.size() > 3) t.effects.erase (std::as_const (t.effects).begin()); else t.effects.push_back ({}); break; }
+        case 6: { if (s.channels.size() < 40) { s.channels.push_back (s.channels[pick (s.channels.size())]); s.channels.back().name += " copy"; } break; }
+        case 7: { if (! s.arrangements.empty() && ! s.arrangements[0].clips.empty()) s.arrangements[0].clips[pick (s.arrangements[0].clips.size())].start += ppq; break; }
+        case 8: { s.mixer[pick (s.mixer.size())].volume = (float) (rng() % 100) / 100.0f; break; }
+        default: undo190sp::randomEdit (s, rng); break;
+    }
+}
+} // namespace undo190sz
+
+TEST (undo190sz_history_copies_are_exact_after_mixer_and_plugin_state_edits)
+{
+    using namespace lynx;
+    for (unsigned seed = 1; seed <= 20; ++seed)
+    {
+        std::mt19937 rng (seed + 1000);
+        auto song = undo190sz::sampleSong();
+        std::deque<Song> history;
+        std::vector<Song> expected;
+        for (int step = 0; step < 60; ++step)
+        {
+            {
+                const ShareCopies scope;
+                history.push_back (song);
+            }
+            expected.push_back (song);
+            const auto edits = 1 + (int) (rng() % 3);
+            for (int e = 0; e < edits; ++e)
+                undo190sz::randomEdit (song, rng);
+        }
+        const auto end = song;
+        auto ok = true;
+        for (std::size_t i = history.size(); i-- > 0;)
+            ok = ok && undo190sz::same (history[i], expected[i]);
+        CHECK (ok);
+        // neighbours share their unchanged plugin states (the point of the change)
+        std::size_t sharedStates = 0, states = 0;
+        for (std::size_t i = 1; i < history.size(); ++i)
+            for (std::size_t c = 0; c < std::min (history[i].channels.size(), history[i - 1].channels.size()); ++c)
+            {
+                ++states;
+                sharedStates += history[i].channels[c].pluginState.sharesWith (history[i - 1].channels[c].pluginState) ? 1 : 0;
+            }
+        CHECK (sharedStates * 10 > states * 8);
+        // the engine's walk back and forward
+        std::deque<Song> redo;
+        auto current = song;
+        while (! history.empty())
+        {
+            redo.push_back (std::move (current));
+            current = std::move (history.back());
+            history.pop_back();
+        }
+        CHECK (undo190sz::same (current, expected.front()));
+        while (! redo.empty())
+        {
+            history.push_back (std::move (current));
+            current = std::move (redo.back());
+            redo.pop_back();
+        }
+        CHECK (undo190sz::same (current, end));
+        auto restored = history.back();
+        undo190sz::randomEdit (current, rng);
+        CHECK (undo190sz::same (history.back(), restored));
+    }
+}
+
+// The byte count of a step skips the shared channel list, mixer, states and arrangements (songbytes::songAfter)
+TEST (undo190sz_history_bytes_skip_shared_lists_and_states)
+{
+    using namespace lynx;
+    auto song = undo190sz::sampleSong();
+    Song first, second;
+    {
+        const ShareCopies scope;
+        first = song;
+    }
+    song.mixer[1].volume = 0.5f; // (the mixer list is copied; its slots' effects, states and every channel stay shared)
+    {
+        const ShareCopies scope;
+        second = song;
+    }
+    const auto whole = songbytes::song (second);
+    const auto after = songbytes::songAfter (second, &first);
+    CHECK (after * 4 < whole);
+    CHECK (after >= second.mixer.size() * sizeof (MixerTrack));
+    CHECK (songbytes::songAfter (second, nullptr) == whole);
+}
+
+// CowReads (round 190sz): a read through a non-const view inside it reads the shared buffer as it is; a write still copies
+TEST (undo190sz_cowreads_reads_without_copying)
+{
+    using namespace lynx;
+    CowVector<ChannelDef> channels (2);
+    channels[0].name = "Kick";
+    CowVector<ChannelDef> history;
+    {
+        const ShareCopies scope;
+        history = channels;
+    }
+    const auto copies0 = cowdetail::sharedCopies().load();
+    const ChannelDef* seen = cowRead ([&] { return &channels[0]; }); // (a mutable locator used to read)
+    CHECK (seen == &history[0] && channels.sharesWith (history) && cowdetail::sharedCopies().load() == copies0);
+    {
+        const CowReads reads;
+        auto n = 0;
+        for (auto& c : channels) // (a non-const loop that only reads)
+            n += c.name.size() > 0 ? 1 : 0;
+        CHECK (n == 1 && channels.sharesWith (history));
+        channels.edit()[1].name = "Snare"; // (a write inside it still copies first)
+    }
+    CHECK (! channels.sharesWith (history) && history[1].name.empty() && channels[1].name == "Snare" && channels[0].name == "Kick");
+    CHECK (! CowReads::active());
+}

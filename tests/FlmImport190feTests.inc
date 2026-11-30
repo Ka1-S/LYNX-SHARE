@@ -112,7 +112,7 @@ TEST (flm190fe_3xosc_lane_laws_equal_the_import)
                                              t::channel (flm::kindNormal, "Osc", 1, { t::lane (0, "Osc", { t::clip (0, 4, 4, 0, 1, { { 0, 1, 60 } }) }) }) });
         const auto s = importFlm (bytes, flm190bs::anyFile (nullptr));
         const auto* c = s ? flm182c::channelNamed (*s, "Osc") : nullptr;
-        return c != nullptr && c->instrument == InstrumentKind::threeosc ? c->pluginState : std::vector<std::uint8_t> {};
+        return c != nullptr && c->instrument == InstrumentKind::threeosc ? c->pluginState.vec() : std::vector<std::uint8_t> {};
     };
     const auto base = flm190fe::threeOsc();
     const auto s0 = stateFor (base);

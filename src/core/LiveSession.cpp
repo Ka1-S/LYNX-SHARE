@@ -301,6 +301,11 @@ std::vector<std::uint64_t> uidsOf (const std::vector<T>& list)
         out.push_back (e.uid);
     return out;
 }
+template <typename T>
+std::vector<std::uint64_t> uidsOf (const CowVector<T>& list) // (round 190sz: the channel list)
+{
+    return uidsOf (list.vec());
+}
 
 Pattern headerOf (const Pattern& p)
 {
@@ -812,9 +817,9 @@ void apply (Song& target, const Patch& patch, const std::function<bool (const Ke
                 s.initialValues = up.s.initialValues;
                 break;
             case Kind::order:
-                reorderBy (s.channels, uidsOf (up.s.channels));
+                reorderBy (s.channels.edit(), uidsOf (up.s.channels));
                 reorderBy (s.patterns, uidsOf (up.s.patterns));
-                reorderBy (s.automations, uidsOf (up.s.automations));
+                reorderBy (s.automations.edit(), uidsOf (up.s.automations));
                 reorderBy (s.arrangements, uidsOf (up.s.arrangements));
                 break;
             case Kind::arrangement:
