@@ -133,6 +133,10 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   ghost notes"; the Automation editor's Target links panel (add, remove, settings, locate, animate).
 - Mixer: a middle click on a filled effect slot renames it in place, as FL Studio's "Plugin name" box; FL's own slot names
   are read from .flp files ("1 Fruity Parametric EQ 2"...).
+- **File › Save a copy for an older LYNX... can save for LYNX SHARE 0.1.32**: what 0.1.33 adds and 0.1.32 cannot keep is
+  taken out or turned into what 0.1.32 plays, and the window lists every such change before you save (pinned tracks, FL's
+  slot names and "Show ghost notes", DirectWave's release-sample zones, FL step notes on Samplers, which end after one step
+  in 0.1.32). The drum knobs are kept; 0.1.32 plays the drums' default sound.
 
 **Changed**
 - New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
