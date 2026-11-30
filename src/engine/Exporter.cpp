@@ -576,6 +576,8 @@ bool ExportJob::run (const std::function<bool (double)>& progress, juce::String&
     if (live != nullptr)
         return runRealtime (progress, error);
     const powerhints::BelowNormalPriority background;
+    if (options.channels == Channels::hardwareOutputs)
+        return runHardwareOutputs (progress, error);
 
     Sink sink;
     if (! openSink (sink, error))
@@ -583,6 +585,126 @@ bool ExportJob::run (const std::function<bool (double)>& progress, juce::String&
     sink.render.progress = progress;
     const auto rendered = engine->renderOffline (sink.render);
     return closeSink (sink, rendered, error);
+}
+
+// Issue #289 (round 190sw): the hardware outputs as one file. One render, as the mix's (the same length, tail and PDC trim);
+// each block's device-channel buses and the Master go to their channels (core/HardwareOutput.h hardwareExportLayout). WAV,
+// FLAC (up to 8 channels) or AIFF; the dither (when chosen) runs per channel; normalising and the mastering chain are left
+// out (they act on a stereo mix).
+bool ExportJob::runHardwareOutputs (const std::function<bool (double)>& progress, juce::String& error)
+{
+    const auto layout = hardwareExportLayout (engine->getSong(), HardwareOutput::maxChannels);
+    const auto formatOk = options.format == exportopts::Format::wav || options.format == exportopts::Format::aiff
+                          || (options.format == exportopts::Format::flac && layout.channels <= 8);
+    if (! formatOk)
+    {
+        error = tr ("The hardware outputs export writes WAV or AIFF files (FLAC up to 8 channels): choose one of them");
+        return false;
+    }
+    if (! formatsWritable (options, error))
+        return false;
+    if (! canReplace (output))
+    {
+        error = inUseMessage (output);
+        return false;
+    }
+
+    std::vector<std::vector<float>> data ((std::size_t) layout.channels);
+    AudioEngine::RenderOptions render;
+    render.seconds = musicSeconds;
+    render.sampleRate = options.sampleRate;
+    render.tailSeconds = tailSecondsFor (options);
+    render.trimPdc = options.trimPdc;
+    render.hqAllPlugins = options.hqAllPlugins;
+    render.pluginWarmUp = options.pluginWarmUp;
+    render.exactSamples = exactFrames;
+    render.keepOvers = true;
+    render.progress = progress;
+    render.hardware = [&data, &layout] (const juce::AudioBuffer<float>& master, const HardwareOutput& buses, std::int64_t done, int n, std::int64_t trim) {
+        const auto skip = (int) juce::jlimit<std::int64_t> (0, n, trim - done);
+        const auto m = n - skip;
+        if (m <= 0)
+            return;
+        for (int c = 0; c < layout.channels; ++c)
+        {
+            auto& d = data[(std::size_t) c];
+            const auto at = d.size();
+            d.resize (at + (std::size_t) m, 0.0f);
+            if (const auto* w = buses.written (c))
+                std::copy (w + skip, w + n, d.begin() + (std::ptrdiff_t) at);
+        }
+        if (layout.masterFirst >= 0)
+        {
+            const auto [first, count] = outputChannelsOf (layout.masterFirst, layout.masterMode);
+            auto* a = data[(std::size_t) first].data() + data[(std::size_t) first].size() - (std::size_t) m;
+            auto* b = count > 1 ? data[(std::size_t) first + 1].data() + data[(std::size_t) first + 1].size() - (std::size_t) m : nullptr;
+            addToOutput (master.getReadPointer (0, skip), master.getReadPointer (juce::jmin (1, master.getNumChannels() - 1), skip), layout.masterMode, a, b, m);
+        }
+    };
+    const auto rendered = engine->renderOffline (render);
+    if (rendered < 0.0f)
+    {
+        error = "cancelled";
+        return false;
+    }
+
+    auto frames = data.empty() ? (std::size_t) 0 : data.front().size();
+    for (const auto& d : data)
+        frames = std::min (frames, d.size());
+    writtenFrames = (std::int64_t) frames;
+    peak = 0.0f;
+    const auto bits = fileBits (options);
+    for (auto& d : data)
+    {
+        if (usesDither (options))
+        {
+            Dither dither (bits, options.dither == DitherMode::shaped);
+            for (std::size_t done = 0; done < frames; done += 512)
+                dither.process (d.data() + done, (int) std::min<std::size_t> (512, frames - done), 0);
+        }
+        for (std::size_t i = 0; i < frames; ++i)
+            peak = juce::jmax (peak, std::abs (d[i]));
+    }
+
+    juce::TemporaryFile temp (output);
+    std::unique_ptr<juce::AudioFormat> format;
+    if (options.format == exportopts::Format::flac)
+        format = std::make_unique<juce::FlacAudioFormat>();
+    else if (options.format == exportopts::Format::aiff)
+        format = std::make_unique<juce::AiffAudioFormat>();
+    else
+        format = std::make_unique<juce::WavAudioFormat>();
+    auto state = std::make_shared<safewrite::StreamState>();
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<safewrite::CheckedFileStream> (temp.getFile(), state);
+    if (state->failed)
+    {
+        error = tr ("could not create {0}", { output.getFullPathName() });
+        return false;
+    }
+    std::unique_ptr<juce::AudioFormatWriter> writer (format->createWriterFor (stream.get(), options.sampleRate, (unsigned int) layout.channels, bits, {},
+                                                                              options.format == exportopts::Format::flac ? options.flacLevel : 0));
+    if (writer == nullptr)
+    {
+        error = utf8 ("the format does not accept these settings");
+        return false;
+    }
+    stream.release();
+    std::vector<const float*> pointers;
+    for (const auto& d : data)
+        pointers.push_back (d.data());
+    const auto ok = writer->writeFromFloatArrays (pointers.data(), layout.channels, (int) frames);
+    writer.reset();
+    if (state->failed)
+    {
+        error = tr ("Not written: {0}. {1} was not changed.", { tr (state->reason), output.getFileName() });
+        return false;
+    }
+    if (! ok)
+    {
+        error = tr ("could not write {0}", { output.getFullPathName() });
+        return false;
+    }
+    return replaceTarget (temp, output, error);
 }
 
 bool ExportJob::openSink (Sink& sink, juce::String& error)

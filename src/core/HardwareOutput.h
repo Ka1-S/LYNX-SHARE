@@ -116,6 +116,45 @@ inline void addToOutput (const float* left, const float* right, OutputMode mode,
     }
 }
 
+// Issue #289 (round 190sw): the file of Export › Channels › "Hardware outputs": channel k is device output k + 1 as the
+// song's targets fill it. The Master goes to its own target (the first pair by default; none: it is left out), every
+// insert with a target to its channels; the file has at least two channels and ends at the highest one used.
+struct HardwareExportLayout
+{
+    int channels = 2;
+    int masterFirst = 0; // -1: the Master is not in the file
+    OutputMode masterMode = OutputMode::stereo;
+};
+inline HardwareExportLayout hardwareExportLayout (const Song& song, int maxChannels = 64)
+{
+    HardwareExportLayout l;
+    const auto top = [&l] (int channel, OutputMode mode) {
+        const auto [first, count] = outputChannelsOf (channel, mode);
+        if (count > 0)
+            l.channels = std::max (l.channels, first + count);
+    };
+    if (! song.mixer.empty())
+    {
+        const auto& m = song.mixer.front();
+        if (m.outputChannel == outputNone)
+            l.masterFirst = -1;
+        else if (m.outputChannel >= 0)
+        {
+            l.masterFirst = m.outputChannel;
+            l.masterMode = m.outputMode;
+        }
+        if (l.masterFirst >= 0)
+            top (l.masterFirst, l.masterMode);
+    }
+    for (std::size_t t = 1; t < song.mixer.size(); ++t)
+        if (song.mixer[t].outputChannel >= 0)
+            top (song.mixer[t].outputChannel, song.mixer[t].outputMode);
+    l.channels = std::min (l.channels, maxChannels);
+    if (l.masterFirst >= 0 && outputChannelsOf (l.masterFirst, l.masterMode).first + outputChannelsOf (l.masterFirst, l.masterMode).second > l.channels)
+        l.masterFirst = -1;
+    return l;
+}
+
 // Per-device-output-channel buses filled by the renderer (inserts with a target) and drained by the callback.
 struct HardwareOutput
 {
@@ -164,6 +203,13 @@ struct HardwareOutput
         }
 
         dirty = 0;
+    }
+
+    // Issue #289 (round 190sw, the hardware outputs export): what channel `c` holds from the start of the piece (nullptr when
+    // nothing was written into it since the last clear)
+    const float* written (int c) const noexcept
+    {
+        return c >= 0 && c < maxChannels && (dirty & ((std::uint64_t) 1 << c)) != 0 ? buffers.data() + (std::size_t) c * capacity : nullptr;
     }
 
     // drops whatever was written (an export ran, the device changed)

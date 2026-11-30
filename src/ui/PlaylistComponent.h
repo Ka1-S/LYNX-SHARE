@@ -22,6 +22,7 @@
 #include "core/MagicLasso.h"
 #include "core/MeterBallistics.h"
 #include "core/MixerRows.h" // round 190so (#294, #295)
+#include "core/RoutingCables.h" // round 190sw (#292)
 #include "core/TrackHeaderGestures.h"
 #include "core/PickerSelection.h"
 #include "core/PlaylistOps.h"
@@ -671,6 +672,10 @@ public:
     // playlist tracks routed to this track")
     void selectTracks (const std::vector<int>& tracks);
     const std::vector<int>& getSelectedTracks() const noexcept { return selectedTracks; }
+    // Issue #292 (round 190sw): the routing cables' gutter beside the Playlist (ui/RoutingCablesView.h) is told when the
+    // Playlist painted or the song changed; it repaints only when its rows, the selection or the routing moved. Called only
+    // while the extra is on (routecables::on).
+    std::function<void()> onCablesStale;
 
 private:
     enum class Drag { none, move, resize, trimLeft, slip, erase, seek, loop, select, fadeIn, fadeOut, paint, muting, knife, zoomRange, listen, pan, timeMove, timeShift, autoPoint, autoTension,
@@ -1645,6 +1650,7 @@ private:
     std::unique_ptr<PatternBlocksView> blocksView;
     // round 190so (#294, kainproctor): the Master and return rows under the clip tracks (ui/MixerRowsView.h)
     friend class MixerRowsView;
+    friend class RoutingCablesView; // round 190sw (#292): reads the rows' places
     std::unique_ptr<MixerRowsView> mixerRows;
     int mixerRowsHeight = 0; // the dragged height (0: every row at its full height)
     int blocksHeight = 0; // 0 = the default (a third of the grid)
@@ -1806,8 +1812,28 @@ public:
     // the Playlist's toolbar starts after the window title; the pattern picker column (when shown) sits under the title
     void applyTitleInsets()
     {
-        playlist.setTitleBarInsets (juce::jmax (0, titleLeft - (pickerHidden ? 0 : PatternPicker::width)), titleRight);
+        playlist.setTitleBarInsets (juce::jmax (0, titleLeft - (pickerHidden ? 0 : PatternPicker::width) - cablesWidth()), titleRight);
     }
+
+    // Issue #292 (round 190sw): the routing cables' gutter, left of the Playlist while it shows (not owned; nullptr = none).
+    // Hidden, it takes no width.
+    void setCables (juce::Component* c)
+    {
+        if (cables != nullptr && cables != c)
+            removeChildComponent (cables);
+        cables = c;
+        if (cables != nullptr)
+            addChildComponent (*cables);
+        cablesChanged();
+    }
+    // the gutter was shown or hidden
+    void cablesChanged()
+    {
+        applyTitleInsets();
+        resized();
+        repaint();
+    }
+    int cablesWidth() const noexcept { return cables != nullptr && cables->isVisible() ? routecables::gutterWidth : 0; }
 
     // The clip grid (Clip-launch workflow, round 181a): not owned, nullptr in Pattern workflow. Beside the Playlist, or
     // alone, or hidden while only the Playlist shows. Small windows give the grid at least what it needs to be usable.
@@ -1891,6 +1917,17 @@ public:
             overlay->setBounds (getLocalBounds().withTrimmedTop (PlaylistComponent::toolbarHeight));
     }
 
+    // the Playlist in `area`, the cables' gutter (when shown) taking its left edge under the toolbar band
+    void placePlaylist (juce::Rectangle<int> area)
+    {
+        if (const auto w = cablesWidth(); w > 0)
+        {
+            const auto gutter = area.removeFromLeft (juce::jmin (w, area.getWidth() / 3));
+            cables->setBounds (gutter.withTrimmedTop (PlaylistComponent::toolbarHeight));
+        }
+        playlist.setBounds (area);
+    }
+
     void layoutChildren()
     {
         auto area = getLocalBounds();
@@ -1901,7 +1938,7 @@ public:
         if (pickerHidden)
         {
             picker.setVisible (false);
-            playlist.setBounds (area);
+            placePlaylist (area);
             return;
         }
         if (clipGrid != nullptr && gridView != GridView::song)
@@ -1920,21 +1957,22 @@ public:
             if (! pickerFits)
             {
                 picker.setBounds (area.withWidth (0));
-                playlist.setBounds (area);
+                placePlaylist (area);
                 return;
             }
         }
         auto column = area.removeFromLeft (PatternPicker::width);
         picker.setBounds (titleLeft > 0 ? column.withTrimmedTop (PlaylistComponent::toolbarHeight) : column);
-        playlist.setBounds (area);
+        placePlaylist (area);
     }
 
     void paint (juce::Graphics& g) override
     {
         if (pickerHidden)
             return; // (the Playlist fills the area)
-        // the toolbar band above the picker (and above the grid, when one is beside the Playlist)
-        const auto bandWidth = clipGrid != nullptr ? picker.getRight() : PatternPicker::width;
+        // the toolbar band above the picker (and above the grid, when one is beside the Playlist), and above the cables'
+        // gutter (round 190sw)
+        const auto bandWidth = (clipGrid != nullptr ? picker.getRight() : PatternPicker::width) + cablesWidth();
         g.setColour (theme::colour::bg3);
         g.fillRect (0, 0, bandWidth, PlaylistComponent::toolbarHeight);
         g.setColour (theme::colour::border);
@@ -1953,6 +1991,7 @@ private:
     bool pickerHidden = false;
     juce::Component* detailView = nullptr;
     std::function<int (int)> detailHeightFor;
+    juce::Component* cables = nullptr; // (round 190sw, #292; not owned)
 };
 // Round 190jn (design190ia CL-17, owner decision): View › "Tall Arrangement lanes" in the Clip-launch layout's Live look
 // (a preference, off by default: Live's 19 px collapsed lanes; on: LYNX's 38 px rows). PlaylistComponent::liveLanesChanged

@@ -1035,6 +1035,22 @@ float AudioEngine::renderOffline (const RenderOptions& options)
     bool cancelled = lastRenderStats.warmUp.cancelled;
     if (shared != nullptr && ! cancelled)
         shared->start (latency);
+    // issue #289 (round 190sw): the hardware outputs export: the inserts' targets play into the buses during this render
+    const auto hardware = shared == nullptr && options.hardware != nullptr;
+    const auto hardwareTrim = stream.getSetup().trim;
+    const auto wasActive = hwOutput.active.load();
+    if (hardware)
+    {
+        hwOutput.clear();
+        hwOutput.active.store (true);
+    }
+    const juce::ScopeGuard hardwareBack { [this, hardware, wasActive] {
+        if (hardware)
+        {
+            hwOutput.clear();
+            hwOutput.active.store (wasActive);
+        }
+    } };
 
     vfx::script::setSongEnded (false);
     for (std::int64_t done = 0; ! cancelled;)
@@ -1052,6 +1068,11 @@ float AudioEngine::renderOffline (const RenderOptions& options)
         const auto afterGraph = juce::Time::getMillisecondCounterHiRes();
         lastRenderStats.graphMs += afterGraph - before;
 
+        if (hardware) // (round 190sw: before the stream clamps the Master's overs)
+        {
+            options.hardware (view, hwOutput, done, n, hardwareTrim);
+            hwOutput.clear();
+        }
         if (shared != nullptr)
             shared->block (view, done, n);
         else

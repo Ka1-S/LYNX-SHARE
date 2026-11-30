@@ -70,7 +70,11 @@ enum class Channels : int
     stereo,
     monoMerged,
     monoLeft,
-    monoRight
+    monoRight,
+    // Issue #289 (round 190sw, a LYNX extra; FL Studio renders stereo only): one file with a channel per device output, as
+    // the inserts' hardware output targets (Mixer › output box) and the Master's own target fill them; WAV, FLAC or AIFF
+    // (core/HardwareOutput.h hardwareExportLayout). Stems stay stereo.
+    hardwareOutputs
 };
 
 struct Options
@@ -360,7 +364,7 @@ float normalizeGain (float peak) noexcept;
 
 // Mono choices: the result goes to `left` (right is left untouched for stereo).
 void toChannels (float* left, const float* right, int n, Channels mode) noexcept;
-inline int channelCount (Channels mode) noexcept { return mode == Channels::stereo ? 2 : 1; }
+inline int channelCount (Channels mode) noexcept { return mode == Channels::stereo || mode == Channels::hardwareOutputs ? 2 : 1; }
 
 // "m:ss" (or "h:mm:ss") for the total time line.
 std::string formatDuration (double seconds);

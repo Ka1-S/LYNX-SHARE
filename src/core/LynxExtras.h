@@ -285,6 +285,11 @@ inline constexpr Item items[] = {
     { "playlist.mixerRows", TR_NOOP ("Playlist"), TR_NOOP ("Master and return rows at the bottom of the Playlist (LYNX)"),
       TR_NOOP ("A section under the Playlist's tracks shows the return inserts (the ones other inserts send to) and the Master, as Live and Bitwig keep them at the bottom of the arrangement: a level meter with the dB scale and the peak, mute, solo and the volume of each, without opening the Mixer. Its right-click menu picks the rows. Also in the Playlist menu › View."),
       "ui-options.txt:playlistMixerRows" },
+    // #292 (yannikthegenius, round 190sw): REAPER's "Graphical Sends" script draws the routing as cables beside the tracks;
+    // FL draws routing cables only in its Mixer (off: the gutter takes 40 px of the Playlist's width)
+    { "playlist.routingCables", TR_NOOP ("Playlist"), TR_NOOP ("Routing cables beside the Playlist tracks (LYNX)"),
+      TR_NOOP ("A narrow column left of the Playlist's track headers draws the selected track's routing as cables: its route to the Master, its sends and sidechains to other inserts (red), and what comes into it (blue). Each cable ends at the row that shows that insert (a linked track, a Master or return row) or at a numbered tag. Point at a cable to read it, double-click it to open the Mixer there. FL Studio shows routing cables only in the Mixer. Also in the Playlist menu › View."),
+      "ui-options.txt:routingCables" },
     // #295: REAPER's track meter with the dB marks and the peak; FL's header level is a 9 px stereo bar (round 190w)
     { "playlist.wideMeters", TR_NOOP ("Playlist"), TR_NOOP ("Wide track meters with the dB scale (LYNX)"),
       TR_NOOP ("The level meters at the right of the Playlist's track headers get wider, with the dB scale on tall rows and the highest peak since a reset above the bars (a click on it resets it, Alt+click every one). The header column gets a little wider, so the track names keep their room. Off, as in FL Studio: a thin stereo bar. Also in the Playlist menu › View › Track headers."),

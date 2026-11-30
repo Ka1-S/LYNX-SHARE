@@ -2202,6 +2202,8 @@ void PlaylistComponent::paint (juce::Graphics& g)
     if (band.isEmpty())
     {
         paintBody (g);
+        if (routecables::on && onCablesStale) // round 190sw (#292): the cables' gutter follows the rows
+            onCablesStale();
         return;
     }
     {
@@ -2224,6 +2226,8 @@ void PlaylistComponent::paint (juce::Graphics& g)
         g.setColour (theme::colour::accent);
         g.fillRect (line);
     }
+    if (routecables::on && onCablesStale) // round 190sw (#292): the cables' gutter follows the rows
+        onCablesStale();
 }
 
 void PlaylistComponent::paintBody (juce::Graphics& g)
@@ -17375,6 +17379,8 @@ void PlaylistComponent::scrollBarMoved (juce::ScrollBar* bar, double start)
 void PlaylistComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
     updateDropLaneProbe();
+    if (routecables::on && onCablesStale) // round 190sw (#292): a route changed in the Mixer
+        onCablesStale();
     if (source == ui::WaveformCache::getInstanceWithoutCreating())
     {
         repaint();
