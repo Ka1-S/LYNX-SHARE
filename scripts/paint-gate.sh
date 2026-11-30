@@ -5,11 +5,16 @@
 # (an .flp and an .als: the FL and the Live paths of every view), run alternately; per project, view and frame kind the
 # lowest instruction median of the runs is compared. Fails when a cell got more than GATE % dearer, or when a whole
 # frame's pixels changed (PIXELS=any accepts a change that was meant: a design change). Linux (the instruction counter).
+# Since rollup 0.1.33 step 15 (round 190sz's findings, the coordinator's decision): each run under `setarch -R` (no address-space
+# randomisation, which moved single columns by ~1 % between runs), every frame's count (LYNX_PAINTBENCH_FRAMES_OUT=1) and the MEAN
+# of a cell's frames instead of their median (the 20 playhead columns' mean spreads about half as much), the lowest of >= 3 runs
+# per build. A build without per-frame output (before 190sz: 0.1.32 ... step 14) gives medians only: such a cell is compared on
+# both sides' medians, and the table says so. Results before and after this change are not directly comparable.
 #
 # usage: scripts/paint-gate.sh <LYNX before> <LYNX after> [results dir]
 # env:
 #   PROJECTS="thief patience"   which projects (also: exoplanet, or a path to an .flp / .als / .lynx)
-#   RUNS=2                      runs per build and project (alternating before / after)
+#   RUNS=3                      runs per build and project (alternating before / after; at least 3)
 #   GATE=1                      % allowed per cell (perf_gate.py holds main to 5 %; a single change gets 1 %)
 #   PIXELS=same|any             whole-frame pixel hashes must match (default) or may differ
 #   FRAMES=20                   frames per measurement (LYNX_PAINTBENCH_FRAMES)
@@ -24,7 +29,9 @@ mkdir -p "$OUT" || exit 2
 FL_ROOT=${FL_ROOT:-"/mnt/c/Program Files/Image-Line/FL Studio 2026"}
 LIVE_DEMO=${LIVE_DEMO:-"/mnt/c/ProgramData/Ableton/Live 12 Trial/Resources/Core Library/Lessons/Demo Songs/Chuck Sutton - Patience (Live 12 Suite Demo).als"}
 PROJECTS=${PROJECTS:-"thief patience"}
-RUNS=${RUNS:-2}; GATE=${GATE:-1}; PIXELS=${PIXELS:-same}
+RUNS=${RUNS:-3}; GATE=${GATE:-1}; PIXELS=${PIXELS:-same}
+[ "$RUNS" -ge 3 ] || RUNS=3
+NOASLR=(); setarch "$(uname -m)" -R true 2> /dev/null && NOASLR=(setarch "$(uname -m)" -R)
 project_file () {
   case $1 in
     thief) echo "$FL_ROOT/Data/Demo projects/Demo songs/Ookay - Thief.flp" ;;
@@ -44,7 +51,7 @@ for run in $(seq 1 "$RUNS"); do
       prof=$OUT/profile-$side-$name-$run; rm -rf "$prof"   # (a fresh profile: no stream cache of an earlier open)
       views=(); [ -n "${VIEWS:-}" ] && views=(LYNX_PAINTBENCH_VIEWS="$VIEWS")
       env LYNX_TEST_MODE=1 LYNX_PROFILE_DIR="$prof" XDG_CONFIG_HOME="$OUT/xdg-$side" LYNX_PAINTBENCH_FRAMES="${FRAMES:-20}" \
-        "${views[@]}" timeout 1500 "$app" --paintbench "$(project_file "$p")" "$OUT/paint-$side-$name-$run.txt" \
+        LYNX_PAINTBENCH_FRAMES_OUT=1 "${views[@]}" timeout 1500 "${NOASLR[@]}" "$app" --paintbench "$(project_file "$p")" "$OUT/paint-$side-$name-$run.txt" \
         > "$OUT/paint-$side-$name-$run.log" 2>&1
       grep -q '^result=OK' "$OUT/paint-$side-$name-$run.txt" 2> /dev/null || echo "paint-gate: $side $p run $run failed (see $OUT/paint-$side-$name-$run.log)" >&2
       rm -rf "$prof"
@@ -55,7 +62,7 @@ python3 - "$OUT" "$GATE" "$PIXELS" <<'EOF'
 import glob, os, re, sys
 out, gate, pixels = sys.argv[1], float(sys.argv[2]), sys.argv[3]
 def load(side):
-    cells, hashes = {}, {}
+    cells, means, hashes = {}, {}, {}
     for f in glob.glob(os.path.join(out, f"paint-{side}-*.txt")):
         project = re.sub(r"^paint-" + side + r"-(.*)-\d+\.txt$", r"\1", os.path.basename(f))
         for line in open(f, encoding="utf-8", errors="replace"):
@@ -63,12 +70,17 @@ def load(side):
             if m:
                 k = (project, m.group(1), m.group(2)); v = int(m.group(3))
                 cells[k] = min(cells.get(k, v), v)
+                fr = re.search(r", frames((?: \d+)+)", line)   # (LYNX_PAINTBENCH_FRAMES_OUT=1: the mean of the frames)
+                if fr:
+                    vals = [int(x) for x in fr.group(1).split()]
+                    mv = sum(vals) / len(vals)
+                    means[k] = min(means.get(k, mv), mv)
             m = re.match(r"(.+?), whole frame: .*pixels ([0-9a-f]+)", line)
             if m:
                 hashes.setdefault((project, m.group(1)), set()).add(m.group(2))
-    return cells, hashes
-b, bh = load("before")
-a, ah = load("after")
+    return cells, means, hashes
+b, bm, bh = load("before")
+a, am, ah = load("after")
 if not b or not a:
     print("paint-gate: no instruction counts (Linux only, and the runs must succeed)"); sys.exit(2)
 worst, failed, lines = -100.0, [], []
@@ -76,10 +88,12 @@ lines.append(f"| project | view | frame | before | after | change | |\n|---|---|
 for k in sorted(b):
     if k not in a:
         failed.append(f"{k} missing after"); continue
-    d = (a[k] - b[k]) * 100.0 / b[k]; worst = max(worst, d)
+    mean = k in bm and k in am   # (both sides have every frame: the mean; otherwise both sides' medians)
+    bv, av = (bm[k], am[k]) if mean else (b[k], a[k])
+    d = (av - bv) * 100.0 / bv; worst = max(worst, d)
     bad = d > gate
     if bad: failed.append(f"{' / '.join(k)} {d:+.2f}%")
-    lines.append(f"| {k[0]} | {k[1]} | {k[2]} | {b[k]} | {a[k]} | {d:+.2f}% | {'FAIL' if bad else ''} |")
+    lines.append(f"| {k[0]} | {k[1]} | {k[2]} | {int(round(bv))} | {int(round(av))} | {d:+.2f}% | {'FAIL' if bad else ''}{'' if mean else ' (medians)'} |")
 for k in sorted(bh):
     same = bh[k] == ah.get(k)
     lines.append(f"pixels {k[0]} / {k[1]}: {'same' if same else 'CHANGED ' + ','.join(sorted(bh[k])) + ' -> ' + ','.join(sorted(ah.get(k, {'missing'})))}")
