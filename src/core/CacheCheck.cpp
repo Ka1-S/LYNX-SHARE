@@ -201,7 +201,7 @@ void makeHeaderStart (char* header, double sampleRate, std::int64_t frames) noex
     put (header + 16, frames);
 }
 
-Verdict verify (const void* file, std::size_t bytes, double sampleRate, std::int64_t frames) noexcept
+Verdict verify (const void* file, std::size_t bytes, double sampleRate, std::int64_t frames, bool content) noexcept
 {
     const auto* d = static_cast<const char*> (file);
     if (bytes < 8)
@@ -215,6 +215,8 @@ Verdict verify (const void* file, std::size_t bytes, double sampleRate, std::int
         return Verdict::mismatch;
     if (frames < 0 || (std::uint64_t) bytes != headerBytes + (std::uint64_t) frames * sizeof (float))
         return Verdict::truncated;
+    if (! content)
+        return Verdict::ok;
     Hasher h;
     h.add (d, hashOffset);
     h.add (d + headerBytes, bytes - headerBytes);
