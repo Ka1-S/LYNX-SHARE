@@ -964,16 +964,20 @@ bool forgetHostedPlugin (RackState& shape, int track, int slot)
     return true;
 }
 
-std::unique_ptr<const RackState> RackState::build (Song song,
+std::unique_ptr<const RackState> RackState::build (Song songIn,
                                                    const RackState* previous,
                                                    double sampleRate,
                                                    const Factories& factories)
 {
+    // (round 190sz: the song is read through its const view: the engine's copy shares its copy-on-write lists with the
+    // song, and a read through a non-const view would copy them; the few writes go through `writable`)
+    Song& writable = songIn;
+    const Song& song = songIn;
     const auto& samples = factories.samples;
     // round 190op (P4): deactivated channels and inserts are never built (the app's engine passes its projection
     // already; the export plugin and the tools come through here). Nothing changes for a song without any.
     if (deactivate::anyMarked (song))
-        deactivate::project (song, deactivate::effective (song));
+        deactivate::project (writable, deactivate::effective (song));
 
     auto state = std::make_unique<RackState>();
     state->live = std::make_shared<LiveLevels> (song);
@@ -1287,9 +1291,9 @@ std::unique_ptr<const RackState> RackState::build (Song song,
     // FL's Channel Rack looping (round 165f-rack): the looping channels' repeats are written out as notes here, so
     // playback, the Playlist's pattern clips and export all play them without any cost on the audio thread
     // FL's legacy Pattern Blocks (round 170f): plain pattern clips from here on (playback, export, song length)
-    patternblocks::expandSong (song);
-    channelloops::expandSong (song);
-    state->song = std::move (song);
+    patternblocks::expandSong (writable);
+    channelloops::expandSong (writable);
+    state->song = std::move (writable);
     const auto tailStarted = std::chrono::steady_clock::now();
 
     // scheduling: notes sorted by start (order among notes on the same tick is preserved). Rollup 0.1.32 step 1: a pattern
@@ -1403,6 +1407,7 @@ void RackState::applyVcas()
 
 void RackState::buildMixerGraph()
 {
+    const Song& song = this->song; // (round 190sz: reads only; the lists may be shared with the engine's song)
     mixerOrder = song.mixerOrder();
     currentTrack = mixerops::currentTrack (song); // (round 190mv: FL's Current track runs inside its source's processing)
     if (currentTrack > 0)
@@ -1561,6 +1566,7 @@ void RackState::buildMixerGraph()
 
 void RackState::buildTaskGraph (const std::vector<int>& depth)
 {
+    const Song& song = this->song; // (round 190sz: reads only; the lists may be shared with the engine's song)
     const auto tracks = std::max<int> (1, (int) song.mixer.size());
     graphChannels = std::min<int> ((int) song.channels.size(), RackRenderer::maxChannels);
     trackChannels.assign ((std::size_t) tracks, {});
@@ -1704,6 +1710,7 @@ bool RackState::latenciesDiffer (const std::vector<int>& known) const
 
 void RackState::buildPdc (const RackState* previous)
 {
+    const Song& song = this->song; // (round 190sz: reads only; the lists may be shared with the engine's song)
     // "Low latency while recording" (round 190aq): on the engine's live inserts, the active slots with a latency are
     // bypassed; the plan below is made without them
     lowLatencySlots.clear();
@@ -1921,6 +1928,7 @@ void RackState::buildPdc (const RackState* previous)
 
 void RackState::buildMidiRoutes()
 {
+    const Song& song = this->song; // (round 190sz: reads only; the lists may be shared with the engine's song)
     const auto count = song.channels.size();
     midiTargets.assign (count, {});
     midiSources.assign (count, {});
@@ -2097,6 +2105,7 @@ static std::int64_t triggerLength (const Automation& a, const Note& n) noexcept
 
 void RackState::buildTriggerClips (int count)
 {
+    const Song& song = this->song; // (round 190sz: reads only; the lists may be shared with the engine's song)
     triggerClips.clear();
     triggered.clear();
     patternTriggers = false;
@@ -2144,6 +2153,7 @@ void RackState::buildTriggerClips (int count)
 
 void RackState::buildAutomationTables()
 {
+    const Song& song = this->song; // (round 190sz: reads only; the lists may be shared with the engine's song)
     const auto& automations = song.automations;
     const auto count = std::min<int> ((int) automations.size(), maxAutomations);
 
@@ -2166,7 +2176,7 @@ void RackState::buildAutomationTables()
 
     for (auto& clips : automationClips)
         std::sort (clips.begin(), clips.end(),
-                   [this] (int a, int b) { return song.playlist[(std::size_t) a].start < song.playlist[(std::size_t) b].start; });
+                   [this, &song] (int a, int b) { return song.playlist[(std::size_t) a].start < song.playlist[(std::size_t) b].start; });
 
     // round 190ow (DE-123): the clips the automation clip rows' steps / notes start, and FL's mute light of a clip
     buildTriggerClips (count);
@@ -2231,7 +2241,7 @@ void RackState::buildAutomationTables()
     crossfaderAutomation = -1;
 
     // binds automation slot `a` (an automation, or a pattern event lane after them) to its target
-    const auto bind = [this] (int a, const AutomationTarget& t) {
+    const auto bind = [this, &song] (int a, const AutomationTarget& t) {
         const auto channelOk = t.index >= 0 && t.index < (int) song.channels.size();
         const auto trackOk = t.index >= 0 && t.index < (int) song.mixer.size();
         auto used = true;
@@ -2477,7 +2487,7 @@ void RackState::buildAutomationTables()
 
     for (auto& clips : patternClips)
         std::sort (clips.begin(), clips.end(),
-                   [this] (int a, int b) { return song.playlist[(std::size_t) a].start < song.playlist[(std::size_t) b].start; });
+                   [this, &song] (int a, int b) { return song.playlist[(std::size_t) a].start < song.playlist[(std::size_t) b].start; });
 
     auto slot = count;
 
@@ -2551,7 +2561,7 @@ void RackState::buildAutomationTables()
 
     // round 177b: modulators, after everything else (a modulated target follows its automation or its own value)
     modRoutes.clear();
-    const auto boundSlot = [this] (const AutomationTarget& t) {
+    const auto boundSlot = [this, &song] (const AutomationTarget& t) {
         const auto channelOk = t.index >= 0 && t.index < (int) song.channels.size();
         const auto trackOk = t.index >= 0 && t.index < (int) song.mixer.size();
         switch (t.kind)
@@ -2593,7 +2603,7 @@ void RackState::buildAutomationTables()
         return -1;
     };
     // round 190ox: a hosted plugin's parameter is bound in pluginParams (an effect slot's too)
-    const auto hostedSlot = [this] (const AutomationTarget& t) {
+    const auto hostedSlot = [this, &song] (const AutomationTarget& t) {
         auto found = -1;
         for (const auto& p : pluginParams)
             if (t.kind == AutomationTargetKind::channelParam ? (p.channel == t.index && p.param == t.param)
@@ -4839,6 +4849,7 @@ RackState::SlotPlan RackState::planSlot (const RackState& state, int track, std:
 
 void RackState::buildSlotPlans()
 {
+    const Song& song = this->song; // (round 190sz: reads only; the lists may be shared with the engine's song)
     slotPlans.assign (effects.size(), {});
     for (std::size_t t = 0; t < effects.size() && t < song.mixer.size(); ++t)
     {
