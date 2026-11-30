@@ -143,7 +143,7 @@ No change is needed.
 | Channel rack menu | **Color selected › Gradient... / Random / All...**, **Mute selected**, **Unmute selected** (between Group selected and Transpose selected); **Set swing mix for selected › 0-100 % / Custom...**, **Select mixer tracks for the selected channels** | DFM SSMenu (rack.tsv 0065-0084); FL 26.1 change log "select all mixer tracks for the channels selected" | rack-0066..0070, 0073..0077, 0084; flchg-0383 |
 | Channel menu | **Ungroup selected...** after Group selected | DFM ChannelMenu (rack.tsv 0007) | rack-0007 |
 | Browser sample menu | **Open in new sampler / Fruity Granulizer / Fruity Slicer / Slicex channel** (Slicer 2 not built) | REA_rodada143 B3 (FL 2026 capture br_file.png) | browser-X008 (partial) |
-| Browser options menu | FL's first sections: **Search** (Find previous / next), **Navigation history** (Previous / Next), **Actions** (Send previous / next to selected channel), **Structure** (Collapse structure, **Ctrl+Up**) | DFM BrowserMenu (edisontools.tsv 0441-0470); SBCollapseBtn hint "Ctrl+Up Collapse structure" | edisontools-0442/0443/0454/0455/0457/0458, browser-0002 |
+| Browser options menu | FL's first sections: **Search** (Find previous / next, greyed without a search as in FL), **Navigation history** (Previous / Next), **Actions** (Send previous / next to selected channel), **Structure** (Collapse structure, **Ctrl+Up**) | DFM BrowserMenu (edisontools.tsv 0441-0470); SBCollapseBtn hint "Ctrl+Up Collapse structure" | edisontools-0442/0443/0454/0455/0457/0458, browser-0002 |
 | Time display | FL's 13th rate **SMPTE 120 fps** (appended: old indexes stay) and FL's words "SMPTE 29.97 fps (drop)" / "SMPTE 29.97 (non-drop)" | DFM TimeMenu (playlist.tsv 0171-0183) | playlist-0183 |
 | Audio editor | Spectrum precision with FL's eight sizes, **64 to 8192 bands** (was 256-4096) | DFM (sampleeditor.tsv 0252-0259) | sampleeditor-0252/0253/0259 |
 | Mixer | **Alt+click** on a track's input / output selector resets it to (none). The Master keeps its device output. | FL 26.1 #22015 | flchg-0072 |
@@ -228,5 +228,9 @@ All are reversible product choices. The recommended option stands unless the own
   inventories, the REA docs, the captures and the change log.
 - **Change-log unknowns.** 229 change-log rows stay unknown, almost all value 1.
 - **No live FL or Live checks in this round.** RAM is faulty, so the round was analysis-first; §6 lists the checks.
-- **Shots.** The FL references for the fixed menus are FL's own form inventories (text). The LYNX side is the app
-  check's menu dumps (`--rea190tatest`).
+- **Shots.** Two menus have FL 2026 reference captures from earlier rounds: the Channel rack menu
+  (details5_190mf `fl-rack-options-menu.png`) and the Browser options menu (details11_190oa `fl-browser-menu.png`; it also
+  shows F2 on Find previous, QUEUE 60). They are paired with LYNX at 100 % and @150 in
+  `/mnt/e/lynx-work/rea033_190ta/shots/pairs/`. For the other changed menus (Piano roll Time markers / Select, the
+  chord tool's multiple selection, the channel menu, the Browser sample menu) FL's form inventories are the reference,
+  and the LYNX pictures are `--rea190tatest <report> <prefix>`'s (`shots/lynx/`).
