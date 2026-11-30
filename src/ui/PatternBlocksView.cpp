@@ -652,6 +652,12 @@ void PatternBlocksView::mouseDoubleClick (const juce::MouseEvent& e)
     }
 }
 
+// issue #290 (round 190sv): a touchpad pinch zooms the Playlist's time line, as Ctrl+wheel over here does
+void PatternBlocksView::mouseMagnify (const juce::MouseEvent& e, float scale)
+{
+    playlist.mouseMagnify (e.getEventRelativeTo (&playlist), scale);
+}
+
 void PatternBlocksView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
     if (e.mods.isShiftDown() || e.mods.isCtrlDown() || e.mods.isAltDown() || e.mods.isCommandDown() || std::abs (wheel.deltaX) > std::abs (wheel.deltaY))

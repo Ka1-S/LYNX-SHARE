@@ -171,6 +171,9 @@ namespace juce { void* lynxX11Display(); } // (JUCE fix 41's accessor of its X11
 #if JUCE_LINUX || JUCE_BSD
 namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58, issue #337: round 190sk)
 namespace juce { extern int (*lynxFdWithQueuedEvents)(); } // (JUCE fix 59, issue #347: the event loop's queued X events)
+// (JUCE fix 190sv: #334's XDND relay into a plugin's editor, #290's touchpad pinch; for src/Batch334svCheck.inc)
+namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetForTest(); int lynxPinchOpcodeForTest (int*);
+                 void lynxPinchForTest (unsigned long, int, double, double, double, int); }
 #endif
  #include <sys/prctl.h> // (round 190ou: --multieditor255test LYNX_ME_PTRACE=1)
  #include <sys/socket.h> // (round 190rf: --qa190rfchild display)
@@ -2373,6 +2376,17 @@ public:
             juce::String log;
             const auto result = menuWindows190skCheck (log);
             juce::File (args[args.indexOf ("--menuwindows190sktest") + 1].unquoted()).replaceWithText (log + "menuwindows190sk=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--batch334svtest"))
+        {
+            // LYNX --batch334svtest report.txt (round 190sv: #334 the XDND relay into plugin editors, #290 touchpad pinch, #304
+            // command markers; also in --selftest): src/Batch334svCheck.inc
+            juce::String log;
+            const auto result = batch334svCheck (log);
+            juce::File (args[args.indexOf ("--batch334svtest") + 1].unquoted()).replaceWithText (log + "batch334sv=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -10893,6 +10907,9 @@ private:
         // project folder of "Always collect and save") and #347 (the drop outline follows an XWayland drag)
         juce::String yannik190sqLog;
         const auto yannik190sqResult = yannik190sqCheck (yannik190sqLog);
+        // round 190sv: #334 (the XDND relay into a plugin's editor), #290 (touchpad pinch on Linux), #304 (command markers)
+        juce::String batch334svLog;
+        const auto batch334svResult = batch334svCheck (batch334svLog);
         // round 190sr: #350, #349, QUEUE 0.1.33 items 42 / 43 (src/SmallBugs190srCheck.inc)
         juce::String smallbugs190srLog;
         const auto smallbugs190srResult = smallBugs190srCheck (smallbugs190srLog);
@@ -12343,7 +12360,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && yannik190sqResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && autolinks190ovResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && yannik190sqResult == "OK" && batch334svResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && autolinks190ovResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -12479,6 +12496,7 @@ private:
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
                << "yannik190sq=" << yannik190sqResult << (yannik190sqResult == "OK" ? juce::String() : " | " + yannik190sqLog.replace ("\n", "; ")) << "\n"
+               << "batch334sv=" << batch334svResult << (batch334svResult == "OK" ? juce::String() : " | " + batch334svLog.replace ("\n", "; ")) << "\n"
                << "smallbugs190sr=" << smallbugs190srResult << (smallbugs190srResult == "OK" ? juce::String() : " | " + smallbugs190srLog.replace ("\n", "; ")) << "\n"
                << "quickwins190sr=" << quickwins190srResult << (quickwins190srResult == "OK" ? juce::String() : " | " + quickwins190srLog.replace ("\n", "; ")) << "\n"
                << "audioedit190st=" << audioedit190stResult << (audioedit190stResult == "OK" ? juce::String() : " | " + audioedit190stLog.replace ("\n", "; ")) << "\n"
@@ -22928,6 +22946,7 @@ private:
 #include "MenuWindows190skCheck.inc" // round 190sk: the File menu's "..." items open their windows (DAWproject export did nothing)
 #include "Issues330skCheck.inc" // round 190sk: audio2000's Linux issues #330-#342
 #include "Yannik190sqCheck.inc" // round 190sq: yannik's issues #346, #251 follow-up, #347
+#include "Batch334svCheck.inc" // round 190sv: #334 drops into plugin editors (XDND relay), #290 touchpad pinch, #304 command markers
 #include "SmallBugs190srCheck.inc" // round 190sr: #350, #349, QUEUE 0.1.33 items 42 / 43
 #include "QuickWins190srCheck.inc" // round 190sr: the quick wins (#318 ...)
 #include "Backlog190rcCheck.inc" // round 190rc: #288 native presets, #287 MIDI drop, #283 #285 #286, PR #284, Discord 11-24

@@ -344,6 +344,12 @@ void MixerRowsView::mouseDoubleClick (const juce::MouseEvent& e)
         onOpenMixer (insert);
 }
 
+// issue #290 (round 190sv): a touchpad pinch zooms the Playlist's time line, as Ctrl+wheel over here does
+void MixerRowsView::mouseMagnify (const juce::MouseEvent& e, float scale)
+{
+    playlist.mouseMagnify (e.getEventRelativeTo (&playlist), scale);
+}
+
 void MixerRowsView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
     const auto r = rowAt (e.y);

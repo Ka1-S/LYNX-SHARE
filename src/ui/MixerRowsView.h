@@ -34,6 +34,7 @@ public:
     void mouseUp (const juce::MouseEvent& e) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override;
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
+    void mouseMagnify (const juce::MouseEvent& e, float scale) override; // (issue #290, round 190sv: the Playlist's pinch zoom)
     ui::Hint hintAt (juce::Point<int> position) override;
 
     void refresh();                 // the song or the rows changed

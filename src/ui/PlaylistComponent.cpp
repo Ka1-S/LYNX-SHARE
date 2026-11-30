@@ -12503,6 +12503,43 @@ juce::PopupMenu PlaylistComponent::markerMenu (int index, int x)
             });
             repaint();
         });
+    // LYNX extra (issue #304, round 190sv; Settings › LYNX extras): REAPER-style command markers and =START / =END. Each item
+    // names the marker so (its action goes back to None); the name is the command, as in REAPER
+    if (markers::commandMarkersOn() || markers::rangeMarkersOn())
+    {
+        juce::PopupMenu commands;
+        const auto nameAs = [this, index] (std::string name, bool thenRename) {
+            engine.editSong ([index, name] (Song& s) {
+                if (index < (int) s.markers().size())
+                {
+                    auto& m = s.markers()[(std::size_t) index];
+                    markers::setAction (s, m, Marker::none);
+                    m.name = name;
+                }
+            });
+            repaint();
+            if (thenRename)
+                editMarkerName (0, index);
+        };
+        const auto lower = juce::String::fromUTF8 (marker.name.c_str()).trim().toLowerCase();
+        if (markers::commandMarkersOn())
+        {
+            commands.addItem (tr ("Stop") + "  (!stop)", true, lower == "!stop", [nameAs] { nameAs ("!stop", false); });
+            commands.addItem (tr ("Pause") + "  (!pause)", true, lower == "!pause", [nameAs] { nameAs ("!pause", false); });
+            commands.addItem (tr ("Metronome on/off") + "  (!metronome)", true, lower.startsWith ("!metronome"), [nameAs] { nameAs ("!metronome", false); });
+            commands.addItem (tr ("Go to bar...") + "  (!goto)", true, lower.startsWith ("!goto"), [nameAs, bar = song.barAt (tick).number] {
+                nameAs ("!goto " + std::to_string (bar), true);
+            });
+        }
+        if (markers::rangeMarkersOn())
+        {
+            commands.addSeparator();
+            commands.addItem (tr ("The song's export starts here") + "  (=START)", true, lower == "=start", [nameAs] { nameAs ("=START", false); });
+            commands.addItem (tr ("The song's export ends here") + "  (=END)", true, lower == "=end", [nameAs] { nameAs ("=END", false); });
+        }
+        menu.addSeparator(); // (apart from FL's Action list)
+        menu.addSubMenu (tr ("LYNX command marker"), commands);
+    }
     // LYNX: the rest of its ruler menu (loop region, time markers, tempo changes, LYNX's extras)
     menu.addSeparator();
     menu.addSubMenu (tr ("Ruler"), rulerMenu (x, -1));
@@ -16555,6 +16592,10 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
             hint.value = markerLabel (marker);
             if (const auto* action = markers::actionName (marker.isSignature() ? Marker::timeSignature : marker.action); *action != 0)
                 hint.value += " (" + tr (action) + ")";
+            // LYNX command markers (issue #304, round 190sv; Settings › LYNX extras): what the name does
+            std::string arg;
+            if (const auto command = markers::commandText (song, marker.name, arg); ! command.empty())
+                hint.value += "  " + tr ("LYNX command marker: {0}", { tr (command.c_str(), { juce::String::fromUTF8 (arg.c_str()) }) });
             hint.hasMenu = true;
             return hint;
         }

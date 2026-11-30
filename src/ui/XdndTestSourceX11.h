@@ -17,6 +17,10 @@ struct Result
     int requests = 0, answered = 0; // selection requests for the files, and the ones answered
     int statuses = 0, accepted = 0; // XdndStatus replies, and the ones that accepted the drag
     int finished = 0;               // XdndFinished replies
+    // Round 190sv (issue #334): the replies that name the window the drag was sent to (GTK's and Qt's sources ignore any
+    // other: a plugin's window answering the source itself is not heard), and what the last XdndFinished said
+    int statusesFromTarget = 0, acceptedFromTarget = 0, finishedFromTarget = 0, repliesFromOthers = 0;
+    long finishedFlags = -1, finishedAction = 0;
     std::string error;
 };
 
@@ -58,6 +62,42 @@ PathResult runPath (unsigned long target, const std::vector<Step>& path, const s
 bool sendClientMessageFromOutside (unsigned long window);
 int queuedAfterRoundTrip (void* display);
 int queuedNow (void* display);
+
+// Round 190sv (issue #334, JUCE fix 190sv): a plugin editor's own X window that takes file drops, on an X connection of
+// its own (as a plugin's toolkit has), made inside `parent` (the host's window for the editor). Styles:
+//  - juce: JUCE 8.0.4's drop target as a JUCE plugin has it: XdndAware 3; on every XdndPosition a status (accepted) and,
+//          until the files came, a request for them with l[2] (the pointer's coordinates) as the time; at the drop a
+//          request with the drop's time; XdndFinished with l[1] = 0.
+//  - gtk:  GTK 3's: XdndAware 5; statuses accept; the files are asked for at the drop with its time; XdndFinished says
+//          accepted, copy.
+// Both read the source's XdndTypeList from the window in XdndEnter's l[0] (the source offers more than three types).
+enum class TargetStyle { juce, gtk };
+struct TargetLog
+{
+    int enters = 0, positions = 0, leaves = 0, drops = 0, statusesSent = 0, finishedSent = 0, requests = 0, answers = 0;
+    int version = 0;              // XdndEnter's version
+    bool typeListRead = false;    // text/uri-list found in the XdndTypeList of the window that sent XdndEnter
+    unsigned long sourceSeen = 0; // XdndEnter's l[0]
+    std::string files;            // the text/uri-list it got
+    std::string error;
+};
+class DropTarget
+{
+public:
+    DropTarget();
+    ~DropTarget();
+    // false when libX11 or the display can't be used; the window is mapped when this returns true (`parent` 0: a top-level
+    // window, as another application's drop target)
+    bool start (unsigned long parent, int x, int y, int w, int h, TargetStyle style);
+    void stop();
+    unsigned long window() const;
+    TargetLog log() const;
+    void reset(); // (a new drag: the log starts again)
+
+private:
+    struct Impl;
+    Impl* impl = nullptr;
+};
 
 // Round 190sk (issue #337, JUCE fix 58): the pixel at (x, y) of `window` on `display` (JUCE's connection) as the X server
 // holds it now, after an XSync (0xRRGGBB; -1 when it can't be read). Before the program paints, that is the window's

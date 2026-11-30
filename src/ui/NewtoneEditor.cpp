@@ -1,4 +1,5 @@
 #include "ui/SlotWatch.h"
+#include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "core/KeyMap.h"
 #include "engine/SafeWrite.h"
 #include "ui/WindowPlaces.h"
@@ -737,6 +738,18 @@ public:
         }
         else
             scroll -= (w.deltaY != 0.0f ? w.deltaY : w.deltaX) * 0.25 * visibleLength();
+        clampScroll();
+        repaint();
+    }
+
+    // issue #290 (round 190sv): a touchpad pinch zooms as Ctrl+wheel does, around the pointer
+    void mouseMagnify (const juce::MouseEvent& e, float scale) override
+    {
+        if (sample == nullptr)
+            return;
+        const auto anchor = outputOfX (e.position.x);
+        zoom = std::clamp (zoom * gesture::pinchZoomFactor (scale), 1.0, 64.0);
+        scroll = anchor - (e.position.x - (float) canvasArea().getX()) / pixelsPerSample();
         clampScroll();
         repaint();
     }

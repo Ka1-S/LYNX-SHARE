@@ -9150,6 +9150,29 @@ void MainComponent::timerCallback()
     if (engine.isStepEdit())
         applyStepEdit();
     revealPanelUnderDrag(); // round 190mr (DF-34)
+    // LYNX command markers (issue #304, round 190sv): a "!stop" marker stopped playback where it is; the rest of Stop (back
+    // to where Play started) is done here. A "!metronome" marker switched the click: the button follows
+    if (const auto stops = engine.getTransport().markerStops.load(); stops != markerStopsSeen)
+    {
+        markerStopsSeen = stops;
+        if (! engine.getTransport().playing.load() && ! transportPaused)
+        {
+            // (as the first Stop while playing: back to the seek mark or where Play started; the audio thread already stopped)
+            const auto back = stopReturn (false, false);
+            engine.stop();
+            browser.stopPreview();
+            if (back > 0)
+                engine.seek ((double) back);
+            else
+                engine.rewind();
+            playStartTicks = (double) back;
+        }
+    }
+    if (const auto clicks = engine.getTransport().markerMetronome.load(); clicks != markerMetronomeSeen)
+    {
+        markerMetronomeSeen = clicks;
+        metronomeButton.setToggleState (engine.getTransport().metronome.load(), juce::dontSendNotification);
+    }
 
     if (engine.isModified() != lastModified)
     {

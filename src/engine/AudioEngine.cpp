@@ -8601,9 +8601,19 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                 markerEvents.fetch_add (1, std::memory_order_relaxed);
                 transport.userJumps.fetch_add (1, std::memory_order_relaxed);
             }
+            else if (markerJump != nullptr && markerJump->kind == MarkerJump::Kind::metronome && transportReached (position, (double) markerJump->at))
+            {
+                // LYNX command marker "!metronome" (issue #304, round 190sv): the click switches here; playback goes on
+                markerEvents.fetch_add (1, std::memory_order_relaxed);
+                const auto on = markerJump->to == 2 ? ! transport.metronome.load (std::memory_order_relaxed) : markerJump->to == 1;
+                transport.metronome.store (on, std::memory_order_relaxed);
+                transport.markerMetronome.fetch_add (1, std::memory_order_relaxed);
+            }
             else if (markerJump != nullptr && transportReached (position, (double) markerJump->at))
             {
                 markerEvents.fetch_add (1, std::memory_order_relaxed);
+                if (markerJump->kind == MarkerJump::Kind::stop) // LYNX command marker "!stop" (issue #304): the UI then does Stop
+                    transport.markerStops.fetch_add (1, std::memory_order_relaxed);
                 if (markerJump->kind != MarkerJump::Kind::jump)
                 {
                     // FL's "Marker pause": playback stops at the marker; Play goes on from there (a skip that lands on one:

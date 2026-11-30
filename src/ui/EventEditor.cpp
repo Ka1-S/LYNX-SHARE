@@ -1,4 +1,5 @@
 #include "ui/FlMods.h"
+#include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "engine/SafeWrite.h"
 #include "ui/EventEditor.h"
 #include "ui/DragSongWatch.h"
@@ -526,6 +527,15 @@ public:
         else
             scroll = juce::jmax (0.0, scroll - (w.deltaY + w.deltaX) * 400.0 / (pixelsPerTick * ticksPerStep) * ticksPerStep / 16.0);
 
+        repaint();
+    }
+
+    // issue #290 (round 190sv): a touchpad pinch zooms as Ctrl+wheel does, around the pointer
+    void mouseMagnify (const juce::MouseEvent& e, float scale) override
+    {
+        const auto at = xToTick (e.x);
+        pixelsPerTick = juce::jlimit (2.0 / ticksPerStep, 80.0 / ticksPerStep, pixelsPerTick * gesture::pinchZoomFactor (scale));
+        scroll = juce::jmax (0.0, at - (e.x - plotArea().getX()) / pixelsPerTick);
         repaint();
     }
 

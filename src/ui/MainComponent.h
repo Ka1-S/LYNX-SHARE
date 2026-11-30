@@ -453,6 +453,7 @@ private:
     void stopAndRewind (bool toStart = false); // toStart: the very start, ignoring "Remember seek time"
     void showStopMenu(); // right-click on Stop: "remember seek time", panic // the Stop button
     double playStartTicks = 0.0;
+    int markerStopsSeen = 0, markerMetronomeSeen = 0; // (issue #304, round 190sv: the command markers' events handled)
     // FL's seek mark (issue #169, transportedit::stopReturnTarget): where Stop / Space go back to, its mode, the ruler
     // clicks already taken in (EditorGlobals::seekMarkSerial), and whether the transport is paused (Ctrl+Space)
     double returnTicks = -1.0;

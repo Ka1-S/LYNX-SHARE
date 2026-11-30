@@ -1,4 +1,5 @@
 #include "ui/VideoPlayerView.h"
+#include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "ui/FileChoosers.h"
 #include "ui/WaveTravellerEditor.h"
 #include "ui/DirectWaveEditor.h"
@@ -391,6 +392,17 @@ public:
             return;
         const auto before = toWorld (e.position);
         zoom = std::clamp (zoom * (delta > 0 ? 1.1f : 1.0f / 1.1f), 0.25f, 3.0f);
+        offset = before - e.position / zoom;
+        repaint();
+    }
+
+    // issue #290 (round 190sv): a touchpad pinch zooms the map around the pointer, as Ctrl+wheel does
+    void mouseMagnify (const juce::MouseEvent& e, float scale) override
+    {
+        if (surfaceView)
+            return;
+        const auto before = toWorld (e.position);
+        zoom = std::clamp (zoom * (float) gesture::pinchZoomFactor (scale), 0.25f, 3.0f);
         offset = before - e.position / zoom;
         repaint();
     }

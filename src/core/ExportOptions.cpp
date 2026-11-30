@@ -486,10 +486,30 @@ bool hasSelection (const Song& song) noexcept
 
 std::vector<std::pair<std::int64_t, std::int64_t>> exportSpans (const Song& song)
 {
+    auto spans = exportSpansFlActions (song);
+    // LYNX extra (issue #304, round 190sv; REAPER's =START / =END): the song range is cut to the markers named so
+    const auto from = markers::rangeMarkerStart (song), toMarker = markers::rangeMarkerEnd (song);
+    if (from < 0 && toMarker < 0)
+        return spans;
+    const auto start = std::max<std::int64_t> (from, 0);
+    const auto stop = toMarker > start ? toMarker : std::max<std::int64_t> (song.songLength(), start);
+    if (stop > song.songLength() && ! spans.empty()) // (=END after the last clip: the render goes on to it)
+        spans.back().second = std::max (spans.back().second, stop);
+    std::vector<std::pair<std::int64_t, std::int64_t>> cut;
+    for (const auto& [a, b] : spans)
+        if (std::min (b, stop) > std::max (a, start))
+            cut.push_back ({ std::max (a, start), std::min (b, stop) });
+    if (cut.empty())
+        cut.push_back ({ start, start });
+    return cut;
+}
+
+std::vector<std::pair<std::int64_t, std::int64_t>> exportSpansFlActions (const Song& song)
+{
     const auto end = song.songLength();
     if (! song.exportMarkers || end <= 0)
         return { { 0, std::max<std::int64_t> (end, 0) } };
-    const auto plan = makeMarkerPlan (song);
+    const auto plan = makeMarkerPlan (song, false); // (the export leaves the LYNX command markers out, issue #304)
     std::vector<std::pair<std::int64_t, std::int64_t>> spans;
     auto pos = std::clamp<std::int64_t> (plan.start, 0, end); // (the first Start marker; none: bar 1)
     bool jumped = false;
@@ -533,7 +553,8 @@ Song makeRenderSong (const Song& original, const Options& o, std::int64_t tailTi
 
     // round 190pr (Song::exportMarkers): FL's export of the song follows its Start marker and Marker skips
     const auto spans = o.range == Range::song ? exportSpans (song) : std::vector<std::pair<std::int64_t, std::int64_t>> {};
-    const auto followsMarkers = spans.size() > 1 || (spans.size() == 1 && spans.front().first > 0);
+    const auto rangeMarkers = o.range == Range::song && (markers::rangeMarkerStart (song) >= 0 || markers::rangeMarkerEnd (song) >= 0); // (issue #304)
+    const auto followsMarkers = spans.size() > 1 || (spans.size() == 1 && spans.front().first > 0) || rangeMarkers;
     if ((o.range == Range::selection && hasSelection (song)) || followsMarkers)
     {
         const auto pieces = followsMarkers ? spans : std::vector<std::pair<std::int64_t, std::int64_t>> { { song.loopStart, song.loopEnd } };

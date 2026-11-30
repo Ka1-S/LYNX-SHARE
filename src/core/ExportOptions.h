@@ -214,6 +214,8 @@ bool hasSelection (const Song& song) noexcept;
 // render): from the first Start marker (else bar 1) to the song's end, over every Marker skip's section; Marker pauses
 // and marker loops are not followed. Off: the whole song, { 0, end }
 std::vector<std::pair<std::int64_t, std::int64_t>> exportSpans (const Song& song);
+// (round 190sv) the spans of FL's actions alone, before exportSpans cuts them to the LYNX =START / =END markers (issue #304)
+std::vector<std::pair<std::int64_t, std::int64_t>> exportSpansFlActions (const Song& song);
 
 // Inserts that get sound: a channel goes to them or another insert sends to them (Master excluded). Round 190gh (B7):
 // also the inserts fed only by extra outputs — a hosted multi-output instrument's Connections (as the engine plays
