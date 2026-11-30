@@ -29,3 +29,7 @@ LYNX_MODEL_PARAMS (tetra, tetraModelTable)                     // round 190hs (c
 LYNX_MODEL_PARAMS (lynxModel, lynxModelModelTable)             // round 190ni (core/physmod/LynxModel.h)
 LYNX_MODEL_PARAMS (helix, helixModelTable)                     // round 190ja (core/WavetableSynth.h)
 LYNX_MODEL_PARAMS (braid, braidModelTable)                     // round 190ko (core/Braid.h)
+LYNX_MODEL_PARAMS (kick, kickModelTable)                       // round 190sy (core/LynxDrums.h)
+LYNX_MODEL_PARAMS (snare, snareModelTable)                     // round 190sy
+LYNX_MODEL_PARAMS (clap, clapModelTable)                       // round 190sy
+LYNX_MODEL_PARAMS (hat, hatModelTable)                         // round 190sy

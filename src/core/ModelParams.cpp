@@ -8,6 +8,7 @@
 #include "core/BeepMap.h"
 #include "core/Granulizer.h"
 #include "core/Kepler.h"
+#include "core/LynxDrums.h"
 #include "core/ModelParamsSynths.h"
 #include "core/PocketSuperSaw.h"
 #include "core/FmSynth.h"

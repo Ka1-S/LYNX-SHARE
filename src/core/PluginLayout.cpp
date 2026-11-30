@@ -4636,7 +4636,9 @@ const std::vector<InstrumentKind>& instrumentLayoutKinds()
                                                      InstrumentKind::beepmap, InstrumentKind::granulizer, InstrumentKind::wasp, // (round 168q)
                                                      // round 168p
                                                      InstrumentKind::fruitkick, InstrumentKind::plucked, InstrumentKind::drumpad, InstrumentKind::drumaxx,
-                                                     InstrumentKind::bassdrum, InstrumentKind::drumsynth, InstrumentKind::sakura, InstrumentKind::slayer };
+                                                     InstrumentKind::bassdrum, InstrumentKind::drumsynth, InstrumentKind::sakura, InstrumentKind::slayer,
+                                                     // round 190sy: LYNX's own drums
+                                                     InstrumentKind::kick, InstrumentKind::snare, InstrumentKind::clap, InstrumentKind::hat };
     static const std::vector<InstrumentKind> all = [] {
         auto k = kinds;
         for (const auto s : synthGroupLayoutKinds())

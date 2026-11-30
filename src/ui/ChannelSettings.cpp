@@ -57,6 +57,8 @@
 #include "core/SynthParams.h"
 #include "core/BassDrum.h"
 #include "core/FruitKick.h"
+#include "core/LynxDrums.h"
+#include "core/ActivityLight.h"
 #include "core/Toxic.h"
 #include "core/ThreeOsc.h"
 #include "core/BeepMap.h"
@@ -83,6 +85,7 @@
 #include "engine/MidiFileIo.h"
 #include "ui/ValueControl.h"
 #include "ui/I18n.h"
+#include "ui/Motion.h"
 #include "ui/PluginSkin.h"
 #include "ui/Theme.h"
 #include "ui/TextCache.h"
@@ -568,6 +571,7 @@ public:
         slayer = def.instrument == InstrumentKind::slayer;
         fruityDance = def.instrument == InstrumentKind::fruitydance;
         pocketSuperSaw = def.instrument == InstrumentKind::pocketSuperSaw; // round 190by
+        lynxDrum = lynxdrums::isDrum (def.instrument); // round 190sy: LYNX's Kick, Snare, Clap and Hat
         // round 168q: the engines that run FL's own files say so when this computer lacks them
         engineFilesMissing = false;
         dataSource = natives::dataSource (def); // round 190rh: LYNX's own data set in place of FL's says so too
@@ -1248,6 +1252,7 @@ public:
     ~ModelPanel() override
     {
         stopTimer();
+        releaseHit(); // (a window closed while the hit pad is held)
         engine.removeChangeListener (this);
     }
 
@@ -1342,7 +1347,10 @@ public:
     void timerCallback() override
     {
         if (isShowing())
+        {
             showAutomation();
+            updateHitLight();
+        }
         if (transistorBass && ref.index >= 0 && ++programTicks >= 3) // (10 times a second, as before)
         {
             programTicks = 0;
@@ -1865,6 +1873,8 @@ public:
                     skin::well (g, r, radius::md * f);
                     // round 168q: BeepMap's bitmap, its file row, the Granulizer's sample and grains, Transistor Bass's
                     // program and sequence
+                    if (juce::String (item.display) == "drumhit") // round 190sy
+                        paintDrumHit (g, r, f);
                     if (juce::String (item.display) == "beepmapimage")
                         paintBeepMapImage (g, r.reduced (3.0f * f));
                     if (juce::String (item.display) == "beepmapfile")
@@ -2103,6 +2113,15 @@ public:
             selectPart (item.steps);
             return true;
         }
+        if (lynxDrum && id == "drumhit") // round 190sy: the hit pad plays the drum (heard and recorded as a played note)
+        {
+            if (ref.index >= 0 && ! hitHeld)
+            {
+                engine.sendGuiNote (ref.index, 60, 100.0f / 127.0f, true);
+                hitHeld = true;
+            }
+            return true;
+        }
         if (drumsynth && id == "dslkeys")
         {
             const auto inner = layoutRect (item).reduced (3.0f * layoutFactor());
@@ -2196,6 +2215,49 @@ public:
     {
         xyItem = nullptr;
         stepperDrag = nullptr;
+        releaseHit();
+    }
+
+    // round 190sy: the note of the hit pad ends with the click (a drum plays its decay anyway)
+    void releaseHit()
+    {
+        if (! hitHeld)
+            return;
+        hitHeld = false;
+        if (ref.index >= 0)
+            engine.sendGuiNote (ref.index, 60, 0.0f, false);
+    }
+
+    // round 190sy: the hit pad's light follows the channel's hits (the Channel rack's activity light: song, pattern,
+    // keyboard, MIDI and the pad itself); only the pad repaints, and only when its shade changes
+    void updateHitLight()
+    {
+        if (! lynxDrum || ref.index < 0 || layout == nullptr)
+            return;
+        const auto before = activity::shade (hitLight.level);
+        const auto keys = engine.soundingKeys (ref.index);
+        activity::step (hitLight, engine.noteStrikes (ref.index), (keys[0] | keys[1]) != 0, ui::motion::enabled());
+        if (activity::shade (hitLight.level) != before)
+            for (const auto& item : layout->items)
+                if (item.type == plugui::Item::display && item.display != nullptr && juce::String (item.display) == "drumhit")
+                    repaint (layoutRect (item).expanded (2.0f).toNearestInt());
+    }
+
+    void paintDrumHit (juce::Graphics& g, juce::Rectangle<float> r, float f)
+    {
+        const auto pad = r.reduced (4.0f * f);
+        const auto lit = juce::jlimit (0.0f, 1.0f, hitLight.level);
+        g.setColour (theme::colour::bg3.interpolatedWith (theme::colour::accent, 0.85f * lit));
+        g.fillRoundedRectangle (pad, theme::radius::sm * f);
+        g.setColour (lit > 0.0f ? theme::colour::accent.brighter (0.3f * lit) : theme::colour::border);
+        g.drawRoundedRectangle (pad, theme::radius::sm * f, juce::jmax (1.0f, f));
+        // a play mark in the middle (the pad plays the drum)
+        const auto c = pad.getCentre();
+        const auto h = juce::jmin (pad.getWidth(), pad.getHeight()) * 0.28f;
+        juce::Path mark;
+        mark.addTriangle (c.x - h * 0.45f, c.y - h * 0.55f, c.x - h * 0.45f, c.y + h * 0.55f, c.x + h * 0.6f, c.y);
+        g.setColour (lit > 0.4f ? theme::colour::onAccent : theme::colour::textSecondary);
+        g.fillPath (mark);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -2387,6 +2449,7 @@ public:
                : slayer ? tr ("FL Slayer — FL's engine with its effects, amp and cabinet (picks read from your FL installation; new settings restart the voices)")
                : sytrus ? tr ("Sytrus — FL's engine, main settings (operators, filters and effects keep the saved patch)")
                : pocketSuperSaw ? tr ("Pocket SuperSaw — LYNX's engine for FL Studio Mobile's SuperSaw")
+               : lynxDrum ? tr ("{0} — LYNX's drum synth (new settings apply to the sounding hit too)", { tr (lynxdrums::drumName (instrumentKind)) })
                : fruityDance ? tr ("Fruity Dance — a visual plugin: it makes no sound, the channel keeps its settings")
                : boobass ? tr ("BooBass — FL's engine, its sound read from your FL installation (knobs: 3-band EQ)")
                : sakura ? tr ("Sakura — physical strings (FL's engine; new parameters apply to the next note)")
@@ -3079,7 +3142,7 @@ private:
     std::unique_ptr<skin::ArtLayer> artLayer;      // the art's moving part (petals, a glowing trefoil...)
     bool sakura = true, boobass = false, drumsynth = false, harmless = false, harmor = false, gms = false, morphine = false, ogun = false, autogun = false, transistorBass = false, transistorBassMobile = false, miniSynth = false, dx10 = false, kepler = false, keplerExo = false, poizone = false,
          fruitkick = false, bassdrum = false, toxic = false, threeOsc = false, simSynth = false, wasp = false, plucked = false, beepMap = false,
-         sawer = false, flKeys = false, granulizer = false, drumaxx = false, slayer = false, fruityDance = false, pocketSuperSaw = false, sytrus = false, wavesFound = false,
+         sawer = false, flKeys = false, granulizer = false, drumaxx = false, slayer = false, fruityDance = false, pocketSuperSaw = false, lynxDrum = false, sytrus = false, wavesFound = false,
          engineFilesMissing = false;
     natives::DataSource dataSource = natives::DataSource::notNeeded;
     int editorKey = 60;
@@ -3096,6 +3159,8 @@ private:
     plugui::Layout hostedLayout;
     std::string hostedName;
     const modelparams::Table* modelTable = nullptr; // the engine's listed parameters (round 168n)
+    activity::Light hitLight; // round 190sy: the drum's hit pad (its light) and a click's held note
+    bool hitHeld = false;
     InstrumentKind instrumentKind = InstrumentKind::synth;
     const plugui::LayoutItem* stepperDrag = nullptr; // (round 169h)
     float stepperDragY = 0.0f;
@@ -7443,7 +7508,8 @@ bool isModelKind (InstrumentKind kind) noexcept
            || kind == InstrumentKind::beepmap || kind == InstrumentKind::sawer || kind == InstrumentKind::flkeys
            || kind == InstrumentKind::granulizer || kind == InstrumentKind::drumaxx
            || kind == InstrumentKind::slayer || kind == InstrumentKind::fruitydance || kind == InstrumentKind::sytrus || kind == InstrumentKind::pocketSuperSaw
-           || kind == InstrumentKind::braid; // (round 190ko: Braid's parameters as a knob list, Meld's units)
+           || kind == InstrumentKind::braid // (round 190ko: Braid's parameters as a knob list, Meld's units)
+           || lynxdrums::isDrum (kind); // (round 190sy: LYNX's Kick, Snare, Clap and Hat)
 }
 
 // The instrument page of a channel or a Patcher node (null: none of its own)
@@ -8103,6 +8169,10 @@ bool hasChannelSettings (InstrumentKind kind) noexcept
         case InstrumentKind::helix:
         case InstrumentKind::braid:
         case InstrumentKind::lynxModel:
+        case InstrumentKind::kick: // (round 190sy: their editor)
+        case InstrumentKind::snare:
+        case InstrumentKind::clap:
+        case InstrumentKind::hat:
             return true;
         default:
             return false;

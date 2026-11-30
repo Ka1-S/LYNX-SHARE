@@ -53,6 +53,7 @@
 #include "core/PoiZone.h"
 #include "core/BassDrum.h"
 #include "core/FruitKick.h"
+#include "core/LynxDrums.h"
 #include "core/Toxic.h"
 #include "core/ThreeOsc.h"
 #include "core/PhysicalModels.h"
@@ -168,22 +169,52 @@ void voicePan (float pan, float& left, float& right) noexcept;
 class DrumInstrument final : public Instrument
 {
 public:
-    explicit DrumInstrument (InstrumentKind k) : kind (k) {}
+    // Round 190sy: the numbers below were constants until the drums got an editor; they are the channel's values now
+    // (core/LynxDrums.h), and their defaults are the old constants, converted exactly (bit-identical renders)
+    explicit DrumInstrument (InstrumentKind k) : kind (k)
+    {
+        for (int i = 0; i < lynxdrums::paramCount; ++i)
+            values[(std::size_t) i].store (lynxdrums::defaultValue (k, i));
+    }
 
     void prepare (double sr) noexcept override
     {
         sampleRate = sr;
-        const double decaySeconds = kind == InstrumentKind::kick    ? 0.45
-                                    : kind == InstrumentKind::snare ? 0.22
-                                    : kind == InstrumentKind::clap  ? 0.30
-                                                                    : 0.06; // hat
-        decay = decayCoefficient (decaySeconds, sr);
-        pitchDecay = decayCoefficient (kind == InstrumentKind::kick ? 0.08 : 0.03, sr);
+        taken = 0; // (the coefficients follow the new rate)
+        take();
         allNotesOff();
+    }
+
+    // UI thread: the channel's values; the audio thread takes them at its next call
+    void configure (const ChannelDef& channel, double) noexcept override
+    {
+        bool changed = false;
+        for (int i = 0; i < lynxdrums::paramCount; ++i)
+        {
+            const auto d = lynxdrums::defaultValue (kind, i);
+            if (! std::isfinite (d))
+                continue;
+            const auto v = lynxdrums::value (channel, i);
+            if (values[(std::size_t) i].exchange (v) != v)
+                changed = true;
+        }
+        if (changed)
+            version.fetch_add (1);
+    }
+
+    // automation and links (AutomationTargetKind::channelParam with the parameter's index), 0…1 over its range
+    void setParameter (int index, float value01) noexcept override
+    {
+        const auto* p = findEngineParam (lynxdrums::params (kind), index);
+        if (p == nullptr || ! std::isfinite (value01))
+            return;
+        values[(std::size_t) index].store (p->raw (value01));
+        version.fetch_add (1);
     }
 
     void noteOn (int, float velocity) noexcept override
     {
+        take();
         // Steals the oldest voice if all are busy.
         DrumVoice* target = &voices[0];
 
@@ -229,6 +260,8 @@ public:
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
     {
+        take();
+        const auto level = settings.level;
         for (auto& v : voices)
         {
             if (! v.active)
@@ -236,7 +269,7 @@ public:
 
             for (int i = 0; i < n; ++i)
             {
-                const auto s = nextSample (v) * v.velocity;
+                const auto s = nextSample (v) * v.velocity * level; // (Level 100 % = × 1: exact)
                 left[i] += s * gl * v.panL;
                 right[i] += s * gr * v.panR;
             }
@@ -260,7 +293,7 @@ private:
         {
             case InstrumentKind::kick:
             {
-                const auto hz = (45.0 + 110.0 * v.pitchEnv) * v.pitchRatio; // sweep 155 → 45 Hz
+                const auto hz = (settings.minHz + sweepHz * v.pitchEnv) * v.pitchRatio; // sweep Max → Min (155 → 45 Hz)
                 v.phase += twoPi * hz / sampleRate;
                 out = (float) std::sin (v.phase) * v.level;
                 break;
@@ -268,11 +301,11 @@ private:
 
             case InstrumentKind::snare:
             {
-                const auto hz = (180.0 + 60.0 * v.pitchEnv) * v.pitchRatio;
+                const auto hz = (settings.minHz + sweepHz * v.pitchEnv) * v.pitchRatio; // (240 → 180 Hz)
                 v.phase += twoPi * hz / sampleRate;
                 const auto tone = (float) std::sin (v.phase) * (float) v.pitchEnv;
                 const auto noise = highPass (v, noiseGen.next());
-                out = (0.5f * tone + 0.7f * noise) * v.level;
+                out = (settings.body * tone + settings.snap * noise) * v.level; // (Body 50 %, Snap 70 %)
                 break;
             }
 
@@ -282,9 +315,9 @@ private:
 
             case InstrumentKind::clap:
             {
-                // Three short snaps followed by a tail: mimics several hands.
+                // A few short snaps (Snaps, Spread ms apart; 3 × 10 ms) followed by a tail: mimics several hands.
                 const auto ms = v.age * 1000.0 / sampleRate;
-                const auto burst = ms < 30.0 ? (float) std::exp (-std::fmod (ms, 10.0) / 2.0) : 1.0f;
+                const auto burst = ms < burstMs ? (float) std::exp (-std::fmod (ms, settings.spreadMs) / 2.0) : 1.0f;
                 out = 0.8f * bandPass (v, noiseGen.next()) * v.level * burst;
                 break;
             }
@@ -352,17 +385,17 @@ private:
         return out;
     }
 
-    // Simple 1st-order high-pass (difference), good enough for cymbal noise.
-    static float highPass (DrumVoice& v, float x) noexcept
+    // Simple 1st-order high-pass (difference), good enough for cymbal noise (Tone: the coefficient, 0.85 by default).
+    float highPass (DrumVoice& v, float x) const noexcept
     {
-        const auto y = 0.85f * (v.filterState + x - v.lastNoise);
+        const auto y = settings.highPass * (v.filterState + x - v.lastNoise);
         v.lastNoise = x;
         v.filterState = y;
         return y;
     }
 
     // Cheap band-pass: high-pass followed by a two-point average.
-    static float bandPass (DrumVoice& v, float x) noexcept
+    float bandPass (DrumVoice& v, float x) const noexcept
     {
         const auto hp = highPass (v, x);
         const auto y = 0.5f * (hp + v.lastHighPass);
@@ -370,10 +403,30 @@ private:
         return y;
     }
 
+    // (audio thread) the values the UI or automation sent since the last call, and the coefficients they give
+    void take() noexcept
+    {
+        const auto now = version.load();
+        if (now == taken)
+            return;
+        taken = now;
+        for (int i = 0; i < lynxdrums::paramCount; ++i)
+            lynxdrums::applyValue (kind, settings, i, values[(std::size_t) i].load());
+        decay = decayCoefficient (settings.ampDecayMs / 1000.0, sampleRate);
+        pitchDecay = decayCoefficient (settings.pitchDecayMs / 1000.0, sampleRate);
+        sweepHz = settings.maxHz - settings.minHz;
+        burstMs = (double) settings.snaps * settings.spreadMs;
+    }
+
     InstrumentKind kind;
     double sampleRate = 44100.0;
     float decay = 0.999f;
     double pitchDecay = 0.999;
+    lynxdrums::Settings settings;
+    double sweepHz = 110.0, burstMs = 30.0;
+    std::array<std::atomic<float>, lynxdrums::paramCount> values {};
+    std::atomic<std::uint32_t> version { 1 };
+    std::uint32_t taken = 0;
     std::array<DrumVoice, 4> voices {};
     Noise noiseGen;
     float nextPan = 0.0f, nextCents = 0.0f;

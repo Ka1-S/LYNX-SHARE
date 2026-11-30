@@ -13429,3 +13429,7 @@ countries: tw hk mo
 "When Song playback reaches a marker whose name starts with \"!\", it runs that command: !stop stops (and goes back as Stop does), !pause pauses there, !goto 9 jumps to bar 9 (or !goto Chorus to the marker named Chorus), !metronome on / off / alone switches the click. REAPER's numbers !1016, !1008 and !40364 work too. The export plays straight through, as with FL's marker actions. Its only switch is here." = "歌曲播放到名稱以 \"!\" 開頭的標記時，會執行該命令：!stop 停止（並像停止按鈕一樣返回），!pause 在此暫停，!goto 9 跳到第 9 小節（或 !goto Chorus 跳到名為 Chorus 的標記），!metronome on / off / 單獨使用 切換節拍聲。REAPER 的編號 !1016、!1008 和 !40364 也可用。匯出會像 FL 的標記動作一樣從頭播到尾。只能在這裡切換。"
 "Markers named =START and =END set the song's export range (LYNX)" = "名為 =START 和 =END 的標記設定歌曲的匯出範圍 (LYNX)"
 "An export of the whole song starts at a marker named =START and ends at one named =END (either alone works), as in REAPER, so the range needs no selection and does not follow the song's length. Its only switch is here." = "整首歌曲的匯出從名為 =START 的標記開始，到名為 =END 的標記結束（只有其中一個也可以），與 REAPER 相同：範圍不需選取，也不隨歌曲長度變化。只能在這裡切換。"
+"Hit" = "擊打"
+"Claps" = "拍手"
+"Body" = "鼓體"
+"{0} — LYNX's drum synth (new settings apply to the sounding hit too)" = "{0} — LYNX 鼓合成器（新設定也作用於正在發聲的擊打）"

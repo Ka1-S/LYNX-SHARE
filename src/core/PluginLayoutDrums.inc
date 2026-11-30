@@ -490,6 +490,101 @@ Layout slayer()
     return l;
 }
 
+// Round 190sy (queue 0.1.33 item 2, Discord 10.net): LYNX's own Kick, Snare, Clap and Hat (core/LynxDrums.h). BandLab,
+// where these drums stand in for a .blx drum track, has no panel for its drum sounds (its Drum Machine picks a sample
+// kit; checked in BandLab's web app, rounds 182d / 190p), so the pages follow FL's own small drum synth window, Fruit
+// Kick: one row of knobs in boxed cells, the pitch sweep's Max / Min / Decay in one titled bevel at Fruit Kick's places,
+// the engine's name under the row on the right. A last cell holds the hit pad: it lights when the channel plays a hit
+// and plays one when clicked (FL's pads light as they play; details pass). Values in the knobs' own units (Hz, ms, %).
+namespace lynxdrumpage
+{
+// a single knob in a boxed cell at x (59 wide, as Fruit Kick's AMP DECAY / CLICK / DIST)
+void cell (std::vector<LayoutItem>& v, float x, const char* param, const char* caption, int steps = 0)
+{
+    v.push_back (section (x, 5, 59, 70, nullptr, boxed));
+    v.push_back (knob (x + 30, 32, 40, param, caption, 64, 0, steps));
+}
+
+// the hit pad's cell (its light and its click: ModelPanel's "drumhit" display)
+void hitCell (std::vector<LayoutItem>& v, float x)
+{
+    v.push_back (section (x, 5, 59, 70, nullptr, boxed));
+    v.push_back (display (x + 9, 12, 41, 41, "drumhit"));
+    v.push_back (label (x, 56, 59, 14, TR_NOOP ("Hit"), dim));
+}
+
+// Fruit Kick's PITCH bevel: MAX, MIN, DECAY
+void pitch (std::vector<LayoutItem>& v)
+{
+    v.push_back (section (5, 5, 178, 70, TR_NOOP ("Pitch"), boxed));
+    v.push_back (knob (37, 33, 40, "Max freq", TR_NOOP ("Max"), 64));
+    v.push_back (knob (94, 33, 40, "Min freq", TR_NOOP ("Min"), 64));
+    v.push_back (knob (152, 33, 40, "Pitch decay", TR_NOOP ("Decay"), 64));
+}
+
+Layout page (int width)
+{
+    Layout l;
+    l.fl = ""; // (LYNX's own engine, after FL's Fruit Kick window)
+    l.width = width;
+    l.height = 96;
+    return l;
+}
+
+void plate (Layout& l, const char* name) { l.items.push_back (label ((float) l.width - 141, 78, 136, 16, name, dim | enginePlate)); }
+
+Layout kick()
+{
+    auto l = page (380);
+    pitch (l.items);
+    cell (l.items, 188, "Amp decay", TR_NOOP ("Amp decay"));
+    cell (l.items, 252, "Level", TR_NOOP ("Level"));
+    hitCell (l.items, 316);
+    plate (l, TR_NOOP ("Kick"));
+    return l;
+}
+
+Layout snare()
+{
+    auto l = page (569);
+    pitch (l.items);
+    cell (l.items, 188, "Body", TR_NOOP ("Body"));
+    l.items.push_back (section (252, 5, 120, 70, TR_NOOP ("Noise"), boxed));
+    l.items.push_back (knob (284, 33, 40, "Snap", TR_NOOP ("Snap"), 64));
+    l.items.push_back (knob (341, 33, 40, "Tone", TR_NOOP ("Tone"), 64));
+    cell (l.items, 377, "Amp decay", TR_NOOP ("Amp decay"));
+    cell (l.items, 441, "Level", TR_NOOP ("Level"));
+    hitCell (l.items, 505);
+    plate (l, TR_NOOP ("Snare"));
+    return l;
+}
+
+Layout clap()
+{
+    auto l = page (386);
+    l.items.push_back (section (5, 5, 120, 70, nullptr, boxed));
+    l.items.push_back (knob (37, 33, 40, "Snaps", TR_NOOP ("Claps"), 64, 0, 7));
+    l.items.push_back (knob (94, 33, 40, "Spread", TR_NOOP ("Spread"), 64));
+    cell (l.items, 130, "Tone", TR_NOOP ("Tone"));
+    cell (l.items, 194, "Amp decay", TR_NOOP ("Amp decay"));
+    cell (l.items, 258, "Level", TR_NOOP ("Level"));
+    hitCell (l.items, 322);
+    plate (l, TR_NOOP ("Clap"));
+    return l;
+}
+
+Layout hat()
+{
+    auto l = page (380); // (Fruit Kick's width: the window's header keeps its preset box; the four cells centred)
+    cell (l.items, 64, "Tone", TR_NOOP ("Tone"));
+    cell (l.items, 128, "Amp decay", TR_NOOP ("Amp decay"));
+    cell (l.items, 192, "Level", TR_NOOP ("Level"));
+    hitCell (l.items, 256);
+    plate (l, TR_NOOP ("Hat"));
+    return l;
+}
+} // namespace lynxdrumpage
+
 // the layouts above by instrument kind (nullptr = not one of this group)
 const Layout* drumLayout (InstrumentKind kind)
 {
@@ -505,6 +600,15 @@ const Layout* drumLayout (InstrumentKind kind)
         case InstrumentKind::drumsynth: return &dsl;
         case InstrumentKind::sakura: return &sak;
         case InstrumentKind::slayer: return &slay;
+        default: break;
+    }
+    static const Layout lynxKick = lynxdrumpage::kick(), lynxSnare = lynxdrumpage::snare(), lynxClap = lynxdrumpage::clap(), lynxHat = lynxdrumpage::hat();
+    switch (kind)
+    {
+        case InstrumentKind::kick: return &lynxKick; // (round 190sy)
+        case InstrumentKind::snare: return &lynxSnare;
+        case InstrumentKind::clap: return &lynxClap;
+        case InstrumentKind::hat: return &lynxHat;
         default: return nullptr;
     }
 }

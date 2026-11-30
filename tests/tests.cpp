@@ -18234,3 +18234,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Markers190svTests.inc" // round 190sv (issue #304): REAPER-style command markers and =START / =END (LYNX extras)
 #include "SmallBugs190srTests.inc" // round 190sr (0.1.33 small bugs): #349 a cut audio clip's fades, item 42 the AppImage's update note
 #include "Sytrus288_190suTests.inc" // round 190su (0.1.33, issue #288): FL's older Sytrus (5-16) and Ogun (0-9) presets
+#include "LynxDrums190syTests.inc" // round 190sy (0.1.33 item 2): LYNX Kick / Snare / Clap / Hat parameters, pages and banks
