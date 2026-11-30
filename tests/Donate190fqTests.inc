@@ -198,6 +198,8 @@ TEST (donate190fq_help_has_support_next_to_about_in_every_layout)
     const auto blockEnd = ui.find ("menu.addItem (tr (\"Shortcuts\")", simpleOnly);
     CHECK (simpleOnly != std::string::npos && blockEnd != std::string::npos && blockEnd < item);
     CHECK (ui.find ("layoutStyle", blockEnd) > item); // (no layout condition between the common items and it)
-    // the About window's button opens the same window
-    CHECK (ui.find ("if (result == 2) // \"Support LYNX SHARE\"\n                                             support::showSupportWindow();") != std::string::npos);
+    // the About window's button opens the same window (round 190sw: in MainComponent::showAboutWindow, which the Mac
+    // application menu's About uses too)
+    CHECK (ui.find ("if (result == 2) // \"Support LYNX SHARE\"\n                                     support::showSupportWindow();") != std::string::npos);
+    CHECK (ui.find ("menu.addItem (tr (\"About LYNX SHARE\"), [this] { showAboutWindow(); });") != std::string::npos);
 }
