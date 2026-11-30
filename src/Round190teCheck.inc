@@ -1,5 +1,5 @@
     // Round 190te (0.1.33): #356 effects told the song position of their own audio (LYNX extra, core/LatencyTransport.h),
-    // queue item 58 (a file dropped into LYNX on Linux finishes the XDND drag as accepted: JUCE fix 190te), queue item 82
+    // queue item 58 (a file dropped into LYNX on Linux finishes the XDND drag as accepted: JUCE fix 62), queue item 82
     // (the Playlist's Time markers › Delete, as FL's). Included in the app class of Main.cpp; --round190tetest <report>
     // and --selftest "round190te".
     juce::String round190teCheck (juce::String& log)
@@ -242,7 +242,7 @@
         }
 
 #if JUCE_LINUX
-        // ---- item 58: a file dropped into LYNX finishes the drag as accepted, action copy (JUCE fix 190te) --------------
+        // ---- item 58: a file dropped into LYNX finishes the drag as accepted, action copy (JUCE fix 62) --------------
         //      GTK-, Qt- and XWayland-style sources (ui/XdndTestSourceX11, round 190sk / 190sq) drag a file onto a JUCE
         //      component that takes files, then onto one that refuses them
         if (juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() != nullptr && std::getenv ("LYNX_SKIP_XDND190TE") == nullptr)
