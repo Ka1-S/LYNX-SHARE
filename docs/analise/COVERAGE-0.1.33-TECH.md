@@ -46,7 +46,7 @@ Percent means (covered + ½ partial) / rows not excluded. Strict counts covered 
 
 | Program | Rows (not excluded) | r031p (0.1.31) | **v032 (0.1.32)** | r033 | **ta (this branch)** | Δ vs 0.1.32 |
 |---|---:|---|---|---|---|---:|
-| FL Studio 2026 | 3,581 | 73.5 / 67.8 / 81.3 | **74.9 / 68.8 / 82.4** | 75.0 / 68.8 / 82.5 | **75.9 / 70.6 / 83.3** | **+1.0** |
+| FL Studio 2026 | 3,581 | 73.5 / 67.8 / 81.3 | **74.9 / 68.8 / 82.4** | 75.0 / 68.8 / 82.5 | **75.9 / 70.5 / 83.3** | **+1.0** |
 | Ableton Live 12 | 1,068 | 73.9 / 65.2 / 82.2 | **74.9 / 65.8 / 82.9** | 75.0 / 65.8 / 83.0 | **75.0 / 65.9 / 83.0** | +0.1 |
 | Live natives | 121 | 67.4 / 42.1 / 74.4 | 67.4 / 42.1 / 74.4 | same | same | 0 |
 | **FL + Live + natives** | 4,770 | 73.4 / 66.5 / 81.3 | **74.7 / 67.4 / 82.3** | 74.8 / 67.4 / 82.4 | **75.5 / 68.8 / 82.9** | **+0.8** |
@@ -95,7 +95,7 @@ rows), the Browser's key-only actions and Freeze rows. The real 0.1.32 moves inc
 - Live arrangement header rows went → partial, for the linked Pattern-layout headers (190ss, #300).
 - No regressions on either base.
 
-**r033 → ta (this branch):** 66 FL rows, 10 change-log rows and 1 Live row (§4).
+**r033 → ta (this branch):** 65 FL rows, 10 change-log rows and 1 Live row (§4).
 
 ### 1.4 What is still open on r033, by class
 
