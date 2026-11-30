@@ -169,6 +169,53 @@ juce::String audioedit190stCheck (juce::String& log, const juce::String& shotPre
     pl.mouseUp (mouseOn (pl, to, juce::ModifierKeys(), from));
     check ("339 off: the release cuts as FL", clips() == 4, juce::String (clips()));
 
+    // 6. (rollup 0.1.33 step 9: round 190sr's #349 join marks through round 190st's cuts) audio clips on tracks 1 and 3 cut by
+    // FL's vertical drag over both tracks, then by Shift's slanted line: every cut side is marked "joined seamlessly" (FL's
+    // declicker choice 1) with no fade, and the pieces continue each other's audio
+    for (const bool slanted : { false, true })
+    {
+        auto audioSong = song;
+        audioSong.playlist.clear();
+        ChannelDef channel;
+        channel.name = "Audio";
+        channel.instrument = InstrumentKind::audioClip;
+        audioSong.channels.push_back (channel);
+        for (const int t : { 0, 2 })
+        {
+            Clip c;
+            c.kind = ClipKind::audio;
+            c.channel = (int) audioSong.channels.size() - 1;
+            c.track = t;
+            c.start = 0;
+            c.length = 4 * bar;
+            audioSong.playlist.push_back (c);
+        }
+        engine.setSong (audioSong);
+        engine.dispatchPendingMessages();
+        const auto aFrom = juce::Point<int> (xOf (bar), row (0)), aTo = juce::Point<int> (xOf (2 * bar), row (2));
+        const auto mods = slanted ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier)
+                                  : juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);
+        pl.mouseDown (mouseOn (pl, aFrom, mods, aFrom));
+        pl.mouseDrag (mouseOn (pl, aTo, mods, aFrom));
+        pl.mouseUp (mouseOn (pl, aTo, slanted ? juce::ModifierKeys (juce::ModifierKeys::shiftModifier) : juce::ModifierKeys(), aFrom));
+        const auto& cut = engine.getSong().playlist;
+        int pairs = 0;
+        bool marks = true, seamless = true;
+        for (const auto& left : cut)
+            for (const auto& right : cut)
+                if (&left != &right && left.track == right.track && left.end() == right.start)
+                {
+                    ++pairs;
+                    marks = marks && clipops::declickChoice (left, 1) == clipops::declickJoined && clipops::declickChoice (right, 0) == clipops::declickJoined
+                            && left.effectiveFadeOut() == 0 && right.effectiveFadeIn() == 0;
+                    seamless = seamless && right.offset == left.offset + left.length;
+                }
+        const auto what = juce::String (slanted ? "Shift's slanted cut" : "the vertical cut over tracks 1-3");
+        check ("349 x 340 " + what + " cut both audio clips", cut.size() == 4 && pairs == 2, juce::String ((int) cut.size()) + " clips, " + juce::String (pairs) + " joins");
+        check ("349 x 340 " + what + ": every cut side is marked joined seamlessly, with no fade", pairs == 2 && marks);
+        check ("349 x 340 " + what + ": the pieces continue the audio", pairs == 2 && seamless);
+    }
+
     sliceextras::escapeCancels = escBefore;
     sliceextras::hoverLine = hoverBefore;
     layoutstyle::setCurrent (layoutBefore);
