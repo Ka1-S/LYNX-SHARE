@@ -63,7 +63,7 @@ bool sendClientMessageFromOutside (unsigned long window);
 int queuedAfterRoundTrip (void* display);
 int queuedNow (void* display);
 
-// Round 190sv (issue #334, JUCE fix 190sv): a plugin editor's own X window that takes file drops, on an X connection of
+// Round 190sv (issue #334, JUCE fix 60): a plugin editor's own X window that takes file drops, on an X connection of
 // its own (as a plugin's toolkit has), made inside `parent` (the host's window for the editor). Styles:
 //  - juce: JUCE 8.0.4's drop target as a JUCE plugin has it: XdndAware 3; on every XdndPosition a status (accepted) and,
 //          until the files came, a request for them with l[2] (the pointer's coordinates) as the time; at the drop a

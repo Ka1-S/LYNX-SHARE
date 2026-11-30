@@ -171,7 +171,7 @@ namespace juce { void* lynxX11Display(); } // (JUCE fix 41's accessor of its X11
 #if JUCE_LINUX || JUCE_BSD
 namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58, issue #337: round 190sk)
 namespace juce { extern int (*lynxFdWithQueuedEvents)(); } // (JUCE fix 59, issue #347: the event loop's queued X events)
-// (JUCE fix 190sv: #334's XDND relay into a plugin's editor, #290's touchpad pinch; for src/Batch334svCheck.inc)
+// (JUCE fix 60: #334's XDND relay into a plugin's editor, #290's touchpad pinch; for src/Batch334svCheck.inc)
 namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetForTest(); int lynxPinchOpcodeForTest (int*);
                  void lynxPinchForTest (unsigned long, int, double, double, double, int); }
 #endif
