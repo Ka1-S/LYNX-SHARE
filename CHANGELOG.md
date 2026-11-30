@@ -137,6 +137,11 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   taken out or turned into what 0.1.32 plays, and the window lists every such change before you save (pinned tracks, FL's
   slot names and "Show ghost notes", DirectWave's release-sample zones, FL step notes on Samplers, which end after one step
   in 0.1.32). The drum knobs are kept; 0.1.32 plays the drums' default sound.
+- **Tempo-synced effects after latent ones stay in time** (#356; a LYNX extra, on in the Clip-launch and Simple layouts, off in
+  the Pattern layout): each effect slot is told the song position of the audio it is processing, behind the latency of the
+  slots and inserts before it, so an LFO or gate after a look-ahead limiter or a linear-phase EQ lines up with the beat (VST2,
+  VST3, CLAP, LV2, AU, JSFX and LYNX's own effects, in LYNX or in their own process). FL Studio tells every slot the insert's
+  position, so FL projects keep FL's sound in the Pattern layout.
 
 **Changed**
 - New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
@@ -185,6 +190,9 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - **Shift+D in the Piano roll is FL Studio's "Discard lengths"**; LYNX's "Shrink to grid" stays in the menu, with no key.
 - FL projects with step notes (notes of no length) on Samplers with the volume envelope on now sound closer to FL Studio:
   those notes ring on as FL lets them instead of stopping after one step.
+- Route selected channels starting from this track (Ctrl+Shift+L) names and colours each insert after its channel, as FL Studio
+  does, and needs two or more selected channels (#357).
+- Playlist › Time markers: Delete and Change to marker loop are always available, as in FL Studio.
 
 **Fixed**
 - Linux: dragging files from a Qt file manager onto the Playlist now shows the clip outline while dragging. LYNX asked for
@@ -212,6 +220,8 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - Linux: files dragged from a file manager (GTK, Qt, or through Xwayland) now drop into a third-party plugin's editor
   (VST3, LV2, CLAP) instead of being refused (#334).
 - Linux: a sideways two-finger swipe over Slicex's waveform scrolls it instead of zooming out (#290).
+- Linux: a file dropped into LYNX from another application now tells that application the drop was accepted (copied), so file
+  managers no longer report it as refused.
 
 ## 0.1.32 alpha
 
