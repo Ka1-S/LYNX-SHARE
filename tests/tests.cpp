@@ -6418,7 +6418,12 @@ TEST (set_target_value_round_trips)
         CHECK (std::abs (s.targetValue (t) - 0.25f) < 1e-5f);
     }
 
-    CHECK (! s.setTargetValue ({ lynx::AutomationTargetKind::channelParam, 0, 0, 3 }, 0.5f)); // lives in the plugin
+    // round 190sy: the default song's first channel is LYNX's Kick, whose parameter 3 (Amp decay) lives in the channel
+    // now (core/LynxDrums.h); a parameter the Kick doesn't have (8, the Clap's Snaps) still has no value in the song
+    CHECK (s.channels[0].instrument == lynx::InstrumentKind::kick);
+    CHECK (s.setTargetValue ({ lynx::AutomationTargetKind::channelParam, 0, 0, 3 }, 0.5f));
+    CHECK (std::abs (s.targetValue ({ lynx::AutomationTargetKind::channelParam, 0, 0, 3 }) - 0.5f) < 1e-5f);
+    CHECK (! s.setTargetValue ({ lynx::AutomationTargetKind::channelParam, 0, 0, 8 }, 0.5f));
 }
 
 TEST (cut_groups_stretch_and_envelope_import)
