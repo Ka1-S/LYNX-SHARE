@@ -13095,7 +13095,7 @@ std::optional<juce::KeyPress> MainComponent::keyForShortcutText (const juce::Str
                 }
                 break;
         }
-    if (code == 0)
+    if (code <= 0) // (on a Mac KeyPress::insertKey is -1: no Insert key there)
         return std::nullopt;
     return juce::KeyPress (code, juce::ModifierKeys (mods), character);
 }
