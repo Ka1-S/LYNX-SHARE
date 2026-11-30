@@ -47,6 +47,7 @@
 #include "core/FileMarkers.h" // round 190st (#316)
 #include "core/ClipWarp.h"    // round 190st (#314)
 #include "core/StretchGrip.h" // round 190st (#291)
+#include "core/LatencyTransport.h" // round 190te (#356)
 #include "core/RoutingCables.h" // round 190sw (issue #292)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
@@ -241,6 +242,10 @@ bool readUiOption (const juce::String& key, bool on)
         stretchgrip::patternOn = on;
     else if (key == "stretchGripOther")
         stretchgrip::otherOn = on;
+    else if (key == "latencyTransport") // round 190te (#356)
+        latencytransport::patternOn.store (on);
+    else if (key == "latencyTransportOther")
+        latencytransport::otherOn.store (on);
     else if (key == "alwaysPianoRoll")
         patternclipopen::enabled() = on;
     else if (key == "slotAltClickDeletes") // issue #320 (round 190sr, LYNX extra)
@@ -334,6 +339,8 @@ juce::String uiOptionsText()
            + "\nsliceEscape=" + juce::String (sliceextras::escapeCancels ? 1 : 0) + "\nsliceHoverLine=" + juce::String (sliceextras::hoverLine ? 1 : 0)
            + "\nfileMarkerHints=" + juce::String (filemarkers::hintsOn ? 1 : 0) + "\nstretchSpeeds=" + juce::String (clipwarp::showSpeeds ? 1 : 0)
            + "\nstretchGrip=" + juce::String (stretchgrip::patternOn ? 1 : 0) + "\nstretchGripOther=" + juce::String (stretchgrip::otherOn ? 1 : 0)
+           + "\nlatencyTransport=" + juce::String (latencytransport::patternOn.load() ? 1 : 0) // (round 190te, issue #356)
+           + "\nlatencyTransportOther=" + juce::String (latencytransport::otherOn.load() ? 1 : 0)
            + "\ncommandMarkers=" + juce::String (markers::commandMarkersOn() ? 1 : 0) // (round 190sv, issue #304)
            + "\nrangeMarkers=" + juce::String (markers::rangeMarkersOn() ? 1 : 0);
 }
@@ -447,6 +454,10 @@ std::optional<bool> extraOn (std::string_view id)
         return stretchgrip::patternOn;
     if (id == "playlist.stretchGripOther")
         return stretchgrip::otherOn;
+    if (id == "plugins.latencyTransport") // round 190te (#356)
+        return latencytransport::patternOn.load();
+    if (id == "plugins.latencyTransportOther")
+        return latencytransport::otherOn.load();
     if (id == "playlist.alwaysPianoRoll")
         return patternclipopen::enabled();
     if (id == "mixer.altClickDeletes") // round 190sr (issue #320)
@@ -572,6 +583,10 @@ bool setExtra (std::string_view id, bool on)
         stretchgrip::patternOn = on;
     else if (id == "playlist.stretchGripOther")
         stretchgrip::otherOn = on;
+    else if (id == "plugins.latencyTransport") // round 190te (#356)
+        latencytransport::patternOn.store (on);
+    else if (id == "plugins.latencyTransportOther")
+        latencytransport::otherOn.store (on);
     else if (id == "playlist.alwaysPianoRoll")
         patternclipopen::enabled() = on;
     else if (id == "mixer.altClickDeletes") // round 190sr (issue #320)

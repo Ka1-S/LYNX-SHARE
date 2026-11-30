@@ -161,7 +161,10 @@ public:
         // (the block's own start: a generator's chunk is split at its notes, round 169c)
         // (round 190ll: a fixed block that began before the song's start says so: a position just below 0, as a
         // count-in's, so its blocks still follow each other)
-        const auto quarters = t.tickAt (hostBlockOffset()) / (double) ppq;
+        // (issue #356, round 190te: an effect slot whose audio the delay compensation holds back is told where that
+        // audio is in the song: hostPlayHeadTick goes back by hostLatencyShift, set by the renderer while the LYNX extra
+        // is on. VST3 / VST2 / CLAP / LV2 / AU / JSFX and the separate plugin processes all read this play head.)
+        const auto quarters = hostPlayHeadTick() / (double) ppq;
         const auto beatsPerBar = juce::jmax (1, t.beatsPerBar.load (std::memory_order_relaxed));
         const auto beatUnit = meterUnit (t.beatUnit.load (std::memory_order_relaxed));
         const auto barQuarters = (double) Meter (beatsPerBar, beatUnit).bar() / ppq; // (round 190fg: 6/8 = 3 quarters)

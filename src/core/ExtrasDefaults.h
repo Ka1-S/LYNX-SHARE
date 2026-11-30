@@ -85,6 +85,9 @@ inline constexpr std::string_view onSince0133[] = {
     // round 190td (owner decision D1): LYNX's first Esc clears the selection (#217, as since 0.1.30), now with a switch;
     // the page's "FL-exact" button turns it off (FL closes the window and keeps the selection)
     "general.escClearsSelection",
+    // round 190te (issue #356): the Clip-launch and Simple layouts only (the Pattern layout's switch stays off: an FL
+    // project with a synced effect after a latent one would sound different from FL)
+    "plugins.latencyTransportOther",
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

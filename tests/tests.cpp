@@ -18247,3 +18247,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Rea033_190taTests.inc" // round 190ta (0.1.33 REA gap-hunt): the small FL-exact gaps it fixed
 #include "Details2_190tdTests.inc" // round 190td (0.1.33 details follow-ups): undo names per layout (D2), the Esc switch (D1), undo reselects
 #include "FlParity190tcTests.inc" // round 190tc (0.1.33 FL parity D1): notes of no length, Discard lengths, Shift+5 rows, ghosts, target links
+#include "Latency356teTests.inc" // round 190te (0.1.33, issue #356): effect slots told the song position of their own audio (LYNX extra)

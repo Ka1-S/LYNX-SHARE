@@ -44,4 +44,18 @@ int runPluginBench (const juce::String& listOrPlugin, const juce::String& report
 // Round 190sj (Discord, 10.net): the song's tempo as hosted plugins read it, in LYNX and in a process of their own, with a
 // tempo automation clip and a tempo change (LYNX --temposynctest report.txt plugin [plugin ...]; test plugins that report it)
 int runTempoSyncTest (const juce::StringArray& pluginPaths, const juce::String& reportPath);
+
+// Round 190te (issue #356, the LYNX extra "Tempo-synced effects follow the latency before them", core/LatencyTransport.h):
+// an effect after slots that add latency is told the song position of its own audio. --selftest item "latency356te" runs
+// the built-in part: a stand-in plugin inside PluginEffect (LYNX's play head) after a latent one in a render, and a JSFX
+// pair (a script that reports 480 samples of latency, then one that outputs the position it read) in renders in LYNX's
+// process and with "a process for each plugin", the extra off and on. Returns "OK" or the first failure; `log` gets
+// every line.
+juce::String latencyTransportSelfTest (juce::String& log);
+// LYNX --latency356test report.txt [plugin ...]: the built-in part, then each given plugin that reports the position it
+// read (LYNX's test plugins: tools/testplugin/lynx_test_ext.c (CLAP), lynx_test_synth_vst3.cpp (VST3), lynx_test_vst2.c
+// (VST2; its 32-bit build goes through LYNX-bridge32), a .jsfx) placed after Facet EQ in linear phase, after the
+// JSFX latency script and after each "latent:<plugin>" given (a third-party effect that adds latency), in LYNX's process
+// and in a process of its own, off and on. A given plugin that reports no position is listed, not failed.
+int runLatencyTransportTest (const juce::StringArray& pluginPaths, const juce::String& reportPath);
 } // namespace lynx

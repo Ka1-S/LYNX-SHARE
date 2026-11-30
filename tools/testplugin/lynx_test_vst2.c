@@ -14,6 +14,8 @@
  * Editor (Windows): a plain 240x120 child window. Environment (inherited by a bridge process):
  *   LYNX_TEST_VST2_CRASH=process  an access violation in the 20th processReplacing call (crash isolation tests)
  *   LYNX_TEST_VST2_LATENCY=<n>    reports n samples of latency (initialDelay)
+ *   LYNX_TEST_VST2_TIMELOG=<file> the song position audioMasterGetTime gives in the first 64 processReplacing calls, one
+ *                                 line each: "S <ppqPos> <playing>" ("S none <playing>" without ppqPos) (round 190te)
  */
 #ifdef _WIN32
  #include <windows.h>
@@ -77,6 +79,7 @@ typedef struct
     unsigned char chunk[12];
     int blocks, crash;
     void* window;
+    int timed; /* round 190te: process calls written to LYNX_TEST_VST2_TIMELOG */
 } Synth;
 
 #ifdef _WIN32
@@ -213,6 +216,20 @@ static void processReplacing (Effect* e, float** in, float** out, int32_t n)
     const TimeInfo* t = (const TimeInfo*) s->host (e, 7, 0, 0, 0, 0.0f);
     if (t != 0 && (t->flags & (1 << 10)))
         s->tempo = (float) (t->tempo / 1000.0);
+    if (s->timed < 64) /* round 190te (issue #356): the position, kPpqPosValid = 1 << 9, kVstTransportPlaying = 1 << 1 */
+    {
+        const char* path = getenv ("LYNX_TEST_VST2_TIMELOG");
+        FILE* f = path != 0 ? fopen (path, "a") : 0;
+        if (f != 0)
+        {
+            if (t != 0 && (t->flags & (1 << 9)))
+                fprintf (f, "S %.9f %d\n", t->ppqPos, (t->flags & (1 << 1)) ? 1 : 0);
+            else
+                fprintf (f, "S none %d\n", t != 0 && (t->flags & (1 << 1)) ? 1 : 0);
+            fclose (f);
+        }
+        ++s->timed;
+    }
     const double step = 440.0 * pow (2.0, (s->note - 69) / 12.0) / (s->rate > 0 ? s->rate : 44100.0);
     for (int32_t i = 0; i < n; ++i)
     {

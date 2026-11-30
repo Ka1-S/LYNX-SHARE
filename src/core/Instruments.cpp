@@ -4493,6 +4493,18 @@ int hostBlockOffset() noexcept { return hostBlockOffsetValue; }
 
 namespace
 {
+thread_local int hostLatencyShiftValue = 0; // (issue #356, round 190te)
+}
+void setHostLatencyShift (int samples) noexcept { hostLatencyShiftValue = samples; }
+int hostLatencyShift() noexcept { return hostLatencyShiftValue; }
+double hostPlayHeadTick() noexcept
+{
+    const auto late = hostLatencyShiftValue;
+    return late > 0 ? hostTimeline().tickLate (hostBlockOffsetValue, late) : hostTimeline().tickAt (hostBlockOffsetValue);
+}
+
+namespace
+{
 // FL's MIDI Out: makes no sound itself (its notes are routed to the plugins on its port by the renderer)
 class MidiOutInstrument final : public Instrument
 {

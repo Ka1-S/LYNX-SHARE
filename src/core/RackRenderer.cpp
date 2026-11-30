@@ -45,6 +45,7 @@
 #include "core/MidiControls.h"
 #include "core/MidiOut.h"
 #include "core/Patcher.h"
+#include "core/LatencyTransport.h"
 
 #include <optional>
 #include "core/LoadTrace.h"
@@ -5000,9 +5001,34 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
     // round 190gp: the slots' plan (RackState::SlotPlan), made with the snapshot; worked out here only for a state that
     // has none
     const auto* plans = (std::size_t) track < state.slotPlans.size() ? &state.slotPlans[(std::size_t) track] : nullptr;
+    // issue #356 (round 190te, core/LatencyTransport.h): with the LYNX extra on, each slot is told the song position of
+    // its own audio: its lag in the PDC plan (automatic PDC), else the latency of the active slots before it here
+    const bool shiftTransport = latencyTransport;
+    const auto autoPdc = state.song.autoPdc;
+    const auto* slotLags = shiftTransport && autoPdc && (std::size_t) track < state.pdc.slotInput.size() ? &state.pdc.slotInput[(std::size_t) track] : nullptr;
+    int chainBefore = 0;
+    const struct LateBack
+    {
+        bool on;
+        ~LateBack()
+        {
+            if (on)
+                setHostLatencyShift (0);
+        }
+    } lateBack { shiftTransport };
     for (std::size_t i = 0; i < effects.size() && i < slots.size(); ++i)
     {
         const auto plan = plans != nullptr && i < plans->size() ? (*plans)[i] : RackState::planSlot (state, track, i);
+        int late = 0; // (samples: what this slot's play head goes back by)
+        if (shiftTransport)
+        {
+            late = latencytransport::slotLate (autoPdc, slotLags != nullptr && i < slotLags->size() ? (*slotLags)[i] : 0, chainBefore);
+            if (! autoPdc && plan.active)
+                chainBefore += std::max (0, effects[i]->latencySamples());
+            setHostLatencyShift (late);
+        }
+        // LYNX's own effects that follow the song (Gross Beat, Effector…): the same position, never below the song's start
+        const auto slotTick = late > 0 ? std::max (0.0, chunkTick - (double) late * chunkTps) : (double) chunkTick;
         // slot dry/wet (automatable)
         const auto wet = state.hasAutomation && plan.hasMixAuto ? std::clamp (automated (plan.mixAuto, plan.mix), 0.0f, 1.0f) : plan.mix;
 
@@ -5212,7 +5238,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
             }
             const auto& params = firstAutomated < used ? automatedParams : slots[i].params;
 
-            effects[i]->setSongPosition (chunkTick);
+            effects[i]->setSongPosition (slotTick);
             effects[i]->setPlaying (chunkPlaying);
             effects[i]->setHeldNotes (heldNotes.data(), maxChannels);
             setSidechain (state, slots[i], *effects[i], track, (int) i, n);
@@ -5222,7 +5248,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
         }
         else
         {
-            effects[i]->setSongPosition (chunkTick);
+            effects[i]->setSongPosition (slotTick);
             effects[i]->setPlaying (chunkPlaying);
             effects[i]->setHeldNotes (heldNotes.data(), maxChannels);
             setSidechain (state, slots[i], *effects[i], track, (int) i, n);
@@ -6344,6 +6370,8 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
 {
     chunkTick = startTick;
     chunkPlaying = playing;
+    latencyTransport = playing && latencytransport::enabled(); // (issue #356; stopped: nothing to shift)
+    const auto playedBefore = releaseWasPlaying; // (issue #356: this renderer's own last chunk played)
     // FL: playback starting puts every control the user moved back under its automation (issue #125)
     if (playing && ! releaseWasPlaying && anyReleased.load (std::memory_order_relaxed) && ! keepReleasedOnPlay.load (std::memory_order_relaxed))
     {
@@ -6374,7 +6402,13 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
     // hosted plugins read the transport from here (PluginHost's play head)
     {
         auto& timeline = hostTimeline();
-        timeline.tick.store (hostPositionTick (song, startTick, state.schedule.songLength), std::memory_order_relaxed);
+        const auto position = hostPositionTick (song, startTick, state.schedule.songLength);
+        // (issue #356: the position went back since this renderer's playback started, a wrap; HostTimeline::tickLate. Not
+        // the timeline's own "playing": another renderer, an export's, may have left it set)
+        timeline.passedWrap.store (playing && playedBefore
+                                       && (timeline.passedWrap.load (std::memory_order_relaxed) || position < timeline.tick.load (std::memory_order_relaxed)),
+                                   std::memory_order_relaxed);
+        timeline.tick.store (position, std::memory_order_relaxed);
         const auto wrap = playing ? hostPositionWrap (song, state.schedule.songLength) : HostPositionWrap {}; // (issue #199)
         timeline.wrapAt.store (wrap.at, std::memory_order_relaxed);
         timeline.wrapTo.store (wrap.to, std::memory_order_relaxed);
@@ -7275,6 +7309,7 @@ void copyTimeline (const HostTimeline& from, HostTimeline& to) noexcept
     to.ticksPerSample.store (from.ticksPerSample.load (r), r);
     to.wrapAt.store (from.wrapAt.load (r), r);
     to.wrapTo.store (from.wrapTo.load (r), r);
+    to.passedWrap.store (from.passedWrap.load (r), r);
     to.chunk.store (from.chunk.load (r), r);
 }
 } // namespace
@@ -7763,6 +7798,7 @@ void RackRenderer::carryPieceState (int from, int to) noexcept
     liveInputOffset.carry (from, to);
     chunkTick.carry (from, to);
     chunkPlaying.carry (from, to);
+    latencyTransport.carry (from, to);
     pdcBypassNow.carry (from, to);
     compensateTick.carry (from, to);
     compensateTicksPerSample.carry (from, to);
@@ -8592,6 +8628,7 @@ void RackRenderer::adoptGlobals (const RackRenderer& from) noexcept
     layerRandom = from.layerRandom;
     chunkTick = from.chunkTick;
     chunkPlaying = from.chunkPlaying;
+    latencyTransport = from.latencyTransport;
     pdcBypassNow = from.pdcBypassNow;
     pdcBypassBefore = from.pdcBypassBefore;
     *scheduledNotes = *from.scheduledNotes;

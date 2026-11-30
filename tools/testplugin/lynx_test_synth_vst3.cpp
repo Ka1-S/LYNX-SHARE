@@ -213,6 +213,7 @@ public:
             // (round 190sj: the tempo it was given last, -1 for none; synthlog.py reads the first six fields)
             const auto tempo = c != nullptr && (c->state & ProcessContext::kTempoValid) != 0 ? c->tempo : -1.0;
             std::fprintf (log, "P%d %.9f %d %d %s %d %.3f\n", id, ppq, (int) n, playing ? 1 : 0, offline ? "off" : "rt", voiceCount, tempo);
+            std::fflush (log); // (round 190te: a reader during the run sees every line)
         }
 
         float* left = nullptr;

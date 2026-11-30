@@ -36,6 +36,7 @@
 //                   and the position wraps, as the app's callback does it (core/RenderAhead.h planSubBlock)
 //   --correlation   the meters also sum each insert's L·R, L² and R², as while the Mixer's correlation bars show (round
 //                   190ro: their audio-thread cost, an A/B with and without)
+//   --latency356on  (round 190te) the LYNX extra "Tempo-synced effects follow the latency before them" on (issue #356)
 //   --paced         the blocks come at real time, as a device's callbacks: reports the callbacks that ran past their
 //                   block's duration (dropouts), the worst callback, and the process CPU (every thread)
 
@@ -70,6 +71,7 @@
 
 #include "WavReader.h"
 #include "core/DemoSongs.h"
+#include "core/LatencyTransport.h"
 #include "core/Effects.h"
 #include "core/AlsImport.h"
 #include "core/FlpImport.h"
@@ -324,6 +326,8 @@ int main (int argc, char** argv)
             deactivateSpecs.push_back (next());
         else if (a == "--correlation") // round 190ro: the Mixer's correlation bars' sums (core/Meters.h correlationWanted)
             correlation = true;
+        else if (a == "--latency356on") // round 190te (issue #356): the LYNX extra "Tempo-synced effects follow the latency before them"
+            latencytransport::patternOn = true;
     }
 
     constexpr int sampleRate = 44100;
