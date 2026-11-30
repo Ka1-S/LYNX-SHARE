@@ -42,6 +42,9 @@
 #include "core/EditorGestures.h" // round 190sr (issue #273)
 #include "core/TrackHeaderLayout.h" // round 190ss (#300)
 #include "core/SliceExtras.h" // round 190st (#339, #340)
+#include "core/FileMarkers.h" // round 190st (#316)
+#include "core/ClipWarp.h"    // round 190st (#314)
+#include "core/StretchGrip.h" // round 190st (#291)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -221,6 +224,14 @@ bool readUiOption (const juce::String& key, bool on)
         sliceextras::escapeCancels = on;
     else if (key == "sliceHoverLine") // round 190st (#340)
         sliceextras::hoverLine = on;
+    else if (key == "fileMarkerHints") // round 190st (#316)
+        filemarkers::hintsOn = on;
+    else if (key == "stretchSpeeds") // round 190st (#314)
+        clipwarp::showSpeeds = on;
+    else if (key == "stretchGrip") // round 190st (#291)
+        stretchgrip::patternOn = on;
+    else if (key == "stretchGripOther")
+        stretchgrip::otherOn = on;
     else if (key == "alwaysPianoRoll")
         patternclipopen::enabled() = on;
     else if (key == "slotAltClickDeletes") // issue #320 (round 190sr, LYNX extra)
@@ -304,7 +315,9 @@ juce::String uiOptionsText()
            + "\npinnedActions=" + juce::String (toolbarextras::pinnedActions ? 1 : 0) + "\nkeyboardMiddleClick=" + juce::String (toolbarextras::keyboardMiddleClick ? 1 : 0)
            + "\nheaderRoom=" + juce::String (toolbarextras::headerRoom ? 1 : 0)
            + "\ntrackHeader=" + juce::String (trackheader::current().toString())
-           + "\nsliceEscape=" + juce::String (sliceextras::escapeCancels ? 1 : 0) + "\nsliceHoverLine=" + juce::String (sliceextras::hoverLine ? 1 : 0);
+           + "\nsliceEscape=" + juce::String (sliceextras::escapeCancels ? 1 : 0) + "\nsliceHoverLine=" + juce::String (sliceextras::hoverLine ? 1 : 0)
+           + "\nfileMarkerHints=" + juce::String (filemarkers::hintsOn ? 1 : 0) + "\nstretchSpeeds=" + juce::String (clipwarp::showSpeeds ? 1 : 0)
+           + "\nstretchGrip=" + juce::String (stretchgrip::patternOn ? 1 : 0) + "\nstretchGripOther=" + juce::String (stretchgrip::otherOn ? 1 : 0);
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -402,6 +415,14 @@ std::optional<bool> extraOn (std::string_view id)
         return sliceextras::escapeCancels;
     if (id == "playlist.sliceHoverLine") // round 190st (#340)
         return sliceextras::hoverLine;
+    if (id == "playlist.fileMarkerHints") // round 190st (#316)
+        return filemarkers::hintsOn;
+    if (id == "playlist.stretchSpeeds") // round 190st (#314)
+        return clipwarp::showSpeeds;
+    if (id == "playlist.stretchGrip") // round 190st (#291)
+        return stretchgrip::patternOn;
+    if (id == "playlist.stretchGripOther")
+        return stretchgrip::otherOn;
     if (id == "playlist.alwaysPianoRoll")
         return patternclipopen::enabled();
     if (id == "mixer.altClickDeletes") // round 190sr (issue #320)
@@ -509,6 +530,14 @@ bool setExtra (std::string_view id, bool on)
         sliceextras::escapeCancels = on;
     else if (id == "playlist.sliceHoverLine") // round 190st (#340)
         sliceextras::hoverLine = on;
+    else if (id == "playlist.fileMarkerHints") // round 190st (#316)
+        filemarkers::hintsOn = on;
+    else if (id == "playlist.stretchSpeeds") // round 190st (#314)
+        clipwarp::showSpeeds = on;
+    else if (id == "playlist.stretchGrip") // round 190st (#291)
+        stretchgrip::patternOn = on;
+    else if (id == "playlist.stretchGripOther")
+        stretchgrip::otherOn = on;
     else if (id == "playlist.alwaysPianoRoll")
         patternclipopen::enabled() = on;
     else if (id == "mixer.altClickDeletes") // round 190sr (issue #320)

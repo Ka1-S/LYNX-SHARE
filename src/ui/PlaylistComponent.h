@@ -14,6 +14,7 @@
 
 #include "ui/TouchInput.h"
 
+#include "core/FileMarkers.h" // round 190st (#316)
 #include "core/ArrangeOps.h"
 #include "core/RangeEdit.h"
 #include "core/AutoPointEdit.h"
@@ -345,6 +346,13 @@ public:
         repaint();
     }
     bool sliceKeyForSnapshot (const juce::KeyPress& key) { return handleKey (key); }
+    // round 190st (#314, #316, #291): for --audioedit190sttest
+    void copyFileMarkersForSnapshot (int clip) { copyFileMarkers (clip); }
+    std::vector<filemarkers::Flag> fileFlagsForSnapshot (int clip) const { return clipFileFlags (clip); }
+    std::vector<WarpPoint> warpMarkersForSnapshot (int clip) const { return clipWarpMarkers (clip); }
+    int warpHoverClipForSnapshot() const noexcept { return warpHoverClip; }
+    juce::Rectangle<float> gripBandForSnapshot (int clip) const { return gripBand (clip); }
+    bool gripDraggingForSnapshot() const noexcept { return drag == Drag::stretchGrip; }
     void setTimeSelectionForSnapshot (int fromBar, int toBar);
     // the selected clips (indices into the Playlist), for Tools › Consolidate playlist selection (round 168e)
     const std::vector<int>& getSelectedClips() const noexcept { return selection; }
@@ -667,6 +675,7 @@ public:
 private:
     enum class Drag { none, move, resize, trimLeft, slip, erase, seek, loop, select, fadeIn, fadeOut, paint, muting, knife, zoomRange, listen, pan, timeMove, timeShift, autoPoint, autoTension,
                       lanePoint, laneTension, laneDraw, trackResize, headerSelect, preview, trackZoom, heightZoom, timeZoom, perfLaunch, clipGain, swipe, warpMarker,
+                      stretchGrip, // (round 190st, issue #291)
                       tempoMarker, marker, headerMove, regionLoop, headerWidth, fadeTension,
                       pointBand, pointsMove, pen, // (round 190lw, issue #207)
                       range, rangeMove }; // (round 190pa, P14)
@@ -948,6 +957,45 @@ private:
     double warpStripSeconds (int clip, juce::Point<int> p) const; // round 190gi: a double-click on the flag strip
     int warpClip = -1, warpIndex = -1;
     double warpBeat = 0.0; // the dragged marker's beat (shown while dragging, applied on release)
+    // ---- round 190st (src/ui/PlaylistStretch190st.inc) ----
+    // #314: Shift + drag on a flag slides the audio under the marker (its new file second, shown while dragging); the
+    // markers and the tick under the mouse at the press; the clip whose flag the mouse is on (the speed readout)
+    bool warpSlides = false;
+    double warpSlideSeconds = 0.0, warpDownTick = 0.0;
+    std::vector<WarpPoint> warpBefore;
+    int warpHoverClip = -1;
+    void updateWarpHover (juce::Point<int> p);
+    void paintStretchSpeeds (juce::Graphics& g, const Clip& c, int index, juce::Rectangle<float> body, const std::vector<WarpPoint>& markers) const;
+    void addStretchMarkerMenu (juce::PopupMenu& menu, int index, std::shared_ptr<const SampleData> sample, const juce::String& path, bool warpable);
+    bool flagMenu (const juce::MouseEvent& e, int hit);        // a right click on a flag: its menu
+    bool flagDoubleClick (const juce::MouseEvent& e, int hit); // a double click on a flag removes it
+    bool runStretchAction (const std::string& id);             // the key map's playlist.addStretchMarker / stretchLonger...
+    // #316: the WAV's cue points of an audio clip where it plays them (empty: none, a reversed clip, Live's look)
+    std::shared_ptr<const SampleData> clipSampleData (int index) const;
+    // (per channel: its path and the library's sample, held weakly; a clip paint costs no lock or string once seen)
+    struct FileSampleSlot
+    {
+        std::string path;
+        std::weak_ptr<const SampleData> data;
+    };
+    mutable std::vector<FileSampleSlot> fileSampleCache;
+    std::vector<filemarkers::Flag> clipFileFlags (int index) const;
+    void paintFileFlags (juce::Graphics& g, const std::vector<filemarkers::Flag>& flags, juce::Rectangle<float> body, bool lines) const;
+    std::optional<filemarkers::Flag> fileFlagAt (int index, juce::Point<int> p) const;
+    juce::String fileFlagHint (const filemarkers::Flag& f, double sampleRate) const;
+    void copyFileMarkers (int index);
+    // #291: the stretch grip (the band under an audio clip's title while STRETCH is on and the extra is)
+    bool gripActive (int index) const;
+    juce::Rectangle<float> gripBand (int index) const;
+    void paintGrip (juce::Graphics& g, juce::Rectangle<float> band) const;
+    bool gripMouseDown (const juce::MouseEvent& e, int hit);
+    void gripMouseDrag (const juce::MouseEvent& e);
+    bool gripWheel (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel);
+    juce::String gripText (const Clip& c) const;
+    int gripClip = -1;
+    double gripDownTick = 0.0, gripGrab = 0.0, gripStretch0 = 1.0;
+    std::int64_t gripLength0 = 0;
+    std::vector<Clip> gripOriginals;
     void updateScrollBars();
     bool isSelected (int index) const;
     void setSelection (std::vector<int> indices);

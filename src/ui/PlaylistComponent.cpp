@@ -133,6 +133,7 @@
 #include "core/LoopAnalysis.h" // round 190kx
 #include "core/TrackClips.h" // round 190ne
 #include "core/SliceExtras.h" // round 190st (#339, #340)
+#include "core/StretchGrip.h" // round 190st (#291)
 #include "ui/LoopInfo.h"
 
 #include <map>
@@ -143,6 +144,13 @@ namespace lynx
 // FL 2026's selection-strip box (live check 190gu, PAIR-header-selection-strip-range): lime, not the LEDs' green
 constexpr juce::uint32 selectionStripLimeArgb = 0xffa6d63c;
 static const juce::Colour selectionStripLime { selectionStripLimeArgb };
+
+namespace stretch190st
+{
+// round 190st (#314): Live's "Warp markers" in the Clip-launch layout, REAPER's "Stretch markers" in the others (the same
+// SamplerSettings::warp either way: a project switches layouts without losing them)
+bool warpWords() { return layoutstyle::current() == layoutstyle::Style::clipLaunch; }
+} // namespace stretch190st
 
 namespace
 {
@@ -4307,7 +4315,23 @@ void PlaylistComponent::paintAudioClip (juce::Graphics& g, const Clip& c, juce::
         auto markers = forward ? warpedit::playedMarkers (channel.sampler, total / summary->sampleRate) : std::vector<WarpPoint> {};
         const auto index = playlistIndexOf (song, c);
         if (drag == Drag::warpMarker && warpClip == index && warpIndex >= 0 && warpIndex < (int) markers.size())
-            markers[(std::size_t) warpIndex].beats = warpBeat;
+        {
+            if (warpSlides) // (round 190st: Shift + drag slides the audio under the marker)
+                markers[(std::size_t) warpIndex].seconds = warpSlideSeconds;
+            else
+                markers[(std::size_t) warpIndex].beats = warpBeat;
+        }
+        // issue #316 (round 190st): the WAV's cue points, FL's dark lines under the waveform, its flags over it
+        const auto fileFlags = index >= 0 && ! liveLook ? clipFileFlags (index) : std::vector<filemarkers::Flag> {};
+        paintFileFlags (g, fileFlags, body, true);
+        const struct FlagsOnTop
+        {
+            const PlaylistComponent& p;
+            juce::Graphics& g;
+            const std::vector<filemarkers::Flag>& flags;
+            juce::Rectangle<float> body;
+            ~FlagsOnTop() { p.paintFileFlags (g, flags, body, false); }
+        } flagsOnTop { *this, g, fileFlags, body };
         if (markers.size() >= 3)
         {
             for (std::size_t k = 0; k + 1 < markers.size(); ++k)
@@ -4339,7 +4363,13 @@ void PlaylistComponent::paintAudioClip (juce::Graphics& g, const Clip& c, juce::
     {
         auto markers = index >= 0 ? clipWarpMarkers (index) : std::vector<WarpPoint> {};
         if (drag == Drag::warpMarker && warpClip == index && warpIndex >= 0 && warpIndex < (int) markers.size())
-            markers[(std::size_t) warpIndex].beats = warpBeat;
+        {
+            if (warpSlides) // (round 190st)
+                markers[(std::size_t) warpIndex].seconds = warpSlideSeconds;
+            else
+                markers[(std::size_t) warpIndex].beats = warpBeat;
+        }
+        paintStretchSpeeds (g, c, index, body, markers); // issue #314 (round 190st, LYNX extra): the speed of each stretch
         // the accent (the audio editor's warp marker colour) with a dark outline: readable on any clip colour (the
         // clip's own content colour was hard to see on pale clips, coordinator's review of 175a M3)
         const auto flag = theme::colour::accent;
@@ -4359,6 +4389,10 @@ void PlaylistComponent::paintAudioClip (juce::Graphics& g, const Clip& c, juce::
             g.strokePath (p, juce::PathStrokeType (1.0f));
         }
     }
+
+    // issue #291 (round 190st, LYNX extra): the stretch grip's stripes, only while the STRETCH switch is on
+    if (const auto index = playlistIndexOf (song, c); index >= 0 && ! body.isEmpty() && gripActive (index))
+        paintGrip (g, gripBand (index));
 
     // the clip's own envelope (round 190gi): the lane shown is edited here like an automation clip's curve; a clip whose
     // envelope is hidden still shows its volume line faintly
@@ -7513,15 +7547,24 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         }
     }
 
+    // round 190st (#314): a right click on a flag opens its menu; #291: the stretch grip's drag
+    if (hit >= 0 && (flagMenu (e, hit) || gripMouseDown (e, hit)))
+        return;
+
     // warp marker flags (round 175a): drag a marker sideways; the change is applied on release. Round 190gi: Alt + drag
-    // near a marker's line anywhere on the clip's body does the same (FL's plain clip drag is unchanged)
+    // near a marker's line anywhere on the clip's body does the same (FL's plain clip drag is unchanged). Round 190st
+    // (#314): Shift + drag slides the audio under the marker (the audio editor's and Live's gesture)
     if (hit >= 0)
         if (const auto marker = e.mods.isAltDown() && e.mods.isLeftButtonDown() ? warpMarkerNear (hit, e.getPosition()) : warpMarkerAt (hit, e.getPosition()); marker > 0)
         {
             setSelection ({});
             warpClip = hit;
             warpIndex = marker;
-            warpBeat = clipWarpMarkers (hit)[(std::size_t) marker].beats;
+            warpBefore = clipWarpMarkers (hit);
+            warpBeat = warpBefore[(std::size_t) marker].beats;
+            warpSlides = e.mods.isShiftDown();
+            warpSlideSeconds = warpBefore[(std::size_t) marker].seconds;
+            warpDownTick = xToTick (e.x);
             drag = Drag::warpMarker;
             return;
         }
@@ -8345,12 +8388,27 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
             return;
         }
 
+        case Drag::stretchGrip: // issue #291 (round 190st)
+            gripMouseDrag (e);
+            return;
+
         case Drag::warpMarker:
         {
             const auto markers = clipWarpMarkers (warpClip);
             if (warpIndex <= 0 || warpIndex >= (int) markers.size())
                 return;
             const auto& clip = engine.getSong().playlist[(std::size_t) warpClip];
+            if (warpSlides && warpIndex < (int) warpBefore.size()) // (round 190st, #314: the audio follows the mouse under the marker)
+            {
+                const auto delta = (xToTick (e.x) - warpDownTick) / (ppq * std::clamp (clip.stretch, 0.01, 100.0));
+                const auto lo = warpBefore[(std::size_t) warpIndex - 1].seconds + warpedit::minSecondGap;
+                const auto hi = warpIndex + 1 < (int) warpBefore.size() ? warpBefore[(std::size_t) warpIndex + 1].seconds - warpedit::minSecondGap
+                                                                        : clipFileSeconds (warpClip);
+                warpSlideSeconds = juce::jlimit (lo, juce::jmax (lo, hi), warpedit::secondsAt (warpBefore, warpBefore[(std::size_t) warpIndex].beats - delta));
+                postDragHint();
+                repaint();
+                return;
+            }
             const auto tick = snapOn ? (double) snap (xToTick (e.x) + gridTicks() / 2.0, true) : xToTick (e.x);
             const auto beats = (tick - warpedit::clipTickOfBeat (clip, 0.0)) / (ppq * std::clamp (clip.stretch, 0.01, 100.0));
             const auto lo = markers[(std::size_t) warpIndex - 1].beats + warpedit::minBeatGap;
@@ -8747,7 +8805,15 @@ bool PlaylistComponent::makeDragHint (ui::Hint& hint)
                 return false;
             hint.text = tr ("Tension: {0}%", { juce::String (juce::roundToInt (clipops::fadeTensionHandle (fadeSide == 0 ? clip->fadeInTension : clip->fadeOutTension) * 100.0)) });
             break;
-        case Drag::warpMarker: hint.text = tr ("Moving the warp marker: the audio around it stretches  [Alt] no snap"); break;
+        case Drag::warpMarker: // (round 190st: each layout's word; Shift slides the audio under the marker)
+            hint.text = warpSlides ? (stretch190st::warpWords() ? tr ("Sliding the audio under the warp marker") : tr ("Sliding the audio under the stretch marker"))
+                                   : (stretch190st::warpWords() ? tr ("Moving the warp marker: the audio around it stretches  [Alt] no snap")
+                                                                : tr ("Moving the stretch marker: the audio around it stretches  [Alt] no snap  [Shift] slide the audio instead"));
+            break;
+        case Drag::stretchGrip: // issue #291 (round 190st)
+            if (gripClip >= 0 && gripClip < (int) engine.getSong().playlist.size())
+                hint.text = gripText (engine.getSong().playlist[(std::size_t) gripClip]) + "  " + tr ("[Alt] no snap  [Shift] fine");
+            break;
         case Drag::marker:
             if (! markerDragMoved)
                 break;
@@ -9064,6 +9130,30 @@ void PlaylistComponent::mouseUp (const juce::MouseEvent& e)
         if (tempoDragMarker >= 0 && tempoDragMarker < (int) marks.size() && marks[(std::size_t) tempoDragMarker].tick != tempoDragTick)
             engine.editSong ([m = tempoDragMarker, t = tempoDragTick] (Song& s) { tempomarkers::move (s, m, t); });
         tempoDragMarker = -1;
+        repaint();
+        return;
+    }
+    if (drag == Drag::stretchGrip) // issue #291 (round 190st): the stretch was applied while dragging
+    {
+        drag = Drag::none;
+        gripClip = -1;
+        gripLength0 = 0;
+        gripOriginals.clear();
+        sortClips();
+        repaint();
+        return;
+    }
+    if (drag == Drag::warpMarker && warpSlides) // round 190st (#314): Shift + drag, the audio slid under the marker
+    {
+        const auto seconds = clipFileSeconds (warpClip);
+        if (seconds > 0.0 && warpIndex > 0 && warpIndex < (int) warpBefore.size()
+            && std::abs (warpBefore[(std::size_t) warpIndex].seconds - warpSlideSeconds) > 1.0e-9)
+            engine.editSong ([clip = warpClip, index = warpIndex, to = warpSlideSeconds, seconds] (Song& s) {
+                clipwarp::slideMarker (s, clip, index, to, seconds);
+            });
+        drag = Drag::none;
+        warpClip = warpIndex = -1;
+        warpSlides = false;
         repaint();
         return;
     }
@@ -13552,7 +13642,17 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
             juce::PopupMenu regions;
             const auto perTick = sample != nullptr ? clipops::framesPerTick (channel, clip, frames, rate, song.bpm) : 0.0;
             std::vector<flclipmenu::ClipWindow> windows;
-            if (sample != nullptr)
+            std::vector<juce::String> names; // issue #316 (round 190st): FL lists them by the file's labels (live check fl-07c)
+            if (sample != nullptr && ! sample->fileMarkers.empty())
+            {
+                for (const auto& r : filemarkers::regions (sample->fileMarkers, (std::int64_t) sample->frames()))
+                    if (const auto w = flclipmenu::regionWindow ({ r.first, r.end }, span.first, span.frames, perTick))
+                    {
+                        windows.push_back (*w);
+                        names.push_back (juce::String::fromUTF8 (r.name.c_str()));
+                    }
+            }
+            else if (sample != nullptr)
                 for (const auto& r : flclipmenu::sampleRegions (sample->markerStarts, (std::int64_t) sample->frames()))
                     if (const auto w = flclipmenu::regionWindow (r, span.first, span.frames, perTick))
                         windows.push_back (*w);
@@ -13576,7 +13676,8 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
             const auto isFull = current < 0 && clip.offset == 0 && clip.length >= full.length - 1;
             regions.addItem (tr ("Full"), sample != nullptr, isFull, [setWindow, full] { setWindow (full); });
             for (int r = 0; r < (int) windows.size(); ++r)
-                regions.addItem (tr ("Region {0}", { juce::String (r + 1) }), true, r == current, [setWindow, w = windows[(std::size_t) r]] { setWindow (w); });
+                regions.addItem (r < (int) names.size() && names[(std::size_t) r].isNotEmpty() ? names[(std::size_t) r] : tr ("Region {0}", { juce::String (r + 1) }),
+                                 true, r == current, [setWindow, w = windows[(std::size_t) r]] { setWindow (w); });
             menu.addSubMenu (label (e), regions);
         }
         else if (t == "Chop")
@@ -13865,24 +13966,12 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
                         groove::add (s.grooves, std::move (g));
             });
         });
-    // warp from the Playlist (round 190gi, core/ClipWarp.h): the audio editor's Auto-warp and Quantize audio on this clip
+    // warp from the Playlist (round 190gi, core/ClipWarp.h): the audio editor's Auto-warp and Quantize audio on this clip;
+    // round 190st (#314): with the stretch markers' own items in one submenu ("Warp markers" in the Clip-launch layout)
     const auto warpable = sample != nullptr && ! clipops::playsBackwards (channel, clip);
-    menu.addItem (tr ("Auto-warp"), warpable, false, [this, index, sample, file = juce::File (path).getFileNameWithoutExtension().toStdString()] {
-        int placed = 0;
-        engine.editSong ([&] (Song& s) { placed = clipwarp::autoWarp (s, index, *sample, file); });
-        ui::Hint done;
-        done.text = placed > 0 ? tr ("Auto-warp: {0} markers", { juce::String (placed) }) : tr ("Auto-warp found no beat to lock to");
-        ui::postHint (done, 2500);
-        repaint();
-    });
-    menu.addItem (tr ("Quantize audio"), warpable, false, [this, index, sample] {
-        int placed = 0;
-        engine.editSong ([&] (Song& s) { placed = clipwarp::quantize (s, index, *sample); });
-        ui::Hint done;
-        done.text = placed > 0 ? tr ("{0} warp markers placed", { juce::String (placed) }) : tr ("No attack to quantize here");
-        ui::postHint (done, 2500);
-        repaint();
-    });
+    addStretchMarkerMenu (menu, index, sample, path, warpable);
+    // issue #316 (round 190st, LYNX extra): the WAV's cue points as Playlist markers
+    menu.addItem (tr ("Copy file markers to the Playlist"), ! clipFileFlags (index).empty(), false, [this, index] { copyFileMarkers (index); });
     // round 190kx: ARA 2 (Melodyne, RipX, VocAlign...) on the clip's channel (LYNX's own: FL Studio 2026 hosts no ARA)
     menu.addSubMenu (tr ("Edit in ARA plugin"), aramenu::forClip (engine, index));
     menu.addItem (tr ("Open in a new Sampler channel"), sample != nullptr, false, [this, ch] {
@@ -14746,6 +14835,8 @@ bool PlaylistComponent::runAction (const std::string& id)
     if (is ("playlist.cut")) { copySelection(); deleteSelection(); return true; }
     if (is ("playlist.paste")) { pasteClips(); return true; }
     if (is ("playlist.duplicate")) { duplicateSelection (false); return true; }
+    if (runStretchAction (id)) // round 190st (#314, #291): unbound keys (Manage shortcuts)
+        return true;
 
     // round 190qu (Discord 11-24): the selected automation clips into their tracks' lanes, and the time selection of the
     // selected track's lanes as automation clips (no default keys: FL and Live have none)
@@ -15972,6 +16063,7 @@ void PlaylistComponent::mouseMove (const juce::MouseEvent& e)
 {
     updateHover (e.getPosition(), e.mods);
     updateSliceHover (e.getPosition(), ! e.mods.isAltDown()); // issue #340 (round 190st)
+    updateWarpHover (e.getPosition());                         // issue #314 (round 190st): the speed readout
     feedMagicLasso (e.getPosition(), false);
 }
 
@@ -16046,6 +16138,12 @@ void PlaylistComponent::mouseExit (const juce::MouseEvent&)
 {
     lastMouse = { -1, -1 };
     updateSliceHover ({ -1, -1 }, true); // issue #340 (round 190st): the hover line goes with the mouse
+    if (warpHoverClip >= 0) // (#314: the speed readout too)
+    {
+        if (warpHoverClip < (int) engine.getSong().playlist.size())
+            repaint (clipBounds (warpHoverClip).expanded (2));
+        warpHoverClip = -1;
+    }
 
     if (! (hover == Hover {}))
     {
@@ -16520,8 +16618,19 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
         else if (h.target == gesture::Target::item && ! m.ctrl && automationEditable (h.clip)
                  && automationBody (song.playlist[(std::size_t) h.clip]).contains (p.toFloat())) // round 165
             hint.text << "  " << tr ("[RMB] adds a point here (hold and drag to place it)  [Shift][RMB] on the curve");
+        else if (const auto flag = h.target == gesture::Target::item && ! m.ctrl ? fileFlagAt (h.clip, p) : std::nullopt; flag.has_value())
+        {
+            // issue #316 (round 190st, LYNX extra): the WAV's cue point under the mouse, by name
+            if (const auto data = clipSampleData (h.clip); data != nullptr && data->sampleRate > 0.0)
+                hint.text = fileFlagHint (*flag, data->sampleRate);
+        }
+        else if (h.target == gesture::Target::item && ! m.ctrl && gripActive (h.clip) && gripBand (h.clip).contains (p.toFloat())
+                 && warpMarkerAt (h.clip, p) <= 0) // issue #291 (round 190st)
+            hint.text << "  " << tr ("Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step");
         else if (h.target == gesture::Target::item && ! m.ctrl && warpStripSeconds (h.clip, p) > 0.0) // round 190gi
-            hint.text << "  " << tr ("Warp flags: drag one to move it, double-click here adds one  [Alt]+drag moves a marker's line anywhere on the clip");
+            hint.text << "  " << (stretch190st::warpWords()
+                                      ? tr ("Warp flags: drag one to move it, double-click here adds one  [Alt]+drag moves a marker's line anywhere on the clip")
+                                      : tr ("Stretch markers: drag a flag to stretch both sides, [Shift]+drag slides the audio under it, double-click removes it, [RMB] its menu; double-click here adds one"));
         else if (h.target == gesture::Target::item && ! m.ctrl)
             hint.text << "  " << tr ("[Shift][V] + drag: a unique copy  [Alt][RMB] hold: hear it");
         const auto& c = song.playlist[(std::size_t) h.clip];
@@ -16621,6 +16730,9 @@ void PlaylistComponent::mouseDoubleClick (const juce::MouseEvent& e)
     if (hit < 0)
         return;
 
+    // round 190st (#314): a double click on a flag removes its marker (Live, Logic; the end marker stays)
+    if (flagDoubleClick (e, hit))
+        return;
     // round 190gi: on the warp flag strip of a warped clip a double-click adds a warp marker (nothing moves until it is
     // dragged); everywhere else FL's double-click (the channel settings; Alt: the clip properties)
     if (! e.mods.isAltDown())
@@ -17087,6 +17199,10 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
         }
         return;
     }
+
+    // issue #291 (round 190st, LYNX extra): over the stretch grip the wheel stretches the clip by one grid step
+    if (e.x >= headerWidth && gripWheel (e, wheel))
+        return;
 
     // round 190so (#293): over a pinned band taller than the room it has, the plain wheel scrolls the band itself
     if (! ctrl && ! alt && ! shift && wheel.deltaY != 0.0f && pinnedRows > 0 && pinnedBandArea().contains (e.getPosition())
@@ -19150,5 +19266,6 @@ int PlaylistComponent::flHeaderWidthNow() noexcept
 
 #include "PlaylistPoints190lw.inc" // issue #207 (round 190lw)
 #include "PlaylistRange190pa.inc" // round 190pa (research190oe P14): ranges on chosen tracks
+#include "PlaylistStretch190st.inc" // round 190st (#314, #316, #291)
 
 } // namespace lynx

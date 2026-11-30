@@ -334,6 +334,21 @@ inline constexpr Item items[] = {
     { "playlist.sliceHoverLine", TR_NOOP ("Playlist"), TR_NOOP ("The Slice tool shows its line before you click (LYNX)"),
       TR_NOOP ("With the Slice tool, a faint line follows the mouse over the clips and shows where a click would cut, snapped to the grid as the cut will be. FL Studio shows its line only while the button is held. Its only switch is here."),
       "ui-options.txt:sliceHoverLine" },
+    // #316 (round 190st): FL 2026 draws a WAV's cue points on the clip without names (live check 190st fl-04)
+    { "playlist.fileMarkerHints", TR_NOOP ("Playlist"), TR_NOOP ("Name a file's markers in the hint bar (LYNX)"),
+      TR_NOOP ("Pointing at a marker or region flag of a WAV on an audio clip shows its name and time in the hint bar. FL Studio draws the flags without names. Its only switch is here."),
+      "ui-options.txt:fileMarkerHints" },
+    // #314 (round 190st): REAPER's stretch marker rate; FL has no stretch markers in its Playlist
+    { "playlist.stretchSpeeds", TR_NOOP ("Playlist"), TR_NOOP ("Show stretch speeds on clips (LYNX)"),
+      TR_NOOP ("While a stretch marker is pointed at or dragged, each part of the clip between two markers shows its playback speed (x1.25 faster, x0.80 slower) and a light tint. Its only switch is here."),
+      "ui-options.txt:stretchSpeeds" },
+    // #291 (round 190st): with STRETCH on, FL moves the clip from that band and scrolls with the wheel (live check 190st)
+    { "playlist.stretchGrip", TR_NOOP ("Playlist"), TR_NOOP ("Stretch grip under audio clip titles (Pattern layout, LYNX)"),
+      TR_NOOP ("With the Playlist's STRETCH switch on, the band under an audio clip's title stretches the clip from its start: drag a beat of it onto the grid line you want (Alt: no snap, Shift: fine), or turn the wheel over it (one grid step, Alt: a tenth). In FL Studio that band moves the clip, so this is off in the Pattern layout. Its only switch is here."),
+      "ui-options.txt:stretchGrip" },
+    { "playlist.stretchGripOther", TR_NOOP ("Playlist"), TR_NOOP ("Stretch grip under audio clip titles (Clip-launch and Simple layouts, LYNX)"),
+      TR_NOOP ("The same stretch grip in the Clip-launch and Simple layouts, where no FL gesture uses that band. Its only switch is here."),
+      "ui-options.txt:stretchGripOther" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },
@@ -359,7 +374,7 @@ inline constexpr std::string_view visualIds[] = { "mixer.loudness",        "mixe
                                                   "playlist.chordLane",    "playlist.shadeFadedAudio", "pianoRoll.chordHighlight", "simple.projectName",
                                                   "controlBar.liveScale",  "general.hoverValues",    "pianoRoll.songBarsRuler", "mixer.peakValues",
                                                   "mixer.correlation",     "playlist.dimUnselectedTracks", "playlist.darkenMutedTracks", "toolbar.grouped",
-                                                  "playlist.sliceHoverLine" };
+                                                  "playlist.sliceHoverLine", "playlist.stretchSpeeds" };
 
 constexpr bool isVisual (std::string_view id) noexcept
 {
