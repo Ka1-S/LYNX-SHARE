@@ -13513,3 +13513,12 @@ countries: id
 "Add target links mode" = "Mode tambah tautan target"
 "Tweak the parameters you want to link to that automation. When you are done, click the + button again." = "Gerakkan parameter yang ingin kamu tautkan ke otomasi itu. Setelah selesai, klik tombol + lagi."
 "Don't show this in the future" = "Jangan tampilkan ini lagi"
+
+# --- Save a copy for LYNX SHARE 0.1.32 (round 190tf)
+"Pinned Playlist tracks scroll with the other tracks in this release" = "Track Playlist yang disematkan ikut bergulir bersama track lain di rilis ini"
+"\"Show ghost notes\" is on again for every Playlist track in this release" = "\"Tampilkan ghost note\" aktif lagi untuk setiap track Playlist di rilis ini"
+"Effect slots show their plugin's name, not the name given to the slot: {0}" = "Slot efek menampilkan nama plugin-nya, bukan nama yang diberikan pada slot: {0}"
+"{0} FL step note(s) on Sampler and audio clip channels end after one step (FL lets them sound on)" = "{0} step note FL pada channel Sampler dan klip audio berhenti setelah satu step (FL membiarkannya terus berbunyi)"
+"DirectWave zones imported as release samples or key switches play as plain zones on note-on: {0}" = "Zona DirectWave yang diimpor sebagai sample release atau key switch diputar sebagai zona biasa saat note-on: {0}"
+"LYNX's Kick, Snare, Clap and Hat play their default sound in this release (the knob settings are kept for a newer LYNX): {0}" = "Kick, Snare, Clap, dan Hat LYNX memainkan suara bawaannya di rilis ini (pengaturan kenop disimpan untuk LYNX yang lebih baru): {0}"
+"Automation and links on the Kick, Snare, Clap and Hat knobs do nothing in this release: {0}" = "Otomasi dan tautan pada kenop Kick, Snare, Clap, dan Hat tidak berpengaruh di rilis ini: {0}"

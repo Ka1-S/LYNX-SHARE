@@ -15,6 +15,7 @@
 #include "core/LimiterLaw.h"
 #include "core/LowLifterFl.h"
 #include "core/LuxeVerb.h"
+#include "core/LynxDrums.h"
 #include "core/LynxTune.h"
 #include "core/LynxVerbs.h"
 #include "core/MixSuite.h"
@@ -36,6 +37,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -2405,8 +2407,9 @@ void toRelease0130 (juce::var& root, Losses& lost)
 // FlOrigin "trial"; a copy opened again here keeps it). Not in projects: round 190qx's settings index and tips (settings
 // folder, ui-options), round 190qw's Soft look (.lynxtheme "look", which 0.1.31 ignores), the extras' new ui-options keys,
 // round 190rc's and round 190rb's fixes, round 190rd's caches of the paint (in memory).
-// Round 190rh: channels that play LYNX's own data set ("sample": "lynxdata:...", core/NativeData.h). Releases before it
-// read FL's file only: the channel keeps its settings and is silent there until it names one.
+// Round 190rh (rollup 0.1.33 step 2; called from the 0.1.32 step, toRelease0132, since round 190tf): channels that play
+// LYNX's own data set ("sample": "lynxdata:...", core/NativeData.h). Releases before it read FL's file only: the channel
+// keeps its settings and is silent there until it names one.
 void ownDataSets (juce::var& root, Losses& lost)
 {
     juce::StringArray names;
@@ -2434,7 +2437,6 @@ void ownDataSets (juce::var& root, Losses& lost)
 
 void toRelease0131 (juce::var& root, Losses& lost)
 {
-    ownDataSets (root, lost);
     slotsFor0131 (root, lost); // (first, so the later steps see 10 slots at most)
     noteRepeatsFor0131 (root, lost);
 
@@ -2603,13 +2605,233 @@ void toRelease0131 (juce::var& root, Losses& lost)
     });
 }
 
+// --- 0.1.33 → 0.1.32 ------------------------------------------------------------------------------------------------------
+// Rollup 0.1.33 (round 190tf): what the 0.1.33 rounds save that 0.1.32 cannot hold, each loss reported only when the
+// project has it. A copy for an older release runs this step first, so the later steps never see these (the running list
+// of 0.1.33's file additions: rollup033/MERGES.md).
+// - round 190rh (step 2): LYNX's own data sets of the FL natives ("sample": "lynxdata:..."): kept, a line (ownDataSets);
+// - round 190so (step 4, issue #293): "playlistTracksPinned": dropped, a view line (0.1.32 ignores the key: the tracks
+//   scroll as before; dropped so a copy opened again here shows what 0.1.32 shows);
+// - round 190sx (step 11, issue #149): LYNX's DirectWave zone record 0x4C59 (release samples, key switches): dropped from
+//   every zone of the channel's DirectWave state, a line. 0.1.32 keeps unknown zone chunks and plays such a zone as a
+//   plain one (a release sample on note-on); without the record a newer LYNX plays the copy as 0.1.32 does, and FL's
+//   DirectWave never sees it;
+// - round 190sy (step 13): "modelParams" on LYNX's Kick, Snare, Clap and Hat (core/LynxDrums.h): kept (0.1.32 reads and
+//   saves "modelParams" for every channel kind, but its drums have no parameters: they play their defaults); a line for
+//   the drums with a knob off its default, one for automation / links / Smart Controls on those knobs (kept: 0.1.32 does
+//   nothing with them);
+// - round 190tc (step 19): (a) index 26 of a Playlist clip's array (FL's "Show ghost notes" off, "noGhosts"): dropped,
+//   a view line (0.1.32 reads up to index 25); (b) an effect's "title" (FL's own name for the slot, its "Plugin name"
+//   box): dropped, a view line naming the inserts (0.1.32 shows the plugin's name); (c) "heldNotes" now also marks notes
+//   of no length on Sampler / audio clip channels (FL's: no note-off; core/NoLength.h's Rule::noOff) and on Layer
+//   channels (one step to the children, Rule::oneStep). 0.1.32 plays every held note by the generator rule (its "off" at
+//   the channel's next note), so those indices go: 0.1.32 plays them one step long, as its own .flp import does. A line
+//   for the Sampler / audio clip ones; a Layer's step plays one step in both releases, so no line for those.
+// Not in projects, so nothing to change here: every other 0.1.33 step's settings (ui-options, toolbar presets, the
+// extras), the export presets, undo names, the stretch markers (the existing warp data), command markers (marker names),
+// WAV cue markers (ordinary Playlist markers) and Ctrl+S on a worker (the same file).
+// core/NoLength.h's ruleFor (round 190tc) on a saved channel: 1 = no "off" (a LYNX Sampler / audio clip channel that is
+// no FL plugin stand-in: no "flOrigin", no FL Init.Vol velocity law), 2 = one step (a Layer), 0 = the generator rule
+int noLengthRuleOf (const juce::var& channel)
+{
+    const auto kind = channel["instrument"].toString();
+    if (kind == "layer")
+        return 2;
+    if ((kind == "sampler" || kind == "audioClip") && ! channel.hasProperty ("flOrigin")
+        && ! (bool) channel["samplerSettings"].getProperty ("flVelocityLaw", false))
+        return 1;
+    return 0;
+}
+
+std::optional<InstrumentKind> lynxDrumKind (const juce::String& kind)
+{
+    if (kind == "kick") return InstrumentKind::kick;
+    if (kind == "snare") return InstrumentKind::snare;
+    if (kind == "clap") return InstrumentKind::clap;
+    if (kind == "hat") return InstrumentKind::hat;
+    return std::nullopt;
+}
+
+void toRelease0132 (juce::var& root, Losses& lost)
+{
+    auto& top = *objectOf (root);
+    ownDataSets (root, lost);
+
+    // round 190so: pinned Playlist tracks
+    if (drop (top, "playlistTracksPinned"))
+        lost.push_back ({ TR_NOOP ("Pinned Playlist tracks scroll with the other tracks in this release"), {}, false });
+
+    // round 190tc: index 26 of a clip (FL's "Show ghost notes" off)
+    {
+        bool ghosts = false;
+        forEachClip (root, [&] (juce::Array<juce::var>& fields) {
+            if (fields.size() > 26)
+            {
+                ghosts = ghosts || (bool) fields[26];
+                fields.removeRange (26, fields.size() - 26);
+            }
+        });
+        if (ghosts)
+            lost.push_back ({ TR_NOOP ("\"Show ghost notes\" is on again for every Playlist track in this release"), {}, false });
+    }
+
+    // round 190tc: the slots' own names
+    {
+        juce::StringArray named;
+        forEachEffect (root, [&] (juce::DynamicObject& e, const juce::String& where) {
+            if (e.getProperty ("title").toString().isNotEmpty())
+                addOnce (named, where);
+            drop (e, "title");
+        });
+        if (! named.isEmpty())
+            lost.push_back ({ TR_NOOP ("Effect slots show their plugin's name, not the name given to the slot: {0}"), listOf (named), false });
+    }
+
+    // round 190tc: notes of no length on Sampler / audio clip / Layer channels
+    {
+        int sampled = 0;
+        if (auto* patterns = arrayOf (root["patterns"]))
+            for (auto& p : *patterns)
+                if (auto* po = objectOf (p))
+                    if (auto* held = arrayOf (po->getProperty ("heldNotes")))
+                    {
+                        const auto* notes = arrayOf (po->getProperty ("notes"));
+                        juce::Array<juce::var> kept;
+                        for (const auto& at : *held)
+                        {
+                            const auto* note = notes != nullptr && juce::isPositiveAndBelow ((int) at, notes->size()) ? notes->getReference ((int) at).getArray() : nullptr;
+                            const auto rule = note != nullptr && note->size() > 2 ? noLengthRuleOf (root["channels"][(int) (*note)[2]]) : 0;
+                            if (rule == 0)
+                                kept.add (at);
+                            else if (rule == 1 && (note->size() < 9 || ! (bool) (*note)[8])) // (a slide note of no length is one tick either way)
+                                ++sampled;
+                        }
+                        if (kept.size() == held->size())
+                            continue;
+                        if (kept.isEmpty())
+                            po->removeProperty ("heldNotes");
+                        else
+                            po->setProperty ("heldNotes", kept);
+                    }
+        if (sampled > 0)
+            lost.push_back ({ TR_NOOP ("{0} FL step note(s) on Sampler and audio clip channels end after one step (FL lets them sound on)"), juce::String (sampled), true });
+    }
+
+    // round 190sx: LYNX's DirectWave zone record, in any DirectWave state of the project (channels, a Patcher's or a
+    // Layer's instruments)
+    {
+        juce::StringArray zoned;
+        std::function<void (const juce::var&, int)> walk = [&] (const juce::var& v, int depth) {
+            if (depth > 64)
+                return;
+            if (auto* list = arrayOf (v))
+            {
+                for (const auto& item : *list)
+                    walk (item, depth + 1);
+                return;
+            }
+            auto* o = objectOf (v);
+            if (o == nullptr)
+                return;
+            if (o->getProperty ("instrument").toString() == "directwave" && o->hasProperty ("pluginState"))
+            {
+                juce::MemoryOutputStream decoded;
+                if (juce::Base64::convertFromBase64 (decoded, o->getProperty ("pluginState").toString()))
+                {
+                    const auto* bytes = static_cast<const std::uint8_t*> (decoded.getData());
+                    if (auto doc = dw::readDoc (std::vector<std::uint8_t> (bytes, bytes + decoded.getDataSize())))
+                    {
+                        int removed = 0;
+                        std::function<void (std::vector<dw::Node>&)> strip = [&] (std::vector<dw::Node>& nodes) {
+                            for (auto& n : nodes)
+                                if (n.container)
+                                {
+                                    const auto before = n.kids.size();
+                                    if (n.id == 3) // a zone
+                                        n.kids.erase (std::remove_if (n.kids.begin(), n.kids.end(), [] (const dw::Node& k) { return ! k.container && k.id == dw::kLynxZoneRecord; }),
+                                                      n.kids.end());
+                                    removed += (int) (before - n.kids.size());
+                                    strip (n.kids);
+                                }
+                        };
+                        strip (doc->top);
+                        if (removed > 0)
+                        {
+                            const auto state = dw::writeDoc (*doc);
+                            o->setProperty ("pluginState", juce::Base64::toBase64 (state.data(), state.size()));
+                            addOnce (zoned, o->getProperty ("name").toString());
+                        }
+                    }
+                }
+            }
+            for (const auto& p : o->getProperties())
+                if (p.value.isObject() || p.value.isArray())
+                    walk (p.value, depth + 1);
+        };
+        walk (root["channels"], 0);
+        walk (root["mixer"], 0);
+        if (! zoned.isEmpty())
+            lost.push_back ({ TR_NOOP ("DirectWave zones imported as release samples or key switches play as plain zones on note-on: {0}"), listOf (zoned), true });
+    }
+
+    // round 190sy: LYNX's Kick, Snare, Clap and Hat knobs (kept)
+    {
+        juce::StringArray tuned, targeted;
+        std::map<int, juce::String> drums; // channel -> name
+        forEachChannel (root, [&] (juce::DynamicObject& c, int i) {
+            const auto kind = lynxDrumKind (c.getProperty ("instrument").toString());
+            if (! kind)
+                return;
+            drums[i] = channelName (juce::var (&c), i);
+            ChannelDef def;
+            def.instrument = *kind;
+            for (const auto& v : juce::StringArray::fromTokens (c.getProperty ("modelParams").toString(), " ", ""))
+                def.modelParams.push_back (v.getFloatValue());
+            for (const auto& p : lynxdrums::params (*kind))
+                if (lynxdrums::value (def, p.index) != lynxdrums::defaultValue (*kind, p.index))
+                {
+                    addOnce (tuned, drums[i]);
+                    break;
+                }
+        });
+        if (! drums.empty())
+        {
+            // every target of the project (automation clips, event lanes, MIDI / note links, Remote Control and Smart
+            // Controls mappings): ["channelParam", channel, slot, parameter]
+            std::function<void (const juce::var&, int)> walk = [&] (const juce::var& v, int depth) {
+                if (depth > 64)
+                    return;
+                if (auto* list = arrayOf (v))
+                {
+                    if (list->size() == 4 && (*list)[0].toString() == "channelParam")
+                        if (const auto it = drums.find ((int) (*list)[1]); it != drums.end() && juce::isPositiveAndBelow ((int) (*list)[3], lynxdrums::paramCount))
+                            addOnce (targeted, it->second);
+                    for (const auto& item : *list)
+                        if (item.isObject() || item.isArray())
+                            walk (item, depth + 1);
+                }
+                else if (auto* o = objectOf (v))
+                    for (const auto& p : o->getProperties())
+                        if (p.value.isObject() || p.value.isArray())
+                            walk (p.value, depth + 1);
+            };
+            walk (root, 0);
+        }
+        if (! tuned.isEmpty())
+            lost.push_back ({ TR_NOOP ("LYNX's Kick, Snare, Clap and Hat play their default sound in this release (the knob settings are kept for a newer LYNX): {0}"),
+                              listOf (tuned), true });
+        if (! targeted.isEmpty())
+            lost.push_back ({ TR_NOOP ("Automation and links on the Kick, Snare, Clap and Hat knobs do nothing in this release: {0}"), listOf (targeted), true });
+    }
+}
+
 struct Step
 {
     const char* release;                    // the release this step's output is for
     void (*apply) (juce::var&, Losses&);
 };
 // newest first: a copy for release R runs every step down to R's
-constexpr Step steps[] = { { "0.1.31", toRelease0131 }, { "0.1.30", toRelease0130 }, { "0.1.28", toRelease0128 }, { "0.1.27", toRelease0127 } };
+constexpr Step steps[] = { { "0.1.32", toRelease0132 }, { "0.1.31", toRelease0131 }, { "0.1.30", toRelease0130 }, { "0.1.28", toRelease0128 }, { "0.1.27", toRelease0127 } };
 } // namespace
 
 juce::StringArray releases()

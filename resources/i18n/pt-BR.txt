@@ -13683,3 +13683,12 @@ countries: br
 "Add target links mode" = "Modo de adicionar alvos vinculados"
 "Tweak the parameters you want to link to that automation. When you are done, click the + button again." = "Mexa nos parâmetros que você quer vincular a essa automação. Quando terminar, clique no botão + de novo."
 "Don't show this in the future" = "Não mostrar isto de novo"
+
+# --- Save a copy for LYNX SHARE 0.1.32 (round 190tf)
+"Pinned Playlist tracks scroll with the other tracks in this release" = "As faixas fixadas da Playlist rolam junto com as outras faixas nesta versão"
+"\"Show ghost notes\" is on again for every Playlist track in this release" = "\"Mostrar notas fantasma\" volta a ficar ligado em todas as faixas da Playlist nesta versão"
+"Effect slots show their plugin's name, not the name given to the slot: {0}" = "Os slots de efeito mostram o nome do plugin, não o nome dado ao slot: {0}"
+"{0} FL step note(s) on Sampler and audio clip channels end after one step (FL lets them sound on)" = "{0} nota(s) de step do FL em canais Sampler e de clipe de áudio terminam depois de um step (o FL as deixa soando)"
+"DirectWave zones imported as release samples or key switches play as plain zones on note-on: {0}" = "As zonas do DirectWave importadas como samples de release ou key switches tocam como zonas comuns no note-on: {0}"
+"LYNX's Kick, Snare, Clap and Hat play their default sound in this release (the knob settings are kept for a newer LYNX): {0}" = "Kick, Snare, Clap e Hat do LYNX tocam com o som padrão nesta versão (os ajustes dos botões ficam guardados para um LYNX mais novo): {0}"
+"Automation and links on the Kick, Snare, Clap and Hat knobs do nothing in this release: {0}" = "A automação e os links nos botões de Kick, Snare, Clap e Hat não fazem nada nesta versão: {0}"
