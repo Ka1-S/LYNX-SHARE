@@ -1200,8 +1200,8 @@ public:
             // round 126: the page's own style (FL Keys hardware, BooBass vivid, the synths neon); round 170j: a plugin
             // with its own art (Sakura, Toxic Biohazard, Sytrus, 3x Osc) is Themed
             pageStyle = flKeys ? skin::Style::hardware : boobass || transistorBass ? skin::Style::vivid : skin::Style::neon;
-            // round 190sy (coordinator review): LYNX's own drums are drawn in LYNX's own look, the default Glow kit: a
-            // neutral dark panel and LYNX's knobs, red only on the value arcs and the lit hit pad (panelAccent)
+            // round 190sy (coordinator review): LYNX's own drums are drawn in LYNX's own look: the default Glow kit's knobs
+            // on a neutral dark panel (panelAccent / panelStyle), red only on the value arcs and the lit hit pad
             if (lynxDrum)
                 pageStyle = skin::Style::glow;
             pageArt = skin::artForInstrument (def.instrument);
@@ -1657,6 +1657,12 @@ public:
     // the panel's own tint (canvas, sections): the page's accent, or for LYNX's drums a neutral grey, so the red is the
     // accent of the values only (round 190sy)
     juce::Colour panelAccent() const { return lynxDrum ? juce::Colour (0xff5b606b) : pageAccent(); }
+    // the style the panel (sections, captions) is drawn in: the page's, but LYNX's drums keep Neon's flat sections in
+    // the neutral grey (Glow's gradient sections cost +50 % a page paint; their knobs stay Glow's), round 190sy
+    skin::Style panelStyle() const
+    {
+        return lynxDrum ? skin::Style::neon : pageStyle;
+    }
 
     // where the art's moving part lives: next to the plugin's big name (Toxic's trefoil, Sytrus's figure, 3x Osc's
     // scope); Sakura's petals fall in the band of the branch, above the first row of sections (a small area to repaint)
@@ -1691,7 +1697,7 @@ public:
     void paintLayout (juce::Graphics& g)
     {
         using namespace theme;
-        const skin::StyleScope styleScope (skin::resolve (pageStyle, pageArt), pageArt);
+        const skin::StyleScope styleScope (skin::resolve (panelStyle(), pageArt), pageArt);
         const auto accent = pageAccent(); // (the art's own light when Themed)
         const auto f = layoutFactor();
         const auto* found = ref.get (engine);
