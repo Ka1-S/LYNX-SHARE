@@ -117,6 +117,15 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   - Mixer: Alt+click resets a track's input or output to (none); a middle click on "+" opens Add multiple...;
   - the time display's SMPTE 120 fps; the Audio editor's spectrum from 64 to 8192 bands; the Tempo tapper remembers Apply
     tempo; holding A flips STRETCH while dragging an audio clip's edge; Live's "Select on Launch" in the Clip-launch clip menu.
+- **Export presets can be updated and renamed** (#355): the Export window's preset row is Save as... · Update · Rename... ·
+  Delete. Changing a choice keeps the preset chosen, marked *modified*, and Update stores the change in it.
+- Undo names in the Clip-launch layout are Live's ("Drop Clip(s)", "Move Notes", 'Change "Song Tempo"'...); the Simple layout
+  keeps LYNX's own.
+- Settings › LYNX extras › "Esc clears the selection first" (on): turned off, Esc in the Pattern layout closes the Playlist or
+  Piano roll and keeps the selection, as in FL Studio.
+- Live's behaviours in the Clip-launch layout: Esc cancels a clip drag in the Session grid, and an empty Browser search reads
+  "No Results". In the Pattern layout Alt+wheel over the Playlist steps through FL Studio's zoom levels ("Zoom level N").
+- Notes and clips brought back by Undo come back selected, as in FL Studio (Live's way in the Clip-launch layout: notes only).
 
 **Changed**
 - New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
@@ -154,6 +163,14 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   item but has no key now.
 - Fruity Emphasizer: the clipping switch reads CLIPPING HARD / SOFT, as in FL Studio (the same parameter; saved projects are
   unchanged).
+- **In the Pattern layout, FL Studio's ways** (the Clip-launch and Simple layouts keep theirs):
+  - **the mouse wheel's steps are FL Studio's**: a plugin knob moves 5 % a notch (Ctrl 2.5 %, Shift 10 %), a channel's volume
+    and pan 3 %, a Mixer fader 1 % of its range, and the tempo 1 BPM (Shift 2); Alt+wheel jumps to the next stop. Before,
+    knobs moved 2 % a notch;
+  - **dragging a note's left edge moves the note**, as FL's default ("Allow resizing from left", off; Ctrl+Alt+Home or the
+    Piano roll's menu turns it on). Before, the left edge resized it;
+  - **undo names are FL Studio's** ("Undo playlist move clip", "piano roll add note", "knob tweak (KICK - Volume)"), and
+    the History starts with FL's "Last reset".
 
 **Fixed**
 - Linux: dragging files from a Qt file manager onto the Playlist now shows the clip outline while dragging. LYNX asked for
