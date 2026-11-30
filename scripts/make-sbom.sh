@@ -72,6 +72,7 @@ COMPONENTS = {
         ("IJG libjpeg", "IJG", "https://ijg.org"),
         ("zlib", "Zlib", "https://zlib.net")]),
     "sse2neon": dict(version=NOA, concluded="MIT", folders=["sse2neon"]),
+    "xxHash 0.8.3": dict(concluded="BSD-2-Clause", folders=["xxhash"]), # round 190tg: the disk caches' integrity check
     # round 190qd (0.1.31): the tracker module reader, the JSFX host and the bundled JSFX pack
     "libxmp-lite 4.7.4": dict(concluded="MIT", folders=["libxmp-lite"]),
     "ysfx 0.0.47": dict(name="ysfx (with Cockos WDL / EEL2, the EEL2 GAS port and dr_libs)",

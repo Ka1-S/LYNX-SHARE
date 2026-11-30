@@ -63,7 +63,12 @@
         ok = cache.replaceWithText ("LYNX FL plugin database cache 1\nF\tbroken");
         const auto repaired = readFlPluginDatabase (fl, nullptr, cache);
         check ("a damaged cache: the plain read, and a whole cache written again",
-               ok && names (repaired) == names (fresh) && FlPluginDbCache::parse (cache.loadFileAsString().toStdString()).size() == 3);
+               ok && names (repaired) == names (fresh) && [&cache] {
+                   // (round 190tg: the cache's last line is its hash, core/CacheCheck.h)
+                   const auto text = cache.loadFileAsString().toStdString();
+                   std::string_view body;
+                   return cachecheck::unsealText (text, body) == cachecheck::Verdict::ok && FlPluginDbCache::parse (body).size() == 3;
+               }());
 
         root.deleteRecursively();
         return result;

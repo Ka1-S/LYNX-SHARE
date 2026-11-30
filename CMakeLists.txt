@@ -86,6 +86,7 @@ add_library(lynx_core STATIC
     src/core/RollingAudioLog.cpp
     src/core/ChordReadout.cpp
     src/core/LoadTrace.cpp
+    src/core/CacheCheck.cpp # round 190tg: the disk caches' integrity check (xxHash, third_party/xxhash)
     src/core/ModuleWarmup.cpp
     src/core/FlpImport.cpp
     src/core/FlpExport.cpp

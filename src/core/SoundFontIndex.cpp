@@ -1,4 +1,5 @@
 #include "core/SoundFontIndex.h"
+#include "core/CacheCheck.h"
 
 #include <algorithm>
 #include <cctype>
@@ -218,11 +219,22 @@ void PresetIndex::setCacheFile (const std::string& path)
         if (in)
             text.assign (std::istreambuf_iterator<char> (in), {});
     }
+    // round 190tg: the file's last line is a hash of the rest (core/CacheCheck.h); one that fails it (a changed byte, cut
+    // short, or written before 190tg) is not used: it goes, the log says so, and the next scan writes it again
+    std::string_view body;
+    if (! text.empty())
+        if (const auto verdict = cachecheck::unsealText (text, body); verdict != cachecheck::Verdict::ok)
+        {
+            std::error_code ec;
+            fs::remove (u8path (path), ec);
+            cachecheck::reportRebuilt (path, verdict);
+            body = {};
+        }
     std::lock_guard<std::mutex> g (lock);
     cacheFile = path;
-    if (list.empty() && ! text.empty())
+    if (list.empty() && ! body.empty())
     {
-        list = fromText (text);
+        list = fromText (std::string (body));
         ++gen;
     }
 }
@@ -240,7 +252,7 @@ void PresetIndex::save() const
     std::error_code ec;
     fs::create_directories (u8path (file).parent_path(), ec);
     std::ofstream out (u8path (file + ".tmp"), std::ios::binary);
-    out << text;
+    out << cachecheck::sealText (text); // (round 190tg)
     out.close();
     fs::rename (u8path (file + ".tmp"), u8path (file), ec);
 }

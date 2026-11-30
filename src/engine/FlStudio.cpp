@@ -1,5 +1,6 @@
 #include "engine/FlStudio.h"
 
+#include "core/CacheCheck.h"
 #include "core/FlInstall.h"
 #include "core/FlpImport.h"
 #include "engine/AudioEngine.h"
@@ -288,9 +289,22 @@ FlPluginDb readFlPluginDatabase (const FlStudioInstall& fl, int* files, const ju
     FlPluginDb db;
     int count = 0;
     const auto folder = fl.pluginDatabase();
-    const auto cached = cache != juce::File() && cache.existsAsFile() && cache.getSize() < 64 * 1024 * 1024
-                            ? FlPluginDbCache::parse (cache.loadFileAsString().toStdString())
-                            : FlPluginDbCache();
+    // round 190tg: the cache's last line is a hash of the rest (core/CacheCheck.h sealText); a file that fails it (a changed
+    // byte, cut short, or written before 190tg) is not used, logged, and written again below
+    FlPluginDbCache cached;
+    auto damaged = false;
+    if (juce::MemoryBlock raw; cache != juce::File() && cache.existsAsFile() && cache.getSize() < 64 * 1024 * 1024 && cache.loadFileAsData (raw))
+    {
+        std::string_view body;
+        const auto verdict = cachecheck::unsealText ({ static_cast<const char*> (raw.getData()), raw.getSize() }, body);
+        if (verdict == cachecheck::Verdict::ok)
+            cached = FlPluginDbCache::parse (body);
+        else
+        {
+            damaged = true;
+            cachecheck::reportRebuilt (cache.getFullPathName().toStdString(), verdict);
+        }
+    }
     FlPluginDbCache next;
     auto changed = false;
 
@@ -347,9 +361,9 @@ FlPluginDb readFlPluginDatabase (const FlStudioInstall& fl, int* files, const ju
     }
 
     // (a file gone from the database changes the cache too)
-    if (cache != juce::File() && (changed || next.size() != cached.size()))
+    if (cache != juce::File() && (changed || damaged || next.size() != cached.size()))
     {
-        const auto text = next.serialise();
+        const auto text = cachecheck::sealText (next.serialise());
         const auto temp = cache.getSiblingFile (cache.getFileName() + ".tmp");
         if (temp.replaceWithData (text.data(), text.size()))
             temp.moveFileTo (cache);
