@@ -13413,3 +13413,6 @@ countries: tr
 "[Alt] no snap  [Shift] fine" = "[Alt] yapışmasız  [Shift] ince"
 "Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Esnetme tutamacı: bir vuruşu istediğiniz ızgara çizgisine sürükleyin, başlangıç kalır  [Alt] yapışmasız  [Shift] ince  tekerlek: bir adım"
 "Stretch markers: drag a flag to stretch both sides, [Shift]+drag slides the audio under it, double-click removes it, [RMB] its menu; double-click here adds one" = "Esnetme işaretçileri: iki yanı esnetmek için bayrağı sürükleyin, [Shift]+sürükleme altındaki sesi kaydırır, çift tık kaldırır, [RMB] menüsü; buraya çift tık bir tane ekler"
+"Open in DirectWave" = "DirectWave'de aç"
+"Send to the selected DirectWave" = "Seçili DirectWave'e gönder"
+"Sampler instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  drag to the Channel Rack" = "Sampler enstrümanı (DirectWave, GigaStudio, Kontakt): [2xLMB] yeni DirectWave kanalı  [Enter] seçili DirectWave kanalına  Channel Rack'e sürükleyin"

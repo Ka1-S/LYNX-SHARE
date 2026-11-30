@@ -107,7 +107,7 @@ bool isAudio (const juce::File& f)
 
 bool isListed (const juce::File& f)
 {
-    return f.hasFileExtension ("wav;flac;ogg;mp3;aif;aiff;wv;ncw;mid;midi;lynx;flp;als;flm;fst;sf2;sf3;sfz;dwp;dwb;gig;mod;xm;s3m;it");
+    return f.hasFileExtension ("wav;flac;ogg;mp3;aif;aiff;wv;ncw;mid;midi;lynx;flp;als;flm;fst;sf2;sf3;sfz;dwp;dwb;gig;nki;mod;xm;s3m;it");
 }
 
 constexpr int maxResults = 500;
@@ -181,7 +181,7 @@ Icon iconFor (const juce::File& f, bool folder)
         return Icon::pianoRoll;
     if (f.hasFileExtension ("lynx;flp;als;flm"))
         return Icon::project;
-    if (f.hasFileExtension ("fst;sf2;sf3;sfz;lynxpreset;fxp;fxb;vstpreset;adv;adg;dwp;dwb;gig")) // (round 190hr: Live device / rack presets; round 190ii: sampler instruments)
+    if (f.hasFileExtension ("fst;sf2;sf3;sfz;lynxpreset;fxp;fxb;vstpreset;adv;adg;dwp;dwb;gig;nki")) // (round 190hr: Live device / rack presets; round 190ii: sampler instruments; 190sx: Kontakt)
         return Icon::preset;
     return Icon::file;
 }
@@ -219,7 +219,7 @@ juce::String rowHint (const juce::File& f, bool folder, bool expanded)
     if (f.hasFileExtension ("sf2;sf3;sfz"))
         return tr ("SoundFont: [LMB] preview its first preset  [2xLMB] new LYNX Soundfont channel (or into the selected one)  drag to the Channel Rack");
     if (isSamplerInstrumentFile (f))
-        return tr ("Sampler instrument (DirectWave, GigaStudio): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  "
+        return tr ("Sampler instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  "
                    "drag to the Channel Rack");
     return {};
 }
@@ -6139,6 +6139,14 @@ juce::PopupMenu BrowserComponent::buildFileMenu (const juce::File& file)
                                     && song.channels[(std::size_t) selected].instrument == InstrumentKind::soundfont;
         menu.addItem (tr ("Open in a new channel"), [this, file] { openSoundFontFile (engine, file); });
         menu.addItem (tr ("Send to the selected channel"), selectedIsFont, false, [this, file, selected] { openSoundFontFile (engine, file, selected); });
+        if (opensAsDirectWaveProgram (file))
+        {
+            // round 190sx (issue #149): a preset as a DirectWave program (FL's DirectWave opens .sf2 files too)
+            const auto selectedIsDw = selected >= 0 && selected < (int) song.channels.size()
+                                      && song.channels[(std::size_t) selected].instrument == InstrumentKind::directwave;
+            menu.addItem (tr ("Open in DirectWave"), [this, file] { openSamplerInstrumentFile (engine, file); });
+            menu.addItem (tr ("Send to the selected DirectWave"), selectedIsDw, false, [this, file, selected] { openSamplerInstrumentFile (engine, file, selected); });
+        }
     }
     else if (isSamplerInstrumentFile (file))
     {

@@ -13413,3 +13413,6 @@ countries: nl be
 "[Alt] no snap  [Shift] fine" = "[Alt] zonder uitlijnen  [Shift] fijn"
 "Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Stretchgreep: sleep een tel naar de gewenste rasterlijn, het begin blijft  [Alt] zonder uitlijnen  [Shift] fijn  wiel: één rasterstap"
 "Stretch markers: drag a flag to stretch both sides, [Shift]+drag slides the audio under it, double-click removes it, [RMB] its menu; double-click here adds one" = "Stretchmarkers: sleep een vlag om beide kanten te rekken, [Shift]+slepen verschuift het audio eronder, dubbelklik verwijdert hem, [RMB] zijn menu; dubbelklik hier voegt er een toe"
+"Open in DirectWave" = "Openen in DirectWave"
+"Send to the selected DirectWave" = "Naar de geselecteerde DirectWave sturen"
+"Sampler instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  drag to the Channel Rack" = "Sampler-instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] nieuw DirectWave-kanaal  [Enter] in het geselecteerde DirectWave-kanaal  sleep naar het Channel Rack"

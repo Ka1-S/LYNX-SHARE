@@ -13413,3 +13413,6 @@ countries: id
 "[Alt] no snap  [Shift] fine" = "[Alt] tanpa snap  [Shift] halus"
 "Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Pegangan stretch: seret ketukan ke garis grid yang diinginkan, awal tetap  [Alt] tanpa snap  [Shift] halus  roda: satu langkah"
 "Stretch markers: drag a flag to stretch both sides, [Shift]+drag slides the audio under it, double-click removes it, [RMB] its menu; double-click here adds one" = "Penanda stretch: seret bendera untuk meregangkan kedua sisi, [Shift]+seret menggeser audio di bawahnya, klik ganda menghapus, [RMB] menunya; klik ganda di sini menambah"
+"Open in DirectWave" = "Buka di DirectWave"
+"Send to the selected DirectWave" = "Kirim ke DirectWave terpilih"
+"Sampler instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  drag to the Channel Rack" = "Instrumen sampler (DirectWave, GigaStudio, Kontakt): [2xLMB] channel DirectWave baru  [Enter] ke channel DirectWave terpilih  seret ke Channel Rack"

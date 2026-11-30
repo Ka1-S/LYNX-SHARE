@@ -8,6 +8,8 @@
 #include "core/DirectWave.h"
 #include "core/GigFile.h"
 #include "core/KontaktFile.h"
+#include "core/Ncw.h"
+#include "core/SoundFontProgram.h"
 
 namespace lynx::msimport
 {
@@ -70,6 +72,14 @@ float timeValue (double seconds)
     return (float) std::clamp (std::pow ((seconds - 0.001) / 10.0, 0.25), 0.0, 1.0);
 }
 
+// Hz → DirectWave's cutoff value (Hz = 2^((127·v)/12 − 5)·440)
+float cutoffValue (double hz)
+{
+    if (! (hz > 0.0))
+        return 1.0f;
+    return (float) std::clamp ((12.0 * std::log2 (hz / 440.0) + 60.0) / 127.0, 0.0, 1.0);
+}
+
 void writeZone (Out& o, const Zone& z)
 {
     const auto zone = o.open (3);
@@ -118,7 +128,18 @@ void writeZone (Out& o, const Zone& z)
     }
     o.chunk (0x1F9, hex (kStretch));
     o.chunk (0x1FA, hex (kSends));
-    o.chunk (0x1FB, hex (kFilter));
+    if (z.filterType > 0 && z.filterType <= 7)
+    {
+        // DirectWave's cutoff law: Hz = 2^((127·v)/12 − 5)·440 (REA_rodada190hz_dw.md §4)
+        const auto at = o.open (0x1FB);
+        o.u8 ((std::uint8_t) z.filterType); o.u8 (0); o.u8 (0); o.u8 (0);
+        o.f32 (cutoffValue (z.filterHz));
+        o.f32 ((float) (z.filterRes >= 0.0 ? std::clamp (z.filterRes, 0.0, 1.0) : 0.5));
+        o.f32 (0.0f); o.f32 (0.0f);
+        o.close (at);
+    }
+    else
+        o.chunk (0x1FB, hex (kFilter));
     o.chunk (0x1FB, hex (kFilter));
     o.chunk (0x1FC, std::vector<std::uint8_t> { 0, 0 });
     {
@@ -134,12 +155,71 @@ void writeZone (Out& o, const Zone& z)
     o.chunk (0x1FF, hex (kFx));
     o.chunk (0x200, hex (kFx));
     o.chunk (0x201, hex (kFxLast));
+    const bool modEnv = z.modToCutoff != 0 || z.modToPitch != 0;
+    if (modEnv)
+    {
+        const auto at = o.open (0x202);
+        o.f32 (z.modAttack >= 0.0 ? timeValue (z.modAttack) : 0.0f);
+        o.f32 (z.modDecay >= 0.0 ? timeValue (z.modDecay) : 0.5f);
+        // (heard squared, as the amplitude envelope)
+        o.f32 (z.modSustain >= 0.0 ? (float) std::sqrt (std::clamp (z.modSustain, 0.0, 1.0)) : 0.5f);
+        o.f32 (z.modRelease >= 0.0 ? timeValue (z.modRelease) : 0.25f);
+        o.close (at);
+    }
+    else
+        o.chunk (0x202, hex (kModEnv));
     o.chunk (0x202, hex (kModEnv));
-    o.chunk (0x202, hex (kModEnv));
-    o.chunk (0x203, hex (kLfo1));
+    if (z.lfoToPitch != 0 && z.lfoHz > 0.0)
+    {
+        // LFO rate "20·v²" Hz; phase 1 = free run; the fade-in on DirectWave's time law
+        const auto at = o.open (0x203);
+        o.u8 (0); o.u8 (0); o.u8 (0); o.u8 (0);
+        o.f32 ((float) std::clamp (std::sqrt (z.lfoHz / 20.0), 0.0, 1.0));
+        o.f32 (1.0f);
+        o.f32 (timeValue (z.lfoFade));
+        o.f32 (0.0f);
+        o.close (at);
+    }
+    else
+        o.chunk (0x203, hex (kLfo1));
     o.chunk (0x203, hex (kLfo2));
+    // the matrix: FL's three default routes, then what the import sets (envelope 1 → filter 1 cutoff / pitch, LFO 1 →
+    // pitch); an amount a moves its destination by ((a − ½)·2)³ of its 0 … 1 range (cutoff: 127 semitones, pitch: 2400
+    // cents around the middle)
+    std::vector<std::vector<std::uint8_t>> routes;
+    auto route = [&routes] (int src, int dst, double share) {
+        const auto e = std::clamp (share, -1.0, 1.0);
+        Out r;
+        r.u16 ((std::uint16_t) src); r.u16 ((std::uint16_t) dst);
+        r.f32 ((float) std::clamp (0.5 + 0.5 * std::cbrt (e), 0.0, 1.0));
+        routes.push_back (std::move (r.b));
+    };
+    if (z.modToCutoff != 0 && z.filterType > 0)
+        route (9, 7, z.modToCutoff / 12700.0);
+    if (z.modToPitch != 0)
+        route (9, 1, z.modToPitch / 2400.0);
+    if (z.lfoToPitch != 0 && z.lfoHz > 0.0)
+        route (11, 1, z.lfoToPitch / 2400.0);
     for (int i = 0; i < 16; ++i)
-        o.chunk (0x204, hex (i < 3 ? kRoutes[i] : kRouteEmpty));
+    {
+        if (i < 3)
+            o.chunk (0x204, hex (kRoutes[i]));
+        else if (i - 3 < (int) routes.size())
+            o.chunk (0x204, routes[(std::size_t) (i - 3)]);
+        else
+            o.chunk (0x204, hex (kRouteEmpty));
+    }
+    if (z.trigger != 0 || z.switchLow >= 0)
+    {
+        dw::Zone lx;
+        lx.lynx = true;
+        lx.trigger = z.trigger == 1 ? 1 : 0;
+        lx.switchLow = z.switchLow;
+        lx.switchHigh = z.switchHigh;
+        lx.switchDefault = z.switchDefault;
+        lx.releaseDecay = (float) std::max (0.0, z.releaseDecay);
+        o.chunk (dw::kLynxZoneRecord, dw::lynxZoneRecord (lx));
+    }
     o.chunk (4, std::vector<std::uint8_t> {});
     o.close (zone);
 }
@@ -362,11 +442,47 @@ bool handles (const std::string& extension)
     return e == "dwp" || e == "dwb" || e == "gig" || e == "nki";
 }
 
+bool opensAsProgram (const std::string& extension)
+{
+    const auto e = lower (extension);
+    return handles (e) || e == "sf2" || e == "sf3";
+}
+
 std::vector<std::string> instrumentNames (const std::string& path, const Access& access)
 {
-    if (extensionOf (path) == "gig")
+    const auto ext = extensionOf (path);
+    if (ext == "gig")
         return gig::instrumentNames (path, access);
+    if (ext == "sf2" || ext == "sf3")
+        return sf2::presetNames (path, access);
     return { fileNameOf (withoutExtension (path)) };
+}
+
+std::optional<Program> readProgram (const std::string& path, const Access& access, Report& report, int instrument)
+{
+    const auto ext = extensionOf (path);
+    if (ext == "gig")
+    {
+        report.format = "GigaStudio";
+        return gig::readInstrument (path, access, instrument, report);
+    }
+    if (ext == "sf2" || ext == "sf3")
+        return sf2::readPreset (path, access, instrument, report);
+    if (ext == "nki")
+    {
+        report.format = "Kontakt";
+        return kontakt::readInstrument (path, access, report);
+    }
+    report.error = "This file type is not a sampler instrument LYNX SHARE imports.";
+    return std::nullopt;
+}
+
+std::optional<std::vector<std::uint8_t>> programState (Program program, const Access& access, Report& report)
+{
+    if (! storeSamples (program, access, report))
+        return std::nullopt;
+    report.zones = (int) program.zones.size();
+    return buildState (program);
 }
 
 std::optional<ChannelDef> importFile (const std::string& path, const Access& access, Report& report, int instrument)
@@ -387,28 +503,95 @@ std::optional<ChannelDef> importFile (const std::string& path, const Access& acc
         }
         return fromState (*state, path, base, access, report);
     }
-    if (ext == "gig")
-    {
-        report.format = "GigaStudio";
-        auto program = gig::readInstrument (path, access, instrument, report);
-        if (! program)
-            return std::nullopt;
-        return importProgram (std::move (*program), access, report);
-    }
-    if (ext == "nki")
-    {
-        report.format = "Kontakt";
-        auto program = kontakt::readInstrument (path, access, report);
-        if (! program)
-            return std::nullopt;
-        return importProgram (std::move (*program), access, report);
-    }
-    report.error = "This file type is not a sampler instrument LYNX SHARE imports.";
-    return std::nullopt;
+    auto program = readProgram (path, access, report, instrument);
+    if (! program)
+        return std::nullopt;
+    return importProgram (std::move (*program), access, report);
 }
 
-std::optional<ChannelDef> importProgram (Program program, const Access& access, Report& report)
+namespace
 {
+// A sample file's format from its first bytes (round 190sx: zones that name a file on disk, e.g. Kontakt's, so the
+// zone record knows its length — DirectWave keeps the sample start and the loops inside it): WAV (RIFF / RF64 'fmt ' +
+// 'data'), NCW (its header), AIFF ('COMM'). False when it is none of them.
+bool probeFormat (const std::vector<std::uint8_t>& h, std::uint64_t fileSize, Zone& z)
+{
+    auto le16 = [&h] (std::size_t o) { return o + 2 <= h.size() ? (int) (h[o] | h[o + 1] << 8) : 0; };
+    auto be16 = [&h] (std::size_t o) { return o + 2 <= h.size() ? (int) (h[o] << 8 | h[o + 1]) : 0; };
+    auto be32 = [&h] (std::size_t o) { return o + 4 <= h.size() ? (std::uint32_t) h[o] << 24 | (std::uint32_t) h[o + 1] << 16 | (std::uint32_t) h[o + 2] << 8 | h[o + 3] : 0u; };
+    if (ncw::isNcw (h.data(), h.size()) && h.size() >= 20)
+    {
+        z.channels = le16 (8);
+        z.bits = le16 (10);
+        z.rate = (double) le32 (h.data() + 12);
+        z.frames = (std::int64_t) le32 (h.data() + 16);
+        return z.channels > 0 && z.frames > 0;
+    }
+    if (h.size() >= 12 && std::memcmp (h.data(), "RIFF", 4) == 0 && std::memcmp (h.data() + 8, "WAVE", 4) == 0)
+    {
+        int channels = 0, bits = 0;
+        double rate = 0.0;
+        for (std::size_t at = 12; at + 8 <= h.size();)
+        {
+            const auto size = (std::uint64_t) le32 (h.data() + at + 4);
+            if (std::memcmp (h.data() + at, "fmt ", 4) == 0 && at + 24 <= h.size())
+            {
+                channels = le16 (at + 10);
+                rate = (double) le32 (h.data() + at + 12);
+                bits = le16 (at + 22);
+            }
+            else if (std::memcmp (h.data() + at, "data", 4) == 0)
+            {
+                const auto block = (std::uint64_t) std::max (1, channels * bits / 8);
+                const auto bytes = std::min<std::uint64_t> (size, fileSize > at + 8 ? fileSize - at - 8 : size);
+                if (channels <= 0 || bits <= 0)
+                    return false;
+                z.channels = channels;
+                z.bits = bits == 16 || bits == 8 ? 16 : 32;
+                z.rate = rate;
+                z.frames = (std::int64_t) (bytes / block);
+                return z.frames > 0;
+            }
+            at += 8 + (std::size_t) size + (size & 1);
+        }
+        return false;
+    }
+    if (h.size() >= 12 && std::memcmp (h.data(), "FORM", 4) == 0 && (std::memcmp (h.data() + 8, "AIFF", 4) == 0 || std::memcmp (h.data() + 8, "AIFC", 4) == 0))
+        for (std::size_t at = 12; at + 8 <= h.size();)
+        {
+            const auto size = be32 (at + 4);
+            if (std::memcmp (h.data() + at, "COMM", 4) == 0 && at + 26 <= h.size())
+            {
+                z.channels = be16 (at + 8);
+                z.frames = (std::int64_t) be32 (at + 10);
+                z.bits = be16 (at + 14) == 16 ? 16 : 32;
+                // 80-bit extended sample rate: exponent, 64-bit mantissa
+                const int exponent = (be16 (at + 16) & 0x7FFF) - 16383;
+                const auto mantissa = (double) be32 (at + 18) * 4294967296.0 + (double) be32 (at + 22);
+                z.rate = std::ldexp (mantissa, exponent - 63);
+                return z.channels > 0 && z.frames > 0;
+            }
+            at += 8 + (std::size_t) size + (size & 1);
+        }
+    return false;
+}
+} // namespace
+
+bool storeSamples (Program& program, const Access& access, Report& report)
+{
+    // zones on files whose format the program does not hold: read it from the file
+    for (auto& z : program.zones)
+        if (z.frames <= 0 && ! z.path.empty() && z.wav.empty() && access.read)
+        {
+            Zone probe;
+            if (probeFormat (access.read (z.path, 4096), access.size ? access.size (z.path) : 0, probe))
+            {
+                z.frames = probe.frames;
+                z.channels = std::clamp (probe.channels, 1, 2);
+                z.bits = probe.bits;
+                z.rate = probe.rate > 0.0 ? probe.rate : 44100.0;
+            }
+        }
     if (report.name.empty())
         report.name = program.name;
     int failed = 0;
@@ -433,8 +616,15 @@ std::optional<ChannelDef> importProgram (Program program, const Access& access, 
     {
         if (report.error.empty())
             report.error = "The instrument has no zone LYNX SHARE can play.";
-        return std::nullopt;
+        return false;
     }
+    return true;
+}
+
+std::optional<ChannelDef> importProgram (Program program, const Access& access, Report& report)
+{
+    if (! storeSamples (program, access, report))
+        return std::nullopt;
     const auto state = buildState (program);
     Access plain = access;
     return fromState (state, {}, program.name, plain, report);

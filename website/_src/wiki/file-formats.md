@@ -36,10 +36,11 @@ A project opened from another program's format is an import. `File › Save` the
 | `.aif`, `.aiff` | As a sample or an audio clip | `File › Export › AIFF file...`, 16-bit or 24-bit | |
 | `.m4a` | – | `File › Export › M4A file...` | Export only. AAC with the system's encoder on Windows and macOS; not offered on Linux |
 | `.wv` | As a sample | No | WavPack samples, as shipped in FL Studio's packs |
-| `.sf2`, `.sf3` | Played by LYNX Soundfont | No | SoundFonts |
+| `.sf2`, `.sf3` | Played by LYNX Soundfont. A preset also opens as a DirectWave program: `Open in DirectWave` in the Browser, or DirectWave's `Open program / bank...` | No | SoundFonts. As a DirectWave program the zones, loops, tuning, the volume envelope, the filter, the modulation envelope and the vibrato are mapped onto DirectWave's controls |
 | `.dwp`, `.dwb` | Double-click in the Browser, a drop on the Channel rack, or DirectWave's `Open program / bank...` | DirectWave's program and bank save | DirectWave programs and banks. The samples are looked for where DirectWave looks for them |
-| `.gig` | As a DirectWave channel | No | GigaStudio instruments: velocity layers, round robin, loops, tuning and the amp envelope. Release-trigger samples, keyswitches and compressed samples are not read yet |
-| `.ncw` | As a sample or an audio clip | No | Kontakt's compressed samples. Kontakt `.nki` instruments need Kontakt itself as a plugin; protected libraries are never decrypted |
+| `.gig` | As a DirectWave channel | No | GigaStudio instruments: velocity layers, round robin, release-trigger samples, keyswitches, loops, tuning, the amp envelope and compressed samples. Filters, LFOs and crossfades are listed in the import report |
+| `.nki` | As a DirectWave channel, or DirectWave's `Open program / bank...` | No | Unprotected Kontakt instruments (Kontakt 1 to 8): zones, loops, tuning, round robin, release-trigger and key-switched groups. An instrument with scripts brings its samples and mapping. Protected libraries are refused and never decrypted: load Kontakt as a plugin for them |
+| `.ncw` | As a sample or an audio clip | No | Kontakt's compressed samples |
 | `.fst` | From the Browser | No | Preset of an FL Studio native plugin. Only for the plugins LYNX SHARE has an engine for |
 | `.fsc` | Piano roll and Event editor | Piano roll and Event editor | FL Studio score and automation file |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | `Load preset file...` in a hosted plugin's preset menu | `Save preset...` and `Export preset file...` | Third-party plugin presets. `.fxp` and `.fxb` are for VST2 plugins and `.vstpreset` for VST3 plugins, and only while the plugin runs inside LYNX SHARE |

@@ -13413,3 +13413,6 @@ countries: kr
 "[Alt] no snap  [Shift] fine" = "[Alt] 스냅 없음  [Shift] 미세"
 "Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "스트레치 그립: 박자를 원하는 그리드 선으로 드래그, 시작은 유지  [Alt] 스냅 없음  [Shift] 미세  휠: 그리드 한 칸"
 "Stretch markers: drag a flag to stretch both sides, [Shift]+drag slides the audio under it, double-click removes it, [RMB] its menu; double-click here adds one" = "스트레치 마커: 깃발을 드래그하면 양쪽이 늘어남, [Shift]+드래그는 아래 오디오를 밂, 더블클릭은 제거, [RMB] 메뉴; 여기를 더블클릭하면 추가"
+"Open in DirectWave" = "DirectWave에서 열기"
+"Send to the selected DirectWave" = "선택한 DirectWave로 보내기"
+"Sampler instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  drag to the Channel Rack" = "샘플러 악기 (DirectWave, GigaStudio, Kontakt): [2xLMB] 새 DirectWave 채널  [Enter] 선택한 DirectWave 채널에  Channel Rack으로 드래그"

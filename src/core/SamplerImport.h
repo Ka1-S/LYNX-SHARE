@@ -10,7 +10,8 @@
 //   .dwb  FL's DirectWave bank ("DwBk" + the state): the bank's first program with zones
 //   .gig  GigaStudio / LinuxSampler instruments (core/GigFile.h): regions × dimensions → zones, the samples written
 //         out as WAV files
-//   .nki  Kontakt 1 / 2 instruments that are not encrypted (core/KontaktFile.h): their zone list
+//   .nki  Kontakt instruments that are not encrypted (core/KontaktFile.h): their zone list
+//   .sf2 / .sf3  SoundFont presets (core/SoundFontProgram.h, round 190sx), on request (opensAsProgram)
 // Pure C++ (no JUCE): files come and go through the callbacks of `Access`.
 
 #include <cstdint>
@@ -48,6 +49,21 @@ struct Zone
     std::int64_t frames = 0;
     int channels = 1, bits = 16;
     double rate = 44100.0;
+    // round 190sx: DirectWave's other controls an import can set (left at FL's new-zone values when unset)
+    int filterType = 0;                    // filter 1: DirectWave's types (0 off, 1 low-pass, 2 high-pass, 3 band-pass, …)
+    double filterHz = 0.0;                 // its cutoff (Hz)
+    double filterRes = -1.0;               // its resonance as DirectWave's value 0 … 1 (< 0: FL's ½)
+    // envelope 1 (seconds, level 0 … 1; < 0 = FL's new-zone values) and what it moves: filter 1's cutoff and the pitch
+    double modAttack = -1.0, modDecay = -1.0, modSustain = -1.0, modRelease = -1.0;
+    int modToCutoff = 0, modToPitch = 0;   // cents at the envelope's peak
+    // zone LFO 1 (sine) onto the pitch: rate (Hz), depth (cents), fade-in (s); depth 0 = not routed
+    double lfoHz = 0.0, lfoFade = 0.0;
+    int lfoToPitch = 0;
+    // LYNX's zone record (dw::kLynxZoneRecord: FL's DirectWave ignores it): a release sample, a key switch
+    int trigger = 0;                       // 0 note on, 1 note off (release sample)
+    int switchLow = -1, switchHigh = -1;   // the switch keys this zone plays under (−1 none)
+    int switchDefault = -1;                // the instrument's switch key at the start (−1: the lowest one)
+    double releaseDecay = 0.0;             // release samples: level × (1 − releaseDecay · seconds held)
 };
 
 struct Group
@@ -97,14 +113,24 @@ struct Report
     std::string error;                     // why nothing was imported
 };
 
-// The formats this importer opens (lower case, without the dot)
+// The formats this importer opens (lower case, without the dot) on a double click / a drop: a DirectWave channel
 bool handles (const std::string& extension);
+// handles() and the formats that open as a DirectWave program on request only (.sf2 / .sf3: LYNX's SoundFont player
+// takes a double click, as FL's Fruity Soundfont Player; DirectWave's "Open program / bank..." and the Browser's "Open in
+// DirectWave" take them as programs, round 190sx)
+bool opensAsProgram (const std::string& extension);
 // The instruments of a file with several (.gig): their names; one entry for the other formats; empty = unreadable
 std::vector<std::string> instrumentNames (const std::string& path, const Access& access);
 // Opens `path` as a DirectWave channel (instrument `instrument` of a .gig). nullopt + report.error when it can't.
 std::optional<ChannelDef> importFile (const std::string& path, const Access& access, Report& report, int instrument = 0);
 // A neutral program as a channel: the zones' audio stored through access.saveWav, then dw::importChannel
 std::optional<ChannelDef> importProgram (Program program, const Access& access, Report& report);
+// The program of a .gig / .sf2 / .sf3 / .nki file (instrument / preset `instrument`), its audio not stored yet
+std::optional<Program> readProgram (const std::string& path, const Access& access, Report& report, int instrument = 0);
+// The zones' audio stored through access.saveWav, the zones without audio dropped; false (+ report.error) when none is left
+bool storeSamples (Program& program, const Access& access, Report& report);
+// A program as a one-program DirectWave state (storeSamples, then buildState): the DirectWave editor's "Open program"
+std::optional<std::vector<std::uint8_t>> programState (Program program, const Access& access, Report& report);
 
 // ------------------------------------------------------------------------------------------------ .dwp / .dwb
 // The state inside a DirectWave program / bank file ("DwPr" / "DwBk", versions 36 … 38), its short chunks completed

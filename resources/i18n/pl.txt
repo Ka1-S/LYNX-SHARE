@@ -13413,3 +13413,6 @@ countries: pl
 "[Alt] no snap  [Shift] fine" = "[Alt] bez przyciągania  [Shift] precyzyjnie"
 "Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Uchwyt rozciągania: przeciągnij uderzenie na wybraną linię siatki, początek zostaje  [Alt] bez przyciągania  [Shift] precyzyjnie  kółko: krok siatki"
 "Stretch markers: drag a flag to stretch both sides, [Shift]+drag slides the audio under it, double-click removes it, [RMB] its menu; double-click here adds one" = "Znaczniki rozciągania: przeciągnij flagę, by rozciągnąć obie strony, [Shift]+przeciąganie przesuwa dźwięk pod nią, dwuklik usuwa, [RMB] jej menu; dwuklik tutaj dodaje"
+"Open in DirectWave" = "Otwórz w DirectWave"
+"Send to the selected DirectWave" = "Wyślij do zaznaczonego DirectWave"
+"Sampler instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  drag to the Channel Rack" = "Instrument samplera (DirectWave, GigaStudio, Kontakt): [2xLMB] nowy kanał DirectWave  [Enter] do zaznaczonego kanału DirectWave  przeciągnij do Channel Rack"

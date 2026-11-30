@@ -13413,3 +13413,6 @@ countries: tw hk mo
 "[Alt] no snap  [Shift] fine" = "[Alt] 不吸附  [Shift] 精細"
 "Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "伸縮把手：把一拍拖到想要的格線，開頭不動  [Alt] 不吸附  [Shift] 精細  滾輪：一個格線步長"
 "Stretch markers: drag a flag to stretch both sides, [Shift]+drag slides the audio under it, double-click removes it, [RMB] its menu; double-click here adds one" = "伸縮標記：拖曳旗標伸縮兩側，[Shift]+拖曳滑動其下的音訊，按兩下刪除，[RMB] 其選單；在此按兩下新增一個"
+"Open in DirectWave" = "在 DirectWave 中開啟"
+"Send to the selected DirectWave" = "傳送到所選 DirectWave"
+"Sampler instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  drag to the Channel Rack" = "取樣器樂器 (DirectWave, GigaStudio, Kontakt)：[2xLMB] 新增 DirectWave 通道  [Enter] 匯入到所選 DirectWave 通道  拖到 Channel Rack"

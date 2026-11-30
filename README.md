@@ -451,8 +451,9 @@ approximated or left out. The original file is never changed: saving writes a `.
 Bitwig and open that, and send your song back with *File › Export › DAWproject (.dawproject)...*.
 
 Instruments and samples of other samplers open too: DirectWave programs and banks (`.dwp`, `.dwb`), GigaStudio `.gig`
-instruments (as DirectWave channels) and Kontakt's `.ncw` samples. Kontakt `.nki` instruments need Kontakt itself as a
-plugin; protected libraries are never decrypted.
+instruments and unprotected Kontakt `.nki` instruments (as DirectWave channels), Kontakt's `.ncw` samples, and SoundFont
+presets as DirectWave programs on request. Protected Kontakt libraries need Kontakt itself as a plugin; they are never
+decrypted.
 
 <details>
 <summary><strong>FL Studio (<code>.flp</code>): what comes in and what goes back</strong></summary>
