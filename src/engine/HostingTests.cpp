@@ -1608,14 +1608,31 @@ struct FirstPosition
     juce::String how;
 };
 
-FirstPosition firstFromLog (const juce::File& log, const juce::String& format)
+// The sizes of a log and its per-instance files (<path>.<n>) before a render: only what comes after is read. (Windows
+// can't truncate a log a loaded plugin keeps open, so an earlier render's lines stay in it.)
+std::map<juce::String, juce::int64> logSizes (const juce::File& log)
+{
+    std::map<juce::String, juce::int64> sizes;
+    sizes[log.getFullPathName()] = log.existsAsFile() ? log.getSize() : 0;
+    for (int i = 0; i < 32; ++i)
+        if (const auto f = juce::File (log.getFullPathName() + "." + juce::String (i)); f.existsAsFile())
+            sizes[f.getFullPathName()] = f.getSize();
+    return sizes;
+}
+
+FirstPosition firstFromLog (const juce::File& log, const juce::String& format, const std::map<juce::String, juce::int64>& before = {})
 {
     FirstPosition r;
     juce::StringArray lines;
-    lines.addLines (log.loadFileAsString());
+    const auto newPart = [&before] (const juce::File& f) {
+        const auto text = f.loadFileAsString();
+        const auto at = before.find (f.getFullPathName());
+        return at == before.end() ? text : text.substring ((int) juce::jmin ((juce::int64) text.length(), at->second));
+    };
+    lines.addLines (newPart (log));
     for (int i = 0; i < 32; ++i) // (the VST3 synth writes <path>.<instance>)
         if (const auto f = juce::File (log.getFullPathName() + "." + juce::String (i)); f.existsAsFile())
-            lines.addLines (f.loadFileAsString());
+            lines.addLines (newPart (f));
     for (const auto& l : lines)
     {
         const auto parts = juce::StringArray::fromTokens (l, " ", "");
@@ -1805,6 +1822,8 @@ int runLatencyTransportTest (const juce::StringArray& pluginPaths, const juce::S
     juce::StringArray loggers, latents;
     for (const auto& path : pluginPaths)
     {
+        if (path.trim().isEmpty())
+            continue;
         if (path.startsWith ("latent:"))
             latents.add (path.substring (7));
         else
@@ -1843,15 +1862,24 @@ int runLatencyTransportTest (const juce::StringArray& pluginPaths, const juce::S
                     const auto caseLog = work.getChildFile ("case-" + juce::String (++caseNumber) + ".txt");
                     setEnv ("LYNX_TEST_SYNTH_LOG", caseLog.getFullPathName());
                     setEnv ("LYNX_TEST_VST2_TIMELOG", caseLog.getFullPathName());
+                    const auto extBefore = logSizes (logFile), caseBefore = logSizes (caseLog);
                     int latency = -1;
                     juce::String error;
                     const auto& front = fronts[latent].second;
                     auto first = renderFirstPosition ({ front ? pluginSlot (*front) : facetLinear(), pluginSlot (*type) }, &*type,
                                                       { front ? juce::String (front->fileOrIdentifier) : juce::String(), path }, work, latency, error);
+                    auto extFrom = extBefore, caseFrom = caseBefore;
+                    if (latency <= 0) // (once, under a heavy load, the JSFX script had not reported its latency yet: once more)
+                    {
+                        extFrom = logSizes (logFile);
+                        caseFrom = logSizes (caseLog);
+                        first = renderFirstPosition ({ front ? pluginSlot (*front) : facetLinear(), pluginSlot (*type) }, &*type,
+                                                     { front ? juce::String (front->fileOrIdentifier) : juce::String(), path }, work, latency, error);
+                    }
                     if (format == ClapPluginFormat::formatName)
-                        first = firstFromLog (logFile, format);
+                        first = firstFromLog (logFile, format, extFrom);
                     else if (format != "JSFX")
-                        first = firstFromLog (caseLog, format);
+                        first = firstFromLog (caseLog, format, caseFrom);
                     const auto tag = "356 " + juce::File (path).getFileName() + " (" + format + (separate ? ", own process" : ", in LYNX") + ") after "
                                      + fronts[latent].first + (on ? ", extra on" : ", extra off");
                     if (! first.found)
