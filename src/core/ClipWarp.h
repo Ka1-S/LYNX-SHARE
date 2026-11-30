@@ -100,4 +100,100 @@ inline int addMarker (Song& song, int clip, double seconds, double fileSeconds)
     warpedit::syncLength (sampler, fileSeconds);
     return added;
 }
+// ---- issue #314 (round 190st): the Playlist's "Stretch markers" (Clip-launch layout: "Warp markers"; the same data) ----
+
+// LYNX extra "playlist.stretchSpeeds" (on, visual only): while a marker is hovered or dragged, each stretch of the
+// clip's strip shows its speed and a tint (faster warm, slower cool; REAPER's rate)
+inline bool showSpeeds = true;
+
+// "Edit stretch markers": the clip's channel gets its start and end markers at its current timing (warpedit::ensureMarkers:
+// the file fills the beats it plays now, so nothing moves and the stretcher returns the file itself), its strip of flags
+// shows. True when the clip can carry markers (an audio clip playing forward with a file).
+inline bool beginEdit (Song& song, int clip, double fileSeconds)
+{
+    if (! (fileSeconds > 0.0))
+        return false;
+    const auto channel = warpedit::channelForClipEdit (song, clip);
+    if (channel < 0 || channel >= (int) song.channels.size())
+        return false;
+    auto& sampler = song.channels[(std::size_t) channel].sampler;
+    if (auto played = warpedit::editableMarkers (sampler, fileSeconds); played.size() >= 2)
+        sampler.warp = std::move (played);
+    return warpedit::ensureMarkers (sampler, fileSeconds, song.bpm);
+}
+
+// "Add markers at transients": a marker on every attack of the file, on the beat it plays now (nothing moves; the
+// audio editor's Insert warp markers). Returns the markers added.
+inline int addAtTransients (Song& song, int clip, const SampleData& sample)
+{
+    const auto seconds = fileSeconds (sample);
+    if (! beginEdit (song, clip, seconds))
+        return 0;
+    auto& sampler = song.channels[(std::size_t) song.playlist[(std::size_t) clip].channel].sampler;
+    const auto added = warptools::insertMarkers (sampler, attacks (sample));
+    warpedit::syncLength (sampler, seconds);
+    return added;
+}
+
+// "Remove all stretch markers": the channel plays at one speed again over the beats it lasts now (its stretch stays)
+inline bool removeAll (Song& song, int clip)
+{
+    const auto channel = warpedit::channelForClipEdit (song, clip);
+    if (channel < 0 || channel >= (int) song.channels.size() || song.channels[(std::size_t) channel].sampler.warp.empty())
+        return false;
+    song.channels[(std::size_t) channel].sampler.warp.clear();
+    return true;
+}
+
+// A flag's own menu: marker `index` (as editableMarkers lists them) removed / moved onto the beat `beats`, as the clip
+// plays them. False when nothing changed.
+inline bool removeMarker (Song& song, int clip, int index, double fileSeconds)
+{
+    const auto channel = warpedit::channelForClipEdit (song, clip);
+    if (channel < 0 || channel >= (int) song.channels.size())
+        return false;
+    auto& sampler = song.channels[(std::size_t) channel].sampler;
+    sampler.warp = warpedit::editableMarkers (sampler, fileSeconds);
+    const auto removed = warpedit::removeMarker (sampler, index);
+    warpedit::syncLength (sampler, fileSeconds);
+    return removed;
+}
+inline bool moveMarker (Song& song, int clip, int index, double beats, double fileSeconds)
+{
+    const auto channel = warpedit::channelForClipEdit (song, clip);
+    if (channel < 0 || channel >= (int) song.channels.size())
+        return false;
+    auto& sampler = song.channels[(std::size_t) channel].sampler;
+    sampler.warp = warpedit::editableMarkers (sampler, fileSeconds);
+    if (index <= 0 || index >= (int) sampler.warp.size())
+        return false;
+    warpedit::moveMarker (sampler, index, beats, fileSeconds);
+    return true;
+}
+// Shift + drag on a flag (the audio editor's and Live's): the marker stays on its beat, the audio under it slides to
+// file second `seconds`
+inline bool slideMarker (Song& song, int clip, int index, double seconds, double fileSeconds)
+{
+    const auto channel = warpedit::channelForClipEdit (song, clip);
+    if (channel < 0 || channel >= (int) song.channels.size())
+        return false;
+    auto& sampler = song.channels[(std::size_t) channel].sampler;
+    sampler.warp = warpedit::editableMarkers (sampler, fileSeconds);
+    const auto slid = warptools::slideMarker (sampler, index, seconds);
+    warpedit::syncLength (sampler, fileSeconds);
+    return slid;
+}
+
+// The playback speed of each stretch between two markers (the file's seconds over the seconds it plays at `bpm`, the
+// clip's own stretch included): > 1 faster than the file, < 1 slower (REAPER's rate, the strip's speed readout)
+inline std::vector<double> speeds (const std::vector<WarpPoint>& markers, double bpm, double clipStretch)
+{
+    std::vector<double> out;
+    for (std::size_t k = 0; k + 1 < markers.size(); ++k)
+    {
+        const auto played = (markers[k + 1].beats - markers[k].beats) * 60.0 / std::max (1.0, bpm) * std::clamp (clipStretch, 0.01, 100.0);
+        out.push_back (played > 0.0 ? (markers[k + 1].seconds - markers[k].seconds) / played : 1.0);
+    }
+    return out;
+}
 } // namespace lynx::clipwarp

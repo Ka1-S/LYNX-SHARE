@@ -409,6 +409,7 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "ui/WorkflowExtras.h"
 #include "core/Links.h"
 #include "core/SliceExtras.h" // round 190st (#339, #340: src/AudioEdit190stShot.inc)
+#include "core/StretchGrip.h" // round 190st (#291: src/AudioEdit190stShot.inc)
 
 #include <algorithm>
 #include <set> // (round 190jf: --dawprojcheck190jf)
