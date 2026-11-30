@@ -633,6 +633,9 @@ std::shared_ptr<SampleData> readStretched (const juce::File& file)
     const auto* d = static_cast<const char*> (copy->file->getData());
     if (d != nullptr && (juce::int64) copy->file->getSize() == fileBytes)
     {
+        // the pages locked first (stretchedFrom), then checked: locking brings every page in anyway, so the check reads
+        // memory that is already there (on Windows a page fault per 4 KB page through the mapping cost more than the hash)
+        out = stretchedFrom (d, info, copy);
         auto verdict = cachecheck::Verdict::ok;
         {
             const loadtrace::Scope timing ("cache_check"); // (round 190tg: the check's own cost, in load.log and the --export report)
@@ -640,11 +643,11 @@ std::shared_ptr<SampleData> readStretched (const juce::File& file)
         }
         if (verdict != cachecheck::Verdict::ok)
         {
-            copy.reset(); // (unmapped before it is deleted: Windows keeps a mapped file)
+            out.reset();
+            copy.reset(); // (unlocked and unmapped before it is deleted: Windows keeps a mapped file)
             dropDamaged (file, verdict);
             return nullptr;
         }
-        out = stretchedFrom (d, info, copy);
     }
     else
     {
@@ -877,9 +880,35 @@ std::unique_ptr<juce::MemoryMappedFile> mapChannel (const juce::File& file, doub
         why = cachecheck::Verdict::truncated; // (an empty file can't be mapped)
         return nullptr;
     }
+    // the header and the size first (only the header's page is touched)
+    why = cachecheck::pcm::verify (d, mapped->getSize(), sampleRate, frames, false);
+    if (why == cachecheck::Verdict::ok && content)
     {
+        // the samples' hash from a plain read of the file, not through the mapping: the mapping's pages stay untouched
+        // until they play (as before 190tg), and no page fault per 4 KB page (Windows) is paid for the check
         const loadtrace::Scope timing ("cache_check"); // (round 190tg: the check's own cost)
-        why = cachecheck::pcm::verify (d, mapped->getSize(), sampleRate, frames, content);
+        juce::FileInputStream in (file);
+        cachecheck::Hasher hash;
+        std::vector<char> buffer ((std::size_t) 1 << 20);
+        auto ok = in.openedOk() && in.read (buffer.data(), cacheHeader) == cacheHeader;
+        std::uint64_t stored = 0;
+        if (ok)
+        {
+            hash.add (buffer.data(), cachecheck::pcm::hashOffset);
+            std::memcpy (&stored, buffer.data() + cachecheck::pcm::hashOffset, sizeof (stored));
+        }
+        juce::int64 left = (juce::int64) mapped->getSize() - cacheHeader;
+        while (ok && left > 0)
+        {
+            const auto n = in.read (buffer.data(), (int) juce::jmin<juce::int64> ((juce::int64) buffer.size(), left));
+            ok = n > 0;
+            if (ok)
+            {
+                hash.add (buffer.data(), (std::size_t) n);
+                left -= n;
+            }
+        }
+        why = ! ok ? cachecheck::Verdict::truncated : hash.value() == stored ? cachecheck::Verdict::ok : cachecheck::Verdict::mismatch;
     }
     return why == cachecheck::Verdict::ok ? std::move (mapped) : nullptr;
 }
