@@ -123,6 +123,12 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   every clip on the tracks from the one you pressed on to the pointer's, at the pointer. Shift keeps the slanted cut.
 - Windows: the Drum Rack, Instrument Rack, MIDI and Audio Effect Rack windows and the Patcher dock in the workspace like every
   plugin window, instead of opening as separate windows (FL Studio's "Detach" options still float them).
+- **Undo takes far less memory again**: the channels, the mixer, effect slots, automation and plugin states are shared between
+  history steps too. After 100 edits FL Studio's Thief demo holds 8 MB of history instead of 60 MB, Exoplanet 17 MB instead of
+  150 MB, and an edit takes 1-2 ms less.
+- The Piano roll with 10,000 notes scrolls and zooms 15-20 % smoother, and the clip-launch grid redraws at the display's rate
+  while clips play (about 99 instead of 48 frames a second).
+- The Playlist's and the Channel rack's playhead redraw costs less than in 0.1.32 again.
 
 **Fixed**
 - Linux: dragging files from a Qt file manager onto the Playlist now shows the clip outline while dragging. LYNX asked for
