@@ -456,6 +456,12 @@
 #    events reach the component as mouseMagnify with the ratio of each update's scale to the last one (macOS / Windows
 #    trackpads already did). GenericEvents no longer fall through to the window lookup.
 #
+# 190te. (round 190te, queue item 58; the number is the coordinator's to give) Linux/BSD only,
+#    juce_gui_basics/native/juce_DragAndDrop_linux.cpp: as a drop target JUCE sent XdndFinished before it handed the drop to
+#    the component, always with l[1] = 0 ("not accepted") and no action, so a GTK file manager may show its failed-drag
+#    animation after a file was dropped into LYNX. The drop now goes to the component first (ComponentPeer::handleDragDrop
+#    delivers it asynchronously, as before) and XdndFinished says accepted + XdndActionCopy when a target took it.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -552,6 +558,14 @@ function(lynx_patch_juce_file file)
             "};|NL||NL|} // namespace juce|NL|"
             "};|NL||NL|// LYNX patch (fix 60, issue #334): a client message to the relay window (a plugin's reply), handled here|NL|static bool lynxXdndRelayReceive (const XClientMessageEvent& m)|NL|{|NL|    if (lynxXdndRelayWindow == 0 || m.window != lynxXdndRelayWindow)|NL|        return false;|NL||NL|    if (lynxXdndRelayState != nullptr)|NL|        lynxXdndRelayState->lynxRelayReply (m);|NL||NL|    return true;|NL|}|NL||NL|// (tests) the plugin window the drag is relayed to now (0: none)|NL|unsigned long lynxXdndRelayTargetForTest();|NL|unsigned long lynxXdndRelayTargetForTest()|NL|{|NL|    return lynxXdndRelayState != nullptr ? (unsigned long) lynxXdndRelayState->lynxRelayTargetWindow() : 0ul;|NL|}|NL||NL|} // namespace juce|NL|")
         # --- fix 60 end
+        # --- fix 190te begin (round 190te, queue item 58; the number is the coordinator's to give)
+        lynx_juce_fix("XDND target: a taken drop finishes as accepted (fix 190te) part 1" "// LYNX patch (fix 190te, queue item 58): the target hears of the drop first"
+            "    void handleDragAndDropDataReceived()|NL|    {|NL|        ComponentPeer::DragInfo dragInfoCopy (dragInfo);|NL||NL|        sendDragAndDropFinish();|NL|        resetDragAndDrop();|NL||NL|        if (! dragInfoCopy.isEmpty())|NL|            if (auto* peer = getPeerFor (windowH))|NL|                peer->handleDragDrop (dragInfoCopy);|NL|    }"
+            "    void handleDragAndDropDataReceived()|NL|    {|NL|        ComponentPeer::DragInfo dragInfoCopy (dragInfo);|NL||NL|        // LYNX patch (fix 190te, queue item 58): the target hears of the drop first, so XdndFinished can say whether it was|NL|        // taken (accepted, action copy: XDND 5). JUCE finished every drop as \"not accepted\", and a GTK file manager may then|NL|        // animate a failed drag back to where it started. handleDragDrop hands the drop to the component asynchronously,|NL|        // so nothing waits here for what the target does with it.|NL|        auto taken = false;|NL||NL|        if (! dragInfoCopy.isEmpty())|NL|            if (auto* peer = getPeerFor (windowH))|NL|                taken = peer->handleDragDrop (dragInfoCopy);|NL||NL|        sendDragAndDropFinish (taken);|NL|        resetDragAndDrop();|NL|    }")
+        lynx_juce_fix("XDND target: a taken drop finishes as accepted (fix 190te) part 2" "// LYNX patch (fix 190te, queue item 58): XDND 5's l[1] bit 0"
+            "    void sendDragAndDropFinish()|NL|    {|NL|        XClientMessageEvent msg;|NL|        zerostruct (msg);|NL||NL|        msg.message_type = getAtoms().XdndFinished;|NL|        sendDragAndDropMessage (msg);|NL|    }"
+            "    void sendDragAndDropFinish (bool accepted = false)|NL|    {|NL|        XClientMessageEvent msg;|NL|        zerostruct (msg);|NL||NL|        msg.message_type = getAtoms().XdndFinished;|NL|        // LYNX patch (fix 190te, queue item 58): XDND 5's l[1] bit 0 = the drop was taken, l[2] = the action done|NL|        msg.data.l[1] = accepted ? 1 : 0;|NL|        msg.data.l[2] = accepted ? (long) getAtoms().XdndActionCopy : (long) None;|NL|        sendDragAndDropMessage (msg);|NL|    }")
+        # --- fix 190te end
     elseif(file MATCHES "juce_DragAndDropContainer.cpp$")
         lynx_juce_fix("external drop hook: declaration" "LYNX patch (issue #174): what LYNX sees at a place on screen"
             "bool juce_performDragDropText (const String&, bool& shouldStop);|NL|"
