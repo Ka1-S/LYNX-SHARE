@@ -16,6 +16,9 @@
 namespace lynx
 {
 void openTempoTapper (AudioEngine& engine);
+// round 190ta (the 0.1.33 REA gap-hunt; FL 25.2.5 change log #21468 "The state of the 'Apply tempo' checkbox in the tempo tapper is
+// now remembered", FL's Help/WhatsNew.htm): the box's state, kept in ui-options.txt (tapperApplyTempo); on at first
+bool& tempoTapperApplyTempo();
 
 // --snapshot: the tapper's content, after `taps` taps at `bpm`.
 std::unique_ptr<juce::Component> makeTempoTapperForSnapshot (AudioEngine& engine, int taps, double bpm);

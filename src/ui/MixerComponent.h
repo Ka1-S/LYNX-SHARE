@@ -900,6 +900,8 @@ public:
     // Selects the first track that has effects (used by --snapshot mode).
     void selectFirstTrackWithEffects();
     void selectTrack (int track); // also scrolls the strip into view
+    // round 190ta: FL's Channel rack "Select mixer tracks for the selected channels": these tracks selected, `primary` shown
+    void selectTracks (std::vector<int> tracks, int primary) { selectTrack (primary); strips.setSelection (std::move (tracks), primary); }
     void selectSlot (int slot) { effects.selectSlot (slot); }
     // (round 190mp, DF-77: the shots read the selected track's slot menu as built)
     juce::PopupMenu slotMenuForSnapshot (int slot)

@@ -4514,6 +4514,14 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
     }
     menu.addItem (tr ("Select unused channels"), [this] { selectUnused(); });
     menu.addItem (theme::mnemonic (tr ("Group selected..."), 'G') + "\tAlt+G", [this] { groupSelected(); });
+    {
+        // round 190ta (the 0.1.33 REA gap-hunt; FL's ChannelMenu, rea190bc/areas/rack.tsv rack-0007, after Group selected):
+        // the selected channels leave their filter groups (undo brings them back)
+        const auto& sel = engine.getSelectedChannels();
+        const auto& channels = engine.getSong().channels;
+        const auto grouped = std::any_of (sel.begin(), sel.end(), [&channels] (int r) { return r >= 0 && r < (int) channels.size() && channels[(std::size_t) r].group >= 0; });
+        menu.addItem (tr ("Ungroup selected..."), grouped, false, [this] { moveSelectedToGroup (-1); });
+    }
     menu.addItem (tr ("Transpose selected..."), [this] { transposeSelected(); }); // (round 190ri, FL's Channel rack menu item)
     return menu;
 }

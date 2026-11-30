@@ -18242,3 +18242,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Sytrus288_190suTests.inc" // round 190su (0.1.33, issue #288): FL's older Sytrus (5-16) and Ogun (0-9) presets
 #include "LynxDrums190syTests.inc" // round 190sy (0.1.33 item 2): LYNX Kick / Snare / Clap / Hat parameters, pages and banks
 #include "Batch292Tests190sw.inc" // round 190sw (0.1.33): #292 routing cables, #322 macOS's menu bar, #289 the hardware outputs export
+#include "Rea033_190taTests.inc" // round 190ta (0.1.33 REA gap-hunt): the small FL-exact gaps it fixed

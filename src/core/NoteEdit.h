@@ -374,6 +374,19 @@ void trimToSelection (Pattern& pattern, int channel, std::int64_t from, std::int
 int addPatternMarker (Pattern& pattern, const Marker& marker);
 // Ctrl+T "Add auto": "Auto", "Auto #2"... at `tick`; a marker already there is kept (its index is returned)
 int addPatternAutoMarker (Pattern& pattern, std::int64_t tick);
+// Time markers › "Add one every" › Bar / 2 / 4 / 8 bars (round 190ta; FL's EEMenu EEMarkerAddEvery1..8Menu, the Playlist's
+// items on the pattern's own list): a plain marker named by its bar number on every `bars`-th bar line of [from, to)
+// (the time selection; from < 0: the whole pattern, 0 .. `end`); bar lines that already have a marker are skipped. The
+// number of markers added.
+int addPatternMarkersEvery (Pattern& pattern, int bars, std::int64_t from, std::int64_t to, std::int64_t end, Meter meter);
+// Time markers › "Delete" (round 190ta; FL's EEMarkerDelAllMenu, as the Playlist's since #281): the pattern's markers in
+// the time selection [from, to), or every marker when there is none (from < 0). The number removed.
+int deletePatternMarkersIn (Pattern& pattern, std::int64_t from, std::int64_t to);
+// Round 190ta: FL's Select time around selection (Ctrl+Enter) in the Piano roll: [first start, last end) of the notes
+// `selected` ({-1, -1} when none); and Select previous / next time (Ctrl+Left / Right): [from, to) moved by its own length
+// (`direction` -1 / +1), {-1, -1} when there is no selection or it would start before 0
+std::pair<std::int64_t, std::int64_t> spanOf (const std::vector<Note>& notes, const std::vector<int>& selected);
+std::pair<std::int64_t, std::int64_t> movedTimeSelection (std::int64_t from, std::int64_t to, int direction);
 // Shift+Alt+T (FUN_0122b0d0 Tag 2): a num/den change at `from` (floored to a beat) named "num/den" (FL's "%d/%d"); with a
 // time selection ending at `to`, the signature in force before comes back there (unless a change is already there)
 void addPatternSignatureChange (Pattern& pattern, std::int64_t from, std::int64_t to, int numerator, int denominator, Meter meter);

@@ -81,6 +81,8 @@ bool sceneFieldsOn = false;
 // Live's two scene-launch preferences in the Main track menu (round 190ld, Live 12.4 shots/ref/live-scene-menu-queued.png):
 // "Select Next Scene on Launch" (on, as LYNX always did) and "Trigger Recording on Launch" (details DL-36; off)
 bool selectNextOnLaunch = true, recordOnSceneLaunch = false;
+// round 190ta: Live's clip menu preference "Select on Launch" (on, as LYNX always did)
+bool selectOnLaunch = true;
 // round 190em: Live 12.4.16's launch triangle of a scene without its own tempo / signature (190ei shot: #1E1E1E)
 const juce::Colour liveSceneTriangle { 0xff1e1e1e };
 // round 190ig (CL-11, CL-12): a waiting launch in Live pulses: its triangle (a waiting stop: the track's stop square)
@@ -587,13 +589,20 @@ public:
             notify (GridPick::select);
             return;
         }
-        clearRange();
-        sceneSelected = titleSelected = false;
-        selectedTrack = hit.track;
-        selectedScene = hit.scene;
-        repaint();
-        notify (GridPick::select);
+        // round 190ta (the 0.1.33 REA gap-hunt; Live 12's clip menu "Select on Launch (Pref)", details2_190ld capture A4): with
+        // it off, a press on a clip's launch button leaves the selection (and the Clip View) where it is
         const auto* grid = gridOf();
+        const auto keepSelection = ! selectOnLaunch && grid != nullptr && e.x - columnX (hit.track) < launchZone
+                                   && launcher::clipAt (*grid, hit.track, hit.scene) != nullptr;
+        if (! keepSelection)
+        {
+            clearRange();
+            sceneSelected = titleSelected = false;
+            selectedTrack = hit.track;
+            selectedScene = hit.scene;
+            repaint();
+            notify (GridPick::select);
+        }
         if (grid == nullptr)
             return;
         const auto filled = launcher::clipAt (*grid, hit.track, hit.scene) != nullptr;
@@ -2827,6 +2836,13 @@ public:
             addEditInTracker (menu, track, scene);
             menu.addItem (tr ("Paste") + "\tCtrl+V", canPaste(), false, [this, track, scene] { pasteSlot (track, scene); });
             menu.addSeparator();
+            // round 190ta: Live's last clip menu item, "Select on Launch (Pref)" (details2_190ld capture A4)
+            menu.addItem (tr ("Select on Launch (Pref)"), true, selectOnLaunch, [this] {
+                selectOnLaunch = ! selectOnLaunch;
+                if (onSceneFieldsChanged != nullptr)
+                    onSceneFieldsChanged(); // (saved with the UI settings)
+            });
+            menu.addSeparator();
             addGridOptions (menu);
             return menu;
         }
@@ -4246,6 +4262,7 @@ bool& clipGridSceneTempoShown()
 }
 
 bool& clipGridSelectNextOnLaunch() { return selectNextOnLaunch; }
+bool& clipGridSelectOnLaunch() { return selectOnLaunch; } // round 190ta
 bool& clipGridRecordOnSceneLaunch() { return recordOnSceneLaunch; }
 
 void refreshClipGrid (juce::Component& grid)

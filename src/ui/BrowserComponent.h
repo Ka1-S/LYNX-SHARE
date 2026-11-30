@@ -240,6 +240,8 @@ public:
     // round 190lr (DF-96 / DL-102): the folders opened, in order; Backspace / Shift+Backspace (FL), Ctrl+[ / Ctrl+] (Live)
     void noteLocation (const juce::File& folder);
     bool walkHistory (int delta);
+    // round 190ta: FL's "Collapse structure" (the Browser's collapse button, hint "Ctrl+Up Collapse structure"): every folder closes
+    void collapseStructure();
     int historySizeForCheck() const noexcept { return (int) locations.size(); }
     int historyAtForCheck() const noexcept { return historyAt; }
     // Issue #182: a typed character selects the next row whose name starts with it (more letters typed quickly: a

@@ -186,6 +186,7 @@
 #include "core/SongStats.h"
 #include "core/TrackClips.h"
 #include "core/TrackStates.h"
+#include "core/RackSelection190ta.h" // round 190ta: FL's Channel rack menu items on the selected channels
 #include "ui/LynxWindows.h"     // issue #232 stage 2 (round 190nz)
 #include "ui/WindowClipboard.h"
 
@@ -3621,6 +3622,7 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("browser.findPrevious")) browser.findMatch (-1);
     else if (is ("browser.historyBack")) browser.walkHistory (-1); // round 190lr (DF-96 / DL-102)
     else if (is ("browser.historyForward")) browser.walkHistory (1);
+    else if (is ("browser.collapseAll")) browser.collapseStructure(); // round 190ta: FL's Ctrl+Up
     else if (is ("browser.swapPrevious")) browser.step (-1, true);
     else if (is ("browser.swapNext")) browser.step (1, true);
     else if (is ("browser.load")) browser.loadSelected();
@@ -4246,6 +4248,8 @@ void MainComponent::loadUiSettings()
             ChannelRackComponent::nameAlignLeft = on;
         else if (key == "rackPreviewMute") // round 190mk (DE-33): FL's "Show a mute button on the piano roll preview"
             ChannelRackComponent::previewMuteButton = on;
+        else if (key == "tapperApplyTempo") // round 190ta: FL 25.2.5 remembers the tempo tapper's Apply tempo
+            tempoTapperApplyTempo() = on;
         else if (key == "rackButtonWidth") // round 190mk (DE-39): FL's Channel button width (0 = size to fit)
             rack.setButtonWidth (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "audioTrackControls") // round 190w: Playlist › View › Track headers
@@ -4437,6 +4441,8 @@ void MainComponent::loadUiSettings()
             clipGridSceneTempoShown() = on;
         else if (key == "sceneSelectNext") // round 190ld: Live's scene-launch preferences
             clipGridSelectNextOnLaunch() = on;
+        else if (key == "clipSelectOnLaunch") // round 190ta: Live's clip menu "Select on Launch (Pref)"
+            clipGridSelectOnLaunch() = on;
         else if (key == "sceneRecordOnLaunch")
             clipGridRecordOnSceneLaunch() = on;
         else if (key == "clipGridClassicLook") // round 190ig: the clip grid without Live's look
@@ -4725,6 +4731,7 @@ void MainComponent::saveUiSettings()
                                       + "\nrackNameAlignLeft=" + juce::String (ChannelRackComponent::nameAlignLeft ? 1 : 0)
                                       + "\nrackButtonWidth=" + juce::String (ChannelRackComponent::buttonWidthPercent)
                                       + "\nrackPreviewMute=" + juce::String (ChannelRackComponent::previewMuteButton ? 1 : 0)
+                                      + "\ntapperApplyTempo=" + juce::String (tempoTapperApplyTempo() ? 1 : 0)
                                       + "\naudioTrackControls=" + juce::String (PlaylistComponent::showAudioTrackControls ? 1 : 0)
                                       + "\naudioTrackLevels=" + juce::String (PlaylistComponent::showAudioTrackLevels ? 1 : 0)
                                       + "\ninstrumentTrackLevels=" + juce::String (PlaylistComponent::showInstrumentTrackLevels ? 1 : 0)
@@ -4814,6 +4821,7 @@ void MainComponent::saveUiSettings()
                                       + "\ndetailShown=" + juce::String (DetailView::shownSetting ? 1 : 0)
                                       + "\nsceneTempoShown=" + juce::String (clipGridSceneTempoShown() ? 1 : 0)
                                       + "\nsceneSelectNext=" + juce::String (clipGridSelectNextOnLaunch() ? 1 : 0)
+                                      + "\nclipSelectOnLaunch=" + juce::String (clipGridSelectOnLaunch() ? 1 : 0)
                                       + "\nsceneRecordOnLaunch=" + juce::String (clipGridRecordOnSceneLaunch() ? 1 : 0)
                                       + "\nclipGridClassicLook=" + juce::String (clipGridClassicLook() ? 1 : 0)
                                       + "\ntallLiveLanes=" + juce::String (playlistTallLiveLanes() ? 1 : 0)
@@ -6229,8 +6237,14 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
             menu.addSubMenu (tr ("Sort channels"), sort);
             menu.addItem (tr ("Select unused channels"), [this] { rack.selectUnused(); });
             action (menu, "rack.groupSelected", tr ("Group selected..."));
+            // round 190ta (the 0.1.33 REA gap-hunt): FL's SSMenu items between Group selected and Transpose selected
+            // (rea190bc/areas/rack.tsv rack-0065..0070): Color selected › Gradient... / Random / All..., Mute / Unmute selected
+            addRackSelectionItems190ta (menu, false);
             // FL: after Color / Mute / Unmute selected (round 190ri)
             menu.addItem (tr ("Transpose selected..."), ! engine.getSelectedChannels().empty(), false, [this] { rack.transposeSelected(); });
+            // round 190ta: FL's next SSMenu items (rack-0072..0078, rack-0084): Set swing mix for selected › 0 % ... 100 %,
+            // Custom..., and Select mixer tracks for the selected channels
+            addRackSelectionItems190ta (menu, true);
             // FL 2026's next part (capture 190mf A4, fl-rack-options-menu.png): Zip selected Alt+Z, Unzip all Alt+U (round 190mk)
             menu.addSeparator();
             action (menu, "rack.zipSelected", tr ("Zip selected"), ! engine.getSelectedChannels().empty());
@@ -13863,3 +13877,73 @@ void MainComponent::gamepadChanges (const gamepad::Changes& c, const gamepad::St
 #include "ui/ToolbarLooks.inc"
 #include "ui/ToolbarOverflow.inc" // round 190qg
 #include "ui/Customise190ss.inc"  // round 190ss (0.1.33 block C)
+
+// Round 190ta (the 0.1.33 REA gap-hunt of FL Studio 2026): FL's Channel rack menu (SSMenu) items on the selected channels that
+// LYNX lacked (rea190bc/areas/rack.tsv rack-0065..0084; docs/analise/COVERAGE-0.1.33-TECH.md). `second`: the part after
+// "Transpose selected..." (swing mix, the mixer tracks), else the part after "Group selected..." (colours, mute)
+namespace lynx
+{
+void MainComponent::addRackSelectionItems190ta (juce::PopupMenu& menu, bool second)
+{
+    const auto selected = engine.getSelectedChannels();
+    const auto any = ! selected.empty();
+    if (! second)
+    {
+        juce::PopupMenu colours;
+        // Gradient...: FL's gradient editor from the first to the last selected channel's colour (as the Mixer's)
+        colours.addItem (tr ("Gradient..."), selected.size() > 1, false, [this, selected] {
+            auto sorted = selected;
+            std::sort (sorted.begin(), sorted.end());
+            const auto& channels = engine.getSong().channels;
+            const auto colourOf = [&channels] (int c) {
+                const auto v = c >= 0 && c < (int) channels.size() ? channels[(std::size_t) c].colour : 0u;
+                return v != 0 ? juce::Colour (v) : juce::Colour (lynxPalette()[0]);
+            };
+            showGradientColourDialog (colourOf (sorted.front()), colourOf (sorted.back()), (int) sorted.size(),
+                                      [this, sorted] (juce::Colour first, juce::Colour last) {
+                                          engine.editSong ([sorted, first, last] (Song& s) { racksel190ta::gradient (s, sorted, first.getARGB(), last.getARGB()); });
+                                      });
+        });
+        // Random: each selected channel a colour of the palette
+        colours.addItem (tr ("Random"), any, false, [this, selected] {
+            const auto& palette = lynxPalette();
+            std::vector<std::uint32_t> picks;
+            for (std::size_t k = 0; k < selected.size(); ++k)
+                picks.push_back (palette[(std::size_t) juce::Random::getSystemRandom().nextInt ((int) palette.size())]);
+            engine.editSong ([selected, picks] (Song& s) {
+                for (std::size_t k = 0; k < selected.size(); ++k)
+                    if (selected[k] >= 0 && selected[k] < (int) s.channels.size())
+                        s.channels[(std::size_t) selected[k]].colour = picks[k];
+            });
+        });
+        // All...: one colour for every selected channel (FL's colour selector)
+        colours.addItem (tr ("All..."), any, false, [this, selected] {
+            const auto& channels = engine.getSong().channels;
+            const auto current = selected.front() < (int) channels.size() ? channels[(std::size_t) selected.front()].colour : 0u;
+            const auto set = [this, selected] (std::uint32_t colour) {
+                engine.editSong ([selected, colour] (Song& s) { racksel190ta::colourAll (s, selected, colour); });
+            };
+            const auto mouse = juce::Desktop::getMousePosition();
+            ui::showColourPickerPopup ({ mouse.x, mouse.y, 1, 1 }, tr ("Color selected"), current != 0 ? juce::Colour (current) : juce::Colour (lynxPalette()[0]), {},
+                                       [set] (juce::Colour c) { set (c.getARGB()); }, {}, [set] { set (0); });
+        });
+        menu.addSubMenu (tr ("Color selected"), colours, any);
+        menu.addItem (tr ("Mute selected"), any, false, [this, selected] { engine.editSong ([selected] (Song& s) { racksel190ta::setMuted (s, selected, true); }); });
+        menu.addItem (tr ("Unmute selected"), any, false, [this, selected] { engine.editSong ([selected] (Song& s) { racksel190ta::setMuted (s, selected, false); }); });
+        return;
+    }
+    juce::PopupMenu swing;
+    for (const auto percent : { 0, 25, 50, 75, 100 })
+        swing.addItem (juce::String (percent) + "%", any, false, [this, selected, percent] {
+            engine.editSong ([selected, percent] (Song& s) { racksel190ta::setSwingMix (s, selected, (float) percent / 100.0f); });
+        });
+    swing.addItem (tr ("Custom..."), any, false, [this, selected] { rack.setSwingMixOfSelected (selected.front()); });
+    menu.addSubMenu (tr ("Set swing mix for selected"), swing, any);
+    // FL's hint: "Select the mixer tracks that the selected channels are routed to"
+    menu.addItem (tr ("Select mixer tracks for the selected channels"), any, false, [this, selected] {
+        const auto tracks = racksel190ta::mixerTracksOf (engine.getSong(), selected);
+        if (! tracks.empty())
+            mixer.selectTracks (tracks, tracks.front());
+    });
+}
+} // namespace lynx

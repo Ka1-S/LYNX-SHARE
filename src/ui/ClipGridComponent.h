@@ -59,6 +59,7 @@ void setClipGridDeviceDropForSnapshot (juce::Component& grid, int track);
 bool& clipGridSceneTempoShown();
 // Round 190ld: Live's scene-launch preferences (Main track menu): select the next scene on launch, record on launch (DL-36)
 bool& clipGridSelectNextOnLaunch();
+bool& clipGridSelectOnLaunch(); // round 190ta: Live's clip menu "Select on Launch (Pref)"
 bool& clipGridRecordOnSceneLaunch();
 // Round 190ig: View › "Classic LYNX look for the clip grid" (a preference, off by default: the grid takes Live's look in the
 // Clip-launch layout; on: round 181a's look); refreshClipGrid after a change.

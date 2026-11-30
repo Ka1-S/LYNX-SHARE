@@ -1315,6 +1315,7 @@ private:
     bool pianoRollDockActive = false;
     bool runDetailAction (const std::string& id);
     void openGridClip (int track, int scene);
+    void addRackSelectionItems190ta (juce::PopupMenu& menu, bool second); // round 190ta: FL's Channel rack menu selection items
     MixerComponent mixer;
     StartupStep stepMixer { "  window: mixer" };
     BrowserComponent browser;

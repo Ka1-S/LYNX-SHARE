@@ -7744,7 +7744,10 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
     {
         grabClips (rightEdge ? Drag::resize : leftEdge ? Drag::trimLeft : Drag::move);
         stretchOriginals.clear();
-        if (EditorGlobals::get().stretchOnResize && (rightEdge || leftEdge))
+        // round 190ta (the 0.1.33 REA gap-hunt; FL 26.1 change log #21307 "Hold 'A' to temporarily switch between resizing and
+        // stretching an audio clip in the playlist", FL's Help/WhatsNew.htm): A held at the press flips the STRETCH switch
+        // for this drag
+        if ((EditorGlobals::get().stretchOnResize != juce::KeyPress::isKeyCurrentlyDown ('A')) && (rightEdge || leftEdge))
             stretchOriginals = engine.getSong().playlist;
 
         if (drag == Drag::resize && ripple)
@@ -8692,7 +8695,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
                 return;
 
             // the STRETCH switch (FL's ClipStretchBtn, round 168f): an audio clip's audio stretches with its edge
-            if (EditorGlobals::get().stretchOnResize && grabbed.kind == ClipKind::audio && ! stretchOriginals.empty())
+            if (grabbed.kind == ClipKind::audio && ! stretchOriginals.empty()) // (round 190ta: the press decided, A flips it)
             {
                 engine.editSong ([this, delta, minimum] (Song& s) {
                     s.playlist = stretchOriginals;
@@ -8739,7 +8742,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
             if (engine.getSong().playlist[(std::size_t) dragClip].start == probe.start)
                 return;
 
-            if (EditorGlobals::get().stretchOnResize && grabbed.kind == ClipKind::audio && ! stretchOriginals.empty())
+            if (grabbed.kind == ClipKind::audio && ! stretchOriginals.empty()) // (round 190ta: the press decided, A flips it)
             {
                 // stretching from the start: the end stays (round 168f)
                 engine.editSong ([this, delta, minimum] (Song& s) {

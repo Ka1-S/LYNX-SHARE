@@ -1354,7 +1354,9 @@ Layout emphasizer()
     v.push_back (knob (196, 30, 34, "Output", TR_NOOP ("OUTPUT"), 60, showValue));
     v.push_back (display (240, 4, 268, 66, "meter"));
     v.push_back (label (4, 78, 120, 16, "EMPHASIZER", alignLeft));
-    v.push_back (toggle (236, 78, 96, 16, "Soft clipping", TR_NOOP ("SOFT CLIPPING")));
+    // round 190ta (the 0.1.33 REA gap-hunt; FL 25.2.1 change log #21156 "Emphasizer: rename the soft clipping button to
+    // 'Clipping'", FL's Help/WhatsNew.htm): the button reads CLIPPING; its parameter keeps its name (saved files unchanged)
+    v.push_back (toggle (236, 78, 96, 16, "Soft clipping", TR_NOOP ("CLIPPING")));
     v.push_back (toggle (336, 78, 104, 16, "Level matching", TR_NOOP ("LEVEL MATCHING")));
     v.push_back (toggle (444, 78, 64, 16, "Bypass", TR_NOOP ("BYPASS")));
     return l;
