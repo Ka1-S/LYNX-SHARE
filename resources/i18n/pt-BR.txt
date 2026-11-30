@@ -13608,3 +13608,5 @@ countries: br
 "Select on Launch (Pref)" = "Selecionar ao disparar (Pref)"
 "Custom..." = "Personalizado..."
 "HARD|SOFT" = "DURO|SUAVE"
+"Add two..." = "Adicionar dois..."
+"Marker base name" = "Nome base dos marcadores"

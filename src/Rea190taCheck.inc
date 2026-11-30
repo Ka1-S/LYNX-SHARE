@@ -109,9 +109,14 @@
                 shootMenu ("pianoroll-time-markers", markers);
                 const auto list = rows (markers);
                 log << "     Time markers: " << list.joinIntoString (" | ") << "\n";
-                check ("PR Time markers: Add auto, then Add one every, then Add time signature change...",
-                       before (list, tr ("Add auto"), tr ("Add one every")) && before (list, tr ("Add one every"), tr ("Add time signature change...")));
+                check ("PR Time markers: Add auto, Add two..., Add one every, then Add time signature change... (FL's EEMenu)",
+                       before (list, tr ("Add auto"), tr ("Add two...")) && before (list, tr ("Add two..."), tr ("Add one every"))
+                           && before (list, tr ("Add one every"), tr ("Add time signature change...")));
+                const auto* two = find (markers, tr ("Add two..."));
+                check ("PR Add two... is greyed without a time selection (FL)", two != nullptr && ! two->isEnabled);
                 check ("PR Time markers: Delete after Add key marker", before (list, tr ("Add key marker"), tr ("Delete")));
+                check ("PR Time markers: LYNX's key region and Delete all markers after FL's items",
+                       before (list, tr ("Delete"), tr ("Key region for the time selection")) && before (list, tr ("Delete"), tr ("Delete all markers")));
                 const auto* every = find (markers, tr ("Add one every"));
                 check ("PR Add one every lists Bar / 2 / 4 / 8 bars",
                        every != nullptr && every->subMenu != nullptr && rows (*every->subMenu).joinIntoString ("|") == tr ("Bar") + "|" + tr ("2 bars") + "|" + tr ("4 bars") + "|" + tr ("8 bars"));
@@ -124,6 +129,12 @@
                 }
                 roll.setTimeSelectionForTests (2 * bar, 5 * bar);
                 const auto again = roll.getPatternMarkerMenuForSnapshot (-1);
+                if (const auto* s2 = find (again, tr ("Time markers")); s2 != nullptr && s2->subMenu != nullptr)
+                {
+                    shootMenu ("pianoroll-time-markers-selection", *s2->subMenu);
+                    const auto* two = find (*s2->subMenu, tr ("Add two..."));
+                    check ("PR Add two... is enabled with a time selection (FL)", two != nullptr && two->isEnabled);
+                }
                 if (const auto* s2 = find (again, tr ("Time markers")); s2 != nullptr && s2->subMenu != nullptr)
                     run (*s2->subMenu, tr ("Delete"));
                 const auto& m = offline.getSong().patterns[0].markers;

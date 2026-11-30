@@ -13438,3 +13438,5 @@ countries: nl be
 "Select on Launch (Pref)" = "Bij starten selecteren (Pref)"
 "Custom..." = "Aangepast..."
 "HARD|SOFT" = "HARD|ZACHT"
+"Add two..." = "Twee toevoegen..."
+"Marker base name" = "Basisnaam van de markers"

@@ -13438,3 +13438,5 @@ countries: es mx ar co cl pe ve
 "Select on Launch (Pref)" = "Seleccionar al lanzar (Pref)"
 "Custom..." = "Personalizado..."
 "HARD|SOFT" = "DURO|SUAVE"
+"Add two..." = "Añadir dos..."
+"Marker base name" = "Nombre base de los marcadores"

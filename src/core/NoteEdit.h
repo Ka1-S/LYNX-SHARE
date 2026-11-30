@@ -379,6 +379,11 @@ int addPatternAutoMarker (Pattern& pattern, std::int64_t tick);
 // (the time selection; from < 0: the whole pattern, 0 .. `end`); bar lines that already have a marker are skipped. The
 // number of markers added.
 int addPatternMarkersEvery (Pattern& pattern, int bars, std::int64_t from, std::int64_t to, std::int64_t end, Meter meter);
+// Time markers › "Add two..." (round 190ta; FL's EEMarkerAddTwoMenu, FL 2026 live check 11-30, rea033_190ta raw/h04c..h09c):
+// enabled only with a time selection; FL asks a "Marker base name" and adds a plain marker at the selection's start named
+// "<base> - start" and one at its end named "<base> - end" ("start" / "end" with an empty base), also where markers
+// already are. The number of markers added (0 without a selection).
+int addPatternMarkerPair (Pattern& pattern, std::int64_t from, std::int64_t to, const std::string& base);
 // Time markers › "Delete" (round 190ta; FL's EEMarkerDelAllMenu, as the Playlist's since #281): the pattern's markers in
 // the time selection [from, to), or every marker when there is none (from < 0). The number removed.
 int deletePatternMarkersIn (Pattern& pattern, std::int64_t from, std::int64_t to);

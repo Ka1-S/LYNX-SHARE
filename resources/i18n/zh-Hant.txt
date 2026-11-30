@@ -13438,3 +13438,5 @@ countries: tw hk mo
 "Select on Launch (Pref)" = "啟動時選取（偏好）"
 "Custom..." = "自訂..."
 "HARD|SOFT" = "硬|軟"
+"Add two..." = "新增兩個..."
+"Marker base name" = "標記基本名稱"

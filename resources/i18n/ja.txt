@@ -13438,3 +13438,5 @@ countries: jp
 "Select on Launch (Pref)" = "起動時に選択 (環境設定)"
 "Custom..." = "カスタム..."
 "HARD|SOFT" = "ハード|ソフト"
+"Add two..." = "2つ追加..."
+"Marker base name" = "マーカーの基本名"

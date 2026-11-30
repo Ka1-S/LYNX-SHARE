@@ -1481,6 +1481,22 @@ int addPatternMarkersEvery (Pattern& pattern, int bars, std::int64_t from, std::
     return added;
 }
 
+int addPatternMarkerPair (Pattern& pattern, std::int64_t from, std::int64_t to, const std::string& base)
+{
+    if (from < 0 || to <= from)
+        return 0;
+    const auto name = [&base] (const char* part) { return base.empty() ? std::string (part) : base + " - " + part; };
+    Marker start;
+    start.tick = from;
+    start.name = name ("start");
+    addPatternMarker (pattern, start);
+    Marker end;
+    end.tick = to;
+    end.name = name ("end");
+    addPatternMarker (pattern, end);
+    return 2;
+}
+
 int deletePatternMarkersIn (Pattern& pattern, std::int64_t from, std::int64_t to)
 {
     const auto before = pattern.markers.size();

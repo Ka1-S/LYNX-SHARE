@@ -13438,3 +13438,5 @@ countries: id
 "Select on Launch (Pref)" = "Pilih saat diluncurkan (Pref)"
 "Custom..." = "Kustom..."
 "HARD|SOFT" = "KERAS|LEMBUT"
+"Add two..." = "Tambah dua..."
+"Marker base name" = "Nama dasar penanda"

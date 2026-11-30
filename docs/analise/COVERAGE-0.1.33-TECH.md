@@ -139,7 +139,7 @@ No change is needed.
 
 | Area | What changed | FL proof | Rows |
 |---|---|---|---|
-| Piano roll › Time markers | **Add one every › Bar / 2 / 4 / 8 bars** (after Add auto) and **Delete** (markers in the time selection, all without one), as the Playlist's | FL DFM EEMenu `EEMarkerAddEvery1..8Menu`, `EEMarkerDelAllMenu` (rea190bc/areas/pianoroll.tsv 0244-0259); REA_rodada168g M13 | pianoroll-0249..0252, 0257 |
+| Piano roll › Time markers | **Add two...** (after Add auto; greyed without a time selection; FL's "Marker base name" prompt, then "<name> - start" / "<name> - end" at the selection's ends, FL 2026 live; the Playlist's Time markers too), **Add one every › Bar / 2 / 4 / 8 bars** and **Delete** (markers in the time selection, all without one), as the Playlist's | FL DFM EEMenu `EEMarkerAddEvery1..8Menu`, `EEMarkerDelAllMenu` (rea190bc/areas/pianoroll.tsv 0244-0259); REA_rodada168g M13 | pianoroll-0247, 0249..0252, 0257 |
 | Piano roll › Select | **Select time around selection / Select previous time / Select next time**, Ctrl+Enter / Ctrl+Left / Ctrl+Right, after Invert selection | ShortcutsModule EESelAroundSel / EESelPrev / EESelNext (mainmenu_toolbar.tsv 0705-0707), EEMenu 0227-0229 | pianoroll-0227..0229 |
 | Chord progression tool | **FL's multiple-selection menu**. With several chords selected, Lock / Unlock, Main notes / Bass note On / Off, Regenerate, Invert, Transpose, Fixed bass, Extra notes, Voicing, Color, Snap existing notes, Copy, Paste and Delete act on every selected chord. Before, only the right-clicked chord changed. | DFM MultiSelMenu (prtools.tsv 0205-0261) | prtools-0206..0261 (34 rows) |
 | Channel rack menu | **Color selected › Gradient... / Random / All...**, **Mute selected**, **Unmute selected** (between Group selected and Transpose selected); **Set swing mix for selected › 0-100 % / Custom...**, **Select mixer tracks for the selected channels** | DFM SSMenu (rack.tsv 0065-0084); FL 26.1 change log "select all mixer tracks for the channels selected" | rack-0066..0070, 0073..0077, 0084; flchg-0383 |
@@ -197,7 +197,13 @@ Two short GUI sessions on 11-30:
 - every input went through the idle gate and safeinput, with the input wall held only for each batch; no input was dropped;
 - FL was closed with No to save; Live's trial info box was answered OK.
 
-**22 of the 40 rows are answered.** What they changed in LYNX:
+**22 of the 40 rows are answered.** A third session, after the coordinator's review of pair 04, checked Time markers ›
+"Add two..." in FL. It is greyed without a time selection. With one, it asks for a "Marker base name" and adds
+"<name> - start" / "<name> - end" at the two ends; with no name, "start" / "end". LYNX now has it in FL's place, in the
+Piano roll and the Playlist. FL's Piano roll "Delete" is enabled with no marker as well. LYNX's own items (the key region,
+Delete all markers) moved after FL's.
+
+What the checks changed in LYNX:
 - **FL's channel menu shows no group items** (Group / Rename group / Ungroup selected), whether one or two channels are
   selected or the channel is in a filter group. This round's "Ungroup selected..." was removed from LYNX's channel menu.
 - **Emphasizer** reads "CLIPPING HARD / SOFT", so LYNX shows the same.

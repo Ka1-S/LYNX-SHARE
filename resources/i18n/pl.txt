@@ -13438,3 +13438,5 @@ countries: pl
 "Select on Launch (Pref)" = "Zaznacz przy uruchomieniu (Pref)"
 "Custom..." = "Własne..."
 "HARD|SOFT" = "TWARDY|MIĘKKI"
+"Add two..." = "Dodaj dwa..."
+"Marker base name" = "Nazwa bazowa znaczników"

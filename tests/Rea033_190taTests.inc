@@ -1,6 +1,7 @@
 // Round 190ta (0.1.33 REA gap-hunt of FL Studio 2026 and Live 12): the small FL-exact gaps it fixed. The menus themselves
 // are checked in the app: --rea190tatest (src/Rea190taCheck.inc). Evidence: docs/analise/COVERAGE-0.1.33-TECH.md.
 #include "core/NoteEdit.h"
+#include "core/MarkerPlan.h"
 
 TEST (rea190ta_pattern_markers_add_one_every_bars)
 {
@@ -29,6 +30,38 @@ TEST (rea190ta_pattern_markers_add_one_every_bars)
     lynx::Pattern w;
     CHECK (addPatternMarkersEvery (w, 1, -1, -1, 3 * lynx::Meter (3, 4).bar(), lynx::Meter (3, 4)) == 3);
     CHECK (w.markers[2].tick == 2 * lynx::Meter (3, 4).bar());
+}
+
+TEST (rea190ta_pattern_markers_add_two)
+{
+    using namespace lynx::noteedit;
+    const auto bar = lynx::Meter (4, 4).bar();
+    lynx::Pattern p;
+    // no time selection: nothing (FL greys the item)
+    CHECK (addPatternMarkerPair (p, -1, -1, "Verse") == 0 && addPatternMarkerPair (p, bar, bar, "Verse") == 0 && p.markers.empty());
+    // FL 2026 (live 11-30): "<base> - start" at the selection's start, "<base> - end" at its end, plain markers
+    CHECK (addPatternMarkerPair (p, bar, 4 * bar + 37, "Verse") == 2);
+    REA167K_REQUIRE (p.markers.size() == 2);
+    CHECK (p.markers[0].tick == bar && p.markers[0].name == "Verse - start" && p.markers[0].action == 0);
+    CHECK (p.markers[1].tick == 4 * bar + 37 && p.markers[1].name == "Verse - end");
+    // an empty base: "start" / "end"; added where markers already are (FL stacks them)
+    CHECK (addPatternMarkerPair (p, bar, 4 * bar + 37, "") == 2 && p.markers.size() == 4);
+    CHECK (std::count_if (p.markers.begin(), p.markers.end(), [] (const lynx::Marker& m) { return m.name == "start"; }) == 1);
+    CHECK (std::count_if (p.markers.begin(), p.markers.end(), [bar] (const lynx::Marker& m) { return m.tick == bar; }) == 2);
+}
+
+TEST (rea190ta_song_markers_add_two)
+{
+    auto s = lynx::Song::makeDefault();
+    s.markers().clear();
+    s.loopStart = s.loopEnd = 0;
+    const auto bar = s.barTicks();
+    CHECK (lynx::markers::addPair (s, "Chorus") == 0 && s.markers().empty()); // (no time selection)
+    s.loopStart = 2 * bar;
+    s.loopEnd = 6 * bar;
+    CHECK (lynx::markers::addPair (s, "Chorus") == 2);
+    REA167K_REQUIRE (s.markers().size() == 2);
+    CHECK (s.markers()[0].tick == 2 * bar && s.markers()[0].name == "Chorus - start" && s.markers()[1].name == "Chorus - end" && s.markers()[1].tick == 6 * bar);
 }
 
 TEST (rea190ta_pattern_markers_delete_in_the_time_selection)

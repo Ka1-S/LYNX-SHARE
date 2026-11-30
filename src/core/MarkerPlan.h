@@ -1,6 +1,7 @@
 #pragma once
 
 #include <utility>
+#include <string> // (round 190ta: markers::addPair)
 
 #include <algorithm>
 #include <array>
@@ -97,6 +98,10 @@ void setAction (const Song& song, Marker& marker, int action);
 // "Add one every" N bars: plain markers on every N-th bar line of the time selection (else the whole song), named by
 // their bar number; lines that already have a marker are skipped.
 void addEvery (Song& song, int bars);
+// "Add two..." (round 190ta; FL 2026 live check 11-30, the same EEMarkerAddTwo action as the Piano roll's): with a time
+// selection [loopStart, loopEnd), a plain marker "<base> - start" at its start and "<base> - end" at its end ("start" /
+// "end" with an empty base), also where markers already are. The number added (0 without a selection).
+int addPair (Song& song, const std::string& base);
 // "Add jump to next bar": a Marker skip at `tick` and a plain marker one bar later — playback skips that bar
 // [SHOT fl_add_jump_next_bar.png]
 void addJumpToNextBar (Song& song, std::int64_t tick);
