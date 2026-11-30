@@ -52,8 +52,9 @@ TEST (q1b190rx_lfo_type_in_writes_the_lfo_amplitude)
     CHECK (typeValue.find ("typeAutomationPointValue (engine, automation, point, a != nullptr && a->lfo.on)") != std::string::npos);
     const auto fn = q1b190rx::between (src, "void typeAutomationPointValue (AudioEngine& engine, int automation, int point, bool lfoAmplitude)",
                                        "juce::String describeAutomationTarget");
-    CHECK (fn.find ("const auto& points = lfoAmplitude ? a.lfo.amp : a.points;") != std::string::npos);
-    CHECK (fn.find ("auto& pts = lfoAmplitude ? x.lfo.amp : x.points;") != std::string::npos);
+    // (round 190sz: the clip's points are a CowVector, read through vec() and written through edit())
+    CHECK (fn.find ("const auto& points = lfoAmplitude ? a.lfo.amp : a.points.vec();") != std::string::npos);
+    CHECK (fn.find ("auto& pts = lfoAmplitude ? x.lfo.amp : x.points.edit();") != std::string::npos);
     CHECK (fn.find ("typedAutomationValue (") != std::string::npos && fn.find ("if (! v)") != std::string::npos);
     CHECK (fn.find ("retainCharacters") == std::string::npos);
 }

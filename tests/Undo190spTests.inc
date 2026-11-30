@@ -441,7 +441,7 @@ TEST (undo190sz_cowreads_reads_without_copying)
     }
     const auto copies0 = cowdetail::sharedCopies().load();
     const ChannelDef* seen = cowRead ([&] { return &channels[0]; }); // (a mutable locator used to read)
-    CHECK (seen == &history[0] && channels.sharesWith (history) && cowdetail::sharedCopies().load() == copies0);
+    CHECK (seen == &std::as_const (history)[0] && channels.sharesWith (history) && cowdetail::sharedCopies().load() == copies0);
     {
         const CowReads reads;
         auto n = 0;
@@ -450,6 +450,6 @@ TEST (undo190sz_cowreads_reads_without_copying)
         CHECK (n == 1 && channels.sharesWith (history));
         channels.edit()[1].name = "Snare"; // (a write inside it still copies first)
     }
-    CHECK (! channels.sharesWith (history) && history[1].name.empty() && channels[1].name == "Snare" && channels[0].name == "Kick");
+    CHECK (! channels.sharesWith (history) && std::as_const (history)[1].name.empty() && channels[1].name == "Snare" && channels[0].name == "Kick");
     CHECK (! CowReads::active());
 }
