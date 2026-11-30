@@ -14,7 +14,7 @@
 //   index  name          kick   snare  clap   hat    unit
 //   0      Max freq      155    240    -      -      Hz: the pitch at the hit (the sweep's start)
 //   1      Min freq      45     180    -      -      Hz: the pitch the sweep falls to
-//   2      Pitch decay   80     30     -      -      ms to -60 dB of the sweep (the snare's body fades with it)
+//   2      Freq decay    80     30     -      -      ms to -60 dB of the sweep (the snare's body fades with it)
 //   3      Amp decay     450    220    300    60     ms to -60 dB of the level
 //   4      Level         100    100    100    100    % (0-200)
 //   5      Body          -      50     -      -      %: the snare's tone

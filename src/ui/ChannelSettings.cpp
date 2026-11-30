@@ -1200,6 +1200,10 @@ public:
             // round 126: the page's own style (FL Keys hardware, BooBass vivid, the synths neon); round 170j: a plugin
             // with its own art (Sakura, Toxic Biohazard, Sytrus, 3x Osc) is Themed
             pageStyle = flKeys ? skin::Style::hardware : boobass || transistorBass ? skin::Style::vivid : skin::Style::neon;
+            // round 190sy (coordinator review): LYNX's own drums are drawn in LYNX's own look, the default Glow kit: a
+            // neutral dark panel and LYNX's knobs, red only on the value arcs and the lit hit pad (panelAccent)
+            if (lynxDrum)
+                pageStyle = skin::Style::glow;
             pageArt = skin::artForInstrument (def.instrument);
             if (pageArt != skin::Art::none)
             {
@@ -1650,6 +1654,9 @@ public:
     // round 170j: the page draws its own art right now (Settings may force another style)
     bool themedNow() const { return pageArt != skin::Art::none && skin::resolve (pageStyle, pageArt) == skin::Style::themed; }
     juce::Colour pageAccent() const { return themedNow() ? skin::artAccent (pageArt) : accent; }
+    // the panel's own tint (canvas, sections): the page's accent, or for LYNX's drums a neutral grey, so the red is the
+    // accent of the values only (round 190sy)
+    juce::Colour panelAccent() const { return lynxDrum ? juce::Colour (0xff5b606b) : pageAccent(); }
 
     // where the art's moving part lives: next to the plugin's big name (Toxic's trefoil, Sytrus's figure, 3x Osc's
     // scope); Sakura's petals fall in the band of the branch, above the first row of sections (a small area to repaint)
@@ -1767,9 +1774,9 @@ public:
                     }
                     break;
                 case plugui::Item::section:
-                    skin::section (g, r, radius::lg * f, (item.style & plugui::raised) != 0, accent);
+                    skin::section (g, r, radius::lg * f, (item.style & plugui::raised) != 0, panelAccent());
                     if (item.label != nullptr && (item.style & plugui::boxed) == 0)
-                        skin::sectionTitle (g, r.withHeight (16.0f * f).translated (0.0f, 1.0f * f), caps (tr (item.label)), accent, juce::jmax (8.0f, 10.0f * f));
+                        skin::sectionTitle (g, r.withHeight (16.0f * f).translated (0.0f, 1.0f * f), caps (tr (item.label)), panelAccent(), juce::jmax (8.0f, 10.0f * f));
                     break;
                 case plugui::Item::label:
                     if (item.label != nullptr && juce::String (item.label).length() <= 2 && dimmed) // big dim numbers (3x Osc rows)
@@ -2381,7 +2388,7 @@ public:
         if (layout != nullptr) // a plugin page in FL's arrangement: the plugin skin's canvas (round 170j: the art's when Themed)
         {
             const skin::StyleScope styleScope (themedNow() ? skin::Style::themed : skin::style(), pageArt);
-            skin::canvas (g, getLocalBounds().toFloat(), pageAccent());
+            skin::canvas (g, getLocalBounds().toFloat(), panelAccent());
         }
         g.setColour (theme::colour::textPrimary);
         g.setFont (theme::font (layout != nullptr ? theme::type::body : theme::type::title));

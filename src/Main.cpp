@@ -2402,6 +2402,17 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--drumsynth190sypaint"))
+        {
+            // LYNX --drumsynth190sypaint report.txt <mode> [n] (round 190sy: the drum pages' paint cost; src/DrumSynth190syCheck.inc)
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            const auto i = args.indexOf ("--drumsynth190sypaint");
+            const auto result = drumSynth190syPaint (args[i + 2].unquoted(), args.size() > i + 3 ? args[i + 3].getIntValue() : 50);
+            juce::File (args[i + 1].unquoted()).replaceWithText (result + "\n");
+            setApplicationReturnValue (result.startsWith ("OK") ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--drumsynth190sytest"))
         {
             // LYNX --drumsynth190sytest report.txt [shotPrefix] (round 190sy: the drums' editors and docked racks; also in
