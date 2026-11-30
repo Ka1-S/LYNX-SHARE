@@ -1,4 +1,5 @@
 #include "ui/SlicexEditor.h"
+#include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "engine/SafeWrite.h"
 
 #include <optional>
@@ -631,6 +632,14 @@ public:
             return;
         zoomAbout (slicex::wheelZoomFactor (w.deltaY > 0.0f ? 1.0 : -1.0, e.mods.isCtrlDown()),
                    std::clamp ((double) (e.position.x - area().getX()) / (double) area().getWidth(), 0.0, 1.0));
+    }
+
+    // issue #290 (round 190sv): a touchpad pinch zooms the time axis about the pointer (fingers apart: closer)
+    void mouseMagnify (const juce::MouseEvent& e, float scale) override
+    {
+        if (timeAxis())
+            zoomAbout (1.0 / gesture::pinchZoomFactor (scale),
+                       std::clamp ((double) (e.position.x - area().getX()) / (double) area().getWidth(), 0.0, 1.0));
     }
 
     // FL's zoom about a point (0x6707d0): `anchor` 0…1 of the shown range stays where it is
@@ -1405,12 +1414,25 @@ public:
 
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
     {
-        if (frames() <= 0.0 || w.deltaY == 0.0f)
+        if (frames() <= 0.0)
             return;
+        if (w.deltaY == 0.0f) // issue #290 (round 190sv): a sideways swipe (a horizontal wheel) scrolls, as Shift+wheel does
+        {
+            if (w.deltaX != 0.0f)
+                scrollBy (w.deltaX > 0.0f ? -0.125 : 0.125);
+            return;
+        }
         if (e.mods.isShiftDown())
             scrollBy (w.deltaY > 0.0f ? -0.125 : 0.125);
         else
             zoomBy (w.deltaY > 0.0f ? 0.8 : 1.25, barArea().contains (e.position) ? -1.0 : frameAt (e.position.x));
+    }
+
+    // issue #290 (round 190sv): a touchpad pinch zooms as the wheel does (fingers apart: closer)
+    void mouseMagnify (const juce::MouseEvent& e, float scale) override
+    {
+        if (frames() > 0.0)
+            zoomBy (1.0 / gesture::pinchZoomFactor (scale), barArea().contains (e.position) ? -1.0 : frameAt (e.position.x));
     }
 
     // the frames shown, as [from, to)

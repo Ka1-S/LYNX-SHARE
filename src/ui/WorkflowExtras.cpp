@@ -2,6 +2,7 @@
 
 #include <utility>
 #include "core/EscClose.h"
+#include "core/MarkerPlan.h" // round 190sv (#304)
 #include "core/RulerGestures.h" // round 190nq (#227)
 #include "core/Sections.h"      // round 190ol (P1)
 #include "core/ChordLane.h"     // round 190pf (P13)
@@ -221,6 +222,10 @@ bool readUiOption (const juce::String& key, bool on)
         slotaltclick::deletes() = on;
     else if (key == "selectToolResizes") // issue #273 (round 190sr, LYNX extra)
         gesture::selectToolResizes() = on;
+    else if (key == "commandMarkers") // issue #304 (round 190sv, LYNX extra)
+        markers::commandMarkersOn() = on;
+    else if (key == "rangeMarkers") // issue #304 (round 190sv, LYNX extra)
+        markers::rangeMarkersOn() = on;
     else
         return false;
     return true;
@@ -282,7 +287,9 @@ juce::String uiOptionsText()
            + "\nmarkerNumberKeys=" + juce::String (markerjump::numberKeys ? 1 : 0) + "\nemptyDoubleClick=" + juce::String (emptyworkspace::doubleClick ? 1 : 0)
            + "\nalwaysPianoRoll=" + juce::String (patternclipopen::enabled() ? 1 : 0)
            + "\nslotAltClickDeletes=" + juce::String (slotaltclick::deletes() ? 1 : 0) // (round 190sr, issue #320)
-           + "\nselectToolResizes=" + juce::String (gesture::selectToolResizes() ? 1 : 0); // (round 190sr, issue #273)
+           + "\nselectToolResizes=" + juce::String (gesture::selectToolResizes() ? 1 : 0) // (round 190sr, issue #273)
+           + "\ncommandMarkers=" + juce::String (markers::commandMarkersOn() ? 1 : 0) // (round 190sv, issue #304)
+           + "\nrangeMarkers=" + juce::String (markers::rangeMarkersOn() ? 1 : 0);
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -376,6 +383,10 @@ std::optional<bool> extraOn (std::string_view id)
         return slotaltclick::deletes();
     if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         return gesture::selectToolResizes();
+    if (id == "markers.commands") // round 190sv (issue #304)
+        return markers::commandMarkersOn();
+    if (id == "markers.range") // round 190sv (issue #304)
+        return markers::rangeMarkersOn();
     return std::nullopt;
 }
 
@@ -473,6 +484,12 @@ bool setExtra (std::string_view id, bool on)
         slotaltclick::deletes() = on;
     else if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         gesture::selectToolResizes() = on;
+    else if (id == "markers.commands" || id == "markers.range") // round 190sv (issue #304)
+    {
+        (id == "markers.commands" ? markers::commandMarkersOn() : markers::rangeMarkersOn()) = on;
+        if (boundEngine != nullptr) // (the audio thread's marker table follows)
+            boundEngine->getTransport().publishMarkers (makeMarkerPlan (boundEngine->getSong()));
+    }
     else
         return false;
     if (onChanged)

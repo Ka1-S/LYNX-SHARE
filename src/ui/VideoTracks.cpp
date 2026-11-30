@@ -983,6 +983,12 @@ void VideoLanesView::mouseDoubleClick (const juce::MouseEvent& e)
         videotracks::showWindow (engine, h.track);
 }
 
+// issue #290 (round 190sv): a touchpad pinch zooms the Playlist's time line, as Ctrl+wheel over here does
+void VideoLanesView::mouseMagnify (const juce::MouseEvent& e, float scale)
+{
+    playlist.mouseMagnify (e.getEventRelativeTo (&playlist), scale);
+}
+
 void VideoLanesView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
     playlist.mouseWheelMove (e.getEventRelativeTo (&playlist), wheel); // (time scroll and zoom: the Playlist's)

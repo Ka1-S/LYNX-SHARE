@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace lynx
@@ -24,6 +25,11 @@ struct MarkerJump
         pause = 2, // playback stops at `at` (Marker pause); Play continues from there
         // round 190ri (FL 2026 live): a Marker skip whose section ends on a Marker pause lands there and stops
         jumpThenPause = 3,
+        // LYNX extra (issue #304, round 190sv; REAPER's action markers, markers::parseCommand): "!stop" stops playback at
+        // `at` and the UI then does what Stop does (Transport::markerStops); "!metronome" switches the metronome at `at`
+        // (`to`: 0 off, 1 on, 2 the other way) and playback goes on
+        stop = 4,
+        metronome = 5,
     };
 
     std::int64_t at = 0;
@@ -55,7 +61,8 @@ struct MarkerPlan
     }
 };
 
-MarkerPlan makeMarkerPlan (const Song& song);
+// (`commands`: with the LYNX command markers, issue #304; the export's spans leave them out)
+MarkerPlan makeMarkerPlan (const Song& song, bool commands = true);
 
 // The transport's position is a double that moves by n · ticksPerSample per block, so a point it must stop at (the loop
 // region's end, a marker jump, a quantized jump) is reached up to a rounding error early or late. Both the "how many
@@ -83,6 +90,15 @@ struct MarkerStep
     bool userJump = false;              // the user's quantized jump is due
 };
 MarkerStep markerStep (const MarkerPlan& plan, double position, int n, double ticksPerSample, double pendingAt) noexcept;
+
+// LYNX extra (issue #304, round 190sv): what a marker named "!command" does (markers::parseCommand)
+struct MarkerCommand
+{
+    enum class Kind { none, stop, pause, jump, metronome };
+    Kind kind = Kind::none;
+    std::int64_t to = 0; // jump: the target tick
+    int value = 2;       // metronome: 0 off, 1 on, 2 the other way
+};
 
 namespace markers
 {
@@ -128,6 +144,28 @@ void placeSongLoop (Song& song, std::int64_t tick);
 void addSignatureChange (Song& song, std::int64_t from, std::int64_t to, int numerator, int denominator);
 // the time signature in force at `tick` (the last signature marker at or before it, else the song's beats per bar / 4)
 std::pair<int, int> signatureAt (const Song& song, std::int64_t tick);
+
+// ---- LYNX extra (issue #304, round 190sv): REAPER-style command markers and =START / =END -----------------------------
+// REAPER runs the actions in a marker's name that starts with '!' when playback passes it ("!1016" stops), and renders
+// "the entire project" from a marker named =START to one named =END. LYNX keeps FL's marker actions as they are and adds
+// both on top, for marker names only (nothing new is saved; FL never names a marker so):
+//   !stop      (or REAPER's !1016)   playback stops there, and goes back as Stop does
+//   !pause     (or !1008)            playback stops there; Play goes on from it (as FL's Marker pause)
+//   !goto <n>  (or !jump <n>)        playback jumps to bar n, or to the marker named n when no bar number
+//   !metronome [on|off]  (or !40364) switches the metronome at that point
+// One command per marker, the first word after '!' (case does not matter). Song mode only, as FL's actions; the export
+// ignores them (the export plays straight through, as it does FL's). Settings › LYNX extras switches each on or off.
+bool& commandMarkersOn() noexcept; // the extra "markers.commands" (on by default)
+bool& rangeMarkersOn() noexcept;   // the extra "markers.range" (=START / =END; on by default)
+// the command a marker's name holds (none: no '!' first, an unknown word, a bar or marker that is not there, the extra off)
+MarkerCommand parseCommand (const Song& song, const std::string& name);
+// a marker named =START / =END (case does not matter; the first of each), or -1: the song range the export renders is cut
+// to them (the extra off: -1 both)
+std::int64_t rangeMarkerStart (const Song& song);
+std::int64_t rangeMarkerEnd (const Song& song);
+// the command's short text for the marker's hint (an English key for tr(): "Stop", "Go to bar {0}"... with `arg` for {0}),
+// "" for none
+std::string commandText (const Song& song, const std::string& name, std::string& arg);
 
 // FL's name of an action ("Marker loop"...; English, for tr()), empty for none / unknown
 const char* actionName (int action) noexcept;

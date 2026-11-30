@@ -86,6 +86,9 @@ struct Transport
     std::atomic<int> markerCount { 0 };
     std::atomic<std::int64_t> markerWrapTo { 0 }, markerStart { -1 }, markerSongEnd { 0 };
     std::atomic<std::uint32_t> markerVersion { 0 };
+    // LYNX command markers (issue #304, round 190sv): counts of the "!stop" markers reached (the UI then does what Stop
+    // does: back to where Play started) and of the "!metronome" switches made (the UI's button follows)
+    std::atomic<int> markerStops { 0 }, markerMetronome { 0 };
 
     void publishMarkers (const MarkerPlan& plan) noexcept
     {

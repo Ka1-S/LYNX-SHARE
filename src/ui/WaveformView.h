@@ -182,6 +182,7 @@ public:
     void mouseUp (const juce::MouseEvent& e) override;
     void mouseMove (const juce::MouseEvent& e) override;
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override;
+    void mouseMagnify (const juce::MouseEvent& e, float scale) override; // (issue #290, round 190sv: a touchpad pinch)
 
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override { repaint(); }

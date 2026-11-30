@@ -7,6 +7,7 @@
 #include <cstring>
 #include <dlfcn.h>
 #include <functional>
+#include <mutex>
 #include <thread>
 #include <type_traits>
 #include <vector>
@@ -46,6 +47,25 @@ struct Xlib
                && get (flush, "XFlush") && get (pending, "XPending") && get (nextEvent, "XNextEvent") && get (defaultRootWindow, "XDefaultRootWindow");
     }
 };
+
+// (round 190sv) a reply that names the window the drag was sent to, or another one (which GTK and Qt ignore)
+void noteReply (Result& r, const XEvent& e, unsigned long targetWindow, bool finished)
+{
+    if ((unsigned long) e.xclient.data.l[0] != targetWindow)
+    {
+        ++r.repliesFromOthers;
+        return;
+    }
+    if (finished)
+    {
+        ++r.finishedFromTarget;
+        r.finishedFlags = e.xclient.data.l[1];
+        r.finishedAction = e.xclient.data.l[2];
+        return;
+    }
+    ++r.statusesFromTarget;
+    r.acceptedFromTarget += (e.xclient.data.l[1] & 1) != 0 ? 1 : 0;
+}
 } // namespace
 
 Result runSource (unsigned long targetWindow, int x, int y, const std::string& uri, bool qtStyle, int positions, bool drop, std::atomic<bool>* dropping)
@@ -114,9 +134,13 @@ Result runSource (unsigned long targetWindow, int x, int y, const std::string& u
                 {
                     ++r.statuses;
                     r.accepted += (e.xclient.data.l[1] & 1) != 0 ? 1 : 0;
+                    noteReply (r, e, targetWindow, false);
                 }
                 else if (e.type == ClientMessage && e.xclient.message_type == atom ("XdndFinished"))
+                {
                     ++r.finished;
+                    noteReply (r, e, targetWindow, true);
+                }
                 else if (e.type == SelectionRequest)
                 {
                     const auto& q = e.xselectionrequest;
@@ -263,6 +287,7 @@ PathResult runPath (unsigned long targetWindow, const std::vector<Step>& path, c
         {
             ++r.statuses;
             r.accepted += (e.xclient.data.l[1] & 1) != 0 ? 1 : 0;
+            noteReply (r, e, targetWindow, false);
             // (Smithay: only a status naming the window the offer went to clears the pending position)
             if (bridge && (unsigned long) e.xclient.data.l[0] == targetWindow)
             {
@@ -275,7 +300,10 @@ PathResult runPath (unsigned long targetWindow, const std::vector<Step>& path, c
             }
         }
         else if (e.type == ClientMessage && e.xclient.message_type == atom ("XdndFinished"))
+        {
             ++r.finished;
+            noteReply (r, e, targetWindow, true);
+        }
         else if (e.type == SelectionRequest)
         {
             const auto& q = e.xselectionrequest;
@@ -375,6 +403,247 @@ PathResult runPath (unsigned long targetWindow, const std::vector<Step>& path, c
     x11.destroyWindow (d, src);
     x11.closeDisplay (d);
     return r;
+}
+
+// ---- round 190sv (issue #334): a plugin editor's drop target ------------------------------------------------------
+struct DropTarget::Impl
+{
+    struct Fns
+    {
+        decltype (&::XOpenDisplay) openDisplay = nullptr;
+        decltype (&::XCloseDisplay) closeDisplay = nullptr;
+        decltype (&::XInternAtom) internAtom = nullptr;
+        decltype (&::XCreateSimpleWindow) createSimpleWindow = nullptr;
+        decltype (&::XDestroyWindow) destroyWindow = nullptr;
+        decltype (&::XSelectInput) selectInput = nullptr;
+        decltype (&::XChangeProperty) changeProperty = nullptr;
+        decltype (&::XGetWindowProperty) getWindowProperty = nullptr;
+        decltype (&::XConvertSelection) convertSelection = nullptr;
+        decltype (&::XMapWindow) mapWindow = nullptr;
+        decltype (&::XSendEvent) sendEvent = nullptr;
+        decltype (&::XFlush) flush = nullptr;
+        decltype (&::XSync) sync = nullptr;
+        decltype (&::XFree) free = nullptr;
+        decltype (&::XPending) pending = nullptr;
+        decltype (&::XNextEvent) nextEvent = nullptr;
+        bool load()
+        {
+            auto* lib = dlopen ("libX11.so.6", RTLD_NOW | RTLD_GLOBAL);
+            if (lib == nullptr)
+                return false;
+            bool ok = true;
+            const auto get = [lib, &ok] (auto& fn, const char* name) {
+                fn = reinterpret_cast<std::remove_reference_t<decltype (fn)>> (dlsym (lib, name));
+                ok = ok && fn != nullptr;
+            };
+            get (openDisplay, "XOpenDisplay");
+            get (closeDisplay, "XCloseDisplay");
+            get (internAtom, "XInternAtom");
+            get (createSimpleWindow, "XCreateSimpleWindow");
+            get (destroyWindow, "XDestroyWindow");
+            get (selectInput, "XSelectInput");
+            get (changeProperty, "XChangeProperty");
+            get (getWindowProperty, "XGetWindowProperty");
+            get (convertSelection, "XConvertSelection");
+            get (mapWindow, "XMapWindow");
+            get (sendEvent, "XSendEvent");
+            get (flush, "XFlush");
+            get (sync, "XSync");
+            get (free, "XFree");
+            get (pending, "XPending");
+            get (nextEvent, "XNextEvent");
+            return ok;
+        }
+    } x;
+    Display* d = nullptr;
+    Window w = 0, source = 0;
+    TargetStyle style = TargetStyle::gtk;
+    std::thread thread;
+    std::atomic<bool> running { false };
+    mutable std::mutex lock;
+    TargetLog log;
+    bool finishAfterData = false;
+
+    Atom atom (const char* n) { return x.internAtom (d, n, False); }
+    void sendToSource (Atom type, long l1, long l4, long l2 = 0)
+    {
+        XEvent e;
+        std::memset (&e, 0, sizeof (e));
+        e.xclient.type = ClientMessage;
+        e.xclient.display = d;
+        e.xclient.window = source;
+        e.xclient.message_type = type;
+        e.xclient.format = 32;
+        e.xclient.data.l[0] = (long) w;
+        e.xclient.data.l[1] = l1;
+        e.xclient.data.l[2] = l2;
+        e.xclient.data.l[4] = l4;
+        x.sendEvent (d, source, False, NoEventMask, &e);
+        x.flush (d);
+    }
+    void request (Time t)
+    {
+        x.convertSelection (d, atom ("XdndSelection"), atom ("text/uri-list"), atom ("LYNX_TEST_DROP"), w, t);
+        x.flush (d);
+        ++log.requests;
+    }
+    void finish()
+    {
+        finishAfterData = false;
+        if (style == TargetStyle::gtk)
+            sendToSource (atom ("XdndFinished"), 1, 0, (long) atom ("XdndActionCopy"));
+        else
+            sendToSource (atom ("XdndFinished"), 0, 0);
+        ++log.finishedSent;
+    }
+    void handle (XEvent& e)
+    {
+        std::lock_guard<std::mutex> g (lock);
+        if (e.type == ClientMessage)
+        {
+            const auto type = e.xclient.message_type;
+            const auto* l = e.xclient.data.l;
+            if (type == atom ("XdndEnter"))
+            {
+                ++log.enters;
+                source = (Window) l[0];
+                log.sourceSeen = (unsigned long) l[0];
+                log.version = (int) (((unsigned long) l[1] >> 24) & 0xff);
+                log.typeListRead = false;
+                Atom actual = None;
+                int format = 0;
+                unsigned long n = 0, left = 0;
+                unsigned char* data = nullptr;
+                if ((l[1] & 1) != 0
+                    && x.getWindowProperty (d, source, atom ("XdndTypeList"), 0, 1024, False, XA_ATOM, &actual, &format, &n, &left, &data) == Success
+                    && data != nullptr)
+                {
+                    for (unsigned long i = 0; i < n; ++i)
+                        log.typeListRead = log.typeListRead || reinterpret_cast<const unsigned long*> (data)[i] == (unsigned long) atom ("text/uri-list");
+                }
+                if (data != nullptr)
+                    x.free (data);
+            }
+            else if (type == atom ("XdndPosition"))
+            {
+                ++log.positions;
+                source = (Window) l[0];
+                sendToSource (atom ("XdndStatus"), 1 | 2, (long) atom ("XdndActionCopy"));
+                ++log.statusesSent;
+                if (style == TargetStyle::juce && log.files.empty())
+                    request ((Time) l[2]); // (JUCE 8.0.4: the pointer's coordinates as the time)
+            }
+            else if (type == atom ("XdndLeave"))
+                ++log.leaves;
+            else if (type == atom ("XdndDrop"))
+            {
+                ++log.drops;
+                source = (Window) l[0];
+                if (! log.files.empty())
+                    finish();
+                else
+                {
+                    finishAfterData = true;
+                    request ((Time) l[2]);
+                }
+            }
+        }
+        else if (e.type == SelectionNotify && e.xselection.requestor == w)
+        {
+            if (e.xselection.property == None)
+                return; // (JUCE 8.0.4 waits on; GTK would give up later)
+            Atom actual = None;
+            int format = 0;
+            unsigned long n = 0, left = 0;
+            unsigned char* data = nullptr;
+            if (x.getWindowProperty (d, w, e.xselection.property, 0, 65536, False, AnyPropertyType, &actual, &format, &n, &left, &data) == Success
+                && data != nullptr)
+            {
+                log.files.assign (reinterpret_cast<const char*> (data), n);
+                ++log.answers;
+            }
+            if (data != nullptr)
+                x.free (data);
+            if (finishAfterData && ! log.files.empty())
+                finish();
+        }
+    }
+};
+
+DropTarget::DropTarget() = default;
+DropTarget::~DropTarget() { stop(); }
+
+bool DropTarget::start (unsigned long parent, int x, int y, int w, int h, TargetStyle style)
+{
+    stop();
+    impl = new Impl();
+    auto& m = *impl;
+    m.style = style;
+    if (! m.x.load() || (m.d = m.x.openDisplay (nullptr)) == nullptr)
+    {
+        m.log.error = "no X display";
+        return false;
+    }
+    if (parent == 0) // (a top-level window of its own, as another application's)
+        parent = (unsigned long) RootWindow (m.d, DefaultScreen (m.d));
+    m.w = m.x.createSimpleWindow (m.d, (Window) parent, x, y, (unsigned) w, (unsigned) h, 0, 0, style == TargetStyle::juce ? 0x3060a0 : 0x60a030);
+    const unsigned long version = style == TargetStyle::juce ? 3 : 5;
+    m.x.changeProperty (m.d, m.w, m.atom ("XdndAware"), XA_ATOM, 32, PropModeReplace, reinterpret_cast<const unsigned char*> (&version), 1);
+    const unsigned long xembedInfo[2] = { 0, 1 }; // (as a plugin's window has it: XEmbed version 0, mapped)
+    m.x.changeProperty (m.d, m.w, m.atom ("_XEMBED_INFO"), m.atom ("_XEMBED_INFO"), 32, PropModeReplace, reinterpret_cast<const unsigned char*> (xembedInfo), 2);
+    m.x.selectInput (m.d, m.w, ExposureMask | StructureNotifyMask);
+    m.x.mapWindow (m.d, m.w);
+    m.x.sync (m.d, False);
+    m.running = true;
+    m.thread = std::thread ([&m] {
+        while (m.running.load())
+        {
+            while (m.x.pending (m.d))
+            {
+                XEvent e;
+                m.x.nextEvent (m.d, &e);
+                m.handle (e);
+            }
+            std::this_thread::sleep_for (std::chrono::milliseconds (2));
+        }
+    });
+    return true;
+}
+
+void DropTarget::stop()
+{
+    if (impl == nullptr)
+        return;
+    impl->running = false;
+    if (impl->thread.joinable())
+        impl->thread.join();
+    if (impl->d != nullptr)
+    {
+        if (impl->w != 0)
+            impl->x.destroyWindow (impl->d, impl->w);
+        impl->x.closeDisplay (impl->d);
+    }
+    delete impl;
+    impl = nullptr;
+}
+
+unsigned long DropTarget::window() const { return impl != nullptr ? (unsigned long) impl->w : 0ul; }
+
+TargetLog DropTarget::log() const
+{
+    if (impl == nullptr)
+        return {};
+    std::lock_guard<std::mutex> g (impl->lock);
+    return impl->log;
+}
+
+void DropTarget::reset()
+{
+    if (impl == nullptr)
+        return;
+    std::lock_guard<std::mutex> g (impl->lock);
+    impl->log = {};
+    impl->finishAfterData = false;
 }
 
 bool sendClientMessageFromOutside (unsigned long window)

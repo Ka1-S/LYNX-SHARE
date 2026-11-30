@@ -1,4 +1,5 @@
 #include "ui/AudioEditor.h"
+#include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "engine/SafeWrite.h"
 
 #include "core/TransientNav.h" // round 190on (P8)
@@ -2170,6 +2171,13 @@ public:
             clampView();
             repaint();
         }
+    }
+
+    // issue #290 (round 190sv): a touchpad pinch zooms around the pointer (fingers apart: closer)
+    void mouseMagnify (const juce::MouseEvent& e, float scale) override
+    {
+        if (! doc.audio.empty())
+            zoomAround ((float) e.x, 1.0 / gesture::pinchZoomFactor (scale));
     }
 
     // --- keys -----------------------------------------------------------------------------------------------

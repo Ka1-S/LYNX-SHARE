@@ -80,6 +80,7 @@ public:
     void mouseExit (const juce::MouseEvent& e) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override;
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
+    void mouseMagnify (const juce::MouseEvent& e, float scale) override; // (issue #290, round 190sv: the Playlist's pinch zoom)
     bool isInterestedInFileDrag (const juce::StringArray& files) override;
     void filesDropped (const juce::StringArray& files, int x, int y) override;
     ui::Hint hintAt (juce::Point<int> position) override;

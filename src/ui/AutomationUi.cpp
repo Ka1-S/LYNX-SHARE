@@ -577,6 +577,15 @@ public:
         repaint();
     }
 
+    // issue #290 (round 190sv): a touchpad pinch zooms as Ctrl+wheel does, around the pointer
+    void mouseMagnify (const juce::MouseEvent& e, float scale) override
+    {
+        const auto zoomed = juce::jlimit (4.0 / (4 * ppq), 600.0 / (4 * ppq), pixelsPerTick * gesture::pinchZoomFactor (scale));
+        scroll = gesture::zoomAnchored (scroll, pixelsPerTick, zoomed, (double) juce::jmax (0, e.x - plotArea().getX()));
+        pixelsPerTick = zoomed;
+        repaint();
+    }
+
 private:
     juce::ModifierKeys downMods;
 

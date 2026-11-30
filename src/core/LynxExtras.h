@@ -305,6 +305,14 @@ inline constexpr Item items[] = {
     { "general.emptyDoubleClick", TR_NOOP ("Windows"), TR_NOOP ("Double-click the empty workspace to show the Playlist (LYNX)"),
       TR_NOOP ("A double click on the empty space behind the windows brings the Playlist back, and the card there says so. FL Studio does nothing there. Its only switch is here."),
       "ui-options.txt:emptyDoubleClick" },
+    // issue #304 (round 190sv; REAPER's action markers and =START / =END; FL 2026's marker actions are unchanged): on by
+    // default, only markers named so do anything
+    { "markers.commands", TR_NOOP ("Playlist"), TR_NOOP ("Command markers: a marker named !stop, !pause, !goto 9 or !metronome runs it (LYNX)"),
+      TR_NOOP ("When Song playback reaches a marker whose name starts with \"!\", it runs that command: !stop stops (and goes back as Stop does), !pause pauses there, !goto 9 jumps to bar 9 (or !goto Chorus to the marker named Chorus), !metronome on / off / alone switches the click. REAPER's numbers !1016, !1008 and !40364 work too. The export plays straight through, as with FL's marker actions. Its only switch is here."),
+      "ui-options.txt:commandMarkers" },
+    { "markers.range", TR_NOOP ("Playlist"), TR_NOOP ("Markers named =START and =END set the song's export range (LYNX)"),
+      TR_NOOP ("An export of the whole song starts at a marker named =START and ends at one named =END (either alone works), as in REAPER, so the range needs no selection and does not follow the song's length. Its only switch is here."),
+      "ui-options.txt:rangeMarkers" },
     // issue #273 (round 190sr; FL 2026 checked live: its Select tool only selects, in the Playlist and the Piano roll)
     { "editing.selectToolResizes", TR_NOOP ("Editing"), TR_NOOP ("The Select tool resizes clips and notes from their edges (LYNX)"),
       TR_NOOP ("With the Select tool, dragging the edge of a clip in the Playlist or of a note in the Piano roll resizes it, as the Pencil does; a press anywhere else still selects. Off, as in FL Studio: the Select tool only selects. Its only switch is here."),

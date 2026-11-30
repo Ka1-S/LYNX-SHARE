@@ -1,4 +1,5 @@
 #include "ui/WaveformView.h"
+#include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "engine/SafeWrite.h"
 
 #include "core/SamplerPage.h"
@@ -778,6 +779,21 @@ void WaveformDisplay::mouseWheelMove (const juce::MouseEvent& e, const juce::Mou
     const auto anchor = viewStart + at * (viewEnd - viewStart);
     const auto factor = std::pow (0.8, (double) w.deltaY * 4.0); // (wheel up = closer)
     const auto width = juce::jlimit (1.0 / 512.0, 1.0, (viewEnd - viewStart) * factor);
+    setView (anchor - at * width, anchor - at * width + width);
+}
+
+// issue #290 (round 190sv): a touchpad pinch zooms as the wheel does (fingers apart: closer)
+void WaveformDisplay::mouseMagnify (const juce::MouseEvent& e, float scale)
+{
+    if (! zoomEnabled)
+    {
+        juce::Component::mouseMagnify (e, scale);
+        return;
+    }
+    const auto inner = getLocalBounds().toFloat().reduced (1.0f);
+    const auto at = juce::jlimit (0.0, 1.0, (double) ((e.position.x - inner.getX()) / juce::jmax (1.0f, inner.getWidth())));
+    const auto anchor = viewStart + at * (viewEnd - viewStart);
+    const auto width = juce::jlimit (1.0 / 512.0, 1.0, (viewEnd - viewStart) / gesture::pinchZoomFactor (scale));
     setView (anchor - at * width, anchor - at * width + width);
 }
 
