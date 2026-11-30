@@ -79,9 +79,10 @@ enum class Icon
     search,            // round 190on (P2): the command palette, a magnifier (no plus: Icon::zoom is the zoom tool's)
     overflow,          // round 190qg: the toolbar's overflow button, "»" (two chevrons pointing right; FL's is a ▸)
     pin,               // round 190ss (#352): a push pin (pinned palette actions)
-    clock              // round 190ss (#306): a clock face (the working time)
+    clock,             // round 190ss (#306): a clock face (the working time)
+    locate             // round 190tc: an arrow into a ring (an automation clip's target links: "Locate target link parameter")
 };
-constexpr int iconCount = (int) Icon::clock + 1; // (round 190ss: + pin, clock)
+constexpr int iconCount = (int) Icon::locate + 1; // (round 190ss: + pin, clock; round 190tc: + locate)
 
 namespace icons
 {

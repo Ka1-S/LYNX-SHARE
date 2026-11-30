@@ -375,6 +375,9 @@ struct PlaylistItem
     float pitch = 0.0f;
     bool reversed = false;
     double stretch = 1.0; // FL 2026's per-clip stretch (+0x40 double; round 167l)
+    // pattern clips, records of 60 B and more: FL's track menu "Show ghost notes" switched off (+0x24 u32 = 1 where an audio
+    // clip keeps its fade-in; round 190tc, fl/g-on.flp vs g-off.flp: every pattern clip of the track)
+    bool ghostsHidden = false;
 };
 
 struct PlaylistTrackInfo
@@ -443,6 +446,7 @@ struct MixerInsert
         std::vector<std::uint8_t> state; // the plugin's 0xD5 (e.g. Fruity Wrapper blob)
         // the plugin's 0xD4 u16 at +16 (wrapper flags, REA round 139): 0x20 = "Smart disable" (−1 = not in the file)
         int wrapperFlags = -1;
+        std::string name; // FL's own name for the slot (0xCB, written when renamed: "1 Fruity Parametric EQ 2"); "" = none
     };
     std::vector<Slot> slots;
 };

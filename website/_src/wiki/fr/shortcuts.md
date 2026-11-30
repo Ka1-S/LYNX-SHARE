@@ -1,5 +1,5 @@
 ---
-source: a2ec4e231c
+source: 562e27ae87
 ---
 ![La fenêtre Gérer les raccourcis : une liste d'actions avec recherche et les touches de chacune](/assets/img/wiki/shortcuts.webp)
 
@@ -146,7 +146,7 @@ Ces touches ne fonctionnent que dans la disposition par lancement de clips.
 | `Ctrl+U` | Hache sur la grille |
 | `Ctrl+G` | Joint les notes qui se touchent |
 | `Ctrl+L` | Legato |
-| `Shift+D` | Réduit les notes à la grille |
+| `Shift+D` | Supprimer les durées : les notes perdent leur durée (notes pas à pas de FL, dessinées en pilules) |
 | `Ctrl+P` | Active ou désactive le porta pour la sélection |
 | `Alt+M` / `Shift+Alt+M` | Coupe, rétablit le son de la sélection |
 | `Alt+V` | Active ou désactive les notes fantômes |

@@ -1705,9 +1705,16 @@ juce::Rectangle<int> PlaylistComponent::trackZoomHandle() const
     return { getWidth() - scrollBarSize, toolbarHeight, scrollBarSize, headerHeight - toolbarHeight };
 }
 
+// The vertical zoom's top: 4× (LYNX's), or FL's tallest row at its largest zoom level (132: 280 px, round 190tc) when that is
+// more for this base row (FL's Shift+5 reaches it)
+double PlaylistComponent::maxTrackZoom() const
+{
+    return juce::jmax (4.0, (double) polish::flRowHeightForZoom (flMaxRowZoom) / (double) juce::jmax (1, baseRowHeight()));
+}
+
 void PlaylistComponent::setTrackZoom (double zoom, int anchorY)
 {
-    zoom = juce::jlimit (0.5, 4.0, zoom);
+    zoom = juce::jlimit (0.5, maxTrackZoom(), zoom);
     if (std::abs (zoom - trackZoom) < 1.0e-4)
         return;
 
@@ -12007,6 +12014,20 @@ juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
         });
         menu.addItem (tr ("Mute all clips"), hasClips, false, [muteAll] { muteAll (true); });
         menu.addItem (tr ("Unmute all clips"), hasClips, false, [muteAll] { muteAll (false); });
+        // FL 2026's next item, in a section of its own, ticked by default (live check round 190tc, raw/m0; FL 21's "Enable
+        // ghost notes for multiple selected playlist tracks at once"): the track's pattern clips as the Piano roll's ghosts.
+        // FL keeps the switch on each pattern clip of the track (fl/g-off.flp): ticked while none of them has it off
+        menu.addSeparator();
+        const auto ghosts = std::none_of (song.playlist.begin(), song.playlist.end(), [track] (const Clip& c) {
+            return c.track == track && c.kind == ClipKind::pattern && c.ghostsHidden;
+        });
+        menu.addItem (theme::mnemonic (tr ("Show ghost notes"), 'h'), true, ghosts, [this, ghosts, tracks = tracksForMenu (track)] {
+            engine.editSong ([ghosts, tracks] (Song& s) {
+                for (auto& c : s.playlist)
+                    if (c.kind == ClipKind::pattern && std::find (tracks.begin(), tracks.end(), c.track) != tracks.end())
+                        c.ghostsHidden = ghosts;
+            });
+        });
     }
     // round 190ch (LYNX's own): one click cleans a recorded voice, a chain of LYNX's effects on the track's insert
     if (const auto insert = simpleHeaders ? simpletracks::insertOf (engine.getSong(), track) : -1; insert > 0)
@@ -14608,6 +14629,7 @@ void PlaylistComponent::zoomToSelection()
     // zoomed to) goes back to it
     settleViewGlide();
     const auto before = currentView();
+    const auto zoomBefore = trackZoom; // (round 190tc: the tracks' zoom, which the LYNX extra's second press gives back too)
     auto target = before;
     auto range = [this, &target] (double from, double to) {
         if (to - from >= 1.0)
@@ -14635,11 +14657,80 @@ void PlaylistComponent::zoomToSelection()
         range ((double) from, (double) to);
         if (top < (1 << 20))
             target.scrollY = juce::jmax (0, trackToY (top) - tracksTop() + scrollY);
+        // FL 2026 zooms the tracks too (round 190tc): the selected clips' tracks fill the view's height, centred
+        if (const auto centredY = zoomTracksToSelection(); centredY.has_value())
+            target.scrollY = *centredY;
     }
 
     // (round 190ro, D-2: pressed again, FL's view stays; LYNX's extra goes back)
     const auto lynxKeys = zoomanchor::lynxKeysNow (layoutstyle::current() == layoutstyle::Style::pattern);
-    showView (lynxKeys ? viewStack.toggle (before, clampedView (target)) : viewStack.push (before, clampedView (target)));
+    const auto zoomedTo = clampedView (target);
+    const auto shown = lynxKeys ? viewStack.toggle (before, zoomedTo) : viewStack.push (before, zoomedTo);
+    if (lynxKeys && ! viewstack::same (shown, zoomedTo) && trackZoomBeforeSelection > 0.0) // (back: the tracks' zoom too)
+    {
+        trackZoom = trackZoomBeforeSelection;
+        trackZoomBeforeSelection = -1.0;
+        refreshTrackLayout();
+        updateScrollBars();
+        repaint();
+    }
+    else if (std::abs (trackZoom - zoomBefore) > 1.0e-9)
+        trackZoomBeforeSelection = zoomBefore;
+    showView (shown);
+}
+
+// FL 2026's Shift+5 on selected clips also zooms the tracks (QUEUE-0.1.33 item 19; live check round 190tc, raw/z1, z3, z5
+// on Thief: one clip -> "Zoom level 132", 280 px rows; clips over 14 tracks -> level 22, 60 px; clips on 3 tracks spanning
+// 5 -> level 77, 170 px). FL's rows are 16 + 2·level px (core/EditorPolish.h flRowHeightForZoom) and its zoom is the whole
+// Playlist's: it takes the largest level at which the tracks from the first selected clip's to the last one's (the empty
+// ones between count) fit the view's height less 26 px, at most level 132, and centres them. LYNX applies it to its vertical
+// zoom (every track scales, as with Alt+wheel), measured on the default row, and posts FL's hint "Zoom level N". Returns the
+// scroll that centres the span (nothing selected: no change).
+std::optional<double> PlaylistComponent::zoomTracksToSelection()
+{
+    const auto& song = engine.getSong();
+    int firstY = std::numeric_limits<int>::max(), lastBottom = std::numeric_limits<int>::min();
+    std::vector<int> tracks;
+    for (auto i : selection)
+        if (i >= 0 && i < (int) song.playlist.size())
+            tracks.push_back (song.playlist[(std::size_t) i].track);
+    if (tracks.empty())
+        return std::nullopt;
+    std::sort (tracks.begin(), tracks.end());
+    tracks.erase (std::unique (tracks.begin(), tracks.end()), tracks.end());
+    // the span in drawn rows (automation lanes and folded groups follow the projection), measured at the current zoom
+    auto span = [&] {
+        firstY = std::numeric_limits<int>::max(), lastBottom = std::numeric_limits<int>::min();
+        for (const auto t : tracks)
+            if (t >= 0 && t < numTracks() && heightOf (t) > 0)
+            {
+                firstY = juce::jmin (firstY, trackToY (t));
+                lastBottom = juce::jmax (lastBottom, trackToY (t) + heightOf (t));
+            }
+        return lastBottom > firstY ? lastBottom - firstY : 0;
+    };
+    const auto spanNow = span();
+    const auto base = juce::jmax (1, baseRowHeight());
+    if (spanNow <= 0)
+        return std::nullopt;
+    const auto avail = gridArea().getHeight() - flShift5Margin;
+    // the default row's height at the zoom that fits, on FL's level grid (2 px), at most FL's level 132
+    auto level = juce::jmin (flMaxRowZoom, polish::flZoomForRowHeight ((int) std::floor ((double) base * trackZoom * (double) avail / (double) spanNow)));
+    for (int tries = 0; tries < 4; ++tries)
+    {
+        const auto zoom = juce::jlimit (0.5, maxTrackZoom(), (double) polish::flRowHeightForZoom (level) / (double) base);
+        trackZoom = zoom;
+        refreshTrackLayout();
+        if (span() <= avail || level <= 0) // (rounding of rows of their own height: a level less until it fits)
+            break;
+        --level;
+    }
+    updateScrollBars();
+    repaint();
+    ui::postHint ({ tr ("Zoom level") + " " + juce::String (level), {}, false, false });
+    span();
+    const auto contentTop = firstY - tracksTop() + scrollY;
+    return (double) juce::jmax (0, contentTop - juce::jmax (0, (gridArea().getHeight() - (lastBottom - firstY)) / 2));
 }
 
 // The view as the scroll bars would leave it (the song's range, the tracks' height): the stack compares views exactly

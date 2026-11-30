@@ -1,5 +1,5 @@
 ---
-source: a2ec4e231c
+source: 562e27ae87
 ---
 ![Jendela Kelola pintasan: daftar aksi yang bisa dicari beserta tombol masing-masing](/assets/img/wiki/shortcuts.webp)
 
@@ -146,7 +146,7 @@ Tombol-tombol ini hanya berfungsi di alur kerja Peluncuran klip.
 | `Ctrl+U` | Cacah ke grid |
 | `Ctrl+G` | Gabungkan not yang bersentuhan |
 | `Ctrl+L` | Legato |
-| `Shift+D` | Pendekkan not ke grid |
+| `Shift+D` | Buang panjang: not kehilangan panjangnya (not langkah FL, digambar sebagai pil) |
 | `Ctrl+P` | Porta aktif atau mati untuk pilihan |
 | `Alt+M` / `Shift+Alt+M` | Mute, batalkan mute pilihan |
 | `Alt+V` | Ghost note aktif atau mati |

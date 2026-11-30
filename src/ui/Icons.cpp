@@ -625,6 +625,17 @@ Shape make (Icon icon)
             line (st, 14.5f, 10.5f, 16.0f, 13.0f);
             line (st, 12.0f, 13.0f, 12.0f, 20.5f);
             break;
+        case Icon::locate: // round 190tc: an arrow pointing into a ring open on its left (where a target link's control is)
+        {
+            juce::Path ring;
+            ring.addCentredArc (14.0f, 12.0f, 7.0f, 7.0f, 0.0f, 0.75f, 5.53f, true);
+            st.addPath (ring);
+            line (st, 3.0f, 12.0f, 12.5f, 12.0f);
+            juce::Path head;
+            head.addTriangle (10.0f, 8.5f, 10.0f, 15.5f, 14.0f, 12.0f);
+            fi.addPath (head);
+            break;
+        }
         case Icon::clock: // round 190ss: a dial with its two hands
             st.addEllipse (3.5f, 3.5f, 17.0f, 17.0f);
             line (st, 12.0f, 12.0f, 12.0f, 7.0f);

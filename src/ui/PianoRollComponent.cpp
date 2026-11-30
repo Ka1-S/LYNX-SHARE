@@ -1939,9 +1939,9 @@ void PianoRollComponent::paint (juce::Graphics& g)
             {
                 if (hovered)
                     fill = fill.brighter (0.18f);
-                paintNoteBody (g, r, fill, selected ? textPrimary : hovered ? textPrimary.withAlpha (0.75f) : juce::Colour(), stepslide::is (n) ? 3.0f : 2.0f);
+                paintNoteBody (g, r, fill, selected ? textPrimary : hovered ? textPrimary.withAlpha (0.75f) : juce::Colour(), nolength::is (n) ? 3.0f : 2.0f);
             }
-            if (stepslide::is (n)) // FL's pill (issue #272): the body alone
+            if (nolength::is (n)) // FL's pill (issue #272, round 190tc: every note of no length): the body alone
                 continue;
 
             // "All" channels: whose note it is, by the channel's colour on its left edge (issue #12)
@@ -2707,7 +2707,7 @@ int PianoRollComponent::ghostAt (int x, int y) const
         const auto& n = notes[(std::size_t) i];
 
         if (! edits (n) && n.key == key && ghostShown (n.channel)
-            && (stepslide::is (n) ? noteRect (n).contains ((float) x, (float) y) : x >= tickToX ((double) n.start) && x < tickToX ((double) (n.start + n.length))))
+            && (nolength::is (n) ? noteRect (n).contains ((float) x, (float) y) : x >= tickToX ((double) n.start) && x < tickToX ((double) (n.start + n.length))))
             return i;
     }
 
@@ -4490,7 +4490,7 @@ PianoRollComponent::Hover PianoRollComponent::hoverAt (juce::Point<int> p) const
         if (! edits (n) || n.key != h.key)
             continue;
 
-        if (stepslide::is (n)) // (FL's pill: its 7 px, the body alone)
+        if (nolength::is (n)) // (FL's pill: its 7 px, the body alone)
         {
             if (noteRect (n).contains (p.toFloat()))
             {
@@ -5021,6 +5021,18 @@ void PianoRollComponent::runOperation (const std::function<std::vector<int> (Pat
     sortNotes();
 }
 
+// FL's "Discard lengths" (Shift+D, round 190tc, live check raw/d1 / d5): the selected notes — every note of the channel when
+// none is selected — become notes of no length (FL's pills, core/NoLength.h); one undo step, the selection kept
+void PianoRollComponent::discardLengths()
+{
+    runOperation ([] (Pattern& p, const std::vector<int>& t) {
+        for (const auto i : t)
+            if (i >= 0 && i < (int) p.notes.size())
+                nolength::make (p.notes[(std::size_t) i]);
+        return t;
+    });
+}
+
 // Round 190pm (research190oe P19): ratchets and Conditions for the selected notes (all when none is selected), the Fill
 // switch and the lanes; LYNX additions next to Chance
 juce::PopupMenu PianoRollComponent::repeatsMenu()
@@ -5122,7 +5134,8 @@ juce::PopupMenu PianoRollComponent::moreMenu()
     menu.addItem (tr ("Chop to grid") + "\tCtrl+U", [this, grid] { runOperation ([grid] (Pattern& p, const std::vector<int>& t) { return noteedit::chop (p, t, grid); }); });
     menu.addItem (tr ("Join touching notes") + "\tCtrl+G", [this] { runOperation ([] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; }); });
     menu.addItem (tr ("Make legato") + "\tCtrl+L", [this] { runOperation ([] (Pattern& p, const std::vector<int>& t) { noteedit::legato (p, t); return t; }); });
-    menu.addItem (tr ("Shrink to grid") + "\tShift+D", [this, grid] { runOperation ([grid] (Pattern& p, const std::vector<int>& t) { noteedit::shrinkToGrid (p, t, grid); return t; }); });
+    menu.addItem (tr ("Shrink to grid") + keyText ("pianoRoll.shrinkToGrid"), [this, grid] { runOperation ([grid] (Pattern& p, const std::vector<int>& t) { noteedit::shrinkToGrid (p, t, grid); return t; }); });
+    menu.addItem (tr ("Discard lengths") + keyText ("pianoRoll.discardLengths"), [this] { discardLengths(); }); // (FL's, round 190tc)
     menu.addItem (tr ("Quantise starts") + keyText ("pianoRoll.quantizeStarts"), [this] { quantizeOperation (0); });
     menu.addItem (tr ("Quantise starts 50% (halfway to the grid)") + keyText ("pianoRoll.quantizeHalf"), [this] { quantizeOperation (2); });
     menu.addItem (tr ("Quantise starts and lengths") + keyText ("pianoRoll.quickQuantize"), [this] { quantizeOperation (1); });
@@ -6146,6 +6159,12 @@ bool PianoRollComponent::runAction (const std::string& id)
     else if (is ("pianoRoll.quantizeStarts")) quantizeOperation (0);
     else if (is ("pianoRoll.quickQuantize")) quantizeOperation (1);
     else if (is ("pianoRoll.quantizeHalf")) quantizeOperation (2);
+    else if (is ("pianoRoll.discardLengths")) discardLengths(); // FL's Shift+D (round 190tc)
+    else if (is ("pianoRoll.shrinkToGrid"))
+    {
+        const auto grid = gridTicks();
+        runOperation ([grid] (Pattern& p, const std::vector<int>& t) { noteedit::shrinkToGrid (p, t, grid); return t; });
+    }
     else if (is ("pianoRoll.colourSelected")) colourSelection (noteColour);
     else if (is ("pianoRoll.selectByColour"))
     {
@@ -6903,11 +6922,7 @@ bool PianoRollComponent::handleKey (const juce::KeyPress& key)
         return true;
     }
 
-    if (shift && ! cmd && ! alt && letter == 'D')
-    {
-        runOperation ([grid] (Pattern& p, const std::vector<int>& t) { noteedit::shrinkToGrid (p, t, grid); return t; });
-        return true;
-    }
+    // (Shift+D: the key map's pianoRoll.discardLengths, FL's; Shrink to grid is pianoRoll.shrinkToGrid with no key, round 190tc)
 
     if (cmd && shift && (code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey))
     {
@@ -7750,6 +7765,8 @@ juce::PopupMenu PianoRollComponent::editMenu()
     menu.addItem (tr ("Transpose down") + keyText ("pianoRoll.transposeDown"), ! selection.empty(), false, [this] { nudge (0, -1); });
     menu.addItem (tr ("Transpose one octave up") + keyText ("pianoRoll.octaveUp"), ! selection.empty(), false, [this] { nudge (0, 12); });
     menu.addItem (tr ("Transpose one octave down") + keyText ("pianoRoll.octaveDown"), ! selection.empty(), false, [this] { nudge (0, -12); });
+    // FL 2026's next item (live check round 190tc, raw/d7c): the selection, all notes when none is selected
+    menu.addItem (tr ("Discard lengths") + keyText ("pianoRoll.discardLengths"), ! channelNotes().empty(), false, [this] { discardLengths(); });
     menu.addSeparator();
     menu.addItem (tr ("Insert space") + keyText ("pianoRoll.insertSpace"), hasTime, false, [this] { runAction ("pianoRoll.insertSpace"); });
     menu.addItem (tr ("Slice & insert space") + keyText ("pianoRoll.sliceInsertSpace"), hasTime, false, [this] { runAction ("pianoRoll.sliceInsertSpace"); });

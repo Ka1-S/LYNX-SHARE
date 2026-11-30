@@ -1,5 +1,5 @@
 ---
-source: a2ec4e231c
+source: 562e27ae87
 ---
 ![Kısayolları yönet penceresi: her eylemin tuşlarıyla aranabilir bir liste](/assets/img/wiki/shortcuts.webp)
 
@@ -146,7 +146,7 @@ Bu tuşlar yalnızca Klip başlatma iş akışında çalışır.
 | `Ctrl+U` | Grid'e göre doğra |
 | `Ctrl+G` | Bitişik notaları birleştir |
 | `Ctrl+L` | Legato |
-| `Shift+D` | Notaları grid'e kısalt |
+| `Shift+D` | Uzunlukları at: notalar uzunluklarını kaybeder (FL'nin adım notaları, hap şeklinde çizilir) |
 | `Ctrl+P` | Seçim için porta'yı aç veya kapat |
 | `Alt+M` / `Shift+Alt+M` | Seçimi sustur, sesini aç |
 | `Alt+V` | Hayalet notaları aç veya kapat |

@@ -11,6 +11,9 @@
 #include "core/PlaylistOps.h"
 #include "core/LastTweaked.h"
 #include "core/RackAutomation.h" // round 190ow (DE-123)
+#include "engine/SafeWrite.h"
+#include "platform/Paths.h"
+#include "ui/Icons.h"
 
 #include <map>
 
@@ -955,6 +958,441 @@ private:
     ui::FrameTicker frames { *this, [this] (double) { return playheadStep(); } };
 };
 
+// --- Round 190tc (QUEUE-0.1.33 item 22, FL 2026): the automation clip window's "Target links" panel ----------------------
+// FL's TargetLinksPanel (DFM TPluginForm › FuncSheet, 545 x 90, caption "Target links"; live check round 190tc raw/t1z, t2,
+// t5stack, t9, ta1box, ta45, and 190rt's shot 310-fl-target-links-after-link): the caption, then a row of buttons — + "Add
+// target links" (stays down: the controls tweaked meanwhile join the clip's targets; FL's notice "Add target links mode"
+// first), x "Remove target link", the wrench "Edit target link" (the link's Remote control settings), "Locate target link
+// parameter" (the control's window comes forward), "Animate target link parameter" (that and the control moves up and back,
+// greyed while adding), "Convert target to events in the current pattern", "Select automation clips in the playlist" —
+// and the list "<owner> - <control>" of the clip's targets (Automation::links; engine side core/ClipLinks.h). LYNX vectors.
+} // namespace
+
+std::function<void (const AutomationTarget&)>& locateTargetHandler()
+{
+    static std::function<void (const AutomationTarget&)> handler;
+    return handler;
+}
+
+std::function<void (int)>& selectAutomationClipsHandler()
+{
+    static std::function<void (int)> handler;
+    return handler;
+}
+
+std::vector<AutomationTarget> automationTargets (const Automation& a)
+{
+    std::vector<AutomationTarget> out;
+    if (a.isLive())
+        return out;
+    if (a.links.empty())
+    {
+        if (a.target.kind != AutomationTargetKind::none)
+            out.push_back (a.target);
+        return out;
+    }
+    for (const auto& l : a.links)
+        out.push_back (l.target);
+    return out;
+}
+
+namespace
+{
+juce::File targetLinksSettings() { return platform::settingsFile ("target-links.txt"); }
+bool addModeNoticeHidden() { return targetLinksSettings().loadFileAsString().contains ("hideAddModeNotice=1"); }
+
+class TargetLinksPanel final : public juce::Component,
+                               public ui::HintSource,
+                               private juce::ChangeListener,
+                               private juce::Timer
+{
+public:
+    TargetLinksPanel (AudioEngine& e, int index) : engine (e), automation (index)
+    {
+        setComponentID ("targetLinks");
+        engine.addChangeListener (this);
+        refresh();
+    }
+    ~TargetLinksPanel() override { engine.removeChangeListener (this); }
+
+    static constexpr int panelHeight = 90, captionHeight = 20, buttonWidth = 22, buttonsLeft = 76;
+    enum Button { add, remove, edit, locate, animate, convert, select, buttonCount };
+
+    juce::Rectangle<int> buttonBounds (int b) const { return { buttonsLeft + b * buttonWidth, 0, buttonWidth, captionHeight }; }
+    juce::Rectangle<int> listBounds() const { return getLocalBounds().withTrimmedTop (captionHeight + 8).reduced (8, 0).withTrimmedBottom (7); }
+    static constexpr int rowHeight = 18;
+
+    const std::vector<AutomationTarget>& targets() const noexcept { return shown; }
+    int selectedRow() const noexcept { return selected; }
+    void selectRow (int row) { selected = juce::jlimit (-1, (int) shown.size() - 1, row); repaint(); }
+    bool adding() const noexcept { return addMode; }
+    bool animating() const noexcept { return wiggle.running; }
+
+    void paint (juce::Graphics& g) override
+    {
+        using namespace theme;
+        g.setColour (colour::bg1.darker (0.15f));
+        g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 3.0f);
+        g.setColour (colour::bg0.brighter (0.25f));
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 3.0f, 1.0f);
+        g.setColour (colour::textSecondary);
+        g.setFont (font (type::body));
+        g.drawText (tr ("Target links"), 8, 0, buttonsLeft - 10, captionHeight, juce::Justification::centredLeft, true);
+        for (int b = 0; b < buttonCount; ++b)
+        {
+            const auto r = buttonBounds (b).toFloat().reduced (2.0f, 1.0f);
+            const auto enabled = buttonEnabled (b);
+            const auto down = b == add && addMode;
+            if (down) // FL: the + stays down, framed and lit
+            {
+                g.setColour (colour::accent.withAlpha (0.18f));
+                g.fillRoundedRectangle (r, 2.0f);
+                g.setColour (colour::accent);
+                g.drawRoundedRectangle (r, 2.0f, 1.0f);
+            }
+            else if (b == hoverButton && enabled)
+            {
+                g.setColour (colour::textPrimary.withAlpha (0.10f));
+                g.fillRoundedRectangle (r, 2.0f);
+            }
+            const auto c = ! enabled ? colour::textDisabled : down ? colour::accent : colour::textPrimary.withAlpha (b == hoverButton ? 1.0f : 0.85f);
+            icons::draw (g, iconOf (b), r.withSizeKeepingCentre (14.0f, 14.0f), c);
+        }
+        const auto list = listBounds();
+        g.setColour (colour::bg0);
+        g.fillRect (list);
+        g.setColour (colour::bg0.brighter (0.3f));
+        g.drawRect (list, 1);
+        g.setFont (font (type::body));
+        for (int i = 0; i < (int) names.size(); ++i)
+        {
+            const auto row = juce::Rectangle<int> (list.getX() + 1, list.getY() + 1 + i * rowHeight, list.getWidth() - 2, rowHeight);
+            if (row.getBottom() > list.getBottom())
+                break;
+            if (i == selected)
+            {
+                g.setColour (juce::Colour (0xff1e5fa8)); // FL's selected row: a blue bar
+                g.fillRect (row);
+            }
+            g.setColour (i == selected ? juce::Colours::white : colour::textPrimary);
+            g.drawText (names[(std::size_t) i], row.withTrimmedLeft (4), juce::Justification::centredLeft, true);
+        }
+    }
+
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        const auto b = buttonAt (e.getPosition());
+        if (b != hoverButton)
+        {
+            hoverButton = b;
+            repaint (0, 0, getWidth(), captionHeight);
+        }
+    }
+    void mouseExit (const juce::MouseEvent&) override
+    {
+        hoverButton = -1;
+        repaint (0, 0, getWidth(), captionHeight);
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (const auto b = buttonAt (e.getPosition()); b >= 0)
+        {
+            press (b);
+            return;
+        }
+        const auto list = listBounds();
+        if (list.contains (e.getPosition()))
+        {
+            const auto row = (e.y - list.getY() - 1) / rowHeight;
+            if (row >= 0 && row < (int) shown.size())
+            {
+                selected = row;
+                repaint();
+            }
+        }
+    }
+
+    void mouseDoubleClick (const juce::MouseEvent& e) override
+    {
+        if (listBounds().contains (e.getPosition()) && selected >= 0)
+            press (edit); // (a link's settings: FL's wrench)
+    }
+
+    ui::Hint hintAt (juce::Point<int> p) override
+    {
+        if (const auto b = buttonAt (p); b >= 0)
+            return { tr (hintOf (b)) };
+        if (listBounds().contains (p))
+            return { tr ("Automation target links") };
+        return {};
+    }
+
+    // FL's buttons, by number (also the self-test's way in)
+    void press (int b)
+    {
+        if (! buttonEnabled (b))
+            return;
+        const auto target = selected >= 0 && selected < (int) shown.size() ? std::optional<AutomationTarget> (shown[(std::size_t) selected]) : std::nullopt;
+        switch (b)
+        {
+            case add: setAddMode (! addMode); break;
+            case remove:
+                if (target)
+                    engine.editSong ([a = automation, t = *target] (Song& s) { cliplinks::unlink (s, a, t); });
+                break;
+            case edit:
+                if (target)
+                    openRemoteControlSettings (engine, { *target });
+                break;
+            case locate:
+                if (target && locateTargetHandler())
+                    locateTargetHandler() (*target);
+                break;
+            case animate:
+                if (target)
+                {
+                    if (locateTargetHandler())
+                        locateTargetHandler() (*target);
+                    startWiggle (*target);
+                }
+                break;
+            case convert:
+                if (target)
+                    convertToEvents (*target);
+                break;
+            case select:
+                if (selectAutomationClipsHandler())
+                    selectAutomationClipsHandler() (automation);
+                break;
+            default: break;
+        }
+        repaint();
+    }
+
+    void setAddMode (bool on)
+    {
+        if (on == addMode)
+            return;
+        addMode = on;
+        if (on)
+        {
+            ignored = engine.getLastTweaked (0);
+            startTimerHz (15); // (only while adding or animating: no idle cost)
+            if (! addModeNoticeHidden() && ! platform::testMode())
+                showAddModeNotice();
+        }
+        else if (! wiggle.running)
+            stopTimer();
+        repaint();
+    }
+
+    // the control last moved while + is down joins the clip's targets (FL: "Tweak the parameters you want to link to that
+    // automation"); one undo step each
+    void takeTweaked()
+    {
+        const auto last = engine.getLastTweaked (0);
+        if (! last || (ignored && *ignored == *last) || last->kind == AutomationTargetKind::none || last->kind == AutomationTargetKind::tempo)
+            return;
+        ignored = last;
+        engine.editSong ([a = automation, t = *last] (Song& s) { cliplinks::link (s, a, t, false); });
+    }
+
+    // FL's notice the first time (TMsgForm "Add target links mode", its check mark, "Don't show this in the future")
+    void showAddModeNotice()
+    {
+        auto* box = new juce::AlertWindow (tr ("Add target links mode"),
+                                           tr ("Tweak the parameters you want to link to that automation. When you are done, click the + button again."),
+                                           juce::MessageBoxIconType::NoIcon, this);
+        auto* dontShow = new juce::ToggleButton (tr ("Don't show this in the future"));
+        dontShow->setSize (300, 24);
+        box->addCustomComponent (dontShow);
+        box->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey), juce::KeyPress (juce::KeyPress::escapeKey));
+        box->enterModalState (true, juce::ModalCallbackFunction::create ([box, dontShow] (int) {
+            if (dontShow->getToggleState())
+                safewrite::replaceWithText (targetLinksSettings(), "hideAddModeNotice=1\n");
+            delete dontShow;
+        }), true);
+    }
+
+    // FL's Animate: the control moves up and back (live check: within ~0.4 s), from where it is, outside the undo history
+    void startWiggle (const AutomationTarget& t)
+    {
+        const auto v = engine.currentTargetValue (t);
+        if (v < 0.0f)
+            return;
+        wiggle = { true, t, v, juce::Time::getMillisecondCounterHiRes() };
+        startTimerHz (60);
+    }
+
+    // FL's "Convert target to events in the current pattern" (round 190tc live check): the clip's values become the
+    // target's events in the pattern open in the editors (Song::currentPattern), over the pattern's length from the clip's
+    // first Playlist instance; one undo step
+    void convertToEvents (const AutomationTarget& t);
+
+    void timerCallback() override
+    {
+        if (addMode)
+            takeTweaked();
+        if (wiggle.running)
+        {
+            const auto ms = juce::Time::getMillisecondCounterHiRes() - wiggle.started;
+            const auto up = wiggle.from > 0.8f ? -wiggleDepth : wiggleDepth;
+            const auto k = ms < wiggleUpMs ? ms / wiggleUpMs : ms < wiggleMs ? 1.0 - (ms - wiggleUpMs) / (wiggleMs - wiggleUpMs) : 0.0;
+            engine.applyTargetValues ({ { wiggle.target, juce::jlimit (0.0f, 1.0f, wiggle.from + up * (float) k) } });
+            if (ms >= wiggleMs)
+            {
+                wiggle.running = false;
+                if (! addMode)
+                    stopTimer();
+                else
+                    startTimerHz (15);
+            }
+        }
+    }
+
+    void refresh()
+    {
+        const auto& song = engine.getSong();
+        shown.clear();
+        names.clear();
+        if (automation >= 0 && automation < (int) song.automations.size())
+            shown = automationTargets (song.automations[(std::size_t) automation]);
+        for (const auto& t : shown)
+            names.push_back (describeAutomationTarget (engine, t));
+        selected = shown.empty() ? -1 : juce::jlimit (0, (int) shown.size() - 1, selected < 0 ? 0 : selected);
+        repaint();
+    }
+
+private:
+    static constexpr double wiggleMs = 400.0, wiggleUpMs = 120.0;
+    static constexpr float wiggleDepth = 0.2f;
+
+    static Icon iconOf (int b)
+    {
+        switch (b)
+        {
+            case add: return Icon::plus;
+            case remove: return Icon::close;
+            case edit: return Icon::wrench;
+            case locate: return Icon::locate;
+            case animate: return Icon::tweak;
+            case convert: return Icon::graph;
+            default: return Icon::capture;
+        }
+    }
+    static const char* hintOf (int b)
+    {
+        switch (b) // (FL's hints, DFM TPluginForm)
+        {
+            case add: return TR_NOOP ("Add target links");
+            case remove: return TR_NOOP ("Remove target link");
+            case edit: return TR_NOOP ("Edit target link");
+            case locate: return TR_NOOP ("Locate target link parameter");
+            case animate: return TR_NOOP ("Animate target link parameter");
+            case convert: return TR_NOOP ("Convert target to events in the current pattern");
+            default: return TR_NOOP ("Select automation clips in the playlist");
+        }
+    }
+    bool buttonEnabled (int b) const
+    {
+        const auto has = selected >= 0 && selected < (int) shown.size();
+        switch (b)
+        {
+            case add: case select: return true;
+            case animate: return has && ! addMode; // (FL greys it while adding)
+            default: return has;
+        }
+    }
+    int buttonAt (juce::Point<int> p) const
+    {
+        for (int b = 0; b < buttonCount; ++b)
+            if (buttonBounds (b).contains (p))
+                return b;
+        return -1;
+    }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override
+    {
+        const auto& song = engine.getSong();
+        if (automation >= (int) song.automations.size())
+            return;
+        const auto now = automationTargets (song.automations[(std::size_t) automation]);
+        if (now != shown)
+            refresh();
+    }
+
+    AudioEngine& engine;
+    int automation;
+    std::vector<AutomationTarget> shown;
+    std::vector<juce::String> names;
+    int selected = -1, hoverButton = -1;
+    bool addMode = false;
+    std::optional<AutomationTarget> ignored;
+    struct Wiggle
+    {
+        bool running = false;
+        AutomationTarget target;
+        float from = 0.0f;
+        double started = 0.0;
+    } wiggle;
+};
+
+void TargetLinksPanel::convertToEvents (const AutomationTarget& t)
+{
+    const auto& song = engine.getSong();
+    if (automation < 0 || automation >= (int) song.automations.size() || song.currentPattern < 0 || song.currentPattern >= (int) song.patterns.size())
+        return;
+    // FL 2026 (live check round 190tc, fl/c-conv.flp on Thief's CRASH REVERB): the clip's curve from its own start, read at
+    // every tick to its last point, one event wherever the value changes (4,443 events over 109 bars), into the current
+    // pattern; then FL's event editor for that target opens
+    engine.editSong ([a = automation, t] (Song& s) {
+        const auto& clip = s.automations[(std::size_t) a];
+        auto& pattern = s.patterns[(std::size_t) s.currentPattern];
+        std::int64_t end = 0;
+        for (const auto& p : clip.points)
+            end = std::max (end, (std::int64_t) p.tick);
+        PatternEvents lane;
+        lane.target = t;
+        for (std::int64_t tick = 0; tick <= end; ++tick)
+        {
+            const auto v = std::clamp (clip.valueAt ((double) tick), 0.0f, 1.0f);
+            if (lane.events.empty() || std::abs (lane.events.back().value - v) > 0.5f / 12800.0f)
+                lane.events.push_back ({ tick, v });
+        }
+        auto it = std::find_if (pattern.events.begin(), pattern.events.end(), [&t] (const PatternEvents& e) { return e.target == t; });
+        if (it != pattern.events.end())
+            *it = std::move (lane);
+        else
+            pattern.events.push_back (std::move (lane));
+    });
+    openEventEditor (engine, t);
+}
+
+// The automation clip's window: FL's Automation editor, the Target links panel under it (round 190tc)
+class AutomationClipPage final : public juce::Component
+{
+public:
+    AutomationClipPage (AudioEngine& engine, int index) : editor (engine, index), links (engine, index)
+    {
+        setComponentID ("automationClipPage");
+        addAndMakeVisible (editor);
+        addAndMakeVisible (links);
+        setSize (editor.getWidth(), editor.getHeight() + TargetLinksPanel::panelHeight + 8);
+    }
+    void resized() override
+    {
+        auto r = getLocalBounds();
+        links.setBounds (r.removeFromBottom (TargetLinksPanel::panelHeight + 4).withTrimmedBottom (4).reduced (8, 0));
+        editor.setBounds (r);
+    }
+    int getIndex() const { return editor.getIndex(); }
+    TargetLinksPanel& targetLinks() { return links; }
+
+private:
+    AutomationEditor editor;
+    TargetLinksPanel links;
+};
+
 class AutomationWindow final : public juce::DocumentWindow
 {
 public:
@@ -962,7 +1400,7 @@ public:
         : juce::DocumentWindow (title, theme::colour::bg1, DocumentWindow::closeButton)
     {
         setUsingNativeTitleBar (true);
-        setContentOwned (new AutomationEditor (engine, index), true);
+        setContentOwned (new AutomationClipPage (engine, index), true);
         setResizable (true, false);
         setResizeLimits (400, 200, 4000, 2000);
         centreWithSize (getWidth(), getHeight());
@@ -970,7 +1408,8 @@ public:
         dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
     }
 
-    int getIndex() const { return static_cast<AutomationEditor*> (getContentComponent())->getIndex(); }
+    int getIndex() const { return static_cast<AutomationClipPage*> (getContentComponent())->getIndex(); }
+    AutomationClipPage& page() { return *static_cast<AutomationClipPage*> (getContentComponent()); }
 
     void closeButtonPressed() override;
 };
@@ -1314,6 +1753,39 @@ void openAutomationEditor (AudioEngine& engine, int index)
 
     windows().push_back (std::make_unique<AutomationWindow> (
         engine, index, tr ("Automation - {0}", { nameOf (engine.getSong().automations[(std::size_t) index].name) })));
+}
+
+juce::Component* targetLinksPanelOf (int automation)
+{
+    for (auto& w : windows())
+        if (w->getIndex() == automation)
+            return &w->page().targetLinks();
+    return nullptr;
+}
+
+TargetLinksState targetLinksState (int automation)
+{
+    for (auto& w : windows())
+        if (w->getIndex() == automation)
+        {
+            auto& panel = w->page().targetLinks();
+            return { (int) panel.targets().size(), panel.selectedRow(), panel.adding(), panel.animating() };
+        }
+    return {};
+}
+
+bool pressTargetLinksButton (int automation, int button, int row)
+{
+    for (auto& w : windows())
+        if (w->getIndex() == automation)
+        {
+            auto& panel = w->page().targetLinks();
+            if (row >= 0)
+                panel.selectRow (row);
+            panel.press (button);
+            return true;
+        }
+    return false;
 }
 
 void closeAutomationEditors()

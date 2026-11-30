@@ -564,15 +564,17 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
     bool takeDenominator = false; // (round 190fg: the 0x12 that follows the project's 0x11)
     std::string pendingInsertName;
     std::string pendingSlotPlugin;
+    std::string pendingSlotName; // (round 190tc: the slot's 0xCB)
     std::vector<std::uint8_t> pendingSlotState;
     int pendingSlotIndex = -1; // from 0xD4: FL <= 11 files have no 0x62, the next slot/route/insert closes the slot
     int pendingSlotFlags = -1; // from 0xD4: the wrapper flags (u16 at +16)
     auto closeOldSlot = [&] {
         if (pendingSlotIndex >= 0 && ! pendingSlotPlugin.empty() && ! project.mixer.empty())
-            project.mixer.back().slots.push_back ({ pendingSlotIndex, pendingSlotPlugin, std::move (pendingSlotState), pendingSlotFlags });
+            project.mixer.back().slots.push_back ({ pendingSlotIndex, pendingSlotPlugin, std::move (pendingSlotState), pendingSlotFlags, pendingSlotName });
         if (pendingSlotIndex >= 0)
         {
             pendingSlotPlugin.clear();
+            pendingSlotName.clear();
             pendingSlotState.clear();
         }
         pendingSlotIndex = -1;
@@ -1210,6 +1212,8 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
             case evChannelName:
                 if (section == Section::channel)
                     channel().name = text (e);
+                else if (section == Section::mixer && ! pendingSlotPlugin.empty()) // (round 190tc: a slot's own name)
+                    pendingSlotName = text (e);
                 break;
 
             case evChannelNameOld:
@@ -1230,8 +1234,9 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
 
             case evMixerSlotIndex:
                 if (section == Section::mixer && ! project.mixer.empty() && ! pendingSlotPlugin.empty())
-                    project.mixer.back().slots.push_back ({ (int) e.value, pendingSlotPlugin, std::move (pendingSlotState), pendingSlotFlags });
+                    project.mixer.back().slots.push_back ({ (int) e.value, pendingSlotPlugin, std::move (pendingSlotState), pendingSlotFlags, pendingSlotName });
                 pendingSlotPlugin.clear();
+                pendingSlotName.clear();
                 pendingSlotState.clear();
                 pendingSlotIndex = -1;
                 pendingSlotFlags = -1;
@@ -1378,6 +1383,11 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
                     {
                         item.kind = PlaylistItem::Kind::pattern;
                         item.index = index - patternBase;
+                        if (recordSize >= 60) // (round 190tc: "Show ghost notes" off; not a fade on a pattern clip)
+                        {
+                            item.ghostsHidden = readLE<std::uint32_t> (e.data, o + 0x24) == 1;
+                            item.fadeInMs = 0.0f;
+                        }
                     }
                     else
                     {

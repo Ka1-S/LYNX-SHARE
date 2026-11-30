@@ -3629,6 +3629,9 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                 // FL slot = one LYNX slot here; a hosted plugin travels as its plugin reference)
                 if (fx.kind != EffectKind::plugin && expanded.size() == 1)
                     fx.flOrigin = { slot.plugin, slot.state, 0, flTrialSaved (slot.wrapperFlags) }; // (#282: FL's trial mark)
+                // the slot's own name (round 190tc: FL's 0xCB, as FL's Mixer shows it: "1 Fruity Parametric EQ 2" in Thief)
+                if (expanded.size() == 1 && ! original.name.empty() && original.name != original.plugin)
+                    fx.title = original.name;
                 track.effects.push_back (fx);
             }
         }
@@ -3789,10 +3792,6 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
     };
 
     std::map<int, int> patternMap; // FL index -> our dense index
-    // FL's generator channels (round 190oz): a step note (length 0) on one of them is held (Note::held)
-    std::map<int, bool> flGenerator;
-    for (const auto& c : project.channels)
-        flGenerator[c.index] = c.type == flp::ChannelType::instrument || c.type == flp::ChannelType::native;
     std::set<int> automationChannels; // round 190ow: the FL indices of the automation clip channels with points
     for (const auto& c : project.channels)
         if (c.type == flp::ChannelType::automationClip && ! c.automation.empty())
@@ -3845,11 +3844,12 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
 
             Note note;
             note.start = rescale (n.position);
-            // Step notes (length 0) play for one step; on a generator FL never ends them (round 190oz): held
+            // Notes of no length (length 0: FL's steps, core/NoLength.h): Note::held with one step for the editors. Round
+            // 190oz held them on generators only; round 190tc on every channel (FL draws them all as pills; its Sampler
+            // sends them no "off", nolength::ruleFor)
             note.length = n.length > 0 ? rescale (n.length) : ticksPerStep;
             if (n.length == 0)
-                if (const auto g = flGenerator.find (n.channel); g != flGenerator.end() && g->second)
-                    note.held = true;
+                note.held = true;
             if (n.length == 0 && n.slide()) // (issue #272: on every channel, a slide of no length)
                 stepslide::make (note);
             note.channel = it->second;
@@ -4616,6 +4616,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
             clip.length = rescale (item.length);
             clip.offset = item.patternStartTick > 0 ? rescale (item.patternStartTick) : 0;
             clip.muted = item.muted();
+            clip.ghostsHidden = item.ghostsHidden; // (round 190tc: FL's "Show ghost notes" off)
             clips.push_back (clip);
         }
 

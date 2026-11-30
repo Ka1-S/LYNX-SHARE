@@ -148,7 +148,7 @@ These keys work in the Clip-launch layout only.
 | `Ctrl+U` | Chop to the grid |
 | `Ctrl+G` | Join touching notes |
 | `Ctrl+L` | Legato |
-| `Shift+D` | Shrink the notes to the grid |
+| `Shift+D` | Discard lengths: the notes lose their length (FL's step notes, drawn as pills) |
 | `Ctrl+P` | Porta on or off for the selection |
 | `Alt+M` / `Shift+Alt+M` | Mute, unmute the selection |
 | `Alt+V` | Ghost notes on or off |

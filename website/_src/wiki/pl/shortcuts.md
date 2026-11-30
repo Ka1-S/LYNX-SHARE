@@ -1,5 +1,5 @@
 ---
-source: a2ec4e231c
+source: 562e27ae87
 ---
 ![Okno Zarządzaj skrótami: przeszukiwalna lista akcji z klawiszami każdej z nich](/assets/img/wiki/shortcuts.webp)
 
@@ -146,7 +146,7 @@ Te klawisze działają tylko w układu z uruchamianiem klipów.
 | `Ctrl+U` | Tnie według siatki |
 | `Ctrl+G` | Łączy stykające się nuty |
 | `Ctrl+L` | Legato |
-| `Shift+D` | Skraca nuty do siatki |
+| `Shift+D` | Odrzuć długości: nuty tracą długość (nuty-kroki FL, rysowane jako pigułki) |
 | `Ctrl+P` | Włącza lub wyłącza porta dla zaznaczenia |
 | `Alt+M` / `Shift+Alt+M` | Wycisza, przywraca zaznaczenie |
 | `Alt+V` | Włącza lub wyłącza nuty-duchy |

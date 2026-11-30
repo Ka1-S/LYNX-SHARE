@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/StepSlide.h"
+#include "core/NoLength.h"
 #include "core/ChordLane.h"
 #include "core/EditorFeel.h" // round 190qe (R1)
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -53,7 +53,7 @@ class ChordHelperPanel; // (round 190mc, ui/ChordHelper.h)
 //    zooms vertically, Shift+Alt+wheel nudges the selection; middle-drag pans (on the keyboard: zooms)
 //  - keyboard: click previews, Ctrl+click selects the key's notes; ruler: Ctrl+drag selects a time range
 //  - keys (via handleKey): Delete, Backspace (global grid on/off), Ctrl+A/C/X/V/B, Ctrl+Q quantise,
-//    Shift+Q quantise starts, Ctrl+U chop, Ctrl+G join, Ctrl+L legato, Shift+D shrink to grid,
+//    Shift+Q quantise starts, Ctrl+U chop, Ctrl+G join, Ctrl+L legato, Shift+D discard lengths (FL; Shrink to grid has no key),
 //    Ctrl+Shift+Left/Right rotate, Ctrl+M mute, Ctrl+P porta, Esc, arrows (Shift = octave/bar)
 namespace pianoroll
 {
@@ -121,6 +121,7 @@ public:
     bool holdPendingForSnapshot() const noexcept { return hold != Hold::none; }
     std::int64_t gridTicksForSnapshot() const { return gridTicks(); }
     juce::PopupMenu moreMenuForSnapshot() { return moreMenu(); } // --userfixshot190ib (issue #183's item)
+    juce::PopupMenu editMenuForSnapshot() { return editMenu(); }  // (round 190tc: FL's Edit › Discard lengths)
     // The shortcut text of a key map action for menus ("\tCtrl+Q"; empty when unbound), set by the main window.
     static inline std::function<juce::String (const std::string& id)> shortcutText;
     // The Piano roll's main menu (its window's ▾ items), for FL's middle + right click tool menu (round 190mp, DE-62).
@@ -140,6 +141,8 @@ public:
     void setFoldToScale (bool on);
     // FL's ghost channels (round 166d): which channels' notes show as ghosts (ChannelDef::ghostHidden)
     juce::PopupMenu ghostChannelsMenu();
+    // FL's Edit › Discard lengths (Shift+D, round 190tc): the selection (or all notes) becomes notes of no length
+    void discardLengths();
 
     // Centers the view on the channel's notes and, with `fitPattern`, zooms to show the whole pattern
     // (called on open).
@@ -473,10 +476,10 @@ private:
     std::int64_t newNoteLength() const;
     // round 190jo (FM-15): a note's box, FL's anatomy: the whole row but the 1 px line under it, from its start to 1 px
     // before its end (at least 4 px wide)
-    juce::Rectangle<float> noteRect (const Note& n) const // (a slide note of no length: FL's pill, centred on its start)
+    juce::Rectangle<float> noteRect (const Note& n) const // (a note of no length: FL's pill, centred on its start; core/NoLength.h)
     {
         auto r = noteRect (n.start, n.length, n.key);
-        return stepslide::is (n) ? r.withX ((float) tickToX ((double) n.start) - std::floor (stepslide::pillWidth * 0.5f)).withWidth (stepslide::pillWidth) : r;
+        return nolength::is (n) ? r.withX ((float) tickToX ((double) n.start) - std::floor (nolength::pillWidth * 0.5f)).withWidth (nolength::pillWidth) : r;
     }
     juce::Rectangle<float> noteRect (std::int64_t start, std::int64_t length, int key) const
     {

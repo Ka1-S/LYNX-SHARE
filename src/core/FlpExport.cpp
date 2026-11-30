@@ -1887,6 +1887,7 @@ struct Converter
                 item.kind = flp::PlaylistItem::Kind::pattern;
                 item.index = clip.pattern + 1;
                 item.gain = 0.0f;
+                item.ghostsHidden = clip.ghostsHidden; // (round 190tc: FL's "Show ghost notes" off)
                 if (clip.offset > 0)
                 {
                     item.patternStartTick = (std::int32_t) ticks (clip.offset);
@@ -2140,6 +2141,7 @@ struct Converter
                     slot.wrapperFlags |= flTrialSavedFlag;
                     report.notes.push_back (trialNote (label.substr (0, label.size() - 2), slot.plugin));
                 }
+                slot.name = fx.title; // (round 190tc: the slot's own name, FL's 0xCB)
                 slotMap[{ t, s }] = row;
                 slotPlugin[{ t, s }] = slot.plugin;
                 control (row, 0x1F00, fx.enabled ? 1 : 0);

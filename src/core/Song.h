@@ -1391,6 +1391,9 @@ struct EffectSlot
     // turns it on everywhere.
     bool smartDisable = true;
     PluginRef plugin;                             // used when kind == plugin
+    // FL's own name for this slot's plugin (round 190tc): a middle-click on a filled slot opens FL's "Plugin name" box (live
+    // check 190tc, raw/x0c); FL keeps it as the slot's 0xCB ("1 Fruity Parametric EQ 2" in Thief). "" = the plugin's name
+    std::string title;
     int sidechain = -1;   // mixer track whose (post-fader) output feeds the effect's detector (compressor); −1 = none
     int sidechain2 = -1;  // second side input (vocoder carrier); −1 = none
     // Extra stereo outputs sent to other inserts (round 167b, FL's Transmitter: [0] the transient part, [1] the
@@ -2380,6 +2383,10 @@ struct Clip
     float gain = 1.0f;        // audio clips: clip volume (linear; FL's gain handle: −96.1 … +36 dB, round 166e)
     float pan = 0.0f;         // audio clips: clip pan -1..1 (FL 2026's clip pan; REA round 153)
     bool muted = false;       // clip-level mute (the Mute tool); independent of the track mute
+    // FL's Playlist track menu "Show ghost notes" switched off (round 190tc, QUEUE-0.1.33 item 18; FL's
+    // ShowPatternsAsPRGhostsMenu): FL keeps it on each pattern clip of the track (.flp 0xE9 record +0x24 = 1, fl/g-off.flp),
+    // and such a clip gives the Piano roll no ghost notes (polish::clipGhostNotes). Saved ("noGhosts").
+    bool ghostsHidden = false;
     // audio clips: FL 2026's clip pitch (semitones, -12..+12; keys 7/8 of the Playlist) and clip reverse (key 9) —
     // per clip, on top of the channel's own pitch and reverse (FL: the playlist item's +0x3C / +0x48 bit 0, round 167k)
     float pitch = 0.0f;

@@ -1,5 +1,5 @@
 ---
-source: a2ec4e231c
+source: 562e27ae87
 ---
 ![管理快捷键窗口：可搜索的动作列表及每个动作的按键](/assets/img/wiki/shortcuts.webp)
 
@@ -146,7 +146,7 @@ source: a2ec4e231c
 | `Ctrl+U` | 切碎到网格 |
 | `Ctrl+G` | 合并相接的音符 |
 | `Ctrl+L` | 连奏 |
-| `Shift+D` | 把音符收缩到网格 |
+| `Shift+D` | 丢弃长度：音符失去长度（FL 的步进音符，画成药丸形） |
 | `Ctrl+P` | 为所选内容开启或关闭滑奏 |
 | `Alt+M` / `Shift+Alt+M` | 对所选内容静音、取消静音 |
 | `Alt+V` | 开启或关闭幽灵音符 |

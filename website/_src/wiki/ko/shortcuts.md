@@ -1,5 +1,5 @@
 ---
-source: a2ec4e231c
+source: 562e27ae87
 ---
 ![단축키 관리 창: 검색할 수 있는 동작 목록과 각 동작의 키](/assets/img/wiki/shortcuts.webp)
 
@@ -146,7 +146,7 @@ source: a2ec4e231c
 | `Ctrl+U` | 그리드 단위로 자르기 |
 | `Ctrl+G` | 맞닿은 노트 합치기 |
 | `Ctrl+L` | 레가토 |
-| `Shift+D` | 노트를 그리드에 맞춰 줄이기 |
+| `Shift+D` | 길이 버리기: 노트가 길이를 잃습니다 (FL의 스텝 노트, 알약 모양으로 표시) |
 | `Ctrl+P` | 선택한 노트의 포르타 켜기/끄기 |
 | `Alt+M` / `Shift+Alt+M` | 선택 영역 뮤트, 뮤트 해제 |
 | `Alt+V` | 고스트 노트 켜기/끄기 |

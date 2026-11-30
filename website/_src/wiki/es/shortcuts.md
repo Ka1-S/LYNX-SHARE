@@ -1,5 +1,5 @@
 ---
-source: a2ec4e231c
+source: 562e27ae87
 ---
 ![La ventana Gestionar atajos: una lista con búsqueda de acciones con las teclas de cada una](/assets/img/wiki/shortcuts.webp)
 
@@ -146,7 +146,7 @@ Estas teclas funcionan solo en el diseño de lanzamiento de clips.
 | `Ctrl+U` | Trocea según la cuadrícula |
 | `Ctrl+G` | Une las notas que se tocan |
 | `Ctrl+L` | Legato |
-| `Shift+D` | Acorta las notas a la cuadrícula |
+| `Shift+D` | Descartar duraciones: las notas pierden su duración (notas de paso de FL, dibujadas como píldoras) |
 | `Ctrl+P` | Activa o desactiva porta en la selección |
 | `Alt+M` / `Shift+Alt+M` | Silencia, activa la selección |
 | `Alt+V` | Activa o desactiva las notas fantasma |

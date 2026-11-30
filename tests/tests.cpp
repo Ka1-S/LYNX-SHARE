@@ -177,6 +177,8 @@
 #include "core/LiveRecordView.h"
 #include "core/Recorder.h"
 #include "core/KeyMap.h"
+#include "core/NoLength.h"
+#include "core/EditorPolish.h"
 #include "core/EventPaneSplit.h" // round 190fz
 #include "core/UndoKeys.h"
 #include "core/SortOnce.h"
@@ -18234,3 +18236,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Markers190svTests.inc" // round 190sv (issue #304): REAPER-style command markers and =START / =END (LYNX extras)
 #include "SmallBugs190srTests.inc" // round 190sr (0.1.33 small bugs): #349 a cut audio clip's fades, item 42 the AppImage's update note
 #include "Sytrus288_190suTests.inc" // round 190su (0.1.33, issue #288): FL's older Sytrus (5-16) and Ogun (0-9) presets
+#include "FlParity190tcTests.inc" // round 190tc (0.1.33 FL parity D1): notes of no length, Discard lengths, Shift+5 rows, ghosts, target links

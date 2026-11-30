@@ -6,6 +6,7 @@
 #include "core/ClipOps.h"
 #include "core/Groove.h"
 #include "core/NoteChance.h"
+#include "core/NoLength.h"
 
 #include <algorithm>
 #include <cmath>
@@ -273,9 +274,12 @@ void schedulePatternLoop (const Pattern& pattern,
             emit ((double) start, on);
             continue; // slide has no "off": the original note continues until its own end
         }
-        if (note.heldStep()) // FL's step note on a generator (round 190oz): no note-off, no repeats
+        // a note of no length (core/NoLength.h): on a generator its "off" comes at the channel's next note (round 190oz), on
+        // FL's Sampler never (round 190tc); no repeats. On a Layer it is an ordinary one-step note
+        if (const auto rule = note.heldStep() ? nolength::ruleFor (channelOf (channels, note.channel)) : nolength::Rule::oneStep;
+            rule != nolength::Rule::oneStep)
         {
-            on.lengthTicks = -1.0f;
+            on.lengthTicks = rule == nolength::Rule::noOff ? noOffLength : -1.0f;
             emit ((double) start, on);
             continue;
         }
@@ -382,7 +386,13 @@ void ScheduledNotes::process (EventBuffer& events, int numSamples, double tps) n
                 }
 
         auto id = 0u;
-        if (note && e.type == NoteEvent::Type::on && e.lengthTicks < 0.0f)
+        if (note && e.type == NoteEvent::Type::on && e.lengthTicks <= noOffLength)
+        {
+            // a note of no length on FL's Sampler (round 190tc, core/NoLength.h): its id, and no "off" ever
+            id = nextId;
+            nextId = nextId >= 0xffffffu ? 1u : nextId + 1u;
+        }
+        else if (note && e.type == NoteEvent::Type::on && e.lengthTicks < 0.0f)
         {
             // a held step note (round 190oz): its id, no end of its own; its channel's next note ends it
             id = nextId;
@@ -909,7 +919,8 @@ void scheduleClip (const Song& song, const Clip& clip, std::size_t clipIndex, do
             // FL's "Play truncated notes in clips" (FUN_010608a0): a note starting before the clip's offset keeps what is
             // left of it from the clip's start (dropped when nothing is left); off: dropped. A held step note has
             // nothing left (length 0 in FL, round 190oz)
-            if (start < clip.offset && note.heldStep())
+            const auto noLengthRule = note.heldStep() ? nolength::ruleFor (channelOf (&song.channels, note.channel)) : nolength::Rule::oneStep;
+            if (start < clip.offset && noLengthRule != nolength::Rule::oneStep)
                 continue;
             if (start < clip.offset)
             {
@@ -956,9 +967,9 @@ void scheduleClip (const Song& song, const Clip& clip, std::size_t clipIndex, do
                 emitOccurrences ((double) on, loop, startTick, endTick, tps, numSamples, e, out, roll);
                 continue;
             }
-            if (note.heldStep()) // FL's step note on a generator (round 190oz): no note-off, no repeats
+            if (noLengthRule != nolength::Rule::oneStep) // a note of no length (core/NoLength.h): no repeats, no "off" of its own
             {
-                e.lengthTicks = -1.0f;
+                e.lengthTicks = noLengthRule == nolength::Rule::noOff ? noOffLength : -1.0f;
                 emitOccurrences ((double) on, loop, startTick, endTick, tps, numSamples, e, out, roll);
                 continue;
             }

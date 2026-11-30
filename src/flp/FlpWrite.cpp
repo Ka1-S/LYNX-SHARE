@@ -598,7 +598,10 @@ std::vector<std::uint8_t> playlistRecords (const std::vector<PlaylistItem>& item
             b.put<float> (item.endOffset);
         }
         b.put<std::uint32_t> (++serial);
-        b.put<float> (item.fadeInMs);    // +0x24
+        if (item.kind == PlaylistItem::Kind::pattern && item.ghostsHidden) // +0x24 (round 190tc: "Show ghost notes" off)
+            b.put<std::uint32_t> (1);
+        else
+            b.put<float> (item.fadeInMs);    // +0x24
         b.put<float> (item.fadeInTension);  // +0x28
         b.put<float> (item.fadeOutMs);   // +0x2C
         b.put<float> (item.fadeOutTension); // +0x30
@@ -979,6 +982,8 @@ std::vector<std::uint8_t> writeProject (const Project& p, const WriteOptions& op
                 const auto wrapper = slot.plugin == "Fruity Wrapper";
                 const auto flags = slot.wrapperFlags >= 0 ? slot.wrapperFlags : wrapper ? 0x140 : 0x160;
                 out.data (evPluginNew, pluginRecord (t, s, true, flags));
+                if (! slot.name.empty()) // (round 190tc: FL's own name for the slot, where FL writes it)
+                    out.text (evChannelName, slot.name);
                 out.u32 (evChannelIcon, 0);
                 out.u32 (evChannelColour, bgr (0x5C656A));
                 out.u8 (evChannel29, 0);

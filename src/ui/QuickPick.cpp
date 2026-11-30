@@ -407,6 +407,8 @@ juce::String shownName (AudioEngine& engine, const std::string& key, const juce:
 
 juce::String slotName (AudioEngine& engine, const EffectSlot& slot)
 {
+    if (! slot.title.empty()) // (round 190tc: the slot's own name, FL's "Plugin name" box / the .flp's)
+        return juce::String::fromUTF8 (slot.title.c_str());
     const auto original = juce::String::fromUTF8 (projectcontents::effectSlotName (slot).c_str());
     if (slot.kind == EffectKind::plugin)
         return slot.plugin.id.empty() ? original : shownName (engine, slot.plugin.id, original);

@@ -6,6 +6,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -115,8 +116,9 @@ struct InlineTypeInHolder final : juce::DeletedAtShutdown
     }
 };
 
+// `over` (round 190tc, FL's slot "Plugin name" box): a screen area the box's top-left takes instead of the mouse's place
 inline InlineTypeIn* openInlineTypeIn (const juce::String& text, const juce::String& caption, std::function<void (const juce::String&)> accept,
-                                       int width = 202, juce::Component* host = nullptr)
+                                       int width = 202, juce::Component* host = nullptr, std::optional<juce::Point<int>> over = std::nullopt)
 {
     auto& holder = InlineTypeInHolder::get();
     if (holder.box != nullptr && holder.box->isShowing())
@@ -142,7 +144,11 @@ inline InlineTypeIn* openInlineTypeIn (const juce::String& text, const juce::Str
     };
     const auto at = host->getLocalPoint (nullptr, mouse);
     const auto height = InlineTypeIn::boxHeight + InlineTypeIn::hintHeight;
-    box->setBounds (juce::Rectangle<int> (at.x + 10 - width, at.y + 10 - height, width, height).constrainedWithin (host->getLocalBounds()));
+    if (over.has_value())
+        box->setBounds (juce::Rectangle<int> (host->getLocalPoint (nullptr, *over).x, host->getLocalPoint (nullptr, *over).y, width, height)
+                            .constrainedWithin (host->getLocalBounds()));
+    else
+        box->setBounds (juce::Rectangle<int> (at.x + 10 - width, at.y + 10 - height, width, height).constrainedWithin (host->getLocalBounds()));
     host->addAndMakeVisible (*box);
     box->toFront (false);
     box->start();

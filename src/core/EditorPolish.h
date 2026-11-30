@@ -104,6 +104,8 @@ inline std::vector<Note> clipGhostNotes (const Song& song, int pattern, int chan
     {
         if (c.kind != ClipKind::pattern || c.pattern == pattern || c.muted || c.pattern < 0 || c.pattern >= (int) song.patterns.size())
             continue;
+        if (c.ghostsHidden) // (FL's track menu "Show ghost notes" off, round 190tc)
+            continue;
 
         const auto from = std::max (c.start, home->start), to = std::min (c.end(), home->end());
 

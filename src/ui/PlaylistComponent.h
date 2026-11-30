@@ -865,6 +865,11 @@ private:
     int defaultRowHeight() const { return scaledHeight (baseRowHeight()); }
     juce::Rectangle<int> trackZoomHandle() const;
     void setTrackZoom (double zoom, int anchorY);
+    double maxTrackZoom() const;
+    // FL 2026's Shift+5 track zoom (round 190tc): FL's largest zoom level, and the view height it leaves free (px)
+    static constexpr int flMaxRowZoom = 132, flShift5Margin = 26;
+    std::optional<double> zoomTracksToSelection();
+    double trackZoomBeforeSelection = -1.0; // the tracks' zoom before the last Shift+5 (−1: none)
     double trackZoomStart = 1.0;
     // FL 2026 middle-drag zooms (round 167t, issue #26): Ctrl+middle-drag on the clips = track height around the
     // track under the mouse; middle-drag on the ruler / Alt+middle-drag on the clips = time zoom
@@ -1634,6 +1639,10 @@ public:
     std::size_t viewStackDepth() const noexcept { return viewStack.depth(); }
     bool feelFrameForTests (double nowMs) { return feelFrame (nowMs); }
     juce::Rectangle<int> gridAreaForSnapshot() const { return gridArea(); }
+    // round 190tc (FL's Shift+5 track zoom): the vertical zoom, a track's row height and the drawn row of its top
+    double trackZoomForSnapshot() const noexcept { return trackZoom; }
+    int trackHeightForSnapshot (int track) const { return heightOf (track); }
+    void zoomToSelectionForSnapshot() { zoomToSelection(); settleViewGlide(); }
     OverviewBar& overviewForSnapshot() noexcept { return overview; }
     std::vector<int> clipSelectionForSnapshot() const { return selection; }
     viewstack::View viewNowForTests() const { return currentView(); }
