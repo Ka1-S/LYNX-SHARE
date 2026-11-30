@@ -31395,6 +31395,22 @@ private:
             lynx::PianoRollComponent::keyStyle = lynx::pianokeys::styleFromInt (keys.getIntValue());
             text << "keyboard style " << keys.getIntValue() << " (LYNX_PAINTBENCH_KEYS)\n";
         }
+        // LYNX_PAINTBENCH_SETTLE=<ms> (round 190sz, the coordinator's lead from round 190sw: a frame that comes out in one of
+        // two states from run to run): the message loop and the engine's messages run that long after the open before
+        // anything is measured, so what the open started in the background (sample loads, caches) has finished
+        if (const auto settle = juce::SystemStats::getEnvironmentVariable ("LYNX_PAINTBENCH_SETTLE", {}).getIntValue(); settle > 0)
+        {
+            const auto end = juce::Time::getMillisecondCounterHiRes() + settle;
+            while (juce::Time::getMillisecondCounterHiRes() < end)
+            {
+               #if JUCE_LINUX || JUCE_WINDOWS
+                while (juce::detail::dispatchNextMessageOnSystemQueue (true)) {}
+               #endif
+                offline.dispatchPendingMessages();
+                juce::Thread::sleep (5);
+            }
+            text << "settled " << settle << " ms after the open (LYNX_PAINTBENCH_SETTLE)\n";
+        }
         const auto& song = offline.getSong();
         text << "channels " << (int) song.channels.size() << ", patterns " << (int) song.patterns.size() << ", playlist clips " << (int) song.playlist.size()
              << ", inserts " << (int) song.mixer.size() << "\n";
@@ -31475,8 +31491,16 @@ private:
                  << (hash.isNotEmpty() ? ", pixels " + hash : juce::String());
             if (instr.size() == ms.size())
             {
+                // LYNX_PAINTBENCH_FRAMES_OUT=1 (round 190sz): every frame's instructions too, in frame order
+                static const bool everyFrame = juce::SystemStats::getEnvironmentVariable ("LYNX_PAINTBENCH_FRAMES_OUT", {}) == "1";
+                juce::String frames;
+                if (everyFrame)
+                    for (const auto v : instr)
+                        frames << " " << juce::String ((juce::int64) v);
                 std::sort (instr.begin(), instr.end());
                 text << ", instructions median " << juce::String ((juce::int64) instr[instr.size() / 2]);
+                if (everyFrame)
+                    text << ", frames" << frames;
             }
             text << "\n";
             report.replaceWithText (text);
