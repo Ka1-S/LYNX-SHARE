@@ -13491,7 +13491,7 @@ countries: cn sg
 "Add two..." = "添加两个..."
 "Marker base name" = "标记基本名称"
 "Esc clears the selection first" = "Esc 先清除选择"
-"On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays." = "默认开启：当播放列表或钢琴卷帘中有选择时，第一次按 Esc 清除选择，再按一次关闭窗口。关闭时与 FL Studio 相同：Esc 立即关闭窗口，选择保留。"
+"On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays. Its only switch is here." = "默认开启：当播放列表或钢琴卷帘中有选择时，第一次按 Esc 清除选择，再按一次关闭窗口。关闭时与 FL Studio 相同：Esc 立即关闭窗口，选择保留。唯一的开关在这里。"
 "No Results" = "无结果"
 "[LMB] drag the decimals for fine changes  [Wheel] 0.001  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] 拖动小数部分进行微调  [Wheel] 0.001  [2xLMB] 输入  [RMB] 敲击速度、减半、加倍"
 "[LMB] drag the whole number  [Ctrl] fine  [Wheel] 1 BPM, [Shift] 2  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] 拖动整数部分  [Ctrl] 微调  [Wheel] 1 BPM, [Shift] 2  [2xLMB] 输入  [RMB] 敲击速度、减半、加倍"

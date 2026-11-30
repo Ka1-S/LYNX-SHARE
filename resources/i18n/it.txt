@@ -13491,7 +13491,7 @@ countries: it ch sm
 "Add two..." = "Aggiungi due..."
 "Marker base name" = "Nome base dei marker"
 "Esc clears the selection first" = "Esc annulla prima la selezione"
-"On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays." = "Attivo per impostazione predefinita: finché la Playlist o il Piano roll hanno una selezione, il primo Esc la annulla e il successivo chiude la finestra. Disattivato, come in FL Studio: Esc chiude subito la finestra e la selezione resta."
+"On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays. Its only switch is here." = "Attivo per impostazione predefinita: finché la Playlist o il Piano roll hanno una selezione, il primo Esc la annulla e il successivo chiude la finestra. Disattivato, come in FL Studio: Esc chiude subito la finestra e la selezione resta. Il suo unico interruttore è qui."
 "No Results" = "Nessun risultato"
 "[LMB] drag the decimals for fine changes  [Wheel] 0.001  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] trascina i decimali per modifiche fini  [Wheel] 0.001  [2xLMB] digita  [RMB] tap tempo, metà, doppio"
 "[LMB] drag the whole number  [Ctrl] fine  [Wheel] 1 BPM, [Shift] 2  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] trascina la parte intera  [Ctrl] fine  [Wheel] 1 BPM, [Shift] 2  [2xLMB] digita  [RMB] tap tempo, metà, doppio"

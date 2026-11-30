@@ -13491,7 +13491,7 @@ countries: id
 "Add two..." = "Tambah dua..."
 "Marker base name" = "Nama dasar penanda"
 "Esc clears the selection first" = "Esc menghapus pilihan terlebih dahulu"
-"On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays." = "Aktif secara bawaan: selama Playlist atau Piano roll memiliki pilihan, Esc pertama menghapusnya dan Esc berikutnya menutup jendela. Nonaktif, seperti di FL Studio: Esc langsung menutup jendela dan pilihan tetap ada."
+"On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays. Its only switch is here." = "Aktif secara bawaan: selama Playlist atau Piano roll memiliki pilihan, Esc pertama menghapusnya dan Esc berikutnya menutup jendela. Nonaktif, seperti di FL Studio: Esc langsung menutup jendela dan pilihan tetap ada. Satu-satunya sakelarnya ada di sini."
 "No Results" = "Tidak Ada Hasil"
 "[LMB] drag the decimals for fine changes  [Wheel] 0.001  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] seret desimal untuk perubahan halus  [Wheel] 0,001  [2xLMB] ketik  [RMB] tap tempo, setengah, dua kali"
 "[LMB] drag the whole number  [Ctrl] fine  [Wheel] 1 BPM, [Shift] 2  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] seret bilangan bulat  [Ctrl] halus  [Wheel] 1 BPM, [Shift] 2  [2xLMB] ketik  [RMB] tap tempo, setengah, dua kali"

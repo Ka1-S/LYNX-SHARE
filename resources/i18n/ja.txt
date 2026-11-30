@@ -13491,7 +13491,7 @@ countries: jp
 "Add two..." = "2つ追加..."
 "Marker base name" = "マーカーの基本名"
 "Esc clears the selection first" = "Esc でまず選択を解除"
-"On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays." = "既定でオン: プレイリストまたはピアノロールに選択があるとき、最初の Esc で選択を解除し、次の Esc でウィンドウを閉じます。オフにすると FL Studio と同じく、Esc ですぐにウィンドウを閉じ、選択はそのまま残ります。"
+"On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays. Its only switch is here." = "既定でオン: プレイリストまたはピアノロールに選択があるとき、最初の Esc で選択を解除し、次の Esc でウィンドウを閉じます。オフにすると FL Studio と同じく、Esc ですぐにウィンドウを閉じ、選択はそのまま残ります。切り替えはここだけです。"
 "No Results" = "結果なし"
 "[LMB] drag the decimals for fine changes  [Wheel] 0.001  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] 小数部をドラッグで微調整  [Wheel] 0.001  [2xLMB] 入力  [RMB] タップテンポ、半分、倍"
 "[LMB] drag the whole number  [Ctrl] fine  [Wheel] 1 BPM, [Shift] 2  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] 整数部をドラッグ  [Ctrl] 微調整  [Wheel] 1 BPM, [Shift] 2  [2xLMB] 入力  [RMB] タップテンポ、半分、倍"
