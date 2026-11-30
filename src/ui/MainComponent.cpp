@@ -937,7 +937,11 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     // issue #322 (round 190sw): the model macOS's menu bar shows (core/MacMenuBar.h; in, and the row out, as the setting says)
     juce::MenuBarModel& ownModel = *this; // (a private base: converted here, where it is accessible)
     macMenu = std::make_unique<MacMenuModel> (ownModel, [this] (const juce::String& text) { return keyForShortcutText (text); });
-    applyMacMenu();
+    // the window's row follows the setting now; the system menu bar only once the window is built (the end of this
+    // constructor): JUCE builds every menu as the model is installed, and the menus read parts of the window made further
+    // down. Built here, the File menu crashed (the macOS CI self-test was killed at start; the same build of the menus on
+    // Linux at this point crashes too)
+    applyMacMenu (false);
 
     for (auto* c : std::initializer_list<juce::Component*> { &newButton, &openButton, &saveButton, &exportButton, &undoButton, &redoButton, &audioEditorButton, &playButton, &stopButton,
                                                              &recordButton, &recordMenuButton, &patternModeButton, &songModeButton, &metronomeButton, &typingPianoButton, &countInButton, &waitInputButton,
@@ -1334,6 +1338,12 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
                                       return safe != nullptr && safe->keyFromPluginView (key, false);
                                   });
     if (startupMark != nullptr) startupMark ("main window: live sessions, the rest of the constructor");
+    // issue #322 (round 190sw): the window is built, its menus may go to macOS's menu bar (after the window shows)
+    menusReady = true;
+    juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this)] {
+        if (safe != nullptr)
+            safe->applyMacMenu();
+    });
 }
 
 MainComponent::~MainComponent()
@@ -12883,7 +12893,7 @@ std::optional<juce::KeyPress> MainComponent::keyForShortcutText (const juce::Str
     return juce::KeyPress (code, juce::ModifierKeys (mods), character);
 }
 
-void MainComponent::applyMacMenu()
+void MainComponent::applyMacMenu (bool install)
 {
     const auto os = modmap::hostOs();
     const auto mode = macmenu::mode();
@@ -12903,7 +12913,8 @@ void MainComponent::applyMacMenu()
         macMenu->commands().registerCommand (info);
         appleMenuItems.addItem (std::move (settings));
     }
-    macMenu->install (macmenu::systemBar (mode, os), &appleMenuItems);
+    if (install && menusReady)
+        macMenu->install (macmenu::systemBar (mode, os), &appleMenuItems);
     const auto hidden = ! macmenu::windowRow (mode, os);
     if (hidden != menuRowHidden)
     {
