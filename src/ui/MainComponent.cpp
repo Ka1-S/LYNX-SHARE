@@ -697,6 +697,46 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         mixer.selectTrack (insert);
     };
     openMixerInsertHandler() = rack.onOpenMixerInsert; // and on the channel window's TRACK box (round 168s)
+    // round 190tc: the automation clip window's Target links panel (FL 2026, live check raw/t2: Locate brings the Mixer
+    // forward on the target's insert; a channel's control: its window)
+    locateTargetHandler() = [this] (const AutomationTarget& t) {
+        const auto& song = engine.getSong();
+        switch (t.kind)
+        {
+            case AutomationTargetKind::mixerVolume: case AutomationTargetKind::mixerPan: case AutomationTargetKind::effectParam:
+            case AutomationTargetKind::effectMix: case AutomationTargetKind::mixerSend:
+                if (t.index >= 0 && t.index < (int) song.mixer.size())
+                {
+                    showPanel (Panel::mixer);
+                    mixer.selectTrack (t.index);
+                    if (t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix)
+                        mixer.selectSlot (t.slot);
+                }
+                break;
+            case AutomationTargetKind::vcaLevel: case AutomationTargetKind::crossfader:
+                showPanel (Panel::mixer);
+                break;
+            case AutomationTargetKind::channelVolume: case AutomationTargetKind::channelPan: case AutomationTargetKind::channelParam:
+            case AutomationTargetKind::channelAdjust:
+                if (t.index >= 0 && t.index < (int) song.channels.size())
+                    openChannelSettings (engine, t.index);
+                break;
+            case AutomationTargetKind::modulatorMacro:
+                openModulators (engine);
+                break;
+            default: break;
+        }
+    };
+    selectAutomationClipsHandler() = [this] (int automation) { // (FL's "Select automation clips in the playlist")
+        std::vector<int> clips;
+        const auto& song = engine.getSong();
+        for (int i = 0; i < (int) song.playlist.size(); ++i)
+            if (song.playlist[(std::size_t) i].kind == ClipKind::automation && song.playlist[(std::size_t) i].automation == automation)
+                clips.push_back (i);
+        if (! workspace.isPanelVisible (Panel::playlist))
+            showPanel (Panel::playlist);
+        playlist.selectClipsForSnapshot (clips);
+    };
     channelWrapperItemsHandler() = [this] (int channel, wrappermenu::Spec& spec) { rack.fillWindowMenu (channel, spec); }; // (round 190in, R8)
     wrappermenu::browseParametersHandler() = [this] (bool effect, int index, int slot) { // (round 190oa, DF-120)
         if (! workspace.isPanelVisible (Panel::browser))

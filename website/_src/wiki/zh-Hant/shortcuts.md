@@ -1,5 +1,5 @@
 ---
-source: a2ec4e231c
+source: 562e27ae87
 ---
 ![「管理快速鍵」視窗：可搜尋的動作清單，以及每個動作的按鍵](/assets/img/wiki/shortcuts.webp)
 
@@ -146,7 +146,7 @@ source: a2ec4e231c
 | `Ctrl+U` | 按網格切碎 |
 | `Ctrl+G` | 合併相接的音符 |
 | `Ctrl+L` | 連奏 |
-| `Shift+D` | 把音符收縮到網格 |
+| `Shift+D` | 捨棄長度：音符失去長度（FL 的步進音符，畫成藥丸形） |
 | `Ctrl+P` | 對選取內容開啟或關閉滑奏 |
 | `Alt+M` / `Shift+Alt+M` | 將選取內容靜音、取消靜音 |
 | `Alt+V` | 開啟或關閉幽靈音符 |

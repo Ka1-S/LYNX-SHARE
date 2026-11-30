@@ -1,5 +1,5 @@
 ---
-source: a2ec4e231c
+source: 562e27ae87
 ---
 ![Das Fenster Tastenkürzel verwalten: eine durchsuchbare Liste von Aktionen mit ihren Tasten](/assets/img/wiki/shortcuts.webp)
 
@@ -146,7 +146,7 @@ Diese Tasten funktionieren nur im Clip-Start-Arbeitsablauf.
 | `Ctrl+U` | Ans Raster zerteilen |
 | `Ctrl+G` | Aneinanderstoßende Noten verbinden |
 | `Ctrl+L` | Legato |
-| `Shift+D` | Die Noten aufs Raster verkürzen |
+| `Shift+D` | Längen verwerfen: die Noten verlieren ihre Länge (FLs Step-Noten, als Pillen gezeichnet) |
 | `Ctrl+P` | Porta für die Auswahl ein oder aus |
 | `Alt+M` / `Shift+Alt+M` | Die Auswahl stumm-, wieder laut schalten |
 | `Alt+V` | Ghost-Notes ein oder aus |

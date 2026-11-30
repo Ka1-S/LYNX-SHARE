@@ -1,5 +1,5 @@
 ---
-source: a2ec4e231c
+source: 562e27ae87
 ---
 ![A janela Manage shortcuts: uma lista pesquisável de ações com as teclas de cada uma](/assets/img/wiki/shortcuts.webp)
 
@@ -146,7 +146,7 @@ Estas teclas funcionam só no layout de lançamento de clipes.
 | `Ctrl+U` | Picota na grade |
 | `Ctrl+G` | Une notas encostadas |
 | `Ctrl+L` | Legato |
-| `Shift+D` | Encurta as notas até a grade |
+| `Shift+D` | Descartar durações: as notas perdem a duração (notas de passo do FL, desenhadas como pílulas) |
 | `Ctrl+P` | Liga ou desliga o porta para a seleção |
 | `Alt+M` / `Shift+Alt+M` | Silencia, reativa a seleção |
 | `Alt+V` | Liga ou desliga as notas fantasma |

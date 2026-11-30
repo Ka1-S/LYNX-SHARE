@@ -1,6 +1,7 @@
 // Round 190oz: FL's step notes on generators are held (REA_rodada190oz §5): a length-0 note on a plugin / native
 // generator channel sounds until that channel's next note starts (FL sends its note-off then, on that note's sample);
-// on a Sampler a step note stays one step long.
+// on a Sampler a step note stayed one step long until round 190tc, which keeps it of no length too (core/NoLength.h: FL's
+// Sampler sends it no "off"; FlParity190tcTests.inc).
 
 TEST (flp_import_step_notes_on_generators_are_held)
 {
@@ -29,9 +30,9 @@ TEST (flp_import_step_notes_on_generators_are_held)
         else
             (n.heldStep() ? heldOn1 : plainOn1) += 1;
     }
-    // the generator's step note is held, its real-length note is not; the Sampler's step note is an ordinary one-step note
+    // the generator's step note is held, its real-length note is not; the Sampler's step note too (round 190tc)
     CHECK (heldOn0 == 1 && plainOn0 == 1);
-    CHECK (heldOn1 == 0 && plainOn1 == 1);
+    CHECK (heldOn1 == 1 && plainOn1 == 0);
 }
 
 TEST (scheduler_held_step_note_has_no_off)

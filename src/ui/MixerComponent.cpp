@@ -12,6 +12,7 @@
 #include "ui/Notices.h" // round 190qx
 #include "ui/AraMenu.h"
 #include "core/SelectionRename.h"
+#include "ui/InlineTypeIn.h"
 #include "core/MixSnapshots.h"
 #include "ui/PluginOffTag.h"
 #include "ui/SlotWatch.h"
@@ -7835,6 +7836,16 @@ void EffectsPanel::mouseDown (const juce::MouseEvent& e)
             return;
         }
 
+        // FL 2026 (live check round 190tc, raw/x0c; QUEUE-0.1.33 item 27 asked for Find an effect, FL renames): a middle-click
+        // on a filled slot opens FL's in-place "Plugin name" box over it
+        if (e.mods.isMiddleButtonDown() && ! e.mods.isLeftButtonDown() && ! e.mods.isRightButtonDown())
+        {
+            selectedSlot = i;
+            repaint();
+            renameSlotInPlace (i);
+            return;
+        }
+
         selectedSlot = i;
         repaint();
 
@@ -8989,6 +9000,31 @@ void EffectsPanel::showSlotSearch (int row)
     if (row < 0 || row >= rowCount() || effectIn (row) >= 0)
         return; // (the slot was filled meanwhile)
     openToolWindow (makeSlotSearch (row), tr ("Find an effect"), "slotsearch");
+}
+
+// FL's slot "Plugin name" box (TNameEditForm 251 x 51 at the slot's top, from 34 px left of the slot row to the panel's right;
+// live check round 190tc): prefilled with the name the slot shows, selected; Enter or ✓ names the slot, Esc / ✕ cancel. An
+// empty name, or the plugin's own name, gives the slot its plugin's name back. One undo step.
+void EffectsPanel::renameSlotInPlace (int slot)
+{
+    const auto* s = slots();
+    if (s == nullptr || slot < 0 || slot >= (int) s->size())
+        return;
+    auto fx = (*s)[(std::size_t) slot];
+    const auto shown = quickpick::slotName (engine, fx);
+    fx.title.clear();
+    const auto own = quickpick::slotName (engine, fx);
+    const auto row = rowOf (slot);
+    const auto area = slotBounds (row);
+    const auto topLeft = localPointToGlobal (juce::Point<int> (area.getX() - 34, area.getY()));
+    ui::openInlineTypeIn (shown, tr ("Plugin name"), [this, t = track, slot, own] (const juce::String& typed) {
+        const auto name = typed.trim();
+        engine.editSong ([t, slot, title = (name.isEmpty() || name == own) ? std::string() : name.toStdString()] (Song& song) {
+            if (t >= 0 && t < (int) song.mixer.size() && slot >= 0 && slot < (int) song.mixer[(std::size_t) t].effects.size())
+                song.mixer[(std::size_t) t].effects[(std::size_t) slot].title = title;
+        });
+        repaint();
+    }, juce::jmax (202, area.getWidth() + 34), getTopLevelComponent(), topLeft);
 }
 
 void EffectsPanel::showSlotMenu (int slot)

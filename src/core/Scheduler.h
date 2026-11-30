@@ -17,6 +17,8 @@ namespace lynx
 constexpr int audioClipKeyBase = 128;
 constexpr int audioClipKey (std::size_t playlistIndex) noexcept { return audioClipKeyBase + (int) (playlistIndex % 1000000u); }
 
+constexpr float noOffLength = -2.0f; // NoteEvent::lengthTicks of a note that gets no "off" (round 190tc)
+
 struct NoteEvent
 {
     enum class Type : std::uint8_t { on, off, slide, choke, control, voiceProp }; // slide: glides the sounding notes to `key`; choke: cut group
@@ -75,7 +77,9 @@ struct NoteEvent
     // A VFX channel (round 164b): −1 = an ordinary note; −2 = one its processor takes (it goes nowhere else); N ≥ 0 =
     // what the processor sent on MIDI port N (only the routes on that port take it)
     std::int16_t port = -1;
-    // a scheduled note's "on" (round 169d): the ticks from it to the note's "off" (0 = not known), for ScheduledNotes
+    // a scheduled note's "on" (round 169d): the ticks from it to the note's "off" (0 = not known), for ScheduledNotes;
+    // −1: a note of no length on a generator (its channel's next note ends it, round 190oz); noOffLength (−2): one on FL's
+    // Sampler, which never gets an "off" (round 190tc, core/NoLength.h)
     float lengthTicks = 0.0f;
     // The note's identity (round 190ej): ScheduledNotes gives each scheduled note's "on" a number and its "off" the same
     // one (0 = none: a live key, an arpeggio, a VFX's output). FL gives every note its own voice and ends that voice at

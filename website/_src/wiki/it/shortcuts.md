@@ -1,5 +1,5 @@
 ---
-source: a2ec4e231c
+source: 562e27ae87
 ---
 ![La finestra Gestisci scorciatoie: un elenco di azioni con ricerca e i tasti di ciascuna](/assets/img/wiki/shortcuts.webp)
 
@@ -146,7 +146,7 @@ Questi tasti funzionano solo nel flusso a lancio di clip.
 | `Ctrl+U` | Spezza sulla griglia |
 | `Ctrl+G` | Unisci note adiacenti |
 | `Ctrl+L` | Legato |
-| `Shift+D` | Accorcia le note alla griglia |
+| `Shift+D` | Scarta le durate: le note perdono la durata (note a step di FL, disegnate come pillole) |
 | `Ctrl+P` | Porta attiva o disattiva per la selezione |
 | `Alt+M` / `Shift+Alt+M` | Silenzia, riattiva la selezione |
 | `Alt+V` | Note fantasma attive o disattive |

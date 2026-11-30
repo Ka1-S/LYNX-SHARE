@@ -72,6 +72,24 @@ void automationLineTo (juce::Path& path, float x0, float y0, float x1, float y1,
 
 // Opens (or brings to front) the point editor window of an automation.
 void openAutomationEditor (AudioEngine& engine, int automation);
+// Round 190tc (FL 2026's Target links panel in that window): the main window shows where a target's control is ("Locate
+// target link parameter": the Mixer at its insert and slot, the channel's window...), and selects an automation's clips in
+// the Playlist ("Select automation clips in the playlist"). Unset: the buttons do nothing.
+std::function<void (const AutomationTarget&)>& locateTargetHandler();
+std::function<void (int automation)>& selectAutomationClipsHandler();
+// the targets an automation clip drives, as its Target links list shows them (its links, else its one target; none for a
+// live controller link)
+std::vector<AutomationTarget> automationTargets (const Automation& a);
+// --flparity190tctest / shots: the Target links panel of automation `automation`'s open window (nullptr: not open);
+// press(button) with FL's order 0 + … 6 select; rows; adding / animating state
+juce::Component* targetLinksPanelOf (int automation);
+bool pressTargetLinksButton (int automation, int button, int row = -1);
+struct TargetLinksState
+{
+    int rows = -1, selected = -1; // −1 rows: no window open for it
+    bool adding = false, animating = false;
+};
+TargetLinksState targetLinksState (int automation);
 void closeAutomationEditors();
 
 // Round 177b: LYNX's modulators window (one list: shape, rate, phase, routes with their depth), and the parameter

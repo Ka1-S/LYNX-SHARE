@@ -1,5 +1,5 @@
 ---
-source: a2ec4e231c
+source: 562e27ae87
 ---
 ![Het venster Sneltoetsen beheren: een doorzoekbare lijst van acties met de toetsen van elke actie](/assets/img/wiki/shortcuts.webp)
 
@@ -146,7 +146,7 @@ Deze toetsen werken alleen in de Clipstart-lay-out.
 | `Ctrl+U` | Chop tot het raster |
 | `Ctrl+G` | Aansluitende noten samenvoegen |
 | `Ctrl+L` | Legato |
-| `Shift+D` | De noten inkorten tot het raster |
+| `Shift+D` | Lengtes verwijderen: de noten verliezen hun lengte (FL's stapnoten, als pillen getekend) |
 | `Ctrl+P` | Porta aan of uit voor de selectie |
 | `Alt+M` / `Shift+Alt+M` | De selectie muten, unmuten |
 | `Alt+V` | Ghost notes aan of uit |

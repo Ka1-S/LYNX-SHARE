@@ -301,6 +301,11 @@ std::vector<Action> makeActions()
         { "pianoRoll.quickQuantize", TR_NOOP ("Quick quantize (starts and lengths)"), Context::pianoRoll, { chord ('Q', ctrl) } },
         { "pianoRoll.quantizeStarts", TR_NOOP ("Quantize starts"), Context::pianoRoll, { chord ('Q', shift) }, true },
         { "pianoRoll.quantizeHalf", TR_NOOP ("Quantize starts 50% (halfway to the grid)"), Context::pianoRoll, {} },
+        // FL's Edit › "Discard lengths" Shift+D (EEDiscLengthAction, ShortCut 8260; live check round 190tc: the selected
+        // notes, all when none is selected, become notes of no length — FL's pills, core/NoLength.h). LYNX's own "Shrink to
+        // grid" had Shift+D before: it stays, with no key (QUEUE-0.1.33 item 59, coordinator 11-30)
+        { "pianoRoll.discardLengths", TR_NOOP ("Discard lengths"), Context::pianoRoll, { chord ('D', shift) } },
+        { "pianoRoll.shrinkToGrid", TR_NOOP ("Shrink to grid"), Context::pianoRoll, {} },
         { "pianoRoll.follow", TR_NOOP ("Follow the playhead (auto scrolling) on/off"), Context::pianoRoll, {} },
         // FL's piano roll splitter (round 190fz, its hint "Right-click / shift+enter for alternate size"): the event
         // editor swaps with its alternate size (folded away by default) and back

@@ -659,6 +659,8 @@ public:
     // palette with the effects alone, its search box focused); the chosen effect lands in that slot. FL's single click
     // (the plugin menu at once) stays: the menu is closed when the second click comes.
     void showSlotSearch (int row);
+    // FL 2026's middle-click on a filled slot (round 190tc): its in-place "Plugin name" box over the slot
+    void renameSlotInPlace (int slot);
     // issue #206 follow-up (round 190qb): the Playlist header's "+ Add" (its insert effects column) opens this insert's
     // add menu on a click; a second press on that menu soon after is a double-click: the effect search for `row`
     void armSlotSearchOnSecondClick (const juce::MouseEvent& e, int row) { armSecondClick (e, row); }

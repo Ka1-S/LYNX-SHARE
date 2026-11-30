@@ -1243,6 +1243,8 @@ juce::var effectToVar (const EffectSlot& slot)
         e->setProperty ("flOrigin", flOriginToVar (slot.flOrigin));
     if (! slot.presetName.empty()) // the editor's preset name and A/B compare (round 129)
         e->setProperty ("preset", str (slot.presetName));
+    if (! slot.title.empty()) // (round 190tc: FL's own name for the slot, its "Plugin name" box)
+        e->setProperty ("title", str (slot.title));
     if (! slot.abOther.empty())
     {
         juce::Array<juce::var> other;
@@ -1342,6 +1344,7 @@ std::optional<EffectSlot> effectFromVar (const juce::var& e)
     slot.sendTracks[1] = juce::jlimit (0, maxMixerTracks - 1, (int) e.getProperty ("sendSustain", 0));
     slot.samplePath = e.getProperty ("sample", "").toString().toStdString();
     slot.presetName = e.getProperty ("preset", "").toString().toStdString();
+    slot.title = e.getProperty ("title", "").toString().toStdString();
     if (auto* other = e["abOther"].getArray())
     {
         for (int i = 0; i < other->size() && i < maxEffectParams; ++i)
@@ -1633,7 +1636,7 @@ juce::var clipsToVar (const std::vector<Clip>& list, const std::vector<int>* env
         const auto stretch = exactNumbers ? c.stretch : std::round (c.stretch * 1.0e6) / 1.0e6;
         const auto envelope = envelopes != nullptr && c.kind == ClipKind::audio && c.envelope >= 0 && c.envelope < (int) envelopes->size()
                                   ? (*envelopes)[(std::size_t) c.envelope] : -1;
-        const int used = envelope >= 0 ? 16 : c.groove != 0 ? 15 : c.followKey || c.keyShift != 0 ? 14 : c.fadeCurve != 0 ? 13 : c.linearFades != 0 || c.flFadeFlags != 0 ? 12 : c.fadeInTension != 0.0f || c.fadeOutTension != 0.0f ? 11 : c.uid != 0 ? 10 : stretch != 1.0 ? 9 : c.reversed ? 8 : pitch != 0.0 ? 7 : pan != 0.0 ? 6 : fraction != 0.0 ? 5 : c.muted ? 4
+        const int used = c.ghostsHidden ? 17 : envelope >= 0 ? 16 : c.groove != 0 ? 15 : c.followKey || c.keyShift != 0 ? 14 : c.fadeCurve != 0 ? 13 : c.linearFades != 0 || c.flFadeFlags != 0 ? 12 : c.fadeInTension != 0.0f || c.fadeOutTension != 0.0f ? 11 : c.uid != 0 ? 10 : stretch != 1.0 ? 9 : c.reversed ? 8 : pitch != 0.0 ? 7 : pan != 0.0 ? 6 : fraction != 0.0 ? 5 : c.muted ? 4
                        : (c.fadeIn > 0 || c.fadeOut > 0 || c.gain != 1.0f) ? 3 : 0;
         if (used > 0)
         {
@@ -1682,6 +1685,8 @@ juce::var clipsToVar (const std::vector<Clip>& list, const std::vector<int>* env
                 clip.add ((juce::int64) c.groove); // a Playlist pattern clip's groove (round 190fm): index 24
             if (used >= 16)
                 clip.add (envelope); // an audio clip's envelopes (round 190gi): index 25, into "clipEnvelopes"
+            if (used >= 17)
+                clip.add (true); // FL's "Show ghost notes" switched off (round 190tc): index 26 (an older LYNX skips it)
         }
 
         clips.add (clip);
@@ -1730,6 +1735,7 @@ std::vector<Clip> clipsFromVar (const juce::var& v, const Song& song)
                 clip.groove = c.size() >= 25 ? (std::uint32_t) juce::jmax<juce::int64> (0, (juce::int64) c[24]) : 0u; // (round 190fm)
                 if (const auto e = c.size() >= 26 ? (int) c[25] : -1; e >= 0 && e < (int) song.clipEnvelopes.size()) // (round 190gi)
                     clip.envelope = e;
+                clip.ghostsHidden = c.size() >= 27 && (bool) c[26]; // (round 190tc)
             }
 
             if (c.size() >= 7 && (int) c[5] == 2)

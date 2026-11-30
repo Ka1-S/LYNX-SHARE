@@ -177,6 +177,8 @@
 #include "core/LiveRecordView.h"
 #include "core/Recorder.h"
 #include "core/KeyMap.h"
+#include "core/NoLength.h"
+#include "core/EditorPolish.h"
 #include "core/EventPaneSplit.h" // round 190fz
 #include "core/UndoKeys.h"
 #include "core/SortOnce.h"
@@ -18244,3 +18246,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Batch292Tests190sw.inc" // round 190sw (0.1.33): #292 routing cables, #322 macOS's menu bar, #289 the hardware outputs export
 #include "Rea033_190taTests.inc" // round 190ta (0.1.33 REA gap-hunt): the small FL-exact gaps it fixed
 #include "Details2_190tdTests.inc" // round 190td (0.1.33 details follow-ups): undo names per layout (D2), the Esc switch (D1), undo reselects
+#include "FlParity190tcTests.inc" // round 190tc (0.1.33 FL parity D1): notes of no length, Discard lengths, Shift+5 rows, ghosts, target links

@@ -462,7 +462,7 @@ gesture or reduced scope · **No** = absent (searched, not found). Locations are
 | R19 | Partial | Ctrl+A, Esc. No invert/random/off-grid selection |
 | R20 | No | — |
 | R21 | Partial | Alt+M mutes, Shift+Alt+M unmutes the selection (FL keys, round 167j); no note grouping |
-| R22 | Yes | One undo step each, on the selection or all notes (`core/NoteEdit.cpp`): Ctrl+U chop to grid, Ctrl+G join touching notes, Ctrl+L legato, Shift+D shrink to grid, Shift+Q quantise starts, Ctrl+Q (and Ctrl+Alt+Q) quantise starts and lengths; also in the roll's … menu |
+| R22 | Yes | One undo step each, on the selection or all notes (`core/NoteEdit.cpp`): Ctrl+U chop to grid, Ctrl+G join touching notes, Ctrl+L legato, Shift+D discard lengths (FL's, round 190tc; Shrink to grid keeps a menu item and no key), Shift+Q quantise starts, Ctrl+Q (and Ctrl+Alt+Q) quantise starts and lengths; also in the roll's … menu |
 | R23 | Partial (first set) | **Arpeggiate (Alt+A), Strum (Alt+S), Flip (Alt+Y), Randomise (Alt+R), Scale levels (Alt+X), Limit (Alt+K)** in `ui/NoteToolDialogs.*` (maths in `core/NoteTools.cpp`, unit-tested): live preview on the pattern, Accept = one undo step, Cancel/close restores. Not done: chop, quantise, articulate, flam, period slicing, LFO, melody/chord generators (dialogs) |
 | R24 | **Done** | Wheel / Shift+wheel scroll (**smooth: glides at the display rate; trackpad deltas scroll proportionally; a horizontal wheel scrolls sideways**), Ctrl+wheel horizontal zoom **anchored at the mouse**, **Ctrl+Alt+wheel vertical zoom, Shift+Alt+wheel nudges the selection by the grid, PageUp/PageDown, Shift+1/2/3 (1, 4, 16 bars), Shift+4 all, Shift+5 selection, Shift+0 centre on the playhead, middle-drag pans, middle-drag on the keyboard zooms vertically around the clicked key**. The editors paint opaque (no flicker of what is behind) |
 | R25 | Yes | Keyboard click auditions (drag glides over the keys); clicking/moving a note also auditions (a LYNX choice, R26). The keyboard is wider (72 px), labels every C with its octave in a font that follows the row height, names every white key when rows are ≥ 16 px, tints scale keys and lights the hovered key and its grid row; notes show their name whenever it fits |
@@ -654,7 +654,7 @@ select-unused, ripple editing and Shift+drag time-selection move/copy.
 12. **Quick note operations (R22, R18).** Add one-key note operations, each one undo step and acting on the
     selection (or all notes when nothing is selected):
     - *Chop to grid* (Ctrl+U), *Join touching notes* (Ctrl+G), *Make legato* (Ctrl+L inside the roll),
-      *Shrink to grid* (Shift+D), *Quantise starts* (Shift+Q) and *Quantise* (Ctrl+Q, starts + lengths).
+      *Discard lengths* (Shift+D, FL's), *Shrink to grid* (no key), *Quantise starts* (Shift+Q) and *Quantise* (Ctrl+Q, starts + lengths).
     - Rotate within the bar (Ctrl+Shift+Left/Right).
    - **Status:** Done (core/NoteEdit.cpp, unit-tested).
 13. **Playlist time selection (P13, P14, P15, A1).** Ctrl+drag on the ruler makes a *time selection* that also
