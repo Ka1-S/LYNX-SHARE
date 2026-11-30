@@ -97,7 +97,7 @@ std::string zoneNameOf (const std::string& path);
 // ---- importing (issue #157 asks for SoundFont / SFZ programs; FL converts them with its own importers, which were not
 // read: LYNX's mapping, approximate). An .sfz's regions as zones: sample (with default_path, relative to `folder`),
 // lokey / hikey / key, lovel / hivel, pitch_keycenter, pitch_keytrack, transpose, tune, volume / gain, pan, offset,
-// loop_mode, loop_start / loop_end. Each zone's format (frames, channels, rate, bits) is left for the caller to fill
+// loop_mode, loop_start / loop_end; (round 190sx) trigger=release and sw_last / sw_default on LYNX's zone record. Each zone's format (frames, channels, rate, bits) is left for the caller to fill
 // from the file; `resolve` turns the joined path into an existing file ("" = missing: the region is skipped).
 Program programFromSfz (const sfz::Parsed& parsed, const std::string& folder, const std::function<std::string (const std::string&)>& resolve);
 } // namespace lynx::dw
