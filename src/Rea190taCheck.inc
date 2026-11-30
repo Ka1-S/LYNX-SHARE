@@ -61,10 +61,9 @@
             const auto i = list.indexOf (a), j = list.indexOf (b);
             return i >= 0 && j >= 0 && i < j;
         };
-        const auto suffix = juce::SystemStats::getEnvironmentVariable ("LYNX_SHOT_SUFFIX", {});
-        const auto shootMenu = [&shots, &suffix] (const juce::String& name, const juce::PopupMenu& menu) {
-            if (shots.isNotEmpty())
-                saveMenus (juce::StringArray { name }, std::vector<juce::PopupMenu> { menu }, shots + "-" + name + suffix + ".png");
+        const auto shootMenu = [&shots] (const juce::String& name, const juce::PopupMenu& menu) {
+            if (shots.isNotEmpty()) // (the PNG writer adds LYNX_SHOT_SUFFIX itself, ui/ShotScale.h)
+                saveMenus (juce::StringArray { name }, std::vector<juce::PopupMenu> { menu }, shots + "-" + name + ".png");
         };
         const auto layoutBefore = layoutstyle::current();
         layoutstyle::setCurrent (layoutstyle::Style::pattern);
