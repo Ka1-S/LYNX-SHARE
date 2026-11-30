@@ -106,6 +106,17 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   in the Piano roll, its grid and keyboard, and the velocity lane's level. FL's pointers on 11 elements (a hand on buttons,
   slots and Browser entries; up-down on the Channel rack's track numbers and the tempo). A middle click on a Playlist track
   header or a channel button opens "Rename, color and icon", and the wheel over the Playlist ruler zooms.
+- **About 40 more of FL Studio's menu items and keys** (the 0.1.33 REA gap-hunt, checked against FL Studio 2026 live):
+  - Piano roll: Time markers › Add one every (bar / 2 / 4 / 8 bars), Add two... (a marker at each end of the time selection,
+    also in the Playlist) and Delete; Select › Time around selection / Previous time / Next time (Ctrl+Enter, Ctrl+Left,
+    Ctrl+Right); the chord tool's "Multiple selection" menu;
+  - Channel rack: Color selected (gradient / random / all), Mute and Unmute selected, Set swing mix for selected, Select
+    mixer tracks for the selected channels;
+  - Browser: Open in a new Sampler / Granulizer / Slicer / Slicex channel on samples; the options menu's Search, Navigation
+    history, Actions and Structure sections; Ctrl+Up collapses the tree;
+  - Mixer: Alt+click resets a track's input or output to (none); a middle click on "+" opens Add multiple...;
+  - the time display's SMPTE 120 fps; the Audio editor's spectrum from 64 to 8192 bands; the Tempo tapper remembers Apply
+    tempo; holding A flips STRETCH while dragging an audio clip's edge; Live's "Select on Launch" in the Clip-launch clip menu.
 
 **Changed**
 - New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
@@ -139,6 +150,10 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   plain arrows moved the selected notes or clips; Settings › LYNX extras › "Arrow keys move the selection without Shift" (off)
   brings that back. The Clip-launch and Simple layouts keep Live's plain arrows on the selection.
 - Live's clip drag in the Session grid starts after 4 pixels of movement, as in Live (it was 5).
+- **F2 in the Browser is FL Studio's "Find previous"** (as Shift+F3); renaming a plugin in the Plugin database keeps its menu
+  item but has no key now.
+- Fruity Emphasizer: the clipping switch reads CLIPPING HARD / SOFT, as in FL Studio (the same parameter; saved projects are
+  unchanged).
 
 **Fixed**
 - Linux: dragging files from a Qt file manager onto the Playlist now shows the clip outline while dragging. LYNX asked for
