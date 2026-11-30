@@ -126,6 +126,13 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - Live's behaviours in the Clip-launch layout: Esc cancels a clip drag in the Session grid, and an empty Browser search reads
   "No Results". In the Pattern layout Alt+wheel over the Playlist steps through FL Studio's zoom levels ("Zoom level N").
 - Notes and clips brought back by Undo come back selected, as in FL Studio (Live's way in the Clip-launch layout: notes only).
+- **FL Studio's notes of no length** (from .flp files, and Piano roll › Edit › Discard lengths, Shift+D): kept as such, drawn
+  as FL's small pills, and played as FL plays them (a generator ends one at the channel's next note; FL's Sampler lets it
+  sound on).
+- Playlist: Shift+5 zooms the tracks to the selection by FL Studio's rule (up to its 280-pixel rows); the track menu's "Show
+  ghost notes"; the Automation editor's Target links panel (add, remove, settings, locate, animate).
+- Mixer: a middle click on a filled effect slot renames it in place, as FL Studio's "Plugin name" box; FL's own slot names
+  are read from .flp files ("1 Fruity Parametric EQ 2"...).
 
 **Changed**
 - New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
@@ -171,6 +178,9 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
     Piano roll's menu turns it on). Before, the left edge resized it;
   - **undo names are FL Studio's** ("Undo playlist move clip", "piano roll add note", "knob tweak (KICK - Volume)"), and
     the History starts with FL's "Last reset".
+- **Shift+D in the Piano roll is FL Studio's "Discard lengths"**; LYNX's "Shrink to grid" stays in the menu, with no key.
+- FL projects with step notes (notes of no length) on Samplers with the volume envelope on now sound closer to FL Studio:
+  those notes ring on as FL lets them instead of stopping after one step.
 
 **Fixed**
 - Linux: dragging files from a Qt file manager onto the Playlist now shows the clip outline while dragging. LYNX asked for
