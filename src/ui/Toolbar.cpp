@@ -521,6 +521,11 @@ void TimeDisplay::mouseUp (const juce::MouseEvent& e)
 
 void TimeDisplay::showMenu()
 {
+    buildMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
+}
+
+juce::PopupMenu TimeDisplay::buildMenu() // (round 190ta: built apart for --rea190tatest's pictures)
+{
     juce::PopupMenu menu;
     menu.addSectionHeader (tr ("Mode"));
     auto set = [this] (Mode m, int rate) {
@@ -543,7 +548,7 @@ void TimeDisplay::showMenu()
         menu.addItem (juce::String (timecode::menuLabel (i)), true, mode == Mode::smpte && smpteRate == i, [set, i] { set (Mode::smpte, i); }); // (round 190ta: FL's words)
     if (look == toolbarlayout::Look::fl) // round 190so (issue #343, LYNX extra): REAPER's "Secondary time unit"
         menu.addSubMenu (tr ("Secondary time unit (LYNX)"), secondaryUnitMenu());
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
+    return menu;
 }
 
 juce::PopupMenu TimeDisplay::secondaryUnitMenu()

@@ -13487,3 +13487,4 @@ countries: pl
 "Multiple selection" = "Zaznaczenie wielokrotne"
 "Select on Launch (Pref)" = "Zaznacz przy uruchomieniu (Pref)"
 "Custom..." = "Własne..."
+"HARD|SOFT" = "TWARDY|MIĘKKI"

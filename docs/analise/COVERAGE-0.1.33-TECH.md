@@ -112,9 +112,11 @@ The FL shortcut codes come from the form inventory (ShortCut values). LYNX's def
 
 - **No FL key lands on a different LYNX action, with two exceptions.**
   - **Shift+D in the Piano roll.** It is FL's "Discard lengths" (0x2044): the notes become zero-length step notes. LYNX
-    uses Shift+D for its own "Shrink to grid". The fix waits for LYNX's stored "no length" note (QUEUE 59).
-  - **F2 in the Browser.** FL's options menu gives F2 to "Find previous" (VK 113) and F3 to "Find next". LYNX: Shift+F3
-    = previous, F2 = rename a plugin in the Plugin database. This needs a live check (QUEUE 60).
+    uses Shift+D for its own "Shrink to grid". Decided (coordinator, 11-30): match FL once LYNX's stored "no length" note
+    exists; "Shrink to grid" then stays an unbound action in Manage shortcuts (QUEUE 59).
+  - **F2 in the Browser: fixed.** FL's options menu (live, 11-30) gives F2 to "Find previous" and F3 to "Find next".
+    LYNX had Shift+F3 = previous and F2 = rename a plugin. Now `browser.findPrevious` = F2 (Shift+F3 kept) and
+    `browser.rename` is unbound (FL gives it no key).
 - **FL keys LYNX leaves free.** Ctrl+Shift+P Open in project browser, Alt+Shift+G Enable groups, Alt+F1 Gopher and
   Shift+6 step-sequencer zoom.
 - **FL keys this round binds.** Ctrl+Up "Collapse structure" in the Browser (FL's SBCollapseBtn hint and its options
@@ -141,7 +143,6 @@ No change is needed.
 | Piano roll › Select | **Select time around selection / Select previous time / Select next time**, Ctrl+Enter / Ctrl+Left / Ctrl+Right, after Invert selection | ShortcutsModule EESelAroundSel / EESelPrev / EESelNext (mainmenu_toolbar.tsv 0705-0707), EEMenu 0227-0229 | pianoroll-0227..0229 |
 | Chord progression tool | **FL's multiple-selection menu**. With several chords selected, Lock / Unlock, Main notes / Bass note On / Off, Regenerate, Invert, Transpose, Fixed bass, Extra notes, Voicing, Color, Snap existing notes, Copy, Paste and Delete act on every selected chord. Before, only the right-clicked chord changed. | DFM MultiSelMenu (prtools.tsv 0205-0261) | prtools-0206..0261 (34 rows) |
 | Channel rack menu | **Color selected › Gradient... / Random / All...**, **Mute selected**, **Unmute selected** (between Group selected and Transpose selected); **Set swing mix for selected › 0-100 % / Custom...**, **Select mixer tracks for the selected channels** | DFM SSMenu (rack.tsv 0065-0084); FL 26.1 change log "select all mixer tracks for the channels selected" | rack-0066..0070, 0073..0077, 0084; flchg-0383 |
-| Channel menu | **Ungroup selected...** after Group selected | DFM ChannelMenu (rack.tsv 0007) | rack-0007 |
 | Browser sample menu | **Open in new sampler / Fruity Granulizer / Fruity Slicer / Slicex channel** (Slicer 2 not built) | REA_rodada143 B3 (FL 2026 capture br_file.png) | browser-X008 (partial) |
 | Browser options menu | FL's first sections: **Search** (Find previous / next, greyed without a search as in FL), **Navigation history** (Previous / Next), **Actions** (Send previous / next to selected channel), **Structure** (Collapse structure, **Ctrl+Up**) | DFM BrowserMenu (edisontools.tsv 0441-0470); SBCollapseBtn hint "Ctrl+Up Collapse structure" | edisontools-0442/0443/0454/0455/0457/0458, browser-0002 |
 | Time display | FL's 13th rate **SMPTE 120 fps** (appended: old indexes stay) and FL's words "SMPTE 29.97 fps (drop)" / "SMPTE 29.97 (non-drop)" | DFM TimeMenu (playlist.tsv 0171-0183) | playlist-0183 |
@@ -152,7 +153,7 @@ No change is needed.
 | Playlist | holding **A** at the press flips the STRETCH switch for an audio clip's edge drag | FL 26.1 #21307 | flchg-0146 |
 | Piano roll | the **Slice tool cuts straight down** unless Shift is held (the Playlist since 190st) | FL 25.1 #19235 | flchg-0535 |
 | Tempo tapper | **Apply tempo** is remembered (ui-options `tapperApplyTempo`) | FL 25.2.5 #21468 | flchg-0166, 0170 |
-| Emphasizer | the button reads **CLIPPING** (its parameter keeps the name "Soft clipping": saved files unchanged) | FL 25.2.1 #21156 | flchg-0201 |
+| Emphasizer | **CLIPPING HARD / SOFT**: a caption and a two-way choice on the same parameter (it keeps the name "Soft clipping": saved files unchanged) | FL 25.2.1 #21156; FL 2026 live `raw/fl-emphasizer.png` | flchg-0201 |
 | Clip-launch clip menu | Live's last item **Select on Launch (Pref)**. On by default, as LYNX always selected. Off: a press on a launch button leaves the selection and the Clip View alone. | Live 12.4 clip menu capture (details2_190ld A4) | session-026 |
 
 **Formats and sound:** nothing changes in saved files, .flp / .als / .dawproject round-trips or sound. The new
@@ -189,28 +190,56 @@ The bigger gaps went to `tracker/QUEUE-0.1.33.md` items 59-71, with evidence pat
   Session In/Out, clip envelopes for device parameters, Transpose / Detune in the Clip View, device parameters inline,
   session ring (QUEUE 69). The top Live-natives rows (Racks, .als read / write, warping) stay partial (value 5).
 
-## 6. Live checks needed (40 rows; one GUI batch, QUEUE 71)
+## 6. Live checks (FL 2026 and Live 12, 11-30; `/mnt/e/lynx-work/rea033_190ta/LIVECHECKS.md`)
 
-**FL 2026:**
-- Main menu and Piano roll: Enable groups (Alt+Shift+G, toolbar F), Tools › Remix a song, Shift+6 step-sequencer zoom,
-  Flip separator vs Shift+Enter, Piano roll View › Note colors / Incremental scrolling, Time markers › Place loop, the
-  Loop mode button.
-- Playlist: Set time signature... on a signature marker; middle-click on an empty Playlist (FL: picker; LYNX pans).
-- Channel rack: channel Preview / Select in playlist / Show waveform preview / Auto fill / Advanced fill, Auto switch
-  display filter, Focus selected channel on playback.
-- Channel wrapper and Mixer: wrapper Captionize and its solo gesture, Mixer input latency button and "Link all
-  parameters...", the wheel menu's Solo, the parameter control form's Control type.
-- Edison: Quick rename.
+Two short GUI sessions on 11-30:
+- GUI lock held 06:19-06:28 and 06:32-06:35;
+- every input went through the idle gate and safeinput, with the input wall held only for each batch; no input was dropped;
+- FL was closed with No to save; Live's trial info box was answered OK.
 
-**Live 12:**
-- Session: Session In/Out, slot MIDI-mapping threshold.
-- Editing: Split / Join notes, Insert Onsets, .adg with a VST3 state, Slice to New MIDI Track (warped), .als Simpler export.
-- Link: phase bar, Start Transport With Tap Tempo, a two-peer proof.
-- Arrangement: header "Assign Track Color to Clips".
+**22 of the 40 rows are answered.** What they changed in LYNX:
+- **FL's channel menu shows no group items** (Group / Rename group / Ungroup selected), whether one or two channels are
+  selected or the channel is in a filter group. This round's "Ungroup selected..." was removed from LYNX's channel menu.
+- **Emphasizer** reads "CLIPPING HARD / SOFT", so LYNX shows the same.
+- **Piano roll "Select time around selection"** is enabled with nothing selected (then the view's span).
+- **The Browser's F2** is FL's "Find previous".
+
+What they confirmed, with no LYNX change:
+- the Piano roll Time markers menu (FL 2026 has no Place loop there, so that row is n/a);
+- the Select menu keys;
+- the time display menu, 120 fps included;
+- the Browser sample menu (FL also has Fruity Slicer 2);
+- middle-click on the Mixer "+" (Add multiple);
+- Flip separator = Shift+Enter.
+
+**Answered with no LYNX change yet:**
+- **FL:**
+  - channel Preview / Select in playlist are not in FL 2026's channel menu (n/a);
+  - Show waveform preview and Auto fill are greyed;
+  - the Advanced fill window (Fill type / Sequence length / Interval);
+  - Note colors (palette and presets);
+  - Incremental scrolling (on by default);
+  - Enable groups (Options › Switches, Shift+Alt+G, on);
+  - Remix a song (Tools);
+  - middle-click on an empty Playlist lane does nothing;
+  - the time-signature marker's menu has Set time signature...;
+  - Shift+6 zooms horizontally only;
+  - Link all parameters... is in the Mixer's options;
+  - the channel window's menu has no Captionize.
+- **Live:**
+  - Session In/Out sections;
+  - the Arrangement header menu has Assign Track Color to Clips.
+
+**Still open (18):**
+- **FL rows needing longer set-ups (6):** wrapper solo gesture, input latency button, the wheel menu's Solo, parameter
+  Control type, Edison Quick rename, Loop mode button.
+- **Live rows needing hardware, a second Link app or prepared sets (12).**
+
+These stay in QUEUE 71.
 
 ## 7. Owner decisions
 
-All are reversible product choices. The recommended option stands unless the owner objects (QUEUE 70):
+Accepted by the coordinator on 11-30 (QUEUE 70):
 
 - **(a) Live's 219 grooves can't be copied.** Grow LYNX's own groove bank, and list an installed Live's .agr grooves in
   the Browser at run time.
@@ -227,10 +256,11 @@ All are reversible product choices. The recommended option stands unless the own
 - **FL's manual.** The FL 2026 install has no manual pages, only `WhatsNew.htm`. FL behaviour comes from the form
   inventories, the REA docs, the captures and the change log.
 - **Change-log unknowns.** 229 change-log rows stay unknown, almost all value 1.
-- **No live FL or Live checks in this round.** RAM is faulty, so the round was analysis-first; §6 lists the checks.
-- **Shots.** Two menus have FL 2026 reference captures from earlier rounds: the Channel rack menu
-  (details5_190mf `fl-rack-options-menu.png`) and the Browser options menu (details11_190oa `fl-browser-menu.png`; it also
-  shows F2 on Find previous, QUEUE 60). They are paired with LYNX at 100 % and @150 in
-  `/mnt/e/lynx-work/rea033_190ta/shots/pairs/`. For the other changed menus (Piano roll Time markers / Select, the
-  chord tool's multiple selection, the channel menu, the Browser sample menu) FL's form inventories are the reference,
-  and the LYNX pictures are `--rea190tatest <report> <prefix>`'s (`shots/lynx/`).
+- **Live checks.** 18 of the 40 rows are still open (§6): they need longer set-ups, hardware or a second Link app.
+- **Shots.** FL | LYNX pairs, at 100 % and @150, for every changed menu with an FL capture are in
+  `/mnt/e/lynx-work/rea033_190ta/shots/pairs/`:
+  - Channel rack menu, Browser options menu, Browser sample menu, Piano roll Time markers, Piano roll Select;
+  - the channel menu, time display menu, mixer track menu, Emphasizer and Live's clip menu.
+
+  The chord tool's multiple-selection menu has no FL capture (the chord tool needs a progression), so FL's form
+  inventory is its reference.

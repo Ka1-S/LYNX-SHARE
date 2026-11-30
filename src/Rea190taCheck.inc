@@ -235,11 +235,10 @@
             run (mainUi.rackMenuForSnapshot(), tr ("Select mixer tracks for the selected channels"));
             check ("rack menu: Select mixer tracks for the selected channels selects inserts 2 and 5",
                    mainUi.getMixerForSnapshot().getStripsForSnapshot().getSelection() == std::vector<int> { 2, 5 });
+            // (no "Ungroup selected..." in the channel menu: FL 2026 shows none of its group items there, live check
+            // 11-30 raw/fl-channel-menu-2sel.png; the filter menu's "Move selected channels to" holds it)
             shootMenu ("channel-menu", mainUi.getRackForSnapshot().getChannelMenuForSnapshot (0));
-            const auto channelMenu = rows (mainUi.getRackForSnapshot().getChannelMenuForSnapshot (0));
-            check ("channel menu: Ungroup selected... after Group selected...", before (channelMenu, tr ("Group selected..."), tr ("Ungroup selected...")));
-            run (mainUi.getRackForSnapshot().getChannelMenuForSnapshot (0), tr ("Ungroup selected..."));
-            check ("channel menu: Ungroup selected... takes the channel out of its group", offline.getSong().channels[0].group < 0);
+            check ("channel menu: no Ungroup selected... (FL 2026 shows none)", ! rows (mainUi.getRackForSnapshot().getChannelMenuForSnapshot (0)).contains (tr ("Ungroup selected...")));
         }
 
         // ---- the Browser: FL's sample menu "Open in new ... channel" items, the options menu's Search / Navigation history /
@@ -291,6 +290,17 @@
             check ("Browser: Ctrl+Up is the key map's browser.collapseAll (FL's \"Ctrl+Up Collapse structure\")",
                    collapse != nullptr && ! collapse->defaults.empty() && collapse->defaults.front().key == keys::up && collapse->defaults.front().mods == keys::ctrl);
             root.deleteRecursively();
+        }
+
+        // ---- the time display's menu and the mixer track menu as pictures (FL 2026 live references raw/fl-time-menu.png,
+        //      raw/fl-mixer-track-menu.png)
+        {
+            const auto timeMenu = mainUi.getTimeDisplayForSnapshot().buildMenu();
+            shootMenu ("time-display-menu", timeMenu);
+            const auto list = rows (timeMenu);
+            check ("time display menu: FL's SMPTE 120 fps last of the rates", list.contains ("SMPTE 120 fps") && list.indexOf ("SMPTE 120 fps") == list.indexOf ("SMPTE 72 fps") + 1,
+                   list.joinIntoString (" | "));
+            shootMenu ("mixer-track-menu", mainUi.getMixerForSnapshot().getStripsForSnapshot().buildMenu (1));
         }
 
         // ---- the time display: FL's 13 SMPTE rates with FL's words

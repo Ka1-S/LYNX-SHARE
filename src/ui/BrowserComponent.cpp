@@ -3072,7 +3072,7 @@ private:
             if (! n.pluginKey.empty()) // FL's renamed plugins (issue #11): "1_EQ" is then picked by typing 1 on an empty slot
             {
                 menu.addSeparator();
-                menu.addItem (tr ("Rename...") + "\tF2", [safe, key = n.pluginKey, original = n.original] {
+                menu.addItem (tr ("Rename...") /* (round 190ta: no key, F2 is FL's Find previous) */, [safe, key = n.pluginKey, original = n.original] {
                     if (safe != nullptr)
                         safe->renamePlugin (key, original);
                 });

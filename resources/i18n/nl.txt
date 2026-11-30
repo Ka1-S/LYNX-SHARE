@@ -13487,3 +13487,4 @@ countries: nl be
 "Multiple selection" = "Meervoudige selectie"
 "Select on Launch (Pref)" = "Bij starten selecteren (Pref)"
 "Custom..." = "Aangepast..."
+"HARD|SOFT" = "HARD|ZACHT"

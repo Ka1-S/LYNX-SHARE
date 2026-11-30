@@ -55,6 +55,7 @@ public:
         setRepaintsOnMouseActivity (true);
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
     }
+    juce::PopupMenu buildMenu(); // the right-click menu (modes, SMPTE rates), as showMenu shows it
     void update();
     void paint (juce::Graphics& g) override;
     void mouseUp (const juce::MouseEvent& e) override;

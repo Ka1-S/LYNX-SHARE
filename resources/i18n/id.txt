@@ -13487,3 +13487,4 @@ countries: id
 "Multiple selection" = "Pilihan ganda"
 "Select on Launch (Pref)" = "Pilih saat diluncurkan (Pref)"
 "Custom..." = "Kustom..."
+"HARD|SOFT" = "KERAS|LEMBUT"

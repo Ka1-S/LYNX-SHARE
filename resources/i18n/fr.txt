@@ -13487,3 +13487,4 @@ countries: fr be ch ca lu
 "Multiple selection" = "Sélection multiple"
 "Select on Launch (Pref)" = "Sélectionner au lancement (Préf)"
 "Custom..." = "Personnalisé..."
+"HARD|SOFT" = "DUR|DOUX"

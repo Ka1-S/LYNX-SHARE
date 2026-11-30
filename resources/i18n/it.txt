@@ -13487,3 +13487,4 @@ countries: it ch sm
 "Multiple selection" = "Selezione multipla"
 "Select on Launch (Pref)" = "Seleziona al lancio (Pref)"
 "Custom..." = "Personalizzato..."
+"HARD|SOFT" = "DURO|MORBIDO"
