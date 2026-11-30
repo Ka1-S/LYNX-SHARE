@@ -341,6 +341,26 @@
             const auto alone = render (quiet, exportopts::Channels::hardwareOutputs, error);
             check ("289 the channel on the Master muted: outputs 1-2 silent, output 3 still plays (one insert, one output)",
                    alone.getNumChannels() == 3 && alone.getRMSLevel (0, 0, alone.getNumSamples()) < 1.0e-6f && alone.getRMSLevel (2, 0, alone.getNumSamples()) > 0.01f);
+            // the Export window with the choice made (a picture only)
+            if (prefix.isNotEmpty())
+                if (auto panel = makeExportPanel (engine))
+                {
+                    panel->setSize (juce::jmax (panel->getWidth(), 900), juce::jmax (panel->getHeight(), 640));
+                    std::function<juce::ComboBox* (juce::Component&)> findBox = [&] (juce::Component& c) -> juce::ComboBox* {
+                        if (auto* box = dynamic_cast<juce::ComboBox*> (&c); box != nullptr && box->getNumItems() == 5
+                                                                             && box->getItemText (4) == tr ("Hardware outputs, one channel each (LYNX)"))
+                            return box;
+                        for (auto* child : c.getChildren())
+                            if (auto* found = findBox (*child))
+                                return found;
+                        return nullptr;
+                    };
+                    auto* box = findBox (*panel);
+                    check ("289 the Export window's Channels box has the choice", box != nullptr);
+                    if (box != nullptr)
+                        box->setSelectedItemIndex (4);
+                    both (*panel, panel->getLocalBounds(), "289-export-channels");
+                }
             const auto stereo = render (s, exportopts::Channels::stereo, error);
             check ("289 the stereo export is the Master as before (insert 1 not in it)", stereo.getNumChannels() == 2 && stereo.getNumSamples() == file.getNumSamples()
                                                                                               && [&] {
