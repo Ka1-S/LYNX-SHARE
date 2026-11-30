@@ -862,6 +862,12 @@ if(LYNX_BUILD_APP)
         src/ui/AudioToMidi.cpp
         src/ui/PolyEditor.cpp)
     target_sources(LYNX PRIVATE src/Main.cpp ${LYNX_APP_SOURCES})
+    # issue #359 (round 190th): LYNX's own waitpid, exported for the plugins it hosts (src/platform/ChildHygiene.h). In the
+    # executable only, never in LYNX's plugin build (it must not reach another host's process)
+    target_sources(LYNX PRIVATE src/platform/ChildHygiene.cpp)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_options(LYNX PRIVATE "LINKER:--export-dynamic-symbol=waitpid")
+    endif()
     # Ableton Link 4.1.1 (GPL-2.0-or-later, used under the GPLv3; third_party/link, round 190gl) with its bundled Asio
     # (Boost licence): header-only, used by src/engine/AbletonLink.cpp alone (it sets Link's and Asio's macros itself)
     set_source_files_properties(src/engine/AbletonLink.cpp PROPERTIES COMPILE_OPTIONS
