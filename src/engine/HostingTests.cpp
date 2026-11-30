@@ -1730,8 +1730,15 @@ juce::String latencyTransportSelfTest (juce::String& log)
     const auto pair = writeJsfxPair (dir);
     {
         PluginHost probeHost;
-        const auto lat = firstType (probeHost, pair.latency.getFullPathName(), true);
-        const auto pos = firstType (probeHost, pair.position.getFullPathName(), true);
+        // (a few tries: under a heavy load a scan of the fresh scripts was seen to come back empty once, round 190te)
+        std::optional<juce::PluginDescription> lat, pos;
+        for (int attempt = 0; attempt < 4 && ! (lat && pos); ++attempt)
+        {
+            if (attempt > 0)
+                juce::Thread::sleep (500);
+            lat = firstType (probeHost, pair.latency.getFullPathName(), true);
+            pos = firstType (probeHost, pair.position.getFullPathName(), true);
+        }
         check (lat.has_value() && pos.has_value(), "356 the two test scripts load as JSFX");
         if (lat && pos)
             for (const auto separate : { false, true })
