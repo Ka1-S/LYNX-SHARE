@@ -516,6 +516,7 @@ public:
         modifiedMark.setFont (theme::font (theme::type::small).italicised());
         modifiedMark.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         modifiedMark.setJustificationType (juce::Justification::centredLeft);
+        modifiedMark.setBorderSize ({ 0, 2, 0, 2 });
         modifiedMark.setTooltip (tr ("The choices differ from the chosen preset: Update keeps them in it"));
         modifiedMark.setInterceptsMouseClicks (false, false);
         sameAsLastButton.onClick = [this] { exportSameAsLast(); };
@@ -802,9 +803,9 @@ public:
             button (savePresetButton, "Save as...", 66);
             row.removeFromRight (4);
             presetBox.setBounds (row);
-            // the mark sits inside the box, left of its arrow, over the end of the name
-            const auto markWidth = juce::jmin (row.getWidth() / 2, 12 + juce::roundToInt (textcache::stringWidth (modifiedMark.getFont(), modifiedMark.getText())));
-            modifiedMark.setBounds (row.getRight() - 22 - markWidth, row.getY() + 1, markWidth, row.getHeight() - 2);
+            // the mark sits under the box, in the row's gap, so the preset's name stays whole
+            const auto markWidth = juce::jmax (row.getWidth(), 12 + juce::roundToInt (textcache::stringWidth (modifiedMark.getFont(), modifiedMark.getText())));
+            modifiedMark.setBounds (row.getX() + 2, row.getBottom(), markWidth, presetRowHeight - 26);
             area.removeFromTop (presetRowHeight - 26);
         }
         auto buttons = area.removeFromBottom (32);
@@ -966,8 +967,19 @@ public:
         g.setColour (theme::colour::border);
         const auto top = 22 + (additions ? presetRowHeight : 0);
         g.fillRect (x, top, 1, juce::jmax (0, columnsBottom - top - 8));
-        if (additions) // (and one under the presets row)
-            g.fillRect (16, 12 + 26 + (presetRowHeight - 26) / 2, getWidth() - 32, 1);
+        if (additions) // (and one under the presets row; issue #355: it leaves a gap for the "modified" mark)
+        {
+            const auto y = 12 + 26 + (presetRowHeight - 26) / 2;
+            if (modifiedMark.isVisible())
+            {
+                const auto from = modifiedMark.getX() - 4;
+                const auto to = modifiedMark.getX() + 8 + juce::roundToInt (textcache::stringWidth (modifiedMark.getFont(), modifiedMark.getText()));
+                g.fillRect (16, y, juce::jmax (0, from - 16), 1);
+                g.fillRect (to, y, juce::jmax (0, getWidth() - 16 - to), 1);
+            }
+            else
+                g.fillRect (16, y, getWidth() - 32, 1);
+        }
     }
 
 private:
@@ -1072,7 +1084,11 @@ private:
         deletePresetButton.setEnabled (chosenPreset() != nullptr);
         renamePresetButton.setEnabled (chosenPreset() != nullptr); // (issue #355)
         updatePresetButton.setEnabled (presetModified());
-        modifiedMark.setVisible (additions && presetModified());
+        if (const auto shown = additions && presetModified(); shown != modifiedMark.isVisible())
+        {
+            modifiedMark.setVisible (shown);
+            repaint (0, 12 + 20, getWidth(), presetRowHeight - 14); // (the line under the row leaves the mark its gap)
+        }
         const auto target = sameAsLastTarget();
         sameAsLastButton.setEnabled (target != juce::File());
         sameAsLastButton.setTooltip (target != juce::File()
