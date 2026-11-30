@@ -1788,8 +1788,15 @@ void onEndSignal (int sig)
 // web view in the forked copy, a helper thread of a library) has LYNX's crash handler, LYNX's plugin-call guard and
 // LYNX's SIGTERM / SIGHUP / SIGPIPE handlers: back to the default action there, as in a process LYNX did not start.
 // (exec resets them anyway; async-signal-safe: sigaction only)
+sigset_t startMask; // the message thread's signal mask as LYNX started (hardenSignals); empty unless LYNX's parent set one
+bool startMaskKept = false;
+
 void resetHandlersInForkedChild()
 {
+    // and the signal mask LYNX started with: a library may have blocked signals on the forking thread for good (libjack's
+    // jack_client_open blocks SIGPIPE; DeviceGuard puts the message thread's back, this covers every other thread)
+    if (startMaskKept)
+        sigprocmask (SIG_SETMASK, &startMask, nullptr);
     for (const auto sig : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS, SIGTERM, SIGHUP, SIGPIPE })
     {
         struct sigaction current {};
@@ -1845,7 +1852,13 @@ void hardenSignals() noexcept
 
         // issue #359: the forked copies of plugins (and LYNX's own) start without LYNX's crash and end-signal handlers
         static std::once_flag atFork;
-        std::call_once (atFork, [] { pthread_atfork (nullptr, nullptr, resetHandlersInForkedChild); });
+        std::call_once (atFork, [] {
+            startMaskKept = pthread_sigmask (SIG_SETMASK, nullptr, &startMask) == 0;
+            pthread_atfork (nullptr, nullptr, resetHandlersInForkedChild);
+        });
+        // SIGPIPE caught (not ignored) in every mode, before anything blocks or unblocks it: a write to a reader that went
+        // away fails with EPIPE instead of ending LYNX
+        quietBrokenPipes();
 
         // (close-on-exec: a plugin's helper program must not hold LYNX's end-signal pipe, round 190th)
  #if defined(__APPLE__)

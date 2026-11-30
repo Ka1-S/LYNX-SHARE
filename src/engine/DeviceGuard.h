@@ -20,6 +20,10 @@ namespace lynx::deviceguard
 {
 // `inner` behind the time limit (the same type name, device names and listeners)
 std::unique_ptr<juce::AudioIODeviceType> wrap (std::unique_ptr<juce::AudioIODeviceType> inner);
+// Issue #359 (round 190th; Linux / BSD, elsewhere `inner` as it is): `inner` with the calling thread's signal mask put back
+// after its scan and its createDevice. libjack's jack_client_open blocks SIGPIPE on the thread that calls it (the message
+// thread, from the Audio settings' scan) for good, and every program a plugin started from that thread inherited it.
+std::unique_ptr<juce::AudioIODeviceType> keepSignalMask (std::unique_ptr<juce::AudioIODeviceType> inner);
 // The test type: "Hangs on open" (its open never returns) and "Answers" (a silent device whose thread calls back in real
 // time). Only when platform::testMode() and LYNX_TEST_DEVICE_HANG=1, else nullptr.
 std::unique_ptr<juce::AudioIODeviceType> makeHangTestType (bool forCheck = false); // (forCheck: the self-test's own)

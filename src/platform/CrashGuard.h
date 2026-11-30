@@ -244,7 +244,8 @@ void startHangWatch (const std::string& folderUtf8, int stallMs = 2000) noexcept
 //   ("ended by SIGTERM ...") before LYNX ends as it did before. Without them the report could only say "closed".
 // - round 190dt: the plugin-call guard of call() (see the top of this file), on top of the crash handler.
 // - issue #359 (round 190th): the child of every fork() starts with the default action for the signals LYNX (or JUCE's
-//   crash handler) catches, and LYNX's handlers do nothing of LYNX's in a forked copy (a plugin's child process).
+//   crash handler) catches and with the signal mask LYNX started with, and LYNX's handlers do nothing of LYNX's in a
+//   forked copy (a plugin's child process). SIGPIPE is caught (quietBrokenPipes) in every mode.
 void hardenSignals() noexcept;
 // Issue #359 (round 190th; Linux / macOS, nothing on Windows): SIGPIPE answered by a handler that does nothing, instead
 // of SIG_IGN. A write to a reader that went away fails with EPIPE either way, but an ignored signal stays ignored across

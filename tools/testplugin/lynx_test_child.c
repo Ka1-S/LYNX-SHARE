@@ -4,8 +4,8 @@
  *   LYNX_TEST_CHILD_REPORT=/abs/child.txt LYNX --editortest "LYNX Test Child.clap" report.txt
  * Otherwise a 0.5 gain (in -> out). Its editor (CLAP gui, X11) draws nothing. When the host destroys the editor, on the
  * thread that does it, it runs these and appends one line each to $LYNX_TEST_CHILD_REPORT:
- *   probe=      a child (fork + exec of /bin/sh) reports its blocked signals, its ignored signals and the descriptors it
- *               inherited (it should get an empty mask, default dispositions and only 0 / 1 / 2)
+ *   probe=      children (fork + exec of grep and ls, no shell) report their blocked signals, their ignored signals and the descriptors they
+ *               inherited (they should get an empty mask, default dispositions and only 0 / 1 / 2)
  *   term=       a child that waits for SIGTERM and exits 0 on it: it must have exited within 3 s of the kill
  *   eof=        a child that reads its stdin (a pipe) until the end: it must end within 3 s of our closing the pipe
  *   nofork=     a child that does not exec (fork only, as JUCE's web view when it runs in the forked copy): SIGTERM must
@@ -103,25 +103,42 @@ static void reap_hard (pid_t pid)
 /* signals whose state a host must not hand on (SIGINT / SIGQUIT: a shell's background job gets them ignored) */
 static const int watched[] = { SIGHUP, SIGPIPE, SIGTERM, SIGCHLD, SIGALRM, SIGUSR1, SIGUSR2, SIGPROF, SIGCONT, SIGWINCH };
 
-static void run_probe (void)
+/* runs argv (fork + exec, no shell) with stdout into out[used...]; 1 = it ran and exited 0 */
+static int run_into (const char* const* argv, char* out, size_t size, size_t* used)
 {
-    char out[4096] = { 0 }, line[600];
     int fds[2];
-    if (pipe2 (fds, O_CLOEXEC) != 0) { report ("probe=FAIL pipe"); return; }
-    /* (ls lists the shell's descriptors from a child of its own: no pipe of a command substitution among them) */
-    const pid_t pid = spawn_sh ("grep -E '^Sig(Blk|Ign):' /proc/$$/status; ls -l /proc/$$/fd; exit 0", -1, fds[1]);
+    if (pipe2 (fds, O_CLOEXEC) != 0) return 0;
+    const pid_t pid = fork();
+    if (pid == 0)
+    {
+        dup2 (fds[1], 1);
+        execv (argv[0], (char* const*) argv);
+        _exit (127);
+    }
     close (fds[1]);
-    size_t used = 0;
     for (;;)
     {
-        const ssize_t n = read (fds[0], out + used, sizeof (out) - 1 - used);
-        if (n > 0) { used += (size_t) n; continue; }
+        const ssize_t n = read (fds[0], out + *used, size - 1 - *used);
+        if (n > 0) { *used += (size_t) n; continue; }
         if (n < 0 && errno == EINTR) continue;
         break;
     }
     close (fds[0]);
     int status = 0;
-    if (pid < 0 || wait_for (pid, &status, 3000) != 1) { if (pid > 0) reap_hard (pid); report ("probe=FAIL the probe did not finish"); return; }
+    if (pid < 0) return 0;
+    if (wait_for (pid, &status, 3000) != 1) { reap_hard (pid); return 0; }
+    return WIFEXITED (status) && WEXITSTATUS (status) == 0;
+}
+
+static void run_probe (void)
+{
+    char out[4096] = { 0 }, line[600];
+    size_t used = 0;
+    /* straight from here, no shell (dash clears the signal mask it inherits): grep reads its own status, ls lists its
+       own descriptors (its directory one aside) */
+    const char* const grep[] = { "/bin/grep", "-E", "^Sig(Blk|Ign):", "/proc/self/status", NULL };
+    const char* const ls[] = { "/bin/ls", "-l", "/proc/self/fd", NULL };
+    if (! run_into (grep, out, sizeof (out), &used) || ! run_into (ls, out, sizeof (out), &used)) { report ("probe=FAIL the probe did not finish"); return; }
     unsigned long long blocked = 0, ignored = 0;
     const char* b = strstr (out, "SigBlk:");
     const char* i = strstr (out, "SigIgn:");
@@ -147,8 +164,8 @@ static void run_probe (void)
         const int fd = atoi (num);
         const char* e = strchr (arrow, '\n');
         const size_t len = e != NULL ? (size_t) (e - arrow - 4) : strlen (arrow + 4);
-        if (fd <= 2)
-            continue;
+        if (fd <= 2 || (strncmp (arrow + 4, "/proc/", 6) == 0 && len >= 3 && strncmp (arrow + 4 + len - 3, "/fd", 3) == 0))
+            continue; /* (ls's own directory) */
         char one[300];
         snprintf (one, sizeof (one), " [%d %.*s]", fd, (int) (len < 250 ? len : 250), arrow + 4);
         if (strlen (fdlist) + strlen (one) + 1 < sizeof (fdlist))

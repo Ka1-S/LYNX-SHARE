@@ -667,6 +667,13 @@ void LynxDeviceManager::createAudioDeviceTypes (juce::OwnedArray<juce::AudioIODe
             std::unique_ptr<juce::AudioIODeviceType> inner (types.removeAndReturn (i));
             types.insert (i, deviceguard::wrap (std::move (inner)).release());
         }
+    // issue #359 (round 190th): libjack blocks SIGPIPE on the thread that opens a client (the message thread): put back
+    for (int i = 0; i < types.size(); ++i)
+        if (types[i]->getTypeName() == "JACK")
+        {
+            std::unique_ptr<juce::AudioIODeviceType> inner (types.removeAndReturn (i));
+            types.insert (i, deviceguard::keepSignalMask (std::move (inner)).release());
+        }
     if (auto test = deviceguard::makeHangTestType()) // (test mode, LYNX_TEST_DEVICE_HANG=1: the checks' hanging device)
         types.add (deviceguard::wrap (std::move (test)).release());
 }
