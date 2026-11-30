@@ -1662,6 +1662,7 @@ public:
     double trackZoomForSnapshot() const noexcept { return trackZoom; }
     int trackHeightForSnapshot (int track) const { return heightOf (track); }
     void zoomToSelectionForSnapshot() { zoomToSelection(); settleViewGlide(); }
+    void resetTrackZoomForSnapshot() { trackZoom = 1.0; refreshTrackLayout(); updateScrollBars(); repaint(); }
     OverviewBar& overviewForSnapshot() noexcept { return overview; }
     std::vector<int> clipSelectionForSnapshot() const { return selection; }
     viewstack::View viewNowForTests() const { return currentView(); }
