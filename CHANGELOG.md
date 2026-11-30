@@ -101,6 +101,11 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - **Export to the hardware outputs** (#289; a LYNX extra): Export › Channels › "Hardware outputs, one channel each" writes one
   multichannel file with a channel per audio device output, filled as the device would be (5.1 in the standard order). The
   stereo export is unchanged.
+- **FL Studio's details** (the 0.1.33 details pass): the hint bar shows FL's readouts under the mouse: the Playlist's grid
+  position and track, a clip's start, length and name, the ruler's bar and time, a note's position, length, key and velocity
+  in the Piano roll, its grid and keyboard, and the velocity lane's level. FL's pointers on 11 elements (a hand on buttons,
+  slots and Browser entries; up-down on the Channel rack's track numbers and the tempo). A middle click on a Playlist track
+  header or a channel button opens "Rename, color and icon", and the wheel over the Playlist ruler zooms.
 
 **Changed**
 - New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
@@ -129,6 +134,11 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - The Piano roll with 10,000 notes scrolls and zooms 15-20 % smoother, and the clip-launch grid redraws at the display's rate
   while clips play (about 99 instead of 48 frames a second).
 - The Playlist's and the Channel rack's playhead redraw costs less than in 0.1.32 again.
+- **Arrow keys in the Pattern layout now scroll, as in FL Studio**: the plain arrows scroll the Piano roll (3 semitones up /
+  down, sideways) and move the Playlist one track up / down; Shift+arrows move the selection, as before. Until 0.1.33 the
+  plain arrows moved the selected notes or clips; Settings › LYNX extras › "Arrow keys move the selection without Shift" (off)
+  brings that back. The Clip-launch and Simple layouts keep Live's plain arrows on the selection.
+- Live's clip drag in the Session grid starts after 4 pixels of movement, as in Live (it was 5).
 
 **Fixed**
 - Linux: dragging files from a Qt file manager onto the Playlist now shows the clip outline while dragging. LYNX asked for
