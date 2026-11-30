@@ -2217,6 +2217,13 @@ void ChannelRackComponent::mouseMove (const juce::MouseEvent& e)
     const auto area = areaAt (e.x, e.y, row);
     const auto step = area == Area::grid || area == Area::lane || area == Area::autoStep ? (e.x - gridLeft()) / stepWidth : -1;
     setHover (area, row, step >= 0 && step < (area == Area::grid || area == Area::autoStep ? shownSteps() : numSteps()) ? step : -1);
+    // round 190tb (capture C1): FL's pointers over the rack — the pointing hand on the channel button, the mute LED and the
+    // "+" row, the up-down arrow on the mixer track number (drag it to route); the knobs, steps and selectors keep the arrow
+    if (! nameDragged && ! autoNameDragged)
+        setMouseCursor (area == Area::name || area == Area::mute || area == Area::addRow || area == Area::autoName || area == Area::autoMute
+                            ? juce::MouseCursor::PointingHandCursor
+                        : area == Area::route ? juce::MouseCursor::UpDownResizeCursor
+                                              : juce::MouseCursor::NormalCursor);
 }
 
 void ChannelRackComponent::mouseExit (const juce::MouseEvent&)
@@ -3470,6 +3477,13 @@ void ChannelRackComponent::mouseDown (const juce::MouseEvent& e)
         }
 
         case Area::name:
+            // round 190tb (capture C2): FL's middle-click on the channel button opens "Rename, color and icon" for it
+            if (e.mods.isMiddleButtonDown() && ! e.mods.isLeftButtonDown() && ! e.mods.isRightButtonDown())
+            {
+                selectRows ({ row }, row);
+                rename (row);
+                return;
+            }
             if (flmods::popup (e.mods))
             {
                 if (! std::binary_search (engine.getSelectedChannels().begin(), engine.getSelectedChannels().end(), row))

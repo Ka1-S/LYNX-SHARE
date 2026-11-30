@@ -351,6 +351,7 @@ public:
     // round 190mq (issues #211, #212, #213): the view and the time selection, for --issueshot190mq
     double scrollTicksForTests() const noexcept { return scrollTicks; } // (round 190ou: --hwheel254test)
     double pixelsPerTickForTests() const noexcept { return pixelsPerTick; }
+    int scrollYForTests() const noexcept { return scrollY; } // (round 190tb: FL's plain arrows scroll)
     void setViewForTests (double firstTick, int rowPixels, int centreKey)
     {
         scrollTicks = firstTick;

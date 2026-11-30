@@ -1985,6 +1985,12 @@ void MixerStrips::mouseMove (const juce::MouseEvent& e)
             repaint (insertsArea (t).expanded (2));
     }
     setHover (part, t);
+    // round 190tb (capture D1): FL's pointers on a strip — the pointing hand on the fader, the mute / solo switch and the small
+    // switches (polarity, swap, arm); the name, the knobs, the meter and the routing row keep the arrow
+    setMouseCursor (part == Part::fader || part == Part::mute || part == Part::solo || part == Part::invert || part == Part::swap
+                            || part == Part::arm || part == Part::fold
+                        ? juce::MouseCursor::PointingHandCursor
+                        : juce::MouseCursor::NormalCursor);
 }
 
 void MixerStrips::mouseExit (const juce::MouseEvent&)
@@ -8421,6 +8427,10 @@ void EffectsPanel::mouseMove (const juce::MouseEvent& e)
         hoverAddTab = ! hoverAddTab;
         repaint (tab.expanded (2));
     }
+
+    // round 190tb (capture D1): FL's slot panel shows the pointing hand on a slot (its name, its on / off switch, its ▸) and on
+    // the input / output boxes; the mix knobs, the knobs and the EQ keep the arrow
+    setMouseCursor ((slot >= 0 && param < 0) || input != 0 || output ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
 
     if (slot != hoverSlot || param != hoverParam || led != hoverLed || input != hoverInput || eq != hoverEq || output != hoverOutput || arrow != hoverArrow)
     {

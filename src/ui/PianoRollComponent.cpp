@@ -1,4 +1,6 @@
 #include "ui/ShotShowing.h"
+#include "core/HoverReadout.h" // round 190tb
+#include "core/ArrowKeys.h" // round 190tb
 #include "engine/SafeWrite.h"
 #include "ui/WorkflowExtras.h" // round 190pf (the chord highlight switch)
 #include "ui/FlMods.h"
@@ -4574,6 +4576,8 @@ void PianoRollComponent::updateCursor (juce::ModifierKeys mods)
     }
     else if (p.y >= rulerTop && p.y < headerHeight && p.x >= keyboardWidth && flmods::ctrl (mods))
         cursor = gesture::Cursor::select;
+    else if (p.y >= rulerTop && p.y < headerHeight && p.x >= keyboardWidth) // round 190tb (capture B1): FL's ruler shows the hand
+        cursor = gesture::Cursor::point;
     else if (zoomWheelArea().contains (p))
         cursor = gesture::Cursor::resizeV; // (FL: crSizeNS)
 
@@ -4603,11 +4607,19 @@ ui::Hint PianoRollComponent::hintAt (juce::Point<int> p)
         const auto& n = notes[(std::size_t) i];
         return keyName (n.key) + "  " + juce::String (juce::roundToInt (n.velocity * 100.0f)) + "%";
     };
+    // round 190tb (capture B1): FL's hint bar readouts, "1:01:00 for 1:00:00  B3 / 47" on a note and "2:10:19  G4 / 55" on
+    // the grid (the position under the mouse, the key and its number); LYNX keeps the note's velocity after them
+    auto noteReadout = [&] (int i) {
+        const auto& n = notes[(std::size_t) i];
+        return tr ("{0} for {1}", { juce::String (readout::position (song, (double) n.start, false)), juce::String (readout::length (song, (double) n.length)) })
+               + "  " + juce::String (readout::key (keyName (n.key).toStdString(), n.key)) + "  " + juce::String (juce::roundToInt (n.velocity * 100.0f)) + "%";
+    };
+    const auto at = juce::String (readout::position (song, juce::jmax (0.0, xToTick (p.x)), false));
 
     if (p.x < keyboardWidth && p.y >= headerHeight && p.y < gridArea().getBottom())
     {
         hint.text = tr ("Keyboard: [LMB] hear the key (further right = louder)  [Ctrl][LMB] select its notes  [MMB] drag: taller / shorter keys");
-        hint.value = keyName (h.key) + "  " + tr ("vel {0}", { juce::String (juce::roundToInt (keyVelocityAt (p.x, h.key) * 127.0f)) });
+        hint.value = juce::String (readout::key (keyName (h.key).toStdString(), h.key)) + "  " + tr ("vel {0}", { juce::String (juce::roundToInt (keyVelocityAt (p.x, h.key) * 127.0f)) });
         return hint;
     }
 
@@ -4645,14 +4657,23 @@ ui::Hint PianoRollComponent::hintAt (juce::Point<int> p)
     {
         hint.text = tr ("{0} lane: [LMB] drag draws  [RMB] drag draws a line  [Shift][LMB] one value  [Alt][LMB] reset  [Alt][Wheel] over a note: adjust",
                         { laneName() });
+        // round 190tb (capture B1): FL's "2:01:01  Velocity - 46%", the lane's level under the mouse (not the note's)
+        const auto lane = velocityArea();
+        const auto level = juce::jlimit (0.0f, 1.0f, (float) (lane.getBottom() - 2 - p.y) / (float) juce::jmax (1, lane.getHeight() - 8));
+        auto levelText = laneValueText (level);
+        if (levelText.isEmpty()) // (as the lane's drag says it: the percent)
+            levelText = juce::String (juce::roundToInt (level * 100.0f)) + "%";
+        hint.value = at + "  " + laneName() + " - " + levelText;
         if (h.note >= 0)
-            hint.value = noteValue (h.note);
+            hint.value << "  (" << noteValue (h.note) << ")";
         return hint;
     }
 
     if (p.y >= rulerTop && p.y < headerHeight && p.x >= keyboardWidth)
     {
         hint.text = tr ("Ruler: [LMB] position  [Alt] no snap  [Ctrl][LMB], [RMB] or [2xLMB] drag selects the notes in a time range  [Ctrl][Wheel] or a pinch: zoom  [Shift][Wheel] scroll");
+        // round 190tb (capture B1): "2:10:19  0'03''" (the time from the pattern's start at the song's tempo)
+        hint.value = at + "  " + juce::String (readout::clock (juce::jmax (0.0, xToTick (p.x)) * 60.0 / (juce::jmax (1.0, song.bpm) * ppq)));
         return hint;
     }
 
@@ -4689,7 +4710,7 @@ ui::Hint PianoRollComponent::hintAt (juce::Point<int> p)
 
     const gesture::Mods m { mods.isShiftDown(), flmods::ctrl (mods), mods.isAltDown() };
     hint.text = actionHint (gesture::leftAction (tools.getTool(), targetAt (h), m, false), false);
-    hint.value = h.note >= 0 ? noteValue (h.note) : keyName (h.key);
+    hint.value = h.note >= 0 ? noteReadout (h.note) : at + "  " + juce::String (readout::key (keyName (h.key).toStdString(), h.key));
     return hint;
 }
 
@@ -6115,6 +6136,20 @@ bool PianoRollComponent::runAction (const std::string& id)
         || id == "pianoRoll.transposeUp" || id == "pianoRoll.transposeDown" || id == "pianoRoll.octaveUp" || id == "pianoRoll.octaveDown"
         || id == "pianoRoll.shiftLeft" || id == "pianoRoll.shiftRight")
         return editKeyAction (id); // (issue #327, round 190sj)
+    // round 190tb (capture 190tb B3x, core/ArrowKeys.h): the arrows alone. FL scrolls the view — Up / Down three semitones,
+    // Left / Right a few pixels — and the selection stays (Shift+arrows move it); the Clip-launch and Simple layouts, and
+    // the LYNX extra, move the selection as before
+    if (id == "pianoRoll.arrowUp" || id == "pianoRoll.arrowDown" || id == "pianoRoll.arrowLeft" || id == "pianoRoll.arrowRight")
+    {
+        if (! arrowkeys::plainScrolls (layoutstyle::current() == layoutstyle::Style::pattern))
+            return editKeyAction (is ("pianoRoll.arrowUp") ? "pianoRoll.transposeUp" : is ("pianoRoll.arrowDown") ? "pianoRoll.transposeDown"
+                                  : is ("pianoRoll.arrowLeft") ? "pianoRoll.shiftLeft" : "pianoRoll.shiftRight");
+        if (is ("pianoRoll.arrowUp") || is ("pianoRoll.arrowDown"))
+            glideBy (0.0, (is ("pianoRoll.arrowUp") ? -1.0 : 1.0) * arrowkeys::pianoRollRowsPerKey * rowHeight, true);
+        else
+            glideBy ((is ("pianoRoll.arrowLeft") ? -1.0 : 1.0) * arrowkeys::pianoRollPixelsPerKey / pixelsPerTick, 0.0, true);
+        return true;
+    }
     if (is ("pianoRoll.arpeggiate")) openNoteTool (NoteTool::arpeggiate);
     else if (is ("pianoRoll.strum")) openNoteTool (NoteTool::strum);
     else if (is ("pianoRoll.flip")) openNoteTool (NoteTool::flip);

@@ -9,6 +9,8 @@
 #include "core/DrawMode.h"
 #include "core/LayoutStyle.h"
 #include "core/PastePlace.h"
+#include "core/HoverReadout.h" // round 190tb
+#include "core/ArrowKeys.h" // round 190tb
 #include "ui/NewtoneEditor.h"
 #include "ui/PolyEditor.h"
 #include "ui/AraMenu.h"
@@ -6873,6 +6875,14 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
                         onToggleChannelWindow (channel);
                         return;
                     }
+        }
+
+        // round 190tb (capture A6): FL's middle-click on a track header opens its "Rename, color and icon" window
+        if (! simpleHeaders && e.mods.isMiddleButtonDown() && ! e.mods.isLeftButtonDown() && ! e.mods.isRightButtonDown() && track >= 0
+            && track < numTracks() && ! noteedit::isFoldedAway (engine.getSong(), track))
+        {
+            renameTrack (track);
+            return;
         }
 
         if (! flmods::popup (e.mods)) // round 177b: the lanes' fold arrow and "+A"
@@ -14835,6 +14845,15 @@ bool PlaylistComponent::runAction (const std::string& id)
     if (is ("playlist.cut")) { copySelection(); deleteSelection(); return true; }
     if (is ("playlist.paste")) { pasteClips(); return true; }
     if (is ("playlist.duplicate")) { duplicateSelection (false); return true; }
+    // round 190tb (capture 190tb A9x, core/ArrowKeys.h): FL's Up / Down alone scroll the Playlist a track and leave the
+    // selected clips where they are (Shift+Up / Down moves them); the Clip-launch and Simple layouts and the LYNX extra
+    // leave the plain arrows to whatever took them before
+    if ((is ("playlist.arrowUp") || is ("playlist.arrowDown")) && arrowkeys::plainScrolls (layoutstyle::current() == layoutstyle::Style::pattern))
+    {
+        if (drag == Drag::none)
+            glideBy (0.0, (is ("playlist.arrowUp") ? -1.0 : 1.0) * defaultRowHeight(), true);
+        return true;
+    }
     if (runStretchAction (id)) // round 190st (#314, #291): unbound keys (Manage shortcuts)
         return true;
 
@@ -16560,6 +16579,9 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
         }
         hint.text = tr ("Ruler: [LMB] song position  [RMB] or [Ctrl][LMB] or [2xLMB] drag: time selection (loop)  [Shift][LMB] drag: move it  [Ctrl][RMB] drag or [Ctrl][Wheel] or a pinch: zoom  [RMB] click: menu  [Alt] no snap");
         hint.hasMenu = true;
+        // round 190tb (capture A1j): FL's hint bar says where the mouse is on the ruler, "14:16:23" and "0'22''"
+        const auto tick = juce::jmax (0.0, xToTick (p.x));
+        hint.value = juce::String (readout::position (song, tick, true) + "  " + readout::clock (song.secondsForTicks ((std::int64_t) tick)));
         return hint;
     }
 
@@ -16635,6 +16657,10 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
             hint.text << "  " << tr ("[Shift][V] + drag: a unique copy  [Alt][RMB] hold: hear it");
         const auto& c = song.playlist[(std::size_t) h.clip];
         hint.hasMenu = true;
+        // round 190tb (capture A1b / A1e / A1f): FL's hint bar gives the clip's start "for" its length, "1:01:00 for 4:00:00",
+        // before the clip's name
+        const auto clipSpan = tr ("{0} for {1}", { juce::String (readout::position (song, (double) c.start, true)),
+                                                    juce::String (readout::length (song, (double) c.length)) }) + "  ";
         if (c.kind == ClipKind::pattern && c.pattern >= 0 && c.pattern < (int) song.patterns.size())
             hint.value = juce::String::fromUTF8 (song.patterns[(std::size_t) c.pattern].name.c_str());
         else if (c.kind == ClipKind::audio && c.channel >= 0 && c.channel < (int) song.channels.size())
@@ -16648,9 +16674,11 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
             if (automationEditable (h.clip) && automationBody (c).contains (p.toFloat()))
                 hint.value << "  " << curveValueText (h.clip, curveValueAt (h.clip, (double) c.offset + xToTick (p.x) - (double) c.start));
         }
+        if (h.target != gesture::Target::gainHandle)
+            hint.value = clipSpan + hint.value;
     }
-    else
-        hint.value = trackName (h.track);
+    else // round 190tb (capture A1a / A1o): the position under the mouse, then the track's name, as FL's "34:03:18  Synth Bass"
+        hint.value = juce::String (readout::position (song, juce::jmax (0.0, xToTick (p.x)), true)) + "  " + trackName (h.track);
 
     return hint;
 }
@@ -17273,7 +17301,9 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
 
     // issue #186 (core/WheelZones.h, a LYNX extra, off by default): the plain wheel zooms over the arrangement and
     // scrolls over the track headers; Ctrl does the other one. Off: Ctrl zooms, as in FL
-    if (wheelzones::zoomsHere (e.x < headerWidth, ctrl, wheel.deltaY != 0.0f))
+    // round 190tb (capture A5): FL's wheel over the time ruler zooms the time, as Ctrl+wheel does over the clips
+    const auto onRuler = e.y >= rulerTop && e.y < headerHeight && e.x >= headerWidth && ! ctrl && ! alt && ! shift && wheel.deltaY != 0.0f;
+    if (onRuler || wheelzones::zoomsHere (e.x < headerWidth, ctrl, wheel.deltaY != 0.0f))
     {
         gliding = false;
         // (issue #276, round 190qr: the LYNX extra "Zoom around the song position" keeps the playhead in place instead)
@@ -19189,6 +19219,8 @@ void PatternPicker::mouseMove (const juce::MouseEvent& e)
             tab = t;
     const auto row = rowAt (e.y);
     const auto add = addBounds().contains (e.getPosition());
+    // round 190tb (capture A1m): FL's picker shows the pointing hand on its items and its filter buttons
+    setMouseCursor (tab >= 0 || row >= 0 || add ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
 
     if (tab != hoverTab || row != hoverRow || add != hoverAdd)
     {

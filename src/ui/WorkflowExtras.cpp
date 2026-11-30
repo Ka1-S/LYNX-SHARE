@@ -21,6 +21,7 @@
 #include "core/TakeCleanup.h"
 #include "core/TransportEdit.h"
 #include "core/MuteKeys.h"
+#include "core/ArrowKeys.h" // round 190tb
 #include "core/SaveExtras.h" // round 190qo (#215, #251)
 #include "core/StartPage.h"
 #include "core/TrackOnly.h"
@@ -181,6 +182,8 @@ bool readUiOption (const juce::String& key, bool on)
         trackversions::patternMenus() = on;
     else if (key == "muteKeyToggles") // issue #249 (round 190oq, LYNX extra)
         mutekeys::setToggles (on);
+    else if (key == "plainArrowsMove") // round 190tb (LYNX extra): the plain arrows move the selection in the Pattern layout
+        arrowkeys::setPlainMoves (on);
     else if (key == "startPage") // issue #252 (round 190oq; on by default, FL-exact)
         startpage::setEnabled (on);
     else if (key == "rangeEdits") // round 190pa (P14, LYNX extra): Ctrl+Alt+drag ranges in the Pattern layout
@@ -292,6 +295,7 @@ juce::String uiOptionsText()
            + "\ntrackStates=" + juce::String (trackstates::patternMenus() ? 1 : 0) // (round 190op, P4)
            + "\ntrackVersions=" + juce::String (trackversions::patternMenus() ? 1 : 0) // (round 190pe, P20)
            + "\nmuteKeyToggles=" + juce::String (mutekeys::toggles() ? 1 : 0) // (round 190oq, issue #249)
+           + "\nplainArrowsMove=" + juce::String (arrowkeys::plainMoves() ? 1 : 0) // (round 190tb)
            + "\nstartPage=" + juce::String (startpage::enabled() ? 1 : 0) // (round 190oq, issue #252)
            + "\nrangeEdits=" + juce::String (rangeedit::patternLayoutOn() ? 1 : 0) // (round 190pa, P14)
            + "\nalwaysCollect=" + juce::String (saveextras::alwaysCollect() ? 1 : 0) // (round 190qo, issue #251)
@@ -370,6 +374,8 @@ std::optional<bool> extraOn (std::string_view id)
         return trackversions::patternMenus();
     if (id == "editing.muteKeyToggles") // round 190oq (issue #249)
         return mutekeys::toggles();
+    if (id == "editing.plainArrowsMove") // round 190tb
+        return arrowkeys::plainMoves();
     if (id == "general.startPage") // round 190oq (issue #252)
         return startpage::enabled();
     if (id == "playlist.rangeEdits") // round 190pa (P14)
@@ -486,6 +492,8 @@ bool setExtra (std::string_view id, bool on)
         trackversions::patternMenus() = on;
     else if (id == "editing.muteKeyToggles") // round 190oq (issue #249)
         mutekeys::setToggles (on);
+    else if (id == "editing.plainArrowsMove") // round 190tb
+        arrowkeys::setPlainMoves (on);
     else if (id == "general.startPage") // round 190oq (issue #252)
         startpage::setEnabled (on);
     else if (id == "playlist.rangeEdits") // round 190pa (P14)

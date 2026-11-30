@@ -360,12 +360,20 @@ std::vector<Action> makeActions()
         { "pianoRoll.deselect", TR_NOOP ("Deselect (notes and time)"), Context::pianoRoll, { chord ('D', ctrl) } },
         { "pianoRoll.muteNotes", TR_NOOP ("Mute the selected notes (all when none is selected)"), Context::pianoRoll, { chord ('M', alt) } },
         { "pianoRoll.unmuteNotes", TR_NOOP ("Unmute the selected notes (all when none is selected)"), Context::pianoRoll, { chord ('M', shift | alt) } },
-        { "pianoRoll.transposeUp", TR_NOOP ("Transpose up (the selected notes, a semitone)"), Context::pianoRoll, { chord (up, shift), chord (up) } },
-        { "pianoRoll.transposeDown", TR_NOOP ("Transpose down (the selected notes, a semitone)"), Context::pianoRoll, { chord (down, shift), chord (down) } },
+        { "pianoRoll.transposeUp", TR_NOOP ("Transpose up (the selected notes, a semitone)"), Context::pianoRoll, { chord (up, shift) } },
+        { "pianoRoll.transposeDown", TR_NOOP ("Transpose down (the selected notes, a semitone)"), Context::pianoRoll, { chord (down, shift) } },
         { "pianoRoll.octaveUp", TR_NOOP ("Transpose one octave up (the selected notes)"), Context::pianoRoll, { chord (up, ctrl) } },
         { "pianoRoll.octaveDown", TR_NOOP ("Transpose one octave down (the selected notes)"), Context::pianoRoll, { chord (down, ctrl) } },
-        { "pianoRoll.shiftLeft", TR_NOOP ("Shift left (the selected notes, one grid step)"), Context::pianoRoll, { chord (left, shift), chord (left) } },
-        { "pianoRoll.shiftRight", TR_NOOP ("Shift right (the selected notes, one grid step)"), Context::pianoRoll, { chord (right, shift), chord (right) } },
+        { "pianoRoll.shiftLeft", TR_NOOP ("Shift left (the selected notes, one grid step)"), Context::pianoRoll, { chord (left, shift) } },
+        { "pianoRoll.shiftRight", TR_NOOP ("Shift right (the selected notes, one grid step)"), Context::pianoRoll, { chord (right, shift) } },
+        // round 190tb (capture 190tb B3x / A9x, core/ArrowKeys.h): the arrows alone. FL 2026 scrolls the view with them (the
+        // Piano roll three semitones up / down and a few pixels sideways, the Playlist a track up / down); the Clip-launch and
+        // Simple layouts and the LYNX extra "Arrow keys move the selection without Shift" move the selection (the plain
+        // arrows were the transpose / shift actions' second keys since round 167j)
+        { "pianoRoll.arrowUp", TR_NOOP ("Up arrow: scroll up (FL), or transpose the selected notes up"), Context::pianoRoll, { chord (up) } },
+        { "pianoRoll.arrowDown", TR_NOOP ("Down arrow: scroll down (FL), or transpose the selected notes down"), Context::pianoRoll, { chord (down) } },
+        { "pianoRoll.arrowLeft", TR_NOOP ("Left arrow: scroll left (FL), or shift the selected notes left"), Context::pianoRoll, { chord (left) } },
+        { "pianoRoll.arrowRight", TR_NOOP ("Right arrow: scroll right (FL), or shift the selected notes right"), Context::pianoRoll, { chord (right) } },
 
         // Playlist (focused)
         { "playlist.zoomIn", TR_NOOP ("Zoom in"), Context::playlist, { chord (pageUp) } },
@@ -506,6 +514,8 @@ std::vector<Action> makeActions()
         { "playlist.shiftRight", TR_NOOP ("Shift the selected clips right (one snap step)"), Context::playlist, { chord (right, shift) } },
         { "playlist.shiftUp", TR_NOOP ("Shift the selected clips up (one track)"), Context::playlist, { chord (up, shift) } },
         { "playlist.shiftDown", TR_NOOP ("Shift the selected clips down (one track)"), Context::playlist, { chord (down, shift) } },
+        { "playlist.arrowUp", TR_NOOP ("Up arrow: scroll up a track (FL)"), Context::playlist, { chord (up) } }, // (round 190tb)
+        { "playlist.arrowDown", TR_NOOP ("Down arrow: scroll down a track (FL)"), Context::playlist, { chord (down) } },
         // round 190ag (issue #147): FL's editor KeyDown (FUN_00e52360) sends Left / Right with Alt held, with or without
         // Shift, to the same shift as Shift+Left / Right (FUN_00e51730), which then steps by a pixel's worth of ticks
         { "playlist.nudgeLeft", TR_NOOP ("Nudge the selected clips left (fine step, no snap)"), Context::playlist, { chord (left, alt), chord (left, alt | shift) } },
