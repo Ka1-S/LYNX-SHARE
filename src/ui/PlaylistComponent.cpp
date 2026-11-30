@@ -1987,6 +1987,8 @@ void PlaylistComponent::setTrackHeights (std::vector<int> tracks, int height)
 
 int PlaylistComponent::numTracks() const
 {
+    if (paintNumTracks >= 0) // (round 190sz: inside paint())
+        return paintNumTracks;
     int highest = 0;
 
     for (const auto& c : engine.getSong().playlist)
@@ -2196,8 +2198,13 @@ void PlaylistComponent::showSongAfterOpen (bool newProject)
 void PlaylistComponent::paint (juce::Graphics& g)
 {
     // round 190so (#293): with pinned tracks, the scrolled rows with the band left out, then the band, then its divider
-    if (trackTops.size() != (std::size_t) numTracks() + 1)
+    const auto tracks = numTracks();
+    if (trackTops.size() != (std::size_t) tracks + 1)
         refreshTrackLayout();
+    // round 190sz (QUEUE item 57): the track count and the tracks' top read once for the whole paint (a playhead column of
+    // Thief positioned 1,640 clips, each through the lanes' heights; 0.1.33 step 4's paint() added a scan of every clip)
+    const juce::ScopedValueSetter<int> countOnce (paintNumTracks, tracks);
+    const juce::ScopedValueSetter<int> topOnce (paintTracksTop, laneTracksTop());
     const auto band = pinnedBandArea();
     if (band.isEmpty())
     {

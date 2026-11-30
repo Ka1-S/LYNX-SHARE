@@ -634,7 +634,8 @@ public:
     // has video tracks. `height` = the section's height (the divider drag; 0 = fit the lanes), clamped to the window.
     void setVideoHeight (int height);
     int videoSectionHeight() const;
-    int tracksTop() const { return headerHeight + sectionsLaneHeight() + chordLaneHeight() + videoSectionHeight(); } // the clip tracks' top edge
+    int tracksTop() const { return paintTracksTop >= 0 ? paintTracksTop : laneTracksTop(); } // the clip tracks' top edge
+    int laneTracksTop() const { return headerHeight + sectionsLaneHeight() + chordLaneHeight() + videoSectionHeight(); }
     // The Sections lane (round 190ol, core/Sections.h; owner decision O-1): a thin lane under the ruler with the song's
     // sections. Simple: shown once the song has a section (the title bar's "Sections" button adds the first one, or hides
     // and shows it again); Pattern: the LYNX extra "Sections lane" (Playlist menu › View), off by default; Clip-launch: off.
@@ -854,6 +855,9 @@ private:
     int trackToY (int track) const;
     int yToTrack (int y) const;
     int numTracks() const;
+    // Round 190sz (QUEUE item 57): read once for the length of a paint (paint() sets them): the clip tracks' top, which
+    // trackToY added up from the lanes for every clip, and the track count, which scans every clip; -1 = not painting
+    int paintTracksTop = -1, paintNumTracks = -1;
     // track rows have their own heights (Song::playlistTracks[i].height): tops are cached here
     std::vector<int> trackTops;          // top of each track from the first one, plus the total at the end
     void refreshTrackLayout();
