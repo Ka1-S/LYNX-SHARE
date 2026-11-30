@@ -329,6 +329,7 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "ui/Onboarding.h"
 #include "engine/FlStudio.h"
 #include "ui/HistoryPanel.h"
+#include "ui/UndoNameText.h" // round 190td
 #include "ui/VersionsPanel.h"
 #include "ui/CleanVoiceMenu.h"
 #include "ui/LyricsPanel.h"
@@ -2376,6 +2377,24 @@ public:
             juce::String log;
             const auto result = menuWindows190skCheck (log);
             juce::File (args[args.indexOf ("--menuwindows190sktest") + 1].unquoted()).replaceWithText (log + "menuwindows190sk=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--details190tdshot"))
+        {
+            // LYNX --details190tdshot <prefix> (round 190td): the pictures of the visible changes (src/Details190tdCheck.inc)
+            setApplicationReturnValue (runDetails190tdShot (args[args.indexOf ("--details190tdshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--details190tdtest"))
+        {
+            // LYNX --details190tdtest report.txt (round 190td: undo names per layout, the Esc switch, undo reselects, Live's
+            // Esc in a clip drag; also in --selftest): src/Details190tdCheck.inc
+            juce::String log;
+            const auto result = details190tdCheck (log);
+            juce::File (args[args.indexOf ("--details190tdtest") + 1].unquoted()).replaceWithText (log + "details190td=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -10910,6 +10929,9 @@ private:
         // round 190sv: #334 (the XDND relay into a plugin's editor), #290 (touchpad pinch on Linux), #304 (command markers)
         juce::String batch334svLog;
         const auto batch334svResult = batch334svCheck (batch334svLog);
+        // round 190td: the 0.1.33 details follow-ups (undo names per layout, the Esc switch, ...; src/Details190tdCheck.inc)
+        juce::String details190tdLog;
+        const auto details190tdResult = details190tdCheck (details190tdLog);
         // round 190sr: #350, #349, QUEUE 0.1.33 items 42 / 43 (src/SmallBugs190srCheck.inc)
         juce::String smallbugs190srLog;
         const auto smallbugs190srResult = smallBugs190srCheck (smallbugs190srLog);
@@ -12360,7 +12382,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && yannik190sqResult == "OK" && batch334svResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && autolinks190ovResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && yannik190sqResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && autolinks190ovResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -12497,6 +12519,7 @@ private:
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
                << "yannik190sq=" << yannik190sqResult << (yannik190sqResult == "OK" ? juce::String() : " | " + yannik190sqLog.replace ("\n", "; ")) << "\n"
                << "batch334sv=" << batch334svResult << (batch334svResult == "OK" ? juce::String() : " | " + batch334svLog.replace ("\n", "; ")) << "\n"
+               << "details190td=" << details190tdResult << (details190tdResult == "OK" ? juce::String() : " | " + details190tdLog.replace ("\n", "; ")) << "\n"
                << "smallbugs190sr=" << smallbugs190srResult << (smallbugs190srResult == "OK" ? juce::String() : " | " + smallbugs190srLog.replace ("\n", "; ")) << "\n"
                << "quickwins190sr=" << quickwins190srResult << (quickwins190srResult == "OK" ? juce::String() : " | " + quickwins190srLog.replace ("\n", "; ")) << "\n"
                << "audioedit190st=" << audioedit190stResult << (audioedit190stResult == "OK" ? juce::String() : " | " + audioedit190stLog.replace ("\n", "; ")) << "\n"
@@ -22947,6 +22970,7 @@ private:
 #include "Issues330skCheck.inc" // round 190sk: audio2000's Linux issues #330-#342
 #include "Yannik190sqCheck.inc" // round 190sq: yannik's issues #346, #251 follow-up, #347
 #include "Batch334svCheck.inc" // round 190sv: #334 drops into plugin editors (XDND relay), #290 touchpad pinch, #304 command markers
+#include "Details190tdCheck.inc" // round 190td: undo names per layout (D2), Esc clears the selection first (D1), items 73-78
 #include "SmallBugs190srCheck.inc" // round 190sr: #350, #349, QUEUE 0.1.33 items 42 / 43
 #include "QuickWins190srCheck.inc" // round 190sr: the quick wins (#318 ...)
 #include "Backlog190rcCheck.inc" // round 190rc: #288 native presets, #287 MIDI drop, #283 #285 #286, PR #284, Discord 11-24
@@ -25480,6 +25504,13 @@ private:
             const auto bpm = [&engine] { return engine.getSong().bpm; };
             const auto start = bpm();
             const auto swing0 = engine.getSong().swing;
+            // round 190td (item 72): the step's name in the layout shown (FL's in Pattern, Live's in Clip-launch)
+            const auto nameOf = [] (lynx::undonames::Action action, const char* lynxName) {
+                lynx::ChangeLabel label;
+                label.text = lynxName;
+                label.action = action;
+                return lynx::ui::undoStepName (label, false);
+            };
             const auto log = [&] (const juce::String& state) {
                 report << "     " << state << ": bpm " << bpm() << ", level " << engine.getHistoryPosition() + 1 << "/" << engine.getHistorySize()
                        << ", Edit menu: " << editMenuText().joinIntoString ("  //  ") << "\n";
@@ -25494,16 +25525,16 @@ private:
             log ("three edits");
             saveEditMenu ("pattern-1-three-edits");
             check ("menu names the step: Undo Tempo | Ctrl+Z, no Redo item (FL)",
-                   editMenuText()[0].startsWith (lynx::tr ("Undo {0}", { lynx::tr ("Tempo") })) && editMenuText()[0].contains ("Ctrl+Z")
-                       && ! editMenuText()[1].startsWith (lynx::tr ("Redo {0}", { lynx::tr ("Tempo") })));
+                   editMenuText()[0].startsWith (lynx::tr ("Undo {0}", { nameOf (lynx::undonames::Action::tempo, "Tempo") })) && editMenuText()[0].contains ("Ctrl+Z")
+                       && ! editMenuText()[1].startsWith (lynx::tr ("Redo {0}", { nameOf (lynx::undonames::Action::tempo, "Tempo") })));
 
             // the reporter's case (issue #214): Ctrl+Z pressed again keeps going back
             key ("edit.undo");
             log ("Ctrl+Z");
             saveEditMenu ("pattern-2-alt-ctrl-z");
             check ("alternate: menu shows Undo Swing | Ctrl+Z and Redo Tempo | Ctrl+Alt+Z (FL)",
-                   editMenuText()[0].startsWith (lynx::tr ("Undo {0}", { lynx::tr ("Swing") })) && editMenuText()[0].endsWith ("Ctrl+Z")
-                       && editMenuText()[1].startsWith (lynx::tr ("Redo {0}", { lynx::tr ("Tempo") })) && editMenuText()[1].endsWith ("Ctrl+Alt+Z"));
+                   editMenuText()[0].startsWith (lynx::tr ("Undo {0}", { nameOf (lynx::undonames::Action::swing, "Swing") })) && editMenuText()[0].endsWith ("Ctrl+Z")
+                       && editMenuText()[1].startsWith (lynx::tr ("Redo {0}", { nameOf (lynx::undonames::Action::tempo, "Tempo") })) && editMenuText()[1].endsWith ("Ctrl+Alt+Z"));
             key ("edit.undo");
             log ("Ctrl+Z x2");
             check ("alternate: Ctrl+Z twice goes two steps back (swing undone, bpm 101)", bpm() == 101.0 && engine.getSong().swing == swing0);
@@ -25527,8 +25558,8 @@ private:
             log ("default mode, Ctrl+Z");
             saveEditMenu ("pattern-4-toggle-ctrl-z");
             check ("toggle mode: menu shows Undo Swing | Ctrl+Alt+Z and Redo Tempo | Ctrl+Z (FL)",
-                   editMenuText()[0].startsWith (lynx::tr ("Undo {0}", { lynx::tr ("Swing") })) && editMenuText()[0].endsWith ("Ctrl+Alt+Z")
-                       && editMenuText()[1].startsWith (lynx::tr ("Redo {0}", { lynx::tr ("Tempo") })) && editMenuText()[1].endsWith ("Ctrl+Z"));
+                   editMenuText()[0].startsWith (lynx::tr ("Undo {0}", { nameOf (lynx::undonames::Action::swing, "Swing") })) && editMenuText()[0].endsWith ("Ctrl+Alt+Z")
+                       && editMenuText()[1].startsWith (lynx::tr ("Redo {0}", { nameOf (lynx::undonames::Action::tempo, "Tempo") })) && editMenuText()[1].endsWith ("Ctrl+Z"));
             key ("edit.undo");
             log ("default mode, Ctrl+Z x2");
             check ("toggle mode: Ctrl+Z again redoes the step", bpm() == 103.0 && ! engine.canRedo());
@@ -25550,7 +25581,7 @@ private:
                 log (name);
                 saveEditMenu (name + "-1-newest");
                 check (name + ": Undo Tempo | Ctrl+Z, Nothing to redo | Ctrl+Y",
-                       editMenuText()[0].startsWith (lynx::tr ("Undo {0}", { lynx::tr ("Tempo") })) && editMenuText()[0].endsWith ("Ctrl+Z")
+                       editMenuText()[0].startsWith (lynx::tr ("Undo {0}", { nameOf (lynx::undonames::Action::tempo, "Tempo") })) && editMenuText()[0].endsWith ("Ctrl+Z")
                            && editMenuText()[1].startsWith ("(off) " + lynx::tr ("Nothing to redo")) && editMenuText()[1].endsWith ("Ctrl+Y"));
                 key ("edit.undo");
                 key ("edit.undo");
