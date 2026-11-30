@@ -3409,6 +3409,8 @@ void MixerStrips::trimUnusedTracks()
 void MixerStrips::linkSelectedChannels (bool startingHere)
 {
     const auto channels = engine.getSelectedChannels();
+    if (startingHere && channels.size() < 2) // (issue #357: FL's item is greyed with one channel and its key does nothing)
+        return;
     engine.editSong ([channels, t = selected, startingHere] (Song& s) { mixerops::linkChannels (s, channels, t, startingHere); });
 }
 
@@ -4548,7 +4550,9 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
             setSelection (selection, t);
             linkSelectedChannels (false);
         });
-        channels.addItem (tr ("Route selected channels starting from this track") + "\tCtrl+Shift+L", ! isCurrent, false, [this, t] {
+        // (issue #357, live check 190te: FL greys it unless two or more channels are selected)
+        channels.addItem (tr ("Route selected channels starting from this track") + "\tCtrl+Shift+L", ! isCurrent && engine.getSelectedChannels().size() > 1,
+                          false, [this, t] {
             setSelection (selection, t);
             linkSelectedChannels (true);
         });

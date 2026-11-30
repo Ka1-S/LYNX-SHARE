@@ -71,7 +71,8 @@ void removeLostSends (Song& song, int track, int index = -1);
 std::vector<int> playlistTracksLinkedTo (const Song& song, const std::vector<int>& tracks);
 
 // Routes `channels` to insert `track` (all of them), or, with `startingHere`, to consecutive inserts from
-// `track` on (adding inserts as needed, up to maxMixerTracks). Returns the insert of each channel.
+// `track` on (adding inserts as needed, up to maxMixerTracks), each insert taking its channel's name and colour (FL's
+// Ctrl+Shift+L, issue #357). Returns the insert of each channel.
 std::vector<int> linkChannels (Song& song, const std::vector<int>& channels, int track, bool startingHere);
 
 // Removes the unused inserts (Song::insertInUse) at the end of the mixer, keeping at least `keep` inserts (round 163,
