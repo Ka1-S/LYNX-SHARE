@@ -3,6 +3,7 @@
 
 #include <juce_events/juce_events.h>
 
+#include "platform/CrashGuard.h"
 #include "platform/Paths.h"
 
 #if JUCE_WINDOWS
@@ -127,10 +128,15 @@ public:
         if (::mkfifo (path.toRawUTF8(), 0600) != 0)
             return false;
         fd = ::open (path.toRawUTF8(), O_RDWR | O_NONBLOCK | O_CLOEXEC); // (read-write: no end of file when a writer closes)
+  #if defined(__APPLE__)
         if (fd < 0 || ::pipe (wake) != 0)
             return false;
         for (auto w : wake)
             ::fcntl (w, F_SETFD, FD_CLOEXEC);
+  #else
+        if (fd < 0 || ::pipe2 (wake, O_CLOEXEC) != 0) // (close-on-exec at once: another thread may fork meanwhile)
+            return false;
+  #endif
 #endif
         return startThread (juce::Thread::Priority::low);
     }
@@ -265,10 +271,9 @@ bool start (Entry me, Receiver receiver)
     if (s.inbox != nullptr || ! enabled())
         return s.inbox != nullptr;
 #if ! JUCE_WINDOWS
-    // a window that goes away between our open and write must not end this one (SIGPIPE's default)
-    struct sigaction current {};
-    if (::sigaction (SIGPIPE, nullptr, &current) == 0 && current.sa_handler == SIG_DFL)
-        ::signal (SIGPIPE, SIG_IGN);
+    // a window that goes away between our open and write must not end this one (SIGPIPE's default); caught, not ignored
+    // (issue #359: an ignored SIGPIPE was handed on to every program a plugin started)
+    crashguard::quietBrokenPipes();
 #endif
     me.pid = processId();
     me.started = (double) juce::Time::currentTimeMillis() / 1000.0;

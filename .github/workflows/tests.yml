@@ -232,6 +232,21 @@ jobs:
           cat crash.txt
           grep -q 'blacklisted: .*crash.clap' crash.txt
 
+      # Issue #359 (round 190th): what a hosted plugin's child processes get from LYNX. Xfer Shrub's JUCE web view hung
+      # LYNX as its editor closed (JUCE's killChild loop spun once its helper died of SIGTERM). The test plugin starts
+      # children as its editor closes: their signals and descriptors, SIGTERM and end of input, a forked copy, JUCE's loop.
+      # (descriptors 3+ of the runner closed first: the probe lists every one a child inherits)
+      - name: Plugin child processes (CLAP)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p child-plugin
+          cc -shared -fPIC -O2 -Ithird_party/clap/include tools/testplugin/lynx_test_child.c -o "child-plugin/LYNX Test Child.clap"
+          LYNX_TEST_CHILD_REPORT="$PWD/child.txt" LYNX_PROFILE_DIR="$PWD/child-profile" xvfb-run -a perl -e 'use POSIX (); POSIX::close($_) for 3..1023; alarm 120; exec @ARGV' \
+            build/LYNX_artefacts/Release/LYNX --editortest "$PWD/child-plugin/LYNX Test Child.clap" "$PWD/child-editor.txt" || true
+          cat child-editor.txt child.txt || true
+          grep -q '^result=OK' child-editor.txt && grep -q '^done=1' child.txt && ! grep -q '=FAIL' child.txt
+
       # Issue #155: a VST3 that ignores bus activation (as every nih-plug plugin does) reads its sidechain bus while LYNX
       # keeps that bus off; JUCE passed null sample pointers there (nih-plug: memcpy from null, LYNX crashed). The test
       # plugin goes silent on a null pointer, so this fails (peak=0) unless the off bus holds silence (cmake fix 24).

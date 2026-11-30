@@ -114,6 +114,21 @@ void setCurrentFrame (GuardFrame* f) noexcept { tlsFrame = f; }
 std::atomic<int> guardState { 0 }; // 0 = not installed, 1 = being installed, 2 = installed
 struct sigaction previousAction[guardedCount];
 const void* ownImage = nullptr; // where LYNX's executable (LYNX's and JUCE's code) is loaded
+// Issue #359 (round 190th): the process that installed the handlers. A plugin's child process that does not exec (JUCE's
+// web view run in the forked copy) keeps LYNX's handlers: there a fault must not reach LYNX's crash handler (or jump back
+// into the guarded call: two LYNXes) and SIGTERM must not go into LYNX's own end-signal pipe (which the parent reads:
+// LYNX took the child's SIGTERM as its own and ended, and the child lived on, its parent waiting for it).
+pid_t ownerPid = 0;
+bool inForkedCopy() noexcept { return ownerPid != 0 && ::getpid() != ownerPid; } // (async-signal-safe)
+void defaultActionInChild (int sig, const siginfo_t* info) noexcept
+{
+    struct sigaction fallback {};
+    fallback.sa_handler = SIG_DFL;
+    sigemptyset (&fallback.sa_mask);
+    sigaction (sig, &fallback, nullptr);
+    if (info == nullptr || info->si_code <= 0)
+        raise (sig); // (sent, not a fault of an instruction: a fault happens again on return)
+}
 
 // A fault the kernel raised for an instruction of this thread (not a signal sent by kill / raise / sigqueue)
 bool synchronousFault (const siginfo_t* info) noexcept
@@ -411,6 +426,11 @@ void passOn (int sig, siginfo_t* info, void* context) noexcept
 
 void onFault (int sig, siginfo_t* info, void* context)
 {
+    if (inForkedCopy())
+    {
+        defaultActionInChild (sig, info);
+        return;
+    }
     const auto savedErrno = errno;
     if (auto* frame = currentFrame(); frame != nullptr && frame->handling == 0 && synchronousFault (info))
     {
@@ -442,6 +462,7 @@ void installFaultGuard() noexcept
             sched_yield();
         return;
     }
+    ownerPid = ::getpid();
     Dl_info self {};
     if (dladdr (reinterpret_cast<const void*> (&installFaultGuard), &self) != 0)
         ownImage = self.dli_fbase;
@@ -1752,11 +1773,36 @@ int endSignalPipe[2] = { -1, -1 };
 
 void onEndSignal (int sig)
 {
+    if (inForkedCopy())
+    {
+        defaultActionInChild (sig, nullptr); // (a plugin's forked copy ends as it would have without LYNX)
+        return;
+    }
     // async-signal-safe: only write(); the thread below notes it (the note takes a lock and allocates)
     const auto byte = (unsigned char) sig;
     if (endSignalPipe[1] >= 0)
         (void) ::write (endSignalPipe[1], &byte, 1);
 }
+
+// pthread_atfork's child handler (issue #359, round 190th): a plugin's child process that does not exec at once (JUCE's
+// web view in the forked copy, a helper thread of a library) has LYNX's crash handler, LYNX's plugin-call guard and
+// LYNX's SIGTERM / SIGHUP / SIGPIPE handlers: back to the default action there, as in a process LYNX did not start.
+// (exec resets them anyway; async-signal-safe: sigaction only)
+void resetHandlersInForkedChild()
+{
+    for (const auto sig : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS, SIGTERM, SIGHUP, SIGPIPE })
+    {
+        struct sigaction current {};
+        if (sigaction (sig, nullptr, &current) != 0 || current.sa_handler == SIG_DFL || current.sa_handler == SIG_IGN)
+            continue;
+        struct sigaction fallback {};
+        fallback.sa_handler = SIG_DFL;
+        sigemptyset (&fallback.sa_mask);
+        sigaction (sig, &fallback, nullptr);
+    }
+}
+
+void brokenPipe (int) {} // (quietBrokenPipes)
 
 std::string endSignalStep (int sig)
 {
@@ -1797,7 +1843,17 @@ void hardenSignals() noexcept
         // round 190dt: the plugin-call guard (call()), on top of the crash handler it passes LYNX's own faults to
         installFaultGuard();
 
-        if (endSignalPipe[0] < 0 && ::pipe (endSignalPipe) == 0)
+        // issue #359: the forked copies of plugins (and LYNX's own) start without LYNX's crash and end-signal handlers
+        static std::once_flag atFork;
+        std::call_once (atFork, [] { pthread_atfork (nullptr, nullptr, resetHandlersInForkedChild); });
+
+        // (close-on-exec: a plugin's helper program must not hold LYNX's end-signal pipe, round 190th)
+ #if defined(__APPLE__)
+        if (endSignalPipe[0] < 0 && ::pipe (endSignalPipe) == 0 && ::fcntl (endSignalPipe[0], F_SETFD, FD_CLOEXEC) == 0
+            && ::fcntl (endSignalPipe[1], F_SETFD, FD_CLOEXEC) == 0)
+ #else
+        if (endSignalPipe[0] < 0 && ::pipe2 (endSignalPipe, O_CLOEXEC) == 0)
+ #endif
         {
             std::thread ([] {
                 unsigned char byte = 0;
@@ -1823,6 +1879,21 @@ void hardenSignals() noexcept
         }
     }
     catch (...) {}
+#endif
+}
+
+void quietBrokenPipes() noexcept
+{
+#if ! defined(_WIN32)
+    struct sigaction current {};
+    if (::sigaction (SIGPIPE, nullptr, &current) == 0 && current.sa_handler == SIG_DFL)
+    {
+        struct sigaction action {};
+        action.sa_handler = brokenPipe;
+        sigemptyset (&action.sa_mask);
+        action.sa_flags = SA_RESTART;
+        ::sigaction (SIGPIPE, &action, nullptr);
+    }
 #endif
 }
 
