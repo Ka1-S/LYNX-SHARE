@@ -128,6 +128,36 @@
             engine.setSong (Song {});
         }
 
+        // the existing LYNX native drum / synth pages next to them (shots only)
+        if (shotPrefix.isNotEmpty())
+        {
+            AudioEngine engine (false);
+            for (const auto& [kind, name] : { std::pair (InstrumentKind::fruitkick, "fruitkick"), std::pair (InstrumentKind::bassdrum, "bassdrum"),
+                                              std::pair (InstrumentKind::threeosc, "threeosc"), std::pair (InstrumentKind::plucked, "plucked") })
+            {
+                auto c = banks::defaultChannel (kind, name);
+                if (! c)
+                    continue;
+                Song song;
+                song.mixer = Song::defaultMixer (2);
+                song.channels.push_back (*c);
+                song.patterns.emplace_back();
+                engine.setSong (std::move (song));
+                engine.dispatchPendingMessages();
+                auto frame = makeChannelFrame (engine, 0, 0);
+                for (const auto scale : { 1.0f, 1.5f })
+                {
+                    const auto image = frame->createComponentSnapshot (frame->getLocalBounds(), true, scale);
+                    const auto out = juce::File (shotPrefix + "-ref-" + juce::String (name) + (scale > 1.0f ? "@150" : "") + ".png");
+                    out.deleteFile();
+                    juce::FileOutputStream stream (out);
+                    juce::PNGImageFormat png;
+                    png.writeImageToStream (image, stream);
+                }
+            }
+            engine.setSong (Song {});
+        }
+
         // 3. a Drum Rack's window docks
 #if JUCE_MAC
         log << "     (docking: skipped on macOS)\n";
@@ -182,4 +212,51 @@
         }
 #endif
         return result;
+    }
+
+    // --drumsynth190sypaint <report> <mode> [n] (round 190sy, the pages' paint gate): paints a channel window's plugin page
+    // n times (default 50) through drum190syPaintOnce, so callgrind --toggle-collect=*drum190syPaintOnce* counts only the
+    // painting. Modes: kick snare clap hat (the drum pages as built), kick-neon ... (the same pages in the Neon style the
+    // first version had, forced through the plugin style setting) and fruitkick (LYNX's existing Fruit Kick page).
+    static juce::Image drum190syPaintOnce (juce::Component& c) { return c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f); }
+
+    juce::String drumSynth190syPaint (const juce::String& mode, int n)
+    {
+        using namespace lynx;
+        const auto base = mode.upToFirstOccurrenceOf ("-", false, false);
+        const auto kind = base == "kick" ? InstrumentKind::kick : base == "snare" ? InstrumentKind::snare : base == "clap" ? InstrumentKind::clap
+                        : base == "hat" ? InstrumentKind::hat : InstrumentKind::fruitkick;
+        std::optional<ChannelDef> c;
+        if (kind == InstrumentKind::fruitkick)
+            c = banks::defaultChannel (kind, "Fruit Kick");
+        else
+        {
+            c = ChannelDef {};
+            c->instrument = kind;
+            c->name = lynxdrums::drumName (kind);
+        }
+        if (! c)
+            return "ERROR no channel";
+        const auto before = skin::forcedStyle();
+        if (mode.endsWith ("-neon"))
+            skin::setForcedStyle ((int) skin::Style::neon);
+        AudioEngine engine (false);
+        Song song;
+        song.mixer = Song::defaultMixer (2);
+        song.channels.push_back (*c);
+        song.patterns.emplace_back();
+        engine.setSong (std::move (song));
+        engine.dispatchPendingMessages();
+        auto frame = makeChannelFrame (engine, 0, 0);
+        const auto start = juce::Time::getMillisecondCounterHiRes();
+        juce::int64 sum = 0;
+        for (int i = 0; i < n; ++i)
+            sum += drum190syPaintOnce (*frame).getWidth();
+        const auto ms = (juce::Time::getMillisecondCounterHiRes() - start) / juce::jmax (1, n);
+        const auto size = frame->getWidth() * 1000 + frame->getHeight();
+        frame = nullptr;
+        engine.setSong (Song {});
+        skin::setForcedStyle (before);
+        return "OK " + mode + " " + juce::String (n) + " paints, " + juce::String (ms, 3) + " ms each, frame " + juce::String (size / 1000) + "x"
+               + juce::String (size % 1000) + " (" + juce::String (sum) + ")";
     }

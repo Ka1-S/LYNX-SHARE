@@ -26,6 +26,26 @@ constexpr const char* slayerEffects = "Dry|Amp: Phaser|Amp: Tremolo|Amp: Wah-wah
                                       "Amp: Harmonizer|Amp: Talk box|Master: Chorus|Master: Flanger|Master: Phaser|Master: Leslie|"
                                       "Master: Tremolo|Master: Dub delay|Master: Multi tap";
 
+// Fruit Kick's row (round 168p; shared with LYNX's own Kick and Snare pages since round 190sy, lynxdrumpage below): the
+// pitch sweep's bevel (MAX, MIN, DECAY) and the boxed one-knob cells, at Fruit Kick's places
+namespace fruitkickrow
+{
+void pitchBevel (std::vector<LayoutItem>& v, std::uint32_t knobStyle)
+{
+    v.push_back (section (5, 5, 178, 70, TR_NOOP ("Pitch"), boxed));
+    v.push_back (knob (37, 33, 40, "Max freq", TR_NOOP ("Max"), 64, knobStyle));
+    v.push_back (knob (94, 33, 40, "Min freq", TR_NOOP ("Min"), 64, knobStyle));
+    v.push_back (knob (152, 33, 40, "Freq decay", TR_NOOP ("Decay"), 64));
+}
+
+// a boxed cell at x (59 wide) with one knob centred at cx
+void cell (std::vector<LayoutItem>& v, float x, float cx, const char* param, const char* caption, int steps = 0)
+{
+    v.push_back (section (x, 5, 59, 70, nullptr, boxed));
+    v.push_back (knob (cx, 32, 40, param, caption, 64, 0, steps));
+}
+} // namespace fruitkickrow
+
 Layout fruitKick()
 {
     // the pitch sweep (MAX, MIN, DECAY) in one bevel, then AMP DECAY, CLICK and DIST in three
@@ -34,16 +54,10 @@ Layout fruitKick()
     l.width = 380;
     l.height = 96;
     auto& v = l.items;
-    v.push_back (section (5, 5, 178, 70, TR_NOOP ("Pitch"), boxed));
-    v.push_back (section (188, 5, 59, 70, nullptr, boxed));
-    v.push_back (section (252, 5, 59, 70, nullptr, boxed));
-    v.push_back (section (316, 5, 59, 70, nullptr, boxed));
-    v.push_back (knob (37, 33, 40, "Max freq", TR_NOOP ("Max"), 64, bipolar));
-    v.push_back (knob (94, 33, 40, "Min freq", TR_NOOP ("Min"), 64, bipolar));
-    v.push_back (knob (152, 33, 40, "Freq decay", TR_NOOP ("Decay"), 64));
-    v.push_back (knob (218, 32, 40, "Amp decay", TR_NOOP ("Amp decay"), 64));
-    v.push_back (knob (281, 32, 40, "Click", TR_NOOP ("Click"), 64));
-    v.push_back (knob (345, 32, 40, "Distortion", TR_NOOP ("Dist"), 64));
+    fruitkickrow::pitchBevel (v, bipolar); // (Fruit Kick's MAX / MIN are cents around the note)
+    fruitkickrow::cell (v, 188, 218, "Amp decay", TR_NOOP ("Amp decay"));
+    fruitkickrow::cell (v, 252, 281, "Click", TR_NOOP ("Click"));
+    fruitkickrow::cell (v, 316, 345, "Distortion", TR_NOOP ("Dist"));
     v.push_back (label (240, 78, 136, 16, "Fruit Kick", dim));
     return l;
 }
@@ -498,12 +512,7 @@ Layout slayer()
 // and plays one when clicked (FL's pads light as they play; details pass). Values in the knobs' own units (Hz, ms, %).
 namespace lynxdrumpage
 {
-// a single knob in a boxed cell at x (59 wide, as Fruit Kick's AMP DECAY / CLICK / DIST)
-void cell (std::vector<LayoutItem>& v, float x, const char* param, const char* caption, int steps = 0)
-{
-    v.push_back (section (x, 5, 59, 70, nullptr, boxed));
-    v.push_back (knob (x + 30, 32, 40, param, caption, 64, 0, steps));
-}
+using fruitkickrow::cell;
 
 // the hit pad's cell (its light and its click: ModelPanel's "drumhit" display)
 void hitCell (std::vector<LayoutItem>& v, float x)
@@ -511,15 +520,6 @@ void hitCell (std::vector<LayoutItem>& v, float x)
     v.push_back (section (x, 5, 59, 70, nullptr, boxed));
     v.push_back (display (x + 9, 12, 41, 41, "drumhit"));
     v.push_back (label (x, 56, 59, 14, TR_NOOP ("Hit"), dim));
-}
-
-// Fruit Kick's PITCH bevel: MAX, MIN, DECAY
-void pitch (std::vector<LayoutItem>& v)
-{
-    v.push_back (section (5, 5, 178, 70, TR_NOOP ("Pitch"), boxed));
-    v.push_back (knob (37, 33, 40, "Max freq", TR_NOOP ("Max"), 64));
-    v.push_back (knob (94, 33, 40, "Min freq", TR_NOOP ("Min"), 64));
-    v.push_back (knob (152, 33, 40, "Pitch decay", TR_NOOP ("Decay"), 64));
 }
 
 Layout page (int width)
@@ -535,10 +535,10 @@ void plate (Layout& l, const char* name) { l.items.push_back (label ((float) l.w
 
 Layout kick()
 {
-    auto l = page (380);
-    pitch (l.items);
-    cell (l.items, 188, "Amp decay", TR_NOOP ("Amp decay"));
-    cell (l.items, 252, "Level", TR_NOOP ("Level"));
+    auto l = page (380); // Fruit Kick's own row: its PITCH bevel and AMP DECAY cell, then LEVEL in CLICK's cell, the pad in DIST's
+    fruitkickrow::pitchBevel (l.items, 0); // (Hz: not around a centre)
+    cell (l.items, 188, 218, "Amp decay", TR_NOOP ("Amp decay"));
+    cell (l.items, 252, 281, "Level", TR_NOOP ("Level"));
     hitCell (l.items, 316);
     plate (l, TR_NOOP ("Kick"));
     return l;
@@ -547,13 +547,13 @@ Layout kick()
 Layout snare()
 {
     auto l = page (569);
-    pitch (l.items);
-    cell (l.items, 188, "Body", TR_NOOP ("Body"));
+    fruitkickrow::pitchBevel (l.items, 0);
+    cell (l.items, 188, 218, "Body", TR_NOOP ("Body"));
     l.items.push_back (section (252, 5, 120, 70, TR_NOOP ("Noise"), boxed));
     l.items.push_back (knob (284, 33, 40, "Snap", TR_NOOP ("Snap"), 64));
     l.items.push_back (knob (341, 33, 40, "Tone", TR_NOOP ("Tone"), 64));
-    cell (l.items, 377, "Amp decay", TR_NOOP ("Amp decay"));
-    cell (l.items, 441, "Level", TR_NOOP ("Level"));
+    cell (l.items, 377, 407, "Amp decay", TR_NOOP ("Amp decay"));
+    cell (l.items, 441, 471, "Level", TR_NOOP ("Level"));
     hitCell (l.items, 505);
     plate (l, TR_NOOP ("Snare"));
     return l;
@@ -565,9 +565,9 @@ Layout clap()
     l.items.push_back (section (5, 5, 120, 70, nullptr, boxed));
     l.items.push_back (knob (37, 33, 40, "Snaps", TR_NOOP ("Claps"), 64, 0, 7));
     l.items.push_back (knob (94, 33, 40, "Spread", TR_NOOP ("Spread"), 64));
-    cell (l.items, 130, "Tone", TR_NOOP ("Tone"));
-    cell (l.items, 194, "Amp decay", TR_NOOP ("Amp decay"));
-    cell (l.items, 258, "Level", TR_NOOP ("Level"));
+    cell (l.items, 130, 160, "Tone", TR_NOOP ("Tone"));
+    cell (l.items, 194, 224, "Amp decay", TR_NOOP ("Amp decay"));
+    cell (l.items, 258, 288, "Level", TR_NOOP ("Level"));
     hitCell (l.items, 322);
     plate (l, TR_NOOP ("Clap"));
     return l;
@@ -576,9 +576,9 @@ Layout clap()
 Layout hat()
 {
     auto l = page (380); // (Fruit Kick's width: the window's header keeps its preset box; the four cells centred)
-    cell (l.items, 64, "Tone", TR_NOOP ("Tone"));
-    cell (l.items, 128, "Amp decay", TR_NOOP ("Amp decay"));
-    cell (l.items, 192, "Level", TR_NOOP ("Level"));
+    cell (l.items, 64, 94, "Tone", TR_NOOP ("Tone"));
+    cell (l.items, 128, 158, "Amp decay", TR_NOOP ("Amp decay"));
+    cell (l.items, 192, 222, "Level", TR_NOOP ("Level"));
     hitCell (l.items, 256);
     plate (l, TR_NOOP ("Hat"));
     return l;

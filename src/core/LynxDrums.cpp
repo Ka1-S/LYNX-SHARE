@@ -63,10 +63,10 @@ bool isDrum (InstrumentKind kind) noexcept
 const std::vector<EngineParam>& params (InstrumentKind kind)
 {
     static const std::vector<EngineParam> kick { make (param::maxFreq, "Max freq", 30.0f, 1000.0f), make (param::minFreq, "Min freq", 20.0f, 400.0f),
-                                                 make (param::pitchDecay, "Pitch decay", 5.0f, 1000.0f), make (param::ampDecay, "Amp decay", 20.0f, 4000.0f),
+                                                 make (param::pitchDecay, "Freq decay", 5.0f, 1000.0f), make (param::ampDecay, "Amp decay", 20.0f, 4000.0f),
                                                  make (param::level, "Level", 0.0f, 200.0f) };
     static const std::vector<EngineParam> snare { make (param::maxFreq, "Max freq", 60.0f, 2000.0f), make (param::minFreq, "Min freq", 40.0f, 1000.0f),
-                                                  make (param::pitchDecay, "Pitch decay", 5.0f, 500.0f), make (param::ampDecay, "Amp decay", 20.0f, 2000.0f),
+                                                  make (param::pitchDecay, "Freq decay", 5.0f, 500.0f), make (param::ampDecay, "Amp decay", 20.0f, 2000.0f),
                                                   make (param::level, "Level", 0.0f, 200.0f), make (param::body, "Body", 0.0f, 100.0f),
                                                   make (param::snap, "Snap", 0.0f, 100.0f), make (param::tone, "Tone", 1.0f, 95.0f) };
     static const std::vector<EngineParam> clap { make (param::ampDecay, "Amp decay", 20.0f, 2000.0f), make (param::level, "Level", 0.0f, 200.0f),
