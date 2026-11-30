@@ -112,8 +112,9 @@ constexpr std::size_t hashOffset = 24;
 
 // The first 24 bytes (the hash is written at hashOffset when the samples are all written)
 void makeHeaderStart (char* header, double sampleRate, std::int64_t frames) noexcept;
-// The whole file in memory: magic, rate and frames as expected, size, hash
-Verdict verify (const void* file, std::size_t bytes, double sampleRate, std::int64_t frames) noexcept;
+// The whole file in memory: magic, rate and frames as expected, size, hash (`content` false: all but the hash, for a file
+// this process has just written from the hashed samples)
+Verdict verify (const void* file, std::size_t bytes, double sampleRate, std::int64_t frames, bool content = true) noexcept;
 } // namespace pcm
 
 // --- text caches ----------------------------------------------------------------------------------------------------
