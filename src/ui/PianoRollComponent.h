@@ -585,7 +585,12 @@ private:
         juce::Rectangle<int> savedArea;
     };
     std::vector<juce::Rectangle<int>> laneAreas() const; // stacked lanes top to bottom, then the bottom lane
-    int laneId() const noexcept { return laneOverride != 0 ? laneOverride : laneBox.getSelectedId(); }
+    int laneId() const noexcept { return laneOverride != 0 ? laneOverride : paintLaneBoxId != noPaintLane ? paintLaneBoxId : laneBox.getSelectedId(); }
+    // Round 190sz (QUEUE item 29): the lane box's choice read once for the length of a paint (paint() sets it). The
+    // velocity lane's loop asked the combo box (a walk over its menu items) two to three times for each of the pattern's
+    // notes: a fifth of the Piano roll's paint with 10,000 notes
+    static constexpr int noPaintLane = -2147483647 - 1;
+    int paintLaneBoxId = noPaintLane;
     juce::String laneValueText (float value) const; // round 190pm
 public:
     juce::PopupMenu repeatsMenu(); // round 190pm: Ratchets, Condition, Fill (also --snapshot)

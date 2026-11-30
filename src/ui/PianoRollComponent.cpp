@@ -1662,6 +1662,7 @@ bool PianoRollComponent::liveNotes() const { return fitKeysToNotes && ! liveNote
 void PianoRollComponent::paint (juce::Graphics& g)
 {
     const uitrace::Scope trace ("PianoRollComponent paint", true, g.getClipBounds());
+    const juce::ScopedValueSetter<int> laneOnce (paintLaneBoxId, laneBox.getSelectedId()); // (round 190sz: laneId() for this paint)
     const auto& song = engine.getSong();
     const auto& pattern = currentPattern (song);
     const auto channel = engine.getSelectedChannel();

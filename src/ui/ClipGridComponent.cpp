@@ -159,7 +159,6 @@ class ClipGridComponent final : public juce::Component,
                                 public mapmode::SpotSource,
                                 public juce::DragAndDropTarget,
                                 public juce::FileDragAndDropTarget,
-                                private juce::Timer,
                                 private juce::ComponentMovementWatcher
 {
 public:
@@ -3689,8 +3688,8 @@ private:
         }
     }
 
-    // Only while the grid is on screen
-    void timerCallback() override
+    // Only while the grid is on screen (round 190sz: one step of gridFrames)
+    void timerCallback()
     {
         syncControls();
         syncMixer();
@@ -4018,12 +4017,17 @@ private:
     void componentMovedOrResized (bool, bool) override {}
     void componentPeerChanged() override { updateTimer(); }
     void componentVisibilityChanged() override { updateTimer(); }
+    // Round 190sz (QUEUE item 29): the grid's step (timerCallback) runs at the display's refresh while the song plays, a
+    // session records or a scene waits (ui/FrameTicker.h, as the Playlist's playhead and the meters), and at the tickers'
+    // shared idle poll otherwise. It was a fixed 30 Hz timer: 31 frames a second while playing (round 190ry).
+    ui::FrameTicker gridFrames { *this, [this] (double) {
+                                    timerCallback();
+                                    return engine.getTransport().playing.load() || engine.isSessionRecording() || queuedScene >= 0;
+                                } };
     void updateTimer()
     {
         if (isShowing())
-            startTimerHz (30);
-        else
-            stopTimer();
+            gridFrames.wake();
     }
     using juce::ComponentMovementWatcher::componentVisibilityChanged;
 };
