@@ -9697,7 +9697,7 @@ TEST (ogun_engine)
     {
         auto dry = c;
         for (int i : { 19, 29, 40, 53 })
-            CHECK (lynx::ogunSetParam (dry.pluginState, i, 0)); // chorus, delay wet, EQ band and reverb off
+            CHECK (lynx::ogunSetParam (dry.pluginState.edit(), i, 0)); // chorus, delay wet, EQ band and reverb off
         CHECK (lynx::ogunStateUsable (dry.pluginState) && lynx::ogunParam (dry.pluginState, 19) == 0);
         const auto full = std::get<0> (render (dry, 32768, 1.0f, 1.0f, true));
         const auto half = std::get<0> (render (dry, 32768, 0.5f, 0.5f, true));

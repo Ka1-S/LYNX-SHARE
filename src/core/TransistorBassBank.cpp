@@ -58,9 +58,9 @@ Preset make (const char* name, const char* category, int engine, Values values, 
         for (const auto& s : steps)
             sequence.push_back ({ s.note < 0 ? 60 : s.note, s.note >= 0, s.slide, s.accent });
         c.pluginState = transistorBassWriteState (patch, 4, engine, sequence);
-        transistorBassRename (c.pluginState, true, 60, name); // (program 60 = patch 60 is the one shown and played)
+        transistorBassRename (c.pluginState.edit(), true, 60, name); // (program 60 = patch 60 is the one shown and played)
         if (! sequence.empty())
-            transistorBassRename (c.pluginState, false, 60, name);
+            transistorBassRename (c.pluginState.edit(), false, 60, name);
         c.modelParams.clear(); // (the desktop engine)
         if (c.samplePath.empty())
             c.samplePath = nativedata::ownPath (InstrumentKind::transistorbass);

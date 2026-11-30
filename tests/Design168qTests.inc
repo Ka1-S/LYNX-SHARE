@@ -411,9 +411,9 @@ TEST (design168q2_transistor_bass_sequence_parameters)
         const auto prog = transistorBassProgram (c.pluginState);
         CHECK (prog && prog->program == 3 && prog->length == 12 && ! prog->sequencer && prog->steps[5].note == 74 && prog->steps[7].slide);
         // octave buttons and CLEAR
-        CHECK (transistorBassShiftSequence (c.pluginState, 1) && modelparams::rawValue (c, step (0, 0)) == 60.0f);
-        CHECK (transistorBassShiftSequence (c.pluginState, -2) && modelparams::rawValue (c, step (0, 0)) == 36.0f);
-        CHECK (transistorBassClearSequence (c.pluginState));
+        CHECK (transistorBassShiftSequence (c.pluginState.edit(), 1) && modelparams::rawValue (c, step (0, 0)) == 60.0f);
+        CHECK (transistorBassShiftSequence (c.pluginState.edit(), -2) && modelparams::rawValue (c, step (0, 0)) == 36.0f);
+        CHECK (transistorBassClearSequence (c.pluginState.edit()));
         for (int i = 0; i < tbseq::steps; ++i)
             CHECK (modelparams::rawValue (c, step (i, 0)) == 60.0f && modelparams::rawValue (c, step (i, 2)) == 0.0f
                    && modelparams::rawValue (c, step (i, 3)) == 0.0f && modelparams::rawValue (c, step (i, 4)) == 0.0f);

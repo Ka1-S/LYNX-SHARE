@@ -608,11 +608,14 @@ int followLinkedNames (Song& song, const LinkedNames& before)
         auto& t = song.playlistTracks[(std::size_t) p.track];
         if (t.mode != PlaylistTrackMode::audio || t.mixerTrack != p.mixer)
             continue; // (unlinked or relinked by the edit: the link itself set both)
-        auto& m = song.mixer[(std::size_t) p.mixer];
+        // (round 190sz: the insert is read through the const view and written only when it follows the track: this runs
+        // after every edit, and the mixer is shared with the undo history until it changes, core/CowVector.h)
+        const auto& seen = std::as_const (song.mixer)[(std::size_t) p.mixer];
         const auto trackChanged = t.name != p.trackName || t.colour != p.trackColour;
-        const auto insertChanged = m.name != p.insertName || m.colour != p.insertColour;
+        const auto insertChanged = seen.name != p.insertName || seen.colour != p.insertColour;
         if (trackChanged && ! insertChanged)
         {
+            auto& m = song.mixer[(std::size_t) p.mixer];
             // FUN_012e6010: the mixer track takes the track's colour and name (an unnamed track: FL's empty mixer name)
             m.colour = t.colour;
             m.name = t.name.empty() ? "Insert " + std::to_string (p.mixer) : t.name;
@@ -621,8 +624,8 @@ int followLinkedNames (Song& song, const LinkedNames& before)
         else if (insertChanged && ! trackChanged)
         {
             // FUN_012be6f0: the linked Playlist track takes the mixer track's name and colour
-            t.colour = m.colour;
-            t.name = hasOwnName (song, p.mixer) ? m.name : std::string();
+            t.colour = seen.colour;
+            t.name = hasOwnName (song, p.mixer) ? seen.name : std::string();
             ++changed;
         }
     }

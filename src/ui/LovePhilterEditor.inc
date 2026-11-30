@@ -200,7 +200,7 @@
                 std::vector<convolver::EnvPoint> c;
                 for (std::size_t i = 0; i < points.size(); ++i)
                     c.push_back ({ i == 0 ? 0.0 : points[i].x - points[i - 1].x, (double) points[i].y, points[i].tension, points[i].mode });
-                if (! convolver::writeEqCurve (bytes, c))
+                if (! convolver::writeEqCurve (bytes.edit(), c))
                     return;
             }
             else

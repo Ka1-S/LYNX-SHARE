@@ -58,11 +58,11 @@ bool normalize (Song& song)
         if (uid != 0 && tagOf (uid) == me)
             song.nextUid = std::max (song.nextUid, uid & counterMask);
     };
-    for (const auto& c : song.channels)
+    for (const auto& c : std::as_const (song.channels)) // (round 190sz: the channel list too, core/CowVector.h)
         see (c.uid);
     for (const auto& p : song.patterns)
         see (p.uid);
-    for (const auto& a : song.automations)
+    for (const auto& a : std::as_const (song.automations))
         see (a.uid);
     for (const auto& a : song.arrangements)
     {
@@ -83,10 +83,22 @@ bool normalize (Song& song)
         }
     };
     {
+        // (round 190sz: written only when a channel needs a uid, as the Playlist's clips below)
         std::unordered_set<std::uint64_t> seen;
         seen.reserve (song.channels.size() * 2);
-        for (auto& c : song.channels)
-            fix (seen, c.uid);
+        auto clean = true;
+        for (const auto& c : std::as_const (song.channels))
+            if (c.uid == 0 || ! seen.insert (c.uid).second)
+            {
+                clean = false;
+                break;
+            }
+        if (! clean)
+        {
+            seen.clear();
+            for (auto& c : song.channels)
+                fix (seen, c.uid);
+        }
     }
     {
         std::unordered_set<std::uint64_t> seen;
@@ -94,9 +106,21 @@ bool normalize (Song& song)
             fix (seen, p.uid);
     }
     {
+        // (round 190sz: written only when a clip needs a uid, the list is shared with the history)
         std::unordered_set<std::uint64_t> seen;
-        for (auto& a : song.automations)
-            fix (seen, a.uid);
+        auto clean = true;
+        for (const auto& a : std::as_const (song.automations))
+            if (a.uid == 0 || ! seen.insert (a.uid).second)
+            {
+                clean = false;
+                break;
+            }
+        if (! clean)
+        {
+            seen.clear();
+            for (auto& a : song.automations)
+                fix (seen, a.uid);
+        }
     }
     {
         std::unordered_set<std::uint64_t> seen;
@@ -120,10 +144,24 @@ bool normalize (Song& song)
             for (auto& c : song.playlist.edit())
                 fix (seen, c.uid);
         }
-        song.forEachStoredClipList ([&] (std::vector<Clip>& list) {
-            for (auto& c : list)
-                fix (seen, c.uid);
+        // (round 190sz: the other arrangements' clips are shared with the history too: read first, written only when one
+        // needs a uid; `seen` holds the Playlist's uids here, all set and different by now)
+        auto storedClean = true;
+        std::as_const (song).forEachStoredClipList ([&] (const std::vector<Clip>& list) {
+            for (const auto& c : list)
+                if (storedClean && (c.uid == 0 || ! seen.insert (c.uid).second))
+                    storedClean = false;
         });
+        if (! storedClean)
+        {
+            seen.clear();
+            for (const auto& c : std::as_const (song.playlist))
+                seen.insert (c.uid);
+            song.forEachStoredClipList ([&] (std::vector<Clip>& list) {
+                for (auto& c : list)
+                    fix (seen, c.uid);
+            });
+        }
     }
     return changed;
 }

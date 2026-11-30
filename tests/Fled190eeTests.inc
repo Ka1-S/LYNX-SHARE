@@ -328,7 +328,7 @@ TEST (rack190ee_midi_out_routes_to_effect_ports)
     midictl::MidiOutSettings s;
     s.port = 4;
     s.channel = 2;
-    midictl::writeMidiOut (song.channels[0].pluginState, s);
+    midictl::writeMidiOut (song.channels[0].pluginState.edit(), s);
     auto gb = makeEffectSlot (EffectKind::grossBeat);
     auto pitcher = makeEffectSlot (EffectKind::pitchCorrect);
     auto legacy = pitcher;

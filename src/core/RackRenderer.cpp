@@ -983,7 +983,7 @@ std::unique_ptr<const RackState> RackState::build (Song song,
     // which previous channel each channel was (round 168s, issue #32): by its instance tag, so inserting, removing or
     // moving channels keeps every other channel's running instrument (voices, loops, a plugin's live state); by position
     // only when the channel there is gone from the song (another project loaded over it, the old behaviour)
-    auto channelOrigin = matchByInstance (song.channels, previous != nullptr ? &previous->song.channels : nullptr,
+    auto channelOrigin = matchByInstance (song.channels.vec(), previous != nullptr ? &previous->song.channels.vec() : nullptr,
                                          previous != nullptr ? previous->instruments.size() : 0);
     for (std::size_t i = 0; i < channelOrigin.size(); ++i)
         if (factories.freshInstances.contains (song.channels[i].instance.id)) channelOrigin[i] = -1;
@@ -6464,7 +6464,7 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
         const auto patternIndex = std::clamp (song.currentPattern, 0, (int) song.patterns.size() - 1);
         const auto& pattern = song.patterns[(std::size_t) patternIndex];
         schedulePatternLoop (pattern, pattern.effectiveLength (song.meter()), startTick, numSamples,
-                             ticksPerSample (bpm, sampleRate), events, song.swing, &song.channels, chaseNotes,
+                             ticksPerSample (bpm, sampleRate), events, song.swing, &song.channels.vec(), chaseNotes,
                              liveInput != nullptr ? liveInput->patternOrigin.load (std::memory_order_relaxed) : -1.0, song.chanceSeed, fill);
     }
 

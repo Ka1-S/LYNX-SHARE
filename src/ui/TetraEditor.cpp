@@ -70,7 +70,7 @@ struct Page
 
     const ChannelDef* def() const
     {
-        const auto* c = locate ? locate (const_cast<Song&> (engine.getSong())) : nullptr;
+        const auto* c = locate ? cowRead ([&] { return locate (const_cast<Song&> (engine.getSong())); }) : nullptr;
         return c != nullptr && c->instrument == InstrumentKind::tetra ? c : nullptr;
     }
     double value (int index) const

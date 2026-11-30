@@ -13,7 +13,7 @@ lynx::ChannelDef dashboard (std::vector<lynx::SurfaceControl> controls, const ly
     lynx::ChannelDef c;
     c.instrument = lynx::InstrumentKind::dashboard;
     c.patcher.surface = std::move (controls);
-    lynx::surface::writeDashboardMidi (c.pluginState, midi);
+    lynx::surface::writeDashboardMidi (c.pluginState.edit(), midi);
     return c;
 }
 
@@ -284,7 +284,7 @@ TEST (dashboard165_instrument_sends_its_midi)
     CHECK (sent.size() == 1 && sent[0] == (std::vector<std::uint8_t> { 0x81, 60, 0 }));
     // a new program: bank + program again
     s.program = 9;
-    lynx::surface::writeDashboardMidi (c.pluginState, s);
+    lynx::surface::writeDashboardMidi (c.pluginState.edit(), s);
     inst->configure (c, 120.0);
     sent = dash165::take (*inst);
     CHECK (sent.size() >= 2 && sent[1] == (std::vector<std::uint8_t> { 0xC1, 8 }));

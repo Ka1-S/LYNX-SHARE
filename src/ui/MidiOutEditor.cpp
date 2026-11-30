@@ -801,7 +801,7 @@ private:
     // --- song access ---------------------------------------------------------------------------------------------
     State current() const
     {
-        const auto* c = locate (const_cast<Song&> (engine.getSong()));
+        const auto* c = cowRead ([&] { return locate (const_cast<Song&> (engine.getSong())); });
         return c != nullptr ? midiout::stateOf (c->pluginState) : State {};
     }
 

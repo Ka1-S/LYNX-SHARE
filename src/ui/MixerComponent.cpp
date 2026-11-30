@@ -6107,7 +6107,7 @@ void EffectsPanel::setTrack (int t)
 const std::vector<EffectSlot>* EffectsPanel::slots() const
 {
     const auto& mixer = engine.getSong().mixer;
-    return track >= 0 && track < (int) mixer.size() ? &mixer[(std::size_t) track].effects : nullptr;
+    return track >= 0 && track < (int) mixer.size() ? &mixer[(std::size_t) track].effects.vec() : nullptr;
 }
 
 int EffectsPanel::rowOf (int index) const

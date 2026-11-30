@@ -1139,7 +1139,7 @@ private:
     }
 
     // ============================================================================================ state
-    const ChannelDef* def() const { return locate ? locate (const_cast<Song&> (engine.getSong())) : nullptr; }
+    const ChannelDef* def() const { return locate ? cowRead ([&] { return locate (const_cast<Song&> (engine.getSong())); }) : nullptr; }
 
     void reload()
     {

@@ -330,7 +330,7 @@
     {
         static const std::vector<std::uint8_t> none;
         const auto* fx = current();
-        const auto& bytes = fx != nullptr ? fx->state : none;
+        const auto& bytes = fx != nullptr ? fx->state.vec() : none;
         if (! gbCacheValid || bytes != gbCacheBytes)
         {
             gbCacheBytes = bytes;

@@ -217,7 +217,7 @@ TEST (midi_out_routes_notes_and_controls_to_the_plugin_on_its_port)
     settings.channel = 4;
     settings.port = 2;
     settings.program = 5;
-    lynx::midictl::writeMidiOut (out.pluginState, settings);
+    lynx::midictl::writeMidiOut (out.pluginState.edit(), settings);
     CHECK (lynx::midictl::parseMidiOut (out.pluginState).channel == 4 && lynx::midictl::parseMidiOut (out.pluginState).port == 2);
     s.channels.push_back (out);
     lynx::ChannelDef piano;

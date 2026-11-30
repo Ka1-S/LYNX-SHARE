@@ -360,9 +360,9 @@ template <class Item> void identities (const std::vector<Item>& before, const st
 }
 void identityAndLocks (const Song& before, Song& after)
 {
-    identities (before.channels, after.channels);
+    identities (before.channels.vec(), after.channels.vec());
     identities (before.patterns, after.patterns);
-    identities (before.automations, after.automations);
+    identities (before.automations.vec(), after.automations.vec());
     identities (before.arrangements, after.arrangements);
     std::vector<Clip> oldClips, newClips;
     auto collect = [] (const Song& song, std::vector<Clip>& clips) {

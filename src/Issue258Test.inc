@@ -24,7 +24,7 @@
                                    .getChildFile ("Patches/Plugin presets/Generators/Transistor Bass/Empty.fst");
             if (auto tb = lynx::natives::channelFromPresetFile (lynx::InstrumentKind::transistorbass, empty.getFullPathName().toStdString(), fl))
             {
-                lynx::transistorBassSelectProgram (tb->pluginState, 81);
+                lynx::transistorBassSelectProgram (tb->pluginState.edit(), 81);
                 for (int i = 0; i < lynx::tbseq::steps; ++i)
                     lynx::modelparams::setRawValue (*tb, lynx::tbseq::firstStep + 5 * i + 2, 1.0f);
                 out.push_back ({ "Transistor Bass cutoff", *tb, 81, 2 });
@@ -109,7 +109,7 @@
                 const auto selected = instrument != nullptr ? instrument->selectedProgram() : -1;
                 if (selected < 0 || ! prog || prog->program == selected)
                     return;
-                auto next = s.channels[(std::size_t) followed].pluginState;
+                auto next = s.channels[(std::size_t) followed].pluginState.vec();
                 if (lynx::transistorBassSelectProgram (next, selected))
                     e.editSong ([followed, next] (lynx::Song& x) { x.channels[(std::size_t) followed].pluginState = next; }, false);
             };

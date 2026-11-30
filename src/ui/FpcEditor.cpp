@@ -681,7 +681,7 @@ public:
     }
 
 private:
-    const ChannelDef* def() const { return locate ? locate (const_cast<Song&> (engine.getSong())) : nullptr; }
+    const ChannelDef* def() const { return locate ? cowRead ([&] { return locate (const_cast<Song&> (engine.getSong())); }) : nullptr; }
     int bank() const { return selectedPad / 16; }
 
     // the kit of the channel's state and each layer's file (ChannelDef::zones, one per layer with a path, in order)

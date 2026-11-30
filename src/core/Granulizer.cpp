@@ -1424,7 +1424,7 @@ bool granulizerSetValue (ChannelDef& c, const EngineParam& p, float raw)
     if (! std::isfinite (raw))
         return false;
     const auto v = (int) std::lround (std::clamp (raw, p.low, p.high));
-    return p.index < paramCount ? granulizerSetParam (c.pluginState, p.index, v) : granulizerSetMode (c.pluginState, p.index - paramCount, v);
+    return p.index < paramCount ? granulizerSetParam (c.pluginState.edit(), p.index, v) : granulizerSetMode (c.pluginState.edit(), p.index - paramCount, v);
 }
 } // namespace
 

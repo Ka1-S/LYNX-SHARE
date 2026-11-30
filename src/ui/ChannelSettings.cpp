@@ -125,7 +125,7 @@ struct ChannelRef
     {
         return { [c] (Song& s) -> ChannelDef* { return c >= 0 && c < (int) s.channels.size() ? &s.channels[(std::size_t) c] : nullptr; }, c };
     }
-    const ChannelDef* get (const AudioEngine& engine) const { return locate ? locate (const_cast<Song&> (engine.getSong())) : nullptr; }
+    const ChannelDef* get (const AudioEngine& engine) const { return locate ? cowRead ([&] { return locate (const_cast<Song&> (engine.getSong())); }) : nullptr; }
     void edit (AudioEngine& engine, std::function<void (ChannelDef&)> change, bool undoable = true) const
     {
         engine.editSong ([l = locate, change = std::move (change)] (Song& s) {
@@ -768,7 +768,7 @@ public:
             knob->setName (d.name);
             knob->onValueChange = [this, setting, s = knob.get()] {
                 ref.edit (engine, [setting, v = (int) s->getValue()] (ChannelDef& channelDef) {
-                    sytrus::setSetting (channelDef.pluginState, setting, v);
+                    sytrus::setSetting (channelDef.pluginState.edit(), setting, v);
                 });
             };
             addAndMakeVisible (*knob);
@@ -792,7 +792,7 @@ public:
             knob->setName (k.name);
             knob->onValueChange = [this, index = k.index, s = knob.get()] {
                 ref.edit (engine, [index, v = (int) s->getValue()] (ChannelDef& channelDef) {
-                    ogunSetParam (channelDef.pluginState, index, v);
+                    ogunSetParam (channelDef.pluginState.edit(), index, v);
                 });
             };
             addAndMakeVisible (*knob);
@@ -810,7 +810,7 @@ public:
             knob->setName (k.name);
             knob->onValueChange = [this, index = k.index, s = knob.get()] {
                 ref.edit (engine, [index, v = (int) s->getValue()] (ChannelDef& channelDef) {
-                    fruitKickSetParam (channelDef.pluginState, index, v);
+                    fruitKickSetParam (channelDef.pluginState.edit(), index, v);
                 });
             };
             addAndMakeVisible (*knob);
@@ -835,7 +835,7 @@ public:
             knob->setName (k.name);
             knob->onValueChange = [this, index = k.index, s = knob.get()] {
                 ref.edit (engine, [index, v = (int) s->getValue()] (ChannelDef& channelDef) {
-                    dx10SetParam (channelDef.pluginState, index, v);
+                    dx10SetParam (channelDef.pluginState.edit(), index, v);
                 });
             };
             addAndMakeVisible (*knob);
@@ -859,7 +859,7 @@ public:
             knob->setName (threeOscNames[index]);
             knob->onValueChange = [this, index, s = knob.get()] {
                 ref.edit (engine, [index, v = (int) s->getValue()] (ChannelDef& channelDef) {
-                    threeOscSetParam (channelDef.pluginState, index, v);
+                    threeOscSetParam (channelDef.pluginState.edit(), index, v);
                 });
             };
             addAndMakeVisible (*knob);
@@ -881,7 +881,7 @@ public:
             knob->setName (granulizerNames[index]);
             knob->onValueChange = [this, index, s = knob.get()] {
                 ref.edit (engine, [index, v = (int) s->getValue()] (ChannelDef& channelDef) {
-                    granulizerSetParam (channelDef.pluginState, index, v);
+                    granulizerSetParam (channelDef.pluginState.edit(), index, v);
                 });
             };
             addAndMakeVisible (*knob);
@@ -899,7 +899,7 @@ public:
             knob->setName (name);
             knob->onValueChange = [this, index, s = knob.get()] {
                 ref.edit (engine, [index, v = (float) s->getValue()] (ChannelDef& channelDef) {
-                    drumaxxSetParam (channelDef.pluginState, index, v);
+                    drumaxxSetParam (channelDef.pluginState.edit(), index, v);
                 });
             };
             addAndMakeVisible (*knob);
@@ -1376,7 +1376,7 @@ public:
         if (selected < 0 || ! prog || prog->program == selected)
             return;
         auto next = c->pluginState;
-        if (! transistorBassSelectProgram (next, selected))
+        if (! transistorBassSelectProgram (next.edit(), selected))
             return;
         ref.edit (engine, [next = std::move (next)] (ChannelDef& d) { d.pluginState = next; }, false);
         syncKnobs (true);
@@ -2862,7 +2862,7 @@ private:
         {
             const auto read = transistorBassRowButton (r, 0).contains (e.position);
             auto next = c->pluginState;
-            if (! (read ? transistorBassReadPatch (next) : transistorBassWritePatch (next)) || next == c->pluginState)
+            if (! (read ? transistorBassReadPatch (next.edit()) : transistorBassWritePatch (next.edit())) || next == c->pluginState)
                 return;
             ref.edit (engine, [next = std::move (next)] (ChannelDef& d) { d.pluginState = next; });
             syncKnobs (true);
@@ -2924,7 +2924,7 @@ private:
             if (ch == nullptr)
                 return;
             auto next = ch->pluginState;
-            if (! transistorBassRename (next, patch, index, box->getTextEditorContents ("name").toStdString()) || next == ch->pluginState)
+            if (! transistorBassRename (next.edit(), patch, index, box->getTextEditorContents ("name").toStdString()) || next == ch->pluginState)
                 return;
             safe->ref.edit (safe->engine, [next = std::move (next)] (ChannelDef& d) { d.pluginState = next; });
             safe->repaint();
@@ -3047,7 +3047,7 @@ private:
         if (c == nullptr)
             return;
         auto next = c->pluginState;
-        if (! (button == 0 ? transistorBassClearSequence (next) : transistorBassShiftSequence (next, button == 1 ? 1 : -1)))
+        if (! (button == 0 ? transistorBassClearSequence (next.edit()) : transistorBassShiftSequence (next.edit(), button == 1 ? 1 : -1)))
             return;
         ref.edit (engine, [next = std::move (next)] (ChannelDef& d) { d.pluginState = next; });
         syncKnobs();
@@ -3099,7 +3099,7 @@ private:
                                   "Step = start point in 16th notes (song time); Transient = start at the slice of the key"));
         granKeyTo.onChange = [this] {
             const auto v = granKeyTo.getSelectedId() - 1;
-            ref.edit (engine, [v] (ChannelDef& d) { granulizerSetMode (d.pluginState, 1, v); });
+            ref.edit (engine, [v] (ChannelDef& d) { granulizerSetMode (d.pluginState.edit(), 1, v); });
             if (v == 3 && granTransients.getSelectedId() == 1) // as FL: transient keys switch slice detection on
                 granTransients.setSelectedId (3, juce::dontSendNotification);
         };
@@ -3114,7 +3114,7 @@ private:
                                        "slice's first grain holds"));
         granTransients.onChange = [this] {
             const auto v = granTransients.getSelectedId() - 1;
-            ref.edit (engine, [v] (ChannelDef& d) { granulizerSetMode (d.pluginState, 0, v); });
+            ref.edit (engine, [v] (ChannelDef& d) { granulizerSetMode (d.pluginState.edit(), 0, v); });
         };
         addAndMakeVisible (granTransients);
         granTempoLocked.setButtonText (tr ("Tempo locked"));
@@ -3124,7 +3124,7 @@ private:
                                         "locked"));
         granTempoLocked.onClick = [this] {
             const auto on = granTempoLocked.getToggleState();
-            ref.edit (engine, [on] (ChannelDef& d) { granulizerSetMode (d.pluginState, 2, on ? 1 : 0); });
+            ref.edit (engine, [on] (ChannelDef& d) { granulizerSetMode (d.pluginState.edit(), 2, on ? 1 : 0); });
         };
         addAndMakeVisible (granTempoLocked);
         label (granBeatsLabel, tr ("Beats (0 = the sample's own)"));

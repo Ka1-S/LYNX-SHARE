@@ -168,6 +168,9 @@
 #include "ui/TiltViewport.h"
 #if JUCE_LINUX
  #include <dlfcn.h> // (round 190ou: --hwheel254test presses X11 buttons through XTest)
+ #if __has_include(<execinfo.h>)
+  #include <execinfo.h> // (round 190sz: --undomem190sp --trace, where the history's shared containers are copied)
+ #endif
 namespace juce { void* lynxX11Display(); } // (JUCE fix 41's accessor of its X11 display; round 190rv's #319 check)
 #if JUCE_LINUX || JUCE_BSD
 namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58, issue #337: round 190sk)
@@ -2521,7 +2524,11 @@ public:
             // N edits of the usual kinds (src/Undo190spCheck.inc)
             const auto i = args.indexOf ("--undomem190sp");
             const auto steps = args.contains ("--steps") ? args[args.indexOf ("--steps") + 1].getIntValue() : 100;
-            runUndoMemory190sp (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()), juce::jlimit (1, 1000, steps));
+            // round 190sz: --kinds 12 adds the mixer slot, plugin state, slot list and channel name edits (the default 7 =
+            // 190sp's sequence, for its numbers); --trace prints where every shared container was copied (the audit)
+            const auto kinds = args.contains ("--kinds") ? args[args.indexOf ("--kinds") + 1].getIntValue() : 7;
+            runUndoMemory190sp (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()), juce::jlimit (1, 1000, steps),
+                                juce::jlimit (1, undoKinds190sz, kinds), args.contains ("--trace"));
             return;
         }
         if (args.contains ("--perf190sbtest"))
@@ -7912,7 +7919,7 @@ private:
             lynx::PatchNode midiOutNode;
             midiOutNode.generator = true;
             midiOutNode.channel.instrument = lynx::InstrumentKind::midiOut;
-            lynx::midictl::writeMidiOut (midiOutNode.channel.pluginState, { 4, 0, 0, -1, -1 });
+            lynx::midictl::writeMidiOut (midiOutNode.channel.pluginState.edit(), { 4, 0, 0, -1, -1 });
             ch.patcher.nodes.push_back (midiOutNode);
             lynx::PatchWire portIn, portOut;
             portIn.kind = portOut.kind = lynx::PatchWire::Kind::midi;
@@ -27934,7 +27941,7 @@ private:
         out.instrument = lynx::InstrumentKind::midiOut;
         lynx::midictl::MidiOutSettings settings;
         settings.port = 1;
-        lynx::midictl::writeMidiOut (out.pluginState, settings);
+        lynx::midictl::writeMidiOut (out.pluginState.edit(), settings);
         song.channels.push_back (out);
         // a Layer (round 164) over three synths split across the keyboard, crossfading
         for (const auto* name : { "Bass", "Pad", "Lead" })
@@ -30763,7 +30770,7 @@ private:
         const auto live = renderMix ("live");
         line ("live     ", live);
         hostedLine ("live");
-        const auto hostedState = hostedChannel >= 0 ? before.channels[(std::size_t) hostedChannel].plugin.state : std::string();
+        const auto hostedState = hostedChannel >= 0 ? before.channels[(std::size_t) hostedChannel].plugin.state.str() : std::string();
         if (hostedChannel >= 0)
             check (! hostedState.empty(), "the hosted plugin's state is in the project (" + juce::String ((int) hostedState.size()) + " characters)");
         flush();
@@ -40173,7 +40180,7 @@ private:
                 midiOut.generator = envelope.generator = true;
                 midiOut.channel.instrument = lynx::InstrumentKind::midiOut;
                 midiOut.channel.name = "MIDI Out";
-                lynx::midictl::writeMidiOut (midiOut.channel.pluginState, { 3, 0, 0, -1, -1 });
+                lynx::midictl::writeMidiOut (midiOut.channel.pluginState.edit(), { 3, 0, 0, -1, -1 });
                 midiOut.x = 220.0f, midiOut.y = 160.0f;
                 envelope.channel.instrument = lynx::InstrumentKind::controller;
                 envelope.channel.name = "Envelope Controller";

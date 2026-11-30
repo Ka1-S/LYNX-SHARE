@@ -289,7 +289,7 @@ std::optional<float> rawValue (const ChannelDef& def, int index)
 
 bool setRawValue (ChannelDef& def, int index, float v)
 {
-    auto& s = def.pluginState;
+    auto& s = def.pluginState.edit(); // (round 190sz: a write: the channel's own state, core/CowVector.h)
     auto& m = def.modelParams;
     if (index < 0 || ! std::isfinite (v))
         return false;

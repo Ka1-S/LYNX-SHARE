@@ -1298,7 +1298,7 @@ void prepareForMidiExport (Song& song)
         c.instrument = InstrumentKind::midiOut;
         c.plugin = {};
         c.pluginState.clear();
-        midictl::writeMidiOut (c.pluginState, settings);
+        midictl::writeMidiOut (c.pluginState.edit(), settings);
     }
 }
 } // namespace lynx

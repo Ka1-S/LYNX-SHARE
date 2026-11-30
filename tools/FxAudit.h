@@ -897,7 +897,7 @@ inline std::vector<Hint> hintsFor (EffectKind kind)
                         h.sets.clear();
                     h.edit = [] (EffectSlot& e) {
                         e.sendTracks[0] = 2;
-                        equofx::setSendInsert (e.state, 2);
+                        equofx::setSendInsert (e.state.edit(), 2);
                     };
                     out.push_back (h);
                 }
@@ -991,7 +991,7 @@ inline std::vector<Hint> hintsFor (EffectKind kind)
             h.edit = [] (EffectSlot& e) {
                 std::vector<convolver::EnvPoint> pts (4);
                 pts[0].y = 0.15, pts[1].dt = 0.3, pts[1].y = 0.5, pts[2].dt = 0.4, pts[2].y = 0.5, pts[3].dt = 0.3, pts[3].y = 0.95;
-                convolver::writeEqCurve (e.state, pts);
+                convolver::writeEqCurve (e.state.edit(), pts);
             };
             out.push_back (h);
             break;

@@ -99,7 +99,7 @@ struct Page
     Look look() const { return live ? liveLook() : lynxLook(); }
     const ChannelDef* def() const
     {
-        const auto* c = locate ? locate (const_cast<Song&> (engine.getSong())) : nullptr;
+        const auto* c = locate ? cowRead ([&] { return locate (const_cast<Song&> (engine.getSong())); }) : nullptr;
         return c != nullptr && c->instrument == InstrumentKind::helix ? c : nullptr;
     }
     double value (int index) const
@@ -143,7 +143,7 @@ struct Page
     const w::HelixUserData& userData() const
     {
         const auto* c = def();
-        const auto& bytes = c != nullptr ? c->pluginState : cache->bytes;
+        const auto& bytes = c != nullptr ? c->pluginState.vec() : cache->bytes;
         if (c != nullptr && bytes != cache->bytes)
         {
             cache->bytes = bytes;

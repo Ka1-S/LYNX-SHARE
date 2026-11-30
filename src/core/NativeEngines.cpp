@@ -670,7 +670,7 @@ std::optional<EffectSlot> makeSlot (EffectKind kind, const FlAccess& access, dou
                 {
                     if (kind == EffectKind::grossBeat)
                     {
-                        grossbeat::setPpq (slot->state, 96);
+                        grossbeat::setPpq (slot->state.edit(), 96);
                         // round 173d: FL's Default preset keeps every slot empty (FL fills a new instance from its default
                         // bank, not in the preset): with it every slot picked in the editor, and the attack / release /
                         // tension / mix knobs, did nothing. A new instance starts on LYNX's factory slots, as without FL

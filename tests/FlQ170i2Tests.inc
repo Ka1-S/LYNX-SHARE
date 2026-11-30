@@ -161,7 +161,7 @@ TEST (flq170i2_drumaxx_pitched_up_at_low_rates_stays_in_its_buffer)
     if (! c)
         return;
     for (int k = 0; k < 16; ++k)
-        drumaxxSetParam (c->pluginState, 44 * k + 34, 1.0f);
+        drumaxxSetParam (c->pluginState.edit(), 44 * k + 34, 1.0f);
     auto in = makeDrumaxxInstrument();
     in->prepare (22050.0);
     in->configure (*c, 120.0);

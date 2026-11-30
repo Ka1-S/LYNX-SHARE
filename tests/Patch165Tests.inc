@@ -409,7 +409,7 @@ TEST (patch165_layer_node_children_and_structure)
     out.channel.instrument = InstrumentKind::midiOut;
     midictl::MidiOutSettings settings;
     settings.channel = 5;
-    midictl::writeMidiOut (out.channel.pluginState, settings);
+    midictl::writeMidiOut (out.channel.pluginState.edit(), settings);
     other.channel.instrument = InstrumentKind::layer;
     rig.doc.nodes.push_back (out);   // 3
     rig.doc.nodes.push_back (other); // 4

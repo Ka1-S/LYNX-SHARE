@@ -4733,6 +4733,8 @@ void AudioEngine::publishSelection()
 // channels locked to a MIDI input ("Receive notes from")
 void AudioEngine::publishRenderAheadTargets()
 {
+    // (round 190sz: only reads the song, also through the editors' locators: the lists the undo history shares stay shared)
+    const CowReads reads;
     std::array<int, renderahead::Targets::maxChannels> channels {};
     int count = 0;
     auto add = [&] (int c) {
@@ -4780,6 +4782,7 @@ void AudioEngine::publishRenderAheadTargets()
 // (core/RackRenderer.h ownNotes). Their channel index is looked up at each publish, as the render-ahead's.
 void AudioEngine::publishOwnNoteChannels()
 {
+    const CowReads reads; // (round 190sz: reads only)
     std::array<std::uint64_t, RackRenderer::ownNoteWords> mask {};
     for (const auto& e : openEditors)
         if (e.track < 0 && e.find)
@@ -5633,7 +5636,7 @@ void AudioEngine::publishSong()
     // Online Sessions (round 168a): every entity has its stable id after any edit, import or load
     uids::normalize (song);
     // round 174d A3: the Video Player's clock follows the song's tempo map (FL: the song's real time)
-    if (std::any_of (song.channels.begin(), song.channels.end(), [] (const ChannelDef& c) { return c.instrument == InstrumentKind::videoplayer; }))
+    if (std::any_of (std::as_const (song).channels.begin(), std::as_const (song).channels.end(), [] (const ChannelDef& c) { return c.instrument == InstrumentKind::videoplayer; }))
         video::publishTempo (song);
     // pasted / duplicated channels and effect slots get their own instance (round 168s: instances follow their channel)
     song.uniqueInstances();
@@ -5645,8 +5648,10 @@ void AudioEngine::publishSong()
             platform::settingsFile ("edits.log").appendText (juce::String (juce::Time::getMillisecondCounterHiRes() - publishStart, 1) + " ms publish\n");
     } };
     // the Master's hardware output target, read by the device callback
-    masterOutChannel.store (song.mixer.empty() ? outputDefault : song.mixer[0].outputChannel, std::memory_order_relaxed);
-    masterOutMode.store (song.mixer.empty() ? 0 : (int) song.mixer[0].outputMode, std::memory_order_relaxed);
+    // (round 190sz: the song's lists are read through its const view: a non-const read copies a list the undo history shares)
+    const Song& songNow = song;
+    masterOutChannel.store (songNow.mixer.empty() ? outputDefault : songNow.mixer[0].outputChannel, std::memory_order_relaxed);
+    masterOutMode.store (songNow.mixer.empty() ? 0 : (int) songNow.mixer[0].outputMode, std::memory_order_relaxed);
     hwOutput.cueGain.store (sessionmixer::cueGain (sessionmixer::cueOf (song).volume), std::memory_order_relaxed); // (round 190nc)
     if (preview != nullptr) // round 190nc (DL-110): Browser previews to the Cue Out while Cue mode is in effect
     {
@@ -5666,17 +5671,17 @@ void AudioEngine::publishSong()
     {
         // the channels locked to a MIDI input ("Receive notes from"): built here, swapped in under the lock
         std::vector<NoteLock> locks;
-        for (std::size_t c = 0; c < song.channels.size(); ++c)
-            if (! song.channels[c].receiveFrom.empty())
-                locks.push_back ({ song.channels[c].receiveFrom, song.channels[c].receiveMidiChannel, (int) c });
+        for (std::size_t c = 0; c < songNow.channels.size(); ++c)
+            if (! songNow.channels[c].receiveFrom.empty())
+                locks.push_back ({ songNow.channels[c].receiveFrom, songNow.channels[c].receiveMidiChannel, (int) c });
         // round 190ao: the hosted instruments with their own velocity setting
         std::vector<std::uint16_t> velocities;
-        for (std::size_t c = 0; c < song.channels.size(); ++c)
-            if (song.channels[c].instrument == InstrumentKind::plugin && song.channels[c].plugin.velocityMode != prefs::pluginVelocityFollow)
+        for (std::size_t c = 0; c < songNow.channels.size(); ++c)
+            if (songNow.channels[c].instrument == InstrumentKind::plugin && songNow.channels[c].plugin.velocityMode != prefs::pluginVelocityFollow)
             {
                 velocities.resize (c + 1, 0);
-                velocities[c] = (std::uint16_t) (prefs::clampPluginVelocityMode (song.channels[c].plugin.velocityMode)
-                                                 | (prefs::clampFixedVelocity (song.channels[c].plugin.fixedVelocity) << 8));
+                velocities[c] = (std::uint16_t) (prefs::clampPluginVelocityMode (songNow.channels[c].plugin.velocityMode)
+                                                 | (prefs::clampFixedVelocity (songNow.channels[c].plugin.fixedVelocity) << 8));
             }
         const juce::SpinLock::ScopedLockType lock (midiPrefsLock);
         noteLocks.swap (locks);
@@ -5750,8 +5755,8 @@ void AudioEngine::publishSong()
     // back by Undo after its files went) plays its instrument: out of date beats silent
     std::optional<Song> thawedSong;
     frozenMissing.clear();
-    for (std::size_t i = 0; i < song.channels.size(); ++i)
-        if (const auto& f = song.channels[i].freeze; f.on())
+    for (std::size_t i = 0; i < songNow.channels.size(); ++i)
+        if (const auto& f = songNow.channels[i].freeze; f.on())
         {
             const auto* whole = standins::find (f.stems, 0, false);
             if (whole != nullptr && juce::File (juce::String::fromUTF8 (whole->path.c_str())).existsAsFile())
@@ -5832,9 +5837,13 @@ void AudioEngine::publishSong()
     if (tracePhases)
         loadtrace::end();
 
-    // what the next build needs to reuse instruments and effects
-    lastPublishedShape.song.channels = played.channels;
-    lastPublishedShape.song.mixer = played.mixer;
+    // what the next build needs to reuse instruments and effects (round 190sz: shared with the song, as the undo history's
+    // copies are: the lists, the channels' and slots' states were copied whole at every publish; core/CowVector.h)
+    {
+        const ShareCopies share;
+        lastPublishedShape.song.channels = played.channels;
+        lastPublishedShape.song.mixer = played.mixer;
+    }
     // the tempo too (round 149): a channel that plays a time-stretched copy is kept when its stretch and the tempo
     // did not change; without it every edit rebuilt them (sample reloaded and stretch looked up, ~0.5 s on Thief)
     lastPublishedShape.song.bpm = song.bpm;
@@ -7715,61 +7724,73 @@ void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll)
     };
     // round 190mc (discussion #202): a Transistor Bass whose notes chose another program (its sequencer on, FL's AF)
     // saves that program, as FL does, whether or not its page showed it
-    for (std::size_t i = 0; i < target.channels.size(); ++i)
-        if (target.channels[i].instrument == InstrumentKind::transistorbass)
+    // (round 190sz: the song is read through its const view and a state is written only when the plugin's differs: the
+    // channel list, the mixer and the states are shared with the undo history until they change, core/CowVector.h)
+    const Song& seen = target;
+    for (std::size_t i = 0; i < seen.channels.size(); ++i)
+        if (seen.channels[i].instrument == InstrumentKind::transistorbass)
             if (const auto instrument = getChannelInstrument ((int) i))
                 if (const auto selected = instrument->selectedProgram(); selected >= 0)
-                    if (const auto prog = transistorBassProgram (target.channels[i].pluginState); prog && prog->program != selected)
-                        transistorBassSelectProgram (target.channels[i].pluginState, selected);
+                    if (const auto prog = transistorBassProgram (seen.channels[i].pluginState); prog && prog->program != selected)
+                        transistorBassSelectProgram (target.channels[i].pluginState.edit(), selected);
 
     // Changes only the saved state (recreates nothing and doesn't enter the undo history).
-    for (std::size_t i = 0; i < target.channels.size(); ++i)
+    for (std::size_t i = 0; i < seen.channels.size(); ++i)
         if (auto* p = dynamic_cast<PluginInstrument*> (getChannelInstrument ((int) i).get()))
-            if (target.channels[i].plugin.playedBy == 0) // (P5-A1: a plugin shared in a live session keeps no state, only values)
+            if (seen.channels[i].plugin.playedBy == 0) // (P5-A1: a plugin shared in a live session keeps no state, only values)
                 if (auto state = capture (p, basesOf (AutomationTargetKind::channelParam, (int) i, 0))) // (a plugin that crashed keeps the state saved before)
-                    target.channels[i].plugin.state = std::move (*state);
+                    if (! (seen.channels[i].plugin.state == *state))
+                        target.channels[i].plugin.state = std::move (*state);
 
-    for (std::size_t t = 0; t < target.mixer.size(); ++t)
-        for (std::size_t s = 0; s < target.mixer[t].effects.size(); ++s)
+    for (std::size_t t = 0; t < seen.mixer.size(); ++t)
+        for (std::size_t s = 0; s < seen.mixer[t].effects.size(); ++s)
             if (auto* p = dynamic_cast<PluginEffect*> (getEffect ((int) t, (int) s).get()))
-                if (target.mixer[t].effects[s].plugin.playedBy == 0)
+                if (seen.mixer[t].effects[s].plugin.playedBy == 0)
                     if (auto state = capture (p, basesOf (AutomationTargetKind::effectParam, (int) t, (int) s)))
-                        target.mixer[t].effects[s].plugin.state = std::move (*state);
+                        if (! (seen.mixer[t].effects[s].plugin.state == *state))
+                            target.mixer[t].effects[s].plugin.state = std::move (*state);
 
-    // the plugins inside Patchers (REA_rodada141), nested ones too
-    std::function<void (PatcherDoc&, patcher::Graph*)> captureGraph = [&] (PatcherDoc& doc, patcher::Graph* graph) {
+    // the plugins inside Patchers (REA_rodada141), nested ones too. (round 190sz: `doc` is read; `edit` gives the same
+    // graph for writing, the first time a state differs)
+    std::function<void (const PatcherDoc&, patcher::Graph*, const std::function<PatcherDoc&()>&)> captureGraph =
+        [&] (const PatcherDoc& doc, patcher::Graph* graph, const std::function<PatcherDoc&()>& edit) {
         if (graph == nullptr)
             return;
         for (int n = 0; n < (int) doc.nodes.size() && n < graph->nodeCount(); ++n)
         {
-            auto& node = doc.nodes[(std::size_t) n];
+            const auto& node = doc.nodes[(std::size_t) n];
+            const auto editNode = [&edit, n]() -> PatchNode& { return edit().nodes[(std::size_t) n]; };
             if (node.generator)
             {
                 auto instrument = graph->instrumentAt (n);
                 if (auto* p = dynamic_cast<PluginInstrument*> (instrument.get()))
                     if (auto state = capture (p))
-                        node.channel.plugin.state = std::move (*state);
+                        if (! (node.channel.plugin.state == *state))
+                            editNode().channel.plugin.state = std::move (*state);
                 if (node.channel.instrument == InstrumentKind::patcher)
-                    captureGraph (node.channel.patcher, patcher::graphOf (instrument.get()));
+                    captureGraph (node.channel.patcher, patcher::graphOf (instrument.get()), [&editNode]() -> PatcherDoc& { return editNode().channel.patcher; });
             }
             else
             {
                 auto effect = graph->effectAt (n);
                 if (auto* p = dynamic_cast<PluginEffect*> (effect.get()))
                     if (auto state = capture (p))
-                        node.effect.plugin.state = std::move (*state);
+                        if (! (node.effect.plugin.state == *state))
+                            editNode().effect.plugin.state = std::move (*state);
                 if (node.effect.kind == EffectKind::patcher)
-                    captureGraph (node.effect.patcher, patcher::graphOf (effect.get()));
+                    captureGraph (node.effect.patcher, patcher::graphOf (effect.get()), [&editNode]() -> PatcherDoc& { return editNode().effect.patcher; });
             }
         }
     };
-    for (std::size_t i = 0; i < target.channels.size(); ++i)
-        if (target.channels[i].instrument == InstrumentKind::patcher)
-            captureGraph (target.channels[i].patcher, patcher::graphOf (getChannelInstrument ((int) i).get()));
-    for (std::size_t t = 0; t < target.mixer.size(); ++t)
-        for (std::size_t s = 0; s < target.mixer[t].effects.size(); ++s)
-            if (target.mixer[t].effects[s].kind == EffectKind::patcher)
-                captureGraph (target.mixer[t].effects[s].patcher, patcher::graphOf (getEffect ((int) t, (int) s).get()));
+    for (std::size_t i = 0; i < seen.channels.size(); ++i)
+        if (seen.channels[i].instrument == InstrumentKind::patcher)
+            captureGraph (seen.channels[i].patcher, patcher::graphOf (getChannelInstrument ((int) i).get()),
+                          [&target, i]() -> PatcherDoc& { return target.channels[i].patcher; });
+    for (std::size_t t = 0; t < seen.mixer.size(); ++t)
+        for (std::size_t s = 0; s < seen.mixer[t].effects.size(); ++s)
+            if (seen.mixer[t].effects[s].kind == EffectKind::patcher)
+                captureGraph (seen.mixer[t].effects[s].patcher, patcher::graphOf (getEffect ((int) t, (int) s).get()),
+                              [&target, t, s]() -> PatcherDoc& { return target.mixer[t].effects[s].patcher; });
 
 }
 
@@ -7788,11 +7809,14 @@ void AudioEngine::capturePluginStates()
     stampWorkTime();
     flushEdisonAudio(); // (round 190cd: an Edison slot's audio is a file of the project)
     capturePluginStatesInto (song, false);
-    lastPublishedShape.song.channels = song.channels;
-    lastPublishedShape.song.mixer = song.mixer;
+    {
+        const ShareCopies share; // (round 190sz, as publishSong)
+        lastPublishedShape.song.channels = song.channels;
+        lastPublishedShape.song.mixer = song.mixer;
+    }
     // round 190op: the shape keeps the deactivated units' placeholders it was built with (a later build compares with it)
     if (deactivate::Effective off { deactivatedChannels, deactivatedInserts, true }; ! deactivatedChannels.empty() || ! deactivatedInserts.empty())
-        deactivate::projectUnits (lastPublishedShape.song.channels, lastPublishedShape.song.mixer, off);
+        deactivate::projectUnits (lastPublishedShape.song.channels.edit(), lastPublishedShape.song.mixer.edit(), off);
 }
 
 Song AudioEngine::snapshotForRemoteControl()

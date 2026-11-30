@@ -294,7 +294,7 @@ public:
     // FL's Typing keyboard priority (the window caption's keyboard button, round 187a): on = the plugin gets keys first
     bool pluginKeysFirst() const
     {
-        const auto* ref = find (const_cast<Song&> (engine.getSong()));
+        const auto* ref = cowRead ([&] { return find (const_cast<Song&> (engine.getSong())); });
         return ref == nullptr || ! ref->hostKeysFirst;
     }
     void setPluginKeysFirst (bool on)
@@ -309,7 +309,7 @@ public:
 
     bool hostProcessesKeys() const
     {
-        const auto* ref = find (const_cast<Song&> (engine.getSong()));
+        const auto* ref = cowRead ([&] { return find (const_cast<Song&> (engine.getSong())); });
         return ref != nullptr && ref->hostKeysFirst && sandboxedPluginProcessId (plugin) == 0 && ! isSandboxedPluginDead (plugin);
     }
 

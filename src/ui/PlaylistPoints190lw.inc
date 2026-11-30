@@ -29,7 +29,7 @@ const std::vector<AutomationPoint>* PlaylistComponent::spotPoints (const CurveSp
     if (s.clip >= 0)
         return s.clip < (int) song.playlist.size() ? curveOf (s.clip).points : nullptr;
     const auto a = laneAutomation (s.track, s.lane);
-    return a >= 0 ? &song.automations[(std::size_t) a].points : nullptr;
+    return a >= 0 ? &song.automations[(std::size_t) a].points.vec() : nullptr;
 }
 
 juce::Rectangle<float> PlaylistComponent::spotBody (const CurveSpot& s) const
@@ -47,7 +47,7 @@ void PlaylistComponent::editSpot (const CurveSpot& s, const std::function<void (
         return;
     }
     if (const auto a = laneAutomation (s.track, s.lane); a >= 0)
-        engine.editSong ([a, &fn] (Song& song) { fn (song.automations[(std::size_t) a].points); });
+        engine.editSong ([a, &fn] (Song& song) { fn (song.automations[(std::size_t) a].points.edit()); });
 }
 
 std::int64_t PlaylistComponent::spotTickAt (const CurveSpot& s, float x) const

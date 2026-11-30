@@ -235,7 +235,7 @@ inline std::vector<Hint> hintsFor (InstrumentKind kind, const std::vector<Contro
                                                      : "the sequencer on, every step gated and accented",
                          {}, "pat:one+pat:long" };
                 h.apply = [byName, ranged, variant] (ChannelDef& d) {
-                    transistorBassSelectProgram (d.pluginState, 60);
+                    transistorBassSelectProgram (d.pluginState.edit(), 60);
                     byName (d, "Sequencer", 1.0f);
                     if (variant == 0)
                         return;

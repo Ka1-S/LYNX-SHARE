@@ -301,7 +301,7 @@ public:
     {
         if (node.locate)
         {
-            const auto* fx = node.locate (const_cast<Song&> (engine.getSong()));
+            const auto* fx = cowRead ([&] { return node.locate (const_cast<Song&> (engine.getSong())); });
             return fx != nullptr && (layout == nullptr || fx->kind == kind) ? fx : nullptr;
         }
         const auto& mixer = engine.getSong().mixer;
@@ -411,7 +411,7 @@ public:
     bool visible (const LayoutItem& item) const
     {
         const auto* fx = current();
-        return fx != nullptr && plugui::isShown (kind, item, page, fx->params, &fx->state);
+        return fx != nullptr && plugui::isShown (kind, item, page, fx->params, &fx->state.vec());
     }
 
     // the destination-insert menus: Fruity Send's "Send to", the Transporter's loop send (round 167n)
@@ -2718,7 +2718,7 @@ public: // (the class stays public from here, as before)
             editSlot ([part, t] (EffectSlot& e) {
                 e.sendTracks[(std::size_t) part] = t;
                 if (e.kind == EffectKind::equo) // (EQUO keeps its send track in its state too, as FL saves it)
-                    equofx::setSendInsert (e.state, t);
+                    equofx::setSendInsert (e.state.edit(), t);
             });
         };
         const auto& mixer = engine.getSong().mixer;
@@ -4139,7 +4139,9 @@ public: // (the class stays public from here, as before)
             const auto moved = (eqWidthDrag == 1 ? e.position.x - eqDownPos.x : eqDownPos.y - e.position.y) * 0.004f * scale;
             const auto wider = peq::flLaw (fx->params) ? moved : -moved; // (FL's width grows with the value, LYNX's Q shrinks)
             setParams ({ { peq::param (eqSelected, 3), eqDownWidth + wider } });
-            ui::showValueTip (*this, juce::Rectangle<int> (6, 6).withCentre (e.getPosition()), peqview::bandText (fx->params, eqSelected));
+            // (round 190sz: the slot read again after the edit: the one before may be the undo history's copy now)
+            if (const auto* now = current())
+                ui::showValueTip (*this, juce::Rectangle<int> (6, 6).withCentre (e.getPosition()), peqview::bandText (now->params, eqSelected));
             return;
         }
         const auto p = eqDownPos + (e.position - eqDownPos) * scale + eqDragOffset;
@@ -4147,7 +4149,8 @@ public: // (the class stays public from here, as before)
         if (peqview::hasGain (fx->params, eqSelected))
             changes.push_back ({ peq::param (eqSelected, 2), peq::gainValue (peqview::dbForY (graph, p.y, eqRange)) });
         setParams (changes);
-        ui::showValueTip (*this, juce::Rectangle<int> (6, 6).withCentre (e.getPosition()), peqview::bandText (fx->params, eqSelected));
+        if (const auto* now = current()) // (round 190sz: read again after the edit)
+            ui::showValueTip (*this, juce::Rectangle<int> (6, 6).withCentre (e.getPosition()), peqview::bandText (now->params, eqSelected));
     }
 
     // --- Soundgoodizer: Amount and the preset A–D live in the slot's state ---------------------------------
@@ -6266,7 +6269,7 @@ private:
                 bar.beginGesture();
                 bar.willEdit();
             }
-            auto bytes = current() != nullptr ? current()->state : std::vector<std::uint8_t> {};
+            auto bytes = current() != nullptr ? current()->state.vec() : std::vector<std::uint8_t> {};
             if (stateBacked())
             {
                 const auto& table = stateTable();

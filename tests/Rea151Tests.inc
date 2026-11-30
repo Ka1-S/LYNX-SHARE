@@ -68,7 +68,7 @@ TEST (rea151_scheduled_notes_carry_release_and_mod_x)
     n.modY = 0.1f;
     s.patterns[0].notes.push_back (n);
     EventBuffer out;
-    schedulePatternLoop (s.patterns[0], (std::int64_t) ppq * 16, 0.0, 48000, ticksPerSample (120.0, 48000.0), out, 0.0f, &s.channels);
+    schedulePatternLoop (s.patterns[0], (std::int64_t) ppq * 16, 0.0, 48000, ticksPerSample (120.0, 48000.0), out, 0.0f, &s.channels.vec());
     bool on = false, off = false;
     for (int i = 0; i < out.size(); ++i)
     {

@@ -60,7 +60,7 @@ inline std::vector<Event> playPattern (const lynx::Song& s, int passes, int bloc
     {
         ev.clear();
         const auto n = (int) std::min<std::int64_t> (block, total - at);
-        lynx::schedulePatternLoop (p, length, (double) at * tps, n, tps, ev, 0.0f, &s.channels, false, -1.0, s.chanceSeed, fill);
+        lynx::schedulePatternLoop (p, length, (double) at * tps, n, tps, ev, 0.0f, &s.channels.vec(), false, -1.0, s.chanceSeed, fill);
         for (const auto& e : ev)
             out.push_back ({ (double) (at + e.sampleOffset) * tps, (int) e.type, e.key, e.velocity });
     }

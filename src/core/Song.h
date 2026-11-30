@@ -253,7 +253,7 @@ struct PluginRef
 {
     std::string id;    // unique plugin identifier (JUCE's format-name-hash)
     std::string name;  // to display even when the plugin is not installed
-    std::string state; // plugin state in base64 (what the plugin returns when saving)
+    CowString state;   // plugin state in base64 (what the plugin returns when saving); round 190sz: shared with the undo history until changed (core/CowVector.h)
     ForeignPlugin foreign; // FL import not yet resolved (format == none: nothing pending)
     // FL wrapper processing options (REA_rodada118 Part B), saved with the project:
     bool fixedBuffers = false;    // "Use fixed size buffers": constant 2 ms blocks (flFixedBlockSize), + that latency
@@ -1063,7 +1063,7 @@ struct ChannelDef
     std::vector<std::uint8_t> controllerState; // instrument == controller: FL Envelope Controller state
     std::vector<float> modelParams; // instrument == sakura / drumpad / boobass / drumsynth / harmless: FL's raw state parameters
                                     // instrument == minisynth: { 1 } = FL Studio Mobile's build of the engine (core/MiniSynth.h)
-    std::vector<std::uint8_t> pluginState; // instrument == sytrus / harmor / ogun / gms / morphine / fruitkick / bassdrum: the FL plugin's saved state (record 0xD5)
+    CowVector<std::uint8_t> pluginState; // instrument == sytrus / harmor / ogun / gms / morphine / fruitkick / bassdrum: the FL plugin's saved state (record 0xD5)
     // The native engine's revision for this channel (round natives190kj): a project saved before it loads with 0 and
     // plays as it did; new channels and FL imports get the current one. Harmor: 1 = resynthesis (a sample in the IMG
     // section) played as FL plays it (0: such a part plays its timbres, as LYNX did before). SimSynth: 2 = the note
@@ -1398,7 +1398,7 @@ struct EffectSlot
     std::array<int, 2> sendTracks { 0, 0 };
     std::vector<EffectBranch> branches;           // used when kind == parallel
     std::vector<EffectLink> links;                // used when kind == parallel
-    std::vector<std::uint8_t> state;              // FL's raw plugin state, for exact effects built from it (vocodex, maximus)
+    CowVector<std::uint8_t> state;              // FL's raw plugin state, for exact effects built from it (vocodex, maximus)
     // The engine revision of this slot's built-in effect (round 190kz, as ChannelDef::engineRev): a project saved before
     // loads with 0 and plays exactly as before; new slots and FL imports get the current one. Maximus: 1 = its gain
     // smoothers keep their state in double precision instead of the x87 unit's (FL's own arithmetic; the same samples
@@ -1707,7 +1707,7 @@ struct MixerTrack
     // FL's "Lock/Unlock State" (Shift+click on the mute switch, round 190kn): a solo elsewhere doesn't silence this track,
     // and "Unmute all" leaves its mute as it is
     bool lockState = false;
-    std::vector<EffectSlot> effects; // up to maxEffectSlots, processed in order
+    CowVector<EffectSlot> effects; // up to maxEffectSlots, processed in order
     // The effect slot rows the insert shows (FL 2026.2; core/MixerOps.h effectRowCount): 0 = FL's 10, else 1 ..
     // maxEffectSlots (rows added with the "+" tab, or FL's "Number of effect slots on new mixer tracks"). Rows holding an
     // effect are always shown. Saved in .lynx ("slotRows") when not 0.
@@ -2169,7 +2169,7 @@ struct Automation
 {
     std::string name;
     AutomationTarget target;
-    std::vector<AutomationPoint> points; // sorted by tick (kept by the editor)
+    CowVector<AutomationPoint> points; // sorted by tick (kept by the editor); round 190sz: shared with the undo history until changed
     AutomationLfo lfo;                   // round 177b: FL's clip LFO (off by default: no cost)
 
     // Live source (FL controller link, REA_rodada14 §7): the value comes from output `output` of the
@@ -2751,7 +2751,7 @@ struct SongChord
 struct Arrangement
 {
     std::string name;
-    std::vector<Clip> clips;               // empty for the current arrangement: its clips live in Song::playlist
+    CowVector<Clip> clips;               // empty for the current arrangement: its clips live in Song::playlist (round 190sz: shared with the undo history)
     std::int64_t loopStart = 0, loopEnd = 0;
     std::vector<Marker> markers;           // sorted by tick (stay here even for the current arrangement)
     std::uint64_t uid = 0;                 // stable id (Online Sessions, round 168a)
@@ -3067,7 +3067,7 @@ struct Song
     std::string projectId;
     std::uint64_t nextUid = 0;
     SessionInfo session;
-    std::vector<ChannelDef> channels;
+    CowVector<ChannelDef> channels; // (round 190sz: shared with the undo history until changed, core/CowVector.h)
     std::vector<Pattern> patterns;
     int currentPattern = 0;
 
@@ -3142,10 +3142,23 @@ struct Song
     {
         for (std::size_t i = 0; i < arrangements.size(); ++i)
             if ((int) i != currentArrangement)
-                fn (arrangements[i].clips);
+                fn (arrangements[i].clips.edit()); // (round 190sz: shared with the history too; ClipOps' crossfade pass reads it first)
         if (clipGrid)
             fn (clipGrid->clips);
         for (auto& t : playlistTracks) // (round 190pe: the stored clips of the versions that are not active)
+            for (std::size_t v = 0; v < t.versions.size(); ++v)
+                if ((int) v != t.activeVersion)
+                    fn (t.versions[v].clips);
+    }
+    template <typename Fn>
+    void forEachStoredClipList (Fn&& fn) const // (round 190sz: a pass that only reads them)
+    {
+        for (std::size_t i = 0; i < arrangements.size(); ++i)
+            if ((int) i != currentArrangement)
+                fn (arrangements[i].clips.vec());
+        if (clipGrid)
+            fn (clipGrid->clips);
+        for (const auto& t : playlistTracks)
             for (std::size_t v = 0; v < t.versions.size(); ++v)
                 if ((int) v != t.activeVersion)
                     fn (t.versions[v].clips);
@@ -3222,7 +3235,7 @@ struct Song
     std::vector<Bar> barsBetween (std::int64_t from, std::int64_t to) const;
     Bar barAt (std::int64_t tick) const;
 
-    std::vector<MixerTrack> mixer; // [0] = Master; empty = everything straight to the output
+    CowVector<MixerTrack> mixer; // [0] = Master; empty = everything straight to the output (round 190sz: shared with the undo history until changed)
     std::vector<Vca> vcas;         // VCA faders (round 177a); empty = none (no cost anywhere)
     // Mix snapshots (round 190hp; core/MixSnapshots.h): the list, and the snapshots recalled last and the one before
     // it (indices, -1 = none; "Compare A/B" swaps them). Saved with the project.
@@ -3347,7 +3360,7 @@ struct Song
     std::string dataFolder;
     // whether an effect slot processes: switched on, and not a substitute while the substitutes are bypassed
     bool slotActive (const EffectSlot& slot) const noexcept { return slot.enabled && ! (substitutesBypassed && slot.isSubstitute()); }
-    std::vector<Automation> automations;
+    CowVector<Automation> automations; // (round 190sz: shared with the undo history until changed, core/CowVector.h)
     // audio clip envelopes (round 190gi, core/ClipEnvelope.h): Clip::envelope indexes it, from every arrangement and the
     // clip grid. Entries are only appended while a project is open (a voice that plays one keeps its index); the save
     // writes the used ones only. Empty: no cost.

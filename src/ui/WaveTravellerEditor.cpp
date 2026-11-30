@@ -521,7 +521,7 @@ public:
 private:
     const ChannelDef* def() const
     {
-        return locate ? locate (const_cast<Song&> (engine.getSong())) : nullptr;
+        return locate ? cowRead ([&] { return locate (const_cast<Song&> (engine.getSong())); }) : nullptr;
     }
 
     Patch& current() { return state.patches[(std::size_t) std::clamp (state.selectedKey, 0, wavetrav::keyCount - 1)]; }

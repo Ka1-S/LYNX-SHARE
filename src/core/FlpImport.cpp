@@ -2813,7 +2813,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
     // exact engines that fell back to their approximation (for the report)
     auto noteFallback = [&options, &project] (const std::string& plugin, EffectSlot& fx) {
         if (fx.kind == EffectKind::grossBeat) // its song-position sync counts in the project's ticks (REA_rodada53)
-            grossbeat::setPpq (fx.state, project.header.ppq > 0 ? project.header.ppq : 96);
+            grossbeat::setPpq (fx.state.edit(), project.header.ppq > 0 ? project.header.ppq : 96);
         if (options.report == nullptr || fx.kind == EffectKind::maximus || fx.kind == EffectKind::grossBeat)
             return;
         if (plugin == "Gross Beat")
@@ -4188,7 +4188,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                     const auto& table = sytrus::settings();
                     for (int k = 0; k < (int) table.size(); ++k)
                         if (table[(std::size_t) k].index == mainIndex
-                            && sytrus::setSetting (song.channels[(std::size_t) target.index].pluginState, k, (int) c.value))
+                            && sytrus::setSetting (song.channels[(std::size_t) target.index].pluginState.edit(), k, (int) c.value))
                         {
                             if (options.report != nullptr)
                                 ++options.report->converted["Sytrus: song-start value of a main-page knob"];

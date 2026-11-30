@@ -121,8 +121,8 @@ public:
 
     // round 177b: FL's LFO mode (REA FUN_00f62690 / FUN_00f6b6a0): with the LFO on, the editor edits the LFO's own points
     // (its amplitude over the clip) instead of the clip's points
-    static const std::vector<AutomationPoint>& editedPoints (const Automation& a) { return a.lfo.on ? a.lfo.amp : a.points; }
-    static std::vector<AutomationPoint>& editedPoints (Automation& a) { return a.lfo.on ? a.lfo.amp : a.points; }
+    static const std::vector<AutomationPoint>& editedPoints (const Automation& a) { return a.lfo.on ? a.lfo.amp : a.points.vec(); }
+    static std::vector<AutomationPoint>& editedPoints (Automation& a) { return a.lfo.on ? a.lfo.amp : a.points.edit(); }
     static float curveAt (const Automation& a, double tick) { return automationCurveAt (editedPoints (a), tick); }
 
     void resized() override
@@ -1041,7 +1041,7 @@ void typeAutomationPointValue (AudioEngine& engine, int automation, int point, b
     const auto& a = song.automations[(std::size_t) automation];
     // round 190rx: in the editor's LFO mode the point is one of the LFO's amplitude points (FL's LFO tab edits those);
     // the dialog used to show, and write, the clip point with the same number
-    const auto& points = lfoAmplitude ? a.lfo.amp : a.points;
+    const auto& points = lfoAmplitude ? a.lfo.amp : a.points.vec();
     if (point < 0 || point >= (int) points.size())
         return;
     const auto tempo = ! lfoAmplitude && a.target.kind == AutomationTargetKind::tempo;
@@ -1060,7 +1060,7 @@ void typeAutomationPointValue (AudioEngine& engine, int automation, int point, b
                                      if (automation >= (int) s.automations.size())
                                          return;
                                      auto& x = s.automations[(std::size_t) automation];
-                                     auto& pts = lfoAmplitude ? x.lfo.amp : x.points;
+                                     auto& pts = lfoAmplitude ? x.lfo.amp : x.points.edit();
                                      if (point < (int) pts.size())
                                          pts[(std::size_t) point].value = v;
                                  });

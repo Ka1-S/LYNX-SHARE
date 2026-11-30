@@ -98,7 +98,7 @@ inline std::vector<Control> ownControls (const ChannelDef& c)
                          const auto v = threeOscParam (d.pluginState, i);
                          return v ? std::optional<float> ((float) *v) : std::nullopt;
                      },
-                     [i] (ChannelDef& d, float v) { return threeOscSetParam (d.pluginState, i, (int) std::lround (v)); });
+                     [i] (ChannelDef& d, float v) { return threeOscSetParam (d.pluginState.edit(), i, (int) std::lround (v)); });
             }
             break;
         }
@@ -127,7 +127,7 @@ inline std::vector<Control> ownControls (const ChannelDef& c)
                          const auto v = sytrus::settingValue (d.pluginState, i);
                          return v ? std::optional<float> ((float) *v) : std::nullopt;
                      },
-                     [i] (ChannelDef& d, float v) { return sytrus::setSetting (d.pluginState, i, (int) std::lround (v)); });
+                     [i] (ChannelDef& d, float v) { return sytrus::setSetting (d.pluginState.edit(), i, (int) std::lround (v)); });
             }
             break;
         case InstrumentKind::harmor:

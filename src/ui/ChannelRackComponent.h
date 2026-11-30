@@ -362,6 +362,10 @@ private:
     int shownCount() const;
     int rowAtY (int y) const;       // row under y (the lane counts as its channel's row)
     int graphRow() const;           // the row the lane belongs to (the primary selection), -1 when hidden
+    // round 190sz (the paint gate): graphRow() read once for the length of a paint (paint() sets it; -2 = not painting).
+    // Every row's y asked for it (the channel list's size, the filter and the zip of the selected row): a playhead column of
+    // Thief's rack spent ~50 k instructions on it with the channel list behind one more pointer (core/CowVector.h)
+    int paintGraphRow = -2;
     juce::Rectangle<int> laneBounds() const;
     juce::Rectangle<int> levelButtonBounds (int tab) const; // tab = FL's lane order (notetools::stepLevel)
     void paintLane (juce::Graphics& g);

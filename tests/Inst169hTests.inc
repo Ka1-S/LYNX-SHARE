@@ -147,7 +147,7 @@ TEST (inst169h_ogun_knob_edits_keep_the_note_and_automation_survives_a_rebuild)
     inst->configure (*channel, 140.0);
     // a knob of the editor (the state changes in P[0…48] only): the held note goes on, now silent with Volume 0
     auto edited = *channel;
-    CHECK (lynx::ogunSetParam (edited.pluginState, 0, 0));
+    CHECK (lynx::ogunSetParam (edited.pluginState.edit(), 0, 0));
     const auto out = run (*inst, 30, [&] (int b) {
         if (b == 10)
             inst->configure (edited, 140.0);

@@ -999,12 +999,30 @@ void Song::uniqueInstances()
             seen.insert (tag.id);
         }
     };
-    for (auto& c : channels)
-        unique (c.instance);
+    // (round 190sz: runs at every publish; the lists the undo history shares are read first and written only when a
+    // copy needs its own instance, core/CowVector.h)
+    const auto& self = *this;
+    auto clean = true;
+    for (const auto& c : self.channels)
+        clean = clean && seen.insert (c.instance.id).second;
+    if (! clean)
+    {
+        seen.clear();
+        for (auto& c : channels)
+            unique (c.instance);
+    }
     seen.clear();
-    for (auto& t : mixer)
-        for (auto& slot : t.effects)
-            unique (slot.instance);
+    clean = true;
+    for (const auto& t : self.mixer)
+        for (const auto& slot : t.effects)
+            clean = clean && seen.insert (slot.instance.id).second;
+    if (! clean)
+    {
+        seen.clear();
+        for (auto& t : mixer)
+            for (auto& slot : t.effects)
+                unique (slot.instance);
+    }
 }
 
 void Song::swapEffectSlots (int track, int a, int b)

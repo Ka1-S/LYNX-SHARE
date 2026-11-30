@@ -91,7 +91,7 @@ TEST (issue258_cloned_transistor_bass_follows_its_automation)
     for (const auto program : { 60, 81 })
     {
         auto tb = *c;
-        CHECK (transistorBassSelectProgram (tb.pluginState, program));
+        CHECK (transistorBassSelectProgram (tb.pluginState.edit(), program));
         for (int i = 0; i < tbseq::steps; ++i)
             CHECK (modelparams::setRawValue (tb, tbseq::firstStep + 5 * i + 2, 1.0f));
         Song base;

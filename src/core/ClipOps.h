@@ -396,26 +396,26 @@ inline void updateCrossfades (std::vector<Clip>& clips, bool on)
     }
 }
 
-inline void updateCrossfades (Song& song)
+// Round 190sp / 190sz: a clip list the undo history may share (the Playlist, the other arrangements'): written only where a
+// join mark or a crossfade changes, so an edit elsewhere leaves the shared buffer alone
+inline void updateCrossfades (CowVector<Clip>& list, bool on)
 {
-    // (round 190sp: the Playlist's clips are only written when a crossfade changes, so an edit elsewhere leaves the
-    // buffer the undo history shares alone)
     {
         std::vector<std::uint32_t> flags; // (issue #349, round 190sr: the join marks, after every edit too)
-        if (joinFlagsOf (song.playlist.vec(), flags))
+        if (joinFlagsOf (list.vec(), flags))
         {
-            auto& clips = song.playlist.edit();
+            auto& clips = list.edit();
             for (std::size_t i = 0; i < clips.size(); ++i)
                 clips[i].flFadeFlags = flags[i];
         }
     }
     std::vector<std::int64_t> in, out;
-    const auto& playlist = song.playlist.vec();
-    crossfadesOf (playlist, song.autoCrossfades, in, out);
-    for (std::size_t i = 0; i < playlist.size(); ++i)
-        if (playlist[i].crossfadeIn != in[i] || playlist[i].crossfadeOut != out[i])
+    const auto& now = list.vec();
+    crossfadesOf (now, on, in, out);
+    for (std::size_t i = 0; i < now.size(); ++i)
+        if (now[i].crossfadeIn != in[i] || now[i].crossfadeOut != out[i])
         {
-            auto& clips = song.playlist.edit();
+            auto& clips = list.edit();
             for (std::size_t j = i; j < clips.size(); ++j)
             {
                 clips[j].crossfadeIn = in[j];
@@ -423,7 +423,22 @@ inline void updateCrossfades (Song& song)
             }
             break;
         }
-    song.forEachStoredClipList ([on = song.autoCrossfades] (std::vector<Clip>& clips) { updateCrossfades (clips, on); });
+}
+
+inline void updateCrossfades (Song& song)
+{
+    const auto on = song.autoCrossfades;
+    updateCrossfades (song.playlist, on);
+    // (the stored lists of Song::forEachStoredClipList, the arrangements' through their shared buffers)
+    for (std::size_t i = 0; i < song.arrangements.size(); ++i)
+        if ((int) i != song.currentArrangement)
+            updateCrossfades (song.arrangements[i].clips, on);
+    if (song.clipGrid)
+        updateCrossfades (song.clipGrid->clips, on);
+    for (auto& t : song.playlistTracks)
+        for (std::size_t v = 0; v < t.versions.size(); ++v)
+            if ((int) v != t.activeVersion)
+                updateCrossfades (t.versions[v].clips, on);
 }
 
 // Issue #87 (round 178a): an audio clip that does not follow the tempo (its channel's Time stretch is off,

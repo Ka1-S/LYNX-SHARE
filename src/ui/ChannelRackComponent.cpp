@@ -583,6 +583,8 @@ void ChannelRackComponent::unzip (int row)
 
 int ChannelRackComponent::graphRow() const
 {
+    if (paintGraphRow != -2) // (round 190sz: inside paint())
+        return paintGraphRow;
     const auto count = (int) engine.getSong().channels.size();
     const auto row = graphLanes && count > 0 ? juce::jlimit (0, count - 1, engine.getSelectedChannel()) : -1;
     return row >= 0 && isShown (row) && ! isZipped (row) ? row : -1;
@@ -1081,6 +1083,7 @@ void ChannelRackComponent::paintKeycap (juce::Graphics& g, juce::Rectangle<int> 
 void ChannelRackComponent::paint (juce::Graphics& g)
 {
     const uitrace::Scope trace ("ChannelRackComponent paint", true, g.getClipBounds());
+    const juce::ScopedValueSetter<int> graphOnce (paintGraphRow, graphRow()); // (round 190sz: read once per paint)
     using namespace theme::colour;
     g.fillAll (bg2);
 
