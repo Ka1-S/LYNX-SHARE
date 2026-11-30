@@ -1039,6 +1039,7 @@ private:
     // round 168g
     std::int64_t timeFrom = -1, timeTo = -1;   // the time selection (ticks; -1 = none)
     void selectTimeAroundSelection();          // round 190ta: FL's Ctrl+Enter
+    void askMarkerPair (std::int64_t from, std::int64_t to); // round 190ta: FL's Time markers › Add two...
     void moveTimeSelection (int direction);    // round 190ta: FL's Ctrl+Left / Ctrl+Right
     std::int64_t rulerMark = -1; // issue #211 (round 190mq): the last single click on the ruler, FL's paste anchor; -1 = none
     juce::Label chordBubble;                   // "Show chord name for selection"

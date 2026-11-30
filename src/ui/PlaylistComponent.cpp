@@ -12716,6 +12716,23 @@ juce::PopupMenu PlaylistComponent::rulerMenu (int x, int y)
             });
         timeMarkers.addItem (tr ("Add one...") + markerKey ("playlist.markerAdd"), [this] { runAction ("playlist.markerAdd"); });
         timeMarkers.addItem (tr ("Add auto") + markerKey ("playlist.markerAuto"), [this] { runAction ("playlist.markerAuto"); });
+        // round 190ta: FL's "Add two..." before Add one every (EEMarkerAddTwoMenu, greyed without a time selection; FL's
+        // "Marker base name" prompt, then "<name> - start" / "<name> - end")
+        timeMarkers.addItem (tr ("Add two..."), song.hasLoop(), false, [this] {
+            auto* window = new juce::AlertWindow (tr ("Marker base name"), {}, juce::MessageBoxIconType::NoIcon, this);
+            window->addTextEditor ("name", {});
+            window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+            window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+            juce::Component::SafePointer<PlaylistComponent> safe (this);
+            window->enterModalState (true, juce::ModalCallbackFunction::create ([safe, window] (int result) {
+                                         if (result != 1 || safe == nullptr)
+                                             return;
+                                         const auto base = window->getTextEditorContents ("name").trim().toStdString();
+                                         safe->engine.editSong ([base] (Song& s) { markers::addPair (s, base); });
+                                         safe->repaint();
+                                     }),
+                                     true);
+        });
         timeMarkers.addSubMenu (tr ("Add one every"), every);
         timeMarkers.addItem (tr ("Add jump to next bar"), [this, tick] {
             engine.editSong ([tick] (Song& s) { markers::addJumpToNextBar (s, tick); });

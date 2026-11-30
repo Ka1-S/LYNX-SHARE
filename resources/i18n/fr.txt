@@ -13488,3 +13488,5 @@ countries: fr be ch ca lu
 "Select on Launch (Pref)" = "Sélectionner au lancement (Préf)"
 "Custom..." = "Personnalisé..."
 "HARD|SOFT" = "DUR|DOUX"
+"Add two..." = "Ajouter deux..."
+"Marker base name" = "Nom de base des marqueurs"

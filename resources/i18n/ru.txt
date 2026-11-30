@@ -13488,3 +13488,5 @@ countries: ru by kz
 "Select on Launch (Pref)" = "Выбирать при запуске (Настр.)"
 "Custom..." = "Свой..."
 "HARD|SOFT" = "ЖЁСТКО|МЯГКО"
+"Add two..." = "Добавить два..."
+"Marker base name" = "Базовое имя маркеров"

@@ -461,6 +461,22 @@ void addEvery (Song& song, int bars)
     }
 }
 
+int addPair (Song& song, const std::string& base)
+{
+    if (! song.hasLoop())
+        return 0;
+    const auto name = [&base] (const char* part) { return base.empty() ? std::string (part) : base + " - " + part; };
+    Marker start;
+    start.tick = song.loopStart;
+    start.name = name ("start");
+    song.addMarker (start);
+    Marker end;
+    end.tick = song.loopEnd;
+    end.name = name ("end");
+    song.addMarker (end);
+    return 2;
+}
+
 void addJumpToNextBar (Song& song, std::int64_t tick)
 {
     tick = std::max<std::int64_t> (0, tick);

@@ -8085,6 +8085,12 @@ juce::PopupMenu PianoRollComponent::markersMenu()
     menu.addItem (tr ("Add one...") + keyText ("pianoRoll.markerAdd"), [this] { runAction ("pianoRoll.markerAdd"); });
     menu.addItem (tr ("Add auto") + keyText ("pianoRoll.markerAuto"), [this] { runAction ("pianoRoll.markerAuto"); });
     {
+        // round 190ta: FL's "Add two..." (EEMarkerAddTwoMenu, between Add auto and Add one every; live check 11-30): greyed
+        // without a time selection; FL's "Marker base name" prompt, then "<name> - start" / "<name> - end" at its two ends
+        const auto from = timeFrom, to = timeTo;
+        menu.addItem (tr ("Add two..."), from >= 0 && to > from, false, [this, from, to] { askMarkerPair (from, to); });
+    }
+    {
         // round 190ta: FL's "Add one every" › Bar / 2 / 4 / 8 bars (EEMarkerAddEvery*Menu, after Add auto as in FL's EEMenu):
         // the time selection, else the whole pattern
         juce::PopupMenu every;
@@ -8106,6 +8112,20 @@ juce::PopupMenu PianoRollComponent::markersMenu()
         const auto tick = markerKeyTick();
         const auto here = keyregions::stateAt (currentPattern (engine.getSong()), tick);
         menu.addSubMenu (tr ("Add key marker"), keyChoiceMenu (here, [this, tick] (keyregions::State s) { addKeyMarker (tick, s); }));
+    }
+    const auto any = ! currentPattern (engine.getSong()).markers.empty();
+    // round 190ta: FL's Time markers › "Delete" (EEMarkerDelAllMenu, FL's last item, after Add key marker): the markers in the
+    // time selection, else every marker (the Playlist's item since #281); enabled with no marker too, as FL's (live 11-30)
+    menu.addItem (tr ("Delete"), [this] {
+        const auto from = timeFrom, to = timeTo;
+        engine.editSong ([from, to] (Song& s) { noteedit::deletePatternMarkersIn (currentPattern (s), from, to); });
+        repaint();
+    });
+    // LYNX's own items after FL's (round 190ta, the coordinator's review of pair 04): the key region over the time selection
+    // (round 190nu) and Delete all markers
+    menu.addSeparator();
+    {
+        const auto here = keyregions::stateAt (currentPattern (engine.getSong()), markerKeyTick());
         const auto hasTime = timeFrom >= 0 && timeTo > timeFrom;
         const auto from = timeFrom, to = timeTo;
         menu.addSubMenu (tr ("Key region for the time selection"),
@@ -8113,15 +8133,6 @@ juce::PopupMenu PianoRollComponent::markersMenu()
                                         [this, from, to] (keyregions::State s) { addKeyRegion (from, to, s); }),
                          hasTime);
     }
-    const auto any = ! currentPattern (engine.getSong()).markers.empty();
-    // round 190ta: FL's Time markers › "Delete" (EEMarkerDelAllMenu, after Add key marker / Place loop as in FL's EEMenu): the
-    // markers in the time selection, else every marker (the Playlist's item since #281)
-    menu.addItem (tr ("Delete"), any, false, [this] {
-        const auto from = timeFrom, to = timeTo;
-        engine.editSong ([from, to] (Song& s) { noteedit::deletePatternMarkersIn (currentPattern (s), from, to); });
-        repaint();
-    });
-    menu.addSeparator();
     menu.addItem (tr ("Delete all markers"), any, false, [this] {
         engine.editSong ([] (Song& s) { currentPattern (s).markers.clear(); });
         repaint();
@@ -8142,6 +8153,24 @@ std::int64_t PianoRollComponent::markerKeyTick() const
     const auto bar = engine.getSong().barTicks();
     const auto at = (std::int64_t) left;
     return at % bar > bar / 2 ? (at / bar + 1) * bar : at / bar * bar;
+}
+
+void PianoRollComponent::askMarkerPair (std::int64_t from, std::int64_t to)
+{
+    // FL's TNameEditForm "Marker base name", empty at first (round 190ta)
+    auto* window = new juce::AlertWindow (tr ("Marker base name"), {}, juce::MessageBoxIconType::NoIcon, this);
+    window->addTextEditor ("name", {});
+    window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    juce::Component::SafePointer<PianoRollComponent> safe (this);
+    window->enterModalState (true, juce::ModalCallbackFunction::create ([safe, from, to, window] (int result) {
+                                 if (result != 1 || safe == nullptr)
+                                     return;
+                                 const auto base = window->getTextEditorContents ("name").trim().toStdString();
+                                 safe->engine.editSong ([from, to, base] (Song& s) { noteedit::addPatternMarkerPair (currentPattern (s), from, to, base); });
+                                 safe->repaint();
+                             }),
+                             true);
 }
 
 void PianoRollComponent::editPatternMarker (std::int64_t tick, int existing)

@@ -13488,3 +13488,5 @@ countries: it ch sm
 "Select on Launch (Pref)" = "Seleziona al lancio (Pref)"
 "Custom..." = "Personalizzato..."
 "HARD|SOFT" = "DURO|MORBIDO"
+"Add two..." = "Aggiungi due..."
+"Marker base name" = "Nome base dei marker"

@@ -13488,3 +13488,5 @@ countries: kr
 "Select on Launch (Pref)" = "실행 시 선택 (환경설정)"
 "Custom..." = "사용자 지정..."
 "HARD|SOFT" = "하드|소프트"
+"Add two..." = "두 개 추가..."
+"Marker base name" = "마커 기본 이름"

@@ -13488,3 +13488,5 @@ countries: tr
 "Select on Launch (Pref)" = "Başlatınca seç (Tercih)"
 "Custom..." = "Özel..."
 "HARD|SOFT" = "SERT|YUMUŞAK"
+"Add two..." = "İki tane ekle..."
+"Marker base name" = "İşaretçi temel adı"
