@@ -68,13 +68,14 @@ TEST (keysheet190sj_fl_keys_and_the_sheet_text)
     CHECK (text ("pianoRoll.transposeUp", Os::mac) == "Shift+Up/Down/Left/Right");
 
     // FL's editor keys (REA 167j): Shift+Up/Down a semitone, Ctrl+Up/Down an octave, Shift+Left/Right a grid step; the
-    // plain arrows (LYNX extra) as the second key
+    // plain arrows are actions of their own since round 190tb (FL scrolls with them; core/ArrowKeys.h)
     CHECK (map.find ({ up, shift }, Context::pianoRoll, false) == "pianoRoll.transposeUp");
     CHECK (map.find ({ down, shift }, Context::pianoRoll, false) == "pianoRoll.transposeDown");
     CHECK (map.find ({ up, ctrl }, Context::pianoRoll, false) == "pianoRoll.octaveUp");
     CHECK (map.find ({ down, ctrl }, Context::pianoRoll, false) == "pianoRoll.octaveDown");
     CHECK (map.find ({ left, shift }, Context::pianoRoll, false) == "pianoRoll.shiftLeft");
-    CHECK (map.find ({ right, none }, Context::pianoRoll, true) == "pianoRoll.shiftRight");
+    CHECK (map.find ({ right, shift }, Context::pianoRoll, false) == "pianoRoll.shiftRight");
+    CHECK (map.find ({ right, none }, Context::pianoRoll, true) == "pianoRoll.arrowRight");
     CHECK (map.find ({ 'M', alt }, Context::pianoRoll, false) == "pianoRoll.muteNotes");
     CHECK (map.find ({ 'M', shift | alt }, Context::pianoRoll, false) == "pianoRoll.unmuteNotes");
     CHECK (map.find ({ 'B', ctrl }, Context::playlist, false) == "playlist.duplicate");
