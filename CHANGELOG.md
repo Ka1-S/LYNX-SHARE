@@ -74,6 +74,13 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - **The stretch grip** (#291): with STRETCH on, drag the band at the bottom of a clip, or turn the wheel over it, to make
   the clip longer or shorter by grid steps (on in the Clip-launch and Simple layouts, a LYNX extra in the Pattern layout).
 - The Slice tool shows its line before you click and Escape cancels a slice in progress (#339, #340; LYNX extras, on).
+- **SoundFonts in DirectWave** (#149): a SoundFont (.sf2 / .sf3) preset opens as a DirectWave program, keeping the font's
+  zones, loops, envelopes, filter and levels. DirectWave's editor opens .sf2, .sf3, .gig and .nki files (with a chooser for
+  several programs), the Browser has "Open in DirectWave" and "Send to the selected DirectWave", and a SoundFont dropped on a
+  DirectWave channel loads into it. A double click on a .sf2 still opens LYNX Soundfont.
+- **GigaStudio (.gig)**: release triggers (with their decay), key switches and compressed samples now import (#149).
+- **Kontakt (.nki)**: unprotected Kontakt instruments (Kontakt 1 to 8) open as DirectWave channels (#149). Protected
+  (encrypted) instruments are refused and never decrypted.
 
 **Changed**
 - New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
