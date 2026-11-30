@@ -81,6 +81,12 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - **GigaStudio (.gig)**: release triggers (with their decay), key switches and compressed samples now import (#149).
 - **Kontakt (.nki)**: unprotected Kontakt instruments (Kontakt 1 to 8) open as DirectWave channels (#149). Protected
   (encrypted) instruments are refused and never decrypted.
+- **Markers that run a command** (#304; LYNX extras, on): a marker named `!stop`, `!pause`, `!goto 9` (or a marker's name) or
+  `!metronome on` / `off` does that when the song reaches it, as REAPER's smart markers; markers named `=START` and `=END` set
+  the range every export renders. The marker menu's "LYNX command marker" submenu names a marker for you. FL Studio's own
+  marker actions are unchanged.
+- Linux: a touchpad pinch zooms the Playlist, Piano roll, Event and Automation editors, Audio editor, Slicex, Newtone, the
+  Patcher map and the zoomable waveforms, as Ctrl+wheel does (#290; XInput 2.4: X.Org 21.1 or newer, or Xwayland).
 
 **Changed**
 - New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
@@ -125,6 +131,9 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - FL Studio's older Sytrus and Ogun presets load (#288): 378 of the 412 Sytrus presets saved by Sytrus' versions 5-16 and 64 of
   Ogun's 76 older ones now open and sound as in FL Studio (Sytrus reads 950 of its 984 factory presets, was 572; Ogun 217 of
   229, was 153). The rest still say "This preset could not be read" until their engines match FL Studio on them.
+- Linux: files dragged from a file manager (GTK, Qt, or through Xwayland) now drop into a third-party plugin's editor
+  (VST3, LV2, CLAP) instead of being refused (#334).
+- Linux: a sideways two-finger swipe over Slicex's waveform scrolls it instead of zooming out (#290).
 
 ## 0.1.32 alpha
 
