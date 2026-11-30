@@ -319,6 +319,10 @@
         cowdetail::sharedCopyHook().store (nullptr);
        #endif
         const auto editMs = juce::Time::getMillisecondCounterHiRes() - t0;
+        // (round 190sz: the racks the edits replaced are freed first, as the app's message loop frees them: since 190sz a
+        // rack shares the song's lists, so a retired one still held here would keep the history's old buffers alive and
+        // hide them from the count below)
+        engine->freeRetiredRacks();
         {
             juce::String perKind;
             const char* names[] = { "note up", "note added", "clip moved", "channel level", "mixer level", "Patcher node", "note deleted",
@@ -349,8 +353,10 @@
         line ("undo " + juce::String (undoMs, 2) + " ms, redo " + juce::String (redoMs, 2) + " ms a step (10 each)");
         // what the history itself holds: the memory it gives back when it is cut to one step (the published states the
         // edits left behind stay: no audio device takes them in this run, so the process' growth above counts them too)
+        engine->freeRetiredRacks();
         const auto full = processMemoryMb190sp();
         engine->setUndoBytesForTest (1);
+        engine->freeRetiredRacks();
         const auto trimmed = processMemoryMb190sp();
         line ("history memory: " + juce::String (full - trimmed, 1) + " MB (" + juce::String (full, 1) + " MB with it, " + juce::String (trimmed, 1)
               + " MB with one step left; " + juce::String ((full - trimmed) / juce::jmax (1, steps - 1), 2) + " MB a step)");

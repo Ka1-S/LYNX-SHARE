@@ -1302,8 +1302,8 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
     // cost Live's Patience +13 % instructions per edit snapshot
     const auto byStart = [] (const Note& a, const Note& b) { return a.start < b.start; };
     for (auto& p : state->song.patterns)
-        if (! std::is_sorted (p.notes.begin(), p.notes.end(), byStart))
-            std::stable_sort (p.notes.begin(), p.notes.end(), byStart);
+        if (const auto& notes = std::as_const (p.notes); ! std::is_sorted (notes.begin(), notes.end(), byStart)) // (round 190sz: a
+            std::stable_sort (p.notes.begin(), p.notes.end(), byStart); // read through a non-const view would copy a shared list)
     state->schedule = makeScheduleIndex (state->song);
     state->performanceZone = perf::zoneClips (state->song);
     if (factories.clipLauncher != nullptr && state->song.clipGrid)
