@@ -87,6 +87,10 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   marker actions are unchanged.
 - Linux: a touchpad pinch zooms the Playlist, Piano roll, Event and Automation editors, Audio editor, Slicex, Newtone, the
   Patcher map and the zoomable waveforms, as Ctrl+wheel does (#290; XInput 2.4: X.Org 21.1 or newer, or Xwayland).
+- **LYNX's Kick, Snare, Clap and Hat get editors**: their sound is now set by knobs in the channel window (pitch, decay, level,
+  body, snap, tone, spread...), laid out like FL Studio's Fruit Kick, with presets on the window's arrows, a hit pad and
+  automation, controller links and Smart Controls for every knob. Their defaults are the old sound, so existing projects play
+  as before. The Drum Rack's pad menu gets a Drums submenu.
 
 **Changed**
 - New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
@@ -107,6 +111,8 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   is shown in the box.
 - **The Slice tool cuts as FL Studio does** (#340): while held it draws FL's blue line at the pointer, and the release cuts
   every clip on the tracks from the one you pressed on to the pointer's, at the pointer. Shift keeps the slanted cut.
+- Windows: the Drum Rack, Instrument Rack, MIDI and Audio Effect Rack windows and the Patcher dock in the workspace like every
+  plugin window, instead of opening as separate windows (FL Studio's "Detach" options still float them).
 
 **Fixed**
 - Linux: dragging files from a Qt file manager onto the Playlist now shows the clip outline while dragging. LYNX asked for
