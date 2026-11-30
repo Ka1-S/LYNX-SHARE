@@ -774,13 +774,20 @@ int main (int argc, char** argv)
         InstructionCounter editCounter;
         auto previous = RackState::build (song, nullptr, sampleRate, provider);
         const auto trace = std::getenv ("PERFBENCH_TRACE_EDIT") != nullptr; // (the phases of the last edit snapshot)
+        // (round 190sz: as AudioEngine::publishSong builds it since then, from a copy of the song that shares its
+        // copy-on-write lists and states, core/CowVector.h; PERFBENCH_EDIT_DEEP=1: from a deep copy, as before)
+        static const bool deepEdit = std::getenv ("PERFBENCH_EDIT_DEEP") != nullptr;
         for (int k = 0; k < 12; ++k)
         {
             if (trace)
                 loadtrace::begin ("edit");
             editCounter.start();
             const auto t0 = std::chrono::steady_clock::now();
-            auto next = RackState::build (song, previous.get(), sampleRate, provider);
+            auto next = deepEdit ? RackState::build (song, previous.get(), sampleRate, provider)
+                                 : RackState::build ([&song] {
+                                       const ShareCopies share;
+                                       return Song (song);
+                                   }(), previous.get(), sampleRate, provider);
             editMs.push_back (std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count());
             editCounter.pause();
             editInstr.push_back ((double) editCounter.read());
