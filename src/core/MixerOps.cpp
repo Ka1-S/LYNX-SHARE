@@ -917,7 +917,14 @@ std::vector<int> linkChannels (Song& song, const std::vector<int>& channels, int
         result.push_back (target);
 
         if (startingHere && track > 0)
+        {
+            // FL (issue #357, live check 190te): each insert of the row takes its channel's name and colour
+            const auto& c = song.channels[(std::size_t) channel];
+            auto& insert = song.mixer[(std::size_t) target];
+            insert.name = c.name;
+            insert.colour = c.colour;
             ++next;
+        }
     }
 
     return result;

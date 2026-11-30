@@ -33,6 +33,181 @@
             check ("356 LYNX's play head and the JSFX host (in LYNX's process and in a process of its own)", engine == "OK", engine);
         }
 
+        // ---- #357: Mixer track › Channel routing › Route selected channels starting from this track (Ctrl+Shift+L) ----
+        //      FL routes each selected Channel rack channel to its own insert in a row from the selected one, naming and
+        //      colouring the inserts after the channels; Ctrl+L routes them all to this one. The key with the Mixer
+        //      focused and with the Channel rack focused (keys sent as the system delivers them: Ctrl = the command key,
+        //      ⌘ on macOS), then the menu items.
+        {
+            using Panel = workspace::Panel;
+            AudioEngine offline (false);
+            auto song = Song::makeDefault();
+            song.mixer = Song::defaultMixer ((int) song.channels.size() + 8);
+            for (std::size_t c = 0; c < song.channels.size(); ++c)
+            {
+                song.channels[c].colour = 0xff102030u + (std::uint32_t) c * 0x00101010u;
+                song.channels[c].mixerTrack = 0;
+            }
+            offline.setSong (song);
+            MainComponent ui (offline, false);
+            ui.setSize (1600, 900);
+            const auto settle = [&] {
+                for (int k = 0; k < 3; ++k)
+                    offline.dispatchPendingMessages();
+            };
+            settle();
+            ui.showPanelsForSnapshot ({ Panel::playlist, Panel::channelRack, Panel::mixer });
+            settle();
+            const auto reset = [&] {
+                offline.editSong ([] (Song& s) {
+                    for (auto& c : s.channels)
+                        c.mixerTrack = 0;
+                    for (std::size_t t = 1; t < s.mixer.size(); ++t)
+                    {
+                        s.mixer[t].name = "Insert " + std::to_string (t);
+                        s.mixer[t].colour = 0;
+                    }
+                });
+                settle();
+            };
+            const auto describe = [&] {
+                juce::String d;
+                const auto& s = offline.getSong();
+                for (std::size_t c = 0; c < s.channels.size(); ++c)
+                    d << juce::String::fromUTF8 (s.channels[c].name.c_str()) << "->" << s.channels[c].mixerTrack << " ";
+                for (int t = 3; t <= 5 && t < (int) s.mixer.size(); ++t)
+                    d << "| " << t << " " << juce::String::fromUTF8 (s.mixer[(std::size_t) t].name.c_str()) << " " << juce::String::toHexString ((int) s.mixer[(std::size_t) t].colour);
+                return d;
+            };
+            // channels 1 and 2 selected, insert 3 selected: 1 -> 3, 2 -> 4, the inserts named and coloured after them
+            const auto routedFrom3 = [&] {
+                const auto& s = offline.getSong();
+                return s.channels.size() > 2 && s.channels[1].mixerTrack == 3 && s.channels[2].mixerTrack == 4 && s.channels[0].mixerTrack == 0
+                       && s.mixer[3].name == s.channels[1].name && s.mixer[4].name == s.channels[2].name && s.mixer[3].colour == s.channels[1].colour
+                       && s.mixer[4].colour == s.channels[2].colour && s.mixer[5].name == "Insert 5";
+            };
+            const auto allTo3 = [&] {
+                const auto& s = offline.getSong();
+                return s.channels.size() > 2 && s.channels[1].mixerTrack == 3 && s.channels[2].mixerTrack == 3 && s.channels[0].mixerTrack == 0;
+            };
+            const auto prepare = [&] (Panel focused) {
+                reset();
+                offline.setChannelSelection ({ 1, 2 }, 1);
+                ui.selectMixerTrackForSnapshot (3);
+                ui.workspaceForTest().activate (focused);
+                settle();
+            };
+            const auto press = [&] (bool shift) {
+                ui.keyPressed (juce::KeyPress ('L', juce::ModifierKeys (juce::ModifierKeys::commandModifier | (shift ? juce::ModifierKeys::shiftModifier : 0)), 0));
+                settle();
+            };
+            prepare (Panel::mixer);
+            press (true);
+            check ("357 Ctrl+Shift+L (Mixer focused): each selected channel to its own insert from the selected one, named and coloured after it",
+                   routedFrom3(), describe());
+            offline.undo();
+            settle();
+            check ("357 ... one undo step puts it back", offline.getSong().channels[1].mixerTrack == 0 && offline.getSong().mixer[3].name == "Insert 3", describe());
+            prepare (Panel::channelRack);
+            press (true);
+            // (FL 2026, live check 190te: with the Channel rack focused the key routes nothing; FL's plain L, Pattern / Song,
+            // takes it there, which LYNX doesn't copy)
+            check ("357 Ctrl+Shift+L with the Channel rack focused routes nothing, as in FL", ! routedFrom3() && offline.getSong().channels[1].mixerTrack == 0, describe());
+            prepare (Panel::mixer);
+            press (false);
+            check ("357 Ctrl+L (Mixer focused): all selected channels to the selected insert", allTo3(), describe());
+            // the menu: Mixer track › Channel routing has both items, in FL's order; each runs
+            prepare (Panel::mixer);
+            auto& strips = ui.getMixerForSnapshot().getStripsForSnapshot();
+            auto menu = strips.buildMenu (3);
+            juce::PopupMenu* routing = nullptr;
+            for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                if (it.getItem().text == tr ("Channel routing"))
+                    routing = it.getItem().subMenu.get();
+            juce::StringArray items;
+            const juce::PopupMenu::Item* from = nullptr;
+            if (routing != nullptr)
+                for (juce::PopupMenu::MenuItemIterator it (*routing); it.next();)
+                {
+                    items.add (it.getItem().text.upToFirstOccurrenceOf ("\t", false, false));
+                    if (it.getItem().text.startsWith (tr ("Route selected channels starting from this track")))
+                        from = &it.getItem();
+                }
+            check ("357 Mixer track > Channel routing: Route selected channels to this track, then ... starting from this track",
+                   items.indexOf (tr ("Route selected channels to this track")) == 0 && items.indexOf (tr ("Route selected channels starting from this track")) == 1,
+                   items.joinIntoString (" | "));
+            if (from != nullptr && from->isEnabled && from->action != nullptr)
+                from->action();
+            settle();
+            check ("357 ... and the menu item routes them", routedFrom3(), describe());
+            // FL greys "starting from this track" with one channel selected (live check 190te), and its key does nothing then
+            reset();
+            offline.setChannelSelection ({ 2 }, 2);
+            settle();
+            menu = strips.buildMenu (3);
+            bool greyed = false;
+            for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+                if (it.getItem().text.startsWith (tr ("Route selected channels starting from this track")))
+                    greyed = ! it.getItem().isEnabled;
+            ui.selectMixerTrackForSnapshot (3);
+            ui.workspaceForTest().activate (Panel::mixer);
+            settle();
+            press (true);
+            check ("357 one channel selected: the item is greyed and Ctrl+Shift+L changes nothing, as in FL",
+                   greyed && offline.getSong().channels[2].mixerTrack == 0 && offline.getSong().mixer[3].name == "Insert 3", describe());
+           #if JUCE_LINUX || JUCE_WINDOWS
+            // the way the system delivers them: a click on insert 3's header in a window, then the key to the focused
+            // component's window (as --keyroute190sjtest), with the Channel rack's own key map in front of it
+            if (juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() != nullptr)
+            {
+                reset();
+                offline.setChannelSelection ({ 1, 2 }, 1);
+                juce::DocumentWindow window ("round190te #357", juce::Colours::black, 0);
+                window.setUsingNativeTitleBar (true);
+                window.setContentNonOwned (&ui, true);
+                window.setVisible (true);
+                ui.workspaceForTest().activate (Panel::channelRack);
+                ui.grabKeyboardFocus(); // (as the app's main window gives it at start)
+                for (int k = 0; k < 20; ++k)
+                    settle();
+                auto* peer = window.getPeer();
+                if (peer != nullptr && strips.isShowing())
+                {
+                    const auto at = peer->getComponent().getLocalPoint (&strips, strips.headerAreaForSnapshot (3).getCentre().toFloat());
+                    const auto now = juce::Time::currentTimeMillis();
+                    peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, now);
+                    peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, {}, 1.0f, 0.0f, now + 40);
+                    settle();
+                    const juce::ModifierKeys mods (juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier);
+                    auto* focused = juce::Component::getCurrentlyFocusedComponent();
+                    auto* keyPeer = focused != nullptr && focused->getPeer() != nullptr ? focused->getPeer() : peer;
+                    juce::String arrived;
+                    MainComponent::keySeenForCheck = [&arrived] (const juce::KeyPress& k) { arrived << k.getTextDescription() << " "; };
+                    juce::ModifierKeys::currentModifiers = mods;
+                    keyPeer->handleKeyPress (juce::KeyPress ('L', mods, 0));
+                    juce::ModifierKeys::currentModifiers = {};
+                    MainComponent::keySeenForCheck = nullptr;
+                    settle();
+                    juce::String focusPath;
+                    for (auto* c = focused; c != nullptr && focusPath.length() < 200; c = c->getParentComponent())
+                        focusPath << (focusPath.isEmpty() ? "" : " < ") << juce::String (typeid (*c).name()).getLastCharacters (30);
+                    juce::String selectedChannels;
+                    for (auto c : offline.getSelectedChannels())
+                        selectedChannels << c << " ";
+                    log << "info 357 click test: focused " << focusPath << "; the main window got: " << (arrived.isEmpty() ? juce::String ("nothing") : arrived)
+                        << "; selected channels after the click: " << selectedChannels << "\n";
+                    check ("357 a click on insert 3 in a window, then Ctrl+Shift+L as the system sends it: the row is routed",
+                           routedFrom3(), describe() + " (focused panel " + juce::String ((int) ui.workspaceForTest().getFocused()) + ")");
+                }
+                else
+                    log << "info 357 the Mixer isn't showing in the window: the click test is skipped\n";
+                window.setVisible (false);
+                window.clearContentComponent();
+                settle();
+            }
+           #endif
+        }
+
         // ---- item 82: the Playlist's Time markers › Delete -----------------------------------------------------------
         {
             AudioEngine offline (false);

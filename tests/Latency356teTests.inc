@@ -270,3 +270,28 @@ TEST (latency356te_extras_defaults)
             listed += item.section == "Plugins" ? 1 : 0;
     CHECK (listed == 2);
 }
+
+// Round 190te, issue #357: FL's "Route selected channels starting from this track" (Ctrl+Shift+L) routes each channel
+// to its own insert from the selected one on and names and colours each insert after its channel; Ctrl+L (all to this
+// track) leaves the insert's name and colour alone
+TEST (round190te_357_route_starting_here_names_inserts)
+{
+    using namespace lynx;
+    auto song = Song::makeDefault();
+    song.mixer = Song::defaultMixer (4);
+    song.channels.resize (3);
+    song.channels[0].name = "Kick";
+    song.channels[1].name = "Clap";
+    song.channels[2].name = "Hat";
+    song.channels[1].colour = 0xff336699u;
+    song.channels[2].colour = 0xff996633u;
+    const auto inserts = mixerops::linkChannels (song, { 1, 2 }, 3, true);
+    CHECK ((inserts == std::vector<int> { 3, 4 }) && song.mixer.size() == 5);
+    CHECK (song.mixer[3].name == "Clap" && song.mixer[4].name == "Hat" && song.mixer[3].colour == 0xff336699u && song.mixer[4].colour == 0xff996633u);
+    const auto before = song.mixer[1];
+    mixerops::linkChannels (song, { 0, 2 }, 1, false);
+    CHECK (song.channels[0].mixerTrack == 1 && song.channels[2].mixerTrack == 1 && song.mixer[1].name == before.name && song.mixer[1].colour == before.colour);
+    // from the Master: everything to the Master, nothing renamed
+    mixerops::linkChannels (song, { 1 }, 0, true);
+    CHECK (song.channels[1].mixerTrack == 0 && song.mixer[0].name == Song::defaultMixer (1)[0].name);
+}
