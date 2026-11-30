@@ -13513,3 +13513,12 @@ countries: tw hk mo
 "Add target links mode" = "新增目標連結模式"
 "Tweak the parameters you want to link to that automation. When you are done, click the + button again." = "撥動你想連結到這個自動化的參數。完成後，再按一次 + 按鈕。"
 "Don't show this in the future" = "以後不再顯示"
+
+# --- Save a copy for LYNX SHARE 0.1.32 (round 190tf)
+"Pinned Playlist tracks scroll with the other tracks in this release" = "在此版本中，固定的 Playlist 軌道會隨其他軌道一起捲動"
+"\"Show ghost notes\" is on again for every Playlist track in this release" = "在此版本中，每條 Playlist 軌道的「顯示幽靈音符」都會重新開啟"
+"Effect slots show their plugin's name, not the name given to the slot: {0}" = "效果槽顯示其外掛的名稱，而不是為該槽設定的名稱：{0}"
+"{0} FL step note(s) on Sampler and audio clip channels end after one step (FL lets them sound on)" = "Sampler 和音訊片段通道上的 {0} 個 FL 步進音符在一個步進後結束（FL 會讓它們繼續發聲）"
+"DirectWave zones imported as release samples or key switches play as plain zones on note-on: {0}" = "作為釋放取樣或鍵位切換匯入的 DirectWave 區域在音符開啟時作為一般區域播放：{0}"
+"LYNX's Kick, Snare, Clap and Hat play their default sound in this release (the knob settings are kept for a newer LYNX): {0}" = "在此版本中，LYNX 的 Kick、Snare、Clap 和 Hat 播放其預設聲音（旋鈕設定會為更新的 LYNX 保留）：{0}"
+"Automation and links on the Kick, Snare, Clap and Hat knobs do nothing in this release: {0}" = "在此版本中，Kick、Snare、Clap 和 Hat 旋鈕上的自動化和連結不起作用：{0}"

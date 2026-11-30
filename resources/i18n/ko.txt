@@ -13513,3 +13513,12 @@ countries: kr
 "Add target links mode" = "대상 링크 추가 모드"
 "Tweak the parameters you want to link to that automation. When you are done, click the + button again." = "이 오토메이션에 연결할 파라미터를 움직이세요. 다 되면 + 버튼을 다시 클릭하세요."
 "Don't show this in the future" = "다시 표시하지 않기"
+
+# --- Save a copy for LYNX SHARE 0.1.32 (round 190tf)
+"Pinned Playlist tracks scroll with the other tracks in this release" = "이 릴리스에서는 고정한 Playlist 트랙도 다른 트랙과 함께 스크롤됩니다"
+"\"Show ghost notes\" is on again for every Playlist track in this release" = "이 릴리스에서는 모든 Playlist 트랙에서 \"고스트 노트 표시\"가 다시 켜집니다"
+"Effect slots show their plugin's name, not the name given to the slot: {0}" = "이펙트 슬롯에 슬롯에 붙인 이름 대신 플러그인 이름이 표시됩니다: {0}"
+"{0} FL step note(s) on Sampler and audio clip channels end after one step (FL lets them sound on)" = "Sampler 및 오디오 클립 채널의 FL 스텝 노트 {0}개가 한 스텝 후에 끝납니다 (FL에서는 계속 울립니다)"
+"DirectWave zones imported as release samples or key switches play as plain zones on note-on: {0}" = "릴리스 샘플이나 키 스위치로 가져온 DirectWave 존은 노트 온에서 일반 존으로 재생됩니다: {0}"
+"LYNX's Kick, Snare, Clap and Hat play their default sound in this release (the knob settings are kept for a newer LYNX): {0}" = "이 릴리스에서는 LYNX의 Kick, Snare, Clap, Hat이 기본 소리로 재생됩니다 (노브 설정은 더 새로운 LYNX를 위해 유지됩니다): {0}"
+"Automation and links on the Kick, Snare, Clap and Hat knobs do nothing in this release: {0}" = "이 릴리스에서는 Kick, Snare, Clap, Hat 노브의 오토메이션과 링크가 아무 작용도 하지 않습니다: {0}"

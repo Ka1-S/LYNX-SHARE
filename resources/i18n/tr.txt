@@ -13513,3 +13513,12 @@ countries: tr
 "Add target links mode" = "Hedef bağlantısı ekleme modu"
 "Tweak the parameters you want to link to that automation. When you are done, click the + button again." = "Bu otomasyona bağlamak istediğin parametreleri oynat. Bitirince + düğmesine yeniden tıkla."
 "Don't show this in the future" = "Bunu bir daha gösterme"
+
+# --- Save a copy for LYNX SHARE 0.1.32 (round 190tf)
+"Pinned Playlist tracks scroll with the other tracks in this release" = "Sabitlenmiş Playlist kanalları bu sürümde diğer kanallarla birlikte kayar"
+"\"Show ghost notes\" is on again for every Playlist track in this release" = "\"Hayalet notaları göster\" bu sürümde her Playlist kanalı için yeniden açıktır"
+"Effect slots show their plugin's name, not the name given to the slot: {0}" = "Efekt slotları slota verilen adı değil, eklentinin adını gösterir: {0}"
+"{0} FL step note(s) on Sampler and audio clip channels end after one step (FL lets them sound on)" = "Sampler ve ses klibi kanallarındaki {0} FL step notası bir step sonra biter (FL onları çalmaya devam ettirir)"
+"DirectWave zones imported as release samples or key switches play as plain zones on note-on: {0}" = "Release sample veya key switch olarak içe aktarılan DirectWave bölgeleri note-on anında normal bölge olarak çalar: {0}"
+"LYNX's Kick, Snare, Clap and Hat play their default sound in this release (the knob settings are kept for a newer LYNX): {0}" = "LYNX'in Kick, Snare, Clap ve Hat'i bu sürümde varsayılan seslerini çalar (düğme ayarları daha yeni bir LYNX için saklanır): {0}"
+"Automation and links on the Kick, Snare, Clap and Hat knobs do nothing in this release: {0}" = "Kick, Snare, Clap ve Hat düğmelerindeki otomasyon ve bağlantılar bu sürümde hiçbir şey yapmaz: {0}"
