@@ -515,7 +515,7 @@ public:
     // Issue #322 (round 190sw, core/MacMenuBar.h): the menus in macOS's system menu bar and / or the window's row, as
     // Settings › General › "Menu bar (macOS)" says; applyMacMenu after a change. For the checks: the model the system bar
     // shows, whether the window's row is hidden, the key press a shortcut text stands for.
-    void applyMacMenu();
+    void applyMacMenu (bool install = true); // (false: the window's row only, the system bar left as it is)
     MacMenuModel& macMenuForCheck() noexcept { return *macMenu; }
     bool menuRowHiddenForCheck() const noexcept { return menuRowHidden; }
     juce::Component& menuBarForCheck() noexcept { return menuBar; }
@@ -534,6 +534,7 @@ private:
     std::unique_ptr<MacMenuModel> macMenu;
     juce::PopupMenu appleMenuItems; // About and Settings in the Mac application menu
     bool menuRowHidden = false;
+    bool menusReady = false; // (the constructor has ended: the menus can be built for macOS's menu bar)
     std::map<juce::String, keys::Chord> chordOfShortcutText; // (keyForShortcutText; cleared when the key map changes)
     void showAboutWindow();
     void clonePatternNow();

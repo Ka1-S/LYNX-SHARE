@@ -211,6 +211,13 @@
             check ("322 not macOS: no system menu bar, the window's row shows", ! model.isInstalled() && ! ui.menuRowHiddenForCheck() && ui.menuBarForCheck().isVisible());
 #endif
             check ("322 the system bar's menus are the window's", model.getMenuBarNames() == ui.getMenuNamesForSnapshot());
+            check ("322 every menu builds for the system bar (as JUCE builds them all when the model is installed)", [&] {
+                const auto all = model.getMenuBarNames();
+                for (int i = 0; i < all.size(); ++i)
+                    if (model.getMenuForIndex (i, all[i]).getNumItems() == 0)
+                        return false;
+                return all.size() >= 8;
+            }());
             // the File menu: no shortcut left in a title; Save (⌘S / Ctrl+S) has its key
             const auto names = ui.getMenuNamesForSnapshot();
             const auto file = model.getMenuForIndex (juce::jmax (0, names.indexOf (tr ("File"))), tr ("File"));

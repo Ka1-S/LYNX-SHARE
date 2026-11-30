@@ -1,5 +1,7 @@
 #include "ui/MacMenuBar.h"
 
+#include <cstdio>
+
 namespace lynx
 {
 MacMenuModel::MacMenuModel (juce::MenuBarModel& s, std::function<std::optional<juce::KeyPress> (const juce::String&)> k)
@@ -60,8 +62,13 @@ juce::PopupMenu MacMenuModel::convert (const juce::PopupMenu& menu)
 void MacMenuModel::install (bool on, const juce::PopupMenu* appleItems)
 {
 #if JUCE_MAC
+    // (one line on stderr each time: the macOS CI self-test log shows how far it got)
     if (on)
+    {
+        std::fprintf (stderr, "LYNX: menus into the macOS menu bar\n");
         juce::MenuBarModel::setMacMainMenu (this, appleItems);
+        std::fprintf (stderr, "LYNX: menus in the macOS menu bar\n");
+    }
     else if (installed && juce::MenuBarModel::getMacMainMenu() == this)
         juce::MenuBarModel::setMacMainMenu (nullptr);
     installed = on;
