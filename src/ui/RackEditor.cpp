@@ -31,7 +31,9 @@
 #include "ui/PluginPicker.h"
 #include "ui/PluginWindow.h"
 #include "ui/Theme.h"
+#include "core/LynxDrums.h"
 #include "ui/ToolWindow.h"
+#include "ui/WindowOwner.h"
 
 // Layout from Live 12.4's rack (REA_rodada183c §8 [SHOT] live/ref-live-rack-deviceview.png), drawn in LYNX's style:
 // view column | variations | macros (2 rows) | chain list | zone editor | the selected chain's devices.
@@ -3239,6 +3241,15 @@ struct RackView::Impl
             return n;
         };
         menu.addItem (tr ("Synth"), [this, key, generator] { addPadDevice (key, tr ("Synth"), generator (InstrumentKind::synth, tr ("Synth"))); });
+        // round 190sy (Discord 10.net: "I can add them to the Drum Rack via drag and drop, but not in the Drum Rack menu"):
+        // LYNX's drum synths, in the Channel rack's order (Kick, Snare, Hat, Clap)
+        juce::PopupMenu drums;
+        for (const auto kind : { InstrumentKind::kick, InstrumentKind::snare, InstrumentKind::hat, InstrumentKind::clap })
+        {
+            const auto name = tr (lynxdrums::drumName (kind));
+            drums.addItem (name, [this, key, generator, kind, name] { addPadDevice (key, name, generator (kind, name)); });
+        }
+        menu.addSubMenu (tr ("Drums"), drums);
         menu.addItem (tr ("Instrument Rack"), [this, key, generator] {
             auto n = generator (InstrumentKind::patcher, tr ("Instrument Rack"));
             n.channel.patcher = rack::makeRack (RackDoc::Kind::instrument);
@@ -3854,6 +3865,13 @@ RackLocator channelLocator (int channel)
 
 juce::String channelKey (int channel) { return "rack-ch-" + juce::String (channel); }
 
+// round 190sy: racks dock like the other plugin windows (LYNX_RACKS_DOCK=0 keeps the old floating window, A/B)
+bool racksDock()
+{
+    static const bool on = juce::SystemStats::getEnvironmentVariable ("LYNX_RACKS_DOCK", "1") != "0";
+    return on;
+}
+
 void open (std::unique_ptr<RackView> view, const juce::String& title, const juce::String& key)
 {
     const auto w = std::max (420, view->preferredWidth (210));
@@ -3867,6 +3885,12 @@ void open (std::unique_ptr<RackView> view, const juce::String& title, const juce
             if (safe != nullptr)
                 safe->setSize (std::max (420, raw->preferredWidth (raw->getHeight())), safe->getHeight());
         };
+        // Round 190sy (Discord 10.net, "drum rack and instrument rack open in extra window (kind of detached)"): a rack is
+        // a generator's or an insert's plugin window, so it docks in the workspace as FL's plugin windows and LYNX's
+        // other editors do (round 190ev), instead of a window of its own above the main window. FL's "Detach all new
+        // plugins", LYNX_DOCKED_PLUGINS=0 or a floating panel it was opened from keep it a floating window.
+        if (racksDock())
+            dockOrKeepAbove (*window);
     }
 }
 } // namespace

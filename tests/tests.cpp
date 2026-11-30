@@ -18231,3 +18231,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Noflnatives190rhTests.inc" // round 190rh (0.1.33): FL natives without FL Studio: LYNX's own data sets and banks
 #include "Nofl190snTests.inc" // round 190sn (0.1.33): FL natives without FL Studio, step 6 (cabinets, compressors, FL Keys, effect starts)
 #include "SmallBugs190srTests.inc" // round 190sr (0.1.33 small bugs): #349 a cut audio clip's fades, item 42 the AppImage's update note
+#include "LynxDrums190syTests.inc" // round 190sy (0.1.33 item 2): LYNX Kick / Snare / Clap / Hat parameters, pages and banks

@@ -31,12 +31,15 @@ std::string engineName (InstrumentKind kind)
     if (kind == InstrumentKind::synth)
         return "LYNX synth";
     const auto* engine = natives::instrumentEngine (kind);
-    return engine != nullptr ? engine->name : kind == InstrumentKind::drumsynth ? "Fruity DrumSynth Live" : "LYNX";
+    return engine != nullptr ? engine->name : kind == InstrumentKind::drumsynth ? "Fruity DrumSynth Live"
+                                             : kind == InstrumentKind::kick ? "LYNX Kick" : kind == InstrumentKind::snare ? "LYNX Snare"
+                                             : kind == InstrumentKind::clap ? "LYNX Clap" : kind == InstrumentKind::hat ? "LYNX Hat" : "LYNX";
 }
 
 bool drumKind (InstrumentKind kind) noexcept
 {
-    return kind == InstrumentKind::fruitkick || kind == InstrumentKind::drumpad || kind == InstrumentKind::drumaxx || kind == InstrumentKind::drumsynth;
+    return kind == InstrumentKind::fruitkick || kind == InstrumentKind::drumpad || kind == InstrumentKind::drumaxx || kind == InstrumentKind::drumsynth
+           || kind == InstrumentKind::kick || kind == InstrumentKind::snare || kind == InstrumentKind::clap || kind == InstrumentKind::hat; // (round 190sy)
 }
 
 void sortSounds (std::vector<Sound>& list)

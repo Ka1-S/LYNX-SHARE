@@ -13413,3 +13413,7 @@ countries: nl be
 "[Alt] no snap  [Shift] fine" = "[Alt] zonder uitlijnen  [Shift] fijn"
 "Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Stretchgreep: sleep een tel naar de gewenste rasterlijn, het begin blijft  [Alt] zonder uitlijnen  [Shift] fijn  wiel: één rasterstap"
 "Stretch markers: drag a flag to stretch both sides, [Shift]+drag slides the audio under it, double-click removes it, [RMB] its menu; double-click here adds one" = "Stretchmarkers: sleep een vlag om beide kanten te rekken, [Shift]+slepen verschuift het audio eronder, dubbelklik verwijdert hem, [RMB] zijn menu; dubbelklik hier voegt er een toe"
+"Hit" = "Slag"
+"Claps" = "Klappen"
+"Body" = "Body"
+"{0} — LYNX's drum synth (new settings apply to the sounding hit too)" = "{0} — drumsynth van LYNX (nieuwe instellingen gelden ook voor de klinkende slag)"

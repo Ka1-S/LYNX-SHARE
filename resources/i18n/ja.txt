@@ -13413,3 +13413,7 @@ countries: jp
 "[Alt] no snap  [Shift] fine" = "[Alt] スナップなし  [Shift] 微調整"
 "Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "ストレッチグリップ: 拍を目的のグリッド線へドラッグ、先頭はそのまま  [Alt] スナップなし  [Shift] 微調整  ホイール: 1 グリッド"
 "Stretch markers: drag a flag to stretch both sides, [Shift]+drag slides the audio under it, double-click removes it, [RMB] its menu; double-click here adds one" = "ストレッチマーカー: フラグをドラッグで両側を伸縮、[Shift]+ドラッグで下のオーディオをスライド、ダブルクリックで削除、[RMB] メニュー; ここをダブルクリックで追加"
+"Hit" = "ヒット"
+"Claps" = "クラップ"
+"Body" = "ボディ"
+"{0} — LYNX's drum synth (new settings apply to the sounding hit too)" = "{0} — LYNX のドラムシンセ（新しい設定は鳴っているヒットにも適用されます）"

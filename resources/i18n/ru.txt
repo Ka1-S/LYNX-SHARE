@@ -13413,3 +13413,7 @@ countries: ru by kz
 "[Alt] no snap  [Shift] fine" = "[Alt] без привязки  [Shift] точно"
 "Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Ручка растяжения: перетащите долю на нужную линию сетки, начало остаётся  [Alt] без привязки  [Shift] точно  колесо: шаг сетки"
 "Stretch markers: drag a flag to stretch both sides, [Shift]+drag slides the audio under it, double-click removes it, [RMB] its menu; double-click here adds one" = "Маркеры растяжения: тяните флажок, чтобы растянуть обе стороны, [Shift]+перетаскивание сдвигает аудио под ним, двойной щелчок удаляет, [RMB] его меню; двойной щелчок здесь добавляет"
+"Hit" = "Удар"
+"Claps" = "Хлопки"
+"Body" = "Корпус"
+"{0} — LYNX's drum synth (new settings apply to the sounding hit too)" = "{0} — драм-синтезатор LYNX (новые настройки действуют и на звучащий удар)"

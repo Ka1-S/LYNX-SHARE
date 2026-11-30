@@ -13413,3 +13413,7 @@ countries: fr be ch ca lu
 "[Alt] no snap  [Shift] fine" = "[Alt] sans aimantation  [Maj] fin"
 "Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Poignée d'étirement : glissez un temps sur la ligne de grille voulue, le début reste  [Alt] sans aimantation  [Maj] fin  molette : un pas"
 "Stretch markers: drag a flag to stretch both sides, [Shift]+drag slides the audio under it, double-click removes it, [RMB] its menu; double-click here adds one" = "Marqueurs d'étirement : faites glisser un drapeau pour étirer les deux côtés, [Maj]+glisser déplace l'audio dessous, double-clic le supprime, [RMB] son menu ; double-clic ici en ajoute un"
+"Hit" = "Frappe"
+"Claps" = "Claps"
+"Body" = "Corps"
+"{0} — LYNX's drum synth (new settings apply to the sounding hit too)" = "{0} — synthé de batterie de LYNX (les nouveaux réglages s'appliquent aussi à la frappe en cours)"

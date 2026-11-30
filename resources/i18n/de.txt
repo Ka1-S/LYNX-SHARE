@@ -13413,3 +13413,7 @@ countries: de at ch li lu
 "[Alt] no snap  [Shift] fine" = "[Alt] ohne Raster  [Umschalt] fein"
 "Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Stretch-Griff: einen Schlag auf die gewünschte Rasterlinie ziehen, der Anfang bleibt  [Alt] ohne Raster  [Umschalt] fein  Mausrad: ein Rasterschritt"
 "Stretch markers: drag a flag to stretch both sides, [Shift]+drag slides the audio under it, double-click removes it, [RMB] its menu; double-click here adds one" = "Stretch-Marker: Flagge ziehen dehnt beide Seiten, [Umschalt]+Ziehen verschiebt das Audio darunter, Doppelklick entfernt sie, [RMB] ihr Menü; Doppelklick hier fügt einen hinzu"
+"Hit" = "Schlag"
+"Claps" = "Klatscher"
+"Body" = "Körper"
+"{0} — LYNX's drum synth (new settings apply to the sounding hit too)" = "{0} — Drum-Synth von LYNX (neue Einstellungen gelten auch für den klingenden Schlag)"

@@ -13583,3 +13583,7 @@ countries: br
 "[Alt] no snap  [Shift] fine" = "[Alt] sem encaixe  [Shift] fino"
 "Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "Alça de stretch: arraste uma batida até a linha da grade desejada, o início fica  [Alt] sem encaixe  [Shift] fino  roda: um passo"
 "Stretch markers: drag a flag to stretch both sides, [Shift]+drag slides the audio under it, double-click removes it, [RMB] its menu; double-click here adds one" = "Marcadores de stretch: arraste uma bandeira para esticar os dois lados, [Shift]+arrastar desliza o áudio sob ela, clique duplo remove, [RMB] seu menu; clique duplo aqui adiciona um"
+"Hit" = "Batida"
+"Claps" = "Palmas"
+"Body" = "Corpo"
+"{0} — LYNX's drum synth (new settings apply to the sounding hit too)" = "{0} — sintetizador de bateria do LYNX (os novos ajustes valem também para a batida que soa)"

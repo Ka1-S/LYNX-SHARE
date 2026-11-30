@@ -366,6 +366,7 @@ target_sources(lynx_core PRIVATE
     src/core/PresetCycle.cpp
     src/core/DrumControls.cpp
     src/core/DrumBanks.cpp
+    src/core/LynxDrums.cpp
     src/core/BankStates.cpp
     src/core/Sfz.cpp
     src/core/Workspace.cpp

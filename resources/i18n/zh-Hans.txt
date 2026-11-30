@@ -13413,3 +13413,7 @@ countries: cn sg
 "[Alt] no snap  [Shift] fine" = "[Alt] 不吸附  [Shift] 精细"
 "Stretch grip: drag a beat onto the grid line you want, the start stays  [Alt] no snap  [Shift] fine  wheel: one grid step" = "伸缩手柄：把一拍拖到想要的网格线，开头不动  [Alt] 不吸附  [Shift] 精细  滚轮：一个网格步长"
 "Stretch markers: drag a flag to stretch both sides, [Shift]+drag slides the audio under it, double-click removes it, [RMB] its menu; double-click here adds one" = "伸缩标记：拖动旗标伸缩两侧，[Shift]+拖动滑动其下的音频，双击删除，[RMB] 其菜单；在此双击添加一个"
+"Hit" = "击打"
+"Claps" = "拍手"
+"Body" = "鼓体"
+"{0} — LYNX's drum synth (new settings apply to the sounding hit too)" = "{0} — LYNX 鼓合成器（新设置也作用于正在发声的击打）"
