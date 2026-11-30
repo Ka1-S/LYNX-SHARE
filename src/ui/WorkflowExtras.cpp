@@ -40,6 +40,7 @@
 #include "core/ViewExtras.h"  // round 190so (#294, #305, #343)
 #include "core/SlotAltClick.h" // round 190sr (issue #320)
 #include "core/EditorGestures.h" // round 190sr (issue #273)
+#include "core/RoutingCables.h" // round 190sw (issue #292)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -201,6 +202,8 @@ bool readUiOption (const juce::String& key, bool on)
         pinned::enabled = on;
     else if (key == "playlistMixerRows")
         mixerrows::shown = on;
+    else if (key == "routingCables") // issue #292 (round 190sw)
+        routecables::on = on;
     else if (key == "mixerRowsReturns")
         mixerrows::returnsShown = on;
     else if (key == "mixerRowsMaster")
@@ -275,6 +278,7 @@ juce::String uiOptionsText()
            + "\nbrowserDoubleClickAdds=" + juce::String (browserclick::doubleClickAdds() ? 1 : 0) // (round 190se, issue #323)
            // (round 190so, 0.1.33 block A3)
            + "\npinnedTracks=" + juce::String (pinned::enabled ? 1 : 0) + "\nplaylistMixerRows=" + juce::String (mixerrows::shown ? 1 : 0)
+           + "\nroutingCables=" + juce::String (routecables::on ? 1 : 0) // (round 190sw, issue #292)
            + "\nmixerRowsReturns=" + juce::String (mixerrows::returnsShown ? 1 : 0) + "\nmixerRowsMaster=" + juce::String (mixerrows::masterShown ? 1 : 0)
            + "\nplaylistWideMeters=" + juce::String (widemeter::on ? 1 : 0) + "\ntoolbarMeterValues=" + juce::String (toolbarextras::meterValues ? 1 : 0)
            + "\nsecondaryTime=" + juce::String (toolbarextras::secondaryTime ? 1 : 0)
@@ -360,6 +364,8 @@ std::optional<bool> extraOn (std::string_view id)
         return pinned::enabled;
     if (id == "playlist.mixerRows")
         return mixerrows::shown;
+    if (id == "playlist.routingCables") // round 190sw (issue #292)
+        return routecables::on;
     if (id == "playlist.wideMeters")
         return widemeter::on;
     if (id == "toolbar.meterValues")
@@ -457,6 +463,8 @@ bool setExtra (std::string_view id, bool on)
         pinned::enabled = on;
     else if (id == "playlist.mixerRows") // round 190so (#294, kainproctor)
         mixerrows::shown = on;
+    else if (id == "playlist.routingCables") // round 190sw (issue #292)
+        routecables::on = on;
     else if (id == "playlist.wideMeters") // round 190so (#295)
         widemeter::on = on;
     else if (id == "toolbar.meterValues") // round 190so (#294)
@@ -487,7 +495,7 @@ bool runAction (const std::string& id)
     if (id == "playlist.wheelZones" || id == "editing.tempTools" || id == "playlist.midiDrop" || id == "layout.trackOnly" || id == "playlist.headerWidth"
         || id == "playlist.clipLanesFolded" || id == "controlBar.liveScale" // (round 190oo: CS O-3, O-5)
         || id == "simple.dropStrip" // (round 190qu)
-        || id == "playlist.mixerRows" || id == "playlist.wideMeters" || id == "toolbar.meterValues" || id == "toolbar.secondaryTime") // (round 190so)
+        || id == "playlist.mixerRows" || id == "playlist.routingCables" || id == "playlist.wideMeters" || id == "toolbar.meterValues" || id == "toolbar.secondaryTime") // (round 190so)
         return setExtra (id, ! extraOn (id).value_or (true));
     // round 190jq: the pointer-click switch itself (toolbar button, menu, key); on also shows its button
     if (id == "playlist.pointerClick")

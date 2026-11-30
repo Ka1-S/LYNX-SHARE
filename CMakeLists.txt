@@ -691,6 +691,8 @@ if(LYNX_BUILD_APP)
         src/ui/AraMenu.cpp
         src/ui/PatternBlocksView.cpp
         src/ui/MixerRowsView.cpp
+        src/ui/RoutingCablesView.cpp
+        src/ui/MacMenuBar.cpp
         src/ui/MixerComponent.cpp
         src/ui/QuickPick.cpp
         src/ui/PluginWindow.cpp

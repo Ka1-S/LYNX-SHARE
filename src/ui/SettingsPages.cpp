@@ -1,6 +1,7 @@
 #include "ui/AutoLookEditor.h"
 #include "ui/RemoteControl.h"
 #include "core/KnobWheel.h" // (issue #302, round 190sr)
+#include "core/MacMenuBar.h" // (issue #322, round 190sw)
 #include "core/EscClose.h"
 #include "ui/NumBox.h"
 #include "ui/DemoMode.h" // round 190pl
@@ -180,7 +181,7 @@ public:
             options.language = i18n::current(); // --snapshot: the language of the run
 
         for (auto* c : std::initializer_list<juce::Component*> { &workflowTitle, &layoutStyleLabel, &layoutStyleBox, &layoutStyleNote, &alsSessionLabel, &alsSessionBox, &languageTitle, &displayTitle, &startupTitle, &editingTitle, &backupTitle,
-                                                                 &pluginsTitle, &languageLabel, &languageBox, &languageNote, &scaleLabel, &scaleBox, &menuLabel, &menuBox,
+                                                                 &pluginsTitle, &languageLabel, &languageBox, &languageNote, &scaleLabel, &scaleBox, &menuLabel, &menuBox, &macMenuLabel, &macMenuBox,
                                                                  &wavesLabel, &wavesBox, &stereoWaves, &noteNamesLabel, &noteNamesBox, &blackNotesLabel, &blackNotesBox, &everyKeyNames, &rackColumn, &rackStepColour, &pluginStyleLabel, &pluginStyleBox, &artMotion, &reducedEffects, &uiAnimations, &animationLabel, &animationBox, &animationNote, &gpuRendering, &editorsInMain, &templateLabel, &templateBox, &templateNote, &startupProjectLabel, &startupProjectBox, &newTrackSlotsLabel, &newTrackSlotsBox, &splash, &startupSound, &scanAtStart, &supportNoteBox, &menuEntry,
                                                                  &typingPiano, &keepEditors, &rememberSeek, &clipsLoop, &autoClipsAtPlayback, &firstChannel, &monoPaint, &altMeterScale, &autoSelectLinked, &noTypingPriority, &hoverValues, &escCloses, &editInLabel, &editInBox, &knobWheelLabel, &knobWheelBox, &undoLabel,
                                                                  &undoBox, &alternateUndo, &hintsTitle, &manageMessages, &messagesNote, &autosaveLabel, &autosaveBox, &keepLabel, &keepBox, &openBackups, &backupQuiet, &longestWaitLabel, &longestWaitBox, &unusedTakes, &detachNew,
@@ -254,6 +255,16 @@ public:
         menuBox.addItem (tr ("Comfortable"), 2);
         menuBox.setSelectedId (options.compactMenus ? 1 : 2, juce::dontSendNotification);
         menuBox.onChange = [this] { change ([&] { options.compactMenus = menuBox.getSelectedId() == 1; }); };
+
+        // issue #322 (round 190sw): where the menus go on a Mac (core/MacMenuBar.h); only offered on macOS
+        styleLabel (macMenuLabel, tr ("Menu bar (macOS)"));
+        macMenuBox.addItem (tr ("In the Mac menu bar at the top of the screen"), 1);
+        macMenuBox.addItem (tr ("In the Mac menu bar and in the window (as FL Studio for Mac)"), 2);
+        macMenuBox.addItem (tr ("In the window only"), 3);
+        macMenuBox.setSelectedId ((int) macmenu::clamp (options.macMenuBar) + 1, juce::dontSendNotification);
+        macMenuBox.onChange = [this] { change ([&] { options.macMenuBar = macMenuBox.getSelectedId() - 1; }); };
+        macMenuLabel.setVisible (modmap::hostOs() == modmap::Os::mac);
+        macMenuBox.setVisible (modmap::hostOs() == modmap::Os::mac);
 
         styleLabel (wavesLabel, tr ("Waveform colors")); // (round 190qw, 190qx §2.1: the box picks colours)
         wavesBox.addItem (tr ("Clean (the clip colour)"), 1);
@@ -655,6 +666,8 @@ public:
             words (scaleBox, "zoom scale UI size DPI HiDPI bigger smaller");
             menuBox.setTooltip (tr ("Compact: menu rows close together. Comfortable: taller rows that are easier to click"));
             words (menuBox, "menu spacing row height");
+            macMenuBox.setTooltip (tr ("Where File, Edit, Add and the other menus are: macOS's menu bar at the top of the screen frees the window's menu row; FL Studio for Mac shows them in both places"));
+            words (macMenuBox, "mac macos menu bar top screen system global native");
             wavesBox.setTooltip (tr ("Audio clips draw their waveform in the clip's color, or colored by frequency"));
             words (wavesBox, "waveform spectral spectrum audio clip colour");
             stereoWaves.setTooltip (tr ("Audio clips show the left and right channels as two waveforms"));
@@ -729,7 +742,7 @@ public:
             words (remoteControl, "API automation script local control");
         }
 
-        for (auto* b : { &templateBox, &startupProjectBox, &newTrackSlotsBox, &longestWaitBox, &languageBox, &fontBox, &textSizeBox, &scaleBox, &menuBox, &wavesBox, &noteNamesBox, &blackNotesBox, &pluginStyleBox, &animationBox, &editInBox, &knobWheelBox, &undoBox, &longestWaitBox, &autosaveBox, &keepBox, &crashBox, &sandboxBox, &dataSizeBox })
+        for (auto* b : { &templateBox, &startupProjectBox, &newTrackSlotsBox, &longestWaitBox, &languageBox, &fontBox, &textSizeBox, &scaleBox, &menuBox, &macMenuBox, &wavesBox, &noteNamesBox, &blackNotesBox, &pluginStyleBox, &animationBox, &editInBox, &knobWheelBox, &undoBox, &longestWaitBox, &autosaveBox, &keepBox, &crashBox, &sandboxBox, &dataSizeBox })
             styleCombo (*b);
         juce::ignoreUnused (engine, persistent);
     }
@@ -768,6 +781,8 @@ private:
         condensedLabels.setBounds (r.indented (24));
         scaleBox.setBounds (r.row (scaleLabel, 120));
         menuBox.setBounds (r.row (menuLabel, 160));
+        if (macMenuBox.isVisible()) // (issue #322: macOS only)
+            macMenuBox.setBounds (r.row (macMenuLabel, 0));
         wavesBox.setBounds (r.row (wavesLabel, 0));
         stereoWaves.setBounds (r.indented (24));
         noteNamesBox.setBounds (r.row (noteNamesLabel, 220));
@@ -1021,7 +1036,7 @@ private:
     SectionTitle languageTitle { tr ("Language and display") }, displayTitle, startupTitle { tr ("Startup") }, editingTitle { tr ("Editing") },
         inputTitle { tr ("Input") }, miscTitle { tr ("Miscellaneous") }, undoTitle { tr ("Undo history") }, // (round 190qx)
         backupTitle { tr ("Backup") }, hintsTitle { tr ("Hints and warnings") }, pluginsTitle { tr ("Plugins and shortcuts") }, reportsTitle { tr ("Crash reports") }, updatesTitle { tr ("Updates") }, remoteTitle { tr ("Remote control") };
-    juce::Label longestWaitLabel, animationLabel, animationNote, languageLabel, languageNote, scaleLabel, menuLabel, wavesLabel, noteNamesLabel, blackNotesLabel, pluginStyleLabel, editInLabel, knobWheelLabel, undoLabel, autosaveLabel, keepLabel, sandboxLabel, sandboxNote, substitutesNote, shortcutsNote, crashLabel, crashNote, updatesNote, previousLabel;
+    juce::Label longestWaitLabel, animationLabel, animationNote, languageLabel, languageNote, scaleLabel, menuLabel, wavesLabel, noteNamesLabel, blackNotesLabel, pluginStyleLabel, editInLabel, knobWheelLabel, macMenuLabel, undoLabel, autosaveLabel, keepLabel, sandboxLabel, sandboxNote, substitutesNote, shortcutsNote, crashLabel, crashNote, updatesNote, previousLabel;
     juce::Label fontLabel, fontPreview, fontNote, textSizeLabel, boldLabel;
     juce::ComboBox fontBox, textSizeBox, boldBox;
     juce::ToggleButton condensedLabels;
@@ -1033,7 +1048,7 @@ private:
     juce::ToggleButton remoteControl;
     juce::Label remoteStatus;
     juce::HyperlinkButton translationLink;
-    juce::ComboBox animationBox, crashBox, languageBox, scaleBox, menuBox, wavesBox, noteNamesBox, blackNotesBox, pluginStyleBox, editInBox, knobWheelBox, undoBox, autosaveBox, keepBox, longestWaitBox, sandboxBox;
+    juce::ComboBox animationBox, crashBox, languageBox, scaleBox, menuBox, wavesBox, noteNamesBox, blackNotesBox, pluginStyleBox, editInBox, knobWheelBox, macMenuBox, undoBox, autosaveBox, keepBox, longestWaitBox, sandboxBox;
     juce::ToggleButton detachNew, editorsInMain, stereoWaves, everyKeyNames, rackColumn, rackStepColour, artMotion, reducedEffects, uiAnimations, gpuRendering, splash, startupSound, scanAtStart, supportNoteBox, menuEntry, typingPiano, keepEditors, rememberSeek, clipsLoop, autoClipsAtPlayback, firstChannel, monoPaint, altMeterScale, hoverValues, alternateUndo, substitutes, sampleAccurate, limitEditors, backupQuiet, unusedTakes, checkUpdates, noTypingPriority, autoSelectLinked;
     juce::ToggleButton autoNameChannels, restoreAfterSolo, readSampleTempo, historyNewestFirst; // FL's options of round 190bx (core/FlSettings.h)
     juce::ToggleButton projectLayout, historyOnUndo; // round 190mr (DF-141, DF-135)

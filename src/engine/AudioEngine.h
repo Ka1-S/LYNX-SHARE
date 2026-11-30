@@ -1259,6 +1259,11 @@ public:
         // Round 190gh (B7): > 0 renders exactly this many samples after the PDC trim (music, then the tail, without
         // stopping at the tail's silence): the stems of one export all get the mix's length, as FL's split render
         std::int64_t exactSamples = 0;
+        // Issue #289 (round 190sw, Export › Channels › "Hardware outputs"): set, the inserts' hardware output targets play
+        // during the render, and each block (render sample `done`, `n` samples; the PDC trim is `trim` samples from the
+        // start) comes here as the graph made it, before the overs are clamped: the Master's output and the device-channel
+        // buses (HardwareOutput::written). Not with `shared`.
+        std::function<void (const juce::AudioBuffer<float>& master, const HardwareOutput& buses, std::int64_t done, int n, std::int64_t trim)> hardware;
     };
     static constexpr int renderBlockSize = 512; // renderOffline's blocks
     // What renderOffline does after the graph with these options when the plugins report `latency` (round 190gj: the

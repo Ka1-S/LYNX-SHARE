@@ -920,7 +920,7 @@ juce::String MainComponent::checkToolbarItemsForSnapshot()
             int needed = 0;
             for (const auto& name : getMenuBarNames())
                 needed += getLookAndFeel().getMenuBarItemWidth (menuBar, 0, name);
-            if (menuBar.getWidth() < needed)
+            if (menuBar.getWidth() < needed && ! menuRowHidden) // (round 190sw: not while the menus are in macOS's bar)
                 problems.add ("menu bar cut: " + juce::String (menuBar.getWidth()) + " of " + juce::String (needed) + " px");
         }
         // the menus and the hint bar are not covered either

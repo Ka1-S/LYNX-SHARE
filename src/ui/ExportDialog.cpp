@@ -573,7 +573,10 @@ public:
         for (auto r : sampleRates())
             rateItems.add (juce::String ((int) r) + " Hz");
         combo (rateLabel, tr ("Sample rate"), rateBox, rateItems);
-        combo (channelsLabel, tr ("Channels"), channelsBox, { tr ("Stereo"), tr ("Mono (both sides mixed)"), tr ("Mono (left only)"), tr ("Mono (right only)") });
+        // issue #289 (round 190sw, a LYNX extra): the hardware outputs as one file with a channel per output
+        combo (channelsLabel, tr ("Channels"), channelsBox, { tr ("Stereo"), tr ("Mono (both sides mixed)"), tr ("Mono (left only)"), tr ("Mono (right only)"),
+                                                            tr ("Hardware outputs, one channel each (LYNX)") },
+               tr ("Hardware outputs: one file with a channel for each audio device output, as the Mixer's output boxes send the inserts there (5.1 / 7.1 beds, stems for a live rig). WAV or AIFF; the Master goes to its own outputs"));
         combo (ditherLabel, tr ("Dither"), ditherBox, { tr ("Off"), tr ("TPDF"), tr ("TPDF + noise shaping") },
                tr ("Hides the rounding noise of 16 and 24 bit files (noise shaping moves it where the ear is least sensitive)"));
 

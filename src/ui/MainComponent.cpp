@@ -321,6 +321,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         {
             safe->saveUiSettings();
             safe->playlist.refreshViewOptions(); // (round 190jq: header width, pointer click, automation clip lanes)
+            safe->applyRoutingCables();          // (round 190sw, issue #292)
             safe->resized();                     // (round 190so: the second time readout in or out of the toolbar)
             safe->output.repaint();              // (round 190so: the meter's numbers)
             safe->workspace.repaint();           // (round 190so: the empty workspace card's second line)
@@ -677,6 +678,11 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         showPanel (Panel::mixer);
         mixer.selectTrack (insert);
     };
+    // issue #292 (round 190sw): the routing cables' gutter left of the Playlist (shown while its extra is on)
+    routingCables.onOpenMixerInsert = rack.onOpenMixerInsert;
+    playlist.onCablesStale = [this] { routingCables.stale(); };
+    playlistArea.setCables (&routingCables);
+    applyRoutingCables();
     playlist.onLinkedMixerTrack = [this] (int insert) { // round 190ft (FL FUN_012e3aa0): only while the mixer shows
         if (mixer.isShowing())
             mixer.selectTrack (insert);
@@ -928,6 +934,10 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     recent.setMaxNumberOfItems (50); // (FL keeps up to 50: File › Recent projects › More; round 190ih)
     recent.restoreFromString (PluginHost::settingsFolder().getChildFile ("recentes.txt").loadFileAsString());
     addAndMakeVisible (menuBar);
+    // issue #322 (round 190sw): the model macOS's menu bar shows (core/MacMenuBar.h; in, and the row out, as the setting says)
+    juce::MenuBarModel& ownModel = *this; // (a private base: converted here, where it is accessible)
+    macMenu = std::make_unique<MacMenuModel> (ownModel, [this] (const juce::String& text) { return keyForShortcutText (text); });
+    applyMacMenu();
 
     for (auto* c : std::initializer_list<juce::Component*> { &newButton, &openButton, &saveButton, &exportButton, &undoButton, &redoButton, &audioEditorButton, &playButton, &stopButton,
                                                              &recordButton, &recordMenuButton, &patternModeButton, &songModeButton, &metronomeButton, &typingPianoButton, &countInButton, &waitInputButton,
@@ -1537,6 +1547,8 @@ void MainComponent::paint (juce::Graphics& g)
 
 void MainComponent::resized()
 {
+    // issue #322 (round 190sw): with the menus in macOS's menu bar, every layout below leaves the window's row out
+    const juce::ScopeGuard hideMenuRow { [this] { if (menuRowHidden) menuBar.setVisible (false); } };
     placeTouchSuggestion(); // (round 190pm)
     using toolbarlayout::Group;
     if (const auto size = toolbarlayout::effectiveIconSize (toolbarLayout.iconSize, getWidth()); size != appliedIconSize)
@@ -1553,6 +1565,8 @@ void MainComponent::resized()
     // panel widths
     auto& lf = getLookAndFeel();
     auto measureMenu = [&] {
+        if (menuRowHidden) // issue #322 (round 190sw): the menus are in macOS's menu bar; the row's room goes to the toolbar
+            return -8;
         int w = 0;
         for (const auto& name : getMenuBarNames())
             w += lf.getMenuBarItemWidth (menuBar, 0, name);
@@ -3772,6 +3786,7 @@ void MainComponent::setTypingPiano (bool on)
 
 void MainComponent::loadKeyMap()
 {
+    chordOfShortcutText.clear(); // (round 190sw: the Mac menu bar's key equivalents follow the key map)
     keyMap.setFlFileKeys (false); // (keys.json is read over LYNX's defaults; the layout's rule comes after, round 190rs)
     keyMap.resetToDefaults();
     const auto file = PluginHost::settingsFolder().getChildFile ("keys.json");
@@ -4080,6 +4095,8 @@ void MainComponent::loadUiSettings()
             PlaylistComponent::dimUnselectedTracks = on;
         else if (key == "darkenMutedTracks") // PR #268 (round 190qm): Playlist › View › Darken switched-off tracks (LYNX)
             PlaylistComponent::darkenMutedTracks = on;
+        else if (key == "macMenuBar") // issue #322 (round 190sw): Settings › General › Menu bar (macOS)
+            macmenu::mode() = macmenu::clamp (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "routingHints") // round 190rs (G-01): Settings › LYNX extras › Routing hints (LYNX)
             PlaylistComponent::routingHints = on;
         else if (key == "automationLanes") // round 177b: Playlist › Automation lanes
@@ -4489,6 +4506,20 @@ void MainComponent::loadUiSettings()
 
     startup = StartupOptions::load();
     browser.refreshPreviewVolume();
+    applyRoutingCables(); // (round 190sw, issue #292)
+    if (macMenu != nullptr)
+        applyMacMenu(); // (round 190sw, issue #322)
+}
+
+// Issue #292 (round 190sw): the routing cables' gutter shows while its extra is on (PlaylistArea gives it the Playlist's
+// left edge; hidden, it takes no width and paints nothing)
+void MainComponent::applyRoutingCables()
+{
+    if (routingCables.isVisible() == routecables::on)
+        return;
+    routingCables.setVisible (routecables::on);
+    playlistArea.cablesChanged();
+    playlist.repaint();
 }
 
 void MainComponent::saveUiSettings()
@@ -4528,6 +4559,7 @@ void MainComponent::saveUiSettings()
                                       + "\ndimUnselectedTracks=" + juce::String (PlaylistComponent::dimUnselectedTracks ? 1 : 0)
                                       + "\ndarkenMutedTracks=" + juce::String (PlaylistComponent::darkenMutedTracks ? 1 : 0)
                                       + "\nroutingHints=" + juce::String (PlaylistComponent::routingHints ? 1 : 0)
+                                      + "\nmacMenuBar=" + juce::String ((int) macmenu::mode()) // (issue #322, round 190sw)
                                       + "\nautomationLanes=" + juce::String (autolanes::shown() ? 1 : 0)
                                       + "\ntrackInserts=" + juce::String (PlaylistComponent::showTrackInserts ? 1 : 0)
                                       + workflowextras::uiOptionsText() // round 190iu
@@ -6216,6 +6248,9 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                 // round 190so (#294, kainproctor; LYNX extra): the returns and the Master at the bottom (Live / Bitwig)
                 view.addItem (tr ("Master and return rows at the bottom of the Playlist (LYNX)"), layoutStyle != layoutstyle::Style::simple, mixerrows::shown,
                               [] { workflowextras::setExtra ("playlist.mixerRows", ! mixerrows::shown); });
+                // issue #292 (round 190sw): the selected track's routing as cables beside the headers
+                view.addItem (tr ("Routing cables beside the Playlist tracks (LYNX)"), true, routecables::on,
+                              [] { workflowextras::setExtra ("playlist.routingCables", ! routecables::on); });
                 menu.addSubMenu (tr ("View"), view);
             }
             {
@@ -10957,6 +10992,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.alsSessionOnPlaylist = AudioEngine::alsSessionOnPlaylist.load();
         o.editPatternsIn = PlaylistComponent::editPatternsIn;
         o.knobWheel = knobwheel::mode(); // (issue #302)
+        o.macMenuBar = (int) macmenu::mode(); // (issue #322)
         o.undoLevels = safe->engine.getUndoLevels();
         o.autosaveMinutes = safe->autosaveMinutes;
         o.autosaveKeep = safe->autosaveKeep;
@@ -11068,6 +11104,11 @@ SettingsHooks MainComponent::settingsHooks()
         }
         PlaylistComponent::editPatternsIn = juce::jlimit (0, 2, o.editPatternsIn);
         knobwheel::mode() = knobwheel::clamp (o.knobWheel); // (issue #302)
+        if (macmenu::clamp (o.macMenuBar) != macmenu::mode()) // (issue #322: the menus in or out of macOS's menu bar)
+        {
+            macmenu::mode() = macmenu::clamp (o.macMenuBar);
+            self.applyMacMenu();
+        }
         self.startup.splash = o.splash;
         if (o.supportNote != support::noteEnabled())
             support::setNoteEnabled (o.supportNote);
@@ -12771,18 +12812,106 @@ juce::PopupMenu MainComponent::getMenuForIndex (int barIndex, const juce::String
         }
         // round 190fq (LYNX's own): an optional way to donate, next to About in every layout; it never unlocks anything
         menu.addItem (tr ("Support LYNX SHARE..."), [] { support::showSupportWindow(); });
-        menu.addItem (tr ("About LYNX SHARE"), [] {
-            auto* window = makeAboutWindow().release();
-            window->enterModalState (true, juce::ModalCallbackFunction::create ([] (int result) {
-                                         if (result == 2) // "Support LYNX SHARE"
-                                             support::showSupportWindow();
-                                     }),
-                                     true);
-            keepAboveMainWindow (*window);
-        });
+        menu.addItem (tr ("About LYNX SHARE"), [this] { showAboutWindow(); });
     }
 
     return menu;
+}
+
+void MainComponent::showAboutWindow()
+{
+    auto* window = makeAboutWindow().release();
+    window->enterModalState (true, juce::ModalCallbackFunction::create ([] (int result) {
+                                 if (result == 2) // "Support LYNX SHARE"
+                                     support::showSupportWindow();
+                             }),
+                             true);
+    keepAboveMainWindow (*window);
+}
+
+// Issue #322 (round 190sw): a shortcut's display text in a menu item ("⌘S", "Ctrl+Shift+F4", "Space") -> the key press,
+// from the key map (every action's chords, as MainComponent::shortcutText wrote them). LYNX's Ctrl role is ⌘ on a Mac
+// (core/ModifierMap.h): JUCE's command modifier. Delete / Backspace and the numeric keypad get none (JUCE leaves those out
+// of the Mac menu, and a keypad key has no key equivalent).
+std::optional<juce::KeyPress> MainComponent::keyForShortcutText (const juce::String& text)
+{
+    if (chordOfShortcutText.empty())
+        for (const auto& action : keys::actions())
+            for (const auto& chord : keyMap.chordsFor (action.id))
+                chordOfShortcutText.emplace (juce::String::fromUTF8 (keys::displayString (chord).c_str()), chord);
+    const auto found = chordOfShortcutText.find (text.trim());
+    if (found == chordOfShortcutText.end())
+        return std::nullopt;
+    const auto& c = found->second;
+    int mods = 0;
+    if (c.mods & keys::ctrl)
+        mods |= juce::ModifierKeys::commandModifier;
+    if (c.mods & keys::shift)
+        mods |= juce::ModifierKeys::shiftModifier;
+    if (c.mods & keys::alt)
+        mods |= juce::ModifierKeys::altModifier;
+    int code = 0;
+    juce::juce_wchar character = 0;
+    if (c.key >= keys::f1 && c.key <= keys::f12)
+        code = juce::KeyPress::F1Key + (c.key - keys::f1);
+    else
+        switch (c.key)
+        {
+            case keys::space: code = juce::KeyPress::spaceKey; character = ' '; break;
+            case keys::up: code = juce::KeyPress::upKey; break;
+            case keys::down: code = juce::KeyPress::downKey; break;
+            case keys::left: code = juce::KeyPress::leftKey; break;
+            case keys::right: code = juce::KeyPress::rightKey; break;
+            case keys::pageUp: code = juce::KeyPress::pageUpKey; break;
+            case keys::pageDown: code = juce::KeyPress::pageDownKey; break;
+            case keys::home: code = juce::KeyPress::homeKey; break;
+            case keys::end: code = juce::KeyPress::endKey; break;
+            case keys::enter: code = juce::KeyPress::returnKey; break;
+            case keys::escape: code = juce::KeyPress::escapeKey; break;
+            case keys::tab: code = juce::KeyPress::tabKey; break;
+            case keys::insert: code = juce::KeyPress::insertKey; break;
+            default:
+                if (c.isPrintable())
+                {
+                    character = (juce::juce_wchar) juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) c.key);
+                    code = (int) character;
+                }
+                break;
+        }
+    if (code == 0)
+        return std::nullopt;
+    return juce::KeyPress (code, juce::ModifierKeys (mods), character);
+}
+
+void MainComponent::applyMacMenu()
+{
+    const auto os = modmap::hostOs();
+    const auto mode = macmenu::mode();
+    chordOfShortcutText.clear(); // (the key map may have changed)
+    if (appleMenuItems.getNumItems() == 0)
+    {
+        appleMenuItems.addItem (tr ("About LYNX SHARE"), [this] { showAboutWindow(); });
+        appleMenuItems.addSeparator();
+        // macOS's place and key for an app's settings (⌘,)
+        juce::PopupMenu::Item settings (tr ("Settings..."));
+        settings.action = [this] { openSettings ((int) SettingsPage::general); };
+        settings.commandManager = &macMenu->commands();
+        settings.itemID = 0x4c59ff01;
+        juce::ApplicationCommandInfo info (settings.itemID);
+        info.shortName = "Settings";
+        info.defaultKeypresses.add (juce::KeyPress (',', juce::ModifierKeys::commandModifier, ','));
+        macMenu->commands().registerCommand (info);
+        appleMenuItems.addItem (std::move (settings));
+    }
+    macMenu->install (macmenu::systemBar (mode, os), &appleMenuItems);
+    const auto hidden = ! macmenu::windowRow (mode, os);
+    if (hidden != menuRowHidden)
+    {
+        menuRowHidden = hidden;
+        resized();
+        repaint();
+    }
+    menuBar.setVisible (! menuRowHidden);
 }
 
 support::StartupNote& MainComponent::supportNoteForSnapshot()

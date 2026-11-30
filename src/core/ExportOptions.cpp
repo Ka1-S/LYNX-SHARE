@@ -273,7 +273,7 @@ Options clamped (Options o)
     if ((int) o.range < 0 || (int) o.range > 2) o.range = d.range;
     o.loops = std::clamp (o.loops, 1, 16);
     if ((int) o.stems < 0 || (int) o.stems > (int) Stems::channelsDry) o.stems = d.stems;
-    if ((int) o.channels < 0 || (int) o.channels > 3) o.channels = d.channels;
+    if ((int) o.channels < 0 || (int) o.channels > (int) Channels::hardwareOutputs) o.channels = d.channels;
     o.moreFormats &= allFormatsMask & ~(1u << (int) o.format);
     if (! (o.masterLufs >= -30.0 && o.masterLufs <= -5.0)) o.masterLufs = d.masterLufs;
     return o;
@@ -288,7 +288,7 @@ std::int64_t estimatedBytes (const Options& o, double seconds) noexcept
 {
     if (seconds <= 0.0)
         return 0;
-    const auto channels = o.channels == Channels::stereo ? 2.0 : 1.0;
+    const auto channels = o.channels == Channels::stereo || o.channels == Channels::hardwareOutputs ? 2.0 : 1.0; // (hardware outputs: at least 2)
     std::int64_t total = 0; // every format the export writes (FL's disk space counts all ticked boxes)
     for (const auto f : allFormats)
         if (f == o.format || (o.moreFormats & (1u << (int) f)) != 0)
@@ -1306,6 +1306,7 @@ void toChannels (float* left, const float* right, int n, Channels mode) noexcept
                 left[i] = right[i];
             break;
         case Channels::stereo:
+        case Channels::hardwareOutputs: // (round 190sw: written by ExportJob's own path; anything else gets the stereo mix)
         case Channels::monoLeft: break;
     }
 }

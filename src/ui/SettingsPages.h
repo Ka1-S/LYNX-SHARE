@@ -55,6 +55,7 @@ struct GeneralOptions
     bool hoverValues = false;
     int editPatternsIn = 0;     // 0 = Piano Roll when it has notes, 1 = Channel Rack, 2 = Piano Roll
     int knobWheel = 0;          // issue #302 (round 190sr): core/KnobWheel.h — 0 always (FL), 1 only with Ctrl, 2 never
+    int macMenuBar = 0;         // issue #322 (round 190sw): core/MacMenuBar.h — 0 macOS's menu bar, 1 both (FL), 2 in the window
     int undoLevels = prefs::defaultUndoLevels;
     // FL's General › "Alternate undo mode" (round 167k; on: classic undo, Ctrl+Z steps back; off: Ctrl+Z undoes, then
     // redoes). On by default, as in FL 2026 (round 190mz, issue #214; core/UndoKeys.h)

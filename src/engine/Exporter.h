@@ -164,6 +164,8 @@ private:
     bool writeFile (const exportopts::Options& o, const juce::File& file, float* left, float* right, int frames, int channels, juce::String& error);
 
     bool runRealtime (const std::function<bool (double)>& progress, juce::String& error);
+    // Issue #289 (round 190sw): Channels › "Hardware outputs", one channel per device output (core/HardwareOutput.h)
+    bool runHardwareOutputs (const std::function<bool (double)>& progress, juce::String& error);
 
     std::shared_ptr<LiveExportHold> hold; // (round 190jb: declared before the engine, which holds its units: released after it)
     std::unique_ptr<AudioEngine> engine;

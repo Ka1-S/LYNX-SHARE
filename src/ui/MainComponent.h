@@ -33,6 +33,8 @@
 #include "ui/MixerComponent.h"
 #include "ui/DetailView.h"
 #include "ui/PlaylistComponent.h"
+#include "ui/RoutingCablesView.h" // round 190sw (issue #292)
+#include "ui/MacMenuBar.h"        // round 190sw (issue #322)
 #include "ui/SessionDialogs.h"
 #include "ui/SimpleWorkflow.h"
 #include "ui/SupportLynx.h"
@@ -507,6 +509,32 @@ private:
     void deleteCurrentPattern();
     void splitPatternByChannelNow();
     void hidePanelForTrackOnly(); // round 190iu: Track-only mode (core/TrackOnly.h)
+public:
+    void applyRoutingCables();    // round 190sw (issue #292): the cables' gutter in or out
+    // Issue #322 (round 190sw, core/MacMenuBar.h): the menus in macOS's system menu bar and / or the window's row, as
+    // Settings › General › "Menu bar (macOS)" says; applyMacMenu after a change. For the checks: the model the system bar
+    // shows, whether the window's row is hidden, the key press a shortcut text stands for.
+    void applyMacMenu();
+    MacMenuModel& macMenuForCheck() noexcept { return *macMenu; }
+    bool menuRowHiddenForCheck() const noexcept { return menuRowHidden; }
+    juce::Component& menuBarForCheck() noexcept { return menuBar; }
+    std::optional<juce::KeyPress> keyForShortcutText (const juce::String& text);
+    // (Linux / Windows checks and pictures: the window as a Mac shows it with the menus in its menu bar)
+    void forceMenuRowHiddenForCheck (bool hidden)
+    {
+        menuRowHidden = hidden;
+        menuBar.setVisible (! hidden);
+        resized();
+        repaint();
+    }
+    RoutingCablesView& routingCablesForCheck() noexcept { return routingCables; } // (round 190sw, issue #292)
+    PlaylistArea& playlistAreaForCheck() noexcept { return playlistArea; }
+private:
+    std::unique_ptr<MacMenuModel> macMenu;
+    juce::PopupMenu appleMenuItems; // About and Settings in the Mac application menu
+    bool menuRowHidden = false;
+    std::map<juce::String, keys::Chord> chordOfShortcutText; // (keyForShortcutText; cleared when the key map changes)
+    void showAboutWindow();
     void clonePatternNow();
     void movePatternNow (int delta);
 
@@ -1163,6 +1191,7 @@ private:
     PlaylistComponent playlist;
     PatternPicker picker { engine, playlist };
     PlaylistArea playlistArea { picker, playlist };
+    RoutingCablesView routingCables { engine, playlist }; // issue #292 (round 190sw)
     StartupStep stepPlaylist { "  window: playlist" };
     layoutstyle::Style layoutStyle = layoutstyle::Style::pattern;
     layoutstyle::SettingsReader startStyle; // the style saved in the UI settings (applied when the window is ready)
