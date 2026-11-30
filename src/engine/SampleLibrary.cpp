@@ -2,6 +2,7 @@
 #include "engine/SampleLibrary.h"
 #include "core/FlSettings.h"
 #include "core/CacheBudget.h"
+#include "core/CacheCheck.h"
 #include "platform/Paths.h"
 
 #include <algorithm>
@@ -230,6 +231,9 @@ SampleLibrary::SampleLibrary()
 {
     registerAudioFormats (formats); // LYNX's MP3 reader first (round 157b), then JUCE's
     formats.registerFormat (new WavPackAudioFormat(), false); // .wv files from FL packs
+    // round 190tg: a cache file that fails its check is logged in the settings folder too (core/CacheCheck.h)
+    static std::once_flag logNamed;
+    std::call_once (logNamed, [] { cachecheck::setLogFile (platform::settingsFile ("cache-check.log").getFullPathName().toStdString()); });
 }
 
 bool SampleLibrary::isSampleFile (const juce::File& file)
@@ -311,12 +315,14 @@ namespace
 // 23 vocal chops, 2.0 s of the 4.4 s open). The copy is kept in the cache folder, keyed by the source file (path, size,
 // date), the ratio, the method and the stretcher's own fingerprint — a short test signal stretched by this build — so
 // a changed algorithm never reuses an old copy. The floats are stored as computed: what plays is bit for bit the same.
-constexpr char stretchMagic[8] = { 'L', 'Y', 'N', 'X', 'S', 'T', 'R', '1' };
-constexpr int stretchHeader = 32;
+// Round 190tg: version 2 of the file (core/CacheCheck.h cachecheck::str): a 64-byte header with an XXH3-64 hash of the
+// header and the samples, checked on every read; a file that fails it (or an older version-1 file) is deleted and made
+// again, and logged.
+constexpr auto stretchHeader = (int) cachecheck::str::headerBytes;
 // round 190px (perf 7): the header's channel count for a stereo copy whose two channels are the same samples — one
 // channel is stored, both read it (Thief: the stretched copies of its four long stems, 67 MB of the 229 MB locked in
 // RAM). An older LYNX refuses the file (channels other than 1 / 2) and stretches again.
-constexpr std::int32_t stretchStereoSame = -2;
+constexpr std::int32_t stretchStereoSame = cachecheck::str::stereoSame;
 constexpr juce::int64 stretchCacheLimit = 1024LL * 1024 * 1024; // pruned (oldest first) to 3/4 of it when exceeded
 
 std::uint64_t fnv (const void* data, std::size_t bytes, std::uint64_t h = 1469598103934665603ULL) noexcept
@@ -555,85 +561,105 @@ std::vector<std::weak_ptr<const LockedCopy>>& lockedCopies()
     return list;
 }
 
-// The copy mapped and locked (nullptr: not possible, read it instead)
-std::shared_ptr<SampleData> mapStretched (const juce::File& file, double rate, juce::int64 frames, std::int32_t channels)
+// Round 190tg: a cache file that failed its check goes (the caller makes it again) and the log says so
+void dropDamaged (const juce::File& file, cachecheck::Verdict why)
 {
-    auto copy = std::make_shared<LockedCopy>();
-    copy->file = std::make_unique<juce::MemoryMappedFile> (file, juce::MemoryMappedFile::readOnly);
-    const auto* d = static_cast<const char*> (copy->file->getData());
-    const auto stored = channels == stretchStereoSame ? 1 : channels;
-    const auto bytes = (std::size_t) (frames * stored) * sizeof (float);
-    if (d == nullptr || copy->file->getSize() != (std::size_t) stretchHeader + bytes || std::memcmp (d, stretchMagic, 8) != 0)
-        return nullptr;
-    const auto* samples = d + stretchHeader;
-    if (! lockedpages::lock (samples, bytes))
-        return nullptr;
-    copy->at = samples;
-    copy->bytes = bytes;
+    file.deleteFile();
+    cachecheck::reportRebuilt (file.getFullPathName().toStdString(), why);
+    loadtrace::add ("cache_rebuilt", 0.0);
+}
+
+// The copy from a checked file's bytes: mapped and locked when it can be, else copied into RAM
+std::shared_ptr<SampleData> stretchedFrom (const char* file, const cachecheck::str::Info& info, std::shared_ptr<LockedCopy> copy)
+{
+    const auto frames = info.frames;
+    const auto channels = info.channels;
+    const auto* samples = file + stretchHeader;
+    const auto bytes = (std::size_t) info.payloadBytes();
     auto out = std::make_shared<SampleData>();
-    out->sampleRate = rate;
-    out->mappedFrames = (std::size_t) frames;
-    out->mappedLeft = reinterpret_cast<const float*> (samples);
-    out->mappedRight = channels == 2 ? reinterpret_cast<const float*> (samples) + frames
-                       : channels == stretchStereoSame ? out->mappedLeft : nullptr;
+    out->sampleRate = info.sampleRate;
+    if (copy != nullptr && lockedpages::lock (samples, bytes))
     {
-        const std::scoped_lock l (lockedCopiesLock());
-        auto& list = lockedCopies();
-        list.erase (std::remove_if (list.begin(), list.end(), [] (const std::weak_ptr<const LockedCopy>& w) { return w.expired(); }), list.end());
-        list.push_back (copy);
+        copy->at = samples;
+        copy->bytes = bytes;
+        out->mappedFrames = (std::size_t) frames;
+        out->mappedLeft = reinterpret_cast<const float*> (samples);
+        out->mappedRight = channels == 2 ? reinterpret_cast<const float*> (samples) + frames
+                           : channels == stretchStereoSame ? out->mappedLeft : nullptr;
+        {
+            const std::scoped_lock l (lockedCopiesLock());
+            auto& list = lockedCopies();
+            list.erase (std::remove_if (list.begin(), list.end(), [] (const std::weak_ptr<const LockedCopy>& w) { return w.expired(); }), list.end());
+            list.push_back (copy);
+        }
+        out->mapping = std::move (copy);
+        return out;
     }
-    out->mapping = std::move (copy);
+    // (not mapped: the two channels in RAM, as a stereo copy read this way was)
+    const auto* f = reinterpret_cast<const float*> (samples);
+    out->left.assign (f, f + frames);
+    if (channels == 2)
+        out->right.assign (f + frames, f + 2 * frames);
+    else if (channels == stretchStereoSame)
+        out->right = out->left;
     return out;
 }
 
 std::shared_ptr<SampleData> readStretched (const juce::File& file)
 {
-    // round 190gn: mapped and locked when it can be (the header read alone first)
-    if (file != juce::File() && file.existsAsFile())
-        if (juce::FileInputStream in (file); in.openedOk())
+    if (file == juce::File() || ! file.existsAsFile())
+        return nullptr;
+    const auto fileBytes = file.getSize();
+    cachecheck::str::Info info;
+    {
+        // the header alone first (round 190gn), its shape against the file's size (round 190tg: anything else goes)
+        juce::FileInputStream in (file);
+        if (! in.openedOk())
+            return nullptr;
+        char header[stretchHeader] {};
+        const auto got = in.read (header, stretchHeader);
+        if (const auto shape = cachecheck::str::readHeader (header, (std::size_t) juce::jmax (0, got), (std::uint64_t) fileBytes, info);
+            shape != cachecheck::Verdict::ok)
         {
-            char header[stretchHeader] {};
-            if (in.read (header, stretchHeader) == stretchHeader && std::memcmp (header, stretchMagic, 8) == 0)
-            {
-                double rate = 0.0;
-                juce::int64 frames = 0;
-                std::int32_t channels = 0;
-                std::memcpy (&rate, header + 8, 8);
-                std::memcpy (&frames, header + 16, 8);
-                std::memcpy (&channels, header + 24, 4);
-                if (frames > 0 && (channels == 1 || channels == 2 || channels == stretchStereoSame) && rate > 0.0
-                    && file.getSize() == stretchHeader + frames * (channels == stretchStereoSame ? 1 : channels) * (juce::int64) sizeof (float))
-                    if (auto mapped = mapStretched (file, rate, frames, channels))
-                    {
-                        file.setLastModificationTime (juce::Time::getCurrentTime()); // (recently used: pruned last)
-                        return mapped;
-                    }
-            }
+            dropDamaged (file, shape);
+            return nullptr;
         }
+    }
 
-    juce::MemoryBlock block;
-    if (file == juce::File() || ! file.existsAsFile() || ! file.loadFileAsData (block) || block.getSize() < (std::size_t) stretchHeader)
-        return nullptr;
-    const auto* d = static_cast<const char*> (block.getData());
-    if (std::memcmp (d, stretchMagic, 8) != 0)
-        return nullptr;
-    double rate = 0.0;
-    juce::int64 frames = 0;
-    std::int32_t channels = 0;
-    std::memcpy (&rate, d + 8, 8);
-    std::memcpy (&frames, d + 16, 8);
-    std::memcpy (&channels, d + 24, 4);
-    if (frames <= 0 || (channels != 1 && channels != 2 && channels != stretchStereoSame) || ! (rate > 0.0)
-        || (juce::int64) block.getSize() != stretchHeader + frames * (channels == stretchStereoSame ? 1 : channels) * (juce::int64) sizeof (float))
-        return nullptr;
-    auto out = std::make_shared<SampleData>();
-    out->sampleRate = rate;
-    const auto* samples = reinterpret_cast<const float*> (d + stretchHeader);
-    out->left.assign (samples, samples + frames);
-    if (channels == 2)
-        out->right.assign (samples + frames, samples + 2 * frames);
-    else if (channels == stretchStereoSame) // (not mapped: the two channels in RAM, as a stereo copy read this way was)
-        out->right = out->left;
+    std::shared_ptr<SampleData> out;
+    // round 190gn: mapped and locked when it can be; round 190tg: every byte checked against the header's hash first
+    auto copy = std::make_shared<LockedCopy>();
+    copy->file = std::make_unique<juce::MemoryMappedFile> (file, juce::MemoryMappedFile::readOnly);
+    const auto* d = static_cast<const char*> (copy->file->getData());
+    if (d != nullptr && (juce::int64) copy->file->getSize() == fileBytes)
+    {
+        auto verdict = cachecheck::Verdict::ok;
+        {
+            const loadtrace::Scope timing ("cache_check"); // (round 190tg: the check's own cost, in load.log and the --export report)
+            verdict = cachecheck::str::verify (d, (std::size_t) fileBytes, info);
+        }
+        if (verdict != cachecheck::Verdict::ok)
+        {
+            copy.reset(); // (unmapped before it is deleted: Windows keeps a mapped file)
+            dropDamaged (file, verdict);
+            return nullptr;
+        }
+        out = stretchedFrom (d, info, copy);
+    }
+    else
+    {
+        copy.reset();
+        juce::MemoryBlock block;
+        if (! file.loadFileAsData (block))
+            return nullptr;
+        const auto verdict = cachecheck::str::verify (block.getData(), block.getSize(), info);
+        if (verdict != cachecheck::Verdict::ok)
+        {
+            dropDamaged (file, verdict);
+            return nullptr;
+        }
+        out = stretchedFrom (static_cast<const char*> (block.getData()), info, nullptr);
+    }
     file.setLastModificationTime (juce::Time::getCurrentTime()); // (recently used: pruned last)
     return out;
 }
@@ -652,10 +678,9 @@ void pruneStretchCache()
         files[(int) i].deleteFile();
 }
 
-void writeStretched (const juce::File& file, const SampleData& data)
+// round 190tg: `header` (cachecheck::str::makeHeader) was made, with its hash, where the copy was made
+void writeStretched (const juce::File& file, const SampleData& data, const std::array<char, cachecheck::str::headerBytes>& header)
 {
-    if (file == juce::File() || data.isMapped() || data.left.empty() || (! data.right.empty() && data.right.size() != data.left.size()))
-        return;
     static std::once_flag pruned;
     std::call_once (pruned, pruneStretchCache);
     const auto temp = file.getSiblingFile (file.getFileName() + "." + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()) + ".tmp");
@@ -664,16 +689,9 @@ void writeStretched (const juce::File& file, const SampleData& data)
         juce::FileOutputStream out (temp);
         if (out.failedToOpen())
             return;
-        const auto frames = (juce::int64) data.left.size();
-        std::int32_t channels = data.right.empty() ? 1 : 2;
-        if (channels == 2 && std::memcmp (data.left.data(), data.right.data(), data.left.size() * sizeof (float)) == 0)
-            channels = stretchStereoSame;
-        char header[stretchHeader] {};
-        std::memcpy (header, stretchMagic, 8);
-        std::memcpy (header + 8, &data.sampleRate, 8);
-        std::memcpy (header + 16, &frames, 8);
-        std::memcpy (header + 24, &channels, 4);
-        ok = out.write (header, stretchHeader) && out.write (data.left.data(), data.left.size() * sizeof (float));
+        std::int32_t channels = 0;
+        std::memcpy (&channels, header.data() + 24, 4);
+        ok = out.write (header.data(), header.size()) && out.write (data.left.data(), data.left.size() * sizeof (float));
         if (ok && channels == 2)
             ok = out.write (data.right.data(), data.right.size() * sizeof (float));
         out.flush();
@@ -701,7 +719,20 @@ juce::ThreadPool& cacheWriter()
 
 void writeStretchedLater (const juce::File& file, std::shared_ptr<const SampleData> data)
 {
-    cacheWriter().addJob ([file, data = std::move (data)] { writeStretched (file, *data); });
+    if (file == juce::File() || data == nullptr || data->isMapped() || data->left.empty() || (! data->right.empty() && data->right.size() != data->left.size()))
+        return;
+    // round 190tg: the header and its hash now, on the thread that made the copy (a bit that flips while the copy waits for
+    // the writer makes a file that fails its check, not one that plays wrong in every later session)
+    cachecheck::str::Info info;
+    info.sampleRate = data->sampleRate;
+    info.frames = (std::int64_t) data->left.size();
+    info.channels = data->right.empty() ? 1 : 2;
+    if (info.channels == 2 && std::memcmp (data->left.data(), data->right.data(), data->left.size() * sizeof (float)) == 0)
+        info.channels = stretchStereoSame;
+    std::array<char, cachecheck::str::headerBytes> header {};
+    cachecheck::str::makeHeader (header.data(), info, data->left.data(),
+                                 data->right.empty() ? nullptr : data->right.data());
+    cacheWriter().addJob ([file, data = std::move (data), header] { writeStretched (file, *data, header); });
 }
 } // namespace
 
@@ -816,40 +847,36 @@ juce::File SampleLibrary::cacheFolder()
 
 namespace
 {
-// One cache file per channel: 32-byte header + contiguous float32.
-constexpr char cacheMagic[8] = { 'L', 'Y', 'N', 'X', 'P', 'C', 'M', '1' };
-constexpr int cacheHeader = 32;
+// One cache file per channel: 32-byte header + contiguous float32. Round 190tg: version 2 (core/CacheCheck.h
+// cachecheck::pcm), the header's last 8 bytes an XXH3-64 hash of its first 24 and the samples, checked whenever the file is
+// mapped; a file that fails it (or a version-1 file) is decoded again, and logged.
+constexpr int cacheHeader = (int) cachecheck::pcm::headerBytes;
 
 struct Mapped
 {
     std::unique_ptr<juce::MemoryMappedFile> left, right;
 };
 
-bool writeHeader (juce::OutputStream& out, double sampleRate, juce::int64 frames)
+// The channel's file mapped and checked; nullptr when it is missing (why = ok) or failed its check (why says how)
+std::unique_ptr<juce::MemoryMappedFile> mapChannel (const juce::File& file, double sampleRate, juce::int64 frames, cachecheck::Verdict& why)
 {
-    out.write (cacheMagic, 8);
-    out.writeDouble (sampleRate);
-    out.writeInt64 (frames);
-    out.writeInt64 (0);
-    return out.getPosition() == cacheHeader;
-}
-
-std::unique_ptr<juce::MemoryMappedFile> mapChannel (const juce::File& file, double sampleRate, juce::int64 frames)
-{
-    if (file.getSize() != cacheHeader + frames * (juce::int64) sizeof (float))
+    why = cachecheck::Verdict::ok;
+    if (! file.existsAsFile())
         return nullptr;
 
     auto mapped = std::make_unique<juce::MemoryMappedFile> (file, juce::MemoryMappedFile::readOnly);
     const auto* d = static_cast<const char*> (mapped->getData());
 
-    if (d == nullptr || (juce::int64) mapped->getSize() != file.getSize() || std::memcmp (d, cacheMagic, 8) != 0)
+    if (d == nullptr || (juce::int64) mapped->getSize() != file.getSize())
+    {
+        why = cachecheck::Verdict::truncated; // (an empty file can't be mapped)
         return nullptr;
-
-    double rate = 0.0;
-    juce::int64 count = 0;
-    std::memcpy (&rate, d + 8, 8);
-    std::memcpy (&count, d + 16, 8);
-    return rate == sampleRate && count == frames ? std::move (mapped) : nullptr;
+    }
+    {
+        const loadtrace::Scope timing ("cache_check"); // (round 190tg: the check's own cost)
+        why = cachecheck::pcm::verify (d, mapped->getSize(), sampleRate, frames);
+    }
+    return why == cachecheck::Verdict::ok ? std::move (mapped) : nullptr;
 }
 
 // Round 167e: the decoded copies (*.L.pcm / *.R.pcm) had no size limit (2.4 GB in the temp folder of the PC LYNX is
@@ -905,8 +932,14 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
             markUsed (rightFile);
     }
     auto mapped = std::make_shared<Mapped>();
-    mapped->left = mapChannel (leftFile, reader.sampleRate, frames);
-    mapped->right = channels > 1 && ! rightIsLeft ? mapChannel (rightFile, reader.sampleRate, frames) : nullptr;
+    auto whyLeft = cachecheck::Verdict::ok, whyRight = cachecheck::Verdict::ok;
+    mapped->left = mapChannel (leftFile, reader.sampleRate, frames, whyLeft);
+    mapped->right = channels > 1 && ! rightIsLeft ? mapChannel (rightFile, reader.sampleRate, frames, whyRight) : nullptr;
+    // round 190tg: a file that failed its check goes, and is decoded again below
+    if (whyLeft != cachecheck::Verdict::ok)
+        dropDamaged (leftFile, whyLeft);
+    if (whyRight != cachecheck::Verdict::ok)
+        dropDamaged (rightFile, whyRight);
 
     // a cache written before round 190px holds both channels: compared once (a read of what is mapped, cheaper than
     // decoding again), and the answer kept beside it (.R.same: the right file goes; .R.diff: both stay)
@@ -923,7 +956,8 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
             else
             {
                 sameFile.deleteFile();
-                mapped->right = mapChannel (rightFile, reader.sampleRate, frames);
+                auto why = cachecheck::Verdict::ok;
+                mapped->right = mapChannel (rightFile, reader.sampleRate, frames, why);
             }
         }
         else
@@ -948,8 +982,14 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
             if (channels > 1)
                 outR = std::make_unique<juce::FileOutputStream> (rightFile);
 
-            if (outL.failedToOpen() || (outR != nullptr && outR->failedToOpen()) || ! writeHeader (outL, reader.sampleRate, frames)
-                || (outR != nullptr && ! writeHeader (*outR, reader.sampleRate, frames)))
+            // round 190tg: the header's first 24 bytes now, its hash (of them and of the samples, as they are decoded) at the end
+            char header[cacheHeader];
+            cachecheck::pcm::makeHeaderStart (header, reader.sampleRate, frames);
+            cachecheck::Hasher hashL, hashR;
+            hashL.add (header, cachecheck::pcm::hashOffset);
+            hashR.add (header, cachecheck::pcm::hashOffset);
+            if (outL.failedToOpen() || (outR != nullptr && outR->failedToOpen()) || ! outL.write (header, cacheHeader)
+                || (outR != nullptr && ! outR->write (header, cacheHeader)))
                 return nullptr;
 
             constexpr int block = 1 << 16;
@@ -960,17 +1000,26 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
                 const auto n = (int) juce::jmin<juce::int64> (block, frames - done);
                 reader.read (&buffer, 0, n, done, true, channels > 1);
                 outL.write (buffer.getReadPointer (0), (size_t) n * sizeof (float));
+                hashL.add (buffer.getReadPointer (0), (size_t) n * sizeof (float));
 
                 if (outR != nullptr)
                 {
                     outR->write (buffer.getReadPointer (1), (size_t) n * sizeof (float));
+                    hashR.add (buffer.getReadPointer (1), (size_t) n * sizeof (float));
                     same = same && std::memcmp (buffer.getReadPointer (0), buffer.getReadPointer (1), (size_t) n * sizeof (float)) == 0;
                 }
             }
 
+            const auto sealed = [] (juce::FileOutputStream& out, std::uint64_t hash) {
+                return out.setPosition ((juce::int64) cachecheck::pcm::hashOffset) && out.write (&hash, sizeof (hash));
+            };
+            sealed (outL, hashL.value());
             outL.flush();
             if (outR != nullptr)
+            {
+                sealed (*outR, hashR.value());
                 outR->flush();
+            }
         }
         // (the right file is written as it decodes — whether the channels match is only known at the end — and dropped
         // then; the marker is made once the left file is complete)
@@ -983,8 +1032,8 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
                 diffFile.create();
         }
 
-        mapped->left = mapChannel (leftFile, reader.sampleRate, frames);
-        mapped->right = channels > 1 && ! rightIsLeft ? mapChannel (rightFile, reader.sampleRate, frames) : nullptr;
+        mapped->left = mapChannel (leftFile, reader.sampleRate, frames, whyLeft);
+        mapped->right = channels > 1 && ! rightIsLeft ? mapChannel (rightFile, reader.sampleRate, frames, whyRight) : nullptr;
 
         if (mapped->left == nullptr || (channels > 1 && ! rightIsLeft && mapped->right == nullptr))
             return nullptr;

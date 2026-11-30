@@ -17,6 +17,7 @@
 #include "engine/AraHost.h"
 #include "engine/FileSort.h"
 #include "platform/Paths.h"
+#include "core/CacheCheck.h" // round 190tg (src/CacheCheck190tgCheck.inc)
 #include "core/SongBytes.h" // round 190rn (src/Perf190rnCheck.inc)
 #include "core/SectionOps.h"    // round 190ol (P1: the Sections lane)
 #include "core/SignatureEdit.h" // round 190ol (P6)
@@ -2529,6 +2530,17 @@ public:
             const auto kinds = args.contains ("--kinds") ? args[args.indexOf ("--kinds") + 1].getIntValue() : 7;
             runUndoMemory190sp (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()), juce::jlimit (1, 1000, steps),
                                 juce::jlimit (1, undoKinds190sz, kinds), args.contains ("--trace"));
+            return;
+        }
+        if (args.contains ("--cachecheck190tgtest"))
+        {
+            // LYNX --cachecheck190tgtest report.txt (round 190tg, the disk caches' integrity check; also in --selftest):
+            // src/CacheCheck190tgCheck.inc
+            juce::String log;
+            const auto result = cachecheck190tgCheck (log);
+            juce::File (args[args.indexOf ("--cachecheck190tgtest") + 1].unquoted()).replaceWithText (log + "cachecheck190tg=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
             return;
         }
         if (args.contains ("--perf190sbtest"))
@@ -10737,10 +10749,12 @@ private:
                     {
                         juce::MemoryBlock b;
                         std::int64_t n = 0;
-                        if (f.getLastModificationTime() < since || ! f.loadFileAsData (b) || b.getSize() < 32)
+                        // (round 190tg: the header is 64 bytes, version 2 with its hash; frames and channels where they were)
+                        constexpr int head = (int) lynx::cachecheck::str::headerBytes;
+                        if (f.getLastModificationTime() < since || ! f.loadFileAsData (b) || b.getSize() < (std::size_t) head)
                             continue;
                         std::memcpy (&n, static_cast<const char*> (b.getData()) + 16, 8);
-                        if (n != (std::int64_t) stretched->frames() || (juce::int64) b.getSize() < 32 + n * (juce::int64) sizeof (float))
+                        if (n != (std::int64_t) stretched->frames() || (juce::int64) b.getSize() < head + n * (juce::int64) sizeof (float))
                             continue;
                         str = f, bytes = b, frames = n;
                         std::memcpy (&channels, static_cast<const char*> (b.getData()) + 24, 4);
@@ -10753,8 +10767,9 @@ private:
                 if (stretched == nullptr || ! stretched->isStereo() || str == juce::File())
                     rollup032Result = juce::String ("ERROR stretch cache: nothing written (")
                                       + (stretched == nullptr ? "no copy" : ! stretched->isStereo() ? "the copy is mono" : "no new .str in 30 s") + ")";
-                else if (channels != -2 || frames != (std::int64_t) stretched->frames() || (juce::int64) bytes.getSize() != 32 + frames * (juce::int64) sizeof (float)
-                         || std::memcmp (static_cast<const char*> (bytes.getData()) + 32, stretched->leftData(), (std::size_t) frames * sizeof (float)) != 0
+                else if (channels != -2 || frames != (std::int64_t) stretched->frames()
+                         || (juce::int64) bytes.getSize() != (juce::int64) lynx::cachecheck::str::headerBytes + frames * (juce::int64) sizeof (float)
+                         || std::memcmp (static_cast<const char*> (bytes.getData()) + lynx::cachecheck::str::headerBytes, stretched->leftData(), (std::size_t) frames * sizeof (float)) != 0
                          || std::memcmp (stretched->leftData(), stretched->rightData(), (std::size_t) frames * sizeof (float)) != 0)
                     rollup032Result = "ERROR stretch cache: header channels " + juce::String (channels) + ", frames " + juce::String ((juce::int64) frames);
                 else if (acceptedBy0131)
@@ -10937,6 +10952,9 @@ private:
         // round 190sb (stage Q2): FL's plugin database kept between starts (src/Perf190sbCheck.inc)
         juce::String perf190sbLog;
         const auto perf190sbResult = perf190sbCheck (perf190sbLog);
+        // round 190tg (QUEUE item 85): the disk caches' integrity check (src/CacheCheck190tgCheck.inc)
+        juce::String cachecheck190tgLog;
+        const auto cachecheck190tgResult = cachecheck190tgCheck (cachecheck190tgLog);
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = undo190spCheck (undo190spLog);
@@ -12410,7 +12428,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && yannik190sqResult == "OK" && batch334svResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && autolinks190ovResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && yannik190sqResult == "OK" && batch334svResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && autolinks190ovResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -12542,6 +12560,7 @@ private:
                << "issues190rt=" << issues190rtResult << "\n" << issues190rtLog
                << "perf190rn=" << perf190rnResult << "\n"
                << "perf190sb=" << perf190sbResult << (perf190sbResult == "OK" ? juce::String() : " | " + perf190sbLog.replace ("\n", "; ")) << "\n"
+               << "cachecheck190tg=" << cachecheck190tgResult << (cachecheck190tgResult == "OK" ? juce::String() : " | " + cachecheck190tgLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -22994,6 +23013,7 @@ private:
 #include "Community190riCheck.inc" // round 190ri: the 0.1.32 community batch
 #include "Perf190rnCheck.inc" // round 190rn: the undo history's memory cap
 #include "Perf190sbCheck.inc" // round 190sb: FL's plugin database kept between starts
+#include "CacheCheck190tgCheck.inc" // round 190tg: the disk caches' integrity check
 #include "StoppedBench190sp.inc" // round 190sp: the device callback while stopped, for instruction-count compares
 #include "Undo190spCheck.inc" // round 190sp: the undo history shares the song's big containers (core/CowVector.h)
 #include "MenuWindows190skCheck.inc" // round 190sk: the File menu's "..." items open their windows (DAWproject export did nothing)

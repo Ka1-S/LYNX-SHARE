@@ -26,6 +26,7 @@
 #include "engine/RemoteHistory.h"
 #include "core/NativeData.h"
 #include "core/Sha256.h"
+#include "core/CacheCheck.h" // round 190tg
 
 #include "core/Comping.h"
 #include "core/CountIn.h"
@@ -118,6 +119,31 @@ namespace
 // (round 190rm) the name an embedded sample is saved under: "<name>-<hash>" plus the extension its name gives when it is an
 // audio type (a DAWproject embeds FLAC, AIFF, MP3...: "x.flac" was saved as "x.flac-<hash>.wav", a FLAC file named .wav
 // that other apps, and a collected copy, could not open); else ".wav" (FL's embedded samples have no extension)
+// Round 190tg: an embedded sample saved by an earlier import is used again only when its bytes are the ones being
+// imported (its name keys only the first 64 KB and the size). One that differs (a changed byte on the disk, or another
+// sample with the same start and size) is left as it is, for the projects that already use it, and the import's own bytes
+// go to a sibling named by their full XXH3 hash (logged the first time). Returns the file, or {} when it can't be written.
+juce::File saveEmbeddedOnce (const juce::File& file, const std::vector<std::uint8_t>& wav)
+{
+    const auto same = [&wav] (const juce::File& f) {
+        juce::MemoryBlock existing;
+        return f.getSize() == (juce::int64) wav.size() && f.loadFileAsData (existing) && existing.getSize() == wav.size()
+               && std::memcmp (existing.getData(), wav.data(), wav.size()) == 0;
+    };
+    if (! file.existsAsFile())
+        return safewrite::replaceWithData (file, wav.data(), wav.size()) ? file : juce::File();
+    if (same (file))
+        return file;
+    const auto own = file.getSiblingFile (file.getFileNameWithoutExtension() + "-"
+                                          + juce::String::toHexString ((juce::int64) cachecheck::hash (wav.data(), wav.size())).paddedLeft ('0', 16)
+                                          + file.getFileExtension());
+    if (own.existsAsFile() && same (own))
+        return own;
+    cachecheck::reportRebuilt (file.getFullPathName().toStdString(),
+                               file.getSize() == (juce::int64) wav.size() ? cachecheck::Verdict::mismatch : cachecheck::Verdict::truncated);
+    return safewrite::replaceWithData (own, wav.data(), wav.size()) ? own : juce::File();
+}
+
 juce::String embeddedSampleFileName (const std::string& name, const juce::String& hash)
 {
     auto stem = juce::String::fromUTF8 (name.c_str());
@@ -251,10 +277,8 @@ natives::FlAccess makeFlAccess()
             const auto hash = juce::String::toHexString ((juce::int64) juce::DefaultHashFunctions::generateHash (
                 juce::String::createStringFromData (wav.data(), (int) std::min<std::size_t> (wav.size(), 65536)) + juce::String ((juce::int64) wav.size()),
                 0x7FFFFFFF));
-            const auto file = folder.getChildFile (embeddedSampleFileName (name, hash));
-            if (! file.existsAsFile() && ! safewrite::replaceWithData (file, wav.data(), wav.size()))
-                return {};
-            return file.getFullPathName().toStdString();
+            const auto file = saveEmbeddedOnce (folder.getChildFile (embeddedSampleFileName (name, hash)), wav);
+            return file == juce::File() ? std::string() : file.getFullPathName().toStdString();
         };
         return access;
     }();
@@ -5018,12 +5042,8 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
             const auto hash = juce::String::toHexString ((juce::int64) juce::DefaultHashFunctions::generateHash (
                 juce::String::createStringFromData (wav.data(), (int) std::min<std::size_t> (wav.size(), 65536)) + juce::String ((juce::int64) wav.size()),
                 0x7FFFFFFF));
-            const auto file = folder.getChildFile (embeddedSampleFileName (name, hash));
-
-            if (! file.existsAsFile() && ! safewrite::replaceWithData (file, wav.data(), wav.size()))
-                return {};
-
-            return file.getFullPathName().toStdString();
+            const auto file = saveEmbeddedOnce (folder.getChildFile (embeddedSampleFileName (name, hash)), wav);
+            return file == juce::File() ? std::string() : file.getFullPathName().toStdString();
         };
 
         out.report = {};

@@ -1,6 +1,7 @@
 #include "ui/LoopInfo.h"
 #include "engine/SafeWrite.h"
 
+#include "core/CacheCheck.h"
 #include "core/SampleFiles.h"
 #include "engine/AudioEngine.h"
 #include "engine/SampleLibrary.h"
@@ -32,10 +33,22 @@ std::shared_ptr<Shared> Shared::get (AudioEngine& engine)
 Shared::Shared (AudioEngine& engine) : reader (std::make_unique<Reader>())
 {
     // the results of earlier sessions (checked against each file's size and time before they are used)
-    if (const auto f = cacheFile(); f.existsAsFile() && f.getSize() < 32 * 1024 * 1024)
+    // (round 190tg: its last line is a hash of the rest, core/CacheCheck.h; a file that fails it is not used, it goes and is
+    // logged, and the loops are analysed again when asked)
+    juce::MemoryBlock raw;
+    std::string_view body;
+    if (const auto f = cacheFile(); f.existsAsFile() && f.getSize() < 32 * 1024 * 1024 && f.loadFileAsData (raw))
+        if (const auto verdict = cachecheck::unsealText ({ static_cast<const char*> (raw.getData()), raw.getSize() }, body);
+            verdict != cachecheck::Verdict::ok)
+        {
+            f.deleteFile();
+            cachecheck::reportRebuilt (f.getFullPathName().toStdString(), verdict);
+            body = {};
+        }
+    if (! body.empty())
     {
         juce::StringArray lines;
-        lines.addLines (f.loadFileAsString());
+        lines.addLines (juce::String::fromUTF8 (body.data(), (int) body.size()));
         for (const auto& line : lines)
         {
             loopanalysis::Stamp stamp;
@@ -67,15 +80,16 @@ Shared::~Shared()
     worker.reset(); // (joins: nothing is answered after this)
     removeAllChangeListeners();
     // keep what is known for the next session
-    juce::String text;
+    std::string text;
     for (const auto& [stamp, r] : loopanalysis::Cache::shared().all())
         if (const auto line = loopanalysis::toText (stamp, r); ! line.empty())
-            text << juce::String::fromUTF8 (line.c_str()) << "\n";
-    if (text.isNotEmpty())
+            text += line + "\n";
+    if (! text.empty())
     {
         const auto f = cacheFile();
         const auto temp = f.getSiblingFile (f.getFileName() + ".tmp");
-        if (safewrite::replaceWithText (temp, text))
+        const auto sealed = cachecheck::sealText (text); // (round 190tg)
+        if (safewrite::replaceWithData (temp, sealed.data(), sealed.size()))
             temp.moveFileTo (f);
     }
 }

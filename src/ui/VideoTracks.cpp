@@ -4,10 +4,12 @@
 #include <cmath>
 #include <map>
 #include <mutex>
+#include <set>
 #include <thread>
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include "core/CacheCheck.h"
 #include "core/SessionIds.h"
 #include "core/Song.h"
 #include "engine/AudioEngine.h"
@@ -446,12 +448,39 @@ juce::File soundTrackWav (const juce::File& video)
     const auto key = juce::String::toHexString (video.getFullPathName().hashCode64()) + "-"
                      + juce::String::toHexString (video.getLastModificationTime().toMilliseconds()) + "-" + juce::String::toHexString (video.getSize());
     const auto wav = folder.getChildFile (video.getFileNameWithoutExtension() + " (sound) " + juce::String::toHexString (key.hashCode64()) + ".wav");
+    // round 190tg: the WAV must stay a WAV, so its hash is in a file beside it (core/CacheCheck.h sidecarText), checked once a
+    // session; a WAV that fails it (or one from before 190tg, without the file) is extracted again, and logged
+    const auto check = wav.getSiblingFile (wav.getFileName() + ".check");
+    static std::set<juce::String> checked; // (under `lock`)
     if (wav.existsAsFile() && wav.getSize() > 44)
-        return wav;
+    {
+        if (checked.count (wav.getFullPathName()) > 0)
+            return wav;
+        juce::MemoryBlock data;
+        const auto verdict = wav.loadFileAsData (data) ? cachecheck::sidecarMatches (check.loadFileAsString().toStdString(), data.getData(), data.getSize())
+                                                       : cachecheck::Verdict::unreadable;
+        if (verdict == cachecheck::Verdict::ok)
+        {
+            checked.insert (wav.getFullPathName());
+            return wav;
+        }
+        wav.deleteFile();
+        check.deleteFile();
+        cachecheck::reportRebuilt (wav.getFullPathName().toStdString(), verdict);
+    }
     const auto temp = wav.getSiblingFile (wav.getFileNameWithoutExtension() + ".part.wav");
-    if (media::extractAudioToWav (video, temp) && temp.moveFileTo (wav))
-        return wav;
+    juce::MemoryBlock data;
+    if (media::extractAudioToWav (video, temp) && temp.loadFileAsData (data))
+    {
+        const auto side = cachecheck::sidecarText (data.getData(), data.getSize());
+        if (check.replaceWithData (side.data(), side.size()) && temp.moveFileTo (wav))
+        {
+            checked.insert (wav.getFullPathName());
+            return wav;
+        }
+    }
     temp.deleteFile();
+    check.deleteFile();
     return {};
 }
 
