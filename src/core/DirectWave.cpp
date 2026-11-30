@@ -197,6 +197,19 @@ void readZone (const Chunk& z, Zone& zone)
             case 0x205:
                 zone.embedded.assign (b, b + c.size);
                 break;
+            case kLynxZoneRecord:
+                if (c.size >= 12 && b[0] >= 1)
+                {
+                    auto key = [] (std::uint8_t v) { return v > 127 ? -1 : (int) v; };
+                    zone.lynx = true;
+                    zone.trigger = b[1] == 1 ? 1 : 0;
+                    zone.switchLow = key (b[2]);
+                    zone.switchHigh = zone.switchLow < 0 ? -1 : std::max (zone.switchLow, key (b[3]));
+                    zone.switchDefault = key (b[4]);
+                    const auto d = rf (b + 8);
+                    zone.releaseDecay = d > 0.0f && d < 1000.0f ? d : 0.0f;
+                }
+                break;
             default: break;
         }
     });
@@ -1052,6 +1065,7 @@ struct Voice
     int group = 0, zone = 0, prevNote = 0, note = 0;
     bool start = false, ended = false, legato = false, released = false;
     float glide = 0.0f, random = 0.0f, follow = 0.0f;
+    float level = 1.0f;                      // LYNX (round 190sx): a release sample's level (its release decay)
     float cutA = 0.0f, cutB = 0.0f, gainL = 0.0f, gainR = 0.0f;
     float lim = 1.0f, lim2 = 1.0f;
     float ringPhase = 0.0f, shCount = 0.0f, shHold[2] {};      // +0x58…+0x64
@@ -1124,6 +1138,50 @@ struct Engine::Impl
     int altLast[100];
     // (round 190aj) frames since the program effects' output last rose above kTailFloor with no voice playing
     std::int64_t tailQuiet = kTailFrames;
+    // LYNX's zone record (round 190sx): release samples and key switches. `lynx` false = no zone has one: the FL path
+    // only (every test of the FL engine runs there)
+    bool lynx = false, releaseZones = false;
+    bool switchKey[128] {};
+    int currentSwitch = -1, defaultSwitch = -1;
+    std::int64_t clock = 0;                   // frames rendered (how long a note was held)
+    std::int64_t heldSince[128] {};
+
+    void setupLynx()
+    {
+        lynx = releaseZones = false;
+        std::fill (std::begin (switchKey), std::end (switchKey), false);
+        defaultSwitch = -1;
+        int lowest = -1;
+        for (const auto& z : prog.zones)
+        {
+            if (! z.lynx)
+                continue;
+            lynx = true;
+            releaseZones = releaseZones || z.trigger == 1;
+            if (z.switchLow >= 0)
+                for (int k = std::max (0, z.switchLow); k <= std::min (127, z.switchHigh); ++k)
+                {
+                    switchKey[k] = true;
+                    lowest = lowest < 0 ? k : std::min (lowest, k);
+                }
+            if (z.switchDefault >= 0 && defaultSwitch < 0)
+                defaultSwitch = z.switchDefault;
+        }
+        if (defaultSwitch < 0)
+            defaultSwitch = lowest;
+        currentSwitch = defaultSwitch;
+    }
+
+    // a zone LYNX's record keeps from playing now: a release sample on a note on (or the other way round), a key switch
+    // that is not the current one
+    bool lynxSkips (const Zone& z, bool release) const
+    {
+        if ((z.lynx && z.trigger == 1) != release)
+            return true;
+        if (z.lynx && z.switchLow >= 0 && (currentSwitch < z.switchLow || currentSwitch > z.switchHigh))
+            return true;
+        return false;
+    }
 
     void releaseVoice (Voice& v, bool force)
     {
@@ -1173,19 +1231,26 @@ struct Engine::Impl
 
     // FUN_180024f90: zone choice (key, velocity with the group's tolerance, alternation groups), exclusive groups,
     // poly / mono / legato voices
-    void startNote (std::uint64_t id, int note, int vel, float fv, float fp, float cents)
+    void startNote (std::uint64_t id, int note, int vel, float fv, float fp, float cents, bool release = false)
     {
+        if (lynx && ! release && switchKey[note])
+            currentSwitch = note;
         bool held = false;
         for (int k = 0; k < 128; ++k)
             if (heldVel[k] > 0)
                 held = true;
-        progLfo[0].reset (prog.lfo[0].phase);
-        progLfo[1].reset (prog.lfo[1].phase);
+        if (! release) // (a release sample does not restart the program's LFOs)
+        {
+            progLfo[0].reset (prog.lfo[0].phase);
+            progLfo[1].reset (prog.lfo[1].phase);
+        }
         std::vector<int> cand[100];
         for (int zi = 0; zi < (int) prog.zones.size(); ++zi)
         {
             const auto& z = prog.zones[(std::size_t) zi];
             if (note < z.lowKey || note > z.highKey)
+                continue;
+            if (lynx && lynxSkips (z, release))
                 continue;
             const auto g = (std::size_t) std::clamp (z.altGroup, 0, 99);
             const auto tol = (float) ((double) prog.groups[g].velTolerance * 127.0);
@@ -1233,6 +1298,13 @@ struct Engine::Impl
                     for (auto& v : voices)
                         if (v.amp.state >= 1 && v.amp.state <= 3 && v.group == z.exclusiveGroup)
                             releaseVoice (v, true);
+                if (release)
+                {
+                    // a release sample: its own voice, never released (it ends with its sample)
+                    if (auto* v = freeVoice())
+                        initVoice (*v, zi, note, id, false, fv, fp, cents);
+                    continue;
+                }
                 if (prog.voiceMode == 1)
                     for (auto& v : voices)
                     {
@@ -1256,10 +1328,35 @@ struct Engine::Impl
                     initVoice (*v, zi, note, id, held, fv, fp, cents);
             }
         }
+        if (release)
+            return;
         heldVel[note] = vel;
         heldId[note] = id;
         heldFinal[note][0] = fv; heldFinal[note][1] = fp; heldFinal[note][2] = cents;
+        heldSince[note] = clock;
         lastNote = note;
+    }
+
+    // LYNX (round 190sx): a note off starts the release samples of its key and velocity (the note on's), at the note
+    // on's levels, their gain × (1 − decay · seconds held) — GigaStudio's release trigger decay as LinuxSampler plays it;
+    // none when that reaches 0
+    void startRelease (int note)
+    {
+        if (! releaseZones || heldVel[note] <= 0)
+            return;
+        const float heldSeconds = (float) (clock - heldSince[note]) * invSr;
+        float decay = 0.0f;
+        for (const auto& z : prog.zones)
+            if (z.lynx && z.trigger == 1 && z.releaseDecay > 0.0f && note >= z.lowKey && note <= z.highKey)
+                decay = std::max (decay, z.releaseDecay);
+        const float level = 1.0f - decay * heldSeconds;
+        if (! (level > 0.0f))
+            return;
+        const auto id = heldId[note] ^ 0x8000000000000000ull;
+        startNote (id, note, heldVel[note], heldFinal[note][0], heldFinal[note][1], heldFinal[note][2], true);
+        for (auto& v : voices)
+            if (v.id == id && v.start)
+                v.level = level;
     }
     // slot (MIDI channel 0) controllers
     float bend = 0.0f, wheel = 0.0f, volume = 100.0f / 127.0f, slotPan = 0.5f, expression = 1.0f;
@@ -1487,6 +1584,8 @@ struct Engine::Impl
         g = g * prog.gain;
         g = g * volume;
         g = g * expression;
+        if (lynx)
+            g = g * v.level;
         float gl = std::sqrt ((1.0f - slotPan) * (1.0f - D[3]));
         float gr = std::sqrt (slotPan * D[3]);
         if (opt.velocityAsInitVol)
@@ -1907,6 +2006,7 @@ void Engine::setProgram (const Program& program, std::vector<std::shared_ptr<con
     d->samples = std::move (samples);
     d->opt = o;
     reset();
+    d->setupLynx();
 }
 
 void Engine::setSampleRate (double sampleRate) { d->setRate ((float) sampleRate); }
@@ -1921,6 +2021,8 @@ void Engine::reset()
     std::fill (std::begin (d->heldVel), std::end (d->heldVel), 0);
     std::fill (std::begin (d->heldId), std::end (d->heldId), 0);
     d->tailQuiet = kTailFrames;
+    d->currentSwitch = d->defaultSwitch;
+    d->clock = 0;
 }
 
 bool Engine::active() const
@@ -1955,6 +2057,8 @@ void Engine::noteOff (std::uint64_t id)
             note = k;
     if (note < 0)
         return;
+    if (I.lynx)
+        I.startRelease (note);
     I.heldVel[note] = 0;
     I.heldId[note] = 0;
     for (auto& v : I.voices)
@@ -1983,6 +2087,7 @@ void Engine::setLevels (std::uint64_t id, double finalVol, double finalPan, doub
 void Engine::render (float* out, int n)
 {
     auto& I = *d;
+    I.clock += n;
     const int maxBlock = I.opt.fineBlocks ? 8 : kMaxBlock;
     int done = 0;
     while (done < n)
@@ -2063,6 +2168,20 @@ Program parseProgram (const std::uint8_t* body, std::size_t size)
     Program p;
     readProgram (Chunk { 1, body, size }, p);
     return p;
+}
+
+std::vector<std::uint8_t> lynxZoneRecord (const Zone& z)
+{
+    std::vector<std::uint8_t> b (12, 0);
+    auto key = [] (int v) { return (std::uint8_t) (v < 0 || v > 127 ? 255 : v); };
+    b[0] = 1;
+    b[1] = (std::uint8_t) (z.trigger == 1 ? 1 : 0);
+    b[2] = key (z.switchLow);
+    b[3] = key (z.switchLow < 0 ? -1 : z.switchHigh);
+    b[4] = key (z.switchDefault);
+    const float d = z.releaseDecay > 0.0f ? z.releaseDecay : 0.0f;
+    std::memcpy (b.data() + 8, &d, 4);
+    return b;
 }
 
 std::size_t zoneRecordSize (std::uint32_t id) noexcept

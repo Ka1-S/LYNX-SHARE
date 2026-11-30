@@ -289,6 +289,19 @@ void patchZone (Node& c, const Zone& was, const Zone& z)
             if (m.dst != w.dst) put (n->body, 2, m.dst);
             if (m.amount != w.amount) put (n->body, 4, m.amount);
         }
+    // LYNX's zone record (round 190sx): rewritten when one of its values changed, added when a zone gets one (before the
+    // end mark), kept as it was otherwise
+    if (z.lynx && (! was.lynx || z.trigger != was.trigger || z.switchLow != was.switchLow || z.switchHigh != was.switchHigh
+                   || z.switchDefault != was.switchDefault || z.releaseDecay != was.releaseDecay))
+    {
+        if (auto* n = kid (c, kLynxZoneRecord))
+            n->body = lynxZoneRecord (z);
+        else
+        {
+            auto end = std::find_if (c.kids.begin(), c.kids.end(), [] (const Node& n) { return n.id == 4; });
+            c.kids.insert (end, leaf (kLynxZoneRecord, lynxZoneRecord (z)));
+        }
+    }
     // a new sample: the audio the zone embedded belonged to the old one
     if (z.path != was.path || z.frames != was.frames || z.embedded.empty())
         c.kids.erase (std::remove_if (c.kids.begin(), c.kids.end(), [] (const Node& n) { return n.id == 0x205 || n.id == 0x206; }), c.kids.end());
@@ -359,6 +372,8 @@ Node zoneNode (const Zone& z)
     }
     if (! z.embedded.empty())
         c.kids.push_back (leaf (0x205, z.embedded));
+    if (z.lynx)
+        c.kids.push_back (leaf (kLynxZoneRecord, lynxZoneRecord (z)));
     c.kids.push_back (leaf (4, {}));
     return c;
 }
@@ -834,6 +849,20 @@ Program programFromSfz (const sfz::Parsed& parsed, const std::string& folder, co
             z.loopB = (int) toF (le, 0.0f) + 1;
             if (z.loopMode < 0)
                 z.loopMode = 2;
+        }
+        // round 190sx: release samples and key switches on LYNX's zone record (FL's DirectWave ignores it)
+        if (r.get ("trigger") == "release")
+        {
+            z.lynx = true;
+            z.trigger = 1;
+            z.loopMode = 0;
+        }
+        if (const auto sw = note ("sw_last", -1); sw >= 0 && sw <= 127)
+        {
+            z.lynx = true;
+            z.switchLow = z.switchHigh = sw;
+            const auto d = note ("sw_default", -1);
+            z.switchDefault = d >= 0 && d <= 127 ? d : -1;
         }
         p.zones.push_back (std::move (z)); // (loopMode −1: the file's own loop, filled with its format)
     }

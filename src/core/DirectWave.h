@@ -79,7 +79,21 @@ struct Zone
     std::string name;                         // 0x1F5 (the zone grid's name column)
     std::vector<std::uint8_t> embedded;       // raw planar audio (0x205), (frames + 512)·bits/8 per channel
     int origin = -1;                          // editing (DirectWaveState.h): the zone record it was read from, −1 new
+    // LYNX's own zone record (kLynxZoneRecord, round 190sx, issue #149): what other samplers' instruments need and FL's
+    // DirectWave has no control for. FL's reader skips the record (any id after the header it does not know), so the
+    // state stays an FL DirectWave state; FL plays such a zone as a plain one. Absent = every value below at rest, and
+    // a program with no such zone plays exactly as before (the engine's FL path).
+    bool lynx = false;                        // the record is there (written back as read)
+    int trigger = 0;                          // 0 note on (FL's), 1 note off: a release sample (gig / SFZ / Kontakt)
+    int switchLow = -1, switchHigh = -1;      // key switch: the zone plays while the last switch key was in this range
+    int switchDefault = -1;                   // the program's switch key before any is pressed (−1: the lowest one)
+    float releaseDecay = 0.0f;                // release samples: level × (1 − releaseDecay · seconds held), none at ≤ 0
 };
+
+// The id of LYNX's zone record ('L' 'Y'), its body: u8 version (1), u8 trigger, u8 switch low / high / default (255 =
+// none), 3 bytes reserved, f32 release decay — 12 bytes
+constexpr std::uint32_t kLynxZoneRecord = 0x4C59;
+std::vector<std::uint8_t> lynxZoneRecord (const Zone& zone);
 
 struct Program
 {
