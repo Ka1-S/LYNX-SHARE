@@ -170,7 +170,8 @@
                 ui.grabKeyboardFocus(); // (as the app's main window gives it at start)
                 for (int k = 0; k < 20; ++k)
                     settle();
-                auto* peer = window.getPeer();
+                // (the peer the Mixer is in: on Windows each panel has a native window of its own inside the main one)
+                auto* peer = strips.getPeer() != nullptr ? strips.getPeer() : window.getPeer();
                 if (peer != nullptr && strips.isShowing())
                 {
                     const auto at = peer->getComponent().getLocalPoint (&strips, strips.headerAreaForSnapshot (3).getCentre().toFloat());

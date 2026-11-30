@@ -218,7 +218,13 @@ static void processReplacing (Effect* e, float** in, float** out, int32_t n)
         s->tempo = (float) (t->tempo / 1000.0);
     if (s->timed < 64) /* round 190te (issue #356): the position, kPpqPosValid = 1 << 9, kVstTransportPlaying = 1 << 1 */
     {
+#ifdef _WIN32
+        /* (the process's environment as it is now: the C runtime's copy is the one of when the DLL was loaded) */
+        char text[1024] = { 0 };
+        const char* path = GetEnvironmentVariableA ("LYNX_TEST_VST2_TIMELOG", text, sizeof (text)) > 0 ? text : 0;
+#else
         const char* path = getenv ("LYNX_TEST_VST2_TIMELOG");
+#endif
         FILE* f = path != 0 ? fopen (path, "a") : 0;
         if (f != 0)
         {
