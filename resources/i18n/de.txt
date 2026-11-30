@@ -13437,3 +13437,4 @@ countries: de at ch li lu
 "Multiple selection" = "Mehrfachauswahl"
 "Select on Launch (Pref)" = "Beim Starten auswählen (Pref)"
 "Custom..." = "Eigene..."
+"HARD|SOFT" = "HART|WEICH"

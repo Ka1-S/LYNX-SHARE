@@ -13437,3 +13437,4 @@ countries: cn sg
 "Multiple selection" = "多重选择"
 "Select on Launch (Pref)" = "启动时选择（偏好）"
 "Custom..." = "自定义..."
+"HARD|SOFT" = "硬|软"

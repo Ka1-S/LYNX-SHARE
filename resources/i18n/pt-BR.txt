@@ -13607,3 +13607,4 @@ countries: br
 "Multiple selection" = "Seleção múltipla"
 "Select on Launch (Pref)" = "Selecionar ao disparar (Pref)"
 "Custom..." = "Personalizado..."
+"HARD|SOFT" = "DURO|SUAVE"

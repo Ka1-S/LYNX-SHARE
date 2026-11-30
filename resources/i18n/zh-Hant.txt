@@ -13437,3 +13437,4 @@ countries: tw hk mo
 "Multiple selection" = "多重選取"
 "Select on Launch (Pref)" = "啟動時選取（偏好）"
 "Custom..." = "自訂..."
+"HARD|SOFT" = "硬|軟"

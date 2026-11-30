@@ -13437,3 +13437,4 @@ countries: tr
 "Multiple selection" = "Çoklu seçim"
 "Select on Launch (Pref)" = "Başlatınca seç (Tercih)"
 "Custom..." = "Özel..."
+"HARD|SOFT" = "SERT|YUMUŞAK"

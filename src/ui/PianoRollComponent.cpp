@@ -5825,8 +5825,8 @@ juce::PopupMenu PianoRollComponent::selectMenu()
     menu.addItem (theme::mnemonic (tr ("All"), 'a') + keyText ("pianoRoll.selectAll"), [this] { selectAll(); });
     menu.addItem (theme::mnemonic (tr ("Invert selection"), 'I') + "\tShift+I", [this] { runAction ("pianoRoll.invertSelection"); });
     // round 190ta: FL's next three Select items (pianoroll-0227..0229), as the Playlist's
-    menu.addItem (tr ("Select time around selection") + keyText ("pianoRoll.selectTimeAround"), ! selection.empty(), false,
-                  [this] { runAction ("pianoRoll.selectTimeAround"); });
+    // (FL 2026 live, raw/fl-pr-select.png: enabled with nothing selected too; then the view's span, as the Playlist's)
+    menu.addItem (tr ("Select time around selection") + keyText ("pianoRoll.selectTimeAround"), [this] { runAction ("pianoRoll.selectTimeAround"); });
     const auto hasTime = timeFrom >= 0 && timeTo > timeFrom;
     menu.addItem (tr ("Select previous time") + keyText ("pianoRoll.timePrevious"), hasTime, false, [this] { runAction ("pianoRoll.timePrevious"); });
     menu.addItem (tr ("Select next time") + keyText ("pianoRoll.timeNext"), hasTime, false, [this] { runAction ("pianoRoll.timeNext"); });
@@ -7410,12 +7410,15 @@ bool PianoRollComponent::playheadFrame (double nowMs)
 // --- round 168g: FL's Piano roll File / Edit / View items ----------------------------------------------------------------
 
 // Round 190ta (the 0.1.33 REA gap-hunt): FL's Select › Select time around selection (Ctrl+Enter), as the Playlist's (FL
-// FUN_00eb1b90 → FUN_00e4ea50): the time selection spans the selected notes; the same span again clears it
+// FUN_00eb1b90 → FUN_00e4ea50): the time selection spans the selected notes, or the view when none is selected; the same
+// span again clears it
 void PianoRollComponent::selectTimeAroundSelection()
 {
     const auto& notes = currentPattern (engine.getSong()).notes;
-    const auto span = noteedit::spanOf (notes, selection);
+    auto span = noteedit::spanOf (notes, selection);
     if (span.first < 0)
+        span = { (std::int64_t) std::llround (std::max (0.0, scrollTicks)), (std::int64_t) std::llround (std::max (0.0, xToTick (gridArea().getRight()))) };
+    if (span.second <= span.first)
         return;
     if (span.first == timeFrom && span.second == timeTo)
         setTimeSelection (-1, -1);

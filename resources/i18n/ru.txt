@@ -13437,3 +13437,4 @@ countries: ru by kz
 "Multiple selection" = "Множественный выбор"
 "Select on Launch (Pref)" = "Выбирать при запуске (Настр.)"
 "Custom..." = "Свой..."
+"HARD|SOFT" = "ЖЁСТКО|МЯГКО"

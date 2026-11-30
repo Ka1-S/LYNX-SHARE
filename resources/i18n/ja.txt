@@ -13437,3 +13437,4 @@ countries: jp
 "Multiple selection" = "複数選択"
 "Select on Launch (Pref)" = "起動時に選択 (環境設定)"
 "Custom..." = "カスタム..."
+"HARD|SOFT" = "ハード|ソフト"

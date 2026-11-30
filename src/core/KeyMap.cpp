@@ -564,10 +564,12 @@ std::vector<Action> makeActions()
         { "browser.previewLive", TR_NOOP ("Preview the selected file (Clip-launch layout)"), Context::browser, { chord (enter, shift) } },
         { "browser.closeFolder", TR_NOOP ("Close the folder (or go to the parent folder)"), Context::browser, { chord (left) } },
         { "browser.openFolder", TR_NOOP ("Open the folder"), Context::browser, { chord (right) } },
-        { "browser.rename", TR_NOOP ("Rename the selected plugin (Plugin database)"), Context::browser, { chord (f2) } },
+        // round 190ta (FL 2026 live check 11-30, rea033_190ta raw/fl-browser-options-menu.png: the Browser's F2 is "Find
+        // previous"): renaming a plugin keeps its action, unbound (FL gives it no key); the coordinator's decision 11-30
+        { "browser.rename", TR_NOOP ("Rename the selected plugin (Plugin database)"), Context::browser, {} },
         // round 190lr (DF-97): FL's "Use (F3) to skip to the next matching item" of a search (Shift+F3: the previous one)
         { "browser.findNext", TR_NOOP ("Next search match"), Context::browser, { chord (f3) } },
-        { "browser.findPrevious", TR_NOOP ("Previous search match"), Context::browser, { chord (f3, shift) } },
+        { "browser.findPrevious", TR_NOOP ("Previous search match"), Context::browser, { chord (f2), chord (f3, shift) } }, // (F2: FL's, round 190ta)
         // round 190lr (DF-96 FL's navigation history; DL-102 Live's Ctrl+[ / Ctrl+])
         { "browser.historyBack", TR_NOOP ("Previous location"), Context::browser, { chord (backspace), chord ('[', ctrl) } },
         { "browser.historyForward", TR_NOOP ("Next location"), Context::browser, { chord (backspace, shift), chord (']', ctrl) } },

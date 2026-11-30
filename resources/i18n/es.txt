@@ -13437,3 +13437,4 @@ countries: es mx ar co cl pe ve
 "Multiple selection" = "Selección múltiple"
 "Select on Launch (Pref)" = "Seleccionar al lanzar (Pref)"
 "Custom..." = "Personalizado..."
+"HARD|SOFT" = "DURO|SUAVE"
