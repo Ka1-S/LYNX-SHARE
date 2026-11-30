@@ -16,6 +16,7 @@
         ui::motion::enabled() = false;
         const juce::ScopeGuard motionBack { [motionWas] { ui::motion::enabled() = motionWas; } };
         juce::String result = "OK";
+        const auto modalsAtStart = juce::ModalComponentManager::getInstance()->getNumModalComponents(); // (rollup 0.1.33 step 19)
         const auto check = [&] (const juce::String& what, bool ok, const juce::String& detail = {}) {
             log << (ok ? "ok   " : "FAIL ") << what << (detail.isNotEmpty() ? "  [" + detail + "]" : juce::String()) << "\n";
             if (! ok && result == "OK")
@@ -285,8 +286,23 @@
             offline.undo();
             pump (offline, 20);
             check ("its undo", targetLinksState (0).rows == 2);
+            auto* modal = juce::ModalComponentManager::getInstance();
+            const auto modalsBefore = modal->getNumModalComponents();
             pressTargetLinksButton (0, 0); // + : add mode
             check ("+ stays down (add mode)", targetLinksState (0).adding);
+            // (rollup 0.1.33 step 19) outside test mode FL's "Add target links mode" notice opens, modal: CI runs the self-test so,
+            // and the notice left open sat on top of the later checks' windows (the menu sweep's choosers): it is FL's, then OK
+            pump (offline, 20);
+            if (modal->getNumModalComponents() > modalsBefore)
+            {
+                auto* notice = dynamic_cast<juce::AlertWindow*> (modal->getModalComponent (0));
+                check ("outside test mode: FL's notice \"Add target links mode\"", notice != nullptr && notice->getName() == tr ("Add target links mode"),
+                       modal->getModalComponent (0) != nullptr ? modal->getModalComponent (0)->getName() : juce::String());
+                if (modal->getModalComponent (0) != nullptr)
+                    modal->getModalComponent (0)->exitModalState (1);
+                pump (offline, 20);
+            }
+
             pressTargetLinksButton (0, 4, 0);
             check ("Animate greyed while adding", ! targetLinksState (0).animating);
             pressTargetLinksButton (0, 0);
@@ -356,6 +372,17 @@
             offline.undo();
             pump (offline, 10);
             check ("one undo step", offline.getSong().mixer[1].effects[0].title.empty());
+        }
+        {
+            // (rollup 0.1.33 step 19) the check leaves no modal window for the self-test's later checks
+            auto* modal = juce::ModalComponentManager::getInstance();
+            for (int round = 0; round < 8 && modal->getNumModalComponents() > modalsAtStart; ++round)
+            {
+                if (auto* top = modal->getModalComponent (0))
+                    top->exitModalState (0);
+                pump (offline, 20);
+            }
+            check ("no modal window left behind", modal->getNumModalComponents() <= modalsAtStart, juce::String (modal->getNumModalComponents()));
         }
         return result;
     }
