@@ -222,6 +222,9 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - Linux: a sideways two-finger swipe over Slicex's waveform scrolls it instead of zooming out (#290).
 - Linux: a file dropped into LYNX from another application now tells that application the drop was accepted (copied), so file
   managers no longer report it as refused.
+- Linux: closing the editor of a plugin with a web-view interface (Xfer Shrub and other JUCE 8 web-view plugins) no longer
+  hangs LYNX at full CPU (#359). Programs a plugin starts now get a clean start: no blocked or ignored signals left over
+  from LYNX or the JACK driver, and none of LYNX's open files; a plugin's forked helper can no longer end LYNX with it.
 
 ## 0.1.32 alpha
 
