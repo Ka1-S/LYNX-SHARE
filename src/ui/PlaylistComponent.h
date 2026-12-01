@@ -289,6 +289,8 @@ public:
     bool pasteSystemFiles();
     // the track and tick placeFilesAtPlayhead uses (the checks)
     std::pair<int, std::int64_t> playheadPlaceForCheck() const;
+    // round 190tp: the mouse a key action (Insert's slice) reads, for the checks (nullopt: the real mouse)
+    static inline std::optional<juce::Point<int>> mouseForCheck;
 
     // files dragged from the LYNX browser
     bool isInterestedInDragSource (const SourceDetails& details) override;

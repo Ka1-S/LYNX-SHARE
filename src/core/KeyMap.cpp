@@ -542,6 +542,8 @@ std::vector<Action> makeActions()
         { "playlist.nudgeLeft", TR_NOOP ("Nudge the selected clips left (fine step, no snap)"), Context::playlist, { chord (left, alt), chord (left, alt | shift) } },
         { "playlist.nudgeRight", TR_NOOP ("Nudge the selected clips right (fine step, no snap)"), Context::playlist, { chord (right, alt), chord (right, alt | shift) } },
         { "playlist.sliceInsertSpace", TR_NOOP ("Slice & insert space"), Context::playlist, { chord (insert, ctrl | alt) } },
+        // FL 2026's Insert in the Playlist (its shortcut list: "Slice Clip at cursor position"; live check round 190tp)
+        { "playlist.sliceAtMouse", TR_NOOP ("Slice the clip under the mouse (at the nearest grid line)"), Context::playlist, { chord (insert) } },
         { "playlist.trimSpace", TR_NOOP ("Trim selection (keep only the time selection)"), Context::playlist, {} },
         // issue #285 (round 190rc, LYNX extra): FL slices with the Slice tool only (no command, no key); Live's Split is
         // Ctrl+E in the Clip-launch layout. No default key, so FL's list stays as it is
