@@ -584,6 +584,7 @@ private:
     void addLastTweakedItems (juce::PopupMenu& menu, const AutomationTarget& target);
     // File › Import › MIDI file... (REA round 143)
     void importMidiFile();
+    void importAudioFile(); // issue #366 (round 190tp, LYNX extra): File › Import › Audio file...
     void importMidiFileWithWindow (const juce::File& file);
     // round 190pe (P11, LYNX extra): File › Import › Tracks from another project (ui/TrackImportDialog.h, core/TrackImport.h)
     void importTracksFromProject();

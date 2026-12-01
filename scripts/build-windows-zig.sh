@@ -246,6 +246,8 @@ APP_SOURCES+=(src/platform/FileTypes.cpp src/platform/Paths.cpp src/platform/Pac
 APP_SOURCES+=(src/platform/CrashGuard.cpp)
 # issue #359 (round 190th): the child-process hygiene of the Linux build (an empty stub on Windows; CMakeLists.txt adds it to the executable only)
 APP_SOURCES+=(src/platform/ChildHygiene.cpp)
+# issue #366 (round 190tp): the files copied in Explorer (CF_HDROP), for Ctrl+V
+APP_SOURCES+=(src/platform/OsClipboardFiles.cpp)
 # workflow P2: core (note tools, mixer operations, history labels, browser search)
 APP_SOURCES+=(src/core/NoteTools.cpp src/core/MidiTools.cpp src/core/MidiGenerate.cpp src/core/PianoRollTools.cpp src/core/EventEdit.cpp src/core/AudioEdit.cpp src/core/AudioEditTools.cpp src/core/FlAutoSlicer.cpp src/core/MixerOps.cpp src/core/History.cpp src/core/SearchQuery.cpp src/core/SearchIndex.cpp src/core/SearchService.cpp src/core/BrowserView.cpp src/core/EffectPresets.cpp src/core/PluginPresets.cpp src/core/GeneratorPresets.cpp src/core/ParamHelp.cpp)
 # workflow P2: UI (note tool dialogs, tool windows, undo history, quick-add palette)

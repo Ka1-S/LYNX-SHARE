@@ -49,6 +49,8 @@
 #include "core/StretchGrip.h" // round 190st (#291)
 #include "core/LatencyTransport.h" // round 190te (#356)
 #include "core/RoutingCables.h" // round 190sw (issue #292)
+#include "core/OsPaste.h"       // round 190tp (issue #366)
+#include "core/TrackMoveDrag.h" // round 190tp (issue #365)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -238,6 +240,10 @@ bool readUiOption (const juce::String& key, bool on)
         filemarkers::hintsOn = on;
     else if (key == "stretchSpeeds") // round 190st (#314)
         clipwarp::showSpeeds = on;
+    else if (key == "trackDragMoves") // round 190tp (#365)
+        trackmovedrag::plainDragMoves = on;
+    else if (key == "pasteOsFiles") // round 190tp (#366)
+        ospaste::enabled = on;
     else if (key == "stretchGrip") // round 190st (#291)
         stretchgrip::patternOn = on;
     else if (key == "stretchGripOther")
@@ -338,6 +344,7 @@ juce::String uiOptionsText()
            + "\ntrackHeader=" + juce::String (trackheader::current().toString())
            + "\nsliceEscape=" + juce::String (sliceextras::escapeCancels ? 1 : 0) + "\nsliceHoverLine=" + juce::String (sliceextras::hoverLine ? 1 : 0)
            + "\nfileMarkerHints=" + juce::String (filemarkers::hintsOn ? 1 : 0) + "\nstretchSpeeds=" + juce::String (clipwarp::showSpeeds ? 1 : 0)
+           + "\ntrackDragMoves=" + juce::String (trackmovedrag::plainDragMoves ? 1 : 0) + "\npasteOsFiles=" + juce::String (ospaste::enabled ? 1 : 0) // (round 190tp)
            + "\nstretchGrip=" + juce::String (stretchgrip::patternOn ? 1 : 0) + "\nstretchGripOther=" + juce::String (stretchgrip::otherOn ? 1 : 0)
            + "\nlatencyTransport=" + juce::String (latencytransport::patternOn.load() ? 1 : 0) // (round 190te, issue #356)
            + "\nlatencyTransportOther=" + juce::String (latencytransport::otherOn.load() ? 1 : 0)
@@ -450,6 +457,10 @@ std::optional<bool> extraOn (std::string_view id)
         return filemarkers::hintsOn;
     if (id == "playlist.stretchSpeeds") // round 190st (#314)
         return clipwarp::showSpeeds;
+    if (id == "playlist.dragMovesTracks") // round 190tp (#365)
+        return trackmovedrag::plainDragMoves;
+    if (id == "editing.pasteOsFiles") // round 190tp (#366)
+        return ospaste::enabled;
     if (id == "playlist.stretchGrip") // round 190st (#291)
         return stretchgrip::patternOn;
     if (id == "playlist.stretchGripOther")
@@ -579,6 +590,10 @@ bool setExtra (std::string_view id, bool on)
         filemarkers::hintsOn = on;
     else if (id == "playlist.stretchSpeeds") // round 190st (#314)
         clipwarp::showSpeeds = on;
+    else if (id == "playlist.dragMovesTracks") // round 190tp (#365)
+        trackmovedrag::plainDragMoves = on;
+    else if (id == "editing.pasteOsFiles") // round 190tp (#366)
+        ospaste::enabled = on;
     else if (id == "playlist.stretchGrip") // round 190st (#291)
         stretchgrip::patternOn = on;
     else if (id == "playlist.stretchGripOther")

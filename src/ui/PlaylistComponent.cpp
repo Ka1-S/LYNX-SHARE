@@ -22,6 +22,9 @@
 #include "ui/CleanVoiceMenu.h"
 #include "ui/FlMods.h"
 #include "ui/Motion.h"
+#include "platform/OsClipboardFiles.h" // (issue #366, round 190tp)
+#include "core/OsPaste.h"
+#include "core/TrackMoveDrag.h" // (issue #365, round 190tp)
 #include "platform/Paths.h" // (round 190qe: testMode)
 #include "ui/ShotShowing.h"
 #include "core/FlSettings.h"
@@ -7113,8 +7116,11 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
             // their clips); Ctrl+Shift+click adds / removes the track (and a drag adds / removes the tracks crossed).
             // LYNX keeps its Shift+click: the tracks from the last clicked one (round 165m).
             const auto plan = trackhdr::planPress (flmods::ctrl (e.mods), e.mods.isShiftDown(), e.mods.isAltDown());
-            // round 190jf (B17, LYNX): Alt+drag moves the track with its folder; the press selects it alone, as FL's Alt+click
-            const auto altMove = e.mods.isAltDown() && ! flmods::ctrl (e.mods) && ! e.mods.isShiftDown() && ! simpleHeaders;
+            // round 190jf (B17, LYNX): Alt+drag moves the track with its folder; the press selects it alone, as FL's Alt+click.
+            // Issue #365 (round 190tp, LYNX extra "playlist.dragMovesTracks", on): a plain drag too (FL 2026 does nothing
+            // when a header's plain area is dragged, live check in docs/analise/REA_rodada190tp.md)
+            const auto altMove = trackmovedrag::startsMove (e.mods.isAltDown(), flmods::ctrl (e.mods), e.mods.isShiftDown(),
+                                                            trackmovedrag::plainDragMoves, simpleHeaders);
             if (plan.lynxShiftRange && currentTrack >= 0)
             {
                 selectedTracks.clear();
@@ -8214,7 +8220,7 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
             headerMoveDepth = drop.depth;
             repaint();
         }
-        ui::postHint ({ tr ("Moving the track with its group  [Alt] drag right / left: deeper / out of a group"),
+        ui::postHint ({ tr ("Moving the track with its group  drag right / left: deeper / out of a group"),
                         before < 0 ? juce::String() : (drop.depth > 0 ? tr ("In a group, level {0}", { juce::String (drop.depth) }) : tr ("Not in a group")),
                         false, false });
         return;
@@ -10216,7 +10222,9 @@ juce::PopupMenu PlaylistComponent::editMenu()
     juce::PopupMenu m;
     m.addItem (tr ("Cut") + key ("playlist.cut"), any, false, [this] { copySelection(); deleteSelection(); });
     m.addItem (tr ("Copy") + key ("playlist.copy"), any, false, [this] { copySelection(); });
-    m.addItem (tr ("Paste") + key ("playlist.paste"), canPasteClips(), false, [this] { pasteClips(); });
+    // (issue #366, round 190tp: also files copied in the file manager, core/OsPaste.h)
+    m.addItem (tr ("Paste") + key ("playlist.paste"), canPasteClips() || (ospaste::enabled && ! osclip::files().isEmpty()), false,
+               [this] { runAction ("playlist.paste"); });
     m.addItem (tr ("Duplicate") + "\tCtrl+B", any || time, false, [this] { duplicateSelection(); });
     // round 190ne (core/TrackClips.h): copies that keep sharing the clip's notes (only track clips differ from Duplicate)
     m.addItem (tr ("Duplicate as linked copies") + key ("playlist.duplicateLinked"), any || time, false, [this] { duplicateSelection (true); });
@@ -12094,8 +12102,10 @@ juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
     menu.addSeparator();
     // (FL 2026, round 190ri: the selected tracks move together, past a whole group; one undo step)
     const auto tracks = tracksForMenu (track);
-    menu.addItem (theme::mnemonic (tr ("Move up"), 'u'), tracks.front() > 0, false, [this, tracks] { moveTracksBy (tracks, -1); });
-    menu.addItem (theme::mnemonic (tr ("Move down"), 'd'), tracks.back() + 1 < count, false, [this, tracks] { moveTracksBy (tracks, 1); });
+    // (issue #365, round 190tp: the keys of the LYNX actions that do the same, Alt+Up / Alt+Down by default)
+    const auto moveKey = [] (const char* id) { return shortcutText != nullptr ? shortcutText (id) : juce::String(); };
+    menu.addItem (theme::mnemonic (tr ("Move up"), 'u') + moveKey ("playlist.moveTrackUp"), tracks.front() > 0, false, [this, tracks] { moveTracksBy (tracks, -1); });
+    menu.addItem (theme::mnemonic (tr ("Move down"), 'd') + moveKey ("playlist.moveTrackDown"), tracks.back() + 1 < count, false, [this, tracks] { moveTracksBy (tracks, 1); });
     // round 190so (issue #293, LYNX extra, REAPER's "Pin tracks to top of arrange view"): after FL's items; the selected tracks
     // with it, a group header with its group
     if (pinned::enabled && ! simpleHeaders && ! liveStyle)
@@ -15059,7 +15069,29 @@ bool PlaylistComponent::runAction (const std::string& id)
     if (is ("playlist.selectAll")) { selectAllWithTime(); return true; }
     if (is ("playlist.copy")) { copySelection(); return true; }
     if (is ("playlist.cut")) { copySelection(); deleteSelection(); return true; }
-    if (is ("playlist.paste")) { pasteClips(); return true; }
+    if (is ("playlist.paste"))
+    {
+        if (! pasteSystemFiles()) // issue #366 (round 190tp): files copied in the file manager after LYNX's own copy
+            pasteClips();
+        return true;
+    }
+    // issue #365 (round 190tp, LYNX's own: FL 2026 has no key for it, only Shift+wheel and the menu's Move up / down)
+    if (is ("playlist.moveTrackUp") || is ("playlist.moveTrackDown"))
+    {
+        auto tracks = sortedTrackSelection();
+        if (tracks.empty() && currentTrack >= 0)
+            tracks = { currentTrack };
+        const auto up = is ("playlist.moveTrackUp");
+        if (tracks.empty() || (up && tracks.front() <= 0) || (! up && tracks.back() + 1 >= numTracks()))
+            return true;
+        const auto first = tracks.front();
+        moveTracksBy (tracks, up ? -1 : 1);
+        if (! selectedTracks.empty())
+            currentTrack = selectedTracks.front();
+        else if (currentTrack == first)
+            currentTrack = first + (up ? -1 : 1);
+        return true;
+    }
     if (is ("playlist.duplicate")) { duplicateSelection (false); return true; }
     // round 190tb (capture 190tb A9x, core/ArrowKeys.h): FL's Up / Down alone scroll the Playlist a track and leave the
     // selected clips where they are (Shift+Up / Down moves them); the Clip-launch and Simple layouts and the LYNX extra
@@ -16045,6 +16077,7 @@ void PlaylistComponent::copySelection()
     // round 190ne: the track clips travel with the clipboard (a cut deletes a track clip with its last clip)
     clipboardPatterns = trackclips::carry (engine.getSong(), clipboard);
     publishCopiedClips (engine); // (issue #232: and to another LYNX SHARE window)
+    osclip::noteOwnCopy();       // (issue #366, round 190tp: files copied in the file manager before this stay behind it)
 }
 
 void PlaylistComponent::publishCopiedClips (AudioEngine& engine)
@@ -16760,6 +16793,8 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
                         ? tr ("Track: [LMB] mute / unmute  [Ctrl][LMB] or [RMB] solo  [Shift][LMB] lock its state  [Alt][LMB] mute the group  [Alt][RMB] solo the group")
                     : h.led   ? tr ("Track: [LMB] mute / unmute  [Ctrl][LMB] or [RMB] solo  [Shift][LMB] lock its state")
                     : h.arrow ? tr ("Track group: [LMB] collapse / expand the grouped tracks")
+                    : trackmovedrag::plainDragMoves && ! simpleHeaders // issue #365 (round 190tp): the drag that moves, named
+                        ? tr ("Track: [LMB] select  [LMB] drag: move up / down (right / left: into / out of a group)  [Ctrl][LMB] add / remove  [Ctrl] drag: tracks with their clips  [Shift][LMB] range  [RMB] menu  [2xLMB] open the clip source  [Shift][Wheel] move up / down")
                               : tr ("Track: [LMB] select  [Ctrl][LMB] add / remove  [Ctrl] drag: tracks with their clips  [Shift][LMB] range  [RMB] menu  [2xLMB] open the clip source  [Shift][Wheel] move up / down  [Alt] drag: move into / out of a group");
         hint.value = trackName (h.track);
         if (h.led && h.track < (int) song.playlistTracks.size() && song.playlistTracks[(std::size_t) h.track].soloLock) // round 190ld
@@ -17132,6 +17167,56 @@ bool addAudioClip (AudioEngine& engine, const juce::File& file, std::int64_t sta
 
 void PlaylistComponent::filesDropped (const juce::StringArray& files, int x, int y)
 {
+    FilesPlace place;
+    place.track = yToTrack (y);
+    place.start = juce::jmax<std::int64_t> (0, snap (xToTick (x), true));
+    place.onHeader = x < headerWidth;
+    place.inTracks = y >= tracksTop() && y < gridArea().getBottom();
+    place.point = juce::Point<int> (x, y);
+    placeFiles (files, place);
+}
+
+std::pair<int, std::int64_t> PlaylistComponent::playheadPlaceForCheck() const
+{
+    const auto& song = engine.getSong();
+    const auto start = song.mode == PlayMode::song ? juce::jmax<std::int64_t> (0, (std::int64_t) engine.getTransport().positionTicks.load())
+                                                   : std::int64_t (0);
+    if (currentTrack >= 0 && currentTrack < numTracks() && ! noteedit::isFoldedAway (song, currentTrack))
+        return { currentTrack, start };
+    // no track selected: the first track with nothing at the playhead (as the Browser's "Send to the Playlist")
+    int track = 0;
+    for (;; ++track)
+        if (std::none_of (song.playlist.begin(), song.playlist.end(), [&] (const Clip& c) { return c.track == track && c.start <= start && c.end() > start; }))
+            break;
+    return { track, start };
+}
+
+void PlaylistComponent::placeFilesAtPlayhead (const juce::StringArray& files)
+{
+    if (files.isEmpty())
+        return;
+    const auto [track, start] = playheadPlaceForCheck();
+    FilesPlace place;
+    place.track = track;
+    place.start = start;
+    placeFiles (files, place);
+}
+
+bool PlaylistComponent::pasteSystemFiles()
+{
+    const auto files = osclip::filesToPaste (canPasteClips(), [this] (const juce::String& f) { return isInterestedInFileDrag ({ f }); });
+    if (files.isEmpty())
+        return false;
+    placeFilesAtPlayhead (files);
+    juce::StringArray names;
+    for (const auto& f : files)
+        names.add (juce::File (f).getFileName());
+    ui::postHint ({ tr ("Pasted from the system clipboard: {0}", { names.joinIntoString (", ") }), {}, false, false }, 3000);
+    return true;
+}
+
+void PlaylistComponent::placeFiles (const juce::StringArray& files, const FilesPlace& place)
+{
     // round 190rw (Q1): several files dropped at once are one undo step, not one per file
     const AudioEngine::UndoGesture dropStarts (engine, AudioEngine::UndoGesture::begin);
     const struct DropEnds
@@ -17143,31 +17228,31 @@ void PlaylistComponent::filesDropped (const juce::StringArray& files, int x, int
     clearDropGhost();
     // round 190iu (issue #191.2, ui/WorkflowExtras.h): MIDI files become pattern clips where they are dropped (on a header:
     // at the song start); the other files go on as below
-    if (! simpleHeaders && workflowextras::anyMidiFile (files) && y >= tracksTop() && y < gridArea().getBottom()
+    if (! simpleHeaders && workflowextras::anyMidiFile (files) && place.inTracks
         && mididrop::playlistTakes (layoutstyle::current() == layoutstyle::Style::clipLaunch))
     {
-        const auto at = x < headerWidth ? std::int64_t (0) : juce::jmax<std::int64_t> (0, snap (xToTick (x), true));
-        workflowextras::dropMidiOnPlaylist (engine, files, juce::jmax (0, yToTrack (y)), at, layoutstyle::current() == layoutstyle::Style::clipLaunch);
+        const auto at = place.onHeader ? std::int64_t (0) : place.start;
+        workflowextras::dropMidiOnPlaylist (engine, files, juce::jmax (0, place.track), at, layoutstyle::current() == layoutstyle::Style::clipLaunch);
         juce::StringArray rest;
         for (const auto& f : files)
             if (! workflowextras::isMidiFile (f))
                 rest.add (f);
         if (rest.isEmpty())
             return;
-        filesDropped (rest, x, y);
+        placeFiles (rest, place);
         return;
     }
     // on a track header (round 189e): FL's Edit › Drop audio on track headers, on an unassigned track
-    if (x < headerWidth && y >= tracksTop() && y < gridArea().getBottom())
-        if (const auto track = yToTrack (y); track >= 0 && (track >= (int) engine.getSong().playlistTracks.size()
-                                                             || engine.getSong().playlistTracks[(std::size_t) track].mode == PlaylistTrackMode::unassigned))
+    if (place.onHeader && place.inTracks)
+        if (const auto track = place.track; track >= 0 && (track >= (int) engine.getSong().playlistTracks.size()
+                                                           || engine.getSong().playlistTracks[(std::size_t) track].mode == PlaylistTrackMode::unassigned))
         {
             dropOnTrackHeader (files, track);
             return;
         }
 
-    auto start = juce::jmax<std::int64_t> (0, snap (xToTick (x), true));
-    auto track = yToTrack (y);
+    auto start = place.start;
+    auto track = place.track;
 
     // the Simple workflow (round 184a): files dropped on the lane under the tracks (or on any track that isn't one of
     // its tracks), and MIDI files anywhere, become new tracks of their own
@@ -17178,21 +17263,22 @@ void PlaylistComponent::filesDropped (const juce::StringArray& files, int x, int
         });
         if (midi || ! simpletracks::kindOf (engine.getSong(), track).has_value())
         {
-            onSimpleFilesDropped (files, x >= headerWidth ? start : 0);
+            onSimpleFilesDropped (files, ! place.onHeader ? start : 0);
             return;
         }
         // round 190jj (BandLab): audio on a track of notes is refused, as its red ghost said ("Region not supported by
         // this track"); it was placed there as an audio clip the track's instrument never plays
-        if (x >= headerWidth && simpleDropRefusal (track, ClipKind::audio).isNotEmpty())
+        if (! place.onHeader && simpleDropRefusal (track, ClipKind::audio).isNotEmpty())
             return;
     }
 
     // issue #325 (round 190sg, FL 2026 checked live): one sample dropped on an audio clip replaces its channel's sample
-    // (every clip of that channel plays it; the channel, its insert and effects stay); on a pattern clip nothing happens
-    if (files.size() == 1)
+    // (every clip of that channel plays it; the channel, its insert and effects stay); on a pattern clip nothing happens.
+    // (A paste has no point: it always adds a clip.)
+    if (files.size() == 1 && place.point.has_value())
     {
         auto nothing = false;
-        if (const auto target = sampleDropTarget ({ x, y }, juce::File (files[0]), nothing); target >= 0)
+        if (const auto target = sampleDropTarget (*place.point, juce::File (files[0]), nothing); target >= 0)
         {
             replaceSampleOnDrop (target, juce::File (files[0]));
             return;

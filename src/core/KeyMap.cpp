@@ -170,6 +170,9 @@ std::vector<Action> makeActions()
         // issue #286 (round 190rc, LYNX extra; FL's File menu has no such item): the saved project's folder in the file
         // manager. No default key
         { "file.openProjectFolder", TR_NOOP ("Open the project's folder in the file manager"), Context::global, {} },
+        // issue #366 (round 190tp, LYNX's own): File › Import › Audio file... No default key: Insert is FL's "Slice clip at
+        // the mouse" in the Playlist (FL 2026's shortcut list)
+        { "file.importAudio", TR_NOOP ("Import audio file..."), Context::global, {} },
         // FL's File › Recent projects: Alt+1 … Alt+0 open the ten most recent (FL manual, File menu; round 190ih)
         { "file.recent1", TR_NOOP ("Open recent project 1"), Context::global, { chord ('1', alt) } },
         { "file.recent2", TR_NOOP ("Open recent project 2"), Context::global, { chord ('2', alt) } },
@@ -527,6 +530,11 @@ std::vector<Action> makeActions()
         { "playlist.shiftRight", TR_NOOP ("Shift the selected clips right (one snap step)"), Context::playlist, { chord (right, shift) } },
         { "playlist.shiftUp", TR_NOOP ("Shift the selected clips up (one track)"), Context::playlist, { chord (up, shift) } },
         { "playlist.shiftDown", TR_NOOP ("Shift the selected clips down (one track)"), Context::playlist, { chord (down, shift) } },
+        // issue #365 (round 190tp, LYNX's own): the selected tracks one place up / down, as the track menu's Move up / down. FL
+        // 2026 has no key for it (Shift+wheel over the headers only) and leaves Alt+Up / Down unused in its Playlist (live
+        // check, docs/analise/REA_rodada190tp.md); FL's Channel rack moves channels with the same keys
+        { "playlist.moveTrackUp", TR_NOOP ("Move the selected tracks up"), Context::playlist, { chord (up, alt) } },
+        { "playlist.moveTrackDown", TR_NOOP ("Move the selected tracks down"), Context::playlist, { chord (down, alt) } },
         { "playlist.arrowUp", TR_NOOP ("Up arrow: scroll up a track (FL)"), Context::playlist, { chord (up) } }, // (round 190tb)
         { "playlist.arrowDown", TR_NOOP ("Down arrow: scroll down a track (FL)"), Context::playlist, { chord (down) } },
         // round 190ag (issue #147): FL's editor KeyDown (FUN_00e52360) sends Left / Right with Alt held, with or without
@@ -592,6 +600,9 @@ std::vector<Action> makeActions()
         { "browser.historyForward", TR_NOOP ("Next location"), Context::browser, { chord (backspace, shift), chord (']', ctrl) } },
         // round 190ta (the 0.1.33 REA gap-hunt): FL's Browser collapse button, hint "Ctrl+Up Collapse structure" (SBCollapseBtn)
         { "browser.collapseAll", TR_NOOP ("Collapse structure (close every folder)"), Context::browser, { chord (up, ctrl) } },
+        // issue #366 (round 190tp, LYNX's own; FL 2026's Browser pastes nothing): files copied in the file manager are copied
+        // into the selected folder, as a drop there; with nothing such on the clipboard Ctrl+V does what it did before
+        { "browser.paste", TR_NOOP ("Paste files copied in the file manager into the selected folder"), Context::browser, { chord ('V', ctrl) } },
         // Round 190ce: the Browser's collections with the reference DAW's keys (1-7 put the selected item into a colour
         // collection or take it out, 0 takes it out of all; docs/analise/REA_rodada190ce.md §1). Plain keys: the typing
         // keyboard keeps them while it is on.
@@ -1775,6 +1786,7 @@ const std::vector<Row>& rows()
         { S::playlist, TR_NOOP ("Drag on the ruler"), {}, TR_NOOP ("Set the loop (right-click clears)") },
         { S::playlist, TR_NOOP ("Right-click a clip name"), {}, TR_NOOP ("Split, make unique...") },
         { S::playlist, TR_NOOP ("Track LED"), {}, TR_NOOP ("Mute the track") },
+        { S::playlist, TR_NOOP ("Drag a track header"), { "playlist.moveTrackUp", "playlist.moveTrackDown" }, TR_NOOP ("Move the track (also with the keys)") }, // (round 190tp)
         { S::playlist, "", { "playlist.selectAll", "playlist.copy", "playlist.cut", "playlist.paste", "playlist.duplicate" }, TR_NOOP ("Edit and duplicate") },
     };
     return list;

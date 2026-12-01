@@ -243,6 +243,9 @@ public:
     bool walkHistory (int delta);
     // round 190ta: FL's "Collapse structure" (the Browser's collapse button, hint "Ctrl+Up Collapse structure"): every folder closes
     void collapseStructure();
+    // issue #366 (round 190tp): Ctrl+V's files copied in the file manager, copied into the selected folder (folders join
+    // the Browser's list), as a drop there; false when the system clipboard holds no files
+    bool pasteSystemFiles();
     int historySizeForCheck() const noexcept { return (int) locations.size(); }
     int historyAtForCheck() const noexcept { return historyAt; }
     // Issue #182: a typed character selects the next row whose name starts with it (more letters typed quickly: a
