@@ -2825,7 +2825,9 @@ void toRelease0132 (juce::var& root, Losses& lost)
     }
 
     // round 190ti (QUEUE item 88): automation of Slicex's masters (FL's plugin parameters 2..7: level, randomness, LFO,
-    // pitch, Mod X / Y; channelParam 2..7 on a Slicex channel) does nothing in 0.1.32: its rack binds no Slicex parameter
+    // pitch, Mod X / Y; channelParam 2..7 on a Slicex channel) does nothing in 0.1.32: its rack binds no Slicex parameter;
+    // nor does automation of a Slicex channel's PITCH knob (channelPitchParam): 0.1.32's Slicex reads the channel pitch only
+    // when the channel is set up (coordinator, rollup step 25)
     {
         std::set<int> slicexChannels;
         forEachChannel (root, [&] (juce::DynamicObject& c, int i) {
@@ -2836,10 +2838,11 @@ void toRelease0132 (juce::var& root, Losses& lost)
         if (auto* automations = arrayOf (root["automations"]))
             for (const auto& a : *automations)
                 if (const auto t = a["target"]; t.isArray() && t.size() >= 4 && t[0].toString() == "channelParam"
-                                                && slicexChannels.count ((int) t[1]) != 0 && (int) t[3] >= 2 && (int) t[3] <= 7)
+                                                && slicexChannels.count ((int) t[1]) != 0
+                                                && (((int) t[3] >= 2 && (int) t[3] <= 7) || (int) t[3] == channelPitchParam))
                     addOnce (clips, a["name"].toString());
         if (! clips.isEmpty())
-            lost.push_back ({ TR_NOOP ("Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) does nothing in this release: {0}"),
+            lost.push_back ({ TR_NOOP ("Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}"),
                               listOf (clips), true });
     }
 

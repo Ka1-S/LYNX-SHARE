@@ -4,7 +4,7 @@
     // no length on a Sampler, a generator and a Layer (190tc), a DirectWave release-sample zone (190sx's record 0x4C59), a
     // Kick with a knob off its default and automation on a Snare knob (190sy), a Transistor Bass on LYNX's own data set
     // (190rh), notes of the Notes window on a Playlist track, a Mixer insert, a marker and a clip with project notes (190tj), an
-    // automation clip on Slicex's master pitch (190ti). Checks: the project really writes each key; the copy for 0.1.32 drops / keeps each as planned, says each
+    // automation clip on Slicex's master pitch and one on its channel's PITCH knob (190ti). Checks: the project really writes each key; the copy for 0.1.32 drops / keeps each as planned, says each
     // line once and nothing else, opens again; the copies for 0.1.31 / 0.1.30 / 0.1.28 say each line once too; the default
     // song gets no line. With `dir`, the files of the round trip through the released 0.1.32 build are left there:
     // original.lynx (0.1.33's file), copy-0.1.32.lynx (+ .txt: its lines), expected-0.1.32.lynx (what 0.1.32 should play:
@@ -136,6 +136,11 @@
         slicexPitch.target = { AutomationTargetKind::channelParam, slicexChannel, 0, 5 };
         slicexPitch.points = { { 0, 0.5f }, { 4 * ppq, 0.75f } };
         song.automations.push_back (slicexPitch);
+        Automation slicexChannelPitch; // (rollup step 25, coordinator: the channel's PITCH knob is named too)
+        slicexChannelPitch.name = "Slicex channel pitch 190ti";
+        slicexChannelPitch.target = { AutomationTargetKind::channelParam, slicexChannel, 0, channelPitchParam };
+        slicexChannelPitch.points = { { 0, 0.5f }, { 4 * ppq, 0.625f } };
+        song.automations.push_back (slicexChannelPitch);
 
         Automation tone;
         tone.name = "Snare tone 190tf";
@@ -237,8 +242,9 @@
             l == copy.lost.end() || juce::String (l->detail) != "4" || l->sound)
             return "ERROR the copy's Notes line (4 notes, a view line)";
         if (const auto l = std::find_if (copy.lost.begin(), copy.lost.end(), [] (const olderlynx::Loss& x) { return juce::String (x.text).startsWith ("Automation of Slicex's"); });
-            l == copy.lost.end() || ! juce::String (l->detail).contains ("Slicex pitch 190ti") || ! l->sound)
-            return "ERROR the copy's Slicex line (the clip's name, a sound line)";
+            l == copy.lost.end() || ! juce::String (l->detail).contains ("Slicex pitch 190ti") || ! juce::String (l->detail).contains ("Slicex channel pitch 190ti")
+                || ! l->sound)
+            return "ERROR the copy's Slicex line (both clips' names, a sound line)";
         juce::String why;
         const auto back = ProjectFile::fromJson (copy.json, why);
         if (! back)

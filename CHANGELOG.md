@@ -63,7 +63,7 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   Mod X / Y) › Create automation clip, Init song with this position or Link to controller...; the channel window's PITCH
   knob has Create automation clip too, and the wrapper menu ▾ has Link all parameters... and Browse parameters. Slicex
   now follows an automation of its channel's pitch while it plays. A copy saved for LYNX 0.1.32 says which clips on
-  Slicex's masters do nothing there.
+  Slicex's masters and PITCH knob do nothing there.
 - **Playlist › Time markers › Add key marker** (FL Studio's place in the menu): the Piano roll's Root note | Scale choices put a
   key marker at the time selection or the song position; the ruler shows FL's ♪ before its name, and Playlist key markers
   now keep their keys when the project is saved.

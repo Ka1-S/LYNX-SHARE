@@ -13569,4 +13569,4 @@ countries: tw hk mo
 "Write lyrics here.\n[Chorus] on its own line is a heading." = "在此輸入歌詞。\n單獨一行的 [副歌] 是標題。"
 "The same text as Notes › Project and Project info › Comments." = "與筆記 › 專案和專案資訊 › 備註是同一段文字。"
 "Lyrics of this project" = "此專案的歌詞"
-"Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) does nothing in this release: {0}" = "Slicex 主控旋鈕（level、randomness、LFO、pitch、Mod X / Y）的自動化在此版本中不起作用：{0}"
+"Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "Slicex 主控旋鈕（level、randomness、LFO、pitch、Mod X / Y）和 Slicex 通道 PITCH 旋鈕的自動化在此版本中不起作用：{0}"

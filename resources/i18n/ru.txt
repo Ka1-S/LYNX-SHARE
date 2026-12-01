@@ -13569,4 +13569,4 @@ countries: ru by kz
 "Write lyrics here.\n[Chorus] on its own line is a heading." = "Пишите здесь текст песни.\n[Припев] в отдельной строке — это заголовок."
 "The same text as Notes › Project and Project info › Comments." = "Тот же текст, что в «Заметки › Проект» и «Информация о проекте › Комментарии»."
 "Lyrics of this project" = "Текст песни этого проекта"
-"Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) does nothing in this release: {0}" = "Автоматизация мастер-регуляторов Slicex (level, randomness, LFO, pitch, Mod X / Y) в этой версии ничего не делает: {0}"
+"Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "Автоматизация мастер-регуляторов Slicex (level, randomness, LFO, pitch, Mod X / Y) и регулятора PITCH канала Slicex в этой версии ничего не делает: {0}"

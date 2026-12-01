@@ -13569,4 +13569,4 @@ countries: de at ch li lu
 "Write lyrics here.\n[Chorus] on its own line is a heading." = "Schreibe hier den Text.\n[Refrain] allein in einer Zeile ist eine Überschrift."
 "The same text as Notes › Project and Project info › Comments." = "Derselbe Text wie Notizen › Projekt und Projektinfo › Kommentare."
 "Lyrics of this project" = "Text dieses Projekts"
-"Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) does nothing in this release: {0}" = "Die Automation der Master-Regler von Slicex (Level, Randomness, LFO, Pitch, Mod X / Y) bewirkt in dieser Version nichts: {0}"
+"Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "Die Automation der Master-Regler von Slicex (Level, Randomness, LFO, Pitch, Mod X / Y) und des PITCH-Reglers eines Slicex-Kanals bewirkt in dieser Version nichts: {0}"
