@@ -175,14 +175,15 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   its group; right / left puts it into or out of a group), as Alt+drag did. FL Studio does nothing on that drag, and Ctrl+drag
   and the bottom edge keep FL's range selection and resize; the switch in Settings › LYNX extras gives FL's way back. New keys
   **Alt+Up / Alt+Down** move the selected tracks (FL has no key for it: Shift+wheel and the track menu's Move up / down, which
-  now show the keys). The header's hint bar names both.
+  now show the keys; with no track selected they scroll, as FL's do). The header's hint bar names the drag.
 - **Ctrl+V pastes files copied in the file manager** (#366; a LYNX extra, on): audio or MIDI files copied in Explorer,
   Finder or a Linux file manager are pasted as a drop of them would place them: in the Playlist at the playhead on the selected
   track, in the Channel rack as new channels, in the Browser into the selected folder. Only when they were copied after LYNX's
   own last copy (or LYNX's clipboard is empty); otherwise Ctrl+V pastes LYNX's clips, steps or notes as before. FL Studio
   ignores such files. Read from Windows' file list (CF_HDROP), macOS' pasteboard file URLs and X11's text/uri-list.
 - **File › Import › Audio file...** (#366, after FL's MIDI file...): one or more audio files placed at the playhead on the
-  selected track, as a drop. "Import audio file..." is in Manage shortcuts with no key (Insert is FL's slice at the mouse).
+  selected track, as a drop. "Import audio file..." is in Manage shortcuts with no key.
+- **Insert slices the clip under the mouse in the Playlist**, at the nearest grid line, as in FL Studio (#366).
 
 **Changed**
 - Muted Playlist clips are drawn without a frame, as in FL Studio.
