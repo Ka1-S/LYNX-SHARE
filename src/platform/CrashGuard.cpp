@@ -1800,7 +1800,10 @@ void resetHandlersInForkedChild()
     for (const auto sig : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS, SIGTERM, SIGHUP, SIGPIPE })
     {
         struct sigaction current {};
-        if (sigaction (sig, nullptr, &current) != 0 || current.sa_handler == SIG_DFL || current.sa_handler == SIG_IGN)
+        // (rollup 0.1.33 step 30) SIGPIPE also when it is ignored: a library may set SIG_IGN after LYNX's start (CI's step
+        // "Plugin child processes" found SIGPIPE ignored in the test plugin's child, while the self-test's probe children,
+        // started earlier by the same build, had it caught), and an ignored signal stays ignored through the child's exec
+        if (sigaction (sig, nullptr, &current) != 0 || current.sa_handler == SIG_DFL || (current.sa_handler == SIG_IGN && sig != SIGPIPE))
             continue;
         struct sigaction fallback {};
         fallback.sa_handler = SIG_DFL;
@@ -1899,7 +1902,9 @@ void quietBrokenPipes() noexcept
 {
 #if ! defined(_WIN32)
     struct sigaction current {};
-    if (::sigaction (SIGPIPE, nullptr, &current) == 0 && current.sa_handler == SIG_DFL)
+    // (rollup 0.1.33 step 30) an inherited SIG_IGN is replaced too: LYNX itself behaves the same (EPIPE either way), and every
+    // program LYNX or a plugin starts, by fork, vfork or posix_spawn, gets SIGPIPE's default action through exec
+    if (::sigaction (SIGPIPE, nullptr, &current) == 0 && (current.sa_handler == SIG_DFL || current.sa_handler == SIG_IGN))
     {
         struct sigaction action {};
         action.sa_handler = brokenPipe;

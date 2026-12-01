@@ -250,7 +250,9 @@ void hardenSignals() noexcept;
 // Issue #359 (round 190th; Linux / macOS, nothing on Windows): SIGPIPE answered by a handler that does nothing, instead
 // of SIG_IGN. A write to a reader that went away fails with EPIPE either way, but an ignored signal stays ignored across
 // exec in every child process (a plugin's helper, xdg-open, ...), where a caught one goes back to its default action.
-// Only when SIGPIPE has its default action (left as it is when LYNX was started with it ignored or caught).
+// When SIGPIPE has its default action or is ignored (rollup 0.1.33 step 30: an inherited SIG_IGN would reach every
+// child); a handler LYNX was started with is left as it is. A forked child also gets SIGPIPE's default
+// action back when something set SIG_IGN later (resetHandlersInForkedChild).
 void quietBrokenPipes() noexcept;
 void heartbeat() noexcept;
 void stopHangWatch() noexcept;
