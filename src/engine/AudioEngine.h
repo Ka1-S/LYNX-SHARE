@@ -971,6 +971,10 @@ public:
     // FL's Channel rack "Restretch all" (round 190mp, DE-38; FLEngine FUN_00fe7510): every channel that plays a copy stretched
     // ahead of time (pitch kept, a length in beats) is stretched again from its file now. Returns how many channels.
     int restretchAll();
+    // Round 190tg: a sample whose decoded copy on disk failed the check after the open is swapped in anew (it is decoded
+    // again already) in every channel that plays it: returns how many; `araKept` is set when one of them is an ARA channel,
+    // whose plugin keeps the audio it read itself. Message thread.
+    int reloadSampleEverywhere (const juce::String& path, bool& araKept);
     // FL's tempo menu "Half speed" (round 190mp, DF-16; capture 190mp A4): playback at half the tempo, the tempo shown and
     // saved unchanged; a temporary state (not saved, exports play at the normal speed)
     void setHalfSpeed (bool on) noexcept { transport.playSpeed.store (on ? 0.5 : 1.0, std::memory_order_relaxed); }

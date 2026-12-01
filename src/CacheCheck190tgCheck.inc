@@ -211,7 +211,7 @@
         }
 
         // --- the decoded copies' check after the open (the app's way: load() checks the header and size; the samples are
-        // checked on the checker thread, a damaged copy is marked and the next load decodes the file again) -------------
+        // checked on the checker thread; a damaged copy is decoded again and swapped in where it plays) -------------
         {
             SampleLibrary::setInlineCacheChecks (false);
             const auto wav = writeWav ("later 190tg.wav", 2, 44100 * 32);
@@ -239,28 +239,63 @@
             library.forget (path);
             check ("after the open: a clean copy is mapped again, checked in the background, nothing logged",
                    ! fresh.empty() && read == fresh && idle && cachecheck::rebuiltCount() == before);
-            const auto flipped = left != juce::File() && flipByte (left, left.getSize() / 2, 0x40);
-            before = cachecheck::rebuiltCount();
-            bool loadedAtOnce = false;
+            // the swap where it plays (the coordinator, 30 Nov): a sampler channel of an engine plays the sample; its decoded
+            // copy is damaged; the check after the open finds it, decodes it again, and the message thread swaps the new copy
+            // into the channel (AudioEngine::reloadSampleEverywhere), logged "was damaged (...); rebuilt and reloaded"
             {
-                const auto again = library.load (path); // (the open does not read the samples: the flip is not seen yet)
-                loadedAtOnce = again != nullptr;
+                AudioEngine engine (false);
+                auto song = Song::makeDefault();
+                song.channels.edit()[0].instrument = InstrumentKind::sampler;
+                song.channels.edit()[0].samplePath = path.toStdString();
+                engine.setSong (song);
+                SampleLibrary::waitForCacheChecks (60000);
+                engine.setSong (Song::makeDefault()); // (nothing holds the copy: the file can be changed, also on Windows)
+                library.forget (path);
+                const auto flipped = left != juce::File() && flipByte (left, left.getSize() / 2, 0x40);
+                before = cachecheck::rebuiltCount();
+                engine.setSong (song); // (the open: header and size checked, the samples later)
+                auto playing = library.findLoaded (path);
+                const auto damagedNow = playing != nullptr && samplesOf (*playing) != fresh;
                 const auto done = SampleLibrary::waitForCacheChecks (60000);
-                check ("after the open: a flipped bit is found by the background check, logged once, the file marked",
-                       flipped && loadedAtOnce && done && cachecheck::rebuiltCount() == before + 1
-                           && juce::String (cachecheck::lastReport()).contains (left.getFileName()));
+                const auto pump = [] (int ms, const std::function<bool()>& until) {
+                    const auto start = juce::Time::getMillisecondCounter();
+                    while (juce::Time::getMillisecondCounter() - start < (juce::uint32) ms && ! until())
+                    {
+#if JUCE_LINUX || JUCE_WINDOWS
+                        for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+#elif JUCE_MAC
+                        for (int i = 0; i < 256 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
+#endif
+                        juce::Thread::sleep (5);
+                    }
+                };
+                pump (60000, [before] { return cachecheck::rebuiltCount() > before; });
+                const auto line = juce::String (cachecheck::lastReport());
+                const auto now = library.findLoaded (path);
+                check ("after the open: the damaged copy that plays (" + juce::String (damagedNow ? "damaged" : "NOT damaged") + ") is found by the background check: \""
+                           + line.fromFirstOccurrenceOf ("was damaged", true, false) + "\"",
+                       flipped && damagedNow && done && cachecheck::rebuiltCount() == before + 1 && line.contains (left.getFileName())
+                           && line.contains ("was damaged (its content hash does not match") && line.contains ("rebuilt and reloaded (1 channel)"));
+                // the damaged copy is let go by the engine (its rack holds the new one): nothing but this check holds it
+                std::weak_ptr<const SampleData> old = playing;
+                const auto oldPtr = playing.get();
+                playing.reset();
+                pump (5000, [&old, &engine] { engine.dispatchPendingMessages(); return old.expired(); });
+                check ("after the open: the channel now plays the copy decoded again, bit for bit the fresh one; the engine let the damaged one go",
+                       now != nullptr && now.get() != oldPtr && samplesOf (*now) == fresh && old.expired());
             }
             library.forget (path);
+            // the next load (nothing holds the old copy now; on Windows the damaged file goes only now) and its files
             read.clear();
             {
-                const auto again = library.load (path); // (the next load decodes again)
+                const auto again = library.load (path);
                 if (again != nullptr)
                     read = samplesOf (*again);
             }
             SampleLibrary::waitForCacheChecks (60000);
             library.forget (path);
             juce::MemoryBlock b;
-            check ("after the open: the next load decodes the file again, bit for bit the fresh one, a valid file, nothing more logged",
+            check ("after the open: a later load is bit for bit the fresh one, from a valid file, nothing more logged, no marker left",
                    read == fresh && cachecheck::rebuiltCount() == before + 1 && left.loadFileAsData (b)
                        && cachecheck::pcm::verify (b.getData(), b.getSize(), 44100.0, (std::int64_t) (fresh.size() / 2)) == cachecheck::Verdict::ok
                        && ! left.getSiblingFile (left.getFileName() + ".bad").exists());

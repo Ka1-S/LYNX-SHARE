@@ -83,10 +83,26 @@ void setLogFile (const std::string& path)
     logFile = path;
 }
 
+namespace
+{
+void logLine (const std::string& line);
+}
+
 void reportRebuilt (const std::string& file, Verdict why)
 {
+    logLine ("cache file " + file + " failed its check (" + describe (why) + ") and was rebuilt");
+}
+
+void reportDamaged (const std::string& file, Verdict why, const std::string& outcome)
+{
+    logLine ("cache file " + file + " was damaged (" + describe (why) + "); " + outcome);
+}
+
+namespace
+{
+void logLine (const std::string& line)
+{
     ++rebuilt;
-    const auto line = "cache file " + file + " failed its check (" + describe (why) + ") and was rebuilt";
     std::fprintf (stderr, "LYNX: %s\n", line.c_str());
     const std::lock_guard<std::mutex> l (logLock);
     lastLine = line;
@@ -110,6 +126,7 @@ void reportRebuilt (const std::string& file, Verdict why)
     std::ofstream out (path, std::ios::binary | std::ios::app);
     out << line << "\n";
 }
+} // namespace
 
 int rebuiltCount() noexcept
 {
