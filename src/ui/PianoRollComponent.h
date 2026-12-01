@@ -724,6 +724,11 @@ private:
     void clearDegreeGhost();
     juce::Rectangle<int> degreeGhostArea() const;
     juce::PopupMenu keyChoiceMenu (const keyregions::State& current, std::function<void (keyregions::State)> pick);
+public:
+    // FL's key menu (Root note | Scale) for any key marker (round 190ti: the Playlist's Add key marker too); `tonic` is
+    // the root shown when `current` is no key (−1: C)
+    static juce::PopupMenu keyChoiceMenu (const keyregions::State& current, int tonic, std::function<void (keyregions::State)> pick);
+private:
     juce::PopupMenu degreeOptionsMenu();
     juce::PopupMenu patternMarkerMenu (int index);
     // "Hear the chord before clicking": after a short rest of the mouse, the ghost chord sounds (no timer otherwise)

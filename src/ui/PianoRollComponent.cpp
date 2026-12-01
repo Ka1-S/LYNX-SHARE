@@ -8055,9 +8055,14 @@ juce::PopupMenu PianoRollComponent::degreeOptionsMenu()
 // notes first): a root keeps the scale, a scale keeps the root; for a new marker the root shown is the key in force there
 juce::PopupMenu PianoRollComponent::keyChoiceMenu (const keyregions::State& current, std::function<void (keyregions::State)> pick)
 {
+    return keyChoiceMenu (current, scaleTonic(), std::move (pick));
+}
+
+juce::PopupMenu PianoRollComponent::keyChoiceMenu (const keyregions::State& current, int tonic, std::function<void (keyregions::State)> pick)
+{
     juce::PopupMenu menu;
     const auto isKey = current.kind == keyregions::State::key;
-    const auto root = isKey ? current.value.root : juce::jmax (0, scaleTonic());
+    const auto root = isKey ? current.value.root : juce::jmax (0, tonic);
     const auto scale = isKey ? current.value.flScale : keyregions::majorScale();
     menu.addSectionHeader (tr ("Root note"));
     for (int r = 0; r < 12; ++r)

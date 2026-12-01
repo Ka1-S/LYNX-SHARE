@@ -1041,7 +1041,8 @@ private:
     std::int64_t tempoDragTick = 0;
     // FL 2026's Playlist › Time markers keys (round 167k): Alt+T, Ctrl+T, Shift+Alt+T, Shift+T
     std::int64_t songPositionTick() const;      // the playhead (song position), wrapped like centreOnPlayhead
-    void addMarkerByKey();                      // "Add one..." at the time selection / visible playhead / first bar
+    void addMarkerByKey();
+    std::int64_t markerAddTick() const; // where Add one... / Add key marker put a marker (FL FUN_01229d20)                      // "Add one..." at the time selection / visible playhead / first bar
     void addAutoMarker();                       // "Add auto" at the playhead, on the grid
     void addSignatureChangeByKey();             // "Add time signature change..." (dialog)
     void placeLoopMarker();                     // "Place loop" at the time selection / first bar in view
