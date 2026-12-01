@@ -116,6 +116,7 @@
         auto named = makeEffectSlot (EffectKind::utility);
         named.title = "Bus utility 190tf";
         song.mixer[1].effects = { named };
+        song.mixer[1].effectsOn = false; // (190to: FL's per-insert effects switch off; the slot keeps its own switch on)
 
         // round 190tj (issue #358): a note on a Playlist track, a Mixer insert, a marker and a clip, and project notes
         song.info.comments = "Project notes 190tj";
@@ -194,7 +195,8 @@
             || heldOf (parsed) != expectedHeld || zoneRecords (parsed["channels"][directwave]) != 1
             || ! parsed["channels"][kick].hasProperty ("modelParams") || ! nativedata::isOwn (parsed["channels"][bassChannel]["sample"].toString().toStdString())
             || ! parsed.hasProperty ("playlistTrackNotes") || ! parsed.hasProperty ("playlistClipNotes") || ! parsed["mixer"][1].hasProperty ("notes")
-            || ! original.contains ("\"markerNotes\"") || (int) parsed.getProperty ("flAutomationPpq", 0) != 96)
+            || ! original.contains ("\"markerNotes\"") || (int) parsed.getProperty ("flAutomationPpq", 0) != 96
+            || ! parsed["mixer"][1].hasProperty ("effectsOn") || (bool) parsed["mixer"][1]["effectsOn"] || ! (bool) parsed["mixer"][1]["effects"][0]["on"])
             return "ERROR the 0.1.33 project does not write every addition (held " + heldOf (parsed) + ", clip fields " + juce::String (clipFields (parsed)) + ")";
 
         // the copy for 0.1.32
@@ -204,7 +206,8 @@
                                       "DirectWave zones imported as release samples or key switches play as plain zones",
                                       "LYNX's Kick, Snare, Clap and Hat play their default sound", "Automation and links on the Kick, Snare, Clap and Hat knobs",
                                       "{0} note(s) of the Notes window on Playlist tracks, Mixer inserts, markers and clips",
-                                      "Automation of Slicex's master knobs" };
+                                      "Automation of Slicex's master knobs",
+                                      "Inserts with their effects switched off have every effect slot switched off instead" };
         const auto countOf = [] (const olderlynx::Copy& c, const char* begin) {
             return (int) std::count_if (c.lost.begin(), c.lost.end(), [begin] (const olderlynx::Loss& l) { return juce::String (l.text).startsWith (begin); });
         };
@@ -249,6 +252,8 @@
             l == copy.lost.end() || ! juce::String (l->detail).contains ("Slicex pitch 190ti") || ! juce::String (l->detail).contains ("Slicex channel pitch 190ti")
                 || ! l->sound)
             return "ERROR the copy's Slicex line (both clips' names, a sound line)";
+        if (root["mixer"][1].hasProperty ("effectsOn") || (bool) root["mixer"][1]["effects"][0]["on"])
+            return "ERROR the copy's insert with its effects switched off (the key dropped, every slot off)";
         juce::String why;
         const auto back = ProjectFile::fromJson (copy.json, why);
         if (! back)
@@ -257,7 +262,8 @@
         if ((! back->playlistTracks.empty() && back->playlistTracks[0].pinned) || back->playlist.size() != 2 || back->playlist[0].ghostsHidden
             || back->mixer.size() < 2 || back->mixer[1].effects.size() != 1 || ! back->mixer[1].effects[0].title.empty() || heldBack != 1
             || back->channels[(std::size_t) kick].modelParams != song.channels[(std::size_t) kick].modelParams
-            || itemnotes::anyItemNote (*back) || back->info.comments != "Project notes 190tj")
+            || itemnotes::anyItemNote (*back) || back->info.comments != "Project notes 190tj"
+            || ! back->mixer[1].effectsOn || back->mixer[1].effects[0].enabled)
             return "ERROR the copy opened again";
 
         // the older copies run the 0.1.32 step first: each line once there too
