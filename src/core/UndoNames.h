@@ -45,6 +45,7 @@ enum class Action : std::uint16_t
     // mixer
     insertAdd, insertRemove, insertMove, insertName, insertVolume, insertPan, insertMute, insertRouting, insertLatency,
     insertEdit, effectAdd, effectRemove, effectMove, effectReplace, effectTweak,
+    presetStep, presetSelect, // (round 190tn: a plugin wrapper's preset ◀ ▶ and its list)
     // automation clips
     pointAdd, pointDelete, pointMove, pointTension, pointCurve, automationEdit,
     // song
@@ -164,6 +165,8 @@ constexpr Names names (Action a) noexcept
         case Action::effectMove: return { "move effect plugin", "Move Device" };                            // c (190td F5) |
         case Action::effectReplace: return { "replace effect plugin", "Replace Device" };                   // p |
         case Action::effectTweak: return { "knob tweak ({0})", "Change Value" };                            // c (D3 form) |
+        case Action::presetStep: return { "next/previous preset", "Replace Device" };   // c (190tn: FL's wrapper ◀ ▶, Edit menu) | (Live loads a preset as a new device)
+        case Action::presetSelect: return { "select preset", "Replace Device" };        // c (190tn: a pick from FL's wrapper list) |
         // automation
         case Action::pointAdd: return { "automation add point", "Insert Breakpoint" };              // p |
         case Action::pointDelete: return { "automation delete point", "Delete Breakpoint" };       // p |

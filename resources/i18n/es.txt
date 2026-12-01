@@ -13570,3 +13570,4 @@ countries: es mx ar co cl pe ve
 "The same text as Notes › Project and Project info › Comments." = "El mismo texto que Notas › Proyecto e Información del proyecto › Comentarios."
 "Lyrics of this project" = "Letra de este proyecto"
 "Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "La automatización de las perillas maestras de Slicex (level, randomness, LFO, pitch, Mod X / Y) y de la perilla PITCH de un canal de Slicex no hace nada en esta versión: {0}"
+"Presets: click for the list, arrows step through it" = "Presets: haz clic para ver la lista; las flechas la recorren"

@@ -850,9 +850,11 @@ public:
             g.setColour (accent.withAlpha (0.5f));
             g.drawRoundedRectangle (box.reduced (0.5f), radius::md, 1.0f);
         }
-        g.setColour (presetName.isNotEmpty() ? colour::textPrimary : colour::textSecondary);
-        ui::drawFittingText (g, presetName.isNotEmpty() ? presetName : tr ("(no preset)"), box.reduced (8.0f, 0.0f), juce::Justification::centredRight,
-                             font (type::small, presetName.isNotEmpty()), 8.0f, 0.0f, 0.75f);
+        // (round 190tn: the slot's own preset name, which the project keeps; FL's wrapper reads "Presets" with none loaded)
+        const auto shownPreset = fx.presetName.empty() ? presetName : utf8 (fx.presetName.c_str());
+        g.setColour (shownPreset.isNotEmpty() ? colour::textPrimary : colour::textSecondary);
+        ui::drawFittingText (g, shownPreset.isNotEmpty() ? shownPreset : bar.presetLabel(), box.reduced (8.0f, 0.0f), juce::Justification::centredRight,
+                             font (type::small, shownPreset.isNotEmpty()), 8.0f, 0.0f, 0.75f);
         drawArrow (g, grid.prev, juce::MathConstants<float>::pi, hoverHeader == 3 ? accent : colour::textSecondary);
         drawArrow (g, grid.next, 0.0f, hoverHeader == 4 ? accent : colour::textSecondary);
     }
@@ -4811,31 +4813,16 @@ public: // (the class stays public from here, as before)
             }
             if (h == 5)
             {
-                const auto flFiles = presetFiles(); // round 168r: ◀ ▶ also run through FL's presets after LYNX's bank
-                const pluginheader::PresetBar::FlPresets fl {
-                    [this] (juce::PopupMenu& m) { addFlPresets (m); }, [this] (int delta) { stepPreset (delta); }, [this] { return presetName; },
-                    [flFiles] { return flFiles.size(); },
-                    [this, flFiles] {
-                        const auto* fx = current();
-                        for (int i = 0; i < flFiles.size(); ++i)
-                            if (flFiles[i].getFileNameWithoutExtension() == presetName && fx != nullptr && fx->presetName == presetName.toStdString())
-                                return i;
-                        return -1;
-                    },
-                    [this, flFiles] (int i) {
-                        if (i >= 0 && i < flFiles.size())
-                        {
-                            loadPreset (flFiles[i]);
-                            ui::postHint ({ presetName, juce::String (presetcycle::positionText (i, flFiles.size())) }, 2500);
-                        }
-                    } };
+                const auto fl = barFlPresets();
                 bar.click (bar.partAt (e.position), *this, &fl);
                 return;
             }
-            if (h == 1 || h == 2 || e.mods.isPopupMenu())
-                showOptionsMenu (h == 2);
+            if (h == 1 || e.mods.isPopupMenu())
+                showOptionsMenu (false);
+            else if (h == 2)
+                showPresetList(); // (round 190tn: FL's presets, then LYNX's bank)
             else
-                stepPreset (h == 3 ? -1 : 1);
+                stepAllPresets (h == 3 ? -1 : 1);
             return;
         }
 
@@ -6017,7 +6004,7 @@ private:
         switch (headerItemAt (p))
         {
             case 1: return { tr ("Options: presets, reset, bypass"), {}, false, true };
-            case 2: return { tr ("Preset: click for the list of FL presets of this plugin"), presetName, false, true };
+            case 2: return { tr ("Presets: click for the list, arrows step through it"), presetName, false, true };
             case 3: return { tr ("Previous preset"), {}, false, false };
             case 4: return { tr ("Next preset"), {}, false, false };
             case 5: return { bar.hintFor (bar.partAt (p)), bar.presetLabel(), false, true };
@@ -6145,12 +6132,13 @@ private:
         if (! fx || fx->kind != kind)
             return;
         presetName = f.getFileNameWithoutExtension();
+        presetIsOwn = false;
         if (usesBar())
         {
             bar.beginGesture();
             bar.willEdit();
-            fx->presetName = presetName.toStdString();
         }
+        fx->presetName = presetName.toStdString(); // (round 190tn: every native keeps its preset's name, saved with the project)
         // round 190ih: FL's Presets › Hybridize: a random half of the published settings come from the preset
         const auto hybrid = presetmix::hybridizeMode() && current() != nullptr;
         const auto published = (int) effectInfo (kind).params.size();
@@ -6211,12 +6199,167 @@ private:
         std::map<juce::String, juce::PopupMenu> folders;
         for (const auto& f : files)
             folders[f.getParentDirectory().getFileName()].addItem (f.getFileNameWithoutExtension(), true, f.getFileNameWithoutExtension() == presetName,
-                                                                   [this, f] { loadPreset (f); });
+                                                                   [this, f] {
+                                                                       engine.nameNextStep (undonames::Action::presetSelect); // (FL: "select preset")
+                                                                       loadPreset (f);
+                                                                   });
         if (folders.size() == 1)
             presets = folders.begin()->second;
         else
             for (auto& [name, menu] : folders)
                 presets.addSubMenu (name, menu);
+    }
+
+    // --- round 190tn (issue #363): the preset box of the editors without the preset bar (the effects whose settings live in
+    // their state: Maximus, EQUO, Love Philter, Delay Bank, Multiband Delay, Convolver, Vocodex): one list as FL's wrapper,
+    // FL's presets first (when FL Studio is installed), then LYNX's own bank; ◀ ▶ run through it and wrap
+
+    // FL's wrapper list ends with Randomize and Hybridize (live check 12-01; the ▸ menu's Presets submenu has them too)
+    // FL's presets for the preset bar (round 168r: ◀ ▶ also run through FL's presets beside LYNX's bank; round 190tn: an FL
+    // native's run through FL's first)
+    pluginheader::PresetBar::FlPresets barFlPresets()
+    {
+        const auto flFiles = presetFiles();
+        return {
+            [this] (juce::PopupMenu& m) { addFlPresets (m); }, [this] (int delta) { stepPreset (delta); }, [this] { return presetName; },
+            [flFiles] { return flFiles.size(); },
+            [this, flFiles] {
+                const auto* fx = current();
+                for (int i = 0; i < flFiles.size(); ++i)
+                    if (flFiles[i].getFileNameWithoutExtension() == presetName && fx != nullptr && fx->presetName == presetName.toStdString())
+                        return i;
+                return -1;
+            },
+            [this, flFiles] (int i) {
+                if (i >= 0 && i < flFiles.size())
+                {
+                    loadPreset (flFiles[i]);
+                    if (! bar.flNative()) // (an FL native's bar shows the position in the whole list: round 190tn)
+                        ui::postHint ({ presetName, juce::String (presetcycle::positionText (i, flFiles.size())) }, 2500);
+                }
+            },
+            [this] (juce::PopupMenu& m) { addWrapperActions (m); } };
+    }
+
+    void addWrapperActions (juce::PopupMenu& m)
+    {
+        m.addItem (tr ("Randomize"), [this] { randomizeParams(); });
+        m.addItem (tr ("Hybridize"), true, presetmix::hybridizeMode(), [] { presetmix::hybridizeMode() = ! presetmix::hybridizeMode(); });
+    }
+
+    void loadOwnPreset (int index)
+    {
+        const auto& bank = presets::factory (kind);
+        const auto* fx = current();
+        if (fx == nullptr || index < 0 || index >= (int) bank.size())
+            return;
+        const auto& preset = bank[(std::size_t) index];
+        const auto params = presets::apply (kind, preset, engine.getSong().bpm, nullptr, &fx->params);
+        presetName = utf8 (preset.name.c_str());
+        presetIsOwn = true;
+        editSlot ([params, state = preset.state, name = preset.name] (EffectSlot& target) {
+            target.params = params;
+            if (! state.empty())
+                target.state = state;
+            target.presetName = name;
+        });
+        repaint();
+    }
+
+    int presetCount() { return presetFiles().size() + (int) presets::factory (kind).size(); }
+
+    void stepAllPresets (int delta)
+    {
+        const auto files = presetFiles();
+        const auto& bank = presets::factory (kind);
+        const auto count = files.size() + (int) bank.size();
+        const auto* fx = current();
+        if (count == 0 || fx == nullptr)
+            return;
+        const auto name = fx->presetName.empty() ? presetName : utf8 (fx->presetName.c_str());
+        auto at = -1;
+        for (int i = 0; i < files.size() && at < 0 && ! presetIsOwn; ++i)
+            if (files[i].getFileNameWithoutExtension() == name)
+                at = i;
+        for (int i = 0; i < (int) bank.size() && at < 0; ++i)
+            if (utf8 (bank[(std::size_t) i].name.c_str()) == name)
+                at = files.size() + i;
+        at = presetcycle::step (at, delta, count);
+        engine.nameNextStep (undonames::Action::presetStep); // (FL: "next/previous preset")
+        if (at < files.size())
+            loadPreset (files[at]);
+        else
+            loadOwnPreset (at - files.size());
+        ui::postHint ({ presetName, juce::String (presetcycle::positionText (at, count)) }, 2500); // FL's "<n> / <N>"
+    }
+
+    void showPresetList()
+    {
+        juce::PopupMenu menu;
+        addFlPresets (menu);
+        const auto& bank = presets::factory (kind);
+        const auto* fx = current();
+        if (! bank.empty())
+        {
+            if (menu.getNumItems() > 0)
+                menu.addSectionHeader ("LYNX"); // (the brand: not translated)
+            for (int i = 0; i < (int) bank.size(); ++i)
+            {
+                const auto& p = bank[(std::size_t) i];
+                menu.addItem (utf8 (p.name.c_str()), true, presetIsOwn && fx != nullptr && fx->presetName == p.name, [this, i] {
+                    engine.nameNextStep (undonames::Action::presetSelect); // (FL: "select preset")
+                    loadOwnPreset (i);
+                });
+            }
+        }
+        if (menu.getNumItems() == 0)
+            menu.addItem (tr ("No FL presets found for this plugin"), false, false, [] {});
+        menu.addSeparator();
+        addWrapperActions (menu);
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (presetBox().toNearestInt())));
+    }
+
+public:
+    // the list and ◀ ▶ for the checks (round 190tn, --round190tntest): the menu the preset box opens, a step, the box's text
+    juce::PopupMenu presetMenuForCheck()
+    {
+        if (usesBar())
+        {
+            juce::PopupMenu m;
+            bar.presetMenuForCheck (m, *this, barFlPresets());
+            return m;
+        }
+        juce::PopupMenu menu;
+        addFlPresets (menu);
+        const auto& bank = presets::factory (kind);
+        if (! bank.empty() && menu.getNumItems() > 0)
+            menu.addSectionHeader ("LYNX");
+        for (int i = 0; i < (int) bank.size(); ++i)
+            menu.addItem (utf8 (bank[(std::size_t) i].name.c_str()), [this, i] {
+                engine.nameNextStep (undonames::Action::presetSelect);
+                loadOwnPreset (i);
+            });
+        menu.addSeparator();
+        addWrapperActions (menu);
+        return menu;
+    }
+    void stepPresetForCheck (int delta)
+    {
+        if (usesBar())
+        {
+            const auto fl = barFlPresets();
+            bar.click (delta < 0 ? pluginheader::Part::prev : pluginheader::Part::next, *this, &fl);
+        }
+        else
+            stepAllPresets (delta);
+    }
+    juce::String presetTextForCheck()
+    {
+        if (usesBar())
+            return bar.presetLabel();
+        const auto* fx = current();
+        const auto shown = fx == nullptr || fx->presetName.empty() ? presetName : utf8 (fx->presetName.c_str());
+        return shown.isNotEmpty() ? shown : bar.presetLabel();
     }
 
     void showOptionsMenu (bool presetsOnly)
@@ -7096,6 +7239,7 @@ private:
     ui::ValueDrag drag;
     ui::FrameTicker levelFrames { *this, [this] (double ms) { return levelFrame (ms); } };
     juce::String presetName;
+    bool presetIsOwn = false; // (round 190tn: the name shown is one of LYNX's bank, not an FL file of the same name)
     pluginheader::PresetBar bar { engine, track, slot }; // undo / redo, A / B, presets (round 129)
     peqview::Analyser eqAnalyser; // round 166f: Parametric EQ 2's spectrum and heatmap
     int eqSelected = -1;
@@ -7400,6 +7544,25 @@ bool grossBeatToolsForSnapshot (juce::Component& editor, bool step, bool slide, 
         *optionsMenu = native->gbBuildOptionsMenu();
     native->repaint();
     return true;
+}
+
+// round 190tn (issue #363): the preset box of a native effect's editor, for --round190tntest
+juce::PopupMenu nativePresetMenuForCheck (juce::Component& editor)
+{
+    auto* native = dynamic_cast<NativeEffectEditor*> (&editor);
+    return native != nullptr ? native->presetMenuForCheck() : juce::PopupMenu();
+}
+
+void nativePresetStepForCheck (juce::Component& editor, int delta)
+{
+    if (auto* native = dynamic_cast<NativeEffectEditor*> (&editor))
+        native->stepPresetForCheck (delta);
+}
+
+juce::String nativePresetTextForCheck (juce::Component& editor)
+{
+    auto* native = dynamic_cast<NativeEffectEditor*> (&editor);
+    return native != nullptr ? native->presetTextForCheck() : juce::String();
 }
 
 bool tickNativeEffectEditor (juce::Component& editor)

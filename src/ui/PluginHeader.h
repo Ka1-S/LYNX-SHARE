@@ -90,6 +90,8 @@ public:
         std::function<int()> count;       // FL's presets of this plugin
         std::function<int()> index;       // the FL preset loaded now (−1 = none)
         std::function<void (int)> load;   // loads FL preset i
+        // round 190tn (issue #363): FL's wrapper list after the presets (Randomize, Hybridize), added to the preset menu
+        std::function<void (juce::PopupMenu&)> addActions;
     };
     void click (Part part, juce::Component& owner, const FlPresets* flPresets = nullptr);
 
@@ -102,6 +104,15 @@ public:
     void hoverExit() { hovered = Part::none; }
 
     bool hasLynxPresets() const;
+    // Round 190tn (issue #363): an FL Studio native effect (not one of LYNX's own engines): its preset box lists and steps
+    // through FL's presets first (when FL Studio is installed), then LYNX's own bank in a "LYNX" group, then the user's;
+    // it reads "Presets" while none is loaded, as FL's wrapper (live check 12-01).
+    bool flNative() const;
+    // A factory preset of LYNX's bank / a user preset file, as a pick from the list (one undo step named as FL's)
+    void loadFactoryPreset (int index) { loadFactory (index); }
+    void loadUserPreset (const juce::File& file) { loadUser (file); }
+    // the menu the preset box opens (round 190tn, the checks)
+    void presetMenuForCheck (juce::PopupMenu& out, juce::Component& owner, const FlPresets& fl) { out = buildPresetMenu (owner, &fl); }
     // Round 190ce (the Device View card's save button): the "Save preset" dialog, over `owner`.
     void savePreset (juce::Component& owner) { saveAs (owner); }
     juce::String presetLabel (const FlPresets* flPresets = nullptr) const;
@@ -110,6 +121,7 @@ private:
     const EffectSlot* current() const;
     void restore (const EffectParams& params, const std::vector<std::uint8_t>& state, const std::string& presetName, bool undoable = true);
     void showPresetMenu (juce::Component& owner, const FlPresets* flPresets);
+    juce::PopupMenu buildPresetMenu (juce::Component& owner, const FlPresets* flPresets);
     void stepPreset (int delta, const FlPresets* flPresets);
     void loadFactory (int index);
     void loadUser (const juce::File& file);

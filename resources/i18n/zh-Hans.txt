@@ -13570,3 +13570,4 @@ countries: cn sg
 "The same text as Notes › Project and Project info › Comments." = "与笔记 › 工程和工程信息 › 备注是同一段文字。"
 "Lyrics of this project" = "此工程的歌词"
 "Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "Slicex 主控旋钮（level、randomness、LFO、pitch、Mod X / Y）和 Slicex 通道 PITCH 旋钮的自动化在此版本中不起作用：{0}"
+"Presets: click for the list, arrows step through it" = "预设：单击查看列表，箭头逐个切换"
