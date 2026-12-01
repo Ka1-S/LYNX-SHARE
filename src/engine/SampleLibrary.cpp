@@ -862,6 +862,34 @@ struct Mapped
     std::unique_ptr<juce::MemoryMappedFile> left, right;
 };
 
+// The samples' hash from a plain read of the file, not through a mapping: the mapping's pages stay untouched until they
+// play (as before 190tg), and no page fault per 4 KB page (Windows) is paid for the check
+cachecheck::Verdict checkPcmContent (const juce::File& file, juce::int64 size)
+{
+    const loadtrace::Scope timing ("cache_check"); // (round 190tg: the check's own cost)
+    juce::FileInputStream in (file);
+    cachecheck::Hasher hash;
+    std::vector<char> buffer ((std::size_t) 1 << 20);
+    auto ok = in.openedOk() && in.read (buffer.data(), cacheHeader) == cacheHeader;
+    std::uint64_t stored = 0;
+    if (ok)
+    {
+        hash.add (buffer.data(), cachecheck::pcm::hashOffset);
+        std::memcpy (&stored, buffer.data() + cachecheck::pcm::hashOffset, sizeof (stored));
+    }
+    for (auto left = size - cacheHeader; ok && left > 0;)
+    {
+        const auto n = in.read (buffer.data(), (int) juce::jmin<juce::int64> ((juce::int64) buffer.size(), left));
+        ok = n > 0;
+        if (ok)
+        {
+            hash.add (buffer.data(), (std::size_t) n);
+            left -= n;
+        }
+    }
+    return ! ok ? cachecheck::Verdict::truncated : hash.value() == stored ? cachecheck::Verdict::ok : cachecheck::Verdict::mismatch;
+}
+
 // The channel's file mapped and checked; nullptr when it is missing (why = ok) or failed its check (why says how).
 // `content` false: the file was just written here from the samples its hash was made of (the header and size are still
 // checked, the samples are not read again: the write's cost stays the decode's)
@@ -883,34 +911,48 @@ std::unique_ptr<juce::MemoryMappedFile> mapChannel (const juce::File& file, doub
     // the header and the size first (only the header's page is touched)
     why = cachecheck::pcm::verify (d, mapped->getSize(), sampleRate, frames, false);
     if (why == cachecheck::Verdict::ok && content)
-    {
-        // the samples' hash from a plain read of the file, not through the mapping: the mapping's pages stay untouched
-        // until they play (as before 190tg), and no page fault per 4 KB page (Windows) is paid for the check
-        const loadtrace::Scope timing ("cache_check"); // (round 190tg: the check's own cost)
-        juce::FileInputStream in (file);
-        cachecheck::Hasher hash;
-        std::vector<char> buffer ((std::size_t) 1 << 20);
-        auto ok = in.openedOk() && in.read (buffer.data(), cacheHeader) == cacheHeader;
-        std::uint64_t stored = 0;
-        if (ok)
-        {
-            hash.add (buffer.data(), cachecheck::pcm::hashOffset);
-            std::memcpy (&stored, buffer.data() + cachecheck::pcm::hashOffset, sizeof (stored));
-        }
-        juce::int64 left = (juce::int64) mapped->getSize() - cacheHeader;
-        while (ok && left > 0)
-        {
-            const auto n = in.read (buffer.data(), (int) juce::jmin<juce::int64> ((juce::int64) buffer.size(), left));
-            ok = n > 0;
-            if (ok)
-            {
-                hash.add (buffer.data(), (std::size_t) n);
-                left -= n;
-            }
-        }
-        why = ! ok ? cachecheck::Verdict::truncated : hash.value() == stored ? cachecheck::Verdict::ok : cachecheck::Verdict::mismatch;
-    }
+        why = checkPcmContent (file, (juce::int64) mapped->getSize());
     return why == cachecheck::Verdict::ok ? std::move (mapped) : nullptr;
+}
+
+// Round 190tg: the decoded copies' checks after the open (SampleLibrary::setInlineCacheChecks)
+std::atomic<bool> inlinePcmChecks { false };
+std::atomic<int> pendingPcmChecks { 0 };
+
+juce::File badMarker (const juce::File& file)
+{
+    return file.getSiblingFile (file.getFileName() + ".bad");
+}
+
+juce::ThreadPool& pcmChecker()
+{
+    static auto* pool = new juce::ThreadPool (juce::ThreadPoolOptions{}
+                                                  .withThreadName ("LYNX cache check")
+                                                  .withNumberOfThreads (1)
+                                                  .withDesiredThreadPriority (juce::Thread::Priority::background));
+    return *pool;
+}
+
+// A copy mapped with only its header and size checked: its samples checked on the checker thread once no project is
+// opening (the open's own reads come first). One that fails is logged, marked (<file>.bad) and deleted where the system
+// lets it (a mapped file stays on Windows: the marker makes the next load decode again), and the next load() of the
+// sample in this session reads the file again.
+void checkPcmLater (const juce::String& path, std::vector<juce::File> files)
+{
+    ++pendingPcmChecks;
+    pcmChecker().addJob ([path, files = std::move (files)] {
+        for (int i = 0; i < 300 && loadtrace::active(); ++i) // (at most 30 s)
+            juce::Thread::sleep (100);
+        for (const auto& f : files)
+            if (const auto why = checkPcmContent (f, f.getSize()); why != cachecheck::Verdict::ok)
+            {
+                badMarker (f).create();
+                f.deleteFile();
+                cachecheck::reportRebuilt (f.getFullPathName().toStdString(), why);
+                SampleLibrary::forgetShared (path);
+            }
+        --pendingPcmChecks;
+    });
 }
 
 // Round 167e: the decoded copies (*.L.pcm / *.R.pcm) had no size limit (2.4 GB in the temp folder of the PC LYNX is
@@ -951,11 +993,24 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
                                                  // the decoder too: a file read by another one is decoded again
                                                  + (reader.getFormatName() == Mp3AudioFormat::formatName ? juce::String ("|") + mp3::decoderId : juce::String()))
                                                     .hashCode64());
-    const auto leftFile = cacheFolder().getChildFile (key + ".L.pcm");
-    const auto rightFile = cacheFolder().getChildFile (key + ".R.pcm");
+    auto leftFile = cacheFolder().getChildFile (key + ".L.pcm");
+    auto rightFile = cacheFolder().getChildFile (key + ".R.pcm");
+    // round 190tg: a copy the background check found damaged (checkPcmLater) goes now; where it can't (still mapped by
+    // another holder, on Windows) the sample is decoded to other files beside it
+    for (int other = 1; other < 4 && (badMarker (leftFile).exists() || badMarker (rightFile).exists()); ++other)
+    {
+        if ((! leftFile.exists() || leftFile.deleteFile()) && (! rightFile.exists() || rightFile.deleteFile()))
+        {
+            badMarker (leftFile).deleteFile();
+            badMarker (rightFile).deleteFile();
+            break;
+        }
+        leftFile = cacheFolder().getChildFile (key + "-" + juce::String (other) + ".L.pcm");
+        rightFile = cacheFolder().getChildFile (key + "-" + juce::String (other) + ".R.pcm");
+    }
     // round 190px (perf 7): a stereo file whose two channels decode to the same samples keeps one channel on disk and in
     // memory; this marker says so (Thief's four long stems: 67 MB of the 211 MB its streamed samples map)
-    const auto sameFile = cacheFolder().getChildFile (key + ".R.same");
+    const auto sameFile = rightFile.getSiblingFile (rightFile.getFileName().replace (".R.pcm", ".R.same"));
     bool rightIsLeft = channels > 1 && sameFile.existsAsFile() && leftFile.existsAsFile();
 
     prunePcmCacheLater();
@@ -967,8 +1022,10 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
     }
     auto mapped = std::make_shared<Mapped>();
     auto whyLeft = cachecheck::Verdict::ok, whyRight = cachecheck::Verdict::ok;
-    mapped->left = mapChannel (leftFile, reader.sampleRate, frames, whyLeft);
-    mapped->right = channels > 1 && ! rightIsLeft ? mapChannel (rightFile, reader.sampleRate, frames, whyRight) : nullptr;
+    const auto checkNow = inlinePcmChecks.load(); // (else after the open, checkPcmLater)
+    mapped->left = mapChannel (leftFile, reader.sampleRate, frames, whyLeft, checkNow);
+    mapped->right = channels > 1 && ! rightIsLeft ? mapChannel (rightFile, reader.sampleRate, frames, whyRight, checkNow) : nullptr;
+    const auto foundOnDisk = mapped->left != nullptr && (channels < 2 || rightIsLeft || mapped->right != nullptr);
     // round 190tg: a file that failed its check goes, and is decoded again below
     if (whyLeft != cachecheck::Verdict::ok)
         dropDamaged (leftFile, whyLeft);
@@ -977,7 +1034,7 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
 
     // a cache written before round 190px holds both channels: compared once (a read of what is mapped, cheaper than
     // decoding again), and the answer kept beside it (.R.same: the right file goes; .R.diff: both stay)
-    const auto diffFile = cacheFolder().getChildFile (key + ".R.diff");
+    const auto diffFile = rightFile.getSiblingFile (rightFile.getFileName().replace (".R.pcm", ".R.diff"));
     if (mapped->left != nullptr && mapped->right != nullptr && ! diffFile.existsAsFile())
     {
         const auto* a = static_cast<const char*> (mapped->left->getData()) + cacheHeader;
@@ -1079,6 +1136,14 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
             return nullptr;
     }
 
+    if (foundOnDisk && ! checkNow && mapped->left != nullptr)
+    {
+        std::vector<juce::File> later { leftFile };
+        if (mapped->right != nullptr)
+            later.push_back (rightFile);
+        checkPcmLater (file.getFullPathName(), std::move (later));
+    }
+
     auto data = std::make_shared<SampleData>();
     data->sampleRate = reader.sampleRate;
     data->bitsPerSample = (int) reader.bitsPerSample;
@@ -1095,6 +1160,19 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
     volatile float sink = touch (data->leftData(), 0, head) + touch (data->rightData(), 0, head);
     juce::ignoreUnused (sink);
     return data;
+}
+
+void SampleLibrary::setInlineCacheChecks (bool checkInline) noexcept
+{
+    inlinePcmChecks.store (checkInline);
+}
+
+bool SampleLibrary::waitForCacheChecks (int timeoutMs)
+{
+    const auto until = juce::Time::getMillisecondCounter() + (juce::uint32) juce::jmax (0, timeoutMs);
+    while (pendingPcmChecks.load() > 0 && juce::Time::getMillisecondCounter() < until)
+        juce::Thread::sleep (20);
+    return pendingPcmChecks.load() == 0;
 }
 
 juce::int64 SampleLibrary::prunePcmCache (juce::int64 limitBytes)
@@ -1125,6 +1203,11 @@ void prefetchSample (const SampleData& data, double fromSeconds, double toSecond
 }
 
 void SampleLibrary::forget (const juce::String& path)
+{
+    forgetShared (path);
+}
+
+void SampleLibrary::forgetShared (const juce::String& path)
 {
     auto& shared = sharedCache();
     {

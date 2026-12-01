@@ -5521,6 +5521,7 @@ public:
             // before them" on, to measure what it changes in FL projects; the export never reads ui-options.txt)
             if (args.contains ("--latency356on"))
                 lynx::latencytransport::patternOn = true;
+            lynx::SampleLibrary::setInlineCacheChecks (true); // (round 190tg: an export reads only checked cache files)
             runExport (args[i + 1].unquoted(), args[i + 2].unquoted(), args.contains ("--pattern"), insert);
             return;
         }

@@ -55,6 +55,7 @@
         };
         const auto cache = SampleLibrary::cacheFolder();
         SampleLibrary library;
+        SampleLibrary::setInlineCacheChecks (true); // (the decoded copies checked before load() returns; the background way below)
 
         // --- the time-stretched copies -------------------------------------------------------------------------------
         const auto strCase = [&] (const juce::String& label, const juce::File& wav, double ratio) {
@@ -209,6 +210,63 @@
             }
         }
 
+        // --- the decoded copies' check after the open (the app's way: load() checks the header and size; the samples are
+        // checked on the checker thread, a damaged copy is marked and the next load decodes the file again) -------------
+        {
+            SampleLibrary::setInlineCacheChecks (false);
+            const auto wav = writeWav ("later 190tg.wav", 2, 44100 * 32);
+            const auto path = wav.getFullPathName();
+            const auto since = juce::Time::getCurrentTime() - juce::RelativeTime::seconds (2.0);
+            std::vector<float> fresh;
+            {
+                const auto made = library.load (path);
+                if (made != nullptr)
+                    fresh = samplesOf (*made);
+            }
+            library.forget (path);
+            juce::File left;
+            for (const auto& f : cache.findChildFiles (juce::File::findFiles, false, "*.L.pcm"))
+                if (f.getLastModificationTime() >= since && f.getSize() == (juce::int64) cachecheck::pcm::headerBytes + (juce::int64) (fresh.size() / 2) * (juce::int64) sizeof (float))
+                    left = f;
+            auto before = cachecheck::rebuiltCount();
+            std::vector<float> read;
+            {
+                const auto again = library.load (path);
+                if (again != nullptr)
+                    read = samplesOf (*again);
+            }
+            const auto idle = SampleLibrary::waitForCacheChecks (60000);
+            library.forget (path);
+            check ("after the open: a clean copy is mapped again, checked in the background, nothing logged",
+                   ! fresh.empty() && read == fresh && idle && cachecheck::rebuiltCount() == before);
+            const auto flipped = left != juce::File() && flipByte (left, left.getSize() / 2, 0x40);
+            before = cachecheck::rebuiltCount();
+            bool loadedAtOnce = false;
+            {
+                const auto again = library.load (path); // (the open does not read the samples: the flip is not seen yet)
+                loadedAtOnce = again != nullptr;
+                const auto done = SampleLibrary::waitForCacheChecks (60000);
+                check ("after the open: a flipped bit is found by the background check, logged once, the file marked",
+                       flipped && loadedAtOnce && done && cachecheck::rebuiltCount() == before + 1
+                           && juce::String (cachecheck::lastReport()).contains (left.getFileName()));
+            }
+            library.forget (path);
+            read.clear();
+            {
+                const auto again = library.load (path); // (the next load decodes again)
+                if (again != nullptr)
+                    read = samplesOf (*again);
+            }
+            SampleLibrary::waitForCacheChecks (60000);
+            library.forget (path);
+            juce::MemoryBlock b;
+            check ("after the open: the next load decodes the file again, bit for bit the fresh one, a valid file, nothing more logged",
+                   read == fresh && cachecheck::rebuiltCount() == before + 1 && left.loadFileAsData (b)
+                       && cachecheck::pcm::verify (b.getData(), b.getSize(), 44100.0, (std::int64_t) (fresh.size() / 2)) == cachecheck::Verdict::ok
+                       && ! left.getSiblingFile (left.getFileName() + ".bad").exists());
+            SampleLibrary::setInlineCacheChecks (true);
+        }
+
         // --- FL's plugin database cache (text, its last line the hash) ------------------------------------------------
         {
             FlStudioInstall fl;
@@ -248,6 +306,8 @@
         library.forget (dir.getChildFile ("stereo 190tg.wav").getFullPathName());
         library.forget (dir.getChildFile ("mono 190tg.wav").getFullPathName());
         library.forget (dir.getChildFile ("long 190tg.wav").getFullPathName());
+        library.forget (dir.getChildFile ("later 190tg.wav").getFullPathName());
+        SampleLibrary::setInlineCacheChecks (false); // (the app's way again)
         dir.deleteRecursively();
         return result;
     }
