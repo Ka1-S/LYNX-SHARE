@@ -214,6 +214,15 @@ described (REA_rodada61 §0: flat, no send; FxAudit: unit 1 on, no articulator d
 Vocodex's own state takes its contour from the consonants (no sound change while "To mod" and "To noise" are off), so those two
 switches act. Saved projects keep the state they were saved with.
 
+Round 190ti (QUEUE 0.1.33 item 43): EQUO's and Love Philter's own starts now have the settings of FL's Default presets,
+written by LYNX's code (no bytes of the presets). EQUO: every bank's send level 1 (before 0; a band sends the product of its
+bank's and the master bank's cells, so no send cell acted). Love Philter: eight single SVF units with their inputs up (unit
+1 on), the shaper's mix at half, pattern envelopes and LFOs as single points (off), the maps on and flat, follower
+4096 / 8192, Mod X / Y 512, 2x oversampling. Renders: bit-identical to FL's Default presets on the round's mix at -22 and -12
+LUFS (before: EQUO main output identical, its send 0/10; Love Philter 5/10). The strict no-FL audit finds no dead control
+in either any more (36 / 45 before). Love Philter's start costs what FL's Default costs (about 5x round 190rh's cheaper
+start: 0.23 % of a core). Round 190ti's GATE-190ti.md has the numbers.
+
 ## 19. Soundgoodizer without FL (round 190sn)
 
 Without FL's `a…d.dat`, Soundgoodizer plays the approximation of REA_rodada8 (compressor + limiter). Its scores against FL's

@@ -84,7 +84,11 @@ std::vector<Bytes::Point> lawPoints (const Law& law)
     return points;
 }
 
-// EQUO (REA_rodada61): version 4, every band on at gain 1 (the middle of 0…2), centred, no send
+// EQUO (REA_rodada61): version 4, every band on at gain 1 (the middle of 0…2), centred, no send track. Round 190ti (QUEUE 0.1.33
+// item 43): every bank's send level at 1 too, as FL's own Default preset has them (measured: the same render as FL's Default,
+// GATE in the round's folder). With sends at 0 the bank and master send cells had nothing to act on (36 dead controls in the
+// no-FL audit: a band sends the product of its bank's and the master bank's cells); with no send track nothing is sent
+// either way, so a new EQUO sounds the same.
 std::vector<std::uint8_t> equoState()
 {
     const equofx::State d;
@@ -96,7 +100,7 @@ std::vector<std::uint8_t> equoState()
     for (int bank = 0; bank < equofx::numBanks; ++bank)
         for (int b = 0; b < equofx::numBands; ++b)
             for (int t = 0; t < equofx::numTargets; ++t)
-                s.f (t == 2 ? 0.0 : 1.0); // volume and pan in the middle, nothing sent
+                s.f (1.0); // volume, pan and send level in the middle (round 190ti: the send too; before, 0 = nothing sent)
     for (const auto k : d.knob)
         s.i (k);
     s.i (0), s.i (d.bandwidth), s.i (-1);
@@ -137,15 +141,21 @@ std::vector<std::uint8_t> vocodexState()
     return s.b;
 }
 
-// Love Philter (REA_rodada17 / core/LovePhilter.h): one low-pass unit playing, seven off; every envelope, LFO and map at rest
-std::vector<std::uint8_t> lovePhilterState()
+// Love Philter (REA_rodada17 / core/LovePhilter.h). Round 190ti (QUEUE 0.1.33 item 43): the settings of FL's own Default
+// preset, written by this code (none of the preset's bytes; GATE in the round's folder: the same render as FL's Default).
+// Unit 1 plays, units 2…8 are set up but off: each a single SVF with its input up (IN 128), low out, the shaper's mix at
+// half; every articulator's pattern envelopes and LFO are single points at full (off until switched on) and its maps are
+// on and flat at rest; the follower's attack / release 4096 / 8192, Mod X / Y 512, 2× oversampling. Round 190rh's start
+// (two-stage low-pass, the units' inputs closed, flat envelopes, maps off) left 45 controls with nothing to act on in the
+// no-FL audit (the units' band / high outputs, the shaper's pre amp, the envelopes' and LFOs' switches).
+std::vector<std::uint8_t> lovePhilterState (int oversampling)
 {
     philter::Doc d;
     d.versionWord = 0x000c0003u, d.version = 12;
     Bytes h;
-    for (const int v : { 128, 128, 128, 64, 64, 1 }) // level, LFO, follower level, attack, release, pattern
+    for (const int v : { 128, 128, 128, 4096, 8192, 1 }) // level, LFO, follower level, attack, release, pattern
         h.i (v);
-    for (const int v : { 256, 256, 0, 0, -1, 0, 0 }) // Mod X, Mod Y, –, –, no solo, HQ envelopes off, no oversampling
+    for (const int v : { 512, 512, 0, 0, -1, 0, oversampling }) // Mod X, Mod Y, –, –, no solo, HQ envelopes off, 2× oversampling
         h.i (v);
     for (const int v : { 1, 0, 1, 0, 0 }) // smooth, centre, sync patterns
         h.u8 (v);
@@ -153,41 +163,48 @@ std::vector<std::uint8_t> lovePhilterState()
     h.u8 (0);          // no name
     d.head = h.b;
     d.tail = { 0 };
-    const auto env = [] (int kind, double y, bool on) {
+    const auto env = [] (int kind, std::initializer_list<std::pair<double, double>> pts, int flags, bool on) {
         philter::DocEnv e;
         e.kind = kind;
-        e.pts.resize (2);
-        e.pts[0].dt = 0.0, e.pts[0].y = y;
-        e.pts[1].dt = 1.0, e.pts[1].y = y;
+        double last = 0.0;
+        for (const auto& [x, y] : pts)
+        {
+            philter::DocPoint q;
+            q.dt = x - last, q.y = y;
+            e.pts.push_back (q);
+            last = x;
+        }
+        e.flags = flags;
         e.on = on ? -1 : 0;
-        e.sus = kind == 1 ? 1 : -1;
         return e;
     };
     for (std::size_t k = 0; k < d.u.size(); ++k)
     {
         auto& u = d.u[k];
-        u.p = { 128, 190, 40, 128, 0, 0, 128, 0, 0, 128, k == 0 ? 128 : 0, 0 };
-        u.mode = 2, u.type = 3; // two stages of the low-pass
+        u.p = { 128, 128, 128, 128, 0, 0, 128, 128, 0, 128, 128, 0 }; // cutoff, res, env, L, B, H, WS pre, WS mix, pan, vol, IN, NEXT
+        u.mode = 1, u.type = 0; // a single Chocolate SVF
         u.enabled = k == 0 ? 1 : 0;
-        u.ws = env (3, 0.0, false);
-        u.ws.pts[1].y = 1.0;
+        u.ws = env (3, { { 0.0, 0.0 }, { 1.0, 0.75 } }, 0, true);
+        u.ws.pts[1].tension = 0.75f;
         for (std::size_t t = 0; t < u.art.size(); ++t)
         {
             auto& a = u.art[t];
             const auto centred = t == 0 || t == 2 || t == 3;
             const double rest = centred ? 0.5 : 1.0;
+            a.lead = 1;
             a.base = centred ? 0.0f : 1.0f;
+            a.envDepth = 1.0f, a.lfoDepth = 1.0f;
             for (auto& p : a.pat)
-                p = env (1, rest, false);
+                p = env (1, { { 0.0, 1.0 } }, 1, false);
             for (auto& knobs : a.patKnobs)
             {
                 const std::int32_t adsr[4] { 128, 128, 0, 128 };
                 std::memcpy (knobs.data(), adsr, 16);
             }
-            a.lfo = env (2, 1.0, false);
-            a.lfoKnobs = { 32768, 0, 0, 0, 0 };
+            a.lfo = env (2, { { 0.0, 1.0 } }, 1, false);
+            a.lfoKnobs = { 40000, 0, 0, 0, 0 };
             for (auto& m : a.maps)
-                m = env (3, rest, false);
+                m = env (3, { { 0.0, rest }, { 1.0, rest } }, 0, true);
         }
     }
     return philter::writeDoc (d);
@@ -324,7 +341,7 @@ std::optional<EffectSlot> make (EffectKind kind)
             vocodex::controlsToParams (*s, slot.params);
             return slot;
         }
-        case EffectKind::lovePhilter: return philter::slotFromFl (lovePhilterState());
+        case EffectKind::lovePhilter: return philter::slotFromFl (lovePhilterState (1));
         case EffectKind::convolver: return convolverFromFl (convolverState(), {});
         case EffectKind::distructor:
         {
