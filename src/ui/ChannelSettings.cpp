@@ -4234,13 +4234,23 @@ private:
             const auto text = tr (e.text) + (juce::String (e.shortcut).isNotEmpty() ? "\t" + juce::String (e.shortcut) : juce::String());
             auto safe = juce::Component::SafePointer<SettingsPanel> (this);
             if (key == "Reload")
-                menu.addItem (text, file.existsAsFile(), false, [safe, file] {
+                menu.addItem (text, file.existsAsFile(), false, [safe, path = juce::String::fromUTF8 (c->samplePath.c_str())] {
                     if (safe == nullptr)
                         return;
-                    // (the file may have changed on disk: the library reads it again)
-                    safe->engine.getSampleLibrary().forget (file.getFullPathName());
-                    safe->ref.edit (safe->engine, [path = file.getFullPathName().toStdString()] (ChannelDef& d) { d.samplePath = path; });
+                    // round 190tm (QUEUE 0.1.33 item 91): FL 2026's Reload reads the file from disk again and keeps the channel's
+                    // settings (live check 12-01: a WAV changed on disk, Reload, the new audio with Reverse and the knobs as
+                    // they were). Forgetting the library's copy was not enough: the rack build kept the sampler instrument (its
+                    // path unchanged) and with it the old audio. Round 190tg's reloadSampleEverywhere makes every channel that
+                    // plays the file a new instrument in the next rack build (glitch-free, like any rack change). LYNX keeps
+                    // one copy per file, so the other channels on the same file (FL: each channel keeps its own copy until its
+                    // own Reload) take the new audio too: what plays, exports and draws stays one and the same.
+                    bool araKept = false;
+                    safe->engine.getSampleLibrary().forget (path);
+                    safe->engine.reloadSampleEverywhere (path, araKept);
+                    if (auto* waves = ui::WaveformCache::getInstanceWithoutCreating())
+                        waves->forget (path); // (the Playlist's audio clips and the page draw the new waveform)
                     safe->refresh();
+                    safe->repaint();
                 });
             else if (key == "Save as...")
                 menu.addItem (text, has, false, [safe] { if (safe != nullptr) safe->saveSampleAs(); });

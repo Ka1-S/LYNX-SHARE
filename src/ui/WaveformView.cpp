@@ -200,7 +200,9 @@ void WaveformCache::finished (const juce::String& path, std::shared_ptr<const wa
 {
     {
         std::lock_guard<std::mutex> guard (lock);
-        if (summary != nullptr)
+        if (stale.erase (path) != 0) // (round 190tm: made from the file as it was before a reload)
+            state.erase (path);
+        else if (summary != nullptr)
         {
             ready[path] = std::move (summary);
             state.erase (path);
@@ -210,6 +212,19 @@ void WaveformCache::finished (const juce::String& path, std::shared_ptr<const wa
     }
     if (! cancel.load())
         sendChangeMessage(); // any thread; delivered on the message thread
+}
+
+void WaveformCache::forget (const juce::String& path)
+{
+    {
+        std::lock_guard<std::mutex> guard (lock);
+        ready.erase (path);
+        if (const auto it = state.find (path); it != state.end() && it->second)
+            stale.insert (path);
+        else
+            state.erase (path);
+    }
+    sendChangeMessage();
 }
 
 bool WaveformCache::waitUntilIdle (int timeoutMs)

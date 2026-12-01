@@ -17,6 +17,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -50,6 +51,10 @@ public:
     // --snapshot / tests: waits until every queued analysis is done.
     bool waitUntilIdle (int timeoutMs);
 
+    // UI thread (round 190tm): the file changed on disk (Channel settings › Reload): the waveform held for `path` goes, and
+    // one still being analysed is dropped when it ends; the next find() analyses the file again. Every view repaints.
+    void forget (const juce::String& path);
+
     // the settings changed: every view repaints
     void settingsChanged() { sendChangeMessage(); }
 
@@ -69,6 +74,7 @@ private:
     mutable std::mutex lock;
     std::map<juce::String, std::shared_ptr<const wave::Summary>> ready;
     std::map<juce::String, bool> state; // true = pending, false = failed
+    std::set<juce::String> stale;       // (round 190tm) forgotten while pending: that analysis is dropped
     std::atomic<bool> cancel { false };
     juce::AudioFormatManager formats;
     juce::Image scratch;
