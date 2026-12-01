@@ -12618,6 +12618,75 @@ juce::PopupMenu PlaylistComponent::markerMenu (int index, int x)
     return menu;
 }
 
+// FL's Time markers › submenu (REA_rodada165f-markers §1.4): the ruler menu's and, since round 190tm (QUEUE 0.1.33 item 93,
+// FL 2026 live check 190ti raw/a10), the Playlist ▾ menu's, after Zoom
+juce::PopupMenu PlaylistComponent::timeMarkersMenu (std::int64_t tick)
+{
+    const auto& song = engine.getSong();
+    juce::PopupMenu timeMarkers;
+    // (round 190sj, issue #327: the key map's keys, a remapped one too; they were written in)
+    auto markerKey = [] (const char* id) { return shortcutText != nullptr ? shortcutText (id) : juce::String(); };
+    juce::PopupMenu every;
+    for (auto [bars, text] : { std::pair { 1, TR_NOOP ("Bar") }, { 2, TR_NOOP ("2 bars") }, { 4, TR_NOOP ("4 bars") }, { 8, TR_NOOP ("8 bars") } })
+        every.addItem (tr (text), [this, bars = bars] {
+            engine.editSong ([bars] (Song& s) { markers::addEvery (s, bars); });
+        });
+    timeMarkers.addItem (tr ("Add one...") + markerKey ("playlist.markerAdd"), [this] { runAction ("playlist.markerAdd"); });
+    timeMarkers.addItem (tr ("Add auto") + markerKey ("playlist.markerAuto"), [this] { runAction ("playlist.markerAuto"); });
+    // round 190ta: FL's "Add two..." before Add one every (EEMarkerAddTwoMenu, greyed without a time selection; FL's
+    // "Marker base name" prompt, then "<name> - start" / "<name> - end")
+    timeMarkers.addItem (tr ("Add two..."), song.hasLoop(), false, [this] {
+        auto* window = new juce::AlertWindow (tr ("Marker base name"), {}, juce::MessageBoxIconType::NoIcon, this);
+        window->addTextEditor ("name", {});
+        window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+        window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        juce::Component::SafePointer<PlaylistComponent> safe (this);
+        window->enterModalState (true, juce::ModalCallbackFunction::create ([safe, window] (int result) {
+                                     if (result != 1 || safe == nullptr)
+                                         return;
+                                     const auto base = window->getTextEditorContents ("name").trim().toStdString();
+                                     safe->engine.editSong ([base] (Song& s) { markers::addPair (s, base); });
+                                     safe->repaint();
+                                 }),
+                                 true);
+    });
+    timeMarkers.addSubMenu (tr ("Add one every"), every);
+    timeMarkers.addItem (tr ("Add jump to next bar"), [this, tick] {
+        engine.editSong ([tick] (Song& s) { markers::addJumpToNextBar (s, tick); });
+    });
+    timeMarkers.addItem (tr ("Add time signature change...") + markerKey ("playlist.markerSignature"), [this] { runAction ("playlist.markerSignature"); });
+    {
+        // round 190ti (QUEUE 0.1.33 item 87): FL 2026's "Add key marker ▸" (EEMarkerAddKeyMenu; live check 11-30: after Add
+        // time signature change..., the Piano roll's Root note | Scale menu): a key marker where Add one... puts a marker
+        const auto at = markerAddTick();
+        const auto here = keyregions::stateAt (song.markers(), at);
+        timeMarkers.addSubMenu (tr ("Add key marker"),
+                                PianoRollComponent::keyChoiceMenu (here, -1, [this, at] (keyregions::State k) {
+                                    engine.editSong ([at, k] (Song& s) { keyregions::addKeyMarker (s.markers(), at, k); });
+                                    repaint();
+                                }));
+    }
+    timeMarkers.addItem (tr ("Place loop") + "\tShift+T", [this] { runAction ("playlist.markerLoop"); });
+    // issue #281 (round 190qr): FL's Time markers › Delete, between Place loop and Change to marker loop (queue item 82,
+    // round 190te: FL 2026's Playlist keeps both enabled with no marker and no time selection, live check 190te
+    // raw/fl-04c.png; without one they change nothing)
+    timeMarkers.addItem (tr ("Delete"), true, false, [this] {
+        engine.editSong ([] (Song& s) { markers::deleteInSelection (s); });
+        repaint();
+    });
+    timeMarkers.addItem (tr ("Change to marker loop"), true, false, [this] {
+        engine.editSong ([] (Song& s) { markers::changeToMarkerLoop (s); });
+    });
+    // LYNX's own items after FL's (round 190ti, as the Piano roll's since round 190ta): round 190hq's tempo change (B11,
+    // LYNX extra; FL has no tempo marker), at the time selection's start, else the song position
+    timeMarkers.addSeparator();
+    timeMarkers.addItem (tr ("Add tempo change...") + " (LYNX)", [this] {
+        const auto& sg = engine.getSong();
+        editTempoMarker (sg.hasLoop() ? sg.loopStart : snap ((double) songPositionTick(), true), -1);
+    });
+    return timeMarkers;
+}
+
 juce::PopupMenu PlaylistComponent::rulerMenu (int x, int y)
 {
     const auto& song = engine.getSong();
@@ -12752,70 +12821,9 @@ juce::PopupMenu PlaylistComponent::rulerMenu (int x, int y)
     menu.addItem (tr ("A click on the ruler moves the song position with every tool"), true, ruler::seekWithAnyTool(),
                   [] { workflowextras::setExtra ("playlist.rulerSeeksAnyTool", ! ruler::seekWithAnyTool()); });
 
-    // FL's Playlist menu › Time markers (REA_rodada165f-markers §1.4)
+    // FL's Playlist menu › Time markers (REA_rodada165f-markers §1.4; round 190tm: its own function, the ▾ menu has it too)
     {
-        juce::PopupMenu timeMarkers;
-        // (round 190sj, issue #327: the key map's keys, a remapped one too; they were written in)
-        auto markerKey = [] (const char* id) { return shortcutText != nullptr ? shortcutText (id) : juce::String(); };
-        juce::PopupMenu every;
-        for (auto [bars, text] : { std::pair { 1, TR_NOOP ("Bar") }, { 2, TR_NOOP ("2 bars") }, { 4, TR_NOOP ("4 bars") }, { 8, TR_NOOP ("8 bars") } })
-            every.addItem (tr (text), [this, bars = bars] {
-                engine.editSong ([bars] (Song& s) { markers::addEvery (s, bars); });
-            });
-        timeMarkers.addItem (tr ("Add one...") + markerKey ("playlist.markerAdd"), [this] { runAction ("playlist.markerAdd"); });
-        timeMarkers.addItem (tr ("Add auto") + markerKey ("playlist.markerAuto"), [this] { runAction ("playlist.markerAuto"); });
-        // round 190ta: FL's "Add two..." before Add one every (EEMarkerAddTwoMenu, greyed without a time selection; FL's
-        // "Marker base name" prompt, then "<name> - start" / "<name> - end")
-        timeMarkers.addItem (tr ("Add two..."), song.hasLoop(), false, [this] {
-            auto* window = new juce::AlertWindow (tr ("Marker base name"), {}, juce::MessageBoxIconType::NoIcon, this);
-            window->addTextEditor ("name", {});
-            window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
-            window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
-            juce::Component::SafePointer<PlaylistComponent> safe (this);
-            window->enterModalState (true, juce::ModalCallbackFunction::create ([safe, window] (int result) {
-                                         if (result != 1 || safe == nullptr)
-                                             return;
-                                         const auto base = window->getTextEditorContents ("name").trim().toStdString();
-                                         safe->engine.editSong ([base] (Song& s) { markers::addPair (s, base); });
-                                         safe->repaint();
-                                     }),
-                                     true);
-        });
-        timeMarkers.addSubMenu (tr ("Add one every"), every);
-        timeMarkers.addItem (tr ("Add jump to next bar"), [this, tick] {
-            engine.editSong ([tick] (Song& s) { markers::addJumpToNextBar (s, tick); });
-        });
-        timeMarkers.addItem (tr ("Add time signature change...") + markerKey ("playlist.markerSignature"), [this] { runAction ("playlist.markerSignature"); });
-        {
-            // round 190ti (QUEUE 0.1.33 item 87): FL 2026's "Add key marker ▸" (EEMarkerAddKeyMenu; live check 11-30: after Add
-            // time signature change..., the Piano roll's Root note | Scale menu): a key marker where Add one... puts a marker
-            const auto at = markerAddTick();
-            const auto here = keyregions::stateAt (song.markers(), at);
-            timeMarkers.addSubMenu (tr ("Add key marker"),
-                                    PianoRollComponent::keyChoiceMenu (here, -1, [this, at] (keyregions::State k) {
-                                        engine.editSong ([at, k] (Song& s) { keyregions::addKeyMarker (s.markers(), at, k); });
-                                        repaint();
-                                    }));
-        }
-        timeMarkers.addItem (tr ("Place loop") + "\tShift+T", [this] { runAction ("playlist.markerLoop"); });
-        // issue #281 (round 190qr): FL's Time markers › Delete, between Place loop and Change to marker loop (queue item 82,
-        // round 190te: FL 2026's Playlist keeps both enabled with no marker and no time selection, live check 190te
-        // raw/fl-04c.png; without one they change nothing)
-        timeMarkers.addItem (tr ("Delete"), true, false, [this] {
-            engine.editSong ([] (Song& s) { markers::deleteInSelection (s); });
-            repaint();
-        });
-        timeMarkers.addItem (tr ("Change to marker loop"), true, false, [this] {
-            engine.editSong ([] (Song& s) { markers::changeToMarkerLoop (s); });
-        });
-        // LYNX's own items after FL's (round 190ti, as the Piano roll's since round 190ta): round 190hq's tempo change (B11,
-        // LYNX extra; FL has no tempo marker), at the time selection's start, else the song position
-        timeMarkers.addSeparator();
-        timeMarkers.addItem (tr ("Add tempo change...") + " (LYNX)", [this] {
-            const auto& sg = engine.getSong();
-            editTempoMarker (sg.hasLoop() ? sg.loopStart : snap ((double) songPositionTick(), true), -1);
-        });
-        menu.addSubMenu (tr ("Time markers"), timeMarkers);
+        menu.addSubMenu (tr ("Time markers"), timeMarkersMenu (tick));
 
         juce::PopupMenu quantize;
         const auto current = engine.quantizeSongJumps.load();

@@ -178,7 +178,9 @@ inline int addKeyMarker (Pattern& p, std::int64_t tick, const State& s)
 // The Playlist's key markers (round 190ti: FL 2026's Playlist › Time markers › Add key marker ▸, live check 11-30): song
 // markers of action Key/Scale, named after their key ("C Other Dorian", a note before it in the ruler). FL's marker menu
 // lists no Key/Scale action for them; the Piano roll's rows did not follow one (FL check 11-30: a pattern's rows kept their
-// own shading under a Dorian Playlist marker).
+// own shading under a Dorian Playlist marker). Round 190tm (QUEUE 0.1.33 item 93, FL check 12-01): in Song mode too — a
+// pattern clip under an F♯ Major Playlist marker, opened in the Piano roll: its rows stayed the editor's own (Black notes,
+// and Automatic's own key), its ruler showed no Playlist marker. So the Piano roll reads only its pattern's key markers.
 inline State stateAt (const std::vector<Marker>& markers, std::int64_t tick)
 {
     int found = -1;

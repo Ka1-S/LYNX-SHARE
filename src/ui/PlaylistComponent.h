@@ -1040,6 +1040,11 @@ public:
     // (round 190ol: the menu itself, also for the shots). Issue #281 (round 190qr): `y` is the press; on a marker's tag
     // (markerTagAt) the menu is that marker's, wherever on the tag, as FL's
     juce::PopupMenu rulerMenu (int x, int y = -1);
+    // FL's Time markers › submenu (round 190tm, QUEUE 0.1.33 item 93): the ruler menu's and the Playlist ▾ menu's (FL has it
+    // in both). `jumpTick`: where "Add jump to next bar" puts its skip (the ruler: the clicked bar; the ▾ menu: the song
+    // position, as FL's)
+    juce::PopupMenu timeMarkersMenu (std::int64_t jumpTick);
+    std::int64_t songPositionForMenu() const { return snap ((double) songPositionTick(), true); }
 private:
     static juce::String markerLabel (const Marker& m);   // the text of a marker's tag on the ruler
     int markerTagAt (int x, int y) const;                 // the marker whose tag is under (x, y), or -1
