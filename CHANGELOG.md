@@ -158,6 +158,13 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   position, so FL projects keep FL's sound in the Pattern layout.
 
 **Changed**
+- **Automation in imported FL Studio projects now reaches instruments and effects at FL's exact tick timing.** FL Studio
+  hands an automation clip's value to its target once per tick of the project's PPQ, from the tick's first sample, and the
+  value is the clip's value at the end of that tick. LYNX SHARE read clips at the start of each 128-sample piece, about one
+  FL tick late (a Slicex pitch ramp was −13 dB from FL's render; now −36 dB, and pitch steps match FL's render to its
+  noise floor). The project's PPQ is kept with the LYNX project; LYNX SHARE's own projects keep LYNX's timing. Blocks are
+  cut only on the FL ticks where a value changes: FL's demo songs cost 0.2-1.4 % more CPU, projects without automation
+  nothing.
 - "Darken switched-off tracks" is now off by default (FL draws solo-muted tracks without a veil; #360). Its switch stays in
   Playlist › View and Settings › LYNX extras; a profile where it was switched by hand keeps that choice.
 - Without FL Studio installed, a new EQUO and a new Love Philter start from FL Studio's Default settings (every control
@@ -221,6 +228,8 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - Playlist › Time markers: Delete and Change to marker loop are always available, as in FL Studio.
 
 **Fixed**
+- 3x Osc, DX10, BeepMap and Granulizer could skip a step of their envelopes when a block started right after one of FL's
+  ticks. With blocks cut on FL's ticks a released note could sound forever (the "Sin Synth" of Right Night feeling).
 - Renaming a Mixer slot could crash if the Mixer was rebuilt right after.
 - Linux: dragging files from a Qt file manager onto the Playlist now shows the clip outline while dragging. LYNX asked for
   the file list with the wrong timestamp, which Qt programs refuse (#332; it may also help #333).
