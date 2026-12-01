@@ -1,7 +1,8 @@
 #pragma once
 
-// The Lyrics / Notes panel (round 190ch, LYNX's own; the text and its rules are core/Lyrics.h). It edits the project's
-// Comments (Settings › Info shows the same text), so the notes travel in .lynx and to and from .flp.
+// The Lyrics panel (round 190ch, LYNX's own; the text and its rules are core/Lyrics.h; "Lyrics and notes" until round 190tj
+// added the Notes window). It edits the project's Comments (Settings › Info and Notes › Project show the same text), so the
+// lyrics travel in .lynx and to and from .flp.
 //
 //   left margin   a line with a position shows it ("9.3"); a click moves the playhead there. A heading whose name is a
 //                 Playlist marker's shows a jump mark. The line the song is at is lit while it plays.
@@ -83,6 +84,7 @@ private:
     juce::Label title, searchInfo, footer;
     juce::TextButton closeButton, floatButton, sectionButton, markerButton, exportButton;
     juce::TextEditor search, editor;
+    juce::Label emptyHint; // (round 190tj)
     std::unique_ptr<Margin> margin;
     std::unique_ptr<juce::FileChooser> chooser;
     std::unique_ptr<ui::TimerWhileShowing> whileShowing;

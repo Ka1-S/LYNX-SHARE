@@ -346,6 +346,7 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "ui/VersionsPanel.h"
 #include "ui/CleanVoiceMenu.h"
 #include "ui/LyricsPanel.h"
+#include "ui/NotesPanel.h" // round 190tj (src/Notes190tjCheck.inc)
 #include "ui/ReferenceMatchPanel.h"
 #include "ui/StartFromPanel.h"
 #include "ui/FirstSongTour.h"
@@ -2701,6 +2702,18 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--notes190tjtest"))
+        {
+            // LYNX --notes190tjtest report.txt (round 190tj, issue #358, the Notes window; also in --selftest): src/Notes190tjCheck.inc
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            juce::String log;
+            const auto i = args.indexOf ("--notes190tjtest");
+            const auto result = notes190tjCheck (log);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "notes190tj=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--details190tbtest"))
         {
             // LYNX --details190tbtest report.txt (round 190tb, 0.1.33 details pass; also in --selftest): src/Details190tbCheck.inc
@@ -4796,6 +4809,13 @@ public:
         }
 
         // --bandlabshot <prefix> (round 190ch): Lyrics / Notes, Reference match, Start from and Clean voice, offscreen
+        if (args.contains ("--notes190tjshot"))
+        {
+            // LYNX --notes190tjshot <prefix> (round 190tj, issue #358): the Notes window's pictures (src/Notes190tjCheck.inc)
+            runNotes190tjShot (args[args.indexOf ("--notes190tjshot") + 1].unquoted());
+            quit();
+            return;
+        }
         if (args.contains ("--bandlabshot"))
         {
             runBandlabShot (args[args.indexOf ("--bandlabshot") + 1].unquoted());
@@ -11162,6 +11182,9 @@ private:
         // round 190th (issue #359): what a plugin's child processes get from LYNX (src/Children190thCheck.inc)
         juce::String children190thLog;
         const auto children190thResult = children190thCheck (children190thLog);
+        // round 190tj (issue #358): the Notes window (src/Notes190tjCheck.inc)
+        juce::String notes190tjLog;
+        const auto notes190tjResult = notes190tjCheck (notes190tjLog);
         // round 190rp (0.1.32 Q4, stability): src/Stab190rpCheck.inc
         juce::String stab190rpLog;
         const auto stab190rpResult = stab190rpCheck (stab190rpLog);
@@ -12586,7 +12609,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -12740,6 +12763,7 @@ private:
                << "keysheet190sj=" << keysheet190sjResult << (keysheet190sjResult == "OK" ? juce::String() : " | " + keysheet190sjLog.replace ("\n", "; ")) << "\n"
                << "details190tb=" << details190tbResult << (details190tbResult == "OK" ? juce::String() : " | " + details190tbLog.replace ("\n", "; ")) << "\n"
                << "children190th=" << children190thResult << (children190thResult == "OK" ? juce::String() : " | " + children190thLog.replace ("\n", "; ")) << "\n"
+               << "notes190tj=" << notes190tjResult << (notes190tjResult == "OK" ? juce::String() : " | " + notes190tjLog.replace ("\n", "; ")) << "\n"
                << "stab190rp=" << stab190rpResult << (stab190rpResult == "OK" ? juce::String() : " | " + stab190rpLog.replace ("\n", "; ")) << "\n"
                << "repeats190pm=" << repeats190pmResult << "\n"
                << "mixerqol190qh=" << mixerqol190qhResult << "\n"
@@ -23199,6 +23223,7 @@ private:
 #include "KeySheetCheck190sj.inc" // round 190sj: issue #327, every key of the F1 shortcut sheet runs its action
 #include "Details190tbCheck.inc" // round 190tb: 0.1.33 details pass (hint readouts, FL's pointers and arrows)
 #include "Children190thCheck.inc" // round 190th: issue #359, what a plugin's child processes get from LYNX (Shrub's hang)
+#include "Notes190tjCheck.inc" // round 190tj: issue #358, the Notes window
 #include "Uhe190sjTest.inc" // round 190sj: issues #329 / #255, u-he editors opened, closed and removed (--uhe190sjtest)
 #include "Issue325Check190sg.inc" // round 190sg: issue #325, a sample dropped on an audio clip replaces its channel's sample (FL)
 #include "Qa190rbCheck.inc" // round 190rb: the 0.1.32 quality round's crash / memory fixes, checked

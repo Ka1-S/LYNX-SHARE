@@ -38,6 +38,7 @@
 #include "ui/ImageReadback.h"
 #include "ui/TextCache.h"
 #include "ui/PlaylistComponent.h"
+#include "ui/NotesPanel.h" // round 190tj: "Notes..."
 
 #include "core/SelectionKeep.h"
 #include "core/MuteKeys.h"
@@ -12123,6 +12124,7 @@ juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
                 onCustomizeHeader();
         });
     }
+    addNotesMenuItem (menu, itemnotes::Kind::track, track); // (round 190tj, issue #358)
     return menu;
 }
 
@@ -12608,6 +12610,8 @@ juce::PopupMenu PlaylistComponent::markerMenu (int index, int x)
     // LYNX: the rest of its ruler menu (loop region, time markers, tempo changes, LYNX's extras)
     menu.addSeparator();
     menu.addSubMenu (tr ("Ruler"), rulerMenu (x, -1));
+    if (! marker.isSignature())
+        addNotesMenuItem (menu, itemnotes::Kind::marker, index); // (round 190tj, issue #358)
     return menu;
 }
 
@@ -13009,6 +13013,8 @@ juce::Rectangle<int> PlaylistComponent::openClipMenuForDemo (int index)
 // menu (its layout and header stay as they are)
 juce::PopupMenu PlaylistComponent::withRegionLoopItems (juce::PopupMenu menu, int index)
 {
+    if (menu.getNumItems() > 0)
+        addNotesMenuItem (menu, itemnotes::Kind::clip, index); // (round 190tj, issue #358: every clip menu passes here)
     if (! simpleHeaders || ! regionloop::loopable (engine.getSong(), index) || menu.getNumItems() == 0)
         return menu;
     const auto run = regionloop::runOf (engine.getSong(), index);

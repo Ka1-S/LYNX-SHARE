@@ -18249,3 +18249,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "FlParity190tcTests.inc" // round 190tc (0.1.33 FL parity D1): notes of no length, Discard lengths, Shift+5 rows, ghosts, target links
 #include "Latency356teTests.inc" // round 190te (0.1.33, issue #356): effect slots told the song position of their own audio (LYNX extra)
 #include "CacheCheck190tgTests.inc" // round 190tg (0.1.33, QUEUE item 85): the disk caches' integrity check (core/CacheCheck.h)
+#include "Notes358_190tjTests.inc" // round 190tj (issue #358): the Notes window's texts (core/ItemNotes.h)

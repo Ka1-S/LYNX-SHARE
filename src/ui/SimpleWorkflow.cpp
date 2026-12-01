@@ -617,7 +617,7 @@ SimpleWorkflow::SimpleWorkflow (AudioEngine& e, Host h) : engine (e), host (std:
     tunerButton->onClick = [this] { toggleTuner(); };
     // round 190ch: the project's Lyrics / Notes panel, docked beside the timeline
     auto lyrics = std::make_unique<juce::TextButton> (tr ("Lyrics"));
-    lyrics->setTooltip (tr ("Lyrics and notes of this project"));
+    lyrics->setTooltip (tr ("Lyrics of this project") + "\n" + tr ("The same text as Notes › Project and Project info › Comments.")); // (round 190tj)
     lyrics->setComponentID ("simple.lyrics");
     lyrics->onClick = [this] {
         if (host.toggleLyrics)

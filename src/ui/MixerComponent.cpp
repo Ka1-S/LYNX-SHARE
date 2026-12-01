@@ -9,6 +9,7 @@
 #include "ui/ImageReadback.h"
 #include "engine/Mp3Format.h"
 #include "ui/MixerComponent.h"
+#include "ui/NotesPanel.h" // round 190tj: "Notes..."
 #include "ui/Notices.h" // round 190qx
 #include "ui/AraMenu.h"
 #include "core/SelectionRename.h"
@@ -4961,6 +4962,7 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
     menu.addItem (tr ("Trim unused tracks"), [this] { trimUnusedTracks(); });
     menu.addSeparator();
     mixeroptions::addItems (menu, engine, false);
+    addNotesMenuItem (menu, itemnotes::Kind::insert, t); // (round 190tj, issue #358: LYNX's, after FL's items)
 
     return menu;
 }

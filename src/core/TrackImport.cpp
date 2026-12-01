@@ -1,4 +1,5 @@
 #include "core/TrackImport.h"
+#include "core/ItemNotes.h"
 
 #include <algorithm>
 #include <map>
@@ -557,8 +558,10 @@ Result importTracks (Song& song, const Song& input, const std::vector<int>& chos
         return grooveMap[id] = same != song.grooves.grooves.end() ? same->id : groove::add (song.grooves, *g);
     };
     // a clip of the other project with the open project's numbers (false: what it plays did not come in)
+    std::map<std::uint16_t, std::uint16_t> noteMap; // (round 190tj: the clips' notes go along)
     const auto clipComesIn = [&] (Clip& c) {
         c.uid = 0;
+        c.note = itemnotes::carry (source, song, c.note, noteMap);
         if (c.kind == ClipKind::pattern)
         {
             c.pattern = mapped (patternMap, c.pattern);

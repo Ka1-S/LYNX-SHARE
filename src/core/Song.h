@@ -1809,6 +1809,8 @@ struct MixerTrack
     std::vector<int> returnSendsOn;
     // Live's Crossfade Assign (round 190kc): the crossfader fades this insert at its gain stage. Saved when not none.
     CrossfadeAssign crossfade = CrossfadeAssign::none;
+    // LYNX extra, round 190tj (issue #358, core/ItemNotes.h): the insert's notes in the Notes window. Saved ("notes").
+    std::string notes;
     bool operator== (const MixerTrack&) const = default; // (Online Sessions P2: entity comparison, round 169b)
 };
 
@@ -2036,6 +2038,9 @@ struct Marker
     // notetools::flReferenceScales() (`keyFlScale`), −1 FL's Default (the Piano roll's own scale from here), −2 Black notes (no scale)
     int keyRoot = 0;
     int keyFlScale = -2;
+    // LYNX extra, round 190tj (issue #358, core/ItemNotes.h): the marker's notes in the Notes window (Playlist markers).
+    // Saved apart ("markerNotes" of the arrangement), so an older LYNX keeps the marker.
+    std::string notes;
 
     bool isSignature() const noexcept { return numerator > 0; }
     bool operator== (const Marker&) const = default;
@@ -2372,6 +2377,10 @@ struct Clip
     std::int64_t offset = 0;  // how much of the start of the pattern/audio is skipped (ticks)
     float offsetFraction = 0.0f; // audio clips: sub-tick part of `offset` (-0.5..0.5 ticks; imported FL offsets in ms)
     ClipKind kind = ClipKind::pattern;
+    // LYNX extra, round 190tj (issue #358, core/ItemNotes.h): the clip's notes in the Notes window, 1 + an index into
+    // Song::clipNotes (0 = none, as every clip saved before). Copies share the text until one is edited. In the padding
+    // after `kind`: Clip stays the same size.
+    std::uint16_t note = 0;
     int channel = -1;         // audio clips: channel (audioClip) that holds the sample
     int automation = -1;      // automation clips: index into Song::automations
     std::int64_t fadeIn = 0, fadeOut = 0; // audio clips: fades (ticks)
@@ -2678,6 +2687,9 @@ struct PlaylistTrack
     std::vector<TrackVersion> versions {};
     int activeVersion = 0;
     int versionArrangement = 0;
+    // LYNX extra, round 190tj (issue #358, core/ItemNotes.h): the track's notes in the Notes window. Saved
+    // ("playlistTrackNotes").
+    std::string notes;
     bool operator== (const PlaylistTrack&) const = default;
 };
 
@@ -3372,6 +3384,9 @@ struct Song
     // clip grid. Entries are only appended while a project is open (a voice that plays one keeps its index); the save
     // writes the used ones only. Empty: no cost.
     std::vector<ClipEnvelope> clipEnvelopes;
+    // round 190tj (issue #358, core/ItemNotes.h): the clips' notes (Clip::note − 1). Entries no clip uses any more are left
+    // until the project is saved (a file holds only the texts its clips use)
+    std::vector<std::string> clipNotes;
     std::vector<Modulator> modulators; // round 177b: LYNX's modulators (empty: no cost)
     // round 190kx (core/AraLink.h): the ARA documents of the plugins the song's audio clip channels are edited in (their
     // edits: Melodyne's notes...), as each plugin archived them at the last save; empty: none (no cost)
