@@ -86,7 +86,7 @@ PdcPlan computePdc (const Song& song, const std::vector<int>& channelLatency, co
             const auto& slots = song.mixer[(std::size_t) t].effects;
 
             for (std::size_t s = 0; s < slots.size() && s < slotLatency[(std::size_t) t].size(); ++s)
-                if (song.slotActive (slots[s]))
+                if (song.slotActive (song.mixer[(std::size_t) t], slots[s]))
                     sum += slotLat (t, s);
         }
 
@@ -101,7 +101,7 @@ PdcPlan computePdc (const Song& song, const std::vector<int>& channelLatency, co
             const auto& slots = song.mixer[(std::size_t) t].effects;
             const auto end = afterSlot ? slot + 1 : slot; // (a Transmitter's sends leave after its own latency)
             for (int s = 0; s < end && s < (int) slots.size() && s < (int) slotLatency[(std::size_t) t].size(); ++s)
-                if (song.slotActive (slots[(std::size_t) s]))
+                if (song.slotActive (song.mixer[(std::size_t) t], slots[(std::size_t) s]))
                     sum += slotLat (t, (std::size_t) s);
         }
         return sum;
@@ -133,7 +133,7 @@ PdcPlan computePdc (const Song& song, const std::vector<int>& channelLatency, co
             for (const auto source : list[s])
                 if (source > 0 && planned[(std::size_t) source] != 0)
                     plan.inAlign[(std::size_t) t] = std::max (plan.inAlign[(std::size_t) t], plan.outLat[(std::size_t) source] - before);
-            if (song.slotActive (slots[s]) && t < (int) slotLatency.size() && s < slotLatency[(std::size_t) t].size())
+            if (song.slotActive (song.mixer[(std::size_t) t], slots[s]) && t < (int) slotLatency.size() && s < slotLatency[(std::size_t) t].size())
                 before += slotLat (t, s);
         }
     };
@@ -197,7 +197,7 @@ PdcPlan computePdc (const Song& song, const std::vector<int>& channelLatency, co
         for (std::size_t s = 0; s < slots.size(); ++s)
         {
             lags[s] = run;
-            if (song.slotActive (slots[s]) && t < (int) slotLatency.size() && s < slotLatency[(std::size_t) t].size())
+            if (song.slotActive (song.mixer[(std::size_t) t], slots[s]) && t < (int) slotLatency.size() && s < slotLatency[(std::size_t) t].size())
                 run += slotLat (t, s);
         }
     }

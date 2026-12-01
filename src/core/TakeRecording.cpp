@@ -129,6 +129,8 @@ std::vector<Part> loopPasses (const Placement& p, std::int64_t loopStart, std::i
 int playbackInsert (const Song& song, int recordedOn, RecordSource point)
 {
     const auto inserts = (int) song.mixer.size();
+    if (recordedOn == 0 && inserts > 0) // (round 190to: a take of the Master plays through the Master, where it goes)
+        return 0;
     if (recordedOn <= 0 || recordedOn >= inserts)
         return -1;
     if (point == RecordSource::externalInput)

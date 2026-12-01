@@ -1711,6 +1711,11 @@ struct MixerTrack
     // and "Unmute all" leaves its mute as it is
     bool lockState = false;
     CowVector<EffectSlot> effects; // up to maxEffectSlots, processed in order
+    // FL's per-insert effects switch (round 190to, item 96; FL .flp 0xEC flags bit 0x04, REA_rodada146 FUN_00f3d620 "effects
+    // on"; FL 2026 live check 190tm g04/g05): the strip's "Enable effect slots / view editors" icon and the Effects panel's FX
+    // button. Off, the insert's whole chain is bypassed (Song::slotActive) while every slot keeps its own on / off switch;
+    // on again restores that mix. Saved in .lynx ("effectsOff": true) only when off.
+    bool effectsOn = true;
     // The effect slot rows the insert shows (FL 2026.2; core/MixerOps.h effectRowCount): 0 = FL's 10, else 1 ..
     // maxEffectSlots (rows added with the "+" tab, or FL's "Number of effect slots on new mixer tracks"). Rows holding an
     // effect are always shown. Saved in .lynx ("slotRows") when not 0.
@@ -3385,6 +3390,8 @@ struct Song
     std::string dataFolder;
     // whether an effect slot processes: switched on, and not a substitute while the substitutes are bypassed
     bool slotActive (const EffectSlot& slot) const noexcept { return slot.enabled && ! (substitutesBypassed && slot.isSubstitute()); }
+    // ... on its insert: also off while the insert's effects switch is (MixerTrack::effectsOn, FL's per-insert flag; round 190to)
+    bool slotActive (const MixerTrack& track, const EffectSlot& slot) const noexcept { return track.effectsOn && slotActive (slot); }
     CowVector<Automation> automations; // (round 190sz: shared with the undo history until changed, core/CowVector.h)
     // audio clip envelopes (round 190gi, core/ClipEnvelope.h): Clip::envelope indexes it, from every arrangement and the
     // clip grid. Entries are only appended while a project is open (a voice that plays one keeps its index); the save

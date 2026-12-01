@@ -469,9 +469,22 @@ int setPdcForAllTracks (Song& song);
 std::vector<int> playlistTracksOn (const Song& song, const std::vector<int>& inserts);
 std::vector<int> channelsOn (const Song& song, const std::vector<int>& inserts);
 
-// All effects of the insert on or off (the "effects" switch).
+// All effects of the insert on or off (every slot's own switch).
 void setAllEffectsEnabled (Song& song, int track, bool enabled);
 bool anyEffectEnabled (const Song& song, int track) noexcept;
+
+// FL's per-insert effects switch (round 190to, item 96: MixerTrack::effectsOn; the strip's "Enable effect slots / view
+// editors" icon, the Effects panel's FX button, the Simple layout's chain bypass and the Playlist inserts' FX switch). Off,
+// the whole chain is bypassed and each slot keeps its own switch (FL 2026 live check 190tm g04/g05).
+bool effectsOn (const Song& song, int track) noexcept;
+void setEffectsOn (Song& song, int track, bool on);
+// whether the insert's effects play: the switch on and at least one slot on (the plug icon's orange)
+bool effectsPlaying (const Song& song, int track) noexcept;
+// For a format without the switch (.als, DAWproject, FL Studio Mobile, a copy for LYNX 0.1.32): every slot of an insert
+// whose switch is off is switched off and the switch on again, so the file sounds as LYNX plays it (only the slots' own
+// switches are lost). Returns the inserts it changed.
+std::vector<int> foldEffectsSwitch (Song& song);
+bool anyEffectsSwitchedOff (const Song& song) noexcept;
 
 // --- FL's Disk recording (round 167a, REA_rodada167a §4 / §7) -------------------------------------------------------
 // "Auto-create audio clip": what "Render armed / selected tracks to wave file(s)" puts in the project afterwards. Per file,

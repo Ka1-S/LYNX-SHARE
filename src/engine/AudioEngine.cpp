@@ -1638,7 +1638,8 @@ void AudioEngine::setInsertArmed (int track, bool armed)
     const auto it = std::find (armedInserts.begin(), armedInserts.end(), track);
     const auto wasArmed = it != armedInserts.end();
 
-    if (armed == wasArmed || track <= 0)
+    // (round 190to: the Master too — FL 2026's Master strip has "Arm disk recording", live check raw a09)
+    if (armed == wasArmed || track < 0 || track >= maxMixerTracks)
         return;
 
     if (armed && isInsertRecordSafe (track)) // record safe (round 163): never armed by accident
@@ -2653,7 +2654,7 @@ void AudioEngine::startAudioTake()
 
     for (const auto t : armedInserts)
     {
-        if (t <= 0 || t >= (int) song.mixer.size() || (int) wanted.size() >= maxTakes)
+        if (t < 0 || t >= (int) song.mixer.size() || (int) wanted.size() >= maxTakes) // (round 190to: the Master too)
             continue;
         const auto& mt = song.mixer[(std::size_t) t];
         const auto [first, count] = inputChannelsOf (mt, deviceChannels);
@@ -2695,8 +2696,8 @@ void AudioEngine::startAudioTake()
             if (count > 0)
                 wanted.push_back ({ target, first, count });
         }
-        if (wanted.empty()) // (no insert could take it: the old way, a new insert for the take)
-            wanted.push_back ({ 0, 0, juce::jmin (2, deviceChannels) });
+        if (wanted.empty()) // (no insert could take it: the old way, a new insert for the take; -1 = no insert, round 190to)
+            wanted.push_back ({ -1, 0, juce::jmin (2, deviceChannels) });
     }
 
     if (wanted.empty())
@@ -2740,13 +2741,14 @@ void AudioEngine::startAudioTake()
     for (const auto& w : wanted)
     {
         juce::String insert;
-        if (w.track > 0)
-            insert = song.mixer[(std::size_t) w.track].name.empty() ? "Insert " + juce::String (w.track)
-                                                                    : juce::String::fromUTF8 (song.mixer[(std::size_t) w.track].name.c_str());
+        if (w.track >= 0) // (round 190to: the Master's take is "<project>_<date>_Master", FL's name, raw a09)
+            insert = ! song.mixer[(std::size_t) w.track].name.empty() ? juce::String::fromUTF8 (song.mixer[(std::size_t) w.track].name.c_str())
+                     : w.track == 0                                    ? juce::String ("Master")
+                                                                       : "Insert " + juce::String (w.track);
         if (w.dry)
             insert += " DI"; // the dry take of "also record the dry input (LYNX)"
         juce::File file;
-        auto recordTo = w.track > 0 ? juce::String::fromUTF8 (song.mixer[(std::size_t) w.track].recordTo.c_str()) : juce::String();
+        auto recordTo = w.track >= 0 ? juce::String::fromUTF8 (song.mixer[(std::size_t) w.track].recordTo.c_str()) : juce::String();
         if (! juce::File::isAbsolutePath (recordTo)) // (an imported "C:\\..." on Linux / macOS: not a place here; round 190ri)
             recordTo.clear();
         if (w.dry && recordTo.isNotEmpty())

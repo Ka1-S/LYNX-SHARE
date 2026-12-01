@@ -2735,6 +2735,10 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
         track.muted = (insert.flags & 0x08) == 0;
         track.invertPhase = (insert.flags & 0x01) != 0;
         track.swapChannels = (insert.flags & 0x02) != 0;
+        // round 190to (item 96): FL's per-insert effects switch, bit 0x04 "effects on" (REA_rodada146, FL's insert writer
+        // FUN_00f3d620; FL 2026 /R renders 190to: an insert saved without it plays none of its effects, each slot's own
+        // switch kept)
+        track.effectsOn = (insert.flags & 0x04) != 0;
         track.solo = insert.index > 0 && (insert.flags & 0x1000) != 0;
         // REA round 146a (FL's insert writer FUN_00f3d620): bits 6-7 = dock (0 left, 1 middle, 2 right), 0x400 separator
         track.separator = insert.index > 0 && (insert.flags & 0x400) != 0;

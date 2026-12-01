@@ -13571,3 +13571,4 @@ countries: ru by kz
 "Lyrics of this project" = "Текст песни этого проекта"
 "Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "Автоматизация мастер-регуляторов Slicex (level, randomness, LFO, pitch, Mod X / Y) и регулятора PITCH канала Slicex в этой версии ничего не делает: {0}"
 "Enable effect slots / view editors" = "Включить слоты эффектов / показать редакторы"
+"Inserts with their effects switched off have every effect slot switched off instead (each slot's own switch is not kept): {0}" = "У инсертов с выключенными эффектами вместо этого выключен каждый слот эффекта (собственный переключатель каждого слота не сохраняется): {0}"

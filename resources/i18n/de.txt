@@ -13571,3 +13571,4 @@ countries: de at ch li lu
 "Lyrics of this project" = "Text dieses Projekts"
 "Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "Die Automation der Master-Regler von Slicex (Level, Randomness, LFO, Pitch, Mod X / Y) und des PITCH-Reglers eines Slicex-Kanals bewirkt in dieser Version nichts: {0}"
 "Enable effect slots / view editors" = "Effekt-Slots aktivieren / Editoren anzeigen"
+"Inserts with their effects switched off have every effect slot switched off instead (each slot's own switch is not kept): {0}" = "Inserts mit ausgeschalteten Effekten haben stattdessen jeden Effekt-Slot ausgeschaltet (der eigene Schalter jedes Slots bleibt nicht erhalten): {0}"

@@ -142,10 +142,11 @@ void forEachHardwareInsert (const Song& song, F&& f)
     for (const auto& t : song.mixer)
         for (const auto& fx : t.effects)
         {
+            const auto on = fx.enabled && t.effectsOn; // (round 190to: and the insert's effects switch)
             if (fx.kind == EffectKind::hardwareInsert)
-                f (fx, fx.enabled);
+                f (fx, on);
             else if (fx.kind == EffectKind::patcher)
-                forEachHardwareInsert (fx.patcher, fx.enabled, f);
+                forEachHardwareInsert (fx.patcher, on, f);
         }
     for (const auto& c : song.channels)
         if (c.instrument == InstrumentKind::patcher)

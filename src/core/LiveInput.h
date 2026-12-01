@@ -115,11 +115,12 @@ constexpr InputMonitor monitorFromKey (int stored, bool present) noexcept
 
 // What a left-click on an insert's arm switch (the Mixer's, or an audio track's record button in the Playlist) does.
 // FL 2026 (measured, round 165 issue11d): it arms at once, with or without an audio input source — no prompt, the file
-// name is automatic; the missing input is reported when recording starts. A second click disarms. The Master has none.
+// name is automatic; the missing input is reported when recording starts. A second click disarms. Round 190to (FL 2026
+// live check, raw a09): the Master has one too ("Record to: <project>_<date>_Master.wav").
 enum class ArmClick { none, arm, disarm };
 inline ArmClick armClick (int track, bool armed) noexcept
 {
-    if (track <= 0)
+    if (track < 0)
         return ArmClick::none;
     return armed ? ArmClick::disarm : ArmClick::arm;
 }

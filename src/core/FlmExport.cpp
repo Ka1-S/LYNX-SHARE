@@ -9,6 +9,7 @@
 #include <tuple>
 
 #include "core/Effects.h"
+#include "core/MixerOps.h"
 #include "core/FlmDwSampler.h"
 #include "core/FlmFormat.h"
 #include "core/FlmSlicer.h"
@@ -673,6 +674,22 @@ bool onMutedRow (const Song& song, const Clip& clip) noexcept
 
 FlmExportResult exportFlm (const Song& song, const FlmExportOptions& options)
 {
+    // round 190to (item 96): FL's per-insert effects switch. FL Studio Mobile has none (only each effect's own switch), so
+    // an insert whose effects are switched off goes over with every effect off: the same sound, the slots' switches lost
+    if (mixerops::anyEffectsSwitchedOff (song))
+    {
+        auto folded = song;
+        const auto off = mixerops::foldEffectsSwitch (folded);
+        auto result = exportFlm (folded, options);
+        std::string names;
+        for (const auto t : off)
+        {
+            const auto& name = song.mixer[(std::size_t) t].name;
+            names += (names.empty() ? "" : ", ") + (t == 0 ? std::string ("Master") : ! name.empty() ? name : "Insert " + std::to_string (t));
+        }
+        result.lost.push_back ({ "Inserts with their effects switched off have every effect slot switched off instead (each slot's own switch is not kept): {0}", names, false });
+        return result;
+    }
     FlmExportResult result;
     Ctx ctx { song, options, {}, {}, {}, {}, {}, {}, -1 };
     auto& p = ctx.project;

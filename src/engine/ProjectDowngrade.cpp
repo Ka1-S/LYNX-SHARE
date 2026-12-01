@@ -2627,6 +2627,9 @@ void toRelease0131 (juce::var& root, Losses& lost)
 //   channels (one step to the children, Rule::oneStep). 0.1.32 plays every held note by the generator rule (its "off" at
 //   the channel's next note), so those indices go: 0.1.32 plays them one step long, as its own .flp import does. A line
 //   for the Sampler / audio clip ones; a Layer's step plays one step in both releases, so no line for those.
+// - round 190to (item 96): a mixer insert's "effectsOn": false (FL's per-insert effects switch): written as every slot of
+//   the insert switched off (0.1.32's way to say it: the same sound), the key dropped, a view line (the slots' own
+//   switches are lost there);
 // - round 190tk: root "flAutomationPpq" (an imported FL project's PPQ: FL's automation timing): kept, no line. 0.1.32 reads
 //   root keys by name and ignores it, so a copy plays LYNX's own automation timing there (timing only, nothing is lost).
 // Not in projects, so nothing to change here: every other 0.1.33 step's settings (ui-options, toolbar presets, the
@@ -2851,6 +2854,31 @@ void toRelease0132 (juce::var& root, Losses& lost)
     // round 190tj (issue #358): the Notes window's notes on Playlist tracks, Mixer inserts, markers and clips (one line;
     // the project notes, FL's Comments, stay)
     itemNotesFor0132 (root, lost);
+
+    // round 190to (item 96): FL's per-insert effects switch ("effectsOn": false). 0.1.32 has no such switch (it would play
+    // the effects again), so it is written the way 0.1.32 can say it: every slot of the insert switched off (the same
+    // sound there) and the key dropped. A view line names the inserts: switching the effects on again there turns every
+    // slot on (each slot's own switch is not kept).
+    {
+        juce::StringArray off;
+        if (auto* mixer = arrayOf (root["mixer"]))
+            for (int t = 0; t < mixer->size(); ++t)
+                if (auto* m = objectOf ((*mixer)[t]); m != nullptr && m->hasProperty ("effectsOn"))
+                {
+                    if (! (bool) m->getProperty ("effectsOn"))
+                    {
+                        if (auto* fx = arrayOf (m->getProperty ("effects")))
+                            for (auto& e : *fx)
+                                if (auto* eo = objectOf (e))
+                                    eo->setProperty ("on", false);
+                        addOnce (off, insertName (root["mixer"], t));
+                    }
+                    drop (*m, "effectsOn");
+                }
+        if (! off.isEmpty())
+            lost.push_back ({ TR_NOOP ("Inserts with their effects switched off have every effect slot switched off instead (each slot's own switch is not kept): {0}"),
+                              listOf (off), false });
+    }
 }
 
 struct Step

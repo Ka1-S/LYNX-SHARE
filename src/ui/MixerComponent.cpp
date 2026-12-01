@@ -105,6 +105,21 @@ constexpr int masterScaleWidth = 17; // the dB numbers beside the master meter (
 double trackLatencyMs (const AudioEngine& engine, int t);
 juce::PopupMenu trackLatencyMenu (AudioEngine& engine, int t);
 
+// round 190tm / 190to: FL's "Enable effect slots / view editors" plug (a strip's icon row and the Current column)
+void paintPlugIcon (juce::Graphics& g, juce::Rectangle<float> b, juce::Colour ink)
+{
+    const auto cx = b.getCentreX(), top = b.getY() + 1.0f;
+    g.setColour (ink);
+    g.fillRoundedRectangle (cx - 4.0f, top, 8.0f, 6.0f, 3.0f); // the plug's dome
+    g.fillRect (cx - 3.0f, top + 5.0f, 6.0f, 2.0f);            // its collar
+    g.fillRect (cx - 2.0f, top + 7.0f, 1.0f, 2.5f);            // the prongs
+    g.fillRect (cx + 1.0f, top + 7.0f, 1.0f, 2.5f);
+    g.fillRect (cx - 0.5f, top + 6.5f, 1.0f, 4.5f);            // the arrow down
+    juce::Path head;
+    head.addTriangle (cx - 2.5f, top + 10.0f, cx + 2.5f, top + 10.0f, cx, top + 12.5f);
+    g.fillPath (head);
+}
+
 // FL's locked state (Shift+click on a mute switch or a slot LED): an open padlock in the current colour in the LED's
 // place (round 190kn; FL 2026, details190kn raw/f05: a 10 x 5 body under a shackle open on the left, 13 px tall)
 void paintLockedLed (juce::Graphics& g, juce::Rectangle<float> m)
@@ -725,13 +740,19 @@ MixerStrips::Rows MixerStrips::rows() const noexcept
     // round 190tm (issue #361, FL 2026 live check 12-01): FL's icon row above the route arrow, in every layout: "Enable effect
     // slots / view editors", "Track latency", "Arm disk recording" (the arm moved here from the header, FL's place)
     r.iconsTop = laneTop() - arrowRowHeight - 2 - iconRows * iconPitch;
+    r.clockTop = r.iconsTop + iconPitch;
     r.armY = r.iconsTop + 2 * iconPitch + (iconPitch - 13) / 2;
     auto bottom = r.iconsTop - r.readoutHeight - 4; // (round 190io: FL's route arrow at the strip's foot)
     if (flInsertList()) // FL's Extra large (round 190jd): the used slots' names under the fader, above the icon row
     {
+        // round 190to (FL 2026 live check, raw a12 / a12m): FL splits the icon row here: "Track latency" and "Arm disk
+        // recording" right under the fader, the plug ("Enable effect slots") under the slots' names, above the route arrow
+        r.iconsTop = laneTop() - arrowRowHeight - 2 - iconPitch;
         r.insertsHeight = stripinserts::height (stripinserts::flExtraLarge, stripinserts::rowsFor (getHeight()));
         r.insertsTop = r.iconsTop - r.insertsHeight;
-        bottom = r.insertsTop - r.readoutHeight - 4;
+        r.clockTop = r.insertsTop - 2 * iconPitch;
+        r.armY = r.clockTop + iconPitch + (iconPitch - 13) / 2;
+        bottom = r.clockTop - r.readoutHeight - 4;
     }
     // round 190qh: the correlation bar and the peak value box (LYNX extras, off by default) under the dB read-out
     if (const auto extras = extrasHeight(); extras > 0)
@@ -1179,6 +1200,18 @@ void MixerStrips::paintCurrentStrip (juce::Graphics& g)
     }
     if (! cachePainting) // (cached: drawn over the picture, paintMeterLevels)
         paintCurrentMeter (g);
+    // round 190to (FL 2026 raw a02 / a12): the icon row's plug, dim (FL draws it so, with or without effects on C), and the
+    // Current track's arm (not in Extra large)
+    paintPlugIcon (g, currentPlugIcon().toFloat(), colour::textDisabled.withAlpha (0.55f));
+    if (const auto arm = currentArmArea(); ! arm.isEmpty())
+    {
+        const auto armed = c > 0 && engine.isInsertArmed (c);
+        const auto r = arm.toFloat().reduced (2.0f);
+        g.setColour (armed ? colour::record : colour::bg0);
+        g.fillEllipse (r);
+        g.setColour (armed ? colour::record.brighter (0.3f) : colour::borderStrong);
+        g.drawEllipse (r, 1.0f);
+    }
     if (isSelected)
     {
         g.setColour (colour::ledOn);
@@ -1209,8 +1242,37 @@ int MixerStrips::selectCurrent()
     return c;
 }
 
+juce::Rectangle<int> MixerStrips::currentPlugIcon() const noexcept
+{
+    if (currentX == hiddenX)
+        return {};
+    const auto w = stripWidthOf (currentStrip) - spec().gap;
+    return { stripX (currentStrip) + (w - 14) / 2, effectSlotsIcon (0).getY(), 14, 14 };
+}
+
+juce::Rectangle<int> MixerStrips::currentArmArea() const noexcept
+{
+    if (currentX == hiddenX || flInsertList()) // (FL's Extra large: the Current column has the plug only, raw a12)
+        return {};
+    const auto w = stripWidthOf (currentStrip) - spec().gap;
+    return { stripX (currentStrip) + (w - 13) / 2, armArea (0).getY(), 13, 13 };
+}
+
 void MixerStrips::currentMouseDown (const juce::MouseEvent& e)
 {
+    // round 190to: the Current column's arm (FL: arms the Current track and selects it, raw a10)
+    if (const auto arm = currentArmArea(); ! arm.isEmpty() && arm.expanded (1).contains (e.getPosition()))
+    {
+        if (const auto c = selectCurrent(); c > 0)
+        {
+            if (flmods::popup (e.mods))
+                mixerinput::chooseRecordTo (engine, c);
+            else
+                mixerinput::toggleArm (engine, c, this);
+        }
+        repaint();
+        return;
+    }
     if (const auto c = selectCurrent(); c > 0 && flmods::popup (e.mods))
         showMenu (c); // FL: "Mixer track (Current)"
 }
@@ -1399,7 +1461,7 @@ juce::Rectangle<int> MixerStrips::effectSlotsIcon (int t) const
 
 juce::Rectangle<int> MixerStrips::latencyIcon (int t) const
 {
-    return effectSlotsIcon (t).translated (0, iconPitch);
+    return effectSlotsIcon (t).withY (rows().clockTop + (iconPitch - 14) / 2); // (round 190to: its own row, Extra large)
 }
 
 juce::Rectangle<int> MixerStrips::inputArea (int t) const
@@ -1631,7 +1693,9 @@ void MixerStrips::paintStripInserts (juce::Graphics& g, int t)
             g.setColour (dotHot ? colour::textPrimary : colour::textSecondary.withAlpha (0.7f));
             g.drawEllipse (dot.reduced (0.5f), 1.0f);
         }
-        g.setColour (slot.enabled ? colour::textPrimary : colour::textSecondary.withAlpha (0.6f));
+        // (round 190to: the names dim while the insert's effects switch is off; the dots keep each slot's own switch, as FL's LEDs)
+        const auto playing = slot.enabled && engine.getSong().mixer[(std::size_t) t].effectsOn;
+        g.setColour (playing ? colour::textPrimary : colour::textSecondary.withAlpha (0.6f));
         textcache::drawText (g, quickpick::slotName (engine, slot), row.withTrimmedLeft (led + 1).withTrimmedRight (2), juce::Justification::centredLeft, true);
     }
     // more rows than fit: a thin scroll mark at the right edge
@@ -1668,13 +1732,17 @@ void MixerStrips::paintFlInsertList (juce::Graphics& g, int t)
     const auto hoveredHere = hoverTrack == t && hoverPart == Part::inserts;
     const auto f = font (11.0f);
     g.setFont (f);
-    // FL: empty cells (53,37,36) on a (56,40,39) strip with lighter 1 px lines; used cells (47,31,30)
+    // FL: empty cells (53,37,36) on a (56,40,39) strip with lighter 1 px lines; used cells (47,31,30). Round 190to (FL 2026
+    // live check, raw a12i / a12j): a slot that doesn't play — switched off itself, or every slot of an insert whose effects
+    // switch is off — has no darker cell and its name dims
+    const auto insertOn = engine.getSong().mixer[(std::size_t) t].effectsOn;
     for (int r = 0; r < rows; ++r)
     {
         const auto item = first + r;
         const auto row = juce::Rectangle<int> (box.getX() - 1, box.getY() + r * geo.rowHeight, box.getWidth() + 2, geo.rowHeight);
         const auto used = item < effects;
-        g.setColour (juce::Colours::black.withAlpha (used ? 0.17f : 0.06f));
+        const auto playing = used && insertOn && fx[(std::size_t) item].enabled;
+        g.setColour (juce::Colours::black.withAlpha (playing ? 0.17f : 0.06f));
         g.fillRect (row.withTrimmedTop (1));
         g.setColour (juce::Colours::white.withAlpha (0.025f));
         g.fillRect (row.withHeight (1));
@@ -1689,7 +1757,7 @@ void MixerStrips::paintFlInsertList (juce::Graphics& g, int t)
         }
         const auto& slot = fx[(std::size_t) item];
         const auto text = row.withTrimmedLeft (4).withTrimmedRight (2);
-        g.setColour (juce::Colour (0xffc6d3d9).withAlpha (slot.enabled ? 1.0f : 0.5f)); // (FL's text; a bypassed one dims, no mark)
+        g.setColour (juce::Colour (0xffc6d3d9).withAlpha (playing ? 1.0f : 0.5f)); // (FL's text; a bypassed one dims, no mark)
         textcache::drawText (g, theme::fitMiddle (quickpick::slotName (engine, slot), f, (float) text.getWidth()), text, juce::Justification::centredLeft, false);
     }
     if (const auto items = stripinserts::itemCount (geo, effects); items > rows)
@@ -1884,7 +1952,7 @@ MixerStrips::Part MixerStrips::partAt (int t, juce::Point<int> p) const
     if (t > 0 && t < (int) foldHead.size() && foldHead[(std::size_t) t] && foldArea (t).contains (p))
         return Part::fold;
 
-    if (t > 0 && armArea (t).expanded (1).contains (p))
+    if (t >= 0 && armArea (t).expanded (1).contains (p)) // (round 190to: the Master's too, FL 2026 raw a09)
         return Part::arm;
     if (effectSlotsIcon (t).expanded (1).contains (p)) // (round 190tm, #361)
         return Part::effectSlots;
@@ -2148,22 +2216,13 @@ void MixerStrips::paint (juce::Graphics& g)
         if (needs (effectSlotsIcon (t).getUnion (latencyIcon (t))))
         {
             const auto hasFx = ! track.effects.empty();
-            const auto fxOn = hasFx && mixerops::anyEffectEnabled (song, t);
+            const auto fxOn = hasFx && track.effectsOn; // (round 190to: FL's per-insert switch; the slots keep their own)
             const auto plugHot = hovered (Part::effectSlots) && hoverTrack == t;
             auto ink = fxOn ? colour::warning : hasFx ? colour::textSecondary : colour::textDisabled.withAlpha (0.55f);
             if (plugHot)
                 ink = ink.brighter (0.35f);
             const auto b = effectSlotsIcon (t).toFloat();
-            const auto cx = b.getCentreX(), top = b.getY() + 1.0f;
-            g.setColour (ink);
-            g.fillRoundedRectangle (cx - 4.0f, top, 8.0f, 6.0f, 3.0f);        // the plug's dome
-            g.fillRect (cx - 3.0f, top + 5.0f, 6.0f, 2.0f);                  // its collar
-            g.fillRect (cx - 2.0f, top + 7.0f, 1.0f, 2.5f);                  // the prongs
-            g.fillRect (cx + 1.0f, top + 7.0f, 1.0f, 2.5f);
-            g.fillRect (cx - 0.5f, top + 6.5f, 1.0f, 4.5f);                  // the arrow down
-            juce::Path head;
-            head.addTriangle (cx - 2.5f, top + 10.0f, cx + 2.5f, top + 10.0f, cx, top + 12.5f);
-            g.fillPath (head);
+            paintPlugIcon (g, b, ink);
             if (plugHot)
             {
                 g.setColour (colour::textSecondary.withAlpha (0.6f));
@@ -2182,8 +2241,9 @@ void MixerStrips::paint (juce::Graphics& g)
             g.fillRect (m.x - 0.1f, m.y - 0.6f, c.getWidth() * 0.3f, 1.2f);        // the minute hand, right
         }
 
-        // record arm: the input recording goes through this insert (round 190tm: in FL's icon row, under the clock)
-        if (t > 0 && needs (armArea (t).getUnion (inputArea (t))))
+        // record arm: the input recording goes through this insert (round 190tm: in FL's icon row, under the clock; round
+        // 190to: the Master has it too, FL 2026 raw a09)
+        if (t >= 0 && needs (armArea (t).getUnion (inputArea (t))))
         {
             const auto armed = engine.isInsertArmed (t);
             const auto r = armArea (t).toFloat().reduced (2.0f);
@@ -2198,7 +2258,7 @@ void MixerStrips::paint (juce::Graphics& g)
             }
 
             // the input level (inserts with an audio input source)
-            if (track.inputChannel >= 0 && (std::size_t) t < inputLevels.size())
+            if (t > 0 && track.inputChannel >= 0 && (std::size_t) t < inputLevels.size())
             {
                 const auto bar = inputArea (t).toFloat();
                 theme::fillRoundRect (g, bar, 1.0f, colour::bg0);
@@ -2258,7 +2318,7 @@ void MixerStrips::paint (juce::Graphics& g)
 
         if (! track.effects.empty() && sp.fxBadge)
         {
-            const auto on = mixerops::anyEffectEnabled (song, t);
+            const auto on = mixerops::effectsPlaying (song, t); // (round 190to: and the insert's effects switch)
             g.setColour (bandInk.withAlpha (on ? 1.0f : 0.5f)); // (on the band: its ink)
             g.setFont (font (9.0f, true));
             if (plateWidth >= 56)
@@ -2836,10 +2896,12 @@ void MixerStrips::mouseDown (const juce::MouseEvent& e)
     {
         if (flmods::popup (e.mods))
             insertActions (t).toggleAllWindows();
-        else if (! engine.getSong().mixer[(std::size_t) t].effects.empty())
+        else if (! engine.getSong().mixer[(std::size_t) t].effects.empty()) // (FL: a click on an empty insert's plug does nothing, 190to a07)
         {
-            const auto on = ! mixerops::anyEffectEnabled (engine.getSong(), t);
-            engine.editSong ([t, on] (Song& song) { mixerops::setAllEffectsEnabled (song, t, on); });
+            // round 190to (item 96): FL's per-insert flag (one undo step, FL's "enable/disable effect plugins"); each slot
+            // keeps its own switch
+            const auto on = ! mixerops::effectsOn (engine.getSong(), t);
+            engine.editSong (undonames::Action::effectsSwitch, [t, on] (Song& song) { mixerops::setEffectsOn (song, t, on); });
         }
         repaint();
         return;
@@ -3648,7 +3710,17 @@ ui::Hint MixerStrips::hintAt (juce::Point<int> p)
     if (dragVca >= 0)
         return vcaHint (dragVca, p);
     if (onCurrentStrip (p) && dragPart == Part::none) // (round 190mv)
+    {
+        if (const auto arm = currentArmArea(); ! arm.isEmpty() && arm.expanded (1).contains (p)) // (round 190to)
+        {
+            ui::Hint h;
+            const auto c = mixerops::currentTrack (engine.getSong());
+            h.text = tr ("Current") + " - " + mixerinput::armHint (engine, c > 0 ? c : -1);
+            h.hasMenu = true;
+            return h;
+        }
         return currentHint();
+    }
     if (const auto i = vcaAt (p.x); i >= 0 && dragPart == Part::none)
         return vcaHint (i, p);
     if (showLoudness && dragPart == Part::none && loudnessArea().contains (p))
@@ -3745,7 +3817,7 @@ ui::Hint MixerStrips::hintAt (juce::Point<int> p)
             h.text = name + " - " + tr ("Enable effect slots / view editors");
             h.hasMenu = true;
             if (! fx.empty())
-                h.value = mixerops::anyEffectEnabled (song, t) ? tr ("On") : tr ("Off");
+                h.value = mixerops::effectsOn (song, t) ? tr ("On") : tr ("Off");
             break;
         }
         case Part::latency:
@@ -7381,7 +7453,7 @@ void EffectsPanel::paint (juce::Graphics& g)
     // the insert's effects switch
     if (! s->empty())
     {
-        const auto on = mixerops::anyEffectEnabled (song, track);
+        const auto on = mixerops::effectsOn (song, track); // (round 190to: FL's per-insert switch)
         const auto r = fxSwitchBounds().toFloat();
         theme::fillRoundRect (g, r, radius::sm, on ? colour::bg5 : colour::bg0);
         g.setColour (muteLed (! on));
@@ -7903,8 +7975,9 @@ void EffectsPanel::mouseDown (const juce::MouseEvent& e)
             toggleAllWindows();
         else
         {
-            const auto on = ! mixerops::anyEffectEnabled (engine.getSong(), track);
-            engine.editSong ([t = track, on] (Song& song) { mixerops::setAllEffectsEnabled (song, t, on); });
+            // round 190to (item 96): FL's per-insert effects switch (the strip's plug icon too); the slots keep their own
+            const auto on = ! mixerops::effectsOn (engine.getSong(), track);
+            engine.editSong (undonames::Action::effectsSwitch, [t = track, on] (Song& song) { mixerops::setEffectsOn (song, t, on); });
         }
         return;
     }
@@ -8808,6 +8881,8 @@ bool EffectsPanel::dropEffect (EffectSlot fx, juce::Point<int> position)
     repaint();
     return true;
 }
+
+juce::Rectangle<int> EffectsPanel::fxSwitchForCheck() const { return fxSwitchBounds(); }
 
 juce::Rectangle<int> EffectsPanel::fxSwitchBounds() const
 {
@@ -9783,7 +9858,7 @@ void showMenu (AudioEngine& engine, int track, juce::Component* target, std::fun
 juce::String armHint (const AudioEngine& engine, int track)
 {
     auto text = tr ("Record arm: Rec + Play records this insert into a Playlist clip  [RMB] record to a file");
-    if (track <= 0 || track >= (int) engine.getSong().mixer.size())
+    if (track < 0 || track >= (int) engine.getSong().mixer.size()) // (round 190to: the Master too)
         return text;
     // FL's hint names the position: "Recording: Post EQ" (round 168x; changed in the input box's menu)
     static const char* const points[] { TR_NOOP ("External input only"), TR_NOOP ("External and mixer input"), TR_NOOP ("Post effects"),
@@ -9799,7 +9874,7 @@ juce::String armHint (const AudioEngine& engine, int track)
 
 void chooseRecordTo (AudioEngine& engine, int track)
 {
-    if (track <= 0 || track >= (int) engine.getSong().mixer.size())
+    if (track < 0 || track >= (int) engine.getSong().mixer.size()) // (round 190to: the Master too)
         return;
     if (engine.getSong().mixer[(std::size_t) track].recordSafe)
     {

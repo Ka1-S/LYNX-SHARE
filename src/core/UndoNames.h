@@ -44,7 +44,7 @@ enum class Action : std::uint16_t
     channelSample, channelReplace, channelEdit, channelRoute, channelDeleteOne,
     // mixer
     insertAdd, insertRemove, insertMove, insertName, insertVolume, insertPan, insertMute, insertRouting, insertLatency,
-    insertEdit, effectAdd, effectRemove, effectMove, effectReplace, effectTweak,
+    insertEdit, effectAdd, effectRemove, effectMove, effectReplace, effectTweak, effectsSwitch,
     // automation clips
     pointAdd, pointDelete, pointMove, pointTension, pointCurve, automationEdit,
     // song
@@ -164,6 +164,9 @@ constexpr Names names (Action a) noexcept
         case Action::effectMove: return { "move effect plugin", "Move Device" };                            // c (190td F5) |
         case Action::effectReplace: return { "replace effect plugin", "Replace Device" };                   // p |
         case Action::effectTweak: return { "knob tweak ({0})", "Change Value" };                            // c (D3 form) |
+        // round 190to (item 96): the insert's effects switch (FL 2026's History after a click on the plug icon, raw a06;
+        // FLEngine "enable/disable effect plugins"); Live has no such switch: its device activator's wording
+        case Action::effectsSwitch: return { "enable/disable effect plugins", "Change \"Device On\"" };   // c (190to a06) | p
         // automation
         case Action::pointAdd: return { "automation add point", "Insert Breakpoint" };              // p |
         case Action::pointDelete: return { "automation delete point", "Delete Breakpoint" };       // p |
