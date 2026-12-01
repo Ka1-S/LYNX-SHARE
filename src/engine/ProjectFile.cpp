@@ -4067,6 +4067,13 @@ juce::String toJson (const Song& song, bool stampVersion)
                         notes.add (juce::Array<juce::var> { (int) m, str (a.markers[m].notes) });
                 if (! notes.isEmpty())
                     o->setProperty ("markerNotes", notes);
+                // round 190ti: the Playlist's key markers keep their keys as the patterns' do (round 190nu's "markerKeys")
+                juce::Array<juce::var> keys;
+                for (int i = 0; i < (int) a.markers.size(); ++i)
+                    if (const auto& m = a.markers[(std::size_t) i]; m.action == Marker::keyScale)
+                        keys.add (juce::Array<juce::var> { i, m.keyRoot, m.keyFlScale });
+                if (! keys.isEmpty())
+                    o->setProperty ("markerKeys", keys);
             }
 
             // round 190ol: the Sections lane, [start, length, name, colour, uid] (colour 0 = automatic); older LYNX skips it
@@ -5191,6 +5198,17 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
                 for (const auto& n : *notes)
                     if (auto it = n.isArray() && n.size() >= 2 ? markerRead.find ((int) n[0]) : markerRead.end(); it != markerRead.end())
                         arrangement.markers[it->second].notes = n[1].toString().toStdString();
+            if (auto* keys = a["markerKeys"].getArray()) // (round 190ti: the Playlist's key markers; before the sort)
+                for (const auto& k : *keys)
+                    if (auto it = k.isArray() && k.size() >= 3 ? markerRead.find ((int) k[0]) : markerRead.end(); it != markerRead.end())
+                    {
+                        auto& m = arrangement.markers[it->second]; // (rollup step 25: by the place as saved, as 190tj's notes)
+                        if (m.action != Marker::keyScale)
+                            continue;
+                        m.keyRoot = juce::jlimit (0, 11, (int) k[1]);
+                        const auto scale = (int) k[2];
+                        m.keyFlScale = projectkey::validFlScale (scale) || scale == -1 ? scale : -2;
+                    }
 
             std::stable_sort (arrangement.markers.begin(), arrangement.markers.end(), [] (const Marker& x, const Marker& y) { return x.tick < y.tick; });
             if (auto* list = a["sections"].getArray()) // (round 190ol: the Sections lane)

@@ -1,4 +1,6 @@
 #include <cstring>
+#include "core/KeyRegions.h"     // round 190ti (Add key marker)
+#include "ui/PianoRollComponent.h" // round 190ti (its key menu)
 #include "core/MixerRows.h"    // round 190so (#294, #295)
 #include "core/PinnedTracks.h" // round 190so (#293)
 #include "core/SlotAltClick.h" // (issue #320, round 190sr)
@@ -12443,7 +12445,8 @@ juce::String PlaylistComponent::markerLabel (const Marker& m)
     {
         if (label.isEmpty())
             label = tr (markers::actionName (m.action));
-        label = juce::String::fromUTF8 (markers::actionTag (m.action)) + " " + label;
+        // (round 190ti: a key marker shows FL's note before its key, "♪ C Other Dorian", live check 11-30)
+        label = juce::String::fromUTF8 (m.action == Marker::keyScale ? "\xe2\x99\xaa" : markers::actionTag (m.action)) + " " + label;
     }
     if (label.isEmpty())
         label = "*";
@@ -12783,11 +12786,17 @@ juce::PopupMenu PlaylistComponent::rulerMenu (int x, int y)
             engine.editSong ([tick] (Song& s) { markers::addJumpToNextBar (s, tick); });
         });
         timeMarkers.addItem (tr ("Add time signature change...") + markerKey ("playlist.markerSignature"), [this] { runAction ("playlist.markerSignature"); });
-        // round 190hq (B11, LYNX extra; FL has no tempo marker): at the time selection's start, else the song position
-        timeMarkers.addItem (tr ("Add tempo change...") + " (LYNX)", [this] {
-            const auto& sg = engine.getSong();
-            editTempoMarker (sg.hasLoop() ? sg.loopStart : snap ((double) songPositionTick(), true), -1);
-        });
+        {
+            // round 190ti (QUEUE 0.1.33 item 87): FL 2026's "Add key marker ▸" (EEMarkerAddKeyMenu; live check 11-30: after Add
+            // time signature change..., the Piano roll's Root note | Scale menu): a key marker where Add one... puts a marker
+            const auto at = markerAddTick();
+            const auto here = keyregions::stateAt (song.markers(), at);
+            timeMarkers.addSubMenu (tr ("Add key marker"),
+                                    PianoRollComponent::keyChoiceMenu (here, -1, [this, at] (keyregions::State k) {
+                                        engine.editSong ([at, k] (Song& s) { keyregions::addKeyMarker (s.markers(), at, k); });
+                                        repaint();
+                                    }));
+        }
         timeMarkers.addItem (tr ("Place loop") + "\tShift+T", [this] { runAction ("playlist.markerLoop"); });
         // issue #281 (round 190qr): FL's Time markers › Delete, between Place loop and Change to marker loop (queue item 82,
         // round 190te: FL 2026's Playlist keeps both enabled with no marker and no time selection, live check 190te
@@ -12798,6 +12807,13 @@ juce::PopupMenu PlaylistComponent::rulerMenu (int x, int y)
         });
         timeMarkers.addItem (tr ("Change to marker loop"), true, false, [this] {
             engine.editSong ([] (Song& s) { markers::changeToMarkerLoop (s); });
+        });
+        // LYNX's own items after FL's (round 190ti, as the Piano roll's since round 190ta): round 190hq's tempo change (B11,
+        // LYNX extra; FL has no tempo marker), at the time selection's start, else the song position
+        timeMarkers.addSeparator();
+        timeMarkers.addItem (tr ("Add tempo change...") + " (LYNX)", [this] {
+            const auto& sg = engine.getSong();
+            editTempoMarker (sg.hasLoop() ? sg.loopStart : snap ((double) songPositionTick(), true), -1);
         });
         menu.addSubMenu (tr ("Time markers"), timeMarkers);
 
@@ -15720,8 +15736,13 @@ std::int64_t PlaylistComponent::songPositionTick() const
 
 void PlaylistComponent::addMarkerByKey()
 {
+    editMarkerName (markerAddTick(), -1);
+}
+
+std::int64_t PlaylistComponent::markerAddTick() const
+{
     // FL (FUN_01229d20): the song position when it is in view, else the bar line nearest the view's left edge; the
-    // time selection's start wins over both. Then the name dialog.
+    // time selection's start wins over both. (Add one... then asks the name; Add key marker uses the same place, round 190ti)
     const auto& song = engine.getSong();
     const auto left = (std::int64_t) std::max (0.0, scrollTicks);
     const auto right = (std::int64_t) (scrollTicks + gridArea().getWidth() / pixelsPerTick);
@@ -15733,7 +15754,7 @@ void PlaylistComponent::addMarkerByKey()
     }
     if (song.hasLoop())
         tick = song.loopStart;
-    editMarkerName (tick, -1);
+    return tick;
 }
 
 void PlaylistComponent::addAutoMarker()
