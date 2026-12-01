@@ -164,10 +164,10 @@ public:
     // for 0.1.33. Off = FL-exact. Playlist › View and Settings › LYNX extras ("dimUnselectedTracks").
     static inline bool dimUnselectedTracks = false;
     // PR #268 (round 190qm, a LYNX extra: FL 2026 greys a switched-off track's clips and header, its lane unchanged): a
-    // switched-off track's whole row steps back under a dark veil in the Pattern layout. On by default (owner, 2026-11-23:
-    // a visual extra that changes no gesture, file or sound); off = FL-exact. Playlist › View and Settings › LYNX extras
-    // ("darkenMutedTracks").
-    static inline bool darkenMutedTracks = true;
+    // switched-off track's whole row steps back under a dark veil in the Pattern layout. On by default in 0.1.32; off since
+    // issue #360 (round 190ti): a solo switches every other track off, and their rows went almost black. Off = FL-exact.
+    // Playlist › View and Settings › LYNX extras ("darkenMutedTracks").
+    static inline bool darkenMutedTracks = false; // (issue #360, round 190ti: off by default, FL's look)
     // Round 190rs (G-01, queue item 92), a LYNX extra on by default (text only): an unassigned track's header hint says
     // where its clips are heard ("plays Kick → insert 1 (KICK)"); off = FL's bare name ("routingHints")
     static inline bool routingHints = true;

@@ -42,7 +42,10 @@ inline constexpr std::string_view onSince0132[] = {
     // rollup 0.1.32 step 2 (the owner's policy 11-23): visual only, on from the start
     // (PR #267's "playlist.dimUnselectedTracks" was on here in steps 2-4; round 190ro put it back off: with a track selected
     // its veil cost +17.7 % / +24.5 % a Playlist frame. On again in 0.1.33 once it is drawn into the cached picture)
-    "playlist.darkenMutedTracks",   // PR #268: a switched-off track's whole row steps back
+    // (PR #268's "playlist.darkenMutedTracks" was on here in 0.1.32; issue #360, round 190ti, put it back off: with a track
+    // soloed every other row went under its dark veil and their clips, already drawn as muted clips, almost vanished. FL 2026
+    // (live check 11-30, solo by a right-click on a track's LED) greys only the switched-off tracks' clips (the veil and the X)
+    // and their header plates (#485156 -> #3F484D), and leaves their lanes as they are)
     // (round 190qh's "mixer.peakValues" and "mixer.correlation" were on here in steps 2-4; round 190ro put them back off:
     // they shorten every FL Mixer fader and meter by 19 px and cost +1.6 % a playhead column, EXTRAS-2.md OFF-1)
     // rollup 0.1.32 step 3, the owner's decisions: #287 (FL ignores a .mid dropped on its Playlist, so no FL gesture

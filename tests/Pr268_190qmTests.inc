@@ -40,7 +40,8 @@ TEST (pr268_switched_off_track_clips_drawn_as_muted_clips)
     CHECK (cpp.find ("bool switchedOff (const Song& song, int track) { return song.isTrackMuted (track) && ! comp::isTakeLane (song, track); }")
            != std::string::npos);
     CHECK (cpp.find ("if (! shownMuted (song, clip))") != std::string::npos); // (the veil and the X)
-    // the extra: on by default, and the row veil asks it
-    CHECK (h.find ("static inline bool darkenMutedTracks = true;") != std::string::npos);
+    // the extra: off by default since issue #360 (round 190ti: FL's look; a solo put every other row under it), and the row
+    // veil asks it
+    CHECK (h.find ("static inline bool darkenMutedTracks = false;") != std::string::npos);
     CHECK (cpp.find ("if (! darkenMutedTracks || ! flClipLook())") != std::string::npos);
 }

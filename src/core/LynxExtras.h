@@ -180,7 +180,8 @@ inline constexpr Item items[] = {
     { "playlist.dimUnselectedTracks", TR_NOOP ("Playlist"), TR_NOOP ("Dim unselected tracks (LYNX)"),
       TR_NOOP ("In the Pattern layout, while Playlist tracks are selected, the other tracks' rows step back under a light dark veil, so the selection is where the eye goes. FL Studio doesn't dim them: switch this off for FL's look. Also in Playlist › View."),
       "ui-options.txt:dimUnselectedTracks" },
-    // PR #268 (round 190qm, on by default: owner 2026-11-23): FL 2026 greys a switched-off track's clips and header only
+    // PR #268 (round 190qm; on by default in 0.1.32, off since issue #360, round 190ti): FL 2026 greys a switched-off
+    // track's clips and header only (live checks 190qm and 190ti: also every track a solo switches off)
     { "playlist.darkenMutedTracks", TR_NOOP ("Playlist"), TR_NOOP ("Darken switched-off tracks (LYNX)"),
       TR_NOOP ("In the Pattern layout, a Playlist track switched off (its LED dark) also steps back as a whole row: its lane and clips go under a dark veil. FL Studio greys only the track's clips and header: switch this off for FL's look. Also in Playlist › View."),
       "ui-options.txt:darkenMutedTracks" },
