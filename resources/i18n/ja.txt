@@ -13569,3 +13569,4 @@ countries: jp
 "Write lyrics here.\n[Chorus] on its own line is a heading." = "ここに歌詞を書きます。\n単独の行の[サビ]は見出しになります。"
 "The same text as Notes › Project and Project info › Comments." = "メモ › プロジェクトおよびプロジェクト情報 › コメントと同じテキストです。"
 "Lyrics of this project" = "このプロジェクトの歌詞"
+"Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) does nothing in this release: {0}" = "Slicex のマスターノブ(level、randomness、LFO、pitch、Mod X / Y)のオートメーションは、このリリースでは何もしません: {0}"

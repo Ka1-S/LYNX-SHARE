@@ -13569,3 +13569,4 @@ countries: cn sg
 "Write lyrics here.\n[Chorus] on its own line is a heading." = "在此输入歌词。\n单独一行的 [副歌] 是标题。"
 "The same text as Notes › Project and Project info › Comments." = "与笔记 › 工程和工程信息 › 备注是同一段文字。"
 "Lyrics of this project" = "此工程的歌词"
+"Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) does nothing in this release: {0}" = "Slicex 主控旋钮（level、randomness、LFO、pitch、Mod X / Y）的自动化在此版本中不起作用：{0}"

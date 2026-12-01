@@ -13569,3 +13569,4 @@ countries: tr
 "Write lyrics here.\n[Chorus] on its own line is a heading." = "Sözleri buraya yaz.\n[Nakarat] tek başına bir satırdaysa başlıktır."
 "The same text as Notes › Project and Project info › Comments." = "Notlar › Proje ve Proje bilgisi › Yorumlar ile aynı metin."
 "Lyrics of this project" = "Bu projenin sözleri"
+"Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) does nothing in this release: {0}" = "Slicex'in master düğmelerinin otomasyonu (level, randomness, LFO, pitch, Mod X / Y) bu sürümde hiçbir şey yapmaz: {0}"

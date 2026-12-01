@@ -13569,3 +13569,4 @@ countries: fr be ch ca lu
 "Write lyrics here.\n[Chorus] on its own line is a heading." = "Écrivez les paroles ici.\n[Refrain] seul sur une ligne est un titre."
 "The same text as Notes › Project and Project info › Comments." = "Le même texte que Notes › Projet et Infos du projet › Commentaires."
 "Lyrics of this project" = "Paroles de ce projet"
+"Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) does nothing in this release: {0}" = "L'automation des boutons master de Slicex (level, randomness, LFO, pitch, Mod X / Y) ne fait rien dans cette version : {0}"
