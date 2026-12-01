@@ -65,6 +65,7 @@ struct State;
 } // namespace gamepad
 
 class LyricsPanel;
+class NotesPanel;
 
 class MainComponent final : public juce::Component,
                             public juce::DragAndDropContainer,
@@ -206,7 +207,16 @@ public:
     bool isLyricsShowing() const;
     void showReferenceMatch();
     LyricsPanel* getLyricsPanelForSnapshot(); // (docked, made if needed)
-    void commitSongNotes(); // what is being typed in the Lyrics / Notes panel reaches the project now (before a save)
+    void commitSongNotes(); // what is being typed in the Lyrics / Notes panels reaches the project now (before a save)
+    // round 190tj (issue #358, LYNX's own; REAPER SWS's Notes): the Notes window — project, track, insert, marker and clip
+    // notes — docked on the right of the Playlist (the place Lyrics uses) or in its own window
+    void toggleNotes();
+    void showNotes (bool floating);
+    void hideNotes();
+    bool isNotesShowing() const;
+    NotesPanel* getNotesPanel(); // the shown one (docked or floating), else nullptr
+    NotesPanel* getNotesPanelForSnapshot(); // (docked, made if needed)
+    void openNotesFor (int kind, int index); // the menus' "Notes...": itemnotes::Kind, the item
     // Round 190mr (DF-141, owner F3): the window layout goes into the project file with every save (view only: not part
     // of the Song), and a project that has one opens with it (Settings › General › "Load the window layout saved with a
     // project")
@@ -1266,6 +1276,9 @@ public:
     juce::Component* showLoopsDockForSnapshot() { showLoopsDock(); return loopsDock.get(); }
 private:
     juce::Component::SafePointer<juce::Component> lyricsWindowPanel, referenceMatchPanel;
+    std::unique_ptr<juce::Component> notesDock; // round 190tj: the docked Notes window (made when first shown)
+    juce::Component::SafePointer<juce::Component> notesWindowPanel; // (and the one in its own window)
+    std::unique_ptr<NotesPanel> makeNotesPanel (bool floating);
     void refreshSongNotes(); // the song changed: the panels above follow
     bool lanesBeforeClipLaunch = false; // the Automation lanes setting to go back to
     void addLayoutStyleItems (juce::PopupMenu& menu);

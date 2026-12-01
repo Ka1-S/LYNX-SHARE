@@ -821,6 +821,7 @@ if(LYNX_BUILD_APP)
         src/ui/HistoryPanel.cpp
         src/ui/VersionsPanel.cpp
         src/ui/LyricsPanel.cpp
+        src/ui/NotesPanel.cpp
         src/ui/ReferenceMatchPanel.cpp
         src/ui/StartFromPanel.cpp
         src/ui/FirstSongTour.cpp

@@ -46,6 +46,10 @@ Copy forRelease (const Song& song, const juce::String& release);
 // The same from a project's text (what this build would save), e.g. a file on disk.
 Copy forRelease (const juce::String& projectJson, const juce::String& release);
 
+// Round 190tj (issue #358): drops the Notes window's per-item notes (tracks, inserts, markers, clips) from a 0.1.33 project's
+// root with one Loss; the "0.1.32" step (toRelease0132) calls it. The project notes (FL's Comments) stay.
+void itemNotesFor0132 (juce::var& root, std::vector<Loss>& lost);
+
 // "<name> (for LYNX 0.1.27)": the copy's suggested file name, without extension.
 juce::String copyName (const juce::String& projectName, const juce::String& release);
 } // namespace lynx::olderlynx

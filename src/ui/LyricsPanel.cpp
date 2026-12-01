@@ -109,8 +109,9 @@ private:
 
 LyricsPanel::LyricsPanel (AudioEngine& e, Hooks h) : engine (e), hooks (std::move (h))
 {
-    setTitle (tr ("Lyrics and notes"));
-    title.setText (tr ("Lyrics and notes"), juce::dontSendNotification);
+    // (round 190tj: "Lyrics"; it was "Lyrics and notes" until the Notes window came, whose Project notes are this same text)
+    setTitle (tr ("Lyrics"));
+    title.setText (tr ("Lyrics"), juce::dontSendNotification);
     title.setFont (theme::font (theme::type::title, true));
     addAndMakeVisible (title);
 
@@ -131,8 +132,8 @@ LyricsPanel::LyricsPanel (AudioEngine& e, Hooks h) : engine (e), hooks (std::mov
 
     search.setFont (theme::font (theme::type::body));
     search.setIndents (8, 5);
-    search.setTextToShowWhenEmpty (tr ("Search the notes"), theme::colour::textDisabled);
-    search.setTitle (tr ("Search the notes"));
+    search.setTextToShowWhenEmpty (tr ("Search the lyrics"), theme::colour::textDisabled);
+    search.setTitle (tr ("Search the lyrics"));
     search.onTextChange = [this] { searchChanged(); };
     search.onReturnKey = [this] { nextHit (juce::ModifierKeys::currentModifiers.isShiftDown() ? -1 : 1); };
     search.onEscapeKey = [this] {
@@ -154,7 +155,7 @@ LyricsPanel::LyricsPanel (AudioEngine& e, Hooks h) : engine (e), hooks (std::mov
     markerButton.onClick = [this] { markAtPlayhead (engine.songPlayheadTicks()); };
     addAndMakeVisible (markerButton);
     exportButton.setButtonText (tr ("Export"));
-    exportButton.setTooltip (tr ("Saves the notes as a text file"));
+    exportButton.setTooltip (tr ("Saves the lyrics as a text file"));
     exportButton.onClick = [this] { showExportMenu(); };
     addAndMakeVisible (exportButton);
 
@@ -164,11 +165,21 @@ LyricsPanel::LyricsPanel (AudioEngine& e, Hooks h) : engine (e), hooks (std::mov
     editor.setFont (theme::font (14.0f));
     editor.setLineSpacing (1.3f);
     editor.setIndents (8, 6);
-    editor.setTitle (tr ("Lyrics and notes"));
-    editor.setTextToShowWhenEmpty (tr ("Write lyrics or notes here.\n[Chorus] on its own line is a heading."), theme::colour::textDisabled);
+    editor.setTitle (tr ("Lyrics"));
+    editor.setTooltip (tr ("The same text as Notes › Project and Project info › Comments."));
     editor.onTextChange = [this] { textEdited(); };
     editor.onFocusLost = [this] { commit(); };
     addAndMakeVisible (editor);
+    // the empty editor's hint, on several lines (the editor's own draws one line, cut short; round 190tj: it says that this
+    // is the text Notes › Project and Project info's Comments show)
+    emptyHint.setText (tr ("Write lyrics here.\n[Chorus] on its own line is a heading.") + "\n\n" + tr ("The same text as Notes › Project and Project info › Comments."),
+                       juce::dontSendNotification);
+    emptyHint.setFont (theme::font (14.0f));
+    emptyHint.setColour (juce::Label::textColourId, theme::colour::textDisabled);
+    emptyHint.setJustificationType (juce::Justification::topLeft);
+    emptyHint.setBorderSize ({ 0, 0, 0, 0 });
+    emptyHint.setInterceptsMouseClicks (false, false);
+    addChildComponent (emptyHint);
     margin = std::make_unique<Margin> (*this);
     addAndMakeVisible (*margin);
 
@@ -217,6 +228,7 @@ void LyricsPanel::refresh()
 void LyricsPanel::reparse()
 {
     const auto text = editorText();
+    emptyHint.setVisible (text.isEmpty());
     lines = lyrics::parse (text.toStdString());
     lineStartChars.clear();
     lineStartChars.push_back (0);
@@ -474,5 +486,6 @@ void LyricsPanel::resized()
     r.removeFromBottom (4);
     margin->setBounds (r.removeFromLeft (marginWidth));
     editor.setBounds (r);
+    emptyHint.setBounds (r.withTrimmedLeft (8).withTrimmedTop (6).withTrimmedRight (12).withHeight (juce::jmin (r.getHeight() - 6, 110)));
 }
 } // namespace lynx

@@ -129,9 +129,16 @@ In the Simple layout, the **track dock** under the timeline (View › Track dock
 pad, with Lock to key), **Editor** (the Piano roll on the track's pattern) and **Effects** tabs. The Effects tab chains
 one-knob effects (Brighter, Echo, Punch, Room, Bass, Level, Dirty, Warm), loads one of 22 chain presets or your own,
 and has a Blend knob for the whole chain. A loop dropped in the Simple layout follows the project key (Follow the
-project key, per clip). In every layout, View › **Lyrics and notes** keeps the song's lyrics beside the Playlist, View ›
+project key, per clip). In every layout, View › **Lyrics** keeps the song's lyrics beside the Playlist, View ›
 **Reference match...** matches the Master's tone and loudness to a reference track, and **Clean voice** (Mixer and
 track menus) puts a ready voice chain on a track.
+
+View › **Notes** (or **Notes...** at the end of a Playlist track's, Mixer insert's, marker's or clip's menu) opens the
+Notes window beside the Playlist; **Float** puts it in its own window. Its drop-down picks what the text belongs to:
+**Project** (the project's Comments: the same text as Lyrics and Options › Project info, written to .flp as FL Studio's
+Comments), the selected Playlist **Track**, the selected **Mixer insert**, the **Marker** at or before the playhead, or
+the selected **Clip**. The text follows the selection, and the notes are saved in the project. The action "Show or hide
+the Notes window" has no key by default; give it one in the shortcut settings.
 
 From FL Studio: right-click a control › **Link to controller...** opens **Remote control settings** (port, channel,
 controller, mapping formula, smoothing and FL's Mode list, also for note and button links). **Edison** sits on any

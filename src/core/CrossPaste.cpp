@@ -1,4 +1,5 @@
 #include "core/CrossPaste.h"
+#include "core/ItemNotes.h"
 
 #include <algorithm>
 #include <map>
@@ -199,9 +200,11 @@ Song clipsFragment (const Song& song, const std::vector<Clip>& clips, const trac
     f.channelGroups = song.channelGroups;
 
     IndexMap patternMap, automationMap, envelopeMap;
+    std::map<std::uint16_t, std::uint16_t> noteMap; // (round 190tj: the clips' notes go along)
     std::set<std::uint32_t> grooves;
     for (auto c : clips)
     {
+        c.note = itemnotes::carry (song, f, c.note, noteMap);
         if (c.kind == ClipKind::pattern)
         {
             const auto* p = patternOf (c.pattern);
@@ -356,8 +359,10 @@ std::vector<Clip> importClips (Song& song, const Song& fragment)
     }
 
     std::vector<Clip> out;
+    std::map<std::uint16_t, std::uint16_t> noteMap; // (round 190tj: the clips' notes go along)
     for (auto c : fragment.playlist)
     {
+        c.note = itemnotes::carry (fragment, song, c.note, noteMap);
         if (c.kind == ClipKind::pattern)
         {
             c.pattern = mapped (patternMap, c.pattern);

@@ -87,6 +87,7 @@
 #include "ui/HistoryPanel.h"
 #include "ui/PolyEditor.h" // (round 190lo)
 #include "ui/LyricsPanel.h"
+#include "ui/NotesPanel.h"
 #include "ui/ReferenceMatchPanel.h"
 #include "ui/VersionsPanel.h"
 #include "ui/PluginsOffPanel.h"
@@ -866,6 +867,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         if (safe != nullptr)
             safe->showPluginManager();
     };
+    // round 190tj (issue #358): the "Notes..." items of the track, insert, marker and clip menus
+    NotesPanel::openFor = [this] (itemnotes::Kind kind, int index) { openNotesFor ((int) kind, index); };
     howto::onWindowShown = [safe = juce::Component::SafePointer<MainComponent> (this)] (howto::Window w, juce::Component*) {
         if (safe != nullptr && w == howto::Window::automation)
             safe->maybeShowWindowTip (onboarding::Tip::automationLanes, &safe->playlist);
@@ -1360,6 +1363,7 @@ MainComponent::~MainComponent()
     if (const auto job = pendingSave) // (round 190sp: the project being written reaches the disk before the window goes)
         job->written.wait (-1);
     flStudioChanged = nullptr;
+    NotesPanel::openFor = nullptr; // (round 190tj)
     ui::removeNoticeHost (this); // (round 190qx)
     howto::onWindowShown = nullptr;
     juce::Desktop::getInstance().removeGlobalMouseListener (&touchWatcher); // (round 190pm)
@@ -3526,6 +3530,7 @@ bool MainComponent::runAction (const std::string& id)
     }
     else if (is ("view.tempoTapper")) openTempoTapper (engine);
     else if (is ("view.sampleBrowser")) toggleSampleBrowser();
+    else if (is ("view.notes")) toggleNotes(); // (round 190tj, issue #358)
     else if (is ("view.pluginDatabase"))
     {
         showPanel (Panel::browser);
@@ -4250,6 +4255,10 @@ void MainComponent::loadUiSettings()
             ChannelRackComponent::previewMuteButton = on;
         else if (key == "tapperApplyTempo") // round 190ta: FL 25.2.5 remembers the tempo tapper's Apply tempo
             tempoTapperApplyTempo() = on;
+        else if (key == "notesMode") // round 190tj: the Notes window's mode (itemnotes::Kind) and whether it floats
+            NotesPanel::lastMode = juce::jlimit (0, itemnotes::kindCount - 1, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
+        else if (key == "notesFloating")
+            NotesPanel::lastFloating = on;
         else if (key == "rackButtonWidth") // round 190mk (DE-39): FL's Channel button width (0 = size to fit)
             rack.setButtonWidth (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "audioTrackControls") // round 190w: Playlist › View › Track headers
@@ -4732,6 +4741,7 @@ void MainComponent::saveUiSettings()
                                       + "\nrackButtonWidth=" + juce::String (ChannelRackComponent::buttonWidthPercent)
                                       + "\nrackPreviewMute=" + juce::String (ChannelRackComponent::previewMuteButton ? 1 : 0)
                                       + "\ntapperApplyTempo=" + juce::String (tempoTapperApplyTempo() ? 1 : 0)
+                                      + "\nnotesMode=" + juce::String (NotesPanel::lastMode) + "\nnotesFloating=" + juce::String (NotesPanel::lastFloating ? 1 : 0)
                                       + "\naudioTrackControls=" + juce::String (PlaylistComponent::showAudioTrackControls ? 1 : 0)
                                       + "\naudioTrackLevels=" + juce::String (PlaylistComponent::showAudioTrackLevels ? 1 : 0)
                                       + "\ninstrumentTrackLevels=" + juce::String (PlaylistComponent::showInstrumentTrackLevels ? 1 : 0)
@@ -6699,7 +6709,7 @@ void MainComponent::showLyrics (bool floating)
         panel->setFloating (true);
         panel->setSize (420, 560);
         lyricsWindowPanel = panel.get();
-        openToolWindow (std::move (panel), tr ("Lyrics and notes"), "lyrics");
+        openToolWindow (std::move (panel), tr ("Lyrics"), "lyrics");
         return;
     }
     if (lyricsDock == nullptr)
@@ -6715,6 +6725,8 @@ void MainComponent::showLyrics (bool floating)
     // the dock on the right of the Playlist is one place: the Simple workflow's Finish dock gives way
     if (simpleWorkflow != nullptr && simpleWorkflow->isFinishShowing())
         simpleWorkflow->hideFinish();
+    if (notesDock != nullptr && notesDock->getParentComponent() != nullptr) // (round 190tj: and the docked Notes window)
+        static_cast<NotesPanel&> (*notesDock).commit();
     static_cast<LyricsPanel&> (*lyricsDock).refresh();
     if (! workspace.isPanelVisible (Panel::playlist))
     {
@@ -6744,6 +6756,8 @@ void MainComponent::showLoopsDock()
         simpleWorkflow->hideFinish();
     if (lyricsDock != nullptr && lyricsDock->getParentComponent() != nullptr)
         static_cast<LyricsPanel&> (*lyricsDock).commit();
+    if (notesDock != nullptr && notesDock->getParentComponent() != nullptr) // (round 190tj)
+        static_cast<NotesPanel&> (*notesDock).commit();
     if (! workspace.isPanelVisible (Panel::playlist))
     {
         workspace.show (Panel::playlist);
@@ -6782,6 +6796,120 @@ void MainComponent::commitSongNotes()
         static_cast<LyricsPanel&> (*lyricsDock).commit();
     if (auto* panel = dynamic_cast<LyricsPanel*> (lyricsWindowPanel.getComponent()))
         panel->commit();
+    if (notesDock != nullptr) // (round 190tj)
+        static_cast<NotesPanel&> (*notesDock).commit();
+    if (auto* panel = dynamic_cast<NotesPanel*> (notesWindowPanel.getComponent()))
+        panel->commit();
+}
+
+// --- round 190tj (issue #358): the Notes window ----------------------------------------------------------------------------
+std::unique_ptr<NotesPanel> MainComponent::makeNotesPanel (bool floating)
+{
+    NotesPanel::Hooks hooks;
+    if (! floating)
+        hooks.close = [this] { hideNotes(); };
+    hooks.toggleFloating = [this, floating] { juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this), floating] {
+        if (safe != nullptr)
+            safe->showNotes (! floating);
+    }); };
+    hooks.optionsChanged = [this] { saveUiSettings(); };
+    hooks.selectedTrack = [this] {
+        if (const auto t = playlist.getCurrentTrack(); t >= 0)
+            return t;
+        const auto& tracks = playlist.getSelectedTracks();
+        return tracks.empty() ? -1 : tracks.front();
+    };
+    hooks.selectedInsert = [this] { return mixer.getSelectedTrack(); };
+    hooks.selectedClip = [this] {
+        const auto& clips = playlist.getSelectedClips();
+        return std::pair<int, int> { clips.empty() ? -1 : clips.front(), (int) clips.size() };
+    };
+    hooks.playheadTicks = [this] { return engine.songPlayheadTicks(); };
+    auto panel = std::make_unique<NotesPanel> (engine, std::move (hooks));
+    panel->setFloating (floating);
+    return panel;
+}
+
+bool MainComponent::isNotesShowing() const
+{
+    // (a closed window is hidden at once and deleted a moment later)
+    return (notesDock != nullptr && notesDock->getParentComponent() != nullptr) || (notesWindowPanel != nullptr && findToolWindow ("notes") != nullptr);
+}
+
+NotesPanel* MainComponent::getNotesPanel()
+{
+    if (auto* panel = dynamic_cast<NotesPanel*> (notesWindowPanel.getComponent()); panel != nullptr && findToolWindow ("notes") != nullptr)
+        return panel;
+    return notesDock != nullptr && notesDock->getParentComponent() != nullptr ? static_cast<NotesPanel*> (notesDock.get()) : nullptr;
+}
+
+NotesPanel* MainComponent::getNotesPanelForSnapshot()
+{
+    showNotes (false);
+    return static_cast<NotesPanel*> (notesDock.get());
+}
+
+void MainComponent::hideNotes()
+{
+    if (notesDock != nullptr && notesDock->getParentComponent() != nullptr)
+    {
+        static_cast<NotesPanel&> (*notesDock).commit();
+        playlistArea.setSideDock (nullptr, 0);
+    }
+    if (notesWindowPanel != nullptr)
+        closeToolWindowOf (*notesWindowPanel);
+}
+
+void MainComponent::toggleNotes()
+{
+    if (isNotesShowing())
+        hideNotes();
+    else
+        showNotes (NotesPanel::lastFloating);
+}
+
+void MainComponent::showNotes (bool floating)
+{
+    hideNotes();
+    if (NotesPanel::lastFloating != floating)
+    {
+        NotesPanel::lastFloating = floating;
+        saveUiSettings();
+    }
+    if (floating)
+    {
+        auto panel = makeNotesPanel (true);
+        panel->setSize (420, 520);
+        notesWindowPanel = panel.get();
+        openToolWindow (std::move (panel), trc ("@notes window: Notes"), "notes", true);
+        return;
+    }
+    if (notesDock == nullptr)
+        notesDock = makeNotesPanel (false);
+    // the dock on the right of the Playlist is one place (Lyrics, the Loops dock, the Finish dock): the one shown last stays
+    if (simpleWorkflow != nullptr && simpleWorkflow->isFinishShowing())
+        simpleWorkflow->hideFinish();
+    if (lyricsDock != nullptr && lyricsDock->getParentComponent() != nullptr)
+        static_cast<LyricsPanel&> (*lyricsDock).commit();
+    static_cast<NotesPanel&> (*notesDock).refresh();
+    if (! workspace.isPanelVisible (Panel::playlist))
+    {
+        workspace.show (Panel::playlist);
+        refreshPanelButtons();
+    }
+    playlistArea.setSideDock (notesDock.get(), NotesPanel::width);
+}
+
+void MainComponent::openNotesFor (int kind, int index)
+{
+    if (! isNotesShowing())
+        showNotes (NotesPanel::lastFloating);
+    if (auto* panel = getNotesPanel())
+    {
+        panel->setMode ((itemnotes::Kind) juce::jlimit (0, itemnotes::kindCount - 1, kind), index);
+        if (auto* window = findToolWindow ("notes"))
+            window->toFront (true);
+    }
 }
 
 // FL's General › Hints and warnings › "Project data size warning" (round 190mr, DF-147): a project saved larger than the
@@ -6924,6 +7052,8 @@ void MainComponent::reopenProjectWindows (const std::vector<juce::String>& keys)
 
 void MainComponent::refreshSongNotes()
 {
+    if (auto* notes = getNotesPanel()) // (round 190tj)
+        notes->refresh();
     if (lyricsDock != nullptr && lyricsDock->getParentComponent() != nullptr)
         static_cast<LyricsPanel&> (*lyricsDock).refresh();
     if (auto* panel = dynamic_cast<LyricsPanel*> (lyricsWindowPanel.getComponent()))
@@ -12825,7 +12955,9 @@ juce::PopupMenu MainComponent::getMenuForIndex (int barIndex, const juce::String
         rare.addItem (tr ("Sample browser (separate window)") + shortcutText ("view.sampleBrowser"), true, findToolWindow ("sampleBrowser") != nullptr,
                       [this] { toggleSampleBrowser(); });
         // round 190ch (LYNX's own): the project's lyrics / notes beside the Playlist, and matching a reference track
-        menu.addItem (tr ("Lyrics and notes"), true, isLyricsShowing(), [this] { toggleLyrics(); });
+        menu.addItem (tr ("Lyrics"), true, isLyricsShowing(), [this] { toggleLyrics(); });
+        // round 190tj (issue #358, LYNX's own; REAPER SWS's Notes): project, track, insert, marker and clip notes
+        menu.addItem (trc ("@notes window: Notes") + shortcutText ("view.notes"), true, isNotesShowing(), [this] { toggleNotes(); });
         rare.addItem (tr ("Reference match..."), [this] { showReferenceMatch(); });
         menu.addSeparator();
         if (compact)

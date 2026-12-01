@@ -2612,6 +2612,45 @@ struct Step
 constexpr Step steps[] = { { "0.1.31", toRelease0131 }, { "0.1.30", toRelease0130 }, { "0.1.28", toRelease0128 }, { "0.1.27", toRelease0127 } };
 } // namespace
 
+// Round 190tj (issue #358, core/ItemNotes.h): the Notes window's notes on Playlist tracks, Mixer inserts, markers and
+// clips ("playlistTrackNotes", mixer "notes", arrangement "markerNotes", "playlistClipNotes" next to each clip list).
+// 0.1.32 skips them, so they are dropped (a copy opened again here shows what 0.1.32 shows) with one view line. The
+// project notes are FL's Comments ("info" "comments"), which every release keeps.
+void itemNotesFor0132 (juce::var& root, std::vector<Loss>& lost)
+{
+    int count = 0;
+    const auto dropRows = [&count] (juce::DynamicObject& o, const char* key) {
+        if (auto* rows = arrayOf (o.getProperty (key)))
+            count += rows->size();
+        drop (o, key);
+    };
+    auto* o = objectOf (root);
+    if (o == nullptr)
+        return;
+    dropRows (*o, "playlistTrackNotes");
+    dropRows (*o, "playlistClipNotes");
+    if (auto* mixer = arrayOf (root["mixer"]))
+        for (auto& m : *mixer)
+            if (auto* t = objectOf (m); t != nullptr && drop (*t, "notes"))
+                ++count;
+    if (auto* arrangements = arrayOf (root["arrangements"]))
+        for (auto& a : *arrangements)
+            if (auto* ao = objectOf (a))
+            {
+                dropRows (*ao, "markerNotes");
+                dropRows (*ao, "playlistClipNotes");
+            }
+    if (auto* rows = arrayOf (root["playlistTrackVersions"]))
+        for (auto& r : *rows)
+            if (auto* versions = arrayOf (r["versions"]))
+                for (auto& v : *versions)
+                    if (auto* vo = objectOf (v))
+                        dropRows (*vo, "playlistClipNotes");
+    if (count > 0)
+        lost.push_back ({ TR_NOOP ("{0} note(s) of the Notes window on Playlist tracks, Mixer inserts, markers and clips are left out (the project notes are kept)"),
+                          juce::String (count), false });
+}
+
 juce::StringArray releases()
 {
     juce::StringArray r;

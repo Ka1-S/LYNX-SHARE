@@ -75,6 +75,10 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
         add (S::mixer, "cue current");
         add (S::pattern, "trackClip heldNotes markerKeys");
         add (S::arrangement, "sections chords");
+        // round 190tj (issue #358): the Notes window's texts, plain text by index (core/ItemNotes.h)
+        add (S::root, "playlistTrackNotes playlistClipNotes");
+        add (S::mixer, "notes");
+        add (S::arrangement, "markerNotes playlistClipNotes");
         add (S::channel, "followChords");
         add (S::channel, "ara polyEdit", S::readOnly);
         add (S::effect, "displayView");

@@ -21,8 +21,10 @@
 #include "core/NoteEdit.h" // round 190jf: normalizeFolders
 #include "core/NoteRepeat.h" // issue #208
 #include "core/NoteConditions.h" // round 190pm
+#include "core/ItemNotes.h" // round 190tj (issue #358)
 
 #include <algorithm>
+#include <map>
 #include <tuple>
 #include <cmath>
 #include <limits>
@@ -1691,13 +1693,21 @@ juce::var clipsToVar (const std::vector<Clip>& list, const std::vector<int>* env
 }
 
 // Needs channels, patterns and automations already loaded to validate the indices.
-std::vector<Clip> clipsFromVar (const juce::var& v, const Song& song)
+// `sourceIndex` (round 190tj): each clip read, its index in the saved list (clips that are not valid are skipped)
+std::vector<Clip> clipsFromVar (const juce::var& v, const Song& song, std::vector<int>* sourceIndex = nullptr)
 {
     std::vector<Clip> out;
+    int saved = -1;
+    const auto keep = [&out, &saved, sourceIndex] (const Clip& clip) {
+        out.push_back (clip);
+        if (sourceIndex != nullptr)
+            sourceIndex->push_back (saved);
+    };
 
     if (auto* clips = v.getArray())
         for (const auto& c : *clips)
         {
+            ++saved;
             if (! c.isArray() || c.size() < 5)
                 continue;
 
@@ -1738,7 +1748,7 @@ std::vector<Clip> clipsFromVar (const juce::var& v, const Song& song)
                 clip.automation = (int) c[6];
 
                 if (clip.automation >= 0 && clip.automation < (int) song.automations.size() && clip.length > 0)
-                    out.push_back (clip);
+                    keep (clip);
             }
             else if (c.size() >= 7 && (int) c[5] == 1) // [.., kind, channel]; old files have only 5 fields
             {
@@ -1746,13 +1756,43 @@ std::vector<Clip> clipsFromVar (const juce::var& v, const Song& song)
                 clip.channel = (int) c[6];
 
                 if (clip.channel >= 0 && clip.channel < (int) song.channels.size() && clip.length > 0)
-                    out.push_back (clip);
+                    keep (clip);
             }
             else if (clip.pattern >= 0 && clip.pattern < (int) song.patterns.size() && clip.length > 0)
-                out.push_back (clip);
+                keep (clip);
         }
 
     return out;
+}
+
+// Round 190tj (issue #358, core/ItemNotes.h): a clip list's notes, [[clip, text]...] by the clips' indices in the list as
+// saved next to it ("playlistClipNotes"); a list without notes writes nothing
+juce::var clipNotesToVar (const Song& song, const std::vector<Clip>& list)
+{
+    juce::Array<juce::var> rows;
+    for (std::size_t i = 0; i < list.size(); ++i)
+        if (const auto& text = itemnotes::clipNote (song, list[i]); ! text.empty())
+            rows.add (juce::Array<juce::var> { (int) i, str (text) });
+    return rows.isEmpty() ? juce::var() : juce::var (rows);
+}
+
+// ... and back: each clip read gets its own entry of Song::clipNotes (`sourceIndex` from clipsFromVar)
+void clipNotesFromVar (const juce::var& v, Song& song, std::vector<Clip>& clips, const std::vector<int>& sourceIndex)
+{
+    auto* rows = v.getArray();
+    if (rows == nullptr || rows->isEmpty())
+        return;
+    std::map<int, std::string> texts;
+    for (const auto& r : *rows)
+        if (r.isArray() && r.size() >= 2 && r[1].isString())
+            if (auto text = r[1].toString().toStdString(); ! text.empty())
+                texts[(int) r[0]] = std::move (text);
+    for (std::size_t k = 0; k < clips.size() && k < sourceIndex.size(); ++k)
+        if (auto it = texts.find (sourceIndex[k]); it != texts.end() && song.clipNotes.size() < 0xffff)
+        {
+            song.clipNotes.push_back (it->second);
+            clips[k].note = (std::uint16_t) song.clipNotes.size();
+        }
 }
 
 // The clip grid (round 181a). One object per clip: its settings, and the Clip in the form the Playlist's clips are saved in.
@@ -2901,6 +2941,8 @@ juce::var mixerTrackToVar (const MixerTrack& t)
         o->setProperty ("smartControls", str (t.smartControls));
     if (! t.standIns.empty())
         o->setProperty ("standIns", standInsToVar (t.standIns));
+    if (! t.notes.empty()) // round 190tj (issue #358): the insert's notes (the Notes window)
+        o->setProperty ("notes", str (t.notes));
 
     return juce::var (o.release());
 }
@@ -2997,6 +3039,7 @@ MixerTrack mixerTrackFromVar (const juce::var& t)
                 track.effects.push_back (std::move (*slot));
         }
     track.standIns = standInsFromVar (t["standIns"]);
+    track.notes = t["notes"].toString().toStdString(); // (round 190tj)
 
     return track;
 }
@@ -3742,6 +3785,8 @@ juce::String toJson (const Song& song, bool stampVersion)
     if (envelopes != nullptr)
         root->setProperty ("clipEnvelopes", clipEnvelopesToVar (song, envelopeRemap, envelopeCount));
     root->setProperty ("playlist", clipsToVar (song.playlist, envelopes));
+    if (auto notes = clipNotesToVar (song, song.playlist); ! notes.isVoid()) // round 190tj (issue #358): the clips' notes
+        root->setProperty ("playlistClipNotes", notes);
     if (! song.araDocuments.empty()) // round 190kx: the ARA plugins' documents (only in a project that uses one)
     {
         juce::Array<juce::var> docs;
@@ -3916,6 +3961,14 @@ juce::String toJson (const Song& song, bool stampVersion)
         if (! pinnedTracks.isEmpty())
             root->setProperty ("playlistTracksPinned", pinnedTracks);
 
+        // track notes (round 190tj, issue #358; the Notes window): [[track, text]...]; a project without any has no such property
+        juce::Array<juce::var> trackNotes;
+        for (std::size_t i = 0; i < song.playlistTracks.size(); ++i)
+            if (! song.playlistTracks[i].notes.empty())
+                trackNotes.add (juce::Array<juce::var> { (int) i, str (song.playlistTracks[i].notes) });
+        if (! trackNotes.isEmpty())
+            root->setProperty ("playlistTrackNotes", trackNotes);
+
         // track versions (round 190pe, P20; core/TrackVersions.h): per track with versions {track, active, arrangement,
         // versions: [{name, clips, lanes [[automation, height]...], chain [effects]}]}; the active one holds only its name
         // (its content is the track's). A project without any has no such property; older LYNX skips it (the track then
@@ -3937,6 +3990,8 @@ juce::String toJson (const Song& song, bool stampVersion)
                     if ((int) v != t.activeVersion)
                     {
                         o->setProperty ("clips", clipsToVar (version.clips, envelopes));
+                        if (auto notes = clipNotesToVar (song, version.clips); ! notes.isVoid()) // (round 190tj)
+                            o->setProperty ("playlistClipNotes", notes);
                         if (! version.lanes.empty())
                         {
                             juce::Array<juce::var> lanes;
@@ -3977,6 +4032,8 @@ juce::String toJson (const Song& song, bool stampVersion)
             if ((int) i != song.currentArrangement) // the current one is in "playlist"
             {
                 o->setProperty ("clips", clipsToVar (a.clips, envelopes));
+                if (auto notes = clipNotesToVar (song, a.clips); ! notes.isVoid()) // (round 190tj)
+                    o->setProperty ("playlistClipNotes", notes);
                 if (! a.blocks.empty())
                     o->setProperty ("blocks", blocksToVar (a.blocks));
 
@@ -3996,6 +4053,14 @@ juce::String toJson (const Song& song, bool stampVersion)
                     markers.add (one);
                 }
                 o->setProperty ("markers", markers);
+                // round 190tj (issue #358): the markers' notes apart, [[marker, text]...] (an older LYNX reads the markers
+                // as before: it takes only markers of 4 or 5 values)
+                juce::Array<juce::var> notes;
+                for (std::size_t m = 0; m < a.markers.size(); ++m)
+                    if (! a.markers[m].notes.empty())
+                        notes.add (juce::Array<juce::var> { (int) m, str (a.markers[m].notes) });
+                if (! notes.isEmpty())
+                    o->setProperty ("markerNotes", notes);
             }
 
             // round 190ol: the Sections lane, [start, length, name, colour, uid] (colour 0 = automatic); older LYNX skips it
@@ -4511,7 +4576,12 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
             if (d.isArray() && d.size() >= 2)
                 song.araDocuments.push_back ({ d[0].toString().toStdString(), d[1].toString().toStdString(),
                                                d.size() >= 3 ? d[2].toString().toStdString() : std::string() });
-    song.playlist = clipsFromVar (root["playlist"], song);
+    {
+        std::vector<int> saved;
+        auto clips = clipsFromVar (root["playlist"], song, &saved);
+        clipNotesFromVar (root["playlistClipNotes"], song, clips, saved); // (round 190tj)
+        song.playlist = std::move (clips);
+    }
     // saved before FL's S curve for clip fades (round 180d): those clips keep the straight fades the mix was made with
     const bool oldClipFades = ! root.hasProperty ("clipFadesPerClip");
     const auto keepOldClipFades = [oldClipFades] (std::vector<Clip>& clips)
@@ -4957,7 +5027,9 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
                 version.name = o["name"].toString().toStdString();
                 if (v != track.activeVersion)
                 {
-                    version.clips = clipsFromVar (o["clips"], song);
+                    std::vector<int> saved;
+                    version.clips = clipsFromVar (o["clips"], song, &saved);
+                    clipNotesFromVar (o["playlistClipNotes"], song, version.clips, saved); // (round 190tj)
                     for (auto& c : version.clips)
                         c.track = index;
                     if (auto* lanes = o["lanes"].getArray())
@@ -5063,6 +5135,16 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
                 song.playlistTracks[index].pinned = true;
             }
 
+    if (auto* trackNotes = root["playlistTrackNotes"].getArray()) // round 190tj (issue #358): [[track, text]...]
+        for (const auto& t : *trackNotes)
+            if (t.isArray() && t.size() >= 2 && (int) t[0] >= 0 && (int) t[0] < 500)
+            {
+                const auto index = (std::size_t) (int) t[0];
+                if (song.playlistTracks.size() <= index)
+                    song.playlistTracks.resize (index + 1);
+                song.playlistTracks[index].notes = t[1].toString().toStdString();
+            }
+
     if (auto* arrangements = root["arrangements"].getArray(); arrangements != nullptr && ! arrangements->isEmpty())
     {
         song.arrangements.clear();
@@ -5071,7 +5153,12 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
         {
             Arrangement arrangement;
             arrangement.name = a["name"].toString().toStdString();
-            arrangement.clips = clipsFromVar (a["clips"], song);
+            {
+                std::vector<int> saved;
+                auto clips = clipsFromVar (a["clips"], song, &saved);
+                clipNotesFromVar (a["playlistClipNotes"], song, clips, saved); // (round 190tj)
+                arrangement.clips = std::move (clips);
+            }
             keepOldClipFades (arrangement.clips.edit());
             for (auto& c : arrangement.clips) // (round 190fm: a clip never points at a groove the pool does not have)
                 if (c.groove != 0 && (c.kind != ClipKind::pattern || groove::find (song.grooves, c.groove) == nullptr))
@@ -5084,12 +5171,20 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
                 arrangement.loopEnd = juce::jmax<juce::int64> (arrangement.loopStart, (juce::int64) loop[1]);
             }
 
+            std::map<int, std::size_t> markerRead; // (round 190tj: a marker's place as saved → as read)
             if (auto* markers = a["markers"].getArray())
-                for (const auto& m : *markers)
-                    if (m.isArray() && (m.size() == 4 || m.size() == 5))
+                for (int k = 0; k < markers->size(); ++k)
+                    if (const auto& m = (*markers)[k]; m.isArray() && (m.size() == 4 || m.size() == 5))
+                    {
+                        markerRead[k] = arrangement.markers.size();
                         arrangement.markers.push_back ({ juce::jmax<juce::int64> (0, (juce::int64) m[0]), m[1].toString().toStdString(),
                                                          juce::jlimit (0, 32, (int) m[2]), juce::jlimit (1, 32, (int) m[3]),
                                                          m.size() == 5 ? juce::jlimit (0, 255, (int) m[4]) : 0 });
+                    }
+            if (auto* notes = a["markerNotes"].getArray()) // round 190tj (issue #358): by the markers' places as saved (before the sort)
+                for (const auto& n : *notes)
+                    if (auto it = n.isArray() && n.size() >= 2 ? markerRead.find ((int) n[0]) : markerRead.end(); it != markerRead.end())
+                        arrangement.markers[it->second].notes = n[1].toString().toStdString();
 
             std::stable_sort (arrangement.markers.begin(), arrangement.markers.end(), [] (const Marker& x, const Marker& y) { return x.tick < y.tick; });
             if (auto* list = a["sections"].getArray()) // (round 190ol: the Sections lane)
