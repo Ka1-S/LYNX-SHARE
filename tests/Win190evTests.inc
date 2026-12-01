@@ -111,8 +111,11 @@ TEST (win190ev_a_take_plays_where_fl_routes_it)
     song.playlistTracks[2].mode = lynx::PlaylistTrackMode::audio;
     song.playlistTracks[2].mixerTrack = 7;
     CHECK (playbackInsert (song, 7, RecordSource::postEq) == 7);
-    // no insert (Settings' "Record input audio" without armed inserts): a new one, as before
-    CHECK (playbackInsert (song, 0, RecordSource::externalInput) == -1);
+    // no insert (Settings' "Record input audio" without armed inserts, -1 since round 190to): a new one, as before
+    CHECK (playbackInsert (song, -1, RecordSource::externalInput) == -1);
+    // round 190to: the Master's own take (FL's Master "Arm disk recording") plays through the Master
+    CHECK (playbackInsert (song, 0, RecordSource::externalInput) == 0);
+    CHECK (playbackInsert (song, 0, RecordSource::postEq) == 0);
     CHECK (playbackInsert (song, 40, RecordSource::postEq) == -1);
 }
 

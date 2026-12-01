@@ -214,13 +214,13 @@
                     dock->bypassChainForCheck();
                     offline.dispatchPendingMessages();
                     dock->refresh();
-                    check ("bypass: every effect of the chain off, the button lit",
-                           ! mixerops::anyEffectEnabled (offline.getSong(), insert) && dock->bypassLitForCheck());
+                    check ("bypass: the chain off (round 190to: the insert's effects switch), the button lit",
+                           ! mixerops::effectsPlaying (offline.getSong(), insert) && dock->bypassLitForCheck());
                     shots ("bypassed");
                     dock->bypassChainForCheck();
                     offline.dispatchPendingMessages();
                     dock->refresh();
-                    check ("bypass again: the chain back on", mixerops::anyEffectEnabled (offline.getSong(), insert) && ! dock->bypassLitForCheck());
+                    check ("bypass again: the chain back on", mixerops::effectsPlaying (offline.getSong(), insert) && ! dock->bypassLitForCheck());
                     // the top bar: Undo lit (edits made), Redo greyed
                     ui.transportTickForSnapshot();
                     saveArea (ui, ui.getToolbarBoundsForSnapshot(), prefix + "-simple-topbar.png");
