@@ -15,6 +15,8 @@
 #include "ui/FileChoosers.h"
 #include "ui/Icons.h"
 #include "ui/WrapperMenu.h"
+#include "ui/RemoteControl.h"
+#include "core/SlicexInstrument.h"
 #include "ui/LayerEditor.h"
 #include "ui/DanceView.h"
 #include "ui/Controllers164.h"
@@ -5440,8 +5442,19 @@ public:
                            ? (double) *v * 2.0 - 1.0
                        // the Levels adjustment (round 190dz): automation's 0..1 over the knob's own range
                        : spec.target->kind == AutomationTargetKind::channelAdjust ? spec.minimum + (double) *v * (spec.maximum - spec.minimum)
+                       // the PITCH knob (round 190ti): automation's 0..1 over FL's ±48 semitones, the knob in semitones
+                       : spec.target->kind == AutomationTargetKind::channelParam && spec.target->param == channelPitchParam ? pitchShown (*spec.target, *v)
                                                                                   : (double) *v;
         return getter();
+    }
+
+    double pitchShown (const AutomationTarget& t, float v) const
+    {
+        const auto& song = engine.getSong();
+        if (t.index < 0 || t.index >= (int) song.channels.size())
+            return getter();
+        const auto& c = song.channels[(std::size_t) t.index];
+        return (double) (channelPitchShift (c) + channelPitchSemitones (c, v));
     }
 
     void timerCallback() override
@@ -6897,6 +6910,10 @@ public:
                         s.minimum = -juce::jmax (1, range);
                         s.maximum = juce::jmax (1, range);
                         s.toText = [] (double v) { return tr ("{0} cents", { juce::String (juce::roundToInt (v * 100.0)) }); };
+                        // round 190ti (Discord 11-30): FL's PITCH knob is automatable (its menu's Create automation clip, live
+                        // check 11-30 on a Slicex channel): FL's channel parameter 4 (round 190py's target)
+                        if (channel >= 0)
+                            s.target = AutomationTarget { AutomationTargetKind::channelParam, channel, 0, channelPitchParam };
                         return s;
                     },
                     [] (const ChannelDef& d) { return (double) d.sampler.pitch; },
@@ -7400,6 +7417,21 @@ juce::PopupMenu ChannelFrame::buildWrapperMenu()
         else
             spec.help = [url = pluginhelp::pageFor (genpresets::engineName (d->instrument), true)] {
                 juce::URL (juce::String::fromUTF8 (url.c_str())).launchInDefaultBrowser();
+            };
+    }
+    // round 190ti: Slicex's Parameters section as FL's (live check 11-30, its wrapper menu): Link all parameters... and
+    // Browse parameters, on its masters (slicex::automationParams)
+    if (const auto* d = channel >= 0 && channel < (int) engine.getSong().channels.size() ? &engine.getSong().channels[(std::size_t) channel] : nullptr;
+        d != nullptr && d->instrument == InstrumentKind::slicex)
+    {
+        std::vector<AutomationTarget> targets;
+        for (const auto& p : slicex::automationParams())
+            targets.push_back ({ AutomationTargetKind::channelParam, channel, 0, p.index });
+        spec.linkAll = [this, targets] { openRemoteControlSettings (engine, targets, false); };
+        if (wrappermenu::browseParametersHandler())
+            spec.browseParameters = [ch = channel] {
+                if (wrappermenu::browseParametersHandler())
+                    wrappermenu::browseParametersHandler() (false, ch, 0);
             };
     }
     // FL's Route to free mixer track (Ctrl+L): the channel to the first free insert

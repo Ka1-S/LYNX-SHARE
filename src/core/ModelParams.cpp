@@ -17,6 +17,7 @@
 #include "core/Braid.h"
 #include "core/PoiZone.h"
 #include "core/Sawer.h"
+#include "core/SlicexInstrument.h"
 #include "core/Toxic.h"
 #include "core/TransistorBass.h"
 

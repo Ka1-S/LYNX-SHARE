@@ -12,7 +12,9 @@
 #include <string>
 #include <vector>
 
+#include "core/EngineParams.h"
 #include "core/Instruments.h"
+#include "core/ModelParams.h"
 #include "core/Slicex.h"
 
 namespace lynx
@@ -47,5 +49,21 @@ PlayLine playLine (const Instrument* instrument) noexcept;
 bool importChannel (ChannelDef& def, const std::vector<std::uint8_t>& state,
                     const std::function<std::string (const std::string&)>& existing,
                     const std::function<std::string (const std::vector<std::uint8_t>&, const std::string&)>& saveEmbedded);
+
+// FL's parameters of Slicex that LYNX automates (round 190ti, Discord 11-30: pitch automation on a sliced break): the
+// masters, with FL's own numbers and names (FL 2026's wrapper menu › Browse parameters lists 0 Play / pause, 1 Live
+// selection, 2 Master level, 3 Master randomness level, 4 Master LFO level, 5 Master pitch, 6 Modulation X, 7 Modulation Y,
+// then the articulator groups'). ProcessParam (Slicex_x64.dll 0x87e4f0) keeps parameter i < 8 in masters[i]; FL's host
+// hands it an automation clip's value v as v · 2^30 (REC_FromMIDI), which becomes min + rint(v · (max − min)) over the
+// control's range: the stored integer the masters' laws read (core/Slicex.h). The channel's state keeps the masters as
+// the integers after the version word (bytes 4 + 4 i). 0 and 1 are not automated (transport and selection of the editor).
+inline bool automatable (int param) noexcept { return param >= mVolume && param <= mModY; }
+const std::vector<EngineParam>& automationParams();
+std::int32_t rawFromValue (int param, float value) noexcept;
 } // namespace slicex
+
+namespace modelparams
+{
+Table slicexModelTable();
+} // namespace modelparams
 } // namespace lynx

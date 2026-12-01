@@ -1149,6 +1149,32 @@ std::shared_ptr<Program> Engine::setProgram (std::shared_ptr<Program> program) n
     return program;
 }
 
+void Engine::setMaster (int index, std::int32_t raw) noexcept
+{
+    auto* p = d->program.get();
+    if (p == nullptr)
+        return;
+    switch (index)
+    {
+        case mVolume: p->masterVol = masterVolume (raw); break;
+        case mRandom: p->masterRand = masterBipolar (raw, 256); break;
+        case mLfo:
+            // (FUN_0087efe0: every articulator's LFO amount is the master LFO; the cutoff's is the group's ENV depth times it)
+            p->masterLfo = masterBipolar (raw, 128);
+            for (auto& g : p->groups)
+                for (int k = 0; k < targetCount; ++k)
+                {
+                    auto& a = g.art[(std::size_t) k];
+                    a.lfoDepth = k == cutoff ? a.envDepth * p->masterLfo : p->masterLfo;
+                }
+            break;
+        case mPitch: p->masterPitch = raw; break;
+        case mModX: p->modX = (float) raw; break;
+        case mModY: p->modY = (float) raw; break;
+        default: break;
+    }
+}
+
 void Engine::setRate (int sampleRate, bool rendering) noexcept
 {
     d->sr = std::clamp (sampleRate, 8000, 768000);

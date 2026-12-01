@@ -431,6 +431,11 @@ std::optional<std::pair<int, int>> flRawRange (flp::ControlId id, const std::str
         if (const auto* e = findEngineParam (harmlessEngineParams(), k); e != nullptr && e->high > e->low)
             return std::pair { (int) std::lround (e->low), (int) std::lround (e->high) };
     }
+    if (plugin == "Slicex" && id.isChannel() && slicex::automatable (k)) // (round 190ti: the masters, their controls' ranges)
+    {
+        const auto& p = slicex::automationParams()[(std::size_t) (k - slicex::mVolume)];
+        return std::pair { (int) p.low, (int) p.high };
+    }
     if (plugin == "Sytrus" && id.isChannel() && sytrus::automatable (k)) // (round 190pr: the main page round 190pi automates)
     {
         static constexpr int low[3] { 0, -128, -24 }, high[3] { 160, 128, 24 };

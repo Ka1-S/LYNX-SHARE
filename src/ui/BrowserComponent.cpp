@@ -12,6 +12,7 @@
 #include "engine/GeneratorCatalog.h"
 #include "engine/FlStudio.h"
 #include "ui/BrowserComponent.h"
+#include "core/SlicexInstrument.h"
 
 #include "core/RackOps.h" // (round 190rs: newChannelInsert)
 #include "core/UserFolders.h"
@@ -861,7 +862,8 @@ public:
     }
 
     // The parameters an effect / generator entry lists (FL: every parameter of the plugin, a knob icon each): a native
-    // effect's own, a hosted plugin's. Native generators list none here (their controls live in their windows).
+    // effect's own, a hosted plugin's. Native generators list none here (their controls live in their windows), except
+    // Slicex's masters (round 190ti: FL's Browse parameters on Slicex, live check 11-30; FL's names and numbers).
     static std::vector<std::pair<AutomationTarget, juce::String>> parametersOf (AudioEngine& engine, const projectcontents::Item& item)
     {
         std::vector<std::pair<AutomationTarget, juce::String>> out;
@@ -883,6 +885,10 @@ public:
                     out.push_back ({ { AutomationTargetKind::effectParam, item.index, item.slot, i }, tr (info.params[(std::size_t) i].name) });
             }
         }
+        else if (item.kind == projectcontents::Kind::generator && item.index >= 0 && item.index < (int) song.channels.size()
+                 && song.channels[(std::size_t) item.index].instrument == InstrumentKind::slicex)
+            for (const auto& p : slicex::automationParams())
+                out.push_back ({ { AutomationTargetKind::channelParam, item.index, 0, p.index }, juce::String::fromUTF8 (p.name.c_str()) });
         else if (item.kind == projectcontents::Kind::generator && item.index >= 0 && item.index < (int) song.channels.size()
                  && song.channels[(std::size_t) item.index].instrument == InstrumentKind::plugin)
             if (auto* p = dynamic_cast<PluginInstrument*> (engine.getChannelInstrument (item.index).get()))
@@ -2705,7 +2711,8 @@ private:
                                         : item.colour != 0                               ? juce::Colour (item.colour)
                                                                                          : juce::Colour();
                     const auto selected = engine != nullptr && engine->getSelectedChannel() == item.index;
-                    const auto plugin = channel.instrument == InstrumentKind::plugin;
+                    // (round 190ti: Slicex lists its masters, as FL's Browse parameters)
+                    const auto plugin = channel.instrument == InstrumentKind::plugin || channel.instrument == InstrumentKind::slicex;
                     // (round 190oa, DF-109: FL draws generator plugins' pictures; sample / audio clip channels are text)
                     auto picture = engine != nullptr && ! countOnly && ! projectcontents::playsSampleFile (channel.instrument)
                                        ? entryPicture (song, item, &gens (*engine))

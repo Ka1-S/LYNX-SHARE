@@ -1741,6 +1741,37 @@ private:
 };
 
 // ---------------------------------------------------------------------------------------------------------------
+// A master's slider (round 190ti): a right-click opens FL's parameter menu (Create automation clip, Link to controller...)
+// instead of moving it, as FL's MainPitchSlider does
+class MasterSlider final : public juce::Slider
+{
+public:
+    std::function<void()> onMenu;
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        menuClick = e.mods.isPopupMenu() && onMenu != nullptr;
+        if (menuClick)
+            onMenu();
+        else
+            juce::Slider::mouseDown (e);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (! menuClick)
+            juce::Slider::mouseDrag (e);
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! menuClick)
+            juce::Slider::mouseUp (e);
+        menuClick = false;
+    }
+
+private:
+    bool menuClick = false;
+};
+
 class SlicexEditor final : public juce::Component,
                            public juce::FileDragAndDropTarget,
                            private juce::ChangeListener,
@@ -1779,6 +1810,29 @@ public:
                [] (State& s, int v) { s.masters[slicex::mModX] = v; });
         wheel (modY, tr ("Modulation Y"), 0, 512, 256, [] (const State& s) { return s.masters[slicex::mModY]; },
                [] (State& s, int v) { s.masters[slicex::mModY] = v; });
+        // round 190ti (Discord 11-30, pitch automation on a sliced break): the masters are FL's parameters 2…7
+        // (slicex::automationParams); a right-click is FL's parameter menu (live check 11-30: Reset, Edit events, Init song
+        // with this position, Create automation clip, Link to controller..., Copy value, Type in value..., Set...), a move is
+        // a tweak (Last tweaked), and while automation plays them the sliders follow it
+        if (channel >= 0)
+            for (auto [slider, master] : { std::pair { &masterVol, (int) slicex::mVolume }, { &masterRand, (int) slicex::mRandom },
+                                           { &masterLfo, (int) slicex::mLfo }, { &masterPitch, (int) slicex::mPitch },
+                                           { &modX, (int) slicex::mModX }, { &modY, (int) slicex::mModY } })
+            {
+                const AutomationTarget target { AutomationTargetKind::channelParam, channel, 0, master };
+                ui::setOwnMenu (*slider);
+                slider->onMenu = [this, slider = slider, target] { ui::showSliderMenu (*slider, &engine, target); };
+                slider->onDragStart = [this, started = slider->onDragStart, target] {
+                    if (started)
+                        started();
+                    engine.noteTweaked (target, true);
+                };
+                slider->onDragEnd = [this, target] { engine.tweakReleased (target); };
+                automatedMasters.push_back ({ slider, master });
+            }
+        follow.tick = [this] { followAutomation(); };
+        if (! automatedMasters.empty())
+            follow.startTimerHz (20);
         header (modulationLabel, "MODULATION");
         caption (modXLabel, "X");
         caption (modYLabel, "Y");
@@ -2795,6 +2849,36 @@ private:
                 regions[i] = fromMarkers;
         }
         refresh();
+    }
+
+    // the masters while automation plays them (round 190ti): the value the clip sets, else the state's
+    void followAutomation()
+    {
+        if (! isShowing())
+            return;
+        auto& display = engine.getAutomationDisplay();
+        if (const auto generation = display.getGeneration(); generation != shownGeneration)
+            shownGeneration = generation;
+        else
+            return;
+        for (const auto& [slider, master] : automatedMasters)
+        {
+            if (slider->isMouseButtonDown())
+                continue;
+            const auto v = display.valueOf ({ AutomationTargetKind::channelParam, channel, 0, master });
+            const auto raw = v ? slicex::rawFromValue (master, *v) : state.masters[(std::size_t) master];
+            if ((int) slider->getValue() != raw)
+                slider->setValue (raw, juce::dontSendNotification);
+            if (master == slicex::mModX || master == slicex::mModY)
+            {
+                auto& at = master == slicex::mModX ? pad.x : pad.y;
+                if (at != raw)
+                {
+                    at = raw;
+                    pad.repaint();
+                }
+            }
+        }
     }
 
     void refresh()
@@ -3965,7 +4049,19 @@ private:
     std::vector<Bound> bound;
     std::vector<std::pair<juce::ToggleButton*, int>> checks;
 
-    juce::Slider masterVol, masterRand, masterLfo, masterPitch, modX, modY;
+    MasterSlider masterVol, masterRand, masterLfo, masterPitch, modX, modY;
+    // (round 190ti) the masters' automation targets, and the timer that follows their automation
+    std::vector<std::pair<MasterSlider*, int>> automatedMasters;
+    struct Follow final : juce::Timer
+    {
+        std::function<void()> tick;
+        void timerCallback() override
+        {
+            if (tick)
+                tick();
+        }
+    } follow;
+    std::uint32_t shownGeneration = 0;
     XyPad pad;
     juce::Label modulationLabel, modXLabel, modYLabel, layeringLabel, crossfadeLabel, brand, regionHeader;
     Led modSmooth, sameDeck, autoDump;
