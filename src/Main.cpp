@@ -5390,6 +5390,7 @@ public:
         {
             const auto i = args.indexOf ("--export");
             const auto insert = args.contains ("--insert") ? args[args.indexOf ("--insert") + 1].getIntValue() : 0;
+            lynx::SampleLibrary::setInlineCacheChecks (true); // (round 190tg: an export reads only checked cache files)
             runExport (args[i + 1].unquoted(), args[i + 2].unquoted(), args.contains ("--pattern"), insert);
             return;
         }

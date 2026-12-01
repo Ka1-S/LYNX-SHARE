@@ -25,6 +25,8 @@ public:
     std::shared_ptr<const SampleData> findLoaded (const juce::String& path);
     // The file changed on disk (the audio editor saved over it): the next load() reads it again.
     void forget (const juce::String& path);
+    // the same for the process's one cache, without a library (round 190tg: a cache file that failed its check)
+    static void forgetShared (const juce::String& path);
 
     // The sample time-stretched without changing pitch (core/TimeStretch), cached by (path, ratio, method).
     // `map` (round 175a, warp markers): stretched along that warp map instead of at one ratio (its own cache entries).
@@ -47,6 +49,15 @@ public:
     // The decoded copies (*.pcm) above `limitBytes`: the least recently used are deleted down to 3/4 of it (round 167e;
     // done once per session in the background). Returns the bytes left.
     static juce::int64 prunePcmCache (juce::int64 limitBytes);
+
+    // Round 190tg (the caches' integrity check, core/CacheCheck.h): a decoded copy (*.pcm) found again on disk is checked in
+    // full in the background once the project has opened (reading it whole at once cost seconds on a hard disk when it
+    // was not in the system's memory any more; the open only checks its header and size). A copy that fails is logged and
+    // marked, and the next load decodes the file again. `inline` true: checked in full before load() returns (--export,
+    // tests: a render that must be exact). The stretched copies (*.str) are always checked before they are used.
+    static void setInlineCacheChecks (bool checkInline) noexcept;
+    // Waits (at most `timeoutMs`) for the background checks; true when none is left
+    static bool waitForCacheChecks (int timeoutMs);
 
     // What the decoded samples of the process hold now (round 190gd: the load log says where a project's megabytes go):
     // samples in RAM (float, both channels) and mapped from the disk cache, and the time-stretched copies kept
