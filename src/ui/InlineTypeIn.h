@@ -53,6 +53,9 @@ public:
 
     void resized() override { editor.setBounds (0, 0, getWidth(), boxHeight); }
 
+    // (rollup 0.1.33 step 26) answered or cancelled already (a check's report says which, when an answer did not arrive)
+    bool isFinished() const noexcept { return done; }
+
     void paint (juce::Graphics& g) override
     {
         auto r = getLocalBounds().withTrimmedTop (boxHeight).toFloat();

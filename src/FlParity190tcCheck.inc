@@ -329,6 +329,10 @@
             main.selectTabForSnapshot (3);
             main.getMixerForSnapshot().selectTrack (1);
             pump (offline, 30);
+            // (rollup 0.1.33 step 26) the box cancels itself on any keyboard focus change (FL's: a click elsewhere): the focus and
+            // window messages the earlier sections queued are let through first (on macOS the pump turns the run loop only from
+            // step 26 on, so they arrived here, while the box was open: step 26's first macOS run had "the slot's name" fail)
+            pump (offline, 300);
             auto& panel = main.getMixerForSnapshot().getEffectsForSnapshot();
             const auto row = panel.slotBoundsForCheck (0);
             auto source = juce::Desktop::getInstance().getMainMouseSource();
@@ -352,14 +356,29 @@
                 auto* host = box->getParentComponent();
                 shoot (*host, box->getBounds().expanded (260, 60).constrainedWithin (host->getLocalBounds()), "5-plugin-name-box");
             }
+            // (what the box was at Return: for the report when the name does not arrive)
+            const auto stillOpen = box != nullptr && ui::InlineTypeInHolder::get().box.get() == box && ! box->isFinished();
+            const auto* focused = juce::Component::getCurrentlyFocusedComponent();
+            const auto focusName = focused == nullptr ? juce::String ("nothing")
+                                   : focused == editor ? juce::String ("the box's editor")
+                                                       : juce::String (typeid (*focused).name()) + " \"" + focused->getName() + "\"";
             if (editor != nullptr && editor->onReturnKey)
             {
                 editor->setText ("1 My EQ", false);
                 editor->onReturnKey();
             }
-            pump (offline, 30);
+            // the answer comes from the message loop: wait for it (at most 2 s)
+            const auto hasName = [&offline] {
+                const auto& song = offline.getSong();
+                return song.mixer.size() > 1 && ! song.mixer[1].effects.empty() && song.mixer[1].effects[0].title == "1 My EQ";
+            };
+            for (int k = 0; k < 100 && ! hasName(); ++k)
+                pump (offline, 20);
             const auto& s = offline.getSong();
-            check ("the slot's name", s.mixer.size() > 1 && ! s.mixer[1].effects.empty() && s.mixer[1].effects[0].title == "1 My EQ");
+            const auto found = s.mixer.size() > 1 && ! s.mixer[1].effects.empty() ? juce::String (s.mixer[1].effects[0].title) : juce::String ("(no slot)");
+            check ("the slot's name", hasName(),
+                   "expected \"1 My EQ\", found \"" + found + "\"; at Return the box was " + (stillOpen ? "open" : "already closed (cancelled)")
+                       + ", the keyboard focus on " + focusName + "; the box now " + (ui::InlineTypeInHolder::get().box == nullptr ? "gone" : "still there"));
             check ("shown in the slot", quickpick::slotName (offline, s.mixer[1].effects[0]) == "1 My EQ");
             const auto file = folder.getChildFile ("slot.lynx");
             juce::String error;
