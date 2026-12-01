@@ -238,6 +238,11 @@ int paramIndexOf (EffectKind kind, const std::string& name)
 
 const std::vector<Preset>& factory (EffectKind kind)
 {
+    if (kind == EffectKind::convolver) // (round 190tn: its rooms are built on their own, when asked for)
+    {
+        static const auto rooms = convolverRooms190tn();
+        return rooms;
+    }
     static const std::vector<Preset> none;
     const auto& t = table().presets;
     const auto it = t.find (kind);
@@ -258,6 +263,8 @@ std::vector<EffectKind> kindsWithFactoryPresets()
     for (const auto& [kind, list] : table().presets)
         if (! list.empty())
             kinds.push_back (kind);
+    if (std::find (kinds.begin(), kinds.end(), EffectKind::convolver) == kinds.end()) // (round 190tn: its rooms, built apart)
+        kinds.push_back (EffectKind::convolver);
     return kinds;
 }
 
