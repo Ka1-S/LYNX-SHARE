@@ -1,5 +1,5 @@
 ---
-source: fa136baaa1
+source: 31347b4213
 ---
 ![Die Schnellauswahl: Instrumente links, Effekte rechts, jeweils als eingebaut oder als eingebaute FL-Engine gekennzeichnet](/assets/img/wiki/quickadd.webp)
 
@@ -56,7 +56,7 @@ Wie nah jede Engine am Original ist, steht pro Engine, von Exact bis Placeholder
 
 ## Engines, die deine FL-Studio-Installation brauchen
 
-LYNX SHARE enthält keinen Code, kein Audio und keine Wellendaten von Image-Line. Einige Engines brauchen die Waves, Samples, Impulse oder Tabellen, die zum Original-Plugin gehören, und lesen sie zur Laufzeit aus deiner eigenen FL-Studio-Installation.
+LYNX SHARE enthält keinen Code, kein Audio und keine Wellendaten von Image-Line. Einige Engines brauchen die Waves, Samples, Impulse oder Tabellen, die zum Original-Plugin gehören, und lesen sie zur Laufzeit aus deiner eigenen FL-Studio-Installation. Ohne FL Studio spielen die meisten davon einen Datensatz, den LYNX SHARE selbst erzeugt: So funktionieren sie auf jedem Computer, klingen aber nicht genau wie das Original. FL Keys braucht FL Studio für seine Samples.
 
 | Typ | Engines |
 |---|---|

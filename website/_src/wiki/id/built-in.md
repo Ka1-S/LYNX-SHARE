@@ -1,5 +1,5 @@
 ---
-source: fa136baaa1
+source: 31347b4213
 ---
 ![Palet tambah cepat: instrumen di kiri, efek di kanan, masing-masing diberi label bawaan atau engine FL bawaan](/assets/img/wiki/quickadd.webp)
 
@@ -56,7 +56,7 @@ Seberapa dekat setiap engine dengan aslinya dinyatakan per engine, dari Exact sa
 
 ## Engine yang butuh instalasi FL Studio kamu
 
-LYNX SHARE tidak berisi kode, audio, atau data gelombang milik Image-Line. Beberapa engine membutuhkan wave, sample, impuls, atau tabel milik plugin aslinya, dan membacanya dari instalasi FL Studio kamu sendiri selagi berjalan.
+LYNX SHARE tidak berisi kode, audio, atau data gelombang milik Image-Line. Beberapa engine membutuhkan wave, sample, impuls, atau tabel milik plugin aslinya, dan membacanya dari instalasi FL Studio kamu sendiri selagi berjalan. Tanpa FL Studio, sebagian besar engine memainkan set data yang dibuat sendiri oleh LYNX SHARE, jadi engine itu berjalan di komputer mana pun, tetapi suaranya tidak persis sama dengan aslinya; FL Keys memerlukan FL Studio untuk sample-nya.
 
 | Jenis | Engine |
 |---|---|

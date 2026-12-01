@@ -59,7 +59,7 @@ lang=pick(q)||pick(saved);
 if(!lang){var nl=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];for(var i=0;i<nl.length&&!lang;i++)lang=pick(nl[i]);}
 lang=lang||"en";
 if(q&&pick(q))try{localStorage.setItem("lynx-lang",lang);}catch(e){}
-window.LYNX_LANG=lang;window.LYNX_V="d4545759";
+window.LYNX_LANG=lang;window.LYNX_V="5ba9bf79";
 var F={"ja":"JP","ko":"KR","zh-Hans":"SC","zh-Hant":"TC"};
 (window.LYNX_FONT=function(l){if(!F[l]||document.getElementById("cjk-"+l))return;var k=document.createElement("link");k.id="cjk-"+l;k.rel="stylesheet";
   k.href="https://fonts.googleapis.com/css2?family=Noto+Sans+"+F[l]+":wght@400;500;700&display=swap";document.head.appendChild(k);})(lang);
@@ -77,7 +77,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=d4545759">
+<link rel="stylesheet" href="/assets/site.css?v=5ba9bf79">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -109,7 +109,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <ul><li>A <code>.flp</code> project. Each FL generator and effect opens on its LYNX SHARE engine with the saved settings, and its controls stay editable and automatable.</li><li>A <code>.fst</code> preset. Double-click a synth preset in the Browser to get a new channel, or drag an effect preset onto a Mixer insert. Right-click a filled effect slot for <code>FL presets</code>, which lists the presets found in your FL Studio installation.</li></ul>
 <p>How close each engine is to the original is stated per engine, from Exact to Placeholder. The levels are explained in <a href="/wiki/coming-from-fl-studio/">Coming from FL Studio</a>.</p>
 <h2 id="engines-that-need-your-fl-studio-installation">Engines that need your FL Studio installation</h2>
-<p>LYNX SHARE contains no Image-Line code, audio or wave data. Some engines need the waves, samples, impulses or tables that belong to the original plugin, and read them from your own FL Studio installation while they run.</p>
+<p>LYNX SHARE contains no Image-Line code, audio or wave data. Some engines need the waves, samples, impulses or tables that belong to the original plugin, and read them from your own FL Studio installation while they run. Without FL Studio, most of them play a data set LYNX SHARE generates itself, so they work on any computer but do not sound exactly like the original; FL Keys needs FL Studio for its samples.</p>
 <div class="tablewrap"><table><thead><tr><th>Type</th><th>Engines</th></tr></thead><tbody><tr><td>Instruments</td><td>FL Keys, DirectWave, BassDrum, Toxic Biohazard, FL Slayer, MiniSynth, Kepler, Transistor Bass, Sawer, Autogun, Fruity DrumSynth Live, BooBass, Harmor, Harmless, GMS, Morphine</td></tr><tr><td>Effects</td><td>Hardcore, Maximus, Soundgoodizer, Fruity Convolver, Distructor, Vocodex</td></tr></tbody></table></div>
 <p>If the files are not found, adding such an engine can fail with a message that the data files of an FL Studio installation were not found or could not be read.</p>
 <h2 id="stand-ins-for-third-party-plugins">Stand-ins for third-party plugins</h2>
@@ -129,8 +129,8 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
   <p class="legal" data-i18n="legal">LYNX SHARE is an independent project, not affiliated with or endorsed by Image-Line, Ableton or BandLab. FL Studio and FL Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG; BandLab is a trademark of BandLab Technologies.</p>
 </div></footer>
 <script>window.LYNX_EN={"dl.yours":"Your system","aria.step":"{0}, step {1}","ws.none":"Nothing found","ws.ph":"Search the wiki"};</script>
-<script src="/assets/site.js?v=d4545759" defer></script>
-<script src="/assets/wiki.js?v=d4545759" defer></script>
-<script src="/assets/motion.js?v=d4545759" defer></script>
+<script src="/assets/site.js?v=5ba9bf79" defer></script>
+<script src="/assets/wiki.js?v=5ba9bf79" defer></script>
+<script src="/assets/motion.js?v=5ba9bf79" defer></script>
 </body>
 </html>

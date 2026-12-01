@@ -1,5 +1,5 @@
 ---
-source: 2b3ac1f443
+source: 83ea256248
 ---
 LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專案、載入常見的音訊檔案，並匯出音訊、MIDI 和給其他程式使用的專案。下表列出 0.1.32 alpha 的所有格式。
 
@@ -34,10 +34,11 @@ LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專
 | `.aif`、`.aiff` | 作為取樣或音訊片段 | `檔案 › 匯出 › AIFF檔案...`，16 位元或 24 位元 | |
 | `.m4a` | – | `檔案 › 匯出 › M4A檔案...` | 僅匯出。AAC，在 Windows 和 macOS 上使用系統的編碼器；Linux 上不提供 |
 | `.wv` | 作為取樣 | 否 | WavPack 取樣，與 FL Studio 的套件中附帶的相同 |
-| `.sf2`、`.sf3` | 由 LYNX Soundfont 播放 | 否 | SoundFont |
+| `.sf2`、`.sf3` | 由 LYNX Soundfont 播放。預設集也能作為 DirectWave 程式開啟：瀏覽器中的 `在 DirectWave 中開啟`，或 DirectWave 的 `開啟程式 / 音色庫...` | 否 | SoundFont。作為 DirectWave 程式時，區域、循環、調音、音量包絡、濾波器、調變包絡和顫音會對應到 DirectWave 的控制項上 |
 | `.dwp`、`.dwb` | 在瀏覽器中按兩下、拖放到通道機架，或使用 DirectWave 的 `開啟程式 / 音色庫...` | DirectWave 的程式和音色庫儲存 | DirectWave 程式和音色庫。取樣會在 DirectWave 尋找它們的位置尋找 |
-| `.gig` | 作為 DirectWave 通道 | 否 | GigaStudio 樂器：力度層、輪流取樣、循環、調音和放大包絡。釋放觸發取樣、鍵位切換和壓縮取樣暫不讀取 |
-| `.ncw` | 作為取樣或音訊片段 | 否 | Kontakt 的壓縮取樣。Kontakt 的 `.nki` 樂器需要把 Kontakt 本身作為外掛；受保護的音色庫永遠不會被解密 |
+| `.gig` | 作為 DirectWave 通道 | 否 | GigaStudio 樂器：力度層、輪流取樣、釋放觸發取樣、鍵位切換、循環、調音、放大包絡和壓縮取樣。濾波器、LFO 和交叉淡化會列在匯入報告中 |
+| `.nki` | 作為 DirectWave 通道，或使用 DirectWave 的 `開啟程式 / 音色庫...` | 否 | 未受保護的 Kontakt 樂器（Kontakt 1 至 8）：區域、循環、調音、輪流取樣、釋放觸發群組和鍵位切換群組。帶指令碼的樂器會帶入其取樣和對應。受保護的音色庫會被拒絕，永遠不會被解密：這類音色庫請把 Kontakt 作為外掛載入 |
+| `.ncw` | 作為取樣或音訊片段 | 否 | Kontakt 的壓縮取樣 |
 | `.fst` | 從瀏覽器開啟 | 否 | FL Studio 原生外掛的預設集。僅限 LYNX SHARE 有對應引擎的外掛 |
 | `.fsc` | 鋼琴捲軸和事件編輯器 | 鋼琴捲軸和事件編輯器 | FL Studio 的樂譜和自動化檔案 |
 | `.lynxpreset`、`.fxp`、`.fxb`、`.vstpreset` | 被代管外掛的預設集選單中的 `載入預設集檔案...` | `儲存預設集...` 和 `匯出預設集檔案...` | 第三方外掛的預設集。`.fxp` 和 `.fxb` 用於 VST2 外掛，`.vstpreset` 用於 VST3 外掛，而且只在外掛於 LYNX SHARE 內部執行時才可用 |

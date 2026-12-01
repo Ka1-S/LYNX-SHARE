@@ -1,5 +1,5 @@
 ---
-source: fa136baaa1
+source: 31347b4213
 ---
 ![Het Snel-toevoegpalet: instrumenten links, effecten rechts, elk gelabeld als ingebouwd of ingebouwde FL-engine](/assets/img/wiki/quickadd.webp)
 
@@ -56,7 +56,7 @@ Hoe dicht elke engine bij het origineel komt, staat per engine vermeld, van Exac
 
 ## Engines die je FL Studio-installatie nodig hebben
 
-LYNX SHARE bevat geen code, audio of golfdata van Image-Line. Sommige engines hebben de golven, samples, impulsen of tabellen nodig die bij de originele plugin horen, en lezen die tijdens het draaien uit je eigen FL Studio-installatie.
+LYNX SHARE bevat geen code, audio of golfdata van Image-Line. Sommige engines hebben de golven, samples, impulsen of tabellen nodig die bij de originele plugin horen, en lezen die tijdens het draaien uit je eigen FL Studio-installatie. Zonder FL Studio spelen de meeste een dataset die LYNX SHARE zelf maakt, zodat ze op elke computer werken, maar niet precies als het origineel klinken; FL Keys heeft FL Studio nodig voor zijn samples.
 
 | Type | Engines |
 |---|---|

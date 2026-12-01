@@ -1,5 +1,5 @@
 ---
-source: 2b3ac1f443
+source: 83ea256248
 ---
 LYNX SHARE zapisuje projekty jako pliki `.lynx`. Otwiera też projekty innych programów, wczytuje typowe pliki audio oraz eksportuje audio, MIDI i projekty dla innych programów. Tabela wylicza każdy format wersji 0.1.32 alpha.
 
@@ -34,10 +34,11 @@ Projekt otwarty z formatu innego programu to import. `Plik › Zapisz` pyta wted
 | `.aif`, `.aiff` | Jako sampel albo klip audio | `Plik › Eksportuj › Plik AIFF...`, 16-bit lub 24-bit | |
 | `.m4a` | – | `Plik › Eksportuj › Plik M4A...` | Tylko eksport. AAC z systemowym enkoderem w Windows i macOS; niedostępne w Linuksie |
 | `.wv` | Jako sampel | Nie | Sample WavPack, takie jak w paczkach FL Studio |
-| `.sf2`, `.sf3` | Gra je LYNX Soundfont | Nie | SoundFonty |
+| `.sf2`, `.sf3` | Gra je LYNX Soundfont. Preset otwiera się też jako program DirectWave: `Otwórz w DirectWave` w Browserze albo `Otwórz program / bank...` w DirectWave | Nie | SoundFonty. W programie DirectWave strefy, pętle, strojenie, obwiednia głośności, filtr, obwiednia modulacji i vibrato trafiają na regulatory DirectWave |
 | `.dwp`, `.dwb` | Dwuklik w Browserze, upuszczenie na Channel Rack lub `Otwórz program / bank...` w DirectWave | Zapis programu i banku DirectWave | Programy i banki DirectWave. Sampli szuka się tam, gdzie szuka ich DirectWave |
-| `.gig` | Jako kanał DirectWave | Nie | Instrumenty GigaStudio: warstwy velocity, round robin, pętle, strojenie i obwiednia amplitudy. Sample release-trigger, keyswitche i sample skompresowane nie są jeszcze czytane |
-| `.ncw` | Jako sampel albo klip audio | Nie | Skompresowane sample Kontakta. Instrumenty Kontakt `.nki` wymagają samego Kontakta jako pluginu; chronione biblioteki nigdy nie są odszyfrowywane |
+| `.gig` | Jako kanał DirectWave | Nie | Instrumenty GigaStudio: warstwy velocity, round robin, sample release-trigger, keyswitche, pętle, strojenie, obwiednia amplitudy i sample skompresowane. Filtry, LFO i crossfade'y są wymienione w raporcie importu |
+| `.nki` | Jako kanał DirectWave albo przez `Otwórz program / bank...` w DirectWave | Nie | Niechronione instrumenty Kontakt (Kontakt od 1 do 8): strefy, pętle, strojenie, round robin, grupy release-trigger i keyswitch. Instrument ze skryptami wnosi swoje sample i mapowanie. Chronione biblioteki są odrzucane i nigdy nie są odszyfrowywane: dla nich załaduj Kontakta jako plugin |
+| `.ncw` | Jako sampel albo klip audio | Nie | Skompresowane sample Kontakta |
 | `.fst` | Z Browsera | Nie | Preset natywnego pluginu FL Studio. Tylko dla pluginów, do których LYNX SHARE ma silnik |
 | `.fsc` | Piano Roll i edytor zdarzeń | Piano Roll i edytor zdarzeń | Plik partii i automatyki FL Studio |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | `Wczytaj plik presetu...` w menu presetów hostowanego pluginu | `Zapisz preset...` i `Eksportuj plik presetu...` | Presety pluginów zewnętrznych. `.fxp` i `.fxb` dotyczą pluginów VST2, a `.vstpreset` pluginów VST3, i tylko dopóki plugin działa wewnątrz LYNX SHARE |

@@ -1,5 +1,5 @@
 ---
-source: 2b3ac1f443
+source: 83ea256248
 ---
 O LYNX SHARE salva projetos como arquivos `.lynx`. Ele também abre projetos de outros programas, carrega os arquivos de áudio comuns e exporta áudio, MIDI e projetos para outros programas. A tabela lista todos os formatos da 0.1.32 alpha.
 
@@ -34,10 +34,11 @@ Um projeto aberto a partir do formato de outro programa é uma importação. `Ar
 | `.aif`, `.aiff` | Como sample ou clipe de áudio | `Arquivo › Exportar › Arquivo AIFF...`, 16 bits ou 24 bits | |
 | `.m4a` | – | `Arquivo › Exportar › Arquivo M4A...` | Só exportação. AAC com o codificador do sistema no Windows e no macOS; não disponível no Linux |
 | `.wv` | Como sample | Não | Samples WavPack, como vêm nos pacotes do FL Studio |
-| `.sf2`, `.sf3` | Tocado pelo LYNX Soundfont | Não | SoundFonts |
+| `.sf2`, `.sf3` | Tocado pelo LYNX Soundfont. Um preset também abre como programa do DirectWave: `Abrir no DirectWave` no Browser, ou `Abrir programa / banco...` do DirectWave | Não | SoundFonts. Como programa do DirectWave, as zonas, os loops, a afinação, o envelope de volume, o filtro, o envelope de modulação e o vibrato vão para os controles do DirectWave |
 | `.dwp`, `.dwb` | Clique duplo no Browser, soltar no Channel Rack ou `Abrir programa / banco...` do DirectWave | Salvar programa e banco do DirectWave | Programas e bancos do DirectWave. Os samples são procurados onde o DirectWave os procura |
-| `.gig` | Como canal do DirectWave | Não | Instrumentos do GigaStudio: camadas de velocity, round robin, loops, afinação e envelope de amplitude. Samples de release-trigger, keyswitches e samples comprimidos ainda não são lidos |
-| `.ncw` | Como sample ou clipe de áudio | Não | Samples comprimidos do Kontakt. Instrumentos `.nki` do Kontakt precisam do próprio Kontakt como plugin; bibliotecas protegidas nunca são descriptografadas |
+| `.gig` | Como canal do DirectWave | Não | Instrumentos do GigaStudio: camadas de velocity, round robin, samples de release-trigger, keyswitches, loops, afinação, envelope de amplitude e samples comprimidos. Filtros, LFOs e crossfades são listados no relatório de importação |
+| `.nki` | Como canal do DirectWave, ou `Abrir programa / banco...` do DirectWave | Não | Instrumentos do Kontakt sem proteção (Kontakt 1 a 8): zonas, loops, afinação, round robin, grupos de release-trigger e de keyswitch. Um instrumento com scripts traz seus samples e seu mapeamento. Bibliotecas protegidas são recusadas e nunca descriptografadas: para elas, carregue o Kontakt como plugin |
+| `.ncw` | Como sample ou clipe de áudio | Não | Samples comprimidos do Kontakt |
 | `.fst` | Pelo Browser | Não | Preset de um plugin nativo do FL Studio. Só para os plugins que o LYNX SHARE tem motor |
 | `.fsc` | Piano Roll e Editor de eventos | Piano Roll e Editor de eventos | Arquivo de partitura e automação do FL Studio |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | `Carregar arquivo de preset...` no menu de presets de um plugin hospedado | `Salvar preset...` e `Exportar arquivo de preset...` | Presets de plugins de terceiros. `.fxp` e `.fxb` são para plugins VST2 e `.vstpreset` para plugins VST3, e só enquanto o plugin roda dentro do LYNX SHARE |

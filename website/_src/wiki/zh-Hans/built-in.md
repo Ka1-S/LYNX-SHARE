@@ -1,5 +1,5 @@
 ---
-source: fa136baaa1
+source: 31347b4213
 ---
 ![快速添加面板：左侧是乐器，右侧是效果器，每个都标有内置或内置 FL 引擎](/assets/img/wiki/quickadd.webp)
 
@@ -56,7 +56,7 @@ FL Studio 的原生插件从不会被加载。LYNX SHARE 为每一个插件都�
 
 ## 需要你的 FL Studio 安装的引擎
 
-LYNX SHARE 不含任何 Image-Line 的代码、音频或波形数据。有些引擎需要原插件自带的波形、采样、脉冲响应或表格，运行时会从你自己的 FL Studio 安装中读取。
+LYNX SHARE 不含任何 Image-Line 的代码、音频或波形数据。有些引擎需要原插件自带的波形、采样、脉冲响应或表格，运行时会从你自己的 FL Studio 安装中读取。没有 FL Studio 时，其中大多数会播放 LYNX SHARE 自己生成的数据集，因此能在任何电脑上运行，但听起来与原版并不完全相同；FL Keys 需要 FL Studio 才有它的采样。
 
 | 类型 | 引擎 |
 |---|---|

@@ -1,5 +1,5 @@
 ---
-source: 2b3ac1f443
+source: 83ea256248
 ---
 LYNX SHARE menyimpan proyek sebagai file `.lynx`. Program ini juga membuka proyek dari program lain, memuat file audio yang umum, dan mengekspor audio, MIDI, dan proyek untuk program lain. Tabel mencantumkan setiap format di 0.1.32 alpha.
 
@@ -34,10 +34,11 @@ Proyek yang dibuka dari format program lain adalah impor. `File › Simpan` lalu
 | `.aif`, `.aiff` | Sebagai sample atau clip audio | `File › Ekspor › File AIFF...`, 16 bit atau 24 bit | |
 | `.m4a` | – | `File › Ekspor › File M4A...` | Hanya ekspor. AAC dengan encoder sistem di Windows dan macOS; tidak tersedia di Linux |
 | `.wv` | Sebagai sample | Tidak | Sample WavPack, seperti yang disertakan di paket FL Studio |
-| `.sf2`, `.sf3` | Dimainkan oleh LYNX Soundfont | Tidak | SoundFont |
+| `.sf2`, `.sf3` | Dimainkan oleh LYNX Soundfont. Preset juga bisa dibuka sebagai program DirectWave: `Buka di DirectWave` di Browser, atau `Buka program / bank...` milik DirectWave | Tidak | SoundFont. Sebagai program DirectWave, zone, loop, tuning, envelope volume, filter, envelope modulasi, dan vibrato dipetakan ke kontrol DirectWave |
 | `.dwp`, `.dwb` | Klik ganda di Browser, drop di Channel Rack, atau `Buka program / bank...` milik DirectWave | Simpan program dan bank DirectWave | Program dan bank DirectWave. Sample dicari di tempat DirectWave mencarinya |
-| `.gig` | Sebagai channel DirectWave | Tidak | Instrumen GigaStudio: layer velocity, round robin, loop, tuning, dan envelope amp. Sample release-trigger, keyswitch, dan sample terkompresi belum dibaca |
-| `.ncw` | Sebagai sample atau clip audio | Tidak | Sample terkompresi Kontakt. Instrumen Kontakt `.nki` memerlukan Kontakt itu sendiri sebagai plugin; library yang dilindungi tidak pernah didekripsi |
+| `.gig` | Sebagai channel DirectWave | Tidak | Instrumen GigaStudio: layer velocity, round robin, sample release-trigger, keyswitch, loop, tuning, envelope amp, dan sample terkompresi. Filter, LFO, dan crossfade dicantumkan di laporan impor |
+| `.nki` | Sebagai channel DirectWave, atau `Buka program / bank...` milik DirectWave | Tidak | Instrumen Kontakt yang tidak dilindungi (Kontakt 1 sampai 8): zone, loop, tuning, round robin, grup release-trigger dan keyswitch. Instrumen yang memakai skrip membawa sample dan mapping-nya. Library yang dilindungi ditolak dan tidak pernah didekripsi: untuk library itu, muat Kontakt sebagai plugin |
+| `.ncw` | Sebagai sample atau clip audio | Tidak | Sample terkompresi Kontakt |
 | `.fst` | Dari Browser | Tidak | Preset plugin bawaan FL Studio. Hanya untuk plugin yang punya engine di LYNX SHARE |
 | `.fsc` | Piano Roll dan Editor event | Piano Roll dan Editor event | File skor dan otomasi FL Studio |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | `Muat file preset...` di menu preset plugin yang di-host | `Simpan preset...` dan `Ekspor file preset...` | Preset plugin pihak ketiga. `.fxp` dan `.fxb` untuk plugin VST2 dan `.vstpreset` untuk plugin VST3, dan hanya selama plugin berjalan di dalam LYNX SHARE |

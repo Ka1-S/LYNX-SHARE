@@ -1,5 +1,5 @@
 ---
-source: 2b3ac1f443
+source: 83ea256248
 ---
 LYNX SHARE speichert Projekte als `.lynx`-Dateien. Es öffnet auch Projekte anderer Programme, lädt die gängigen Audiodateien und exportiert Audio, MIDI und Projekte für andere Programme. Die Tabelle listet jedes Format von 0.1.32 alpha.
 
@@ -34,10 +34,11 @@ Ein Projekt, das aus dem Format eines anderen Programms geöffnet wurde, ist ein
 | `.aif`, `.aiff` | Als Sample oder Audioclip | `Datei › Exportieren › AIFF-Datei...`, 16-Bit oder 24-Bit | |
 | `.m4a` | – | `Datei › Exportieren › M4A-Datei...` | Nur Export. AAC mit dem Encoder des Systems unter Windows und macOS; unter Linux nicht angeboten |
 | `.wv` | Als Sample | Nein | WavPack-Samples, wie sie in den Packs von FL Studio mitkommen |
-| `.sf2`, `.sf3` | Wird von LYNX Soundfont gespielt | Nein | SoundFonts |
+| `.sf2`, `.sf3` | Wird von LYNX Soundfont gespielt. Ein Preset öffnet sich auch als DirectWave-Programm: `In DirectWave öffnen` im Browser oder `Programm / Bank öffnen...` von DirectWave | Nein | SoundFonts. Als DirectWave-Programm werden Zonen, Loops, Stimmung, die Lautstärkehüllkurve, der Filter, die Modulationshüllkurve und das Vibrato auf die Regler von DirectWave übertragen |
 | `.dwp`, `.dwb` | Doppelklick im Browser, ein Ablegen auf dem Channel Rack oder `Programm / Bank öffnen...` von DirectWave | Speichern von Programm und Bank in DirectWave | DirectWave-Programme und -Bänke. Die Samples werden dort gesucht, wo DirectWave sie sucht |
-| `.gig` | Als DirectWave-Kanal | Nein | GigaStudio-Instrumente: Velocity-Layer, Round Robin, Loops, Stimmung und die Amp-Hüllkurve. Release-Trigger-Samples, Keyswitches und komprimierte Samples werden noch nicht gelesen |
-| `.ncw` | Als Sample oder Audioclip | Nein | Die komprimierten Samples von Kontakt. Kontakt-`.nki`-Instrumente brauchen Kontakt selbst als Plugin; geschützte Bibliotheken werden nie entschlüsselt |
+| `.gig` | Als DirectWave-Kanal | Nein | GigaStudio-Instrumente: Velocity-Layer, Round Robin, Release-Trigger-Samples, Keyswitches, Loops, Stimmung, die Amp-Hüllkurve und komprimierte Samples. Filter, LFOs und Crossfades stehen im Importbericht |
+| `.nki` | Als DirectWave-Kanal oder über `Programm / Bank öffnen...` von DirectWave | Nein | Ungeschützte Kontakt-Instrumente (Kontakt 1 bis 8): Zonen, Loops, Stimmung, Round Robin, Release-Trigger- und Keyswitch-Gruppen. Ein Instrument mit Skripten bringt seine Samples und sein Mapping mit. Geschützte Bibliotheken werden abgelehnt und nie entschlüsselt: Lade für sie Kontakt als Plugin |
+| `.ncw` | Als Sample oder Audioclip | Nein | Die komprimierten Samples von Kontakt |
 | `.fst` | Aus dem Browser | Nein | Preset eines nativen FL-Studio-Plugins. Nur für die Plugins, für die LYNX SHARE eine Engine hat |
 | `.fsc` | Piano Roll und Event-Editor | Piano Roll und Event-Editor | Score- und Automationsdatei von FL Studio |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | `Preset-Datei laden...` im Preset-Menü eines gehosteten Plugins | `Preset speichern...` und `Preset-Datei exportieren...` | Presets von Plugins von Drittanbietern. `.fxp` und `.fxb` gelten für VST2-Plugins und `.vstpreset` für VST3-Plugins, und nur solange das Plugin in LYNX SHARE läuft |

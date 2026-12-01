@@ -1,5 +1,5 @@
 ---
-source: 2b3ac1f443
+source: 83ea256248
 ---
 LYNX SHARE 把工程保存为 `.lynx` 文件。它也能打开其他程序的工程，加载常见的音频文件，并导出供其他程序使用的音频、MIDI 和工程。下表列出了 0.1.32 alpha 的所有格式。
 
@@ -34,10 +34,11 @@ LYNX SHARE 把工程保存为 `.lynx` 文件。它也能打开其他程序的工
 | `.aif`、`.aiff` | 作为采样或音频片段 | `文件 › 导出 › AIFF文件...`，16 位或 24 位 | |
 | `.m4a` | – | `文件 › 导出 › M4A文件...` | 仅导出。AAC，在 Windows 和 macOS 上使用系统的编码器；Linux 上不提供 |
 | `.wv` | 作为采样 | 不支持 | WavPack 采样，与 FL Studio 的包一起提供 |
-| `.sf2`、`.sf3` | 由 LYNX Soundfont 播放 | 不支持 | SoundFont |
+| `.sf2`、`.sf3` | 由 LYNX Soundfont 播放。预设也能作为 DirectWave 程序打开：浏览器中的 `在 DirectWave 中打开`，或 DirectWave 的 `打开程序 / 音色库...` | 不支持 | SoundFont。作为 DirectWave 程序时，区域、循环、调音、音量包络、滤波器、调制包络和颤音会映射到 DirectWave 的控件上 |
 | `.dwp`、`.dwb` | 在浏览器中双击、拖放到通道机架，或使用 DirectWave 的 `打开程序 / 音色库...` | DirectWave 的程序和音色库保存 | DirectWave 程序和音色库。采样会在 DirectWave 查找它们的位置查找 |
-| `.gig` | 作为 DirectWave 通道 | 不支持 | GigaStudio 乐器：力度层、轮流采样、循环、调音和放大包络。释放触发采样、键位切换和压缩采样暂不读取 |
-| `.ncw` | 作为采样或音频片段 | 不支持 | Kontakt 的压缩采样。Kontakt 的 `.nki` 乐器需要把 Kontakt 本身作为插件；受保护的音色库永远不会被解密 |
+| `.gig` | 作为 DirectWave 通道 | 不支持 | GigaStudio 乐器：力度层、轮流采样、释放触发采样、键位切换、循环、调音、放大包络和压缩采样。滤波器、LFO 和交叉淡化会列在导入报告中 |
+| `.nki` | 作为 DirectWave 通道，或使用 DirectWave 的 `打开程序 / 音色库...` | 不支持 | 未受保护的 Kontakt 乐器（Kontakt 1 至 8）：区域、循环、调音、轮流采样、释放触发组和键位切换组。带脚本的乐器会带入其采样和映射。受保护的音色库会被拒绝，永远不会被解密：这类音色库请把 Kontakt 作为插件加载 |
+| `.ncw` | 作为采样或音频片段 | 不支持 | Kontakt 的压缩采样 |
 | `.fst` | 从浏览器 | 不支持 | FL Studio 原生插件的预设。仅限 LYNX SHARE 有对应引擎的插件 |
 | `.fsc` | 钢琴卷帘和事件编辑器 | 钢琴卷帘和事件编辑器 | FL Studio 乐谱和自动化文件 |
 | `.lynxpreset`、`.fxp`、`.fxb`、`.vstpreset` | 宿主插件预设菜单中的 `加载预设文件...` | `保存预设...` 和 `导出预设文件...` | 第三方插件预设。`.fxp` 和 `.fxb` 用于 VST2 插件，`.vstpreset` 用于 VST3 插件，并且只在插件于 LYNX SHARE 内部运行时可用 |

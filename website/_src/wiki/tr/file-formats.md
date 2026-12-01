@@ -1,5 +1,5 @@
 ---
-source: 2b3ac1f443
+source: 83ea256248
 ---
 LYNX SHARE projeleri `.lynx` dosyası olarak kaydeder. Ayrıca başka programların projelerini açar, yaygın ses dosyalarını yükler ve ses, MIDI ve diğer programlar için projeleri dışa aktarır. Tablo, 0.1.32 alpha sürümünün bütün formatlarını listeler.
 
@@ -34,10 +34,11 @@ Başka bir programın formatından açılan proje bir içe aktarmadır. `Dosya �
 | `.aif`, `.aiff` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › AIFF dosyası...`, 16 bit veya 24 bit | |
 | `.m4a` | – | `Dosya › Dışa aktar › M4A dosyası...` | Yalnızca dışa aktarma. Windows ve macOS'ta sistemin kodlayıcısıyla AAC; Linux'ta sunulmaz |
 | `.wv` | Sample olarak | Hayır | FL Studio'nun paketlerinde gelen WavPack sample'ları |
-| `.sf2`, `.sf3` | LYNX Soundfont ile çalınır | Hayır | SoundFont'lar |
+| `.sf2`, `.sf3` | LYNX Soundfont ile çalınır. Bir preset DirectWave programı olarak da açılır: Browser'daki `DirectWave'de aç` veya DirectWave'in `Program / bank aç...` komutu | Hayır | SoundFont'lar. DirectWave programı olarak bölgeler, loop'lar, akort, ses seviyesi zarfı, filtre, modülasyon zarfı ve vibrato DirectWave'in kontrollerine aktarılır |
 | `.dwp`, `.dwb` | Browser'da çift tıklama, Channel Rack'e bırakma veya DirectWave'in `Program / bank aç...` komutu | DirectWave'in program ve banka kaydı | DirectWave programları ve bankaları. Sample'lar DirectWave'in aradığı yerlerde aranır |
-| `.gig` | Bir DirectWave kanalı olarak | Hayır | GigaStudio enstrümanları: velocity katmanları, round robin, loop'lar, akort ve amp zarfı. Release-trigger sample'ları, keyswitch'ler ve sıkıştırılmış sample'lar henüz okunmaz |
-| `.ncw` | Sample veya ses klibi olarak | Hayır | Kontakt'ın sıkıştırılmış sample'ları. Kontakt `.nki` enstrümanları için Kontakt'ın kendisi plugin olarak gerekir; korumalı kütüphanelerin şifresi asla çözülmez |
+| `.gig` | Bir DirectWave kanalı olarak | Hayır | GigaStudio enstrümanları: velocity katmanları, round robin, release-trigger sample'ları, keyswitch'ler, loop'lar, akort, amp zarfı ve sıkıştırılmış sample'lar. Filtreler, LFO'lar ve crossfade'ler içe aktarma raporunda listelenir |
+| `.nki` | Bir DirectWave kanalı olarak veya DirectWave'in `Program / bank aç...` komutuyla | Hayır | Korumasız Kontakt enstrümanları (Kontakt 1 ile 8 arası): bölgeler, loop'lar, akort, round robin, release-trigger ve keyswitch grupları. Script içeren bir enstrüman, sample'larını ve eşlemesini getirir. Korumalı kütüphaneler reddedilir ve şifreleri asla çözülmez: bunlar için Kontakt'ı plugin olarak yükleyin |
+| `.ncw` | Sample veya ses klibi olarak | Hayır | Kontakt'ın sıkıştırılmış sample'ları |
 | `.fst` | Browser'dan | Hayır | Bir FL Studio yerel plugin'inin preset'i. Yalnızca LYNX SHARE'in motoru olan plugin'ler için |
 | `.fsc` | Piano Roll ve Olay editörü | Piano Roll ve Olay editörü | FL Studio skor ve otomasyon dosyası |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | Barındırılan bir plugin'in preset menüsündeki `Preset dosyası yükle...` | `Preset kaydet...` ve `Preset dosyası dışa aktar...` | Üçüncü taraf plugin preset'leri. `.fxp` ve `.fxb` VST2 plugin'leri, `.vstpreset` VST3 plugin'leri içindir ve yalnızca plugin LYNX SHARE içinde çalışırken geçerlidir |
