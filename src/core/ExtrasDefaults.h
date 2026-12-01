@@ -91,6 +91,9 @@ inline constexpr std::string_view onSince0133[] = {
     // round 190te (issue #356): the Clip-launch and Simple layouts only (the Pattern layout's switch stays off: an FL
     // project with a synced effect after a latent one would sound different from FL)
     "plugins.latencyTransportOther",
+    // round 190tp: a header drag FL leaves unused (#365) and files FL's Ctrl+V ignores (#366); off with "FL-exact"
+    "playlist.dragMovesTracks",
+    "editing.pasteOsFiles",
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

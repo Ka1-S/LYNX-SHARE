@@ -379,6 +379,14 @@ inline constexpr Item items[] = {
     { "plugins.latencyTransportOther", TR_NOOP ("Plugins"), TR_NOOP ("Tempo-synced effects follow the latency before them (Clip-launch and Simple layouts, LYNX)"),
       TR_NOOP ("The same in the Clip-launch and Simple layouts: each effect is told the song position of the audio it gets, so tempo-synced effects stay on the beat wherever they sit in a chain. Its only switch is here."),
       "ui-options.txt:latencyTransportOther" },
+    // issue #365 (round 190tp): FL 2026 does nothing when a track header is dragged without a modifier (live check)
+    { "playlist.dragMovesTracks", TR_NOOP ("Playlist"), TR_NOOP ("Drag a track header to move the track (LYNX)"),
+      TR_NOOP ("Dragging a Playlist track header up or down moves the track there (with its group; right / left puts it into or out of a group), as in most other DAWs. Off: only Alt+drag moves, and FL Studio's Shift+wheel and the track menu's Move up / down stay as they are. FL Studio does nothing on that drag. Its only switch is here."),
+      "ui-options.txt:trackDragMoves" },
+    // issue #366 (round 190tp): FL 2026 pastes nothing copied in a file manager (live check)
+    { "editing.pasteOsFiles", TR_NOOP ("Editing"), TR_NOOP ("Ctrl+V pastes files copied in the file manager (LYNX)"),
+      TR_NOOP ("Audio or MIDI files copied in Explorer, Finder or another file manager are pasted with Ctrl+V as if they were dropped there: in the Playlist at the playhead on the selected track, in the Channel rack as new channels, in the Browser into the selected folder. Only when they were copied after LYNX's own last copy (or LYNX's clipboard is empty): otherwise Ctrl+V pastes LYNX's clips, steps or notes as before. FL Studio ignores such files. Its only switch is here."),
+      "ui-options.txt:pasteOsFiles" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },

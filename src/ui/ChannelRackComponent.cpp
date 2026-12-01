@@ -46,6 +46,7 @@
 
 #include "engine/Text.h"
 #include "engine/ProjectFile.h"
+#include "platform/OsClipboardFiles.h" // (issue #366, round 190tp)
 #include "platform/Paths.h"
 #include "ui/Dialogs.h"
 #include "ui/HintBar.h"
@@ -2980,6 +2981,7 @@ void ChannelRackComponent::copySelected()
         copy.steps = stepClipboard;
         windowclip::publish (std::move (copy));
     }
+    osclip::noteOwnCopy(); // (issue #366, round 190tp)
 }
 
 void ChannelRackComponent::copyChannels()
@@ -4984,6 +4986,18 @@ void ChannelRackComponent::importMidiOnChannel (int channel, const juce::File& f
     });
 }
 
+bool ChannelRackComponent::pasteSystemFiles()
+{
+    const auto files = osclip::filesToPaste (! stepClipboard.empty() || windowclip::hasIncoming (crossclipboard::Kind::steps),
+                                             [this] (const juce::String& f) { return isInterestedInFileDrag ({ f }); });
+    if (files.isEmpty())
+        return false;
+    pastingFiles = true;
+    filesDropped (files, -1, -1); // (no row there: new channels, as a drop below the channels)
+    pastingFiles = false;
+    return true;
+}
+
 void ChannelRackComponent::filesDropped (const juce::StringArray& files, int x, int y)
 {
     // round 190rw (Q1): several files dropped at once are one undo step, not one per file
@@ -4999,7 +5013,7 @@ void ChannelRackComponent::filesDropped (const juce::StringArray& files, int x, 
         repaint();
     }
     int row = 0;
-    const auto area = areaAt (x, y, row);
+    const auto area = pastingFiles ? Area::none : areaAt (x, y, row);
     auto target = (area == Area::none || area == Area::addRow || isAutomationArea (area)) ? -1 : row; // (190oo: no channel)
     // round 190oa (DF-101, capture 190oa B1): FL opens a new sample channel's window as it drops, unless Alt is held
     const auto channelsBefore = engine.getSong().channels.size();

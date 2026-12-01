@@ -5,6 +5,7 @@
 
 #include "engine/AudioEngine.h"
 #include "engine/PluginHost.h"
+#include "platform/OsClipboardFiles.h"
 #include "platform/Paths.h"
 #include "ui/I18n.h"
 #include "ui/LynxWindows.h"
@@ -65,6 +66,8 @@ void setProjectName (const juce::String& name)
 
 void publish (crossclipboard::Payload payload)
 {
+    // issue #366 (round 190tp): a later Ctrl+V takes files copied in the file manager only if they were copied after this
+    const juce::ScopeGuard noted { [] { osclip::noteOwnCopy(); } };
     if (! enabled())
         return;
     payload.stamp = juce::Uuid().toString();

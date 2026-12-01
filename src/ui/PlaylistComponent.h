@@ -281,6 +281,14 @@ public:
     // dragging audio files creates audio clips (and a channel for each)
     bool isInterestedInFileDrag (const juce::StringArray& files) override;
     void filesDropped (const juce::StringArray& files, int x, int y) override;
+    // Issue #366 (round 190tp): files placed as a drop of them would place them, at the playhead (song mode; the start
+    // otherwise) on the selected track, or on the first track free there when none is selected: Ctrl+V with files copied in
+    // the file manager (core/OsPaste.h) and File › Import › Audio file...
+    void placeFilesAtPlayhead (const juce::StringArray& files);
+    // Ctrl+V's files: true when the system clipboard's files were pasted (LYNX's own clipboard is then left alone)
+    bool pasteSystemFiles();
+    // the track and tick placeFilesAtPlayhead uses (the checks)
+    std::pair<int, std::int64_t> playheadPlaceForCheck() const;
 
     // files dragged from the LYNX browser
     bool isInterestedInDragSource (const SourceDetails& details) override;
@@ -1033,6 +1041,16 @@ private:
     juce::PopupMenu markerMenu (int index, int x); // FL's marker menu (round 190ri)
     void deleteTracksAsked (std::vector<int> tracks); // (round 190ri: FL's question for more than one)
     void moveTracksBy (std::vector<int> tracks, int direction);
+    // Issue #365 (round 190tp): where files land (a drop at a point, or a paste at the playhead) and the one place that
+    // puts them there
+    struct FilesPlace
+    {
+        int track = 0;
+        std::int64_t start = 0;
+        bool onHeader = false, inTracks = true;
+        std::optional<juce::Point<int>> point; // a drop's point (a sample dropped on an audio clip replaces its sample)
+    };
+    void placeFiles (const juce::StringArray& files, const FilesPlace& place);
 public:
     juce::PopupMenu markerMenuForSnapshot (int index) { return markerMenu (index, 0); }
 private:

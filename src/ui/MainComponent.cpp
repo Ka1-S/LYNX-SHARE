@@ -3733,7 +3733,13 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("rack.deleteSelected")) rack.deleteSelected();
     else if (is ("rack.cut")) rack.cutSelected();
     else if (is ("rack.copy")) rack.copySelected();
-    else if (is ("rack.paste")) rack.pasteSelected();
+    else if (is ("rack.paste")) // issue #366 (round 190tp): files copied in the file manager after LYNX's copy become channels
+    {
+        if (! rack.pasteSystemFiles())
+            rack.pasteSelected();
+    }
+    else if (is ("browser.paste")) return browser.pasteSystemFiles(); // (round 190tp; false: the key goes on as before)
+    else if (is ("file.importAudio")) importAudioFile(); // (round 190tp)
     else if (is ("rack.sendToInserts")) rack.sendSelectedToInserts();
     else if (id.rfind ("rack.mute", 0) == 0) rack.toggleMute (std::stoi (id.substr (9)) - 1);
     else if (id.rfind ("rack.solo", 0) == 0) rack.solo (std::stoi (id.substr (9)) - 1);
@@ -11929,6 +11935,25 @@ void MainComponent::importMidiFileWithWindow (const juce::File& file)
     });
 }
 
+void MainComponent::importAudioFile()
+{
+    const auto folder = currentFile.existsAsFile() ? currentFile.getParentDirectory() : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
+    fileChooser = lynx::ui::makeFileChooser (tr ("Import audio file"), folder, engine.getSampleLibrary().wildcard());
+    juce::Component::SafePointer<MainComponent> safe (this);
+    lynx::ui::launchChooser (fileChooser,
+                             juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
+                             [safe] (const juce::FileChooser& fc) {
+                                 juce::StringArray files;
+                                 for (const auto& f : fc.getResults())
+                                     if (f.existsAsFile())
+                                         files.add (f.getFullPathName());
+                                 if (safe == nullptr || files.isEmpty())
+                                     return;
+                                 safe->showPanel (Panel::playlist);
+                                 safe->playlist.placeFilesAtPlayhead (files); // (the drop's code: core of #366)
+                             });
+}
+
 void MainComponent::importTracksFromProject()
 {
     const auto folder = currentFile.existsAsFile() ? currentFile.getParentDirectory() : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
@@ -12804,6 +12829,9 @@ juce::PopupMenu MainComponent::getMenuForIndex (int barIndex, const juce::String
             // FL's File › Import (ImportMenu › ImportMIDIMenu → FileImportMIDIFileAction, REA round 143)
             juce::PopupMenu imports;
             imports.addItem (tr ("MIDI file..."), [this] { importMidiFile(); });
+            // issue #366 (round 190tp, LYNX extra: FL 2026's File › Import lists MIDI file... only, live check in
+            // docs/analise/REA_rodada190tp.md): audio files placed at the playhead on the selected track, as a drop
+            imports.addItem (tr ("Audio file...") + shortcutText ("file.importAudio"), [this] { importAudioFile(); });
             // round 190pe (P11, LYNX extra: FL Studio's File › Import holds MIDI file only; Pro Tools' Import Session Data,
             // Cubase's Import Tracks from Project, Studio One's Import Song Data)
             imports.addItem (tr ("Tracks from another project..."), [this] { importTracksFromProject(); });

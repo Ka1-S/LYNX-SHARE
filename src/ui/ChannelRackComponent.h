@@ -139,6 +139,9 @@ public:
     void cutSelected();
     void copySelected();
     void pasteSelected();
+    // issue #366 (round 190tp): Ctrl+V's files copied in the file manager, as new channels (a drop below the channels);
+    // false when LYNX's own clipboard pastes instead (core/OsPaste.h)
+    bool pasteSystemFiles();
     // issue #232 stage 2 (round 190nz, LYNX extra): the selected channels themselves (instrument, plugin state, sample)
     // copied, also for another LYNX SHARE window, and pasted as new channels below the selection
     void copyChannels();
@@ -357,6 +360,7 @@ private:
     void paintZipStrips (juce::Graphics& g);
     int filterGroup = -1;
     static inline ChannelStepsClipboard stepClipboard; // Cut / Copy / Paste (Ctrl+X / C / V, the channel menu)
+    bool pastingFiles = false; // (round 190tp: filesDropped from Ctrl+V, no point)
     static inline Song copiedChannels; // Copy channels (round 190nz: a fragment, core/CrossPaste.h)
     int visibleIndex (int row) const; // the row's place among the shown rows
     int shownCount() const;

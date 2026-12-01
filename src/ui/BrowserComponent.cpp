@@ -44,6 +44,7 @@
 #include "engine/SampleLibrary.h"
 #include "core/ValueMath.h"
 #include "core/Vfx.h"
+#include "platform/OsClipboardFiles.h" // (issue #366, round 190tp)
 #include "platform/Paths.h"
 #include "platform/CrashGuard.h"
 #include "core/FolderWatcher.h"
@@ -1978,6 +1979,14 @@ public:
         repaint();
     }
 
+    // issue #366 (round 190tp): Ctrl+V's files, dropped on the selected row (its folder, or the folder of the selected file)
+    void pasteFiles (const juce::StringArray& files)
+    {
+        const juce::ScopedValueSetter<bool> pastingNow (pasting, true);
+        filesDropped (files, 0, juce::jmax (0, selected) * rowHeight + rowHeight / 2);
+    }
+    bool pasting = false;
+
     void filesDropped (const juce::StringArray& files, int, int y) override
     {
         dropRow = -1;
@@ -1992,7 +2001,7 @@ public:
         const auto row = dropFolderRow (y);
         if (row < 0)
         {
-            browser.showNote (tr ("Drop the files on a folder to copy them there"));
+            browser.showNote (pasting ? tr ("Select a folder to paste the files into") : tr ("Drop the files on a folder to copy them there"));
             return;
         }
         auto* folderNode = rows[(std::size_t) row];
@@ -5872,6 +5881,15 @@ void BrowserComponent::fileDragExit (const juce::StringArray&)
 {
     folderDragOver = false;
     repaint();
+}
+
+bool BrowserComponent::pasteSystemFiles()
+{
+    const auto files = osclip::filesToPaste (false, [] (const juce::String& f) { return juce::File (f).exists(); });
+    if (files.isEmpty() || tree == nullptr)
+        return false;
+    tree->pasteFiles (files);
+    return true;
 }
 
 void BrowserComponent::filesDropped (const juce::StringArray& files, int, int)
