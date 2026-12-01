@@ -1,5 +1,5 @@
 ---
-source: a9ef5dbc8f
+source: 3c04cdc6b0
 ---
 ![O layout de lançamento de clipes: uma grade de clipes e cenas à esquerda, o Picker e a Playlist à direita](/assets/img/cliplaunch.webp)
 
@@ -64,7 +64,7 @@ Quando você abre um set do Live, os clipes e cenas de Session dele vão para a 
 
 `Exibir › Estilo de layout › Layout Simple` é uma janela só com as faixas e a linha do tempo, no estilo do BandLab e do FL Studio Mobile, e serve bem para uma primeira música. `Exibir › Painel da faixa` mostra um painel sob a linha do tempo para a faixa selecionada, com as abas `Efeitos`, `Instrumento`, `Teclado` e `Editor`. Neste layout, o menu `Ajuda` tem `Tour da primeira música` e `Tela de boas-vindas...`, que oferece uma primeira música em sete passos, uma música de demonstração ou um projeto vazio. Veja [Layout simples](/wiki/simple-layout/).
 
-`Letra e anotações` e `Igualar à referência...` no menu `Exibir`, e `Voz limpa` no menu de um insert do Mixer, existem em todos os layouts. No layout Simple, `Voz limpa` também está no menu de uma faixa.
+`Letra`, `Anotações` e `Igualar à referência...` no menu `Exibir`, e `Voz limpa` no menu de um insert do Mixer, existem em todos os layouts. No layout Simple, `Voz limpa` também está no menu de uma faixa.
 
 ## Voltar
 

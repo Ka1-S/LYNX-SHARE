@@ -1,5 +1,5 @@
 ---
-source: a9ef5dbc8f
+source: 3c04cdc6b0
 ---
 ![La disposition par lancement de clips : une grille de clips et de scènes à gauche, la Pipette et la Playlist à droite](/assets/img/cliplaunch.webp)
 
@@ -64,7 +64,7 @@ Quand vous ouvrez un set Live, ses clips de session et ses scènes vont dans la 
 
 `Vue › Style de disposition › Disposition simple` est une fenêtre unique avec les pistes et la timeline, dans le style de BandLab et de FL Studio Mobile, et convient à un premier morceau. `Vue › Panneau de la piste` affiche sous la timeline un dock pour la piste sélectionnée, avec les onglets `Effets`, `Instrument`, `Clavier` et `Éditeur`. Dans cette disposition, le menu `Aide` propose `Tour de la première chanson` et `Écran d'accueil...`, qui offre un premier morceau en sept étapes, un morceau de démonstration ou un projet vide. Voir [Disposition simple](/wiki/simple-layout/).
 
-`Paroles et notes` et `Correspondance de référence...` du menu `Vue`, et `Voix claire` dans le menu d'un insert du Mixer, existent dans toutes les dispositions. Dans la disposition simple, `Voix claire` est aussi dans le menu d'une piste.
+`Paroles`, `Notes` et `Correspondance de référence...` du menu `Vue`, et `Voix claire` dans le menu d'un insert du Mixer, existent dans toutes les dispositions. Dans la disposition simple, `Voix claire` est aussi dans le menu d'une piste.
 
 ## Revenir en arrière
 

@@ -1,5 +1,5 @@
 ---
-source: a9ef5dbc8f
+source: 3c04cdc6b0
 ---
 ![Klip başlatma iş akışı: solda klip ve sahne gridi, sağda Picker ve Playlist](/assets/img/cliplaunch.webp)
 
@@ -64,7 +64,7 @@ Bir Live seti açtığınızda Session klipleri ve sahneleri, başlatma ayarlar�
 
 `Görünüm › Yerleşim stili › Basit iş akışı`, BandLab ve FL Studio Mobile tarzında, izlerin ve zaman çizelgesinin olduğu tek bir penceredir ve ilk şarkı için uygundur. `Görünüm › Parça paneli`, zaman çizelgesinin altında seçili iz için `Efektler`, `Enstrüman`, `Klavye` ve `Editör` sekmeleri olan bir dock gösterir. Bu iş akışında `Yardım` menüsünde `İlk şarkı turu` ve yedi adımlı bir ilk şarkı, bir demo şarkı veya boş bir proje sunan `Karşılama ekranı...` bulunur. Bkz. [Basit düzen](/wiki/simple-layout/).
 
-`Görünüm` menüsündeki `Söz ve notlar` ve `Referans eşleme...` ile bir Mixer insert'inin menüsündeki `Temiz ses` her düzende vardır. Basit iş akışında `Temiz ses` bir izin menüsünde de bulunur.
+`Görünüm` menüsündeki `Söz`, `Notlar` ve `Referans eşleme...` ile bir Mixer insert'inin menüsündeki `Temiz ses` her düzende vardır. Basit iş akışında `Temiz ses` bir izin menüsünde de bulunur.
 
 ## Geri dönmek
 

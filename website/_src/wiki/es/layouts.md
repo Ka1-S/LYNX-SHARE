@@ -1,5 +1,5 @@
 ---
-source: a9ef5dbc8f
+source: 3c04cdc6b0
 ---
 ![El diseño de lanzamiento de clips: una cuadrícula de clips y escenas a la izquierda, el Selector y la Playlist a la derecha](/assets/img/cliplaunch.webp)
 
@@ -64,7 +64,7 @@ Cuando abres un set de Live, sus clips y escenas de Session pasan a la cuadrícu
 
 `Ver › Estilo de diseño › Diseño simple` es una sola ventana con las pistas y la línea de tiempo, al estilo de BandLab y FL Studio Mobile, y va bien para una primera canción. `Ver › Panel de la pista` muestra bajo la línea de tiempo un panel para la pista seleccionada, con las pestañas `Efectos`, `Instrumento`, `Teclado` y `Editor`. En este diseño, el menú `Ayuda` tiene `Tour de la primera canción` y `Pantalla de bienvenida...`, que ofrece una primera canción en siete pasos, una canción de demostración o un proyecto vacío. Mira [Diseño Simple](/wiki/simple-layout/).
 
-`Letra y notas` y `Igualar a la referencia...` en el menú `Ver`, y `Voz limpia` en el menú de un insert del Mixer, están en todos los diseños. En el diseño simple, `Voz limpia` también está en el menú de una pista.
+`Letra`, `Notas` y `Igualar a la referencia...` en el menú `Ver`, y `Voz limpia` en el menú de un insert del Mixer, están en todos los diseños. En el diseño simple, `Voz limpia` también está en el menú de una pista.
 
 ## Volver atrás
 
