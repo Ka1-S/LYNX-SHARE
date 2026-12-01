@@ -71,6 +71,10 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   (right-click opens its effect editors), the clock opens the track latency menu, and the dot arms disk recording (it moved
   there from the strip's header, as in FL Studio 2026). In every Mixer layout.
 - **Playlist ▾ › Time markers**, after Zoom as in FL Studio: the same submenu as the ruler's right-click.
+- **FL Studio's effects switch on each Mixer insert**: the plug under a strip switches all of the insert's effects off and on
+  again (one undo step), and each slot keeps its own switch, as in FL Studio; .flp projects keep it both ways. A copy saved
+  for LYNX 0.1.32 writes every slot of such an insert off and says so.
+- **Recording on the Master**: the Master's arm dot records the Master's output to a file, as an insert's does.
 - **Pin any command to the toolbar** (#352): right-click a row of the command palette (?) › Pin to toolbar. Pinned actions
   get a row under the toolbar, shown only while something is pinned, or the Pinned actions panel; a button lights while
   its option is on. Pins survive a change of language.
@@ -233,6 +237,7 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - Playlist › Time markers: Delete and Change to marker loop are always available, as in FL Studio.
 
 **Fixed**
+- FL projects with an insert's effects switched off played those effects.
 - Channel settings › Reload now reads a sample file that changed on disk again (it kept playing the old sound); its
   waveform is drawn again too. Every channel that plays the file gets the new sound.
 - 3x Osc, DX10, BeepMap and Granulizer could skip a step of their envelopes when a block started right after one of FL's
