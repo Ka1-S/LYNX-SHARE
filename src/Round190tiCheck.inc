@@ -203,6 +203,58 @@
             // the Browser lists Slicex's masters (FL's Browse parameters)
             check ("Browse parameters opens Slicex's entry", mainUi.getBrowserForSnapshot().revealProjectParameters (false, slx, 0));
         }
+        // ---- issue #360: a soloed Playlist track (every other track switched off) draws as FL 2026 does (live check 11-30): the
+        // other tracks' clips as muted clips and their header plates grey, their lanes unchanged. PR #268's row veil is a
+        // LYNX extra, off by default since this round
+        {
+            check ("#360: Darken switched-off tracks is off by default", ! PlaylistComponent::darkenMutedTracks);
+            offline.editSong ([] (Song& s) {
+                if (s.patterns.empty())
+                    s.patterns.resize (1);
+                auto& p = s.patterns[0];
+                p.notes.clear();
+                for (int k = 0; k < 8; ++k)
+                {
+                    Note n;
+                    n.channel = 0;
+                    n.key = 60 + k;
+                    n.start = k * ppq / 2;
+                    n.length = ppq / 2;
+                    p.notes.push_back (n);
+                }
+                const auto bar = s.barTicks();
+                s.playlist.clear();
+                for (const auto [track, at] : { std::pair { 0, 0 }, { 1, 1 }, { 1, 4 }, { 2, 2 }, { 3, 3 }, { 3, 6 } })
+                {
+                    Clip c;
+                    c.kind = ClipKind::pattern;
+                    c.pattern = 0;
+                    c.track = track;
+                    c.start = at * bar;
+                    c.length = bar;
+                    s.playlist.push_back (c);
+                }
+                if (s.playlistTracks.size() < 8)
+                    s.playlistTracks.resize (8);
+                noteedit::soloTrack (s, 1, (int) s.playlistTracks.size());
+            });
+            settle (60);
+            const auto& song = offline.getSong();
+            check ("#360: the solo switched the other tracks off", song.playlistTracks.size() >= 4 && ! song.isTrackMuted (1) && song.isTrackMuted (0)
+                                                                     && song.isTrackMuted (2) && song.isTrackMuted (3));
+            auto& pl = mainUi.getPlaylistForSnapshot();
+            pl.repaint();
+            settle (60);
+            if (shots.isNotEmpty())
+            {
+                const auto scale = (float) juce::jlimit (1.0, 3.0, juce::SystemStats::getEnvironmentVariable ("LYNX_SHOT_SCALE", "1").getDoubleValue());
+                const auto picture = pl.createComponentSnapshot ({ 0, 0, juce::jmin (900, pl.getWidth()), 320 }, true, scale);
+                const juce::File file (shots + "-360-solo" + juce::SystemStats::getEnvironmentVariable ("LYNX_SHOT_SUFFIX", "") + ".png");
+                file.deleteFile();
+                juce::FileOutputStream stream (file);
+                juce::PNGImageFormat().writeImageToStream (picture, stream);
+            }
+        }
         closeModals();
         layoutstyle::setCurrent (layoutBefore);
         return result;
