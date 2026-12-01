@@ -769,9 +769,9 @@ private:
             if (f.saved.status == flinstall::Status::notReadable)
                 lines.add (tr ("LYNX SHARE may not read the saved folder: check the drive's mount options and permissions. It is kept."));
             else if (f.saved.status == flinstall::Status::missing)
-                lines.add (tr ("The saved folder is not there now: {0}. It is kept and used again when the drive is mounted.", { f.setting }));
+                lines.add (tr ("The saved folder is not there now. It is kept and used again when the drive is mounted.")); // (the box shows it: round 190ti)
             else
-                lines.add (tr ("The saved folder has no FL Studio installation in it: {0}. Choose the folder FL Studio is installed in.", { f.setting }));
+                lines.add (tr ("The saved folder has no FL Studio installation in it. Choose the folder FL Studio is installed in.")); // (the box shows it)
         }
         if (! f.fl.installDir.isDirectory())
         {

@@ -144,12 +144,10 @@ bool needsFlFiles (const std::string& effect, const std::string& control)
 {
     // Round 190sn: Hardcore's cabinets and Distructor's impulses are LYNX's own without FL (core/NativeCabinets.h), and
     // Vocodex's own state has a contour source ("To mod" acts): nothing of these needs FL's files any more.
-    // EQUO and Love Philter start from LYNX's neutral states (core/NativeSlots.cpp): flat bands, one filter unit, as FL's
-    // own Default presets (measured round 190sn, docs/analise/REA_rodada190rh.md §18); controls that need FL's drawn banks or
-    // articulators are listed by LYNX_FXAUDIT_NOFL=1 runs (190sn follow-up)
-    if (realFlpDir.empty() && (effect == "EQUO" || effect == "Fruity Love Philter"))
-        return std::getenv ("LYNX_FXAUDIT_NOFL") == nullptr;
-    (void) control;
+    // Round 190ti (QUEUE 0.1.33 item 43): EQUO's and Love Philter's own starts have FL's Default settings (core/NativeSlots.cpp:
+    // EQUO's send levels, Love Philter's units, shaper mix, envelopes and maps), so every control acts without FL too (the
+    // no-FL audit: 36 / 45 dead before, 0 after)
+    (void) effect, (void) control;
     return false;
 }
 
