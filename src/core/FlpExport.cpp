@@ -21,6 +21,7 @@
 #include "core/ProjectContents.h"
 #include "core/Fpc.h"
 #include "core/SamplerPage.h"
+#include "core/SlicexInstrument.h"
 
 #include <algorithm>
 #include <cctype>
@@ -277,6 +278,10 @@ std::int32_t rawValue (const AutomationTarget& t, float v, const Song* song = nu
         return song != nullptr && t.index >= 0 && t.index < (int) song->channels.size()
                    ? iround (channelPitchSemitones (song->channels[(std::size_t) t.index], v) * 100.0)
                    : 0;
+    // Slicex's masters (round 190ti): the stored integer FL's host makes of the value
+    if (t.kind == AutomationTargetKind::channelParam && song != nullptr && t.index >= 0 && t.index < (int) song->channels.size()
+        && song->channels[(std::size_t) t.index].instrument == InstrumentKind::slicex && slicex::automatable (t.param))
+        return slicex::rawFromValue (t.param, v);
     // Gross Beat's own raw ranges (round 190re; v is FL's normalised value: the scratch dial's turned round)
     if (t.kind == AutomationTargetKind::effectParam && song != nullptr && t.param >= 0 && t.param < grossbeat::paramCount
         && t.index >= 0 && t.index < (int) song->mixer.size() && t.slot >= 0 && t.slot < (int) song->mixer[(std::size_t) t.index].effects.size()
@@ -1298,6 +1303,13 @@ struct Converter
                 if (t.param == channelPitchParam && t.index >= 0 && t.index < (int) song.channels.size()) // (round 190py: PITCH)
                 {
                     id.raw = ((std::uint32_t) t.index << 16) | 4u;
+                    return id;
+                }
+                // round 190ti: Slicex's masters, FL's own parameter numbers (slicex::automatable)
+                if (t.index >= 0 && t.index < (int) song.channels.size() && song.channels[(std::size_t) t.index].instrument == InstrumentKind::slicex
+                    && slicex::automatable (t.param) && out.channels[(std::size_t) t.index].pluginName == "Slicex")
+                {
+                    id.raw = ((std::uint32_t) t.index << 16) | (std::uint32_t) (flp::ControlId::pluginParamBase + t.param);
                     return id;
                 }
                 if (t.index < 0 || t.index >= (int) song.channels.size() || song.channels[(std::size_t) t.index].instrument != InstrumentKind::plugin

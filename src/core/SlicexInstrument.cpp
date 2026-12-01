@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <climits>
 #include <cmath>
+#include <cstring>
 #include <vector>
 
 #include "core/FlResampler.h"
@@ -65,7 +67,78 @@ bool importChannel (ChannelDef& def, const std::vector<std::uint8_t>& bytes,
     setDeckBPath (def, b);
     return true;
 }
+
+const std::vector<EngineParam>& automationParams()
+{
+    // the masters' controls and ranges (REA_rodada190h §1.1: MainVolSlider 0…16000, MainRandSlider 0…256, MainLFOSlider
+    // −128…128, MainPitchSlider −1200…1200 cents, the Mod X / Y wheels 0…512), FL's parameter names
+    static const std::vector<EngineParam> list = [] {
+        std::vector<EngineParam> v;
+        const auto add = [&v] (int index, const char* name, float low, float high) {
+            EngineParam p;
+            p.index = index, p.name = name, p.low = low, p.high = high, p.stepped = true;
+            v.push_back (p);
+        };
+        add (mVolume, "Master level", 0.0f, 16000.0f);
+        add (mRandom, "Master randomness level", 0.0f, 256.0f);
+        add (mLfo, "Master LFO level", -128.0f, 128.0f);
+        add (mPitch, "Master pitch", -1200.0f, 1200.0f);
+        add (mModX, "Modulation X", 0.0f, 512.0f);
+        add (mModY, "Modulation Y", 0.0f, 512.0f);
+        return v;
+    }();
+    return list;
+}
+
+std::int32_t rawFromValue (int param, float value) noexcept
+{
+    const auto& list = automationParams();
+    if (! automatable (param))
+        return 0;
+    const auto& p = list[(std::size_t) (param - mVolume)];
+    const auto v = std::isfinite (value) ? std::clamp ((double) value, 0.0, 1.0) : 0.0;
+    // (FL: the host's v · 2^30 as an integer, then · 2^−30 · (max − min), rounded half to even: cvtsd2si)
+    const auto fromMidi = (double) (std::int32_t) (v * 1073741824.0) * 9.313225746154785e-10;
+    return (std::int32_t) p.low + (std::int32_t) std::nearbyint (fromMidi * (double) (p.high - p.low));
+}
 } // namespace slicex
+
+namespace modelparams
+{
+namespace
+{
+// the masters are the integers after the state's version word (core/Slicex.h); nothing else of the state is read
+int masterOffset (const std::vector<std::uint8_t>& state, int index) noexcept
+{
+    if (state.size() < 36 || index < 0 || index > 7)
+        return -1;
+    std::uint32_t version = 0;
+    std::memcpy (&version, state.data(), 4);
+    const auto v = version > 0xffffu && version < 0x60004u ? version >> 16 : version;
+    return v >= 1 && (v <= 6 || version >= 0x60004u) ? 4 + 4 * index : -1;
+}
+std::optional<float> slicexValue (const ChannelDef& c, const EngineParam& p)
+{
+    const auto at = masterOffset (c.pluginState, p.index);
+    if (at < 0)
+        return std::nullopt;
+    std::int32_t raw = 0;
+    std::memcpy (&raw, c.pluginState.data() + at, 4);
+    return std::clamp ((float) raw, p.low, p.high);
+}
+bool slicexSetValue (ChannelDef& c, const EngineParam& p, float raw)
+{
+    const auto at = masterOffset (c.pluginState, p.index);
+    if (at < 0 || ! std::isfinite (raw))
+        return false;
+    const auto v = (std::int32_t) std::nearbyint (std::clamp (raw, p.low, p.high));
+    std::memcpy (c.pluginState.edit().data() + at, &v, 4);
+    return true;
+}
+} // namespace
+
+Table slicexModelTable() { return { &slicex::automationParams(), &slicexValue, &slicexSetValue }; }
+} // namespace modelparams
 
 namespace
 {
@@ -128,7 +201,8 @@ public:
     void configure (const ChannelDef& channel, double bpm) noexcept override
     {
         delete retired.exchange (nullptr);
-        pitchCents.store (channel.sampler.pitch * 100.0f);
+        if (! livePitch.load()) // (the rack's channel pitch, once it hands one, is the one that plays: setChannelPitchNow)
+            pitchCents.store (channel.sampler.pitch * 100.0f);
         const auto tempo = (float) (bpm > 0.0 ? bpm : 140.0);
         if (configured && tempo == lastTempo && channel.pluginState == lastState)
             return;
@@ -161,6 +235,33 @@ public:
     }
 
     void settleNew() override { take(); }
+
+    // FL's host hands Slicex its voices' Final.Pitch at every render call (Gen_Render 0x880740, REA_rodada190h Part 3), the
+    // channel's PITCH knob in it. Round 190ti: Slicex took the knob only when the channel was set up, so an automation clip
+    // of the channel's pitch did not move the slices (Discord, 11-30); now the rack's knob value at every block does (FL's
+    // render of the round's ramp, render/). The rest (fine tune, main pitch, the wheel) already comes with each note's own
+    // cents (setNextNoteExpression): FL's render of a +50 cents fine tune, and LYNX's before, play it once.
+    void setChannelPitchNow (float knob, float) noexcept override
+    {
+        if (std::isfinite (knob))
+        {
+            pitchCents.store (knob);
+            livePitch.store (true);
+        }
+    }
+
+    // FL's automation of Slicex's masters (round 190ti; slicex::automatable): an automation clip's 0…1 becomes the
+    // stored integer as FL's host and ProcessParam make it, and the engine takes it at once (the sounding slices follow
+    // the master pitch and level at their next render call). Kept, so a program rebuilt from an edited state keeps it.
+    void setParameter (int index, float value) noexcept override
+    {
+        if (! std::isfinite (value) || ! slicex::automatable (index))
+            return;
+        const auto raw = slicex::rawFromValue (index, value);
+        automated[(std::size_t) index] = raw;
+        take();
+        engine.setMaster (index, raw);
+    }
 
     void setNextNoteExpression (float pan, float cents, bool) noexcept override
     {
@@ -402,6 +503,9 @@ private:
                 s->program = engine.setProgram (std::move (s->program)); // the old program leaves with `s`, freed on the UI thread
                 for (auto& n : notes)
                     n.id = -1;
+                for (int m = slicex::mVolume; m <= slicex::mModY; ++m) // (round 190ti: the automated masters stay)
+                    if (automated[(std::size_t) m] != notAutomated)
+                        engine.setMaster (m, automated[(std::size_t) m]);
             }
             velocityToVolume = s->velocityToVolume;
             tempo = s->tempo > 0.0f ? s->tempo : 140.0f;
@@ -425,6 +529,7 @@ private:
     std::array<std::shared_ptr<const SampleData>, 2> samples;
     std::atomic<Setup*> incoming { nullptr }, retired { nullptr };
     std::atomic<float> pitchCents { 0.0f };
+    std::atomic<bool> livePitch { false }; // (round 190ti) the rack hands the channel's pitch at every block
     // (UI thread)
     std::vector<std::uint8_t> lastState;
     float lastTempo = -1.0f;
@@ -438,6 +543,9 @@ private:
     double channelVol = 1.0, channelPan = 0.0, channelPitch = 0.0;
     float nextPan = 0.0f, nextCents = 0.0f, nextModX = 0.0f, nextModY = 0.0f;
     int nextColour = 0;
+    static constexpr std::int32_t notAutomated = INT32_MIN;
+    std::array<std::int32_t, 8> automated { notAutomated, notAutomated, notAutomated, notAutomated,
+                                            notAutomated, notAutomated, notAutomated, notAutomated }; // (round 190ti)
 };
 } // namespace
 

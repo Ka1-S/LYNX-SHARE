@@ -75,6 +75,11 @@ public:
     void killAll() noexcept;
     // the host's final levels of a sounding note change (channel volume, pan, pitch)
     void setNoteLevels (int id, float vol, float pan, float pitchCents) noexcept;
+    // FL's ProcessParam on a master (round 190ti; REA_rodada190h §9): master `index` (mVolume … mModY) takes the stored
+    // integer `raw` at once, as FL's runtime fields do — the pitch and level reach the sounding voices at their next render
+    // call, Mod X / Y at their next sub-block (smoothed as FL smooths them), the LFO level becomes every articulator's LFO
+    // depth, the randomness the next notes'. The program's own value is what the state holds; this overrides it.
+    void setMaster (int index, std::int32_t raw) noexcept;
     bool noteActive (int id) const noexcept;
     bool idle() const noexcept;
     int voiceCount() const noexcept;

@@ -1,3 +1,4 @@
+#include "core/SlicexInstrument.h"
 #include "core/ClipLinks.h"
 #include "core/FlCurve.h"
 #include "ui/FlMods.h"
@@ -1118,6 +1119,9 @@ juce::String describeAutomationTarget (AudioEngine& engine, const AutomationTarg
                      && t.param < samplerparam::count) // (issue #12)
                 param = tr (samplerparam::name (t.param));
             else if (t.kind == AutomationTargetKind::channelParam && t.index >= 0 && t.index < (int) song.channels.size()
+                     && song.channels[(std::size_t) t.index].instrument == InstrumentKind::slicex && slicex::automatable (t.param))
+                param = utf8 (slicex::automationParams()[(std::size_t) (t.param - slicex::mVolume)].name.c_str()); // (round 190ti: FL's names)
+            else if (t.kind == AutomationTargetKind::channelParam && t.index >= 0 && t.index < (int) song.channels.size()
                      && song.channels[(std::size_t) t.index].instrument == InstrumentKind::synth && synthparam::valid (t.param)) // (issue #152)
             {
                 const auto k = synthparam::indexOf (t.param);
@@ -1180,6 +1184,21 @@ juce::String targetValueTextAt (AudioEngine& engine, const AutomationTarget& tar
             return {};
         const auto cents = juce::roundToInt (channelPitchSemitones (song.channels[(std::size_t) target.index], value) * 100.0f);
         return (cents > 0 ? "+" : "") + juce::String (cents) + " " + tr ("cents");
+    }
+    // Slicex's masters (round 190ti): as its editor shows them
+    if (const auto& song = engine.getSong(); target.kind == AutomationTargetKind::channelParam && target.index >= 0
+        && target.index < (int) song.channels.size() && song.channels[(std::size_t) target.index].instrument == InstrumentKind::slicex
+        && slicex::automatable (target.param))
+    {
+        const auto raw = slicex::rawFromValue (target.param, value);
+        switch (target.param)
+        {
+            case slicex::mVolume: return juce::String (std::lround (slicex::masterVolume (raw) * 100.0f)) + "%";
+            case slicex::mRandom: return juce::String (std::lround (raw * 100.0 / 256.0)) + "%";
+            case slicex::mLfo: return juce::String (std::lround (raw * 100.0 / 128.0)) + "%";
+            case slicex::mPitch: return (raw > 0 ? "+" : "") + juce::String (raw) + " " + tr ("cents");
+            default: return juce::String (std::lround ((raw - 256) * 100.0 / 256.0)) + "%";
+        }
     }
     if (target.kind == AutomationTargetKind::channelParam || target.kind == AutomationTargetKind::effectParam)
     {
