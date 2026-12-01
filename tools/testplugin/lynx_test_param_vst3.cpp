@@ -3,6 +3,9 @@
 // IParamValueQueue at the point's sample offset. A host that sends a step of the automation at its sample shows the
 // step at that sample in the output; one that sends a value per block shows it at the block's start. With the
 // environment variable LYNX_TEST_PARAM_LOG = a file path it appends one line per point received ("P <offset> <value>").
+// With LYNX_TEST_PARAM_LOGBLOCKS set as well (round 190tk: how a host cuts its blocks and when it sends automation) it also
+// logs every process call ("B <numSamples> <projectTimeSamples> <projectTimeMusic> <tempo>", -1 for what the host did not
+// give) and every IEditController::setParamNormalized ("S <value>").
 // Built only against the VST3 SDK's pluginterfaces (no SDK helper classes), like lynx_test_crash_vst3.cpp:
 //   V=<JUCE>/modules/juce_audio_processors/format_types/VST3_SDK
 //   Linux:   B="LYNX Test Param.vst3/Contents/x86_64-linux"; mkdir -p "$B"
@@ -19,6 +22,7 @@
 #include "pluginterfaces/vst/ivstcomponent.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
+#include "pluginterfaces/vst/ivstprocesscontext.h"
 #include "pluginterfaces/gui/iplugview.h"
 
 #include <atomic>
@@ -61,6 +65,19 @@ FILE* logFile()
 #endif
     }();
     return f;
+}
+
+bool logBlocks()
+{
+    static const bool on = [] {
+#if defined(_WIN32)
+        char v[8] {};
+        return GetEnvironmentVariableA ("LYNX_TEST_PARAM_LOGBLOCKS", v, sizeof (v)) > 0;
+#else
+        return std::getenv ("LYNX_TEST_PARAM_LOGBLOCKS") != nullptr;
+#endif
+    }();
+    return on;
 }
 
 class TestParam final : public IComponent, public IAudioProcessor, public IEditController
@@ -160,6 +177,14 @@ public:
         int32 offsets[64];
         double values[64];
         int32 points = 0;
+        if (logBlocks())
+            if (FILE* f = logFile())
+            {
+                const auto* c = data.processContext;
+                std::fprintf (f, "B %d %lld %.6f %.3f\n", (int) data.numSamples, c != nullptr ? (long long) c->projectTimeSamples : -1LL,
+                              c != nullptr && (c->state & ProcessContext::kProjectTimeMusicValid) != 0 ? c->projectTimeMusic : -1.0,
+                              c != nullptr && (c->state & ProcessContext::kTempoValid) != 0 ? c->tempo : -1.0);
+            }
         if (auto* changes = data.inputParameterChanges)
             for (int32 i = 0; i < changes->getParameterCount(); ++i)
                 if (auto* queue = changes->getParameterData (i); queue != nullptr && queue->getParameterId() == 0)
@@ -225,6 +250,9 @@ public:
     {
         if (id == 0)
             controllerValue = v;
+        if (logBlocks())
+            if (FILE* f = logFile())
+                std::fprintf (f, "S %.6f\n", v);
         return kResultOk;
     }
     tresult PLUGIN_API setComponentHandler (IComponentHandler*) override { return kResultOk; }
