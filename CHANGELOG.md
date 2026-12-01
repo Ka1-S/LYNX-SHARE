@@ -53,6 +53,12 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - **Toolbar presets of your own** (#297): Presets › Save preset as..., Delete preset and Manage presets..., with FL Studio's
   names beside the factory presets. A preset keeps the whole toolbar: which panels show, their order, One row, Grouped,
   Separators, the icon size and the widths set by hand.
+- **Notes window** (#358; a LYNX extra, as REAPER's SWS Notes): View › Notes, docked beside the Playlist or floating. Its
+  drop-down picks Project, Track, Mixer insert, Marker or Clip notes; the text follows the selection, every edit is one undo
+  step, and "Notes..." at the end of the track, insert, marker and clip menus opens it on that item. Project notes are the
+  project's Comments (Project info, and FL Studio's Comments in .flp); the other notes are saved in .lynx only, and a copy
+  saved for LYNX 0.1.32 leaves them out with one line. The "Lyrics and notes" panel is now called **Lyrics** (the same text
+  as the project notes). No default key; it can be assigned in Manage shortcuts.
 - **Pin any command to the toolbar** (#352): right-click a row of the command palette (?) › Pin to toolbar. Pinned actions
   get a row under the toolbar, shown only while something is pinned, or the Pinned actions panel; a button lights while
   its option is on. Pins survive a change of language.
