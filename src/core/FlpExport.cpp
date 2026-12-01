@@ -518,7 +518,7 @@ RenderPlan planRenders (const Song& song, const Options& options)
         const auto t = *it;
         const auto& track = song.mixer[(std::size_t) t];
         const auto lynxOnly = std::any_of (track.effects.begin(), track.effects.end(),
-                                           [&] (const EffectSlot& s) { return song.slotActive (s) && ! effectExportable (s, options); });
+                                           [&] (const EffectSlot& s) { return song.slotActive (track, s) && ! effectExportable (s, options); });
         if (! lynxOnly)
             continue;
         // an insert heard only through inserts already bounced is in their audio
@@ -653,7 +653,7 @@ int applyInsertRender (Song& song, int track, const std::string& wav, std::int64
     for (int s = 0; s < (int) effects.size(); ++s)
     {
         auto& fx = effects[(std::size_t) s];
-        if (! song.slotActive (fx) || effectExportable (fx, options))
+        if (! song.slotActive (song.mixer[(std::size_t) track], fx) || effectExportable (fx, options))
             continue;
         names.push_back (effectInfo (fx.kind).name);
         fx.enabled = false;
@@ -2004,7 +2004,7 @@ struct Converter
             m.colour = track.colour != 0 ? rgb (track.colour) : 0;
             m.colourSet = track.colour != 0 ? 1 : 0;
             m.icon = track.icon;
-            m.flags = 0x04u | (track.muted ? 0u : 0x08u) | (track.invertPhase ? 0x01u : 0u) | (track.swapChannels ? 0x02u : 0u)
+            m.flags = (track.effectsOn ? 0x04u : 0u) | (track.muted ? 0u : 0x08u) | (track.invertPhase ? 0x01u : 0u) | (track.swapChannels ? 0x02u : 0u)
                       | (t > 0 && track.solo ? 0x1000u : 0u) | (t > 0 && track.separator ? 0x400u : 0u)
                       | (track.compensateMasterLatency ? 0u : 0x4000u)
                       | ((std::uint32_t) (t == 0 ? 0 : track.dock == MixerDock::left ? 0 : track.dock == MixerDock::right ? 2 : 1) << 6);

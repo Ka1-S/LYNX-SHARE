@@ -8,6 +8,7 @@
 #include "core/SoundFont.h"
 #include "core/TransporterFl.h"
 #include "core/VoltageController.h"
+#include <utility>
 
 #include <algorithm>
 #include <cmath>
@@ -1501,6 +1502,43 @@ bool anyEffectEnabled (const Song& song, int track) noexcept
     const auto& fx = song.mixer[(std::size_t) track].effects;
     return std::any_of (fx.begin(), fx.end(), [] (const EffectSlot& s) { return s.enabled; });
 }
+bool effectsOn (const Song& song, int track) noexcept
+{
+    return track < 0 || track >= (int) song.mixer.size() || song.mixer[(std::size_t) track].effectsOn;
+}
+
+void setEffectsOn (Song& song, int track, bool on)
+{
+    if (track >= 0 && track < (int) song.mixer.size())
+        song.mixer[(std::size_t) track].effectsOn = on;
+}
+
+bool effectsPlaying (const Song& song, int track) noexcept
+{
+    return effectsOn (song, track) && anyEffectEnabled (song, track);
+}
+
+std::vector<int> foldEffectsSwitch (Song& song)
+{
+    std::vector<int> changed;
+    for (std::size_t t = 0; t < song.mixer.size(); ++t)
+        if (! std::as_const (song).mixer[t].effectsOn) // (a const read: no copy of the shared mixer for the others)
+        {
+            auto& track = song.mixer[t];
+            if (! track.effects.empty())
+                for (auto& fx : track.effects.edit())
+                    fx.enabled = false;
+            track.effectsOn = true;
+            changed.push_back ((int) t);
+        }
+    return changed;
+}
+
+bool anyEffectsSwitchedOff (const Song& song) noexcept
+{
+    return std::any_of (song.mixer.begin(), song.mixer.end(), [] (const MixerTrack& t) { return ! t.effectsOn; });
+}
+
 void resetToDefault (Song& song, const std::vector<int>& tracks)
 {
     for (auto t : tracks)

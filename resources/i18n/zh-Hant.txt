@@ -13571,3 +13571,4 @@ countries: tw hk mo
 "Lyrics of this project" = "此專案的歌詞"
 "Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "Slicex 主控旋鈕（level、randomness、LFO、pitch、Mod X / Y）和 Slicex 通道 PITCH 旋鈕的自動化在此版本中不起作用：{0}"
 "Enable effect slots / view editors" = "啟用效果槽 / 檢視編輯器"
+"Inserts with their effects switched off have every effect slot switched off instead (each slot's own switch is not kept): {0}" = "效果器已關閉的插入軌改為關閉每個效果器槽(不保留每個槽本身的開關):{0}"

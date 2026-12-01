@@ -56,7 +56,7 @@ inline std::vector<char> reachOf (const Song& song, int from)
             if (s.level > 0.0f) // (a level-0 send is a side-chain link: it carries no sound)
                 visit (s.target);
         for (const auto& fx : track.effects)
-            if (song.slotActive (fx))
+            if (song.slotActive (track, fx))
                 for (int o = 0; o < maxSlotSends; ++o)
                     visit (slotSendTarget (fx, o));
     }

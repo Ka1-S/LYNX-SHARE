@@ -13571,3 +13571,4 @@ countries: id
 "Lyrics of this project" = "Lirik proyek ini"
 "Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "Otomasi kenop master Slicex (level, randomness, LFO, pitch, Mod X / Y) dan kenop PITCH kanal Slicex tidak berpengaruh di rilis ini: {0}"
 "Enable effect slots / view editors" = "Aktifkan slot efek / lihat editor"
+"Inserts with their effects switched off have every effect slot switched off instead (each slot's own switch is not kept): {0}" = "Insert dengan efek dimatikan memiliki setiap slot efek dimatikan sebagai gantinya (sakelar masing-masing slot tidak dipertahankan): {0}"

@@ -313,6 +313,9 @@ public:
     juce::Rectangle<int> headerAreaForSnapshot (int track) const { return headerArea (track); }
     juce::Rectangle<int> armAreaForSnapshot (int track) const { return armArea (track); } // (round 190rj: the automation mode's row 8)
     juce::Rectangle<int> effectSlotsIconForSnapshot (int track) const { return effectSlotsIcon (track); } // (round 190tm, #361)
+    juce::Rectangle<int> currentPlugIconForSnapshot() const { return currentPlugIcon(); } // (round 190to)
+    juce::Rectangle<int> currentArmAreaForSnapshot() const { return currentArmArea(); }   // (round 190to)
+    juce::Rectangle<int> insertsAreaForSnapshot (int track) const { return insertsArea (track); } // (round 190to)
     juce::Rectangle<int> latencyIconForSnapshot (int track) const { return latencyIcon (track); }         // (round 190tm, #361)
     // round 190lr (--details190lrshot): one display frame at `nowMs` (the Waveforms view's rows, the meters), the
     // polarity / swap icons and the strip part under a point
@@ -417,6 +420,11 @@ private:
     void paintCurrentMeter (juce::Graphics& g) const;
     void currentMouseDown (const juce::MouseEvent& e);
     ui::Hint currentHint() const;
+    // round 190to (FL 2026 live check, raw a02 / a10 / a12): the Current column's icon row: FL's plug, dim and inert (its
+    // hint stays "Current"), and "Arm disk recording" (the Current track's arm; FL: "Record to: <project>_<date>_Current.wav").
+    // Extra large: the plug only.
+    juce::Rectangle<int> currentPlugIcon() const noexcept;
+    juce::Rectangle<int> currentArmArea() const noexcept; // (empty: Extra large)
     void publishCurrentSource();
     int selectCurrent(); // makes the Current track if needed and selects it (−1: the mixer is full)
 public:
@@ -434,6 +442,7 @@ private:
         int faderTop = 0, faderBottom = 0, readoutHeight = 0;
         int armY = -1;                                  // the arm button's row under the fader (round 190tm: every layout, FL's icon row)
         int iconsTop = -1;                              // round 190tm (#361): FL's icon row (effect slots, track latency, arm)
+        int clockTop = -1;                              // round 190to: the "Track latency" row (Extra large: under the fader, as FL)
         int insertsTop = 0, insertsHeight = 0;          // issue #154 part 2: the insert effects list (0: the view is off)
         int extrasTop = 0;                              // round 190qh: the correlation bar and the peak value box, under the read-out
     };
@@ -639,6 +648,7 @@ public:
     int firstRowForCheck() const { return firstRow(); }
     juce::Rectangle<int> addTabForCheck() const { return addTabBounds(); }
     juce::Rectangle<int> slotScrollForCheck() const { return slotScrollBounds(); }
+    juce::Rectangle<int> fxSwitchForCheck() const; // (round 190to: the FX button, FL's per-insert effects switch)
     // round 190pl (--demo, ID mixer.slots): column = an insert slot's row (row ignored)
     juce::Rectangle<int> demoCellBounds (int, int column) const override { return column >= 0 && column < maxEffectSlots ? slotBounds (column) : juce::Rectangle<int>(); }
     // round 190oa (DF-86, --details190oashot): FL's EQ gestures on band `band`'s handle — a right-drag of `dy` px up,

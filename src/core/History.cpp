@@ -43,7 +43,7 @@ bool sameSlot (const EffectSlot& a, const EffectSlot& b) noexcept
 
 bool sameEffects (const MixerTrack& a, const MixerTrack& b) noexcept
 {
-    return a.effects.size() == b.effects.size() && std::equal (a.effects.begin(), a.effects.end(), b.effects.begin(), sameSlot);
+    return a.effectsOn == b.effectsOn && a.effects.size() == b.effects.size() && std::equal (a.effects.begin(), a.effects.end(), b.effects.begin(), sameSlot);
 }
 
 bool sameRouting (const MixerTrack& a, const MixerTrack& b) noexcept
@@ -349,6 +349,8 @@ ChangeLabel describeChange (const Song& before, const Song& after)
 
         if (a.name != b.name && std::any_of (before.mixer.begin(), before.mixer.end(), [&b] (const MixerTrack& o) { return o.name == b.name; }))
             return label (TR_NOOP ("Move inserts"), {}, Action::insertMove);
+        if (a.effectsOn != b.effectsOn) // round 190to (item 96): the insert's effects switch
+            return label (TR_NOOP ("Effects: {0}"), b.name, Action::effectsSwitch);
         if (! sameEffects (a, b))
         {
             auto action = Action::effectTweak;

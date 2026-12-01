@@ -373,8 +373,9 @@ public:
             const auto t = insert;
             if (t < 0 || ! hasEffects())
                 return;
-            const auto on = ! mixerops::anyEffectEnabled (engine.getSong(), t);
-            engine.editSong ([t, on] (Song& s) { mixerops::setAllEffectsEnabled (s, t, on); });
+            // round 190to (item 96): the insert's effects switch (FL's per-insert flag): the cards keep their own switches
+            const auto on = ! mixerops::effectsOn (engine.getSong(), t);
+            engine.editSong (undonames::Action::effectsSwitch, [t, on] (Song& s) { mixerops::setEffectsOn (s, t, on); });
         };
         addAndMakeVisible (bypassButton);
 
@@ -512,7 +513,7 @@ public:
         presetButton.setButtonText (name + glyph (" \xe2\x96\xbe"));
         saveButton.setEnabled (! fx.empty());
         bypassButton.setEnabled (! fx.empty());
-        if (const auto off = ! fx.empty() && ! mixerops::anyEffectEnabled (song, insert); off != bypassButton.bypassed)
+        if (const auto off = ! fx.empty() && ! mixerops::effectsOn (song, insert); off != bypassButton.bypassed)
         {
             bypassButton.bypassed = off;
             bypassButton.repaint();

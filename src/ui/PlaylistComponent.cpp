@@ -10918,7 +10918,7 @@ void PlaylistComponent::paintInserts (juce::Graphics& g, int track, bool hovered
                         juce::Justification::centredLeft, false);
             if (effects > 0) // issue #320 (round 190sr): the Mixer panel's "FX" switch, every effect of the insert on / off
             {
-                const auto on = mixerops::anyEffectEnabled (song, insert);
+                const auto on = mixerops::effectsOn (song, insert); // (round 190to: the insert's effects switch)
                 const auto pill = insertsFxSwitch (row).toFloat();
                 g.setColour (on ? colour::bg5 : colour::bg0);
                 g.fillRoundedRectangle (pill, 2.0f);
@@ -10942,7 +10942,8 @@ void PlaylistComponent::paintInserts (juce::Graphics& g, int track, bool hovered
             g.setColour (hovered && hover.insertItem == item && hover.insertLed ? colour::textPrimary : colour::textSecondary.withAlpha (0.7f));
             g.drawEllipse (dot.reduced (0.5f), 1.0f);
         }
-        g.setColour (slot.enabled ? colour::textPrimary : colour::textSecondary.withAlpha (0.6f));
+        // (round 190to: the names dim while the insert's effects switch is off; the dots keep each slot's own switch)
+        g.setColour (slot.enabled && mixerops::effectsOn (song, insert) ? colour::textPrimary : colour::textSecondary.withAlpha (0.6f));
         textcache::drawText (g, quickpick::slotName (engine, slot), row.withTrimmedLeft (trackinserts::ledWidth + 1).withTrimmedRight (2),
                              juce::Justification::centredLeft, true);
     }
@@ -11095,9 +11096,10 @@ bool PlaylistComponent::insertsMouseUp (const juce::MouseEvent& e)
     }
     if (item == trackinserts::addRow && insertsOnFxSwitch (track, e.getMouseDownPosition()))
     {
-        // issue #320 (round 190sr): the "FX" switch, as the Mixer panel's (every effect on, or every one off)
-        const auto on = ! mixerops::anyEffectEnabled (engine.getSong(), insert);
-        engine.editSong ([insert, on] (Song& s) { mixerops::setAllEffectsEnabled (s, insert, on); });
+        // issue #320 (round 190sr): the "FX" switch, as the Mixer panel's (round 190to: FL's per-insert effects switch, each
+        // slot keeps its own)
+        const auto on = ! mixerops::effectsOn (engine.getSong(), insert);
+        engine.editSong (undonames::Action::effectsSwitch, [insert, on] (Song& s) { mixerops::setEffectsOn (s, insert, on); });
         repaint (0, tracksTop(), headerWidth, getHeight() - tracksTop());
         return true;
     }

@@ -1731,7 +1731,7 @@ void RackState::buildPdc (const RackState* previous)
             {
                 const auto latency = *next++;
                 if (t < lowLatencyTracks.size() && lowLatencyTracks[t] != 0 && s < (std::size_t) maxEffectSlots && latency > 0 && t < song.mixer.size()
-                    && s < song.mixer[t].effects.size() && song.slotActive (song.mixer[t].effects[s]))
+                    && s < song.mixer[t].effects.size() && song.slotActive (song.mixer[t], song.mixer[t].effects[s]))
                 {
                     masks[t] = (lowlatency::SlotMask) (masks[t] | (std::uint32_t { 1 } << s));
                     saved[t][s] = latency;
@@ -1820,7 +1820,7 @@ void RackState::buildPdc (const RackState* previous)
             continue;
         int latency = 0;
         for (std::size_t s = 0; s < track.effects.size() && s < slotLatency[t].size(); ++s)
-            if (song.slotActive (track.effects[s]) && track.effects[s].mix > 0.0f)
+            if (song.slotActive (track, track.effects[s]) && track.effects[s].mix > 0.0f)
                 latency += std::max (0, slotLatency[t][s]);
         if (previous != nullptr && t < previous->chainBlends.size() && previous->chainBlends[t] != nullptr && previous->chainBlends[t]->latency == latency)
         {
@@ -4347,7 +4347,7 @@ void RackRenderer::deliverToEffects (const RackState& state, const NoteEvent& e)
             // at the note's sample in the chunk the slot renders next (round 164f; it was the chunk's start); a slot
             // that is off renders nothing and gets nothing
             const auto& slot = state.song.mixer[(std::size_t) route.track].effects[(std::size_t) route.slot];
-            if (! state.song.slotActive (slot))
+            if (! state.song.slotActive (state.song.mixer[(std::size_t) route.track], slot))
                 continue;
             if (e.type == NoteEvent::Type::on)
             {
@@ -4362,7 +4362,7 @@ void RackRenderer::deliverToEffects (const RackState& state, const NoteEvent& e)
         else if (e.type != NoteEvent::Type::voiceProp && ! route.portOnly) // round 190ee: Gross Beat, Pitcher
         {
             const auto& slot = state.song.mixer[(std::size_t) route.track].effects[(std::size_t) route.slot];
-            if (! state.song.slotActive (slot))
+            if (! state.song.slotActive (state.song.mixer[(std::size_t) route.track], slot))
                 continue;
             const auto midiChannel = e.port >= 0 ? (int) (e.colour & 15) : route.midiChannel;
             const auto velocity = e.type == NoteEvent::Type::on ? std::clamp ((int) std::lround (e.velocity * 127.0f), 1, 127) : 0;
@@ -5018,7 +5018,7 @@ RackState::SlotPlan RackState::planSlot (const RackState& state, int track, std:
     SlotPlan p;
     const auto& slot = state.song.mixer[(std::size_t) track].effects[i];
     p.kind = slot.kind;
-    p.active = state.song.slotActive (slot);
+    p.active = state.song.slotActive (state.song.mixer[(std::size_t) track], slot); // (round 190to: and the insert's effects switch)
     p.mix = slot.mix;
     p.hasMixAuto = (std::size_t) track < state.effectMixAuto.size() && i < state.effectMixAuto[(std::size_t) track].size();
     p.mixAuto = p.hasMixAuto ? state.effectMixAuto[(std::size_t) track][i] : -1;
@@ -7161,14 +7161,24 @@ void RackRenderer::chunkMaster (const RackState& state, int numSamples, float* l
     if (renderTaps != nullptr) // round 190gj: what the Master holds before its routes (its own channels)
         copyToRenderTap (0, trackBuffer (0, 0), trackBuffer (0, 1), numSamples);
     pullInputs (state, 0, numSamples);
+    // round 190to (FL 2026 live check, raw a09: the Master has FL's "Arm disk recording" too, "Record to: <project>_<date>_Master.wav"):
+    // the Master's recording taps, at the same "Record" positions as an insert's (processTrack)
+    const auto masterTaps = liveInput != nullptr ? liveInput->tappedPoints (0) : 0u;
+    auto tapMaster = [&] (RecordSource point, const float* l, const float* r) {
+        if ((masterTaps & (1u << (unsigned) point)) != 0)
+            liveInput->tap (0, point, l, r, liveInputOffset, numSamples);
+    };
+    tapMaster (RecordSource::externalAndMixer, trackBuffer (0, 0), trackBuffer (0, 1));
     if (meters != nullptr)
         meters->rollingLog.push (RollingAudioLog::Position::preEffects, trackBuffer (0, 0), trackBuffer (0, 1), numSamples);
     runEffects (state, 0, numSamples);
+    tapMaster (RecordSource::postEffects, trackBuffer (0, 0), trackBuffer (0, 1));
 
     if (! song.mixer.empty())
     {
         applyTrackEq (song.mixer[0], 0, song.cleanMixer, trackBuffer (0, 0), trackBuffer (0, 1), numSamples);
     }
+    tapMaster (RecordSource::postEq, trackBuffer (0, 0), trackBuffer (0, 1));
     if (meters != nullptr)
         meters->rollingLog.push (RollingAudioLog::Position::postEffects, trackBuffer (0, 0), trackBuffer (0, 1), numSamples);
 
@@ -7186,6 +7196,10 @@ void RackRenderer::chunkMaster (const RackState& state, int numSamples, float* l
         target = master.muted ? MixerMatrix { 0.0f, 0.0f, 0.0f, 0.0f } : level;
         if (master.muted && meters != nullptr && ! song.mutedInsertsSkip)
             mutedLevel = level;
+        // (round 190to) the Master's "Post level and panning" tap: the fader, pan and separation without the mute
+        if ((masterTaps & (1u << (unsigned) RecordSource::postLevel)) != 0)
+            if (const auto dest = liveInput->tapDestination (0, RecordSource::postLevel, liveInputOffset, numSamples); dest.first != nullptr)
+                (void) applyMatrix (trackBuffer (0, 0), trackBuffer (0, 1), dest.first, dest.second, numSamples, level, level);
     }
 
     if (mutedLevel) // (read before the buffers are scaled; nothing is written)
@@ -7203,6 +7217,7 @@ void RackRenderer::chunkMaster (const RackState& state, int numSamples, float* l
     }
 
     lastTrackGain[0] = applyMatrix (trackBuffer (0, 0), trackBuffer (0, 1), left, right, numSamples, lastTrackGain[0], target);
+    tapMaster (RecordSource::postTrack, left, right); // (round 190to: what leaves the Master)
 
     if (meters != nullptr)
     {
