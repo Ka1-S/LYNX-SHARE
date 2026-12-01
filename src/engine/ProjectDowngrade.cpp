@@ -2823,6 +2823,10 @@ void toRelease0132 (juce::var& root, Losses& lost)
         if (! targeted.isEmpty())
             lost.push_back ({ TR_NOOP ("Automation and links on the Kick, Snare, Clap and Hat knobs do nothing in this release: {0}"), listOf (targeted), true });
     }
+
+    // round 190tj (issue #358): the Notes window's notes on Playlist tracks, Mixer inserts, markers and clips (one line;
+    // the project notes, FL's Comments, stay)
+    itemNotesFor0132 (root, lost);
 }
 
 struct Step

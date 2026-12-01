@@ -3,7 +3,7 @@
     // list): a pinned track (190so), a pattern clip with "Show ghost notes" off and an effect slot with its own name, notes of
     // no length on a Sampler, a generator and a Layer (190tc), a DirectWave release-sample zone (190sx's record 0x4C59), a
     // Kick with a knob off its default and automation on a Snare knob (190sy), a Transistor Bass on LYNX's own data set
-    // (190rh). Checks: the project really writes each key; the copy for 0.1.32 drops / keeps each as planned, says each
+    // (190rh), notes of the Notes window on a Playlist track, a Mixer insert, a marker and a clip with project notes (190tj). Checks: the project really writes each key; the copy for 0.1.32 drops / keeps each as planned, says each
     // line once and nothing else, opens again; the copies for 0.1.31 / 0.1.30 / 0.1.28 say each line once too; the default
     // song gets no line. With `dir`, the files of the round trip through the released 0.1.32 build are left there:
     // original.lynx (0.1.33's file), copy-0.1.32.lynx (+ .txt: its lines), expected-0.1.32.lynx (what 0.1.32 should play:
@@ -110,6 +110,21 @@
         named.title = "Bus utility 190tf";
         song.mixer[1].effects = { named };
 
+        // round 190tj (issue #358): a note on a Playlist track, a Mixer insert, a marker and a clip, and project notes
+        song.info.comments = "Project notes 190tj";
+        song.playlistTracks[0].notes = "Track notes 190tj";
+        song.mixer[1].notes = "Insert notes 190tj";
+        {
+            Marker marker;
+            marker.tick = 4 * ppq;
+            marker.name = "Chorus 190tj";
+            marker.notes = "Marker notes 190tj";
+            song.markers().push_back (marker);
+        }
+        itemnotes::set (song, { itemnotes::Kind::clip, 1 }, "Clip notes 190tj");
+        if (! itemnotes::anyItemNote (song) || song.playlist[1].note == 0)
+            return "ERROR set-up: the Notes window's notes";
+
         Automation tone;
         tone.name = "Snare tone 190tf";
         tone.target = { AutomationTargetKind::channelParam, snare, 0, lynxdrums::param::tone };
@@ -158,7 +173,9 @@
         const auto expectedHeld = juce::String (synth) + "," + juce::String (sampler) + "," + juce::String (layerChannel);
         if (! parsed.hasProperty ("playlistTracksPinned") || clipFields (parsed) != 27 || parsed["mixer"][1]["effects"][0]["title"].toString() != "Bus utility 190tf"
             || heldOf (parsed) != expectedHeld || zoneRecords (parsed["channels"][directwave]) != 1
-            || ! parsed["channels"][kick].hasProperty ("modelParams") || ! nativedata::isOwn (parsed["channels"][bassChannel]["sample"].toString().toStdString()))
+            || ! parsed["channels"][kick].hasProperty ("modelParams") || ! nativedata::isOwn (parsed["channels"][bassChannel]["sample"].toString().toStdString())
+            || ! parsed.hasProperty ("playlistTrackNotes") || ! parsed.hasProperty ("playlistClipNotes") || ! parsed["mixer"][1].hasProperty ("notes")
+            || ! original.contains ("\"markerNotes\""))
             return "ERROR the 0.1.33 project does not write every addition (held " + heldOf (parsed) + ", clip fields " + juce::String (clipFields (parsed)) + ")";
 
         // the copy for 0.1.32
@@ -166,7 +183,8 @@
                                       "\"Show ghost notes\" is on again for every Playlist track", "Effect slots show their plugin's name",
                                       "{0} FL step note(s) on Sampler and audio clip channels end after one step",
                                       "DirectWave zones imported as release samples or key switches play as plain zones",
-                                      "LYNX's Kick, Snare, Clap and Hat play their default sound", "Automation and links on the Kick, Snare, Clap and Hat knobs" };
+                                      "LYNX's Kick, Snare, Clap and Hat play their default sound", "Automation and links on the Kick, Snare, Clap and Hat knobs",
+                                      "{0} note(s) of the Notes window on Playlist tracks, Mixer inserts, markers and clips" };
         const auto countOf = [] (const olderlynx::Copy& c, const char* begin) {
             return (int) std::count_if (c.lost.begin(), c.lost.end(), [begin] (const olderlynx::Loss& l) { return juce::String (l.text).startsWith (begin); });
         };
@@ -197,6 +215,14 @@
         if (root["channels"][kick]["modelParams"] != parsed["channels"][kick]["modelParams"] || root["channels"][bassChannel]["sample"] != parsed["channels"][bassChannel]["sample"]
             || root["automations"].size() != parsed["automations"].size())
             return "ERROR the copy does not keep the drum knobs, the own data set or the automation";
+        if (root.hasProperty ("playlistTrackNotes") || root.hasProperty ("playlistClipNotes") || root["mixer"][1].hasProperty ("notes")
+            || copy.json.contains ("markerNotes"))
+            return "ERROR the copy keeps a note of the Notes window";
+        if (! copy.json.contains ("Project notes 190tj") || copy.json.contains ("Track notes 190tj") || copy.json.contains ("Clip notes 190tj"))
+            return "ERROR the copy's project notes (kept) or item notes (dropped)";
+        if (const auto l = std::find_if (copy.lost.begin(), copy.lost.end(), [] (const olderlynx::Loss& x) { return juce::String (x.text).startsWith ("{0} note(s)"); });
+            l == copy.lost.end() || juce::String (l->detail) != "4" || l->sound)
+            return "ERROR the copy's Notes line (4 notes, a view line)";
         juce::String why;
         const auto back = ProjectFile::fromJson (copy.json, why);
         if (! back)
@@ -204,7 +230,8 @@
         const auto heldBack = std::count_if (back->patterns[0].notes.begin(), back->patterns[0].notes.end(), [] (const Note& n) { return n.held; });
         if ((! back->playlistTracks.empty() && back->playlistTracks[0].pinned) || back->playlist.size() != 2 || back->playlist[0].ghostsHidden
             || back->mixer.size() < 2 || back->mixer[1].effects.size() != 1 || ! back->mixer[1].effects[0].title.empty() || heldBack != 1
-            || back->channels[(std::size_t) kick].modelParams != song.channels[(std::size_t) kick].modelParams)
+            || back->channels[(std::size_t) kick].modelParams != song.channels[(std::size_t) kick].modelParams
+            || itemnotes::anyItemNote (*back) || back->info.comments != "Project notes 190tj")
             return "ERROR the copy opened again";
 
         // the older copies run the 0.1.32 step first: each line once there too
