@@ -164,6 +164,12 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   slots and inserts before it, so an LFO or gate after a look-ahead limiter or a linear-phase EQ lines up with the beat (VST2,
   VST3, CLAP, LV2, AU, JSFX and LYNX's own effects, in LYNX or in their own process). FL Studio tells every slot the insert's
   position, so FL projects keep FL's sound in the Pattern layout.
+- **Presets for every native effect, also without FL Studio** (#363): the preset box of Fruity Filter, Reeverb 2, Delay 3,
+  Flanger, Chorus, Limiter, EQUO, Love Philter and the other native effects (55 in all) steps through a bank of LYNX SHARE's own
+  presets with ◀ ▶, and a click opens the list, as FL's wrapper does. The presets are made for LYNX from each effect's own
+  controls (348 in all; FL's preset files are not used). With FL Studio installed, FL's presets come first and the LYNX ones
+  follow in a "LYNX" group; the first Fruity Reeverb now lists its FL presets too. With none loaded the box reads "Presets",
+  and each pick is one undo step named as FL's ("next/previous preset", "select preset") that is saved with the project.
 
 **Changed**
 - Muted Playlist clips are drawn without a frame, as in FL Studio.

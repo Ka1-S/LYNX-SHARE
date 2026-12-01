@@ -69,3 +69,8 @@ sets and presets; Hardcore's and Distructor's cabinets are LYNX's own impulses; 
 upright sample set (VCSL, CC0) as "Grand Piano" and LYNX's own organ as "Roto Organ". Still FL Studio's only: FL's own factory
 presets, FL Keys' "mda Piano", the rack compressor types of Harmless and Harmor (off without FL: LYNX's own settings scored
 below "off" against FL's in the plugin quality gate), Soundgoodizer's presets A–D (an approximation plays).
+
+**Effect presets** (round 190tn, issue #363): every native effect's preset box has a bank of LYNX SHARE's own presets (designed
+for LYNX from each effect's controls; nothing of FL's preset files). With FL Studio installed the box lists FL's presets of that
+plugin first (`Data/Patches/Plugin presets/Effects/<plugin>`, macOS: inside `FL Studio*.app/Contents/Resources/FL`, plus the
+user's own in FL's user data folder), then the "LYNX" group; without FL only LYNX's. ◀ ▶ run through the whole list.
