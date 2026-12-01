@@ -25,6 +25,47 @@ EffectSlot ownStart190tn (EffectKind kind)
     return makeEffectSlot (kind);
 }
 
+// Fruity Convolver: rooms of LYNX's own (nativeslots::Room); a longer room is a little quieter, so a pick keeps about the
+// level of the own start. Built on their own, the first time Convolver's bank is asked for (≈17 ms: 6 impulses), not with
+// the rest of the table (presets::factory)
+std::vector<Preset> convolverRooms190tn()
+{
+    std::vector<Preset> list;
+    {
+        struct RoomPick
+        {
+            const char* name;
+            nativeslots::Room room;
+        };
+        const auto room = [] (double seconds, int gap, double low, double high, double smoothing) {
+            nativeslots::Room r;
+            r.seconds = seconds, r.gap = gap, r.lowDecay = low, r.highDecay = high, r.lowSmoothing = smoothing;
+            r.level = 0.16 * std::sqrt (1.3 / low);
+            r.steppedDecay = true;
+            return r;
+        };
+        const std::vector<RoomPick> rooms {
+            { "Ambience", room (0.4, 44, 0.35, 0.2, 0.25) },
+            { "Small room", room (0.6, 110, 0.5, 0.25, 0.25) },
+            { "Medium room", room (1.0, 330, 0.9, 0.45, 0.25) },
+            { "Bright plate", room (2.0, 44, 1.8, 1.6, 0.6) },
+            { "Dark chamber", room (2.2, 440, 2.0, 0.5, 0.1) },
+            { "Large hall", room (3.0, 880, 2.8, 1.4, 0.25) },
+        };
+        for (const auto& r : rooms)
+            if (auto slot = nativeslots::convolverRoom (r.room))
+            {
+                Preset p;
+                p.name = r.name;
+                p.state = slot->state.vec();
+                p.values = paramValues190tn (EffectKind::convolver, slot->params);
+                p.values.emplace_back ("Wet", "-27.2dB"); // (the own start's wet is −36.6 dB: a room preset is meant to be heard)
+                list.push_back (std::move (p));
+            }
+    }
+    return list;
+}
+
 void addOwnStateBanks190tn (Table& table)
 {
     // --- EQUO: bank 1's 31 band volumes (20 Hz · 2^(b/3)) drawn from a curve in dB; a band's volume is linear, 1000 = 0 dB,
@@ -70,42 +111,6 @@ void addOwnStateBanks190tn (Table& table)
             p.values = paramValues190tn (EffectKind::equo, start.params);
             list.push_back (std::move (p));
         }
-    }
-
-    // --- Fruity Convolver: rooms of LYNX's own (nativeslots::Room); a longer room is a little quieter, so a pick keeps about
-    // the level of the own start
-    {
-        struct RoomPick
-        {
-            const char* name;
-            nativeslots::Room room;
-        };
-        const auto room = [] (double seconds, int gap, double low, double high, double smoothing) {
-            nativeslots::Room r;
-            r.seconds = seconds, r.gap = gap, r.lowDecay = low, r.highDecay = high, r.lowSmoothing = smoothing;
-            r.level = 0.16 * std::sqrt (1.3 / low);
-            r.steppedDecay = true;
-            return r;
-        };
-        const std::vector<RoomPick> rooms {
-            { "Ambience", room (0.4, 44, 0.35, 0.2, 0.25) },
-            { "Small room", room (0.6, 110, 0.5, 0.25, 0.25) },
-            { "Medium room", room (1.0, 330, 0.9, 0.45, 0.25) },
-            { "Bright plate", room (2.0, 44, 1.8, 1.6, 0.6) },
-            { "Dark chamber", room (2.2, 440, 2.0, 0.5, 0.1) },
-            { "Large hall", room (3.0, 880, 2.8, 1.4, 0.25) },
-        };
-        auto& list = table.presets[EffectKind::convolver];
-        for (const auto& r : rooms)
-            if (auto slot = nativeslots::convolverRoom (r.room))
-            {
-                Preset p;
-                p.name = r.name;
-                p.state = slot->state.vec();
-                p.values = paramValues190tn (EffectKind::convolver, slot->params);
-                p.values.emplace_back ("Wet", "-27.2dB"); // (the own start's wet is −36.6 dB: a room preset is meant to be heard)
-                list.push_back (std::move (p));
-            }
     }
 
     // --- the "{control} = raw" entries of the state-backed effects: LYNX's own start, then the controls
