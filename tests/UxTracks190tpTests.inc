@@ -87,6 +87,7 @@ TEST (uxtracks190tp_keys)
     CHECK (map.find (chord (up, alt), Context::channelRack, false) == "rack.moveUp");
     CHECK (map.find (chord ('V', ctrl), Context::playlist, false) == "playlist.paste");
     CHECK (map.find (chord ('V', ctrl), Context::browser, false) == "browser.paste");
-    // Import audio file... has no default key (Insert is FL's slice at the mouse in the Playlist)
+    // FL's Insert: slice the clip at the mouse; Import audio file... has no default key
+    CHECK (map.find (chord (insert, none), Context::playlist, false) == "playlist.sliceAtMouse");
     CHECK (findAction ("file.importAudio") != nullptr && findAction ("file.importAudio")->defaults.empty());
 }

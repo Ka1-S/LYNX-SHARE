@@ -15078,11 +15078,11 @@ bool PlaylistComponent::runAction (const std::string& id)
     // issue #365 (round 190tp, LYNX's own: FL 2026 has no key for it, only Shift+wheel and the menu's Move up / down)
     if (is ("playlist.moveTrackUp") || is ("playlist.moveTrackDown"))
     {
-        auto tracks = sortedTrackSelection();
-        if (tracks.empty() && currentTrack >= 0)
-            tracks = { currentTrack };
+        const auto tracks = sortedTrackSelection();
         const auto up = is ("playlist.moveTrackUp");
-        if (tracks.empty() || (up && tracks.front() <= 0) || (! up && tracks.back() + 1 >= numTracks()))
+        if (tracks.empty()) // (no track selected: what FL 2026 does with Alt+Up / Down, its plain arrows' scroll)
+            return runAction (up ? "playlist.arrowUp" : "playlist.arrowDown");
+        if ((up && tracks.front() <= 0) || (! up && tracks.back() + 1 >= numTracks()))
             return true;
         const auto first = tracks.front();
         moveTracksBy (tracks, up ? -1 : 1);
@@ -15093,6 +15093,17 @@ bool PlaylistComponent::runAction (const std::string& id)
         return true;
     }
     if (is ("playlist.duplicate")) { duplicateSelection (false); return true; }
+    // FL 2026's Insert (shortcut list "Slice Clip at cursor position"; live check round 190tp, raw/g13 / g14): the clip under
+    // the mouse is cut at the grid line nearest the mouse, one undo step, as a click of the Slice tool there
+    if (is ("playlist.sliceAtMouse"))
+    {
+        const auto p = mouseForCheck.value_or (getMouseXYRelative());
+        bool edge = false;
+        if (! gridArea().contains (p) || clipAt (p.x, p.y, edge) < 0)
+            return false;
+        cutWithKnife (p, p, true, false);
+        return true;
+    }
     // round 190tb (capture 190tb A9x, core/ArrowKeys.h): FL's Up / Down alone scroll the Playlist a track and leave the
     // selected clips where they are (Shift+Up / Down moves them); the Clip-launch and Simple layouts and the LYNX extra
     // leave the plain arrows to whatever took them before

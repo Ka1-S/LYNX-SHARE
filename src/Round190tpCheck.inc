@@ -33,6 +33,7 @@
                 osclip::setProviderForChecks ({});
                 osclip::allowInTestRun (false);
                 osclip::stopFakeOwnerForChecks();
+                PlaylistComponent::mouseForCheck.reset();
             }
         } restore;
         trackmovedrag::plainDragMoves = true;
@@ -161,6 +162,12 @@
             const auto hintOn = pl.hintAt ({ hx, row (2).getCentreY() }).text;
             check (tag + "the header hint: \"drag: move up / down\" (on), \"[Alt] drag\" (off)",
                    hintOn.contains ("drag: move up / down") && ! hintOn.contains ("[Alt] drag") && hintOff.contains ("[Alt] drag: move"), hintOn);
+            if (pattern && shots.isNotEmpty())
+            {
+                ui.setHintForSnapshot (pl.hintAt ({ hx, row (2).getCentreY() }));
+                savePng (ui.createComponentSnapshot (ui.getLocalBounds()), shots + "-05-header-hint.png");
+                savePng (ui.createComponentSnapshot (ui.getLocalBounds(), true, 1.5f), shots + "-05-header-hint@150.png");
+            }
 
             // ---- Alt+Up / Alt+Down (the Playlist focused): the selected track moves; the track menu shows the keys
             auto& ws = ui.getWorkspaceForSnapshot();
@@ -181,6 +188,20 @@
             ui.runActionForSnapshot ("playlist.moveTrackDown");
             settle();
             check (tag + "two selected tracks move together", order (offline.getSong(), 5) == "T1,T4,T3,T2,T5", order (offline.getSong(), 5));
+            // no track selected: Alt+Down does what FL 2026 does with it (its plain arrows' scroll), nothing moves
+            {
+                pl.selectTrack (2);
+                const juce::Point<int> at (hx, row (2).getCentreY());
+                const auto ctrl = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::ctrlModifier);
+                mouse.mouseDown (event (at, ctrl, at)); // (LYNX's Ctrl+click toggles the only selected track off: none selected)
+                mouse.mouseUp (event (at, juce::ModifierKeys (juce::ModifierKeys::ctrlModifier), at));
+                settle();
+                const auto before = order (offline.getSong(), 5);
+                ui.runActionForSnapshot ("playlist.moveTrackDown");
+                settle();
+                check (tag + "no track selected: Alt+Down moves no track", pl.getCurrentTrack() < 0 && order (offline.getSong(), 5) == before,
+                       order (offline.getSong(), 5) + " current " + juce::String (pl.getCurrentTrack()));
+            }
             pl.selectTrack (0);
             const auto history2 = offline.getHistorySize();
             ui.runActionForSnapshot ("playlist.moveTrackUp");
@@ -330,6 +351,34 @@
                 pl.placeFilesAtPlayhead ({ copied[0] }); // (the chooser's result goes here)
                 settle();
                 check ("Audio file...: the file at the playhead on the selected track", audioAt (5, bar, copied[0]));
+                // FL 2026's Insert: the clip under the mouse is cut at the nearest grid line (one undo step)
+                {
+                    const auto clipsBefore2 = offline.getSong().playlist.size();
+                    const auto history4 = offline.getHistorySize();
+                    PlaylistComponent::mouseForCheck = juce::Point<int> ((int) pl.xOfTickForSnapshot (bar + bar / 2 + 5), row (5).getCentreY());
+                    ws.show (Panel::playlist);
+                    ws.activate (Panel::playlist);
+                    ui.keyPressed (juce::KeyPress (juce::KeyPress::insertKey, {}, 0));
+                    settle();
+                    const auto& sl = offline.getSong();
+                    const auto cutAt = std::count_if (sl.playlist.begin(), sl.playlist.end(), [&] (const Clip& c) { return c.track == 5 && c.start > bar; }) == 1;
+                    check ("Insert slices the clip under the mouse at the nearest grid line (FL)", sl.playlist.size() == clipsBefore2 + 1 && cutAt
+                               && offline.getHistorySize() == history4 + 1,
+                           juce::String ((int) (sl.playlist.size() - clipsBefore2)) + " more clip(s)");
+                    PlaylistComponent::mouseForCheck = juce::Point<int> ((int) pl.xOfTickForSnapshot (20 * bar), row (5).getCentreY());
+                    const auto clipsBefore3 = sl.playlist.size();
+                    ui.keyPressed (juce::KeyPress (juce::KeyPress::insertKey, {}, 0));
+                    settle();
+                    check ("Insert over no clip changes nothing", offline.getSong().playlist.size() == clipsBefore3);
+                    if (shots.isNotEmpty())
+                    {
+                        ui.createComponentSnapshot (ui.getLocalBounds());
+                        ui::WaveformCache::getInstance()->waitUntilIdle (5000);
+                        settle();
+                        savePng (ui.createComponentSnapshot (ui.getLocalBounds()), shots + "-06-insert-slice.png");
+                    }
+                    PlaylistComponent::mouseForCheck.reset();
+                }
                 const auto* action = keys::findAction ("file.importAudio");
                 check ("Import audio file... is a key-map action with no default key (Insert stays free)", action != nullptr && action->defaults.empty());
             }
@@ -338,6 +387,34 @@
         // ---- the platform layer
 #if JUCE_WINDOWS
         check ("Windows: a CF_HDROP block decodes (wide and ANSI names)", osclip::hdropSelfTestForChecks().isEmpty(), osclip::hdropSelfTestForChecks());
+        // the real clipboard, when the round's script put a file list there (Explorer's Copy) for this run and names the file
+        if (const auto expect = juce::SystemStats::getEnvironmentVariable ("LYNX_190TP_CLIPBOARD_FILE", {}); expect.isNotEmpty())
+        {
+            const auto got = osclip::readSystemFiles();
+            check ("Windows: the file list read from the real clipboard (CF_HDROP)", got.size() == 1 && juce::File (got[0]) == juce::File (expect),
+                   got.joinIntoString (" | "));
+            osclip::allowInTestRun (true);
+            AudioEngine offline (false);
+            MainComponent ui (offline, false);
+            ui.setSize (1600, 900);
+            ui.setLayoutStyle (layoutstyle::Style::pattern);
+            offline.setSong (makeSong());
+            for (int k = 0; k < 3; ++k)
+                offline.dispatchPendingMessages();
+            ui.selectTabForSnapshot (2);
+            auto& ws = ui.getWorkspaceForSnapshot();
+            ws.show (Panel::playlist);
+            ws.activate (Panel::playlist);
+            ui.getPlaylistForSnapshot().selectTrack (1);
+            ui.keyPressed (juce::KeyPress ('V', juce::ModifierKeys::ctrlModifier, 0));
+            for (int k = 0; k < 3; ++k)
+                offline.dispatchPendingMessages();
+            const auto& s = offline.getSong();
+            check ("Windows: Ctrl+V places the file copied in Explorer (track 2)", std::count_if (s.playlist.begin(), s.playlist.end(), [] (const Clip& c) {
+                       return c.kind == ClipKind::audio && c.track == 1;
+                   }) == 1);
+            osclip::allowInTestRun (false);
+        }
 #endif
 #if JUCE_LINUX || JUCE_BSD
         {
