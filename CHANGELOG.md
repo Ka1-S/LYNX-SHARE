@@ -146,6 +146,13 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 **Changed**
 - New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
   licence texts ship in every package's `licenses/` folder and they are in THIRD_PARTY.md and the SBOM.
+- **Cached audio files are checked before LYNX uses them.** Every file LYNX keeps in its cache and reads back as sound or
+  data (time-stretched copies, decoded long samples, a video's sound track, the FL plugin database cache, the SoundFont
+  preset index, the loop analysis) carries a checksum (xxHash, BSD-2). A damaged file is deleted, made again from its source
+  and logged once in `cache-check.log` in the settings folder; a decoded long sample found damaged while a project is open is
+  decoded again and swapped in where it plays. The first open after updating rebuilds cached audio files once. Samples
+  embedded in an `.flp` are reused only when the stored copy matches the project's bytes. New third-party component:
+  xxHash 0.8.3 (BSD-2), in THIRD_PARTY.md, the SBOM and every package's `licenses/` folder.
 - **Ctrl+S no longer freezes the window while the project is written.** Save, Save as and Save new version write on
   a background thread; a quit, New or Open waits for a save still being written. Live's demo Patience: 0.6-1.4 s of a
   frozen window before, a few milliseconds now.
@@ -224,7 +231,8 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   managers no longer report it as refused.
 - Linux: closing the editor of a plugin with a web-view interface (Xfer Shrub and other JUCE 8 web-view plugins) no longer
   hangs LYNX at full CPU (#359). Programs a plugin starts now get a clean start: no blocked or ignored signals left over
-  from LYNX or the JACK driver, and none of LYNX's open files; a plugin's forked helper can no longer end LYNX with it.
+  from LYNX or the JACK driver, and none of LYNX's open files (the pipes of a plugin's own process included); a plugin's
+  forked helper can no longer end LYNX with it.
 
 ## 0.1.32 alpha
 
