@@ -65,6 +65,9 @@ const char* describe (Verdict v) noexcept;
 // stderr and, once the app named one (setLogFile), appended to that file (kept under 64 KB, the newest lines).
 void setLogFile (const std::string& path);
 void reportRebuilt (const std::string& file, Verdict why);
+// A file found damaged later (the decoded samples' check after the open) and what was done:
+// "cache file <path> was damaged (<why>); <outcome>"
+void reportDamaged (const std::string& file, Verdict why, const std::string& outcome);
 // How many files failed since start (the self-test counts them)
 int rebuiltCount() noexcept;
 std::string lastReport();

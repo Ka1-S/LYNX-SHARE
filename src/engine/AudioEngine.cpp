@@ -56,6 +56,8 @@
 
 #include <limits>
 #include <map>
+#include <mutex>
+#include <set>
 #include <thread>
 #if defined(__GLIBC__)
  #include <malloc.h>
@@ -661,6 +663,68 @@ namespace
 std::atomic<const AudioEngine*> pluginHoldOwner { nullptr };
 } // namespace
 
+// Round 190tg: the engines alive now (the message thread reloads a damaged decoded sample in each) and the library's handler
+// that does it (SampleLibrary::setDamagedHandler), installed with the first engine
+void liveEngines190tg (AudioEngine* engine, bool add);
+namespace
+{
+std::mutex& liveEnginesLock()
+{
+    static std::mutex m;
+    return m;
+}
+std::set<AudioEngine*>& liveEnginesSet()
+{
+    static std::set<AudioEngine*> s;
+    return s;
+}
+} // namespace
+
+void liveEngines190tg (AudioEngine* engine, bool add)
+{
+    {
+        const std::scoped_lock l (liveEnginesLock());
+        if (add)
+            liveEnginesSet().insert (engine);
+        else
+            liveEnginesSet().erase (engine);
+    }
+    static std::once_flag installed;
+    if (add)
+        std::call_once (installed, [] {
+            SampleLibrary::setDamagedHandler ([] (const juce::String& path, const std::string& file, cachecheck::Verdict why,
+                                                 std::shared_ptr<const SampleData> fresh) {
+                const auto swap = [path, file, why, fresh] {
+                    int channels = 0;
+                    bool araKept = false;
+                    std::vector<AudioEngine*> engines;
+                    {
+                        const std::scoped_lock l (liveEnginesLock());
+                        engines.assign (liveEnginesSet().begin(), liveEnginesSet().end());
+                    }
+                    for (auto* e : engines) // (engines are made and destroyed on the message thread, where this runs)
+                    {
+                        bool alive = false;
+                        {
+                            const std::scoped_lock l (liveEnginesLock());
+                            alive = liveEnginesSet().count (e) > 0;
+                        }
+                        if (alive)
+                            channels += e->reloadSampleEverywhere (path, araKept);
+                    }
+                    std::string outcome = channels > 0 ? "rebuilt and reloaded (" + std::to_string (channels) + (channels == 1 ? " channel)" : " channels)")
+                                                       : std::string ("rebuilt (no channel plays it now)");
+                    if (araKept)
+                        outcome += "; an ARA plugin keeps the audio it read itself and can't be swapped: it is right from the project's next open";
+                    cachecheck::reportDamaged (file, why, outcome);
+                    juce::ignoreUnused (fresh); // (held until the reload's rack build found it decoded)
+                };
+                if (! juce::MessageManager::callAsync (swap))
+                    cachecheck::reportDamaged (file, why, "rebuilt; no message thread to swap it in: it plays from the next load");
+            });
+        });
+}
+
 AudioEngine::AudioEngine (bool openAudioDevice, int workerThreads, bool userPluginList, bool deferDeviceOpen)
     // (an engine without an audio device renders offline — exports, bounces, freezes: its workers run below normal
     // priority as FL's export threads do, rollup 0.1.28 / REA 190hb; the live engine's workers get the audio priority)
@@ -670,6 +734,7 @@ AudioEngine::AudioEngine (bool openAudioDevice, int workerThreads, bool userPlug
       plugins (userPluginList),
       song (Song::makeDefault())
 {
+    liveEngines190tg (this, true); // (round 190tg: a damaged decoded sample found after the open is reloaded here too)
     // Harmor's resynthesis (round natives190kj): the sample a part names, found as FL finds it (path variables, then the
     // file re-rooted to this PC's FL folders) and decoded by the core (WAV, FL's Ogg-in-WAV, Ogg Vorbis, WavPack)
     flStudioAccess(); // (round 190rh: found now, so FL's engine data is read from where FL is: core/NativeData.h)
@@ -830,6 +895,7 @@ AudioLogger& AudioEngine::getAudioLogger()
 
 AudioEngine::~AudioEngine()
 {
+    liveEngines190tg (this, false); // (round 190tg: no damaged-sample reload reaches it any more)
     // round 190rn: with LYNX_TRACE_STARTUP the engine's part of a quit is in startup.log (where a slow quit's time goes)
     static const bool traceQuit = std::getenv ("LYNX_TRACE_STARTUP") != nullptr;
     const auto mark = [] (const char* step) { if (traceQuit && startupMark != nullptr) startupMark (step); };
@@ -3711,6 +3777,42 @@ void AudioEngine::setLinkStartStopSync (bool on)
     auto p = midiPrefs;
     p.linkStartStopSync = on;
     setMidiPrefs (p);
+}
+
+int AudioEngine::reloadSampleEverywhere (const juce::String& path, bool& araKept)
+{
+    // Round 190tg: the sample's decoded copy on disk was damaged (SampleLibrary's check after the open); it is decoded
+    // again already. Every channel that plays the file gets a new instrument at the next rack build, as a channel whose
+    // sample changed does (its record in the last rack is made unlike it), so the rack swap that follows plays the new
+    // copy, glitch-free like any rack change. An ARA channel's plugin keeps the audio it read itself: not swapped.
+    const auto p = path.toStdString();
+    const auto uses = [&p] (const ChannelDef& c) {
+        if (c.samplePath == p)
+            return true;
+        for (const auto& z : c.zones)
+            if (z.path == p)
+                return true;
+        return false;
+    };
+    int count = 0;
+    for (const auto& c : song.channels)
+        if (uses (c))
+        {
+            ++count;
+            araKept = araKept || c.ara.active();
+        }
+    if (count == 0)
+        return 0;
+    samples.forget (path);
+    auto& last = lastPublishedShape.song.channels.edit();
+    for (auto& c : last)
+        if (uses (c))
+        {
+            c.samplePath.clear();
+            c.instrument = InstrumentKind::patcher; // (never reused: another instrument is made)
+        }
+    publishSong();
+    return count;
 }
 
 int AudioEngine::restretchAll()

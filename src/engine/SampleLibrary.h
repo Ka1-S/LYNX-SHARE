@@ -1,11 +1,13 @@
 #pragma once
 
 #include <map>
+#include <functional>
 #include <memory>
 #include <mutex>
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include "core/CacheCheck.h"
 #include "core/Instruments.h"
 #include "core/TimeStretch.h"
 
@@ -58,6 +60,11 @@ public:
     static void setInlineCacheChecks (bool checkInline) noexcept;
     // Waits (at most `timeoutMs`) for the background checks; true when none is left
     static bool waitForCacheChecks (int timeoutMs);
+    // What the app does with a sample whose decoded copy failed the background check, once it is decoded again (`fresh`,
+    // held until the call returns): AudioEngine swaps it in where it plays and logs it. Called on the checker thread.
+    using DamagedHandler = std::function<void (const juce::String& path, const std::string& cacheFile, cachecheck::Verdict why,
+                                               std::shared_ptr<const SampleData> fresh)>;
+    static void setDamagedHandler (DamagedHandler handler);
 
     // What the decoded samples of the process hold now (round 190gd: the load log says where a project's megabytes go):
     // samples in RAM (float, both channels) and mapped from the disk cache, and the time-stretched copies kept
