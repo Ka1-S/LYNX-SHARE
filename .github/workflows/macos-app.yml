@@ -163,14 +163,56 @@ jobs:
           lipo -info merged/LYNX.app/Contents/MacOS/LYNX
           lipo -info merged/LYNX.app/Contents/MacOS/LYNX | grep -q 'x86_64 arm64\|arm64 x86_64'
 
-      - name: Self-test and demo project
+      # DIAGNOSTIC RUN (rollup 0.1.33 step 34, 2 Dec; branch ci/rollup033diag34, never merged): "Killed: 9" in the self-test since step 34 (ux365_190tp).
+      # with "Killed: 9" ~5 min in (steps 21 / 22). The system's log during the run, crash reports, memory, signatures, and
+      # the same self-test on the thin arm64 app.
+      - name: Self-test and demo project (diagnostic)
         run: |
+          set +e
+          mkdir -p diag
+          sudo log stream --style compact --level debug --predicate 'process == "kernel" OR process == "LYNX" OR process == "ReportCrash" OR process == "amfid" OR eventMessage CONTAINS[c] "LYNX" OR eventMessage CONTAINS[c] "memorystatus" OR eventMessage CONTAINS[c] "jetsam"' > diag/logstream.txt 2>&1 &
+          LS=$!
+          sleep 3
+          codesign -dv --verbose=4 merged/LYNX.app > diag/codesign.txt 2>&1; codesign --verify --deep --strict --verbose=2 merged/LYNX.app >> diag/codesign.txt 2>&1
+          echo "codesign verify rc=$?" >> diag/codesign.txt; cat diag/codesign.txt
+          vm_stat > diag/vmstat-before.txt; sysctl hw.memsize hw.ncpu machdep.cpu.brand_string > diag/hw.txt 2>&1; cat diag/hw.txt
           bin=merged/LYNX.app/Contents/MacOS/LYNX
-          "$bin" --selftest "$PWD/selftest.txt" "$PWD/selftest-demo.lynx" || true
-          cat selftest.txt
+          touch diag/start
+          # step 34: its own item (round190tp: Ctrl+V of copied files, the NSPasteboard reader) and the last item printed before the kill, alone
+          for t in round190tptest cachecheck190tgtest; do
+            LYNX_PROFILE_DIR="$PWD/diag/prof-$t" "$bin" --$t "$PWD/diag/$t.txt" > diag/$t-stdout.txt 2> diag/$t-stderr.txt
+            echo "--$t rc=$? (128+9 = killed)"; tail -5 "diag/$t.txt" 2>/dev/null; tail -8 diag/$t-stderr.txt
+          done
+          ( while sleep 5; do ps -o pid,rss,vsz,%cpu,etime,state -p $(pgrep -x LYNX | head -1) 2>/dev/null | tail -1; done ) > diag/ps.txt 2>&1 &
+          PS=$!
+          /usr/bin/time -l "$bin" --selftest "$PWD/selftest.txt" "$PWD/selftest-demo.lynx" > diag/stdout.txt 2> diag/stderr.txt
+          echo "universal self-test rc=$?"
+          kill $PS
+          vm_stat > diag/vmstat-after.txt
+          sleep 5; sudo kill $LS
+          echo "=== stderr (last 60)"; tail -60 diag/stderr.txt
+          echo "=== ps (last 20)"; tail -20 diag/ps.txt
+          echo "=== log stream (last 200 lines)"; tail -200 diag/logstream.txt
+          echo "=== LYNX's own crash files"; find ~/Library "$PWD/diag" -newer diag/start -iname '*crash*' -type f 2>/dev/null | grep -v DiagnosticReports | head -10 | while read -r f; do echo "--- $f"; head -c 12000 "$f"; cp "$f" diag/ 2>/dev/null; done
+          echo "=== crash reports"; ls -la ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports 2>&1 | tail -30
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/*LYNX* /Library/Logs/DiagnosticReports/*LYNX* 2>/dev/null | head -3); do echo "--- $f"; head -c 20000 "$f"; cp "$f" diag/; done
+          sudo log show --last 20m --style compact --predicate 'eventMessage CONTAINS[c] "LYNX" OR eventMessage CONTAINS[c] "memorystatus" OR eventMessage CONTAINS[c] "kill" ' > diag/logshow.txt 2>&1
+          echo "=== log show (matching, last 120)"; tail -120 diag/logshow.txt
+          cat selftest.txt 2>/dev/null | tail -40
+          echo "=== the thin arm64 app, same self-test"
+          ( while sleep 5; do ps -o pid,rss,vsz,%cpu,etime,state -p $(pgrep -x LYNX | head -1) 2>/dev/null | tail -1; done ) > diag/ps-arm64.txt 2>&1 &
+          PS=$!
+          /usr/bin/time -l apps/arm64/LYNX.app/Contents/MacOS/LYNX --selftest "$PWD/selftest-arm64.txt" "$PWD/selftest-demo-arm64.lynx" > diag/stdout-arm64.txt 2> diag/stderr-arm64.txt
+          echo "thin arm64 self-test rc=$?"; kill $PS
+          tail -30 diag/stderr-arm64.txt; tail -10 diag/ps-arm64.txt; grep -E "^result=|=ERROR|=FAIL" selftest-arm64.txt
           grep -q '^result=OK' selftest.txt
-          "$bin" --showcase "$PWD/Demo.lynx" || true
-          test -s Demo.lynx
+
+      - name: Upload the diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-diag
+          path: diag
 
       - name: Package
         run: ./scripts/package-macos.sh merged/LYNX.app "$LABEL" dist Demo.lynx
