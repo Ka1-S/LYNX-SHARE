@@ -130,7 +130,7 @@
                        juce::PopupMenu::MenuItemIterator it (menu);
                        juce::String last, beforeLast;
                        while (it.next())
-                           if (! it.getItem().isSeparator)
+                           if (! it.getItem().isSeparator && it.getItem().text != tr ("Notes...")) // (round 190tj: the Notes window's item comes last)
                            {
                                beforeLast = last;
                                last = it.getItem().text;
