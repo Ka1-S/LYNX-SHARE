@@ -3062,6 +3062,12 @@ struct Song
 {
     double bpm = 130.0;
     int beatsPerBar = 4; // the meter's numerator
+    // Round 190tk (owner decision: imported FL projects only; docs/analise/REA_rodada190tk.md): FL's automation timing. FL hands
+    // an automation clip's value to its target once per tick of the project's PPQ, at the tick's first sample, and the
+    // value it hands is the clip's value at the END of that tick (the clip's cursor moves one tick, then it is read). 0 =
+    // LYNX's own timing (the value at each piece's start, a piece of at most 128 samples); > 0 = FL's, on ticks of this
+    // PPQ (an imported .flp: its file's PPQ; saved as "flAutomationPpq").
+    int flAutomationPpq = 0;
     // round 190fg: the meter's denominator (a beat is a 1/beatUnit note; Meter). 4 in every project before 0.1.28;
     // saved only when it is not 4. A launched scene with its own "n / d" sets both.
     int beatUnit = 4;
