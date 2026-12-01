@@ -26,6 +26,9 @@ struct Preset
     std::string folder;                               // the sub-menu it is listed in ("" = top level)
     std::vector<std::pair<std::string, std::string>> values; // parameter name -> value text ("#0.25" = normalised)
     std::vector<std::uint8_t> state; // engines whose settings live in EffectSlot::state (Gross Beat's slots): the whole state
+    // round 190tn: the table's "{control} = raw" entries (core/StateParams.h controls), resolved into `state` when the
+    // table is built (on top of LYNX's own start of the effect); kept for the tests
+    std::vector<std::pair<std::string, int>> stateEdits;
 };
 
 // Engines whose presets carry EffectSlot::state as well as the parameters (round 168m: Gross Beat's 72 slots).
@@ -36,6 +39,11 @@ const std::vector<Preset>& factory (EffectKind kind);
 
 // Every engine with factory presets.
 std::vector<EffectKind> kindsWithFactoryPresets();
+
+// Round 190tn (issue #363): FL Studio's native effects that have a bank of LYNX's own (at least 4 presets each, except
+// Fruity Center and Fruity Phase Inverter, whose only control has 2 and 3 states): the preset box of their window steps
+// through it without FL Studio, after FL's own presets with it.
+const std::vector<EffectKind>& flNativesWithOwnBank();
 
 // The parameters of a preset: the engine's defaults, then the preset's values. `unresolved` (optional) receives the
 // "name=value" entries that matched no parameter or no value.

@@ -212,22 +212,34 @@ std::vector<std::uint8_t> lovePhilterState (int oversampling)
 
 // LYNX's own room: a stereo impulse of 1.4 s, decorrelated noise under an exponential decay that is faster for the highs
 // (the usual diffuse-field model), after a short gap
-std::vector<std::uint8_t> roomWav()
+// (round 190tn: the room's numbers are parameters, nativeslots::Room; the defaults give the own start's impulse, unchanged)
+std::vector<std::uint8_t> roomWav (const Room& room = {})
 {
-    constexpr int rate = 44100, n = (int) (1.4 * rate);
+    constexpr int rate = 44100;
+    const int n = (int) (room.seconds * rate);
     std::vector<float> x[2];
     for (int c = 0; c < 2; ++c)
     {
         x[c].assign ((std::size_t) n, 0.0f);
         std::uint32_t seed = c == 0 ? 0x1357911u : 0x2468bdfu;
         double low = 0.0;
-        for (int i = 220; i < n; ++i)
+        // (round 190tn: the preset rooms step the decays by one factor per sample, 2 exp() less per sample: the bank is built
+        // when a preset box opens first; the own start keeps its exact formula)
+        const auto lowStep = std::exp (-6.908 / (room.lowDecay * rate)), highStep = std::exp (-6.908 / (room.highDecay * rate));
+        double lowEnv = 1.0, highEnv = 1.0;
+        for (int i = room.gap; i < n; ++i)
         {
             seed = seed * 1664525u + 1013904223u;
             const auto white = (double) (std::int32_t) seed / 2147483648.0;
-            const auto t = (double) (i - 220) / rate;
-            low += 0.25 * (white - low); // (highs: the rest)
-            x[c][(std::size_t) i] = (float) (0.16 * (1.6 * low * std::exp (-t * 6.908 / 1.3) + (white - low) * std::exp (-t * 6.908 / 0.6)));
+            low += room.lowSmoothing * (white - low); // (highs: the rest)
+            if (room.steppedDecay)
+            {
+                x[c][(std::size_t) i] = (float) (room.level * (1.6 * low * lowEnv + (white - low) * highEnv));
+                lowEnv *= lowStep, highEnv *= highStep;
+                continue;
+            }
+            const auto t = (double) (i - room.gap) / rate;
+            x[c][(std::size_t) i] = (float) (room.level * (1.6 * low * std::exp (-t * 6.908 / room.lowDecay) + (white - low) * std::exp (-t * 6.908 / room.highDecay)));
         }
         x[c][0] = 0.0f;
     }
@@ -235,6 +247,7 @@ std::vector<std::uint8_t> roomWav()
     const auto tag = [&w] (const char* t) { w.b.insert (w.b.end(), t, t + 4); };
     tag ("RIFF"), w.i (36 + n * 4), tag ("WAVE"), tag ("fmt "), w.i (16), w.put ((std::uint16_t) 1), w.put ((std::uint16_t) 2);
     w.i (rate), w.i (rate * 4), w.put ((std::uint16_t) 4), w.put ((std::uint16_t) 16), tag ("data"), w.i (n * 4);
+    w.b.reserve (w.b.size() + (std::size_t) n * 4);
     for (int i = 0; i < n; ++i)
         for (auto& c : x)
             w.put ((std::int16_t) std::lround (std::clamp (c[(std::size_t) i], -1.0f, 1.0f) * 32767.0f));
@@ -242,9 +255,9 @@ std::vector<std::uint8_t> roomWav()
 }
 
 // Fruity Convolver (REA_rodada60): version 15, the impulse embedded in the state, every envelope at rest, a flat EQ curve
-std::vector<std::uint8_t> convolverState()
+std::vector<std::uint8_t> convolverStateOf (const Room& room)
 {
-    const auto wav = roomWav();
+    const auto wav = roomWav (room);
     Bytes s;
     s.i (15);
     s.i (1000), s.i (400), s.i (0), s.i (0);
@@ -261,6 +274,8 @@ std::vector<std::uint8_t> convolverState()
         s.i (v);
     return s.b;
 }
+
+std::vector<std::uint8_t> convolverState() { return convolverStateOf ({}); }
 
 std::vector<std::uint8_t> distructorState()
 {
@@ -355,5 +370,10 @@ std::optional<EffectSlot> make (EffectKind kind)
         }
         default: return std::nullopt;
     }
+}
+
+std::optional<EffectSlot> convolverRoom (const Room& room)
+{
+    return convolverFromFl (convolverStateOf (room), {});
 }
 } // namespace lynx::nativeslots
