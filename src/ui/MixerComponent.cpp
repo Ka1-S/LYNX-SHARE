@@ -100,6 +100,11 @@ constexpr int wiresHeight = 14;
 constexpr int laneHeight = switchHeight + sendKnobHeight + wiresHeight + 4;
 constexpr int masterScaleWidth = 17; // the dB numbers beside the master meter (round 162, issue #9)
 
+// FL's track latency menu and the track's latency in the PDC plan (defined with the latency menu below; round 190tm: the
+// strip's clock icon opens it)
+double trackLatencyMs (const AudioEngine& engine, int t);
+juce::PopupMenu trackLatencyMenu (AudioEngine& engine, int t);
+
 // FL's locked state (Shift+click on a mute switch or a slot LED): an open padlock in the current colour in the LED's
 // place (round 190kn; FL 2026, details190kn raw/f05: a 10 x 5 body under a shackle open on the left, 13 px tall)
 void paintLockedLed (juce::Graphics& g, juce::Rectangle<float> m)
@@ -717,11 +722,15 @@ MixerStrips::Rows MixerStrips::rows() const noexcept
     r.buttonsTop = r.knobsTop + r.knobsHeight;
     r.faderTop = r.buttonsTop + r.buttonsHeight + 6;
 
-    auto bottom = laneTop() - r.readoutHeight - 4 - arrowRowHeight; // (round 190io: FL's route arrow at the strip's foot)
-    if (flInsertList()) // FL's Extra large (round 190jd): the used slots' names under the fader, above the route arrow
+    // round 190tm (issue #361, FL 2026 live check 12-01): FL's icon row above the route arrow, in every layout: "Enable effect
+    // slots / view editors", "Track latency", "Arm disk recording" (the arm moved here from the header, FL's place)
+    r.iconsTop = laneTop() - arrowRowHeight - 2 - iconRows * iconPitch;
+    r.armY = r.iconsTop + 2 * iconPitch + (iconPitch - 13) / 2;
+    auto bottom = r.iconsTop - r.readoutHeight - 4; // (round 190io: FL's route arrow at the strip's foot)
+    if (flInsertList()) // FL's Extra large (round 190jd): the used slots' names under the fader, above the icon row
     {
         r.insertsHeight = stripinserts::height (stripinserts::flExtraLarge, stripinserts::rowsFor (getHeight()));
-        r.insertsTop = laneTop() - arrowRowHeight - 2 - r.insertsHeight;
+        r.insertsTop = r.iconsTop - r.insertsHeight;
         bottom = r.insertsTop - r.readoutHeight - 4;
     }
     // round 190qh: the correlation bar and the peak value box (LYNX extras, off by default) under the dB read-out
@@ -729,11 +738,6 @@ MixerStrips::Rows MixerStrips::rows() const noexcept
     {
         bottom -= extras;
         r.extrasTop = bottom + r.readoutHeight + 2;
-    }
-    if (compact)
-    {
-        r.armY = bottom - 14;
-        bottom -= 16;
     }
     if (sp.verticalName && sp.nameLow)
     {
@@ -1387,6 +1391,17 @@ juce::Rectangle<int> MixerStrips::armArea (int t) const
     return { stripX (t) + 4, 4, 13, 13 };
 }
 
+juce::Rectangle<int> MixerStrips::effectSlotsIcon (int t) const
+{
+    const auto w = stripWidthOf (t) - spec().gap;
+    return { stripX (t) + (w - 14) / 2, rows().iconsTop + (iconPitch - 14) / 2, 14, 14 };
+}
+
+juce::Rectangle<int> MixerStrips::latencyIcon (int t) const
+{
+    return effectSlotsIcon (t).translated (0, iconPitch);
+}
+
 juce::Rectangle<int> MixerStrips::inputArea (int t) const
 {
     // a thin level bar under the header (inserts with an input source)
@@ -1871,6 +1886,10 @@ MixerStrips::Part MixerStrips::partAt (int t, juce::Point<int> p) const
 
     if (t > 0 && armArea (t).expanded (1).contains (p))
         return Part::arm;
+    if (effectSlotsIcon (t).expanded (1).contains (p)) // (round 190tm, #361)
+        return Part::effectSlots;
+    if (latencyIcon (t).expanded (1).contains (p))
+        return Part::latency;
 
     if (t > 0 && t < (int) engine.getSong().mixer.size() && engine.getSong().mixer[(std::size_t) t].inputChannel >= 0
         && inputArea (t).expanded (0, 2).contains (p))
@@ -1990,7 +2009,7 @@ void MixerStrips::mouseMove (const juce::MouseEvent& e)
     // round 190tb (capture D1): FL's pointers on a strip — the pointing hand on the fader, the mute / solo switch and the small
     // switches (polarity, swap, arm); the name, the knobs, the meter and the routing row keep the arrow
     setMouseCursor (part == Part::fader || part == Part::mute || part == Part::solo || part == Part::invert || part == Part::swap
-                            || part == Part::arm || part == Part::fold
+                            || part == Part::arm || part == Part::fold || part == Part::effectSlots || part == Part::latency
                         ? juce::MouseCursor::PointingHandCursor
                         : juce::MouseCursor::NormalCursor);
 }
@@ -2123,7 +2142,47 @@ void MixerStrips::paint (juce::Graphics& g)
             g.drawRoundedRectangle (strip.toFloat().reduced (0.5f), radius::md, 1.5f);
         }
 
-        // record arm: the input recording goes through this insert
+        // round 190tm (issue #361, FL 2026 live check 12-01): FL's icon row at the strip's foot. "Enable effect slots / view
+        // editors": a plug, lit (FL's orange) while the insert's effects play, grey when they are switched off, dim on an
+        // insert without effects; "Track latency": a clock, lit while the track has a latency. Plain shapes, no text.
+        if (needs (effectSlotsIcon (t).getUnion (latencyIcon (t))))
+        {
+            const auto hasFx = ! track.effects.empty();
+            const auto fxOn = hasFx && mixerops::anyEffectEnabled (song, t);
+            const auto plugHot = hovered (Part::effectSlots) && hoverTrack == t;
+            auto ink = fxOn ? colour::warning : hasFx ? colour::textSecondary : colour::textDisabled.withAlpha (0.55f);
+            if (plugHot)
+                ink = ink.brighter (0.35f);
+            const auto b = effectSlotsIcon (t).toFloat();
+            const auto cx = b.getCentreX(), top = b.getY() + 1.0f;
+            g.setColour (ink);
+            g.fillRoundedRectangle (cx - 4.0f, top, 8.0f, 6.0f, 3.0f);        // the plug's dome
+            g.fillRect (cx - 3.0f, top + 5.0f, 6.0f, 2.0f);                  // its collar
+            g.fillRect (cx - 2.0f, top + 7.0f, 1.0f, 2.5f);                  // the prongs
+            g.fillRect (cx + 1.0f, top + 7.0f, 1.0f, 2.5f);
+            g.fillRect (cx - 0.5f, top + 6.5f, 1.0f, 4.5f);                  // the arrow down
+            juce::Path head;
+            head.addTriangle (cx - 2.5f, top + 10.0f, cx + 2.5f, top + 10.0f, cx, top + 12.5f);
+            g.fillPath (head);
+            if (plugHot)
+            {
+                g.setColour (colour::textSecondary.withAlpha (0.6f));
+                g.drawRoundedRectangle (b.expanded (1.5f), 3.0f, 1.0f);
+            }
+            const auto latent = std::abs (trackLatencyMs (engine, t)) >= 0.005 || track.latencyMs != 0.0f;
+            const auto clockHot = hovered (Part::latency) && hoverTrack == t;
+            auto clockInk = latent ? colour::warning : colour::textSecondary;
+            if (clockHot)
+                clockInk = clockInk.brighter (0.35f);
+            const auto c = latencyIcon (t).toFloat().reduced (2.0f);
+            g.setColour (clockInk);
+            g.drawEllipse (c, 1.2f);
+            const auto m = c.getCentre();
+            g.fillRect (m.x - 0.6f, c.getY() + 2.5f, 1.2f, m.y - c.getY() - 2.0f); // the hour hand, up
+            g.fillRect (m.x - 0.1f, m.y - 0.6f, c.getWidth() * 0.3f, 1.2f);        // the minute hand, right
+        }
+
+        // record arm: the input recording goes through this insert (round 190tm: in FL's icon row, under the clock)
         if (t > 0 && needs (armArea (t).getUnion (inputArea (t))))
         {
             const auto armed = engine.isInsertArmed (t);
@@ -2770,6 +2829,27 @@ void MixerStrips::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
+    // round 190tm (issue #361, FL 2026 live check 12-01): FL's "Enable effect slots / view editors": a click switches the
+    // insert's effects off or on (the Effects panel's FX switch, the same state and undo step), a right-click opens or
+    // closes their editors; "Track latency": FL's latency menu (either button)
+    if (part == Part::effectSlots)
+    {
+        if (flmods::popup (e.mods))
+            insertActions (t).toggleAllWindows();
+        else if (! engine.getSong().mixer[(std::size_t) t].effects.empty())
+        {
+            const auto on = ! mixerops::anyEffectEnabled (engine.getSong(), t);
+            engine.editSong ([t, on] (Song& song) { mixerops::setAllEffectsEnabled (song, t, on); });
+        }
+        repaint();
+        return;
+    }
+    if (part == Part::latency)
+    {
+        trackLatencyMenu (engine, t).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (latencyIcon (t))));
+        return;
+    }
+
     // round 190qh (D2-MX2, Pro Tools' Alt+C as a gesture): Alt+click on a meter (or a peak value box) clears every meter
     if ((part == Part::meter || peakValueArea (t).contains (e.getPosition())) && e.mods.isAltDown() && ! flmods::popup (e.mods)
         && ! flmods::ctrl (e.mods))
@@ -3025,6 +3105,8 @@ void MixerStrips::mouseDown (const juce::MouseEvent& e)
             return;
 
         case Part::arm:
+        case Part::effectSlots:
+        case Part::latency:
         case Part::route:
         case Part::send:
         case Part::meter:
@@ -3657,6 +3739,23 @@ ui::Hint MixerStrips::hintAt (juce::Point<int> p)
                 h.value = tr ("State locked");
             break;
         case Part::arm: h.text = name + " - " + mixerinput::armHint (engine, t); h.hasMenu = true; break;
+        case Part::effectSlots: // (round 190tm, #361: FL's hint and its value)
+        {
+            const auto& fx = song.mixer[(std::size_t) t].effects;
+            h.text = name + " - " + tr ("Enable effect slots / view editors");
+            h.hasMenu = true;
+            if (! fx.empty())
+                h.value = mixerops::anyEffectEnabled (song, t) ? tr ("On") : tr ("Off");
+            break;
+        }
+        case Part::latency:
+        {
+            h.text = name + " - " + tr ("Track latency");
+            h.hasMenu = true;
+            if (const auto ms = trackLatencyMs (engine, t); std::abs (ms) >= 0.005)
+                h.value = juce::String (ms, 2) + " ms";
+            break;
+        }
         case Part::input: h.text = name + " - " + tr ("Input level of this insert's audio input  [LMB] choose the input"); h.hasMenu = true; break;
         case Part::solo: h.text = name + " - " + tr ("Solo"); break;
         case Part::invert: h.text = name + " - " + tr ("Reverse polarity"); h.value = song.mixer[(std::size_t) t].invertPhase ? tr ("On") : tr ("Off"); break;

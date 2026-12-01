@@ -13570,3 +13570,4 @@ countries: kr
 "The same text as Notes › Project and Project info › Comments." = "메모 › 프로젝트 및 프로젝트 정보 › 코멘트와 같은 텍스트입니다."
 "Lyrics of this project" = "이 프로젝트의 가사"
 "Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "Slicex 마스터 노브(level, randomness, LFO, pitch, Mod X / Y)와 Slicex 채널 PITCH 노브의 오토메이션은 이 릴리스에서 아무 동작도 하지 않습니다: {0}"
+"Enable effect slots / view editors" = "이펙트 슬롯 켜기 / 에디터 보기"

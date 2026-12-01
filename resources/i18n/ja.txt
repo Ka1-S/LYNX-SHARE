@@ -13570,3 +13570,4 @@ countries: jp
 "The same text as Notes › Project and Project info › Comments." = "メモ › プロジェクトおよびプロジェクト情報 › コメントと同じテキストです。"
 "Lyrics of this project" = "このプロジェクトの歌詞"
 "Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "Slicex のマスターノブ(level、randomness、LFO、pitch、Mod X / Y)と Slicex チャンネルの PITCH ノブのオートメーションは、このリリースでは何もしません: {0}"
+"Enable effect slots / view editors" = "エフェクトスロットを有効化 / エディターを表示"

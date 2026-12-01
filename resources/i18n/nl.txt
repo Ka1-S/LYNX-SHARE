@@ -13570,3 +13570,4 @@ countries: nl be
 "The same text as Notes › Project and Project info › Comments." = "Dezelfde tekst als Notities › Project en Projectinfo › Opmerkingen."
 "Lyrics of this project" = "Songtekst van dit project"
 "Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "Automatisering van de masterknoppen van Slicex (level, randomness, LFO, pitch, Mod X / Y) en van de PITCH-knop van een Slicex-kanaal doet in deze versie niets: {0}"
+"Enable effect slots / view editors" = "Effectslots inschakelen / editors tonen"

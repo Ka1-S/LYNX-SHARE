@@ -312,6 +312,8 @@ public:
     juce::Rectangle<int> soloAreaForSnapshot (int track) const { return soloArea (track); }
     juce::Rectangle<int> headerAreaForSnapshot (int track) const { return headerArea (track); }
     juce::Rectangle<int> armAreaForSnapshot (int track) const { return armArea (track); } // (round 190rj: the automation mode's row 8)
+    juce::Rectangle<int> effectSlotsIconForSnapshot (int track) const { return effectSlotsIcon (track); } // (round 190tm, #361)
+    juce::Rectangle<int> latencyIconForSnapshot (int track) const { return latencyIcon (track); }         // (round 190tm, #361)
     // round 190lr (--details190lrshot): one display frame at `nowMs` (the Waveforms view's rows, the meters), the
     // polarity / swap icons and the strip part under a point
     bool frameForSnapshot (double nowMs) { return liveFrame (nowMs); }
@@ -327,7 +329,7 @@ public:
     juce::Point<int> wheelScrollPointForPerf (juce::Point<int> preferred, juce::Rectangle<int> within) const;
 
 private:
-    enum class Part { none, pan, stereo, fader, meter, mute, solo, route, send, header, body, add, arm, input, fold, tab, inserts, invert, swap };
+    enum class Part { none, pan, stereo, fader, meter, mute, solo, route, send, header, body, add, arm, input, fold, tab, inserts, invert, swap, effectSlots, latency };
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
 
@@ -430,7 +432,8 @@ private:
         int nameTop = 0, nameHeight = 0;                // the vertical name column (alt layouts: low in the strip)
         int knobsTop = 0, knobsHeight = 0, buttonsTop = 0, buttonsHeight = 0;
         int faderTop = 0, faderBottom = 0, readoutHeight = 0;
-        int armY = -1;                                  // compact layouts: the arm button's row under the fader
+        int armY = -1;                                  // the arm button's row under the fader (round 190tm: every layout, FL's icon row)
+        int iconsTop = -1;                              // round 190tm (#361): FL's icon row (effect slots, track latency, arm)
         int insertsTop = 0, insertsHeight = 0;          // issue #154 part 2: the insert effects list (0: the view is off)
         int extrasTop = 0;                              // round 190qh: the correlation bar and the peak value box, under the read-out
     };
@@ -477,6 +480,12 @@ private:
     // track, the selected track's own downward arrow; the "→ n" pill in the routing lane stays (LYNX)
     juce::Rectangle<int> arrowArea (int track) const;
     static constexpr int arrowRowHeight = 14;
+    // round 190tm (issue #361, FL 2026 live check 12-01): FL's icon row at the strip's foot, above the route arrow, one
+    // icon a row: "Enable effect slots / view editors", "Track latency", "Arm disk recording"
+    static constexpr int iconPitch = 18;
+    static constexpr int iconRows = 3;
+    juce::Rectangle<int> effectSlotsIcon (int track) const;
+    juce::Rectangle<int> latencyIcon (int track) const;
     // issue #154 part 2 (round 190io): the strip's insert effects list (empty while the view is off)
     juce::Rectangle<int> insertsArea (int track) const;
     int insertsFirst (int track) const;
@@ -795,7 +804,9 @@ private:
     bool hoverSidechain = false;
     void openPluginWindow (int slot);
     juce::Rectangle<int> fxSwitchBounds() const; // all effects on/off; right-click opens/closes their windows
-    void toggleAllWindows();
+public:
+    void toggleAllWindows(); // (round 190tm: also the strip's "Enable effect slots / view editors" icon, right-click)
+private:
     int slotAt (juce::Point<int> p) const;
     int dragSlot = -1, dropSlot = -1; // dragging a slot (an effect index) to another slot (a row)
     // the rows of FL's slot places (round 170b): the row an effect shows in, the effect in a row (-1 = empty)

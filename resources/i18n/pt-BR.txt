@@ -13740,3 +13740,4 @@ countries: br
 "The same text as Notes › Project and Project info › Comments." = "O mesmo texto de Anotações › Projeto e de Informações do projeto › Comentários."
 "Lyrics of this project" = "Letra deste projeto"
 "Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "A automação dos knobs master do Slicex (level, randomness, LFO, pitch, Mod X / Y) e do knob PITCH de um canal do Slicex não faz nada nesta versão: {0}"
+"Enable effect slots / view editors" = "Ativar os slots de efeito / ver os editores"

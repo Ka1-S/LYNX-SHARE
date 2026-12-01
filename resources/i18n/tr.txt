@@ -13570,3 +13570,4 @@ countries: tr
 "The same text as Notes › Project and Project info › Comments." = "Notlar › Proje ve Proje bilgisi › Yorumlar ile aynı metin."
 "Lyrics of this project" = "Bu projenin sözleri"
 "Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "Slicex'in master düğmelerinin (level, randomness, LFO, pitch, Mod X / Y) ve bir Slicex kanalının PITCH düğmesinin otomasyonu bu sürümde hiçbir şey yapmaz: {0}"
+"Enable effect slots / view editors" = "Efekt slotlarını etkinleştir / düzenleyicileri göster"
