@@ -410,9 +410,12 @@
                 settle (30);
                 const auto fx = strips.effectSlotsIconForSnapshot (1), clock = strips.latencyIconForSnapshot (1), arm = strips.armAreaForSnapshot (1);
                 const auto lname = juce::String ((int) layout);
+                // (round 190to, FL 2026 raw a12: Extra large splits it: latency and arm under the fader, the plug under the
+                // slots' names)
+                const auto xl = layout == mixerlayout::Layout::extraLarge;
                 check ("#361 layout " + lname + ": FL's icon row (effect slots, latency, arm) top to bottom, under the fader, above the route arrow",
-                       ! fx.isEmpty() && fx.getY() < clock.getY() && clock.getY() < arm.getY() && arm.getBottom() <= strips.getHeight()
-                           && fx.getY() > strips.getHeight() / 2,
+                       ! fx.isEmpty() && (xl ? clock.getY() < arm.getY() && arm.getBottom() < fx.getY() : fx.getY() < clock.getY() && clock.getY() < arm.getY())
+                           && juce::jmax (arm.getBottom(), fx.getBottom()) <= strips.getHeight() && juce::jmin (fx.getY(), clock.getY()) > strips.getHeight() / 2,
                        fx.toString() + " / " + clock.toString() + " / " + arm.toString());
                 check ("#361 layout " + lname + ": the Master has the icons too", ! strips.effectSlotsIconForSnapshot (0).isEmpty() && ! strips.latencyIconForSnapshot (0).isEmpty());
                 if (shots.isNotEmpty())
@@ -426,7 +429,7 @@
             settle (30);
             if (shots.isNotEmpty())
                 shoot (strips, strips.getLocalBounds().withWidth (juce::jmin (strips.getWidth(), 900)), "mixer-wide");
-            const auto fxOf = [&] { return mixerops::anyEffectEnabled (offline.getSong(), 1); };
+            const auto fxOf = [&] { return mixerops::effectsPlaying (offline.getSong(), 1); }; // (round 190to: the insert's switch)
             const auto fx = strips.effectSlotsIconForSnapshot (1).getCentre();
             check ("#361: insert 1's effects play (its icon lit)", fxOf());
             press (fx, left);
@@ -443,10 +446,10 @@
             settle (20);
             const auto& back = offline.getSong().mixer[1].effects;
             check ("#361: undo again: the slots as they were (the second one off on its own)", back.size() == 2 && back[0].enabled && ! back[1].enabled);
-            // an empty insert: nothing to switch
+            // an empty insert: nothing to switch (FL 2026: no change, no History step; round 190to a07)
             press (strips.effectSlotsIconForSnapshot (2).getCentre(), left);
             settle (20);
-            check ("#361: an empty insert's icon changes nothing", offline.getSong().mixer[2].effects.empty());
+            check ("#361: an empty insert's icon changes nothing", offline.getSong().mixer[2].effects.empty() && offline.getSong().mixer[2].effectsOn);
             // the clock: FL's latency menu (a menu, no window; dismissed here)
             press (strips.latencyIconForSnapshot (1).getCentre(), left);
             settle (40);

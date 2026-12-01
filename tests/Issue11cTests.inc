@@ -56,6 +56,6 @@ TEST (issue11d_arm_click_arms_at_once_like_fl)
     CHECK (armClick (1, false) == ArmClick::arm);   // insert without (or with) an input: armed at once
     CHECK (armClick (1, true) == ArmClick::disarm);
     CHECK (armClick (126, false) == ArmClick::arm);
-    CHECK (armClick (0, false) == ArmClick::none);  // the Master
+    CHECK (armClick (0, false) == ArmClick::arm);   // the Master (round 190to: FL 2026 has its arm too, live check raw a09)
     CHECK (armClick (-1, true) == ArmClick::none);
 }

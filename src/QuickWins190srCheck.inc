@@ -158,7 +158,9 @@
             {
                 const juce::Point<int> fxSwitch { list.getRight() - 8, list.getY() + 2 * trackinserts::rowHeight + 6 }; // (the add row, after 2 effects)
                 click (fxSwitch, {});
-                check ("320 the FX switch turns every effect off", ! mixerops::anyEffectEnabled (engine.getSong(), insert));
+                // (round 190to: FL's per-insert effects switch: off bypasses the chain, the slots keep their own switches)
+                check ("320 the FX switch turns the insert's effects off", ! mixerops::effectsPlaying (engine.getSong(), insert)
+                                                                            && mixerops::anyEffectEnabled (engine.getSong(), insert));
                 click (fxSwitch, {});
                 const auto& fx = engine.getSong().mixer[(std::size_t) insert].effects;
                 check ("320 and on again", fx.size() == 2 && fx[0].enabled && fx[1].enabled);
