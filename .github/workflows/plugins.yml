@@ -146,8 +146,8 @@ jobs:
         env:
           LYNX_TEST_MODE: '1'
         run: |
-          curl -fsSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_Windows.zip" && unzip -q pv.zip -d pv
-          curl -fsSL -o cv.zip "$CLAP_VALIDATOR-windows.zip" && unzip -q cv.zip -d cv
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o pv.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_Windows.zip" && unzip -q pv.zip -d pv
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o cv.zip "$CLAP_VALIDATOR-windows.zip" && unzip -q cv.zip -d cv
           for t in cv/*.tar.gz; do [ -e "$t" ] && tar xzf "$t" -C cv; done
           unzip -q "dist/LYNX-Plugins-$LABEL-win-x64.zip" -d pkg
           ./scripts/check-plugins.sh "pkg/LYNX-Plugins-$LABEL" tool/plugexporttest.exe pv/pluginval.exe "$(find cv -name 'clap-validator.exe' | head -1)" reports
@@ -209,7 +209,8 @@ jobs:
       - name: lv2lint
         run: |
           pip3 install -q meson
-          git clone -q https://git.open-music-kontrollers.ch/~hp/lv2lint "$RUNNER_TEMP/lv2lint-src"
+          # (rollup 0.1.33 step 31) a failed fetch is tried again, as the validators' downloads (5 tries, 10 s apart)
+          for i in 1 2 3 4 5; do git clone -q https://git.open-music-kontrollers.ch/~hp/lv2lint "$RUNNER_TEMP/lv2lint-src" && break; rm -rf "$RUNNER_TEMP/lv2lint-src"; sleep 10; done
           git -C "$RUNNER_TEMP/lv2lint-src" checkout -q "$LV2LINT_COMMIT"
           cd "$RUNNER_TEMP/lv2lint-src"
           CC=gcc-13 meson setup build -Dbuild-tests=false -Donline-tests=disabled -Delf-tests=disabled -Dx11-tests=disabled \
@@ -222,8 +223,8 @@ jobs:
         env:
           LYNX_TEST_MODE: '1'
         run: |
-          curl -fsSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_Linux.zip" && unzip -q pv.zip -d pv
-          curl -fsSL -o cv.zip "$CLAP_VALIDATOR-ubuntu-22.04.zip" && unzip -q cv.zip -d cv
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o pv.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_Linux.zip" && unzip -q pv.zip -d pv
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o cv.zip "$CLAP_VALIDATOR-ubuntu-22.04.zip" && unzip -q cv.zip -d cv
           for t in cv/*.tar.gz; do [ -e "$t" ] && tar xzf "$t" -C cv; done   # (the Linux zip holds a tarball)
           chmod +x pv/pluginval "$(find cv -name clap-validator -type f | head -1)"
           ls pkg/LYNX-Plugins-"$LABEL"/LV2/*.lv2/manifest.ttl   # (the archive holds the LV2 bundles)
@@ -277,8 +278,8 @@ jobs:
         env:
           LYNX_TEST_MODE: '1'
         run: |
-          curl -fsSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_macOS.zip" && unzip -q pv.zip -d pv
-          curl -fsSL -o cv.zip "$CLAP_VALIDATOR-macos-universal.zip" && unzip -q cv.zip -d cv
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o pv.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_macOS.zip" && unzip -q pv.zip -d pv
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o cv.zip "$CLAP_VALIDATOR-macos-universal.zip" && unzip -q cv.zip -d cv
           for t in cv/*.tar.gz; do [ -e "$t" ] && tar xzf "$t" -C cv; done   # (the zip may hold a tarball)
           mkdir pkg && tar xJf "dist/LYNX-Plugins-$LABEL-macos-universal.tar.xz" -C pkg
           codesign --verify --deep --strict "pkg/LYNX-Plugins-$LABEL/CLAP/LYNX Plugins.clap"
