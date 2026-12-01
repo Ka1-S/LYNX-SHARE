@@ -974,7 +974,8 @@ public:
     int restretchAll();
     // Round 190tg: a sample whose decoded copy on disk failed the check after the open is swapped in anew (it is decoded
     // again already) in every channel that plays it: returns how many; `araKept` is set when one of them is an ARA channel,
-    // whose plugin keeps the audio it read itself. Message thread.
+    // whose plugin keeps the audio it read itself. Message thread. Round 190tm: also Channel settings › Reload (FL's: the
+    // file read from disk again, the channels' settings kept).
     int reloadSampleEverywhere (const juce::String& path, bool& araKept);
     // FL's tempo menu "Half speed" (round 190mp, DF-16; capture 190mp A4): playback at half the tempo, the tempo shown and
     // saved unchanged; a temporary state (not saved, exports play at the normal speed)
