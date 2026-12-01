@@ -1089,6 +1089,11 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("event loop: queued events before sleeping, part 2 (fix 59)" "// LYNX patch (fix 59, issue #347): a connection whose library already read events into"
             "            if (runLoop->dispatchPendingEvents())|NL|                break;|NL||NL|            if (returnIfNoPendingMessages)|NL|                return false;"
             "            if (runLoop->dispatchPendingEvents())|NL|                break;|NL||NL|            // LYNX patch (fix 59, issue #347): a connection whose library already read events into its own queue (Xlib|NL|            // during any round trip: a timer's isShowing() reads a window property) is not readable, so poll() slept|NL|            // with them unhandled. During a drag from a Wayland app through XWayland nothing else arrives on the X socket|NL|            // and the bridge waits for the XdndStatus of its last XdndPosition: the drop outline stopped until the next|NL|            // unrelated X event|NL|            if (lynxFdWithQueuedEvents != nullptr)|NL|                if (const auto queuedFd = lynxFdWithQueuedEvents(); queuedFd >= 0)|NL|                {|NL|                    runLoop->dispatchEvent (queuedFd);|NL|                    break;|NL|                }|NL||NL|            if (returnIfNoPendingMessages)|NL|                return false;")
+    elseif(file MATCHES "juce_NamedPipe_posix.cpp$")
+        # --- fix 63 (rollup 0.1.33 step 23, issue #359 follow-up)
+        lynx_juce_fix("named pipes closed on exec (fix 63)" "LYNX patch (fix 63, issue #359)"
+            "        const auto flags = (isInput ? O_RDWR : O_WRONLY) | O_NONBLOCK;"
+            "        // LYNX patch (fix 63, issue #359): closed on exec, so a program that LYNX or a plugin starts does not inherit|NL|        // the pipes of a plugin's own process (ChildProcessCoordinator's /tmp/p<hex>_in / _out) or of the windows inbox|NL|        const auto flags = (isInput ? O_RDWR : O_WRONLY) | O_NONBLOCK | O_CLOEXEC;")
     elseif(file MATCHES "juce_Direct2DHwndContext_windows.cpp$")
         lynx_juce_fix("Direct2D present pacing: declarations" "LYNX patch (round 190gv, fix 33): JUCE 8.0.4 paced"
             "namespace juce|NL|{|NL||NL|struct Direct2DHwndContext::HwndPimpl : public Direct2DGraphicsContext::Pimpl|NL|{"
@@ -1161,6 +1166,7 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_events/native/juce_Messaging_linux.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_audio_processors/format_types/juce_LV2PluginFormat.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp")
+    lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_NamedPipe_posix.cpp") # (fix 63)
     # (Windows only, so a Linux or macOS configure never rewrites it in a JUCE checkout that others share)
     if(WIN32 OR CMAKE_SCRIPT_MODE_FILE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_FileChooser_windows.cpp")
