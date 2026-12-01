@@ -1,5 +1,5 @@
 ---
-source: fa136baaa1
+source: 31347b4213
 ---
 ![Paleta szybkiego dodawania: instrumenty po lewej, efekty po prawej, każdy z oznaczeniem wbudowany lub wbudowany silnik FL](/assets/img/wiki/quickadd.webp)
 
@@ -56,7 +56,7 @@ Jak blisko oryginału jest każdy silnik, podajemy osobno dla każdego, od Exact
 
 ## Silniki, które potrzebują Twojej instalacji FL Studio
 
-LYNX SHARE nie zawiera kodu, audio ani danych fal Image-Line. Niektóre silniki potrzebują fal, sampli, impulsów lub tablic należących do oryginalnego pluginu i czytają je z Twojej własnej instalacji FL Studio w czasie pracy.
+LYNX SHARE nie zawiera kodu, audio ani danych fal Image-Line. Niektóre silniki potrzebują fal, sampli, impulsów lub tablic należących do oryginalnego pluginu i czytają je z Twojej własnej instalacji FL Studio w czasie pracy. Bez FL Studio większość z nich gra zestaw danych, który LYNX SHARE generuje sam, więc działają na każdym komputerze, ale nie brzmią dokładnie jak oryginał; FL Keys potrzebuje FL Studio do swoich sampli.
 
 | Typ | Silniki |
 |---|---|

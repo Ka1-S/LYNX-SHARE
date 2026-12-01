@@ -1,5 +1,5 @@
 ---
-source: fa136baaa1
+source: 31347b4213
 ---
 ![Hızlı ekleme paleti: solda enstrümanlar, sağda efektler; her biri dahili veya dahili FL motoru olarak etiketli](/assets/img/wiki/quickadd.webp)
 
@@ -56,7 +56,7 @@ Her motorun orijinaline ne kadar yakın olduğu, Exact'ten Placeholder'a kadar m
 
 ## FL Studio kurulumunuza ihtiyaç duyan motorlar
 
-LYNX SHARE hiçbir Image-Line kodu, sesi veya wave verisi içermez. Bazı motorlar, orijinal plugin'e ait wave'lere, sample'lara, impulse'lara veya tablolara ihtiyaç duyar ve çalışırken bunları kendi FL Studio kurulumunuzdan okur.
+LYNX SHARE hiçbir Image-Line kodu, sesi veya wave verisi içermez. Bazı motorlar, orijinal plugin'e ait wave'lere, sample'lara, impulse'lara veya tablolara ihtiyaç duyar ve çalışırken bunları kendi FL Studio kurulumunuzdan okur. FL Studio olmadan bunların çoğu, LYNX SHARE'in kendi ürettiği bir veri setini çalar; böylece her bilgisayarda çalışırlar ama tam olarak orijinal gibi ses vermezler. FL Keys, sample'ları için FL Studio'ya ihtiyaç duyar.
 
 | Tür | Motorlar |
 |---|---|

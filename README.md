@@ -342,8 +342,8 @@ compensation.
 ### Import and export
 
 - **Open:** `.lynx`, `.flp` (also FL's zipped loop packages), `.als`, `.flm`, `.dawproject`, GarageBand `.band`,
-  BandLab `.blx`, tracker modules and MIDI files, plus DirectWave, GigaStudio and Kontakt `.ncw` instruments and
-  samples. Details in [Opens your projects](#opens-your-projects).
+  BandLab `.blx`, tracker modules and MIDI files, plus DirectWave (`.dwp`, `.dwb`), GigaStudio (`.gig`) and Kontakt
+  (`.nki`, `.ncw`) instruments and samples, and SoundFont presets as DirectWave programs. Details in [Opens your projects](#opens-your-projects).
 - **Export audio:** WAV (16/24/32-bit float), MP3, FLAC, OGG, AIFF (16/24-bit) and M4A (AAC, with the system's encoder
   on Windows and macOS): the song, one pattern, one file per marker or section, or stems (all mixer stems from one
   render).

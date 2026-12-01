@@ -1,5 +1,5 @@
 ---
-source: fa136baaa1
+source: 31347b4213
 ---
 ![La paleta de inserción rápida: instrumentos a la izquierda, efectos a la derecha, cada uno marcado como integrado o motor FL integrado](/assets/img/wiki/quickadd.webp)
 
@@ -56,7 +56,7 @@ Lo cerca que está cada motor del original se indica por motor, de Exact a Place
 
 ## Motores que necesitan tu instalación de FL Studio
 
-LYNX SHARE no contiene código, audio ni datos de ondas de Image-Line. Algunos motores necesitan las ondas, samples, impulsos o tablas que pertenecen al plugin original, y las leen de tu propia instalación de FL Studio mientras funcionan.
+LYNX SHARE no contiene código, audio ni datos de ondas de Image-Line. Algunos motores necesitan las ondas, samples, impulsos o tablas que pertenecen al plugin original, y las leen de tu propia instalación de FL Studio mientras funcionan. Sin FL Studio, la mayoría reproduce un conjunto de datos que genera el propio LYNX SHARE, así que funcionan en cualquier ordenador, pero no suenan exactamente como el original; FL Keys necesita FL Studio para sus samples.
 
 | Tipo | Motores |
 |---|---|
