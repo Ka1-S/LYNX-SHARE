@@ -62,6 +62,11 @@
                 engine.dispatchPendingMessages();
 #if JUCE_LINUX || JUCE_WINDOWS
                 for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+#elif JUCE_MAC
+                // (rollup 0.1.33 step 26) macOS: JUCE's messages come from a CFRunLoop source (as stab190rpCheck's pump). Without
+                // this the Plugin name box's answer stayed queued past the check and ran in a later check's pump, after this
+                // check's Mixer and engine were deleted (macOS CI "Killed: 9" from step 19 on)
+                for (int i = 0; i < 64 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
 #endif
                 juce::Thread::sleep (5);
             } while (juce::Time::getMillisecondCounter() < end);
@@ -372,6 +377,32 @@
             offline.undo();
             pump (offline, 10);
             check ("one undo step", offline.getSong().mixer[1].effects[0].title.empty());
+
+            // (rollup 0.1.33 step 26) the box answers later, from the message loop: a panel deleted before the answer arrives
+            // is left alone (macOS CI: that answer wrote through the deleted panel's engine and ended the app)
+            {
+                const auto steps = offline.getHistoryPosition();
+                auto gone = std::make_unique<EffectsPanel> (offline);
+                gone->setTrack (1);
+                gone->setBounds (0, 0, 300, 400);
+                gone->renameSlotInPlace (0);
+                auto* late = ui::InlineTypeInHolder::get().box.get();
+                juce::TextEditor* lateEditor = nullptr;
+                if (late != nullptr)
+                    for (auto* c : late->getChildren())
+                        if (auto* t = dynamic_cast<juce::TextEditor*> (c))
+                            lateEditor = t;
+                if (lateEditor != nullptr && lateEditor->onReturnKey)
+                {
+                    lateEditor->setText ("2 Late", false);
+                    lateEditor->onReturnKey(); // (the answer is queued)
+                }
+                gone.reset(); // (the panel goes before the answer runs)
+                pump (offline, 30);
+                check ("a box answered after its panel was deleted changes nothing",
+                       lateEditor != nullptr && offline.getHistoryPosition() == steps && offline.getSong().mixer[1].effects[0].title.empty()
+                           && ui::InlineTypeInHolder::get().box == nullptr);
+            }
         }
         {
             // (rollup 0.1.33 step 19) the check leaves no modal window for the self-test's later checks

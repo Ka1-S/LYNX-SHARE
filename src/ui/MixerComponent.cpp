@@ -9023,13 +9023,18 @@ void EffectsPanel::renameSlotInPlace (int slot)
     const auto row = rowOf (slot);
     const auto area = slotBounds (row);
     const auto topLeft = localPointToGlobal (juce::Point<int> (area.getX() - 34, area.getY()));
-    ui::openInlineTypeIn (shown, tr ("Plugin name"), [this, t = track, slot, own] (const juce::String& typed) {
+    // (rollup 0.1.33 step 26) the name arrives later, from the message loop (the box answers asynchronously): the panel may be
+    // gone by then (the Mixer rebuilt, the window closed, another project); a SafePointer, not `this` (macOS CI: the answer of a
+    // box whose panel was deleted wrote through a dangling engine and ended the app)
+    ui::openInlineTypeIn (shown, tr ("Plugin name"), [self = juce::Component::SafePointer<EffectsPanel> (this), t = track, slot, own] (const juce::String& typed) {
+        if (self == nullptr)
+            return;
         const auto name = typed.trim();
-        engine.editSong ([t, slot, title = (name.isEmpty() || name == own) ? std::string() : name.toStdString()] (Song& song) {
+        self->engine.editSong ([t, slot, title = (name.isEmpty() || name == own) ? std::string() : name.toStdString()] (Song& song) {
             if (t >= 0 && t < (int) song.mixer.size() && slot >= 0 && slot < (int) song.mixer[(std::size_t) t].effects.size())
                 song.mixer[(std::size_t) t].effects[(std::size_t) slot].title = title;
         });
-        repaint();
+        self->repaint();
     }, juce::jmax (202, area.getWidth() + 34), getTopLevelComponent(), topLeft);
 }
 
