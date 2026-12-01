@@ -13572,3 +13572,4 @@ countries: cn sg
 "Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "Slicex 主控旋钮（level、randomness、LFO、pitch、Mod X / Y）和 Slicex 通道 PITCH 旋钮的自动化在此版本中不起作用：{0}"
 "Enable effect slots / view editors" = "启用效果槽 / 查看编辑器"
 "Inserts with their effects switched off have every effect slot switched off instead (each slot's own switch is not kept): {0}" = "效果器已关闭的插入轨改为关闭每个效果器槽(不保留每个槽自身的开关):{0}"
+"Presets: click for the list, arrows step through it" = "预设：单击查看列表，箭头逐个切换"

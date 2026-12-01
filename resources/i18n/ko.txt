@@ -13572,3 +13572,4 @@ countries: kr
 "Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "Slicex 마스터 노브(level, randomness, LFO, pitch, Mod X / Y)와 Slicex 채널 PITCH 노브의 오토메이션은 이 릴리스에서 아무 동작도 하지 않습니다: {0}"
 "Enable effect slots / view editors" = "이펙트 슬롯 켜기 / 에디터 보기"
 "Inserts with their effects switched off have every effect slot switched off instead (each slot's own switch is not kept): {0}" = "이펙트가 꺼진 인서트는 대신 모든 이펙트 슬롯이 꺼집니다(각 슬롯 자체의 스위치는 유지되지 않음): {0}"
+"Presets: click for the list, arrows step through it" = "프리셋: 클릭하면 목록, 화살표로 차례로 이동"

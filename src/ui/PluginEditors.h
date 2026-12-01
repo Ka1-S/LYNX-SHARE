@@ -54,6 +54,10 @@ bool limiterKneeHeldForSnapshot (juce::Component& editor, bool held);
 // round 190mk: 1 = Prepare for smooth editing, 2 = points 2-3 copied and pasted (insert), 3 = View gradient on / grid inverted, 0 = views back
 bool grossBeatEditForSnapshot (juce::Component& editor, int what);
 bool grossBeatToolsForSnapshot (juce::Component& editor, bool step, bool slide, bool frozen, juce::PopupMenu* optionsMenu);
+// Round 190tn (issue #363): a native effect editor's preset box (the list it opens, ◀ / ▶, its text), for the checks
+juce::PopupMenu nativePresetMenuForCheck (juce::Component& editor);
+void nativePresetStepForCheck (juce::Component& editor, int delta);
+juce::String nativePresetTextForCheck (juce::Component& editor);
 // round 190ld (--details190ldshot): Fruity Delay 3's Time-knob menu while TEMPO SYNC is on (empty otherwise); the
 // Vocoder's band columns as Vocoder::controlOutput 0…7 packs them; Fruity Limiter's graph fed `steps` synthetic frames
 // and paused (false: not a Limiter / Maximus monitor)

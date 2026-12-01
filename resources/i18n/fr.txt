@@ -13572,3 +13572,4 @@ countries: fr be ch ca lu
 "Automation of Slicex's master knobs (level, randomness, LFO, pitch, Mod X / Y) and of a Slicex channel's PITCH knob does nothing in this release: {0}" = "L'automation des boutons master de Slicex (level, randomness, LFO, pitch, Mod X / Y) et du bouton PITCH d'un canal Slicex ne fait rien dans cette version : {0}"
 "Enable effect slots / view editors" = "Activer les emplacements d'effets / afficher les éditeurs"
 "Inserts with their effects switched off have every effect slot switched off instead (each slot's own switch is not kept): {0}" = "Les inserts dont les effets sont désactivés ont à la place chaque slot d'effet désactivé (l'interrupteur propre à chaque slot n'est pas conservé) : {0}"
+"Presets: click for the list, arrows step through it" = "Presets : cliquez pour la liste, les flèches la parcourent"
