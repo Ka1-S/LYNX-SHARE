@@ -17880,6 +17880,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Slicex190hgTests.inc"
 #include "Slicex190hzTests.inc"
 #include "Parity190tiTests.inc" // round 190ti: Slicex master / channel pitch automation, the Playlist's key markers
+#include "Presets190tnTests.inc" // round 190tn (issue #363): LYNX's own banks for FL's native effects
 #include "ScaleSnap190anTests.inc"
 #include "TruePeak190amTests.inc"
 #include "Loudness190amTests.inc"
