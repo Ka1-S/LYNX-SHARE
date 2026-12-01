@@ -221,6 +221,7 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - Playlist › Time markers: Delete and Change to marker loop are always available, as in FL Studio.
 
 **Fixed**
+- Renaming a Mixer slot could crash if the Mixer was rebuilt right after.
 - Linux: dragging files from a Qt file manager onto the Playlist now shows the clip outline while dragging. LYNX asked for
   the file list with the wrong timestamp, which Qt programs refuse (#332; it may also help #333).
 - Linux: a new channel or plugin window no longer shows ~30 ms of whatever was on screen under it before its first paint;
