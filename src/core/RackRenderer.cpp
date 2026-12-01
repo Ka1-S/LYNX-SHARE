@@ -1,5 +1,6 @@
 #include "core/Crossfader.h"
 #include "core/RackRenderer.h"
+#include "core/FlCurve.h" // (round 190tk: flat automation segments)
 #include "core/NativeData.h"
 #include "core/NativeKeys.h"
 #include "core/Vocodex.h"
@@ -2684,6 +2685,71 @@ void RackState::buildAutomationTables()
 
     // the tempo can move while playing: tempo automation or FL's pattern Tempo events (issue #86)
     tempoMap = tempoAutomation >= 0 || tempomap::hasTempoEvents (song);
+
+    buildFlChangeTicks (count); // (round 190tk)
+}
+
+// Round 190tk: the FL ticks where a value may change (RackState::flChangeTicks). FL tick k holds the clip that plays at
+// its start read at its end (RackRenderer::updateAutomation), so the value changes from tick k − 1 to k only when the
+// clip starts or ends there, or when the stretch read between the two ticks' ends crosses a part of the clip that moves:
+// a segment between two points of different values (or a Smooth one, which can bend between equal values), a jump, or
+// anything under the clip's LFO. A range is padded by a tick on each side (rounding: extra cuts cost a little, a missed
+// one would hold a value too long). Every playing clip of every automation counts, bound or not, and the triggered ones.
+void RackState::buildFlChangeTicks (int count)
+{
+    flTick = flAutomationTicksOf (song);
+    flPpq = flTick > 0.0 ? (int) std::lround ((double) ppq / flTick) : 0;
+    flChangeTicks.clear();
+    if (flTick <= 0.0)
+        return;
+    const auto T = flTick;
+    const auto& automations = song.automations;
+    std::vector<std::pair<std::int64_t, std::int64_t>> ranges;
+    const auto tickAtOrAfter = [T] (double songTick) { return (std::int64_t) std::ceil (songTick / T - 1.0e-9); };
+    const auto clipRanges = [&] (const Automation& a, const Clip& c) {
+        const auto start = (double) c.start, end = (double) c.end(), offset = (double) c.offset;
+        const auto k0 = tickAtOrAfter (start), kEnd = tickAtOrAfter (end);
+        ranges.push_back ({ k0 - 1, k0 + 1 });
+        ranges.push_back ({ kEnd - 1, kEnd + 1 });
+        if (a.lfo.on)
+        {
+            ranges.push_back ({ k0 - 1, kEnd + 1 });
+            return;
+        }
+        const auto& points = a.points;
+        for (std::size_t i = 0; i + 1 < points.size(); ++i)
+        {
+            const auto& p = points[i];
+            const auto& q = points[i + 1];
+            if (p.value == q.value && p.mode != flcurve::smooth)
+                continue; // (a flat segment)
+            // (a Hold segment keeps its first value and jumps at its end: only that point counts)
+            const auto from = std::max (start, (double) (p.mode == flcurve::hold ? q.tick : p.tick) + start - offset);
+            const auto to = std::min (end, (double) q.tick + start - offset);
+            if (to < start || from > end)
+                continue;
+            ranges.push_back ({ std::max (k0 - 1, (std::int64_t) std::floor (from / T) - 1), std::min (kEnd + 1, (std::int64_t) std::ceil (to / T) + 1) });
+        }
+    };
+    for (int a = 0; a < count && (std::size_t) a < automationClips.size(); ++a)
+    {
+        const auto& automation = automations[(std::size_t) a];
+        if (automation.isLive() || (automation.target.kind == AutomationTargetKind::none && automation.links.empty()))
+            continue;
+        for (const auto i : automationClips[(std::size_t) a])
+            clipRanges (automation, song.playlist[(std::size_t) i]);
+        if ((std::size_t) a < triggerClips.size())
+            for (const auto& c : triggerClips[(std::size_t) a])
+                clipRanges (automation, c);
+    }
+    std::sort (ranges.begin(), ranges.end());
+    for (const auto& r : ranges)
+    {
+        if (! flChangeTicks.empty() && r.first <= flChangeTicks.back().second + 1)
+            flChangeTicks.back().second = std::max (flChangeTicks.back().second, r.second);
+        else
+            flChangeTicks.push_back (r);
+    }
 }
 
 void RackState::slotsOfTarget (const Song& song, const AutomationTarget& target, std::vector<int>& out)
@@ -3346,6 +3412,143 @@ float RackRenderer::automated (int automation, float base) const noexcept
     return std::isnan (v) ? base : v;
 }
 
+// Round 190tk (FL's automation timing; docs/analise/REA_rodada190tk.md). Measurement switches: LYNX_AUTOTIME = off: LYNX's
+// own timing for every song; = <ppq>: FL's timing on ticks of that PPQ for every song; unset: the song's flAutomationPpq.
+// LYNX_AUTOTIME_CUTS = all: a piece ends at every FL tick; = 0: at none (the value of the FL tick each piece starts in,
+// for the whole piece); unset: where a value may change (RackState::flChangeTicks) — the same samples as "all".
+// LYNX_AUTOTIME_CLOCK = nearest: FL's tick of a sample by the nearest-sample rule only (round 190tk's prototype), not the
+// exact running sum (RackRenderer::FlTickClock).
+double RackRenderer::flAutomationTicks (const Song& song) noexcept
+{
+    return flAutomationTicksOf (song);
+}
+
+double flAutomationTicksOf (const Song& song) noexcept
+{
+    static const int forced = [] {
+        const char* e = std::getenv ("LYNX_AUTOTIME");
+        if (e == nullptr || *e == 0)
+            return -1;
+        return std::string (e) == "off" ? 0 : std::max (0, std::atoi (e));
+    }();
+    const auto p = forced >= 0 ? forced : song.flAutomationPpq;
+    return p > 0 ? (double) ppq / (double) p : 0.0;
+}
+
+int RackRenderer::flAutomationCuts() noexcept
+{
+    static const int mode = [] {
+        const char* e = std::getenv ("LYNX_AUTOTIME_CUTS");
+        if (e == nullptr || *e == 0)
+            return 1;
+        return std::string (e) == "all" ? 2 : std::atoi (e) != 0 ? 1 : 0;
+    }();
+    return mode;
+}
+
+// The FL tick a sample whose song position is `tick` belongs to: FL's tick k starts at the sample nearest k ticks
+double RackRenderer::flTickOf (double tick, double tps, double flT) noexcept
+{
+    return std::floor ((tick + 0.5 * tps) / flT + 1.0e-9);
+}
+
+
+std::int64_t RackRenderer::FlTickClock::start (std::int64_t j) noexcept
+{
+    if (j <= 0)
+        return 0;
+    if (j <= last - (std::int64_t) starts.size()) // (further back than the ring keeps: sum again from the origin)
+        last = -1;
+    while (last < j)
+    {
+        acc = ++last == 0 ? 0.0 : acc + spt;
+        starts[(std::size_t) (last % (std::int64_t) starts.size())] = std::llrint (acc);
+    }
+    return starts[(std::size_t) (j % (std::int64_t) starts.size())];
+}
+
+std::int64_t RackRenderer::FlTickClock::tickAt (std::int64_t pos) noexcept
+{
+    auto j = std::max<std::int64_t> (0, (std::int64_t) std::floor ((double) pos / spt));
+    while (start (j + 1) <= pos)
+        ++j;
+    while (j > 0 && start (j) > pos)
+        --j;
+    return origin + j;
+}
+
+std::int64_t RackRenderer::flTickOfPiece (const RackState& state, double tick, std::int64_t gridPos, double tps) noexcept
+{
+    if (flClock.exact && gridPos >= 0)
+        return flClock.tickAt (gridPos);
+    return (std::int64_t) flTickOf (tick, tps, state.flTick);
+}
+
+int RackRenderer::samplesToFlTickAt (const RackState& state, double tick, std::int64_t gridPos, double tps, std::int64_t to) noexcept
+{
+    if (flClock.exact && gridPos >= 0)
+    {
+        const auto s = to >= flClock.origin ? flClock.start (to - flClock.origin) - gridPos : 1;
+        return (int) std::clamp<std::int64_t> (s, 1, 1000000000);
+    }
+    const auto s = std::ceil (((double) to * state.flTick - tick) / tps - 0.5 - 1.0e-9);
+    return s >= 1.0e9 ? 1000000000 : std::max (1, (int) s);
+}
+
+// Whether grid sample `gridPos` (song position `tick`) is the first sample of an FL tick a piece is cut at (mode 2: any,
+// mode 1: one where a value may change)
+bool RackRenderer::flCutStartsAt (const RackState& state, double tick, std::int64_t gridPos, double tps, int mode) noexcept
+{
+    const auto k = flTickOfPiece (state, tick, gridPos, tps);
+    const auto first = flClock.exact && gridPos >= 0 ? k >= flClock.origin && flClock.start (k - flClock.origin) == gridPos
+                                                     : (std::int64_t) flTickOf (tick - tps, tps, state.flTick) < k;
+    if (! first)
+        return false;
+    if (mode == 2)
+        return true;
+    const auto& changes = state.flChangeTicks;
+    const auto it = std::lower_bound (changes.begin(), changes.end(), k,
+                                      [] (const std::pair<std::int64_t, std::int64_t>& r, std::int64_t v) { return r.second < v; });
+    return it != changes.end() && it->first <= k;
+}
+
+// Inside FL's change ranges a piece is not cut at 128 samples, only at FL's ticks and the export blocks (FL's own blocks
+// are its ticks): the values move per FL tick there anyway, and the 128 cuts would only add pieces (Thief: +3.5 %
+// instructions with them, +0.8 % without). LYNX_AUTOTIME_GRID=128 keeps them (measurements).
+bool RackRenderer::flTicksGrid() noexcept
+{
+    static const bool on = [] { const char* e = std::getenv ("LYNX_AUTOTIME_GRID"); return e == nullptr || std::string (e) != "128"; }();
+    return on;
+}
+
+// whether the FL tick of a position is inside RackState::flChangeTicks
+bool RackRenderer::flInRange (const RackState& state, double tick, std::int64_t gridPos, double tps) noexcept
+{
+    const auto k = flTickOfPiece (state, tick, gridPos, tps);
+    const auto& changes = state.flChangeTicks;
+    const auto it = std::lower_bound (changes.begin(), changes.end(), k,
+                                      [] (const std::pair<std::int64_t, std::int64_t>& r, std::int64_t v) { return r.second < v; });
+    return it != changes.end() && it->first <= k;
+}
+
+// How many samples from a piece's start to the first sample of the FL tick it is cut at: FL's next tick (mode 2), or
+// (mode 1) the next one where a value may change (RackState::flChangeTicks): the same boundaries, fewer of them
+int RackRenderer::samplesToFlCut (const RackState& state, double tick, std::int64_t gridPos, double tps, int mode) noexcept
+{
+    const auto k = flTickOfPiece (state, tick, gridPos, tps) + 1;
+    auto c = k;
+    if (mode != 2)
+    {
+        const auto& changes = state.flChangeTicks;
+        const auto it = std::lower_bound (changes.begin(), changes.end(), k,
+                                          [] (const std::pair<std::int64_t, std::int64_t>& r, std::int64_t v) { return r.second < v; });
+        if (it == changes.end())
+            return 1000000000;
+        c = std::max (k, it->first);
+    }
+    return samplesToFlTickAt (state, tick, gridPos, tps, c);
+}
+
 namespace
 {
 // Value of an automation slot at a song position, as FL plays it (FL renders, issue #97, REA_rodada177b.md): where clips
@@ -3366,7 +3569,7 @@ float linkScaled (const std::vector<float>& scale, float v) noexcept
 
 // round 190ov: the value of a target several clips drive (RackState::LinkSlot::members), as automationValueAt picks the
 // clip of a group, then through that clip's link (1:1 for an automation of that one target)
-float linkGroupValueAt (const RackState& state, const RackState::LinkSlot& link, double tick) noexcept
+float linkGroupValueAt (const RackState& state, const RackState::LinkSlot& link, double tick, double evalTick = -1.0) noexcept
 {
     const auto& song = state.song;
     const Clip* playing = nullptr;
@@ -3391,13 +3594,19 @@ float linkGroupValueAt (const RackState& state, const RackState::LinkSlot& link,
         return m.link < 0 ? v : linkScaled (m.scale, m.formula.map (v));
     };
     if (playing != nullptr)
-        return through (*playingMember, song.automations[(std::size_t) playingMember->automation].playAt (tick - (double) playing->start + (double) playing->offset, tick));
+    {
+        // (round 190tk: FL's timing reads the playing clip one tick on, at most at its end)
+        const auto at = evalTick >= 0.0 ? std::min (evalTick, (double) playing->end()) : tick;
+        return through (*playingMember, song.automations[(std::size_t) playingMember->automation].playAt (at - (double) playing->start + (double) playing->offset, at));
+    }
     if (ended != nullptr)
         return through (*endedMember, song.automations[(std::size_t) endedMember->automation].playAt ((double) (ended->length + ended->offset), (double) ended->end()));
     return std::numeric_limits<float>::quiet_NaN();
 }
 
-float automationValueAt (const RackState& state, int slot, double tick) noexcept
+// evalTick >= 0 (round 190tk, FL's automation timing): the clip that plays at `tick` is read at evalTick (FL's clip cursor
+// moves one tick before the value is read), at most at its end
+float automationValueAt (const RackState& state, int slot, double tick, double evalTick = -1.0) noexcept
 {
     const auto& song = state.song;
     const auto& group = state.automationGroups[(std::size_t) slot];
@@ -3439,7 +3648,10 @@ float automationValueAt (const RackState& state, int slot, double tick) noexcept
             scan (a);
 
     if (playing != nullptr)
-        return song.automations[(std::size_t) playingAutomation].playAt (tick - (double) playing->start + (double) playing->offset, tick); // (+ its LFO: round 177b)
+    {
+        const auto at = evalTick >= 0.0 ? std::min (evalTick, (double) playing->end()) : tick;
+        return song.automations[(std::size_t) playingAutomation].playAt (at - (double) playing->start + (double) playing->offset, at); // (+ its LFO: round 177b)
+    }
     if (ended != nullptr)
         return song.automations[(std::size_t) endedAutomation].playAt ((double) (ended->length + ended->offset), (double) ended->end());
     return std::numeric_limits<float>::quiet_NaN();
@@ -3651,17 +3863,26 @@ void RackRenderer::updateAutomation (const RackState& state, double startTick) n
 
     const auto length = (double) std::max<std::int64_t> (1, state.schedule.songLength);
     const auto tick = linearSongTick (liveInput, startTick, length);
+    // round 190tk (FL's automation timing, prototype): the FL tick this piece is in; the clip that plays at its start is
+    // read at its end, and the value holds for the whole tick (process() cuts the pieces at FL's ticks)
+    auto selectTick = tick, evalTick = -1.0;
+    if (const auto flT = state.flTick; flT > 0.0)
+    {
+        const auto k = (double) flTickOfPiece (state, tick, timedGridPos, ticksPerSample (bpm, sampleRate));
+        selectTick = k * flT;
+        evalTick = (k + 1.0) * flT;
+    }
 
     for (std::size_t a = 0; a < state.automationClips.size(); ++a)
         if (state.positional ((int) a) && state.automationFollowers[a] == 0) // (round 190ow: triggered clips too)
-            automationValues[a] = automationValueAt (state, (int) a, tick);
+            automationValues[a] = automationValueAt (state, (int) a, selectTick, evalTick);
     // round 190gw: an automation's target links take its value through their formulas (NaN: the targets' own values);
     // round 190ov: then their scales, and a target several clips drive takes the one that plays
     for (const auto& link : state.linkSlots)
     {
         if (! link.members.empty())
         {
-            automationValues[(std::size_t) link.slot] = linkGroupValueAt (state, link, tick);
+            automationValues[(std::size_t) link.slot] = linkGroupValueAt (state, link, selectTick, evalTick);
             continue;
         }
         const auto v = automationValues[(std::size_t) link.automation];
@@ -4012,6 +4233,8 @@ void RackRenderer::queueTimedPluginParams (const RackState& state, double startT
                     lane = &l;
         if (! clip && lane == nullptr)
             continue;
+        if (clip && state.flTick > 0.0) // (round 190tk: FL's timing holds a clip's value for a whole FL tick, and a piece
+            continue;                   // ends where it changes: the piece's value is the plugin's)
 
         Instrument* instrument = nullptr;
         Effect* effect = nullptr;
@@ -5758,10 +5981,31 @@ void RackRenderer::process (const RackState* state,
     // block's end cuts goes on in the next block with the automation values it began with)
     constexpr int piece = 128, exportBlock = 512;
     const auto grid = playing && tps > 0.0 && state->hasAutomation && chunk >= std::min (piece, blockCapacity);
+    const auto flT = grid ? state->flTick : 0.0; // (round 190tk)
+    const auto flCuts = flT > 0.0 ? flAutomationCuts() : 0;
     if (! playing || tps <= 0.0)
         gridNextTick = -1.0;
     else if (gridNextTick < 0.0 || std::abs (startTick - gridNextTick) > 1.0e-3)
+    {
         gridSample = pieceStart = 0; // started, or jumped (a seek, the loop)
+        // (round 190tk: FL's tick clock starts here, exact when the start is on an FL tick and the tempo stands still)
+        flClock.exact = false;
+        flClock.last = -1;
+        static const bool nearestOnly = [] { const char* e = std::getenv ("LYNX_AUTOTIME_CLOCK"); return e != nullptr && std::string (e) == "nearest"; }();
+        if (const auto t = state->flTick; t > 0.0 && state->flPpq > 0 && ! state->tempoMap && playSpeed == 1.0 && tempoOverride <= 0.0 && ! nearestOnly)
+        {
+            const auto o = startTick / t;
+            if (std::abs (o - std::round (o)) < 1.0e-6)
+            {
+                flClock.exact = true;
+                flClock.origin = (std::int64_t) std::llround (o);
+                flClock.bpm = bpm;
+                flClock.spt = sampleRate * 60.0 / (bpm * (double) state->flPpq); // (FL: sample rate × 60 / (tempo × PPQ))
+            }
+        }
+    }
+    if (flClock.exact && flClock.bpm != bpm) // (the tempo moved without a tempo map: the nearest-sample rule from here)
+        flClock.exact = false;
 
     // round 190kz (sched): the same pieces with one task-graph round for the whole block, where that is exact
     const auto batch = batchable (*state, numSamples);
@@ -5783,13 +6027,24 @@ void RackRenderer::process (const RackState* state,
         if (grid)
         {
             const auto blockEnd = (pos / exportBlock + 1) * exportBlock;
-            auto pieceEnd = std::min<std::int64_t> (pieceStart + piece, blockEnd);
+            // (round 190tk: with FL's timing, a piece that starts in an FL change range runs to the next FL cut, not 128 samples)
+            const auto pieceLength = [&] (std::int64_t from) {
+                return flCuts != 0 && flTicksGrid() && flInRange (*state, startTick + (double) (done - (pos - from)) * tps, from, tps) ? exportBlock : piece;
+            };
+            auto pieceEnd = std::min<std::int64_t> (pieceStart + pieceLength (pieceStart), blockEnd);
             if (pos >= pieceEnd)
             {
                 pieceStart = pos;
-                pieceEnd = std::min<std::int64_t> (pos + piece, blockEnd);
+                pieceEnd = std::min<std::int64_t> (pos + pieceLength (pos), blockEnd);
             }
             continuing = pos > pieceStart;
+            // (round 190tk: a block that starts on the first sample of an FL tick where a value changes starts a piece)
+            if (continuing && flCuts != 0 && flCutStartsAt (*state, startTick + done * tps, pos, tps, flCuts))
+            {
+                pieceStart = pos;
+                pieceEnd = std::min<std::int64_t> (pos + pieceLength (pos), blockEnd);
+                continuing = false;
+            }
             n = (int) std::min<std::int64_t> (std::min (blockCapacity, numSamples - done), pieceEnd - pos);
         }
 
@@ -5804,6 +6059,13 @@ void RackRenderer::process (const RackState* state,
                 atEvent = true;
             }
         }
+        // round 190tk (FL's automation timing): a piece ends at FL's next tick, where FL hands the next value
+        if (flCuts != 0)
+            if (const auto b = samplesToFlCut (*state, startTick + done * tps, grid ? pos : -1, tps, flCuts); b < n)
+            {
+                n = b;
+                atEvent = true;
+            }
         liveInputOffset = done;
         if (! state->hardwareMidiChannels.empty()) // (round 190jl)
             hardwareMidiBeforeChunk (*state);
@@ -7712,6 +7974,8 @@ bool RackRenderer::planPieces (const RackState& state, bool playing, double star
 {
     // (process()'s loop, without rendering: the same pieces, the same moves of pieceStart; undone when not batched)
     constexpr int piece = 128, exportBlock = 512;
+    const auto flT = grid ? state.flTick : 0.0; // (round 190tk)
+    const auto flCuts = flT > 0.0 ? flAutomationCuts() : 0;
     const auto pieceStartBefore = pieceStart;
     pieceCount = 0;
     for (int done = 0; done < numSamples;)
@@ -7728,13 +7992,24 @@ bool RackRenderer::planPieces (const RackState& state, bool playing, double star
         if (grid)
         {
             const auto blockEnd = (pos / exportBlock + 1) * exportBlock;
-            auto pieceEnd = std::min<std::int64_t> (pieceStart + piece, blockEnd);
+            // (round 190tk: with FL's timing, a piece that starts in an FL change range runs to the next FL cut, not 128 samples)
+            const auto pieceLength = [&] (std::int64_t from) {
+                return flCuts != 0 && flTicksGrid() && flInRange (state, startTick + (double) (done - (pos - from)) * tps, from, tps) ? exportBlock : piece;
+            };
+            auto pieceEnd = std::min<std::int64_t> (pieceStart + pieceLength (pieceStart), blockEnd);
             if (pos >= pieceEnd)
             {
                 pieceStart = pos;
-                pieceEnd = std::min<std::int64_t> (pos + piece, blockEnd);
+                pieceEnd = std::min<std::int64_t> (pos + pieceLength (pos), blockEnd);
             }
             continuing = pos > pieceStart;
+            // (round 190tk: a block that starts on the first sample of an FL tick where a value changes starts a piece)
+            if (continuing && flCuts != 0 && flCutStartsAt (state, startTick + done * tps, pos, tps, flCuts))
+            {
+                pieceStart = pos;
+                pieceEnd = std::min<std::int64_t> (pos + pieceLength (pos), blockEnd);
+                continuing = false;
+            }
             n = (int) std::min<std::int64_t> (std::min (blockCapacity, numSamples - done), pieceEnd - pos);
         }
         auto atEvent = false;
@@ -7747,6 +8022,12 @@ bool RackRenderer::planPieces (const RackState& state, bool playing, double star
                 atEvent = true;
             }
         }
+        if (flCuts != 0) // (round 190tk: as process())
+            if (const auto b = samplesToFlCut (state, startTick + done * tps, grid ? pos : -1, tps, flCuts); b < n)
+            {
+                n = b;
+                atEvent = true;
+            }
         auto& p = pieces[(std::size_t) pieceCount++];
         p = Piece {};
         p.samples = n;
@@ -8640,6 +8921,7 @@ void RackRenderer::adoptGlobals (const RackRenderer& from) noexcept
     gridSample = from.gridSample;
     pieceStart = from.pieceStart;
     gridNextTick = from.gridNextTick;
+    flClock = from.flClock; // (round 190tk: FL's tick clock goes on from the same origin)
 }
 
 void RackRenderer::adoptAutomationValues (const RackRenderer& from, const int* automations, int count) noexcept

@@ -4,7 +4,8 @@
     // no length on a Sampler, a generator and a Layer (190tc), a DirectWave release-sample zone (190sx's record 0x4C59), a
     // Kick with a knob off its default and automation on a Snare knob (190sy), a Transistor Bass on LYNX's own data set
     // (190rh), notes of the Notes window on a Playlist track, a Mixer insert, a marker and a clip with project notes (190tj), an
-    // automation clip on Slicex's master pitch and one on its channel's PITCH knob (190ti). Checks: the project really writes each key; the copy for 0.1.32 drops / keeps each as planned, says each
+    // automation clip on Slicex's master pitch and one on its channel's PITCH knob (190ti), an imported FL project's PPQ for
+    // FL's automation timing (190tk: kept, no line). Checks: the project really writes each key; the copy for 0.1.32 drops / keeps each as planned, says each
     // line once and nothing else, opens again; the copies for 0.1.31 / 0.1.30 / 0.1.28 say each line once too; the default
     // song gets no line. With `dir`, the files of the round trip through the released 0.1.32 build are left there:
     // original.lynx (0.1.33's file), copy-0.1.32.lynx (+ .txt: its lines), expected-0.1.32.lynx (what 0.1.32 should play:
@@ -35,6 +36,7 @@
         }
 
         auto song = Song::makeDefault(); // Kick 0, Clap 1, Hat 2, Snare 3, Synth 4
+        song.flAutomationPpq = 96; // (round 190tk: an imported FL project's automation timing; 0.1.32 ignores the key, no line)
         const int kick = 0, snare = 3, synth = 4;
         if (! lynxdrums::setValue (song.channels[(std::size_t) kick], lynxdrums::param::ampDecay, 900.0f))
             return "ERROR set-up: the Kick's Amp decay";
@@ -192,7 +194,7 @@
             || heldOf (parsed) != expectedHeld || zoneRecords (parsed["channels"][directwave]) != 1
             || ! parsed["channels"][kick].hasProperty ("modelParams") || ! nativedata::isOwn (parsed["channels"][bassChannel]["sample"].toString().toStdString())
             || ! parsed.hasProperty ("playlistTrackNotes") || ! parsed.hasProperty ("playlistClipNotes") || ! parsed["mixer"][1].hasProperty ("notes")
-            || ! original.contains ("\"markerNotes\""))
+            || ! original.contains ("\"markerNotes\"") || (int) parsed.getProperty ("flAutomationPpq", 0) != 96)
             return "ERROR the 0.1.33 project does not write every addition (held " + heldOf (parsed) + ", clip fields " + juce::String (clipFields (parsed)) + ")";
 
         // the copy for 0.1.32
@@ -226,6 +228,8 @@
             return "ERROR the copy is stamped " + root["savedBy"].toString();
         if (root.hasProperty ("playlistTracksPinned") || clipFields (root) > 26 || root["mixer"][1]["effects"][0].hasProperty ("title"))
             return "ERROR the copy keeps a pin, a clip's index 26 or a slot's title";
+        if ((int) root.getProperty ("flAutomationPpq", 0) != 96) // (round 190tk: kept, 0.1.32 ignores it)
+            return "ERROR the copy does not keep flAutomationPpq";
         if (heldOf (root) != juce::String (synth))
             return "ERROR the copy's held notes: " + heldOf (root);
         if (zoneRecords (root["channels"][directwave]) != 0)

@@ -2627,6 +2627,8 @@ void toRelease0131 (juce::var& root, Losses& lost)
 //   channels (one step to the children, Rule::oneStep). 0.1.32 plays every held note by the generator rule (its "off" at
 //   the channel's next note), so those indices go: 0.1.32 plays them one step long, as its own .flp import does. A line
 //   for the Sampler / audio clip ones; a Layer's step plays one step in both releases, so no line for those.
+// - round 190tk: root "flAutomationPpq" (an imported FL project's PPQ: FL's automation timing): kept, no line. 0.1.32 reads
+//   root keys by name and ignores it, so a copy plays LYNX's own automation timing there (timing only, nothing is lost).
 // Not in projects, so nothing to change here: every other 0.1.33 step's settings (ui-options, toolbar presets, the
 // extras), the export presets, undo names, the stretch markers (the existing warp data), command markers (marker names),
 // WAV cue markers (ordinary Playlist markers) and Ctrl+S on a worker (the same file).

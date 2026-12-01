@@ -1105,6 +1105,8 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
     song.autoCrossfades = project.autoCrossfades;   // FL's Playlist "Automatic crossfades" (round 167a)
     song.beatsPerBar = std::clamp (project.beatsPerBar, 1, 32);
     song.beatUnit = meterUnit (project.beatUnit); // (round 190fg; 4 in every demo project)
+    // round 190tk: FL's automation timing on the file's PPQ (FL reads the legacy 16 as its default, 96: ANALISE §3.1)
+    song.flAutomationPpq = project.header.ppq > 0 && project.header.ppq != 16 ? std::min<int> (project.header.ppq, 960) : 96;
     song.swing = std::clamp (project.swing / 128.0f, 0.0f, 1.0f);
     song.playTruncatedNotes = project.playTruncatedNotes; // 0x1E (REA round 167g)
     song.flTrialSaved = project.trialSaved;              // 0x1C = 0: an FL trial save, exported as one again (round 190qt)

@@ -66,6 +66,10 @@ struct LiveLevels
     std::atomic<float> crossfader { 0.0f };   // round 190kc: Live's crossfader position (-1..1)
 };
 
+// Round 190tk (FL's automation timing): LYNX ticks per FL tick for a song, 0 = LYNX's own timing (Song::flAutomationPpq;
+// the measurement switch LYNX_AUTOTIME = off | <ppq> overrides it)
+double flAutomationTicksOf (const Song& song) noexcept;
+
 // Immutable snapshot published by the UI. Instruments are shared between
 // consecutive snapshots so voices are not cut off when the song is edited.
 struct RackState
@@ -351,6 +355,14 @@ struct RackState
     void buildTaskGraph (const std::vector<int>& depth);
 
     void buildAutomationTables();
+    // Round 190tk (FL's automation timing, docs/analise/REA_rodada190tk.md): for a song with FL's timing
+    // (Song::flAutomationPpq), LYNX ticks per FL tick (0: LYNX's own timing) and the FL ticks at whose start a clip's value
+    // may change, as sorted, disjoint [first, last] ranges of FL tick indices (a clip's start and end, the ticks its
+    // sloped or LFO parts cross): the only FL ticks a block is cut on. Built with the automation tables.
+    double flTick = 0.0;
+    int flPpq = 0;
+    std::vector<std::pair<std::int64_t, std::int64_t>> flChangeTicks;
+    void buildFlChangeTicks (int count);
     void buildTriggerClips (int count); // (round 190ow, DE-123)
     // The automation slots that drive `target` in a snapshot of `song` (its automations, then its pattern event
     // lanes, numbered as buildAutomationTables numbers them). REA round 146: a touched control overrides them.
@@ -1137,6 +1149,12 @@ private:
     }
     // ticks from `tick` to the next pattern event (or pattern clip edge) that changes a lane's value; +inf if none
     static double ticksToNextEvent (const RackState& state, double tick) noexcept;
+    // round 190tk (FL's automation timing): LYNX ticks per FL tick for a song (0 = LYNX's own timing); the FL tick of a
+    // sample; how many samples to FL's next tick, and to the next FL tick where an automation value may change
+    static double flAutomationTicks (const Song& song) noexcept;
+    static int flAutomationCuts() noexcept; // LYNX_AUTOTIME_CUTS: 1 = at value changes (default), 2 = every FL tick, 0 = none
+    static double flTickOf (double tick, double tps, double flT) noexcept;
+    static int samplesToFlTick (double tick, double tps, double flT) noexcept;
     // bindings from this automation slot on (andLive: and those of live controllers, the links)
     void applyPluginParams (const RackState& state, int firstSlot, bool andLive = false) noexcept;
     void applyPluginParam (const RackState& state, std::size_t index, int firstSlot, bool andLive) noexcept; // (one binding)
@@ -1325,6 +1343,27 @@ private:
     // where playback started (or jumped: a seek, the loop), not from each block's start, so the values change at the
     // same samples whatever the audio device's block size; an export (blocks of 512 from its start) is unchanged
     std::int64_t gridSample = 0;   // (audio thread) samples played since the start or the last jump
+    // Round 190tk: FL's tick starts from the grid's origin (FLEngine 0xd0ece0: a running double sum of samples per tick,
+    // rint (half to even) of it is the sample where each tick starts). Exact while the tempo stands still and the origin
+    // is on an FL tick; otherwise the FL tick of a position is its nearest sample's (flTickOf). Audio thread.
+    struct FlTickClock
+    {
+        bool exact = false;
+        std::int64_t origin = 0; // the FL tick that starts at grid sample 0
+        double spt = 0.0, bpm = 0.0;
+        std::int64_t last = -1;  // the highest relative tick computed, its sum in acc
+        double acc = 0.0;
+        std::array<std::int64_t, 1024> starts {}; // [j % 1024]: where relative tick j starts (the last 1024 ticks)
+        std::int64_t start (std::int64_t j) noexcept;  // the grid sample where FL tick origin + j starts (j >= 0)
+        std::int64_t tickAt (std::int64_t pos) noexcept; // the FL tick (absolute) grid sample `pos` is in
+    } flClock;
+    // the FL tick of a piece (exact on the grid; else from its song position), and the samples from it to FL tick `to`
+    std::int64_t flTickOfPiece (const RackState& state, double tick, std::int64_t gridPos, double tps) noexcept;
+    int samplesToFlTickAt (const RackState& state, double tick, std::int64_t gridPos, double tps, std::int64_t to) noexcept;
+    int samplesToFlCut (const RackState& state, double tick, std::int64_t gridPos, double tps, int mode) noexcept;
+    bool flCutStartsAt (const RackState& state, double tick, std::int64_t gridPos, double tps, int mode) noexcept;
+    static bool flTicksGrid() noexcept;
+    bool flInRange (const RackState& state, double tick, std::int64_t gridPos, double tps) noexcept;
     std::int64_t pieceStart = 0;   // where the current piece began (on that count): a block's end may cut it
     double gridNextTick = -1.0;    // the tick the next block starts at when nothing jumps; < 0: not playing
     bool routesLiveNotes (const RackState& state, int channel) const noexcept;
