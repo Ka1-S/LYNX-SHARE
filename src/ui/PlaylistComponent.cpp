@@ -2723,7 +2723,10 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
             }
 
             veilIfMuted (c, r);
-            if (! liveLook || selected) // (Live: no outline around a clip; the selection keeps LYNX's)
+            // (Live: no outline around a clip; the selection keeps LYNX's.) Round 190tm (QUEUE 0.1.33 item 93, FL 2026 live check
+            // 12-01): FL draws a muted clip without a frame, the veil's edge is its edge; LYNX's outline (light on the current
+            // pattern's clips) went over the veil. A selected muted clip keeps the selection's frame.
+            if ((! liveLook && ! shownMuted (song, c)) || selected)
                 paintClipOutline (g, r, base, selected, liveLook ? false : current);
             // round 190ne (core/TrackClips.h): a track clip other clips share (a linked copy): a link at the name strip's end
             if (song.patterns[(std::size_t) c.pattern].trackClip && r.getWidth() >= 44.0f && trackClipUseCount (c.pattern) > 1)
