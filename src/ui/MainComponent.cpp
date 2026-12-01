@@ -6516,6 +6516,9 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                 menu.addSubMenu (tr ("Export all playlist track groups"), playlistTrackExportMenu (true));
             }
             menu.addSubMenu (tr ("Zoom"), zoomMenu ("playlist."));
+            // round 190tm (QUEUE 0.1.33 item 93): FL 2026's Playlist ▾ › Time markers, after Zoom (live check 190ti raw/a10:
+            // ... Group, Zoom, Time markers, Picker panel), the ruler menu's submenu; Add jump to next bar at the song position
+            menu.addSubMenu (tr ("Time markers"), playlist.timeMarkersMenu (playlist.songPositionForMenu()));
             menu.addSeparator();
             // FL's Performance mode (round 165m)
             action (menu, "playlist.performanceMode", tr ("Performance mode"), true, engine.getSong().performanceMode);
