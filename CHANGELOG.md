@@ -59,6 +59,14 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   project's Comments (Project info, and FL Studio's Comments in .flp); the other notes are saved in .lynx only, and a copy
   saved for LYNX 0.1.32 leaves them out with one line. The "Lyrics and notes" panel is now called **Lyrics** (the same text
   as the project notes). No default key; it can be assigned in Manage shortcuts.
+- **Slicex's pitch can be automated as in FL Studio**: right-click Slicex's master sliders (level, randomness, LFO, pitch,
+  Mod X / Y) › Create automation clip, Init song with this position or Link to controller...; the channel window's PITCH
+  knob has Create automation clip too, and the wrapper menu ▾ has Link all parameters... and Browse parameters. Slicex
+  now follows an automation of its channel's pitch while it plays. A copy saved for LYNX 0.1.32 says which clips on
+  Slicex's masters do nothing there.
+- **Playlist › Time markers › Add key marker** (FL Studio's place in the menu): the Piano roll's Root note | Scale choices put a
+  key marker at the time selection or the song position; the ruler shows FL's ♪ before its name, and Playlist key markers
+  now keep their keys when the project is saved.
 - **Pin any command to the toolbar** (#352): right-click a row of the command palette (?) › Pin to toolbar. Pinned actions
   get a row under the toolbar, shown only while something is pinned, or the Pinned actions panel; a button lights while
   its option is on. Pins survive a change of language.
@@ -150,6 +158,11 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   position, so FL projects keep FL's sound in the Pattern layout.
 
 **Changed**
+- "Darken switched-off tracks" is now off by default (FL draws solo-muted tracks without a veil; #360). Its switch stays in
+  Playlist › View and Settings › LYNX extras; a profile where it was switched by hand keeps that choice.
+- Without FL Studio installed, a new EQUO and a new Love Philter start from FL Studio's Default settings (every control
+  does something; Love Philter costs what FL's Default costs, about 0.2 % of a core per instance).
+- Settings › Files: the FL Studio folder messages no longer repeat the folder's path (the box above shows it).
 - New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
   licence texts ship in every package's `licenses/` folder and they are in THIRD_PARTY.md and the SBOM.
 - **Cached audio files are checked before LYNX uses them.** Every file LYNX keeps in its cache and reads back as sound or
