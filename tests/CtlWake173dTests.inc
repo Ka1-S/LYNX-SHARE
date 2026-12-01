@@ -45,6 +45,10 @@ const std::vector<Allowed>& allowed()
         // Autogun (listed since round 190rh) is Ogun's engine on the same state and starts from LYNX's Ogun bank, which routes
         // nothing to Mod X / Y and keeps filter, unison, chorus and delay off: Ogun's own audit covers these controls
         { "Autogun", "*", "covered by Ogun (the same engine and state, REA_rodada57)" },
+        // round 190ti: Slicex's masters became automatable parameters (core/SlicexInstrument.h); a new Slicex has empty decks,
+        // so nothing sounds to move here. Each master is checked on a loaded deck by tests/Parity190tiTests.inc and by FL's
+        // renders of the round (master pitch / level automation: /mnt/e/lynx-work/parity2_190ti/render)
+        { "Slicex", "*", "non-audio here: a new Slicex has empty decks; its masters are checked on a loaded deck (Parity190tiTests.inc)" },
         { "GMS", "Pitch bend range", "fl-inert: scales the engine's MIDI pitch bend, which FL never sends a generator (REA_rodada164e; FL render at max range bit-identical)" },
         { "Sawer", "Bend range", "fl-inert: scales Sawer's MIDI pitch bend, which FL never sends a generator (REA_rodada164e; FL render at max range bit-identical)" },
         { "Morphine", "Bend range", "fl-inert: scales the engine's MIDI pitch bend, which FL never sends a generator (REA_rodada164e)" },
