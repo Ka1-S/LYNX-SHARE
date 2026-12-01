@@ -733,15 +733,22 @@ public:
         const auto perSample = current.tempo * (double) current.ppq / (60.0 * rate);
         for (int done = 0; done < n;)
         {
-            if (std::fabs (tickPhase - std::round (tickPhase)) < 1e-9)
+            const auto onTick = std::fabs (tickPhase - std::round (tickPhase)) < 1e-9;
+            // (round 190tk) or a call whose first sample is the one right after a tick it never reached: a call that
+            // starts there (the rack cuts its calls on FL's ticks, or a call ended on the sample before the tick) skipped
+            // that tick's NewTick
+            const auto missed = ! onTick && done == 0 && tickPhase - std::floor (tickPhase) < perSample && std::floor (tickPhase) != firedTick;
+            if (onTick || missed)
             {
-                tickPhase = std::round (tickPhase);
+                if (onTick)
+                    tickPhase = std::round (tickPhase);
                 for (int i = 0; i < engine->count; ++i) // the host restores Final.Pitch before the tick
                 {
                     auto& v = engine->voices[(std::size_t) engine->order[(std::size_t) i]];
                     v.fpitch = v.fpitchBase;
                 }
                 engine->newTick();
+                firedTick = std::floor (tickPhase);
             }
             const auto next = std::floor (tickPhase) + 1.0;
             const auto toNext = std::max (1, (int) std::ceil ((next - tickPhase) / perSample - 1e-9));
@@ -803,6 +810,7 @@ private:
     std::array<float, maxVoices> volFactor {}, notePan {};
     std::array<std::uint32_t, maxVoices> slotNote {}; // each voice slot's note id (round 190ej)
     double rate = 44100.0, channelVol = 1.0, channelPan = 0.0, tickPhase = 0.0, lastTicks = -1.0;
+    double firedTick = -1.0e300; // (round 190tk) the last tick whose NewTick ran
     float nextPan = 0.0f, nextCents = 0.0f;
     static constexpr int ppq = 96;
 };
