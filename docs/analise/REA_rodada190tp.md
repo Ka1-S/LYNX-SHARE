@@ -16,6 +16,7 @@ Clean-room: FL's behaviour described in our own words; nothing of Image-Line's c
 | Alt+press / Alt+drag | a plain click; the drag does nothing | REA 190jf; live check below |
 | Drag the bottom edge up past the top | "Group with above track" | manual, REA 190ft |
 | Keyboard move of a track | **none**. Ctrl+Up / Down change the selected track, Ctrl+Alt+Up / Down extend the track selection, Shift+Up / Down move the selected clips; Alt+Up / Down are FL's Channel-rack keys for moving channels | manual (shortcuts) |
+| Alt+Up / Alt+Down in the Playlist | no binding of their own: FL ignores the Alt and does what the plain arrows do (the view scrolls one track); the selected track does not move | live check (g10, g11) |
 | "+" › Add audio track | the **first free track** (no clip, unassigned: FUN_012e8380), not below the selected track | REA 190dx; live check below |
 
 ### LYNX before → now
@@ -26,7 +27,7 @@ Clean-room: FL's behaviour described in our own words; nothing of Image-Line's c
 | Alt+drag | moves (190jf) | unchanged, with the extra on or off |
 | A click / a drag inside its own row | selects | unchanged: the move starts only when the drop would change something (core/FolderDrag.h) |
 | Ctrl+drag, Ctrl+Shift+drag, the bottom edge | FL's | unchanged |
-| Keys | — | **Alt+Up / Alt+Down** (`playlist.moveTrackUp/Down`, LYNX's own, bound by default: FL leaves them unused in its Playlist and uses them for channels in its Channel rack); the selected tracks move together, past a whole group, one undo step each; the track menu's Move up / Move down show the keys |
+| Keys | — | **Alt+Up / Alt+Down** (`playlist.moveTrackUp/Down`, LYNX's own, bound by default: in FL's Playlist they only repeat the plain arrows' scroll, and FL's Channel rack moves channels with them); the selected tracks move together, past a whole group, one undo step each; with no track selected they scroll as in FL; the track menu's Move up / Move down show the keys |
 | Header hint | "...[Alt] drag: move into / out of a group" | with the extra on: "[LMB] drag: move up / down (right / left: into / out of a group)"; off: the old text |
 | "+" | first free track (FL) | unchanged (FL-exact) |
 
@@ -63,6 +64,35 @@ core/LynxExtras.h / core/ExtrasDefaults.h / ui/WorkflowExtras.cpp (the switch, u
   pattern clips, video files as video clips, the Simple layout's rules (new tracks); one undo step; the hint bar names the
   files. The Channel rack: new channels (a drop below the channels); the Browser: copied into the selected folder (a drop
   there; folders join the Browser's list).
+- **Insert** (FL-exact, new): `playlist.sliceAtMouse`, Insert by default: the clip under the mouse is cut at the grid line
+  nearest the mouse, one undo step (FL's undo name "Playlist slice clip"), as a click of the Slice tool there; over no clip the
+  key goes on. LYNX had no plain Insert in the Playlist before (yannik noticed "no default mapping").
 - **File › Import › Audio file...**: after FL's MIDI file..., then LYNX's Tracks from another project... and Video file...;
   a chooser (several files) and the same placement. Key-map action `file.importAudio`, **no default key** (Insert is FL's
   slice in the Playlist).
+
+## Live check (FL Studio 2026, 2026-12-01 19:13–19:18)
+
+FL 26 on Windows 11, the demo "Ookay - Thief.flp" (Program Files, read only), real mouse / key input under the GUI and FL
+locks, the idle gate and safeinput before every batch (s/op.sh; wall log: no DROPPED line of anyone else). FL closed by its
+own window, "Save changes to Ookay - Thief.flp?" → **No**. FL's audio settings untouched; no licence box. The Windows clipboard
+held the owner's text (with HTML): saved, replaced by a file list for the two Ctrl+V checks, put back right after each (s/clip.ps1).
+Frames: /mnt/e/lynx-work/ux365_190tp/raw/g01…g29.
+
+| Step | Result |
+|---|---|
+| Hover a track header (g01, g05) | the hint bar shows the track's name only ("DOWNSWEEP"): no gesture text |
+| Plain left drag of an empty header down 4 rows (g02–g04) | the track is selected alone (FL's mark beside the header), nothing else: no range, no move |
+| Plain left drag of a named header (DOWNSWEEP) down 6 rows (g05–g07) | the same: selected, nothing moves |
+| Alt+drag of the same header (g08, g09) | nothing moves (Alt+press = a plain click) |
+| DOWNSWEEP selected, Alt+Down (g10) / Alt+Up (g11) | the view scrolls one track down / back up, as the plain arrows do; the track stays where it is |
+| Right-click the header (g12) | the track menu ends with "Insert one", "Clone...", "Delete", then "Move up", "Move down" — no key shown beside them |
+| Mouse over the "Riser Noise" clip, Insert (g13, g14) | the clip is cut in two at the grid line nearest the mouse; undo history "Playlist slice clip"; Ctrl+Z undid it (g15) |
+| A WAV copied as a file list (Explorer's Copy), Ctrl+V over the Playlist grid (g16, g17) | nothing is pasted, no undo entry |
+| The same in the Channel rack (F6, g27, g28) | nothing: no new channel, no undo entry |
+| "Saw Bass" selected, "+" › Add audio track (g23, g24) | the new audio track ("Insert 28", linked to a new mixer track) is made on **Track 41, the first free track** below the used ones, not under Saw Bass; it becomes the selected track |
+| File › Import (g25, g26) | one item: **MIDI file...** |
+
+(An extra click during the "+" check landed on the Playlist's "Stretch audio when resizing audio clips" button after a focus
+change had closed the menu; it was clicked again at once, g22, so the switch was back off before anything else; FL was closed
+without saving.)
