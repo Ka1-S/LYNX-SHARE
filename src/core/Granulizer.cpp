@@ -1298,6 +1298,15 @@ private:
             {
                 tickPhase = std::round (tickPhase);
                 engine.newTick();
+                firedTick = tickPhase;
+            }
+            else if (done == 0 && tickPhase - std::floor (tickPhase) < perSample && std::floor (tickPhase) != firedTick)
+            {
+                // (round 190tk) a call whose first sample is the one right after a tick it never reached (the rack cuts
+                // its calls on FL's ticks, or the call before ended on the sample before the tick): that tick's NewTick,
+                // which the call skipped
+                engine.newTick();
+                firedTick = std::floor (tickPhase);
             }
             const auto next = std::floor (tickPhase) + 1.0;
             const auto toNext = std::max (1, (int) std::ceil ((next - tickPhase) / perSample - 1e-9));
@@ -1362,6 +1371,7 @@ private:
     std::array<float, maxVoices> volFactor {}, notePan {};
     std::array<std::uint32_t, maxVoices> slotNote {}; // each voice slot's LYNX note id (round 190ej)
     double rate = 44100.0, channelVol = 1.0, channelPan = 0.0, tickPhase = 0.0, lastTicks = -1.0;
+    double firedTick = -1.0e300; // (round 190tk) the last tick whose NewTick ran
     float nextPan = 0.0f, nextCents = 0.0f;
 };
 } // namespace
