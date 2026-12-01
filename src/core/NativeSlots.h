@@ -13,6 +13,20 @@ namespace lynx::nativeslots
 {
 std::optional<EffectSlot> make (EffectKind kind); // nullopt: no state of its own here
 
+// Round 190tn: LYNX's own Fruity Convolver rooms (its preset bank, core/EffectBanks190tnState.inc): a stereo impulse of
+// decorrelated noise after a short gap, under an exponential decay that is faster for the highs (the diffuse-field
+// model of the own start's room). The defaults are the own start's room (`make (EffectKind::convolver)`).
+struct Room
+{
+    double seconds = 1.4;                  // impulse length
+    int gap = 220;                         // samples at 44.1 kHz before the tail (the pre-delay of the room)
+    double lowDecay = 1.3, highDecay = 0.6; // T60 in seconds of the low and the high part
+    double lowSmoothing = 0.25;            // the one-pole that splits low from high (larger = brighter low part)
+    double level = 0.16;
+    bool steppedDecay = false;             // the decays as one factor per sample (the preset rooms; the own start: off)
+};
+std::optional<EffectSlot> convolverRoom (const Room& room);
+
 // --- LYNX's own Maximus states (round 190sn), written from the documented layout: a new Maximus' start and the
 // Maximus presets of LYNX's own (core/EffectBanks190sn.inc)
 struct Law

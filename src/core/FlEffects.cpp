@@ -1705,6 +1705,7 @@ std::vector<std::string> flPluginsForEffect (EffectKind kind)
         case EffectKind::compressor: return { "Fruity Limiter", "Fruity Compressor" };
         case EffectKind::reverb:
         case EffectKind::reeverb2: return { "Fruity Reeverb 2" };
+        case EffectKind::reeverb1: return { "Fruity Reeverb" }; // round 190tn: its FL presets in its preset box (FL's first version)
         case EffectKind::luxeVerb: return { "LuxeVerb" };
         case EffectKind::maximus: return { "Maximus" }; // (a Soundgoodizer slot has its own presets A–D)
         case EffectKind::convolver: return { "Fruity Convolver" };
