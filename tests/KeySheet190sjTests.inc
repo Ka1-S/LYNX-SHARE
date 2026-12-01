@@ -30,7 +30,7 @@ TEST (keysheet190sj_every_sheet_key_is_a_key_map_action)
                 CHECK (map.find (c, a->context == Context::global ? Context::channelRack : a->context, false) == id);
         }
     }
-    CHECK (keyRows == 23);
+    CHECK (keyRows == 24); // (round 190tp: "Drag a track header" with Alt+Up / Alt+Down)
 }
 
 TEST (keysheet190sj_fl_keys_and_the_sheet_text)
