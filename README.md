@@ -345,6 +345,8 @@ compensation.
 - **Open:** `.lynx`, `.flp` (also FL's zipped loop packages), `.als`, `.flm`, `.dawproject`, GarageBand `.band`,
   BandLab `.blx`, tracker modules and MIDI files, plus DirectWave (`.dwp`, `.dwb`), GigaStudio (`.gig`) and Kontakt
   (`.nki`, `.ncw`) instruments and samples, and SoundFont (`.sf2`, `.sf3`) presets as DirectWave programs; video files on the Playlist. Details in [Opens your projects](#opens-your-projects).
+- **Samples and audio clips:** WAV, AIFF, FLAC, OGG, MP3, WavPack (`.wv`), Kontakt `.ncw` and M4A / AAC (`.m4a`, `.aac`:
+  the system's decoder on Windows and macOS, ffmpeg on Linux when it is installed).
 - **Export audio:** WAV (16/24/32-bit float), MP3, FLAC, OGG, AIFF (16/24-bit) and M4A (AAC, with the system's encoder
   on Windows and macOS): the song, one pattern, one file per marker or section, or stems (all mixer stems from one
   render), or one multichannel file with a channel per audio device output (the export window's *Channels* box:
