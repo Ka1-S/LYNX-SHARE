@@ -13648,7 +13648,6 @@ countries: tw hk mo
 
 # --- round 190ua (issue #370): an effect dragged from a mixer slot onto another insert is copied
 "Dragging {0}" = "正在拖曳 {0}"
-"There are no available effect slots on the mixer track." = "該混音器軌道沒有空閒的效果槽。"
 "Drag an effect slot onto another insert to copy it (LYNX)" = "將效果槽拖到另一個插入軌以複製 (LYNX)"
 "Drag a slot's name from the Mixer's effect slots onto another mixer track: a copy of the effect with its exact settings (its mix and on / off too) goes into that track's first free slot, or into the slot you drop it on. FL Studio copies an effect by dragging \"Save preset as...\" from the slot's menu, which works here as well. Its only switch is here." = "把混音器效果槽中某個槽的名稱拖到另一條混音器軌道上：效果的副本連同其全部設定（包括混合量和開 / 關）會放入該軌道的第一個空槽，或放入你放開的那個槽。FL Studio 透過從槽選單拖曳 \"Save preset as...\" 來複製效果，這裡同樣可用。唯一的開關在這裡。"
 "Tree display" = "樹狀顯示"
