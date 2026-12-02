@@ -13351,3 +13351,8 @@ countries: br
 "Transpose an octave" = "Transpor uma oitava"
 "Typing keyboard to piano on/off (with the Playlist or Piano roll focused: a time marker, as in FL)" = "Teclado de digitação como piano ligado/desligado (com a Playlist ou o Piano roll em foco: um marcador de tempo, como no FL)"
 "Selector" = "Seletor"
+
+# round 190sq (the Save project window): the used samples copied with the project
+"Copy used samples to the project folder" = "Copiar os samples usados para a pasta do projeto"
+"Samples from outside the project's folder are copied into Samples/Imported and the project uses the copies" = "Samples de fora da pasta do projeto são copiados para Samples/Imported e o projeto usa as cópias"
+"This folder keeps LYNX SHARE's automatic backups and old ones are deleted as new ones arrive, so a project saved here can be lost. Choose another folder." = "Esta pasta guarda os backups automáticos do LYNX SHARE e os antigos são apagados conforme chegam novos, então um projeto salvo aqui pode se perder. Escolha outra pasta."

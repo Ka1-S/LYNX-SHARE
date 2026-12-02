@@ -118,6 +118,7 @@
 #include "core/RackOps.h"
 #include "core/Templates.h"
 #include "ui/NewProjectDialog.h"
+#include "ui/SaveProjectDialog.h"
 #include "ui/PluginMonitorWindow.h"
 #include "ui/SimpleLook.h"
 #include "ui/TouchInput.h" // round 190pm (P23): Touch mode
@@ -9942,62 +9943,7 @@ void MainComponent::collectSamples()
 
 void MainComponent::saveToNewProjectFolder()
 {
-    // FL's "Save to new project folder...": <chosen name>/<name>.lynx, so the project gets its own data folder (its
-    // recordings go to <name>/Audio/Recorded). This session's takes still in the global recordings folder move along
-    // (copied there, the project uses the copies; the originals are then offered for deletion as unused).
-    const auto start = currentFile != juce::File() ? currentFile.getParentDirectory()
-                                                   : lynx::platform::documentsFolder().getChildFile ("LYNX/Projects");
-    start.createDirectory();
-    fileChooser = lynx::ui::makeFileChooser (tr ("Save to new project folder"),
-                                                       start.getChildFile (projectName.isNotEmpty() ? juce::File::createLegalFileName (projectName) : juce::String ("untitled")),
-                                                       juce::String ("*") + ProjectFile::extension);
-    lynx::ui::launchChooser (fileChooser, juce::FileBrowserComponent::saveMode, [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::FileChooser& chooser) {
-        const auto chosen = chooser.getResult();
-        if (safe == nullptr || chosen == juce::File())
-            return;
-        const auto name = chosen.getFileNameWithoutExtension();
-        auto folder = chosen.getParentDirectory().getChildFile (name);
-        if (folder.exists() && ! folder.findChildFiles (juce::File::findFilesAndDirectories, false).isEmpty())
-            folder = folder.getNonexistentSibling (false);
-        if (! folder.createDirectory())
-        {
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"),
-                                                    tr ("Could not create the folder {0}", { folder.getFullPathName() }));
-            return;
-        }
-        auto& self = *safe;
-        const auto recorded = folder.getChildFile (safety::recordedSubfolder);
-        std::map<std::string, std::string> relink;
-        const auto used = safety::referencedSamples (self.engine.getSong());
-        for (const auto& take : self.engine.getSessionRecordings())
-            if (take.existsAsFile() && take.isAChildOf (AudioEngine::defaultRecordingFolder())
-                && std::any_of (used.begin(), used.end(), [&take] (const std::string& p) { return safety::samePath (p, take.getFullPathName().toStdString()); }))
-            {
-                recorded.createDirectory();
-                const auto copy = recorded.getNonexistentChildFile (take.getFileNameWithoutExtension(), take.getFileExtension(), false);
-                if (take.copyFileTo (copy))
-                    relink[take.getFullPathName().toStdString()] = copy.getFullPathName().toStdString();
-            }
-        if (! relink.empty())
-            self.engine.editSong ([&relink] (Song& song) { applyRelocations (song, relink); });
-
-        const auto file = folder.getChildFile (name + ProjectFile::extension);
-        juce::String error;
-        self.engine.capturePluginStates();
-        self.engine.markCreatedNow(); // (issue #231)
-        if (! ProjectFile::save (self.engine.getSong(), file, error, self.currentWindowLayout()))
-        {
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"), error);
-            return;
-        }
-        self.engine.markSaved();
-        self.rememberRecent (file);
-        self.currentFile = file;
-        self.projectName = name;
-        self.importedSuffix = {};
-        self.updateTitle();
-        ui::savedFile (tr ("Saved in its own folder"), folder); // (round 190qx)
-    });
+    openSaveProjectDialog ({}, true); // FL's Save as window: the project gets a folder of its own
 }
 
 void MainComponent::startSession()
@@ -11524,51 +11470,11 @@ void MainComponent::exportMidiFile()
 void MainComponent::save (bool askForFile, std::function<void()> afterSaved)
 {
     commitSongNotes(); // (round 190ch: notes still being typed are part of what is saved)
-    auto write = [this, afterSaved] (const juce::File& file) {
-        juce::String error;
-        engine.capturePluginStates(); // plugin state lives in the plugins; copy it before saving
-        keepOverwrittenCopy (file);   // the version this save replaces goes to the backup folder (like FL)
-        engine.markCreatedNow();      // issue #231: every saved project carries Project info › Created (FL's "started on")
-        // issue #251 (round 190qo, LYNX extra "Always collect and save"): the files from outside the project's folder are
-        // copied into <folder>/Samples/Imported and the project uses them, before it is written
-        if (saveextras::alwaysCollect() && ! file.isAChildOf (autosaveFolder()))
-        {
-            std::map<std::string, std::string> relink;
-            ProjectPackage::Result collected;
-            juce::String collectError;
-            if (! ProjectPackage::collectIntoProject (engine.getSong(), file.getParentDirectory(), relink, collected, collectError))
-                ui::postHint ({ tr ("Could not copy"), collectError, false, false }, 5000);
-            else
-            {
-                if (! relink.empty())
-                    engine.editSong ([&relink] (Song& song) { applyRelocations (song, relink); });
-                if (collected.files > 0)
-                    ui::postHint ({ tr ("{0} files copied into {1}. The project now uses the copies and is saved.",
-                                        { juce::String (collected.files), file.getParentDirectory().getChildFile ("Samples").getChildFile ("Imported").getFullPathName() }),
-                                    {}, false, false }, 5000);
-            }
-        }
-
-        if (ProjectFile::save (engine.getSong(), file, error, currentWindowLayout()))
-        {
-            engine.markSaved();
-            warnIfProjectTooBig (file); // round 190mr (DF-147)
-            rememberRecent (file);
-            currentFile = file;
-            projectName = file.getFileNameWithoutExtension();
-            importedSuffix = {};
-            updateTitle();
-            if (afterSaved)
-                afterSaved();
-        }
-        else
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"), error);
-    };
 
     // a project opened from the backup folder is saved somewhere else (old backups there are deleted)
     if (! askForFile && currentFile != juce::File() && ! currentFile.isAChildOf (autosaveFolder()))
     {
-        write (ProjectFile::withProjectExtension (currentFile));
+        writeProjectFile (ProjectFile::withProjectExtension (currentFile), afterSaved, true);
         return;
     }
 
@@ -11578,52 +11484,100 @@ void MainComponent::save (bool askForFile, std::function<void()> afterSaved)
     {
         const auto file = ProjectFile::withProjectExtension (std::exchange (demoSaveTarget, juce::File()));
         file.getParentDirectory().createDirectory();
-        write (file);
+        writeProjectFile (file, afterSaved, true);
         return;
     }
 
-    const auto startFolder = currentFile.isAChildOf (autosaveFolder()) ? juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                                                                       : currentFile.getParentDirectory();
-    // (issue #251: FL's Save as also offers its zipped loop package, "Zipped song file (*.zip)")
-    fileChooser = lynx::ui::makeFileChooser (tr ("Save project"), startFolder, juce::String ("*") + ProjectFile::extension + ";*.zip");
+    // FL's Save as window (the native file panel before): the name is filled in, the project gets a folder of its own and
+    // the samples it uses can go with it
+    openSaveProjectDialog (afterSaved, true);
+}
 
-    lynx::ui::launchChooser (fileChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                              [this, write] (const juce::FileChooser& chooser) {
-                                  const auto chosen = chooser.getResult();
-                                  if (chosen == juce::File())
-                                      return;
-                                  if (chosen.hasFileExtension ("zip")) // FL: a .zip name saves the zipped loop package
-                                  {
-                                      writePackage (chosen);
-                                      return;
-                                  }
-                                  const auto file = ProjectFile::withProjectExtension (chosen);
-                                  // the dialog's overwrite warning was about the name typed, without the extension
-                                  if (file != chosen && file != currentFile && file.existsAsFile())
-                                  {
-                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"),
-                                                                              tr ("{0} already exists. Choose another name or folder.", { file.getFullPathName() }));
-                                      return;
-                                  }
-                                  if (! file.isAChildOf (autosaveFolder()))
-                                  {
-                                      write (file);
-                                      return;
-                                  }
-                                  // FL warns the same way: the backup folder is cleaned up as new backups arrive
-                                  auto* w = new juce::AlertWindow (tr ("Save in the backup folder?"),
-                                                                   tr ("This folder keeps LYNX SHARE's automatic backups and old ones are deleted as new "
-                                                                       "ones arrive, so a project saved here can be lost. If you opened a backup, save it "
-                                                                       "somewhere else."),
-                                                                   juce::MessageBoxIconType::WarningIcon);
-                                  w->addButton (tr ("Save anyway"), 1);
-                                  w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
-                                  w->enterModalState (true, juce::ModalCallbackFunction::create ([write, file] (int r) {
-                                                          if (r == 1)
-                                                              write (file);
-                                                      }),
-                                                      true);
-                              });
+void MainComponent::writeProjectFile (const juce::File& file, std::function<void()> afterSaved, bool collectSamples)
+{
+    juce::String error;
+    engine.capturePluginStates(); // plugin state lives in the plugins; copy it before saving
+    keepOverwrittenCopy (file);   // the version this save replaces goes to the backup folder (like FL)
+    engine.markCreatedNow();      // issue #231: every saved project carries Project info › Created (FL's "started on")
+    // issue #251 (round 190qo, LYNX extra "Always collect and save"): the files from outside the project's folder are
+    // copied into <folder>/Samples/Imported and the project uses them, before it is written
+    if (collectSamples && saveextras::alwaysCollect() && ! file.isAChildOf (autosaveFolder()))
+    {
+        std::map<std::string, std::string> relink;
+        ProjectPackage::Result collected;
+        juce::String collectError;
+        if (! ProjectPackage::collectIntoProject (engine.getSong(), file.getParentDirectory(), relink, collected, collectError))
+            ui::postHint ({ tr ("Could not copy"), collectError, false, false }, 5000);
+        else
+        {
+            if (! relink.empty())
+                engine.editSong ([&relink] (Song& song) { applyRelocations (song, relink); });
+            if (collected.files > 0)
+                ui::postHint ({ tr ("{0} files copied into {1}. The project now uses the copies and is saved.",
+                                    { juce::String (collected.files), file.getParentDirectory().getChildFile ("Samples").getChildFile ("Imported").getFullPathName() }),
+                                {}, false, false }, 5000);
+        }
+    }
+
+    if (ProjectFile::save (engine.getSong(), file, error, currentWindowLayout()))
+    {
+        engine.markSaved();
+        warnIfProjectTooBig (file); // round 190mr (DF-147)
+        rememberRecent (file);
+        currentFile = file;
+        projectName = file.getFileNameWithoutExtension();
+        importedSuffix = {};
+        updateTitle();
+        if (afterSaved)
+            afterSaved();
+    }
+    else
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"), error);
+}
+
+void MainComponent::openSaveProjectDialog (std::function<void()> afterSaved, bool ownFolder)
+{
+    auto start = currentFile != juce::File() ? currentFile.getParentDirectory()
+                                             : lynx::platform::documentsFolder().getChildFile ("LYNX/Projects");
+    // a project in a folder of its own: offer the folder it sits in, so Save as does not make a folder inside it
+    if (currentFile != juce::File() && start.getFileName() == currentFile.getFileNameWithoutExtension())
+        start = start.getParentDirectory();
+    start.createDirectory();
+    const auto base = currentFile != juce::File() ? currentFile.getFileNameWithoutExtension() : juce::String();
+    showSaveProjectDialog (start, base, ownFolder, true,
+                           [safe = juce::Component::SafePointer<MainComponent> (this), afterSaved] (SaveProjectRequest request) {
+                               if (safe == nullptr)
+                                   return;
+                               auto& self = *safe;
+                               if (request.file.isAChildOf (autosaveFolder()))
+                               {
+                                   juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
+                                                                           tr ("Save in the backup folder?"),
+                                                                           tr ("This folder keeps LYNX SHARE's automatic backups and old ones are deleted as new "
+                                                                               "ones arrive, so a project saved here can be lost. Choose another folder."));
+                                   return;
+                               }
+                               // the window's "Copy used samples to the project folder" (FL's Save as default), also when
+                               // the "Always collect and save" setting is off: the choice was made for this save
+                               if (request.copySamples && ! request.file.isAChildOf (autosaveFolder()))
+                               {
+                                   std::map<std::string, std::string> relink;
+                                   ProjectPackage::Result collected;
+                                   juce::String collectError;
+                                   if (! ProjectPackage::collectIntoProject (self.engine.getSong(), request.file.getParentDirectory(), relink, collected, collectError))
+                                       ui::postHint ({ tr ("Could not copy"), collectError, false, false }, 5000);
+                                   else
+                                   {
+                                       if (! relink.empty())
+                                           self.engine.editSong ([&relink] (Song& song) { applyRelocations (song, relink); });
+                                       if (collected.files > 0)
+                                           ui::postHint ({ tr ("{0} files copied into {1}. The project now uses the copies and is saved.",
+                                                               { juce::String (collected.files), request.file.getParentDirectory().getChildFile ("Samples").getChildFile ("Imported").getFullPathName() }),
+                                                           {}, false, false }, 5000);
+                                   }
+                               }
+                               self.writeProjectFile (request.file, afterSaved, false); // (the samples were copied above)
+                           });
 }
 
 // round 190on (P2): the command palette's magnifier, a square as tall as the row: at the row's left (Clip-launch: right of
