@@ -13,6 +13,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -40,6 +41,9 @@ public:
         int pattern = -1;
         int channel = -1;
         std::vector<int> selected;
+        // round 190ty (issue #369): the Piano roll's own scale (its toolbar's), when one is chosen (not Automatic): a key
+        // hint after the pattern's key markers, before a Playlist key marker and the project key (see compute())
+        std::optional<modalhelp::KeyHint> editorScale;
     };
 
     ChordHelperPanel (AudioEngine& engine, std::function<Target()> target, std::function<void (const std::vector<int>&)> select, Look look);
@@ -71,6 +75,12 @@ public:
     void setInversion (modalhelp::Inversion i);
     void setAudition (bool on) { audition = on; repaint(); }
     void overrideKey (std::optional<int> tonic, std::optional<modalhelp::Mode> mode);
+    void setTonicFromChord (bool on); // round 190ty: the tonic follows the selected chord's root (the helper's first rule)
+    // where the key hint came from (round 190ty): none, a key marker of the pattern, the Piano roll's scale, a Playlist key
+    // marker over the clip, the project key
+    enum class HintSource { none, patternMarker, pianoRollScale, playlistMarker, projectKey };
+    HintSource hintSource() const noexcept { return hintFrom; }
+    const std::optional<modalhelp::KeyHint>& keyHint() const noexcept { return hint; }
     int computations() const noexcept { return computeCount; } // how often the analysis ran
 
     // --- favourites (round 190nu, discussion #105): pinned relationships (modalhelp::favouriteId: no fixed key, so they
@@ -111,6 +121,7 @@ private:
     static void favouritesChanged();
     juce::Rectangle<int> sideItem (int id) const;
 
+    juce::String hintText() const;
     juce::String signatureText (const modalhelp::Scale& s) const;
     juce::String keyText (const modalhelp::Scale& s) const;
     juce::String chordText (const modalhelp::Borrowed& b) const;
@@ -131,6 +142,9 @@ private:
     int keyRow = 0, hoveredKey = -1, hoveredChord = -1, hoveredSide = -1, keyScroll = 0, chordScroll = 0;
     std::optional<int> forcedTonic;
     std::optional<modalhelp::Mode> forcedMode;
+    bool tonicFromChord = false;
+    std::optional<modalhelp::KeyHint> hint;
+    HintSource hintFrom = HintSource::none;
     modalhelp::Extension extension = modalhelp::Extension::triad;
     modalhelp::Inversion inversion = modalhelp::Inversion::voiceLed;
     bool audition = true;

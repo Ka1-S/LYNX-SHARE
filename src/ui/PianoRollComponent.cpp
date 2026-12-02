@@ -531,6 +531,8 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
         box->onChange = [this] {
             publishScale();
             refreshScaleBoxes(); // (issue #203: the docked root / scale boxes show the choice)
+            if (auto* helper = dynamic_cast<ChordHelperPanel*> (chordHelper.getComponent())) // (round 190ty: its key hint)
+                helper->refresh();
             scaleSnapButton.setEnabled (scaleIndex() > 0);
             if (rows.count < 128 || foldToScale)
                 updateKeyRows(); // the folded rows follow the scale
@@ -5351,6 +5353,15 @@ void PianoRollComponent::openMidiTools()
     openToolWindow (std::make_unique<Padded> (std::move (panel)), tr ("MIDI Tools"), "midiTools");
 }
 
+// round 190ty (issue #369): the toolbar's scale as the Chord helper's key hint (its root and degrees; no degrees without
+// a scale, or with Automatic: a guess from the notes, not the user's choice)
+std::pair<int, std::vector<int>> PianoRollComponent::chordHelperScale() const
+{
+    if (isAutoScale() || scaleIndex() <= 0 || scaleIndex() >= (int) notetools::scales().size())
+        return {};
+    return { scaleRoot(), notetools::scales()[(std::size_t) scaleIndex()].intervals };
+}
+
 void PianoRollComponent::openChordHelper()
 {
     const juce::Component::SafePointer<PianoRollComponent> safe (this);
@@ -5364,6 +5375,8 @@ void PianoRollComponent::openChordHelper()
                 t.pattern = safe->engine.getSong().currentPattern;
                 t.channel = safe->engine.getSelectedChannel();
                 t.selected = safe->selection;
+                if (const auto [root, steps] = safe->chordHelperScale(); ! steps.empty())
+                    t.editorScale = modalhelp::KeyHint (root, steps);
             }
             return t;
         },

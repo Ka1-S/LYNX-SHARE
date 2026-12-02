@@ -3,8 +3,8 @@
 // The Piano roll's Chord helper (round 190mc, GitHub discussion #105): modal interchange from the selected chord.
 //
 // Select a chord in the Piano roll; the helper reads the key the chord implies from the chord itself PLUS the chords
-// before it (the context), with the selected chord's root as the tonic ("the current chord is treated as the new key
-// signature", the discussion's own words), and lists
+// before it (the context) and the scale the user set there (round 190ty, issue #369: until then the selected chord's root
+// was always the tonic, so C F Dm7 read as D Dorian; see "the key the chords imply" below), and lists
 //  1. the related keys for modal interchange: the parallel modes of that tonic (the parallel minor or major first) and
 //     the closely related keys, ranked from common to uncommon use, each with its key signature;
 //  2. the borrowed chords of the chosen related key, ranked from common to uncommon use, each with its movement from
@@ -428,6 +428,45 @@ inline Movement movement (int fromRoot, int toRoot) noexcept
 }
 
 // --- the key the chords imply ---------------------------------------------------------------------------------------
+//
+// Round 190ty (issue #369, esiowry: C, F, then Dm7 selected read as "D Dorian, Dm7 = i" although the two chords before it
+// say C major). Until then the tonic was always the selected chord's root and the context only chose the mode. Now every
+// tonic and church mode is a candidate key, scored over the selected chord AND the chords before it (LYNX's rule, written
+// for this round from standard harmony teaching; no product's data):
+//  1. fit (×6): how many of each chord's notes the key holds (the selected chord weighs 1.5, the chords before it 1, ×0.85
+//     per chord further back). A minor key also holds its raised 7th (the harmonic minor's V and vii°: Am Dm E7 is A minor).
+//  2. roles (×2): how typical each chord's place in the key is, when its triad is the key's own chord on that degree:
+//     I 1, IV and V 0.7, ii and vi 0.45, iii and vii° 0.3; a mode's characteristic chord counts more (Mixolydian's ♭VII,
+//     Dorian's IV, Lydian's II, Phrygian's ♭II: 0.5), a minor key's ♭VI and ♭VII 0.5 and its V 0.7.
+//  3. tonic cues: the oldest chord read is the key's tonic chord (with two or more chords before the selection; ×1.2 ×
+//     the mode's prior), a V → I cadence into the tonic chord (+0.8), the selected chord a dominant 7th of the key (+0.5),
+//     the selected chord the tonic chord itself (+0.1 only: the selection never forces the tonic).
+//  4. the mode's prior (×2: Ionian 1, Aeolian 0.95, Mixolydian 0.8, Dorian 0.78, Lydian 0.6, Phrygian 0.58, Locrian 0.3):
+//     with equal evidence major and natural minor win over the modal readings.
+//  5. the key hint (a strong prior when set): the scale the user chose where the selection is (a key marker of the
+//     pattern, else the Piano roll's own scale, else a Playlist key marker over the clip, else the project key): +1.2
+//     for the same tonic, +1.6 × the share of notes both scales hold. Clear evidence still wins (D G A Bm stays D major
+//     with a C major scale set); between equally good readings the hint decides (F G: C Ionian with C major set, A
+//     Aeolian with A minor set).
+// C–F–Dm7 is C Ionian (Dm7 = ii7); Am–Dm–E7 is A Aeolian (E7 = V7); C–B♭–F is C Mixolydian (I ♭VII IV: the numerals of
+// C major with a borrowed ♭VII; with a C major scale set it reads as C Ionian, the same numerals), B♭–F–C as F major
+// (IV I V). The user can still fix the tonic (a note, or "the selected chord's root": the helper's first behaviour) and
+// the mode in the header.
+
+// A scale the user chose (its tonic and its degrees above it; any size: a pentatonic or a blues scale is a hint too)
+struct KeyHint
+{
+    int tonic = 0;
+    std::vector<int> steps;
+    KeyHint() = default;
+    KeyHint (int t, std::vector<int> s) : tonic (pc (t)), steps (std::move (s)) {}
+    KeyHint (const Scale& s) : tonic (s.tonic), steps (modalhelp::steps (s.mode).begin(), modalhelp::steps (s.mode).end()) {}
+    bool valid() const noexcept { return ! steps.empty(); }
+    bool contains (int key) const noexcept
+    {
+        return std::find_if (steps.begin(), steps.end(), [key, this] (int v) { return pc (v) == pc (key - tonic); }) != steps.end();
+    }
+};
 
 struct Analysis
 {
@@ -435,14 +474,18 @@ struct Analysis
     prtools::Chord chord;          // the selected chord (root, intervals above it, slash bass)
     std::vector<int> keys;         // its keys, low to high
     Quality quality = Quality::other;
-    Scale key;                     // the implied key: the chord's root as the tonic, the mode the context implies
+    Scale key;                     // the implied key (round 190ty: read from all the chords, not the selected chord's root)
     std::array<double, churchModes> modeScore {}; // how well each church mode on that tonic fits (higher = better)
     int contextChords = 0;         // how many chords before the selection were read
     bool forcedTonic = false, forcedMode = false;
+    bool hinted = false;           // a key hint was given (the user's scale where the selection is)
+    double score = 0.0;            // the chosen key's score, and the best other key's (tests: how clear the reading is)
+    std::optional<Scale> runnerUp;
+    double runnerUpScore = 0.0;
 };
 
-// How common each church mode is as the home of a progression (a small prior that only breaks ties): major and natural
-// minor first, then Mixolydian and Dorian, then Lydian and Phrygian, Locrian last.
+// How common each church mode is as the home of a progression (a prior that decides between equally good readings):
+// major and natural minor first, then Mixolydian and Dorian, then Lydian and Phrygian, Locrian last.
 inline double modePrior (Mode m) noexcept
 {
     switch (m)
@@ -459,11 +502,138 @@ inline double modePrior (Mode m) noexcept
     return 0.0;
 }
 
-// The selected chord (its keys) read with the chords before it (oldest first, each a set of keys). The tonic is the
-// chord's root unless `tonic` says otherwise; the mode is the church mode that holds the chord and the most of the
-// context (recent chords weigh more: ×0.8 per chord back), the project's key breaking near-ties, else the prior.
+namespace detail
+{
+// a chord as the key reading sees it
+struct ReadChord
+{
+    int root = 0;
+    Quality quality = Quality::other;
+    std::vector<int> pcs;
+    bool dominantSeventh = false; // a major triad with a minor 7th (it leans to the chord a fifth below)
+};
+
+inline ReadChord readChord (const std::vector<int>& keys)
+{
+    ReadChord r;
+    const auto c = chordOfKeys (keys);
+    r.root = c.root;
+    r.quality = qualityOf (c.intervals);
+    r.pcs = pitchClasses (c);
+    r.dominantSeventh = r.quality == Quality::major && hasInterval (c.intervals, 10) && ! hasInterval (c.intervals, 11);
+    return r;
+}
+
+// the triad a scale builds on its degree (0…6)
+inline Quality diatonicTriad (Mode m, int degree) noexcept
+{
+    const auto& st = steps (m);
+    const auto at = [&st, degree] (int k) { return st[(std::size_t) ((degree + k) % 7)] + ((degree + k) >= 7 ? 12 : 0); };
+    const auto third = at (2) - at (0), fifth = at (4) - at (0);
+    if (third == 4 && fifth == 7)
+        return Quality::major;
+    if (third == 3 && fifth == 7)
+        return Quality::minor;
+    if (third == 3 && fifth == 6)
+        return Quality::diminished;
+    return Quality::augmented;
+}
+
+// how typical a degree's own chord is in a church mode (see the rule above)
+inline double roleWeight (Mode m, int degree) noexcept
+{
+    static constexpr double table[churchModes][7] {
+        { 1.0, 0.45, 0.3, 0.7, 0.7, 0.45, 0.3 }, // Ionian: I ii iii IV V vi vii°
+        { 1.0, 0.45, 0.3, 0.5, 0.7, 0.3, 0.5 },  // Dorian: i ii ♭III IV v vi° ♭VII
+        { 1.0, 0.5, 0.45, 0.7, 0.3, 0.45, 0.5 }, // Phrygian: i ♭II ♭III iv v° ♭VI ♭vii
+        { 1.0, 0.5, 0.3, 0.3, 0.7, 0.45, 0.3 },  // Lydian: I II iii ♯iv° V vi vii
+        { 1.0, 0.3, 0.3, 0.7, 0.45, 0.3, 0.5 },  // Mixolydian: I ii iii° IV v vi ♭VII
+        { 1.0, 0.3, 0.45, 0.7, 0.7, 0.5, 0.5 },  // Aeolian: i ii° ♭III iv v ♭VI ♭VII (and V, vii° below)
+        { 1.0, 0.45, 0.3, 0.45, 0.45, 0.3, 0.3 } // Locrian
+    };
+    return table[std::clamp ((int) m, 0, churchModes - 1)][((degree % 7) + 7) % 7];
+}
+
+// the quality of a mode's tonic chord
+inline Quality tonicQuality (Mode m) noexcept
+{
+    return majorType (m) ? Quality::major : m == Mode::locrian ? Quality::diminished : Quality::minor;
+}
+
+// The score of the key `s` (a church mode) for `chords` (oldest first, the selected chord last) — the rule above.
+inline double keyScore (const Scale& s, const std::vector<ReadChord>& chords, const std::optional<KeyHint>& hint)
+{
+    const auto n = (int) chords.size();
+    if (n == 0)
+        return 0.0;
+    const auto minorKey = s.mode == Mode::aeolian;
+    const auto holds = [&s, minorKey] (int p) { return s.contains (p) || (minorKey && pc (p - s.tonic) == 11); };
+    const auto isTonic = [&s] (const ReadChord& c) { return c.root == s.tonic && c.quality == tonicQuality (s.mode); };
+    double fit = 0.0, fitTotal = 0.0, role = 0.0, roleTotal = 0.0;
+    for (int i = 0; i < n; ++i)
+    {
+        const auto& c = chords[(std::size_t) i];
+        const auto back = n - 1 - i; // 0 = the selected chord
+        const auto w = back == 0 ? 1.0 : std::pow (0.85, back - 1);
+        const auto wFit = back == 0 ? 1.5 : w;
+        const auto wRole = back == 0 ? 1.5 : w;
+        double in = 0.0;
+        for (const auto p : c.pcs)
+            in += holds (p) ? 1.0 : 0.0;
+        fit += wFit * in / (double) std::max<std::size_t> (1, c.pcs.size());
+        fitTotal += wFit;
+        double r = 0.0;
+        const auto interval = pc (c.root - s.tonic);
+        if (const auto d = s.degreeOf (c.root); d >= 0)
+        {
+            const auto own = diatonicTriad (s.mode, d);
+            if (c.quality == own)
+                r = roleWeight (s.mode, d);
+            else if (c.quality == Quality::sus2 || c.quality == Quality::sus4 || c.quality == Quality::other)
+                r = 0.5 * roleWeight (s.mode, d);
+        }
+        if (minorKey && interval == 7 && c.quality == Quality::major)
+            r = roleWeight (s.mode, 4); // (V in minor)
+        if (minorKey && interval == 11 && c.quality == Quality::diminished)
+            r = 0.3; // (vii° in minor)
+        role += wRole * r;
+        roleTotal += wRole;
+    }
+    auto score = 6.0 * fit / fitTotal + 2.0 * role / std::max (1.0e-9, roleTotal);
+    if (n >= 3 && isTonic (chords.front()))
+        score += 1.2 * modePrior (s.mode);
+    const auto& selected = chords.back();
+    if (isTonic (selected) && ! selected.dominantSeventh)
+        score += 0.1;
+    for (int i = 1; i < n; ++i)
+        if (isTonic (chords[(std::size_t) i]) && chords[(std::size_t) i - 1].quality == Quality::major
+            && pc (chords[(std::size_t) i - 1].root - s.tonic) == 7)
+            score += 0.8;
+    if (selected.dominantSeventh && pc (selected.root - s.tonic) == 7)
+        score += 0.5;
+    score += 2.0 * modePrior (s.mode);
+    if (hint && hint->valid())
+    {
+        if (hint->tonic == s.tonic)
+            score += 1.2;
+        int both = 0, either = 0;
+        for (int p = 0; p < 12; ++p)
+        {
+            const auto a = hint->contains (p), b = s.contains (p);
+            both += a && b ? 1 : 0;
+            either += a || b ? 1 : 0;
+        }
+        score += 1.6 * (double) both / (double) std::max (1, either);
+    }
+    return score;
+}
+} // namespace detail
+
+// The selected chord (its keys) read with the chords before it (oldest first, each a set of keys) and the user's key hint
+// (the scale chosen where the selection is, when one is): the best key by the rule above. `tonic` / `mode` fix the tonic
+// or the mode (the header's choices); a fixed harmonic minor is read as Aeolian, then shown as the harmonic minor.
 inline Analysis analyse (const std::vector<int>& selectedKeys, const std::vector<std::vector<int>>& context = {},
-                         std::optional<Scale> projectKey = std::nullopt, std::optional<int> tonic = std::nullopt,
+                         std::optional<KeyHint> hint = std::nullopt, std::optional<int> tonic = std::nullopt,
                          std::optional<Mode> mode = std::nullopt)
 {
     Analysis a;
@@ -476,55 +646,94 @@ inline Analysis analyse (const std::vector<int>& selectedKeys, const std::vector
         return a;
     a.chord = chordOfKeys (keys);
     a.quality = qualityOf (a.chord.intervals);
-    a.key.tonic = tonic ? pc (*tonic) : a.chord.root;
     a.forcedTonic = tonic.has_value();
-    const auto pcs = pitchClasses (a.chord);
-    std::vector<std::pair<std::vector<int>, double>> weighted;
-    double weight = 1.0;
-    for (auto it = context.rbegin(); it != context.rend() && weighted.size() < 8; ++it)
-    {
-        std::vector<int> set;
-        for (const auto k : *it)
-            if (std::find (set.begin(), set.end(), pc (k)) == set.end())
-                set.push_back (pc (k));
-        if (set.empty())
-            continue;
-        weighted.emplace_back (std::move (set), weight);
-        weight *= 0.8;
-    }
-    a.contextChords = (int) weighted.size();
-    auto best = Mode::ionian;
-    double bestScore = -1.0e9;
-    for (int m = 0; m < churchModes; ++m)
-    {
-        const Scale s { a.key.tonic, (Mode) m };
-        double fit = 0.0;
-        for (const auto p : pcs)
-            fit += s.contains (p) ? 1.0 : 0.0;
-        fit /= (double) std::max<std::size_t> (1, pcs.size());
-        double context = 0.0, total = 0.0;
-        for (const auto& [set, w] : weighted)
-        {
-            double in = 0.0;
-            for (const auto p : set)
-                in += s.contains (p) ? 1.0 : 0.0;
-            context += w * in / (double) set.size();
-            total += w;
-        }
-        const auto contextFit = total > 0.0 ? context / total : 0.0;
-        const auto project = projectKey && s.sameNotes (*projectKey) ? 1.0 : 0.0;
-        const auto score = 4.0 * fit + 2.0 * contextFit + 0.4 * project + 0.3 * modePrior ((Mode) m);
-        a.modeScore[(std::size_t) m] = score;
-        if (score > bestScore + 1.0e-9)
-        {
-            bestScore = score;
-            best = (Mode) m;
-        }
-    }
-    a.key.mode = mode ? *mode : best;
     a.forcedMode = mode.has_value();
+    if (hint && ! hint->valid())
+        hint.reset();
+    a.hinted = hint.has_value();
+    std::vector<detail::ReadChord> chords;
+    for (auto it = context.size() > 8 ? context.end() - 8 : context.begin(); it != context.end(); ++it)
+    {
+        std::vector<int> ks;
+        for (const auto k : *it)
+            if (k >= 0 && k <= 127)
+                ks.push_back (k);
+        if (ks.empty())
+            continue;
+        chords.push_back (detail::readChord (ks));
+    }
+    a.contextChords = (int) chords.size();
+    chords.push_back (detail::readChord (keys));
+    const auto readAs = [] (Mode m) { return m == Mode::harmonicMinor ? Mode::aeolian : m; };
+    double best = -1.0e18, second = -1.0e18;
+    Scale bestKey { a.chord.root, Mode::ionian };
+    std::optional<Scale> other;
+    for (int t = 0; t < 12; ++t)
+    {
+        if (tonic && pc (*tonic) != t)
+            continue;
+        for (int m = 0; m < churchModes; ++m)
+        {
+            if (mode && readAs (*mode) != (Mode) m)
+                continue;
+            const Scale s { t, (Mode) m };
+            const auto score = detail::keyScore (s, chords, hint);
+            if (score > best + 1.0e-9)
+            {
+                if (best > -1.0e17)
+                    second = best, other = bestKey;
+                best = score;
+                bestKey = s;
+            }
+            else if (score > second + 1.0e-9)
+            {
+                second = score;
+                other = s;
+            }
+        }
+    }
+    a.key = { bestKey.tonic, mode ? *mode : bestKey.mode };
+    a.score = best;
+    a.runnerUp = other;
+    a.runnerUpScore = other ? second : 0.0;
+    for (int m = 0; m < churchModes; ++m) // (the header's mode menu: the modes on this tonic, the best first)
+        a.modeScore[(std::size_t) m] = detail::keyScore ({ a.key.tonic, (Mode) m }, chords, hint);
     a.valid = true;
     return a;
+}
+
+// The name of a chord root in a key: its letter from the degree it stands on (as numeral() reads it), so B♭ in C, F♯ in G
+inline Spelled spellIn (const Scale& home, int root, Quality q) noexcept
+{
+    if (const auto d = home.degreeOf (root); d >= 0)
+        return spellDegree (home, d);
+    static constexpr int degreeOf[12] { 0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6 };
+    const auto i = pc (root - home.tonic);
+    auto d = degreeOf[i];
+    if (i == 6 && q == Quality::diminished)
+        d = 3;
+    return spellAs (root, tonicLetter (home) + d);
+}
+
+// The Roman numeral with the chord's seventh: "ii7", "V7", "Imaj7", "viiø7", "vii°7" (the triad's numeral otherwise)
+inline std::string numeralFigure (const Scale& home, const prtools::Chord& c, Quality q)
+{
+    auto out = numeral (home, c.root, q);
+    const auto m7 = hasInterval (c.intervals, 10), M7 = hasInterval (c.intervals, 11);
+    static const std::string degreeSign = "\xc2\xb0";
+    if (q == Quality::diminished)
+    {
+        if (m7 && out.size() >= degreeSign.size() && out.compare (out.size() - degreeSign.size(), degreeSign.size(), degreeSign) == 0)
+            out = out.substr (0, out.size() - degreeSign.size()) + "\xc3\xb8" "7"; // ø7
+        else if (hasInterval (c.intervals, 9))
+            out += "7";
+        return out;
+    }
+    if (M7)
+        out += "maj7";
+    else if (m7)
+        out += "7";
+    return out;
 }
 
 // The chords before `from` among `notes` of `channel` (oldest first): two or more pitch classes starting within a 32nd
