@@ -94,6 +94,25 @@ first start the setup wizard offers to add LYNX SHARE to the applications menu a
 on or off later, and LYNX SHARE updates the entry when the AppImage file moves. From a terminal:
 `./LYNX-*.AppImage --menu-entry on` (or `off`).
 
+## Building from source
+
+The build commands are in the [README](../README.md#building). To shorten a build you only need the app from (a distribution
+package, a quick try-out), configure with:
+
+```
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=OFF -DLYNX_LTO=OFF
+cmake --build build --target LYNX
+```
+
+- `LYNX_BUILD_TESTS=OFF` skips the test executables (`lynx_tests`, `lynx_remote_*_tests`, `lynx_crossclipboard_tests`) and
+  their ctest entries.
+- `LYNX_BUILD_TOOLS=OFF` skips the developer tools (`flpdump`, `renderwav`, `modrender`, `perfbench`, `nativebench`,
+  `recbench`, `physmodrender`).
+- `LYNX_LTO=OFF` links the app without link-time optimisation, the other long link; the program is a little slower.
+
+The first two are ON by default. None of them changes what the app does.
+
 ## Drawing speed
 
 LYNX SHARE draws with JUCE's software renderer on Linux (X11 or XWayland). Since round 161b knobs and rounded panels come from

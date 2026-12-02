@@ -13,6 +13,7 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   opens the Piano roll even when the pattern has no notes. PR #344 by @FKHR26.
 
 **Added**
+- CMake options LYNX_BUILD_TESTS and LYNX_BUILD_TOOLS (both ON) to skip the test and tool executables when building from source (#368).
 - **FL Studio's native plugins without FL Studio installed.** Transistor Bass, MiniSynth, Sawer, BassDrum, GMS, Morphine,
   Kepler / Kepler Exo, Toxic, DrumSynth Live, BooBass and FL Slayer play LYNX SHARE's own data sets (computed from textbook
   formulas and cited literature), and 14 engines get LYNX banks of their own. Hardcore's 20 and Distructor's 55 cabinets are

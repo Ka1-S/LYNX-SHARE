@@ -528,6 +528,12 @@ target_compile_options(vorbis_decoder PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:-ff
     $<IF:$<C_COMPILER_ID:MSVC>,/FI${CMAKE_CURRENT_SOURCE_DIR}/third_party/vorbis/include/lynx_vorbis_prefix.h,-include${CMAKE_CURRENT_SOURCE_DIR}/third_party/vorbis/include/lynx_vorbis_prefix.h>)
 target_link_libraries(lynx_core PUBLIC vorbis_decoder)
 
+# Developer-only executables. Both default ON (CI and the release builds use them); a package build from source can
+# switch them off to skip their links: -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=OFF (issue #368). The app is unaffected.
+option(LYNX_BUILD_TESTS "Build the test executables (lynx_tests, lynx_remote_*_tests, lynx_crossclipboard_tests) and register them with ctest" ON)
+option(LYNX_BUILD_TOOLS "Build the developer tools (flpdump, renderwav, modrender, perfbench, nativebench, recbench, physmodrender)" ON)
+
+if(LYNX_BUILD_TESTS)
 add_executable(lynx_tests tests/tests.cpp)
 target_link_libraries(lynx_tests PRIVATE lynx_core)
 add_executable(lynx_remote_playlist_tests tests/RemotePlaylistEditsTests.cpp)
@@ -536,7 +542,9 @@ add_executable(lynx_remote_instrument_tests tests/RemoteInstrumentEditsTests.cpp
 target_link_libraries(lynx_remote_instrument_tests PRIVATE lynx_core)
 add_executable(lynx_remote_pattern_tests tests/RemotePatternEditsTests.cpp)
 target_link_libraries(lynx_remote_pattern_tests PRIVATE lynx_core)
+endif()
 
+if(LYNX_BUILD_TOOLS)
 add_executable(flpdump tools/flpdump.cpp)
 target_link_libraries(flpdump PRIVATE lynx_core)
 
@@ -563,12 +571,15 @@ target_link_libraries(recbench PRIVATE lynx_core)
 # LYNX Model (round 190ni): renders notes for the timbre score / calibration and measures the cost per voice
 add_executable(physmodrender tools/physmodrender.cpp)
 target_link_libraries(physmodrender PRIVATE lynx_core)
+endif()
 
+if(LYNX_BUILD_TESTS)
 enable_testing()
 add_test(NAME lynx_tests COMMAND lynx_tests)
 add_test(NAME lynx_remote_playlist_tests COMMAND lynx_remote_playlist_tests)
 add_test(NAME lynx_remote_instrument_tests COMMAND lynx_remote_instrument_tests)
 add_test(NAME lynx_remote_pattern_tests COMMAND lynx_remote_pattern_tests)
+endif()
 
 # ---------------------------------------------------------------------------
 # App (JUCE)
@@ -964,33 +975,35 @@ if(LYNX_BUILD_APP)
     if(LYNX_LTO)
         target_link_libraries(LYNX PUBLIC juce::juce_recommended_lto_flags)
     endif()
-    add_executable(lynx_remote_project_tests
-        tests/RemoteProjectControlTests.cpp
-        src/engine/RemoteProjectDocument.cpp
-        src/engine/ProjectFile.cpp
-        tests/TrEnglish.cpp) # (ProjectFile.cpp's tr(), rollup 0.1.32 step 5)
-    target_include_directories(lynx_remote_project_tests PRIVATE src)
-    target_compile_definitions(lynx_remote_project_tests PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0
-        JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
-    target_link_libraries(lynx_remote_project_tests PRIVATE lynx_core juce::juce_core)
-    if(WIN32)
-        target_link_libraries(lynx_remote_project_tests PRIVATE bcrypt advapi32)
+    if(LYNX_BUILD_TESTS)
+        add_executable(lynx_remote_project_tests
+            tests/RemoteProjectControlTests.cpp
+            src/engine/RemoteProjectDocument.cpp
+            src/engine/ProjectFile.cpp
+            tests/TrEnglish.cpp) # (ProjectFile.cpp's tr(), rollup 0.1.32 step 5)
+        target_include_directories(lynx_remote_project_tests PRIVATE src)
+        target_compile_definitions(lynx_remote_project_tests PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0
+            JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
+        target_link_libraries(lynx_remote_project_tests PRIVATE lynx_core juce::juce_core)
+        if(WIN32)
+            target_link_libraries(lynx_remote_project_tests PRIVATE bcrypt advapi32)
+        endif()
+        add_test(NAME lynx_remote_project_tests COMMAND lynx_remote_project_tests)
+        # round 190nz (issue #232 stage 2): the cross-window clipboard's documents and side file
+        add_executable(lynx_crossclipboard_tests
+            tests/CrossClipboardTests.cpp
+            src/engine/CrossClipboard.cpp
+            src/engine/ProjectFile.cpp
+            tests/TrEnglish.cpp) # (ProjectFile.cpp's tr(), rollup 0.1.32 step 5)
+        target_include_directories(lynx_crossclipboard_tests PRIVATE src)
+        target_compile_definitions(lynx_crossclipboard_tests PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0
+            JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
+        target_link_libraries(lynx_crossclipboard_tests PRIVATE lynx_core juce::juce_core)
+        if(WIN32)
+            target_link_libraries(lynx_crossclipboard_tests PRIVATE bcrypt advapi32)
+        endif()
+        add_test(NAME lynx_crossclipboard_tests COMMAND lynx_crossclipboard_tests)
     endif()
-    add_test(NAME lynx_remote_project_tests COMMAND lynx_remote_project_tests)
-    # round 190nz (issue #232 stage 2): the cross-window clipboard's documents and side file
-    add_executable(lynx_crossclipboard_tests
-        tests/CrossClipboardTests.cpp
-        src/engine/CrossClipboard.cpp
-        src/engine/ProjectFile.cpp
-        tests/TrEnglish.cpp) # (ProjectFile.cpp's tr(), rollup 0.1.32 step 5)
-    target_include_directories(lynx_crossclipboard_tests PRIVATE src)
-    target_compile_definitions(lynx_crossclipboard_tests PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0
-        JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
-    target_link_libraries(lynx_crossclipboard_tests PRIVATE lynx_core juce::juce_core)
-    if(WIN32)
-        target_link_libraries(lynx_crossclipboard_tests PRIVATE bcrypt advapi32)
-    endif()
-    add_test(NAME lynx_crossclipboard_tests COMMAND lynx_crossclipboard_tests)
 endif()
 
 # LYNX's own effects and instruments as VST3 / CLAP plugins for other hosts (round 180b, docs/PLUGIN_EXPORT.md). Off by
