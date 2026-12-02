@@ -66,25 +66,32 @@ TEST (modal190mc_key_from_chord_and_context)
     auto a = analyse ({ 60, 64, 67 }, { { 57, 60, 64 }, { 53, 57, 60 }, { 55, 59, 62 } });
     CHECK (a.valid && a.key.tonic == 0 && a.key.mode == Mode::ionian && a.quality == Quality::major && a.contextChords == 3);
     CHECK (numeral (a.key, a.chord.root, a.quality) == "I");
-    // the same C after B♭ and F: the ♭VII says Mixolydian
+    // round 190ty (issue #369): the key is read from all the chords, the selected chord's root no longer forces the tonic.
+    // The same C after B♭ and F: F major's V (B♭ F C = IV I V; C B♭ F, starting on C, is C Mixolydian: ChordKey190tyTests)
     a = analyse ({ 60, 64, 67 }, { { 58, 62, 65 }, { 53, 57, 60 } });
-    CHECK (a.key.mode == Mode::mixolydian);
-    // a minor chord alone is Aeolian; with C, F and G before it D minor is Dorian (B natural), with B♭ before it Aeolian
+    CHECK (a.key.tonic == 5 && a.key.mode == Mode::ionian && numeral (a.key, a.chord.root, a.quality) == "V");
+    // a minor chord alone is Aeolian; D minor after C, F and G is C major's ii, after B♭ and A (its V) D minor
     CHECK (analyse ({ 57, 60, 64 }).key.mode == Mode::aeolian);
-    CHECK (analyse ({ 62, 65, 69 }, { { 60, 64, 67 }, { 53, 57, 60 }, { 55, 59, 62 } }).key.mode == Mode::dorian);
-    CHECK (analyse ({ 62, 65, 69 }, { { 58, 62, 65 }, { 57, 61, 64 } }).key.mode == Mode::aeolian);
-    // E major after A minor and D minor: Phrygian is out (G♯), Ionian / Mixolydian / Lydian decide on the context
+    a = analyse ({ 62, 65, 69 }, { { 60, 64, 67 }, { 53, 57, 60 }, { 55, 59, 62 } });
+    CHECK (a.key.tonic == 0 && a.key.mode == Mode::ionian && numeral (a.key, a.chord.root, a.quality) == "ii");
+    a = analyse ({ 62, 65, 69 }, { { 58, 62, 65 }, { 57, 61, 64 } });
+    CHECK (a.key.tonic == 2 && a.key.mode == Mode::aeolian);
+    // E major after A minor and D minor: A minor's V (the raised 7th G♯ belongs to the minor key)
     a = analyse ({ 64, 68, 71 }, { { 57, 60, 64 }, { 62, 65, 69 } });
-    CHECK (a.key.tonic == 4 && majorType (a.key.mode));
-    // a diminished chord: Locrian; an inversion keeps the chord's root (C/E is still C)
-    CHECK (analyse ({ 59, 62, 65 }).key.mode == Mode::locrian);
+    CHECK (a.key.tonic == 9 && a.key.mode == Mode::aeolian && numeral (a.key, a.chord.root, a.quality) == "V");
+    // a diminished chord alone: its own Locrian or the major key it is vii° of; an inversion keeps the chord's root (C/E is
+    // still C)
+    a = analyse ({ 59, 62, 65 });
+    CHECK ((a.key.tonic == 11 && a.key.mode == Mode::locrian) || (a.key.tonic == 0 && a.key.mode == Mode::ionian));
     a = analyse ({ 52, 55, 60 });
     CHECK (a.chord.root == 0 && a.chord.bass == 4 && a.key.tonic == 0);
     // the user's choice wins (the header's Key and Mode menus)
     a = analyse ({ 60, 64, 67 }, {}, std::nullopt, 7, Mode::mixolydian);
     CHECK (a.key.tonic == 7 && a.key.mode == Mode::mixolydian && a.forcedTonic && a.forcedMode);
-    // the project's key breaks a tie: a lone C major in a project in F major reads as C Mixolydian
-    CHECK (analyse ({ 60, 64, 67 }, {}, Scale { 5, Mode::ionian }).key.mode == Mode::mixolydian);
+    // the project's key is a strong hint: a lone C major in a project in F major is F major's V (round 190ty; it read as C
+    // Mixolydian while the chord's root was always the tonic)
+    a = analyse ({ 60, 64, 67 }, {}, Scale { 5, Mode::ionian });
+    CHECK (a.key.tonic == 5 && a.key.mode == Mode::ionian && a.hinted && numeral (a.key, a.chord.root, a.quality) == "V");
     CHECK (! analyse ({}).valid);
 }
 

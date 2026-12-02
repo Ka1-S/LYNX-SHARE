@@ -3,6 +3,7 @@
 #include <limits>
 
 #include "core/LayoutStyle.h"
+#include "core/KeyRegions.h"
 #include "core/ProjectKey.h"
 #include "ui/I18n.h"
 #include "ui/MixerComponent.h"
@@ -192,9 +193,47 @@ void ChordHelperPanel::compute (bool force)
             mix (k);
         mix (-2);
     }
-    const auto pk = projectkey::get (song);
-    mix (pk ? pk->root * 1000 + pk->flScale : -3);
-    mix (forcedTonic.value_or (-4));
+    // round 190ty (issue #369): the key hint, the scale the user chose where the selection starts: a key marker of the
+    // pattern (a "Black notes" one: none), else the Piano roll's own scale, else a Playlist key marker over the first
+    // clip of this pattern that plays that point, else the project key
+    std::optional<KeyHint> nextHint;
+    auto nextFrom = HintSource::none;
+    if (! now.empty() && t.pattern >= 0 && t.pattern < (int) song.patterns.size())
+    {
+        const auto state = keyregions::stateAt (song.patterns[(std::size_t) t.pattern], from);
+        const auto degrees = [] (const projectkey::Key& k) { return KeyHint (k.root, projectkey::intervals (k)); };
+        if (state.kind == keyregions::State::key)
+            nextHint = degrees (state.value), nextFrom = HintSource::patternMarker;
+        else if (state.kind == keyregions::State::editor)
+        {
+            if (t.editorScale && t.editorScale->valid())
+                nextHint = t.editorScale, nextFrom = HintSource::pianoRollScale;
+            if (! nextHint && ! song.markers().empty())
+            {
+                const Clip* clip = nullptr;
+                for (const auto& c : song.playlist)
+                    if (c.kind == ClipKind::pattern && c.pattern == t.pattern && ! c.muted && from >= c.offset && from < c.offset + c.length
+                        && (clip == nullptr || c.start < clip->start))
+                        clip = &c;
+                if (clip != nullptr)
+                    if (const auto at = keyregions::stateAt (song.markers(), clip->start + (from - clip->offset)); at.kind == keyregions::State::key)
+                        nextHint = degrees (at.value), nextFrom = HintSource::playlistMarker;
+            }
+            if (! nextHint)
+                if (const auto pk = projectkey::get (song))
+                    nextHint = degrees (*pk), nextFrom = HintSource::projectKey;
+        }
+    }
+    if (nextHint && ! nextHint->valid())
+        nextHint.reset(), nextFrom = HintSource::none;
+    mix (nextHint ? nextHint->tonic * 1000 + (std::int64_t) nextFrom : -3);
+    if (nextHint)
+        for (const auto v : nextHint->steps)
+            mix (v);
+    const auto chordRoot = now.empty() ? std::optional<int>() : std::optional<int> (modalhelp::chordOfKeys (now).root);
+    const auto tonic = tonicFromChord ? chordRoot : forcedTonic;
+    mix (tonic.value_or (-4));
+    mix (tonicFromChord ? 1 : 0);
     mix (forcedMode ? (int) *forcedMode : -5);
     mix ((int) extension);
     if (! force && h == seen)
@@ -202,20 +241,10 @@ void ChordHelperPanel::compute (bool force)
     seen = h;
     ++computeCount;
     currentKeys = now;
-    std::optional<Scale> projectScale;
-    if (pk)
-    {
-        // the project key as a church mode, when its notes are one (its tonic and mode from the scale's degrees)
-        const auto& iv = projectkey::intervals (*pk);
-        for (int m = 0; m < churchModes && ! projectScale; ++m)
-        {
-            const auto& st = steps ((Mode) m);
-            if (iv.size() == 7 && std::equal (iv.begin(), iv.end(), st.begin()))
-                projectScale = Scale { pk->root, (Mode) m };
-        }
-    }
+    hint = nextHint;
+    hintFrom = nextFrom;
     const auto previousSource = keyRow >= 0 && keyRow < (int) keys.size() ? std::optional<Scale> (keys[(std::size_t) keyRow].scale) : std::nullopt;
-    result = analyse (now, context, projectScale, forcedTonic, forcedMode);
+    result = analyse (now, context, hint, tonic, forcedMode);
     keys = modalhelp::relatedKeys (result);
     if (pinnedFirst) // (round 190nu: the pinned keys first; the first row is then a pinned one)
         modalhelp::pinnedFirst (keys, [this] (const RelatedKey& k) { return isFavourite (favouriteId (result.key, k)); });
@@ -319,6 +348,16 @@ void ChordHelperPanel::overrideKey (std::optional<int> tonic, std::optional<Mode
 {
     forcedTonic = tonic;
     forcedMode = mode;
+    if (tonic)
+        tonicFromChord = false;
+    compute (true);
+}
+
+void ChordHelperPanel::setTonicFromChord (bool on)
+{
+    tonicFromChord = on;
+    if (on)
+        forcedTonic.reset();
     compute (true);
 }
 
@@ -706,8 +745,9 @@ void ChordHelperPanel::paint (juce::Graphics& g)
             g.setColour (p.dim);
             g.setFont (font (p.small));
             g.drawText (tr ("Chord"), rest.removeFromLeft (44), juce::Justification::centredLeft);
-            const auto name = juce::String::fromUTF8 ((spelledName (spellAs (result.chord.root, tonicLetter (result.key))) + chordSuffix (result.chord.intervals)).c_str());
-            const auto roman = juce::String::fromUTF8 (numeral (result.key, result.chord.root, result.quality).c_str());
+            // (round 190ty: the root spelled in the key, the numeral with its seventh, "Dm7 (ii7)" in C)
+            const auto name = juce::String::fromUTF8 ((spelledName (spellIn (result.key, result.chord.root, result.quality)) + chordSuffix (result.chord.intervals)).c_str());
+            const auto roman = juce::String::fromUTF8 (numeralFigure (result.key, result.chord, result.quality).c_str());
             g.setColour (p.text);
             g.setFont (font (p.body + 1.0f, true));
             const auto nameW = juce::jmin (rest.getWidth(), juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), name + " (" + roman + ")") + 12);
@@ -717,7 +757,7 @@ void ChordHelperPanel::paint (juce::Graphics& g)
             const auto context = result.contextChords == 0 ? tr ("no chords before it")
                                : result.contextChords == 1 ? tr ("read with 1 chord before it")
                                                            : tr ("read with {0} chords before it", { juce::String (result.contextChords) });
-            g.drawFittedText (context, rest, juce::Justification::centredLeft, 1, 0.8f);
+            g.drawFittedText (context + hintText(), rest, juce::Justification::centredLeft, 1, 0.8f);
         }
         else
         {
@@ -813,7 +853,7 @@ void ChordHelperPanel::paint (juce::Graphics& g)
     // panel 2: the borrowed chords
     {
         const auto a = chordsArea();
-        const auto root = result.valid ? juce::String::fromUTF8 (spelledName (spellAs (result.chord.root, tonicLetter (result.key))).c_str()) : juce::String ("-");
+        const auto root = result.valid ? juce::String::fromUTF8 (spelledName (spellIn (result.key, result.chord.root, result.quality)).c_str()) : juce::String ("-");
         const auto chordW = 92, moveW = juce::jmax (200, (a.getWidth() - 24 - chordW) * 60 / 100);
         listFrame (a, tr ("Borrowed chords"), { { "#", 24 }, { tr ("Chord"), chordW }, { tr ("Movement from {0}", { root }), moveW }, { tr ("Mood"), 0 } });
         juce::Graphics::ScopedSaveState clip (g);
@@ -931,11 +971,30 @@ void ChordHelperPanel::paint (juce::Graphics& g)
     }
 }
 
+// " · with the scale C Major (Ionian)": the key hint the reading used (round 190ty), empty without one
+juce::String ChordHelperPanel::hintText() const
+{
+    if (! hint || hintFrom == HintSource::none || ! result.valid)
+        return {};
+    // (the name the Piano roll's scale box shows, "Major"; else FL's reference scale name, "Other Dorian")
+    juce::String scaleName;
+    for (std::size_t i = 1; i < notetools::scales().size() && scaleName.isEmpty(); ++i)
+        if (notetools::scales()[i].intervals == hint->steps)
+            scaleName = tr (notetools::scales()[i].name);
+    for (std::size_t i = 0; i < notetools::flReferenceScales().size() && scaleName.isEmpty(); ++i)
+        if (notetools::flReferenceScales()[i].intervals == hint->steps)
+            scaleName = tr (notetools::flReferenceScales()[i].name);
+    if (scaleName.isEmpty())
+        return {};
+    const auto rootName = juce::String (notenames::pitchName (hint->tonic));
+    return juce::String::fromUTF8 (" \xc2\xb7 ") + tr ("with the scale {0}", { rootName + " " + scaleName });
+}
+
 juce::String ChordHelperPanel::getTooltip()
 {
     const auto m = getMouseXYRelative();
     if (keyChip().contains (m))
-        return tr ("The tonic: the selected chord's root (click to choose another)");
+        return tr ("The tonic the chords imply, with the scale set in the Piano roll, a key marker or the project's key as a strong hint (click to choose another)");
     if (modeChip().contains (m))
         return tr ("The mode the chord and the chords before it imply (click to choose another)");
     if (const auto row = chordRowAt (m); row >= 0 && starOf (chordsArea(), row, chordScroll).contains (m))
@@ -1032,9 +1091,18 @@ void ChordHelperPanel::showKeyMenu()
 {
     juce::PopupMenu menu;
     const juce::Component::SafePointer<ChordHelperPanel> safe (this);
-    menu.addItem (tr ("Auto: the chord's root"), true, ! forcedTonic, [safe] {
+    // round 190ty (issue #369): Auto reads the key from all the chords and the scale; the selected chord's root as the
+    // tonic (the helper's first rule, discussion #105: modal interchange from the chord itself) stays one click away
+    menu.addItem (tr ("Auto: from the chords and the scale"), true, ! forcedTonic && ! tonicFromChord, [safe] {
         if (safe != nullptr)
-            safe->overrideKey (std::nullopt, safe->forcedMode);
+        {
+            safe->forcedTonic.reset();
+            safe->setTonicFromChord (false);
+        }
+    });
+    menu.addItem (tr ("The selected chord's root"), true, tonicFromChord, [safe] {
+        if (safe != nullptr)
+            safe->setTonicFromChord (true);
     });
     menu.addSeparator();
     for (int t = 0; t < 12; ++t)

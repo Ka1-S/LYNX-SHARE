@@ -250,6 +250,7 @@ public:
     // window in the shown layout's look; it follows this editor's selection while it is open
     void openChordHelper();
     ChordHelperPanel* chordHelperForTests() const noexcept;
+    std::pair<int, std::vector<int>> chordHelperScale() const; // round 190ty: the toolbar's scale as the helper's key hint
     std::int64_t markerKeyTickForTests() const { return markerKeyTick(); }
     juce::String chordBubbleTextForTests() const { return chordBubble.isVisible() ? chordBubble.getText() : juce::String(); }
 
