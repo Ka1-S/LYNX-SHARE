@@ -4380,11 +4380,10 @@ void PianoRollComponent::mouseUp (const juce::MouseEvent& e)
 
     if (drag == Drag::select && rubberBand.isEmpty() && dragNote >= 0)
     {
-        // Lasso click on a note: selects it (Shift: adds / removes)
+        // A click on a note selects it and Shift adds it to the selection (as the hint says; Ctrl+click is the one that
+        // toggles). It used to remove an already selected note, which read as "Shift does nothing" on a selected chord.
         auto s = selectionBefore;
-        if (auto it = std::find (s.begin(), s.end(), dragNote); it != s.end())
-            s.erase (it);
-        else
+        if (std::find (s.begin(), s.end(), dragNote) == s.end())
             s.push_back (dragNote);
         setSelection (s);
     }
