@@ -191,6 +191,7 @@ ValueSpec digitWheel (ValueSpec spec)
 {
     spec.interval = juce::jmax (1.0, spec.interval);
     spec.wheelPerNotch = 1.0; // (PR #39's field: one insert per notch)
+    spec.digitWheel = true;   // (round 190tv: FL's drag law, Shift and Alt)
     spec.pixelsForRange = digitWheelPixelsPerStep * juce::jmax (1.0, (spec.maximum - spec.minimum) / spec.interval);
     return spec;
 }
@@ -202,10 +203,12 @@ void ValueDrag::begin (const juce::MouseEvent& e, double value)
     startValue = value;
     anchorY = e.position.y;
     scale = controls::fineScale (e.mods.isCtrlDown(), e.mods.isShiftDown());
+    digitCtrl = e.mods.isCtrlDown();
     active = true;
 }
 
 std::function<void (const AutomationTarget&)> onTweak;
+std::function<void (const juce::String&)> onWheelStep;
 
 void reportTweak (const ValueSpec& spec)
 {
@@ -216,6 +219,17 @@ void reportTweak (const ValueSpec& spec)
 double ValueDrag::update (const juce::MouseEvent& e, const ValueSpec& spec)
 {
     reportTweak (spec);
+    if (spec.digitWheel) // round 190tv (FL 2026 live check): a step every 8 px (Ctrl 32), the value rounded half to even
+    {
+        const auto ctrl = e.mods.isCtrlDown();
+        if (ctrl != digitCtrl) // switching mid-drag: continue from the value shown now
+        {
+            startValue = controls::digitWheelDrag (startValue, anchorY - e.position.y, digitCtrl, spec.minimum, spec.maximum);
+            anchorY = e.position.y;
+            digitCtrl = ctrl;
+        }
+        return controls::digitWheelDrag (startValue, anchorY - e.position.y, ctrl, spec.minimum, spec.maximum);
+    }
     const auto nowScale = controls::fineScale (e.mods.isCtrlDown(), e.mods.isShiftDown());
 
     if (nowScale != scale) // switching mid-drag: continue from where the value is now
@@ -267,6 +281,13 @@ std::optional<double> wheelValue (double value, const juce::MouseEvent& e, const
     const auto notches = (wheel.isReversed ? -1.0 : 1.0) * controls::wheelNotches (delta, wheelNotchSize());
     reportTweak (spec);
     const auto fineCtrl = e.mods.isCtrlDown() && knobwheel::ctrlIsFine (knobwheel::mode()); // (#302: Ctrl turns it in "Only with Ctrl")
+    const auto pattern = layoutstyle::current() == layoutstyle::Style::pattern;
+    if (pattern && onWheelStep && notches != 0.0) // round 190tv: FL merges a spin's notches into one undo step
+        onWheelStep (spec.name);
+
+    // round 190tv (FL 2026 live check): FL's number wheel in the Pattern layout: Shift two steps, Ctrl one, Alt the next stop
+    if (spec.digitWheel && pattern)
+        return controls::flDigitWheelValue (value, notches, spec.minimum, spec.maximum, spec.flWheelStop, e.mods.isShiftDown(), e.mods.isAltDown());
 
     // round 190td (item 77): FL's steps and modifiers in the Pattern layout (Shift x2, Ctrl a fine share, Alt the next stop)
     if (spec.wheelPerNotch <= 0.0 && layoutstyle::current() == layoutstyle::Style::pattern)

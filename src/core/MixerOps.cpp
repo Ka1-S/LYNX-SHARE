@@ -482,6 +482,12 @@ int currentTrack (const Song& song) noexcept
     return -1;
 }
 
+int lastInsert (const Song& song) noexcept
+{
+    const auto current = currentTrack (song);
+    return std::max (0, (current > 0 ? current : (int) song.mixer.size()) - 1);
+}
+
 bool isCurrentTrack (const Song& song, int t) noexcept
 {
     return t > 0 && t < (int) song.mixer.size() && song.mixer[(std::size_t) t].current;

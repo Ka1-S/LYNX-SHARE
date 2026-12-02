@@ -4225,6 +4225,7 @@ void AudioEngine::setSong (Song newSong)
     if (araHost != nullptr) // round 190kx: another project: its own ARA documents (made again from its archives)
         araHost->reset();
     undoStack.clear();
+    lastWheelControl = 0; // (round 190tv)
     redoStack.clear();
     sessionUndo.clear();
     sessionRedo.clear();
@@ -4309,6 +4310,15 @@ void AudioEngine::saveUndoStep()
     }
 
     const auto nowMs = juce::Time::getMillisecondCounterHiRes();
+    // round 190tv (issue #364): a wheel notch of the control whose notch made the last step, less than wheelMergeMs after
+    // it, joins that step (FL: a spin is one undo step); any other step ends the run
+    const auto wheelControl = ! buttonDown && ! gestureOpen && nowMs - pendingWheelMs < 50.0 ? pendingWheelControl : std::uint64_t (0);
+    pendingWheelControl = 0;
+    if (wheelControl != 0 && ! samePress && wheelControl == lastWheelControl && nowMs - lastWheelMs < wheelMergeMs && lastPushSize > 0
+        && undoStack.size() == lastPushSize)
+        samePress = true;
+    lastWheelControl = wheelControl;
+    lastWheelMs = nowMs;
     const auto sameGesture = samePress; // (round 190td: a step this edit joins; not one a skipped tweak leaves as it is)
     if (! samePress && tweakSkipsStep (buttonDown, nowMs)) // (round 190mv: "Undo knob tweaks" off)
         samePress = true;
@@ -4404,6 +4414,12 @@ void AudioEngine::setCurrentTrackSource (int track)
     // that latency to the newly selected track's PDC — the plan is made again (nothing to do while C adds none)
     if (changed && lastPublishedShape.pdc.currentLatency > 0)
         publishSong();
+}
+
+void AudioEngine::wheelStepForUndo (std::uint64_t control) noexcept
+{
+    pendingWheelControl = control;
+    pendingWheelMs = juce::Time::getMillisecondCounterHiRes();
 }
 
 void AudioEngine::controlTweakedForUndo()
@@ -4714,6 +4730,7 @@ void AudioEngine::historyStep (bool redo)
 
 void AudioEngine::undo()
 {
+    lastWheelControl = 0; // (round 190tv: a wheel run ends at a history move)
     if (isEditGestureHeld()) // (round 190rw: never under a held drag)
         return;
     remoteHistoryFailed = false;
@@ -4726,6 +4743,7 @@ void AudioEngine::undo()
 
 void AudioEngine::redo()
 {
+    lastWheelControl = 0; // (round 190tv: a wheel run ends at a history move)
     if (isEditGestureHeld()) // (round 190rw: never under a held drag)
         return;
     remoteHistoryFailed = false;
@@ -4775,6 +4793,7 @@ ChangeLabel AudioEngine::getHistoryLabel (int index) const
 
 void AudioEngine::jumpToHistory (int index)
 {
+    lastWheelControl = 0; // (round 190tv: a wheel run ends at a history move)
     if (isEditGestureHeld()) // (round 190rw: never under a held drag)
         return;
     index = juce::jlimit (0, getHistorySize() - 1, index);

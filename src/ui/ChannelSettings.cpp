@@ -6934,10 +6934,10 @@ public:
                     [] (Song& s, int ch, double v) { s.channels[(std::size_t) ch].misc.pitchRange = juce::jlimit (0, 48, juce::roundToInt (v)); },
                     TR_NOOP ("Range"));
         header.back()->digitBox = true;
-        // FL's TRACK digiwheel (round 168s, issue #32 "very small and not accurate"): a wheel notch or 7.5 px of drag = the
-        // next insert, double-click shows the insert in the Mixer, the menu has "Assign to free mixer track"
+        // FL's TRACK digiwheel (round 168s, issue #32 "very small and not accurate"): a wheel notch or 8 px of drag = the
+        // next insert (round 190tv), double-click shows the insert in the Mixer, the menu has "Assign to free mixer track"
         headerKnob ([this, name] {
-                        return ui::digitWheel (countSpec (name() + " - " + tr ("Target mixer track"), maxMixerTracks - 1, 0,
+                        auto spec = ui::digitWheel (countSpec (name() + " - " + tr ("Target mixer track"), maxMixerTracks - 1, 0,
                                                           [this] (int t) {
                                                               if (t == 0)
                                                                   return tr ("Master");
@@ -6948,6 +6948,8 @@ public:
                                                               return own.isEmpty() || own == "Insert " + juce::String (t) ? juce::String (t)
                                                                                                                           : juce::String (t) + " · " + own;
                                                           }));
+                        spec.flWheelStop = (double) mixerops::lastInsert (engine.getSong()); // (round 190tv: Alt+wheel's stop)
+                        return spec;
                     },
                     [] (const ChannelDef& d) { return (double) d.mixerTrack; },
                     [] (Song& s, int ch, double v) {

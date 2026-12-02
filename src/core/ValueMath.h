@@ -118,11 +118,70 @@ inline double flWheelValue (double value, double notches, double minimum, double
     return std::clamp (value + notches * step * scale, minimum, maximum);
 }
 
-// FL's tempo display under the wheel (capture 190tb C4): the whole number 1 BPM a notch (Ctrl and Alt the same), Shift
-// 2 BPM; the decimals 0.001 a notch (the thousandths FL shows), Shift 0.002.
-inline double flTempoWheelStep (bool onDecimals, bool shift) noexcept
+// FL's tempo display (round 190tv, issue #364; FL 2026 live check 12-02, /mnt/e/lynx-work/tempo364_190tv/MEASUREMENTS.md):
+// the digit under the pointer picks the unit a drag or a wheel notch moves: 1 BPM on the whole number (its '.' too),
+// 0.1 on the tenths, 0.01 on the hundredths, 0.001 on the thousandths and right of them. `x` from the end of the '.'
+// cell; `digitWidth` one decimal's cell. (190tb C4 / 190td's "decimals 0.001" was the thousandths digit.)
+inline double flTempoUnitAt (double xFromDecimals, double digitWidth) noexcept
 {
-    return (onDecimals ? 0.001 : 1.0) * (shift ? 2.0 : 1.0);
+    if (xFromDecimals < 0.0)
+        return 1.0;
+    const auto digit = digitWidth > 0.0 ? (int) std::floor (xFromDecimals / digitWidth) : 2;
+    return digit <= 0 ? 0.1 : digit == 1 ? 0.01 : 0.001;
+}
+
+// FL's tempo under the wheel (capture 190tb C4, round 190tv): one unit of the digit under the pointer a notch (Ctrl and
+// Alt the same), Shift two.
+inline double flTempoWheelStep (double unit, bool shift) noexcept
+{
+    return unit * (shift ? 2.0 : 1.0);
+}
+
+// FL's tempo drag (round 190tv): one unit of the pressed digit every 4 pixels (Ctrl: every 16), counted from the press
+// and cut toward zero, linear however far; Shift changes nothing. The other digits keep their value (no snap): 130.530
+// dragged 4 px down on the whole number is 129.530. Kept to FL's thousandths.
+inline double flTempoDrag (double startBpm, double pixelsUp, double unit, bool ctrl) noexcept
+{
+    const auto units = std::trunc (pixelsUp / (ctrl ? 16.0 : 4.0));
+    return std::clamp (std::round ((startBpm + units * unit) * 1000.0) / 1000.0, minTempo, maxTempo);
+}
+
+// FL's number wheel (TVectorDigiWheel: the Channel rack's target mixer track box, the channel's TRACK; round 190tv, FL
+// 2026 live check): a drag moves the value one step every 8 pixels (Ctrl: 32), counted from the press, and the value is
+// rounded half to even (Delphi's Round: from 16, 4 px down stays 16 [15.5], from 15 it is 14 [14.5]), clamped to the
+// range. Round 168s' "30 px = 4 steps" is 3.75 -> 4.
+constexpr double digitWheelPixels = 8.0, digitWheelPixelsFine = 32.0;
+inline double roundHalfEven (double v) noexcept
+{
+    const auto down = std::floor (v);
+    const auto rest = v - down;
+    if (rest > 0.5)
+        return down + 1.0;
+    if (rest < 0.5)
+        return down;
+    return std::fmod (down, 2.0) == 0.0 ? down : down + 1.0;
+}
+inline double digitWheelDrag (double start, double pixelsUp, bool ctrl, double minimum, double maximum) noexcept
+{
+    return std::clamp (roundHalfEven (start + pixelsUp / (ctrl ? digitWheelPixelsFine : digitWheelPixels)), minimum, maximum);
+}
+
+// FL's number wheel under the wheel in the Pattern layout (round 190tv): one step a notch, Shift two, Ctrl one; Alt jumps
+// to the next stop in the wheel's direction — the minimum and `lastStop` (the box's last existing insert: FL's range
+// ends there; without one, the maximum). Past the last stop Alt does nothing (FL: 16 stays 16).
+inline double flDigitWheelValue (double value, double notches, double minimum, double maximum, std::optional<double> lastStop, bool shift,
+                                 bool alt) noexcept
+{
+    if (notches == 0.0 || ! (maximum > minimum))
+        return value;
+    if (alt)
+    {
+        const auto top = std::clamp (lastStop.value_or (maximum), minimum, maximum);
+        if (notches > 0.0)
+            return value < top - 0.5 ? top : value;
+        return value > top + 0.5 ? top : value > minimum + 0.5 ? minimum : value;
+    }
+    return std::clamp (value + notches * (shift ? 2.0 : 1.0), minimum, maximum);
 }
 
 // A wheel that scrolls a view keeps scrolling it (round 169c, issue #32: "the mixer faders react to the mouse wheel

@@ -260,9 +260,9 @@ TEST (details190td_77_fl_wheel_steps_per_modifier)
     CHECK (flWheelMods (true, true, false) == WheelMods::ultraFine); // (LYNX's own, kept)
     CHECK (flWheelMods (true, true, true) == WheelMods::jump);
     // FL's tempo (capture 190tb C4): 1 BPM, Shift 2, the decimals 0.001
-    CHECK (flTempoWheelStep (false, false) == 1.0);
-    CHECK (flTempoWheelStep (false, true) == 2.0);
-    CHECK (flTempoWheelStep (true, false) == 0.001);
+    CHECK (flTempoWheelStep (1.0, false) == 1.0); // (round 190tv: the unit of the digit under the pointer)
+    CHECK (flTempoWheelStep (1.0, true) == 2.0);
+    CHECK (flTempoWheelStep (0.001, false) == 0.001);
 }
 
 TEST (details190td_355_export_preset_rename)

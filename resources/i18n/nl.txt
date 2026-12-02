@@ -13496,6 +13496,7 @@ countries: nl be
 "On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays. Its only switch is here." = "Standaard aan: zolang de Playlist of de Piano roll een selectie heeft, wist de eerste Esc die en sluit de volgende het venster. Uit, zoals in FL Studio: Esc sluit het venster meteen en de selectie blijft. De enige schakelaar ervoor is hier."
 "No Results" = "Geen resultaten"
 "[LMB] drag the decimals for fine changes  [Wheel] 0.001  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] sleep de decimalen voor fijne wijzigingen  [Wheel] 0.001  [2xLMB] typen  [RMB] tap tempo, half, dubbel"
+"[LMB] drag this digit  [Ctrl] fine  [Wheel] {0}, [Shift] {1}  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] sleep dit cijfer  [Ctrl] fijn  [Wheel] {0}, [Shift] {1}  [2xLMB] typen  [RMB] tap tempo, half, dubbel"
 "[LMB] drag the whole number  [Ctrl] fine  [Wheel] 1 BPM, [Shift] 2  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] sleep het gehele getal  [Ctrl] fijn  [Wheel] 1 BPM, [Shift] 2  [2xLMB] typen  [RMB] tap tempo, half, dubbel"
 "Saves the choices of this window into the chosen preset" = "Bewaart de keuzes van dit venster in de gekozen preset"
 "modified" = "gewijzigd"

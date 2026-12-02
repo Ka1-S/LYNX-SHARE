@@ -98,6 +98,7 @@ public:
     void unzip (int row);
     bool zipStripForSnapshot (int row, juce::Rectangle<int>& strip) const; // (the strip a zipped row is in)
     int rowTopForSnapshot (int row) const { return rowY (row); }
+    juce::Rectangle<int> routeBoxForCheck (int row) const { return controlBounds (Area::route, row); } // (round 190tv)
 
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;

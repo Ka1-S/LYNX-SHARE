@@ -13496,6 +13496,7 @@ countries: tw hk mo
 "On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays. Its only switch is here." = "預設開啟：當播放清單或鋼琴捲簾中有選取時，第一次按 Esc 清除選取，再按一次關閉視窗。關閉時與 FL Studio 相同：Esc 立即關閉視窗，選取保留。唯一的開關在這裡。"
 "No Results" = "無結果"
 "[LMB] drag the decimals for fine changes  [Wheel] 0.001  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] 拖曳小數部分進行微調  [Wheel] 0.001  [2xLMB] 輸入  [RMB] 敲擊速度、減半、加倍"
+"[LMB] drag this digit  [Ctrl] fine  [Wheel] {0}, [Shift] {1}  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] 拖曳此位數字  [Ctrl] 微調  [Wheel] {0}, [Shift] {1}  [2xLMB] 輸入  [RMB] 敲擊速度、減半、加倍"
 "[LMB] drag the whole number  [Ctrl] fine  [Wheel] 1 BPM, [Shift] 2  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] 拖曳整數部分  [Ctrl] 微調  [Wheel] 1 BPM, [Shift] 2  [2xLMB] 輸入  [RMB] 敲擊速度、減半、加倍"
 "Saves the choices of this window into the chosen preset" = "將此視窗的選項儲存到所選預設"
 "modified" = "已修改"

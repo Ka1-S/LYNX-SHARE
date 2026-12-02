@@ -28,6 +28,9 @@ void swapTracks (Song& song, int a, int b);
 // mixer with a Current track takes the Current track's place (its number) and the Current track moves one on.
 int currentTrack (const Song& song) noexcept;
 bool isCurrentTrack (const Song& song, int t) noexcept;
+// The mixer's last insert, the Current track left out (0 = only the Master). FL's target mixer track box ends there
+// (round 190tv: Alt+wheel's top stop).
+int lastInsert (const Song& song) noexcept;
 int addCurrentTrack (Song& song);
 bool keepCurrentLast (Song& song);
 

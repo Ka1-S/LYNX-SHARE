@@ -907,18 +907,28 @@ private:
         juce::PopupMenu buildMenu(); // (round 190mp: the shots read it)
         void showTap();
 
+        // round 190tv (issue #364, FL 2026 live check): the unit a drag or a notch moves at `x` in the FL look (1 BPM on the
+        // whole number and its '.', 0.1 / 0.01 / 0.001 on the decimals); from the last paint
+        double unitAt (int x) const;
+
     private:
         bool isOnDecimals (int x) const;
         void setBpm (double bpm);
         ui::ValueSpec spec() const;
         AudioEngine& engine;
-        double startBpm = 0.0;
+        double startBpm = 0.0, dragUnit = 1.0;
+        float decimalsX = 0.0f, digitWidth = 0.0f; // (round 190tv: the first decimal's left edge and a decimal's cell)
         bool dragOnDecimals = false, dragging = false;
         juce::String typed;                                      // (round 190oa: the digits typed while held)
         juce::Component::SafePointer<juce::Component> focusBefore; // (the keys go back there on release)
         int decimalX = 0; // x of the decimal point, from the last paint
     };
     TempoDisplay tempoDisplay { engine };
+
+public:
+    TempoDisplay& getTempoDisplayForCheck() { return tempoDisplay; } // (round 190tv: the --round190tvtest check)
+
+private:
 
     // The toolbar's pattern selector (FL's PatSelect, a TVectorDigiWheel; REA round 170a §3): a click opens the list as
     // before, a left-drag up / down and the wheel step through the patterns (no list to open and read).
