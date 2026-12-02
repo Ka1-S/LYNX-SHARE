@@ -1424,10 +1424,9 @@ void IconButton::paintFlTile (juce::Graphics& g, bool highlighted, bool down)
     }
     else if (h > 0.0f)
     {
-        if (hoverShowsOn) // a switch: its "on" look, a little lighter
+        if (hoverShowsOn) // a switch: an outline only, so hover cannot read as "on" (owner 2026-12-02)
         {
-            fill = fill.interpolatedWith (colour::accentMuted, 0.7f * h);
-            edge = edge.interpolatedWith (fill.overlaidWith (colour::accent.withAlpha (0.5f)), h);
+            edge = edge.interpolatedWith (colour::accent, h);
         }
         else
         {
@@ -1648,9 +1647,9 @@ void IconButton::paintButtonBody (juce::Graphics& g, bool highlighted, bool down
         state.fill = onColour.withMultipliedAlpha (0.5f);
     else if (enabled && ! on && ! down && isSwitch && flat && ownOn)
     {
-        // the preview of this switch's own "on" look (bg6 with a red icon, a wash)
-        state.fill = onColour.withMultipliedAlpha (0.7f * h);
-        state.edge = iconOnColour.withAlpha (0.5f * h);
+        // hover: an accent outline only, so it cannot read as "on" (owner 2026-12-02: the 70 % wash looked pressed)
+        state.fill = juce::Colours::transparentBlack;
+        state.edge = iconOnColour.withAlpha (0.7f * h);
     }
 
     // the icon / text: as at rest before (a light grey), towards white under the mouse, towards the "on" colour on a switch

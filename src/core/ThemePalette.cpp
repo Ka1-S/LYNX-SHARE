@@ -205,9 +205,10 @@ ButtonLook buttonLook (const Palette& p, ButtonKind kind, bool on, double hoverI
             look.edge = withAlpha (p.borderStrong, down ? 1.0 : hover);
             look.content = mix (p.textSecondary, p.textPrimary, down ? 1.0 : hover);
             break;
-        case ButtonKind::flatToggle: // FL: the "on" look shows under the mouse
-            look.fill = down ? p.accentMuted : withAlpha (p.accentMuted, 0.7 * hover);
-            look.edge = withAlpha (p.accent, down ? 1.0 : 0.5 * hover);
+        case ButtonKind::flatToggle:
+            // hover: an outline only (the fill would read as "on"); pressed keeps the accent's muted fill
+            look.fill = down ? p.accentMuted : 0u;
+            look.edge = withAlpha (p.accent, down ? 1.0 : 0.7 * hover);
             look.content = mix (p.textSecondary, p.accentHover, down ? 1.0 : hover);
             break;
     }
