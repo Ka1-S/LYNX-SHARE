@@ -1,5 +1,5 @@
 ---
-source: ee6ca2a4d9
+source: aa0e682efd
 ---
 LYNX SHARE bildiğiniz iş akışını korur: Channel Rack, pattern'ler, Playlist ve Mixer, aynı tuşlarla. `.flp` projelerini doğrudan açar ve geri yazabilir.
 
@@ -69,9 +69,9 @@ Her motorun seviyesi ve her birinde hâlâ eksik olanlar [PLUGINS.md](https://gi
 Bir `.flp` açmak için FL Studio'nun kurulu olması gerekmez. Aynı bilgisayardaki bir kurulum iki şey ekler:
 
 - FL Studio'nun fabrika sample'ları ve plugin veritabanı; böylece sample'lar ve plugin'ler tarama yapmadan bulunur.
-- Bazı motorların ihtiyaç duyduğu yerleşik dalgalar, sample'lar, impulse'lar ve tablolar (FL Keys, Soundgoodizer, Maximus ve PLUGINS.md içinde hançer işaretiyle belirtilen diğerleri). Çalışma sırasında kurulumunuzdan okunur ve LYNX SHARE ile birlikte dağıtılmaz.
+- Bazı motorların ihtiyaç duyduğu yerleşik dalgalar, sample'lar, impulse'lar ve tablolar (FL Keys, Soundgoodizer, Maximus ve PLUGINS.md içinde hançer işaretiyle belirtilen diğerleri). Çalışma sırasında kurulumunuzdan okunur ve LYNX SHARE ile birlikte dağıtılmaz. FL Studio olmadan bu motorlar bunların yerine LYNX SHARE'in kendi veri setlerini çalar (FL Keys kendi "Rhodes", "Grand Piano" ve "Roto Organ" seslerini çalar); böylece orijinale yakın ama aynı olmayan bir ses verirler. FL Studio'nun fabrika preset'leri, FL Keys'in "mda Piano" sesi, Harmless ve Harmor'un rack kompresör türleri ve Soundgoodizer'ın A'dan D'ye preset'leri yine kurulum gerektirir.
 
-Linux'ta LYNX SHARE, Wine altında bir Windows FL Studio arar. macOS'ta uygulama paketi aranır, ama bu denenmemiştir.
+Linux'ta LYNX SHARE, Wine altında bir Windows FL Studio arar. macOS'ta uygulama paketi aranır, ama bu denenmemiştir. Kurulumunuz bulunamazsa, örneğin Linux'a bağlanmış bir Windows sürücüsündeyse, klasörünü `FL Studio klasörü` alanında seçin; bu alan `Seçenekler › Dosya ayarları (arama klasörleri)...` içindedir.
 
 ## Geri .flp olarak dışa aktarmak
 

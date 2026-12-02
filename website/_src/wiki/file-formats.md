@@ -1,9 +1,9 @@
 ---
 title: File formats
-summary: Every format LYNX SHARE 0.1.32 opens, imports, saves and exports, with its limits.
+summary: Every format LYNX SHARE 0.1.33 opens, imports, saves and exports, with its limits.
 status: full
 ---
-LYNX SHARE saves projects as `.lynx` files. It also opens projects of other programs, loads the usual audio files and exports audio, MIDI and projects for other programs. The table lists every format of 0.1.32 alpha.
+LYNX SHARE saves projects as `.lynx` files. It also opens projects of other programs, loads the usual audio files and exports audio, MIDI and projects for other programs. The table lists every format of 0.1.33 alpha.
 
 A project opened from another program's format is an import. `File › Save` then asks where to write a `.lynx` file, and the original file is never changed.
 
@@ -29,14 +29,14 @@ A project opened from another program's format is an import. `File › Save` the
 | `.blx` | `File › Open...`, or its folder with the Simple layout's `Folder...` import | No | BandLab project downloaded by Cakewalk or Sonar, as Simple-layout tracks with regions, tempo, key, the mix, volume and pan automation and the common effects. Partial: BandLab's instrument sounds and other pedals are listed in the import report |
 | `.mid`, `.midi` | `File › Open...` makes a new project. `File › Import › MIDI file...` and the Piano roll import into the current one | `File › Export › MIDI file...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `File › Open...` | No | Tracker modules (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). The instruments become Sampler channels with their samples, the song becomes pattern clips with its tempo changes, and `View › Tracker` edits the notes. Partial: effects such as slides, vibrato and arpeggios, envelopes and volume changes on a sounding note are listed in the import report |
-| `.wav` | As a sample or an audio clip | `File › Export › Wave file...`, 16-bit, 24-bit or 32-bit float | Optional dither, tempo information, loop markers and Playlist markers |
+| `.wav` | As a sample or an audio clip. Its cue points and regions show as flags on the clip, and the clip menu's `Copy file markers to the Playlist` makes song markers of them | `File › Export › Wave file...`, 16-bit, 24-bit or 32-bit float | Optional dither, tempo information, loop markers and Playlist markers |
 | `.mp3` | As a sample or an audio clip | `File › Export › MP3 file...` | Constant bitrate |
 | `.ogg` | As a sample or an audio clip | `File › Export › OGG file...` | |
 | `.flac` | As a sample or an audio clip | `File › Export › FLAC file...`, compression 0 to 8 | Lossless at every level |
 | `.aif`, `.aiff` | As a sample or an audio clip | `File › Export › AIFF file...`, 16-bit or 24-bit | |
 | `.m4a` | – | `File › Export › M4A file...` | Export only. AAC with the system's encoder on Windows and macOS; not offered on Linux |
 | `.wv` | As a sample | No | WavPack samples, as shipped in FL Studio's packs |
-| `.sf2`, `.sf3` | Played by LYNX Soundfont. A preset also opens as a DirectWave program: `Open in DirectWave` in the Browser, or DirectWave's `Open program / bank...` | No | SoundFonts. As a DirectWave program the zones, loops, tuning, the volume envelope, the filter, the modulation envelope and the vibrato are mapped onto DirectWave's controls |
+| `.sf2`, `.sf3` | Played by LYNX Soundfont. A preset also opens as a DirectWave program: `Open in DirectWave` or `Send to the selected DirectWave` in the Browser, or DirectWave's `Open program / bank...` | No | SoundFonts. As a DirectWave program the zones, loops, tuning, the volume envelope, the filter, the modulation envelope and the vibrato are mapped onto DirectWave's controls |
 | `.dwp`, `.dwb` | Double-click in the Browser, a drop on the Channel rack, or DirectWave's `Open program / bank...` | DirectWave's program and bank save | DirectWave programs and banks. The samples are looked for where DirectWave looks for them |
 | `.gig` | As a DirectWave channel | No | GigaStudio instruments: velocity layers, round robin, release-trigger samples, keyswitches, loops, tuning, the amp envelope and compressed samples. Filters, LFOs and crossfades are listed in the import report |
 | `.nki` | As a DirectWave channel, or DirectWave's `Open program / bank...` | No | Unprotected Kontakt instruments (Kontakt 1 to 8): zones, loops, tuning, round robin, release-trigger and key-switched groups. An instrument with scripts brings its samples and mapping. Protected libraries are refused and never decrypted: load Kontakt as a plugin for them |
@@ -51,6 +51,7 @@ A project opened from another program's format is an import. `File › Save` the
 | Command | What it does |
 |---|---|
 | `Files` option of the export window | Stems: one file per mixer insert, per channel, or per channel with instruments only |
+| `Hardware outputs, one channel each (LYNX)` in the export window's `Channels` box | One file with a channel for each audio device output, as the Mixer's output boxes send the inserts there (5.1 or 7.1 beds, stems for a live rig). WAV or AIFF; FLAC up to 8 channels |
 | `File › Export › All playlist tracks` | One file per Playlist track |
 | `File › Export › All playlist track groups` | One file per track group |
 | `File › Export › Master...` | Renders the project and masters it to a loudness target, on your computer |

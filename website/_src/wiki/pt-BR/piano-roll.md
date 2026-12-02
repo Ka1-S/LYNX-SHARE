@@ -1,5 +1,5 @@
 ---
-source: 8efeb22d7c
+source: 3ab5da0fe5
 ---
 ![O Piano Roll](/assets/img/pianoroll.webp)
 
@@ -59,7 +59,7 @@ Clique na régua para definir a posição. `Ctrl`+arrastar, arrastar com o botã
 |---|---|
 | Grade | "Main" segue a grade da barra de ferramentas principal, ou escolha uma para esta janela. |
 | Acorde | Clicar cria o acorde escolhido, com a nota clicada como fundamental. `Shift+N` volta às notas simples. A mesma lista é `Carimbo de acorde` no menu do Piano Roll. |
-| Escala | Destaca as notas de uma escala. Um botão separado ajusta as notas novas e movidas, e o MIDI recebido, à escala escolhida. As notas movidas passam então a andar por passos da escala, de modo que um acorde fica na escala, e `Up` e `Down` movem um passo da escala. |
+| Escala | Destaca as notas de uma escala. Um botão separado ajusta as notas novas e movidas, e o MIDI recebido, à escala escolhida. As notas movidas passam então a andar por passos da escala, de modo que um acorde fica na escala, e `Shift+Up` e `Shift+Down` movem um passo da escala. |
 | Slide (`S`) | As notas novas são notas slide. A nota que está soando desliza até elas (glide 808). |
 | Notas fantasma (`Alt+V`) | Mostra as notas dos outros canais atrás das suas. |
 | Cor da nota | As notas novas recebem esta cor. São 16. |
@@ -97,9 +97,10 @@ A coluna `Scripts` do menu `Ferramentas` lista os scripts do Piano Roll: os do p
 | Copiar, recortar, colar | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copia, recorta ou cola notas |
 | Duplicar | `Ctrl+B` | Duplica a seleção |
 | Apagar | `Del` | Apaga a seleção |
-| Transpor | `Up` / `Down` | Move a seleção um semitom |
+| Transpor | `Shift+Up` / `Shift+Down` | Move a seleção um semitom |
 | Transpor oitava | `Ctrl+Up` / `Ctrl+Down` | Move a seleção uma oitava |
-| Deslocar | `Left` / `Right` | Move a seleção um passo da grade |
+| Deslocar | `Shift+Left` / `Shift+Right` | Move a seleção um passo da grade |
+| Rolar | `Up` / `Down` / `Left` / `Right` | Rola a visualização. Com o extra do LYNX `As setas movem a seleção sem Shift (LYNX)`, e nos layouts de lançamento de clipes e Simple, elas movem a seleção |
 | Quantização rápida | `Ctrl+Q` | Quantiza inícios e durações |
 | Quantizar inícios | `Shift+Q` | Quantiza só os inícios |
 | Picotar | `Ctrl+U` | Corta as notas na grade |

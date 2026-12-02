@@ -58,14 +58,14 @@ How close each engine is to the original is stated per engine, from Exact to Pla
 
 ## Engines that need your FL Studio installation
 
-LYNX SHARE contains no Image-Line code, audio or wave data. Some engines need the waves, samples, impulses or tables that belong to the original plugin, and read them from your own FL Studio installation while they run. Without FL Studio, most of them play a data set LYNX SHARE generates itself, so they work on any computer but do not sound exactly like the original; FL Keys needs FL Studio for its samples.
+LYNX SHARE contains no Image-Line code, audio or wave data. Some engines need the waves, samples, impulses or tables that belong to the original plugin, and read them from your own FL Studio installation while they run. Without FL Studio, they play data sets of LYNX SHARE's own, so they work on any computer but do not sound exactly like the original. FL Keys then plays its own "Rhodes", "Grand Piano" and "Roto Organ"; its "mda Piano" needs FL Studio.
 
 | Type | Engines |
 |---|---|
 | Instruments | FL Keys, DirectWave, BassDrum, Toxic Biohazard, FL Slayer, MiniSynth, Kepler, Transistor Bass, Sawer, Autogun, Fruity DrumSynth Live, BooBass, Harmor, Harmless, GMS, Morphine |
 | Effects | Hardcore, Maximus, Soundgoodizer, Fruity Convolver, Distructor, Vocodex |
 
-If the files are not found, adding such an engine can fail with a message that the data files of an FL Studio installation were not found or could not be read.
+The channel window's menu switches a channel between the two with `Use FL Studio's data` and `Use LYNX SHARE's own data`. FL Studio's factory presets, the rack compressor types of Harmless and Harmor and Soundgoodizer's presets A to D need the installation.
 
 ## Stand-ins for third-party plugins
 

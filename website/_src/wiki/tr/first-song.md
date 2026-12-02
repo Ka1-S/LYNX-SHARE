@@ -1,5 +1,5 @@
 ---
-source: 96c7b1f3ff
+source: dd0a76af8f
 ---
 Bu sayfa tüm yolu bir kez baştan sona gösterir: bir davul pattern'i, bir melodi, bir aranjman, bir mix ve dışa aktarılmış bir dosya. Her bölüm, penceresini ayrıntısıyla anlatan sayfaya bağlanır. Herhangi bir noktada hiçbir şey duymuyorsanız [Ses ayarı](/wiki/audio-setup/) sayfasına bakın.
 
@@ -12,7 +12,7 @@ Bu sayfa tüm yolu bir kez baştan sona gösterir: bir davul pattern'i, bir melo
 5. Clap, Hat ve Snare satırlarına kendi step'lerini verin.
 6. Pattern'i adlandırıp renklendirmek için `F2` tuşuna basın.
 
-Olmayan bir ses eklemek için son satırın altındaki `+ kanal ekle` kutusuna tıklayın ve menüden bir enstrüman seçin. Kendi sample'ınızı kullanmak için [Browser](/wiki/browser/)'ı `Alt+F8` ile açın, dinlemek için bir ses dosyasına tıklayın ve yeni kanal olarak eklemek için ona çift tıklayın.
+Olmayan bir ses eklemek için son satırın altındaki `+ kanal ekle` kutusuna tıklayın ve menüden bir enstrüman seçin. Kendi sample'ınızı kullanmak için [Browser](/wiki/browser/)'ı `Alt+F8` ile açın, dinlemek için bir ses dosyasına tıklayın ve yeni kanal olarak eklemek için onu Channel Rack'e sürükleyin.
 
 ## Melodi yazma
 

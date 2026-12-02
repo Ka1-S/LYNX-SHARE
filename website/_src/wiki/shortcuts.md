@@ -1,11 +1,11 @@
 ---
 title: Shortcuts
-summary: The default keyboard shortcuts of LYNX SHARE 0.1.32, by window.
+summary: The default keyboard shortcuts of LYNX SHARE 0.1.33, by window.
 status: full
 ---
 ![The Manage shortcuts window: a searchable list of actions with the keys of each](/assets/img/wiki/shortcuts.webp)
 
-These are the default keys in 0.1.32 alpha. `Help › Shortcuts` (`F1`) shows the shortcut sheet inside the app. `Options › Manage shortcuts...` opens the editor in the picture, where you change them.
+These are the default keys in 0.1.33 alpha. `Help › Shortcuts` (`F1`) shows the shortcut sheet inside the app. `Options › Manage shortcuts...` opens the editor in the picture, where you change them.
 
 > On macOS the app shows the keys with Mac names: Ctrl is shown as ⌘ and Alt as ⌥.
 
@@ -138,9 +138,10 @@ These keys work in the Clip-launch layout only.
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy, cut, paste |
 | `Ctrl+B` | Duplicate |
 | `Del` | Delete the selection |
-| `Up` / `Down` | Move the selection a semitone |
+| `Shift+Up` / `Shift+Down` | Move the selection a semitone |
 | `Ctrl+Up` / `Ctrl+Down` | Move the selection an octave |
-| `Left` / `Right` | Move the selection one grid step |
+| `Shift+Left` / `Shift+Right` | Move the selection one grid step |
+| `Up` / `Down` / `Left` / `Right` | Scroll the view. With the LYNX extra `Arrow keys move the selection without Shift (LYNX)`, and in the Clip-launch and Simple layouts, they move the selection |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Rotate the notes within the bar |
 | `Backspace` | Snap off or on |
 | `Ctrl+Q` | Quick quantize (starts and lengths) |
@@ -200,6 +201,8 @@ Each key opens the dialog of one note tool in the Piano roll.
 | `Shift+Del` | Delete the selected clips and close the gaps |
 | `Shift+Left` / `Shift+Right` | Move the selected clips one snap step left, right |
 | `Shift+Up` / `Shift+Down` | Move the selected clips one track up, down |
+| `Up` / `Down` | Scroll the view one track up, down |
+| `Alt+Up` / `Alt+Down` | Move the selected tracks up, down (scroll the view when no track is selected) |
 | `Alt+Left` / `Alt+Right` | Nudge the selected clips left, right by a fine step, without snap. `Shift+Alt` does the same |
 | `Ctrl+D` | Deselect clips and time |
 | `Shift+I` | Invert the selection |
@@ -218,6 +221,7 @@ Each key opens the dialog of one note tool in the Piano roll.
 | `9` | Reverse the selected audio clips |
 | `Ctrl+Ins` / `Ctrl+Del` | Insert, remove the time selection's length on all tracks |
 | `Ctrl+Alt+Ins` | Slice the clips and insert space |
+| `Ins` | Slice the clip under the mouse at the nearest grid line |
 | `Ctrl+Alt+Home` | Resizing clips from the left, on or off |
 | `Ctrl+Left` / `Ctrl+Right` | Select the previous, next time |
 | `Ctrl+Enter` | Select time around the selection |
@@ -260,7 +264,9 @@ Each key opens the dialog of one note tool in the Piano roll.
 | `Enter` | Load the file into the selected channel |
 | `Left` | Close the folder, or go to the parent folder |
 | `Right` | Open the folder |
-| `F2` | Rename the selected plugin (Plugin database) |
+| `F2` / `Shift+F3` | Previous search match |
+| `F3` | Next search match |
+| `Ctrl+Up` | Close every folder |
 
 ## Good to know
 

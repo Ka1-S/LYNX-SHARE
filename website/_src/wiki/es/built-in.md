@@ -1,5 +1,5 @@
 ---
-source: 31347b4213
+source: 37d38b692d
 ---
 ![La paleta de inserción rápida: instrumentos a la izquierda, efectos a la derecha, cada uno marcado como integrado o motor FL integrado](/assets/img/wiki/quickadd.webp)
 
@@ -56,14 +56,14 @@ Lo cerca que está cada motor del original se indica por motor, de Exact a Place
 
 ## Motores que necesitan tu instalación de FL Studio
 
-LYNX SHARE no contiene código, audio ni datos de ondas de Image-Line. Algunos motores necesitan las ondas, samples, impulsos o tablas que pertenecen al plugin original, y las leen de tu propia instalación de FL Studio mientras funcionan. Sin FL Studio, la mayoría reproduce un conjunto de datos que genera el propio LYNX SHARE, así que funcionan en cualquier ordenador, pero no suenan exactamente como el original; FL Keys necesita FL Studio para sus samples.
+LYNX SHARE no contiene código, audio ni datos de ondas de Image-Line. Algunos motores necesitan las ondas, samples, impulsos o tablas que pertenecen al plugin original, y las leen de tu propia instalación de FL Studio mientras funcionan. Sin FL Studio, reproducen conjuntos de datos propios de LYNX SHARE, así que funcionan en cualquier ordenador, pero no suenan exactamente como el original. FL Keys toca entonces sus propios "Rhodes", "Grand Piano" y "Roto Organ"; su "mda Piano" necesita FL Studio.
 
 | Tipo | Motores |
 |---|---|
 | Instrumentos | FL Keys, DirectWave, BassDrum, Toxic Biohazard, FL Slayer, MiniSynth, Kepler, Transistor Bass, Sawer, Autogun, Fruity DrumSynth Live, BooBass, Harmor, Harmless, GMS, Morphine |
 | Efectos | Hardcore, Maximus, Soundgoodizer, Fruity Convolver, Distructor, Vocodex |
 
-Si no se encuentran los archivos, añadir uno de estos motores puede fallar con un mensaje que dice que no se encontraron o no se pudieron leer los archivos de datos de una instalación de FL Studio.
+El menú de la ventana del canal cambia un canal entre los dos con `Usar los datos de FL Studio` y `Usar los datos propios de LYNX SHARE`. Los presets de fábrica de FL Studio, los tipos de compresor de rack de Harmless y Harmor y los presets A a D de Soundgoodizer necesitan la instalación.
 
 ## Sustitutos de plugins de terceros
 

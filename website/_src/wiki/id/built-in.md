@@ -1,5 +1,5 @@
 ---
-source: 31347b4213
+source: 37d38b692d
 ---
 ![Palet tambah cepat: instrumen di kiri, efek di kanan, masing-masing diberi label bawaan atau engine FL bawaan](/assets/img/wiki/quickadd.webp)
 
@@ -56,14 +56,14 @@ Seberapa dekat setiap engine dengan aslinya dinyatakan per engine, dari Exact sa
 
 ## Engine yang butuh instalasi FL Studio kamu
 
-LYNX SHARE tidak berisi kode, audio, atau data gelombang milik Image-Line. Beberapa engine membutuhkan wave, sample, impuls, atau tabel milik plugin aslinya, dan membacanya dari instalasi FL Studio kamu sendiri selagi berjalan. Tanpa FL Studio, sebagian besar engine memainkan set data yang dibuat sendiri oleh LYNX SHARE, jadi engine itu berjalan di komputer mana pun, tetapi suaranya tidak persis sama dengan aslinya; FL Keys memerlukan FL Studio untuk sample-nya.
+LYNX SHARE tidak berisi kode, audio, atau data gelombang milik Image-Line. Beberapa engine membutuhkan wave, sample, impuls, atau tabel milik plugin aslinya, dan membacanya dari instalasi FL Studio kamu sendiri selagi berjalan. Tanpa FL Studio, engine itu memainkan set data milik LYNX SHARE sendiri, jadi berjalan di komputer mana pun, tetapi suaranya tidak persis sama dengan aslinya. FL Keys lalu memainkan "Rhodes", "Grand Piano", dan "Roto Organ" miliknya sendiri; "mda Piano"-nya memerlukan FL Studio.
 
 | Jenis | Engine |
 |---|---|
 | Instrumen | FL Keys, DirectWave, BassDrum, Toxic Biohazard, FL Slayer, MiniSynth, Kepler, Transistor Bass, Sawer, Autogun, Fruity DrumSynth Live, BooBass, Harmor, Harmless, GMS, Morphine |
 | Efek | Hardcore, Maximus, Soundgoodizer, Fruity Convolver, Distructor, Vocodex |
 
-Jika file tidak ditemukan, penambahan engine semacam itu bisa gagal dengan pesan bahwa file data instalasi FL Studio tidak ditemukan atau tidak bisa dibaca.
+Menu jendela channel mengganti sebuah channel di antara keduanya dengan `Gunakan data FL Studio` dan `Gunakan data milik LYNX SHARE`. Preset pabrikan FL Studio, tipe kompresor rack di Harmless dan Harmor, serta preset A sampai D milik Soundgoodizer memerlukan instalasinya.
 
 ## Pengganti plugin pihak ketiga
 

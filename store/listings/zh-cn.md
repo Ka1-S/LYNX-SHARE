@@ -25,7 +25,7 @@ LYNX SHARE是一款免费开源的数字音频工作站，用来制作节拍和�
 • 轻量：无锁音频引擎将通道和混音轨分配到所有 CPU 核心，自动跳过空闲通道，长音频直接从硬盘流式读取。
 • 齐全：100 多款内置乐器和效果器——合成器（波表、FM，以及LYNX Model的敲击乐器物理模型）、鼓机、采样器、均衡器、压缩器、限幅器、混响、延迟、音高校正、可视化工具等等——外加可作用于任何旋钮的调制器（LFO、包络跟随器、步进音序器等）。
 • 你的插件：支持 VST3、CLAP 和 VST2 乐器与效果器，每个插件都可选择在独立的沙箱进程中运行，插件崩溃也不会拖垮整个工程。
-• 你的工程：打开FL Studio工程（.flp，也可是压缩包），包括模式、音符、混音器、自动化和采样；打开并保存Ableton Live 11/12套装（.als），包括Session片段；打开并保存DAWproject文件（.dawproject），可用于Bitwig、Studio One、Cubase等应用；可导出.flp回到FL Studio，也可为FL Studio Mobile保存.flm副本，并可导出MIDI文件；可导入FL Studio Mobile工程（.flm，部分支持）、GarageBand工程（.band，部分支持）、BandLab工程（.blx，部分支持）和MIDI文件。LYNX SHARE 不能打开Bitwig自己的.bwproject文件，请在Bitwig中导出DAWproject。
+• 你的工程：打开FL Studio工程（.flp，也可是压缩包），包括模式、音符、混音器、自动化和采样；打开并保存Ableton Live 11/12套装（.als），包括Session片段；打开并保存DAWproject文件（.dawproject），可用于Bitwig、Studio One、Cubase等应用；可导出.flp回到FL Studio，也可为FL Studio Mobile保存.flm副本，并可导出MIDI文件；可导入FL Studio Mobile工程（.flm，部分支持）、GarageBand工程（.band，部分支持）、BandLab工程（.blx，部分支持）和MIDI文件。DirectWave、SoundFont、GigaStudio（.gig）和未加保护的Kontakt（.nki）乐器会作为DirectWave通道打开，视频文件可以放到播放列表上，并与混音一起导出。LYNX SHARE 不能打开Bitwig自己的.bwproject文件，请在Bitwig中导出DAWproject。
 • Tracker 模块：.mod、.xm、.s3m 和 .it 文件连同采样、模式和速度一起打开，内置的跟踪器可以编辑音符。
 • 更快地编排：用于整段歌曲部分的段落轨、自带音符的轨道片段、可隐藏或停用轨道以节省 CPU、能找到每个操作的命令搜索，以及并排打开两个工程并可在其间复制粘贴。
 • 一起做音乐：把工程作为一个文件发出，或与最多三位朋友实时编辑，端到端加密。

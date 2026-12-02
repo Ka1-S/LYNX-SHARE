@@ -1,7 +1,7 @@
 ---
-source: 83ea256248
+source: c1884af396
 ---
-LYNX SHARE projeleri `.lynx` dosyası olarak kaydeder. Ayrıca başka programların projelerini açar, yaygın ses dosyalarını yükler ve ses, MIDI ve diğer programlar için projeleri dışa aktarır. Tablo, 0.1.32 alpha sürümünün bütün formatlarını listeler.
+LYNX SHARE projeleri `.lynx` dosyası olarak kaydeder. Ayrıca başka programların projelerini açar, yaygın ses dosyalarını yükler ve ses, MIDI ve diğer programlar için projeleri dışa aktarır. Tablo, 0.1.33 alpha sürümünün bütün formatlarını listeler.
 
 Başka bir programın formatından açılan proje bir içe aktarmadır. `Dosya › Kaydet` o zaman bir `.lynx` dosyasını nereye yazacağını sorar ve özgün dosya asla değişmez.
 
@@ -27,14 +27,14 @@ Başka bir programın formatından açılan proje bir içe aktarmadır. `Dosya �
 | `.blx` | `Dosya › Aç...` veya klasörü, Basit iş akışının `Klasör...` içe aktarmasıyla | Hayır | Cakewalk veya Sonar'ın indirdiği BandLab projesi, region'lar, tempo, tonalite, mix, ses seviyesi ve pan otomasyonu ile yaygın efektlerle Basit iş akışı track'leri olarak. Kısmi: BandLab'in enstrüman sesleri ve diğer pedalları içe aktarma raporunda listelenir |
 | `.mid`, `.midi` | `Dosya › Aç...` yeni bir proje oluşturur. `Dosya › İçe aktar › MIDI dosyası...` ve Piano Roll mevcut projeye içe aktarır | `Dosya › Dışa aktar › MIDI dosyası...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `Dosya › Aç...` | Hayır | Tracker modülleri (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). Enstrümanlar sample'larıyla birlikte Sampler kanallarına, şarkı tempo değişiklikleriyle birlikte pattern kliplerine dönüşür ve `Görünüm › Tracker` notaları düzenler. Kısmen: slide, vibrato ve arpej gibi efektler, zarflar ve çalan bir notadaki ses değişiklikleri içe aktarma raporunda listelenir |
-| `.wav` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › Wave dosyası...`, 16 bit, 24 bit veya 32 bit float | İsteğe bağlı dither, tempo bilgisi, döngü işaretçileri ve Playlist işaretçileri |
+| `.wav` | Sample veya ses klibi olarak. Cue noktaları ve bölgeleri klipte bayrak olarak görünür; klip menüsündeki `Dosya işaretçilerini Playlist'e kopyala` bunlardan şarkı işaretçileri oluşturur | `Dosya › Dışa aktar › Wave dosyası...`, 16 bit, 24 bit veya 32 bit float | İsteğe bağlı dither, tempo bilgisi, döngü işaretçileri ve Playlist işaretçileri |
 | `.mp3` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › MP3 dosyası...` | Sabit bit hızı |
 | `.ogg` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › OGG dosyası...` | |
 | `.flac` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › FLAC dosyası...`, sıkıştırma 0 ile 8 arası | Her düzeyde kayıpsız |
 | `.aif`, `.aiff` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › AIFF dosyası...`, 16 bit veya 24 bit | |
 | `.m4a` | – | `Dosya › Dışa aktar › M4A dosyası...` | Yalnızca dışa aktarma. Windows ve macOS'ta sistemin kodlayıcısıyla AAC; Linux'ta sunulmaz |
 | `.wv` | Sample olarak | Hayır | FL Studio'nun paketlerinde gelen WavPack sample'ları |
-| `.sf2`, `.sf3` | LYNX Soundfont ile çalınır. Bir preset DirectWave programı olarak da açılır: Browser'daki `DirectWave'de aç` veya DirectWave'in `Program / bank aç...` komutu | Hayır | SoundFont'lar. DirectWave programı olarak bölgeler, loop'lar, akort, ses seviyesi zarfı, filtre, modülasyon zarfı ve vibrato DirectWave'in kontrollerine aktarılır |
+| `.sf2`, `.sf3` | LYNX Soundfont ile çalınır. Bir preset DirectWave programı olarak da açılır: Browser'daki `DirectWave'de aç` veya `Seçili DirectWave'e gönder` ya da DirectWave'in `Program / bank aç...` komutu | Hayır | SoundFont'lar. DirectWave programı olarak bölgeler, loop'lar, akort, ses seviyesi zarfı, filtre, modülasyon zarfı ve vibrato DirectWave'in kontrollerine aktarılır |
 | `.dwp`, `.dwb` | Browser'da çift tıklama, Channel Rack'e bırakma veya DirectWave'in `Program / bank aç...` komutu | DirectWave'in program ve banka kaydı | DirectWave programları ve bankaları. Sample'lar DirectWave'in aradığı yerlerde aranır |
 | `.gig` | Bir DirectWave kanalı olarak | Hayır | GigaStudio enstrümanları: velocity katmanları, round robin, release-trigger sample'ları, keyswitch'ler, loop'lar, akort, amp zarfı ve sıkıştırılmış sample'lar. Filtreler, LFO'lar ve crossfade'ler içe aktarma raporunda listelenir |
 | `.nki` | Bir DirectWave kanalı olarak veya DirectWave'in `Program / bank aç...` komutuyla | Hayır | Korumasız Kontakt enstrümanları (Kontakt 1 ile 8 arası): bölgeler, loop'lar, akort, round robin, release-trigger ve keyswitch grupları. Script içeren bir enstrüman, sample'larını ve eşlemesini getirir. Korumalı kütüphaneler reddedilir ve şifreleri asla çözülmez: bunlar için Kontakt'ı plugin olarak yükleyin |
@@ -49,6 +49,7 @@ Başka bir programın formatından açılan proje bir içe aktarmadır. `Dosya �
 | Komut | Ne yapar |
 |---|---|
 | Dışa aktarma penceresindeki `Dosyalar` seçeneği | Stem'ler: her mixer insert'i, her kanal veya yalnızca enstrümanlı her kanal için bir dosya |
+| `Donanım çıkışları, her biri bir kanal (LYNX)`, dışa aktarma penceresinin `Kanallar` kutusunda | Mixer'in çıkış kutuları insert'leri oraya gönderdiği için her ses aygıtı çıkışına bir kanal düşen tek bir dosya (5.1 veya 7.1 düzenleri, canlı sahne için stem'ler). WAV veya AIFF; FLAC 8 kanala kadar |
 | `Dosya › Dışa aktar › Tüm Playlist izleri` | Her Playlist izi için bir dosya |
 | `Dosya › Dışa aktar › Tüm Playlist iz grupları` | Her iz grubu için bir dosya |
 | `Dosya › Dışa aktar › Masterla...` | Projeyi render eder ve bilgisayarınızda bir ses yüksekliği hedefine masterlar |

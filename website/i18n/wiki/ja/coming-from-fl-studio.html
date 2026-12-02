@@ -17,8 +17,8 @@
 <p>すべてのエンジンのレベルと、それぞれにまだ足りないものは、<a href="https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/PLUGINS.md">PLUGINS.md</a>にあります。<a href="/wiki/built-in/">内蔵のインストゥルメントとエフェクト</a>もご覧ください。</p>
 <h2 id="what-needs-your-own-fl-studio-installation">お使いのFL Studioのインストールが必要なもの</h2>
 <p><code>.flp</code> を開くのに、FL Studioのインストールは必要ありません。同じコンピューターにインストールがあると、次の2つが加わります。</p>
-<ul><li>FL Studioの付属サンプルとプラグインデータベース。これにより、スキャンなしでサンプルとプラグインが見つかります。</li><li>一部のエンジンが必要とする内蔵の波形、サンプル、インパルス、テーブル (FL Keys、Soundgoodizer、Maximus、そのほかPLUGINS.mdで剣標が付いているもの)。実行時にお使いのインストールから読み込まれ、LYNX SHAREには同梱されていません。</li></ul>
-<p>Linuxでは、LYNX SHAREはWine上のWindows版FL Studioを探します。macOSではアプリバンドルを探しますが、動作は未確認です。</p>
+<ul><li>FL Studioの付属サンプルとプラグインデータベース。これにより、スキャンなしでサンプルとプラグインが見つかります。</li><li>一部のエンジンが必要とする内蔵の波形、サンプル、インパルス、テーブル (FL Keys、Soundgoodizer、Maximus、そのほかPLUGINS.mdで剣標が付いているもの)。実行時にお使いのインストールから読み込まれ、LYNX SHAREには同梱されていません。FL Studioがない場合、これらのエンジンは代わりにLYNX SHARE独自のデータセットを再生します (FL Keysは独自の「Rhodes」「Grand Piano」「Roto Organ」を再生します)。そのため元の音に近くはなりますが、同じにはなりません。FL Studioの付属プリセット、FL Keysの「mda Piano」、HarmlessとHarmorのラックコンプレッサーのタイプ、SoundgoodizerのプリセットAからDには、引き続きインストールが必要です。</li></ul>
+<p>Linuxでは、LYNX SHAREはWine上のWindows版FL Studioを探します。macOSではアプリバンドルを探しますが、動作は未確認です。インストールが見つからない場合 (たとえばLinuxにマウントしたWindowsのドライブにある場合) は、<code>FL Studio フォルダー</code> でそのフォルダーを選んでください。この項目は <code>オプション › ファイル設定 (検索フォルダー)...</code> にあります。</p>
 <h2 id="export-back-to-flp">.flpへ書き出して戻す</h2>
 <ol><li><code>ファイル › エクスポート › FL Studio プロジェクト...</code> を選びます。</li><li><code>FL Studio プロジェクト (.flp)</code> または <code>Zip ループパッケージ (.zip、すべてのサンプル付き)</code> を選びます。</li><li>FL Studioにないものの扱いを選びます。オーディオにレンダリングする (同じ音になります)、または最も近いFLプラグインを使う (編集可能のままですが、音が変わることがあります。LYNX専用のインストゥルメントは省かれます) のどちらかです。</li></ol>
 <p>ファイルはFL Studio 2026のプロジェクトです。サンプラー、オーディオクリップ、FL自身のジェネレーターとエフェクト、サードパーティのプラグイン (Fruity Wrapper内)、パターン、プレイリスト、ミキサー、オートメーションが、設定ごと移ります。レポートには、正確に移ったもの、レンダリングされたもの、置き換えられたもの、省かれたものが一覧されます。</p>

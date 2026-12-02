@@ -1,5 +1,5 @@
 ---
-source: 8efeb22d7c
+source: 3ab5da0fe5
 ---
 ![Piano Roll](/assets/img/pianoroll.webp)
 
@@ -59,7 +59,7 @@ Konumu belirlemek için cetvele tıklayın. Cetvelde `Ctrl`+sürükleme, sağ tu
 |---|---|
 | Snap | "Ana", ana araç çubuğundaki snap'i izler; ya da bu pencere için birini seçin. |
 | Akor | Tıklama, tıklanan nota kök olacak şekilde seçilen akoru oluşturur. `Shift+N` tek notalara geri döner. Aynı liste, Piano roll menüsündeki `Akor damgası`'tir. |
-| Gam | Bir gamın notalarını vurgular. Ayrı bir düğme, yeni ve taşınan notaları ve gelen MIDI'yi seçilen gama oturtur. Taşınan notalar o zaman gam adımlarıyla hareket eder, böylece bir akor gamda kalır; `Up` ve `Down` bir gam adımı hareket eder. |
+| Gam | Bir gamın notalarını vurgular. Ayrı bir düğme, yeni ve taşınan notaları ve gelen MIDI'yi seçilen gama oturtur. Taşınan notalar o zaman gam adımlarıyla hareket eder, böylece bir akor gamda kalır; `Shift+Up` ve `Shift+Down` bir gam adımı hareket eder. |
 | Slide (`S`) | Yeni notalar slide notası olur. Çalmakta olan nota onlara kayar (808 kayması). |
 | Hayalet notalar (`Alt+V`) | Diğer kanalların notalarını sizinkilerin arkasında gösterir. |
 | Nota rengi | Yeni notalar bu rengi alır. 16 tane vardır. |
@@ -97,9 +97,10 @@ Piano roll menüsündeki `Araçlar › MIDI Araçları...`, Arpeggiate, Chop, Co
 | Kopyala, kes, yapıştır | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Notaları kopyalar, keser veya yapıştırır |
 | Çoğalt | `Ctrl+B` | Seçimi çoğaltır |
 | Sil | `Del` | Seçimi siler |
-| Transpoze | `Up` / `Down` | Seçimi bir yarım ton taşır |
+| Transpoze | `Shift+Up` / `Shift+Down` | Seçimi bir yarım ton taşır |
 | Oktav transpoze | `Ctrl+Up` / `Ctrl+Down` | Seçimi bir oktav taşır |
-| Kaydır | `Left` / `Right` | Seçimi bir grid adımı taşır |
+| Kaydır | `Shift+Left` / `Shift+Right` | Seçimi bir grid adımı taşır |
+| Kaydırma | `Up` / `Down` / `Left` / `Right` | Görünümü kaydırır. LYNX ekstrası `Ok tuşları seçimi Shift olmadan taşır (LYNX)` açıkken ve Klip başlatma ile Basit yerleşimlerde seçimi taşırlar |
 | Hızlı kuantize | `Ctrl+Q` | Başlangıçları ve uzunlukları kuantize eder |
 | Başlangıçları kuantize et | `Shift+Q` | Yalnızca başlangıçları kuantize eder |
 | Doğra | `Ctrl+U` | Notaları grid'e göre doğrar |

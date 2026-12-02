@@ -1,5 +1,5 @@
 ---
-source: ee6ca2a4d9
+source: aa0e682efd
 ---
 LYNX SHARE behoudt de workflow die je kent: een Channel Rack, patterns, een Playlist en een Mixer, op dezelfde toetsen. Het opent `.flp`-projecten rechtstreeks en kan er ook een terugschrijven.
 
@@ -69,9 +69,9 @@ Het niveau van elke engine, en wat elk nog mist, staat in [PLUGINS.md](https://g
 Een `.flp` openen werkt zonder dat FL Studio is geïnstalleerd. Een installatie op dezelfde computer voegt twee dingen toe:
 
 - De fabrieksamples en de plugindatabase van FL Studio, zodat samples en plugins zonder scan gevonden worden.
-- De ingebouwde golfvormen, samples, impulsen en tabellen die sommige engines nodig hebben (FL Keys, Soundgoodizer, Maximus en de andere met een kruisje gemarkeerd in PLUGINS.md). Ze worden tijdens het draaien uit jouw installatie gelezen en worden niet met LYNX SHARE meegeleverd.
+- De ingebouwde golfvormen, samples, impulsen en tabellen die sommige engines nodig hebben (FL Keys, Soundgoodizer, Maximus en de andere met een kruisje gemarkeerd in PLUGINS.md). Ze worden tijdens het draaien uit jouw installatie gelezen en worden niet met LYNX SHARE meegeleverd. Zonder FL Studio spelen deze engines in plaats daarvan eigen datasets van LYNX SHARE (FL Keys speelt zijn eigen "Rhodes", "Grand Piano" en "Roto Organ"), zodat ze dicht bij het origineel klinken, maar niet hetzelfde. De fabriekspresets van FL Studio, "mda Piano" van FL Keys, de rackcompressortypes van Harmless en Harmor en de presets A tot D van Soundgoodizer hebben de installatie nog steeds nodig.
 
-Op Linux zoekt LYNX SHARE naar een Windows-FL Studio onder Wine. Op macOS wordt naar de app-bundel gezocht, maar dat is niet getest.
+Op Linux zoekt LYNX SHARE naar een Windows-FL Studio onder Wine. Op macOS wordt naar de app-bundel gezocht, maar dat is niet getest. Wordt je installatie niet gevonden, bijvoorbeeld op een Windows-schijf die onder Linux is gekoppeld, kies dan de map ervan bij `FL Studio-map` in `Opties › Bestandsinstellingen (zoekmappen)...`.
 
 ## Terug exporteren naar .flp
 

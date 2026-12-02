@@ -1,5 +1,5 @@
 ---
-source: 0f5d8ab83e
+source: 3eabc9aab4
 ---
 ![Channel Rack dengan baris-baris step](/assets/img/rack.webp)
 
@@ -8,7 +8,7 @@ Channel Rack mencantumkan setiap instrumen (channel) dalam proyek, satu per bari
 ## Membuat pattern drum
 
 1. Tekan `F6` untuk menampilkan Channel Rack.
-2. Klik kotak `+ tambah channel` di bawah baris terakhir dan pilih instrumen dari menu. Kamu juga bisa mengklik dua kali sebuah sample di [Browser](/wiki/browser/) untuk mendapatkan channel sampler baru.
+2. Klik kotak `+ tambah channel` di bawah baris terakhir dan pilih instrumen dari menu. Kamu juga bisa menyeret sebuah sample dari [Browser](/wiki/browser/) ke rack untuk mendapatkan channel sampler baru.
 3. Klik step di baris channel untuk mengaktifkannya. Seret untuk menggambar deretan step.
 4. Klik kanan sebuah step untuk menghapusnya.
 5. Tekan `Space` untuk memutar. Dalam mode Pattern, pattern diulang dalam loop.

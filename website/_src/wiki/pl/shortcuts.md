@@ -1,9 +1,9 @@
 ---
-source: 562e27ae87
+source: ef08d93eb8
 ---
 ![Okno Zarządzaj skrótami: przeszukiwalna lista akcji z klawiszami każdej z nich](/assets/img/wiki/shortcuts.webp)
 
-To domyślne klawisze w wersji 0.1.32 alfa. `Pomoc › Skróty` (`F1`) pokazuje ściągawkę skrótów w programie. `Opcje › Zarządzaj skrótami...` otwiera edytor widoczny na obrazku, w którym je zmieniasz.
+To domyślne klawisze w wersji 0.1.33 alfa. `Pomoc › Skróty` (`F1`) pokazuje ściągawkę skrótów w programie. `Opcje › Zarządzaj skrótami...` otwiera edytor widoczny na obrazku, w którym je zmieniasz.
 
 > W macOS program pokazuje klawisze pod nazwami z Maca: Ctrl jest pokazywany jako ⌘, a Alt jako ⌥.
 
@@ -136,9 +136,10 @@ Te klawisze działają tylko w układu z uruchamianiem klipów.
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Kopiuj, wytnij, wklej |
 | `Ctrl+B` | Duplikuj |
 | `Del` | Usuwa zaznaczenie |
-| `Up` / `Down` | Przesuwa zaznaczenie o półton |
+| `Shift+Up` / `Shift+Down` | Przesuwa zaznaczenie o półton |
 | `Ctrl+Up` / `Ctrl+Down` | Przesuwa zaznaczenie o oktawę |
-| `Left` / `Right` | Przesuwa zaznaczenie o jeden krok siatki |
+| `Shift+Left` / `Shift+Right` | Przesuwa zaznaczenie o jeden krok siatki |
+| `Up` / `Down` / `Left` / `Right` | Przewija widok. Z dodatkiem LYNX `Strzałki przesuwają zaznaczenie bez Shift (LYNX)` oraz w układach Clip-launch i Prostym przesuwają zaznaczenie |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Obraca nuty w obrębie taktu |
 | `Backspace` | Wyłącza lub włącza przyciąganie |
 | `Ctrl+Q` | Szybka kwantyzacja (początki i długości) |
@@ -198,6 +199,8 @@ Każdy klawisz otwiera okno jednego narzędzia nut w Piano Roll.
 | `Shift+Del` | Usuwa zaznaczone klipy i zamyka luki |
 | `Shift+Left` / `Shift+Right` | Przesuń zaznaczone klipy o jeden krok przyciągania w lewo, w prawo |
 | `Shift+Up` / `Shift+Down` | Przesuń zaznaczone klipy o jedną ścieżkę w górę, w dół |
+| `Up` / `Down` | Przewiń widok o jedną ścieżkę w górę, w dół |
+| `Alt+Up` / `Alt+Down` | Przesuń zaznaczone ścieżki w górę, w dół (przewija widok, gdy żadna ścieżka nie jest zaznaczona) |
 | `Alt+Left` / `Alt+Right` | Przesuń zaznaczone klipy w lewo, w prawo o drobny krok, bez przyciągania. `Shift+Alt` robi to samo |
 | `Ctrl+D` | Odznacz klipy i czas |
 | `Shift+I` | Odwróć zaznaczenie |
@@ -216,6 +219,7 @@ Każdy klawisz otwiera okno jednego narzędzia nut w Piano Roll.
 | `9` | Odwraca zaznaczone klipy audio |
 | `Ctrl+Ins` / `Ctrl+Del` | Wstawia, usuwa długość zaznaczenia czasu na wszystkich ścieżkach |
 | `Ctrl+Alt+Ins` | Potnij klipy i wstaw przestrzeń |
+| `Ins` | Potnij klip pod kursorem myszy na najbliższej linii siatki |
 | `Ctrl+Alt+Home` | Zmiana rozmiaru klipów od lewej, włącz lub wyłącz |
 | `Ctrl+Left` / `Ctrl+Right` | Zaznacza poprzedni, następny czas |
 | `Ctrl+Enter` | Zaznacza czas wokół zaznaczenia |
@@ -258,7 +262,9 @@ Każdy klawisz otwiera okno jednego narzędzia nut w Piano Roll.
 | `Enter` | Wczytuje plik do zaznaczonego kanału |
 | `Left` | Zamyka folder albo przechodzi do folderu nadrzędnego |
 | `Right` | Otwiera folder |
-| `F2` | Zmienia nazwę zaznaczonego pluginu (baza pluginów) |
+| `F2` / `Shift+F3` | Poprzedni wynik wyszukiwania |
+| `F3` | Następny wynik wyszukiwania |
+| `Ctrl+Up` | Zamyka wszystkie foldery |
 
 ## Warto wiedzieć
 

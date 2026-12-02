@@ -1,5 +1,5 @@
 ---
-source: ee6ca2a4d9
+source: aa0e682efd
 ---
 LYNX SHARE zachowuje workflow, który znasz: Channel Rack, patterny, Playlist i Mixer, na tych samych klawiszach. Otwiera projekty `.flp` bezpośrednio i potrafi je zapisać z powrotem.
 
@@ -69,9 +69,9 @@ Poziom każdego silnika i to, czego jeszcze brakuje, jest w [PLUGINS.md](https:/
 Otwieranie `.flp` działa bez zainstalowanego FL Studio. Instalacja na tym samym komputerze dodaje dwie rzeczy:
 
 - Fabryczne sample FL Studio i jego bazę pluginów, więc sample i pluginy są znajdowane bez skanowania.
-- Wbudowane fale, sample, impulsy i tabele, których potrzebują niektóre silniki (FL Keys, Soundgoodizer, Maximus i pozostałe oznaczone krzyżykiem w PLUGINS.md). Są czytane z twojej instalacji w czasie działania i nie są dołączane do LYNX SHARE.
+- Wbudowane fale, sample, impulsy i tabele, których potrzebują niektóre silniki (FL Keys, Soundgoodizer, Maximus i pozostałe oznaczone krzyżykiem w PLUGINS.md). Są czytane z twojej instalacji w czasie działania i nie są dołączane do LYNX SHARE. Bez FL Studio te silniki grają zamiast tego własne zestawy danych LYNX SHARE (FL Keys gra własne "Rhodes", "Grand Piano" i "Roto Organ"), więc brzmią podobnie do oryginału, ale nie tak samo. Fabryczne presety FL Studio, "mda Piano" z FL Keys, typy kompresora w racku Harmless i Harmor oraz presety A do D Soundgoodizera nadal wymagają instalacji.
 
-W Linuksie LYNX SHARE szuka FL Studio dla Windows pod Wine. W macOS szuka pakietu aplikacji, ale nie zostało to przetestowane.
+W Linuksie LYNX SHARE szuka FL Studio dla Windows pod Wine. W macOS szuka pakietu aplikacji, ale nie zostało to przetestowane. Jeśli twoja instalacja nie zostanie znaleziona, na przykład na dysku Windows zamontowanym w Linuksie, wskaż jej folder w `Folder FL Studio` w `Opcje › Ustawienia plików (foldery wyszukiwania)...`.
 
 ## Eksport z powrotem do .flp
 

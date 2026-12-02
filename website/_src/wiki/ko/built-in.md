@@ -1,5 +1,5 @@
 ---
-source: 31347b4213
+source: 37d38b692d
 ---
 ![빠른 추가 팔레트: 왼쪽에 악기, 오른쪽에 이펙트가 있고 각각 내장 또는 내장 FL 엔진 표시가 붙어 있다](/assets/img/wiki/quickadd.webp)
 
@@ -56,14 +56,14 @@ FL Studio의 기본 플러그인은 로드되지 않습니다. LYNX SHARE에는 
 
 ## FL Studio 설치가 필요한 엔진
 
-LYNX SHARE에는 Image-Line의 코드, 오디오, 웨이브 데이터가 들어 있지 않습니다. 일부 엔진은 원본 플러그인에 속한 웨이브, 샘플, 임펄스, 테이블이 필요하며, 실행 중에 사용자의 FL Studio 설치 폴더에서 읽어 옵니다. FL Studio가 없으면 대부분은 LYNX SHARE가 직접 생성한 데이터 세트를 재생하므로 어느 컴퓨터에서나 작동하지만, 원본과 똑같은 소리는 나지 않습니다. FL Keys는 샘플 때문에 FL Studio가 필요합니다.
+LYNX SHARE에는 Image-Line의 코드, 오디오, 웨이브 데이터가 들어 있지 않습니다. 일부 엔진은 원본 플러그인에 속한 웨이브, 샘플, 임펄스, 테이블이 필요하며, 실행 중에 사용자의 FL Studio 설치 폴더에서 읽어 옵니다. FL Studio가 없으면 LYNX SHARE 자체 데이터 세트를 재생하므로 어느 컴퓨터에서나 작동하지만, 원본과 똑같은 소리는 나지 않습니다. 이때 FL Keys는 자체 "Rhodes", "Grand Piano", "Roto Organ"을 재생하며, "mda Piano"는 FL Studio가 필요합니다.
 
 | 종류 | 엔진 |
 |---|---|
 | 악기 | FL Keys, DirectWave, BassDrum, Toxic Biohazard, FL Slayer, MiniSynth, Kepler, Transistor Bass, Sawer, Autogun, Fruity DrumSynth Live, BooBass, Harmor, Harmless, GMS, Morphine |
 | 이펙트 | Hardcore, Maximus, Soundgoodizer, Fruity Convolver, Distructor, Vocodex |
 
-파일을 찾지 못하면 이런 엔진을 추가할 때 FL Studio 설치의 데이터 파일을 찾을 수 없거나 읽을 수 없다는 메시지와 함께 실패할 수 있습니다.
+채널 창의 메뉴에 있는 `FL Studio 데이터 사용` 항목과 `LYNX SHARE 자체 데이터 사용` 항목으로 채널이 쓰는 데이터를 둘 중 하나로 바꿉니다. FL Studio의 공장 프리셋, Harmless와 Harmor의 랙 컴프레서 유형, Soundgoodizer의 프리셋 A~D는 설치가 필요합니다.
 
 ## 서드파티 플러그인 대체
 

@@ -1,9 +1,9 @@
 ---
-source: 562e27ae87
+source: ef08d93eb8
 ---
 ![A janela Manage shortcuts: uma lista pesquisável de ações com as teclas de cada uma](/assets/img/wiki/shortcuts.webp)
 
-Estas são as teclas padrão na versão 0.1.32 alfa. `Ajuda › Atalhos` (`F1`) mostra a folha de atalhos dentro do app. `Opções › Gerenciar atalhos...` abre o editor da imagem, onde você os altera.
+Estas são as teclas padrão na versão 0.1.33 alfa. `Ajuda › Atalhos` (`F1`) mostra a folha de atalhos dentro do app. `Opções › Gerenciar atalhos...` abre o editor da imagem, onde você os altera.
 
 > No macOS o app mostra as teclas com os nomes do Mac: Ctrl aparece como ⌘ e Alt como ⌥.
 
@@ -136,9 +136,10 @@ Estas teclas funcionam só no layout de lançamento de clipes.
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copia, recorta, cola |
 | `Ctrl+B` | Duplica |
 | `Del` | Exclui a seleção |
-| `Up` / `Down` | Move a seleção um semitom |
+| `Shift+Up` / `Shift+Down` | Move a seleção um semitom |
 | `Ctrl+Up` / `Ctrl+Down` | Move a seleção uma oitava |
-| `Left` / `Right` | Move a seleção um passo da grade |
+| `Shift+Left` / `Shift+Right` | Move a seleção um passo da grade |
+| `Up` / `Down` / `Left` / `Right` | Rola a visualização. Com o extra do LYNX `As setas movem a seleção sem Shift (LYNX)`, e nos layouts Clip-launch e Simple, elas movem a seleção |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Rotaciona as notas dentro do compasso |
 | `Backspace` | Desliga ou liga a grade |
 | `Ctrl+Q` | Quantização rápida (inícios e durações) |
@@ -198,6 +199,8 @@ Cada tecla abre a caixa de diálogo de uma ferramenta de notas no Piano Roll.
 | `Shift+Del` | Exclui os clipes selecionados e fecha os vãos |
 | `Shift+Left` / `Shift+Right` | Mover os clipes selecionados um passo de grade para a esquerda, para a direita |
 | `Shift+Up` / `Shift+Down` | Mover os clipes selecionados uma faixa para cima, para baixo |
+| `Up` / `Down` | Rolar a visualização uma faixa para cima, para baixo |
+| `Alt+Up` / `Alt+Down` | Mover as faixas selecionadas para cima, para baixo (rola a visualização quando nenhuma faixa está selecionada) |
 | `Alt+Left` / `Alt+Right` | Ajustar os clipes selecionados para a esquerda, para a direita por um passo fino, sem grade. `Shift+Alt` faz o mesmo |
 | `Ctrl+D` | Desmarcar clipes e tempo |
 | `Shift+I` | Inverter a seleção |
@@ -216,6 +219,7 @@ Cada tecla abre a caixa de diálogo de uma ferramenta de notas no Piano Roll.
 | `9` | Inverte os clipes de áudio selecionados |
 | `Ctrl+Ins` / `Ctrl+Del` | Insere, remove a duração da seleção de tempo em todas as faixas |
 | `Ctrl+Alt+Ins` | Fatiar os clipes e inserir espaço |
+| `Ins` | Fatiar o clipe sob o mouse na linha da grade mais próxima |
 | `Ctrl+Alt+Home` | Redimensionar clipes pela esquerda, ligado ou desligado |
 | `Ctrl+Left` / `Ctrl+Right` | Seleciona o tempo anterior, seguinte |
 | `Ctrl+Enter` | Seleciona o tempo em volta da seleção |
@@ -258,7 +262,9 @@ Cada tecla abre a caixa de diálogo de uma ferramenta de notas no Piano Roll.
 | `Enter` | Carrega o arquivo no canal selecionado |
 | `Left` | Fecha a pasta, ou vai para a pasta pai |
 | `Right` | Abre a pasta |
-| `F2` | Renomeia o plugin selecionado (Banco de plugins) |
+| `F2` / `Shift+F3` | Resultado de busca anterior |
+| `F3` | Próximo resultado de busca |
+| `Ctrl+Up` | Fecha todas as pastas |
 
 ## Bom saber
 

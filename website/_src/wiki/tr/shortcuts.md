@@ -1,9 +1,9 @@
 ---
-source: 562e27ae87
+source: ef08d93eb8
 ---
 ![Kısayolları yönet penceresi: her eylemin tuşlarıyla aranabilir bir liste](/assets/img/wiki/shortcuts.webp)
 
-Bunlar 0.1.32 alfadaki varsayılan tuşlardır. `Yardım › Kısayollar` (`F1`) uygulamanın içinde kısayol listesini gösterir. `Seçenekler › Kısayolları yönet...` resimdeki, tuşları değiştirdiğiniz editörü açar.
+Bunlar 0.1.33 alfadaki varsayılan tuşlardır. `Yardım › Kısayollar` (`F1`) uygulamanın içinde kısayol listesini gösterir. `Seçenekler › Kısayolları yönet...` resimdeki, tuşları değiştirdiğiniz editörü açar.
 
 > macOS'ta uygulama tuşları Mac adlarıyla gösterir: Ctrl, ⌘ olarak ve Alt, ⌥ olarak görünür.
 
@@ -136,9 +136,10 @@ Bu tuşlar yalnızca Klip başlatma iş akışında çalışır.
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Kopyala, kes, yapıştır |
 | `Ctrl+B` | Çoğalt |
 | `Del` | Seçimi sil |
-| `Up` / `Down` | Seçimi bir yarım ses taşı |
+| `Shift+Up` / `Shift+Down` | Seçimi bir yarım ses taşı |
 | `Ctrl+Up` / `Ctrl+Down` | Seçimi bir oktav taşı |
-| `Left` / `Right` | Seçimi bir grid step'i taşı |
+| `Shift+Left` / `Shift+Right` | Seçimi bir grid step'i taşı |
+| `Up` / `Down` / `Left` / `Right` | Görünümü kaydır. LYNX ekstrası `Ok tuşları seçimi Shift olmadan taşır (LYNX)` açıkken ve Klip başlatma ile Basit yerleşimlerde seçimi taşırlar |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Notaları ölçü içinde döndür |
 | `Backspace` | Snap'i kapat veya aç |
 | `Ctrl+Q` | Hızlı kuantize (başlangıçlar ve uzunluklar) |
@@ -198,6 +199,8 @@ Her tuş Piano Roll'da bir nota aracının iletişim kutusunu açar.
 | `Shift+Del` | Seçili klipleri sil ve boşlukları kapat |
 | `Shift+Left` / `Shift+Right` | Seçili klipleri bir snap adımı sola, sağa kaydır |
 | `Shift+Up` / `Shift+Down` | Seçili klipleri bir iz yukarı, aşağı kaydır |
+| `Up` / `Down` | Görünümü bir iz yukarı, aşağı kaydır |
+| `Alt+Up` / `Alt+Down` | Seçili izleri yukarı, aşağı taşı (hiç iz seçili değilse görünümü kaydırır) |
 | `Alt+Left` / `Alt+Right` | Seçili klipleri snap olmadan ince bir adımla sola, sağa it. `Shift+Alt` aynısını yapar |
 | `Ctrl+D` | Klip ve zaman seçimini kaldır |
 | `Shift+I` | Seçimi ters çevir |
@@ -216,6 +219,7 @@ Her tuş Piano Roll'da bir nota aracının iletişim kutusunu açar.
 | `9` | Seçili ses kliplerini ters çevir |
 | `Ctrl+Ins` / `Ctrl+Del` | Zaman seçiminin uzunluğunu tüm izlere ekle, tüm izlerden kaldır |
 | `Ctrl+Alt+Ins` | Klipleri dilimle ve boşluk ekle |
+| `Ins` | Farenin altındaki klibi en yakın grid çizgisinden dilimle |
 | `Ctrl+Alt+Home` | Klipleri soldan yeniden boyutlandırma, açık veya kapalı |
 | `Ctrl+Left` / `Ctrl+Right` | Önceki, sonraki zamanı seç |
 | `Ctrl+Enter` | Seçimin çevresindeki zamanı seç |
@@ -258,7 +262,9 @@ Her tuş Piano Roll'da bir nota aracının iletişim kutusunu açar.
 | `Enter` | Dosyayı seçili kanala yükle |
 | `Left` | Klasörü kapat ya da üst klasöre git |
 | `Right` | Klasörü aç |
-| `F2` | Seçili plugin'i yeniden adlandır (Plugin veritabanı) |
+| `F2` / `Shift+F3` | Önceki arama eşleşmesi |
+| `F3` | Sonraki arama eşleşmesi |
+| `Ctrl+Up` | Bütün klasörleri kapat |
 
 ## Bilmekte fayda var
 

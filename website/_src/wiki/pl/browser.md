@@ -1,5 +1,5 @@
 ---
-source: 8df354b49e
+source: 6c5f1723f9
 ---
 ![Browser po lewej stronie z trzema kartami, polem wyszukiwania, drzewem folderów i paskiem odsłuchu](/assets/img/wiki/browser-tree.webp)
 
@@ -10,7 +10,7 @@ Browser pokazuje Twoje foldery z samplami, zawartość bieżącego projektu i pl
 1. Naciśnij `Alt+F8`, aby pokazać Browser.
 2. Na karcie `WSZYSTKO` kliknij folder, aby go otworzyć.
 3. Kliknij plik audio, aby go posłuchać. `Up` i `Down` przechodzą po plikach i odtwarzają każdy z nich.
-4. Kliknij plik dwukrotnie, aby dostać nowy kanał z samplem w [Channel Rack](/wiki/channel-rack/).
+4. Przeciągnij plik na [Channel Rack](/wiki/channel-rack/), aby dostać nowy kanał z samplem, albo kliknij go prawym przyciskiem i wybierz `Otwórz w nowym kanale`.
 5. Albo przeciągnij plik na [Playlist](/wiki/playlist/), aby dostać klip audio.
 
 ## Karty
@@ -31,7 +31,8 @@ Browser pokazuje Twoje foldery z samplami, zawartość bieżącego projektu i pl
 
 | Działanie | Co robi |
 |---|---|
-| Dwuklik | Nowy kanał z samplem |
+| Dwuklik | Ponownie odtwarza plik, tak jak w FL Studio. Z dodatkiem LYNX `Dwuklik na sample w Browser dodaje go do nowego kanału (LYNX)`, a w układzie Clip-launch zawsze, dodaje nowy kanał z samplem |
+| Prawy przycisk › `Otwórz w nowym kanale` | Nowy kanał z samplem |
 | Przeciągnięcie do Channel Rack | Nowy kanał albo upuszczenie na wiersz, aby wczytać sampla właśnie tam |
 | Przeciągnięcie do Playlisty | Klip audio |
 | `Enter` | Wczytuje plik do zaznaczonego kanału |
@@ -39,11 +40,14 @@ Browser pokazuje Twoje foldery z samplami, zawartość bieżącego projektu i pl
 
 Ostatni skrót pozwala przesłuchiwać różne sample na miejscu, gdy pattern gra.
 
+Menu prawego przycisku sampla ma też `Wyślij do Playlisty jako klip audio`, `Otwórz w nowym kanale Samplera`, `Otwórz w nowym kanale Fruity Granulizer`, `Otwórz w nowym kanale Fruity Slicer` i `Otwórz w nowym kanale Slicex`.
+
 ## Inne typy plików
 
 - **Projekt**: dwuklik go otwiera.
 - **Plik MIDI**: dwuklik otwiera go jako projekt.
-- **SoundFont lub SFZ**: klik daje odsłuch, dwuklik tworzy kanał LYNX Soundfont (albo wczytuje plik do zaznaczonego).
+- **SoundFont lub SFZ**: klik daje odsłuch, dwuklik tworzy kanał LYNX Soundfont (albo wczytuje plik do zaznaczonego). Dla pliku `.sf2` lub `.sf3` prawy przycisk › `Otwórz w DirectWave` otwiera preset jako nowy kanał DirectWave, a `Wyślij do zaznaczonego DirectWave` wczytuje go do zaznaczonego kanału DirectWave.
+- **Instrument DirectWave, GigaStudio lub Kontakt** (`.dwp`, `.dwb`, `.gig`, niezabezpieczony `.nki`): dwuklik albo prawy przycisk › `Otwórz w nowym kanale` tworzy z nim kanał DirectWave, a `Wyślij do zaznaczonego kanału` wczytuje go do zaznaczonego kanału DirectWave. Plik `.gig` z kilkoma instrumentami pyta, którego użyć. Zabezpieczone biblioteki Kontakt są odrzucane.
 - **Preset miksera**: dwuklik wczytuje go na zaznaczone inserty Mixera albo przeciągnij go na insert.
 - **Preset efektu**: przeciągnij go na insert Mixera.
 
@@ -53,7 +57,7 @@ Pozycja Baza pluginów zawiera wbudowane instrumenty i efekty LYNX SHARE oraz za
 
 - Kliknij instrument dwukrotnie, aby dodać go jako nowy kanał, albo przeciągnij go na Channel Rack.
 - Kliknij efekt dwukrotnie, aby dodać go do zaznaczonego inserta [Mixera](/wiki/mixer/), albo przeciągnij go na insert lub na slot efektu.
-- `F2` zmienia nazwę zaznaczonego pluginu.
+- Kliknij plugin prawym przyciskiem i wybierz `Zmień nazwę...`, aby zmienić jego nazwę. Domyślnie nie ma do tego klawisza: `F2` to w FL Studio klawisz poprzedniego wyniku wyszukiwania.
 - Kliknij plugin prawym przyciskiem i wybierz `Przenieś do folderu`, aby posortować pluginy w folderach. Menu slotu w Mixerze i menu dodawania w Channel Rack wymieniają wtedy każdy folder najwyższego poziomu.
 
 ## Karta PROJEKT
@@ -80,7 +84,7 @@ Użyj `Dodaj folder` na liście folderów Browsera, aby dodać folder z samplami
 
 ## Klawisze
 
-Klawisze strzałek, `Enter` i `F2` działają, gdy Browser ma fokus.
+Klawisze strzałek, `Enter`, `F2` i `F3` działają, gdy Browser ma fokus.
 
 | Polecenie | Klawisz | Co robi |
 |---|---|---|
@@ -93,14 +97,16 @@ Klawisze strzałek, `Enter` i `F2` działają, gdy Browser ma fokus.
 | Otwórz folder | `Right` | Otwiera folder |
 | Wczytaj | `Enter` | Wczytuje plik do zaznaczonego kanału |
 | Krok i wczytanie | `Shift+Up` / `Shift+Down` | Przechodzi do poprzedniego lub następnego pliku i wczytuje go do zaznaczonego kanału |
-| Zmień nazwę pluginu | `F2` | Zmienia nazwę zaznaczonego pluginu w bazie pluginów |
+| Poprzedni wynik wyszukiwania | `F2` / `Shift+F3` | Zaznacza poprzedni element pasujący do wyszukiwania |
+| Następny wynik wyszukiwania | `F3` | Zaznacza następny element pasujący do wyszukiwania |
+| Zwiń strukturę | `Ctrl+Up` | Zamyka wszystkie foldery |
 
 ## Warto wiedzieć
 
 - Usunięcie folderu z listy nie kasuje go z dysku.
 - `F8` i `Alt+F8` to dwie różne rzeczy. `F8` to wybór pluginu, `Alt+F8` to Browser.
 - Wyniki wyszukiwania pochodzą z indeksu budowanego w tle. `Odśwież indeks wyszukiwania` w menu Browsera buduje go od nowa.
-- `Enter` wczytuje plik do zaznaczonego kanału. Dwuklik tworzy nowy kanał.
+- `Enter` wczytuje plik do zaznaczonego kanału. Dwuklik na samplu tylko go odtwarza, chyba że włączony jest dodatek LYNX `Dwuklik na sample w Browser dodaje go do nowego kanału (LYNX)` (układ Clip-launch zawsze go dodaje).
 
 ## Powiązane
 

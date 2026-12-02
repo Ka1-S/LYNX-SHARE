@@ -39,7 +39,7 @@ crashing plugin cannot take your session down.
 • Your projects: opens FL Studio projects (.flp, also zipped) with their patterns, notes, mixer, automation and samples; opens and
 saves Ableton Live 11/12 sets (.als), Session clips included; opens and saves DAWproject files (.dawproject) for
 Bitwig, Studio One, Cubase and other apps; exports .flp back to FL Studio, saves .flm copies for FL Studio Mobile and exports MIDI files; imports FL Studio Mobile projects (.flm,
-partial), GarageBand projects (.band, partial), BandLab projects (.blx, partial) and MIDI files. LYNX SHARE does not open Bitwig's own .bwproject files: export a DAWproject from Bitwig.
+partial), GarageBand projects (.band, partial), BandLab projects (.blx, partial) and MIDI files. DirectWave, SoundFont, GigaStudio (.gig) and unprotected Kontakt (.nki) instruments open as DirectWave channels, and a video file can go on the Playlist and be exported with the mix. LYNX SHARE does not open Bitwig's own .bwproject files: export a DAWproject from Bitwig.
 • Tracker modules: .mod, .xm, .s3m and .it files open with their samples, patterns and tempo, and a built-in tracker
 edits the notes.
 • Arrange faster: a Sections lane for whole song parts, track clips with their own notes, hide or deactivate tracks to

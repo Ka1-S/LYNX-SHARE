@@ -1,9 +1,9 @@
 ---
-source: 562e27ae87
+source: ef08d93eb8
 ---
 ![La finestra Gestisci scorciatoie: un elenco di azioni con ricerca e i tasti di ciascuna](/assets/img/wiki/shortcuts.webp)
 
-Questi sono i tasti predefiniti nella 0.1.32 alpha. `Aiuto › Scorciatoie` (`F1`) mostra l'elenco delle scorciatoie dentro l'app. `Opzioni › Gestisci scorciatoie...` apre l'editor mostrato nell'immagine, dove le cambi.
+Questi sono i tasti predefiniti nella 0.1.33 alpha. `Aiuto › Scorciatoie` (`F1`) mostra l'elenco delle scorciatoie dentro l'app. `Opzioni › Gestisci scorciatoie...` apre l'editor mostrato nell'immagine, dove le cambi.
 
 > Su macOS l'app mostra i tasti con i nomi del Mac: Ctrl appare come ⌘ e Alt come ⌥.
 
@@ -136,9 +136,10 @@ Questi tasti funzionano solo nel flusso a lancio di clip.
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copia, taglia, incolla |
 | `Ctrl+B` | Duplica |
 | `Del` | Elimina la selezione |
-| `Up` / `Down` | Sposta la selezione di un semitono |
+| `Shift+Up` / `Shift+Down` | Sposta la selezione di un semitono |
 | `Ctrl+Up` / `Ctrl+Down` | Sposta la selezione di un'ottava |
-| `Left` / `Right` | Sposta la selezione di uno step della griglia |
+| `Shift+Left` / `Shift+Right` | Sposta la selezione di uno step della griglia |
+| `Up` / `Down` / `Left` / `Right` | Scorre la vista. Con l'extra di LYNX `Le frecce spostano la selezione senza Maiusc (LYNX)`, e nei layout Clip-launch e Simple, spostano la selezione |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Ruota le note all'interno della battuta |
 | `Backspace` | Snap disattivato o attivato |
 | `Ctrl+Q` | Quantizzazione rapida (inizi e durate) |
@@ -198,6 +199,8 @@ Ogni tasto apre la finestra di uno strumento per le note nel Piano Roll.
 | `Shift+Del` | Elimina le clip selezionate e chiude gli spazi |
 | `Shift+Left` / `Shift+Right` | Sposta le clip selezionate di uno step di snap a sinistra, a destra |
 | `Shift+Up` / `Shift+Down` | Sposta le clip selezionate di una traccia in su, in giù |
+| `Up` / `Down` | Scorre la vista di una traccia in su, in giù |
+| `Alt+Up` / `Alt+Down` | Sposta le tracce selezionate in su, in giù (scorre la vista se nessuna traccia è selezionata) |
 | `Alt+Left` / `Alt+Right` | Sposta le clip selezionate a sinistra, a destra di un passo fine, senza snap. `Shift+Alt` fa lo stesso |
 | `Ctrl+D` | Deseleziona clip e tempo |
 | `Shift+I` | Inverte la selezione |
@@ -216,6 +219,7 @@ Ogni tasto apre la finestra di uno strumento per le note nel Piano Roll.
 | `9` | Reverse delle clip audio selezionate |
 | `Ctrl+Ins` / `Ctrl+Del` | Inserisce, rimuove la durata della selezione temporale su tutte le tracce |
 | `Ctrl+Alt+Ins` | Taglia le clip e inserisce spazio |
+| `Ins` | Taglia la clip sotto il mouse alla linea di griglia più vicina |
 | `Ctrl+Alt+Home` | Ridimensionamento delle clip da sinistra, attivo o disattivo |
 | `Ctrl+Left` / `Ctrl+Right` | Seleziona il tempo precedente, successivo |
 | `Ctrl+Enter` | Seleziona il tempo attorno alla selezione |
@@ -258,7 +262,9 @@ Ogni tasto apre la finestra di uno strumento per le note nel Piano Roll.
 | `Enter` | Carica il file nel canale selezionato |
 | `Left` | Chiude la cartella, o va alla cartella superiore |
 | `Right` | Apre la cartella |
-| `F2` | Rinomina il plugin selezionato (Database dei plugin) |
+| `F2` / `Shift+F3` | Risultato di ricerca precedente |
+| `F3` | Risultato di ricerca successivo |
+| `Ctrl+Up` | Chiude tutte le cartelle |
 
 ## Da sapere
 

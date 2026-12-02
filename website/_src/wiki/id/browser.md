@@ -1,5 +1,5 @@
 ---
-source: 8df354b49e
+source: 6c5f1723f9
 ---
 ![Browser di sisi kiri dengan tiga tab, kotak pencarian, pohon folder, dan strip pratinjau](/assets/img/wiki/browser-tree.webp)
 
@@ -10,7 +10,7 @@ Browser menampilkan folder sample kamu, isi proyek saat ini, dan plugin yang dik
 1. Tekan `Alt+F8` untuk menampilkan Browser.
 2. Di tab `SEMUA`, klik sebuah folder untuk membukanya.
 3. Klik file audio untuk mendengarnya. `Up` dan `Down` berpindah antar file dan memainkan pratinjau masing-masing.
-4. Klik dua kali file itu untuk mendapatkan channel baru berisi sample tersebut di [Channel Rack](/wiki/channel-rack/).
+4. Seret file itu ke [Channel Rack](/wiki/channel-rack/) untuk mendapatkan channel baru berisi sample tersebut, atau klik kanan file itu dan pilih `Buka di channel baru`.
 5. Atau seret file ke [Playlist](/wiki/playlist/) untuk mendapatkan clip audio.
 
 ## Tab
@@ -31,7 +31,8 @@ Browser menampilkan folder sample kamu, isi proyek saat ini, dan plugin yang dik
 
 | Aksi | Hasilnya |
 |---|---|
-| Klik dua kali | Channel baru berisi sample |
+| Klik dua kali | Memainkan pratinjau file lagi, seperti di FL Studio. Dengan ekstra LYNX `Klik ganda sample di Browser untuk menambahkannya ke channel baru (LYNX)`, dan selalu di tata letak Clip-launch, klik dua kali menambahkan channel baru berisi sample |
+| Klik kanan › `Buka di channel baru` | Channel baru berisi sample |
 | Seret ke Channel Rack | Channel baru, atau lepaskan di sebuah baris untuk memuatnya di sana |
 | Seret ke Playlist | Clip audio |
 | `Enter` | Memuat file ke channel yang dipilih |
@@ -39,11 +40,14 @@ Browser menampilkan folder sample kamu, isi proyek saat ini, dan plugin yang dik
 
 Yang terakhir memungkinkan kamu mendengarkan berbagai sample langsung di tempat selagi pattern diputar.
 
+Menu klik kanan sebuah sample juga punya `Kirim ke Playlist sebagai clip audio`, `Buka di channel Sampler baru`, `Buka di channel Fruity Granulizer baru`, `Buka di channel Fruity Slicer baru`, dan `Buka di channel Slicex baru`.
+
 ## Jenis file lain
 
 - **Proyek**: klik dua kali untuk membukanya.
 - **File MIDI**: klik dua kali untuk membukanya sebagai proyek.
-- **SoundFont atau SFZ**: klik untuk mempratinjau, klik dua kali untuk membuat channel LYNX Soundfont (atau memuatnya ke channel yang dipilih).
+- **SoundFont atau SFZ**: klik untuk mempratinjau, klik dua kali untuk membuat channel LYNX Soundfont (atau memuatnya ke channel yang dipilih). Untuk `.sf2` atau `.sf3`, klik kanan › `Buka di DirectWave` membuka preset sebagai channel DirectWave baru, dan `Kirim ke DirectWave terpilih` memuatnya ke channel DirectWave yang dipilih.
+- **Instrumen DirectWave, GigaStudio, atau Kontakt** (`.dwp`, `.dwb`, `.gig`, `.nki` yang tidak terproteksi): klik dua kali, atau klik kanan › `Buka di channel baru`, membuat channel DirectWave dengan instrumen itu, dan `Kirim ke channel terpilih` memuatnya ke channel DirectWave yang dipilih. File `.gig` dengan beberapa instrumen menanyakan instrumen mana yang dipakai. Library Kontakt yang terproteksi ditolak.
 - **Preset Mixer**: klik dua kali untuk memuatnya ke insert Mixer yang dipilih, atau seret ke sebuah insert.
 - **Preset efek**: seret ke insert Mixer.
 
@@ -53,7 +57,7 @@ Entri Database plugin mencantumkan instrumen dan efek bawaan LYNX SHARE serta pl
 
 - Klik dua kali sebuah instrumen untuk menambahkannya sebagai channel baru, atau seret ke Channel Rack.
 - Klik dua kali sebuah efek untuk menambahkannya ke insert [Mixer](/wiki/mixer/) yang dipilih, atau seret ke sebuah insert atau slot efek.
-- `F2` mengganti nama plugin yang dipilih.
+- Klik kanan sebuah plugin dan pilih `Ganti nama...` untuk mengganti namanya. Secara bawaan ini tidak punya tombol: `F2` adalah tombol FL Studio untuk hasil pencarian sebelumnya.
 - Klik kanan sebuah plugin dan pilih `Pindahkan ke folder` untuk menyortir plugin ke dalam folder. Menu slot Mixer dan menu tambah Channel Rack lalu mencantumkan setiap folder teratas.
 
 ## Tab PROYEK
@@ -80,7 +84,7 @@ Pakai `Tambah folder` di daftar folder Browser untuk menambahkan folder berisi s
 
 ## Tombol
 
-Tombol panah, `Enter`, dan `F2` hanya bekerja jika Browser sedang fokus.
+Tombol panah, `Enter`, `F2`, dan `F3` hanya bekerja jika Browser sedang fokus.
 
 | Perintah | Tombol | Hasilnya |
 |---|---|---|
@@ -93,14 +97,16 @@ Tombol panah, `Enter`, dan `F2` hanya bekerja jika Browser sedang fokus.
 | Buka folder | `Right` | Membuka folder |
 | Muat | `Enter` | Memuat file ke channel yang dipilih |
 | Pindah dan muat | `Shift+Up` / `Shift+Down` | Pindah ke file sebelumnya atau berikutnya dan memuatnya ke channel yang dipilih |
-| Ganti nama plugin | `F2` | Mengganti nama plugin yang dipilih di Database plugin |
+| Hasil pencarian sebelumnya | `F2` / `Shift+F3` | Memilih item sebelumnya yang cocok dengan pencarian |
+| Hasil pencarian berikutnya | `F3` | Memilih item berikutnya yang cocok dengan pencarian |
+| Ciutkan struktur | `Ctrl+Up` | Menutup semua folder |
 
 ## Perlu diketahui
 
 - Menghapus folder dari daftar tidak menghapusnya dari disk.
 - `F8` dan `Alt+F8` berbeda. `F8` adalah pemilih plugin, `Alt+F8` adalah Browser.
 - Hasil pencarian berasal dari indeks yang dibangun di latar belakang. `Segarkan indeks pencarian` di menu Browser membangunnya ulang.
-- `Enter` memuat file ke channel yang dipilih. Klik dua kali membuat channel baru.
+- `Enter` memuat file ke channel yang dipilih. Klik dua kali pada sample hanya memainkan pratinjaunya, kecuali ekstra LYNX `Klik ganda sample di Browser untuk menambahkannya ke channel baru (LYNX)` menyala (tata letak Clip-launch selalu menambahkannya).
 
 ## Terkait
 

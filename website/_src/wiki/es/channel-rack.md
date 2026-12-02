@@ -1,5 +1,5 @@
 ---
-source: 0f5d8ab83e
+source: 3eabc9aab4
 ---
 ![El Channel Rack con filas de pasos](/assets/img/rack.webp)
 
@@ -8,7 +8,7 @@ El Channel Rack lista todos los instrumentos (canales) del proyecto, uno por fil
 ## Hacer un patrón de batería
 
 1. Pulsa `F6` para mostrar el Channel Rack.
-2. Haz clic en el cuadro `+ añadir canal` bajo la última fila y elige un instrumento del menú. También puedes hacer doble clic en un sample del [Browser](/wiki/browser/) para crear un canal de sampler nuevo.
+2. Haz clic en el cuadro `+ añadir canal` bajo la última fila y elige un instrumento del menú. También puedes arrastrar un sample del [Browser](/wiki/browser/) al rack para crear un canal de sampler nuevo.
 3. Haz clic en los pasos de la fila del canal para activarlos. Arrastra para dibujar una tanda de pasos.
 4. Haz clic derecho en un paso para borrarlo.
 5. Pulsa `Space` para reproducir. En el modo Patrón, el patrón se repite en bucle.

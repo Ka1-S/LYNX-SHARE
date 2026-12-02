@@ -1,5 +1,5 @@
 ---
-source: 0f5d8ab83e
+source: 3eabc9aab4
 ---
 ![Het Channel Rack met steprijen](/assets/img/rack.webp)
 
@@ -8,7 +8,7 @@ Het Channel Rack toont elk instrument (kanaal) van het project, één per rij, m
 ## Een drumpattern maken
 
 1. Druk op `F6` om het Channel Rack te tonen.
-2. Klik op het vak `+ kanaal toevoegen` onder de laatste rij en kies een instrument uit het menu. Je kunt ook in de [Browser](/wiki/browser/) op een sample dubbelklikken voor een nieuw samplerkanaal.
+2. Klik op het vak `+ kanaal toevoegen` onder de laatste rij en kies een instrument uit het menu. Je kunt ook een sample uit de [Browser](/wiki/browser/) naar het rack slepen voor een nieuw samplerkanaal.
 3. Klik op steps in de rij van het kanaal om ze aan te zetten. Sleep om een reeks steps te tekenen.
 4. Rechtsklik op een step om hem te wissen.
 5. Druk op `Space` om af te spelen. In de Pattern-modus loopt het pattern in een lus.

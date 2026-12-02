@@ -1,5 +1,5 @@
 ---
-source: ee6ca2a4d9
+source: aa0e682efd
 ---
 LYNX SHARE mempertahankan alur kerja yang sudah kamu kenal: Channel Rack, pattern, Playlist, dan Mixer, dengan tombol yang sama. Program ini membuka proyek `.flp` secara langsung dan bisa menulisnya kembali.
 
@@ -69,9 +69,9 @@ Tingkat setiap engine, dan apa yang masih kurang dari masing-masing, ada di [PLU
 Membuka `.flp` bisa dilakukan tanpa FL Studio terpasang. Instalasi di komputer yang sama menambah dua hal:
 
 - Sample pabrikan FL Studio dan database plugin-nya, sehingga sample dan plugin ditemukan tanpa pemindaian.
-- Gelombang, sample, impulse, dan tabel bawaan yang dibutuhkan sebagian engine (FL Keys, Soundgoodizer, Maximus, dan yang lain yang bertanda belati di PLUGINS.md). Semuanya dibaca dari instalasimu saat dijalankan dan tidak disertakan dengan LYNX SHARE.
+- Gelombang, sample, impulse, dan tabel bawaan yang dibutuhkan sebagian engine (FL Keys, Soundgoodizer, Maximus, dan yang lain yang bertanda belati di PLUGINS.md). Semuanya dibaca dari instalasimu saat dijalankan dan tidak disertakan dengan LYNX SHARE. Tanpa FL Studio, engine ini memainkan set data milik LYNX SHARE sendiri (FL Keys memainkan "Rhodes", "Grand Piano", dan "Roto Organ" miliknya sendiri), jadi suaranya mirip dengan aslinya tetapi tidak sama. Preset pabrikan FL Studio, "mda Piano" milik FL Keys, tipe kompresor rack di Harmless dan Harmor, serta preset A sampai D milik Soundgoodizer tetap memerlukan instalasinya.
 
-Di Linux, LYNX SHARE mencari FL Studio Windows di bawah Wine. Di macOS, app bundle-nya dicari, tetapi ini belum dites.
+Di Linux, LYNX SHARE mencari FL Studio Windows di bawah Wine. Di macOS, app bundle-nya dicari, tetapi ini belum dites. Jika instalasimu tidak ditemukan, misalnya di drive Windows yang di-mount di Linux, pilih foldernya di `Folder FL Studio` pada `Opsi › Pengaturan file (folder pencarian)...`.
 
 ## Ekspor kembali ke .flp
 

@@ -1,5 +1,5 @@
 ---
-source: ee6ca2a4d9
+source: aa0e682efd
 ---
 LYNX SHARE behält die Arbeitsweise, die du kennst: ein Channel Rack, Patterns, eine Playlist und einen Mixer, auf denselben Tasten. Es öffnet `.flp`-Projekte direkt und kann auch eines zurückschreiben.
 
@@ -69,9 +69,9 @@ Die Stufe jeder Engine und das, was ihr noch fehlt, steht in [PLUGINS.md](https:
 Eine `.flp` zu öffnen funktioniert auch ohne installiertes FL Studio. Eine Installation auf demselben Computer bringt zwei Dinge dazu:
 
 - Die Werks-Samples von FL Studio und seine Plugin-Datenbank, damit Samples und Plugins ohne Scan gefunden werden.
-- Die eingebauten Wellenformen, Samples, Impulse und Tabellen, die manche Engines brauchen (FL Keys, Soundgoodizer, Maximus und die anderen, die in PLUGINS.md mit einem Kreuz markiert sind). Sie werden zur Laufzeit aus deiner Installation gelesen und nicht mit LYNX SHARE ausgeliefert.
+- Die eingebauten Wellenformen, Samples, Impulse und Tabellen, die manche Engines brauchen (FL Keys, Soundgoodizer, Maximus und die anderen, die in PLUGINS.md mit einem Kreuz markiert sind). Sie werden zur Laufzeit aus deiner Installation gelesen und nicht mit LYNX SHARE ausgeliefert. Ohne FL Studio spielen diese Engines stattdessen eigene Datensätze von LYNX SHARE (FL Keys spielt sein eigenes „Rhodes“, „Grand Piano“ und „Roto Organ“): Sie klingen nah am Original, aber nicht gleich. Die Werkspresets von FL Studio, „mda Piano“ von FL Keys, die Rack-Kompressortypen von Harmless und Harmor und die Presets A bis D von Soundgoodizer brauchen weiterhin die Installation.
 
-Unter Linux sucht LYNX SHARE nach einem Windows-FL-Studio unter Wine. Unter macOS wird nach dem App-Bundle gesucht, das ist aber ungetestet.
+Unter Linux sucht LYNX SHARE nach einem Windows-FL-Studio unter Wine. Unter macOS wird nach dem App-Bundle gesucht, das ist aber ungetestet. Wird deine Installation nicht gefunden, etwa auf einem unter Linux eingebundenen Windows-Laufwerk, wähle ihren Ordner unter `FL-Studio-Ordner` in `Optionen › Dateieinstellungen (Suchordner)...`.
 
 ## Zurück nach .flp exportieren
 

@@ -25,7 +25,7 @@ LYNX SHARE는 비트와 곡을 만들기 위한 무료 오픈 소스 디지털 �
 • 가벼움: 락프리(lock-free) 오디오 엔진이 채널과 믹서 트랙을 CPU 코어 전체에 분산하고, 쉬고 있는 채널은 건너뛰며, 긴 오디오는 디스크에서 스트리밍합니다.
 • 풍부한 구성: 신스(웨이브테이블, FM, 말렛 악기를 물리 모델로 만든 LYNX Model), 드럼 머신, 샘플러, EQ, 컴프레서, 리미터, 리버브, 딜레이, 피치 보정, 비주얼라이저 등 100개가 넘는 내장 악기와 이펙트, 그리고 모든 노브에 쓸 수 있는 모듈레이터(LFO, 엔벨로프 팔로어, 스텝 시퀀서 등).
 • 내 플러그인 그대로: VST3, CLAP, VST2 악기와 이펙트를 호스팅하며, 플러그인마다 별도의 샌드박스 프로세스에서 실행할 수 있어 플러그인이 크래시가 나도 세션은 멈추지 않습니다.
-• 내 프로젝트: FL Studio 프로젝트(.flp, zip 포함)를 패턴, 노트, 믹서, 오토메이션, 샘플과 함께 엽니다. Ableton Live 11/12 세트(.als)를 Session 클립까지 포함해 열고 저장하며, Bitwig, Studio One, Cubase 등 다른 앱을 위한 DAWproject 파일(.dawproject)도 열고 저장합니다. .flp로 FL Studio에 다시 내보내고, FL Studio Mobile용 .flm 사본도 저장하고, MIDI 파일도 내보내고, FL Studio Mobile 프로젝트(.flm, 일부), GarageBand 프로젝트(.band, 일부), BandLab 프로젝트(.blx, 일부)와 MIDI 파일을 가져옵니다. LYNX SHARE는 Bitwig 고유의 .bwproject 파일은 열지 못합니다. Bitwig에서 DAWproject로 내보내세요.
+• 내 프로젝트: FL Studio 프로젝트(.flp, zip 포함)를 패턴, 노트, 믹서, 오토메이션, 샘플과 함께 엽니다. Ableton Live 11/12 세트(.als)를 Session 클립까지 포함해 열고 저장하며, Bitwig, Studio One, Cubase 등 다른 앱을 위한 DAWproject 파일(.dawproject)도 열고 저장합니다. .flp로 FL Studio에 다시 내보내고, FL Studio Mobile용 .flm 사본도 저장하고, MIDI 파일도 내보내고, FL Studio Mobile 프로젝트(.flm, 일부), GarageBand 프로젝트(.band, 일부), BandLab 프로젝트(.blx, 일부)와 MIDI 파일을 가져옵니다. DirectWave, SoundFont, GigaStudio(.gig), 보호되지 않은 Kontakt(.nki) 악기는 DirectWave 채널로 열리고, 동영상 파일은 플레이리스트에 올려 믹스와 함께 내보낼 수 있습니다. LYNX SHARE는 Bitwig 고유의 .bwproject 파일은 열지 못합니다. Bitwig에서 DAWproject로 내보내세요.
 • 트래커 모듈: .mod, .xm, .s3m, .it 파일을 샘플, 패턴, 템포와 함께 열고, 내장 트래커로 노트를 편집합니다.
 • 더 빠른 어레인지: 곡의 부분 전체를 다루는 섹션 레인, 자기 노트를 가진 트랙 클립, CPU를 아끼는 트랙 숨기기와 비활성화, 모든 동작을 찾는 명령 검색, 복사와 붙여넣기가 되는 나란한 프로젝트 두 개.
 • 함께 음악 만들기: 프로젝트를 파일 하나로 보내거나, 최대 세 명의 친구와 실시간으로 편집합니다. 종단 간 암호화됩니다.

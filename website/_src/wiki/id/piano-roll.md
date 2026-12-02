@@ -1,5 +1,5 @@
 ---
-source: 8efeb22d7c
+source: 3ab5da0fe5
 ---
 ![Piano Roll](/assets/img/pianoroll.webp)
 
@@ -59,7 +59,7 @@ Klik penggaris untuk mengatur posisi. `Ctrl`+seret, seret dengan klik kanan, ata
 |---|---|
 | Snap | "Main" mengikuti snap di toolbar utama, atau pilih satu untuk jendela ini. |
 | Chord | Mengklik membuat chord yang dipilih, dengan not yang diklik sebagai root. `Shift+N` kembali ke not tunggal. Daftar yang sama adalah `Stempel akor` di menu Piano roll. |
-| Tangga nada | Menyorot not dari sebuah tangga nada. Tombol terpisah men-snap not baru dan not yang dipindahkan, serta MIDI masuk, ke tangga nada yang dipilih. Not yang dipindahkan lalu bergerak per langkah tangga nada, sehingga chord tetap berada di tangga nada, dan `Up` serta `Down` memindahkan satu langkah tangga nada. |
+| Tangga nada | Menyorot not dari sebuah tangga nada. Tombol terpisah men-snap not baru dan not yang dipindahkan, serta MIDI masuk, ke tangga nada yang dipilih. Not yang dipindahkan lalu bergerak per langkah tangga nada, sehingga chord tetap berada di tangga nada, dan `Shift+Up` serta `Shift+Down` memindahkan satu langkah tangga nada. |
 | Slide (`S`) | Not baru menjadi not slide. Not yang sedang berbunyi meluncur ke sana (glide 808). |
 | Ghost note (`Alt+V`) | Menampilkan not channel lain di belakang notemu. |
 | Warna not | Not baru mendapat warna ini. Ada 16. |
@@ -97,9 +97,10 @@ Kolom `Skrip` di menu `Alat` mencantumkan skrip piano roll: milik LYNX SHARE sen
 | Salin, potong, tempel | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Menyalin, memotong, atau menempel not |
 | Duplikat | `Ctrl+B` | Menduplikasi seleksi |
 | Hapus | `Del` | Menghapus seleksi |
-| Transpose | `Up` / `Down` | Menggeser seleksi satu semiton |
+| Transpose | `Shift+Up` / `Shift+Down` | Menggeser seleksi satu semiton |
 | Transpose oktaf | `Ctrl+Up` / `Ctrl+Down` | Menggeser seleksi satu oktaf |
-| Geser sedikit | `Left` / `Right` | Menggeser seleksi satu langkah grid |
+| Geser sedikit | `Shift+Left` / `Shift+Right` | Menggeser seleksi satu langkah grid |
+| Gulir | `Up` / `Down` / `Left` / `Right` | Menggulir tampilan. Dengan ekstra LYNX `Tombol panah memindahkan pilihan tanpa Shift (LYNX)`, dan di tata letak Clip-launch dan Sederhana, tombol ini menggeser seleksi |
 | Kuantisasi cepat | `Ctrl+Q` | Mengkuantisasi awal dan panjang |
 | Kuantisasi awal | `Shift+Q` | Mengkuantisasi awalnya saja |
 | Cacah | `Ctrl+U` | Mencacah not ke grid |

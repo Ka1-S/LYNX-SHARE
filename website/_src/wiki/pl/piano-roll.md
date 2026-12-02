@@ -1,5 +1,5 @@
 ---
-source: 8efeb22d7c
+source: 3ab5da0fe5
 ---
 ![Piano Roll](/assets/img/pianoroll.webp)
 
@@ -59,7 +59,7 @@ Kliknij linijkę, żeby ustawić pozycję. `Ctrl`+przeciągnięcie, przeciągni�
 |---|---|
 | Przyciąganie | "Główne" podąża za przyciąganiem na głównym pasku narzędzi albo wybierasz własne dla tego okna. |
 | Akord | Kliknięcie tworzy wybrany akord, z klikniętą nutą jako prymą. `Shift+N` wraca do pojedynczych nut. Ta sama lista to `Stempel akordu` w menu Piano Roll. |
-| Skala | Podświetla nuty skali. Osobny przycisk przyciąga nowe i przesunięte nuty oraz przychodzące MIDI do wybranej skali. Przesunięte nuty przesuwają się wtedy o stopnie skali, więc akord zostaje w skali, a `Up` i `Down` przesuwają o jeden stopień skali. |
+| Skala | Podświetla nuty skali. Osobny przycisk przyciąga nowe i przesunięte nuty oraz przychodzące MIDI do wybranej skali. Przesunięte nuty przesuwają się wtedy o stopnie skali, więc akord zostaje w skali, a `Shift+Up` i `Shift+Down` przesuwają o jeden stopień skali. |
 | Slide (`S`) | Nowe nuty są nutami slide. Brzmiąca nuta ślizga się do nich (glide 808). |
 | Nuty-duchy (`Alt+V`) | Pokazuje nuty innych kanałów za twoimi. |
 | Kolor nut | Nowe nuty dostają ten kolor. Jest ich 16. |
@@ -97,9 +97,10 @@ Kolumna `Skrypty` menu `Narzędzia` wymienia skrypty Piano Roll: własne skrypty
 | Kopiuj, wytnij, wklej | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Kopiuje, wycina lub wkleja nuty |
 | Duplikuj | `Ctrl+B` | Duplikuje zaznaczenie |
 | Usuń | `Del` | Usuwa zaznaczenie |
-| Transpozycja | `Up` / `Down` | Przesuwa zaznaczenie o półton |
+| Transpozycja | `Shift+Up` / `Shift+Down` | Przesuwa zaznaczenie o półton |
 | Transpozycja o oktawę | `Ctrl+Up` / `Ctrl+Down` | Przesuwa zaznaczenie o oktawę |
-| Przesunięcie | `Left` / `Right` | Przesuwa zaznaczenie o jeden krok siatki |
+| Przesunięcie | `Shift+Left` / `Shift+Right` | Przesuwa zaznaczenie o jeden krok siatki |
+| Przewijanie | `Up` / `Down` / `Left` / `Right` | Przewija widok. Z dodatkiem LYNX `Strzałki przesuwają zaznaczenie bez Shift (LYNX)` oraz w układach Clip-launch i Prostym przesuwają zaznaczenie |
 | Szybka kwantyzacja | `Ctrl+Q` | Kwantyzuje początki i długości |
 | Kwantyzacja początków | `Shift+Q` | Kwantyzuje tylko początki |
 | Cięcie | `Ctrl+U` | Tnie nuty do siatki |

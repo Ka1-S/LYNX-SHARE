@@ -1,5 +1,5 @@
 ---
-source: 0f5d8ab83e
+source: 3eabc9aab4
 ---
 ![Das Channel Rack mit Step-Zeilen](/assets/img/rack.webp)
 
@@ -8,7 +8,7 @@ Das Channel Rack listet jedes Instrument (jeden Kanal) des Projekts auf, eines p
 ## Ein Drum-Pattern bauen
 
 1. Drücke `F6`, um das Channel Rack anzuzeigen.
-2. Klicke auf das Feld `+ Kanal hinzufügen` unter der letzten Zeile und wähle im Menü ein Instrument. Du kannst auch im [Browser](/wiki/browser/) ein Sample doppelklicken, um einen neuen Sampler-Kanal zu erhalten.
+2. Klicke auf das Feld `+ Kanal hinzufügen` unter der letzten Zeile und wähle im Menü ein Instrument. Du kannst auch ein Sample aus dem [Browser](/wiki/browser/) auf das Rack ziehen, um einen neuen Sampler-Kanal zu erhalten.
 3. Klicke in der Zeile des Kanals auf Steps, um sie einzuschalten. Ziehe, um eine Reihe von Steps zu zeichnen.
 4. Klicke mit rechts auf einen Step, um ihn zu löschen.
 5. Drücke `Space`, um abzuspielen. Im Pattern-Modus läuft das Pattern in einer Schleife.
