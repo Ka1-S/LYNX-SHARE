@@ -1952,10 +1952,10 @@ int AudioEngine::snapInputKey (int key) const noexcept
     return scale > 0 ? notetools::snapToScale (key, inputScaleRoot.load(), scale) : key;
 }
 
-void AudioEngine::previewSample (std::shared_ptr<const SampleData> sample, bool loop, float gain, bool audioEditor)
+void AudioEngine::previewSample (std::shared_ptr<const SampleData> sample, bool loop, float gain, bool audioEditor, std::int64_t startFrame)
 {
     if (preview != nullptr)
-        preview->play (std::move (sample), loop, gain, audioEditor);
+        preview->play (std::move (sample), loop, gain, audioEditor, startFrame);
 }
 
 void AudioEngine::previewScrub (std::shared_ptr<const SampleData> sample, std::int64_t startFrame)

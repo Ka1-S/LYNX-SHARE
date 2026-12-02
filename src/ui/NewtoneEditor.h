@@ -38,4 +38,7 @@ void setNewtoneShotState (juce::Component& editor, const juce::String& state);
 double newtonePaintMs (juce::Component& editor, int paints);
 // Round 190li (--newtoneshot190li): the editor's Edit menu, for a picture
 juce::PopupMenu newtoneEditMenuForSnapshot (juce::Component& editor);
+// Round 190uc (--round190uctest, issue #372): drive an editor made above as a click would ("knobbox:N", "knob:N",
+// "preview", "previewing", "toplaylist"; see NewtoneEditor::testCommand)
+juce::String newtoneTestCommand (juce::Component& editor, const juce::String& command);
 } // namespace lynx

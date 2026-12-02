@@ -20,7 +20,8 @@ public:
 
     // UI thread. nullptr to stop. `loop`: plays it over and over (the audio editor's loop playback).
     // `editor`: the Audio Editor's playback, whose level also follows its volume knob (setEditorVolume) while it plays.
-    void play (std::shared_ptr<const SampleData> sample, bool loop = false, float gain = 0.8f, bool editor = false);
+    // `startFrame` (round 190uc): where it starts in the sample (an edited version of what plays now goes on from there).
+    void play (std::shared_ptr<const SampleData> sample, bool loop = false, float gain = 0.8f, bool editor = false, std::int64_t startFrame = 0);
     // A Browser preview: like play(), and the level also follows the preview volume (setVolume) while it plays.
     // `onBeat` (the Browser's "Preview in time", round 190aq): while the transport plays, the sample starts when the
     // next beat is heard (setTransport, setSyncLatency); with the transport stopped it starts at once.

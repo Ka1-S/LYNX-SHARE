@@ -14,7 +14,7 @@ PreviewPlayer::PreviewPlayer()
     kernel.setQuality (flrs::liveQuality);
 }
 
-void PreviewPlayer::play (std::shared_ptr<const SampleData> sample, bool loop, float newGain, bool forEditor)
+void PreviewPlayer::play (std::shared_ptr<const SampleData> sample, bool loop, float newGain, bool forEditor, std::int64_t startFrame)
 {
     std::shared_ptr<const SampleData> old;
     {
@@ -26,7 +26,8 @@ void PreviewPlayer::play (std::shared_ptr<const SampleData> sample, bool loop, f
         pendingBrowser = false;
         pendingOnBeat = false;
         pendingEditor = forEditor;
-        pendingStart = pendingEnd = 0;
+        pendingStart = std::max<std::int64_t> (0, startFrame);
+        pendingEnd = 0;
         pendingFade = false;
         pendingScrub = false;
         hasPending = true;

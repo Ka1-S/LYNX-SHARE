@@ -945,10 +945,10 @@ juce::String formatsCheck()
 
 namespace lynx
 {
-juce::String AudioEngine::openStandInDevice (double sampleRate, int blockSize)
+juce::String AudioEngine::openStandInDevice (double sampleRate, int blockSize, std::function<void (const juce::AudioBuffer<float>&)> tap)
 {
     player.setProcessor (&graph);
-    deviceManager.addAudioDeviceType (std::make_unique<standin::Type> (sampleRate, blockSize));
+    deviceManager.addAudioDeviceType (std::make_unique<standin::Type> (sampleRate, blockSize, 2, std::move (tap)));
     if (const auto e = deviceManager.initialise (0, 2, nullptr, true); e.isNotEmpty())
         return e;
     deviceManager.addAudioCallback (this);

@@ -270,6 +270,11 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   FL Studio 360) and 32 x Surge XT **961 MB** (was 1,045; FL Studio 963).
 
 **Fixed**
+- Newtone ("Pitch-correct sample"): the Center, Variation and Transition knobs now move when you turn them and keep
+  their value. They did their job but stayed where they were, and the next turn started from the old value (#372). An
+  edit made while the preview plays now carries on from where the preview is instead of starting it over, and the
+  preview no longer repaints the whole note view 30 times a second (a 3-minute sample's view took ~96 ms to draw; now ~25 ms,
+  and only the playhead is redrawn while it plays).
 - The Piano roll's Chord helper now reads the key from the selected chord and the chords before it, with the Piano
   roll's scale, a key marker or the project key as a strong hint. C, F, then Dm7 now reads as C major with Dm7 as ii7,
   not D Dorian with Dm7 as i (#369). The related keys and borrowed chords follow that key. The Key menu's "The selected
