@@ -171,4 +171,5 @@ TEST (slotcopy190ua_extra_listed_and_on)
     // FL's History names of the two drops (live 12-02, raw f08h / f12h)
     CHECK (std::string (undonames::names (undonames::Action::effectAdd).fl) == "insert effect plugin");
     CHECK (std::string (undonames::names (undonames::Action::effectReplace).fl) == "replace effect plugin");
+    CHECK (std::string (undonames::names (undonames::Action::insertState).fl) == "load mixer state"); // (raw m04z)
 }

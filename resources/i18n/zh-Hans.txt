@@ -13651,3 +13651,4 @@ countries: cn sg
 "There are no available effect slots on the mixer track." = "该混音器轨道没有空闲的效果槽。"
 "Drag an effect slot onto another insert to copy it (LYNX)" = "将效果槽拖到另一个插入轨以复制 (LYNX)"
 "Drag a slot's name from the Mixer's effect slots onto another mixer track: a copy of the effect with its exact settings (its mix and on / off too) goes into that track's first free slot, or into the slot you drop it on. FL Studio copies an effect by dragging \"Save preset as...\" from the slot's menu, which works here as well. Its only switch is here." = "把混音器效果槽中某个槽的名称拖到另一条混音器轨道上：效果的副本连同其全部设置（包括混合量和开 / 关）会放入该轨道的第一个空槽，或放入你松开的那个槽。FL Studio 通过从槽菜单拖动 \"Save preset as...\" 来复制效果，这里同样可用。唯一的开关在这里。"
+"Tree display" = "树状显示"

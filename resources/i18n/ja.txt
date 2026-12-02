@@ -13651,3 +13651,4 @@ countries: jp
 "There are no available effect slots on the mixer track." = "ミキサートラックに空いているエフェクトスロットがありません。"
 "Drag an effect slot onto another insert to copy it (LYNX)" = "エフェクトスロットを別のインサートへドラッグしてコピー (LYNX)"
 "Drag a slot's name from the Mixer's effect slots onto another mixer track: a copy of the effect with its exact settings (its mix and on / off too) goes into that track's first free slot, or into the slot you drop it on. FL Studio copies an effect by dragging \"Save preset as...\" from the slot's menu, which works here as well. Its only switch is here." = "ミキサーのエフェクトスロットからスロット名を別のミキサートラックへドラッグすると、設定そのまま (ミックスとオン / オフも) のエフェクトのコピーがそのトラックの最初の空きスロット、またはドロップしたスロットに入ります。FL Studio はスロットのメニューの \"Save preset as...\" をドラッグしてエフェクトをコピーし、ここでも同じように使えます。スイッチはここだけです。"
+"Tree display" = "ツリー表示"

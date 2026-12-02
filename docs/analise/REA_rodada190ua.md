@@ -29,6 +29,27 @@ settings were not touched; the Mixer layout was set to Extra large and back to W
 | The slot name dragged in the panel | Driven by injected input, a press on a slot's name opened its window and no drag happened (relative and absolute moves, slow and fast). FL's manual says a name can be dragged within the list to reorder; LYNX already does (round 170b: onto an empty slot moves, onto a filled one swaps). Not reproduced here. | f02, f04p, f05p |
 | Colour | "Random color" on the source slot: the Mixer shows no slot colour; LYNX's slot menu has FL's colour items greyed (no slot colour in LYNX), so nothing to carry. | f22p |
 
+## Follow-up: the whole mixer track (esiowry's picture, the coordinator 12-02 10:20)
+
+FL's insert right-click menu › File › **"Save mixer track state as..."** (Shift+Ctrl+S) has the same drag icon. Checked
+live 10:22-10:26 on a second copy of Thief (`thief2.flp`), raw `m*.png`:
+
+| What | FL 2026 | Frame |
+|---|---|---|
+| The drag | From the File submenu's item; the menus close, the ghost is the item with its key; hint "Dragging Main Vox.fst". | m03c, m04a |
+| Drop on another strip | The target takes the **whole state**: its effect chain is **replaced** (Insert 27's six effects gone, Main Vox's nine in their slot places, empty slots 2 and 9 too), its **fader level**, its **name** ("Main Vox") and **colour** (green); the target is selected. The source is unchanged. | m04z, m05z |
+| History | **"Load mixer state"** | m04z |
+| Undo | One Ctrl+Z restores the target (its name, colour, fader, effects). | m06z |
+| Drop on the Effects panel | Loads onto the panel's track (dropped on Main Vox's own panel: one more "Load mixer state" row, nothing visible changes). | m07z |
+| The File submenu | Open mixer track state..., Save mixer track state as... (Shift+Ctrl+S, drag icon), Browse states, the States list, and a ticked **Tree display** at the end. LYNX had all of them but Tree display (plus its own Copy / Paste mixer track state); LYNX now shows Tree display ticked and greyed (its States list is flat). | issue picture, m03c |
+
+LYNX: the File submenu's "Save mixer track state as..." is the same draggable item (`slotdrag::trackPayloadFor`); a drop
+on a strip (every layout), on the Effects panel (its track), on a Playlist mixer row or a Session mixer strip loads the
+source's state now (every plugin's running settings, `liveEffectSlot` per slot; new instances) with
+`ProjectFile::applyMixerTrackState (…, takeName = true)`: effects, level, pan, stereo separation, phase / swap, EQ, name and
+colour; the routing, input and arm stay. One undo step `undonames::Action::insertState` ("load mixer state"; Live layout:
+"Paste"). FL records a step for a drop onto the track itself; LYNX records none when nothing changes.
+
 ## What LYNX does (round 190ua)
 
 - `core/SlotCopy.h` (no JUCE): `firstFreeRow` (the lowest empty row among those shown), `copyOf` (a new device: a new

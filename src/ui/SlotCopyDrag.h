@@ -33,10 +33,16 @@ struct Payload
     std::uint64_t instance = 0;    // its running identity (the drop finds it again if the chain changed meanwhile)
     slotcopy::Mode mode = slotcopy::Mode::flPreset;
     juce::String name;             // what the hint bar says is dragged
+    // FL's insert menu › File › "Save mixer track state as..." dragged (round 190ua, the issue's follow-up): the whole
+    // track `track` (its effects with their running states, level, pan, stereo, EQ, name and colour; not its routing)
+    // goes onto the track it is dropped on, replacing what that track had (FL: "load mixer state")
+    bool wholeTrack = false;
 };
 
 // The payload of effect `slot` of insert `track` (nullopt: no such effect).
 std::optional<Payload> payloadFor (AudioEngine& engine, int track, int slot, slotcopy::Mode mode);
+// The payload of the whole mixer track `track` (nullopt: no such track).
+std::optional<Payload> trackPayloadFor (AudioEngine& engine, int track);
 
 // A component that takes a dragged effect.
 struct Target
@@ -52,6 +58,7 @@ struct Target
 // state (AudioEngine::liveEffectSlot). One undo step: "insert effect plugin" (FL), or "replace effect plugin" when it
 // replaced a filled slot. A full insert: FL's box "There are no available effect slots on the mixer track." and nothing
 // changes. Returns what happened.
+// A whole track's payload: the state onto `toTrack` (row ignored), one undo step "load mixer state"; index 0 = done.
 slotcopy::Result apply (const Payload& payload, int toTrack, int row);
 
 // The drag. begin() takes over the mouse until its button is released (Escape cancels): `ghost` (FL: the dragged menu item)
