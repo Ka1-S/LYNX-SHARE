@@ -4,6 +4,7 @@
 // export parity test, round 190hn's export stress test): callbacks of `block` samples at `rate` from a thread of its
 // own, a few times faster than real time. No window, no driver.
 
+#include <functional>
 #include <utility>
 
 #include <juce_audio_devices/juce_audio_devices.h>
@@ -12,8 +13,11 @@ namespace lynx::standin
 {
 struct Device final : juce::AudioIODevice, private juce::Thread
 {
-    Device (double sampleRate, int blockSize, int pauseMs)
-        : juce::AudioIODevice ("Stand-in device", "LYNX self-test"), juce::Thread ("stand-in device"), rate (sampleRate), block (blockSize), pause (pauseMs)
+    // `tap` (round 190uc): called on the device thread with each callback's output, as the engine wrote it
+    using Tap = std::function<void (const juce::AudioBuffer<float>&)>;
+    Device (double sampleRate, int blockSize, int pauseMs, Tap outputTap = {})
+        : juce::AudioIODevice ("Stand-in device", "LYNX self-test"), juce::Thread ("stand-in device"), rate (sampleRate), block (blockSize), pause (pauseMs),
+          tap (std::move (outputTap))
     {
     }
     ~Device() override { close(); }
@@ -76,7 +80,11 @@ private:
             {
                 const juce::ScopedLock sl (callbackLock);
                 if (callback != nullptr)
+                {
                     callback->audioDeviceIOCallbackWithContext (nullptr, 0, data.getArrayOfWritePointers(), data.getNumChannels(), block, {});
+                    if (tap)
+                        tap (data);
+                }
             }
             juce::Thread::sleep (pause);
         }
@@ -84,6 +92,7 @@ private:
 
     const double rate;
     const int block, pause;
+    const Tap tap;
     juce::BigInteger outsNow;
     juce::AudioBuffer<float> data;
     juce::CriticalSection callbackLock;
@@ -94,8 +103,8 @@ private:
 // the device type that lists the one device (AudioDeviceManager::addAudioDeviceType, then initialise)
 struct Type final : juce::AudioIODeviceType
 {
-    Type (double sampleRate, int blockSize, int pauseMs = 2)
-        : juce::AudioIODeviceType ("LYNX self-test"), rate (sampleRate), block (blockSize), pause (pauseMs)
+    Type (double sampleRate, int blockSize, int pauseMs = 2, Device::Tap outputTap = {})
+        : juce::AudioIODeviceType ("LYNX self-test"), rate (sampleRate), block (blockSize), pause (pauseMs), tap (std::move (outputTap))
     {
     }
     void scanForDevices() override {}
@@ -105,11 +114,12 @@ struct Type final : juce::AudioIODeviceType
     bool hasSeparateInputsAndOutputs() const override { return false; }
     juce::AudioIODevice* createDevice (const juce::String& out, const juce::String&) override
     {
-        return out == "Stand-in device" ? new Device (rate, block, pause) : nullptr;
+        return out == "Stand-in device" ? new Device (rate, block, pause, tap) : nullptr;
     }
 
 private:
     const double rate;
     const int block, pause;
+    const Device::Tap tap;
 };
 } // namespace lynx::standin

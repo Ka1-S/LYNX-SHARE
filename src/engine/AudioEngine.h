@@ -527,7 +527,8 @@ public:
     void setPreviewVolume (double volume) noexcept;
     double getPreviewVolume() const noexcept { return previewVolume; }
     // Plays a sound made in memory through the same preview output (the start-up sound). UI thread.
-    void previewSample (std::shared_ptr<const SampleData> sample, bool loop = false, float gain = 0.8f, bool audioEditor = false);
+    void previewSample (std::shared_ptr<const SampleData> sample, bool loop = false, float gain = 0.8f, bool audioEditor = false,
+                        std::int64_t startFrame = 0);
     // Round natives190kj: FL Edison's Scrub button — the audio editor's sample from `startFrame`, its speed then set with
     // setPreviewScrubSpeed (× normal, negative = backward, 0 = held). A previewSample (nullptr) ends it. UI thread.
     void previewScrub (std::shared_ptr<const SampleData> sample, std::int64_t startFrame);
@@ -1437,8 +1438,8 @@ public:
     static juce::String exportLiveSelfTest (const std::function<void (const juce::String&)>& log = {}, const juce::StringArray& plugins = {});
     // Self-tests (round 190hn, engine/ShortExportTest.cpp): an engine made without a device plays through a stand-in one
     // (engine/StandInAudioDevice.h: callbacks of `blockSize` from its own thread, faster than real time). Message thread;
-    // empty = opened.
-    juce::String openStandInDevice (double sampleRate, int blockSize);
+    // empty = opened. `tap` (round 190uc): receives each callback's output on the device thread (what a device would play).
+    juce::String openStandInDevice (double sampleRate, int blockSize, std::function<void (const juce::AudioBuffer<float>&)> tap = {});
     void closeStandInDevice();
     // %APPDATA%\LYNX\audio-glitches.log: a line each time callbacks run over their deadline (at most every 2 s).
     static juce::File glitchLogFile();

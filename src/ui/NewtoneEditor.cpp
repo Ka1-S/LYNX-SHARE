@@ -7,6 +7,7 @@
 #include "ui/NewtoneEditor.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 #include <set>
@@ -210,9 +211,9 @@ public:
         centreKnob.slider.setTextValueSuffix (" %");
         variationKnob.slider.setTextValueSuffix (" %");
         transitionKnob.slider.setTextValueSuffix (" %");
-        hookSlider (centreKnob, [this] (double v) { newtonefx::applyCentre (notes, v / 100.0, selection()); });
-        hookSlider (variationKnob, [this] (double v) { newtonefx::applyVariation (notes, v / 100.0, selection()); });
-        hookSlider (transitionKnob, [this] (double v) { newtonefx::applyTransition (notes, v / 100.0, selection()); });
+        hookSlider (centreKnob, [this] (double v) { applyKnob (0, v / 100.0); });
+        hookSlider (variationKnob, [this] (double v) { applyKnob (1, v / 100.0); });
+        hookSlider (transitionKnob, [this] (double v) { applyKnob (2, v / 100.0); });
 
         for (int k = 0; k < 12; ++k)
             keyBox.addItem (noteNames[k], k + 1);
@@ -807,10 +808,42 @@ private:
         return all;
     }
 
+    // Issue #372 (round 190uc): the Center / Variation / Transition knobs. They act on the selected notes, or on every
+    // note when none is selected. Every note used to be passed as an explicit list, and the track keeps the knob's
+    // value only for "no list" (newtonefx::applyCentre...), so the knob, drawn from that value, never moved: the edit
+    // was heard, the knob stayed where it was, and the next drag started from the old value. Now no selection means
+    // the track's own knob (saved with the notes, undoable); with notes selected the knob shows what was last set for
+    // that selection. `which` 0 Center (0..1), 1 Variation (0..2), 2 Transition (0..2).
+    std::vector<int> knobTargets() const { return selected.empty() ? std::vector<int> {} : selection(); }
+    double knobAmount (int which) const
+    {
+        if (! selected.empty() && selectionKnob[(std::size_t) which] >= 0.0)
+            return selectionKnob[(std::size_t) which];
+        return which == 0 ? notes.centre : which == 1 ? notes.variation : notes.transition;
+    }
+    void applyKnob (int which, double amount)
+    {
+        const auto targets = knobTargets();
+        if (which == 0)
+            newtonefx::applyCentre (notes, amount, targets);
+        else if (which == 1)
+            newtonefx::applyVariation (notes, amount, targets);
+        else
+            newtonefx::applyTransition (notes, amount, targets);
+        selectionKnob[(std::size_t) which] = targets.empty() ? -1.0 : std::clamp (amount, 0.0, which == 0 ? 1.0 : 2.0);
+    }
+    std::array<double, 3> selectionKnob { -1.0, -1.0, -1.0 }; // (-1: the track's value)
+    std::set<int> selectionKnobFor; // the selection selectionKnob belongs to
+
     void selectionChanged()
     {
         for (auto it = selected.begin(); it != selected.end();)
             it = *it < 0 || *it >= (int) notes.pitches.size() ? selected.erase (it) : std::next (it);
+        if (selected != selectionKnobFor) // (another selection: its knobs start from the track's values)
+        {
+            selectionKnob = { -1.0, -1.0, -1.0 };
+            selectionKnobFor = selected;
+        }
         updatePanel();
         repaint();
     }
@@ -848,9 +881,9 @@ private:
             k->setVisible (noteMode);
             k->slider.setEnabled (one);
         }
-        centreKnob.slider.setValue (notes.centre * 100.0, juce::dontSendNotification);
-        variationKnob.slider.setValue (notes.variation * 100.0, juce::dontSendNotification);
-        transitionKnob.slider.setValue (notes.transition * 100.0, juce::dontSendNotification);
+        centreKnob.slider.setValue (knobAmount (0) * 100.0, juce::dontSendNotification);
+        variationKnob.slider.setValue (knobAmount (1) * 100.0, juce::dontSendNotification);
+        transitionKnob.slider.setValue (knobAmount (2) * 100.0, juce::dontSendNotification);
         panelTitle.setText (selected.empty() ? tr ("Note: select one or more notes")
                                              : selected.size() == 1 ? tr ("Note {0}", { juce::String (*selected.begin() + 1) })
                                                                     : tr ("{0} notes selected", { juce::String ((int) selected.size()) }),
@@ -994,6 +1027,7 @@ private:
                     safe->commit();
             });
         }
+        selectionKnob = { -1.0, -1.0, -1.0 }; // (new notes, an undo: the knobs show the track's values)
         selectionChanged();
         if (fresh && flLook() && getHeight() > 0)
             centreRowsOnNotes();
@@ -1053,8 +1087,10 @@ private:
             if (auto* fx = slotIn (song))
                 fx->state = state;
         });
+        // Round 190uc (issue #372): an edit while the preview plays goes on from where it is (it started over from the
+        // beginning at every knob release or note drag, heard as the playback jumping back)
         if (previewing)
-            startPreview();
+            startPreview (std::max (0.0, engine.getPreviewPosition()));
         updateButtons();
         updatePanel();
         repaint();
@@ -1125,7 +1161,7 @@ private:
         repaint();
     }
 
-    void startPreview()
+    void startPreview (double from = 0.0)
     {
         const auto* fx = currentSlot();
         if (fx == nullptr || sample == nullptr)
@@ -1136,7 +1172,7 @@ private:
         if (flLook() && out != nullptr && (hasTimeSelection() || cursorAt > 0))
             out = newtonefx::cropped (*out, previewOffset(), hasTimeSelection() ? timeSelB : (std::int64_t) out->frames()); // (FL plays the selection, or from the cursor)
         previewSource = out;
-        engine.previewSample (out, flLook() && looping, 0.8f);
+        engine.previewSample (out, flLook() && looping, 0.8f, false, (std::int64_t) from);
         startTimerHz (30);
     }
 
@@ -1198,6 +1234,7 @@ private:
         while (std::any_of (song.playlist.begin(), song.playlist.end(),
                             [&] (const Clip& c) { return c.track == lane && c.start < start + length && c.end() > start; }))
             ++lane;
+        lastSent = file;
         const auto path = file.getFullPathName().toStdString();
         const auto name = title.toStdString();
         engine.editSong ([=] (Song& s) {
@@ -1218,6 +1255,8 @@ private:
         });
         status.setText (tr ("Sent to the Playlist (track {0})", { juce::String (lane + 1) }), juce::dontSendNotification);
     }
+
+    juce::File lastSent; // (the last Send to Playlist's file: --round190uctest)
 
     static bool writeWav (const SampleData& out, const juce::File& file)
     {
@@ -1469,12 +1508,28 @@ private:
                     }
                 }
             }
-            repaint (flLook() ? flBody() : canvasArea());
+            // Round 190uc (issue #372): only where the playhead was and is now (the whole view was repainted 30 times a second)
+            if (flLook())
+            {
+                const auto pos = engine.getPreviewPosition();
+                const auto x = pos >= 0.0 ? (int) xOfOutput (pos + previewOffset()) : -1;
+                if (x != shownPlayheadX)
+                {
+                    const auto top = timeRulerArea().getY(), bottom = flCanvas().getBottom();
+                    for (const auto at : { shownPlayheadX, x })
+                        if (at >= 0)
+                            repaint (juce::Rectangle<int>::leftTopRightBottom (at - 2, top, at + 3, bottom));
+                    shownPlayheadX = x;
+                }
+            }
+            else
+                repaint (canvasArea());
         }
         else
             stopTimer();
     }
     int silentTicks = 0;
+    int shownPlayheadX = -1; // (the FL look's preview playhead as last painted)
 
     // -------------------------------------------------------------------------------------------------- geometry
     juce::Rectangle<int> contentArea() const
@@ -1722,6 +1777,32 @@ private:
     bool oldLook = false; // (--newtoneshot "lynxlook": the round-165g layout, for the paint before / after only)
 public:
     juce::PopupMenu editMenuForSnapshot() { return editMenu(); } // (round 190li: --newtoneshot190li)
+    // Round 190uc (--round190uctest, issue #372): "knobbox:N" (the FL-look knob N's box, "x y w h"), "knob:N" (its value
+    // as drawn, 0..1), "preview" (the Play button), "previewing" ("1" / "0"), "toplaylist" (Send to Playlist: the
+    // file written, "" = none)
+    juce::String testCommand (const juce::String& command)
+    {
+        const auto n = command.fromFirstOccurrenceOf (":", false, false).getIntValue();
+        const auto knob = n == 0 ? Hit::knobCentre : n == 1 ? Hit::knobVariation : Hit::knobTrans;
+        if (command.startsWith ("knobbox:"))
+        {
+            const auto b = hitBox (knob).getSmallestIntegerContainer();
+            return juce::String (b.getX()) + " " + juce::String (b.getY()) + " " + juce::String (b.getWidth()) + " " + juce::String (b.getHeight());
+        }
+        if (command.startsWith ("knob:"))
+            return juce::String (knobValue (knob), 6);
+        if (command == "preview")
+            togglePreview();
+        if (command == "previewing")
+            return previewing ? "1" : "0";
+        if (command == "toplaylist")
+        {
+            lastSent = juce::File();
+            sendToPlaylist();
+            return lastSent.getFullPathName();
+        }
+        return {};
+    }
     void shotState (const juce::String& state)
     {
         const auto arg = state.fromFirstOccurrenceOf (":", false, false);
@@ -2033,8 +2114,8 @@ private:
         }
 
         // the knobs: CENTER 0..100 %, VARIATION 0..200 % (100 % at the top), TRANS 0..100 % (FL's Max / default values)
-        flKnob (g, Hit::knobCentre, notes.centre, flnt::centreArc, tr ("CENTER"), 566.0f, 40.0f);
-        flKnob (g, Hit::knobVariation, notes.variation / 2.0, flnt::variationArc, tr ("VARIATION"), 607.0f, 50.0f);
+        flKnob (g, Hit::knobCentre, knobValue (Hit::knobCentre), flnt::centreArc, tr ("CENTER"), 566.0f, 40.0f);
+        flKnob (g, Hit::knobVariation, knobValue (Hit::knobVariation), flnt::variationArc, tr ("VARIATION"), 607.0f, 50.0f);
         {
             // (FL marks a knob's non-zero default with a dot outside the ring: Variation's 100 %)
             const auto c = hitBox (Hit::knobVariation).getCentre();
@@ -2042,7 +2123,7 @@ private:
             g.setColour (flnt::variationArc);
             g.fillEllipse (juce::Rectangle<float> (2.5f, 2.5f).withCentre ({ c.x + 22.5f * std::sin (a), c.y - 22.5f * std::cos (a) }));
         }
-        flKnob (g, Hit::knobTrans, std::min (1.0, notes.transition), flnt::transArc, tr ("TRANS"), 658.0f, 40.0f);
+        flKnob (g, Hit::knobTrans, knobValue (Hit::knobTrans), flnt::transArc, tr ("TRANS"), 658.0f, 40.0f);
 
         // FL's level meter at the right edge (the preview's level while it plays)
         const auto meter = juce::Rectangle<float> (710.0f + shift, 2.0f, 14.0f, 84.0f);
@@ -2247,20 +2328,41 @@ private:
             // the detected pitch, moved with the note (drift and variation applied), joined to the note before
             if (! pitchTrack.empty())
             {
+                // Round 190uc (issue #372): at most a point per half pixel, and none far outside the view. Zoomed out on a long
+                // sample the line had a point per analysis hop (36,000 for three minutes, stroked twice): a full paint took
+                // ~96 ms, and the preview repainted the view 30 times a second, which kept the message thread busy all the time.
                 const auto [s0, s1] = std::pair<std::int64_t, std::int64_t> { p.origStart, p.voicedEnd() };
-                for (auto f = std::max<std::int64_t> (0, s0 / pitchHop); f < std::min<std::int64_t> ((std::int64_t) pitchTrack.size(), s1 / pitchHop + 1); ++f)
+                const auto fEnd = std::min<std::int64_t> ((std::int64_t) pitchTrack.size(), s1 / pitchHop + 1);
+                float lastX = -1.0e9f;
+                juce::Point<float> held;
+                bool holding = false;
+                for (auto f = std::max<std::int64_t> (0, s0 / pitchHop); f < fEnd; ++f)
                 {
                     const auto v = pitchTrack[(std::size_t) f];
                     if (v < 0.0 || std::abs (v - p.origPitch) > 1.5 || f * pitchHop < s0 || f * pitchHop >= s1)
                         continue;
                     const auto px = xOfOutput ((double) p.curStart + (double) (f * pitchHop - p.origStart) / std::max (1e-6, p.stretch));
+                    if (px > (float) area.getRight() + 8.0f)
+                        break; // (the rest of the note is off the view)
+                    if (px < (float) area.getX() - 8.0f)
+                        continue;
                     const auto py = yOfPitch (p.origPitch + p.shift + p.drift * (v - p.origPitch));
+                    if (lineOpen && px - lastX < 0.5f)
+                    {
+                        held = { px, py }; // (closer than half a pixel: the latest one is kept for the next step)
+                        holding = true;
+                        continue;
+                    }
                     if (! lineOpen)
                         pitchLine.startNewSubPath (px, py);
                     else
                         pitchLine.lineTo (px, py);
+                    lastX = px;
+                    holding = false;
                     lineOpen = true;
                 }
+                if (holding)
+                    pitchLine.lineTo (held);
                 // a note followed by silence ends its line; a legato one joins the next note
                 lineOpen = lineOpen && p.voicedEnd() + (std::int64_t) (0.02 * (sample != nullptr ? sample->sampleRate : 44100.0)) >= p.origEnd;
             }
@@ -2313,21 +2415,21 @@ private:
     // the knobs' 0..1 positions: Center 0..100 %, Variation 0..200 % (FL's default 100 % at the top), Trans 0..100 %
     double knobValue (Hit h) const
     {
-        return h == Hit::knobCentre ? notes.centre : h == Hit::knobVariation ? notes.variation / 2.0 : std::min (1.0, notes.transition);
+        return h == Hit::knobCentre ? knobAmount (0) : h == Hit::knobVariation ? knobAmount (1) / 2.0 : std::min (1.0, knobAmount (2));
     }
     void setKnob (Hit h, double v01, bool done)
     {
         v01 = std::clamp (v01, 0.0, 1.0);
         if (h == Hit::knobCentre)
-            newtonefx::applyCentre (notes, v01, selection());
+            applyKnob (0, v01);
         else if (h == Hit::knobVariation)
-            newtonefx::applyVariation (notes, v01 * 2.0, selection());
+            applyKnob (1, v01 * 2.0);
         else
-            newtonefx::applyTransition (notes, v01, selection());
+            applyKnob (2, v01);
         if (done)
             commit();
         else
-            repaint();
+            repaint (headerArea()); // (the knob; the notes' pitch lines follow at the release's commit)
     }
 
     // FL's WAVOptionsMenu (TSynthEditorForm): File, Edit, Select and Zoom; the header buttons open their own part, a
@@ -3337,6 +3439,13 @@ void setNewtoneShotState (juce::Component& editor, const juce::String& state)
 {
     if (auto* e = dynamic_cast<NewtoneEditor*> (&editor))
         e->shotState (state);
+}
+
+juce::String newtoneTestCommand (juce::Component& editor, const juce::String& command)
+{
+    if (auto* e = dynamic_cast<NewtoneEditor*> (&editor))
+        return e->testCommand (command);
+    return {};
 }
 
 juce::PopupMenu newtoneEditMenuForSnapshot (juce::Component& editor)
