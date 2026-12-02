@@ -313,7 +313,11 @@ void MenuEditorPage::refreshButtons()
     removeSepButton.setEnabled (r != nullptr && menucustom::isUserSeparator (r->key));
     shownToggle.setEnabled (r != nullptr && ! menucustom::isUserSeparator (r->key));
     shownToggle.setToggleState (r != nullptr && ! r->hidden, juce::dontSendNotification);
-    colourBox.setEnabled (r != nullptr && ! r->separator && ! r->header);
+    if (const auto on = r != nullptr && ! r->separator && ! r->header; on != colourBox.isEnabled())
+    {
+        colourBox.setEnabled (on);
+        colourBox.resized(); // (the look and feel sets the text's colour, greyed or not, when it places the text)
+    }
     colourBox.setSelectedId (r != nullptr ? r->colour + 1 : 1, juce::dontSendNotification);
     const auto& s = menuui::store();
     resetButton.setEnabled (s.touches (menuId));
