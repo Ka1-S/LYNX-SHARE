@@ -31,6 +31,12 @@ bool isVideoFile (const juce::File& file);
 // a file that does not exist when the video has no sound that can be read. Handed to the sample library at start-up
 // (round als190ka, issue #193: the sound of a Live set's video clips).
 juce::File soundTrackWav (const juce::File& video);
+// Round 190ud (issue #375): an M4A / AAC file the sample library hands over (engine/SampleLibrary setSoundFileDecoder),
+// decoded to a checked 32-bit float WAV in the cache (Windows: Media Foundation; Linux: the user's ffmpeg); blocking, any
+// thread. When it can't be (no ffmpeg on Linux / the file can't be decoded) a file that does not exist, and the user is
+// told once per file and session (soundFileProblem: a notice; with no ffmpeg its button shows how to install it).
+juce::File soundFileWav (const juce::File& file);
+void soundFileProblem (const juce::File& file, bool noDecoder);
 // Adds `file` as a clip at song time `songSeconds` on video track `track` (−1: the first track with room, a new
 // track when none has); one undo step. False when no decoder can read it (the user is told why).
 bool importVideo (AudioEngine& engine, const juce::File& file, double songSeconds, int track = -1);

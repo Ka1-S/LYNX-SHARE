@@ -66,3 +66,14 @@ void allowMainThreadStack (std::size_t bytes);
 // getCreationTime gives st_ctime there, the last change of the file's inode).
 double fileBirthSeconds (const juce::File& file);
 } // namespace lynx::platform
+
+namespace lynx
+{
+// ffmpeg (the program the user installed): on the PATH, in the usual install folders, or the one the user located
+// (remembered in the settings folder). For the video export, the video tracks and (round 190ud, issue #375) the M4A / AAC
+// samples on Linux. An empty File when there is none.
+juce::File findFfmpeg();
+void setFfmpegLocation (const juce::File& exe);
+// tests (round 190ud): findFfmpeg finds none while hidden (the "install ffmpeg" message's check)
+void hideFfmpegForTests (bool hidden) noexcept;
+} // namespace lynx

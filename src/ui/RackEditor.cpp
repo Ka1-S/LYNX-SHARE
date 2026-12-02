@@ -3331,7 +3331,7 @@ struct RackView::Impl
 
     void chooseSample (int key)
     {
-        chooser = lynx::ui::makeFileChooser (tr ("Load sample..."), juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+        chooser = lynx::ui::makeFileChooser (tr ("Load sample..."), juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.aac");
         juce::Component::SafePointer<RackView> safe (&owner);
         lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe, key] (const juce::FileChooser& fc) {
             if (safe != nullptr && fc.getResult().existsAsFile())

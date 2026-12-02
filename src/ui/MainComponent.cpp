@@ -13451,7 +13451,9 @@ std::unique_ptr<juce::AlertWindow> MainComponent::makeAboutWindow()
                  tr ("Lightweight C++/JUCE DAW: FL Studio-style patterns and Ableton Live-style clips.\n"
                      "Independent implementation: no Image-Line or Ableton code was copied.")
                      // round 190mw (owner rule: the app lists every project format it opens and exports)
-                     + "\n" + tr ("Opens .flp, .als, .flm, .dawproject, .band and .blx projects, tracker modules and MIDI, and DirectWave, SoundFont, .gig and unprotected Kontakt instruments; exports .flp, .als, .flm, .dawproject and MIDI."),
+                     + "\n" + tr ("Opens .flp, .als, .flm, .dawproject, .band and .blx projects, tracker modules and MIDI, and DirectWave, SoundFont, .gig and unprotected Kontakt instruments; exports .flp, .als, .flm, .dawproject and MIDI.")
+                     // (round 190ud, issue #375: the sample formats, M4A / AAC included)
+                     + "\n" + tr ("Samples: WAV, AIFF, FLAC, OGG, MP3, WavPack, Kontakt .ncw and M4A / AAC (on Linux with ffmpeg)."),
                  theme::font (theme::type::body), theme::colour::textPrimary);
             add (credits,
                  tr ("Logo by {0}", { "w3teal" }) // the community member who made it

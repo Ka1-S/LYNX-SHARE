@@ -3459,7 +3459,7 @@ private:
 
     void chooseSample (int deck)
     {
-        chooser = lynx::ui::makeFileChooser (tr ("Load sample"), juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.wv"); // (round 190rx: the shared chooser)
+        chooser = lynx::ui::makeFileChooser (tr ("Load sample"), juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.ogg;*.wv;*.m4a;*.aac"); // (round 190rx: the shared chooser)
         juce::Component::SafePointer<SlicexEditor> self (this);
         lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [self, deck] (const juce::FileChooser& fc) {
             if (self != nullptr && fc.getResult().existsAsFile())

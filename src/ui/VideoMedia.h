@@ -69,6 +69,21 @@ std::shared_ptr<const video::AudioTrack> provideTrack (const std::string& path, 
 // Writes the file's sound track to a 16-bit stereo WAV (blocking; any thread). False: no sound / no decoder.
 bool extractAudioToWav (const juce::File& video, const juce::File& wav);
 
+// --- compressed audio files as samples (round 190ud, issue #375: M4A / AAC) ----------------------------------------
+// The audio files the sample library has no reader of its own for (core/SampleFiles.h isSystemDecodedExtension: M4A and
+// AAC — MPEG-4 / ADTS AAC, ALAC). macOS reads them with JUCE's CoreAudioFormat before this is asked; Windows decodes them
+// with Media Foundation; Linux with the ffmpeg the user installed (LYNX bundles no AAC decoder: patents / licensing).
+// The system's decoding of an audio file: interleaved float at the file's own rate and channel count (Windows: Media
+// Foundation; false elsewhere or when it cannot read it). Any thread.
+bool decodeNativeSamples (const juce::File& file, std::vector<float>& interleaved, int& channels, double& rate);
+// Writes the file's sound to `wav` as 32-bit float at its own rate and channel count (what the decoder gives, unrounded),
+// through the system's decoder, else ffmpeg (blocking; any thread). False: no decoder (`noDecoder` true: Linux without
+// ffmpeg) or the file could not be read.
+bool extractSoundFileToWav (const juce::File& file, const juce::File& wav, bool& noDecoder);
+// The message when a compressed sound file can't be loaded: no decoder here (how to install ffmpeg) or it could not be
+// read. Translated, several lines.
+juce::String soundFileMessage (const juce::File& file, bool noDecoder);
+
 // --- the frames ------------------------------------------------------------------------------------------------------
 // Decodes the frame the transport is at, at the shown size, on its own thread. The system decoder seeks to the frame
 // (scrubbing) and decodes ahead while playing (late frames are skipped); with ffmpeg one process per stretch of

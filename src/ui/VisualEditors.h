@@ -1,5 +1,7 @@
 #pragma once
 
+#include "platform/Paths.h"
+
 // Editors of LYNX's visual plugins (round 164c, docs/analise/REA_rodada164c.md):
 //  - Wave Candy: one resizable display in the mode the tabs pick (Auto, Oscilloscope, Spectrum, Spectrogram, Peak meter,
 //    Vectorscope) over the controls of that mode; hover the display to read frequency / note / level, middle-click or
@@ -65,9 +67,8 @@ private:
     std::unique_ptr<State> state;
 };
 
-// ffmpeg for the video export: on the PATH, in the usual install folders, or the one the user located (remembered)
-juce::File findFfmpeg();
-void setFfmpegLocation (const juce::File& exe);
+// ffmpeg for the video export: findFfmpeg / setFfmpegLocation (round 190ud: moved to platform/Paths.h, shared with the
+// M4A / AAC sample decoding on Linux)
 
 // LYNX.exe --visualtest <folder>: editor pictures of every Wave Candy mode and Visualizer preset fed a test signal, a
 // CPU check of the audio path and a short video export of `project` (default: an FL ZGameEditor demo project), with

@@ -267,7 +267,13 @@ bool SampleLibrary::readMono (const juce::File& file, double seconds, std::vecto
 
 juce::String SampleLibrary::wildcard() const
 {
-    return formats.getWildcardForAllFormats() + ";*.speech"; // FL's speech files are samples too (round 168b)
+    // FL's speech files are samples too (round 168b); M4A / AAC through the system's decoder (round 190ud: macOS's Core
+    // Audio lists them already)
+    auto w = formats.getWildcardForAllFormats() + ";*.speech";
+    for (const auto* e : { "*.m4a", "*.aac" })
+        if (! w.containsIgnoreCase (e))
+            w << ";" << e;
+    return w;
 }
 
 namespace
@@ -277,12 +283,32 @@ std::atomic<SampleLibrary::VideoSoundDecoder> videoSoundDecoder { nullptr };
 
 void SampleLibrary::setVideoSoundDecoder (VideoSoundDecoder decoder) noexcept { videoSoundDecoder.store (decoder); }
 
+namespace
+{
+std::atomic<SampleLibrary::SoundFileDecoder> soundFileDecoder { nullptr };
+}
+
+void SampleLibrary::setSoundFileDecoder (SoundFileDecoder decoder) noexcept { soundFileDecoder.store (decoder); }
+
 std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce::File& file)
 {
     // a video file: its sound track, decoded by the system into a cached WAV (round als190ka, issue #193)
     if (videotrack::isVideoPath (file.getFullPathName().toStdString()))
     {
         if (const auto decoder = videoSoundDecoder.load(); decoder != nullptr)
+            if (const auto wav = decoder (file); wav.existsAsFile())
+                return std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (wav));
+        return nullptr;
+    }
+
+    // round 190ud (issue #375): M4A / AAC. macOS: JUCE's CoreAudioFormat reads them (by extension); elsewhere the app's
+    // decoder writes a cached WAV. Never tried by content: no other reader here reads MPEG-4, and an ADTS stream could
+    // pass the MP3 reader's sniffing.
+    if (isSystemDecodedExtension (file.getFileExtension().toStdString()))
+    {
+        if (auto reader = std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (file)))
+            return reader;
+        if (const auto decoder = soundFileDecoder.load(); decoder != nullptr)
             if (const auto wav = decoder (file); wav.existsAsFile())
                 return std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (wav));
         return nullptr;

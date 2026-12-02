@@ -1718,7 +1718,7 @@ private:
 
     void chooseSamples (bool replace)
     {
-        chooser = lynx::ui::makeFileChooser (replace ? tr ("Replace sample(s)...") : tr ("Add sample(s)..."), folder, "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+        chooser = lynx::ui::makeFileChooser (replace ? tr ("Replace sample(s)...") : tr ("Add sample(s)..."), folder, "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.aac");
         juce::Component::SafePointer<DirectWaveEditor> self (this);
         lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
                                  [self, replace] (const juce::FileChooser& fc) {

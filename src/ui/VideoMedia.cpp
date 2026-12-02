@@ -731,6 +731,90 @@ void FrameDecoder::publish (const std::uint8_t* bgra, int srcW, int srcH, int w,
     ++frames;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Compressed audio files as samples (round 190ud, issue #375)
+bool extractSoundFileToWav (const juce::File& file, const juce::File& wav, bool& noDecoder)
+{
+    noDecoder = false;
+    if (! file.existsAsFile())
+        return false;
+    auto writeFloat = [&wav] (const std::vector<float>& data, int channels, double rate) {
+        juce::String why;
+        return safewrite::writeWithHandedStream (wav, [&] (std::unique_ptr<juce::OutputStream>& stream) {
+                   juce::WavAudioFormat format;
+                   std::unique_ptr<juce::AudioFormatWriter> writer (format.createWriterFor (stream.get(), rate, (unsigned int) channels, 32, {}, 0));
+                   if (writer == nullptr)
+                       return false;
+                   stream.release(); // (the writer owns it)
+                   const auto frames = (std::int64_t) (data.size() / (std::size_t) channels);
+                   constexpr int block = 8192;
+                   juce::AudioBuffer<float> buf (channels, block);
+                   for (std::int64_t f = 0; f < frames; f += block)
+                   {
+                       const auto n = (int) std::min<std::int64_t> (block, frames - f);
+                       for (int c = 0; c < channels; ++c)
+                       {
+                           auto* d = buf.getWritePointer (c);
+                           for (int i = 0; i < n; ++i)
+                               d[i] = data[(std::size_t) ((f + i) * channels + c)];
+                       }
+                       if (! writer->writeFromAudioSampleBuffer (buf, 0, n))
+                           return false;
+                   }
+                   return true;
+               }, why)
+               && wav.getSize() > 44;
+    };
+    {
+        std::vector<float> data;
+        int channels = 0;
+        double rate = 0.0;
+        if (decodeNativeSamples (file, data, channels, rate) && channels > 0 && rate > 0.0 && ! data.empty())
+            return writeFloat (data, channels, rate);
+    }
+    const auto ffmpeg = findFfmpeg();
+    if (! ffmpeg.existsAsFile())
+    {
+        noDecoder = nativeBackendName().isEmpty(); // (Windows / macOS: the system's decoder could not read it)
+        return false;
+    }
+    // 32-bit float at the file's own rate and channels: what ffmpeg's decoder gives (AAC decodes to float), unrounded
+    juce::ChildProcess proc;
+    const juce::StringArray args { ffmpeg.getFullPathName(), "-nostdin", "-v", "quiet", "-y", "-i", file.getFullPathName(), "-vn", "-sn", "-dn",
+                                   "-map", "0:a:0", "-c:a", "pcm_f32le", "-f", "wav", wav.getFullPathName() };
+    if (! proc.start (args, 0))
+        return false;
+    if (! proc.waitForProcessToFinish (10 * 60 * 1000))
+    {
+        proc.kill(); // (our own child)
+        wav.deleteFile();
+        return false;
+    }
+    return proc.getExitCode() == 0 && wav.existsAsFile() && wav.getSize() > 44;
+}
+
+juce::String soundFileMessage (const juce::File& file, bool noDecoder)
+{
+    const auto type = file.getFileExtension().trimCharactersAtStart (".").toUpperCase();
+    if (noDecoder)
+    {
+        juce::String s = tr ("LYNX SHARE reads {0} files on Linux with ffmpeg, which is not installed. Install it (free), then load the file again:",
+                             { type });
+        s << "\n\n";
+        s << "Ubuntu, Debian, Mint:  sudo apt install ffmpeg\n";
+        s << "Fedora:  sudo dnf install ffmpeg-free  (" << tr ("every codec: ffmpeg from RPM Fusion") << ")\n";
+        s << "Arch, Manjaro:  sudo pacman -S ffmpeg\n";
+        s << "openSUSE:  sudo zypper install ffmpeg";
+        return s;
+    }
+    return tr ("{0} could not be read: {1}", { file.getFileName(), tr ("the audio in this file could not be decoded") });
+}
+
+#if ! JUCE_WINDOWS
+// (macOS: JUCE's CoreAudioFormat reads M4A / AAC itself, before the sample library asks for this)
+bool decodeNativeSamples (const juce::File&, std::vector<float>&, int&, double&) { return false; }
+#endif
+
 #if ! JUCE_WINDOWS && ! JUCE_MAC
 // Linux: no system decoder (ffmpeg only)
 std::unique_ptr<Reader> openNative (const juce::File&) { return nullptr; }

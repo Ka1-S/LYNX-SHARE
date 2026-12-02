@@ -2017,46 +2017,6 @@ private:
 };
 } // namespace
 
-juce::File findFfmpeg()
-{
-    const auto remembered = platform::settingsFile ("ffmpeg-location.txt");
-    if (remembered.existsAsFile())
-    {
-        const juce::File f (remembered.loadFileAsString().trim());
-        if (f.existsAsFile())
-            return f;
-    }
-#if JUCE_WINDOWS
-    const juce::String name = "ffmpeg.exe";
-    const auto sep = ';';
-#else
-    const juce::String name = "ffmpeg";
-    const auto sep = ':';
-#endif
-    juce::StringArray dirs;
-    dirs.addTokens (juce::SystemStats::getEnvironmentVariable ("PATH", {}), juce::String::charToString (sep), "\"");
-#if JUCE_WINDOWS
-    const auto local = juce::SystemStats::getEnvironmentVariable ("LOCALAPPDATA", {});
-    const auto user = juce::SystemStats::getEnvironmentVariable ("USERPROFILE", {});
-    const auto programs = juce::SystemStats::getEnvironmentVariable ("ProgramFiles", "C:\\Program Files");
-    dirs.addArray ({ local + "\\Microsoft\\WinGet\\Links", "C:\\ProgramData\\chocolatey\\bin", user + "\\scoop\\shims", "C:\\ffmpeg\\bin",
-                     programs + "\\ffmpeg\\bin", juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory().getFullPathName() });
-#else
-    dirs.addArray ({ "/usr/bin", "/usr/local/bin", "/opt/homebrew/bin", "/snap/bin",
-                     juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory().getFullPathName() });
-#endif
-    for (const auto& d : dirs)
-        if (d.isNotEmpty() && juce::File::isAbsolutePath (d))
-            if (const auto f = juce::File (d).getChildFile (name); f.existsAsFile())
-                return f;
-    return {};
-}
-
-void setFfmpegLocation (const juce::File& exe)
-{
-    safewrite::replaceWithText (platform::settingsFile ("ffmpeg-location.txt"), exe.getFullPathName());
-}
-
 namespace
 {
 // ---------------------------------------------------------------------------------------------------------------
