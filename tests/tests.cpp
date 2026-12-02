@@ -18258,5 +18258,6 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Sleep190tsTests.inc" // round 190ts (0.1.33 block E): sleep while stopped (Patcher graphs, built-in effects)
 #include "MixFx190toTests.inc" // round 190to (0.1.33, QUEUE item 96): FL's per-insert effects switch; the Master's arm tap
 #include "InsRec190ubTests.inc" // round 190ub (0.1.33, issue #371): armed inserts record their routed audio without an input device
+#include "Pitch190udTests.inc" // round 190ud (0.1.33, issue #375): the channel's PITCH reaches sounding audio clips and shifted voices
 #include "Tempo190tvTests.inc" // round 190tv (0.1.33, QUEUE item 99 / issue #364): FL's tempo digits, the number wheel, History rows
 #include "UxTracks190tpTests.inc" // round 190tp (issues #365 / #366): the header drag that moves a track, Ctrl+V of copied files

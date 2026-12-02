@@ -655,6 +655,7 @@ if(LYNX_BUILD_APP)
         src/engine/ShortExportTest.cpp
         src/engine/ExportParityTest.cpp
         src/engine/InsertRecord190ubTest.cpp
+        src/engine/SamplerPitch190udTest.cpp
         src/engine/DeviceGuard.cpp
         src/engine/RecoveryTest.cpp
         src/engine/SampleZeroTest.cpp

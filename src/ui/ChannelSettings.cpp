@@ -3566,6 +3566,7 @@ public:
         // ---- Time stretching (form StretchPanel) ----
         knob (stretchPitchKnob, stretchPitchLabel, TR_NOOP ("Pitch"), TR_NOOP ("Pitch shift"), -1200.0, 1200.0, 1.0, 0.0);
         stretchPitchKnob.textFromValueFunction = [] (double v) { return tr ("{0} cents", { (v > 0.5 ? "+" : "") + juce::String (juce::roundToInt (v)) }); };
+        stretchPitchKnob.onDragEnd = [this] { apply (&stretchPitchRelease); }; // (round 190ud: FL's StretchTimeWheelRelease)
         knob (mulKnob, mulLabel, TR_NOOP ("Mul"), TR_NOOP ("Time stretch (multiplicator)"), -20000.0, 20000.0, 1.0, 0.0);
         // (live check 190ew SMP-5: FL's hint reads "105.70%")
         mulKnob.textFromValueFunction = [] (double v) { return juce::String (samplerpage::mulText ((int) v)); };
@@ -4161,7 +4162,7 @@ private:
         const auto* c = current();
         const juce::File now (c != nullptr ? juce::String::fromUTF8 (c->samplePath.c_str()) : juce::String());
         sampleChooser = lynx::ui::makeFileChooser (tr ("Load sample file..."), now.existsAsFile() ? now : juce::File(),
-                                                   "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+                                                   "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.aac");
         lynx::ui::launchChooser (sampleChooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                                  [safe = juce::Component::SafePointer<SettingsPanel> (this)] (const juce::FileChooser& fc) {
                                      if (safe != nullptr && fc.getResult() != juce::File())
@@ -4594,7 +4595,10 @@ private:
                 cutOn = cutChanged = true;
         }
         else if (changed == &pingPong) p.pingPong = on (changed);
-        else if (changed == &stretchPitchKnob) samplerpage::turnStretchPitch (s, juce::roundToInt (value (changed)));
+        else if (changed == &stretchPitchKnob) // (round 190ud: FL switches Resample to Auto when the drag ends)
+            samplerpage::turnStretchPitch (s, juce::roundToInt (value (changed)), ! stretchPitchKnob.isMouseButtonDown());
+        else if (changed == &stretchPitchRelease)
+            samplerpage::releaseStretchPitch (s);
         else if (changed == &mulKnob)
         {
             const auto sample = sampleOf (*c);
@@ -4775,6 +4779,7 @@ private:
     std::int64_t shownFrames = 0;
     // Time stretching
     MenuSlider stretchPitchKnob, mulKnob, stretch;
+    juce::Component stretchPitchRelease; // (round 190ud: apply()'s tag for the end of a drag of stretchPitchKnob; never shown)
     juce::Label stretchPitchLabel, mulLabel, stretchLabel, modeLabel;
     juce::ComboBox stretchMethod;
     // Precomputed effects (and FL's legacy panel)
