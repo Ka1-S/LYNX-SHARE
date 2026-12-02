@@ -7,6 +7,7 @@
 #include "ui/Dialogs.h"
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
+#include "ui/ImageCaches.h"
 #include "ui/Icons.h"
 #include "ui/Theme.h"
 
@@ -315,6 +316,7 @@ Target* targetIn (juce::Component& root, juce::Point<int> point, juce::Point<int
 juce::Image& lastGhost()
 {
     static juce::Image image;
+    static const bool registered = ui::registerImageCache ([] { image = {}; }); (void) registered;
     return image;
 }
 

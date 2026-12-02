@@ -13648,7 +13648,6 @@ countries: es mx ar co cl pe ve
 
 # --- round 190ua (issue #370): an effect dragged from a mixer slot onto another insert is copied
 "Dragging {0}" = "Arrastrando {0}"
-"There are no available effect slots on the mixer track." = "No hay slots de efecto libres en la pista del mezclador."
 "Drag an effect slot onto another insert to copy it (LYNX)" = "Arrastrar un slot de efecto a otro insert para copiarlo (LYNX)"
 "Drag a slot's name from the Mixer's effect slots onto another mixer track: a copy of the effect with its exact settings (its mix and on / off too) goes into that track's first free slot, or into the slot you drop it on. FL Studio copies an effect by dragging \"Save preset as...\" from the slot's menu, which works here as well. Its only switch is here." = "Arrastra el nombre de un slot de los slots de efecto del Mixer a otra pista del mezclador: una copia del efecto con sus ajustes exactos (también su mezcla y su encendido / apagado) va al primer slot libre de esa pista, o al slot donde la sueltes. FL Studio copia un efecto arrastrando \"Guardar preset como...\" desde el menú del slot, lo que también funciona aquí. Su único interruptor está aquí."
 "Tree display" = "Vista de árbol"

@@ -13648,7 +13648,6 @@ countries: tr
 
 # --- round 190ua (issue #370): an effect dragged from a mixer slot onto another insert is copied
 "Dragging {0}" = "{0} sürükleniyor"
-"There are no available effect slots on the mixer track." = "Mikser kanalında boş efekt yuvası yok."
 "Drag an effect slot onto another insert to copy it (LYNX)" = "Bir efekt yuvasını kopyalamak için başka bir inserte sürükle (LYNX)"
 "Drag a slot's name from the Mixer's effect slots onto another mixer track: a copy of the effect with its exact settings (its mix and on / off too) goes into that track's first free slot, or into the slot you drop it on. FL Studio copies an effect by dragging \"Save preset as...\" from the slot's menu, which works here as well. Its only switch is here." = "Mikserin efekt yuvalarından bir yuvanın adını başka bir mikser kanalına sürükleyin: efektin tam ayarlarıyla (miksi ve açık / kapalı durumu da) bir kopyası o kanalın ilk boş yuvasına ya da bıraktığınız yuvaya gider. FL Studio bir efekti yuvanın menüsünden \"Preseti farklı kaydet...\" öğesini sürükleyerek kopyalar; bu burada da çalışır. Tek anahtarı buradadır."
 "Tree display" = "Ağaç görünümü"
