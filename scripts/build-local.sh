@@ -64,6 +64,7 @@ CORE="$CORE src/core/physmod/ModalBank.cpp src/core/physmod/LynxModel.cpp src/co
 CORE="$CORE src/core/TrackClips.cpp"
 # The tracker editor's model and the module import (round 190nw)
 CORE="$CORE src/core/TrackerGrid.cpp src/core/ModuleImport.cpp"
+CORE="$CORE src/core/LmmsImport.cpp" # round 190tx: LMMS projects
 # Copy and paste between LYNX SHARE windows: what a pasted clip brings along (round 190nz, #232 stage 2)
 CORE="$CORE src/core/CrossPaste.cpp"
 # Track versions and the import of tracks from another project (round 190pe, research190oe P20 / P11)
