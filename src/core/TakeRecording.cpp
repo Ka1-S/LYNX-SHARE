@@ -154,6 +154,37 @@ int playbackInsert (const Song& song, int recordedOn, RecordSource point)
     return lowest > 0 ? lowest : 0;
 }
 
+bool armedRecordsNothing (const Song& song, int track)
+{
+    const auto inserts = (int) song.mixer.size();
+    if (track < 0 || track >= inserts)
+        return false;
+    const auto& mt = song.mixer[(std::size_t) track];
+    if (mt.inputChannel >= 0)
+        return false;
+    if (mt.recordSource == RecordSource::externalInput)
+        return true;
+    if (track == 0) // (the Master: whatever plays reaches it)
+        return false;
+    if (std::any_of (song.channels.begin(), song.channels.end(), [track] (const ChannelDef& c) { return c.mixerTrack == track; }))
+        return false;
+    for (int src = 1; src < inserts; ++src)
+    {
+        if (src == track)
+            continue;
+        if (song.routes (src, track))
+            return false;
+        for (const auto& fx : song.mixer[(std::size_t) src].effects)
+            for (int o = 0; o < maxSlotSends; ++o)
+                if (slotSendTarget (fx, o) == track)
+                    return false;
+        for (const auto& tap : fruitySendsOf (song, src))
+            if (tap.target == track)
+                return false;
+    }
+    return true;
+}
+
 namespace
 {
 bool trackFreeAt (const Song& song, int track, std::int64_t start, std::int64_t end)

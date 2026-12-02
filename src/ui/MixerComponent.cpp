@@ -86,6 +86,7 @@
 #include "core/StripInserts.h"
 #include "core/LayoutStyle.h"
 #include "core/TrackStates.h" // round 190op (P4)
+#include "core/TakeRecording.h" // round 190ub (issue #371): armedRecordsNothing
 #include "ui/WindowClipboard.h" // issue #232 stage 2 (round 190nz)
 
 namespace lynx
@@ -7420,9 +7421,10 @@ void EffectsPanel::paint (juce::Graphics& g)
 
         auto box = inputBoxBounds().toFloat();
         // round 190ir: armed without an input records nothing (FL arms anyway; at FL's default "Post EQ" the take is the
-        // insert's own output, silence when no channel plays into it): the box says so in the record colour
-        const auto armedNoInput = mt.inputChannel < 0 && engine.isInsertArmed (track)
-                                  && std::none_of (song.channels.begin(), song.channels.end(), [t = track] (const ChannelDef& c) { return c.mixerTrack == t; });
+        // insert's own output, silence when no channel plays into it): the box says so in the record colour. Round 190ub
+        // (issue #371): an insert that other inserts route into records their audio too, so only "nothing feeds it" (or
+        // "External input only") warns
+        const auto armedNoInput = engine.isInsertArmed (track) && takes::armedRecordsNothing (song, track);
         theme::fillRoundRect (g, box, radius::sm, hoverInput == 2 ? colour::bg4 : colour::bg3);
         g.setColour (armedNoInput ? colour::record : hoverInput == 2 ? colour::borderStrong : colour::border);
         g.drawRoundedRectangle (box.reduced (0.5f), radius::sm, 1.0f);
