@@ -72,6 +72,12 @@
             delay.enabled = false;
             delay.title = "My Delay";
             s.mixer[1].effects.push_back (delay);
+            s.mixer[1].name = "Vox";
+            s.mixer[1].volume = 0.5f;
+            s.mixer[1].pan = -0.3f;
+            s.mixer[1].colour = 0xff20c040;
+            s.mixer[1].eq.gainDb[0] = 4.0f;
+            s.mixer[2].toMaster = false; // (insert 2's routing: a state never brings or takes it)
             auto eq = makeEffectSlot (EffectKind::eq);
             eq.row = 1;
             auto comp = makeEffectSlot (EffectKind::compressor);
@@ -274,6 +280,64 @@
             settle (30);
         }
 
+        // ---- FL's insert menu › File › "Save mixer track state as..." dragged onto another track (live 12-02, raw m04 / m05 /
+        // m06): the whole state replaces the target's (effects, level, pan, EQ, name, colour), the routing stays, the
+        // target is selected, History "Load mixer state"; undo: one step
+        {
+            strips.setLayout (mixerlayout::Layout::wide);
+            settle (30);
+            auto menu = strips.buildMenu (1);
+            juce::PopupMenu::CustomComponent* item = nullptr;
+            for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+                if (it.getItem().text.upToFirstOccurrenceOf ("\t", false, false) == tr ("Save mixer track state as..."))
+                    item = slotdrag::menuItemComponent (it.getItem());
+            check ("the insert menu's File › \"Save mixer track state as...\" is a drag source (FL, the issue's picture)", item != nullptr);
+            bool tree = false;
+            for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+                tree = tree || (it.getItem().text == tr ("Tree display") && ! it.getItem().isEnabled && it.getItem().isTicked);
+            check ("... and File ends with FL's \"Tree display\" (ticked, greyed: LYNX lists the states flat)", tree);
+            if (shots.isNotEmpty())
+                for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                    if (it.getItem().text == tr ("File") && it.getItem().subMenu != nullptr)
+                    {
+                        const juce::File file (shots + "-file-menu" + shotSuffix + ".png");
+                        file.deleteFile();
+                        juce::FileOutputStream stream (file);
+                        juce::PNGImageFormat().writeImageToStream (columnMenuImage (*it.getItem().subMenu), stream);
+                    }
+            const auto whole = slotdrag::trackPayloadFor (offline, 1);
+            check ("the track's payload names it (\"Dragging Vox\")", whole && whole->wholeTrack && whole->name == "Vox");
+            if (whole)
+            {
+                const auto before = offline.getSong().mixer[2];
+                dropOn (strips, stripPoint (2), *whole);
+                const auto& to = offline.getSong().mixer[2];
+                const auto& from = offline.getSong().mixer[1];
+                bool same = to.effects.size() == from.effects.size();
+                for (std::size_t k = 0; same && k < to.effects.size(); ++k)
+                    same = to.effects[k].kind == from.effects[k].kind && to.effects[k].mix == from.effects[k].mix && to.effects[k].enabled == from.effects[k].enabled
+                           && to.effects[k].instance.id != from.effects[k].instance.id;
+                check ("dropped on strip 2: its effects replaced by the source's, as they are (FL raw m05z)", same,
+                       juce::String ((int) to.effects.size()) + " vs " + juce::String ((int) from.effects.size()) + " (had " + juce::String ((int) before.effects.size()) + ")");
+                check ("... its level, pan, EQ, name and colour too (FL raw m04z: \"Main Vox\", green, the fader)",
+                       to.volume == 0.5f && to.pan == -0.3f && to.eq.gainDb[0] == 4.0f && to.name == "Vox" && to.colour == 0xff20c040u);
+                check ("... its routing stays", ! to.toMaster);
+                check ("... History \"load mixer state\" (raw m04z), the track selected", flName() == "load mixer state" && strips.getSelectedTrack() == 2, flName());
+                if (shots.isNotEmpty())
+                    shoot (mainUi, mainUi.getLocalArea (&mixer, mixer.getLocalBounds()), "after-track-drop");
+                offline.undo();
+                settle (30);
+                check ("undo: the track as it was, in one step", offline.getSong().mixer[2] == before);
+                mixer.selectTrack (3);
+                settle (30);
+                dropOn (panel, panel.slotBoundsForCheck (4).getCentre(), *whole);
+                check ("dropped on the Effects panel: onto the panel's track (FL raw m07z)", offline.getSong().mixer[3].name == "Vox"
+                                                                                                && offline.getSong().mixer[3].effects.size() == from.effects.size());
+                offline.undo();
+                settle (30);
+            }
+        }
+
         // ---- the LYNX extra: a slot's name dragged out of the panel (exact copy); off: the panel's reorder as before
         {
             mixer.selectTrack (1);
@@ -359,13 +423,19 @@
                     }
                     live->setParameterFromUi (0, 0.8f); // (the running plugin only: the song keeps the state it had)
                     // a few blocks, as the audio thread would play them: the change reaches the plugin's processing
-                    const auto play = [&eng] (PluginEffect& fx, int t, int slot) {
+                    // (a plugin in a separate process answers a block late, or with silence while its process is busy: up to
+                    // ~3 s of blocks until it gives the level)
+                    const auto play = [&eng, &settle] (PluginEffect& fx, int t, int slot, float want = 0.8f) {
                         std::vector<float> l (256, 0.0f), r (256, 0.0f);
-                        for (int k = 0; k < 8; ++k)
+                        for (int k = 0; k < 120; ++k)
                         {
                             std::fill (l.begin(), l.end(), 0.0f);
                             std::fill (r.begin(), r.end(), 0.0f);
                             fx.process (l.data(), r.data(), 256, eng.getSong().mixer[(std::size_t) t].effects[(std::size_t) slot].params, 120.0);
+                            if (k >= 8 && std::abs (l[255] - want) < 0.01f)
+                                break;
+                            if (k >= 8)
+                                settle (25);
                         }
                         return l[255];
                     };
@@ -394,6 +464,34 @@
                     const auto back = ProjectFile::fromJson (ProjectFile::toJson (eng.getSong()), error);
                     check (tag + ": saved and read back with that state", back && back->mixer[2].effects.size() == 1u
                                                                              && back->mixer[2].effects[0].plugin.state == copied[0].plugin.state, error);
+                    // the whole track (File › "Save mixer track state as..." dragged) carries the running state as well
+                    if (const auto whole = slotdrag::trackPayloadFor (eng, 1))
+                    {
+                        live->setParameterFromUi (0, 0.3f); // (the source changed again: the copy's instance has 0.8)
+                        const auto now = play (*live, 1, 0, 0.3f);
+                        auto* before = eng.getEffect (2, 0).get();
+                        slotdrag::apply (*whole, 2, -1);
+                        PluginEffect* loaded = nullptr;
+                        for (int k = 0; k < 600 && loaded == nullptr; ++k)
+                        {
+                            auto* fx = dynamic_cast<PluginEffect*> (eng.getEffect (2, 0).get());
+                            if (fx != nullptr && fx != before)
+                                loaded = fx;
+                            else
+                                settle (25);
+                        }
+                        settle (300);
+                        const auto level = loaded != nullptr ? play (*loaded, 2, 0, 0.3f) : -1.0f;
+                        check (tag + ": a whole track dropped: a new instance playing the source's running Level 0.3", std::abs (now - 0.3f) < 0.01f && std::abs (level - 0.3f) < 0.01f,
+                               juce::String (now, 3) + " / " + juce::String (level, 3));
+                        const auto liveLoaded = eng.liveEffectSlot (2, 0);
+                        const auto liveNow = eng.liveEffectSlot (1, 0);
+                        check (tag + ": a whole track dropped: its plugin with the running state", loaded != nullptr && liveLoaded && liveNow
+                                                                                                   && liveLoaded->plugin.state == liveNow->plugin.state
+                                                                                                   && eng.getSong().mixer[2].effects.size() == 1u);
+                        eng.undo();
+                        settle (100);
+                    }
                 }
                 setPluginSandboxMode (modeBefore);
             }

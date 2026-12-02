@@ -3,6 +3,7 @@
 #include "core/StandIns.h"
 #include "core/UndoNames.h"
 #include "engine/AudioEngine.h"
+#include "engine/ProjectFile.h"
 #include "ui/Dialogs.h"
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
@@ -116,12 +117,13 @@ class DragItem final : public juce::PopupMenu::CustomComponent
 {
 public:
     DragItem (const juce::String& t, bool canClick, std::optional<Payload> p)
-        : juce::PopupMenu::CustomComponent (canClick), text (t), clickable (canClick), payload (std::move (p))
+        : juce::PopupMenu::CustomComponent (canClick), text (t.upToFirstOccurrenceOf ("\t", false, false)),
+          shortcut (t.fromFirstOccurrenceOf ("\t", false, false)), clickable (canClick), payload (std::move (p))
     {
     }
     void getIdealSize (int& width, int& height) override
     {
-        getLookAndFeel().getIdealPopupMenuItemSize (text, false, theme::menus::itemHeight(), width, height);
+        getLookAndFeel().getIdealPopupMenuItemSize (shortcut.isEmpty() ? text : text + "    " + shortcut, false, theme::menus::itemHeight(), width, height);
     }
     void paint (juce::Graphics& g) override
     {
@@ -136,7 +138,7 @@ public:
         }
         juce::DrawableImage icon;
         icon.setImage (picture);
-        getLookAndFeel().drawPopupMenuItem (g, getLocalBounds(), false, active, hot, false, false, text, {}, &icon, nullptr);
+        getLookAndFeel().drawPopupMenuItem (g, getLocalBounds(), false, active, hot, false, false, text, shortcut, &icon, nullptr);
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
@@ -156,7 +158,7 @@ public:
         juce::MessageManager::callAsync ([] { juce::PopupMenu::dismissAllActiveMenus(); });
     }
 
-    juce::String text;
+    juce::String text, shortcut;
     bool clickable;
     std::optional<Payload> payload;
     bool started = false;
@@ -179,11 +181,63 @@ std::optional<Payload> payloadFor (AudioEngine& engine, int track, int slot, slo
     return p;
 }
 
+std::optional<Payload> trackPayloadFor (AudioEngine& engine, int track)
+{
+    const auto& song = engine.getSong();
+    if (track < 0 || track >= (int) song.mixer.size())
+        return std::nullopt;
+    Payload p;
+    p.engine = &engine;
+    p.track = track;
+    p.wholeTrack = true;
+    const auto& name = song.mixer[(std::size_t) track].name;
+    p.name = name.empty() ? (track == 0 ? tr ("Master") : tr ("Insert {0}", { juce::String (track) })) : juce::String::fromUTF8 (name.c_str());
+    return p;
+}
+
+namespace
+{
+// FL's "load mixer state" of a dragged track: the source's state now (every plugin's running settings) onto `toTrack`
+slotcopy::Result applyTrack (const Payload& payload, int toTrack)
+{
+    slotcopy::Result result;
+    auto& engine = *payload.engine;
+    const auto& song = engine.getSong();
+    if (payload.track < 0 || payload.track >= (int) song.mixer.size() || toTrack < 0 || toTrack >= (int) song.mixer.size())
+        return result;
+    if (const auto channel = freeze::frozenByInsert (song, toTrack); channel >= 0)
+    {
+        ui::postNotice ({ tr ("{0} is frozen with its effects: Unfreeze the track to edit them",
+                              { juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()) }), {} },
+                        3000);
+        return result;
+    }
+    auto state = song.mixer[(std::size_t) payload.track];
+    {
+        auto& fx = state.effects.edit();
+        for (std::size_t s = 0; s < fx.size(); ++s)
+        {
+            if (auto live = engine.liveEffectSlot (payload.track, (int) s))
+                fx[s] = std::move (*live);
+            fx[s] = slotcopy::copyOf (fx[s], toTrack, slotcopy::Mode::exact); // (new devices; the slot settings as they are)
+        }
+    }
+    const AudioEngine::NamedEdit named (engine, undonames::Action::insertState);
+    engine.editSongStructural ([&] (Song& s) {
+        ProjectFile::applyMixerTrackState (s.mixer[(std::size_t) toTrack], state, true); // (FL: the name and colour too)
+        result.index = 0;
+    });
+    return result;
+}
+} // namespace
+
 slotcopy::Result apply (const Payload& payload, int toTrack, int row)
 {
     slotcopy::Result result;
     if (payload.engine == nullptr)
         return result;
+    if (payload.wholeTrack)
+        return applyTrack (payload, toTrack);
     auto& engine = *payload.engine;
     const auto from = sourceIndex (engine.getSong(), payload);
     if (from < 0 || toTrack < 0 || toTrack >= (int) engine.getSong().mixer.size())

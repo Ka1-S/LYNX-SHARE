@@ -687,8 +687,9 @@ void MixerStrips::slotDropped (const slotdrag::Payload& payload, juce::Point<int
     if (done.index < 0)
         return;
     selectTrack (t); // (FL selects the insert the copy went to)
-    if (onSlotCopied != nullptr)
+    if (onSlotCopied != nullptr && ! payload.wholeTrack)
         onSlotCopied (t, done.index);
+    repaint();
 }
 
 int MixerStrips::trackAt (int x) const noexcept
@@ -4673,7 +4674,9 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
                                                             tr ("This file is not a mixer track state LYNX SHARE can read."));
             });
         });
-        file.addItem (tr ("Save mixer track state as...") + "\tCtrl+Shift+S", [this, t, trackName] {
+        // round 190ua (#370 follow-up, FL 2026 live 12-02): FL's item is also a drag source: dropped on another track (or the
+        // Effects panel) it loads this track's state there, "load mixer state" (ui/SlotCopyDrag.h)
+        file.addItem (slotdrag::menuItem (tr ("Save mixer track state as...") + "\tCtrl+Shift+S", true, [this, t, trackName] {
             auto& chooser = mixerStateChooser();
             const auto name = juce::File::createLegalFileName (trackName.isNotEmpty() ? trackName : tr ("Mixer track {0}", { juce::String (t) }));
             chooser = lynx::ui::makeFileChooser (tr ("Save mixer track state"), mixerStatesFolder().getChildFile (name + ProjectFile::mixerTrackStateExtension),
@@ -4684,7 +4687,7 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
                 if (safe != nullptr && fc.getResult() != juce::File())
                     saveMixerTrackState (safe->engine, t, fc.getResult().withFileExtension (ProjectFile::mixerTrackStateExtension));
             });
-        });
+        }, slotdrag::trackPayloadFor (engine, t)));
         // issue #232 stage 2 (round 190nz, LYNX extra): a state through the clipboard, also to another LYNX SHARE window
         // (the effects with their plugins' settings as they are now, level, pan, EQ, name and colour; routing stays)
         file.addSeparator();
@@ -4703,6 +4706,9 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
             for (const auto& f : states)
                 file.addItem (f.getFileNameWithoutExtension(), [this, targets, f] { mixerpresets::loadOnTracks (engine, targets, f); });
         }
+        // FL's last item (live 12-02, the issue's picture): the States list as a tree of its folders; LYNX lists them flat
+        file.addSeparator();
+        file.addItem (tr ("Tree display"), false, true, [] {});
         menu.addSubMenu (tr ("File"), file);
     }
     if (t > 0)
@@ -8941,6 +8947,11 @@ void EffectsPanel::slotDropped (const slotdrag::Payload& payload, juce::Point<in
     const auto done = slotdrag::apply (payload, t, row);
     if (done.index < 0)
         return;
+    if (payload.wholeTrack) // (a mixer track state: onto this panel's track, FL)
+    {
+        repaint();
+        return;
+    }
     selectedSlot = done.index;
     openEditor (done.index); // (FL opens the copy's window)
     repaint();
