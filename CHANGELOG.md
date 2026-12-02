@@ -187,6 +187,8 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - **Insert slices the clip under the mouse in the Playlist**, at the nearest grid line, as in FL Studio (#366).
 
 **Changed**
+- Tempo display and Channel rack target mixer track: drag and wheel steps now match FL Studio, and quick wheel turns are one undo step
+  (#364).
 - Muted Playlist clips are drawn without a frame, as in FL Studio.
 - **Automation in imported FL Studio projects now reaches instruments and effects at FL's exact tick timing.** FL Studio
   hands an automation clip's value to its target once per tick of the project's PPQ, from the tick's first sample, and the
