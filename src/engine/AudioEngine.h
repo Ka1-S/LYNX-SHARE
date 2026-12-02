@@ -1429,7 +1429,8 @@ public:
     // Self-tests (round 190hn, engine/ShortExportTest.cpp): an engine made without a device plays through a stand-in one
     // (engine/StandInAudioDevice.h: callbacks of `blockSize` from its own thread, faster than real time). Message thread;
     // empty = opened. `tap` (round 190uc): receives each callback's output on the device thread (what a device would play).
-    juce::String openStandInDevice (double sampleRate, int blockSize, std::function<void (const juce::AudioBuffer<float>&)> tap = {});
+    // `pauseMs`: the pause between callbacks (2: a few times faster than real time).
+    juce::String openStandInDevice (double sampleRate, int blockSize, std::function<void (const juce::AudioBuffer<float>&)> tap = {}, int pauseMs = 2);
     void closeStandInDevice();
     // %APPDATA%\LYNX\audio-glitches.log: a line each time callbacks run over their deadline (at most every 2 s).
     static juce::File glitchLogFile();
