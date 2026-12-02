@@ -1431,6 +1431,10 @@ public:
     // Round 190ub (issue #371): armed inserts record the audio routed into them with no input device, each take equal to its
     // insert's export and placed to the sample (src/engine/InsertRecord190ubTest.cpp; --round190ubtest, --selftest "round190ub")
     static juce::String insertRecord190ubSelfTest (const std::function<void (const juce::String&)>& log = {});
+    // Round 190ud (issue #375): the channel's PITCH reaches what already sounds — Sampler notes, audio clips, keep-length
+    // notes on their shifter — offline (an automation step) and live (the knobs, on a stand-in device)
+    // (src/engine/SamplerPitch190udTest.cpp; --round190udtest, --selftest "round190ud")
+    static juce::String samplerPitch190udSelfTest (const std::function<void (const juce::String&)>& log = {});
     // Round 190jb: exports with the live engine's plugin instances (engine/Exporter.h LiveExportHold), on a stand-in device:
     // LYNX's own units render the same with and without the hold; a hosted plugin whose sound depends on its instance
     // (`plugins`: VST3 / CLAP files, e.g. the LYNX Test Synth with LYNX_TEST_SYNTH_SEED=1, Surge XT) exports what

@@ -2129,6 +2129,9 @@ struct SamplerVoice
     // the channel's pitch it started with (knob + fine tune + main pitch, cents; NaN = doesn't follow) and how far a
     // live knob or main pitch move has taken it since (round 167a)
     float liveRef = std::numeric_limits<float>::quiet_NaN(), liveApplied = 0.0f;
+    // round 190ud (issue #375): started before the rack first told the instrument the channel's pitch (a note of a
+    // channel built a moment ago): it takes the next value as the one it started with, instead of never following
+    bool liveAnchor = false;
     const SampleData* data = nullptr; // this voice's sample (the chosen zone, in multi-sample)
     float zoneGain = 1.0f;
     double loopStart = 0.0, loopEnd = 0.0; // loopEnd > loopStart: the voice jumps back to the loop start
@@ -2635,7 +2638,14 @@ public:
         voicePan (asClip ? 0.0f : nextPan, target->panL, target->panR);
         target->basePan = asClip ? 0.0f : nextPan;
         target->cents = asClip ? 0.0f : nextCents;
-        target->liveRef = asClip ? std::numeric_limits<float>::quiet_NaN() : pitch.load() * 100.0f + liveRest;
+        // (round 190ud, issue #375: an audio clip follows the channel's PITCH too; FL 2026's render of a clip under a PITCH
+        // automation step moves at the step, with its speed: docs/analise/REA_rodada190ud.md)
+        // A clip on a channel stretched to the tempo in a stretch mode (TIME set, keep pitch) does not follow: FL's render of the same
+        // step on such a clip did not move (REA_rodada190ud.md §1; its Sampler notes did not either, which LYNX's do since
+        // round 167a: unchanged here)
+        const auto follows = ! (asClip && keyShift.load (std::memory_order_relaxed) && warpedTempo.load (std::memory_order_relaxed));
+        target->liveRef = follows ? pitch.load() * 100.0f + liveRest : std::numeric_limits<float>::quiet_NaN();
+        target->liveAnchor = follows && std::isnan (liveRest);
         if (shaper != nullptr)
             shaper->voiceStarted ((int) (target - voices.data()));
 
@@ -2681,6 +2691,7 @@ public:
         double owed = 0.0; // input frames owed to the shifter (n / factor per block, the fraction carried)
         double tempoAt = 1.0; // issue #187: the tempo ratio the shifter's alignment is set for (its priming assumes 1)
         int pos = 0, count = 0;
+        bool reprime = false; // round 190ud: the channel's pitch moved: start the shifter again where the voice is (render)
     };
     // Stretch keeping pitch (round 162, issue #9): a transposed note reads the stretched sample at its own speed, so it
     // lasts as long as at the root key, and its pitch shifter transposes it (FL's Stretch modes: "pitch changes keep
@@ -2762,6 +2773,24 @@ public:
         ks.pos = ks.count = 0;
         ks.owed = 0.0;
         ks.tempoAt = 1.0;
+    }
+
+    // Round 190ud (issue #375): a shifted voice whose transposition (or, for a clip's own shift, its speed) the channel's
+    // pitch moved. The shifter only hears the change in the source it reads next, which comes out after its latency (100 ms
+    // analysis blocks: the step was heard 120-160 ms late, FL moves a sounding note at the step), so it starts again from
+    // where the voice is, primed with the new value, as a note starting there would. One priming (~1 ms), from the render's
+    // budget (a voice past it keeps its old shift for one more block).
+    void restartShift (const SamplerVoice& v, KeyShift& ks) noexcept
+    {
+        const auto kernel = ks.ahead.kernel; // (a wide clip shift's own interpolation, startKeyShift)
+        ks.ahead = v;
+        ks.ahead.kernel = kernel;
+        ks.ahead.pitchMul = 1.0;
+        ks.primed = false;
+        ks.pos = ks.count = 0;
+        ks.owed = 0.0;
+        ks.tempoAt = 1.0;
+        ks.reprime = false;
     }
 
     // the transposition the shifter applies now: the note's (gliding), the pitch envelope / LFO and the pitch wheel
@@ -2942,23 +2971,52 @@ public:
 
     // FL's channel PITCH knob is its pitch bend (Misc › pitch bend range): a sounding note follows it, and the main
     // pitch (round 167a, REA_rodada167a §1). A stretched voice that keeps its length moves its transposition instead.
+    // Round 190ud (issue #375, FL 2026 renders of a PITCH automation step, REA_rodada190ud.md): audio clips follow it too
+    // (FL's clip, like its Sampler note, jumps at the step and plays faster / slower: varispeed); no glide in FL either.
+    // Audio thread (the rack calls it before each render); voices only, no lock.
     void setChannelPitchNow (float knob, float rest) noexcept override
     {
         liveRest = rest;
         const auto now = knob + rest;
-        if (clipMode || ! std::isfinite (now))
+        if (! std::isfinite (now))
             return;
+        const auto shiftsTransposition = keyShift.load (std::memory_order_relaxed);
         for (auto& v : voices)
-            if (v.active && ! std::isnan (v.liveRef))
-                if (const auto want = now - v.liveRef; want != v.liveApplied)
+        {
+            if (! v.active)
+                continue;
+            if (v.liveAnchor) // (started before the first call: what it plays now is where it started)
+            {
+                v.liveAnchor = false;
+                v.liveRef = now;
+                v.liveApplied = 0.0f;
+                continue;
+            }
+            if (std::isnan (v.liveRef))
+                continue;
+            if (const auto want = now - v.liveRef; want != v.liveApplied)
+            {
+                const auto ratio = std::exp2 ((double) (want - v.liveApplied) / 1200.0);
+                const auto before = v.liveApplied;
+                v.liveApplied = want;
+                auto& ks = shifts[(std::size_t) (&v - voices.data())];
+                if (ks.on && shiftsTransposition) // (keep length: the shifter transposes)
+                    ks.factor *= ratio;
+                else
                 {
-                    const auto ratio = std::exp2 ((double) (want - v.liveApplied) / 1200.0);
-                    v.liveApplied = want;
-                    if (auto& ks = shifts[(std::size_t) (&v - voices.data())]; ks.on)
-                        ks.factor *= ratio;
-                    else
-                        v.rate *= ratio;
+                    v.rate *= ratio;
+                    if (ks.on) // (an audio clip's own shift, its speed the channel's: the shifter's source reads at it too)
+                        ks.ahead.rate *= ratio;
                 }
+                // a jump (a step, a click on the knob: 50 cents or more in one block) is heard at once (restartShift in
+                // render); a glide (a knob drag, an automation ramp: small moves every block) goes through the shifter
+                // as it always did, smoothly, a shifter's latency late — restarting it every block would chop the sound
+                // and cost a priming per block. A voice stretched to the tempo (TIME set) keeps that too: FL's render
+                // moved such a voice not at all (REA_rodada190ud.md §1), and FL's Thief automates one (808 Snare)
+                if (ks.on && std::abs ((double) (want - before)) >= 50.0 && ! warpedTempo.load (std::memory_order_relaxed))
+                    ks.reprime = true;
+            }
+        }
     }
 
     // a VFX changes a sounding note (round 164b): its fine pitch, pan or volume
@@ -3456,8 +3514,13 @@ public:
             auto primeBudget = offlineRendering() ? keyShiftVoices : 2;
             for (auto& v : voices)
                 if (v.active && v.data != nullptr && v.flVoice)
-                    if (auto& ks = shifts[(std::size_t) (&v - voices.data())]; ! ks.on || primeKeyShift (v, ks, primeBudget))
+                {
+                    auto& ks = shifts[(std::size_t) (&v - voices.data())];
+                    if (ks.on && ks.reprime && (! ks.primed || primeBudget > 0)) // (round 190ud: the channel's pitch moved)
+                        restartShift (v, ks);
+                    if (! ks.on || primeKeyShift (v, ks, primeBudget))
                         renderFl (v, left, right, n, chanVol, chanPan);
+                }
         }
 
         // the project's triangular panning law (round 167k: FL's render of FPC pads and the decompiled audio clip mixer
@@ -3500,7 +3563,10 @@ public:
         {
             if (! v.active || v.data == nullptr || v.flVoice)
                 continue;
-            if (auto& ks = shifts[(std::size_t) (&v - voices.data())]; ks.on && ! primeKeyShift (v, ks, primeBudget))
+            auto& voiceShift = shifts[(std::size_t) (&v - voices.data())];
+            if (voiceShift.on && voiceShift.reprime && (! voiceShift.primed || primeBudget > 0)) // (round 190ud: the channel's pitch moved)
+                restartShift (v, voiceShift);
+            if (voiceShift.on && ! primeKeyShift (v, voiceShift, primeBudget))
                 continue; // (its shifter primes in the next block)
 
             const auto* l = v.data->leftData();

@@ -117,18 +117,28 @@ inline void selectMode (SamplerSettings& s, int index) noexcept
 // as the .flp import adds it, so a turn moves both by the same step. FL (StretchTimeWheelRelease 0xf67130 for the PITCH
 // wheel): in Resample mode a PITCH away from 0 switches the mode to Auto (FL mode 5) — LYNX's General engine, FL's Auto
 // on the way back to a .flp.
-inline void turnStretchPitch (SamplerSettings& s, int cents) noexcept
+// Round 190ud (issue #375): FL switches the mode when the wheel is let go (StretchTimeWheelRelease); while the knob is dragged
+// (`released` false) the channel stays in Resample, so a sounding note follows the pitch at once like the header's PITCH
+// knob (the mode switch builds the channel's instrument again, which ends its sounding notes). A wheel notch, a typed
+// value or a reset switches at once, as before.
+inline void releaseStretchPitch (SamplerSettings& s) noexcept
 {
-    cents = std::clamp (cents, -1200, 1200);
-    const auto before = s.pitch;
-    s.pitch = std::clamp (s.pitch + (float) (cents - s.flStretchPitch) / 100.0f, -24.0f, 24.0f);
-    s.flStretchPitch += (int) std::lround ((s.pitch - before) * 100.0f); // (what the ±24 st clamp let through)
-    if (! s.keepPitch && cents != 0)
+    if (! s.keepPitch && s.flStretchPitch != 0)
     {
         s.keepPitch = true;
         s.stretchMethod = StretchMethod::general;
         s.flStretchMode = 5;
     }
+}
+
+inline void turnStretchPitch (SamplerSettings& s, int cents, bool released = true) noexcept
+{
+    cents = std::clamp (cents, -1200, 1200);
+    const auto before = s.pitch;
+    s.pitch = std::clamp (s.pitch + (float) (cents - s.flStretchPitch) / 100.0f, -24.0f, 24.0f);
+    s.flStretchPitch += (int) std::lround ((s.pitch - before) * 100.0f); // (what the ±24 st clamp let through)
+    if (released && cents != 0)
+        releaseStretchPitch (s);
 }
 
 // ---- Precomputed effects: SMP START and LENGTH ----
