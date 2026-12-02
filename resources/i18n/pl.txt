@@ -13496,6 +13496,7 @@ countries: pl
 "On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays. Its only switch is here." = "Domyślnie włączone: gdy Playlista lub Piano roll ma zaznaczenie, pierwszy Esc je czyści, a następny zamyka okno. Wyłączone, jak w FL Studio: Esc od razu zamyka okno, a zaznaczenie zostaje. Jedyny przełącznik jest tutaj."
 "No Results" = "Brak wyników"
 "[LMB] drag the decimals for fine changes  [Wheel] 0.001  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] przeciągnij część dziesiętną dla precyzyjnych zmian  [Wheel] 0,001  [2xLMB] wpisz  [RMB] tap tempo, połowa, podwójne"
+"[LMB] drag this digit  [Ctrl] fine  [Wheel] {0}, [Shift] {1}  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] przeciągnij tę cyfrę  [Ctrl] precyzyjnie  [Wheel] {0}, [Shift] {1}  [2xLMB] wpisz  [RMB] tap tempo, połowa, podwójne"
 "[LMB] drag the whole number  [Ctrl] fine  [Wheel] 1 BPM, [Shift] 2  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] przeciągnij część całkowitą  [Ctrl] precyzyjnie  [Wheel] 1 BPM, [Shift] 2  [2xLMB] wpisz  [RMB] tap tempo, połowa, podwójne"
 "Saves the choices of this window into the chosen preset" = "Zapisuje wybory z tego okna w wybranym presecie"
 "modified" = "zmieniony"

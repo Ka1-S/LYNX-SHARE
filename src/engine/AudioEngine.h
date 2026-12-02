@@ -858,6 +858,13 @@ public:
     // 190mv, DF-134) the tweak's press (or wheel step) makes no undo step: a step its edit already saved is taken back,
     // later edits of the press save none. The project still counts as changed. Online Sessions keep every step.
     void controlTweakedForUndo();
+    // Round 190tv (issue #364; FL 2026 live check 12-02): FL merges the wheel notches of one control that come less than
+    // 400 ms apart into one undo step (each notch restarts the wait: a spin is one step; a pause makes the next notch a
+    // new step). A wheel handler names its control (any stable key, e.g. a hash of the control's name) right before its
+    // edit; the Pattern layout's controls do (ui::onWheelStep, the tempo display). A notch that changes nothing saves
+    // no step anyway (the caller makes no edit).
+    void wheelStepForUndo (std::uint64_t control) noexcept;
+    static constexpr double wheelMergeMs = 400.0;
     // FL's Current (C) mixer track (round 190mv, DF-82; core/MixerOps.h currentTrack): the mixer's selected track, whose
     // output the Current track's effects process in line during live playback (−1 = none). The Mixer sets it.
     // A Current track whose effects add latency moves that latency into the newly selected track's delay compensation
@@ -2016,6 +2023,9 @@ private:
     juce::Time tweakPress, lastPushPress;
     double tweakMs = -1.0e9, lastPushMs = -1.0e9;
     std::size_t lastPushSize = 0;
+    // round 190tv: the control the next edit's wheel notch belongs to (set just before it), and the last wheel step's
+    std::uint64_t pendingWheelControl = 0, lastWheelControl = 0;
+    double pendingWheelMs = -1.0e9, lastWheelMs = -1.0e9;
     bool tweakSkipsStep (bool buttonDown, double nowMs) const noexcept;
     // the open mouse gesture (beginUndoGesture): it already saved its undo step; it began with a real button down
     bool gestureOpen = false, gestureSaved = false, gestureRealMouse = false, gestureEnding = false;

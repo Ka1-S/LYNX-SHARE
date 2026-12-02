@@ -2111,7 +2111,8 @@ ui::ValueSpec ChannelRackComponent::specFor (Area area, int row) const
         const auto digits = t.retainCharacters ("0123456789");
         return digits.isEmpty() ? std::nullopt : std::optional<double> (digits.getDoubleValue());
     };
-    return ui::digitWheel (spec); // FL's channel rack mixer-track digiwheel (round 168s)
+    spec.flWheelStop = (double) mixerops::lastInsert (engine.getSong()); // (round 190tv: FL's Alt+wheel stops at the last insert)
+    return ui::digitWheel (spec); // FL's channel rack mixer-track digiwheel (round 168s; its drag and wheel: round 190tv)
 }
 
 double ChannelRackComponent::valueOf (Area area, int row) const

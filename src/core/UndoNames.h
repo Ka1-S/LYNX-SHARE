@@ -205,8 +205,16 @@ inline std::string inLayout (Action action, const std::string& arg, layoutstyle:
     std::string text = name;
     if (const auto at = text.find ("{0}"); at != std::string::npos)
         text.replace (at, 3, arg);
-    if (list && style == layoutstyle::Style::pattern && ! text.empty() && text[0] >= 'a' && text[0] <= 'z')
-        text[0] = (char) (text[0] - 'a' + 'A');
+    // FL's History row: the whole name in lower case, its first letter capitalised (round 190tv, FL 2026: "Knob tweak
+    // (tempo)", "Knob tweak (target mixer track)"; 190tb: "Knob tweak (..k - volume)" for "knob tweak (KICK - Volume)")
+    if (list && style == layoutstyle::Style::pattern && ! text.empty())
+    {
+        for (auto& c : text)
+            if (c >= 'A' && c <= 'Z')
+                c = (char) (c - 'A' + 'a');
+        if (text[0] >= 'a' && text[0] <= 'z')
+            text[0] = (char) (text[0] - 'a' + 'A');
+    }
     return text;
 }
 } // namespace lynx::undonames

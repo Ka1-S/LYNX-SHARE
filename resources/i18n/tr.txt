@@ -13496,6 +13496,7 @@ countries: tr
 "On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays. Its only switch is here." = "Varsayılan olarak açık: Playlist veya Piano roll'da bir seçim varken ilk Esc seçimi temizler, sonraki pencereyi kapatır. Kapalıyken, FL Studio'daki gibi: Esc pencereyi hemen kapatır ve seçim kalır. Tek anahtarı burada."
 "No Results" = "Sonuç yok"
 "[LMB] drag the decimals for fine changes  [Wheel] 0.001  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] ince değişiklik için ondalıkları sürükle  [Wheel] 0.001  [2xLMB] yaz  [RMB] tap tempo, yarısı, iki katı"
+"[LMB] drag this digit  [Ctrl] fine  [Wheel] {0}, [Shift] {1}  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] bu basamağı sürükle  [Ctrl] ince  [Wheel] {0}, [Shift] {1}  [2xLMB] yaz  [RMB] tap tempo, yarısı, iki katı"
 "[LMB] drag the whole number  [Ctrl] fine  [Wheel] 1 BPM, [Shift] 2  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] tam sayıyı sürükle  [Ctrl] ince  [Wheel] 1 BPM, [Shift] 2  [2xLMB] yaz  [RMB] tap tempo, yarısı, iki katı"
 "Saves the choices of this window into the chosen preset" = "Bu pencerenin seçimlerini seçili ön ayara kaydeder"
 "modified" = "değiştirildi"

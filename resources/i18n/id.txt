@@ -13496,6 +13496,7 @@ countries: id
 "On by default: while the Playlist or the Piano roll has a selection, the first Esc clears it and the next one closes the window. Off, as in FL Studio: Esc closes the window at once and the selection stays. Its only switch is here." = "Aktif secara bawaan: selama Playlist atau Piano roll memiliki pilihan, Esc pertama menghapusnya dan Esc berikutnya menutup jendela. Nonaktif, seperti di FL Studio: Esc langsung menutup jendela dan pilihan tetap ada. Satu-satunya sakelarnya ada di sini."
 "No Results" = "Tidak Ada Hasil"
 "[LMB] drag the decimals for fine changes  [Wheel] 0.001  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] seret desimal untuk perubahan halus  [Wheel] 0,001  [2xLMB] ketik  [RMB] tap tempo, setengah, dua kali"
+"[LMB] drag this digit  [Ctrl] fine  [Wheel] {0}, [Shift] {1}  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] seret digit ini  [Ctrl] halus  [Wheel] {0}, [Shift] {1}  [2xLMB] ketik  [RMB] tap tempo, setengah, dua kali"
 "[LMB] drag the whole number  [Ctrl] fine  [Wheel] 1 BPM, [Shift] 2  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] seret bilangan bulat  [Ctrl] halus  [Wheel] 1 BPM, [Shift] 2  [2xLMB] ketik  [RMB] tap tempo, setengah, dua kali"
 "Saves the choices of this window into the chosen preset" = "Menyimpan pilihan jendela ini ke preset yang dipilih"
 "modified" = "diubah"

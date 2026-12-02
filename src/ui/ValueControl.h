@@ -5,6 +5,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "core/ValueMath.h"
 #include "engine/AudioEngine.h"
 
 // LYNX's control contract (docs/WORKFLOW_FL.md, P1 items 7 and 8). Every knob, fader, route box and
@@ -33,7 +34,8 @@ struct ValueSpec
     // range, a plugin knob's) and the share of it Ctrl takes. Not used where wheelPerNotch is set.
     double flWheelStep = 0.0;
     double flWheelFine = 0.5;
-    std::optional<double> flWheelStop; // an Alt+wheel stop between the ends (a fader's 0 dB)
+    std::optional<double> flWheelStop; // an Alt+wheel stop between the ends (a fader's 0 dB; a digit wheel's last stop)
+    bool digitWheel = false;           // FL's number wheel (digitWheel(): its drag law and its Pattern-layout wheel, round 190tv)
     // shown value <-> stored value (e.g. 0..1 volume shown as "78%"). Both optional.
     std::function<juce::String (double)> toText;
     std::function<std::optional<double> (const juce::String&)> fromText;
@@ -48,8 +50,11 @@ struct ValueSpec
 };
 
 // FL's number wheel on an integer spec (TVectorDigiWheel, round 168s [SHOT] r168s c_f14 / c_f17): one wheel notch = one
-// step, a drag moves one step every 7.5 pixels (FL: 30 px up = 4 steps), so a track number can be picked exactly.
-constexpr double digitWheelPixelsPerStep = 7.5; // FL: 30 px of drag = 4 steps (r168s c_f17)
+// step, a drag moves one step every 8 pixels, rounded half to even (Ctrl: every 32; controls::digitWheelDrag), so a
+// track number can be picked exactly. Round 190tv (FL 2026 live check, 112 drags) measured the 8 px and the rounding;
+// 168s' 7.5 px came from one 30 px drag. In the Pattern layout the wheel takes FL's Shift (two steps) and Alt (the next
+// stop: the minimum, `flWheelStop` or the maximum).
+constexpr double digitWheelPixelsPerStep = controls::digitWheelPixels;
 ValueSpec digitWheel (ValueSpec spec);
 
 // The usual specs.
@@ -80,12 +85,17 @@ private:
     float anchorY = 0.0f;
     double scale = 1.0; // controls::fineScale of the modifiers held
     bool active = false;
+    bool digitCtrl = false; // (round 190tv: a digit wheel's Ctrl, a quarter of the speed)
 };
 
 // FL's "Last tweaked" (REA round 143): drags and wheel steps of a control with a target report it here (the main
 // window passes it to AudioEngine::noteTweaked). Other controls call reportTweak themselves.
 extern std::function<void (const AutomationTarget&)> onTweak;
 void reportTweak (const ValueSpec& spec);
+// Round 190tv (issue #364): a wheel notch of a control in the Pattern layout (wheelValue calls it with the spec's name
+// right before the caller's edit); the main window passes it to AudioEngine::wheelStepForUndo (FL merges a spin's
+// notches into one undo step).
+extern std::function<void (const juce::String& control)> onWheelStep;
 
 // FL's value menu › "Set..." (round 190mv, DF-146): the big knob for fine adjusting, as a window's content
 std::unique_ptr<juce::Component> makeSetKnob (const ValueSpec& spec, double current, std::function<void (double)> set);

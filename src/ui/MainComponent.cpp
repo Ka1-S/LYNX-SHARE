@@ -1072,6 +1072,10 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         engine.noteTweaked (t);
         engine.controlTweakedForUndo(); // (round 190mv, DF-134: FL's "Undo knob tweaks")
     };
+    // round 190tv (issue #364): FL merges a spin's wheel notches on one control into one undo step
+    ui::onWheelStep = [this] (const juce::String& control) {
+        engine.wheelStepForUndo ((std::uint64_t) std::hash<std::string>() (control.toStdString()) | 1u);
+    };
     // Options › Theme › Startup sound: its Play button (issue #12)
     themeui::previewStartupSound = [this] (const juce::String& path) {
         std::shared_ptr<const SampleData> sound;
@@ -1478,6 +1482,7 @@ MainComponent::~MainComponent()
     simpleWorkflowAliveAfterTeardown = SimpleWorkflow::alive.load();
     ui::uninstallSliderContract();
     ui::onTweak = nullptr;
+    ui::onWheelStep = nullptr;
     themeui::previewStartupSound = nullptr;
     onEditEventsInPianoRoll = nullptr;
     PluginWindows::onGesture = nullptr;
@@ -8538,7 +8543,14 @@ void MainComponent::TempoDisplay::setBpm (double bpm)
 
 bool MainComponent::TempoDisplay::isOnDecimals (int x) const
 {
+    if (look == toolbarlayout::Look::fl) // (round 190tv: FL's '.' belongs to the whole number)
+        return unitAt (x) < 1.0;
     return decimalX > 0 && x > decimalX;
+}
+
+double MainComponent::TempoDisplay::unitAt (int x) const
+{
+    return decimalsX > 0.0f ? controls::flTempoUnitAt ((double) x - (double) decimalsX, (double) digitWidth) : 1.0;
 }
 
 void MainComponent::TempoDisplay::paint (juce::Graphics& g)
@@ -8617,6 +8629,9 @@ void MainComponent::TempoDisplay::paint (juce::Graphics& g)
     g.drawSingleLineText (whole, juce::roundToInt (x), juce::roundToInt (baseline));
     x += wholeWidth;
     decimalX = juce::roundToInt (x);
+    // round 190tv: FL's digit cells (a monospaced font: the '.' and each decimal one cell wide)
+    digitWidth = textcache::stringWidth (small, "0");
+    decimalsX = x + textcache::stringWidth (small, ".");
     g.setColour (dragOnDecimals && dragging ? colour::textPrimary : colour::textSecondary);
     g.setFont (small);
     g.drawSingleLineText ("." + fraction, juce::roundToInt (x), juce::roundToInt (baseline));
@@ -8642,6 +8657,7 @@ void MainComponent::TempoDisplay::mouseDown (const juce::MouseEvent& e)
 
     startBpm = engine.shownTempo();
     dragOnDecimals = isOnDecimals (e.x);
+    dragUnit = unitAt (e.x); // (round 190tv: FL's unit of the pressed digit)
     dragging = true;
     typed.clear();
     // issue #283 (round 190rc): FL's tempo drag has no end at the screen's edge: the pointer hides while the button is
@@ -8674,7 +8690,10 @@ void MainComponent::TempoDisplay::mouseDrag (const juce::MouseEvent& e)
     if (dragging && typed.isEmpty()) // (round 190oa: a typed value is not dragged away)
     {
         engine.noteTweaked ({ AutomationTargetKind::tempo, 0 });
-        setBpm (controls::tempoDrag (startBpm, -e.getDistanceFromDragStartY(), dragOnDecimals, e.mods.isCtrlDown()));
+        // round 190tv (issue #364, FL 2026 live check): FL's drag, one unit of the pressed digit every 4 px (Ctrl 16);
+        // the Live and BandLab looks keep LYNX's
+        setBpm (look == toolbarlayout::Look::fl ? controls::flTempoDrag (startBpm, -e.getDistanceFromDragStartY(), dragUnit, e.mods.isCtrlDown())
+                                                : controls::tempoDrag (startBpm, -e.getDistanceFromDragStartY(), dragOnDecimals, e.mods.isCtrlDown()));
     }
 }
 
@@ -8703,20 +8722,29 @@ void MainComponent::TempoDisplay::mouseWheelMove (const juce::MouseEvent& e, con
     if (delta == 0.0f)
         return;
 
-    // round 190td (item 77, capture 190tb C4): FL's display: 1 BPM a notch on the whole number (Ctrl and Alt the same),
-    // Shift 2; 0.001 on the decimals it shows. The Live and BandLab looks keep their steps.
-    const auto step = look == toolbarlayout::Look::fl ? controls::flTempoWheelStep (isOnDecimals (e.x), e.mods.isShiftDown())
-                                                      : (isOnDecimals (e.x) ? 0.01 : 1.0) * (e.mods.isCtrlDown() ? 0.1 : 1.0);
+    // round 190td (item 77, capture 190tb C4) and 190tv (FL 2026 live check): FL's display: one unit of the digit under the
+    // pointer a notch (1 BPM on the whole number, 0.1 / 0.01 / 0.001 on the decimals; Ctrl and Alt the same), Shift two.
+    // The Live and BandLab looks keep their steps.
+    const auto fl = look == toolbarlayout::Look::fl;
+    const auto step = fl ? controls::flTempoWheelStep (unitAt (e.x), e.mods.isShiftDown())
+                         : (isOnDecimals (e.x) ? 0.01 : 1.0) * (e.mods.isCtrlDown() ? 0.1 : 1.0);
     engine.noteTweaked ({ AutomationTargetKind::tempo, 0 });
-    setBpm (engine.shownTempo() + (delta > 0.0f ? 1.0 : -1.0) * step);
+    if (fl) // (round 190tv: FL merges a spin's notches into one undo step)
+        engine.wheelStepForUndo (0x7e3b0190f0000001ull);
+    setBpm (std::round ((engine.shownTempo() + (delta > 0.0f ? 1.0 : -1.0) * step) * 1000.0) / 1000.0);
 }
 
 ui::Hint MainComponent::TempoDisplay::hintAt (juce::Point<int> p)
 {
-    if (look == toolbarlayout::Look::fl) // (round 190td: FL's wheel steps)
+    if (look == toolbarlayout::Look::fl) // (round 190td: FL's wheel steps; round 190tv: each decimal digit its own)
+    {
+        const auto unit = unitAt (p.x);
+        const auto text = [] (double v) { return juce::String (v, v < 0.005 ? 3 : v < 0.05 ? 2 : 1); };
         return ui::valueHint (spec(), engine.shownTempo(),
-                              isOnDecimals (p.x) ? tr ("[LMB] drag the decimals for fine changes  [Wheel] 0.001  [2xLMB] type  [RMB] tap tempo, half, double")
-                                                 : tr ("[LMB] drag the whole number  [Ctrl] fine  [Wheel] 1 BPM, [Shift] 2  [2xLMB] type  [RMB] tap tempo, half, double"));
+                              unit < 1.0 ? tr ("[LMB] drag this digit  [Ctrl] fine  [Wheel] {0}, [Shift] {1}  [2xLMB] type  [RMB] tap tempo, half, double",
+                                               { text (unit), text (2.0 * unit) })
+                                         : tr ("[LMB] drag the whole number  [Ctrl] fine  [Wheel] 1 BPM, [Shift] 2  [2xLMB] type  [RMB] tap tempo, half, double"));
+    }
     return ui::valueHint (spec(), engine.shownTempo(),
                           isOnDecimals (p.x) ? tr ("[LMB] drag the decimals for fine changes  [Wheel] 0.01  [2xLMB] type  [RMB] tap tempo, half, double")
                                              : tr ("[LMB] drag the whole number  [Ctrl] fine  [Wheel] 1 BPM  [2xLMB] type  [RMB] tap tempo, half, double"));
