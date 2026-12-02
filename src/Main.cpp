@@ -261,6 +261,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
 #include "ui/PluginThumbs.h"
 #include "ui/ClipProperties.h"
 #include "ui/NewProjectDialog.h"
+#include "ui/SaveProjectDialog.h"
 #include "ui/PluginMonitorWindow.h"
 #include "ui/TouchKeyboard.h"
 #include "ui/AutomationUi.h"
@@ -5501,6 +5502,63 @@ public:
             std::fprintf (stderr, "stemsplit: %.0f ms\n", juce::Time::getMillisecondCounterHiRes() - started);
             juce::File (args[i + 2].unquoted()).getSiblingFile ("stemsplit.txt").replaceWithText (error.isEmpty() ? "result=OK\n" : "result=FAIL " + error + "\n");
             setApplicationReturnValue (error.isEmpty() ? 0 : 1);
+            quit();
+            return;
+        }
+
+        if (args.contains ("--saveprojectcheck"))
+        {
+            // the Save as window's own check: a fresh folder -> <folder>/SaveTest/SaveTest.lynx, a second time -> SaveTest_2
+            const auto folder = juce::File (args[args.indexOf ("--saveprojectcheck") + 1].unquoted());
+            folder.deleteRecursively();
+            folder.createDirectory();
+            auto run = [&folder] (lynx::SaveProjectRequest& got) {
+                bool fired = false;
+                auto panel = lynx::makeSaveProjectPanel (folder, "SaveTest", true, false,
+                                                         [&] (lynx::SaveProjectRequest r) { got = r; fired = true; });
+                panel->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+                return fired;
+            };
+            lynx::SaveProjectRequest first, second;
+            const auto firstFired = run (first);
+            const auto secondFired = run (second);
+            const auto ok = firstFired && secondFired
+                            && first.file == folder.getChildFile ("SaveTest").getChildFile ("SaveTest.lynx")
+                            && second.file == folder.getChildFile ("SaveTest_2").getChildFile ("SaveTest_2.lynx")
+                            && first.ownFolder && second.ownFolder && ! first.copySamples;
+            juce::File (folder.getChildFile ("saveprojectcheck.txt")).replaceWithText (ok ? "result=OK\n" : "result=FAIL\n");
+            setApplicationReturnValue (ok ? 0 : 1);
+            quit();
+            return;
+        }
+
+        if (args.contains ("--saveprojectwrite"))
+        {
+            // the Save as window end to end: an open project saved through it (the name filled in, its own folder, the file written)
+            const auto folder = juce::File (args[args.indexOf ("--saveprojectwrite") + 1].unquoted());
+            folder.deleteRecursively();
+            folder.createDirectory();
+            const auto old = folder.getChildFile ("Old");
+            old.createDirectory();
+            const auto original = old.getChildFile ("Old.lynx");
+            juce::String error;
+            const auto written = lynx::ProjectFile::save (lynx::makeNewProject(), original, error);
+            lynx::AudioEngine offline (false);
+            lynx::MainComponent ui (offline, false);
+            ui.setSize (1280, 720);
+            ui.openFile (original);
+            offline.dispatchPendingMessages();
+            ui.saveForSnapshot (true); // (the Save as window)
+            offline.dispatchPendingMessages();
+            bool pressed = false;
+            if (auto* w = lynx::findToolWindow ("save-project"))
+                if (auto* content = w->getContentComponent())
+                    pressed = content->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+            offline.dispatchPendingMessages();
+            const auto expected = folder.getChildFile ("Old_2").getChildFile ("Old_2.lynx");
+            const auto ok = written && pressed && expected.existsAsFile();
+            juce::File (folder.getChildFile ("saveprojectwrite.txt")).replaceWithText (ok ? "result=OK\n" : "result=FAIL\n");
+            setApplicationReturnValue (ok ? 0 : 1);
             quit();
             return;
         }
@@ -42192,6 +42250,7 @@ private:
             {
                 // round 84: New project, Clip properties, Arrangements, Plugin performance monitor, Touch keyboard
                 saveWindow (lynx::makeNewProjectPanel(), "-new-project.png");
+                saveWindow (lynx::makeSaveProjectPanel (juce::File ("/Users/me/Music/LYNX Projects"), "Night Drive", true, true), "-save-project.png");
                 const auto& clips = offline.getSong().playlist;
                 for (int i = 0; i < (int) clips.size(); ++i)
                     if (clips[(std::size_t) i].kind == lynx::ClipKind::pattern)

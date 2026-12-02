@@ -13827,3 +13827,8 @@ countries: br
 "LYNX SHARE reads {0} files on Linux with ffmpeg, which is not installed. Install it (free), then load the file again:" = "O LYNX SHARE lê arquivos {0} no Linux com o ffmpeg, que não está instalado. Instale-o (gratuito) e carregue o arquivo de novo:"
 "the audio in this file could not be decoded" = "o áudio deste arquivo não pôde ser decodificado"
 "Samples: WAV, AIFF, FLAC, OGG, MP3, WavPack, Kontakt .ncw and M4A / AAC (on Linux with ffmpeg)." = "Amostras: WAV, AIFF, FLAC, OGG, MP3, WavPack, Kontakt .ncw e M4A / AAC (no Linux com o ffmpeg)."
+
+# round 190sq (the Save project window): the used samples copied with the project
+"Copy used samples to the project folder" = "Copiar os samples usados para a pasta do projeto"
+"Samples from outside the project's folder are copied into Samples/Imported and the project uses the copies" = "Samples de fora da pasta do projeto são copiados para Samples/Imported e o projeto usa as cópias"
+"This folder keeps LYNX SHARE's automatic backups and old ones are deleted as new ones arrive, so a project saved here can be lost. Choose another folder." = "Esta pasta guarda os backups automáticos do LYNX SHARE e os antigos são apagados conforme chegam novos, então um projeto salvo aqui pode se perder. Escolha outra pasta."

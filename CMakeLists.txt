@@ -856,6 +856,7 @@ if(LYNX_BUILD_APP)
         src/ui/ShortcutManager.cpp
         src/ui/ActionSearch.cpp
         src/ui/NewProjectDialog.cpp
+        src/ui/SaveProjectDialog.cpp
         src/ui/ClipProperties.cpp
         src/ui/PluginMonitorWindow.cpp
         src/ui/ClipGridComponent.cpp
