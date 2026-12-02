@@ -39,6 +39,8 @@ int runAutomationTimingTest (const juce::String& pluginPath, const juce::String&
 // against the signal (a plugin that keeps working in silence gains from smart disable), and the same with
 // flush-to-zero off (its sensitivity to denormals); LYNX's own adapter around the same instance (PluginEffect /
 // PluginInstrument) against the bare processBlock; with --editors the editor's open time and memory. No audio device.
+// Round 190ts (src/HostMem190ts.inc, --hostmem190ts): Windows' private bytes and working set as one line ("" elsewhere)
+juce::String windowsProcessMemoryLine();
 int runPluginBench (const juce::String& listOrPlugin, const juce::String& reportPath, int block, double rate, double seconds, int typesPerFile,
                     const juce::String& nameFilter, bool editors);
 // Round 190sj (Discord, 10.net): the song's tempo as hosted plugins read it, in LYNX and in a process of their own, with a

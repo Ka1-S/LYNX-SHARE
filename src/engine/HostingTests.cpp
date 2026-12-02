@@ -711,6 +711,21 @@ int runAutomationTimingTest (const juce::String& pluginPath, const juce::String&
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Round 190ts: --hostmem190ts's memory line on Windows (see engine/HostingTests.h)
+juce::String windowsProcessMemoryLine()
+{
+   #if JUCE_WINDOWS
+    PROCESS_MEMORY_COUNTERS_EX counters {};
+    if (GetProcessMemoryInfo (GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*) &counters, sizeof (counters)))
+        return "private_mb=" + juce::String ((double) counters.PrivateUsage / 1048576.0, 1) + " ws_mb="
+               + juce::String ((double) counters.WorkingSetSize / 1048576.0, 1);
+    return "private_mb=? ws_mb=?";
+   #else
+    return {};
+   #endif
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Round 190of: --pluginbench (see engine/HostingTests.h)
 namespace
 {

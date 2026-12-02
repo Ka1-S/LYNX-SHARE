@@ -10,11 +10,7 @@
     static juce::String processMemory190ts()
     {
        #if JUCE_WINDOWS
-        PROCESS_MEMORY_COUNTERS_EX counters {};
-        if (GetProcessMemoryInfo (GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*) &counters, sizeof (counters)))
-            return "private_mb=" + juce::String ((double) counters.PrivateUsage / 1048576.0, 1) + " ws_mb="
-                   + juce::String ((double) counters.WorkingSetSize / 1048576.0, 1);
-        return "private_mb=? ws_mb=?";
+        return lynx::windowsProcessMemoryLine(); // (engine/HostingTests.cpp: Main.cpp has no Windows headers)
        #elif JUCE_LINUX
         juce::StringArray lines;
         lines.addLines (juce::File ("/proc/self/smaps_rollup").loadFileAsString());
