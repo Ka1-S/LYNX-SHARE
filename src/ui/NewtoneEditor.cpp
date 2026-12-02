@@ -1090,7 +1090,7 @@ private:
         // Round 190uc (issue #372): an edit while the preview plays goes on from where it is (it started over from the
         // beginning at every knob release or note drag, heard as the playback jumping back)
         if (previewing)
-            startPreview (std::max (0.0, engine.getPreviewPosition()));
+            startPreview (true);
         updateButtons();
         updatePanel();
         repaint();
@@ -1161,7 +1161,8 @@ private:
         repaint();
     }
 
-    void startPreview (double from = 0.0)
+    // `carryOn`: from where the preview is now (read once the edit is rendered: the old one plays meanwhile)
+    void startPreview (bool carryOn = false)
     {
         const auto* fx = currentSlot();
         if (fx == nullptr || sample == nullptr)
@@ -1172,7 +1173,8 @@ private:
         if (flLook() && out != nullptr && (hasTimeSelection() || cursorAt > 0))
             out = newtonefx::cropped (*out, previewOffset(), hasTimeSelection() ? timeSelB : (std::int64_t) out->frames()); // (FL plays the selection, or from the cursor)
         previewSource = out;
-        engine.previewSample (out, flLook() && looping, 0.8f, false, (std::int64_t) from);
+        const auto from = carryOn ? (std::int64_t) std::max (0.0, engine.getPreviewPosition()) : (std::int64_t) 0;
+        engine.previewSample (out, flLook() && looping, 0.8f, false, from);
         startTimerHz (30);
     }
 
@@ -1200,7 +1202,7 @@ private:
 
     // FL's Send to playlist as audio clip (SendToPlaylistBtnClick): the edited sample written as <sample name>.wav
     // and placed in the Playlist as an audio clip
-    void sendToPlaylist()
+    void sendToPlaylist (const juce::File& intoFolder = {}) // (round 190uc: a test's own folder instead of Music/LYNX/Edits)
     {
         if (sample == nullptr)
             return;
@@ -1211,7 +1213,7 @@ private:
         if (part)
             out = newtonefx::cropped (*out, timeSelA, timeSelB);
         const juce::File src (juce::String::fromUTF8 (samplePath.c_str()));
-        const auto folder = juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("LYNX/Edits");
+        const auto folder = intoFolder != juce::File() ? intoFolder : juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("LYNX/Edits");
         folder.createDirectory();
         const auto title = src.getFileNameWithoutExtension().isNotEmpty() ? src.getFileNameWithoutExtension() : juce::String ("Dragged sample");
         const auto file = folder.getNonexistentChildFile (juce::File::createLegalFileName (title), ".wav");
@@ -1778,8 +1780,8 @@ private:
 public:
     juce::PopupMenu editMenuForSnapshot() { return editMenu(); } // (round 190li: --newtoneshot190li)
     // Round 190uc (--round190uctest, issue #372): "knobbox:N" (the FL-look knob N's box, "x y w h"), "knob:N" (its value
-    // as drawn, 0..1), "preview" (the Play button), "previewing" ("1" / "0"), "toplaylist" (Send to Playlist: the
-    // file written, "" = none)
+    // as drawn, 0..1), "preview" (the Play button), "previewing" ("1" / "0"), "toplaylist[:<folder>]" (Send to Playlist,
+    // into <folder> instead of Music/LYNX/Edits: the file written, "" = none)
     juce::String testCommand (const juce::String& command)
     {
         const auto n = command.fromFirstOccurrenceOf (":", false, false).getIntValue();
@@ -1795,10 +1797,11 @@ public:
             togglePreview();
         if (command == "previewing")
             return previewing ? "1" : "0";
-        if (command == "toplaylist")
+        if (command.startsWith ("toplaylist"))
         {
             lastSent = juce::File();
-            sendToPlaylist();
+            const auto folder = command.fromFirstOccurrenceOf (":", false, false);
+            sendToPlaylist (juce::File::isAbsolutePath (folder) ? juce::File (folder) : juce::File());
             return lastSent.getFullPathName();
         }
         return {};

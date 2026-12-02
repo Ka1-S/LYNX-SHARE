@@ -12,7 +12,8 @@
     //     through the device against the export of the same song (renderOffline), the length and the pitch;
     //  4. the Master's Newtone in slave mode (it plays the edited sample with the song) against the export.
     // The selftest runs 44.1 / 48 kHz files on 48 kHz / 1024 and 44.1 kHz / 512 devices; "full" adds 96 kHz, blocks
-    // 64 / 256 / 2048 and 48 kHz files on every device. Nothing is left on screen; the Send to Playlist files are deleted.
+    // 64 / 256 / 2048 and 48 kHz files on every device. Nothing is left on screen; Send to Playlist writes into the check's
+    // own temporary folder (deleted at the end), never Music/LYNX/Edits.
     // `realDevice` (diagnosis only, not in --selftest): the system's audio device (PipeWire on Linux) at 48 kHz / 1024
     // instead of the stand-in; nothing is captured here (record the device's output outside LYNX), the steps keep their
     // timing and the references go to `keep`.
@@ -43,7 +44,6 @@
         dir.createDirectory();
         const auto layoutBefore = layoutstyle::current();
         layoutstyle::setCurrent (layoutstyle::Style::pattern);
-        juce::StringArray sent; // (Send to Playlist's files: deleted at the end)
 
         // a sung-like tone 0.3 semitone sharp of A3 (220 Hz), harmonics, a slow vibrato; it starts at its peak (the first
         // sample is not 0: where the device's stream starts is found exactly) and fades out over its last 20 ms
@@ -320,7 +320,7 @@
                     const std::lock_guard<std::mutex> l (capture.lock);
                     if (capture.on)
                         capture.l.insert (capture.l.end(), b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples());
-                });
+                }, &setup == &setups.front() ? (int) (1000.0 * setup.block / setup.deviceRate) : 2); // (the first one in real time: the knob-during-preview step)
             check (name + ": the stand-in device opened", opened.isEmpty(), opened);
             if (opened.isNotEmpty())
                 continue;
@@ -425,9 +425,7 @@
 
             // 3. Send to Playlist: the file, then the Playlist playing it against the export
             live.seek (0.0);
-            const auto path = newtoneTestCommand (*editor, "toplaylist");
-            if (path.isNotEmpty())
-                sent.add (path);
+            const auto path = newtoneTestCommand (*editor, "toplaylist:" + dir.getChildFile ("edits").getFullPathName());
             settle (200);
             {
                 juce::AudioFormatManager formats;
@@ -582,9 +580,6 @@
                 live.closeStandInDevice();
         }
 
-        for (const auto& f : sent)
-            if (juce::File (f).getParentDirectory().getFileName() == "Edits")
-                juce::File (f).deleteFile();
         dir.deleteRecursively();
         layoutstyle::setCurrent (layoutBefore);
         return result;
