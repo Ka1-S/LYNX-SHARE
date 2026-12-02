@@ -49,7 +49,8 @@ std::uint32_t withContrast (std::uint32_t colour, std::uint32_t background, doub
 // for every kind, so the rack, the mixer and the toolbars read alike:
 //   idle      secondary: bg4 + outline; flat: nothing;
 //   hover     momentary: bg5 (+ outline, or borderStrong on a flat one), content textPrimary;
-//             toggle that is off: its "on" look at partial strength (accentMuted 70 %, accent edge 50 %, accentHover icon);
+//             toggle that is off: an accent outline only, its content accentHover (so hover cannot read as "on"; owner
+//             2026-12-02: the old 70 % accentMuted fill looked the same as a pressed/on button);
 //   pressed   bg0 (a toggle: accentMuted, accent edge); an "on" button: accentPressed;
 //   on        the accent (accentHover under the mouse), content onAccent;
 //   disabled  the idle fill and edge at half alpha, content textDisabled, no hover.

@@ -1044,7 +1044,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         recordButton.setIconColourWhenOn (colour::record);
         saveButton.setOnColour (onWash); // (round 190ih: the save reminder's blink)
         saveButton.setIconColourWhenOn (onIcon);
-        // round 190jo (FM-2): on FL's tiles the switches preview their "on" look under the mouse (FL 2024+)
+        // round 190jo (FM-2): on FL's tiles a switch shows an accent outline under the mouse; the "on" fill is the
+        // switch's own (owner 2026-12-02: the old on-look preview read as a pressed/on button)
         for (auto* b : { &playButton, &recordButton, &metronomeButton, &typingPianoButton, &countInButton, &waitInputButton, &blendButton, &loopRecordButton,
                           &stepEditButton, &punchButton, &multilinkButton, &snapToggleButton })
             b->setHoverShowsOn (true);

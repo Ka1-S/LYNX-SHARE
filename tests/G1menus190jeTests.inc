@@ -81,10 +81,14 @@ TEST (g1menus190je_one_state_rule_for_every_button_kind)
     CHECK (alpha (l.fill) == 0 && alpha (l.edge) == 0);
     l = buttonLook (p, ButtonKind::flatMomentary, false, 1.0, false, true);
     CHECK ((l.fill & 0x00ffffffu) == (p.bg5 & 0x00ffffffu) && alpha (l.fill) == 255 && l.content == p.textPrimary);
-    // a flat switch previews its "on" look under the mouse (FL 2024): the accent's muted fill, an accent edge, a red icon
+    // a flat switch under the mouse: an accent outline only, so hovering cannot read as "on" (owner 2026-12-02); pressed
+    // still shows the accent's muted fill and an accent edge
     l = buttonLook (p, ButtonKind::flatToggle, false, 1.0, false, true);
-    CHECK ((l.fill & 0x00ffffffu) == (p.accentMuted & 0x00ffffffu) && alpha (l.fill) > 150 && alpha (l.fill) < 200);
-    CHECK ((l.edge & 0x00ffffffu) == (p.accent & 0x00ffffffu) && l.content == p.accentHover);
+    CHECK (alpha (l.fill) == 0);
+    CHECK ((l.edge & 0x00ffffffu) == (p.accent & 0x00ffffffu) && alpha (l.edge) > 0 && l.content == p.accentHover);
+    l = buttonLook (p, ButtonKind::flatToggle, false, 0.0, true, true);
+    CHECK ((l.fill & 0x00ffffffu) == (p.accentMuted & 0x00ffffffu)
+           && (l.edge & 0x00ffffffu) == (p.accent & 0x00ffffffu) && alpha (l.edge) == 255);
     CHECK (buttonLook (p, ButtonKind::flatToggle, true, 0.0, false, true).fill == p.accent);
     // disabled: the disabled text token, no hover, half the fill
     for (const auto kind : { ButtonKind::secondary, ButtonKind::flatMomentary, ButtonKind::flatToggle })
