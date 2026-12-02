@@ -256,6 +256,16 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   does, and needs two or more selected channels (#357).
 - Playlist › Time markers: Delete and Change to marker loop are always available, as in FL Studio.
 
+**Performance**
+- **Less CPU while stopped.** LYNX SHARE's own effects, and the devices inside Patcher racks and Live's racks, now rest once
+  the song is stopped and their sound and tail have died away (below -96 dBFS), and wake in the very block a note, a MIDI message
+  or audio arrives. Hosted plugins keep running (their LFOs, sync and analysers need it), as does any effect whose window is
+  open; playing and exporting are unchanged to the bit. Stopped, on our PC: *Exoplanet* 12.9 % -> **4.6-6.2 %** of one core
+  (FL Studio 2026: 79-86 % in the same window), *Patience* on Live's device 28-30 % -> **12.8-17.8 %** (Live 12: 44 %).
+- **Less memory with many instances of one VST3 plugin.** Each hosted VST3 parameter cost about 1 KB on LYNX SHARE's side;
+  Surge XT has 2,600 of them, so every instance took ~3 MB more than in FL Studio. Now 8 x Surge XT uses **353 MB** (was 376;
+  FL Studio 360) and 32 x Surge XT **961 MB** (was 1,045; FL Studio 963).
+
 **Fixed**
 - FL projects with an insert's effects switched off played those effects.
 - Channel settings › Reload now reads a sample file that changed on disk again (it kept playing the old sound); its
