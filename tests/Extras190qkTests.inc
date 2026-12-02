@@ -43,6 +43,7 @@ TEST (extras190qk_default_lists)
                             "playlist.shadeFadedAudio", "general.hoverValues", // (visual, but over the paint / idle CPU gates)
                             // rollup 0.1.32 step 2: rounds 190qo, 190qr, 190ld's audio editor wheel, 190qg's Grouped toolbar
                             "file.alwaysCollect", "export.noDialog", "editing.zoomAtSongPosition",
+                            "file.saveWindowAlways", // round 190ue (PR #373): FL's Save as... of a saved project is the file dialog
                             "export.doneSound", "export.doneWindow", "audioEditor.wheelScrolls", "toolbar.grouped",
                             "editing.zoomKeysLynx", // round 190ro (D-2): FL 2026 zooms around the pointer, a second Shift+5 does nothing
                             // round 190ro (EXTRAS-2.md OFF-1): 19 px off every FL Mixer fader and meter, +1.6 % a column

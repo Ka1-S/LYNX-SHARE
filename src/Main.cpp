@@ -2513,6 +2513,19 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round190uetest"))
+        {
+            // LYNX --round190uetest report.txt [shot prefix] (round 190ue, PR #373: FL's Save as window for a new project,
+            // driven through the real window; also in --selftest): src/Round190ueCheck.inc
+            juce::String log;
+            const auto i = args.indexOf ("--round190uetest");
+            const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            const auto result = round190ueCheck (log, shots);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190ue=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round190uatest"))
         {
             // LYNX --round190uatest report.txt [shot prefix] [--plugin <file>]... (round 190ua, issue #370: an effect dragged
@@ -5508,20 +5521,26 @@ public:
 
         if (args.contains ("--saveprojectcheck"))
         {
-            // the Save as window's own check: a fresh folder -> <folder>/SaveTest/SaveTest.lynx, a second time -> SaveTest_2
+            // PR #373: the Save as window's own check: an empty folder -> <folder>/SaveTest/SaveTest.lynx, a second time ->
+            // SaveTest_2 (round 190ue: the folder must be empty or new; nothing in it is deleted)
             const auto folder = juce::File (args[args.indexOf ("--saveprojectcheck") + 1].unquoted());
-            folder.deleteRecursively();
             folder.createDirectory();
+            const auto empty = folder.isDirectory() && folder.findChildFiles (juce::File::findFilesAndDirectories, false).isEmpty();
             auto run = [&folder] (lynx::SaveProjectRequest& got) {
                 bool fired = false;
-                auto panel = lynx::makeSaveProjectPanel (folder, "SaveTest", true, false,
-                                                         [&] (lynx::SaveProjectRequest r) { got = r; fired = true; });
+                lynx::SaveProjectSetup setup;
+                setup.folder = folder;
+                setup.name = "SaveTest";
+                setup.copySamples = false;
+                auto panel = lynx::makeSaveProjectPanel (setup, [&] (lynx::SaveProjectRequest r) { got = r; fired = true; });
                 panel->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+                if (fired)
+                    got.file.getParentDirectory().createDirectory(); // (the project folder is taken, as a save would)
                 return fired;
             };
             lynx::SaveProjectRequest first, second;
-            const auto firstFired = run (first);
-            const auto secondFired = run (second);
+            const auto firstFired = empty && run (first);
+            const auto secondFired = empty && run (second);
             const auto ok = firstFired && secondFired
                             && first.file == folder.getChildFile ("SaveTest").getChildFile ("SaveTest.lynx")
                             && second.file == folder.getChildFile ("SaveTest_2").getChildFile ("SaveTest_2.lynx")
@@ -5534,27 +5553,36 @@ public:
 
         if (args.contains ("--saveprojectwrite"))
         {
-            // the Save as window end to end: an open project saved through it (the name filled in, its own folder, the file written)
+            // PR #373: the Save as window end to end: an open project saved through it (the name filled in, its own folder,
+            // the file written). Round 190ue: a saved project's Save as... is FL's file dialog, so this uses the LYNX extra
+            // "file.saveWindowAlways"; the folder must be empty or new (nothing in it is deleted)
             const auto folder = juce::File (args[args.indexOf ("--saveprojectwrite") + 1].unquoted());
-            folder.deleteRecursively();
             folder.createDirectory();
+            const auto empty = folder.isDirectory() && folder.findChildFiles (juce::File::findFilesAndDirectories, false).isEmpty();
             const auto old = folder.getChildFile ("Old");
             old.createDirectory();
             const auto original = old.getChildFile ("Old.lynx");
             juce::String error;
-            const auto written = lynx::ProjectFile::save (lynx::makeNewProject(), original, error);
-            lynx::AudioEngine offline (false);
-            lynx::MainComponent ui (offline, false);
-            ui.setSize (1280, 720);
-            ui.openFile (original);
-            offline.dispatchPendingMessages();
-            ui.saveForSnapshot (true); // (the Save as window)
-            offline.dispatchPendingMessages();
+            const auto written = empty && lynx::ProjectFile::save (lynx::makeNewProject(), original, error);
+            const auto extraBefore = lynx::saveextras::saveWindowAlways();
+            lynx::saveextras::setSaveWindowAlways (true);
             bool pressed = false;
-            if (auto* w = lynx::findToolWindow ("save-project"))
-                if (auto* content = w->getContentComponent())
-                    pressed = content->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
-            offline.dispatchPendingMessages();
+            {
+                lynx::AudioEngine offline (false);
+                lynx::MainComponent ui (offline, false);
+                ui.setSize (1280, 720);
+                ui.openFile (original);
+                offline.dispatchPendingMessages();
+                ui.saveForSnapshot (true); // (the Save as window)
+                offline.dispatchPendingMessages();
+                if (auto* w = lynx::findToolWindow ("save-project"))
+                    if (auto* content = w->getContentComponent())
+                        pressed = content->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+                offline.dispatchPendingMessages();
+                ui.finishPendingSave(); // (round 190sp: the file is written on a worker)
+                lynx::closeAllToolWindows();
+            }
+            lynx::saveextras::setSaveWindowAlways (extraBefore);
             const auto expected = folder.getChildFile ("Old_2").getChildFile ("Old_2.lynx");
             const auto ok = written && pressed && expected.existsAsFile();
             juce::File (folder.getChildFile ("saveprojectwrite.txt")).replaceWithText (ok ? "result=OK\n" : "result=FAIL\n");
@@ -11446,6 +11474,9 @@ private:
         // round 190ud: #375, the live pitch on sounding notes and clips, M4A / AAC samples (src/Round190udCheck.inc)
         juce::String round190udLog;
         const auto round190udResult = round190udCheck (round190udLog);
+        // round 190ue: PR #373, FL's Save as window for a new project (src/Round190ueCheck.inc)
+        juce::String round190ueLog;
+        const auto round190ueResult = round190ueCheck (round190ueLog);
         // round 190tv: #364, FL's tempo digits, the target mixer track box, a wheel spin = one undo step (src/Round190tvCheck.inc)
         juce::String round190tvLog;
         const auto round190tvResult = round190tvCheck (round190tvLog);
@@ -12927,7 +12958,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190udResult == "OK" && round190tvResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190udResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -13078,6 +13109,7 @@ private:
                << "round190ub=" << round190ubResult << (round190ubResult == "OK" ? juce::String() : " | " + round190ubLog.replace ("\n", "; ")) << "\n"
                << "round190ua=" << round190uaResult << (round190uaResult == "OK" ? juce::String() : " | " + round190uaLog.replace ("\n", "; ")) << "\n"
                << "round190ud=" << round190udResult << (round190udResult == "OK" ? juce::String() : " | " + round190udLog.replace ("\n", "; ")) << "\n"
+               << "round190ue=" << round190ueResult << (round190ueResult == "OK" ? juce::String() : " | " + round190ueLog.replace ("\n", "; ")) << "\n"
                << "round190tv=" << round190tvResult << (round190tvResult == "OK" ? juce::String() : " | " + round190tvLog.replace ("\n", "; ")) << "\n"
                << "smallbugs190sr=" << smallbugs190srResult << (smallbugs190srResult == "OK" ? juce::String() : " | " + smallbugs190srLog.replace ("\n", "; ")) << "\n"
                << "quickwins190sr=" << quickwins190srResult << (quickwins190srResult == "OK" ? juce::String() : " | " + quickwins190srLog.replace ("\n", "; ")) << "\n"
@@ -23554,6 +23586,7 @@ private:
 #include "Round190tmCheck.inc" // round 190tm: Reload re-reads the file, the Playlist ▾ Time markers, Song mode key markers, muted clips
 #include "Round190toCheck.inc" // round 190to: FL's per-insert effects switch, the Master's / Current column's icons, Extra large
 #include "Round190ubCheck.inc" // round 190ub: #371, armed inserts record their routed audio without an input device
+#include "Round190ueCheck.inc" // round 190ue: PR #373, FL's Save as window for a new project
 #include "Round190uaCheck.inc" // round 190ua: issue #370, an effect dragged from a mixer slot onto another insert is copied
 #include "Round190udCheck.inc" // round 190ud: #375, the live pitch on sounding notes and clips, M4A / AAC samples
 #include "Round190tvCheck.inc" // round 190tv: #364, FL's tempo digits, the target mixer track box, a wheel spin = one undo step
@@ -42250,7 +42283,12 @@ private:
             {
                 // round 84: New project, Clip properties, Arrangements, Plugin performance monitor, Touch keyboard
                 saveWindow (lynx::makeNewProjectPanel(), "-new-project.png");
-                saveWindow (lynx::makeSaveProjectPanel (juce::File ("/Users/me/Music/LYNX Projects"), "Night Drive", true, true), "-save-project.png");
+                {
+                    lynx::SaveProjectSetup setup; // (PR #373: the Save as window, a sample folder that exists on every system)
+                    setup.folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("LYNX Projects");
+                    setup.name = "Night Drive";
+                    saveWindow (lynx::makeSaveProjectPanel (setup), "-save-project.png");
+                }
                 const auto& clips = offline.getSong().playlist;
                 for (int i = 0; i < (int) clips.size(); ++i)
                     if (clips[(std::size_t) i].kind == lynx::ClipKind::pattern)

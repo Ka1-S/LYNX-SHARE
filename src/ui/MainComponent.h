@@ -53,6 +53,7 @@
 namespace lynx
 {
 class GamepadInput;
+struct SaveProjectRequest; // ui/SaveProjectDialog.h (round 190ue)
 struct SettingsHooks; // (ui/SettingsPages.h)
 namespace folderwatch
 {
@@ -289,7 +290,7 @@ public:
     // issue #232 stage 2 (round 190nz, --tabs2shot190nz): the Window menu and the audio device bar without other windows
     juce::PopupMenu windowMenuForSnapshot() { return windowMenu(); }
     void setProjectNameForSnapshot (const juce::String& name) { projectName = name; updateTitle(); }
-    void saveForSnapshot (bool askForFile) { save (askForFile); } // (the shot routes: the Save as window without a menu click)
+    void saveForSnapshot (bool askForFile) { save (askForFile); } // (PR #373: the Save as window without a menu click)
     void showWindowMenuForSnapshot (bool on) { windowMenuShown = on; menuItemsChanged(); resized(); }
     windowaudio::Link* windowAudioForSnapshot() { return windowAudio.get(); }
     juce::Component& windowAudioBarForSnapshot() { return windowAudioBar; }
@@ -394,6 +395,12 @@ public:
     void saveForCheck (bool askForFile, const juce::File& answer = {}) { saveChoiceForCheck = answer; save (askForFile); }
     const juce::String& saveDialogTitle() const noexcept { return saveDialogTitleForCheck; }
     const juce::File& currentFileForCheck() const noexcept { return currentFile; }
+    // round 190ue (PR #373): the Save as window's checks: its Location for a new project (not the user's Documents), the
+    // file dialog's answer once the window is open (its Skip), FL's "ask" switch, Save to new project folder
+    void setSaveWindowFolderForCheck (const juce::File& folder) { saveWindowFolderForCheck = folder; }
+    void setSaveChoiceForCheck (const juce::File& answer) { saveChoiceForCheck = answer; }
+    bool& askSaveWindowForCheck() noexcept { return askSaveWindow; }
+    void saveToNewProjectFolderForCheck() { saveToNewProjectFolder(); }
     juce::PopupMenu tempoMenuForSnapshot() { return tempoDisplay.buildMenu(); } // (round 190mp, DF-16)
     // round 190mr (--details190mrshot): the Extended Hint Panel, saves that keep the layout, the undo key, the drag reveal
     void showExtendedHintForSnapshot (bool on) { showExtendedHint (on); }
@@ -687,11 +694,14 @@ private:
     // the copy of the song and the layout go to the worker; `onSaved` runs on the message thread after a good write
     void writeProjectInBackground (const juce::File& file, bool keepReplacedCopy, std::function<void()> onSaved);
     void finishSave (const std::shared_ptr<SaveJob>& job);
-    // Writes the project to `file` (plugin states, the overwritten copy, the project clock, the recent list); with
-    // `collectSamples` and the "Always collect and save" setting on, the used files are copied in first.
+    // Writes the project to `file` (plugin states, the overwritten copy, the project clock, the recent list; on a worker,
+    // round 190sp); with `collectSamples` and the "Always collect and save" setting on, the used files are copied in first.
     void writeProjectFile (const juce::File& file, std::function<void()> afterSaved, bool collectSamples);
-    // FL's Save as window: a name filled in, the location, a folder for the project, the used samples copied there.
-    void openSaveProjectDialog (std::function<void()> afterSaved, bool ownFolder);
+    // The regular file dialog for Save as (FL's for a saved project; the Save as window's Skip).
+    void chooseSaveFile (std::function<void()> afterSaved);
+    // PR #373 (round 190ue): FL's Save as window (ui/SaveProjectDialog.h) and what its Save / Skip do.
+    void openSaveProjectDialog (std::function<void()> afterSaved, bool forNewFolder);
+    void saveFromWindow (const SaveProjectRequest& request, std::function<void()> afterSaved);
     void exportAudio (int format = -1); // −1: the last export's format(s); 0 WAV, 1 MP3, 2 OGG, 3 FLAC alone
     void exportForOtherApps();          // File › Export › For other apps... (round 184a S9; also the Finish dock's row)
     void exportMidiFile();
@@ -750,6 +760,7 @@ private:
     juce::File recordingFolderFor (const juce::File& projectFile) const;
     std::vector<std::string> savedSamples;            // samples of the project as it is on disk (when last unmodified)
     bool askUnusedRecordings = true;                  // Settings › General › Backup
+    bool askSaveWindow = true;                        // round 190ue: the Save as window for a new project (Settings › General › Backup)
     void startSession();                              // crash detection: a marker that a clean exit removes
     void checkPreviousSession (juce::Time sessionStart);
 public:
@@ -1373,6 +1384,7 @@ private:
     juce::File demoSaveTarget; // round 190pl (--demo file.save): the file the next Save as... writes without its file dialog
     juce::File currentFile;
     juce::File saveChoiceForCheck;       // round 190sq: the save dialog's answer, given by a check (no dialog)
+    juce::File saveWindowFolderForCheck; // round 190ue: the Save as window's Location for a new project in a check
     juce::String saveDialogTitleForCheck; // round 190sq: the last save dialog's title
     juce::File importedFlpFile; // the .flp the current project was imported from (until another project is opened)
     juce::String importedSuffix; // " (imported from FL Studio)" in the title until saved as .lynx

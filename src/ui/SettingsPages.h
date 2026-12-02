@@ -63,6 +63,9 @@ struct GeneralOptions
     int autosaveMinutes = prefs::defaultAutosaveMinutes; // 0 = never
     int autosaveKeep = prefs::defaultAutosaveKeep;
     bool askUnusedRecordings = true; // offer to delete takes a project no longer uses when it closes
+    // FL's "Ask for data folder ... when saving unsaved projects" (round 190ue, PR #373): the first save of a new project
+    // opens the Save as window (off: the file dialog; the window's "Don't show this in the future" turns it off)
+    bool askSaveWindow = true;
     bool backupWaitsForQuiet = true; // round 177d: a backup waits while playing and right after MIDI input too
     int backupLongestWaitMinutes = prefs::defaultBackupLongestWaitMinutes; // ...and is written anyway after this long
     bool crossfadesInNewProjects = true; // FL's "Enable automatic crossfades in new projects" (Settings › Project; round 166e)

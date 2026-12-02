@@ -153,7 +153,17 @@ std::string legalProjectName (const std::string& name)
     out.erase (0, first);
     while (! out.empty() && (out.back() == ' ' || out.back() == '.'))
         out.pop_back();
-    return out.empty() ? "Untitled" : out;
+    if (out.empty())
+        return "Untitled";
+    // round 190ue (PR #373): the names Windows keeps for its devices ("CON", "nul.backup", "COM1"...) can't be a file or a
+    // folder there, also with an extension; they get a '_' so a project saved on Linux or macOS opens on Windows too
+    auto stem = out.substr (0, out.find ('.'));
+    for (auto& c : stem)
+        c = (char) std::toupper ((unsigned char) c);
+    const auto numbered = stem.size() == 4 && (stem.compare (0, 3, "COM") == 0 || stem.compare (0, 3, "LPT") == 0) && stem[3] >= '1' && stem[3] <= '9';
+    if (stem == "CON" || stem == "PRN" || stem == "AUX" || stem == "NUL" || numbered)
+        out.insert (stem.size(), "_");
+    return out;
 }
 
 std::string newProjectPath (const NewProjectSetup& setup, const char* extension)

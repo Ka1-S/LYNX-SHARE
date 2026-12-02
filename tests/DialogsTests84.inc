@@ -397,6 +397,9 @@ TEST (new_project_setup_and_templates)
 {
     using namespace lynx;
     CHECK (legalProjectName ("  My: song?. ") == "My_ song_" && legalProjectName (" .. ") == "Untitled");
+    // round 190ue (PR #373): Windows' device names get a '_' (with or without an extension), other names stay
+    CHECK (legalProjectName ("CON") == "CON_" && legalProjectName ("nul.mix") == "nul_.mix" && legalProjectName ("com7") == "com7_");
+    CHECK (legalProjectName ("Console") == "Console" && legalProjectName ("COM10") == "COM10" && legalProjectName ("LPT") == "LPT");
     NewProjectSetup s;
     s.name = "Night Drive";
     CHECK (newProjectPath (s, ".lynx").empty());

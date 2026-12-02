@@ -29,4 +29,17 @@ inline std::atomic<bool>& exportNoDialogFlag() noexcept
 }
 inline bool exportNoDialog() noexcept { return exportNoDialogFlag().load (std::memory_order_relaxed); }
 inline void setExportNoDialog (bool on) noexcept { exportNoDialogFlag().store (on, std::memory_order_relaxed); }
+
+// PR #373 (DERALKERAL; round 190ue): "Save as and Save to new project folder use the Save as window (LYNX)", off by
+// default. FL 2026 opens its own Save as window (TNewProjForm) only for the first save of a project never saved; a saved
+// project's Save as... is the regular file dialog and Save to new project folder... a folder dialog (checked live in
+// round 190ue). On: those two open LYNX's Save as window too (the name, the location, a project folder, the samples
+// copied). App setting (ui-options.txt "saveWindowAlways").
+inline std::atomic<bool>& saveWindowAlwaysFlag() noexcept
+{
+    static std::atomic<bool> on { false };
+    return on;
+}
+inline bool saveWindowAlways() noexcept { return saveWindowAlwaysFlag().load (std::memory_order_relaxed); }
+inline void setSaveWindowAlways (bool on) noexcept { saveWindowAlwaysFlag().store (on, std::memory_order_relaxed); }
 } // namespace lynx::saveextras
