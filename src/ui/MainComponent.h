@@ -289,6 +289,7 @@ public:
     // issue #232 stage 2 (round 190nz, --tabs2shot190nz): the Window menu and the audio device bar without other windows
     juce::PopupMenu windowMenuForSnapshot() { return windowMenu(); }
     void setProjectNameForSnapshot (const juce::String& name) { projectName = name; updateTitle(); }
+    void saveForSnapshot (bool askForFile) { save (askForFile); } // (the shot routes: the Save as window without a menu click)
     void showWindowMenuForSnapshot (bool on) { windowMenuShown = on; menuItemsChanged(); resized(); }
     windowaudio::Link* windowAudioForSnapshot() { return windowAudio.get(); }
     juce::Component& windowAudioBarForSnapshot() { return windowAudioBar; }
@@ -686,6 +687,11 @@ private:
     // the copy of the song and the layout go to the worker; `onSaved` runs on the message thread after a good write
     void writeProjectInBackground (const juce::File& file, bool keepReplacedCopy, std::function<void()> onSaved);
     void finishSave (const std::shared_ptr<SaveJob>& job);
+    // Writes the project to `file` (plugin states, the overwritten copy, the project clock, the recent list); with
+    // `collectSamples` and the "Always collect and save" setting on, the used files are copied in first.
+    void writeProjectFile (const juce::File& file, std::function<void()> afterSaved, bool collectSamples);
+    // FL's Save as window: a name filled in, the location, a folder for the project, the used samples copied there.
+    void openSaveProjectDialog (std::function<void()> afterSaved, bool ownFolder);
     void exportAudio (int format = -1); // −1: the last export's format(s); 0 WAV, 1 MP3, 2 OGG, 3 FLAC alone
     void exportForOtherApps();          // File › Export › For other apps... (round 184a S9; also the Finish dock's row)
     void exportMidiFile();
