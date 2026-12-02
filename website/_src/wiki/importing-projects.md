@@ -3,11 +3,11 @@ title: Importing projects
 summary: Open FL Studio, Ableton Live, FL Studio Mobile, DAWproject, GarageBand, BandLab and MIDI files in LYNX SHARE.
 status: full
 ---
-`File › Open...` (`Ctrl+O`) opens LYNX SHARE's own `.lynx` projects and also `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` and tracker module (`.mod`, `.xm`, `.s3m`, `.it`) files. A project from another program is an import: it becomes a new, unsaved LYNX SHARE project, and the original file is never written.
+`File › Open...` (`Ctrl+O`) opens LYNX SHARE's own `.lynx` projects and also `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` and tracker module (`.mod`, `.xm`, `.s3m`, `.it`) files. A project from another program is an import: it becomes a new, unsaved LYNX SHARE project, and the original file is never written.
 
 ## Open a project from another program
 
-1. Choose `File › Open...` and pick the `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` or tracker module (`.mod`, `.xm`, `.s3m`, `.it`) file.
+1. Choose `File › Open...` and pick the `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` or tracker module (`.mod`, `.xm`, `.s3m`, `.it`) file.
 2. Wait while LYNX SHARE looks for the project's plugins and samples.
 3. If something was not found, the `Missing files` window opens. Point it to your samples, or close it.
 4. The title bar now shows where the project came from, for example "(imported from FL Studio)".
@@ -24,6 +24,7 @@ status: full
 | `.band` (GarageBand 10, GarageBand for iOS) | Tracks, MIDI and audio regions, tempo, time signature, key, sections as markers, level, pan and mute, as Simple-layout tracks. Sampler instruments made in GarageBand for iOS | Instrument tracks play the built-in synth and drums. Drummer regions, take folders and tempo changes are listed. Projects from GarageBand 11 and older are not readable |
 | `.blx` (BandLab) | Tracks, MIDI and audio regions with their loops, tempo, time signature, key, volume, pan and mute, volume and pan automation, and the common effects, as Simple-layout tracks | Instrument tracks play the built-in synth and drums. Other effects and the Mastering preset are left out and listed. Tested on made-up projects only |
 | `.mid` | Notes, time signatures and every tempo change | A MIDI file carries no sounds: channels get the LYNX SHARE synth or a MIDI Out channel |
+| `.mmp`, `.mmpz` (LMMS 1.2 and 1.3) | Song Editor tracks and patterns, the Beat/Bassline editor as patterns, sample tracks, automation of volume, pan, pitch, mixer levels and tempo, the FX mixer with sends; TripleOscillator on 3x Osc, AudioFileProcessor on the Sampler, Kicker on LYNX Kick, Sf2 Player on LYNX Soundfont, VeSTige as the VST plugin | Other instruments become empty Sampler channels; LADSPA effects, most LMMS effects, DrumSynth samples, controllers and note pitch bends are listed in the import report |
 | `.mod`, `.xm`, `.s3m`, `.it` (tracker modules) | Instruments as Sampler channels with their samples, patterns, the order list as the Playlist, speed and tempo, note volume, pan, delay and cut; volume and pan changes as the channel's events (MOD and XM), and slides, vibrato, arpeggios and pitch envelopes as the notes' pitch curves | Other effects and instrument envelopes are counted in the import report. `View › Tracker` edits the notes the tracker way |
 | `.zip` | FL Studio's zipped loop package, or a project exported with its samples: unpacked into a folder of its own, then the project inside opens with its samples | |
 

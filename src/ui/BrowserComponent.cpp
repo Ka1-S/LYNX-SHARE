@@ -99,6 +99,7 @@
 #include "core/MidiPreview.h"   // round 190qi
 #include "core/BrowserDoubleClick.h" // round 190se (issue #323)
 #include "engine/MidiFileIo.h" // round 190qi
+#include "core/LmmsImport.h"   // round 190tx: LMMS projects in the Browser
 
 namespace lynx
 {
@@ -112,7 +113,7 @@ bool isAudio (const juce::File& f)
 
 bool isListed (const juce::File& f)
 {
-    return f.hasFileExtension ("wav;flac;ogg;mp3;aif;aiff;wv;ncw;mid;midi;lynx;flp;als;flm;fst;sf2;sf3;sfz;dwp;dwb;gig;nki;mod;xm;s3m;it");
+    return f.hasFileExtension ("wav;flac;ogg;mp3;aif;aiff;wv;ncw;mid;midi;lynx;flp;als;flm;fst;sf2;sf3;sfz;dwp;dwb;gig;nki;mod;xm;s3m;it;mmp;mmpz");
 }
 
 constexpr int maxResults = 500;
@@ -184,7 +185,7 @@ Icon iconFor (const juce::File& f, bool folder)
         return Icon::audioFile;
     if (f.hasFileExtension ("mid;midi"))
         return Icon::pianoRoll;
-    if (f.hasFileExtension ("lynx;flp;als;flm"))
+    if (f.hasFileExtension ("lynx;flp;als;flm;mmp;mmpz")) // (round 190tx: LMMS projects)
         return Icon::project;
     if (f.hasFileExtension ("fst;sf2;sf3;sfz;lynxpreset;fxp;fxb;vstpreset;adv;adg;dwp;dwb;gig;nki")) // (round 190hr: Live device / rack presets; round 190ii: sampler instruments; 190sx: Kontakt)
         return Icon::preset;
@@ -209,7 +210,7 @@ juce::String rowHint (const juce::File& f, bool folder, bool expanded)
                    ? tr ("MIDI file: [2xLMB] open it as a project  drag onto the Playlist (a clip), the Channel Rack or the Piano roll to import it")
                    : tr ("MIDI file: [2xLMB] open it as a project  drag onto the Channel Rack or the Piano roll to import it (onto the Playlist: "
                          "Playlist menu › \"MIDI files dropped on the Playlist become pattern clips\")");
-    if (f.hasFileExtension ("lynx;flp;als;flm"))
+    if (f.hasFileExtension ("lynx;flp;als;flm;mmp;mmpz"))
         return tr ("Project: [2xLMB] open it");
     if (f.hasFileExtension ("lynxtrack") || (f.hasFileExtension ("fst") && f.getFullPathName().containsIgnoreCase ("Mixer presets")))
         return tr ("Mixer preset: [2xLMB] load it onto the selected mixer tracks  drag onto a mixer track (onto the empty mixer space: a new track)");
@@ -3959,6 +3960,20 @@ public:
                     if (! version.empty())
                         rows.push_back ({ tr ("Version"), juce::String (version) });
                 }
+                // round 190tx: an LMMS project names the LMMS that saved it (a .mmpz is unpacked; at most 64 MB read)
+                else if (file.hasFileExtension ("mmp;mmpz") && file.getSize() < (juce::int64) 64 * 1024 * 1024)
+                {
+                    juce::MemoryBlock data;
+                    if (file.hasFileExtension ("mmpz") ? file.loadFileAsData (data) : [&] {
+                            juce::FileInputStream in (file);
+                            return in.openedOk() && in.readIntoMemoryBlock (data, 4096) > 0;
+                        }())
+                    {
+                        const auto version = lmmsCreatorVersion ((const std::uint8_t*) data.getData(), data.getSize());
+                        if (! version.empty())
+                            rows.push_back ({ tr ("Version"), "LMMS " + juce::String (version) });
+                    }
+                }
             }
             rows.push_back ({ tr ("Path"), file.getFullPathName() });
         }
@@ -6202,7 +6217,7 @@ juce::PopupMenu BrowserComponent::buildFileMenu (const juce::File& file)
         if (! file.hasFileExtension ("speech"))
             menu.addItem (tr ("Find similar samples"), [this, file] { findSimilar (file); });
     }
-    else if (file.hasFileExtension ("lynx;flp;als;flm"))
+    else if (file.hasFileExtension ("lynx;flp;als;flm;mmp;mmpz"))
         menu.addItem (tr ("Open project"), onOpenProject != nullptr, false, [this, file] { onOpenProject (file); });
     else if (file.hasFileExtension ("mid;midi"))
         menu.addItem (tr ("Open MIDI file"), onOpenProject != nullptr, false, [this, file] { onOpenProject (file); });
@@ -7401,7 +7416,7 @@ void BrowserComponent::openFile (const juce::File& file)
         return;
     }
 
-    if (file.hasFileExtension ("lynx;flp;als;flm;mid;midi;mod;xm;s3m;it") && onOpenProject) // (round 190nw: tracker modules)
+    if (file.hasFileExtension ("lynx;flp;als;flm;mid;midi;mod;xm;s3m;it;mmp;mmpz") && onOpenProject) // (round 190nw: tracker modules)
         onOpenProject (file);
 }
 

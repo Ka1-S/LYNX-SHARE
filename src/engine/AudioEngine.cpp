@@ -76,6 +76,7 @@
 #include "core/ModuleImport.h"
 #include "core/BandImport.h" // round 190ic: GarageBand projects
 #include "core/BlxImport.h"  // round 190jr: BandLab projects (.blx)
+#include "core/LmmsImport.h" // round 190tx: LMMS projects (.mmp, .mmpz)
 #include "engine/ProjectPackage.h"
 #include "core/LoadTrace.h"
 #include "core/Instruments.h"
@@ -5173,6 +5174,62 @@ std::vector<std::string> liveLibraryRoots()
 }
 } // namespace
 
+// round 190tx: where an LMMS project's factory samples ("drums/kick01.ogg", "factorysample:...") and the user's own LMMS
+// folder are on this computer: LYNX_LMMS_DATA (folders separated by ';' or ':'), then LMMS's install folders; only
+// folders that exist. Read-only: nothing is ever written there.
+static std::vector<std::string> lmmsDataRoots()
+{
+    std::vector<std::string> roots;
+    auto add = [&roots] (const juce::File& f) {
+        if (f.isDirectory() && f.getChildFile ("samples").isDirectory())
+            if (const auto p = f.getFullPathName().toStdString(); std::find (roots.begin(), roots.end(), p) == roots.end())
+                roots.push_back (p);
+    };
+    for (const auto& part : juce::StringArray::fromTokens (juce::SystemStats::getEnvironmentVariable ("LYNX_LMMS_DATA", {}), ";:", {}))
+        if (part.trim().isNotEmpty() && juce::File::isAbsolutePath (part.trim()))
+            add (juce::File (part.trim()));
+   #if JUCE_WINDOWS
+    for (const auto* var : { "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432" })
+        if (const auto pf = juce::SystemStats::getEnvironmentVariable (var, {}); pf.isNotEmpty())
+            add (juce::File (pf).getChildFile ("LMMS").getChildFile ("data"));
+   #elif JUCE_MAC
+    add (juce::File ("/Applications/LMMS.app/Contents/share/lmms"));
+    add (juce::File ("/Applications/LMMS.app/Contents/Resources/data"));
+   #else
+    for (const auto* p : { "/usr/share/lmms", "/usr/local/share/lmms", "/app/share/lmms", "/var/lib/flatpak/app/io.lmms.LMMS/current/active/files/share/lmms" })
+        add (juce::File (p));
+    add (juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".local/share/flatpak/app/io.lmms.LMMS/current/active/files/share/lmms"));
+   #endif
+    return roots;
+}
+
+// round 190tx: the user's LMMS working folders (LMMS's "lmms" folder in the home / Documents folder, and the one its
+// settings file ~/.lmmsrc.xml names)
+static std::vector<std::string> lmmsUserRoots()
+{
+    std::vector<std::string> roots;
+    auto add = [&roots] (const juce::File& f) {
+        if (f.isDirectory())
+            if (const auto p = f.getFullPathName().toStdString(); std::find (roots.begin(), roots.end(), p) == roots.end())
+                roots.push_back (p);
+    };
+    const auto home = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+    if (const auto rc = home.getChildFile (".lmmsrc.xml"); rc.existsAsFile() && rc.getSize() < 1024 * 1024)
+    {
+        const auto text = rc.loadFileAsString();
+        const auto at = text.indexOf ("workingdir=\"");
+        if (at >= 0)
+        {
+            const auto dir = text.substring (at + 12).upToFirstOccurrenceOf ("\"", false, false);
+            if (juce::File::isAbsolutePath (dir))
+                add (juce::File (dir));
+        }
+    }
+    add (home.getChildFile ("lmms"));
+    add (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("lmms"));
+    return roots;
+}
+
 // round 190og (the .flm export, ui/FlmExportDialog.h): FL Studio Mobile's factory content on this computer, the user's own
 // "Resources" folders first, then FL Studio's copy, as the .flm import looks for it
 std::vector<std::string> flmFactoryRoots()
@@ -5216,8 +5273,10 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
         const auto bandLab = file.hasFileExtension ("blx");
         // a tracker module (.mod, .xm, .s3m, .it; round 190nw, core/ModuleImport.h) too
         const auto module = file.hasFileExtension (moduleExtensions());
+        // an LMMS project (.mmp, .mmpz; round 190tx, core/LmmsImport.h) too
+        const auto lmmsProject = file.hasFileExtension (lmmsExtensions());
         std::optional<flp::Project> project;
-        if (! liveSet && ! mobileProject && ! garageBand && ! dawProject && ! bandLab && ! module)
+        if (! liveSet && ! mobileProject && ! garageBand && ! dawProject && ! bandLab && ! module && ! lmmsProject)
             project = flp::parseProject ({ fileBytes, data.getSize() });
         loadtrace::add ("parse", loadtrace::msSince (started));
 
@@ -5372,6 +5431,23 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
                 if (! song)
                 {
                     out.error = utf8 (moduleError.empty() ? "not a readable module" : moduleError.c_str());
+                    return;
+                }
+                if (song->info.title.empty())
+                    song->info.title = file.getFileNameWithoutExtension().toStdString();
+                out.song = std::move (*song);
+            }
+            else if (lmmsProject)
+            {
+                LmmsImportOptions lmmsOptions;
+                lmmsOptions.common = options;
+                lmmsOptions.dataRoots = lmmsDataRoots();
+                lmmsOptions.userRoots = lmmsUserRoots();
+                std::string lmmsError;
+                auto song = importLmms (std::vector<std::uint8_t> (fileBytes, fileBytes + data.getSize()), lmmsOptions, &lmmsError);
+                if (! song)
+                {
+                    out.error = utf8 (lmmsError.empty() ? "not a readable LMMS project" : lmmsError.c_str());
                     return;
                 }
                 if (song->info.title.empty())

@@ -10,7 +10,7 @@ A project opened from another program's format is an import. `File › Save` the
 ## Open a project from another program
 
 1. Choose `File › Open...` (`Ctrl+O`).
-2. Pick a `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` or tracker module (`.mod`, `.xm`, `.s3m`, `.it`) file.
+2. Pick a `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` or tracker module (`.mod`, `.xm`, `.s3m`, `.it`) file.
 3. Choose `Help › Last project import report` to read what was approximated or left out.
 4. Choose `File › Save` and pick where to write the `.lynx` file.
 
@@ -27,6 +27,7 @@ A project opened from another program's format is an import. `File › Save` the
 | `.dawproject` | `File › Open...` | `File › Export › DAWproject (.dawproject)...` | The open exchange format of Bitwig, Studio One, Cubase and other apps: tracks, folders, clips, notes, audio with its warp markers, automation, tempo, markers, the mixer with sends, and VST3, VST2 and CLAP plugins with their state. Note effects and MIDI expressions are left out on import; the clip grid, other arrangements and some per-note details on export. Both directions list what was left out |
 | `.band` | `File › Open...` (the package, its `projectData` file or a zip of it) | No | GarageBand 10 or GarageBand for iOS project, as Simple-layout tracks. Partial: instrument tracks play the built-in synth and drums, except Sampler instruments made in GarageBand for iOS. Projects from GarageBand 11 and older are not readable |
 | `.blx` | `File › Open...`, or its folder with the Simple layout's `Folder...` import | No | BandLab project downloaded by Cakewalk or Sonar, as Simple-layout tracks with regions, tempo, key, the mix, volume and pan automation and the common effects. Partial: BandLab's instrument sounds and other pedals are listed in the import report |
+| `.mmp`, `.mmpz` | `File › Open...`, a drop on the window, or a double-click in the Browser | No | LMMS 1.2 and 1.3 project: Song Editor tracks with their patterns, the Beat/Bassline (Pattern) editor as patterns, sample tracks, automation of volume, pan, pitch, mixer levels and tempo, and the FX mixer with its sends. TripleOscillator plays on 3x Osc, AudioFileProcessor on the Sampler, Kicker on LYNX Kick and Sf2 Player on LYNX Soundfont. Partial: other instruments become empty Sampler channels, and LADSPA effects, most LMMS effects, DrumSynth samples and controllers are listed in the import report |
 | `.mid`, `.midi` | `File › Open...` makes a new project. `File › Import › MIDI file...` and the Piano roll import into the current one | `File › Export › MIDI file...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `File › Open...` | No | Tracker modules (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). The instruments become Sampler channels with their samples, the song becomes pattern clips with its tempo changes, and `View › Tracker` edits the notes. Partial: effects such as slides, vibrato and arpeggios, envelopes and volume changes on a sounding note are listed in the import report |
 | `.wav` | As a sample or an audio clip. Its cue points and regions show as flags on the clip, and the clip menu's `Copy file markers to the Playlist` makes song markers of them | `File › Export › Wave file...`, 16-bit, 24-bit or 32-bit float | Optional dither, tempo information, loop markers and Playlist markers |
@@ -76,7 +77,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 ## Good to know
 
 - Audio files longer than 30 seconds are streamed from a disk cache.
-- A `.flp`, `.als`, `.flm`, `.dawproject`, `.band` or `.blx` is never written when you save. The export commands write new files.
+- A `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx` or `.mmp` / `.mmpz` is never written when you save. The export commands write new files.
 - `.wv` files are read only.
 - A `.zip` is extracted to a folder first, then the project inside is opened.
 - Bitwig Studio's own `.bwproject` files do not open. Export a DAWproject from Bitwig and open that, and go back with `File › Export › DAWproject (.dawproject)...`.

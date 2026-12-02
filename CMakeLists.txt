@@ -72,6 +72,7 @@ add_library(lynx_core STATIC
     src/core/TrackClips.cpp
     src/core/TrackerGrid.cpp
     src/core/ModuleImport.cpp
+    src/core/LmmsImport.cpp
     src/core/CrossPaste.cpp
     src/core/TrackVersions.cpp
     src/core/TrackImport.cpp

@@ -59,7 +59,7 @@ between them at any time in *View › Layout style*; the project stays the same,
    (`.flm`) open in it.
 
 It opens FL Studio (`.flp`), Ableton Live (`.als`), FL Studio Mobile (`.flm`), DAWproject (`.dawproject`), GarageBand
-(`.band`) and BandLab (`.blx`) projects, zipped FL Studio projects, tracker modules (`.mod`, `.xm`, `.s3m`, `.it`), MIDI
+(`.band`), BandLab (`.blx`) and LMMS (`.mmp`, `.mmpz`) projects, zipped FL Studio projects, tracker modules (`.mod`, `.xm`, `.s3m`, `.it`), MIDI
 files and video files, plays DirectWave, SoundFont, GigaStudio and unprotected Kontakt instruments, and exports `.flp`,
 `.als`, `.dawproject`, `.flm` and MIDI back, so your work is not locked in. It runs on Windows, macOS and
 Linux (x86_64 and arm64), works fully offline, is written from scratch in C++20 with JUCE 8, is licensed under the
@@ -343,7 +343,7 @@ compensation.
 ### Import and export
 
 - **Open:** `.lynx`, `.flp` (also FL's zipped loop packages), `.als`, `.flm`, `.dawproject`, GarageBand `.band`,
-  BandLab `.blx`, tracker modules and MIDI files, plus DirectWave (`.dwp`, `.dwb`), GigaStudio (`.gig`) and Kontakt
+  BandLab `.blx`, LMMS `.mmp` / `.mmpz`, tracker modules and MIDI files, plus DirectWave (`.dwp`, `.dwb`), GigaStudio (`.gig`) and Kontakt
   (`.nki`, `.ncw`) instruments and samples, and SoundFont (`.sf2`, `.sf3`) presets as DirectWave programs; video files on the Playlist. Details in [Opens your projects](#opens-your-projects).
 - **Samples and audio clips:** WAV, AIFF, FLAC, OGG, MP3, WavPack (`.wv`), Kontakt `.ncw` and M4A / AAC (`.m4a`, `.aac`:
   the system's decoder on Windows and macOS, ffmpeg on Linux when it is installed).
@@ -436,7 +436,7 @@ Linux arm64 runs on a Raspberry Pi 4 / 5 with a 64-bit OS and on other arm64 mac
 ## Opens your projects
 
 *File › Open* (or a double-click in the Browser) takes `.lynx`, `.flp`, `.als`, `.flm`, `.dawproject`, GarageBand
-`.band`, BandLab `.blx`, tracker modules (`.mod`, `.xm`, `.s3m`, `.it`), MIDI files and zipped projects (FL Studio's
+`.band`, BandLab `.blx`, LMMS `.mmp` / `.mmpz`, tracker modules (`.mod`, `.xm`, `.s3m`, `.it`), MIDI files and zipped projects (FL Studio's
 zipped loop packages, or a project exported with its samples), which are unpacked into a folder of their own. Missing samples
 are listed in the Missing files window, and *Help › Last project import report* tells you what was converted,
 approximated or left out. The original file is never changed: saving writes a `.lynx` project.
@@ -449,6 +449,7 @@ approximated or left out. The original file is never changed: saving writes a `.
 | **FL Studio Mobile** `.flm` | ✅ partial | ✅ a copy, with losses listed | Arrangement, samples, drum kits, several instruments and effects, automation and chord sets. Export is *File › Save a copy as FL Studio Mobile project (.flm)...*; see below. |
 | **GarageBand** `.band` (GarageBand 10, GarageBand for iOS) | ✅ partial | — | Tracks, MIDI and audio regions, tempo, key, levels, pan and mute, as Simple-layout tracks. |
 | **BandLab** `.blx` (BandLab project downloaded by Cakewalk / Sonar) | ✅ partial | — | Tracks, MIDI and audio regions with their loops, tempo, key, levels, pan, mute, volume and pan automation and the common effects, as Simple-layout tracks. |
+| **LMMS** `.mmp`, `.mmpz` (LMMS 1.2 and 1.3) | ✅ partial | — | Song Editor tracks, patterns and notes, the Beat/Bassline (Pattern) editor as patterns, sample tracks, automation of volume, pan, pitch, mixer levels and tempo, and the FX mixer with its sends. TripleOscillator plays on 3x Osc, AudioFileProcessor on the Sampler, Kicker on LYNX Kick, Sf2 Player on LYNX Soundfont, VeSTige finds the VST plugin; other instruments, LADSPA and most LMMS effects are listed in the import report. |
 | **Tracker modules** `.mod` `.xm` `.s3m` `.it` (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker) | ✅ partial | — | Instruments as Sampler channels with their samples, patterns, the order list as the Playlist, speed and tempo, note volume, pan, delay and cut. Volume and pan changes become the channel's events (MOD and XM), and slides, vibrato, arpeggios and pitch envelopes become the notes' pitch curves; what is left out is counted in the report. The built-in Tracker (*View › Tracker*) edits the notes the tracker way. |
 | **MIDI** `.mid` | ✅ | ✅ | Notes, into or out of the Piano Roll or the whole song. |
 | **LYNX SHARE** `.lynx` | ✅ | ✅ | The native format (JSON), with autosave. *File › Save a copy for an older LYNX...* writes a copy that 0.1.32, 0.1.31, 0.1.30, 0.1.28 or 0.1.27 can open, and lists what that release loses. |
@@ -539,6 +540,24 @@ play LYNX SHARE's built-in synth and drums). Open the `.blx`, or pick its folder
 import. Without Cakewalk, BandLab's *Download › Tracks* stems and MIDI come in with the same *Folder...* import. The
 reader follows BandLab's project data as BandLab's own apps write it and was tested on made-up projects only: if a `.blx`
 of yours doesn't open as it should, please open an issue.
+
+</details>
+
+<details>
+<summary><strong>LMMS (<code>.mmp</code>, <code>.mmpz</code>): import only, partial</strong></summary>
+
+Projects of LMMS 1.2 and 1.3 open with their tempo, time signature, master volume and pitch. Every Song Editor track
+becomes a Playlist track: instrument tracks are channels with their patterns, the Beat/Bassline (Pattern) editor's
+tracks are channels and each Beat/Bassline becomes a pattern that repeats over its clips, sample tracks become audio
+clips, and automation clips on track volume, pan and pitch, mixer channel volume, master volume and tempo become
+automation clips. The FX mixer's channels, volumes, mutes and sends become inserts and routes; a track's own effect chain
+gets an insert of its own in front of its mixer channel. TripleOscillator plays on 3x Osc (its waves, levels, pans,
+coarse and fine tuning, stereo detune and phase, and the track's volume envelope and filter), AudioFileProcessor on the
+Sampler (start / end, loop, reverse, amplification), Kicker on LYNX Kick, Sf2 Player on LYNX Soundfont, and VeSTige
+loads the VST plugin when it is installed. LMMS's factory samples are found in LMMS's own install folder (or the folders
+in `LYNX_LMMS_DATA`). Other instruments (ZynAddSubFX, LB302, BitInvader...) become empty Sampler channels, and LADSPA
+effects, most of LMMS's own effects, DrumSynth (`.ds`) samples, controllers and note pitch bends are listed in the
+import report.
 
 </details>
 
