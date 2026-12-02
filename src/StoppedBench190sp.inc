@@ -63,7 +63,7 @@
         juce::String error;
         auto loaded = true;
         const auto t0 = juce::Time::getMillisecondCounterHiRes();
-        if (project.hasFileExtension ("flp"))
+        if (project.hasFileExtension ("flp") || project.hasFileExtension ("als")) // (round 190ts: a Live set too)
             loaded = engine->importFlpFile (project, error);
         else if (auto song = lynx::ProjectFile::load (project, error))
             engine->setSong (std::move (*song));
@@ -82,6 +82,10 @@
         auto device = std::make_shared<StandIn> (block, rate);
         engine->deviceCallback().audioDeviceAboutToStart (device.get());
         engine->stop();
+        // round 190ts: LYNX_BENCH_PLAY=1 plays the song instead (the memory of a project while it plays)
+        const auto playing = juce::SystemStats::getEnvironmentVariable ("LYNX_BENCH_PLAY", "0") == "1";
+        if (playing)
+            engine->play();
         struct State
         {
             std::vector<float> l, r;
@@ -128,8 +132,16 @@
             step ("measured: " + juce::String (blocks) + " blocks in " + juce::String (ms, 1) + " ms = " + juce::String (1000.0 * ms / blocks, 2)
                   + " us per block (" + juce::String (100.0 * ms / (blocks * block * 1000.0 / rate), 2) + " % of the device's time); output peak "
                   + juce::String (peak, 6));
-            engine->deviceCallback().audioDeviceStopped();
-            finish (true);
+            step ("memory (round 190ts): " + processMemory190ts()); // (the engine, its plugins and the app around them)
+            // round 190ts: the heaviest units of the engine's next 2 s window (its CPU meter's list), the measured blocks in it
+            juce::Timer::callAfterDelay (2300, [this, step, finish, device] {
+                if (engine == nullptr)
+                    return;
+                for (const auto& u : engine->getHeaviestUnits())
+                    step ("unit: " + u.name + " " + juce::String (100.0 * u.load, 2) + " %");
+                engine->deviceCallback().audioDeviceStopped();
+                finish (true);
+            });
         };
         juce::Timer::callAfterDelay (200, [tick] { (*tick)(); });
     }

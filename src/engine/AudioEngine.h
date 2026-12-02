@@ -1352,6 +1352,11 @@ public:
         double longestMs = 0.0; // the longest single call in the window
     };
     const std::vector<UnitLoad>& getHeaviestUnits() const noexcept { return heaviestUnits; }
+    // Round 190ts: sleep while stopped (RackRenderer::setStoppedSleep; on by default in an engine with a device, unless
+    // LYNX_STOPPED_SLEEP=0), and the CPU time a channel / an insert slot took so far (the renderer's unit profile, ns)
+    void setStoppedSleep (bool on) noexcept;
+    std::uint64_t channelUnitNanoseconds (int channel) const noexcept;
+    std::uint64_t effectUnitNanoseconds (int track, int slot) const noexcept;
 
     // Round 190gg (B5): the dropouts (buffer underruns) since the start, when the last one was and why (core/Dropouts.h):
     // the processing (with the slowest channel / effect of that block) or the driver / system (late while the load was

@@ -4564,7 +4564,10 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
     // (round 173d: + the controller's pitch wheel, which FL's generators follow through the channel's pitch)
     instrument.setChannelPitchNow (channelKnobCents (state, i), c.misc.fineTune + (c.misc.mainPitch ? state.song.masterPitch : 0.0f) + instrument.wheelCents());
     if (c.instrument == InstrumentKind::patcher) // its Hardware Insert nodes: this chunk's device buses (round 165c)
+    {
         instrument.setHardwareIo (liveInput, hwOut != nullptr && hwOut->active.load (std::memory_order_relaxed) ? hwOut : nullptr, liveInputOffset);
+        instrument.setStoppedSleep (sleepNow()); // (round 190ts: before idle() is asked below)
+    }
 
     // idle channel, no notes in this chunk and no PDC: nothing to do (neither clear nor sum into the mixer)
     const auto hasDelay = (std::size_t) i < state.channelDelays.size() && state.channelDelays[(std::size_t) i] != nullptr
@@ -5056,6 +5059,17 @@ RackState::SlotPlan RackState::planSlot (const RackState& state, int track, std:
     // side input (what it hears there moves its state while its own input is silent)
     // (round 190jg: a hosted plugin too, when it declares its tail — CLAP's clap.tail, PluginEffect::tailSamples)
     p.tailHold = (! p.longHold || p.isPlugin) && slot.sidechain < 0 && slot.sidechain2 < 0;
+    // round 190ts: sleep while stopped (RackRenderer::setStoppedSleep): LYNX's own devices only, whatever the slot's
+    // "Smart disable" says (the sound is the same: their silence is known), with the kinds smart disable leaves out still
+    // out, no side input and no Patcher (its graph sleeps by itself, Graph::setStoppedSleep); never a hosted plugin
+    p.stoppedSleep = ! p.isPlugin && slot.kind != EffectKind::patcher && slot.sidechain < 0 && slot.sidechain2 < 0
+                     && slot.kind != EffectKind::grossBeat && slot.kind != EffectKind::newtone && slot.kind != EffectKind::newtime
+                     && slot.kind != EffectKind::scratcher && slot.kind != EffectKind::edison && slot.kind != EffectKind::hardwareInsert
+                     && slot.kind != EffectKind::formulaController && slot.kind != EffectKind::xyController
+                     && slot.kind != EffectKind::xyzController && slot.kind != EffectKind::controlSurface
+                     && slot.kind != EffectKind::peakController && slot.kind != EffectKind::waveCandy
+                     && slot.kind != EffectKind::visualizer && slot.kind != EffectKind::tuner
+                     && ! (slot.kind == EffectKind::facetEq && facet::listensToTarget (slot.params));
     p.used = (int) std::min (slot.params.size(), effectInfo (slot.kind).params.size());
     // round 190pt: a Vocodex with liveControls has FL's 20 controls as hidden parameters that automation moves
     if (slot.kind == EffectKind::vocodex && slot.params[(std::size_t) vocodex::liveControls] >= 0.5f)
@@ -5315,16 +5329,27 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
         const auto key = (std::size_t) track * maxEffectSlots + i;
         const auto isPlugin = plan.isPlugin;
         const auto* connections = plan.routed ? &state.slotConnections[(std::size_t) track][i] : nullptr; // (round 189j: a hosted effect's routed Connections)
-        const auto hold = (int) (sampleRate * (plan.longHold ? 4.0 : 1.0)); // (a Patcher may hold plugins)
+        const auto smartHold = (int) (sampleRate * (plan.longHold ? 4.0 : 1.0)); // (a Patcher may hold plugins)
 
         // (not the slots RackState::planSlot lists, made with the snapshot; round 190gp — nor anything while FL's
         // Settings › Audio › CPU › "Smart disable" is off: the global switch, round 190bx)
-        if (key < smartDisable.size() && plan.smartEligible && flsettings::options().smartDisable.load (std::memory_order_relaxed))
+        const auto smartOn = key < smartDisable.size() && plan.smartEligible && flsettings::options().smartDisable.load (std::memory_order_relaxed);
+        // round 190ts: stopped, LYNX's own devices sleep by the same rule (their declared tail, else 4 s of silence), unless
+        // an editor is open on the slot; the count starts at the stop (stopSerial)
+        const auto sleepOn = ! smartOn && plan.stoppedSleep && key < smartDisable.size() && sleepNow()
+                             && times->editorsOpen[std::min (key, times->editorsOpen.size() - 1)].load (std::memory_order_relaxed) == 0;
+        if (smartOn || sleepOn)
         {
             auto& sd = smartDisable[key];
 
             if (sd.effect != effects[i].get())
-                sd = { effects[i].get(), 0 };
+                sd = { effects[i].get(), 0, stopSerial };
+            if (sleepOn && sd.stop != stopSerial)
+            {
+                sd.stop = stopSerial;
+                sd.silentSamples = 0;
+            }
+            const auto hold = sleepOn ? (int) (sampleRate * 4.0) : smartHold;
 
             if (audible < 0)
                 audible = ! trackZeros (track) && anyAbove (l, r, n, silenceLevel) ? 1 : 0;
@@ -5334,7 +5359,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
             // input keeps it on. silent ≥ min (hold, t) ⇔ silent ≥ hold or silent ≥ t; the call was a cache miss on the
             // effect object of every waiting slot at every block)
             auto pastTail = [&] {
-                const auto tail = plan.tailHold && declaredTails() ? effects[i]->tailSamples() : -1;
+                const auto tail = (plan.tailHold || sleepOn) && declaredTails() ? effects[i]->tailSamples() : -1;
                 return tail >= 0 && sd.silentSamples >= std::max (tail, 1);
             };
             if (audible == 1)
@@ -5389,6 +5414,8 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
         // the hardware insert (round 164d): this piece's device input and output buses (none during an export)
         if (slots[i].kind == EffectKind::hardwareInsert || slots[i].kind == EffectKind::patcher) // (a Patcher hands them to its nodes, round 165c)
             effects[i]->setHardwareIo (liveInput, hwOut != nullptr && hwOut->active.load (std::memory_order_relaxed) ? hwOut : nullptr, liveInputOffset);
+        if (slots[i].kind == EffectKind::patcher) // (round 190ts: stopped, its graph may sleep — not while an editor is open on it)
+            effects[i]->setStoppedSleep (sleepNow() && times->editorsOpen[std::min (key, times->editorsOpen.size() - 1)].load (std::memory_order_relaxed) == 0);
 
         // Fruity Send / Patcher / Transmitter / Transporter: what it sends goes to its own buffer, pulled by the destination insert
         // (processed later)
@@ -6632,6 +6659,11 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
 {
     chunkTick = startTick;
     chunkPlaying = playing;
+    if (const auto sleeping = sleepNow(); sleeping != sleptLast) // (round 190ts: a stop starts the slots' stopped-sleep counts again)
+    {
+        stopSerial += sleeping ? 1u : 0u;
+        sleptLast = sleeping;
+    }
     latencyTransport = playing && latencytransport::enabled(); // (issue #356; stopped: nothing to shift)
     const auto playedBefore = releaseWasPlaying; // (issue #356: this renderer's own last chunk played)
     // FL: playback starting puts every control the user moved back under its automation (issue #125)

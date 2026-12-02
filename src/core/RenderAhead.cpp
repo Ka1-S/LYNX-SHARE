@@ -253,6 +253,12 @@ void RenderAhead::setProfiling (bool on) noexcept
     ahead->setProfiling (on);
 }
 
+void RenderAhead::setStoppedSleep (bool on) noexcept
+{
+    live.setStoppedSleep (on);
+    ahead->setStoppedSleep (on);
+}
+
 const RackRenderer& RenderAhead::rendererOf (int channel) const noexcept
 {
     if (engagedNow.load (std::memory_order_relaxed) && channel >= 0 && channel < RackRenderer::maxChannels

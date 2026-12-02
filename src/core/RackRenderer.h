@@ -479,6 +479,7 @@ struct RackState
         bool sends = false;         // it sends into its own buffers (Fruity Send, Patcher, Transmitter, Transporter, Equo, routed)
         bool hasMixAuto = false;    // effectMixAuto has its entry (mixAuto)
         bool tailHold = false;      // smart disable may take the effect's declared tail (a built-in with no side input)
+        bool stoppedSleep = false;  // round 190ts: a built-in that may sleep while stopped (RackRenderer::setStoppedSleep)
         int mixAuto = -1;
         float mix = 1.0f;
         int used = 0;               // the parameters its kind has (and the slot holds)
@@ -576,6 +577,9 @@ struct ProcessTimes
     // Round 190gp: the editors showing a slot's live meters (effectMeters) count themselves here; the renderer tells the
     // slot's effect before each block (Effect::setMetersShown), so a costly meter runs only while one is open.
     std::array<std::atomic<std::uint16_t>, (std::size_t) maxMixerTracks * maxEffectSlots> metersWanted {};
+    // Round 190ts: the editors open on a slot (a built-in's: its live displays, LFO positions, meters) count themselves
+    // here; while one is, the slot (or the Patcher holding the edited node) never sleeps while stopped.
+    std::array<std::atomic<std::uint16_t>, (std::size_t) maxMixerTracks * maxEffectSlots> editorsOpen {};
     std::array<std::atomic<float>, (std::size_t) maxMixerTracks * maxEffectSlots * 2> slotLevels {};
     // round 190lr (DL-87, Live's stereo meter after each device): the same peaks per side, [key * 2 + side], input and output
     std::array<std::atomic<float>, (std::size_t) maxMixerTracks * maxEffectSlots * 2> slotInputSides {}, slotOutputSides {};
@@ -752,6 +756,11 @@ public:
         return channel >= 0 && channel < maxChannels ? strikes[(std::size_t) channel].load (std::memory_order_relaxed) : 0u;
     }
     void setProfiling (bool on) noexcept { profiling.store (on, std::memory_order_relaxed); }
+    // Round 190ts (0.1.33 block E): the live engine's renderers only (off by default: exports, tools and tests never sleep).
+    // While the transport is stopped, the Patcher graphs of channels and inserts may put their silent built-in devices to
+    // sleep and skip themselves once all sleep (patcher::Graph::setStoppedSleep). LYNX_STOPPED_SLEEP=0 switches it off.
+    void setStoppedSleep (bool on) noexcept { stoppedSleep.store (on, std::memory_order_relaxed); }
+    bool stoppedSleepOn() const noexcept { return stoppedSleep.load (std::memory_order_relaxed); }
     bool isProfiling() const noexcept { return profiling.load (std::memory_order_relaxed); }
     const UnitTimes& unitTimes() const noexcept { return *units; }
     // Round 190gg: the slowest channel / effect call since the last take (core/Dropouts.h pack(); 0 = none). Audio thread,
@@ -1433,6 +1442,8 @@ private:
     bool runTaskGraph (const RackState& state, bool playing, int channels, int numSamples, MeterBank* meters) noexcept;
     void sumChannelsInto (const RackState& state, int track, int channels, int n) noexcept;
     std::atomic<bool> profiling { false };
+    std::atomic<bool> stoppedSleep { false }; // round 190ts (setStoppedSleep)
+    bool sleepNow() const noexcept { return ! chunkPlaying && stoppedSleep.load (std::memory_order_relaxed); }
     std::unique_ptr<UnitTimes> ownUnits = std::make_unique<UnitTimes>();
     std::unique_ptr<ProcessTimes> ownTimes = std::make_unique<ProcessTimes>();
     UnitTimes* units = ownUnits.get();
@@ -1442,7 +1453,10 @@ private:
     {
         const Effect* effect = nullptr;
         int silentSamples = 0;
+        std::uint32_t stop = 0; // round 190ts: the stop its stopped-sleep count belongs to (stopSerial)
     };
+    std::uint32_t stopSerial = 0; // round 190ts: +1 at each stop (a slot's stopped-sleep count starts again)
+    bool sleptLast = false;
     std::vector<SmartDisableState> smartDisable; // [track * maxEffectSlots + slot]
     // Round 190qh (D2-MX9): an effect slot switched off or on while the audio runs crossfades between its input and its
     // output over switchFade samples (Pdc.h switchFadeSamples: no click) instead of stepping. `gain` is where the slot is
