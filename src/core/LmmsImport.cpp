@@ -748,11 +748,17 @@ struct Imp
             threeOscSetParam (state, 7 * k + 4, iround (stp));
             threeOscSetParam (state, 7 * k + 5, iround (det));
         }
+        // LMMS's modulation: osc 1 with osc 2 (modalgo1), osc 2 with osc 3 (modalgo2): 0 PM, 1 AM, 2 mix, 3 sync, 4 FM.
+        // Under PM, sync and FM the modulating oscillator is not heard (only its effect on the other), so its level is
+        // left out; osc 1 · (osc 2 + osc 3) (AM at the top) keeps osc 1 alone
+        const auto algo1 = (int) model (o, "modalgo1", 2.0), algo2 = (int) model (o, "modalgo2", 2.0);
+        if (algo1 != 2)
+            vol[1] = vol[2] = 0.0;
+        else if (algo2 != 2 && algo2 != 1)
+            vol[2] = 0.0;
         // the levels: FL's mix knobs share one unit between the oscillators (osc 3 g3, osc 2 (1 − g3)·m2, osc 1 the rest);
         // LMMS's are absolute: the shares are LMMS's proportions and their sum goes to the channel level
         const auto total = vol[0] + vol[1] + vol[2];
-        const auto algo1 = (int) model (o, "modalgo1", 2.0), algo2 = (int) model (o, "modalgo2", 2.0);
-        // LMMS's modulation: osc 1 with osc 2 (modalgo1), osc 2 with osc 3 (modalgo2): 0 PM, 1 AM, 2 mix, 3 sync, 4 FM
         const auto am = algo1 == 2 && algo2 == 1;
         if (am)
         {
@@ -770,7 +776,7 @@ struct Imp
             threeOscSetParam (state, 6, vol[0] + vol[1] > 0.0 ? iround (128.0 * vol[1] / (vol[0] + vol[1])) : 0);
             levelGain *= total;
             if (algo1 != 2 || algo2 != 2)
-                note (&FlpImportReport::approximated, "LMMS TripleOscillator: phase / amplitude / sync / frequency modulation (played as a mix)");
+                note (&FlpImportReport::approximated, "LMMS TripleOscillator: phase / amplitude / sync / frequency modulation (the carrier plays without it)");
         }
         threeOscSetParam (state, 20, 0); // LMMS starts every note at its phase offset: no random phase
         if (approx)
@@ -1159,6 +1165,10 @@ struct Imp
         {
             vestige (body, c);
             ch.flLaw = false;
+            // LMMS before 1.3's note-range change sent a VST key k as MIDI k: an octave under the other instruments
+            // (1.3's upgrade moves the base note, not these notes, so the project sounds as it did)
+            if (! (v13 && fileVersion >= 20))
+                ch.keyShift -= 12;
         }
         else
         {
