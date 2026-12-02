@@ -13,6 +13,12 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   opens the Piano roll even when the pattern has no notes. PR #344 by @FKHR26.
 
 **Added**
+- **Record an armed insert without an input device** (#371): an insert armed at a position inside it (Post EQ, the
+  default, or External and mixer input, Post effects, Post level and panning, Post track) records the audio routed into
+  it — samples, instruments, other inserts — with no audio input at all, so you can bounce an insert while you listen.
+  With an input chosen too, the take is the insert's sum (input + routed audio), as in FL Studio; "External input only"
+  is the input alone. A routed take lands on the song to the sample (no input latency compensation; that stays for the
+  input's takes) and equals the insert's export.
 - CMake options LYNX_BUILD_TESTS and LYNX_BUILD_TOOLS (both ON) to skip the test and tool executables when building from source (#368).
 - **FL Studio's native plugins without FL Studio installed.** Transistor Bass, MiniSynth, Sawer, BassDrum, GMS, Morphine,
   Kepler / Kepler Exo, Toxic, DrumSynth Live, BooBass and FL Slayer play LYNX SHARE's own data sets (computed from textbook
