@@ -94,6 +94,8 @@ inline constexpr std::string_view onSince0133[] = {
     // round 190tp: a header drag FL leaves unused (#365) and files FL's Ctrl+V ignores (#366); off with "FL-exact"
     "playlist.dragMovesTracks",
     "editing.pasteOsFiles",
+    // round 190ua (#370): a slot's name dragged out of the Effects panel onto a strip, where FL does nothing; off with "FL-exact"
+    "mixer.slotDragCopy",
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

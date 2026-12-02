@@ -13815,3 +13815,9 @@ countries: br
 "The fade the switches below give a clip's ends (double-click: 5 ms, REAPER's default)" = "O fade que as chaves abaixo dão às pontas de um clipe (clique duplo: 5 ms, o padrão do REAPER)"
 "This menu and its submenus as LYNX builds them" = "Este menu e seus submenus como o LYNX os monta"
 "hidden" = "oculto"
+
+# --- round 190ua (issue #370): an effect dragged from a mixer slot onto another insert is copied
+"Dragging {0}" = "Arrastando {0}"
+"There are no available effect slots on the mixer track." = "Não há slots de efeito livres na faixa do mixer."
+"Drag an effect slot onto another insert to copy it (LYNX)" = "Arrastar um slot de efeito para outro insert para copiá-lo (LYNX)"
+"Drag a slot's name from the Mixer's effect slots onto another mixer track: a copy of the effect with its exact settings (its mix and on / off too) goes into that track's first free slot, or into the slot you drop it on. FL Studio copies an effect by dragging \"Save preset as...\" from the slot's menu, which works here as well. Its only switch is here." = "Arraste o nome de um slot dos slots de efeito do Mixer para outra faixa do mixer: uma cópia do efeito com as configurações exatas (o mix e o liga / desliga também) vai para o primeiro slot livre dessa faixa, ou para o slot onde você a soltar. O FL Studio copia um efeito arrastando \"Salvar preset como...\" do menu do slot, o que também funciona aqui. A única chave fica aqui."

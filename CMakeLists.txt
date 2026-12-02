@@ -708,6 +708,7 @@ if(LYNX_BUILD_APP)
         src/ui/RoutingCablesView.cpp
         src/ui/MacMenuBar.cpp
         src/ui/MixerComponent.cpp
+        src/ui/SlotCopyDrag.cpp
         src/ui/QuickPick.cpp
         src/ui/PluginWindow.cpp
         src/ui/PluginPresetMenu.cpp

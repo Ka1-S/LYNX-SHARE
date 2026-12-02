@@ -185,6 +185,10 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - **File › Import › Audio file...** (#366, after FL's MIDI file...): one or more audio files placed at the playhead on the
   selected track, as a drop. "Import audio file..." is in Manage shortcuts with no key.
 - **Insert slices the clip under the mouse in the Playlist**, at the nearest grid line, as in FL Studio (#366).
+- **Drag an effect onto another mixer track to copy it** (#370), as in FL Studio: drag "Save preset as..." from a slot's menu
+  onto a Mixer strip (any layout, the Master too) for a copy in its first free slot, or onto a slot of the effect panel to put
+  it there (a filled slot is replaced). Hosted plugins keep their current settings, also when they run in a separate
+  process; one undo step. A LYNX extra (on) also lets you drag a slot's name out of the panel onto a strip for an exact copy.
 
 **Changed**
 - Tempo display and Channel rack target mixer track: drag and wheel steps now match FL Studio, and quick wheel turns are one undo step

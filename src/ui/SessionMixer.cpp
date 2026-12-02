@@ -364,6 +364,19 @@ int SessionMixerComponent::columnOf (int track) const noexcept
     return at != columnTracks.end() ? (int) (at - columnTracks.begin()) : -1;
 }
 
+std::pair<int, int> SessionMixerComponent::slotDropAt (juce::Point<int> local) const
+{
+    const auto hit = hitAt (local);
+    const auto insert = hit.column == -1 ? -1 : insertFor (hit.column);
+    return { insert >= 0 && insert < (int) engine.getSong().mixer.size() ? insert : -1, -1 };
+}
+
+void SessionMixerComponent::slotDropped (const slotdrag::Payload& payload, juce::Point<int> local)
+{
+    if (const auto insert = slotDropAt (local).first; insert >= 0 && slotdrag::apply (payload, insert, -1).index >= 0)
+        repaint();
+}
+
 int SessionMixerComponent::insertFor (int column) const
 {
     return column == mainColumn ? 0 : stripFor (column).insert;
