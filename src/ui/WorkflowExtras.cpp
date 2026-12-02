@@ -201,6 +201,8 @@ bool readUiOption (const juce::String& key, bool on)
         saveextras::setAlwaysCollect (on);
     else if (key == "exportNoDialog") // issue #215 (round 190qo, LYNX extra)
         saveextras::setExportNoDialog (on);
+    else if (key == "saveWindowAlways") // PR #373 (round 190ue, LYNX extra)
+        saveextras::setSaveWindowAlways (on);
     else if (key == "simpleDropStrip") // round 190qu (Discord 11-24): the Simple drop strip under the tracks, always
         simpletracks::dropStripAlways = on;
     else if (key == "pluginRecent") // round 190qi's lists (rollup 0.1.32 step 3: switches on the extras page)
@@ -331,6 +333,7 @@ juce::String uiOptionsText()
            + "\nrangeEdits=" + juce::String (rangeedit::patternLayoutOn() ? 1 : 0) // (round 190pa, P14)
            + "\nalwaysCollect=" + juce::String (saveextras::alwaysCollect() ? 1 : 0) // (round 190qo, issue #251)
            + "\nexportNoDialog=" + juce::String (saveextras::exportNoDialog() ? 1 : 0) // (round 190qo, issue #215)
+           + "\nsaveWindowAlways=" + juce::String (saveextras::saveWindowAlways() ? 1 : 0) // (round 190ue, PR #373)
            + "\nsimpleDropStrip=" + juce::String (simpletracks::dropStripAlways ? 1 : 0) // (round 190qu)
            // (round 190qi's lists; rollup 0.1.32 step 3)
            + "\npluginRecent=" + juce::String (pluginpicks::recentShown() ? 1 : 0) + "\npluginOneRow=" + juce::String (pluginpicks::oneRowPerPlugin() ? 1 : 0)
@@ -425,6 +428,8 @@ std::optional<bool> extraOn (std::string_view id)
         return saveextras::alwaysCollect();
     if (id == "export.noDialog") // round 190qo (issue #215)
         return saveextras::exportNoDialog();
+    if (id == "file.saveWindowAlways") // round 190ue (PR #373)
+        return saveextras::saveWindowAlways();
     if (id == "simple.dropStrip") // round 190qu
         return simpletracks::dropStripAlways;
     if (id == "plugins.recent") // round 190qi (rollup 0.1.32 step 3)
@@ -567,6 +572,8 @@ bool setExtra (std::string_view id, bool on)
         saveextras::setAlwaysCollect (on);
     else if (id == "export.noDialog") // round 190qo (issue #215)
         saveextras::setExportNoDialog (on);
+    else if (id == "file.saveWindowAlways") // round 190ue (PR #373)
+        saveextras::setSaveWindowAlways (on);
     else if (id == "simple.dropStrip") // round 190qu
         simpletracks::dropStripAlways = on;
     else if (id == "plugins.recent") // round 190qi's lists (rollup 0.1.32 step 3; the lists read them when they open)

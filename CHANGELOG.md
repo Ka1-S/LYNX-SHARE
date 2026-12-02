@@ -11,6 +11,14 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - The settings (gear) button in the header of channel and plugin windows has a new, cleaner icon. PR #326 by @FKHR26.
 - "Pattern clips always open the Piano roll" (Settings › LYNX extras, off by default): a double click on a pattern clip
   opens the Piano roll even when the pattern has no notes. PR #344 by @FKHR26.
+- **FL Studio's Save as window for a new project.** The first save of a project that was never saved (Ctrl+S, File ›
+  Save as..., Save new version) opens FL's own window instead of the file dialog: the name filled in (`Project_1`,
+  `Project_2`...), the location with Auto and a folder button, "Create new project folder", "Copy used samples to the
+  project folder" (into Samples/Imported) and what happens to this session's recordings (Move / Copy / Don't move or
+  copy), Information... (title, author, web link, genre), Skip (the file dialog), Save, Cancel. A name that is taken asks
+  first, as in FL. A saved project's Save as... stays the file dialog, as in FL; the LYNX extra "Save as and Save to new
+  project folder use the Save as window" (off) uses the window there too. "Don't show this in the future" turns it off;
+  Settings › General › Backup turns it back on. PR #373 by @DERALKERAL.
 
 **Added**
 - **Record an armed insert without an input device** (#371): an insert armed at a position inside it (Post EQ, the
