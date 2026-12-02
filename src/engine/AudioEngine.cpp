@@ -7944,11 +7944,14 @@ void AudioEngine::flushEdisonAudio()
         editSong (apply, false);
 }
 
-void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll)
+void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll, int onlyTrack, int onlySlot)
 {
+    // round 190ua (issue #370): one mixer slot alone (liveEffectSlot): no channel, no ARA document, no other slot
+    const auto only = onlyTrack >= 0;
+    const auto wanted = [only, onlyTrack, onlySlot] (std::size_t t, std::size_t s) { return ! only || ((int) t == onlyTrack && (int) s == onlySlot); };
     // round 190kx: the ARA plugins' documents (their edits) as they are now; a document not made here (its plugin is
     // missing) keeps what the project had
-    if (araHost != nullptr && (ara::anyAraChannel (target) || ara::anyAraInsert (target))) // (round 190oq: ARA inserts too)
+    if (! only && araHost != nullptr && (ara::anyAraChannel (target) || ara::anyAraInsert (target))) // (round 190oq: ARA inserts too)
         for (auto& doc : araHost->archives())
         {
             auto it = std::find_if (target.araDocuments.begin(), target.araDocuments.end(), [&doc] (const AraDocumentArchive& a) { return a.pluginId == doc.pluginId; });
@@ -7978,7 +7981,7 @@ void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll)
     // (round 190sz: the song is read through its const view and a state is written only when the plugin's differs: the
     // channel list, the mixer and the states are shared with the undo history until they change, core/CowVector.h)
     const Song& seen = target;
-    for (std::size_t i = 0; i < seen.channels.size(); ++i)
+    for (std::size_t i = 0; ! only && i < seen.channels.size(); ++i)
         if (seen.channels[i].instrument == InstrumentKind::transistorbass)
             if (const auto instrument = getChannelInstrument ((int) i))
                 if (const auto selected = instrument->selectedProgram(); selected >= 0)
@@ -7986,7 +7989,7 @@ void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll)
                         transistorBassSelectProgram (target.channels[i].pluginState.edit(), selected);
 
     // Changes only the saved state (recreates nothing and doesn't enter the undo history).
-    for (std::size_t i = 0; i < seen.channels.size(); ++i)
+    for (std::size_t i = 0; ! only && i < seen.channels.size(); ++i)
         if (auto* p = dynamic_cast<PluginInstrument*> (getChannelInstrument ((int) i).get()))
             if (seen.channels[i].plugin.playedBy == 0) // (P5-A1: a plugin shared in a live session keeps no state, only values)
                 if (auto state = capture (p, basesOf (AutomationTargetKind::channelParam, (int) i, 0))) // (a plugin that crashed keeps the state saved before)
@@ -7995,7 +7998,9 @@ void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll)
 
     for (std::size_t t = 0; t < seen.mixer.size(); ++t)
         for (std::size_t s = 0; s < seen.mixer[t].effects.size(); ++s)
-            if (auto* p = dynamic_cast<PluginEffect*> (getEffect ((int) t, (int) s).get()))
+            if (! wanted (t, s))
+                continue;
+            else if (auto* p = dynamic_cast<PluginEffect*> (getEffect ((int) t, (int) s).get()))
                 if (seen.mixer[t].effects[s].plugin.playedBy == 0)
                     if (auto state = capture (p, basesOf (AutomationTargetKind::effectParam, (int) t, (int) s)))
                         if (! (seen.mixer[t].effects[s].plugin.state == *state))
@@ -8033,13 +8038,13 @@ void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll)
             }
         }
     };
-    for (std::size_t i = 0; i < seen.channels.size(); ++i)
+    for (std::size_t i = 0; ! only && i < seen.channels.size(); ++i)
         if (seen.channels[i].instrument == InstrumentKind::patcher)
             captureGraph (seen.channels[i].patcher, patcher::graphOf (getChannelInstrument ((int) i).get()),
                           [&target, i]() -> PatcherDoc& { return target.channels[i].patcher; });
     for (std::size_t t = 0; t < seen.mixer.size(); ++t)
         for (std::size_t s = 0; s < seen.mixer[t].effects.size(); ++s)
-            if (seen.mixer[t].effects[s].kind == EffectKind::patcher)
+            if (wanted (t, s) && seen.mixer[t].effects[s].kind == EffectKind::patcher)
                 captureGraph (seen.mixer[t].effects[s].patcher, patcher::graphOf (getEffect ((int) t, (int) s).get()),
                               [&target, t, s]() -> PatcherDoc& { return target.mixer[t].effects[s].patcher; });
 
@@ -8068,6 +8073,19 @@ void AudioEngine::capturePluginStates()
     // round 190op: the shape keeps the deactivated units' placeholders it was built with (a later build compares with it)
     if (deactivate::Effective off { deactivatedChannels, deactivatedInserts, true }; ! deactivatedChannels.empty() || ! deactivatedInserts.empty())
         deactivate::projectUnits (lastPublishedShape.song.channels.edit(), lastPublishedShape.song.mixer.edit(), off);
+}
+
+std::optional<EffectSlot> AudioEngine::liveEffectSlot (int track, int slot)
+{
+    if (track < 0 || track >= (int) song.mixer.size() || slot < 0 || slot >= (int) song.mixer[(std::size_t) track].effects.size())
+        return std::nullopt;
+    // round 190ua (issue #370): a copy of the song's mixer (shared until a state differs, core/CowVector.h) takes the slot's
+    // running plugin state, as a save would; the song itself is not touched (no rebuild, no undo step)
+    Song shell;
+    shell.mixer = song.mixer;
+    shell.modulators = song.modulators; // (a modulated parameter is copied at its base, as saved)
+    capturePluginStatesInto (shell, false, track, slot);
+    return shell.mixer[(std::size_t) track].effects[(std::size_t) slot];
 }
 
 Song AudioEngine::snapshotForRemoteControl()

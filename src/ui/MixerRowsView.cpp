@@ -43,6 +43,19 @@ juce::Rectangle<int> MixerRowsView::rowArea (int r) const
     return { 0, dividerHeight + r * h, getWidth(), h };
 }
 
+std::pair<int, int> MixerRowsView::slotDropAt (juce::Point<int> local) const
+{
+    const auto r = rowAt (local.y);
+    return { r >= 0 && r < (int) rows.size() ? rows[(std::size_t) r] : -1, -1 };
+}
+
+void MixerRowsView::slotDropped (const slotdrag::Payload& payload, juce::Point<int> local)
+{
+    const auto insert = slotDropAt (local).first;
+    if (insert >= 0 && slotdrag::apply (payload, insert, -1).index >= 0 && onSelectInsert != nullptr)
+        onSelectInsert (insert);
+}
+
 int MixerRowsView::rowAt (int y) const
 {
     for (int r = 0; r < (int) rows.size(); ++r)

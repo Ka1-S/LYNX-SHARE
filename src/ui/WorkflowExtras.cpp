@@ -52,6 +52,7 @@
 #include "core/RoutingCables.h" // round 190sw (issue #292)
 #include "core/OsPaste.h"       // round 190tp (issue #366)
 #include "core/TrackMoveDrag.h" // round 190tp (issue #365)
+#include "ui/SlotCopyDrag.h" // round 190ua (issue #370)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -257,6 +258,8 @@ bool readUiOption (const juce::String& key, bool on)
         patternclipopen::enabled() = on;
     else if (key == "slotAltClickDeletes") // issue #320 (round 190sr, LYNX extra)
         slotaltclick::deletes() = on;
+    else if (key == "slotDragCopy") // issue #370 (round 190ua, LYNX extra)
+        slotdragcopy::enabled() = on;
     else if (key == "selectToolResizes") // issue #273 (round 190sr, LYNX extra)
         gesture::selectToolResizes() = on;
     else if (key == "pinnedActions") // round 190ss (#352)
@@ -343,6 +346,7 @@ juce::String uiOptionsText()
            + "\nmarkerNumberKeys=" + juce::String (markerjump::numberKeys ? 1 : 0) + "\nemptyDoubleClick=" + juce::String (emptyworkspace::doubleClick ? 1 : 0)
            + "\nalwaysPianoRoll=" + juce::String (patternclipopen::enabled() ? 1 : 0)
            + "\nslotAltClickDeletes=" + juce::String (slotaltclick::deletes() ? 1 : 0) // (round 190sr, issue #320)
+           + "\nslotDragCopy=" + juce::String (slotdragcopy::enabled() ? 1 : 0) // (round 190ua, issue #370)
            + "\nselectToolResizes=" + juce::String (gesture::selectToolResizes() ? 1 : 0) // (round 190sr, issue #273)
            // (round 190ss, 0.1.33 block C)
            + "\npinnedActions=" + juce::String (toolbarextras::pinnedActions ? 1 : 0) + "\nkeyboardMiddleClick=" + juce::String (toolbarextras::keyboardMiddleClick ? 1 : 0)
@@ -486,6 +490,8 @@ std::optional<bool> extraOn (std::string_view id)
         return patternclipopen::enabled();
     if (id == "mixer.altClickDeletes") // round 190sr (issue #320)
         return slotaltclick::deletes();
+    if (id == "mixer.slotDragCopy") // round 190ua (issue #370)
+        return slotdragcopy::enabled();
     if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         return gesture::selectToolResizes();
     if (id == "markers.commands") // round 190sv (issue #304)
@@ -625,6 +631,8 @@ bool setExtra (std::string_view id, bool on)
         patternclipopen::enabled() = on;
     else if (id == "mixer.altClickDeletes") // round 190sr (issue #320)
         slotaltclick::deletes() = on;
+    else if (id == "mixer.slotDragCopy") // round 190ua (issue #370)
+        slotdragcopy::enabled() = on;
     else if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         gesture::selectToolResizes() = on;
     else if (id == "markers.commands" || id == "markers.range") // round 190sv (issue #304)

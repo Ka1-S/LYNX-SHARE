@@ -4,6 +4,7 @@
 
 #include "core/MixerRows.h"
 #include "ui/HintBar.h"
+#include "ui/SlotCopyDrag.h"
 
 namespace lynx
 {
@@ -19,9 +20,13 @@ class PlaylistComponent;
 // the grid and the playhead; it holds no clips. A click on the name selects the insert in the Mixer; a double click opens
 // the Mixer on it. The divider at the top drags the section's height; right-click: which rows show.
 class MixerRowsView final : public juce::Component,
-                            public ui::HintSource
+                            public ui::HintSource,
+                            public slotdrag::Target
 {
 public:
+    // issue #370 (round 190ua): an effect dragged from a mixer slot onto a row: a copy in its insert's first free slot
+    std::pair<int, int> slotDropAt (juce::Point<int> local) const override;
+    void slotDropped (const slotdrag::Payload& payload, juce::Point<int> local) override;
     MixerRowsView (AudioEngine& engine, PlaylistComponent& playlist);
 
     static constexpr int dividerHeight = 6;

@@ -13645,3 +13645,9 @@ countries: ru by kz
 "The fade the switches below give a clip's ends (double-click: 5 ms, REAPER's default)" = "Фейд, который переключатели ниже дают концам клипа (двойной клик: 5 ms, значение REAPER по умолчанию)"
 "This menu and its submenus as LYNX builds them" = "Это меню и его подменю такими, какими их строит LYNX"
 "hidden" = "скрыто"
+
+# --- round 190ua (issue #370): an effect dragged from a mixer slot onto another insert is copied
+"Dragging {0}" = "Перетаскивание: {0}"
+"There are no available effect slots on the mixer track." = "На дорожке микшера нет свободных слотов эффектов."
+"Drag an effect slot onto another insert to copy it (LYNX)" = "Перетащить слот эффекта на другой инсерт, чтобы скопировать его (LYNX)"
+"Drag a slot's name from the Mixer's effect slots onto another mixer track: a copy of the effect with its exact settings (its mix and on / off too) goes into that track's first free slot, or into the slot you drop it on. FL Studio copies an effect by dragging \"Save preset as...\" from the slot's menu, which works here as well. Its only switch is here." = "Перетащите имя слота из слотов эффектов Микшера на другую дорожку микшера: копия эффекта с точно такими же настройками (включая микс и вкл. / выкл.) попадёт в первый свободный слот этой дорожки или в слот, на который вы её отпустите. FL Studio копирует эффект перетаскиванием \"Сохранить пресет как...\" из меню слота, и здесь это тоже работает. Единственный переключатель находится здесь."

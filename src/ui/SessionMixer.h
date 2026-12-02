@@ -15,14 +15,18 @@
 #include "core/SessionMixer.h"
 #include "ui/ValueControl.h"
 #include "ui/MapMode.h"
+#include "ui/SlotCopyDrag.h"
 
 namespace lynx
 {
 class AudioEngine;
 
-class SessionMixerComponent final : public juce::Component, public juce::TooltipClient, public mapmode::SpotSource
+class SessionMixerComponent final : public juce::Component, public juce::TooltipClient, public mapmode::SpotSource, public slotdrag::Target
 {
 public:
+    // issue #370 (round 190ua): an effect dragged from a mixer slot onto a strip: a copy in its insert's first free slot
+    std::pair<int, int> slotDropAt (juce::Point<int> local) const override;
+    void slotDropped (const slotdrag::Payload& payload, juce::Point<int> local) override;
     // round 190ef: the volume, pan and send knobs are mappable (MIDI / Key Map Mode)
     void mapSpots (std::vector<mapmode::Spot>& out) override;
     explicit SessionMixerComponent (AudioEngine& engine);

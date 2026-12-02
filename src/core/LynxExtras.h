@@ -335,6 +335,11 @@ inline constexpr Item items[] = {
     { "mixer.altClickDeletes", TR_NOOP ("Mixer"), TR_NOOP ("Alt+click on an effect slot deletes it (LYNX)"),
       TR_NOOP ("Alt+click on a filled insert slot, in the Mixer or in a linked Playlist track's effects list, deletes its effect after FL's confirmation (unless you ticked \"Remember my choice\"). Off, as in FL Studio: Alt+click opens the effect like a click. Its only switch is here."),
       "ui-options.txt:slotAltClickDeletes" },
+    // issue #370 (round 190ua; FL 2026 checked live: FL copies an effect by dragging its slot menu's "Save preset as...",
+    // which LYNX has too; a slot's name dragged out of the Effects panel does nothing in FL)
+    { "mixer.slotDragCopy", TR_NOOP ("Mixer"), TR_NOOP ("Drag an effect slot onto another insert to copy it (LYNX)"),
+      TR_NOOP ("Drag a slot's name from the Mixer's effect slots onto another mixer track: a copy of the effect with its exact settings (its mix and on / off too) goes into that track's first free slot, or into the slot you drop it on. FL Studio copies an effect by dragging \"Save preset as...\" from the slot's menu, which works here as well. Its only switch is here."),
+      "ui-options.txt:slotDragCopy" },
     // round 190ss (0.1.33 block C, the customisation group)
     { "toolbar.pinnedActions", TR_NOOP ("Toolbar"), TR_NOOP ("Pinned actions from the command palette (LYNX)"),
       TR_NOOP ("Right-click a row of the command palette › Pin to toolbar: the action gets a button in a row under the toolbar (shown only once something is pinned), or in the Pinned actions panel when you show that panel. Toolbar presets keep them. FL Studio has no command palette. Also in Customize › Pinned actions."),

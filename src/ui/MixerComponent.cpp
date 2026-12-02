@@ -10,6 +10,7 @@
 #include "ui/ImageReadback.h"
 #include "engine/Mp3Format.h"
 #include "ui/MixerComponent.h"
+#include "ui/SlotCopyDrag.h" // round 190ua (issue #370)
 #include "ui/NotesPanel.h" // round 190tj: "Notes..."
 #include "ui/Notices.h" // round 190qx
 #include "ui/AraMenu.h"
@@ -668,6 +669,26 @@ void MixerStrips::itemDropped (const SourceDetails& details)
         onEffectDropped (t, std::move (*fx));
     else if (auto c = BrowserComponent::draggedGenerator (details); c && onInstrumentDropped != nullptr)
         onInstrumentDropped (t, std::move (*c));
+}
+
+std::pair<int, int> MixerStrips::slotDropAt (juce::Point<int> local) const
+{
+    // FL 2026 (live 12-02): anywhere on a strip, in every layout (Extra large's slot names too): the first free slot
+    const auto t = trackAt (local.x);
+    return { t >= 0 && t < (int) engine.getSong().mixer.size() ? t : -1, -1 };
+}
+
+void MixerStrips::slotDropped (const slotdrag::Payload& payload, juce::Point<int> local)
+{
+    const auto t = slotDropAt (local).first;
+    if (t < 0)
+        return;
+    const auto done = slotdrag::apply (payload, t, -1);
+    if (done.index < 0)
+        return;
+    selectTrack (t); // (FL selects the insert the copy went to)
+    if (onSlotCopied != nullptr)
+        onSlotCopied (t, done.index);
 }
 
 int MixerStrips::trackAt (int x) const noexcept
@@ -8505,6 +8526,21 @@ void EffectsPanel::mouseDrag (const juce::MouseEvent& e)
     }
     if (dragSlot >= 0)
     {
+        // issue #370 (round 190ua, LYNX extra "mixer.slotDragCopy", on): out of the panel sideways, the slot's name becomes a
+        // copy of the effect with its exact state, dropped on a strip (or back on a slot); FL does nothing there
+        if (slotdragcopy::enabled() && e.getDistanceFromDragStart() > 4 && (e.x < 0 || e.x >= getWidth()))
+        {
+            if (auto payload = slotdrag::payloadFor (engine, track, dragSlot, slotcopy::Mode::exact))
+            {
+                const auto area = slotBounds (rowOf (dragSlot));
+                const auto picture = area.isEmpty() ? juce::Image() : createComponentSnapshot (area, true, 1.0f);
+                slotdrag::begin (*payload, picture, e.getMouseDownPosition() - area.getPosition());
+            }
+            dragSlot = dropSlot = -1;
+            setMouseCursor (juce::MouseCursor::NormalCursor);
+            repaint();
+            return;
+        }
         if (e.getDistanceFromDragStart() > 4)
         {
             // past the list's top or bottom edge, the list scrolls one row a step (round 190qf)
@@ -8885,6 +8921,29 @@ bool EffectsPanel::dropEffect (EffectSlot fx, juce::Point<int> position)
     selectedSlot = target >= 0 ? target : added >= 0 ? added : (int) slots()->size() - 1;
     repaint();
     return true;
+}
+
+std::pair<int, int> EffectsPanel::slotDropAt (juce::Point<int> local) const
+{
+    if (track < 0 || track >= (int) engine.getSong().mixer.size())
+        return { -1, -1 };
+    for (int row = firstRow(); row < rowCount(); ++row)
+        if (slotBounds (row).contains (local))
+            return { track, row }; // (an empty slot: there; a filled one: replaced)
+    return { track, -1 };
+}
+
+void EffectsPanel::slotDropped (const slotdrag::Payload& payload, juce::Point<int> local)
+{
+    const auto [t, row] = slotDropAt (local);
+    if (t < 0)
+        return;
+    const auto done = slotdrag::apply (payload, t, row);
+    if (done.index < 0)
+        return;
+    selectedSlot = done.index;
+    openEditor (done.index); // (FL opens the copy's window)
+    repaint();
 }
 
 juce::Rectangle<int> EffectsPanel::fxSwitchForCheck() const { return fxSwitchBounds(); }
@@ -9310,10 +9369,18 @@ void EffectsPanel::showSlotMenu (int slot)
         });
     else
         menu.addItem (tr ("Browse presets"), false, false, [] {});
-    if (isPlugin && livePlugin != nullptr)
-        menu.addItem (tr ("Save preset as..."), [this, slot] { savePluginPresetAs (slot); });
-    else
-        menu.addItem (tr ("Save preset as..."), false, false, [] {});
+    // issue #370 (round 190ua, FL 2026 live 12-02): FL's "Save preset as..." is also a drag source: dropped on a mixer strip
+    // (or a slot of the Effects panel) it copies the effect there with its state (ui/SlotCopyDrag.h, core/SlotCopy.h). A
+    // click saves a preset: a hosted plugin's (round 190rz) or a built-in effect's (its editor's preset bar, round 129).
+    {
+        const auto canSave = (isPlugin && livePlugin != nullptr) || (! isPlugin && fx.kind != EffectKind::patcher);
+        menu.addItem (slotdrag::menuItem (tr ("Save preset as..."), canSave, [this, slot, isPlugin] {
+            if (isPlugin)
+                savePluginPresetAs (slot);
+            else
+                saveNativePresetAs (slot);
+        }, slotdrag::payloadFor (engine, track, slot, slotcopy::Mode::flPreset)));
+    }
     if (isPlugin)
     {
         // FL's "Add to plugin database (flag as favorite)": LYNX's favourites (the picker's stars), as the wrapper menu
@@ -9566,6 +9633,15 @@ void EffectsPanel::askDeleteSlot (int slot)
 
 // round 190rz: the slot menu's "Save preset as..." for a hosted plugin — the plugin window's own (PresetBar::saveAs in
 // ui/PluginPresetMenu.cpp): a name, then <settings>/Presets/Plugins/<plugin>/<name>.lynxpreset
+void EffectsPanel::saveNativePresetAs (int slot)
+{
+    // round 190ua: the built-in effect's "Save preset" box of its editor's preset bar (the same file, the same name);
+    // the bar lives until the next one (its box calls back into it)
+    static std::unique_ptr<pluginheader::PresetBar> bar;
+    bar = std::make_unique<pluginheader::PresetBar> (engine, track, slot);
+    bar->savePreset (*this);
+}
+
 void EffectsPanel::savePluginPresetAs (int slot)
 {
     auto* effect = dynamic_cast<PluginEffect*> (engine.getEffect (track, slot).get());
@@ -10076,6 +10152,7 @@ MixerComponent::MixerComponent (AudioEngine& e)
     effectsView.setScrollBarThickness (10);
     addAndMakeVisible (effectsView);
     strips.onSelectionChanged = [this] (int track) { effects.setTrack (track); };
+    strips.onSlotCopied = [this] (int track, int index) { openSlotEditor (track, index); }; // (issue #370: FL opens the copy)
     strips.onEffectDropped = [this] (int track, EffectSlot fx) {
         strips.selectTrack (track);
         effects.setTrack (track);

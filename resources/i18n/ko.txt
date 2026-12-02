@@ -13645,3 +13645,9 @@ countries: kr
 "The fade the switches below give a clip's ends (double-click: 5 ms, REAPER's default)" = "아래 스위치가 클립 양 끝에 적용하는 페이드 (더블 클릭: 5 ms, REAPER 기본값)"
 "This menu and its submenus as LYNX builds them" = "LYNX가 만든 그대로의 이 메뉴와 하위 메뉴"
 "hidden" = "숨김"
+
+# --- round 190ua (issue #370): an effect dragged from a mixer slot onto another insert is copied
+"Dragging {0}" = "{0} 끌기"
+"There are no available effect slots on the mixer track." = "믹서 트랙에 빈 이펙트 슬롯이 없습니다."
+"Drag an effect slot onto another insert to copy it (LYNX)" = "이펙트 슬롯을 다른 인서트로 끌어 복사 (LYNX)"
+"Drag a slot's name from the Mixer's effect slots onto another mixer track: a copy of the effect with its exact settings (its mix and on / off too) goes into that track's first free slot, or into the slot you drop it on. FL Studio copies an effect by dragging \"Save preset as...\" from the slot's menu, which works here as well. Its only switch is here." = "믹서의 이펙트 슬롯에서 슬롯 이름을 다른 믹서 트랙으로 끌어 놓으면, 설정 그대로(믹스와 켜기 / 끄기 포함)인 이펙트의 복사본이 그 트랙의 첫 빈 슬롯이나 놓은 슬롯에 들어갑니다. FL Studio는 슬롯 메뉴의 \"Save preset as...\"를 끌어 이펙트를 복사하며, 여기서도 그렇게 할 수 있습니다. 스위치는 여기에만 있습니다."

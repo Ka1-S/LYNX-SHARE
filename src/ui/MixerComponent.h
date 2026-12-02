@@ -19,6 +19,7 @@
 #include "engine/AudioEngine.h"
 #include "ui/TimerWhileShowing.h"
 #include "ui/FrameTicker.h"
+#include "ui/SlotCopyDrag.h"
 #include "ui/ValueControl.h"
 
 namespace lynx
@@ -134,9 +135,16 @@ class EffectsPanel;
 class MixerStrips final : public juce::Component,
                           public ui::HintSource,
                           public juce::DragAndDropTarget,
+                          public slotdrag::Target,
                           private juce::ChangeListener
 {
 public:
+    // Issue #370 (round 190ua): an effect dragged from a slot (FL's "Save preset as..." in its menu, or the LYNX extra's
+    // slot name) onto a strip, in every layout (Extra large's slot list too): a copy in the insert's first free slot
+    // (core/SlotCopy.h); the insert is selected and onSlotCopied (the Mixer) opens the copy's window.
+    std::pair<int, int> slotDropAt (juce::Point<int> local) const override;
+    void slotDropped (const slotdrag::Payload& payload, juce::Point<int> local) override;
+    std::function<void (int track, int index)> onSlotCopied;
     explicit MixerStrips (AudioEngine& engine);
     ~MixerStrips() override;
 
@@ -621,10 +629,16 @@ class EffectsPanel final : public juce::Component,
                            public demo::CellSource,
                            public juce::DragAndDropTarget,
                            public juce::FileDragAndDropTarget,
+                           public slotdrag::Target,
                            private juce::ChangeListener,
                            private juce::Timer
 {
 public:
+    // Issue #370 (round 190ua, FL 2026 live 12-02): an effect dragged here from a slot menu's "Save preset as..." (or the
+    // LYNX extra's slot name): on an empty slot it lands there, on a filled one it replaces it ("replace effect plugin"),
+    // anywhere else in the panel it takes the first free slot; the copy is selected and its window opens.
+    std::pair<int, int> slotDropAt (juce::Point<int> local) const override;
+    void slotDropped (const slotdrag::Payload& payload, juce::Point<int> local) override;
     // Effect presets (.fst) dragged from the Browser or Explorer, and effects dragged from the Browser's Plugin
     // database (round 162): dropped on a slot they replace it, anywhere else they go into the first free slot.
     bool isInterestedInDragSource (const SourceDetails& details) override;
@@ -656,6 +670,7 @@ public:
     bool eqGestureForSnapshot (int band, int dy, int notches);
     void deleteSlot (int slot); // removes the slot's effect (its menu's Delete, the Delete key)
     void savePluginPresetAs (int slot); // a hosted plugin's "Save preset as..." from the slot menu (round 190rz)
+    void saveNativePresetAs (int slot); // a built-in effect's "Save preset as..." from the slot menu (round 190ua)
     void askDeleteSlot (int slot); // the slot menu's Delete... (and Del in it): FL's confirm first (round 190rx)
     void groupIntoRack (int slot, bool all); // round 183c: Live's Group, the slot (or the chain) into an Audio Effect Rack
     void selectSlot (int slot)

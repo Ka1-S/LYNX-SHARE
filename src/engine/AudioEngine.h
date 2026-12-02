@@ -209,6 +209,10 @@ public:
     void redoRemoteControl (const std::function<bool()>& cancelled = {});
     juce::String getRemoteHistoryError() const { return remoteHistoryError; }
     void capturePluginStates(); // (before every save: also adds the working time so far, see stampWorkTime)
+    // Round 190ua (issue #370): mixer slot `slot` of insert `track` with its running plugin's state as it is now (a hosted
+    // plugin's chunk, in-process or in a separate process; the plugins inside a Patcher too), as a save would write it;
+    // the song is not changed. nullopt: no such slot.
+    std::optional<EffectSlot> liveEffectSlot (int track, int slot);
     // Edison slots (round 190cd, core/EdisonFx.h): audio that changed since it was last written goes to a new WAV in
     // the recording folder and the slot points at it (not an undo step). Called after a take, when an Edison window
     // closes and before every save. UI thread.
@@ -2068,7 +2072,7 @@ private:
     bool parallelSampleDecode = true; // (round 190la: setParallelSampleDecode)
     LiveEffectSource liveEffectSource;
     std::vector<const void*> lentUnits; // the units the sources gave this engine (the export engine; warmUpPlugins)
-    void capturePluginStatesInto (Song& target, bool requireAll);
+    void capturePluginStatesInto (Song& target, bool requireAll, int onlyTrack = -1, int onlySlot = -1);
     void syncRemotePluginStates (const Song& before);
     juce::String finishRemoteHistory (const std::optional<Song>& before);
     bool checkRemoteHistory (const juce::String& expected, const Song& current);
