@@ -372,6 +372,9 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "core/OsPaste.h"             // round 190tp (src/Round190tpCheck.inc)
 #include "core/TrackMoveDrag.h"       // round 190tp
 #include "platform/OsClipboardFiles.h" // round 190tp
+#include "core/FadeDefaults.h"   // round 190tr (src/Round190trCheck.inc)
+#include "core/TakeRecording.h"  // round 190tr
+#include "ui/MenuCustomUi.h"     // round 190tr
 #include "ui/ProjectPickerView.h" // (round 190my)
 #include "ui/WindowPlaces.h" // (round 190oa)
 #include "ui/HintBar.h" // (round 190oa)
@@ -2494,6 +2497,20 @@ public:
             const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
             const auto result = round190tpCheck (log, shots);
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190tp=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round190trtest"))
+        {
+            // LYNX --round190trtest report.txt [shot prefix] (round 190tr: #300 Customize › Menus, #349 the defaults for clip fades
+            // and crossfades; also in --selftest): src/Round190trCheck.inc
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            juce::String log;
+            const auto i = args.indexOf ("--round190trtest");
+            const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            const auto result = round190trCheck (log, shots);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190tr=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -11235,6 +11252,9 @@ private:
         // round 190tp: track header drag / keys, Ctrl+V of the file manager's files, File › Import › Audio file... (src/Round190tpCheck.inc)
         juce::String round190tpLog;
         const auto round190tpResult = round190tpCheck (round190tpLog);
+        // round 190tr: #300 Customize › Menus, #349 the defaults for clip fades and crossfades (src/Round190trCheck.inc)
+        juce::String round190trLog;
+        const auto round190trResult = round190trCheck (round190trLog);
         // round 190tk: FL's automation timing for imported FL projects (src/Round190tkCheck.inc)
         juce::String round190tkLog;
         const auto round190tkResult = round190tkCheck (round190tkLog);
@@ -12713,7 +12733,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -12857,6 +12877,7 @@ private:
                << "round190ti=" << round190tiResult << (round190tiResult == "OK" ? juce::String() : " | " + round190tiLog.replace ("\n", "; ")) << "\n"
                << "round190tn=" << round190tnResult << (round190tnResult == "OK" ? juce::String() : " | " + round190tnLog.replace ("\n", "; ")) << "\n"
                << "round190tp=" << round190tpResult << (round190tpResult == "OK" ? juce::String() : " | " + round190tpLog.replace ("\n", "; ")) << "\n"
+               << "round190tr=" << round190trResult << (round190trResult == "OK" ? juce::String() : " | " + round190trLog.replace ("\n", "; ")) << "\n"
                << "round190tk=" << round190tkResult << (round190tkResult == "OK" ? juce::String() : " | " + round190tkLog.replace ("\n", "; ")) << "\n"
                << "round190tm=" << round190tmResult << (round190tmResult == "OK" ? juce::String() : " | " + round190tmLog.replace ("\n", "; ")) << "\n"
                << "round190to=" << round190toResult << (round190toResult == "OK" ? juce::String() : " | " + round190toLog.replace ("\n", "; ")) << "\n"
@@ -23326,6 +23347,7 @@ private:
 #include "Round190tiCheck.inc" // round 190ti: Slicex's pitch automation paths, the Playlist's Add key marker
 #include "Round190tnCheck.inc" // round 190tn: the native effects' preset box and LYNX's own banks (issue #363)
 #include "Round190tpCheck.inc" // round 190tp: issues #365 / #366 (track header drag and keys, Ctrl+V of copied files)
+#include "Round190trCheck.inc" // round 190tr: #300 Customize › Menus, #349 the defaults for clip fades and crossfades
 #include "Round190tkCheck.inc" // round 190tk: FL's automation timing for imported FL projects
 #include "Round190tmCheck.inc" // round 190tm: Reload re-reads the file, the Playlist ▾ Time markers, Song mode key markers, muted clips
 #include "Round190toCheck.inc" // round 190to: FL's per-insert effects switch, the Master's / Current column's icons, Extra large
@@ -43116,7 +43138,8 @@ private:
                             }
                             else
                                 lf.drawPopupMenuItem (g, r, item.isSeparator, item.isEnabled, first && ! item.isSeparator && m == 0, item.isTicked,
-                                                      item.subMenu != nullptr, text, shortcut, item.image.get(), nullptr);
+                                                      item.subMenu != nullptr, text, shortcut, item.image.get(),
+                                                      item.colour != juce::Colour() ? &item.colour : nullptr); // (round 190tr: a coloured item)
                             first = false;
                             y += row.height;
                         }

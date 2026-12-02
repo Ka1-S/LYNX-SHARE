@@ -57,6 +57,7 @@
 #include "ui/UiTrace.h"
 #include "core/LoadTrace.h"
 #include "ui/MainComponent.h"
+#include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "core/MarkerJump.h" // round 190so (#312)
 #include "core/MixerRows.h" // round 190so
 #include "core/ViewExtras.h" // round 190so
@@ -1007,6 +1008,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     addChildComponent (secondaryTime); // round 190so (#343): placed by the Pattern toolbar's layout while its extra is on
     secondaryTime.setMouseClickGrabsKeyboardFocus (false);
     initCustomise(); // round 190ss (ui/Customise190ss.inc): the pinned actions, the Working time panel, the keyboard button's middle click
+    menuui::load (persistent); // round 190tr (#300): the user's menus (Customize › Menus, menus.txt)
     // the dancers of the project's dance channels (FL's Fruity Dance) over the workspace (round 165e)
     danceStage = std::make_unique<DanceStage> (engine);
     danceStage->setMouseClickGrabsKeyboardFocus (false);
@@ -2756,6 +2758,12 @@ toolbar::CustomizePanel::Host MainComponent::customizeHost()
     host.setExtra = [safe] (const char* id, bool on) {
         if (safe != nullptr)
             setLynxExtra (safe->engine, safe->settingsHooks(), id, on, true);
+    };
+    // round 190tr (#300): Customize › Menus
+    host.menus.buildMenu = [safe] (const std::string& id) { return safe != nullptr ? safe->menuForCustomize (id) : juce::PopupMenu(); };
+    host.menus.changed = [safe] {
+        if (safe != nullptr)
+            safe->menuItemsChanged();
     };
     return host;
 }
@@ -12585,7 +12593,7 @@ void MainComponent::windowMessage (const juce::String& verb, int from)
     }
 }
 
-juce::PopupMenu MainComponent::getMenuForIndex (int barIndex, const juce::String&)
+juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
 {
     juce::PopupMenu menu;
     // the bar's position → the menu built below (0 File, 1 Edit, 2 View, 3 Patterns, 4 Options, 5 Help, 10 Add, 11 Tools)
@@ -14086,6 +14094,7 @@ void MainComponent::gamepadChanges (const gamepad::Changes& c, const gamepad::St
 #include "ui/ToolbarLooks.inc"
 #include "ui/ToolbarOverflow.inc" // round 190qg
 #include "ui/Customise190ss.inc"  // round 190ss (0.1.33 block C)
+#include "ui/Menus190tr.inc"       // round 190tr (#300: Customize › Menus)
 
 // Round 190ta (the 0.1.33 REA gap-hunt of FL Studio 2026): FL's Channel rack menu (SSMenu) items on the selected channels that
 // LYNX lacked (rea190bc/areas/rack.tsv rack-0065..0084; docs/analise/COVERAGE-0.1.33-TECH.md). `second`: the part after

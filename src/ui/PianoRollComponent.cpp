@@ -1,3 +1,4 @@
+#include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "ui/ShotShowing.h"
 #include "core/HoverReadout.h" // round 190tb
 #include "core/ArrowKeys.h" // round 190tb
@@ -5150,9 +5151,16 @@ juce::PopupMenu PianoRollComponent::repeatsMenu()
     return menu;
 }
 
+juce::PopupMenu PianoRollComponent::customisedMoreMenu()
+{
+    auto menu = moreMenu();
+    menuui::apply (menu, "Piano Roll"); // round 190tr (#300): the user's menu (Customize › Menus)
+    return menu;
+}
+
 void PianoRollComponent::showMoreMenu()
 {
-    moreMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&moreButton));
+    customisedMoreMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&moreButton));
 }
 
 juce::PopupMenu PianoRollComponent::moreMenu()
@@ -6479,7 +6487,7 @@ void PianoRollComponent::touchLongPress (const juce::MouseEvent& rightClick)
         }
         lastTouchActionForSnapshot = "menu";
         if (! ui::showingForShots())
-            moreMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (
+            customisedMoreMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (
             juce::Rectangle<int> (1, 1).withPosition (localPointToGlobal (rightClick.getPosition()))));
         return;
     }

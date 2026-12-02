@@ -7,6 +7,7 @@
 
 #include "core/ToolbarLayout.h"
 #include "core/TrackHeaderLayout.h" // round 190ss (Customize › Track header)
+#include "ui/MenuEditorPage.h"         // round 190tr (Customize › Menus, #300)
 #include "engine/AudioEngine.h"
 #include "ui/Icons.h"
 #include "ui/MotionOverlay.h"
@@ -633,6 +634,7 @@ private:
 //    One row, Grouped look, Separators; the icon size and the Interface size; Reset to default
 //  - Pinned actions (#352): where they show, their order, Rename / Unpin, Add (opens the command palette)
 //  - Track header (#300): the linked track headers' elements, volume as fader or knob, the I/O column
+//  - Menus (#300, round 190tr): the user's own menus (ui/MenuEditorPage.h)
 // Every change applies at once (Host::setLayout, ...).
 class CustomizePanel final : public juce::Component
 {
@@ -650,6 +652,7 @@ public:
         std::function<void()> headerChanged;                  // trackheader::current() changed (the Playlist, the settings)
         std::function<bool (const char*)> extraOn;            // the LYNX extras the pages switch (their own settings)
         std::function<void (const char*, bool)> setExtra;
+        MenuEditorPage::Host menus;                           // round 190tr (#300): Customize › Menus
     };
     CustomizePanel (Host host, int tab);
     explicit CustomizePanel (const toolbarlayout::Layout& layout); // (a picture: no host; changes stay in the panel)
@@ -663,7 +666,8 @@ public:
     int currentTab() const noexcept { return tab; }
     void refresh(); // the toolbar changed elsewhere (its menu, the edit mode)
 
-    static constexpr int tabCount = 3;
+    static constexpr int tabCount = 4; // (round 190tr: Menus)
+    MenuEditorPage* menusPage() noexcept { return menuPage.get(); }
 
 private:
     void rebuild();
@@ -697,6 +701,8 @@ private:
     juce::ToggleButton insertsSwitch, metersSwitch, roomSwitch;
     juce::ComboBox volumeAsBox;
     juce::TextButton headerDefaultButton;
+    // Menus (round 190tr, #300)
+    std::unique_ptr<MenuEditorPage> menuPage;
 };
 // The toolbar's edit mode (FL's toolbar "Edit", interpreted; REA_rodada115): while it is on, the toolbar's panels
 // show their outlines and names and do not react to clicks; a tray under the toolbar lists every panel.

@@ -572,6 +572,11 @@ private:
     // menu bar
     juce::StringArray getMenuBarNames() override;
     juce::PopupMenu getMenuForIndex (int index, const juce::String& name) override;
+    // round 190tr (#300): the bar's menu as LYNX builds it (getMenuForIndex applies the user's edits, Customize › Menus),
+    // its id ("File", ... "Help", "Window"), and any menu Customize › Menus lists, built as it would open now
+    juce::PopupMenu buildBarMenu (int index, const juce::String& name);
+    std::string barMenuId (int index) const;
+    juce::PopupMenu menuForCustomize (const std::string& id);
     void menuItemSelected (int, int) override {}
     void rememberRecent (const juce::File& file);
     // `picked`: the patterns picked in the Playlist picker when the menu opens from there (FL renders all of them)
@@ -1131,6 +1136,9 @@ public:
     void showCustomizeForSnapshot (int tab) { showCustomize (tab); }
     juce::PopupMenu presetsMenuForSnapshot() { juce::PopupMenu m; addPresetItems (m); return m; }
     toolbar::CustomizePanel* customizeForSnapshot() const noexcept { return customizeDialog.getComponent(); }
+    // round 190tr (#300, src/Round190trCheck.inc): the palette's list, and a bar menu as LYNX builds it (no user edits)
+    std::vector<PaletteItem> paletteItemsForCheck() { return commandPaletteItems(); }
+    juce::PopupMenu barMenuForCheck (int index, const juce::String& name) { return buildBarMenu (index, name); }
     toolbar::CustomizePanel::Host customizeHostForSnapshot() { return customizeHost(); }
     void openPlayedInstrumentForSnapshot() { openPlayedInstrument(); }
     int pinRowHeightForSnapshot() const noexcept { return pinRowHeight; }

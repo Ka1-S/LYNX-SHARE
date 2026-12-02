@@ -6,6 +6,7 @@
 #include "ui/PlaylistComponent.h"
 #include "core/TypedNumber.h"
 #include "core/Comping.h"
+#include "core/FadeDefaults.h" // round 190tr (#349)
 #include "ui/FileChoosers.h"
 #include "ui/ThemeSettings.h"
 
@@ -118,6 +119,7 @@ public:
         crossfadesNew.setEnabled (hooks.getGeneral != nullptr);
         crossfadesNew.setToggleState (hooks.getGeneral != nullptr ? hooks.getGeneral().crossfadesInNewProjects : true, juce::dontSendNotification);
         add (crossfadesNew);
+        initClipFades(); // round 190tr (#349): the defaults for clip fades and crossfades (LYNX)
         // LYNX extra (round 190gz, issue #170): Playlist tracks linked to mixer tracks, for this project and new ones
         linkTracks.setButtonText (tr ("Link Playlist tracks to mixer tracks (Track N with insert N; mute, solo, volume and pan on linked track headers)"));
         // (round 190ib: switching on lists what it changes and asks first; Cancel leaves the box as the project is)
@@ -235,6 +237,7 @@ private:
         area.removeFromTop (6);
         crossfades.setBounds (area.removeFromTop (26));
         crossfadesNew.setBounds (area.removeFromTop (26));
+        layoutClipFades (area);
         linkTracks.setBounds (area.removeFromTop (26));
         linkTracksNew.setBounds (area.removeFromTop (26));
         auto compRow = area.removeFromTop (26);
@@ -273,6 +276,130 @@ private:
         panLaw.setSelectedId (s.panTriangular ? 2 : 1, juce::dontSendNotification);
         timeMode.setSelectedId (s.timeSignatureMode ? 2 : 1, juce::dontSendNotification);
         showTimeMode (s.timeSignatureMode);
+        loadClipFades();
+    }
+
+    // --- round 190tr (#349, LYNX extra): REAPER's "Defaults for media item fades/crossfades" (yannik's pictures), next to
+    // FL's Automatic crossfades. FL has none of it: every switch off (the default) is FL. The user's settings
+    // (ui-options.txt "clipFades", core/FadeDefaults.h), not the project's.
+    void initClipFades()
+    {
+        using namespace fadedefaults;
+        styleLabel (clipFadesNote, tr ("Clip fades and crossfades (LYNX; FL Studio has none of these: with every switch off LYNX does what FL does)"));
+        clipFadesNote.setFont (theme::font (theme::type::small, true));
+        add (clipFadesNote);
+        styleLabel (fadeLenLabel, tr ("Default fade"));
+        styleLabel (xfadeLenLabel, tr ("Default crossfade"));
+        styleLabel (splitXfadeLabel, tr ("Crossfade at a cut"));
+        for (auto* l : { &fadeLenLabel, &xfadeLenLabel, &splitXfadeLabel })
+            add (*l);
+        const auto slider = [this] (juce::Slider& sl, int hi, int def) {
+            sl.setSliderStyle (juce::Slider::LinearBar);
+            sl.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 90, 26);
+            sl.setRange (minMs, hi, 1.0);
+            sl.setSkewFactorFromMidPoint (50.0);
+            sl.setTextValueSuffix (" ms");
+            sl.setDoubleClickReturnValue (true, def);
+            sl.valueFromTextFunction = [&sl] (const juce::String& text) {
+                const auto n = typedNumber (text.toStdString());
+                return n ? *n : sl.getValue();
+            };
+            sl.setColour (juce::Slider::trackColourId, theme::colour::bg4);
+            sl.setColour (juce::Slider::textBoxOutlineColourId, theme::colour::borderStrong);
+            add (sl);
+        };
+        slider (fadeLen, maxFadeMs, Defaults {}.fadeMs);
+        slider (xfadeLen, maxCrossfadeMs, Defaults {}.crossfadeMs);
+        fadeShape.addItem (tr (shapeName (Shape::sCurve)), 1);
+        fadeShape.addItem (tr (shapeName (Shape::straight)), 2);
+        xfadeShape.addItem (tr (shapeName (Shape::sCurve)), 1);
+        xfadeShape.addItem (tr (shapeName (Shape::equalPower)), 3);
+        for (int i = 0; i < 4; ++i)
+            splitXfade.addItem (tr (splitCrossfadeName ((SplitCrossfade) i)), i + 1);
+        for (auto* c : { &fadeShape, &xfadeShape, &splitXfade })
+            add (*c);
+        importedFades.setButtonText (tr ("Imported and dropped audio clips get a fade in and out (LYNX)"));
+        recordedFades.setButtonText (tr ("Recorded audio clips get a fade in and out (LYNX)"));
+        splitFades.setButtonText (tr ("A cut gives both pieces a fade at the cut (LYNX)"));
+        for (auto* t : { &importedFades, &recordedFades, &splitFades })
+            add (*t);
+        clipFadesDefault.setButtonText (tr ("FL's (no fades)"));
+        add (clipFadesDefault);
+
+        const auto changeFades = [this] (std::function<void (Defaults&)> change) {
+            if (loading)
+                return;
+            change (current());
+            if (mixeroptions::changed) // (the main window writes ui-options.txt)
+                mixeroptions::changed();
+            loadClipFades();
+        };
+        fadeLen.onValueChange = [this, changeFades] { changeFades ([v = (int) fadeLen.getValue()] (Defaults& d) { d.fadeMs = std::clamp (v, minMs, maxFadeMs); }); };
+        xfadeLen.onValueChange = [this, changeFades] { changeFades ([v = (int) xfadeLen.getValue()] (Defaults& d) { d.crossfadeMs = std::clamp (v, minMs, maxCrossfadeMs); }); };
+        fadeShape.onChange = [this, changeFades] { changeFades ([v = fadeShape.getSelectedId()] (Defaults& d) { d.fadeShape = v == 2 ? Shape::straight : Shape::sCurve; }); };
+        xfadeShape.onChange = [this, changeFades] { changeFades ([v = xfadeShape.getSelectedId()] (Defaults& d) { d.crossfadeShape = v == 3 ? Shape::equalPower : Shape::sCurve; }); };
+        splitXfade.onChange = [this, changeFades] { changeFades ([v = splitXfade.getSelectedId()] (Defaults& d) { d.splitCrossfade = (SplitCrossfade) juce::jlimit (0, 3, v - 1); }); };
+        importedFades.onClick = [this, changeFades] { changeFades ([on = importedFades.getToggleState()] (Defaults& d) { d.imported = on; }); };
+        recordedFades.onClick = [this, changeFades] { changeFades ([on = recordedFades.getToggleState()] (Defaults& d) { d.recorded = on; }); };
+        splitFades.onClick = [this, changeFades] { changeFades ([on = splitFades.getToggleState()] (Defaults& d) { d.split = on; }); };
+        clipFadesDefault.onClick = [changeFades] { changeFades ([] (Defaults& d) { d = Defaults {}; }); };
+
+        const auto words = [] (juce::Component& c, const char* text) { c.getProperties().set ("lynxSearchText", text); };
+        fadeLen.setTooltip (tr ("The fade the switches below give a clip's ends (double-click: 5 ms, REAPER's default)"));
+        words (fadeLen, "fade length default fade in fade out declick");
+        fadeShape.setTooltip (tr ("S curve: FL's default fade curve. Straight: FL's straight fade"));
+        xfadeLen.setTooltip (tr ("How far the two pieces of a cut overlap when a crossfade at a cut is chosen (double-click: 10 ms)"));
+        words (xfadeLen, "crossfade length split overlap");
+        xfadeShape.setTooltip (tr ("S curve: FL's automatic crossfade (the two pieces add up to the uncut sound). Equal power: constant power, as a comp's switches"));
+        splitXfade.setTooltip (tr ("A cut makes the pieces overlap by the default crossfade: the right piece starts earlier (left), the left piece goes on longer (right), or half each. With Automatic crossfades on, an S curve crossfade is FL's automatic one"));
+        words (splitXfade, "split crossfade cut knife slice");
+        importedFades.setTooltip (tr ("Also in Settings › LYNX extras"));
+        words (importedFades, "import drop fade new audio clip");
+        recordedFades.setTooltip (tr ("Also in Settings › LYNX extras"));
+        words (recordedFades, "record take fade audio clip");
+        splitFades.setTooltip (tr ("Off: the pieces join seamlessly, as in FL Studio. Also in Settings › LYNX extras"));
+        words (splitFades, "split cut knife slice fade click");
+        clipFadesDefault.setTooltip (tr ("Every switch off and the lengths and shapes back to their defaults: LYNX does what FL Studio does"));
+    }
+
+    void layoutClipFades (juce::Rectangle<int>& area)
+    {
+        area.removeFromTop (6);
+        clipFadesNote.setBounds (area.removeFromTop (22).withTrimmedLeft (4));
+        const auto lengthRow = [&area] (juce::Label& l, juce::Slider& sl, juce::ComboBox& box) {
+            auto r = area.removeFromTop (28).withTrimmedLeft (24);
+            l.setBounds (r.removeFromLeft (150));
+            sl.setBounds (r.removeFromLeft (180).reduced (0, 1));
+            r.removeFromLeft (8);
+            box.setBounds (r.removeFromLeft (190).reduced (0, 1));
+            area.removeFromTop (4);
+        };
+        lengthRow (fadeLenLabel, fadeLen, fadeShape);
+        lengthRow (xfadeLenLabel, xfadeLen, xfadeShape);
+        for (auto* t : { &importedFades, &recordedFades, &splitFades })
+            t->setBounds (area.removeFromTop (26).withTrimmedLeft (24));
+        auto r = area.removeFromTop (28).withTrimmedLeft (24);
+        splitXfadeLabel.setBounds (r.removeFromLeft (150));
+        splitXfade.setBounds (r.removeFromLeft (260).reduced (0, 1));
+        area.removeFromTop (4);
+        clipFadesDefault.setBounds (area.removeFromTop (28).withTrimmedLeft (24).withWidth (clipFadesDefault.getBestWidthForHeight (28) + 16));
+        area.removeFromTop (10);
+    }
+
+    void loadClipFades()
+    {
+        using namespace fadedefaults;
+        const juce::ScopedValueSetter<bool> guard (loading, true);
+        const auto& d = current();
+        fadeLen.setValue (d.fadeMs, juce::dontSendNotification);
+        xfadeLen.setValue (d.crossfadeMs, juce::dontSendNotification);
+        fadeShape.setSelectedId (d.fadeShape == Shape::straight ? 2 : 1, juce::dontSendNotification);
+        xfadeShape.setSelectedId (d.crossfadeShape == Shape::equalPower ? 3 : 1, juce::dontSendNotification);
+        splitXfade.setSelectedId ((int) d.splitCrossfade + 1, juce::dontSendNotification);
+        importedFades.setToggleState (d.imported, juce::dontSendNotification);
+        recordedFades.setToggleState (d.recorded, juce::dontSendNotification);
+        splitFades.setToggleState (d.split, juce::dontSendNotification);
+        clipFadesDefault.setEnabled (! d.isDefault());
     }
 
     // FL's time signature mode (FUN_00eccbd0): the numerator is the beats per bar, the denominator sets the steps per
@@ -304,6 +431,12 @@ private:
     juce::Label compFadeLabel;
     juce::Slider compFade;
     juce::ComboBox panLaw, timeMode;
+    // round 190tr (#349)
+    juce::Label clipFadesNote, fadeLenLabel, xfadeLenLabel, splitXfadeLabel;
+    juce::Slider fadeLen, xfadeLen;
+    juce::ComboBox fadeShape, xfadeShape, splitXfade;
+    juce::ToggleButton importedFades, recordedFades, splitFades;
+    juce::TextButton clipFadesDefault;
 };
 
 // --- Info page -------------------------------------------------------------------------------------

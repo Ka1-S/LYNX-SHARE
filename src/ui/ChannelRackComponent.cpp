@@ -1,3 +1,4 @@
+#include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "core/SelectionRename.h"
 #include "engine/SafeWrite.h"
 #include "core/FlSettings.h"
@@ -4525,7 +4526,9 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
 
 void ChannelRackComponent::showChannelMenu (int channel)
 {
-    buildChannelMenu (channel).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+    auto menu = buildChannelMenu (channel);
+    menuui::apply (menu, "Channel Rack channel"); // round 190tr (#300): the user's menu (Customize › Menus)
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
 }
 
 juce::String flEngineName (const natives::InstrumentEngine& e)
