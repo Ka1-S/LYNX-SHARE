@@ -1,6 +1,7 @@
 #include "core/SimpleTracks.h"
 #include "core/TrackClips.h"
 #include "core/SimplePads.h"
+#include "core/FadeDefaults.h"
 
 #include <algorithm>
 #include <cctype>
@@ -120,6 +121,7 @@ Result addAudio (Song& song, int track, const Request& request)
         clip.track = track;
         clip.start = std::max<std::int64_t> (0, request.start);
         clip.length = request.audioBeats > 0.0f ? std::max<std::int64_t> (1, std::llround ((double) request.audioBeats * ppq)) : request.audioLength;
+        fadedefaults::onImported (clip, song.bpm); // round 190tr (#349, off by default)
         song.playlist.push_back (clip);
         projectkey::retuneClip (song.playlist.back(), song, projectkey::get (song)); // (moved to the project key)
         song.mode = PlayMode::song;

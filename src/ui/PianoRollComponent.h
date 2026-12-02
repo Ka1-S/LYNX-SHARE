@@ -506,6 +506,7 @@ private:
     void runNamedOperation (undonames::Action action, const std::function<std::vector<int> (Pattern&, const std::vector<int>&)>& op); // (round 190td)
     void showMoreMenu();
     juce::PopupMenu moreMenu(); // (the menu showMoreMenu shows)
+    juce::PopupMenu customisedMoreMenu(); // round 190tr (#300): moreMenu with the user's edits (Customize › Menus)
     void updateScrollBars();
     void previewOn (int key, float velocity);
     // previewOn for a note the mouse placed, dragged or edited: silent while playing unless previewWhilePlaying (#183)

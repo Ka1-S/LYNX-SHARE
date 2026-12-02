@@ -2315,7 +2315,7 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
     if (host.layout)
         layout = host.layout();
 
-    const char* tabNames[] { TR_NOOP ("Toolbar"), TR_NOOP ("Pinned actions"), TR_NOOP ("Track header") };
+    const char* tabNames[] { TR_NOOP ("Toolbar"), TR_NOOP ("Pinned actions"), TR_NOOP ("Track header"), TR_NOOP ("Menus") };
     for (int i = 0; i < tabCount; ++i)
     {
         auto& b = tabButtons[(std::size_t) i];
@@ -2503,6 +2503,10 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
         addChildComponent (c);
     for (auto& c : headerChecks)
         addChildComponent (c);
+    // --- Menus (round 190tr, #300): its menus are built the first time the tab shows ---
+    menuPage = std::make_unique<MenuEditorPage> (host.menus);
+    menuPage->setComponentID ("customize.menus");
+    addChildComponent (*menuPage);
 
     rebuild();
     // the size: the tallest page (the Toolbar page's list), at most what the screen has (fitContentToScreen)
@@ -2539,6 +2543,8 @@ void CustomizePanel::showTab (int t)
         c.setVisible (tab == 2);
     if (tab == 2)
         refreshHeader();
+    if (menuPage != nullptr)
+        menuPage->setVisible (tab == 3);
     resized();
     repaint();
 }
@@ -2751,6 +2757,9 @@ void CustomizePanel::resized()
         r.removeFromTop (12);
         headerDefaultButton.setBounds (r.removeFromTop (28).removeFromLeft (200));
     }
+    // Menus
+    if (menuPage != nullptr)
+        menuPage->setBounds (page);
     select (selected);
 }
 
@@ -2823,7 +2832,7 @@ void CustomizePanel::paint (juce::Graphics& g)
             g.setFont (font (type::body));
         }
     }
-    else
+    else if (tab == 2)
     {
         g.drawFittedText (tr ("What the linked Playlist track headers show (Playlist tracks linked to mixer tracks: Settings › LYNX extras). FL's own track headers keep FL's look."),
                           page.withHeight (36), juce::Justification::topLeft, 2, 0.9f);

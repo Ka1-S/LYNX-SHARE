@@ -3,6 +3,7 @@
 #include "core/Comping.h"
 #include "core/NoteEdit.h"
 #include "core/PlaylistOps.h"
+#include "core/FadeDefaults.h"
 
 #include <algorithm>
 #include <cmath>
@@ -289,6 +290,7 @@ void placeTakeClips (Song& song, const std::vector<TakeFile>& files, const std::
             clip.offset = part.offset;
             clip.offsetFraction = part.offsetFraction;
             clip.muted = muted;
+            fadedefaults::onRecorded (clip, song.bpm); // round 190tr (#349, off by default)
             song.playlist.push_back (clip);
         };
 

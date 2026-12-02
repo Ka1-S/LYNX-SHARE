@@ -253,7 +253,7 @@ APP_SOURCES+=(src/ui/NoteToolDialogs.cpp src/ui/PianoRollScripts.cpp src/ui/Midi
 # start-up: splash screen and its procedurally synthesised sound
 APP_SOURCES+=(src/core/StartupSound.cpp src/core/Speech.cpp src/core/SpeechRules.cpp src/ui/Splash.cpp src/ui/SpeechDialog.cpp)
 # main window chrome: hint bar and toolbar widgets
-APP_SOURCES+=(src/ui/HintBar.cpp src/ui/Toolbar.cpp)
+APP_SOURCES+=(src/ui/HintBar.cpp src/ui/Toolbar.cpp src/ui/MenuCustomUi.cpp src/ui/MenuEditorPage.cpp) # (round 190tr: Customize › Menus)
 # FL's 3x Osc engine (REA round 47)
 APP_SOURCES+=(src/core/ThreeOsc.cpp)
 # FL Studio Mobile's GMSynth (round 190ab)

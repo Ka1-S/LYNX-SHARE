@@ -10,6 +10,7 @@
 #include "core/FlCurve.h"
 #include "core/SynthParams.h"
 #include "core/SoundFont.h"
+#include "core/FadeDefaults.h" // round 190tr (#349): a Playlist cut's fades / crossfade
 
 #include <algorithm>
 #include <cstdio>
@@ -2223,6 +2224,10 @@ Clip splitClip (Clip& clip, std::int64_t tick, std::int64_t cutFade)
             if (rest.fadeIn > 0)
                 rest.flFadeFlags |= 1u;
         }
+        // round 190tr (#349, LYNX extra; off by default): the user's split fades / crossfade (Settings › Project › Clip fades
+        // and crossfades), only inside a Playlist cut gesture (fadedefaults::SplitScope)
+        else if (const auto* fades = fadedefaults::activeSplit())
+            fadedefaults::applySplit (clip, rest, *fades);
     }
     return rest;
 }

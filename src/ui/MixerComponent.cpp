@@ -1,3 +1,4 @@
+#include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "core/SlotAltClick.h" // (issue #320, round 190sr)
 #include "core/MeterScale.h"
 #include "engine/SafeWrite.h"
@@ -4499,7 +4500,9 @@ void MixerStrips::askInsertCount()
 
 void MixerStrips::showMenu (int t)
 {
-    buildMenu (t).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+    auto menu = buildMenu (t);
+    menuui::apply (menu, "Mixer insert"); // round 190tr (#300): the user's menu (Customize › Menus)
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
 }
 
 bool MixerStrips::runMenuItem (const juce::String& caption)

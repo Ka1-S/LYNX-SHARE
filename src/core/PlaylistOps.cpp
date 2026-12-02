@@ -3,6 +3,7 @@
 #include "core/PlaylistOps.h"
 #include "core/TrackClips.h"
 #include "core/QuickRender.h"
+#include "core/FadeDefaults.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1002,6 +1003,7 @@ bool dropOnHeader (Song& song, int track, const std::string& path, const std::st
         clip.track = track;
         clip.start = 0;
         clip.length = std::max<std::int64_t> (1, lengthTicks);
+        fadedefaults::onImported (clip, song.bpm); // round 190tr (#349, off by default)
         song.playlist.push_back (clip);
         followAudioTracks (song, { (int) song.playlist.size() - 1 });
     };

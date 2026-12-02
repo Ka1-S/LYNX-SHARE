@@ -440,6 +440,7 @@ public:
     std::size_t warpMarkerCountForSnapshot (int clip) const { return clipWarpMarkers (clip).size(); }
     double clipFileSecondsForSnapshot (int clip) const { return clipFileSeconds (clip); }
     juce::PopupMenu getClipMenuForSnapshot (int index); // --snapshot: the clip menu of that clip
+    void applyClipMenuEdits (juce::PopupMenu& menu, int index) const; // round 190tr (#300): Customize › Menus
     // Round 190hp (slice B18, core/StripSilence.h): the audio clip menu's "Split at silence..." — these audio clips are
     // cut where they stay below the threshold and the quiet parts go (one undo step). Returns the clips made (0: nothing
     // to strip); `why` gets the hint shown. `canSplitAtSilence`: the clip is audio, its sample loaded and not warped.

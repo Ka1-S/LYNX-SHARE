@@ -40,6 +40,8 @@
 #include "ui/ImageReadback.h"
 #include "ui/TextCache.h"
 #include "ui/PlaylistComponent.h"
+#include "core/FadeDefaults.h" // round 190tr (#349)
+#include "ui/MenuCustomUi.h"   // round 190tr (#300)
 #include "ui/NotesPanel.h" // round 190tj: "Notes..."
 
 #include "core/SelectionKeep.h"
@@ -9372,6 +9374,7 @@ void PlaylistComponent::splitSelectionForLive()
         at = { (std::int64_t) std::llround (juce::jmax (0.0, playheadTick >= 0.0 ? playheadTick : engine.getTransport().positionTicks.load())) };
     const auto targets = selection;
     std::vector<int> pieces;
+    const fadedefaults::SplitScope cutFades (engine.getSong().bpm); // round 190tr (#349): the user's split fades, if any
     engine.editSong ([&targets, &at, &pieces] (Song& s) {
         for (const auto index : targets)
         {
@@ -9401,6 +9404,7 @@ int PlaylistComponent::splitAtPlayhead()
     if (targets.empty())
         return 0;
     std::vector<int> pieces;
+    const fadedefaults::SplitScope cutFades (engine.getSong().bpm); // round 190tr (#349): the user's split fades, if any
     engine.editSong ([&targets, &pieces, tick] (Song& s) { pieces = splitat::split (s.playlist.edit(), targets, tick); });
     setSelection ({});
     setSelection (pieces);
@@ -9465,6 +9469,7 @@ void PlaylistComponent::cutWithKnife (juce::Point<int> from, juce::Point<int> to
         return;
 
     setSelection ({});
+    const fadedefaults::SplitScope cutFades (engine.getSong().bpm); // round 190tr (#349): the user's split fades, if any
     engine.editSong ([&cuts] (Song& s) {
         for (auto [index, tick] : cuts)
         {
@@ -11617,7 +11622,9 @@ void PlaylistComponent::editTrack (int track, std::function<void (PlaylistTrack&
 // settings, ghost notes) are left out.
 void PlaylistComponent::showTrackMenu (int track)
 {
-    buildTrackMenu (track).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+    auto menu = buildTrackMenu (track);
+    menuui::apply (menu, "Playlist track"); // round 190tr (#300): the user's menu (Customize › Menus)
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
 }
 
 juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
@@ -13015,9 +13022,19 @@ void PlaylistComponent::editMarkerName (std::int64_t tick, int existing)
                              true);
 }
 
+// round 190tr (#300): the user's clip menus (Customize › Menus): "Playlist audio clip" for an audio clip, "Playlist clip"
+// for the others
+void PlaylistComponent::applyClipMenuEdits (juce::PopupMenu& menu, int index) const
+{
+    const auto& song = engine.getSong();
+    const auto audio = juce::isPositiveAndBelow (index, (int) song.playlist.size()) && song.playlist[(std::size_t) index].kind == ClipKind::audio;
+    menuui::apply (menu, audio ? "Playlist audio clip" : "Playlist clip");
+}
+
 void PlaylistComponent::showClipMenu (int index)
 {
     auto menu = withRegionLoopItems (buildClipMenu (index, getMouseXYRelative().x), index);
+    applyClipMenuEdits (menu, index); // round 190tr (#300)
     if (menu.getNumItems() > 0)
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
 }
@@ -13033,6 +13050,7 @@ juce::Rectangle<int> PlaylistComponent::openClipMenuForDemo (int index)
         setSelection ({ index }); // (a right-click on a clip selects it first)
     const auto at = bounds.getCentre();
     auto menu = withRegionLoopItems (buildClipMenu (index, at.x), index);
+    applyClipMenuEdits (menu, index); // round 190tr (#300)
     if (menu.getNumItems() > 0)
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> (at.x, at.y, 1, 1))));
     return localAreaToGlobal (bounds);
@@ -13585,6 +13603,7 @@ juce::PopupMenu PlaylistComponent::buildClipMenu (int index, int mouseX)
     const auto splitAt = snap (xToTick (mouseX) + gridTicks() / 2.0, true);
     menu.addItem (tr ("Split here"), splitAt > clip.start && splitAt < clip.end(), false, [this, index, splitAt] {
         setSelection ({});
+        const fadedefaults::SplitScope cutFades (engine.getSong().bpm); // round 190tr (#349): the user's split fades, if any
         engine.editSong ([index, splitAt] (Song& s) {
             if (index < (int) s.playlist.size() && splitAt > s.playlist[(std::size_t) index].start && splitAt < s.playlist[(std::size_t) index].end())
                 s.playlist.push_back (splitClip (s.playlist[(std::size_t) index], splitAt));
@@ -13596,6 +13615,7 @@ juce::PopupMenu PlaylistComponent::buildClipMenu (int index, int mouseX)
         juce::PopupMenu chop;
         auto chopBy = [this, targets] (std::int64_t grid) {
             setSelection ({});
+            const fadedefaults::SplitScope cutFades (engine.getSong().bpm); // round 190tr (#349): the user's split fades, if any
             engine.editSong ([targets, grid] (Song& s) {
                 for (auto i : targets) // chopping adds clips at the end: indices below stay valid
                     noteedit::chopClip (s.playlist.edit(), i, grid);
@@ -13842,6 +13862,7 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
             juce::PopupMenu chop;
             auto chopBy = [this, targets] (std::int64_t grid) {
                 setSelection ({});
+                const fadedefaults::SplitScope cutFades (engine.getSong().bpm); // round 190tr (#349): the user's split fades, if any
                 engine.editSong ([targets, grid] (Song& s) {
                     for (auto i : targets) // chopping adds clips at the end: indices below stay valid
                         noteedit::chopClip (s.playlist.edit(), i, grid);
@@ -13994,6 +14015,7 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
     const auto splitAt = snap (xToTick (mouseX) + gridTicks() / 2.0, true);
     menu.addItem (tr ("Split here"), splitAt > clip.start && splitAt < clip.end(), false, [this, index, splitAt] {
         setSelection ({});
+        const fadedefaults::SplitScope cutFades (engine.getSong().bpm); // round 190tr (#349): the user's split fades, if any
         engine.editSong ([index, splitAt] (Song& s) {
             if (index < (int) s.playlist.size() && splitAt > s.playlist[(std::size_t) index].start && splitAt < s.playlist[(std::size_t) index].end())
                 s.playlist.push_back (splitClip (s.playlist[(std::size_t) index], splitAt));
@@ -17122,6 +17144,7 @@ bool addAudioClip (AudioEngine& engine, const juce::File& file, std::int64_t sta
         clip.start = start;
         clip.length = length;
         clip.flFadeFlags = newClipFadeFlags();
+        fadedefaults::onImported (clip, s.bpm); // round 190tr (#349, off by default)
         s.playlist.push_back (clip);
         trackmodes::followAudioTracks (s, { (int) s.playlist.size() - 1 }); // (a reused channel)
         s.mode = PlayMode::song;

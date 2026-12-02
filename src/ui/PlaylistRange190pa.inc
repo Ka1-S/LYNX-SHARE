@@ -361,7 +361,10 @@ void PlaylistComponent::rangeCommand (RangeCommand which)
             break;
         case RangeCommand::split:
             if (! r.empty())
+            {
+                const fadedefaults::SplitScope cutFades (engine.getSong().bpm); // round 190tr (#349)
                 engine.editSong ([] (Song& s) { rangeedit::splitAtRange (s, s.trackRange); });
+            }
             break;
         case RangeCommand::render:
             if (! r.empty())

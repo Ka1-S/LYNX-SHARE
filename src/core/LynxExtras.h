@@ -348,6 +348,17 @@ inline constexpr Item items[] = {
     { "playlist.headerRoom", TR_NOOP ("Playlist"), TR_NOOP ("Wide linked track headers show an I/O column (LYNX)"),
       TR_NOOP ("When the track header column is made wider, a linked track's volume fader stops at 150 px and the room shows the track's input, output and sends instead, as REAPER's track panel does. Off: the fader gets as long as the header. Also in Customize › Track header, with the choice of what the linked headers show."),
       "ui-options.txt:headerRoom" },
+    // #349 (round 190tr): REAPER's "Defaults for media item fades/crossfades"; FL has per-clip fades only and a fresh cut is
+    // seamless there, so all three are off (FL-exact). Length and shape: Settings › Project › Clip fades and crossfades.
+    { "clipFades.imported", TR_NOOP ("Playlist"), TR_NOOP ("Imported and dropped audio clips get a fade in and out (LYNX)"),
+      TR_NOOP ("A new audio clip made from a file (dropped on the Playlist or a track header, or added from the Browser) starts with the default fade at both ends. FL Studio's new clips have no fade. Also in Settings › Project › Clip fades and crossfades, with the length and shape."),
+      "ui-options.txt:clipFades (imported)" },
+    { "clipFades.recorded", TR_NOOP ("Playlist"), TR_NOOP ("Recorded audio clips get a fade in and out (LYNX)"),
+      TR_NOOP ("Every take placed in the Playlist after a recording starts with the default fade at both ends, as REAPER's recorded items do. FL Studio's takes have no fade. Also in Settings › Project › Clip fades and crossfades, with the length and shape."),
+      "ui-options.txt:clipFades (recorded)" },
+    { "clipFades.split", TR_NOOP ("Playlist"), TR_NOOP ("A cut gives both pieces a fade at the cut (LYNX)"),
+      TR_NOOP ("The Knife, Split here, Ctrl+E, a split at the song position, Chop and a time selection's Split give each piece the default fade where it was cut, so the pieces stay click-free after you move them apart. Off: the pieces join seamlessly, as in FL Studio. Also in Settings › Project › Clip fades and crossfades, with a crossfade at the cut."),
+      "ui-options.txt:clipFades (split)" },
     // #339 / #340 (round 190st): FL 2026 cuts on release whatever Escape does, and draws its blue line only while the
     // Slice tool is held (live check 190sk)
     { "playlist.sliceEscape", TR_NOOP ("Playlist"), TR_NOOP ("Escape cancels a slice in progress (LYNX)"),

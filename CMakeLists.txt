@@ -785,7 +785,9 @@ if(LYNX_BUILD_APP)
     # main window chrome: hint bar and toolbar widgets
     list(APPEND LYNX_APP_SOURCES
         src/ui/HintBar.cpp
-        src/ui/Toolbar.cpp)
+        src/ui/Toolbar.cpp
+        src/ui/MenuCustomUi.cpp    # round 190tr (#300): Customize › Menus
+        src/ui/MenuEditorPage.cpp)
 
     # spectral waveforms: background analysis cache and drawing
     list(APPEND LYNX_APP_SOURCES

@@ -43,6 +43,7 @@
 #include "core/SlotAltClick.h" // round 190sr (issue #320)
 #include "core/EditorGestures.h" // round 190sr (issue #273)
 #include "core/TrackHeaderLayout.h" // round 190ss (#300)
+#include "core/FadeDefaults.h" // round 190tr (#349)
 #include "core/SliceExtras.h" // round 190st (#339, #340)
 #include "core/FileMarkers.h" // round 190st (#316)
 #include "core/ClipWarp.h"    // round 190st (#314)
@@ -279,6 +280,11 @@ bool readUiValue (const juce::String& key, const juce::String& value)
         trackheader::current() = trackheader::Layout::fromString (value.trim().toStdString());
         return true;
     }
+    if (key == "clipFades") // round 190tr (#349): Settings › Project › Clip fades and crossfades (core/FadeDefaults.h)
+    {
+        fadedefaults::current() = fadedefaults::Defaults::fromString (value.trim().toStdString());
+        return true;
+    }
     if (key != "headerWidthExtra") // round 190jq (issue #164): px added to the header column's own width
         return false;
     headerwidth::extra = headerwidth::clampExtra (value.getIntValue());
@@ -336,6 +342,7 @@ juce::String uiOptionsText()
            + "\npinnedActions=" + juce::String (toolbarextras::pinnedActions ? 1 : 0) + "\nkeyboardMiddleClick=" + juce::String (toolbarextras::keyboardMiddleClick ? 1 : 0)
            + "\nheaderRoom=" + juce::String (toolbarextras::headerRoom ? 1 : 0)
            + "\ntrackHeader=" + juce::String (trackheader::current().toString())
+           + "\nclipFades=" + juce::String (fadedefaults::current().toString()) // (round 190tr, #349)
            + "\nsliceEscape=" + juce::String (sliceextras::escapeCancels ? 1 : 0) + "\nsliceHoverLine=" + juce::String (sliceextras::hoverLine ? 1 : 0)
            + "\nfileMarkerHints=" + juce::String (filemarkers::hintsOn ? 1 : 0) + "\nstretchSpeeds=" + juce::String (clipwarp::showSpeeds ? 1 : 0)
            + "\nstretchGrip=" + juce::String (stretchgrip::patternOn ? 1 : 0) + "\nstretchGripOther=" + juce::String (stretchgrip::otherOn ? 1 : 0)
@@ -436,6 +443,12 @@ std::optional<bool> extraOn (std::string_view id)
         return toolbarextras::keyboardMiddleClick;
     if (id == "playlist.headerRoom")
         return toolbarextras::headerRoom;
+    if (id == "clipFades.imported") // round 190tr (#349)
+        return fadedefaults::current().imported;
+    if (id == "clipFades.recorded")
+        return fadedefaults::current().recorded;
+    if (id == "clipFades.split")
+        return fadedefaults::current().split;
     if (id == "toolbar.secondaryTime")
         return toolbarextras::secondaryTime;
     if (id == "playlist.markerNumberKeys")
@@ -565,6 +578,12 @@ bool setExtra (std::string_view id, bool on)
         toolbarextras::keyboardMiddleClick = on;
     else if (id == "playlist.headerRoom") // round 190ss (#300)
         toolbarextras::headerRoom = on;
+    else if (id == "clipFades.imported") // round 190tr (#349)
+        fadedefaults::current().imported = on;
+    else if (id == "clipFades.recorded")
+        fadedefaults::current().recorded = on;
+    else if (id == "clipFades.split")
+        fadedefaults::current().split = on;
     else if (id == "toolbar.secondaryTime") // round 190so (#343)
         toolbarextras::secondaryTime = on;
     else if (id == "playlist.markerNumberKeys") // round 190so (#312)
@@ -614,7 +633,8 @@ bool runAction (const std::string& id)
         || id == "playlist.clipLanesFolded" || id == "controlBar.liveScale" // (round 190oo: CS O-3, O-5)
         || id == "simple.dropStrip" // (round 190qu)
         || id == "playlist.mixerRows" || id == "playlist.routingCables" || id == "playlist.wideMeters" || id == "toolbar.meterValues" || id == "toolbar.secondaryTime" // (round 190so)
-        || id == "toolbar.pinnedActions" || id == "toolbar.keyboardMiddleClick" || id == "playlist.headerRoom") // (round 190ss)
+        || id == "toolbar.pinnedActions" || id == "toolbar.keyboardMiddleClick" || id == "playlist.headerRoom" // (round 190ss)
+        || id == "clipFades.imported" || id == "clipFades.recorded" || id == "clipFades.split") // (round 190tr, #349)
         return setExtra (id, ! extraOn (id).value_or (true));
     // round 190jq: the pointer-click switch itself (toolbar button, menu, key); on also shows its button
     if (id == "playlist.pointerClick")
