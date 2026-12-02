@@ -1803,9 +1803,10 @@ void Graph::renderNodes (const float* inL, const float* inR, const float* scL, c
         {
             std::fill (oL, oL + n, 0.0f);
             std::fill (oR, oR + n, 0.0f);
-            // (round 190ts, stopped: an idle instrument is not rendered, as the rack skips an idle channel)
-            node.asleep = sleepOk && (node.nested != nullptr ? node.nested->asleep() || node.instrument->idle()
-                                                             : node.sleeps && node.instrument->idle());
+            // (round 190ts, stopped: an idle instrument is not rendered, as the rack skips an idle channel; not asked while
+            // the sleep is not allowed: node.asleep stays false then)
+            if (sleepOk)
+                node.asleep = node.nested != nullptr ? node.nested->asleep() || node.instrument->idle() : node.sleeps && node.instrument->idle();
             if (node.instrument != nullptr && ! node.asleep)
                 node.instrument->render (oL, oR, n, 1.0f, 1.0f);
             if (watched)
@@ -1826,8 +1827,8 @@ void Graph::renderNodes (const float* inL, const float* inR, const float* scL, c
                 node.silentSamples = 0;
             else if (node.silentSamples >= sleepHold (node))
                 skip = true;
+            node.asleep = skip;
         }
-        node.asleep = skip;
         if (v.enabled && v.mix > 0.0f && ! skip)
         {
             if (node.sidechain)

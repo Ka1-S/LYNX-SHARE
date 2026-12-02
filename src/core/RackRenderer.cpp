@@ -5214,6 +5214,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
     auto* l = rawTrackBuffer (track, 0);
     auto* r = rawTrackBuffer (track, 1);
     int audible = -1; // -1 = not measured yet; an effect's output is the next one's input
+    const auto chunkSleeps = stoppedSleep.load (std::memory_order_relaxed) && ! chunkPlaying; // (round 190ts: stopped, the live engine)
     // round 190bu: the chain's Blend (nullptr at 100 %): the insert's input is kept before the first slot
     static_assert (chunkCapacity <= RackState::ChainBlendStage::capacity);
     auto* blend = (std::size_t) track < state.chainBlends.size() ? state.chainBlends[(std::size_t) track].get() : nullptr;
@@ -5336,7 +5337,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
         const auto smartOn = key < smartDisable.size() && plan.smartEligible && flsettings::options().smartDisable.load (std::memory_order_relaxed);
         // round 190ts: stopped, LYNX's own devices sleep by the same rule (their declared tail, else 4 s of silence), unless
         // an editor is open on the slot; the count starts at the stop (stopSerial)
-        const auto sleepOn = ! smartOn && plan.stoppedSleep && key < smartDisable.size() && sleepNow()
+        const auto sleepOn = chunkSleeps && plan.stoppedSleep && ! smartOn && key < smartDisable.size()
                              && times->editorsOpen[std::min (key, times->editorsOpen.size() - 1)].load (std::memory_order_relaxed) == 0;
         if (smartOn || sleepOn)
         {
