@@ -16099,14 +16099,18 @@ void PlaylistComponent::copySelection()
 {
     // round 190rw (Q1): FL 2026 keeps its clipboard when Ctrl+C finds nothing selected (checked live: Ctrl+C, Ctrl+D,
     // Ctrl+C, Ctrl+V pastes the first copy); LYNX's key emptied it
-    if (selection.empty())
+    // (rollup 0.1.33 step 47: a selection index past the Playlist's end is skipped, never read; none left = nothing selected)
+    const auto& clips = engine.getSong().playlist;
+    std::vector<Clip> picked;
+    for (auto i : selection)
+        if (i >= 0 && i < (int) clips.size())
+            picked.push_back (clips[(std::size_t) i]);
+    if (picked.empty())
         return;
-    clipboard.clear();
+    clipboard = std::move (picked);
     ++clipboardStamp;
     rangeClipboardNewest() = false; // (round 190pa: Ctrl+V pastes clips again)
 
-    for (auto i : selection)
-        clipboard.push_back (engine.getSong().playlist[(std::size_t) i]);
     // round 190ne: the track clips travel with the clipboard (a cut deletes a track clip with its last clip)
     clipboardPatterns = trackclips::carry (engine.getSong(), clipboard);
     publishCopiedClips (engine); // (issue #232: and to another LYNX SHARE window)
