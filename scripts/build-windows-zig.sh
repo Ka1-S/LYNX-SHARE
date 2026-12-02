@@ -269,6 +269,7 @@ APP_SOURCES+=(src/core/physmod/ModalBank.cpp src/core/physmod/LynxModel.cpp src/
 APP_SOURCES+=(src/core/TrackClips.cpp)
 # The tracker editor and the module import (round 190nw)
 APP_SOURCES+=(src/core/TrackerGrid.cpp src/core/ModuleImport.cpp src/ui/TrackerComponent.cpp)
+APP_SOURCES+=(src/core/LmmsImport.cpp) # LMMS .mmp / .mmpz import (round 190tx, issue #362)
 # Copy and paste between LYNX SHARE windows, the Window menu and the audio device hand-over (round 190nz, #232 stage 2)
 APP_SOURCES+=(src/core/CrossPaste.cpp src/engine/CrossClipboard.cpp src/ui/WindowClipboard.cpp src/ui/LynxWindows.cpp src/ui/WindowAudio.cpp)
 # Track versions and the import of tracks from another project (round 190pe, research190oe P20 / P11)
