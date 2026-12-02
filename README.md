@@ -766,6 +766,12 @@ sudo apt install build-essential cmake ninja-build pkg-config libasound2-dev lib
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
+Optional switches for a quicker build from source (a package, a local try-out): `-DLYNX_BUILD_TESTS=OFF` leaves out the
+test executables (`lynx_tests` and the other `lynx_*_tests`, and their ctest entries), `-DLYNX_BUILD_TOOLS=OFF` leaves out
+the developer tools (`flpdump`, `renderwav`, `modrender`, `perfbench`, `nativebench`, `recbench`, `physmodrender`), and
+`-DLYNX_LTO=OFF` links the app without link-time optimisation (the longest single link, at the price of a somewhat slower
+LYNX). All three only change what is built: the app is the same program. `LYNX_BUILD_TESTS` and `LYNX_BUILD_TOOLS` are ON
+by default, so a plain configure builds everything as before.
 
 The same commands build for Linux arm64 on an arm64 machine (Raspberry Pi 5, an arm64 server); cross compiling from
 x86_64 and running the core tests under qemu-user is described in [`docs/PLATFORMS.md`](docs/PLATFORMS.md#linux-arm64).
