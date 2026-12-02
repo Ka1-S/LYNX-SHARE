@@ -722,6 +722,9 @@ public:
     // for the next openAudioInput(). UI thread.
     void releaseAudioInputIfUnused();
     bool audioInputNeeded() const;
+    // round 190ub (issue #371): whether the armed inserts' takes use the device input (an input chosen, or "External input
+    // only"; Settings' "Record input audio" when none is armed). Tapped takes of routed audio don't.
+    bool armedTakesNeedInput() const;
     // Sets an insert's input source (undoable; -1 = none) and opens the device input when needed.
     void setInsertInput (int track, int channel, bool stereo);
     void setInsertMonitor (int track, InputMonitor mode);
@@ -1420,6 +1423,9 @@ public:
     // length and adding up to the mix, group effects and multi-output inserts in "one per mixer insert", the delay
     // compensation's trim on and off. "OK (...)" or "ERROR ...". `log` receives a line per check.
     static juce::String exportParitySelfTest (const std::function<void (const juce::String&)>& log = {});
+    // Round 190ub (issue #371): armed inserts record the audio routed into them with no input device, each take equal to its
+    // insert's export and placed to the sample (src/engine/InsertRecord190ubTest.cpp; --round190ubtest, --selftest "round190ub")
+    static juce::String insertRecord190ubSelfTest (const std::function<void (const juce::String&)>& log = {});
     // Round 190jb: exports with the live engine's plugin instances (engine/Exporter.h LiveExportHold), on a stand-in device:
     // LYNX's own units render the same with and without the hold; a hosted plugin whose sound depends on its instance
     // (`plugins`: VST3 / CLAP files, e.g. the LYNX Test Synth with LYNX_TEST_SYNTH_SEED=1, Surge XT) exports what
@@ -1714,7 +1720,13 @@ private:
     std::atomic<double> takeStartClock { -1.0 };  // the launcher's clock at the take's first sample
     void updateSlotRecording();
     void readSlotTakeMessages();
-    bool placeSlotAudio (const std::vector<std::pair<juce::File, int>>& files, double ticksPerSample, int latency);
+    struct SlotAudioFile
+    {
+        juce::File file;
+        int insert = -1;
+        int latency = 0; // (round 190ub: each take's own, Take::latency)
+    };
+    bool placeSlotAudio (const std::vector<SlotAudioFile>& files, double ticksPerSample);
     double slotClockNow() const noexcept;
     bool launcherTakeHasUndoStep = false;
     RecordOptions recordOptions;
@@ -1889,6 +1901,10 @@ private:
         int skip = 0;
         int skipped = 0;    // audio thread
         int playThrough = -1; // the insert the take's clip plays through (Master = 0; -1 = a new free insert)
+        // round 190ub (issue #371): the samples the take's placement moves it back by. A take of the device input gets the
+        // recording latency compensation (round trip + manual + PDC, `takeLatency`); a tapped take holds audio the song
+        // made inside LYNX, late only by its insert's input alignment (PdcPlan::inAlign): no round trip, no manual offset
+        int latency = 0;
         juce::File file;
         std::unique_ptr<takes::TakeStream> stream;
         takes::WavTakeWriter writer;

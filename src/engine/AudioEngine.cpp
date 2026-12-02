@@ -2406,7 +2406,10 @@ AudioEngine::LiveRecording AudioEngine::liveRecording() const
             {
                 LiveRecording::Audio a;
                 a.track = liveTakeTracks[k];
-                a.span = span;
+                // (round 190ub: each take where it will land, by its own latency; a routed take has no round trip)
+                a.span = openTakes[k]->latency == takeLatency
+                             ? span
+                             : liverec::audioSpan (startTick, frames, takeTicksPerSample, openTakes[k]->latency, lastWrap, song.loopStart);
                 a.peaks = openTakes[k]->peaks;
                 a.name = openTakes[k]->file.getFileNameWithoutExtension();
                 live.audio.push_back (std::move (a));
@@ -2624,6 +2627,18 @@ void AudioEngine::setInsertRecordSafe (int track, bool safe)
     editSong ([track, safe] (Song& s) { s.mixer[(std::size_t) track].recordSafe = safe; });
 }
 
+bool AudioEngine::armedTakesNeedInput() const
+{
+    if (armedInserts.empty())
+        return true; // (Settings' "Record input audio": the device input into an insert)
+    return std::any_of (armedInserts.begin(), armedInserts.end(), [this] (int t) {
+        if (t < 0 || t >= (int) song.mixer.size())
+            return false;
+        const auto& mt = song.mixer[(std::size_t) t];
+        return takes::takeNeedsInput (mt.recordSource, mt.inputChannel >= 0);
+    });
+}
+
 void AudioEngine::startAudioTake()
 {
     auto* device = deviceManager.getCurrentAudioDevice();
@@ -2632,10 +2647,15 @@ void AudioEngine::startAudioTake()
         return;
 
     const auto names = getInputChannelNames();
-    const auto deviceChannels = (int) names.size();
     const auto active = device->getActiveInputChannels();
+    // round 190ub (issue #371, FL 2026 live check): an armed insert records the audio routed into it at its "Record"
+    // position (FL's default Post EQ) with no input device at all — samples, generators, other inserts. Without an open
+    // device input only those tapped takes are made; "External input only" (and Settings' "Record input audio") still
+    // need the device and are reported below as before
+    const auto deviceIn = ! names.empty() && ! active.isZero();
+    const auto deviceChannels = deviceIn ? (int) names.size() : 0;
 
-    if (deviceChannels == 0 || active.isZero())
+    if (! deviceIn && armedInserts.empty())
     {
         recordingError = "no audio input is open";
         notify (InputIssue::noInputOpen);
@@ -2706,6 +2726,12 @@ void AudioEngine::startAudioTake()
 
     if (wanted.empty())
     {
+        if (! deviceIn) // (as before round 190ub: no device input and nothing routed to record)
+        {
+            recordingError = "no audio input is open";
+            notify (InputIssue::noInputOpen);
+            return;
+        }
         recordingError = "the armed inserts have no audio input";
         notify (InputIssue::armedWithoutInput, withoutInput.empty() ? 0 : withoutInput.front());
         return;
@@ -2796,9 +2822,14 @@ void AudioEngine::startAudioTake()
         take->first = w.first;
         take->channels = w.channels;
         take->file = file;
+        take->latency = takeLatency;
         if (w.point != RecordSource::externalInput && tapsUsed < LiveInput::maxTaps)
         {
             take->tap = tapsUsed++;
+            // round 190ub (issue #371): what the tap holds was made inside LYNX at the song position minus the insert's
+            // input alignment (the delay compensation of what feeds it); the round trip and the manual offset are about
+            // the device input only. Latency compensation off: the take lands where its first sample was made (FL)
+            take->latency = takes::tapLatency (getPdcPlan(), w.track, recordOptions.latencyCompensation);
             // the effects' latency up to the tap: the slots' (the planned output latency minus the input alignment and
             // the manual track latency, which delays nothing inside the insert)
             if (w.point >= RecordSource::postEffects)
@@ -2867,7 +2898,7 @@ void AudioEngine::writeJournals()
         j.firstTick = takeStartTick.load();
         j.ticksPerSample = takeTicksPerSample;
         j.sampleRate = takeSampleRate;
-        j.latency = takeLatency;
+        j.latency = take->latency; // (round 190ub: the take's own)
         j.insert = take->playThrough;
         j.playlistTrack = -1;
         j.project = recordingStem.toStdString();
@@ -2956,10 +2987,10 @@ void AudioEngine::finishAudioTake()
     if (std::any_of (slotTakes.begin(), slotTakes.end(), [] (const SlotTake& t) { return t.audio; }) && frames > 0 && startTick >= 0.0
         && ! discardAudioTakes)
     {
-        std::vector<std::pair<juce::File, int>> files;
+        std::vector<SlotAudioFile> files;
         for (const auto& take : kept)
-            files.push_back ({ take->file, take->track });
-        const auto used = placeSlotAudio (files, takeTicksPerSample, takeLatency);
+            files.push_back ({ take->file, take->track, take->latency });
+        const auto used = placeSlotAudio (files, takeTicksPerSample);
         if (! used)
             for (auto& take : done)
             {
@@ -2988,25 +3019,44 @@ void AudioEngine::finishAudioTake()
     // (exact zeros: not a quiet room, which always has some noise) mean the input delivers nothing: another input
     // channel than the one the microphone is on, a muted interface, or the OS's microphone privacy (Windows) /
     // permission (macOS). Said once the take is placed, so the user knows why the clip is flat.
-    if (! kept.empty() && std::all_of (kept.begin(), kept.end(), [] (const std::shared_ptr<Take>& t) { return t->peaks == nullptr || t->peaks->maxPeak() <= 0.0f; }))
-        notify (InputIssue::silentTake, kept.front()->track);
+    // (round 190ub: about the device input only — a silent take of an insert's routed audio means nothing played into it)
+    const auto silentInput = [] (const std::shared_ptr<Take>& t) { return t->tap >= 0 || t->peaks == nullptr || t->peaks->maxPeak() <= 0.0f; };
+    if (const auto device = std::find_if (kept.begin(), kept.end(), [] (const std::shared_ptr<Take>& t) { return t->tap < 0; });
+        device != kept.end() && std::all_of (kept.begin(), kept.end(), silentInput))
+        notify (InputIssue::silentTake, (*device)->track);
 
     // what came into the interface corresponds to what was heard one latency earlier; the clip lands on that
     // song position to the sample (round 163: sub-tick rest in the source offset)
-    const auto placement = takes::place (startTick, ticks, takeTicksPerSample, takeLatency);
-    std::vector<takes::Part> parts;
-    if (keepPunch.has_value()) // pre-roll / punch in-out: only the range (the rest stays in the file)
-        parts = takes::punch (placement, { *keepPunch });
-    else if (song.mode == PlayMode::song && song.loopPlays())
-        // one part per pass of the loop; FL keeps a pass of any length (REA round 177c: a 1-tick pass got its own track),
-        // round 163's option drops one a 1/16 note long or less
-        parts = takes::loopPasses (placement, song.loopStart, song.loopEnd, recordOptions.lastLoopPassPlays ? ppq / 4 : 0, wraps);
-    else if (recordOptions.recordingMarkers && song.mode == PlayMode::song)
-        parts = takes::punch (placement, punchRanges (song.markers())); // FL's "Enable recording markers"
-    else
-        parts = takes::punch (placement, {});
+    // Round 190ub (issue #371): each take by its own latency (Take::latency): a take of the device input gets the recording
+    // compensation, a take tapped inside an insert (its routed audio) only that insert's input alignment
+    auto partsFor = [&] (int latency) {
+        const auto placement = takes::place (startTick, ticks, takeTicksPerSample, latency);
+        if (keepPunch.has_value()) // pre-roll / punch in-out: only the range (the rest stays in the file)
+            return takes::punch (placement, { *keepPunch });
+        if (song.mode == PlayMode::song && song.loopPlays())
+            // one part per pass of the loop; FL keeps a pass of any length (REA round 177c: a 1-tick pass got its own track),
+            // round 163's option drops one a 1/16 note long or less
+            return takes::loopPasses (placement, song.loopStart, song.loopEnd, recordOptions.lastLoopPassPlays ? ppq / 4 : 0, wraps);
+        if (recordOptions.recordingMarkers && song.mode == PlayMode::song)
+            return takes::punch (placement, punchRanges (song.markers())); // FL's "Enable recording markers"
+        return takes::punch (placement, {});
+    };
+    std::vector<std::pair<takes::TakeFile, std::vector<takes::Part>>> made;
+    for (const auto& take : kept)
+    {
+        auto parts = partsFor (take->latency);
+        if (parts.empty()) // the whole take was outside the ranges
+        {
+            take->file.deleteFile();
+            forgetRecordings ({ take->file });
+            continue;
+        }
+        made.push_back ({ { take->file.getFullPathName().toStdString(), take->file.getFileNameWithoutExtension().toStdString(), take->playThrough,
+                            take->track > 0 ? take->track : -1 },
+                          std::move (parts) });
+    }
 
-    if (parts.empty()) // the whole take was outside the ranges
+    if (made.empty())
     {
         for (auto& take : done)
         {
@@ -3017,15 +3067,14 @@ void AudioEngine::finishAudioTake()
         return;
     }
 
-    std::vector<takes::TakeFile> made;
-    for (const auto& take : kept)
-        made.push_back ({ take->file.getFullPathName().toStdString(), take->file.getFileNameWithoutExtension().toStdString(), take->playThrough,
-                          take->track > 0 ? take->track : -1 });
-
     // FL: Loop record over a loop region, without a punch
     const auto loopRecorded = recordOptions.loopRecord && ! keepPunch.has_value() && song.mode == PlayMode::song && song.loopPlays();
     const takes::TakeOptions takeOptions { loopRecorded, recordOptions.mode == RecordMode::overdub, recordOptions.lastLoopPassPlays };
-    editSong ([made, parts, takeOptions] (Song& s) { takes::placeTakeClips (s, made, parts, takeOptions); });
+    // (one undo step for every take of the recording; placeTakeClips places each file on its own, in this order)
+    editSong ([made, takeOptions] (Song& s) {
+        for (const auto& [file, parts] : made)
+            takes::placeTakeClips (s, { file }, parts, takeOptions);
+    });
     dropJournals();
 }
 
@@ -3186,6 +3235,10 @@ AudioEngine::RecordingNotice AudioEngine::openAudioInput (const juce::String& de
     {
         // ASIO: one device does both; its input channels come in pairs in the mixer
         count = deviceManager.getCurrentAudioDevice()->getInputChannelNames().size();
+        // round 190ub (issue #371): an output-only interface has no input to open. Asking for two phantom inputs reopened
+        // the device (a dropout at every arm) and could leave it closed (JUCE closes it before it checks the input name)
+        if (count <= 0)
+            return { InputIssue::noInputDevice, 0, {} };
         setup.inputDeviceName = setup.outputDeviceName;
     }
 
@@ -3867,9 +3920,12 @@ void AudioEngine::setAudioRecordingArmed (bool armed)
 
     if (armed)
     {
-        // opens the input of the current driver (every channel, so each insert can pick its own)
+        // opens the input of the current driver (every channel, so each insert can pick its own). Round 190ub (issue #371):
+        // an insert armed without an input at a position inside the insert (FL's default Post EQ) records the audio routed
+        // into it and needs no device input: FL arms it silently (live check 190ub), so LYNX only reports a missing input
+        // when an armed insert uses one. startAudioTake says what can't be recorded when the recording starts.
         if (! hasAudioInput())
-            if (const auto result = openAudioInput(); result.issue != InputIssue::none)
+            if (const auto result = openAudioInput(); result.issue != InputIssue::none && armedTakesNeedInput())
             {
                 recordingError = "no audio input";
                 notify (result.issue, 0, result.detail);

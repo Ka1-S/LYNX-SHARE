@@ -603,11 +603,10 @@ void AudioEngine::updateSlotRecording()
 }
 
 // The files of a closed audio take become the clips of the slots that recorded: each slot's part of its insert's file.
-bool AudioEngine::placeSlotAudio (const std::vector<std::pair<juce::File, int>>& files, double ticksPerSample, int latency)
+bool AudioEngine::placeSlotAudio (const std::vector<SlotAudioFile>& files, double ticksPerSample)
 {
     readSlotTakeMessages();
     const auto startClock = takeStartClock.exchange (-1.0);
-    const auto latencyTicks = (double) latency * ticksPerSample;
     struct Placed
     {
         int track, scene, insert;
@@ -622,14 +621,15 @@ bool AudioEngine::placeSlotAudio (const std::vector<std::pair<juce::File, int>>&
     {
         if (! take.audio || ! take.known || take.until <= take.from)
             continue;
-        const auto file = std::find_if (files.begin(), files.end(), [&] (const auto& f) { return f.second == take.insert; });
+        const auto file = std::find_if (files.begin(), files.end(), [&] (const auto& f) { return f.insert == take.insert; });
         if (file == files.end())
             continue;
-        // what came in at clock time T was heard one latency earlier: T is `latency` further into the file
-        const auto exact = std::max (0.0, take.from - startClock + latencyTicks);
+        // what came in at clock time T was heard one latency earlier: T is `latency` further into the file (round 190ub:
+        // the take's own latency, none for an insert's routed audio)
+        const auto exact = std::max (0.0, take.from - startClock + (double) file->latency * ticksPerSample);
         const auto whole = std::floor (exact + 0.5);
-        placed.push_back ({ take.track, take.scene, take.insert, file->first.getFullPathName().toStdString(),
-                            file->first.getFileNameWithoutExtension().toStdString(), (std::int64_t) std::llround (take.until - take.from),
+        placed.push_back ({ take.track, take.scene, take.insert, file->file.getFullPathName().toStdString(),
+                            file->file.getFileNameWithoutExtension().toStdString(), (std::int64_t) std::llround (take.until - take.from),
                             (std::int64_t) whole, (float) (exact - whole), take.until, take.thenPlay });
     }
     if (placed.empty())

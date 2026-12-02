@@ -9,6 +9,7 @@
 //   - a WAV file written so a crash loses at most the last second (the header is rewritten every second) and the
 //     repair of a WAV left behind by a crash.
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -16,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "core/Pdc.h"
 #include "core/Recorder.h"
 
 namespace lynx::takes
@@ -97,6 +99,28 @@ void linkTakeTrack (Song& song, int track, int insert);
 // LYNX's link switch (round 190gz): an insert whose own track will take the take (autolink::pairedTakeTrack) counts as
 // linked: the recording insert.
 int playbackInsert (const Song& song, int recordedOn, RecordSource point);
+
+// Round 190ub (issue #371, FL 2026 live check docs/analise/REA_rodada190ub.md): an armed insert records at its "Record"
+// position. "External input only" records the device input, so it needs one; every other position taps the insert
+// (FL's default Post EQ: the audio routed into it — samples, generators, other inserts — plus its input when one is
+// chosen) and records with no input device at all. An insert with an input chosen uses the device either way.
+constexpr bool takeNeedsInput (RecordSource point, bool hasInput) noexcept { return point == RecordSource::externalInput || hasInput; }
+
+// Whether insert `track`, armed, would record nothing: no input chosen and either "External input only" or nothing feeding
+// it (no channel, no route or send from another insert, no Fruity Send / slot output aimed at it). The Mixer's input box
+// says so (round 190ir); an insert that only gets routed audio records it (round 190ub).
+bool armedRecordsNothing (const Song& song, int track);
+
+// The samples a take tapped inside insert `track` is placed back by: what the tap holds was made inside LYNX at the song
+// position minus the delay compensation of what feeds the insert (PdcPlan::inAlign; the slots' latency up to the tap is
+// dropped from the take's start, Take::skip). No round trip and no manual offset: those are the device input's. With
+// FL's "Latency compensation" off a take is not moved at all (round 190dx).
+inline int tapLatency (const PdcPlan& plan, int track, bool compensation) noexcept
+{
+    if (! compensation || track < 0 || (std::size_t) track >= plan.inAlign.size())
+        return 0;
+    return std::max (0, plan.inAlign[(std::size_t) track]);
+}
 
 // Puts recorded takes on the Playlist: one audio channel per file (through its insert; -1 = a new free insert) and a
 // clip per part. Loop passes land as FL 26 leaves them (observed, REA round 177c): one track per pass, each on the next track
