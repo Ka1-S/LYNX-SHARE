@@ -232,7 +232,7 @@ inline constexpr Item items[] = {
     // PR #373 (DERALKERAL, round 190ue): FL 2026 opens its Save as window only for a project never saved; off in every
     // layout (it changes what FL's Save as... and Save to new project folder... open)
     { "file.saveWindowAlways", TR_NOOP ("Files"), TR_NOOP ("Save as and Save to new project folder use the Save as window (LYNX)"),
-      TR_NOOP ("File › Save as... and File › Save to new project folder... open the Save as window (name, location, a project folder, the used samples copied into it) also for a project that is saved already, instead of the file dialog. Off, as in FL Studio: that window opens only for the first save of a new project, and its Skip button gives the file dialog."),
+      TR_NOOP ("File › Save as... and File › Save to new project folder... open the Save as window (name, location, a project folder, the used samples copied into it) also for a project that is saved already, instead of the file dialog. Off, as in FL Studio: that window opens only for the first save of a new project, and its Skip button gives the file dialog. Its only switch is here."),
       "ui-options.txt:saveWindowAlways" },
     // round 190qr (issue #276): REAPER's "Horizontal zoom center: edit cursor or play cursor"; FL zooms around the mouse
     { "editing.zoomAtSongPosition", TR_NOOP ("Editing"), TR_NOOP ("Zoom around the song position"),
