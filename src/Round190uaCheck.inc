@@ -311,8 +311,8 @@
             {
                 const auto before = offline.getSong().mixer[2];
                 dropOn (strips, stripPoint (2), *whole);
-                const auto& to = offline.getSong().mixer[2];
-                const auto& from = offline.getSong().mixer[1];
+                const auto to = offline.getSong().mixer[2];   // (copies: an edit replaces the song's mixer)
+                const auto from = offline.getSong().mixer[1];
                 bool same = to.effects.size() == from.effects.size();
                 for (std::size_t k = 0; same && k < to.effects.size(); ++k)
                     same = to.effects[k].kind == from.effects[k].kind && to.effects[k].mix == from.effects[k].mix && to.effects[k].enabled == from.effects[k].enabled
@@ -332,7 +332,7 @@
                 settle (30);
                 auto* hitPanel = dropOn (panel, panel.slotBoundsForCheck (0).getCentre(), *whole); // (the first slot: always in view)
                 check ("dropped on the Effects panel: onto the panel's track (FL raw m07z)", offline.getSong().mixer[3].name == "Vox"
-                                                                                                && offline.getSong().mixer[3].effects.size() == from.effects.size(),
+                                                                                                && offline.getSong().mixer[3].effects.size() == offline.getSong().mixer[1].effects.size(),
                        juce::String (hitPanel == static_cast<slotdrag::Target*> (&panel) ? "the panel" : hitPanel == static_cast<slotdrag::Target*> (&strips) ? "the strips" : hitPanel != nullptr ? "another target" : "no target")
                            + ", selected " + juce::String (strips.getSelectedTrack()) + ", slot " + panel.slotBoundsForCheck (0).toString() + ", names "
                            + juce::String::fromUTF8 (offline.getSong().mixer[2].name.c_str()) + " / " + juce::String::fromUTF8 (offline.getSong().mixer[3].name.c_str()));
