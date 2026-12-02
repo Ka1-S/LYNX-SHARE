@@ -19,6 +19,10 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   With an input chosen too, the take is the insert's sum (input + routed audio), as in FL Studio; "External input only"
   is the input alone. A routed take lands on the song to the sample (no input latency compensation; that stays for the
   input's takes) and equals the insert's export.
+- **M4A / AAC samples** (#375): `.m4a` and `.aac` files show in the Browser and load as samples and audio clips from the
+  Browser, the file choosers and every drop target. Windows and macOS decode them with the system's own decoder; Linux
+  with ffmpeg when it is installed (LYNX SHARE bundles no AAC decoder) — without it the file still lists, and loading it
+  says how to install ffmpeg.
 - CMake options LYNX_BUILD_TESTS and LYNX_BUILD_TOOLS (both ON) to skip the test and tool executables when building from source (#368).
 - **FL Studio's native plugins without FL Studio installed.** Transistor Bass, MiniSynth, Sawer, BassDrum, GMS, Morphine,
   Kepler / Kepler Exo, Toxic, DrumSynth Live, BooBass and FL Slayer play LYNX SHARE's own data sets (computed from textbook
@@ -276,6 +280,9 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   FL Studio 360) and 32 x Surge XT **961 MB** (was 1,045; FL Studio 963).
 
 **Fixed**
+- **Pitch changes reach what is already playing** (#375): turning a channel's PITCH (or automating it) now moves a
+  sounding audio clip at once, as in FL Studio (it plays faster or slower, like a varispeed), and a note that started
+  right after its channel was set up follows the knob too; before, the change waited for a seek or a stop.
 - The Piano roll's Chord helper now reads the key from the selected chord and the chords before it, with the Piano
   roll's scale, a key marker or the project key as a strong hint. C, F, then Dm7 now reads as C major with Dm7 as ii7,
   not D Dorian with Dm7 as i (#369). The related keys and borrowed chords follow that key. The Key menu's "The selected
