@@ -102,6 +102,12 @@ public:
     // the sound to a WAV in the cache and returns it (a non-existent file: no sound / no decoder). Set once at start-up.
     using VideoSoundDecoder = juce::File (*) (const juce::File& video);
     static void setVideoSoundDecoder (VideoSoundDecoder decoder) noexcept;
+    // Round 190ud (issue #375): M4A / AAC samples (core/SampleFiles.h isSystemDecodedExtension). macOS reads them with JUCE's
+    // CoreAudioFormat; elsewhere the app hands its decoder (ui/VideoMedia: Media Foundation on Windows, the user's ffmpeg on
+    // Linux), which writes them to a checked WAV in the cache and returns it (a non-existent file: it could not, and the
+    // user is told why). Set once at start-up.
+    using SoundFileDecoder = juce::File (*) (const juce::File& file);
+    static void setSoundFileDecoder (SoundFileDecoder decoder) noexcept;
 
 private:
     std::unique_ptr<juce::AudioFormatReader> createReader (const juce::File& file);

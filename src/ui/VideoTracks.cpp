@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <set>
@@ -18,6 +19,7 @@
 #include "ui/FileChoosers.h"
 #include "ui/I18n.h"
 #include "ui/ImageReadback.h"
+#include "ui/Notices.h"
 #include "ui/PlaylistComponent.h"
 #include "ui/TextCache.h"
 #include "ui/Theme.h"
@@ -439,17 +441,22 @@ bool isVideoFile (const juce::File& file)
     return videoExtensions.contains (file.getFileExtension().trimCharactersAtStart (".").toLowerCase());
 }
 
-juce::File soundTrackWav (const juce::File& video)
+namespace
+{
+// A decoded copy of `source` as a WAV in the cache folder `folderName` (made by `extract` the first time; blocking, any
+// thread); a file that does not exist when it could not be made. Round 190tg: the WAV must stay a WAV, so its hash is in a
+// file beside it (core/CacheCheck.h sidecarText), checked once a session; a WAV that fails it (or one from before 190tg,
+// without the file) is made again, and logged. (Round 190ud: shared by the video sound tracks and the M4A / AAC samples.)
+juce::File cachedWav (const juce::File& source, const char* folderName, const juce::String& nameSuffix,
+                      const std::function<bool (const juce::File& source, const juce::File& wav)>& extract)
 {
     static std::mutex lock; // (two loads of the same file must not write one WAV together)
     const std::scoped_lock hold (lock);
-    auto folder = platform::cacheFolder ("video-audio");
+    auto folder = platform::cacheFolder (folderName);
     folder.createDirectory();
-    const auto key = juce::String::toHexString (video.getFullPathName().hashCode64()) + "-"
-                     + juce::String::toHexString (video.getLastModificationTime().toMilliseconds()) + "-" + juce::String::toHexString (video.getSize());
-    const auto wav = folder.getChildFile (video.getFileNameWithoutExtension() + " (sound) " + juce::String::toHexString (key.hashCode64()) + ".wav");
-    // round 190tg: the WAV must stay a WAV, so its hash is in a file beside it (core/CacheCheck.h sidecarText), checked once a
-    // session; a WAV that fails it (or one from before 190tg, without the file) is extracted again, and logged
+    const auto key = juce::String::toHexString (source.getFullPathName().hashCode64()) + "-"
+                     + juce::String::toHexString (source.getLastModificationTime().toMilliseconds()) + "-" + juce::String::toHexString (source.getSize());
+    const auto wav = folder.getChildFile (source.getFileNameWithoutExtension() + nameSuffix + juce::String::toHexString (key.hashCode64()) + ".wav");
     const auto check = wav.getSiblingFile (wav.getFileName() + ".check");
     static std::set<juce::String> checked; // (under `lock`)
     if (wav.existsAsFile() && wav.getSize() > 44)
@@ -470,7 +477,7 @@ juce::File soundTrackWav (const juce::File& video)
     }
     const auto temp = wav.getSiblingFile (wav.getFileNameWithoutExtension() + ".part.wav");
     juce::MemoryBlock data;
-    if (media::extractAudioToWav (video, temp) && temp.loadFileAsData (data))
+    if (extract (source, temp) && temp.loadFileAsData (data))
     {
         const auto side = cachecheck::sidecarText (data.getData(), data.getSize());
         if (check.replaceWithData (side.data(), side.size()) && temp.moveFileTo (wav))
@@ -482,6 +489,54 @@ juce::File soundTrackWav (const juce::File& video)
     temp.deleteFile();
     check.deleteFile();
     return {};
+}
+} // namespace
+
+juce::File soundTrackWav (const juce::File& video)
+{
+    return cachedWav (video, "video-audio", " (sound) ", [] (const juce::File& v, const juce::File& wav) { return media::extractAudioToWav (v, wav); });
+}
+
+juce::File soundFileWav (const juce::File& file)
+{
+    if (! file.existsAsFile())
+        return {};
+    bool noDecoder = false;
+    const auto wav = cachedWav (file, "decoded-audio", " ", [&noDecoder] (const juce::File& f, const juce::File& out) {
+        return media::extractSoundFileToWav (f, out, noDecoder);
+    });
+    if (! wav.existsAsFile())
+        soundFileProblem (file, noDecoder);
+    return wav;
+}
+
+void soundFileProblem (const juce::File& file, bool noDecoder)
+{
+    // once per file and session (a project with many such files, or a load repeated by every edit, tells it once)
+    {
+        static std::mutex lock;
+        static std::set<juce::String> told;
+        const std::scoped_lock hold (lock);
+        if (! told.insert (file.getFullPathName() + (noDecoder ? "|n" : "|r")).second)
+            return;
+    }
+    juce::MessageManager::callAsync ([file, noDecoder] {
+        ui::Notice n;
+        n.kind = ui::Notice::Kind::problem;
+        n.id = "sample.decoder." + file.getFullPathName();
+        if (noDecoder)
+        {
+            n.text = tr ("{0} needs ffmpeg to play here", { file.getFileName() });
+            n.detail = tr ("Install ffmpeg (free), then load the file again.");
+            n.actionText = tr ("How to install");
+            n.action = [file] {
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, file.getFileName(), media::soundFileMessage (file, true));
+            };
+        }
+        else
+            n.text = media::soundFileMessage (file, false);
+        ui::notify (n);
+    });
 }
 
 bool importVideo (AudioEngine& engine, const juce::File& file, double songSeconds, int track)

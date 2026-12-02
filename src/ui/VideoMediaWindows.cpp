@@ -346,6 +346,67 @@ std::shared_ptr<const video::AudioTrack> decodeNativeAudio (const juce::File& fi
     }
     return track;
 }
+// round 190ud (issue #375, M4A / AAC samples): the file's first sound stream as float at its own rate and channel count
+// (no resampling, no rounding: what Media Foundation's decoder gives)
+bool decodeNativeSamples (const juce::File& file, std::vector<float>& interleaved, int& channels, double& rate)
+{
+    interleaved.clear();
+    channels = 0;
+    rate = 0.0;
+    Com<IMFSourceReader> reader;
+    if (! createReader (file, false, reader))
+        return false;
+    reader->SetStreamSelection ((DWORD) MF_SOURCE_READER_ALL_STREAMS, FALSE);
+    if (FAILED (reader->SetStreamSelection ((DWORD) MF_SOURCE_READER_FIRST_AUDIO_STREAM, TRUE)))
+        return false;
+    {
+        Com<IMFMediaType> type;
+        if (FAILED (MFCreateMediaType (type.put())))
+            return false;
+        type->SetGUID (MF_MT_MAJOR_TYPE, MFMediaType_Audio);
+        type->SetGUID (MF_MT_SUBTYPE, MFAudioFormat_Float);
+        if (FAILED (reader->SetCurrentMediaType ((DWORD) MF_SOURCE_READER_FIRST_AUDIO_STREAM, nullptr, type.p)))
+            return false;
+    }
+    Com<IMFMediaType> current;
+    if (FAILED (reader->GetCurrentMediaType ((DWORD) MF_SOURCE_READER_FIRST_AUDIO_STREAM, current.put())))
+        return false;
+    channels = (int) MFGetAttributeUINT32 (current.p, MF_MT_AUDIO_NUM_CHANNELS, 0);
+    rate = (double) MFGetAttributeUINT32 (current.p, MF_MT_AUDIO_SAMPLES_PER_SECOND, 0);
+    if (channels <= 0 || channels > 64 || rate <= 0.0 || MFGetAttributeUINT32 (current.p, MF_MT_AUDIO_BITS_PER_SAMPLE, 32) != 32)
+        return false;
+    if (const auto d = durationOf (reader.p); d > 0.0)
+        interleaved.reserve ((std::size_t) (d * rate * channels) + 8192);
+    for (;;)
+    {
+        DWORD stream = 0, flags = 0;
+        LONGLONG ts = 0;
+        Com<IMFSample> sample;
+        if (FAILED (reader->ReadSample ((DWORD) MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, &stream, &flags, &ts, sample.put())))
+            return false;
+        if ((flags & MF_SOURCE_READERF_ERROR) != 0)
+            return false;
+        if ((flags & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED) != 0) // (a stream that changes its layout: not a sample)
+            return false;
+        if (sample)
+        {
+            Com<IMFMediaBuffer> buffer;
+            if (FAILED (sample->ConvertToContiguousBuffer (buffer.put())))
+                return false;
+            BYTE* data = nullptr;
+            DWORD length = 0;
+            if (FAILED (buffer->Lock (&data, nullptr, &length)))
+                return false;
+            const auto* f = reinterpret_cast<const float*> (data);
+            const auto count = (std::size_t) length / sizeof (float) / (std::size_t) channels * (std::size_t) channels;
+            interleaved.insert (interleaved.end(), f, f + count);
+            buffer->Unlock();
+        }
+        if ((flags & MF_SOURCE_READERF_ENDOFSTREAM) != 0)
+            break;
+    }
+    return ! interleaved.empty();
+}
 } // namespace lynx::media
 
 #endif
