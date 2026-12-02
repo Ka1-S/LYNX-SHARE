@@ -11,7 +11,12 @@
 # per build. A build without per-frame output (before 190sz: 0.1.32 ... step 14) gives medians only: such a cell is compared on
 # both sides' medians, and the table says so. Results before and after this change are not directly comparable.
 #
-# usage: scripts/paint-gate.sh <LYNX before> <LYNX after> [results dir]
+# --confirm-callgrind (round 190tz, item 108): each failing instruction cell is re-checked under callgrind for both builds
+# (scripts/paint-callgrind.sh: that view and frame kind; LYNX's own self cost and the allocation call counts). A NOISE verdict
+# (own code moved <= 0.05 %, allocation calls equal: glibc's heap state) is listed as "NOISE (callgrind)" and passes; REAL GROWTH
+# / REAL CHANGE, pixels and missing cells stay FAIL. Needs valgrind (VG) and ~2 min per build per failing cell.
+#
+# usage: scripts/paint-gate.sh [--confirm-callgrind] <LYNX before> <LYNX after> [results dir]
 # env:
 #   PROJECTS="thief patience"   which projects (also: exoplanet, or a path to an .flp / .als / .lynx)
 #   RUNS=3                      runs per build and project (alternating before / after; at least 3)
@@ -22,7 +27,8 @@
 #   FL_ROOT, LIVE_DEMO          as scripts/perf-gate.sh
 # Needs a display for the app (DISPLAY, e.g. a private Xvfb); keep the results dir on a local disk.
 set -u
-[ $# -ge 2 ] || { sed -n 2,20p "$0" >&2; exit 2; }
+CONFIRM_CG=0; [ "${1:-}" = --confirm-callgrind ] && { CONFIRM_CG=1; shift; }
+[ $# -ge 2 ] || { sed -n 2,30p "$0" >&2; exit 2; }
 BEFORE=$1; AFTER=$2
 OUT=${3:-$(cd "$(dirname "$0")/.." && pwd)/build-paintgate/$(date +%Y%m%d-%H%M%S)}
 mkdir -p "$OUT" || exit 2
@@ -103,3 +109,31 @@ open(os.path.join(out, "summary-paint.md"), "w").write("\n".join(lines) + "\n")
 print("\n".join(lines))
 sys.exit(1 if failed else 0)
 EOF
+rc=$?
+[ $rc = 1 ] && [ $CONFIRM_CG = 1 ] || exit $rc
+# --confirm-callgrind: the failing cells again under callgrind; the summary's last line is rewritten
+last=$(tail -1 "$OUT/summary-paint.md"); left=(); noise=()
+cell_re='^([^ /]+) / (.+) / (whole frame|cached frame|playhead column) [+-][0-9.]+%$'
+while IFS= read -r item; do
+  [ -n "$item" ] || continue
+  if [[ $item =~ $cell_re ]]; then
+    name=${BASH_REMATCH[1]}; view=${BASH_REMATCH[2]}; kind=${BASH_REMATCH[3]}; proj=
+    for p in $PROJECTS; do [ "$(basename "$p" | tr -c 'A-Za-z0-9\n' '_')" = "$name" ] && proj=$p; done
+    case $kind in "whole frame") k=whole ;; "cached frame") k=cached ;; *) k=column ;; esac
+    dir=$OUT/callgrind-$name-$(echo "$view" | tr -c 'A-Za-z0-9\n' '_')-$k
+    verdict=
+    [ -n "$proj" ] && FL_ROOT="$FL_ROOT" LIVE_DEMO="$LIVE_DEMO" "$(dirname "$0")/paint-callgrind.sh" "$BEFORE" "$AFTER" "$proj" "$view" "$k" "$dir" > "$dir.log" 2>&1
+    verdict=$(grep '^verdict: ' "$dir/diff.txt" 2> /dev/null | tail -1 | sed 's/^verdict: //')
+    case $verdict in
+      NOISE*) noise+=("NOISE (callgrind) $item: $verdict") ;;
+      "") left+=("$item (callgrind run failed: $dir.log)") ;;
+      *) left+=("$item: $verdict") ;;
+    esac
+  else left+=("$item"); fi
+done < <(echo "$last" | sed 's/.*FAIL: //; s/; /\n/g')
+worst=${last%%; FAIL: *}
+{ for n in "${noise[@]}"; do echo "$n"; done
+  if [ ${#left[@]} = 0 ]; then echo "$worst; PASS (callgrind: ${#noise[@]} failing cell(s) were allocator noise)"
+  else echo "$worst; FAIL: $(IFS=';'; echo "${left[*]}" | sed 's/;/; /g')"; fi
+} | tee -a "$OUT/summary-paint.md"
+[ ${#left[@]} = 0 ]
