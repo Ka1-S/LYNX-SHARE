@@ -139,7 +139,7 @@
             check (tag + "a click selects, moves nothing", order (offline.getSong(), 5) == "T1,T2,T3,T4,T5" && pl.getCurrentTrack() == 2,
                    order (offline.getSong(), 5));
             // Ctrl+drag stays FL's range selection
-            drag (1, { hx, row (3).getCentreY() }, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::ctrlModifier));
+            drag (1, { hx, row (3).getCentreY() }, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier));
             check (tag + "Ctrl+drag selects the tracks crossed, moves nothing", order (offline.getSong(), 5) == "T1,T2,T3,T4,T5" && pl.getSelectedTracks().size() == 3,
                    juce::String ((int) pl.getSelectedTracks().size()));
             // dragged downwards: below T5's middle
@@ -192,9 +192,9 @@
             {
                 pl.selectTrack (2);
                 const juce::Point<int> at (hx, row (2).getCentreY());
-                const auto ctrl = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::ctrlModifier);
+                const auto ctrl = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier);
                 mouse.mouseDown (event (at, ctrl, at)); // (LYNX's Ctrl+click toggles the only selected track off: none selected)
-                mouse.mouseUp (event (at, juce::ModifierKeys (juce::ModifierKeys::ctrlModifier), at));
+                mouse.mouseUp (event (at, juce::ModifierKeys (juce::ModifierKeys::commandModifier), at));
                 settle();
                 const auto before = order (offline.getSong(), 5);
                 ui.runActionForSnapshot ("playlist.moveTrackDown");
@@ -237,7 +237,7 @@
             const auto clipsBefore = offline.getSong().playlist.size();
             const auto history3 = offline.getHistorySize();
             ui::clearPostedHint();
-            ui.keyPressed (juce::KeyPress ('V', juce::ModifierKeys::ctrlModifier, 0));
+            ui.keyPressed (juce::KeyPress ('V', juce::ModifierKeys::commandModifier, 0));
             settle();
             const auto& song = offline.getSong();
             const auto audioAt = [&song] (int track, std::int64_t start, const juce::String& file) {
@@ -262,7 +262,10 @@
             }
 
             // LYNX's own copy after that: Ctrl+V pastes the LYNX clip, not the files again
-            pl.selectClipsForSnapshot ({ (int) song.playlist.size() - 1 });
+            // (rollup 0.1.33 step 47: never an index into an empty Playlist; macOS's self-test died here when Ctrl+V found nothing)
+            check (tag + "a clip to copy", ! song.playlist.empty(), "the Playlist is empty");
+            if (! song.playlist.empty())
+                pl.selectClipsForSnapshot ({ (int) song.playlist.size() - 1 });
             ui.runActionForSnapshot ("playlist.copy");
             const auto clips2 = song.playlist.size();
             ui.runActionForSnapshot ("playlist.paste");
@@ -406,7 +409,7 @@
             ws.show (Panel::playlist);
             ws.activate (Panel::playlist);
             ui.getPlaylistForSnapshot().selectTrack (1);
-            ui.keyPressed (juce::KeyPress ('V', juce::ModifierKeys::ctrlModifier, 0));
+            ui.keyPressed (juce::KeyPress ('V', juce::ModifierKeys::commandModifier, 0));
             for (int k = 0; k < 3; ++k)
                 offline.dispatchPendingMessages();
             const auto& s = offline.getSong();
@@ -443,7 +446,7 @@
                 ws.show (Panel::playlist);
                 ws.activate (Panel::playlist);
                 ui.getPlaylistForSnapshot().selectTrack (2);
-                ui.keyPressed (juce::KeyPress ('V', juce::ModifierKeys::ctrlModifier, 0));
+                ui.keyPressed (juce::KeyPress ('V', juce::ModifierKeys::commandModifier, 0));
                 for (int k = 0; k < 3; ++k)
                     offline.dispatchPendingMessages();
                 const auto& s = offline.getSong();
