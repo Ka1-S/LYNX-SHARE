@@ -14,7 +14,7 @@ This page walks once through the whole path: a drum pattern, a melody, an arrang
 5. Give the Clap, Hat and Snare rows their own steps.
 6. Press `F2` to name and color the pattern.
 
-To add a sound that is not there, click the `+ add channel` box under the last row and pick an instrument from the menu. To use a sample of your own, open the [Browser](/wiki/browser/) with `Alt+F8`, click an audio file to hear it and double-click it to add it as a new channel.
+To add a sound that is not there, click the `+ add channel` box under the last row and pick an instrument from the menu. To use a sample of your own, open the [Browser](/wiki/browser/) with `Alt+F8`, click an audio file to hear it and drag it onto the Channel rack to add it as a new channel.
 
 ## Write a melody
 

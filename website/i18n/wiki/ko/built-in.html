@@ -18,9 +18,9 @@
 <ul><li><code>.flp</code> 프로젝트. FL 제너레이터와 이펙트는 저장된 설정 그대로 LYNX SHARE 엔진에서 열리며, 컨트롤은 계속 편집하고 오토메이션할 수 있습니다.</li><li><code>.fst</code> 프리셋. 브라우저에서 신스 프리셋을 더블 클릭하면 새 채널이 만들어지고, 이펙트 프리셋을 믹서 인서트로 끌어다 놓아도 됩니다. 채워진 이펙트 슬롯을 우클릭하면 <code>FL 프리셋</code> 항목이 있으며, 여기에 FL Studio 설치 폴더에서 찾은 프리셋이 나열됩니다.</li></ul>
 <p>각 엔진이 원본에 얼마나 가까운지는 엔진마다 Exact부터 Placeholder까지 표시됩니다. 단계 설명은 <a href="/wiki/coming-from-fl-studio/">FL Studio에서 넘어오기</a>에 있습니다.</p>
 <h2 id="engines-that-need-your-fl-studio-installation">FL Studio 설치가 필요한 엔진</h2>
-<p>LYNX SHARE에는 Image-Line의 코드, 오디오, 웨이브 데이터가 들어 있지 않습니다. 일부 엔진은 원본 플러그인에 속한 웨이브, 샘플, 임펄스, 테이블이 필요하며, 실행 중에 사용자의 FL Studio 설치 폴더에서 읽어 옵니다. FL Studio가 없으면 대부분은 LYNX SHARE가 직접 생성한 데이터 세트를 재생하므로 어느 컴퓨터에서나 작동하지만, 원본과 똑같은 소리는 나지 않습니다. FL Keys는 샘플 때문에 FL Studio가 필요합니다.</p>
+<p>LYNX SHARE에는 Image-Line의 코드, 오디오, 웨이브 데이터가 들어 있지 않습니다. 일부 엔진은 원본 플러그인에 속한 웨이브, 샘플, 임펄스, 테이블이 필요하며, 실행 중에 사용자의 FL Studio 설치 폴더에서 읽어 옵니다. FL Studio가 없으면 LYNX SHARE 자체 데이터 세트를 재생하므로 어느 컴퓨터에서나 작동하지만, 원본과 똑같은 소리는 나지 않습니다. 이때 FL Keys는 자체 &quot;Rhodes&quot;, &quot;Grand Piano&quot;, &quot;Roto Organ&quot;을 재생하며, &quot;mda Piano&quot;는 FL Studio가 필요합니다.</p>
 <div class="tablewrap"><table><thead><tr><th>종류</th><th>엔진</th></tr></thead><tbody><tr><td>악기</td><td>FL Keys, DirectWave, BassDrum, Toxic Biohazard, FL Slayer, MiniSynth, Kepler, Transistor Bass, Sawer, Autogun, Fruity DrumSynth Live, BooBass, Harmor, Harmless, GMS, Morphine</td></tr><tr><td>이펙트</td><td>Hardcore, Maximus, Soundgoodizer, Fruity Convolver, Distructor, Vocodex</td></tr></tbody></table></div>
-<p>파일을 찾지 못하면 이런 엔진을 추가할 때 FL Studio 설치의 데이터 파일을 찾을 수 없거나 읽을 수 없다는 메시지와 함께 실패할 수 있습니다.</p>
+<p>채널 창의 메뉴에 있는 <code>FL Studio 데이터 사용</code> 항목과 <code>LYNX SHARE 자체 데이터 사용</code> 항목으로 채널이 쓰는 데이터를 둘 중 하나로 바꿉니다. FL Studio의 공장 프리셋, Harmless와 Harmor의 랙 컴프레서 유형, Soundgoodizer의 프리셋 A~D는 설치가 필요합니다.</p>
 <h2 id="stand-ins-for-third-party-plugins">서드파티 플러그인 대체</h2>
 <p>프로젝트가 설치되지 않은 서드파티 이펙트를 쓰면, 같은 역할을 하는 LYNX SHARE 이펙트가 그 슬롯을 대신합니다. 리버브는 리버브로, 딜레이는 딜레이로 바뀝니다.</p>
 <ul><li>슬롯에는 원본 플러그인의 이름과 LYNX SHARE 배지가 표시됩니다.</li><li>저장된 상태를 읽을 수 있으면 그 설정이 변환됩니다. 읽을 수 없으면 대체 이펙트는 기본 프리셋에서 시작합니다.</li><li>원본 플러그인과 그 설정은 프로젝트에 그대로 남습니다. 플러그인을 설치하면 프로젝트가 다시 그 플러그인으로 열립니다.</li><li>대체 슬롯을 우클릭하고 <code>이 프로젝트의 모든 LYNX SHARE 대체 바이패스</code> 항목을 선택하면 대체 이펙트 없이 프로젝트를 들어 볼 수 있습니다.</li></ul>

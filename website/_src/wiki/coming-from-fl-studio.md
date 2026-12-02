@@ -71,9 +71,9 @@ The level of every engine, and what each one still lacks, is in [PLUGINS.md](htt
 Opening a `.flp` works without FL Studio installed. An installation on the same computer adds two things:
 
 - FL Studio's factory samples and its plugin database, so samples and plugins are found without a scan.
-- The built-in waves, samples, impulses and tables some engines need (FL Keys, Soundgoodizer, Maximus and the others marked with a dagger in PLUGINS.md). They are read from your installation at run time and are not shipped with LYNX SHARE.
+- The built-in waves, samples, impulses and tables some engines need (FL Keys, Soundgoodizer, Maximus and the others marked with a dagger in PLUGINS.md). They are read from your installation at run time and are not shipped with LYNX SHARE. Without FL Studio, these engines play LYNX SHARE's own data sets instead (FL Keys plays its own "Rhodes", "Grand Piano" and "Roto Organ"), so they sound close to the original but not the same. FL Studio's factory presets, FL Keys' "mda Piano", the rack compressor types of Harmless and Harmor and Soundgoodizer's presets A to D still need the installation.
 
-On Linux, LYNX SHARE looks for a Windows FL Studio under Wine. On macOS the app bundle is looked for, but this is untested.
+On Linux, LYNX SHARE looks for a Windows FL Studio under Wine. On macOS the app bundle is looked for, but this is untested. If your installation is not found, for example on a Windows drive mounted on Linux, pick its folder under `FL Studio folder` in `Options › File settings (search folders)...`.
 
 ## Export back to .flp
 

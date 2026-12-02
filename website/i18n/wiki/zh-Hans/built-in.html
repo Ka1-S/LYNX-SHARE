@@ -18,9 +18,9 @@
 <ul><li><code>.flp</code> 工程。每个 FL 发生器和效果器都用对应的 LYNX SHARE 引擎和保存的设置打开，其控件仍可编辑，也可做自动化。</li><li><code>.fst</code> 预设。在浏览器中双击合成器预设即可得到新通道，或者把效果器预设拖到混音台插入轨上。右键单击已有效果器的插槽，选择 <code>FL预设</code>，会列出在你的 FL Studio 安装中找到的预设。</li></ul>
 <p>每个引擎与原版有多接近，都按引擎逐一标明，从精确（Exact）到占位（Placeholder）。各级别的含义见<a href="/wiki/coming-from-fl-studio/">从 FL Studio 转来</a>。</p>
 <h2 id="engines-that-need-your-fl-studio-installation">需要你的 FL Studio 安装的引擎</h2>
-<p>LYNX SHARE 不含任何 Image-Line 的代码、音频或波形数据。有些引擎需要原插件自带的波形、采样、脉冲响应或表格，运行时会从你自己的 FL Studio 安装中读取。没有 FL Studio 时，其中大多数会播放 LYNX SHARE 自己生成的数据集，因此能在任何电脑上运行，但听起来与原版并不完全相同；FL Keys 需要 FL Studio 才有它的采样。</p>
+<p>LYNX SHARE 不含任何 Image-Line 的代码、音频或波形数据。有些引擎需要原插件自带的波形、采样、脉冲响应或表格，运行时会从你自己的 FL Studio 安装中读取。没有 FL Studio 时，它们会播放 LYNX SHARE 自己的数据集，因此能在任何电脑上运行，但听起来与原版并不完全相同。这时 FL Keys 播放它自己的“Rhodes”“Grand Piano”和“Roto Organ”；它的“mda Piano”需要 FL Studio。</p>
 <div class="tablewrap"><table><thead><tr><th>类型</th><th>引擎</th></tr></thead><tbody><tr><td>乐器</td><td>FL Keys、DirectWave、BassDrum、Toxic Biohazard、FL Slayer、MiniSynth、Kepler、Transistor Bass、Sawer、Autogun、Fruity DrumSynth Live、BooBass、Harmor、Harmless、GMS、Morphine</td></tr><tr><td>效果器</td><td>Hardcore、Maximus、Soundgoodizer、Fruity Convolver、Distructor、Vocodex</td></tr></tbody></table></div>
-<p>如果找不到这些文件，添加此类引擎时可能会失败，并提示未找到 FL Studio 安装的数据文件，或无法读取这些文件。</p>
+<p>通道窗口的菜单可以用 <code>使用 FL Studio 的数据</code> 和 <code>使用 LYNX SHARE 自己的数据</code> 在两者之间切换通道使用的数据。FL Studio 的出厂预设、Harmless 和 Harmor 的机架压缩器类型以及 Soundgoodizer 的预设 A 到 D 需要安装 FL Studio。</p>
 <h2 id="stand-ins-for-third-party-plugins">第三方插件的替代插件</h2>
 <p>当工程用到一个未安装的第三方效果器时，一个作用相同的 LYNX SHARE 效果器会占据它的插槽：混响换混响，延时换延时。</p>
 <ul><li>插槽显示原插件的名称，并带有 LYNX SHARE 徽标。</li><li>如果能读取保存的状态，就会转换其设置。否则替代插件从默认预设开始。</li><li>原插件及其设置会保留在工程中。装上该插件后，工程会再次用它打开。</li><li>右键单击替代插件的插槽，选择 <code>旁通此工程的所有LYNX SHARE替代</code>，即可听到不带这些替代插件的工程。</li></ul>

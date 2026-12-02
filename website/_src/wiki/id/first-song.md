@@ -1,5 +1,5 @@
 ---
-source: 96c7b1f3ff
+source: dd0a76af8f
 ---
 Halaman ini menelusuri seluruh jalurnya sekali jalan: pattern drum, melodi, aransemen, mix, dan file hasil ekspor. Setiap bagian menaut ke halaman yang membahas jendelanya secara lengkap. Jika di titik mana pun kamu tidak mendengar apa-apa, lihat [Pengaturan audio](/wiki/audio-setup/).
 
@@ -12,7 +12,7 @@ Halaman ini menelusuri seluruh jalurnya sekali jalan: pattern drum, melodi, aran
 5. Beri baris Clap, Hat, dan Snare step masing-masing.
 6. Tekan `F2` untuk memberi nama dan warna pada pattern.
 
-Untuk menambah suara yang belum ada, klik kotak `+ tambah channel` di bawah baris terakhir dan pilih instrumen dari menu. Untuk memakai sample milikmu sendiri, buka [Browser](/wiki/browser/) dengan `Alt+F8`, klik file audio untuk mendengarnya, lalu klik dua kali untuk menambahkannya sebagai channel baru.
+Untuk menambah suara yang belum ada, klik kotak `+ tambah channel` di bawah baris terakhir dan pilih instrumen dari menu. Untuk memakai sample milikmu sendiri, buka [Browser](/wiki/browser/) dengan `Alt+F8`, klik file audio untuk mendengarnya, lalu seret ke Channel Rack untuk menambahkannya sebagai channel baru.
 
 ## Menulis melodi
 

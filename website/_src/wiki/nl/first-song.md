@@ -1,5 +1,5 @@
 ---
-source: 96c7b1f3ff
+source: dd0a76af8f
 ---
 Deze pagina loopt één keer het hele traject door: een drumpattern, een melodie, een arrangement, een mix en een geëxporteerd bestand. Elk onderdeel verwijst naar de pagina die het bijbehorende venster volledig behandelt. Hoor je op enig moment niets, zie dan [Audio instellen](/wiki/audio-setup/).
 
@@ -12,7 +12,7 @@ Deze pagina loopt één keer het hele traject door: een drumpattern, een melodie
 5. Geef de rijen Clap, Hat en Snare hun eigen steps.
 6. Druk op `F2` om het pattern een naam en kleur te geven.
 
-Om een geluid toe te voegen dat er niet is, klik je op het vak `+ kanaal toevoegen` onder de laatste rij en kies je een instrument uit het menu. Voor een eigen sample open je de [Browser](/wiki/browser/) met `Alt+F8`, klik je op een audiobestand om het te horen en dubbelklik je erop om het als nieuw kanaal toe te voegen.
+Om een geluid toe te voegen dat er niet is, klik je op het vak `+ kanaal toevoegen` onder de laatste rij en kies je een instrument uit het menu. Voor een eigen sample open je de [Browser](/wiki/browser/) met `Alt+F8`, klik je op een audiobestand om het te horen en sleep je het naar het Channel Rack om het als nieuw kanaal toe te voegen.
 
 ## Een melodie schrijven
 

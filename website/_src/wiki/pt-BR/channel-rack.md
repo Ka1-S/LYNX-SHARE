@@ -1,5 +1,5 @@
 ---
-source: 0f5d8ab83e
+source: 3eabc9aab4
 ---
 ![O Channel Rack com linhas de steps](/assets/img/rack.webp)
 
@@ -8,7 +8,7 @@ O Channel Rack lista todos os instrumentos (canais) do projeto, um por linha, e 
 ## Fazer um pattern de bateria
 
 1. Pressione `F6` para mostrar o Channel Rack.
-2. Clique na caixa `+ adicionar canal` abaixo da última linha e escolha um instrumento no menu. Você também pode dar um clique duplo em um sample no [Browser](/wiki/browser/) para criar um novo canal de sampler.
+2. Clique na caixa `+ adicionar canal` abaixo da última linha e escolha um instrumento no menu. Você também pode arrastar um sample do [Browser](/wiki/browser/) para o rack para criar um novo canal de sampler.
 3. Clique nos steps da linha do canal para ativá-los. Arraste para desenhar uma sequência de steps.
 4. Clique com o botão direito em um step para apagá-lo.
 5. Pressione `Space` para tocar. No modo Pattern, o pattern fica em loop.

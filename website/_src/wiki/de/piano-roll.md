@@ -1,5 +1,5 @@
 ---
-source: 8efeb22d7c
+source: 3ab5da0fe5
 ---
 ![Das Piano Roll](/assets/img/pianoroll.webp)
 
@@ -59,7 +59,7 @@ Klicke auf das Lineal, um die Position zu setzen. `Ctrl`+Ziehen, Ziehen mit rech
 |---|---|
 | Raster | „Main“ folgt dem Raster der Haupt-Werkzeugleiste, oder du wählst eines für dieses Fenster. |
 | Akkord | Ein Klick erzeugt den gewählten Akkord, mit der angeklickten Note als Grundton. `Shift+N` geht zurück zu einzelnen Noten. Dieselbe Liste ist `Akkord-Stempel` im Menü des Piano Roll. |
-| Skala | Hebt die Noten einer Skala hervor. Ein eigener Button rastet neue und verschobene Noten sowie eingehendes MIDI auf die gewählte Skala ein. Verschobene Noten bewegen sich dann in Skalenschritten, sodass ein Akkord in der Skala bleibt, und `Up` und `Down` bewegen um einen Skalenschritt. |
+| Skala | Hebt die Noten einer Skala hervor. Ein eigener Button rastet neue und verschobene Noten sowie eingehendes MIDI auf die gewählte Skala ein. Verschobene Noten bewegen sich dann in Skalenschritten, sodass ein Akkord in der Skala bleibt, und `Shift+Up` und `Shift+Down` bewegen um einen Skalenschritt. |
 | Slide (`S`) | Neue Noten sind Slide-Noten. Die gerade klingende Note gleitet zu ihnen (808-Glide). |
 | Ghost-Notes (`Alt+V`) | Zeigt die Noten der anderen Kanäle hinter deinen. |
 | Notenfarbe | Neue Noten bekommen diese Farbe. Es gibt 16. |
@@ -97,9 +97,10 @@ Die Spalte `Skripte` im Menü `Tools` listet Piano-Roll-Skripte auf: die eigenen
 | Kopieren, Ausschneiden, Einfügen | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Kopiert, schneidet aus oder fügt Noten ein |
 | Duplizieren | `Ctrl+B` | Dupliziert die Auswahl |
 | Löschen | `Del` | Löscht die Auswahl |
-| Transponieren | `Up` / `Down` | Verschiebt die Auswahl um einen Halbton |
+| Transponieren | `Shift+Up` / `Shift+Down` | Verschiebt die Auswahl um einen Halbton |
 | Oktave transponieren | `Ctrl+Up` / `Ctrl+Down` | Verschiebt die Auswahl um eine Oktave |
-| Verschieben | `Left` / `Right` | Verschiebt die Auswahl um einen Rasterschritt |
+| Verschieben | `Shift+Left` / `Shift+Right` | Verschiebt die Auswahl um einen Rasterschritt |
+| Scrollen | `Up` / `Down` / `Left` / `Right` | Scrollt die Ansicht. Mit dem LYNX-Extra `Pfeiltasten verschieben die Auswahl ohne Umschalt (LYNX)` und im Clip-launch- und Simple-Layout verschieben sie die Auswahl |
 | Schnell quantisieren | `Ctrl+Q` | Quantisiert Anfänge und Längen |
 | Starts quantisieren | `Shift+Q` | Quantisiert nur die Anfänge |
 | Zerhacken | `Ctrl+U` | Zerhackt die Noten am Raster |

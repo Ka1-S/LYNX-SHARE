@@ -1,5 +1,5 @@
 ---
-source: 31347b4213
+source: 37d38b692d
 ---
 ![快速添加面板：左侧是乐器，右侧是效果器，每个都标有内置或内置 FL 引擎](/assets/img/wiki/quickadd.webp)
 
@@ -56,14 +56,14 @@ FL Studio 的原生插件从不会被加载。LYNX SHARE 为每一个插件都�
 
 ## 需要你的 FL Studio 安装的引擎
 
-LYNX SHARE 不含任何 Image-Line 的代码、音频或波形数据。有些引擎需要原插件自带的波形、采样、脉冲响应或表格，运行时会从你自己的 FL Studio 安装中读取。没有 FL Studio 时，其中大多数会播放 LYNX SHARE 自己生成的数据集，因此能在任何电脑上运行，但听起来与原版并不完全相同；FL Keys 需要 FL Studio 才有它的采样。
+LYNX SHARE 不含任何 Image-Line 的代码、音频或波形数据。有些引擎需要原插件自带的波形、采样、脉冲响应或表格，运行时会从你自己的 FL Studio 安装中读取。没有 FL Studio 时，它们会播放 LYNX SHARE 自己的数据集，因此能在任何电脑上运行，但听起来与原版并不完全相同。这时 FL Keys 播放它自己的“Rhodes”“Grand Piano”和“Roto Organ”；它的“mda Piano”需要 FL Studio。
 
 | 类型 | 引擎 |
 |---|---|
 | 乐器 | FL Keys、DirectWave、BassDrum、Toxic Biohazard、FL Slayer、MiniSynth、Kepler、Transistor Bass、Sawer、Autogun、Fruity DrumSynth Live、BooBass、Harmor、Harmless、GMS、Morphine |
 | 效果器 | Hardcore、Maximus、Soundgoodizer、Fruity Convolver、Distructor、Vocodex |
 
-如果找不到这些文件，添加此类引擎时可能会失败，并提示未找到 FL Studio 安装的数据文件，或无法读取这些文件。
+通道窗口的菜单可以用 `使用 FL Studio 的数据` 和 `使用 LYNX SHARE 自己的数据` 在两者之间切换通道使用的数据。FL Studio 的出厂预设、Harmless 和 Harmor 的机架压缩器类型以及 Soundgoodizer 的预设 A 到 D 需要安装 FL Studio。
 
 ## 第三方插件的替代插件
 

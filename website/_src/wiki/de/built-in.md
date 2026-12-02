@@ -1,5 +1,5 @@
 ---
-source: 31347b4213
+source: 37d38b692d
 ---
 ![Die Schnellauswahl: Instrumente links, Effekte rechts, jeweils als eingebaut oder als eingebaute FL-Engine gekennzeichnet](/assets/img/wiki/quickadd.webp)
 
@@ -56,14 +56,14 @@ Wie nah jede Engine am Original ist, steht pro Engine, von Exact bis Placeholder
 
 ## Engines, die deine FL-Studio-Installation brauchen
 
-LYNX SHARE enthält keinen Code, kein Audio und keine Wellendaten von Image-Line. Einige Engines brauchen die Waves, Samples, Impulse oder Tabellen, die zum Original-Plugin gehören, und lesen sie zur Laufzeit aus deiner eigenen FL-Studio-Installation. Ohne FL Studio spielen die meisten davon einen Datensatz, den LYNX SHARE selbst erzeugt: So funktionieren sie auf jedem Computer, klingen aber nicht genau wie das Original. FL Keys braucht FL Studio für seine Samples.
+LYNX SHARE enthält keinen Code, kein Audio und keine Wellendaten von Image-Line. Einige Engines brauchen die Waves, Samples, Impulse oder Tabellen, die zum Original-Plugin gehören, und lesen sie zur Laufzeit aus deiner eigenen FL-Studio-Installation. Ohne FL Studio spielen sie eigene Datensätze von LYNX SHARE: So funktionieren sie auf jedem Computer, klingen aber nicht genau wie das Original. FL Keys spielt dann sein eigenes „Rhodes“, „Grand Piano“ und „Roto Organ“; sein „mda Piano“ braucht FL Studio.
 
 | Typ | Engines |
 |---|---|
 | Instrumente | FL Keys, DirectWave, BassDrum, Toxic Biohazard, FL Slayer, MiniSynth, Kepler, Transistor Bass, Sawer, Autogun, Fruity DrumSynth Live, BooBass, Harmor, Harmless, GMS, Morphine |
 | Effekte | Hardcore, Maximus, Soundgoodizer, Fruity Convolver, Distructor, Vocodex |
 
-Werden die Dateien nicht gefunden, kann das Hinzufügen einer solchen Engine mit der Meldung scheitern, dass die Datendateien einer FL-Studio-Installation nicht gefunden oder nicht gelesen werden konnten.
+Im Menü des Kanalfensters schaltest du einen Kanal mit `FL-Studio-Daten verwenden` und `Eigene Daten von LYNX SHARE verwenden` zwischen den beiden Datenquellen um. Die Werkspresets von FL Studio, die Rack-Kompressortypen von Harmless und Harmor und die Presets A bis D von Soundgoodizer brauchen die Installation.
 
 ## Platzhalter für Plugins von Drittanbietern
 

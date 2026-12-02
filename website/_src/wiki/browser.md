@@ -12,7 +12,7 @@ The Browser lists your sample folders, the contents of the current project and t
 1. Press `Alt+F8` to show the Browser.
 2. In the `ALL` tab, click a folder to open it.
 3. Click an audio file to hear it. `Up` and `Down` step through the files and preview each one.
-4. Double-click the file to get a new channel with the sample in the [Channel rack](/wiki/channel-rack/).
+4. Drag the file onto the [Channel rack](/wiki/channel-rack/) to get a new channel with the sample, or right-click it and choose `Open in a new channel`.
 5. Or drag the file onto the [Playlist](/wiki/playlist/) to get an audio clip.
 
 ## Tabs
@@ -33,7 +33,8 @@ The Browser lists your sample folders, the contents of the current project and t
 
 | Action | What it does |
 |---|---|
-| Double-click | New channel with the sample |
+| Double-click | Previews the file again, as in FL Studio. It adds a new channel with the sample with the LYNX extra `Double-click a sample in the Browser to add it to a new channel (LYNX)`, and always in the Clip-launch layout |
+| Right-click › `Open in a new channel` | New channel with the sample |
 | Drag to the Channel rack | New channel, or drop on a row to load it there |
 | Drag to the Playlist | Audio clip |
 | `Enter` | Loads the file into the selected channel |
@@ -41,11 +42,14 @@ The Browser lists your sample folders, the contents of the current project and t
 
 The last one lets you audition different samples in place while the pattern plays.
 
+The right-click menu of a sample also has `Send to the Playlist as an audio clip`, `Open in new sampler channel`, `Open in new Fruity Granulizer channel`, `Open in new Fruity Slicer channel` and `Open in new Slicex channel`.
+
 ## Other file types
 
 - **Project**: double-click opens it.
 - **MIDI file**: double-click opens it as a project.
-- **SoundFont or SFZ**: click previews it, double-click makes a LYNX Soundfont channel (or loads it into the selected one).
+- **SoundFont or SFZ**: click previews it, double-click makes a LYNX Soundfont channel (or loads it into the selected one). For a `.sf2` or `.sf3`, right-click › `Open in DirectWave` opens the preset as a new DirectWave channel and `Send to the selected DirectWave` loads it into the selected DirectWave channel.
+- **DirectWave, GigaStudio or Kontakt instrument** (`.dwp`, `.dwb`, `.gig`, unprotected `.nki`): double-click, or right-click › `Open in a new channel`, makes a DirectWave channel with it, and `Send to the selected channel` loads it into the selected DirectWave channel. A `.gig` with several instruments asks which one. Protected Kontakt libraries are refused.
 - **Mixer preset**: double-click loads it onto the selected Mixer inserts, or drag it onto an insert.
 - **Effect preset**: drag it onto a Mixer insert.
 
@@ -55,7 +59,7 @@ The Plugin database entry lists LYNX SHARE's built-in instruments and effects an
 
 - Double-click an instrument to add it as a new channel, or drag it onto the Channel rack.
 - Double-click an effect to add it to the selected [Mixer](/wiki/mixer/) insert, or drag it onto an insert or an effect slot.
-- `F2` renames the selected plugin.
+- Right-click a plugin and choose `Rename...` to rename it. This has no key by default: `F2` is FL Studio's key for the previous search match.
 - Right-click a plugin and choose `Move to folder` to sort plugins into folders. The Mixer's slot menu and the Channel rack's add menu then list each top folder.
 
 ## The PROJECT tab
@@ -82,7 +86,7 @@ Use `Add folder` in the Browser's folder list to add a folder of samples, projec
 
 ## Keys
 
-The arrow keys, `Enter` and `F2` need the Browser to have focus.
+The arrow keys, `Enter`, `F2` and `F3` need the Browser to have focus.
 
 | Command | Key | What it does |
 |---|---|---|
@@ -95,14 +99,16 @@ The arrow keys, `Enter` and `F2` need the Browser to have focus.
 | Open folder | `Right` | Opens a folder |
 | Load | `Enter` | Loads the file into the selected channel |
 | Step and load | `Shift+Up` / `Shift+Down` | Steps to the previous or next file and loads it into the selected channel |
-| Rename plugin | `F2` | Renames the selected plugin in the Plugin database |
+| Previous search match | `F2` / `Shift+F3` | Selects the previous item that matches the search |
+| Next search match | `F3` | Selects the next item that matches the search |
+| Collapse structure | `Ctrl+Up` | Closes every folder |
 
 ## Good to know
 
 - Removing a folder from the list does not delete it from the disk.
 - `F8` and `Alt+F8` are different things. `F8` is the plugin picker, `Alt+F8` is the Browser.
 - Search results come from an index built in the background. `Refresh search index` in the Browser's menu rebuilds it.
-- `Enter` loads the file into the selected channel. Double-click makes a new channel.
+- `Enter` loads the file into the selected channel. A double click on a sample only previews it, unless the LYNX extra `Double-click a sample in the Browser to add it to a new channel (LYNX)` is on (the Clip-launch layout always adds it).
 
 ## Related
 

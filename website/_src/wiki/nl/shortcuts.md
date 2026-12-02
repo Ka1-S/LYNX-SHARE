@@ -1,9 +1,9 @@
 ---
-source: 562e27ae87
+source: ef08d93eb8
 ---
 ![Het venster Sneltoetsen beheren: een doorzoekbare lijst van acties met de toetsen van elke actie](/assets/img/wiki/shortcuts.webp)
 
-Dit zijn de standaardtoetsen in 0.1.32 alpha. `Help › Sneltoetsen` (`F1`) toont het sneltoetsenoverzicht in de app. `Opties › Sneltoetsen beheren...` opent de editor op de afbeelding, waar je ze wijzigt.
+Dit zijn de standaardtoetsen in 0.1.33 alpha. `Help › Sneltoetsen` (`F1`) toont het sneltoetsenoverzicht in de app. `Opties › Sneltoetsen beheren...` opent de editor op de afbeelding, waar je ze wijzigt.
 
 > Op macOS toont de app de toetsen met Mac-namen: Ctrl wordt getoond als ⌘ en Alt als ⌥.
 
@@ -136,9 +136,10 @@ Deze toetsen werken alleen in de Clipstart-lay-out.
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Kopiëren, knippen, plakken |
 | `Ctrl+B` | Dupliceren |
 | `Del` | De selectie verwijderen |
-| `Up` / `Down` | De selectie een halve toon verplaatsen |
+| `Shift+Up` / `Shift+Down` | De selectie een halve toon verplaatsen |
 | `Ctrl+Up` / `Ctrl+Down` | De selectie een octaaf verplaatsen |
-| `Left` / `Right` | De selectie één rasterstap verplaatsen |
+| `Shift+Left` / `Shift+Right` | De selectie één rasterstap verplaatsen |
+| `Up` / `Down` / `Left` / `Right` | De weergave scrollen. Met de LYNX-extra `Pijltjestoetsen verplaatsen de selectie zonder Shift (LYNX)`, en in de Clip-launch- en Simple-indeling, verplaatsen ze de selectie |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | De noten binnen de maat roteren |
 | `Backspace` | Snap uit of aan |
 | `Ctrl+Q` | Snel kwantiseren (begin en lengte) |
@@ -198,6 +199,8 @@ Elke toets opent het dialoogvenster van één nootgereedschap in de Piano Roll.
 | `Shift+Del` | De geselecteerde clips verwijderen en de gaten sluiten |
 | `Shift+Left` / `Shift+Right` | De geselecteerde clips één snapstap naar links, rechts verplaatsen |
 | `Shift+Up` / `Shift+Down` | De geselecteerde clips één track omhoog, omlaag verplaatsen |
+| `Up` / `Down` | De weergave één track omhoog, omlaag scrollen |
+| `Alt+Up` / `Alt+Down` | De geselecteerde tracks omhoog, omlaag verplaatsen (de weergave scrollen als er geen track is geselecteerd) |
 | `Alt+Left` / `Alt+Right` | De geselecteerde clips met een fijne stap naar links, rechts nudgen, zonder snap. `Shift+Alt` doet hetzelfde |
 | `Ctrl+D` | Clips en tijd deselecteren |
 | `Shift+I` | De selectie omkeren |
@@ -216,6 +219,7 @@ Elke toets opent het dialoogvenster van één nootgereedschap in de Piano Roll.
 | `9` | De geselecteerde audioclips reversen |
 | `Ctrl+Ins` / `Ctrl+Del` | De lengte van de tijdselectie op alle tracks invoegen, verwijderen |
 | `Ctrl+Alt+Ins` | De clips slicen en ruimte invoegen |
+| `Ins` | De clip onder de muis slicen op de dichtstbijzijnde rasterlijn |
 | `Ctrl+Alt+Home` | Clips vanaf links vergroten of verkleinen, aan of uit |
 | `Ctrl+Left` / `Ctrl+Right` | De vorige, volgende tijd selecteren |
 | `Ctrl+Enter` | Tijd rond de selectie selecteren |
@@ -258,7 +262,9 @@ Elke toets opent het dialoogvenster van één nootgereedschap in de Piano Roll.
 | `Enter` | Het bestand in het geselecteerde kanaal laden |
 | `Left` | De map sluiten, of naar de bovenliggende map gaan |
 | `Right` | De map openen |
-| `F2` | De geselecteerde plugin hernoemen (Plugindatabase) |
+| `F2` / `Shift+F3` | Vorige zoektreffer |
+| `F3` | Volgende zoektreffer |
+| `Ctrl+Up` | Alle mappen sluiten |
 
 ## Goed om te weten
 

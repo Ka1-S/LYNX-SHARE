@@ -1,5 +1,5 @@
 ---
-source: 96c7b1f3ff
+source: dd0a76af8f
 ---
 Esta página recorre una vez todo el camino: un patrón de batería, una melodía, un arreglo, una mezcla y un archivo exportado. Cada parte enlaza con la página que cubre su ventana al completo. Si en algún momento no oyes nada, consulta [Configuración de audio](/wiki/audio-setup/).
 
@@ -12,7 +12,7 @@ Esta página recorre una vez todo el camino: un patrón de batería, una melodí
 5. Dale a las filas Clap, Hat y Snare sus propios pasos.
 6. Pulsa `F2` para nombrar y colorear el patrón.
 
-Para añadir un sonido que no está, haz clic en el cuadro `+ añadir canal` bajo la última fila y elige un instrumento del menú. Para usar un sample tuyo, abre el [Browser](/wiki/browser/) con `Alt+F8`, haz clic en un archivo de audio para oírlo y haz doble clic para añadirlo como canal nuevo.
+Para añadir un sonido que no está, haz clic en el cuadro `+ añadir canal` bajo la última fila y elige un instrumento del menú. Para usar un sample tuyo, abre el [Browser](/wiki/browser/) con `Alt+F8`, haz clic en un archivo de audio para oírlo y arrástralo al Channel Rack para añadirlo como canal nuevo.
 
 ## Escribir una melodía
 

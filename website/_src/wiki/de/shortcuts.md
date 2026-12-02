@@ -1,9 +1,9 @@
 ---
-source: 562e27ae87
+source: ef08d93eb8
 ---
 ![Das Fenster Tastenkürzel verwalten: eine durchsuchbare Liste von Aktionen mit ihren Tasten](/assets/img/wiki/shortcuts.webp)
 
-Das sind die Standardtasten in 0.1.32 Alpha. `Hilfe › Tastenkürzel` (`F1`) zeigt die Tastenkürzel-Übersicht in der App. `Optionen › Tastenkürzel verwalten...` öffnet den Editor aus dem Bild, in dem du sie änderst.
+Das sind die Standardtasten in 0.1.33 Alpha. `Hilfe › Tastenkürzel` (`F1`) zeigt die Tastenkürzel-Übersicht in der App. `Optionen › Tastenkürzel verwalten...` öffnet den Editor aus dem Bild, in dem du sie änderst.
 
 > Unter macOS zeigt die App die Tasten mit Mac-Namen: Ctrl erscheint als ⌘ und Alt als ⌥.
 
@@ -136,9 +136,10 @@ Diese Tasten funktionieren nur im Clip-Start-Arbeitsablauf.
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Kopieren, Ausschneiden, Einfügen |
 | `Ctrl+B` | Duplizieren |
 | `Del` | Die Auswahl löschen |
-| `Up` / `Down` | Die Auswahl um einen Halbton verschieben |
+| `Shift+Up` / `Shift+Down` | Die Auswahl um einen Halbton verschieben |
 | `Ctrl+Up` / `Ctrl+Down` | Die Auswahl um eine Oktave verschieben |
-| `Left` / `Right` | Die Auswahl um einen Rasterschritt verschieben |
+| `Shift+Left` / `Shift+Right` | Die Auswahl um einen Rasterschritt verschieben |
+| `Up` / `Down` / `Left` / `Right` | Die Ansicht scrollen. Mit dem LYNX-Extra `Pfeiltasten verschieben die Auswahl ohne Umschalt (LYNX)` und im Clip-launch- und Simple-Layout verschieben sie die Auswahl |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Die Noten innerhalb des Takts rotieren |
 | `Backspace` | Raster aus oder ein |
 | `Ctrl+Q` | Schnell quantisieren (Anfänge und Längen) |
@@ -198,6 +199,8 @@ Jede Taste öffnet im Piano Roll den Dialog eines Notenwerkzeugs.
 | `Shift+Del` | Die gewählten Clips löschen und die Lücken schließen |
 | `Shift+Left` / `Shift+Right` | Die gewählten Clips um einen Raster-Schritt nach links, rechts verschieben |
 | `Shift+Up` / `Shift+Down` | Die gewählten Clips um eine Spur nach oben, unten verschieben |
+| `Up` / `Down` | Die Ansicht um eine Spur nach oben, unten scrollen |
+| `Alt+Up` / `Alt+Down` | Die gewählten Spuren nach oben, unten verschieben (ohne gewählte Spur die Ansicht scrollen) |
 | `Alt+Left` / `Alt+Right` | Die gewählten Clips in einem feinen Schritt nach links, rechts nudgen, ohne Raster. `Shift+Alt` tut dasselbe |
 | `Ctrl+D` | Clips und Zeit abwählen |
 | `Shift+I` | Die Auswahl umkehren |
@@ -216,6 +219,7 @@ Jede Taste öffnet im Piano Roll den Dialog eines Notenwerkzeugs.
 | `9` | Die gewählten Audioclips umkehren |
 | `Ctrl+Ins` / `Ctrl+Del` | Die Länge der Zeitauswahl auf allen Spuren einfügen, entfernen |
 | `Ctrl+Alt+Ins` | Die Clips teilen und Platz einfügen |
+| `Ins` | Den Clip unter der Maus an der nächsten Rasterlinie teilen |
 | `Ctrl+Alt+Home` | Clips von links in der Größe ändern, an oder aus |
 | `Ctrl+Left` / `Ctrl+Right` | Die vorherige, nächste Zeit wählen |
 | `Ctrl+Enter` | Zeit um die Auswahl herum wählen |
@@ -258,7 +262,9 @@ Jede Taste öffnet im Piano Roll den Dialog eines Notenwerkzeugs.
 | `Enter` | Die Datei in den gewählten Kanal laden |
 | `Left` | Den Ordner schließen oder zum übergeordneten Ordner gehen |
 | `Right` | Den Ordner öffnen |
-| `F2` | Das gewählte Plugin umbenennen (Plugin-Datenbank) |
+| `F2` / `Shift+F3` | Vorheriger Suchtreffer |
+| `F3` | Nächster Suchtreffer |
+| `Ctrl+Up` | Alle Ordner schließen |
 
 ## Gut zu wissen
 

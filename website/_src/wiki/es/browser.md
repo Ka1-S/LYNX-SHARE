@@ -1,5 +1,5 @@
 ---
-source: 8df354b49e
+source: 6c5f1723f9
 ---
 ![El Browser a la izquierda con sus tres pestañas, el cuadro de búsqueda, el árbol de carpetas y la tira de preescucha](/assets/img/wiki/browser-tree.webp)
 
@@ -10,7 +10,7 @@ El Browser muestra tus carpetas de samples, el contenido del proyecto actual y l
 1. Pulsa `Alt+F8` para mostrar el Browser.
 2. En la pestaña `TODO`, haz clic en una carpeta para abrirla.
 3. Haz clic en un archivo de audio para oírlo. `Up` y `Down` recorren los archivos y preescuchan cada uno.
-4. Haz doble clic en el archivo para crear un canal nuevo con el sample en el [Channel Rack](/wiki/channel-rack/).
+4. Arrastra el archivo al [Channel Rack](/wiki/channel-rack/) para crear un canal nuevo con el sample, o haz clic derecho en él y elige `Abrir en un canal nuevo`.
 5. O arrastra el archivo a la [Playlist](/wiki/playlist/) para crear un clip de audio.
 
 ## Pestañas
@@ -31,7 +31,8 @@ El Browser muestra tus carpetas de samples, el contenido del proyecto actual y l
 
 | Acción | Qué hace |
 |---|---|
-| Doble clic | Canal nuevo con el sample |
+| Doble clic | Vuelve a preescuchar el archivo, como en FL Studio. Con el extra de LYNX `Doble clic en un sample del Browser para añadirlo a un canal nuevo (LYNX)` añade un canal nuevo con el sample, y siempre en el diseño Clip-launch |
+| Clic derecho › `Abrir en un canal nuevo` | Canal nuevo con el sample |
 | Arrastrar al Channel Rack | Canal nuevo, o suéltalo sobre una fila para cargarlo ahí |
 | Arrastrar a la Playlist | Clip de audio |
 | `Enter` | Carga el archivo en el canal seleccionado |
@@ -39,11 +40,14 @@ El Browser muestra tus carpetas de samples, el contenido del proyecto actual y l
 
 La última te permite probar distintos samples en el sitio mientras suena el patrón.
 
+El menú de clic derecho de un sample también tiene `Enviar a la Playlist como clip de audio`, `Abrir en un canal Sampler nuevo`, `Abrir en un canal Fruity Granulizer nuevo`, `Abrir en un canal Fruity Slicer nuevo` y `Abrir en un canal Slicex nuevo`.
+
 ## Otros tipos de archivo
 
 - **Proyecto**: el doble clic lo abre.
 - **Archivo MIDI**: el doble clic lo abre como proyecto.
-- **SoundFont o SFZ**: el clic lo preescucha, el doble clic crea un canal LYNX Soundfont (o lo carga en el seleccionado).
+- **SoundFont o SFZ**: el clic lo preescucha, el doble clic crea un canal LYNX Soundfont (o lo carga en el seleccionado). Con un `.sf2` o `.sf3`, clic derecho › `Abrir en DirectWave` abre el preset como un canal de DirectWave nuevo y `Enviar al DirectWave seleccionado` lo carga en el canal de DirectWave seleccionado.
+- **Instrumento de DirectWave, GigaStudio o Kontakt** (`.dwp`, `.dwb`, `.gig`, `.nki` sin protección): el doble clic, o clic derecho › `Abrir en un canal nuevo`, crea con él un canal de DirectWave, y `Enviar al canal seleccionado` lo carga en el canal de DirectWave seleccionado. Un `.gig` con varios instrumentos pregunta cuál quieres. Las librerías de Kontakt protegidas se rechazan.
 - **Preset del Mixer**: el doble clic lo carga en los inserts del Mixer seleccionados, o arrástralo a un insert.
 - **Preset de efecto**: arrástralo a un insert del Mixer.
 
@@ -53,7 +57,7 @@ La entrada Base de plugins lista los instrumentos y efectos integrados de LYNX S
 
 - Haz doble clic en un instrumento para añadirlo como canal nuevo, o arrástralo al Channel Rack.
 - Haz doble clic en un efecto para añadirlo al insert del [Mixer](/wiki/mixer/) seleccionado, o arrástralo a un insert o a una ranura de efecto.
-- `F2` renombra el plugin seleccionado.
+- Haz clic derecho en un plugin y elige `Renombrar...` para renombrarlo. No tiene tecla por defecto: `F2` es la tecla de FL Studio para la coincidencia anterior de la búsqueda.
 - Haz clic derecho en un plugin y elige `Mover a carpeta` para ordenar los plugins en carpetas. El menú de ranuras del Mixer y el menú de añadir del Channel Rack listan entonces cada carpeta superior.
 
 ## La pestaña PROYECTO
@@ -80,7 +84,7 @@ Usa `Añadir carpeta` en la lista de carpetas del Browser para añadir una carpe
 
 ## Teclas
 
-Las flechas, `Enter` y `F2` necesitan que el Browser tenga el foco.
+Las flechas, `Enter`, `F2` y `F3` necesitan que el Browser tenga el foco.
 
 | Comando | Tecla | Qué hace |
 |---|---|---|
@@ -93,14 +97,16 @@ Las flechas, `Enter` y `F2` necesitan que el Browser tenga el foco.
 | Abrir carpeta | `Right` | Abre una carpeta |
 | Cargar | `Enter` | Carga el archivo en el canal seleccionado |
 | Recorrer y cargar | `Shift+Up` / `Shift+Down` | Pasa al archivo anterior o siguiente y lo carga en el canal seleccionado |
-| Renombrar plugin | `F2` | Renombra el plugin seleccionado en la base de plugins |
+| Coincidencia anterior | `F2` / `Shift+F3` | Selecciona el elemento anterior que coincide con la búsqueda |
+| Coincidencia siguiente | `F3` | Selecciona el siguiente elemento que coincide con la búsqueda |
+| Contraer estructura | `Ctrl+Up` | Cierra todas las carpetas |
 
 ## Conviene saber
 
 - Quitar una carpeta de la lista no la borra del disco.
 - `F8` y `Alt+F8` son cosas distintas. `F8` es el selector de plugins, `Alt+F8` es el Browser.
 - Los resultados de la búsqueda salen de un índice que se construye en segundo plano. `Actualizar índice de búsqueda` en el menú del Browser lo reconstruye.
-- `Enter` carga el archivo en el canal seleccionado. El doble clic crea un canal nuevo.
+- `Enter` carga el archivo en el canal seleccionado. El doble clic en un sample solo lo preescucha, salvo que esté activado el extra de LYNX `Doble clic en un sample del Browser para añadirlo a un canal nuevo (LYNX)` (el diseño Clip-launch siempre lo añade).
 
 ## Relacionado
 

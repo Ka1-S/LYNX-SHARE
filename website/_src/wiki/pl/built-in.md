@@ -1,5 +1,5 @@
 ---
-source: 31347b4213
+source: 37d38b692d
 ---
 ![Paleta szybkiego dodawania: instrumenty po lewej, efekty po prawej, każdy z oznaczeniem wbudowany lub wbudowany silnik FL](/assets/img/wiki/quickadd.webp)
 
@@ -56,14 +56,14 @@ Jak blisko oryginału jest każdy silnik, podajemy osobno dla każdego, od Exact
 
 ## Silniki, które potrzebują Twojej instalacji FL Studio
 
-LYNX SHARE nie zawiera kodu, audio ani danych fal Image-Line. Niektóre silniki potrzebują fal, sampli, impulsów lub tablic należących do oryginalnego pluginu i czytają je z Twojej własnej instalacji FL Studio w czasie pracy. Bez FL Studio większość z nich gra zestaw danych, który LYNX SHARE generuje sam, więc działają na każdym komputerze, ale nie brzmią dokładnie jak oryginał; FL Keys potrzebuje FL Studio do swoich sampli.
+LYNX SHARE nie zawiera kodu, audio ani danych fal Image-Line. Niektóre silniki potrzebują fal, sampli, impulsów lub tablic należących do oryginalnego pluginu i czytają je z Twojej własnej instalacji FL Studio w czasie pracy. Bez FL Studio grają własne zestawy danych LYNX SHARE, więc działają na każdym komputerze, ale nie brzmią dokładnie jak oryginał. FL Keys gra wtedy własne "Rhodes", "Grand Piano" i "Roto Organ"; jego "mda Piano" potrzebuje FL Studio.
 
 | Typ | Silniki |
 |---|---|
 | Instrumenty | FL Keys, DirectWave, BassDrum, Toxic Biohazard, FL Slayer, MiniSynth, Kepler, Transistor Bass, Sawer, Autogun, Fruity DrumSynth Live, BooBass, Harmor, Harmless, GMS, Morphine |
 | Efekty | Hardcore, Maximus, Soundgoodizer, Fruity Convolver, Distructor, Vocodex |
 
-Jeśli plików nie uda się znaleźć, dodanie takiego silnika może się zakończyć komunikatem, że nie znaleziono plików danych instalacji FL Studio albo nie dało się ich odczytać.
+Menu okna kanału przełącza kanał między nimi poleceniami `Użyj danych FL Studio` i `Użyj własnych danych LYNX SHARE`. Fabryczne presety FL Studio, typy kompresora w racku Harmless i Harmor oraz presety A do D Soundgoodizera wymagają instalacji.
 
 ## Zamienniki pluginów innych firm
 

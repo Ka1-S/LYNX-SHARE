@@ -17,8 +17,8 @@
 <p>모든 엔진의 등급과 아직 빠진 부분은 <a href="https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/PLUGINS.md">PLUGINS.md</a>에 있습니다. <a href="/wiki/built-in/">내장 악기와 이펙트</a>도 참고하세요.</p>
 <h2 id="what-needs-your-own-fl-studio-installation">직접 설치한 FL Studio가 필요한 경우</h2>
 <p><code>.flp</code>는 FL Studio가 없어도 열립니다. 같은 컴퓨터에 설치되어 있으면 두 가지가 더해집니다.</p>
-<ul><li>FL Studio의 공장 샘플과 플러그인 데이터베이스가 있으면 스캔 없이도 샘플과 플러그인을 찾습니다.</li><li>일부 엔진에 필요한 내장 웨이브, 샘플, 임펄스, 테이블(FL Keys, Soundgoodizer, Maximus와 PLUGINS.md에서 칼 표시가 붙은 나머지)입니다. 이것들은 실행할 때 설치된 곳에서 읽으며 LYNX SHARE에 포함되어 있지 않습니다.</li></ul>
-<p>Linux에서는 Wine으로 설치한 Windows용 FL Studio를 찾습니다. macOS에서는 앱 번들을 찾지만 테스트하지 않았습니다.</p>
+<ul><li>FL Studio의 공장 샘플과 플러그인 데이터베이스가 있으면 스캔 없이도 샘플과 플러그인을 찾습니다.</li><li>일부 엔진에 필요한 내장 웨이브, 샘플, 임펄스, 테이블(FL Keys, Soundgoodizer, Maximus와 PLUGINS.md에서 칼 표시가 붙은 나머지)입니다. 이것들은 실행할 때 설치된 곳에서 읽으며 LYNX SHARE에 포함되어 있지 않습니다. FL Studio가 없으면 이 엔진들은 대신 LYNX SHARE 자체 데이터 세트를 재생하므로(FL Keys는 자체 &quot;Rhodes&quot;, &quot;Grand Piano&quot;, &quot;Roto Organ&quot;을 재생합니다) 원본에 가깝지만 똑같지는 않은 소리가 납니다. FL Studio의 공장 프리셋, FL Keys의 &quot;mda Piano&quot;, Harmless와 Harmor의 랙 컴프레서 유형, Soundgoodizer의 프리셋 A~D는 여전히 설치가 필요합니다.</li></ul>
+<p>Linux에서는 Wine으로 설치한 Windows용 FL Studio를 찾습니다. macOS에서는 앱 번들을 찾지만 테스트하지 않았습니다. 설치를 찾지 못하면(예: Linux에 마운트한 Windows 드라이브에 있을 때) <code>FL Studio 폴더</code> 항목에서 그 폴더를 고르세요. 이 항목은 <code>옵션 › 파일 설정(검색 폴더)...</code>에 있습니다.</p>
 <h2 id="export-back-to-flp">.flp로 다시 내보내기</h2>
 <ol><li><code>파일 › 내보내기 › FL Studio 프로젝트...</code>를 선택합니다.</li><li><code>FL Studio 프로젝트 (.flp)</code> 또는 <code>압축 루프 패키지 (.zip, 모든 샘플 포함)</code>를 고릅니다.</li><li>FL Studio에 없는 것을 어떻게 처리할지 고릅니다. 오디오로 렌더링하거나(소리는 같음), 가장 가까운 FL 플러그인을 쓸 수 있습니다(편집은 계속 가능하지만 소리가 다를 수 있고, LYNX 전용 악기는 빠집니다).</li></ol>
 <p>파일은 FL Studio 2026 프로젝트입니다. 샘플러, 오디오 클립, FL 자체의 제너레이터와 이펙트, 서드파티 플러그인(Fruity Wrapper 안), 패턴, 플레이리스트, 믹서, 오토메이션이 설정과 함께 넘어갑니다. 보고서에 정확히 넘어간 것, 렌더링한 것, 대체한 것, 뺀 것이 정리됩니다.</p>

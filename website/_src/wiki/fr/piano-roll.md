@@ -1,5 +1,5 @@
 ---
-source: 8efeb22d7c
+source: 3ab5da0fe5
 ---
 ![Le Piano Roll](/assets/img/pianoroll.webp)
 
@@ -59,7 +59,7 @@ Cliquez sur la règle pour fixer la position. `Ctrl`+glisser, glisser avec le cl
 |---|---|
 | Magnétisme | « Principal » suit le magnétisme de la barre d'outils principale, ou choisissez-en un pour cette fenêtre. |
 | Accord | Un clic crée l'accord choisi, avec la note cliquée comme fondamentale. `Shift+N` revient aux notes seules. La même liste est `Tampon d'accord` dans le menu du Piano Roll. |
-| Gamme | Met en évidence les notes d'une gamme. Un bouton séparé cale les notes nouvelles et déplacées, ainsi que le MIDI entrant, sur la gamme choisie. Les notes déplacées avancent alors par degrés de la gamme, si bien qu'un accord reste dans la gamme, et `Up` et `Down` déplacent d'un degré. |
+| Gamme | Met en évidence les notes d'une gamme. Un bouton séparé cale les notes nouvelles et déplacées, ainsi que le MIDI entrant, sur la gamme choisie. Les notes déplacées avancent alors par degrés de la gamme, si bien qu'un accord reste dans la gamme, et `Shift+Up` et `Shift+Down` déplacent d'un degré. |
 | Slide (`S`) | Les nouvelles notes sont des notes slide. La note qui sonne glisse vers elles (glide 808). |
 | Notes fantômes (`Alt+V`) | Affiche les notes des autres canaux derrière les vôtres. |
 | Couleur de note | Les nouvelles notes prennent cette couleur. Il y en a 16. |
@@ -97,9 +97,10 @@ La colonne `Scripts` du menu `Outils` liste les scripts du Piano Roll : ceux de 
 | Copier, couper, coller | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copie, coupe ou colle des notes |
 | Dupliquer | `Ctrl+B` | Duplique la sélection |
 | Supprimer | `Del` | Supprime la sélection |
-| Transposer | `Up` / `Down` | Déplace la sélection d'un demi-ton |
+| Transposer | `Shift+Up` / `Shift+Down` | Déplace la sélection d'un demi-ton |
 | Transposer d'une octave | `Ctrl+Up` / `Ctrl+Down` | Déplace la sélection d'une octave |
-| Décaler | `Left` / `Right` | Déplace la sélection d'un pas de grille |
+| Décaler | `Shift+Left` / `Shift+Right` | Déplace la sélection d'un pas de grille |
+| Défiler | `Up` / `Down` / `Left` / `Right` | Fait défiler la vue. Avec l'extra LYNX `Les flèches déplacent la sélection sans Maj (LYNX)`, et dans les dispositions Clip-launch et Simple, elles déplacent la sélection |
 | Quantification rapide | `Ctrl+Q` | Quantifie les débuts et les durées |
 | Quantifier les débuts | `Shift+Q` | Quantifie seulement les débuts |
 | Hacher | `Ctrl+U` | Hache les notes sur la grille |

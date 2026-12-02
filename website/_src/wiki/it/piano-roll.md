@@ -1,5 +1,5 @@
 ---
-source: 8efeb22d7c
+source: 3ab5da0fe5
 ---
 ![Il Piano Roll](/assets/img/pianoroll.webp)
 
@@ -59,7 +59,7 @@ Clicca il righello per impostare la posizione. `Ctrl`+trascina, trascina con il 
 |---|---|
 | Snap | "Principale" segue lo snap della barra degli strumenti principale, oppure ne scegli uno per questa finestra. |
 | Accordo | Cliccando si crea l'accordo scelto, con la nota cliccata come fondamentale. `Shift+N` torna alle note singole. La stessa lista è `Timbro accordo` nel menu del Piano roll. |
-| Scala | Evidenzia le note di una scala. Un pulsante separato aggancia alla scala scelta le note nuove e spostate, e il MIDI in ingresso. Le note spostate si muovono allora per gradi della scala, così un accordo resta nella scala, e `Up` e `Down` spostano di un grado della scala. |
+| Scala | Evidenzia le note di una scala. Un pulsante separato aggancia alla scala scelta le note nuove e spostate, e il MIDI in ingresso. Le note spostate si muovono allora per gradi della scala, così un accordo resta nella scala, e `Shift+Up` e `Shift+Down` spostano di un grado della scala. |
 | Slide (`S`) | Le nuove note sono note slide. La nota che sta suonando scivola verso di esse (glide 808). |
 | Note fantasma (`Alt+V`) | Mostra dietro alle tue le note degli altri canali. |
 | Colore nota | Le nuove note ricevono questo colore. Ce ne sono 16. |
@@ -97,9 +97,10 @@ La colonna `Script` del menu `Strumenti` elenca gli script del Piano roll: quell
 | Copia, taglia, incolla | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copia, taglia o incolla le note |
 | Duplica | `Ctrl+B` | Duplica la selezione |
 | Elimina | `Del` | Elimina la selezione |
-| Trasponi | `Up` / `Down` | Sposta la selezione di un semitono |
+| Trasponi | `Shift+Up` / `Shift+Down` | Sposta la selezione di un semitono |
 | Trasponi di un'ottava | `Ctrl+Up` / `Ctrl+Down` | Sposta la selezione di un'ottava |
-| Sposta di poco | `Left` / `Right` | Sposta la selezione di un passo di griglia |
+| Sposta di poco | `Shift+Left` / `Shift+Right` | Sposta la selezione di un passo di griglia |
+| Scorri | `Up` / `Down` / `Left` / `Right` | Scorre la vista. Con l'extra di LYNX `Le frecce spostano la selezione senza Maiusc (LYNX)`, e nei layout Clip-launch e Simple, spostano la selezione |
 | Quantizzazione rapida | `Ctrl+Q` | Quantizza inizi e durate |
 | Quantizza gli inizi | `Shift+Q` | Quantizza solo gli inizi |
 | Spezza | `Ctrl+U` | Spezza le note sulla griglia |

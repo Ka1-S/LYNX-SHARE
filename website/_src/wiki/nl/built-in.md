@@ -1,5 +1,5 @@
 ---
-source: 31347b4213
+source: 37d38b692d
 ---
 ![Het Snel-toevoegpalet: instrumenten links, effecten rechts, elk gelabeld als ingebouwd of ingebouwde FL-engine](/assets/img/wiki/quickadd.webp)
 
@@ -56,14 +56,14 @@ Hoe dicht elke engine bij het origineel komt, staat per engine vermeld, van Exac
 
 ## Engines die je FL Studio-installatie nodig hebben
 
-LYNX SHARE bevat geen code, audio of golfdata van Image-Line. Sommige engines hebben de golven, samples, impulsen of tabellen nodig die bij de originele plugin horen, en lezen die tijdens het draaien uit je eigen FL Studio-installatie. Zonder FL Studio spelen de meeste een dataset die LYNX SHARE zelf maakt, zodat ze op elke computer werken, maar niet precies als het origineel klinken; FL Keys heeft FL Studio nodig voor zijn samples.
+LYNX SHARE bevat geen code, audio of golfdata van Image-Line. Sommige engines hebben de golven, samples, impulsen of tabellen nodig die bij de originele plugin horen, en lezen die tijdens het draaien uit je eigen FL Studio-installatie. Zonder FL Studio spelen ze eigen datasets van LYNX SHARE, zodat ze op elke computer werken, maar niet precies als het origineel klinken. FL Keys speelt dan zijn eigen "Rhodes", "Grand Piano" en "Roto Organ"; zijn "mda Piano" heeft FL Studio nodig.
 
 | Type | Engines |
 |---|---|
 | Instrumenten | FL Keys, DirectWave, BassDrum, Toxic Biohazard, FL Slayer, MiniSynth, Kepler, Transistor Bass, Sawer, Autogun, Fruity DrumSynth Live, BooBass, Harmor, Harmless, GMS, Morphine |
 | Effecten | Hardcore, Maximus, Soundgoodizer, Fruity Convolver, Distructor, Vocodex |
 
-Als de bestanden niet worden gevonden, kan het toevoegen van zo'n engine mislukken met een melding dat de databestanden van een FL Studio-installatie niet zijn gevonden of niet konden worden gelezen.
+Het menu van het kanaalvenster schakelt een kanaal tussen de twee met `Gegevens van FL Studio gebruiken` en `Eigen gegevens van LYNX SHARE gebruiken`. De fabriekspresets van FL Studio, de rackcompressortypes van Harmless en Harmor en de presets A tot D van Soundgoodizer hebben de installatie nodig.
 
 ## Vervangers voor plugins van derden
 

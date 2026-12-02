@@ -1,9 +1,9 @@
 ---
-source: 562e27ae87
+source: ef08d93eb8
 ---
 ![La ventana Gestionar atajos: una lista con búsqueda de acciones con las teclas de cada una](/assets/img/wiki/shortcuts.webp)
 
-Estas son las teclas por defecto de la 0.1.32 alfa. `Ayuda › Atajos` (`F1`) muestra la hoja de atajos dentro de la app. `Opciones › Gestionar atajos...` abre el editor de la imagen, donde los cambias.
+Estas son las teclas por defecto de la 0.1.33 alfa. `Ayuda › Atajos` (`F1`) muestra la hoja de atajos dentro de la app. `Opciones › Gestionar atajos...` abre el editor de la imagen, donde los cambias.
 
 > En macOS la app muestra las teclas con nombres de Mac: Ctrl se muestra como ⌘ y Alt como ⌥.
 
@@ -136,9 +136,10 @@ Estas teclas funcionan solo en el diseño de lanzamiento de clips.
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copiar, cortar, pegar |
 | `Ctrl+B` | Duplicar |
 | `Del` | Elimina la selección |
-| `Up` / `Down` | Mueve la selección un semitono |
+| `Shift+Up` / `Shift+Down` | Mueve la selección un semitono |
 | `Ctrl+Up` / `Ctrl+Down` | Mueve la selección una octava |
-| `Left` / `Right` | Mueve la selección un paso de la cuadrícula |
+| `Shift+Left` / `Shift+Right` | Mueve la selección un paso de la cuadrícula |
+| `Up` / `Down` / `Left` / `Right` | Desplaza la vista. Con el extra de LYNX `Las flechas mueven la selección sin Mayús (LYNX)`, y en los diseños Clip-launch y Simple, mueven la selección |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Rota las notas dentro del compás |
 | `Backspace` | Desactiva o activa el ajuste |
 | `Ctrl+Q` | Cuantización rápida (inicios y longitudes) |
@@ -198,6 +199,8 @@ Cada tecla abre el cuadro de diálogo de una herramienta de notas en el Piano Ro
 | `Shift+Del` | Elimina los clips seleccionados y cierra los huecos |
 | `Shift+Left` / `Shift+Right` | Mueve los clips seleccionados un paso de ajuste a la izquierda, a la derecha |
 | `Shift+Up` / `Shift+Down` | Mueve los clips seleccionados una pista hacia arriba, hacia abajo |
+| `Up` / `Down` | Desplaza la vista una pista hacia arriba, hacia abajo |
+| `Alt+Up` / `Alt+Down` | Mueve las pistas seleccionadas hacia arriba, hacia abajo (desplaza la vista si no hay ninguna pista seleccionada) |
 | `Alt+Left` / `Alt+Right` | Empuja los clips seleccionados a la izquierda, a la derecha con un paso fino, sin ajuste. `Shift+Alt` hace lo mismo |
 | `Ctrl+D` | Deselecciona clips y tiempo |
 | `Shift+I` | Invierte la selección |
@@ -216,6 +219,7 @@ Cada tecla abre el cuadro de diálogo de una herramienta de notas en el Piano Ro
 | `9` | Invierte los clips de audio seleccionados |
 | `Ctrl+Ins` / `Ctrl+Del` | Inserta, quita la longitud de la selección de tiempo en todas las pistas |
 | `Ctrl+Alt+Ins` | Corta los clips e inserta espacio |
+| `Ins` | Corta el clip bajo el ratón en la línea de cuadrícula más cercana |
 | `Ctrl+Alt+Home` | Activa o desactiva el cambio de tamaño de clips desde la izquierda |
 | `Ctrl+Left` / `Ctrl+Right` | Selecciona el tiempo anterior, siguiente |
 | `Ctrl+Enter` | Selecciona el tiempo alrededor de la selección |
@@ -258,7 +262,9 @@ Cada tecla abre el cuadro de diálogo de una herramienta de notas en el Piano Ro
 | `Enter` | Carga el archivo en el canal seleccionado |
 | `Left` | Cierra la carpeta, o va a la carpeta superior |
 | `Right` | Abre la carpeta |
-| `F2` | Renombra el plugin seleccionado (base de plugins) |
+| `F2` / `Shift+F3` | Coincidencia anterior de la búsqueda |
+| `F3` | Coincidencia siguiente de la búsqueda |
+| `Ctrl+Up` | Cierra todas las carpetas |
 
 ## Conviene saber
 

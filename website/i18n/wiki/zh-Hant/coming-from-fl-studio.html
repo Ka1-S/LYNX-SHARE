@@ -17,8 +17,8 @@
 <p>每個引擎的等級，以及各自還缺少什麼，都在 <a href="https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/PLUGINS.md">PLUGINS.md</a> 中。另見<a href="/wiki/built-in/">內建樂器與效果器</a>。</p>
 <h2 id="what-needs-your-own-fl-studio-installation">哪些功能需要你自己的 FL Studio 安裝</h2>
 <p>開啟 <code>.flp</code> 不需要安裝 FL Studio。如果同一台電腦上裝有它，會多出兩樣東西：</p>
-<ul><li>FL Studio 的原廠取樣及其外掛資料庫，這樣不必掃描就能找到取樣和外掛。</li><li>部分引擎需要的內建波形、取樣、脈衝響應和表格（FL Keys、Soundgoodizer、Maximus，以及 PLUGINS.md 中標有劍號的其他引擎）。它們在執行時從你的安裝中讀取，並不隨 LYNX SHARE 發行。</li></ul>
-<p>在 Linux 上，LYNX SHARE 會在 Wine 下尋找 Windows 版的 FL Studio。在 macOS 上會尋找應用程式套件，但這一點尚未測試。</p>
+<ul><li>FL Studio 的原廠取樣及其外掛資料庫，這樣不必掃描就能找到取樣和外掛。</li><li>部分引擎需要的內建波形、取樣、脈衝響應和表格（FL Keys、Soundgoodizer、Maximus，以及 PLUGINS.md 中標有劍號的其他引擎）。它們在執行時從你的安裝中讀取，並不隨 LYNX SHARE 發行。沒有 FL Studio 時，這些引擎會改為播放 LYNX SHARE 自己的資料集（FL Keys 播放它自己的「Rhodes」、「Grand Piano」和「Roto Organ」），因此聽起來接近原版，但並不相同。FL Studio 的原廠預設集、FL Keys 的「mda Piano」、Harmless 和 Harmor 的機架壓縮器類型，以及 Soundgoodizer 的預設集 A 到 D 仍需要安裝 FL Studio。</li></ul>
+<p>在 Linux 上，LYNX SHARE 會在 Wine 下尋找 Windows 版的 FL Studio。在 macOS 上會尋找應用程式套件，但這一點尚未測試。如果找不到你的安裝，例如它位於 Linux 上掛載的 Windows 磁碟機中，請在 <code>FL Studio 資料夾</code> 中選擇它的資料夾，這個項目位於 <code>選項 › 檔案設定（搜尋資料夾）...</code>。</p>
 <h2 id="export-back-to-flp">匯出回 .flp</h2>
 <ol><li>選擇 <code>檔案 › 匯出 › FL Studio 專案...</code>。</li><li>選擇 <code>FL Studio 專案 (.flp)</code> 或 <code>壓縮循環包 (.zip，含全部取樣)</code>。</li><li>選擇 FL Studio 沒有的東西要如何處理：算繪為音訊（聽起來相同），或使用最接近的 FL 外掛（仍可編輯，聽起來可能不同，且僅限 LYNX 的樂器會被略過）。</li></ol>
 <p>這個檔案是 FL Studio 2026 專案。取樣器、音訊片段、FL 自己的產生器和效果器、第三方外掛（在 Fruity Wrapper 內）、樣式、播放清單、混音器和自動化，都會連同設定一起轉過去。報告會列出哪些完全照原樣轉出，哪些被算繪、取代或略過。</p>

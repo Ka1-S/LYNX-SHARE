@@ -1,5 +1,5 @@
 ---
-source: 8efeb22d7c
+source: 3ab5da0fe5
 ---
 ![De Piano Roll](/assets/img/pianoroll.webp)
 
@@ -59,7 +59,7 @@ Klik op de liniaal om de positie in te stellen. `Ctrl`+slepen, met rechts slepen
 |---|---|
 | Snap | "Hoofd" volgt de snap in de hoofdwerkbalk, of kies er een voor dit venster. |
 | Akkoord | Klikken maakt het gekozen akkoord, met de aangeklikte noot als grondtoon. `Shift+N` gaat terug naar losse noten. Dezelfde lijst is `Akkoordstempel` in het menu van de Piano Roll. |
-| Toonladder | Licht de noten van een toonladder op. Een aparte knop snapt nieuwe en verplaatste noten, en binnenkomende MIDI, naar de gekozen toonladder. Verplaatste noten gaan dan in toonladderstappen, zodat een akkoord in de toonladder blijft, en `Up` en `Down` verplaatsen één toonladderstap. |
+| Toonladder | Licht de noten van een toonladder op. Een aparte knop snapt nieuwe en verplaatste noten, en binnenkomende MIDI, naar de gekozen toonladder. Verplaatste noten gaan dan in toonladderstappen, zodat een akkoord in de toonladder blijft, en `Shift+Up` en `Shift+Down` verplaatsen één toonladderstap. |
 | Slide (`S`) | Nieuwe noten zijn slide-noten. De noot die klinkt glijdt naar ze toe (808 glide). |
 | Ghost notes (`Alt+V`) | Toont de noten van de andere kanalen achter de jouwe. |
 | Nootkleur | Nieuwe noten krijgen deze kleur. Er zijn er 16. |
@@ -97,9 +97,10 @@ De kolom `Scripts` van het menu `Extra` toont de Piano Roll-scripts: die van LYN
 | Kopiëren, knippen, plakken | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Kopieert, knipt of plakt noten |
 | Dupliceren | `Ctrl+B` | Dupliceert de selectie |
 | Verwijderen | `Del` | Verwijdert de selectie |
-| Transponeren | `Up` / `Down` | Verplaatst de selectie een halve toon |
+| Transponeren | `Shift+Up` / `Shift+Down` | Verplaatst de selectie een halve toon |
 | Octaaf transponeren | `Ctrl+Up` / `Ctrl+Down` | Verplaatst de selectie een octaaf |
-| Nudgen | `Left` / `Right` | Verplaatst de selectie een rasterstap |
+| Nudgen | `Shift+Left` / `Shift+Right` | Verplaatst de selectie een rasterstap |
+| Scrollen | `Up` / `Down` / `Left` / `Right` | Scrolt de weergave. Met de LYNX-extra `Pijltjestoetsen verplaatsen de selectie zonder Shift (LYNX)`, en in de Clip-launch- en Simple-indeling, verplaatsen ze de selectie |
 | Snel kwantiseren | `Ctrl+Q` | Kwantiseert begin en lengte |
 | Begin kwantiseren | `Shift+Q` | Kwantiseert alleen het begin |
 | Chop | `Ctrl+U` | Hakt de noten op het raster |

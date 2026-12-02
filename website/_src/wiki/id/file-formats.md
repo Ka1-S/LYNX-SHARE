@@ -1,7 +1,7 @@
 ---
-source: 83ea256248
+source: c1884af396
 ---
-LYNX SHARE menyimpan proyek sebagai file `.lynx`. Program ini juga membuka proyek dari program lain, memuat file audio yang umum, dan mengekspor audio, MIDI, dan proyek untuk program lain. Tabel mencantumkan setiap format di 0.1.32 alpha.
+LYNX SHARE menyimpan proyek sebagai file `.lynx`. Program ini juga membuka proyek dari program lain, memuat file audio yang umum, dan mengekspor audio, MIDI, dan proyek untuk program lain. Tabel mencantumkan setiap format di 0.1.33 alpha.
 
 Proyek yang dibuka dari format program lain adalah impor. `File › Simpan` lalu menanyakan tempat menulis file `.lynx`, dan file aslinya tidak pernah diubah.
 
@@ -27,14 +27,14 @@ Proyek yang dibuka dari format program lain adalah impor. `File › Simpan` lalu
 | `.blx` | `File › Buka...`, atau foldernya dengan impor `Folder...` Alur kerja sederhana | Tidak | Proyek BandLab yang diunduh oleh Cakewalk atau Sonar, sebagai track Alur kerja sederhana dengan region, tempo, nada dasar, mix, otomasi volume dan pan, dan efek umum. Parsial: suara instrumen BandLab dan pedal lainnya dicantumkan di laporan impor |
 | `.mid`, `.midi` | `File › Buka...` membuat proyek baru. `File › Impor › File MIDI...` dan Piano Roll mengimpor ke proyek yang sedang terbuka | `File › Ekspor › File MIDI...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `File › Buka...` | Tidak | Modul tracker (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). Instrumennya menjadi channel Sampler dengan sample-nya, lagunya menjadi klip pattern dengan perubahan temponya, dan `Tampilan › Tracker` mengedit not-notnya. Sebagian: efek seperti slide, vibrato dan arpeggio, envelope, serta perubahan volume pada not yang sedang berbunyi dicantumkan di laporan impor |
-| `.wav` | Sebagai sample atau clip audio | `File › Ekspor › File Wave...`, 16 bit, 24 bit, atau 32 bit float | Dither, informasi tempo, marker loop, dan marker Playlist bersifat opsional |
+| `.wav` | Sebagai sample atau clip audio. Cue point dan region-nya tampil sebagai bendera di clip, dan `Salin penanda file ke Playlist` di menu clip menjadikannya marker lagu | `File › Ekspor › File Wave...`, 16 bit, 24 bit, atau 32 bit float | Dither, informasi tempo, marker loop, dan marker Playlist bersifat opsional |
 | `.mp3` | Sebagai sample atau clip audio | `File › Ekspor › File MP3...` | Bitrate konstan |
 | `.ogg` | Sebagai sample atau clip audio | `File › Ekspor › File OGG...` | |
 | `.flac` | Sebagai sample atau clip audio | `File › Ekspor › File FLAC...`, kompresi 0 sampai 8 | Lossless di setiap level |
 | `.aif`, `.aiff` | Sebagai sample atau clip audio | `File › Ekspor › File AIFF...`, 16 bit atau 24 bit | |
 | `.m4a` | – | `File › Ekspor › File M4A...` | Hanya ekspor. AAC dengan encoder sistem di Windows dan macOS; tidak tersedia di Linux |
 | `.wv` | Sebagai sample | Tidak | Sample WavPack, seperti yang disertakan di paket FL Studio |
-| `.sf2`, `.sf3` | Dimainkan oleh LYNX Soundfont. Preset juga bisa dibuka sebagai program DirectWave: `Buka di DirectWave` di Browser, atau `Buka program / bank...` milik DirectWave | Tidak | SoundFont. Sebagai program DirectWave, zone, loop, tuning, envelope volume, filter, envelope modulasi, dan vibrato dipetakan ke kontrol DirectWave |
+| `.sf2`, `.sf3` | Dimainkan oleh LYNX Soundfont. Preset juga bisa dibuka sebagai program DirectWave: `Buka di DirectWave` atau `Kirim ke DirectWave terpilih` di Browser, atau `Buka program / bank...` milik DirectWave | Tidak | SoundFont. Sebagai program DirectWave, zone, loop, tuning, envelope volume, filter, envelope modulasi, dan vibrato dipetakan ke kontrol DirectWave |
 | `.dwp`, `.dwb` | Klik ganda di Browser, drop di Channel Rack, atau `Buka program / bank...` milik DirectWave | Simpan program dan bank DirectWave | Program dan bank DirectWave. Sample dicari di tempat DirectWave mencarinya |
 | `.gig` | Sebagai channel DirectWave | Tidak | Instrumen GigaStudio: layer velocity, round robin, sample release-trigger, keyswitch, loop, tuning, envelope amp, dan sample terkompresi. Filter, LFO, dan crossfade dicantumkan di laporan impor |
 | `.nki` | Sebagai channel DirectWave, atau `Buka program / bank...` milik DirectWave | Tidak | Instrumen Kontakt yang tidak dilindungi (Kontakt 1 sampai 8): zone, loop, tuning, round robin, grup release-trigger dan keyswitch. Instrumen yang memakai skrip membawa sample dan mapping-nya. Library yang dilindungi ditolak dan tidak pernah didekripsi: untuk library itu, muat Kontakt sebagai plugin |
@@ -49,6 +49,7 @@ Proyek yang dibuka dari format program lain adalah impor. `File › Simpan` lalu
 | Perintah | Fungsinya |
 |---|---|
 | Opsi `File` di jendela ekspor | Stem: satu file per insert mixer, per channel, atau per channel hanya dengan instrumen |
+| `Output perangkat keras, satu kanal masing-masing (LYNX)` di kotak `Channel` pada jendela ekspor | Satu file dengan satu channel untuk setiap output perangkat audio, sesuai kotak output Mixer mengirim insert ke sana (bed 5.1 atau 7.1, stem untuk rig live). WAV atau AIFF; FLAC sampai 8 channel |
 | `File › Ekspor › Semua track Playlist` | Satu file per track Playlist |
 | `File › Ekspor › Semua grup track Playlist` | Satu file per grup track |
 | `File › Ekspor › Master...` | Me-render proyek dan me-master-nya ke target loudness, di komputermu |

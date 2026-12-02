@@ -1,5 +1,5 @@
 ---
-source: ee6ca2a4d9
+source: aa0e682efd
 ---
 LYNX SHARE는 익숙한 작업 방식을 그대로 유지합니다. 채널 랙, 패턴, 플레이리스트, 믹서가 있고 키도 같습니다. `.flp` 프로젝트를 바로 열고, 같은 형식으로 다시 쓸 수도 있습니다.
 
@@ -69,9 +69,9 @@ FL Studio 자체의 제너레이터와 이펙트는 불러오지 않습니다. L
 `.flp`는 FL Studio가 없어도 열립니다. 같은 컴퓨터에 설치되어 있으면 두 가지가 더해집니다.
 
 - FL Studio의 공장 샘플과 플러그인 데이터베이스가 있으면 스캔 없이도 샘플과 플러그인을 찾습니다.
-- 일부 엔진에 필요한 내장 웨이브, 샘플, 임펄스, 테이블(FL Keys, Soundgoodizer, Maximus와 PLUGINS.md에서 칼 표시가 붙은 나머지)입니다. 이것들은 실행할 때 설치된 곳에서 읽으며 LYNX SHARE에 포함되어 있지 않습니다.
+- 일부 엔진에 필요한 내장 웨이브, 샘플, 임펄스, 테이블(FL Keys, Soundgoodizer, Maximus와 PLUGINS.md에서 칼 표시가 붙은 나머지)입니다. 이것들은 실행할 때 설치된 곳에서 읽으며 LYNX SHARE에 포함되어 있지 않습니다. FL Studio가 없으면 이 엔진들은 대신 LYNX SHARE 자체 데이터 세트를 재생하므로(FL Keys는 자체 "Rhodes", "Grand Piano", "Roto Organ"을 재생합니다) 원본에 가깝지만 똑같지는 않은 소리가 납니다. FL Studio의 공장 프리셋, FL Keys의 "mda Piano", Harmless와 Harmor의 랙 컴프레서 유형, Soundgoodizer의 프리셋 A~D는 여전히 설치가 필요합니다.
 
-Linux에서는 Wine으로 설치한 Windows용 FL Studio를 찾습니다. macOS에서는 앱 번들을 찾지만 테스트하지 않았습니다.
+Linux에서는 Wine으로 설치한 Windows용 FL Studio를 찾습니다. macOS에서는 앱 번들을 찾지만 테스트하지 않았습니다. 설치를 찾지 못하면(예: Linux에 마운트한 Windows 드라이브에 있을 때) `FL Studio 폴더` 항목에서 그 폴더를 고르세요. 이 항목은 `옵션 › 파일 설정(검색 폴더)...`에 있습니다.
 
 ## .flp로 다시 내보내기
 

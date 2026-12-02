@@ -1,5 +1,5 @@
 ---
-source: 96c7b1f3ff
+source: dd0a76af8f
 ---
 Diese Seite geht einmal den ganzen Weg durch: ein Drum-Pattern, eine Melodie, ein Arrangement, ein Mix und eine exportierte Datei. Jeder Abschnitt verweist auf die Seite, die sein Fenster vollständig behandelt. Wenn du an irgendeiner Stelle nichts hörst, lies [Audio einrichten](/wiki/audio-setup/).
 
@@ -12,7 +12,7 @@ Diese Seite geht einmal den ganzen Weg durch: ein Drum-Pattern, eine Melodie, ei
 5. Gib den Zeilen Clap, Hat und Snare ihre eigenen Steps.
 6. Drücke `F2`, um das Pattern zu benennen und zu färben.
 
-Um einen Sound hinzuzufügen, der noch fehlt, klicke unter der letzten Zeile auf das Feld `+ Kanal hinzufügen` und wähle im Menü ein Instrument. Um ein eigenes Sample zu verwenden, öffne den [Browser](/wiki/browser/) mit `Alt+F8`, klicke eine Audiodatei an, um sie zu hören, und doppelklicke sie, um sie als neuen Kanal hinzuzufügen.
+Um einen Sound hinzuzufügen, der noch fehlt, klicke unter der letzten Zeile auf das Feld `+ Kanal hinzufügen` und wähle im Menü ein Instrument. Um ein eigenes Sample zu verwenden, öffne den [Browser](/wiki/browser/) mit `Alt+F8`, klicke eine Audiodatei an, um sie zu hören, und ziehe sie auf das Channel Rack, um sie als neuen Kanal hinzuzufügen.
 
 ## Eine Melodie schreiben
 

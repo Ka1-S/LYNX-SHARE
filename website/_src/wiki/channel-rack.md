@@ -10,7 +10,7 @@ The Channel rack lists every instrument (channel) in the project, one per row, a
 ## Make a drum pattern
 
 1. Press `F6` to show the Channel rack.
-2. Click the `+ add channel` box below the last row and pick an instrument from the menu. You can also double-click a sample in the [Browser](/wiki/browser/) to get a new sampler channel.
+2. Click the `+ add channel` box below the last row and pick an instrument from the menu. You can also drag a sample from the [Browser](/wiki/browser/) onto the rack to get a new sampler channel.
 3. Click steps in the channel's row to switch them on. Drag to draw a run of steps.
 4. Right-click a step to erase it.
 5. Press `Space` to play. In Pattern mode the pattern loops.

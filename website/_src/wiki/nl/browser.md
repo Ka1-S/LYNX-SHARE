@@ -1,5 +1,5 @@
 ---
-source: 8df354b49e
+source: 6c5f1723f9
 ---
 ![De Browser links met zijn drie tabs, het zoekvak, de mappenboom en de voorbeluisterstrook](/assets/img/wiki/browser-tree.webp)
 
@@ -10,7 +10,7 @@ De Browser toont je samplemappen, de inhoud van het huidige project en de plugin
 1. Druk op `Alt+F8` om de Browser te tonen.
 2. Klik in de tab `ALLES` op een map om hem te openen.
 3. Klik op een audiobestand om het te horen. Met `Up` en `Down` loop je door de bestanden en beluister je ze een voor een.
-4. Dubbelklik op het bestand voor een nieuw kanaal met de sample in het [Channel Rack](/wiki/channel-rack/).
+4. Sleep het bestand naar het [Channel Rack](/wiki/channel-rack/) voor een nieuw kanaal met de sample, of rechtsklik erop en kies `Openen in een nieuw kanaal`.
 5. Of sleep het bestand naar de [Playlist](/wiki/playlist/) voor een audioclip.
 
 ## Tabs
@@ -31,7 +31,8 @@ De Browser toont je samplemappen, de inhoud van het huidige project en de plugin
 
 | Actie | Wat het doet |
 |---|---|
-| Dubbelklikken | Nieuw kanaal met de sample |
+| Dubbelklikken | Speelt het bestand opnieuw voor, zoals in FL Studio. Met de LYNX-extra `Dubbelklik op een sample in de Browser om het aan een nieuw kanaal toe te voegen (LYNX)` voegt het een nieuw kanaal met de sample toe, en in de Clip-launch-indeling altijd |
+| Rechtsklik › `Openen in een nieuw kanaal` | Nieuw kanaal met de sample |
 | Naar het Channel Rack slepen | Nieuw kanaal, of laat het op een rij vallen om het daar te laden |
 | Naar de Playlist slepen | Audioclip |
 | `Enter` | Laadt het bestand in het geselecteerde kanaal |
@@ -39,11 +40,14 @@ De Browser toont je samplemappen, de inhoud van het huidige project en de plugin
 
 Met de laatste kun je verschillende samples ter plekke beluisteren terwijl het pattern speelt.
 
+Het rechtsklikmenu van een sample heeft ook `Naar de Playlist sturen als audioclip`, `Openen in een nieuw Sampler-kanaal`, `Openen in een nieuw Fruity Granulizer-kanaal`, `Openen in een nieuw Fruity Slicer-kanaal` en `Openen in een nieuw Slicex-kanaal`.
+
 ## Andere bestandstypen
 
 - **Project**: dubbelklikken opent het.
 - **MIDI-bestand**: dubbelklikken opent het als project.
-- **SoundFont of SFZ**: klikken speelt het voor, dubbelklikken maakt een LYNX Soundfont-kanaal (of laadt het in het geselecteerde kanaal).
+- **SoundFont of SFZ**: klikken speelt het voor, dubbelklikken maakt een LYNX Soundfont-kanaal (of laadt het in het geselecteerde kanaal). Bij een `.sf2` of `.sf3` opent rechtsklik › `Openen in DirectWave` de preset als nieuw DirectWave-kanaal en laadt `Naar de geselecteerde DirectWave sturen` hem in het geselecteerde DirectWave-kanaal.
+- **DirectWave-, GigaStudio- of Kontakt-instrument** (`.dwp`, `.dwb`, `.gig`, onbeveiligde `.nki`): dubbelklikken, of rechtsklik › `Openen in een nieuw kanaal`, maakt er een DirectWave-kanaal mee, en `Naar het geselecteerde kanaal sturen` laadt het in het geselecteerde DirectWave-kanaal. Een `.gig` met meerdere instrumenten vraagt welk je wilt. Beveiligde Kontakt-bibliotheken worden geweigerd.
 - **Mixerpreset**: dubbelklikken laadt het op de geselecteerde Mixer-inserts, of sleep het naar een insert.
 - **Effectpreset**: sleep het naar een Mixer-insert.
 
@@ -53,7 +57,7 @@ Het onderdeel Plugindatabase toont de ingebouwde instrumenten en effecten van LY
 
 - Dubbelklik op een instrument om het als nieuw kanaal toe te voegen, of sleep het naar het Channel Rack.
 - Dubbelklik op een effect om het toe te voegen aan de geselecteerde [Mixer](/wiki/mixer/)-insert, of sleep het naar een insert of een effectslot.
-- `F2` hernoemt de geselecteerde plugin.
+- Rechtsklik op een plugin en kies `Hernoemen...` om hem te hernoemen. Daar is standaard geen toets voor: `F2` is in FL Studio de toets voor de vorige zoektreffer.
 - Rechtsklik op een plugin en kies `Naar map verplaatsen` om plugins in mappen te sorteren. Het slotmenu van de Mixer en het toevoegmenu van het Channel Rack tonen dan elke hoofdmap.
 
 ## De tab PROJECT
@@ -80,7 +84,7 @@ Gebruik `Map toevoegen` in de maplijst van de Browser om een map met samples, pr
 
 ## Toetsen
 
-De pijltoetsen, `Enter` en `F2` werken alleen als de Browser de focus heeft.
+De pijltoetsen, `Enter`, `F2` en `F3` werken alleen als de Browser de focus heeft.
 
 | Commando | Toets | Wat het doet |
 |---|---|---|
@@ -93,14 +97,16 @@ De pijltoetsen, `Enter` en `F2` werken alleen als de Browser de focus heeft.
 | Map openen | `Right` | Opent een map |
 | Laden | `Enter` | Laadt het bestand in het geselecteerde kanaal |
 | Doorlopen en laden | `Shift+Up` / `Shift+Down` | Gaat naar het vorige of volgende bestand en laadt het in het geselecteerde kanaal |
-| Plugin hernoemen | `F2` | Hernoemt de geselecteerde plugin in de Plugindatabase |
+| Vorige zoektreffer | `F2` / `Shift+F3` | Selecteert het vorige item dat bij de zoekopdracht past |
+| Volgende zoektreffer | `F3` | Selecteert het volgende item dat bij de zoekopdracht past |
+| Structuur inklappen | `Ctrl+Up` | Sluit alle mappen |
 
 ## Goed om te weten
 
 - Een map uit de lijst halen verwijdert hem niet van de schijf.
 - `F8` en `Alt+F8` zijn verschillende dingen. `F8` is de Plugin-kiezer, `Alt+F8` is de Browser.
 - Zoekresultaten komen uit een index die op de achtergrond wordt opgebouwd. Met `Zoekindex vernieuwen` in het menu van de Browser bouw je hem opnieuw op.
-- `Enter` laadt het bestand in het geselecteerde kanaal. Dubbelklikken maakt een nieuw kanaal.
+- `Enter` laadt het bestand in het geselecteerde kanaal. Dubbelklikken op een sample speelt het alleen voor, tenzij de LYNX-extra `Dubbelklik op een sample in de Browser om het aan een nieuw kanaal toe te voegen (LYNX)` aan staat (de Clip-launch-indeling voegt het altijd toe).
 
 ## Gerelateerd
 

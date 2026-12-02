@@ -1,5 +1,5 @@
 ---
-source: 8df354b49e
+source: 6c5f1723f9
 ---
 ![Der Browser links mit seinen drei Reitern, dem Suchfeld, dem Ordnerbaum und der Vorschauleiste](/assets/img/wiki/browser-tree.webp)
 
@@ -10,7 +10,7 @@ Der Browser listet deine Sample-Ordner, den Inhalt des aktuellen Projekts und di
 1. Drücke `Alt+F8`, um den Browser anzuzeigen.
 2. Klicke im Reiter `ALLE` auf einen Ordner, um ihn zu öffnen.
 3. Klicke auf eine Audiodatei, um sie anzuhören. Mit `Up` und `Down` gehst du durch die Dateien und hörst jede vor.
-4. Doppelklicke die Datei, um einen neuen Kanal mit dem Sample im [Channel Rack](/wiki/channel-rack/) zu erhalten.
+4. Ziehe die Datei auf das [Channel Rack](/wiki/channel-rack/), um einen neuen Kanal mit dem Sample zu erhalten, oder klicke sie mit rechts an und wähle `In einem neuen Kanal öffnen`.
 5. Oder ziehe die Datei auf die [Playlist](/wiki/playlist/), um einen Audioclip zu erhalten.
 
 ## Reiter
@@ -31,7 +31,8 @@ Der Browser listet deine Sample-Ordner, den Inhalt des aktuellen Projekts und di
 
 | Aktion | Was sie bewirkt |
 |---|---|
-| Doppelklick | Neuer Kanal mit dem Sample |
+| Doppelklick | Hört die Datei erneut vor, wie in FL Studio. Mit dem LYNX-Extra `Doppelklick auf ein Sample im Browser fügt es in einem neuen Kanal hinzu (LYNX)` fügt er einen neuen Kanal mit dem Sample hinzu, im Clip-launch-Layout immer |
+| Rechtsklick › `In einem neuen Kanal öffnen` | Neuer Kanal mit dem Sample |
 | Auf das Channel Rack ziehen | Neuer Kanal, oder auf eine Zeile ziehen, um es dort zu laden |
 | Auf die Playlist ziehen | Audioclip |
 | `Enter` | Lädt die Datei in den gewählten Kanal |
@@ -39,11 +40,14 @@ Der Browser listet deine Sample-Ordner, den Inhalt des aktuellen Projekts und di
 
 Mit der letzten Aktion kannst du verschiedene Samples direkt an Ort und Stelle probehören, während das Pattern läuft.
 
+Das Rechtsklick-Menü eines Samples hat außerdem `Als Audioclip an die Playlist senden`, `In neuem Sampler-Kanal öffnen`, `In neuem Fruity-Granulizer-Kanal öffnen`, `In neuem Fruity-Slicer-Kanal öffnen` und `In neuem Slicex-Kanal öffnen`.
+
 ## Andere Dateitypen
 
 - **Projekt**: Doppelklick öffnet es.
 - **MIDI-Datei**: Doppelklick öffnet sie als Projekt.
-- **SoundFont oder SFZ**: Klick hört sie vor, Doppelklick erzeugt einen LYNX-Soundfont-Kanal (oder lädt sie in den gewählten).
+- **SoundFont oder SFZ**: Klick hört sie vor, Doppelklick erzeugt einen LYNX-Soundfont-Kanal (oder lädt sie in den gewählten). Bei einer `.sf2` oder `.sf3` öffnet Rechtsklick › `In DirectWave öffnen` das Preset als neuen DirectWave-Kanal, und `An das ausgewählte DirectWave senden` lädt es in den gewählten DirectWave-Kanal.
+- **DirectWave-, GigaStudio- oder Kontakt-Instrument** (`.dwp`, `.dwb`, `.gig`, ungeschütztes `.nki`): Ein Doppelklick oder Rechtsklick › `In einem neuen Kanal öffnen` erzeugt damit einen DirectWave-Kanal, und `An den ausgewählten Kanal senden` lädt es in den gewählten DirectWave-Kanal. Eine `.gig` mit mehreren Instrumenten fragt, welches du willst. Geschützte Kontakt-Bibliotheken werden abgelehnt.
 - **Mixer-Preset**: Doppelklick lädt es auf die gewählten Mixer-Inserts, oder ziehe es auf ein Insert.
 - **Effekt-Preset**: Ziehe es auf ein Mixer-Insert.
 
@@ -53,7 +57,7 @@ Der Eintrag Plugin-Datenbank listet die eingebauten Instrumente und Effekte von 
 
 - Doppelklicke ein Instrument, um es als neuen Kanal hinzuzufügen, oder ziehe es auf das Channel Rack.
 - Doppelklicke einen Effekt, um ihn zum gewählten [Mixer](/wiki/mixer/)-Insert hinzuzufügen, oder ziehe ihn auf ein Insert oder einen Effekt-Slot.
-- `F2` benennt das gewählte Plugin um.
+- Klicke mit rechts auf ein Plugin und wähle `Umbenennen...`, um es umzubenennen. Dafür gibt es standardmäßig keine Taste: `F2` ist in FL Studio die Taste für den vorherigen Suchtreffer.
 - Klicke mit rechts auf ein Plugin und wähle `In Ordner verschieben`, um Plugins in Ordner zu sortieren. Das Slot-Menü des Mixers und das Hinzufügen-Menü des Channel Racks listen dann jeden obersten Ordner auf.
 
 ## Der Reiter PROJEKT
@@ -80,7 +84,7 @@ Mit `Ordner hinzufügen` in der Ordnerliste des Browsers fügst du einen Ordner 
 
 ## Tasten
 
-Die Pfeiltasten, `Enter` und `F2` funktionieren nur, wenn der Browser den Fokus hat.
+Die Pfeiltasten, `Enter`, `F2` und `F3` funktionieren nur, wenn der Browser den Fokus hat.
 
 | Befehl | Taste | Was sie bewirkt |
 |---|---|---|
@@ -93,14 +97,16 @@ Die Pfeiltasten, `Enter` und `F2` funktionieren nur, wenn der Browser den Fokus 
 | Ordner öffnen | `Right` | Öffnet einen Ordner |
 | Laden | `Enter` | Lädt die Datei in den gewählten Kanal |
 | Weitergehen und laden | `Shift+Up` / `Shift+Down` | Springt zur vorherigen oder nächsten Datei und lädt sie in den gewählten Kanal |
-| Plugin umbenennen | `F2` | Benennt das gewählte Plugin in der Plugin-Datenbank um |
+| Vorheriger Suchtreffer | `F2` / `Shift+F3` | Wählt das vorherige Element, das zur Suche passt |
+| Nächster Suchtreffer | `F3` | Wählt das nächste Element, das zur Suche passt |
+| Struktur einklappen | `Ctrl+Up` | Schließt alle Ordner |
 
 ## Gut zu wissen
 
 - Einen Ordner aus der Liste zu entfernen, löscht ihn nicht von der Festplatte.
 - `F8` und `Alt+F8` sind zwei verschiedene Dinge. `F8` ist die Plugin-Auswahl, `Alt+F8` ist der Browser.
 - Suchergebnisse stammen aus einem Index, der im Hintergrund aufgebaut wird. `Suchindex aktualisieren` im Menü des Browsers baut ihn neu auf.
-- `Enter` lädt die Datei in den gewählten Kanal. Ein Doppelklick erzeugt einen neuen Kanal.
+- `Enter` lädt die Datei in den gewählten Kanal. Ein Doppelklick auf ein Sample hört es nur vor, außer das LYNX-Extra `Doppelklick auf ein Sample im Browser fügt es in einem neuen Kanal hinzu (LYNX)` ist an (das Clip-launch-Layout fügt es immer hinzu).
 
 ## Verwandt
 

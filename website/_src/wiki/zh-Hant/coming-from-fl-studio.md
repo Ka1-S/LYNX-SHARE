@@ -1,5 +1,5 @@
 ---
-source: ee6ca2a4d9
+source: aa0e682efd
 ---
 LYNX SHARE 保留了你熟悉的工作流程：通道機架、樣式、播放清單和混音器，按鍵也一樣。它可以直接開啟 `.flp` 專案，也能把專案寫回去。
 
@@ -69,9 +69,9 @@ FL Studio 自己的產生器和效果器不會被載入。LYNX SHARE 用重新�
 開啟 `.flp` 不需要安裝 FL Studio。如果同一台電腦上裝有它，會多出兩樣東西：
 
 - FL Studio 的原廠取樣及其外掛資料庫，這樣不必掃描就能找到取樣和外掛。
-- 部分引擎需要的內建波形、取樣、脈衝響應和表格（FL Keys、Soundgoodizer、Maximus，以及 PLUGINS.md 中標有劍號的其他引擎）。它們在執行時從你的安裝中讀取，並不隨 LYNX SHARE 發行。
+- 部分引擎需要的內建波形、取樣、脈衝響應和表格（FL Keys、Soundgoodizer、Maximus，以及 PLUGINS.md 中標有劍號的其他引擎）。它們在執行時從你的安裝中讀取，並不隨 LYNX SHARE 發行。沒有 FL Studio 時，這些引擎會改為播放 LYNX SHARE 自己的資料集（FL Keys 播放它自己的「Rhodes」、「Grand Piano」和「Roto Organ」），因此聽起來接近原版，但並不相同。FL Studio 的原廠預設集、FL Keys 的「mda Piano」、Harmless 和 Harmor 的機架壓縮器類型，以及 Soundgoodizer 的預設集 A 到 D 仍需要安裝 FL Studio。
 
-在 Linux 上，LYNX SHARE 會在 Wine 下尋找 Windows 版的 FL Studio。在 macOS 上會尋找應用程式套件，但這一點尚未測試。
+在 Linux 上，LYNX SHARE 會在 Wine 下尋找 Windows 版的 FL Studio。在 macOS 上會尋找應用程式套件，但這一點尚未測試。如果找不到你的安裝，例如它位於 Linux 上掛載的 Windows 磁碟機中，請在 `FL Studio 資料夾` 中選擇它的資料夾，這個項目位於 `選項 › 檔案設定（搜尋資料夾）...`。
 
 ## 匯出回 .flp
 

@@ -1,5 +1,5 @@
 ---
-source: ee6ca2a4d9
+source: aa0e682efd
 ---
 O LYNX SHARE mantém o layout que você conhece: um Channel Rack, patterns, uma Playlist e um Mixer, com as mesmas teclas. Ele abre projetos `.flp` diretamente e pode gravar um de volta.
 
@@ -69,9 +69,9 @@ O nível de cada motor, e o que ainda falta em cada um, está em [PLUGINS.md](ht
 Abrir um `.flp` funciona sem o FL Studio instalado. Uma instalação no mesmo computador acrescenta duas coisas:
 
 - Os samples de fábrica do FL Studio e o banco de dados de plugins dele, para que samples e plugins sejam encontrados sem uma busca.
-- As ondas, samples, impulsos e tabelas embutidos de que alguns motores precisam (FL Keys, Soundgoodizer, Maximus e os outros marcados com um sinal de adaga no PLUGINS.md). Eles são lidos da sua instalação em tempo de execução e não vão junto com o LYNX SHARE.
+- As ondas, samples, impulsos e tabelas embutidos de que alguns motores precisam (FL Keys, Soundgoodizer, Maximus e os outros marcados com um sinal de adaga no PLUGINS.md). Eles são lidos da sua instalação em tempo de execução e não vão junto com o LYNX SHARE. Sem o FL Studio, esses motores tocam os conjuntos de dados próprios do LYNX SHARE (o FL Keys toca seus próprios "Rhodes", "Grand Piano" e "Roto Organ"), então soam parecidos com o original, mas não iguais. Os presets de fábrica do FL Studio, o "mda Piano" do FL Keys, os tipos de compressor do rack do Harmless e do Harmor e os presets A a D do Soundgoodizer continuam precisando da instalação.
 
-No Linux, o LYNX SHARE procura um FL Studio do Windows no Wine. No macOS ele procura o pacote do app, mas isso não foi testado.
+No Linux, o LYNX SHARE procura um FL Studio do Windows no Wine. No macOS ele procura o pacote do app, mas isso não foi testado. Se a sua instalação não for encontrada, por exemplo num disco do Windows montado no Linux, escolha a pasta dela em `Pasta do FL Studio` em `Opções › Configurações de arquivos (pastas de busca)...`.
 
 ## Exportar de volta para .flp
 

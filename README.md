@@ -59,8 +59,9 @@ between them at any time in *View › Layout style*; the project stays the same,
    (`.flm`) open in it.
 
 It opens FL Studio (`.flp`), Ableton Live (`.als`), FL Studio Mobile (`.flm`), DAWproject (`.dawproject`), GarageBand
-(`.band`) and BandLab (`.blx`) projects, zipped FL Studio projects and tracker modules (`.mod`, `.xm`, `.s3m`, `.it`),
-and exports `.flp`, `.als`, `.dawproject` and `.flm` back, so your work is not locked in. It runs on Windows, macOS and
+(`.band`) and BandLab (`.blx`) projects, zipped FL Studio projects, tracker modules (`.mod`, `.xm`, `.s3m`, `.it`), MIDI
+files and video files, plays DirectWave, SoundFont, GigaStudio and unprotected Kontakt instruments, and exports `.flp`,
+`.als`, `.dawproject`, `.flm` and MIDI back, so your work is not locked in. It runs on Windows, macOS and
 Linux (x86_64 and arm64), works fully offline, is written from scratch in C++20 with JUCE 8, is licensed under the
 AGPL-3.0, and is still an **alpha**.
 
@@ -77,7 +78,7 @@ AGPL-3.0, and is still an **alpha**.
 | | |
 |---|---|
 | 🎹 **The FL Studio workflow** | Channel Rack, Piano Roll, Playlist with several arrangements, and a Mixer with up to 500 inserts, sends and sidechain. The default layout, never watered down. |
-| 📂 **Your projects come with you** | Opens `.flp` (also zipped), `.als` (Live 11 and 12), `.flm`, `.dawproject`, GarageBand `.band`, BandLab `.blx` and tracker modules (`.mod`, `.xm`, `.s3m`, `.it`); exports `.flp`, `.als`, `.dawproject` and `.flm`. FL Studio's native plugins play on LYNX SHARE's own engines, so a project that uses them plays without FL Studio installed. |
+| 📂 **Your projects come with you** | Opens `.flp` (also zipped), `.als` (Live 11 and 12), `.flm`, `.dawproject`, GarageBand `.band`, BandLab `.blx`, tracker modules (`.mod`, `.xm`, `.s3m`, `.it`) and MIDI; exports `.flp`, `.als`, `.dawproject`, `.flm` and MIDI. DirectWave (`.dwp`), SoundFont (`.sf2`, `.sf3`), GigaStudio (`.gig`) and unprotected Kontakt (`.nki`) instruments open as DirectWave channels, and a video file goes on the Playlist. FL Studio's native plugins play on LYNX SHARE's own engines, so a project that uses them plays without FL Studio installed. |
 | 🎛️ **Three layouts, one program** | The Pattern layout by default, a Clip-launch layout in the style of Ableton Live, and a Simple layout that mixes BandLab's one-window style with FL Studio Mobile's. The first start asks where you are coming from and picks one; switch any time in *View › Layout style*. |
 | 🤝 **Make music together** | Send a project to a friend as one file, or work on it live with up to three other people, end-to-end encrypted. |
 | ⚡ **Lightweight** | A lock-free engine that spreads channels and mixer tracks across CPU cores, skips idle channels, renders ahead what you are not playing live and streams long audio from disk. Measured on one Windows PC, while FL's *Thief* demo plays LYNX SHARE 0.1.32 uses 33.9 % of one CPU core and 562 MB of memory (FL Studio 2026: 82.8 % and 899 MB), and opens it in 4.7 s (FL Studio: 6.8 s); [more numbers below](#performance). |
@@ -343,10 +344,11 @@ compensation.
 
 - **Open:** `.lynx`, `.flp` (also FL's zipped loop packages), `.als`, `.flm`, `.dawproject`, GarageBand `.band`,
   BandLab `.blx`, tracker modules and MIDI files, plus DirectWave (`.dwp`, `.dwb`), GigaStudio (`.gig`) and Kontakt
-  (`.nki`, `.ncw`) instruments and samples, and SoundFont presets as DirectWave programs. Details in [Opens your projects](#opens-your-projects).
+  (`.nki`, `.ncw`) instruments and samples, and SoundFont (`.sf2`, `.sf3`) presets as DirectWave programs; video files on the Playlist. Details in [Opens your projects](#opens-your-projects).
 - **Export audio:** WAV (16/24/32-bit float), MP3, FLAC, OGG, AIFF (16/24-bit) and M4A (AAC, with the system's encoder
   on Windows and macOS): the song, one pattern, one file per marker or section, or stems (all mixer stems from one
-  render).
+  render), or one multichannel file with a channel per audio device output (the export window's *Channels* box:
+  *Hardware outputs, one channel each*). A video with the mix is written beside the audio on request.
 - **Export projects:** FL Studio (`.flp`, or a zipped loop package with every sample), Ableton Live 11 / 12 (`.als`),
   DAWproject (`.dawproject`), FL Studio Mobile (`.flm`, a copy) and MIDI.
 - **Bring in parts of another project:** *File › Import › Tracks from another project...* takes the tracks you tick
@@ -452,15 +454,16 @@ Bitwig and open that, and send your song back with *File › Export › DAWproje
 
 Instruments and samples of other samplers open too: DirectWave programs and banks (`.dwp`, `.dwb`), GigaStudio `.gig`
 instruments and unprotected Kontakt `.nki` instruments (as DirectWave channels), Kontakt's `.ncw` samples, and SoundFont
-presets as DirectWave programs on request. Protected Kontakt libraries need Kontakt itself as a plugin; they are never
-decrypted.
+presets as DirectWave programs on request. In the Browser, *Open in DirectWave* and *Send to the selected DirectWave*
+work on `.sf2` and `.sf3` presets, and *Open in a new channel* / *Send to the selected channel* on `.dwp`, `.dwb`, `.gig`
+and `.nki` files. Protected Kontakt libraries need Kontakt itself as a plugin; they are never decrypted.
 
 <details>
 <summary><strong>FL Studio (<code>.flp</code>): what comes in and what goes back</strong></summary>
 
 - **Structure:** channels, samples (including the Ogg Vorbis and WavPack files shipped with FL), patterns, slide and porta notes, every arrangement, markers, time-signature changes, automation and controller links.
 - **Mixer:** routing, levels, sidechains, track EQ and native effects with their saved settings.
-- **FL Studio's native plugins** play on LYNX SHARE's own engines, written from scratch and checked against the originals; most are exact or near-exact (see [Built-in plugins](#built-in-instruments-and-effects)). Wave data and factory sounds some of them need are read from *your* FL Studio installation, never shipped with LYNX SHARE.
+- **FL Studio's native plugins** play on LYNX SHARE's own engines, written from scratch and checked against the originals; most are exact or near-exact (see [Built-in plugins](#built-in-instruments-and-effects)). Some of them use wave data and factory sounds from *your* FL Studio installation when there is one (never shipped with LYNX SHARE); without FL Studio they play LYNX SHARE's own data sets, and FL Keys plays its own "Rhodes", "Grand Piano" and "Roto Organ". FL's factory presets, FL Keys' "mda Piano", the rack compressor types of Harmless and Harmor and Soundgoodizer's presets A to D still need the installation ([details](docs/FL_INTEGRATION.md)). *Settings › Files › FL Studio folder* points LYNX SHARE at an installation it does not find itself.
 - **Third-party plugins** inside the Fruity Wrapper are swapped for the same installed plugin, preset included.
 - **Not opened:** FLEX packs are encrypted and are never opened; such a channel gets a built-in synth patch instead.
 - **Export:** *File › Export › FL Studio project...* writes an FL Studio 2026 `.flp` (or a zip with the samples). What FL Studio has itself goes over as FL's own data; LYNX-only instruments and effects are rendered to audio first or replaced by the nearest FL plugin, and the report says which.

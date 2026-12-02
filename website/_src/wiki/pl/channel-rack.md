@@ -1,5 +1,5 @@
 ---
-source: 0f5d8ab83e
+source: 3eabc9aab4
 ---
 ![Channel Rack z wierszami kroków](/assets/img/rack.webp)
 
@@ -8,7 +8,7 @@ Channel Rack wymienia wszystkie instrumenty (kanały) projektu, po jednym w wier
 ## Zrób pattern perkusyjny
 
 1. Naciśnij `F6`, aby pokazać Channel Rack.
-2. Kliknij pole `+ dodaj kanał` pod ostatnim wierszem i wybierz instrument z menu. Możesz też kliknąć dwukrotnie sample w [Browserze](/wiki/browser/), aby dostać nowy kanał samplera.
+2. Kliknij pole `+ dodaj kanał` pod ostatnim wierszem i wybierz instrument z menu. Możesz też przeciągnąć sample z [Browsera](/wiki/browser/) na rack, aby dostać nowy kanał samplera.
 3. Klikaj kroki w wierszu kanału, aby je włączać. Przeciągnij, aby narysować ciąg kroków.
 4. Kliknij krok prawym przyciskiem, aby go skasować.
 5. Naciśnij `Space`, aby odtworzyć. W trybie Pattern pattern gra w pętli.

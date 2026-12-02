@@ -1,9 +1,9 @@
 ---
-source: 562e27ae87
+source: ef08d93eb8
 ---
 ![La fenêtre Gérer les raccourcis : une liste d'actions avec recherche et les touches de chacune](/assets/img/wiki/shortcuts.webp)
 
-Ce sont les touches par défaut de la 0.1.32 alpha. `Aide › Raccourcis` (`F1`) affiche la fiche des raccourcis dans l'application. `Options › Gérer les raccourcis...` ouvre l'éditeur de l'image, où vous les modifiez.
+Ce sont les touches par défaut de la 0.1.33 alpha. `Aide › Raccourcis` (`F1`) affiche la fiche des raccourcis dans l'application. `Options › Gérer les raccourcis...` ouvre l'éditeur de l'image, où vous les modifiez.
 
 > Sous macOS, l'application affiche les touches avec leurs noms Mac : Ctrl s'affiche ⌘ et Alt s'affiche ⌥.
 
@@ -136,9 +136,10 @@ Ces touches ne fonctionnent que dans la disposition par lancement de clips.
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copier, couper, coller |
 | `Ctrl+B` | Dupliquer |
 | `Del` | Supprime la sélection |
-| `Up` / `Down` | Déplace la sélection d'un demi-ton |
+| `Shift+Up` / `Shift+Down` | Déplace la sélection d'un demi-ton |
 | `Ctrl+Up` / `Ctrl+Down` | Déplace la sélection d'une octave |
-| `Left` / `Right` | Déplace la sélection d'un pas de grille |
+| `Shift+Left` / `Shift+Right` | Déplace la sélection d'un pas de grille |
+| `Up` / `Down` / `Left` / `Right` | Fait défiler la vue. Avec l'extra LYNX `Les flèches déplacent la sélection sans Maj (LYNX)`, et dans les dispositions Clip-launch et Simple, elles déplacent la sélection |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Décale les notes en rotation dans la mesure |
 | `Backspace` | Désactive ou active le magnétisme |
 | `Ctrl+Q` | Quantification rapide (débuts et longueurs) |
@@ -198,6 +199,8 @@ Chaque touche ouvre la boîte de dialogue d'un outil de notes du Piano Roll.
 | `Shift+Del` | Supprime les clips sélectionnés et referme les trous |
 | `Shift+Left` / `Shift+Right` | Déplacer les clips sélectionnés d'un pas de magnétisme vers la gauche, la droite |
 | `Shift+Up` / `Shift+Down` | Déplacer les clips sélectionnés d'une piste vers le haut, le bas |
+| `Up` / `Down` | Faire défiler la vue d'une piste vers le haut, le bas |
+| `Alt+Up` / `Alt+Down` | Déplacer les pistes sélectionnées vers le haut, le bas (fait défiler la vue si aucune piste n'est sélectionnée) |
 | `Alt+Left` / `Alt+Right` | Ajuster les clips sélectionnés vers la gauche, la droite d'un pas fin, sans magnétisme. `Shift+Alt` fait de même |
 | `Ctrl+D` | Désélectionner les clips et le temps |
 | `Shift+I` | Inverser la sélection |
@@ -216,6 +219,7 @@ Chaque touche ouvre la boîte de dialogue d'un outil de notes du Piano Roll.
 | `9` | Inverse les clips audio sélectionnés |
 | `Ctrl+Ins` / `Ctrl+Del` | Insère, retire la longueur de la sélection de temps sur toutes les pistes |
 | `Ctrl+Alt+Ins` | Trancher les clips et insérer de l'espace |
+| `Ins` | Trancher le clip sous la souris à la ligne de grille la plus proche |
 | `Ctrl+Alt+Home` | Redimensionner les clips par la gauche, activé ou désactivé |
 | `Ctrl+Left` / `Ctrl+Right` | Sélectionne le temps précédent, suivant |
 | `Ctrl+Enter` | Sélectionne le temps autour de la sélection |
@@ -258,7 +262,9 @@ Chaque touche ouvre la boîte de dialogue d'un outil de notes du Piano Roll.
 | `Enter` | Charge le fichier dans le canal sélectionné |
 | `Left` | Ferme le dossier, ou remonte au dossier parent |
 | `Right` | Ouvre le dossier |
-| `F2` | Renomme le plugin sélectionné (Base de plugins) |
+| `F2` / `Shift+F3` | Résultat de recherche précédent |
+| `F3` | Résultat de recherche suivant |
+| `Ctrl+Up` | Ferme tous les dossiers |
 
 ## À savoir
 

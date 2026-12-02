@@ -1,5 +1,5 @@
 ---
-source: 8efeb22d7c
+source: 3ab5da0fe5
 ---
 ![El Piano Roll](/assets/img/pianoroll.webp)
 
@@ -59,7 +59,7 @@ Haz clic en la regla para fijar la posición. `Ctrl`+arrastrar, arrastrar con el
 |---|---|
 | Ajuste | "Main" sigue el ajuste de la barra de herramientas principal, o elige uno para esta ventana. |
 | Acorde | Al hacer clic se crea el acorde elegido, con la nota pulsada como fundamental. `Shift+N` vuelve a las notas sueltas. La misma lista es `Sello de acorde` en el menú del Piano Roll. |
-| Escala | Resalta las notas de una escala. Un botón aparte ajusta a la escala elegida las notas nuevas y movidas, y el MIDI entrante. Las notas movidas se mueven entonces por pasos de escala, de modo que un acorde se queda en la escala, y `Up` y `Down` mueven un paso de escala. |
+| Escala | Resalta las notas de una escala. Un botón aparte ajusta a la escala elegida las notas nuevas y movidas, y el MIDI entrante. Las notas movidas se mueven entonces por pasos de escala, de modo que un acorde se queda en la escala, y `Shift+Up` y `Shift+Down` mueven un paso de escala. |
 | Slide (`S`) | Las notas nuevas son notas slide. La nota que está sonando se desliza hacia ellas (glide 808). |
 | Notas fantasma (`Alt+V`) | Muestra las notas de los otros canales detrás de las tuyas. |
 | Color de nota | Las notas nuevas reciben este color. Hay 16. |
@@ -97,9 +97,10 @@ La columna `Scripts` del menú `Herram.` lista los scripts del Piano Roll: los p
 | Copiar, cortar, pegar | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copia, corta o pega notas |
 | Duplicar | `Ctrl+B` | Duplica la selección |
 | Eliminar | `Del` | Elimina la selección |
-| Transponer | `Up` / `Down` | Mueve la selección un semitono |
+| Transponer | `Shift+Up` / `Shift+Down` | Mueve la selección un semitono |
 | Transponer una octava | `Ctrl+Up` / `Ctrl+Down` | Mueve la selección una octava |
-| Empujar | `Left` / `Right` | Mueve la selección un paso de la cuadrícula |
+| Empujar | `Shift+Left` / `Shift+Right` | Mueve la selección un paso de la cuadrícula |
+| Desplazar | `Up` / `Down` / `Left` / `Right` | Desplaza la vista. Con el extra de LYNX `Las flechas mueven la selección sin Mayús (LYNX)`, y en los diseños Clip-launch y Simple, mueven la selección |
 | Cuantización rápida | `Ctrl+Q` | Cuantiza inicios y duraciones |
 | Cuantizar inicios | `Shift+Q` | Cuantiza solo los inicios |
 | Trocear | `Ctrl+U` | Trocea las notas según la cuadrícula |

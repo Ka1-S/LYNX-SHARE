@@ -1,5 +1,5 @@
 ---
-source: ee6ca2a4d9
+source: aa0e682efd
 ---
 LYNX SHAREは、慣れ親しんだワークフローをそのまま残しています。チャンネルラック、パターン、プレイリスト、ミキサーがあり、キーも同じです。`.flp` プロジェクトを直接開け、書き戻すこともできます。
 
@@ -69,9 +69,9 @@ FL Studio自身のジェネレーターとエフェクトは読み込まれま�
 `.flp` を開くのに、FL Studioのインストールは必要ありません。同じコンピューターにインストールがあると、次の2つが加わります。
 
 - FL Studioの付属サンプルとプラグインデータベース。これにより、スキャンなしでサンプルとプラグインが見つかります。
-- 一部のエンジンが必要とする内蔵の波形、サンプル、インパルス、テーブル (FL Keys、Soundgoodizer、Maximus、そのほかPLUGINS.mdで剣標が付いているもの)。実行時にお使いのインストールから読み込まれ、LYNX SHAREには同梱されていません。
+- 一部のエンジンが必要とする内蔵の波形、サンプル、インパルス、テーブル (FL Keys、Soundgoodizer、Maximus、そのほかPLUGINS.mdで剣標が付いているもの)。実行時にお使いのインストールから読み込まれ、LYNX SHAREには同梱されていません。FL Studioがない場合、これらのエンジンは代わりにLYNX SHARE独自のデータセットを再生します (FL Keysは独自の「Rhodes」「Grand Piano」「Roto Organ」を再生します)。そのため元の音に近くはなりますが、同じにはなりません。FL Studioの付属プリセット、FL Keysの「mda Piano」、HarmlessとHarmorのラックコンプレッサーのタイプ、SoundgoodizerのプリセットAからDには、引き続きインストールが必要です。
 
-Linuxでは、LYNX SHAREはWine上のWindows版FL Studioを探します。macOSではアプリバンドルを探しますが、動作は未確認です。
+Linuxでは、LYNX SHAREはWine上のWindows版FL Studioを探します。macOSではアプリバンドルを探しますが、動作は未確認です。インストールが見つからない場合 (たとえばLinuxにマウントしたWindowsのドライブにある場合) は、`FL Studio フォルダー` でそのフォルダーを選んでください。この項目は `オプション › ファイル設定 (検索フォルダー)...` にあります。
 
 ## .flpへ書き出して戻す
 

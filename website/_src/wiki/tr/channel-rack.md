@@ -1,5 +1,5 @@
 ---
-source: 0f5d8ab83e
+source: 3eabc9aab4
 ---
 ![Step satırlarıyla Channel Rack](/assets/img/rack.webp)
 
@@ -8,7 +8,7 @@ Channel Rack, projedeki her enstrümanı (kanalı) satır satır listeler ve ge�
 ## Davul pattern'i yapma
 
 1. Channel Rack'i göstermek için `F6` tuşuna basın.
-2. Son satırın altındaki `+ kanal ekle` kutusuna tıklayın ve menüden bir enstrüman seçin. Yeni bir sampler kanalı için [Browser](/wiki/browser/)'da bir sample'a çift tıklamanız da yeter.
+2. Son satırın altındaki `+ kanal ekle` kutusuna tıklayın ve menüden bir enstrüman seçin. Yeni bir sampler kanalı için [Browser](/wiki/browser/)'dan bir sample'ı rack'e sürüklemeniz de yeter.
 3. Step'leri açmak için kanalın satırında onlara tıklayın. Bir dizi step çizmek için sürükleyin.
 4. Bir step'i silmek için ona sağ tıklayın.
 5. Çalmak için `Space` tuşuna basın. Pattern modunda pattern döngüde çalar.

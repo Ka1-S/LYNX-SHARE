@@ -1,5 +1,5 @@
 ---
-source: 0f5d8ab83e
+source: 3eabc9aab4
 ---
 ![Il Channel Rack con le righe di step](/assets/img/rack.webp)
 
@@ -8,7 +8,7 @@ Il Channel Rack elenca ogni strumento (canale) del progetto, uno per riga, e mos
 ## Fare un pattern di batteria
 
 1. Premi `F6` per mostrare il Channel Rack.
-2. Fai clic sulla casella `+ aggiungi canale` sotto l'ultima riga e scegli uno strumento dal menu. Puoi anche fare doppio clic su un sample nel [Browser](/wiki/browser/) per ottenere un nuovo canale sampler.
+2. Fai clic sulla casella `+ aggiungi canale` sotto l'ultima riga e scegli uno strumento dal menu. Puoi anche trascinare un sample dal [Browser](/wiki/browser/) nel rack per ottenere un nuovo canale sampler.
 3. Fai clic sugli step nella riga del canale per attivarli. Trascina per disegnare una serie di step.
 4. Fai clic destro su uno step per cancellarlo.
 5. Premi `Space` per riprodurre. In modalità Pattern il pattern va in loop.

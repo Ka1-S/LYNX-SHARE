@@ -1,5 +1,5 @@
 ---
-source: ee6ca2a4d9
+source: aa0e682efd
 ---
 LYNX SHARE garde la disposition que vous connaissez : un Channel Rack, des patterns, une Playlist et un Mixer, avec les mêmes touches. Il ouvre directement les projets `.flp` et peut en réécrire un.
 
@@ -69,9 +69,9 @@ Le niveau de chaque moteur, et ce qui lui manque encore, se trouve dans [PLUGINS
 Ouvrir un `.flp` fonctionne sans FL Studio installé. Une installation sur le même ordinateur ajoute deux choses :
 
 - Les samples d'usine de FL Studio et sa base de données de plugins, de sorte que samples et plugins sont retrouvés sans analyse.
-- Les formes d'onde, samples, réponses impulsionnelles et tables intégrés dont certains moteurs ont besoin (FL Keys, Soundgoodizer, Maximus et les autres marqués d'une croix dans PLUGINS.md). Ils sont lus depuis votre installation à l'exécution et ne sont pas fournis avec LYNX SHARE.
+- Les formes d'onde, samples, réponses impulsionnelles et tables intégrés dont certains moteurs ont besoin (FL Keys, Soundgoodizer, Maximus et les autres marqués d'une croix dans PLUGINS.md). Ils sont lus depuis votre installation à l'exécution et ne sont pas fournis avec LYNX SHARE. Sans FL Studio, ces moteurs jouent à la place des jeux de données propres à LYNX SHARE (FL Keys joue ses propres « Rhodes », « Grand Piano » et « Roto Organ ») : ils sonnent proches de l'original, mais pas identiques. Les presets d'usine de FL Studio, le « mda Piano » de FL Keys, les types de compresseur rack de Harmless et Harmor et les presets A à D de Soundgoodizer ont toujours besoin de l'installation.
 
-Sous Linux, LYNX SHARE cherche un FL Studio Windows sous Wine. Sous macOS, il cherche le bundle de l'app, mais ce n'est pas testé.
+Sous Linux, LYNX SHARE cherche un FL Studio Windows sous Wine. Sous macOS, il cherche le bundle de l'app, mais ce n'est pas testé. Si votre installation n'est pas trouvée, par exemple sur un disque Windows monté sous Linux, choisissez son dossier sous `Dossier de FL Studio` dans `Options › Réglages des fichiers (dossiers de recherche)...`.
 
 ## Réexporter en .flp
 
