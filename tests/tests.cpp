@@ -18254,5 +18254,6 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "CacheCheck190tgTests.inc" // round 190tg (0.1.33, QUEUE item 85): the disk caches' integrity check (core/CacheCheck.h)
 #include "Notes358_190tjTests.inc" // round 190tj (issue #358): the Notes window's texts (core/ItemNotes.h)
 #include "AutoTime190tkTests.inc" // round 190tk (0.1.33, QUEUE item 92): FL's automation timing for imported FL projects; the NewTick fix
+#include "Sleep190tsTests.inc" // round 190ts (0.1.33 block E): sleep while stopped (Patcher graphs, built-in effects)
 #include "MixFx190toTests.inc" // round 190to (0.1.33, QUEUE item 96): FL's per-insert effects switch; the Master's arm tap
 #include "UxTracks190tpTests.inc" // round 190tp (issues #365 / #366): the header drag that moves a track, Ctrl+V of copied files

@@ -232,6 +232,9 @@ public:
         if ((kind == EffectKind::vocoder || kind == EffectKind::fruityMultiband || kind == EffectKind::maximus) && ! node.locate) // round 190ld (DP-32) / 190mf (DP-29) / 190oa (DP-27): live band levels
             if (auto* times = engine.getProcessTimes(); times != nullptr && levelKey() < times->metersWanted.size())
                 times->metersWanted[levelKey()].fetch_add (1, std::memory_order_relaxed);
+        if (! node.locate && track >= 0) // round 190ts: the slot stays awake while stopped (its live displays move)
+            if (auto* times = engine.getProcessTimes(); times != nullptr && levelKey() < times->editorsOpen.size())
+                times->editorsOpen[levelKey()].fetch_add (1, std::memory_order_relaxed);
         if (! node.locate)
             startTimerHz (30); // live displays, and the controls following their automation (cheap while nothing moves)
         else if (liveDisplays || kind == EffectKind::grossBeat) // (round 190ih: Gross Beat's locator, in a Patcher too)
@@ -248,6 +251,9 @@ public:
     ~NativeEffectEditor() override
     {
         stopTimer();
+        if (! node.locate && track >= 0) // (round 190ts)
+            if (auto* times = engine.getProcessTimes(); times != nullptr && levelKey() < times->editorsOpen.size())
+                times->editorsOpen[levelKey()].fetch_sub (1, std::memory_order_relaxed);
         if (levelMeter && ! node.locate)
             if (auto* times = engine.getProcessTimes(); times != nullptr && levelKey() < times->levelWanted.size())
                 times->levelWanted[levelKey()].fetch_sub (1, std::memory_order_relaxed);

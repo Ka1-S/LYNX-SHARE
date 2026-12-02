@@ -234,6 +234,7 @@ public:
     void setReleasedSlots (const std::vector<int>& slots) noexcept;
     void setKeepReleasedOnPlay (bool keep) noexcept; // (round 190oa, DL-58: both renderers)
     void setProfiling (bool on) noexcept;
+    void setStoppedSleep (bool on) noexcept; // round 190ts: both renderers (RackRenderer::setStoppedSleep)
     // The render-ahead thread renders nothing more (the engine is going away: its snapshots are about to be freed);
     // returns once it is idle. prepare() lets it work again.
     void halt() noexcept;

@@ -78,6 +78,7 @@ public:
     void setReleasedSlots (const std::vector<int>& slots) noexcept { ahead->setReleasedSlots (slots); }
     void setKeepReleasedOnPlay (bool keep) noexcept { ahead->setKeepReleasedOnPlay (keep); } // (round 190oa, DL-58)
     void setProfiling (bool on) noexcept { ahead->setProfiling (on); }
+    void setStoppedSleep (bool on) noexcept { ahead->setStoppedSleep (on); } // round 190ts (RackRenderer::setStoppedSleep)
     bool renderAheadOwnsWorkers() const noexcept { return ahead->ownsWorkers(); }
     void haltRenderAhead() noexcept { ahead->halt(); }
     // round 190px: render-ahead paces its catch-up while the UI starves (core/RenderAhead.h setUiGuard)

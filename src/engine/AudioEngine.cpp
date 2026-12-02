@@ -762,7 +762,11 @@ AudioEngine::AudioEngine (bool openAudioDevice, int workerThreads, bool userPlug
         player.setProcessor (&graph);
         // the settings that do not need the device (the window reads them; round 190go: built before the device opens)
         if (rackProcessor != nullptr)
+        {
             rackProcessor->setProfiling (true); // per-unit CPU for the CPU meter and the glitch log (both renderers: 190gq)
+            // round 190ts: the live engine's Patcher graphs sleep while stopped (LYNX_STOPPED_SLEEP=0: never, for A/B runs)
+            rackProcessor->setStoppedSleep (juce::SystemStats::getEnvironmentVariable ("LYNX_STOPPED_SLEEP", "1") != "0");
+        }
         midiPrefs = midiPrefsShared = prefs::MidiPrefs::fromText (midiSettingsFile().loadFileAsString().toStdString());
         performanceMidiChannel.store (midiPrefs.performanceChannel);
         controllerIo.loadProfiles (controllerProfilesFolder());
@@ -5591,6 +5595,27 @@ bool AudioEngine::finishFlpImport (PreparedFlp&& prepared, bool asEdit)
     for (const auto& line : plugins.getLoadFailures())
         missingPluginDetails.push_back ({ line.toStdString(), {}, TR_NOOP ("Silence: the plugin is installed but did not load") });
     return true;
+}
+
+void AudioEngine::setStoppedSleep (bool on) noexcept
+{
+    if (rackProcessor != nullptr)
+        rackProcessor->setStoppedSleep (on);
+}
+
+std::uint64_t AudioEngine::channelUnitNanoseconds (int channel) const noexcept
+{
+    if (rackProcessor == nullptr || channel < 0 || channel >= RackRenderer::maxChannels)
+        return 0;
+    return rackProcessor->getRenderer().unitTimes().channelNs[(std::size_t) channel].load (std::memory_order_relaxed);
+}
+
+std::uint64_t AudioEngine::effectUnitNanoseconds (int track, int slot) const noexcept
+{
+    const auto key = (std::size_t) track * maxEffectSlots + (std::size_t) slot;
+    if (rackProcessor == nullptr || track < 0 || slot < 0 || slot >= maxEffectSlots || key >= rackProcessor->getRenderer().unitTimes().effectNs.size())
+        return 0;
+    return rackProcessor->getRenderer().unitTimes().effectNs[key].load (std::memory_order_relaxed);
 }
 
 bool AudioEngine::importFlpFile (const juce::File& file, juce::String& error, const std::map<std::string, std::string>& relocations, bool asEdit)

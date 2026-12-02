@@ -235,6 +235,9 @@ public:
     // (1 s for built-ins), never later. −1 = not declared: the fixed hold. Audio thread; cheap (worked out when the
     // settings change).
     virtual int tailSamples() const noexcept { return -1; }
+    // Round 190ts: the live engine's renderer, before each block: the transport is stopped and silent units may sleep
+    // (a Patcher's graph, patcher::Graph::setStoppedSleep). Never on for playing, exports or any offline render.
+    virtual void setStoppedSleep (bool /*on*/) noexcept {}
     // The hardware insert (round 164d): the device's input of the current callback piece and the device-output buses,
     // with where the next process() starts within that piece. `out` is null when no device plays live (an export).
     virtual void setHardwareIo (const LiveInput* /*in*/, HardwareOutput* /*out*/, int /*offset*/) noexcept {}
