@@ -39,6 +39,12 @@ bool ysfx_preprocess(ysfx::text_reader &reader, ysfx_parse_error *error, std::st
         file_str.Append(linep);
     }
 
+    // LYNX: EEL2_PreProcessor fills its static function table (eel_pproc.h's m_ftab: "printf", "include") the first time one is
+    // made, with no lock. Two threads making the first ones at once (LYNX's JSFX scan thread and a JSFX load elsewhere) corrupt
+    // that table: a crash in functable_lowerbound / stricmp (LYNX rollup 0.1.33, Windows export, 2026-12-01). The first one is
+    // made here under a function-local static, whose initialisation C++ runs once and makes every other thread wait for.
+    static const bool lynx_pproc_table_ready = [] { EEL2_PreProcessor first; return true; }();
+    (void) lynx_pproc_table_ready;
     EEL2_PreProcessor pproc;
 
     for (auto it = preprocessor_values.begin(); it != preprocessor_values.end(); ++it) {

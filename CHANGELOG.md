@@ -270,6 +270,7 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   FL Studio 360) and 32 x Surge XT **961 MB** (was 1,045; FL Studio 963).
 
 **Fixed**
+- A rare crash when LYNX looked for JSFX effects while another JSFX script was being loaded (seen once while exporting).
 - FL projects with an insert's effects switched off played those effects.
 - Channel settings › Reload now reads a sample file that changed on disk again (it kept playing the old sound); its
   waveform is drawn again too. Every channel that plays the file gets the new sound.
