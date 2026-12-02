@@ -729,6 +729,7 @@ public:
             longestWaitBox.setTooltip (tr ("A backup that is waiting is written anyway after this long"));
             unusedTakes.setTooltip (tr ("When a project closes, its recorded takes that no clip uses are listed, with an offer to delete them"));
             words (unusedTakes, "takes recordings clean up delete unused audio files disk space");
+            saveWindow.setTooltip (tr ("The first save of a new project opens the Save as window (name, location, project folder); off: the file dialog at once"));
             words (saveWindow, "save as window project folder name location new project dialog");
             sandboxBox.setTooltip (tr ("Where plugins run: in LYNX SHARE's own process (fastest) or in processes apart, safe from their crashes"));
             words (sandboxBox, "sandbox bridge crash protection isolation plugin process");
