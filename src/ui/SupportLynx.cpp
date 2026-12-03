@@ -195,7 +195,7 @@ void NoteCard::paint (juce::Graphics& g)
     g.setColour (theme::colour::textPrimary);
     g.setFont (theme::font (theme::type::body));
     g.drawFittedText (tr ("LYNX SHARE is free and open source. If it helps your music, you can support it on Ko-fi."),
-                      area.removeFromTop (50), juce::Justification::centredLeft, 3, 0.9f);
+                      area.removeFromTop (50), juce::Justification::centredLeft, 3, 1.0f);
 }
 
 void NoteCard::resized()

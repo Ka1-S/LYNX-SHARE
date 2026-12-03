@@ -1320,7 +1320,7 @@ void IconButton::paintLook (juce::Graphics& g, bool highlighted, bool down)
     }
     g.setColour (fg);
     g.setFont (f);
-    g.drawFittedText (text, content.toNearestInt(), icon == Icon::none ? juce::Justification::centred : juce::Justification::centredLeft, 1, 0.8f);
+    g.drawFittedText (text, content.toNearestInt(), icon == Icon::none ? juce::Justification::centred : juce::Justification::centredLeft, 1, 1.0f);
 }
 
 // Round 190ki: whether the FL tiles' bodies come from the parent's atlas. LYNX_TILE_MODE=2: everywhere (opt-in on the
@@ -1732,7 +1732,7 @@ void IconButton::paintButtonBody (juce::Graphics& g, bool highlighted, bool down
     content.removeFromLeft (gap);
     g.setColour (fg);
     g.setFont (font);
-    g.drawFittedText (text, content.toNearestInt(), juce::Justification::centredLeft, 1, 0.85f);
+    g.drawFittedText (text, content.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
 }
 
 juce::String flTileCacheSelfTest()

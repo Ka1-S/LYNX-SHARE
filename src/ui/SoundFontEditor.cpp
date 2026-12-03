@@ -176,10 +176,10 @@ public:
         skin::knob (g, juce::Rectangle<float> (size, size).withCentre (area.getCentre()), look);
         g.setFont (theme::font (10.0f));
         g.setColour (skin::valueColour (isMouseOverOrDragging()));
-        g.drawFittedText (s.text (value()), valueArea.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        g.drawFittedText (s.text (value()), valueArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         g.setColour (skin::captionColour());
         g.setFont (theme::font (9.5f, true));
-        g.drawFittedText (theme::caps (label), caption.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        g.drawFittedText (theme::caps (label), caption.toNearestInt(), juce::Justification::centred, 1, 1.0f);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -246,7 +246,7 @@ public:
         r.removeFromLeft (5.0f);
         g.setColour (on ? theme::colour::textPrimary : theme::colour::textSecondary);
         g.setFont (theme::font (11.0f));
-        g.drawFittedText (label, r.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+        g.drawFittedText (label, r.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
     }
     void mouseDown (const juce::MouseEvent&) override
     {
@@ -277,12 +277,12 @@ public:
         const auto cap = r.removeFromTop (12.0f);
         g.setColour (skin::captionColour());
         g.setFont (theme::font (9.5f, true));
-        g.drawFittedText (theme::caps (label), cap.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+        g.drawFittedText (theme::caps (label), cap.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
         skin::selector (g, r.reduced (0.0f, 1.0f), isMouseOver());
         g.setColour (theme::colour::textPrimary);
         g.setFont (theme::font (11.0f));
         g.drawFittedText (shownValue (param, paramOf (engine, channel, param)) + juce::String::fromUTF8 ("  \xe2\x96\xbe"),
-                          r.reduced (6.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+                          r.reduced (6.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
     }
     void mouseDown (const juce::MouseEvent&) override
     {
@@ -379,19 +379,19 @@ private:
         auto cat = area.removeFromRight (catWidth);
         g.setFont (theme::font (10.5f));
         g.setColour (theme::colour::textDisabled);
-        g.drawFittedText (categoryText (r.category), cat, juce::Justification::centredRight, 1, 0.7f);
+        g.drawFittedText (categoryText (r.category), cat, juce::Justification::centredRight, 1, 1.0f);
         g.setColour (selected ? theme::colour::textPrimary : skin::valueColour (false));
         g.setFont (theme::font (12.0f));
         if (showFont)
         {
             const auto nameWidth = area.getWidth() * 3 / 5;
-            g.drawFittedText (u8 (r.name), area.removeFromLeft (nameWidth), juce::Justification::centredLeft, 1, 0.75f);
+            g.drawFittedText (u8 (r.name), area.removeFromLeft (nameWidth), juce::Justification::centredLeft, 1, 1.0f);
             g.setColour (theme::colour::textDisabled);
             g.setFont (theme::font (10.5f));
-            g.drawFittedText (u8 (r.font), area.reduced (4, 0), juce::Justification::centredLeft, 1, 0.7f);
+            g.drawFittedText (u8 (r.font), area.reduced (4, 0), juce::Justification::centredLeft, 1, 1.0f);
         }
         else
-            g.drawFittedText (u8 (r.name), area, juce::Justification::centredLeft, 1, 0.75f);
+            g.drawFittedText (u8 (r.name), area, juce::Justification::centredLeft, 1, 1.0f);
     }
 
     void listBoxItemClicked (int row, const juce::MouseEvent& e) override
@@ -638,11 +638,11 @@ public:
         g.setColour (theme::colour::textSecondary);
         g.setFont (theme::font (11.0f));
         g.drawFittedText (tr ("LYNX Soundfont: plays SoundFont 2 / 3 banks and SFZ instruments. Search presets across all your SoundFonts, click to preview, double-click to load."),
-                          top.toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+                          top.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
         // the font's name next to the load button
         g.setColour (theme::colour::textPrimary);
         g.setFont (theme::font (13.0f, true));
-        g.drawFittedText (fontTitle, fontNameArea, juce::Justification::centredLeft, 1, 0.7f);
+        g.drawFittedText (fontTitle, fontNameArea, juce::Justification::centredLeft, 1, 1.0f);
 
         for (const auto& [area, title] : sections)
         {

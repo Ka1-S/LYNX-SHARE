@@ -856,7 +856,7 @@ void VideoLanesView::paint (juce::Graphics& g)
         g.fillEllipse (6.0f, (float) top + 7.0f, 7.0f, 7.0f);
         g.setColour (vt.muted ? colour::textSecondary : colour::textPrimary);
         g.setFont (font (type::caption));
-        textcache::drawFittedText (g, trackName (song, t), 18, top + 2, playlist.headerWidth - 26, 16, juce::Justification::centredLeft, 1, 0.8f);
+        textcache::drawFittedText (g, trackName (song, t), 18, top + 2, playlist.headerWidth - 26, 16, juce::Justification::centredLeft, 1, 1.0f);
         // the frame shown at the playhead, small, under the name (when there is room)
         if (lh >= 44)
         {

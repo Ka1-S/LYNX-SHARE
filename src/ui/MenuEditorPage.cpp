@@ -362,7 +362,7 @@ void MenuEditorPage::paint (juce::Graphics& g)
     g.setFont (theme::font (theme::type::small, true));
     g.setColour (theme::colour::textSecondary);
     g.drawFittedText (tr ("Hide, move or colour the items of a menu, or add separators. Hidden items still run from the command palette (Ctrl+Shift+Y) and from their shortcuts. Saved for you, not in the project."),
-                      getLocalBounds().withHeight (36), juce::Justification::topLeft, 2, 0.9f);
+                      getLocalBounds().withHeight (36), juce::Justification::topLeft, 2, 1.0f);
 }
 
 bool MenuEditorPage::keyPressed (const juce::KeyPress& key)

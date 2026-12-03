@@ -1711,7 +1711,7 @@ public:
                 return;
             g.setColour (dimmed ? colour::textDisabled : colour::textSecondary);
             g.setFont (font (juce::jmax (8.0f, 9.5f * f), true));
-            g.drawFittedText (caps (tr (text)), r.toNearestInt(), j, 1, 0.7f);
+            g.drawFittedText (caps (tr (text)), r.toNearestInt(), j, 1, 1.0f);
         };
 
         for (const auto& item : layout->items)
@@ -1737,7 +1737,7 @@ public:
                             skin::button (g, cell, o == page, false, accent, radius::sm * f);
                             g.setColour (o == page ? colour::onAccent : colour::textSecondary);
                             g.setFont (font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.62f)), true));
-                            g.drawFittedText (tr (labels[(std::size_t) o]), cell.reduced (2.0f * f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                            g.drawFittedText (tr (labels[(std::size_t) o]), cell.reduced (2.0f * f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
                         }
                     }
                     else if (k != nullptr)
@@ -1750,7 +1750,7 @@ public:
                             skin::button (g, cell, o == chosen, false, accent, radius::sm * f);
                             g.setColour (o == chosen ? colour::onAccent : colour::textSecondary);
                             g.setFont (font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.62f)), true));
-                            g.drawFittedText (tr (labels[(std::size_t) o]), cell.reduced (2.0f * f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                            g.drawFittedText (tr (labels[(std::size_t) o]), cell.reduced (2.0f * f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
                         }
                     }
                     break;
@@ -1766,7 +1766,7 @@ public:
                         g.setColour (colour::textPrimary);
                         g.setFont (font (juce::jmax (8.0f, juce::jmin (11.0f * f, box.getHeight() * 0.62f)), true));
                         const auto text = juce::isPositiveAndBelow (chosen, (int) labels.size()) ? tr (labels[(std::size_t) chosen]) : juce::String();
-                        g.drawFittedText (text, box.reduced (4.0f * f, 0.0f).withTrimmedRight (10.0f * f).toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
+                        g.drawFittedText (text, box.reduced (4.0f * f, 0.0f).withTrimmedRight (10.0f * f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
                         g.setColour (colour::textSecondary);
                         g.drawText (juce::String::fromUTF8 ("\xe2\x96\xbe"), box.withTrimmedLeft (box.getWidth() - 12.0f * f), juce::Justification::centred, false);
                     }
@@ -1778,7 +1778,7 @@ public:
                         g.setColour (colour::textPrimary);
                         g.setFont (font (juce::jmax (8.0f, juce::jmin (11.0f * f, r.getHeight() * 0.7f)), true));
                         g.drawFittedText (k->getTextFromValue (k->getValue()), r.reduced (3.0f * f, 0.0f).toNearestInt(),
-                                          (item.style & plugui::alignLeft) != 0 ? juce::Justification::centredLeft : juce::Justification::centred, 1, 0.6f);
+                                          (item.style & plugui::alignLeft) != 0 ? juce::Justification::centredLeft : juce::Justification::centred, 1, 1.0f);
                     }
                     break;
                 case plugui::Item::section:
@@ -1798,7 +1798,7 @@ public:
                         g.setColour (themedNow() ? accent.interpolatedWith (juce::Colours::white, 0.55f) : colour::textSecondary);
                         g.setFont (font (r.getHeight() * 0.6f, true));
                         g.drawFittedText (item.label, r.toNearestInt(),
-                                          (item.style & plugui::alignLeft) != 0 ? juce::Justification::centredLeft : juce::Justification::centredRight, 1, 0.8f);
+                                          (item.style & plugui::alignLeft) != 0 ? juce::Justification::centredLeft : juce::Justification::centredRight, 1, 1.0f);
                     }
                     else
                         caption (item.label, r, dimmed, (item.style & plugui::alignLeft) != 0 ? juce::Justification::centredLeft : juce::Justification::centred);
@@ -1825,7 +1825,7 @@ public:
                             if (item.columns > 0)
                                 drawShape (g, cell.reduced (cell.getWidth() * 0.22f, cell.getHeight() * 0.3f), labels[(std::size_t) o]);
                             else
-                                g.drawFittedText (tr (labels[(std::size_t) o]), cell.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                                g.drawFittedText (tr (labels[(std::size_t) o]), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                         }
                     }
                     break;
@@ -1878,7 +1878,7 @@ public:
                                         : transistorBass && juce::String (item.param) == "Program" ? juce::String (noteNames[((whole % 12) + 12) % 12]) + juce::String (whole / 12)
                                         : transistorBass && (juce::String (item.param) == "Sequence number" || juce::String (item.param) == "Patch number") ? juce::String (whole + 1)
                                                                                        : juce::String (whole);
-                        g.drawFittedText (text, box.withTrimmedRight (8.0f * f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                        g.drawFittedText (text, box.withTrimmedRight (8.0f * f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
                         g.setColour (colour::textSecondary);
                         g.drawText (juce::String::fromUTF8 ("\xe2\x96\xb4"), box.withTrimmedLeft (box.getWidth() - 10.0f * f).withHeight (box.getHeight() * 0.5f), juce::Justification::centred, false);
                         g.drawText (juce::String::fromUTF8 ("\xe2\x96\xbe"), box.withTrimmedLeft (box.getWidth() - 10.0f * f).withTrimmedTop (box.getHeight() * 0.5f), juce::Justification::centred, false);
@@ -1937,7 +1937,7 @@ public:
                         {
                             g.setColour (colour::textSecondary);
                             g.setFont (font (juce::jmax (8.0f, 9.5f * f)));
-                            g.drawFittedText (tr ("Needs FL Studio's files"), inner.toNearestInt(), juce::Justification::centred, 2, 0.7f);
+                            g.drawFittedText (tr ("Needs FL Studio's files"), inner.toNearestInt(), juce::Justification::centred, 2, 1.0f);
                         }
                         else
                         {
@@ -2017,7 +2017,7 @@ public:
                         g.setFont (font (juce::jmax (8.0f, 9.5f * f)));
                         const auto text = def.samplePath.empty() ? tr ("Needs FL Studio's files")
                                                                  : juce::File (juce::String::fromUTF8 (def.samplePath.c_str())).getFileName();
-                        g.drawFittedText (text, r.reduced (6.0f * f).toNearestInt(), juce::Justification::centred, 3, 0.7f);
+                        g.drawFittedText (text, r.reduced (6.0f * f).toNearestInt(), juce::Justification::centred, 3, 1.0f);
                     }
                     if (juce::String (item.display) == "flkeysname")
                         if (const auto st = flkeys::parseState (def.pluginState))
@@ -2025,7 +2025,7 @@ public:
                             g.setColour (colour::textPrimary);
                             g.setFont (font (juce::jmax (9.0f, 11.0f * f)));
                             g.drawFittedText (juce::String::fromUTF8 (st->wavetable.c_str()), r.reduced (6.0f * f, 0.0f).toNearestInt(),
-                                              juce::Justification::centredLeft, 1, 0.8f);
+                                              juce::Justification::centredLeft, 1, 1.0f);
                         }
                     break;
                 default:
@@ -2052,7 +2052,7 @@ public:
         auto text = [&] (const juce::String& t, juce::Colour c, juce::Justification j = juce::Justification::centred) {
             g.setColour (c);
             g.setFont (font (juce::jmax (8.0f, juce::jmin (12.0f * f, r.getHeight() * 0.62f))));
-            g.drawFittedText (t, r.reduced (4.0f * f, 1.0f).toNearestInt(), j, 1, 0.7f);
+            g.drawFittedText (t, r.reduced (4.0f * f, 1.0f).toNearestInt(), j, 1, 1.0f);
         };
         if (id == "drumaxxkit")
         {
@@ -2068,7 +2068,7 @@ public:
             g.setColour (pad == drumPart ? colour::onAccent : colour::textSecondary);
             g.setFont (font (juce::jmax (8.0f, 10.0f * f), true));
             g.drawFittedText (juce::String (pad + 1) + "\n" + (key >= 0 && key < 128 ? keyName (key) : juce::String()), r.toNearestInt(),
-                              juce::Justification::centred, 2, 0.7f);
+                              juce::Justification::centred, 2, 1.0f);
         }
         else if (id == "drumaxxpadname")
         {
@@ -2401,7 +2401,7 @@ public:
         g.setColour (theme::colour::textPrimary);
         g.setFont (theme::font (layout != nullptr ? theme::type::body : theme::type::title));
         if (! engineFilesMissing && layout == nullptr) // (round 190in, FW-6: a designed page shows it as its tooltip)
-            g.drawFittedText (shownDescription(), descriptionArea(), juce::Justification::centredLeft, layout != nullptr ? 1 : 2, 0.8f);
+            g.drawFittedText (shownDescription(), descriptionArea(), juce::Justification::centredLeft, layout != nullptr ? 1 : 2, 1.0f);
         if (engineFilesMissing) // round 168q: an engine that runs FL's own DLL / data file, which this computer lacks
         {
             const auto band = juce::Rectangle<float> (8.0f, 5.0f, (float) getWidth() - 16.0f, 22.0f);
@@ -2412,7 +2412,7 @@ public:
             g.drawFittedText (dataSource == natives::DataSource::ownForFl
                                   ? tr ("FL Studio's data for this plugin is not on this computer: LYNX SHARE's own set plays instead, so it may sound different (the project is not changed).")
                                   : tr ("Needs FL Studio's files: the engine file was not found, so the channel stays silent (its settings are kept)."),
-                              band.reduced (6.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+                              band.reduced (6.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
         }
         if (layout != nullptr)
         {
@@ -2632,12 +2632,12 @@ private:
             skin::button (g, cell, false, false, accent, radius::sm * f);
             g.setColour (colour::textPrimary);
             g.setFont (font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.5f)), true));
-            g.drawFittedText (caps[i], cell.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+            g.drawFittedText (caps[i], cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         }
         g.setColour (colour::textSecondary);
         g.setFont (font (juce::jmax (8.0f, 10.0f * f)));
         const auto text = pic ? tr ("{0} × {1} pixels", { juce::String (pic->width), juce::String (pic->height) }) : tr ("No bitmap");
-        g.drawFittedText (text, row.reduced (4.0f * f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 2, 0.7f);
+        g.drawFittedText (text, row.reduced (4.0f * f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 2, 1.0f);
     }
 
     // which button of the BeepMap file row is under `p` (0 open, 1 paste, −1 none)
@@ -2700,7 +2700,7 @@ private:
         {
             g.setColour (colour::textSecondary);
             g.setFont (font (juce::jmax (9.0f, 11.0f * f)));
-            g.drawFittedText (tr ("Drop a sample here (or on the channel button)"), r.toNearestInt(), juce::Justification::centred, 2, 0.7f);
+            g.drawFittedText (tr ("Drop a sample here (or on the channel button)"), r.toNearestInt(), juce::Justification::centred, 2, 1.0f);
             return;
         }
         if (path != granulizerPeaksPath)
@@ -2741,7 +2741,7 @@ private:
         g.setColour (colour::textSecondary);
         g.setFont (font (juce::jmax (8.0f, 9.5f * f)));
         g.drawFittedText (juce::File (juce::String::fromUTF8 (path.c_str())).getFileName(), r.removeFromTop (14.0f * f).toNearestInt(),
-                          juce::Justification::topLeft, 1, 0.8f);
+                          juce::Justification::topLeft, 1, 1.0f);
     }
 
     // Granulizer: one grain's envelope (attack, hold, release) and the next grain's start, from the knobs
@@ -2782,7 +2782,7 @@ private:
         const auto text = tr ("Program {0}", { juce::String (prog->program + 1) }) + "   "
                         + (prog->sequencer ? tr ("sequencer on") : tr ("sequencer off"))
                         + (prog->transpose != 0 ? "   " + tr ("transpose {0}", { juce::String (prog->transpose) }) : juce::String());
-        g.drawFittedText (text, r.reduced (6.0f * f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+        g.drawFittedText (text, r.reduced (6.0f * f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
     }
 
     // FL's program row (round 190mc, discussion #202; TSynthEditorForm): the sequence's and the patch's names (a click
@@ -2802,7 +2802,7 @@ private:
             const auto& name = patch ? bank->patches[(std::size_t) bank->patch] : bank->sequences[(std::size_t) bank->sequence];
             g.setColour (name.empty() ? colour::textDisabled : colour::textPrimary);
             g.drawFittedText (name.empty() ? tr ("(no name)") : juce::String::fromUTF8 (name.c_str()), r.reduced (5.0f * f, 0.0f).withTrimmedRight (10.0f * f).toNearestInt(),
-                              juce::Justification::centredLeft, 1, 0.8f);
+                              juce::Justification::centredLeft, 1, 1.0f);
             // FL's share glyph at the field's right end (three linked dots: "used by other programs" sits next to it)
             const auto c = juce::Point<float> (r.getRight() - 7.0f * f, r.getCentreY());
             const juce::Point<float> dots[] { { c.x - 2.5f * f, c.y }, { c.x + 2.5f * f, c.y - 3.5f * f }, { c.x + 2.5f * f, c.y + 3.5f * f } };
@@ -2828,7 +2828,7 @@ private:
                 skin::button (g, cell, i == 1 && bank->edited, false, accent, radius::sm * f);
                 g.setColour (colour::textPrimary);
                 g.setFont (font (juce::jmax (8.0f, 10.0f * f), true));
-                g.drawFittedText ((i == 0 ? tr ("Read") : tr ("Write")).toUpperCase(), cell.toNearestInt(), juce::Justification::centred, 1, 0.6f); // (FL: READ / WRITE)
+                g.drawFittedText ((i == 0 ? tr ("Read") : tr ("Write")).toUpperCase(), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f); // (FL: READ / WRITE)
             }
         }
     }
@@ -2970,7 +2970,7 @@ private:
             skin::button (g, cell, false, false, accent, radius::sm * f);
             g.setColour (colour::textPrimary);
             g.setFont (font (juce::jmax (8.0f, juce::jmin (10.0f * f, cell.getHeight() * 0.45f)), true));
-            g.drawFittedText (caps[i], cell.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+            g.drawFittedText (caps[i], cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         }
     }
 
@@ -2992,7 +2992,7 @@ private:
         skin::button (g, cell, false, false, accent, radius::sm * f);
         g.setColour (colour::textPrimary);
         g.setFont (font (juce::jmax (8.0f, juce::jmin (10.0f * f, cell.getHeight() * 0.5f)), true));
-        g.drawFittedText (which == "tbseqmidicopy" ? tr ("Copy as MIDI") : tr ("Export MIDI..."), cell.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+        g.drawFittedText (which == "tbseqmidicopy" ? tr ("Copy as MIDI") : tr ("Export MIDI..."), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
     }
 
     std::vector<Note> transistorBassNotes() const
@@ -5537,7 +5537,7 @@ public:
             }
             g.setColour (colour::textPrimary);
             g.setFont (font (18.0f, true));
-            g.drawFittedText (spec.text (getter()), badge.withTrimmedRight (9.0f).reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centredRight, 1, 0.6f);
+            g.drawFittedText (spec.text (getter()), badge.withTrimmedRight (9.0f).reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centredRight, 1, 1.0f);
             if (joinLeft)
                 caption = caption.withX (badge.getX()).withWidth (badge.getWidth());
         }
@@ -5551,7 +5551,7 @@ public:
         // (FL's RANGE caption is the dim one of the strip)
         g.setColour (hot ? colour::textPrimary : joinLeft ? colour::textDisabled : colour::textSecondary);
         g.setFont (font (type::caption, true));
-        g.drawFittedText (caps (label), caption.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+        g.drawFittedText (caps (label), caption.toNearestInt(), juce::Justification::centred, 1, 1.0f);
     }
 
     void paint (juce::Graphics& g) override
@@ -5572,7 +5572,7 @@ public:
             g.setColour (theme::drawDigitDisplay (g, box, isMouseOverOrDragging() || drag.isActive(), false, true));
             g.setFont (theme::font (13.0f, true));
             g.drawFittedText (spec.text (getter()), box.withTrimmedRight (theme::digitMarksWidth).reduced (3.0f, 0.0f).toNearestInt(),
-                              juce::Justification::centredRight, 1, 0.6f);
+                              juce::Justification::centredRight, 1, 1.0f);
             g.setColour (theme::colour::textSecondary);
             drawCaption (g, caption);
             return;
@@ -5591,15 +5591,16 @@ public:
         // under the knob when the whole does not fit, as FL does; the hint bar keeps the whole)
         if (valueText.containsChar (' ') && textcache::stringWidth (g.getCurrentFont(), valueText) > valueArea.getWidth())
             valueText = valueText.upToFirstOccurrenceOf (" ", false, false);
-        g.drawFittedText (valueText, valueArea.toNearestInt(), juce::Justification::centred, 1, 0.65f);
+        g.drawFittedText (valueText, valueArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         g.setColour (theme::colour::textSecondary);
         drawCaption (g, caption);
     }
 
     // Round 190oo (design review 2, WG-31): the caption under the knob keeps 2 px from each side, so neighbouring
-    // captions stay >= 4 px apart (ru "ГРУППА ОБРЕЗ..." ran into "ОБРЕЗАЕТСЯ", de "WIEDERHOLEN" was squeezed to ~0.6),
-    // squeezed to 80 % at most; a longer one takes the 9 px caption face, on two lines when its page gave the knob the
-    // room (twoLineCaption, MiscPanel), else on one. An English caption that fits draws as before.
+    // captions stay >= 4 px apart (ru "ГРУППА ОБРЕЗ..." ran into "ОБРЕЗАЕТСЯ", de "WIEDERHOLEN" was squeezed to ~0.6);
+    // one longer than its box takes the 9 px caption face, on two lines when its page gave the knob the room
+    // (twoLineCaption, MiscPanel), else on one. An English caption that fits draws as before. (Issue #379, round 190ul:
+    // no longer squeezed to 80 % first; a smaller face, never narrower glyphs.)
     bool twoLineCaption = false;
 
     bool captionNeedsTwoLines (float width) const
@@ -5617,7 +5618,7 @@ public:
         const auto fit = textfit::captionFit (textcache::stringWidth (normal, text), (float) box.getWidth(), text.containsChar (' '),
                                               twoLineCaption && getHeight() >= 70);
         g.setFont (fit == textfit::CaptionFit::normal ? normal : theme::font (9.0f));
-        g.drawFittedText (text, box, juce::Justification::centred, fit == textfit::CaptionFit::twoLines ? 2 : 1, 0.8f);
+        g.drawFittedText (text, box, juce::Justification::centred, fit == textfit::CaptionFit::twoLines ? 2 : 1, 1.0f);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -6863,7 +6864,7 @@ public:
         g.drawEllipse (led.reduced (0.5f), 1.0f);
         g.setColour (over || down ? colour::textPrimary : colour::textSecondary);
         g.setFont (font (type::caption, true));
-        g.drawFittedText (caps (getButtonText()), juce::Rectangle<int> (0, (int) FrameKnob::headerCaptionTop, getWidth(), 10), juce::Justification::centred, 1, 0.6f);
+        g.drawFittedText (caps (getButtonText()), juce::Rectangle<int> (0, (int) FrameKnob::headerCaptionTop, getWidth(), 10), juce::Justification::centred, 1, 1.0f);
     }
 };
 

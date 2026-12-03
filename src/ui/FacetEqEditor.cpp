@@ -1198,7 +1198,7 @@ public:
                 skin::button (g, c.r, on, hover, tint);
                 g.setColour (on ? colour::textPrimary : usable ? colour::textSecondary : colour::textDisabled);
                 g.setFont (font (type::small, on));
-                g.drawFittedText (tr (listenLabel (l)), c.r.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                g.drawFittedText (tr (listenLabel (l)), c.r.toNearestInt(), juce::Justification::centred, 1, 1.0f);
             }
             else if (c.type == Ctl::compareMenu)
             {
@@ -1276,7 +1276,7 @@ public:
             g.setColour (colour::textDisabled);
             g.setFont (font (type::caption));
             g.drawFittedText (tr ("{0} smp", { juce::String (lat) }), juce::Rectangle<float> (588.0f, bar.getY(), bar.getRight() - 376.0f - 588.0f, bar.getHeight()).toNearestInt(),
-                              juce::Justification::centred, 1, 0.7f);
+                              juce::Justification::centred, 1, 1.0f);
         }
     }
 

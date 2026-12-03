@@ -1246,7 +1246,7 @@ public:
         }
         g.setColour ((front ? textPrimary : over ? textPrimary.withAlpha (0.85f) : textSecondary).withMultipliedAlpha (matches == 0 ? 0.35f : 1.0f));
         g.setFont (captionFont());
-        g.drawFittedText (getButtonText(), area.toNearestInt().reduced (4, 0), juce::Justification::centred, 1, 0.8f);
+        g.drawFittedText (getButtonText(), area.toNearestInt().reduced (4, 0), juce::Justification::centred, 1, 1.0f);
     }
 
 private:
@@ -1848,7 +1848,7 @@ public:
         line.setFont (theme::font (theme::type::small));
         line.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         line.setJustificationType (juce::Justification::centredRight);
-        line.setMinimumHorizontalScale (0.8f);
+        line.setMinimumHorizontalScale (1.0f);
         addChildComponent (line);
         resetButton.onClick = [this] { show (State::confirm); };
         cancelButton.onClick = [this] { show (State::idle); };

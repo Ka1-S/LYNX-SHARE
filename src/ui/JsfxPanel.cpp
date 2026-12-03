@@ -85,7 +85,7 @@ public:
     {
         g.setColour (theme::colour::textSecondary);
         g.setFont (theme::font (theme::type::body));
-        g.drawFittedText (slider.name, getLocalBounds().withWidth (labelWidth()).withTrimmedLeft (pad), juce::Justification::centredLeft, 1, 0.85f);
+        g.drawFittedText (slider.name, getLocalBounds().withWidth (labelWidth()).withTrimmedLeft (pad), juce::Justification::centredLeft, 1, 1.0f);
     }
 
     void resized() override
@@ -158,19 +158,19 @@ public:
         }
         g.setColour (textPrimary);
         g.setFont (theme::font (theme::type::title, true));
-        g.drawFittedText (jsfx::scriptName (instance), text.removeFromTop (20), juce::Justification::centredLeft, 1, 0.8f);
+        g.drawFittedText (jsfx::scriptName (instance), text.removeFromTop (20), juce::Justification::centredLeft, 1, 1.0f);
         g.setColour (textSecondary);
         g.setFont (theme::font (theme::type::small));
         const auto author = jsfx::scriptAuthor (instance);
         g.drawFittedText ((author.isNotEmpty() ? author + "  ·  " : juce::String()) + "JSFX  ·  " + jsfx::relativeId (instance), text,
-                          juce::Justification::centredLeft, 1, 0.8f);
+                          juce::Justification::centredLeft, 1, 1.0f);
         // one line under the header: the script changed since the project was saved / it has a display LYNX does not draw yet
         if (const auto note = noteText(); note.isNotEmpty())
         {
             auto line = getLocalBounds().withTrimmedTop (headerHeight).removeFromTop (noteHeight).reduced (pad, 0);
             g.setColour (jsfx::scriptChanged (instance) ? warning : textSecondary);
             g.setFont (theme::font (theme::type::small));
-            g.drawFittedText (note, line, juce::Justification::centredLeft, 1, 0.8f);
+            g.drawFittedText (note, line, juce::Justification::centredLeft, 1, 1.0f);
         }
         if (rows.empty())
         {

@@ -510,7 +510,7 @@ private:
             g.setColour (frame.isFocusedPanel() ? colour::textPrimary : colour::textSecondary);
             g.setFont (font (type::body, true));
             g.drawFittedText (frame.getTitle(), getLocalBounds().withTrimmedLeft (4 + menuSize + 6).withTrimmedRight (8),
-                              juce::Justification::centredLeft, 1, 0.9f);
+                              juce::Justification::centredLeft, 1, 1.0f);
         }
 
         ui::Hint hintAt (juce::Point<int> p) override { return frame.hintAt (p); }
@@ -1841,7 +1841,7 @@ void Workspace::paint (juce::Graphics& g)
         g.setColour (colour::textPrimary);
         if (! emptyworkspace::doubleClick)
         {
-            g.drawFittedText (text, card.toNearestInt().reduced (16, 0), juce::Justification::centred, 1, 0.6f);
+            g.drawFittedText (text, card.toNearestInt().reduced (16, 0), juce::Justification::centred, 1, 1.0f);
             return;
         }
         // round 190so (issue #305, LYNX extra, on): a double click here shows the Playlist; the card's second line says so
@@ -1854,11 +1854,11 @@ void Workspace::paint (juce::Graphics& g)
         g.drawRoundedRectangle (tall.reduced (0.5f), 8.0f, 1.0f);
         auto inner = tall.toNearestInt().reduced (16, 14);
         g.setColour (colour::textPrimary);
-        g.drawFittedText (text, inner.removeFromTop ((int) std::ceil (lineFont.getHeight())), juce::Justification::centred, 1, 0.6f);
+        g.drawFittedText (text, inner.removeFromTop ((int) std::ceil (lineFont.getHeight())), juce::Justification::centred, 1, 1.0f);
         inner.removeFromTop (6);
         g.setFont (secondFont);
         g.setColour (colour::textSecondary);
-        g.drawFittedText (second, inner, juce::Justification::centred, 1, 0.6f);
+        g.drawFittedText (second, inner, juce::Justification::centred, 1, 1.0f);
     }
 }
 

@@ -540,7 +540,7 @@ public:
             g.setColour (lit ? colour::accent : colour::bg4);
             g.fillRect (cell);
             g.setColour (lit ? colour::onAccent : colour::textPrimary);
-            g.drawFittedText (name (i), cell.toNearestInt().reduced (1, 0), juce::Justification::centred, 1, 0.6f);
+            g.drawFittedText (name (i), cell.toNearestInt().reduced (1, 0), juce::Justification::centred, 1, 1.0f);
         }
     }
     void mouseDown (const juce::MouseEvent& e) override
@@ -631,7 +631,7 @@ public:
     {
         g.setColour (colour::textSecondary);
         g.setFont (font (type::caption));
-        g.drawFittedText (text(), getLocalBounds(), juce::Justification::centred, 1, 0.7f);
+        g.drawFittedText (text(), getLocalBounds(), juce::Justification::centred, 1, 1.0f);
     }
 
 private:

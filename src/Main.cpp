@@ -43189,7 +43189,7 @@ private:
                 saveSnapshot (ui, prefix + "-browser-preview.png");
             }
         }
-        // round 165o: every Label / button / tick box whose text the drawing squeezes below its minimum scale or cuts
+        // round 165o: every Label / button / tick box whose text the drawing cuts (round 190ul: never squeezes, #379)
         // (an ellipsis), per language: `LYNX --lang de --snapshot shots/de` -> shots/de-textfit.txt
         juce::File (prefix + "-textfit.txt").replaceWithText (textFitLog().joinIntoString ("\n") + "\n");
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -43742,8 +43742,8 @@ private:
         return log;
     }
 
-    // drawFittedText would shrink `text` below `minScale` or cut it: fewer visible glyphs than the text has
-    static bool textIsCut (const juce::Font& font, const juce::String& text, juce::Rectangle<int> area, int maxLines, float minScale)
+    // drawFittedText would cut `text`: fewer visible glyphs than the text has (issue #379, round 190ul: never squeezed first)
+    static bool textIsCut (const juce::Font& font, const juce::String& text, juce::Rectangle<int> area, int maxLines)
     {
         if (text.trim().isEmpty() || area.getWidth() <= 4 || area.getHeight() <= 4)
             return false;
@@ -43755,7 +43755,7 @@ private:
         };
         juce::GlyphArrangement fitted, full;
         fitted.addFittedText (font, text, 0.0f, 0.0f, (float) area.getWidth(), (float) area.getHeight(), juce::Justification::centredLeft,
-                              juce::jmax (1, maxLines), minScale);
+                              juce::jmax (1, maxLines), 1.0f);
         full.addLineOfText (font, text, 0.0f, 0.0f);
         return visible (fitted) < visible (full);
     }
@@ -43773,22 +43773,21 @@ private:
                 const auto font = label->getLookAndFeel().getLabelFont (*label);
                 const auto area = label->getBorderSize().subtractedFrom (label->getLocalBounds());
                 text = label->getText();
-                cut = textIsCut (font, text, area, juce::jmax (1, (int) ((float) area.getHeight() / font.getHeight())),
-                                 label->getMinimumHorizontalScale());
+                cut = textIsCut (font, text, area, juce::jmax (1, (int) ((float) area.getHeight() / font.getHeight())));
             }
             else if (auto* toggle = dynamic_cast<juce::ToggleButton*> (&c))
             {
                 const auto tick = juce::jmin (16.0f, (float) c.getHeight() - 4.0f);
                 text = toggle->getButtonText();
                 cut = textIsCut (juce::Font (lynx::theme::font (juce::jmin ((float) lynx::theme::type::body, (float) c.getHeight() * 0.75f))), text,
-                                 c.getLocalBounds().withTrimmedLeft (juce::roundToInt (tick) + 8).withTrimmedRight (2), 2, 0.85f);
+                                 c.getLocalBounds().withTrimmedLeft (juce::roundToInt (tick) + 8).withTrimmedRight (2), 2);
             }
             else if (auto* button = dynamic_cast<juce::TextButton*> (&c);
                      button != nullptr && (int) button->getProperties().getWithDefault (lynx::theme::LookAndFeel::iconProperty, 0) == 0)
             {
                 text = button->getButtonText();
                 cut = textIsCut (button->getLookAndFeel().getTextButtonFont (*button, button->getHeight()), text,
-                                 button->getLocalBounds().reduced (juce::jmin (8, button->getWidth() / 6), 0), 2, 0.85f);
+                                 button->getLocalBounds().reduced (juce::jmin (8, button->getWidth() / 6), 0), 2);
             }
             if (cut)
             {

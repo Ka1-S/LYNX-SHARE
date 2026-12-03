@@ -855,7 +855,7 @@ void MixerStrips::paintFoldTab (juce::Graphics& g, int t)
     g.setColour (colour::textPrimary.withAlpha (0.9f));
     g.setFont (font (type::small, false));
     textcache::drawFittedText (g, name, juce::Rectangle<int> (column.getHeight(), column.getWidth()).withCentre (column.getCentre()),
-                               juce::Justification::centredLeft, 1, 0.8f);
+                               juce::Justification::centredLeft, 1, 1.0f);
 }
 
 void MixerStrips::paintFoldTabLevel (juce::Graphics& g, int t) const
@@ -1209,7 +1209,7 @@ void MixerStrips::paintCurrentStrip (juce::Graphics& g)
     // the header with the name, as an insert's (grey; white while selected)
     g.setColour (isSelected ? colour::textPrimary : colour::textSecondary);
     g.setFont (font (mixerlayout::isCompact (layout) ? 9.5f : type::small));
-    textcache::drawFittedText (g, tr ("Current"), juce::Rectangle<int> (x + 3, 6, w - 6, 16), juce::Justification::centredLeft, 1, 0.6f);
+    textcache::drawFittedText (g, tr ("Current"), juce::Rectangle<int> (x + 3, 6, w - 6, 16), juce::Justification::centredLeft, 1, 1.0f);
     // the meter: a dark box, its dB scale inside
     const auto meter = currentMeter();
     theme::fillRoundRect (g, meter.toFloat(), 2.0f, colour::bg0);
@@ -1354,23 +1354,23 @@ void MixerStrips::paintVcaStrip (juce::Graphics& g, int i)
     // header: "VCA" where an insert shows its number, the member count under it, the name as on an insert
     g.setColour (colour::textSecondary);
     g.setFont (font (compactLayout ? 9.5f : type::caption, true));
-    textcache::drawFittedText (g, "VCA", juce::Rectangle<int> (x, 4, plateWidth, 13), juce::Justification::centred, 1, 0.6f);
+    textcache::drawFittedText (g, "VCA", juce::Rectangle<int> (x, 4, plateWidth, 13), juce::Justification::centred, 1, 1.0f);
     g.setFont (font (9.0f));
     textcache::drawFittedText (g, juce::String::fromUTF8 ("\xc3\x97") + juce::String ((int) vca.members.size()), iconArea (v),
-                               juce::Justification::centred, 1, 0.6f);
+                               juce::Justification::centred, 1, 1.0f);
 
     const auto name = juce::String::fromUTF8 (vca.name.c_str());
     g.setColour (vca.muted ? colour::textDisabled : colour::textPrimary.withAlpha (0.9f));
     g.setFont (font (compactLayout ? 10.0f : type::small));
     if (const auto box = nameArea (v); ! sp.verticalName)
-        textcache::drawFittedText (g, name, box, juce::Justification::centred, 1, 0.7f);
+        textcache::drawFittedText (g, name, box, juce::Justification::centred, 1, 1.0f);
     else
     {
         const auto column = box.reduced (2, 4);
         juce::Graphics::ScopedSaveState state (g);
         g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, (float) column.getCentreX(), (float) column.getCentreY()));
         const auto rotated = juce::Rectangle<int> (column.getHeight(), column.getWidth()).withCentre (column.getCentre());
-        textcache::drawFittedText (g, name, rotated, juce::Justification::centredLeft, 1, 0.8f);
+        textcache::drawFittedText (g, name, rotated, juce::Justification::centredLeft, 1, 1.0f);
     }
 
     // mute (the members) and solo (the members)
@@ -1426,7 +1426,7 @@ void MixerStrips::paintVcaStrip (juce::Graphics& g, int i)
     {
         g.setColour (colour::textSecondary);
         g.setFont (font (type::caption));
-        textcache::drawFittedText (g, faderToDb (level) + " dB", juce::Rectangle<int> (x, area.getBottom() + 3, plateWidth, 14), juce::Justification::centred, 1, 0.7f);
+        textcache::drawFittedText (g, faderToDb (level) + " dB", juce::Rectangle<int> (x, area.getBottom() + 3, plateWidth, 14), juce::Justification::centred, 1, 1.0f);
     }
 }
 
@@ -2312,7 +2312,7 @@ void MixerStrips::paint (juce::Graphics& g)
                 box = juce::Rectangle<int> (arm.getRight() + 2, 4, textWidth + 2, 14).getIntersection (juce::Rectangle<int>::leftTopRightBottom (x, 4, rightLimit, 18));
                 justification = juce::Justification::centredLeft;
             }
-            textcache::drawFittedText (g, number, box, justification, 1, 0.6f);
+            textcache::drawFittedText (g, number, box, justification, 1, 1.0f);
         }
 
         if (t < (int) foldHead.size() && foldHead[(std::size_t) t]) // round 177a: fold / unfold the group
@@ -2370,7 +2370,8 @@ void MixerStrips::paint (juce::Graphics& g)
         if (const auto box = nameArea (t); ! sp.verticalName)
         {
             const auto room = box.withTrimmedLeft (standIn || pluginOff ? 16 : 0);
-            textcache::drawFittedText (g, fitMiddle (name, g.getCurrentFont(), (float) room.getWidth() / 0.7f), room, juce::Justification::centred, 1, 0.7f);
+            // (issue #379, round 190ul: FL's middle ellipsis at the box's own width, the glyphs no longer squeezed to 70 %)
+            textcache::drawFittedText (g, fitMiddle (name, g.getCurrentFont(), (float) room.getWidth()), room, juce::Justification::centred, 1, 1.0f);
             if (standIn)
                 drawStandInTag (g, { (float) box.getX() + 1.0f, (float) box.getY() + 0.5f, 13.0f, 13.0f });
             else if (pluginOff)
@@ -2393,9 +2394,9 @@ void MixerStrips::paint (juce::Graphics& g)
             juce::Graphics::ScopedSaveState state (g);
             g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, (float) column.getCentreX(), (float) column.getCentreY()));
             const auto rotated = juce::Rectangle<int> (column.getHeight(), column.getWidth()).withCentre (column.getCentre());
-            // FL's middle ellipsis ("CUTLAY..idated)", FM-14) past what squeezing to 80 % fits
-            textcache::drawFittedText (g, fitMiddle (name, g.getCurrentFont(), (float) rotated.getWidth() / 0.8f), rotated, juce::Justification::centredLeft, 1,
-                                       0.8f); // (laid out once: round 173f)
+            // FL's middle ellipsis ("CUTLAY..idated)", FM-14) at the column's length (issue #379, round 190ul: no longer
+            // squeezed to 80 % first)
+            textcache::drawFittedText (g, fitMiddle (name, g.getCurrentFont(), (float) rotated.getWidth()), rotated, juce::Justification::centredLeft, 1, 1.0f); // (laid out once: round 173f)
         }
 
         // FL's narrow strips show the level beside the name too: two thin bars (Wide layouts)
@@ -2419,7 +2420,7 @@ void MixerStrips::paint (juce::Graphics& g)
             const auto value = juce::String (ms, 1) + " ms";
             const auto full = "PDC " + value;
             const auto fits = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), full) <= (float) spot.getWidth();
-            textcache::drawFittedText (g, fits ? full : value, spot, juce::Justification::centredLeft, 1, 0.8f);
+            textcache::drawFittedText (g, fits ? full : value, spot, juce::Justification::centredLeft, 1, 1.0f);
         }
 
         // pan and stereo separation
@@ -2574,7 +2575,7 @@ void MixerStrips::paint (juce::Graphics& g)
             g.setColour (colour::textSecondary);
             g.setFont (font (type::caption));
             if (sp.dbReadout)
-                textcache::drawFittedText (g, faderToDb (volume) + " dB", juce::Rectangle<int> (x, area.getBottom() + 3, plateWidth, 14), juce::Justification::centred, 1, 0.7f);
+                textcache::drawFittedText (g, faderToDb (volume) + " dB", juce::Rectangle<int> (x, area.getBottom() + 3, plateWidth, 14), juce::Justification::centred, 1, 1.0f);
 
             // a hardware output target (REA round 156, optional): a small badge at the fader's top right
             if (mixeroutput::isCustom (engine, t))
@@ -2585,7 +2586,7 @@ void MixerStrips::paint (juce::Graphics& g)
                 theme::fillRoundRect (g, badge, 3.0f, colour::bg0.withAlpha (0.85f));
                 g.setColour (text.endsWith ("?") ? colour::textDisabled : colour::info);
                 g.setFont (font (9.0f, true));
-                textcache::drawFittedText (g, text, badge.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                textcache::drawFittedText (g, text, badge.toNearestInt(), juce::Justification::centred, 1, 1.0f);
             }
         }
 
@@ -2645,7 +2646,7 @@ void MixerStrips::paint (juce::Graphics& g)
             g.fillPath (dashed);
             g.setFont (font (10.0f));
             textcache::drawFittedText (g, juce::String::fromUTF8 ("\xc3\x97 ") + (lost.size() == 1 ? juce::String::fromUTF8 (lost[0].to.c_str()) : juce::String ((int) lost.size())),
-                                       r.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.6f);
+                                       r.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 1.0f);
         }
 
         // routing lane: send switch from the selected insert to this one, and its level knob
@@ -5415,7 +5416,7 @@ void MixerStrips::paintPeakValue (juce::Graphics& g, int t) const
     const auto text = (db > 0.05f ? "+" : "") + juce::String (db, 1);
     drawTextStamped (g, area, 2.0f, colour::bg0, ink, (std::uint64_t) text.hashCode64() ^ 0x5be0cd19137e2179ull, [&text, ink] (juce::Graphics& k, juce::Rectangle<int> box) {
         k.setColour (ink);
-        textcache::drawFittedText (k, text, box, juce::Justification::centred, 1, 0.7f);
+        textcache::drawFittedText (k, text, box, juce::Justification::centred, 1, 1.0f);
     });
 }
 
@@ -5617,7 +5618,7 @@ void MixerStrips::paintLoudnessPanel (juce::Graphics& g) const
 
     g.setColour (colour::textSecondary);
     g.setFont (font (type::caption, true));
-    textcache::drawFittedText (g, "LUFS", juce::Rectangle<int> (area.getX(), 4, area.getWidth(), 13), juce::Justification::centred, 1, 0.7f);
+    textcache::drawFittedText (g, "LUFS", juce::Rectangle<int> (area.getX(), 4, area.getWidth(), 13), juce::Justification::centred, 1, 1.0f);
 
     // the captions of the three values (EBU R 128's letters; the hint bar spells them out)
     g.setFont (font (9.0f, true));
@@ -5650,7 +5651,7 @@ void MixerStrips::paintLoudnessPanel (juce::Graphics& g) const
     theme::fillRoundRect (g, reset, radius::sm, loudnessResetHovered ? colour::bg5 : colour::bg0);
     g.setColour (loudnessResetHovered ? colour::textPrimary : colour::textSecondary);
     g.setFont (font (type::caption));
-    textcache::drawFittedText (g, tr ("Reset"), reset.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.6f);
+    textcache::drawFittedText (g, tr ("Reset"), reset.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 1.0f);
 }
 
 void MixerStrips::paintLoudnessValues (juce::Graphics& g) const
@@ -5668,7 +5669,7 @@ void MixerStrips::paintLoudnessValues (juce::Graphics& g) const
                              : i == 2 && values[i] > 0.0f ? colour::meterClip : i == 2 && values[i] > -1.0f ? colour::meterMid : colour::textPrimary);
         textcache::drawFittedText (g, juce::String (formatLoudness (values[i])),
                                    juce::Rectangle<int> (area.getX() + 18, loudnessRowsTop + i * loudnessRowHeight, area.getWidth() - 23, loudnessRowHeight),
-                                   juce::Justification::centredRight, 1, 0.7f);
+                                   juce::Justification::centredRight, 1, 1.0f);
     }
 
     const auto bar = loudnessBarArea();
@@ -7658,7 +7659,7 @@ void EffectsPanel::paint (juce::Graphics& g)
         content.removeFromLeft (6.0f);
         g.setColour (colour::textPrimary);
         g.setFont (f);
-        textcache::drawFittedText (g, text, content.toNearestInt(), juce::Justification::centredLeft, 1, 0.85f);
+        textcache::drawFittedText (g, text, content.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
     };
 
     if (slot.kind == EffectKind::plugin)
@@ -7753,7 +7754,7 @@ void EffectsPanel::paint (juce::Graphics& g)
         icons::draw (g, Icon::plugin, b.withWidth (22.0f).withSizeKeepingCentre (13.0f, 13.0f).translated (4.0f, 0.0f), colour::textSecondary);
         g.setColour (colour::textPrimary);
         g.setFont (font (type::small));
-        textcache::drawFittedText (g, tr ("Editor"), b.withTrimmedLeft (24.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+        textcache::drawFittedText (g, tr ("Editor"), b.withTrimmedLeft (24.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
     }
     paintSidechainButton (g, slot);
 
@@ -7793,7 +7794,7 @@ void EffectsPanel::paint (juce::Graphics& g)
         g.setColour (colour::textSecondary);
         g.setFont (font (type::caption));
         textcache::drawFittedText (g, tr ("Target notes: click a key to switch it off or on"), tuneKeysBounds().withY (tuneKeysBounds().getBottom() + 2).withHeight (14),
-                          juce::Justification::centredLeft, 1, 0.8f);
+                          juce::Justification::centredLeft, 1, 1.0f);
     }
 
     if (vocoder) // the analysis bands' levels, low to high (FL's band level strip)
@@ -7814,7 +7815,7 @@ void EffectsPanel::paint (juce::Graphics& g)
         g.setColour (colour::textSecondary);
         g.setFont (font (type::caption));
         textcache::drawFittedText (g, tr ("Band levels: draw them; right-click = presets"), area.withY (area.getBottom() + 2).withHeight (14).toNearestInt(),
-                          juce::Justification::centredLeft, 1, 0.8f);
+                          juce::Justification::centredLeft, 1, 1.0f);
     }
 
     if (gate) // 32 steps = 1 bar of 4 beats
@@ -7834,7 +7835,7 @@ void EffectsPanel::paint (juce::Graphics& g)
         g.setColour (colour::textSecondary);
         g.setFont (font (type::caption));
         textcache::drawFittedText (g, tr ("1 bar: draw the steps; right-click = patterns"), area.withY (area.getBottom() + 2).withHeight (14).toNearestInt(),
-                          juce::Justification::centredLeft, 1, 0.8f);
+                          juce::Justification::centredLeft, 1, 1.0f);
     }
 
     for (int p = gate ? 32 : 0; p < shownParams (slot); ++p)
@@ -7850,7 +7851,7 @@ void EffectsPanel::paint (juce::Graphics& g)
         g.setFont (font (type::caption));
         // (round 190fg: through the translation table, as the generated editor page and the Pocket panels show it)
         textcache::drawFittedText (g, tr (info.params[(std::size_t) p].name), r.getX(), r.getY() + knobHeight + 2, r.getWidth(), 14,
-                          juce::Justification::centred, 1, 0.8f);
+                          juce::Justification::centred, 1, 1.0f);
         g.setColour (colour::textPrimary);
         textcache::drawText (g, juce::String::fromUTF8 (formatEffectParam (slot.kind, p, value, song.bpm, slot.params).c_str()), r.getX(), r.getY() + knobHeight + 16,
                     r.getWidth(), 14, juce::Justification::centred);
@@ -9064,7 +9065,7 @@ void EffectsPanel::paintSidechainButton (juce::Graphics& g, const EffectSlot& sl
     const auto text = (modulator ? tr ("Modulator") : tr ("SC")) + ": " + (source.isNotEmpty() ? source : tr ("None"));
     g.setColour (source.isNotEmpty() ? colour::textPrimary : colour::textSecondary);
     g.setFont (font (type::small));
-    textcache::drawFittedText (g, text, b.withTrimmedLeft (24.0f).withTrimmedRight (14.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    textcache::drawFittedText (g, text, b.withTrimmedLeft (24.0f).withTrimmedRight (14.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
     juce::Path tri; // ▾: it opens a list
     const auto a = juce::Point<float> (b.getRight() - 9.0f, b.getCentreY());
     tri.addTriangle (a.x - 3.5f, a.y - 2.0f, a.x + 3.5f, a.y - 2.0f, a.x, a.y + 2.5f);
@@ -10065,7 +10066,7 @@ void MixerLayoutBox::paint (juce::Graphics& g)
     g.setColour (colour::accent);
     g.setFont (font (type::small, true));
     g.drawFittedText (tr (juce::String (std::string (mixerlayout::nameOf (MixerStrips::layout)))), getLocalBounds().reduced (8, 0).withTrimmedLeft (18).withTrimmedRight (14),
-                      juce::Justification::centredLeft, 1, 0.8f);
+                      juce::Justification::centredLeft, 1, 1.0f);
     icons::draw (g, Icon::chevronDown, box.removeFromRight (18.0f).withSizeKeepingCentre (12.0f, 12.0f), hot ? colour::textPrimary : colour::textSecondary);
 }
 

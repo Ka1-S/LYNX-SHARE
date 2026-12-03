@@ -190,7 +190,7 @@ public:
         const auto text = [&g] (const juce::String& s, R box, juce::Justification j) {
             g.setColour (theme::colour::textPrimary);
             g.setFont (theme::font (theme::type::small));
-            g.drawFittedText (s, box.toNearestInt(), j, 4, 0.8f);
+            g.drawFittedText (s, box.toNearestInt(), j, 4, 1.0f);
         };
         constexpr float leftEdge = 20.0f, leftWidth = 250.0f, rightX = 740.0f, rightWidth = 240.0f, rowH = 18.0f;
         // top: the triggers (one label, two leaders), the shoulders beside their buttons

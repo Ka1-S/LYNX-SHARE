@@ -468,8 +468,8 @@ void HintBar::paint (juce::Graphics& g)
         }
         g.setColour (colour::textPrimary);
         g.setFont (valueFont);
-        g.drawFittedText (current.value, valueArea.toNearestInt(), juce::Justification::centred, 1, 0.8f);
-        valueCut = textcache::stringWidth (valueFont, current.value) * 0.8f > valueArea.getWidth() - 4.0f;
+        g.drawFittedText (current.value, valueArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+        valueCut = textcache::stringWidth (valueFont, current.value) > valueArea.getWidth() - 4.0f; // (cut with "…", never squeezed: #379)
         r.removeFromRight (8.0f);
     }
 
@@ -754,7 +754,7 @@ void TweakReadout::paint (juce::Graphics& g)
         g.fillRoundedRectangle (valueArea, radius::sm);
         g.setColour (colour::textPrimary);
         g.setFont (valueFont);
-        g.drawFittedText (value, valueArea.toNearestInt(), juce::Justification::centred, 1, 0.75f);
+        g.drawFittedText (value, valueArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         r.removeFromRight (6.0f);
     }
 
@@ -764,19 +764,19 @@ void TweakReadout::paint (juce::Graphics& g)
         auto caption = r.removeFromTop (r.getHeight() * 0.42f);
         g.setFont (font (type::caption - 1.0f, true));
         g.setColour (colour::textDisabled);
-        g.drawFittedText (tr ("LAST TWEAKED"), caption.withTrimmedTop (2.0f).toNearestInt(), juce::Justification::bottomLeft, 1, 0.8f);
+        g.drawFittedText (tr ("LAST TWEAKED"), caption.withTrimmedTop (2.0f).toNearestInt(), juce::Justification::bottomLeft, 1, 1.0f);
     }
     g.setFont (font (type::small));
     if (name.isEmpty())
     {
         g.setColour (colour::textDisabled);
         g.drawFittedText (twoLines ? tr ("none yet: move any knob") : tr ("Last tweaked: none"), r.toNearestInt(),
-                          twoLines ? juce::Justification::topLeft : juce::Justification::centredLeft, 1, 0.8f);
+                          twoLines ? juce::Justification::topLeft : juce::Justification::centredLeft, 1, 1.0f);
         return;
     }
     g.setColour (hover ? colour::textPrimary : colour::textSecondary);
     g.drawFittedText (twoLines ? name : tr ("Last tweaked: {0}", { name }), r.toNearestInt(),
-                      twoLines ? juce::Justification::topLeft : juce::Justification::centredLeft, 1, 0.75f);
+                      twoLines ? juce::Justification::topLeft : juce::Justification::centredLeft, 1, 1.0f);
 }
 
 void TweakReadout::mouseDown (const juce::MouseEvent&)

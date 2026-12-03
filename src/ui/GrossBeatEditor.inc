@@ -1706,7 +1706,7 @@
                 g.fillRoundedRectangle (c, radius::sm * s);
                 g.setColour (lit ? colour::textPrimary : colour::textSecondary);
                 g.setFont (font (juce::jmax (7.5f, 9.0f * s), lit));
-                g.drawFittedText (text, c.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                g.drawFittedText (text, c.toNearestInt(), juce::Justification::centred, 1, 1.0f);
             };
             cell (0, false, juce::String::fromUTF8 ("\xe2\x89\xa1")); // ≡
             static const char* const snapShort[7] { "off", "16", "12", "8", "6", "4", "3" };
@@ -1801,7 +1801,7 @@
                 }
                 g.setColour (isSel ? colour::textPrimary : named ? colour::textPrimary.withAlpha (0.85f) : colour::textDisabled);
                 g.drawFittedText (named ? juce::String::fromUTF8 (slot.name.c_str()) : juce::String (i + 1), cell.reduced (3.0f * s, 0.0f).toNearestInt(),
-                                  juce::Justification::centred, 1, 0.65f);
+                                  juce::Justification::centred, 1, 1.0f);
                 if (isSel || (gbLive.playing && i == gbLive.queued[(std::size_t) k])) // (FL: "rectangle = queued for playback")
                 {
                     g.setColour (colour);
@@ -1838,7 +1838,7 @@
             const auto shownSlot = gbSlotOf (gbEditKind);
             const auto& shownName = gbState().slots[(std::size_t) (gbEditKind * grossbeat::slotsPerKind + shownSlot)].name;
             g.drawFittedText (shownName.empty() ? gbSlotTitle (gbEditKind, shownSlot) : juce::String (shownSlot + 1) + "  " + gbSlotTitle (gbEditKind, shownSlot), title.toNearestInt(),
-                              juce::Justification::centredLeft, 1, 0.7f);
+                              juce::Justification::centredLeft, 1, 1.0f);
             g.setColour (colour::bg3);
             g.fillRoundedRectangle (browser, radius::sm * s);
             g.setColour (colour::textPrimary);
@@ -1856,7 +1856,7 @@
             const auto name = shown.name.empty() ? tr ("Slot {0}", { juce::String (gbSlotOf (gbEditKind) + 1) }) : juce::String::fromUTF8 (shown.name.c_str());
             g.setColour (kindColour);
             g.drawFittedText ((gbEditKind == 0 ? tr ("Time") : tr ("Volume")) + ": " + name, gbBarCell (item, 0).reduced (5.0f * s, 0.0f).toNearestInt(),
-                              juce::Justification::centredLeft, 1, 0.7f);
+                              juce::Justification::centredLeft, 1, 1.0f);
             const auto toggle = [&] (int part, bool on, const char* letter) {
                 const auto c = gbBarCell (item, part).reduced (1.5f * s, 3.0f * s);
                 g.setColour (on ? kindColour.withAlpha (0.45f) : colour::bg3);
@@ -1872,7 +1872,7 @@
                 g.setColour (colour::bg2);
                 g.fillRoundedRectangle (c, radius::sm * s);
                 g.setColour (colour::textSecondary);
-                g.drawFittedText (caption + " " + value, c.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
+                g.drawFittedText (caption + " " + value, c.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
             };
             combo (4, tr ("HOLD:"), gbHoldText (shown.hold));
             combo (5, tr ("TRIG SYNC:"), gbSyncText (shown.triggerSync));

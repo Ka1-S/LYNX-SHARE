@@ -140,7 +140,7 @@ public:
         g.drawText (tr ("Tuner"), top, juce::Justification::centredLeft, false);
         g.setColour (colour::textSecondary);
         g.setFont (font (type::small));
-        g.drawFittedText (source, top.withTrimmedLeft (60), juce::Justification::centredRight, 1, 0.8f);
+        g.drawFittedText (source, top.withTrimmedLeft (60), juce::Justification::centredRight, 1, 1.0f);
 
         paintDial (g);
     }

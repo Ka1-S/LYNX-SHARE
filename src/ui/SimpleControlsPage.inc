@@ -163,7 +163,7 @@ public:
         addAndMakeVisible (headCaption);
         styleCaption (sourceCaption, {});
         sourceCaption.setFont (font (type::small));
-        sourceCaption.setMinimumHorizontalScale (0.8f);
+        sourceCaption.setMinimumHorizontalScale (1.0f);
         addAndMakeVisible (sourceCaption);
         styleCaption (hint, tr ("Eight knobs for the track's main settings: its sound, its effects and its level. Each one moves a control the track already has."));
         hint.setJustificationType (juce::Justification::topLeft);
@@ -294,7 +294,7 @@ public:
             auto text = empty ? tr ("Empty") : nameOf (k).toUpperCase();
             if (editing)
                 text << juce::String::fromUTF8 (" \xe2\x96\xbe");
-            g.drawFittedText (text, area, juce::Justification::centred, 1, 0.75f);
+            g.drawFittedText (text, area, juce::Justification::centred, 1, 1.0f);
             if (editing)
             {
                 g.setColour (remapped[(std::size_t) k] ? colour::accent : colour::border);

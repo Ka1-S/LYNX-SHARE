@@ -649,7 +649,7 @@ protected:
         g.fillRect (area);
         g.setColour (colour::textSecondary);
         g.setFont (font (type::small));
-        g.drawFittedText (helpText (fx), area.reduced (10.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.85f);
+        g.drawFittedText (helpText (fx), area.reduced (10.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
     }
 
     void paintHeader (juce::Graphics& g, const EffectSlot& fx)
@@ -916,7 +916,7 @@ protected:
                         }
                         g.setColour (i == sel && on ? juce::Colours::white : juce::Colours::white.withAlpha (hot ? 0.95f : 0.75f));
                         g.setFont (font (juce::jmax (7.0f, juce::jmin (c.r.getHeight() * 0.58f, 8.5f)), true));
-                        g.drawFittedText (caps (tr (c.options[i])), cell.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                        g.drawFittedText (caps (tr (c.options[i])), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                     }
                     break;
                 }

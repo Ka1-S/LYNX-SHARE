@@ -163,11 +163,14 @@ inline void drawText (juce::Graphics& g, const juce::String& text, int x, int y,
 }
 
 // Graphics::drawFittedText (text, area, justification, maximumLines, minimumHorizontalScale).
+// Issue #379 (round 190ul): the glyphs are never narrowed to fit; a text too long is cut with "…" (more lines: a smaller
+// font first). A smaller `minimumHorizontalScale` is taken as 1.
 inline void drawFittedText (juce::Graphics& g, const juce::String& text, juce::Rectangle<int> area, juce::Justification justification,
-                            int maximumLines, float minimumHorizontalScale = 0.0f)
+                            int maximumLines, float minimumHorizontalScale = 1.0f)
 {
     if (text.isEmpty() || area.getWidth() <= 0 || area.getHeight() <= 0 || ! g.clipRegionIntersects (area))
         return;
+    minimumHorizontalScale = 1.0f;
     const auto font = g.getCurrentFont();
     const auto make = [&] (juce::GlyphArrangement& arr) {
         arr.addFittedText (font, text, 0.0f, 0.0f, (float) area.getWidth(), (float) area.getHeight(), justification, maximumLines,
@@ -187,7 +190,7 @@ inline void drawFittedText (juce::Graphics& g, const juce::String& text, juce::R
 }
 
 inline void drawFittedText (juce::Graphics& g, const juce::String& text, int x, int y, int w, int h, juce::Justification justification,
-                            int maximumLines, float minimumHorizontalScale = 0.0f)
+                            int maximumLines, float minimumHorizontalScale = 1.0f)
 {
     drawFittedText (g, text, juce::Rectangle<int> { x, y, w, h }, justification, maximumLines, minimumHorizontalScale);
 }

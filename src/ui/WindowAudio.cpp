@@ -37,7 +37,7 @@ Bar::Bar()
 {
     message.setFont (theme::font (theme::type::body));
     message.setColour (juce::Label::textColourId, theme::colour::textPrimary);
-    message.setMinimumHorizontalScale (0.8f);
+    message.setMinimumHorizontalScale (1.0f);
     addAndMakeVisible (message);
     playHere.setButtonText (tr ("Make this window the one that plays"));
     playHere.setColour (juce::TextButton::buttonColourId, theme::colour::accent);

@@ -5065,7 +5065,7 @@ private:
             auto detail = e.path;
             if (e.empty)
                 detail = tr ("nothing to list under the filter") + "  ·  " + detail;
-            g.drawFittedText (detail, area, juce::Justification::topLeft, 1, 0.9f);
+            g.drawFittedText (detail, area, juce::Justification::topLeft, 1, 1.0f);
         }
 
         void mouseUp (const juce::MouseEvent& e) override

@@ -305,7 +305,7 @@ void PatternBlocksView::paint (juce::Graphics& g)
             g.setColour (current ? colour::textPrimary : colour::textSecondary);
             const auto& name = song.patterns[(std::size_t) r].name;
             textcache::drawFittedText (g, name.empty() ? juce::String (r + 1) : juce::String::fromUTF8 (name.c_str()), 10,
-                                       y, playlist.headerWidth - 16, rowHeight, juce::Justification::centredLeft, 1, 0.8f);
+                                       y, playlist.headerWidth - 16, rowHeight, juce::Justification::centredLeft, 1, 1.0f);
         }
         g.setColour (colour::border);
         g.fillRect (playlist.headerWidth - 1, area.getY(), 1, area.getHeight());

@@ -202,7 +202,7 @@ ReferenceMatchPanel::ReferenceMatchPanel (AudioEngine& e, Hooks h) : engine (e),
     status.setFont (theme::font (theme::type::small));
     status.setColour (juce::Label::textColourId, theme::colour::textSecondary);
     status.setJustificationType (juce::Justification::centredRight);
-    status.setMinimumHorizontalScale (0.8f);
+    status.setMinimumHorizontalScale (1.0f);
     addAndMakeVisible (status);
 
     chooseButton.setButtonText (tr ("Choose reference..."));
@@ -210,7 +210,7 @@ ReferenceMatchPanel::ReferenceMatchPanel (AudioEngine& e, Hooks h) : engine (e),
     chooseButton.onClick = [this] { chooseReference(); };
     addAndMakeVisible (chooseButton);
     fileLabel.setFont (theme::font (theme::type::body));
-    fileLabel.setMinimumHorizontalScale (0.8f);
+    fileLabel.setMinimumHorizontalScale (1.0f);
     addAndMakeVisible (fileLabel);
     measureButton.setButtonText (tr ("Measure my song"));
     measureButton.setTooltip (tr ("Renders the song without the match and measures it"));
@@ -228,7 +228,7 @@ ReferenceMatchPanel::ReferenceMatchPanel (AudioEngine& e, Hooks h) : engine (e),
         addAndMakeVisible (statHead[i]);
         statName[i].setText (tr (names[i]), juce::dontSendNotification);
         statName[i].setFont (theme::font (theme::type::body));
-        statName[i].setMinimumHorizontalScale (0.8f);
+        statName[i].setMinimumHorizontalScale (1.0f);
         addAndMakeVisible (statName[i]);
         for (auto& cell : statCell[i])
         {
@@ -295,7 +295,7 @@ ReferenceMatchPanel::ReferenceMatchPanel (AudioEngine& e, Hooks h) : engine (e),
     note.setFont (theme::font (theme::type::small));
     note.setColour (juce::Label::textColourId, theme::colour::textSecondary);
     note.setJustificationType (juce::Justification::topLeft);
-    note.setMinimumHorizontalScale (0.85f);
+    note.setMinimumHorizontalScale (1.0f);
     addAndMakeVisible (note);
 
     setSize (defaultWidth, defaultHeight);

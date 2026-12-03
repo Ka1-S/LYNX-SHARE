@@ -518,7 +518,7 @@ private:
             const auto label = juce::Rectangle<float> ((float) w, 22.0f).withCentre ({ rf.getCentreX(), rf.getY() + rf.getHeight() * 0.45f });
             theme::fillRoundRect (g, label, theme::radius::sm, bg3);
             g.setColour (textPrimary);
-            g.drawFittedText (name, label.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+            g.drawFittedText (name, label.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         }
 
         // bottom: Regenerate, Show alternatives, Bass
@@ -612,7 +612,7 @@ private:
             b.chord = alternativesList[(std::size_t) k];
             g.setColour (textPrimary);
             g.setFont (theme::font (theme::type::body));
-            g.drawFittedText (juce::String::fromUTF8 (chordstrip::blockName (state.strip, b, state.relativeNames).c_str()), c, juce::Justification::centred, 1, 0.7f);
+            g.drawFittedText (juce::String::fromUTF8 (chordstrip::blockName (state.strip, b, state.relativeNames).c_str()), c, juce::Justification::centred, 1, 1.0f);
         }
     }
 

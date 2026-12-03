@@ -1115,7 +1115,7 @@ public:
         name.setFont (font (type::title, true));
         name.setColour (juce::Label::textColourId, colour::textPrimary);
         name.setJustificationType (juce::Justification::centred);
-        name.setMinimumHorizontalScale (0.7f);
+        name.setMinimumHorizontalScale (1.0f);
         addAndMakeVisible (name);
         styleCaption (detail, {});
         detail.setJustificationType (juce::Justification::centred);
@@ -2094,7 +2094,7 @@ public:
                 fillRoundRect (g, r, radius::md, fill);
                 g.setColour (ink);
                 g.setFont (font (ui::simplelook::largeControls() ? type::body : type::small, true));
-                g.drawFittedText (utf8 (c->name), r.reduced (6.0f, 4.0f).withTrimmedTop (12.0f).toNearestInt(), juce::Justification::centredLeft, 2, 0.8f);
+                g.drawFittedText (utf8 (c->name), r.reduced (6.0f, 4.0f).withTrimmedTop (12.0f).toNearestInt(), juce::Justification::centredLeft, 2, 1.0f);
             }
             else
             {
@@ -2142,7 +2142,7 @@ public:
         const auto title = tr ("Pad {0}", { juce::String (selected + 1) })
                            + (has ? juce::String::fromUTF8 (" \xc2\xb7 ") + utf8 (c->name) : juce::String())
                            + juce::String::fromUTF8 ("  \xc2\xb7  ") + tr ("key {0}", { juce::String::charToString ((juce::juce_wchar) simplepads::typingKey (selected)) });
-        g.drawFittedText (title, titleArea, juce::Justification::centredLeft, 1, 0.8f);
+        g.drawFittedText (title, titleArea, juce::Justification::centredLeft, 1, 1.0f);
         const auto w = waveArea.toFloat();
         fillRoundRect (g, w, radius::md, colour::bg0);
         if (! has || recording)
@@ -2159,7 +2159,7 @@ public:
                 g.setColour (k == 0 && recording ? colour::accent : colour::textSecondary);
                 g.setFont (font (type::small));
                 g.drawFittedText (k == 0 && recording ? tr ("Recording...") : tr (captions[k]),
-                                  column.withTrimmedTop (32).withHeight (18), juce::Justification::centred, 1, 0.8f);
+                                  column.withTrimmedTop (32).withHeight (18), juce::Justification::centred, 1, 1.0f);
             }
             return;
         }
@@ -3563,7 +3563,7 @@ void SimpleDock::paint (juce::Graphics& g)
         const auto area = strip.withLeft (effectsButton.getRight() + 16).withRight (rightEdge);
         g.setColour (colour::warning);
         g.setFont (font (type::small));
-        g.drawFittedText (tr ("Recording: wear headphones, so the microphone does not pick up the playback"), area, juce::Justification::centredRight, 1, 0.8f);
+        g.drawFittedText (tr ("Recording: wear headphones, so the microphone does not pick up the playback"), area, juce::Justification::centredRight, 1, 1.0f);
     }
     else if (insert > 0 && insert < (int) song.mixer.size() && ! song.mixer[(std::size_t) insert].chainPreset.empty())
     {
@@ -3666,7 +3666,7 @@ void SimpleDock::StripButton::paintButton (juce::Graphics& g, bool over, bool do
     content.removeFromLeft (gap);
     g.setColour (ink);
     g.setFont (f);
-    g.drawFittedText (text, content.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    g.drawFittedText (text, content.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
     if (lone) // a section title: a short accent line under it
     {
         g.setColour (colour::accent);

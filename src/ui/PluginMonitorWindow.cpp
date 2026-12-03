@@ -221,7 +221,7 @@ public:
         // round 190gg (B5): the dropouts and their cause, over the table's foot
         dropoutLine.setFont (theme::font (theme::type::small));
         dropoutLine.setColour (juce::Label::textColourId, theme::colour::warning);
-        dropoutLine.setMinimumHorizontalScale (0.85f);
+        dropoutLine.setMinimumHorizontalScale (1.0f);
         addChildComponent (dropoutLine);
 
         table.describe = [this] (const perfmon::Source& s) { return describe (s); };

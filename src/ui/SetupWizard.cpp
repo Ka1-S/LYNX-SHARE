@@ -56,7 +56,7 @@ public:
         getLookAndFeel().drawTickBox (g, *this, 2.0f, ((float) getHeight() - tick) * 0.5f, tick, tick, getToggleState(), isEnabled(), over, down);
         g.setColour (theme::colour::textPrimary.withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f));
         g.setFont (theme::font (theme::type::body, true));
-        g.drawFittedText (getButtonText(), getLocalBounds().withTrimmedLeft (juce::roundToInt (tick) + 8), juce::Justification::centredLeft, 1, 0.85f);
+        g.drawFittedText (getButtonText(), getLocalBounds().withTrimmedLeft (juce::roundToInt (tick) + 8), juce::Justification::centredLeft, 1, 1.0f);
     }
 };
 

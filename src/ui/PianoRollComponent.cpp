@@ -2553,7 +2553,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
                 g.fillRect (area);
                 g.setFont (theme::font (fontHeight, false));
                 g.setColour (pressed ? onAccent : bg0);
-                g.drawFittedText (juce::String::fromUTF8 (label->second.c_str()), area.reduced (1, 0), juce::Justification::centredLeft, 1, 0.8f);
+                g.drawFittedText (juce::String::fromUTF8 (label->second.c_str()), area.reduced (1, 0), juce::Justification::centredLeft, 1, 1.0f);
             }
             if (! padRows.empty()) // (a Drum Rack's pad rows: a strip at the right in the key's piano colour, as Live's list)
             {
@@ -2637,7 +2637,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
         g.setColour (textPrimary);
         g.setFont (theme::font (theme::type::caption, true));
         textcache::drawFittedText (g, juce::String::fromUTF8 (ch.name.c_str()), 11, toolbarHeight, keyboardWidth - 14, headerHeight - toolbarHeight,
-                          juce::Justification::centredLeft, 2, 0.8f);
+                          juce::Justification::centredLeft, 2, 1.0f);
         // Freeze (round 190ay): the frozen mark over the notes' top right corner, with what to do
         if (ch.freeze.on())
         {

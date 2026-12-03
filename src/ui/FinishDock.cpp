@@ -115,7 +115,7 @@ public:
         g.strokePath (glyph, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         g.setColour (selected ? theme::colour::textPrimary : theme::colour::textSecondary);
         g.setFont (theme::font (theme::type::body, selected));
-        g.drawFittedText (tr (looks::name (id)), getLocalBounds().removeFromBottom (24).reduced (4, 0), juce::Justification::centred, 1, 0.8f);
+        g.drawFittedText (tr (looks::name (id)), getLocalBounds().removeFromBottom (24).reduced (4, 0), juce::Justification::centred, 1, 1.0f);
     }
 
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
@@ -180,7 +180,7 @@ public:
         g.setColour (theme::colour::textSecondary);
         g.setFont (theme::font (theme::type::small));
         g.drawText (size, text.removeFromRight (64), juce::Justification::centredRight, false);
-        g.drawFittedText (help, text, juce::Justification::centredLeft, 1, 0.75f);
+        g.drawFittedText (help, text, juce::Justification::centredLeft, 1, 1.0f);
     }
 
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
@@ -311,7 +311,7 @@ FinishDock::FinishDock (AudioEngine& e, std::function<void()> close, Saving s)
     peakHint.setFont (theme::font (theme::type::caption));
     peakHint.setColour (juce::Label::textColourId, theme::colour::textSecondary);
     peakHint.setJustificationType (juce::Justification::centredLeft);
-    peakHint.setMinimumHorizontalScale (0.8f);
+    peakHint.setMinimumHorizontalScale (1.0f);
     addAndMakeVisible (peakHint);
 
     removeButton.setButtonText (tr ("Remove look"));
@@ -351,7 +351,7 @@ FinishDock::FinishDock (AudioEngine& e, std::function<void()> close, Saving s)
     addAndMakeVisible (fadeLength);
     fadeInfo.setFont (theme::font (theme::type::caption));
     fadeInfo.setColour (juce::Label::textColourId, theme::colour::textSecondary);
-    fadeInfo.setMinimumHorizontalScale (0.8f);
+    fadeInfo.setMinimumHorizontalScale (1.0f);
     addAndMakeVisible (fadeInfo);
 
     // the last step in plain words: the song as one file, with the look on (round 190t)

@@ -757,7 +757,7 @@ void ChordHelperPanel::paint (juce::Graphics& g)
             const auto context = result.contextChords == 0 ? tr ("no chords before it")
                                : result.contextChords == 1 ? tr ("read with 1 chord before it")
                                                            : tr ("read with {0} chords before it", { juce::String (result.contextChords) });
-            g.drawFittedText (context + hintText(), rest, juce::Justification::centredLeft, 1, 0.8f);
+            g.drawFittedText (context + hintText(), rest, juce::Justification::centredLeft, 1, 1.0f);
         }
         else
         {
@@ -839,7 +839,7 @@ void ChordHelperPanel::paint (juce::Graphics& g)
             g.setColour (ink);
             g.setFont (font (p.small));
             const auto pin = starOf (a, i, keyScroll);
-            g.drawFittedText (signatureText (k.scale), juce::Rectangle<int> (x, r.getY(), pin.getX() - x - 4, r.getHeight()), juce::Justification::centredLeft, 2, 0.85f);
+            g.drawFittedText (signatureText (k.scale), juce::Rectangle<int> (x, r.getY(), pin.getX() - x - 4, r.getHeight()), juce::Justification::centredLeft, 2, 1.0f);
             star (pin, pinned, i == hoveredKey, ink);
         }
         if (keys.empty() && result.valid)
@@ -888,15 +888,15 @@ void ChordHelperPanel::paint (juce::Graphics& g)
             x += chordW;
             g.setColour (ink);
             g.setFont (font (p.small));
-            g.drawFittedText (movementText (b), juce::Rectangle<int> (x, r.getY() + 2, moveW - 8, two), juce::Justification::bottomLeft, 1, 0.8f);
+            g.drawFittedText (movementText (b), juce::Rectangle<int> (x, r.getY() + 2, moveW - 8, two), juce::Justification::bottomLeft, 1, 1.0f);
             g.setColour (dim);
             g.setFont (font (p.caption));
-            g.drawFittedText (detailText (b), juce::Rectangle<int> (x, r.getY() + two, moveW - 8, two - 2), juce::Justification::topLeft, 1, 0.8f);
+            g.drawFittedText (detailText (b), juce::Rectangle<int> (x, r.getY() + two, moveW - 8, two - 2), juce::Justification::topLeft, 1, 1.0f);
             x += moveW;
             g.setColour (ink);
             g.setFont (font (p.small));
             const auto pin = starOf (a, i, chordScroll);
-            g.drawFittedText (moodText (b), juce::Rectangle<int> (x, r.getY(), pin.getX() - x - 4, r.getHeight()), juce::Justification::centredLeft, 2, 0.85f);
+            g.drawFittedText (moodText (b), juce::Rectangle<int> (x, r.getY(), pin.getX() - x - 4, r.getHeight()), juce::Justification::centredLeft, 2, 1.0f);
             star (pin, pinned, hot, ink);
         }
         if (chords.empty() && result.valid)
@@ -951,7 +951,7 @@ void ChordHelperPanel::paint (juce::Graphics& g)
     g.setColour (p.dim);
     g.setFont (font (p.caption));
     g.drawFittedText (tr ("Click a chord to insert it after the selection. Click a key to see what it lends. The star pins a relationship in every key."),
-                      hintArea().withTrimmedRight (pinBox.getWidth() + 8), juce::Justification::centredLeft, 1, 0.8f);
+                      hintArea().withTrimmedRight (pinBox.getWidth() + 8), juce::Justification::centredLeft, 1, 1.0f);
     {
         const auto tick = pinBox.withWidth (pinBox.getHeight()).reduced (look == Look::simple ? 5 : 4);
         box (tick, pinnedFirst ? p.accent : (look == Look::live ? theme::livelook::well : p.hover));

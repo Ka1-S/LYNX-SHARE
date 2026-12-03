@@ -116,6 +116,7 @@
                     result = "ERROR " + what + (detail.isNotEmpty() ? " " + detail : juce::String());
             }
         };
+        const auto dots = juce::String::charToString ((juce::juce_wchar) 0x2026);
         const auto describe = [] (const TextFit190ulSeen& s) {
             return "scale " + juce::String (s.minScale, 3) + ", shows \"" + s.visible + "\"";
         };
@@ -194,9 +195,9 @@
                     const auto s = seenOf (runs, text);
                     check (name + ": drawn at scale 1" + at, s.drawn && s.minScale > 0.999f, describe (s));
                     if (mustCut)
-                        check (name + ": cut with \"…\", its start kept" + at, s.cut && s.ellipsis && s.keepsStart, describe (s));
+                        check (name + ": cut with \"" + dots + "\", its start kept" + at, s.cut && s.ellipsis && s.keepsStart, describe (s));
                     else
-                        check (name + ": whole, or cut with \"…\" keeping its start" + at, s.keepsStart && (! s.cut || s.ellipsis), describe (s));
+                        check (name + ": whole, or cut with \"" + dots + "\" keeping its start" + at, s.keepsStart && (! s.cut || s.ellipsis), describe (s));
                     if (keepShot)
                         shot (image, name.toLowerCase().replaceCharacters (" ()", "---").retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789-") + "-" + tag);
                 };
@@ -236,9 +237,9 @@
                     widget (label, "label asking 0.5", text, true);
                 }
                 {
-                    const juce::String text ("Snap the clip starts and their lengths to the grid");
+                    const juce::String text ("Snap the clip starts and their lengths to the grid of the editor that is open now");
                     juce::ToggleButton toggle (text);
-                    toggle.setBounds (0, 0, 140, 22);
+                    toggle.setBounds (0, 0, 120, 22);
                     widget (toggle, "tick box", text, true);
                 }
                 {
@@ -248,7 +249,7 @@
                         lookAndFeel.drawPopupMenuItem (g, { 0, 0, 150, 24 }, false, true, false, false, false, text, {}, nullptr, nullptr);
                     }, &image);
                     const auto s = seenOf (runs, text);
-                    check ("menu row: drawn at scale 1, cut with \"…\", its start kept" + at, s.drawn && s.minScale > 0.999f && s.ellipsis && s.keepsStart, describe (s));
+                    check ("menu row: drawn at scale 1, cut with \"" + dots + "\", its start kept" + at, s.drawn && s.minScale > 0.999f && s.ellipsis && s.keepsStart, describe (s));
                     if (keepShot)
                         shot (image, "menu-row-" + tag);
                 }
@@ -268,6 +269,7 @@
                     juce::MenuBarComponent menuBar;
                     menuBar.getProperties().set ("lynxFlMenuBar", true);
                     menuBar.getProperties().set ("lynxTightMenuBar", true);
+                    menuBar.getProperties().set ("lynxCondensedMenuBar", true);
                     menuBar.getProperties().set ("lynxMenuBarScale", 0.9);
                     const juce::String text ("Werkzeuge");
                     const auto width = lookAndFeel.getMenuBarItemWidth (menuBar, 0, text);
@@ -285,7 +287,7 @@
                         ui::drawFittingText (g, text, { 0.0f, 0.0f, 60.0f, 14.0f }, juce::Justification::centredLeft, theme::font (theme::type::small), 7.5f);
                     });
                     const auto s = seenOf (runs, text);
-                    check ("caption fitting (plugin windows): smaller font, then \"…\", never narrower" + at, s.drawn && s.minScale > 0.999f && s.ellipsis && s.keepsStart,
+                    check ("caption fitting (plugin windows): smaller font, then \"" + dots + "\", never narrower" + at, s.drawn && s.minScale > 0.999f && s.ellipsis && s.keepsStart,
                            describe (s));
                 }
             }

@@ -1911,7 +1911,7 @@ void PlaylistComponent::paintClipLaneHeader (juce::Graphics& g, int t, int y, in
     g.setFont (font (type::caption));
     const auto name = t < (int) laneNames.size() && laneNames[(std::size_t) t].isNotEmpty() ? laneNames[(std::size_t) t] : tr ("Track {0}", { juce::String (t + 1) });
     textcache::drawFittedText (g, name, (int) plate.getX() + 7, y, juce::jmax (0, (int) led.getX() - 4 - ((int) plate.getX() + 7)), height,
-                               juce::Justification::centredLeft, height >= 30 ? 2 : 1, 0.8f);
+                               juce::Justification::centredLeft, height >= 30 ? 2 : 1, 1.0f);
     if (isTrackSelected (t)) // (the selection strip's lime box, as on any FL header)
     {
         g.setColour (selectionStripLime);
@@ -3549,13 +3549,10 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                     const auto nameRight = flTall ? (int) plateArea.getRight() - 4 : (int) textRight - 2;
                     const auto nameBox = flTall ? juce::Rectangle<int> (nameLeft, y + 3, juce::jmax (8, nameRight - nameLeft), 16)
                                                 : juce::Rectangle<int> (nameLeft, y, juce::jmax (8, nameRight - nameLeft), trackHeight - 1);
-                    // round 190qw: a name a little too long is set narrower first (down to 80 %, as FL's condensed header face),
-                    // then FL's middle ellipsis
-                    auto fitFont = nameFont;
-                    if (const auto natural = textcache::stringWidth (nameFont, name); natural > (float) nameBox.getWidth())
-                        fitFont = nameFont.withHorizontalScale (juce::jmax (0.8f, (float) nameBox.getWidth() / natural));
-                    g.setFont (fitFont);
-                    textcache::drawText (g, theme::fitMiddle (name, fitFont, (float) nameBox.getWidth()), nameBox, juce::Justification::centredLeft, false);
+                    // FL's middle ellipsis for a name too long ("GROSS..w Bass"). Issue #379 (round 190ul): no longer set
+                    // narrower first (round 190qw squeezed it down to 80 %): FL 2026 cuts its names, it doesn't squeeze them
+                    g.setFont (nameFont);
+                    textcache::drawText (g, theme::fitMiddle (name, nameFont, (float) nameBox.getWidth()), nameBox, juce::Justification::centredLeft, false);
                 }
                 else if (const auto icon = live ? trackicons::Icon::none // (Live's name box has no icon)
                                            : simpleHeaders ? simpleTrackIcon (song, t)
@@ -3591,7 +3588,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                     textcache::drawFittedText (g, custom ? juce::String::fromUTF8 (song.playlistTracks[(std::size_t) t].name.c_str())
                                              : tr ("Track {0}", { juce::String (t + 1) }),
                                       textLeft, y, juce::jmax (8, (int) textRight - textLeft - 2), nameHeight, juce::Justification::centredLeft,
-                                      nameHeight >= 30 ? 2 : 1, 0.8f);
+                                      nameHeight >= 30 ? 2 : 1, 1.0f);
                 }
 
                 // the divider under the header: lit while hovered or dragged (drag resizes the track)
@@ -5181,7 +5178,7 @@ void PlaylistComponent::paintLaneHeaders (juce::Graphics& g, juce::Rectangle<int
             g.setFont (font (type::caption));
             textcache::drawFittedText (g, a >= 0 ? juce::String::fromUTF8 (song.automations[(std::size_t) a].name.c_str()) : juce::String(),
                                        (int) plate.getX() + 7, row.getY(), (int) plate.getWidth() - 10, row.getHeight(), juce::Justification::centredLeft,
-                                       row.getHeight() >= 30 ? 2 : 1, 0.8f);
+                                       row.getHeight() >= 30 ? 2 : 1, 1.0f);
         }
     }
 }
@@ -12357,7 +12354,7 @@ void PlaylistComponent::paintVersionChips (juce::Graphics& g, juce::Rectangle<in
         g.drawRoundedRectangle (box, 3.0f, 1.0f);
         g.setColour (here ? theme::colour::textPrimary : theme::colour::textDisabled);
         const auto name = juce::String::fromUTF8 (trackversions::nameOf (song, t, trackversions::active (song, t)).c_str());
-        g.drawFittedText (name, chip.withTrimmedLeft (5).withTrimmedRight (12), juce::Justification::centredLeft, 1, 0.85f);
+        g.drawFittedText (name, chip.withTrimmedLeft (5).withTrimmedRight (12), juce::Justification::centredLeft, 1, 1.0f);
         // the drop-down caret
         juce::Path caret;
         const auto cx = box.getRight() - 7.0f, cy = box.getCentreY();
@@ -13294,7 +13291,7 @@ juce::AlertWindow* buildSliceDialog (AudioEngine& engine, juce::Component* owner
     box->getComboBoxComponent ("per")->setSelectedItemIndex ((int) rack::SlicePer::transient, juce::dontSendNotification);
     extras->count.setJustificationType (juce::Justification::centredLeft);
     extras->count.setSize (380, 40);
-    extras->count.setMinimumHorizontalScale (0.8f);
+    extras->count.setMinimumHorizontalScale (1.0f);
     box->addCustomComponent (&extras->count);
     box->addComboBox ("preset", { tr ("Default"), tr ("One-shot") }, tr ("Slicing Preset:"));
     extras->preserveLabel.setText (tr ("Preserve warped timing:"), juce::dontSendNotification);
@@ -18901,7 +18898,7 @@ void PlaylistComponent::paintDropGhost (juce::Graphics& g)
             {
                 g.setColour (colour::textPrimary);
                 g.setFont (font (type::small, true));
-                g.drawFittedText (dropGhostReason, r.reduced (8.0f, 4.0f).withTrimmedBottom (r.getHeight() * 0.4f).toNearestInt(), juce::Justification::centred, 2, 0.85f);
+                g.drawFittedText (dropGhostReason, r.reduced (8.0f, 4.0f).withTrimmedBottom (r.getHeight() * 0.4f).toNearestInt(), juce::Justification::centred, 2, 1.0f);
             }
         }
         if (const auto tag = dropGhostTag(); ! tag.isEmpty())
@@ -19207,7 +19204,7 @@ void PatternPicker::paint (juce::Graphics& g)
                 g.setFont (font (type::small, true));
                 // (round 190oj CS-21: narrows to 80 % before an ellipsis — "Track clips (…" lost its count in a 142 px picker)
                 textcache::drawFittedText (g, row.name, juce::Rectangle<int> ((int) a.getRight() + 5, y + 2, toggle.getX() - (int) a.getRight() - 8, rowHeight - 4),
-                                           juce::Justification::centredLeft, 1, 0.8f);
+                                           juce::Justification::centredLeft, 1, 1.0f);
                 continue;
             }
             const auto r = juce::Rectangle<int> (row.trackClip ? 12 : 4, y + 2, getWidth() - (row.trackClip ? 16 : 8), rowHeight - 4);
