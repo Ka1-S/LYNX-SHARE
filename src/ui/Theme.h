@@ -5,6 +5,7 @@
 #include "core/ThemePalette.h"
 
 #include <cstdint>
+#include <optional>
 
 namespace lynx
 {
@@ -189,6 +190,27 @@ juce::String defaultUiFont();
 juce::StringArray installedUiFonts();
 juce::String savedUiFont();
 void saveUiFont (const juce::String& family);
+
+// Round 190us (issue #388): a font list whose entries are drawn in their own family (core/FontPreview.h). A ComboBox
+// given `enable` draws, in its drop-down list, every item with an id >= firstItemId in the family the item's text names
+// (theme::LookAndFeel::drawPopupMenuItemWithOptions); the other items, its box and the type-ahead (the text) are as before.
+namespace fontpreview
+{
+inline constexpr const char* property = "lynxFontPreview"; // (the ComboBox's property: the first previewed item id)
+void enable (juce::ComboBox& box, int firstItemId);
+// The family's face at `height`, the style of `like`: loaded the first time its row is painted, then cached (the most
+// recently drawn faces). nullopt: draw the name in the UI font (the family is missing or can't draw its own name).
+std::optional<juce::Font> fontFor (const juce::String& family, const juce::Font& like);
+struct Stats
+{
+    int loads = 0;        // faces loaded since the cache was cleared
+    int ownName = 0;      // ... of which draw their own name
+    double loadMs = 0.0;  // the time those loads took
+    int cached = 0;       // faces in the cache now
+};
+Stats stats();
+void clearCache();
+} // namespace fontpreview
 
 // Same for a text button (its padding included).
 int buttonWidth (const juce::TextButton& button, int minWidth, int maxWidth);
@@ -507,6 +529,11 @@ public:
     void drawPopupMenuSectionHeader (juce::Graphics&, const juce::Rectangle<int>& area, const juce::String& sectionName) override;
     juce::Font getPopupMenuFont() override;
     void getIdealPopupMenuItemSize (const juce::String& text, bool isSeparator, int standardMenuItemHeight, int& idealWidth, int& idealHeight) override;
+    // round 190us (issue #388): a font list's rows in their own family (fontpreview::enable)
+    void drawPopupMenuItemWithOptions (juce::Graphics&, const juce::Rectangle<int>& area, bool isHighlighted, const juce::PopupMenu::Item&,
+                                       const juce::PopupMenu::Options&) override;
+    void getIdealPopupMenuItemSizeWithOptions (const juce::String& text, bool isSeparator, int standardMenuItemHeight, int& idealWidth,
+                                               int& idealHeight, const juce::PopupMenu::Options&) override;
     int getPopupMenuBorderSize() override { return 2; } // (round 190je: 4 → 2, FL's rows reach the frame)
     void drawPopupMenuColumnSeparatorWithOptions (juce::Graphics&, const juce::Rectangle<int>&, const juce::PopupMenu::Options&) override;
     int getPopupMenuColumnSeparatorWidthWithOptions (const juce::PopupMenu::Options&) override;
@@ -569,5 +596,8 @@ public:
                              const juce::String& fileSizeDescription, const juce::String& fileTimeDescription, bool isDirectory,
                              bool isItemSelected, int itemIndex, juce::DirectoryContentsDisplayComponent&) override;
     void drawTreeviewPlusMinusBox (juce::Graphics&, const juce::Rectangle<float>& area, juce::Colour backgroundColour, bool isOpen, bool isMouseOver) override;
+
+private:
+    juce::String previewFamily; // (round 190us: the font list row being drawn names this family; empty: any other row)
 };
 } // namespace lynx::theme

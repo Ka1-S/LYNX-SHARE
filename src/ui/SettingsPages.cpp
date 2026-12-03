@@ -988,6 +988,8 @@ private:
         fontNames = theme::installedUiFonts();
         for (int i = 0; i < fontNames.size(); ++i)
             fontBox.addItem (fontNames[i], i + 2);
+        // issue #388 (round 190us): each family of the list drawn in itself, loaded when its row is painted
+        theme::fontpreview::enable (fontBox, 2);
         // (a saved font that is gone reads as the default here too, as at start-up)
         const auto at = fontNames.indexOf (options.uiFont);
         fontBox.setSelectedId (at >= 0 ? at + 2 : 1, juce::dontSendNotification);
