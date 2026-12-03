@@ -211,6 +211,8 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   to give it the same effects, level, pan, EQ, name and colour (its routing stays), as FL Studio does.
 
 **Changed**
+- Toolbar switches: hovering one now draws an accent outline instead of the "on" fill, so a hovered switch no longer looks
+  switched on (#374, by DERALKERAL).
 - Tempo display and Channel rack target mixer track: drag and wheel steps now match FL Studio, and quick wheel turns are one undo step
   (#364).
 - Muted Playlist clips are drawn without a frame, as in FL Studio.
