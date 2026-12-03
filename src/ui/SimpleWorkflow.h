@@ -88,6 +88,11 @@ public:
     void lookChanged();
 
     void showChooser();
+    // Round 190uq (Discord 12-03, sidthenugget: "the Add button in the main menu doesnt add a new track, but it is added to
+    // the channel rack"): the main menu's Add › in the Simple layout, where a track is its instrument. "Add track..." (the
+    // New-track chooser, as the round + and + Add track) and the Channel rack's sound list, each sound picked making a new
+    // Instrument (a sample: Sampler) track, as the chooser's Instrument tile does.
+    void addTrackMenuItems (juce::PopupMenu& menu);
     void hideChooser();
     bool isChooserShowing() const noexcept;
     // "Start from" (round 190ch, ui/StartFromPanel.h): LYNX's demo song and the templates, with a preview, over the

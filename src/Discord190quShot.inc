@@ -262,7 +262,7 @@
                 pl.resized();
                 pl.repaint();
                 save (ui, ui.getLocalBounds(), "4-simple-with-track");
-                check ("4 with a track: no drop strip, no +", ! simpletracks::dropStripAlways && simpletracks::anyTrack (offline.getSong()));
+                check ("4 with a track: no drop strip (round 190uq: the + stays)", ! simpletracks::dropStripAlways && simpletracks::anyTrack (offline.getSong()));
                 simple->showChooser();
                 offline.dispatchPendingMessages();
                 check ("4 with a track: the chooser only adds tracks", ! startRowShown());

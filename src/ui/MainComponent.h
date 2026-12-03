@@ -1337,6 +1337,7 @@ private:
     void toggleHotSwap (const hotswap::Target& target); // round 190ce (core/HotSwap.h)
     // Slice 2: the Piano roll docked in the detail view's Clip page (its panel lets go of it meanwhile)
     bool pianoRollDocked = false;
+    std::pair<int, int> dockedNotesShown { -1, -1 }; // round 190uq: the pattern / channel the docked Piano roll last scrolled to
     juce::Component* dockPianoRoll (int pattern);
     void pianoRollPanelWillShow (Panel panel);
     void undockPianoRoll();

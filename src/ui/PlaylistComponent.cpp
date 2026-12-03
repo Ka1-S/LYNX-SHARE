@@ -11277,7 +11277,7 @@ void PlaylistComponent::selectTrack (int track)
 
 int PlaylistComponent::dropLaneTrack() const
 {
-    return simpleHeaders ? simpletracks::nextEmptyTrack (engine.getSong()) : -1;
+    return simpleHeaders ? simpletracks::appendTrack (engine.getSong()) : -1; // (round 190uq: under the last track, never between two)
 }
 
 int PlaylistComponent::paintedRows() const
@@ -11287,14 +11287,16 @@ int PlaylistComponent::paintedRows() const
 
 bool PlaylistComponent::dropLaneShown() const
 {
-    // round 190qu (Discord 11-24): the strip and its "+" are for starting a song; once there is a track only on request
+    // round 190qu (Discord 11-24): the strip is for starting a song; once there is a track only on request
     return dropLaneTrack() >= 0 && (simpletracks::dropStripAlways || ! simpletracks::anyTrack (engine.getSong()));
 }
 
 juce::Rectangle<int> PlaylistComponent::simpleAddButton() const
 {
+    // round 190uq (Discord 12-03: "keeping the plus button would be nice"): the round "+" stays under the last track (FL
+    // Studio Mobile's add button under its tracks); only the strip beside it goes once there is a track
     const auto lane = dropLaneTrack();
-    if (lane < 0 || ! dropLaneShown())
+    if (lane < 0)
         return {};
     const auto size = juce::jmin (simpleSizes().add, heightOf (lane) - 6);
     return juce::Rectangle<int> (size, size).withCentre ({ (headerWidth - rightColumn()) / 2, trackToY (lane) + heightOf (lane) / 2 });
@@ -17102,7 +17104,7 @@ void PlaylistComponent::openClipSource (int hit, bool other)
         // round 190qp (Discord, 0.1.31): in Track-only mode and the Simple layout a clip on an instrument track opens its
         // instrument's notes, empty or not (Alt: the other editor, as below). The Pattern layout keeps FL's rule.
         if (! other && (trackonly::active() || simpleHeaders))
-            if (const auto channel = trackonly::pianoRollChannelOf (engine.getSong(), hit); channel >= 0)
+            if (const auto channel = simpleClipChannel (hit); channel >= 0)
             {
                 engine.setSelectedChannel (channel);
                 if (onOpenTrackClipNotes)
@@ -17120,6 +17122,26 @@ void PlaylistComponent::openClipSource (int hit, bool other)
         else if (! pianoRoll && onOpenPattern)
             onOpenPattern();
     }
+}
+
+// Round 190uq (Discord 12-03, sidthenugget): the channel whose notes a double-click on pattern clip `hit` opens in Track-only
+// mode and the Simple layout (-1: the Pattern layout's rule decides). FL's instrument track rule first
+// (trackonly::pianoRollChannelOf: the track's instrument while the clip's notes are all its own, or it has none); in the
+// Simple layout a clip on an Instrument / Sampler track whose notes are another channel's opens there too, on the channel
+// that plays them (trackonly::notesChannelOf) — it fell back to the Pattern layout's rule, which opened the Piano roll in
+// its own window on the channel selected for another track: an empty Piano roll.
+int PlaylistComponent::simpleClipChannel (int hit) const
+{
+    const auto& song = engine.getSong();
+    if (const auto channel = trackonly::pianoRollChannelOf (song, hit); channel >= 0)
+        return channel;
+    if (! simpleHeaders || hit < 0 || hit >= (int) song.playlist.size())
+        return -1;
+    const auto& clip = song.playlist[(std::size_t) hit];
+    const auto kind = clip.kind == ClipKind::pattern ? simpletracks::kindOf (song, clip.track) : std::nullopt;
+    if (kind != simpletracks::Kind::instrument && kind != simpletracks::Kind::sampler)
+        return -1;
+    return trackonly::notesChannelOf (song, clip.pattern, song.playlistTracks[(std::size_t) clip.track].channel);
 }
 
 bool PlaylistComponent::isInterestedInFileDrag (const juce::StringArray& files)

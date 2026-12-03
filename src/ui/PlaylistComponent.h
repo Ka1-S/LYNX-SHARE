@@ -1300,6 +1300,7 @@ private:
     static constexpr int linkedTwoRows = 34;
     void selectTrackChannel (int track); // the Simple workflow: a header click selects the track's channel
     int dropLaneTrack() const;          // the row the "drop files here" lane is drawn on, -1 none
+    int simpleClipChannel (int clip) const; // round 190uq: the channel a double-click on a clip opens (Simple, Track-only)
     bool dropLaneShown() const;         // round 190qu: its strip and "+" are drawn (an empty project, or always on)
     // a level drag on a Simple header: 1 volume, 2 pan (0 none)
     int levelDrag = 0, levelInsert = -1;

@@ -53,12 +53,13 @@ int nextEmptyTrack (const Song& song);
 // tracks. When FL's last track (500) is used: nextEmptyTrack (-1 when all are).
 int appendTrack (const Song& song);
 // The rows the Simple layout shows (round 190jc, design190ia SG-2): every track up to the last one the song uses (a clip
-// in the Playlist, a mode or a name), then the drop lane's row (nextEmptyTrack); at least 1, at most `rows`.
+// in the Playlist, a mode or a name), then the "+" row (appendTrack; was nextEmptyTrack); at least 1, at most `rows`.
 int rowsShown (const Song& song, int rows);
 // Round 190qu (Discord 11-24, sidthenugget): the project has a track already (a clip in any clip list, a track mode or a
-// name). Then the Simple layout drops the "Drop a loop, audio or MIDI file here" strip with its "+" under the tracks
-// (unless dropStripAlways) and the New-track chooser its "Start from a demo song or a template..." / tour row: both are
-// for starting a song. Files can still be dropped under the tracks, and "+ Add track" stays in the title bar.
+// name). Then the Simple layout drops the "Drop a loop, audio or MIDI file here" strip under the tracks (unless
+// dropStripAlways) and the New-track chooser its "Start from a demo song or a template..." / tour row: both are for
+// starting a song. Files can still be dropped under the tracks, "+ Add track" stays in the title bar and (round 190uq,
+// Discord 12-03: "keeping the plus button would be nice") the round "+" stays under the last track.
 bool anyTrack (const Song& song);
 // Playlist menu › "Drop strip under the tracks, always" in the Simple layout (ui-options.txt simpleDropStrip; off: the
 // strip shows only while the project is empty).
@@ -127,7 +128,8 @@ struct Result
     bool ok() const noexcept { return error == Error::none; }
 };
 
-// Adds a track of `request.kind` to the first empty Playlist track. On an error the song is left as it was.
+// Adds a track of `request.kind` under the last used track (appendTrack; before round 190uq the first empty one). On an
+// error the song is left as it was.
 Result addTrack (Song& song, const Request& request);
 
 // The pattern a Simple Instrument / Sampler track's notes are written into (round 190ds, the dock's Editor tab): the

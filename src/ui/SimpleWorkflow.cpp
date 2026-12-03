@@ -1264,6 +1264,24 @@ void SimpleWorkflow::chooseInstrument (juce::Component& tile)
     quickpick::showMenu (menu, juce::PopupMenu::Options().withTargetComponent (&tile), {});
 }
 
+void SimpleWorkflow::addTrackMenuItems (juce::PopupMenu& menu)
+{
+    menu.addItem (tr ("Add track..."), [this] { showChooser(); });
+    menu.addSeparator();
+    quickpick::addGeneratorMenu (
+        menu, engine,
+        [this] (ChannelDef c) {
+            simpletracks::Request q;
+            q.kind = c.instrument == InstrumentKind::sampler ? Kind::sampler : Kind::instrument;
+            q.name = trackNameFor (q.kind);
+            q.channel = std::move (c);
+            q.emptyBars = 4; // (the chooser's: a pattern to write into, round 190ds)
+            if (add (std::move (q)))
+                showKeysForNewTrack();
+        },
+        [this] { chooseSample(); }, nullptr, nullptr);
+}
+
 void SimpleWorkflow::chooseSample()
 {
     // the dialog opens where there are samples to choose from (round 190t): the Browser's sample folder the first time,

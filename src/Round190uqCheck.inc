@@ -399,7 +399,8 @@
             ui.hidePanelForCheck (Panel::pianoRoll);
             {
                 juce::StringArray top;
-                for (juce::PopupMenu::MenuItemIterator it (ui.getMenuForSnapshot (2)); it.next();)
+                const auto addMenu = ui.getMenuForSnapshot (2);
+                for (juce::PopupMenu::MenuItemIterator it (addMenu); it.next();)
                     if (it.getItem().isSectionHeader)
                         top.add (it.getItem().text);
                 check ("2.6 Pattern layout, Add: FL's Channel section, as before", top.contains (tr ("Channel")) && ! top.contains (tr ("Track")), top.joinIntoString (", "));

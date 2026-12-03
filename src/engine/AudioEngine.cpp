@@ -42,6 +42,7 @@
 #include "core/ClipOps.h"
 #include "core/PlaylistOps.h"
 #include "core/LayoutStyle.h"
+#include "core/SongWrap.h" // round 190uq
 #include "core/DetailChain.h"
 #include "core/SessionOps.h"
 #include "core/MarkerPlan.h"
@@ -2205,6 +2206,10 @@ double AudioEngine::songPlayheadTicks() const noexcept
 {
     const auto tick = juce::jmax (0.0, transport.positionTicks.load (std::memory_order_relaxed));
     if (song.loopPlays() || liveInput.linearSong.load (std::memory_order_relaxed))
+        return tick;
+    // round 190uq: with nothing arranged the transport runs on (core/SongWrap.h). The Clip-launch layout shows it running
+    // on, as Live's empty Arrangement does; the Pattern and Simple layouts show FL's empty song looping its bar
+    if (! songwrap::arranged (song) && layoutstyle::current() == layoutstyle::Style::clipLaunch)
         return tick;
     return std::fmod (tick, (double) juce::jmax<std::int64_t> (1, song.songLength()));
 }
@@ -6056,7 +6061,7 @@ void AudioEngine::publishSong()
     transport.songMode.store (song.mode == PlayMode::song);
     transport.loopStart.store (song.loopPlays() ? (double) song.loopStart : 0.0); // (round 190cg: the loop switch off = the range stays in the Song, playback runs through)
     transport.loopEnd.store (song.loopPlays() ? (double) song.loopEnd : 0.0);
-    transport.songEnd.store ((double) song.songLength());
+    transport.songEnd.store ((double) songwrap::wrapLength (song)); // (round 190uq: 0 = an empty song never wraps: no jump ends the voices)
     transport.publishMarkers (makeMarkerPlan (song)); // FL's marker actions (loop, skip, pause, start...)
     transport.songStart.store ((double) song.performanceZoneEnd());
 

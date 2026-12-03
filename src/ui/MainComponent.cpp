@@ -6058,6 +6058,17 @@ juce::Component* MainComponent::dockPianoRoll (int pattern)
                 safe->scrollToNotes();
         });
     }
+    else if (const std::pair<int, int> now { engine.getSong().currentPattern, engine.getSelectedChannel() }; now != dockedNotesShown)
+    {
+        // round 190uq (Discord 12-03): another clip docked while the dock is open (a double-click on another track's clip,
+        // another grid slot) scrolls to its notes as the first one did; the roll stayed where the last clip's notes were,
+        // so a clip whose notes sat elsewhere looked empty
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<PianoRollComponent> (&pianoRoll)] {
+            if (safe != nullptr)
+                safe->scrollToNotes();
+        });
+    }
+    dockedNotesShown = { engine.getSong().currentPattern, engine.getSelectedChannel() };
     return &pianoRoll;
 }
 
@@ -12847,7 +12858,14 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         // FL's ADD menu: a channel (LYNX's instruments and the installed plugins), a pattern, the plugin tools
         // (round 190on: not while the command palette lists the menus — every generator's preset folders are read for it,
         // seconds on a big install; the palette's user adds channels with the Plugin picker)
-        if (! indexingMenusForPalette)
+        if (! indexingMenusForPalette && layoutStyle == layoutstyle::Style::simple && simpleWorkflow != nullptr)
+        {
+            // round 190uq (Discord 12-03): the Simple layout has no Channel rack, a track is its instrument: Add adds tracks
+            menu.addSectionHeader (tr ("Track"));
+            simpleWorkflow->addTrackMenuItems (menu);
+            quickpick::addFolderViewItems (menu, engine);
+        }
+        else if (! indexingMenusForPalette)
         {
             menu.addSectionHeader (tr ("Channel"));
             rack.addInstrumentItems (menu, -1);

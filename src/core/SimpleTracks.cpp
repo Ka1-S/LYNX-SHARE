@@ -383,7 +383,7 @@ int rowsShown (const Song& song, int rows)
     for (int t = (int) song.playlistTracks.size(); --t > last;)
         if (song.playlistTracks[(std::size_t) t].mode != PlaylistTrackMode::unassigned || ! song.playlistTracks[(std::size_t) t].name.empty())
             last = t;
-    return std::clamp (std::max (last, nextEmptyTrack (song)) + 1, 1, std::max (1, rows));
+    return std::clamp (std::max (last, appendTrack (song)) + 1, 1, std::max (1, rows));
 }
 
 double tempoInName (const std::string& name, bool* explicitBpm)
@@ -441,7 +441,7 @@ float loopBeats (const std::string& name, double seconds, float acidBeats, Meter
 
 Result addTrack (Song& song, const Request& request)
 {
-    const auto track = nextEmptyTrack (song);
+    const auto track = appendTrack (song); // (round 190uq: under the last track, where the round "+" is; was the first empty one)
     if (track < 0)
         return failed (Error::noFreeTrack);
 

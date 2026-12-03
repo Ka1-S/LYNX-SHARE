@@ -18,6 +18,7 @@
 #include "core/SimpleSteps.h"
 #include "core/SmartControls.h"
 #include "core/SimpleTracks.h"
+#include "core/TrackOnly.h" // round 190uq: notesChannelOf
 #include "core/SoundLibrary.h"
 #include "engine/AudioEngine.h"
 #include "engine/PluginHost.h"
@@ -1701,8 +1702,10 @@ public:
             refreshControls (pattern);
             return;
         }
-        if (channel >= 0 && engine.getSelectedChannel() != channel)
-            engine.setSelectedChannel (channel); // (the Piano roll shows the selected channel's notes)
+        // (the Piano roll shows the selected channel's notes: the track's instrument, or round 190uq the channel that plays
+        // the clip's notes when they are all another channel's, never an empty roll over notes the clip plays)
+        if (const auto edit = trackonly::notesChannelOf (song, pattern, channel); edit >= 0 && engine.getSelectedChannel() != edit)
+            engine.setSelectedChannel (edit);
         if (! takenBack && (editor == nullptr || dockedPattern != pattern || song.currentPattern != pattern) && hooks.dockPianoRoll)
         {
             if (auto* e = hooks.dockPianoRoll (pattern))
