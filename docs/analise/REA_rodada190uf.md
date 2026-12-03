@@ -72,9 +72,9 @@ user picks a length (Channel rack length box / menu, the pattern menu, Remote `l
 length goes through `setLength()` (rack length box display, `growSetLengthToNotes`, channel-loop burn, clip loop ops,
 pattern split, `sameContent`, Remote, ALS export, .flp 0xA4, History's label). `followPatternLengths` never shrinks a
 draft's clips (2 bars written into an 8-bar clip leave it 8 bars, repeating; a 1-bar clip still grows with its notes).
-Project file: `"draftLength": true` only while it holds; a written draft is saved as the automatic length it plays as,
-so 0.1.32 reads the same pattern (the copy for 0.1.32 drops the key). Old projects keep their set lengths (unchanged
-sound; the reply tells the user how to switch one to Automatic).
+Project file: `"draftLength": true` beside the drawn `"length"`, so a project reopens exactly as it was saved; the copy
+for 0.1.32 drops the key and, for a written draft, the length too (0.1.32 then plays the automatic length, the same
+sound). Old projects keep their set lengths (unchanged sound; the reply tells the user how to switch one to Automatic).
 
 `.flp` export: a pattern clip off its pattern's automatic length (stretched, shortened, a set length, or an offset) now
 carries its section (start / end), as FL saves a resized clip; a clip at its pattern's own length keeps FL's "no
@@ -84,12 +84,13 @@ uses there was not measured, so the import keeps the item's length).
 
 ## 5. Tests
 
-- `--round190uftest` (src/Round190ufCheck.inc, also in `--selftest` as `round190uf`): 55 checks — per case the pattern's
+- `--round190uftest` (src/Round190ufCheck.inc, also in `--selftest` as `round190uf`): 56 checks — per case the pattern's
   length, the render's sounding beats against FL's rule written out apart from LYNX's code, and with the option off FL's
   once (as FL 2026's /R); the Playlist's drawn notes per beat (snapshot); the reporter's gestures through the real
   Playlist (pencil clip A, its edge to 8 bars, pencil clip B = 8 bars, 8 notes with the Piano roll's pencil, B's edge to
   16 bars: B is 2 bars long, its clip stays 8 then 16 bars, the render repeats from bar 3); the project file (B reopens 2
-  bars; an empty draft reopens as one), the copy for 0.1.32 (B without "length"), the .flp sections and the trip back.
+  bars; a draft, empty or written, reopens exactly), the copy for 0.1.32 (a written draft without "length", an empty one
+  with its drawn length), the .flp sections and the trip back.
 - Unit tests `cliploop190uf_*` (6 tests, 31 checks); round 190ra's tests follow the draft rule (an old file's set length is
   still mended by the next edit).
 - The reporter's clip exported by this build (`rt.flp`: section 0..16 bars, the pattern automatic) and rendered by FL 2026
