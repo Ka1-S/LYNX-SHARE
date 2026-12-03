@@ -94,6 +94,23 @@ first start the setup wizard offers to add LYNX SHARE to the applications menu a
 on or off later, and LYNX SHARE updates the entry when the AppImage file moves. From a terminal:
 `./LYNX-*.AppImage --menu-entry on` (or `off`).
 
+## Flatpak
+
+The Flatpak uses X11, including XWayland on Wayland desktops. In *Options › Audio settings*, use the native PipeWire
+driver or the JACK driver through PipeWire's JACK compatibility layer. The Flatpak runtime supplies PipeWire's JACK
+client, not a standalone JACK client. To connect to `jackd`, use the AppImage or tarball build with your host's
+standalone JACK client library.
+The package grants access to the host's `/dev/shm` for JACK2's socket and audio buffers, but that permission
+alone does not supply a standalone JACK client.
+
+MIDI devices appear in *Options › MIDI settings* when the host exposes the ALSA sequencer. The Flatpak requests
+PulseAudio access because Flatpak uses that permission to expose the sequencer; the permission also grants access
+to audio playback and recording.
+
+Use the plugin directories in your home folder, such as `~/.vst3`, `~/.clap` and `~/.lv2`, for plugins compatible
+with the Flatpak runtime. The sandbox's `/usr` belongs to the runtime, so plugins installed by your distribution
+in the host's `/usr/lib` are not picked up from those paths.
+
 ## Drawing speed
 
 LYNX SHARE draws with JUCE's software renderer on Linux (X11 or XWayland). Since round 161b knobs and rounded panels come from
