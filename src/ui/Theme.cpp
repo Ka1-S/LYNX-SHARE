@@ -29,6 +29,7 @@ namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58
 #include <vector>
 
 #include "core/FontMetrics.h"
+#include "core/FontPreview.h"
 #include "core/MenuPlacement.h"
 #include "core/Song.h"
 #include "core/MiddleEllipsis.h"
@@ -1631,6 +1632,74 @@ juce::StringArray installedUiFonts()
 
 static juce::File uiFontFile() { return platform::settingsFile ("ui-font.txt"); }
 
+// --- Round 190us (issue #388): the Interface font list's rows in their own family ---------------------------------
+namespace fontpreview
+{
+namespace
+{
+struct Face
+{
+    juce::Typeface::Ptr typeface;
+    bool ownName = false;
+};
+struct State
+{
+    lynx::fontpreview::Lru<Face> cache { lynx::fontpreview::cacheSize };
+    Stats stats;
+};
+State& state()
+{
+    static State s; // (message thread only: the menus paint there)
+    return s;
+}
+} // namespace
+
+void enable (juce::ComboBox& box, int firstItemId) { box.getProperties().set (property, juce::jmax (1, firstItemId)); }
+
+std::optional<juce::Font> fontFor (const juce::String& family, const juce::Font& like)
+{
+    auto& s = state();
+    const auto key = family.toStdString();
+    auto* face = s.cache.find (key);
+    if (face == nullptr)
+    {
+        // the first time this row is painted: load the face (only the rows on screen ever get here)
+        const auto start = juce::Time::getMillisecondCounterHiRes();
+        Face made;
+        made.typeface = juce::Font (juce::FontOptions (family, 12.0f, juce::Font::plain)).getTypefacePtr();
+        // (a family JUCE can't find comes back as its default face, under another name)
+        if (made.typeface != nullptr && made.typeface->getName().equalsIgnoreCase (family))
+        {
+            const auto* typeface = made.typeface.get();
+            std::u32string name;
+            for (auto p = family.getCharPointer(); ! p.isEmpty();)
+                name.push_back ((char32_t) p.getAndAdvance());
+            made.ownName = lynx::fontpreview::showsOwnName (name, [typeface] (char32_t c) { return typeface->getNominalGlyphForCodepoint ((juce::juce_wchar) c); });
+        }
+        ++s.stats.loads;
+        s.stats.ownName += made.ownName ? 1 : 0;
+        s.stats.loadMs += juce::Time::getMillisecondCounterHiRes() - start;
+        face = &s.cache.put (key, std::move (made));
+    }
+    if (! face->ownName)
+        return std::nullopt;
+    return juce::Font (juce::FontOptions (face->typeface).withHeight (like.getHeight()).withMetricsKind (like.getMetricsKind()));
+}
+
+Stats stats()
+{
+    auto out = state().stats;
+    out.cached = (int) state().cache.size();
+    return out;
+}
+
+void clearCache()
+{
+    state().cache.clear();
+    state().stats = {};
+}
+} // namespace fontpreview
+
 // --- Settings › General › Text size (issue #189) --------------------------------------------------------
 namespace
 {
@@ -2276,6 +2345,37 @@ void LookAndFeel::getIdealPopupMenuItemSize (const juce::String& text, bool isSe
     idealWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (font, shown)) + iconWidth + (menus::compact() ? 36 : idealHeight + 30);
 }
 
+namespace
+{
+// round 190us: the first item id a font list (fontpreview::enable) draws in its own family; 0: not a font list
+int fontPreviewFrom (const juce::PopupMenu::Options& options)
+{
+    static const juce::Identifier id { fontpreview::property }; // (made once: a string-pool lookup per row otherwise)
+    const auto* target = options.getTargetComponent();
+    return target != nullptr ? (int) target->getProperties().getWithDefault (id, 0) : 0;
+}
+} // namespace
+
+void LookAndFeel::drawPopupMenuItemWithOptions (juce::Graphics& g, const juce::Rectangle<int>& area, bool isHighlighted, const juce::PopupMenu::Item& item,
+                                                const juce::PopupMenu::Options& options)
+{
+    // issue #388 (round 190us): a font list's family rows in that family (the face loads now, the first time the row is
+    // painted: only the rows on screen are)
+    const auto from = fontPreviewFrom (options);
+    const juce::ScopedValueSetter<juce::String> family (previewFamily, from > 0 && item.itemID >= from && ! item.isSeparator ? item.text : juce::String());
+    LookAndFeel_V4::drawPopupMenuItemWithOptions (g, area, isHighlighted, item, options);
+}
+
+void LookAndFeel::getIdealPopupMenuItemSizeWithOptions (const juce::String& text, bool isSeparator, int standardMenuItemHeight, int& idealWidth,
+                                                        int& idealHeight, const juce::PopupMenu::Options& options)
+{
+    getIdealPopupMenuItemSize (text, isSeparator, standardMenuItemHeight, idealWidth, idealHeight);
+    // (round 190us: a font list measures its names in the UI font, loading no face; a wider face gets a quarter more
+    // room, and a name still too wide ends in "…")
+    if (! isSeparator && standardMenuItemHeight >= 0 && fontPreviewFrom (options) > 0)
+        idealWidth += idealWidth / 4;
+}
+
 void LookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted,
                                      bool isTicked, bool hasSubMenu, const juce::String& text, const juce::String& shortcutKeyText,
                                      const juce::Drawable* icon, const juce::Colour* textColourToUse)
@@ -2321,7 +2421,9 @@ void LookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<in
     }
 
     content.removeFromLeft (4);
-    const auto font = getPopupMenuFont();
+    // (round 190us, issue #388: a font list's row in its own family; the UI font when the family can't draw its name)
+    const auto menuFont = getPopupMenuFont();
+    const auto font = previewFamily.isNotEmpty() ? fontpreview::fontFor (previewFamily, menuFont).value_or (menuFont) : menuFont;
     g.setFont (font);
 
     if (shortcutKeyText.isNotEmpty())
