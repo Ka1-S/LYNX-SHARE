@@ -58,6 +58,12 @@
         const auto layoutBefore = layoutstyle::current();
         layoutstyle::setCurrent (layoutstyle::Style::pattern);
         const juce::ScopedValueSetter<bool> shown (ui::showingForShots(), true);
+        // (rollup 0.1.33 batch 5: the Windows --selftest's flaky "the track selected" items. FL's Auto select linked modules
+        // (MainComponent's linked-window focus handler) selects the mixer track of a channel / effect window that gets the focus.
+        // A plugin or channel window left open by an earlier self-test item got its focus event from Windows during this check's
+        // settles and selected its track in this check's mixer: the selection fell back to that track (0 in the reports). The
+        // check turns the linking off while it runs; the handler logs in test mode which window moved the selection.)
+        const juce::ScopedValueSetter<bool> noLinkedSelect (ChannelRackComponent::autoSelectLinked, false);
         const juce::ScopedValueSetter<bool> noGhost (slotdrag::noGhost(), true);
         const auto extraBefore = slotdragcopy::enabled();
         const auto mixerLayoutBefore = MixerStrips::layout;

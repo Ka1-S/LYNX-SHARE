@@ -1381,6 +1381,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     setLinkedWindowFocusHandler ([safe = juce::Component::SafePointer<MainComponent> (this)] (int channel, int insert) {
         if (safe == nullptr || ! ChannelRackComponent::autoSelectLinked)
             return;
+        platform::testModeLog ("linked window focus: channel " + juce::String (channel) + ", insert " + juce::String (insert)); // (batch 5: who moves the mixer selection)
         const auto& song = safe->engine.getSong();
         if (channel >= 0 && channel < (int) song.channels.size())
         {
