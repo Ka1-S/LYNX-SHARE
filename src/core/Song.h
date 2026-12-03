@@ -2072,7 +2072,7 @@ struct Pattern
     // resized on its track, round 190ne) or the Simple layout's empty 4 bars (round 190ds). It holds while the pattern has
     // no notes; once it has some, the pattern is as long as they are (FL's automatic length, setLength() 0), so a
     // stretched clip repeats right after them instead of after the drawn length. A length the user chooses (the Channel
-    // rack's Length, the pattern menu) clears it. Saved only while it holds ("draftLength"); false = every FL pattern and
+    // rack's Length, the pattern menu) clears it. Saved beside "length" ("draftLength"); false = every FL pattern and
     // every pattern saved before. In the padding after trackClip: Pattern keeps its size.
     bool draftLength = false;
     std::vector<ChannelLoop> channelLoops; // at most one per channel
