@@ -769,3 +769,25 @@ PartialFrequencies_{FrequencyDialMode, FrequencyHz 8.2…2000, FrequencyNote 0�
 QuantizeToScaleOrTuning}, DecayDamping_{DecayTime 0.001…20 s, HighFreqDamp, LowFreqDamp}, Modulation_{ModMode 0…3,
 ModRate, PitchModAmount 0…4 st}, Global_{PitchMode, NumHarmonics 1…256, Unison 0…3, UnisonAmount, InputSend ±24 dB,
 DryWet, UseScale}, MidiSideChain (the MIDI pitch source; listed, not applied).
+
+## 30. MIDI clip envelopes, hidden notes, Create Follow Action Chain (round 190ug, 2026-12-02) [DATA, LIVE]
+Measured on 41 sets (Live's 26, 12 earlier probes, 3 of this round saved by Live 12.4.16); facts and numbers in
+`REA_rodada190ug.md`.
+- **Clip envelopes by kind [DATA].** `ClipEnvelope/EnvelopeTarget/PointeeId` names an `AutomationTarget` (absolute: Session
+  clips' automation of macros, sends, devices, the mixer; 2,288 on MIDI clips and 601 on audio clips in the corpus), a
+  `ModulationTarget` (relative modulation: arrangement clips and audio clips' Clip Gain / Track Volume / Track Panning),
+  or a track's `MidiControllers/ControllerTargets.N` (MIDI controllers: pitch bend, CCs).
+  `LoopSlot/Value` is empty when the envelope loops with the clip (every one in the corpus).
+- **Import.** A MIDI clip's absolute envelopes → its pattern's event lanes (`addClipEnvelopeLanes`), each pass of the clip
+  content starting the envelope again; the targets count as automated (racks give them a macro). Modulation and MIDI
+  controller envelopes are listed by kind ("Clip modulation envelopes of MIDI clips", "MIDI controller clip envelopes").
+- **Export.** A grid MIDI clip's events on its own track's volume, pan or a send to a return → the Session clip's
+  `ClipEnvelope`s on the track Mixer's `AutomationTarget`s; a held value's change is a jump (two events at one time).
+- **One-shot clips keep their hidden notes.** Live keeps a clip's notes outside its window [DATA: "Patience" 22,516 hidden
+  vs 12,217 heard]. The import keeps them in the pattern (the Playlist clip's offset is the window); the pattern starts
+  whole 4-beat bars before the window. The export writes an Arrangement clip inside its pattern with `LoopStart` = the
+  window's start and every note at its pattern time. Notes up to half a LYNX tick before a pass start play at the start
+  [DATA: Live saves first notes at −0.00000026 beat].
+- **Create Follow Action Chain [LIVE: s1-chain2 / s1-chain3].** Each selected clip: FollowActionEnabled, IsLinked,
+  LoopIterations 1, FollowActionA 4 (Next) at FollowChanceA 100, FollowActionB 0 at 0, JumpIndexB 1, FollowTime 4; the
+  last: FollowActionA 9 (Jump), JumpIndexA = the first clip's scene number (1-based).

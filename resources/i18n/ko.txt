@@ -13732,3 +13732,6 @@ countries: kr
 "With several channels selected in the Channel rack, a plain drag or reset of one of their volume or pan knobs, and a click on one of their mute switches, act on every selected channel, as Ableton Live's mixer does. Off, as in FL Studio: only that channel changes (the channel menu's Mute selected stays). Its only switch is here." = "채널 랙에서 여러 채널을 선택했을 때, 볼륨 또는 팬 노브를 평소처럼 드래그하거나 초기화하고 음소거 스위치를 클릭하면 Ableton Live의 믹서처럼 선택한 모든 채널에 적용됩니다. 끄면 FL Studio처럼 그 채널만 바뀝니다 (채널 메뉴의 선택 항목 음소거는 그대로). 스위치는 여기에만 있습니다."
 "Channel rack: Shift+drag on a knob moves every selected channel's, on/off (LYNX)" = "채널 랙: 노브를 Shift+드래그하면 선택한 모든 채널의 노브가 움직임, 켜기/끄기 (LYNX)"
 "Channel rack: knobs and mute switches act on every selected channel, on/off (LYNX)" = "채널 랙: 노브와 음소거 스위치가 선택한 모든 채널에 적용, 켜기/끄기 (LYNX)"
+
+# --- round 190ug: Live's Create Follow Action Chain (the Clip-launch clip menu, several clips selected)
+"Create Follow Action Chain" = "팔로우 액션 체인 만들기"

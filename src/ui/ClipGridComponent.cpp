@@ -1047,6 +1047,15 @@ public:
             notify (GridPick::select);
             return true;
         }
+        // round 190ug (session-048): Live's Create Follow Action Chain key (Ctrl+Shift+Enter) on the selected clips, Clip-launch
+        // layout only (core/SessionKeys.h); without a selection of several clips the key launches the scene as before
+        if (code == juce::KeyPress::returnKey && key.getModifiers().isCommandDown() && key.getModifiers().isShiftDown() && ! key.getModifiers().isAltDown()
+            && sessionkeys::defaultKeyActs (sessionkeys::Command::gridFollowChain))
+            if (int t0, s0, t1, s1; rangeAround (selectedTrack, selectedScene, t0, s0, t1, s1) && followChainCount (t0, s0, t1, s1) > 0)
+            {
+                followChain (t0, s0, t1, s1);
+                return true;
+            }
         if (code == juce::KeyPress::returnKey)
         {
             if (key.getModifiers().isCommandDown())
@@ -2839,6 +2848,24 @@ public:
         menu.addItem (tr ("Edit in tracker"), [this, pattern = clip->pattern] { openTracker (engine, pattern); });
     }
 
+    // round 190ug (session-048): how many clips Create Follow Action Chain would set (0: no track has two clips in the range)
+    int followChainCount (int t0, int s0, int t1, int s1) const
+    {
+        const auto* grid = gridOf();
+        if (grid == nullptr)
+            return 0;
+        auto copy = *grid;
+        return launcher::createFollowChain (copy, t0, s0, t1, s1);
+    }
+    void followChain (int t0, int s0, int t1, int s1)
+    {
+        engine.editSong ([=] (Song& s) {
+            if (s.clipGrid)
+                launcher::createFollowChain (*s.clipGrid, t0, s0, t1, s1);
+        });
+        repaint();
+    }
+
 public:
     juce::PopupMenu buildSlotMenu (int track, int scene)
     {
@@ -2872,6 +2899,14 @@ public:
             if (canCropClip (track, scene))
             {
                 menu.addItem (tr ("Crop Clip") + sessionkeys::menuKey (sessionkeys::Command::gridCropClip), [this, track, scene] { cropClip (track, scene); });
+                menu.addSeparator();
+            }
+            // round 190ug (session-048): Live's Create Follow Action Chain, with several clips selected, in its own group
+            // after Crop Clip(s) [LIVE 12.4.16 clip menu of four selected clips, ableton034_190ug/raw/l08c.png]
+            if (int t0, s0, t1, s1; rangeAround (track, scene, t0, s0, t1, s1) && followChainCount (t0, s0, t1, s1) > 0)
+            {
+                menu.addItem (tr ("Create Follow Action Chain") + sessionkeys::menuKey (sessionkeys::Command::gridFollowChain),
+                              [this, t0, s0, t1, s1] { followChain (t0, s0, t1, s1); });
                 menu.addSeparator();
             }
             menu.addSubMenu (tr ("Change color"), ui::colourMenu (slot->colour, [this, track, scene] (std::uint32_t c) {

@@ -13732,3 +13732,6 @@ countries: jp
 "With several channels selected in the Channel rack, a plain drag or reset of one of their volume or pan knobs, and a click on one of their mute switches, act on every selected channel, as Ableton Live's mixer does. Off, as in FL Studio: only that channel changes (the channel menu's Mute selected stays). Its only switch is here." = "チャンネルラックで複数のチャンネルを選択しているとき、その音量/パンのノブの通常のドラッグやリセット、ミュートスイッチのクリックが、Ableton Live のミキサーのように選択中のすべてのチャンネルに作用します。オフでは FL Studio と同じく、そのチャンネルだけが変わります (チャンネルメニューの「選択をミュート」はそのまま)。スイッチはここだけです。"
 "Channel rack: Shift+drag on a knob moves every selected channel's, on/off (LYNX)" = "チャンネルラック: ノブの Shift+ドラッグで選択中のすべてのチャンネルのノブを動かす オン/オフ (LYNX)"
 "Channel rack: knobs and mute switches act on every selected channel, on/off (LYNX)" = "チャンネルラック: ノブとミュートスイッチを選択中のすべてのチャンネルに適用 オン/オフ (LYNX)"
+
+# --- round 190ug: Live's Create Follow Action Chain (the Clip-launch clip menu, several clips selected)
+"Create Follow Action Chain" = "フォローアクションチェーンを作成"

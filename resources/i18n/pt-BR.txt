@@ -13902,3 +13902,6 @@ countries: br
 "With several channels selected in the Channel rack, a plain drag or reset of one of their volume or pan knobs, and a click on one of their mute switches, act on every selected channel, as Ableton Live's mixer does. Off, as in FL Studio: only that channel changes (the channel menu's Mute selected stays). Its only switch is here." = "Com vários canais selecionados no Channel Rack, arrastar ou zerar normalmente um dos knobs de volume ou pan, e clicar num dos botões de mudo, age em todos os canais selecionados, como no mixer do Ableton Live. Desligado, como no FL Studio: só aquele canal muda (o Silenciar selecionados do menu do canal continua). O único botão desta opção é este."
 "Channel rack: Shift+drag on a knob moves every selected channel's, on/off (LYNX)" = "Channel Rack: Shift+arrastar um knob move o de todos os canais selecionados, liga/desliga (LYNX)"
 "Channel rack: knobs and mute switches act on every selected channel, on/off (LYNX)" = "Channel Rack: knobs e botões de mudo agem em todos os canais selecionados, liga/desliga (LYNX)"
+
+# --- round 190ug: Live's Create Follow Action Chain (the Clip-launch clip menu, several clips selected)
+"Create Follow Action Chain" = "Criar cadeia de ações seguintes"

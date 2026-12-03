@@ -13732,3 +13732,6 @@ countries: cn sg
 "With several channels selected in the Channel rack, a plain drag or reset of one of their volume or pan knobs, and a click on one of their mute switches, act on every selected channel, as Ableton Live's mixer does. Off, as in FL Studio: only that channel changes (the channel menu's Mute selected stays). Its only switch is here." = "在通道机架中选择了多个通道时，普通拖动或重置其中一个音量或声像旋钮，以及单击其中一个静音开关，都会作用于所有所选通道，就像 Ableton Live 的混音器。关闭时与 FL Studio 相同：只改变该通道（通道菜单的“静音所选”仍然保留）。它的开关只在这里。"
 "Channel rack: Shift+drag on a knob moves every selected channel's, on/off (LYNX)" = "通道机架：Shift+拖动旋钮会移动所有所选通道的旋钮，开/关 (LYNX)"
 "Channel rack: knobs and mute switches act on every selected channel, on/off (LYNX)" = "通道机架：旋钮和静音开关作用于所有所选通道，开/关 (LYNX)"
+
+# --- round 190ug: Live's Create Follow Action Chain (the Clip-launch clip menu, several clips selected)
+"Create Follow Action Chain" = "创建跟随动作链"
