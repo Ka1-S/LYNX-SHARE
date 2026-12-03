@@ -177,6 +177,7 @@
 #include "core/LiveRecordView.h"
 #include "core/Recorder.h"
 #include "core/KeyMap.h"
+#include "core/OsKeys.h"
 #include "core/NoLength.h"
 #include "core/EditorPolish.h"
 #include "core/EventPaneSplit.h" // round 190fz
@@ -18262,5 +18263,6 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Pitch190udTests.inc" // round 190ud (0.1.33, issue #375): the channel's PITCH reaches sounding audio clips and shifted voices
 #include "Tempo190tvTests.inc" // round 190tv (0.1.33, QUEUE item 99 / issue #364): FL's tempo digits, the number wheel, History rows
 #include "UxTracks190tpTests.inc" // round 190tp (issues #365 / #366): the header drag that moves a track, Ctrl+V of copied files
+#include "OsKeys190ukTests.inc" // round 190uk (issue #378): the keys each system keeps, the key map per platform
 #include "SlotCopy190uaTests.inc" // round 190ua (issue #370): an effect dragged from a mixer slot onto another insert is copied
 #include "Newtone190ucTests.inc" // round 190uc (issue #372): Newtone's edited sample at 44.1 / 48 / 96 kHz in any block size; the knobs' values
