@@ -1647,7 +1647,7 @@ countries: ru by kz
 "Input channels: none open. Choose an input device above to record a microphone or an instrument." = "Входные каналы: ни один не открыт. Выберите устройство ввода выше, чтобы записать микрофон или инструмент."
 "Input channels ({0}): {1}" = "Входные каналы ({0}): {1}"
 "Piano Roll notes: [LMB] opens them in the Piano Roll" = "Ноты Piano Roll: [LMB] открывает их в Piano Roll"
-"Overview: [LMB] drag the window to scroll, drag its edges to zoom, click elsewhere to jump there  [2xLMB] show everything" = "Обзор: [LMB] тяните окно для прокрутки, тяните края для масштаба, клик в другом месте — переход туда  [2xLMB] показать все"
+"Overview: [LMB] drag the window to scroll, drag its edges to zoom, drag elsewhere to jump there  [2xLMB] show everything" = "Обзор: [LMB] тяните окно для прокрутки, тяните края для масштаба, тяните в другом месте — переход туда  [2xLMB] показать все"
 "Preview" = "Прослушивание"
 "Menu: file, edit, tools, regions, view" = "Меню: файл, правка, инструменты, регионы, вид"
 "What and when to record" = "Что и когда записывать"

@@ -563,11 +563,21 @@ inline OverviewWindow overviewDrag (OverviewGrab grab, OverviewWindow from, doub
     return w;
 }
 
-// The window centred on content position `at` (a click outside the window jumps there).
+// The window centred on content position `at` (a drag that starts outside the window jumps there first).
 inline OverviewWindow overviewCentredOn (double at, OverviewWindow w, double total)
 {
     w.start = std::clamp (at - w.length / 2.0, 0.0, std::max (0.0, total - w.length));
     return w;
+}
+
+// Round 190uo (issue #383, yannikthegenius): a press outside the window moves nothing until the mouse has travelled
+// `slopPixels` from the press, so a click meant for the ruler just under the strip no longer scrolls the view. FL 2026
+// (live look 12-03, Playlist and Piano roll): a plain click outside the window leaves the view where it is (≤ 2 px), as
+// does a click inside it; LYNX keeps its own "drag from anywhere": once the press becomes a drag the window centres on
+// the press and follows the mouse.
+inline bool overviewPressBecomesDrag (double dx, double dy, double slopPixels = 4.0)
+{
+    return dx * dx + dy * dy >= slopPixels * slopPixels;
 }
 
 // FL 2026 [SHOT, round 165z-b]: a double right-click held down is the Mute tool. The first right-click already deleted

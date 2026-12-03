@@ -1647,7 +1647,7 @@ countries: cn sg
 "Input channels: none open. Choose an input device above to record a microphone or an instrument." = "输入通道：未打开。请在上方选择输入设备以录制麦克风或乐器。"
 "Input channels ({0}): {1}" = "输入通道（{0}）：{1}"
 "Piano Roll notes: [LMB] opens them in the Piano Roll" = "钢琴卷帘音符：[LMB] 在钢琴卷帘中打开"
-"Overview: [LMB] drag the window to scroll, drag its edges to zoom, click elsewhere to jump there  [2xLMB] show everything" = "概览：[LMB] 拖动窗口滚动，拖动其边缘缩放，单击其他位置跳转到那里  [2xLMB] 显示全部"
+"Overview: [LMB] drag the window to scroll, drag its edges to zoom, drag elsewhere to jump there  [2xLMB] show everything" = "概览：[LMB] 拖动窗口滚动，拖动其边缘缩放，从其他位置拖动可跳转到那里  [2xLMB] 显示全部"
 "Preview" = "预览"
 "Menu: file, edit, tools, regions, view" = "菜单：文件、编辑、工具、区域、视图"
 "What and when to record" = "录制内容和时机"

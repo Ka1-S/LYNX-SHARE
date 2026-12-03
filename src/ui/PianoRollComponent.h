@@ -356,6 +356,10 @@ public:
     // --undogesture190jv (round 190jv): the middle of the row of `key` at `tick`, in this component's coordinates
     // round 190mq (issues #211, #212, #213): the view and the time selection, for --issueshot190mq
     double scrollTicksForTests() const noexcept { return scrollTicks; } // (round 190ou: --hwheel254test)
+    void setScrollTicksForTests (double t) { scrollTicks = juce::jmax (0.0, t); updateScrollBars(); repaint(); } // (round 190uo)
+    OverviewBar& overviewForSnapshot() noexcept { return overview; }                                          // (round 190uo)
+    static constexpr int rulerTopForSnapshot() noexcept { return rulerTop; }                                  // (round 190uo)
+    void settleViewForSnapshot() { settleViewGlide(); }                                                       // (round 190uo)
     double pixelsPerTickForTests() const noexcept { return pixelsPerTick; }
     int scrollYForTests() const noexcept { return scrollY; } // (round 190tb: FL's plain arrows scroll)
     void setViewForTests (double firstTick, int rowPixels, int centreKey)
@@ -373,6 +377,9 @@ public:
     static constexpr int blackKeyWidth = keyboardWidth * 16 / 25; // FL's black keys: 64 % of the keyboard (round 190jo FM-17; was 3 / 5)
     static constexpr int toolbarHeight = 32; // the panel title row (Workspace::titleHeight)
     static constexpr int overviewHeight = 16; // the overview strip under the toolbar (round 90)
+    // round 190uo (issue #383): as FL 2026's Piano roll (19 px strip, then a 2 px band of its own before the ruler) and the
+    // Playlist (round 190rs), the strip's last 2 px are a band that takes no clicks; the ruler and the rows stay put
+    static constexpr int overviewGap = 2;
     static constexpr int timelineHeight = 22;
     static constexpr int rulerTop = toolbarHeight + overviewHeight;
     static constexpr int headerHeight = rulerTop + timelineHeight;
@@ -548,6 +555,7 @@ private:
     juce::ScrollBar hBar { false };
     ui::WheelScrollBar vBar { true }; // hBar is hidden: the overview strip scrolls sideways (vBar: issue #336)
     OverviewBar overview;
+    juce::Component overviewGapBlock; // round 190uo: the band between the overview strip and the ruler takes clicks and does nothing
     void paintOverview (juce::Graphics& g, juce::Rectangle<float> area, double total);
     std::size_t overviewSignature = 0; // the notes drawn in the overview (repaints it when they change)
     // round 190gp: the song stamp, pattern and channel the signature was last worked out for (a paint — each playhead

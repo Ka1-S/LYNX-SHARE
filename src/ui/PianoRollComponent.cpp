@@ -327,6 +327,7 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     };
     overview.onShowAll = [this] { zoomAll(); };
     addAndMakeVisible (overview);
+    addAndMakeVisible (overviewGapBlock); // (round 190uo; transparent: the Piano roll paints the band; a press there is no ruler or strip press)
 
     grid::fillEditorBox (snapBox);
     snapBox.setTooltip (tr ("Piano Roll snap (magnet): \"Main\" follows the snap in the toolbar, or pick this window's own; hold Alt while dragging to ignore it"));
@@ -1268,7 +1269,8 @@ void PianoRollComponent::resized()
             stacked[i]->close.setVisible (shown);
         }
     }
-    overview.setBounds (keyboardWidth, toolbarHeight, getWidth() - keyboardWidth - zoomWheelSize, overviewHeight);
+    overview.setBounds (keyboardWidth, toolbarHeight, getWidth() - keyboardWidth - zoomWheelSize, overviewHeight - overviewGap);
+    overviewGapBlock.setBounds (overview.getX(), overview.getBottom(), overview.getWidth(), overviewGap);
     vBar.setBounds (getWidth() - scrollBarSize, headerHeight, scrollBarSize, gridArea().getHeight());
     updateScrollBars();
 }
@@ -2606,6 +2608,14 @@ void PianoRollComponent::paint (juce::Graphics& g)
         const auto centre = divider.getCentre();
         for (int i = -2; i <= 2; ++i)
             g.fillRect (centre.x + i * 4 - 1, centre.y - 1, 2, 2);
+    }
+
+    // round 190uo (issue #383): the band between the overview strip and the ruler (FL 2026: a lighter 2 px band), as the
+    // Playlist's (round 190rs)
+    if (g.clipRegionIntersects ({ keyboardWidth, rulerTop - overviewGap, getWidth() - keyboardWidth - zoomWheelSize, overviewGap }))
+    {
+        g.setColour (bg4);
+        g.fillRect (keyboardWidth, rulerTop - overviewGap, getWidth() - keyboardWidth - zoomWheelSize, overviewGap);
     }
 
     // the zoom wheel (round 190j): FL's small square with a mark in its middle, at the end of the time scroll bar

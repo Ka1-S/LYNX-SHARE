@@ -1647,7 +1647,7 @@ countries: nl be
 "Input channels: none open. Choose an input device above to record a microphone or an instrument." = "Ingangskanalen: geen geopend. Kies hierboven een invoerapparaat om een microfoon of instrument op te nemen."
 "Input channels ({0}): {1}" = "Ingangskanalen ({0}): {1}"
 "Piano Roll notes: [LMB] opens them in the Piano Roll" = "Noten in de Piano Roll: [LMB] opent ze in de Piano Roll"
-"Overview: [LMB] drag the window to scroll, drag its edges to zoom, click elsewhere to jump there  [2xLMB] show everything" = "Overzicht: [LMB] sleep het venster om te scrollen, sleep de randen om te zoomen, klik elders om daarheen te springen  [2xLMB] alles tonen"
+"Overview: [LMB] drag the window to scroll, drag its edges to zoom, drag elsewhere to jump there  [2xLMB] show everything" = "Overzicht: [LMB] sleep het venster om te scrollen, sleep de randen om te zoomen, sleep elders om daarheen te springen  [2xLMB] alles tonen"
 "Preview" = "Voorbeluisteren"
 "Menu: file, edit, tools, regions, view" = "Menu: bestand, bewerken, gereedschap, regio's, beeld"
 "What and when to record" = "Wat en wanneer opnemen"

@@ -1691,6 +1691,8 @@ public:
     void zoomToSelectionForSnapshot() { zoomToSelection(); settleViewGlide(); }
     void resetTrackZoomForSnapshot() { trackZoom = 1.0; refreshTrackLayout(); updateScrollBars(); repaint(); }
     OverviewBar& overviewForSnapshot() noexcept { return overview; }
+    static constexpr int rulerTopForSnapshot() noexcept { return rulerTop; } // (round 190uo)
+    void settleViewForSnapshot() { settleViewGlide(); }                     // (round 190uo)
     std::vector<int> clipSelectionForSnapshot() const { return selection; }
     viewstack::View viewNowForTests() const { return currentView(); }
 
