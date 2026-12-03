@@ -11,8 +11,12 @@ command: LYNX
 finish-args:
   - --socket=x11
   - --share=ipc
+  # Standalone JACK2 uses the host's /dev/shm for both its socket and audio buffers.
+  - --device=shm
   # PipeWire has no --socket option; its socket is shared by path
   - --filesystem=xdg-run/pipewire-0
+  # Flatpak exposes the ALSA sequencer with the PulseAudio socket permission.
+  - --socket=pulseaudio
   # the project file chooser is not a portal
   - --filesystem=home
   - --share=network
