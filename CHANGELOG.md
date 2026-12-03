@@ -23,6 +23,8 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   tarball, with no rebuild. PipeWire, JACK through PipeWire's JACK, and MIDI through the ALSA sequencer; how to build
   it, and its limits (a standalone `jackd` client, plugins installed under the host's `/usr`), are in `docs/LINUX.md`.
   Not on Flathub yet. PR #382 by @TheAifam5.
+- In the Flatpak, plugins installed as LinuxAudio Flatpak extensions (`org.freedesktop.LinuxAudio.Plugins.*`) are in
+  the default plugin folders (VST3, CLAP, LV2, VST2). Native builds keep their folders. PR #386 by @TheAifam5.
 
 **Added**
 - **Record an armed insert without an input device** (#371): an insert armed at a position inside it (Post EQ, the

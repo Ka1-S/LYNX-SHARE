@@ -127,6 +127,10 @@ to audio playback and recording.
 Use the plugin directories in your home folder, such as `~/.vst3`, `~/.clap` and `~/.lv2`, for plugins compatible
 with the Flatpak runtime. The sandbox's `/usr` belongs to the runtime, so plugins installed by your distribution
 in the host's `/usr/lib` are not picked up from those paths.
+Plugins packaged as Flatpak extensions (`org.freedesktop.LinuxAudio.Plugins.*`, the `26.08` branch, e.g.
+`flatpak install --user flathub org.freedesktop.LinuxAudio.Plugins.<Name>//26.08`) are mounted at
+`/app/extensions/Plugins`, and LYNX scans its `vst3`, `clap`, `lv2` and `vst` folders by default (PR #386; a plugin
+folder list you saved yourself in *Options › Plugins* is kept as it is).
 Flatpak reserves `/usr` (with `/usr/local`), so a `--filesystem=/usr/lib/vst3:ro` grant has no effect. To try them
 anyway, give the app read-only access to the host system with
 `flatpak override --user --filesystem=host-os:ro com.lynx_share.LYNX`, then add `/run/host/usr/lib/vst3` (or

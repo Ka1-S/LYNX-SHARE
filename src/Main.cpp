@@ -41,6 +41,7 @@
 #include "core/ClipWarp.h"
 #include "core/KeyGuess.h"
 #include "core/EditorPolish.h"
+#include "core/FlatpakPlugins.h" // (round 190uo: PR #386 in --round190uotest)
 #include "core/FlpExport.h"
 #include "core/FruityBasicFx.h" // (round 190my: Fruity Balance in --details190myshot)
 #include "core/TrackClips.h"

@@ -247,6 +247,20 @@
                 savePng (ed.view->createComponentSnapshot (top, true, 1.5f), file + "-top@150.png");
             }
 
+        // PR #386 (TheAifam5): the Flatpak's plugin extension folders join the defaults only inside a Flatpak
+        {
+            const auto folders = platform::standardPluginFolders();
+            juce::StringArray extension;
+            for (int i = 0; i < folders.getNumPaths(); ++i)
+                if (folders[i].getFullPathName().startsWith ("/app/extensions/"))
+                    extension.add (folders[i].getFullPathName());
+            if (flatpak::running())
+                log << "  (in a Flatpak: extension folders " << extension.joinIntoString (", ") << ")\n";
+            else
+                check ("PR #386: outside a Flatpak the default plugin folders are the native ones (no /app/extensions)", extension.isEmpty(),
+                       extension.joinIntoString (", "));
+        }
+
         layoutstyle::setCurrent (layoutBefore);
         closeModals();
         return result;
