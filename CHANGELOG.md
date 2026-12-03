@@ -296,6 +296,13 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   FL Studio 360) and 32 x Surge XT **961 MB** (was 1,045; FL Studio 963).
 
 **Fixed**
+- A stretched pattern clip repeats right after its notes again. A clip drawn on a track whose clips own their notes (and in
+  Track-only mode) took the length of the last clip resized there as its pattern's length, and the Simple layout's new
+  instrument clip was 4 bars, so 2 bars of notes in a stretched clip repeated only after 4 or 8 bars, with silence in
+  between. That length now only holds while the clip is empty: once it has notes, the pattern is as long as they are,
+  rounded up to whole bars (FL Studio's pattern length), and the clip repeats from there (bar 3 for 2 bars of notes). A
+  length you pick in the Channel rack or the pattern menu stays. An `.flp` export also keeps a stretched or shortened
+  pattern clip's length (FL Studio read such a clip as its pattern's length). Reported on Discord by sidthenugget.
 - Newtone ("Pitch-correct sample"): the Center, Variation and Transition knobs now move when you turn them and keep
   their value. They did their job but stayed where they were, and the next turn started from the old value (#372). An
   edit made while the preview plays now carries on from where the preview is instead of starting it over, and the
