@@ -5857,14 +5857,21 @@ void RackRenderer::process (const RackState* state,
         // every instrument's ratio at its own place in the song: a live and an ahead tempo in turns on the same voices)
         // (round 190un, issue #381: an instrument kept while its new stretch renders reads its old one at the speed that
         // fits the channel's length now; as a moving tempo, its new voices keep their pitch through their shifters)
-        for (std::size_t c = 0; c < state->instruments.size(); ++c)
-            if (state->instruments[c] != nullptr && ! foreignChannel ((int) c))
-            {
-                if (state->stale (c) && c < state->staleSpeed.size())
-                    state->instruments[c]->setTempoRatio (ratio * state->staleSpeed[c], true);
-                else
+        if (state->staleStretch.empty()) // (every snapshot but those few: the loop as it was)
+        {
+            for (std::size_t c = 0; c < state->instruments.size(); ++c)
+                if (state->instruments[c] != nullptr && ! foreignChannel ((int) c))
                     state->instruments[c]->setTempoRatio (ratio, moves);
-            }
+        }
+        else
+            for (std::size_t c = 0; c < state->instruments.size(); ++c)
+                if (state->instruments[c] != nullptr && ! foreignChannel ((int) c))
+                {
+                    if (state->stale (c) && c < state->staleSpeed.size())
+                        state->instruments[c]->setTempoRatio (ratio * state->staleSpeed[c], true);
+                    else
+                        state->instruments[c]->setTempoRatio (ratio, moves);
+                }
     }
 
     const auto tps = ticksPerSample (bpm, sampleRate);
