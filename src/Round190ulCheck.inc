@@ -149,15 +149,17 @@
         // --- 3. the recorder sees a squeeze when one is drawn (else this check could not fail) ------------------------------
         {
             const juce::String text ("Line (follows zoom)");
-            const auto runs = record (90, 24, 1.0f, [&] (juce::Graphics& g) {
+            // a box 85 % of the text's width in this platform's face (Segoe UI on Windows fits 90 px whole)
+            const auto boxWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::body), text) * 0.85f);
+            const auto runs = record (boxWidth, 24, 1.0f, [&] (juce::Graphics& g) {
                 g.setFont (theme::font (theme::type::body));
-                g.drawFittedText (text, juce::Rectangle<int> (0, 0, 90, 24), juce::Justification::centredLeft, 1, 0.7f); // (the old way, on purpose)
+                g.drawFittedText (text, juce::Rectangle<int> (0, 0, boxWidth, 24), juce::Justification::centredLeft, 1, 0.7f); // (the old way, on purpose)
             });
             const auto s = seenOf (runs, text);
             check ("the recorder: JUCE's drawFittedText asked for 0.7 draws squeezed glyphs (the check can tell)", s.drawn && s.minScale < 0.99f, describe (s));
-            const auto cached = record (90, 24, 1.0f, [&] (juce::Graphics& g) {
+            const auto cached = record (boxWidth, 24, 1.0f, [&] (juce::Graphics& g) {
                 g.setFont (theme::font (theme::type::body));
-                textcache::drawFittedText (g, text, juce::Rectangle<int> (0, 0, 90, 24), juce::Justification::centredLeft, 1, 0.7f);
+                textcache::drawFittedText (g, text, juce::Rectangle<int> (0, 0, boxWidth, 24), juce::Justification::centredLeft, 1, 0.7f);
             });
             const auto c = seenOf (cached, text);
             check ("the text cache's drawFittedText never squeezes, even asked for 0.7", c.drawn && c.minScale > 0.999f && c.ellipsis && c.keepsStart, describe (c));
