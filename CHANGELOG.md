@@ -19,6 +19,10 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   first, as in FL. A saved project's Save as... stays the file dialog, as in FL; the LYNX extra "Save as and Save to new
   project folder use the Save as window" (off) uses the window there too. "Don't show this in the future" turns it off;
   Settings › General › Backup turns it back on. PR #373 by @DERALKERAL.
+- **Flatpak manifest** (`resources/linux/com.lynx_share.LYNX.flatpak.yml`): builds a Flatpak from a released Linux
+  tarball, with no rebuild. PipeWire, JACK through PipeWire's JACK, and MIDI through the ALSA sequencer; how to build
+  it, and its limits (a standalone `jackd` client, plugins installed under the host's `/usr`), are in `docs/LINUX.md`.
+  Not on Flathub yet. PR #382 by @TheAifam5.
 
 **Added**
 - **Record an armed insert without an input device** (#371): an insert armed at a position inside it (Post EQ, the
@@ -211,6 +215,10 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   to give it the same effects, level, pan, EQ, name and colour (its routing stays), as FL Studio does.
 
 **Changed**
+- **A click on the overview strip above the ruler no longer moves the view** (#383): only a drag does (from 4 px), as in
+  FL Studio, so a click meant for the ruler that lands a little too high does nothing. Dragging the window, its edges
+  (zoom) and dragging from anywhere on the strip work as before. Playlist and Piano roll; the Piano roll also gets the
+  Playlist's 2 px gap between the strip and the ruler.
 - Toolbar switches: hovering one now draws an accent outline instead of the "on" fill, so a hovered switch no longer looks
   switched on (#374, by DERALKERAL).
 - Tempo display and Channel rack target mixer track: drag and wheel steps now match FL Studio, and quick wheel turns are one undo step

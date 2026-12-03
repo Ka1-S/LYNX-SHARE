@@ -1647,7 +1647,7 @@ countries: jp
 "Input channels: none open. Choose an input device above to record a microphone or an instrument." = "入力チャンネル: 開いていません。マイクや楽器を録音するには上で入力デバイスを選択してください。"
 "Input channels ({0}): {1}" = "入力チャンネル ({0}): {1}"
 "Piano Roll notes: [LMB] opens them in the Piano Roll" = "ピアノロールのノート: [LMB] ピアノロールで開く"
-"Overview: [LMB] drag the window to scroll, drag its edges to zoom, click elsewhere to jump there  [2xLMB] show everything" = "概要: [LMB] ウィンドウをドラッグでスクロール、端をドラッグでズーム、他の場所をクリックでジャンプ  [2xLMB] すべてを表示"
+"Overview: [LMB] drag the window to scroll, drag its edges to zoom, drag elsewhere to jump there  [2xLMB] show everything" = "概要: [LMB] ウィンドウをドラッグでスクロール、端をドラッグでズーム、他の場所からドラッグでジャンプ  [2xLMB] すべてを表示"
 "Preview" = "プレビュー"
 "Menu: file, edit, tools, regions, view" = "メニュー: ファイル、編集、ツール、リージョン、表示"
 "What and when to record" = "録音する対象とタイミング"

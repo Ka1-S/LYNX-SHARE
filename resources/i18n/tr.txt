@@ -1647,7 +1647,7 @@ countries: tr
 "Input channels: none open. Choose an input device above to record a microphone or an instrument." = "Giriş kanalları: hiçbiri açık değil. Mikrofon veya enstrüman kaydetmek için yukarıdan bir giriş aygıtı seçin."
 "Input channels ({0}): {1}" = "Giriş kanalları ({0}): {1}"
 "Piano Roll notes: [LMB] opens them in the Piano Roll" = "Piano Roll notaları: [LMB] Piano Roll'da açar"
-"Overview: [LMB] drag the window to scroll, drag its edges to zoom, click elsewhere to jump there  [2xLMB] show everything" = "Genel bakış: [LMB] kaydırmak için pencereyi, zoom için kenarlarını sürükle, atlamak için başka yere tıkla  [2xLMB] her şeyi göster"
+"Overview: [LMB] drag the window to scroll, drag its edges to zoom, drag elsewhere to jump there  [2xLMB] show everything" = "Genel bakış: [LMB] kaydırmak için pencereyi, zoom için kenarlarını sürükle, atlamak için başka yerden sürükle  [2xLMB] her şeyi göster"
 "Preview" = "Önizleme"
 "Menu: file, edit, tools, regions, view" = "Menü: dosya, düzen, araçlar, bölgeler, görünüm"
 "What and when to record" = "Ne ve ne zaman kaydedilecek"

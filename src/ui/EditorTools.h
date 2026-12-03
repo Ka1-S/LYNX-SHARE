@@ -334,7 +334,8 @@ private:
 // --- overview strip ------------------------------------------------------------------------
 // The strip above the Piano Roll's and the Playlist's ruler: the whole content in miniature (drawn by
 // `paintContent`) with the visible window outlined. Drag the window to scroll, drag one of its edges to
-// zoom, click elsewhere to jump there (and keep dragging), double-click to show everything.
+// zoom, drag from elsewhere to jump there (and keep dragging), double-click to show everything. A plain click
+// outside the window moves nothing (round 190uo, issue #383: FL 2026's strip does not jump on a click either).
 // Units are the editor's (ticks); the editor calls setRange whenever its view changes.
 class OverviewBar final : public juce::Component
 {
@@ -375,6 +376,7 @@ private:
     gesture::OverviewGrab grab = gesture::OverviewGrab::none, hoverGrab = gesture::OverviewGrab::none;
     gesture::OverviewWindow grabFrom;
     bool dragging = false;
+    bool jumpPending = false; // (round 190uo: a press outside the window, not yet a drag)
 };
 
 // --- Note inspector ------------------------------------------------------------------------

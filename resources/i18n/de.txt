@@ -1647,7 +1647,7 @@ countries: de at ch li lu
 "Input channels: none open. Choose an input device above to record a microphone or an instrument." = "Eingangskanäle: keine geöffnet. Oben ein Eingabegerät wählen, um ein Mikrofon oder Instrument aufzunehmen."
 "Input channels ({0}): {1}" = "Eingangskanäle ({0}): {1}"
 "Piano Roll notes: [LMB] opens them in the Piano Roll" = "Piano-Roll-Noten: [LMB] öffnet sie in der Piano Roll"
-"Overview: [LMB] drag the window to scroll, drag its edges to zoom, click elsewhere to jump there  [2xLMB] show everything" = "Übersicht: [LMB] Fenster ziehen zum Scrollen, Ränder ziehen zum Zoomen, woanders klicken, um dorthin zu springen  [2xLMB] alles zeigen"
+"Overview: [LMB] drag the window to scroll, drag its edges to zoom, drag elsewhere to jump there  [2xLMB] show everything" = "Übersicht: [LMB] Fenster ziehen zum Scrollen, Ränder ziehen zum Zoomen, woanders ziehen, um dorthin zu springen  [2xLMB] alles zeigen"
 "Preview" = "Vorschau"
 "Menu: file, edit, tools, regions, view" = "Menü: Datei, Bearbeiten, Werkzeuge, Regionen, Ansicht"
 "What and when to record" = "Was und wann aufgenommen wird"

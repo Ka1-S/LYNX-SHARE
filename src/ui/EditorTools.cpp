@@ -726,7 +726,7 @@ void GlobalGridBox::changeListenerCallback (juce::ChangeBroadcaster*)
 OverviewBar::OverviewBar()
 {
     setOpaque (true);
-    ui::setHint (*this, tr ("Overview: [LMB] drag the window to scroll, drag its edges to zoom, click elsewhere to jump there  "
+    ui::setHint (*this, tr ("Overview: [LMB] drag the window to scroll, drag its edges to zoom, drag elsewhere to jump there  "
                             "[2xLMB] show everything"));
 }
 
@@ -861,13 +861,9 @@ void OverviewBar::mouseDown (const juce::MouseEvent& e)
     grab = grabAt (e.x);
     grabFrom = { start, length };
     dragging = true;
-
-    if (grab == gesture::OverviewGrab::none) // jump: centre the window on the click, then drag it
-    {
-        grabFrom = gesture::overviewCentredOn (e.x / juce::jmax (1.0, (double) getWidth()) * total, grabFrom, total);
-        if (onChange)
-            onChange (grabFrom.start, grabFrom.length);
-    }
+    // round 190uo (issue #383): outside the window the press waits to become a drag (a click meant for the ruler just
+    // under the strip moved the whole view); FL 2026 does not jump on a click either
+    jumpPending = grab == gesture::OverviewGrab::none;
 
     repaint();
 }
@@ -876,6 +872,14 @@ void OverviewBar::mouseDrag (const juce::MouseEvent& e)
 {
     if (! dragging)
         return;
+
+    if (jumpPending) // jump: once a drag, centre the window on the press, then drag it
+    {
+        if (! gesture::overviewPressBecomesDrag (e.getDistanceFromDragStartX(), e.getDistanceFromDragStartY()))
+            return;
+        jumpPending = false;
+        grabFrom = gesture::overviewCentredOn (e.getMouseDownX() / juce::jmax (1.0, (double) getWidth()) * total, grabFrom, total);
+    }
 
     const auto w = gesture::overviewDrag (grab, grabFrom, e.getDistanceFromDragStartX(), getWidth(), total, minLength);
 
@@ -886,6 +890,7 @@ void OverviewBar::mouseDrag (const juce::MouseEvent& e)
 void OverviewBar::mouseUp (const juce::MouseEvent& e)
 {
     dragging = false;
+    jumpPending = false;
     grab = gesture::OverviewGrab::none;
     updateCursor (grabAt (e.x));
     repaint();

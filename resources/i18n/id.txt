@@ -1647,7 +1647,7 @@ countries: id
 "Input channels: none open. Choose an input device above to record a microphone or an instrument." = "Channel input: tidak ada yang terbuka. Pilih perangkat input di atas untuk merekam mikrofon atau instrumen."
 "Input channels ({0}): {1}" = "Channel input ({0}): {1}"
 "Piano Roll notes: [LMB] opens them in the Piano Roll" = "Not Piano Roll: [LMB] membukanya di Piano Roll"
-"Overview: [LMB] drag the window to scroll, drag its edges to zoom, click elsewhere to jump there  [2xLMB] show everything" = "Ikhtisar: [LMB] seret jendela untuk menggulir, seret tepinya untuk zoom, klik di tempat lain untuk melompat ke sana  [2xLMB] tampilkan semuanya"
+"Overview: [LMB] drag the window to scroll, drag its edges to zoom, drag elsewhere to jump there  [2xLMB] show everything" = "Ikhtisar: [LMB] seret jendela untuk menggulir, seret tepinya untuk zoom, seret dari tempat lain untuk melompat ke sana  [2xLMB] tampilkan semuanya"
 "Preview" = "Pratinjau"
 "Menu: file, edit, tools, regions, view" = "Menu: file, edit, alat, region, tampilan"
 "What and when to record" = "Apa dan kapan merekam"
