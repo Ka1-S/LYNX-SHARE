@@ -54,6 +54,7 @@
 #include "platform/Paths.h"
 #include "engine/FlStudio.h"
 
+#include <condition_variable>
 #include <limits>
 #include <map>
 #include <mutex>
@@ -83,6 +84,7 @@
 #include "core/ProjectSafety.h"
 #include "core/SoftClip.h"
 #include "core/Scheduler.h"
+#include "core/StretchDefer.h"
 #include "core/TrackStates.h"
 #include "engine/ChannelRackProcessor.h"
 #include "engine/DllAsioDevice.h"
@@ -749,6 +751,7 @@ AudioEngine::AudioEngine (bool openAudioDevice, int workerThreads, bool userPlug
     // VFX Script (round 165d): the audio thread waits a bounded time for the Python thread (exports wait for it)
     vfx::script::setRealtime (openAudioDevice);
     liveDevice = openAudioDevice; // (round 190qh)
+    deferStretches = openAudioDevice; // (round 190un: an export renders its stretches in place)
     const auto mark = [] (const char* step) { if (startupMark != nullptr) startupMark (step); };
     mark ("  engine: workers + default song");
     if (juce::JUCEApplicationBase::getInstance() != nullptr) // issue #36: retired racks are freed from their own message
@@ -912,6 +915,7 @@ AudioEngine::~AudioEngine()
     }
     previewAlive->store (false); // (round 190aq: a preview still being prepared ends without touching the engine)
     previewJobs.stop();
+    stretchWorker = nullptr; // (round 190un: its render reads the sample library; it is cancelled and joined first)
     stopTimer();
     rackExchange.dispose = nullptr; // (from here the racks are freed at once)
     rackDisposer.flush();
@@ -5789,6 +5793,94 @@ const AutomationDisplay& AudioEngine::getAutomationDisplay()
     return automationDisplay;
 }
 
+// Round 190un (issue #381, core/StretchDefer.h): the thread that renders the deferred stretches, one at a time, at background
+// priority. The queue's own rules (debounce, a newer request cancels the older) are in stretchdefer::Queue; this only waits
+// for the next job that is due, runs it, and tells the engine's timer when a render is ready.
+struct AudioEngine::StretchWorker
+{
+    std::mutex lock;
+    std::condition_variable wake;
+    stretchdefer::Queue queue { 150.0 }; // (a drag of the tempo display moves it every few ms: only where it stops renders)
+    std::thread thread;
+    bool stopping = false;
+    std::atomic<bool> ready { false };
+
+    static double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
+
+    ~StretchWorker()
+    {
+        {
+            const std::scoped_lock l (lock);
+            stopping = true;
+            queue.clear();
+        }
+        wake.notify_all();
+        if (thread.joinable())
+            thread.join();
+    }
+
+    void run()
+    {
+        juce::Thread::setCurrentThreadName ("LYNX stretch");
+        std::unique_lock l (lock);
+        while (! stopping)
+        {
+            auto due = -1.0;
+            auto job = queue.next (nowMs(), &due);
+            if (! job)
+            {
+                if (due < 0.0)
+                    wake.wait (l);
+                else
+                    wake.wait_for (l, std::chrono::microseconds ((std::int64_t) (due * 1000.0) + 100));
+                continue;
+            }
+            l.unlock();
+            stretchdefer::Result result;
+            try
+            {
+                result = job->render (*job->cancelled);
+            }
+            catch (...)
+            {
+                result = nullptr;
+            }
+            l.lock();
+            if (queue.finished (*job, std::move (result)))
+                ready.store (true);
+        }
+    }
+};
+
+AudioEngine::StretchWorker& AudioEngine::stretchWorkerNow()
+{
+    if (stretchWorker == nullptr)
+    {
+        stretchWorker = std::make_unique<StretchWorker>();
+        stretchWorker->thread = std::thread ([w = stretchWorker.get()] { w->run(); });
+    }
+    return *stretchWorker;
+}
+
+bool AudioEngine::stretchesSettled() const
+{
+    if (! lastPublishedShape.staleStretch.empty()
+        && std::any_of (lastPublishedShape.staleStretch.begin(), lastPublishedShape.staleStretch.end(), [] (std::uint8_t s) { return s != 0; }))
+        return false;
+    if (stretchWorker == nullptr)
+        return true;
+    const std::scoped_lock l (stretchWorker->lock);
+    return stretchWorker->queue.idle() && ! stretchWorker->ready.load();
+}
+
+stretchdefer::Queue::Counts AudioEngine::stretchRenderCounts() const
+{
+    if (stretchWorker == nullptr)
+        return {};
+    const std::scoped_lock l (stretchWorker->lock);
+    return stretchWorker->queue.counts();
+}
+
 RackState::Factories AudioEngine::rackFactories()
 {
     RackState::Factories factories;
@@ -6073,6 +6165,37 @@ void AudioEngine::publishSong()
         araHost->sync (played, transport.sampleRate.load());
         factories.araInstrument = [this] (const ChannelDef& c, double rate) { return araHost->instrumentFor (c, rate); };
     }
+    // round 190un (issue #381): a keep-pitch channel whose stretch changed keeps playing while the new one renders off the
+    // message thread (core/StretchDefer.h); the timer builds the rack again when it is ready
+    std::uint64_t stretchPublish = 0;
+    if (deferStretches && stretchdefer::enabled())
+    {
+        auto& worker = stretchWorkerNow();
+        {
+            const std::scoped_lock l (worker.lock);
+            stretchPublish = worker.queue.beginPublish();
+        }
+        factories.deferStretch = [this, &worker, base = rackFactories(), mode = FloatMode::current()] (const ChannelDef& channel, double bpm) {
+            auto render = [channel, bpm, base, mode] (const std::atomic<bool>& cancelled) -> stretchdefer::Result {
+                const KeepFloatMode keep;
+                mode.applyHere(); // (the message thread's rounding and flushing: the same render, bit for bit)
+                const stretchdetail::CancelScope scope (&cancelled);
+                auto held = std::make_shared<std::vector<std::shared_ptr<const SampleData>>>();
+                playedSample (channel, bpm, base, held.get());
+                if (cancelled.load() || held->empty())
+                    return nullptr;
+                return held;
+            };
+            const auto id = channel.instance.id != 0 ? channel.instance.id : (std::uint64_t) std::hash<std::string> {} (channel.samplePath);
+            stretchdefer::Queue::Answer answer;
+            {
+                const std::scoped_lock l (worker.lock);
+                answer = worker.queue.request (id, stretchRequestKey (channel, bpm), std::move (render), StretchWorker::nowMs());
+            }
+            worker.wake.notify_one();
+            return answer == stretchdefer::Queue::Answer::deferred;
+        };
+    }
     factories.currentSource = currentSource; // (round 190my: FL's Current track's latency in the PDC plan)
     factories.movePdcLines = liveDevice; // (round 190qh: a live edit moves the PDC lines without a cut; never in a render)
     // (round 190sz: the rack's song shares the song's copy-on-write lists and states, as the undo history's copies do,
@@ -6100,6 +6223,14 @@ void AudioEngine::publishSong()
     lastPublishedShape.song.bpm = song.bpm;
     lastPublishedShape.instruments = state->instruments;
     lastPublishedShape.serial = state->serial; // (round 168s: the renderer moves held notes only along this chain)
+    lastPublishedShape.staleStretch = state->staleStretch; // (round 190un: the kept instruments still wait for their stretch)
+    lastPublishedShape.staleSpeed = state->staleSpeed;
+    lastPublishedShape.playedStretchSeconds = state->playedStretchSeconds;
+    if (stretchWorker != nullptr && stretchPublish != 0)
+    {
+        const std::scoped_lock l (stretchWorker->lock);
+        stretchWorker->queue.endPublish (stretchPublish); // (the renders this build took are let go: the rack holds them)
+    }
     lastPublishedShape.effects = state->effects;
     lastPublishedShape.sampleRate = state->sampleRate;
     lastPublishedShape.latencies = state->latencies;
@@ -6995,6 +7126,9 @@ void AudioEngine::timerCallback()
     }
 
     updateRealtimeStats();
+    // round 190un (issue #381): a deferred stretch is ready: the channel is built again from it (a cache hit, no render here)
+    if (stretchWorker != nullptr && stretchWorker->ready.exchange (false))
+        publishSong();
     // round 190gn (A1): the racks' pitch-shifter stocks back to their reserve (a voice took one: a live keyboard on a
     // keep-pitch channel); nothing to do, and no allocation, when none was taken
     shifterstock::topUpAll();

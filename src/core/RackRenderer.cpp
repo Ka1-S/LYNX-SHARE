@@ -10,6 +10,7 @@
 #include "core/NoteChance.h"
 #include "core/LynxVerbs.h"
 #include "core/PolyEdit.h"
+#include "core/StretchDefer.h" // round 190un
 #include "core/Dropouts.h"
 #include "core/HostTimelineScope.h"
 #include "core/Rack.h"
@@ -233,6 +234,100 @@ std::unique_ptr<const RackState> RackState::build (Song song,
 
 namespace
 {
+// The sample a sampler-like channel plays (buildInstrument; round 190un: also the live engine's deferred stretch renders,
+// off the message thread): the file, its polyphonic edits, its precomputed effects, its stretch to `bpm`
+std::shared_ptr<const SampleData> playedSampleOf (const ChannelDef& channel, double bpm, const RackState::Factories& factories,
+                                                 std::vector<std::shared_ptr<const SampleData>>* keep = nullptr)
+{
+    const auto& samples = factories.samples;
+    const auto kind = channel.instrument;
+    std::shared_ptr<const SampleData> sample;
+
+    if ((kind == InstrumentKind::sampler || kind == InstrumentKind::audioClip || kind == InstrumentKind::granulizer
+         || kind == InstrumentKind::wavetraveller || kind == InstrumentKind::fruityslicer) && samples
+        && ! channel.samplePath.empty())
+        sample = samples (channel.samplePath);
+
+    // round 190lk (core/PolyEdit.h): an audio clip whose notes were edited in the polyphonic editor plays the edited
+    // render of its sample (made once per edit state, cached; a channel without edits takes none of this)
+    const auto polyKey = kind == InstrumentKind::audioClip && sample != nullptr ? polyedit::stateKey (channel.polyEdit) : std::string();
+    if (! polyKey.empty())
+        sample = polyedit::renderedFor (channel.samplePath, sample, channel.polyEdit);
+
+    // FL's Sampler › Precomputed effects (REA_rodada167h §2): the played region, processed once
+    // Audio clips too (round 167k, FL render r167k/fl/clip/p_*: an audio clip channel's Normalize, Reverse polarity,
+    // Fade in / out play in FL); a clip plays the whole file, so the region stays whole there
+    const auto clip = kind == InstrumentKind::audioClip;
+    auto spanSettings = channel.sampler;
+    if (clip)
+        spanSettings.regionStart = 0.0f, spanSettings.regionEnd = 1.0f;
+    const auto precomputes = sample != nullptr
+                             && ((kind == InstrumentKind::sampler && precompute::needed (channel.sampler))
+                                 || (clip && channel.sampler.precompute.any()));
+    auto precomputed = false;
+
+    // pitch-preserving stretch: the sample comes already stretched to the current tempo
+    if (sample != nullptr && kind != InstrumentKind::granulizer && kind != InstrumentKind::wavetraveller
+        && kind != InstrumentKind::fruityslicer && channel.sampler.keepPitch && channel.sampler.stretchBeats > 0.0f
+        && (factories.stretchedSamples || factories.stretchedSpans)
+        && sample->frames() > 0)
+    {
+        const auto target = channel.sampler.stretchBeats * 60.0 / std::max (1.0, bpm);
+        if (precomputes && channel.sampler.warp.empty())
+        {
+            // FL stretches what plays: the region after its precomputed effects and Trim, not the whole file (round 180d:
+            // Thief's Importer Ride, 1.30 s of file faded out to 0.38 s, plays 2x slower in FL at TIME 367). The span is cut
+            // first and only it is stretched, so the stretcher's smear of the silence around it is not kept by the trim.
+            if (std::shared_ptr<const SampleData> span = precompute::apply (*sample, spanSettings); span != nullptr && span->frames() > 0)
+            {
+                const auto ratio = target / ((double) span->frames() / span->sampleRate);
+                auto stretched = factories.stretchedSpans
+                                     ? factories.stretchedSpans (channel.samplePath, precompute::variantKey (spanSettings, clip) + polyKey, span, ratio,
+                                                                 channel.sampler.stretchMethod, channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler))
+                                     : std::shared_ptr<const SampleData> (timeStretchSpan (*span, ratio, channel.sampler.stretchMethod,
+                                                                                           channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler)));
+                if (keep != nullptr && stretched != nullptr)
+                    keep->push_back (stretched);
+                sample = stretched != nullptr ? std::move (stretched) : std::move (span);
+                precomputed = true;
+            }
+        }
+        else if (factories.stretchedSamples)
+        {
+            // the whole file (no precomputed effects; or a warp map, whose markers are in the file's frames)
+            const auto ratio = target / ((double) precompute::stretchedFrames (sample, channel.sampler, clip) / sample->sampleRate);
+            const auto map = warpStretchMap (channel.sampler.warp, (double) sample->frames(), sample->sampleRate,
+                                             (double) std::llround ((double) sample->frames() * ratio));
+            // round 190lk: the polyphonic editor's render (not the file) is what stretches (a warp map's clip plays the
+            // file's stretch without the note edits: the span cache takes no warp map)
+            if (! polyKey.empty() && channel.sampler.warp.empty() && factories.stretchedSpans)
+            {
+                if (auto stretched = factories.stretchedSpans (channel.samplePath, polyKey, sample, ratio, channel.sampler.stretchMethod,
+                                                               channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler)))
+                {
+                    if (keep != nullptr)
+                        keep->push_back (stretched);
+                    sample = std::move (stretched);
+                }
+            }
+            else if (auto stretched = factories.stretchedSamples (channel.samplePath, ratio, channel.sampler.stretchMethod, channel.sampler.stretchPitch, map,
+                                                         stretchOptionsOf (channel.sampler)))
+            {
+                if (keep != nullptr)
+                    keep->push_back (stretched);
+                sample = std::move (stretched);
+            }
+        }
+    }
+
+    if (precomputes && ! precomputed)
+        if (auto processed = precompute::apply (*sample, spanSettings))
+            sample = std::move (processed);
+    if (keep != nullptr && sample != nullptr)
+        keep->push_back (sample);
+    return sample;
+}
+
 // A channel's instrument, built new (UI thread)
 // deferKeyShift (round 165i): the pitch shifters of a keep-pitch sampler are made later by the caller, all channels at
 // once in parallel (Thief: 29 such channels × 8 shifters took most of the 860 ms of rack_instruments, one by one)
@@ -353,78 +448,7 @@ std::shared_ptr<Instrument> buildInstrument (const ChannelDef& channel, double s
         return instrument;
     }
 
-    std::shared_ptr<const SampleData> sample;
-
-    if ((kind == InstrumentKind::sampler || kind == InstrumentKind::audioClip || kind == InstrumentKind::granulizer
-         || kind == InstrumentKind::wavetraveller || kind == InstrumentKind::fruityslicer) && samples
-        && ! channel.samplePath.empty())
-        sample = samples (channel.samplePath);
-
-    // round 190lk (core/PolyEdit.h): an audio clip whose notes were edited in the polyphonic editor plays the edited
-    // render of its sample (made once per edit state, cached; a channel without edits takes none of this)
-    const auto polyKey = kind == InstrumentKind::audioClip && sample != nullptr ? polyedit::stateKey (channel.polyEdit) : std::string();
-    if (! polyKey.empty())
-        sample = polyedit::renderedFor (channel.samplePath, sample, channel.polyEdit);
-
-    // FL's Sampler › Precomputed effects (REA_rodada167h §2): the played region, processed once
-    // Audio clips too (round 167k, FL render r167k/fl/clip/p_*: an audio clip channel's Normalize, Reverse polarity,
-    // Fade in / out play in FL); a clip plays the whole file, so the region stays whole there
-    const auto clip = kind == InstrumentKind::audioClip;
-    auto spanSettings = channel.sampler;
-    if (clip)
-        spanSettings.regionStart = 0.0f, spanSettings.regionEnd = 1.0f;
-    const auto precomputes = sample != nullptr
-                             && ((kind == InstrumentKind::sampler && precompute::needed (channel.sampler))
-                                 || (clip && channel.sampler.precompute.any()));
-    auto precomputed = false;
-
-    // pitch-preserving stretch: the sample comes already stretched to the current tempo
-    if (sample != nullptr && kind != InstrumentKind::granulizer && kind != InstrumentKind::wavetraveller
-        && kind != InstrumentKind::fruityslicer && channel.sampler.keepPitch && channel.sampler.stretchBeats > 0.0f
-        && (factories.stretchedSamples || factories.stretchedSpans)
-        && sample->frames() > 0)
-    {
-        const auto target = channel.sampler.stretchBeats * 60.0 / std::max (1.0, bpm);
-        if (precomputes && channel.sampler.warp.empty())
-        {
-            // FL stretches what plays: the region after its precomputed effects and Trim, not the whole file (round 180d:
-            // Thief's Importer Ride, 1.30 s of file faded out to 0.38 s, plays 2x slower in FL at TIME 367). The span is cut
-            // first and only it is stretched, so the stretcher's smear of the silence around it is not kept by the trim.
-            if (std::shared_ptr<const SampleData> span = precompute::apply (*sample, spanSettings); span != nullptr && span->frames() > 0)
-            {
-                const auto ratio = target / ((double) span->frames() / span->sampleRate);
-                auto stretched = factories.stretchedSpans
-                                     ? factories.stretchedSpans (channel.samplePath, precompute::variantKey (spanSettings, clip) + polyKey, span, ratio,
-                                                                 channel.sampler.stretchMethod, channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler))
-                                     : std::shared_ptr<const SampleData> (timeStretchSpan (*span, ratio, channel.sampler.stretchMethod,
-                                                                                           channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler)));
-                sample = stretched != nullptr ? std::move (stretched) : std::move (span);
-                precomputed = true;
-            }
-        }
-        else if (factories.stretchedSamples)
-        {
-            // the whole file (no precomputed effects; or a warp map, whose markers are in the file's frames)
-            const auto ratio = target / ((double) precompute::stretchedFrames (sample, channel.sampler, clip) / sample->sampleRate);
-            const auto map = warpStretchMap (channel.sampler.warp, (double) sample->frames(), sample->sampleRate,
-                                             (double) std::llround ((double) sample->frames() * ratio));
-            // round 190lk: the polyphonic editor's render (not the file) is what stretches (a warp map's clip plays the
-            // file's stretch without the note edits: the span cache takes no warp map)
-            if (! polyKey.empty() && channel.sampler.warp.empty() && factories.stretchedSpans)
-            {
-                if (auto stretched = factories.stretchedSpans (channel.samplePath, polyKey, sample, ratio, channel.sampler.stretchMethod,
-                                                               channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler)))
-                    sample = std::move (stretched);
-            }
-            else if (auto stretched = factories.stretchedSamples (channel.samplePath, ratio, channel.sampler.stretchMethod, channel.sampler.stretchPitch, map,
-                                                         stretchOptionsOf (channel.sampler)))
-                sample = std::move (stretched);
-        }
-    }
-
-    if (precomputes && ! precomputed)
-        if (auto processed = precompute::apply (*sample, spanSettings))
-            sample = std::move (processed);
+    std::shared_ptr<const SampleData> sample = playedSampleOf (channel, bpm, factories);
 
     // Fruity Slicer (round 180c): FL's edits to the sample (reverse, declick, fades), then the sampler on the slices
     if (kind == InstrumentKind::fruityslicer)
@@ -1008,6 +1032,7 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
         const auto& channel = song.channels[i];
         const auto kind = channel.instrument;
         const auto p = channelOrigin[i] >= 0 ? (std::size_t) channelOrigin[i] : std::numeric_limits<std::size_t>::max();
+        auto deferred = false; // (round 190un)
 
         // round 190kx: an audio clip channel edited in an ARA plugin plays through that plugin (the ARA host keeps one
         // instance per channel: asking again returns the same instance)
@@ -1048,7 +1073,10 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
                 || (previous->song.channels[p].samplePath == channel.samplePath && previous->song.channels[p].zones == channel.zones
                     && previous->song.channels[p].polyEdit == channel.polyEdit // (round 190lk: other note edits, another render)
                     && previous->song.channels[p].modelParams == channel.modelParams
-                    && previous->song.channels[p].sampler.keepPitch == channel.sampler.keepPitch
+                    && (previous->song.channels[p].sampler.keepPitch == channel.sampler.keepPitch
+                        // (round 190un: keep pitch turned on — Auto-warp, a stretch mode chosen — may keep it while its
+                        // first stretch renders, below)
+                        || (channel.sampler.keepPitch && factories.deferStretch && stretchDeferrable (previous->song.channels[p], channel)))
                     && clipShiftWanted (previous->song, p) == clipShiftWanted (song, i)
                     // FL's precomputed effects (round 167h): the sample is processed when the channel is built
                     && previous->song.channels[p].sampler.precompute == channel.sampler.precompute
@@ -1059,12 +1087,19 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
                             && previous->song.channels[p].sampler.reverse == channel.sampler.reverse
                             && precompute::needed (previous->song.channels[p].sampler)))
                     && (! channel.sampler.keepPitch
-                        || (previous->song.channels[p].sampler.stretchBeats == channel.sampler.stretchBeats
+                        || (! previous->stale (p) // (round 190un: a kept instrument plays an older stretch than its channel says)
+                            && previous->song.channels[p].sampler.keepPitch
+                            && previous->song.channels[p].sampler.stretchBeats == channel.sampler.stretchBeats
                             && previous->song.channels[p].sampler.stretchMethod == channel.sampler.stretchMethod
                             && previous->song.channels[p].sampler.stretchPitch == channel.sampler.stretchPitch
                             && previous->song.channels[p].sampler.warp == channel.sampler.warp
                             && previous->song.channels[p].sampler.warpModes == channel.sampler.warpModes
-                            && previous->song.bpm == song.bpm))))
+                            && previous->song.bpm == song.bpm)
+                        // round 190un (issue #381): only its stretch differs (a new tempo, other markers or mode) and its
+                        // render is not ready: the instrument stays and plays its old stretch at the new length while the
+                        // live engine renders the new one off the message thread (it then builds the channel again)
+                        || (factories.deferStretch && stretchDeferrable (previous->song.channels[p], channel)
+                            && (deferred = factories.deferStretch (channel, song.bpm))))))
             && (kind != InstrumentKind::plugin
                 || (previous->song.channels[p].plugin.id == channel.plugin.id && previous->sampleRate == sampleRate
                     && samePluginProcessing (previous->song.channels[p].plugin, channel.plugin) && ! rebuilds (factories, channel.plugin)
@@ -1072,6 +1107,30 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
         {
             state->instruments.push_back (previous->instruments[p]);
             state->instruments.back()->configure (channel, song.bpm); // (a Slicer takes its slices from its state: issue #160)
+            if (deferred)
+            {
+                // the length the kept instrument's stretch was rendered for (a channel kept twice: the first one's), and
+                // the speed that makes it last what the channel lasts now
+                const auto& before = previous->song.channels[p];
+                auto played = previous->stale (p) && p < previous->playedStretchSeconds.size()
+                                  ? previous->playedStretchSeconds[p]
+                                  : (double) before.sampler.stretchBeats * 60.0 / std::max (1.0, previous->song.bpm);
+                // (one that did not keep its pitch plays its file at its own speed now: what it stretches lasts its seconds)
+                if (! previous->stale (p) && ! before.sampler.keepPitch)
+                {
+                    const auto file = factories.samples ? factories.samples (channel.samplePath) : nullptr;
+                    played = file != nullptr && file->sampleRate > 0.0
+                                 ? (double) precompute::stretchedFrames (file, before.sampler, kind == InstrumentKind::audioClip) / file->sampleRate
+                                 : 0.0;
+                }
+                const auto wanted = (double) channel.sampler.stretchBeats * 60.0 / std::max (1.0, song.bpm);
+                state->staleStretch.resize (song.channels.size(), 0);
+                state->staleSpeed.resize (song.channels.size(), 1.0);
+                state->playedStretchSeconds.resize (song.channels.size(), 0.0);
+                state->staleStretch[i] = 1;
+                state->playedStretchSeconds[i] = played;
+                state->staleSpeed[i] = played > 0.0 && wanted > 0.0 ? std::clamp (played / wanted, 0.05, 20.0) : 1.0;
+            }
             continue;
         }
 
@@ -1107,6 +1166,14 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
         }
 
         state->instruments.push_back (buildInstrument (channel, sampleRate, song.bpm, factories, &keyShiftLater));
+        // round 190un (issue #381): built anew where the previous build played another stretch of the same file (a new
+        // tempo, other markers): its clips in progress start again in it (RackRenderer: the old one's voices go with it)
+        if (previous != nullptr && p < previous->song.channels.size() && p < previous->instruments.size()
+            && stretchDeferrable (previous->song.channels[p], channel) && stretchdefer::resumeEnabled())
+        {
+            state->restretched.resize (song.channels.size(), 0);
+            state->restretched[i] = 1;
+        }
         // FL 2026's clip pitch (round 167k): a channel with a pitched clip gets its pitch shifters even when it resamples
         if (clipShiftWanted (song, i) && state->instruments.back() != nullptr)
         {
@@ -5698,6 +5765,7 @@ void RackRenderer::process (const RackState* state,
             if (auto* block = propsOf ((std::size_t) ch))
                 block->slide.count = 0;
     }
+    const auto newSnapshot = state != lastState; // (round 190un)
     lastState = state; // so prepare() knows which instruments to reconfigure
     lastSerial = state->serial;
 
@@ -5740,6 +5808,10 @@ void RackRenderer::process (const RackState* state,
 
     // started playing or jumped: audio clips in progress must start mid-way
     resumeAudio = playing && (! wasPlaying || jumped);
+    // round 190un (issue #381): a channel built anew from its new stretch while its clips play: they start again here (a
+    // start or a jump resumes every clip already)
+    if (newSnapshot && ! state->restretched.empty())
+        resumeRestretched = playing && wasPlaying && ! jumped;
     // FL's "Play truncated notes on transport": at the start of playback, and after the user moves the position while
     // playing (FL's set-position FUN_011e7a10 → FUN_011e78a0 → FUN_011e7470 with its catch-up flag set, round 167k),
     // the notes already sounding there play. The loop's wrap is not a set-position and chases nothing.
@@ -5783,9 +5855,16 @@ void RackRenderer::process (const RackState* state,
         const auto ratio = bpm / std::max (1.0, state->song.bpm);
         // (round 190rf, ThreadSanitizer: this renderer's own channels only. With render-ahead two renderers run, and each set
         // every instrument's ratio at its own place in the song: a live and an ahead tempo in turns on the same voices)
+        // (round 190un, issue #381: an instrument kept while its new stretch renders reads its old one at the speed that
+        // fits the channel's length now; as a moving tempo, its new voices keep their pitch through their shifters)
         for (std::size_t c = 0; c < state->instruments.size(); ++c)
             if (state->instruments[c] != nullptr && ! foreignChannel ((int) c))
-                state->instruments[c]->setTempoRatio (ratio, moves);
+            {
+                if (state->stale (c) && c < state->staleSpeed.size())
+                    state->instruments[c]->setTempoRatio (ratio * state->staleSpeed[c], true);
+                else
+                    state->instruments[c]->setTempoRatio (ratio, moves);
+            }
     }
 
     const auto tps = ticksPerSample (bpm, sampleRate);
@@ -6107,6 +6186,7 @@ void RackRenderer::process (const RackState* state,
         if (ownNotes)
             ownNotesAfterChunk (*state, n);
         resumeAudio = false;
+        resumeRestretched = false;
         chaseNotes = false;
         done += n;
         if (grid && atEvent)
@@ -6747,6 +6827,9 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
             runningLauncher = state.clipLauncher;
             launcher::playBlock (*state.clipLauncher, song, *song.clipGrid, state.gridIndex, startTick, numSamples, tps, events, resumeAudio,
                                  &state.schedule, wrap, chaseNotes, *scheduledNotes, fill);
+            if (resumeRestretched && ! resumeAudio) // (round 190un: a channel built anew from its new stretch while its clips play)
+                launcher::resumeAudio (*state.clipLauncher, song, state.restretched, state.clipLauncher->clock - numSamples * tps, startTick, numSamples,
+                                       tps, events, &state.schedule, wrap);
         }
         else
         {
@@ -6756,6 +6839,8 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
                 runningLauncher = nullptr;
             }
             scheduleSong (song, startTick, numSamples, tps, events, resumeAudio, &state.schedule, wrap, chaseNotes, fill);
+            if (resumeRestretched && ! resumeAudio) // (round 190un)
+                scheduleResumedAudio (song, state.restretched, startTick, numSamples, tps, events, &state.schedule, wrap);
         }
         // Performance mode (round 165m): the launched clips, on the Player's steady clock (the transport's ticks from
         // where playback started, never wrapping with the song loop)
@@ -6777,8 +6862,12 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
     else
     {
         if (songPlaying)
-            scheduleSong (song, startTick, numSamples, ticksPerSample (bpm, sampleRate), events, resumeAudio, &state.schedule,
-                          liveInput == nullptr || ! liveInput->linearSong.load (std::memory_order_relaxed), chaseNotes, fill);
+        {
+            const auto wrap = liveInput == nullptr || ! liveInput->linearSong.load (std::memory_order_relaxed);
+            scheduleSong (song, startTick, numSamples, ticksPerSample (bpm, sampleRate), events, resumeAudio, &state.schedule, wrap, chaseNotes, fill);
+            if (resumeRestretched && ! resumeAudio) // (round 190un: a channel built anew from its new stretch while its clips play)
+                scheduleResumedAudio (song, state.restretched, startTick, numSamples, ticksPerSample (bpm, sampleRate), events, &state.schedule, wrap);
+        }
         if (launchersRunning || (perfLive != nullptr && perfLive->anyPlaying.load (std::memory_order_relaxed)))
         {
             perfPlayer.process (song, state.performanceZone, perfLive, perfClock, startTick, 0.0, false);
@@ -8161,6 +8250,7 @@ void RackRenderer::processBatched (const RackState& state, bool playing, int num
         piece.live = liveInput != nullptr && liveInput->numChannels > 0;
         piece.recording = piece.live && liveInput->recording.load (std::memory_order_relaxed);
         resumeAudio = false;
+        resumeRestretched = false;
         chaseNotes = false;
     }
 
@@ -8928,6 +9018,7 @@ void RackRenderer::adoptGlobals (const RackRenderer& from) noexcept
     wasPlaying = from.wasPlaying;
     expectedTick = from.expectedTick;
     resumeAudio = from.resumeAudio;
+    resumeRestretched = from.resumeRestretched;
     chaseNotes = from.chaseNotes;
     playTruncatedOnTransport = from.playTruncatedOnTransport;
     resetPluginsOnTransport = from.resetPluginsOnTransport;
@@ -9055,5 +9146,61 @@ void RackRenderer::silenceChannels (const RackState& state, const char* channels
         if (c < state.echoes.size() && state.echoes[c] != nullptr)
             state.echoes[c]->reset();
     }
+}
+
+// --- round 190un (issue #381): the live engine's deferred stretch renders (core/StretchDefer.h) ------------------------------
+
+std::shared_ptr<const SampleData> playedSample (const ChannelDef& channel, double bpm, const RackState::Factories& factories,
+                                               std::vector<std::shared_ptr<const SampleData>>* keep)
+{
+    return playedSampleOf (channel, bpm, factories, keep);
+}
+
+std::string stretchRequestKey (const ChannelDef& channel, double bpm)
+{
+    const auto& s = channel.sampler;
+    std::string key = channel.samplePath;
+    char text[48];
+    const auto add = [&] (double v) {
+        std::snprintf (text, sizeof text, "|%.17g", v);
+        key += text;
+    };
+    add ((double) channel.instrument);
+    add (bpm);
+    add ((double) s.stretchBeats);
+    add ((double) s.stretchMethod);
+    add ((double) s.stretchPitch);
+    add ((double) s.warp.size());
+    for (const auto& w : s.warp)
+    {
+        add (w.seconds);
+        add (w.beats);
+    }
+    key += stretchOptionsKey (stretchOptionsOf (s), s.stretchMethod);
+    // (the warp modes' every setting, not only those stretchOptionsKey keeps: a key a little too fine only costs a render)
+    const auto& m = s.warpModes;
+    for (const auto v : { (double) m.warpLaw, (double) m.beatsLaw, (double) m.beatsPreserve, (double) m.beatsLoop, (double) m.beatsEnvelope,
+                          (double) m.tonesGrain, (double) m.textureGrain, (double) m.textureFlux, (double) m.complexPro, (double) m.proFormants,
+                          (double) m.proEnvelope })
+        add (v);
+    auto span = s;
+    if (channel.instrument == InstrumentKind::audioClip)
+        span.regionStart = 0.0f, span.regionEnd = 1.0f;
+    key += "|" + precompute::variantKey (span, channel.instrument == InstrumentKind::audioClip);
+    if (channel.instrument == InstrumentKind::audioClip)
+        key += "|" + polyedit::stateKey (channel.polyEdit);
+    return key;
+}
+
+bool stretchDeferrable (const ChannelDef& before, const ChannelDef& now) noexcept
+{
+    const auto sampleLike = [] (const ChannelDef& c) {
+        return (c.instrument == InstrumentKind::sampler || c.instrument == InstrumentKind::audioClip) && c.zones.empty() && ! c.samplePath.empty()
+               && ! flmslicer::isChannel (c) && ! flmdw::isChannel (c);
+    };
+    // (before: its own stretch, or none — keep pitch turned on by Auto-warp or a stretch mode; now: a stretch to render)
+    return sampleLike (before) && sampleLike (now) && now.sampler.keepPitch && now.sampler.stretchBeats > 0.0f
+           && (! before.sampler.keepPitch || before.sampler.stretchBeats > 0.0f) && before.instrument == now.instrument
+           && before.samplePath == now.samplePath;
 }
 } // namespace lynx

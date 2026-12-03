@@ -302,6 +302,17 @@ void scheduleSong (const Song& song,
 // progress at startTick starts there, in the middle.
 constexpr int scheduleMaskTracks = 500;
 using TrackMask = std::bitset<scheduleMaskTracks>;
+// Round 190un (issue #381): the audio clips of the channels marked in `channels` that are in progress at startTick start
+// there, in the middle, as at a start of playback — their channel's instrument was just built anew (its new stretch) while
+// they played, and the old one's voices are gone. Only those starts (the block's other events are scheduleSong's);
+// `skipTracks`: tracks whose Playlist clips are silent (taken by the clip grid).
+void scheduleResumedAudio (const Song& song, const std::vector<std::uint8_t>& channels, double startTick, int numSamples,
+                           double ticksPerSampleValue, EventBuffer& out, const ScheduleIndex* index = nullptr, bool wrap = true,
+                           const TrackMask* skipTracks = nullptr) noexcept;
+// One audio clip in progress at `at` (a tick of the clip's own timeline) started there, in the middle, on the block's first
+// sample (as a start of playback resumes it); `key` its voice key (its Playlist index, a grid slot's). False when it is
+// not in progress there.
+bool resumeAudioClipAt (const Song& song, const Clip& clip, std::size_t key, double at, double ticksPerSampleValue, EventBuffer& out) noexcept;
 void scheduleSongAround (const Song& song, const TrackMask& taken, const TrackMask& givenBack, double startTick, int numSamples,
                          double ticksPerSampleValue, EventBuffer& out, bool resume, const ScheduleIndex* index, bool wrap,
                          bool chase, bool fill = false) noexcept;

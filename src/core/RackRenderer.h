@@ -85,6 +85,19 @@ struct RackState
     std::uint64_t serial = 0, builtFrom = 0;
     std::vector<int> channelFrom;
     bool channelsMoved = false;
+    // Round 190un (issue #381, core/StretchDefer.h): [channel] 1 = its instrument is the previous build's, kept while the
+    // stretch for its new settings (a new tempo, other warp markers) renders off the message thread; it plays the old
+    // stretch at the new length meanwhile. The next build makes it again once the render is ready. Empty = none.
+    std::vector<std::uint8_t> staleStretch;
+    bool stale (std::size_t channel) const noexcept { return channel < staleStretch.size() && staleStretch[channel] != 0; }
+    // [channel] for a kept one: the speed its voices read the old stretch at so it lasts what the channel lasts now (the
+    // length it was rendered for over the one wanted; the renderer's tempo hook, Instrument::setTempoRatio), and that
+    // rendered length in seconds (a channel kept twice still plays the first one). Sized with staleStretch.
+    std::vector<double> staleSpeed, playedStretchSeconds;
+    // [channel] 1 = built anew in this build where the previous one played another stretch of its file (its new stretch is
+    // ready): its audio clips that are in progress start again there, mid-way, when this snapshot first plays (the old
+    // instrument's voices go with it). Empty = none.
+    std::vector<std::uint8_t> restretched;
 
     // Automation, preprocessed so the audio thread only does table lookups.
     // Indices into song.automations, or -1 = no automation.
@@ -462,6 +475,11 @@ struct RackState
         // Round 190kx (core/AraLink.h): an audio clip channel edited in an ARA plugin takes the instrument this returns (the
         // plugin's playback renderer, engine/AraHost); nullptr or unset: its clips play through its sampler as usual
         std::function<std::shared_ptr<Instrument> (const ChannelDef&, double sampleRate)> araInstrument;
+        // Round 190un (issue #381, core/StretchDefer.h): a live engine's channel that keeps its pitch and was built with other
+        // stretch settings or at another tempo keeps its running instrument while its new stretch renders off the message
+        // thread. Asked with the channel and the song's tempo: true = deferred (keep the instrument); false = the render is
+        // ready (build it now: it reads the stretch from the cache). Unset (exports, offline renders, tests): built now.
+        std::function<bool (const ChannelDef&, double bpm)> deferStretch;
     };
 
     // Round 190gp: what the renderer's effect loop needs of each slot, worked out once per snapshot ([track][slot], one
@@ -513,6 +531,19 @@ struct ClipAudio
     std::vector<float> left, right;
 };
 ClipAudio renderClipAudio (const Song& song, std::size_t clipIndex, double sampleRate, const RackState::Factories& factories);
+
+// Round 190un (issue #381): the sample a sampler or audio clip channel plays as RackState::build makes it — its file, its
+// polyphonic edits, its precomputed effects and, when it keeps its pitch, its stretch to `bpm` (through the factories'
+// cache). Any thread but the audio thread. `keep` (optional) gets every intermediate copy the factories cached, so
+// they stay cached for the next build.
+std::shared_ptr<const SampleData> playedSample (const ChannelDef& channel, double bpm, const RackState::Factories& factories,
+                                               std::vector<std::shared_ptr<const SampleData>>* keep = nullptr);
+// What that stretch depends on, as text (the deferred renders' key): the file, the tempo, Time, the stretch mode and
+// pitch, the warp markers and modes, the precomputed span, the polyphonic edits.
+std::string stretchRequestKey (const ChannelDef& channel, double bpm);
+// Whether a channel's instrument may be kept while its stretch renders: a sampler or audio clip on the same file that keeps
+// its pitch with Time set now, and before kept it with Time set too or did not keep it (Auto-warp, a stretch mode chosen)
+bool stretchDeferrable (const ChannelDef& before, const ChannelDef& now) noexcept;
 
 // A channel's instrument heard alone before it is in the song (round 190bu: the Simple workflow's sound picker): the
 // notes `keys` (MIDI keys, 60 = C5) one after the other, `noteSeconds` each, then `tailSeconds` of release, at unity
@@ -1206,6 +1237,7 @@ private:
     bool wasPlaying = false;
     double expectedTick = -1.0; // where the next block should start, to detect jumps
     bool resumeAudio = false;
+    bool resumeRestretched = false; // (round 190un: a new snapshot's restretched channels' clips start again mid-way)
     bool chaseNotes = false; // this block starts playback: notes crossing the position play (setTransportOptions)
     bool playTruncatedOnTransport = true, resetPluginsOnTransport = false;
     unsigned userJumpSerial = 0, seenUserJumpSerial = 0;

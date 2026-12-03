@@ -303,4 +303,9 @@ public:
 void playBlock (Runtime& runtime, const Song& song, const ClipGrid& grid, const GridIndex& gridIndex, double startTick, int numSamples,
                 double tps, EventBuffer& out, bool resume, const ScheduleIndex* index, bool wrap, bool chase, ScheduledNotes& notes,
                 bool fill = false) noexcept;
+// Round 190un (issue #381): after playBlock, the grid's audio clips of the channels marked in `channels` that are in progress
+// at `clock` (this block's start on the runtime's clock) start there, in the middle — their channel's instrument was just
+// built anew (its new stretch), the old one's voices are gone; and the Playlist's, on the tracks the grid did not take.
+void resumeAudio (const Runtime& runtime, const Song& song, const std::vector<std::uint8_t>& channels, double clock, double startTick, int numSamples,
+                  double tps, EventBuffer& out, const ScheduleIndex* index, bool wrap) noexcept;
 } // namespace lynx::launcher
