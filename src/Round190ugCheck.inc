@@ -169,7 +169,32 @@
             check ("Ctrl+Shift+Enter makes the chain", taken && followOf (2).a == FollowKind::jump && followOf (0).a == FollowKind::next);
             // in FL's Pattern layout the key is not taken and the menu row shows no key
             check ("Pattern layout: the item's key is not shown", juce::String (sessionkeys::menuKey (sessionkeys::Command::gridFollowChain, layoutstyle::Style::pattern)).isEmpty());
+            // the owner's decision (12-03): the chain is in the Pattern layout's grid menu too, menu only
+            layoutstyle::setCurrent (layoutstyle::Style::pattern);
+            engine.editSong ([] (Song& s) {
+                for (auto& slot : s.clipGrid->slots)
+                    slot.follow = {};
+            });
+            clipGridSelectRangeForSnapshot (*view, 0, 0, 0, 2);
+            const auto patternMenu = clipGridSlotMenu (*view, 0, 1);
+            const auto* chainItem = find (patternMenu, "Create Follow Action Chain");
+            check ("Pattern layout: the grid menu offers Create Follow Action Chain, without a key", chainItem != nullptr && ! chainItem->text.contains ("\t"));
+            if (shots.isNotEmpty())
+                saveMenus (juce::StringArray { "clip-menu-chain-pattern" }, std::vector<juce::PopupMenu> { patternMenu }, shots + "-clip-menu-chain-pattern.png");
+            if (chainItem != nullptr && chainItem->action != nullptr)
+            {
+                chainItem->action();
+                settle (30);
+            }
+            check ("Pattern layout: the chain is made", followOf (2).a == FollowKind::jump && followOf (0).a == FollowKind::next);
         }
+        // the owner's decision (12-03): audio dropped in the Clip-launch layout follows the tempo (Live's Auto-Warp), a LYNX
+        // extra on there and off in the Pattern layout
+        check ("auto-warp on drop: on in Clip-launch, off in the Pattern and Simple layouts",
+               clipwarp::dropAutoWarps (layoutstyle::Style::clipLaunch) && ! clipwarp::dropAutoWarps (layoutstyle::Style::pattern)
+                   && ! clipwarp::dropAutoWarps (layoutstyle::Style::simple));
+        check ("auto-warp on drop: both switches are LYNX extras", workflowextras::extraOn ("audio.autoWarpDropClipLaunch").value_or (false)
+                                                                     && ! workflowextras::extraOn ("audio.autoWarpDrop").value_or (true));
         layoutstyle::setCurrent (layoutBefore);
         return result;
 #endif

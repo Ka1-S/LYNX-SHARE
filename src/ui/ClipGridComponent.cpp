@@ -16,6 +16,7 @@
 #include <cstring>
 
 #include "core/ClipLauncher.h"
+#include "core/ClipWarp.h" // round 190ug: auto-warp on drop
 #include "core/ClipLoopOps.h"
 #include "core/Comping.h"
 #include "core/TrackStates.h"
@@ -2555,6 +2556,9 @@ public:
             }
             if (! session::putAudio (s, track, scene, channel, length) && made)
                 s.channels.pop_back();
+            // round 190ug (owner decision; Live's Auto-Warp): a new loop / long recording follows the project's tempo
+            else if (made && clipwarp::dropAutoWarps (layoutstyle::current()))
+                clipwarp::autoWarpDropped (s, channel, *data, name);
         });
         return true;
     }
@@ -2941,6 +2945,11 @@ public:
             menu.addItem ((slot->active ? tr ("Deactivate Clip") : tr ("Activate Clip")) + sessionkeys::menuKey (sessionkeys::Command::gridDeactivateClip),
                           [this, track, scene] { toggleClipActive (track, scene); });
             menu.addSubMenu (tr ("Follow action"), followMenu (track, scene, slot->follow));
+            // round 190ug (owner decision): Live's Create Follow Action Chain in this menu too, with several clips selected
+            // (menu only: its key acts in the Clip-launch layout, core/SessionKeys.h)
+            if (int t0, s0, t1, s1; rangeAround (track, scene, t0, s0, t1, s1) && followChainCount (t0, s0, t1, s1) > 0)
+                menu.addItem (tr ("Create Follow Action Chain") + sessionkeys::menuKey (sessionkeys::Command::gridFollowChain),
+                              [this, t0, s0, t1, s1] { followChain (t0, s0, t1, s1); });
             // round 190kn (DL-24 / DL-25): Live's clip Rename (Ctrl+R) and the clip's colour, from the clip's own menu
             menu.addItem (tr ("Rename") + sessionkeys::menuKey (sessionkeys::Command::gridRename), [this, track, scene] { renameClip (track, scene); });
             menu.addSubMenu (tr ("Change color"), ui::colourMenu (slot->colour, [this, track, scene] (std::uint32_t c) {

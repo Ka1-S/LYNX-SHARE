@@ -400,6 +400,13 @@ inline constexpr Item items[] = {
       "ui-options.txt:stretchGripOther" },
     // issue #356 (round 190te, core/LatencyTransport.h): FL tells every slot the mixer's position; REAPER and Bitwig the
     // position of the slot's own audio. An FL project can sound different with it on: off in the Pattern layout
+    // round 190ug (owner decision; Live's "Auto-Warp Long Samples"): core/ClipWarp.h dropAutoWarps
+    { "audio.autoWarpDrop", TR_NOOP ("Playlist"), TR_NOOP ("Audio dropped on the Playlist follows the tempo (Pattern layout, LYNX)"),
+      TR_NOOP ("A loop or a long recording dropped on the Playlist gets warp markers at once (its tempo from its name, else from its audio), so it plays in time and follows the project's tempo, as in Ableton Live. Short one-shots keep their own speed. FL Studio places audio at its own speed, so this is off in the Pattern layout. Its only switch is here."),
+      "ui-options.txt:autoWarpDrop" },
+    { "audio.autoWarpDropClipLaunch", TR_NOOP ("Playlist"), TR_NOOP ("Audio dropped in the Clip-launch layout follows the tempo"),
+      TR_NOOP ("The same in the Clip-launch layout, on the clip grid and on the Playlist: a dropped loop or long recording is warped to the project's tempo at once, as Live does by default. Short one-shots keep their own speed. Its only switch is here."),
+      "ui-options.txt:autoWarpDropClipLaunch" },
     { "plugins.latencyTransport", TR_NOOP ("Plugins"), TR_NOOP ("Tempo-synced effects follow the latency before them (Pattern layout, LYNX)"),
       TR_NOOP ("An effect placed after effects that add latency (a linear-phase EQ, a look-ahead limiter) gets its audio that much later, but FL Studio tells it the song position of the insert's input, so an LFO or volume shaper (ShaperBox, LFOTool, Gross Beat) runs early. With this on, each effect is told the position of the audio it gets, as in REAPER and Bitwig. An FL project with such a chain then sounds different from FL Studio, so this is off in the Pattern layout. Its only switch is here."),
       "ui-options.txt:latencyTransport" },

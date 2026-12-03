@@ -8,6 +8,8 @@
 // Each is one undoable edit; a clip whose channel other clips also play gets its own channel first (warpedit).
 
 #include "core/AutoWarp.h"
+#include "core/ClipSample.h"
+#include "core/LayoutStyle.h"
 #include "core/Instruments.h"
 #include "core/TimeStretch.h"
 #include "core/WarpEdit.h"
@@ -195,5 +197,50 @@ inline std::vector<double> speeds (const std::vector<WarpPoint>& markers, double
         out.push_back (played > 0.0 ? (markers[k + 1].seconds - markers[k].seconds) / played : 1.0);
     }
     return out;
+}
+
+// Round 190ug (owner decision, PLAN-0.1.34-LIVE "best way?" row 1; Live's Preferences › Record, Warp & Launch "Auto-Warp
+// Long Samples" and "Loop/Warp Short Samples"): audio dropped on the Playlist or the clip grid is warped on the spot, so it
+// follows the project's tempo from then on. LYNX extras: "audio.autoWarpDrop" (the Pattern layout: off, FL places audio
+// at its own speed) and "audio.autoWarpDropClipLaunch" (the Clip-launch layout: on, as Live); the Simple layout keeps its
+// own loop handling (core/SimpleTracks.h).
+inline bool dropAutoWarpPattern = false;
+inline bool dropAutoWarpClipLaunch = true;
+inline bool dropAutoWarps (layoutstyle::Style style) noexcept
+{
+    return style == layoutstyle::Style::clipLaunch ? dropAutoWarpClipLaunch : style == layoutstyle::Style::pattern && dropAutoWarpPattern;
+}
+// Which dropped samples are warped [INFERRED from Live's two preferences; LYNX's thresholds]: one with a tempo in its name,
+// else one of 2 seconds or more whose analysis gives a tempo of 60…200 BPM over at least one bar. A shorter sample (a one-
+// shot) plays at its own speed, as Live leaves short samples unwarped.
+inline bool dropWarps (const autowarp::Result& r, double seconds, bool tempoInName, double beatsPerBar) noexcept
+{
+    if (r.markers.size() < 2)
+        return false;
+    if (tempoInName)
+        return true;
+    const auto beats = r.markers.back().beats - r.markers.front().beats;
+    return seconds >= 2.0 && r.bpm >= 60.0 && r.bpm <= 200.0 && beats >= beatsPerBar - 1.0e-6;
+}
+// Auto-warp channel `channel` (an audio clip channel just made for a dropped file): its markers, then Warp on, which
+// scales the channel's clips to the warped length (clipsample::setWarp). False when it stays at its own speed.
+inline bool autoWarpDropped (Song& song, int channel, const SampleData& sample, const std::string& fileName)
+{
+    if (channel < 0 || channel >= (int) song.channels.size() || song.channels[(std::size_t) channel].instrument != InstrumentKind::audioClip)
+        return false;
+    const auto seconds = fileSeconds (sample);
+    if (! (seconds > 0.0) || clipsample::isWarped (song.channels[(std::size_t) channel].sampler))
+        return false;
+    autowarp::Options o;
+    o.songBpm = song.bpm;
+    o.beatsPerBar = std::max (1, song.beatsPerBar);
+    o.knownBpm = autowarp::bpmInName (fileName);
+    const auto result = autowarp::analyse (sample, o);
+    if (! dropWarps (result, seconds, o.knownBpm > 0.0, o.beatsPerBar))
+        return false;
+    auto& sampler = song.channels[(std::size_t) channel].sampler;
+    sampler.warp = result.markers;
+    sampler.keepPitch = true;
+    return clipsample::setWarp (song, channel, true, seconds);
 }
 } // namespace lynx::clipwarp

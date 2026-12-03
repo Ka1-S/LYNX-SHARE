@@ -195,3 +195,90 @@ Not re-measured this round. Session playback cannot be rendered offline in Live,
 The trial box said "Saving and exporting were successfully activated. Time remaining: 4 days" on 2026-12-02. Saving and
 exporting (the probes' saves and renders) stop around 12-06. The live checks queued in the plan must run before then, or
 wait for the owner's decision on Live.
+
+## 9. Follow-up, 12-03: references captured for the 0.1.34 items [LIVE]
+
+The coordinator asked for every Live reference the 0.1.34 items need, captured before the trial ends. Two guarded Live
+sessions ran: GUI lock 01:30:07-01:46:08 and 01:51:17-01:53:02. The idle gate ran before every input batch, and the wall
+log stayed at 322 lines. Live's crash-recovery question was answered No, and the trial box OK.
+
+**How each probe set is built.** One probe per track, each in its own 8-beat window at 120 BPM (window k = seconds 4k to
+4k+4), so one Export Audio of the Main holds every probe. The sets are built by `tools/mk190ug2.py`, `mk190ug3.py`,
+`mk190ug4.py`, `mk190ug5.py` and `mk190ug6.py`.
+
+**Where the files are.** Live saved each set (`live/saved/s*-live Project`) and rendered it (`live/renders/*-live.wav`,
+48 kHz / 32-bit float). Per-window references are in `out/refs/*.json`: a 10 ms RMS envelope in dB, plus each note's
+start, peak and pitch. The rows below compare LYNX 089c520e4's `--render` (`live/lynxr/*-head.wav`) with Live's render:
+
+| Set / window | What | Live vs LYNX now (mean, worst 10 ms) | For plan item |
+|---|---|---|---|
+| s5 w0 | Utility Gain automation 0 → −24 → 0 dB | −0.2 dB, 0.9 dB | 3 (device automation export) |
+| s5 w1 | Auto Filter LP24 frequency 20 kHz → 200 Hz → 20 kHz on 1 kHz | LYNX **+5.0 dB**, worst 7.1 dB: the sweep law differs | 3; the Auto Filter law |
+| s5 w2 | Compressor threshold 0 → −30 dB (ratio 4) | −0.5 dB, 2.4 dB | 3 |
+| s5 w3 | EQ Eight band gain −15 → +15 dB at 1 kHz | LYNX **−3.0 dB**, worst 6.6 dB: the gain sweep law differs | 3; the EQ Eight law |
+| s5 w4 | Mixer volume 0 dB → −inf | 0.0 dB, 1.5 dB | (control) |
+| s6b w0 / w1 | Audio clip Track Volume modulation, steps 1 / 0.5 / 0 / −0.5 / −1 at fader 0 and −12 dB | +0.1 / +0.2 dB, 0.1 dB (already right, 190gi / als190ka) | — |
+| s6b w2 | Audio clip Track Panning modulation, steps | 0.0 dB | — |
+| s6b w3 | **MIDI clip** Track Volume modulation, steps | LYNX +6.3 dB: not reproduced (listed) | 19 (clip modulation) |
+| s6b w4 | MIDI clip **device** modulation (Utility Gain), steps | LYNX +6.3 dB: not reproduced | 19 |
+| s6b w5 | **Pitch bend** clip envelope, steps 0 / +4096 / +8191 / −4096 / −8192 | pitch not applied | 11 (MIDI controller envelopes) |
+| s7 w0 / w1 | Groove accents: SP 1200 groove at Velocity 100 % / 50 %, timing 0 | 0.07 dB, 0.2 dB: **the accents match** | 4 |
+| s7 w2 | Groove Quantize 100 % on off-grid notes | 0.07 dB, timing exact | 4 |
+| s7 w4 | Quantize 50 % + Timing 100 % on off-grid notes | timing within 1.6 ms (Live +30.7 / −6.1 ms, LYNX +32.3 / −7.3 ms) | 4 (law refinement) |
+| s7 w5 / w6 | **Groove on a warped audio loop** (16th clicks, Beats) vs straight | Live moves every off-16th by **+22.5 ms** (the MIDI law); LYNX plays it straight | groove-025 |
+| s8 w0-w4 | Chord (Add Fifth), Scale (Dorian #4), Pitch (+12), Velocity (Compression I), Arpeggiator (Bach 16th) | within 0.08 dB, correlation ≥ 0.97 (LYNX writes them into the notes) | 5 (live note processors) |
+| s14 w0 | Simpler classic | +0.1 dB | 16 |
+| s14 w1 | Simpler Vol < Vel 100 %, velocity 32 | LYNX **+3.3 dB**: the law differs | 16 |
+| s14 w2 | Simpler Vol < Key 50 %, key 72 | −0.4 dB | 16 |
+| s14 w3 / w4 | One-Shot Trigger / Gate (0.5-beat note) | 0.1 dB | 16 |
+| s14 w5 | Loop on, length 0.1, fade 0.5 | correlation 0.41: loop and fade differ | 16 |
+| s2 voice (per track) | Bent Beats clip 0-4 s | correlation 0.996, 0.03 dB | tech-0001 |
+| s2 voice 12-16 s | Complex Pro +3 st 25 ct, −6 dB, fades | LYNX +4.1 dB (Complex Pro formants, as 175a found) | N4 warp |
+
+**Laws read from the renders:**
+- **Clip modulation [LIVE, s6b].** Live writes a modulation envelope with a "before" event at −63072000 and values from
+  −1 to 1 (the demo set's form). Track Volume, measured as dB below the fader:
+
+  | m | 1 | 0.5 | 0 | −0.5 | −1 |
+  |---|---:|---:|---:|---:|---:|
+  | fader 0 dB | 0 | −8.5 | −17.0 | −32.9 | −inf |
+  | fader −12 dB | 0 | −5.5 | −14.4 | −30.8 | −inf |
+
+  Utility Gain modulation at 0 dB: m = 0.5 → −8.75 dB, 0 → −17.5, −0.5 → −29.6, −1 → −inf.
+
+  An envelope without the "before" event and with 0…1 values (the first `s6` / `s2` probe) plays as a constant m = 0
+  (−17 dB). LYNX's import already reads Live's form.
+- **Pitch bend [LIVE].** The semitones are value / 8192 × the instrument's PitchBendRange (Operator 5). +4096 gave
+  +2.498 st, +8191 gave +4.997 st, −8192 gave −5.002 st.
+- **Groove on audio [LIVE].** A warped audio clip's transients move by the same timing as a MIDI note's (+22.5 ms on the
+  off-16ths at Swing 16ths 59, 100 %, 120 BPM).
+- **Create Follow Action Chain across tracks and lengths [LIVE, s12-chain-live].** Each track's selected clips chain on
+  their own. FollowTime is 4 beats whatever the clip's length (8 here): it is a fixed value, as LYNX writes it.
+- **Group track slots [LIVE, s13-group-live, raw/live-group-slot*.png].** Ctrl+G grouped two tracks. The group's slot
+  in scene 1 shows a launch triangle (its members have clips there) and stop squares elsewhere. Launching it plays the
+  members' clips of that row (both turned green); the other tracks stay stopped.
+- **Take lanes [LIVE, s9-takelanes-live].** Live 12.4.16 opened and re-saved a set whose audio and MIDI tracks carry two
+  take lanes each. Each lane is LomId, Height, IsContentSelectedInDocument, ClipAutomation/Events with the clips, Name,
+  Annotation, Audition, ArrangementClipsListWrapper; each clip has its TakeId. This is the structure the take-lane
+  export (plan item 2) writes. The re-saved file is the reference.
+
+**Screens [LIVE].** All in `raw/`:
+- device panels: `live-device-{drift,operator,wavetable,simpler,midifx}.png`;
+- Clip View: `live-clipview-session-audio.png`, `live-clipview-arrangement-audio.png` (Warp / Follow, Start / End, loop
+  brace, BPM, Transpose 3 st / Detune 25 ct), `live-clipview-arrangement-envelopes.png` (the Envelopes tab: device /
+  control choosers, Linked);
+- `live-arrangement-view.png`;
+- Scene View: `live-sceneview.png`, `live-sceneview-followon.png`, `live-sceneview-unlinked.png` (Follow Action, Next /
+  No Action, chance slider, Longest / Clip End, unlinked time "1. 0. 0");
+- `live-group-slot*.png`;
+- menus: `live-menu-edit.png`, `live-menu-track-title.png`.
+
+**Still needs Live** (not captured):
+- MIDI Tools Invert / Reverse / Set Length / Humanize (item 15): they are driven in the Clip View's Transform panel.
+- Slice to New MIDI Track with a slicing preset (item 14): a dialog flow.
+- Whether Live opens LYNX's future exports of take lanes and device automation (items 2 and 3). The references above make
+  those exports buildable and testable by round trip. The final "Live opens it" check needs Live, or a licence after the
+  trial.
+- Session-clip playback renders (Session automation on audio clips, item 1): Live renders only the Arrangement. The laws
+  are the Arrangement's (s5) and the semantics are in §2.
+- Session start markers before the loop (item 10): Session playback again.

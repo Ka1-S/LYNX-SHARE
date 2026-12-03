@@ -13735,3 +13735,8 @@ countries: tw hk mo
 
 # --- round 190ug: Live's Create Follow Action Chain (the Clip-launch clip menu, several clips selected)
 "Create Follow Action Chain" = "建立跟隨動作鏈"
+# --- round 190ug: auto-warp on drop (owner decision)
+"Audio dropped on the Playlist follows the tempo (Pattern layout, LYNX)" = "拖到播放清單的音訊跟隨速度（Pattern 版面，LYNX）"
+"A loop or a long recording dropped on the Playlist gets warp markers at once (its tempo from its name, else from its audio), so it plays in time and follows the project's tempo, as in Ableton Live. Short one-shots keep their own speed. FL Studio places audio at its own speed, so this is off in the Pattern layout. Its only switch is here." = "拖到播放清單的循環或長錄音會立即取得變速標記（速度取自檔名，否則取自音訊），因此像 Ableton Live 一樣按拍播放並跟隨專案速度。短的單次取樣保持原速。FL Studio 以原速放置音訊，所以在 Pattern 版面中此項關閉。它的唯一開關在這裡。"
+"Audio dropped in the Clip-launch layout follows the tempo" = "在 Clip-launch 版面中拖入的音訊跟隨速度"
+"The same in the Clip-launch layout, on the clip grid and on the Playlist: a dropped loop or long recording is warped to the project's tempo at once, as Live does by default. Short one-shots keep their own speed. Its only switch is here." = "在 Clip-launch 版面的片段網格和播放清單中也一樣：拖入的循環或長錄音會像 Live 預設那樣立即變速到專案速度。短的單次取樣保持原速。它的唯一開關在這裡。"

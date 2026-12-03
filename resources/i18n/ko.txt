@@ -13735,3 +13735,8 @@ countries: kr
 
 # --- round 190ug: Live's Create Follow Action Chain (the Clip-launch clip menu, several clips selected)
 "Create Follow Action Chain" = "팔로우 액션 체인 만들기"
+# --- round 190ug: auto-warp on drop (owner decision)
+"Audio dropped on the Playlist follows the tempo (Pattern layout, LYNX)" = "플레이리스트에 드롭한 오디오가 템포를 따름 (Pattern 레이아웃, LYNX)"
+"A loop or a long recording dropped on the Playlist gets warp markers at once (its tempo from its name, else from its audio), so it plays in time and follows the project's tempo, as in Ableton Live. Short one-shots keep their own speed. FL Studio places audio at its own speed, so this is off in the Pattern layout. Its only switch is here." = "플레이리스트에 드롭한 루프나 긴 녹음에 곧바로 워프 마커가 붙습니다(템포는 이름에서, 없으면 오디오에서). Ableton Live처럼 박자에 맞춰 재생되고 프로젝트 템포를 따릅니다. 짧은 원샷은 원래 속도를 유지합니다. FL Studio는 오디오를 원래 속도로 놓으므로 Pattern 레이아웃에서는 꺼져 있습니다. 스위치는 여기에만 있습니다."
+"Audio dropped in the Clip-launch layout follows the tempo" = "Clip-launch 레이아웃에서 드롭한 오디오가 템포를 따름"
+"The same in the Clip-launch layout, on the clip grid and on the Playlist: a dropped loop or long recording is warped to the project's tempo at once, as Live does by default. Short one-shots keep their own speed. Its only switch is here." = "Clip-launch 레이아웃의 클립 그리드와 플레이리스트에서도 같습니다. 드롭한 루프나 긴 녹음은 Live 기본값처럼 곧바로 프로젝트 템포에 맞춰 워프됩니다. 짧은 원샷은 원래 속도를 유지합니다. 스위치는 여기에만 있습니다."
