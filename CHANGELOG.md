@@ -31,6 +31,11 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   as in FL Studio. PR #384 by @DERALKERAL.
 
 **Added**
+- **The Interface font list shows each font in itself** (#388): Settings › General › Interface font draws every family of
+  its list in that family, so you can pick a font by its looks. A font loads only when its row comes into view and stays
+  cached, so the list opens as fast as before, even with hundreds of fonts. Symbol and icon fonts (Wingdings, Webdings,
+  Segoe MDL2 Assets...) and fonts that can't draw their own name show it in the normal UI font. Typing a font's first
+  letters and the arrow keys work as before. Suggested by stabbing-emoji.
 - **Record an armed insert without an input device** (#371): an insert armed at a position inside it (Post EQ, the
   default, or External and mixer input, Post effects, Post level and panning, Post track) records the audio routed into
   it — samples, instruments, other inserts — with no audio input at all, so you can bounce an insert while you listen.
@@ -221,6 +226,10 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   to give it the same effects, level, pan, EQ, name and colour (its routing stays), as FL Studio does.
 
 **Changed**
+- **Clip-launch layout: playback runs on past the end of the song**, as in Ableton Live's Arrangement with Loop off. The
+  song used to go back to its start at the end of the last clip, as FL Studio's Song mode does, and that jump cut every
+  launched clip. With the loop region on, it still loops. The Pattern and Simple layouts keep FL Studio's loop at the
+  song's end. Exports are unchanged.
 - **A click on the overview strip above the ruler no longer moves the view** (#383): only a drag does (from 4 px), as in
   FL Studio, so a click meant for the ruler that lands a little too high does nothing. Dragging the window, its edges
   (zoom) and dragging from anywhere on the strip work as before. Playlist and Piano roll; the Piano roll also gets the
@@ -328,6 +337,11 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   FL Studio 360) and 32 x Surge XT **961 MB** (was 1,045; FL Studio 963).
 
 **Fixed**
+- Hosted plugins are told where playback really is. With nothing in the Playlist, Song mode plays on, but plugins were
+  told it looped one bar, so a synced arpeggiator or step sequencer restarted at every bar line. With the loop switch off
+  and a loop range kept, they were told the transport loops that range, and the block at the song's end said a position
+  past it. They now get what plays, also while a recording or a bounce plays on past the song's end and in the
+  Clip-launch layout. Exports are unchanged.
 - Changing the tempo with a long warped clip no longer freezes LYNX (#381). Each tempo step rendered the clip's whole
   stretch again on the UI, so dragging the tempo display with an auto-warped song (3:53, 119 markers) on the Playlist
   stopped LYNX responding. The new stretch now renders in the background, once the tempo stops moving; until it's
