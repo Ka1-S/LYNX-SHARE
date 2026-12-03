@@ -284,6 +284,18 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - Route selected channels starting from this track (Ctrl+Shift+L) names and colours each insert after its channel, as FL Studio
   does, and needs two or more selected channels (#357).
 - Playlist › Time markers: Delete and Change to marker loop are always available, as in FL Studio.
+- **The keys your system keeps reach it** (#378): LYNX's FL Studio keys no longer take a key macOS, Windows, GNOME or KDE
+  Plasma uses. On macOS, ⌘Q quits (asking to save first), ⌘H hides, ⌥⌘H hides the others, ⌘M minimizes, ⌘W closes a
+  plugin or tool window, ⌘` switches windows and ⌃⌘F / Fn+F goes full screen, whatever has the focus (a text field or the
+  typing keyboard too). The keys that moved follow FL Studio for Mac where it has its own: Quick quantize is ⌥⌘Q (as in
+  FL for Mac), the Playlist's quantize too; Stop sound is ⇧⌘H, Play / pause ⇧⌘Space (⌘Space is Spotlight), Undo history
+  ⌥⇧⌘H, Export › Master ⌥⇧⌘M; Metronome and the Piano roll's Import MIDI have no key there (⇧⌘M is Export MIDI). On
+  GNOME the Browser is Shift+Alt+F8 and the Touch keyboard Shift+Alt+F7 (Alt+F7 / F8 move and resize windows) and Capture MIDI has
+  no key (Ctrl+Shift+Alt+R records the screen); on KDE
+  Plasma Ctrl+Shift+F4, Ctrl+Shift+F12 and Ctrl+Shift+Alt+L replace Plasma's Ctrl+F4, Ctrl+F12 and Ctrl+Alt+L. Alt+F4 is
+  FL's "Close FL Studio": File › Exit, with the save question (in a plugin or tool window it closes that window). Windows
+  keeps every FL key. Manage shortcuts warns before you give an action a key the system keeps, and a key you choose
+  yourself stays yours; your saved shortcuts are kept and only the old defaults move. Suggested by stabbing-emoji.
 
 **Performance**
 - **Less CPU while stopped.** LYNX SHARE's own effects, and the devices inside Patcher racks and Live's racks, now rest once
