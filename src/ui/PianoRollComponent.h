@@ -160,6 +160,9 @@ public:
     // default): a selection of 2 to 10 different keys shows its chord name over the grid's top-left corner. The main
     // window saves both with the UI options.
     static inline bool gridHighlights = true, showChordName = false;
+    // Owner 2026-12-03: off by default, so Draw+Shift keeps FL's stretch/copy; View > "Shift in Draw draws the selection
+    // box" turns the box on (the Select tool always draws it).
+    static inline bool shiftSelectsInDraw = false;
     // View › Scale highlighting › "Black notes" / "Default" (FL 2026, round 190mq, issue #212): with no scale chosen, the
     // rows of the black keys are shaded (FL's Black notes, LYNX's "No scale": on) or none is (FL's Default: off). A
     // chosen scale (or Automatic) shades by the scale instead, whatever this says. Saved with the UI options.

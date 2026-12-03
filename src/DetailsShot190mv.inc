@@ -126,13 +126,15 @@
             {
                 const juce::ModifierKeys shiftLeft (juce::ModifierKeys::shiftModifier | juce::ModifierKeys::leftButtonModifier);
                 const auto at = pr.pointForTests (grid / 2, key);
+                // the option off (the default, as FL): Draw + Shift adds a note and stretches its end
+                PianoRollComponent::shiftSelectsInDraw = false;
                 pr.pressForSnapshot (at, shiftLeft);
                 pr.dragForSnapshot (pr.pointForTests (3 * grid + grid / 2, key), shiftLeft);
                 zoomShot (pr, juce::Rectangle<int> (at.x - 40, at.y - 40, 360, 80), 2.0f, "pr-draw-shift-stretch");
                 pr.releaseForSnapshot (pr.pointForTests (3 * grid + grid / 2, key));
                 const auto after = notes();
                 const auto added = std::find_if (after.begin(), after.end(), [key, grid] (const Note& n) { return n.key == key && n.start < 6 * grid; });
-                check ("Draw + Shift on the empty grid: a note is added (not a box selection)", after.size() == before.size() + 1 && added != after.end());
+                check ("Draw + Shift (the option off, FL): a note is added", after.size() == before.size() + 1 && added != after.end());
                 if (added != after.end())
                 {
                     line ("added note start " + juce::String (added->start) + " length " + juce::String (added->length) + " (grid " + juce::String (grid) + ")");
@@ -140,6 +142,17 @@
                     check ("Draw + Shift: the drag stretches its end (FL's stretch mode)", added->start + added->length >= 3 * grid && added->length >= 2 * grid);
                 }
                 offline.editSong ([pattern, before] (Song& s) { s.patterns[(std::size_t) pattern].notes = before; }, false);
+                // the option on: Shift in Draw draws the selection box (no note)
+                PianoRollComponent::shiftSelectsInDraw = true;
+                pr.pressForSnapshot (at, shiftLeft);
+                pr.dragForSnapshot (pr.pointForTests (3 * grid + grid / 2, key), shiftLeft);
+                zoomShot (pr, juce::Rectangle<int> (at.x - 40, at.y - 40, 360, 80), 2.0f, "pr-draw-shift-box");
+                pr.releaseForSnapshot (pr.pointForTests (3 * grid + grid / 2, key));
+                const auto boxed = notes();
+                const auto boxAdded = std::find_if (boxed.begin(), boxed.end(), [key, grid] (const Note& n) { return n.key == key && n.start < 6 * grid; });
+                check ("Shift in Draw (the option on): no note is added (the box is drawn)", boxed.size() == before.size() && boxAdded == boxed.end());
+                offline.editSong ([pattern, before] (Song& s) { s.patterns[(std::size_t) pattern].notes = before; }, false);
+                PianoRollComponent::shiftSelectsInDraw = false;
                 // plain Draw: the drag moves the new note (FL), its length stays
                 pr.pressForSnapshot (at);
                 pr.dragForSnapshot (pr.pointForTests (3 * grid + grid / 2, key));

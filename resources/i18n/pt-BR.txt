@@ -13351,3 +13351,7 @@ countries: br
 "Transpose an octave" = "Transpor uma oitava"
 "Typing keyboard to piano on/off (with the Playlist or Piano roll focused: a time marker, as in FL)" = "Teclado de digitação como piano ligado/desligado (com a Playlist ou o Piano roll em foco: um marcador de tempo, como no FL)"
 "Selector" = "Seletor"
+
+# round 190sq (Piano roll): Shift in Draw draws the selection box, or FL's stretch and copy
+"Shift in Draw draws the selection box" = "Shift no Desenho desenha a caixa de seleção"
+"(off: FL's stretch and copy)" = "(desligado: esticar e copiar do FL)"

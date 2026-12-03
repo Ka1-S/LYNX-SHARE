@@ -3348,8 +3348,9 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
+    // Shift in Draw: the option off (the default) keeps FL's stretch/copy; on, Shift selects in every tool (2026-12-03)
     if ((hit < 0 && flmods::ctrl (e.mods)) || tool == EditTool::lasso
-        || (hit < 0 && e.mods.isShiftDown() && tool != EditTool::brush && tool != EditTool::drumPaint && tool != EditTool::pencil))
+        || (e.mods.isShiftDown() && shiftSelectsInDraw))
     {
         drag = Drag::select;
         dragNote = hit; // a click without dragging selects this note (Lasso)
@@ -6172,6 +6173,13 @@ bool PianoRollComponent::runAction (const std::string& id)
             EditorGlobals::get().onOptionsChanged();
         stackedLanesChanged();
     }
+    else if (is ("pianoRoll.shiftSelectsInDraw"))
+    {
+        shiftSelectsInDraw = ! shiftSelectsInDraw;
+        if (EditorGlobals::get().onOptionsChanged)
+            EditorGlobals::get().onOptionsChanged();
+        repaint();
+    }
     else if (is ("pianoRoll.showChordName"))
     {
         showChordName = ! showChordName;
@@ -7784,6 +7792,8 @@ juce::PopupMenu PianoRollComponent::viewMenu()
     menu.addSubMenu (tr ("Scale highlighting"), scaleHighlightMenu()); // (round 190jv; FL's EEAutoKeyMenu)
     menu.addItem (tr ("Show chord name for selection") + keyText ("pianoRoll.showChordName"), true, showChordName,
                   [this] { runAction ("pianoRoll.showChordName"); });
+    menu.addItem (tr ("Shift in Draw draws the selection box") + " " + tr ("(off: FL's stretch and copy)"), true, shiftSelectsInDraw,
+                  [this] { runAction ("pianoRoll.shiftSelectsInDraw"); });
     menu.addItem (tr ("Background waveform") + keyText ("pianoRoll.backgroundWave"), true, isBackgroundWaveShown(),
                   [this] { runAction ("pianoRoll.backgroundWave"); });
     menu.addItem (tr ("Ruler: song bars (LYNX)") + keyText ("pianoRoll.songBarsRuler"), true, songBarsRuler, [this] { runAction ("pianoRoll.songBarsRuler"); });
