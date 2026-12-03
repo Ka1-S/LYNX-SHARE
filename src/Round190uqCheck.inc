@@ -619,8 +619,9 @@
             const auto simple = play (false, false, layoutstyle::Style::simple, 3.0);
             check ("3.3 Simple layout: the same (FL's one looping bar in the display, no voice ended)",
                    simple.quietest > 0.3f * simple.loudest && simple.songEnd == 0.0 && beatsShown (simple) < 4.0 + 1.0e-6, describe (simple));
-            const auto looped = play (true, true, layoutstyle::Style::clipLaunch, 3.0);
-            check ("3.4 an arranged one-bar song still wraps at its end (FL's song loop, unchanged)",
+            // (round 190us: in the Pattern layout; the Clip-launch layout now plays on past the end, as Live: Round190usCheck 2.1)
+            const auto looped = play (true, true, layoutstyle::Style::pattern, 3.0);
+            check ("3.4 an arranged one-bar song still wraps at its end in the Pattern layout (FL's song loop, unchanged)",
                    looped.songEnd == (double) Song::makeDefault().barTicks() && looped.position < (double) Song::makeDefault().barTicks() + 1.0, describe (looped));
         }
 

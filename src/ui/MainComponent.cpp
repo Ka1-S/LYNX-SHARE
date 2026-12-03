@@ -5813,6 +5813,7 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
         });
     const bool meterLawChanged = layoutstyle::current() != style && ! meterscale::alternate();
     layoutstyle::setCurrent (style); // (round 190cm: the clip grid's and the audio editor's Ableton-style keys follow it)
+    engine.layoutStyleChanged(); // (round 190us: Clip-launch plays on past the song's end, as Live; Pattern / Simple loop there, as FL)
     if (meterLawChanged) // (round 190mf: FL's meter law in Pattern, the straight axis in the other layouts)
         mixer.repaint();
     BrowserComponent::layoutStyleChanged(); // (round 190ke: "LYNX content" and its tags in the Simple layout)

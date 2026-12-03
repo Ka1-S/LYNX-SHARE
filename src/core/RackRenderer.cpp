@@ -1,6 +1,7 @@
 #include "core/Crossfader.h"
 #include "core/RackRenderer.h"
 #include "core/FlCurve.h" // (round 190tk: flat automation segments)
+#include "core/SongWrap.h" // (round 190us: the plugins' transport in an empty song)
 #include "core/NativeData.h"
 #include "core/NativeKeys.h"
 #include "core/Vocodex.h"
@@ -6784,14 +6785,23 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
     // hosted plugins read the transport from here (PluginHost's play head)
     {
         auto& timeline = hostTimeline();
-        const auto position = hostPositionTick (song, startTick, state.schedule.songLength);
+        // (round 190us: live playback tells them how its transport runs: on past the song's end with nothing arranged
+        // — round 190uq —, in the Clip-launch layout, while recording linearly or bouncing; an export as always)
+        HostRun run;
+        if (liveInput != nullptr && song.mode == PlayMode::song)
+        {
+            run.live = true;
+            run.noLoopRegion = liveInput->noLoopRegion.load (std::memory_order_relaxed);
+            run.runsOn = liveInput->linearSong.load (std::memory_order_relaxed) || (! song.loopPlays() && ! songwrap::arranged (song));
+        }
+        const auto position = hostPositionTick (song, startTick, state.schedule.songLength, run);
         // (issue #356: the position went back since this renderer's playback started, a wrap; HostTimeline::tickLate. Not
         // the timeline's own "playing": another renderer, an export's, may have left it set)
         timeline.passedWrap.store (playing && playedBefore
                                        && (timeline.passedWrap.load (std::memory_order_relaxed) || position < timeline.tick.load (std::memory_order_relaxed)),
                                    std::memory_order_relaxed);
         timeline.tick.store (position, std::memory_order_relaxed);
-        const auto wrap = playing ? hostPositionWrap (song, state.schedule.songLength) : HostPositionWrap {}; // (issue #199)
+        const auto wrap = playing ? hostPositionWrap (song, state.schedule.songLength, run) : HostPositionWrap {}; // (issue #199)
         timeline.wrapAt.store (wrap.at, std::memory_order_relaxed);
         timeline.wrapTo.store (wrap.to, std::memory_order_relaxed);
         timeline.bpm.store (bpm, std::memory_order_relaxed);
@@ -6799,7 +6809,7 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
         timeline.beatsPerBar.store (std::max (1, song.beatsPerBar), std::memory_order_relaxed);
         timeline.beatUnit.store (meterUnit (song.beatUnit), std::memory_order_relaxed);
         timeline.playing.store (playing, std::memory_order_relaxed);
-        timeline.looping.store (song.hasLoop(), std::memory_order_relaxed);
+        timeline.looping.store (hostLooping (song, run), std::memory_order_relaxed);
         timeline.loopStart.store ((double) song.loopStart, std::memory_order_relaxed);
         timeline.loopEnd.store ((double) song.loopEnd, std::memory_order_relaxed);
         timeline.ticksPerSample.store (playing ? chunkTps : 0.0, std::memory_order_relaxed);

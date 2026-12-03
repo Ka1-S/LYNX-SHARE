@@ -26,3 +26,16 @@ inline bool arranged (const Song& song) noexcept
 // Where Song mode's transport wraps: Song::songLength(), or 0 (no wrap: the position runs on) while nothing is arranged.
 inline std::int64_t wrapLength (const Song& song) noexcept { return arranged (song) ? song.songLength() : 0; }
 } // namespace lynx::songwrap
+
+namespace lynx::songwrap
+{
+// Round 190us (queue item 134, 190uq's owner question 2): the Clip-launch layout plays on past the arranged song's end,
+// as Ableton Live's Arrangement does with Loop off (Live 12, checked live in round 190us: the position runs on past the
+// last clip and launched Session clips play on), so a launched clip is never cut by the song's wrap (a wrap is a jump,
+// and a jump ends every voice). The loop region looping (Song::loopPlays) still loops; FL's Performance mode keeps its
+// loop back to the Start marker. Pattern and Simple keep FL's Song mode, which loops at the song's end.
+inline bool playsOnPastEnd (const Song& song, bool clipLaunchLayout) noexcept
+{
+    return clipLaunchLayout && song.mode == PlayMode::song && ! song.loopPlays() && ! song.performanceMode;
+}
+} // namespace lynx::songwrap
