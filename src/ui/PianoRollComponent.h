@@ -242,6 +242,9 @@ public:
     std::int64_t timeSelectionFrom() const noexcept { return timeFrom; }
     std::int64_t timeSelectionTo() const noexcept { return timeTo; }
     std::vector<int> selectionForTests() const { return selection; }
+    // round 190uq: of the current pattern's notes this roll edits (the selected channel's), how many have their row and start
+    // in the view, and how many there are
+    std::pair<int, int> notesInViewForTests() const;
     // The MIDI Tools panel (round 190s): the notes a tool works on (the selection, or every note of the channel when
     // nothing is selected: `selected` false), and its result becomes the selection.
     std::vector<int> midiToolNotes (bool& selected) const { selected = ! selection.empty(); return selectionOrAll(); }

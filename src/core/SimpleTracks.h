@@ -46,6 +46,12 @@ trackicons::Icon iconOf (Kind kind) noexcept;
 // The first Playlist track nothing uses yet: no clip on it in any clip list (every arrangement and the clip grid), no
 // track mode, no name. -1 when all of FL's 500 tracks are used.
 int nextEmptyTrack (const Song& song);
+// Round 190uq (Discord 12-03, sidthenugget: "since that + button is an actual track i think it creates this ghost track"):
+// the track under the last one the song uses (a clip in any clip list, a mode or a name). The Simple layout's round "+"
+// and its drop row sit there, and addTrack adds there, as BandLab adds under the last track. An empty track between
+// used ones (a clip moved two rows down) is then an ordinary empty row; it was the "+" row, drawn blank between the
+// tracks. When FL's last track (500) is used: nextEmptyTrack (-1 when all are).
+int appendTrack (const Song& song);
 // The rows the Simple layout shows (round 190jc, design190ia SG-2): every track up to the last one the song uses (a clip
 // in the Playlist, a mode or a name), then the drop lane's row (nextEmptyTrack); at least 1, at most `rows`.
 int rowsShown (const Song& song, int rows);

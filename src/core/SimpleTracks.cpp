@@ -352,6 +352,20 @@ int nextEmptyTrack (const Song& song)
     return -1;
 }
 
+int appendTrack (const Song& song)
+{
+    int last = -1;
+    song.forEachClipList ([&last] (const std::vector<Clip>& clips) {
+        for (const auto& c : clips)
+            if (c.track >= 0 && c.track < playlistTrackCount)
+                last = std::max (last, c.track);
+    });
+    for (int t = std::min ((int) song.playlistTracks.size(), playlistTrackCount); --t > last;)
+        if (song.playlistTracks[(std::size_t) t].mode != PlaylistTrackMode::unassigned || ! song.playlistTracks[(std::size_t) t].name.empty())
+            last = t;
+    return last + 1 < playlistTrackCount ? last + 1 : nextEmptyTrack (song);
+}
+
 bool anyTrack (const Song& song)
 {
     bool any = false;

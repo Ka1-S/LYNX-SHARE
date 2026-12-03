@@ -624,6 +624,9 @@ public:
     // round 190jc (design190ia SG-2): the round "+" under the Simple tracks (the New-track chooser, as "+ Add track")
     std::function<void()> onSimpleAddTrack;
     juce::Rectangle<int> simpleAddButtonForSnapshot() const { return simpleAddButton(); }
+    int addRowForSnapshot() const { return dropLaneTrack(); }              // round 190uq: the row of the round "+"
+    bool dropStripShownForSnapshot() const { return dropLaneShown(); }   // round 190uq: the "Drop a loop..." strip is drawn
+    int yToTrackForSnapshot (int y) const { return yToTrack (y); }        // round 190uq
     void setDropLaneHotForSnapshot (bool hot) { setDropLaneHot (hot); }
     // round 190jc: View › Large controls changed (the Simple headers' sizes and row heights)
     void simpleLookChanged();
