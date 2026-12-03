@@ -2502,7 +2502,10 @@ public:
             // on a long warped clip's stretch; also in --selftest): src/Round190unCheck.inc, src/engine/TempoStretch190unTest.cpp
             juce::String log;
             const auto i = args.indexOf ("--round190untest");
-            const auto seconds = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? juce::jlimit (20.0, 600.0, args[i + 2].getDoubleValue()) : 233.0;
+            // (only a number counts: Windows' command line can carry other words after the report)
+            const auto seconds = i + 2 < args.size() && args[i + 2].unquoted().trim().containsOnly ("0123456789.") && args[i + 2].unquoted().trim().isNotEmpty()
+                                     ? juce::jlimit (20.0, 600.0, args[i + 2].unquoted().getDoubleValue())
+                                     : 233.0;
             const auto result = round190unCheck (log, seconds);
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190un=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
