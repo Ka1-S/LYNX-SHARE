@@ -17285,13 +17285,16 @@ void PlaylistComponent::filesDropped (const juce::StringArray& files, int x, int
             if (song.channels[c].instrument == InstrumentKind::audioClip && ! clipsample::isWarped (song.channels[c].sampler))
                 if (auto data = engine.getSampleLibrary().load (juce::String::fromUTF8 (song.channels[c].samplePath.c_str())))
                     made.push_back ({ (int) c, data });
+        // (part of the drop's own undo step: no step of its own, issue #325's one-step rule)
         if (! made.empty())
-            engine.editSong ([made] (Song& s) {
-                for (const auto& [channel, data] : made)
-                    if (channel < (int) s.channels.size())
-                        clipwarp::autoWarpDropped (s, channel, *data, juce::File (juce::String::fromUTF8 (s.channels[(std::size_t) channel].samplePath.c_str()))
-                                                                          .getFileNameWithoutExtension().toStdString());
-            });
+            engine.editSong (
+                [made] (Song& s) {
+                    for (const auto& [channel, data] : made)
+                        if (channel < (int) s.channels.size())
+                            clipwarp::autoWarpDropped (s, channel, *data, juce::File (juce::String::fromUTF8 (s.channels[(std::size_t) channel].samplePath.c_str()))
+                                                                              .getFileNameWithoutExtension().toStdString());
+                },
+                false);
     }
 }
 
