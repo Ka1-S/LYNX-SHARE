@@ -22,6 +22,14 @@ finish-args:
   # the project file chooser is not a portal
   - --filesystem=home
   - --share=network
+add-extensions:
+  org.freedesktop.LinuxAudio.Plugins:
+    directory: extensions/Plugins
+    version: '26.08'
+    subdirectories: true
+    no-autodownload: true
+    add-ld-path: lib
+    merge-dirs: clap;lv2;vst;vst3
 modules:
   - name: lynx
     buildsystem: simple
@@ -32,6 +40,7 @@ modules:
       - type: file
         path: com.lynx_share.LYNX.appdata.xml
     build-commands:
+      - install -d /app/extensions/Plugins
       # src/ui/OnnxRuntime.h loads libonnxruntime.so.<version> from the directory of the executable
       - install -Dm755 -t /app/bin stage/LYNX stage/libonnxruntime.so.*
       - install -Dm644 stage/lynx.desktop /app/share/applications/${FLATPAK_ID}.desktop
