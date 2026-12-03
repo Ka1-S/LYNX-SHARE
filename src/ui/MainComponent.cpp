@@ -4480,6 +4480,8 @@ void MainComponent::loadUiSettings()
             PianoRollComponent::blackKeyRows = on;
         else if (key == "prShowChordName")
             PianoRollComponent::showChordName = on;
+        else if (key == "prShiftSelectInDraw")
+            PianoRollComponent::shiftSelectsInDraw = on;
         else if (key == "prDegreeSize") // (round 190nu: the Scale degree chord's options)
             PianoRollComponent::degreeSize = (keyregions::DegreeSize) juce::jlimit (0, 3, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "prDegreeInversion")
@@ -4907,6 +4909,7 @@ void MainComponent::saveUiSettings()
                                       + "\nprGridHighlights=" + juce::String (PianoRollComponent::gridHighlights ? 1 : 0)
                                       + "\nprBlackKeyRows=" + juce::String (PianoRollComponent::blackKeyRows ? 1 : 0)
                                       + "\nprShowChordName=" + juce::String (PianoRollComponent::showChordName ? 1 : 0)
+                                      + "\nprShiftSelectInDraw=" + juce::String (PianoRollComponent::shiftSelectsInDraw ? 1 : 0)
                                       + "\nprDegreeSize=" + juce::String ((int) PianoRollComponent::degreeSize)
                                       + "\nprDegreeInversion=" + juce::String (PianoRollComponent::degreeInversion)
                                       + "\nprDegreeHear=" + juce::String (PianoRollComponent::degreeHear ? 1 : 0)
