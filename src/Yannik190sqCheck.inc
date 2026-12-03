@@ -130,6 +130,7 @@
                 };
                 dropAt (kick, 0);
                 mainUi.saveForCheck (false, desktop.getChildFile ("test"));
+                mainUi.finishPendingSave(); // (the file is written on a worker since round 190sp: wait for it, not a fixed 100 ms)
                 settle (100);
                 closeModals();
                 const auto folder = desktop.getChildFile ("test");
@@ -145,6 +146,7 @@
                 dropAt (snare, 1);
                 dropAt (onDesktop, 2);
                 mainUi.saveForCheck (false);
+                mainUi.finishPendingSave(); // (the file is written on a worker since round 190sp: wait for it, not a fixed 100 ms)
                 settle (100);
                 closeModals();
                 check ("251 ON: samples added after the first save are copied on the next save",
@@ -156,6 +158,7 @@
                 check ("251 ON: the originals stay where they were", kick.existsAsFile() && snare.existsAsFile() && onDesktop.existsAsFile());
                 // Save as of a saved project: where the dialog says (a project folder only for a new project)
                 mainUi.saveForCheck (true, desktop.getChildFile ("copy"));
+                mainUi.finishPendingSave(); // (the file is written on a worker since round 190sp: wait for it, not a fixed 100 ms)
                 settle (100);
                 closeModals();
                 check ("251 ON: Save as of a saved project writes where the dialog says", desktop.getChildFile ("copy.lynx").existsAsFile()
@@ -171,6 +174,7 @@
                     mainUi.setSize (1600, 900);
                     closeModals();
                     mainUi.saveForCheck (false, answer);
+                    mainUi.finishPendingSave(); // (the file is written on a worker since round 190sp: wait for it, not a fixed 100 ms)
                     settle (100);
                     const auto refused = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent()) != nullptr;
                     closeModals();
@@ -209,6 +213,7 @@
                 playlist.filesDropped ({ kick.getFullPathName() }, playlist.headerWidthForSnapshot() + 200, playlist.trackRowForSnapshot (0).getCentreY());
                 settle (50);
                 mainUi.saveForCheck (false, desktop.getChildFile ("flat"));
+                mainUi.finishPendingSave(); // (the file is written on a worker since round 190sp: wait for it, not a fixed 100 ms)
                 settle (100);
                 closeModals();
                 juce::String error;
