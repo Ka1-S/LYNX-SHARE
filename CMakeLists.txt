@@ -365,6 +365,7 @@ target_include_directories(lynx_core PUBLIC src third_party/sse2neon)
 # workflow shell (key map, workspace layout, rack operations)
 target_sources(lynx_core PRIVATE
     src/core/KeyMap.cpp
+    src/core/OsKeys.cpp
     src/core/PresetCycle.cpp
     src/core/DrumControls.cpp
     src/core/DrumBanks.cpp
@@ -854,6 +855,7 @@ if(LYNX_BUILD_APP)
         src/ui/KeyFocus.cpp
         src/ui/PluginManager.cpp
         src/ui/ShortcutManager.cpp
+        src/ui/OsKeysUi.cpp
         src/ui/ActionSearch.cpp
         src/ui/NewProjectDialog.cpp
         src/ui/SaveProjectDialog.cpp
@@ -930,6 +932,9 @@ if(LYNX_BUILD_APP)
         # Finder's copied files for Ctrl+V (issue #366, round 190tp, platform/OsClipboardFiles.h)
         target_sources(LYNX PRIVATE src/platform/OsClipboardFilesMac.mm)
         set_source_files_properties(src/platform/OsClipboardFilesMac.mm PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
+        # the system's reserved keys reach it (issue #378, round 190uk, ui/OsKeysUi.h): the key monitor
+        target_sources(LYNX PRIVATE src/platform/OsKeysMac.mm)
+        set_source_files_properties(src/platform/OsKeysMac.mm PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
         target_sources(LYNX PRIVATE src/ui/MotionOverlayMac.mm)
         set_source_files_properties(src/ui/MotionOverlayMac.mm PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
         target_link_libraries(LYNX PRIVATE "-framework QuartzCore")

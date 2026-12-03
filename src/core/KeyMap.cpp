@@ -189,6 +189,10 @@ std::vector<Action> makeActions()
         { "file.exportMidi", TR_NOOP ("Export a MIDI file"), Context::global, { chord ('M', ctrl | shift) } },
         // FL's File › Export › Master... (FileExportMasterAction, Ctrl+Alt+M; REA round 168e)
         { "file.exportMaster", TR_NOOP ("Export and master the project"), Context::global, { chord ('M', ctrl | alt) } },
+        // issue #378 (round 190uk): FL's Alt+F4, "Close FL Studio" (FL manual, Window navigation: Alt/Opt+F4), as File › Exit:
+        // the save question first. Also the system's Alt+F4 on Windows and Linux (core/OsKeys.h); a detached window's Alt+F4
+        // closes that window only (the system's way)
+        { "file.exit", TR_NOOP ("Exit LYNX SHARE (asks to save the changes first)"), Context::global, { chord (f4, alt) } },
         // FL's Tools › Consolidate playlist selection (EERenderPLSelectionLengthAction Ctrl+Alt+C, EEPLRenderSongLengthAction
         // Ctrl+Shift+Alt+C; REA round 168e)
         { "tools.consolidateSelection", TR_NOOP ("Consolidate playlist selection (from selection start)"), Context::global, { chord ('C', ctrl | alt) } },
@@ -1321,8 +1325,18 @@ int typingpiano::physicalKey (int keyCode, const ScanCodeLookup& scanCodeOf)
     return scanCode > 0 ? usKeyOfScanCode (scanCode) : keyCode;
 }
 
-KeyMap::KeyMap()
+KeyMap::KeyMap() : KeyMap (oskeys::keymapPlatform())
 {
+}
+
+KeyMap::KeyMap (oskeys::Platform p) : plat (p)
+{
+    const auto& list = actions();
+    std::vector<oskeys::ActionKeys> all;
+    all.reserve (list.size());
+    for (const auto& a : list)
+        all.push_back ({ a.id, (int) a.context, &a.defaults });
+    platDefaults = oskeys::platformDefaults (all, p);
     resetToDefaults();
 }
 
@@ -1330,10 +1344,51 @@ void KeyMap::resetToDefaults()
 {
     chords.clear();
     ctrlNTakenByUser = false;
+    movedTaken.clear();
     userSet.assign (actions().size(), 0);
 
     for (std::size_t i = 0; i < actions().size(); ++i)
         chords.push_back (defaultChords (i));
+}
+
+// round 190uk: a key this platform moved to an action (⇧⌘H for Stop sound on a Mac) that one of the user's own bindings
+// already uses in a place that meets the action's stays the user's: the action's default goes without it
+void KeyMap::refreshMoved()
+{
+    const auto& list = actions();
+    std::vector<Chord> taken;
+    for (std::size_t i = 0; i < list.size(); ++i)
+        for (const auto& c : platDefaults[i])
+            if (std::find (list[i].defaults.begin(), list[i].defaults.end(), c) == list[i].defaults.end())
+                for (std::size_t u = 0; u < list.size(); ++u)
+                    if (u != i && userSet[u]
+                        && (list[u].context == list[i].context || list[u].context == Context::global || list[i].context == Context::global)
+                        && std::find (chords[u].begin(), chords[u].end(), c) != chords[u].end()
+                        && std::find (taken.begin(), taken.end(), c) == taken.end())
+                        taken.push_back (c);
+    if (taken == movedTaken)
+        return;
+    std::vector<char> atDefault (list.size());
+    for (std::size_t i = 0; i < list.size(); ++i)
+        atDefault[i] = ! userSet[i] && chords[i] == defaultChords (i);
+    movedTaken = std::move (taken);
+    for (std::size_t i = 0; i < list.size(); ++i)
+        if (atDefault[i])
+            chords[i] = defaultChords (i);
+}
+
+bool KeyMap::userBinds (const Chord& c) const
+{
+    if (! c.isValid())
+        return false;
+    for (std::size_t i = 0; i < chords.size(); ++i)
+        if (userSet[i] && std::find (chords[i].begin(), chords[i].end(), c) != chords[i].end())
+        {
+            const auto defaults = defaultChords (i);
+            if (std::find (defaults.begin(), defaults.end(), c) == defaults.end())
+                return true;
+        }
+    return false;
 }
 
 std::vector<Chord> KeyMap::flNewProjectChords()
@@ -1344,19 +1399,27 @@ std::vector<Chord> KeyMap::flNewProjectChords()
 std::vector<Chord> KeyMap::defaultChords (std::size_t index) const
 {
     const auto& a = actions()[index];
+    auto base = platDefaults[index]; // (round 190uk: FL's defaults with the keys this platform keeps moved)
+    if (! movedTaken.empty())
+        base.erase (std::remove_if (base.begin(), base.end(),
+                                    [&] (const Chord& c) {
+                                        return std::find (movedTaken.begin(), movedTaken.end(), c) != movedTaken.end()
+                                               && std::find (a.defaults.begin(), a.defaults.end(), c) == a.defaults.end();
+                                    }),
+                    base.end());
     if (! flFile)
-        return a.defaults;
+        return base;
     const std::string id (a.id);
     if (id == "file.new")
         return flNewProjectChords();
     if (id == "file.saveNewVersion")
     {
-        auto out = a.defaults;
+        auto out = base;
         if (! ctrlNTakenByUser)
             out.insert (out.begin(), Chord { 'N', ctrl });
         return out;
     }
-    return a.defaults;
+    return base;
 }
 
 std::vector<Chord> KeyMap::defaultsFor (const std::string& actionId) const
@@ -1542,6 +1605,8 @@ void KeyMap::setChords (const std::string& actionId, std::vector<Chord> newChord
             chords[i] = std::move (newChords);
             userSet[i] = 1;
         }
+    if (! loading)
+        refreshMoved();
 }
 
 bool KeyMap::loadJson (const std::string& json, std::vector<std::string>* errors)
@@ -1558,6 +1623,8 @@ bool KeyMap::loadJson (const std::string& json, std::vector<std::string>* errors
     if (p.eat ('}'))
         return true;
 
+    int version = 1;
+    std::vector<std::pair<std::string, std::vector<Chord>>> entries;
     for (;;)
     {
         const auto id = p.string();
@@ -1590,7 +1657,9 @@ bool KeyMap::loadJson (const std::string& json, std::vector<std::string>* errors
         else
             return false;
 
-        if (findAction (*id) == nullptr)
+        if (*id == "$keymap")
+            version = values.empty() ? 0 : std::atoi (values.front().c_str());
+        else if (findAction (*id) == nullptr)
             fail ("unknown action: " + *id);
         else
         {
@@ -1602,15 +1671,29 @@ bool KeyMap::loadJson (const std::string& json, std::vector<std::string>* errors
                 else
                     fail ("unreadable key for " + *id + ": " + v);
 
-            setChords (*id, parsed);
+            entries.emplace_back (*id, std::move (parsed));
         }
 
         if (p.eat ('}'))
-            return true;
+            break;
 
         if (! p.eat (','))
             return false;
     }
+
+    // round 190uk: an older file (no "$keymap") that names FL's own default keys for an action whose defaults moved on this
+    // platform: those were the defaults then, not the user's choice; the action keeps this platform's defaults
+    loading = true;
+    for (auto& [id, parsed] : entries)
+    {
+        if (version < fileVersion)
+            if (const auto* a = findAction (id); a != nullptr && parsed == a->defaults && defaultsFor (id) != a->defaults)
+                continue;
+        setChords (id, std::move (parsed));
+    }
+    loading = false;
+    refreshMoved();
+    return true;
 }
 
 std::string KeyMap::toJson() const
@@ -1716,7 +1799,7 @@ std::string KeyMap::overridesJson() const
         if (chords[i] == defaultChords (i))
             continue;
 
-        out += first ? "" : ",\n";
+        out += first ? "  \"$keymap\": \"" + std::to_string (fileVersion) + "\",\n" : ",\n";
         first = false;
         out += "  \"" + std::string (list[i].id) + "\": [";
 

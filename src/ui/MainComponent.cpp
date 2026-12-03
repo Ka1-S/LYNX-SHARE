@@ -1,6 +1,7 @@
 #include "ui/AutoLookEditor.h"
 #include "ui/FlMods.h"
 #include "ui/UndoNameText.h" // round 190td
+#include "ui/OsKeysUi.h" // round 190uk (issue #378)
 #include "engine/SafeWrite.h"
 #include "ui/ControllerBridge.h"
 #include "ui/KeyFocus.h"
@@ -469,7 +470,13 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     pluginPickerButton.onRightClick = [this] { showQuickAdd(); };
 
     // transport: Play toggles play / stop-and-back; Stop returns to the start; double-click Stop = all notes off
-    playButton.setTooltip (tr ("Play; pressed again, stops and goes back to where it started") + " (Space; Ctrl+Space pauses)");
+    {
+        // (round 190uk: the pause key as the key map has it: ⇧⌘Space on a Mac, where ⌘Space is Spotlight)
+        const auto& pause = keyMap.chordsFor ("transport.pause");
+        playButton.setTooltip (tr ("Play; pressed again, stops and goes back to where it started")
+                               + (pause.empty() ? juce::String (" (Space)")
+                                                : juce::String (" (Space; Ctrl+Space pauses)").replace ("Ctrl+Space", juce::String::fromUTF8 (keys::displayString (pause.front()).c_str()))));
+    }
     // round 190np: the transport's controls by component ID (--demo, the tips' anchors)
     playButton.setComponentID ("toolbar.play");
     stopButton.setComponentID ("toolbar.stop");
@@ -2846,11 +2853,24 @@ bool MainComponent::shouldDropFilesWhenDraggedExternally (const juce::DragAndDro
 }
 
 std::function<void (const juce::KeyPress&)> MainComponent::keySeenForCheck;
+std::function<void()> MainComponent::exitForCheck;
 
 bool MainComponent::keyPressed (const juce::KeyPress& key)
 {
     if (keySeenForCheck != nullptr) // (round 190sj: --keyroute190sjtest reports the keys that arrive)
         keySeenForCheck (key);
+    // issue #378 (round 190uk): a key the system keeps (core/OsKeys.h: Windows' Alt+Space, GNOME's Alt+F7, macOS's ⌘H...)
+    // goes back to it before the typing keyboard, a panel or the key map can take it; Alt+F4 (and macOS's ⌘,) run LYNX's
+    // action for the system's job (File › Exit with its save question, Settings). A key the user bound himself stays his.
+    {
+        std::string osAction;
+        switch (oskeysui::route (key, keyMap, &osAction))
+        {
+            case oskeysui::Route::toSystem: return false;
+            case oskeysui::Route::toAction: return runAction (osAction);
+            case oskeysui::Route::normal: break;
+        }
+    }
     // round 190rx: Esc ends "Link to MIDI controller (move a knob...)" when no controller moved (with none connected it
     // waited for ever, the hint bar held on its message); first, so no other Esc (focus give-back, close the panel)
     // takes it
@@ -3091,6 +3111,16 @@ bool MainComponent::keyFromSecondaryWindow (const juce::KeyPress& key)
     // every press (FL's dialog takes the key and nothing happens).
     if (modalDialogOpen())
         return false;
+    // issue #378 (round 190uk): the system's keys go back to it; Alt+F4 closes this window (the system's way), not LYNX
+    {
+        std::string osAction;
+        switch (oskeysui::route (key, keyMap, &osAction))
+        {
+            case oskeysui::Route::toSystem: return false;
+            case oskeysui::Route::toAction: return osAction != "file.exit" && runAction (osAction);
+            case oskeysui::Route::normal: break;
+        }
+    }
     if (ui::keyfocus::typeIntoFieldJustLeft (key)) // (issue #247, round 190ri: the Settings window's search box)
         return true;
     // (round 165q / issue #12) a text field keeps its typing keys; the rest runs the global actions. Hotfix 0.1.31.2
@@ -3719,6 +3749,13 @@ bool MainComponent::runAction (const std::string& id)
     else if (id.rfind ("file.recent", 0) == 0) openRecent (std::atoi (id.c_str() + 11) - 1);
     else if (is ("file.export")) exportAudio();
     else if (is ("file.exportMaster")) showMasterDialog (engine, currentFile.getParentDirectory(), projectName);
+    else if (is ("file.exit")) // issue #378 (round 190uk): FL's Alt+F4, as File › Exit (the save question first)
+    {
+        if (exitForCheck != nullptr)
+            exitForCheck();
+        else if (auto* app = juce::JUCEApplicationBase::getInstance())
+            app->systemRequestedQuit();
+    }
     else if (is ("file.exportMp3")) exportAudio (1);
     else if (is ("file.exportMidi")) exportMidiFile();
     else if (is ("tools.consolidateSelection")) consolidatePlaylistSelection (engine, playlist.getSelectedClips(), false);
@@ -3820,7 +3857,7 @@ void MainComponent::setMapMode (remotemap::Mode mode)
     layoutMapMode();
     syncClipLaunchSwitches();
     if (mode != was)
-        ui::postHint ({ mode == remotemap::Mode::midi  ? tr ("MIDI Map Mode: click an element, then move a control on your MIDI device (Ctrl+M ends it)")
+        ui::postHint ({ mode == remotemap::Mode::midi  ? oskeysui::withoutMacMidiMapKey (tr ("MIDI Map Mode: click an element, then move a control on your MIDI device (Ctrl+M ends it)"))
                         : mode == remotemap::Mode::key ? tr ("Key Map Mode: click an element, then press a computer key (Ctrl+K ends it)")
                                                        : tr ("Map mode off: the mappings act"),
                         {}, false, false },
@@ -3853,6 +3890,7 @@ bool MainComponent::mapKeyPressed (const juce::KeyPress& key)
     if (code >= 'a' && code <= 'z')
         code -= 'a' - 'A';
     const auto command = mods.isCommandDown() && ! mods.isAltDown() && ! mods.isShiftDown();
+    // (on a Mac ⌘M is macOS's Minimize: the key monitor takes it before it gets here, round 190uk)
     if (command && code == 'M' && sessionkeys::defaultKeyActs (sessionkeys::Command::midiMapMode))
     {
         setMapMode (getMapMode() == remotemap::Mode::midi ? remotemap::Mode::off : remotemap::Mode::midi);
@@ -5329,7 +5367,7 @@ public:
         key.setTooltip (tr ("Key Map Mode: map computer keys to clips, scenes, buttons and controls (Ctrl+K)"));
         key.onClick = [this] { if (onKey != nullptr) onKey(); };
         midi.setButtonText ("MIDI");
-        midi.setTooltip (tr ("MIDI Map Mode: map MIDI controls to clips, scenes, buttons and controls (Ctrl+M)"));
+        midi.setTooltip (oskeysui::withoutMacMidiMapKey (tr ("MIDI Map Mode: map MIDI controls to clips, scenes, buttons and controls (Ctrl+M)")));
         midi.onClick = [this] { if (onMidi != nullptr) onMidi(); };
         const std::pair<juce::TextButton*, PlaylistArea::GridView> buttons[] { { &both, PlaylistArea::GridView::beside },
                                                                                { &grid, PlaylistArea::GridView::grid },
@@ -13142,7 +13180,7 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             autosaveFolder().startAsProcess();
         });
         menu.addSeparator();
-        menu.addItem (tr ("Exit"), [] { juce::JUCEApplication::getInstance()->systemRequestedQuit(); });
+        menu.addItem (tr ("Exit") + shortcutText ("file.exit"), [] { juce::JUCEApplication::getInstance()->systemRequestedQuit(); });
     }
     else if (index == 1)
     {
