@@ -18216,6 +18216,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issue269_190qmTests.inc" // round 190qm: issue #269, the hint bar's right-click crash
 #include "TextFit190ulTests.inc" // round 190ul: issue #379, no text is squeezed to fit (reads the sources)
 #include "Overview190uoTests.inc" // round 190uo: issue #383, a press outside the overview's window waits to become a drag
+#include "Flatpak386Tests.inc" // round 190uo: PR #386, the Flatpak plugin extensions' folders (core/FlatpakPlugins.h)
 #include "Hotfix190qpWfTests.inc" // round 190qp: 0.1.31.1 hotfix (track clips open their notes)
 #include "Issues274_190qrTests.inc" // round 190qr: issues #274-#281 (markers delete, AppImage manager entries, zoom, rack meter...)
 #include "Feel190qeTests.inc" // round 190qe (0.1.32): edge scroll (FL law), view stack, zoom glide and anchor, selection history, keep labels
