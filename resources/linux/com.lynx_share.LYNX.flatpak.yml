@@ -1,0 +1,44 @@
+# Flatpak of a released LYNX SHARE Linux x86_64 tarball; nothing is compiled here.
+# Input contract: the directory holding a copy of this manifest also holds
+#   stage/                          the LYNX-<version>-linux-x86_64.tar.gz unpacked with its leading directory removed
+#   com.lynx_share.LYNX.appdata.xml resources/linux/com.lynx_share.LYNX.appdata.xml with @VERSION@ and @DATE@ substituted
+# Exported files carry the app ID, as Flatpak only exports names starting with it; the upstream assets stay unchanged.
+id: com.lynx_share.LYNX
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+command: LYNX
+finish-args:
+  - --socket=x11
+  - --share=ipc
+  # PipeWire has no --socket option; its socket is shared by path
+  - --filesystem=xdg-run/pipewire-0
+  # the project file chooser is not a portal
+  - --filesystem=home
+  - --share=network
+modules:
+  - name: lynx
+    buildsystem: simple
+    sources:
+      - type: dir
+        path: stage
+        dest: stage
+      - type: file
+        path: com.lynx_share.LYNX.appdata.xml
+    build-commands:
+      # src/ui/OnnxRuntime.h loads libonnxruntime.so.<version> from the directory of the executable
+      - install -Dm755 -t /app/bin stage/LYNX stage/libonnxruntime.so.*
+      - install -Dm644 stage/lynx.desktop /app/share/applications/${FLATPAK_ID}.desktop
+      - sed -i 's/^Icon=lynx$/Icon=com.lynx_share.LYNX/' /app/share/applications/com.lynx_share.LYNX.desktop
+      - |
+        for icon in stage/icons/hicolor/*/apps/lynx.png; do
+          size="$(basename "$(dirname "$(dirname "$icon")")")"
+          install -Dm644 "$icon" "/app/share/icons/hicolor/$size/apps/${FLATPAK_ID}.png"
+        done
+      - install -Dm644 stage/lynx-mime.xml /app/share/mime/packages/${FLATPAK_ID}.xml
+      - sed -i 's|<icon name="lynx"/>|<icon name="com.lynx_share.LYNX"/>|' /app/share/mime/packages/com.lynx_share.LYNX.xml
+      - install -Dm644 ${FLATPAK_ID}.appdata.xml /app/share/metainfo/${FLATPAK_ID}.metainfo.xml
+      - sed -i 's|<icon type="stock">lynx</icon>|<icon type="stock">com.lynx_share.LYNX</icon>|' /app/share/metainfo/com.lynx_share.LYNX.metainfo.xml
+      - install -Dm644 -t /app/share/licenses/${FLATPAK_ID} stage/LICENSE stage/THIRD_PARTY.md stage/PRIVACY.md
+      - cp -r stage/licenses /app/share/licenses/${FLATPAK_ID}/licenses
+      - if [ -f stage/Demo.lynx ]; then install -Dm644 stage/Demo.lynx /app/share/LYNX/Demo.lynx; fi
