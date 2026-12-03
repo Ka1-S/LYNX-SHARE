@@ -17,6 +17,7 @@
 #include "core/ClipLoopOps.h"
 #include "core/ClipSample.h"
 #include "core/DetailChain.h"
+#include "core/TrackOnly.h" // round 190uq: notesChannelOf
 #include "core/RackOps.h"
 #include "core/Groove.h"
 #include "core/GrooveAudio.h"
@@ -4019,6 +4020,15 @@ private:
             }
             dockedTrack = shownTrack();
             dockedScene = shownScene();
+            // round 190uq (the Simple layout's empty Piano roll, checked here too): the docked Piano roll shows the selected
+            // channel's notes, so the clip's track's instrument (Live: a MIDI clip plays its track's instrument), or the
+            // channel that plays its notes when they are all another one's — not the channel of the track picked before
+            {
+                const auto ownTrack = arrangement >= 0 ? clip->track : track;
+                if (const auto edit = trackonly::notesChannelOf (song, clip->pattern, detailchain::forTrack (song, ownTrack).channel);
+                    edit >= 0 && edit != engine.getSelectedChannel())
+                    engine.setSelectedChannel (edit);
+            }
             auto* e = hooks.dockPianoRoll (clip->pattern);
             if (auto* roll = dynamic_cast<PianoRollComponent*> (e)) // (round 190im, R13: the launched clip's position)
                 roll->launchedPlayhead = [safe = juce::Component::SafePointer<ClipPage> (this), roll] {

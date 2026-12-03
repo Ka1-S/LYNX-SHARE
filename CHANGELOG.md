@@ -211,6 +211,12 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   to give it the same effects, level, pan, EQ, name and colour (its routing stays), as FL Studio does.
 
 **Changed**
+- Simple layout: the round **+** under the tracks stays under the last track once the project has tracks (only the "Drop a
+  loop, audio or MIDI file here" strip goes, as before), and a new track is added there. A clip moved two rows down no
+  longer leaves a blank "ghost" row between the tracks: that row is now an ordinary empty track. The main menu's **Add**
+  adds tracks in the Simple layout: "Add track..." (the New-track chooser) and the sound list, where each sound makes a new
+  Instrument track (it added a Channel rack channel, which the Simple layout doesn't show). "+ Add track" stays at the
+  top, where BandLab has it. Asked for on Discord by sidthenugget.
 - Toolbar switches: hovering one now draws an accent outline instead of the "on" fill, so a hovered switch no longer looks
   switched on (#374, by DERALKERAL).
 - Tempo display and Channel rack target mixer track: drag and wheel steps now match FL Studio, and quick wheel turns are one undo step
@@ -308,6 +314,16 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   FL Studio 360) and 32 x Surge XT **961 MB** (was 1,045; FL Studio 963).
 
 **Fixed**
+- Simple layout: a double click on a clip opens that clip's notes in the dock's Editor, also while another track is
+  selected. A clip whose notes belong to another instrument than its track's opened the Piano roll in a window of its own
+  on the other track's instrument, which looked empty, and the Editor tab then showed the track's instrument over it (empty
+  again). Now the Editor opens on the clip, with the instrument that plays its notes, and scrolls to them. The Clip-launch
+  layout's Clip page does the same with the clip's track. The Pattern layout keeps FL Studio's rule. Reported on Discord by
+  sidthenugget.
+- With nothing in the Playlist, Song mode no longer cuts every sound at each bar line. The empty song looped one bar, and
+  each jump back ended every voice, including a key held on the keyboard and a launched Clip-launch clip. Now nothing
+  wraps until something is arranged. The Pattern and Simple layouts still show FL Studio's one looping bar, and the
+  Clip-launch layout's position runs on, as in Ableton Live's empty Arrangement.
 - Text that doesn't fit is cut with "…" instead of being squeezed (#379). Buttons, drop-downs, labels, menus, tabs and
   names narrowed their letters before cutting them, so the Playlist's snap box read "Line (follows zoom)" squashed; now
   the letters keep their shape and the text ends in "…" ("Line (follows zo…"); a cut button or label shows the whole
