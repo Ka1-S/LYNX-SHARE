@@ -69,8 +69,11 @@ jobs:
       - name: ccache statistics
         if: always()
         run: ccache --show-stats || true
+      # (rollup 0.1.33, 2 Dec) the macOS job also saves on wip/* branches: main's macOS cache had been evicted, so Core (macos-15)
+      # started from nothing (0 of 512 hits, 1 h 40 of compiling); a rollup's next run starts from the previous one. Only macOS:
+      # the Linux jobs are fast enough, and their caches would crowd out main's in the repository's 10 GB.
       - uses: actions/cache/save@v4
-        if: always() && github.ref == 'refs/heads/main'
+        if: always() && (github.ref == 'refs/heads/main' || (runner.os == 'macOS' && startsWith(github.ref, 'refs/heads/wip/')))
         with:
           path: .ccache
           key: ccache-core-${{ matrix.os }}-${{ matrix.compiler }}-${{ github.sha }}
@@ -143,7 +146,7 @@ jobs:
         run: ctest --test-dir build --output-on-failure -R '^lynx_remote_project_tests$'
 
       - uses: actions/cache/save@v4
-        if: always() && github.ref == 'refs/heads/main'
+        if: always() && (github.ref == 'refs/heads/main' || (runner.os == 'macOS' && startsWith(github.ref, 'refs/heads/wip/')))
         with:
           path: .ccache
           key: ccache-app-${{ matrix.os }}-${{ github.sha }}
