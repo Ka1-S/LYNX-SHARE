@@ -80,6 +80,12 @@ every device except `shm`. `--socket=pulseaudio` includes MIDI and the ALSA devi
 `--device=all` is not needed. The Freedesktop SDK's PipeWire element installs `libjack*` in `%{libdir}`, so JUCE's
 `dlopen ("libjack.so.0")` gets PipeWire's JACK.
 
+His third #382 commit mounts the `org.freedesktop.LinuxAudio.Plugins` extensions (`add-extensions`, directory
+`extensions/Plugins`, version 26.08, `merge-dirs: clap;lv2;vst;vst3`), and PR #386 adds their folders to the default
+plugin folders inside a Flatpak. The follow-up moves the detection (`/.flatpak-info` or `FLATPAK_ID`) and the lookup into
+`core/FlatpakPlugins.h` so `tests/Flatpak386Tests.inc` can fake both; native builds are unchanged (checked in the test and in
+`--round190uotest`).
+
 flatpak / flatpak-builder are not installed in this WSL (no sudo), so the manifest was checked as YAML only: it parses,
 and the keys, the 7 finish-args and the 11 build commands are as intended. His acceptance runs (a Flatpak Builder build
 against Freedesktop 26.08, `flatpak build-finish` with the final finish-args) are the build check.
