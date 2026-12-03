@@ -9,6 +9,8 @@ runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
 command: LYNX
 finish-args:
+  # LYNX draws through X11 (JUCE's Linux windows) and runs under XWayland on a Wayland session, so it needs x11, not
+  # wayland / fallback-x11
   - --socket=x11
   - --share=ipc
   # Standalone JACK2 uses the host's /dev/shm for both its socket and audio buffers.
