@@ -112,7 +112,8 @@
             const auto open = [&] {
                 closeModals();
                 box->showPopup();
-                settle (30);
+                // (no message loop until the list is used: a menu of an app that isn't in the foreground closes itself on
+                // its timer, as on Windows while the check runs behind other windows)
                 menu = juce::Component::getCurrentlyModalComponent();
                 return menu;
             };
@@ -192,7 +193,6 @@
                     ui::typeAheadState() = {};
                     for (int k = 0; k < farPrefix.length(); ++k)
                         shown->keyPressed (juce::KeyPress (0, {}, farPrefix[k]));
-                    settle (30);
                     if (auto* m = juce::Component::getCurrentlyModalComponent())
                         (void) m->createComponentSnapshot (m->getLocalBounds(), true, 1.0f);
                     const auto scrolledLoads = theme::fontpreview::stats().loads;
