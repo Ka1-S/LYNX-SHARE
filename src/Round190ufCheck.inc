@@ -471,7 +471,7 @@
             closeModals();
         }
         {
-            // the file keeps an empty draft as a draft; a filled draft is saved as the automatic length it now is
+            // the file keeps a draft as it is (empty or written); the copy for 0.1.32 plays the same
             auto s = baseSong();
             PlaylistTrack t;
             t.mode = PlaylistTrackMode::instrument;
@@ -485,8 +485,13 @@
             const auto back = ProjectFile::fromJson (ProjectFile::toJson (s), error);
             check ("file: an empty drawn clip reopens as a draft of 8 bars", back && back->patterns[(std::size_t) empty].draftLength
                                                                                 && back->patterns[(std::size_t) empty].effectiveLength (back->meter()) == 8 * barOf (s));
-            check ("file: a filled drawn clip reopens with the automatic length (2 bars)", back && back->patterns[(std::size_t) filled].lengthTicks == 0
-                                                                                              && back->patterns[(std::size_t) filled].effectiveLength (back->meter()) == 2 * barOf (s));
+            check ("file: a filled drawn clip reopens as it was (a draft, 2 bars: its notes)", back && back->patterns[(std::size_t) filled].draftLength
+                                                                                                   && back->patterns == s.patterns
+                                                                                                   && back->patterns[(std::size_t) filled].effectiveLength (back->meter()) == 2 * barOf (s));
+            const auto old = juce::JSON::parse (olderlynx::forRelease (s, "0.1.32").json);
+            check ("file: the copy for 0.1.32 keeps the empty clip's drawn length, gives the filled one the automatic length",
+                   (juce::int64) old["patterns"][empty].getProperty ("length", 0) == 8 * barOf (s) && ! old["patterns"][filled].hasProperty ("length")
+                       && ! old["patterns"][empty].hasProperty ("draftLength") && ! old["patterns"][filled].hasProperty ("draftLength"));
         }
 
         // ---- (4) .flp: FL reads a pattern clip without a section (start/end −1) as its pattern's length (FL 2026 /R, 12-02:

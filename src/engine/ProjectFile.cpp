@@ -3216,11 +3216,11 @@ juce::String toJson (const Song& song, bool stampVersion)
         if (p.uid != 0)
             o->setProperty ("uid", uidVar (p.uid));
 
-        // round 190uf: a draft length (a clip drawn to write into) is saved while it holds, with "draftLength"; once the
-        // pattern has notes it is the automatic length it plays as, so an older LYNX reads the same pattern
-        if (p.setLength() > 0)
+        if (p.lengthTicks > 0)
             o->setProperty ("length", (juce::int64) p.lengthTicks);
-        if (p.draftLength && p.setLength() > 0)
+        // round 190uf: a draft length (a clip drawn to write into, core/Song.h): kept as it is, so the project reopens the
+        // same; the copy for 0.1.32 gives a written draft the automatic length it plays as (engine/ProjectDowngrade.cpp)
+        if (p.draftLength && p.lengthTicks > 0)
             o->setProperty ("draftLength", true);
 
         if (p.colour != 0)
