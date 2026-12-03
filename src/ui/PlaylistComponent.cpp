@@ -17211,7 +17211,25 @@ void PlaylistComponent::filesDropped (const juce::StringArray& files, int x, int
     place.onHeader = x < headerWidth;
     place.inTracks = y >= tracksTop() && y < gridArea().getBottom();
     place.point = juce::Point<int> (x, y);
+    const auto channelsBefore = engine.getSong().channels.size();
     placeFiles (files, place);
+    // round 190ug (owner decision; Live's Auto-Warp, core/ClipWarp.h): the audio channels this drop made follow the tempo
+    if (clipwarp::dropAutoWarps (layoutstyle::current()))
+    {
+        std::vector<std::pair<int, std::shared_ptr<const SampleData>>> made;
+        const auto& song = engine.getSong();
+        for (auto c = channelsBefore; c < song.channels.size(); ++c)
+            if (song.channels[c].instrument == InstrumentKind::audioClip && ! clipsample::isWarped (song.channels[c].sampler))
+                if (auto data = engine.getSampleLibrary().load (juce::String::fromUTF8 (song.channels[c].samplePath.c_str())))
+                    made.push_back ({ (int) c, data });
+        if (! made.empty())
+            engine.editSong ([made] (Song& s) {
+                for (const auto& [channel, data] : made)
+                    if (channel < (int) s.channels.size())
+                        clipwarp::autoWarpDropped (s, channel, *data, juce::File (juce::String::fromUTF8 (s.channels[(std::size_t) channel].samplePath.c_str()))
+                                                                          .getFileNameWithoutExtension().toStdString());
+            });
+    }
 }
 
 std::pair<int, std::int64_t> PlaylistComponent::playheadPlaceForCheck() const

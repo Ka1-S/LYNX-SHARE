@@ -252,6 +252,10 @@ bool readUiOption (const juce::String& key, bool on)
         stretchgrip::patternOn = on;
     else if (key == "stretchGripOther")
         stretchgrip::otherOn = on;
+    else if (key == "autoWarpDrop") // round 190ug
+        clipwarp::dropAutoWarpPattern = on;
+    else if (key == "autoWarpDropClipLaunch")
+        clipwarp::dropAutoWarpClipLaunch = on;
     else if (key == "latencyTransport") // round 190te (#356)
         latencytransport::patternOn.store (on);
     else if (key == "latencyTransportOther")
@@ -360,6 +364,8 @@ juce::String uiOptionsText()
            + "\nfileMarkerHints=" + juce::String (filemarkers::hintsOn ? 1 : 0) + "\nstretchSpeeds=" + juce::String (clipwarp::showSpeeds ? 1 : 0)
            + "\ntrackDragMoves=" + juce::String (trackmovedrag::plainDragMoves ? 1 : 0) + "\npasteOsFiles=" + juce::String (ospaste::enabled ? 1 : 0) // (round 190tp)
            + "\nstretchGrip=" + juce::String (stretchgrip::patternOn ? 1 : 0) + "\nstretchGripOther=" + juce::String (stretchgrip::otherOn ? 1 : 0)
+           + "\nautoWarpDrop=" + juce::String (clipwarp::dropAutoWarpPattern ? 1 : 0) // (round 190ug)
+           + "\nautoWarpDropClipLaunch=" + juce::String (clipwarp::dropAutoWarpClipLaunch ? 1 : 0)
            + "\nlatencyTransport=" + juce::String (latencytransport::patternOn.load() ? 1 : 0) // (round 190te, issue #356)
            + "\nlatencyTransportOther=" + juce::String (latencytransport::otherOn.load() ? 1 : 0)
            + "\ncommandMarkers=" + juce::String (markers::commandMarkersOn() ? 1 : 0) // (round 190sv, issue #304)
@@ -487,6 +493,10 @@ std::optional<bool> extraOn (std::string_view id)
         return stretchgrip::patternOn;
     if (id == "playlist.stretchGripOther")
         return stretchgrip::otherOn;
+    if (id == "audio.autoWarpDrop") // round 190ug
+        return clipwarp::dropAutoWarpPattern;
+    if (id == "audio.autoWarpDropClipLaunch")
+        return clipwarp::dropAutoWarpClipLaunch;
     if (id == "plugins.latencyTransport") // round 190te (#356)
         return latencytransport::patternOn.load();
     if (id == "plugins.latencyTransportOther")
@@ -630,6 +640,10 @@ bool setExtra (std::string_view id, bool on)
         stretchgrip::patternOn = on;
     else if (id == "playlist.stretchGripOther")
         stretchgrip::otherOn = on;
+    else if (id == "audio.autoWarpDrop") // round 190ug
+        clipwarp::dropAutoWarpPattern = on;
+    else if (id == "audio.autoWarpDropClipLaunch")
+        clipwarp::dropAutoWarpClipLaunch = on;
     else if (id == "plugins.latencyTransport") // round 190te (#356)
         latencytransport::patternOn.store (on);
     else if (id == "plugins.latencyTransportOther")

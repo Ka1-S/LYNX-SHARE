@@ -325,3 +325,66 @@ TEST (als190ug_one_shot_clip_hidden_notes_round_trip)
     CHECK ((heard (*back, *c) == std::vector<std::int64_t> { 0, 1 * lynx::ppq }));
     CHECK (c->start == 8 * lynx::ppq && c->length == 4 * lynx::ppq);
 }
+
+// --- round 190ug follow-up (owner decision): audio dropped in the Clip-launch layout follows the tempo (Live's Auto-Warp)
+#include "core/ClipWarp.h"
+#include "core/ExtrasDefaults.h"
+
+namespace als190ug
+{
+// `seconds` of 1 kHz bursts every half second (a 120 BPM loop's beats), 44.1 kHz stereo
+inline lynx::SampleData beatLoop (double seconds)
+{
+    lynx::SampleData s;
+    s.sampleRate = 44100.0;
+    s.left.assign ((std::size_t) (seconds * 44100.0), 0.0f);
+    for (double t = 0.0; t + 0.03 < seconds; t += 0.5)
+        for (long i = 0; i < 882; ++i)
+            s.left[(std::size_t) (std::lround (t * 44100.0) + i)] = (float) (0.7 * std::exp (-(double) i / 300.0) * std::sin (2.0 * 3.141592653589793 * 1000.0 * (double) i / 44100.0));
+    s.right = s.left;
+    return s;
+}
+
+inline lynx::Song songWithAudio (double bpm, double seconds)
+{
+    lynx::Song s;
+    s.bpm = bpm;
+    lynx::ChannelDef c;
+    c.instrument = lynx::InstrumentKind::audioClip;
+    c.samplePath = "loop.wav";
+    s.channels.push_back (c);
+    lynx::Clip clip;
+    clip.kind = lynx::ClipKind::audio;
+    clip.channel = (int) s.channels.size() - 1;
+    clip.length = (std::int64_t) (seconds * bpm / 60.0 * lynx::ppq);
+    s.playlist.push_back (clip);
+    return s;
+}
+} // namespace als190ug
+
+TEST (als190ug_dropped_loop_follows_the_tempo)
+{
+    using namespace als190ug;
+    // the switches: on in the Clip-launch layout, off in the Pattern layout (FL), the Simple layout keeps its own handling
+    CHECK (lynx::extras::defaultOn ("audio.autoWarpDropClipLaunch") && ! lynx::extras::defaultOn ("audio.autoWarpDrop"));
+    CHECK (lynx::clipwarp::dropAutoWarpClipLaunch == lynx::extras::defaultOn ("audio.autoWarpDropClipLaunch"));
+    CHECK (lynx::clipwarp::dropAutoWarpPattern == lynx::extras::defaultOn ("audio.autoWarpDrop"));
+    CHECK (lynx::clipwarp::dropAutoWarps (lynx::layoutstyle::Style::clipLaunch));
+    CHECK (! lynx::clipwarp::dropAutoWarps (lynx::layoutstyle::Style::pattern));
+    CHECK (! lynx::clipwarp::dropAutoWarps (lynx::layoutstyle::Style::simple));
+    // a 4-second 120 BPM loop dropped in a 100 BPM project: 8 beats, and its clip lasts 8 beats
+    const auto loop = beatLoop (4.0);
+    auto s = songWithAudio (100.0, 4.0);
+    CHECK (lynx::clipwarp::autoWarpDropped (s, 0, loop, "drum loop"));
+    CHECK (std::abs (s.channels[0].sampler.stretchBeats - 8.0f) < 0.05f);
+    CHECK (s.channels[0].sampler.keepPitch);
+    CHECK (std::abs ((double) s.playlist[0].length - 8.0 * lynx::ppq) < 0.05 * lynx::ppq);
+    // a tempo in the name wins
+    auto named = songWithAudio (100.0, 4.0);
+    CHECK (lynx::clipwarp::autoWarpDropped (named, 0, loop, "loop 90 bpm"));
+    CHECK (std::abs (named.channels[0].sampler.stretchBeats - 6.0f) < 0.05f);
+    // a one-shot (under 2 s, no tempo in its name) keeps its own speed
+    auto shot = songWithAudio (100.0, 0.6);
+    CHECK (! lynx::clipwarp::autoWarpDropped (shot, 0, beatLoop (0.6), "kick"));
+    CHECK (shot.channels[0].sampler.stretchBeats == 0.0f);
+}

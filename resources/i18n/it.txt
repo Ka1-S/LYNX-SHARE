@@ -13678,3 +13678,8 @@ countries: it ch sm
 
 # --- round 190ug: Live's Create Follow Action Chain (the Clip-launch clip menu, several clips selected)
 "Create Follow Action Chain" = "Crea catena di azioni successive"
+# --- round 190ug: auto-warp on drop (owner decision)
+"Audio dropped on the Playlist follows the tempo (Pattern layout, LYNX)" = "L'audio trascinato nella Playlist segue il tempo (layout Pattern, LYNX)"
+"A loop or a long recording dropped on the Playlist gets warp markers at once (its tempo from its name, else from its audio), so it plays in time and follows the project's tempo, as in Ableton Live. Short one-shots keep their own speed. FL Studio places audio at its own speed, so this is off in the Pattern layout. Its only switch is here." = "Un loop o una registrazione lunga trascinati nella Playlist ricevono subito i marcatori di warp (il tempo dal nome, altrimenti dall'audio), così suonano a tempo e seguono il tempo del progetto, come in Ableton Live. I one-shot brevi mantengono la propria velocità. FL Studio inserisce l'audio alla sua velocità, quindi qui è spento nel layout Pattern. Il suo unico interruttore è qui."
+"Audio dropped in the Clip-launch layout follows the tempo" = "L'audio trascinato nel layout Clip-launch segue il tempo"
+"The same in the Clip-launch layout, on the clip grid and on the Playlist: a dropped loop or long recording is warped to the project's tempo at once, as Live does by default. Short one-shots keep their own speed. Its only switch is here." = "Lo stesso nel layout Clip-launch, sulla griglia dei clip e nella Playlist: un loop o una registrazione lunga trascinati vengono subito adattati al tempo del progetto, come fa Live di default. I one-shot brevi mantengono la propria velocità. Il suo unico interruttore è qui."
