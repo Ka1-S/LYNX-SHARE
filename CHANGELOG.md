@@ -308,6 +308,12 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   FL Studio 360) and 32 x Surge XT **961 MB** (was 1,045; FL Studio 963).
 
 **Fixed**
+- Changing the tempo with a long warped clip no longer freezes LYNX (#381). Each tempo step rendered the clip's whole
+  stretch again on the UI, so dragging the tempo display with an auto-warped song (3:53, 119 markers) on the Playlist
+  stopped LYNX responding. The new stretch now renders in the background, once the tempo stops moving; until it's
+  ready, the clip keeps playing at the new tempo from its previous stretch, as in FL Studio, and it keeps playing when
+  the new one takes over. The same applies to warp marker edits, the stretch modes (Beats, Tones, Texture...) and
+  Clip-launch clips. Exports still render the stretch in full first.
 - Text that doesn't fit is cut with "…" instead of being squeezed (#379). Buttons, drop-downs, labels, menus, tabs and
   names narrowed their letters before cutting them, so the Playlist's snap box read "Line (follows zoom)" squashed; now
   the letters keep their shape and the text ends in "…" ("Line (follows zo…"); a cut button or label shows the whole

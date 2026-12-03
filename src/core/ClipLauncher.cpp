@@ -1186,4 +1186,21 @@ void playBlock (Runtime& runtime, const Song& song, const ClipGrid& grid, const 
     runtime.clock = clock + numSamples * tps;
     runtime.running.store (true, std::memory_order_relaxed);
 }
+
+void resumeAudio (const Runtime& runtime, const Song& song, const std::vector<std::uint8_t>& channels, double clock, double startTick, int numSamples,
+                  double tps, EventBuffer& out, const ScheduleIndex* index, bool wrap) noexcept
+{
+    const auto& player = runtime.player;
+    auto any = false;
+    for (int i = 0; i < player.virtualCount(); ++i)
+    {
+        const auto& v = player.virtualClip (i);
+        if (v.clip.kind == ClipKind::audio && v.clip.channel >= 0 && (std::size_t) v.clip.channel < channels.size()
+            && channels[(std::size_t) v.clip.channel] != 0)
+            any = resumeAudioClipAt (song, v.clip, slotKeyBase + (std::size_t) v.slot, clock, tps, out) || any;
+    }
+    if (any)
+        out.sortByOffset();
+    scheduleResumedAudio (song, channels, startTick, numSamples, tps, out, index, wrap, &player.taken());
+}
 } // namespace lynx::launcher

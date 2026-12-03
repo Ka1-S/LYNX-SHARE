@@ -13,6 +13,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 
 #include "core/UndoNames.h"
+#include "core/StretchDefer.h" // round 190un
 #include "core/LinkFormula.h"
 #include "core/Multilink.h"
 #include "core/RemoteMap.h"
@@ -1435,6 +1436,15 @@ public:
     // notes on their shifter — offline (an automation step) and live (the knobs, on a stand-in device)
     // (src/engine/SamplerPitch190udTest.cpp; --round190udtest, --selftest "round190ud")
     static juce::String samplerPitch190udSelfTest (const std::function<void (const juce::String&)>& log = {});
+    // Round 190un (issue #381): a tempo change never blocks the message thread on a long warped clip's stretch — 20 tempo
+    // changes in a second, stopped and playing, at 44.1 / 48 kHz, other stretch modes, a Clip-launch clip; the final render
+    // matches a fresh one (src/engine/TempoStretch190unTest.cpp; --round190untest, --selftest "round190un"). `seconds`:
+    // the long file's length (233 = the reporter's 3:53 song).
+    static juce::String tempoStretch190unSelfTest (const std::function<void (const juce::String&)>& log = {}, double seconds = 233.0);
+    // Whether every deferred stretch render is done and built into the rack (round 190un; tests)
+    bool stretchesSettled() const;
+    // How many deferred stretch renders were asked for, started, cancelled, kept (round 190un; tests)
+    stretchdefer::Queue::Counts stretchRenderCounts() const;
     // Round 190jb: exports with the live engine's plugin instances (engine/Exporter.h LiveExportHold), on a stand-in device:
     // LYNX's own units render the same with and without the hold; a hosted plugin whose sound depends on its instance
     // (`plugins`: VST3 / CLAP files, e.g. the LYNX Test Synth with LYNX_TEST_SYNTH_SEED=1, Surge XT) exports what
@@ -2086,6 +2096,13 @@ private:
     static juce::String remoteDeviceStateHashOf (const Song&);
     RackState lastPublishedShape; // channels + instruments of the last snapshot, to reuse voices
     bool liveDevice = false; // (round 190qh) an engine made to play on an audio device (the app's); exports have none
+    // Round 190un (issue #381, core/StretchDefer.h): the stretches of keep-pitch channels are rendered off the message
+    // thread (a new tempo, other warp markers) while the channel's running instrument plays on; the engine's timer builds
+    // the rack again when one is ready. On for an engine with an audio device (deferStretches = liveDevice); the tests set it.
+    struct StretchWorker;
+    std::unique_ptr<StretchWorker> stretchWorker;
+    bool deferStretches = false;
+    StretchWorker& stretchWorkerNow();
     std::vector<int> standInChannels, standInInserts; // (playsStandIn)
     std::vector<int> frozenMissing;                    // (frozenAudioMissing)
     struct FreezeCheck

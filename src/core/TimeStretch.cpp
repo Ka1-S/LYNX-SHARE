@@ -1161,6 +1161,8 @@ bool stretchBakesPitch (StretchMethod method, const WarpModeSettings& modes) noe
 std::shared_ptr<SampleData> timeStretch (const SampleData& in, double ratio, StretchMethod method, double semitones,
                                          const StretchOptions& options)
 {
+    if (stretchdetail::cancelled()) // (round 190un: a newer render was asked for)
+        return nullptr;
     const auto frames = (long) in.frames();
     if (! stretchBakesPitch (method, options.modes))
         semitones = 0.0;
@@ -1311,6 +1313,8 @@ Planar spectralStretchMapped (const Planar& in, const StretchMap& map, double sa
     constexpr long chunk = 256;
     for (long o = 0; o < outFrames; o += chunk)
     {
+        if ((o & (chunk * 64 - 1)) == 0 && stretchdetail::cancelled()) // (round 190un: a newer render was asked for)
+            break;
         const auto length = std::min (chunk, outFrames - o);
         const auto inEnd = std::clamp (inputFor ((double) (o + length) + outLatency), inPos, need);
         for (int c = 0; c < channels; ++c)
@@ -1322,9 +1326,22 @@ Planar spectralStretchMapped (const Planar& in, const StretchMap& map, double sa
 }
 } // namespace
 
+namespace stretchdetail
+{
+namespace
+{
+thread_local const std::atomic<bool>* cancelFlag = nullptr;
+}
+CancelScope::CancelScope (const std::atomic<bool>* flag) noexcept : previous (cancelFlag) { cancelFlag = flag; }
+CancelScope::~CancelScope() { cancelFlag = previous; }
+bool cancelled() noexcept { return cancelFlag != nullptr && cancelFlag->load (std::memory_order_relaxed); }
+} // namespace stretchdetail
+
 std::shared_ptr<SampleData> timeStretchMapped (const SampleData& in, const StretchMap& map, StretchMethod method, double semitones,
                                                const StretchOptions& options)
 {
+    if (stretchdetail::cancelled())
+        return nullptr;
     const auto frames = (long) in.frames();
     const auto plain = [&] {
         const auto ratio = frames > 0 && ! map.empty() ? map.back().second / (double) frames : 1.0;

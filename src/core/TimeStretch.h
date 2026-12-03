@@ -227,5 +227,22 @@ float beatsEnvelopeGainClassic (float envelope, long i, long span) noexcept;
 inline constexpr double beatsTurnSeconds = 0.020;
 // The spectral stretch with a given preset (no near-unity shortcut).
 std::shared_ptr<SampleData> stretchWith (const SampleData& input, double ratio, const Preset& preset);
+
+// Round 190un (issue #381): a stretch its caller may give up (the live engine's deferred renders, core/StretchDefer.h).
+// While a CancelScope lives on a thread, the long loops of the stretches made there stop early once `flag` turns true;
+// what they return then is incomplete and the caller throws it away (cancelled() tells it so). Without a scope nothing
+// changes: every render is the same, bit for bit.
+class CancelScope
+{
+public:
+    explicit CancelScope (const std::atomic<bool>* flag) noexcept;
+    ~CancelScope();
+    CancelScope (const CancelScope&) = delete;
+    CancelScope& operator= (const CancelScope&) = delete;
+
+private:
+    const std::atomic<bool>* previous;
+};
+bool cancelled() noexcept;
 } // namespace stretchdetail
 } // namespace lynx

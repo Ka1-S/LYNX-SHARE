@@ -24,6 +24,7 @@
 
 #include "core/FlTrackMenus.h" // round 190dx
 #include "core/OneClickRec.h"
+#include "core/StretchDefer.h" // round 190un
 #include "core/TakeRecording.h"
 
 #if defined(__SSE__) || defined(_M_X64) || defined(__x86_64__) || defined(__aarch64__) || defined(_M_ARM64) // x86 SSE, or ARM64 through core/Simd.h (sse2neon)
@@ -18262,6 +18263,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "MixFx190toTests.inc" // round 190to (0.1.33, QUEUE item 96): FL's per-insert effects switch; the Master's arm tap
 #include "InsRec190ubTests.inc" // round 190ub (0.1.33, issue #371): armed inserts record their routed audio without an input device
 #include "Pitch190udTests.inc" // round 190ud (0.1.33, issue #375): the channel's PITCH reaches sounding audio clips and shifted voices
+#include "StretchDefer190unTests.inc" // round 190un (0.1.33, issue #381): tempo changes never render a warped clip's stretch on the message thread
 #include "Tempo190tvTests.inc" // round 190tv (0.1.33, QUEUE item 99 / issue #364): FL's tempo digits, the number wheel, History rows
 #include "UxTracks190tpTests.inc" // round 190tp (issues #365 / #366): the header drag that moves a track, Ctrl+V of copied files
 #include "OsKeys190ukTests.inc" // round 190uk (issue #378): the keys each system keeps, the key map per platform

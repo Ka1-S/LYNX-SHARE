@@ -1083,6 +1083,50 @@ void scheduleSong (const Song& song, double startTick, int numSamples, double tp
 
     out.sortByOffset();
 }
+bool resumeAudioClipAt (const Song& song, const Clip& clip, std::size_t key, double at, double tps, EventBuffer& out) noexcept
+{
+    if (clip.kind != ClipKind::audio || clip.channel < 0 || clip.channel >= (int) song.channels.size() || clip.length <= 0 || tps <= 0.0
+        || ! (at > (double) clip.start && at < (double) clip.end()))
+        return false;
+    // (as scheduleClip's resume)
+    const auto secondsPerTick = 60.0 / (std::max (song.bpm, 1.0) * ppq);
+    auto e = audioClipNote (song, clip, key, tps);
+    e.type = NoteEvent::Type::on;
+    e.sampleOffset = 0;
+    e.startSeconds = ((double) clip.offset + (double) clip.offsetFraction + at - (double) clip.start) * secondsPerTick;
+    e.clipElapsed = (float) ((at - (double) clip.start) / tps);
+    e.clipRemaining = (float) (((double) clip.end() - at) / tps);
+    e.clipEnvTick = clipenv::clipTick (clip, at);
+    out.add (e);
+    return true;
+}
+
+void scheduleResumedAudio (const Song& song, const std::vector<std::uint8_t>& channels, double startTick, int numSamples, double tps,
+                           EventBuffer& out, const ScheduleIndex* index, bool wrap, const TrackMask* skipTracks) noexcept
+{
+    if (numSamples <= 0 || tps <= 0.0 || song.playlist.empty() || channels.empty())
+        return;
+    const auto endTick = startTick + numSamples * tps;
+    auto loop = index != nullptr ? index->songLength : scheduleIndexLength (song);
+    if (! wrap)
+        loop = std::max<std::int64_t> (loop, (std::int64_t) std::ceil (endTick) + 1) * 2;
+    const auto loopStart = std::fmod (startTick, (double) loop);
+    const auto loopEnd = loopStart + (endTick - startTick);
+    const auto zoneEnd = song.performanceZoneEnd();
+    auto any = false;
+    forClipsInBlock (song, index, loop, loopStart, loopEnd, [&] (std::size_t clipIndex) {
+        const auto& clip = song.playlist[clipIndex];
+        if (clip.kind != ClipKind::audio || clip.channel < 0 || (std::size_t) clip.channel >= channels.size() || channels[(std::size_t) clip.channel] == 0
+            || ! clipPlaysInSong (song, clip, zoneEnd))
+            return;
+        if (skipTracks != nullptr && clip.track >= 0 && clip.track < scheduleMaskTracks && (*skipTracks)[(std::size_t) clip.track])
+            return;
+        any = resumeAudioClipAt (song, clip, clipIndex, loopStart, tps, out) || any;
+    });
+    if (any)
+        out.sortByOffset();
+}
+
 void scheduleSongAround (const Song& song, const TrackMask& taken, const TrackMask& givenBack, double startTick, int numSamples,
                          double tps, EventBuffer& out, bool resume, const ScheduleIndex* index, bool wrap, bool chase, bool fill) noexcept
 {

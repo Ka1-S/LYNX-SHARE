@@ -834,6 +834,9 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStretched (const juce::Stri
             made = map.empty() ? timeStretch (*original, ratio, method, semitones, options)
                                : timeStretchMapped (*original, map, method, semitones, options);
         }
+        // (round 190un: a deferred render given up half-way, core/StretchDefer.h, is neither kept nor written)
+        if (made == nullptr || stretchdetail::cancelled())
+            return nullptr;
         stretched = std::move (made);
         if (stretched != nullptr && onDisk != juce::File())
             writeStretchedLater (onDisk, stretched, path);
@@ -885,6 +888,8 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStretchedSpan (const juce::
     {
         const loadtrace::Scope timing ("stretch_compute");
         stretched = timeStretchSpan (*span, ratio, method, semitones, options);
+        if (stretchdetail::cancelled()) // (round 190un: a deferred render given up half-way is neither kept nor written)
+            return nullptr;
         if (stretched != nullptr && onDisk != juce::File())
             writeStretchedLater (onDisk, stretched);
     }

@@ -123,6 +123,7 @@ add_library(lynx_core STATIC
     src/core/WorkerPool.cpp
     src/core/OverloadGuard.cpp
     src/core/TimeStretch.cpp
+    src/core/StretchDefer.cpp
     src/core/WarpEngines.cpp
     src/core/Arpeggiator.cpp
     src/core/SynthPresets.cpp
@@ -657,6 +658,7 @@ if(LYNX_BUILD_APP)
         src/engine/ExportParityTest.cpp
         src/engine/InsertRecord190ubTest.cpp
         src/engine/SamplerPitch190udTest.cpp
+        src/engine/TempoStretch190unTest.cpp
         src/engine/DeviceGuard.cpp
         src/engine/RecoveryTest.cpp
         src/engine/SampleZeroTest.cpp
