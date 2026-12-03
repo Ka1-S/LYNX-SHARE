@@ -82,6 +82,33 @@ inline int pianoRollChannelOf (const Song& song, int clip)
     return std::all_of (notes.begin(), notes.end(), [channel] (const Note& n) { return n.channel == channel; }) ? channel : -1;
 }
 
+// Round 190uq (Discord 12-03, sidthenugget: "double clicking a clip doesn't always open the correct clip in the piano roll
+// ... by the end you can still see an empty piano roll"): the channel whose notes an editor opened on a clip of pattern
+// `pattern` shows, for a clip on a track that plays `trackChannel` (-1: none). The Piano roll shows one channel's notes of
+// the pattern, so the track's instrument when the clip holds notes of it or none at all; else (notes of another channel
+// only: a clip moved before clips followed their track, a track whose mode was given another channel, a pattern made
+// in the Pattern layout) the channel that holds most of them (the lowest one on a tie), which is what the clip plays.
+// -1 when the pattern does not exist, or has no notes and trackChannel is -1.
+inline int notesChannelOf (const Song& song, int pattern, int trackChannel)
+{
+    if (pattern < 0 || pattern >= (int) song.patterns.size())
+        return -1;
+    const auto& notes = song.patterns[(std::size_t) pattern].notes;
+    const auto channels = (int) song.channels.size();
+    const auto ownValid = trackChannel >= 0 && trackChannel < channels;
+    if (ownValid && (notes.empty() || std::any_of (notes.begin(), notes.end(), [trackChannel] (const Note& n) { return n.channel == trackChannel; })))
+        return trackChannel;
+    std::vector<int> counts ((std::size_t) std::max (0, channels), 0);
+    for (const auto& n : notes)
+        if (n.channel >= 0 && n.channel < channels)
+            ++counts[(std::size_t) n.channel];
+    int best = -1;
+    for (int c = 0; c < channels; ++c)
+        if (counts[(std::size_t) c] > 0 && (best < 0 || counts[(std::size_t) c] > counts[(std::size_t) best]))
+            best = c;
+    return best >= 0 ? best : (ownValid ? trackChannel : -1);
+}
+
 // Round 190re (Discord 11-25, sidthenugget): a clip moved to another track in Track-only mode and in the Simple layout plays
 // that track's instrument, as a MIDI clip moved to another track does in Live. `moved`: clips (indices into song.playlist)
 // that an edit has just put on another track than they had. Per clip on an instrument track:

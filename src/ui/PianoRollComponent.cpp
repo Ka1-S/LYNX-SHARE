@@ -1311,6 +1311,20 @@ void PianoRollComponent::scrollToNotes (bool fitPattern)
     repaint();
 }
 
+std::pair<int, int> PianoRollComponent::notesInViewForTests() const
+{
+    const auto grid = gridArea();
+    int in = 0, all = 0;
+    for (const auto& n : currentPattern (engine.getSong()).notes)
+        if (edits (n))
+        {
+            ++all;
+            const auto y = keyToY (n.key), x = (int) std::lround (tickToX ((double) n.start));
+            in += y >= grid.getY() && y < grid.getBottom() && x >= grid.getX() && x < grid.getRight() ? 1 : 0;
+        }
+    return { in, all };
+}
+
 // --- selection ---------------------------------------------------------------
 
 std::vector<int> PianoRollComponent::chordIntervals() const
