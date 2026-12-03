@@ -13675,3 +13675,6 @@ countries: cn sg
 "File › Save as... and File › Save to new project folder... open the Save as window (name, location, a project folder, the used samples copied into it) also for a project that is saved already, instead of the file dialog. Off, as in FL Studio: that window opens only for the first save of a new project, and its Skip button gives the file dialog. Its only switch is here." = "文件 › 另存为... 和 文件 › 保存到新项目文件夹... 对已保存的项目也打开“另存为”窗口（名称、位置、项目文件夹、复制到其中的已用采样），而不是文件对话框。关闭时与 FL Studio 相同：该窗口只在新项目第一次保存时打开，其“跳过”按钮会打开文件对话框。 唯一的开关在这里。"
 "Select to create a new project folder" = "选中以新建项目文件夹"
 "The first save of a new project opens the Save as window (name, location, project folder); off: the file dialog at once" = "新项目第一次保存时打开“另存为”窗口（名称、位置、项目文件夹）；关闭：直接打开文件对话框"
+
+# --- round 190ug: Live's Create Follow Action Chain (the Clip-launch clip menu, several clips selected)
+"Create Follow Action Chain" = "创建跟随动作链"

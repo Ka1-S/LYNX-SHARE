@@ -20,6 +20,10 @@
 //   Ctrl+E        Split the Playlist's selected clips                           × record.stepEdit
 // Round gap190og adds the reference's Crop Clip key (its clip menu shows it [SHOT details2_190ld/shots/ref/live-clip-menu.png]):
 //   Ctrl+Shift+J  Crop Clip on the selected MIDI clip, clip grid focused         (free in the key map today)
+// Round 190ug adds the reference's Create Follow Action Chain key (its clip menu with several clips selected shows it
+// [LIVE 12.4.16, /mnt/e/lynx-work/ableton034_190ug/raw/l08c.png]):
+//   Ctrl+Shift+Enter  Create Follow Action Chain on the selected clips, clip grid focused (Ctrl+Enter keeps launching
+//                     the scene; free in the key map today)
 // They act as default keys only in the Clip-launch (Ableton-style) layout: there the panel's key wins, as in the
 // reference. In FL's Pattern layout and in the Simple layout the commands stay in their menus without a key, the
 // chord is not taken and falls through to the key map — "Recording waits for input" keeps Ctrl+I and "Export a MIDI
@@ -41,7 +45,8 @@ enum class Command
     // round 190rs (G-30, coordinator 11-26): Live's track keys, the clip grid focused. With a track's title selected Ctrl+D
     // duplicates the track and Del deletes it (a selected clip keeps its own Ctrl+D / Del); Ctrl+Shift+T inserts a MIDI
     // track and Ctrl+Alt+T a return track. Live's Insert Audio Track key, Ctrl+T, stays LYNX's typing keyboard (global).
-    gridDuplicateTrack, gridDeleteTrack, gridInsertMidiTrack, gridInsertReturnTrack
+    gridDuplicateTrack, gridDeleteTrack, gridInsertMidiTrack, gridInsertReturnTrack,
+    gridFollowChain // round 190ug (session-048): Ctrl+Shift+Enter = Create Follow Action Chain on the selected clips
 };
 
 constexpr bool defaultKeyActs (Command, layoutstyle::Style style) noexcept { return style == layoutstyle::Style::clipLaunch; }
@@ -72,6 +77,7 @@ inline const char* menuKey (Command c, layoutstyle::Style style) noexcept
         case Command::gridDeleteTrack: return "\tDel";
         case Command::gridInsertMidiTrack: return "\tCtrl+Shift+T";
         case Command::gridInsertReturnTrack: return "\tCtrl+Alt+T";
+        case Command::gridFollowChain: return "\tCtrl+Shift+Enter";
     }
     return "";
 }

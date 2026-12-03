@@ -13845,3 +13845,6 @@ countries: br
 "File › Save as... and File › Save to new project folder... open the Save as window (name, location, a project folder, the used samples copied into it) also for a project that is saved already, instead of the file dialog. Off, as in FL Studio: that window opens only for the first save of a new project, and its Skip button gives the file dialog. Its only switch is here." = "Arquivo › Salvar como... e Arquivo › Salvar em nova pasta de projeto... abrem a janela Salvar como (nome, local, uma pasta do projeto, os samples usados copiados para ela) também para um projeto já salvo, em vez da janela de arquivos. Desligado, como no FL Studio: essa janela só abre no primeiro salvamento de um projeto novo, e o botão Pular dela leva à janela de arquivos. A única chave fica aqui."
 "Select to create a new project folder" = "Marque para criar uma nova pasta do projeto"
 "The first save of a new project opens the Save as window (name, location, project folder); off: the file dialog at once" = "O primeiro salvamento de um projeto novo abre a janela Salvar como (nome, local, pasta do projeto); desligado: a janela de arquivos direto"
+
+# --- round 190ug: Live's Create Follow Action Chain (the Clip-launch clip menu, several clips selected)
+"Create Follow Action Chain" = "Criar cadeia de ações seguintes"

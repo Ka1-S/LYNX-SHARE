@@ -19,6 +19,7 @@
 
 #include "core/ClipLauncher.h"
 #include "core/DynamicsSuite.h"
+#include "core/EventEdit.h"
 #include "core/FlWrapper.h"
 #include "core/Groove.h"
 #include "core/Gzip.h"
@@ -41,6 +42,7 @@ using xml::Element;
 
 constexpr double minusInfGain = 0.000316228; // Live's −70 dB fader floor = off [DATA: MidiControllerRange Min]
 constexpr double beforeSongTime = -63072000.0; // the automation's "before the song" point [DATA]
+constexpr double noteStartSlack = 0.5 / 960.0; // (round 190ug) half a LYNX tick, in beats
 
 std::int64_t ticksOf (double beats) noexcept { return (std::int64_t) std::llround (beats * ppq); }
 
@@ -152,6 +154,21 @@ struct Ctx
     std::vector<RackAuto>* rackAutos = nullptr;
     std::vector<std::pair<std::string, Target>> channelTargets;
     std::set<std::string> explained; // envelopes already listed with their own reason
+    // round 190ug: the clip envelopes of the MIDI clips read (Live's Session automation and clip modulation), turned into
+    // their patterns' event lanes once every target is known (after the arrangement envelopes): the pattern, the clip and
+    // the passes of its content the pattern holds (pattern beats `at`, clip content [from, to))
+    struct EnvelopePass
+    {
+        double at = 0.0, from = 0.0, to = 0.0;
+    };
+    struct PendingClipEnvelopes
+    {
+        int pattern = -1;
+        Element clip;
+        std::vector<EnvelopePass> passes;
+    };
+    std::vector<PendingClipEnvelopes> clipEnvelopeLanes;
+    Element set; // (round 190ug) the LiveSet element: what an envelope's unknown target is, for the report
     // round 190ed: a Peak Controller linked to a translated effect's parameter (Auto Filter's LFO / envelope follower),
     // placed once its slots are known: the controller's insert and slot (−1 = appended to that insert after every
     // track is read: a side-chain source), the effect's insert and slot
@@ -1864,7 +1881,10 @@ std::map<int, NoteCurves> perNoteCurvesOf (const Element& clip)
     return out;
 }
 
-int patternFromMidiClip (Ctx& ctx, const Element& clip, int channel, double length, const ClipLoop* loopOverride = nullptr)
+// `windowOffset` (round 190ug): where the clip's window starts in the pattern (ticks), for a clip that keeps the notes
+// outside its window (a one-shot clip: see below); 0 otherwise
+int patternFromMidiClip (Ctx& ctx, const Element& clip, int channel, double length, const ClipLoop* loopOverride = nullptr,
+                         std::int64_t* windowOffset = nullptr)
 {
     if (! ctx.clipKeySeen && clip.boolean ("IsInKey", false))
     {
@@ -1874,7 +1894,29 @@ int patternFromMidiClip (Ctx& ctx, const Element& clip, int channel, double leng
     Pattern p;
     p.name = clip.value ("Name");
     p.colour = alsImportColour ((int) clip.number ("Color", -1));
-    const auto passes = passesOf (loopOverride != nullptr ? *loopOverride : loopOf (clip), length);
+    auto passes = passesOf (loopOverride != nullptr ? *loopOverride : loopOf (clip), length);
+    // Round 190ug: a one-shot clip (Loop off) keeps the notes outside its window, as Live does (a clip's borders only hide
+    // them: Live's own demo set "Patience" holds 22,516 such notes against 12,217 heard in its Arrangement clips [DATA]).
+    // The pattern holds all of the clip's notes; the Playlist clip shows the window (Clip::offset), as an FL clip shows a
+    // part of its pattern. The pattern starts whole 4-beat bars before the window when notes lie before it, so the
+    // window keeps its place on the bar grid (and a groove's phase).
+    double origin = passes.empty() ? 0.0 : passes.front().from;
+    double contentEnd = passes.empty() ? 0.0 : passes.front().to;
+    const auto keepOutside = windowOffset != nullptr && loopOverride == nullptr && passes.size() == 1 && ! loopOf (clip).on;
+    if (keepOutside)
+    {
+        for (const auto& keyTrack : clip.path ("Notes/KeyTracks").children ("KeyTrack"))
+            for (const auto& n : keyTrack.path ("Notes").children ("MidiNoteEvent"))
+            {
+                const auto t = numberAttr (n, "Time");
+                while (t < origin - noteStartSlack)
+                    origin -= 4.0;
+                contentEnd = std::max (contentEnd, t + numberAttr (n, "Duration", 0.25));
+            }
+        const auto from = passes.front().from;
+        passes.front() = { 0.0, origin, contentEnd };
+        *windowOffset = ticksOf (from - origin);
+    }
     // Live 12's probability groups (round 187c) [LIVE 12.4 save: NoteProbabilityGroup { GroupType 0 = Play All, 1 = Play
     // One; Notes/NoteId; Probability (the group's: its notes keep their own for an ungroup) }]: NoteId → group
     struct ChanceGroup
@@ -1903,13 +1945,16 @@ int patternFromMidiClip (Ctx& ctx, const Element& clip, int channel, double leng
             for (std::size_t passIndex = 0; passIndex < passes.size(); ++passIndex)
             {
                 const auto& pass = passes[passIndex];
-                if (t < pass.from - 1e-9 || t >= pass.to - 1e-9)
+                // (round 190ug) Live's own notes may sit a hair before the start (−0.00000026 beat: 68 notes of "Patience"
+                // [DATA]); within half a LYNX tick they start with the pass, as Live plays them
+                if (t < pass.from - noteStartSlack || t >= pass.to - noteStartSlack)
                     continue;
                 Note note;
                 note.channel = channel;
                 note.key = std::clamp (key, 0, 127);
-                note.start = ticksOf (pass.at + t - pass.from);
-                note.length = std::max<std::int64_t> (1, std::min (ticksOf (d), ticksOf (length) - note.start));
+                note.start = std::max<std::int64_t> (0, ticksOf (pass.at + t - pass.from));
+                note.length = keepOutside ? std::max<std::int64_t> (1, ticksOf (d))
+                                          : std::max<std::int64_t> (1, std::min (ticksOf (d), ticksOf (length) - note.start));
                 note.velocity = (float) std::clamp (numberAttr (n, "Velocity", 100) / 127.0, 0.0, 1.0);
                 note.release = (float) std::clamp (numberAttr (n, "OffVelocity", 64) / 127.0, 0.0, 1.0);
                 note.muted = n.hasAttr ("IsEnabled") && n.attr ("IsEnabled") == "false";
@@ -1929,10 +1974,21 @@ int patternFromMidiClip (Ctx& ctx, const Element& clip, int channel, double leng
             }
         }
     }
-    p.lengthTicks = ticksOf (length);
+    p.lengthTicks = keepOutside ? ticksOf (contentEnd - origin) : ticksOf (length);
     p.sortNotes();
     ctx.song.patterns.push_back (std::move (p));
-    return (int) ctx.song.patterns.size() - 1;
+    const auto index = (int) ctx.song.patterns.size() - 1;
+    // round 190ug: its clip envelopes become the pattern's event lanes at the end (clipEnvelopeLanes)
+    if (! clip.path ("Envelopes/Envelopes").children ("ClipEnvelope").empty())
+    {
+        Ctx::PendingClipEnvelopes pending;
+        pending.pattern = index;
+        pending.clip = clip;
+        for (const auto& pass : passes)
+            pending.passes.push_back ({ pass.at, pass.from, pass.to });
+        ctx.clipEnvelopeLanes.push_back (std::move (pending));
+    }
+    return index;
 }
 
 // Live's warp mode → LYNX's warp modes (round 175a, N4): Re-Pitch (3) resamples; Beats (0), Tones (1), Texture (2)
@@ -2275,8 +2331,10 @@ void readGroovePool (Ctx& ctx, const Element& set, const Element& mainMixer)
             continue;
         }
         ctx.grooveIds[intOf (node.attr ("Id"), -1)] = groove::add (ctx.song.grooves, std::move (g));
-        // Live's groove law is not measured: LYNX's own (docs/analise/REA_rodada190bv.md U2) plays the same template
-        ctx.note (&FlpImportReport::approximated, "Grooves (LYNX's groove timing and accents; Live's exact law needs a live check)");
+        // LYNX's own law (docs/analise/REA_rodada190bv.md U2) plays the same template. Round 190ug measured its timing against
+        // Live 12.4.16's render of two library grooves at a global amount of 80 % on MIDI clips: every note within 0.32 ms
+        // (docs/analise/REA_rodada190ug.md §3). The accents (Velocity) are not measured yet
+        ctx.note (&FlpImportReport::approximated, "Grooves (timing as Live's, measured; the accents are LYNX's law)");
         if (! node.value ("Annotation").empty())
             ctx.note (&FlpImportReport::notReproduced, "Groove info text (Annotation)");
     }
@@ -2314,7 +2372,9 @@ void addMidiClip (Ctx& ctx, const Element& clip, int row, int channel, double at
         return;
     Clip c;
     c.kind = ClipKind::pattern;
-    c.pattern = patternFromMidiClip (ctx, clip, channel, length, loopOverride);
+    std::int64_t window = 0; // (round 190ug: a one-shot clip's window inside its pattern)
+    c.pattern = patternFromMidiClip (ctx, clip, channel, length, loopOverride, out == nullptr ? &window : nullptr);
+    c.offset = window;
     c.track = row;
     c.start = ticksOf (at);
     c.length = ticksOf (length);
@@ -2456,6 +2516,53 @@ void matchSegment (const LiveEvent& a, const LiveEvent& b, const ValueAt& valueA
     add (a.time + (b.time - a.time) * f1, (float) v1);
 }
 
+// A Live envelope's events as the target's 0…1 values in time order (`add (beats, value)`), as LYNX joins them with
+// straight pieces: on / off and choices hold until the next event; the mixer's gains follow Live's fader travel and a
+// curved segment its bend, cut until the pieces match (matchSegment). Shared by the arrangement envelopes and, since
+// round 190ug, the MIDI clips' clip envelopes.
+template <typename Add>
+void curvePoints (const Target& target, const std::vector<LiveEvent>& events, bool stepped, const Add& add)
+{
+    if (events.empty())
+        return;
+    const std::function<float (double)> to = [&target] (double v) {
+        return target.law ? std::clamp (target.law (v), 0.0f, 1.0f) : mapValue (target.map, v);
+    };
+    const auto gain = ! target.law && (target.map == ValueMap::fader || target.map == ValueMap::send);
+    add (events.front().time, to (events.front().value));
+    for (std::size_t k = 1; k < events.size(); ++k)
+    {
+        const auto& prev = events[k - 1];
+        const auto& next = events[k];
+        if (stepped)
+        {
+            // on / off and choices hold their value until the next event
+            if (next.time > prev.time)
+                add (next.time, to (prev.value));
+            add (next.time, to (next.value));
+            continue;
+        }
+        if (next.time <= prev.time || prev.value == next.value)
+            add (next.time, to (next.value));
+        else if (gain)
+        {
+            // along Live's fader travel (a send's fader sits 6 dB lower)
+            const auto send = target.map == ValueMap::send;
+            const auto p0 = livefader::positionOfGain (prev.value, send), p1 = livefader::positionOfGain (next.value, send);
+            matchSegment (
+                prev, next, [&] (double f) { return mapValue (target.map, livefader::gainAt (p0 + (p1 - p0) * segmentShape (prev, f), send)); },
+                true, add);
+        }
+        else if (prev.curved)
+        {
+            const auto v0 = (double) to (prev.value), v1 = (double) to (next.value);
+            matchSegment (prev, next, [&] (double f) { return v0 + (v1 - v0) * segmentShape (prev, f); }, false, add);
+        }
+        else
+            add (next.time, to (next.value));
+    }
+}
+
 void addAutomation (Ctx& ctx, const Element& envelopes, const std::string& owner, int& automationRow)
 {
     for (const auto& env : envelopes.path ("Envelopes").children ("AutomationEnvelope"))
@@ -2517,50 +2624,11 @@ void addAutomation (Ctx& ctx, const Element& envelopes, const std::string& owner
                         send.level = v > minusInfGain * 1.0001 ? (float) std::min (v, (double) maxFaderGain) : 0.0f;
             continue;
         }
-        const std::function<float (double)> to = [&target] (double v) {
-            return target.law ? std::clamp (target.law (v), 0.0f, 1.0f) : mapValue (target.map, v);
-        };
-        const auto gain = ! target.law && (target.map == ValueMap::fader || target.map == ValueMap::send);
         Automation a;
         a.name = owner + " " + target.name;
         a.target = target.target;
         const auto first = std::max (0.0, events.front().time);
-        const auto add = [&a, first] (double t, float v) { a.points.push_back ({ ticksOf (std::max (0.0, t) - first), v, 0.0f }); };
-        add (events.front().time, to (events.front().value));
-        bool curves = false;
-        for (std::size_t k = 1; k < events.size(); ++k)
-        {
-            const auto& prev = events[k - 1];
-            const auto& next = events[k];
-            if (stepped)
-            {
-                // on / off and choices hold their value until the next event
-                if (next.time > prev.time)
-                    add (next.time, to (prev.value));
-                add (next.time, to (next.value));
-                continue;
-            }
-            curves = curves || (prev.curved && next.time > prev.time);
-            if (next.time <= prev.time || prev.value == next.value)
-                add (next.time, to (next.value));
-            else if (gain)
-            {
-                // along Live's fader travel (a send's fader sits 6 dB lower)
-                const auto send = target.map == ValueMap::send;
-                const auto p0 = livefader::positionOfGain (prev.value, send), p1 = livefader::positionOfGain (next.value, send);
-                matchSegment (
-                    prev, next, [&] (double f) { return mapValue (target.map, livefader::gainAt (p0 + (p1 - p0) * segmentShape (prev, f), send)); },
-                    true, add);
-            }
-            else if (prev.curved)
-            {
-                const auto v0 = (double) to (prev.value), v1 = (double) to (next.value);
-                matchSegment (prev, next, [&] (double f) { return v0 + (v1 - v0) * segmentShape (prev, f); }, false, add);
-            }
-            else
-                add (next.time, to (next.value));
-        }
-        (void) curves;
+        curvePoints (target, events, stepped, [&a, first] (double t, float v) { a.points.push_back ({ ticksOf (std::max (0.0, t) - first), v, 0.0f }); });
         ctx.song.automations.push_back (std::move (a));
         Clip c;
         c.kind = ClipKind::automation;
@@ -2569,6 +2637,120 @@ void addAutomation (Ctx& ctx, const Element& envelopes, const std::string& owner
         c.start = ticksOf (first);
         c.length = std::max<std::int64_t> (ppq, ctx.song.automations.back().points.back().tick);
         ctx.song.playlist.push_back (c);
+    }
+}
+
+// Round 190ug: what an envelope target that LYNX has no target for is, for the import report: a modulation target (Live's
+// relative clip modulation: arrangement clips and audio parameters), a MIDI controller of the track (pitch bend, CCs)
+// or another parameter (a device LYNX does not translate). Read once from the whole set.
+std::string clipEnvelopeReason (Ctx& ctx, const std::string& id, std::map<std::string, std::string>& kinds)
+{
+    if (kinds.empty() && ctx.set)
+    {
+        kinds[""] = "";
+        std::vector<Element> stack { ctx.set };
+        while (! stack.empty())
+        {
+            const auto e = stack.back();
+            stack.pop_back();
+            const auto name = e.name();
+            if (e.hasAttr ("Id"))
+            {
+                if (name.size() >= 16 && name.substr (name.size() - 16) == "ModulationTarget")
+                    kinds[e.attr ("Id")] = "modulation";
+                else if (name.rfind ("ControllerTargets.", 0) == 0)
+                    kinds[e.attr ("Id")] = "midi";
+            }
+            for (const auto& k : e.children())
+                stack.push_back (k);
+        }
+    }
+    const auto it = kinds.find (id);
+    if (it != kinds.end() && it->second == "modulation")
+        return "Clip modulation envelopes of MIDI clips (Live's relative clip modulation; LYNX's pattern events set values)";
+    if (it != kinds.end() && it->second == "midi")
+        return "MIDI controller clip envelopes (pitch bend, controllers)";
+    return "Clip envelopes of a device parameter LYNX does not translate";
+}
+
+// Round 190ug: a MIDI clip's clip envelopes → its pattern's event lanes. A Session clip's envelope is absolute automation
+// of a control of its track while the clip plays [DATA: Live 12.4's demo set "Patience": 400+ on rack macros, sends and
+// devices of its Session MIDI clips; LIVE 12.4: the round's probe set s1 saved by Live]. LYNX's pattern events are the
+// same thing: a lane drives its target while the pattern plays and holds each value until the next event (FL's pattern
+// events; Session Record writes moved controls into them since round 190mx). Each pass of the clip content the pattern
+// holds gets the envelope from that pass's start (the envelope loops with the clip). The envelope is joined as the
+// arrangement's (curvePoints: fader travel, bends) and written as events on a 1/32-beat grid wherever the value moved
+// by 1/512 of the travel or more, plus each of its points.
+void addClipEnvelopeLanes (Ctx& ctx)
+{
+    constexpr std::int64_t step = ppq / 32;
+    constexpr float resolution = 1.0f / 512.0f;
+    std::map<std::string, std::string> kinds;
+    for (const auto& pending : ctx.clipEnvelopeLanes)
+    {
+        if (pending.pattern < 0 || pending.pattern >= (int) ctx.song.patterns.size())
+            continue;
+        auto& pattern = ctx.song.patterns[(std::size_t) pending.pattern];
+        for (const auto& env : pending.clip.path ("Envelopes/Envelopes").children ("ClipEnvelope"))
+        {
+            const auto id = env.path ("EnvelopeTarget/PointeeId").attr ("Value");
+            const auto it = ctx.targets.find (id);
+            if (it == ctx.targets.end() || it->second.target.kind == AutomationTargetKind::none || it->second.target.kind == AutomationTargetKind::tempo)
+            {
+                if (ctx.explained.count (id) == 0)
+                    ctx.note (&FlpImportReport::notReproduced, clipEnvelopeReason (ctx, id, kinds));
+                continue;
+            }
+            bool stepped = false;
+            auto events = eventsOf (env.path ("Automation/Events"), stepped);
+            for (auto& e : events)
+                e.time = std::max (0.0, e.time); // (a "before the song" event: the value at the start)
+            if (events.empty())
+                continue;
+            std::vector<std::pair<double, float>> points; // (clip beats, 0…1)
+            curvePoints (it->second, events, stepped, [&points] (double t, float v) { points.push_back ({ t, v }); });
+            const auto valueAt = [&points] (double t) {
+                if (t <= points.front().first)
+                    return points.front().second;
+                const auto next = std::upper_bound (points.begin(), points.end(), t, [] (double x, const auto& p) { return x < p.first; });
+                if (next == points.end())
+                    return points.back().second;
+                const auto& b = *next;
+                const auto& a = *(next - 1);
+                return b.first <= a.first ? b.second : (float) (a.second + (b.second - a.second) * (t - a.first) / (b.first - a.first));
+            };
+            auto& lane = eventedit::laneFor (pattern, it->second.target);
+            for (const auto& pass : pending.passes)
+            {
+                const auto t0 = ticksOf (pass.at), t1 = ticksOf (pass.at + (pass.to - pass.from));
+                if (t1 <= t0)
+                    continue;
+                const auto contentAt = [&] (std::int64_t tick) { return pass.from + (double) (tick - t0) / ppq; };
+                std::vector<std::int64_t> ticks;
+                for (auto t = t0; t < t1; t += step)
+                    ticks.push_back (t);
+                for (const auto& [beat, v] : points)
+                    if (beat > pass.from && beat < pass.to)
+                        ticks.push_back (t0 + ticksOf (beat - pass.from));
+                std::sort (ticks.begin(), ticks.end());
+                ticks.erase (std::unique (ticks.begin(), ticks.end()), ticks.end());
+                float last = -1.0f;
+                for (const auto t : ticks)
+                {
+                    if (t >= t1)
+                        break;
+                    const auto v = valueAt (contentAt (t));
+                    const auto onPoint = std::any_of (points.begin(), points.end(), [&] (const auto& p) { return ticksOf (p.first - pass.from) + t0 == t; });
+                    if (t == t0 || onPoint || std::abs (v - last) >= resolution)
+                    {
+                        eventedit::setEvent (lane, t, std::clamp (v, 0.0f, 1.0f));
+                        last = v;
+                    }
+                }
+            }
+            ctx.note (&FlpImportReport::converted, "Clip envelopes of MIDI clips (the pattern's events, as Live's Session automation)");
+        }
+        eventedit::removeEmptyLanes (pattern);
     }
 }
 
@@ -3212,6 +3394,7 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
     song.arrangements = { Arrangement { "Arrangement", {}, 0, 0, {} } };
 
     const auto set = root.child ("LiveSet");
+    ctx.set = set; // (round 190ug)
     auto main = set.child ("MainTrack"); // Live 12
     if (! main)
         main = set.child ("MasterTrack"); // Live 11 and older [BIN: MasterTrack legacy paths]
@@ -3274,6 +3457,27 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
     for (const auto& t : tracks)
         for (const auto& env : t.path ("AutomationEnvelopes/Envelopes").children ("AutomationEnvelope"))
             ctx.automated.insert (env.path ("EnvelopeTarget/PointeeId").attr ("Value"));
+    // (round 190ug) and the ones a MIDI clip's clip envelope moves (Session automation): every MidiClip of a track, on the
+    // arrangement, in its clip slots and on its take lanes
+    for (const auto& t : tracks)
+    {
+        std::vector<Element> stack { t.child ("DeviceChain").child ("MainSequencer"), t.child ("TakeLanes") };
+        while (! stack.empty())
+        {
+            const auto e = stack.back();
+            stack.pop_back();
+            if (! e)
+                continue;
+            if (e.name() == "MidiClip")
+            {
+                for (const auto& env : e.path ("Envelopes/Envelopes").children ("ClipEnvelope"))
+                    ctx.automated.insert (env.path ("EnvelopeTarget/PointeeId").attr ("Value"));
+                continue;
+            }
+            for (const auto& k : e.children())
+                stack.push_back (k);
+        }
+    }
     std::vector<int> insertOf (tracks.size(), 0), rowOf (tracks.size(), -1);
     std::vector<std::vector<int>> laneRowsOf (tracks.size()); // (round als190ka) the rows of each track's take lanes
     std::map<std::string, int> groupInsert, groupRow, groupDepth;
@@ -3662,6 +3866,7 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
     addAutomation (ctx, main.child ("AutomationEnvelopes"), "Main", automationRow);
     for (std::size_t i = 0; i < tracks.size(); ++i)
         addAutomation (ctx, tracks[i].child ("AutomationEnvelopes"), song.mixer[(std::size_t) insertOf[i]].name, automationRow);
+    addClipEnvelopeLanes (ctx); // (round 190ug: now that every target is known)
 
     // issue #193 (round als190ka): Live's video clips → one LYNX video track per Live track that holds video, each clip
     // with Live's trim, in song seconds (now that the tempo automation is in place). LYNX's video clips run in real

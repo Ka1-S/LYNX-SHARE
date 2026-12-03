@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cstring>
 #include <cctype>
 #include <cmath>
 #include <filesystem>
@@ -1231,11 +1232,17 @@ struct Exporter
     }
 
     // ---- clips
-    Node midiClip (const Pattern& p, int channel, std::int64_t start, std::int64_t length, std::int64_t offset, bool muted, int id)
+    // `keepOutside` (round 190ug, an Arrangement clip): the pattern's notes outside the clip's window go along, hidden, and
+    // the clip's Loop shows the window over them (LoopStart = the window's start in the pattern), as Live keeps a trimmed
+    // clip's notes and as the import reads a one-shot clip back. Only for a clip inside its pattern (no looping past it).
+    Node midiClip (const Pattern& p, int channel, std::int64_t start, std::int64_t length, std::int64_t offset, bool muted, int id,
+                   bool keepOutside = false)
     {
         Node c = sk["MidiClip"];
         c.set ("Id", num (id));
         c.set ("Time", num (beats (start)));
+        keepOutside = keepOutside && offset >= 0 && offset + length <= p.effectiveLength (song.meter());
+        const auto origin = keepOutside ? offset : std::int64_t { 0 }; // (the content time of pattern tick `offset`)
         const auto len = beats (length);
         c.value ("CurrentStart", num (beats (start)));
         c.value ("CurrentEnd", num (beats (start + length)));
@@ -1245,13 +1252,13 @@ struct Exporter
         writeLiveScale (c, song, "IsInKey");
         if (auto* loop = c.child ("Loop"))
         {
-            loop->value ("LoopStart", "0");
-            loop->value ("LoopEnd", num (len));
+            loop->value ("LoopStart", num (beats (origin)));
+            loop->value ("LoopEnd", num (beats (origin) + len));
             loop->value ("StartRelative", "0");
             loop->value ("LoopOn", "false");
-            loop->value ("OutMarker", num (len));
-            loop->value ("HiddenLoopStart", "0");
-            loop->value ("HiddenLoopEnd", num (len));
+            loop->value ("OutMarker", num (beats (origin) + len));
+            loop->value ("HiddenLoopStart", num (beats (origin)));
+            loop->value ("HiddenLoopEnd", num (beats (origin) + len));
         }
         // round 190pm (P19): Live 12 has no ratchets: they go as their strikes, notes of their own (Chance and Velocity
         // Deviation stay on each); a Condition has no Live field (the note plays on every pass), listed once a set
@@ -1260,7 +1267,7 @@ struct Exporter
         std::map<int, std::vector<const Note*>> byKey;
         auto conditioned = false;
         for (const auto& n : clipNotes)
-            if (n.channel == channel && n.start >= offset && n.start < offset + length)
+            if (n.channel == channel && (keepOutside || (n.start >= offset && n.start < offset + length)))
             {
                 byKey[n.key].push_back (&n);
                 conditioned = conditioned || n.hasCondition();
@@ -1297,8 +1304,8 @@ struct Exporter
                 {
                     Node e;
                     e.name = "MidiNoteEvent";
-                    e.set ("Time", num (beats (n->start - offset)));
-                    e.set ("Duration", num (beats (std::min (n->length, offset + length - n->start))));
+                    e.set ("Time", num (beats (n->start - offset + origin))); // (keepOutside: the pattern's own time)
+                    e.set ("Duration", num (beats (keepOutside ? n->length : std::min (n->length, offset + length - n->start))));
                     e.set ("Velocity", num (std::clamp ((double) n->velocity * 127.0, 1.0, 127.0)));
                     // Live 11 writes every attribute; Live 12 leaves out the default ones (same order) [DATA]
                     // the note's Velocity Range and Chance (round 187c)
@@ -1320,7 +1327,7 @@ struct Exporter
                     if (n->curves.has())
                     {
                         // (a note cut by the clip's end keeps the part that sounds)
-                        auto curves = n->start + n->length > offset + length ? notecurves::slice (n->curves, 0.0, (double) (offset + length - n->start))
+                        auto curves = ! keepOutside && n->start + n->length > offset + length ? notecurves::slice (n->curves, 0.0, (double) (offset + length - n->start))
                                                                             : n->curves;
                         // Live has no fine pitch per note: a pitch bend carries it (without one it stays unexported, as before)
                         if (n->finePitch != 0.0f && curves.has() && ! curves->lane (NoteCurveLane::pitch).empty())
@@ -1734,6 +1741,128 @@ struct Exporter
         if (curved)
             note ("Clip envelope curves are written as straight segments (8 per curved segment)");
     }
+    // Round 190ug: a grid MIDI clip's pattern events on its own track's mixer (volume, pan, a send to a return) → the
+    // Session clip's clip envelopes, absolute automation of those controls while the clip plays [LIVE 12.4: the round's
+    // probe set s1 saved by Live]; the import turns them back into the pattern's events. An event holds its value until the
+    // next one, so each change is written as Live writes a jump: the value before, then the new one, at the same time.
+    // The targets' ids exist only after the renumbering (placeholders, clipEnvelopeTargets). Lanes on other targets
+    // (devices, plugins, other tracks) are listed.
+    void gridEventEnvelopes (Node& c, const Pattern& p, std::int64_t offset, std::int64_t length, const LiveTrack& track,
+                             const std::map<int, int>& returnOf)
+    {
+        auto* list = c.at ("Envelopes/Envelopes");
+        if (p.events.empty())
+            return;
+        if (list == nullptr)
+        {
+            auto* envelopes = c.child ("Envelopes");
+            if (envelopes == nullptr)
+                return;
+            Node inner;
+            inner.name = "Envelopes";
+            envelopes->add (std::move (inner));
+            list = envelopes->child ("Envelopes");
+        }
+        int id = (int) list->kids.size();
+        for (const auto& lane : p.events)
+        {
+            if (lane.events.empty())
+                continue;
+            const auto& t = lane.target;
+            std::string pointee;
+            std::function<double (float)> map;
+            if (track.ownsInsert && t.index == track.insert && t.kind == AutomationTargetKind::mixerVolume)
+            {
+                pointee = mixerVolumePlaceholder;
+                map = [] (float v) { return std::clamp ((double) faderGain (v), minGain, maxGain); };
+            }
+            else if (track.ownsInsert && t.index == track.insert && t.kind == AutomationTargetKind::mixerPan)
+            {
+                pointee = mixerPanPlaceholder;
+                map = [] (float v) { return (double) v * 2.0 - 1.0; };
+            }
+            else if (const auto r = returnOf.find (t.slot); track.ownsInsert && t.index == track.insert && t.kind == AutomationTargetKind::mixerSend
+                                                             && r != returnOf.end() && t.slot != t.index)
+            {
+                pointee = sendPlaceholder + std::to_string (r->second);
+                map = [] (float v) { return std::clamp ((double) faderGain (v), minGain, 1.0); };
+            }
+            if (pointee.empty())
+            {
+                note ("Pattern events on a device or another track's control are not written into Live's Session clips: " + p.name);
+                continue;
+            }
+            std::vector<std::pair<double, double>> events;
+            float before = lane.valueAt ((double) offset);
+            events.push_back ({ 0.0, map (before) });
+            for (const auto& e : lane.events)
+            {
+                if (e.tick <= offset || e.tick >= offset + length)
+                    continue;
+                const auto at = beats (e.tick - offset);
+                if (e.value != before)
+                    events.push_back ({ at, map (before) });
+                events.push_back ({ at, map (e.value) });
+                before = e.value;
+            }
+            Node env;
+            env.name = "ClipEnvelope";
+            env.set ("Id", num (id++));
+            Node target;
+            target.name = "EnvelopeTarget";
+            Node pid;
+            pid.name = "PointeeId";
+            pid.set ("Value", pointee);
+            target.add (std::move (pid));
+            env.add (std::move (target));
+            Node automation;
+            automation.name = "Automation";
+            Node evs;
+            evs.name = "Events";
+            int eventId = 0;
+            for (const auto& [at, v] : events)
+            {
+                Node ev;
+                ev.name = "FloatEvent";
+                ev.set ("Id", num (eventId++));
+                ev.set ("Time", num (at));
+                ev.set ("Value", num (v));
+                evs.add (std::move (ev));
+            }
+            automation.add (std::move (evs));
+            Node view;
+            view.name = "AutomationTransformViewState";
+            Node pending;
+            pending.name = "IsTransformPending";
+            pending.set ("Value", "false");
+            view.add (std::move (pending));
+            Node transforms;
+            transforms.name = "TimeAndValueTransforms";
+            view.add (std::move (transforms));
+            automation.add (std::move (view));
+            env.add (std::move (automation));
+            Node loopSlot;
+            loopSlot.name = "LoopSlot";
+            Node loopValue;
+            loopValue.name = "Value";
+            loopSlot.add (std::move (loopValue));
+            env.add (std::move (loopSlot));
+            Node scroller;
+            scroller.name = "ScrollerTimePreserver";
+            for (const char* k : { "LeftTime", "RightTime" })
+            {
+                Node x;
+                x.name = k;
+                x.set ("Value", "0");
+                scroller.add (std::move (x));
+            }
+            env.add (std::move (scroller));
+            list->add (std::move (env));
+        }
+    }
+    static constexpr const char* mixerVolumePlaceholder = "@lynx-mixer-volume";
+    static constexpr const char* mixerPanPlaceholder = "@lynx-mixer-pan";
+    static constexpr const char* sendPlaceholder = "@lynx-send-";
     static constexpr const char* clipVolumePlaceholder = "@lynx-clip-volume";
     static constexpr const char* clipPanPlaceholder = "@lynx-clip-pan";
 
@@ -1743,6 +1872,10 @@ struct Exporter
         const auto* vol = track.at ("DeviceChain/MainSequencer/VolumeModulationTarget");
         const auto* pan = track.at ("DeviceChain/Mixer/Pan/ModulationTarget");
         const auto volId = vol != nullptr ? vol->get ("Id") : std::string(), panId = pan != nullptr ? pan->get ("Id") : std::string();
+        // (round 190ug) a grid MIDI clip's mixer envelopes: the Mixer's own automation targets
+        const auto* mixVol = track.at ("DeviceChain/Mixer/Volume/AutomationTarget");
+        const auto* mixPan = track.at ("DeviceChain/Mixer/Pan/AutomationTarget");
+        auto* sends = track.at ("DeviceChain/Mixer/Sends");
         std::function<void (Node&)> walk = [&] (Node& n) {
             if (n.name == "PointeeId")
             {
@@ -1751,6 +1884,17 @@ struct Exporter
                     n.set ("Value", volId);
                 else if (v == clipPanPlaceholder)
                     n.set ("Value", panId);
+                else if (v == mixerVolumePlaceholder && mixVol != nullptr)
+                    n.set ("Value", mixVol->get ("Id"));
+                else if (v == mixerPanPlaceholder && mixPan != nullptr)
+                    n.set ("Value", mixPan->get ("Id"));
+                else if (v.rfind (sendPlaceholder, 0) == 0 && sends != nullptr)
+                {
+                    const auto k = std::atoi (v.c_str() + std::strlen (sendPlaceholder));
+                    if (k >= 0 && k < (int) sends->kids.size())
+                        if (const auto* at = sends->kids[(std::size_t) k].at ("Send/AutomationTarget"))
+                            n.set ("Value", at->get ("Id"));
+                }
             }
             for (auto& k : n.kids)
                 walk (k);
@@ -2214,7 +2358,7 @@ struct Exporter
                         });
                         if (has)
                         {
-                            events->add (midiClip (p, t.channel, c->start, c->length, c->offset, c->muted || onMutedRow (*c), clipId++));
+                            events->add (midiClip (p, t.channel, c->start, c->length, c->offset, c->muted || onMutedRow (*c), clipId++, true));
                             setClipGroove (events->kids.back(), c->groove); // (round 190fm)
                         }
                     }
@@ -2230,6 +2374,7 @@ struct Exporter
                     Node clip = midiClip (p, t.channel, 0, c->length, c->offset, c->muted, clipId++);
                     sessionSettings (clip, slot, 0.0, beats (c->length));
                     setClipGroove (clip, slot.groove); // (round 190fm)
+                    gridEventEnvelopes (clip, p, c->offset, c->length, t, returnOf); // (round 190ug)
                     if (! putSessionClip (n, slot.scene, std::move (clip)))
                         note ("Grid clips of one channel in the same scene: only the first is exported (" + ch.name + ")");
                 }

@@ -13675,3 +13675,6 @@ countries: id
 "File › Save as... and File › Save to new project folder... open the Save as window (name, location, a project folder, the used samples copied into it) also for a project that is saved already, instead of the file dialog. Off, as in FL Studio: that window opens only for the first save of a new project, and its Skip button gives the file dialog. Its only switch is here." = "File › Simpan sebagai... dan File › Simpan ke folder proyek baru... membuka jendela Simpan sebagai (nama, lokasi, folder proyek, sampel yang dipakai disalin ke dalamnya) juga untuk proyek yang sudah disimpan, bukan dialog file. Mati, seperti di FL Studio: jendela itu hanya terbuka saat proyek baru disimpan pertama kali, dan tombol Lewati-nya membuka dialog file. Satu-satunya saklarnya ada di sini."
 "Select to create a new project folder" = "Pilih untuk membuat folder proyek baru"
 "The first save of a new project opens the Save as window (name, location, project folder); off: the file dialog at once" = "Penyimpanan pertama proyek baru membuka jendela Simpan sebagai (nama, lokasi, folder proyek); mati: langsung dialog file"
+
+# --- round 190ug: Live's Create Follow Action Chain (the Clip-launch clip menu, several clips selected)
+"Create Follow Action Chain" = "Buat rantai aksi lanjutan"
