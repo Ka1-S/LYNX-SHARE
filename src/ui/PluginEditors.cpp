@@ -370,7 +370,7 @@ public:
                 text = pluginheader::modeLine (kind, fx->params, engine.getSong().bpm);
         g.setColour (colour::textSecondary);
         g.setFont (font (type::small));
-        g.drawFittedText (text, area.reduced (10.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.85f);
+        g.drawFittedText (text, area.reduced (10.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
     }
 
     // round 135: the MIX caption of a LYNX engine toggles the mix lock (the reference reverbs: click the MIX label)
@@ -860,7 +860,7 @@ public:
         const auto shownPreset = fx.presetName.empty() ? presetName : utf8 (fx.presetName.c_str());
         g.setColour (shownPreset.isNotEmpty() ? colour::textPrimary : colour::textSecondary);
         ui::drawFittingText (g, shownPreset.isNotEmpty() ? shownPreset : bar.presetLabel(), box.reduced (8.0f, 0.0f), juce::Justification::centredRight,
-                             font (type::small, shownPreset.isNotEmpty()), 8.0f, 0.0f, 0.75f);
+                             font (type::small, shownPreset.isNotEmpty()), 8.0f, 0.0f);
         drawArrow (g, grid.prev, juce::MathConstants<float>::pi, hoverHeader == 3 ? accent : colour::textSecondary);
         drawArrow (g, grid.next, 0.0f, hoverHeader == 4 ? accent : colour::textSecondary);
     }
@@ -882,7 +882,7 @@ public:
         const auto text = (modulator ? tr ("Modulator") : tr ("SC")) + ": " + (source.isNotEmpty() ? source : tr ("None"));
         g.setColour (source.isNotEmpty() ? colour::textPrimary : colour::textSecondary);
         ui::drawFittingText (g, text, box.reduced (7.0f, 0.0f).withTrimmedRight (9.0f), juce::Justification::centredLeft,
-                             font (type::small, source.isNotEmpty()), 8.0f, 0.0f, 0.75f);
+                             font (type::small, source.isNotEmpty()), 8.0f, 0.0f);
         drawArrow (g, { box.getRight() - 14.0f, box.getY(), 10.0f, box.getHeight() }, juce::MathConstants<float>::halfPi,
                    hoverHeader == 6 ? accent : colour::textSecondary);
     }
@@ -1162,7 +1162,7 @@ public: // (the class stays public from here, as before)
                         break;
                     }
                     ui::drawFittingText (g, item.label, r, hasStyle (item, plugui::alignLeft) ? juce::Justification::centredLeft : juce::Justification::centredRight,
-                                         font (r.getHeight() * 0.62f, true), r.getHeight() * 0.25f, 0.0f, 0.8f); // (smaller, never "Wav...")
+                                         font (r.getHeight() * 0.62f, true), r.getHeight() * 0.25f, 0.0f); // (smaller, never "Wav...")
                     break;
                 }
                 if (hasStyle (item, plugui::boxed))
@@ -1182,7 +1182,7 @@ public: // (the class stays public from here, as before)
                 g.setFont (hasStyle (item, plugui::big) ? font (juce::jmax (12.0f, 19.0f * s)) // round tp172b4: a big read-out (LuxeVerb's Space time)
                                                        : font (juce::jmax (8.0f, 11.0f * s * juce::jmin (1.25f, skin::captionScale())), skin::captionScale() > 1.0f));
                 g.drawFittedText (valueText (param, value), r.toNearestInt(),
-                                  hasStyle (item, plugui::alignLeft) ? juce::Justification::centredLeft : juce::Justification::centred, 1, 0.7f);
+                                  hasStyle (item, plugui::alignLeft) ? juce::Justification::centredLeft : juce::Justification::centred, 1, 1.0f);
                 break;
 
             case Item::knob:
@@ -1211,7 +1211,7 @@ public: // (the class stays public from here, as before)
                     skin::valuePlate (g, box, radius::sm);
                     g.setColour (hot ? colour::textPrimary : colour::textSecondary);
                     g.setFont (font (juce::jmax (8.0f, 9.0f * s)));
-                    g.drawFittedText (valueText (param, value), box.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                    g.drawFittedText (valueText (param, value), box.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                 }
                 if (hasStyle (item, plugui::captionAbove))
                 {
@@ -1220,7 +1220,7 @@ public: // (the class stays public from here, as before)
                         break;
                     g.setColour (hot ? look.accent.brighter (0.3f) : skin::valueColour (false));
                     g.setFont (font (juce::jmax (8.0f, 10.5f * s * skin::captionScale()), skin::captionScale() > 1.0f));
-                    g.drawFittedText (valueText (param, value), below.withHeight (13.0f * s * skin::captionScale()).expanded (10.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                    g.drawFittedText (valueText (param, value), below.withHeight (13.0f * s * skin::captionScale()).expanded (10.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
                 }
                 else if (hasStyle (item, plugui::hoverValue)) // round tp172b5: the caption, the value under it on hover / drag
                 {
@@ -1230,7 +1230,7 @@ public: // (the class stays public from here, as before)
                         g.setColour (hot ? look.accent.brighter (0.3f) : skin::valueColour (true));
                         g.setFont (font (juce::jmax (8.0f, 10.0f * s), true));
                         g.drawFittedText (valueText (param, value), below.withTrimmedTop (12.0f * s).withHeight (13.0f * s).expanded (12.0f * s, 0.0f).toNearestInt(),
-                                          juce::Justification::centred, 1, 0.7f);
+                                          juce::Justification::centred, 1, 1.0f);
                     }
                 }
                 else if (! hasStyle (item, plugui::noCaption))
@@ -1241,7 +1241,7 @@ public: // (the class stays public from here, as before)
                         g.setColour (hot ? look.accent.brighter (0.3f) : skin::valueColour (false));
                         g.setFont (font (juce::jmax (8.0f, 10.5f * s * skin::captionScale()), skin::captionScale() > 1.0f));
                         g.drawFittedText (valueText (param, value), below.withTrimmedTop (12.0f * s).withHeight (13.0f * s * skin::captionScale()).toNearestInt(),
-                                          juce::Justification::centred, 1, 0.7f);
+                                          juce::Justification::centred, 1, 1.0f);
                     }
                 }
                 break;
@@ -1290,7 +1290,7 @@ public: // (the class stays public from here, as before)
                         }
                         g.setColour (o == chosen ? colour::textPrimary : colour::textSecondary);
                         if (! drawWaveGlyph (g, cell.reduced (cell.getWidth() * 0.25f, cell.getHeight() * 0.28f), juce::String::fromUTF8 (labels[(std::size_t) o].c_str())))
-                            g.drawFittedText (texts[(std::size_t) o], cell.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                            g.drawFittedText (texts[(std::size_t) o], cell.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
                     }
                     break;
                 }
@@ -1327,7 +1327,7 @@ public: // (the class stays public from here, as before)
                     g.setColour (o == chosen ? colour::textPrimary : (hot ? colour::textSecondary : colour::textDisabled));
                     g.setFont (font (juce::jmax (8.0f, 9.5f * s)));
                     g.drawFittedText (texts[(std::size_t) o], row.withTrimmedLeft (12.0f * s).toNearestInt(),
-                                      juce::Justification::centredLeft, 1, 0.7f);
+                                      juce::Justification::centredLeft, 1, 1.0f);
                 }
                 break;
             }
@@ -1387,7 +1387,7 @@ public: // (the class stays public from here, as before)
                         g.setColour (juce::Colour (0xff23211a));
                         g.setFont (font (juce::jmax (7.0f, juce::jmin (h * 0.58f, 11.0f * s)), false));
                         g.drawFittedText (texts[(std::size_t) o].toUpperCase() == texts[(std::size_t) o] || texts[(std::size_t) o].containsAnyOf ("0123456789") ? texts[(std::size_t) o] : caps (texts[(std::size_t) o]),
-                                          cell.toNearestInt(), juce::Justification::centred, 1, 0.7f); // ("50Hz" as printed, "OFF" in caps)
+                                          cell.toNearestInt(), juce::Justification::centred, 1, 1.0f); // ("50Hz" as printed, "OFF" in caps)
                     }
                     break;
                 }
@@ -1458,7 +1458,7 @@ public: // (the class stays public from here, as before)
                             }
                             g.setColour (o == chosen && fx.enabled ? juce::Colours::white : juce::Colours::white.withAlpha (hot ? 0.95f : 0.75f));
                             g.setFont (font (juce::jmax (7.0f, juce::jmin (h * 0.58f, 8.5f * s)), true));
-                            g.drawFittedText (caps (texts[(std::size_t) o]), cell.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                            g.drawFittedText (caps (texts[(std::size_t) o]), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                             continue;
                         }
                         g.setColour (juce::Colours::black.withAlpha (0.5f));
@@ -1488,7 +1488,7 @@ public: // (the class stays public from here, as before)
                                              : theme::contrast (colour::textPrimary, litFill) >= 3.0f ? colour::textPrimary : juce::Colour (0xff1b1d22));
                     g.setFont (font (juce::jmax (8.0f, 10.0f * s), true));
                     g.drawFittedText (caps (texts[(std::size_t) o]), cell.toNearestInt(),
-                                      juce::Justification::centred, 1, 0.7f);
+                                      juce::Justification::centred, 1, 1.0f);
                 }
                 break;
             }
@@ -1505,7 +1505,7 @@ public: // (the class stays public from here, as before)
                     if (item.label != nullptr)
                     {
                         g.setFont (f);
-                        g.drawFittedText (caps (tr (item.label)), top.expanded (14.0f * s, 0.0f).toNearestInt(), juce::Justification::centredBottom, 2, 0.8f);
+                        g.drawFittedText (caps (tr (item.label)), top.expanded (14.0f * s, 0.0f).toNearestInt(), juce::Justification::centredBottom, 2, 1.0f);
                     }
                     g.setColour (! on && fx.enabled ? accent : skin::captionColour());
                     ui::drawFittingText (g, caps (tr ("Off")), r.withTop (r.getBottom() - line), juce::Justification::centred, f, 7.0f);
@@ -1550,7 +1550,7 @@ public: // (the class stays public from here, as before)
                     skin::hwKey (g, key, on && fx.enabled, hot);
                     g.setColour (on ? juce::Colours::white : juce::Colours::white.withAlpha (0.7f));
                     g.setFont (font (juce::jmax (7.0f, k * 0.4f), true));
-                    g.drawFittedText (on ? tr ("ON") : tr ("OFF"), key.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                    g.drawFittedText (on ? tr ("ON") : tr ("OFF"), key.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                     g.setColour (skin::captionColour().getAlpha() > 0 ? skin::captionColour() : colour::textPrimary);
                     if (item.label != nullptr)
                         ui::drawFittingText (g, caps (tr (item.label)), r.withTrimmedLeft (k * 1.3f + 6.0f * s), juce::Justification::centredLeft,
@@ -1591,7 +1591,7 @@ public: // (the class stays public from here, as before)
                 g.drawFittedText (kind == EffectKind::lovePhilter && juce::String (item.param).endsWith (" type")
                                       ? juce::String (philter::typeShortName (juce::roundToInt (value * 11.0f)))
                                       : valueText (param, value),
-                                  box.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                                  box.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                 break;
             }
 
@@ -1612,7 +1612,7 @@ public: // (the class stays public from here, as before)
                     g.setFont (font (juce::jmax (8.0f, 10.0f * s), true));
                     g.drawFittedText (target > 0 ? tr ("Send to {0}", { juce::String (target) + "  " + insertName (target) })
                                                  : tr ("Send to") + juce::String (juce::CharPointer_UTF8 (" \xe2\x80\xa6")),
-                                      r.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                                      r.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
                     break;
                 }
                 if (kind == EffectKind::fruitySend) // the destination insert (FL's tinted box; "…" = none)
@@ -1623,7 +1623,7 @@ public: // (the class stays public from here, as before)
                     g.setColour (target > 0 ? colour::onAccent : colour::textSecondary);
                     g.setFont (font (juce::jmax (8.0f, 9.0f * s), true));
                     g.drawFittedText (target > 0 ? insertName (target) : juce::String (juce::CharPointer_UTF8 ("\xe2\x80\xa6")),
-                                      r.reduced (2.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 2, 0.6f);
+                                      r.reduced (2.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 2, 1.0f);
                     break;
                 }
                 const auto chosen = plugui::optionAt (item, value);
@@ -1635,7 +1635,7 @@ public: // (the class stays public from here, as before)
                         t = t.toLowerCase();
                     g.setColour (skin::captionColour().withAlpha (hot ? 0.85f : 0.55f));
                     g.setFont (font (juce::jmax (9.0f, r.getHeight() * 0.62f), false));
-                    g.drawFittedText (t, r.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+                    g.drawFittedText (t, r.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
                     if (hot)
                         g.fillRect (juce::Rectangle<float> (r.getX(), r.getBottom() - 2.0f * s, juce::jmin (r.getWidth(), juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), t)), 1.0f * s));
                     break;
@@ -1691,13 +1691,13 @@ public: // (the class stays public from here, as before)
                     g.setColour (colour::textPrimary);
                     g.setFont (font (juce::jmax (9.0f, juce::jmin (12.0f * s, r.getHeight() * 0.55f)), true));
                     if (kind == EffectKind::lynxTune && param == lynxtune::scale && fx.params[lynxtune::moreScales] >= 0.25f)
-                        g.drawFittedText (tr (fx.params[lynxtune::moreScales] >= 0.75f ? "Diminished" : "Whole tone"), textArea.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                        g.drawFittedText (tr (fx.params[lynxtune::moreScales] >= 0.75f ? "Diminished" : "Whole tone"), textArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                     else if (const auto extra = peakExtraShape (param, fx); extra != 0) // round 190kl: LYNX's extra LFO shape
-                        g.drawFittedText (tr (peakshapes::name (extra)), textArea.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                        g.drawFittedText (tr (peakshapes::name (extra)), textArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                     else if (kind == EffectKind::hardwareInsert) // the device's channel names (round 164d)
-                        g.drawFittedText (valueText (param, value), textArea.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                        g.drawFittedText (valueText (param, value), textArea.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
                     else if (chosen < (int) labels.size())
-                        g.drawFittedText (tr (juce::String::fromUTF8 (labels[(std::size_t) chosen].c_str())), textArea.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                        g.drawFittedText (tr (juce::String::fromUTF8 (labels[(std::size_t) chosen].c_str())), textArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                 }
                 break;
             }
@@ -1733,7 +1733,7 @@ public: // (the class stays public from here, as before)
         g.setFont (f);
         const auto area = r.reduced (5.0f * s, 0.0f).toNearestInt();
         g.setColour (juce::Colour (0xffff3020).withAlpha (enabled ? 1.0f : 0.45f));
-        g.drawFittedText (text, area, j, 1, 0.6f);
+        g.drawFittedText (text, area, j, 1, 1.0f);
     }
 
     // a small drawing of an EQ band's response (peak, shelves, cuts, band-pass, notch)
@@ -2495,7 +2495,7 @@ public: // (the class stays public from here, as before)
             text = tr ("Delay compensated (PDC)");
         g.setColour (warn ? juce::Colour (0xffe5a03b) : colour::textSecondary);
         g.setFont (font (juce::jmax (8.0f, 10.0f * s)));
-        g.drawFittedText (text, area.toNearestInt(), juce::Justification::centred, 3, 0.8f);
+        g.drawFittedText (text, area.toNearestInt(), juce::Justification::centred, 3, 1.0f);
     }
 
     // shows a ping's result once (AudioEngine makes it the slot's delay: undoable, saved with the project)
@@ -2712,7 +2712,7 @@ public: // (the class stays public from here, as before)
         g.setColour (target > 0 ? colour::onAccent : colour::textSecondary);
         g.setFont (font (juce::jmax (8.0f, 10.0f * s), true));
         const auto text = target > 0 ? tr ("Send to {0}", { juce::String (target) + "  " + insertName (target) }) : tr ("Send to") + juce::String (juce::CharPointer_UTF8 (" \xe2\x80\xa6"));
-        g.drawFittedText (text, r.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+        g.drawFittedText (text, r.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
     }
 
     void showTransmitterSendMenu (int part, juce::Rectangle<float> r)
@@ -3298,7 +3298,7 @@ public: // (the class stays public from here, as before)
                 g.setColour (b == page ? colour::textPrimary : colour::textSecondary);
                 g.setFont (font (juce::jmax (8.0f, 10.0f * s), true));
                 g.drawFittedText (caps (tr (names[b])) + (mode == 2 ? " · " + tr ("Muted") : mode == 3 ? " · " + tr ("Off") : juce::String()),
-                                  area.reduced (2.0f * s).withHeight (14.0f * s).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+                                  area.reduced (2.0f * s).withHeight (14.0f * s).toNearestInt(), juce::Justification::centred, 1, 1.0f);
             }
             g.setColour (colour::textSecondary);
             for (int k = 1; k <= 2; ++k)
@@ -3364,13 +3364,13 @@ public: // (the class stays public from here, as before)
             if (eqSelected >= 0)
             {
                 g.setColour (peqview::bandColour (eqSelected));
-                g.drawFittedText (peqview::bandText (fx.params, eqSelected), r.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centredLeft, 2, 0.8f);
+                g.drawFittedText (peqview::bandText (fx.params, eqSelected), r.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centredLeft, 2, 1.0f);
             }
             else
             {
                 g.setColour (colour::textSecondary);
                 g.drawFittedText (tr ("Drag a handle (frequency and gain); mouse wheel = Q; right-click = type and key; double-click = 0 dB; Alt+click = reset; Ctrl = fine; Shift+click = solo while held (drag up / down: width)"),
-                                  r.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centredLeft, 2, 0.8f);
+                                  r.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centredLeft, 2, 1.0f);
             }
             return;
         }
@@ -3935,7 +3935,7 @@ public: // (the class stays public from here, as before)
         {
             g.setColour (colour::bg2);
             g.setFont (font (juce::jmax (10.0f, juce::jmin (28.0f, r.getHeight() * 0.22f)), true));
-            g.drawFittedText (caps (utf8 (effectInfo (kind).name)), r.toNearestInt(), juce::Justification::centred, 1, 0.8f);
+            g.drawFittedText (caps (utf8 (effectInfo (kind).name)), r.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         }
 
         if (item.label != nullptr && *item.label != 0)
@@ -3993,7 +3993,7 @@ public: // (the class stays public from here, as before)
             g.setColour (colour::bg3);
             g.fillRect (plate);
             g.setColour (colour::textSecondary);
-            g.drawFittedText (caps (tr (range.name)), plate.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+            g.drawFittedText (caps (tr (range.name)), plate.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         }
 
         drawParametricEqCurve (g, graph, fx.params, juce::jmax (8000.0, engine.getTransport().sampleRate.load()), fx.enabled, eqSelected, eqRange, false,

@@ -146,7 +146,7 @@ void MixerRowsView::paint (juce::Graphics& g)
         g.setColour (m.muted ? colour::textDisabled : colour::textPrimary);
         g.setFont (font (type::small, true));
         g.drawFittedText (juce::String::fromUTF8 (projectcontents::insertName (song, insert).c_str()), plate.withTrimmedLeft (6).withHeight (juce::jmin (18, row.getHeight() / 2)),
-                          juce::Justification::centredLeft, 1, 0.8f);
+                          juce::Justification::centredLeft, 1, 1.0f);
         // M and S
         const auto button = [&] (juce::Rectangle<int> b, const char* label, bool on, juce::Colour lit) {
             if (b.isEmpty())

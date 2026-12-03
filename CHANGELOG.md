@@ -308,6 +308,11 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   FL Studio 360) and 32 x Surge XT **961 MB** (was 1,045; FL Studio 963).
 
 **Fixed**
+- Text that doesn't fit is cut with "…" instead of being squeezed (#379). Buttons, drop-downs, labels, menus, tabs and
+  names narrowed their letters before cutting them, so the Playlist's snap box read "Line (follows zoom)" squashed; now
+  the letters keep their shape and the text ends in "…" ("Line (follows zo…"); a cut button or label shows the whole
+  text in its tooltip, as before. The time display's caption and the plugin windows' captions get smaller instead, as
+  the digits already did.
 - A stretched pattern clip repeats right after its notes again. A clip drawn on a track whose clips own their notes (and in
   Track-only mode) took the length of the last clip resized there as its pattern's length, and the Simple layout's new
   instrument clip was 4 bars, so 2 bars of notes in a stretched clip repeated only after 4 or 8 bars, with silence in

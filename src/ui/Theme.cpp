@@ -177,10 +177,10 @@ juce::Font uiFont (float size, bool bold = false)
     return juce::Font (font (size, bold));
 }
 
-// A text that drawFittedText would cut (ellipsis) or squeeze below its minimum scale shows whole in the tooltip
-// (round 165o: translated labels and buttons). Only sets a tooltip the component doesn't have one of its own.
+// A text that drawFittedText cuts (ellipsis) shows whole in the tooltip (round 165o: translated labels and buttons; round
+// 190ul: never squeezed first, issue #379). Only sets a tooltip the component doesn't have one of its own.
 void tooltipIfCut (juce::Component& c, juce::SettableTooltipClient& tip, const juce::Font& f, const juce::String& text,
-                   juce::Rectangle<int> area, int lines, float minScale)
+                   juce::Rectangle<int> area, int lines)
 {
     static const juce::Identifier autoTip ("lynxAutoTooltip");
     auto& props = c.getProperties();
@@ -192,7 +192,7 @@ void tooltipIfCut (juce::Component& c, juce::SettableTooltipClient& tip, const j
     {
         juce::GlyphArrangement fitted, full;
         fitted.addFittedText (f, text, 0.0f, 0.0f, (float) area.getWidth(), (float) juce::jmax (1, area.getHeight()),
-                              juce::Justification::centredLeft, juce::jmax (1, lines), minScale);
+                              juce::Justification::centredLeft, juce::jmax (1, lines), 1.0f);
         full.addLineOfText (f, text, 0.0f, 0.0f);
         auto visible = [] (juce::GlyphArrangement& ga) {
             int n = 0;
@@ -1467,6 +1467,11 @@ LookAndFeel::LookAndFeel()
     clearFontCache(); // (the cached fonts may hold the typeface of the family before)
     refreshColours();
 
+    // Issue #379 (round 190ul): text that doesn't fit is cut with "…", never squeezed. JUCE's drawFittedText, Label,
+    // ComboBox and TextButton first narrowed the glyphs down to this scale (0.7 by default; the snap box's "Line (follows
+    // zoom)" read squashed) and only then cut the text. Process-wide: also JUCE's own components' text.
+    juce::Font::setDefaultMinimumHorizontalScaleFactor (1.0f);
+
     // FL's columns for long menus (round 190je, FW-13): a menu taller than 70 % of the screen breaks once at a group
     juce::lynxTallMenuBreakHook = [] (const int* heights, const int* kinds, int count, int screenHeight) {
         std::vector<themes::MenuRow> rows ((std::size_t) juce::jmax (0, count));
@@ -1524,7 +1529,7 @@ juce::String fontSelfTest()
         const juce::Font none (juce::FontOptions ("LYNX no such family 142 b", type::body, juce::Font::plain));
         juce::GlyphArrangement line, fitted;
         line.addLineOfText (none, text, 0.0f, 0.0f);
-        fitted.addFittedText (none, text, 0.0f, 0.0f, 60.0f, 40.0f, juce::Justification::centredLeft, 3, 0.7f);
+        fitted.addFittedText (none, text, 0.0f, 0.0f, 60.0f, 40.0f, juce::Justification::centredLeft, 3, 1.0f);
         juce::AttributedString attributed;
         attributed.append (text, none, juce::Colours::white);
         juce::TextLayout layout;
@@ -1999,8 +2004,8 @@ void LookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, b
         icons::draw (g, (Icon) iconId, content.removeFromLeft (iconSize), fg);
         g.setColour (fg);
         content.removeFromLeft (6.0f);
-        g.drawFittedText (button.getButtonText(), content.toNearestInt(), juce::Justification::centredLeft, 1, 0.85f);
-        tooltipIfCut (button, button, font, button.getButtonText(), content.toNearestInt(), 1, 0.85f);
+        g.drawFittedText (button.getButtonText(), content.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
+        tooltipIfCut (button, button, font, button.getButtonText(), content.toNearestInt(), 1);
         return;
     }
 
@@ -2015,8 +2020,8 @@ void LookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, b
         icons::draw (g, Icon::close, button.getLocalBounds().toFloat().withSizeKeepingCentre (side * 24.0f / 11.0f, side * 24.0f / 11.0f), fg);
         return;
     }
-    g.drawFittedText (button.getButtonText(), area, juce::Justification::centred, 2, 0.85f);
-    tooltipIfCut (button, button, font, button.getButtonText(), area, 2, 0.85f);
+    g.drawFittedText (button.getButtonText(), area, juce::Justification::centred, 2, 1.0f);
+    tooltipIfCut (button, button, font, button.getButtonText(), area, 2);
 }
 
 void LookAndFeel::drawTickBox (juce::Graphics& g, juce::Component& component, float x, float y, float w, float h, bool ticked, bool enabled,
@@ -2063,8 +2068,8 @@ void LookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& butto
     g.setColour (button.isEnabled() ? own : own == textPrimary ? textDisabled : own.withMultipliedAlpha (0.5f));
     g.setFont (uiFont (fontSize));
     const auto textArea = button.getLocalBounds().withTrimmedLeft (juce::roundToInt (tickSize) + 8).withTrimmedRight (2);
-    g.drawFittedText (button.getButtonText(), textArea, juce::Justification::centredLeft, 2, 0.85f);
-    tooltipIfCut (button, button, uiFont (fontSize), button.getButtonText(), textArea, 2, 0.85f);
+    g.drawFittedText (button.getButtonText(), textArea, juce::Justification::centredLeft, 2, 1.0f);
+    tooltipIfCut (button, button, uiFont (fontSize), button.getButtonText(), textArea, 2);
 }
 
 // --- combo boxes and menus -------------------------------------------------------------------------
@@ -2334,16 +2339,16 @@ void LookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<in
     const auto markAt = text.indexOfChar ((juce::juce_wchar) menumnemonic::mark);
     const auto shown = markAt >= 0 ? text.removeCharacters (juce::String::charToString ((juce::juce_wchar) menumnemonic::mark)) : text;
     g.setColour (textColour);
-    g.drawFittedText (shown, content, juce::Justification::centredLeft, 1, 0.9f);
+    g.drawFittedText (shown, content, juce::Justification::centredLeft, 1, 1.0f);
 
     if (markAt >= 0 && markAt < shown.length() && isActive)
     {
-        const auto full = juce::GlyphArrangement::getStringWidth (font, shown);
-        const auto squeeze = full > (float) content.getWidth() && full > 0.0f ? juce::jmax (0.9f, (float) content.getWidth() / full) : 1.0f;
-        const auto x = (float) content.getX() + juce::GlyphArrangement::getStringWidth (font, shown.substring (0, markAt)) * squeeze;
-        const auto w = juce::GlyphArrangement::getStringWidth (font, shown.substring (markAt, markAt + 1)) * squeeze;
+        // (issue #379, round 190ul: the row is never squeezed; a letter the ellipsis cut off gets no underline)
+        const auto x = (float) content.getX() + juce::GlyphArrangement::getStringWidth (font, shown.substring (0, markAt));
+        const auto w = juce::GlyphArrangement::getStringWidth (font, shown.substring (markAt, markAt + 1));
         const auto baseline = (float) content.getCentreY() - font.getHeight() * 0.5f + font.getAscent();
-        g.fillRect (juce::Rectangle<float> (x, baseline + 1.5f, juce::jmax (1.0f, w), 1.0f));
+        if (juce::GlyphArrangement::getStringWidth (font, shown) <= (float) content.getWidth() || x + w <= (float) content.getRight() - font.getHeight())
+            g.fillRect (juce::Rectangle<float> (x, baseline + 1.5f, juce::jmax (1.0f, w), 1.0f));
     }
 }
 
@@ -2375,7 +2380,13 @@ juce::Font LookAndFeel::getMenuBarFont (juce::MenuBarComponent& bar, int, const 
         // face at the same size (MainComponent's toolbar layout sets this only when it keeps more panels)
         static const juce::Identifier condensedId ("lynxCondensedMenuBar");
         if ((bool) bar.getProperties().getWithDefault (condensedId, false))
-            return cachedFont (type::title, 3);
+        {
+            // the last level (scale < 1): the condensed face one step smaller, never narrowed (issue #379, round 190ul;
+            // the titles were squeezed horizontally down to 0.9 before)
+            static const juce::Identifier scaleId ("lynxMenuBarScale");
+            const auto scale = juce::jlimit (0.5f, 1.0f, (float) (double) bar.getProperties().getWithDefault (scaleId, 1.0));
+            return cachedFont (scale < 0.999f ? type::title * scale : type::title, 3);
+        }
         return labelFont (type::title);
     }
     return labelFont (type::body);
@@ -2390,7 +2401,8 @@ int menuBarPadding (juce::MenuBarComponent& bar)
                                                                                  : 16;
 }
 
-// round 190oo (WG-11): the horizontal squeeze of the menu titles (1 = none; the toolbar layout keeps it >= 0.9)
+// round 190oo (WG-11): the last level's smaller menu titles (1 = none; the toolbar layout keeps it >= 0.9): since issue #379
+// (round 190ul) the condensed face's size is scaled, the glyphs are never narrowed
 float menuBarScale (juce::MenuBarComponent& bar)
 {
     static const juce::Identifier scaleId ("lynxMenuBarScale");
@@ -2405,8 +2417,8 @@ int LookAndFeel::getMenuBarItemWidth (juce::MenuBarComponent& bar, int itemIndex
     // eight menus take, so no toolbar panel drops out)
     const auto padding = menuBarPadding (bar);
     const auto text = juce::GlyphArrangement::getStringWidth (getMenuBarFont (bar, itemIndex, itemText), itemText);
-    if (const auto scale = menuBarScale (bar); scale < 0.999f) // (round 190oo WG-11: squeezed titles, see drawMenuBarItem)
-        return (int) std::ceil (text * scale) + padding;
+    if (menuBarScale (bar) < 0.999f) // (round 190oo WG-11: the smaller titles, see getMenuBarFont)
+        return (int) std::ceil (text) + padding;
     return juce::roundToInt (text) + padding;
 }
 
@@ -2425,11 +2437,12 @@ void LookAndFeel::drawMenuBarItem (juce::Graphics& g, int width, int height, int
     g.setFont (getMenuBarFont (bar, itemIndex, itemText));
     // (round 190mh, perf: the laid-out title from the text cache, the same glyphs at the item's origin; round 190jo's larger
     // Pattern-toolbar titles were shaped again on every paint)
-    if (const auto scale = menuBarScale (bar); scale < 0.999f)
+    if (menuBarScale (bar) < 0.999f)
     {
-        // round 190oo (WG-11): the title squeezed into the item less its padding, so the gaps between titles stay
+        // round 190oo (WG-11): the (smaller, getMenuBarFont) title in the item less its padding, so the gaps between titles
+        // stay; never squeezed (issue #379, round 190ul)
         const auto padding = menuBarPadding (bar);
-        textcache::drawFittedText (g, itemText, padding / 2, 0, width - padding, height, juce::Justification::centred, 1, juce::jmax (0.5f, scale - 0.05f));
+        textcache::drawFittedText (g, itemText, padding / 2, 0, width - padding, height, juce::Justification::centred, 1, 1.0f);
         return;
     }
     textcache::drawFittedText (g, itemText, 0, 0, width, height, juce::Justification::centred, 1);
@@ -2647,7 +2660,7 @@ void LookAndFeel::drawTabButton (juce::TabBarButton& button, juce::Graphics& g, 
     content.removeFromLeft (iconId != 0 ? 7.0f : 0.0f);
     g.setColour (fg);
     g.setFont (font);
-    g.drawFittedText (button.getButtonText(), content.toNearestInt(), juce::Justification::centredLeft, 1, 0.9f);
+    g.drawFittedText (button.getButtonText(), content.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
 }
 
 // --- text ------------------------------------------------------------------------------------------
@@ -2692,8 +2705,9 @@ void LookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)
         const auto textArea = getLabelBorderSize (label).subtractedFrom (label.getLocalBounds());
         static const juce::Identifier oneLineId ("lynxOneLine"); // (round 190oo PAT-18, positionComboBoxText)
         const auto lines = (bool) label.getProperties().getWithDefault (oneLineId, false) ? 1 : juce::jmax (1, (int) ((float) textArea.getHeight() / font.getHeight()));
-        g.drawFittedText (label.getText(), textArea, label.getJustificationType(), lines, label.getMinimumHorizontalScale());
-        tooltipIfCut (label, label, font, label.getText(), textArea, lines, label.getMinimumHorizontalScale());
+        // (issue #379, round 190ul: never squeezed, whatever minimum scale the label asks for; cut with "…")
+        g.drawFittedText (label.getText(), textArea, label.getJustificationType(), lines, 1.0f);
+        tooltipIfCut (label, label, font, label.getText(), textArea, lines);
     }
 
     const auto outline = label.findColour (juce::Label::outlineColourId);
@@ -2944,7 +2958,7 @@ void LookAndFeel::drawFileBrowserRow (juce::Graphics& g, int width, int height, 
     g.setColour (isItemSelected ? textPrimary : (isDirectory ? textPrimary : textPrimary.withAlpha (0.88f)));
     g.setFont (uiFont (type::body, false));
     g.drawFittedText (filename, juce::Rectangle<int> (juce::roundToInt (iconSize) + 10, 0, width - juce::roundToInt (iconSize) - 12, height),
-                      juce::Justification::centredLeft, 1, 0.9f);
+                      juce::Justification::centredLeft, 1, 1.0f);
 }
 
 void LookAndFeel::drawTreeviewPlusMinusBox (juce::Graphics& g, const juce::Rectangle<float>& area, juce::Colour, bool isOpen, bool isMouseOver)

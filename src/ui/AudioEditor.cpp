@@ -3261,7 +3261,7 @@ private:
             }
             g.setFont (valueFont);
             g.setColour (colour::textPrimary);
-            g.drawFittedText (value, r.withTrimmedTop (11), j, 1, 0.8f);
+            g.drawFittedText (value, r.withTrimmedTop (11), j, 1, 1.0f);
         };
         const auto has = ! doc.audio.empty();
         const auto bitsText = juce::String (fileBits > 0 ? fileBits : bits == ae::WavFormat::int16 ? 16 : bits == ae::WavFormat::int24 ? 24 : 32);

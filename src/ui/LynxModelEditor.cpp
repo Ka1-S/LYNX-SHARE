@@ -164,10 +164,10 @@ public:
         skin::knob (g, juce::Rectangle<float> (size, size).withCentre (area.getCentre()), look);
         g.setFont (theme::font (9.5f));
         g.setColour (skin::valueColour (isMouseOverOrDragging()));
-        g.drawFittedText (spec().text (position()), valueArea.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+        g.drawFittedText (spec().text (position()), valueArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         g.setColour (skin::captionColour());
         g.setFont (theme::font (9.0f, true));
-        g.drawFittedText (theme::caps (label), caption.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+        g.drawFittedText (theme::caps (label), caption.toNearestInt(), juce::Justification::centred, 1, 1.0f);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -252,7 +252,7 @@ public:
             }
             g.setColour (on ? theme::colour::textPrimary : theme::colour::textSecondary);
             g.setFont (theme::font (11.0f, on));
-            g.drawFittedText (tr (modelCaption (m)), s.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+            g.drawFittedText (tr (modelCaption (m)), s.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         }
     }
     void mouseDown (const juce::MouseEvent& e) override

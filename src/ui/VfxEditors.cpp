@@ -2563,7 +2563,7 @@ private:
             row.label->setFont (theme::font (theme::type::small));
             row.label->setJustificationType (juce::Justification::centredRight);
             row.label->setColour (juce::Label::textColourId, theme::colour::textSecondary);
-            row.label->setMinimumHorizontalScale (0.7f);
+            row.label->setMinimumHorizontalScale (1.0f);
             controls.addAndMakeVisible (*row.label);
             const auto hint = juce::String::fromUTF8 ((c.hint.empty() ? c.label : c.hint).c_str());
             using T = vfx::script::Control::Type;

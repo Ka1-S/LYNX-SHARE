@@ -234,7 +234,7 @@ public:
             l->setColour (juce::Label::textColourId, theme::colour::textSecondary);
             l->setJustificationType (juce::Justification::centredRight);
             l->setBorderSize ({});
-            l->setMinimumHorizontalScale (0.7f);
+            l->setMinimumHorizontalScale (1.0f);
             addAndMakeVisible (l);
         }
         portLabel.setText (tr ("Port"), juce::dontSendNotification);

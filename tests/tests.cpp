@@ -18213,6 +18213,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Hotfix190raTests.inc" // round 190ra (0.1.31.2): a set pattern length grows with the notes drawn past it
 #include "Cliploop190ufTests.inc" // round 190uf: a stretched clip repeats right after its notes (draft lengths, .flp sections)
 #include "Issue269_190qmTests.inc" // round 190qm: issue #269, the hint bar's right-click crash
+#include "TextFit190ulTests.inc" // round 190ul: issue #379, no text is squeezed to fit (reads the sources)
 #include "Hotfix190qpWfTests.inc" // round 190qp: 0.1.31.1 hotfix (track clips open their notes)
 #include "Issues274_190qrTests.inc" // round 190qr: issues #274-#281 (markers delete, AppImage manager entries, zoom, rack meter...)
 #include "Feel190qeTests.inc" // round 190qe (0.1.32): edge scroll (FL law), view stack, zoom glide and anchor, selection history, keep labels

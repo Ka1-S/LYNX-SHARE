@@ -139,7 +139,7 @@ public:
         text.removeFromLeft (playSize + 12);
         g.setColour (theme::colour::textPrimary);
         g.setFont (theme::font (theme::type::body, true));
-        g.drawFittedText (e.name, text.removeFromTop (text.getHeight() / 2), juce::Justification::centredLeft, 1, 0.8f);
+        g.drawFittedText (e.name, text.removeFromTop (text.getHeight() / 2), juce::Justification::centredLeft, 1, 1.0f);
         using Kind = startfrom::Entry::Kind;
         auto line = e.kind == Kind::demo ? tr ("Demo song") : e.kind == Kind::user ? tr ("Your template") : tr ("Template");
         if (e.bpm > 0.0)
@@ -152,7 +152,7 @@ public:
         }
         g.setColour (theme::colour::textSecondary);
         g.setFont (theme::font (theme::type::small));
-        g.drawFittedText (line, text, juce::Justification::centredLeft, 1, 0.8f);
+        g.drawFittedText (line, text, juce::Justification::centredLeft, 1, 1.0f);
     }
 
     static constexpr int playSize = 32;

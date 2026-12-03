@@ -45,7 +45,7 @@ void paintLiveText (juce::Graphics& g, const juce::String& t, juce::Rectangle<in
 {
     g.setColour (lit ? live::onLit : live::text);
     g.setFont (theme::font (theme::type::caption));
-    g.drawFittedText (t, r.reduced (3, 0), j, 1, 0.75f);
+    g.drawFittedText (t, r.reduced (3, 0), j, 1, 1.0f);
 }
 // a small "▾" at the right of a box
 void paintLiveArrow (juce::Graphics& g, juce::Rectangle<int> r, juce::Colour c)
@@ -408,7 +408,7 @@ void TimeDisplay::paintLook (juce::Graphics& g)
             g.fillRect (area);
             g.setColour (live::onLit);
             g.setFont (theme::font (theme::type::caption));
-            g.drawFittedText (readout.replace (" : ", ". "), area.withTrimmedRight (4).reduced (3, 0), juce::Justification::centredRight, 1, 0.75f);
+            g.drawFittedText (readout.replace (" : ", ". "), area.withTrimmedRight (4).reduced (3, 0), juce::Justification::centredRight, 1, 1.0f);
             return;
         }
         paintLiveText (g, mode == Mode::bars ? readout.replace (" : ", ". ") : readout.replace (" ", ""), area.withTrimmedRight (4), false,
@@ -495,12 +495,17 @@ void TimeDisplay::paint (juce::Graphics& g)
     g.setFont (readoutFont);
     g.drawText (readout, area.withTrimmedBottom (11), juce::Justification::centred, false);
     g.setColour (colour::textDisabled);
-    g.setFont (font (type::caption - 1.0f));
-    // (fitted: a translation or a larger Text size (issue #189) narrows the letters instead of cutting the label off)
-    g.drawFittedText (mode == Mode::clock   ? tr ("MIN : SEC : CS")
-                      : mode == Mode::smpte ? "SMPTE " + juce::String (timecode::rates[smpteRate].name)
-                                            : tr ("BAR : BEAT : STEP"), area.withTrimmedTop (area.getHeight() - 14).withTrimmedBottom (2).reduced (2, 0),
-                      juce::Justification::centred, 1, 0.6f);
+    // (fitted: a translation or a larger Text size (issue #189) sets the label smaller, as the digits above, instead of
+    // cutting it off; issue #379, round 190ul: smaller letters, no longer narrower ones)
+    const auto label = mode == Mode::clock   ? tr ("MIN : SEC : CS")
+                       : mode == Mode::smpte ? "SMPTE " + juce::String (timecode::rates[smpteRate].name)
+                                             : tr ("BAR : BEAT : STEP");
+    const auto labelArea = area.withTrimmedTop (area.getHeight() - 14).withTrimmedBottom (2).reduced (2, 0);
+    auto labelFont = font (type::caption - 1.0f);
+    for (int i = 0; i < 6 && labelFont.getHeight() > 7.0f && textcache::stringWidth (labelFont, label) > (float) labelArea.getWidth(); ++i)
+        labelFont = labelFont.withHeight (juce::jmax (7.0f, labelFont.getHeight() * 0.92f));
+    g.setFont (labelFont);
+    g.drawFittedText (label, labelArea, juce::Justification::centred, 1, 1.0f);
 }
 
 void TimeDisplay::mouseUp (const juce::MouseEvent& e)
@@ -1626,10 +1631,10 @@ void KeyPanel::paintThreeParts (juce::Graphics& g)
     const auto ink = scaleOn ? live::text : dim;
     g.setFont (theme::font (theme::type::caption));
     g.setColour (ink);
-    g.drawFittedText (rootText, root.withTrimmedRight (10).reduced (3, 0), juce::Justification::centredLeft, 1, 0.75f);
+    g.drawFittedText (rootText, root.withTrimmedRight (10).reduced (3, 0), juce::Justification::centredLeft, 1, 1.0f);
     paintLiveArrow (g, root, ink);
     g.setColour (ink);
-    g.drawFittedText (modeText, mode.withTrimmedRight (10).reduced (3, 0), juce::Justification::centredLeft, 1, 0.75f);
+    g.drawFittedText (modeText, mode.withTrimmedRight (10).reduced (3, 0), juce::Justification::centredLeft, 1, 1.0f);
     paintLiveArrow (g, mode, ink);
 }
 
@@ -2801,7 +2806,7 @@ void CustomizePanel::paint (juce::Graphics& g)
     else if (tab == 1)
     {
         g.drawFittedText (tr ("Right-click a row of the command palette › Pin to toolbar. Pinned actions show in a row under the toolbar while any is pinned, or in the Pinned actions panel. Toolbar presets keep them."),
-                          page.withHeight (36), juce::Justification::topLeft, 2, 0.9f);
+                          page.withHeight (36), juce::Justification::topLeft, 2, 1.0f);
         g.drawText (tr ("Show them"), page.withTrimmedTop (40).withHeight (30), juce::Justification::centredLeft);
         auto list = pinListArea();
         g.setColour (colour::bg1);
@@ -2835,7 +2840,7 @@ void CustomizePanel::paint (juce::Graphics& g)
     else if (tab == 2)
     {
         g.drawFittedText (tr ("What the linked Playlist track headers show (Playlist tracks linked to mixer tracks: Settings › LYNX extras). FL's own track headers keep FL's look."),
-                          page.withHeight (36), juce::Justification::topLeft, 2, 0.9f);
+                          page.withHeight (36), juce::Justification::topLeft, 2, 1.0f);
     }
 }
 
@@ -3213,7 +3218,7 @@ void EditOverlay::paint (juce::Graphics& g)
         icons::draw (g, groupIcon (group), inner.removeFromTop (18.0f).withSizeKeepingCentre (18.0f, 18.0f), iconColour);
         g.setFont (font (type::caption - 1.0f));
         g.setColour (shown ? colour::textDisabled : colour::textPrimary);
-        g.drawFittedText (tr (toolbarlayout::groupName (group)), inner.toNearestInt(), juce::Justification::centred, 2, 0.85f);
+        g.drawFittedText (tr (toolbarlayout::groupName (group)), inner.toNearestInt(), juce::Justification::centred, 2, 1.0f);
         if (shown) // a tick: it is on the toolbar
         {
             g.setColour (colour::ledOn.withAlpha (0.8f));
@@ -3658,7 +3663,7 @@ void SaveStatus::paint (juce::Graphics& g)
     content.removeFromLeft (6.0f);
     g.setFont (font (type::small));
     g.setColour (state == SaveState::fresh ? colour::textSecondary : colour::textPrimary);
-    g.drawFittedText (text, content.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    g.drawFittedText (text, content.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
 }
 
 void SaveStatus::mouseUp (const juce::MouseEvent& e)
@@ -3967,7 +3972,7 @@ void PinnedBar::paint (juce::Graphics& g)
     if (names.isEmpty()) // (the panel shown with nothing pinned yet: how to pin)
     {
         g.setColour (colour::textSecondary);
-        g.drawFittedText (tr ("Pin actions from the command palette"), getLocalBounds().reduced (4, 2), juce::Justification::centred, 2, 0.8f);
+        g.drawFittedText (tr ("Pin actions from the command palette"), getLocalBounds().reduced (4, 2), juce::Justification::centred, 2, 1.0f);
         return;
     }
     for (std::size_t i = 0; i < chips.size(); ++i)
@@ -3993,7 +3998,7 @@ void PinnedBar::paint (juce::Graphics& g)
         g.setColour (st.lit ? colour::accent : colour::borderStrong);
         g.drawRoundedRectangle (box, radius::sm, 1.0f);
         g.setColour (! st.enabled ? colour::textDisabled : st.lit || under ? colour::textPrimary : colour::textPrimary.withAlpha (0.88f));
-        g.drawFittedText (names[(int) i], r.reduced (8, 0), juce::Justification::centred, 1, 0.85f);
+        g.drawFittedText (names[(int) i], r.reduced (8, 0), juce::Justification::centred, 1, 1.0f);
     }
     if (dragging && dragTo >= 0 && dragTo <= (int) chips.size() && ! chips.empty())
     {

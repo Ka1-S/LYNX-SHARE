@@ -85,12 +85,12 @@ public:
         const auto first = text.removeFromTop (b.getHeight() * 0.5f).withTrimmedTop (2.0f);
         g.setColour (juce::Colours::white.withAlpha (0.95f * alpha));
         g.setFont (theme::font (15.0f));
-        g.drawFittedText (plainHint (shown.text), first.toNearestInt(), juce::Justification::topLeft, 2, 0.85f);
+        g.drawFittedText (plainHint (shown.text), first.toNearestInt(), juce::Justification::topLeft, 2, 1.0f);
         if (shown.value.isNotEmpty())
         {
             g.setColour ((shownLive ? theme::colour::accent : juce::Colour (0xffa9b0b3)).withAlpha (alpha));
             g.setFont (theme::font (15.0f).italicised());
-            g.drawFittedText (shown.value, text.withTrimmedBottom (6.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.85f);
+            g.drawFittedText (shown.value, text.withTrimmedBottom (6.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
         }
         if (shown.automatable) // FL's record dot: the control can be automated
         {

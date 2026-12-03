@@ -323,7 +323,7 @@ public:
         g.setColour (theme::colour::textPrimary);
         g.setFont (theme::font (theme::type::title, true));
         auto titleRow = area.removeFromTop (24);
-        g.drawFittedText (tr (tour::title (step)), titleRow, juce::Justification::centredLeft, 1, 0.85f);
+        g.drawFittedText (tr (tour::title (step)), titleRow, juce::Justification::centredLeft, 1, 1.0f);
         if (stepDone && ! end)
         {
             g.setColour (theme::colour::ledOn);
@@ -333,7 +333,7 @@ public:
         area.removeFromTop (4);
         g.setColour (theme::colour::textSecondary);
         g.setFont (theme::font (theme::type::body));
-        g.drawFittedText (tr (tour::text (step)), area.removeFromTop (58), juce::Justification::topLeft, 3, 0.9f);
+        g.drawFittedText (tr (tour::text (step)), area.removeFromTop (58), juce::Justification::topLeft, 3, 1.0f);
     }
 
     void resized() override
@@ -397,10 +397,10 @@ public:
             auto text = getLocalBounds().reduced (18, 10);
             g.setColour (primary ? theme::colour::onAccent : theme::colour::textPrimary);
             g.setFont (theme::font (theme::type::title, true));
-            g.drawFittedText (name, text.removeFromTop (22), juce::Justification::centredLeft, 1, 0.85f);
+            g.drawFittedText (name, text.removeFromTop (22), juce::Justification::centredLeft, 1, 1.0f);
             g.setColour (primary ? theme::colour::onAccent.withAlpha (0.85f) : theme::colour::textSecondary);
             g.setFont (theme::font (theme::type::small));
-            g.drawFittedText (help, text, juce::Justification::topLeft, 2, 0.9f);
+            g.drawFittedText (help, text, juce::Justification::topLeft, 2, 1.0f);
         }
         void mouseEnter (const juce::MouseEvent&) override { repaint(); }
         void mouseExit (const juce::MouseEvent&) override { repaint(); }

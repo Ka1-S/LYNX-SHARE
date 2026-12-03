@@ -1613,7 +1613,7 @@ void MainComponent::paint (juce::Graphics& g)
         if (const auto rest = titleArea.withTrimmedLeft (people > 0 ? people + 10 : 0); rest.getWidth() >= 50)
             g.drawFittedText ((engine.isModified() ? juce::String ("* ") : juce::String()) + name
                                   + (engine.pluginsOff() ? " " + tr ("(third-party plugins off)") : juce::String()), // round 190ap
-                              rest, juce::Justification::centredRight, 1, 0.8f);
+                              rest, juce::Justification::centredRight, 1, 1.0f);
     }
 
     // captions that name the snap and pattern selectors, after their icons (the magnet is a button)
@@ -1803,7 +1803,8 @@ void MainComponent::resized()
         // leaves ~350 px for the menu, and de's eight titles take ~395-440 px even with the tight padding, so the Chord
         // panel and the output scope dropped while English keeps them. Before a panel goes, the menu gives up width:
         // level 3 draws the titles in the condensed face (Open Sans Condensed, ~78 % as wide, the face of Settings >
-        // "Condensed labels"), level 4 also squeezes them horizontally, by just enough and never below 0.9. Translated
+        // "Condensed labels"), level 4 also sets them smaller, by just enough and never below 0.9 (issue #379, round 190ul:
+        // a smaller size of the condensed face, no longer squeezed horizontally). Translated
         // menus only: English (and an English menu at any width) keeps its layout to the pixel.
         const auto mayCondense = i18n::current() != "en";
         const auto condensedMenuWidth = [&] (double scale) {
@@ -13921,17 +13922,18 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
                     g.drawText (keys, x, y + 1, keyWidth, 18, juce::Justification::centred);
                     g.setColour (colour::textSecondary);
                     g.setFont (font (type::body));
-                    // (round 190oj WG-4: an action that does not fit on one line at 85 % takes two lines, instead of "res...")
+                    // (round 190oj WG-4: an action that does not fit on one line takes two lines, instead of "res..."; issue
+                    // #379, round 190ul: no longer squeezed to 85 % on one line first)
                     const auto& action = row.action; // (round 190rs's "Save new version / open": keys::sheet::description)
                     const auto room = columnWidth - keyWidth - 10;
-                    if (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), action) * 0.85f > (float) room)
+                    if (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), action) > (float) room)
                     {
-                        g.drawFittedText (action, x + keyWidth + 10, y, room, 38, juce::Justification::centredLeft, 2, 0.9f);
+                        g.drawFittedText (action, x + keyWidth + 10, y, room, 38, juce::Justification::centredLeft, 2, 1.0f);
                         y += 40;
                     }
                     else
                     {
-                        g.drawFittedText (action, x + keyWidth + 10, y, room, 20, juce::Justification::centredLeft, 1, 0.85f);
+                        g.drawFittedText (action, x + keyWidth + 10, y, room, 20, juce::Justification::centredLeft, 1, 1.0f);
                         y += 24;
                     }
                 }
@@ -13961,7 +13963,7 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
                 g.drawText (keys, x, y + 1, keyWidth, 18, juce::Justification::centred);
                 g.setColour (colour::textSecondary);
                 g.setFont (font (type::body));
-                g.drawFittedText (text, x + keyWidth + 10, y, columnWidth - keyWidth - 10, 20, juce::Justification::centredLeft, 1, 0.8f);
+                g.drawFittedText (text, x + keyWidth + 10, y, columnWidth - keyWidth - 10, 20, juce::Justification::centredLeft, 1, 1.0f);
                 y += 22;
             }
         }

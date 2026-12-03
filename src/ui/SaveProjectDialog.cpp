@@ -93,7 +93,7 @@ public:
         location.setComponentID ("location");
         location.setFont (theme::font (theme::type::body)); // (FL: the same size as the labels)
         location.setColour (juce::Label::textColourId, theme::colour::textSecondary);
-        location.setMinimumHorizontalScale (0.6f);
+        location.setMinimumHorizontalScale (1.0f);
         addAndMakeVisible (location);
 
         autoButton.setComponentID ("auto");
@@ -128,7 +128,7 @@ public:
         createdLabel.setText (tr ("files created for this project to the folder"), juce::dontSendNotification);
         createdLabel.setFont (theme::font (theme::type::body));
         createdLabel.setColour (juce::Label::textColourId, theme::colour::textSecondary);
-        createdLabel.setMinimumHorizontalScale (0.7f);
+        createdLabel.setMinimumHorizontalScale (1.0f);
         addAndMakeVisible (createdLabel);
 
         infoHeader.setComponentID ("info");

@@ -56,7 +56,9 @@ TEST (textfit190oo_knob_captions)
     using lynx::textfit::captionFit;
     // the Misc page: 50 px pitch, 46 px for the caption
     CHECK (captionFit (40.0f, 46.0f, true, true) == CaptionFit::normal);    // en "CUT GROUP"
-    CHECK (captionFit (57.0f, 46.0f, false, true) == CaptionFit::normal);   // de "WIEDERHOLEN": squeezed to ~0.81
+    CHECK (captionFit (57.0f, 46.0f, false, true) == CaptionFit::smallFace); // de "WIEDERHOLEN": the 9 px face (was squeezed to ~0.81; #379)
+    CHECK (captionFit (57.0f, 46.0f, false, true, 0.8f) == CaptionFit::normal); // (the old 80 % rule, when asked)
+    CHECK (captionFit (46.0f, 46.0f, false, true) == CaptionFit::normal);   // fits exactly
     CHECK (captionFit (69.0f, 46.0f, true, true) == CaptionFit::twoLines);  // ru "ГРУППА ОБРЕЗКИ"
     CHECK (captionFit (69.0f, 46.0f, true, false) == CaptionFit::smallFace); // no room for a second line
     CHECK (captionFit (65.0f, 46.0f, false, true) == CaptionFit::smallFace); // one long word never breaks

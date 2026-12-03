@@ -69,7 +69,7 @@ inline void caption (juce::Graphics& g, juce::Rectangle<float> a, float s, const
 {
     g.setColour (colour::textSecondary);
     g.setFont (font (juce::jmax (8.0f, 9.5f * s), true));
-    g.drawFittedText (text, a.reduced (4.0f * s, 2.0f * s).toNearestInt(), j, 2, 0.7f);
+    g.drawFittedText (text, a.reduced (4.0f * s, 2.0f * s).toNearestInt(), j, 2, 1.0f);
 }
 
 // the response of a setting, measured once per setting (a few ms) and kept for the next paints
@@ -563,7 +563,7 @@ inline void paintDistructorModule (juce::Graphics& g, juce::Rectangle<float> a, 
                              : parsed ? tr ("Empty slot") : (index == 0 ? tr ("Modules come from an FL Studio Distructor preset or project") : juce::String());
     g.setColour (module && ! module->bypass && fx.enabled ? colour::textPrimary : colour::textDisabled);
     g.setFont (font (juce::jmax (8.5f, 10.5f * s), module.has_value()));
-    g.drawFittedText (text, a.reduced (6.0f * s).toNearestInt(), juce::Justification::centred, 4, 0.8f);
+    g.drawFittedText (text, a.reduced (6.0f * s).toNearestInt(), juce::Justification::centred, 4, 1.0f);
 }
 } // namespace detail
 

@@ -74,7 +74,7 @@ void drawToggle (juce::Graphics& g, juce::Rectangle<int> r, const juce::String& 
     g.setColour (on ? c::bg0 : c::textSecondary);
     g.setFont (theme::font (theme::type::caption, on));
     if (fit) // (round 190oj, the monitor switch: a name wider than its part narrows a little rather than losing letters)
-        textcache::drawFittedText (g, text, r.reduced (1, 0), juce::Justification::centred, 1, 0.75f);
+        textcache::drawFittedText (g, text, r.reduced (1, 0), juce::Justification::centred, 1, 1.0f);
     else
         textcache::drawText (g, text, r, juce::Justification::centred, false);
 }
@@ -1354,7 +1354,7 @@ void SessionMixerComponent::paintStripLive (juce::Graphics& g, int column, int s
         const auto r = partBounds (column, part);
         liveWell (g, r, on ? lv::on : hot (part) ? lv::raised : lv::well);
         g.setColour (on ? lv::ink : lv::text); // (round 190oj: narrows a little rather than losing letters: "Aut")
-        textcache::drawFittedText (g, t, r.reduced (1, 0), juce::Justification::centred, 1, 0.75f);
+        textcache::drawFittedText (g, t, r.reduced (1, 0), juce::Justification::centred, 1, 1.0f);
     };
     const auto label = [&] (int y, const juce::String& t) { text (t, { content.getX() + 4, y, content.getWidth() - 8, 12 }, juce::Justification::centredLeft); };
     if (sections.io > 0 && main) // round 190nc (DL-110): Cue Out over Main Out (190mv B1 co3.png)

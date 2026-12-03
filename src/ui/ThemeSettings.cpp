@@ -567,7 +567,7 @@ public:
             g.drawRect (thumb.expanded (on ? 2 : 1), on ? 2 : 1);
             g.setColour (on ? colour::textPrimary : colour::textSecondary);
             g.setFont (font (type::body, on));
-            g.drawFittedText (list[(std::size_t) i].name, cell.withTop (thumb.getBottom() + 3).withHeight (nameHeight - 3), juce::Justification::centred, 1, 0.8f);
+            g.drawFittedText (list[(std::size_t) i].name, cell.withTop (thumb.getBottom() + 3).withHeight (nameHeight - 3), juce::Justification::centred, 1, 1.0f);
         }
     }
     void mouseMove (const juce::MouseEvent& e) override { setHovered (indexAt (e.getPosition())); }
@@ -634,7 +634,7 @@ public:
         }
         g.setColour (getToggleState() ? colour::textPrimary : colour::textSecondary);
         g.setFont (font (type::small, ! automatic)); // (a colour of the user's own: its name in bold)
-        g.drawFittedText (getButtonText(), getLocalBounds().withTop ((int) circle.getBottom() + 4), juce::Justification::centredTop, 1, 0.75f);
+        g.drawFittedText (getButtonText(), getLocalBounds().withTop ((int) circle.getBottom() + 4), juce::Justification::centredTop, 1, 1.0f);
     }
 };
 
@@ -783,7 +783,7 @@ public:
             l.setJustificationType (juce::Justification::centredTop);
             l.setFont (theme::font (theme::type::small));
             l.setColour (juce::Label::textColourId, theme::colour::textSecondary);
-            l.setMinimumHorizontalScale (0.75f);
+            l.setMinimumHorizontalScale (1.0f);
             add (k);
             add (l);
         }

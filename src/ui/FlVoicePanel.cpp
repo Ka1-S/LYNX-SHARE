@@ -503,7 +503,7 @@ private:
         l.setJustificationType (juce::Justification::centred);
         l.setFont (theme::font (theme::type::caption).withHeight (9.5f));
         l.setColour (juce::Label::textColourId, theme::colour::textSecondary);
-        l.setMinimumHorizontalScale (0.6f);
+        l.setMinimumHorizontalScale (1.0f);
         l.setBorderSize ({});
         l.setInterceptsMouseClicks (false, false);
         addAndMakeVisible (l);

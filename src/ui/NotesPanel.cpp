@@ -60,7 +60,7 @@ NotesPanel::NotesPanel (AudioEngine& e, Hooks h) : engine (e), hooks (std::move 
     addAndMakeVisible (modeBox);
 
     targetLabel.setFont (theme::font (theme::type::body, true));
-    targetLabel.setMinimumHorizontalScale (0.75f);
+    targetLabel.setMinimumHorizontalScale (1.0f);
     addAndMakeVisible (targetLabel);
 
     editor.setMultiLine (true, true); // (word wrap)
@@ -77,7 +77,7 @@ NotesPanel::NotesPanel (AudioEngine& e, Hooks h) : engine (e), hooks (std::move 
     footer.setFont (theme::font (theme::type::caption));
     footer.setColour (juce::Label::textColourId, theme::colour::textSecondary);
     footer.setJustificationType (juce::Justification::topLeft);
-    footer.setMinimumHorizontalScale (0.9f);
+    footer.setMinimumHorizontalScale (1.0f);
     addAndMakeVisible (footer);
 
     setFloating (false);

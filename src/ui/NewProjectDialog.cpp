@@ -257,7 +257,7 @@ public:
         folderValue.setFont (theme::font (theme::type::body));
         folderValue.setColour (juce::Label::textColourId, theme::colour::textPrimary);
         folderValue.setColour (juce::Label::backgroundColourId, theme::colour::bg0);
-        folderValue.setMinimumHorizontalScale (0.6f);
+        folderValue.setMinimumHorizontalScale (1.0f);
         addAndMakeVisible (folderValue);
         chooseFolder.onClick = [this] { pickFolder(); };
         addAndMakeVisible (chooseFolder);
@@ -272,7 +272,7 @@ public:
         addAndMakeVisible (ownFolder);
         pathNote.setFont (theme::font (theme::type::small));
         pathNote.setColour (juce::Label::textColourId, theme::colour::textDisabled);
-        pathNote.setMinimumHorizontalScale (0.5f);
+        pathNote.setMinimumHorizontalScale (1.0f);
         addAndMakeVisible (pathNote);
 
         label (tempoLabel, tr ("Tempo"));

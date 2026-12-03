@@ -2264,7 +2264,7 @@ public:
         g.setColour (colour::textPrimary);
         g.setFont (font (type::body, true));
         const auto headW = juce::jmin (text.getWidth(), juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), head) + 1);
-        g.drawFittedText (head, text.withWidth (headW), juce::Justification::centredLeft, 1, 0.9f);
+        g.drawFittedText (head, text.withWidth (headW), juce::Justification::centredLeft, 1, 1.0f);
         if (head.length() < title.length())
         {
             g.setColour (colour::textSecondary);

@@ -71,7 +71,7 @@ public:
         }
         g.setColour (theme::colour::textSecondary);
         g.setFont (theme::font (theme::type::small));
-        g.drawFittedText (about, getLocalBounds().withTrimmedLeft (box.getRight() + 6).withTrimmedRight (4), juce::Justification::centredLeft, 1, 0.85f);
+        g.drawFittedText (about, getLocalBounds().withTrimmedLeft (box.getRight() + 6).withTrimmedRight (4), juce::Justification::centredLeft, 1, 1.0f);
     }
 
 private:

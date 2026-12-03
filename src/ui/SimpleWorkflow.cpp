@@ -167,10 +167,10 @@ public:
         text = text.withSizeKeepingCentre (text.getWidth(), juce::jmin (text.getHeight(), 20 + (int) std::ceil ((float) lines * helpFont.getHeight())));
         g.setColour (theme::colour::textPrimary);
         g.setFont (theme::font (theme::type::title, true));
-        g.drawFittedText (name, text.removeFromTop (20), juce::Justification::centredLeft, 1, 0.85f);
+        g.drawFittedText (name, text.removeFromTop (20), juce::Justification::centredLeft, 1, 1.0f);
         g.setColour (theme::colour::textSecondary);
         g.setFont (helpFont);
-        g.drawFittedText (help, text, juce::Justification::topLeft, lines, 0.85f);
+        g.drawFittedText (help, text, juce::Justification::topLeft, lines, 1.0f);
     }
 
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
@@ -519,13 +519,13 @@ private:
             g.setFont (theme::font (theme::type::body, true));
             if (tempo.isEmpty())
             {
-                g.drawFittedText (getName(), text, juce::Justification::centredLeft, 1, 0.85f);
+                g.drawFittedText (getName(), text, juce::Justification::centredLeft, 1, 1.0f);
                 return;
             }
-            g.drawFittedText (getName(), text.removeFromTop (text.getHeight() / 2 + 1), juce::Justification::bottomLeft, 1, 0.85f);
+            g.drawFittedText (getName(), text.removeFromTop (text.getHeight() / 2 + 1), juce::Justification::bottomLeft, 1, 1.0f);
             g.setColour (theme::colour::textSecondary);
             g.setFont (theme::font (theme::type::small));
-            g.drawFittedText (tempo, text, juce::Justification::topLeft, 1, 0.9f);
+            g.drawFittedText (tempo, text, juce::Justification::topLeft, 1, 1.0f);
         }
 
     private:

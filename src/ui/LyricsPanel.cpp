@@ -185,7 +185,7 @@ LyricsPanel::LyricsPanel (AudioEngine& e, Hooks h) : engine (e), hooks (std::mov
 
     footer.setFont (theme::font (theme::type::caption));
     footer.setColour (juce::Label::textColourId, theme::colour::textSecondary);
-    footer.setMinimumHorizontalScale (0.8f);
+    footer.setMinimumHorizontalScale (1.0f);
     addAndMakeVisible (footer);
 
     refresh();

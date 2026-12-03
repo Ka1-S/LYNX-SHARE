@@ -356,7 +356,7 @@ bool paint (juce::Graphics& g, const juce::String& id, juce::Rectangle<float> r,
             g.setColour (colour::textSecondary);
             g.setFont (font (juce::jmax (7.0f, 9.0f * s), true));
             g.drawFittedText (caps (tr (styles[(int) styleOf (p[(std::size_t) bandParam (b, 0)])])) + "\n" + juce::String (drive, 1) + " dB",
-                              area.reduced (2.0f * s).toNearestInt(), juce::Justification::centred, 2, 0.6f);
+                              area.reduced (2.0f * s).toNearestInt(), juce::Justification::centred, 2, 1.0f);
         }
         g.setColour (colour::textSecondary);
         for (int k = 1; k < nb; ++k)

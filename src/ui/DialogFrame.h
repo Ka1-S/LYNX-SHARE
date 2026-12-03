@@ -111,14 +111,14 @@ inline void styleTitle (juce::Label& title)
     title.setFont (titleFont());
     title.setColour (juce::Label::textColourId, theme::colour::textPrimary);
     title.setJustificationType (juce::Justification::centred);
-    title.setMinimumHorizontalScale (0.8f);
+    title.setMinimumHorizontalScale (1.0f);
 }
 
 inline void paintTitle (juce::Graphics& g, juce::Rectangle<int> card, const juce::String& title)
 {
     g.setColour (theme::colour::textPrimary);
     g.setFont (titleFont());
-    g.drawFittedText (title, titleRow (card).reduced (48, 0), juce::Justification::centred, 1, 0.8f);
+    g.drawFittedText (title, titleRow (card).reduced (48, 0), juce::Justification::centred, 1, 1.0f);
 }
 
 // SG-21: one accent button per dialog, the Return default; the others are secondary (bg4).
@@ -214,7 +214,7 @@ public:
         g.setColour (fg);
         g.setFont (font);
         const auto area = getLocalBounds().reduced (8, 0);
-        g.drawFittedText (text, area, juce::Justification::centred, 1, 0.85f);
+        g.drawFittedText (text, area, juce::Justification::centred, 1, 1.0f);
         if (juce::isPositiveAndBelow (letterIndex, text.length()))
         {
             // the access letter, underlined 1 px under the baseline (whole pixels)

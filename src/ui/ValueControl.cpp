@@ -360,10 +360,10 @@ public:
         g.drawLine ({ base, tip }, 2.5f);
         g.setColour (colour::textPrimary);
         g.setFont (font (type::body, true));
-        g.drawFittedText (spec.text (value), cap.reduced (8.0f).toNearestInt(), juce::Justification::centred, 2, 0.7f);
+        g.drawFittedText (spec.text (value), cap.reduced (8.0f).toNearestInt(), juce::Justification::centred, 2, 1.0f);
         g.setColour (colour::textSecondary);
         g.setFont (font (type::small));
-        g.drawFittedText (spec.name, caption.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+        g.drawFittedText (spec.name, caption.toNearestInt(), juce::Justification::centred, 1, 1.0f);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -634,7 +634,7 @@ void hideValueTip()
 // --- hints -------------------------------------------------------------------------------------
 
 void drawFittingText (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, juce::Justification just, juce::Font font,
-                      float minHeight, float room, float minScale)
+                      float minHeight, float room)
 {
     room = juce::jmax (area.getWidth(), room);
     auto width = juce::GlyphArrangement::getStringWidth (font, text);
@@ -653,7 +653,7 @@ void drawFittingText (juce::Graphics& g, const juce::String& text, juce::Rectang
               : just.testFlags (juce::Justification::right) ? area.withLeft (area.getRight() - w)
                                                             : area.withSizeKeepingCentre (w, area.getHeight());
     }
-    g.drawFittedText (text, box.toNearestInt(), just, 1, minScale);
+    g.drawFittedText (text, box.toNearestInt(), just, 1, 1.0f);
 }
 
 void setHint (juce::Component& c, const juce::String& text, bool hasMenu, bool automatable)

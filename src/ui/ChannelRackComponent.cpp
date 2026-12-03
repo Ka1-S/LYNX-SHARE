@@ -2726,13 +2726,13 @@ void ChannelRackComponent::paintLane (juce::Graphics& g)
         auto name = tr (notetools::stepLevelName (tab, 2));
         for (int size = 1; size >= 0 && juce::GlyphArrangement::getStringWidth (font, name) > r.getWidth() - 6.0f; --size)
             name = tr (notetools::stepLevelName (tab, size));
-        textcache::drawFittedText (g, name, r.toNearestInt(), juce::Justification::centred, 1, 0.8f);
+        textcache::drawFittedText (g, name, r.toNearestInt(), juce::Justification::centred, 1, 1.0f);
     }
 
     g.setColour (textDisabled);
     g.setFont (theme::font (theme::type::caption));
     textcache::drawFittedText (g, tr ("Drag: set  ·  Ctrl+drag: scale all  ·  Right-drag: ramp  ·  Alt+click: reset"),
-                      juce::Rectangle<int> (12, lane.getBottom() - 20, gridLeft() - 24, 16), juce::Justification::centredLeft, 1, 0.8f);
+                      juce::Rectangle<int> (12, lane.getBottom() - 20, gridLeft() - 24, 16), juce::Justification::centredLeft, 1, 1.0f);
 
     const auto top = (float) lane.getY() + 6.0f, bottom = (float) lane.getBottom() - 6.0f;
     const auto bipolar = notetools::graphIsBipolar (graphLevel);
@@ -2799,7 +2799,7 @@ void ChannelRackComponent::paintLane (juce::Graphics& g)
                 g.setColour (bg0);
                 g.setFont (theme::font (theme::type::caption));
                 textcache::drawFittedText (g, juce::String (notetools::levelText (level, (float) first.key / 127.0f)), block.toNearestInt(),
-                                           juce::Justification::centred, 1, 0.6f);
+                                           juce::Justification::centred, 1, 1.0f);
             }
             continue;
         }

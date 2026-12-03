@@ -538,7 +538,7 @@ public:
                 names.add (juce::String (t) + " " + juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str()));
             tracksText.setText (names.joinIntoString (", "), juce::dontSendNotification);
             tracksText.setTooltip (names.joinIntoString ("\n"));
-            tracksText.setMinimumHorizontalScale (0.7f);
+            tracksText.setMinimumHorizontalScale (1.0f);
             tracksText.setFont (theme::font (theme::type::small));
             tracksText.setColour (juce::Label::textColourId, theme::colour::textPrimary);
             addAndMakeVisible (tracksText);
@@ -649,8 +649,8 @@ public:
         addAndMakeVisible (infoLabel);
         warningLabel.setFont (theme::font (theme::type::small));
         warningLabel.setColour (juce::Label::textColourId, theme::colour::warning);
-        infoLabel.setMinimumHorizontalScale (0.7f); // (round 165c: the real-time line is longer)
-        warningLabel.setMinimumHorizontalScale (0.7f);
+        infoLabel.setMinimumHorizontalScale (1.0f); // (round 165c: the real-time line is longer)
+        warningLabel.setMinimumHorizontalScale (1.0f);
         addAndMakeVisible (warningLabel);
 
         // issue #215 (round 190ng): the file name with wildcards (core/ExportNaming.h), the list to click, the name it gives
@@ -674,7 +674,7 @@ public:
         folderButton.onClick = [this] { chooseExportFolder(); };
         namePreview.setFont (theme::font (theme::type::small));
         namePreview.setColour (juce::Label::textColourId, theme::colour::textSecondary);
-        namePreview.setMinimumHorizontalScale (0.7f);
+        namePreview.setMinimumHorizontalScale (1.0f);
         for (auto* c : std::initializer_list<juce::Component*> { &nameLabel, &nameEditor, &wildcardButton, &folderButton, &namePreview })
             addChildComponent (c);
         for (auto* c : std::initializer_list<juce::Component*> { &nameLabel, &nameEditor, &wildcardButton, &folderButton, &namePreview })

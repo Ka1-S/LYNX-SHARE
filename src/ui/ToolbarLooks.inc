@@ -979,7 +979,7 @@ void MainComponent::paintLookToolbar (juce::Graphics& g)
         if (const auto rest = titleArea.withTrimmedLeft (people > 0 ? people + 10 : 0); rest.getWidth() >= 50)
             g.drawFittedText ((engine.isModified() ? juce::String ("* ") : juce::String()) + name
                                   + (engine.pluginsOff() ? " " + tr ("(third-party plugins off)") : juce::String()),
-                              rest, juce::Justification::centredRight, 1, 0.8f);
+                              rest, juce::Justification::centredRight, 1, 1.0f);
     }
 }
 

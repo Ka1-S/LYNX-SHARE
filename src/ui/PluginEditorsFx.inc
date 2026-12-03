@@ -99,7 +99,7 @@
             g.setColour (colour::textSecondary);
             g.setFont (font (juce::jmax (7.0f, 8.5f * s)));
             g.drawFittedText (b.labels[(std::size_t) i], juce::Rectangle<float> (cell.getX() - 6.0f * s, area.getBottom() + 1.0f, cell.getWidth() + 12.0f * s, 12.0f * s).toNearestInt(),
-                              juce::Justification::centred, 1, 0.6f);
+                              juce::Justification::centred, 1, 1.0f);
         }
         if (b.bipolar)
         {

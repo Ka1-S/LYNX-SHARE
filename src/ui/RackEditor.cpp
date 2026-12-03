@@ -995,7 +995,7 @@ struct RackView::Impl
             g.setColour (lit ? col::accent : col::bg4);
             g.fillRoundedRectangle (b, theme::radius::sm);
             g.setColour (lit ? col::onAccent : col::textSecondary);
-            g.drawFittedText (columnLabel (items[(std::size_t) k]), b.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+            g.drawFittedText (columnLabel (items[(std::size_t) k]), b.toNearestInt(), juce::Justification::centred, 1, 1.0f);
         }
 
         if (const auto save = saveButton(); ! save.isEmpty() && save.getY() > (items.empty() ? column.getY() : columnButton ((int) items.size() - 1).getBottom()))
@@ -1103,11 +1103,11 @@ struct RackView::Impl
             g.setColour (live ? (mapped ? theme::livelook::padName : theme::livelook::raised) : mapped ? col::info.withAlpha (0.35f) : col::bg3);
             g.fillRoundedRectangle (plate, live ? 0.0f : theme::radius::sm);
             g.setColour (live ? (mapped ? theme::livelook::ink : theme::livelook::text) : mapped ? col::textPrimary : col::textDisabled);
-            g.drawFittedText (macroName (m), plate.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.8f);
+            g.drawFittedText (macroName (m), plate.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 1.0f);
             auto valueRow = cell.withTrimmedBottom (owner.mapping ? 15 : 0);
             valueRow = valueRow.removeFromBottom (13);
             g.setColour (live ? theme::livelook::text : mapped ? col::textPrimary : col::textSecondary);
-            g.drawFittedText (macroText (m, r.macros[(std::size_t) m].value), valueRow, juce::Justification::centred, 1, 0.8f);
+            g.drawFittedText (macroText (m, r.macros[(std::size_t) m].value), valueRow, juce::Justification::centred, 1, 1.0f);
             if (owner.mapping && live) // round 190nc: Live's Map pill (190my l8 x 274..316 y 889..901)
             {
                 const auto button = mapButton (m).toFloat();
@@ -1175,7 +1175,7 @@ struct RackView::Impl
             g.setColour (col::textSecondary);
             const auto title = [&g] (const juce::String& text, juce::Rectangle<int> cell) {
                 if (! cell.isEmpty())
-                    g.drawFittedText (text, cell.reduced (2, 0), juce::Justification::centredLeft, 1, 0.7f);
+                    g.drawFittedText (text, cell.reduced (2, 0), juce::Justification::centredLeft, 1, 1.0f);
             };
             title (tr ("Chain"), head.name);
             title (tr ("Receive"), head.receive);
@@ -1222,7 +1222,7 @@ struct RackView::Impl
                 g.setColour (col::bg4);
                 g.fillRoundedRectangle (b, theme::radius::sm);
                 g.setColour (enabled ? col::textPrimary : col::textDisabled);
-                g.drawFittedText (text, b.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.7f);
+                g.drawFittedText (text, b.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 1.0f);
             };
             if (r.drum && ! isReturn)
             {
@@ -1239,7 +1239,7 @@ struct RackView::Impl
                     g.setColour (col::info.withAlpha (send.on ? 0.55f : 0.2f));
                     g.fillRoundedRectangle (cell.withWidth (cell.getWidth() * std::clamp (rack::volumeValue (send.level) / rack::unityVolume, 0.0f, 1.0f)), theme::radius::sm);
                     g.setColour (send.on ? col::textPrimary : col::textDisabled);
-                    g.drawFittedText (volumeText (send.level), cell.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                    g.drawFittedText (volumeText (send.level), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                 }
             }
             if (! cells.vol.isEmpty())
@@ -1396,7 +1396,7 @@ struct RackView::Impl
                     g.setColour (key == selected ? ll::selectionUnfocused : chain.active ? ll::padName : ll::padName.withMultipliedBrightness (0.7f));
                     g.fillRect (nameArea);
                     g.setColour (ll::ink);
-                    g.drawFittedText (str (chain.name), nameArea.reduced (3, 0), juce::Justification::centredTop, 2, 0.75f);
+                    g.drawFittedText (str (chain.name), nameArea.reduced (3, 0), juce::Justification::centredTop, 2, 1.0f);
                     const bool lit[] { ! chain.active, previewKey == key, chain.solo };
                     const char* labels[] { "M", "\xe2\x96\xb6", "S" };
                     const juce::Colour on[] { col::warning, col::accent, col::warning };
@@ -1419,7 +1419,7 @@ struct RackView::Impl
                     g.setColour (chain.active ? tint : tint.withSaturation (0.1f).darker (0.6f));
                     g.fillRect (pad.withHeight (3).reduced (2, 0));
                     g.setColour (chain.active ? col::textPrimary : col::textDisabled);
-                    g.drawFittedText (str (chain.name), pad.withTrimmedTop (4).withTrimmedBottom (15).reduced (3, 0), juce::Justification::centred, 2, 0.75f);
+                    g.drawFittedText (str (chain.name), pad.withTrimmedTop (4).withTrimmedBottom (15).reduced (3, 0), juce::Justification::centred, 2, 1.0f);
                     // Mute (lit when the pad is muted), Play (held: the preview), Solo
                     const bool lit[] { ! chain.active, previewKey == key, chain.solo };
                     const char* labels[] { "M", "\xe2\x96\xb6", "S" };
@@ -1535,7 +1535,7 @@ struct RackView::Impl
             g.setColour (enabled ? col::ledOn : col::ledOff);
             g.fillEllipse (title.removeFromLeft (12).toFloat().withSizeKeepingCentre (9.0f, 9.0f));
             g.setColour (col::textPrimary);
-            g.drawFittedText (nodeName (n), title.withTrimmedLeft (4), juce::Justification::centredLeft, 1, 0.8f);
+            g.drawFittedText (nodeName (n), title.withTrimmedLeft (4), juce::Justification::centredLeft, 1, 1.0f);
             g.setColour (col::textSecondary);
             const auto kind = node.generator ? (node.channel.instrument == InstrumentKind::vfx ? tr ("MIDI effect") : tr ("Instrument")) : tr ("Effect");
             g.drawText (kind, card.withTrimmedTop (24).withHeight (14), juce::Justification::centred);
@@ -1753,7 +1753,7 @@ struct RackView::Impl
             const auto cell = juce::Rectangle<int> (x, head.getY(), widths[(std::size_t) k], head.getHeight());
             g.setColour (ll::text);
             g.setFont (theme::font (theme::type::small, true));
-            g.drawFittedText (titles[k], cell.reduced (4, 0).withTrimmedRight (k == 0 ? 12 : 0), juce::Justification::centredLeft, 1, 0.75f);
+            g.drawFittedText (titles[k], cell.reduced (4, 0).withTrimmedRight (k == 0 ? 12 : 0), juce::Justification::centredLeft, 1, 1.0f);
             if (k == 0) // (Live sorts by macro: its ▲, rows of whole pixels)
             {
                 g.setColour (juce::Colour (0xff5c5c5c));
@@ -1792,7 +1792,7 @@ struct RackView::Impl
                     g.setColour (low ? liveMinField : liveMaxField);
                     g.fillRect (field.reduced (1));
                     g.setColour (ll::text);
-                    g.drawFittedText (mappingValueText (mp, low ? mp.min : mp.max), field.reduced (1, 0), juce::Justification::centred, 1, 0.7f);
+                    g.drawFittedText (mappingValueText (mp, low ? mp.min : mp.max), field.reduced (1, 0), juce::Justification::centred, 1, 1.0f);
                 }
             }
         if (i == 0)
@@ -1825,9 +1825,9 @@ struct RackView::Impl
                 if (row.getBottom() > mapList.getBottom())
                     return;
                 g.setColour (col::textPrimary);
-                g.drawFittedText (macroName (m), row.removeFromLeft (widths[0]), juce::Justification::centredLeft, 1, 0.8f);
-                g.drawFittedText (mappingPath (x), row.removeFromLeft (widths[1]), juce::Justification::centredLeft, 1, 0.8f);
-                g.drawFittedText (mappingName (x), row.removeFromLeft (widths[2]), juce::Justification::centredLeft, 1, 0.8f);
+                g.drawFittedText (macroName (m), row.removeFromLeft (widths[0]), juce::Justification::centredLeft, 1, 1.0f);
+                g.drawFittedText (mappingPath (x), row.removeFromLeft (widths[1]), juce::Justification::centredLeft, 1, 1.0f);
+                g.drawFittedText (mappingName (x), row.removeFromLeft (widths[2]), juce::Justification::centredLeft, 1, 1.0f);
                 for (const auto v : { x.min, x.max })
                 {
                     auto cell = row.removeFromLeft (widths[3]).reduced (1, 1).toFloat();

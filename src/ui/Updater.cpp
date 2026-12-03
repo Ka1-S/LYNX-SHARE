@@ -1231,7 +1231,7 @@ UpdateBar::UpdateBar()
 {
     message.setFont (theme::font (theme::type::body));
     message.setColour (juce::Label::textColourId, theme::colour::textPrimary);
-    message.setMinimumHorizontalScale (0.8f);
+    message.setMinimumHorizontalScale (1.0f);
     addAndMakeVisible (message);
     for (auto* b : { &notesButton, &updateButton, &otherButton })
         addChildComponent (*b);

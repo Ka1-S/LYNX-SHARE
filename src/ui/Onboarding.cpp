@@ -29,7 +29,7 @@ public:
     {
         g.setFont (theme::font (theme::type::small));
         g.setColour (over ? cardText() : cardGrey());
-        g.drawFittedText (b.getButtonText(), b.getLocalBounds(), juce::Justification::centredRight, 1, 0.9f);
+        g.drawFittedText (b.getButtonText(), b.getLocalBounds(), juce::Justification::centredRight, 1, 1.0f);
     }
 };
 
@@ -186,7 +186,7 @@ public:
         text = text.withSizeKeepingCentre (text.getWidth(), juce::jmin (text.getHeight() - 4, block));
         g.setFont (titleFont);
         g.setColour (cardText());
-        g.drawFittedText (getButtonText(), text.removeFromTop (juce::roundToInt (titleFont.getHeight())), juce::Justification::centredLeft, 1, 0.9f);
+        g.drawFittedText (getButtonText(), text.removeFromTop (juce::roundToInt (titleFont.getHeight())), juce::Justification::centredLeft, 1, 1.0f);
         text.removeFromTop (4);
         drawWrapped (g, getDescription(), bodyFont, cardGrey(), text);
         // the chevron
@@ -228,7 +228,7 @@ public:
         {
             l->setFont (theme::font (theme::type::body));
             l->setColour (juce::Label::textColourId, l == &deviceLabel ? cardText() : cardGrey());
-            l->setMinimumHorizontalScale (0.8f);
+            l->setMinimumHorizontalScale (1.0f);
             addAndMakeVisible (*l);
         }
         int id = 1;
@@ -281,7 +281,7 @@ public:
         updatesNote.setFont (theme::font (theme::type::caption));
         updatesNote.setColour (juce::Label::textColourId, cardGrey());
         updatesNote.setJustificationType (juce::Justification::centredLeft);
-        updatesNote.setMinimumHorizontalScale (0.75f);
+        updatesNote.setMinimumHorizontalScale (1.0f);
         updatesNote.setBorderSize ({});
         if (host.updatesShown)
         {
@@ -600,7 +600,7 @@ struct Next3Card::Row final : public juce::Component
         auto text = getLocalBounds().withTrimmedLeft (42).withTrimmedRight (button.isVisible() ? button.getWidth() + 20 : 12);
         g.setFont (theme::font (theme::type::body, ! done));
         g.setColour (done ? cardGrey() : cardText());
-        g.drawFittedText (tr (onboarding::itemText (item)), text, juce::Justification::centredLeft, 2, 0.85f);
+        g.drawFittedText (tr (onboarding::itemText (item)), text, juce::Justification::centredLeft, 2, 1.0f);
     }
 
     void resized() override
@@ -694,7 +694,7 @@ void Next3Card::paint (juce::Graphics& g)
     g.drawText (tr ("Next: 3 things to try"), r.removeFromTop (24).withTrimmedRight (40), juce::Justification::centredLeft);
     g.setFont (theme::font (theme::type::body));
     g.setColour (cardGrey());
-    g.drawFittedText (tr (onboarding::next3Subtitle (choice)), r.removeFromTop (20), juce::Justification::centredLeft, 1, 0.85f);
+    g.drawFittedText (tr (onboarding::next3Subtitle (choice)), r.removeFromTop (20), juce::Justification::centredLeft, 1, 1.0f);
     if (finished)
     {
         const auto y = getHeight() - 34 - 40;

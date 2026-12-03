@@ -62,7 +62,7 @@ public:
         addAndMakeVisible (title);
         status.setFont (theme::font (theme::type::small));
         status.setColour (juce::Label::textColourId, theme::colour::textSecondary);
-        status.setMinimumHorizontalScale (0.7f);
+        status.setMinimumHorizontalScale (1.0f);
         addAndMakeVisible (status);
         empty.setFont (theme::font (theme::type::body));
         empty.setColour (juce::Label::textColourId, theme::colour::textSecondary);
