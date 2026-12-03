@@ -128,7 +128,11 @@ public:
     // The Song-mode playhead for the UI: the position folded into the song (its end goes back to the start), except
     // while the song plays on past its end (a Song-mode recording without a loop region, FL [EXEC] round 168k: the
     // counter reads 8:08 after recording a 1-bar song from bar 1; a bounce) or with a loop region
+    // (round 190us: and in the Clip-launch layout past the song's end while the loop region doesn't loop, as Live)
     double songPlayheadTicks() const noexcept;
+    // Round 190us (queue item 134): the main window switched its layout style (layoutstyle::current): the Clip-launch
+    // layout plays on past the song's end, Pattern and Simple loop there (FL). UI thread.
+    void layoutStyleChanged() noexcept { updateLinearSong(); }
     // Round 174e: how far the playhead has moved since the last audio block, for screens drawing faster than the blocks
     // come (144 Hz against 256-sample blocks, or larger buffers): the time since that block at its tempo, never more
     // than one block (so the next block's position is never passed: the playhead only moves forward). 0 when stopped.
@@ -1988,12 +1992,17 @@ private:
         return recordloop::linear (song.mode, song.loopPlays(), recordOptions.loopRecord, recordOptions.punchLoopRegion);
     }
     // the audio thread's view of the above while takes record (false when none is open)
+    // round 190us (queue item 134): the Clip-launch layout plays on past the song's end unless the loop region loops
+    // (core/SongWrap.h playsOnPastEnd), as a linear recording does: no wrap, the song's values hold past its end
+    bool playsOnPastEnd = false;
     void updateLinearSong() noexcept
     {
         const auto on = (takeCount > 0 || automationLinear || noteTakeLinear) && linearRecording();
-        liveInput.linearSong.store (on || bouncing);
+        playsOnPastEnd = songRunsOnPastEnd();
+        liveInput.linearSong.store (on || bouncing || playsOnPastEnd);
         liveInput.noLoopRegion.store ((on && song.loopPlays()) || bouncing);
     }
+    bool songRunsOnPastEnd() const noexcept;
     takes::LatencyPing ping;                       // audio thread while running (UI starts it, reads the result)
     juce::int64 lostFrames = 0;
     std::array<int, 2> pingOutputs { -1, -1 };     // callback output slots the click goes to

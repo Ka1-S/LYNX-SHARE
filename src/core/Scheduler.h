@@ -223,16 +223,32 @@ struct PlaybackLoop
 // (songStart > 0: Performance mode, the song loops back to its Start marker)
 PlaybackLoop playbackLoop (bool songMode, double loopStart, double loopEnd, double songLength, double songStart = 0.0) noexcept;
 
+// Round 190us (queue item 134; round 190uq's note "plugins still see the one-bar loop in an empty song"): how live
+// playback's transport runs in Song mode, so hosted plugins are told what plays. `live`: the app's playback (a renderer
+// with the engine's LiveInput), not an export, whose plugins keep seeing what they always did (an export's output must
+// not change). `runsOn`: the position never wraps: an empty song (core/SongWrap.h), the Clip-launch layout past the
+// song's end, a linear recording or a real-time bounce. `noLoopRegion`: the loop region is played through (a recording
+// punching on it, a bounce).
+struct HostRun
+{
+    bool live = false, runsOn = false, noLoopRegion = false;
+};
 // The position hosted plugins see (their play head): within the pattern in Pattern mode, within the song in Song
-// mode, so plugins synced to the host follow the loop like in FL instead of counting on forever.
-double hostPositionTick (const Song& song, double tick, std::int64_t songLength) noexcept; // songLength = song.songLength()
+// mode, so plugins synced to the host follow the loop like in FL instead of counting on forever (round 190us: on past
+// the song's end while live playback runs on: `run.runsOn`).
+double hostPositionTick (const Song& song, double tick, std::int64_t songLength, HostRun run = {}) noexcept; // songLength = song.songLength()
 // Issue #199 (round 190od): where that position wraps while it plays (the pattern's end in Pattern mode; the loop's
 // end, or the song's end without a loop region, in Song mode) and where it goes on from, in the same terms. at = 0: none.
+// (round 190us, live: the loop's end only while the region loops — Song::loopPlays —, the song's end while the loop
+// switch is off, none while the position runs on)
 struct HostPositionWrap
 {
     double at = 0.0, to = 0.0;
 };
-HostPositionWrap hostPositionWrap (const Song& song, std::int64_t songLength) noexcept;
+HostPositionWrap hostPositionWrap (const Song& song, std::int64_t songLength, HostRun run = {}) noexcept;
+// Whether plugins are told the transport loops (and the loop's points): an export's view: a loop range (Song::hasLoop);
+// live Song mode (round 190us): the region loops (Song::loopPlays) and isn't played through.
+bool hostLooping (const Song& song, HostRun run = {}) noexcept;
 
 // Index built once per snapshot so scheduleSong doesn't scan every note on every block:
 // song length and the longest note of each pattern. Requires notes sorted by start.

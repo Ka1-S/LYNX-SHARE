@@ -644,19 +644,25 @@ PlaybackLoop playbackLoop (bool songMode, double loopStart, double loopEnd, doub
     return { 0.0, std::max (0.0, songLength) };
 }
 
-double hostPositionTick (const Song& song, double tick, std::int64_t songLength) noexcept
+double hostPositionTick (const Song& song, double tick, std::int64_t songLength, HostRun run) noexcept
 {
     tick = std::max (0.0, tick);
     if (song.mode == PlayMode::song)
-        return song.hasLoop() ? tick : std::fmod (tick, (double) std::max<std::int64_t> (1, songLength));
+        return song.hasLoop() || (run.live && run.runsOn) ? tick : std::fmod (tick, (double) std::max<std::int64_t> (1, songLength));
     if (song.patterns.empty())
         return tick;
     const auto& pattern = song.patterns[(std::size_t) std::clamp (song.currentPattern, 0, (int) song.patterns.size() - 1)];
     return std::fmod (tick, (double) std::max<std::int64_t> (1, pattern.effectiveLength (song.meter())));
 }
 
-HostPositionWrap hostPositionWrap (const Song& song, std::int64_t songLength) noexcept
+HostPositionWrap hostPositionWrap (const Song& song, std::int64_t songLength, HostRun run) noexcept
 {
+    if (song.mode == PlayMode::song && run.live) // (round 190us: as live playback's transport wraps)
+    {
+        if (song.loopPlays() && ! run.noLoopRegion)
+            return { (double) song.loopEnd, (double) song.loopStart };
+        return run.runsOn ? HostPositionWrap {} : HostPositionWrap { (double) std::max<std::int64_t> (1, songLength), 0.0 };
+    }
     if (song.mode == PlayMode::song)
     {
         if (song.loopPlays())
@@ -667,6 +673,13 @@ HostPositionWrap hostPositionWrap (const Song& song, std::int64_t songLength) no
         return {};
     const auto& pattern = song.patterns[(std::size_t) std::clamp (song.currentPattern, 0, (int) song.patterns.size() - 1)];
     return { (double) std::max<std::int64_t> (1, pattern.effectiveLength (song.meter())), 0.0 };
+}
+
+bool hostLooping (const Song& song, HostRun run) noexcept
+{
+    if (song.mode == PlayMode::song && run.live)
+        return song.loopPlays() && ! run.noLoopRegion && ! run.runsOn;
+    return song.hasLoop();
 }
 
 // An audio clip's note (round 190ey: out of scheduleClip, so a Playlist preview plays the clip through its channel the

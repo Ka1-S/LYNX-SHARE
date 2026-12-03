@@ -1041,6 +1041,13 @@ float AudioEngine::renderOffline (const RenderOptions& options)
     // (round 190mp: FL's Half speed is a listening state: an export renders at the song's own speed)
     const auto speedBefore = transport.playSpeed.exchange (1.0, std::memory_order_relaxed);
     const juce::ScopeGuard speedBack { [this, speedBefore] { transport.playSpeed.store (speedBefore, std::memory_order_relaxed); } };
+    // (round 190us: the Clip-launch layout's playing on past the song's end is the live transport's; a render of this
+    // engine ends the song as every render does)
+    const auto playedOn = playsOnPastEnd && liveInput.linearSong.exchange (false);
+    const juce::ScopeGuard playOnBack { [this, playedOn] {
+        if (playedOn)
+            liveInput.linearSong.store (true);
+    } };
     const auto sampleRate = options.sampleRate;
     const auto& progress = options.progress;
     auto* shared = options.shared;
@@ -2202,6 +2209,12 @@ void AudioEngine::stopSound()
     liveEvents.push (e);
 }
 
+bool AudioEngine::songRunsOnPastEnd() const noexcept
+{
+    // (an export's engine has no device: it renders the song as it always did, whatever the layout)
+    return liveDevice && songwrap::playsOnPastEnd (song, layoutstyle::current() == layoutstyle::Style::clipLaunch);
+}
+
 double AudioEngine::songPlayheadTicks() const noexcept
 {
     const auto tick = juce::jmax (0.0, transport.positionTicks.load (std::memory_order_relaxed));
@@ -2929,7 +2942,7 @@ void AudioEngine::finishAudioTake()
         takeCount = 0;
     }
     overloadGuard.setRecordingAudio (false); // (round 190pz)
-    liveInput.linearSong.store (false);
+    liveInput.linearSong.store (playsOnPastEnd); // (round 190us: the Clip-launch layout plays on past the song's end anyway)
     liveInput.noLoopRegion.store (false);
     std::vector<std::shared_ptr<Take>> done;
     done.swap (openTakes);
@@ -6062,6 +6075,7 @@ void AudioEngine::publishSong()
     transport.loopStart.store (song.loopPlays() ? (double) song.loopStart : 0.0); // (round 190cg: the loop switch off = the range stays in the Song, playback runs through)
     transport.loopEnd.store (song.loopPlays() ? (double) song.loopEnd : 0.0);
     transport.songEnd.store ((double) songwrap::wrapLength (song)); // (round 190uq: 0 = an empty song never wraps: no jump ends the voices)
+    updateLinearSong(); // (round 190us: the Clip-launch layout plays on past the song's end unless the loop region loops)
     transport.publishMarkers (makeMarkerPlan (song)); // FL's marker actions (loop, skip, pause, start...)
     transport.songStart.store ((double) song.performanceZoneEnd());
 
