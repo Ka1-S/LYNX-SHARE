@@ -330,6 +330,15 @@
                 check ("undo: the track as it was, in one step", offline.getSong().mixer[2] == before);
                 mixer.selectTrack (3);
                 settle (30);
+                // (rollup 0.1.33: inside the Windows --selftest a message left by an earlier item selected another track again during
+                // the settle, so the panel showed track 0 and took the drop. The selection is made again until it holds, logged.)
+                for (int k = 0; k < 5 && strips.getSelectedTrack() != 3; ++k)
+                {
+                    log << "info: the selection moved to " << strips.getSelectedTrack() << " during the settle; track 3 selected again\n";
+                    mixer.selectTrack (3);
+                    settle (30);
+                }
+                check ("the Effects panel shows track 3 before the drop", strips.getSelectedTrack() == 3, juce::String (strips.getSelectedTrack()));
                 auto* hitPanel = dropOn (panel, panel.slotBoundsForCheck (0).getCentre(), *whole); // (the first slot: always in view)
                 check ("dropped on the Effects panel: onto the panel's track (FL raw m07z)", offline.getSong().mixer[3].name == "Vox"
                                                                                                 && offline.getSong().mixer[3].effects.size() == offline.getSong().mixer[1].effects.size(),
