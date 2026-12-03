@@ -220,8 +220,11 @@
                     if (i.contains ("Move down"))
                         moveDown = i;
                 }
-                check (tag + "the track menu's Move up / down show Alt+Up / Alt+Down", moveUp.contains ("Alt+Up") && moveDown.contains ("Alt+Down"),
-                       moveUp + " | " + moveDown);
+                // (rollup 0.1.33: the keys as this platform names them in menus: Alt+Up on Linux / Windows, ⌥+Up on macOS)
+                const auto upKey = juce::String::fromUTF8 (lynx::modmap::keyNames ("Alt+Up", lynx::modmap::hostOs()).c_str());
+                const auto downKey = juce::String::fromUTF8 (lynx::modmap::keyNames ("Alt+Down", lynx::modmap::hostOs()).c_str());
+                check (tag + "the track menu's Move up / down show Alt+Up / Alt+Down", moveUp.contains (upKey) && moveDown.contains (downKey),
+                       moveUp + " | " + moveDown + " (expected " + upKey + " / " + downKey + ")");
                 if (pattern && shots.isNotEmpty())
                     saveMenus (juce::StringArray { "Track" }, std::vector<juce::PopupMenu> { pl.getTrackMenuForSnapshot (2) }, shots + "-02-track-menu.png");
             }

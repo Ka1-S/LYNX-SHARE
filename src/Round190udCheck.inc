@@ -104,9 +104,15 @@
                                                 : 9999.0;
                 check ("it decodes to the tone (440 Hz, 0.4)", std::abs (cents) < 2.0 && std::abs (peak - 0.4f) < 0.02f,
                        juce::String (cents, 2) + " cents, peak " + juce::String (peak, 3));
+               #if JUCE_MAC
+                // (rollup 0.1.33: macOS reads .m4a directly through JUCE's CoreAudioFormat in SampleLibrary::createReader; the
+                // decoded-WAV cache is the hook for Windows (Media Foundation) and Linux (ffmpeg) only, by design)
+                log << "info: macOS: the M4A is read by Core Audio directly, no decoded copy in the cache\n";
+               #else
                 const auto wavCopy = lynx::videotracks::soundFileWav (m4a);
                 check ("the decoded copy is a checked WAV in the cache", wavCopy.existsAsFile() && wavCopy.getSiblingFile (wavCopy.getFileName() + ".check").existsAsFile(),
                        wavCopy.getFullPathName());
+               #endif
             }
         }
 
