@@ -87,5 +87,5 @@ plugin folders inside a Flatpak. The follow-up moves the detection (`/.flatpak-i
 `--round190uotest`).
 
 flatpak / flatpak-builder are not installed in this WSL (no sudo), so the manifest was checked as YAML only: it parses,
-and the keys, the 7 finish-args and the 11 build commands are as intended. His acceptance runs (a Flatpak Builder build
+and the keys, the 7 finish-args, the add-extensions entry and the 12 build commands are as intended. His acceptance runs (a Flatpak Builder build
 against Freedesktop 26.08, `flatpak build-finish` with the final finish-args) are the build check.
