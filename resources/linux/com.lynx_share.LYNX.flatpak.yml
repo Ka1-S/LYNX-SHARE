@@ -7,7 +7,7 @@ id: com.lynx_share.LYNX
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
-command: LYNX
+command: /app/bin/LYNX
 finish-args:
   # LYNX draws through X11 (JUCE's Linux windows) and runs under XWayland on a Wayland session, so it needs x11, not
   # wayland / fallback-x11
@@ -44,6 +44,7 @@ modules:
       # src/ui/OnnxRuntime.h loads libonnxruntime.so.<version> from the directory of the executable
       - install -Dm755 -t /app/bin stage/LYNX stage/libonnxruntime.so.*
       - install -Dm644 stage/lynx.desktop /app/share/applications/${FLATPAK_ID}.desktop
+      - sed -i 's|^Exec=LYNX |Exec=/app/bin/LYNX |' /app/share/applications/${FLATPAK_ID}.desktop
       - sed -i 's/^Icon=lynx$/Icon=com.lynx_share.LYNX/' /app/share/applications/com.lynx_share.LYNX.desktop
       - |
         for icon in stage/icons/hicolor/*/apps/lynx.png; do
