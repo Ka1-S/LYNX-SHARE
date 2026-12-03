@@ -55,7 +55,9 @@ TEST (extras190qk_default_lists)
                             // round 190sr (issue #320): FL 2026's Alt+click on a slot opens the effect
                             "mixer.altClickDeletes",
                             // round 190sr (issue #273): FL 2026's Select tool only selects
-                            "editing.selectToolResizes" })
+                            "editing.selectToolResizes",
+                            // round 190up (PR #384): FL 2026's Shift adds in stretch mode with Draw, toggles with Select
+                            "pianoRoll.shiftSelectsInDraw" })
         CHECK (! extras::defaultOn (id) && ! extras::flExactOn (id));
     // FL-exact: FL's own two on, the stretched clips' loop (issue #25) off
     CHECK (extras::flExactOn ("general.escCloses") && extras::flExactOn ("general.startPage"));

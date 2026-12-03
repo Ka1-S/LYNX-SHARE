@@ -99,6 +99,11 @@ inline constexpr Item items[] = {
     { "pianoRoll.songBarsRuler", TR_NOOP ("Piano Roll"), TR_NOOP ("Ruler: song bars (LYNX)"),
       TR_NOOP ("The Piano roll's ruler shows the bar numbers of the place in the song where the pattern plays. Also in the Piano roll's View menu."),
       "ui-options.txt:prSongBars" },
+    // PR #384 (DERALKERAL; round 190up: FL 2026 checked live, raw/f04-f21: Shift with the Draw tool adds a note in
+    // stretch mode or drags a copy, Shift+click / Shift+box with the Select tool toggles)
+    { "pianoRoll.shiftSelectsInDraw", TR_NOOP ("Piano Roll"), TR_NOOP ("Shift selects with the Draw tool too, and only adds (LYNX)"),
+      TR_NOOP ("In the Piano roll, Shift is a selection key with the Draw tool as with the Select tool (Shift+drag draws a selection box, Shift+click selects a note), and Shift+click or a Shift box only adds notes to the selection; Ctrl+Shift+click still takes a note out. Off, as in FL Studio: Shift with the Draw tool adds a note in stretch mode or drags a copy, and Shift with the Select tool adds a note or takes it out. Also in the Piano roll's View menu."),
+      "ui-options.txt:prShiftSelectInDraw" },
     // round 190on (research190oe P10): FL's event editor shows one lane; Live 12's clip editor several
     { "pianoRoll.stackedLanes", TR_NOOP ("Piano Roll"), TR_NOOP ("Stacked controller lanes (LYNX)"),
       TR_NOOP ("A \"+\" beside the event lane's chooser adds lanes above it (up to five in all: velocity, pan, mod X, any pattern event lane...), each with its own chooser and \"×\"; drag the line between two lanes to share their height. Always offered in the Clip-launch layout. Also in the Piano roll's View menu."),

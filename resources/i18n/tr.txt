@@ -13708,3 +13708,10 @@ countries: tr
 "Exit LYNX SHARE (asks to save the changes first)" = "LYNX SHARE'dan çık (önce değişikliklerin kaydedilip kaydedilmeyeceğini sorar)"
 "{0} is the system's key for \"{1}\": the system takes it before LYNX, so it may never reach this action." = "{0}, sistemin \"{1}\" tuşudur: sistem onu LYNX'ten önce alır, bu yüzden bu eyleme hiç ulaşmayabilir."
 "{0} is the system's key for \"{1}\". Assigned here, it runs this action in LYNX instead." = "{0}, sistemin \"{1}\" tuşudur. Buraya atanırsa LYNX'te bunun yerine bu eylemi çalıştırır."
+
+# PR #384 (round 190up, Piano roll): the LYNX extra "Shift selects with the Draw tool too, and only adds"; FL's Shift box hints
+"Shift selects with the Draw tool too, and only adds (LYNX)" = "Shift, Çiz aracıyla da seçer ve yalnızca ekler (LYNX)"
+"In the Piano roll, Shift is a selection key with the Draw tool as with the Select tool (Shift+drag draws a selection box, Shift+click selects a note), and Shift+click or a Shift box only adds notes to the selection; Ctrl+Shift+click still takes a note out. Off, as in FL Studio: Shift with the Draw tool adds a note in stretch mode or drags a copy, and Shift with the Select tool adds a note or takes it out. Also in the Piano roll's View menu." = "Piano Roll'da Shift, Seç aracında olduğu gibi Çiz aracında da bir seçim tuşudur (Shift+sürükleme bir seçim kutusu çizer, Shift+tıklama bir notayı seçer) ve Shift+tıklama ya da Shift kutusu seçime yalnızca nota ekler; Ctrl+Shift+tıklama yine bir notayı çıkarır. Kapalı, FL Studio'daki gibi: Çiz aracında Shift esnetme kipinde bir nota ekler ya da bir kopya sürükler, Seç aracında Shift bir nota ekler ya da onu çıkarır. Piano Roll'un Görünüm menüsünde de var."
+"Piano roll: Shift selects with the Draw tool too, and only adds, on/off (LYNX)" = "Piano Roll: Shift, Çiz aracıyla da seçer ve yalnızca ekler, açık/kapalı (LYNX)"
+"[LMB] drag draws a selection box  [Shift] adds or takes out" = "[LMB] sürükleme bir seçim kutusu çizer  [Shift] ekler ya da çıkarır"
+"Selecting  [Shift] adds notes or takes them out (the first one decides)" = "Seçiliyor  [Shift] notaları ekler ya da çıkarır (ilk nota karar verir)"

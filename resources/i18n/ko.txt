@@ -13708,3 +13708,10 @@ countries: kr
 "Exit LYNX SHARE (asks to save the changes first)" = "LYNX SHARE 종료 (먼저 변경 내용 저장 여부를 묻습니다)"
 "{0} is the system's key for \"{1}\": the system takes it before LYNX, so it may never reach this action." = "{0}은(는) 시스템의 \"{1}\" 키입니다. 시스템이 LYNX보다 먼저 가져가므로 이 동작에 전달되지 않을 수 있습니다."
 "{0} is the system's key for \"{1}\". Assigned here, it runs this action in LYNX instead." = "{0}은(는) 시스템의 \"{1}\" 키입니다. 여기에 지정하면 LYNX에서는 대신 이 동작을 실행합니다."
+
+# PR #384 (round 190up, Piano roll): the LYNX extra "Shift selects with the Draw tool too, and only adds"; FL's Shift box hints
+"Shift selects with the Draw tool too, and only adds (LYNX)" = "그리기 도구에서도 Shift로 선택하고 추가만 하기 (LYNX)"
+"In the Piano roll, Shift is a selection key with the Draw tool as with the Select tool (Shift+drag draws a selection box, Shift+click selects a note), and Shift+click or a Shift box only adds notes to the selection; Ctrl+Shift+click still takes a note out. Off, as in FL Studio: Shift with the Draw tool adds a note in stretch mode or drags a copy, and Shift with the Select tool adds a note or takes it out. Also in the Piano roll's View menu." = "피아노 롤에서 그리기 도구에서도 선택 도구처럼 Shift가 선택 키가 됩니다(Shift+드래그는 선택 상자를 그리고, Shift+클릭은 노트를 선택). Shift+클릭이나 Shift 상자는 선택에 노트를 추가만 하며, Ctrl+Shift+클릭으로는 여전히 노트를 뺄 수 있습니다. 끄면 FL Studio와 같이 그리기 도구의 Shift는 늘이기 모드로 노트를 추가하거나 복사본을 드래그하고, 선택 도구의 Shift는 노트를 추가하거나 뺍니다. 피아노 롤의 보기 메뉴에도 있습니다."
+"Piano roll: Shift selects with the Draw tool too, and only adds, on/off (LYNX)" = "피아노 롤: 그리기 도구에서도 Shift로 선택하고 추가만 하기 켜기/끄기 (LYNX)"
+"[LMB] drag draws a selection box  [Shift] adds or takes out" = "[LMB] 드래그하면 선택 상자를 그림  [Shift] 추가 또는 빼기"
+"Selecting  [Shift] adds notes or takes them out (the first one decides)" = "선택 중  [Shift] 노트를 추가하거나 뺌 (첫 노트가 결정)"

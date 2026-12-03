@@ -25,6 +25,10 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   Not on Flathub yet. PR #382 by @TheAifam5.
 - In the Flatpak, plugins installed as LinuxAudio Flatpak extensions (`org.freedesktop.LinuxAudio.Plugins.*`) are in
   the default plugin folders (VST3, CLAP, LV2, VST2). Native builds keep their folders. PR #386 by @TheAifam5.
+- **Piano roll: "Shift selects with the Draw tool too, and only adds"** (View menu and Settings › LYNX extras, off by
+  default): Shift+drag with the Draw tool draws a selection box and Shift+click selects a note, as with the Select tool,
+  and Shift+click or a Shift box only adds to the selection (Ctrl+Shift+click still takes a note out). Off, Shift works
+  as in FL Studio. PR #384 by @DERALKERAL.
 
 **Added**
 - **Record an armed insert without an input device** (#371): an insert armed at a position inside it (Post EQ, the
@@ -324,6 +328,9 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   ready, the clip keeps playing at the new tempo from its previous stretch, as in FL Studio, and it keeps playing when
   the new one takes over. The same applies to warp marker edits, the stretch modes (Beats, Tones, Texture...) and
   Clip-launch clips. Exports still render the stretch in full first.
+- Piano roll selection as in FL Studio 2026: Ctrl+click selects the note alone (it used to add or remove it;
+  Ctrl+Shift+click does that), Ctrl+drag from a note draws a selection box, and a Shift box takes its notes out of the
+  selection when the first note it meets was selected (it only added). The hints say Shift adds or takes out.
 - Text that doesn't fit is cut with "…" instead of being squeezed (#379). Buttons, drop-downs, labels, menus, tabs and
   names narrowed their letters before cutting them, so the Playlist's snap box read "Line (follows zoom)" squashed; now
   the letters keep their shape and the text ends in "…" ("Line (follows zo…"); a cut button or label shows the whole

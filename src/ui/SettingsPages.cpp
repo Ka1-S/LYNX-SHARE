@@ -3270,6 +3270,7 @@ bool lynxExtraOn (AudioEngine& engine, const SettingsHooks& hooks, std::string_v
     if (id == "playlist.darkenMutedTracks") return PlaylistComponent::darkenMutedTracks; // (PR #268, round 190qm)
     if (id == "playlist.routingHints") return PlaylistComponent::routingHints; // (round 190rs, G-01)
     if (id == "pianoRoll.songBarsRuler") return PianoRollComponent::songBarsRuler;
+    if (id == "pianoRoll.shiftSelectsInDraw") return PianoRollComponent::shiftSelectsInDraw; // (PR #384, round 190up)
     if (id == "pianoRoll.stackedLanes") return PianoRollComponent::stackedLanesExtra; // (round 190on, P10)
     if (id == "polyEdit.prepareOnOpen") return PolyEditorWindows::prepareOnOpen; // (round 190lo)
     if (id == "general.hoverValues") return hooks.getGeneral && hooks.getGeneral().hoverValues;
@@ -3425,6 +3426,14 @@ void setLynxExtra (AudioEngine& engine, const SettingsHooks& hooks, std::string_
         if (! toggledBy ("pianoRoll.songBarsRuler"))
         {
             PianoRollComponent::songBarsRuler = on;
+            saved();
+        }
+    }
+    else if (id == "pianoRoll.shiftSelectsInDraw") // PR #384 (round 190up: a LYNX extra, off as FL)
+    {
+        if (! toggledBy ("pianoRoll.shiftSelectsInDraw"))
+        {
+            PianoRollComponent::shiftSelectsInDraw = on;
             saved();
         }
     }
