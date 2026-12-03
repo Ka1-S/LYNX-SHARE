@@ -37,8 +37,8 @@
 
         const auto bar = (std::int64_t) 4 * ppq;
         const auto beat = (std::int64_t) ppq;
-        // the FL session's four notes: A C#5 (bar 1), B G#4, C D#4 (bar 2), D G#4 (bar 2)
-        const std::vector<std::pair<std::int64_t, int>> layout { { beat / 2, 73 }, { 2 * beat, 68 }, { bar + beat / 2, 63 }, { bar + 2 * beat + beat / 2, 68 } };
+        // the FL session's four notes (FL names, C5 = 60): A C#5, B G#4 (bar 1), C D#4, D G#4 (bar 2)
+        const std::vector<std::pair<std::int64_t, int>> layout { { beat / 2, 61 }, { 2 * beat, 56 }, { bar + beat / 2, 51 }, { bar + 2 * beat + beat / 2, 56 } };
         const auto fourNotes = [&] {
             std::vector<Note> notes;
             for (const auto& [start, key] : layout)
@@ -64,7 +64,7 @@
         PianoRollComponent roll (engine);
         roll.setBounds (0, 0, 1100, 460);
         roll.setVisible (true);
-        roll.setViewForTests (0.0, 14, 68);
+        roll.setViewForTests (0.0, 18, 56); // (FL's 18 px rows in the session)
         engine.dispatchPendingMessages();
 
         const auto notes = [&engine] { return engine.getSong().patterns.front().notes; };
@@ -88,7 +88,7 @@
             const auto& [start, key] = layout[(std::size_t) note];
             return roll.pointForTests (start + beat / 4, key);
         };
-        const auto empty = roll.pointForTests (2 * bar + beat, 80);
+        const auto empty = roll.pointForTests (3 * beat + beat / 4, 58); // (no note there; in the grid, under the ruler)
         auto source = juce::Desktop::getInstance().getMainMouseSource();
         const auto ev = [&] (juce::Point<int> p, juce::ModifierKeys mods, juce::Point<int> down, bool dragged) {
             const auto now = juce::Time::getCurrentTime();
