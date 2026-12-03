@@ -13878,3 +13878,7 @@ countries: br
 "Exit LYNX SHARE (asks to save the changes first)" = "Sair do LYNX SHARE (pergunta antes se quer salvar as alterações)"
 "{0} is the system's key for \"{1}\": the system takes it before LYNX, so it may never reach this action." = "{0} é a tecla do sistema para \"{1}\": o sistema a pega antes do LYNX, então ela pode nunca chegar a esta ação."
 "{0} is the system's key for \"{1}\". Assigned here, it runs this action in LYNX instead." = "{0} é a tecla do sistema para \"{1}\". Atribuída aqui, ela executa esta ação no LYNX no lugar disso."
+
+# round 190sq (Piano roll): Shift in Draw draws the selection box, or FL's stretch and copy
+"Shift in Draw draws the selection box" = "Shift no Desenho desenha a caixa de seleção"
+"(off: FL's stretch and copy)" = "(desligado: esticar e copiar do FL)"
