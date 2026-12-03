@@ -18271,3 +18271,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "OsKeys190ukTests.inc" // round 190uk (issue #378): the keys each system keeps, the key map per platform
 #include "SlotCopy190uaTests.inc" // round 190ua (issue #370): an effect dragged from a mixer slot onto another insert is copied
 #include "Newtone190ucTests.inc" // round 190uc (issue #372): Newtone's edited sample at 44.1 / 48 / 96 kHz in any block size; the knobs' values
+#include "Simple190uqTests.inc" // round 190uq (Discord 12-03): a clip's editor channel, the + row under the last track, an empty Song mode never wraps

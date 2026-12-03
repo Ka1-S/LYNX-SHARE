@@ -29,13 +29,15 @@ TEST (simple190jc_rows_shown_are_the_real_tracks_and_the_drop_lane)
     CHECK (simpletracks::addTrack (s, voice).ok());
     CHECK (simpletracks::rowsShown (s, 16) == 3); // two tracks + the lane
 
-    // a clip far down (a project made elsewhere): every row up to it shows, the lane is the first free one (a gap)
+    // a clip far down (a project made elsewhere): every row up to it shows, then the lane. Round 190uq (Discord 12-03, the
+    // "ghost track"): the lane (the round +) is under the last used track, not the first free one in the gap
     Clip c;
     c.kind = ClipKind::pattern;
     c.track = 6;
     s.playlist.push_back (c);
     CHECK (simpletracks::nextEmptyTrack (s) == 2);
-    CHECK (simpletracks::rowsShown (s, 16) == 7);
+    CHECK (simpletracks::appendTrack (s) == 7);
+    CHECK (simpletracks::rowsShown (s, 16) == 8);
     CHECK (simpletracks::rowsShown (s, 4) == 4); // never more than the Playlist's rows
 }
 
