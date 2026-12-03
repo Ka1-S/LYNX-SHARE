@@ -282,3 +282,66 @@ start, peak and pitch. The rows below compare LYNX 089c520e4's `--render` (`live
 - Session-clip playback renders (Session automation on audio clips, item 1): Live renders only the Arrangement. The laws
   are the Arrangement's (s5) and the semantics are in §2.
 - Session start markers before the loop (item 10): Session playback again.
+
+## 10. Follow-up 2, 12-03: MIDI Tools and Slice to New MIDI Track [LIVE]
+
+One guarded session, GUI lock 04:03:59-04:09:19. The lock was granted before Live started and the idle gate ran before
+every batch. The trial box (now "3 days") was answered OK, and the wall log stayed at 322 lines.
+
+**The probe set.** `s15-tools`: one MIDI track, the same 8-note phrase in 8 Session clips; Live saved it as
+`s15-tools-live`. The note data is in `out/refs/s15-miditools.{txt,json}`.
+
+**The Clip View's Pitch & Time panel.** Screen: `raw/live-clipview-midi-pitchtime.png`. It holds:
+- the pitch range (A2-C4), Fit to Scale, Invert, the interval box with Add Interval;
+- Stretch ×1.0 with ×2 and /2;
+- the Set Length chooser (`raw/live-setlength-chooser.png`): Fit to Time Range, Grid, 1, 1/2, 1/3, 1/4, 1/6, 1/8, 1/12,
+  1/16, 1/24, 1/32, 1/48, 1/64, 1/96, 1/128;
+- Humanize with its amount (10 %), Reverse and Legato.
+
+With no note selected, the tools act on every note.
+
+**The phrase,** as (beat, key, length): (0, 60, .5), (.5, 64, .25), (1, 67, .75), (2, 72, .5), (2.5, 62, .25),
+(3, 65, .5), (3.25, 69, .125), (3.5, 57, .5).
+
+**What each tool did:**
+- **Invert:** key → lowest + highest − key (57 + 72 − key), over the notes' own range. Times, lengths and velocities stay.
+- **Reverse:** start → selStart + selEnd − (start + length). It mirrors inside the clip's **time selection** (TimeSelection
+  AnchorTime / OtherTime, 0 … 3.8958 in this set, inherited from the template), not the notes' span. Lengths and
+  velocities stay.
+- **Set Length (Grid, the editor's 1/16 grid):** every length becomes 0.25 beat; starts stay.
+- **Humanize 10 %:** only the starts move. Over 24 notes, the offsets lie in −0.0056 … +0.0059 beat, i.e. within
+  ±0.00625 beat (= 10 % × a 1/16 / 4). Lengths and velocities stay.
+- **Legato:** each note lasts until the next note's start. The last one lasts until the time selection's end
+  (3.8958 → length 0.3958).
+
+**Slice to New MIDI Track.** Screens:
+- the audio clip menu: `raw/live-audio-clip-menu.png`;
+- the dialog: `raw/live-slice-dialog.png`;
+- its choosers: `raw/live-slice-per-options.png` and `raw/live-slice-preset-options.png`;
+- the result: `raw/live-slice-result-drumrack.png`.
+
+**The menu's group.** Slice to New MIDI Track, Convert Harmony / Melody / Drums to New MIDI Track, Separate Stems to New
+Audio Tracks. Its next group is Remove Stop Button and Create Follow Action Chain. Create Follow Action Chain is shown
+**also with one clip selected**; LYNX shows it with two or more. Not yet checked what it does on one clip.
+
+**The dialog.** "Create one slice per":
+- Warp Marker, Transient, Bar, 1/2 Note, 1/4 Note, 1/8 Note, 1/16 Note, 1/32 Note;
+- with the count under it: "The current clip region is 8 beats long - this will result in N slices".
+
+"Slicing Preset": Default, Drums Gritty, Drums Lofi, Drums MPE, Low End Boom, Sampler Zones MPE, Vocal Slices.
+"Preserve warped timing": On.
+
+**The result** (8-beat warped drum loop, 1/2 Note, Default, preserved timing; saved as `s15-sliced-live`; data in
+`out/refs/s15-slice.txt`):
+- A new MIDI track named after the clip holds one Drum Rack.
+- **Macros** in this order: Sample Start 0, Sample Length 127, Loop Off-Full 0, Pitch 63.5, Attack 3.6, Sustain 127,
+  Decay Release 45.2, Velocity 0.
+- **5 macro variations:** Hold, Play, Looped Slices, Percussive, Swell.
+- **4 pads** "Slice 1"-"Slice 4" on MIDI notes 36-39 (ReceivingNote 92-89). Each holds a Simpler:
+  - Classic mode;
+  - SampleStart / SampleEnd = successive equal parts of the file in frames (0 / 48000 / 96000 / 144000 / 192000);
+  - warped, loop off, Vol < Vel 35 %.
+- **A Session clip** in the source slot with notes 36, 37, 38, 39 at beats 0, 2, 4, 6, 2 beats long, velocity 100.
+
+This is what LYNX's "Slice to New MIDI Track" (drumsimpler-080) needs to match, preset content aside. Live's presets are
+content, and LYNX makes its own.
