@@ -154,7 +154,7 @@ TEST (keymap_shortcut_manager_helpers)
     map.setChords ("pattern.next", { f9 });
     CHECK (! map.isDefault ("pattern.next"));
     const auto json = map.overridesJson();
-    CHECK (json == "{\n  \"pattern.next\": [\"Ctrl+Shift+F9\"]\n}\n");
+    CHECK (json == "{\n  \"$keymap\": \"2\",\n  \"pattern.next\": [\"Ctrl+Shift+F9\"]\n}\n"); // (round 190uk: the file's version first)
     CHECK (map.actionsWith (f9, lynx::keys::Context::global).size() == 1);
 
     // the overrides read back give the same map
