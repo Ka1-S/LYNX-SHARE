@@ -243,6 +243,8 @@ public:
     void showPanelsForSnapshot (std::initializer_list<workspace::Panel> panels);
     void openQuickAddForTest() { showQuickAdd(); } // --windowtest
     Workspace& workspaceForTest() { return workspace; } // --plugwintest dock mode (issue #116)
+    void showActionSearchForCheck() { showActionSearch(); }                        // (round 190ur: #387 check)
+    juce::Component* actionSearchForCheck() const { return actionSearch.get(); } // (null: the palette is closed)
     const keys::KeyMap& getKeyMapForSnapshot() const { return keyMap; }
     keys::KeyMap& keyMapForCheck() { return keyMap; } // (round 190sj: a remap, as Manage shortcuts makes one)
     juce::Component* setupOverlayForTest() const { return setupOverlay.get(); }

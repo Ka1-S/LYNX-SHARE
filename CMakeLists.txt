@@ -935,6 +935,10 @@ if(LYNX_BUILD_APP)
         # the system's reserved keys reach it (issue #378, round 190uk, ui/OsKeysUi.h): the key monitor
         target_sources(LYNX PRIVATE src/platform/OsKeysMac.mm)
         set_source_files_properties(src/platform/OsKeysMac.mm PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
+        # LYNX's helper processes (plugin sandbox, scan, indexer, thumbnails) stay out of the Dock and ⌘Tab (issue #385,
+        # round 190ur, platform/HelperDock.h)
+        target_sources(LYNX PRIVATE src/platform/HelperDockMac.mm)
+        set_source_files_properties(src/platform/HelperDockMac.mm PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
         target_sources(LYNX PRIVATE src/ui/MotionOverlayMac.mm)
         set_source_files_properties(src/ui/MotionOverlayMac.mm PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
         target_link_libraries(LYNX PRIVATE "-framework QuartzCore")

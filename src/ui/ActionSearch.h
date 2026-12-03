@@ -23,7 +23,8 @@ struct PaletteItem
 // #228 (round 190nq), a LYNX extra: the action search ("?"). Round 190on (research190oe P2): the command palette — the same
 // box over the main window, with the key map's actions, the main menus' items, the LYNX extras' switches, the Settings
 // pages and the recent projects, each with its place and its keys. Up / Down pick, Enter or a double click runs it, Esc
-// or a click beside the box closes it.
+// or a click beside the box closes it (issue #387, round 190ur: Esc wherever the keys are; a click on the box's edge gives
+// them back to its text box).
 class ActionSearchOverlay final : public juce::Component
 {
 public:
@@ -40,6 +41,10 @@ public:
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
     void parentSizeChanged() override;
+    // issue #387 (round 190ur): Esc closes the palette wherever the keys are: its text box, any of its parts (the keys
+    // rise to the overlay), or nowhere at all (the window's own key listener, while the palette is up)
+    bool keyPressed (const juce::KeyPress&) override;
+    void parentHierarchyChanged() override;
 
     std::function<void()> onClose; // the owner removes it (called once)
     // issue #351 (round 190sr): a key-map action's row, right-click › "Change shortcut...": the owner opens Manage shortcuts
@@ -61,6 +66,9 @@ public:
 private:
     class Panel;
     std::unique_ptr<Panel> panel;
+    struct WindowKeys;
+    std::unique_ptr<WindowKeys> windowKeys;
+    void close();
 };
 
 // The entries for every action of `map` (translated, with the keys the user has now).

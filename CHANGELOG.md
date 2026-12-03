@@ -308,6 +308,14 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   FL Studio 360) and 32 x Surge XT **961 MB** (was 1,045; FL Studio 963).
 
 **Fixed**
+- macOS: no second LYNX icon in the Dock and the App Switcher (⌘Tab) (#385). LYNX starts helper copies of itself (the
+  plugin pictures of the Plugin picker, the Browser's indexer, the plugin scan, plugins running in their own process), and
+  each one showed up as a second LYNX app with no window. They now run as background helpers, out of the Dock and ⌘Tab;
+  a plugin window from a separate plugin process can still be clicked and typed into. Reported by stabbing-emoji.
+- The command palette (Ctrl+Shift+Y, ⌘⇧Y on macOS) closes with Esc wherever you clicked in it (#387). After a click on its
+  edge, Esc did nothing (in the Simple layout the click handed the keys to the main window). A click on the palette's
+  edge now leaves the keys in its text box, so typing goes on, and Esc closes it even when nothing in it has the keys.
+  Reported by stabbing-emoji.
 - Text that doesn't fit is cut with "…" instead of being squeezed (#379). Buttons, drop-downs, labels, menus, tabs and
   names narrowed their letters before cutting them, so the Playlist's snap box read "Line (follows zoom)" squashed; now
   the letters keep their shape and the text ends in "…" ("Line (follows zo…"); a cut button or label shows the whole

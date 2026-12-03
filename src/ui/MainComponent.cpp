@@ -2872,6 +2872,10 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
             case oskeysui::Route::normal: break;
         }
     }
+    // issue #387 (round 190ur): Esc with the command palette up closes it, also when the main window has the keys (a click
+    // took them from the palette's text box), before any other Esc
+    if (key.isKeyCode (juce::KeyPress::escapeKey) && ! key.getModifiers().isAnyModifierKeyDown() && actionSearch != nullptr && actionSearch->isVisible())
+        return actionSearch->keyPressed (key);
     // round 190rx: Esc ends "Link to MIDI controller (move a knob...)" when no controller moved (with none connected it
     // waited for ever, the hint bar held on its message); first, so no other Esc (focus give-back, close the panel)
     // takes it
