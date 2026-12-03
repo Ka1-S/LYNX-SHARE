@@ -108,7 +108,11 @@ public:
     std::function<void()> onCancel;
     juce::String prompt { tr ("Press the new keys now (Esc cancels)") }; // (round 190sr, #298: the finder has its own)
 
-    KeyCatcher() { setWantsKeyboardFocus (true); }
+    KeyCatcher()
+    {
+        setWantsKeyboardFocus (true);
+        getProperties().set ("lynxCatchesKeys", true); // (round 190uk: macOS's key monitor lets the system's keys through to it)
+    }
 
     void paint (juce::Graphics& g) override
     {
@@ -568,6 +572,26 @@ private:
         catcher.setVisible (false);
         pending = chord;
         const auto others = map.actionsWith (chord, a->context, a->id);
+        // issue #378 (round 190uk): a key the system keeps (core/OsKeys.h) is assigned only after a warning
+        if (const auto* r = oskeys::reservedChord (chord, map.platform()); r != nullptr && (r->lynxAction == nullptr || a->id != std::string (r->lynxAction)))
+        {
+            auto text = r->job == oskeys::Job::system
+                            ? tr ("{0} is the system's key for \"{1}\": the system takes it before LYNX, so it may never reach this action.",
+                                  { chordText (chord), tr (r->what) })
+                            : tr ("{0} is the system's key for \"{1}\". Assigned here, it runs this action in LYNX instead.", { chordText (chord), tr (r->what) });
+            if (! others.empty())
+            {
+                juce::StringArray names;
+                for (const auto& id : others)
+                    if (const auto* o = keys::findAction (id))
+                        names.add ("\"" + tr (o->description) + "\"");
+                text << " " << tr ("{0} is used by {1} in the same place. Assign moves it here.", { chordText (chord), names.joinIntoString (", ") });
+            }
+            message.setText (text, juce::dontSendNotification);
+            assign.setVisible (true);
+            cancel.setVisible (true);
+            return;
+        }
         if (others.empty())
         {
             assignPending (false);

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/ModifierMap.h"
+
 // Round 190cm (the 0.1.27 rollup, coordinator's decision): the Ableton-style keys must not hide FL-layout globals.
 // Three of the reference DAW's keys clash with a global shortcut of LYNX's key map (core/KeyMap.cpp):
 //   Ctrl+Shift+M  new empty MIDI clip in the clip grid (round 190bv)      × file.exportMidi
@@ -62,7 +64,8 @@ inline const char* menuKey (Command c, layoutstyle::Style style) noexcept
         case Command::gridCaptureInsertScene: return "\tCtrl+Shift+I";
         case Command::gridRename: return "\tCtrl+R";
         case Command::drawMode: return "\tB";
-        case Command::midiMapMode: return "\tCtrl+M";
+        // (round 190uk, issue #378: on a Mac ⌘M is macOS's Minimize; the toolbar's MIDI button switches the mode there)
+        case Command::midiMapMode: return modmap::hostOs() == modmap::Os::mac ? "" : "\tCtrl+M";
         case Command::keyMapMode: return "\tCtrl+K";
         case Command::freezeTrack: return "\tCtrl+Shift+Alt+F";
         case Command::gridDeactivateClip: return "\t0";

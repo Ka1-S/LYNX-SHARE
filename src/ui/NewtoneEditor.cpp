@@ -1,3 +1,4 @@
+#include "core/ModifierMap.h"
 #include "ui/SlotWatch.h"
 #include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "core/KeyMap.h"
@@ -2464,7 +2465,7 @@ private:
             commit();
         });
         m.addSeparator();
-        m.addItem (tr ("Quantize time") + "\tCtrl+Q", sample != nullptr, false, [this] { quantize(); });
+        m.addItem (tr ("Quantize time") + (modmap::hostOs() == modmap::Os::mac ? "\tCtrl+Alt+Q" : "\tCtrl+Q"), sample != nullptr, false, [this] { quantize(); });
         // round 190kx (LYNX extra; off = FL's analysis): notes a fraction of a semitone apart, or a new attack on one
         // pitch, become notes of their own (as Melodyne's Melodic detection), and the sample is analysed again
         m.addItem (tr ("Separate close notes (analyse again)"), sample != nullptr && ! warpMode(), fineAnalysis, [this] {
@@ -3104,7 +3105,8 @@ private:
                 return headerClick (Hit::advanced), true;
             if (cmd && (code == 'A' || code == 'a'))
                 return selectAllNotes(), true;
-            if (cmd && (code == 'Q' || code == 'q'))
+            // (on a Mac ⌥⌘Q: ⌘Q is macOS's Quit, and FL Studio for Mac's Quick quantize key is Cmd+Opt+Q; round 190uk)
+            if (cmd && (code == 'Q' || code == 'q') && (modmap::hostOs() != modmap::Os::mac || key.getModifiers().isAltDown()))
                 return quantize(), true;
             if (! cmd && key == juce::KeyPress::upKey)
                 return selectNone(), true;

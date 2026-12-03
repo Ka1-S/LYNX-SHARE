@@ -195,6 +195,8 @@ public:
     // presses keys that would open file choosers and dialogs)
     static std::function<bool (const std::string&)> actionFilterForCheck;
     static std::function<void (const juce::KeyPress&)> keySeenForCheck; // (tests: every key MainComponent::keyPressed gets)
+    static std::function<void()> exitForCheck; // (round 190uk: file.exit calls it instead of quitting)
+    keys::KeyMap& keyMapForOsKeys() noexcept { return keyMap; } // (round 190uk: macOS's key monitor asks for the user's keys)
     // round 190mz (--undoshot190mz): Settings › General › "Alternate undo mode"
     bool getAlternateUndo() const noexcept { return alternateUndo; }
     void setAlternateUndoForSnapshot (bool on) noexcept { alternateUndo = on; }

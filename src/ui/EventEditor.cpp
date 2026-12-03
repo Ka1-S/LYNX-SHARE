@@ -1,3 +1,4 @@
+#include "core/ModifierMap.h"
 #include "ui/FlMods.h"
 #include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "engine/SafeWrite.h"
@@ -796,7 +797,9 @@ private:
                       [] { EventEditorHooks::onBrowseAutomations(); });
         menu.addItem (theme::mnemonic (tr ("Save automation as..."), 'S'), hasEvents, false, [this] { saveScore(); });
         menu.addSeparator();
-        menu.addItem (theme::mnemonic (tr ("Import MIDI file..."), 'I') + "\tCtrl+M", canEdit, false, [this] { chooseMidi(); });
+        // (no key on a Mac: ⌘M is macOS's Minimize there, round 190uk)
+        menu.addItem (theme::mnemonic (tr ("Import MIDI file..."), 'I') + (modmap::hostOs() == modmap::Os::mac ? "" : "\tCtrl+M"), canEdit, false,
+                      [this] { chooseMidi(); });
         menu.addItem (theme::mnemonic (tr ("Paste from MIDI clipboard..."), 'P') + "\tShift+Ctrl+V", canEdit && midiclipboard::hasMidi(), false,
                       [this] { pasteMidi(); });
         menu.addSeparator();

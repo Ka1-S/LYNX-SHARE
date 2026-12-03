@@ -10,6 +10,7 @@
 // always work.
 
 #include "core/ModifierMap.h"
+#include "core/OsKeys.h"
 
 #include <array>
 #include <cstdint>
@@ -167,7 +168,14 @@ constexpr int letterOfKeyCode (int code) noexcept
 class KeyMap
 {
 public:
-    KeyMap(); // the defaults
+    KeyMap(); // the defaults of oskeys::keymapPlatform()
+    // Issue #378 (round 190uk): the defaults of platform `p` (core/OsKeys.h): FL's keys, those the platform keeps moved (FL
+    // for Mac's ⌥⌘Q for Quick quantize, else Shift added, else none)
+    explicit KeyMap (oskeys::Platform p);
+    oskeys::Platform platform() const noexcept { return plat; }
+    // A key of the user's own (not a default) on any action, in any place: macOS's reserved keys go to the system unless
+    // the user gave one to an action himself
+    bool userBinds (const Chord& chord) const;
 
     // Action triggered by `chord` with `focus` focused; "" for none. `typingPiano`: the piano is on.
     std::string find (const Chord& chord, Context focus, bool typingPiano) const;
@@ -219,7 +227,9 @@ public:
 
     // Overrides from a JSON object {"action.id": "Ctrl+L", "other.id": ["F4", "Shift+F4"], "x": ""}.
     // Unknown ids and unreadable chords are reported in `errors` and skipped. Returns false if the
-    // text is not a JSON object.
+    // text is not a JSON object. "$keymap": the file's version (round 190uk: 2). A file without it (an older LYNX's) that
+    // gives an action exactly FL's default keys where this platform's defaults differ (an early LYNX wrote every action)
+    // leaves that action at this platform's defaults: a default key the platform keeps moves; the user's own keys stay.
     bool loadJson (const std::string& json, std::vector<std::string>* errors = nullptr);
     std::string toJson() const; // every action with its current chords
 
@@ -227,7 +237,8 @@ public:
     // a panel's binding wins over a global one there, so those don't clash).
     std::vector<std::string> actionsWith (const Chord& chord, Context context, const std::string& except = {}) const;
     bool isDefault (const std::string& actionId) const;
-    // Only the actions whose chords differ from the defaults, as loadJson reads them (what keys.json keeps).
+    // Only the actions whose chords differ from the defaults, as loadJson reads them (what keys.json keeps), after
+    // "$keymap": 2 when there is one.
     std::string overridesJson() const;
 
     // Pairs of actions bound to the same chord in overlapping contexts (for the help sheet / tests).
@@ -243,7 +254,14 @@ public:
     };
     std::vector<Binding> functionKeyBindings() const;
 
+    static constexpr int fileVersion = 2; // keys.json's "$keymap" (round 190uk)
+
 private:
+    oskeys::Platform plat;
+    std::vector<std::vector<Chord>> platDefaults; // parallel to actions(): FL's defaults on this platform
+    std::vector<Chord> movedTaken; // keys moved here for this platform that one of the user's own bindings already uses
+    void refreshMoved();
+    bool loading = false; // (loadJson: one refreshMoved at the end)
     std::vector<std::vector<Chord>> chords; // parallel to actions()
     bool flFile = false;
     bool ctrlNTakenByUser = false; // (set by setFlFileKeys: one of the user's own bindings uses Ctrl+N)
