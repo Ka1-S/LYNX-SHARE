@@ -13708,3 +13708,10 @@ countries: jp
 "Exit LYNX SHARE (asks to save the changes first)" = "LYNX SHARE を終了（先に変更を保存するか確認します）"
 "{0} is the system's key for \"{1}\": the system takes it before LYNX, so it may never reach this action." = "{0} はシステムの「{1}」のキーです。システムが LYNX より先に受け取るため、このアクションに届かないことがあります。"
 "{0} is the system's key for \"{1}\". Assigned here, it runs this action in LYNX instead." = "{0} はシステムの「{1}」のキーです。ここで割り当てると、LYNX ではこのアクションが代わりに実行されます。"
+
+# PR #384 (round 190up, Piano roll): the LYNX extra "Shift selects with the Draw tool too, and only adds"; FL's Shift box hints
+"Shift selects with the Draw tool too, and only adds (LYNX)" = "描画ツールでも Shift で選択し、追加のみ行う (LYNX)"
+"In the Piano roll, Shift is a selection key with the Draw tool as with the Select tool (Shift+drag draws a selection box, Shift+click selects a note), and Shift+click or a Shift box only adds notes to the selection; Ctrl+Shift+click still takes a note out. Off, as in FL Studio: Shift with the Draw tool adds a note in stretch mode or drags a copy, and Shift with the Select tool adds a note or takes it out. Also in the Piano roll's View menu." = "ピアノロールで、描画ツールでも選択ツールと同じく Shift を選択キーにします（Shift+ドラッグで選択ボックスを描き、Shift+クリックでノートを選択）。Shift+クリックや Shift ボックスは選択にノートを追加するだけで、Ctrl+Shift+クリックでは引き続きノートを外せます。オフにすると FL Studio と同じく、描画ツールの Shift はストレッチモードでノートを追加するかコピーをドラッグし、選択ツールの Shift はノートを追加または外します。ピアノロールの表示メニューにもあります。"
+"Piano roll: Shift selects with the Draw tool too, and only adds, on/off (LYNX)" = "ピアノロール: 描画ツールでも Shift で選択し、追加のみ行う オン/オフ (LYNX)"
+"[LMB] drag draws a selection box  [Shift] adds or takes out" = "[LMB] ドラッグで選択ボックスを描画  [Shift] 追加または除外"
+"Selecting  [Shift] adds notes or takes them out (the first one decides)" = "選択中  [Shift] ノートを追加または除外 (最初のノートで決まる)"

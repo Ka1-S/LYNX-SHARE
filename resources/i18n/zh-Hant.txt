@@ -13708,3 +13708,10 @@ countries: tw hk mo
 "Exit LYNX SHARE (asks to save the changes first)" = "結束 LYNX SHARE（會先詢問是否儲存變更）"
 "{0} is the system's key for \"{1}\": the system takes it before LYNX, so it may never reach this action." = "{0} 是系統的「{1}」按鍵：系統會比 LYNX 先取得它，因此它可能永遠不會觸發此動作。"
 "{0} is the system's key for \"{1}\". Assigned here, it runs this action in LYNX instead." = "{0} 是系統的「{1}」按鍵。在此指定後，它會在 LYNX 中改為執行此動作。"
+
+# PR #384 (round 190up, Piano roll): the LYNX extra "Shift selects with the Draw tool too, and only adds"; FL's Shift box hints
+"Shift selects with the Draw tool too, and only adds (LYNX)" = "繪製工具下 Shift 也用於選取，且只新增 (LYNX)"
+"In the Piano roll, Shift is a selection key with the Draw tool as with the Select tool (Shift+drag draws a selection box, Shift+click selects a note), and Shift+click or a Shift box only adds notes to the selection; Ctrl+Shift+click still takes a note out. Off, as in FL Studio: Shift with the Draw tool adds a note in stretch mode or drags a copy, and Shift with the Select tool adds a note or takes it out. Also in the Piano roll's View menu." = "在鋼琴捲軸中，繪製工具下的 Shift 與選取工具下一樣是選取鍵（Shift+拖曳畫出選取框，Shift+按一下選取一個音符），Shift+按一下或 Shift 框只會把音符加入選取；Ctrl+Shift+按一下仍可移出音符。關閉時與 FL Studio 相同：繪製工具下的 Shift 以拉伸模式新增音符或拖出副本，選取工具下的 Shift 新增音符或將其移出。也在鋼琴捲軸的檢視選單中。"
+"Piano roll: Shift selects with the Draw tool too, and only adds, on/off (LYNX)" = "鋼琴捲軸：繪製工具下 Shift 也用於選取，且只新增 開/關 (LYNX)"
+"[LMB] drag draws a selection box  [Shift] adds or takes out" = "[LMB] 拖曳畫出選取框  [Shift] 新增或移出"
+"Selecting  [Shift] adds notes or takes them out (the first one decides)" = "正在選取  [Shift] 新增或移出音符（由第一個音符決定）"

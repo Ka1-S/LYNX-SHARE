@@ -3343,29 +3343,19 @@ void PianoRollComponent::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    // every tool: Ctrl+click on a note adds/removes it from the selection; Ctrl+drag selects (Shift adds)
-    if (hit >= 0 && flmods::ctrl (e.mods))
-    {
-        auto s = selection;
-
-        if (isSelected (hit))
-            s.erase (std::find (s.begin(), s.end(), hit));
-        else
-            s.push_back (hit);
-
-        setSelection (s);
-        return;
-    }
-
+    // every tool: Ctrl+press starts a selection box, on a note too (FL 2026, round 190up live check raw/f08, f09, f14, f15,
+    // f18: Ctrl+click selects that note alone, Ctrl+drag from a note draws the box); with Shift the box adds to the
+    // selection or takes out (f16, f17: Ctrl+Shift+click toggles the note). (LYNX before 190up: Ctrl+click toggled.)
     // (issue #273, round 190sr: with the LYNX extra, the Select tool's press on a note's edge resizes it, below)
     const auto selectResizes = hit >= 0 && gesture::selectResizesAt (tool, gesture::selectToolResizes(), rightEdge || leftEdge, e.mods.isShiftDown(), flmods::ctrl (e.mods));
-    // Shift in Draw (PR #384): the option off (the default) keeps FL's stretch/copy; on, Shift selects in Draw too
-    if ((hit < 0 && flmods::ctrl (e.mods)) || (tool == EditTool::lasso && ! selectResizes)
+    // Shift with the Draw tool (PR #384): FL's stretch / copy (below) unless the LYNX extra shiftSelectsInDraw is on
+    if (flmods::ctrl (e.mods) || (tool == EditTool::lasso && ! selectResizes)
         || (hit < 0 && e.mods.isShiftDown() && tool != EditTool::brush && tool != EditTool::drumPaint && tool != EditTool::pencil)
         || (e.mods.isShiftDown() && shiftSelectsInDraw && tool == EditTool::pencil))
     {
         drag = Drag::select;
         dragNote = hit; // a click without dragging selects this note (Lasso)
+        boxMode = 0;
         selectionBefore = e.mods.isShiftDown() ? selection : std::vector<int> {};
         rubberBand = {};
         setSelection (selectionBefore);
@@ -3959,14 +3949,26 @@ void PianoRollComponent::mouseDrag (const juce::MouseEvent& e)
             const auto kTop = yToKey (box.getY()), kBottom = yToKey (box.getBottom());
             const auto& notes = currentPattern (engine.getSong()).notes;
             auto s = selectionBefore;
+            std::vector<int> inBox;
 
             for (auto i : channelNotes())
             {
                 const auto& n = notes[(std::size_t) i];
 
                 if ((double) (n.start + n.length) > t0 && (double) n.start < t1 && n.key <= kTop && n.key >= kBottom)
-                    s.push_back (i);
+                    inBox.push_back (i);
             }
+
+            // FL 2026 (round 190up, raw/g03, g07, h1, h2): with Shift the box takes its notes out of the selection when
+            // the first note it took in was selected, else adds them; the LYNX extra shiftSelectsInDraw only adds
+            const auto onlyAdds = shiftSelectsInDraw && downMods.isShiftDown() && ! flmods::ctrl (downMods);
+            if (boxMode == 0 && ! inBox.empty())
+                boxMode = ! onlyAdds && std::find (selectionBefore.begin(), selectionBefore.end(), inBox.front()) != selectionBefore.end() ? -1 : 1;
+            for (auto i : inBox)
+                if (boxMode < 0)
+                    s.erase (std::remove (s.begin(), s.end(), i), s.end());
+                else if (std::find (s.begin(), s.end(), i) == s.end())
+                    s.push_back (i);
 
             setSelection (s);
             return;
@@ -4276,7 +4278,9 @@ void PianoRollComponent::postDragHint (const juce::MouseEvent& e)
         case Drag::select:
         case Drag::keySelect:
         case Drag::rulerSelect:
-            hint.text = tr ("Selecting  [Shift] adds to the selection");
+            // round 190up: FL's Shift box adds or takes out, as its first note was (the LYNX extra shiftSelectsInDraw only adds)
+            hint.text = drag == Drag::select && ! shiftSelectsInDraw ? tr ("Selecting  [Shift] adds notes or takes them out (the first one decides)")
+                                                                     : tr ("Selecting  [Shift] adds to the selection");
             hint.value = tr ("{0} selected", { juce::String ((int) selection.size()) });
             break;
         case Drag::erase: hint.text = tr ("Deleting what the mouse crosses"); break;
@@ -4372,11 +4376,15 @@ void PianoRollComponent::mouseUp (const juce::MouseEvent& e)
 
     if (drag == Drag::select && rubberBand.isEmpty() && dragNote >= 0)
     {
-        // A click on a note selects it and Shift adds it to the selection (as the hint says; Ctrl+click is the one that
-        // toggles). It used to remove an already selected note, which read as "Shift does nothing" on a selected chord.
+        // A click on a note selects it; with Shift it adds the note to the selection or takes it out, as FL 2026 does
+        // (round 190up, raw/f05, f06; Ctrl+Shift+click too, f16, f17). PR #384: with the LYNX extra shiftSelectsInDraw,
+        // Shift+click only adds (on a selected chord a Shift+click no longer takes the note out); Ctrl+Shift+click toggles.
         auto s = selectionBefore;
-        if (std::find (s.begin(), s.end(), dragNote) == s.end())
+        const auto onlyAdds = shiftSelectsInDraw && downMods.isShiftDown() && ! flmods::ctrl (downMods);
+        if (auto it = std::find (s.begin(), s.end(), dragNote); it == s.end())
             s.push_back (dragNote);
+        else if (! onlyAdds)
+            s.erase (it);
         setSelection (s);
     }
 
@@ -4532,6 +4540,25 @@ gesture::Target PianoRollComponent::targetAt (const Hover& h) const
     return h.note >= 0 ? gesture::targetFor (h.zone) : gesture::Target::empty;
 }
 
+gesture::Action PianoRollComponent::leftActionFor (const Hover& h, juce::ModifierKeys mods) const
+{
+    const gesture::Mods m { mods.isShiftDown(), flmods::ctrl (mods), mods.isAltDown() };
+    const auto tool = tools.getTool();
+    const auto target = targetAt (h);
+    // round 190up: Ctrl+press on a note starts a box too (FL: Ctrl+click selects the note alone; Ctrl+Shift+click toggles)
+    if (m.ctrl && ! m.shift && target != gesture::Target::empty)
+        return gesture::Action::boxSelect;
+    // the Draw tool's Shift (round 190mv DE-69: FL adds in stretch mode; PR #384's LYNX extra: selects)
+    if (tool == EditTool::pencil && m.shift && ! m.ctrl)
+    {
+        if (shiftSelectsInDraw)
+            return gesture::Action::boxSelect;
+        if (target == gesture::Target::empty)
+            return gesture::Action::create;
+    }
+    return gesture::leftAction (tool, target, m, false);
+}
+
 void PianoRollComponent::updateHover (juce::Point<int> p, juce::ModifierKeys mods)
 {
     const LaneScope laneScope (*this, heldLane >= 0 ? heldLane : stackedLaneAt (p)); // (round 190on: the stacked lane under the mouse)
@@ -4582,9 +4609,8 @@ void PianoRollComponent::updateCursor (juce::ModifierKeys mods)
         cursor = gesture::Cursor::move;
     else if (gridArea().contains (p))
     {
-        const gesture::Mods m { mods.isShiftDown(), flmods::ctrl (mods), mods.isAltDown() };
         const auto tool = tools.getTool();
-        cursor = gesture::cursorFor (gesture::leftAction (tool, targetAt (hover), m, false), tool);
+        cursor = gesture::cursorFor (leftActionFor (hover, mods), tool);
     }
     else if (p.y >= rulerTop && p.y < headerHeight && p.x >= keyboardWidth && flmods::ctrl (mods))
         cursor = gesture::Cursor::select;
@@ -4720,8 +4746,10 @@ ui::Hint PianoRollComponent::hintAt (juce::Point<int> p)
         return hint;
     }
 
-    const gesture::Mods m { mods.isShiftDown(), flmods::ctrl (mods), mods.isAltDown() };
-    hint.text = actionHint (gesture::leftAction (tools.getTool(), targetAt (h), m, false), false);
+    const auto action = leftActionFor (h, mods);
+    // round 190up: FL's Shift toggles (the shared hint says "[Shift] adds", which the LYNX extra shiftSelectsInDraw does)
+    hint.text = action == gesture::Action::boxSelect && ! shiftSelectsInDraw ? tr ("[LMB] drag draws a selection box  [Shift] adds or takes out")
+                                                                              : actionHint (action, false);
     hint.value = h.note >= 0 ? noteReadout (h.note) : at + "  " + juce::String (readout::key (keyName (h.key).toStdString(), h.key));
     return hint;
 }
@@ -7939,8 +7967,8 @@ juce::PopupMenu PianoRollComponent::viewMenu()
     menu.addSubMenu (tr ("Scale highlighting"), scaleHighlightMenu()); // (round 190jv; FL's EEAutoKeyMenu)
     menu.addItem (tr ("Show chord name for selection") + keyText ("pianoRoll.showChordName"), true, showChordName,
                   [this] { runAction ("pianoRoll.showChordName"); });
-    menu.addItem (tr ("Shift in Draw draws the selection box") + " " + tr ("(off: FL's stretch and copy)"), true, shiftSelectsInDraw,
-                  [this] { runAction ("pianoRoll.shiftSelectsInDraw"); });
+    menu.addItem (tr ("Shift selects with the Draw tool too, and only adds (LYNX)") + keyText ("pianoRoll.shiftSelectsInDraw"), true,
+                  shiftSelectsInDraw, [this] { runAction ("pianoRoll.shiftSelectsInDraw"); }); // (PR #384; a LYNX extra, round 190up)
     menu.addItem (tr ("Background waveform") + keyText ("pianoRoll.backgroundWave"), true, isBackgroundWaveShown(),
                   [this] { runAction ("pianoRoll.backgroundWave"); });
     menu.addItem (tr ("Ruler: song bars (LYNX)") + keyText ("pianoRoll.songBarsRuler"), true, songBarsRuler, [this] { runAction ("pianoRoll.songBarsRuler"); });

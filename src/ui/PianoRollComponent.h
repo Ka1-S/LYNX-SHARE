@@ -166,8 +166,10 @@ public:
     // default): a selection of 2 to 10 different keys shows its chord name over the grid's top-left corner. The main
     // window saves both with the UI options.
     static inline bool gridHighlights = true, showChordName = false;
-    // Owner 2026-12-03: off by default, so Draw+Shift keeps FL's stretch/copy; View > "Shift in Draw draws the selection
-    // box" turns the box on (the Select tool always draws it).
+    // Owner 2026-12-03: off by default, so Draw+Shift keeps FL's stretch/copy; View > "Shift selects with the Draw tool
+    // too, and only adds (LYNX)" turns the box on (the Select tool always draws it). PR #384 (DERALKERAL); round 190up
+    // made it a LYNX extra (Settings › LYNX extras) that also carries the PR's "Shift+click only adds": FL 2026 toggles a
+    // note with Shift (checked live, round 190up raw/f04-f07), so that is the default. Saved as prShiftSelectInDraw.
     static inline bool shiftSelectsInDraw = false;
     // View › Scale highlighting › "Black notes" / "Default" (FL 2026, round 190mq, issue #212): with no scale chosen, the
     // rows of the black keys are shaded (FL's Black notes, LYNX's "No scale": on) or none is (FL's Default: off). A
@@ -870,6 +872,10 @@ private:
     bool liveLaneHover = false;
     Hover hoverAt (juce::Point<int> p) const;
     gesture::Target targetAt (const Hover& h) const;
+    // the left press's action for the hint and the cursor: the editors' shared table with the Piano roll's own Ctrl and
+    // Draw+Shift rules (round 190up: FL's Ctrl+click selects the note alone; Draw+Shift adds in stretch mode, or selects
+    // with the LYNX extra shiftSelectsInDraw)
+    gesture::Action leftActionFor (const Hover& h, juce::ModifierKeys mods) const;
     void updateHover (juce::Point<int> p, juce::ModifierKeys mods);
     void updateCursor (juce::ModifierKeys mods);
     void applyLaneValue (int x, float value, int fromX); // sets the lane value of the notes between fromX and x
@@ -990,6 +996,9 @@ private:
 
     std::vector<int> selection;     // indices into Pattern::notes, sorted
     std::vector<int> selectionBefore; // selection at the start of a Shift+rectangle
+    // round 190up (FL 2026, live check raw/g03, g07, h1, h2): a Shift box adds its notes to the selection or takes them out,
+    // as the first note it takes in was (unselected: adds; selected: takes out); 0 until the box takes in a note
+    int boxMode = 0;
     juce::ModifierKeys downMods;      // modifiers at the click (locks start when Shift/Ctrl are pressed later)
     // the channel box's bold "All" (issue #12): every channel's notes in the pattern are editable at once (new notes
     // still go to the selected channel); off again when another channel is picked
