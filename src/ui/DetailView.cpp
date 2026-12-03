@@ -2658,7 +2658,7 @@ public:
                     n.start = twice ? n.start * 2 : n.start / 2;
                     n.length = std::max<std::int64_t> (1, twice ? n.length * 2 : n.length / 2);
                 }
-                if (p.lengthTicks > 0)
+                if (p.setLength() > 0) // (round 190uf: a draft length with notes is automatic)
                     p.lengthTicks = std::max<std::int64_t> (1, twice ? p.lengthTicks * 2 : p.lengthTicks / 2);
             });
         };

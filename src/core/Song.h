@@ -2067,6 +2067,14 @@ struct Pattern
     // "Track clips" group, and goes when its last clip goes. false = every FL pattern and every pattern saved before. In
     // the padding after loopMode: Pattern keeps its size.
     bool trackClip = false;
+    // Round 190uf (Discord, sidthenugget, 0.1.32: "stretched clips don't loop properly"): `lengthTicks` is a length LYNX
+    // gave an empty clip to write into, not one the user set — a track clip the pencil drew (as long as the last clip
+    // resized on its track, round 190ne) or the Simple layout's empty 4 bars (round 190ds). It holds while the pattern has
+    // no notes; once it has some, the pattern is as long as they are (FL's automatic length, setLength() 0), so a
+    // stretched clip repeats right after them instead of after the drawn length. A length the user chooses (the Channel
+    // rack's Length, the pattern menu) clears it. Saved only while it holds ("draftLength"); false = every FL pattern and
+    // every pattern saved before. In the padding after trackClip: Pattern keeps its size.
+    bool draftLength = false;
     std::vector<ChannelLoop> channelLoops; // at most one per channel
     std::uint64_t uid = 0; // stable id (Online Sessions, round 168a)
     // FL's pattern time markers (the Piano roll's ruler; .flp 0x94 / 0x21 / 0x22 / 0xCD inside the pattern's events,
@@ -2081,6 +2089,8 @@ struct Pattern
 
     void sortNotes(); // (autoNotes too)
     std::int64_t effectiveLength (Meter meter) const noexcept; // (no length: whole bars of the song's meter)
+    // The pattern's set length: lengthTicks, or 0 (automatic) for a draft length once the pattern has notes (round 190uf)
+    std::int64_t setLength() const noexcept { return draftLength && (! notes.empty() || ! autoNotes.empty()) ? 0 : lengthTicks; }
 
     bool hasStep (int channel, int step) const noexcept;
     // A muted note on the step counts as an empty step. Turning a step off deletes its notes, or with `muteRemoved` (FL's

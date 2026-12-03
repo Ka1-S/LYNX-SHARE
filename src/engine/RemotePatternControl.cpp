@@ -80,7 +80,7 @@ juce::var dispatchRemotePattern (AudioEngine& engine, const juce::String& operat
         properties->setProperty ("index", resultIndex);
         properties->setProperty ("patternId", text (uids::toHex (pattern.uid)));
         properties->setProperty ("name", text (pattern.name));
-        properties->setProperty ("lengthTicks", (juce::int64) pattern.lengthTicks);
+        properties->setProperty ("lengthTicks", (juce::int64) pattern.setLength()); // (round 190uf: a draft length with notes is automatic)
         properties->setProperty ("effectiveLengthTicks", (juce::int64) pattern.effectiveLength (engine.getSong().meter()));
         properties->setProperty ("patternCount", (int) engine.getSong().patterns.size());
         properties->setProperty ("changed", changed);

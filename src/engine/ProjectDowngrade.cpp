@@ -2630,6 +2630,9 @@ void toRelease0131 (juce::var& root, Losses& lost)
 // - round 190to (item 96): a mixer insert's "effectsOn": false (FL's per-insert effects switch): written as every slot of
 //   the insert switched off (0.1.32's way to say it: the same sound), the key dropped, a view line (the slots' own
 //   switches are lost there);
+// - round 190uf: a pattern's "draftLength" (an empty clip drawn to write into, core/Song.h Pattern::draftLength): dropped,
+//   no line. Only an empty pattern carries it (a draft with notes is saved as the automatic length it plays as, which
+//   0.1.32 reads the same); 0.1.32 ignores the key and keeps the drawn length as a set one, as it made it;
 // - round 190tk: root "flAutomationPpq" (an imported FL project's PPQ: FL's automation timing): kept, no line. 0.1.32 reads
 //   root keys by name and ignores it, so a copy plays LYNX's own automation timing there (timing only, nothing is lost).
 // Not in projects, so nothing to change here: every other 0.1.33 step's settings (ui-options, toolbar presets, the
@@ -2661,6 +2664,12 @@ void toRelease0132 (juce::var& root, Losses& lost)
 {
     auto& top = *objectOf (root);
     ownDataSets (root, lost);
+
+    // round 190uf: the draft lengths of empty drawn clips (no line: 0.1.32 made the same set length itself)
+    if (auto* patterns = arrayOf (root["patterns"]))
+        for (auto& p : *patterns)
+            if (auto* po = objectOf (p))
+                drop (*po, "draftLength");
 
     // round 190so: pinned Playlist tracks
     if (drop (top, "playlistTracksPinned"))

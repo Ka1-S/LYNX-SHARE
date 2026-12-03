@@ -322,7 +322,7 @@ int slice (Song& song, int pattern, std::int64_t cut)
     tail.markers.erase (std::remove_if (tail.markers.begin(), tail.markers.end(), [cut] (const Marker& m) { return m.tick < cut; }), tail.markers.end());
     for (auto& m : tail.markers)
         m.tick -= cut;
-    if (head.lengthTicks > 0) // a set length is shared out; an automatic one stays automatic (whole bars)
+    if (head.setLength() > 0) // a set length is shared out; an automatic one stays automatic (whole bars; round 190uf: setLength)
     {
         tail.lengthTicks = head.lengthTicks - cut;
         head.lengthTicks = cut;

@@ -192,7 +192,7 @@ struct RemoteControl::Impl final : juce::Thread
             }
             for (std::size_t i = 0; i < s.patterns.size(); ++i)
                 patterns.add (object ({ { "index", (int) i }, { "patternId", text (uids::toHex (s.patterns[i].uid)) }, { "name", text (s.patterns[i].name) },
-                                       { "lengthTicks", (juce::int64) s.patterns[i].lengthTicks },
+                                       { "lengthTicks", (juce::int64) s.patterns[i].setLength() }, // (round 190uf)
                                        { "effectiveLengthTicks", (juce::int64) s.patterns[i].effectiveLength (s.meter()) },
                                        { "colour", (juce::int64) s.patterns[i].colour },
                                        { "noteCount", (int) s.patterns[i].notes.size() } }));

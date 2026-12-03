@@ -204,8 +204,8 @@ void expandPattern (Pattern& pattern, Meter meter)
         pattern.notes = std::move (out);
         pattern.sortNotes();
     }
-    if (pattern.lengthTicks <= 0)
-        pattern.lengthTicks = patternLength; // the repeats never make an automatic length longer
+    if (pattern.setLength() <= 0) // (round 190uf: a draft length with notes is automatic)
+        pattern.lengthTicks = patternLength, pattern.draftLength = false; // the repeats never make an automatic length longer
     pattern.loopOn = false;
 }
 
@@ -244,13 +244,13 @@ bool burnChannel (Pattern& pattern, int channel, Meter meter)
         return false;
     const auto patternLength = pattern.effectiveLength (meter);
     const auto length = loopLength (pattern, channel, setting, patternLength, meter);
-    const auto auto_ = pattern.lengthTicks <= 0;
+    const auto auto_ = pattern.setLength() <= 0; // (round 190uf: setLength)
     if (length > 0 && length < patternLength)
         expandChannel (pattern, channel, length, patternLength);
     // (FL's burn: the loop point becomes "Don't loop", FUN_012cf150)
     setSetting (pattern, channel, ChannelLoop::dontLoop);
     if (auto_ && pattern.effectiveLength (meter) != patternLength)
-        pattern.lengthTicks = patternLength;
+        pattern.lengthTicks = patternLength, pattern.draftLength = false;
     return true;
 }
 

@@ -138,7 +138,10 @@ void placeInstrumentNotes (Song& song, int track, int channel, const std::string
     if (request.pattern)
         pattern = *request.pattern;
     else
+    {
         pattern.lengthTicks = (std::int64_t) request.emptyBars * song.barTicks();
+        pattern.draftLength = true; // (round 190uf: bars to write into; once written, the notes' length)
+    }
     pattern.name = name;
     pattern.colour = colour;
     pattern.trackClip = trackclips::owns (song, track); // (round 190ne: the track's own clip, core/TrackClips.h)
@@ -911,6 +914,7 @@ int ensurePattern (Song& song, int track, int bars, bool* made)
     pattern.name = ! t.name.empty() ? t.name : song.channels[(std::size_t) t.channel].name;
     pattern.colour = song.channels[(std::size_t) t.channel].colour;
     pattern.lengthTicks = (std::int64_t) std::max (1, bars) * song.barTicks();
+    pattern.draftLength = true; // (round 190uf: bars to write into; once written, the notes' length)
     pattern.trackClip = trackclips::owns (song, track); // (round 190ne)
     song.patterns.push_back (std::move (pattern));
     Clip clip;

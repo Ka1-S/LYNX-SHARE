@@ -1925,7 +1925,7 @@ struct Exporter
         {
             const auto cur = std::clamp (song.currentPattern, 0, (int) song.patterns.size() - 1);
             patternModeClip.pattern = cur;
-            patternModeClip.length = std::max<std::int64_t> (song.patterns[(std::size_t) cur].lengthTicks, song.barTicks());
+            patternModeClip.length = std::max<std::int64_t> (song.patterns[(std::size_t) cur].setLength(), song.barTicks()); // (round 190uf: setLength)
             patternClips.push_back (&patternModeClip);
             note ("The song had no Playlist clips: the current pattern is exported at the start");
         }
