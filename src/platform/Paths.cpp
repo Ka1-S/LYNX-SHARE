@@ -142,6 +142,7 @@ juce::FileSearchPath standardPluginFolders()
    #else
     // VST3 and CLAP specs' Linux folders, LV2's usual ones and the de-facto VST2 ones; the lib64 variants are where
     // Fedora, openSUSE and other 64-bit-libdir distributions install them
+    const auto inFlatpak = juce::File ("/.flatpak-info").existsAsFile();
     for (const auto* format : { "vst3", "clap", "lv2", "vst" })
     {
         paths.add (home().getChildFile (juce::String (".") + format));
@@ -152,6 +153,9 @@ juce::FileSearchPath standardPluginFolders()
             if (const juce::File lib (root); lib.isDirectory() && ! lib.isSymbolicLink() && lib.getChildFile (format).isDirectory()
                 && ! lib.getChildFile (format).isSymbolicLink())
                 paths.add (lib.getChildFile (format));
+        if (inFlatpak)
+            if (const auto path = juce::File ("/app/extensions/Plugins").getChildFile (format); path.isDirectory())
+                paths.add (path);
     }
    #endif
     paths.add (settingsFolder().getChildFile ("Plugins"));
