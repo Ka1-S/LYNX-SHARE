@@ -1,5 +1,5 @@
 ---
-source: c1884af396
+source: f175171d49
 ---
 O LYNX SHARE salva projetos como arquivos `.lynx`. Ele também abre projetos de outros programas, carrega os arquivos de áudio comuns e exporta áudio, MIDI e projetos para outros programas. A tabela lista todos os formatos da 0.1.33 alpha.
 
@@ -32,7 +32,7 @@ Um projeto aberto a partir do formato de outro programa é uma importação. `Ar
 | `.ogg` | Como sample ou clipe de áudio | `Arquivo › Exportar › Arquivo OGG...` | |
 | `.flac` | Como sample ou clipe de áudio | `Arquivo › Exportar › Arquivo FLAC...`, compressão de 0 a 8 | Sem perdas em todos os níveis |
 | `.aif`, `.aiff` | Como sample ou clipe de áudio | `Arquivo › Exportar › Arquivo AIFF...`, 16 bits ou 24 bits | |
-| `.m4a` | – | `Arquivo › Exportar › Arquivo M4A...` | Só exportação. AAC com o codificador do sistema no Windows e no macOS; não disponível no Linux |
+| `.m4a`, `.aac` | Como sample ou clipe de áudio | `Arquivo › Exportar › Arquivo M4A...` (`.m4a`) | AAC (e Apple Lossless em `.m4a`). Aberto com o decodificador do sistema no Windows e no macOS; no Linux com o ffmpeg, se estiver instalado (senão o LYNX SHARE explica como instalar). Exportação: AAC com o codificador do sistema no Windows e no macOS; não disponível no Linux |
 | `.wv` | Como sample | Não | Samples WavPack, como vêm nos pacotes do FL Studio |
 | `.sf2`, `.sf3` | Tocado pelo LYNX Soundfont. Um preset também abre como programa do DirectWave: `Abrir no DirectWave` ou `Enviar para o DirectWave selecionado` no Browser, ou `Abrir programa / banco...` do DirectWave | Não | SoundFonts. Como programa do DirectWave, as zonas, os loops, a afinação, o envelope de volume, o filtro, o envelope de modulação e o vibrato vão para os controles do DirectWave |
 | `.dwp`, `.dwb` | Clique duplo no Browser, soltar no Channel Rack ou `Abrir programa / banco...` do DirectWave | Salvar programa e banco do DirectWave | Programas e bancos do DirectWave. Os samples são procurados onde o DirectWave os procura |

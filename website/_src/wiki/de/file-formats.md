@@ -1,5 +1,5 @@
 ---
-source: c1884af396
+source: f175171d49
 ---
 LYNX SHARE speichert Projekte als `.lynx`-Dateien. Es öffnet auch Projekte anderer Programme, lädt die gängigen Audiodateien und exportiert Audio, MIDI und Projekte für andere Programme. Die Tabelle listet jedes Format von 0.1.33 alpha.
 
@@ -32,7 +32,7 @@ Ein Projekt, das aus dem Format eines anderen Programms geöffnet wurde, ist ein
 | `.ogg` | Als Sample oder Audioclip | `Datei › Exportieren › OGG-Datei...` | |
 | `.flac` | Als Sample oder Audioclip | `Datei › Exportieren › FLAC-Datei...`, Kompression 0 bis 8 | Auf jeder Stufe verlustfrei |
 | `.aif`, `.aiff` | Als Sample oder Audioclip | `Datei › Exportieren › AIFF-Datei...`, 16-Bit oder 24-Bit | |
-| `.m4a` | – | `Datei › Exportieren › M4A-Datei...` | Nur Export. AAC mit dem Encoder des Systems unter Windows und macOS; unter Linux nicht angeboten |
+| `.m4a`, `.aac` | Als Sample oder Audioclip | `Datei › Exportieren › M4A-Datei...` (`.m4a`) | AAC (und Apple Lossless in `.m4a`). Geöffnet mit dem Decoder des Systems unter Windows und macOS; unter Linux mit ffmpeg, wenn es installiert ist (sonst sagt LYNX SHARE, wie man es installiert). Export: AAC mit dem Encoder des Systems unter Windows und macOS; unter Linux nicht angeboten |
 | `.wv` | Als Sample | Nein | WavPack-Samples, wie sie in den Packs von FL Studio mitkommen |
 | `.sf2`, `.sf3` | Wird von LYNX Soundfont gespielt. Ein Preset öffnet sich auch als DirectWave-Programm: `In DirectWave öffnen` oder `An das ausgewählte DirectWave senden` im Browser oder `Programm / Bank öffnen...` von DirectWave | Nein | SoundFonts. Als DirectWave-Programm werden Zonen, Loops, Stimmung, die Lautstärkehüllkurve, der Filter, die Modulationshüllkurve und das Vibrato auf die Regler von DirectWave übertragen |
 | `.dwp`, `.dwb` | Doppelklick im Browser, ein Ablegen auf dem Channel Rack oder `Programm / Bank öffnen...` von DirectWave | Speichern von Programm und Bank in DirectWave | DirectWave-Programme und -Bänke. Die Samples werden dort gesucht, wo DirectWave sie sucht |

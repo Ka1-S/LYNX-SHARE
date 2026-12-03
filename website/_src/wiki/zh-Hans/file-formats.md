@@ -1,5 +1,5 @@
 ---
-source: c1884af396
+source: f175171d49
 ---
 LYNX SHARE 把工程保存为 `.lynx` 文件。它也能打开其他程序的工程，加载常见的音频文件，并导出供其他程序使用的音频、MIDI 和工程。下表列出了 0.1.33 alpha 的所有格式。
 
@@ -32,7 +32,7 @@ LYNX SHARE 把工程保存为 `.lynx` 文件。它也能打开其他程序的工
 | `.ogg` | 作为采样或音频片段 | `文件 › 导出 › OGG文件...` | |
 | `.flac` | 作为采样或音频片段 | `文件 › 导出 › FLAC文件...`，压缩级别 0 到 8 | 每个级别都是无损的 |
 | `.aif`、`.aiff` | 作为采样或音频片段 | `文件 › 导出 › AIFF文件...`，16 位或 24 位 | |
-| `.m4a` | – | `文件 › 导出 › M4A文件...` | 仅导出。AAC，在 Windows 和 macOS 上使用系统的编码器；Linux 上不提供 |
+| `.m4a`, `.aac` | 作为采样或音频片段 | `文件 › 导出 › M4A文件...` (`.m4a`) | AAC（以及 `.m4a` 中的 Apple Lossless）。在 Windows 和 macOS 上用系统的解码器打开；在 Linux 上，如已安装 ffmpeg 则用 ffmpeg 打开（否则 LYNX SHARE 会说明如何安装）。导出：在 Windows 和 macOS 上使用系统的编码器生成 AAC；Linux 上不提供 |
 | `.wv` | 作为采样 | 不支持 | WavPack 采样，与 FL Studio 的包一起提供 |
 | `.sf2`、`.sf3` | 由 LYNX Soundfont 播放。预设也能作为 DirectWave 程序打开：浏览器中的 `在 DirectWave 中打开` 或 `发送到所选 DirectWave`，或 DirectWave 的 `打开程序 / 音色库...` | 不支持 | SoundFont。作为 DirectWave 程序时，区域、循环、调音、音量包络、滤波器、调制包络和颤音会映射到 DirectWave 的控件上 |
 | `.dwp`、`.dwb` | 在浏览器中双击、拖放到通道机架，或使用 DirectWave 的 `打开程序 / 音色库...` | DirectWave 的程序和音色库保存 | DirectWave 程序和音色库。采样会在 DirectWave 查找它们的位置查找 |
