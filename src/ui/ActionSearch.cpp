@@ -161,7 +161,7 @@ public:
         field.setFont (theme::font (theme::type::body));
         field.onTextChange = [this] { refilter(); };
         field.onReturnKey = [this] { owner.runSelected(); };
-        field.onEscapeKey = [this] { owner.onClose ? owner.onClose() : void(); };
+        field.onEscapeKey = [this] { owner.close(); };
         field.onArrow = [this] (int delta) { step (delta); };
         addAndMakeVisible (field);
         list.setModel (this);
@@ -231,6 +231,10 @@ public:
     }
 
     void grabField() { field.grabKeyboardFocus(); }
+
+    // issue #387 (round 190ur): a click on the box's own area (its edge, the gaps between its parts) gives the keys back to
+    // its text box: typing goes on, Esc closes
+    void mouseDown (const juce::MouseEvent&) override { grabField(); }
     void setText (const juce::String& t)
     {
         field.setText (t, false);
@@ -378,10 +382,48 @@ void ActionSearchOverlay::showRowMenu (int row)
                                         });
 }
 
+// issue #387 (round 190ur): Esc reaching the palette's window with the keys nowhere (no component focused) or in a part
+// that let it rise past the palette: the palette closes
+struct ActionSearchOverlay::WindowKeys final : juce::KeyListener
+{
+    explicit WindowKeys (ActionSearchOverlay& o) : owner (o) {}
+    ~WindowKeys() override { detach(); }
+
+    void attachTo (juce::Component* window)
+    {
+        if (window == target.getComponent())
+            return;
+        detach();
+        target = window;
+        if (window != nullptr)
+            window->addKeyListener (this);
+    }
+    void detach()
+    {
+        if (auto* t = target.getComponent())
+            t->removeKeyListener (this);
+        target = nullptr;
+    }
+    bool keyPressed (const juce::KeyPress& key, juce::Component*) override
+    {
+        if (! key.isKeyCode (juce::KeyPress::escapeKey) || ! owner.isVisible())
+            return false;
+        owner.close();
+        return true;
+    }
+
+    ActionSearchOverlay& owner;
+    juce::Component::SafePointer<juce::Component> target;
+};
+
 ActionSearchOverlay::ActionSearchOverlay (std::vector<PaletteItem> items)
-    : panel (std::make_unique<Panel> (*this, std::move (items)))
+    : panel (std::make_unique<Panel> (*this, std::move (items))), windowKeys (std::make_unique<WindowKeys> (*this))
 {
     setWantsKeyboardFocus (false);
+    // issue #387 (round 190ur): a click in the palette leaves its keys where they are. In the Simple layout a click that
+    // ended outside a text box gave the keys to the main window (MainComponent::simpleClickEnded, round 190fc), so after a
+    // click on the box's edge Esc reached the window, not the palette
+    getProperties().set ("lynxKeepsKeys", true);
     addAndMakeVisible (*panel);
     juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<ActionSearchOverlay> (this)] {
         if (safe != nullptr && safe->isShowing())
@@ -389,7 +431,32 @@ ActionSearchOverlay::ActionSearchOverlay (std::vector<PaletteItem> items)
     });
 }
 
-ActionSearchOverlay::~ActionSearchOverlay() = default;
+ActionSearchOverlay::~ActionSearchOverlay()
+{
+    windowKeys = nullptr; // (off the window before the panel goes)
+}
+
+void ActionSearchOverlay::close()
+{
+    if (onClose)
+        onClose();
+}
+
+bool ActionSearchOverlay::keyPressed (const juce::KeyPress& key)
+{
+    if (key.isKeyCode (juce::KeyPress::escapeKey))
+    {
+        close();
+        return true;
+    }
+    return false;
+}
+
+void ActionSearchOverlay::parentHierarchyChanged()
+{
+    if (windowKeys != nullptr)
+        windowKeys->attachTo (getParentComponent() != nullptr ? getTopLevelComponent() : nullptr);
+}
 
 void ActionSearchOverlay::setQuery (const juce::String& text) { panel->setText (text); }
 int ActionSearchOverlay::matchCount() const { return panel->count(); }
@@ -445,8 +512,7 @@ void ActionSearchOverlay::resized()
 
 void ActionSearchOverlay::mouseDown (const juce::MouseEvent&)
 {
-    if (onClose)
-        onClose();
+    close();
 }
 
 void ActionSearchOverlay::parentSizeChanged()

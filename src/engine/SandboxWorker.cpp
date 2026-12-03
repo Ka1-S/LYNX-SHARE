@@ -513,9 +513,8 @@ bool runPluginSandboxWorker (const juce::String& commandLine)
     if (! commandLine.contains (pluginSandboxId))
         return false;
     trace ("child: " + commandLine);
-   #if JUCE_MAC
-    juce::Process::setDockIconVisible (false); // (one LYNX icon in the Dock, not one more per sandboxed plugin)
-   #endif
+    // (macOS: kept out of the Dock and ⌘Tab by initialise()'s first call, platform/HelperDock.h, issue #385; it replaces
+    // the TransformProcessType to a UI element that was here, which the launch's finishing could undo)
     worker() = std::make_unique<SandboxWorker>();
     if (! worker()->initialiseFromCommandLine (commandLine, pluginSandboxId, 10000))
     {

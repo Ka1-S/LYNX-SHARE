@@ -347,6 +347,14 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   each jump back ended every voice, including a key held on the keyboard and a launched Clip-launch clip. Now nothing
   wraps until something is arranged. The Pattern and Simple layouts still show FL Studio's one looping bar, and the
   Clip-launch layout's position runs on, as in Ableton Live's empty Arrangement.
+- macOS: no second LYNX icon in the Dock and the App Switcher (⌘Tab) (#385). LYNX starts helper copies of itself (the
+  plugin pictures of the Plugin picker, the Browser's indexer, the plugin scan, plugins running in their own process), and
+  each one showed up as a second LYNX app with no window. They now run as background helpers, out of the Dock and ⌘Tab;
+  a plugin window from a separate plugin process can still be clicked and typed into. Reported by stabbing-emoji.
+- The command palette (Ctrl+Shift+Y, ⌘⇧Y on macOS) closes with Esc wherever you clicked in it (#387). After a click on its
+  edge, Esc did nothing (in the Simple layout the click handed the keys to the main window). A click on the palette's
+  edge now leaves the keys in its text box, so typing goes on, and Esc closes it even when nothing in it has the keys.
+  Reported by stabbing-emoji.
 - Text that doesn't fit is cut with "…" instead of being squeezed (#379). Buttons, drop-downs, labels, menus, tabs and
   names narrowed their letters before cutting them, so the Playlist's snap box read "Line (follows zoom)" squashed; now
   the letters keep their shape and the text ends in "…" ("Line (follows zo…"); a cut button or label shows the whole
