@@ -10,7 +10,12 @@
     //     ends in "…" and keeps its start ("Line (follows zo…");
     //  3. the recorder itself: a drawFittedText asked for 0.7 still shows up as squeezed (the check can fail).
     // Shots (<prefix>-*.png): each widget at 100 / 150 / 200 %, and the Playlist's toolbar at the issue's 1280 x 832.
-    struct TextFit190ulRecorder final : juce::LowLevelGraphicsSoftwareRenderer
+    // (rollup 0.1.33 batch 5: the recorder wraps a software renderer through LowLevelGraphicsContext's virtual calls instead
+    // of deriving from it. Deriving instantiated JUCE's renderer templates (StackBasedLowLevelGraphicsContext /
+    // SavedStateBase<SoftwareRendererSavedState>) in Main.cpp, whose copies the linker then kept for the whole app: they were
+    // compiled in Main.cpp's huge TU and ran slower, e.g. fillTargetRect 0x257 bytes against juce_graphics.cpp's 0x206: the
+    // Thief clip grid's playhead column +1.29 % of own code in the paint gate.)
+    struct TextFit190ulRecorder final : juce::LowLevelGraphicsContext
     {
         struct Run
         {
@@ -19,13 +24,52 @@
         };
         std::vector<Run> runs;
 
-        explicit TextFit190ulRecorder (const juce::Image& image) : juce::LowLevelGraphicsSoftwareRenderer (image) {}
+        explicit TextFit190ulRecorder (const juce::Image& image) : inner (std::make_unique<juce::LowLevelGraphicsSoftwareRenderer> (image)) {}
 
         void drawGlyphs (juce::Span<const std::uint16_t> glyphs, juce::Span<const juce::Point<float>> positions, const juce::AffineTransform& t) override
         {
-            runs.push_back ({ getFont(), std::vector<std::uint16_t> (glyphs.begin(), glyphs.end()) });
-            juce::LowLevelGraphicsSoftwareRenderer::drawGlyphs (glyphs, positions, t);
+            runs.push_back ({ inner->getFont(), std::vector<std::uint16_t> (glyphs.begin(), glyphs.end()) });
+            inner->drawGlyphs (glyphs, positions, t);
         }
+        bool isVectorDevice() const override { return inner->isVectorDevice(); }
+        void setOrigin (juce::Point<int> o) override { inner->setOrigin (o); }
+        void addTransform (const juce::AffineTransform& t) override { inner->addTransform (t); }
+        float getPhysicalPixelScaleFactor() const override { return inner->getPhysicalPixelScaleFactor(); }
+        bool clipToRectangle (const juce::Rectangle<int>& r) override { return inner->clipToRectangle (r); }
+        bool clipToRectangleList (const juce::RectangleList<int>& r) override { return inner->clipToRectangleList (r); }
+        void excludeClipRectangle (const juce::Rectangle<int>& r) override { inner->excludeClipRectangle (r); }
+        void clipToPath (const juce::Path& p, const juce::AffineTransform& t) override { inner->clipToPath (p, t); }
+        void clipToImageAlpha (const juce::Image& i, const juce::AffineTransform& t) override { inner->clipToImageAlpha (i, t); }
+        bool clipRegionIntersects (const juce::Rectangle<int>& r) override { return inner->clipRegionIntersects (r); }
+        juce::Rectangle<int> getClipBounds() const override { return inner->getClipBounds(); }
+        bool isClipEmpty() const override { return inner->isClipEmpty(); }
+        void saveState() override { inner->saveState(); }
+        void restoreState() override { inner->restoreState(); }
+        void beginTransparencyLayer (float opacity) override { inner->beginTransparencyLayer (opacity); }
+        void endTransparencyLayer() override { inner->endTransparencyLayer(); }
+        void setFill (const juce::FillType& f) override { inner->setFill (f); }
+        void setOpacity (float o) override { inner->setOpacity (o); }
+        void setInterpolationQuality (juce::Graphics::ResamplingQuality q) override { inner->setInterpolationQuality (q); }
+        void fillAll() override { inner->fillAll(); }
+        void fillRect (const juce::Rectangle<int>& r, bool replace) override { inner->fillRect (r, replace); }
+        void fillRect (const juce::Rectangle<float>& r) override { inner->fillRect (r); }
+        void fillRectList (const juce::RectangleList<float>& r) override { inner->fillRectList (r); }
+        void fillPath (const juce::Path& p, const juce::AffineTransform& t) override { inner->fillPath (p, t); }
+        void drawRect (const juce::Rectangle<float>& r, float w) override { inner->drawRect (r, w); }
+        void strokePath (const juce::Path& p, const juce::PathStrokeType& s, const juce::AffineTransform& t) override { inner->strokePath (p, s, t); }
+        void drawImage (const juce::Image& i, const juce::AffineTransform& t) override { inner->drawImage (i, t); }
+        void drawLine (const juce::Line<float>& l) override { inner->drawLine (l); }
+        void drawLineWithThickness (const juce::Line<float>& l, float w) override { inner->drawLineWithThickness (l, w); }
+        void setFont (const juce::Font& f) override { inner->setFont (f); }
+        const juce::Font& getFont() override { return inner->getFont(); }
+        void drawRoundedRectangle (const juce::Rectangle<float>& r, float c, float w) override { inner->drawRoundedRectangle (r, c, w); }
+        void fillRoundedRectangle (const juce::Rectangle<float>& r, float c) override { inner->fillRoundedRectangle (r, c); }
+        void drawEllipse (const juce::Rectangle<float>& r, float w) override { inner->drawEllipse (r, w); }
+        void fillEllipse (const juce::Rectangle<float>& r) override { inner->fillEllipse (r); }
+        std::uint64_t getFrameId() const override { return inner->getFrameId(); }
+
+    private:
+        std::unique_ptr<juce::LowLevelGraphicsContext> inner;
     };
 
     // What a recorded paint showed of `text`: its runs' smallest horizontal scale, whether it is cut, ends in "…" and keeps
