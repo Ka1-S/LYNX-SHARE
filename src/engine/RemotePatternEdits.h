@@ -56,7 +56,7 @@ inline bool metadataChanged (const Song& song, int index, const std::optional<st
     if (! name && ! length) throw std::runtime_error ("Supply name or lengthTicks");
     validateName (name);
     const auto& pattern = song.patterns[(std::size_t) index];
-    if (length && *length != pattern.lengthTicks) // (restating the current length, whatever it is, stays a no-op)
+    if (length && *length != pattern.setLength()) // (restating the current length, whatever it is, stays a no-op; round 190uf: setLength)
     {
         validateLength (song, *length);
         if (*length > 0)
@@ -64,7 +64,7 @@ inline bool metadataChanged (const Song& song, int index, const std::optional<st
                 if (note.start < 0 || note.length < 0 || note.start > *length || note.length > *length - note.start)
                     throw std::runtime_error ("lengthTicks would truncate an existing note; use automatic length or retain its full end");
     }
-    return (name && *name != pattern.name) || (length && *length != pattern.lengthTicks);
+    return (name && *name != pattern.name) || (length && (*length != pattern.setLength() || pattern.draftLength));
 }
 // Stage after the engine has captured live hosted state, never from an older model.
 inline Result create (const Song& source, std::optional<int> at = {}, std::optional<std::string> name = {}, std::int64_t length = 0)
@@ -95,7 +95,7 @@ inline Result set (const Song& source, int index, const std::optional<std::strin
     auto next = source;
     auto& pattern = next.patterns[(std::size_t) index];
     if (name) pattern.name = *name;
-    if (length) pattern.lengthTicks = *length;
+    if (length) pattern.lengthTicks = *length, pattern.draftLength = false; // (round 190uf: a chosen length is the pattern's own)
     return { std::move (next), index };
 }
 }

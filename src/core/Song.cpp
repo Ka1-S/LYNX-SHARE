@@ -60,8 +60,8 @@ void Pattern::toggleAutoStep (int automation, int step)
 
 std::int64_t Pattern::effectiveLength (Meter meter) const noexcept
 {
-    if (lengthTicks > 0)
-        return lengthTicks;
+    if (const auto set = setLength(); set > 0)
+        return set;
 
     const std::int64_t bar = meter.bar();
     std::int64_t end = 0;
@@ -160,6 +160,10 @@ void followPatternLengths (const std::vector<std::int64_t>& before, Song& song)
     {
         const auto now = song.patterns[i].effectiveLength (song.meter());
         if (now == before[i] || before[i] <= 0)
+            continue;
+        // round 190uf: a draft length (a clip drawn to write into) never shrinks its clips — the notes written into an
+        // 8-bar clip leave it 8 bars long, and it then repeats them (it still grows with notes past it)
+        if (song.patterns[i].draftLength && now < before[i])
             continue;
 
         song.forEachClipList ([&] (std::vector<Clip>& clips) {

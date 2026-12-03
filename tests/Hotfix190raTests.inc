@@ -100,13 +100,16 @@ TEST (hotfix190ra_a_note_drawn_past_a_track_clips_bar_is_heard_in_its_stretched_
     CHECK (heard (s, 60, 0, 4 * bar) == 4);
     // a note drawn in the clip's third bar (the Piano roll shows the clip from its start)
     editNotes (s, pattern, [] (lynx::Pattern& p) { p.notes.push_back (note (2 * bar + ppq, ppq / 2, 67)); });
-    CHECK (s.patterns[(std::size_t) pattern].lengthTicks == 3 * bar); // grown to whole bars
+    // round 190uf: a track clip's drawn length is a draft (Pattern::draftLength): with notes the pattern is as long as they
+    // are, in whole bars (FL's automatic length)
+    CHECK (s.patterns[(std::size_t) pattern].effectiveLength ({}) == 3 * bar); // grown to whole bars
     CHECK (heard (s, 67, 2 * bar, 3 * bar) == 1);                   // heard where it was drawn
     CHECK (heard (s, 60, 0, 4 * bar) == 2);                         // the clip now loops three bars: bar 1, then bar 4
     CHECK (heard (s, 60, 3 * bar, 4 * bar) == 1);
     // the same song with the edit but without the growth (what 0.1.31.1 kept): the note was never heard
     auto old = s;
     old.patterns[(std::size_t) pattern].lengthTicks = bar;
+    old.patterns[(std::size_t) pattern].draftLength = false; // (0.1.31.1's set length)
     CHECK (heard (old, 67, 0, 4 * bar) == 0);
 }
 
@@ -119,11 +122,11 @@ TEST (hotfix190ra_pasted_notes_past_a_set_length_grow_it)
     // copy the bar's note and paste it two bars later (the Piano roll's Ctrl+C / Ctrl+V: noteedit::paste)
     const auto clipboard = lynx::noteedit::copy (s.patterns[(std::size_t) pattern], { 0 });
     editNotes (s, pattern, [&clipboard] (lynx::Pattern& p) { lynx::noteedit::paste (p, clipboard, 2 * bar); });
-    CHECK (s.patterns[(std::size_t) pattern].lengthTicks == 3 * bar);
+    CHECK (s.patterns[(std::size_t) pattern].effectiveLength ({}) == 3 * bar); // (round 190uf: a draft length follows the notes)
     CHECK (heard (s, 60, 2 * bar, 3 * bar) == 1);
     // a paste inside the length leaves it as it is
     editNotes (s, pattern, [&clipboard] (lynx::Pattern& p) { lynx::noteedit::paste (p, clipboard, ppq); });
-    CHECK (s.patterns[(std::size_t) pattern].lengthTicks == 3 * bar);
+    CHECK (s.patterns[(std::size_t) pattern].effectiveLength ({}) == 3 * bar);
 }
 
 TEST (hotfix190ra_a_note_dragged_or_stretched_past_a_set_length_grows_it)
@@ -134,15 +137,27 @@ TEST (hotfix190ra_a_note_dragged_or_stretched_past_a_set_length_grows_it)
     auto s = trackClipSong (4, pattern);
     // stretched: the bar's note made a bar and a half long (its end in the second bar)
     editNotes (s, pattern, [] (lynx::Pattern& p) { p.notes[0].length = bar + bar / 2; });
-    CHECK (s.patterns[(std::size_t) pattern].lengthTicks == 2 * bar);
+    CHECK (s.patterns[(std::size_t) pattern].effectiveLength ({}) == 2 * bar); // (round 190uf: a draft length follows the notes)
     // dragged: moved to the fourth bar
     editNotes (s, pattern, [] (lynx::Pattern& p) { p.notes[0].start = 3 * bar; p.notes[0].length = ppq; });
-    CHECK (s.patterns[(std::size_t) pattern].lengthTicks == 4 * bar);
+    CHECK (s.patterns[(std::size_t) pattern].effectiveLength ({}) == 4 * bar);
     CHECK (heard (s, 60, 3 * bar, 4 * bar) == 1);
     CHECK (heard (s, 60, 0, 3 * bar) == 0);
-    // dragged back: the length the user's drag reached stays (only an automatic length follows the notes back)
+    // dragged back: round 190uf — a track clip's drawn length is a draft, so its pattern follows the notes back (FL's
+    // automatic length; 0.1.31.2 kept the 4 bars the drag reached, and a stretched clip then had 3 silent bars a pass)
     editNotes (s, pattern, [] (lynx::Pattern& p) { p.notes[0].start = 0; });
-    CHECK (s.patterns[(std::size_t) pattern].lengthTicks == 4 * bar);
+    CHECK (s.patterns[(std::size_t) pattern].effectiveLength ({}) == bar);
+    CHECK (heard (s, 60, 0, 4 * bar) == 4);
+    // a set length (not a draft: the Channel rack's Length) keeps what a drag reached, as before
+    {
+        auto set = s;
+        auto& p = set.patterns[(std::size_t) pattern];
+        p.draftLength = false;
+        p.lengthTicks = bar;
+        editNotes (set, pattern, [] (lynx::Pattern& q) { q.notes[0].start = 3 * bar; });
+        editNotes (set, pattern, [] (lynx::Pattern& q) { q.notes[0].start = 0; });
+        CHECK (set.patterns[(std::size_t) pattern].lengthTicks == 4 * bar && set.patterns[(std::size_t) pattern].effectiveLength ({}) == 4 * bar);
+    }
 }
 
 TEST (hotfix190ra_the_clip_drag_extended_first_then_a_note_drawn_in_it)
@@ -166,7 +181,7 @@ TEST (hotfix190ra_the_clip_drag_extended_first_then_a_note_drawn_in_it)
     CHECK (heard (s, 60, 0, 4 * bar) == 4);
     // then a note drawn in its second bar: two bars looped twice, the new note heard in both passes
     editNotes (s, pattern, [] (lynx::Pattern& p) { p.notes.push_back (note (bar, ppq, 62)); });
-    CHECK (s.patterns[(std::size_t) pattern].lengthTicks == 2 * bar);
+    CHECK (s.patterns[(std::size_t) pattern].effectiveLength ({}) == 2 * bar); // (round 190uf: a draft length follows the notes)
     CHECK (heard (s, 62, 0, 4 * bar) == 2);
     CHECK (heard (s, 60, 0, 4 * bar) == 2);
 }
@@ -225,7 +240,8 @@ TEST (hotfix190ra_a_track_clip_saved_with_notes_past_its_bar_is_mended_by_the_ne
     const LoopFlag loops (true);
     int pattern = -1;
     auto s = trackClipSong (4, pattern);
-    // what 0.1.31.1 left: a note in the third bar of a one-bar track clip, unheard
+    // what 0.1.31.1 left: a note in the third bar of a one-bar track clip, unheard (a set length: no draft in its file)
+    s.patterns[(std::size_t) pattern].draftLength = false;
     s.patterns[(std::size_t) pattern].notes.push_back (note (2 * bar, ppq, 65));
     CHECK (heard (s, 65, 0, 4 * bar) == 0);
     // any later edit in the Piano roll (here: a note's velocity) grows the length to the notes

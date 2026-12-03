@@ -850,8 +850,10 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     rackLengthBox.onSet = [this] (int bars) {
         const auto index = engine.getSong().currentPattern;
         const auto ticks = (std::int64_t) juce::jlimit (0, 999, bars) * engine.getSong().barTicks();
-        if (index >= 0 && index < (int) engine.getSong().patterns.size() && engine.getSong().patterns[(std::size_t) index].lengthTicks != ticks)
-            engine.editSong ([index, ticks] (Song& s) { s.patterns[(std::size_t) index].lengthTicks = ticks; });
+        // (round 190uf: a length chosen here is the pattern's own: a draft length stops being one)
+        if (index >= 0 && index < (int) engine.getSong().patterns.size()
+            && (engine.getSong().patterns[(std::size_t) index].setLength() != ticks || engine.getSong().patterns[(std::size_t) index].draftLength))
+            engine.editSong ([index, ticks] (Song& s) { s.patterns[(std::size_t) index].lengthTicks = ticks; s.patterns[(std::size_t) index].draftLength = false; });
         refreshRackLengthBox();
     };
     rackLengthBox.onMenu = [this] { showPatternLengthMenu(); };
@@ -8071,7 +8073,7 @@ void MainComponent::refreshRackLengthBox()
     const auto& pattern = song.activePattern();
     const auto bar = song.barTicks();
     const auto bars = (int) juce::jmax<std::int64_t> (1, (pattern.effectiveLength (song.meter()) + bar - 1) / bar);
-    const auto automatic = pattern.lengthTicks == 0;
+    const auto automatic = pattern.setLength() == 0; // (round 190uf: a draft length with notes is automatic)
     if (bars != rackLengthBox.bars || automatic != rackLengthBox.automatic)
     {
         rackLengthBox.bars = bars;
@@ -8089,9 +8091,9 @@ void MainComponent::showPatternLengthMenu()
     const auto bar = song.barTicks();
     juce::PopupMenu menu;
     menu.addSectionHeader (tr ("Pattern length"));
-    menu.addItem (tr ("Automatic (from notes)"), true, pattern.lengthTicks == 0, [this] { rackLengthBox.onSet (0); });
+    menu.addItem (tr ("Automatic (from notes)"), true, pattern.setLength() == 0, [this] { rackLengthBox.onSet (0); });
     for (int bars : { 1, 2, 4, 8, 16, 32 })
-        menu.addItem (bars == 1 ? tr ("1 bar") : tr ("{0} bars", { juce::String (bars) }), true, pattern.lengthTicks == bars * bar,
+        menu.addItem (bars == 1 ? tr ("1 bar") : tr ("{0} bars", { juce::String (bars) }), true, pattern.setLength() == bars * bar,
                       [this, bars] { rackLengthBox.onSet (bars); });
     menu.addSeparator();
     menu.addItem (tr ("Type value..."), [this] {
@@ -8254,14 +8256,14 @@ juce::PopupMenu MainComponent::makePatternMenu (std::vector<int> picked)
     }, juce::Rectangle<int> (juce::Desktop::getMousePosition().x, juce::Desktop::getMousePosition().y, 1, 1));
 
     juce::PopupMenu lengths;
-    lengths.addItem (tr ("Automatic (from notes)"), true, pattern.lengthTicks == 0,
-                     [this, index] { engine.editSong ([index] (Song& s) { s.patterns[(std::size_t) index].lengthTicks = 0; }); });
+    lengths.addItem (tr ("Automatic (from notes)"), true, pattern.setLength() == 0, // (round 190uf: setLength, draftLength)
+                     [this, index] { engine.editSong ([index] (Song& s) { s.patterns[(std::size_t) index].lengthTicks = 0; s.patterns[(std::size_t) index].draftLength = false; }); });
 
     for (int bars : { 1, 2, 4, 8, 16, 32 })
     {
         const auto ticks = (std::int64_t) bars * song.barTicks();
-        lengths.addItem (bars == 1 ? tr ("1 bar") : tr ("{0} bars", { juce::String (bars) }), true, pattern.lengthTicks == ticks,
-                         [this, index, ticks] { engine.editSong ([index, ticks] (Song& s) { s.patterns[(std::size_t) index].lengthTicks = ticks; }); });
+        lengths.addItem (bars == 1 ? tr ("1 bar") : tr ("{0} bars", { juce::String (bars) }), true, pattern.setLength() == ticks,
+                         [this, index, ticks] { engine.editSong ([index, ticks] (Song& s) { s.patterns[(std::size_t) index].lengthTicks = ticks; s.patterns[(std::size_t) index].draftLength = false; }); });
     }
 
     juce::PopupMenu menu;

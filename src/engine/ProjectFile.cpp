@@ -3216,8 +3216,12 @@ juce::String toJson (const Song& song, bool stampVersion)
         if (p.uid != 0)
             o->setProperty ("uid", uidVar (p.uid));
 
-        if (p.lengthTicks > 0)
+        // round 190uf: a draft length (a clip drawn to write into) is saved while it holds, with "draftLength"; once the
+        // pattern has notes it is the automatic length it plays as, so an older LYNX reads the same pattern
+        if (p.setLength() > 0)
             o->setProperty ("length", (juce::int64) p.lengthTicks);
+        if (p.draftLength && p.setLength() > 0)
+            o->setProperty ("draftLength", true);
 
         if (p.colour != 0)
             o->setProperty ("colour", juce::String::toHexString ((juce::int64) (p.colour & 0xFFFFFF)).paddedLeft ('0', 6));
@@ -4354,6 +4358,7 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
 
             pattern.loopOn = (bool) p.getProperty ("loopOn", false);
             pattern.trackClip = (bool) p.getProperty ("trackClip", false); // (round 190ne)
+            pattern.draftLength = pattern.lengthTicks > 0 && (bool) p.getProperty ("draftLength", false); // (round 190uf)
             pattern.loopStarterGenre = p.getProperty ("loopStarterGenre", "").toString().toStdString();
             pattern.loopMode = (RackLoopMode) juce::jlimit (1, 3, (int) p.getProperty ("loopMode", 1));
             if (auto* loops = p["channelLoops"].getArray())

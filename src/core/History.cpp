@@ -263,7 +263,7 @@ ChangeLabel describeChange (const Song& before, const Song& after)
 
         if (a.name != b.name || a.colour != b.colour)
             return label (TR_NOOP ("Rename pattern: {0}"), b.name, Action::patternName);
-        if (a.lengthTicks != b.lengthTicks)
+        if (a.lengthTicks != b.lengthTicks || a.draftLength != b.draftLength) // (round 190uf: a draft length made the pattern's own)
             return label (TR_NOOP ("Pattern length: {0}"), b.name, Action::patternLength);
         if (a.loopOn != b.loopOn || a.loopMode != b.loopMode || a.channelLoops != b.channelLoops)
             return label (TR_NOOP ("Channel looping: {0}"), b.name, Action::patternLoop);

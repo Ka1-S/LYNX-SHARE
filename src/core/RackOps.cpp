@@ -375,7 +375,7 @@ std::pair<int, int> colourKey (std::uint32_t argb)
 
 bool sameContent (const Pattern& a, const Pattern& b)
 {
-    return a.notes == b.notes && a.lengthTicks == b.lengthTicks && a.events == b.events && a.loopOn == b.loopOn && a.loopMode == b.loopMode
+    return a.notes == b.notes && a.setLength() == b.setLength() && a.events == b.events && a.loopOn == b.loopOn && a.loopMode == b.loopMode
            && a.channelLoops == b.channelLoops && a.markers == b.markers && a.loopStarterGenre == b.loopStarterGenre
            && a.autoNotes == b.autoNotes; // (round 190ow: the automation clip rows' steps make a pattern different too)
 }
@@ -545,7 +545,7 @@ std::int64_t notesEnd (const Pattern& pattern) noexcept
 
 bool growSetLengthToNotes (Pattern& pattern, std::int64_t endBefore, std::int64_t barTicks) noexcept
 {
-    if (pattern.lengthTicks <= 0 || barTicks <= 0)
+    if (pattern.setLength() <= 0 || barTicks <= 0) // (round 190uf: a draft length with notes is already automatic)
         return false;
     const auto end = notesEnd (pattern);
     // (a track clip, LYNX's own, grows on any edit: a clip made with 0.1.31 / 0.1.31.1 whose notes already went past its

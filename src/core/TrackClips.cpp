@@ -129,6 +129,7 @@ int newClip (Song& song, int track, std::int64_t length)
     p.name = newClipName (song, track);
     p.colour = trackColour (song, track);
     p.lengthTicks = std::max<std::int64_t> (1, length);
+    p.draftLength = true; // (round 190uf: the drawn length holds while the clip is empty, then its notes' length)
     p.trackClip = true;
     song.patterns.push_back (std::move (p));
     return (int) song.patterns.size() - 1;
@@ -343,7 +344,7 @@ void setOwnClips (Song& song, int track, bool on)
 
 bool sameContent (const Pattern& a, const Pattern& b) noexcept
 {
-    return a.notes == b.notes && a.lengthTicks == b.lengthTicks && a.events == b.events && a.loopOn == b.loopOn && a.loopMode == b.loopMode
+    return a.notes == b.notes && a.setLength() == b.setLength() && a.events == b.events && a.loopOn == b.loopOn && a.loopMode == b.loopMode
            && a.channelLoops == b.channelLoops && a.markers == b.markers && a.loopStarterGenre == b.loopStarterGenre
            && a.autoNotes == b.autoNotes; // (round 190ow)
 }

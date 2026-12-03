@@ -113,7 +113,7 @@ inline bool duplicateLoop (Song& song, Clip& c)
         lane.events.insert (lane.events.end(), eventCopies.begin(), eventCopies.end());
     }
     detail::sortEvents (p);
-    if (p.lengthTicks > 0)
+    if (p.setLength() > 0) // (round 190uf: a draft length with notes is automatic)
         p.lengthTicks = std::max (p.lengthTicks, span.to) + shift;
     c.offset = span.from;
     c.length = 2 * shift;

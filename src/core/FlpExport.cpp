@@ -1456,7 +1456,7 @@ struct Converter
             p.name = src.name;
             if (src.colour != 0)
                 p.colour = rgb (src.colour);
-            p.fixedLength = src.lengthTicks > 0 ? ticks (src.lengthTicks) : 0;
+            p.fixedLength = src.setLength() > 0 ? ticks (src.setLength()) : 0; // (round 190uf: a draft length with notes is automatic)
             p.loopOn = src.loopOn;
             p.loopMode = (int) src.loopMode;
             for (const auto& l : src.channelLoops)
@@ -1900,7 +1900,12 @@ struct Converter
                 item.index = clip.pattern + 1;
                 item.gain = 0.0f;
                 item.ghostsHidden = clip.ghostsHidden; // (round 190tc: FL's "Show ghost notes" off)
-                if (clip.offset > 0)
+                // FL reads a pattern clip without a section (start / end −1) as its pattern's own length, whatever the
+                // item's length says (FL 2026 /R, round 190uf: a 4-bar clip of a 1-bar pattern written so rendered 1 bar,
+                // a 1-bar clip of a 2-bar pattern 2 bars); FL saves a resized clip with its section. So only a clip at its
+                // pattern's automatic length, from its start, goes without one.
+                if (const auto& p = song.patterns[(std::size_t) clip.pattern];
+                    clip.offset > 0 || p.setLength() > 0 || clip.length != p.effectiveLength (song.meter()))
                 {
                     item.patternStartTick = (std::int32_t) ticks (clip.offset);
                     item.patternEndTick = (std::int32_t) ticks (clip.offset + clip.length);

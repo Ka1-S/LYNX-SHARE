@@ -1202,6 +1202,7 @@ bool SimpleWorkflow::addPads()
     q.kit = simplepads::emptyKit();
     Pattern pattern;
     pattern.lengthTicks = (std::int64_t) 4 * engine.getSong().barTicks(); // (bars of the song's meter, round 190fg)
+    pattern.draftLength = true; // (round 190uf: bars to record into; once played, the notes' length)
     q.pattern = std::move (pattern);
     if (! add (std::move (q)))
         return false;
