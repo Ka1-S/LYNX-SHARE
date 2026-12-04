@@ -25,6 +25,7 @@
 
 #include <juce_dsp/juce_dsp.h>
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <mutex>
@@ -443,12 +444,12 @@ juce::String export397SelfTest (const std::function<void (const juce::String&)>&
     // playback, from where its sound starts against `reference`'s (the device's first callbacks come before the start)
     auto aligned = [&] (const Stereo& played, const Stereo& reference) {
         const auto coarse = juce::jmax (0, firstSound (played) - firstSound (reference));
-        Stereo shifted { std::vector<float> (played.l.begin() + juce::jmin<std::size_t> ((std::size_t) coarse, played.l.size()), played.l.end()),
-                         std::vector<float> (played.r.begin() + juce::jmin<std::size_t> ((std::size_t) coarse, played.r.size()), played.r.end()), played.rate, {} };
+        Stereo shifted { std::vector<float> (played.l.begin() + std::min<std::size_t> ((std::size_t) coarse, played.l.size()), played.l.end()),
+                         std::vector<float> (played.r.begin() + std::min<std::size_t> ((std::size_t) coarse, played.r.size()), played.r.end()), played.rate, {} };
         const auto fine = bestLag (reference, shifted, 32);
         const auto lag = juce::jmax (0, coarse + fine);
-        return Stereo { std::vector<float> (played.l.begin() + juce::jmin<std::size_t> ((std::size_t) lag, played.l.size()), played.l.end()),
-                        std::vector<float> (played.r.begin() + juce::jmin<std::size_t> ((std::size_t) lag, played.r.size()), played.r.end()), played.rate, {} };
+        return Stereo { std::vector<float> (played.l.begin() + std::min<std::size_t> ((std::size_t) lag, played.l.size()), played.l.end()),
+                        std::vector<float> (played.r.begin() + std::min<std::size_t> ((std::size_t) lag, played.r.size()), played.r.end()), played.rate, {} };
     };
     auto tag = [] (const juce::String& title) { return title.replaceCharacters (" /()'.", "______"); };
 
