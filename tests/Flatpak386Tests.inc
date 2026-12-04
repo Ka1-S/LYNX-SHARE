@@ -48,6 +48,15 @@ TEST (flatpak386_extension_plugin_folders)
     { std::ofstream (root / "flatpak-info") << "[Application]\nname=com.lynx_share.LYNX\n"; }
     CHECK (flatpak::running (root / "flatpak-info"));
     CHECK (! flatpak::running (root)); // (a folder is not the marker file)
+    // the marker must name LYNX in its [Application] group: another app's Flatpak is no LYNX Flatpak
+    { std::ofstream (root / "foreign-info") << "[Application]\nname=org.example.Other\n"; }
+    CHECK (! flatpak::running (root / "foreign-info"));
+    { std::ofstream (root / "section-info") << "[Application]\nruntime=runtime/org.example.Platform\n"
+                                               "[Instance]\nname=com.lynx_share.LYNX\n"; }
+    CHECK (! flatpak::running (root / "section-info")); // (LYNX's id in another group)
+    { std::ofstream (root / "spaced-info") << "# marker\r\n[Application]\r\n  name = com.lynx_share.LYNX \r\n\r\n"
+                                              "[Instance]\r\nname=x\r\n"; }
+    CHECK (flatpak::running (root / "spaced-info"));
 
     // the folders: only in a Flatpak, only those that exist
     const auto plugins = root / "Plugins";

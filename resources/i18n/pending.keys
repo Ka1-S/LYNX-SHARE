@@ -2,3 +2,10 @@
 # A new UI string needs its pt-BR translation right away; if you can't translate it into the other languages,
 # list it here so the tests pass — the table maintainers translate the pending keys and empty this file.
 # python3 tools/i18n_tool.py pending   rewrites this file with every key some table still lacks.
+"Flatpak has an update for LYNX SHARE."
+"Install update"
+"Installing the update: {0}%. You can keep working."
+"Installing the update. You can keep working."
+"The update is installed. Restart LYNX SHARE when you're ready."
+"No update was installed. If you updated LYNX SHARE separately, restart when you're ready."
+"Use your software center or run flatpak update com.lynx_share.LYNX."

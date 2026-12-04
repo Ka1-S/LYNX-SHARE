@@ -1,9 +1,11 @@
 # LYNX SHARE on Linux
 
 LYNX SHARE plays through **PipeWire** directly when it runs (Ubuntu 22.10+, Fedora 34+, Debian 12, current Arch / Manjaro
-and most other current distributions), else through **JACK** (a running JACK server) or **ALSA**. Nothing extra has to
-be installed: LYNX SHARE loads `libpipewire-0.3.so.0`, `libjack.so.0` and `libdbus-1.so.3` from the system only when they are
-there.
+and most other current distributions), else through **JACK** (a running JACK server) or **ALSA**. LYNX SHARE loads
+`libpipewire-0.3.so.0`, `libjack.so.0` and `libdbus-1.so.3` from the system only when they are available.
+
+The AppImage and `.tar.gz` use GIO (`libgio-2.0.so.0`) from the host's GLib runtime package. They do not require
+Flatpak or the Freedesktop SDK. The Flatpak package gets GIO from its Freedesktop runtime.
 
 ## Choosing the driver
 
