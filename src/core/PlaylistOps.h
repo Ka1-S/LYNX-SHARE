@@ -416,8 +416,9 @@ struct Snapshot
         std::uint32_t trackColour = 0;
         std::string insertName;
         std::uint32_t insertColour = 0;
+        bool trackMuted = false, insertMuted = false; // (issue #389, round 190ut: followMutes)
     };
-    std::vector<Pair> pairs; // the linked tracks and their inserts' names and colours
+    std::vector<Pair> pairs; // the linked tracks and their inserts' names, colours and mutes
 };
 Snapshot snapshot (const Song& song);
 // After an edit while the switch is on: a renamed (recoloured) linked track renames its insert and the other way round;
@@ -426,6 +427,14 @@ Snapshot snapshot (const Song& song);
 // that changes nothing that already sounded. A track set to Track mode › Unassigned that had content stays unassigned.
 // Returns how many tracks were newly linked.
 int followNewContent (Song& song, const Snapshot& before);
+// Issue #389 (round 190ut). FL 2026 keeps a Playlist track's mute (its LED) and the mute of the mixer track it is linked to
+// apart, both ways (live check: an audio track linked to Insert 1, raw/b05-b08 of /mnt/e/lynx-work/small3_190ut). While
+// LYNX's switch is on, a linked track's header carries its mixer track's M (one mute per track, as in every other DAW):
+// an edit that mutes or unmutes the mixer track (the Mixer's switch, its Unmute all, a group mute) mutes or unmutes the
+// Playlist track too, so the header's M (lit by either) and the Mixer's switch always show the same state, and the clips
+// on the track that play through other inserts (issue #265) go quiet with it. The header's own click sets both; a
+// Playlist solo changes only the Playlist tracks, as FL's LEDs. Returns how many tracks followed.
+int followMutes (Song& song, const Snapshot& before);
 // Issue #235 (round 190ns): a project saved with the switch on by an older version can hold a linked track and insert
 // of two colours (links kept from older rules, or edits before the colours were synced). On open (MainComponent::
 // openLynxProject), while the switch is on, a pair where one side has the default colour takes the other's colour; two

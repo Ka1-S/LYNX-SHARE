@@ -228,6 +228,9 @@ std::vector<Action> makeActions()
         { "rack.selectAll", TR_NOOP ("Select all channels"), Context::channelRack, { chord ('A', ctrl) } },
         { "rack.clone", TR_NOOP ("Clone the selected channels"), Context::channelRack, { chord ('C', alt) } },
         { "rack.deleteSelected", TR_NOOP ("Delete the selected channels"), Context::channelRack, { chord (del, alt) } },
+        // issue #390 (round 190ut): the LYNX extras of a multi-selection's knobs and mute switches (core/RackGroup.h); no key
+        { "rack.shiftDragSelection", TR_NOOP ("Channel rack: Shift+drag on a knob moves every selected channel's, on/off (LYNX)"), Context::channelRack, {} },
+        { "rack.selectionControls", TR_NOOP ("Channel rack: knobs and mute switches act on every selected channel, on/off (LYNX)"), Context::channelRack, {} },
         // FL's Edit › Cut / Copy / Paste with the rack focused (REA round 170a §1): the selected channels' steps and notes
         { "rack.cut", TR_NOOP ("Cut the selected channels' steps"), Context::channelRack, { chord ('X', ctrl) } },
         { "rack.copy", TR_NOOP ("Copy the selected channels' steps"), Context::channelRack, { chord ('C', ctrl) } },

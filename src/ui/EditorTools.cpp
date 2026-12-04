@@ -391,7 +391,8 @@ juce::String actionHint (gesture::Action action, bool playlist)
                    + "  " + tr ("[Alt] no snap");
         case A::slipContent: return tr ("[LMB] drag slides the clip's content inside it (the clip stays)");
         case A::toggleSelect: return tr ("[Ctrl][LMB] adds to / removes from the selection");
-        case A::boxSelect: return tr ("[LMB] drag draws a selection box  [Shift] adds");
+        // (round 190ut: FL's Playlist Shift box adds clips or takes them out, as the Piano roll's, round 190up)
+        case A::boxSelect: return playlist ? tr ("[LMB] drag draws a selection box  [Shift] adds or takes out") : tr ("[LMB] drag draws a selection box  [Shift] adds");
         case A::erase: return tr ("[LMB] click or drag deletes");
         case A::toggleMute: return tr ("[LMB] click or drag mutes / unmutes");
         case A::slice: return tr ("[LMB] drag a line to cut across, a click cuts here") + "  " + tr ("[Alt] no snap");

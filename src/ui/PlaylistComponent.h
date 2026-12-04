@@ -948,6 +948,7 @@ private:
     Clip makeSourceClip (ClipKind kind, int index, int track, std::int64_t start) const; // a Picker entry's plain clip
     // FL's Slice (round 190st, live check raw/g-s*): a plain drag cuts every track from the press's to the pointer's at the
     // pointer's x; `slanted` (Shift held, as FL) cuts each track where the line from the press point passes its middle
+    gesture::Action leftActionFor (gesture::Target target, gesture::Mods mods) const; // (round 190ut: the press's action, per layout)
     void cutWithKnife (juce::Point<int> from, juce::Point<int> to, bool snapOn, bool slanted = true);
     // the rows a plain Slice drag cuts (the press's track to the pointer's), as y from / to (round 190st)
     juce::Range<int> sliceRows (juce::Point<int> from, juce::Point<int> to) const;
@@ -1377,6 +1378,9 @@ private:
     void abandonDrag();
     bool dragSurvivesSwap(); // checks a foreign change: true = go on, false = the drag was abandoned
     std::vector<int> selection, selectionBefore;
+    // round 190ut (FL 2026, raw/e07-e09): a Shift box adds its clips (1) or takes them out (-1), as the first clip it met
+    // was; 0 until it meets one
+    int boxMode = 0;
     juce::Rectangle<int> rubberBand;
     std::int64_t loopAnchor = 0;
     std::int64_t rulerMark = -1; // issue #211 (round 190mq): the last single click on the ruler, FL's paste anchor; -1 = none

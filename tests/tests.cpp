@@ -18273,3 +18273,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "SlotCopy190uaTests.inc" // round 190ua (issue #370): an effect dragged from a mixer slot onto another insert is copied
 #include "Newtone190ucTests.inc" // round 190uc (issue #372): Newtone's edited sample at 44.1 / 48 / 96 kHz in any block size; the knobs' values
 #include "Simple190uqTests.inc" // round 190uq (Discord 12-03): a clip's editor channel, the + row under the last track, an empty Song mode never wraps
+#include "Round190utTests.inc" // round 190ut (issues #389, #390, item 132): linked mutes agree, rack selection knobs, FL's Playlist Ctrl / Shift

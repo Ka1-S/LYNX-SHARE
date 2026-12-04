@@ -2142,10 +2142,28 @@ void ChannelRackComponent::setValue (Area area, int row, double value)
     if (row < 0 || row >= (int) engine.getSong().channels.size())
         return;
 
+    // issue #390 (round 190ut): during a drag of a selected channel's knob the other selected channels follow, each by the
+    // same amount (the Mixer's faders of a multi-selection move the same way)
+    std::vector<std::pair<int, float>> group;
+    if (knobDrag == area && knobRow == row && ! knobGroup.empty())
+    {
+        const auto spec = specFor (area, row);
+        knobGroup.follow (value, spec.minimum, spec.maximum, [&group] (int c, double v) { group.push_back ({ c, (float) v }); });
+    }
     if (area == Area::pan)
-        engine.editLevels ([row, v = (float) value] (Song& s) { s.channels[(std::size_t) row].pan = v; });
+        engine.editLevels ([row, v = (float) value, group] (Song& s) {
+            s.channels[(std::size_t) row].pan = v;
+            for (const auto& [c, gv] : group)
+                if (c < (int) s.channels.size())
+                    s.channels[(std::size_t) c].pan = gv;
+        });
     else if (area == Area::volume)
-        engine.editLevels ([row, v = (float) value] (Song& s) { s.channels[(std::size_t) row].volume = v; });
+        engine.editLevels ([row, v = (float) value, group] (Song& s) {
+            s.channels[(std::size_t) row].volume = v;
+            for (const auto& [c, gv] : group)
+                if (c < (int) s.channels.size())
+                    s.channels[(std::size_t) c].volume = gv;
+        });
     else if (area == Area::route)
     {
         const auto track = juce::roundToInt (value);
@@ -3435,6 +3453,16 @@ void ChannelRackComponent::mouseDown (const juce::MouseEvent& e)
                 toggleSoloLock (row);
             else if (e.mods.isAltDown()) // round 190mv (DE-12): FL's Alt+click = the solo within the channel's filter group
                 engine.editSong ([row] (Song& s) { noteedit::soloChannelInGroup (s, row); });
+            else if (actsOnSelection (row, rackgroup::Control::muteSwitch, false))
+            {
+                // issue #390 (round 190ut, LYNX extra "rack.selectionControls"): every selected channel takes the clicked one's
+                // new state (FL mutes the clicked channel only, raw/c08)
+                engine.editSong ([selected = engine.getSelectedChannels(), mute = ! engine.getSong().channels[(std::size_t) row].muted] (Song& s) {
+                    for (const auto c : selected)
+                        if (c >= 0 && c < (int) s.channels.size())
+                            s.channels[(std::size_t) c].muted = mute;
+                });
+            }
             else
                 toggleMute (row);
             return;
@@ -3470,15 +3498,28 @@ void ChannelRackComponent::mouseDown (const juce::MouseEvent& e)
                 return;
             }
 
+            // issue #390 (round 190ut, LYNX extras, core/RackGroup.h): on a channel of a multi-selection, Shift+drag (on by
+            // default) or, with "rack.selectionControls", the plain drag and the reset click move every selected channel's knob
+            const auto group = area != Area::route && actsOnSelection (row, rackgroup::Control::knob, e.mods.isShiftDown());
             if (ui::isResetClick (e))
             {
-                setValue (area, row, spec.defaultValue);
+                if (group && rackgroup::plainGestures())
+                    for (const auto c : engine.getSelectedChannels())
+                        setValue (area, c, specFor (area, c).defaultValue);
+                else
+                    setValue (area, row, spec.defaultValue);
                 showTip (area, row, true);
                 return;
             }
 
             knobDrag = area;
             knobRow = row;
+            knobGroup.clear();
+            knobGroup.grabbed = valueOf (area, row);
+            if (group)
+                for (const auto c : engine.getSelectedChannels())
+                    if (c != row && c >= 0 && c < (int) song.channels.size())
+                        knobGroup.others.push_back ({ c, valueOf (area, c) });
             drag.begin (e, valueOf (area, row));
             showTip (area, row, false);
             repaint();
@@ -3836,7 +3877,17 @@ void ChannelRackComponent::mouseUp (const juce::MouseEvent& e)
         repaint();
 
     knobDrag = Area::none;
+    knobGroup.clear();
     drag.end();
+}
+
+juce::Point<int> ChannelRackComponent::muteSwitchForTests (int row) const { return { muteWidth / 2, rowY (row) + rowHeight / 2 }; }
+juce::Point<int> ChannelRackComponent::panKnobForTests (int row) const { return controlBounds (Area::pan, row).getCentre(); }
+juce::Point<int> ChannelRackComponent::volumeKnobForTests (int row) const { return controlBounds (Area::volume, row).getCentre(); }
+
+bool ChannelRackComponent::actsOnSelection (int row, rackgroup::Control control, bool shift) const
+{
+    return rackgroup::acts (engine.getSelectedChannels(), row, control, shift);
 }
 
 void ChannelRackComponent::mouseDoubleClick (const juce::MouseEvent& e)
@@ -3935,9 +3986,12 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
         const auto active = knobDrag != Area::none && drag.isActive();
         const auto shownArea = active ? knobDrag : area;
         const auto shownRow = active ? knobRow : row;
-        h = ui::valueHint (specFor (shownArea, shownRow), valueOf (shownArea, shownRow),
-                           shownArea == Area::route ? tr ("[LMB] drag or [Wheel] routes  [2xLMB] show in the Mixer  [RMB] menu (next free insert)")
-                                                    : ui::valueGestures());
+        auto gestures = shownArea == Area::route ? tr ("[LMB] drag or [Wheel] routes  [2xLMB] show in the Mixer  [RMB] menu (next free insert)")
+                                                 : ui::valueGestures();
+        // issue #390 (round 190ut, LYNX extras): a knob of a channel of a multi-selection says what moves the others
+        if (shownArea != Area::route && actsOnSelection (shownRow, rackgroup::Control::knob, true))
+            gestures << "  " << (rackgroup::plainGestures() ? tr ("(every selected channel follows)") : tr ("[Shift][LMB] drag: every selected channel"));
+        h = ui::valueHint (specFor (shownArea, shownRow), valueOf (shownArea, shownRow), gestures);
         return h;
     }
 
@@ -3947,6 +4001,8 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
     {
         case Area::mute:
             h.text = name + " - " + tr ("Click: mute.  Ctrl+click or right-click: solo.  Alt+click: solo within its filter group.  Shift+click: lock the mute state");
+            if (actsOnSelection (row, rackgroup::Control::muteSwitch, false)) // issue #390 (round 190ut, LYNX extra)
+                h.text << "  " << tr ("(every selected channel follows)");
             break;
         case Area::name:
             h.text = name + " - " + tr ("[LMB] open/close the editor  [Alt]+[LMB] keep others open  [Ctrl]+[LMB] audition  [LMB] drag up/down reorders  [RMB] channel menu");

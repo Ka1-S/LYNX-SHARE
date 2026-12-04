@@ -1770,9 +1770,30 @@ Snapshot snapshot (const Song& song)
         {
             const auto& pt = song.playlistTracks[(std::size_t) t];
             const auto& mt = song.mixer[(std::size_t) m];
-            s.pairs.push_back ({ t, m, pt.name, pt.colour, mt.name, mt.colour });
+            s.pairs.push_back ({ t, m, pt.name, pt.colour, mt.name, mt.colour, pt.muted, mt.muted });
         }
     return s;
+}
+
+int followMutes (Song& song, const Snapshot& before)
+{
+    if (! song.linkTracksToMixer || ! before.on)
+        return 0;
+    int followed = 0;
+    for (const auto& p : before.pairs)
+    {
+        if (linkedInsertOf (song, p.track) != p.mixer || ! validInsert (song, p.mixer))
+            continue; // (unlinked or relinked by the edit)
+        // (read through the const views: this runs after every edit and the vectors are shared with the undo history)
+        const auto insertMuted = std::as_const (song.mixer)[(std::size_t) p.mixer].muted;
+        const auto trackMuted = std::as_const (song.playlistTracks)[(std::size_t) p.track].muted;
+        if (insertMuted != p.insertMuted && trackMuted == p.trackMuted && trackMuted != insertMuted)
+        {
+            song.playlistTracks[(std::size_t) p.track].muted = insertMuted;
+            ++followed;
+        }
+    }
+    return followed;
 }
 
 int followNewContent (Song& song, const Snapshot& before)

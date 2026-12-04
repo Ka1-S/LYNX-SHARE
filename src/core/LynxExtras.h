@@ -414,6 +414,14 @@ inline constexpr Item items[] = {
     { "editing.pasteOsFiles", TR_NOOP ("Editing"), TR_NOOP ("Ctrl+V pastes files copied in the file manager (LYNX)"),
       TR_NOOP ("Audio or MIDI files copied in Explorer, Finder or another file manager are pasted with Ctrl+V as if they were dropped there: in the Playlist at the playhead on the selected track, in the Channel rack as new channels, in the Browser into the selected folder. Only when they were copied after LYNX's own last copy (or LYNX's clipboard is empty): otherwise Ctrl+V pastes LYNX's clips, steps or notes as before. FL Studio ignores such files. Its only switch is here."),
       "ui-options.txt:pasteOsFiles" },
+    // issue #390 (round 190ut, core/RackGroup.h): FL 2026 turns only the dragged channel's knob and mutes only the clicked
+    // channel of a multi-selection, with any modifier (live check); its Shift does nothing on these knobs
+    { "rack.shiftDragSelection", TR_NOOP ("Channel Rack"), TR_NOOP ("Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)"),
+      TR_NOOP ("With several channels selected in the Channel rack, Shift+drag on the volume or pan knob of one of them moves that knob on every selected channel, each by the same amount. FL Studio's Shift does nothing on these knobs. Its only switch is here."),
+      "ui-options.txt:rackShiftDragSelection" },
+    { "rack.selectionControls", TR_NOOP ("Channel Rack"), TR_NOOP ("Knobs and mute switches of a selected channel change every selected channel (LYNX)"),
+      TR_NOOP ("With several channels selected in the Channel rack, a plain drag or reset of one of their volume or pan knobs, and a click on one of their mute switches, act on every selected channel, as Ableton Live's mixer does. Off, as in FL Studio: only that channel changes (the channel menu's Mute selected stays). Its only switch is here."),
+      "ui-options.txt:rackSelectionControls" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },
@@ -422,7 +430,7 @@ inline constexpr Item items[] = {
 // Round 190qx (the owner's "make the options easy"): the page shows the extras grouped by area, in this order (the list
 // above is in the order the extras landed, so one area's items are spread over it). A section missing here goes last.
 inline constexpr std::string_view sectionOrder[] = { TR_NOOP ("Windows"),     TR_NOOP ("Appearance"),  TR_NOOP ("Toolbar"),     TR_NOOP ("Editing"),     TR_NOOP ("Transport"),
-                                                     TR_NOOP ("Playlist"),    TR_NOOP ("Piano Roll"),  TR_NOOP ("Mixer"),       TR_NOOP ("Audio editor"),
+                                                     TR_NOOP ("Playlist"),    TR_NOOP ("Channel Rack"), TR_NOOP ("Piano Roll"),  TR_NOOP ("Mixer"),       TR_NOOP ("Audio editor"),
                                                      TR_NOOP ("Recording"),   TR_NOOP ("Export"),      TR_NOOP ("Files"),       TR_NOOP ("Browser"),     TR_NOOP ("Plugins"),       TR_NOOP ("Device view"),
                                                      TR_NOOP ("Clip-launch workflow"), TR_NOOP ("Simple workflow"), TR_NOOP ("Controllers") };
 
