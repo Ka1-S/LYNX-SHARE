@@ -1,5 +1,5 @@
 ---
-source: 64e7f0c3eb
+source: 73d6dfd0f4
 ---
 LYNX SHARE ist in C++20 mit JUCE 8 geschrieben und wird mit CMake gebaut. Der Quellcode liegt unter [github.com/Ka1-S/LYNX-SHARE](https://github.com/Ka1-S/LYNX-SHARE) und steht unter der GNU Affero General Public License v3.0. Die Release-Dateien baut GitHub Actions aus dem getaggten Quellcode. Diese Seite brauchst du also nur, wenn du den Code ändern oder selbst bauen willst.
 
@@ -9,6 +9,8 @@ LYNX SHARE ist in C++20 mit JUCE 8 geschrieben und wird mit CMake gebaut. Der Qu
 2. Hole den Quellcode mit `git clone https://github.com/Ka1-S/LYNX-SHARE.git lynx` und wechsle in den Ordner `lynx`.
 3. Konfiguriere mit `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`.
 4. Baue mit `cmake --build build`.
+
+Um nur die App zu bauen, füge beim Konfigurieren `-DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=OFF` hinzu und baue mit `cmake --build build --target LYNX`. Das Erste lässt die Testprogramme weg, das Zweite die Entwicklerwerkzeuge. `-DLYNX_LTO=OFF` verkürzt zusätzlich das Linken, das Programm wird dann aber etwas langsamer.
 
 Die Abhängigkeiten unter Ubuntu 24.04:
 

@@ -1,11 +1,11 @@
 ---
-source: ef08d93eb8
+source: 45d25cc16d
 ---
 ![La ventana Gestionar atajos: una lista con búsqueda de acciones con las teclas de cada una](/assets/img/wiki/shortcuts.webp)
 
 Estas son las teclas por defecto de la 0.1.33 alfa. `Ayuda › Atajos` (`F1`) muestra la hoja de atajos dentro de la app. `Opciones › Gestionar atajos...` abre el editor de la imagen, donde los cambias.
 
-> En macOS la app muestra las teclas con nombres de Mac: Ctrl se muestra como ⌘ y Alt como ⌥.
+> En macOS la app muestra las teclas con nombres de Mac: Ctrl se muestra como ⌘ y Alt como ⌥, tanto en menús como en sugerencias, descripciones emergentes y cuadros de búsqueda. Un texto que nombra un atajo muestra las teclas que hayas configurado tú.
 
 ## Cambiar un atajo
 
@@ -16,6 +16,16 @@ Estas son las teclas por defecto de la 0.1.33 alfa. `Ayuda › Atajos` (`F1`) mu
 5. Si las teclas ya se usan en el mismo lugar, un mensaje nombra la otra acción y te deja moverlas.
 
 `Quitar` borra las teclas de la acción. `Valores por defecto` restablece una acción y `Restablecer todo...` las restablece todas. Tus cambios se guardan en `keys.json` en la carpeta de configuración (`%APPDATA%\LYNX` en Windows, `~/Library/Application Support/LYNX` en macOS, `~/.config/LYNX` en Linux). `Abrir keys.json` abre ese archivo.
+
+## Teclas que conserva tu sistema
+
+LYNX SHARE deja al sistema las teclas de macOS, GNOME y KDE Plasma. Donde el sistema toma una de las teclas de FL Studio, la acción recibe otra, la de FL Studio para Mac cuando este tiene una propia. Windows conserva todas las teclas de FL Studio. Las teclas que configuras tú siguen siendo tuyas, y `Gestionar atajos` avisa antes de que des a una acción una tecla que el sistema conserva.
+
+| Sistema | Qué cambia |
+|---|---|
+| macOS | Cuantización rápida `⌥⌘Q` (Piano Roll y Playlist), Detener el sonido `⇧⌘H`, Reproducir o pausar `⇧⌘Space`, Historial de deshacer `⌥⇧⌘H`, Exportar › Master `⌥⇧⌘M`. El metrónomo e Importar MIDI del Piano Roll no tienen tecla. `⌘Q`, `⌘H`, `⌘M`, `⌘W`, `⌘Space` y `⌃⌘F` hacen lo que hace macOS |
+| GNOME | Browser `Shift+Alt+F8`, Teclado táctil `Shift+Alt+F7`. Capturar MIDI no tiene tecla |
+| KDE Plasma | `Ctrl+Shift+F4` (siguiente patrón vacío, sin nombrarlo), `Ctrl+Shift+F12` (cerrar todas las ventanas menos la que tiene el foco) y `Ctrl+Shift+Alt+L` (vista de detalle) reemplazan a `Ctrl+F4`, `Ctrl+F12` y `Ctrl+Alt+L` |
 
 ## Transporte y grabación
 
@@ -55,6 +65,7 @@ Algunas de estas teclas hacen otra cosa dentro de un editor que tiene el foco. E
 | `Ctrl+Y` o `Ctrl+Shift+Z` | Rehacer |
 | `Ctrl+Alt+H` | Historial de deshacer |
 | `Ctrl+F` | Buscar en el Browser |
+| `Alt+F4` | Salir, preguntando antes si guardar los cambios (Close FL Studio en FL Studio). En una ventana de plugin o de herramienta, cierra esa ventana |
 
 ## Ventanas
 
@@ -142,7 +153,7 @@ Estas teclas funcionan solo en el diseño de lanzamiento de clips.
 | `Up` / `Down` / `Left` / `Right` | Desplaza la vista. Con el extra de LYNX `Las flechas mueven la selección sin Mayús (LYNX)`, y en los diseños Clip-launch y Simple, mueven la selección |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Rota las notas dentro del compás |
 | `Backspace` | Desactiva o activa el ajuste |
-| `Ctrl+Q` | Cuantización rápida (inicios y longitudes) |
+| `Ctrl+Q` | Cuantización rápida (inicios y longitudes). `⌥⌘Q` en macOS |
 | `Shift+Q` | Cuantiza los inicios |
 | `Ctrl+U` | Trocea según la cuadrícula |
 | `Ctrl+G` | Une las notas que se tocan |
@@ -214,7 +225,7 @@ Cada tecla abre el cuadro de diálogo de una herramienta de notas en el Piano Ro
 | `Ctrl+Shift+G` | Fusiona clips de patrón similares |
 | `Ctrl+Alt+G` | Fusiona clips de automatización |
 | `Ctrl+Shift+B` | Clona las pistas de la Playlist seleccionadas |
-| `Ctrl+Q` | Cuantiza los inicios de los clips |
+| `Ctrl+Q` | Cuantiza los inicios de los clips. `⌥⌘Q` en macOS |
 | `7` / `8` | Baja, sube un semitono los clips de audio seleccionados |
 | `9` | Invierte los clips de audio seleccionados |
 | `Ctrl+Ins` / `Ctrl+Del` | Inserta, quita la longitud de la selección de tiempo en todas las pistas |

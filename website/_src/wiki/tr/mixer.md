@@ -1,5 +1,5 @@
 ---
-source: 48e61579fd
+source: c71428346f
 ---
 ![Mixer](/assets/img/mixer.webp)
 
@@ -51,8 +51,10 @@ Efekt paneli, seçili insert'in yuvalarını bir seferde on satır olarak göste
 - Seçenekleri (değiştir, taşı, sil) için bir yuvaya sağ tıklayın.
 - Bir yuvanın menüsündeki `Sil...` veya menü açıkken `Del`, FL Studio'daki gibi plugin'i silmeden önce sorar. `Seçimimi hatırla` işaretliyse artık sormaz; Genel ayarlardaki `Mesajları yönet` soruyu geri getirir.
 - Yuva menüsündeki `Ses efekti rafında grupla` efekti yeni bir rack'e koyar, `Tümünü ses efekti rafında grupla` bunu tüm zincir için yapar. `Grubu çöz`, tek zincirli bir rack'in efektlerini yuvalara geri koyar.
-- Panelin başlığındaki anahtar, insert'in tüm efektlerini açar veya kapatır.
+- Panelin başlığındaki anahtar, insert'in tüm efektlerini açar veya kapatır. FL Studio'daki gibi her şeridin altındaki simge satırında bulunan fiş de aynısını yapar; insert'in efekt editörlerini açmak için ona sağ tıklayın.
 - Bir efekti [Browser](/wiki/browser/)'ın Plugin veritabanından bir insert'in veya efekt yuvasının üzerine sürükleyebilirsiniz.
+- Bir efekti başka bir insert'e kopyalamak için yuvanın menüsündeki `Ön ayarı farklı kaydet...` öğesini o insert'in şeridinin üzerine (kopya ilk boş yuvasına girer) veya efekt panelinin bir yuvasının üzerine (oradakinin yerini alır) sürükleyin. Kopya, eklentinin geçerli ayarlarını korur. Varsayılan olduğu gibi `Bir efekt yuvasını kopyalamak için başka bir inserte sürükle (LYNX)` açıkken yuvanın adını panelden bir şeridin üzerine de sürükleyebilirsiniz.
+- Bütün bir insert'i kopyalamak için insert menüsünün `Dosya` alt menüsündeki `Mixer kanalı durumunu farklı kaydet...` öğesini başka bir şeridin üzerine sürükleyin. O insert aynı efektleri, seviyeyi, pan'ı, EQ'yu, adı ve rengi alır ve kendi yönlendirmesini korur.
 - Insert menüsündeki `Temiz ses`, insert'e hazır bir vokal temizleme zinciri koyar.
 
 ## Bir yuvada Edison
@@ -90,7 +92,7 @@ Mixer grupları, ok işaretleriyle katlanır (tümü için `Alt`+tıklama). Bir 
 
 ## Kayıt
 
-Her insert'in bir kayda hazırlama düğmesi vardır. Bir insert kayda hazırken Rec ve Play, ses girişini bir Playlist klibine kaydeder. `Shift+R` seçili insert'i kayda hazırlar ve kaydı tek adımda başlatır. Bkz. [Kayıt](/wiki/recording/).
+Her insert'in bir kayda hazırlama düğmesi vardır: şeridinin altındaki simge satırındaki nokta ve efekt panelinin giriş kutusunun yanındaki düğme. Bir insert kayda hazırken Rec ve Play, ses girişini bir Playlist klibine kaydeder. Girişi olmayan, kayda hazır bir insert, kendisine yönlendirilen sesi giriş kutusunun menüsünde seçilen konumda (varsayılan olarak `EQ'dan sonra`) kaydeder; böylece bir insert'i dinlerken bounce edebilirsiniz. `Shift+R` seçili insert'i kayda hazırlar ve kaydı tek adımda başlatır. Bkz. [Kayıt](/wiki/recording/).
 
 Başka sesleri de kaydeden bir insert için harici bir giriş seçtiğinizde LYNX SHARE onu `Yalnızca harici giriş` olarak değiştirmek isteyip istemediğinizi sorar; böylece kayıtta yalnızca giriş bulunur. Insert menüsündeki `Mixer › Diske kayıt › Kayıtları ses gecikmesine göre hizala` varsayılan olarak açıktır. Kapatılırsa kaydedilen kayıtlar hiçbir gecikme telafisi uygulanmadan yerleştirilir.
 

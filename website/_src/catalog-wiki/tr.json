@@ -7397,12 +7397,12 @@
 ]
 },
 "fx-newtime": {
-"source": "b476380be4",
+"source": "d6fcd4ef91",
 "intro": "Newtime, warp marker'ları taşıyarak bir sample'ın zamanlamasını düzenler. LYNX SHARE'de, FL Studio plugin'inin yaptığı gibi insert sesini değiştirmeden geçirir. Slave modunda warp edilmiş sample'ı şarkının başından çalar.",
 "controls": [
 [
 "Sample yükle",
-"Düzenlenecek ses dosyasını seçer: WAV, AIFF, FLAC, OGG veya MP3."
+"Düzenlenecek ses dosyasını seçer: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A veya AAC."
 ],
 [
 "Şarkıyla çal",

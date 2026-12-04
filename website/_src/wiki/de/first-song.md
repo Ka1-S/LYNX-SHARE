@@ -1,5 +1,5 @@
 ---
-source: dd0a76af8f
+source: 727036bba8
 ---
 Diese Seite geht einmal den ganzen Weg durch: ein Drum-Pattern, eine Melodie, ein Arrangement, ein Mix und eine exportierte Datei. Jeder Abschnitt verweist auf die Seite, die sein Fenster vollständig behandelt. Wenn du an irgendeiner Stelle nichts hörst, lies [Audio einrichten](/wiki/audio-setup/).
 
@@ -44,7 +44,7 @@ Um einen Sound hinzuzufügen, der noch fehlt, klicke unter der letzten Zeile auf
 
 ![Das Export-Fenster: Bereich und Ausklang links, Format, Bittiefe und Samplerate rechts, Mix-Optionen darunter](/assets/img/wiki/export.webp)
 
-1. Drücke `Ctrl+S` und speichere zuerst das Projekt.
+1. Drücke `Ctrl+S` und speichere zuerst das Projekt. Das erste Speichern eines neuen Projekts öffnet das Fenster „Save as“, wie in FL Studio: ein Name, ein Speicherort, `Neuen Projektordner erstellen` und `Verwendete Samples in den Projektordner kopieren`. `Überspringen` öffnet stattdessen den Dateidialog.
 2. Wähle `Datei › Exportieren › Wave-Datei...`. Für andere Formate bietet dasselbe Menü `MP3-Datei...`, `OGG-Datei...` und `FLAC-Datei...`.
 3. Stelle `Bereich` auf `Song (Playlist)`. Die anderen Möglichkeiten sind `Aktuelles Pattern` und `Playlist-Auswahl`.
 4. Lass die übrigen Optionen, wie sie sind.

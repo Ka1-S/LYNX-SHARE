@@ -1,11 +1,11 @@
 ---
-source: 67c002f82e
+source: 1d04d2001e
 ---
 `Ansicht › Layout-Stil › Einfacher Arbeitsablauf` zeigt ein Fenster mit den Spuren und der Zeitleiste. Er verbindet den zugänglichen Ein-Fenster-Stil von BandLab mit der Arbeitsweise von FL Studio Mobile (Spuren, Loops, Pads und schnelle Aufnahme) und eignet sich für einen ersten Song. FL-Studio-Mobile-Projekte (`.flm`) öffnen sich darin, wie in den anderen Arbeitsabläufen. Beim ersten Start öffnet die Willkommenskarte ihn, wenn du sagst, dass du von BandLab, FL Studio Mobile, GarageBand oder einer anderen Timeline-DAW kommst oder neu im Musikmachen bist.
 
 ## Was drin ist
 
-- **Neue Spur**: Eine Auswahl fügt eine Stimmen-, Gitarren- oder Bass-Spur zum Aufnehmen hinzu, ein Instrument, das mit einem Klick spielt, einen Sampler oder einen Starter-Beat, der über vier Takte gelegt wird.
+- **Neue Spur**: `+ Spur hinzufügen` oben, das runde + unter der letzten Spur und `Hinzufügen › Spur hinzufügen...` im Hauptmenü öffnen eine Auswahl, die eine Stimmen-, Gitarren- oder Bass-Spur zum Aufnehmen hinzufügt, ein Instrument, das mit einem Klick spielt, einen Sampler oder einen Starter-Beat, der über vier Takte gelegt wird.
 - **Loops**: Ein auf die Zeitleiste gelegter Audio-Loop bleibt mit dem Projekt im Takt und wechselt in die Tonart des Projekts (`Der Projekt-Tonart folgen`, pro Clip).
 - **Tonart**: Das Projekt hat eine Tonart, und `Aus den Noten erraten` findet sie anhand der Noten des Songs.
 - **Fertigstellen**: Das Dock Fertigstellen gibt dem Master einen fertigen Sound und speichert den Song als WAV, MP3, M4A (Windows und macOS) oder als Paket für andere Apps.

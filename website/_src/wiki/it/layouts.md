@@ -1,5 +1,5 @@
 ---
-source: 3c04cdc6b0
+source: 70925230fe
 ---
 ![Il Clip-launch workflow: una griglia di clip e scene a sinistra, il Selettore e la Playlist a destra](/assets/img/cliplaunch.webp)
 
@@ -78,6 +78,7 @@ Scegli `Vista › Stile del layout › Flusso a pattern (predefinito)`. Il layou
 - Le azioni successive esistono per le clip, non per le scene.
 - Le corsie di automazione attivate a mano mentre sei nel flusso a lancio di clip non vengono mantenute quando torni indietro.
 - Con il flusso a pattern selezionato, della griglia non viene caricato nulla.
+- Nel flusso a lancio di clip il brano continua a suonare oltre la sua ultima clip, come l'Arrangement di Ableton Live, così le clip lanciate continuano a suonare. Con la regione di loop attiva, va in loop. I flussi a pattern e semplice tornano all'inizio alla fine del brano, come FL Studio.
 
 ## Correlati
 

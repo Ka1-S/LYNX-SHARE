@@ -1,11 +1,11 @@
 ---
-source: ef08d93eb8
+source: 45d25cc16d
 ---
 ![Het venster Sneltoetsen beheren: een doorzoekbare lijst van acties met de toetsen van elke actie](/assets/img/wiki/shortcuts.webp)
 
 Dit zijn de standaardtoetsen in 0.1.33 alpha. `Help › Sneltoetsen` (`F1`) toont het sneltoetsenoverzicht in de app. `Opties › Sneltoetsen beheren...` opent de editor op de afbeelding, waar je ze wijzigt.
 
-> Op macOS toont de app de toetsen met Mac-namen: Ctrl wordt getoond als ⌘ en Alt als ⌥.
+> Op macOS toont de app de toetsen met Mac-namen: Ctrl wordt getoond als ⌘ en Alt als ⌥, in menu's, hints, tooltips en zoekvakken. Een tekst die een sneltoets noemt, toont de toetsen die je zelf hebt ingesteld.
 
 ## Een sneltoets wijzigen
 
@@ -16,6 +16,16 @@ Dit zijn de standaardtoetsen in 0.1.33 alpha. `Help › Sneltoetsen` (`F1`) toon
 5. Worden de toetsen op dezelfde plek al gebruikt, dan noemt een melding de andere actie en kun je ze verplaatsen.
 
 `Verwijderen` wist de toetsen van de actie. `Standaard herstellen` herstelt één actie en `Alles resetten...` herstelt ze allemaal. Je wijzigingen worden opgeslagen in `keys.json` in de map met instellingen (`%APPDATA%\LYNX` op Windows, `~/Library/Application Support/LYNX` op macOS, `~/.config/LYNX` op Linux). `keys.json openen` opent dat bestand.
+
+## Toetsen die je systeem houdt
+
+LYNX SHARE laat de toetsen van macOS, GNOME en KDE Plasma aan het systeem. Waar het systeem een van de toetsen van FL Studio gebruikt, krijgt de actie een andere, de toets van FL Studio voor Mac waar die een eigen toets heeft. Windows houdt elke toets van FL Studio. Toetsen die je zelf instelt, blijven van jou, en `Sneltoetsen beheren` waarschuwt voordat je een actie een toets geeft die het systeem houdt.
+
+| Systeem | Wat er verandert |
+|---|---|
+| macOS | Snel kwantiseren `⌥⌘Q` (Piano Roll en Playlist), Geluid stoppen `⇧⌘H`, Afspelen of pauzeren `⇧⌘Space`, Geschiedenis van ongedaan maken `⌥⇧⌘H`, Exporteren › Master `⌥⇧⌘M`. De metronoom en MIDI importeren in de Piano Roll hebben geen toets. `⌘Q`, `⌘H`, `⌘M`, `⌘W`, `⌘Space` en `⌃⌘F` doen wat macOS doet |
+| GNOME | Browser `Shift+Alt+F8`, Aanraaktoetsenbord `Shift+Alt+F7`. MIDI vastleggen heeft geen toets |
+| KDE Plasma | `Ctrl+Shift+F4` (volgend leeg pattern, zonder naam te geven), `Ctrl+Shift+F12` (alle vensters sluiten behalve het actieve) en `Ctrl+Shift+Alt+L` (detailweergave) vervangen `Ctrl+F4`, `Ctrl+F12` en `Ctrl+Alt+L` |
 
 ## Transport en opname
 
@@ -55,6 +65,7 @@ Een aantal van deze toetsen doet iets anders binnen een editor die de focus heef
 | `Ctrl+Y` of `Ctrl+Shift+Z` | Opnieuw |
 | `Ctrl+Alt+H` | Bewerkgeschiedenis |
 | `Ctrl+F` | Zoeken in de Browser |
+| `Alt+F4` | Afsluiten, met eerst de vraag of je de wijzigingen wilt opslaan (Close FL Studio van FL Studio). In een plugin- of toolvenster sluit het dat venster |
 
 ## Vensters
 
@@ -142,7 +153,7 @@ Deze toetsen werken alleen in de Clipstart-lay-out.
 | `Up` / `Down` / `Left` / `Right` | De weergave scrollen. Met de LYNX-extra `Pijltjestoetsen verplaatsen de selectie zonder Shift (LYNX)`, en in de Clip-launch- en Simple-indeling, verplaatsen ze de selectie |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | De noten binnen de maat roteren |
 | `Backspace` | Snap uit of aan |
-| `Ctrl+Q` | Snel kwantiseren (begin en lengte) |
+| `Ctrl+Q` | Snel kwantiseren (begin en lengte). `⌥⌘Q` op macOS |
 | `Shift+Q` | Begin kwantiseren |
 | `Ctrl+U` | Chop tot het raster |
 | `Ctrl+G` | Aansluitende noten samenvoegen |
@@ -214,7 +225,7 @@ Elke toets opent het dialoogvenster van één nootgereedschap in de Piano Roll.
 | `Ctrl+Shift+G` | Vergelijkbare patternclips samenvoegen |
 | `Ctrl+Alt+G` | Automatiseringsclips samenvoegen |
 | `Ctrl+Shift+B` | De geselecteerde Playlist-tracks klonen |
-| `Ctrl+Q` | De beginpunten van de clips kwantiseren |
+| `Ctrl+Q` | De beginpunten van de clips kwantiseren. `⌥⌘Q` op macOS |
 | `7` / `8` | De geselecteerde audioclips een halve toon omlaag, omhoog pitchen |
 | `9` | De geselecteerde audioclips reversen |
 | `Ctrl+Ins` / `Ctrl+Del` | De lengte van de tijdselectie op alle tracks invoegen, verwijderen |

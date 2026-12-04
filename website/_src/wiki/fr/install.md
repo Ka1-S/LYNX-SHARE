@@ -1,5 +1,5 @@
 ---
-source: 8a120ab7de
+source: dedae98ed7
 ---
 Chaque version propose des builds pour Windows, macOS et Linux sur la [page des versions](https://github.com/Ka1-S/LYNX-SHARE/releases). Les fichiers sont construits à partir des sources étiquetées par GitHub Actions et listés avec leur SHA-256 dans `SHA256SUMS.txt`. La page [Téléchargement](/download/) renvoie vers les plus récents.
 
@@ -51,6 +51,8 @@ chmod +x LYNX-*.AppImage
 Certaines distributions ont besoin de libfuse2 pour lancer les AppImage (`libfuse2` sur Ubuntu 22.04, `libfuse2t64` sur 24.04, `fuse2` sur Arch, `fuse-libs` sur Fedora). Au premier démarrage, l'assistant de configuration propose d'ajouter LYNX SHARE au menu des applications et d'ouvrir les fichiers `.lynx` avec lui. Vous pouvez changer cela plus tard dans `Options › Réglages généraux...`, ou depuis un terminal avec `./LYNX-*.AppImage --menu-entry on` (ou `désactivé`).
 
 Si vous préférez ne pas installer libfuse2, utilisez `LYNX-<version>-linux-x86_64.tar.gz` : extrayez-le et lancez `./install.sh`. Cela installe LYNX SHARE pour votre utilisateur sous `~/.local`, avec une entrée de menu, une icône et le type de fichier `.lynx`.
+
+Un Flatpak peut être construit à partir du même `.tar.gz` avec `resources/linux/com.lynx_share.LYNX.flatpak.yml` dans les sources (contribution de TheAifam5). Il n'est pas encore sur Flathub : vous le construisez vous-même, et de nouveau à chaque version. Il utilise PipeWire ou JACK via PipeWire, le MIDI via le séquenceur ALSA, et trouve les plugins de votre dossier personnel et ceux installés comme extensions Flatpak LinuxAudio. Les étapes sont dans [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md#flatpak).
 
 ## Où sont gardés les réglages
 

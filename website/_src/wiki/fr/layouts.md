@@ -1,5 +1,5 @@
 ---
-source: 3c04cdc6b0
+source: 70925230fe
 ---
 ![La disposition par lancement de clips : une grille de clips et de scènes à gauche, la Pipette et la Playlist à droite](/assets/img/cliplaunch.webp)
 
@@ -78,6 +78,7 @@ Choisissez `Vue › Style de disposition › Disposition Pattern (par défaut)`.
 - Les actions suivantes existent pour les clips, pas pour les scènes.
 - Les couloirs d'automation activés à la main dans la disposition par lancement de clips ne sont pas conservés quand vous revenez en arrière.
 - Avec la disposition Pattern sélectionnée, rien de la grille n'est chargé.
+- Dans la disposition par lancement de clips, le morceau continue de jouer après son dernier clip, comme l'Arrangement d'Ableton Live, si bien que les clips lancés continuent de jouer. Avec la zone de boucle activée, il boucle. Les dispositions Pattern et simple reviennent au début à la fin du morceau, comme FL Studio.
 
 ## Voir aussi
 

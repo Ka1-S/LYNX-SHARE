@@ -1,5 +1,5 @@
 ---
-source: ccab7a3c45
+source: b826381f9b
 ---
 ![Die Seite Allgemein des Einstellungsfensters, mit den Seitenreitern oben](/assets/img/wiki/settings-general.webp)
 
@@ -51,7 +51,7 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 | `Layout-Stil` | Pattern-Arbeitsablauf (Standard), Clip-Start-Arbeitsablauf oder einfacher Arbeitsablauf |
 | `Standardvorlage`, `Projekt beim Start` | Die Vorlage, die mit `Datei › Neu` öffnet, und was beim Start öffnet: `Leeres Projekt`, `Standardvorlage` oder `Zuletzt verwendetes Projekt`. Mit `Datei › Als Vorlage speichern...` fügst du eigene hinzu |
 | `Session-Clips aus Live-Sets` | Wohin die Session-Clips eines importierten Live-Sets gehen: ins Clip-Raster oder in die Playlist nach dem Arrangement |
-| `Sprache`, `Oberflächen-Schriftart` | Gelten ab dem nächsten Start |
+| `Sprache`, `Oberflächen-Schriftart` | Gelten ab dem nächsten Start. Die Schriftenliste zeigt jede Schrift in ihrem eigenen Schriftbild |
 | `Oberflächengröße`, `Menüabstand` | Maßstab der ganzen Oberfläche sowie kompakte oder großzügige Menüs |
 | `Wellenformen` | Schlicht (die Clipfarbe) oder Spektralfarben, wahlweise mit getrennten Stereokanälen |
 | `Notennamen`, `Schwarze Tasten` | Englische, germanische oder Solmisationsnamen, mit Kreuzen oder Bs |
@@ -66,7 +66,7 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 | `Vorrang der Schreibmaschinentastatur standardmäßig deaktivieren` | Für Plugins, die du ab dann hinzufügst. Standardmäßig aus |
 | `Maximale Rückgängig-Schritte` | 25 bis 1000 |
 | `Meldungen verwalten` | Unter `Hinweise und Warnungen`. Angehakte Meldungen werden gezeigt. Nimm bei einer den Haken weg, um ihre Nachfrage zu überspringen |
-| Sicherung | Wie oft eine Sicherungskopie gespeichert wird, wie viele pro Projekt behalten werden, und `Sicherungsordner öffnen` |
+| Sicherung | Wie oft eine Sicherungskopie gespeichert wird, wie viele pro Projekt behalten werden, und `Sicherungsordner öffnen`. `Beim Speichern eines neuen Projekts nach Name und Ort fragen (FLs Speichern-unter-Fenster)` schaltet das Fenster „Save as“ nach `Nicht mehr anzeigen` wieder ein |
 | `Plugins in einem separaten Prozess ausführen` | Ein abstürzendes Plugin reißt LYNX SHARE nicht mit. Standardmäßig aus |
 | `Fehlende Plugins durch LYNX-SHARE-Entsprechungen ersetzen` | Standardmäßig an. Nutzt ein Projekt ein Fremd-Plugin, das nicht installiert ist, lädt der Ersatz von LYNX SHARE mit passenden Einstellungen, wo es einen gibt. Das Projekt behält das Original-Plugin und nutzt es wieder, sobald es installiert ist |
 | `Anzahl offener Plugin-Editoren begrenzen` | Höchstens 25 Plugin-Editor-Fenster bleiben offen. Standardmäßig an |
@@ -111,6 +111,12 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 | `W blendet das Fenster des ausgewählten Geräts ein oder aus` | Eine Taste für die Device View |
 | `Ein ausgewähltes Gerät wählt seinen Insert im Mixer aus` | Der Mixer folgt dem Gerät, das in der Device View gewählt ist |
 | `Gamecontroller verwenden` | Derselbe Schalter wie auf der MIDI-Seite |
+| `Spurkopf ziehen verschiebt die Spur (LYNX)` | An. Einfaches Ziehen am Kopf einer Playlist-Spur verschiebt die Spur. Aus: Das tut nur `Alt`+Ziehen, wie in FL Studio |
+| `Ctrl+V pastes files copied in the file manager (LYNX)` | An. Audio- oder MIDI-Dateien, die du in deinem Dateimanager kopiert hast, werden so eingefügt, wie ein Ablegen sie platzieren würde: in der Playlist, im Channel Rack oder im Browser |
+| `Einen Effekt-Slot auf einen anderen Insert ziehen, um ihn zu kopieren (LYNX)` | An. Der Name eines Slots, aus dem Effektbereich auf einen Streifen gezogen, kopiert den Effekt mit seinen Einstellungen |
+| `Speichern unter und In neuem Projektordner speichern nutzen das Speichern-unter-Fenster (LYNX)` | Aus. Speichern unter nutzt bei einem schon gespeicherten Projekt das Fenster „Save as“ statt des Dateidialogs |
+| `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | An. Sind im Channel Rack mehrere Kanäle gewählt, bewegt sich der Regler auf jedem von ihnen |
+| `Regler und Stummschalter eines ausgewählten Kanals ändern alle ausgewählten Kanäle (LYNX)` | Aus. Dasselbe ohne `Shift`, auch für ein Zurücksetzen und den Stummschalter, wie im Mixer von Ableton Live |
 
 ## Projekt
 
@@ -124,10 +130,25 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 | `Tempo`, `Schläge pro Takt` | Das Tempo des Projekts und die Schläge in einem Takt |
 | `Swing`, `Master-Tonhöhe` | Der globale Swing-Anteil und die Master-Tonhöhe in Cent |
 | `Automatische Crossfades` | Sich überlappende Audioclips auf einer Spur blenden über die Überlappung über |
+| `Standard-Fade`, `Standard-Crossfade` | Unter `Clip-Fades und Crossfades`: Länge und Form der Fades, die LYNX SHARE hinzufügt (5 ms, S-Kurve oder gerade), und seiner Crossfades (10 ms, S-Kurve oder gleiche Leistung). Das sind deine Einstellungen, nicht die des Projekts |
+| `Importierte und abgelegte Audio-Clips erhalten ein Ein- und Ausblenden (LYNX)`, `Aufgenommene Audio-Clips erhalten ein Ein- und Ausblenden (LYNX)`, `Ein Schnitt gibt beiden Teilen an der Schnittstelle ein Fade (LYNX)` | Standardmäßig aus, da FL Studio keinen davon hat. Sie stehen auch unter LYNX extras |
+| `Crossfade an einem Schnitt` | Kein Crossfade, oder einer links vom Schnitt, rechts davon oder mittig darauf |
+| `Wie in FL (keine Fades)` | Schaltet jeden Schalter aus und setzt Längen und Formen zurück |
 | `Comp-Überblendung` | Die Länge der Überblendung beim Comping von Takes, in Millisekunden |
 | `Abgeschnittene Noten in Clips spielen` | Eine Note, die vor einem Pattern-Clip beginnt, spielt ab dem Clipanfang |
 | `Schnelles Declick für Cut-Gruppen` | Schnelleres Ausblenden, wenn Cut-Gruppen Noten abschneiden |
 | `Panorama-Gesetz` | Kreisförmig (Mitte bei 0 dB, +3 dB auf der Seite, zu der gepant wird) oder Dreieckig (die lautere Seite behält ihren Pegel). Für Mixer-Inserts und Sampler-Kanäle |
+
+## Anpassen
+
+Das Fenster `Anpassen` ist keine Seite der Einstellungen. Klicke mit rechts auf die Werkzeugleiste und wähle `Werkzeugleiste anpassen...`, oder klicke mit rechts auf den Kopf einer Playlist-Spur und wähle `Elemente des Spurkopfs...`.
+
+| Tab | Was er tut |
+|---|---|
+| `Werkzeugleiste` | Welche Bereiche der Werkzeugleiste angezeigt werden, ihre Reihenfolge und Breiten, und deine eigenen Presets der Werkzeugleiste |
+| `Angeheftete Aktionen` | Die Befehle, die du aus der Befehlspalette an die Werkzeugleiste angeheftet hast |
+| `Spurkopf` | Die Bedienelemente, die die verknüpften Spurköpfe der Playlist zeigen, und die Lautstärke als Fader oder als Regler |
+| `Menüs` | Wähle ein Hauptmenü oder ein Rechtsklick-Menü, dann blende seine Einträge aus, verschiebe oder färbe sie und füge Trennlinien hinzu. `Dieses Menü zurücksetzen` und `Alle Menüs zurücksetzen` stellen den Ausgangszustand wieder her. Ein ausgeblendeter Eintrag funktioniert weiter über die Befehlspalette und sein Tastenkürzel |
 
 ## Info
 

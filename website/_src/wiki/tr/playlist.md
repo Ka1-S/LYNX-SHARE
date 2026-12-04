@@ -1,5 +1,5 @@
 ---
-source: bfe483502a
+source: e07aed1797
 ---
 ![İzlerde kliplerle Playlist](/assets/img/playlist.webp)
 
@@ -16,7 +16,7 @@ Transport'un iki modu vardır. Pattern modu geçerli pattern'i döngüde çalar.
 5. Fırça için `B` tuşuna basın ve klipleri uç uca boyamak için bir iz boyunca sürükleyin.
 6. Song modu için `L`, sonra çalmak için `Space` tuşuna basın.
 
-Ses dosyaları [Browser](/wiki/browser/)'dan Playlist'in üzerine sürüklenebilir.
+Ses dosyaları [Browser](/wiki/browser/)'dan Playlist'in üzerine sürüklenebilir. `Ctrl+V`, Explorer'da, Finder'da veya bir Linux dosya yöneticisinde kopyaladığınız ses ya da MIDI dosyalarını da seçili izde çalma imlecinin olduğu yere yapıştırır (`Ctrl+V pastes files copied in the file manager (LYNX)`, varsayılan olarak açık). `Dosya › İçe aktar › Ses dosyası...` da dosyaları oraya yerleştirir.
 
 ## Araçlar
 
@@ -31,7 +31,7 @@ Harfler, yazı klavyesi piyanosu (`Ctrl+T`) kapalıyken çalışır.
 | Silgi | `D` | Tıklamak veya sürüklemek siler |
 | Sessiz | `T` | Tıklamak veya sürüklemek klipleri susturur ya da seslerini açar |
 | Bıçak | `C` | Kliplerin üzerinden kesmek için bir çizgi sürükleyin, tıklamak o noktadan keser |
-| Kement | `E` | Sürüklemek bir seçim kutusu çizer. `Shift` ekler |
+| Kement | `E` | Sürüklemek bir seçim kutusu çizer. `Shift` ekler; değdiği ilk klip seçiliyse çıkarır |
 | Zoom | `Z` | Tıklamak yakınlaştırır, bir aralığı sürüklemek ona yakınlaştırır, sağ tık uzaklaştırır |
 | Dinle | `Y` | Tıklamak veya sürüklemek o noktadan çalar |
 | Kaydır | `S` | Sürüklemek klibin içeriğini klibin içinde kaydırır |
@@ -40,7 +40,7 @@ Harfler, yazı klavyesi piyanosu (`Ctrl+T`) kapalıyken çalışır.
 
 - Taşımak için bir klibi sürükleyin. `Shift`+sürükleme kopya yapar.
 - Boyutlandırmak için klibin ucunu sürükleyin. Başlangıcı sürüklemek, içerik yerinde kalarak kırpar.
-- Sağ tık bir klibi siler. `Ctrl`+sürükleme seçer.
+- Sağ tık bir klibi siler. `Ctrl`+sürükleme seçer. Pattern iş akışında `Ctrl`+tık, FL Studio 2026'daki gibi yalnızca o klibi seçer ve `Ctrl+Shift`+tık onu seçime ekler veya çıkarır. Klip başlatma ve Basit iş akışları bunun için `Ctrl`+tık'ı korur.
 - Açmak için bir klibe çift tıklayın.
 - Klibin sol üstündeki düğme klip menüsünü açar (benzersiz yap, yeniden adlandır ve renklendir, doğra; ses için ayrıca: pitch, tempoya uydur, ters).
 - Bir ses klibinin menüsü FL Studio'nun düzenini iki sütunda izler. Sol sütunda `Ses klibi` bölümü (`Önizleme`, `Sessiz`, `Yeniden adlandır ve renklendir...`, `Rengi değiştir...`, `Rastgele renk`, `Simgeyi değiştir...`, `Kaynak kanalı seç`, `Kanal ayarları`, `Benzersiz yap`, `Tüm benzer klipleri seç`, `Delete`, `Özellikler...`) ve `Bölge` bölümü (`Bölge seç`, `Doğra`) vardır. Sağ sütunda `Sample` (`Örnek olarak benzersiz yap`, `Örneği düzenle`, `Sample'dan stem'leri çıkar`, `Tempoyu algıla`, `Tempoya uydur`), `Otomasyon` (`Otomatikleştir › Pan` veya `Ses`, `Şununla çapraz geçiş`) ve `Geçişler` (`Geçişleri sıfırla`) bulunur. `Burada böl`, `Ters`, `Normalize et` ve `MIDI'ye dönüştür` gibi LYNX SHARE'in kendi öğeleri en sonda, bir çizginin altında yer alır.
@@ -60,6 +60,10 @@ Playlist'in menüsünde bir `Düzen` ve bir `Seç` alt menüsü vardır. `Düzen
 
 Bir izin başlığında tıklamak seçer, `Ctrl`+tık ekler veya çıkarır, `Shift`+tık bir aralık seçer ve sağ tık iz menüsünü açar. `Shift`+tekerlek izi yukarı veya aşağı taşır. İzin ışığı onu susturur (tık) ya da solo yapar (`Ctrl`+tık veya sağ tık). Birini yeniden boyutlandırmak için iki iz arasındaki ayırıcıyı sürükleyin, hepsini yeniden boyutlandırmak için `Shift`+sürükleyin.
 
+Bir iz başlığında düz bir sürükleme izi grubuyla birlikte yukarı veya aşağı taşır; sağa veya sola sürüklenince bir gruba girer ya da gruptan çıkar. Bu, Ayarlar › LYNX extras içindeki `Parça başlığını sürüklemek parçayı taşır (LYNX)` seçeneğidir ve varsayılan olarak açıktır. FL Studio bu sürüklemede hiçbir şey yapmaz; ekstra kapalıyken bir izi yalnızca `Alt`+sürükleme taşır. `Alt+Up` ve `Alt+Down` seçili izleri taşır.
+
+`Playlist parçalarını mikser kanallarına bağla` açıkken bir izin susturması ile mikser parçasının anahtarı birlikte çalışır: birini susturmak diğerini de susturur, böylece ikisi her zaman aynı durumu gösterir.
+
 Playlist menüsündeki `Görünüm`, iz başlıklarının ne göstereceğini seçer: `Ses parçalarında denetimleri göster`, `Ses parçalarında seviyeleri göster` ve `Enstrüman parçalarında seviyeleri göster`.
 
 İz menüsündeki `İz modu`, FL Studio'daki gibi bir izi `Atanmamış`, `Ses izi` veya `Enstrüman izi` yapar. `Ses izi` önce `Yeni mikser kanal(lar)ı` öğesini, sonra her mixer insert'ini numarası ve adıyla listeler. Seçim, seçili tüm izlere uygulanır. `Enstrüman izi` içinde `Mevcut kanalı kullan`, `Daha fazla eklenti...` ve Channel Rack'in enstrüman listesi vardır.
@@ -77,6 +81,7 @@ Playlist menüsünde `Pattern blokları (geçerli proje)` açıkken izlerin alt�
 - `Ctrl+Ins` zaman seçiminin uzunluğunu tüm izlere ekler, `Ctrl+Del` kaldırır.
 - `Alt+T` bir işaretçi ekler. Ona atlamak için işaretçiye tıklayın.
 - `Ctrl`+tekerlek zoom yapar, `Alt`+tekerlek iz yüksekliğini değiştirir.
+- Cetvelin üstündeki şerit tüm şarkıyı gösterir. Kaydırmak için onu, zoom yapmak için penceresinin kenarlarını sürükleyin. Orada düz bir tık hiçbir şey yapmaz; böylece cetvel için yapılan bir tık görünümü kaydıramaz.
 
 ## Otomasyon
 
@@ -102,6 +107,8 @@ Araç çubuğundaki aranjman kutusu aranjmanlar arasında geçiş yapar. Bir pro
 | Klipleri kaydır | `Shift+Left` / `Shift+Right` | Seçili klipleri bir snap adımı kaydırır |
 | Başka bir iz'e kaydır | `Shift+Up` / `Shift+Down` | Seçili klipleri bir iz kaydırır |
 | Klipleri it | `Alt+Left` / `Alt+Right` | Seçili klipleri snap olmadan bir ekran pikseli kaydırır |
+| İzleri taşı | `Alt+Up` / `Alt+Down` | Seçili izleri yukarı veya aşağı taşır |
+| Dilimle | `Ins` | Farenin altındaki klibi en yakın grid çizgisinde dilimler |
 | Benzersiz yap | `Ctrl+Shift+V` | Seçili klipleri benzersiz yapar |
 | Birleştir | `Ctrl+G` | Pattern kliplerini birleştirir |
 | Stretch | `Shift+M` | Ses kliplerini boyutlandırırken Stretch'i açıp kapatır |

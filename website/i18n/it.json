@@ -610,7 +610,7 @@
 "fe.fmModN": "Moduli tracker",
 "fe.fmMod": "Moduli ProTracker, FastTracker 2, Scream Tracker 3 e Impulse Tracker: gli strumenti diventano canali Sampler con i loro sample, il brano diventa pattern nella Playlist con i suoi cambi di tempo, e il tracker integrato modifica le note. I cambi di volume e di pan, gli slide, il vibrato e gli arpeggi arrivano come eventi del canale o curve di intonazione delle note; ciò che viene lasciato fuori è elencato nel report.",
 "fe.fmAudio": "Audio",
-"fe.fmAud": "WAV a 16 bit, 24 bit o 32 bit float, AIFF a 16 o 24 bit, M4A (AAC) con l'encoder del sistema su Windows e macOS. Stem: un file per insert del mixer, per canale o per traccia della Playlist.",
+"fe.fmAud": "WAV a 16 bit, 24 bit o 32 bit float, AIFF a 16 o 24 bit, M4A (AAC) con l'encoder del sistema su Windows e macOS. Stem: un file per insert del mixer, per canale o per traccia della Playlist. I sample M4A / AAC si aprono con il decoder del sistema su Windows e macOS, e con ffmpeg su Linux.",
 "fe.fmMore": "Tutti i formati e i loro limiti",
 "fe.boxT": "Strumenti ed effetti",
 "fe.synC": "Il synth integrato: 3 oscillatori, un filtro multimodale con keytracking, modulazione FM e ad anello, inviluppi e 4 LFO.",

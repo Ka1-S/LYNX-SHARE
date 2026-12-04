@@ -1,5 +1,5 @@
 ---
-source: 8a120ab7de
+source: dedae98ed7
 ---
 Cada versión tiene compilaciones para Windows, macOS y Linux en la [página de versiones](https://github.com/Ka1-S/LYNX-SHARE/releases). Los archivos se compilan a partir del código fuente etiquetado con GitHub Actions y aparecen con su SHA-256 en `SHA256SUMS.txt`. La página de [Descargar](/download/) enlaza con las actuales.
 
@@ -51,6 +51,8 @@ chmod +x LYNX-*.AppImage
 Algunas distribuciones necesitan libfuse2 para ejecutar AppImages (`libfuse2` en Ubuntu 22.04, `libfuse2t64` en 24.04, `fuse2` en Arch, `fuse-libs` en Fedora). En el primer arranque, el asistente de configuración ofrece añadir LYNX SHARE al menú de aplicaciones y abrir con él los archivos `.lynx`. Puedes cambiarlo después en `Opciones › Configuración general...`, o desde un terminal con `./LYNX-*.AppImage --menu-entry on` (u `desactivado`).
 
 Si prefieres no instalar libfuse2, usa `LYNX-<version>-linux-x86_64.tar.gz`: extráelo y ejecuta `./install.sh`. Eso instala LYNX SHARE para tu usuario en `~/.local` con una entrada de menú, un icono y el tipo de archivo `.lynx`.
+
+Se puede crear un Flatpak a partir del mismo `.tar.gz` con `resources/linux/com.lynx_share.LYNX.flatpak.yml` del código fuente (aportado por TheAifam5). Todavía no está en Flathub, así que lo compilas tú mismo y vuelves a compilarlo para cada versión. Usa PipeWire o JACK a través de PipeWire, MIDI a través del secuenciador ALSA, y encuentra los plugins de tu carpeta personal y los instalados como extensiones Flatpak de LinuxAudio. Los pasos están en [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md#flatpak).
 
 ## Dónde se guarda la configuración
 

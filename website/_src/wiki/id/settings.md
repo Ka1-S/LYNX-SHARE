@@ -1,5 +1,5 @@
 ---
-source: ccab7a3c45
+source: b826381f9b
 ---
 ![Halaman Umum di jendela Pengaturan, dengan tab halaman di bagian atas](/assets/img/wiki/settings-general.webp)
 
@@ -51,7 +51,7 @@ Jendela Pengaturan punya delapan halaman: Audio, MIDI, Umum, Tema, File, Ekstra 
 | `Gaya tata letak` | Alur kerja Pattern (bawaan), alur kerja Peluncuran klip, atau alur kerja Sederhana |
 | `Template bawaan`, `Proyek saat mulai` | Template yang terbuka dengan `File › Baru`, dan apa yang terbuka saat start: `Proyek kosong`, `Template bawaan`, atau `Proyek terakhir digunakan`. `File › Simpan sebagai template...` menambahkan milikmu sendiri |
 | `Klip sesi dari set Live` | Tempat clip sesi dari set Live yang diimpor: kisi clip, atau Playlist setelah aransemen |
-| `Bahasa`, `Font antarmuka` | Berlaku pada start berikutnya |
+| `Bahasa`, `Font antarmuka` | Berlaku pada start berikutnya. Daftar font menampilkan setiap font dengan hurufnya sendiri |
 | `Ukuran antarmuka`, `Jarak menu` | Skala seluruh antarmuka, dan menu yang ringkas atau lapang |
 | `Bentuk gelombang` | Bersih (warna clip) atau warna spektral, opsional dengan channel stereo terpisah |
 | `Nama not`, `Tuts hitam` | Nama Inggris, Jerman, atau solfegio, dengan kres atau mol |
@@ -66,7 +66,7 @@ Jendela Pengaturan punya delapan halaman: Audio, MIDI, Umum, Tema, File, Ekstra 
 | `Nonaktifkan prioritas keyboard ketik secara bawaan` | Untuk plugin yang kamu tambahkan sesudahnya. Mati secara bawaan |
 | `Tingkat urungkan maksimum` | 25 sampai 1000 |
 | `Kelola pesan` | Di bawah `Petunjuk dan peringatan`. Pesan yang dicentang ditampilkan. Hapus centang satu pesan untuk melewati pertanyaannya |
-| Cadangan | Seberapa sering salinan cadangan disimpan, berapa yang disimpan per proyek, dan `Buka folder cadangan` |
+| Cadangan | Seberapa sering salinan cadangan disimpan, berapa yang disimpan per proyek, dan `Buka folder cadangan`. `Tanyakan nama dan lokasi saat menyimpan proyek baru (jendela Simpan sebagai FL)` menyalakan lagi jendela Save as setelah `Jangan tampilkan ini lagi` |
 | `Jalankan plugin di proses terpisah` | Plugin yang crash tidak menjatuhkan LYNX SHARE. Mati secara bawaan |
 | `Ganti plugin yang hilang dengan padanan LYNX SHARE` | Menyala secara bawaan. Saat proyek memakai plugin pihak ketiga yang tidak terinstal, pengganti dari LYNX SHARE dimuat dengan pengaturan yang sesuai jika ada. Proyek tetap menyimpan plugin aslinya dan memakainya lagi setelah terinstal |
 | `Batasi jumlah editor plugin yang terbuka` | Paling banyak 25 jendela editor plugin tetap terbuka. Menyala secara bawaan |
@@ -111,6 +111,12 @@ Jendela Pengaturan punya delapan halaman: Audio, MIDI, Umum, Tema, File, Ekstra 
 | `W menampilkan atau menyembunyikan jendela perangkat yang dipilih` | Sebuah tombol untuk tampilan Device |
 | `Memilih perangkat akan memilih insert-nya di Mixer` | Mixer mengikuti perangkat yang dipilih di tampilan Device |
 | `Gunakan pengontrol game` | Sakelar yang sama dengan yang ada di halaman MIDI |
+| `Menyeret kepala trek memindahkan trek (LYNX)` | Menyala. Seret biasa pada header track Playlist memindahkan track. Jika mati, hanya `Alt`+seret yang melakukannya, seperti di FL Studio |
+| `Ctrl+V pastes files copied in the file manager (LYNX)` | Menyala. File audio atau MIDI yang disalin di pengelola file ditempel seperti jika dijatuhkan: di Playlist, Channel rack, atau Browser |
+| `Seret slot efek ke insert lain untuk menyalinnya (LYNX)` | Menyala. Nama slot yang diseret keluar dari panel efek ke sebuah strip menyalin efek beserta pengaturannya |
+| `Simpan sebagai dan Simpan ke folder proyek baru memakai jendela Simpan sebagai (LYNX)` | Mati. Save as pada proyek yang sudah disimpan memakai jendela Save as, bukan dialog file |
+| `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Menyala. Dengan beberapa channel terpilih di Channel rack, knob bergerak di masing-masing channel itu |
+| `Knob dan saklar bisu sebuah channel yang dipilih mengubah semua channel yang dipilih (LYNX)` | Mati. Sama, tetapi tanpa `Shift`, juga untuk reset dan sakelar mute, seperti di mixer Ableton Live |
 
 ## Proyek
 
@@ -124,10 +130,25 @@ Jendela Pengaturan punya delapan halaman: Audio, MIDI, Umum, Tema, File, Ekstra 
 | `Tempo`, `Beat per bar` | Tempo proyek dan jumlah beat dalam satu bar |
 | `Swing`, `Master pitch` | Jumlah swing global dan master pitch dalam sen |
 | `Crossfade otomatis` | Clip audio yang bertumpuk pada satu track di-crossfade sepanjang tumpukannya |
+| `Fade default`, `Crossfade default` | Di bawah `Fade dan crossfade klip`: panjang dan bentuk fade yang ditambahkan LYNX SHARE (5 ms, kurva S atau lurus) dan crossfade-nya (10 ms, kurva S atau daya setara). Ini pengaturanmu, bukan milik proyek |
+| `Klip audio yang diimpor dan dijatuhkan mendapat fade in dan fade out (LYNX)`, `Klip audio rekaman mendapat fade in dan fade out (LYNX)`, `Pemotongan memberi kedua potongan fade di titik potong (LYNX)` | Mati secara bawaan, karena FL Studio tidak punya satu pun dari itu. Semuanya juga ada di Ekstra LYNX |
+| `Crossfade pada potongan` | Tanpa crossfade, atau satu di kiri potongan, di kanannya, atau di tengahnya |
+| `Milik FL (tanpa fade)` | Mematikan setiap sakelar dan mengembalikan panjang dan bentuknya |
 | `Crossfade comp` | Panjang crossfade yang dipakai saat comping take, dalam milidetik |
 | `Mainkan not terpotong di klip` | Not yang mulai sebelum clip pattern dimainkan dari awal clip |
 | `Declick cepat untuk grup potong` | Ramp lebih cepat saat grup potong memotong not |
 | `Hukum panning` | Sirkular (tengah di 0 dB, +3 dB di sisi tujuan panning) atau Segitiga (sisi yang lebih keras mempertahankan levelnya). Untuk insert Mixer dan channel Sampler |
+
+## Sesuaikan
+
+Jendela `Sesuaikan` bukan halaman Pengaturan. Klik kanan toolbar dan pilih `Sesuaikan toolbar...`, atau klik kanan header track Playlist dan pilih `Elemen header trek...`.
+
+| Tab | Fungsinya |
+|---|---|
+| `Toolbar` | Panel toolbar mana yang tampil, urutan dan lebarnya, serta preset toolbar milikmu sendiri |
+| `Aksi tersemat` | Perintah yang kamu sematkan ke toolbar dari palet perintah |
+| `Header trek` | Kontrol yang ditampilkan header track Playlist yang tertaut, dan volume sebagai fader atau knob |
+| `Menu` | Pilih menu utama atau menu klik kanan, lalu sembunyikan, pindahkan, atau warnai item-itemnya dan tambahkan pemisah. `Reset menu ini` dan `Reset semua menu` mengembalikannya. Item yang disembunyikan tetap berfungsi dari palet perintah dan pintasannya |
 
 ## Info
 

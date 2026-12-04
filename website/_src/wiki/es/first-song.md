@@ -1,5 +1,5 @@
 ---
-source: dd0a76af8f
+source: 727036bba8
 ---
 Esta página recorre una vez todo el camino: un patrón de batería, una melodía, un arreglo, una mezcla y un archivo exportado. Cada parte enlaza con la página que cubre su ventana al completo. Si en algún momento no oyes nada, consulta [Configuración de audio](/wiki/audio-setup/).
 
@@ -44,7 +44,7 @@ Para añadir un sonido que no está, haz clic en el cuadro `+ añadir canal` baj
 
 ![La ventana de exportación: rango y cola a la izquierda, formato, resolución y frecuencia de muestreo a la derecha, opciones de mezcla debajo](/assets/img/wiki/export.webp)
 
-1. Pulsa `Ctrl+S` y guarda primero el proyecto.
+1. Pulsa `Ctrl+S` y guarda primero el proyecto. El primer guardado de un proyecto nuevo abre la ventana Guardar como, como en FL Studio: un nombre, una ubicación, `Crear nueva carpeta del proyecto` y `Copiar las muestras usadas a la carpeta del proyecto`. `Omitir` abre en su lugar el diálogo de archivos.
 2. Elige `Archivo › Exportar › Archivo WAV...`. Para otros formatos, el mismo menú tiene `Archivo MP3...`, `Archivo OGG...` y `Archivo FLAC...`.
 3. Pon `Rango` en `Canción (Playlist)`. Las otras opciones son `Patrón actual` y `Selección de la Playlist`.
 4. Deja las demás opciones como están.

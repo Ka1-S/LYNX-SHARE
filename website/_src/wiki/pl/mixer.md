@@ -1,5 +1,5 @@
 ---
-source: 48e61579fd
+source: c71428346f
 ---
 ![Mixer](/assets/img/mixer.webp)
 
@@ -51,8 +51,10 @@ Panel efektów pokazuje sloty zaznaczonego insertu, po dziesięć wierszy naraz;
 - Kliknij slot prawym przyciskiem, żeby zobaczyć jego opcje (zastąp, przesuń, usuń).
 - `Usuń...` w menu slotu, albo `Del`, gdy menu jest otwarte, pyta przed usunięciem pluginu, tak jak w FL Studio. Z zaznaczonym `Zapamiętaj wybór` już nie pyta, a `Zarządzaj komunikatami` w ustawieniach ogólnych przywraca pytanie.
 - `Grupuj w rack efektów audio` w menu slotu wkłada efekt do nowego racka, a `Grupuj wszystko w rack efektów audio` robi to dla całego łańcucha. `Rozgrupuj` wkłada efekty racka z jednym łańcuchem z powrotem do slotów.
-- Przełącznik w nagłówku panelu włącza lub wyłącza wszystkie efekty insertu.
+- Przełącznik w nagłówku panelu włącza lub wyłącza wszystkie efekty insertu. To samo robi przycisk z wtyczką w rzędzie ikon pod każdym paskiem, jak w FL Studio; kliknij go prawym przyciskiem, żeby otworzyć edytory efektów insertu.
 - Efekt z bazy pluginów w [Browserze](/wiki/browser/) możesz przeciągnąć na insert albo slot efektu.
+- Aby skopiować efekt na inny insert, przeciągnij `Zapisz preset jako...` z menu slotu na pasek tego insertu (kopia trafia do jego pierwszego wolnego slotu) albo na slot panelu efektów (zastępuje to, co tam jest). Kopia zachowuje bieżące ustawienia pluginu. Gdy `Przeciągnij slot efektu na inny insert, aby go skopiować (LYNX)` jest włączone, jak domyślnie, możesz też przeciągnąć nazwę slotu z panelu na pasek.
+- Aby skopiować cały insert, przeciągnij `Zapisz stan ścieżki miksera jako...` z podmenu `Plik` menu insertu na inny pasek. Ten insert dostaje te same efekty, poziom, panoramę, EQ, nazwę i kolor, a zachowuje własny routing.
 - `Czysty wokal` w menu insertu umieszcza na insercie gotowy łańcuch oczyszczania wokalu.
 
 ## Edison w slocie
@@ -90,7 +92,7 @@ Grupy Mixera zwija się strzałką (albo `Alt`+klik dla wszystkich grup). Suwak 
 
 ## Nagrywanie
 
-Każdy insert ma przycisk uzbrojenia nagrywania. Gdy insert jest uzbrojony, Nagrywaj i Odtwórz nagrywają jego wejście audio do klipu Playlisty. `Shift+R` uzbraja zaznaczony insert i od razu zaczyna nagrywanie. Zobacz [Nagrywanie](/wiki/recording/).
+Każdy insert ma przycisk uzbrojenia nagrywania: kropkę w rzędzie ikon pod jego paskiem oraz przycisk obok pola wejścia w panelu efektów. Gdy insert jest uzbrojony, Nagrywaj i Odtwórz nagrywają jego wejście audio do klipu Playlisty. Uzbrojony insert bez wejścia nagrywa audio kierowane do niego, w punkcie wybranym w menu pola wejścia (domyślnie `Po EQ`), więc możesz zgrać insert, słuchając go. `Shift+R` uzbraja zaznaczony insert i od razu zaczyna nagrywanie. Zobacz [Nagrywanie](/wiki/recording/).
 
 Gdy wybierzesz wejście zewnętrzne dla insertu, który nagrywa też inne audio, LYNX SHARE pyta, czy przełączyć go na `Tylko wejście zewnętrzne`, aby nagranie zawierało samo wejście. `Mixer › Nagrywanie na dysk › Wyrównuj nagrania do opóźnienia audio` w menu insertu jest domyślnie włączone. Po wyłączeniu nagrane ujęcia są umieszczane bez żadnej kompensacji opóźnienia.
 

@@ -1,11 +1,11 @@
 ---
-source: 67c002f82e
+source: 1d04d2001e
 ---
 `Widok › Styl układu › Prosty układ` pokazuje jedno okno ze ścieżkami i osią czasu. Łączy przystępny, jednookienkowy styl BandLab ze sposobem pracy FL Studio Mobile (ścieżki, pętle, pady i szybkie nagrywanie) i dobrze nadaje się na pierwszy utwór. Otwierają się w nim projekty FL Studio Mobile (`.flm`), tak jak w pozostałych układach. Przy pierwszym uruchomieniu karta powitalna otwiera go, gdy powiesz, że przychodzisz z BandLab, FL Studio Mobile, GarageBand lub innego DAW-a z osią czasu albo dopiero zaczynasz tworzyć muzykę.
 
 ## Co w nim jest
 
-- **Nowa ścieżka**: wybór dodaje ścieżkę głosu, gitary lub basu do nagrywania, instrument grający jednym kliknięciem, sampler albo gotowy beat ułożony na cztery takty.
+- **Nowa ścieżka**: `+ Dodaj ścieżkę` na górze, okrągły + pod ostatnią ścieżką i `Dodaj › Dodaj ścieżkę...` w menu głównym otwierają wybór, który dodaje ścieżkę głosu, gitary lub basu do nagrywania, instrument grający jednym kliknięciem, sampler albo gotowy beat ułożony na cztery takty.
 - **Pętle**: pętla audio upuszczona na oś czasu trzyma tempo projektu i przechodzi na tonację projektu (`Podążaj za tonacją projektu`, osobno dla każdego klipu).
 - **Tonacja**: projekt ma tonację, a `Odgadnij z nut` znajduje ją na podstawie nut utworu.
 - **Zakończ**: dok Zakończ nadaje Masterowi gotowe brzmienie i zapisuje utwór jako WAV, MP3, M4A (Windows i macOS) lub pakiet dla innych aplikacji.

@@ -1,5 +1,5 @@
 ---
-source: 3eabc9aab4
+source: bf8ae14c75
 ---
 ![Channel Rack z wierszami kroków](/assets/img/rack.webp)
 
@@ -35,7 +35,7 @@ Menu kanału (prawy klik na nazwie kanału) zawiera `Wypełnij co 2 kroki`, `Wyp
 | Element | Co robi |
 |---|---|
 | Lampka wyciszenia | Klik wycisza. `Ctrl`+klik lub prawy klik włącza solo. |
-| Gałki panoramy i głośności | Przeciągaj lub używaj kółka. |
+| Gałki panoramy i głośności | Przeciągaj lub używaj kółka. Gdy zaznaczonych jest kilka kanałów, `Shift`+przeciągnięcie jednej z ich gałek przesuwa tę gałkę na każdym zaznaczonym kanale (dodatek LYNX, włączony). |
 | Pole routingu | Przeciąganie lub kółko wybiera insert Mixera. Dwuklik pokazuje ten insert w Mixerze. Prawy klik bierze następny wolny insert. |
 | Przycisk nazwy | Klik otwiera lub zamyka edytor kanału. `Alt`+klik zostawia otwarte pozostałe edytory. `Ctrl`+klik daje odsłuch. Przeciągnięcie w górę lub w dół zmienia kolejność. Prawy klik otwiera menu kanału. |
 | Selektor | Klik zaznacza jeden kanał. `Ctrl`+klik lub prawy klik dodaje albo usuwa. `Shift`+klik zaznacza zakres. Dwuklik zaznacza wszystkie. |

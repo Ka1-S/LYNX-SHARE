@@ -1,5 +1,5 @@
 ---
-source: 48e61579fd
+source: c71428346f
 ---
 ![O Mixer](/assets/img/mixer.webp)
 
@@ -51,8 +51,10 @@ O painel de efeitos mostra os slots do insert selecionado, dez linhas por vez; a
 - Clique com o botão direito em um slot para ver as opções dele (substituir, mover, apagar).
 - `Excluir...` no menu de um slot, ou `Del` com o menu aberto, pergunta antes de excluir o plugin, como no FL Studio. Com `Lembrar minha escolha` marcado, ele deixa de perguntar, e `Gerenciar mensagens` nas configurações gerais traz a pergunta de volta.
 - `Agrupar em rack de efeitos de áudio` no menu do slot coloca o efeito em um novo rack, e `Agrupar tudo em rack de efeitos de áudio` faz isso com a cadeia inteira. `Desagrupar` devolve aos slots os efeitos de um rack de uma só cadeia.
-- O interruptor no cabeçalho do painel liga ou desliga todos os efeitos do insert.
+- O interruptor no cabeçalho do painel liga ou desliga todos os efeitos do insert. O plugue na fileira de ícones sob cada faixa do mixer faz o mesmo, como no FL Studio; clique nele com o botão direito para abrir os editores de efeito do insert.
 - Você pode arrastar um efeito do banco de plugins do [Browser](/wiki/browser/) para um insert ou slot de efeito.
+- Para copiar um efeito para outro insert, arraste `Salvar preset como...` do menu do slot para a faixa desse insert (a cópia vai para o primeiro slot livre dele) ou para um slot do painel de efeitos (ela substitui o que estiver lá). A cópia mantém as configurações atuais do plugin. Com `Arrastar um slot de efeito para outro insert para copiá-lo (LYNX)` ligado, como vem por padrão, você também pode arrastar o nome do slot para fora do painel até uma faixa.
+- Para copiar um insert inteiro, arraste `Salvar estado da faixa do mixer como...` do submenu `Arquivo` do menu do insert para outra faixa. Esse insert recebe os mesmos efeitos, nível, pan, EQ, nome e cor, e mantém o próprio roteamento.
 - `Voz limpa` no menu do insert põe no insert uma cadeia pronta de limpeza de vocal.
 
 ## Edison em um slot
@@ -90,7 +92,7 @@ Os grupos do Mixer se recolhem com o chevron (ou `Alt`+clique para todos os grup
 
 ## Gravação
 
-Cada insert tem um botão de armar gravação. Com um insert armado, Rec e Play gravam a entrada de áudio dele em um clipe da Playlist. `Shift+R` arma o insert selecionado e começa a gravar em um só passo. Veja [Gravação](/wiki/recording/).
+Cada insert tem um botão de armar gravação: o ponto na fileira de ícones sob a faixa dele, e o botão ao lado da caixa de entrada do painel de efeitos. Com um insert armado, Rec e Play gravam a entrada de áudio dele em um clipe da Playlist. Um insert armado sem entrada grava o áudio roteado para ele, na posição escolhida no menu da caixa de entrada (`Pós-EQ` por padrão), então você pode fazer o bounce de um insert enquanto ouve. `Shift+R` arma o insert selecionado e começa a gravar em um só passo. Veja [Gravação](/wiki/recording/).
 
 Quando você escolhe uma entrada externa para um insert que também grava outro áudio, o LYNX SHARE pergunta se deve trocá-lo para `Só a entrada externa`, para que o take contenha só a entrada. `Mixer › Gravação em disco › Alinhar as gravações com a latência do áudio` no menu do insert vem ligado por padrão. Desligado, os takes gravados são colocados sem nenhuma compensação de latência.
 

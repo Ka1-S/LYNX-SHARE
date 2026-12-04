@@ -1,5 +1,5 @@
 ---
-source: dd0a76af8f
+source: 727036bba8
 ---
 Ta strona przechodzi raz przez całą drogę: pattern perkusyjny, melodia, aranżacja, miks i wyeksportowany plik. Każda część odsyła do strony, która opisuje dane okno w całości. Jeśli w którymkolwiek momencie nic nie słychać, zajrzyj do [Ustawień audio](/wiki/audio-setup/).
 
@@ -44,7 +44,7 @@ Aby dodać brakujący dźwięk, kliknij pole `+ dodaj kanał` pod ostatnim wiers
 
 ![Okno eksportu: zakres i ogon po lewej, format, głębia bitowa i próbkowanie po prawej, opcje miksu poniżej](/assets/img/wiki/export.webp)
 
-1. Naciśnij `Ctrl+S` i najpierw zapisz projekt.
+1. Naciśnij `Ctrl+S` i najpierw zapisz projekt. Pierwszy zapis nowego projektu otwiera okno Save as, jak w FL Studio: nazwa, lokalizacja, `Utwórz nowy folder projektu` i `Kopiuj używane sample do folderu projektu`. `Pomiń` otwiera zamiast tego okno wyboru pliku.
 2. Wybierz `Plik › Eksportuj › Plik WAV...`. Dla innych formatów to samo menu ma `Plik MP3...`, `Plik OGG...` i `Plik FLAC...`.
 3. Ustaw `Zakres` na `Utwór (Playlist)`. Pozostałe możliwości to `Bieżący pattern` i `Zaznaczenie w Playliście`.
 4. Pozostałe opcje zostaw bez zmian.

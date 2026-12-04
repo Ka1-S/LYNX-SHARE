@@ -1,11 +1,11 @@
 ---
-source: ef08d93eb8
+source: 45d25cc16d
 ---
 ![「管理快速鍵」視窗：可搜尋的動作清單，以及每個動作的按鍵](/assets/img/wiki/shortcuts.webp)
 
 這裡列的是 0.1.33 alpha 的預設按鍵。`說明 › 快速鍵`（`F1`）會在程式內顯示快速鍵一覽。`選項 › 管理快速鍵...` 會開啟圖中的編輯器，你可以在那裡更改它們。
 
-> 在 macOS 上，程式會用 Mac 的名稱顯示按鍵：Ctrl 顯示為 ⌘，Alt 顯示為 ⌥。
+> 在 macOS 上，程式會用 Mac 的名稱顯示按鍵：在選單、提示、工具提示和搜尋框中都一樣，Ctrl 顯示為 ⌘，Alt 顯示為 ⌥。提到快速鍵的文字會顯示你自己設定的按鍵。
 
 ## 更改快速鍵
 
@@ -16,6 +16,16 @@ source: ef08d93eb8
 5. 如果這些按鍵在同一處已被使用，會出現一則訊息，指出另一個動作的名稱，並讓你把按鍵移過來。
 
 `移除` 會清除該動作的按鍵。`重設為預設` 會還原單一動作，`全部重設...` 則還原全部。你的更改儲存在設定資料夾的 `keys.json` 中（Windows 上是 `%APPDATA%\LYNX`，macOS 上是 `~/Library/Application Support/LYNX`，Linux 上是 `~/.config/LYNX`）。`開啟keys.json` 會開啟該檔案。
+
+## 系統保留的按鍵
+
+LYNX SHARE 把 macOS、GNOME 和 KDE Plasma 的按鍵留給系統。當系統佔用了 FL Studio 的某個按鍵時，該動作會改用另一個鍵；如果 Mac 版 FL Studio 有自己的按鍵，就用那個。Windows 保留 FL Studio 的全部按鍵。你自己設定的按鍵維持不變，而在你把系統保留的按鍵指定給某個動作之前，`管理快速鍵` 會發出警告。
+
+| 系統 | 變化 |
+|---|---|
+| macOS | 快速量化 `⌥⌘Q`（鋼琴捲軸和播放清單）、停止聲音 `⇧⌘H`、播放或暫停 `⇧⌘Space`、復原記錄 `⌥⇧⌘H`、匯出 › Master `⌥⇧⌘M`。節拍器和鋼琴捲軸的匯入 MIDI 沒有按鍵。`⌘Q`、`⌘H`、`⌘M`、`⌘W`、`⌘Space` 和 `⌃⌘F` 執行 macOS 的功能 |
+| GNOME | 瀏覽器 `Shift+Alt+F8`，觸控鍵盤 `Shift+Alt+F7`。擷取 MIDI 沒有按鍵 |
+| KDE Plasma | `Ctrl+Shift+F4`（下一個空樣式，不命名）、`Ctrl+Shift+F12`（關閉除取得焦點的視窗以外的所有視窗）和 `Ctrl+Shift+Alt+L`（詳細檢視）取代 `Ctrl+F4`、`Ctrl+F12` 和 `Ctrl+Alt+L` |
 
 ## 走帶控制與錄音
 
@@ -55,6 +65,7 @@ source: ef08d93eb8
 | `Ctrl+Y` 或 `Ctrl+Shift+Z` | 重做 |
 | `Ctrl+Alt+H` | 復原記錄 |
 | `Ctrl+F` | 搜尋瀏覽器 |
+| `Alt+F4` | 結束，並先詢問是否儲存變更（FL Studio 的 Close FL Studio）。在外掛或工具視窗中則關閉該視窗 |
 
 ## 視窗
 
@@ -142,7 +153,7 @@ source: ef08d93eb8
 | `Up` / `Down` / `Left` / `Right` | 捲動檢視。開啟 LYNX 附加功能 `方向鍵不按 Shift 也移動所選內容 (LYNX)` 時，以及在片段啟動版面和簡易版面中，則移動選取內容 |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | 在小節內輪轉音符 |
 | `Backspace` | 關閉或開啟貼齊 |
-| `Ctrl+Q` | 快速量化（起點和長度） |
+| `Ctrl+Q` | 快速量化（起點和長度）。macOS 上為 `⌥⌘Q` |
 | `Shift+Q` | 量化起點 |
 | `Ctrl+U` | 按網格切碎 |
 | `Ctrl+G` | 合併相接的音符 |
@@ -214,7 +225,7 @@ source: ef08d93eb8
 | `Ctrl+Shift+G` | 合併相似的樣式片段 |
 | `Ctrl+Alt+G` | 合併自動化片段 |
 | `Ctrl+Shift+B` | 再製所選的播放清單軌道 |
-| `Ctrl+Q` | 量化片段的起點 |
+| `Ctrl+Q` | 量化片段的起點。macOS 上為 `⌥⌘Q` |
 | `7` / `8` | 將所選音訊片段降低、升高一個半音 |
 | `9` | 倒放所選音訊片段 |
 | `Ctrl+Ins` / `Ctrl+Del` | 在所有軌道上插入、移除與時間選取範圍等長的空白 |

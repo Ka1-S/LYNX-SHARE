@@ -7397,12 +7397,12 @@
 ]
 },
 "fx-newtime": {
-"source": "b476380be4",
+"source": "d6fcd4ef91",
 "intro": "Newtime은 워프 마커를 옮겨 샘플의 타이밍을 편집합니다. LYNX SHARE에서는 FL Studio 플러그인처럼 인서트 오디오를 그대로 통과시킵니다. 슬레이브 모드에서는 워핑된 샘플을 송의 처음부터 재생합니다.",
 "controls": [
 [
 "샘플 불러오기",
-"편집할 오디오 파일을 고릅니다. WAV, AIFF, FLAC, OGG, MP3를 쓸 수 있습니다."
+"편집할 오디오 파일을 고릅니다. WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A, AAC를 쓸 수 있습니다."
 ],
 [
 "송과 함께 재생",

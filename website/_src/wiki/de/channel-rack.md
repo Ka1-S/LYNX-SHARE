@@ -1,5 +1,5 @@
 ---
-source: 3eabc9aab4
+source: bf8ae14c75
 ---
 ![Das Channel Rack mit Step-Zeilen](/assets/img/rack.webp)
 
@@ -35,7 +35,7 @@ Das Kanalmenü (Rechtsklick auf den Kanalnamen) enthält `Jeden 2. Step füllen`
 | Teil | Was er bewirkt |
 |---|---|
 | Stumm-Lämpchen | Klick schaltet stumm. `Ctrl`+Klick oder Rechtsklick schaltet auf Solo. |
-| Regler für Pan und Lautstärke | Ziehen oder das Mausrad benutzen. |
+| Regler für Pan und Lautstärke | Ziehen oder das Mausrad benutzen. Sind mehrere Kanäle gewählt, bewegt `Shift`+Ziehen an einem ihrer Regler diesen Regler auf jedem gewählten Kanal (ein LYNX extra, eingeschaltet). |
 | Routing-Feld | Ziehen oder Mausrad wählt das Mixer-Insert. Doppelklick zeigt dieses Insert im Mixer. Rechtsklick nimmt den nächsten freien Insert. |
 | Namenstaste | Klick öffnet oder schließt den Editor des Kanals. `Alt`+Klick lässt die anderen Editoren offen. `Ctrl`+Klick hört vor. Ziehen nach oben oder unten ordnet um. Rechtsklick öffnet das Kanalmenü. |
 | Auswahlfeld | Klick wählt einen Kanal. `Ctrl`+Klick oder Rechtsklick fügt hinzu oder entfernt. `Shift`+Klick wählt einen Bereich. Doppelklick wählt alle. |

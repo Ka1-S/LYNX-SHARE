@@ -1,5 +1,5 @@
 ---
-source: 48e61579fd
+source: c71428346f
 ---
 ![Le Mixer](/assets/img/mixer.webp)
 
@@ -51,8 +51,10 @@ Le panneau d'effets montre les emplacements de l'insert sélectionné, dix ligne
 - Faites un clic droit sur un emplacement pour ses options (remplacer, déplacer, supprimer).
 - `Supprimer...` dans le menu d'un emplacement, ou `Del` tant que le menu est ouvert, demande confirmation avant de supprimer le plugin, comme dans FL Studio. Avec `Mémoriser mon choix` coché, il ne demande plus, et `Gérer les messages` dans les réglages généraux fait revenir la question.
 - `Grouper dans un rack d'effets audio` dans le menu de l'emplacement place l'effet dans un nouveau rack, et `Tout grouper dans un rack d'effets audio` le fait pour toute la chaîne. `Dégrouper` remet dans les emplacements les effets d'un rack à une seule chaîne.
-- L'interrupteur dans l'en-tête du panneau active ou désactive tous les effets de l'insert.
+- L'interrupteur dans l'en-tête du panneau active ou désactive tous les effets de l'insert. La prise de la rangée d'icônes sous chaque bande fait de même, comme dans FL Studio ; un clic droit dessus ouvre les éditeurs d'effets de l'insert.
 - Vous pouvez faire glisser un effet depuis la Base de plugins du [Browser](/wiki/browser/) sur un insert ou un emplacement d'effet.
+- Pour copier un effet sur un autre insert, faites glisser `Enregistrer le preset sous...` du menu de l'emplacement sur la bande de cet insert (la copie va dans son premier emplacement libre) ou sur un emplacement du panneau d'effets (elle remplace ce qui s'y trouve). La copie garde les réglages actuels du plugin. Avec `Glisser un slot d'effet sur un autre insert pour le copier (LYNX)` activé, comme c'est le cas par défaut, vous pouvez aussi faire glisser le nom de l'emplacement hors du panneau sur une bande.
+- Pour copier un insert entier, faites glisser `Enregistrer l'état de la piste du Mixer sous...` du sous-menu `Fichier` du menu de l'insert sur une autre bande. Cet insert reçoit les mêmes effets, le même niveau, pan, EQ, nom et couleur, et garde son propre routage.
 - `Voix claire`, dans le menu de l'insert, place sur l'insert une chaîne de nettoyage vocal toute prête.
 
 ## Edison dans un emplacement
@@ -90,7 +92,7 @@ Les groupes du Mixer se replient avec leur chevron (ou `Alt`+clic pour tous les 
 
 ## Enregistrement
 
-Chaque insert a un bouton d'armement d'enregistrement. Avec un insert armé, Rec et Play enregistrent son entrée audio dans un clip de Playlist. `Shift+R` arme l'insert sélectionné et lance l'enregistrement en une seule étape. Voir [Enregistrement](/wiki/recording/).
+Chaque insert a un bouton d'armement d'enregistrement : le point de la rangée d'icônes sous sa bande, et le bouton à côté de la liste d'entrée du panneau d'effets. Avec un insert armé, Rec et Play enregistrent son entrée audio dans un clip de Playlist. Un insert armé sans entrée enregistre l'audio routé vers lui, à la position choisie dans le menu de la liste d'entrée (`Après l'EQ` par défaut), ce qui permet de faire le bounce d'un insert tout en l'écoutant. `Shift+R` arme l'insert sélectionné et lance l'enregistrement en une seule étape. Voir [Enregistrement](/wiki/recording/).
 
 Quand vous choisissez une entrée externe pour un insert qui enregistre aussi d'autres audios, LYNX SHARE demande s'il faut le passer sur `Entrée externe seule`, pour que la prise ne contienne que l'entrée. `Mixer › Enregistrement sur disque › Aligner les enregistrements sur la latence audio`, dans le menu de l'insert, est activé par défaut. Désactivé, les prises enregistrées sont placées sans aucune compensation de latence.
 

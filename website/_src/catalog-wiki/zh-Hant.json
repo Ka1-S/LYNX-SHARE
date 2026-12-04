@@ -7397,12 +7397,12 @@
 ]
 },
 "fx-newtime": {
-"source": "b476380be4",
+"source": "d6fcd4ef91",
 "intro": "Newtime 透過移動彎曲標記來編輯取樣的時間。在 LYNX SHARE 中，它和 FL Studio 外掛一樣，讓插入軌的音訊原樣通過。在從屬模式下，它從歌曲開頭播放經過彎曲的取樣。",
 "controls": [
 [
 "載入取樣",
-"選擇要編輯的音訊檔案：WAV、AIFF、FLAC、OGG 或 MP3。"
+"選擇要編輯的音訊檔案：WAV、AIFF、FLAC、OGG、MP3、WavPack、M4A 或 AAC。"
 ],
 [
 "隨歌曲播放",

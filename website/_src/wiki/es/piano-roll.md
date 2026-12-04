@@ -1,5 +1,5 @@
 ---
-source: 3ab5da0fe5
+source: fe9a918946
 ---
 ![El Piano Roll](/assets/img/pianoroll.webp)
 
@@ -30,7 +30,7 @@ Cada herramienta tiene una tecla de letra. Las letras funcionan mientras el pian
 | Borrador | `D` | Clic o arrastrar elimina |
 | Silenciar | `T` | Clic o arrastrar silencia o reactiva notas |
 | Cuchilla | `C` | Arrastra una línea para cortar a través de las notas; un clic corta en ese punto |
-| Lazo | `E` | Arrastrar dibuja un cuadro de selección. `Shift` añade |
+| Lazo | `E` | Arrastrar dibuja un cuadro de selección. `Shift` añade, o quita cuando la primera nota que toca ya está seleccionada |
 | Zoom | `Z` | Un clic acerca, arrastrar un rango hace zoom a él, clic derecho aleja |
 | Escuchar | `Y` | Clic o arrastrar reproduce las notas bajo el cursor |
 
@@ -41,7 +41,8 @@ Cada herramienta tiene una tecla de letra. Las letras funcionan mientras el pian
 - El clic derecho elimina una nota, con cualquier herramienta.
 - Haz doble clic en una nota para abrir sus propiedades.
 - `Alt`+rueda sobre una nota cambia su velocidad.
-- `Ctrl`+arrastrar selecciona. `Ctrl`+clic añade una nota a la selección o la quita.
+- `Ctrl`+arrastrar selecciona. `Ctrl`+clic selecciona una nota sola, y `Ctrl+Shift`+clic la añade a la selección o la quita, como en FL Studio 2026.
+- `Shift también selecciona con la herramienta Dibujar, y solo añade (LYNX)` en el menú Ver (desactivado por defecto) hace que `Shift`+arrastrar con el Lápiz dibuje un cuadro de selección y que `Shift`+clic seleccione una nota.
 - Mantén `Alt` mientras arrastras para ignorar el ajuste. `Backspace` desactiva y activa el ajuste.
 - Con varias notas seleccionadas, el tirador de estiramiento las estira o las comprime en el tiempo.
 
@@ -101,7 +102,7 @@ La columna `Scripts` del menú `Herram.` lista los scripts del Piano Roll: los p
 | Transponer una octava | `Ctrl+Up` / `Ctrl+Down` | Mueve la selección una octava |
 | Empujar | `Shift+Left` / `Shift+Right` | Mueve la selección un paso de la cuadrícula |
 | Desplazar | `Up` / `Down` / `Left` / `Right` | Desplaza la vista. Con el extra de LYNX `Las flechas mueven la selección sin Mayús (LYNX)`, y en los diseños Clip-launch y Simple, mueven la selección |
-| Cuantización rápida | `Ctrl+Q` | Cuantiza inicios y duraciones |
+| Cuantización rápida | `Ctrl+Q` (`⌥⌘Q` en macOS) | Cuantiza inicios y duraciones |
 | Cuantizar inicios | `Shift+Q` | Cuantiza solo los inicios |
 | Trocear | `Ctrl+U` | Trocea las notas según la cuadrícula |
 | Unir | `Ctrl+G` | Une notas que se tocan |

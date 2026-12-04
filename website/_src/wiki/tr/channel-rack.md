@@ -1,5 +1,5 @@
 ---
-source: 3eabc9aab4
+source: bf8ae14c75
 ---
 ![Step satırlarıyla Channel Rack](/assets/img/rack.webp)
 
@@ -35,7 +35,7 @@ Kanal menüsünde (kanalın adına sağ tıklayın) `Her 2 step'i doldur`, `Her 
 | Bölüm | Ne yapar |
 |---|---|
 | Sessiz ışığı | Tıklamak susturur. `Ctrl`+tık veya sağ tık solo yapar. |
-| Pan ve ses knob'ları | Sürükleyin veya tekerleği kullanın. |
+| Pan ve ses knob'ları | Sürükleyin veya tekerleği kullanın. Birkaç kanal seçiliyken bunlardan birinin knob'unda `Shift`+sürükleme, o knob'u seçili her kanalda hareket ettirir (bir LYNX ekstrası, açık). |
 | Yönlendirme kutusu | Sürüklemek veya tekerlek Mixer insert'ini seçer. Çift tık o insert'i Mixer'de gösterir. Sağ tık sıradaki boş insert'i alır. |
 | Ad düğmesi | Tıklamak kanalın editörünü açar veya kapatır. `Alt`+tık diğer editörleri açık tutar. `Ctrl`+tık dinletir. Yukarı veya aşağı sürüklemek sırayı değiştirir. Sağ tık kanal menüsünü açar. |
 | Seçici | Tıklamak tek bir kanalı seçer. `Ctrl`+tık veya sağ tık ekler ya da çıkarır. `Shift`+tık bir aralık seçer. Çift tık hepsini seçer. |

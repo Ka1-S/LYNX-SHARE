@@ -1,5 +1,5 @@
 ---
-source: 3eabc9aab4
+source: bf8ae14c75
 ---
 ![El Channel Rack con filas de pasos](/assets/img/rack.webp)
 
@@ -35,7 +35,7 @@ El menú del canal (clic derecho en el nombre del canal) tiene `Rellenar cada 2 
 | Parte | Qué hace |
 |---|---|
 | Luz de silencio | El clic silencia. `Ctrl`+clic o clic derecho pone en solo. |
-| Controles de pan y volumen | Arrastra o usa la rueda. |
+| Controles de pan y volumen | Arrastra o usa la rueda. Con varios canales seleccionados, `Shift`+arrastrar en uno de sus controles mueve ese control en todos los canales seleccionados (un extra de LYNX, activado). |
 | Cuadro de ruta | Arrastrar o la rueda elige el insert del Mixer. El doble clic muestra ese insert en el Mixer. El clic derecho toma el siguiente insert libre. |
 | Botón de nombre | El clic abre o cierra el editor del canal. `Alt`+clic mantiene abiertos los demás editores. `Ctrl`+clic preescucha. Arrastrar arriba o abajo reordena. El clic derecho abre el menú del canal. |
 | Selector | El clic selecciona un solo canal. `Ctrl`+clic o clic derecho añade o quita. `Shift`+clic selecciona un rango. El doble clic selecciona todos. |

@@ -1,5 +1,5 @@
 ---
-source: bfe483502a
+source: e07aed1797
 ---
 ![Playlist dengan clip di track](/assets/img/playlist.webp)
 
@@ -16,7 +16,7 @@ Transport punya dua mode. Mode Pattern memutar pattern saat ini dalam loop. Mode
 5. Tekan `B` untuk Kuas dan seret sepanjang track untuk melukis clip yang bersambung ujung ke ujung.
 6. Tekan `L` untuk mode Song, lalu `Space` untuk memutar.
 
-File audio bisa diseret dari [Browser](/wiki/browser/) ke Playlist.
+File audio bisa diseret dari [Browser](/wiki/browser/) ke Playlist. `Ctrl+V` juga menempelkan file audio atau MIDI yang kamu salin di Explorer, Finder, atau pengelola file Linux, pada playhead di track terpilih (`Ctrl+V pastes files copied in the file manager (LYNX)`, menyala secara bawaan). `File › Impor › Berkas audio...` juga menaruh file di sana.
 
 ## Alat
 
@@ -31,7 +31,7 @@ Tombol hurufnya bekerja selama piano keyboard ketik (`Ctrl+T`) mati.
 | Penghapus | `D` | Klik atau seret untuk menghapus |
 | Mute | `T` | Klik atau seret untuk me-mute atau membatalkan mute clip |
 | Pisau | `C` | Seret garis untuk memotong melintasi clip, klik memotong di titik itu |
-| Laso | `E` | Seret menggambar kotak pilihan. `Shift` menambah |
+| Laso | `E` | Seret menggambar kotak pilihan. `Shift` menambah, atau mengeluarkan jika clip pertama yang disentuhnya sudah terpilih |
 | Zoom | `Z` | Klik memperbesar, seret sebuah rentang untuk memperbesar ke sana, klik kanan memperkecil |
 | Dengarkan | `Y` | Klik atau seret untuk memutar dari titik itu |
 | Slip | `S` | Seret menggeser isi clip di dalam clip |
@@ -40,7 +40,7 @@ Tombol hurufnya bekerja selama piano keyboard ketik (`Ctrl+T`) mati.
 
 - Seret clip untuk memindahkannya. `Shift`+seret membuat salinan.
 - Seret ujung clip untuk mengubah ukurannya. Menyeret awalnya memangkas clip sementara isinya tetap di tempat.
-- Klik kanan menghapus clip. `Ctrl`+seret memilih.
+- Klik kanan menghapus clip. `Ctrl`+seret memilih. Di alur kerja Pattern `Ctrl`+klik memilih satu clip saja dan `Ctrl+Shift`+klik menambahkannya ke pilihan atau mengeluarkannya, seperti di FL Studio 2026. Alur kerja Clip-launch dan sederhana tetap memakai `Ctrl`+klik untuk itu.
 - Klik dua kali sebuah clip untuk membukanya.
 - Tombol di kiri atas clip membuka menu clip (jadikan unik, ganti nama dan warna, cacah, dan untuk audio: pitch, sesuaikan ke tempo, balik).
 - Menu clip audio mengikuti layout FL Studio dalam dua kolom. Kolom kiri berisi bagian `Clip audio` (`Pratinjau`, `Dibisukan`, `Ganti nama dan warna...`, `Ubah warna...`, `Warna acak`, `Ubah ikon...`, `Pilih channel sumber`, `Pengaturan channel`, `Jadikan unik`, `Pilih semua klip serupa`, `Delete`, `Properti...`) dan bagian `Region` (`Pilih region`, `Cacah`). Kolom kanan berisi `Sample` (`Jadikan unik sebagai sampel`, `Edit sampel`, `Ekstrak stem dari sample`, `Deteksi tempo`, `Sesuaikan ke tempo`), `Otomasi` (`Otomatiskan › Panning` atau `Volume`, `Crossfade dengan`) dan `Fade` (`Atur ulang fade`). Item milik LYNX SHARE sendiri, seperti `Pisah di sini`, `Balik`, `Normalisasi`, dan `Konversi ke MIDI`, ada di bagian akhir, di bawah sebuah garis.
@@ -60,6 +60,10 @@ Menu Playlist punya submenu `Edit` dan `Pilih`. `Edit` berisi perintah clip: pot
 
 Di header track, klik memilih, `Ctrl`+klik menambah atau mencabut, `Shift`+klik memilih satu rentang, dan klik kanan membuka menu track. `Shift`+roda mouse menggeser track ke atas atau bawah. Lampu track me-mute-nya (klik) atau men-solo-nya (`Ctrl`+klik atau klik kanan). Seret pembagi di antara dua track untuk mengubah ukuran salah satunya, atau `Shift`+seret untuk mengubah ukuran semuanya.
 
+Seret biasa pada header track memindahkan track ke atas atau ke bawah, bersama grupnya; diseret ke kanan atau ke kiri, track masuk ke atau keluar dari grup. Ini adalah `Menyeret kepala trek memindahkan trek (LYNX)` di Pengaturan › Ekstra LYNX, menyala secara bawaan. FL Studio tidak melakukan apa pun pada seretan itu, dan dengan ekstra ini mati hanya `Alt`+seret yang memindahkan track. `Alt+Up` dan `Alt+Down` memindahkan track terpilih.
+
+Dengan `Tautkan trek Playlist ke trek mixer` menyala, mute sebuah track dan sakelar track mixer-nya berjalan bersama: me-mute salah satunya me-mute yang lain, sehingga keduanya selalu menunjukkan status yang sama.
+
 `Tampilan` di menu Playlist memilih apa yang ditampilkan header track: `Tampilkan kontrol pada trek audio`, `Tampilkan level pada trek audio`, dan `Tampilkan level pada trek instrumen`.
 
 `Mode track` di menu track menjadikan sebuah track `Belum ditetapkan`, `Track audio`, atau `Track instrumen`, seperti di FL Studio. `Track audio` mencantumkan `Trek mixer baru` terlebih dahulu lalu setiap insert mixer menurut nomor dan nama. Pilihan berlaku untuk semua track terpilih. `Track instrumen` punya `Gunakan channel yang ada`, `Plugin lainnya...`, dan daftar instrumen Channel Rack.
@@ -77,6 +81,7 @@ Dengan `Blok pattern (proyek saat ini)` menyala di menu Playlist, sebuah bagian 
 - `Ctrl+Ins` menyisipkan sepanjang pilihan waktu di semua track, `Ctrl+Del` menghapusnya.
 - `Alt+T` menambahkan marker. Klik sebuah marker untuk melompat ke sana.
 - `Ctrl`+roda mouse untuk zoom, `Alt`+roda mouse mengubah tinggi track.
+- Strip di atas penggaris menampilkan seluruh lagu. Seret untuk menggulir, atau seret tepi jendelanya untuk zoom. Klik biasa di sana tidak melakukan apa-apa, jadi klik yang ditujukan ke penggaris tidak bisa menggeser tampilan.
 
 ## Otomasi
 
@@ -102,6 +107,8 @@ Kotak aransemen di toolbar berpindah antar aransemen. Sebuah proyek bisa punya b
 | Menggeser clip | `Shift+Left` / `Shift+Right` | Memindahkan clip terpilih satu langkah snap |
 | Menggeser ke track lain | `Shift+Up` / `Shift+Down` | Memindahkan clip terpilih satu track |
 | Menggeser halus clip | `Alt+Left` / `Alt+Right` | Memindahkan clip terpilih satu piksel layar, tanpa snap |
+| Memindahkan track | `Alt+Up` / `Alt+Down` | Memindahkan track terpilih ke atas atau ke bawah |
+| Iris | `Ins` | Mengiris clip di bawah mouse pada garis grid terdekat |
 | Jadikan unik | `Ctrl+Shift+V` | Menjadikan clip terpilih unik |
 | Gabungkan | `Ctrl+G` | Menggabungkan clip pattern |
 | Stretch | `Shift+M` | Mengganti Stretch untuk mengubah ukuran clip audio |

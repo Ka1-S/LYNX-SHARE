@@ -1,5 +1,5 @@
 ---
-source: 64e7f0c3eb
+source: 73d6dfd0f4
 ---
 LYNX SHAREはC++20とJUCE 8で書かれ、CMakeでビルドします。ソースは [github.com/Ka1-S/LYNX-SHARE](https://github.com/Ka1-S/LYNX-SHARE) にあり、GNU Affero General Public License v3.0で公開されています。リリースファイルは、タグを付けたソースからGitHub Actionsがビルドしています。このページが必要なのは、コードを変更したり、自分でビルドしたりする場合だけです。
 
@@ -9,6 +9,8 @@ LYNX SHAREはC++20とJUCE 8で書かれ、CMakeでビルドします。ソース
 2. `git clone https://github.com/Ka1-S/LYNX-SHARE.git lynx` でソースを取得し、`lynx` フォルダーに移動します。
 3. `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release` で構成します。
 4. `cmake --build build` でビルドします。
+
+アプリだけをビルドするには、設定時に `-DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=OFF` を加え、`cmake --build build --target LYNX` でビルドします。前者はテストプログラムを、後者は開発者向けツールを省きます。`-DLYNX_LTO=OFF` でもリンクが短くなりますが、プログラムは少し遅くなります。
 
 Ubuntu 24.04での依存パッケージは次のとおりです。
 

@@ -1,5 +1,5 @@
 ---
-source: a1c441284e
+source: 07de9be03b
 ---
 ![A janela Gravação pergunta o que gravar: áudio, notas e automação, tudo, ou áudio no editor de áudio](/assets/img/wiki/record-dialog.webp)
 
@@ -10,12 +10,14 @@ O botão de gravar no transporte, ou a tecla `R`, liga a gravação. Na primeira
 1. Abra `Opções › Configurações de áudio...` e escolha um dispositivo de entrada.
 2. Abra o [Mixer](/wiki/mixer/) (`F9`) e selecione um insert vazio.
 3. Clique na caixa de entrada acima dos slots de efeito do insert e escolha uma entrada. Os pares estéreo vêm primeiro; os canais únicos são marcados com `(mono)`.
-4. Clique no botão de armar gravação ao lado da caixa de entrada.
+4. Clique no botão de armar gravação ao lado da caixa de entrada, ou no ponto da fileira de ícones sob a faixa do insert.
 5. Aperte `R` e escolha `Áudio, na Playlist como clipe de áudio`.
 6. Aperte play se a reprodução não começou sozinha e toque.
 7. Aperte stop. O take é um clipe de áudio na Playlist.
 
 `Shift+R` faz os passos 4 a 6 com uma só tecla: arma o insert selecionado, grava só áudio e inicia a reprodução. Aperte de novo para parar.
+
+Um insert armado não precisa de entrada. Sem ela, ele grava o áudio roteado para ele (samples, instrumentos, outros inserts) na posição escolhida no menu da caixa de entrada, `Pós-EQ` por padrão, então você pode fazer o bounce de um insert para um clipe enquanto ouve. Com uma entrada também, o take guarda a entrada e o áudio roteado juntos, como no FL Studio.
 
 Quando você escolhe uma entrada para um insert que grava mais do que essa entrada (outros canais que enviam para ele também são gravados), o LYNX SHARE pergunta, como o FL Studio faz, se deve trocar para `Só a entrada externa`. Responda `Sim` para gravar só a entrada nesse insert.
 

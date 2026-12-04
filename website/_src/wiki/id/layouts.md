@@ -1,5 +1,5 @@
 ---
-source: 3c04cdc6b0
+source: 70925230fe
 ---
 ![Alur kerja peluncuran klip: kisi clip dan scene di kiri, Picker dan Playlist di kanan](/assets/img/cliplaunch.webp)
 
@@ -64,7 +64,7 @@ Saat kamu membuka set Live, clip Session dan scene-nya masuk ke kisi clip, beser
 
 `Tampilan › Gaya tata letak › Alur kerja sederhana` adalah satu jendela dengan track dan timeline, bergaya BandLab dan FL Studio Mobile, dan cocok untuk lagu pertama. `Tampilan › Dok trek` menampilkan dock di bawah timeline untuk track terpilih, dengan tab `Efek`, `Instrumen`, `Keyboard`, dan `Editor`. Dalam alur kerja ini, menu `Bantuan` punya `Tur lagu pertama` dan `Layar selamat datang...`, yang menawarkan lagu pertama tujuh langkah, lagu demo, atau proyek kosong. Lihat [Layout Simple](/wiki/simple-layout/).
 
-`Lirik`, `Catatan` dan `Pencocokan referensi...` di menu `Tampilan`, serta `Suara bersih` di menu insert Mixer, tersedia di setiap layout. Dalam alur kerja Simple, `Suara bersih` juga ada di menu track.
+`Lirik`, `Not` dan `Pencocokan referensi...` di menu `Tampilan`, serta `Suara bersih` di menu insert Mixer, tersedia di setiap layout. Dalam alur kerja Simple, `Suara bersih` juga ada di menu track.
 
 ## Kembali
 
@@ -78,6 +78,7 @@ Pilih `Tampilan › Gaya tata letak › Alur kerja pattern (bawaan)`. Tata letak
 - Follow action ada untuk clip, bukan untuk scene.
 - Jalur otomasi yang dinyalakan manual selama berada di alur kerja peluncuran klip tidak dipertahankan saat kamu kembali.
 - Dengan alur kerja Pattern terpilih, tidak ada bagian kisi yang dimuat.
+- Di alur kerja Clip-launch lagu terus diputar melewati clip terakhirnya, seperti Arrangement di Ableton Live, sehingga clip yang diluncurkan tetap berbunyi. Dengan region loop menyala, lagu berulang. Alur kerja Pattern dan sederhana kembali ke awal di akhir lagu, seperti FL Studio.
 
 ## Terkait
 

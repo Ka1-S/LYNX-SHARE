@@ -1,5 +1,5 @@
 ---
-source: ccab7a3c45
+source: b826381f9b
 ---
 ![Strona Ogólne okna Ustawienia, z kartami stron na górze](/assets/img/wiki/settings-general.webp)
 
@@ -51,7 +51,7 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 | `Styl układu` | Układ Pattern (domyślnie), układ z uruchamianiem klipów albo układ prosty |
 | `Domyślny szablon`, `Projekt przy starcie` | Szablon, który otwiera `Plik › Nowy`, i to, co otwiera się przy starcie: `Pusty projekt`, `Domyślny szablon` albo `Ostatnio używany projekt`. `Plik › Zapisz jako szablon...` dodaje twoje własne |
 | `Klipy sesji z zestawów Live` | Dokąd trafiają klipy sesji z zaimportowanego setu Live: do siatki klipów albo na Playlistę po aranżacji |
-| `Język`, `Czcionka interfejsu` | Zastosowane przy następnym uruchomieniu |
+| `Język`, `Czcionka interfejsu` | Zastosowane przy następnym uruchomieniu. Lista czcionek pokazuje każdą czcionkę jej własnym krojem |
 | `Rozmiar interfejsu`, `Odstępy w menu` | Skala całego interfejsu oraz kompaktowe lub przestronne menu |
 | `Przebiegi` | Clean (kolor klipu) albo kolory widmowe, opcjonalnie z osobnymi kanałami stereo |
 | `Nazwy nut`, `Czarne klawisze` | Nazwy angielskie, germańskie lub solfeżowe, z krzyżykami albo bemolami |
@@ -66,7 +66,7 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 | `Domyślnie wyłącz priorytet klawiatury do grania` | Dla pluginów dodawanych od tej chwili. Domyślnie wyłączone |
 | `Maksymalna liczba kroków cofania` | Od 25 do 1000 |
 | `Zarządzaj komunikatami` | W `Wskazówki i ostrzeżenia`. Zaznaczone komunikaty są pokazywane. Odznacz jeden, żeby pominąć jego pytanie |
-| Kopia zapasowa | Jak często zapisywana jest kopia, ile ich jest trzymanych na projekt, oraz `Otwórz folder kopii zapasowych` |
+| Kopia zapasowa | Jak często zapisywana jest kopia, ile ich jest trzymanych na projekt, oraz `Otwórz folder kopii zapasowych`. `Pytaj o nazwę i lokalizację przy zapisie nowego projektu (okno Zapisz jako z FL)` włącza z powrotem okno Save as po `Nie pokazuj tego więcej` |
 | `Uruchamiaj pluginy w osobnym procesie` | Plugin, który się wiesza, nie zabiera LYNX SHARE ze sobą. Domyślnie wyłączone |
 | `Zastępuj brakujące pluginy odpowiednikami LYNX SHARE` | Domyślnie włączone. Gdy projekt używa pluginu innego producenta, który nie jest zainstalowany, wczytuje się zastępnik LYNX SHARE z pasującymi ustawieniami, jeśli taki ma. Projekt zachowuje oryginalny plugin i używa go ponownie, gdy zostanie zainstalowany |
 | `Ogranicz liczbę otwartych edytorów wtyczek` | Otwartych zostaje najwyżej 25 okien edytorów pluginów. Domyślnie włączone |
@@ -111,6 +111,12 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 | `W pokazuje lub ukrywa okno zaznaczonego urządzenia` | Klawisz dla widoku Device |
 | `Zaznaczenie urządzenia zaznacza jego insert w Mikserze` | Mixer podąża za urządzeniem wybranym w widoku Device |
 | `Używaj kontrolera do gier` | Ten sam przełącznik, co na stronie MIDI |
+| `Przeciąganie nagłówka ścieżki przenosi ścieżkę (LYNX)` | Włączone. Zwykłe przeciągnięcie nagłówka ścieżki Playlisty przesuwa ścieżkę. Wyłączone: robi to tylko `Alt`+przeciąganie, jak w FL Studio |
+| `Ctrl+V pastes files copied in the file manager (LYNX)` | Włączone. Pliki audio lub MIDI skopiowane w menedżerze plików są wklejane tak, jak umieściłoby je upuszczenie: w Playliście, Channel Racku lub Browserze |
+| `Przeciągnij slot efektu na inny insert, aby go skopiować (LYNX)` | Włączone. Nazwa slotu przeciągnięta z panelu efektów na pasek kopiuje efekt z jego ustawieniami |
+| `Zapisz jako i Zapisz w nowym folderze projektu używają okna Zapisz jako (LYNX)` | Wyłączone. Zapisz jako dla już zapisanego projektu używa okna Save as zamiast okna wyboru pliku |
+| `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Włączone. Gdy w Channel Racku zaznaczonych jest kilka kanałów, gałka przesuwa się na każdym z nich |
+| `Gałki i przełączniki wyciszenia zaznaczonego kanału zmieniają wszystkie zaznaczone kanały (LYNX)` | Wyłączone. To samo bez `Shift`, także dla resetu i przełącznika wyciszenia, jak w mikserze Ableton Live |
 
 ## Projekt
 
@@ -124,10 +130,25 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 | `Tempo`, `Miary na takt` | Tempo projektu i liczba miar w takcie |
 | `Swing`, `Master pitch` | Globalna ilość swingu i master pitch w centach |
 | `Automatyczne przenikanie` | Nakładające się klipy audio na ścieżce przenikają się na długości nakładki |
+| `Domyślny fade`, `Domyślny crossfade` | W sekcji `Fade'y i crossfade'y klipów`: długość i kształt fade'ów, które dodaje LYNX SHARE (5 ms, krzywa S lub prosta), i jego crossfade'ów (10 ms, krzywa S lub stała moc). To twoje ustawienia, nie projektu |
+| `Importowane i upuszczone klipy audio dostają fade in i fade out (LYNX)`, `Nagrane klipy audio dostają fade in i fade out (LYNX)`, `Cięcie daje obu kawałkom fade w miejscu cięcia (LYNX)` | Domyślnie wyłączone, bo FL Studio nie ma żadnego z nich. Są też w Dodatkach LYNX |
+| `Crossfade na cięciu` | Bez crossfade'u albo crossfade na lewo od cięcia, na prawo od niego lub wyśrodkowany na nim |
+| `Jak w FL (bez fade'ów)` | Wyłącza każdy przełącznik i przywraca długości i kształty |
 | `Przejście compu` | Długość przenikania używana przy comp ujęć, w milisekundach |
 | `Odtwarzaj ucięte nuty w klipach` | Nuta, która zaczyna się przed klipem patternu, gra od początku klipu |
 | `Szybkie usuwanie trzasków dla grup cięcia` | Szybsze wygaszanie, gdy grupy cięcia ucinają nuty |
 | `Prawo panoramy` | Kołowe (środek przy 0 dB, +3 dB po stronie, w którą przesunięto panoramę) albo Trójkątne (głośniejsza strona zachowuje poziom). Dla insertów Mixera i kanałów Samplera |
+
+## Dostosuj
+
+Okno `Dostosuj` nie jest stroną Ustawień. Kliknij pasek narzędzi prawym przyciskiem i wybierz `Dostosuj pasek narzędzi...` albo kliknij prawym przyciskiem nagłówek ścieżki Playlisty i wybierz `Elementy nagłówka ścieżki...`.
+
+| Karta | Co robi |
+|---|---|
+| `Pasek narzędzi` | Które panele paska narzędzi są widoczne, ich kolejność i szerokości oraz twoje własne presety paska narzędzi |
+| `Przypięte akcje` | Polecenia przypięte do paska narzędzi z palety poleceń |
+| `Nagłówek ścieżki` | Kontrolki pokazywane przez połączone nagłówki ścieżek Playlisty oraz głośność jako suwak lub gałka |
+| `Menu` | Wybierz menu główne lub menu prawego przycisku, a potem ukrywaj, przesuwaj lub koloruj jego pozycje i dodawaj separatory. `Resetuj to menu` i `Resetuj wszystkie menu` przywracają stan wyjściowy. Ukryta pozycja nadal działa z palety poleceń i przez swój skrót |
 
 ## Info
 

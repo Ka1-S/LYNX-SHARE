@@ -1,5 +1,5 @@
 ---
-source: 48e61579fd
+source: c71428346f
 ---
 ![De Mixer](/assets/img/mixer.webp)
 
@@ -51,8 +51,10 @@ Het effectenpaneel toont de slots van de geselecteerde insert, tien rijen tegeli
 - Klik met rechts op een slot voor zijn opties (vervangen, verplaatsen, verwijderen).
 - `Verwijderen...` in het menu van een slot, of `Del` zolang het menu open is, vraagt eerst om bevestiging voordat de plugin wordt verwijderd, zoals in FL Studio. Met `Mijn keuze onthouden` aangevinkt vraagt het niet meer, en `Berichten beheren` in de algemene instellingen brengt de vraag terug.
 - `Groeperen in audio-effectrack` in het menu van het slot zet het effect in een nieuw rack, en `Alles groeperen in audio-effectrack` doet dat voor de hele keten. `Groep opheffen` zet de effecten van een rack met één keten terug in de slots.
-- De schakelaar in de kop van het paneel zet alle effecten van de insert aan of uit.
+- De schakelaar in de kop van het paneel zet alle effecten van de insert aan of uit. Dat doet ook de stekker in de rij pictogrammen onder elke strip, zoals in FL Studio; klik er met rechts op om de effecteditors van de insert te openen.
 - Je kunt een effect uit de Plugindatabase van de [Browser](/wiki/browser/) naar een insert of een effectslot slepen.
+- Om een effect naar een andere insert te kopiëren, sleep je `Preset opslaan als...` uit het menu van het slot naar de strip van die insert (de kopie komt in het eerste vrije slot) of naar een slot van het effectenpaneel (de kopie vervangt wat daar staat). De kopie behoudt de huidige instellingen van de plugin. Met `Een effectslot naar een andere insert slepen om het te kopiëren (LYNX)` aan, zoals standaard, kun je ook de naam van het slot uit het paneel naar een strip slepen.
+- Om een hele insert te kopiëren, sleep je `Status mixertrack opslaan als...` uit het submenu `Bestand` van het insertmenu naar een andere strip. Die insert krijgt dezelfde effecten, hetzelfde niveau, dezelfde pan, EQ, naam en kleur, en houdt zijn eigen routing.
 - `Heldere stem` in het insertmenu zet een kant-en-klare ketting voor het opschonen van zang op de insert.
 
 ## Edison in een slot
@@ -90,7 +92,7 @@ Mixergroepen vouw je in met hun pijltje (of `Alt`+klik voor alle groepen). Een V
 
 ## Opnemen
 
-Elke insert heeft een opname-armknop. Met een gearmde insert nemen Rec en Play zijn audio-ingang op in een Playlist-clip. `Shift+R` armt de geselecteerde insert en start de opname in één stap. Zie [Opnemen](/wiki/recording/).
+Elke insert heeft een opname-armknop: de stip in de rij pictogrammen onder zijn strip, en de knop naast het ingangsvak van het effectenpaneel. Met een gearmde insert nemen Rec en Play zijn audio-ingang op in een Playlist-clip. Een gearmde insert zonder ingang neemt de audio op die erheen wordt gestuurd, op de positie die in het menu van het ingangsvak is gekozen (standaard `Na de EQ`), zodat je een insert kunt bouncen terwijl je luistert. `Shift+R` armt de geselecteerde insert en start de opname in één stap. Zie [Opnemen](/wiki/recording/).
 
 Wanneer je een externe ingang kiest voor een insert die ook andere audio opneemt, vraagt LYNX SHARE of hij moet omschakelen naar `Alleen externe ingang`, zodat de take alleen de ingang bevat. `Mixer › Opnemen naar schijf › Opnames uitlijnen op de audiolatentie` in het insertmenu staat standaard aan. Wanneer het uit staat, worden opgenomen takes zonder enige latentiecompensatie geplaatst.
 

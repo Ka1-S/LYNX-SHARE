@@ -1,5 +1,5 @@
 ---
-source: 3ab5da0fe5
+source: fe9a918946
 ---
 ![Piano Roll](/assets/img/pianoroll.webp)
 
@@ -30,7 +30,7 @@ Każde narzędzie ma klawisz literowy. Litery działają, gdy pianino z klawiatu
 | Gumka | `D` | Klik lub przeciągnięcie usuwa |
 | Wycisz | `T` | Klik lub przeciągnięcie wycisza albo włącza nuty |
 | Nóż | `C` | Przeciągnięcie linii tnie nuty w poprzek, klik tnie w tym punkcie |
-| Lasso | `E` | Przeciągnięcie rysuje ramkę zaznaczenia. `Shift` dodaje |
+| Lasso | `E` | Przeciągnięcie rysuje ramkę zaznaczenia. `Shift` dodaje, albo usuwa, gdy pierwsza napotkana nuta jest zaznaczona |
 | Zoom | `Z` | Klik przybliża, przeciągnięcie zakresu przybliża do niego, prawy klik oddala |
 | Odsłuch | `Y` | Klik lub przeciągnięcie gra nuty pod kursorem |
 
@@ -41,7 +41,8 @@ Każde narzędzie ma klawisz literowy. Litery działają, gdy pianino z klawiatu
 - Prawy klik usuwa nutę, w każdym narzędziu.
 - Dwuklik na nucie otwiera jej właściwości.
 - `Alt`+kółko nad nutą zmienia jej velocity.
-- `Ctrl`+przeciągnięcie zaznacza. `Ctrl`+klik dodaje nutę do zaznaczenia albo ją z niego usuwa.
+- `Ctrl`+przeciągnięcie zaznacza. `Ctrl`+klik zaznacza tylko tę nutę, a `Ctrl+Shift`+klik dodaje ją do zaznaczenia albo ją z niego usuwa, jak w FL Studio 2026.
+- `Shift zaznacza także narzędziem Rysuj i tylko dodaje (LYNX)` w menu Widok (domyślnie wyłączone) sprawia, że `Shift`+przeciągnięcie Ołówkiem rysuje ramkę zaznaczenia, a `Shift`+klik zaznacza nutę.
 - Przytrzymaj `Alt` podczas przeciągania, żeby pominąć przyciąganie. `Backspace` wyłącza i włącza przyciąganie.
 - Przy kilku zaznaczonych nutach uchwyt rozciągania rozciąga je lub ściska w czasie.
 
@@ -101,7 +102,7 @@ Kolumna `Skrypty` menu `Narzędzia` wymienia skrypty Piano Roll: własne skrypty
 | Transpozycja o oktawę | `Ctrl+Up` / `Ctrl+Down` | Przesuwa zaznaczenie o oktawę |
 | Przesunięcie | `Shift+Left` / `Shift+Right` | Przesuwa zaznaczenie o jeden krok siatki |
 | Przewijanie | `Up` / `Down` / `Left` / `Right` | Przewija widok. Z dodatkiem LYNX `Strzałki przesuwają zaznaczenie bez Shift (LYNX)` oraz w układach Clip-launch i Prostym przesuwają zaznaczenie |
-| Szybka kwantyzacja | `Ctrl+Q` | Kwantyzuje początki i długości |
+| Szybka kwantyzacja | `Ctrl+Q` (`⌥⌘Q` w macOS) | Kwantyzuje początki i długości |
 | Kwantyzacja początków | `Shift+Q` | Kwantyzuje tylko początki |
 | Cięcie | `Ctrl+U` | Tnie nuty do siatki |
 | Sklejanie | `Ctrl+G` | Łączy stykające się nuty |

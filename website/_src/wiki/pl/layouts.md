@@ -1,5 +1,5 @@
 ---
-source: 3c04cdc6b0
+source: 70925230fe
 ---
 ![Układ z uruchamianiem klipów: siatka klipów i scen po lewej, wybór pluginu i Playlist po prawej](/assets/img/cliplaunch.webp)
 
@@ -78,6 +78,7 @@ Wybierz `Widok › Styl układu › Układ Pattern (domyślnie)`. Układ okien, 
 - Akcje następcze istnieją dla klipów, nie dla scen.
 - Ścieżki automatyzacji włączone ręcznie podczas układu z uruchamianiem klipów nie są zachowywane po powrocie.
 - Przy wybranej pracy na wzorcach nic z siatki nie jest wczytywane.
+- W układzie Clip-launch utwór gra dalej po swoim ostatnim klipie, tak jak Arrangement w Ableton Live, więc uruchomione klipy grają dalej. Przy włączonym obszarze pętli zapętla się. Układ Pattern i Prosty układ wracają na początek na końcu utworu, tak jak FL Studio.
 
 ## Powiązane
 

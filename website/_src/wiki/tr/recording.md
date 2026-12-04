@@ -1,5 +1,5 @@
 ---
-source: a1c441284e
+source: 07de9be03b
 ---
 ![Kayıt penceresi ne kaydedileceğini soruyor: ses, notalar ve otomasyon, her şey ya da ses editörüne ses](/assets/img/wiki/record-dialog.webp)
 
@@ -10,12 +10,14 @@ Aktarımdaki kayıt düğmesi ya da `R` tuşu kaydı açar. İlk seferde bir pen
 1. `Seçenekler › Ses ayarları...` yolunu açın ve bir giriş aygıtı seçin.
 2. [Mixer](/wiki/mixer/)'ı (`F9`) açın ve boş bir insert seçin.
 3. İnsert'in efekt yuvalarının üstündeki giriş kutusuna tıklayın ve bir giriş seçin. Stereo çiftler önce gelir, tekli kanallar `(mono)` ile işaretlidir.
-4. Giriş kutusunun yanındaki kayda hazırlama düğmesine tıklayın.
+4. Giriş kutusunun yanındaki kayda hazırlama düğmesine ya da insert'in şeridinin altındaki simge satırındaki noktaya tıklayın.
 5. `R` tuşuna basın ve `Ses, Playlist'e ses klibi olarak` seçeneğini seçin.
 6. Çalma kendiliğinden başlamadıysa çal'a basın ve performansınızı yapın.
 7. Durdur'a basın. Kayıt, Playlist'te bir ses klibidir.
 
 `Shift+R` 4'ten 6'ya kadar olan adımları tek tuşta yapar: seçili insert'i kayda hazırlar, yalnızca ses kaydeder ve çalmayı başlatır. Durdurmak için yeniden basın.
+
+Kayda hazır bir insert'in girişe ihtiyacı yoktur. Girişi yoksa kendisine yönlendirilen sesi (sample'lar, enstrümanlar, diğer insert'ler) giriş kutusunun menüsünde seçilen konumda, varsayılan olarak `EQ'dan sonra`, kaydeder; böylece bir insert'i dinlerken bir klibe bounce edebilirsiniz. Girişi de varsa kayıt, FL Studio'daki gibi girişi ve yönlendirilen sesi birlikte içerir.
 
 Bir insert için girişten fazlasını kaydeden bir giriş seçtiğinizde (ona gönderen diğer kanallar da kaydedilir), LYNX SHARE FL Studio'nun yaptığı gibi `Yalnızca harici giriş` olarak değiştirmek isteyip istemediğinizi sorar. O insert'te girişi tek başına kaydetmek için `Evet` yanıtını verin.
 

@@ -1,5 +1,5 @@
 ---
-source: bfe483502a
+source: e07aed1797
 ---
 ![La Playlist avec des clips sur des pistes](/assets/img/playlist.webp)
 
@@ -16,7 +16,7 @@ Le transport a deux modes. Le mode Pattern joue le pattern actuel en boucle. Le 
 5. Appuyez sur `B` pour le Pinceau et glissez le long d'une piste pour peindre des clips bout à bout.
 6. Appuyez sur `L` pour le mode Song, puis sur `Space` pour lancer la lecture.
 
-Les fichiers audio peuvent être glissés du [Browser](/wiki/browser/) vers la Playlist.
+Les fichiers audio peuvent être glissés du [Browser](/wiki/browser/) vers la Playlist. `Ctrl+V` colle aussi les fichiers audio ou MIDI copiés dans l'Explorateur, le Finder ou un gestionnaire de fichiers Linux, à la tête de lecture sur la piste sélectionnée (`Ctrl+V pastes files copied in the file manager (LYNX)`, activé par défaut). `Fichier › Importer › Fichier audio...` y place aussi des fichiers.
 
 ## Outils
 
@@ -31,7 +31,7 @@ Les lettres fonctionnent tant que le piano du clavier de saisie (`Ctrl+T`) est d
 | Gomme | `D` | Un clic ou un glissé supprime |
 | Muet | `T` | Un clic ou un glissé coupe ou rétablit le son des clips |
 | Couteau | `C` | Glissez une ligne pour couper à travers des clips, un clic coupe à ce point |
-| Lasso | `E` | Un glissé dessine un cadre de sélection. `Shift` ajoute |
+| Lasso | `E` | Un glissé dessine un cadre de sélection. `Shift` ajoute, ou retire quand le premier clip rencontré est sélectionné |
 | Zoom | `Z` | Un clic zoome, glisser une plage zoome dessus, un clic droit dézoome |
 | Écouter | `Y` | Un clic ou un glissé lit à partir de ce point |
 | Glissement | `S` | Un glissé fait glisser le contenu du clip à l'intérieur du clip |
@@ -40,7 +40,7 @@ Les lettres fonctionnent tant que le piano du clavier de saisie (`Ctrl+T`) est d
 
 - Glissez un clip pour le déplacer. `Shift`+glissé en fait une copie.
 - Glissez la fin d'un clip pour le redimensionner. Glisser le début le rogne pendant que le contenu reste en place.
-- Un clic droit supprime un clip. `Ctrl`+glissé sélectionne.
+- Un clic droit supprime un clip. `Ctrl`+glissé sélectionne. Dans la disposition Pattern, `Ctrl`+clic sélectionne un clip seul et `Ctrl+Shift`+clic l'ajoute à la sélection ou l'en retire, comme dans FL Studio 2026. Les dispositions par lancement de clips et simple gardent `Ctrl`+clic pour cela.
 - Double-cliquez sur un clip pour l'ouvrir.
 - Le bouton en haut à gauche d'un clip ouvre le menu du clip (rendre unique, renommer et colorer, découper, et pour l'audio : hauteur, adapter au tempo, inverser).
 - Le menu d'un clip audio suit la disposition Pattern sur deux colonnes. La colonne de gauche a la section `Clip audio` (`Pré-écoute`, `Muet`, `Renommer et colorer...`, `Changer la couleur...`, `Couleur aléatoire`, `Changer l'icône...`, `Sélectionner le canal source`, `Réglages du canal`, `Rendre unique`, `Sélectionner tous les clips similaires`, `Delete`, `Propriétés...`) et la section `Région` (`Sélectionner une région`, `Hacher`). La colonne de droite a `Sample` (`Rendre unique comme échantillon`, `Éditer l'échantillon`, `Extraire les stems du sample`, `Détecter le tempo`, `Caler sur le tempo`), `Automation` (`Automatiser › Panoramique` ou `Volume`, `Fondu enchaîné avec`) et `Fondus` (`Réinitialiser les fondus`). Les éléments propres à LYNX SHARE, comme `Scinder ici`, `Inverser`, `Normaliser` et `Convertir en MIDI`, viennent en dernier, sous une ligne.
@@ -60,6 +60,10 @@ Le menu de la Playlist a un sous-menu `Éditer` et un sous-menu `Sélectionner`.
 
 Dans l'en-tête d'une piste, un clic sélectionne, `Ctrl`+clic ajoute ou retire, `Shift`+clic sélectionne une plage et un clic droit ouvre le menu de la piste. `Shift`+molette déplace la piste vers le haut ou le bas. Le voyant de la piste la coupe (clic) ou la met en solo (`Ctrl`+clic ou clic droit). Glissez la séparation entre deux pistes pour en redimensionner une, ou `Shift`+glissé pour toutes les redimensionner.
 
+Un simple glissé sur l'en-tête d'une piste déplace la piste vers le haut ou le bas, avec son groupe ; glissée vers la droite ou la gauche, elle entre dans un groupe ou en sort. C'est `Glisser l'en-tête d'une piste déplace la piste (LYNX)` dans Réglages › Extras LYNX, activé par défaut. FL Studio ne fait rien sur ce glissé, et avec l'extra désactivé seul `Alt`+glissé déplace une piste. `Alt+Up` et `Alt+Down` déplacent les pistes sélectionnées.
+
+Avec `Lier les pistes de la Playlist aux pistes de mixage` activé, le mute d'une piste et l'interrupteur de sa piste de mixer vont ensemble : couper l'un coupe l'autre, et les deux affichent donc toujours le même état.
+
 `Vue` dans le menu de la Playlist choisit ce qu'affichent les en-têtes de piste : `Afficher les contrôles sur les pistes audio`, `Afficher les niveaux sur les pistes audio` et `Afficher les niveaux sur les pistes d'instrument`.
 
 `Mode de piste`, dans le menu de la piste, fait d'une piste une piste `Non assignée`, une `Piste audio` ou une `Piste d'instrument`, comme dans FL Studio. `Piste audio` liste d'abord `Nouvelle(s) piste(s) de mixage` puis chaque insert du Mixer par numéro et par nom. Le choix s'applique à toutes les pistes sélectionnées. `Piste d'instrument` propose `Utiliser un canal existant`, `Plus de plugins...` et la liste des instruments du Channel rack.
@@ -77,6 +81,7 @@ Avec `Blocs de pattern (projet actuel)` activé dans le menu de la Playlist, une
 - `Ctrl+Ins` insère la longueur de la sélection de temps sur toutes les pistes, `Ctrl+Del` la retire.
 - `Alt+T` ajoute un marqueur. Cliquez sur un marqueur pour y sauter.
 - `Ctrl`+molette zoome, `Alt`+molette change la hauteur des pistes.
+- La bande au-dessus de la règle montre tout le morceau. Glissez-la pour faire défiler, ou glissez les bords de sa fenêtre pour zoomer. Un simple clic à cet endroit ne fait rien, si bien qu'un clic destiné à la règle ne peut pas déplacer la vue.
 
 ## Automation
 
@@ -102,6 +107,8 @@ La case d'arrangement de la barre d'outils permet de passer d'un arrangement à 
 | Décaler des clips | `Shift+Left` / `Shift+Right` | Déplace les clips sélectionnés d'un pas de magnétisme |
 | Décaler vers une autre piste | `Shift+Up` / `Shift+Down` | Déplace les clips sélectionnés d'une piste |
 | Ajuster des clips | `Alt+Left` / `Alt+Right` | Déplace les clips sélectionnés d'un pixel d'écran, sans magnétisme |
+| Déplacer des pistes | `Alt+Up` / `Alt+Down` | Déplace les pistes sélectionnées vers le haut ou le bas |
+| Trancher | `Ins` | Tranche le clip sous la souris à la ligne de grille la plus proche |
 | Rendre unique | `Ctrl+Shift+V` | Rend uniques les clips sélectionnés |
 | Fusionner | `Ctrl+G` | Fusionne des clips de pattern |
 | Étirement | `Shift+M` | Active l'étirement pour redimensionner les clips audio |

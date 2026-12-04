@@ -1,5 +1,5 @@
 ---
-source: 3eabc9aab4
+source: bf8ae14c75
 ---
 ![Het Channel Rack met steprijen](/assets/img/rack.webp)
 
@@ -35,7 +35,7 @@ Het kanaalmenu (rechtsklik op de naam van het kanaal) bevat `Elke 2 steps vullen
 | Onderdeel | Wat het doet |
 |---|---|
 | Mute-lampje | Klikken mute het kanaal. `Ctrl`+klikken of rechtsklikken zet het solo. |
-| Pan- en volumeknoppen | Slepen of het wiel gebruiken. |
+| Pan- en volumeknoppen | Slepen of het wiel gebruiken. Met meerdere kanalen geselecteerd verplaatst `Shift`+slepen op een van hun knoppen die knop op elk geselecteerd kanaal (een LYNX extra, aan). |
 | Routevak | Slepen of het wiel kiest de Mixer-insert. Dubbelklikken toont die insert in de Mixer. Rechtsklikken neemt de volgende vrije insert. |
 | Naamknop | Klikken opent of sluit de editor van het kanaal. `Alt`+klikken houdt de andere editors open. `Ctrl`+klikken beluistert het kanaal. Omhoog of omlaag slepen wijzigt de volgorde. Rechtsklikken opent het kanaalmenu. |
 | Selector | Klikken selecteert één kanaal. `Ctrl`+klikken of rechtsklikken voegt toe of haalt weg. `Shift`+klikken selecteert een reeks. Dubbelklikken selecteert alles. |

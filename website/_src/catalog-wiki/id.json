@@ -7397,12 +7397,12 @@
 ]
 },
 "fx-newtime": {
-"source": "b476380be4",
+"source": "d6fcd4ef91",
 "intro": "Newtime mengedit timing sebuah sample dengan menggeser warp marker. Di LYNX SHARE, audio insert diteruskan tanpa berubah, seperti plugin FL Studio. Dalam mode slave, ia memutar sample yang sudah di-warp dari awal song.",
 "controls": [
 [
 "Muat sampel",
-"Memilih file audio yang akan diedit: WAV, AIFF, FLAC, OGG, atau MP3."
+"Memilih file audio yang akan diedit: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A, atau AAC."
 ],
 [
 "Putar bersama song",

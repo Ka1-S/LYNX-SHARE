@@ -1,5 +1,5 @@
 ---
-source: ccab7a3c45
+source: b826381f9b
 ---
 ![De pagina Algemeen van het venster Instellingen, met de paginatabs bovenaan](/assets/img/wiki/settings-general.webp)
 
@@ -51,7 +51,7 @@ Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Best
 | `Lay-outstijl` | Pattern-lay-out (standaard), Clipstart-lay-out of Eenvoudige lay-out |
 | `Standaardsjabloon`, `Project bij het starten` | De template die opent met `Bestand › Nieuw`, en wat opent bij het opstarten: `Leeg project`, `Standaardsjabloon` of `Laatst gebruikt project`. Met `Bestand › Opslaan als sjabloon...` voeg je je eigen toe |
 | `Sessieclips uit Live-sets` | Waar de sessieclips van een geïmporteerde Live-set heen gaan: het clipraster, of de Playlist na het arrangement |
-| `Taal`, `Lettertype van de interface` | Toegepast bij de volgende start |
+| `Taal`, `Lettertype van de interface` | Toegepast bij de volgende start. De lijst met lettertypen toont elk lettertype in zijn eigen letterbeeld |
 | `Interfacegrootte`, `Menuruimte` | Schaal van de hele interface, en compacte of ruime menu's |
 | `Golfvormen` | Schoon (de kleur van de clip) of spectrale kleuren, eventueel met gescheiden stereokanalen |
 | `Nootnamen`, `Zwarte toetsen` | Engelse, Germaanse of solfège-namen, met kruisen of mollen |
@@ -66,7 +66,7 @@ Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Best
 | `Voorrang van het typtoetsenbord standaard uitschakelen` | Voor plugins die je vanaf dat moment toevoegt. Standaard uit |
 | `Maximaal aantal ongedaan-maakstappen` | 25 tot 1000 |
 | `Berichten beheren` | Onder `Tips en waarschuwingen`. Aangevinkte meldingen worden getoond. Vink er een uit om zijn vraag over te slaan |
-| Back-up | Hoe vaak een back-upkopie wordt opgeslagen, hoeveel er per project bewaard blijven, en `Back-upmap openen` |
+| Back-up | Hoe vaak een back-upkopie wordt opgeslagen, hoeveel er per project bewaard blijven, en `Back-upmap openen`. `Om naam en locatie vragen bij het opslaan van een nieuw project (FL's Opslaan als-venster)` zet het venster Save as weer aan na `Dit niet meer tonen` |
 | `Plugins in een apart proces draaien` | Een crashende plugin haalt LYNX SHARE niet onderuit. Standaard uit |
 | `Ontbrekende plugins vervangen door LYNX-SHARE-equivalenten` | Standaard aan. Als een project een plugin van derden gebruikt die niet is geïnstalleerd, laadt de vervanger van LYNX SHARE met overeenkomstige instellingen waar hij die heeft. Het project behoudt de originele plugin en gebruikt hem weer zodra hij is geïnstalleerd |
 | `Aantal open plug-in-editors beperken` | Maximaal 25 pluginvensters blijven open. Standaard aan |
@@ -111,6 +111,12 @@ Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Best
 | `W toont of verbergt het venster van het geselecteerde apparaat` | Een toets voor de Device-weergave |
 | `Een apparaat selecteren selecteert de insert ervan in de Mixer` | De Mixer volgt het apparaat dat je in de Device-weergave kiest |
 | `Een gamecontroller gebruiken` | Dezelfde schakelaar als op de MIDI-pagina |
+| `Een trackkop slepen verplaatst de track (LYNX)` | Aan. Gewoon slepen aan de kop van een Playlist-track verplaatst de track. Uit: alleen `Alt`+slepen doet dat, zoals in FL Studio |
+| `Ctrl+V pastes files copied in the file manager (LYNX)` | Aan. Audio- of MIDI-bestanden die je in je bestandsbeheerder hebt gekopieerd, worden geplakt zoals neerzetten ze zou plaatsen: in de Playlist, het Channel Rack of de Browser |
+| `Een effectslot naar een andere insert slepen om het te kopiëren (LYNX)` | Aan. De naam van een slot, uit het effectenpaneel naar een strip gesleept, kopieert het effect met zijn instellingen |
+| `Opslaan als en Opslaan in nieuwe projectmap gebruiken het Opslaan als-venster (LYNX)` | Uit. Opslaan als van een al opgeslagen project gebruikt het venster Save as in plaats van het bestandsvenster |
+| `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Aan. Met meerdere kanalen geselecteerd in het Channel Rack beweegt de knop op elk van hen |
+| `Knoppen en dempschakelaars van een geselecteerd kanaal veranderen alle geselecteerde kanalen (LYNX)` | Uit. Hetzelfde zonder `Shift`, ook voor een reset en de muteschakelaar, zoals in de mixer van Ableton Live |
 
 ## Project
 
@@ -124,10 +130,25 @@ Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Best
 | `Tempo`, `Tellen per maat` | Het tempo van het project en het aantal tellen in een maat |
 | `Swing`, `Master-pitch` | De globale swing en de master-pitch in cents |
 | `Automatische crossfades` | Overlappende audioclips op een track faden over de overlap in elkaar |
+| `Standaard fade`, `Standaard crossfade` | Onder `Clip-fades en crossfades`: de lengte en vorm van de fades die LYNX SHARE toevoegt (5 ms, S-curve of recht) en van zijn crossfades (10 ms, S-curve of gelijk vermogen). Dit zijn jouw instellingen, niet die van het project |
+| `Geïmporteerde en neergezette audioclips krijgen een fade-in en fade-out (LYNX)`, `Opgenomen audioclips krijgen een fade-in en fade-out (LYNX)`, `Een knip geeft beide stukken een fade op de knip (LYNX)` | Standaard uit, omdat FL Studio geen van alle heeft. Ze staan ook in LYNX extras |
+| `Crossfade op een knip` | Geen crossfade, of een links van de snede, rechts ervan of erop gecentreerd |
+| `Die van FL (geen fades)` | Zet elke schakelaar uit en zet de lengtes en vormen terug |
 | `Comp-crossfade` | De crossfadelengte bij het comppen van takes, in milliseconden |
 | `Afgekapte noten in clips spelen` | Een noot die voor een patternclip begint, speelt vanaf het begin van de clip |
 | `Snelle declick voor afkapgroepen` | Snellere ramping als afkapgroepen noten afkappen |
 | `Panwet` | Circular (midden op 0 dB, +3 dB aan de kant waarheen gepand wordt) of Triangular (de luidere kant behoudt zijn niveau). Voor Mixer-inserts en Sampler-kanalen |
+
+## Aanpassen
+
+Het venster `Aanpassen` is geen pagina van de Instellingen. Klik met rechts op de werkbalk en kies `Werkbalk aanpassen...`, of klik met rechts op de kop van een Playlist-track en kies `Onderdelen van de trackkop...`.
+
+| Tabblad | Wat het doet |
+|---|---|
+| `Werkbalk` | Welke werkbalkpanelen worden getoond, hun volgorde en breedte, en je eigen werkbalkpresets |
+| `Vastgezette acties` | De opdrachten die je vanuit het opdrachtenpalet aan de werkbalk hebt vastgemaakt |
+| `Trackkop` | De bedieningselementen die de gekoppelde trackkoppen van de Playlist tonen, en volume als fader of als knop |
+| `Menu's` | Kies een hoofdmenu of een rechtsklikmenu en verberg, verplaats of kleur dan de items en voeg scheidingslijnen toe. `Dit menu resetten` en `Alle menu's resetten` zetten alles terug. Een verborgen item werkt nog steeds vanuit het opdrachtenpalet en met zijn sneltoets |
 
 ## Info
 

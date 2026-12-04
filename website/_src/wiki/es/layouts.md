@@ -1,5 +1,5 @@
 ---
-source: 3c04cdc6b0
+source: 70925230fe
 ---
 ![El diseño de lanzamiento de clips: una cuadrícula de clips y escenas a la izquierda, el Selector y la Playlist a la derecha](/assets/img/cliplaunch.webp)
 
@@ -78,6 +78,7 @@ Elige `Ver › Estilo de diseño › Diseño Patrón (predeterminado)`. Vuelve e
 - Las follow actions existen para clips, no para escenas.
 - Los carriles de automatización activados a mano en el diseño de lanzamiento de clips no se conservan al volver.
 - Con el diseño Patrón seleccionado, no se carga nada de la cuadrícula.
+- En el diseño de lanzamiento de clips la canción sigue sonando más allá de su último clip, como el Arrangement de Ableton Live, así que los clips lanzados siguen sonando. Con la región de bucle activada, hace bucle. Los diseños Patrón y Simple vuelven al principio al final de la canción, como FL Studio.
 
 ## Relacionado
 

@@ -1,5 +1,5 @@
 ---
-source: 8a120ab7de
+source: dedae98ed7
 ---
 Her sürümün Windows, macOS ve Linux için derlemeleri [sürümler sayfasında](https://github.com/Ka1-S/LYNX-SHARE/releases) bulunur. Dosyalar, etiketlenmiş kaynaktan GitHub Actions ile derlenir ve SHA-256 değerleriyle `SHA256SUMS.txt` içinde listelenir. [İndir](/download/) sayfası güncel olanlara bağlanır.
 
@@ -51,6 +51,8 @@ chmod +x LYNX-*.AppImage
 Bazı dağıtımlar AppImage çalıştırmak için libfuse2'ye ihtiyaç duyar (Ubuntu 22.04'te `libfuse2`, 24.04'te `libfuse2t64`, Arch'ta `fuse2`, Fedora'da `fuse-libs`). İlk açılışta kurulum sihirbazı, LYNX SHARE'i uygulamalar menüsüne eklemeyi ve `.lynx` dosyalarını onunla açmayı önerir. Bunu sonra `Seçenekler › Genel ayarlar...` içinde ya da bir terminalden `./LYNX-*.AppImage --menu-entry on` (veya `kapalı`) ile değiştirebilirsiniz.
 
 libfuse2 kurmak istemezseniz `LYNX-<version>-linux-x86_64.tar.gz` dosyasını kullanın: çıkarın ve `./install.sh` komutunu çalıştırın. Bu, LYNX SHARE'i kullanıcınız için `~/.local` altına bir menü girdisi, bir simge ve `.lynx` dosya türüyle kurar.
+
+Aynı `.tar.gz` dosyasından, kaynaktaki `resources/linux/com.lynx_share.LYNX.flatpak.yml` ile bir Flatpak derlenebilir (TheAifam5'in katkısı). Henüz Flathub'da değildir; bu yüzden onu kendiniz derler ve her sürüm için yeniden derlersiniz. PipeWire'ı veya PipeWire üzerinden JACK'i, ALSA sequencer üzerinden MIDI'yi kullanır ve eklentileri ev klasörünüzde ve LinuxAudio Flatpak uzantıları olarak kurulmuş olanlar arasında bulur. Adımlar [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md#flatpak) içindedir.
 
 ## Ayarların saklandığı yer
 

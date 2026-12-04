@@ -1,5 +1,5 @@
 ---
-source: ccab7a3c45
+source: b826381f9b
 ---
 ![La page Général de la fenêtre Réglages, avec les onglets de page en haut](/assets/img/wiki/settings-general.webp)
 
@@ -51,7 +51,7 @@ La fenêtre Réglages a huit pages : Audio, MIDI, Général, Thème, Fichiers, E
 | `Style de disposition` | Disposition Pattern (par défaut), disposition par lancement de clips ou disposition simple |
 | `Modèle par défaut`, `Projet au démarrage` | Le modèle qui s'ouvre avec `Fichier › Nouveau`, et ce qui s'ouvre au démarrage : `Projet vide`, `Modèle par défaut` ou `Dernier projet utilisé`. `Fichier › Enregistrer comme modèle...` ajoute les vôtres |
 | `Clips de session des sets Live` | Où vont les clips de session d'un set Live importé : la grille de clips, ou la Playlist après l'arrangement |
-| `Langue`, `Police de l'interface` | Appliqués au prochain démarrage |
+| `Langue`, `Police de l'interface` | Appliqués au prochain démarrage. La liste des polices affiche chaque police dans son propre caractère |
 | `Taille de l'interface`, `Espacement des menus` | Échelle de toute l'interface, et menus compacts ou aérés |
 | `Formes d'onde` | Épurées (la couleur du clip) ou aux couleurs spectrales, au choix avec les canaux stéréo séparés |
 | `Noms des notes`, `Touches noires` | Noms anglais, germaniques ou en solfège, avec dièses ou bémols |
@@ -66,7 +66,7 @@ La fenêtre Réglages a huit pages : Audio, MIDI, Général, Thème, Fichiers, E
 | `Désactiver par défaut la priorité du clavier de saisie` | Pour les plugins que vous ajoutez à partir de là. Désactivé par défaut |
 | `Niveaux d'annulation maximum` | 25 à 1000 |
 | `Gérer les messages` | Sous `Conseils et avertissements`. Les messages cochés sont affichés. Décochez-en un pour passer sa question |
-| Sauvegarde | Fréquence des copies de sauvegarde, nombre conservé par projet, et `Ouvrir le dossier des sauvegardes` |
+| Sauvegarde | Fréquence des copies de sauvegarde, nombre conservé par projet, et `Ouvrir le dossier des sauvegardes`. `Demander un nom et un emplacement à l'enregistrement d'un nouveau projet (la fenêtre Enregistrer sous de FL)` réactive la fenêtre Enregistrer sous après `Ne plus afficher ceci` |
 | `Exécuter les plugins dans un processus séparé` | Un plugin qui plante n'entraîne pas LYNX SHARE avec lui. Désactivé par défaut |
 | `Remplacer les plugins manquants par des équivalents LYNX SHARE` | Actif par défaut. Quand un projet utilise un plugin tiers qui n'est pas installé, le remplaçant de LYNX SHARE se charge avec des réglages équivalents quand il en existe un. Le projet garde le plugin d'origine et le réutilise dès qu'il est installé |
 | `Limiter le nombre d'éditeurs de plugins ouverts` | 25 fenêtres d'éditeur de plugin au plus restent ouvertes. Actif par défaut |
@@ -111,6 +111,12 @@ La fenêtre Réglages a huit pages : Audio, MIDI, Général, Thème, Fichiers, E
 | `W affiche ou masque la fenêtre de l'appareil sélectionné` | Une touche pour la Vue des appareils |
 | `Sélectionner un appareil sélectionne son insert dans le Mixer` | Le Mixer suit l'appareil choisi dans la Vue des appareils |
 | `Utiliser une manette de jeu` | Le même interrupteur que sur la page MIDI |
+| `Glisser l'en-tête d'une piste déplace la piste (LYNX)` | Activé. Un simple glissé sur l'en-tête d'une piste de la Playlist déplace la piste. Désactivé, seul `Alt`+glissé le fait, comme dans FL Studio |
+| `Ctrl+V pastes files copied in the file manager (LYNX)` | Activé. Les fichiers audio ou MIDI copiés dans votre gestionnaire de fichiers sont collés là où un dépôt les placerait : dans la Playlist, le Channel Rack ou le Browser |
+| `Glisser un slot d'effet sur un autre insert pour le copier (LYNX)` | Activé. Le nom d'un emplacement glissé hors du panneau d'effets sur une bande copie l'effet avec ses réglages |
+| `Enregistrer sous et Enregistrer dans un nouveau dossier de projet utilisent la fenêtre Enregistrer sous (LYNX)` | Désactivé. Pour un projet déjà enregistré, Enregistrer sous utilise la fenêtre Enregistrer sous au lieu de la boîte de dialogue de fichiers |
+| `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Activé. Avec plusieurs canaux sélectionnés dans le Channel Rack, le potard bouge sur chacun d'eux |
+| `Les boutons et les interrupteurs de mute d'un canal sélectionné modifient tous les canaux sélectionnés (LYNX)` | Désactivé. La même chose sans `Shift`, aussi pour une réinitialisation et l'interrupteur de mute, comme dans le mixer d'Ableton Live |
 
 ## Projet
 
@@ -124,10 +130,25 @@ La fenêtre Réglages a huit pages : Audio, MIDI, Général, Thème, Fichiers, E
 | `Tempo`, `Temps par mesure` | Le tempo du projet et les temps dans une mesure |
 | `Swing`, `Hauteur générale` | Le taux de swing global et la hauteur générale en cents |
 | `Fondus enchaînés automatiques` | Les clips audio qui se chevauchent sur une piste font un fondu enchaîné sur le chevauchement |
+| `Fondu par défaut`, `Fondu enchaîné par défaut` | Sous `Fondus et fondus enchaînés de clips` : la durée et la forme des fondus que LYNX SHARE ajoute (5 ms, courbe en S ou droite) et de ses fondus enchaînés (10 ms, courbe en S ou puissance égale). Ce sont vos réglages, pas ceux du projet |
+| `Les clips audio importés et déposés reçoivent un fondu d'entrée et de sortie (LYNX)`, `Les clips audio enregistrés reçoivent un fondu d'entrée et de sortie (LYNX)`, `Une coupe donne aux deux morceaux un fondu à l'endroit de la coupe (LYNX)` | Désactivés par défaut, car FL Studio n'en a aucun. Ils sont aussi dans Extras LYNX |
+| `Fondu enchaîné à une coupe` | Pas de fondu enchaîné, ou un à gauche de la coupe, à sa droite ou centré sur elle |
+| `Ceux de FL (sans fondus)` | Désactive tous les interrupteurs et rétablit les durées et les formes |
 | `Fondu du comp` | La durée du fondu enchaîné utilisée pour le comping de prises, en millisecondes |
 | `Jouer les notes tronquées dans les clips` | Une note qui commence avant un clip de pattern est jouée depuis le début du clip |
 | `Déclic rapide pour les groupes de coupure` | Rampe plus rapide quand les groupes de coupure coupent des notes |
 | `Loi de panoramique` | Circulaire (centre à 0 dB, +3 dB du côté vers lequel on panote) ou Triangulaire (le côté le plus fort garde son niveau). Pour les inserts du Mixer et les canaux Sampler |
+
+## Personnaliser
+
+La fenêtre `Personnaliser` n'est pas une page des Réglages. Faites un clic droit sur la barre d'outils et choisissez `Personnaliser la barre d'outils...`, ou faites un clic droit sur l'en-tête d'une piste de la Playlist et choisissez `Éléments de l'en-tête de piste...`.
+
+| Onglet | Ce qu'il fait |
+|---|---|
+| `Barre d'outils` | Les panneaux de la barre d'outils affichés, leur ordre et leur largeur, et vos propres presets de barre d'outils |
+| `Actions épinglées` | Les commandes que vous avez épinglées à la barre d'outils depuis la palette de commandes |
+| `En-tête de piste` | Les contrôles qu'affichent les en-têtes de pistes liées de la Playlist, et le volume en fader ou en potard |
+| `Menus` | Choisissez un menu principal ou un menu contextuel, puis masquez, déplacez ou colorez ses éléments et ajoutez des séparateurs. `Réinitialiser ce menu` et `Réinitialiser tous les menus` reviennent en arrière. Un élément masqué fonctionne toujours depuis la palette de commandes et avec son raccourci |
 
 ## Infos
 
