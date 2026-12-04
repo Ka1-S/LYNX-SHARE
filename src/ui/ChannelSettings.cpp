@@ -1,4 +1,5 @@
 #include <optional>
+#include "ui/KeyText.h" // round 190uv (issue #393)
 #include "engine/SafeWrite.h"
 #include "ui/ModRing.h"
 #include "ui/DemoMode.h" // round 190pl
@@ -2491,7 +2492,7 @@ public:
                 if (item.type == plugui::Item::display && juce::String (item.display).startsWith ("tbseqmidi")
                     && layoutRect (item).contains (getMouseXYRelative().toFloat()))
                     return juce::String (item.display) == "tbseqmidicopy"
-                               ? tr ("Copies the sequence as notes, with its gate lengths, slides and accents: Ctrl+V pastes them in the Piano roll")
+                               ? trKeys ("Copies the sequence as notes, with its gate lengths, slides and accents: {0} pastes them in the Piano roll", { ui::keytext::action ("pianoRoll.paste") })
                                : tr ("Saves the sequence as a MIDI file, with its gate lengths, slides and accents");
         const auto full = description();
         if (layout != nullptr && ! engineFilesMissing) // round 190in (FW-6): the line left the page; the page says it
@@ -3013,7 +3014,7 @@ private:
         midiclipboard::put (MidiFileIo::writeNotes (engine.getSong(), notes, c != nullptr ? c->name : std::string()));
         const auto count = (int) notes.size();
         PianoRollComponent::setNoteClipboard (std::move (notes));
-        ui::postHint ({ tr ("Copied {0} notes of the sequence: Ctrl+V pastes them in the Piano roll", { juce::String (count) }) }, 2500);
+        ui::postHint ({ trKeys ("Copied {0} notes of the sequence: {1} pastes them in the Piano roll", { juce::String (count), ui::keytext::action ("pianoRoll.paste") }) }, 2500);
     }
 
     void transistorBassExportMidi()

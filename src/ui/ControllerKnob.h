@@ -4,6 +4,7 @@
 // Controller, Control Surface, Voltage Controller).
 
 #include "engine/AudioEngine.h"
+#include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "ui/AutomationUi.h"
 #include "ui/I18n.h"
 #include "ui/LiveLook.h"
@@ -90,7 +91,7 @@ public:
     {
         if (modring::depthDragging())
         {
-            modring::dragDepth (depthAnchor - e.position.y, e.mods.isCtrlDown() || e.mods.isShiftDown());
+            modring::dragDepth (depthAnchor - e.position.y, flmods::ctrl (e.mods) || e.mods.isShiftDown());
             repaint();
             return;
         }

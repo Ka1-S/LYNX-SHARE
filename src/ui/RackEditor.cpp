@@ -1,4 +1,5 @@
 #include "ui/RackEditor.h"
+#include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "engine/SafeWrite.h"
 
 #include <algorithm>
@@ -2314,7 +2315,7 @@ struct RackView::Impl
         const auto* r = rack();
         if (r == nullptr || drag == Drag::none)
             return;
-        const auto dy = (float) (dragStart.y - e.getPosition().y) * (e.mods.isCtrlDown() ? 0.1f : 1.0f);
+        const auto dy = (float) (dragStart.y - e.getPosition().y) * (flmods::ctrl (e.mods) ? 0.1f : 1.0f);
         switch (drag)
         {
             case Drag::volume:

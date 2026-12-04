@@ -1,4 +1,5 @@
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
+#include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/ShotShowing.h"
 #include "core/HoverReadout.h" // round 190tb
 #include "core/ArrowKeys.h" // round 190tb
@@ -338,7 +339,10 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     addAndMakeVisible (snapBox);
     // round 190hr: the reference's grid value and menu (docked only)
     liveGridButton.setConnectedEdges (0);
-    liveGridButton.setTooltip (tr ("Grid: adaptive or fixed, narrower (Ctrl+1) or wider (Ctrl+2), triplet (Ctrl+3), snap (Ctrl+4), fixed / adaptive (Ctrl+5)"));
+    liveGridButton.setTooltip (trKeys ("Grid: adaptive or fixed, narrower ({0}) or wider ({1}), triplet ({2}), snap ({3}), fixed / adaptive ({4})",
+                                       { ui::keytext::action ("pianoRoll.liveGridNarrower"), ui::keytext::action ("pianoRoll.liveGridWider"),
+                                         ui::keytext::action ("pianoRoll.liveGridTriplet"), ui::keytext::action ("pianoRoll.liveGridSnap"),
+                                         ui::keytext::action ("pianoRoll.liveGridFixed") }));
     liveGridButton.onClick = [this] {
         liveGridMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&liveGridButton));
     };
@@ -381,7 +385,7 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     ghostButton.setFlat (true);
     ghostButton.setTooltip (tr ("Ghost notes: show the other channels' notes (Alt+V) and, outlined, this channel's notes in the clips "
                                 "playing at the same time; double right-click one to edit its channel; Ctrl+Alt+V makes them editable"));
-    ui::setQuickTip (ghostButton, tr ("Ghost notes"), "Alt+V");
+    ui::setQuickTip (ghostButton, tr ("Ghost notes"), "Alt+V"); // (issue #393: setQuickTip writes it as the platform does)
     ui::setQuickTip (moreButton, tr ("Note tools"));
     ui::setQuickTip (scaleSnapButton, tr ("Snap to scale"));
     ghostButton.onClick = [this] {
@@ -501,8 +505,9 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     chordBox.iconLit = [this] { return chordBox.getSelectedId() > 1; };
     scaleBox.iconLit = [this] { return scaleIndex() > 0; };
 
-    colourButton.setTooltip (tr ("Note colour: new notes get this colour. Click: choose it, colour the selection (Alt+C), "
-                                 "select by colour (Shift+C)"));
+    colourButton.setTooltip (trKeys ("Note colour: new notes get this colour. Click: choose it, colour the selection ({0}), "
+                                     "select by colour ({1})",
+                                     { ui::keytext::action ("pianoRoll.colourSelected"), ui::keytext::action ("pianoRoll.selectByColour") }));
     ui::setQuickTip (colourButton, tr ("Note colour"));
     colourButton.setWantsKeyboardFocus (false);
     colourButton.setMouseClickGrabsKeyboardFocus (false);
@@ -6837,7 +6842,7 @@ void PianoRollComponent::copyGhostNotes()
     const auto count = (int) ghosts.size();
     clipboard = std::move (ghosts);
     publishNotes();
-    ui::postHint ({ tr ("Copied {0} ghost notes: Ctrl+V pastes them into this channel", { juce::String (count) }) }, 2500);
+    ui::postHint ({ trKeys ("Copied {0} ghost notes: {1} pastes them into this channel", { juce::String (count), ui::keytext::action ("pianoRoll.paste") }) }, 2500);
 }
 
 void PianoRollComponent::paste()

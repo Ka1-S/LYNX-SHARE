@@ -1,4 +1,6 @@
 #include "core/ModifierMap.h"
+#include "ui/KeyText.h" // round 190uv (issue #393)
+#include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "ui/SlotWatch.h"
 #include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "core/KeyMap.h"
@@ -1966,7 +1968,7 @@ private:
             case Hit::toPlaylist: return tr ("Send to playlist");
             case Hit::sync: return tr ("Tempo-sync");
             case Hit::cut: return tr ("Cut mode") + " (C)";
-            case Hit::advanced: return tr ("Advanced edit") + " (Ctrl+E)";
+            case Hit::advanced: return tr ("Advanced edit") + " (" + ui::keytext::chordText ("Ctrl+E") + ")"; // (issue #393: ⌘E on a Mac)
             case Hit::knobCentre: return tr ("Center");
             case Hit::knobVariation: return tr ("Variation");
             case Hit::knobTrans: return tr ("Transition");
@@ -2840,7 +2842,7 @@ private:
             return true;
         if (sample == nullptr)
             return true;
-        if (e.mods.isMiddleButtonDown() || (e.mods.isCtrlDown() && e.mods.isAltDown()))
+        if (e.mods.isMiddleButtonDown() || (flmods::ctrl (e.mods) && e.mods.isAltDown()))
         {
             fl.pan = true;
             fl.scrollFrom = scroll;
@@ -2870,13 +2872,13 @@ private:
             repaint();
         }
         // a right-click on the empty roll: FL's whole menu (File, Edit, Select, Zoom)
-        if (e.mods.isPopupMenu() && ! e.mods.isCtrlDown() && noteAt (e.position) < 0)
+        if (e.mods.isPopupMenu() && ! flmods::ctrl (e.mods) && noteAt (e.position) < 0)
         {
             showWholeMenu();
             return true;
         }
         // Ctrl+right-click: zoom to the time selection, or to the whole sample
-        if (e.mods.isPopupMenu() && e.mods.isCtrlDown())
+        if (e.mods.isPopupMenu() && flmods::ctrl (e.mods))
         {
             if (hasTimeSelection())
             {
@@ -2895,7 +2897,7 @@ private:
             {
                 fl.edgeNote = k;
                 fl.edgeLeft = left;
-                fl.detach = e.mods.isCtrlDown();
+                fl.detach = flmods::ctrl (e.mods);
                 const auto& p = notes.pitches[(std::size_t) k];
                 fl.edgeFrom = left ? p.curStart : p.curEnd;
                 for (const auto& q : notes.pitches)
@@ -2903,7 +2905,7 @@ private:
                 return true;
             }
         // Ctrl+click on a note: add it to / take it from the selection (a Ctrl+drag still moves the notes in time)
-        if (e.mods.isCtrlDown() && ! e.mods.isPopupMenu() && ! cutMode.getToggleState())
+        if (flmods::ctrl (e.mods) && ! e.mods.isPopupMenu() && ! cutMode.getToggleState())
             if (const auto k = noteAt (e.position); k >= 0)
             {
                 fl.toggleNote = k;

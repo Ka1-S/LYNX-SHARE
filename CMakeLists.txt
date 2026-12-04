@@ -367,6 +367,7 @@ target_include_directories(lynx_core PUBLIC src third_party/sse2neon)
 target_sources(lynx_core PRIVATE
     src/core/KeyMap.cpp
     src/core/OsKeys.cpp
+    src/core/KeyText.cpp
     src/core/PresetCycle.cpp
     src/core/DrumControls.cpp
     src/core/DrumBanks.cpp

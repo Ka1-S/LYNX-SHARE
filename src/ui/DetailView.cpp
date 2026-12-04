@@ -1,4 +1,5 @@
 #include "ui/TextCache.h"
+#include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/HowTo.h" // round 190qx
 #include "ui/ShotShowing.h"
 #include "ui/DetailView.h"
@@ -536,7 +537,7 @@ public:
             const auto from = cards[(std::size_t) dragCard].index;
             const auto to = effectPositionFor (positionAt (e.x));
             const auto tag = tagOf (from);
-            if (e.mods.isCtrlDown()) // round 190ce: Ctrl + drag leaves the device where it was and drops a copy
+            if (flmods::ctrl (e.mods)) // round 190ce: Ctrl + drag leaves the device where it was and drops a copy
                 duplicateDevice (from, to);
             else
             {
@@ -4137,8 +4138,9 @@ DetailView::DetailView (AudioEngine& e, Hooks h) : engine (e), hooks (std::move 
     }
     clipTab.setButtonText (tr ("Clip"));
     devicesTab.setButtonText (tr ("Devices"));
-    clipTab.setTooltip (tr ("The selected clip (Shift+Tab switches, Ctrl+Alt+3)"));
-    devicesTab.setTooltip (tr ("The selected track's devices: its instrument and its insert's effects (Shift+Tab switches, Ctrl+Alt+4)"));
+    clipTab.setTooltip (trKeys ("The selected clip ({0} switches, {1})", { ui::keytext::action ("view.detailSwitch"), ui::keytext::action ("view.detailClip") }));
+    devicesTab.setTooltip (trKeys ("The selected track's devices: its instrument and its insert's effects ({0} switches, {1})",
+                                  { ui::keytext::action ("view.detailSwitch"), ui::keytext::action ("view.detailDevices") }));
     clipTab.onClick = [this] { setPage (Page::clip); };
     devicesTab.onClick = [this] { setPage (Page::devices); };
     optionsButton.setButtonText (juce::String::fromUTF8 ("\xe2\x8b\xaf"));
@@ -4254,7 +4256,7 @@ void DetailView::paint (juce::Graphics& g)
     }
     else
         what = tr ("Clip");
-    what << "   (" << tr ("Shift+Tab: {0}", { devicesPage ? tr ("Clip") : tr ("Devices") }) << ")";
+    what << "   (" << trKeys ("{1}: {0}", { devicesPage ? tr ("Clip") : tr ("Devices"), ui::keytext::action ("view.detailSwitch") }) << ")";
     g.drawText (what, strip.reduced (8, 0).withTrimmedRight (240), juce::Justification::centredLeft, true);
 }
 
@@ -4383,7 +4385,7 @@ void DetailView::paintLiveStrip (juce::Graphics& g)
     }
     else
         what = tr ("Clip");
-    what << "   (" << tr ("Shift+Tab: {0}", { devicesPage ? tr ("Clip") : tr ("Devices") }) << ")";
+    what << "   (" << trKeys ("{1}: {0}", { devicesPage ? tr ("Clip") : tr ("Devices"), ui::keytext::action ("view.detailSwitch") }) << ")";
     g.setColour (ll::text);
     textcache::drawText (g, what, field.reduced (6, 0), juce::Justification::centredLeft, true);
     if (nameWidth > 0)

@@ -1,4 +1,5 @@
 #include "ui/FlMods.h"
+#include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/HintBar.h"
 
 #include <cmath>
@@ -76,8 +77,9 @@ std::vector<Item> makeItems (const juce::String& text, const juce::Font& font, c
 
     for (const auto& segment : hintmarkup::parse (text.toStdString()))
     {
-        // macOS: FL-for-Mac key names (Ctrl -> ⌘, Alt -> ⌥), in the key caps and in the words (core/ModifierMap.h)
-        const auto value = flmods::keyNames (juce::String::fromUTF8 (segment.value.c_str()));
+        // macOS: FL-for-Mac key names (Ctrl -> ⌘, Alt -> ⌥) in the key caps and in the words: tr() writes them (issue #393, round
+        // 190uv: knowing the English, so Turkish "Alt" = lower stays; core/KeyText.h)
+        const auto value = juce::String::fromUTF8 (segment.value.c_str());
 
         if (segment.kind != hintmarkup::Segment::Kind::text)
         {
@@ -278,7 +280,7 @@ juce::String plainHint (const juce::String& markup)
 {
     const std::vector<std::string> words { tr ("click").toStdString(), tr ("double-click").toStdString(), tr ("right-click").toStdString(),
                                            tr ("middle-click").toStdString(), tr ("wheel").toStdString() };
-    return flmods::keyNames (juce::String::fromUTF8 (hintmarkup::plain (markup.toStdString(), words).c_str()));
+    return juce::String::fromUTF8 (hintmarkup::plain (markup.toStdString(), words).c_str()); // (the keys' names: tr(), issue #393)
 }
 
 juce::String withMarkup (const juce::String& text)
@@ -560,7 +562,8 @@ constexpr int tipHeight = 20;
 
 void setQuickTip (juce::Component& c, const juce::String& name, const juce::String& shortcut)
 {
-    c.getProperties().set (quickTipProperty, shortcut.trim().isEmpty() ? name : name + "\t" + flmods::keyNames (shortcut.trim()));
+    // (issue #393: a key written with Windows names as the platform writes it: "Alt+V" is ⌥V on a Mac)
+    c.getProperties().set (quickTipProperty, shortcut.trim().isEmpty() ? name : name + "\t" + keytext::chordText (shortcut.trim()));
 }
 
 juce::String quickTipOf (const juce::Component& c)

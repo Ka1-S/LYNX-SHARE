@@ -1,4 +1,5 @@
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
+#include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/SelectionRename.h"
 #include "engine/SafeWrite.h"
 #include "core/FlSettings.h"
@@ -3994,7 +3995,7 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
             h.text = tr ("Add a channel (or drop audio files on the rack)");
             break;
         case Area::zipped: // round 190mk: FL's hint is the channel's name, its type on the right
-            h.text = name + " - " + tr ("Zipped channel: [RMB] unzip  (Alt+U unzips all)");
+            h.text = name + " - " + trKeys ("Zipped channel: [RMB] unzip  ({0} unzips all)", { ui::keytext::action ("rack.unzipAll") });
             if (row >= 0 && row < (int) song.channels.size())
             {
                 const auto& c = song.channels[(std::size_t) row];
@@ -4013,7 +4014,7 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
             }
             break;
         case Area::laneLevels:
-            h.text = tr ("Graph lane: choose what the bars edit (Ctrl+K hides the lane)");
+            h.text = trKeys ("Graph lane: choose what the bars edit ({0} hides the lane)", { ui::keytext::action ("rack.graphEditor") });
             break;
         case Area::lane:
             h.text = name + " - " + tr ("Graph lane: drag sets the steps, Ctrl+drag scales them all, right-drag draws a ramp, Alt+click resets");

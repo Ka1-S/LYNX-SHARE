@@ -2,6 +2,7 @@
 #include "ui/FlMods.h"
 #include "ui/UndoNameText.h" // round 190td
 #include "ui/OsKeysUi.h" // round 190uk (issue #378)
+#include "ui/KeyText.h" // round 190uv (issue #393)
 #include "engine/SafeWrite.h"
 #include "ui/ControllerBridge.h"
 #include "ui/KeyFocus.h"
@@ -255,6 +256,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
       browser (e)
 {
     keyMap.setFlFileKeys (layoutStyle == layoutstyle::Style::pattern); // round 190rs (D-4): the Pattern layout's FL Ctrl+N from the start
+    if (ui::keytext::liveMap() == nullptr) // issue #393 (round 190uv): the texts naming an action's key read the main window's map
+        ui::keytext::setKeyMap (&keyMap);   // (a check's second MainComponent leaves the app's own in place)
     // round 190rh: FL was found late (a slow drive) or a mounted drive brought it
     flStudioChanged = [safe = juce::Component::SafePointer<MainComponent> (this)] {
         if (safe != nullptr)
@@ -435,18 +438,19 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         browser.showScores ("Automation");
     };
 
-    newButton.setTooltip (tr ("New project") + " (Ctrl+N)");
-    newButton.onClick = [this] { newProject(); };
-    openButton.setTooltip (tr ("Open project") + " (Ctrl+O)");
-    openButton.onClick = [this] { chooseFileToOpen(); };
-    saveButton.setTooltip (tr ("Save project") + " (Ctrl+S)");
-    saveButton.onClick = [this] { save (false); };
-    exportButton.setTooltip (tr ("Export audio: WAV, FLAC or OGG") + " (Ctrl+R)");
-    exportButton.onClick = [this] { exportAudio(); };
     auto withKey = [this] (const juce::String& text, const char* id) {
         const auto key = shortcutText (id).trim();
         return key.isEmpty() ? text : text + " (" + key + ")";
     };
+    // (issue #393: the keys from the key map, as the platform writes them: ⌘S on a Mac)
+    newButton.setTooltip (withKey (tr ("New project"), "file.new"));
+    newButton.onClick = [this] { newProject(); };
+    openButton.setTooltip (withKey (tr ("Open project"), "file.open"));
+    openButton.onClick = [this] { chooseFileToOpen(); };
+    saveButton.setTooltip (withKey (tr ("Save project"), "file.save"));
+    saveButton.onClick = [this] { save (false); };
+    exportButton.setTooltip (withKey (tr ("Export audio: WAV, FLAC or OGG"), "file.export"));
+    exportButton.onClick = [this] { exportAudio(); };
     undoButton.setTooltip (withKey (tr ("Undo"), "edit.undo"));
     undoButton.onClick = [this] { flUndo(); }; // FL's toolbar Undo is its Edit › Undo (UndoAction)
     undoButton.onRightClick = [this] { showHistory(); };
@@ -1421,6 +1425,8 @@ MainComponent::~MainComponent()
 {
     if (const auto job = pendingSave) // (round 190sp: the project being written reaches the disk before the window goes)
         job->written.wait (-1);
+    if (ui::keytext::liveMap() == &keyMap)
+        ui::keytext::setKeyMap (nullptr);
     flStudioChanged = nullptr;
     NotesPanel::openFor = nullptr; // (round 190tj)
     ui::removeNoticeHost (this); // (round 190qx)
@@ -2693,7 +2699,7 @@ ui::Hint MainComponent::hintAt (juce::Point<int> p)
     ui::Hint h;
     if (p.y < toolbarHeight)
     {
-        h.text = tr ("Toolbar: [RMB] toolbar menu (edit the panels: move, add, remove; presets; hide with Ctrl+F11)");
+        h.text = trKeys ("Toolbar: [RMB] toolbar menu (edit the panels: move, add, remove; presets; hide with {0})", { ui::keytext::action ("view.toolbar") });
         h.hasMenu = true;
     }
     return h;
@@ -4094,6 +4100,7 @@ void MainComponent::loadKeyMap()
     };
     pianoRoll.refreshToolKeys (keyOf);
     playlist.refreshToolKeys (keyOf);
+    browser.refreshKeyTexts(); // (issue #393: the texts naming a key follow the keys)
 }
 
 // --- Browsers ------------------------------------------------------------------------------------
@@ -5376,7 +5383,7 @@ public:
         key.setTooltip (tr ("Key Map Mode: map computer keys to clips, scenes, buttons and controls (Ctrl+K)"));
         key.onClick = [this] { if (onKey != nullptr) onKey(); };
         midi.setButtonText ("MIDI");
-        midi.setTooltip (oskeysui::withoutMacMidiMapKey (tr ("MIDI Map Mode: map MIDI controls to clips, scenes, buttons and controls (Ctrl+M)")));
+        midi.setTooltip (oskeysui::withoutMacMidiMapKey (oskeysui::withoutMacMidiMapKey (tr ("MIDI Map Mode: map MIDI controls to clips, scenes, buttons and controls (Ctrl+M)"))));
         midi.onClick = [this] { if (onMidi != nullptr) onMidi(); };
         const std::pair<juce::TextButton*, PlaylistArea::GridView> buttons[] { { &both, PlaylistArea::GridView::beside },
                                                                                { &grid, PlaylistArea::GridView::grid },
@@ -8757,8 +8764,8 @@ void MainComponent::TempoDisplay::mouseDrag (const juce::MouseEvent& e)
         engine.noteTweaked ({ AutomationTargetKind::tempo, 0 });
         // round 190tv (issue #364, FL 2026 live check): FL's drag, one unit of the pressed digit every 4 px (Ctrl 16);
         // the Live and BandLab looks keep LYNX's
-        setBpm (look == toolbarlayout::Look::fl ? controls::flTempoDrag (startBpm, -e.getDistanceFromDragStartY(), dragUnit, e.mods.isCtrlDown())
-                                                : controls::tempoDrag (startBpm, -e.getDistanceFromDragStartY(), dragOnDecimals, e.mods.isCtrlDown()));
+        setBpm (look == toolbarlayout::Look::fl ? controls::flTempoDrag (startBpm, -e.getDistanceFromDragStartY(), dragUnit, flmods::ctrl (e.mods))
+                                                : controls::tempoDrag (startBpm, -e.getDistanceFromDragStartY(), dragOnDecimals, flmods::ctrl (e.mods)));
     }
 }
 
@@ -8792,7 +8799,7 @@ void MainComponent::TempoDisplay::mouseWheelMove (const juce::MouseEvent& e, con
     // The Live and BandLab looks keep their steps.
     const auto fl = look == toolbarlayout::Look::fl;
     const auto step = fl ? controls::flTempoWheelStep (unitAt (e.x), e.mods.isShiftDown())
-                         : (isOnDecimals (e.x) ? 0.01 : 1.0) * (e.mods.isCtrlDown() ? 0.1 : 1.0);
+                         : (isOnDecimals (e.x) ? 0.01 : 1.0) * (flmods::ctrl (e.mods) ? 0.1 : 1.0);
     engine.noteTweaked ({ AutomationTargetKind::tempo, 0 });
     if (fl) // (round 190tv: FL merges a spin's notches into one undo step)
         engine.wheelStepForUndo (0x7e3b0190f0000001ull);
@@ -10074,7 +10081,7 @@ void MainComponent::autosave()
                 n.kind = ui::Notice::Kind::problem;
                 n.id = "autosave.failed";
                 n.text = tr ("The backup copy could not be written");
-                n.detail = tr ("{0}. Your changes are not saved yet: save the project (Ctrl+S).", { error.trimCharactersAtEnd (".") });
+                n.detail = trKeys ("{0}. Your changes are not saved yet: save the project ({1}).", { error.trimCharactersAtEnd ("."), ui::keytext::action ("file.save") });
                 n.holdMs = 10 * 60 * 1000;
                 ui::notify (std::move (n));
             }
@@ -13853,8 +13860,8 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
         if (sections.empty() || sections.back().title != title)
             sections.push_back ({ title, {} });
         const auto gesture = r.typingKeys ? std::string (r.gesture) : tr (r.gesture).toStdString();
-        sections.back().rows.push_back ({ juce::String::fromUTF8 (keys::sheet::keysText (r, map, modmap::hostOs(), &gesture).c_str()),
-                                          flmods::keyNames (tr (keys::sheet::description (r, map))) });
+        sections.back().rows.push_back ({ juce::String::fromUTF8 (keys::sheet::keysText (r, map, lynx::keytext::displayOs(), &gesture).c_str()),
+                                          tr (keys::sheet::description (r, map)) }); // (the keys' names: tr(), issue #393)
     }
 
     // the fourth column: every F-key of the live key map (issue #23: the sheet listed no F-keys), custom keys included

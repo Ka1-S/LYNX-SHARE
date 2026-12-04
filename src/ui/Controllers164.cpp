@@ -1,4 +1,5 @@
 #include "ui/Controllers164.h"
+#include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "ui/WindowPlaces.h"
 
 #include <algorithm>
@@ -553,7 +554,7 @@ public:
             case SurfaceControl::Kind::knob:
             case SurfaceControl::Kind::slider:
             {
-                const auto range = e.mods.isCtrlDown() || e.mods.isShiftDown() ? 1000.0f : 200.0f; // (fine: Ctrl, as every LYNX knob)
+                const auto range = flmods::ctrl (e.mods) || e.mods.isShiftDown() ? 1000.0f : 200.0f; // (fine: Ctrl, as every LYNX knob)
                 setValue (i, grab.x + (grabAt.y - e.position.y) / range, c.valueY);
                 // (round 190sz: the controls found again after the edit: the list before may be the undo history's copy now)
                 if (const auto* now = locate (engine.getSong()); now != nullptr && i < (int) now->size())
@@ -597,7 +598,7 @@ public:
         }
         const auto& c = (*controls)[(std::size_t) i];
         if (c.kind == SurfaceControl::Kind::knob || c.kind == SurfaceControl::Kind::slider)
-            setValue (i, c.value + wheel.deltaY * (e.mods.isCtrlDown() ? 0.01f : 0.05f), c.valueY);
+            setValue (i, c.value + wheel.deltaY * (flmods::ctrl (e.mods) ? 0.01f : 0.05f), c.valueY);
     }
 
 private:

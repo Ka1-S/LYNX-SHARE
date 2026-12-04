@@ -1,4 +1,5 @@
 #include "core/PluginLayout.h"
+#include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "ui/SlotWatch.h"
 #include "ui/WindowPlaces.h"
 #include "ui/FacetEqEditor.h"
@@ -992,7 +993,7 @@ public:
         auto b = nodeAt (e.position);
         if (b < 0) b = selected;
         if (! bandOn (b) || wheel.deltaY == 0.0f) return;
-        const auto step = (e.mods.isCtrlDown() ? 0.04 : 0.15) * (wheel.deltaY > 0 ? 1.0 : -1.0);
+        const auto step = (flmods::ctrl (e.mods) ? 0.04 : 0.15) * (wheel.deltaY > 0 ? 1.0 : -1.0);
         const auto q0 = q (param01 (param (b, 3)));
         set ({ { param (b, 3), qValue (juce::jlimit (0.025, 40.0, q0 * std::exp (step * 2.0))) } });
         ui::flashValueTip (*this, juce::Rectangle<int> (16, 16).withCentre (nodePosition (b).toInt()), "Q " + valueText (param (b, 3)));

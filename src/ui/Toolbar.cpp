@@ -1,4 +1,6 @@
 #include "ui/Toolbar.h"
+#include "ui/KeyText.h" // round 190uv (issue #393)
+#include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "core/MixerRows.h"  // round 190so (widemeter::peakText)
 #include "core/ViewExtras.h" // round 190so
 #include "ui/WorkflowExtras.h"
@@ -1005,7 +1007,7 @@ void MasterKnob::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhe
     {
         const auto delta = std::abs (wheel.deltaY) >= std::abs (wheel.deltaX) ? wheel.deltaY : -wheel.deltaX;
         if (delta != 0.0f)
-            setValue (value() + (delta > 0.0f ? 1.0 : -1.0) * (wheel.isReversed ? -1.0 : 1.0) * (e.mods.isCtrlDown() ? 1.0 : 100.0));
+            setValue (value() + (delta > 0.0f ? 1.0 : -1.0) * (wheel.isReversed ? -1.0 : 1.0) * (flmods::ctrl (e.mods) ? 1.0 : 100.0));
         return;
     }
 
@@ -3674,7 +3676,7 @@ void SaveStatus::mouseUp (const juce::MouseEvent& e)
 
 ui::Hint SaveStatus::hintAt (juce::Point<int>)
 {
-    return { tr ("LYNX backs your work up by itself. Click to save the project (Ctrl+S)"), {}, false, false };
+    return { trKeys ("LYNX backs your work up by itself. Click to save the project ({0})", { ui::keytext::action ("file.save") }), {}, false, false };
 }
 } // namespace lynx::toolbar
 

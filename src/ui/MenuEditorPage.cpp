@@ -1,4 +1,5 @@
 #include "ui/MenuEditorPage.h"
+#include "ui/KeyText.h" // round 190uv (issue #393)
 
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
@@ -361,7 +362,7 @@ void MenuEditorPage::paint (juce::Graphics& g)
 {
     g.setFont (theme::font (theme::type::small, true));
     g.setColour (theme::colour::textSecondary);
-    g.drawFittedText (tr ("Hide, move or colour the items of a menu, or add separators. Hidden items still run from the command palette (Ctrl+Shift+Y) and from their shortcuts. Saved for you, not in the project."),
+    g.drawFittedText (trKeys ("Hide, move or colour the items of a menu, or add separators. Hidden items still run from the command palette ({0}) and from their shortcuts. Saved for you, not in the project.", { ui::keytext::action ("view.commandPalette") }),
                       getLocalBounds().withHeight (36), juce::Justification::topLeft, 2, 1.0f);
 }
 

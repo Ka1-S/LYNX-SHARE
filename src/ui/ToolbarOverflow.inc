@@ -725,7 +725,7 @@ juce::String liveItemText (toolbarlayout::livebar::Item i)
         case I::draw: return tr ("Draw Mode");
         case I::computerKeys: return tr ("Typing keyboard to piano");
         case I::keyMap: return tr ("Key Map Mode: map computer keys to clips, scenes, buttons and controls (Ctrl+K)");
-        case I::midiMap: return tr ("MIDI Map Mode: map MIDI controls to clips, scenes, buttons and controls (Ctrl+M)");
+        case I::midiMap: return oskeysui::withoutMacMidiMapKey (tr ("MIDI Map Mode: map MIDI controls to clips, scenes, buttons and controls (Ctrl+M)"));
         case I::cpu: return tr ("CPU, memory and polyphony");
         case I::tempo:
         case I::position:

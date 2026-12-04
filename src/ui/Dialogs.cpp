@@ -1,4 +1,5 @@
 #include "ui/Dialogs.h"
+#include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 
 #include <cmath>
 #include <functional>
@@ -304,7 +305,7 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         const auto c = juce::jlimit (0, 15, juce::jlimit (0, 7, (int) (e.x / (getWidth() / 8.0f))) + (e.y >= getHeight() / 2 ? 8 : 0));
-        if (e.mods.isPopupMenu() || e.mods.isCtrlDown())
+        if (e.mods.isPopupMenu() || flmods::ctrl (e.mods))
             mask = mask == (std::uint16_t) (1u << c) ? (std::uint16_t) 0xFFFF : (std::uint16_t) (1u << c); // solo / all
         else
             mask ^= (std::uint16_t) (1u << c);

@@ -1,4 +1,5 @@
 #include <cstring>
+#include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/KeyRegions.h"     // round 190ti (Add key marker)
 #include "ui/PianoRollComponent.h" // round 190ti (its key menu)
 #include "core/MixerRows.h"    // round 190so (#294, #295)
@@ -1377,7 +1378,7 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
     stretchButton.setFlat (true);
     stretchButton.setClickingTogglesState (false);
     stretchButton.setToggleState (EditorGlobals::get().stretchOnResize, juce::dontSendNotification);
-    stretchButton.setTooltip (tr ("Stretch: resizing an audio clip stretches its audio instead of cutting it (Shift+M)"));
+    stretchButton.setTooltip (trKeys ("Stretch: resizing an audio clip stretches its audio instead of cutting it ({0})", { ui::keytext::action ("playlist.stretchMode") }));
     ui::setQuickTip (stretchButton, tr ("Stretch audio when resizing audio clips"));
     stretchButton.onClick = [this] { runAction ("playlist.stretchMode"); };
     stretchButton.setWantsKeyboardFocus (false);
@@ -16902,7 +16903,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
                  && song.playlistTracks[(std::size_t) h.track].mode == PlaylistTrackMode::instrument)
             hint.text = tr ("MIDI clip: [LMB] click or drag draws one on this track  [2xLMB] on a clip: edit its notes below");
         else if ((trackclips::owns (song, h.track) && brush.kind == ClipKind::pattern) || trackclips::pencilMakesNewClip (song, h.track)) // round 190ne (190qu)
-            hint.text = tr ("Track clips: [LMB] draw a new empty clip  [Shift] drag a clip: a unique copy  [Shift+L] drag: a linked copy  [Ctrl+Alt+B] linked copies");
+            hint.text = trKeys ("Track clips: [LMB] draw a new empty clip  [Shift] drag a clip: a unique copy  [Shift+L] drag: a linked copy  [{0}] linked copies", { ui::keytext::action ("playlist.duplicateLinked") });
         else if (pointerclick::on)
             hint.text = tr ("Pointer click: [LMB] song position and deselect  [LMB] drag: select  [2xLMB] place the clip");
     }

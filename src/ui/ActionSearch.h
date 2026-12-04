@@ -36,6 +36,7 @@ public:
     std::string selectedId() const;
     bool runSelected();
     int itemCount() const;
+    juce::String footerForCheck() const; // issue #395 (round 190uv): "Pick: [Up / Down]   Run: [Enter]   Close: [Esc] | 1539 items"
 
     void paint (juce::Graphics&) override;
     void resized() override;

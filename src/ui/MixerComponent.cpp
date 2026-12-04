@@ -1,4 +1,5 @@
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
+#include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/SlotAltClick.h" // (issue #320, round 190sr)
 #include "core/MeterScale.h"
 #include "engine/SafeWrite.h"
@@ -3892,7 +3893,7 @@ ui::Hint MixerStrips::hintAt (juce::Point<int> p)
             break;
         case Part::body:
         case Part::none:
-            h.text = name + " - " + tr ("Click selects the insert (Ctrl+click or Ctrl+Shift+click: add or remove, Ctrl+drag across: range), right-click opens its menu; Alt+Left/Right moves the selection") + feeds() + latency();
+            h.text = name + " - " + trKeys ("Click selects the insert (Ctrl+click or Ctrl+Shift+click: add or remove, Ctrl+drag across: range), right-click opens its menu; {0}/{1} moves the selection", { ui::keytext::action ("mixer.moveLeft"), ui::keytext::action ("mixer.moveRight") }) + feeds() + latency();
             h.hasMenu = true;
             break;
     }

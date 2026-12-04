@@ -1,4 +1,5 @@
 #include "ui/FlExtraEditors.h"
+#include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "engine/SafeWrite.h"
 #include "ui/WindowPlaces.h"
 
@@ -1086,7 +1087,7 @@ public:
         // FL: 0.0025 · Sensitivity of a turn per pixel (vertical: up = forwards; on the waveform: horizontal) [DECOMP 0x732770]
         const auto onWave = waveArea.contains (dragFrom.toInt());
         const auto pixels = onWave ? e.position.x - dragFrom.x : dragFrom.y - e.position.y;
-        const auto slow = e.mods.isCtrlDown() ? 0.25f : 1.0f;
+        const auto slow = flmods::ctrl (e.mods) ? 0.25f : 1.0f;
         auto pos = dragStartPos + pixels * 0.0025f * s->params[scratcher::sensitivity] * slow;
         auto turns = dragTurns;
         // whole turns go to Rotations (0…18), as FL's hidden wheel counts them

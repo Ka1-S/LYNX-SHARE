@@ -1,4 +1,5 @@
 #include "core/KeyMap.h"
+#include "core/KeyText.h"
 #include "core/ModifierMap.h"
 
 #include <algorithm>
@@ -751,7 +752,8 @@ bool Chord::isPrintable() const noexcept
 
 std::string displayString (const Chord& c)
 {
-    return modmap::keyNames (toString (c), modmap::hostOs());
+    // issue #393 (round 190uv): as the platform's menus write it (macOS: "⇧⌘F"; core/KeyText.h)
+    return keytext::chordLabel (c, keytext::displayOs());
 }
 
 std::string toString (const Chord& c)
@@ -1963,7 +1965,7 @@ std::string keysText (const Row& row, const KeyMap& map, modmap::Os os, const st
         if (keys.empty())
             continue;
         const auto& c = keys.front();
-        auto name = toString (Chord { c.key, none });
+        auto name = keytext::keyName (c.key, os);
         auto it = std::find_if (groups.begin(), groups.end(), [&c] (const Group& g) { return g.mods == c.mods; });
         if (it == groups.end())
         {
@@ -1973,11 +1975,13 @@ std::string keysText (const Row& row, const KeyMap& map, modmap::Os os, const st
         it->names.push_back (name);
     }
 
-    std::string out = gesture != nullptr ? *gesture : std::string (row.gesture);
+    // the gesture with the platform's names (issue #393: macOS's ⌘ / ⌥, core/KeyText.h)
+    std::string out = keytext::platformText (row.gesture, gesture != nullptr ? *gesture : std::string (row.gesture), os);
     for (const auto& g : groups)
     {
-        auto prefix = toString (Chord { 'X', g.mods });
-        prefix.pop_back(); // ("Ctrl+")
+        // the modifiers as the platform writes them ("Ctrl+"; macOS "⌘")
+        auto prefix = keytext::chordLabel (Chord { 'X', g.mods }, os);
+        prefix.pop_back(); // ("Ctrl+X" -> "Ctrl+", "⌘X" -> "⌘")
         std::string keys;
         if (g.names.size() >= 4 && std::all_of (g.names.begin(), g.names.end(), [] (const std::string& n) { return n.size() == 1 && n[0] >= '0' && n[0] <= '9'; }))
             keys = g.names.front() + ".." + g.names.back(); // ("1..0")
@@ -1997,7 +2001,7 @@ std::string keysText (const Row& row, const KeyMap& map, modmap::Os os, const st
         }
         out += (out.empty() ? "" : " / ") + prefix + keys;
     }
-    return modmap::keyNames (out, os);
+    return out;
 }
 } // namespace sheet
 

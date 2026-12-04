@@ -5,6 +5,8 @@
 #include "ui/I18n.h"
 #include "ui/Icons.h" // (round 190ss: the pin)
 #include "ui/Theme.h"
+#include "ui/KeyText.h" // round 190uv (issue #395: the footer's keys)
+#include "ui/TextCache.h"
 
 namespace lynx
 {
@@ -149,6 +151,125 @@ std::vector<std::string>& ActionSearchOverlay::recentIds()
     return ids;
 }
 
+// Issue #395 (round 190uv, stabbing-emoji): the palette's footer. The action first, then its key as a key cap (the hint bar's
+// and the quick tips' caps: bg4, the strong border, small corners), the keys as the platform writes them (macOS ↑ / ↓, ↩, ⎋;
+// core/KeyText.h); the item count apart on the right ("1539 items", "1 item"). A message (an item that can't run) takes the
+// footer's place until the next search.
+class PaletteFooter final : public juce::Component
+{
+public:
+    void setCount (int n)
+    {
+        count = n;
+        message.clear();
+        repaint();
+    }
+    void setMessage (const juce::String& m)
+    {
+        message = m;
+        repaint();
+    }
+
+    // the keys' line: words and key caps in the translation's order ({0} {1} {2} are the caps)
+    struct Part
+    {
+        juce::String text;
+        bool key = false;
+    };
+    static std::vector<Part> keyParts()
+    {
+        using lynx::keytext::displayOs;
+        using lynx::keytext::keyName;
+        const juce::String keysText[] = { juce::String::fromUTF8 ((keyName (keys::up, displayOs()) + " / " + keyName (keys::down, displayOs())).c_str()),
+                                          juce::String::fromUTF8 (keyName (keys::enter, displayOs()).c_str()),
+                                          juce::String::fromUTF8 (keyName (keys::escape, displayOs()).c_str()) };
+        std::vector<Part> parts;
+        auto rest = tr ("Pick: {0}   Run: {1}   Close: {2}");
+        while (rest.isNotEmpty())
+        {
+            const auto open = rest.indexOfChar ('{');
+            const auto close = open >= 0 ? rest.indexOfChar (open, '}') : -1;
+            const auto n = close > open + 1 ? rest.substring (open + 1, close).getIntValue() : -1;
+            if (open < 0 || close < 0 || n < 0 || n > 2)
+            {
+                parts.push_back ({ rest, false });
+                break;
+            }
+            if (open > 0)
+                parts.push_back ({ rest.substring (0, open), false });
+            parts.push_back ({ keysText[n], true });
+            rest = rest.substring (close + 1);
+        }
+        return parts;
+    }
+    juce::String countText() const { return count == 1 ? tr ("1 item") : tr ("{0} items", { juce::String (count) }); }
+    // "Pick: [↑ / ↓]   Run: [↩]   Close: [⎋] | 1539 items" (checks); the message when one shows
+    juce::String plainText() const
+    {
+        if (message.isNotEmpty())
+            return message;
+        juce::String out;
+        for (const auto& p : keyParts())
+            out << (p.key ? "[" + p.text + "]" : p.text);
+        return out + " | " + countText();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        using namespace theme;
+        const juce::Font textFont (font (type::small)), keyFont (font (type::caption - 1.0f, true));
+        auto r = getLocalBounds().toFloat();
+        if (message.isNotEmpty())
+        {
+            g.setFont (textFont);
+            g.setColour (colour::textSecondary);
+            g.drawFittedText (message, r.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
+            return;
+        }
+        // the count on the right
+        const auto counted = countText();
+        g.setFont (textFont);
+        g.setColour (colour::textSecondary);
+        const auto countWidth = textcache::stringWidth (textFont, counted) + 2.0f;
+        g.drawText (counted, r.removeFromRight (countWidth), juce::Justification::centredRight, false);
+        r.removeFromRight (12.0f);
+        // the actions and their keys
+        auto x = r.getX();
+        for (const auto& p : keyParts())
+        {
+            if (p.key)
+            {
+                const auto w = textcache::stringWidth (keyFont, p.text) + 10.0f;
+                if (x + w > r.getRight())
+                    break;
+                const auto cap = juce::Rectangle<float> (x, r.getY(), w, r.getHeight()).withSizeKeepingCentre (w, juce::jmin (r.getHeight(), keyFont.getHeight() + 5.0f));
+                g.setColour (colour::bg4);
+                g.fillRoundedRectangle (cap, radius::sm);
+                g.setColour (colour::borderStrong);
+                g.drawRoundedRectangle (cap.reduced (0.5f), radius::sm, 1.0f);
+                g.setColour (colour::textPrimary);
+                g.setFont (keyFont);
+                g.drawText (p.text, cap, juce::Justification::centred, false);
+                x += w;
+            }
+            else
+            {
+                const auto w = textcache::stringWidth (textFont, p.text);
+                if (x + w > r.getRight())
+                    break;
+                g.setColour (colour::textSecondary);
+                g.setFont (textFont);
+                g.drawText (p.text, juce::Rectangle<float> (x, r.getY(), w + 1.0f, r.getHeight()), juce::Justification::centredLeft, false);
+                x += w;
+            }
+        }
+    }
+
+private:
+    int count = 0;
+    juce::String message;
+};
+
 class ActionSearchOverlay::Panel final : public juce::Component, private juce::ListBoxModel
 {
 public:
@@ -169,8 +290,6 @@ public:
         list.setColour (juce::ListBox::backgroundColourId, theme::colour::bg2);
         list.setWantsKeyboardFocus (false);
         addAndMakeVisible (list);
-        note.setFont (theme::font (theme::type::small));
-        note.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         addAndMakeVisible (note);
         refilter();
     }
@@ -181,7 +300,7 @@ public:
         list.updateContent();
         list.selectRow (0);
         list.repaint();
-        note.setText (tr ("{0} item(s)   Up / Down: pick   Enter: run   Esc: close", { juce::String ((int) shown.size()) }), juce::dontSendNotification);
+        note.setCount ((int) shown.size()); // (issue #395: "Pick: [↑ / ↓]  Run: [↩]  Close: [⎋]", the count on the right)
     }
 
     void step (int delta)
@@ -207,9 +326,8 @@ public:
 
     void cannotRun (bool disabled)
     {
-        note.setText (disabled ? tr ("That item can't be used now (it is greyed in its menu too).")
-                               : tr ("That action can't run here: open or click its panel first."),
-                      juce::dontSendNotification);
+        note.setMessage (disabled ? tr ("That item can't be used now (it is greyed in its menu too).")
+                                  : tr ("That action can't run here: open or click its panel first."));
     }
 
     void paint (juce::Graphics& g) override
@@ -358,7 +476,7 @@ private:
     std::vector<int> shown;
     Field field;
     juce::ListBox list;
-    juce::Label note;
+    PaletteFooter note;
 
     friend class ActionSearchOverlay;
 };
@@ -461,6 +579,7 @@ void ActionSearchOverlay::parentHierarchyChanged()
 void ActionSearchOverlay::setQuery (const juce::String& text) { panel->setText (text); }
 int ActionSearchOverlay::matchCount() const { return panel->count(); }
 int ActionSearchOverlay::itemCount() const { return (int) panel->items.size(); }
+juce::String ActionSearchOverlay::footerForCheck() const { return panel->note.plainText(); }
 std::string ActionSearchOverlay::selectedId() const { return panel->selectedId(); }
 
 bool ActionSearchOverlay::runSelected()

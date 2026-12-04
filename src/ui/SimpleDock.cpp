@@ -1,4 +1,5 @@
 #include "ui/SimpleDock.h"
+#include "ui/KeyText.h" // round 190uv (issue #393)
 #include "engine/SafeWrite.h"
 #include "core/PluginPicks.h" // round 190qi
 #include "ui/TrackerComponent.h"
@@ -1518,7 +1519,7 @@ private:
         }
         juce::String getTooltipForRow (int) override
         {
-            return page.from == From::plugins ? tr ("Click to load this plugin on the track and hear it (Ctrl+Z goes back)")
+            return page.from == From::plugins ? trKeys ("Click to load this plugin on the track and hear it ({0} goes back)", { ui::keytext::action ("edit.undo") })
                                               : tr ("Click to use this sound; the arrow plays it without choosing it");
         }
         InstrumentPage& page;

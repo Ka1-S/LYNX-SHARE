@@ -1,4 +1,5 @@
 #include "ui/AudioEditor.h"
+#include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "engine/SafeWrite.h"
 
@@ -290,8 +291,8 @@ public:
             addAndMakeVisible (b);
         };
         setupIcon (menuButton, tr ("Menu: file, edit, tools, regions, view"));
-        setupIcon (undoButton, tr ("Undo") + " (Ctrl+Z)");
-        setupIcon (redoButton, tr ("Redo") + " (Ctrl+Y)");
+        setupIcon (undoButton, tr ("Undo") + " (" + ui::keytext::chordText ("Ctrl+Z") + ")"); // (issue #393: ⌘Z on a Mac)
+        setupIcon (redoButton, tr ("Redo") + " (" + ui::keytext::chordText ("Ctrl+Y") + ")");
         setupIcon (historyButton, tr ("Undo history"));
         setupIcon (recordButton, tr ("Record") + " (R)");
         setupIcon (recordMenuButton, tr ("What and when to record"));
