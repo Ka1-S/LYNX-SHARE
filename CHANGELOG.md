@@ -363,7 +363,7 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   ran its bands an octave lower in the export, so the highs above 10 kHz came out 4 to 9 dB quieter than what you heard
   and the export sounded thinner. EQUO now renders as it plays, with or without that option; its own Oversample switch
   still works in both. Through the reported Master chain (Fruity Compressor, Maximus off, EQUO, Parametric EQ 2, Fruity
-  Limiter, Emphasizer) the export is now the same as playback at 44.1 and 48 kHz.
+  Limiter, Emphasizer) the export now sounds the same as playback at 44.1 and 48 kHz.
 - Hosted plugins are told where playback really is. With nothing in the Playlist, Song mode plays on, but plugins were
   told it looped one bar, so a synced arpeggiator or step sequencer restarted at every bar line. With the loop switch off
   and a loop range kept, they were told the transport loops that range, and the block at the song's end said a position
