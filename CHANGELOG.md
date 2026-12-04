@@ -363,6 +363,10 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   FL Studio 360) and 32 x Surge XT **961 MB** (was 1,045; FL Studio 963).
 
 **Fixed**
+- Helix's channel window (and the Wavecoil plugin's editor) no longer writes past the end of its macro controls (#396).
+  Since macros 5 to 8 were added, opening it filled eight macro slots into room for four: builds with libstdc++
+  assertions (Fedora's RPM build, whose LV2 step opens the editor) aborted, and other builds overwrote memory. Its first
+  macro row now holds macros 1 to 4 again, and 5 to 8 stay in their own row. Reported by ycollet.
 - Hosted plugins are told where playback really is. With nothing in the Playlist, Song mode plays on, but plugins were
   told it looped one bar, so a synced arpeggiator or step sequencer restarted at every bar line. With the loop switch off
   and a loop range kept, they were told the transport loops that range, and the block at the song's end said a position
