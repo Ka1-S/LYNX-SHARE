@@ -22,7 +22,7 @@
       "**Changing the tempo with a long warped clip no longer freezes LYNX** (#381): the new stretch renders in the background while the clip keeps playing.",
       "**Linux**: closing Shrub's and other web-view plugins' editors no longer hangs LYNX (#359); drags from Qt, GTK and COSMIC file managers show their outline and drop into third-party plugin windows (#332, #334, #347); touchpad pinch zoom (#290).",
       "**Text that doesn't fit is cut with …** instead of squeezed (#379); the Chord helper reads the chords before the selected one (#369); Newtone's knobs move and keep their value (#372).",
-      "**Also fixed**: GitHub issues #331, #336, #337, #342, #346, #348, #350, #357, #360, #385, #387, #389, #393 and #396, and the Discord reports on stretched loops and the Simple layout."
+      "**Also fixed**: GitHub issues #331, #336, #337, #342, #346, #348, #350, #357, #360, #385, #387, #389, #393, #396 and #397, and the Discord reports on stretched loops and the Simple layout."
     ],
     "known": [
       "#199, #223, #253, #333 and #338 wait for the reporters' answers or files. The Mac menu bar and the macOS keys were tested on CI only. M4A / AAC samples on Linux need ffmpeg."

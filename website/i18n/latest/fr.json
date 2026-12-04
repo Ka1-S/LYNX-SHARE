@@ -12,6 +12,6 @@
 "u.0.1.33.f0": "<strong>Changer le tempo avec un long clip warpé ne fige plus LYNX</strong> (#381) : le nouvel étirement se calcule en arrière-plan pendant que le clip continue de jouer.",
 "u.0.1.33.f1": "<strong>Linux</strong> : fermer les éditeurs de Shrub et d'autres plugins à vue web ne bloque plus LYNX (#359) ; les glissés depuis les gestionnaires de fichiers Qt, GTK et COSMIC affichent leur contour et se déposent dans les fenêtres de plugins tiers (#332, #334, #347) ; zoom par pincement sur le pavé tactile (#290).",
 "u.0.1.33.f2": "<strong>Le texte qui ne tient pas est coupé avec …</strong> au lieu d'être tassé (#379) ; l'Assistant d'accords lit les accords qui précèdent celui qui est sélectionné (#369) ; les potards de Newtone bougent et gardent leur valeur (#372).",
-"u.0.1.33.f3": "<strong>Également corrigés</strong> : les tickets GitHub #331, #336, #337, #342, #346, #348, #350, #357, #360, #385, #387, #389, #393 et #396, et les signalements Discord sur les boucles étirées et la disposition simple.",
+"u.0.1.33.f3": "<strong>Également corrigés</strong> : les tickets GitHub #331, #336, #337, #342, #346, #348, #350, #357, #360, #385, #387, #389, #393, #396 et #397, et les signalements Discord sur les boucles étirées et la disposition simple.",
 "u.0.1.33.k0": "#199, #223, #253, #333 et #338 attendent les réponses ou les fichiers de ceux qui les ont signalés. La barre de menus du Mac et les touches macOS n'ont été testées que sur la CI. Les samples M4A / AAC sous Linux ont besoin de ffmpeg."
 }

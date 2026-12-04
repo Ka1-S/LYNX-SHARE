@@ -12,6 +12,6 @@
 "u.0.1.33.f0": "<strong>Mudar o andamento com um clipe longo com warp não congela mais o LYNX</strong> (#381): o novo stretch é calculado em segundo plano enquanto o clipe continua tocando.",
 "u.0.1.33.f1": "<strong>Linux</strong>: fechar os editores do Shrub e de outros plugins com web view não trava mais o LYNX (#359); arrastes de gerenciadores de arquivos Qt, GTK e COSMIC mostram o contorno e caem dentro de janelas de plugins de terceiros (#332, #334, #347); zoom com pinça no touchpad (#290).",
 "u.0.1.33.f2": "<strong>Texto que não cabe é cortado com …</strong> em vez de espremido (#379); o Assistente de acordes lê os acordes antes do selecionado (#369); os knobs do Newtone se movem e mantêm o valor (#372).",
-"u.0.1.33.f3": "<strong>Também corrigido</strong>: as issues do GitHub #331, #336, #337, #342, #346, #348, #350, #357, #360, #385, #387, #389, #393 e #396, e os relatos no Discord sobre loops esticados e o layout Simple.",
+"u.0.1.33.f3": "<strong>Também corrigido</strong>: as issues do GitHub #331, #336, #337, #342, #346, #348, #350, #357, #360, #385, #387, #389, #393, #396 e #397, e os relatos no Discord sobre loops esticados e o layout Simple.",
 "u.0.1.33.k0": "#199, #223, #253, #333 e #338 aguardam as respostas ou os arquivos de quem os relatou. A barra de menus do Mac e as teclas do macOS foram testadas só no CI. Samples M4A / AAC no Linux precisam do ffmpeg."
 }
