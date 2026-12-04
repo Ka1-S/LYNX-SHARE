@@ -1,5 +1,5 @@
 ---
-source: 147d6d2359
+source: df14a107f8
 ---
 Há duas formas de trabalhar em um projeto com outras pessoas, e as duas estão em `Arquivo › Sessão online`. Um pacote é um arquivo que você manda a um amigo, que devolve uma parte. Não precisa de rede, conta nem servidor. Uma sessão ao vivo conecta todo mundo pela internet por meio do relay do LYNX SHARE, e cada alteração chega a todos. Até 4 pessoas participam de um projeto, você incluído.
 
@@ -108,7 +108,7 @@ Uma sessão ao vivo só se conecta enquanto você está em uma. Tudo passa pelo 
 ## Bom saber
 
 - `Só a própria parte` é uma cortesia entre músicos, não proteção contra cópia. O pacote é um zip comum.
-- Todos em uma sessão devem usar o LYNX SHARE 0.1.33. Um convidado na 0.1.32 consegue entrar e editar, mas toca com os efeitos ligados um insert cujos efeitos estão desligados, e não mostra as faixas fixadas nem as notas de faixas e inserts; nenhum dos lados é avisado. Em uma sessão hospedada na 0.1.32, o interruptor de efeitos, as faixas fixadas e as notas de um convidado na 0.1.33 não permanecem. Um convidado na 0.1.31.x também mantém o próprio andamento e as próprias configurações do projeto, e o anfitrião é avisado disso. O resumo do pacote avisa quando as versões diferem.
+- Todos em uma sessão devem usar o LYNX SHARE 0.1.33. Um convidado na 0.1.32 consegue entrar e editar, mas toca com os efeitos ligados um insert cujos efeitos estão desligados, e não mostra as faixas fixadas nem as notas de faixas e inserts; o lado na 0.1.33 mostra um aviso pedindo para atualizar. Em uma sessão hospedada na 0.1.32, o interruptor de efeitos, as faixas fixadas e as notas de um convidado na 0.1.33 não permanecem. Um convidado na 0.1.31.x também mantém o próprio andamento e as próprias configurações do projeto, e o anfitrião é avisado disso. O resumo do pacote avisa quando as versões diferem.
 - Ainda não compartilhados em uma sessão ao vivo: VCAs, o volume principal, moduladores, a grade de clipes, grooves, snapshots de mix e o visual do Master. Uma mudança em um deles fica só no seu computador, e uma dica avisa isso na primeira vez.
 - Um convidado cuja conexão cai reconecta sozinho e mantém as edições dele.
 - Se o LYNX SHARE de quem criou a sessão fechar durante ela, na próxima abertura ele oferece retomá-la, e os convidados reconectam sozinhos.
