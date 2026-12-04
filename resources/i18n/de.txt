@@ -11923,6 +11923,7 @@ countries: de at ch li lu
 "Minute" = "Minute"
 "Second" = "Sekunde"
 "Sample rate (Hz)" = "Abtastrate (Hz)"
+"Sample rate (kHz)" = "Abtastrate (kHz)"
 "Bit depth or bitrate" = "Bittiefe oder Bitrate"
 "Stem name (mixer track or channel; Master for one file)" = "Stem-Name (Mixer-Insert oder Kanal; Master für eine einzelne Datei)"
 "Mixer track of the stem (same as $track)" = "Mixer-Insert des Stems (wie $track)"

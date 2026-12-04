@@ -11923,6 +11923,7 @@ countries: cn sg
 "Minute" = "分钟"
 "Second" = "秒"
 "Sample rate (Hz)" = "采样率（Hz）"
+"Sample rate (kHz)" = "采样率（kHz）"
 "Bit depth or bitrate" = "位深或比特率"
 "Stem name (mixer track or channel; Master for one file)" = "分轨名称（混音插入轨或通道；单个文件时为主控）"
 "Mixer track of the stem (same as $track)" = "分轨的混音插入轨（与 $track 相同）"

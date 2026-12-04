@@ -11923,6 +11923,7 @@ countries: jp
 "Minute" = "分"
 "Second" = "秒"
 "Sample rate (Hz)" = "サンプルレート (Hz)"
+"Sample rate (kHz)" = "サンプルレート (kHz)"
 "Bit depth or bitrate" = "ビット深度またはビットレート"
 "Stem name (mixer track or channel; Master for one file)" = "ステム名 (ミキサーインサートまたはチャンネル。1ファイルの場合はマスター)"
 "Mixer track of the stem (same as $track)" = "ステムのミキサーインサート ($track と同じ)"

@@ -11923,6 +11923,7 @@ countries: tr
 "Minute" = "Dakika"
 "Second" = "Saniye"
 "Sample rate (Hz)" = "Örnekleme hızı (Hz)"
+"Sample rate (kHz)" = "Örnekleme hızı (kHz)"
 "Bit depth or bitrate" = "Bit derinliği veya bitrate"
 "Stem name (mixer track or channel; Master for one file)" = "Stem adı (mixer insert'i veya kanal; tek dosya için Master)"
 "Mixer track of the stem (same as $track)" = "Stem'in mixer insert'i ($track ile aynı)"

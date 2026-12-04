@@ -11923,6 +11923,7 @@ countries: kr
 "Minute" = "분"
 "Second" = "초"
 "Sample rate (Hz)" = "샘플 레이트 (Hz)"
+"Sample rate (kHz)" = "샘플 레이트 (kHz)"
 "Bit depth or bitrate" = "비트 심도 또는 비트레이트"
 "Stem name (mixer track or channel; Master for one file)" = "스템 이름 (믹서 인서트 또는 채널, 파일 하나일 때는 마스터)"
 "Mixer track of the stem (same as $track)" = "스템의 믹서 인서트 ($track과 동일)"

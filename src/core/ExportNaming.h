@@ -46,6 +46,7 @@ inline constexpr Wildcard wildcards[] = {
     { "$bpm", TR_NOOP ("Tempo (BPM)"), "128" },
     { "$key", TR_NOOP ("Project key"), "A minor" },
     { "$samplerate", TR_NOOP ("Sample rate (Hz)"), "48000" },
+    { "$sampleratekhz", TR_NOOP ("Sample rate (kHz)"), "48" }, // (issue #392: 44.1, 48, 88.2, 96)
     { "$bitdepth", TR_NOOP ("Bit depth or bitrate"), "24bit" },
     { "$format", TR_NOOP ("Format"), "WAV" },
     { "$track", TR_NOOP ("Stem name (mixer track or channel; Master for one file)"), "Master" },
@@ -96,6 +97,21 @@ inline std::string monthName (int month)
 }
 
 // The value of `token` (without "$"), or false when it is not a wildcard. `take` is the take number to use.
+// Issue #392: the sample rate in kHz as people write it: 44.1, 48, 88.2, 96, 176.4, 22.05; no trailing zeros, a decimal point
+// only when the rate is not a whole number of kHz.
+inline std::string khzText (int hz)
+{
+    auto s = std::to_string (hz / 1000);
+    if (auto frac = hz % 1000; frac > 0)
+    {
+        auto digits = std::to_string (1000 + frac).substr (1); // (three digits: 100 -> "100", 50 -> "050")
+        while (! digits.empty() && digits.back() == '0')
+            digits.pop_back();
+        s += "." + digits;
+    }
+    return s;
+}
+
 inline bool valueOf (std::string_view token, const Context& c, int take, std::string& out)
 {
     if (token == "project") out = c.project;
@@ -112,6 +128,7 @@ inline bool valueOf (std::string_view token, const Context& c, int take, std::st
     else if (token == "bpm") out = bpmText (c.bpm);
     else if (token == "key") out = c.key;
     else if (token == "samplerate") out = std::to_string (c.sampleRate);
+    else if (token == "sampleratekhz") out = khzText (c.sampleRate);
     else if (token == "bitdepth") out = c.bitDepth;
     else if (token == "format") out = c.format;
     else if (token == "track" || token == "insert") out = c.track;

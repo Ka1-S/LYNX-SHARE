@@ -31,6 +31,7 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   as in FL Studio. PR #384 by @DERALKERAL.
 
 **Added**
+- Render file names: `$sampleratekhz` writes the sample rate in kHz (44.1, 48, 88.2, 96), next to `$samplerate` in Hz (#392).
 - **The Interface font list shows each font in itself** (#388): Settings › General › Interface font draws every family of
   its list in that family, so you can pick a font by its looks. A font loads only when its row comes into view and stays
   cached, so the list opens as fast as before, even with hundreds of fonts. Symbol and icon fonts (Wingdings, Webdings,

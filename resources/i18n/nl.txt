@@ -11923,6 +11923,7 @@ countries: nl be
 "Minute" = "Minuut"
 "Second" = "Seconde"
 "Sample rate (Hz)" = "Samplefrequentie (Hz)"
+"Sample rate (kHz)" = "Samplefrequentie (kHz)"
 "Bit depth or bitrate" = "Bitdiepte of bitrate"
 "Stem name (mixer track or channel; Master for one file)" = "Stemnaam (mixer-insert of kanaal; Master voor één bestand)"
 "Mixer track of the stem (same as $track)" = "Mixer-insert van de stem (zelfde als $track)"

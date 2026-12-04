@@ -11923,6 +11923,7 @@ countries: id
 "Minute" = "Menit"
 "Second" = "Detik"
 "Sample rate (Hz)" = "Sample rate (Hz)"
+"Sample rate (kHz)" = "Sample rate (kHz)"
 "Bit depth or bitrate" = "Bit depth atau bitrate"
 "Stem name (mixer track or channel; Master for one file)" = "Nama stem (insert mixer atau channel; Master untuk satu file)"
 "Mixer track of the stem (same as $track)" = "Insert mixer dari stem (sama dengan $track)"

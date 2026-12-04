@@ -11923,6 +11923,7 @@ countries: fr be ch ca lu
 "Minute" = "Minute"
 "Second" = "Seconde"
 "Sample rate (Hz)" = "Fréquence d'échantillonnage (Hz)"
+"Sample rate (kHz)" = "Fréquence d'échantillonnage (kHz)"
 "Bit depth or bitrate" = "Profondeur de bits ou débit"
 "Stem name (mixer track or channel; Master for one file)" = "Nom du stem (insert du Mixer ou canal ; Master pour un seul fichier)"
 "Mixer track of the stem (same as $track)" = "Insert du Mixer du stem (comme $track)"

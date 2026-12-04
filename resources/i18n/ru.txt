@@ -11923,6 +11923,7 @@ countries: ru by kz
 "Minute" = "Минута"
 "Second" = "Секунда"
 "Sample rate (Hz)" = "Частота дискретизации (Hz)"
+"Sample rate (kHz)" = "Частота дискретизации (kHz)"
 "Bit depth or bitrate" = "Разрядность или битрейт"
 "Stem name (mixer track or channel; Master for one file)" = "Имя стема (инсерт микшера или канал; Мастер для одного файла)"
 "Mixer track of the stem (same as $track)" = "Инсерт микшера для стема (как $track)"
