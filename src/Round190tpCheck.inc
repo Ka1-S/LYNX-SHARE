@@ -160,8 +160,10 @@
             const auto hintOff = pl.hintAt ({ hx, row (2).getCentreY() }).text;
             trackmovedrag::plainDragMoves = true;
             const auto hintOn = pl.hintAt ({ hx, row (2).getCentreY() }).text;
+            // (rollup 0.1.33: the hint's key as tr() writes it on this platform: "[Alt]" on Linux / Windows, "[⌥]" on macOS, #393)
+            const auto altDrag = juce::String::fromUTF8 (lynx::keytext::platformText ("[Alt] drag", lynx::keytext::displayOs()).c_str());
             check (tag + "the header hint: \"drag: move up / down\" (on), \"[Alt] drag\" (off)",
-                   hintOn.contains ("drag: move up / down") && ! hintOn.contains ("[Alt] drag") && hintOff.contains ("[Alt] drag: move"), hintOn);
+                   hintOn.contains ("drag: move up / down") && ! hintOn.contains (altDrag) && hintOff.contains (altDrag + ": move"), hintOn + " | " + hintOff);
             if (pattern && shots.isNotEmpty())
             {
                 ui.setHintForSnapshot (pl.hintAt ({ hx, row (2).getCentreY() }));
