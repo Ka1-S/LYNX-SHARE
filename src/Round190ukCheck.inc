@@ -358,7 +358,11 @@
                         continue;
                     const auto plain = keyText.replace (juce::String::fromUTF8 ("\xe2\x8c\x98"), "Ctrl+").replace (juce::String::fromUTF8 ("\xe2\x8c\xa5"), "Alt+")
                                            .replace ("++", "+").replace ("Strg", "Ctrl").trim();
-                    if (const auto c = keys::parseChord (plain.toStdString()))
+                    // (issue #393: a Mac menu writes "⇧⌘S", the others "Ctrl+Shift+S"; core/KeyText.h reads both)
+                    auto c = std::optional<keys::Chord> (keytext::parseLabel (keyText.trim().toStdString(), keytext::displayOs()));
+                    if (! c->isValid())
+                        c = keys::parseChord (plain.toStdString());
+                    if (c.has_value() && c->isValid())
                         if (const auto* r = oskeys::reservedChord (*c, host); r != nullptr && ! r->flKeeps && r->lynxAction == nullptr)
                             shown.add (where + " > " + item.text.upToFirstOccurrenceOf ("\t", false, false) + " (" + keyText + ": " + r->what + ")");
                 }

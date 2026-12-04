@@ -61,11 +61,11 @@ TEST (keysheet190sj_fl_keys_and_the_sheet_text)
     CHECK (text ("pianoRoll.transposeUp") == "Shift+Up/Down/Left/Right");
     CHECK (text ("pianoRoll.octaveUp") == "Ctrl+Up/Down");
     CHECK (text ("playlist.selectAll") == "Ctrl+A/C/X/V/B");
-    // macOS: FL for Mac's names (Cmd for Ctrl, Opt for Alt; core/ModifierMap.h, the editors' flmods)
-    CHECK (text ("view.typingPiano", Os::mac) == "\xe2\x8c\x98+T");
-    CHECK (text ("pianoRoll.octaveUp", Os::mac) == "\xe2\x8c\x98+Up/Down");
-    CHECK (text ("pianoRoll.muteNotes", Os::mac) == "\xe2\x8c\xa5+M / Shift+\xe2\x8c\xa5+M");
-    CHECK (text ("pianoRoll.transposeUp", Os::mac) == "Shift+Up/Down/Left/Right");
+    // macOS: FL for Mac's keys (Cmd for Ctrl, Opt for Alt; core/ModifierMap.h, the editors' flmods) in Apple's style (issue #393)
+    CHECK (text ("view.typingPiano", Os::mac) == "\xe2\x8c\x98T");                                                   // ⌘T
+    CHECK (text ("pianoRoll.octaveUp", Os::mac) == "\xe2\x8c\x98\xe2\x86\x91/\xe2\x86\x93");                          // ⌘↑/↓
+    CHECK (text ("pianoRoll.muteNotes", Os::mac) == "\xe2\x8c\xa5M / \xe2\x8c\xa5\xe2\x87\xa7M");                     // ⌥M / ⌥⇧M
+    CHECK (text ("pianoRoll.transposeUp", Os::mac) == "\xe2\x87\xa7\xe2\x86\x91/\xe2\x86\x93/\xe2\x86\x90/\xe2\x86\x92"); // ⇧↑/↓/←/→
 
     // FL's editor keys (REA 167j): Shift+Up/Down a semitone, Ctrl+Up/Down an octave, Shift+Left/Right a grid step; the
     // plain arrows are actions of their own since round 190tb (FL scrolls with them; core/ArrowKeys.h)
