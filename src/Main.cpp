@@ -2537,7 +2537,10 @@ public:
             // FL natives on the Master; also in --selftest): src/engine/Export397Test.cpp
             juce::String log;
             const auto i = args.indexOf ("--round190uztest");
-            const auto project = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            // (only an .flp / .lynx counts: Windows' command line can carry other words after the report)
+            const auto project = i + 2 < args.size() && (args[i + 2].unquoted().endsWithIgnoreCase (".flp") || args[i + 2].unquoted().endsWithIgnoreCase (".lynx"))
+                                     ? args[i + 2].unquoted()
+                                     : juce::String();
             const auto result = lynx::export397SelfTest ([&log] (const juce::String& line) { log << line << "\n"; }, project, true);
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190uz=" + result + "\n");
             setApplicationReturnValue (result.startsWith ("OK") ? 0 : 1);
@@ -4315,7 +4318,10 @@ public:
         {
             // LYNX.exe --freezetest prefix [project]: round 190ay's Freeze end to end, off-screen (see runFreezeTest)
             const auto i = args.indexOf ("--freezetest");
-            const auto project = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            // (only an .flp / .lynx counts: Windows' command line can carry other words after the report)
+            const auto project = i + 2 < args.size() && (args[i + 2].unquoted().endsWithIgnoreCase (".flp") || args[i + 2].unquoted().endsWithIgnoreCase (".lynx"))
+                                     ? args[i + 2].unquoted()
+                                     : juce::String();
             // a word after the project: "keep" = freeze, save prefix-frozen.lynx and stop (the audio stays);
             // "measure" = only load and render the project, for the memory and time of a process of its own
             const auto mode = i + 3 < args.size() && ! args[i + 3].startsWith ("--") ? args[i + 3].unquoted() : juce::String();
@@ -4589,7 +4595,10 @@ public:
             // Interface size and window width: each item on the toolbar or in its overflow), every preset's toolbar at
             // 80-175 % on 1280 / 1920 px screens, the overflow menus; exit 0 = the walk passed (src/ToolbarShot190qg.inc)
             const auto i = args.indexOf ("--toolbarshot190qg");
-            const auto project = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            // (only an .flp / .lynx counts: Windows' command line can carry other words after the report)
+            const auto project = i + 2 < args.size() && (args[i + 2].unquoted().endsWithIgnoreCase (".flp") || args[i + 2].unquoted().endsWithIgnoreCase (".lynx"))
+                                     ? args[i + 2].unquoted()
+                                     : juce::String();
             setApplicationReturnValue (runToolbarShot190qg (args[i + 1].unquoted(), project) ? 0 : 1);
             quit();
             return;
@@ -4602,7 +4611,10 @@ public:
             // recording, the "Last saved" status in its four states, Live's control bar with every button idle / hover /
             // pressed / lit, the "⋯" menus, and a report of the parts' bounds
             const auto i = args.indexOf ("--toolbarshot190iv");
-            const auto project = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            // (only an .flp / .lynx counts: Windows' command line can carry other words after the report)
+            const auto project = i + 2 < args.size() && (args[i + 2].unquoted().endsWithIgnoreCase (".flp") || args[i + 2].unquoted().endsWithIgnoreCase (".lynx"))
+                                     ? args[i + 2].unquoted()
+                                     : juce::String();
             runToolbarShot190iv (args[i + 1].unquoted(), project);
             quit();
             return;
@@ -4614,7 +4626,10 @@ public:
             // clips, some playing and waiting, at the size of LYNX_SNAPSHOT_SIZE (round 181a); with a project (.lynx,
             // .flp, .als), that project's grid instead (round 181c: a Live set's Session view as LYNX imports it)
             const auto i = args.indexOf ("--gridshot");
-            const auto project = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            // (only an .flp / .lynx counts: Windows' command line can carry other words after the report)
+            const auto project = i + 2 < args.size() && (args[i + 2].unquoted().endsWithIgnoreCase (".flp") || args[i + 2].unquoted().endsWithIgnoreCase (".lynx"))
+                                     ? args[i + 2].unquoted()
+                                     : juce::String();
             runGridShot (args[i + 1].unquoted(), project);
             quit();
             return;
@@ -4854,7 +4869,10 @@ public:
         if (args.contains ("--mixerqolshot190qh"))
         {
             const auto i = args.indexOf ("--mixerqolshot190qh");
-            const auto project = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            // (only an .flp / .lynx counts: Windows' command line can carry other words after the report)
+            const auto project = i + 2 < args.size() && (args[i + 2].unquoted().endsWithIgnoreCase (".flp") || args[i + 2].unquoted().endsWithIgnoreCase (".lynx"))
+                                     ? args[i + 2].unquoted()
+                                     : juce::String();
             setApplicationReturnValue (runMixerQolShot190qh (args[i + 1].unquoted(), project) ? 0 : 1);
             quit();
             return;
@@ -4976,7 +4994,10 @@ public:
         if (args.contains ("--playlistview190soshot"))
         {
             const auto i = args.indexOf ("--playlistview190soshot");
-            const auto project = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            // (only an .flp / .lynx counts: Windows' command line can carry other words after the report)
+            const auto project = i + 2 < args.size() && (args[i + 2].unquoted().endsWithIgnoreCase (".flp") || args[i + 2].unquoted().endsWithIgnoreCase (".lynx"))
+                                     ? args[i + 2].unquoted()
+                                     : juce::String();
             setApplicationReturnValue (runPlaylistView190soShot (args[i + 1].unquoted(), project) ? 0 : 1);
             quit();
             return;
@@ -5598,7 +5619,10 @@ public:
             // playing, a launch waiting (both blink phases), a stop waiting, recording, the status pie at 25 / 50 / 75 % —
             // and the same with Animations off, then round 181a's look (the option); prefix-checks.txt
             const auto i = args.indexOf ("--design190igs4shot");
-            const auto project = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            // (only an .flp / .lynx counts: Windows' command line can carry other words after the report)
+            const auto project = i + 2 < args.size() && (args[i + 2].unquoted().endsWithIgnoreCase (".flp") || args[i + 2].unquoted().endsWithIgnoreCase (".lynx"))
+                                     ? args[i + 2].unquoted()
+                                     : juce::String();
             runDesign190igS4Shot (args[i + 1].unquoted(), project);
             quit();
             return;
@@ -5644,7 +5668,10 @@ public:
         {
             // LYNX --discord190qushot <folder> [lanes.flp] (round 190qu, Discord 11-24): keys, Clip View, lanes, Simple, Track-only
             const auto i = args.indexOf ("--discord190qushot");
-            const auto project = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            // (only an .flp / .lynx counts: Windows' command line can carry other words after the report)
+            const auto project = i + 2 < args.size() && (args[i + 2].unquoted().endsWithIgnoreCase (".flp") || args[i + 2].unquoted().endsWithIgnoreCase (".lynx"))
+                                     ? args[i + 2].unquoted()
+                                     : juce::String();
             setApplicationReturnValue (runDiscordShot190qu (args[i + 1].unquoted(), project) ? 0 : 1);
             quit();
             return;
@@ -5662,7 +5689,10 @@ public:
         {
             // LYNX --smarttipshot190ok <folder> [project.flp] (round 190ok, D1): the smart-disable tip at 100 / 150 %
             const auto i = args.indexOf ("--smarttipshot190ok");
-            const auto project = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            // (only an .flp / .lynx counts: Windows' command line can carry other words after the report)
+            const auto project = i + 2 < args.size() && (args[i + 2].unquoted().endsWithIgnoreCase (".flp") || args[i + 2].unquoted().endsWithIgnoreCase (".lynx"))
+                                     ? args[i + 2].unquoted()
+                                     : juce::String();
             setApplicationReturnValue (runSmartTipShot190ok (args[i + 1].unquoted(), project) ? 0 : 1);
             quit();
             return;
