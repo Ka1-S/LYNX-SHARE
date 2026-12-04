@@ -220,9 +220,9 @@
                     if (i.contains ("Move down"))
                         moveDown = i;
                 }
-                // (rollup 0.1.33: the keys as this platform names them in menus: Alt+Up on Linux / Windows, ⌥+Up on macOS)
-                const auto upKey = juce::String::fromUTF8 (lynx::modmap::keyNames ("Alt+Up", lynx::modmap::hostOs()).c_str());
-                const auto downKey = juce::String::fromUTF8 (lynx::modmap::keyNames ("Alt+Down", lynx::modmap::hostOs()).c_str());
+                // (rollup 0.1.33: the keys as this platform names them in menus: Alt+Up on Linux / Windows, ⌥↑ on macOS, issue #393)
+                const auto upKey = juce::String::fromUTF8 (lynx::keys::displayString ({ lynx::keys::up, lynx::keys::alt }).c_str());
+                const auto downKey = juce::String::fromUTF8 (lynx::keys::displayString ({ lynx::keys::down, lynx::keys::alt }).c_str());
                 check (tag + "the track menu's Move up / down show Alt+Up / Alt+Down", moveUp.contains (upKey) && moveDown.contains (downKey),
                        moveUp + " | " + moveDown + " (expected " + upKey + " / " + downKey + ")");
                 if (pattern && shots.isNotEmpty())
