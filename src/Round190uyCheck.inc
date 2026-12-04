@@ -1,0 +1,77 @@
+    // Round 190uy (0.1.33 release, from round 190ux's VERIFY): a 0.1.32 copy still joins a 0.1.33 Online session (protocol 4)
+    // but plays an insert whose effects are switched off with its effects on, shows no pinned tracks or notes, and as the
+    // host puts a 0.1.33 guest's back; nobody was told. Round 190rj's host notice ("{0} uses LYNX SHARE {1}: update it...")
+    // now names those items for a guest before 0.1.33 (with the tempo and project settings for one before 0.1.32), and a
+    // 0.1.33 guest of an older host is told to ask the host to update; the host's version is the "savedBy" stamp at the
+    // head of the snapshot's song (no protocol change, both directions still join).
+    // Checks: the version gate (live::missesInsertItems, with keepsOwnSettings); this build's snapshot song (the same
+    // ProjectFile::toJson the host sends) carries its version near the head and reads back silent; a 0.1.32 / 0.1.31.2
+    // stamp reads back and gets the notice, an unstamped song none; the three notices in every language (translated,
+    // their name and version filled in), in English as shown.
+    // Included in the app class of Main.cpp; --round190uytest <report> and --selftest "round190uy". No window, no network.
+    juce::String round190uyCheck (juce::String& log)
+    {
+        using namespace lynx;
+        juce::String result = "OK";
+        const auto check = [&] (const juce::String& what, bool ok, const juce::String& detail = {}) {
+            log << (ok ? "ok   " : "FAIL ") << what << (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()) << "\n";
+            if (! ok && result == "OK")
+                result = "ERROR " + what;
+        };
+        const std::string self = JUCE_APPLICATION_VERSION_STRING;
+        // 1. the gate
+        check ("this build is 0.1.33 or later", safety::compareVersions (self, live::insertItemsSince) >= 0, juce::String (self));
+        struct Case
+        {
+            const char* other;
+            bool notice;
+        };
+        for (const auto& c : { Case { "0.1.32", true }, Case { "0.1.32.1", true }, Case { "0.1.31.2", true }, Case { "0.1.30", true },
+                               Case { "0.1.33", false }, Case { "0.1.34", false }, Case { "", false } })
+            check ("gate: the other side " + juce::String (*c.other ? c.other : "(no version)") + (c.notice ? " gets the notice" : " is silent"),
+                   live::missesInsertItems (c.other, self) == c.notice && ! live::missesInsertItems (c.other, c.other));
+        check ("gate: a 0.1.31.2 guest gets the combined notice, a 0.1.32 one the insert items only",
+               live::keepsOwnSettings ("0.1.31.2", self) && live::missesInsertItems ("0.1.31.2", self) && ! live::keepsOwnSettings ("0.1.32", self)
+                   && live::missesInsertItems ("0.1.32", self));
+        // 2. the host's version from the snapshot's song (the guest reads the first 1024 characters)
+        Song song = Song::makeDefault();
+        const auto json = ProjectFile::toJson (song);
+        const auto at = json.indexOf ("\"savedBy\"");
+        const auto head = json.substring (0, 1024).toStdString();
+        check ("the snapshot song carries this build's version at its head", at >= 0 && at < 200 && live::savedByOf (head) == self,
+               "at " + juce::String (at) + ", read " + juce::String (live::savedByOf (head)));
+        check ("a host of this version: no notice", ! live::missesInsertItems (live::savedByOf (head), self));
+        for (const char* older : { "0.1.32", "0.1.31.2" })
+        {
+            const auto stamped = json.replaceFirstOccurrenceOf ("\"" + juce::String (self) + "\"", "\"" + juce::String (older) + "\"").substring (0, 1024).toStdString();
+            check ("a host of " + juce::String (older) + ": read and noticed", live::savedByOf (stamped) == older && live::missesInsertItems (live::savedByOf (stamped), self));
+        }
+        check ("an unstamped song: no notice", live::savedByOf (ProjectFile::toJson (song, false).substring (0, 1024).toStdString()).empty());
+        // 3. the notices in every language
+        const char* const hostItems = "{0} uses LYNX SHARE {1}: update it so the Mixer's effects switches, pinned tracks and notes stay in sync";
+        const char* const hostBoth = "{0} uses LYNX SHARE {1}: update it so the tempo, project settings, the Mixer's effects switches, pinned tracks and notes stay in sync";
+        const char* const guestItems = "The host uses LYNX SHARE {0}: ask the host to update it so the Mixer's effects switches, pinned tracks and notes stay in sync";
+        const auto languageWas = i18n::current();
+        int languages = 0;
+        juce::StringArray untranslated;
+        for (const auto& l : i18n::languages())
+        {
+            const juce::String id (l.id);
+            if (id == "en")
+                continue;
+            ++languages;
+            i18n::apply (id);
+            const auto a = tr (hostItems, { "Ana", "0.1.32" }), b = tr (hostBoth, { "Ana", "0.1.31.2" }), c = tr (guestItems, { "0.1.32" });
+            const bool ok = a != juce::String (hostItems).replace ("{0}", "Ana").replace ("{1}", "0.1.32") && a.contains ("Ana") && a.contains ("0.1.32")
+                         && b.contains ("Ana") && b.contains ("0.1.31.2") && b != a && c.contains ("0.1.32") && ! c.contains ("{0}") && ! a.contains ("{");
+            if (! ok)
+                untranslated.add (id);
+        }
+        i18n::apply ("en");
+        check ("the three notices translated in " + juce::String (languages) + " languages", languages == 14 && untranslated.isEmpty(), untranslated.joinIntoString (", "));
+        const auto shown = tr (guestItems, { "0.1.32" });
+        check ("guest notice in English", shown == "The host uses LYNX SHARE 0.1.32: ask the host to update it so the Mixer's effects switches, pinned tracks and notes stay in sync", shown);
+        check ("host notice in English", tr (hostItems, { "Ana", "0.1.32" }).startsWith ("Ana uses LYNX SHARE 0.1.32: update it so the Mixer's"));
+        i18n::apply (languageWas);
+        return result;
+    }

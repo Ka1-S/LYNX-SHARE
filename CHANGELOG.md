@@ -347,6 +347,10 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   FL's "Close FL Studio": File › Exit, with the save question (in a plugin or tool window it closes that window). Windows
   keeps every FL key. Manage shortcuts warns before you give an action a key the system keeps, and a key you choose
   yourself stays yours; your saved shortcuts are kept and only the old defaults move. Suggested by stabbing-emoji.
+- Online sessions: when someone joins with LYNX SHARE 0.1.32, the host's notice now says to update it because the Mixer's
+  effects switches, pinned tracks and notes won't match (0.1.31.x guests also get the tempo and project settings line, as
+  before). A 0.1.33 guest who joins a 0.1.32 host is told to ask the host to update, because those items go back there.
+  Both versions still join each other.
 
 **Performance**
 - **Less CPU while stopped.** LYNX SHARE's own effects, and the devices inside Patcher racks and Live's racks, now rest once

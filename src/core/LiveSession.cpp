@@ -1592,4 +1592,31 @@ bool keepsOwnSettings (const std::string& guestVersion, const std::string& hostV
     return ! guestVersion.empty() && guestVersion != hostVersion && safety::compareVersions (guestVersion, settingsSyncSince) < 0;
 }
 
+// round 190uy
+bool missesInsertItems (const std::string& otherVersion, const std::string& ownVersion)
+{
+    return ! otherVersion.empty() && otherVersion != ownVersion && safety::compareVersions (otherVersion, insertItemsSince) < 0
+        && safety::compareVersions (ownVersion, insertItemsSince) >= 0;
+}
+
+std::string savedByOf (const std::string& json)
+{
+    const auto key = json.find ("\"savedBy\"");
+    if (key == std::string::npos)
+        return {};
+    auto i = key + 9;
+    while (i < json.size() && (json[i] == ' ' || json[i] == '\t' || json[i] == '\r' || json[i] == '\n' || json[i] == ':'))
+        ++i;
+    if (i >= json.size() || json[i] != '"')
+        return {};
+    const auto end = json.find ('"', ++i);
+    if (end == std::string::npos || end == i || end - i > 32)
+        return {};
+    const auto version = json.substr (i, end - i);
+    for (const char c : version)
+        if (! ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '.' || c == '-'))
+            return {};
+    return version;
+}
+
 } // namespace lynx::live
