@@ -106,7 +106,7 @@ jobs:
         run: |
           for i in 1 2 3 4 5 6; do
             sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev \
-              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev && break
+              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev && break
             [ $i = 6 ] && exit 1; sleep 30
           done
 
