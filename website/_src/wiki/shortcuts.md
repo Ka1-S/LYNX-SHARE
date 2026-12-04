@@ -7,7 +7,7 @@ status: full
 
 These are the default keys in 0.1.33 alpha. `Help › Shortcuts` (`F1`) shows the shortcut sheet inside the app. `Options › Manage shortcuts...` opens the editor in the picture, where you change them.
 
-> On macOS the app shows the keys with Mac names: Ctrl is shown as ⌘ and Alt as ⌥.
+> On macOS the app shows the keys with Mac names: Ctrl is shown as ⌘ and Alt as ⌥, in menus, hints, tooltips and search boxes alike. A text that names a shortcut shows the keys you set yourself.
 
 ## Change a shortcut
 
@@ -18,6 +18,16 @@ These are the default keys in 0.1.33 alpha. `Help › Shortcuts` (`F1`) shows th
 5. If the keys are already used in the same place, a message names the other action and lets you move them.
 
 `Remove` clears the keys of the action. `Reset to default` restores one action and `Reset all...` restores every one. Your changes are saved in `keys.json` in the settings folder (`%APPDATA%\LYNX` on Windows, `~/Library/Application Support/LYNX` on macOS, `~/.config/LYNX` on Linux). `Open keys.json` opens that file.
+
+## Keys your system keeps
+
+LYNX SHARE leaves the keys of macOS, GNOME and KDE Plasma to the system. Where the system takes one of FL Studio's keys, the action gets another one, the key of FL Studio for Mac where it has its own. Windows keeps every FL Studio key. Keys you set yourself stay yours, and `Manage shortcuts` warns before you give an action a key the system keeps.
+
+| System | What changes |
+|---|---|
+| macOS | Quick quantize `⌥⌘Q` (Piano roll and Playlist), Stop sound `⇧⌘H`, Play or pause `⇧⌘Space`, Undo history `⌥⇧⌘H`, Export › Master `⌥⇧⌘M`. Metronome and the Piano roll's Import MIDI have no key. `⌘Q`, `⌘H`, `⌘M`, `⌘W`, `⌘Space` and `⌃⌘F` do what macOS does |
+| GNOME | Browser `Shift+Alt+F8`, Touch keyboard `Shift+Alt+F7`. Capture MIDI has no key |
+| KDE Plasma | `Ctrl+Shift+F4` (next empty pattern, without naming), `Ctrl+Shift+F12` (close all windows except the focused one) and `Ctrl+Shift+Alt+L` (detail view) replace `Ctrl+F4`, `Ctrl+F12` and `Ctrl+Alt+L` |
 
 ## Transport and recording
 
@@ -57,6 +67,7 @@ Some of these keys do something else inside an editor that has focus. In the Pia
 | `Ctrl+Y` or `Ctrl+Shift+Z` | Redo |
 | `Ctrl+Alt+H` | Undo history |
 | `Ctrl+F` | Search the Browser |
+| `Alt+F4` | Exit, asking to save the changes first (FL Studio's Close FL Studio). In a plugin or tool window it closes that window |
 
 ## Windows
 
@@ -144,7 +155,7 @@ These keys work in the Clip-launch layout only.
 | `Up` / `Down` / `Left` / `Right` | Scroll the view. With the LYNX extra `Arrow keys move the selection without Shift (LYNX)`, and in the Clip-launch and Simple layouts, they move the selection |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Rotate the notes within the bar |
 | `Backspace` | Snap off or on |
-| `Ctrl+Q` | Quick quantize (starts and lengths) |
+| `Ctrl+Q` | Quick quantize (starts and lengths). `⌥⌘Q` on macOS |
 | `Shift+Q` | Quantize starts |
 | `Ctrl+U` | Chop to the grid |
 | `Ctrl+G` | Join touching notes |
@@ -216,7 +227,7 @@ Each key opens the dialog of one note tool in the Piano roll.
 | `Ctrl+Shift+G` | Merge similar pattern clips |
 | `Ctrl+Alt+G` | Merge automation clips |
 | `Ctrl+Shift+B` | Clone the selected Playlist tracks |
-| `Ctrl+Q` | Quantize the clips' starts |
+| `Ctrl+Q` | Quantize the clips' starts. `⌥⌘Q` on macOS |
 | `7` / `8` | Pitch the selected audio clips one semitone down, up |
 | `9` | Reverse the selected audio clips |
 | `Ctrl+Ins` / `Ctrl+Del` | Insert, remove the time selection's length on all tracks |

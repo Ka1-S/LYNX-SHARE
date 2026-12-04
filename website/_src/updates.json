@@ -1,5 +1,34 @@
 [
   {
+    "version": "0.1.33-alpha",
+    "tag": "v0.1.33-alpha",
+    "date": "2026-12-04",
+    "url": "https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.33-alpha",
+    "title": "The feature release: FL Studio's plugins without FL Studio, a Playlist your way, more than 50 issues closed",
+    "summary": "LYNX SHARE 0.1.33 is the feature release: FL Studio's native plugins play without FL Studio installed and the native effects get factory presets, the Playlist gets pinned tracks, Master and return rows, routing cables and tracks you move by their header, audio clips get stretch markers, DirectWave opens SoundFont, GigaStudio and Kontakt instruments, M4A / AAC files load as samples, effects can be dragged from one insert to another, an armed insert records without an input, the menus can be edited, and the keys your system keeps go back to it.",
+    "new": [
+      "**Please read before you update**: the first project you open rebuilds its cached audio once; imported .flp projects play their automation at FL Studio's tick timing; FL Studio projects with an insert's effects switched off now open that way; the first save of a new project opens FL Studio's Save as window.",
+      "**FL Studio's native plugins without FL Studio installed**: Transistor Bass, Toxic, FL Slayer, FL Keys and the others that needed FL Studio's own data play on LYNX SHARE's own, and 55 native effects step through 348 LYNX presets with ◀ ▶ (#363).",
+      "**The Playlist your way**: pinned tracks, Master and return rows, wide meters with dB, routing cables, a Notes window, markers that run a command, and a plain drag on a track header moves the track (#292-#295, #304, #358, #365).",
+      "**Audio and files**: stretch markers on audio clips (#314), a WAV file's markers on its clip (#316), M4A / AAC samples and a PITCH knob that moves a playing sample (#375), SoundFont, .gig and unprotected Kontakt .nki in DirectWave, and Ctrl+V of files copied in your file manager (#366).",
+      "**Mixer and recording**: FL Studio's icon row and effects switch under every strip (#361), effects and whole tracks copied by dragging, as in FL Studio (#370), and an armed insert records the audio routed into it with no input (#371)."
+    ],
+    "better": [
+      "**Lighter** (measured on one PC, each against the code before it): FL's demo Exoplanet uses 4.6-6.2 % of one core while stopped (was 12.9 %), 8 x Surge XT take 353 MB (was 376; FL Studio 360), Ctrl+S no longer freezes the window, and undo keeps far less memory.",
+      "**Make it yours**: Customize › Menus (#300), your own toolbar presets (#297), commands pinned to the toolbar (#352), Find by keys in Manage shortcuts (#298), and on macOS the menus in the Mac menu bar (#322) and the system's own keys left to the system (#378, #393).",
+      "**From contributors**: FL Studio's Save as window and the toolbar's hover outline by DERALKERAL (PRs #373, #374), the Piano roll's Shift selection extra by DERALKERAL (PR #384), a Flatpak manifest by TheAifam5 (PRs #382, #386, #391), and Pattern clips that always open the Piano roll and a new gear icon by FKHR26 (PRs #344, #326)."
+    ],
+    "fixed": [
+      "**Changing the tempo with a long warped clip no longer freezes LYNX** (#381): the new stretch renders in the background while the clip keeps playing.",
+      "**Linux**: closing Shrub's and other web-view plugins' editors no longer hangs LYNX (#359); drags from Qt, GTK and COSMIC file managers show their outline and drop into third-party plugin windows (#332, #334, #347); touchpad pinch zoom (#290).",
+      "**Text that doesn't fit is cut with …** instead of squeezed (#379); the Chord helper reads the chords before the selected one (#369); Newtone's knobs move and keep their value (#372).",
+      "**Also fixed**: GitHub issues #331, #336, #337, #342, #346, #348, #350, #357, #360, #385, #387, #389 and #393, and the Discord reports on stretched loops and the Simple layout."
+    ],
+    "known": [
+      "#199, #223, #253, #333 and #338 wait for the reporters' answers or files. The Mac menu bar and the macOS keys were tested on CI only. M4A / AAC samples on Linux need ffmpeg."
+    ]
+  },
+  {
     "version": "0.1.32-alpha",
     "tag": "v0.1.32-alpha",
     "date": "2026-11-28",

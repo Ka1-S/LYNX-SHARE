@@ -4219,7 +4219,7 @@
    "controls": [
     [
      "Load sample",
-     "Chooses the audio file to edit: WAV, AIFF, FLAC, OGG or MP3."
+     "Chooses the audio file to edit: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A or AAC."
     ],
     [
      "Play with the song",

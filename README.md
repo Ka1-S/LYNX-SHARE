@@ -8,7 +8,7 @@
 Free and open source, for Windows, macOS and Linux. Opens your FL Studio, Ableton Live and FL Studio Mobile projects.</p>
 
 <p align="center">
-  <a href="https://github.com/Ka1-S/LYNX-SHARE/releases"><img src="https://img.shields.io/badge/Download-0.1.32%20alpha-d9534f?style=for-the-badge" alt="Download LYNX SHARE"></a>
+  <a href="https://github.com/Ka1-S/LYNX-SHARE/releases"><img src="https://img.shields.io/badge/Download-0.1.33%20alpha-d9534f?style=for-the-badge" alt="Download LYNX SHARE"></a>
   <a href="https://apps.microsoft.com/detail/9NQRFBFDCX6N"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="28" alt="Get it from Microsoft"></a>
   <a href="https://discord.gg/XHKkbtbkY"><img src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the LYNX SHARE Discord"></a>
   <br>
@@ -224,8 +224,8 @@ insert and edit every clip routed there.
 <td width="50%" valign="top">
 <img src="docs/img/chord-helper.png" alt="The Chord helper next to the Piano Roll: related keys and borrowed chords">
 
-**Chord helper.** *Tools › Chord helper* in the Piano Roll reads the selected chord and suggests related keys and
-borrowed chords, with how each one moves and feels; hear one on hover, click it to insert it, and pin your favorites.
+**Chord helper.** *Tools › Chord helper* in the Piano Roll reads the selected chord, with the chords before it and the
+Piano Roll's scale as hints, and suggests related keys and borrowed chords, with how each one moves and feels; hear one on hover, click it to insert it, and pin your favorites.
 
 </td>
 <td width="50%" valign="top">
@@ -407,8 +407,9 @@ for guests who don't have the host's plugins. The host can let a guest only list
 
 Windows 11, Ryzen 5 3600; FL Studio 2026 (26.1.7) and LYNX SHARE on FL Studio ASIO, 44.1 kHz, 256 samples; Live 12.4
 (trial) on its own MME / DirectX device, and LYNX SHARE on the same device for *Patience*. CPU is the process's CPU in %
-of one core (100 % = one core), memory the private working set; medians of 2-6 runs, with nothing else running. With
-many instances of a hosted plugin LYNX SHARE is not lighter on memory yet (the Surge XT row). After a profile's first
+of one core (100 % = one core), memory the private working set; medians of 2-6 runs, with nothing else running. The
+Surge XT row's memory is 0.1.32's: 0.1.33 needs less with many instances of one VST3 plugin (8 x Surge XT: 353 MB, FL
+Studio 360 MB, on the same PC). After a profile's first
 start, the first 15 s of an empty start use about 5 % of one core. Your results will differ; the method and the raw
 ranges are in the [0.1.32 release notes](https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.32-alpha).
 
@@ -602,7 +603,7 @@ LYNX SHARE ships **native** plugins inspired by the third-party plugins producer
 ## Download
 
 Get the latest build from the [releases page](https://github.com/Ka1-S/LYNX-SHARE/releases) or the
-[download page](https://lynx-share.com/download/) (`<v>` is the version, e.g. `0.1.32-alpha`):
+[download page](https://lynx-share.com/download/) (`<v>` is the version, e.g. `0.1.33-alpha`):
 
 | System | File | Notes |
 |---|---|---|
@@ -640,7 +641,8 @@ chmod +x LYNX-*.AppImage
 Some distributions need libfuse2 for AppImages (`libfuse2` on Ubuntu 22.04, `libfuse2t64` on 24.04, `fuse2` on Arch,
 `fuse-libs` on Fedora). Otherwise extract the `.tar.gz` and run `./install.sh`, which installs LYNX SHARE for your user
 with a menu entry and the `.lynx` file type (`./install.sh --uninstall` removes it). The AppImage can update itself in
-place with [Gear Lever](https://github.com/mijorus/gearlever) or AppImageUpdate.
+place with [Gear Lever](https://github.com/mijorus/gearlever) or AppImageUpdate. A Flatpak can be built from the
+`.tar.gz` with the manifest in `resources/linux` (not on Flathub yet; see [docs/LINUX.md](docs/LINUX.md#flatpak)).
 
 </details>
 

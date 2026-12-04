@@ -85,6 +85,13 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   deletes it**, with FL's confirmation (#320), and **the Select tool resizes clips and notes from their edges** (#273).
 - Linux AppImage: after an update, the next start says "LYNX SHARE was updated to X" with What's new and **Delete the old
   copy...**, which asks first and names the file.
+- **Customize › Menus** (#300; a fourth tab in the Customize window, after REAPER's "Customize menus/toolbars"): pick one
+  of the menu bar's menus, the Playlist track, Playlist clip, Playlist audio clip, Channel rack channel, Mixer insert or
+  Piano roll menu, or one of their submenus, then hide or show its items, move them (Move up / Move down, Alt+Up /
+  Alt+Down), add or remove your own separators and give an item's text a colour; Reset this menu and Reset all menus go
+  back. A hidden item still runs from the command palette, its pins and its shortcut. The edits are yours (`menus.txt` in
+  the settings folder), never the project's, and they survive a change of language. With nothing edited, every menu is as
+  before.
 - **Toolbar presets of your own** (#297): Presets › Save preset as..., Delete preset and Manage presets..., with FL Studio's
   names beside the factory presets. A preset keeps the whole toolbar: which panels show, their order, One row, Grouped,
   Separators, the icon size and the widths set by hand.
@@ -131,6 +138,12 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - **The stretch grip** (#291): with STRETCH on, drag the band at the bottom of a clip, or turn the wheel over it, to make
   the clip longer or shorter by grid steps (on in the Clip-launch and Simple layouts, a LYNX extra in the Pattern layout).
 - The Slice tool shows its line before you click and Escape cancels a slice in progress (#339, #340; LYNX extras, on).
+- **Settings › Project › Clip fades and crossfades** (#349; LYNX, laid out like REAPER's defaults for media item fades and
+  crossfades): the default fade (length, S curve or straight) and crossfade (length, S curve or equal power), and switches
+  that give imported and dropped audio clips, recorded takes and both pieces of a cut a fade in and out, with a crossfade
+  at the cut left of it, right of it or centred. FL Studio has none of this, so every switch is off by default and clips
+  are made exactly as before; the three switches are also in Settings › LYNX extras, and "FL's (no fades)" turns them all
+  off. The fades are saved as ordinary clip fades, so they reach an `.flp` export.
 - **SoundFonts in DirectWave** (#149): a SoundFont (.sf2 / .sf3) preset opens as a DirectWave program, keeping the font's
   zones, loops, envelopes, filter and levels. DirectWave's editor opens .sf2, .sf3, .gig and .nki files (with a chooser for
   several programs), the Browser has "Open in DirectWave" and "Send to the selected DirectWave", and a SoundFont dropped on a

@@ -18,7 +18,7 @@ The transport has two modes. Pattern mode plays the current pattern in a loop. S
 5. Press `B` for the Brush and drag along a track to paint clips end to end.
 6. Press `L` for Song mode, then `Space` to play.
 
-Audio files can be dragged from the [Browser](/wiki/browser/) onto the Playlist.
+Audio files can be dragged from the [Browser](/wiki/browser/) onto the Playlist. `Ctrl+V` also pastes audio or MIDI files you copied in Explorer, Finder or a Linux file manager, at the playhead on the selected track (`Ctrl+V pastes files copied in the file manager (LYNX)`, on by default). `File › Import › Audio file...` places files there too.
 
 ## Tools
 
@@ -33,7 +33,7 @@ The letters work while the typing keyboard piano (`Ctrl+T`) is off.
 | Eraser | `D` | Click or drag deletes |
 | Mute | `T` | Click or drag mutes or unmutes clips |
 | Knife | `C` | Drag a line to cut across clips, click cuts at that point |
-| Lasso | `E` | Drag draws a selection box. `Shift` adds |
+| Lasso | `E` | Drag draws a selection box. `Shift` adds, or takes out when the first clip it meets is selected |
 | Zoom | `Z` | Click zooms in, drag a range to zoom to it, right-click zooms out |
 | Listen | `Y` | Click or drag plays from that point |
 | Slip | `S` | Drag slides the clip's content inside the clip |
@@ -42,7 +42,7 @@ The letters work while the typing keyboard piano (`Ctrl+T`) is off.
 
 - Drag a clip to move it. `Shift`+drag makes a copy.
 - Drag a clip's end to resize it. Dragging the start trims it while the content stays in place.
-- Right-click deletes a clip. `Ctrl`+drag selects.
+- Right-click deletes a clip. `Ctrl`+drag selects. In the Pattern layout `Ctrl`+click selects a clip alone and `Ctrl+Shift`+click adds it to the selection or takes it out, as in FL Studio 2026. The Clip-launch and Simple layouts keep `Ctrl`+click for that.
 - Double-click a clip to open it.
 - The button at a clip's top left opens the clip menu (make unique, rename and color, chop, and for audio: pitch, fit to tempo, reverse).
 - An audio clip's menu follows FL Studio's layout in two columns. The left column has the `Audio clip` section (`Preview`, `Muted`, `Rename and color...`, `Change color...`, `Random color`, `Change icon...`, `Select source channel`, `Channel settings`, `Make unique`, `Select all similar clips`, `Delete`, `Properties...`) and the `Region` section (`Select region`, `Chop`). The right column has `Sample` (`Make unique as sample`, `Edit sample`, `Extract stems from sample`, `Detect tempo`, `Fit to tempo`), `Automation` (`Automate › Panning` or `Volume`, `Crossfade with`) and `Fades` (`Reset fades`). LYNX SHARE's own items, such as `Split here`, `Reverse`, `Normalize` and `Convert to MIDI`, come last, below a line.
@@ -62,6 +62,10 @@ The Playlist's menu has an `Edit` and a `Select` submenu. `Edit` holds the clip 
 
 In a track's header, click selects, `Ctrl`+click adds or removes, `Shift`+click selects a range and right-click opens the track menu. `Shift`+wheel moves the track up or down. The track's light mutes it (click) or solos it (`Ctrl`+click or right-click). Drag the divider between two tracks to resize one, or `Shift`+drag to resize all.
 
+A plain drag on a track header moves the track up or down, with its group; dragged right or left it goes into or out of a group. This is `Drag a track header to move the track (LYNX)` in Settings › LYNX extras, on by default. FL Studio does nothing on that drag, and with the extra off only `Alt`+drag moves a track. `Alt+Up` and `Alt+Down` move the selected tracks.
+
+With `Link Playlist tracks to mixer tracks` on, a track's mute and its mixer track's switch go together: muting one mutes the other, so both always show the same state.
+
 `View` in the Playlist's menu chooses what the track headers show: `Show controls on audio tracks`, `Show levels on audio tracks` and `Show levels on instrument tracks`.
 
 `Track mode` in the track menu makes a track `Unassigned`, an `Audio track` or an `Instrument track`, as in FL Studio. `Audio track` lists `New mixer track(s)` first and then every mixer insert by number and name. The pick applies to all selected tracks. `Instrument track` has `Use existing channel`, `More plugins...` and the Channel rack's list of instruments.
@@ -79,6 +83,7 @@ With `Pattern blocks (current project)` on in the Playlist's menu, a section und
 - `Ctrl+Ins` inserts the time selection's length across all tracks, `Ctrl+Del` removes it.
 - `Alt+T` adds a marker. Click a marker to jump to it.
 - `Ctrl`+wheel zooms, `Alt`+wheel changes the track height.
+- The strip above the ruler shows the whole song. Drag it to scroll, or drag its window's edges to zoom. A plain click there does nothing, so a click meant for the ruler can't move the view.
 
 ## Automation
 
@@ -104,6 +109,8 @@ The arrangement box in the toolbar switches between arrangements. A project can 
 | Shift clips | `Shift+Left` / `Shift+Right` | Moves the selected clips one snap step |
 | Shift to another track | `Shift+Up` / `Shift+Down` | Moves the selected clips one track |
 | Nudge clips | `Alt+Left` / `Alt+Right` | Moves the selected clips one screen pixel, without snap |
+| Move tracks | `Alt+Up` / `Alt+Down` | Moves the selected tracks up or down |
+| Slice | `Ins` | Slices the clip under the mouse at the nearest grid line |
 | Make unique | `Ctrl+Shift+V` | Makes the selected clips unique |
 | Merge | `Ctrl+G` | Merges pattern clips |
 | Stretch | `Shift+M` | Switches Stretch for resizing audio clips |
