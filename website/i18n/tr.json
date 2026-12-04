@@ -423,7 +423,7 @@
 "why.work.p4": "Görünüm › Yerleşim stili › Basit iş akışı, BandLab'in kolay tek pencereli tarzını FL Studio Mobile'ın çalışma biçimiyle birleştirir ve ilk şarkı için uygundur: parçaların ve zaman çizelgesinin olduğu tek bir pencere, tek tıkla bir ses, enstrüman, sampler veya başlangıç ritmi ekleyen bir Yeni parça seçicisi, loop'lar, pad'ler ve hızlı kayıt, tek düğmeli efektleri ve bir Akor pedi olan bir Parça paneli ve şarkıyı dosya olarak kaydeden bir Bitir paneli. FL Studio Mobile projeleri (.flm) bu iş akışında açılır. İlk şarkı turu yolu adım adım gösterir. Kurulum sihirbazı ilk açılışta üç iş akışını sunar; sonradan geçiş yapmak projeyi olduğu gibi bırakır.",
 "why.work.x1": "Klip başlatma ve Basit iş akışları isteğe bağlıdır. Kapalıyken FL Studio iş akışı değişmez.",
 "why.work.x2": "Üç iş akışlı tek bir programdır, başka bir DAW'ın kopyası değildir: Live'ın kendi cihazları yoktur.",
-"why.work.cap": "0.1.32'deki Klip başlatma yerleşimi.",
+"why.work.cap": "0.1.33'teki Klip başlatma yerleşimi.",
 "why.crash.l": "Çöken bir üçüncü taraf plugin projenizi de götürmek zorunda değil.",
 "why.crash.p1": "Her plugin dosyası ayrı bir süreçte taranır; bu yüzden tarama sırasında çöken ya da takılan plugin başarısız olarak işaretlenir ve atlanır. Genel ayarlarda “Plugin'leri ayrı süreçte çalıştır” açıksa, her plugin siz çalışırken LYNX SHARE'in dışında da çalışır: çökerse sessizleşir, bir bildirim görünür ve program çalışmaya devam eder.",
 "why.crash.p2": "Windows'ta 32 bit VST2 ve VST3 plugin'ler, gecikme eklemeyen bir köprü üzerinden çalışır. Köprüde çöken bir plugin kendi başına durur, LYNX SHARE çalmaya devam eder.",
