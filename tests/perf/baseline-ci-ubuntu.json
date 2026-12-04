@@ -1,26 +1,26 @@
 {
  "calib_ms": 14.804,
  "info": {
-  "hash/automation@128": "628d4a3f3cb93caf",
-  "hash/automation@256": "63b472e8d391faef",
-  "hash/automation@64": "ce697183fd95c287",
-  "hash/big200@128": "bb0712747b1ee44a",
-  "hash/big200@256": "bb0712747b1ee44a",
-  "hash/big200@64": "8aea896987509260",
-  "hash/inserts50@128": "f3c0dd0b571df071",
-  "hash/inserts50@256": "fad996ea8fe30f29",
-  "hash/inserts50@64": "0e5b7d7408fe1493",
+  "hash/automation@128": "f1227050c30280b1",
+  "hash/automation@256": "752c5a21ae16a331",
+  "hash/automation@64": "5689e3197da30cfa",
+  "hash/big200@128": "0e21aeaa719e03bd",
+  "hash/big200@256": "0e21aeaa719e03bd",
+  "hash/big200@64": "f396e33fa0b999f7",
+  "hash/inserts50@128": "a1be02a61865ce80",
+  "hash/inserts50@256": "4e1dc3603e7c3583",
+  "hash/inserts50@64": "781b524b4dcc0f58",
   "hash/stream@128": "1cc312226d26cd73",
   "hash/stream@256": "1cc312226d26cd73",
   "hash/stream@64": "1cc312226d26cd73",
-  "hash/synth100@128": "3be4e1af898a5e05",
-  "hash/synth100@256": "25f3f268b2f55e94",
-  "hash/synth100@64": "adeb6ecc25ef34d3",
-  "lynx_hash/automation": "7b8ab05a26792d48",
-  "lynx_hash/big200": "33f2b6b7a8c2730e",
-  "lynx_hash/inserts50": "1d8f7a9e3941d635",
-  "lynx_hash/stream": "7e79cdc290a66a5a",
-  "lynx_hash/synth100": "e5704a3b23be8d1e"
+  "hash/synth100@128": "5371e4cd1cd10b13",
+  "hash/synth100@256": "5fe0548961d0c2fe",
+  "hash/synth100@64": "5b7c0c972fdcbf68",
+  "lynx_hash/automation": "6d84467195ea6bd5",
+  "lynx_hash/big200": "897e60bc8962d702",
+  "lynx_hash/inserts50": "c5d609bfeec229b8",
+  "lynx_hash/stream": "409c1b7f093d9417",
+  "lynx_hash/synth100": "d6875a071215b391"
  },
  "machine": "Linux x86_64, AMD EPYC 9V45 96-Core Processor, 4 threads, e42789b",
  "machines": {
@@ -642,7 +642,7 @@
   "project/synth100/load_norm": 0.36206430694406916,
   "project/synth100/save_norm": 0.47554714941907594
  },
- "note": "GitHub ubuntu-24.04 runners (Tests > App ubuntu > Performance gate), measured on run 43760315288 at e42789b63. Times are divided by perfbench calibrate; runners differ in CPU model, so the thresholds are wider than the local ones. Update only for a reviewed, intended change: download the perfgate-results artifact and copy its numbers here with the reason. Rollup 0.1.30 step 9: the Xeon 6975P-C runners' paint instruction counts (paint_instr, run 44424743421 at 530dc0a7b, PERF_GATE_ONLY_METRICS=paint_instr); on that model they gate the paint cells, whose times are reported only. Rollup 0.1.32 step 1 (round 190qn): the Xeon 6975P-C stream cells' instr_per_sample set to 0.1.31's own (main 470558faf, Tests run 45235187600: 6284 / 5627 / 5302, +3.6 / +2.9 / +2.4 % over the e42789b63 numbers, drift of the 0.1.30-0.1.31 rounds that main's gate still passed); the rollup's step 1 adds about +0.5 % there (local: +0.7 % at 64, +0.4 % at 128, +0.2 % at 256 vs v0.1.31-alpha; round 190qh lists a per-insert flag and a slot-fade check per block as its audio-thread cost when off). Rollup 0.1.33 step 5 (round 190sm, the coordinator's decision after step 3's Tests ran three times on unbaselined models at x1.5): three CPU models added with PERF_GATE_ADD_MACHINE=1, each from a green run on 0.1.32-equivalent code, so later regressions show against 0.1.32: AMD EPYC 7763 64-Core Processor from Tests run 46205242513 (wip/rollup032 21cb02590, 0.1.32 step 13); AMD EPYC 9V74 80-Core Processor from Tests run 45841474741 (wip/rollup032 5fc769a2d, 26 Nov: inside the 0.1.32 rollup, before any 0.1.33 change; its only green run); INTEL(R) XEON(R) PLATINUM 8573C from Tests run 46220872380 (main 96716c175, the released 0.1.32). Other unbaselined models still compare with the default set at x1.5.",
+ "note": "GitHub ubuntu-24.04 runners (Tests > App ubuntu > Performance gate), measured on run 43760315288 at e42789b63. Times are divided by perfbench calibrate; runners differ in CPU model, so the thresholds are wider than the local ones. Update only for a reviewed, intended change: download the perfgate-results artifact and copy its numbers here with the reason. Rollup 0.1.30 step 9: the Xeon 6975P-C runners' paint instruction counts (paint_instr, run 44424743421 at 530dc0a7b, PERF_GATE_ONLY_METRICS=paint_instr); on that model they gate the paint cells, whose times are reported only. Rollup 0.1.32 step 1 (round 190qn): the Xeon 6975P-C stream cells' instr_per_sample set to 0.1.31's own (main 470558faf, Tests run 45235187600: 6284 / 5627 / 5302, +3.6 / +2.9 / +2.4 % over the e42789b63 numbers, drift of the 0.1.30-0.1.31 rounds that main's gate still passed); the rollup's step 1 adds about +0.5 % there (local: +0.7 % at 64, +0.4 % at 128, +0.2 % at 256 vs v0.1.31-alpha; round 190qh lists a per-insert flag and a slot-fade check per block as its audio-thread cost when off). Rollup 0.1.33 step 5 (round 190sm, the coordinator's decision after step 3's Tests ran three times on unbaselined models at x1.5): three CPU models added with PERF_GATE_ADD_MACHINE=1, each from a green run on 0.1.32-equivalent code, so later regressions show against 0.1.32: AMD EPYC 7763 64-Core Processor from Tests run 46205242513 (wip/rollup032 21cb02590, 0.1.32 step 13); AMD EPYC 9V74 80-Core Processor from Tests run 45841474741 (wip/rollup032 5fc769a2d, 26 Nov: inside the 0.1.32 rollup, before any 0.1.33 change; its only green run); INTEL(R) XEON(R) PLATINUM 8573C from Tests run 46220872380 (main 96716c175, the released 0.1.32). Other unbaselined models still compare with the default set at x1.5. Rollup 0.1.33 RC (round 190ux): the output hashes (info) refreshed from the RC's Tests run 47292808915 (wip/rollup033 bbe2a7e7c, AMD EPYC 9V45, the model of the default set); the metrics are unchanged. The stored hashes dated from e42789b63. Every hash/ cell this run differs on was already different in 0.1.32's own Tests runs (main 96716c175, run 46220872380) and is unchanged since through every rollup 0.1.33 run: synth100 / inserts50 / automation changed with rollup 0.1.31 step 5 (round 190ok's engine revision 2 maths for LYNX's own devices, an intended change, between runs 44879454486 and 44957094679); stream never changed. big200's output depends on the runner's CPU vendor (AMD runs: 0e21aeaa719e03bd / f396e33fa0b999f7 at 128-256 / 64, as stored now; Intel runs: 7acd6be10c667ec6 / 1eb7f3a037485e04), so an Intel runner still reports its big200 cells as changed: not a sound change. The 0.1.33 sound changes (round 190tk's FL automation timing on 11 FL songs, Bien Duro, Bombs Away) are FL projects, not in these synthetic scenarios. lynx_hash (the saved .lynx text) changed only with the version string (0.1.32 -> 0.1.33).",
  "profile": "ci-ubuntu",
  "thresholds": {
   "build_norm": [
