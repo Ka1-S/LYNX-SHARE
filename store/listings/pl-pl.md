@@ -49,16 +49,9 @@ LYNX SHARE jest w fazie alfa: możesz trafić na niedoróbki – zgłaszaj probl
 
 ## What's new
 
-LYNX SHARE 0.1.32 to wydanie jakościowe. Zapis na pełnym dysku nie niszczy już projektu; wyeksportowane pliki .flp nie grają już w FL Studio jako DC (wyeksportuj ponownie pliki .flp z 0.1.31, 0.1.31.1 lub 0.1.31.2); eksporty .als nie powodują już awarii Live; wtyczki CLAP zsynchronizowane z tempem podążają teraz za utworem. Wszyscy w sesji Online powinni zaktualizować. Do tego: karta Plugin options z FL Studio dla 3x Osc, DX10, Granulizer i BeepMap, ciągłe przewijanie, do 25 slotów miksera, poprawki zgłoszonych problemów i praca trzech współtwórców.
+LYNX SHARE 0.1.33 to wydanie z nowymi funkcjami. Natywne wtyczki FL Studio, które potrzebowały danych samego FL Studio, grają teraz bez zainstalowanego FL Studio, a natywne efekty dostają presety fabryczne. Nowości: przypięte ścieżki w Playliście, wiersze Mastera i powrotów, znaczniki stretch na klipach audio, sample M4A i AAC, instrumenty SoundFont, .gig i niezabezpieczone Kontakt .nki w DirectWave, okno Save as z FL Studio i jego przełącznik efektów na każdym kanale miksera, efekty przeciągane z jednego insertu na inny, uzbrojone inserty nagrywające bez wejścia oraz edytor menu. Zapis i zmiana tempa przy audio z warpem nie zamrażają już okna, a zatrzymane projekty zużywają mniej CPU. Zaimportowane projekty FL Studio odtwarzają automatyzację w czasie FL Studio. Pierwszy projekt otwarty po aktualizacji raz odbudowuje swoje audio w pamięci podręcznej. Sesje online informują teraz, gdy druga strona używa 0.1.32, a otwarcie okna Helix nie nadpisuje już pamięci.
 
-LYNX SHARE 0.1.31: wbudowany Tracker, który otwiera też moduły trackerowe (.mod, .xm, .s3m, .it); LYNX Model, fizyczne
-modele marimby, wibrafonu, ksylofonu, dzwonków, dzwonów rurowych i kalimby; skrypty efektów i instrumentów JSFX; karta
-powitalna, która ustawia właściwy układ, i strona startowa z ostatnimi projektami; wyszukiwarka, która znajduje każde
-polecenie; dwa projekty obok siebie z kopiowaniem i wklejaniem między nimi; Ścieżka sekcji, Ścieżka akordów z Smart
-Tempo i Wersje ścieżki; tryby zapisu automatyki, Przechwyć automatykę i modulatory dla każdego pokrętła; eksport .flm
-dla FL Studio Mobile; urządzenia rack z Live w jednej linii z Macro Map oraz Solo / Cue w układzie z uruchamianiem
-klipów; Przyciszaj pod i wysyłki Echo w Prostym układzie; pluginy ARA na insercie miksera; projekty FL Studio, które
-grają bliżej FL; i poprawki dla około 30 zgłoszonych problemów.
+LYNX SHARE 0.1.32 to wydanie jakościowe. Zapis na pełnym dysku nie niszczy już projektu; wyeksportowane pliki .flp nie grają już w FL Studio jako DC (wyeksportuj ponownie pliki .flp z 0.1.31, 0.1.31.1 lub 0.1.31.2); eksporty .als nie powodują już awarii Live; wtyczki CLAP zsynchronizowane z tempem podążają teraz za utworem. Wszyscy w sesji Online powinni zaktualizować.
 
 ## Features
 

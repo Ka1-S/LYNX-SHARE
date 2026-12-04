@@ -3,14 +3,51 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
-## 0.1.33 alpha (in progress)
+## 0.1.33 alpha
 
-The feature release. This section grows as the work lands in the 0.1.33 rollup.
+The feature release: FL Studio's native plugins without FL Studio installed and factory presets for the native effects,
+a Playlist you can shape (pinned tracks, Master and return rows, wide meters, routing cables, a Notes window, tracks moved
+by dragging their header), stretch markers and file markers on audio clips, SoundFont, GigaStudio and Kontakt instruments
+in DirectWave, M4A / AAC samples, FL Studio's Save as window and its effects switch on every Mixer strip, effects dragged
+from one insert to another, armed inserts that record without an input, a menu editor, the system's own keys left to the
+system (and named as the system names them), less CPU while stopped, a save that no longer freezes the window, tempo
+changes that no longer freeze on warped clips and a Flatpak manifest. It closes more than 60 GitHub issues.
+
+**Please read before you update**
+- **The first open after updating rebuilds cached audio files once.** Every file LYNX keeps in its cache now
+  carries a checksum (see Changed), so the first project you open after updating can take longer while its cached audio
+  is made again.
+- **Imported FL Studio projects: automation now runs at FL Studio's tick timing, so the sound moves toward FL Studio's.**
+  A `.flp` opened in 0.1.33 keeps its PPQ and plays its automation clips as FL does (see Changed). A `.lynx` you saved
+  from an `.flp` with an earlier version keeps LYNX's own timing; open the `.flp` again to get FL's. LYNX's own projects
+  are unchanged.
+- **The Mixer's per-insert effects switch.** Each insert now has FL Studio's effects switch (the plug under the strip),
+  separate from each slot's own switch. FL Studio projects with an insert's effects switched off now open that way, so
+  those effects are bypassed, as in FL Studio (0.1.32 played them). A copy saved for LYNX 0.1.32 writes every slot of such
+  an insert off and says so.
+- **"Darken switched-off tracks" is now off by default** (FL draws solo-muted tracks without a veil; #360). Its switch
+  stays in Playlist › View and Settings › LYNX extras; a profile where it was switched by hand keeps that choice.
+- **The first save of a new project opens FL Studio's Save as window** (PR #373, see From contributors): Ctrl+S, File ›
+  Save as... or Save new version on a project that was never saved shows FL's window (name, location, project folder,
+  copy used samples) instead of the file dialog; *Skip* opens the file dialog. "Don't show this in the future" turns it
+  off and Settings › General › Backup turns it back on. A saved project's Save as... is still the file dialog, as in FL.
+- **New default keys where the system has its own** (#378, see Changed). On macOS: Quick quantize is **⌥⌘Q** (as in FL
+  Studio for Mac), Stop sound **⇧⌘H**, Play / pause **⇧⌘Space**, Undo history ⌥⇧⌘H and Export › Master ⌥⇧⌘M;
+  Metronome and the Piano roll's Import MIDI have no key there. ⌘Q, ⌘H, ⌘M and ⌘Space are the system's again. On GNOME
+  and KDE Plasma a few keys moved as well; Windows keeps every FL key. Alt+F4 (⌥F4 on macOS) is FL's "Close FL
+  Studio" (File › Exit, with the save question). Shortcuts you set yourself are kept.
+- **The Pattern layout follows FL Studio more closely** (the Clip-launch and Simple layouts keep theirs): plain arrow keys
+  scroll instead of moving the selection, the mouse wheel uses FL's steps, a note's left edge moves the note, Shift+D in the
+  Piano roll is *Discard lengths* and F2 in the Browser is *Find previous*. Each is under Changed, with the setting that
+  brings the old way back where there is one.
+- **Older LYNX:** *File › Save a copy for an older LYNX...* can now save for LYNX SHARE 0.1.32 and lists what that copy
+  loses (see Added).
+- **Online sessions: everyone in a session should use 0.1.33.** A 0.1.32 copy can join a 0.1.33 session and edit,
+  but it plays an insert whose effects are switched off with those effects on, and it does not show pinned tracks or
+  track and insert notes; the 0.1.33 side shows a notice asking to update. In a session hosted on 0.1.32, a 0.1.33
+  guest's effects switch, pins and notes don't stay.
 
 **From contributors**
-- The settings (gear) button in the header of channel and plugin windows has a new, cleaner icon. PR #326 by @FKHR26.
-- "Pattern clips always open the Piano roll" (Settings › LYNX extras, off by default): a double click on a pattern clip
-  opens the Piano roll even when the pattern has no notes. PR #344 by @FKHR26.
 - **FL Studio's Save as window for a new project.** The first save of a project that was never saved (Ctrl+S, File ›
   Save as..., Save new version) opens FL's own window instead of the file dialog: the name filled in (`Project_1`,
   `Project_2`...), the location with Auto and a folder button, "Create new project folder", "Copy used samples to the
@@ -19,35 +56,25 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   first, as in FL. A saved project's Save as... stays the file dialog, as in FL; the LYNX extra "Save as and Save to new
   project folder use the Save as window" (off) uses the window there too. "Don't show this in the future" turns it off;
   Settings › General › Backup turns it back on. PR #373 by @DERALKERAL.
+- Toolbar switches: hovering one now draws an accent outline instead of the "on" fill, so a hovered switch no longer looks
+  switched on. PR #374 by @DERALKERAL.
+- "Pattern clips always open the Piano roll" (Settings › LYNX extras, off by default): a double click on a pattern clip
+  opens the Piano roll even when the pattern has no notes. PR #344 by @FKHR26.
+- The settings (gear) button in the header of channel and plugin windows has a new, cleaner icon. PR #326 by @FKHR26.
 - **Flatpak manifest** (`resources/linux/com.lynx_share.LYNX.flatpak.yml`): builds a Flatpak from a released Linux
   tarball, with no rebuild. PipeWire, JACK through PipeWire's JACK, and MIDI through the ALSA sequencer; how to build
   it, and its limits (a standalone `jackd` client, plugins installed under the host's `/usr`), are in `docs/LINUX.md`.
-  Not on Flathub yet. PR #382 by @TheAifam5.
-- In the Flatpak, plugins installed as LinuxAudio Flatpak extensions (`org.freedesktop.LinuxAudio.Plugins.*`) are in
-  the default plugin folders (VST3, CLAP, LV2, VST2). Native builds keep their folders. PR #386 by @TheAifam5.
+  In the Flatpak, plugins installed as LinuxAudio Flatpak extensions (`org.freedesktop.LinuxAudio.Plugins.*`) are in the
+  default plugin folders (VST3, CLAP, LV2, VST2); native builds keep their folders. Not on Flathub yet. PRs #382, #386
+  and #391 by @TheAifam5.
 - **Piano roll: "Shift selects with the Draw tool too, and only adds"** (View menu and Settings › LYNX extras, off by
   default): Shift+drag with the Draw tool draws a selection box and Shift+click selects a note, as with the Select tool,
   and Shift+click or a Shift box only adds to the selection (Ctrl+Shift+click still takes a note out). Off, Shift works
   as in FL Studio. PR #384 by @DERALKERAL.
 
 **Added**
-- Render file names: `$sampleratekhz` writes the sample rate in kHz (44.1, 48, 88.2, 96), next to `$samplerate` in Hz (#392).
-- **The Interface font list shows each font in itself** (#388): Settings › General › Interface font draws every family of
-  its list in that family, so you can pick a font by its looks. A font loads only when its row comes into view and stays
-  cached, so the list opens as fast as before, even with hundreds of fonts. Symbol and icon fonts (Wingdings, Webdings,
-  Segoe MDL2 Assets...) and fonts that can't draw their own name show it in the normal UI font. Typing a font's first
-  letters and the arrow keys work as before. Suggested by stabbing-emoji.
-- **Record an armed insert without an input device** (#371): an insert armed at a position inside it (Post EQ, the
-  default, or External and mixer input, Post effects, Post level and panning, Post track) records the audio routed into
-  it — samples, instruments, other inserts — with no audio input at all, so you can bounce an insert while you listen.
-  With an input chosen too, the take is the insert's sum (input + routed audio), as in FL Studio; "External input only"
-  is the input alone. A routed take lands on the song to the sample (no input latency compensation; that stays for the
-  input's takes) and equals the insert's export.
-- **M4A / AAC samples** (#375): `.m4a` and `.aac` files show in the Browser and load as samples and audio clips from the
-  Browser, the file choosers and every drop target. Windows and macOS decode them with the system's own decoder; Linux
-  with ffmpeg when it is installed (LYNX SHARE bundles no AAC decoder) — without it the file still lists, and loading it
-  says how to install ffmpeg.
-- CMake options LYNX_BUILD_TESTS and LYNX_BUILD_TOOLS (both ON) to skip the test and tool executables when building from source (#368).
+
+*FL Studio's plugins and presets*
 - **FL Studio's native plugins without FL Studio installed.** Transistor Bass, MiniSynth, Sawer, BassDrum, GMS, Morphine,
   Kepler / Kepler Exo, Toxic, DrumSynth Live, BooBass and FL Slayer play LYNX SHARE's own data sets (computed from textbook
   formulas and cited literature), and 14 engines get LYNX banks of their own. Hardcore's 20 and Distructor's 55 cabinets are
@@ -57,9 +84,26 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   engines on LYNX's data, with a line in the import report; a project made with FL Studio installed says so when FL's file is
   not there. Still FL Studio's only: its factory presets, FL Keys' "mda Piano", the rack compressor types of Harmless and
   Harmor (off without FL Studio) and Soundgoodizer's presets A-D (an approximation plays). Details: docs/FL_INTEGRATION.md.
+- **Native effects have factory presets behind the wrapper's ◀ ▶ arrows, also without FL Studio installed** (#363): the
+  preset box of Fruity Filter, Reeverb 2, Delay 3, Flanger, Chorus, Limiter, EQUO, Love Philter and the other native effects
+  (55 in all) steps through a bank of LYNX SHARE's own presets with ◀ ▶, and a click opens the list, as FL's wrapper does.
+  The presets are made for LYNX from each effect's own controls (348 in all; FL's preset files are not used). With FL Studio
+  installed, FL's presets come first and the LYNX ones follow in a "LYNX" group; the first Fruity Reeverb now lists its FL
+  presets too. With none loaded the box reads "Presets", and each pick is one undo step named as FL's ("next/previous
+  preset", "select preset") that is saved with the project.
 - **Settings › Files › FL Studio folder** (#291): Browse, Detect and Clear for an FL Studio installation that LYNX SHARE
   does not find itself, for example a Windows drive mounted on Linux. The page says what it found, or whether the saved
   folder is not there now or holds no FL Studio installation. LYNX SHARE only reads there.
+- **Slicex's pitch can be automated as in FL Studio**: right-click Slicex's master sliders (level, randomness, LFO, pitch,
+  Mod X / Y) › Create automation clip, Init song with this position or Link to controller...; the channel window's PITCH
+  knob has Create automation clip too, and the wrapper menu ▾ has Link all parameters... and Browse parameters. Slicex
+  now follows an automation of its channel's pitch while it plays.
+- **LYNX's Kick, Snare, Clap and Hat get editors**: their sound is now set by knobs in the channel window (pitch, decay,
+  level, body, snap, tone, spread...), laid out like FL Studio's Fruit Kick, with presets on the window's arrows, a hit pad
+  and automation, controller links and Smart Controls for every knob. Their defaults are the old sound, so existing projects
+  play as before. The Drum Rack's pad menu gets a Drums submenu.
+
+*Playlist and arranging*
 - **The Playlist view group** (LYNX extras, each with its own switch in Settings › LYNX extras):
   - **Pin tracks to the top** (#293): "Pin to top" in the track menu keeps a track in a band under the ruler while the
     others scroll. The pins are saved with the project.
@@ -68,25 +112,130 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   - **Wide track meters** (#295, off by default), with the peak value and dB marks.
   - **Peak numbers on the toolbar's output meter** (#294, on by default); a click on them resets them.
   - **A second time readout** (#343, off by default) beside the main one, in the other unit or one you choose.
-  - **Number keys jump to time markers** (#312, off by default; FL's keys otherwise).
+  - **Number keys jump to time markers** (#312, off by default; FL's keys otherwise). The Playlist also takes FL Studio's
+    plain 1-5 zoom keys, and 7 / 8 / 9 with FL's modifiers, including the incremental pitch with Ctrl.
   - **A double click on the empty workspace shows the Playlist** (#305, on by default).
-- The Playlist also takes FL Studio's plain 1-5 zoom keys, and 7 / 8 / 9 with FL's modifiers, including the incremental
-  pitch with Ctrl.
+- **Drag a Playlist track header to move the track** (#365; a LYNX extra, on): a plain drag up or down moves the track (with
+  its group; right / left puts it into or out of a group), as Alt+drag did. FL Studio does nothing on that drag, and Ctrl+drag
+  and the bottom edge keep FL's range selection and resize; the switch in Settings › LYNX extras gives FL's way back. New keys
+  **Alt+Up / Alt+Down** move the selected tracks (FL has no key for it: Shift+wheel and the track menu's Move up / down, which
+  now show the keys; with no track selected they scroll, as FL's do). The header's hint bar names the drag.
+- **Insert slices the clip under the mouse in the Playlist**, at the nearest grid line, as in FL Studio (#366).
+- **Notes window** (#358; a LYNX extra, as REAPER's SWS Notes): View › Notes, docked beside the Playlist or floating. Its
+  drop-down picks Project, Track, Mixer insert, Marker or Clip notes; the text follows the selection, every edit is one undo
+  step, and "Notes..." at the end of the track, insert, marker and clip menus opens it on that item. Project notes are the
+  project's Comments (Project info, and FL Studio's Comments in .flp); the other notes are saved in .lynx only. The "Lyrics
+  and notes" panel is now called **Lyrics** (the same text as the project notes). No default key; it can be assigned in
+  Manage shortcuts.
+- **Routing cables beside the Playlist** (#292; a LYNX extra, off by default): a strip left of the track headers draws each
+  track's routing as cables, as REAPER's "Graphical Sends": sends, sidechains and the Master route leave the track (red), what
+  comes in arrives in blue, and inserts out of view get numbered tags. The hint bar names each cable and its level; a double
+  click opens the Mixer on that insert.
+- **Markers that run a command** (#304; LYNX extras, on): a marker named `!stop`, `!pause`, `!goto 9` (or a marker's name) or
+  `!metronome on` / `off` does that when the song reaches it, as REAPER's smart markers; markers named `=START` and `=END` set
+  the range every export renders. The marker menu's "LYNX command marker" submenu names a marker for you. FL Studio's own
+  marker actions are unchanged.
+- **Time markers, as in FL Studio**: Playlist › Time markers › **Add key marker** (the Piano roll's Root note | Scale choices
+  put a key marker at the time selection or the song position; the ruler shows FL's ♪ before its name, and Playlist key
+  markers now keep their keys when the project is saved); **Playlist ▾ › Time markers**, after Zoom as in FL Studio: the same
+  submenu as the ruler's right-click.
+- Playlist: Shift+5 zooms the tracks to the selection by FL Studio's rule (up to its 280-pixel rows); the track menu's "Show
+  ghost notes"; the Automation editor's Target links panel (add, remove, settings, locate, animate).
+- **FL Studio's notes of no length** (from .flp files, and Piano roll › Edit › Discard lengths, Shift+D): kept as such, drawn
+  as FL's small pills, and played as FL plays them (a generator ends one at the channel's next note; FL's Sampler lets it
+  sound on).
 - **Always collect and save** (Settings › LYNX extras) now makes a project folder on a new project's first save, named
   after the project, with the samples in its Samples / Imported folder (#251).
-- **Settings › General › "Mouse wheel on knobs and faders"** (#302): Always (FL Studio's way, the default), Only with Ctrl
-  or Never. With the last two, the wheel over the Channel Rack and the Mixer scrolls them instead of turning a knob.
-- Manage shortcuts › **Find by keys** (#298): press a key combination and the list shows every action it runs, in every
-  place, or says it does nothing yet.
-- The **?** command palette: a right-click on a shortcut action › **Change shortcut...** opens Manage shortcuts on it,
-  waiting for the new keys (#351).
-- The **FX** switch in a linked Playlist track's effects list, as in the Mixer (#320).
-- Two LYNX extras, off by default (FL Studio gives those gestures another meaning or none): **Alt+click on an effect slot
-  deletes it**, with FL's confirmation (#320), and **the Select tool resizes clips and notes from their edges** (#273).
-- Linux AppImage: after an update, the next start says "LYNX SHARE was updated to X" with What's new and **Delete the old
-  copy...**, which asks first and names the file.
-- **Customize › Menus** (#300; a fourth tab in the Customize window, after REAPER's "Customize menus/toolbars"): pick one
-  of the menu bar's menus, the Playlist track, Playlist clip, Playlist audio clip, Channel rack channel, Mixer insert or
+
+*Audio editing*
+- **Stretch markers on every audio clip** (#314): the clip menu's Stretch markers ▸ adds markers at the transients, warps,
+  quantizes or removes them; drag a marker to stretch, Shift+drag to slide the audio, double-click to remove it, and the
+  speed shows while you point at one. In the Clip-launch layout they are called warp markers.
+- **The stretch grip** (#291): with STRETCH on, drag the band at the bottom of a clip, or turn the wheel over it, to make
+  the clip longer or shorter by grid steps (on in the Clip-launch and Simple layouts, a LYNX extra in the Pattern layout).
+- **A WAV file's markers on its clip** (#316): the cue points and regions a WAV file carries show as FL Studio's small flags on
+  the clip in the Playlist; Select region picks a region by its name, the hint bar names a flag under the mouse, and "Copy
+  file markers to the Playlist" turns them into song markers.
+- **The Slice tool** (#339, #340): while held it draws FL's blue line at the pointer and cuts as FL Studio does (see
+  Changed); as LYNX extras (on), it also shows its line before you click, and Escape cancels a slice in progress.
+- **Settings › Project › Clip fades and crossfades** (#349; LYNX, laid out like REAPER's defaults for media item
+  fades and crossfades): the default fade (length, S curve or straight) and crossfade (length, S curve or equal power),
+  and switches that give imported and dropped audio clips, recorded takes and both pieces of a cut a fade in and out, with
+  a crossfade at the cut left of it, right of it or centred. FL Studio has none of this, so every switch is off by default
+  and clips are made exactly as before; the three switches are also in Settings › LYNX extras, and "FL's (no fades)" turns
+  them all off. The fades are saved as ordinary clip fades, so they reach an `.flp` export.
+
+*Mixer, routing and recording*
+- **FL Studio's effects switch on each Mixer insert**: the plug under a strip switches all of the insert's effects off and on
+  again (one undo step), and each slot keeps its own switch, as in FL Studio; .flp projects keep it both ways. A copy saved
+  for LYNX 0.1.32 writes every slot of such an insert off and says so.
+- **FL Studio's icon row on Mixer strips** (#361): under each strip, the plug switches the insert's effects on and off
+  (right-click opens its effect editors), the clock opens the track latency menu, and the dot arms disk recording (it moved
+  there from the strip's header, as in FL Studio 2026). In every Mixer layout.
+- **Drag an effect onto another mixer track to copy it** (#370), as in FL Studio: drag "Save preset as..." from a slot's menu
+  onto a Mixer strip (any layout, the Master too) for a copy in its first free slot, or onto a slot of the effect panel to put
+  it there (a filled slot is replaced). Hosted plugins keep their current settings, also when they run in a separate
+  process; one undo step. A LYNX extra (on) also lets you drag a slot's name out of the panel onto a strip for an exact copy.
+  The same works for a whole mixer track: drag "Save mixer track state as..." from the track's File menu onto another track
+  to give it the same effects, level, pan, EQ, name and colour (its routing stays), as FL Studio does.
+- **Record an armed insert without an input device** (#371): an insert armed at a position inside it (Post EQ, the
+  default, or External and mixer input, Post effects, Post level and panning, Post track) records the audio routed into
+  it — samples, instruments, other inserts — with no audio input at all, so you can bounce an insert while you listen.
+  With an input chosen too, the take is the insert's sum (input + routed audio), as in FL Studio; "External input only"
+  is the input alone. A routed take lands on the song to the sample (no input latency compensation; that stays for the
+  input's takes) and equals the insert's export.
+- **Recording on the Master**: the Master's arm dot records the Master's output to a file, as an insert's does.
+- **Tempo-synced effects after latent ones stay in time** (#356; a LYNX extra, on in the Clip-launch and Simple layouts, off in
+  the Pattern layout): each effect slot is told the song position of the audio it is processing, behind the latency of the
+  slots and inserts before it, so an LFO or gate after a look-ahead limiter or a linear-phase EQ lines up with the beat (VST2,
+  VST3, CLAP, LV2, AU, JSFX and LYNX's own effects, in LYNX or in their own process). FL Studio tells every slot the insert's
+  position, so FL projects keep FL's sound in the Pattern layout.
+- The **FX** switch in a linked Playlist track's effects list, as in the Mixer (#320). Mixer: a middle click on a filled
+  effect slot renames it in place, as FL Studio's "Plugin name" box; FL's own slot names are read from .flp files ("1 Fruity
+  Parametric EQ 2"...).
+- **Export to the hardware outputs** (#289; a LYNX extra): Export › Channels › "Hardware outputs, one channel each" writes one
+  multichannel file with a channel per audio device output, filled as the device would be (5.1 in the standard order). The
+  stereo export is unchanged.
+
+*Files and formats*
+- Render file names: `$sampleratekhz` writes the sample rate in kHz (44.1, 48, 88.2, 96), next to `$samplerate` in Hz (#392).
+- **M4A / AAC samples** (#375): `.m4a` and `.aac` files show in the Browser and load as samples and audio clips from the
+  Browser, the file choosers and every drop target. Windows and macOS decode them with the system's own decoder; Linux
+  with ffmpeg when it is installed (LYNX SHARE bundles no AAC decoder) — without it the file still lists, and loading it
+  says how to install ffmpeg.
+- **Ctrl+V pastes files copied in the file manager** (#366; a LYNX extra, on): audio or MIDI files copied in Explorer,
+  Finder or a Linux file manager are pasted as a drop of them would place them: in the Playlist at the playhead on the selected
+  track, in the Channel rack as new channels, in the Browser into the selected folder. Only when they were copied after LYNX's
+  own last copy (or LYNX's clipboard is empty); otherwise Ctrl+V pastes LYNX's clips, steps or notes as before. FL Studio
+  ignores such files. Read from Windows' file list (CF_HDROP), macOS' pasteboard file URLs and X11's text/uri-list.
+- **File › Import › Audio file...** (#366, after FL's MIDI file...): one or more audio files placed at the playhead on the
+  selected track, as a drop. "Import audio file..." is in Manage shortcuts with no key.
+- **SoundFonts in DirectWave** (#149): a SoundFont (.sf2 / .sf3) preset opens as a DirectWave program, keeping the font's
+  zones, loops, envelopes, filter and levels. DirectWave's editor opens .sf2, .sf3, .gig and .nki files (with a chooser for
+  several programs), the Browser has "Open in DirectWave" and "Send to the selected DirectWave", and a SoundFont dropped on a
+  DirectWave channel loads into it. A double click on a .sf2 still opens LYNX Soundfont.
+- **GigaStudio (.gig)**: release triggers (with their decay), key switches and compressed samples now import (#149).
+- **Kontakt (.nki)**: unprotected Kontakt instruments (Kontakt 1 to 8) open as DirectWave channels (#149). Protected
+  (encrypted) instruments are refused and never decrypted.
+- **File › Save a copy for an older LYNX... can save for LYNX SHARE 0.1.32**: what 0.1.33 adds and 0.1.32 cannot keep is
+  taken out or turned into what 0.1.32 plays, and the window lists every such change before you save (pinned tracks, FL's
+  slot names and "Show ghost notes", DirectWave's release-sample zones, FL step notes on Samplers, which end after one step
+  in 0.1.32, the Notes window's item notes, automation on Slicex's masters and PITCH knob, inserts with their effects
+  switched off). The drum knobs are kept; 0.1.32 plays the drums' default sound.
+
+*Customisation and shortcuts*
+- **The Interface font list shows each font in itself** (#388): Settings › General › Interface font draws every family of
+  its list in that family, so you can pick a font by its looks. A font loads only when its row comes into view and stays
+  cached, so the list opens as fast as before, even with hundreds of fonts. Symbol and icon fonts (Wingdings, Webdings,
+  Segoe MDL2 Assets...) and fonts that can't draw their own name show it in the normal UI font. Typing a font's first
+  letters and the arrow keys work as before. Suggested by stabbing-emoji.
+- **Turn the knobs of several selected channels at once in the Channel rack** (#390). FL Studio changes only the channel
+  you touch, so LYNX adds two switches in Settings › LYNX extras: Shift+drag on the volume or pan knob of a selected
+  channel moves every selected channel's knob by the same amount (on; FL's Shift does nothing there), and "Knobs and mute
+  switches of a selected channel change every selected channel" (off) does it for a plain drag, a reset and a click on the
+  mute switch, as Ableton Live's mixer does.
+- **Customize › Menus** (#300; a fourth tab in the Customize window, after REAPER's "Customize menus/toolbars"): pick
+  one of the menu bar's menus, the Playlist track, Playlist clip, Playlist audio clip, Channel rack channel, Mixer insert or
   Piano roll menu, or one of their submenus, then hide or show its items, move them (Move up / Move down, Alt+Up /
   Alt+Down), add or remove your own separators and give an item's text a colour; Reset this menu and Reset all menus go
   back. A hidden item still runs from the command palette, its pins and its shortcut. The edits are yours (`menus.txt` in
@@ -95,82 +244,29 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
 - **Toolbar presets of your own** (#297): Presets › Save preset as..., Delete preset and Manage presets..., with FL Studio's
   names beside the factory presets. A preset keeps the whole toolbar: which panels show, their order, One row, Grouped,
   Separators, the icon size and the widths set by hand.
-- **Notes window** (#358; a LYNX extra, as REAPER's SWS Notes): View › Notes, docked beside the Playlist or floating. Its
-  drop-down picks Project, Track, Mixer insert, Marker or Clip notes; the text follows the selection, every edit is one undo
-  step, and "Notes..." at the end of the track, insert, marker and clip menus opens it on that item. Project notes are the
-  project's Comments (Project info, and FL Studio's Comments in .flp); the other notes are saved in .lynx only, and a copy
-  saved for LYNX 0.1.32 leaves them out with one line. The "Lyrics and notes" panel is now called **Lyrics** (the same text
-  as the project notes). No default key; it can be assigned in Manage shortcuts.
-- **Slicex's pitch can be automated as in FL Studio**: right-click Slicex's master sliders (level, randomness, LFO, pitch,
-  Mod X / Y) › Create automation clip, Init song with this position or Link to controller...; the channel window's PITCH
-  knob has Create automation clip too, and the wrapper menu ▾ has Link all parameters... and Browse parameters. Slicex
-  now follows an automation of its channel's pitch while it plays. A copy saved for LYNX 0.1.32 says which clips on
-  Slicex's masters and PITCH knob do nothing there.
-- **Playlist › Time markers › Add key marker** (FL Studio's place in the menu): the Piano roll's Root note | Scale choices put a
-  key marker at the time selection or the song position; the ruler shows FL's ♪ before its name, and Playlist key markers
-  now keep their keys when the project is saved.
-- **FL Studio's icon row on Mixer strips** (#361): under each strip, the plug switches the insert's effects on and off
-  (right-click opens its effect editors), the clock opens the track latency menu, and the dot arms disk recording (it moved
-  there from the strip's header, as in FL Studio 2026). In every Mixer layout.
-- **Playlist ▾ › Time markers**, after Zoom as in FL Studio: the same submenu as the ruler's right-click.
-- **FL Studio's effects switch on each Mixer insert**: the plug under a strip switches all of the insert's effects off and on
-  again (one undo step), and each slot keeps its own switch, as in FL Studio; .flp projects keep it both ways. A copy saved
-  for LYNX 0.1.32 writes every slot of such an insert off and says so.
-- **Recording on the Master**: the Master's arm dot records the Master's output to a file, as an insert's does.
 - **Pin any command to the toolbar** (#352): right-click a row of the command palette (?) › Pin to toolbar. Pinned actions
   get a row under the toolbar, shown only while something is pinned, or the Pinned actions panel; a button lights while
   its option is on. Pins survive a change of language.
 - **Customize › Track header** (#300, also from a linked track header's right-click): show or hide Mute, Solo, arm / input,
   Volume, Pan and I/O, and pick a fader or a knob for the volume. On a widened header the fader stops at 150 px and an I/O
   column shows the track's input, output and sends.
+- In the toolbar's edit mode, the hint, transport, snap / pattern and output panels can be resized by their edge, as in FL
+  Studio (a double click goes back to Auto). The Customize dialog has tabs.
 - **Working time panel** (#306, hidden by default): how long the project has been worked on and the time since the last
   save, with Reset working time and Project info in its menu.
 - A middle click on the typing keyboard button opens the selected channel's instrument, or the Channel rack (#307; a LYNX
   extra, on by default: FL Studio does nothing on that click).
-- In the toolbar's edit mode, the hint, transport, snap / pattern and output panels can be resized by their edge, as in FL
-  Studio (a double click goes back to Auto). The Customize dialog has tabs.
-- **A WAV file's markers on its clip** (#316): the cue points and regions a WAV file carries show as FL Studio's small flags on
-  the clip in the Playlist; Select region picks a region by its name, the hint bar names a flag under the mouse, and "Copy
-  file markers to the Playlist" turns them into song markers.
-- **Stretch markers on every audio clip** (#314): the clip menu's Stretch markers ▸ adds markers at the transients, warps,
-  quantizes or removes them; drag a marker to stretch, Shift+drag to slide the audio, double-click to remove it, and the
-  speed shows while you point at one. In the Clip-launch layout they are called warp markers.
-- **The stretch grip** (#291): with STRETCH on, drag the band at the bottom of a clip, or turn the wheel over it, to make
-  the clip longer or shorter by grid steps (on in the Clip-launch and Simple layouts, a LYNX extra in the Pattern layout).
-- The Slice tool shows its line before you click and Escape cancels a slice in progress (#339, #340; LYNX extras, on).
-- **Settings › Project › Clip fades and crossfades** (#349; LYNX, laid out like REAPER's defaults for media item fades and
-  crossfades): the default fade (length, S curve or straight) and crossfade (length, S curve or equal power), and switches
-  that give imported and dropped audio clips, recorded takes and both pieces of a cut a fade in and out, with a crossfade
-  at the cut left of it, right of it or centred. FL Studio has none of this, so every switch is off by default and clips
-  are made exactly as before; the three switches are also in Settings › LYNX extras, and "FL's (no fades)" turns them all
-  off. The fades are saved as ordinary clip fades, so they reach an `.flp` export.
-- **SoundFonts in DirectWave** (#149): a SoundFont (.sf2 / .sf3) preset opens as a DirectWave program, keeping the font's
-  zones, loops, envelopes, filter and levels. DirectWave's editor opens .sf2, .sf3, .gig and .nki files (with a chooser for
-  several programs), the Browser has "Open in DirectWave" and "Send to the selected DirectWave", and a SoundFont dropped on a
-  DirectWave channel loads into it. A double click on a .sf2 still opens LYNX Soundfont.
-- **GigaStudio (.gig)**: release triggers (with their decay), key switches and compressed samples now import (#149).
-- **Kontakt (.nki)**: unprotected Kontakt instruments (Kontakt 1 to 8) open as DirectWave channels (#149). Protected
-  (encrypted) instruments are refused and never decrypted.
-- **Markers that run a command** (#304; LYNX extras, on): a marker named `!stop`, `!pause`, `!goto 9` (or a marker's name) or
-  `!metronome on` / `off` does that when the song reaches it, as REAPER's smart markers; markers named `=START` and `=END` set
-  the range every export renders. The marker menu's "LYNX command marker" submenu names a marker for you. FL Studio's own
-  marker actions are unchanged.
-- Linux: a touchpad pinch zooms the Playlist, Piano roll, Event and Automation editors, Audio editor, Slicex, Newtone, the
-  Patcher map and the zoomable waveforms, as Ctrl+wheel does (#290; XInput 2.4: X.Org 21.1 or newer, or Xwayland).
-- **LYNX's Kick, Snare, Clap and Hat get editors**: their sound is now set by knobs in the channel window (pitch, decay, level,
-  body, snap, tone, spread...), laid out like FL Studio's Fruit Kick, with presets on the window's arrows, a hit pad and
-  automation, controller links and Smart Controls for every knob. Their defaults are the old sound, so existing projects play
-  as before. The Drum Rack's pad menu gets a Drums submenu.
-- **Routing cables beside the Playlist** (#292; a LYNX extra, off by default): a strip left of the track headers draws each
-  track's routing as cables, as REAPER's "Graphical Sends": sends, sidechains and the Master route leave the track (red), what
-  comes in arrives in blue, and inserts out of view get numbered tags. The hint bar names each cable and its level; a double
-  click opens the Mixer on that insert.
-- **macOS: LYNX SHARE's menus in the Mac menu bar** (#322): Settings › General › "Menu bar (macOS)" chooses the Mac menu bar
-  (the default; the window's menu row is hidden and the toolbar gets its room), the Mac bar and the window (as FL Studio for
-  Mac), or the window only. Shortcuts show as the menu items' keys.
-- **Export to the hardware outputs** (#289; a LYNX extra): Export › Channels › "Hardware outputs, one channel each" writes one
-  multichannel file with a channel per audio device output, filled as the device would be (5.1 in the standard order). The
-  stereo export is unchanged.
+- Manage shortcuts › **Find by keys** (#298): press a key combination and the list shows every action it runs, in every
+  place, or says it does nothing yet. In the **?** command palette, a right-click on a shortcut action › **Change
+  shortcut...** opens Manage shortcuts on it, waiting for the new keys (#351).
+- **Settings › General › "Mouse wheel on knobs and faders"** (#302): Always (FL Studio's way, the default), Only with Ctrl
+  or Never. With the last two, the wheel over the Channel Rack and the Mixer scrolls them instead of turning a knob.
+- **Export presets can be updated and renamed** (#355): the Export window's preset row is Save as... · Update · Rename... ·
+  Delete. Changing a choice keeps the preset chosen, marked *modified*, and Update stores the change in it.
+- Two LYNX extras, off by default (FL Studio gives those gestures another meaning or none): **Alt+click on an effect slot
+  deletes it**, with FL's confirmation (#320), and **the Select tool resizes clips and notes from their edges** (#273).
+
+*FL Studio's and Live's details*
 - **FL Studio's details** (the 0.1.33 details pass): the hint bar shows FL's readouts under the mouse: the Playlist's grid
   position and track, a clip's start, length and name, the ruler's bar and time, a note's position, length, key and velocity
   in the Piano roll, its grid and keyboard, and the velocity lane's level. FL's pointers on 11 elements (a hand on buttons,
@@ -187,86 +283,42 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   - Mixer: Alt+click resets a track's input or output to (none); a middle click on "+" opens Add multiple...;
   - the time display's SMPTE 120 fps; the Audio editor's spectrum from 64 to 8192 bands; the Tempo tapper remembers Apply
     tempo; holding A flips STRETCH while dragging an audio clip's edge; Live's "Select on Launch" in the Clip-launch clip menu.
-- **Export presets can be updated and renamed** (#355): the Export window's preset row is Save as... · Update · Rename... ·
-  Delete. Changing a choice keeps the preset chosen, marked *modified*, and Update stores the change in it.
-- Undo names in the Clip-launch layout are Live's ("Drop Clip(s)", "Move Notes", 'Change "Song Tempo"'...); the Simple layout
-  keeps LYNX's own.
+- Notes and clips brought back by Undo come back selected, as in FL Studio (Live's way in the Clip-launch layout: notes only).
 - Settings › LYNX extras › "Esc clears the selection first" (on): turned off, Esc in the Pattern layout closes the Playlist or
   Piano roll and keeps the selection, as in FL Studio.
-- Live's behaviours in the Clip-launch layout: Esc cancels a clip drag in the Session grid, and an empty Browser search reads
-  "No Results". In the Pattern layout Alt+wheel over the Playlist steps through FL Studio's zoom levels ("Zoom level N").
-- Notes and clips brought back by Undo come back selected, as in FL Studio (Live's way in the Clip-launch layout: notes only).
-- **FL Studio's notes of no length** (from .flp files, and Piano roll › Edit › Discard lengths, Shift+D): kept as such, drawn
-  as FL's small pills, and played as FL plays them (a generator ends one at the channel's next note; FL's Sampler lets it
-  sound on).
-- Playlist: Shift+5 zooms the tracks to the selection by FL Studio's rule (up to its 280-pixel rows); the track menu's "Show
-  ghost notes"; the Automation editor's Target links panel (add, remove, settings, locate, animate).
-- Mixer: a middle click on a filled effect slot renames it in place, as FL Studio's "Plugin name" box; FL's own slot names
-  are read from .flp files ("1 Fruity Parametric EQ 2"...).
-- **File › Save a copy for an older LYNX... can save for LYNX SHARE 0.1.32**: what 0.1.33 adds and 0.1.32 cannot keep is
-  taken out or turned into what 0.1.32 plays, and the window lists every such change before you save (pinned tracks, FL's
-  slot names and "Show ghost notes", DirectWave's release-sample zones, FL step notes on Samplers, which end after one step
-  in 0.1.32). The drum knobs are kept; 0.1.32 plays the drums' default sound.
-- **Tempo-synced effects after latent ones stay in time** (#356; a LYNX extra, on in the Clip-launch and Simple layouts, off in
-  the Pattern layout): each effect slot is told the song position of the audio it is processing, behind the latency of the
-  slots and inserts before it, so an LFO or gate after a look-ahead limiter or a linear-phase EQ lines up with the beat (VST2,
-  VST3, CLAP, LV2, AU, JSFX and LYNX's own effects, in LYNX or in their own process). FL Studio tells every slot the insert's
-  position, so FL projects keep FL's sound in the Pattern layout.
-- **Native effects have factory presets behind the wrapper's ◀ ▶ arrows, also without FL Studio installed** (#363): the preset
-  box of Fruity Filter, Reeverb 2, Delay 3, Flanger, Chorus, Limiter, EQUO, Love Philter and the other native effects (55 in
-  all) steps through a bank of LYNX SHARE's own presets with ◀ ▶, and a click opens the list, as FL's wrapper does. The presets
-  are made for LYNX from each effect's own controls (348 in all; FL's preset files are not used). With FL Studio installed,
-  FL's presets come first and the LYNX ones follow in a "LYNX" group; the first Fruity Reeverb now lists its FL presets too.
-  With none loaded the box reads "Presets", and each pick is one undo step named as FL's ("next/previous preset", "select
-  preset") that is saved with the project.
-- **Drag a Playlist track header to move the track** (#365; a LYNX extra, on): a plain drag up or down moves the track (with
-  its group; right / left puts it into or out of a group), as Alt+drag did. FL Studio does nothing on that drag, and Ctrl+drag
-  and the bottom edge keep FL's range selection and resize; the switch in Settings › LYNX extras gives FL's way back. New keys
-  **Alt+Up / Alt+Down** move the selected tracks (FL has no key for it: Shift+wheel and the track menu's Move up / down, which
-  now show the keys; with no track selected they scroll, as FL's do). The header's hint bar names the drag.
-- **Ctrl+V pastes files copied in the file manager** (#366; a LYNX extra, on): audio or MIDI files copied in Explorer,
-  Finder or a Linux file manager are pasted as a drop of them would place them: in the Playlist at the playhead on the selected
-  track, in the Channel rack as new channels, in the Browser into the selected folder. Only when they were copied after LYNX's
-  own last copy (or LYNX's clipboard is empty); otherwise Ctrl+V pastes LYNX's clips, steps or notes as before. FL Studio
-  ignores such files. Read from Windows' file list (CF_HDROP), macOS' pasteboard file URLs and X11's text/uri-list.
-- **File › Import › Audio file...** (#366, after FL's MIDI file...): one or more audio files placed at the playhead on the
-  selected track, as a drop. "Import audio file..." is in Manage shortcuts with no key.
-- **Insert slices the clip under the mouse in the Playlist**, at the nearest grid line, as in FL Studio (#366).
-- **Drag an effect onto another mixer track to copy it** (#370), as in FL Studio: drag "Save preset as..." from a slot's menu
-  onto a Mixer strip (any layout, the Master too) for a copy in its first free slot, or onto a slot of the effect panel to put
-  it there (a filled slot is replaced). Hosted plugins keep their current settings, also when they run in a separate
-  process; one undo step. A LYNX extra (on) also lets you drag a slot's name out of the panel onto a strip for an exact copy.
-  The same works for a whole mixer track: drag "Save mixer track state as..." from the track's File menu onto another track
-  to give it the same effects, level, pan, EQ, name and colour (its routing stays), as FL Studio does.
-- **Turn the knobs of several selected channels at once in the Channel rack** (#390). FL Studio changes only the channel
-  you touch, so LYNX adds two switches in Settings › LYNX extras: Shift+drag on the volume or pan knob of a selected
-  channel moves every selected channel's knob by the same amount (on; FL's Shift does nothing there), and "Knobs and mute
-  switches of a selected channel change every selected channel" (off) does it for a plain drag, a reset and a click on the
-  mute switch, as Ableton Live's mixer does.
+- Live's behaviours in the Clip-launch layout: Esc cancels a clip drag in the Session grid, an empty Browser search reads
+  "No Results", and undo names are Live's ("Drop Clip(s)", "Move Notes", 'Change "Song Tempo"'...); the Simple layout keeps
+  LYNX's own. In the Pattern layout Alt+wheel over the Playlist steps through FL Studio's zoom levels ("Zoom level N").
+
+*Systems*
+- **macOS: LYNX SHARE's menus in the Mac menu bar** (#322): Settings › General › "Menu bar (macOS)" chooses the Mac menu bar
+  (the default; the window's menu row is hidden and the toolbar gets its room), the Mac bar and the window (as FL Studio for
+  Mac), or the window only. Shortcuts show as the menu items' keys.
+- Linux: a touchpad pinch zooms the Playlist, Piano roll, Event and Automation editors, Audio editor, Slicex, Newtone, the
+  Patcher map and the zoomable waveforms, as Ctrl+wheel does (#290; XInput 2.4: X.Org 21.1 or newer, or Xwayland).
+- Linux AppImage: after an update, the next start says "LYNX SHARE was updated to X" with What's new and **Delete the old
+  copy...**, which asks first and names the file.
+- CMake options LYNX_BUILD_TESTS and LYNX_BUILD_TOOLS (both ON) to skip the test and tool executables when building from
+  source (#368).
 
 **Changed**
 - **Clip-launch layout: playback runs on past the end of the song**, as in Ableton Live's Arrangement with Loop off. The
   song used to go back to its start at the end of the last clip, as FL Studio's Song mode does, and that jump cut every
   launched clip. With the loop region on, it still loops. The Pattern and Simple layouts keep FL Studio's loop at the
   song's end. Exports are unchanged.
-- The command palette's footer is easier to read (#395): each action and then its key as a key cap ("Pick: [Up / Down]
-  Run: [Enter]   Close: [Esc]", on macOS ↑ / ↓, ↩ and ⎋), with the item count on the far right ("1539 items", "1 item").
-  Suggested by stabbing-emoji.
 - **A click on the overview strip above the ruler no longer moves the view** (#383): only a drag does (from 4 px), as in
   FL Studio, so a click meant for the ruler that lands a little too high does nothing. Dragging the window, its edges
   (zoom) and dragging from anywhere on the strip work as before. Playlist and Piano roll; the Piano roll also gets the
   Playlist's 2 px gap between the strip and the ruler.
+- The command palette's footer is easier to read (#395): each action and then its key as a key cap ("Pick: [Up / Down]
+  Run: [Enter] Close: [Esc]", on macOS ↑ / ↓, ↩ and ⎋), with the item count on the far right ("1539 items", "1 item").
+  Suggested by stabbing-emoji.
 - Simple layout: the round **+** under the tracks stays under the last track once the project has tracks (only the "Drop a
   loop, audio or MIDI file here" strip goes, as before), and a new track is added there. A clip moved two rows down no
   longer leaves a blank "ghost" row between the tracks: that row is now an ordinary empty track. The main menu's **Add**
   adds tracks in the Simple layout: "Add track..." (the New-track chooser) and the sound list, where each sound makes a new
   Instrument track (it added a Channel rack channel, which the Simple layout doesn't show). "+ Add track" stays at the
   top, where BandLab has it. Asked for on Discord by sidthenugget.
-- Toolbar switches: hovering one now draws an accent outline instead of the "on" fill, so a hovered switch no longer looks
-  switched on (#374, by DERALKERAL).
-- Tempo display and Channel rack target mixer track: drag and wheel steps now match FL Studio, and quick wheel turns are one undo step
-  (#364).
-- Muted Playlist clips are drawn without a frame, as in FL Studio.
 - **Automation in imported FL Studio projects now reaches instruments and effects at FL's exact tick timing.** FL Studio
   hands an automation clip's value to its target once per tick of the project's PPQ, from the tick's first sample, and the
   value is the clip's value at the end of that tick. LYNX SHARE read clips at the start of each 128-sample piece, about one
@@ -274,53 +326,28 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   noise floor). The project's PPQ is kept with the LYNX project; LYNX SHARE's own projects keep LYNX's timing. Blocks are
   cut only on the FL ticks where a value changes: FL's demo songs cost 0.2-1.4 % more CPU, projects without automation
   nothing.
+- **The keys your system keeps reach it** (#378): LYNX's FL Studio keys no longer take a key macOS, Windows, GNOME or KDE
+  Plasma uses. On macOS, ⌘Q quits (asking to save first), ⌘H hides, ⌥⌘H hides the others, ⌘M minimizes, ⌘W closes a
+  plugin or tool window, ⌘` switches windows and ⌃⌘F / Fn+F goes full screen, whatever has the focus (a text field or the
+  typing keyboard too). The keys that moved follow FL Studio for Mac where it has its own: Quick quantize is ⌥⌘Q (as in
+  FL for Mac), the Playlist's quantize too; Stop sound is ⇧⌘H, Play / pause ⇧⌘Space (⌘Space is Spotlight), Undo history
+  ⌥⇧⌘H, Export › Master ⌥⇧⌘M; Metronome and the Piano roll's Import MIDI have no key there (⇧⌘M is Export MIDI). On
+  GNOME the Browser is Shift+Alt+F8 and the Touch keyboard Shift+Alt+F7 (Alt+F7 / F8 move and resize windows) and Capture
+  MIDI has no key (Ctrl+Shift+Alt+R records the screen); on KDE Plasma Ctrl+Shift+F4, Ctrl+Shift+F12 and
+  Ctrl+Shift+Alt+L replace Plasma's Ctrl+F4, Ctrl+F12 and Ctrl+Alt+L. Alt+F4 is FL's "Close FL Studio": File › Exit, with
+  the save question (in a plugin or tool window it closes that window). Windows keeps every FL key. Manage shortcuts warns
+  before you give an action a key the system keeps, and a key you choose yourself stays yours; your saved shortcuts are
+  kept and only the old defaults move. Suggested by stabbing-emoji.
+- Online sessions: when someone joins with LYNX SHARE 0.1.32, the host's notice now says to update it because the Mixer's
+  effects switches, pinned tracks and notes won't match (0.1.31.x guests also get the tempo and project settings line, as
+  before). A 0.1.33 guest who joins a 0.1.32 host is told to ask the host to update, because those items go back there.
+  Both versions still join each other.
 - "Darken switched-off tracks" is now off by default (FL draws solo-muted tracks without a veil; #360). Its switch stays in
   Playlist › View and Settings › LYNX extras; a profile where it was switched by hand keeps that choice.
-- Without FL Studio installed, a new EQUO and a new Love Philter start from FL Studio's Default settings (every control
-  does something; Love Philter costs what FL's Default costs, about 0.2 % of a core per instance).
-- Settings › Files: the FL Studio folder messages no longer repeat the folder's path (the box above shows it).
-- New third-party components: the mda ePiano sample data (MIT) and VCSL's "Upright Piano, Yamaha" samples (CC0). Their
-  licence texts ship in every package's `licenses/` folder and they are in THIRD_PARTY.md and the SBOM.
-- **Cached audio files are checked before LYNX uses them.** Every file LYNX keeps in its cache and reads back as sound or
-  data (time-stretched copies, decoded long samples, a video's sound track, the FL plugin database cache, the SoundFont
-  preset index, the loop analysis) carries a checksum (xxHash, BSD-2). A damaged file is deleted, made again from its source
-  and logged once in `cache-check.log` in the settings folder; a decoded long sample found damaged while a project is open is
-  decoded again and swapped in where it plays. The first open after updating rebuilds cached audio files once. Samples
-  embedded in an `.flp` are reused only when the stored copy matches the project's bytes. New third-party component:
-  xxHash 0.8.3 (BSD-2), in THIRD_PARTY.md, the SBOM and every package's `licenses/` folder.
-- **Ctrl+S no longer freezes the window while the project is written.** Save, Save as and Save new version write on
-  a background thread; a quit, New or Open waits for a save still being written. Live's demo Patience: 0.6-1.4 s of a
-  frozen window before, a few milliseconds now.
-- **Undo uses far less memory on big projects**: the history steps share what an edit left alone. Live's demo Patience
-  used about 7 MB a step, now 0.8 MB.
-- A project opened from a launcher that passes desktop field codes (`%F`, `%U`, as Gear Lever does) no longer shows
-  "Could not open: file not found"; every "Could not open" box now shows the full path of the file (#346).
-- The Playlist's Paint tool spaces its copies by the clip's length rounded up to the snap, as in FL Studio (#348).
-- **Cutting an audio clip works as in FL Studio** (#349): the left piece keeps the fade-in and the right piece the
-  fade-out, the cut has no fade, and the two pieces play on without a click or a dip, as the uncut clip did. Moving a
-  piece away ends the join. Projects from FL Studio with sliced audio clips play their joins as FL Studio does.
-- About's version line can be selected and copied (#318).
-- Settings › Files › FL Studio folder no longer repeats the path the box already shows; a folder found automatically
-  is shown in the box.
-- **The Slice tool cuts as FL Studio does** (#340): while held it draws FL's blue line at the pointer, and the release cuts
-  every clip on the tracks from the one you pressed on to the pointer's, at the pointer. Shift keeps the slanted cut.
-- Windows: the Drum Rack, Instrument Rack, MIDI and Audio Effect Rack windows and the Patcher dock in the workspace like every
-  plugin window, instead of opening as separate windows (FL Studio's "Detach" options still float them).
-- **Undo takes far less memory again**: the channels, the mixer, effect slots, automation and plugin states are shared between
-  history steps too. After 100 edits FL Studio's Thief demo holds 8 MB of history instead of 60 MB, Exoplanet 17 MB instead of
-  150 MB, and an edit takes 1-2 ms less.
-- The Piano roll with 10,000 notes scrolls and zooms 15-20 % smoother, and the clip-launch grid redraws at the display's rate
-  while clips play (about 99 instead of 48 frames a second).
-- The Playlist's and the Channel rack's playhead redraw costs less than in 0.1.32 again.
 - **Arrow keys in the Pattern layout now scroll, as in FL Studio**: the plain arrows scroll the Piano roll (3 semitones up /
   down, sideways) and move the Playlist one track up / down; Shift+arrows move the selection, as before. Until 0.1.33 the
   plain arrows moved the selected notes or clips; Settings › LYNX extras › "Arrow keys move the selection without Shift" (off)
   brings that back. The Clip-launch and Simple layouts keep Live's plain arrows on the selection.
-- Live's clip drag in the Session grid starts after 4 pixels of movement, as in Live (it was 5).
-- **F2 in the Browser is FL Studio's "Find previous"** (as Shift+F3); renaming a plugin in the Plugin database keeps its menu
-  item but has no key now.
-- Fruity Emphasizer: the clipping switch reads CLIPPING HARD / SOFT, as in FL Studio (the same parameter; saved projects are
-  unchanged).
 - **In the Pattern layout, FL Studio's ways** (the Clip-launch and Simple layouts keep theirs):
   - **the mouse wheel's steps are FL Studio's**: a plugin knob moves 5 % a notch (Ctrl 2.5 %, Shift 10 %), a channel's volume
     and pan 3 %, a Mixer fader 1 % of its range, and the tempo 1 BPM (Shift 2); Alt+wheel jumps to the next stop. Before,
@@ -329,49 +356,49 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
     Piano roll's menu turns it on). Before, the left edge resized it;
   - **undo names are FL Studio's** ("Undo playlist move clip", "piano roll add note", "knob tweak (KICK - Volume)"), and
     the History starts with FL's "Last reset".
+- Tempo display and Channel rack target mixer track: drag and wheel steps now match FL Studio, and quick wheel turns are one
+  undo step (#364).
 - **Shift+D in the Piano roll is FL Studio's "Discard lengths"**; LYNX's "Shrink to grid" stays in the menu, with no key.
+- **F2 in the Browser is FL Studio's "Find previous"** (as Shift+F3); renaming a plugin in the Plugin database keeps its menu
+  item but has no key now.
 - FL projects with step notes (notes of no length) on Samplers with the volume envelope on now sound closer to FL Studio:
   those notes ring on as FL lets them instead of stopping after one step.
+- **Cutting an audio clip works as in FL Studio** (#349): the left piece keeps the fade-in and the right piece the
+  fade-out, the cut has no fade, and the two pieces play on without a click or a dip, as the uncut clip did. Moving a
+  piece away ends the join. Projects from FL Studio with sliced audio clips play their joins as FL Studio does.
+- **The Slice tool cuts as FL Studio does** (#340): while held it draws FL's blue line at the pointer, and the release cuts
+  every clip on the tracks from the one you pressed on to the pointer's, at the pointer. Shift keeps the slanted cut.
+- **Cached audio files are checked before LYNX uses them.** Every file LYNX keeps in its cache and reads back as sound or
+  data (time-stretched copies, decoded long samples, a video's sound track, the FL plugin database cache, the SoundFont
+  preset index, the loop analysis) carries a checksum (xxHash, BSD-2). A damaged file is deleted, made again from its source
+  and logged once in `cache-check.log` in the settings folder; a decoded long sample found damaged while a project is open is
+  decoded again and swapped in where it plays. The first open after updating rebuilds cached audio files once. Samples
+  embedded in an `.flp` are reused only when the stored copy matches the project's bytes.
+- Muted Playlist clips are drawn without a frame, as in FL Studio.
+- The Playlist's Paint tool spaces its copies by the clip's length rounded up to the snap, as in FL Studio (#348).
 - Route selected channels starting from this track (Ctrl+Shift+L) names and colours each insert after its channel, as FL Studio
   does, and needs two or more selected channels (#357).
 - Playlist › Time markers: Delete and Change to marker loop are always available, as in FL Studio.
-- **The keys your system keeps reach it** (#378): LYNX's FL Studio keys no longer take a key macOS, Windows, GNOME or KDE
-  Plasma uses. On macOS, ⌘Q quits (asking to save first), ⌘H hides, ⌥⌘H hides the others, ⌘M minimizes, ⌘W closes a
-  plugin or tool window, ⌘` switches windows and ⌃⌘F / Fn+F goes full screen, whatever has the focus (a text field or the
-  typing keyboard too). The keys that moved follow FL Studio for Mac where it has its own: Quick quantize is ⌥⌘Q (as in
-  FL for Mac), the Playlist's quantize too; Stop sound is ⇧⌘H, Play / pause ⇧⌘Space (⌘Space is Spotlight), Undo history
-  ⌥⇧⌘H, Export › Master ⌥⇧⌘M; Metronome and the Piano roll's Import MIDI have no key there (⇧⌘M is Export MIDI). On
-  GNOME the Browser is Shift+Alt+F8 and the Touch keyboard Shift+Alt+F7 (Alt+F7 / F8 move and resize windows) and Capture MIDI has
-  no key (Ctrl+Shift+Alt+R records the screen); on KDE
-  Plasma Ctrl+Shift+F4, Ctrl+Shift+F12 and Ctrl+Shift+Alt+L replace Plasma's Ctrl+F4, Ctrl+F12 and Ctrl+Alt+L. Alt+F4 is
-  FL's "Close FL Studio": File › Exit, with the save question (in a plugin or tool window it closes that window). Windows
-  keeps every FL key. Manage shortcuts warns before you give an action a key the system keeps, and a key you choose
-  yourself stays yours; your saved shortcuts are kept and only the old defaults move. Suggested by stabbing-emoji.
-- Online sessions: when someone joins with LYNX SHARE 0.1.32, the host's notice now says to update it because the Mixer's
-  effects switches, pinned tracks and notes won't match (0.1.31.x guests also get the tempo and project settings line, as
-  before). A 0.1.33 guest who joins a 0.1.32 host is told to ask the host to update, because those items go back there.
-  Both versions still join each other.
-
-**Performance**
-- **Less CPU while stopped.** LYNX SHARE's own effects, and the devices inside Patcher racks and Live's racks, now rest once
-  the song is stopped and their sound and tail have died away (below -96 dBFS), and wake in the very block a note, a MIDI message
-  or audio arrives. Hosted plugins keep running (their LFOs, sync and analysers need it), as does any effect whose window is
-  open; playing and exporting are unchanged to the bit. Stopped, on our PC: *Exoplanet* 12.9 % -> **4.6-6.2 %** of one core
-  (FL Studio 2026: 79-86 % in the same window), *Patience* on Live's device 28-30 % -> **12.8-17.8 %** (Live 12: 44 %).
-- **Less memory with many instances of one VST3 plugin.** Each hosted VST3 parameter cost about 1 KB on LYNX SHARE's side;
-  Surge XT has 2,600 of them, so every instance took ~3 MB more than in FL Studio. Now 8 x Surge XT uses **353 MB** (was 376;
-  FL Studio 360) and 32 x Surge XT **961 MB** (was 1,045; FL Studio 963).
+- Live's clip drag in the Session grid starts after 4 pixels of movement, as in Live (it was 5).
+- Windows: the Drum Rack, Instrument Rack, MIDI and Audio Effect Rack windows and the Patcher dock in the workspace like every
+  plugin window, instead of opening as separate windows (FL Studio's "Detach" options still float them).
+- Without FL Studio installed, a new EQUO and a new Love Philter start from FL Studio's Default settings (every control
+  does something; Love Philter costs what FL's Default costs, about 0.2 % of a core per instance).
+- Fruity Emphasizer: the clipping switch reads CLIPPING HARD / SOFT, as in FL Studio (the same parameter; saved projects are
+  unchanged).
+- A project opened from a launcher that passes desktop field codes (`%F`, `%U`, as Gear Lever does) no longer shows
+  "Could not open: file not found"; every "Could not open" box now shows the full path of the file (#346).
+- About's version line can be selected and copied (#318).
+- Settings › Files › FL Studio folder no longer repeats the path the box already shows; a folder found automatically
+  is shown in the box.
+- New third-party components: the mda ePiano sample data (MIT), VCSL's "Upright Piano, Yamaha" samples (CC0) and xxHash
+  0.8.3 (BSD-2). Their licence texts ship in every package's `licenses/` folder and they are in THIRD_PARTY.md and the SBOM.
 
 **Fixed**
 - Helix's channel window (and the Wavecoil plugin's editor) no longer writes past the end of its macro controls (#396).
   Since macros 5 to 8 were added, opening it filled eight macro slots into room for four: builds with libstdc++
   assertions (Fedora's RPM build, whose LV2 step opens the editor) aborted, and other builds overwrote memory. Its first
   macro row now holds macros 1 to 4 again, and 5 to 8 stay in their own row. Reported by ycollet.
-- Hosted plugins are told where playback really is. With nothing in the Playlist, Song mode plays on, but plugins were
-  told it looped one bar, so a synced arpeggiator or step sequencer restarted at every bar line. With the loop switch off
-  and a loop range kept, they were told the transport loops that range, and the block at the song's end said a position
-  past it. They now get what plays, also while a recording or a bounce plays on past the song's end and in the
-  Clip-launch layout. Exports are unchanged.
 - Changing the tempo with a long warped clip no longer freezes LYNX (#381). Each tempo step rendered the clip's whole
   stretch again on the UI, so dragging the tempo display with an auto-warped song (3:53, 119 markers) on the Playlist
   stopped LYNX responding. The new stretch now renders in the background, once the tempo stops moving; until it's
@@ -382,26 +409,12 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   tracks" on, M on a track header now mutes and unmutes the mixer track and the Playlist track together (one undo step),
   and the Mixer's switch carries the Playlist track along, so the two always show the same state. Before, M could stay
   lit after the Mixer unmuted the track. Without the link, the two stay separate, as in FL Studio.
-- Playlist selection as in FL Studio 2026: in the Pattern layout Ctrl+click selects the clip alone (it used to add or
-  remove it; Ctrl+Shift+click does that, and the Clip-launch and Simple layouts keep the toggle, as Live and BandLab),
-  Ctrl+drag from a clip draws a selection box, and a Shift box takes its clips out of the selection when the first clip
-  it meets was selected. Shift on empty space paints with the Draw tool and slices along a
-  slanted line with the Slice tool, instead of drawing a selection box; a Shift+click of the Slice tool cuts nothing.
-- The bug report form's "What happened?" list starts with "Something in the interface is wrong" and says to pick the
-  closest entry, so a crash isn't chosen by accident.
-- Piano roll selection as in FL Studio 2026: Ctrl+click selects the note alone (it used to add or remove it;
-  Ctrl+Shift+click does that), Ctrl+drag from a note draws a selection box, and a Shift box takes its notes out of the
-  selection when the first note it meets was selected (it only added). The hints say Shift adds or takes out.
-- Simple layout: a double click on a clip opens that clip's notes in the dock's Editor, also while another track is
-  selected. A clip whose notes belong to another instrument than its track's opened the Piano roll in a window of its own
-  on the other track's instrument, which looked empty, and the Editor tab then showed the track's instrument over it (empty
-  again). Now the Editor opens on the clip, with the instrument that plays its notes, and scrolls to them. The Clip-launch
-  layout's Clip page does the same with the clip's track. The Pattern layout keeps FL Studio's rule. Reported on Discord by
-  sidthenugget.
-- With nothing in the Playlist, Song mode no longer cuts every sound at each bar line. The empty song looped one bar, and
-  each jump back ended every voice, including a key held on the keyboard and a launched Clip-launch clip. Now nothing
-  wraps until something is arranged. The Pattern and Simple layouts still show FL Studio's one looping bar, and the
-  Clip-launch layout's position runs on, as in Ableton Live's empty Arrangement.
+- macOS: texts that name a key show the Mac's key (#393). The Browser's search said "Search (Ctrl+F)", and Settings, hints,
+  tooltips and menus wrote "Ctrl" and "Alt" where the keys are ⌘ and ⌥. A text that names a shortcut now takes it from
+  your key map, written as macOS menus write keys ("Search (⌘F)", "⇧⌘Space"), so it shows #378's Mac keys and the keys
+  you set yourself; gestures say ⌘+click and ⌥ where they said Ctrl and Alt, in all 15 languages. Knob and plugin drags
+  that took only Control on a Mac (fine adjustment, reset) also take ⌘, as their texts say. Windows and Linux are
+  unchanged. Reported by stabbing-emoji.
 - macOS: no second LYNX icon in the Dock and the App Switcher (⌘Tab) (#385). LYNX starts helper copies of itself (the
   plugin pictures of the Plugin picker, the Browser's indexer, the plugin scan, plugins running in their own process), and
   each one showed up as a second LYNX app with no window. They now run as background helpers, out of the Dock and ⌘Tab;
@@ -410,17 +423,34 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   edge, Esc did nothing (in the Simple layout the click handed the keys to the main window). A click on the palette's
   edge now leaves the keys in its text box, so typing goes on, and Esc closes it even when nothing in it has the keys.
   Reported by stabbing-emoji.
-- macOS: texts that name a key show the Mac's key (#393). The Browser's search said "Search (Ctrl+F)", and Settings, hints,
-  tooltips and menus wrote "Ctrl" and "Alt" where the keys are ⌘ and ⌥. A text that names a shortcut now takes it from
-  your key map, written as macOS menus write keys ("Search (⌘F)", "⇧⌘Space"), so it shows #378's Mac keys and the keys
-  you set yourself; gestures say ⌘+click and ⌥ where they said Ctrl and Alt, in all 15 languages. Knob and plugin drags
-  that took only Control on a Mac (fine adjustment, reset) also take ⌘, as their texts say. Windows and Linux are
-  unchanged. Reported by stabbing-emoji.
-- Text that doesn't fit is cut with "…" instead of being squeezed (#379). Buttons, drop-downs, labels, menus, tabs and
-  names narrowed their letters before cutting them, so the Playlist's snap box read "Line (follows zoom)" squashed; now
-  the letters keep their shape and the text ends in "…" ("Line (follows zo…"); a cut button or label shows the whole
-  text in its tooltip, as before. The time display's caption and the plugin windows' captions get smaller instead, as
-  the digits already did.
+- Playlist selection as in FL Studio 2026: in the Pattern layout Ctrl+click selects the clip alone (it used to add or
+  remove it; Ctrl+Shift+click does that, and the Clip-launch and Simple layouts keep the toggle, as Live and BandLab),
+  Ctrl+drag from a clip draws a selection box, and a Shift box takes its clips out of the selection when the first clip
+  it meets was selected. Shift on empty space paints with the Draw tool and slices along a
+  slanted line with the Slice tool, instead of drawing a selection box; a Shift+click of the Slice tool cuts nothing.
+- Piano roll selection as in FL Studio 2026: Ctrl+click selects the note alone (it used to add or remove it;
+  Ctrl+Shift+click does that), Ctrl+drag from a note draws a selection box, and a Shift box takes its notes out of the
+  selection when the first note it meets was selected (it only added). The hints say Shift adds or takes out.
+- Hosted plugins are told where playback really is. With nothing in the Playlist, Song mode plays on, but plugins were
+  told it looped one bar, so a synced arpeggiator or step sequencer restarted at every bar line. With the loop switch off
+  and a loop range kept, they were told the transport loops that range, and the block at the song's end said a position
+  past it. They now get what plays, also while a recording or a bounce plays on past the song's end and in the
+  Clip-launch layout. Exports are unchanged.
+- With nothing in the Playlist, Song mode no longer cuts every sound at each bar line. The empty song looped one bar, and
+  each jump back ended every voice, including a key held on the keyboard and a launched Clip-launch clip. Now nothing
+  wraps until something is arranged. The Pattern and Simple layouts still show FL Studio's one looping bar, and the
+  Clip-launch layout's position runs on, as in Ableton Live's empty Arrangement.
+- Simple layout: a double click on a clip opens that clip's notes in the dock's Editor, also while another track is
+  selected. A clip whose notes belong to another instrument than its track's opened the Piano roll in a window of its own
+  on the other track's instrument, which looked empty, and the Editor tab then showed the track's instrument over it (empty
+  again). Now the Editor opens on the clip, with the instrument that plays its notes, and scrolls to them. The Clip-launch
+  layout's Clip page does the same with the clip's track. The Pattern layout keeps FL Studio's rule. Reported on Discord by
+  sidthenugget.
+- The bug report form's "What happened?" list starts with "Something in the interface is wrong" and says to pick the
+  closest entry, so a crash isn't chosen by accident.
+- **Pitch changes reach what is already playing** (#375): turning a channel's PITCH (or automating it) now moves a
+  sounding audio clip at once, as in FL Studio (it plays faster or slower, like a varispeed), and a note that started
+  right after its channel was set up follows the knob too; before, the change waited for a seek or a stop.
 - A stretched pattern clip repeats right after its notes again. A clip drawn on a track whose clips own their notes (and in
   Track-only mode) took the length of the last clip resized there as its pattern's length, and the Simple layout's new
   instrument clip was 4 bars, so 2 bars of notes in a stretched clip repeated only after 4 or 8 bars, with silence in
@@ -428,56 +458,89 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   rounded up to whole bars (FL Studio's pattern length), and the clip repeats from there (bar 3 for 2 bars of notes). A
   length you pick in the Channel rack or the pattern menu stays. An `.flp` export also keeps a stretched or shortened
   pattern clip's length (FL Studio read such a clip as its pattern's length). Reported on Discord by sidthenugget.
+- FL projects with an insert's effects switched off played those effects.
+- Text that doesn't fit is cut with "…" instead of being squeezed (#379). Buttons, drop-downs, labels, menus, tabs and
+  names narrowed their letters before cutting them, so the Playlist's snap box read "Line (follows zoom)" squashed; now
+  the letters keep their shape and the text ends in "…" ("Line (follows zo…"); a cut button or label shows the whole
+  text in its tooltip, as before. The time display's caption and the plugin windows' captions get smaller instead, as
+  the digits already did.
+- The Piano roll's Chord helper now reads the key from the selected chord and the chords before it, with the Piano
+  roll's scale, a key marker or the project key as a strong hint. C, F, then Dm7 now reads as C major with Dm7 as ii7,
+  not D Dorian with Dm7 as i (#369). The related keys and borrowed chords follow that key. The Key menu's "The selected
+  chord's root" brings back the old reading.
 - Newtone ("Pitch-correct sample"): the Center, Variation and Transition knobs now move when you turn them and keep
   their value. They did their job but stayed where they were, and the next turn started from the old value (#372). An
   edit made while the preview plays now carries on from where the preview is instead of starting it over, and the
   preview no longer repaints the whole note view 30 times a second (a 3-minute sample's view took ~96 ms to draw; now ~25 ms,
   and only the playhead is redrawn while it plays).
-- **Pitch changes reach what is already playing** (#375): turning a channel's PITCH (or automating it) now moves a
-  sounding audio clip at once, as in FL Studio (it plays faster or slower, like a varispeed), and a note that started
-  right after its channel was set up follows the knob too; before, the change waited for a seek or a stop.
-- The Piano roll's Chord helper now reads the key from the selected chord and the chords before it, with the Piano
-  roll's scale, a key marker or the project key as a strong hint. C, F, then Dm7 now reads as C major with Dm7 as ii7,
-  not D Dorian with Dm7 as i (#369). The related keys and borrowed chords follow that key. The Key menu's "The selected
-  chord's root" brings back the old reading.
-- A rare crash when LYNX looked for JSFX effects while another JSFX script was being loaded (seen once while exporting).
-- FL projects with an insert's effects switched off played those effects.
 - Channel settings › Reload now reads a sample file that changed on disk again (it kept playing the old sound); its
   waveform is drawn again too. Every channel that plays the file gets the new sound.
-- 3x Osc, DX10, BeepMap and Granulizer could skip a step of their envelopes when a block started right after one of FL's
-  ticks. With blocks cut on FL's ticks a released note could sound forever (the "Sin Synth" of Right Night feeling).
-- Renaming a Mixer slot could crash if the Mixer was rebuilt right after.
-- Linux: dragging files from a Qt file manager onto the Playlist now shows the clip outline while dragging. LYNX asked for
-  the file list with the wrong timestamp, which Qt programs refuse (#332; it may also help #333).
-- Linux: a new channel or plugin window no longer shows ~30 ms of whatever was on screen under it before its first paint;
-  it opens in LYNX's background colour (#337).
-- With Options › UI scale above 100 %, the quick tips are centred on their control again instead of drawn to its left (#331).
-- The mouse wheel over the Playlist's, Piano roll's and pattern blocks' scroll bars scrolls as far as over the view itself
-  (#336).
-- Simple layout: Shift+wheel on the last track no longer swaps it with the empty drop row under the tracks (#342).
-- macOS on Apple Silicon and Linux on arm64: FL Slayer plays as it does on Windows and Linux x86. It ran without the
-  engine's truncating rounding there, so it played louder and some settings grew until they broke off.
-- A channel whose instrument puts out invalid values (NaN / infinity) is muted for that moment and its notes cut, so
-  they never reach the mixer or the master, also on a mixer track without effects.
-- macOS on Apple Silicon and Linux on arm64: Fruity Granulizer renders exactly as it does on Windows (it was slightly
-  off there), and Gross Beat and Fruity Love Philter follow FL's rounding there too.
-- Linux: during a drag from a Wayland file manager (through Xwayland, as on COSMIC), the drop outline follows the pointer
-  again instead of getting stuck (#347).
-- Manage shortcuts: the "Assign anyway" and "Cancel" buttons of a shortcut clash were only a few pixels tall (#350).
-- Fruity Slicer: a slide note bends the slice by the interval it slides, as in FL Studio. It went by the distance from C5,
-  so E5 to G5 slid 7 semitones instead of 3 (#353).
 - FL Studio's older Sytrus and Ogun presets load (#288): 378 of the 412 Sytrus presets saved by Sytrus' versions 5-16 and 64 of
   Ogun's 76 older ones now open and sound as in FL Studio (Sytrus reads 950 of its 984 factory presets, was 572; Ogun 217 of
   229, was 153). The rest still say "This preset could not be read" until their engines match FL Studio on them.
-- Linux: files dragged from a file manager (GTK, Qt, or through Xwayland) now drop into a third-party plugin's editor
-  (VST3, LV2, CLAP) instead of being refused (#334).
-- Linux: a sideways two-finger swipe over Slicex's waveform scrolls it instead of zooming out (#290).
-- Linux: a file dropped into LYNX from another application now tells that application the drop was accepted (copied), so file
-  managers no longer report it as refused.
+- Fruity Slicer: a slide note bends the slice by the interval it slides, as in FL Studio. It went by the distance from C5,
+  so E5 to G5 slid 7 semitones instead of 3 (#353).
+- 3x Osc, DX10, BeepMap and Granulizer could skip a step of their envelopes when a block started right after one of FL's
+  ticks. With blocks cut on FL's ticks a released note could sound forever (the "Sin Synth" of Right Night feeling).
+- macOS on Apple Silicon and Linux on arm64: FL Slayer plays as it does on Windows and Linux x86. It ran without the
+  engine's truncating rounding there, so it played louder and some settings grew until they broke off. Fruity Granulizer
+  now renders exactly as it does on Windows (it was slightly off there), and Gross Beat and Fruity Love Philter follow FL's
+  rounding there too.
+- A channel whose instrument puts out invalid values (NaN / infinity) is muted for that moment and its notes cut, so
+  they never reach the mixer or the master, also on a mixer track without effects.
+- Renaming a Mixer slot could crash if the Mixer was rebuilt right after.
+- A rare crash when LYNX looked for JSFX effects while another JSFX script was being loaded (seen once while exporting).
 - Linux: closing the editor of a plugin with a web-view interface (Xfer Shrub and other JUCE 8 web-view plugins) no longer
   hangs LYNX at full CPU (#359). Programs a plugin starts now get a clean start: no blocked or ignored signals left over
   from LYNX or the JACK driver, and none of LYNX's open files (the pipes of a plugin's own process included); a plugin's
   forked helper can no longer end LYNX with it.
+- Linux: files dragged from a file manager (GTK, Qt, or through Xwayland) now drop into a third-party plugin's editor
+  (VST3, LV2, CLAP) instead of being refused (#334).
+- Linux: dragging files from a Qt file manager onto the Playlist now shows the clip outline while dragging. LYNX asked for
+  the file list with the wrong timestamp, which Qt programs refuse (#332; it may also help #333).
+- Linux: during a drag from a Wayland file manager (through Xwayland, as on COSMIC), the drop outline follows the pointer
+  again instead of getting stuck (#347).
+- Linux: a file dropped into LYNX from another application now tells that application the drop was accepted (copied), so file
+  managers no longer report it as refused.
+- Linux: a new channel or plugin window no longer shows ~30 ms of whatever was on screen under it before its first paint;
+  it opens in LYNX's background colour (#337).
+- Linux: a sideways two-finger swipe over Slicex's waveform scrolls it instead of zooming out (#290).
+- With Options › UI scale above 100 %, the quick tips are centred on their control again instead of drawn to its left (#331).
+- The mouse wheel over the Playlist's, Piano roll's and pattern blocks' scroll bars scrolls as far as over the view itself
+  (#336).
+- Simple layout: Shift+wheel on the last track no longer swaps it with the empty drop row under the tracks (#342).
+- Manage shortcuts: the "Assign anyway" and "Cancel" buttons of a shortcut clash were only a few pixels tall (#350).
+
+**Performance**
+- **Less CPU while stopped.** LYNX SHARE's own effects, and the devices inside Patcher racks and Live's racks, now rest once
+  the song is stopped and their sound and tail have died away (below -96 dBFS), and wake in the very block a note, a MIDI message
+  or audio arrives. Hosted plugins keep running (their LFOs, sync and analysers need it), as does any effect whose window is
+  open; playing and exporting are unchanged to the bit. Stopped, on our PC: *Exoplanet* 12.9 % -> **4.6-6.2 %** of one core
+  (FL Studio 2026: 79-86 % in the same window), *Patience* on Live's device 28-30 % -> **12.8-17.8 %** (Live 12: 44 %).
+- **Less memory with many instances of one VST3 plugin.** Each hosted VST3 parameter cost about 1 KB on LYNX SHARE's side;
+  Surge XT has 2,600 of them, so every instance took ~3 MB more than in FL Studio. Now 8 x Surge XT uses **353 MB** (was 376;
+  FL Studio 360) and 32 x Surge XT **961 MB** (was 1,045; FL Studio 963).
+- **Ctrl+S no longer freezes the window while the project is written.** Save, Save as and Save new version write on
+  a background thread; a quit, New or Open waits for a save still being written. Live's demo Patience: 0.6-1.4 s of a
+  frozen window before, a few milliseconds now.
+- **Undo uses far less memory on big projects**: the history steps share what an edit left alone (notes, the Playlist,
+  Patcher graphs, and also the channels, the mixer, effect slots, automation and plugin states). Live's demo Patience used
+  about 7 MB a step, now 0.8 MB; after 100 edits FL Studio's Thief demo holds 8 MB of history instead of 60 MB, Exoplanet
+  17 MB instead of 150 MB, and an edit takes 1-2 ms less.
+- The Piano roll with 10,000 notes scrolls and zooms 15-20 % smoother, and the clip-launch grid redraws at the display's rate
+  while clips play (about 99 instead of 48 frames a second).
+- The Playlist's and the Channel rack's playhead redraw costs less than in 0.1.32 again.
+
+**Measured** (one PC: Windows 11, Ryzen 5 3600, a 144 Hz display; FL Studio 2026 (26.1.7) and LYNX on FL Studio ASIO,
+44.1 kHz, 256 samples; Ableton Live 12.4 on its own MME / DirectX device; the release candidate with the release's code
+generation; CPU in % of one core, memory = private working set; medians of 2-7 runs; full table in the GitHub notes)
+- FL's demo **Thief**: LYNX 28.7 % playing (FL Studio 99.7 %), 4.2 % stopped (18.0 %), 561 MB (908 MB), opens in 4.5 s
+  (8.2 s). FL's demo **Exoplanet**: 35.9 % playing, 5.0 % stopped, 377 MB (FL Studio 914 MB). Live's demo **Patience** on
+  Live's device: 64.6 % playing (Live 117.2 %), 14.4 % stopped (47.1 %), 419 MB (1,782 MB).
+- An empty start shows the window in 0.9 s (FL Studio 1.5 s) with 143 MB (313 MB). Eight Surge XT instances: 31.0 %
+  playing (FL Studio 75.2 %), 8.0 % stopped (51.3 %), 358 MB (360 MB).
+- Against the released 0.1.32, run alternately in the same windows: *Exoplanet* stopped 5.0 % (was 12.7 %), *Patience*
+  stopped 14.4 % (was 29.5 %), 8 x Surge XT 358 MB (was 380); the rest is the same within the runs' spread.
 
 ## 0.1.32 alpha
 
