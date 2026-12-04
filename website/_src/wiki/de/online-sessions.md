@@ -1,5 +1,5 @@
 ---
-source: bcc9f238f9
+source: 147d6d2359
 ---
 Es gibt zwei Wege, mit anderen an einem Projekt zu arbeiten, und beide stehen unter `Datei › Online-Session`. Ein Paket ist eine Datei, die du an einen Freund schickst, der einen Part zurückschickt. Es braucht kein Netzwerk, kein Konto und keinen Server. Eine Live-Session verbindet alle über das Internet mit dem LYNX-SHARE-Relay, und jede Änderung erreicht alle. Bis zu 4 Personen arbeiten an einem Projekt, du eingeschlossen.
 
@@ -108,7 +108,7 @@ Eine Live-Session verbindet sich nur, solange du in einer bist. Alles läuft üb
 ## Gut zu wissen
 
 - `Nur den eigenen Part` ist eine Höflichkeit unter Musikern, kein Kopierschutz. Das Paket ist ein normales Zip.
-- Alle in einer Session müssen LYNX SHARE 0.1.32 benutzen. Ein Gast mit 0.1.31.x behält sein eigenes Tempo und seine eigenen Projekteinstellungen, und der Host wird darauf hingewiesen. Die Zusammenfassung des Pakets warnt, wenn die Versionen abweichen.
+- Alle in einer Session sollten LYNX SHARE 0.1.33 benutzen. Ein Gast mit 0.1.32 kann beitreten und bearbeiten, spielt einen Insert mit ausgeschalteten Effekten aber mit eingeschalteten Effekten und zeigt keine angehefteten Spuren und keine Spur- und Insert-Notizen; keine Seite wird darauf hingewiesen. Hostet jemand mit 0.1.32, bleiben Effektschalter, angeheftete Spuren und Notizen eines Gastes mit 0.1.33 nicht erhalten. Ein Gast mit 0.1.31.x behält außerdem sein eigenes Tempo und seine eigenen Projekteinstellungen, und der Host wird darauf hingewiesen. Die Zusammenfassung des Pakets warnt, wenn die Versionen abweichen.
 - In einer Live-Session noch nicht geteilt: VCAs, die Hauptlautstärke, Modulatoren, das Clip-Raster, Grooves, Mix-Snapshots und das Aussehen des Masters. Eine Änderung daran bleibt auf deinem Computer, und ein Hinweis sagt das beim ersten Mal.
 - Ein Gast, dessen Verbindung abbricht, verbindet sich von selbst neu und behält seine Änderungen.
 - Wenn LYNX SHARE beim Host während einer Session geschlossen wird, bietet der nächste Start an, sie fortzusetzen, und die Gäste verbinden sich von selbst neu.

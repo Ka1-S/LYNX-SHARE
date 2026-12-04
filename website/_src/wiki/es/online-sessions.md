@@ -1,5 +1,5 @@
 ---
-source: bcc9f238f9
+source: 147d6d2359
 ---
 Hay dos formas de trabajar en un proyecto con otras personas, y las dos están en `Archivo › Sesión online`. Un paquete es un archivo que envías a un amigo, y él te devuelve una parte. No necesita red, cuenta ni servidor. Una sesión en vivo conecta a todos por internet a través del relay de LYNX SHARE, y cada cambio llega a todos. En un proyecto participan hasta 4 personas, tú incluido.
 
@@ -108,7 +108,7 @@ Una sesión en vivo se conecta solo mientras estás en una. Todo pasa por el rel
 ## Conviene saber
 
 - `Solo su propia parte` es una cortesía entre músicos, no una protección contra copias. El paquete es un zip normal.
-- Todos los participantes de una sesión deben usar LYNX SHARE 0.1.32. Un invitado con la 0.1.31.x conserva su propio tempo y ajustes de proyecto, y se avisa al anfitrión. El resumen del paquete avisa cuando las versiones difieren.
+- Todos los participantes de una sesión deberían usar LYNX SHARE 0.1.33. Un invitado con la 0.1.32 puede unirse y editar, pero reproduce con los efectos activados una inserción cuyos efectos están desactivados, y no muestra las pistas fijadas ni las notas de pistas e inserciones; no se avisa a nadie. En una sesión alojada con la 0.1.32, el interruptor de efectos, las pistas fijadas y las notas de un invitado con la 0.1.33 no se conservan. Un invitado con la 0.1.31.x además conserva su propio tempo y ajustes de proyecto, y se avisa al anfitrión. El resumen del paquete avisa cuando las versiones difieren.
 - Aún no se comparte en una sesión en vivo: los VCA, el volumen principal, los moduladores, la cuadrícula de clips, los grooves, las instantáneas de mezcla y el aspecto del Master. Un cambio en alguno de ellos se queda en tu ordenador, y un aviso lo dice la primera vez.
 - Un invitado cuya conexión se corta se reconecta solo y conserva sus ediciones.
 - Si LYNX SHARE del anfitrión se cierra durante una sesión, el siguiente arranque ofrece reanudarla, y los invitados se reconectan solos.

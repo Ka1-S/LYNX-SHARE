@@ -1,5 +1,5 @@
 ---
-source: bcc9f238f9
+source: 147d6d2359
 ---
 Ci sono due modi per lavorare a un progetto con altre persone, e tutti e due sono sotto `File › Sessione online`. Un pacchetto è un file che invii a un amico, il quale ti rimanda una parte. Non richiede rete, account né server. Una sessione live collega tutti via internet attraverso il relay di LYNX SHARE, e ogni modifica arriva a tutti. In un progetto possono partecipare fino a 4 persone, te compreso.
 
@@ -108,7 +108,7 @@ Una sessione live si collega solo finché ne fai parte. Tutto passa dal relay `r
 ## Da sapere
 
 - `Solo la propria parte` è una cortesia tra musicisti, non una protezione dalla copia. Il pacchetto è un normale zip.
-- Tutti in una sessione devono usare LYNX SHARE 0.1.32. Un ospite con la 0.1.31.x mantiene il proprio tempo e le proprie impostazioni del progetto, e l'host ne viene informato. Il riepilogo del pacchetto avvisa quando le versioni differiscono.
+- Tutti in una sessione dovrebbero usare LYNX SHARE 0.1.33. Un ospite con la 0.1.32 può entrare e modificare, ma suona con gli effetti attivi un insert i cui effetti sono spenti, e non mostra le tracce fissate né le note di tracce e insert; nessuno viene avvisato. In una sessione ospitata con la 0.1.32, l'interruttore degli effetti, le tracce fissate e le note di un ospite con la 0.1.33 non restano. Un ospite con la 0.1.31.x mantiene inoltre il proprio tempo e le proprie impostazioni del progetto, e l'host ne viene informato. Il riepilogo del pacchetto avvisa quando le versioni differiscono.
 - Non ancora condivisi in una sessione dal vivo: i VCA, il volume principale, i modulatori, la griglia di clip, i groove, le istantanee del mix e l'aspetto del Master. Una modifica a uno di essi resta sul tuo computer, e un suggerimento lo dice la prima volta.
 - Un ospite la cui connessione cade si riconnette da solo e mantiene le sue modifiche.
 - Se LYNX SHARE dell'host si chiude durante una sessione, al successivo avvio viene offerto di riprenderla e gli ospiti si riconnettono da soli.
