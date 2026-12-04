@@ -12,6 +12,6 @@
 "u.0.1.33.f0": "<strong>Het tempo wijzigen met een lange gewarpte clip bevriest LYNX niet meer</strong> (#381): de nieuwe stretch wordt op de achtergrond berekend terwijl de clip blijft spelen.",
 "u.0.1.33.f1": "<strong>Linux</strong>: het sluiten van de editors van Shrub en andere webview-plugins laat LYNX niet meer hangen (#359); slepen vanuit Qt-, GTK- en COSMIC-bestandsbeheerders toont de omtrek en kan in pluginvensters van derden worden neergezet (#332, #334, #347); knijpzoomen op het touchpad (#290).",
 "u.0.1.33.f2": "<strong>Tekst die niet past wordt afgekapt met …</strong> in plaats van samengeperst (#379); de Akkoordhulp leest de akkoorden vóór het geselecteerde (#369); de knoppen van Newtone bewegen en houden hun waarde (#372).",
-"u.0.1.33.f3": "<strong>Ook opgelost</strong>: GitHub-issues #331, #336, #337, #342, #346, #348, #350, #357, #360, #385, #387, #389, #393 en #396, en de Discord-meldingen over gestretchte loops en de Eenvoudige lay-out.",
+"u.0.1.33.f3": "<strong>Ook opgelost</strong>: GitHub-issues #331, #336, #337, #342, #346, #348, #350, #357, #360, #385, #387, #389, #393, #396 en #397, en de Discord-meldingen over gestretchte loops en de Eenvoudige lay-out.",
 "u.0.1.33.k0": "#199, #223, #253, #333 en #338 wachten op antwoorden of bestanden van de melders. De Mac-menubalk en de macOS-toetsen zijn alleen op CI getest. M4A- / AAC-samples op Linux hebben ffmpeg nodig."
 }

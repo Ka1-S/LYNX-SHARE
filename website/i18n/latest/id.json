@@ -12,6 +12,6 @@
 "u.0.1.33.f0": "<strong>Mengubah tempo dengan clip warp yang panjang tidak lagi membekukan LYNX</strong> (#381): stretch baru dirender di latar belakang sementara clip tetap diputar.",
 "u.0.1.33.f1": "<strong>Linux</strong>: menutup editor Shrub dan plugin web-view lainnya tidak lagi membuat LYNX macet (#359); seretan dari pengelola file Qt, GTK, dan COSMIC menampilkan garis tepinya dan bisa dijatuhkan ke jendela plugin pihak ketiga (#332, #334, #347); zoom cubit di touchpad (#290).",
 "u.0.1.33.f2": "<strong>Teks yang tidak muat dipotong dengan …</strong> alih-alih dipampatkan (#379); Chord helper membaca chord sebelum chord yang dipilih (#369); knob Newtone bergerak dan mempertahankan nilainya (#372).",
-"u.0.1.33.f3": "<strong>Juga diperbaiki</strong>: issue GitHub #331, #336, #337, #342, #346, #348, #350, #357, #360, #385, #387, #389, #393, dan #396, serta laporan Discord tentang loop yang diregangkan dan alur kerja sederhana.",
+"u.0.1.33.f3": "<strong>Juga diperbaiki</strong>: issue GitHub #331, #336, #337, #342, #346, #348, #350, #357, #360, #385, #387, #389, #393, #396, dan #397, serta laporan Discord tentang loop yang diregangkan dan alur kerja sederhana.",
 "u.0.1.33.k0": "#199, #223, #253, #333, dan #338 menunggu jawaban atau file dari para pelapor. Bilah menu Mac dan tombol macOS hanya diuji di CI. Sample M4A / AAC di Linux memerlukan ffmpeg."
 }

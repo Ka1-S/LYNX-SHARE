@@ -43,7 +43,7 @@ LYNX SHARE 目前处于 Alpha 阶段：难免有不完善之处，如遇问题�
 
 ## What's new
 
-LYNX SHARE 0.1.33 是一次功能版本。原本需要 FL Studio 自身数据的 FL Studio 原生插件，现在无需安装 FL Studio 即可发声，原生效果器也有了出厂预设。新增：Playlist 中固定的轨道、Master 与返回轨行、音频片段上的拉伸标记、M4A 与 AAC 采样、DirectWave 中的 SoundFont、.gig 和未加密的 Kontakt .nki 乐器、FL Studio 的 Save as 窗口及每个混音器通道上的效果开关、可从一个插入轨拖到另一个插入轨的效果、无需输入即可录音的待录插入轨，以及菜单编辑器。保存时或为 warp 过的音频改变速度时，窗口不再卡住，停止的工程占用的 CPU 更少。导入的 FL Studio 工程按 FL Studio 的时序播放自动化。更新后打开的第一个工程会重建一次缓存的音频。在线会话现在会在对方使用 0.1.32 时提示，打开 Helix 窗口也不再覆写内存。
+LYNX SHARE 0.1.33 是一次功能版本。原本需要 FL Studio 自身数据的 FL Studio 原生插件，现在无需安装 FL Studio 即可发声，原生效果器也有了出厂预设。新增：Playlist 中固定的轨道、Master 与返回轨行、音频片段上的拉伸标记、M4A 与 AAC 采样、DirectWave 中的 SoundFont、.gig 和未加密的 Kontakt .nki 乐器、FL Studio 的 Save as 窗口及每个混音器通道上的效果开关、可从一个插入轨拖到另一个插入轨的效果、无需输入即可录音的待录插入轨，以及菜单编辑器。保存时或为 warp 过的音频改变速度时，窗口不再卡住，停止的工程占用的 CPU 更少。导入的 FL Studio 工程按 FL Studio 的时序播放自动化。更新后打开的第一个工程会重建一次缓存的音频。在线会话现在会在对方使用 0.1.32 时提示，打开 Helix 窗口也不再覆写内存。使用 EQUO 的导出现在听起来与播放完全一致。
 
 LYNX SHARE 0.1.32 是一次品质版本。在已满的磁盘上保存不再毁掉工程；导出的 .flp 在 FL Studio 中不再以 DC 形式播放（请重新导出用 0.1.31、0.1.31.1 或 0.1.31.2 制作的 .flp）；导出 .als 不再让 Live 崩溃；与速度同步的 CLAP 插件现在会跟随歌曲。建议在线会话中的所有人都更新。另有：面向 3x Osc、DX10、Granulizer 和 BeepMap 的 FL Studio Plugin options 选项卡、连续滚动、最多 25 个混音器插槽、对已报告问题的修复，以及三位贡献者的工作。
 
