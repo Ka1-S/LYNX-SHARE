@@ -589,7 +589,7 @@ accordingly. Highlights of what is **confirmed and applied**:
   bit-identical to the DLL with the IIR crossovers, linear phase within about −120 dB (IPP FFT rounding).
 - **EQUO:** FL's exact engine (`core/EquoFx`, REA round 61) — 31 third-octave band passes with FL's design, the eight
   banks plus master bank, band shift / mix / morph laws, per-band volume, pan and add mode with FL's float gain ramps,
-  the doubled top bands, ×2^n half-band oversampling, FL's render-mode quirk (bands designed for 2× the rate), silence
+  the doubled top bands, ×2^n half-band oversampling, FL's render-mode quirk (bands designed for 2× the rate; engine only — exports use the plain design since issue #397), silence
   gate, output volume and the per-tick motion smoother; knobs and options stay editable. Bit-identical to the DLL on all
   10 installation states (44.1/48 kHz, render flag) and on synthetic states, other rates, NewTick and knob changes. The
   send output to another track is not routed.

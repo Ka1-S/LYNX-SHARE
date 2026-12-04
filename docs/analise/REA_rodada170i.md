@@ -154,6 +154,9 @@ volume curve clipped), with FL's velocity law (`SamplerSettings::flVelocityLaw`)
   offline flag driving the "HQ non-realtime" design (REA_rodada61 §2.2, "not confirmed") the render was 2.25 dB louder
   (ESR −5.6 dB); with the plain design the level is right. The HQ design now follows the export's **HQ for all plugins**
   (`offlineRendering() && hqForAllPlugins()`), like the other HQ switches (REA_rodada134 B6).
+- **Round 190uz (issue #397):** not even that any more. With "HQ for all plugins" (on by default) the doubled design
+  cut a default export's highs above 10 kHz by 4–9 dB against playback; EQUO now uses the plain design in every export,
+  as FL's measured render does.
 - **[FL render]** FL's output starts 1 dB low and reaches the loaded curve after ~0.45 s; the same project with motion
   smoothness 0 starts on the curve at once. That is REA_rodada61 §2.5: the smoother states start at (1, 0, 1) when the
   plugin is created and a state load leaves them. LYNX started them at the loaded values (marked there as an

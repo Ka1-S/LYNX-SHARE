@@ -839,10 +839,6 @@ namespace
 class EquoEffect final : public Effect
 {
 public:
-    // FL's "HQ non-realtime" process mode (§2.2) is the export's "HQ for all plugins", not every render: FL's
-    // command-line render of the render test "EQUO" matches the plain design, not the doubled one (REA_rodada170i §8)
-    static bool hqRender() noexcept { return offlineRendering() && hqForAllPlugins(); }
-
     explicit EquoEffect (const std::vector<std::uint8_t>& flState)
     {
         if (auto s = parse (flState))
@@ -852,9 +848,15 @@ public:
 
     void prepare (double sampleRate) noexcept override
     {
+        // Issue #397 (round 190uz): an export sounds as playback does, "HQ for all plugins" or not. FL's "HQ non-realtime"
+        // process mode (§2.2) designs the bands for twice the rate but resamples only when the state's own Oversample is
+        // on, so with it off (every installation state) the bands ran an octave low: in a default export the highs above
+        // 10 kHz came out 4–9 dB lower ("the export sounds thinner"). FL's own render uses the plain design (REA_rodada170i
+        // §8; LYNX's default export of the render test "EQUO" against FL's render: ESR −6.0 dB before, −17.3 dB now) and FL
+        // was never seen sending that mode: the plain design, live and in exports. The state's Oversample option still
+        // oversamples, in both.
         rate = sampleRate;
-        rendering = hqRender();
-        engine.prepare (sampleRate, rendering);
+        engine.prepare (sampleRate, false);
         engine.set (state);
     }
 
@@ -882,12 +884,6 @@ public:
                 engine.setKnobs (state);
             }
         }
-        if (hqRender() != rendering)
-        {
-            rendering = hqRender();
-            engine.prepare (rate, rendering);
-            engine.set (state);
-        }
         if (! haveParams || p != lastParams)
         {
             lastParams = p, haveParams = true;
@@ -911,7 +907,7 @@ public:
 private:
     State state, next;
     StateHandoff<State> incoming;
-    bool valid = false, rendering = false, haveParams = false;
+    bool valid = false, haveParams = false;
     double rate = 44100.0;
     float *sendLeft = nullptr, *sendRight = nullptr;
     EffectParams lastParams {};

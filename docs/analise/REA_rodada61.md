@@ -138,10 +138,13 @@ x = the float input widened; states (x₁, x₂, y₁, y₂ per channel) kept in
   "HQ non-realtime" flag) forces order 1. `F = 2^order` scales the design rate (§1.4), the gain step (§2.4) and the
   doubling threshold.
 - But the signal is only resampled when the **state's** field is > 0. With the render flag and the field at 0 (every
-  installation state), the bands are designed for 2·rate and run at the host rate: every band sounds an octave higher
-  and the top bands' doubling threshold moves to 22.1 kHz **[EXEC: reproduced bit for bit, `disp=1,2`]**. LYNX applies
-  this while it exports (as for the other plugins with FL's render mode, round 51 §2.9); whether FL sends that flag
-  during an export was not observed (not confirmed).
+  installation state), the bands are designed for 2·rate and run at the host rate: every band sounds an octave lower
+  (a band designed for f at 2·rate sits at f/2 at the host rate; round 190uz) and the top bands' doubling threshold
+  moves to 22.1 kHz **[EXEC: reproduced bit for bit, `disp=1,2`]**. Whether FL sends that flag during an export was not
+  observed (not confirmed). LYNX applied it in exports with "HQ for all plugins" (round 170i) until issue #397 (round
+  190uz): there it cut the highs above 10 kHz by 4–9 dB against playback ("the export sounds thinner"). LYNX now uses
+  the plain design live and in every export; `equofx::Engine::prepare (rate, true)` keeps the mode for the bit-exact
+  checks.
 
 ### 2.3 Gain stage **[DECOMP `FUN_005db690`, `FUN_005e0d20`, `FUN_005e0e20` (x87 asm), `FUN_005df4f0`, `FUN_005df6c0`; IPP `ippsAdd_32f_I`]**
 
