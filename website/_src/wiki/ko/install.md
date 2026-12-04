@@ -1,5 +1,5 @@
 ---
-source: 8a120ab7de
+source: dedae98ed7
 ---
 모든 릴리스에는 [릴리스 페이지](https://github.com/Ka1-S/LYNX-SHARE/releases)에 Windows, macOS, Linux용 빌드가 있습니다. 파일은 태그가 붙은 소스에서 GitHub Actions로 빌드되며, SHA-256 값과 함께 `SHA256SUMS.txt`에 나열됩니다. [다운로드](/download/) 페이지에서 최신 파일로 연결됩니다.
 
@@ -51,6 +51,8 @@ chmod +x LYNX-*.AppImage
 일부 배포판에서는 AppImage를 실행하려면 libfuse2가 필요합니다(Ubuntu 22.04는 `libfuse2`, 24.04는 `libfuse2t64`, Arch는 `fuse2`, Fedora는 `fuse-libs`). 처음 시작할 때 설정 마법사가 LYNX SHARE를 애플리케이션 메뉴에 추가하고 `.lynx` 파일을 이 프로그램으로 열도록 제안합니다. 나중에 `옵션 › 일반 설정...` 메뉴에서 바꾸거나, 터미널에서 `./LYNX-*.AppImage --menu-entry on`(또는 `꺼짐`)으로 바꿀 수 있습니다.
 
 libfuse2를 설치하고 싶지 않다면 `LYNX-<version>-linux-x86_64.tar.gz`를 사용합니다. 풀어서 `./install.sh`를 실행하세요. 현재 사용자의 `~/.local` 아래에 메뉴 항목, 아이콘, `.lynx` 파일 형식과 함께 LYNX SHARE가 설치됩니다.
+
+같은 `.tar.gz`와 소스의 `resources/linux/com.lynx_share.LYNX.flatpak.yml`로 Flatpak을 빌드할 수 있습니다(TheAifam5 기여). 아직 Flathub에는 없으므로 직접 빌드해야 하고, 릴리스마다 다시 빌드해야 합니다. PipeWire 또는 PipeWire를 거친 JACK을 사용하고, MIDI는 ALSA 시퀀서를 거치며, 홈 폴더의 플러그인과 LinuxAudio Flatpak 확장으로 설치된 플러그인을 찾습니다. 단계는 [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md#flatpak)에 있습니다.
 
 ## 설정이 저장되는 위치
 

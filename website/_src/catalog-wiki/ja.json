@@ -7397,12 +7397,12 @@
 ]
 },
 "fx-newtime": {
-"source": "b476380be4",
+"source": "d6fcd4ef91",
 "intro": "Newtimeは、ワープマーカーを動かして、サンプルのタイミングを編集します。LYNX SHAREでは、FL Studioのプラグインと同じく、インサートのオーディオをそのまま通します。スレーブモードでは、ワープしたサンプルをソングの先頭から再生します。",
 "controls": [
 [
 "サンプルを読み込む",
-"編集するオーディオファイルを選びます。WAV、AIFF、FLAC、OGG、MP3。"
+"編集するオーディオファイルを選びます。WAV、AIFF、FLAC、OGG、MP3、WavPack、M4A、AAC。"
 ],
 [
 "ソングと一緒に再生",

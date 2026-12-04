@@ -7397,12 +7397,12 @@
 ]
 },
 "fx-newtime": {
-"source": "b476380be4",
+"source": "d6fcd4ef91",
 "intro": "Newtime bewerkt de timing van een sample door warp markers te verplaatsen. In LYNX SHARE laat hij de insertaudio ongewijzigd door, zoals de FL Studio-plugin doet. In slave-modus speelt hij de gewarpte sample af vanaf het begin van de song.",
 "controls": [
 [
 "Sample laden",
-"Kiest het audiobestand dat je bewerkt: WAV, AIFF, FLAC, OGG of MP3."
+"Kiest het audiobestand dat je bewerkt: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A of AAC."
 ],
 [
 "Met de song meespelen",

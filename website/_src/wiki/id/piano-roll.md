@@ -1,5 +1,5 @@
 ---
-source: 3ab5da0fe5
+source: fe9a918946
 ---
 ![Piano Roll](/assets/img/pianoroll.webp)
 
@@ -30,7 +30,7 @@ Setiap alat punya tombol huruf. Huruf-huruf itu berfungsi saat piano keyboard ke
 | Penghapus | `D` | Klik atau seret untuk menghapus |
 | Mute | `T` | Klik atau seret untuk me-mute atau meng-unmute not |
 | Pisau | `C` | Seret garis untuk memotong melintasi not, klik memotong di titik itu |
-| Laso | `E` | Seret menggambar kotak seleksi. `Shift` menambah |
+| Laso | `E` | Seret menggambar kotak seleksi. `Shift` menambah, atau mengeluarkan jika not pertama yang disentuhnya sudah terpilih |
 | Zoom | `Z` | Klik memperbesar, seret sebuah rentang untuk zoom ke sana, klik kanan memperkecil |
 | Dengarkan | `Y` | Klik atau seret memainkan not di bawah kursor |
 
@@ -41,7 +41,8 @@ Setiap alat punya tombol huruf. Huruf-huruf itu berfungsi saat piano keyboard ke
 - Klik kanan menghapus not, di alat apa pun.
 - Klik dua kali sebuah not untuk membuka propertinya.
 - `Alt`+roda di atas not mengubah velocity-nya.
-- `Ctrl`+seret untuk memilih. `Ctrl`+klik menambahkan not ke seleksi atau menghapusnya.
+- `Ctrl`+seret untuk memilih. `Ctrl`+klik memilih satu not saja, dan `Ctrl+Shift`+klik menambahkannya ke seleksi atau mengeluarkannya, seperti di FL Studio 2026.
+- `Shift juga memilih dengan alat Gambar, dan hanya menambah (LYNX)` di menu Tampilan (mati secara bawaan) membuat `Shift`+seret dengan Pensil menggambar kotak seleksi dan `Shift`+klik memilih sebuah not.
 - Tahan `Alt` saat menyeret untuk mengabaikan snap. `Backspace` mematikan dan menyalakan snap.
 - Dengan beberapa not terpilih, handle stretch meregangkan atau memampatkannya dalam waktu.
 
@@ -101,7 +102,7 @@ Kolom `Skrip` di menu `Alat` mencantumkan skrip piano roll: milik LYNX SHARE sen
 | Transpose oktaf | `Ctrl+Up` / `Ctrl+Down` | Menggeser seleksi satu oktaf |
 | Geser sedikit | `Shift+Left` / `Shift+Right` | Menggeser seleksi satu langkah grid |
 | Gulir | `Up` / `Down` / `Left` / `Right` | Menggulir tampilan. Dengan ekstra LYNX `Tombol panah memindahkan pilihan tanpa Shift (LYNX)`, dan di tata letak Clip-launch dan Sederhana, tombol ini menggeser seleksi |
-| Kuantisasi cepat | `Ctrl+Q` | Mengkuantisasi awal dan panjang |
+| Kuantisasi cepat | `Ctrl+Q` (`⌥⌘Q` di macOS) | Mengkuantisasi awal dan panjang |
 | Kuantisasi awal | `Shift+Q` | Mengkuantisasi awalnya saja |
 | Cacah | `Ctrl+U` | Mencacah not ke grid |
 | Rekatkan | `Ctrl+G` | Menggabungkan not yang bersentuhan |

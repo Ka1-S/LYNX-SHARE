@@ -1,5 +1,5 @@
 ---
-source: ccab7a3c45
+source: b826381f9b
 ---
 ![La página General de la ventana Configuración, con las pestañas de página arriba](/assets/img/wiki/settings-general.webp)
 
@@ -51,7 +51,7 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 | `Estilo de diseño` | Diseño Patrón (por defecto), diseño de lanzamiento de clips o diseño simple |
 | `Plantilla predeterminada`, `Proyecto al iniciar` | La plantilla que se abre con `Archivo › Nuevo`, y lo que se abre al iniciar: `Proyecto vacío`, `Plantilla predeterminada` o `Último proyecto usado`. `Archivo › Guardar como plantilla...` añade las tuyas |
 | `Clips de sesión de sets de Live` | Adónde van los clips de Session de un set de Live importado: la cuadrícula de clips, o la Playlist tras el arreglo |
-| `Idioma`, `Fuente de la interfaz` | Se aplican en el siguiente arranque |
+| `Idioma`, `Fuente de la interfaz` | Se aplican en el siguiente arranque. La lista de fuentes muestra cada fuente en su propio tipo de letra |
 | `Tamaño de la interfaz`, `Espaciado de los menús` | Escala de toda la interfaz, y menús compactos o cómodos |
 | `Formas de onda` | Limpias (el color del clip) o colores espectrales, opcionalmente con los canales estéreo por separado |
 | `Nombres de notas`, `Teclas negras` | Nombres ingleses, germánicos o de solfeo, con sostenidos o bemoles |
@@ -66,7 +66,7 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 | `Desactivar por defecto la prioridad del teclado de escritura` | Para los plugins que añadas a partir de entonces. Desactivado por defecto |
 | `Niveles máximos de deshacer` | De 25 a 1000 |
 | `Gestionar mensajes` | En `Consejos y avisos`. Los mensajes marcados se muestran. Desmarca uno para saltarte su pregunta |
-| Copia de seguridad | Con qué frecuencia se guarda una copia, cuántas se conservan por proyecto, y `Abrir carpeta de copias de seguridad` |
+| Copia de seguridad | Con qué frecuencia se guarda una copia, cuántas se conservan por proyecto, y `Abrir carpeta de copias de seguridad`. `Pedir nombre y ubicación al guardar un proyecto nuevo (la ventana Guardar como de FL)` vuelve a activar la ventana Guardar como después de `No volver a mostrar esto` |
 | `Ejecutar plugins en un proceso aparte` | Un plugin que falla no tumba LYNX SHARE. Desactivado por defecto |
 | `Sustituir los plugins que faltan por equivalentes de LYNX SHARE` | Activado por defecto. Cuando un proyecto usa un plugin de terceros que no está instalado, se carga el sustituto de LYNX SHARE con ajustes equivalentes si tiene uno. El proyecto conserva el plugin original y lo vuelve a usar en cuanto se instala |
 | `Limitar el número de editores de plugins abiertos` | Se quedan abiertas como máximo 25 ventanas de editor de plugin. Activado por defecto |
@@ -111,6 +111,12 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 | `W muestra u oculta la ventana del dispositivo seleccionado` | Una tecla para la vista Device |
 | `Seleccionar un dispositivo selecciona su insert en el Mixer` | El Mixer sigue al dispositivo elegido en la vista Device |
 | `Usar un mando de juego` | El mismo interruptor que en la página MIDI |
+| `Arrastrar la cabecera de una pista mueve la pista (LYNX)` | Activado. Un arrastre simple en la cabecera de una pista de la Playlist mueve la pista. Desactivado, solo lo hace `Alt`+arrastrar, como en FL Studio |
+| `Ctrl+V pastes files copied in the file manager (LYNX)` | Activado. Los archivos de audio o MIDI copiados en tu gestor de archivos se pegan donde los colocaría al soltarlos: en la Playlist, el Channel Rack o el Browser |
+| `Arrastrar un slot de efecto a otro insert para copiarlo (LYNX)` | Activado. El nombre de una ranura arrastrado fuera del panel de efectos hasta una franja copia el efecto con sus ajustes |
+| `Guardar como y Guardar en nueva carpeta de proyecto usan la ventana Guardar como (LYNX)` | Desactivado. En un proyecto ya guardado, Guardar como usa la ventana Guardar como en lugar del diálogo de archivos |
+| `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Activado. Con varios canales seleccionados en el Channel Rack, el control se mueve en cada uno de ellos |
+| `Los knobs y los interruptores de silencio de un canal seleccionado cambian todos los canales seleccionados (LYNX)` | Desactivado. Lo mismo sin `Shift`, también para un restablecimiento y el interruptor de silencio, como en el mixer de Ableton Live |
 
 ## Proyecto
 
@@ -124,10 +130,25 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 | `Tempo`, `Tiempos por compás` | El tempo del proyecto y los tiempos de un compás |
 | `Swing`, `Tono maestro` | La cantidad de swing global y el tono master en cents |
 | `Fundidos cruzados automáticos` | Los clips de audio que se solapan en una pista hacen crossfade durante el solapamiento |
+| `Fundido predeterminado`, `Crossfade predeterminado` | En `Fundidos y crossfades de clips`: la duración y la forma de los fundidos que añade LYNX SHARE (5 ms, curva en S o recta) y de sus crossfades (10 ms, curva en S o potencia constante). Son ajustes tuyos, no del proyecto |
+| `Los clips de audio importados y soltados reciben un fundido de entrada y de salida (LYNX)`, `Los clips de audio grabados reciben un fundido de entrada y de salida (LYNX)`, `Un corte da a ambas partes un fundido en el corte (LYNX)` | Desactivados por defecto, ya que FL Studio no tiene ninguno de ellos. También están en Extras de LYNX |
+| `Crossfade en un corte` | Sin crossfade, o uno a la izquierda del corte, a su derecha o centrado en él |
+| `Los de FL (sin fundidos)` | Desactiva todos los interruptores y restablece las duraciones y las formas |
 | `Fundido del comp` | La duración del crossfade al montar tomas, en milisegundos |
 | `Reproducir notas truncadas en clips` | Una nota que empieza antes de un clip de patrón suena desde el inicio del clip |
 | `Desclic rápido para grupos de corte` | Rampa más rápida cuando los cut groups cortan notas |
 | `Ley de paneo` | Circular (centro a 0 dB, +3 dB en el lado al que se hace pan) o Triangular (el lado más fuerte conserva su nivel). Para inserts del Mixer y canales Sampler |
+
+## Personalizar
+
+La ventana `Personalizar` no es una página de Configuración. Haz clic derecho en la barra de herramientas y elige `Personalizar barra de herramientas...`, o haz clic derecho en la cabecera de una pista de la Playlist y elige `Elementos de la cabecera de pista...`.
+
+| Pestaña | Qué hace |
+|---|---|
+| `Barra de herramientas` | Qué paneles de la barra de herramientas se muestran, su orden y su anchura, y tus propios presets de barra |
+| `Acciones fijadas` | Los comandos que fijaste en la barra de herramientas desde la paleta de comandos |
+| `Cabecera de pista` | Los controles que muestran las cabeceras enlazadas de las pistas de la Playlist, y el volumen como fader o como control giratorio |
+| `Menús` | Elige un menú principal o un menú contextual, y luego oculta, mueve o colorea sus elementos y añade separadores. `Restablecer este menú` y `Restablecer todos los menús` lo devuelven a su estado original. Un elemento oculto sigue funcionando desde la paleta de comandos y con su atajo |
 
 ## Información
 

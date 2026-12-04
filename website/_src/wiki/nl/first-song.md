@@ -1,5 +1,5 @@
 ---
-source: dd0a76af8f
+source: 727036bba8
 ---
 Deze pagina loopt één keer het hele traject door: een drumpattern, een melodie, een arrangement, een mix en een geëxporteerd bestand. Elk onderdeel verwijst naar de pagina die het bijbehorende venster volledig behandelt. Hoor je op enig moment niets, zie dan [Audio instellen](/wiki/audio-setup/).
 
@@ -44,7 +44,7 @@ Om een geluid toe te voegen dat er niet is, klik je op het vak `+ kanaal toevoeg
 
 ![Het exportvenster: bereik en staart links, formaat, bitdiepte en samplefrequentie rechts, mixopties eronder](/assets/img/wiki/export.webp)
 
-1. Druk op `Ctrl+S` en sla eerst het project op.
+1. Druk op `Ctrl+S` en sla eerst het project op. De eerste keer dat je een nieuw project opslaat, opent het venster Save as, zoals in FL Studio: een naam, een locatie, `Nieuwe projectmap maken` en `Gebruikte samples naar de projectmap kopiëren`. `Overslaan` opent in plaats daarvan het bestandsvenster.
 2. Kies `Bestand › Exporteren › Wave-bestand...`. Voor andere formaten heeft hetzelfde menu `MP3-bestand...`, `OGG-bestand...` en `FLAC-bestand...`.
 3. Zet `Bereik` op `Song (Playlist)`. De andere keuzes zijn `Huidig pattern` en `Playlist-selectie`.
 4. Laat de andere opties zoals ze zijn.

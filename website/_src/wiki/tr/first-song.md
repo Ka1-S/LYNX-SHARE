@@ -1,5 +1,5 @@
 ---
-source: dd0a76af8f
+source: 727036bba8
 ---
 Bu sayfa tüm yolu bir kez baştan sona gösterir: bir davul pattern'i, bir melodi, bir aranjman, bir mix ve dışa aktarılmış bir dosya. Her bölüm, penceresini ayrıntısıyla anlatan sayfaya bağlanır. Herhangi bir noktada hiçbir şey duymuyorsanız [Ses ayarı](/wiki/audio-setup/) sayfasına bakın.
 
@@ -44,7 +44,7 @@ Olmayan bir ses eklemek için son satırın altındaki `+ kanal ekle` kutusuna t
 
 ![Dışa aktarma penceresi: solda aralık ve kuyruk, sağda format, bit derinliği ve örnekleme hızı, altta mix seçenekleri](/assets/img/wiki/export.webp)
 
-1. `Ctrl+S` tuşlarına basın ve önce projeyi kaydedin.
+1. `Ctrl+S` tuşlarına basın ve önce projeyi kaydedin. Yeni bir projenin ilk kaydı, FL Studio'daki gibi Save as penceresini açar: bir ad, bir konum, `Yeni proje klasörü oluştur` ve `Kullanılan örnekleri proje klasörüne kopyala`. `Atla` bunun yerine dosya penceresini açar.
 2. `Dosya › Dışa aktar › Wave dosyası...` komutunu seçin. Diğer formatlar için aynı menüde `MP3 dosyası...`, `OGG dosyası...` ve `FLAC dosyası...` bulunur.
 3. `Aralık` ayarını `Şarkı (Playlist)` yapın. Diğer seçenekler `Geçerli pattern` ve `Playlist seçimi` seçenekleridir.
 4. Diğer seçenekleri olduğu gibi bırakın.

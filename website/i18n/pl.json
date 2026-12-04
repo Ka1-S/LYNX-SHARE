@@ -610,7 +610,7 @@
 "fe.fmModN": "Moduły trackerowe",
 "fe.fmMod": "Moduły ProTrackera, FastTrackera 2, Scream Trackera 3 i Impulse Trackera: instrumenty stają się kanałami Samplera z ich samplami, utwór staje się patternami w Playlist ze zmianami tempa, a wbudowany tracker edytuje nuty. Zmiany głośności i panoramy, slajdy, vibrato i arpeggia wchodzą jako zdarzenia kanału lub krzywe wysokości nut; to, co pominięto, jest wymienione w raporcie.",
 "fe.fmAudio": "Audio",
-"fe.fmAud": "WAV w 16 bitach, 24 bitach lub 32-bitowy float, AIFF w 16 lub 24 bitach, M4A (AAC) z systemowym enkoderem w Windows i macOS. Stemy: jeden plik na insert miksera, na kanał lub na ścieżkę Playlist.",
+"fe.fmAud": "WAV w 16 bitach, 24 bitach lub 32-bitowy float, AIFF w 16 lub 24 bitach, M4A (AAC) z systemowym enkoderem w Windows i macOS. Stemy: jeden plik na insert miksera, na kanał lub na ścieżkę Playlist. Sample M4A / AAC otwierają się systemowym dekoderem w Windows i macOS, a w Linuksie przez ffmpeg.",
 "fe.fmMore": "Każdy format i jego ograniczenia",
 "fe.boxT": "Instrumenty i efekty",
 "fe.synC": "Wbudowany syntezator: 3 oscylatory, filtr wielotrybowy z keytrackingiem, modulacja FM i pierścieniowa, obwiednie i 4 LFO.",

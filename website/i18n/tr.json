@@ -610,7 +610,7 @@
 "fe.fmModN": "Tracker modülleri",
 "fe.fmMod": "ProTracker, FastTracker 2, Scream Tracker 3 ve Impulse Tracker modülleri: enstrümanlar sample'larıyla Sampler kanalları olur, şarkı tempo değişiklikleriyle birlikte Playlist'te pattern'lere dönüşür ve yerleşik tracker notaları düzenler. Ses düzeyi ve pan değişiklikleri, kaymalar, vibrato ve arpejler kanalın olayları ya da notaların perde eğrileri olarak gelir; dışarıda kalanlar raporda listelenir.",
 "fe.fmAudio": "Ses",
-"fe.fmAud": "16 bit, 24 bit veya 32 bit float WAV, 16 veya 24 bit AIFF, Windows ve macOS'ta sistemin kodlayıcısıyla M4A (AAC). Stem'ler: mixer insert'i, kanal veya Playlist track'i başına bir dosya.",
+"fe.fmAud": "16 bit, 24 bit veya 32 bit float WAV, 16 veya 24 bit AIFF, Windows ve macOS'ta sistemin kodlayıcısıyla M4A (AAC). Stem'ler: mixer insert'i, kanal veya Playlist track'i başına bir dosya. M4A / AAC sample'ları Windows ve macOS'ta sistemin kod çözücüsüyle, Linux'ta ffmpeg ile açılır.",
 "fe.fmMore": "Tüm formatlar ve sınırları",
 "fe.boxT": "Enstrümanlar ve efektler",
 "fe.synC": "Dahili synth: 3 osilatör, keytracking'li çok modlu filtre, FM ve ring modülasyon, zarflar ve 4 LFO.",

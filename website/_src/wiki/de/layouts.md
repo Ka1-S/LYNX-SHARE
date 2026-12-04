@@ -1,5 +1,5 @@
 ---
-source: 3c04cdc6b0
+source: 70925230fe
 ---
 ![Der Clip-Start-Arbeitsablauf: links ein Raster aus Clips und Szenen, rechts die Auswahl und die Playlist](/assets/img/cliplaunch.webp)
 
@@ -78,6 +78,7 @@ Wähle `Ansicht › Layout-Stil › Pattern-Arbeitsablauf (Standard)`. Das Fenst
 - Follow Actions gibt es für Clips, nicht für Szenen.
 - Automationsspuren, die du im Clip-Start-Arbeitsablauf von Hand eingeschaltet hast, bleiben beim Zurückwechseln nicht erhalten.
 - Ist der Pattern-Arbeitsablauf gewählt, wird vom Raster nichts geladen.
+- Im Clip-Start-Arbeitsablauf spielt der Song über seinen letzten Clip hinaus weiter, wie das Arrangement von Ableton Live, damit gestartete Clips weiterlaufen. Ist der Loop-Bereich an, wiederholt er sich. Der Pattern- und der Einfache Arbeitsablauf springen am Songende an den Anfang zurück, wie FL Studio.
 
 ## Siehe auch
 

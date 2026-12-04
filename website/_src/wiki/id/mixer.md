@@ -1,5 +1,5 @@
 ---
-source: 48e61579fd
+source: c71428346f
 ---
 ![Mixer](/assets/img/mixer.webp)
 
@@ -51,8 +51,10 @@ Panel efek menampilkan slot dari insert terpilih, sepuluh baris sekaligus; dafta
 - Klik kanan sebuah slot untuk opsinya (ganti, pindah, hapus).
 - `Hapus...` di menu sebuah slot, atau `Del` selama menu terbuka, bertanya dulu sebelum menghapus plugin, seperti di FL Studio. Dengan `Ingat pilihan saya` dicentang, ia tidak bertanya lagi, dan `Kelola pesan` di pengaturan umum memunculkan lagi pertanyaannya.
 - `Kelompokkan ke rak efek audio` di menu slot memasukkan efek ke rack baru, dan `Kelompokkan semua ke rak efek audio` melakukannya untuk seluruh chain. `Pisahkan grup` mengembalikan efek rack satu-chain ke slot-slot.
-- Sakelar di header panel menyalakan atau mematikan semua efek insert itu.
+- Sakelar di header panel menyalakan atau mematikan semua efek insert itu. Begitu pula colokan di baris ikon di bawah setiap strip, seperti di FL Studio; klik kanan colokan itu untuk membuka editor efek insert.
 - Kamu bisa menyeret efek dari database Plugin di [Browser](/wiki/browser/) ke sebuah insert atau slot efek.
+- Untuk menyalin efek ke insert lain, seret `Simpan preset sebagai...` dari menu slot ke strip insert itu (salinannya masuk ke slot kosong pertamanya) atau ke sebuah slot di panel efek (menggantikan isinya). Salinan mempertahankan pengaturan plugin saat ini. Dengan `Seret slot efek ke insert lain untuk menyalinnya (LYNX)` menyala, seperti bawaannya, kamu juga bisa menyeret nama slot keluar dari panel ke sebuah strip.
+- Untuk menyalin seluruh insert, seret `Simpan state track mixer sebagai...` dari submenu `File` di menu insert ke strip lain. Insert itu mendapat efek, level, pan, EQ, nama, dan warna yang sama, dan tetap memakai routing-nya sendiri.
 - `Suara bersih` di menu insert menaruh rantai pembersih vokal siap pakai pada insert.
 
 ## Edison di sebuah slot
@@ -90,7 +92,7 @@ Grup Mixer dilipat dengan chevron-nya (atau `Alt`+klik untuk semua grup). Fader 
 
 ## Merekam
 
-Setiap insert punya tombol siaga rekam. Dengan insert yang disiagakan, Rec dan Play merekam input audionya ke clip Playlist. `Shift+R` menyiagakan insert terpilih dan memulai rekaman dalam satu langkah. Lihat [Merekam](/wiki/recording/).
+Setiap insert punya tombol siaga rekam: titik di baris ikon di bawah strip-nya, dan tombol di samping kotak input panel efek. Dengan insert yang disiagakan, Rec dan Play merekam input audionya ke clip Playlist. Insert yang disiagakan tanpa input merekam audio yang di-routing ke dalamnya, pada posisi yang dipilih di menu kotak input (`Setelah EQ` secara bawaan), jadi kamu bisa mem-bounce sebuah insert sambil mendengarkan. `Shift+R` menyiagakan insert terpilih dan memulai rekaman dalam satu langkah. Lihat [Merekam](/wiki/recording/).
 
 Saat kamu memilih input eksternal untuk insert yang juga merekam audio lain, LYNX SHARE bertanya apakah akan mengalihkannya ke `Hanya input eksternal`, sehingga take hanya berisi input itu. `Mixer › Perekaman ke disk › Selaraskan rekaman dengan latensi audio` di menu insert menyala secara bawaan. Jika dimatikan, take yang direkam ditempatkan tanpa kompensasi latensi sama sekali.
 

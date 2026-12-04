@@ -1,5 +1,5 @@
 ---
-source: 3ab5da0fe5
+source: fe9a918946
 ---
 ![Le Piano Roll](/assets/img/pianoroll.webp)
 
@@ -30,7 +30,7 @@ Chaque outil a une touche-lettre. Les lettres fonctionnent quand le clavier-pian
 | Gomme | `D` | Cliquer ou glisser supprime |
 | Muet | `T` | Cliquer ou glisser rend muettes ou réactive des notes |
 | Couteau | `C` | Tracez une ligne pour couper à travers des notes, un clic coupe à cet endroit |
-| Lasso | `E` | Glisser dessine un cadre de sélection. `Shift` ajoute |
+| Lasso | `E` | Glisser dessine un cadre de sélection. `Shift` ajoute, ou retire quand la première note rencontrée est sélectionnée |
 | Zoom | `Z` | Un clic zoome, glisser une plage zoome dessus, le clic droit dézoome |
 | Écoute | `Y` | Cliquer ou glisser joue les notes sous le curseur |
 
@@ -41,7 +41,8 @@ Chaque outil a une touche-lettre. Les lettres fonctionnent quand le clavier-pian
 - Le clic droit supprime une note, avec n'importe quel outil.
 - Double-cliquez sur une note pour ouvrir ses propriétés.
 - `Alt`+molette sur une note change sa vélocité.
-- `Ctrl`+glisser sélectionne. `Ctrl`+clic ajoute une note à la sélection ou l'en retire.
+- `Ctrl`+glisser sélectionne. `Ctrl`+clic sélectionne une note seule, et `Ctrl+Shift`+clic l'ajoute à la sélection ou l'en retire, comme dans FL Studio 2026.
+- `Maj sélectionne aussi avec l'outil Dessiner, et ne fait qu'ajouter (LYNX)` dans le menu Vue (désactivé par défaut) permet à `Shift`+glisser avec le Crayon de dessiner un cadre de sélection et à `Shift`+clic de sélectionner une note.
 - Maintenez `Alt` en glissant pour ignorer le magnétisme. `Backspace` désactive et réactive le magnétisme.
 - Avec plusieurs notes sélectionnées, la poignée d'étirement les étire ou les comprime dans le temps.
 
@@ -101,7 +102,7 @@ La colonne `Scripts` du menu `Outils` liste les scripts du Piano Roll : ceux de 
 | Transposer d'une octave | `Ctrl+Up` / `Ctrl+Down` | Déplace la sélection d'une octave |
 | Décaler | `Shift+Left` / `Shift+Right` | Déplace la sélection d'un pas de grille |
 | Défiler | `Up` / `Down` / `Left` / `Right` | Fait défiler la vue. Avec l'extra LYNX `Les flèches déplacent la sélection sans Maj (LYNX)`, et dans les dispositions Clip-launch et Simple, elles déplacent la sélection |
-| Quantification rapide | `Ctrl+Q` | Quantifie les débuts et les durées |
+| Quantification rapide | `Ctrl+Q` (`⌥⌘Q` sous macOS) | Quantifie les débuts et les durées |
 | Quantifier les débuts | `Shift+Q` | Quantifie seulement les débuts |
 | Hacher | `Ctrl+U` | Hache les notes sur la grille |
 | Coller ensemble | `Ctrl+G` | Joint les notes qui se touchent |

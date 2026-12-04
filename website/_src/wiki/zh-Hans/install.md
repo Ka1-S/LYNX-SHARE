@@ -1,5 +1,5 @@
 ---
-source: 8a120ab7de
+source: dedae98ed7
 ---
 每个版本都在[发布页面](https://github.com/Ka1-S/LYNX-SHARE/releases)提供 Windows、macOS 和 Linux 的构建。这些文件由 GitHub Actions 根据带标签的源代码构建，并连同它们的 SHA-256 一起列在 `SHA256SUMS.txt` 中。[下载](/download/)页面链接到当前版本。
 
@@ -51,6 +51,8 @@ chmod +x LYNX-*.AppImage
 有些发行版需要 libfuse2 才能运行 AppImage（Ubuntu 22.04 上是 `libfuse2`，24.04 上是 `libfuse2t64`，Arch 上是 `fuse2`，Fedora 上是 `fuse-libs`）。首次启动时，设置向导会提议把 LYNX SHARE 添加到应用程序菜单，并用它打开 `.lynx` 文件。之后你可以在 `选项 › 常规设置...` 中切换，或者在终端中用 `./LYNX-*.AppImage --menu-entry on`（或 `关`）切换。
 
 如果你不想安装 libfuse2，请使用 `LYNX-<version>-linux-x86_64.tar.gz`：解压后运行 `./install.sh`。这会为你的用户把 LYNX SHARE 安装到 `~/.local` 下，并带有菜单项、图标和 `.lynx` 文件类型。
+
+可以用同一个 `.tar.gz` 和源码中的 `resources/linux/com.lynx_share.LYNX.flatpak.yml` 构建 Flatpak（由 TheAifam5 贡献）。它还没有上架 Flathub，所以需要你自己构建，并在每次发布后重新构建。它使用 PipeWire 或经由 PipeWire 的 JACK，MIDI 通过 ALSA 音序器，并会找到你主文件夹中的插件以及作为 LinuxAudio Flatpak 扩展安装的插件。步骤见 [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md#flatpak)。
 
 ## 设置保存在哪里
 

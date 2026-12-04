@@ -1,11 +1,11 @@
 ---
-source: ef08d93eb8
+source: 45d25cc16d
 ---
 ![Jendela Kelola pintasan: daftar aksi yang bisa dicari beserta tombol masing-masing](/assets/img/wiki/shortcuts.webp)
 
 Ini adalah tombol bawaan di 0.1.33 alpha. `Bantuan › Pintasan` (`F1`) menampilkan daftar pintasan di dalam aplikasi. `Opsi › Kelola pintasan...` membuka editor pada gambar, tempat kamu mengubahnya.
 
-> Di macOS aplikasi menampilkan tombol dengan nama Mac: Ctrl ditampilkan sebagai ⌘ dan Alt sebagai ⌥.
+> Di macOS aplikasi menampilkan tombol dengan nama Mac: Ctrl ditampilkan sebagai ⌘ dan Alt sebagai ⌥, baik di menu, petunjuk, tooltip, maupun kotak pencarian. Teks yang menyebut sebuah pintasan menampilkan tombol yang kamu atur sendiri.
 
 ## Mengubah pintasan
 
@@ -16,6 +16,16 @@ Ini adalah tombol bawaan di 0.1.33 alpha. `Bantuan › Pintasan` (`F1`) menampil
 5. Jika tombol itu sudah dipakai di tempat yang sama, sebuah pesan menyebutkan aksi lainnya dan memungkinkan kamu memindahkannya.
 
 `Hapus` menghapus tombol sebuah aksi. `Reset ke bawaan` memulihkan satu aksi dan `Reset semua...` memulihkan semuanya. Perubahanmu disimpan di `keys.json` di folder pengaturan (`%APPDATA%\LYNX` di Windows, `~/Library/Application Support/LYNX` di macOS, `~/.config/LYNX` di Linux). `Buka keys.json` membuka file itu.
+
+## Tombol yang dipegang sistemmu
+
+LYNX SHARE menyerahkan tombol macOS, GNOME, dan KDE Plasma kepada sistem. Jika sistem memakai salah satu tombol FL Studio, aksinya mendapat tombol lain, yaitu tombol FL Studio for Mac jika ia punya sendiri. Windows mempertahankan setiap tombol FL Studio. Tombol yang kamu atur sendiri tetap milikmu, dan `Kelola pintasan` memperingatkan sebelum kamu memberi sebuah aksi tombol yang dipegang sistem.
+
+| Sistem | Yang berubah |
+|---|---|
+| macOS | Kuantisasi cepat `⌥⌘Q` (Piano roll dan Playlist), Hentikan suara `⇧⌘H`, Putar atau jeda `⇧⌘Space`, Riwayat urungkan `⌥⇧⌘H`, Ekspor › Master `⌥⇧⌘M`. Metronom dan Impor MIDI di Piano roll tidak punya tombol. `⌘Q`, `⌘H`, `⌘M`, `⌘W`, `⌘Space`, dan `⌃⌘F` melakukan apa yang dilakukan macOS |
+| GNOME | Browser `Shift+Alt+F8`, Keyboard sentuh `Shift+Alt+F7`. Tangkap MIDI tidak punya tombol |
+| KDE Plasma | `Ctrl+Shift+F4` (pattern kosong berikutnya, tanpa memberi nama), `Ctrl+Shift+F12` (menutup semua jendela kecuali yang sedang fokus), dan `Ctrl+Shift+Alt+L` (tampilan detail) menggantikan `Ctrl+F4`, `Ctrl+F12`, dan `Ctrl+Alt+L` |
 
 ## Transport dan rekaman
 
@@ -55,6 +65,7 @@ Beberapa tombol ini melakukan hal lain di dalam editor yang sedang fokus. Di Pia
 | `Ctrl+Y` atau `Ctrl+Shift+Z` | Ulangi |
 | `Ctrl+Alt+H` | Riwayat urungkan |
 | `Ctrl+F` | Cari di Browser |
+| `Alt+F4` | Keluar, setelah menawarkan untuk menyimpan perubahan (Close FL Studio di FL Studio). Di jendela plugin atau alat, ia menutup jendela itu |
 
 ## Jendela
 
@@ -142,7 +153,7 @@ Tombol-tombol ini hanya berfungsi di alur kerja Peluncuran klip.
 | `Up` / `Down` / `Left` / `Right` | Gulir tampilan. Dengan ekstra LYNX `Tombol panah memindahkan pilihan tanpa Shift (LYNX)`, dan di tata letak peluncuran klip dan sederhana, tombol ini menggeser pilihan |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Putar not dalam bar |
 | `Backspace` | Snap mati atau aktif |
-| `Ctrl+Q` | Kuantisasi cepat (awal dan panjang) |
+| `Ctrl+Q` | Kuantisasi cepat (awal dan panjang). `⌥⌘Q` di macOS |
 | `Shift+Q` | Kuantisasi awal |
 | `Ctrl+U` | Cacah ke grid |
 | `Ctrl+G` | Gabungkan not yang bersentuhan |
@@ -214,7 +225,7 @@ Setiap tombol membuka dialog satu alat not di Piano Roll.
 | `Ctrl+Shift+G` | Gabungkan klip pattern yang mirip |
 | `Ctrl+Alt+G` | Gabungkan klip otomasi |
 | `Ctrl+Shift+B` | Kloning track Playlist terpilih |
-| `Ctrl+Q` | Kuantisasi awal clip |
+| `Ctrl+Q` | Kuantisasi awal clip. `⌥⌘Q` di macOS |
 | `7` / `8` | Turunkan, naikkan pitch clip audio terpilih satu semitone |
 | `9` | Balik clip audio terpilih |
 | `Ctrl+Ins` / `Ctrl+Del` | Sisipkan, hapus sepanjang pilihan waktu di semua track |

@@ -1,5 +1,5 @@
 ---
-source: a1c441284e
+source: 07de9be03b
 ---
 ![Okno Nagrywanie pyta, co nagrywać: audio, nuty i automatykę, wszystko albo audio do edytora audio](/assets/img/wiki/record-dialog.webp)
 
@@ -10,12 +10,14 @@ Przycisk nagrywania w transporcie albo klawisz `R` włącza nagrywanie. Za pierw
 1. Otwórz `Opcje › Ustawienia audio...` i wybierz urządzenie wejściowe.
 2. Otwórz [Mixer](/wiki/mixer/) (`F9`) i zaznacz pusty insert.
 3. Kliknij pole wejścia nad slotami efektów insertu i wybierz wejście. Pary stereo są na początku, pojedyncze kanały są oznaczone `(mono)`.
-4. Kliknij przycisk uzbrojenia nagrywania obok pola wejścia.
+4. Kliknij przycisk uzbrojenia nagrywania obok pola wejścia albo kropkę w rzędzie ikon pod paskiem insertu.
 5. Naciśnij `R` i wybierz `Audio do Playlisty jako klip audio`.
 6. Naciśnij odtwarzanie, jeśli samo się nie zaczęło, i graj.
 7. Naciśnij stop. Ujęcie to klip audio na Playliście.
 
 `Shift+R` robi kroki od 4 do 6 jednym klawiszem: uzbraja zaznaczony insert, nagrywa tylko audio i uruchamia odtwarzanie. Naciśnij go ponownie, żeby zatrzymać.
+
+Uzbrojony insert nie potrzebuje wejścia. Bez niego nagrywa audio kierowane do niego (sample, instrumenty, inne inserty) w punkcie wybranym w menu pola wejścia, domyślnie `Po EQ`, więc możesz zgrać insert do klipu, słuchając go. Gdy ma też wejście, nagranie zawiera wejście i kierowane audio razem, jak w FL Studio.
 
 Gdy wybierasz wejście dla insertu, który nagrywa więcej niż to wejście (nagrywane są też inne kanały wysyłające do niego), LYNX SHARE pyta, tak jak FL Studio, czy przełączyć na `Tylko wejście zewnętrzne`. Odpowiedz `Tak`, aby nagrać samo wejście na tym insercie.
 

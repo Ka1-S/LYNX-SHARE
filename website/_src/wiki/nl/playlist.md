@@ -1,5 +1,5 @@
 ---
-source: bfe483502a
+source: e07aed1797
 ---
 ![De Playlist met clips op tracks](/assets/img/playlist.webp)
 
@@ -16,7 +16,7 @@ Het transport heeft twee modi. De Pattern-modus speelt het huidige pattern in ee
 5. Druk op `B` voor de Kwast en sleep langs een track om clips aan elkaar te schilderen.
 6. Druk op `L` voor de Song-modus en dan op `Space` om af te spelen.
 
-Audiobestanden kun je vanuit de [Browser](/wiki/browser/) naar de Playlist slepen.
+Audiobestanden kun je vanuit de [Browser](/wiki/browser/) naar de Playlist slepen. `Ctrl+V` plakt ook audio- of MIDI-bestanden die je in Verkenner, Finder of een Linux-bestandsbeheerder hebt gekopieerd, op de afspeelpositie op de geselecteerde track (`Ctrl+V pastes files copied in the file manager (LYNX)`, standaard aan). Ook `Bestand › Importeren › Audiobestand...` zet bestanden daar neer.
 
 ## Tools
 
@@ -31,7 +31,7 @@ De letters werken zolang de pianofunctie van het typtoetsenbord (`Ctrl+T`) uit s
 | Gum | `D` | Klikken of slepen verwijdert |
 | Mute | `T` | Klikken of slepen mute of unmute clips |
 | Mes | `C` | Sleep een lijn om dwars door clips te knippen, klikken knipt op dat punt |
-| Lasso | `E` | Slepen trekt een selectiekader. `Shift` voegt toe |
+| Lasso | `E` | Slepen trekt een selectiekader. `Shift` voegt toe, of haalt weg als de eerste clip die hij raakt geselecteerd is |
 | Zoom | `Z` | Klikken zoomt in, een bereik slepen zoomt daarheen, rechtsklikken zoomt uit |
 | Luisteren | `Y` | Klikken of slepen speelt af vanaf dat punt |
 | Slip | `S` | Slepen verschuift de inhoud van de clip binnen de clip |
@@ -40,7 +40,7 @@ De letters werken zolang de pianofunctie van het typtoetsenbord (`Ctrl+T`) uit s
 
 - Sleep een clip om hem te verplaatsen. `Shift`+slepen maakt een kopie.
 - Sleep het einde van een clip om hem aan te passen. Het begin slepen trimt hem terwijl de inhoud op zijn plaats blijft.
-- Rechtsklikken verwijdert een clip. `Ctrl`+slepen selecteert.
+- Rechtsklikken verwijdert een clip. `Ctrl`+slepen selecteert. In de Pattern-lay-out selecteert `Ctrl`+klikken alleen die clip en voegt `Ctrl+Shift`+klikken hem toe aan de selectie of haalt hem eruit, zoals in FL Studio 2026. De Clipstart- en de Eenvoudige lay-out houden daarvoor `Ctrl`+klikken.
 - Dubbelklik op een clip om hem te openen.
 - De knop linksboven op een clip opent het clipmenu (uniek maken, hernoemen en kleuren, chop, en voor audio: pitch, aanpassen aan tempo, reverse).
 - Het menu van een audioclip volgt de indeling van FL Studio in twee kolommen. De linkerkolom heeft de sectie `Audioclip` (`Voorbeluisteren`, `Gemute`, `Hernoemen en kleuren...`, `Kleur wijzigen...`, `Willekeurige kleur`, `Pictogram wijzigen...`, `Bronkanaal selecteren`, `Kanaalinstellingen`, `Uniek maken`, `Alle vergelijkbare clips selecteren`, `Delete`, `Eigenschappen...`) en de sectie `Regio` (`Regio selecteren`, `Chop`). De rechterkolom heeft `Sample` (`Uniek maken als sample`, `Sample bewerken`, `Stems uit sample halen`, `Tempo detecteren`, `Aanpassen aan tempo`), `Automatisering` (`Automatiseren › Panning` of `Volume`, `Crossfade met`) en `Fades` (`Fades herstellen`). De eigen items van LYNX SHARE, zoals `Hier splitsen`, `Reverse`, `Normaliseren` en `Omzetten naar MIDI`, komen als laatste, onder een streep.
@@ -60,6 +60,10 @@ Het menu van de Playlist heeft een submenu `Bewerken` en een submenu `Selecteren
 
 In de kop van een track selecteert klikken, voegt `Ctrl`+klikken toe of haalt weg, selecteert `Shift`+klikken een reeks en opent rechtsklikken het trackmenu. `Shift`+wiel verplaatst de track omhoog of omlaag. Het lampje van de track mute hem (klikken) of zet hem solo (`Ctrl`+klikken of rechtsklikken). Sleep de deler tussen twee tracks om er één in grootte te wijzigen, of `Shift`+slepen om ze allemaal aan te passen.
 
+Gewoon slepen aan de kop van een track verplaatst de track omhoog of omlaag, samen met zijn groep; naar rechts of links gesleept gaat hij een groep in of uit. Dit is `Een trackkop slepen verplaatst de track (LYNX)` in Instellingen › LYNX extras, standaard aan. FL Studio doet niets bij dat slepen, en met de extra uit verplaatst alleen `Alt`+slepen een track. `Alt+Up` en `Alt+Down` verplaatsen de geselecteerde tracks.
+
+Met `Playlist-sporen koppelen aan mixersporen` aan gaan de mute van een track en de schakelaar van zijn mixertrack samen: de ene muten mute ook de andere, zodat beide altijd dezelfde toestand tonen.
+
 `Beeld` in het menu van de Playlist kiest wat de trackkoppen tonen: `Bediening op audiotracks tonen`, `Niveaus op audiotracks tonen` en `Niveaus op instrumenttracks tonen`.
 
 `Trackmodus` in het trackmenu maakt van een track een `Niet toegewezen`, een `Audiotrack` of een `Instrumenttrack`, zoals in FL Studio. `Audiotrack` toont eerst `Nieuwe mixertrack(s)` en daarna elke mixerinsert op nummer en naam. De keuze geldt voor alle geselecteerde tracks. `Instrumenttrack` heeft `Bestaand kanaal gebruiken`, `Meer plug-ins...` en de lijst instrumenten van het Channel rack.
@@ -77,6 +81,7 @@ Met `Patternblokken (huidig project)` aan in het menu van de Playlist heeft een 
 - `Ctrl+Ins` voegt de lengte van de tijdselectie in over alle tracks, `Ctrl+Del` verwijdert haar.
 - `Alt+T` voegt een marker toe. Klik op een marker om ernaartoe te springen.
 - `Ctrl`+wiel zoomt, `Alt`+wiel wijzigt de trackhoogte.
+- De strook boven de liniaal toont de hele song. Sleep hem om te scrollen, of sleep de randen van zijn venster om te zoomen. Gewoon klikken doet daar niets, zodat een klik die voor de liniaal bedoeld was de weergave niet kan verschuiven.
 
 ## Automatisering
 
@@ -102,6 +107,8 @@ Het arrangementvak in de werkbalk wisselt tussen arrangementen. Een project kan 
 | Clips verschuiven | `Shift+Left` / `Shift+Right` | Verplaatst de geselecteerde clips één snapstap |
 | Naar een andere track verschuiven | `Shift+Up` / `Shift+Down` | Verplaatst de geselecteerde clips één track |
 | Clips nudgen | `Alt+Left` / `Alt+Right` | Verplaatst de geselecteerde clips één schermpixel, zonder snap |
+| Tracks verplaatsen | `Alt+Up` / `Alt+Down` | Verplaatst de geselecteerde tracks omhoog of omlaag |
+| Snijden | `Ins` | Snijdt de clip onder de muis op de dichtstbijzijnde rasterlijn |
 | Uniek maken | `Ctrl+Shift+V` | Maakt de geselecteerde clips uniek |
 | Samenvoegen | `Ctrl+G` | Voegt patternclips samen |
 | Stretch | `Shift+M` | Schakelt Stretch voor het aanpassen van audioclips |

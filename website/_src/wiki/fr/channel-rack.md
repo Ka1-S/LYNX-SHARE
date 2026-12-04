@@ -1,5 +1,5 @@
 ---
-source: 3eabc9aab4
+source: bf8ae14c75
 ---
 ![Le Channel Rack avec ses lignes de steps](/assets/img/rack.webp)
 
@@ -35,7 +35,7 @@ Le menu du canal (clic droit sur le nom du canal) contient `Remplir tous les 2 s
 | Élément | Effet |
 |---|---|
 | Voyant Muet | Un clic coupe le son. `Ctrl`+clic ou clic droit met en solo. |
-| Potards de pan et de volume | Glissez ou utilisez la molette. |
+| Potards de pan et de volume | Glissez ou utilisez la molette. Avec plusieurs canaux sélectionnés, `Shift`+glisser sur l'un de leurs potards déplace ce potard sur chaque canal sélectionné (un extra LYNX, activé). |
 | Case de routage | Un glissé ou la molette choisit l'insert du Mixer. Un double-clic affiche cet insert dans le Mixer. Un clic droit prend le prochain insert libre. |
 | Bouton de nom | Un clic ouvre ou ferme l'éditeur du canal. `Alt`+clic garde les autres éditeurs ouverts. `Ctrl`+clic fait écouter le canal. Un glissé vers le haut ou le bas réordonne. Un clic droit ouvre le menu du canal. |
 | Sélecteur | Un clic sélectionne un seul canal. `Ctrl`+clic ou clic droit ajoute ou retire. `Shift`+clic sélectionne une plage. Un double-clic sélectionne tout. |

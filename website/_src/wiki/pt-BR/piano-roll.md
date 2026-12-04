@@ -1,5 +1,5 @@
 ---
-source: 3ab5da0fe5
+source: fe9a918946
 ---
 ![O Piano Roll](/assets/img/pianoroll.webp)
 
@@ -30,7 +30,7 @@ Cada ferramenta tem uma tecla de letra. As letras funcionam enquanto o teclado d
 | Borracha | `D` | Clicar ou arrastar apaga |
 | Mudo | `T` | Clicar ou arrastar silencia ou reativa notas |
 | Faca | `C` | Arraste uma linha para cortar através das notas; clicar corta naquele ponto |
-| Laço | `E` | Arrastar desenha uma caixa de seleção. `Shift` acrescenta |
+| Laço | `E` | Arrastar desenha uma caixa de seleção. `Shift` acrescenta, ou tira quando a primeira nota que ele encontra já está selecionada |
 | Zoom | `Z` | Clicar aproxima, arrastar um intervalo dá zoom nele, o clique direito afasta |
 | Ouvir | `Y` | Clicar ou arrastar toca as notas sob o cursor |
 
@@ -41,7 +41,8 @@ Cada ferramenta tem uma tecla de letra. As letras funcionam enquanto o teclado d
 - O clique direito apaga uma nota, em qualquer ferramenta.
 - Dê um clique duplo em uma nota para abrir as propriedades dela.
 - `Alt`+roda sobre uma nota muda a velocity dela.
-- `Ctrl`+arrastar seleciona. `Ctrl`+clique adiciona uma nota à seleção ou a tira.
+- `Ctrl`+arrastar seleciona. `Ctrl`+clique seleciona uma nota sozinha, e `Ctrl+Shift`+clique a adiciona à seleção ou a tira, como no FL Studio 2026.
+- `Shift também seleciona com a ferramenta Desenhar, e só adiciona (LYNX)` no menu Exibir (desligado por padrão) faz `Shift`+arrastar com o Lápis desenhar uma caixa de seleção e `Shift`+clique selecionar uma nota.
 - Segure `Alt` ao arrastar para ignorar a grade. `Backspace` liga e desliga a grade.
 - Com várias notas selecionadas, a alça de esticar estica ou comprime as notas no tempo.
 
@@ -101,7 +102,7 @@ A coluna `Scripts` do menu `Ferramentas` lista os scripts do Piano Roll: os do p
 | Transpor oitava | `Ctrl+Up` / `Ctrl+Down` | Move a seleção uma oitava |
 | Deslocar | `Shift+Left` / `Shift+Right` | Move a seleção um passo da grade |
 | Rolar | `Up` / `Down` / `Left` / `Right` | Rola a visualização. Com o extra do LYNX `As setas movem a seleção sem Shift (LYNX)`, e nos layouts de lançamento de clipes e Simple, elas movem a seleção |
-| Quantização rápida | `Ctrl+Q` | Quantiza inícios e durações |
+| Quantização rápida | `Ctrl+Q` (`⌥⌘Q` no macOS) | Quantiza inícios e durações |
 | Quantizar inícios | `Shift+Q` | Quantiza só os inícios |
 | Picotar | `Ctrl+U` | Corta as notas na grade |
 | Unir notas | `Ctrl+G` | Junta notas que se tocam |

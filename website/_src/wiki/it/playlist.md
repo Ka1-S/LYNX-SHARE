@@ -1,5 +1,5 @@
 ---
-source: bfe483502a
+source: e07aed1797
 ---
 ![La Playlist con clip sulle tracce](/assets/img/playlist.webp)
 
@@ -16,7 +16,7 @@ Il trasporto ha due modalità. La modalità Pattern riproduce il pattern corrent
 5. Premi `B` per il Pennello e trascina lungo una traccia per dipingere clip una dopo l'altra.
 6. Premi `L` per la modalità Brano, poi `Space` per riprodurre.
 
-I file audio si possono trascinare dal [Browser](/wiki/browser/) sulla Playlist.
+I file audio si possono trascinare dal [Browser](/wiki/browser/) sulla Playlist. `Ctrl+V` incolla anche i file audio o MIDI copiati in Esplora file, nel Finder o in un file manager di Linux, alla posizione del cursore di riproduzione sulla traccia selezionata (`Ctrl+V pastes files copied in the file manager (LYNX)`, attivo per impostazione predefinita). Anche `File › Importa › File audio...` mette lì i file.
 
 ## Strumenti
 
@@ -31,7 +31,7 @@ Le lettere funzionano mentre il pianoforte sulla tastiera del PC (`Ctrl+T`) è s
 | Gomma | `D` | Il clic o il trascinamento elimina |
 | Mute | `T` | Il clic o il trascinamento silenzia o riattiva le clip |
 | Taglierino | `C` | Trascina una linea per tagliare attraverso le clip, il clic taglia in quel punto |
-| Lazo | `E` | Trascinando disegna un riquadro di selezione. `Shift` aggiunge |
+| Lazo | `E` | Trascinando disegna un riquadro di selezione. `Shift` aggiunge, o toglie quando la prima clip che incontra è selezionata |
 | Zoom | `Z` | Il clic ingrandisce, trascinare un intervallo ingrandisce su di esso, il clic destro riduce |
 | Ascolta | `Y` | Il clic o il trascinamento riproduce da quel punto |
 | Slip | `S` | Trascinando fa scorrere il contenuto della clip dentro la clip |
@@ -40,7 +40,7 @@ Le lettere funzionano mentre il pianoforte sulla tastiera del PC (`Ctrl+T`) è s
 
 - Trascina una clip per spostarla. `Shift`+trascina ne fa una copia.
 - Trascina la fine di una clip per ridimensionarla. Trascinare l'inizio la rifila mentre il contenuto resta al suo posto.
-- Il clic destro elimina una clip. `Ctrl`+trascina seleziona.
+- Il clic destro elimina una clip. `Ctrl`+trascina seleziona. Nel flusso a pattern `Ctrl`+clic seleziona una clip da sola e `Ctrl+Shift`+clic la aggiunge alla selezione o la toglie, come in FL Studio 2026. I flussi a lancio di clip e semplice mantengono `Ctrl`+clic per questo.
 - Fai doppio clic su una clip per aprirla.
 - Il pulsante in alto a sinistra di una clip apre il menu della clip (rendi unica, rinomina e colora, spezza e, per l'audio: pitch, adatta al tempo, reverse).
 - Il menu di una clip audio segue il layout di FL Studio su due colonne. La colonna sinistra ha la sezione `Clip audio` (`Anteprima`, `Silenziato`, `Rinomina e colora...`, `Cambia colore...`, `Colore casuale`, `Cambia icona...`, `Seleziona canale di origine`, `Impostazioni del canale`, `Rendi unico`, `Seleziona tutte le clip simili`, `Delete`, `Proprietà...`) e la sezione `Regione` (`Seleziona regione`, `Spezza`). La colonna destra ha `Sample` (`Rendi unico come campione`, `Modifica campione`, `Estrai stem dal sample`, `Rileva il tempo`, `Adatta al tempo`), `Automazione` (`Automatizza › Panning` o `Volume`, `Dissolvenza incrociata con`) e `Dissolvenze` (`Reimposta dissolvenze`). Le voci proprie di LYNX SHARE, come `Dividi qui`, `Reverse`, `Normalizza` e `Converti in MIDI`, vengono per ultime, sotto una linea.
@@ -60,6 +60,10 @@ Il menu della Playlist ha un sottomenu `Modifica` e uno `Seleziona`. `Modifica` 
 
 Nell'intestazione di una traccia, il clic seleziona, `Ctrl`+clic aggiunge o toglie, `Shift`+clic seleziona un intervallo e il clic destro apre il menu della traccia. `Shift`+rotella sposta la traccia su o giù. La spia della traccia la silenzia (clic) o la mette in solo (`Ctrl`+clic o clic destro). Trascina il divisore tra due tracce per ridimensionarne una, oppure `Shift`+trascina per ridimensionarle tutte.
 
+Un semplice trascinamento sull'intestazione di una traccia sposta la traccia su o giù, con il suo gruppo; trascinata a destra o a sinistra entra in un gruppo o ne esce. È `Trascinare l'intestazione di una traccia la sposta (LYNX)` in Impostazioni › Extra di LYNX, attivo per impostazione predefinita. FL Studio non fa nulla con quel trascinamento, e con l'extra disattivato solo `Alt`+trascina sposta una traccia. `Alt+Up` e `Alt+Down` spostano le tracce selezionate.
+
+Con `Collega le tracce della Playlist alle tracce del mixer` attivo, il mute di una traccia e l'interruttore della sua traccia del mixer vanno insieme: silenziare l'uno silenzia l'altro, così entrambi mostrano sempre lo stesso stato.
+
 `Vista` nel menu della Playlist sceglie cosa mostrano le intestazioni delle tracce: `Mostra i controlli sulle tracce audio`, `Mostra i livelli sulle tracce audio` e `Mostra i livelli sulle tracce strumento`.
 
 `Modalità traccia` nel menu della traccia rende una traccia `Non assegnata`, una `Traccia audio` o una `Traccia strumento`, come in FL Studio. `Traccia audio` elenca prima `Nuova/e traccia/e del mixer` e poi ogni insert del Mixer per numero e nome. La scelta vale per tutte le tracce selezionate. `Traccia strumento` ha `Usa un canale esistente`, `Altri plugin...` e l'elenco degli strumenti del Channel rack.
@@ -77,6 +81,7 @@ Con `Blocchi di pattern (progetto attuale)` attivo nel menu della Playlist, una 
 - `Ctrl+Ins` inserisce la durata della selezione temporale su tutte le tracce, `Ctrl+Del` la rimuove.
 - `Alt+T` aggiunge un marker. Fai clic su un marker per saltarci.
 - `Ctrl`+rotella ingrandisce, `Alt`+rotella cambia l'altezza delle tracce.
+- La striscia sopra il righello mostra l'intero brano. Trascinala per scorrere, o trascina i bordi della sua finestra per fare zoom. Un semplice clic lì non fa nulla, così un clic pensato per il righello non può spostare la vista.
 
 ## Automazione
 
@@ -102,6 +107,8 @@ La casella dell'arrangiamento nella barra degli strumenti passa da un arrangiame
 | Spostare le clip | `Shift+Left` / `Shift+Right` | Sposta le clip selezionate di uno step di snap |
 | Spostare su un'altra traccia | `Shift+Up` / `Shift+Down` | Sposta le clip selezionate di una traccia |
 | Spostamento fine delle clip | `Alt+Left` / `Alt+Right` | Sposta le clip selezionate di un pixel dello schermo, senza snap |
+| Sposta tracce | `Alt+Up` / `Alt+Down` | Sposta le tracce selezionate su o giù |
+| Affetta | `Ins` | Affetta la clip sotto il mouse alla linea della griglia più vicina |
 | Rendi unico | `Ctrl+Shift+V` | Rende uniche le clip selezionate |
 | Unisci | `Ctrl+G` | Unisce le clip di pattern |
 | Stretch | `Shift+M` | Attiva Stretch per ridimensionare le clip audio |

@@ -1,11 +1,11 @@
 ---
-source: 67c002f82e
+source: 1d04d2001e
 ---
 `Vista › Stile del layout › Flusso semplice` mostra una sola finestra con le tracce e la timeline. Unisce lo stile accessibile a finestra unica di BandLab al modo di lavorare di FL Studio Mobile (tracce, loop, pad e registrazione rapida), ed è adatto a un primo brano. I progetti di FL Studio Mobile (`.flm`) si aprono qui, come negli altri flussi. Al primo avvio, la scheda di benvenuto lo apre quando dici di venire da BandLab, FL Studio Mobile, GarageBand o un'altra DAW a timeline, o di essere nuovo nel fare musica.
 
 ## Cosa contiene
 
-- **Nuova traccia**: un selettore aggiunge una traccia di voce, chitarra o basso su cui registrare, uno strumento che suona con un clic, un sampler, o un beat di partenza posizionato per quattro battute.
+- **Nuova traccia**: `+ Aggiungi traccia` in alto, il + rotondo sotto l'ultima traccia e `Aggiungi › Aggiungi traccia...` nel menu principale aprono un selettore che aggiunge una traccia di voce, chitarra o basso su cui registrare, uno strumento che suona con un clic, un sampler, o un beat di partenza posizionato per quattro battute.
 - **Loop**: un loop audio trascinato sulla timeline resta a tempo con il progetto e passa alla tonalità del progetto (`Segui la tonalità del progetto`, per clip).
 - **Tonalità**: il progetto ha una tonalità, e `Indovina dalle note` la trova dalle note del brano.
 - **Fine**: il dock Fine dà al Master un suono già pronto e salva il brano come WAV, MP3, M4A (Windows e macOS) o un pacchetto per altre app.

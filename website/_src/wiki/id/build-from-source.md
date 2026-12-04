@@ -1,5 +1,5 @@
 ---
-source: 64e7f0c3eb
+source: 73d6dfd0f4
 ---
 LYNX SHARE ditulis dalam C++20 dengan JUCE 8 dan di-build dengan CMake. Source-nya ada di [github.com/Ka1-S/LYNX-SHARE](https://github.com/Ka1-S/LYNX-SHARE) dengan lisensi GNU Affero General Public License v3.0. File rilis di-build dari source yang di-tag oleh GitHub Actions, jadi halaman ini hanya kamu perlukan kalau ingin mengubah kode atau membuild sendiri.
 
@@ -9,6 +9,8 @@ LYNX SHARE ditulis dalam C++20 dengan JUCE 8 dan di-build dengan CMake. Source-n
 2. Ambil source dengan `git clone https://github.com/Ka1-S/LYNX-SHARE.git lynx` lalu masuk ke folder `lynx`.
 3. Konfigurasikan dengan `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`.
 4. Build dengan `cmake --build build`.
+
+Untuk membuild aplikasinya saja, tambahkan `-DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=OFF` saat mengonfigurasi dan build dengan `cmake --build build --target LYNX`. Yang pertama melewati program tes, yang kedua alat pengembang. `-DLYNX_LTO=OFF` juga mempersingkat proses link, tetapi programnya sedikit lebih lambat.
 
 Dependensi di Ubuntu 24.04:
 

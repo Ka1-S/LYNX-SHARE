@@ -610,7 +610,7 @@
 "fe.fmModN": "Tracker 模組",
 "fe.fmMod": "ProTracker、FastTracker 2、Scream Tracker 3 和 Impulse Tracker 模組：樂器變成帶取樣的 Sampler 通道，歌曲連同速度變化變成播放清單中的樣式，內建追蹤器可編輯音符。音量和聲像變化、滑音、顫音和琶音會作為通道的事件或音符的音高曲線匯入；被省略的內容會列在報告中。",
 "fe.fmAudio": "音訊",
-"fe.fmAud": "16 位元、24 位元或 32 位元浮點的 WAV，16 位元或 24 位元的 AIFF，以及 M4A（AAC，在 Windows 和 macOS 上使用系統的編碼器）。分軌：每個混音器插入軌、每個通道或每條播放清單軌道各一個檔案。",
+"fe.fmAud": "16 位元、24 位元或 32 位元浮點的 WAV，16 位元或 24 位元的 AIFF，以及 M4A（AAC，在 Windows 和 macOS 上使用系統的編碼器）。分軌：每個混音器插入軌、每個通道或每條播放清單軌道各一個檔案。M4A / AAC 取樣在 Windows 和 macOS 上以系統的解碼器開啟，在 Linux 上以 ffmpeg 開啟。",
 "fe.fmMore": "所有格式與限制",
 "fe.boxT": "樂器與效果器",
 "fe.synC": "內建合成器：3 個振盪器、含琴鍵追蹤的多模式濾波器、FM 和環形調變、包絡，以及 4 個 LFO。",

@@ -1,11 +1,11 @@
 ---
-source: ef08d93eb8
+source: 45d25cc16d
 ---
 ![Okno Zarządzaj skrótami: przeszukiwalna lista akcji z klawiszami każdej z nich](/assets/img/wiki/shortcuts.webp)
 
 To domyślne klawisze w wersji 0.1.33 alfa. `Pomoc › Skróty` (`F1`) pokazuje ściągawkę skrótów w programie. `Opcje › Zarządzaj skrótami...` otwiera edytor widoczny na obrazku, w którym je zmieniasz.
 
-> W macOS program pokazuje klawisze pod nazwami z Maca: Ctrl jest pokazywany jako ⌘, a Alt jako ⌥.
+> W macOS program pokazuje klawisze pod nazwami z Maca: Ctrl jest pokazywany jako ⌘, a Alt jako ⌥, tak samo w menu, podpowiedziach, dymkach i polach wyszukiwania. Tekst, który podaje skrót, pokazuje klawisze ustawione przez ciebie.
 
 ## Zmiana skrótu
 
@@ -16,6 +16,16 @@ To domyślne klawisze w wersji 0.1.33 alfa. `Pomoc › Skróty` (`F1`) pokazuje 
 5. Jeśli klawisze są już użyte w tym samym miejscu, komunikat wskazuje drugą akcję i pozwala przenieść skrót.
 
 `Usuń` czyści klawisze akcji. `Przywróć domyślne` przywraca jedną akcję, a `Resetuj wszystko...` wszystkie. Twoje zmiany są zapisywane w `keys.json` w folderze ustawień (`%APPDATA%\LYNX` w Windows, `~/Library/Application Support/LYNX` w macOS, `~/.config/LYNX` w Linuksie). `Otwórz keys.json` otwiera ten plik.
+
+## Klawisze, które zachowuje system
+
+LYNX SHARE zostawia klawisze macOS, GNOME i KDE Plasma systemowi. Gdy system zajmuje któryś z klawiszy FL Studio, akcja dostaje inny, klawisz FL Studio for Mac tam, gdzie ma on własny. Windows zachowuje każdy klawisz FL Studio. Klawisze ustawione przez ciebie pozostają twoje, a `Zarządzaj skrótami` ostrzega, zanim przypiszesz akcji klawisz zachowywany przez system.
+
+| System | Co się zmienia |
+|---|---|
+| macOS | Szybka kwantyzacja `⌥⌘Q` (Piano Roll i Playlist), Zatrzymaj dźwięk `⇧⌘H`, Odtwórz lub pauza `⇧⌘Space`, Historia cofania `⌥⇧⌘H`, Eksport › Master `⌥⇧⌘M`. Metronom i Import MIDI w Piano Roll nie mają klawisza. `⌘Q`, `⌘H`, `⌘M`, `⌘W`, `⌘Space` i `⌃⌘F` robią to, co w macOS |
+| GNOME | Browser `Shift+Alt+F8`, Klawiatura dotykowa `Shift+Alt+F7`. Przechwytywanie MIDI nie ma klawisza |
+| KDE Plasma | `Ctrl+Shift+F4` (następny pusty pattern, bez nadawania nazwy), `Ctrl+Shift+F12` (zamknij wszystkie okna oprócz aktywnego) i `Ctrl+Shift+Alt+L` (widok szczegółów) zastępują `Ctrl+F4`, `Ctrl+F12` i `Ctrl+Alt+L` |
 
 ## Transport i nagrywanie
 
@@ -55,6 +65,7 @@ Niektóre z tych klawiszy robią coś innego w edytorze, który ma fokus. W Pian
 | `Ctrl+Y` lub `Ctrl+Shift+Z` | Ponów |
 | `Ctrl+Alt+H` | Historia cofania |
 | `Ctrl+F` | Szukaj w Browserze |
+| `Alt+F4` | Wyjście z pytaniem o zapisanie zmian (Close FL Studio z FL Studio). W oknie pluginu lub narzędzia zamyka to okno |
 
 ## Okna
 
@@ -142,7 +153,7 @@ Te klawisze działają tylko w układu z uruchamianiem klipów.
 | `Up` / `Down` / `Left` / `Right` | Przewija widok. Z dodatkiem LYNX `Strzałki przesuwają zaznaczenie bez Shift (LYNX)` oraz w układach Clip-launch i Prostym przesuwają zaznaczenie |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Obraca nuty w obrębie taktu |
 | `Backspace` | Wyłącza lub włącza przyciąganie |
-| `Ctrl+Q` | Szybka kwantyzacja (początki i długości) |
+| `Ctrl+Q` | Szybka kwantyzacja (początki i długości). `⌥⌘Q` w macOS |
 | `Shift+Q` | Kwantyzuje początki |
 | `Ctrl+U` | Tnie według siatki |
 | `Ctrl+G` | Łączy stykające się nuty |
@@ -214,7 +225,7 @@ Każdy klawisz otwiera okno jednego narzędzia nut w Piano Roll.
 | `Ctrl+Shift+G` | Scala podobne klipy patternów |
 | `Ctrl+Alt+G` | Scala klipy automatyki |
 | `Ctrl+Shift+B` | Klonuje zaznaczone ścieżki Playlisty |
-| `Ctrl+Q` | Kwantyzuje początki klipów |
+| `Ctrl+Q` | Kwantyzuje początki klipów. `⌥⌘Q` w macOS |
 | `7` / `8` | Obniża, podwyższa zaznaczone klipy audio o półton |
 | `9` | Odwraca zaznaczone klipy audio |
 | `Ctrl+Ins` / `Ctrl+Del` | Wstawia, usuwa długość zaznaczenia czasu na wszystkich ścieżkach |

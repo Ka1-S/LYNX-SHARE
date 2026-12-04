@@ -1,5 +1,5 @@
 ---
-source: a1c441284e
+source: 07de9be03b
 ---
 ![La fenêtre d'enregistrement demande quoi enregistrer : audio, notes et automation, tout, ou audio dans l'éditeur audio](/assets/img/wiki/record-dialog.webp)
 
@@ -10,12 +10,14 @@ Le bouton d'enregistrement du transport, ou la touche `R`, active l'enregistreme
 1. Ouvrez `Options › Réglages audio...` et choisissez un périphérique d'entrée.
 2. Ouvrez le [Mixer](/wiki/mixer/) (`F9`) et sélectionnez un insert vide.
 3. Cliquez sur la liste d'entrée au-dessus des emplacements d'effets de l'insert et choisissez une entrée. Les paires stéréo viennent en premier, les canaux seuls sont marqués `(mono)`.
-4. Cliquez sur le bouton d'armement d'enregistrement à côté de la liste d'entrée.
+4. Cliquez sur le bouton d'armement d'enregistrement à côté de la liste d'entrée, ou sur le point de la rangée d'icônes sous la bande de l'insert.
 5. Appuyez sur `R` et choisissez `Audio, dans la Playlist sous forme de clip audio`.
 6. Appuyez sur lecture si la lecture n'a pas démarré toute seule, et jouez.
 7. Appuyez sur stop. La prise est un clip audio dans la Playlist.
 
 `Shift+R` fait les étapes 4 à 6 en une touche : il arme l'insert sélectionné, enregistre l'audio seulement et lance la lecture. Appuyez dessus de nouveau pour arrêter.
+
+Un insert armé n'a pas besoin d'entrée. Sans entrée, il enregistre l'audio routé vers lui (samples, instruments, autres inserts) à la position choisie dans le menu de la liste d'entrée, `Après l'EQ` par défaut, ce qui permet de faire le bounce d'un insert dans un clip tout en l'écoutant. Avec une entrée en plus, la prise contient l'entrée et l'audio routé ensemble, comme dans FL Studio.
 
 Quand vous choisissez une entrée pour un insert qui enregistre plus que cette entrée (les autres canaux qui y envoient sont enregistrés aussi), LYNX SHARE demande, comme FL Studio, s'il faut passer sur `Entrée externe seule`. Répondez `Oui` pour enregistrer l'entrée seule sur cet insert.
 

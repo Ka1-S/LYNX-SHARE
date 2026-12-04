@@ -1,11 +1,11 @@
 ---
-source: 67c002f82e
+source: 1d04d2001e
 ---
 `Beeld › Lay-outstijl › Eenvoudige lay-out` toont één venster met de tracks en de tijdlijn. Het brengt de toegankelijke stijl met één venster van BandLab samen met de werkwijze van FL Studio Mobile (tracks, loops, pads en snel opnemen), en past goed bij een eerste nummer. FL Studio Mobile-projecten (`.flm`) gaan erin open, net als in de andere lay-outs. Bij de eerste start opent de welkomstkaart haar als je zegt dat je van BandLab, FL Studio Mobile, GarageBand of een andere tijdlijn-DAW komt, of nieuw bent in muziek maken.
 
 ## Wat erin zit
 
-- **Nieuw spoor**: een kiezer voegt een stem-, gitaar- of baslijn toe om op op te nemen, een instrument dat met één klik speelt, een sampler, of een startbeat die voor vier maten wordt neergezet.
+- **Nieuw spoor**: `+ Spoor toevoegen` bovenaan, de ronde + onder het laatste spoor en `Toevoegen › Spoor toevoegen...` in het hoofdmenu openen een kiezer die een stem-, gitaar- of basspoor toevoegt om op op te nemen, een instrument dat met één klik speelt, een sampler, of een startbeat die voor vier maten wordt neergezet.
 - **Loops**: een audioloop die op de tijdlijn wordt neergezet, blijft in de maat met het project en gaat mee naar de toonsoort van het project (`Projecttoonsoort volgen`, per clip).
 - **Toonsoort**: het project heeft een toonsoort, en `Raden uit de noten` vindt die aan de hand van de noten van het nummer.
 - **Voltooien**: de dock Voltooien geeft de Master een kant-en-klaar geluid en slaat het nummer op als WAV, MP3, M4A (Windows en macOS) of een pakket voor andere apps.

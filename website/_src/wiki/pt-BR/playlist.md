@@ -1,5 +1,5 @@
 ---
-source: bfe483502a
+source: e07aed1797
 ---
 ![A Playlist com clipes nas faixas](/assets/img/playlist.webp)
 
@@ -16,7 +16,7 @@ O transporte tem dois modos. O modo Pattern toca o pattern atual em loop. O modo
 5. Pressione `B` para o Pincel e arraste ao longo de uma faixa para pintar clipes um depois do outro.
 6. Pressione `L` para o modo Song e depois `Space` para tocar.
 
-Arquivos de áudio podem ser arrastados do [Browser](/wiki/browser/) para a Playlist.
+Arquivos de áudio podem ser arrastados do [Browser](/wiki/browser/) para a Playlist. `Ctrl+V` também cola arquivos de áudio ou MIDI que você copiou no Explorador de Arquivos, no Finder ou em um gerenciador de arquivos do Linux, no cursor de reprodução, na faixa selecionada (`Ctrl+V pastes files copied in the file manager (LYNX)`, ligado por padrão). `Arquivo › Importar › Arquivo de áudio...` também coloca arquivos ali.
 
 ## Ferramentas
 
@@ -31,7 +31,7 @@ As letras funcionam enquanto o piano do teclado de digitação (`Ctrl+T`) está 
 | Borracha | `D` | Clicar ou arrastar exclui |
 | Mudo | `T` | Clicar ou arrastar silencia ou reativa clipes |
 | Faca | `C` | Arraste uma linha para cortar vários clipes; o clique corta naquele ponto |
-| Laço | `E` | Arrastar desenha uma caixa de seleção. `Shift` acrescenta |
+| Laço | `E` | Arrastar desenha uma caixa de seleção. `Shift` acrescenta, ou tira quando o primeiro clipe que ele encontra já está selecionado |
 | Zoom | `Z` | O clique aproxima, arrastar um intervalo aproxima até ele, o clique com o botão direito afasta |
 | Ouvir | `Y` | Clicar ou arrastar toca a partir daquele ponto |
 | Deslizar | `S` | Arrastar desliza o conteúdo do clipe dentro do clipe |
@@ -40,7 +40,7 @@ As letras funcionam enquanto o piano do teclado de digitação (`Ctrl+T`) está 
 
 - Arraste um clipe para movê-lo. `Shift`+arrastar faz uma cópia.
 - Arraste a ponta de um clipe para redimensioná-lo. Arrastar o início o apara, com o conteúdo ficando no lugar.
-- O clique com o botão direito exclui um clipe. `Ctrl`+arrastar seleciona.
+- O clique com o botão direito exclui um clipe. `Ctrl`+arrastar seleciona. No layout Pattern, `Ctrl`+clique seleciona um clipe sozinho e `Ctrl+Shift`+clique o adiciona à seleção ou o tira, como no FL Studio 2026. Os layouts de lançamento de clipes e Simple mantêm `Ctrl`+clique para isso.
 - Dê um clique duplo em um clipe para abri-lo.
 - O botão no canto superior esquerdo de um clipe abre o menu do clipe (tornar único, renomear e colorir, picotar e, para áudio: pitch, ajustar ao tempo, inverter).
 - O menu de um clipe de áudio segue o layout do FL Studio em duas colunas. A coluna da esquerda tem a seção `Clipe de áudio` (`Pré-ouvir`, `Mudo`, `Renomear e colorir...`, `Mudar cor...`, `Cor aleatória`, `Mudar ícone...`, `Selecionar canal de origem`, `Configurações do canal`, `Tornar único`, `Selecionar todos os clipes semelhantes`, `Delete`, `Propriedades...`) e a seção `Região` (`Selecionar região`, `Picotar`). A coluna da direita tem `Sample` (`Tornar único como amostra`, `Editar sample`, `Extrair stems do sample`, `Detectar andamento`, `Ajustar ao andamento`), `Automação` (`Automatizar › Pan` ou `Volume`, `Crossfade com`) e `Fades` (`Redefinir fades`). Os itens próprios do LYNX SHARE, como `Dividir aqui`, `Reverso`, `Normalizar` e `Converter para MIDI`, vêm por último, abaixo de uma linha.
@@ -60,6 +60,10 @@ O menu da Playlist tem um submenu `Editar` e um `Selecionar`. `Editar` guarda os
 
 No cabeçalho de uma faixa, o clique seleciona, `Ctrl`+clique adiciona ou remove, `Shift`+clique seleciona um intervalo e o clique com o botão direito abre o menu da faixa. `Shift`+roda move a faixa para cima ou para baixo. A luz da faixa a silencia (clique) ou a coloca em solo (`Ctrl`+clique ou clique com o botão direito). Arraste o divisor entre duas faixas para redimensionar uma, ou `Shift`+arrastar para redimensionar todas.
 
+Um arraste simples no cabeçalho de uma faixa move a faixa para cima ou para baixo, com o grupo dela; arrastada para a direita ou para a esquerda, ela entra em um grupo ou sai dele. É `Arrastar o cabeçalho de uma faixa move a faixa (LYNX)` em Configurações › Extras do LYNX, ligado por padrão. O FL Studio não faz nada com esse arraste, e com o extra desligado só `Alt`+arrastar move uma faixa. `Alt+Up` e `Alt+Down` movem as faixas selecionadas.
+
+Com `Vincular faixas da Playlist às trilhas do mixer` ligado, o mudo de uma faixa e o interruptor da faixa do mixer dela andam juntos: silenciar um silencia o outro, então os dois sempre mostram o mesmo estado.
+
 `Exibir` no menu da Playlist escolhe o que os cabeçalhos das faixas mostram: `Mostrar controles nas trilhas de áudio`, `Mostrar níveis nas trilhas de áudio` e `Mostrar níveis nas trilhas de instrumento`.
 
 `Modo da trilha` no menu da faixa faz de uma faixa `Não atribuída`, uma `Trilha de áudio` ou uma `Trilha de instrumento`, como no FL Studio. `Trilha de áudio` lista `Nova(s) trilha(s) do mixer` primeiro e depois cada insert do mixer por número e nome. A escolha vale para todas as faixas selecionadas. `Trilha de instrumento` tem `Usar canal existente`, `Mais plugins...` e a lista de instrumentos do Channel rack.
@@ -77,6 +81,7 @@ Com `Blocos de pattern (projeto atual)` ligado no menu da Playlist, uma seção 
 - `Ctrl+Ins` insere a duração da seleção de tempo em todas as faixas, `Ctrl+Del` a remove.
 - `Alt+T` adiciona um marcador. Clique em um marcador para saltar até ele.
 - `Ctrl`+roda dá zoom, `Alt`+roda muda a altura das faixas.
+- A tira acima da régua mostra a música inteira. Arraste-a para rolar, ou arraste as bordas da janela dela para dar zoom. Um clique simples ali não faz nada, então um clique que era para a régua não consegue mover a vista.
 
 ## Automação
 
@@ -102,6 +107,8 @@ A caixa de arranjo na barra de ferramentas alterna entre arranjos. Um projeto po
 | Mover clipes | `Shift+Left` / `Shift+Right` | Move os clipes selecionados um passo de grade |
 | Mover para outra faixa | `Shift+Up` / `Shift+Down` | Move os clipes selecionados uma faixa |
 | Ajuste fino de clipes | `Alt+Left` / `Alt+Right` | Move os clipes selecionados um pixel de tela, sem grade |
+| Mover faixas | `Alt+Up` / `Alt+Down` | Move as faixas selecionadas para cima ou para baixo |
+| Fatiar | `Ins` | Fatia o clipe sob o mouse na linha de grade mais próxima |
 | Tornar único | `Ctrl+Shift+V` | Torna únicos os clipes selecionados |
 | Mesclar | `Ctrl+G` | Mescla clipes de pattern |
 | Stretch | `Shift+M` | Liga o Stretch ao redimensionar clipes de áudio |

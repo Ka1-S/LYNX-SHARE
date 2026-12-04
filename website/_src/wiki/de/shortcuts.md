@@ -1,11 +1,11 @@
 ---
-source: ef08d93eb8
+source: 45d25cc16d
 ---
 ![Das Fenster Tastenkürzel verwalten: eine durchsuchbare Liste von Aktionen mit ihren Tasten](/assets/img/wiki/shortcuts.webp)
 
 Das sind die Standardtasten in 0.1.33 Alpha. `Hilfe › Tastenkürzel` (`F1`) zeigt die Tastenkürzel-Übersicht in der App. `Optionen › Tastenkürzel verwalten...` öffnet den Editor aus dem Bild, in dem du sie änderst.
 
-> Unter macOS zeigt die App die Tasten mit Mac-Namen: Ctrl erscheint als ⌘ und Alt als ⌥.
+> Unter macOS zeigt die App die Tasten mit Mac-Namen: Ctrl erscheint als ⌘ und Alt als ⌥, in Menüs, Hinweisen, Tooltips und Suchfeldern gleichermaßen. Ein Text, der ein Tastenkürzel nennt, zeigt die Tasten, die du selbst festgelegt hast.
 
 ## Ein Tastenkürzel ändern
 
@@ -16,6 +16,16 @@ Das sind die Standardtasten in 0.1.33 Alpha. `Hilfe › Tastenkürzel` (`F1`) ze
 5. Sind die Tasten am selben Ort schon belegt, nennt eine Meldung die andere Aktion und lässt dich die Tasten verschieben.
 
 `Entfernen` löscht die Tasten der Aktion. `Auf Standard zurücksetzen` stellt eine Aktion wieder her und `Alle zurücksetzen...` jede. Deine Änderungen werden in `keys.json` im Einstellungsordner gespeichert (`%APPDATA%\LYNX` unter Windows, `~/Library/Application Support/LYNX` unter macOS, `~/.config/LYNX` unter Linux). `keys.json öffnen` öffnet diese Datei.
+
+## Tasten, die dein System behält
+
+LYNX SHARE überlässt die Tasten von macOS, GNOME und KDE Plasma dem System. Wo das System eine der Tasten von FL Studio belegt, bekommt die Aktion eine andere, die Taste von FL Studio für Mac, wo es eine eigene hat. Windows behält jede Taste von FL Studio. Tasten, die du selbst festlegst, bleiben deine, und `Tastenkürzel verwalten` warnt, bevor du einer Aktion eine Taste gibst, die das System behält.
+
+| System | Was sich ändert |
+|---|---|
+| macOS | Schnell quantisieren `⌥⌘Q` (Piano Roll und Playlist), Klang stoppen `⇧⌘H`, Wiedergabe oder Pause `⇧⌘Space`, Rückgängig-Verlauf `⌥⇧⌘H`, Exportieren › Master `⌥⇧⌘M`. Das Metronom und MIDI importieren im Piano Roll haben keine Taste. `⌘Q`, `⌘H`, `⌘M`, `⌘W`, `⌘Space` und `⌃⌘F` tun, was macOS tut |
+| GNOME | Browser `Shift+Alt+F8`, Bildschirmtastatur `Shift+Alt+F7`. MIDI erfassen hat keine Taste |
+| KDE Plasma | `Ctrl+Shift+F4` (nächstes leeres Pattern, ohne Benennen), `Ctrl+Shift+F12` (alle Fenster außer dem fokussierten schließen) und `Ctrl+Shift+Alt+L` (Detailansicht) ersetzen `Ctrl+F4`, `Ctrl+F12` und `Ctrl+Alt+L` |
 
 ## Transport und Aufnahme
 
@@ -55,6 +65,7 @@ Einige dieser Tasten tun in einem Editor mit Fokus etwas anderes. Im Piano Roll 
 | `Ctrl+Y` oder `Ctrl+Shift+Z` | Wiederholen |
 | `Ctrl+Alt+H` | Rückgängig-Verlauf |
 | `Ctrl+F` | Den Browser durchsuchen |
+| `Alt+F4` | Beenden, mit Rückfrage zum Speichern der Änderungen (Close FL Studio von FL Studio). In einem Plugin- oder Werkzeugfenster schließt es dieses Fenster |
 
 ## Fenster
 
@@ -142,7 +153,7 @@ Diese Tasten funktionieren nur im Clip-Start-Arbeitsablauf.
 | `Up` / `Down` / `Left` / `Right` | Die Ansicht scrollen. Mit dem LYNX-Extra `Pfeiltasten verschieben die Auswahl ohne Umschalt (LYNX)` und im Clip-launch- und Simple-Layout verschieben sie die Auswahl |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Die Noten innerhalb des Takts rotieren |
 | `Backspace` | Raster aus oder ein |
-| `Ctrl+Q` | Schnell quantisieren (Anfänge und Längen) |
+| `Ctrl+Q` | Schnell quantisieren (Anfänge und Längen). `⌥⌘Q` unter macOS |
 | `Shift+Q` | Starts quantisieren |
 | `Ctrl+U` | Ans Raster zerteilen |
 | `Ctrl+G` | Aneinanderstoßende Noten verbinden |
@@ -214,7 +225,7 @@ Jede Taste öffnet im Piano Roll den Dialog eines Notenwerkzeugs.
 | `Ctrl+Shift+G` | Ähnliche Pattern-Clips zusammenführen |
 | `Ctrl+Alt+G` | Automationsclips zusammenführen |
 | `Ctrl+Shift+B` | Die gewählten Playlist-Spuren klonen |
-| `Ctrl+Q` | Die Anfänge der Clips quantisieren |
+| `Ctrl+Q` | Die Anfänge der Clips quantisieren. `⌥⌘Q` unter macOS |
 | `7` / `8` | Die gewählten Audioclips um einen Halbton nach unten, oben transponieren |
 | `9` | Die gewählten Audioclips umkehren |
 | `Ctrl+Ins` / `Ctrl+Del` | Die Länge der Zeitauswahl auf allen Spuren einfügen, entfernen |

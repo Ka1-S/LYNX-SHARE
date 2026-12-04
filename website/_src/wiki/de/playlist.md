@@ -1,5 +1,5 @@
 ---
-source: bfe483502a
+source: e07aed1797
 ---
 ![Die Playlist mit Clips auf Spuren](/assets/img/playlist.webp)
 
@@ -16,7 +16,7 @@ Der Transport hat zwei Modi. Der Pattern-Modus spielt das aktuelle Pattern in ei
 5. Drücke `B` für den Pinsel und ziehe entlang einer Spur, um Clips lückenlos aneinanderzureihen.
 6. Drücke `L` für den Song-Modus, dann `Space` zum Abspielen.
 
-Audiodateien kannst du aus dem [Browser](/wiki/browser/) auf die Playlist ziehen.
+Audiodateien kannst du aus dem [Browser](/wiki/browser/) auf die Playlist ziehen. `Ctrl+V` fügt außerdem Audio- oder MIDI-Dateien ein, die du im Explorer, im Finder oder in einem Linux-Dateimanager kopiert hast, an der Abspielposition auf der gewählten Spur (`Ctrl+V pastes files copied in the file manager (LYNX)`, standardmäßig an). Auch `Datei › Importieren › Audiodatei...` legt Dateien dort ab.
 
 ## Werkzeuge
 
@@ -31,7 +31,7 @@ Die Buchstaben funktionieren, solange das Tastaturklavier der Schreibtastatur (`
 | Radierer | `D` | Klicken oder Ziehen löscht |
 | Stumm | `T` | Klicken oder Ziehen schaltet Clips stumm oder wieder laut |
 | Messer | `C` | Eine Linie ziehen schneidet quer durch Clips, ein Klick schneidet an dieser Stelle |
-| Lasso | `E` | Ziehen zeichnet einen Auswahlrahmen. `Shift` fügt hinzu |
+| Lasso | `E` | Ziehen zeichnet einen Auswahlrahmen. `Shift` fügt hinzu, oder nimmt heraus, wenn der erste Clip, den er trifft, gewählt ist |
 | Zoom | `Z` | Klick zoomt hinein, einen Bereich ziehen zoomt darauf, Rechtsklick zoomt heraus |
 | Abhören | `Y` | Klicken oder Ziehen spielt ab dieser Stelle |
 | Slip | `S` | Ziehen verschiebt den Inhalt des Clips innerhalb des Clips |
@@ -40,7 +40,7 @@ Die Buchstaben funktionieren, solange das Tastaturklavier der Schreibtastatur (`
 
 - Ziehe einen Clip, um ihn zu verschieben. `Shift`+Ziehen erzeugt eine Kopie.
 - Ziehe am Ende eines Clips, um seine Größe zu ändern. Ziehen am Anfang kürzt ihn, während der Inhalt an seinem Platz bleibt.
-- Rechtsklick löscht einen Clip. `Ctrl`+Ziehen wählt aus.
+- Rechtsklick löscht einen Clip. `Ctrl`+Ziehen wählt aus. Im Pattern-Arbeitsablauf wählt `Ctrl`+Klick einen Clip allein aus, und `Ctrl+Shift`+Klick fügt ihn zur Auswahl hinzu oder nimmt ihn heraus, wie in FL Studio 2026. Der Clip-Start- und der Einfache Arbeitsablauf behalten dafür `Ctrl`+Klick.
 - Doppelklicke einen Clip, um ihn zu öffnen.
 - Die Taste oben links an einem Clip öffnet das Clipmenü (eigenständig machen, umbenennen und färben, zerteilen, und bei Audio: Tonhöhe, ans Tempo anpassen, umkehren).
 - Das Menü eines Audioclips folgt dem Layout von FL Studio in zwei Spalten. Die linke Spalte hat den Abschnitt `Audioclip` (`Vorschau`, `Stumm`, `Umbenennen und färben...`, `Farbe ändern...`, `Zufällige Farbe`, `Symbol ändern...`, `Quellkanal auswählen`, `Kanaleinstellungen`, `Eigenständig machen`, `Alle ähnlichen Clips auswählen`, `Delete`, `Eigenschaften...`) und den Abschnitt `Region` (`Region auswählen`, `Zerhacken`). Die rechte Spalte hat `Sample` (`Als Sample eindeutig machen`, `Sample bearbeiten`, `Stems aus Sample extrahieren`, `Tempo erkennen`, `An Tempo anpassen`), `Automation` (`Automatisieren › Panning` oder `Lautstärke`, `Crossfade mit`) und `Fades` (`Fades zurücksetzen`). Eigene Einträge von LYNX SHARE, etwa `Hier teilen`, `Rückwärts`, `Normalisieren` und `In MIDI umwandeln`, stehen zuletzt unter einer Linie.
@@ -60,6 +60,10 @@ Das Menü der Playlist hat ein Untermenü `Bearbeiten` und eines `Auswählen`. `
 
 Im Kopf einer Spur wählt ein Klick aus, `Ctrl`+Klick fügt hinzu oder entfernt, `Shift`+Klick wählt einen Bereich, und Rechtsklick öffnet das Spurmenü. `Shift`+Mausrad schiebt die Spur nach oben oder unten. Das Lämpchen der Spur schaltet sie stumm (Klick) oder solo (`Ctrl`+Klick oder Rechtsklick). Ziehe die Trennlinie zwischen zwei Spuren, um eine in der Größe zu ändern, oder `Shift`+Ziehen für alle.
 
+Einfaches Ziehen am Kopf einer Spur verschiebt die Spur samt ihrer Gruppe nach oben oder unten; nach rechts oder links gezogen kommt sie in eine Gruppe oder aus ihr heraus. Das ist `Spurkopf ziehen verschiebt die Spur (LYNX)` unter Einstellungen › LYNX extras, standardmäßig an. FL Studio tut bei diesem Ziehen nichts, und mit ausgeschaltetem Extra verschiebt nur `Alt`+Ziehen eine Spur. `Alt+Up` und `Alt+Down` verschieben die gewählten Spuren.
+
+Ist `Playlist-Spuren mit Mixer-Spuren verknüpfen` an, gehen die Stummschaltung einer Spur und der Schalter ihrer Mixer-Spur zusammen: Wird einer stummgeschaltet, wird es auch der andere, sodass beide immer denselben Zustand zeigen.
+
 `Ansicht` im Menü der Playlist wählt, was die Spurköpfe zeigen: `Bedienelemente auf Audiospuren anzeigen`, `Pegel auf Audiospuren anzeigen` und `Pegel auf Instrumentenspuren anzeigen`.
 
 `Spurmodus` im Spurmenü macht eine Spur zu `Nicht zugewiesen`, einer `Audiospur` oder einer `Instrumentenspur`, wie in FL Studio. `Audiospur` listet zuerst `Neue Mixerspur(en)` auf und dann jeden Mixer-Insert mit Nummer und Name. Die Wahl gilt für alle gewählten Spuren. `Instrumentenspur` hat `Vorhandenen Kanal verwenden`, `Weitere Plugins...` und die Instrumentenliste des Channel Racks.
@@ -77,6 +81,7 @@ Ist `Pattern-Blöcke (aktuelles Projekt)` im Menü der Playlist an, hat ein Bere
 - `Ctrl+Ins` fügt die Länge der Zeitauswahl über alle Spuren ein, `Ctrl+Del` entfernt sie.
 - `Alt+T` fügt einen Marker hinzu. Klicke auf einen Marker, um dorthin zu springen.
 - `Ctrl`+Mausrad zoomt, `Alt`+Mausrad ändert die Spurhöhe.
+- Der Streifen über dem Lineal zeigt den ganzen Song. Ziehe ihn zum Scrollen, oder ziehe die Ränder seines Fensters zum Zoomen. Ein einfacher Klick dort tut nichts, sodass ein Klick, der für das Lineal gedacht war, die Ansicht nicht verschieben kann.
 
 ## Automation
 
@@ -102,6 +107,8 @@ Das Arrangement-Feld in der Werkzeugleiste schaltet zwischen Arrangements um. Ei
 | Clips verschieben | `Shift+Left` / `Shift+Right` | Verschiebt die gewählten Clips um einen Raster-Schritt |
 | Auf eine andere Spur verschieben | `Shift+Up` / `Shift+Down` | Verschiebt die gewählten Clips um eine Spur |
 | Clips nudgen | `Alt+Left` / `Alt+Right` | Verschiebt die gewählten Clips um einen Bildschirmpixel, ohne Raster |
+| Spuren verschieben | `Alt+Up` / `Alt+Down` | Verschiebt die gewählten Spuren nach oben oder unten |
+| Zerteilen | `Ins` | Zerteilt den Clip unter der Maus an der nächsten Rasterlinie |
 | Eigenständig machen | `Ctrl+Shift+V` | Macht die gewählten Clips eigenständig |
 | Zusammenführen | `Ctrl+G` | Führt Pattern-Clips zusammen |
 | Stretch | `Shift+M` | Schaltet Stretch für das Ändern der Größe von Audioclips um |

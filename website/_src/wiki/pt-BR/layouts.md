@@ -1,5 +1,5 @@
 ---
-source: 3c04cdc6b0
+source: 70925230fe
 ---
 ![O layout de lançamento de clipes: uma grade de clipes e cenas à esquerda, o Picker e a Playlist à direita](/assets/img/cliplaunch.webp)
 
@@ -78,6 +78,7 @@ Escolha `Exibir › Estilo de layout › Layout Pattern (padrão)`. O layout de 
 - Existem ações seguintes para clipes, não para cenas.
 - As faixas de automação ligadas à mão no layout de lançamento de clipes não são mantidas quando você volta.
 - Com o layout Pattern selecionado, nada da grade é carregado.
+- No layout de lançamento de clipes a música continua tocando depois do último clipe, como o Arrangement do Ableton Live, então os clipes lançados continuam tocando. Com a região de loop ligada, ela fica em loop. Os layouts Pattern e Simple voltam ao início no fim da música, como o FL Studio.
 
 ## Veja também
 

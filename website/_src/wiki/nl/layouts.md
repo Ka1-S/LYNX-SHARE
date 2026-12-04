@@ -1,5 +1,5 @@
 ---
-source: 3c04cdc6b0
+source: 70925230fe
 ---
 ![De Clipstart-lay-out: links een raster van clips en scènes, rechts de Picker en de Playlist](/assets/img/cliplaunch.webp)
 
@@ -78,6 +78,7 @@ Kies `Beeld › Lay-outstijl › Pattern-lay-out (standaard)`. De vensterindelin
 - Vervolgacties bestaan voor clips, niet voor scènes.
 - Automatiseringsbanen die je in de Clipstart-lay-out met de hand inschakelt blijven niet behouden als je teruggaat.
 - Als de Pattern-lay-out is gekozen, wordt niets van het raster geladen.
+- In de Clipstart-lay-out speelt de song door na zijn laatste clip, zoals het Arrangement van Ableton Live, zodat gestarte clips blijven spelen. Met het loopgebied aan herhaalt hij. De Pattern- en de Eenvoudige lay-out gaan aan het einde van de song terug naar het begin, zoals FL Studio.
 
 ## Gerelateerd
 

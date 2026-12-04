@@ -1,11 +1,11 @@
 ---
-source: 67c002f82e
+source: 1d04d2001e
 ---
 `Exibir › Estilo de layout › Layout Simple` mostra uma janela com as faixas e a linha do tempo. Ele mistura o estilo acessível de janela única do BandLab com o jeito de trabalhar do FL Studio Mobile (faixas, loops, pads e gravação rápida) e serve bem para uma primeira música. Projetos do FL Studio Mobile (`.flm`) abrem nele, como nos outros layouts. Na primeira vez que o programa abre, o cartão de boas-vindas o abre quando você diz que vem do BandLab, do FL Studio Mobile, do GarageBand ou de outra DAW de linha do tempo, ou que está começando a fazer música.
 
 ## O que ele tem
 
-- **Nova faixa**: um seletor adiciona uma faixa de voz, violão ou baixo para gravar, um instrumento que toca com um clique, um sampler ou uma batida inicial colocada por quatro compassos.
+- **Nova faixa**: `+ Adicionar faixa` no topo, o + redondo abaixo da última faixa e `Adicionar › Adicionar faixa...` no menu principal abrem um seletor que adiciona uma faixa de voz, violão ou baixo para gravar, um instrumento que toca com um clique, um sampler ou uma batida inicial colocada por quatro compassos.
 - **Loops**: um loop de áudio solto na linha do tempo acompanha o tempo do projeto e muda para a tonalidade do projeto (`Seguir a tonalidade do projeto`, por clipe).
 - **Tonalidade**: o projeto tem uma tonalidade, e `Adivinhar pelas notas` a encontra a partir das notas da música.
 - **Concluir**: o dock Concluir dá ao Master um som pronto e salva a música como WAV, MP3, M4A (Windows e macOS) ou um pacote para outros apps.

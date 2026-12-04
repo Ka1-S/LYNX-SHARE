@@ -1,11 +1,11 @@
 ---
-source: ef08d93eb8
+source: 45d25cc16d
 ---
 ![La fenêtre Gérer les raccourcis : une liste d'actions avec recherche et les touches de chacune](/assets/img/wiki/shortcuts.webp)
 
 Ce sont les touches par défaut de la 0.1.33 alpha. `Aide › Raccourcis` (`F1`) affiche la fiche des raccourcis dans l'application. `Options › Gérer les raccourcis...` ouvre l'éditeur de l'image, où vous les modifiez.
 
-> Sous macOS, l'application affiche les touches avec leurs noms Mac : Ctrl s'affiche ⌘ et Alt s'affiche ⌥.
+> Sous macOS, l'application affiche les touches avec leurs noms Mac : Ctrl s'affiche ⌘ et Alt s'affiche ⌥, aussi bien dans les menus que dans les conseils, les infobulles et les zones de recherche. Un texte qui nomme un raccourci affiche les touches que vous avez définies vous-même.
 
 ## Modifier un raccourci
 
@@ -16,6 +16,16 @@ Ce sont les touches par défaut de la 0.1.33 alpha. `Aide › Raccourcis` (`F1`)
 5. Si les touches sont déjà utilisées au même endroit, un message nomme l'autre action et vous permet de les déplacer.
 
 `Retirer` efface les touches de l'action. `Rétablir par défaut` rétablit une action et `Tout réinitialiser...` les rétablit toutes. Vos modifications sont enregistrées dans `keys.json`, dans le dossier des réglages (`%APPDATA%\LYNX` sous Windows, `~/Library/Application Support/LYNX` sous macOS, `~/.config/LYNX` sous Linux). `Ouvrir keys.json` ouvre ce fichier.
+
+## Les touches que garde votre système
+
+LYNX SHARE laisse au système les touches de macOS, GNOME et KDE Plasma. Là où le système prend l'une des touches de FL Studio, l'action en reçoit une autre, celle de FL Studio pour Mac quand il en a une propre. Windows garde toutes les touches de FL Studio. Les touches que vous définissez vous-même restent les vôtres, et `Gérer les raccourcis` avertit avant que vous donniez à une action une touche que le système garde.
+
+| Système | Ce qui change |
+|---|---|
+| macOS | Quantification rapide `⌥⌘Q` (Piano Roll et Playlist), Couper le son `⇧⌘H`, Lecture ou pause `⇧⌘Space`, Historique des annulations `⌥⇧⌘H`, Exporter › Master `⌥⇧⌘M`. Le métronome et l'import MIDI du Piano Roll n'ont pas de touche. `⌘Q`, `⌘H`, `⌘M`, `⌘W`, `⌘Space` et `⌃⌘F` font ce que fait macOS |
+| GNOME | Browser `Shift+Alt+F8`, Clavier tactile `Shift+Alt+F7`. Capturer le MIDI n'a pas de touche |
+| KDE Plasma | `Ctrl+Shift+F4` (pattern vide suivant, sans le nommer), `Ctrl+Shift+F12` (fermer toutes les fenêtres sauf celle qui a le focus) et `Ctrl+Shift+Alt+L` (vue de détail) remplacent `Ctrl+F4`, `Ctrl+F12` et `Ctrl+Alt+L` |
 
 ## Transport et enregistrement
 
@@ -55,6 +65,7 @@ Certaines de ces touches font autre chose dans un éditeur qui a le focus. Dans 
 | `Ctrl+Y` ou `Ctrl+Shift+Z` | Rétablir |
 | `Ctrl+Alt+H` | Historique des annulations |
 | `Ctrl+F` | Rechercher dans le Browser |
+| `Alt+F4` | Quitter, en proposant d'abord d'enregistrer les modifications (le Close FL Studio de FL Studio). Dans une fenêtre de plugin ou d'outil, ferme cette fenêtre |
 
 ## Fenêtres
 
@@ -142,7 +153,7 @@ Ces touches ne fonctionnent que dans la disposition par lancement de clips.
 | `Up` / `Down` / `Left` / `Right` | Fait défiler la vue. Avec l'extra LYNX `Les flèches déplacent la sélection sans Maj (LYNX)`, et dans les dispositions Clip-launch et Simple, elles déplacent la sélection |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Décale les notes en rotation dans la mesure |
 | `Backspace` | Désactive ou active le magnétisme |
-| `Ctrl+Q` | Quantification rapide (débuts et longueurs) |
+| `Ctrl+Q` | Quantification rapide (débuts et longueurs). `⌥⌘Q` sous macOS |
 | `Shift+Q` | Quantifie les débuts |
 | `Ctrl+U` | Hache sur la grille |
 | `Ctrl+G` | Joint les notes qui se touchent |
@@ -214,7 +225,7 @@ Chaque touche ouvre la boîte de dialogue d'un outil de notes du Piano Roll.
 | `Ctrl+Shift+G` | Fusionne des clips de pattern similaires |
 | `Ctrl+Alt+G` | Fusionne des clips d'automation |
 | `Ctrl+Shift+B` | Clone les pistes de Playlist sélectionnées |
-| `Ctrl+Q` | Quantifie les débuts des clips |
+| `Ctrl+Q` | Quantifie les débuts des clips. `⌥⌘Q` sous macOS |
 | `7` / `8` | Baisse, monte d'un demi-ton la hauteur des clips audio sélectionnés |
 | `9` | Inverse les clips audio sélectionnés |
 | `Ctrl+Ins` / `Ctrl+Del` | Insère, retire la longueur de la sélection de temps sur toutes les pistes |

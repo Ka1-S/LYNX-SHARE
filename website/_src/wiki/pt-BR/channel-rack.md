@@ -1,5 +1,5 @@
 ---
-source: 3eabc9aab4
+source: bf8ae14c75
 ---
 ![O Channel Rack com linhas de steps](/assets/img/rack.webp)
 
@@ -35,7 +35,7 @@ O menu do canal (clique com o botão direito no nome do canal) tem `Preencher a 
 | Parte | O que faz |
 |---|---|
 | Luz de mudo | Clique silencia. `Ctrl`+clique ou clique com o botão direito coloca em solo. |
-| Knobs de pan e volume | Arraste ou use a roda. |
+| Knobs de pan e volume | Arraste ou use a roda. Com vários canais selecionados, `Shift`+arrastar em um dos knobs deles move esse knob em todos os canais selecionados (um extra do LYNX, ligado). |
 | Caixa de rota | Arrastar ou usar a roda escolhe o insert do Mixer. Clique duplo mostra esse insert no Mixer. Clique com o botão direito pega o próximo insert livre. |
 | Botão de nome | Clique abre ou fecha o editor do canal. `Alt`+clique mantém abertos os outros editores. `Ctrl`+clique faz a pré-escuta. Arrastar para cima ou para baixo reordena. Clique com o botão direito abre o menu do canal. |
 | Seletor | Clique seleciona um canal. `Ctrl`+clique ou clique com o botão direito adiciona ou remove. `Shift`+clique seleciona um intervalo. Clique duplo seleciona todos. |

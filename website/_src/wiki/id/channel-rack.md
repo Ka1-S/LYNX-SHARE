@@ -1,5 +1,5 @@
 ---
-source: 3eabc9aab4
+source: bf8ae14c75
 ---
 ![Channel Rack dengan baris-baris step](/assets/img/rack.webp)
 
@@ -35,7 +35,7 @@ Menu channel (klik kanan nama channel) berisi `Isi setiap 2 step`, `Isi setiap 4
 | Bagian | Fungsinya |
 |---|---|
 | Lampu mute | Klik untuk mute. `Ctrl`+klik atau klik kanan untuk solo. |
-| Knob pan dan volume | Seret atau pakai roda mouse. |
+| Knob pan dan volume | Seret atau pakai roda mouse. Dengan beberapa channel terpilih, `Shift`+seret pada salah satu knob mereka menggerakkan knob itu di setiap channel terpilih (ekstra LYNX, menyala). |
 | Kotak rute | Seret atau putar roda untuk memilih insert Mixer. Klik dua kali untuk menampilkan insert itu di Mixer. Klik kanan mengambil insert kosong berikutnya. |
 | Tombol nama | Klik membuka atau menutup editor channel. `Alt`+klik membiarkan editor lain tetap terbuka. `Ctrl`+klik untuk mendengarkan. Seret ke atas atau bawah untuk mengubah urutan. Klik kanan membuka menu channel. |
 | Pemilih | Klik memilih satu channel. `Ctrl`+klik atau klik kanan menambah atau mencabut pilihan. `Shift`+klik memilih satu rentang. Klik dua kali memilih semua. |

@@ -1,5 +1,5 @@
 ---
-source: bfe483502a
+source: e07aed1797
 ---
 ![Playlist z klipami na ścieżkach](/assets/img/playlist.webp)
 
@@ -16,7 +16,7 @@ Transport ma dwa tryby. Tryb Pattern gra bieżący pattern w pętli. Tryb Song g
 5. Naciśnij `B`, aby wybrać Pędzel, i przeciągnij wzdłuż ścieżki, aby malować klipy jeden za drugim.
 6. Naciśnij `L`, aby włączyć tryb Song, a potem `Space`, aby odtworzyć.
 
-Pliki audio można przeciągać z [Browsera](/wiki/browser/) na Playlist.
+Pliki audio można przeciągać z [Browsera](/wiki/browser/) na Playlist. `Ctrl+V` wkleja też pliki audio lub MIDI skopiowane w Eksploratorze, Finderze albo linuksowym menedżerze plików, w miejscu głowicy na zaznaczonej ścieżce (`Ctrl+V pastes files copied in the file manager (LYNX)`, domyślnie włączone). `Plik › Importuj › Plik audio...` też umieszcza tam pliki.
 
 ## Narzędzia
 
@@ -31,7 +31,7 @@ Litery działają, gdy pianino z klawiatury komputera (`Ctrl+T`) jest wyłączon
 | Gumka | `D` | Klik lub przeciąganie usuwa |
 | Wycisz | `T` | Klik lub przeciąganie wycisza lub przywraca klipy |
 | Nóż | `C` | Przeciągnięcie linii tnie klipy w poprzek, klik tnie w tym punkcie |
-| Lasso | `E` | Przeciąganie rysuje ramkę zaznaczenia. `Shift` dodaje |
+| Lasso | `E` | Przeciąganie rysuje ramkę zaznaczenia. `Shift` dodaje, albo usuwa, gdy pierwszy napotkany klip jest zaznaczony |
 | Zoom | `Z` | Klik przybliża, przeciągnięcie zakresu przybliża do niego, prawy klik oddala |
 | Odsłuch | `Y` | Klik lub przeciąganie odtwarza od tego punktu |
 | Slip | `S` | Przeciąganie przesuwa zawartość klipu wewnątrz klipu |
@@ -40,7 +40,7 @@ Litery działają, gdy pianino z klawiatury komputera (`Ctrl+T`) jest wyłączon
 
 - Przeciągnij klip, aby go przesunąć. `Shift`+przeciąganie robi kopię.
 - Przeciągnij koniec klipu, aby zmienić jego rozmiar. Przeciągnięcie początku przycina go, a zawartość zostaje na miejscu.
-- Prawy klik usuwa klip. `Ctrl`+przeciąganie zaznacza.
+- Prawy klik usuwa klip. `Ctrl`+przeciąganie zaznacza. W układzie Pattern `Ctrl`+klik zaznacza tylko ten klip, a `Ctrl+Shift`+klik dodaje go do zaznaczenia albo go z niego usuwa, jak w FL Studio 2026. Układ Clip-launch i Prosty układ zachowują do tego `Ctrl`+klik.
 - Kliknij klip dwukrotnie, aby go otworzyć.
 - Przycisk w lewym górnym rogu klipu otwiera menu klipu (uczyń unikalnym, zmień nazwę i kolor, potnij, a dla audio: wysokość, dopasuj do tempa, odwróć).
 - Menu klipu audio podąża za układem FL Studio w dwóch kolumnach. Lewa kolumna ma sekcję `Klip audio` (`Podgląd`, `Wyciszony`, `Zmień nazwę i kolor...`, `Zmień kolor...`, `Losowy kolor`, `Zmień ikonę...`, `Zaznacz kanał źródłowy`, `Ustawienia kanału`, `Uczyń unikalnym`, `Zaznacz wszystkie podobne klipy`, `Delete`, `Właściwości...`) i sekcję `Region` (`Wybierz region`, `Tnij`). Prawa kolumna ma `Sample` (`Uczyń unikalnym jako sampel`, `Edytuj sampel`, `Wyodrębnij stemy z sampla`, `Wykryj tempo`, `Dopasuj do tempa`), `Automatyka` (`Automatyzuj › Panorama` lub `Głośność`, `Przenikanie z`) i `Wejścia i wyjścia` (`Resetuj wejścia i wyjścia`). Własne pozycje LYNX SHARE, takie jak `Podziel tutaj`, `Odwróć`, `Normalizuj` i `Konwertuj na MIDI`, są na końcu, pod linią.
@@ -60,6 +60,10 @@ Menu Playlisty ma podmenu `Edycja` i `Zaznacz`. `Edycja` zawiera polecenia klip�
 
 W nagłówku ścieżki klik zaznacza, `Ctrl`+klik dodaje lub usuwa, `Shift`+klik zaznacza zakres, a prawy klik otwiera menu ścieżki. `Shift`+kółko przesuwa ścieżkę w górę lub w dół. Lampka ścieżki wycisza ją (klik) lub włącza solo (`Ctrl`+klik lub prawy klik). Przeciągnij linię między dwiema ścieżkami, aby zmienić rozmiar jednej, albo `Shift`+przeciąganie, aby zmienić rozmiar wszystkich.
 
+Zwykłe przeciągnięcie nagłówka ścieżki przesuwa ścieżkę w górę lub w dół, razem z jej grupą; przeciągnięta w prawo lub w lewo wchodzi do grupy albo z niej wychodzi. To opcja `Przeciąganie nagłówka ścieżki przenosi ścieżkę (LYNX)` w Ustawieniach › Dodatki LYNX, domyślnie włączona. FL Studio przy takim przeciągnięciu nic nie robi, a przy wyłączonym dodatku ścieżkę przesuwa tylko `Alt`+przeciąganie. `Alt+Up` i `Alt+Down` przesuwają zaznaczone ścieżki.
+
+Przy włączonym `Połącz ścieżki Playlisty ze ścieżkami miksera` wyciszenie ścieżki i przełącznik jej ścieżki miksera działają razem: wyciszenie jednego wycisza drugie, więc oba zawsze pokazują ten sam stan.
+
 `Widok` w menu Playlisty wybiera, co pokazują nagłówki ścieżek: `Pokazuj kontrolki na ścieżkach audio`, `Pokazuj poziomy na ścieżkach audio` i `Pokazuj poziomy na ścieżkach instrumentów`.
 
 `Tryb ścieżki` w menu ścieżki ustawia ścieżkę jako `Nieprzypisana`, `Ścieżka audio` lub `Ścieżka instrumentu`, jak w FL Studio. `Ścieżka audio` wymienia najpierw `Nowe ścieżki miksera`, a potem każdy insert miksera według numeru i nazwy. Wybór dotyczy wszystkich zaznaczonych ścieżek. `Ścieżka instrumentu` ma `Użyj istniejącego kanału`, `Więcej wtyczek...` i listę instrumentów z Channel rack.
@@ -77,6 +81,7 @@ Gdy w menu Playlisty włączone jest `Bloki patternów (bieżący projekt)`, sek
 - `Ctrl+Ins` wstawia długość zaznaczenia czasu na wszystkich ścieżkach, `Ctrl+Del` ją usuwa.
 - `Alt+T` dodaje znacznik. Kliknij znacznik, aby do niego skoczyć.
 - `Ctrl`+kółko zmienia zoom, `Alt`+kółko zmienia wysokość ścieżek.
+- Pasek nad linijką pokazuje cały utwór. Przeciągnij go, aby przewinąć, albo przeciągnij krawędzie jego okna, aby powiększyć. Zwykły klik nic tam nie robi, więc klik przeznaczony dla linijki nie przesunie widoku.
 
 ## Automatyka
 
@@ -102,6 +107,8 @@ Pole aranżacji na pasku narzędzi przełącza między aranżacjami. Projekt mo�
 | Przesuń klipy | `Shift+Left` / `Shift+Right` | Przesuwa zaznaczone klipy o jeden krok przyciągania |
 | Przesuń na inną ścieżkę | `Shift+Up` / `Shift+Down` | Przesuwa zaznaczone klipy o jedną ścieżkę |
 | Przesuń klipy delikatnie | `Alt+Left` / `Alt+Right` | Przesuwa zaznaczone klipy o jeden piksel ekranu, bez przyciągania |
+| Przesuń ścieżki | `Alt+Up` / `Alt+Down` | Przesuwa zaznaczone ścieżki w górę lub w dół |
+| Potnij | `Ins` | Tnie klip pod kursorem na najbliższej linii siatki |
 | Uczyń unikalnym | `Ctrl+Shift+V` | Czyni zaznaczone klipy unikalnymi |
 | Scal | `Ctrl+G` | Scala klipy patternów |
 | Stretch | `Shift+M` | Przełącza Stretch przy zmianie rozmiaru klipów audio |

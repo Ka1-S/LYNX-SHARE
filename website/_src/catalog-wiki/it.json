@@ -7397,12 +7397,12 @@
 ]
 },
 "fx-newtime": {
-"source": "b476380be4",
+"source": "d6fcd4ef91",
 "intro": "Newtime modifica il timing di un sample spostando i marker di warp. In LYNX SHARE lascia passare invariato l'audio dell'insert, come fa il plugin di FL Studio. In modalità slave riproduce il sample deformato dall'inizio del brano.",
 "controls": [
 [
 "Carica campione",
-"Sceglie il file audio da modificare: WAV, AIFF, FLAC, OGG o MP3."
+"Sceglie il file audio da modificare: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A o AAC."
 ],
 [
 "Segui il brano",

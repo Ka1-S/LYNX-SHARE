@@ -4,7 +4,7 @@
     "tag": "v0.1.33-alpha",
     "date": "2026-12-04",
     "url": "https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.33-alpha",
-    "title": "The feature release: FL Studio's plugins without FL Studio, a Playlist your way, more than 50 issues closed",
+    "title": "The feature release: FL Studio's plugins without FL Studio, a Playlist your way, more than 60 issues closed",
     "summary": "LYNX SHARE 0.1.33 is the feature release: FL Studio's native plugins play without FL Studio installed and the native effects get factory presets, the Playlist gets pinned tracks, Master and return rows, routing cables and tracks you move by their header, audio clips get stretch markers, DirectWave opens SoundFont, GigaStudio and Kontakt instruments, M4A / AAC files load as samples, effects can be dragged from one insert to another, an armed insert records without an input, the menus can be edited, and the keys your system keeps go back to it.",
     "new": [
       "**Please read before you update**: the first project you open rebuilds its cached audio once; imported .flp projects play their automation at FL Studio's tick timing; FL Studio projects with an insert's effects switched off now open that way; the first save of a new project opens FL Studio's Save as window.",

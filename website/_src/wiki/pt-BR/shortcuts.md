@@ -1,11 +1,11 @@
 ---
-source: ef08d93eb8
+source: 45d25cc16d
 ---
 ![A janela Manage shortcuts: uma lista pesquisável de ações com as teclas de cada uma](/assets/img/wiki/shortcuts.webp)
 
 Estas são as teclas padrão na versão 0.1.33 alfa. `Ajuda › Atalhos` (`F1`) mostra a folha de atalhos dentro do app. `Opções › Gerenciar atalhos...` abre o editor da imagem, onde você os altera.
 
-> No macOS o app mostra as teclas com os nomes do Mac: Ctrl aparece como ⌘ e Alt como ⌥.
+> No macOS o app mostra as teclas com os nomes do Mac: Ctrl aparece como ⌘ e Alt como ⌥, tanto nos menus quanto nas dicas, nas tooltips e nas caixas de busca. Um texto que cita um atalho mostra as teclas que você mesmo definiu.
 
 ## Alterar um atalho
 
@@ -16,6 +16,16 @@ Estas são as teclas padrão na versão 0.1.33 alfa. `Ajuda › Atalhos` (`F1`) 
 5. Se as teclas já são usadas no mesmo lugar, uma mensagem nomeia a outra ação e permite que você as mova.
 
 `Remover` apaga as teclas da ação. `Restaurar o padrão` restaura uma ação e `Restaurar tudo...` restaura todas. Suas alterações são salvas em `keys.json` na pasta de configurações (`%APPDATA%\LYNX` no Windows, `~/Library/Application Support/LYNX` no macOS, `~/.config/LYNX` no Linux). `Abrir keys.json` abre esse arquivo.
+
+## Teclas que o seu sistema guarda
+
+O LYNX SHARE deixa as teclas do macOS, do GNOME e do KDE Plasma para o sistema. Onde o sistema usa uma das teclas do FL Studio, a ação recebe outra, a do FL Studio para Mac quando ele tem uma própria. O Windows mantém todas as teclas do FL Studio. As teclas que você mesmo define continuam suas, e `Gerenciar atalhos` avisa antes de você dar a uma ação uma tecla que o sistema guarda.
+
+| Sistema | O que muda |
+|---|---|
+| macOS | Quantização rápida `⌥⌘Q` (Piano Roll e Playlist), Parar o som `⇧⌘H`, Tocar ou pausar `⇧⌘Space`, Histórico de desfazer `⌥⇧⌘H`, Exportar › Master `⌥⇧⌘M`. O metrônomo e o Importar MIDI do Piano Roll não têm tecla. `⌘Q`, `⌘H`, `⌘M`, `⌘W`, `⌘Space` e `⌃⌘F` fazem o que o macOS faz |
+| GNOME | Browser `Shift+Alt+F8`, Teclado na tela `Shift+Alt+F7`. Capturar MIDI não tem tecla |
+| KDE Plasma | `Ctrl+Shift+F4` (próximo pattern vazio, sem nomear), `Ctrl+Shift+F12` (fechar todas as janelas, exceto a que tem o foco) e `Ctrl+Shift+Alt+L` (vista de detalhes) substituem `Ctrl+F4`, `Ctrl+F12` e `Ctrl+Alt+L` |
 
 ## Transporte e gravação
 
@@ -55,6 +65,7 @@ Algumas dessas teclas fazem outra coisa dentro de um editor que tem o foco. No P
 | `Ctrl+Y` ou `Ctrl+Shift+Z` | Refazer |
 | `Ctrl+Alt+H` | Histórico de desfazer |
 | `Ctrl+F` | Buscar no Browser |
+| `Alt+F4` | Sair, perguntando antes se deve salvar as alterações (o Close FL Studio do FL Studio). Em uma janela de plugin ou de ferramenta, fecha essa janela |
 
 ## Janelas
 
@@ -142,7 +153,7 @@ Estas teclas funcionam só no layout de lançamento de clipes.
 | `Up` / `Down` / `Left` / `Right` | Rola a visualização. Com o extra do LYNX `As setas movem a seleção sem Shift (LYNX)`, e nos layouts Clip-launch e Simple, elas movem a seleção |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | Rotaciona as notas dentro do compasso |
 | `Backspace` | Desliga ou liga a grade |
-| `Ctrl+Q` | Quantização rápida (inícios e durações) |
+| `Ctrl+Q` | Quantização rápida (inícios e durações). `⌥⌘Q` no macOS |
 | `Shift+Q` | Quantiza os inícios |
 | `Ctrl+U` | Picota na grade |
 | `Ctrl+G` | Une notas encostadas |
@@ -214,7 +225,7 @@ Cada tecla abre a caixa de diálogo de uma ferramenta de notas no Piano Roll.
 | `Ctrl+Shift+G` | Mescla clipes de pattern semelhantes |
 | `Ctrl+Alt+G` | Mescla clipes de automação |
 | `Ctrl+Shift+B` | Clona as faixas selecionadas da Playlist |
-| `Ctrl+Q` | Quantiza os inícios dos clipes |
+| `Ctrl+Q` | Quantiza os inícios dos clipes. `⌥⌘Q` no macOS |
 | `7` / `8` | Baixa, sobe um semitom nos clipes de áudio selecionados |
 | `9` | Inverte os clipes de áudio selecionados |
 | `Ctrl+Ins` / `Ctrl+Del` | Insere, remove a duração da seleção de tempo em todas as faixas |

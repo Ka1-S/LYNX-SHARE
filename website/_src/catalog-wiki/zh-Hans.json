@@ -7397,12 +7397,12 @@
 ]
 },
 "fx-newtime": {
-"source": "b476380be4",
+"source": "d6fcd4ef91",
 "intro": "Newtime 通过移动变形标记来编辑采样的时间。在 LYNX SHARE 中，它像 FL Studio 插件一样，让插入轨的音频原样通过。在从属模式下，它从歌曲开头播放变形后的采样。",
 "controls": [
 [
 "加载采样",
-"选择要编辑的音频文件：WAV、AIFF、FLAC、OGG 或 MP3。"
+"选择要编辑的音频文件：WAV、AIFF、FLAC、OGG、MP3、WavPack、M4A 或 AAC。"
 ],
 [
 "随歌曲播放",

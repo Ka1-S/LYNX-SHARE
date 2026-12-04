@@ -1,5 +1,5 @@
 ---
-source: 48e61579fd
+source: c71428346f
 ---
 ![Der Mixer](/assets/img/mixer.webp)
 
@@ -51,8 +51,10 @@ Der Effektbereich zeigt die Slots des gewählten Inserts, zehn Zeilen auf einmal
 - Klicke mit rechts auf einen Slot für seine Optionen (ersetzen, verschieben, löschen).
 - `Löschen...` im Menü eines Slots, oder `Del`, solange das Menü offen ist, fragt nach, bevor es das Plugin löscht, wie in FL Studio. Mit angehaktem `Meine Auswahl merken` fragt es nicht mehr, und `Meldungen verwalten` in den Allgemeinen Einstellungen bringt die Frage zurück.
 - `In Audio-Effekt-Rack gruppieren` im Menü des Slots legt den Effekt in ein neues Rack, und `Alle in Audio-Effekt-Rack gruppieren` tut das für die ganze Kette. `Gruppierung aufheben` legt die Effekte eines Racks mit einer Kette wieder in die Slots.
-- Der Schalter in der Kopfzeile des Bereichs schaltet alle Effekte des Inserts ein oder aus.
+- Der Schalter in der Kopfzeile des Bereichs schaltet alle Effekte des Inserts ein oder aus. Das tut auch der Stecker in der Symbolreihe unter jedem Streifen, wie in FL Studio; ein Rechtsklick darauf öffnet die Effekt-Editoren des Inserts.
 - Du kannst einen Effekt aus der Plugin-Datenbank des [Browsers](/wiki/browser/) auf ein Insert oder einen Effekt-Slot ziehen.
+- Um einen Effekt auf ein anderes Insert zu kopieren, ziehe `Preset speichern unter...` aus dem Menü des Slots auf den Streifen dieses Inserts (die Kopie kommt in seinen ersten freien Slot) oder auf einen Slot des Effektbereichs (sie ersetzt, was dort ist). Die Kopie behält die aktuellen Einstellungen des Plugins. Ist `Einen Effekt-Slot auf einen anderen Insert ziehen, um ihn zu kopieren (LYNX)` an, wie standardmäßig, kannst du auch den Namen des Slots aus dem Bereich auf einen Streifen ziehen.
+- Um ein ganzes Insert zu kopieren, ziehe `Mixer-Insert-Zustand speichern unter...` aus dem Untermenü `Datei` des Insert-Menüs auf einen anderen Streifen. Dieses Insert bekommt dieselben Effekte, denselben Pegel, Pan, EQ, Namen und dieselbe Farbe und behält sein eigenes Routing.
 - `Klare Stimme` im Insert-Menü legt eine fertige Kette zur Gesangsbereinigung auf den Insert.
 
 ## Edison in einem Slot
@@ -90,7 +92,7 @@ Mixer-Gruppen klappst du mit ihrem Pfeil ein (oder mit `Alt`+Klick alle Gruppen)
 
 ## Aufnahme
 
-Jedes Insert hat einen Button zum Scharfschalten der Aufnahme. Ist ein Insert scharf, nehmen Rec und Wiedergabe seinen Audioeingang in einen Playlist-Clip auf. `Shift+R` schaltet das gewählte Insert scharf und startet die Aufnahme in einem Schritt. Siehe [Aufnahme](/wiki/recording/).
+Jedes Insert hat einen Button zum Scharfschalten der Aufnahme: den Punkt in der Symbolreihe unter seinem Streifen und den Button neben dem Eingangsfeld des Effektbereichs. Ist ein Insert scharf, nehmen Rec und Wiedergabe seinen Audioeingang in einen Playlist-Clip auf. Ein scharfes Insert ohne Eingang nimmt das Audio auf, das in es geleitet wird, an der Stelle, die im Menü des Eingangsfelds gewählt ist (standardmäßig `Nach dem EQ`), sodass du ein Insert bouncen kannst, während du zuhörst. `Shift+R` schaltet das gewählte Insert scharf und startet die Aufnahme in einem Schritt. Siehe [Aufnahme](/wiki/recording/).
 
 Wählst du für einen Insert einen externen Eingang, der auch anderes Audio aufnimmt, fragt LYNX SHARE, ob er auf `Nur externer Eingang` umgeschaltet werden soll, damit die Aufnahme nur den Eingang enthält. `Mixer › Aufnahme auf Festplatte › Aufnahmen an die Audiolatenz angleichen` im Insert-Menü ist standardmäßig an. Ausgeschaltet, werden aufgenommene Takes ganz ohne Latenzausgleich platziert.
 

@@ -610,7 +610,7 @@
 "fe.fmModN": "트래커 모듈",
 "fe.fmMod": "ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker 모듈: 악기는 샘플이 있는 샘플러 채널이 되고, 곡은 템포 변화와 함께 플레이리스트의 패턴이 되며, 내장 트래커로 노트를 편집합니다. 볼륨과 팬 변화, 슬라이드, 비브라토, 아르페지오는 채널의 이벤트나 노트의 피치 곡선으로 들어오며, 빠진 항목은 보고서에 나열됩니다.",
 "fe.fmAudio": "오디오",
-"fe.fmAud": "16비트, 24비트, 32비트 float WAV, 16 또는 24비트 AIFF, Windows와 macOS에서는 시스템 인코더를 쓰는 M4A(AAC). 스템: 믹서 인서트별, 채널별, 플레이리스트 트랙별로 파일 하나씩.",
+"fe.fmAud": "16비트, 24비트, 32비트 float WAV, 16 또는 24비트 AIFF, Windows와 macOS에서는 시스템 인코더를 쓰는 M4A(AAC). 스템: 믹서 인서트별, 채널별, 플레이리스트 트랙별로 파일 하나씩. M4A / AAC 샘플은 Windows와 macOS에서는 시스템 디코더로, Linux에서는 ffmpeg로 열립니다.",
 "fe.fmMore": "모든 형식과 제한",
 "fe.boxT": "악기와 이펙트",
 "fe.synC": "내장 신스: 오실레이터 3개, 키트래킹이 있는 멀티모드 필터, FM 및 링 모듈레이션, 엔벨로프, LFO 4개.",

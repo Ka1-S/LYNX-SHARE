@@ -1,5 +1,5 @@
 ---
-source: 3ab5da0fe5
+source: fe9a918946
 ---
 ![Il Piano Roll](/assets/img/pianoroll.webp)
 
@@ -30,7 +30,7 @@ Ogni strumento ha un tasto a lettera. Le lettere funzionano mentre il pianoforte
 | Gomma | `D` | Clic o trascinamento elimina |
 | Mute | `T` | Clic o trascinamento mette le note in mute o le riattiva |
 | Taglierino | `C` | Trascina una linea per tagliare attraverso le note, il clic taglia in quel punto |
-| Lazo | `E` | Il trascinamento disegna un riquadro di selezione. `Shift` aggiunge |
+| Lazo | `E` | Il trascinamento disegna un riquadro di selezione. `Shift` aggiunge, o toglie quando la prima nota che incontra è selezionata |
 | Zoom | `Z` | Il clic ingrandisce, trascina un intervallo per ingrandire su di esso, clic destro riduce |
 | Ascolta | `Y` | Clic o trascinamento suona le note sotto il cursore |
 
@@ -41,7 +41,8 @@ Ogni strumento ha un tasto a lettera. Le lettere funzionano mentre il pianoforte
 - Il clic destro elimina una nota, con qualsiasi strumento.
 - Fai doppio clic su una nota per aprirne le proprietà.
 - `Alt`+rotellina su una nota ne cambia la velocity.
-- `Ctrl`+trascina seleziona. `Ctrl`+clic aggiunge una nota alla selezione o la toglie.
+- `Ctrl`+trascina seleziona. `Ctrl`+clic seleziona una nota da sola, e `Ctrl+Shift`+clic la aggiunge alla selezione o la toglie, come in FL Studio 2026.
+- `Shift seleziona anche con lo strumento Disegna, e aggiunge soltanto (LYNX)` nel menu Vista (disattivato per impostazione predefinita) fa sì che `Shift`+trascina con la Matita disegni un riquadro di selezione e che `Shift`+clic selezioni una nota.
 - Tieni premuto `Alt` mentre trascini per ignorare lo snap. `Backspace` disattiva e attiva lo snap.
 - Con più note selezionate, la maniglia di stretch le allunga o le comprime nel tempo.
 
@@ -101,7 +102,7 @@ La colonna `Script` del menu `Strumenti` elenca gli script del Piano roll: quell
 | Trasponi di un'ottava | `Ctrl+Up` / `Ctrl+Down` | Sposta la selezione di un'ottava |
 | Sposta di poco | `Shift+Left` / `Shift+Right` | Sposta la selezione di un passo di griglia |
 | Scorri | `Up` / `Down` / `Left` / `Right` | Scorre la vista. Con l'extra di LYNX `Le frecce spostano la selezione senza Maiusc (LYNX)`, e nei layout Clip-launch e Simple, spostano la selezione |
-| Quantizzazione rapida | `Ctrl+Q` | Quantizza inizi e durate |
+| Quantizzazione rapida | `Ctrl+Q` (`⌥⌘Q` su macOS) | Quantizza inizi e durate |
 | Quantizza gli inizi | `Shift+Q` | Quantizza solo gli inizi |
 | Spezza | `Ctrl+U` | Spezza le note sulla griglia |
 | Glue | `Ctrl+G` | Unisce le note che si toccano |
