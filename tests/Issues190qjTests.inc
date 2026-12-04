@@ -90,10 +90,11 @@ TEST (issue265_a_pattern_on_a_linked_track_that_plays_through_another_insert)
 
 TEST (issue265_the_linked_header_mutes_the_track_too)
 {
-    // PlaylistComponent wires it (a real click needs the GUI): the source keeps the rule
+    // PlaylistComponent wires it (a real click needs the GUI): the source keeps the rule. Round 190ut (issue #389): every
+    // linked header's M now sets both (the clicks themselves: --round190uttest)
     using namespace i18ntest;
     const auto src = readFile ("src/ui/PlaylistComponent.cpp");
-    const auto at = src.find ("issue #265 (round 190qj): clips on this track that play through other inserts");
+    const auto at = src.find ("issue #389 (round 190ut): a linked header's M is its mixer track's mute and the Playlist track's together");
     CHECK (at != std::string::npos);
     CHECK (src.find ("s.playlistTracks[(std::size_t) track].muted = mute;", at) != std::string::npos);
 }
