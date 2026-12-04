@@ -140,7 +140,7 @@ TEST (flq170i2_equo_render_is_not_hq_and_glides_from_construction)
     };
     const auto live = run (170, false, false), render = run (170, true, false), hq = run (170, true, true);
     CHECK (live == render); // an export without "HQ for all plugins" sounds like playback
-    CHECK (hq != render);   // HQ for all plugins: the doubled design
+    CHECK (hq == render);   // and with "HQ for all plugins" too (issue #397, round 190uz: the doubled design is gone)
     // the glide: with smoothness the first block is not yet the settled curve; without it, it is
     const auto still = run (0, true, false);
     double early = 0, late = 0;

@@ -367,6 +367,11 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   Since macros 5 to 8 were added, opening it filled eight macro slots into room for four: builds with libstdc++
   assertions (Fedora's RPM build, whose LV2 step opens the editor) aborted, and other builds overwrote memory. Its first
   macro row now holds macros 1 to 4 again, and 5 to 8 stay in their own row. Reported by ycollet.
+- Exports with EQUO sound like playback again (#397). With "HQ for all plugins" on (the Export window's default), EQUO
+  ran its bands an octave lower in the export, so the highs above 10 kHz came out 4 to 9 dB quieter than what you heard
+  and the export sounded thinner. EQUO now renders as it plays, with or without that option; its own Oversample switch
+  still works in both. Through the reported Master chain (Fruity Compressor, Maximus off, EQUO, Parametric EQ 2, Fruity
+  Limiter, Emphasizer) the export is now the same as playback at 44.1 and 48 kHz.
 - Hosted plugins are told where playback really is. With nothing in the Playlist, Song mode plays on, but plugins were
   told it looped one bar, so a synced arpeggiator or step sequencer restarted at every bar line. With the loop switch off
   and a loop range kept, they were told the transport loops that range, and the block at the song's end said a position
