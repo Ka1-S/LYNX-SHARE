@@ -1,5 +1,5 @@
 ---
-source: 147d6d2359
+source: df14a107f8
 ---
 Il y a deux façons de travailler à plusieurs sur un projet, et les deux sont sous `Fichier › Session en ligne`. Un paquet est un fichier que vous envoyez à un ami, qui vous renvoie une partie. Il ne demande ni réseau, ni compte, ni serveur. Une session en direct relie tout le monde par internet via le relais LYNX SHARE, et chaque modification parvient à tous. Jusqu'à 4 personnes participent à un projet, vous compris.
 
@@ -108,7 +108,7 @@ Une session en direct ne se connecte que pendant que vous y êtes. Tout passe pa
 ## Bon à savoir
 
 - `Seulement sa propre partie` est une courtoisie entre musiciens, pas une protection contre la copie. Le paquet est un zip normal.
-- Tous les participants d'une session devraient utiliser LYNX SHARE 0.1.33. Un invité en 0.1.32 peut rejoindre et modifier, mais il joue avec ses effets actifs une piste de mixage dont les effets sont désactivés, et il n'affiche ni les pistes épinglées ni les notes de pistes et de pistes de mixage ; personne n'en est averti. Dans une session hébergée en 0.1.32, l'interrupteur d'effets, les pistes épinglées et les notes d'un invité en 0.1.33 ne sont pas conservés. Un invité en 0.1.31.x garde en plus son propre tempo et ses propres réglages de projet, et l'hôte en est informé. Le résumé du paquet avertit quand les versions diffèrent.
+- Tous les participants d'une session devraient utiliser LYNX SHARE 0.1.33. Un invité en 0.1.32 peut rejoindre et modifier, mais il joue avec ses effets actifs une piste de mixage dont les effets sont désactivés, et il n'affiche ni les pistes épinglées ni les notes de pistes et de pistes de mixage ; le côté en 0.1.33 affiche un avis invitant à mettre à jour. Dans une session hébergée en 0.1.32, l'interrupteur d'effets, les pistes épinglées et les notes d'un invité en 0.1.33 ne sont pas conservés. Un invité en 0.1.31.x garde en plus son propre tempo et ses propres réglages de projet, et l'hôte en est informé. Le résumé du paquet avertit quand les versions diffèrent.
 - Pas encore partagés dans une session en direct : les VCA, le volume principal, les modulateurs, la grille de clips, les grooves, les instantanés de mixage et l'aspect du Master. Une modification de l'un d'eux reste sur votre ordinateur, et un message le dit la première fois.
 - Un invité dont la connexion tombe se reconnecte tout seul et garde ses modifications.
 - Si LYNX SHARE se ferme chez l'hôte pendant une session, le démarrage suivant propose de la reprendre, et les invités se reconnectent tout seuls.
