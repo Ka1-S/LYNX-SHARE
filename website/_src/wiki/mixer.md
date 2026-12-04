@@ -53,8 +53,10 @@ The effects panel shows the slots of the selected insert, ten rows at a time; th
 - Right-click a slot for its options (replace, move, delete).
 - `Delete...` in a slot's menu, or `Del` while the menu is open, asks before it deletes the plugin, as in FL Studio. With `Remember my choice` ticked it no longer asks, and `Manage messages` in the General settings brings the question back.
 - `Group into Audio Effect Rack` in the slot's menu puts the effect into a new rack, and `Group all into Audio Effect Rack` does it for the whole chain. `Ungroup` puts a one-chain rack's effects back into the slots.
-- The switch in the panel's header turns all effects of the insert on or off.
+- The switch in the panel's header turns all effects of the insert on or off. So does the plug in the row of icons under each strip, as in FL Studio; right-click it to open the insert's effect editors.
 - You can drag an effect from the [Browser](/wiki/browser/)'s Plugin database onto an insert or an effect slot.
+- To copy an effect to another insert, drag `Save preset as...` from the slot's menu onto that insert's strip (the copy goes into its first free slot) or onto a slot of the effects panel (it replaces what is there). The copy keeps the plugin's current settings. With `Drag an effect slot onto another insert to copy it (LYNX)` on, as it is by default, you can also drag the slot's name out of the panel onto a strip.
+- To copy a whole insert, drag `Save mixer track state as...` from the insert menu's `File` submenu onto another strip. That insert gets the same effects, level, pan, EQ, name and color, and keeps its own routing.
 - `Clean voice` in the insert menu puts a ready vocal clean-up chain on the insert.
 
 ## Edison in a slot
@@ -92,7 +94,7 @@ Mixer groups fold with their chevron (or `Alt`+click for all groups). A VCA fade
 
 ## Recording
 
-Each insert has a record-arm button. With an insert armed, Rec and Play record its audio input into a Playlist clip. `Shift+R` arms the selected insert and starts recording in one step. See [Recording](/wiki/recording/).
+Each insert has a record-arm button: the dot in the row of icons under its strip, and the button beside the input box of the effects panel. With an insert armed, Rec and Play record its audio input into a Playlist clip. An armed insert with no input records the audio routed into it, at the position chosen in the input box's menu (`Post EQ` by default), so you can bounce an insert while you listen. `Shift+R` arms the selected insert and starts recording in one step. See [Recording](/wiki/recording/).
 
 When you pick an external input for an insert that also records other audio, LYNX SHARE asks whether to switch it to `External input only`, so the take holds the input alone. `Mixer › Disk recording › Line up recordings with the audio latency` in the insert menu is on by default. Turned off, recorded takes are placed with no latency compensation at all.
 

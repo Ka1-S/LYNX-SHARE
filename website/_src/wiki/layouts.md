@@ -80,6 +80,7 @@ Choose `View › Layout style › Pattern layout (default)`. The window layout y
 - Follow actions exist for clips, not for scenes.
 - Automation lanes switched by hand while in the Clip-launch layout are not kept when you go back.
 - With the Pattern layout selected, nothing of the grid is loaded.
+- In the Clip-launch layout the song plays on past its last clip, as Ableton Live's Arrangement does, so launched clips keep playing. With the loop region on, it loops. The Pattern and Simple layouts go back to the start at the song's end, as FL Studio does.
 
 ## Related
 

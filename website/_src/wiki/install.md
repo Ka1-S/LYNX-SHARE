@@ -54,6 +54,8 @@ Some distributions need libfuse2 to run AppImages (`libfuse2` on Ubuntu 22.04, `
 
 If you would rather not install libfuse2, use `LYNX-<version>-linux-x86_64.tar.gz`: extract it and run `./install.sh`. That installs LYNX SHARE for your user under `~/.local` with a menu entry, an icon and the `.lynx` file type.
 
+A Flatpak can be built from the same `.tar.gz` with `resources/linux/com.lynx_share.LYNX.flatpak.yml` in the source (contributed by TheAifam5). It is not on Flathub yet, so you build it yourself and build it again for each release. It uses PipeWire or JACK through PipeWire, MIDI through the ALSA sequencer, and finds plugins in your home folder and those installed as LinuxAudio Flatpak extensions. The steps are in [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md#flatpak).
+
 ## Where settings are kept
 
 | System | Settings folder |

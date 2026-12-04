@@ -46,7 +46,7 @@ To add a sound that is not there, click the `+ add channel` box under the last r
 
 ![The export window: range and tail on the left, format, bit depth and sample rate on the right, mix options below](/assets/img/wiki/export.webp)
 
-1. Press `Ctrl+S` and save the project first.
+1. Press `Ctrl+S` and save the project first. The first save of a new project opens the Save as window, as in FL Studio: a name, a location, `Create new project folder` and `Copy used samples to the project folder`. `Skip` opens the file dialog instead.
 2. Choose `File › Export › Wave file...`. For other formats the same menu has `MP3 file...`, `OGG file...` and `FLAC file...`.
 3. Set `Range` to `Song (Playlist)`. The other choices are `Current pattern` and `Playlist selection`.
 4. Leave the other options as they are.

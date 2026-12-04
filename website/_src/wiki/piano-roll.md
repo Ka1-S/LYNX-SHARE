@@ -32,7 +32,7 @@ Each tool has a letter key. The letters work while the typing keyboard piano (`C
 | Eraser | `D` | Click or drag deletes |
 | Mute | `T` | Click or drag mutes or unmutes notes |
 | Knife | `C` | Drag a line to cut across notes, click cuts at that point |
-| Lasso | `E` | Drag draws a selection box. `Shift` adds |
+| Lasso | `E` | Drag draws a selection box. `Shift` adds, or takes out when the first note it meets is selected |
 | Zoom | `Z` | Click zooms in, drag a range to zoom to it, right-click zooms out |
 | Listen | `Y` | Click or drag plays the notes under the cursor |
 
@@ -43,7 +43,8 @@ Each tool has a letter key. The letters work while the typing keyboard piano (`C
 - Right-click deletes a note, in any tool.
 - Double-click a note to open its properties.
 - `Alt`+wheel over a note changes its velocity.
-- `Ctrl`+drag selects. `Ctrl`+click adds a note to the selection or removes it.
+- `Ctrl`+drag selects. `Ctrl`+click selects a note alone, and `Ctrl+Shift`+click adds it to the selection or takes it out, as in FL Studio 2026.
+- `Shift selects with the Draw tool too, and only adds (LYNX)` in the View menu (off by default) lets `Shift`+drag with the Pencil draw a selection box and `Shift`+click select a note.
 - Hold `Alt` while dragging to ignore the snap. `Backspace` turns snap off and on.
 - With several notes selected, the stretch handle stretches or squeezes them in time.
 
@@ -103,7 +104,7 @@ The `Scripts` column of the `Tools` menu lists piano roll scripts: LYNX SHARE's 
 | Transpose octave | `Ctrl+Up` / `Ctrl+Down` | Moves the selection an octave |
 | Nudge | `Shift+Left` / `Shift+Right` | Moves the selection one grid step |
 | Scroll | `Up` / `Down` / `Left` / `Right` | Scrolls the view. With the LYNX extra `Arrow keys move the selection without Shift (LYNX)`, and in the Clip-launch and Simple layouts, they move the selection |
-| Quick quantize | `Ctrl+Q` | Quantizes starts and lengths |
+| Quick quantize | `Ctrl+Q` (`⌥⌘Q` on macOS) | Quantizes starts and lengths |
 | Quantize starts | `Shift+Q` | Quantizes the starts only |
 | Chop | `Ctrl+U` | Chops the notes to the grid |
 | Glue | `Ctrl+G` | Joins touching notes |

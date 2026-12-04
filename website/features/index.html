@@ -59,7 +59,7 @@ lang=pick(q)||pick(saved);
 if(!lang){var nl=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];for(var i=0;i<nl.length&&!lang;i++)lang=pick(nl[i]);}
 lang=lang||"en";
 if(q&&pick(q))try{localStorage.setItem("lynx-lang",lang);}catch(e){}
-window.LYNX_LANG=lang;window.LYNX_V="70b18a3a";
+window.LYNX_LANG=lang;window.LYNX_V="7877dd11";
 var F={"ja":"JP","ko":"KR","zh-Hans":"SC","zh-Hant":"TC"};
 (window.LYNX_FONT=function(l){if(!F[l]||document.getElementById("cjk-"+l))return;var k=document.createElement("link");k.id="cjk-"+l;k.rel="stylesheet";
   k.href="https://fonts.googleapis.com/css2?family=Noto+Sans+"+F[l]+":wght@400;500;700&display=swap";document.head.appendChild(k);})(lang);
@@ -77,7 +77,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=70b18a3a">
+<link rel="stylesheet" href="/assets/site.css?v=7877dd11">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -222,7 +222,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
         <tr><td>.mid</td><td data-i18n="fe.yes">Yes</td><td data-i18n="fe.yes">Yes</td><td data-i18n="fe.fmMid">As a new project, or into the current one from the Piano roll.</td></tr>
         <tr><td>.zip</td><td data-i18n="fe.yes">Yes</td><td data-i18n="fe.yes">Yes</td><td data-i18n="fe.fmZip">FL Studio's zipped loop package, or a project with its samples: unpacked into a folder of its own, then opened. File › Export › Zipped loop package... writes one with every sample.</td></tr>
         <tr><td>.mod, .xm, .s3m, .it<br><span class="muted" data-i18n="fe.fmModN">Tracker modules</span></td><td data-i18n="fe.part">Partial</td><td data-i18n="fe.no">No</td><td data-i18n="fe.fmMod">ProTracker, FastTracker 2, Scream Tracker 3 and Impulse Tracker modules: the instruments become Sampler channels with their samples, the song becomes patterns in the Playlist with its tempo changes, and the built-in tracker edits the notes. Volume and pan changes, slides, vibrato and arpeggios come in as the channel's events or the notes' pitch curves; what is left out is listed in the report.</td></tr>
-        <tr><td data-i18n="fe.fmAudio">Audio</td><td>WAV, AIFF, FLAC, OGG, MP3, M4A</td><td>WAV, MP3, FLAC, OGG, AIFF, M4A</td><td data-i18n="fe.fmAud">WAV at 16-bit, 24-bit or 32-bit float, AIFF at 16 or 24-bit, M4A (AAC) with the system's encoder on Windows and macOS. Stems: one file per mixer insert, per channel or per Playlist track.</td></tr>
+        <tr><td data-i18n="fe.fmAudio">Audio</td><td>WAV, AIFF, FLAC, OGG, MP3, M4A</td><td>WAV, MP3, FLAC, OGG, AIFF, M4A</td><td data-i18n="fe.fmAud">WAV at 16-bit, 24-bit or 32-bit float, AIFF at 16 or 24-bit, M4A (AAC) with the system's encoder on Windows and macOS. Stems: one file per mixer insert, per channel or per Playlist track. M4A / AAC samples open with the system's decoder on Windows and macOS, and with ffmpeg on Linux.</td></tr>
       </tbody>
     </table></div>
     <p class="muted"><a class="tlink" href="/wiki/file-formats/" data-i18n="fe.fmMore">Every format and its limits</a></p>
@@ -267,7 +267,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
   <div class="wrap">
     <h2 data-i18n="fe.pluT">FL Studio's plugins, recreated</h2>
     <div class="prose" style="max-width:780px">
-      <p data-i18n="cat.sub" data-args='[&quot;205&quot;, &quot;0.1.32&quot;]' data-count="205">205 instruments, effects and tools are built into LYNX SHARE 0.1.32. Each picture is the plugin's own editor, drawn by the released program. Third-party plugins (VST3, CLAP and others) load next to them.</p>
+      <p data-i18n="cat.sub" data-args='[&quot;205&quot;, &quot;0.1.33&quot;]' data-count="205">205 instruments, effects and tools are built into LYNX SHARE 0.1.33. Each picture is the plugin's own editor, drawn by the released program. Third-party plugins (VST3, CLAP and others) load next to them.</p>
       <p data-i18n="why.fl.p1">FL Studio's own plugins cannot be loaded by another program. LYNX SHARE has its own engine for most of them, written from scratch, and reads each plugin's saved settings from the .flp or from an .fst preset. A Sytrus channel opens as LYNX SHARE's Sytrus engine with the same patch, a Fruity Limiter slot as its limiter with the same values.</p>
       <p data-i18n="why.fl.x2">Some engines need wave data or samples that belong to FL Studio. LYNX SHARE reads those from your own FL Studio installation and ships none of them.</p>
     </div>
@@ -345,8 +345,8 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
   <p class="legal" data-i18n="legal">LYNX SHARE is an independent project, not affiliated with or endorsed by Image-Line, Ableton or BandLab. FL Studio and FL Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG; BandLab is a trademark of BandLab Technologies.</p>
 </div></footer>
 <script>window.LYNX_EN={"dl.yours":"Your system","aria.step":"{0}, step {1}","ws.none":"Nothing found","ws.ph":"Search the wiki"};</script>
-<script src="/assets/site.js?v=70b18a3a" defer></script>
-<script src="/assets/features.js?v=70b18a3a" defer></script>
-<script src="/assets/motion.js?v=70b18a3a" defer></script>
+<script src="/assets/site.js?v=7877dd11" defer></script>
+<script src="/assets/features.js?v=7877dd11" defer></script>
+<script src="/assets/motion.js?v=7877dd11" defer></script>
 </body>
 </html>

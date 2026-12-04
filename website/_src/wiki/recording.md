@@ -12,12 +12,14 @@ The record button in the transport, or the `R` key, turns recording on. The firs
 1. Open `Options › Audio settings...` and pick an input device.
 2. Open the [Mixer](/wiki/mixer/) (`F9`) and select an empty insert.
 3. Click the input box above the insert's effect slots and choose an input. Stereo pairs come first, single channels are marked `(mono)`.
-4. Click the record arm button next to the input box.
+4. Click the record arm button next to the input box, or the dot in the row of icons under the insert's strip.
 5. Press `R` and choose `Audio, into the Playlist as an audio clip`.
 6. Press play if playback did not start by itself, and perform.
 7. Press stop. The take is an audio clip on the Playlist.
 
 `Shift+R` does steps 4 to 6 in one key: it arms the selected insert, records audio only and starts playback. Press it again to stop.
+
+An armed insert does not need an input. Without one it records the audio routed into it (samples, instruments, other inserts) at the position chosen in the input box's menu, `Post EQ` by default, so you can bounce an insert to a clip while you listen. With an input too, the take holds the input and the routed audio together, as in FL Studio.
 
 When you choose an input for an insert that records more than that input (other channels sending to it are recorded too), LYNX SHARE asks, as FL Studio does, whether to switch to `External input only`. Answer `Yes` to record the input alone on that insert.
 

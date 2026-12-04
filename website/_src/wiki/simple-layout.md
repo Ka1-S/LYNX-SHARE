@@ -7,7 +7,7 @@ status: short
 
 ## What is in it
 
-- **New track**: a chooser adds a voice, guitar or bass track to record on, an instrument that plays in one click, a sampler, or a starter beat placed for four bars.
+- **New track**: `+ Add track` at the top, the round + under the last track and `Add › Add track...` in the main menu open a chooser that adds a voice, guitar or bass track to record on, an instrument that plays in one click, a sampler, or a starter beat placed for four bars.
 - **Loops**: an audio loop dropped on the timeline keeps time with the project and moves to the project's key (`Follow the project key`, per clip).
 - **Key**: the project has a key, and `Guess from notes` finds it from the notes of the song.
 - **Finish**: the Finish dock gives the Master a ready-made sound and saves the song as WAV, MP3, M4A (Windows and macOS) or a package for other apps.
