@@ -7006,18 +7006,15 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
             insert > 0 && ! borrowedLed && ! flmods::popup (e.mods) && ! (! simpleHeaders && onLed && flmods::ctrl (e.mods)))
         {
             const auto p = e.getPosition();
-            if (onLed && ! simpleHeaders && engine.getSong().isTrackMuted (track))
+            // issue #389 (round 190ut): a linked header's M is its mixer track's mute and the Playlist track's together. FL
+            // 2026 keeps the two apart (its LED is the Playlist track's; live check raw/b05-b08), but with LYNX's "Link
+            // Playlist tracks to mixer tracks" a track has one mute, as in every other DAW: M is lit when either is muted, a
+            // click sets both (one undo step), and the Mixer's switch carries the Playlist track along
+            // (autolink::followMutes), so the two always agree. It also keeps clips that play through other inserts quiet
+            // (issue #265, round 190qj, which did this only for those tracks).
+            if (onLed && ! simpleHeaders)
             {
-                // a linked header's M is lit by a muted Playlist track too (FL's LED): the first click unmutes the track
-                editTrack (track, [] (PlaylistTrack& t) { t.muted = false; });
-                return;
-            }
-            // issue #265 (round 190qj): clips on this track that play through other inserts (a pattern whose channels
-            // are routed elsewhere) would keep playing under a lit M: M then mutes the Playlist track too (FL's track
-            // mute, every clip on it), and unmutes both
-            if (onLed && ! simpleHeaders && ! autolink::otherInsertsOnTrack (engine.getSong(), track, insert).empty())
-            {
-                const auto mute = ! engine.getSong().mixer[(std::size_t) insert].muted;
+                const auto mute = ! (engine.getSong().mixer[(std::size_t) insert].muted || engine.getSong().isTrackMuted (track));
                 engine.editSong ([insert, track, mute] (Song& s) {
                     s.mixer[(std::size_t) insert].muted = mute;
                     if (track < (int) s.playlistTracks.size())
@@ -7458,27 +7455,30 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    // every tool: Ctrl+click on a clip adds/removes it from the selection; Ctrl+drag selects (Shift adds)
-    if (hit >= 0 && flmods::ctrl (e.mods))
+    // the Clip-launch and Simple layouts keep the toggle: Live's and BandLab's Ctrl+click adds / removes a clip
+    if (hit >= 0 && flmods::ctrl (e.mods) && layoutstyle::current() != layoutstyle::Style::pattern)
     {
         auto s = selection;
-
         if (isSelected (hit))
             s.erase (std::find (s.begin(), s.end(), hit));
         else
             s.push_back (hit);
-
         setSelection (s);
         return;
     }
-
+    // every tool: Ctrl+press starts a selection box, on a clip too (FL 2026, round 190ut live check raw/e03, e10, f01, g15:
+    // Ctrl+click selects that clip alone, Ctrl+drag from a clip draws a new box); with Shift the click toggles the clip
+    // (e04, e05) and the box adds or takes out. (LYNX before 190ut: Ctrl+click toggled; the Piano roll's since 190up.)
     // (issue #273, round 190sr: with the LYNX extra, the Select tool's press on a clip's edge resizes it, below)
     const auto selectResizes = hit >= 0 && gesture::selectResizesAt (tool, gesture::selectToolResizes(), rightEdge || leftEdge, e.mods.isShiftDown(), flmods::ctrl (e.mods));
-    if ((hit < 0 && flmods::ctrl (e.mods)) || (tool == EditTool::lasso && ! selectResizes)
-        || (hit < 0 && e.mods.isShiftDown() && tool != EditTool::brush))
+    // Shift on empty space (FL 2026, round 190ut raw/f02, g03, g14): the Draw tool paints (below), the Slice tool slices
+    // along a slanted line; the other tools draw a selection box
+    if (flmods::ctrl (e.mods) || (tool == EditTool::lasso && ! selectResizes)
+        || (hit < 0 && e.mods.isShiftDown() && tool != EditTool::brush && tool != EditTool::pencil && tool != EditTool::knife))
     {
         drag = Drag::select;
         dragClip = hit; // a Lasso click without dragging selects this clip
+        boxMode = 0;
         selectionBefore = e.mods.isShiftDown() ? selection : std::vector<int> {};
         rubberBand = {};
         setSelection (selectionBefore);
@@ -7817,6 +7817,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
     {
         drag = Drag::select;
         dragClip = -1;
+        boxMode = 0;
         selectionBefore = {};
         rubberBand = {};
         setSelection ({});
@@ -7824,6 +7825,9 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         return;
     }
     placedByDoubleClick = e.getNumberOfClicks() > 1 && pointerclick::on;
+    // FL 2026 (round 190ut, raw/f02): Shift on empty space with the Draw tool paints, as the Paint tool ("(Shift) add in Paint
+    // mode", FL's manual)
+    const auto paints = tool == EditTool::brush || (tool == EditTool::pencil && e.mods.isShiftDown());
 
     // paints what is chosen in the Picker (the current pattern, an audio clip or an automation clip)
     setSelection ({});
@@ -7853,7 +7857,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         dragIndices = { dragClip };
         dragOriginals = { c };
         grabOffset = 0;
-        if (tool == EditTool::brush)
+        if (paints)
         {
             drag = Drag::paint;
             paintClip = c;
@@ -7893,7 +7897,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
     dragOriginals = { c };
     grabOffset = 0;
 
-    if (tool == EditTool::brush)
+    if (paints)
     {
         drag = Drag::paint;
         paintClip = c;
@@ -8554,14 +8558,42 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
             const auto tr0 = projection.row (yToTrack (box.getY())), tr1 = projection.row (yToTrack (box.getBottom()));
             const auto& playlist = engine.getSong().playlist;
             auto s = selectionBefore;
+            std::vector<int> inBox;
 
             for (int i = 0; i < (int) playlist.size(); ++i)
             {
                 const auto& c = playlist[(std::size_t) i];
 
                 if ((double) c.end() > t0 && (double) c.start < t1 && projection.row (c.track) >= tr0 && projection.row (c.track) <= tr1)
-                    s.push_back (i);
+                    inBox.push_back (i);
             }
+
+            // FL 2026 (round 190ut, raw/e07-e09, e11): with Shift the box takes its clips out of the selection when the first
+            // clip it met was selected, else adds them (the Piano roll's rule, round 190up). The first one met: of the clips
+            // it takes in at once, the one nearest the press
+            if (boxMode == 0 && ! inBox.empty())
+            {
+                const auto downRow = projection.row (yToTrack (corner.y));
+                auto first = inBox.front();
+                auto best = std::numeric_limits<double>::max();
+                for (const auto i : inBox)
+                {
+                    const auto& c = playlist[(std::size_t) i];
+                    const auto dt = dragDownTick < (double) c.start ? (double) c.start - dragDownTick : dragDownTick > (double) c.end() ? dragDownTick - (double) c.end() : 0.0;
+                    const auto d = dt * pixelsPerTick + 1000.0 * std::abs (projection.row (c.track) - downRow);
+                    if (d < best)
+                    {
+                        best = d;
+                        first = i;
+                    }
+                }
+                boxMode = std::find (selectionBefore.begin(), selectionBefore.end(), first) != selectionBefore.end() ? -1 : 1;
+            }
+            for (const auto i : inBox)
+                if (boxMode < 0)
+                    s.erase (std::remove (s.begin(), s.end(), i), s.end());
+                else if (std::find (s.begin(), s.end(), i) == s.end())
+                    s.push_back (i);
 
             setSelection (s);
             return;
@@ -8921,8 +8953,8 @@ bool PlaylistComponent::makeDragHint (ui::Hint& hint)
                              + position (automation.points[(std::size_t) autoPoint].tick);
             break;
         }
-        case Drag::select:
-            hint.text = tr ("Selecting  [Shift] adds to the selection");
+        case Drag::select: // (round 190ut: FL's Shift box adds clips or takes them out, the first one met decides)
+            hint.text = tr ("Selecting  [Shift] adds clips or takes them out (the first one decides)");
             hint.value = tr ("{0} selected", { juce::String ((int) selection.size()) });
             break;
         case Drag::loop:
@@ -9238,7 +9270,9 @@ void PlaylistComponent::mouseUp (const juce::MouseEvent& e)
         repaint();
         return;
     }
-    if (drag == Drag::knife)
+    // FL 2026 (round 190ut, raw/g02, g10): a Shift+click of the Slice tool cuts nothing (a click without Shift cuts there,
+    // g01; a Shift+drag cuts along the slanted line, g08, g14)
+    if (drag == Drag::knife && ! (downMods.isShiftDown() && knifeFrom.getDistanceFrom (knifeTo) < 3))
         cutWithKnife (knifeFrom, knifeTo, ! e.mods.isAltDown(), e.mods.isShiftDown());
 
     if (drag == Drag::zoomRange)
@@ -9413,6 +9447,15 @@ int PlaylistComponent::splitAtPlayhead()
     setSelection (pieces);
     sortClips();
     return (int) targets.size();
+}
+
+gesture::Action PlaylistComponent::leftActionFor (gesture::Target target, gesture::Mods m) const
+{
+    // round 190ut: FL's Ctrl+click selects a clip alone in the Pattern layout; the Clip-launch and Simple layouts keep the
+    // toggle (Live's, BandLab's)
+    if (m.ctrl && ! m.shift && target != gesture::Target::empty && layoutstyle::current() != layoutstyle::Style::pattern)
+        return gesture::Action::toggleSelect;
+    return gesture::leftAction (tools.getTool(), target, m, true);
 }
 
 void PlaylistComponent::cutWithKnife (juce::Point<int> from, juce::Point<int> to, bool snapOn, bool slanted)
@@ -16662,7 +16705,7 @@ void PlaylistComponent::updateCursor (juce::ModifierKeys mods)
     {
         const gesture::Mods m { mods.isShiftDown(), flmods::ctrl (mods), mods.isAltDown() };
         const auto tool = tools.getTool();
-        cursor = gesture::cursorFor (gesture::leftAction (tool, hover.target, m, true), tool);
+        cursor = gesture::cursorFor (leftActionFor (hover.target, m), tool);
         // round 190jq: the pointer-click switch and an automation clip lane: the pointer over empty space
         if (hover.clip < 0 && ! m.ctrl && ! m.shift && (tool == EditTool::pencil || tool == EditTool::brush)
             && (pointerclick::on || projection.isChild (hover.track)))
@@ -16888,7 +16931,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
         return hint;
 
     const gesture::Mods m { mods.isShiftDown(), flmods::ctrl (mods), mods.isAltDown() };
-    hint.text = actionHint (gesture::leftAction (tools.getTool(), h.target, m, true), true);
+    hint.text = actionHint (leftActionFor (h.target, m), true);
     // round 190jq: the pointer-click switch, and an automation clip lane (nothing is placed there)
     // round 190mk (DL-70): Live's status bar names the insert marker while the pointer is over the lanes
     if (h.clip < 0 && insertMarkLine.isVisible() && insertMarkTrack >= 0 && liveArrangeLook())

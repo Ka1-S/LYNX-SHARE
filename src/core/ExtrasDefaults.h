@@ -96,6 +96,9 @@ inline constexpr std::string_view onSince0133[] = {
     "editing.pasteOsFiles",
     // round 190ua (#370): a slot's name dragged out of the Effects panel onto a strip, where FL does nothing; off with "FL-exact"
     "mixer.slotDragCopy",
+    // round 190ut (#390): Shift+drag on a rack knob of a multi-selection, where FL's Shift does nothing (live check c06);
+    // off with "FL-exact". (Its plain form, "rack.selectionControls", changes FL's plain drag and click: off.)
+    "rack.shiftDragSelection",
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

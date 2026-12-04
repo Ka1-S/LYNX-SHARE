@@ -13717,3 +13717,14 @@ countries: it ch sm
 "Piano roll: Shift selects with the Draw tool too, and only adds, on/off (LYNX)" = "Piano Roll: Shift seleziona anche con lo strumento Disegna, e aggiunge soltanto, attivo/disattivo (LYNX)"
 "[LMB] drag draws a selection box  [Shift] adds or takes out" = "[LMB] trascinare disegna un riquadro di selezione  [Shift] aggiunge o toglie"
 "Selecting  [Shift] adds notes or takes them out (the first one decides)" = "Selezione  [Shift] aggiunge note o le toglie (decide la prima)"
+
+# round 190ut: FL's Playlist Shift box (item 132); the Channel rack's selection knobs, LYNX extras (issue #390)
+"Selecting  [Shift] adds clips or takes them out (the first one decides)" = "Selezione  [Shift] aggiunge clip o le toglie (decide la prima)"
+"(every selected channel follows)" = "(tutti i canali selezionati seguono)"
+"[Shift][LMB] drag: every selected channel" = "[Shift][LMB] trascina: tutti i canali selezionati"
+"Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)" = "Shift+trascina la manopola del volume o del pan di un canale selezionato: tutti i canali selezionati seguono (LYNX)"
+"With several channels selected in the Channel rack, Shift+drag on the volume or pan knob of one of them moves that knob on every selected channel, each by the same amount. FL Studio's Shift does nothing on these knobs. Its only switch is here." = "Con più canali selezionati nel Channel Rack, Shift+trascina sulla manopola del volume o del pan di uno di essi muove quella manopola su tutti i canali selezionati, ognuno della stessa quantità. Lo Shift di FL Studio non fa nulla su queste manopole. Il suo unico interruttore è qui."
+"Knobs and mute switches of a selected channel change every selected channel (LYNX)" = "Manopole e interruttori di mute di un canale selezionato cambiano tutti i canali selezionati (LYNX)"
+"With several channels selected in the Channel rack, a plain drag or reset of one of their volume or pan knobs, and a click on one of their mute switches, act on every selected channel, as Ableton Live's mixer does. Off, as in FL Studio: only that channel changes (the channel menu's Mute selected stays). Its only switch is here." = "Con più canali selezionati nel Channel Rack, un normale trascinamento o reset di una delle loro manopole di volume o pan, e un clic su uno dei loro interruttori di mute, agiscono su tutti i canali selezionati, come il mixer di Ableton Live. Spento, come in FL Studio: cambia solo quel canale (Silenzia selezionati nel menu del canale resta). Il suo unico interruttore è qui."
+"Channel rack: Shift+drag on a knob moves every selected channel's, on/off (LYNX)" = "Channel Rack: Shift+trascina su una manopola la muove su tutti i canali selezionati, attiva/disattiva (LYNX)"
+"Channel rack: knobs and mute switches act on every selected channel, on/off (LYNX)" = "Channel Rack: manopole e interruttori di mute agiscono su tutti i canali selezionati, attiva/disattiva (LYNX)"

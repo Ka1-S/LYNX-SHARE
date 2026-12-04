@@ -13717,3 +13717,14 @@ countries: ru by kz
 "Piano roll: Shift selects with the Draw tool too, and only adds, on/off (LYNX)" = "Piano Roll: Shift выделяет и инструментом «Рисование», только добавляя, вкл./выкл. (LYNX)"
 "[LMB] drag draws a selection box  [Shift] adds or takes out" = "[LMB] перетаскивание рисует рамку выделения  [Shift] добавляет или убирает"
 "Selecting  [Shift] adds notes or takes them out (the first one decides)" = "Выделение  [Shift] добавляет ноты или убирает их (решает первая)"
+
+# round 190ut: FL's Playlist Shift box (item 132); the Channel rack's selection knobs, LYNX extras (issue #390)
+"Selecting  [Shift] adds clips or takes them out (the first one decides)" = "Выделение  [Shift] добавляет клипы или убирает их (решает первый)"
+"(every selected channel follows)" = "(все выбранные каналы следуют)"
+"[Shift][LMB] drag: every selected channel" = "[Shift][LMB] перетаскивание: все выбранные каналы"
+"Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)" = "Shift+перетаскивание регулятора громкости или панорамы выбранного канала: все выбранные каналы следуют (LYNX)"
+"With several channels selected in the Channel rack, Shift+drag on the volume or pan knob of one of them moves that knob on every selected channel, each by the same amount. FL Studio's Shift does nothing on these knobs. Its only switch is here." = "Если в Channel Rack выбрано несколько каналов, Shift+перетаскивание регулятора громкости или панорамы одного из них двигает этот регулятор у всех выбранных каналов, у каждого на одну и ту же величину. Shift в FL Studio на этих регуляторах ничего не делает. Единственный переключатель — здесь."
+"Knobs and mute switches of a selected channel change every selected channel (LYNX)" = "Регуляторы и выключатели звука выбранного канала меняют все выбранные каналы (LYNX)"
+"With several channels selected in the Channel rack, a plain drag or reset of one of their volume or pan knobs, and a click on one of their mute switches, act on every selected channel, as Ableton Live's mixer does. Off, as in FL Studio: only that channel changes (the channel menu's Mute selected stays). Its only switch is here." = "Если в Channel Rack выбрано несколько каналов, обычное перетаскивание или сброс одного из их регуляторов громкости или панорамы и щелчок по одному из их выключателей звука действуют на все выбранные каналы, как в микшере Ableton Live. Выключено, как в FL Studio: меняется только этот канал («Заглушить выбранные» в меню канала остаётся). Единственный переключатель — здесь."
+"Channel rack: Shift+drag on a knob moves every selected channel's, on/off (LYNX)" = "Channel Rack: Shift+перетаскивание регулятора двигает его у всех выбранных каналов, вкл./выкл. (LYNX)"
+"Channel rack: knobs and mute switches act on every selected channel, on/off (LYNX)" = "Channel Rack: регуляторы и выключатели звука действуют на все выбранные каналы, вкл./выкл. (LYNX)"

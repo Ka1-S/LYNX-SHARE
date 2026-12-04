@@ -40,12 +40,20 @@ TEST (gesture_left_press_actions)
     CHECK (leftAction (EditTool::pencil, Target::item, shift, false) == Action::copyMove);
     CHECK (leftAction (EditTool::pencil, Target::rightEdge, shift, false) == Action::resizeRight);
     CHECK (leftAction (EditTool::pencil, Target::leftEdge, none, false) == Action::resizeLeft);
-    // every tool: Ctrl selects
+    // every tool: Ctrl selects (FL 2026, rounds 190up / 190ut: Ctrl+press draws a box, a Ctrl+click selects the item alone,
+    // Ctrl+Shift+click toggles it)
+    const Mods ctrlShift { true, true, false };
     for (auto tool : { EditTool::pencil, EditTool::brush, EditTool::eraser, EditTool::knife, EditTool::zoom })
     {
-        CHECK (leftAction (tool, Target::item, ctrl, false) == Action::toggleSelect);
+        CHECK (leftAction (tool, Target::item, ctrl, false) == Action::boxSelect);
+        CHECK (leftAction (tool, Target::item, ctrl, true) == Action::boxSelect);
+        CHECK (leftAction (tool, Target::item, ctrlShift, true) == Action::toggleSelect);
         CHECK (leftAction (tool, Target::empty, ctrl, true) == Action::boxSelect);
     }
+    // the Playlist's Shift on empty space (FL 2026, round 190ut): the Draw tool paints, the Slice tool slices, no box
+    CHECK (leftAction (EditTool::pencil, Target::empty, shift, true) == Action::paint);
+    CHECK (leftAction (EditTool::knife, Target::empty, shift, true) == Action::slice);
+    CHECK (leftAction (EditTool::eraser, Target::empty, shift, true) == Action::boxSelect);
     // Shift on empty space selects, except with the Brush (monophonic paint)
     CHECK (leftAction (EditTool::pencil, Target::empty, shift, false) == Action::boxSelect);
     CHECK (leftAction (EditTool::brush, Target::empty, shift, false) == Action::paint);

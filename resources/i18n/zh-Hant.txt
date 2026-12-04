@@ -13717,3 +13717,14 @@ countries: tw hk mo
 "Piano roll: Shift selects with the Draw tool too, and only adds, on/off (LYNX)" = "鋼琴捲軸：繪製工具下 Shift 也用於選取，且只新增 開/關 (LYNX)"
 "[LMB] drag draws a selection box  [Shift] adds or takes out" = "[LMB] 拖曳畫出選取框  [Shift] 新增或移出"
 "Selecting  [Shift] adds notes or takes them out (the first one decides)" = "正在選取  [Shift] 新增或移出音符（由第一個音符決定）"
+
+# round 190ut: FL's Playlist Shift box (item 132); the Channel rack's selection knobs, LYNX extras (issue #390)
+"Selecting  [Shift] adds clips or takes them out (the first one decides)" = "正在選取  [Shift] 新增或移出片段（由第一個片段決定）"
+"(every selected channel follows)" = "（所有所選通道跟隨）"
+"[Shift][LMB] drag: every selected channel" = "[Shift][LMB] 拖曳：所有所選通道"
+"Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)" = "Shift+拖曳所選通道的音量或聲像旋鈕：所有所選通道跟隨 (LYNX)"
+"With several channels selected in the Channel rack, Shift+drag on the volume or pan knob of one of them moves that knob on every selected channel, each by the same amount. FL Studio's Shift does nothing on these knobs. Its only switch is here." = "在通道機架中選取了多個通道時，Shift+拖曳其中一個的音量或聲像旋鈕，會讓所有所選通道的該旋鈕移動相同的量。FL Studio 的 Shift 在這些旋鈕上不起作用。它的開關只在這裡。"
+"Knobs and mute switches of a selected channel change every selected channel (LYNX)" = "所選通道的旋鈕和靜音開關會改變所有所選通道 (LYNX)"
+"With several channels selected in the Channel rack, a plain drag or reset of one of their volume or pan knobs, and a click on one of their mute switches, act on every selected channel, as Ableton Live's mixer does. Off, as in FL Studio: only that channel changes (the channel menu's Mute selected stays). Its only switch is here." = "在通道機架中選取了多個通道時，一般拖曳或重設其中一個音量或聲像旋鈕，以及點擊其中一個靜音開關，都會作用於所有所選通道，就像 Ableton Live 的混音器。關閉時與 FL Studio 相同：只改變該通道（通道選單的「靜音所選」仍然保留）。它的開關只在這裡。"
+"Channel rack: Shift+drag on a knob moves every selected channel's, on/off (LYNX)" = "通道機架：Shift+拖曳旋鈕會移動所有所選通道的旋鈕，開/關 (LYNX)"
+"Channel rack: knobs and mute switches act on every selected channel, on/off (LYNX)" = "通道機架：旋鈕和靜音開關作用於所有所選通道，開/關 (LYNX)"

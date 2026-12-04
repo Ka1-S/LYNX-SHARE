@@ -53,6 +53,7 @@
 #include "core/OsPaste.h"       // round 190tp (issue #366)
 #include "core/TrackMoveDrag.h" // round 190tp (issue #365)
 #include "ui/SlotCopyDrag.h" // round 190ua (issue #370)
+#include "core/RackGroup.h" // round 190ut (issue #390)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -262,6 +263,10 @@ bool readUiOption (const juce::String& key, bool on)
         slotaltclick::deletes() = on;
     else if (key == "slotDragCopy") // issue #370 (round 190ua, LYNX extra)
         slotdragcopy::enabled() = on;
+    else if (key == "rackShiftDragSelection") // issue #390 (round 190ut, LYNX extra, on)
+        rackgroup::shiftDrag() = on;
+    else if (key == "rackSelectionControls") // issue #390 (round 190ut, LYNX extra, off)
+        rackgroup::plainGestures() = on;
     else if (key == "selectToolResizes") // issue #273 (round 190sr, LYNX extra)
         gesture::selectToolResizes() = on;
     else if (key == "pinnedActions") // round 190ss (#352)
@@ -350,6 +355,8 @@ juce::String uiOptionsText()
            + "\nalwaysPianoRoll=" + juce::String (patternclipopen::enabled() ? 1 : 0)
            + "\nslotAltClickDeletes=" + juce::String (slotaltclick::deletes() ? 1 : 0) // (round 190sr, issue #320)
            + "\nslotDragCopy=" + juce::String (slotdragcopy::enabled() ? 1 : 0) // (round 190ua, issue #370)
+           + "\nrackShiftDragSelection=" + juce::String (rackgroup::shiftDrag() ? 1 : 0) // (round 190ut, issue #390)
+           + "\nrackSelectionControls=" + juce::String (rackgroup::plainGestures() ? 1 : 0)
            + "\nselectToolResizes=" + juce::String (gesture::selectToolResizes() ? 1 : 0) // (round 190sr, issue #273)
            // (round 190ss, 0.1.33 block C)
            + "\npinnedActions=" + juce::String (toolbarextras::pinnedActions ? 1 : 0) + "\nkeyboardMiddleClick=" + juce::String (toolbarextras::keyboardMiddleClick ? 1 : 0)
@@ -497,6 +504,10 @@ std::optional<bool> extraOn (std::string_view id)
         return slotaltclick::deletes();
     if (id == "mixer.slotDragCopy") // round 190ua (issue #370)
         return slotdragcopy::enabled();
+    if (id == "rack.shiftDragSelection") // round 190ut (issue #390)
+        return rackgroup::shiftDrag();
+    if (id == "rack.selectionControls")
+        return rackgroup::plainGestures();
     if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         return gesture::selectToolResizes();
     if (id == "markers.commands") // round 190sv (issue #304)
@@ -640,6 +651,10 @@ bool setExtra (std::string_view id, bool on)
         slotaltclick::deletes() = on;
     else if (id == "mixer.slotDragCopy") // round 190ua (issue #370)
         slotdragcopy::enabled() = on;
+    else if (id == "rack.shiftDragSelection") // round 190ut (issue #390)
+        rackgroup::shiftDrag() = on;
+    else if (id == "rack.selectionControls")
+        rackgroup::plainGestures() = on;
     else if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         gesture::selectToolResizes() = on;
     else if (id == "markers.commands" || id == "markers.range") // round 190sv (issue #304)
@@ -664,7 +679,8 @@ bool runAction (const std::string& id)
         || id == "simple.dropStrip" // (round 190qu)
         || id == "playlist.mixerRows" || id == "playlist.routingCables" || id == "playlist.wideMeters" || id == "toolbar.meterValues" || id == "toolbar.secondaryTime" // (round 190so)
         || id == "toolbar.pinnedActions" || id == "toolbar.keyboardMiddleClick" || id == "playlist.headerRoom" // (round 190ss)
-        || id == "clipFades.imported" || id == "clipFades.recorded" || id == "clipFades.split") // (round 190tr, #349)
+        || id == "clipFades.imported" || id == "clipFades.recorded" || id == "clipFades.split" // (round 190tr, #349)
+        || id == "rack.shiftDragSelection" || id == "rack.selectionControls") // (round 190ut, #390)
         return setExtra (id, ! extraOn (id).value_or (true));
     // round 190jq: the pointer-click switch itself (toolbar button, menu, key); on also shows its button
     if (id == "playlist.pointerClick")

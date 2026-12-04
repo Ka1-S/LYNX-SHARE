@@ -12,6 +12,7 @@
 
 #include "core/RackOps.h"
 #include "core/RackAutomation.h"
+#include "core/RackGroup.h"
 #include "core/RackZip.h"
 #include "engine/AudioEngine.h"
 #include "ui/TimerWhileShowing.h"
@@ -98,6 +99,10 @@ public:
     void unzip (int row);
     bool zipStripForSnapshot (int row, juce::Rectangle<int>& strip) const; // (the strip a zipped row is in)
     int rowTopForSnapshot (int row) const { return rowY (row); }
+    // round 190ut (issue #390): the centres of a channel's mute switch, pan and volume knobs (--round190uttest)
+    juce::Point<int> muteSwitchForTests (int row) const;
+    juce::Point<int> panKnobForTests (int row) const;
+    juce::Point<int> volumeKnobForTests (int row) const;
     juce::Rectangle<int> routeBoxForCheck (int row) const { return controlBounds (Area::route, row); } // (round 190tv)
 
     void paint (juce::Graphics& g) override;
@@ -452,6 +457,8 @@ private:
     mutable std::uint64_t instrumentTrackLinksStamp = 0;
     double valueOf (Area area, int row) const;
     void setValue (Area area, int row, double value);
+    // issue #390 (round 190ut): whether a gesture on `row` acts on every selected channel (core/RackGroup.h)
+    bool actsOnSelection (int row, rackgroup::Control control, bool shift) const;
 
     AudioEngine& engine;
     int playheadStep = -1;
@@ -475,6 +482,7 @@ private:
     bool dragSurvivesSwap();
     void endDragState();
     int knobRow = -1;
+    rackgroup::Group knobGroup; // issue #390 (round 190ut, LYNX extras): the other selected channels the knob drag moves
     ui::ValueDrag drag;
     HeldNotes previews;        // Ctrl+click audition and step-click previews: they stop on mouse up
     int openEditorRow = -1;    // the editor opened last by a click on a channel button

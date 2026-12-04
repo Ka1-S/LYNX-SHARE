@@ -13717,3 +13717,14 @@ countries: kr
 "Piano roll: Shift selects with the Draw tool too, and only adds, on/off (LYNX)" = "피아노 롤: 그리기 도구에서도 Shift로 선택하고 추가만 하기 켜기/끄기 (LYNX)"
 "[LMB] drag draws a selection box  [Shift] adds or takes out" = "[LMB] 드래그하면 선택 상자를 그림  [Shift] 추가 또는 빼기"
 "Selecting  [Shift] adds notes or takes them out (the first one decides)" = "선택 중  [Shift] 노트를 추가하거나 뺌 (첫 노트가 결정)"
+
+# round 190ut: FL's Playlist Shift box (item 132); the Channel rack's selection knobs, LYNX extras (issue #390)
+"Selecting  [Shift] adds clips or takes them out (the first one decides)" = "선택 중  [Shift] 클립을 추가하거나 뺌 (첫 클립이 결정)"
+"(every selected channel follows)" = "(선택한 모든 채널이 따라감)"
+"[Shift][LMB] drag: every selected channel" = "[Shift][LMB] 드래그: 선택한 모든 채널"
+"Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)" = "선택한 채널의 볼륨 또는 팬 노브를 Shift+드래그: 선택한 모든 채널이 따라감 (LYNX)"
+"With several channels selected in the Channel rack, Shift+drag on the volume or pan knob of one of them moves that knob on every selected channel, each by the same amount. FL Studio's Shift does nothing on these knobs. Its only switch is here." = "채널 랙에서 여러 채널을 선택했을 때, 그중 하나의 볼륨 또는 팬 노브를 Shift+드래그하면 선택한 모든 채널의 해당 노브가 같은 양만큼 움직입니다. FL Studio에서는 이 노브에서 Shift가 아무것도 하지 않습니다. 스위치는 여기에만 있습니다."
+"Knobs and mute switches of a selected channel change every selected channel (LYNX)" = "선택한 채널의 노브와 음소거 스위치가 선택한 모든 채널을 바꿈 (LYNX)"
+"With several channels selected in the Channel rack, a plain drag or reset of one of their volume or pan knobs, and a click on one of their mute switches, act on every selected channel, as Ableton Live's mixer does. Off, as in FL Studio: only that channel changes (the channel menu's Mute selected stays). Its only switch is here." = "채널 랙에서 여러 채널을 선택했을 때, 볼륨 또는 팬 노브를 평소처럼 드래그하거나 초기화하고 음소거 스위치를 클릭하면 Ableton Live의 믹서처럼 선택한 모든 채널에 적용됩니다. 끄면 FL Studio처럼 그 채널만 바뀝니다 (채널 메뉴의 선택 항목 음소거는 그대로). 스위치는 여기에만 있습니다."
+"Channel rack: Shift+drag on a knob moves every selected channel's, on/off (LYNX)" = "채널 랙: 노브를 Shift+드래그하면 선택한 모든 채널의 노브가 움직임, 켜기/끄기 (LYNX)"
+"Channel rack: knobs and mute switches act on every selected channel, on/off (LYNX)" = "채널 랙: 노브와 음소거 스위치가 선택한 모든 채널에 적용, 켜기/끄기 (LYNX)"

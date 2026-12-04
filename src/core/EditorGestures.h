@@ -153,15 +153,20 @@ inline Action leftAction (EditTool tool, Target target, Mods mods, bool playlist
     if (target == Target::clipMenu)
         return Action::openMenu;
 
-    // every tool: Ctrl+click toggles an item in the selection; Ctrl+drag on empty space selects
+    // every tool: Ctrl+press draws a selection box, on an item too, and a Ctrl+click selects that item alone; Ctrl+Shift+click
+    // toggles it (FL 2026, checked live: the Piano roll in round 190up, the Playlist in round 190ut raw/e03-e05, e10, f01)
     if (mods.ctrl)
-        return onItem ? Action::toggleSelect : Action::boxSelect;
+        return onItem && mods.shift ? Action::toggleSelect : Action::boxSelect;
 
     const auto painter = tool == EditTool::brush || tool == EditTool::drumPaint;
 
     if (selectResizesAt (tool, selectToolResizes(), target == Target::rightEdge || target == Target::leftEdge, mods.shift, mods.ctrl))
         return target == Target::rightEdge ? Action::resizeRight : Action::resizeLeft; // (issue #273, LYNX extra)
-    if (tool == EditTool::lasso || (! onItem && mods.shift && ! painter))
+    // FL 2026's Playlist (round 190ut, raw/f02, g03, g14): Shift on empty space with the Draw tool paints ("(Shift) add in
+    // Paint mode") and with the Slice tool slices along a slanted line; neither draws a selection box there
+    if (playlist && ! onItem && mods.shift && tool == EditTool::pencil)
+        return Action::paint;
+    if (tool == EditTool::lasso || (! onItem && mods.shift && ! painter && ! (playlist && tool == EditTool::knife)))
         return Action::boxSelect;
 
     switch (tool)

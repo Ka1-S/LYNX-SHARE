@@ -225,6 +225,11 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   process; one undo step. A LYNX extra (on) also lets you drag a slot's name out of the panel onto a strip for an exact copy.
   The same works for a whole mixer track: drag "Save mixer track state as..." from the track's File menu onto another track
   to give it the same effects, level, pan, EQ, name and colour (its routing stays), as FL Studio does.
+- **Turn the knobs of several selected channels at once in the Channel rack** (#390). FL Studio changes only the channel
+  you touch, so LYNX adds two switches in Settings › LYNX extras: Shift+drag on the volume or pan knob of a selected
+  channel moves every selected channel's knob by the same amount (on; FL's Shift does nothing there), and "Knobs and mute
+  switches of a selected channel change every selected channel" (off) does it for a plain drag, a reset and a click on the
+  mute switch, as Ableton Live's mixer does.
 
 **Changed**
 - **Clip-launch layout: playback runs on past the end of the song**, as in Ableton Live's Arrangement with Loop off. The
@@ -349,6 +354,17 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   ready, the clip keeps playing at the new tempo from its previous stretch, as in FL Studio, and it keeps playing when
   the new one takes over. The same applies to warp marker edits, the stretch modes (Beats, Tones, Texture...) and
   Clip-launch clips. Exports still render the stretch in full first.
+- **The Playlist's M and the Mixer's on/off switch agree on linked tracks** (#389). With "Link Playlist tracks to mixer
+  tracks" on, M on a track header now mutes and unmutes the mixer track and the Playlist track together (one undo step),
+  and the Mixer's switch carries the Playlist track along, so the two always show the same state. Before, M could stay
+  lit after the Mixer unmuted the track. Without the link, the two stay separate, as in FL Studio.
+- Playlist selection as in FL Studio 2026: in the Pattern layout Ctrl+click selects the clip alone (it used to add or
+  remove it; Ctrl+Shift+click does that, and the Clip-launch and Simple layouts keep the toggle, as Live and BandLab),
+  Ctrl+drag from a clip draws a selection box, and a Shift box takes its clips out of the selection when the first clip
+  it meets was selected. Shift on empty space paints with the Draw tool and slices along a
+  slanted line with the Slice tool, instead of drawing a selection box; a Shift+click of the Slice tool cuts nothing.
+- The bug report form's "What happened?" list starts with "Something in the interface is wrong" and says to pick the
+  closest entry, so a crash isn't chosen by accident.
 - Piano roll selection as in FL Studio 2026: Ctrl+click selects the note alone (it used to add or remove it;
   Ctrl+Shift+click does that), Ctrl+drag from a note draws a selection box, and a Shift box takes its notes out of the
   selection when the first note it meets was selected (it only added). The hints say Shift adds or takes out.

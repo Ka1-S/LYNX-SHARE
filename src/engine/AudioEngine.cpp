@@ -4569,7 +4569,10 @@ void AudioEngine::editSong (const std::function<void (Song&)>& edit, bool undoab
         trackonly::follow (song, channelsBefore);
     trackmodes::followLinkedNames (song, namesBefore); // FL: an audio track and its mixer track keep one name and colour
     if (song.linkTracksToMixer && linkBefore.on) // new content goes through its track's insert; renames follow the link
+    {
         autolink::followNewContent (song, linkBefore);
+        autolink::followMutes (song, linkBefore); // issue #389 (round 190ut): the Mixer's switch and the header's M agree
+    }
     autolook::follow (song, looksBefore); // issue #239: an item named by this edit takes its rule's colour and icon
     if (detachNewPluginsOn)
         detachNewPlugins (pluginsBefore, song);
