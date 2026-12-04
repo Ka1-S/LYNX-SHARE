@@ -1,12 +1,14 @@
 // PR #386 (TheAifam5), round 190uo: in the Flatpak the LinuxAudio plugin extensions' folders
 // (/app/extensions/Plugins/{vst3,clap,lv2,vst}) join the default plugin folders, only those that exist, and only in a
-// Flatpak (core/FlatpakPlugins.h; platform::standardPluginFolders). A fake FLATPAK_ID and fake folders here.
+// Flatpak (core/FlatpakPlugins.h; platform::standardPluginFolders). A fake marker file and fake folders here.
 
 #include "core/FlatpakPlugins.h"
 
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <random>
+#include <string>
 
 namespace flatpak386
 {
@@ -31,13 +33,13 @@ TEST (flatpak386_extension_plugin_folders)
     const std::string saved = before != nullptr ? before : "";
     const auto noInfo = fs::temp_directory_path() / "lynx-flatpak386-no-such-file";
 
-    // detection: FLATPAK_ID (flatpak run) or the sandbox's /.flatpak-info (a fake one here)
+    // detection: only the sandbox's regular /.flatpak-info (a fake one here); FLATPAK_ID alone is no Flatpak
     flatpak386::setEnv ("FLATPAK_ID", nullptr);
     CHECK (! flatpak::running (noInfo));
     flatpak386::setEnv ("FLATPAK_ID", "");
     CHECK (! flatpak::running (noInfo));
     flatpak386::setEnv ("FLATPAK_ID", "com.lynx_share.LYNX");
-    CHECK (flatpak::running (noInfo));
+    CHECK (! flatpak::running (noInfo)); // (an inherited FLATPAK_ID does not disable the native update behaviour)
     flatpak386::setEnv ("FLATPAK_ID", nullptr);
     const auto root = fs::temp_directory_path() / ("lynx-flatpak386-" + std::to_string (std::random_device {}()));
     fs::create_directories (root / "Plugins" / "vst3");

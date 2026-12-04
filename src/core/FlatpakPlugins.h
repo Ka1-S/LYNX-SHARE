@@ -3,25 +3,20 @@
 // PR #386 (TheAifam5), round 190uo: inside the Flatpak (resources/linux/com.lynx_share.LYNX.flatpak.yml), plugins come
 // from the org.freedesktop.LinuxAudio.Plugins extensions, merged at /app/extensions/Plugins/{vst3,clap,lv2,vst}
 // (the manifest's add-extensions entry). platform::standardPluginFolders() adds the ones that exist, only in a Flatpak;
-// native builds keep their folders as they were. Header-only so lynx_tests checks it with a fake FLATPAK_ID and folders.
+// native builds keep their folders as they were. Header-only so lynx_tests checks it with a fake marker file and folders.
 
-#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <system_error>
 
 namespace lynx::flatpak
 {
-// Flatpak puts /.flatpak-info in every sandbox (its own documented marker) and `flatpak run` sets FLATPAK_ID.
-// Either one counts: outside a Flatpak neither exists (a FLATPAK_ID leaked into a host process only makes LYNX look
-// for /app/extensions/Plugins, which a host does not have).
+// Flatpak puts the regular file /.flatpak-info in every sandbox (its own documented marker); it alone decides. An
+// inherited FLATPAK_ID does not: a native build started from a Flatpak keeps its plugin folders and its updater.
 inline bool running (const std::filesystem::path& info = "/.flatpak-info")
 {
     std::error_code ec;
-    if (std::filesystem::is_regular_file (info, ec))
-        return true;
-    const auto* id = std::getenv ("FLATPAK_ID");
-    return id != nullptr && *id != 0;
+    return std::filesystem::is_regular_file (info, ec);
 }
 
 inline constexpr const char* pluginExtensionRoot = "/app/extensions/Plugins";
