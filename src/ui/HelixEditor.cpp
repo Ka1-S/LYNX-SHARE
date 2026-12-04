@@ -1756,7 +1756,7 @@ public:
         unisonStack->setTooltip (tr ("Stack: unison voices an octave or a fifth apart"));
         for (int k = 0; k < 2; ++k)
             filterType[(std::size_t) k] = menu (Menu::of (page, [X, k] { return X (w::ext::filterType + k); }));
-        for (int j = 0; j < w::macroCount; ++j)
+        for (int j = 0; j < w::plusMacroCount; ++j) // (macros 1…4; 5…8 are Helix+ 2's row below: macros2, issue #396)
         {
             macros[(std::size_t) j] = knob (X (w::ext::macro + j), juce::String (j + 1));
             macroHandle[(std::size_t) j] = tab ("M" + juce::String (j + 1), [] { return false; }, [] {});
@@ -2057,7 +2057,7 @@ public:
             filterType[(std::size_t) k]->setBounds (f0.getX() + 16, f0.getY() + 20 + k * 22, f0.getWidth() - 22, 16);
         // macros: knob + handle
         const auto m0 = sections[4];
-        for (int j = 0; j < w::macroCount; ++j)
+        for (int j = 0; j < (int) macros.size(); ++j)
         {
             macros[(std::size_t) j]->setBounds (m0.getX() + 4 + j * 58, m0.getY() + 16, 38, 54);
             macroHandle[(std::size_t) j]->setBounds (m0.getX() + 42 + j * 58, m0.getY() + 34, 14, 16);
@@ -2246,8 +2246,13 @@ private:
     std::array<juce::Rectangle<int>, 23> sections {};
     std::array<Menu*, 2> warpMenu {}, filterType {};
     std::array<Ctl*, 2> warpAmt {};
-    std::array<Ctl*, 4> macros {};
-    std::array<Tab*, 4> macroHandle {};
+    // Helix+'s macros 1…4 (ext::macro + j, section 4); Helix+ 2's macros 5…8 are macros2 / macroHandle2 (section 13). Issue
+    // #396 (round 190uy): since 190ml made macroCount 8, the loops that fill and lay these out ran to 8 and wrote past both
+    // arrays (and bound knobs "5"…"8" to ext::macro + 4…7, which are the drawn-LFO and distortion values)
+    std::array<Ctl*, w::plusMacroCount> macros {};
+    std::array<Tab*, w::plusMacroCount> macroHandle {};
+    static_assert (w::plusMacroCount == 4 && w::ext::macro + w::plusMacroCount == w::ext::lfoDraw && w::plusMacroCount <= w::macroCount,
+                   "Helix+'s macro block: ext::macro … + 3, the rest are Helix+ 2's (macros2)");
     std::array<Tab*, 2> lfoDraw {};
     std::array<Tab*, 4> fxOn {};
     std::vector<Ctl*> fxKnobs;
