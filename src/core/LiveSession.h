@@ -39,6 +39,15 @@ constexpr int protocolVersion = 4;
 constexpr const char* settingsSyncSince = "0.1.32";
 // (a guest of the host's own version never gets the notice: test builds before the version bump, and 0.1.32 with 0.1.32)
 bool keepsOwnSettings (const std::string& guestVersion, const std::string& hostVersion);
+// Round 190uy: the first release that shares the Mixer's per-insert effects switch, pinned tracks and track / insert notes.
+// A copy before it still joins (the same protocol) but plays an insert whose effects are switched off with its effects on,
+// shows no pins or notes, and as the host puts a newer guest's back: the newer side says who should update.
+constexpr const char* insertItemsSince = "0.1.33";
+// (a copy of a release before insertItemsSince met by one of insertItemsSince or later; never between equal versions)
+bool missesInsertItems (const std::string& otherVersion, const std::string& ownVersion);
+// the "savedBy" stamp (the build that wrote it) at the head of a .lynx JSON text, "" when there is none: a guest reads the
+// host's version from the snapshot's song (every release's snapshot carries it; the protocol has no host version)
+std::string savedByOf (const std::string& projectJsonHead);
 // how many commits the host keeps to replay to someone who reconnects (§1.5; older: a fresh snapshot)
 constexpr std::size_t replayLimit = 4096;
 

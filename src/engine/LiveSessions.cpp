@@ -1460,8 +1460,17 @@ void LiveSessionManager::accept (int from)
     sendPeople (true);
     // round 190rj: a guest of 0.1.31.x keeps his own tempo and project settings against the host's: say who should update
     // (in place of the "joined" hint, which would replace it at once in the one hint line)
-    if (onHint && live::keepsOwnSettings (utf8 (peer.version), JUCE_APPLICATION_VERSION_STRING))
+    // round 190uy: a guest before 0.1.33 plays an insert whose effects are switched off with its effects on and shows no
+    // pinned tracks or notes: the same notice names those too (a 0.1.31.x guest misses both)
+    const bool keepsSettings = live::keepsOwnSettings (utf8 (peer.version), JUCE_APPLICATION_VERSION_STRING);
+    const bool missesItems = live::missesInsertItems (utf8 (peer.version), JUCE_APPLICATION_VERSION_STRING);
+    if (onHint && keepsSettings && missesItems)
+        onHint (tr ("{0} uses LYNX SHARE {1}: update it so the tempo, project settings, the Mixer's effects switches, pinned tracks and notes stay in sync",
+                    { name, peer.version }));
+    else if (onHint && keepsSettings)
         onHint (tr ("{0} uses LYNX SHARE {1}: update it so the tempo and project settings stay in sync", { name, peer.version }));
+    else if (onHint && missesItems)
+        onHint (tr ("{0} uses LYNX SHARE {1}: update it so the Mixer's effects switches, pinned tracks and notes stay in sync", { name, peer.version }));
     else if (onHint)
         onHint (tr ("{0} joined the live session", { name }));
     setState (State::live, tr ("Live"));
@@ -1712,7 +1721,17 @@ void LiveSessionManager::onSnapshot (const juce::var& m)
     if (resumed && onHint)
         onHint (tr ("You are back in the live session."));
     if (first && onHint)
-        onHint (tr ("You joined the live session. Your edits go to everyone."));
+    {
+        // round 190uy: a host before 0.1.33 puts this computer's Mixer effects switches, pinned tracks and notes back. Its
+        // version is the "savedBy" stamp at the head of the snapshot's song (no protocol change): say it, in place of the
+        // joined hint, which would replace it at once in the one hint line
+        const auto hostVersion = live::savedByOf (utf8 (m["song"].toString().substring (0, 1024)));
+        if (live::missesInsertItems (hostVersion, JUCE_APPLICATION_VERSION_STRING))
+            onHint (tr ("The host uses LYNX SHARE {0}: ask the host to update it so the Mixer's effects switches, pinned tracks and notes stay in sync",
+                        { str (hostVersion) }));
+        else
+            onHint (tr ("You joined the live session. Your edits go to everyone."));
+    }
 }
 
 void LiveSessionManager::onCommit (const juce::var& m)
