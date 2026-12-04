@@ -236,6 +236,9 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   song used to go back to its start at the end of the last clip, as FL Studio's Song mode does, and that jump cut every
   launched clip. With the loop region on, it still loops. The Pattern and Simple layouts keep FL Studio's loop at the
   song's end. Exports are unchanged.
+- The command palette's footer is easier to read (#395): each action and then its key as a key cap ("Pick: [Up / Down]
+  Run: [Enter]   Close: [Esc]", on macOS ↑ / ↓, ↩ and ⎋), with the item count on the far right ("1539 items", "1 item").
+  Suggested by stabbing-emoji.
 - **A click on the overview strip above the ruler no longer moves the view** (#383): only a drag does (from 4 px), as in
   FL Studio, so a click meant for the ruler that lands a little too high does nothing. Dragging the window, its edges
   (zoom) and dragging from anywhere on the strip work as before. Playlist and Piano roll; the Piano roll also gets the
@@ -386,6 +389,12 @@ The feature release. This section grows as the work lands in the 0.1.33 rollup.
   edge, Esc did nothing (in the Simple layout the click handed the keys to the main window). A click on the palette's
   edge now leaves the keys in its text box, so typing goes on, and Esc closes it even when nothing in it has the keys.
   Reported by stabbing-emoji.
+- macOS: texts that name a key show the Mac's key (#393). The Browser's search said "Search (Ctrl+F)", and Settings, hints,
+  tooltips and menus wrote "Ctrl" and "Alt" where the keys are ⌘ and ⌥. A text that names a shortcut now takes it from
+  your key map, written as macOS menus write keys ("Search (⌘F)", "⇧⌘Space"), so it shows #378's Mac keys and the keys
+  you set yourself; gestures say ⌘+click and ⌥ where they said Ctrl and Alt, in all 15 languages. Knob and plugin drags
+  that took only Control on a Mac (fine adjustment, reset) also take ⌘, as their texts say. Windows and Linux are
+  unchanged. Reported by stabbing-emoji.
 - Text that doesn't fit is cut with "…" instead of being squeezed (#379). Buttons, drop-downs, labels, menus, tabs and
   names narrowed their letters before cutting them, so the Playlist's snap box read "Line (follows zoom)" squashed; now
   the letters keep their shape and the text ends in "…" ("Line (follows zo…"); a cut button or label shows the whole
