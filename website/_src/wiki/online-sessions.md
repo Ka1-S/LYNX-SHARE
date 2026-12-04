@@ -110,7 +110,7 @@ A live session connects only while you are in one. Everything goes through the r
 ## Good to know
 
 - `Only their own part` is a courtesy between musicians, not copy protection. The package is a normal zip.
-- Everyone in a session must use LYNX SHARE 0.1.32. A guest on 0.1.31.x keeps its own tempo and project settings, and the host is told so. The package summary warns when the versions differ.
+- Everyone in a session should use LYNX SHARE 0.1.33. A guest on 0.1.32 can join and edit, but it plays an insert whose effects are switched off with its effects on, and it does not show pinned tracks or track and insert notes; neither side is told. In a session hosted on 0.1.32, a 0.1.33 guest's effects switch, pinned tracks and notes do not stay. A guest on 0.1.31.x also keeps its own tempo and project settings, and the host is told so. The package summary warns when the versions differ.
 - Not shared in a live session yet: VCAs, the main volume, modulators, the clip grid, grooves, mix snapshots and the Master's look. A change to one of them stays on your computer, and a hint says so the first time.
 - A guest whose connection drops reconnects by itself and keeps their edits.
 - If the host's LYNX SHARE closes during a session, the next start offers to resume it, and the guests reconnect by themselves.
