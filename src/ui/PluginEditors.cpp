@@ -1,4 +1,5 @@
 #include "ui/ModRing.h"
+#include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "engine/SafeWrite.h" // (rollup 0.1.32 step 6: Gross Beat's .fnv save, ui/GrossBeatEditor.inc)
 #include "ui/SlotWatch.h"
 #include "ui/WindowPlaces.h"
@@ -4076,7 +4077,7 @@ public: // (the class stays public from here, as before)
                 eqSelected = eqMainLevel;
                 eqDownPos = e.position;
                 eqDownWidth = fx->params[(std::size_t) peq::outputParam];
-                eqFine = e.mods.isCtrlDown();
+                eqFine = flmods::ctrl (e.mods);
                 eqWidthDrag = 0;
                 eqDragging = true;
                 ui::showValueTip (*this, juce::Rectangle<int> (6, 6).withCentre (e.getPosition()), mainLevelText());
@@ -4097,7 +4098,7 @@ public: // (the class stays public from here, as before)
         eqDragOffset = peqview::handlePosition (graph, fx->params, band, eqRange) - e.position;
         eqDownPos = e.position;
         eqDownWidth = fx->params[(std::size_t) peq::param (band, 3)];
-        eqFine = e.mods.isCtrlDown(); // "Ctrl+Click a Band to make fine adjustments"
+        eqFine = flmods::ctrl (e.mods); // "Ctrl+Click a Band to make fine adjustments"
         // "Shift+Click and move mouse left/right on Bands" (or the middle button) = bandwidth; with "Solo on Shift"
         // (FL's option, on: owner decision PL5) Shift+click "will momentarily solo the Band" and vertical moves set the
         // bandwidth "while in this mode"
@@ -4598,7 +4599,7 @@ public: // (the class stays public from here, as before)
         auto points = wsDragPoints;
         if (wsTension >= 0 && wsTension < (int) points.size())
         {
-            const auto dy = -(float) e.getDistanceFromDragStartY() / ((e.mods.isCtrlDown() ? 600.0f : 150.0f) * scale());
+            const auto dy = -(float) e.getDistanceFromDragStartY() / ((flmods::ctrl (e.mods) ? 600.0f : 150.0f) * scale());
             points[(std::size_t) wsTension].tension = juce::jlimit (-1.0f, 1.0f, wsTensionStart + wsTensionSign * dy);
             ui::showValueTip (*this, rectOf (item).toNearestInt(), tr ("Tension") + " " + juce::String (juce::roundToInt (points[(std::size_t) wsTension].tension * 100.0f)) + "%");
         }
@@ -4609,7 +4610,7 @@ public: // (the class stays public from here, as before)
             // FL: Shift keeps the level, Ctrl keeps the position
             if (e.mods.isShiftDown() && ! wsDownMods.isShiftDown())
                 v.y = points[(std::size_t) wsPoint].y;
-            if (e.mods.isCtrlDown())
+            if (flmods::ctrl (e.mods))
                 v.x = t[(std::size_t) wsPoint];
             flshape::moveWaveShaperPoint (points, wsPoint, v.x, v.y);
             const auto moved = flshape::waveShaperTimes (points);
@@ -5383,7 +5384,7 @@ public: // (the class stays public from here, as before)
     {
         if (modring::depthDragging()) // (round 190ox)
         {
-            modring::dragDepth (modDepthAnchor - e.position.y, e.mods.isCtrlDown() || e.mods.isShiftDown());
+            modring::dragDepth (modDepthAnchor - e.position.y, flmods::ctrl (e.mods) || e.mods.isShiftDown());
             repaint();
             return;
         }
@@ -5462,7 +5463,7 @@ public: // (the class stays public from here, as before)
         }
         if (sgDragging && dragItem >= 0)
         {
-            const auto v = juce::jlimit (0.0f, 1.0f, sgStart - (float) e.getDistanceFromDragStartY() / (e.mods.isCtrlDown() ? 800.0f : 200.0f));
+            const auto v = juce::jlimit (0.0f, 1.0f, sgStart - (float) e.getDistanceFromDragStartY() / (flmods::ctrl (e.mods) ? 800.0f : 200.0f));
             setSoundgoodizerAmount (v);
             ui::showValueTip (*this, rectOf (activeLayout().items[(std::size_t) dragItem]).toNearestInt(), juce::String (v * 100.0f, 0) + "%");
             return;
@@ -5512,7 +5513,7 @@ public: // (the class stays public from here, as before)
         {
             const auto r = rectOf (item);
             v = juce::jlimit (0.0, 1.0, (double) ((e.position.x - r.getX() - 4.0f * scale()) / juce::jmax (1.0f, r.getWidth() - 8.0f * scale())));
-            if (e.mods.isCtrlDown())
+            if (flmods::ctrl (e.mods))
                 v = drag.update (e, spec);
         }
         setValue (param, (float) v);

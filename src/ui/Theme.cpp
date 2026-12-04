@@ -1,4 +1,5 @@
 #include "ui/Theme.h"
+#include "ui/KeyText.h" // round 190uv (issue #393)
 #if JUCE_LINUX || JUCE_BSD
 namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58, issue #337)
 #endif
@@ -2321,6 +2322,16 @@ juce::Font LookAndFeel::getPopupMenuFont()
     return labelFont (menus::textSize());
 }
 
+// Issue #393 (round 190uv): a menu row's key written with Windows names ("Name\tCtrl+Shift+J", or JUCE's shortcut column) as the
+// platform writes it: "⇧⌘J" on a Mac. Elsewhere the text as it is.
+static juce::String menuKeyText (const juce::String& text)
+{
+    if (lynx::keytext::displayOs() != modmap::Os::mac)
+        return text;
+    const auto tab = text.indexOfChar ('\t');
+    return tab < 0 ? text : text.substring (0, tab + 1) + ui::keytext::chordText (text.substring (tab + 1));
+}
+
 void LookAndFeel::getIdealPopupMenuItemSize (const juce::String& text, bool isSeparator, int standardMenuItemHeight, int& idealWidth,
                                              int& idealHeight)
 {
@@ -2341,7 +2352,7 @@ void LookAndFeel::getIdealPopupMenuItemSize (const juce::String& text, bool isSe
     }
     idealHeight = standardMenuItemHeight > 0 ? standardMenuItemHeight : menus::itemHeight();
     const auto iconWidth = juce::roundToInt ((float) idealHeight * 0.8f);
-    const auto shown = text.removeCharacters (juce::String::charToString ((juce::juce_wchar) menumnemonic::mark)); // (an accelerator mark)
+    const auto shown = menuKeyText (text).removeCharacters (juce::String::charToString ((juce::juce_wchar) menumnemonic::mark)); // (an accelerator mark; issue #393: the Mac's key names)
     idealWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (font, shown)) + iconWidth + (menus::compact() ? 36 : idealHeight + 30);
 }
 
@@ -2377,9 +2388,11 @@ void LookAndFeel::getIdealPopupMenuItemSizeWithOptions (const juce::String& text
 }
 
 void LookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted,
-                                     bool isTicked, bool hasSubMenu, const juce::String& text, const juce::String& shortcutKeyText,
+                                     bool isTicked, bool hasSubMenu, const juce::String& rawText, const juce::String& rawShortcutKeyText,
                                      const juce::Drawable* icon, const juce::Colour* textColourToUse)
 {
+    const auto text = menuKeyText (rawText);
+    const auto shortcutKeyText = ui::keytext::chordText (rawShortcutKeyText);
     const auto look = menus::colours();
     if (isSeparator)
     {

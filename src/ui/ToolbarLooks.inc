@@ -99,8 +99,8 @@ void MainComponent::setUpLookParts()
     ui::setHint (keyMapButton, tr ("Key Map Mode: map computer keys to clips, scenes, buttons and controls (Ctrl+K)"));
     keyMapButton.onClick = [this] { setMapMode (getMapMode() == remotemap::Mode::key ? remotemap::Mode::off : remotemap::Mode::key); };
     midiMapButton.setText ("MIDI");
-    midiMapButton.setTooltip (tr ("MIDI Map Mode: map MIDI controls to clips, scenes, buttons and controls (Ctrl+M)"));
-    ui::setHint (midiMapButton, tr ("MIDI Map Mode: map MIDI controls to clips, scenes, buttons and controls (Ctrl+M)"));
+    midiMapButton.setTooltip (oskeysui::withoutMacMidiMapKey (tr ("MIDI Map Mode: map MIDI controls to clips, scenes, buttons and controls (Ctrl+M)")));
+    ui::setHint (midiMapButton, oskeysui::withoutMacMidiMapKey (tr ("MIDI Map Mode: map MIDI controls to clips, scenes, buttons and controls (Ctrl+M)")));
     midiMapButton.onClick = [this] { setMapMode (getMapMode() == remotemap::Mode::midi ? remotemap::Mode::off : remotemap::Mode::midi); };
 
     sessionViewButton.setTooltip (tr ("Session view: the clip grid (Tab)"));

@@ -403,7 +403,7 @@
             const auto& a = points[(std::size_t) lpDragTension - 1];
             const auto& b = points[(std::size_t) lpDragTension];
             const auto sign = b.y >= a.y ? -1.0f : 1.0f;
-            const auto dy = -(float) e.getDistanceFromDragStartY() / ((e.mods.isCtrlDown() ? 600.0f : 150.0f) * scale());
+            const auto dy = -(float) e.getDistanceFromDragStartY() / ((flmods::ctrl (e.mods) ? 600.0f : 150.0f) * scale());
             auto& t = points[(std::size_t) lpDragTension].tension;
             t = juce::jlimit (-1.0f, 1.0f, lpTensionStart + sign * dy);
             lpLastTension = t;

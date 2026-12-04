@@ -193,7 +193,7 @@
         auto points = mxDragPoints;
         if (mxDragTension >= 0 && mxDragTension < (int) points.size())
         {
-            const auto dy = -(float) e.getDistanceFromDragStartY() / ((e.mods.isCtrlDown() ? 600.0f : 150.0f) * scale());
+            const auto dy = -(float) e.getDistanceFromDragStartY() / ((flmods::ctrl (e.mods) ? 600.0f : 150.0f) * scale());
             auto& t = points[(std::size_t) mxDragTension].tension;
             t = juce::jlimit (-1.0f, 1.0f, mxTensionStart + mxTensionSign * dy);
             mxLastTension = t;

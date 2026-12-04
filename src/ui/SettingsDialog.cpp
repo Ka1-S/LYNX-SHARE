@@ -1,4 +1,5 @@
 #include "core/FlInstall.h"
+#include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/NativeEngines.h"
 #include "engine/FlStudio.h"
 #include "ui/SettingsDialog.h"
@@ -1660,7 +1661,7 @@ juce::String resetKeeps (SettingsPage page)
         case SettingsPage::extras: return tr ("The same as Recommended. Your automatic color and icon rules stay.");
         case SettingsPage::files: return tr ("This page lists your folders: remove one with its Remove button.");
         case SettingsPage::project:
-        case SettingsPage::info: return tr ("This page edits the project: Ctrl+Z undoes a change.");
+        case SettingsPage::info: return trKeys ("This page edits the project: {0} undoes a change.", { ui::keytext::action ("edit.undo") });
     }
     return {};
 }

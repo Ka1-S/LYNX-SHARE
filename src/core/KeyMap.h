@@ -56,8 +56,8 @@ struct Chord
 
 // "Ctrl+Shift+F4", "Alt+Up", "Numpad +", "Space"... (English key names, used in the JSON file and menus)
 std::string toString (const Chord& chord);
-// toString for the screen: on macOS with FL-for-Mac's key names (Ctrl -> ⌘, Alt -> ⌥; core/ModifierMap.h). The saved
-// keymap always uses toString.
+// toString for the screen, as the platform's menus write the key (issue #393, core/KeyText.h chordLabel): on macOS Apple's
+// style with FL-for-Mac's keys ("⇧⌘F": Ctrl -> ⌘, Alt -> ⌥). The saved keymap always uses toString.
 std::string displayString (const Chord& chord);
 std::optional<Chord> parseChord (const std::string& text);
 
@@ -296,7 +296,7 @@ namespace sheet
     // The row's keys with `map`: each shown action's first key; keys with the same modifiers joined ("Ctrl+A/C/X/V",
     // "Alt+Up/Down", "Numpad +/-"), four or more in a row as a range ("1..0"), the groups apart with " / "; the gesture
     // first ("Selector / Up/Down"; `gesture`: its translation, else the English one). An action without a key is left out.
-    // On macOS (`os`) with FL-for-Mac's key names.
+    // On macOS (`os`) with FL-for-Mac's keys in Apple's style ("⌘A/C/X/V", "⌥↑/↓"; issue #393).
     std::string keysText (const Row& row, const KeyMap& map, modmap::Os os = modmap::hostOs(), const std::string* gesture = nullptr);
 }
 

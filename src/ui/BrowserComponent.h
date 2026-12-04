@@ -192,6 +192,9 @@ public:
     void paintOverChildren (juce::Graphics& g) override; // the outline while a folder is dragged over
     bool folderDragOver = false;
     void reloadUserFolders() { rebuildRoots(); } // after the list changed elsewhere (Settings > Files)
+    // issue #393 (round 190uv): the texts naming a key, with the key map's keys as the platform writes them (after the keys changed)
+    void refreshKeyTexts();
+    juce::String searchPlaceholderForSnapshot() const { return searchBox.getTextToShowWhenEmpty(); } // (round 190uv's check)
     juce::Viewport* treeViewForTests() const noexcept { return treeView.get(); } // (round 190ou: --hwheel254test)
     void setSearchForSnapshot (const juce::String& text);
     // For snapshots: selects (and "previews" without sound) the first audio file under the first folder,

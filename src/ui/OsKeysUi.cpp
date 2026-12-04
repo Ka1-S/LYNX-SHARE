@@ -1,4 +1,5 @@
 #include "ui/OsKeysUi.h"
+#include "core/KeyText.h"
 
 #include <algorithm>
 
@@ -157,11 +158,14 @@ bool takeMacKey (const oskeys::Raw& key)
 
 juce::String withoutMacMidiMapKey (const juce::String& text)
 {
-    if (modmap::hostOs() != modmap::Os::mac)
+    if (keytext::displayOs() != modmap::Os::mac) // (issue #393: a check formats the Mac's texts on any platform)
         return text;
+    const auto macKey = juce::String::fromUTF8 ("\xe2\x8c\x98M"); // (issue #393: tr() writes Ctrl+M as ⌘M on a Mac)
     auto at = text.indexOf ("Ctrl+M");
     if (at < 0)
         at = text.indexOf ("Strg+M"); // (the German tables' Ctrl)
+    if (at < 0)
+        at = text.indexOf (macKey);
     if (at < 0)
         return text;
     // the parentheses around it, ASCII or full-width
@@ -173,7 +177,7 @@ juce::String withoutMacMidiMapKey (const juce::String& text)
         if (text[i] == ')' || text[i] == (juce::juce_wchar) 0xff09)
             close = i;
     if (open < 0 || close < 0)
-        return text.replace ("Ctrl+M", "MIDI").replace ("Strg+M", "MIDI");
+        return text.replace ("Ctrl+M", "MIDI").replace ("Strg+M", "MIDI").replace (macKey, "MIDI");
     return (text.substring (0, open).trimEnd() + text.substring (close + 1)).trimEnd();
 }
 

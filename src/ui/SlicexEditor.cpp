@@ -1,4 +1,5 @@
 #include "ui/SlicexEditor.h"
+#include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "engine/SafeWrite.h"
 
@@ -600,7 +601,7 @@ public:
         auto t = fromX (e.position.x);
         // Snap (round 190hz, EnvVisualMouseMove 0x853c40): the point's time to the time grid's step and its level to
         // 1/16, while Snap is on (Alt inverts it); never with Shift + Ctrl held
-        if (slicex::snapActive (snap, e.mods.isAltDown()) && ! (e.mods.isShiftDown() && e.mods.isCtrlDown()))
+        if (slicex::snapActive (snap, e.mods.isAltDown()) && ! (e.mods.isShiftDown() && flmods::ctrl (e.mods)))
         {
             t = slicex::snapToGrid (t, timeGrid().step);
             y = std::clamp (slicex::snapToGrid (y, slicex::levelGridStep), 0.0, 1.0);
@@ -630,7 +631,7 @@ public:
     {
         if (! timeAxis() || w.deltaY == 0.0f)
             return;
-        zoomAbout (slicex::wheelZoomFactor (w.deltaY > 0.0f ? 1.0 : -1.0, e.mods.isCtrlDown()),
+        zoomAbout (slicex::wheelZoomFactor (w.deltaY > 0.0f ? 1.0 : -1.0, flmods::ctrl (e.mods)),
                    std::clamp ((double) (e.position.x - area().getX()) / (double) area().getWidth(), 0.0, 1.0));
     }
 

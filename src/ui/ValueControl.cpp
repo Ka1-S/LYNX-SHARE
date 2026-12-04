@@ -1,4 +1,5 @@
 #include "ui/ValueControl.h"
+#include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 
 #include <cmath>
 
@@ -202,8 +203,8 @@ void ValueDrag::begin (const juce::MouseEvent& e, double value)
 {
     startValue = value;
     anchorY = e.position.y;
-    scale = controls::fineScale (e.mods.isCtrlDown(), e.mods.isShiftDown());
-    digitCtrl = e.mods.isCtrlDown();
+    scale = controls::fineScale (flmods::ctrl (e.mods), e.mods.isShiftDown());
+    digitCtrl = flmods::ctrl (e.mods);
     active = true;
 }
 
@@ -221,7 +222,7 @@ double ValueDrag::update (const juce::MouseEvent& e, const ValueSpec& spec)
     reportTweak (spec);
     if (spec.digitWheel) // round 190tv (FL 2026 live check): a step every 8 px (Ctrl 32), the value rounded half to even
     {
-        const auto ctrl = e.mods.isCtrlDown();
+        const auto ctrl = flmods::ctrl (e.mods);
         if (ctrl != digitCtrl) // switching mid-drag: continue from the value shown now
         {
             startValue = controls::digitWheelDrag (startValue, anchorY - e.position.y, digitCtrl, spec.minimum, spec.maximum);
@@ -230,7 +231,7 @@ double ValueDrag::update (const juce::MouseEvent& e, const ValueSpec& spec)
         }
         return controls::digitWheelDrag (startValue, anchorY - e.position.y, ctrl, spec.minimum, spec.maximum);
     }
-    const auto nowScale = controls::fineScale (e.mods.isCtrlDown(), e.mods.isShiftDown());
+    const auto nowScale = controls::fineScale (flmods::ctrl (e.mods), e.mods.isShiftDown());
 
     if (nowScale != scale) // switching mid-drag: continue from where the value is now
     {
@@ -245,7 +246,7 @@ double ValueDrag::update (const juce::MouseEvent& e, const ValueSpec& spec)
 
 bool isResetClick (const juce::MouseEvent& e) noexcept
 {
-    return e.mods.isMiddleButtonDown() || (e.mods.isLeftButtonDown() && e.mods.isAltDown() && ! e.mods.isCtrlDown());
+    return e.mods.isMiddleButtonDown() || (e.mods.isLeftButtonDown() && e.mods.isAltDown() && ! flmods::ctrl (e.mods));
 }
 
 namespace
@@ -280,7 +281,7 @@ std::optional<double> wheelValue (double value, const juce::MouseEvent& e, const
 
     const auto notches = (wheel.isReversed ? -1.0 : 1.0) * controls::wheelNotches (delta, wheelNotchSize());
     reportTweak (spec);
-    const auto fineCtrl = e.mods.isCtrlDown() && knobwheel::ctrlIsFine (knobwheel::mode()); // (#302: Ctrl turns it in "Only with Ctrl")
+    const auto fineCtrl = flmods::ctrl (e.mods) && knobwheel::ctrlIsFine (knobwheel::mode()); // (#302: Ctrl turns it in "Only with Ctrl")
     const auto pattern = layoutstyle::current() == layoutstyle::Style::pattern;
     if (pattern && onWheelStep && notches != 0.0) // round 190tv: FL merges a spin's notches into one undo step
         onWheelStep (spec.name);
@@ -306,7 +307,7 @@ std::optional<double> wheelValue (double value, const juce::MouseEvent& e, const
     return controls::wheelValueScaled (value, notches, spec.minimum, spec.maximum, controls::fineScale (fineCtrl, e.mods.isShiftDown()), spec.interval);
 }
 
-bool wheelTurnsKnobs (const juce::MouseEvent& e) noexcept { return knobwheel::turns (knobwheel::mode(), e.mods.isCtrlDown()); }
+bool wheelTurnsKnobs (const juce::MouseEvent& e) noexcept { return knobwheel::turns (knobwheel::mode(), flmods::ctrl (e.mods)); }
 
 // --- menu --------------------------------------------------------------------------------------
 
@@ -786,7 +787,7 @@ struct SliderContract final : juce::MouseListener
             return;
 
         configure (*s);
-        setFine (*s, controls::fineScale (e.mods.isCtrlDown(), e.mods.isShiftDown()));
+        setFine (*s, controls::fineScale (flmods::ctrl (e.mods), e.mods.isShiftDown()));
         juce::Component::SafePointer<juce::Slider> safe (s);
         auto set = [safe] (double v) {
             if (safe != nullptr)
@@ -806,7 +807,7 @@ struct SliderContract final : juce::MouseListener
     {
         if (auto* s = sliderOf (e.eventComponent); takesContract (s))
         {
-            setFine (*s, controls::fineScale (e.mods.isCtrlDown(), e.mods.isShiftDown()));
+            setFine (*s, controls::fineScale (flmods::ctrl (e.mods), e.mods.isShiftDown()));
             if (wantsValueTip (*s) && ! e.mods.isPopupMenu())
                 showValueTip (*s, s->getLocalBounds(), s->getTextFromValue (s->getValue()));
         }

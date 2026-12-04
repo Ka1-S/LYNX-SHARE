@@ -4,6 +4,7 @@
 #include "ui/DemoMode.h" // round 190pl
 #include "ui/PluginPresetMenu.h"
 #include "ui/UndoNameText.h" // round 190td
+#include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/ExternalDrag.h"
 #include "ui/GeneratorPresetMenu.h"
 #include "ui/FileChoosers.h"
@@ -4104,8 +4105,7 @@ BrowserComponent::BrowserComponent (AudioEngine& e, Role r)
     });
     focusWatcher = std::make_unique<FocusWatcher> (*this);
 
-    // (round 190oo CS-22: Live's short placeholder; the syntax example is in the hint below, it was cut at every width)
-    searchBox.setTextToShowWhenEmpty (tr ("Search (Ctrl+F)"), theme::colour::textDisabled);
+    refreshKeyTexts(); // (issue #393: "Search (⌘F)" on a Mac)
     searchBox.setComponentID ("browser.search"); // (round 190pl: --demo)
     searchBox.addListener (this);
     searchBox.setEscapeAndReturnKeysConsumed (true);
@@ -7971,6 +7971,12 @@ void BrowserComponent::savePrefs() const
     prefsFile().getParentDirectory().createDirectory();
     safewrite::replaceWithText (prefsFile(), text);
 }
+void BrowserComponent::refreshKeyTexts()
+{
+    // (round 190oo CS-22: Live's short placeholder; the syntax example is in the hint below, it was cut at every width)
+    searchBox.setTextToShowWhenEmpty (trKeys ("Search ({0})", { ui::keytext::action ("browser.search") }), theme::colour::textDisabled);
+}
+
 #include "ui/BrowserQol190qiParts.inc" // round 190qi: the parts that need the tree
 #include "ui/LoopBrowserParts.inc" // round gaps190kf
 } // namespace lynx

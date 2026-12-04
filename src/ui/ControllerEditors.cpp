@@ -1,4 +1,5 @@
 #include "ui/SlotWatch.h"
+#include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "ui/HintBar.h"
 #include "ui/WindowPlaces.h"
 #include "ui/WindowOwner.h"
@@ -527,7 +528,7 @@ public:
             bendSegment = handle;
             bendStartY = e.position.y;
             bendStart = c.tension[(std::size_t) handle];
-            fineFrom = { e.position.y, bendStart, e.mods.isCtrlDown() };
+            fineFrom = { e.position.y, bendStart, flmods::ctrl (e.mods) };
             repaint();
             return;
         }
@@ -554,7 +555,7 @@ public:
             bendSegment = segmentAt (c, e.position.x);
             bendStartY = e.position.y;
             bendStart = bendSegment >= 0 ? c.tension[(std::size_t) bendSegment] : 0.0f;
-            fineFrom = { e.position.y, bendStart, e.mods.isCtrlDown() };
+            fineFrom = { e.position.y, bendStart, flmods::ctrl (e.mods) };
         }
         if (dragged >= 0) // (FL's axis locks keep the point's position at the press)
             pressed = { c.time[(std::size_t) dragged], c.level[(std::size_t) dragged] };
@@ -566,7 +567,7 @@ public:
         if (bendSegment >= 0 && bendSegment < c.count - 1)
         {
             // FL: "Hold CTRL during adjustment to fine tune" (a tenth of the speed, from where Ctrl went down)
-            const auto fine = e.mods.isCtrlDown();
+            const auto fine = flmods::ctrl (e.mods);
             if (fine != fineFrom.fine)
                 fineFrom = { e.position.y, c.tension[(std::size_t) bendSegment], fine };
             // capture 190oa C5: 0.5 % a pixel (10 px up: 20 % -> 15 %), Ctrl ≈ 20× finer (0.025 %)
@@ -586,7 +587,7 @@ public:
         // the first point of a time curve stays at 0; a map's points move freely within 0..1
         // round 190oa (DP-71; capture 190oa C5, FL 2026): Shift or Ctrl while dragging a point keeps its level (it moves in
         // time only, a crosshair through it) — FL 2026 does both the same (its manual gives Ctrl the other axis)
-        const auto keepLevel = e.mods.isShiftDown() || e.mods.isCtrlDown(), keepTime = false;
+        const auto keepLevel = e.mods.isShiftDown() || flmods::ctrl (e.mods), keepTime = false;
         crosshair = keepLevel;
         c.time[(std::size_t) dragged] = dragged == 0 && axis == Axis::time ? 0.0f
                                         : keepTime                       ? juce::jlimit (lo, hi, pressed.x)

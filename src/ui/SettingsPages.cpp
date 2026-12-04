@@ -1,4 +1,5 @@
 #include "ui/AutoLookEditor.h"
+#include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/RemoteControl.h"
 #include "core/KnobWheel.h" // (issue #302, round 190sr)
 #include "core/MacMenuBar.h" // (issue #322, round 190sw)
@@ -704,7 +705,7 @@ public:
             scanAtStart.setTooltip (tr ("At every start, plugins newly added to your plugin folders are found in the background"));
             words (scanAtStart, "plugin scan rescan VST VST3 CLAP");
             menuEntry.setTooltip (tr ("Adds LYNX SHARE to the desktop's applications menu and opens .lynx files with it"));
-            typingPiano.setTooltip (tr ("The computer keyboard plays notes, as in FL Studio (Ctrl+T switches it)"));
+            typingPiano.setTooltip (trKeys ("The computer keyboard plays notes, as in FL Studio ({0} switches it)", { ui::keytext::action ("view.typingPiano") }));
             words (typingPiano, "computer keyboard musical typing QWERTY piano");
             keepEditors.setTooltip (tr ("On: a click on a channel button opens its editor and the editors already open stay"));
             firstChannel.setTooltip (tr ("When the pattern changes, the first channel with notes in it becomes the selected one"));
@@ -718,7 +719,7 @@ public:
             words (knobWheelBox, "scroll wheel knob fader accidental pan volume mouse");
             undoBox.setTooltip (tr ("How many steps Undo can go back. More steps use more memory"));
             words (undoBox, "undo history steps levels");
-            alternateUndo.setTooltip (tr ("On, as in FL Studio: Ctrl+Z keeps stepping back. Off: Ctrl+Z undoes, and pressed again it redoes"));
+            alternateUndo.setTooltip (trKeys ("On, as in FL Studio: {0} keeps stepping back. Off: {0} undoes, and pressed again it redoes", { ui::keytext::action ("edit.undo") }));
             words (alternateUndo, "undo redo Ctrl+Z");
             autosaveBox.setTooltip (tr ("How often a backup copy of the open project is written to the backup folder"));
             words (autosaveBox, "autosave auto save backup recovery crash");

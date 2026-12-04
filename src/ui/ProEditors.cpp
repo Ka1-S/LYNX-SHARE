@@ -1,4 +1,5 @@
 #include "ui/SlotWatch.h"
+#include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "ui/WindowPlaces.h"
 #include "ui/ProEditors.h"
 #include "ui/PluginEditors.h"
@@ -339,7 +340,7 @@ private:
         {
             const auto tr_ = gainTrack();
             auto x = (tr_.getBottom() - e.position.y) / tr_.getHeight();
-            if (e.mods.isCtrlDown()) x = v (0) + (x - v (0)) * 0.25f;
+            if (flmods::ctrl (e.mods)) x = v (0) + (x - v (0)) * 0.25f;
             set ({ { 0, juce::jlimit (0.0f, 1.0f, x) } });
             ui::showValueTip (*this, gainBox().toNearestInt(), tr ("Gain") + " " + text (0));
         }
@@ -2390,7 +2391,7 @@ private:
         if (dragBand < 0) return;
         const auto b = dragBand;
         const auto d = e.position - dragStart;
-        const auto fine = e.mods.isCtrlDown() ? 0.25f : 1.0f;
+        const auto fine = flmods::ctrl (e.mods) ? 0.25f : 1.0f;
         if (std::abs (d.y) > 2.0f || ! e.mods.isShiftDown())
             c.push_back ({ bp (b, fLevel), (float) ((juce::jlimit (-30.0, 30.0, dbAtY (dragStart.y + d.y * fine)) + 30.0) / 60.0) }); // round tp172b6 [EXEC]: the node is the band's level (60 px down: Band Level -5.00 dB; its Range stays)
         if (std::abs (d.x) > 3.0f && ! (e.mods.isShiftDown() && std::abs (d.y) > std::abs (d.x)))

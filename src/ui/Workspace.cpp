@@ -1,4 +1,5 @@
 #include "ui/Workspace.h"
+#include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/ViewExtras.h" // round 190so (#305)
 #include "core/KeyMap.h" // round 190uk (the Browser key of the empty-desktop line)
 #include "engine/SafeWrite.h"
@@ -1828,15 +1829,11 @@ void Workspace::paint (juce::Graphics& g)
         // issue #305 (round 190ri, yannikthegenius): the only useful thing on an empty desktop was a small line in the disabled
         // text colour, lost on the dark backdrop and on any workspace image. Now LYNX's empty-state card (Onboarding.cpp's
         // EmptyHintCard: bg2, the strong border, 8 px corners) with the line at the title size in the primary text colour
-        // (round 190uk: the Browser's key on this platform: GNOME keeps Alt+F8 for resizing windows, LYNX uses Shift+Alt+F8)
-        static const juce::String browserKey = [] {
-            const keys::KeyMap defaults;
-            const auto& chords = defaults.chordsFor ("panel.browser");
-            return chords.empty() ? juce::String() : juce::String (keys::toString (chords.front()));
-        }();
-        auto text = tr ("F5 Playlist   F6 Channel Rack   F7 Piano Roll   F9 Mixer   Alt+F8 Browser");
-        if (browserKey.isNotEmpty() && browserKey != "Alt+F8")
-            text = text.replace ("Alt+F8", browserKey);
+        // (round 190uk: the Browser's key on this platform: GNOME keeps Alt+F8 for resizing windows, LYNX uses Shift+Alt+F8;
+        // issue #393: the panels' keys from the live key map, as the platform writes them: ⌥F8 on a Mac)
+        const auto text = trKeys ("{0} Playlist   {1} Channel Rack   {2} Piano Roll   {3} Mixer   {4} Browser",
+                                  { ui::keytext::action ("panel.playlist"), ui::keytext::action ("panel.channelRack"), ui::keytext::action ("panel.pianoRoll"),
+                                    ui::keytext::action ("panel.mixer"), ui::keytext::action ("panel.browser") });
         const auto area = room.reduced (20);
         const juce::Font lineFont (font (type::title));
         const auto textWidth = textcache::stringWidth (lineFont, text);
