@@ -14,7 +14,7 @@
       "**Mixer and recording**: FL Studio's icon row and effects switch under every strip (#361), effects and whole tracks copied by dragging, as in FL Studio (#370), and an armed insert records the audio routed into it with no input (#371)."
     ],
     "better": [
-      "**Lighter** (measured on one PC, each against the code before it): FL's demo Exoplanet uses 4.6-6.2 % of one core while stopped (was 12.9 %), 8 x Surge XT take 353 MB (was 376; FL Studio 360), Ctrl+S no longer freezes the window, and undo keeps far less memory.",
+      "**Lighter** (measured on one PC, against 0.1.32): FL's demo Exoplanet uses 5.0 % of one core while stopped (was 12.7 %), 8 x Surge XT take 358 MB (was 380; FL Studio 360), Ctrl+S no longer freezes the window, and undo keeps far less memory.",
       "**Make it yours**: Customize › Menus (#300), your own toolbar presets (#297), commands pinned to the toolbar (#352), Find by keys in Manage shortcuts (#298), and on macOS the menus in the Mac menu bar (#322) and the system's own keys left to the system (#378, #393).",
       "**From contributors**: FL Studio's Save as window and the toolbar's hover outline by DERALKERAL (PRs #373, #374), the Piano roll's Shift selection extra by DERALKERAL (PR #384), a Flatpak manifest by TheAifam5 (PRs #382, #386, #391), and Pattern clips that always open the Piano roll and a new gear icon by FKHR26 (PRs #344, #326)."
     ],
@@ -22,7 +22,7 @@
       "**Changing the tempo with a long warped clip no longer freezes LYNX** (#381): the new stretch renders in the background while the clip keeps playing.",
       "**Linux**: closing Shrub's and other web-view plugins' editors no longer hangs LYNX (#359); drags from Qt, GTK and COSMIC file managers show their outline and drop into third-party plugin windows (#332, #334, #347); touchpad pinch zoom (#290).",
       "**Text that doesn't fit is cut with …** instead of squeezed (#379); the Chord helper reads the chords before the selected one (#369); Newtone's knobs move and keep their value (#372).",
-      "**Also fixed**: GitHub issues #331, #336, #337, #342, #346, #348, #350, #357, #360, #385, #387, #389 and #393, and the Discord reports on stretched loops and the Simple layout."
+      "**Also fixed**: GitHub issues #331, #336, #337, #342, #346, #348, #350, #357, #360, #385, #387, #389, #393 and #396, and the Discord reports on stretched loops and the Simple layout."
     ],
     "known": [
       "#199, #223, #253, #333 and #338 wait for the reporters' answers or files. The Mac menu bar and the macOS keys were tested on CI only. M4A / AAC samples on Linux need ffmpeg."

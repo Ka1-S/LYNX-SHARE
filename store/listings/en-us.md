@@ -63,16 +63,9 @@ LYNX SHARE is in alpha: expect rough edges, and please report problems on GitHub
 
 ## What's new
 
-LYNX SHARE 0.1.32 is a quality release. Saving on a full disk no longer destroys the project; exported .flp files no longer play as DC in FL Studio (export again .flp files made with 0.1.31, 0.1.31.1 or 0.1.31.2); .als exports no longer crash Live; tempo-synced CLAP plugins now follow the song. Everyone in an Online session should update. Also: FL Studio's Plugin options tab for 3x Osc, DX10, Granulizer and BeepMap, continuous scrolling, up to 25 mixer slots, fixes for reported issues and work by three contributors.
+LYNX SHARE 0.1.33 is a feature release. The FL Studio native plugins that needed FL Studio's own data now play without FL Studio installed, and the native effects get factory presets. New: pinned Playlist tracks, Master and return rows, stretch markers on audio clips, M4A and AAC samples, SoundFont, .gig and unprotected Kontakt .nki instruments in DirectWave, FL Studio's Save as window and its effects switch on every Mixer strip, effects dragged from one insert to another, armed inserts that record without an input, and a menu editor. Saving and tempo changes on warped audio no longer freeze the window, and stopped projects use less CPU. Imported FL Studio projects play their automation at FL Studio's timing. The first project opened after updating rebuilds its cached audio once. Online sessions now tell you when the other side uses 0.1.32, and opening Helix's window no longer overwrites memory.
 
-LYNX SHARE 0.1.31: a built-in Tracker that also opens tracker modules (.mod, .xm, .s3m, .it); LYNX Model, physical
-models of marimba, vibraphone, xylophone, glockenspiel, tubular bells and kalimba; JSFX effect and instrument scripts; a
-welcome card that sets up the right layout and a start page with your recent projects; a search that finds every command;
-two projects side by side with copy and paste between them; a Sections lane, a Chord lane with Smart Tempo and Track
-versions; automation write modes, Capture automation and modulators for any knob; FL Studio Mobile .flm export; Live's
-rack devices inline with a Macro Map and Solo / Cue in the Clip-launch layout; Duck under and Echo sends in the Simple
-layout; ARA plugins on a mixer insert; FL Studio projects that play closer to FL; and fixes for around 30 reported
-issues.
+LYNX SHARE 0.1.32 is a quality release. Saving on a full disk no longer destroys the project; exported .flp files no longer play as DC in FL Studio (export again .flp files made with 0.1.31, 0.1.31.1 or 0.1.31.2); .als exports no longer crash Live; tempo-synced CLAP plugins now follow the song. Everyone in an Online session should update. Also: FL Studio's Plugin options tab for 3x Osc, DX10, Granulizer and BeepMap, continuous scrolling, up to 25 mixer slots, fixes for reported issues and work by three contributors.
 
 ## Features
 

@@ -43,9 +43,9 @@ LYNX SHARE 目前為 Alpha 版：難免有不夠完善之處，遇到問題請�
 
 ## What's new
 
-LYNX SHARE 0.1.32 是一次品質版本。在已滿的磁碟上儲存不再毀掉專案；匯出的 .flp 在 FL Studio 中不再以 DC 形式播放（請重新匯出用 0.1.31、0.1.31.1 或 0.1.31.2 製作的 .flp）；匯出 .als 不再讓 Live 當機；與速度同步的 CLAP 外掛現在會跟隨歌曲。建議線上工作階段中的所有人都更新。另有：適用於 3x Osc、DX10、Granulizer 和 BeepMap 的 FL Studio Plugin options 分頁、連續捲動、最多 25 個混音器插槽、對已回報問題的修正，以及三位貢獻者的工作。
+LYNX SHARE 0.1.33 是一次功能版本。原本需要 FL Studio 自身資料的 FL Studio 原生外掛，現在不必安裝 FL Studio 也能發聲，原生效果器也有了原廠預設。新增：Playlist 中釘選的軌道、Master 與返回軌列、音訊片段上的伸縮標記、M4A 與 AAC 取樣、DirectWave 中的 SoundFont、.gig 與未加密的 Kontakt .nki 樂器、FL Studio 的 Save as 視窗及每個混音器通道上的效果開關、可從一個插入軌拖到另一個插入軌的效果、不需輸入即可錄音的待錄插入軌，以及選單編輯器。儲存時或為 warp 過的音訊改變速度時，視窗不再卡住，停止的專案佔用的 CPU 更少。匯入的 FL Studio 專案依 FL Studio 的時序播放自動化。更新後開啟的第一個專案會重建一次快取的音訊。線上工作階段現在會在對方使用 0.1.32 時提示，開啟 Helix 視窗也不再覆寫記憶體。
 
-LYNX SHARE 0.1.31：內建追蹤器，還能開啟追蹤器模組（.mod、.xm、.s3m、.it）；LYNX Model，馬林巴、顫音琴、木琴、鐘琴、管鐘和卡林巴的物理模型；JSFX 效果器和樂器腳本；會設定合適版面的歡迎卡片，以及帶最近專案的起始頁；可找到每個指令的搜尋；並排的兩個專案，之間可複製貼上；段落軌、帶Smart Tempo的和弦軌和軌道版本；自動化寫入模式、擷取自動化和適用於任一旋鈕的調變器；FL Studio Mobile .flm匯出；片段啟動工作流程中內嵌顯示的Live機架裝置，帶Macro Map和Solo / Cue；簡易工作流程中的閃避於和回聲傳送；混音插入軌上的ARA外掛；播放效果更接近FL的FL Studio專案；並修正了約30個已回報的問題。
+LYNX SHARE 0.1.32 是一次品質版本。在已滿的磁碟上儲存不再毀掉專案；匯出的 .flp 在 FL Studio 中不再以 DC 形式播放（請重新匯出用 0.1.31、0.1.31.1 或 0.1.31.2 製作的 .flp）；匯出 .als 不再讓 Live 當機；與速度同步的 CLAP 外掛現在會跟隨歌曲。建議線上工作階段中的所有人都更新。另有：適用於 3x Osc、DX10、Granulizer 和 BeepMap 的 FL Studio Plugin options 分頁、連續捲動、最多 25 個混音器插槽、對已回報問題的修正，以及三位貢獻者的工作。
 
 ## Features
 

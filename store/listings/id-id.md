@@ -49,16 +49,9 @@ LYNX SHARE masih dalam tahap alfa: mungkin masih ada kekurangan di sana-sini, ja
 
 ## What's new
 
-LYNX SHARE 0.1.32 adalah rilis kualitas. Menyimpan di disk penuh tidak lagi merusak proyek; file .flp hasil ekspor tidak lagi diputar sebagai DC di FL Studio (ekspor ulang file .flp dari 0.1.31, 0.1.31.1 atau 0.1.31.2); ekspor .als tidak lagi membuat Live crash; plugin CLAP yang sinkron tempo kini mengikuti lagu. Semua orang dalam sesi Online sebaiknya memperbarui. Juga: tab Plugin options FL Studio untuk 3x Osc, DX10, Granulizer, dan BeepMap, scroll kontinu, hingga 25 slot mixer, perbaikan untuk masalah yang dilaporkan, dan karya tiga kontributor.
+LYNX SHARE 0.1.33 adalah rilis fitur. Plugin bawaan FL Studio yang membutuhkan data FL Studio sendiri kini berbunyi tanpa FL Studio terpasang, dan efek bawaan mendapat preset pabrik. Baru: trek yang disematkan di Playlist, baris Master dan return, penanda stretch pada klip audio, sampel M4A dan AAC, instrumen SoundFont, .gig, dan Kontakt .nki tanpa proteksi di DirectWave, jendela Save as FL Studio dan sakelar efeknya di setiap kanal Mixer, efek yang diseret dari satu insert ke insert lain, insert yang siap rekam tanpa input, dan editor menu. Menyimpan dan mengubah tempo pada audio yang di-warp tidak lagi membekukan jendela, dan proyek yang berhenti memakai lebih sedikit CPU. Proyek FL Studio yang diimpor memutar otomasinya dengan pewaktuan FL Studio. Proyek pertama yang dibuka setelah pembaruan membangun ulang audio cache-nya sekali. Sesi online kini memberi tahu saat pihak lain memakai 0.1.32, dan membuka jendela Helix tidak lagi menimpa memori.
 
-LYNX SHARE 0.1.31: Tracker bawaan yang juga membuka modul tracker (.mod, .xm, .s3m, .it); LYNX Model, model fisik
-marimba, vibraphone, xylophone, glockenspiel, tubular bells, dan kalimba; skrip efek dan instrumen JSFX; kartu
-sambutan yang menyiapkan tata letak yang tepat dan halaman awal dengan proyek terbaru-mu; pencarian yang menemukan
-setiap perintah; dua proyek berdampingan dengan salin dan tempel di antaranya; lajur bagian, lajur akor dengan Smart
-Tempo, dan versi trek; mode tulis otomasi, Capture automation, dan modulator untuk knob apa pun; ekspor .flm untuk FL
-Studio Mobile; perangkat rack Live secara inline dengan Macro Map dan Solo / Cue di Alur kerja peluncuran klip; Redam
-di bawah dan send Echo di Alur kerja sederhana; plugin ARA pada insert mixer; proyek FL Studio yang diputar lebih
-dekat ke FL; dan perbaikan untuk sekitar 30 masalah yang dilaporkan.
+LYNX SHARE 0.1.32 adalah rilis kualitas. Menyimpan di disk penuh tidak lagi merusak proyek; file .flp hasil ekspor tidak lagi diputar sebagai DC di FL Studio (ekspor ulang file .flp dari 0.1.31, 0.1.31.1 atau 0.1.31.2); ekspor .als tidak lagi membuat Live crash; plugin CLAP yang sinkron tempo kini mengikuti lagu. Semua orang dalam sesi Online sebaiknya memperbarui.
 
 ## Features
 

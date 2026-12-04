@@ -49,16 +49,9 @@ LYNX SHARE alfa aşamasındadır: bazı pürüzler olabilir, lütfen sorunları 
 
 ## What's new
 
-LYNX SHARE 0.1.32 bir kalite sürümüdür. Dolu bir diske kaydetmek artık projeyi yok etmez; dışa aktarılan .flp dosyaları FL Studio'da artık DC olarak çalmaz (0.1.31, 0.1.31.1 veya 0.1.31.2 ile yapılan .flp dosyalarını yeniden dışa aktarın); .als dışa aktarımları artık Live'ı çökertmez; tempoya senkron CLAP eklentileri artık şarkıyı izler. Bir Online oturumundaki herkesin güncellemesi önerilir. Ayrıca: 3x Osc, DX10, Granulizer ve BeepMap için FL Studio'nun Plugin options sekmesi, sürekli kaydırma, 25'e kadar mixer slotu, bildirilen sorunlar için düzeltmeler ve üç katkıda bulunanın çalışması.
+LYNX SHARE 0.1.33 bir özellik sürümüdür. FL Studio'nun kendi verilerine ihtiyaç duyan yerleşik FL Studio eklentileri artık FL Studio kurulu olmadan çalıyor ve yerleşik efektler fabrika ön ayarları alıyor. Yeni: Playlist'te sabitlenmiş parçalar, Master ve dönüş satırları, ses kliplerinde stretch işaretçileri, M4A ve AAC sample'ları, DirectWave'de SoundFont, .gig ve korumasız Kontakt .nki enstrümanları, FL Studio'nun Save as penceresi ve her mikser kanalında efekt anahtarı, bir insert'ten diğerine sürüklenen efektler, giriş olmadan kayıt yapan kayda hazır insert'ler ve bir menü düzenleyici. Kaydetme ve warp uygulanmış seste tempo değişikliği artık pencereyi dondurmuyor ve durdurulmuş projeler daha az CPU kullanıyor. İçe aktarılan FL Studio projeleri otomasyonlarını FL Studio'nun zamanlamasıyla çalıyor. Güncellemeden sonra açılan ilk proje önbellekteki sesini bir kez yeniden oluşturur. Çevrimiçi oturumlar artık karşı taraf 0.1.32 kullandığında bunu bildirir ve Helix penceresini açmak artık belleğin üzerine yazmaz.
 
-LYNX SHARE 0.1.31: tracker modüllerini (.mod, .xm, .s3m, .it) de açan yerleşik bir Tracker; marimba, vibrafon,
-ksilofon, glockenspiel, tüp çanlar ve kalimbanın fiziksel modelleri olan LYNX Model; JSFX efekt ve enstrüman
-script'leri; doğru yerleşimi kuran bir karşılama kartı ve son projelerinizin olduğu bir başlangıç sayfası; her komutu
-bulan bir arama; aralarında kopyala yapıştır olan yan yana iki proje; bir Bölümler şeridi, Smart Tempo'lu bir Akor
-şeridi ve Parça sürümleri; otomasyon yazma modları, Otomasyon yakala ve her düğme için modülatörler; FL Studio Mobile
-.flm dışa aktarma; Klip başlatma iş akışında Macro Map ve Solo / Cue ile satır içi Live rack cihazları; Basit iş
-akışında Altında kıs ve Eko send'leri; bir mixer insert'inde ARA plugin'leri; FL'ye daha yakın çalan FL Studio
-projeleri; ve bildirilen yaklaşık 30 sorun için düzeltmeler.
+LYNX SHARE 0.1.32 bir kalite sürümüdür. Dolu bir diske kaydetmek artık projeyi yok etmez; dışa aktarılan .flp dosyaları FL Studio'da artık DC olarak çalmaz (0.1.31, 0.1.31.1 veya 0.1.31.2 ile yapılan .flp dosyalarını yeniden dışa aktarın); .als dışa aktarımları artık Live'ı çökertmez; tempoya senkron CLAP eklentileri artık şarkıyı izler. Bir Online oturumundaki herkesin güncellemesi önerilir.
 
 ## Features
 
