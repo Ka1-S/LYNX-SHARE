@@ -573,12 +573,22 @@ public:
         r.removeFromTop (8);
         search.setBounds (r.removeFromTop (32));
         r.removeFromTop (8);
-        auto chipRow = r.removeFromTop (26);
-        for (auto* chip : chips)
+        // the chips flow onto a second row when the language's names don't fit on one (pt-BR, de at the default width)
         {
-            const auto w = buttonWidth (*chip, 26);
-            chip->setBounds (chipRow.removeFromLeft (w));
-            chipRow.removeFromLeft (6);
+            const auto width = r.getWidth();
+            int x = 0, y = 0;
+            for (auto* chip : chips)
+            {
+                const auto w = juce::jmin (width, buttonWidth (*chip, 26));
+                if (x > 0 && x + w > width)
+                {
+                    x = 0;
+                    y += 26 + 6;
+                }
+                chip->setBounds (r.getX() + x, r.getY() + y, w, 26);
+                x += w + 6;
+            }
+            r.removeFromTop (y + 26);
         }
         r.removeFromTop (10);
         auto footer = r.removeFromBottom (32);
@@ -832,6 +842,22 @@ std::vector<Row> Guide::rows() const
     return out;
 }
 
+// A main window is always shown and raised first (as its F-key would: it may be on screen but under another panel); a tool
+// window ("action:", which toggles) is opened only when its control isn't on screen yet
+juce::Component* Guide::openAndLocate (const Row& row)
+{
+    const auto panel = row.open.rfind ("panel:", 0) == 0;
+    if (panel && host.open)
+        host.open (row.open);
+    auto* found = locate (row);
+    if (found == nullptr && ! panel && ! row.open.empty() && host.open)
+    {
+        host.open (row.open);
+        found = locate (row);
+    }
+    return found;
+}
+
 juce::Component* Guide::locate (const Row& row) const
 {
     auto* window = host.window ? host.window() : nullptr;
@@ -874,12 +900,7 @@ bool Guide::showMe (const std::string& rowId, bool fromGuide)
     if (fromGuide)
         closeWindow();
     backToGuide = fromGuide;
-    auto* found = locate (*row);
-    if (found == nullptr && ! row->open.empty() && host.open)
-    {
-        host.open (row->open);
-        found = locate (*row);
-    }
+    auto* found = openAndLocate (*row);
     shownRow = *row;
     if (found != nullptr)
         showCoach (Mode::showMe, row, found);
@@ -957,12 +978,7 @@ void Guide::tourGo (int index)
     closeCoach();
     stop = index;
     backToGuide = false;
-    auto* found = locate (*row);
-    if (found == nullptr && ! row->open.empty() && host.open)
-    {
-        host.open (row->open);
-        found = locate (*row);
-    }
+    auto* found = openAndLocate (*row);
     shownRow = *row;
     if (found != nullptr)
         showCoach (Mode::tour, row, found);
