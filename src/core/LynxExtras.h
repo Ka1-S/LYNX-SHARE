@@ -314,6 +314,11 @@ inline constexpr Item items[] = {
     { "playlist.routingCables", TR_NOOP ("Playlist"), TR_NOOP ("Routing cables beside the Playlist tracks (LYNX)"),
       TR_NOOP ("A narrow column left of the Playlist's track headers draws the selected track's routing as cables: its route to the Master, its sends and sidechains to other inserts (red), and what comes into it (blue). Each cable ends at the row that shows that insert (a linked track, a Master or return row) or at a numbered tag. Point at a cable to read it, double-click it to open the Mixer there. FL Studio shows routing cables only in the Mixer. Also in the Playlist menu › View."),
       "ui-options.txt:routingCables" },
+    // issue #409 (round 190vm, yannikthegenius): FL's plain press on the ruler sets the song position, even inside a time
+    // selection (REA_rodada168t); FL moves a selection with Shift+drag and its nearer edge with a right-drag
+    { "playlist.timeSelectionDrag", TR_NOOP ("Playlist"), TR_NOOP ("Drag a time selection on the ruler: move it, or resize it at its edges (LYNX)"),
+      TR_NOOP ("On the Playlist's ruler a plain drag inside the time selection moves it, and its left and right edges are handles that make it longer or shorter. Off, as in FL Studio: a plain press on the ruler sets the song position; Shift+drag moves the selection and a right-drag moves its nearer edge. Always on in the Clip-launch and Simple layouts. Its only switch is here."),
+      "ui-options.txt:timeSelectionDrag" },
     // #295: REAPER's track meter with the dB marks and the peak; FL's header level is a 9 px stereo bar (round 190w)
     { "playlist.wideMeters", TR_NOOP ("Playlist"), TR_NOOP ("Wide track meters with the dB scale (LYNX)"),
       TR_NOOP ("The level meters at the right of the Playlist's track headers get wider, with the dB scale on tall rows and the highest peak since a reset above the bars (a click on it resets it, Alt+click every one). The header column gets a little wider, so the track names keep their room. Off, as in FL Studio: a thin stereo bar. Also in the Playlist menu › View › Track headers."),

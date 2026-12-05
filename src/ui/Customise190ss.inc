@@ -120,7 +120,8 @@ void MainComponent::initCustomise()
         if (safe == nullptr || ! toolbarextras::pinnedActions || e.kind == actionsearch::Kind::recent)
             return;
         const auto pinned = safe->isPinned (e.id);
-        menu.addItem (pinned ? tr ("Unpin from the toolbar") : tr ("Pin to toolbar"), [safe, id = e.id, name = juce::String::fromUTF8 (e.text.c_str())] {
+        // (issue #429, round 190vm: one name, the tick shows the state)
+        menu.addItem (tr ("Pin to toolbar"), true, pinned, [safe, id = e.id, name = juce::String::fromUTF8 (e.text.c_str())] {
             if (safe != nullptr)
                 safe->pinAction (id, name);
         });

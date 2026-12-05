@@ -43,6 +43,7 @@ std::uint64_t RoutingCablesView::cableSignature() const
     {
         mix (playlist.mixerRows->getY());
         mix (playlist.mixerRows->getHeight());
+        mix (playlist.mixerRows->contentOffset()); // (issue #410)
         for (const auto i : playlist.mixerRows->insertsShown())
             mix (i);
     }
@@ -100,8 +101,10 @@ RoutingCablesView::Layout RoutingCablesView::layout() const
         const auto& rows = playlist.mixerRows->insertsShown();
         for (int r = 0; r < (int) rows.size(); ++r)
         {
-            const auto area = playlist.mixerRows->rowArea (r).translated (0, playlist.mixerRows->getY());
-            const auto top = juce::jmax (area.getY(), playlist.mixerRows->getY() + MixerRowsView::dividerHeight);
+            // (issue #410, round 190vm: the part of the section in view; its rows may lie above or below it)
+            const auto area = playlist.mixerRows->rowArea (r).translated (0, playlist.mixerRows->getY() - playlist.mixerRows->contentOffset())
+                                  .getIntersection (playlist.mixerRows->getBounds());
+            const auto top = area.getY();
             if (area.getBottom() <= top)
                 continue;
             const auto centre = (float) (top + juce::jmin (area.getBottom() - top, 48) / 2);
