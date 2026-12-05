@@ -811,7 +811,10 @@ Layout morphineLayout()
 {
     Page p ("Morphine", 886, 368);
     p.section (4, 4, 270, 96, nullptr, boxed);
-    p.name (12, 8, 254, 40, "Morphine");
+    p.name (12, 8, 122, 40, "Morphine");
+    // issue #399 (round 190vd): FL's two lists of the top bar, the voices ("Mono" = one legato voice) and the glide mode
+    p.menu (140, 26, 58, 18, "Polyphony", TR_NOOP ("Poly"), "Mono|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32");
+    p.menu (204, 26, 62, 18, "Glide mode", TR_NOOP ("Glide mode"), "Bend VT|Held VT|Bend ST|Held ST");
     p.knob (20, 56, 28, "Transpose", TR_NOOP ("Transp"), bipolar);
     p.knob (90, 56, 28, "Fine", TR_NOOP ("Fine"), bipolar);
     p.knob (160, 56, 28, "Bend range", TR_NOOP ("Bend"));
