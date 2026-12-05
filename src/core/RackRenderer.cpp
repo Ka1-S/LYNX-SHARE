@@ -9094,6 +9094,9 @@ void RackRenderer::adoptAutomationValues (const RackRenderer& from, const int* a
 
 void RackRenderer::adoptUnits (const RackRenderer& from, const char* channels, const char* tracks) noexcept
 {
+    // issue #399 (round 190vd): the notes the other renderer started on these channels end here now
+    if (channels != nullptr)
+        scheduledNotes->adoptChannels (*from.scheduledNotes, channels, maxChannels);
     if (channels != nullptr)
         for (std::size_t c = 0; c < (std::size_t) maxChannels; ++c)
         {
@@ -9143,6 +9146,7 @@ void RackRenderer::adoptUnits (const RackRenderer& from, const char* channels, c
 
 void RackRenderer::silenceChannels (const RackState& state, const char* channels) noexcept
 {
+    scheduledNotes->forgetChannels (channels, maxChannels); // (round 190vd: their notes were ended here)
     for (std::size_t c = 0; c < state.instruments.size() && c < (std::size_t) maxChannels; ++c)
     {
         if (channels[c] == 0 || foreignChannel ((int) c))
