@@ -3,6 +3,31 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
+## 0.1.34 alpha (in progress)
+
+Collected by rollup 0.1.34 batch by batch; the release round writes the final text.
+
+**Added**
+- **LMMS projects** (#362): *File › Open*, a drop on the window and the Browser open LMMS 1.2 and 1.3 projects (`.mmp`,
+  `.mmpz`): Song Editor tracks with their patterns, the Beat/Bassline editor as patterns, sample tracks, automation of
+  volume, pan, pitch, mixer levels and tempo, and the FX mixer with its sends. TripleOscillator plays on 3x Osc,
+  AudioFileProcessor on the Sampler, Kicker on LYNX Kick, Sf2 Player on LYNX Soundfont, VeSTige as the VST plugin; the
+  rest is named in the import report.
+- **Ableton Live sets:** MIDI clip envelopes (Session automation) become pattern event lanes and go back on export for the
+  track's volume, pan and sends; one-shot clips keep their hidden notes in and out; *Create Follow Action Chain* (several
+  clips selected, Ctrl+Shift+Enter) in the Clip-launch clip menu and the Pattern layout's grid menu. Dropped audio is
+  auto-warped in the Clip-launch layout (Settings › LYNX extras; off in the Pattern layout).
+
+**Fixed**
+- The Up and Down keys in a menu or list taller than the screen scroll it, so the highlighted row stays in view (JUCE fix
+  66; before, it went off screen). Type-to-jump in a cut list is 0.1.33's fix, now numbered 65.
+
+**For developers**
+- Every rollup batch runs the release's Windows `--selftest` on a GitHub-hosted runner (Round build's selftest job).
+- The CI perf gate compares big200's output by its level (RMS and peak within 0.001 dB) instead of its exact hash, which
+  differs between AMD and Intel runners.
+- The site's social-preview picture takes the app's version from CMake.
+
 ## 0.1.33 alpha
 
 The feature release: FL Studio's native plugins without FL Studio installed and factory presets for the native effects,
