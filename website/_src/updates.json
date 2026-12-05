@@ -1,10 +1,10 @@
 [
   {
-    "version": "0.1.34-alpha",
-    "tag": "v0.1.34-alpha",
+    "version": "0.1.34-beta",
+    "tag": "v0.1.34-beta",
     "date": "2026-12-06",
-    "url": "https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.34-alpha",
-    "title": "The Linux crash fixed, LMMS projects, a Tools guide and a sample analyser",
+    "url": "https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.34-beta",
+    "title": "The first beta: the Linux crash fixed, LMMS projects, a Tools guide and a sample analyser",
     "summary": "LYNX SHARE 0.1.34 fixes the Linux crash of 0.1.33 when the mouse touched a tool's name bubble, opens LMMS projects, brings more of Ableton Live, adds a Tools guide with a tour of the main windows, an Analyse sample panel with the Browser's Recent downloads, and Diptych, a stereo dimension chorus, and makes exports to folders with letters such as ä or 例 work on Windows.",
     "new": [
       "**Linux: the 0.1.33 crash is fixed** (#401, #403): moving the mouse onto a tool's name bubble could crash LYNX SHARE on X11 and under Wayland. Every Linux user of 0.1.33 should update.",

@@ -1,5 +1,5 @@
 {
-"u.0.1.34.t": "Linux 崩溃已修复、LMMS 工程、工具指南和采样分析器",
+"u.0.1.34.t": "首个 beta 版：Linux 崩溃已修复、LMMS 工程、工具指南和采样分析器",
 "u.0.1.34.s": "LYNX SHARE 0.1.34 修复了 0.1.33 中鼠标碰到工具名称气泡时的 Linux 崩溃，能打开 LMMS 工程，带来更多 Ableton Live 支持，新增带主要窗口导览的工具指南、带浏览器“最近下载”的分析采样面板，以及立体声维度合唱 Diptych，并让导出到含 ä 或 例 等字符的文件夹在 Windows 上可用。",
 "u.0.1.34.n0": "<strong>Linux：0.1.33 的崩溃已修复</strong>（#401、#403）：把鼠标移到工具的名称气泡上，可能让 LYNX SHARE 在 X11 和 Wayland 下崩溃。所有使用 0.1.33 的 Linux 用户都应更新。",
 "u.0.1.34.n1": "<strong>LMMS 工程</strong>（#362）：LMMS 1.2 和 1.3 的 .mmp 和 .mmpz 文件打开时带有其轨道、样式、Beat/Bassline editor、采样轨道、自动化和 FX 混音台。",

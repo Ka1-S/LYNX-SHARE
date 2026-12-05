@@ -1,9 +1,9 @@
 ---
-source: 841575013e
+source: 845f812ba3
 ---
 LYNX SHARE to darmowy DAW o otwartym kodzie dla Windows, macOS i Linuksa z trzema układami w jednym programie. Domyślny jest układ Pattern: programujesz patterny w Channel Rack i Piano Roll, aranżujesz je w Playliście i miksujesz w Mixerze. Układ z uruchamianiem klipów uruchamia klipy i sceny z siatki, w stylu Ableton Live, a Prosty układ łączy przystępny, jednookienkowy styl BandLab ze sposobem pracy FL Studio Mobile. `Widok › Styl układu` przełącza między nimi w dowolnej chwili. Otwiera projekty FL Studio (`.flp`), sety Ableton Live (`.als`), projekty FL Studio Mobile (`.flm`), pliki DAWproject, projekty GarageBand i BandLab oraz moduły trackerowe, eksportuje `.flp`, `.als`, `.dawproject` i `.flm`, a zapisuje we własnym formacie `.lynx`.
 
-To wersja alfa. Spodziewaj się błędów i zapisuj często.
+To wersja beta. Spodziewaj się błędów i zapisuj często.
 
 ## Uruchomienie
 

@@ -1,5 +1,5 @@
 {
-"u.0.1.34.t": "Le plantage Linux corrigé, les projets LMMS, un Guide des outils et un analyseur de samples",
+"u.0.1.34.t": "La première bêta : le plantage Linux corrigé, les projets LMMS, un Guide des outils et un analyseur de samples",
 "u.0.1.34.s": "LYNX SHARE 0.1.34 corrige le plantage Linux de la 0.1.33 quand la souris touchait la bulle du nom d'un outil, ouvre les projets LMMS, apporte davantage d'Ableton Live, ajoute un Guide des outils avec une visite des fenêtres principales, un panneau Analyser le sample avec les Téléchargements récents du Browser, et Diptych, un chorus de dimension stéréo, et fait fonctionner sous Windows les exports vers des dossiers dont le nom contient des lettres comme ä ou 例.",
 "u.0.1.34.n0": "<strong>Linux : le plantage de la 0.1.33 est corrigé</strong> (#401, #403) : passer la souris sur la bulle du nom d'un outil pouvait faire planter LYNX SHARE sous X11 et sous Wayland. Tous les utilisateurs Linux de la 0.1.33 devraient mettre à jour.",
 "u.0.1.34.n1": "<strong>Projets LMMS</strong> (#362) : les fichiers .mmp et .mmpz de LMMS 1.2 et 1.3 s'ouvrent avec leurs pistes, patterns, Beat/Bassline editor, pistes de samples, automation et mixeur FX.",

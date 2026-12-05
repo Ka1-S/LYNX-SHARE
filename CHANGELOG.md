@@ -3,9 +3,13 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
-## 0.1.34 alpha (in progress)
+## 0.1.34 beta (in progress)
 
 Collected by rollup 0.1.34 batch by batch; the release round writes the final text.
+
+- **LYNX SHARE leaves alpha: this is the first beta.** The release is "LYNX SHARE 0.1.34 beta" (tag `v0.1.34-beta`, files
+  `LYNX-0.1.34-beta-...`). Nothing changes in how you update: 0.1.33 and older offer it through their Update button as
+  usual, and *Help › Go back to 0.1.33...* still returns to the last alpha.
 
 **Added**
 - **Diptych** (#398), a new built-in stereo **dimension chorus** (Mixer › LYNX SHARE effects; the plugin pack's

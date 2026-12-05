@@ -1,5 +1,5 @@
 {
-"u.0.1.34.t": "Il crash su Linux risolto, i progetti LMMS, una Guida agli strumenti e un analizzatore di sample",
+"u.0.1.34.t": "La prima beta: il crash su Linux risolto, i progetti LMMS, una Guida agli strumenti e un analizzatore di sample",
 "u.0.1.34.s": "LYNX SHARE 0.1.34 risolve il crash su Linux della 0.1.33 quando il mouse toccava la nuvoletta con il nome di uno strumento, apre i progetti LMMS, porta più Ableton Live, aggiunge una Guida agli strumenti con un tour delle finestre principali, un pannello Analizza sample con i Download recenti del Browser, e Diptych, un chorus di dimensione stereo, e fa funzionare su Windows le esportazioni in cartelle con lettere come ä o 例.",
 "u.0.1.34.n0": "<strong>Linux: il crash della 0.1.33 è risolto</strong> (#401, #403): muovere il mouse sulla nuvoletta con il nome di uno strumento poteva far andare in crash LYNX SHARE su X11 e sotto Wayland. Tutti gli utenti Linux della 0.1.33 dovrebbero aggiornare.",
 "u.0.1.34.n1": "<strong>Progetti LMMS</strong> (#362): i file .mmp e .mmpz di LMMS 1.2 e 1.3 si aprono con le loro tracce, pattern, Beat/Bassline editor, tracce di sample, automazione e mixer FX.",
