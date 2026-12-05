@@ -30,6 +30,8 @@
                    startupguard::decide (false, "LYNX session\nversion=0.1.33\npid=1\n", beforeWindow) == Why::none);
             check ("no unclean session: a normal start; --safe-mode: a safe start", startupguard::decide (false, {}, {}) == Why::none
                                                                                          && startupguard::decide (true, {}, {}) == Why::asked);
+            check ("a safe start that did not finish either: a clean start",
+                   startupguard::decide (false, header, { std::string (startupguard::safeStartStep), "crashed: backtrace" }) == Why::unfinishedSafe);
             check ("Windows line ends in the session file", startupguard::decide (false, "LYNX session\r\nstartupSteps=1\r\n", {}) == Why::unfinishedStart);
             check ("the set-aside names", startupguard::setAsideName ("workspace.txt") == "workspace (before safe start).txt"
                                               && startupguard::setAsideName ("main-window.txt") == "main-window (before safe start).txt");
@@ -51,6 +53,24 @@
                        && folder.getChildFile ("ui-options.txt").loadFileAsString() == "startPage=0",
                    names.joinIntoString (", "));
             check ("nothing to set aside: nothing renamed", setAsideForSafeStart (folder).isEmpty());
+            // the clean start (the safe start did not finish either): every settings file but the kept ones moves, nothing is lost
+            folder.getChildFile ("language.txt").replaceWithText ("de");
+            folder.getChildFile ("plugins.xml").replaceWithText ("<PLUGINS/>");
+            folder.getChildFile ("Windows").createDirectory();
+            folder.getChildFile ("Windows/1.json").replaceWithText ("{}");
+            folder.getChildFile ("Presets").createDirectory();
+            folder.getChildFile ("autosave").createDirectory();
+            const auto clean = moveForCleanStart (folder, "2026-12-06 09-00-00");
+            const auto into = folder.getChildFile (clean);
+            check ("a clean start moves the settings into a folder of their own, keeps the language and the folders",
+                   clean == "Settings before the clean start 2026-12-06 09-00-00" && into.getChildFile ("ui-options.txt").loadFileAsString() == "startPage=0"
+                       && into.getChildFile ("plugins.xml").existsAsFile() && into.getChildFile ("Windows/1.json").existsAsFile()
+                       && into.getChildFile ("workspace (before safe start).txt").existsAsFile() && ! folder.getChildFile ("ui-options.txt").exists()
+                       && folder.getChildFile ("language.txt").loadFileAsString() == "de" && folder.getChildFile ("Presets").isDirectory()
+                       && folder.getChildFile ("autosave").isDirectory(),
+                   clean);
+            check ("a second clean start with nothing to move: no folder", moveForCleanStart (folder, "2026-12-06 09-05-00").isEmpty()
+                                                                               && ! folder.getChildFile ("Settings before the clean start 2026-12-06 09-05-00").exists());
             folder.deleteRecursively();
         }
 

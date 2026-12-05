@@ -9,6 +9,11 @@
 // (both files kept, renamed, see setAsideNames), the in-process LV2 folder load and the start-up plugin scan. A notice
 // says so; the start after it is a normal one. `LYNX --safe-mode` asks for the same by hand.
 //
+// When the safe start does not finish either (#433's case: every start crashed in its first second, before the audio
+// device; only a fresh profile helped, so something in the settings themselves), the next start is a clean start: the
+// settings files are moved into a folder of their own ("Settings before the clean start <date>", nothing deleted), and
+// LYNX starts as on a fresh profile but for the language, the finished setup and the crash history (keptFiles).
+//
 // How a session tells that it finished starting: its session file (the crash guard's breadcrumbs, sessions/session-<pid>
 // .txt) carries the line "startupSteps=1" in its header and the step `finishedStep` once the start is through. A
 // session file without that header line is an older LYNX's (0.1.33 and before): it cannot tell, so it never asks for a
@@ -30,8 +35,9 @@ inline constexpr std::string_view safeStartStep = "safe start";
 enum class Why
 {
     none,
-    asked,          // LYNX --safe-mode
-    unfinishedStart // the last session ended before its start finished
+    asked,           // LYNX --safe-mode
+    unfinishedStart, // the last session ended before its start finished
+    unfinishedSafe   // ... and it was a safe start itself: a clean start (the settings set aside)
 };
 
 // True when the session file `text` (a whole sessions/session-<pid>.txt) is one that notes its start, and its steps
@@ -70,7 +76,12 @@ inline Why decide (bool askedOnCommandLine, std::string_view uncleanSessionText,
     if (askedOnCommandLine)
         return Why::asked;
     if (! uncleanSessionText.empty() && endedBeforeStartFinished (uncleanSessionText, uncleanSteps))
+    {
+        for (const auto& step : uncleanSteps)
+            if (step == safeStartStep)
+                return Why::unfinishedSafe;
         return Why::unfinishedStart;
+    }
     return Why::none;
 }
 
@@ -97,5 +108,22 @@ inline std::string setAsideName (const std::string& fileName)
 inline std::vector<std::string> setAsideFiles()
 {
     return { "main-window.txt", "workspace.txt" };
+}
+// A clean start: the settings folder's top-level entries that stay where they are (every other file, and the Windows
+// folder of the open windows' states, moves into the clean start's folder): the UI language, the finished setup and
+// onboarding (no first-run card), the crash history, the running sessions' markers; the folders (breadcrumbs, backups
+// and crash files, presets, the JSFX pack, plugins, earlier set-aside folders) all stay
+inline bool keptByCleanStart (const std::string& name, bool isFolder)
+{
+    if (isFolder)
+        return name != "Windows";
+    return name == "language.txt" || name == "setup-done.txt" || name == "onboarding.txt" || name == "crash-history.log"
+           || name.rfind ("session-running", 0) == 0 || name.rfind (".session-running", 0) == 0;
+}
+
+// The clean start's folder name for a date ("2026-12-06 09-30")
+inline std::string cleanStartFolder (const std::string& when)
+{
+    return "Settings before the clean start " + when;
 }
 } // namespace lynx::startupguard

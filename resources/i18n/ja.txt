@@ -14206,3 +14206,4 @@ countries: jp
 "The window and layout settings were kept as {0} in the settings folder." = "ウィンドウとレイアウトの設定は設定フォルダーに {0} として残してあります。"
 "The last project ({0}) is no longer there; the default template opened instead" = "前回のプロジェクト ({0}) が見つからないため、代わりにデフォルトのテンプレートを開きました"
 "The default template {0} could not be opened; LYNX SHARE's default project opened instead" = "デフォルトのテンプレート {0} を開けなかったため、代わりに LYNX SHARE のデフォルトのプロジェクトを開きました"
+"The last two starts of LYNX SHARE did not finish, so this one is a clean start: LYNX SHARE started with its default settings, as on a new computer (your language stays). Your settings were moved, not deleted, into the folder {0} in the settings folder; your projects are not touched. Copy files back from it one at a time to find the one that stopped the start." = "LYNX SHARE の直近 2 回の起動が完了しなかったため、今回はクリーンスタートです。新しいコンピューターと同じように既定の設定で起動しました (言語はそのままです)。設定は削除されず、設定フォルダー内のフォルダー {0} に移動しました。プロジェクトには触れていません。ファイルを 1 つずつ戻して、起動を妨げていたファイルを見つけてください。"

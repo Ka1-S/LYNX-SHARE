@@ -34,7 +34,12 @@ TEST (startup190vu_unfinished_start_makes_a_safe_start)
     // killed after the LV2 lines, before the window (issue #433): only the hang watch's lines, or none
     CHECK (decide (false, header, {}) == Why::unfinishedStart);
     CHECK (decide (false, header, { "UI not responding for 2 s", "UI responding again" }) == Why::unfinishedStart);
-    CHECK (decide (false, header, { std::string (safeStartStep) }) == Why::unfinishedStart); // (a safe start that did not finish either)
+    // a safe start that did not finish either: a clean start (issue #433: only a fresh profile helped)
+    CHECK (decide (false, header, { std::string (safeStartStep) }) == Why::unfinishedSafe);
+    CHECK (decide (false, header, { std::string (safeStartStep), "crashed: backtrace in autosave/crash 2026-12-05 22-00-34.txt" }) == Why::unfinishedSafe);
+    CHECK (decide (false, header, { std::string (safeStartStep), std::string (finishedStep) }) == Why::none);
+    // (#433's own sessions: crashed in the first second, before the audio device)
+    CHECK (decide (false, header, { "crashed: backtrace in autosave/crash 2026-12-05 22-00-34.txt" }) == Why::unfinishedStart);
     // through its start, then a crash: the next start is a normal one
     CHECK (decide (false, header, { std::string (finishedStep), "crashed: backtrace in autosave" }) == Why::none);
     // an older LYNX's session file has no startupSteps line: it cannot tell (0.1.33's sessions never cause a safe start)
@@ -45,6 +50,19 @@ TEST (startup190vu_unfinished_start_makes_a_safe_start)
     CHECK (decide (false, {}, {}) == Why::none);
     CHECK (decide (true, {}, {}) == Why::asked);
     CHECK (decide (true, header, { std::string (finishedStep) }) == Why::asked);
+}
+
+TEST (startup190vu_clean_start_keeps_language_setup_and_folders)
+{
+    using namespace lynx::startupguard;
+    for (const auto* kept : { "language.txt", "setup-done.txt", "onboarding.txt", "crash-history.log", "session-running-42.txt" })
+        CHECK (keptByCleanStart (kept, false));
+    for (const auto* moved : { "ui-options.txt", "workspace.txt", "main-window.txt", "plugins.xml", "new-project.txt", "recentes.txt", "keys.json" })
+        CHECK (! keptByCleanStart (moved, false));
+    for (const auto* folder : { "sessions", "autosave", "Presets", "JSFX pack", "Settings before the clean start 2026-12-06 09-00-00" })
+        CHECK (keptByCleanStart (folder, true));
+    CHECK (! keptByCleanStart ("Windows", true));
+    CHECK (cleanStartFolder ("2026-12-06 09-00-00") == "Settings before the clean start 2026-12-06 09-00-00");
 }
 
 TEST (startup190vu_set_aside_names)
@@ -71,6 +89,7 @@ TEST (startup190vu_safe_start_is_honoured_at_start)
     CHECK (decideAt != std::string::npos && engineAt != std::string::npos);
     CHECK (main.find ("lynx::startupguard::headerLine.data()") != std::string::npos);
     CHECK (main.find ("noteStartFinished();") != std::string::npos);
+    CHECK (main.find ("cleanStartFolder = moveForCleanStart (lynx::PluginHost::settingsFolder()") != std::string::npos);
     // the start page, the maximized window, a given project's plugins
     CHECK (main.find ("openTimeReport != juce::File() || lynx::platform::testMode())\n            && ! lynx::startupguard::active())") != std::string::npos);
     CHECK (main.find ("&& ! lynx::startupguard::active();") != std::string::npos);
