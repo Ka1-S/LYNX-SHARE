@@ -491,7 +491,7 @@
 #    ensureItemComponentIsVisible with wantedY < 0, only the rows scroll, the row ends clear of the scroll zones). A row
 #    already in view moves nothing. Checked by --round190vetest (also in --selftest).
 #
-# fix 190vq. (round 190vq, issue #411; the integration round gives it its number) macOS only,
+# 67. (round 190vq, issue #411; labelled "fix 190vq" on its branch, numbered 67 in rollup 0.1.34 batch 6) macOS only,
 #    juce_gui_basics/native/juce_NSViewComponentPeer_mac.mm: an Option + letter that is a dead key in the keyboard layout
 #    (⌥U, ⌥E, ⌥I, ⌥N, ⌥` on US and German Macs: the umlaut, accents and tilde waiting for the next letter) gives an empty
 #    `characters`, and JUCE sent a key press only once per character, so none at all: Alt+U (the Piano roll's Chopper, FL
@@ -827,9 +827,16 @@ function(lynx_patch_juce_file file)
             "                    const auto ptr = ports.getBufferForAudioOutput (i);|NL|                    std::fill (ptr, ptr + numSteps, 0.0f);|NL|"
             "                    const auto ptr = ports.getBufferForAudioOutput (i);|NL||NL|                    if (ptr != nullptr) // LYNX patch (fix 50): an output port the host left unconnected|NL|                        std::fill (ptr, ptr + numSteps, 0.0f);|NL|")
     elseif(file MATCHES "juce_NSViewComponentPeer_mac.mm$")
-        lynx_juce_fix("an Option dead key still presses its key (fix 190vq)" "LYNX patch (fix 190vq): an Option dead key"
+        # fix 67 was labelled "fix 190vq" on its branch: a JUCE copy patched then gets the new label, not a second patch
+        string(FIND "${text}" "LYNX patch (fix 190vq): an Option dead key" at_label_190vq)
+        if(NOT at_label_190vq EQUAL -1)
+            string(REPLACE "LYNX patch (fix 190vq): an Option dead key" "LYNX patch (fix 67): an Option dead key" text "${text}")
+            set(changed TRUE)
+            message(STATUS "LYNX: JUCE fix label renamed: fix 190vq -> fix 67")
+        endif()
+        lynx_juce_fix("an Option dead key still presses its key (fix 67)" "LYNX patch (fix 67): an Option dead key"
             "                    used |= handleKeyUpOrDown (true);|NL|                    used |= handleKeyPress (keyCode, textCharacter);|NL|                }|NL||NL|                return used;"
-            "                    used |= handleKeyUpOrDown (true);|NL|                    used |= handleKeyPress (keyCode, textCharacter);|NL|                }|NL||NL|                // LYNX patch (fix 190vq): an Option dead key (⌥U, ⌥E, ⌥I, ⌥N: no characters) still presses its key, so|NL|                // the app's Alt shortcuts work (JUCE sent nothing for it); text fields compose through the input context|NL|                if (unicode.isEmpty() && keyCode != 0 && ([ev modifierFlags] & NSEventModifierFlagOption) != 0|NL|                     && ([ev modifierFlags] & NSEventModifierFlagCommand) == 0)|NL|                {|NL|                    used |= handleKeyUpOrDown (true);|NL|                    used |= handleKeyPress (keyCode, 0);|NL|                }|NL||NL|                return used;")
+            "                    used |= handleKeyUpOrDown (true);|NL|                    used |= handleKeyPress (keyCode, textCharacter);|NL|                }|NL||NL|                // LYNX patch (fix 67): an Option dead key (⌥U, ⌥E, ⌥I, ⌥N: no characters) still presses its key, so|NL|                // the app's Alt shortcuts work (JUCE sent nothing for it); text fields compose through the input context|NL|                if (unicode.isEmpty() && keyCode != 0 && ([ev modifierFlags] & NSEventModifierFlagOption) != 0|NL|                     && ([ev modifierFlags] & NSEventModifierFlagCommand) == 0)|NL|                {|NL|                    used |= handleKeyUpOrDown (true);|NL|                    used |= handleKeyPress (keyCode, 0);|NL|                }|NL||NL|                return used;")
     elseif(file MATCHES "juce_CoreGraphicsContext_mac.mm$")
         lynx_juce_fix("no gradient flood from an empty path" "LYNX patch (issue #11): an empty path"
             "        CGContextReplacePathWithStrokedPath (context.get());|NL||NL|    ScopedCGContextState scopedState (context.get());"
@@ -1240,7 +1247,7 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_NamedPipe_posix.cpp") # (fix 63)
     # (macOS only, round 190vq: a Linux or Windows configure never rewrites it in a JUCE checkout that others share)
     if(APPLE)
-        lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_NSViewComponentPeer_mac.mm") # (fix 190vq)
+        lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_NSViewComponentPeer_mac.mm") # (fix 67)
     endif()
     # (Windows only, so a Linux or macOS configure never rewrites it in a JUCE checkout that others share)
     if(WIN32 OR CMAKE_SCRIPT_MODE_FILE)
