@@ -51,6 +51,7 @@ inline constexpr Plugin plugins[] {
     { "fx-crest-compressor", "Crest Compressor", "dynamics", TR_NOOP ("Style compressor with eleven styles, knee, range, look-ahead, a three-band side-chain EQ, character, oversampling and a live gain-reduction graph.") },
     { "fx-crossover", "Crossover", "eq", TR_NOOP ("A high-pass and a low-pass filter in one effect, each with its own cutoff and slope in decibels per octave, and a response display.") },
     { "fx-delay", "Delay", "delay", TR_NOOP ("Simple echo with time, feedback, damping, mix and a ping-pong switch. Time can follow the song tempo, and the display shows the repeats.") },
+    { "fx-diptych", "Diptych", "modulation", TR_NOOP ("Stereo dimension chorus: two modelled bucket-brigade delay lines swept in opposite directions by one LFO, with a compander on each line, modes 1 to 4 and their combinations, a balanced input drive and compander meters.") },
     { "fx-distortion", "Distortion", "distortion", TR_NOOP ("Drive-based distortion with tone, mix and output level, and a graph of the input to output curve.") },
     { "fx-distructor", "Distructor", "distortion", TR_NOOP ("Chain of up to four modules, distortion, filter, chorus or amp and cabinet, each with in, mix and out controls, followed by a soft clipper.") },
     { "fx-echoform", "Echoform", "delay", TR_NOOP ("Multi-mode echo with tape, bucket brigade, analog, digital, shifter, pitch and reverse characters, tempo sync, wow and flutter, and feedback past 100 percent.") },

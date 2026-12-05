@@ -10,6 +10,7 @@
 "c.fx-crest-compressor": "Compressor met elf stijlen, knee, range, look-ahead, een sidechain-EQ met drie banden, karakter, oversampling en een live gain-reduction-grafiek.",
 "c.fx-crossover": "Een high-pass- en een low-passfilter in één effect, elk met een eigen cutoff en helling in decibel per octaaf, en een responsdisplay.",
 "c.fx-delay": "Eenvoudige echo met time, feedback, damping, mix en een ping-pongschakelaar. De time kan het tempo van het nummer volgen en het display toont de herhalingen.",
+"c.fx-diptych": "Stereo-dimensionchorus: twee gemodelleerde bucket-brigade-vertragingslijnen die één LFO in tegengestelde richting beweegt, met een compander per lijn, modi 1 tot 4 en hun combinaties, een niveauneutrale ingangsdrive en compandermeters.",
 "c.fx-distortion": "Distortion op basis van drive, met tone, mix en uitgangsniveau, en een grafiek van de curve van ingang naar uitgang.",
 "c.fx-distructor": "Keten van maximaal vier modules, distortion, filter, chorus of versterker en speaker, elk met in-, mix- en uit-regelaars, gevolgd door een soft clipper.",
 "c.fx-echoform": "Multimode-echo met tape-, bucket-brigade-, analoge, digitale, shifter-, pitch- en reverse-karakters, tempo-sync, wow en flutter, en feedback boven 100 procent.",

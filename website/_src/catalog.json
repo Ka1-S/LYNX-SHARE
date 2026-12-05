@@ -635,6 +635,63 @@
   }
  },
  {
+  "id": "fx-diptych",
+  "name": "Diptych",
+  "cat": "modulation",
+  "flp": "",
+  "desc": "Stereo dimension chorus: two modelled bucket-brigade delay lines swept in opposite directions by one LFO, with a compander on each line, modes 1 to 4 and their combinations, a balanced input drive and compander meters.",
+  "img": "",
+  "wiki": {
+   "intro": "Diptych is LYNX's dimension-style chorus. It sends the sound through two modelled bucket-brigade delay lines that one slow LFO sweeps in opposite directions, so the sound gets wider and deeper without the usual chorus wobble. Each line has its own compander, emphasis and filters, so a hotter input makes it breathe and grit like the rack units of the 1980s. With Cross-mix fully up, the left and right outputs add up to the dry sound, so it stays safe in mono.",
+   "controls": [
+    [
+     "Mode",
+     "Buttons 1 to 4 sweep the lines deeper, from subtle to obvious. 1+4, 2+4 and 3+4 combine two buttons for a deeper, faster sweep. The peak pitch change stays under 8 cents."
+    ],
+    [
+     "Input",
+     "Drive into the delay lines, -12 dB to +24 dB. The output is lowered by the same amount, so the level stays the same while the sound goes from clean to dirty."
+    ],
+    [
+     "Stereo / Mono",
+     "Stereo runs the left input through one line and the right input through the other. Mono feeds the sum of both channels to both lines and both sides."
+    ],
+    [
+     "In / Out meter",
+     "The input peak after the Input gain, and the output peak."
+    ],
+    [
+     "Compander meter",
+     "Gain shows how much the compressor lifts a quiet input (up) or holds back a loud one (down); the expander after the lines undoes it. Line shows the level at the delay lines' limit: red means they saturate."
+    ],
+    [
+     "Line A / Line B display",
+     "The two sweeps over two LFO cycles, with a dot where the LFO is now, and the mode's rate and delay range."
+    ],
+    [
+     "Mix",
+     "Dry and effect balance. At the centre both play at full level; fully left is dry only, fully right the effect only."
+    ],
+    [
+     "Cross-mix",
+     "How much of the opposite line, inverted, each side gets. At 100 % the mono sum is exactly the dry sound; at 0 each side hears only its own line."
+    ],
+    [
+     "Noise",
+     "The hiss of the delay lines. The compander lowers it with the signal, and it stops on silence."
+    ],
+    [
+     "Output",
+     "Output trim, -12 dB to +12 dB."
+    ]
+   ],
+   "tips": [
+    "For 80s vocals start from the \"80s vocal\" preset (Mode 2); for wide guitars try \"Wide guitar\" (3+4).",
+    "Raise Input until the Line meter just touches red for a warmer, grittier sound; the level stays the same."
+   ]
+  }
+ },
+ {
   "id": "fx-distortion",
   "name": "Distortion",
   "cat": "distortion",
