@@ -2,7 +2,7 @@
 """Builds the MSIX package layout (the folder `makeappx pack /d` packs) for the Microsoft Store build (round 165n).
 
 Usage:
-  scripts/make-msix-layout.py --version 0.1.20[-alpha] --bin <folder with LYNX.exe> --out <layout folder>
+  scripts/make-msix-layout.py --version 0.1.34[-beta] --bin <folder with LYNX.exe> --out <layout folder>
                               [--identity-name N] [--publisher P] [--publisher-display D] [--display-name L]
                               [--test-identity]
                               [--extra file ...]
@@ -31,7 +31,7 @@ APP_FILES = ("LYNX.exe", "lynx-asio.dll", "onnxruntime.dll", "LYNX-bridge32.exe"
 
 
 def msix_version(version, store_build=0):
-    """'0.1.20' / '0.1.20-alpha' -> '0.1.200.0'; a hotfix '0.1.31.1-alpha' -> '0.1.311.0'. The Store reserves the fourth part (it must be 0), so a repackaged
+    """'0.1.20' / '0.1.20-alpha' -> '0.1.200.0' ('0.1.34-beta' -> '0.1.340.0': the stage is not in it); a hotfix '0.1.31.1-alpha' -> '0.1.311.0'. The Store reserves the fourth part (it must be 0), so a repackaged
     build of the same release (a resubmission after a failed certification) needs a higher third part: the third part
     is patch * 10 + store_build (0..9), which keeps every later release above every rebuild (0.1.209 < 0.1.210).
     0.1.20 shipped as 0.1.20.0, below all of these. Each part 0..65535."""

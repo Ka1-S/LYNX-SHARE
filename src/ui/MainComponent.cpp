@@ -15,6 +15,10 @@
 #include "core/Sections.h"
 #include "core/AutomationModes.h" // round 190pa (P21)
 #include "core/ChordLane.h"
+#include "core/UpdateCheck.h" // round 190vr: releaseTag (the Updates page anchor)
+#ifndef LYNX_RELEASE_STAGE // (CMakeLists.txt and scripts/build-windows-zig.sh define it: "beta" since 0.1.34)
+ #define LYNX_RELEASE_STAGE ""
+#endif
 #include "core/NoteChance.h" // round 190pm: Fill
 #include "core/EscClose.h"
 #include "core/DetailChain.h"
@@ -13668,7 +13672,9 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         menu.addItem (tr ("Manual (wiki)..."), [] { juce::URL (howto::siteUrl ("wiki/")).launchInDefaultBrowser(); });
         menu.addItem (tr ("FAQ and troubleshooting..."), [] { juce::URL (howto::siteUrl ("faq/")).launchInDefaultBrowser(); });
         menu.addItem (tr ("What's new in this version..."), [] {
-            juce::URL (howto::siteUrl ("updates/") + "#v" + juce::String (JUCE_APPLICATION_VERSION_STRING) + "-alpha").launchInDefaultBrowser();
+            // (round 190vr: the Updates page's anchor is the release tag, "v0.1.34-beta"; the stage comes from CMake)
+            juce::URL (howto::siteUrl ("updates/") + "#" + juce::String (lynx::update::releaseTag (JUCE_APPLICATION_VERSION_STRING, LYNX_RELEASE_STAGE)))
+                .launchInDefaultBrowser();
         });
         menu.addSeparator();
         // #228 (round 190nq); round 190rs (G-12): in Live's look "?" toggles the Info View, so the item shows the key that
