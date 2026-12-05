@@ -2555,6 +2555,20 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round190vqtest"))
+        {
+            // LYNX --round190vqtest report.txt [--round190vqshot prefix] (round 190vq, issues #411 / #407 / #412: FL's Piano roll
+            // Chopper window, Clone keeps the other patterns' names, the "Live / Reaper style" shortcut set; also in --selftest):
+            // src/Round190vqCheck.inc
+            juce::String log;
+            const auto i = args.indexOf ("--round190vqtest");
+            const auto s = args.indexOf ("--round190vqshot");
+            const auto result = round190vqCheck (log, s >= 0 ? args[s + 1].unquoted() : juce::String());
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190vq=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round190vltest"))
         {
             // LYNX --round190vltest report.txt [--round190vlshot prefix] (round 190vl, issues #401 / #403: the pointer on a
@@ -11948,6 +11962,9 @@ private:
         // small heights (src/Round190vlCheck.inc)
         juce::String round190vlLog;
         const auto round190vlResult = round190vlCheck (round190vlLog);
+        // round 190vq: #411 the Piano roll Chopper, #407 Clone keeps names, #412 the shortcut set (src/Round190vqCheck.inc)
+        juce::String round190vqLog;
+        const auto round190vqResult = round190vqCheck (round190vqLog);
         // round 190vi: #400, every export and save into Unicode folders and file names (src/engine/UnicodePath190viTest.cpp)
         juce::String round190viLog;
         const auto round190viResult = [&round190viLog] {
@@ -13489,7 +13506,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190vlResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -13646,6 +13663,7 @@ private:
                << "round190vd=" << round190vdResult << (round190vdResult == "OK" ? juce::String() : " | " + round190vdLog.replace ("\n", "; ")) << "\n"
                << "round190vh=" << round190vhResult << (round190vhResult == "OK" ? juce::String() : " | " + round190vhLog.replace ("\n", "; ")) << "\n"
                << "round190vl=" << round190vlResult << (round190vlResult == "OK" ? juce::String() : " | " + round190vlLog.replace ("\n", "; ")) << "\n"
+               << "round190vq=" << round190vqResult << (round190vqResult == "OK" ? juce::String() : " | " + round190vqLog.replace ("\n", "; ")) << "\n"
                << "round190vi=" << round190viResult << (round190viResult == "OK" ? juce::String() : " | " + round190viLog.replace ("\n", "; ")) << "\n"
                << "round190ue=" << round190ueResult << (round190ueResult == "OK" ? juce::String() : " | " + round190ueLog.replace ("\n", "; ")) << "\n"
                << "round190ug=" << round190ugResult << (round190ugResult == "OK" ? juce::String() : " | " + round190ugLog.replace ("\n", "; ")) << "\n"
@@ -24144,6 +24162,7 @@ private:
 #include "Round190ueCheck.inc" // round 190ue: PR #373, FL's Save as window for a new project
 #include "Round190vhCheck.inc" // round 190vh: the Browser lists m4a / aac, one audio list
 #include "Round190vlCheck.inc" // round 190vl: #401 / #403 the quick tip's bubble under the pointer, #402 dialogs at small heights
+#include "Round190vqCheck.inc" // round 190vq: #411 the Piano roll Chopper, #407 Clone keeps names, #412 the shortcut set
 #include "Round190ugCheck.inc" // round 190ug: the 0.1.34 Ableton Live study (.als clip envelopes, Create Follow Action Chain)
 #include "Round190uaCheck.inc" // round 190ua: issue #370, an effect dragged from a mixer slot onto another insert is copied
 #include "Round190ukCheck.inc" // round 190uk: issue #378, the keys each system keeps reach it

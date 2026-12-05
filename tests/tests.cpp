@@ -18288,3 +18288,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "AnalyseSample190vjTests.inc" // round 190vj (0.1.34 block C): the Analyse sample panel's logic, Recent downloads' watcher, links
 #include "Lmms190txTests.inc" // round 190tx (issue #362, queue 0.1.34 item 9): LMMS .mmp / .mmpz import (core/LmmsImport.h)
 #include "Crashes190vlTests.inc" // round 190vl (issues #401, #403, #402): the quick tip never asks its own scale; dialogs scroll above the buttons
+#include "Round190vqTests.inc" // round 190vq (issues #411, #407, #412): Chopper Group notes, Clone keeps names, the shortcut set
