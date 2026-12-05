@@ -14041,3 +14041,18 @@ countries: tr
 "Tools guide" = "Araç rehberi"
 "Multi-mode echo with tape, bucket brigade, analog, digital, shifter, pitch and reverse characters, tempo sync, wow and flutter, and feedback past 100 percent." = "Bant, bucket brigade, analog, dijital, shifter, pitch ve reverse karakterli çok modlu echo; tempo senkronu, wow ve flutter, yüzde 100'ün üzerinde feedback."
 "It is in the » menu: the toolbar has no room for it at this window size." = "» menüsünde: bu pencere boyutunda araç çubuğunda ona yer yok."
+
+# --- round 190vk (issue #398): Diptych, the dimension chorus
+"Each button sweeps the two delay lines deeper; the combinations (1+4, 2+4, 3+4) go deeper still and faster" = "Her düğme iki gecikme hattını daha derin tarar; kombinasyonlar (1+4, 2+4, 3+4) daha da derin ve hızlıdır"
+"Drives the delay lines from clean to dirty; the output is turned down by the same amount, so the level stays put" = "Gecikme hatlarını temizden kirliye sürer; çıkış aynı miktarda kısılır, böylece seviye değişmez"
+"Left: dry only; centre: dry and effect both at full level; right: effect only" = "Sol: yalnızca kuru; orta: kuru ve efekt ikisi de tam seviyede; sağ: yalnızca efekt"
+"How much of the other line, upside down, each side gets; turned fully up, the mono sum is exactly the dry sound" = "Her tarafın diğer hattan ters çevrilmiş olarak ne kadar aldığı; sonuna kadar açıkken mono toplam tam olarak kuru sestir"
+"The hiss of the delay lines; the compander lowers it with the signal" = "Gecikme hatlarının hışırtısı; kompander onu sinyalle birlikte azaltır"
+"Mono: both lines and both sides take the sum of the input's channels" = "Mono: iki hat ve iki taraf girişin kanallarının toplamını alır"
+"Trims the output level" = "Çıkış seviyesini ayarlar"
+"Stereo|Mono" = "Stereo|Mono"
+"Cross-mix" = "Çapraz karışım"
+"Diptych (the dimension chorus) is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})" = "Diptych (dimension chorus) bu sürümde yok: kendi slotunda kapalı bir Utility olur ve otomasyonu hiçbir şey yapmaz ({0})"
+"Line A" = "Hat A"
+"Line B" = "Hat B"
+"Stereo dimension chorus: two modelled bucket-brigade delay lines swept in opposite directions by one LFO, with a compander on each line, modes 1 to 4 and their combinations, a balanced input drive and compander meters." = "Stereo dimension chorus: tek bir LFO'nun zıt yönlerde taradığı iki modellenmiş bucket-brigade gecikme hattı, her hatta bir kompander, 1-4 modları ve kombinasyonları, dengeli giriş kazancı ve kompander göstergeleri."

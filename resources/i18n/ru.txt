@@ -14041,3 +14041,18 @@ countries: ru by kz
 "No tool matches \"{0}\"" = "Нет инструмента, подходящего к \"{0}\""
 "Tools guide" = "Руководство по инструментам"
 "It is in the » menu: the toolbar has no room for it at this window size." = "Он в меню »: при таком размере окна на панели инструментов для него нет места."
+
+# --- round 190vk (issue #398): Diptych, the dimension chorus
+"Each button sweeps the two delay lines deeper; the combinations (1+4, 2+4, 3+4) go deeper still and faster" = "Каждая кнопка качает обе линии задержки глубже; комбинации (1+4, 2+4, 3+4) ещё глубже и быстрее"
+"Drives the delay lines from clean to dirty; the output is turned down by the same amount, so the level stays put" = "Ведёт линии задержки от чистого звука к грязному; выход снижается на ту же величину, поэтому уровень не меняется"
+"Left: dry only; centre: dry and effect both at full level; right: effect only" = "Влево: только сухой; центр: сухой и эффект оба на полном уровне; вправо: только эффект"
+"How much of the other line, upside down, each side gets; turned fully up, the mono sum is exactly the dry sound" = "Сколько другой линии, в обратной фазе, получает каждая сторона; на максимуме моно-сумма точно равна сухому звуку"
+"The hiss of the delay lines; the compander lowers it with the signal" = "Шум линий задержки; компандер снижает его вместе с сигналом"
+"Mono: both lines and both sides take the sum of the input's channels" = "Моно: обе линии и обе стороны получают сумму входных каналов"
+"Trims the output level" = "Подстраивает выходной уровень"
+"Stereo|Mono" = "Стерео|Моно"
+"Cross-mix" = "Перекрёстное смешение"
+"Diptych (the dimension chorus) is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})" = "Diptych (dimension-хорус) нет в этой версии: он станет выключенным Utility в своём слоте, а его автоматизация ничего не делает ({0})"
+"Line A" = "Линия A"
+"Line B" = "Линия B"
+"Stereo dimension chorus: two modelled bucket-brigade delay lines swept in opposite directions by one LFO, with a compander on each line, modes 1 to 4 and their combinations, a balanced input drive and compander meters." = "Стерео-хорус типа dimension: две смоделированные линии задержки на приборах с зарядовой связью (BBD), которые один LFO качает в противоположные стороны, с компандером на каждой линии, режимами 1–4 и их сочетаниями, сбалансированным входным усилением и индикаторами компандера."

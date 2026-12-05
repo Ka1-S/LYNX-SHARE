@@ -14041,3 +14041,18 @@ countries: nl be
 "No tool matches \"{0}\"" = "Geen tool komt overeen met \"{0}\""
 "Tools guide" = "Toolgids"
 "It is in the » menu: the toolbar has no room for it at this window size." = "Het staat in het »-menu: de werkbalk heeft er bij deze venstergrootte geen ruimte voor."
+
+# --- round 190vk (issue #398): Diptych, the dimension chorus
+"Each button sweeps the two delay lines deeper; the combinations (1+4, 2+4, 3+4) go deeper still and faster" = "Elke knop beweegt de twee vertragingslijnen dieper; de combinaties (1+4, 2+4, 3+4) gaan nog dieper en sneller"
+"Drives the delay lines from clean to dirty; the output is turned down by the same amount, so the level stays put" = "Stuurt de vertragingslijnen van schoon naar vies; de uitgang gaat evenveel omlaag, dus het niveau blijft gelijk"
+"Left: dry only; centre: dry and effect both at full level; right: effect only" = "Links: alleen droog; midden: droog en effect allebei op vol niveau; rechts: alleen effect"
+"How much of the other line, upside down, each side gets; turned fully up, the mono sum is exactly the dry sound" = "Hoeveel van de andere lijn, omgekeerd, elke kant krijgt; helemaal open is de monosom precies het droge geluid"
+"The hiss of the delay lines; the compander lowers it with the signal" = "De ruis van de vertragingslijnen; de compander verlaagt die samen met het signaal"
+"Mono: both lines and both sides take the sum of the input's channels" = "Mono: beide lijnen en beide kanten krijgen de som van de ingangskanalen"
+"Trims the output level" = "Stelt het uitgangsniveau bij"
+"Stereo|Mono" = "Stereo|Mono"
+"Cross-mix" = "Kruismix"
+"Diptych (the dimension chorus) is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})" = "Diptych (de dimension-chorus) bestaat niet in deze versie: hij wordt een uitgeschakelde Utility in zijn slot, en zijn automatisering doet niets ({0})"
+"Line A" = "Lijn A"
+"Line B" = "Lijn B"
+"Stereo dimension chorus: two modelled bucket-brigade delay lines swept in opposite directions by one LFO, with a compander on each line, modes 1 to 4 and their combinations, a balanced input drive and compander meters." = "Stereo-dimensionchorus: twee gemodelleerde bucket-brigade-vertragingslijnen die één LFO in tegengestelde richting beweegt, met een compander per lijn, modi 1 tot 4 en hun combinaties, een niveauneutrale ingangsdrive en compandermeters."

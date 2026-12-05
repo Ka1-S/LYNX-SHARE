@@ -14041,3 +14041,18 @@ countries: tw hk mo
 "Tools guide" = "工具指南"
 "Multi-mode echo with tape, bucket brigade, analog, digital, shifter, pitch and reverse characters, tempo sync, wow and flutter, and feedback past 100 percent." = "多模式回音，有磁帶、斗鏈、類比、數位、移頻、移調和反向等特色，速度同步、wow 和 flutter，以及超過 100％ 的回饋。"
 "It is in the » menu: the toolbar has no room for it at this window size." = "它在 » 選單中：在此視窗大小下工具列放不下它。"
+
+# --- round 190vk (issue #398): Diptych, the dimension chorus
+"Each button sweeps the two delay lines deeper; the combinations (1+4, 2+4, 3+4) go deeper still and faster" = "每個按鈕讓兩條延遲線掃得更深；組合 (1+4、2+4、3+4) 更深也更快"
+"Drives the delay lines from clean to dirty; the output is turned down by the same amount, so the level stays put" = "把延遲線從乾淨推到髒；輸出按同樣的量降低，所以電平保持不變"
+"Left: dry only; centre: dry and effect both at full level; right: effect only" = "左：只有乾聲；中間：乾聲和效果都在滿電平；右：只有效果"
+"How much of the other line, upside down, each side gets; turned fully up, the mono sum is exactly the dry sound" = "每一側以反相接收多少另一條線；開到最大時，單聲道總和恰好是乾聲"
+"The hiss of the delay lines; the compander lowers it with the signal" = "延遲線的底噪；壓擴器隨訊號一起壓低它"
+"Mono: both lines and both sides take the sum of the input's channels" = "單聲道：兩條線和左右兩側都接收輸入聲道之和"
+"Trims the output level" = "調整輸出電平"
+"Stereo|Mono" = "立體聲|單聲道"
+"Cross-mix" = "交叉混合"
+"Diptych (the dimension chorus) is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})" = "Diptych（dimension 合唱）在此版本中不存在：它會變成所在插槽中一個關閉的 Utility，其自動化不起作用（{0}）"
+"Line A" = "線路 A"
+"Line B" = "線路 B"
+"Stereo dimension chorus: two modelled bucket-brigade delay lines swept in opposite directions by one LFO, with a compander on each line, modes 1 to 4 and their combinations, a balanced input drive and compander meters." = "立體聲 dimension 合唱：由一個 LFO 反向掃動的兩條桶鏈元件（BBD）延遲線模型，每條線一個壓擴器，模式 1 到 4 及其組合，電平不變的輸入驅動，以及壓擴器表頭。"

@@ -14211,3 +14211,18 @@ countries: br
 "No tool matches \"{0}\"" = "Nenhuma ferramenta corresponde a \"{0}\""
 "Tools guide" = "Guia de ferramentas"
 "It is in the » menu: the toolbar has no room for it at this window size." = "Está no menu »: a barra de ferramentas não tem espaço para ele neste tamanho de janela."
+
+# --- round 190vk (issue #398): Diptych, the dimension chorus
+"Each button sweeps the two delay lines deeper; the combinations (1+4, 2+4, 3+4) go deeper still and faster" = "Cada botão varre as duas linhas de atraso mais fundo; as combinações (1+4, 2+4, 3+4) vão mais fundo e mais rápido"
+"Drives the delay lines from clean to dirty; the output is turned down by the same amount, so the level stays put" = "Leva as linhas de atraso do limpo ao sujo; a saída baixa na mesma medida, então o nível fica igual"
+"Left: dry only; centre: dry and effect both at full level; right: effect only" = "Esquerda: só o seco; centro: seco e efeito ambos no nível cheio; direita: só o efeito"
+"How much of the other line, upside down, each side gets; turned fully up, the mono sum is exactly the dry sound" = "Quanto da outra linha, invertida, cada lado recebe; no máximo, a soma mono é exatamente o som seco"
+"The hiss of the delay lines; the compander lowers it with the signal" = "O chiado das linhas de atraso; o compander o abaixa junto com o sinal"
+"Mono: both lines and both sides take the sum of the input's channels" = "Mono: as duas linhas e os dois lados recebem a soma dos canais da entrada"
+"Trims the output level" = "Ajusta o nível de saída"
+"Stereo|Mono" = "Estéreo|Mono"
+"Cross-mix" = "Mistura cruzada"
+"Diptych (the dimension chorus) is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})" = "O Diptych (o chorus dimension) não existe nesta versão: ele vira um Utility desligado no mesmo slot, e a automação dele não faz nada ({0})"
+"Line A" = "Linha A"
+"Line B" = "Linha B"
+"Stereo dimension chorus: two modelled bucket-brigade delay lines swept in opposite directions by one LFO, with a compander on each line, modes 1 to 4 and their combinations, a balanced input drive and compander meters." = "Chorus estéreo dimension: duas linhas de atraso bucket-brigade modeladas, varridas em sentidos opostos por um LFO, com um compander em cada linha, modos 1 a 4 e suas combinações, ganho de entrada balanceado e medidores do compander."
