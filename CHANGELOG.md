@@ -19,6 +19,13 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   auto-warped in the Clip-launch layout (Settings › LYNX extras; off in the Pattern layout).
 
 **Fixed**
+- Notes deleted while a pattern plays no longer keep sounding (#399). With render-ahead on (the default), a chord
+  deleted just before the pattern looped could start once more in the part rendered ahead; when the channel then moved
+  back to the live part (a click on the Piano roll's keys, for example), nothing ended those notes, so the last chord
+  rang on with its keys lit on the Piano roll keyboard until Stop. Notes now end wherever the channel is rendered.
+  Morphine's Polyphony and Glide mode lists from FL Studio's top bar are now in its channel window: a preset set to
+  **Mono** (like FL's "LED Machina 1 FG") plays one note at a time, the last one of a chord, exactly as in FL Studio;
+  choose 2 to 32 voices to play chords. Reported by Jan12139.
 - The Up and Down keys in a menu or list taller than the screen scroll it, so the highlighted row stays in view (JUCE fix
   66; before, it went off screen). Type-to-jump in a cut list is 0.1.33's fix, now numbered 65.
 
@@ -424,13 +431,6 @@ changes that no longer freeze on warped clips and a Flatpak manifest. It closes 
   Since macros 5 to 8 were added, opening it filled eight macro slots into room for four: builds with libstdc++
   assertions (Fedora's RPM build, whose LV2 step opens the editor) aborted, and other builds overwrote memory. Its first
   macro row now holds macros 1 to 4 again, and 5 to 8 stay in their own row. Reported by ycollet.
-- Notes deleted while a pattern plays no longer keep sounding (#399). With render-ahead on (the default), a chord
-  deleted just before the pattern looped could start once more in the part rendered ahead; when the channel then moved
-  back to the live part (a click on the Piano roll's keys, for example), nothing ended those notes, so the last chord
-  rang on with its keys lit on the Piano roll keyboard until Stop. Notes now end wherever the channel is rendered.
-  Morphine's Polyphony and Glide mode lists from FL Studio's top bar are now in its channel window: a preset set to
-  **Mono** (like FL's "LED Machina 1 FG") plays one note at a time, the last one of a chord, exactly as in FL Studio;
-  choose 2 to 32 voices to play chords. Reported by Jan12139.
 - Exports with EQUO sound like playback again (#397). With "HQ for all plugins" on (the Export window's default), EQUO
   ran its bands an octave lower in the export, so the highs above 10 kHz came out 4 to 9 dB quieter than what you heard
   and the export sounded thinner. EQUO now renders as it plays, with or without that option; its own Oversample switch
