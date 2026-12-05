@@ -96,7 +96,7 @@ English and `PT` strings) remove "pending approval", and drop the SmartScreen no
 ### 5. Every release
 
 1. Bump `project(LYNX VERSION x.y.z)` in `CMakeLists.txt` (the only version source), commit, then
-   `git tag vX.Y.Z-alpha && git push origin vX.Y.Z-alpha`.
+   `git tag vX.Y.Z-beta && git push origin vX.Y.Z-beta` (the stage of `LYNX_RELEASE_STAGE`; "alpha" up to 0.1.33).
 2. The `Release` workflow starts; the `sign` job submits a signing request and waits.
 3. Open the request in <https://app.signpath.io> (you also get an e-mail), check that it comes from the expected
    commit and workflow run, and click **Approve** within 5 h 45 min (GitHub stops a hosted job at 6 h; if it times out, use the separate **Sign release** workflow, section 6).
@@ -112,7 +112,7 @@ most 5 h 45 min. The separate workflow [`sign-release.yml`](../.github/workflows
 release** › *Run workflow*) signs a release that already exists and can be run again as often as needed. It works on the
 files of the tag's draft or published release, so it is also the way to sign a release that was built unsigned.
 
-Inputs: `tag` (e.g. `v0.1.30-alpha`), `signing_request_id` (optional), `dry_run` (optional).
+Inputs: `tag` (e.g. `v0.1.34-beta`), `signing_request_id` (optional), `dry_run` (optional).
 
 1. **Run it with the tag.** Job `prepare` downloads `LYNX-<label>-windows-x64.zip` from the release and takes the unsigned
    `LYNX.exe` and `LYNX-bridge32.exe` out of it. Job `sign` submits them to SignPath with the same project

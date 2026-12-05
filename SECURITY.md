@@ -1,7 +1,7 @@
 # Security policy
 
 ## Supported versions
-Only the latest LYNX SHARE alpha release gets fixes. Please check the problem still happens there before reporting it.
+Only the latest LYNX SHARE release gets fixes. Please check the problem still happens there before reporting it.
 
 ## Reporting a vulnerability
 Please **don't open a public issue** for security problems (for example a crafted project, sample or preset file that makes LYNX SHARE run code, or a problem with the crash-report upload or the website).

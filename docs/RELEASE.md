@@ -63,8 +63,9 @@ Steps:
    the zip and `SHA256SUMS.txt` to `dist/`. NSIS: `makensis` on PATH, `$MAKENSIS`, or the NSIS zip release unpacked
    into `~/opt/nsis-<version>` (its `makensis.exe` runs through WSL interop). Quick installer check:
    `setup.exe /S /D=C:\some\test\folder`, then `C:\some\test\folder\Uninstall.exe /S`.
-4. `git tag vx.y.z-alpha && git push origin vx.y.z-alpha`; when the workflow finishes, edit the draft release notes
-   and publish it.
+4. `git tag vx.y.z-beta && git push origin vx.y.z-beta` (the suffix is `LYNX_RELEASE_STAGE` in `CMakeLists.txt`: "beta"
+   since 0.1.34, "alpha" up to 0.1.33; the workflow refuses any other); when the workflow finishes, edit the draft
+   release notes and publish it.
 5. Microsoft Store: with the `MSSTORE_*` secrets set, the workflow's *Microsoft Store submission* job has already sent
-   `LYNX-x.y.z-alpha-store.msix` as a new submission (`docs/STORE.md` › *Automatic Store submission*); without them,
+   `LYNX-x.y.z-beta-store.msix` as a new submission (`docs/STORE.md` › *Automatic Store submission*); without them,
    upload it by hand (`docs/STORE.md` › *Updating the Store version*).
