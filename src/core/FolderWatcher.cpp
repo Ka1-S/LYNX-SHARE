@@ -23,6 +23,11 @@
  #include <sys/eventfd.h>
  #include <sys/inotify.h>
  #include <unistd.h>
+#elif defined(__APPLE__)
+ #include <fcntl.h>
+ #include <sys/event.h>
+ #include <sys/time.h>
+ #include <unistd.h>
 #endif
 
 namespace lynx::folderwatch
@@ -34,8 +39,9 @@ using Clock = std::chrono::steady_clock;
 
 fs::path u8path (const std::string& s) { return fs::path ((const char8_t*) s.c_str()); }
 
-// every folder of a tree with its modification time (the tree itself first); empty when it is missing
-std::map<std::string, std::int64_t> folderTimes (const std::string& folder)
+// every folder of a tree with its modification time (the tree itself first); empty when it is missing. `recursive` =
+// false: the folder alone (round 190vj)
+std::map<std::string, std::int64_t> folderTimes (const std::string& folder, bool recursive = true)
 {
     std::map<std::string, std::int64_t> out;
     std::error_code ec;
@@ -49,6 +55,8 @@ std::map<std::string, std::int64_t> folderTimes (const std::string& folder)
         out[std::string ((const char*) s.data(), s.size())] = e ? 0 : (std::int64_t) t.time_since_epoch().count();
     };
     add (base);
+    if (! recursive)
+        return out;
     for (fs::recursive_directory_iterator it (base, fs::directory_options::skip_permission_denied, ec), end; it != end && ! ec; it.increment (ec))
     {
         std::error_code e;
@@ -62,10 +70,10 @@ std::map<std::string, std::int64_t> folderTimes (const std::string& folder)
 class Poll
 {
 public:
-    explicit Poll (const std::vector<std::string>& f) : folders (f)
+    Poll (const std::vector<std::string>& f, bool deep) : folders (f), recursive (deep)
     {
         for (const auto& folder : folders)
-            known.push_back (folderTimes (folder));
+            known.push_back (folderTimes (folder, recursive));
     }
 
     bool changed()
@@ -89,7 +97,7 @@ public:
                 }
             if (differs)
             {
-                known[i] = folderTimes (folders[i]);
+                known[i] = folderTimes (folders[i], recursive);
                 any = true;
             }
         }
@@ -98,6 +106,7 @@ public:
 
 private:
     std::vector<std::string> folders;
+    bool recursive = true;
     std::vector<std::map<std::string, std::int64_t>> known;
 };
 } // namespace
@@ -126,6 +135,9 @@ struct Watcher::Impl
 #elif defined(__linux__)
     int inotifyFd = -1, stopFd = -1;
     std::map<int, std::string> watches;
+#elif defined(__APPLE__)
+    int queue = -1, stopPipe[2] = { -1, -1 };
+    std::vector<int> folderFds;
 #endif
     std::unique_ptr<Poll> poll;
     std::atomic<int>* count = nullptr;
@@ -141,7 +153,7 @@ struct Watcher::Impl
         for (const auto& folder : folders)
         {
             const auto wide = u8path (folder).wstring();
-            const auto h = FindFirstChangeNotificationW (wide.c_str(), TRUE,
+            const auto h = FindFirstChangeNotificationW (wide.c_str(), options.recursive ? TRUE : FALSE,
                                                          FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE);
             if (h == INVALID_HANDLE_VALUE)
             {
@@ -170,6 +182,40 @@ struct Watcher::Impl
         }
         addWatches();
         how = "inotify";
+#elif defined(__APPLE__)
+        // (round 190vj: the top level only, one descriptor per folder; a whole tree stays on the poll)
+        if (options.recursive)
+            return;
+        queue = kqueue();
+        if (queue < 0 || pipe (stopPipe) != 0)
+        {
+            closeNative();
+            return;
+        }
+        fcntl (stopPipe[0], F_SETFL, O_NONBLOCK);
+        std::vector<struct kevent> changes;
+        struct kevent stop;
+        EV_SET (&stop, stopPipe[0], EVFILT_READ, EV_ADD | EV_CLEAR, 0, 0, nullptr);
+        changes.push_back (stop);
+        for (const auto& folder : folders)
+        {
+            const auto fd = open (folder.c_str(), O_EVTONLY);
+            if (fd < 0)
+            {
+                closeNative(); // (a missing folder: the poll sees it appear)
+                return;
+            }
+            folderFds.push_back (fd);
+            struct kevent e;
+            EV_SET (&e, fd, EVFILT_VNODE, EV_ADD | EV_CLEAR, NOTE_WRITE | NOTE_EXTEND | NOTE_ATTRIB | NOTE_RENAME | NOTE_DELETE, 0, nullptr);
+            changes.push_back (e);
+        }
+        if (kevent (queue, changes.data(), (int) changes.size(), nullptr, 0, nullptr) < 0)
+        {
+            closeNative();
+            return;
+        }
+        how = "kqueue";
 #endif
     }
 
@@ -178,7 +224,7 @@ struct Watcher::Impl
     void addWatches()
     {
         for (const auto& folder : folders)
-            for (const auto& [path, time] : folderTimes (folder))
+            for (const auto& [path, time] : folderTimes (folder, options.recursive))
             {
                 const auto wd = inotify_add_watch (inotifyFd, path.c_str(),
                                                    IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_MOVED_TO | IN_CLOSE_WRITE | IN_DELETE_SELF | IN_MOVE_SELF);
@@ -204,6 +250,19 @@ struct Watcher::Impl
             close (stopFd);
         inotifyFd = stopFd = -1;
         watches.clear();
+#elif defined(__APPLE__)
+        for (const auto fd : folderFds)
+            close (fd);
+        folderFds.clear();
+        for (auto& fd : stopPipe)
+            if (fd >= 0)
+            {
+                close (fd);
+                fd = -1;
+            }
+        if (queue >= 0)
+            close (queue);
+        queue = -1;
 #endif
     }
 
@@ -250,9 +309,21 @@ struct Watcher::Impl
                     p += sizeof (inotify_event) + e->len;
                 }
             }
-            if (newFolder)
+            if (newFolder && options.recursive)
                 addWatches();
             return any;
+        }
+#elif defined(__APPLE__)
+        if (queue >= 0)
+        {
+            struct kevent events[8];
+            timespec timeout { std::max (0, ms) / 1000, (long) (std::max (0, ms) % 1000) * 1000000L };
+            const auto n = kevent (queue, nullptr, 0, events, 8, &timeout);
+            bool any = false;
+            for (int i = 0; i < n; ++i)
+                if (events[i].filter == EVFILT_VNODE)
+                    any = true;
+            return any && ! stopping;
         }
 #endif
         // the poll: sleep (woken early by stop), then compare the folders' times
@@ -290,7 +361,7 @@ struct Watcher::Impl
             {
                 pending = false;
                 if (how == "poll")
-                    poll = std::make_unique<Poll> (folders); // (what was seen is the new normal)
+                    poll = std::make_unique<Poll> (folders, options.recursive); // (what was seen is the new normal)
                 count->fetch_add (1);
                 if (changed)
                     changed();
@@ -307,7 +378,7 @@ Watcher::Watcher (std::vector<std::string> folders, std::function<void()> change
     impl->count = &count;
     impl->openNative();
     if (impl->how == "poll")
-        impl->poll = std::make_unique<Poll> (impl->folders);
+        impl->poll = std::make_unique<Poll> (impl->folders, impl->options.recursive);
     impl->thread = std::thread ([i = impl.get()] { i->run(); });
 }
 
@@ -326,6 +397,12 @@ Watcher::~Watcher()
     {
         const std::uint64_t one = 1;
         [[maybe_unused]] const auto written = write (impl->stopFd, &one, sizeof (one));
+    }
+#elif defined(__APPLE__)
+    if (impl->stopPipe[1] >= 0)
+    {
+        const char one = 1;
+        [[maybe_unused]] const auto written = write (impl->stopPipe[1], &one, 1);
     }
 #endif
     if (impl->thread.joinable())

@@ -6,7 +6,8 @@
 // database folder the same way.
 //
 // One background thread per watcher, sleeping on the system's change notification where there is one (Windows:
-// FindFirstChangeNotification on the tree; Linux: inotify on every folder of the tree) and otherwise on a cheap poll
+// FindFirstChangeNotification on the tree; Linux: inotify on every folder of the tree; macOS, top level only: kqueue)
+// and otherwise on a cheap poll
 // (the folders' modification times, once a second: a file made, removed or renamed in a folder changes its time; the
 // tree is listed again only then). After a change it waits until the folder has been quiet for `quietMs` (at most
 // `maxDelayMs` after the first change) and then calls `changed` once, ON ITS OWN THREAD (the caller hands it over to
@@ -26,6 +27,10 @@ struct Options
     int maxDelayMs = 1500; // a folder that never stays quiet is still reported
     int pollMs = 1000;     // the fallback's period
     bool forcePoll = false; // tests: the fallback even where the system has notifications
+    // round 190vj (Recent downloads): false watches each folder's top level only (files made, removed or renamed directly
+    // in it), not its subfolders: a Downloads folder can hold large trees. On macOS this mode sleeps on kqueue (one
+    // descriptor per folder) instead of the poll.
+    bool recursive = true;
 };
 
 class Watcher
@@ -38,7 +43,7 @@ public:
     Watcher (const Watcher&) = delete;
     Watcher& operator= (const Watcher&) = delete;
 
-    // "windows", "inotify" or "poll": how it learns of changes (tests, the log)
+    // "windows", "inotify", "kqueue" or "poll": how it learns of changes (tests, the log)
     std::string method() const;
     int reports() const noexcept { return count.load(); } // how many times `changed` was called
 
