@@ -8,6 +8,13 @@ The short version of each release. The full notes, with measurements, known issu
 Collected by rollup 0.1.34 batch by batch; the release round writes the final text.
 
 **Added**
+- **Diptych** (#398), a new built-in stereo **dimension chorus** (Mixer › LYNX SHARE effects; the plugin pack's
+  *LYNX Diptych*, CLAP): two modelled bucket-brigade delay lines swept in opposite directions by one LFO, so a sound gets
+  wide and deep with almost no pitch wobble (under 8 cents). Each line has its own compander, emphasis and BBD filters,
+  so the *Input* drive takes it from clean to dirty while the output level stays the same. Modes 1 to 4 and 1+4, 2+4,
+  3+4; mono or stereo input; *Cross-mix* at 100 % makes the mono sum exactly the dry sound. Its window shows the two
+  sweeps, the In / Out levels and a compander meter (the compressor's gain and the level at the lines' limit). Presets
+  for each mode, *80s vocal* and *Wide guitar*.
 - **LMMS projects** (#362): *File › Open*, a drop on the window and the Browser open LMMS 1.2 and 1.3 projects (`.mmp`,
   `.mmpz`): Song Editor tracks with their patterns, the Beat/Bassline editor as patterns, sample tracks, automation of
   volume, pan, pitch, mixer levels and tempo, and the FX mixer with its sends. TripleOscillator plays on 3x Osc,
