@@ -23,6 +23,9 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   the clip grid's playhead column is cheaper than 0.1.32's again (0.1.33's text-never-squeezed change, #379, had made it
   about 1 % dearer). The Channel rack's automation rows and the toolbar's rounded wells draw on kept paths instead of
   building a new one per shape. The pixels are the same.
+- Live sets with many hidden notes (one-shot clips keep them since this version, e.g. 49,027 notes in the "Patience"
+  demo) no longer slow the clip grid or an edit: the clip grid's track titles look up their chain once per change, and
+  the edit snapshot skips sorting notes that are already in order. Every note is kept; the sound is the same.
 
 **Fixed**
 - Notes deleted while a pattern plays no longer keep sounding (#399). With render-ahead on (the default), a chord
