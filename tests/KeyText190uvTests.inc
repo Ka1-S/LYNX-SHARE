@@ -53,6 +53,8 @@ const Allowed allowed[] = {
     { "Key Map Mode: click an element, then press a computer key (Ctrl+K ends it)", false },
     { "Key Map Mode: map computer keys to clips, scenes, buttons and controls (Ctrl+K)", false },
     { "MIDI Map Mode: map MIDI controls to clips, scenes, buttons and controls (Ctrl+M)", false },
+    // Settings › General › Shortcut set (round 190vq, #412): what the other set's keys are, as written (not the user's key map)
+    { "FL Studio's keys, or Ableton Live's and REAPER's Ctrl+D for Duplicate (Deselect moves to Ctrl+Shift+A). Shortcuts you changed yourself stay.", false },
     // an example of what to type in the search box
     { "Search an action or a key (e.g. \"Ctrl+L\")", false },
 };

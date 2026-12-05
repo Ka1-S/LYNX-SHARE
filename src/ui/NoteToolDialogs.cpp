@@ -642,7 +642,6 @@ private:
             ++ring;
             labels[at]->setFont (theme::font (theme::type::small));
             labels[at]->setJustificationType (juce::Justification::centred);
-            labels[at]->setMinimumHorizontalScale (0.7f);
             if (! k.joinPrevious)
                 first = at;
         }

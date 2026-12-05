@@ -167,7 +167,10 @@
             check ("Alt+C clones no pattern", offline.getSong().patterns.size() == patternsBefore);
             main.runActionForSnapshot ("playlist.tool.pencil");
 
-            // 5. clone names
+            // 5. clone names: FL's numbering, so with the LYNX extra "Keep existing pattern names when cloning" (round 190vq,
+            // #407, on by default) off for this part; round190vq checks the extra's own naming
+            const auto keepBefore = patternclone::keepNames();
+            patternclone::keepNames() = false;
             for (int i = 0; i < 3; ++i)
                 main.runActionForSnapshot ("pattern.clone");
             {
@@ -179,6 +182,7 @@
             for (int i = 0; i < 2; ++i)
                 main.runActionForSnapshot ("pattern.clone");
             check ("Lead cloned twice", offline.getSong().patterns.back().name == "Lead #3", juce::String (offline.getSong().patterns.back().name));
+            patternclone::keepNames() = keepBefore;
 
             // 9. F12 and the Search palette
             main.runActionForSnapshot ("help.searchActions");
