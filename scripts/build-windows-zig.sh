@@ -15,6 +15,8 @@ TARGET=x86_64-windows-gnu
 # Single version source: project(LYNX VERSION x.y.z[.r]) in CMakeLists.txt (r: a hotfix, e.g. 0.1.31.1)
 VERSION="$(sed -n 's/^project(LYNX VERSION \([0-9]*\.[0-9]*\.[0-9]*\(\.[0-9]*\)\{0,1\}\).*/\1/p' CMakeLists.txt)"
 [[ -n "$VERSION" ]] || { echo "could not read the version from CMakeLists.txt" >&2; exit 1; }
+# the release stage (round 190vr): set(LYNX_RELEASE_STAGE "beta") in CMakeLists.txt, the suffix of the release tag
+STAGE="$(sed -n 's/^set(LYNX_RELEASE_STAGE "\([A-Za-z0-9.]*\)").*/\1/p' CMakeLists.txt)"
 
 mkdir -p "$OUT/juce" "$OUT/app" "$OUT/shim"
 
@@ -41,6 +43,7 @@ MODULES=(juce_core juce_data_structures juce_events juce_graphics juce_gui_basic
     echo '#define JUCE_USE_MP3AUDIOFORMAT 0' # MP3: src/engine/Mp3Format (minimp3), round 157b
     echo '#define JUCE_APPLICATION_NAME_STRING "LYNX"'
     echo "#define JUCE_APPLICATION_VERSION_STRING \"$VERSION\""
+    echo "#define LYNX_RELEASE_STAGE \"$STAGE\""
     for m in "${MODULES[@]}"; do echo "#define JUCE_MODULE_AVAILABLE_$m 1"; done
 } > "$OUT/JuceConfig.h.new"
 # only replace the file if it changed, so the module cache is not invalidated

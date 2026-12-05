@@ -137,6 +137,12 @@ int compare (const Version& a, const Version& b)
     return a.pre.size() == b.pre.size() ? 0 : (a.pre.size() < b.pre.size() ? -1 : 1);
 }
 
+std::string releaseTag (const std::string& version, const std::string& stage)
+{
+    const auto v = trim (version);
+    return "v" + v + (stage.empty() ? std::string() : "-" + stage);
+}
+
 // ================================================================================================================
 // a small JSON reader (enough for GitHub's answers)
 // ================================================================================================================

@@ -67,6 +67,12 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             tag="${GITHUB_REF_NAME#v}"
             [[ "$tag" == "$version" || "$tag" == "$version"-* ]] || { echo "::error::tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
+            # the release stage (round 190vr: 0.1.34 is the first beta): the tag carries CMake's LYNX_RELEASE_STAGE, so
+            # the package files are LYNX-<version>-<stage>-... (a v0.1.34-alpha tag by habit is refused here)
+            stage="$(sed -n 's/^set(LYNX_RELEASE_STAGE "\([A-Za-z0-9.]*\)").*/\1/p' CMakeLists.txt)"
+            if [[ -n "$stage" && "$tag" != "$version-$stage" ]]; then
+              echo "::error::tag $GITHUB_REF_NAME is not v$version-$stage (CMakeLists.txt: LYNX_RELEASE_STAGE \"$stage\")"; exit 1
+            fi
             label="$tag"
           else
             label="$version-${GITHUB_SHA::7}"

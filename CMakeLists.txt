@@ -3,7 +3,13 @@ cmake_minimum_required(VERSION 3.22)
 # macOS: Big Sur or newer (universal builds pass -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"); set before project()
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
 
-project(LYNX VERSION 0.1.33 LANGUAGES C CXX)
+project(LYNX VERSION 0.1.34 LANGUAGES C CXX)
+
+# The release stage (round 190vr): 0.1.34 is the first beta ("LYNX SHARE 0.1.34 beta", tag v0.1.34-beta). The app's
+# own version stays the bare number above (savedBy stamps, crash reports, the update check, live sessions); the stage
+# names the release tag, the package files (LYNX-<version>-<stage>-...) and the site's Updates anchor (#v<version>-<stage>).
+# release.yml refuses a tag whose suffix is not this stage. Earlier releases were "alpha" (v0.1.0-alpha ... v0.1.33-alpha).
+set(LYNX_RELEASE_STAGE "beta")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -926,7 +932,8 @@ if(LYNX_BUILD_APP)
         # MP3 is read by LYNX (src/engine/Mp3Format, minimp3; round 157b), not by JUCE's MP3AudioFormat
         JUCE_USE_MP3AUDIOFORMAT=0
         JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:LYNX,JUCE_PRODUCT_NAME>"
-        JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:LYNX,JUCE_VERSION>")
+        JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:LYNX,JUCE_VERSION>"
+        LYNX_RELEASE_STAGE="${LYNX_RELEASE_STAGE}")
 
     # per-platform audio drivers and plugin formats (docs/PLATFORMS.md)
     if(WIN32)
