@@ -1442,7 +1442,8 @@ private:
     mutable std::map<int, juce::Rectangle<int>> simpleNameBoxes; // (issue #470, round 190wm: the Simple header names' room, last paint)
     bool simpleNameHit (int track, juce::Point<int> p) const;
     bool liveStyle = false;
-    bool dragCopies = false; // the clips being moved are copies made at the press
+    bool dragCopies = false;
+    bool audioEditDuringGesture = false; // (a clip drag edited: the release flushes the deferred audio) // the clips being moved are copies made at the press
     arrange::TimeClip timeClipboard;
     trackclips::Carried timePatterns; // round 190ne: the track clips of timeClipboard
     std::int64_t lastTrackClipLength = 0; // round 190ne: the length a new track clip is drawn with (0: one bar)
