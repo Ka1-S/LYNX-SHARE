@@ -1,5 +1,6 @@
 #include "ui/FlMods.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
+#include "ui/ReusedPaths.h" // round 190vf (QUEUE-0.1.34 #16)
 #include "ui/HintBar.h"
 
 #include <cmath>
@@ -228,9 +229,9 @@ void drawLine (juce::Graphics& g, const std::vector<Item>& line, juce::Rectangle
             {
                 const auto cap = box.withSizeKeepingCentre (box.getWidth(), juce::jmin (box.getHeight(), keyFont.getHeight() + 5.0f));
                 g.setColour (colour::bg4);
-                g.fillRoundedRectangle (cap, radius::sm);
+                ui::paths::fillRoundedRectangle (g, cap, radius::sm);
                 g.setColour (colour::borderStrong);
-                g.drawRoundedRectangle (cap.reduced (0.5f), radius::sm, 1.0f);
+                ui::paths::drawRoundedRectangle (g, cap.reduced (0.5f), radius::sm, 1.0f);
                 g.setColour (colour::textPrimary);
                 g.setFont (keyFont);
                 g.drawText (item.text, cap, juce::Justification::centred, false);

@@ -1,6 +1,7 @@
 #include "ui/TextCache.h"
 #include "ui/SessionMixer.h"
 #include "ui/PaintAB.h"
+#include "ui/ReusedPaths.h" // round 190vf
 
 #include <algorithm>
 #include <cmath>
@@ -200,7 +201,7 @@ juce::Colour liveLevelColour (float db) noexcept
 
 juce::Font liveFont (float size = theme::type::caption, bool bold = false)
 {
-    return theme::font (size, bold).withHorizontalScale (1.12f); // (the clip grid's Live text: Live's wider face)
+    return theme::scaledFont (size, bold, 1.12f); // (the clip grid's Live text: Live's wider face; round 190vf: one cached font object)
 }
 
 // Live's volume field: one decimal, "0" at unity (live-session.png "-4.0", "-6.3", "0"; live-clipview "0.2", "-14.4")
@@ -333,6 +334,15 @@ void SessionMixerComponent::refreshCache() const
     }
     returnInserts = sessionmixer::returnsOf (song); // (round 190kc)
     allRows = sessionmixer::sendRows (song, inserts, maxSendRows);
+}
+
+// sessionmixer::returnLetter from the returns refreshCache keeps (the same list: returnsOf): "A" for the first return, ""
+// for an insert that is not one (round 190vf: returnLetter scanned the whole mixer into a new vector for every send knob)
+std::string SessionMixerComponent::returnLetterOf (int insert) const
+{
+    refreshCache();
+    const auto it = std::find (returnInserts.begin(), returnInserts.end(), insert);
+    return it == returnInserts.end() ? std::string() : std::string (1, (char) ('A' + (it - returnInserts.begin())));
 }
 
 sessionmixer::Strip SessionMixerComponent::stripFor (int column) const
@@ -980,6 +990,16 @@ void SessionMixerComponent::setValue (const Hit& hit, double v)
 
 // --- painting ---------------------------------------------------------------------------------------------------------
 
+// Round 190vf (QUEUE-0.1.34 #30): a strip the clip region misses is not drawn at all. A playhead column (14 px) crosses one or
+// two strips, yet every strip went through its texts, knobs and meters, which the renderer then clipped away: 41 % of the
+// clip grid's playhead column. The strip draws inside its own column; the margin keeps anything at its edge.
+bool SessionMixerComponent::stripInClip (const juce::Graphics& g, int column) const
+{
+    if (! ui::paintSavings())
+        return true;
+    return g.clipRegionIntersects (juce::Rectangle<int> (stripX (column), 0, stripWidth (column), getHeight()).expanded (16, 0));
+}
+
 void SessionMixerComponent::paint (juce::Graphics& g)
 {
     if (liveLook())
@@ -998,14 +1018,18 @@ void SessionMixerComponent::paint (juce::Graphics& g)
             const auto veil = deactivate::anyMarked (engine.getSong()); // (round 190ou: nothing looked up while none is)
             for (int t = std::max (0, scroll / std::max (1, columnWidth)); t < columns && stripX (t) < tracksWidth; ++t)
             {
+                if (! stripInClip (g, t))
+                    continue;
                 paintStripLive (g, t, selected);
                 if (veil)
                     paintDeactivatedVeil (g, t);
             }
         }
         for (int k = 0; k < returnColumns; ++k) // (round 190kc: the return strips)
-            paintStripLive (g, returnColumn (k), selected);
-        paintStripLive (g, mainColumn, selected);
+            if (stripInClip (g, returnColumn (k)))
+                paintStripLive (g, returnColumn (k), selected);
+        if (stripInClip (g, mainColumn))
+            paintStripLive (g, mainColumn, selected);
         return;
     }
     g.fillAll (c::bg2);
@@ -1017,14 +1041,18 @@ void SessionMixerComponent::paint (juce::Graphics& g)
         const auto veil = deactivate::anyMarked (engine.getSong()); // (round 190ou: nothing looked up while none is)
         for (int t = std::max (0, scroll / std::max (1, columnWidth)); t < columns && stripX (t) < tracksWidth; ++t)
         {
+            if (! stripInClip (g, t))
+                continue;
             paintStrip (g, t);
             if (veil)
                 paintDeactivatedVeil (g, t);
         }
     }
     for (int k = 0; k < returnColumns; ++k) // (round 190kc: the return strips)
-        paintStrip (g, returnColumn (k));
-    paintStrip (g, mainColumn);
+        if (stripInClip (g, returnColumn (k)))
+            paintStrip (g, returnColumn (k));
+    if (stripInClip (g, mainColumn))
+        paintStrip (g, mainColumn);
     // the sections' edges across the whole width, as the reference separates In/Out, Sends and Volume
     g.setColour (c::border);
     for (const auto y : { sections.io, sections.io + sections.sends, sections.io + sections.sends + sections.trackOptions,
@@ -1157,7 +1185,7 @@ void SessionMixerComponent::paintStrip (juce::Graphics& g, int column)
                 theme::fillRoundRect (g, act.toFloat(), 2.0f, m->muted ? c::bg4 : c::ledOn);
                 g.setColour (m->muted ? c::textSecondary : c::bg0);
                 g.setFont (theme::font (theme::type::small, true));
-                textcache::drawText (g, ret ? utf8 (sessionmixer::returnLetter (song, strip.insert)) : juce::String (column + 1), act, juce::Justification::centred, false);
+                textcache::drawText (g, ret ? utf8 (returnLetterOf (strip.insert)) : juce::String (column + 1), act, juce::Justification::centred, false);
                 drawToggle (g, partBounds (column, Part::solo), "S", m->solo, c::accent, hot (Part::solo));
             }
             paintMeter (g, strip.insert, partBounds (column, Part::fader));
@@ -1173,7 +1201,7 @@ void SessionMixerComponent::paintStrip (juce::Graphics& g, int column)
                 g.drawRoundedRectangle (arm.reduced (0.5f), 2.0f, 1.0f);
             }
             g.setColour (armed ? c::bg0 : c::textSecondary);
-            g.fillEllipse (arm.withSizeKeepingCentre (7.0f, 7.0f));
+            ui::paths::fillEllipse (g, arm.withSizeKeepingCentre (7.0f, 7.0f));
         }
     }
     paintCrossfadeSection (g, column, false); // (round 190kc)
@@ -1416,7 +1444,7 @@ void SessionMixerComponent::paintStripLive (juce::Graphics& g, int column, int s
             if (isAutomated ({ AutomationTargetKind::mixerSend, strip.insert, rows[(std::size_t) r], 0 })) // round 190lx (DL-59)
                 theme::drawLiveKnobAutomationLed (g, knob.toFloat());
             // (the letter: the row's return, A for the first; Live's -inf send keeps its letter lit)
-            const auto letter = sessionmixer::returnLetter (song, rows[(std::size_t) r]);
+            const auto letter = returnLetterOf (rows[(std::size_t) r]); // (round 190vf: from refreshCache's returns, not a scan per knob)
             text (letter.empty() ? juce::String::charToString ((juce::juce_wchar) ('A' + r % 26)) : utf8 (letter), { knob.getX(), knob.getY() + 21, knob.getWidth(), 8 },
                   juce::Justification::centred, lv::text);
         }
@@ -1492,7 +1520,7 @@ void SessionMixerComponent::paintStripLive (juce::Graphics& g, int column, int s
             liveWell (g, act, ! active ? lv::well : soloing ? liveSoloing : lv::on);
             g.setFont (liveFont (theme::type::body, true));
             // (round 190kc: a return's activator carries its letter, live-session.png x 1400..1424 y 727..750)
-            text (ret ? utf8 (sessionmixer::returnLetter (song, strip.insert)) : juce::String (column + 1), act, juce::Justification::centred,
+            text (ret ? utf8 (returnLetterOf (strip.insert)) : juce::String (column + 1), act, juce::Justification::centred,
                   ! active ? liveOffInk : soloing ? liveSoloingInk : lv::ink);
             g.setFont (liveFont());
             const auto solo = partBounds (column, Part::solo);
@@ -1531,13 +1559,13 @@ void SessionMixerComponent::paintStripLive (juce::Graphics& g, int column, int s
         liveWell (g, arm, fill);
         const auto disc = arm.toFloat().withSizeKeepingCentre (7.0f, 7.0f);
         g.setColour (armed ? lv::ink : lv::text);
-        g.fillEllipse (disc);
+        ui::paths::fillEllipse (g, disc);
         if (strip.notes)
         {
             const auto cx = disc.getCentreX() + 0.5f, cy = disc.getCentreY() + 1.0f;
             g.setColour (fill);
-            g.drawLine (cx, disc.getY() + 1.0f, cx, cy, 1.0f);
-            g.drawLine (cx, cy, cx - 2.0f, cy + 1.5f, 1.0f);
+            ui::paths::drawLine (g, { cx, disc.getY() + 1.0f, cx, cy }, 1.0f);
+            ui::paths::drawLine (g, { cx, cy, cx - 2.0f, cy + 1.5f }, 1.0f);
         }
     }
 }
@@ -1609,9 +1637,9 @@ void SessionMixerComponent::paintMeterLive (juce::Graphics& g, int insert, juce:
     {
         const juce::Point<float> tip { (float) meter.getX() - 2.5f, hy };
         g.setColour (lv::meterWell); // (its dark ring)
-        g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre (tip));
+        ui::paths::fillEllipse (g, juce::Rectangle<float> (6.0f, 6.0f).withCentre (tip));
         g.setColour (juce::Colour (0xff009aac));
-        g.fillEllipse (juce::Rectangle<float> (4.0f, 4.0f).withCentre (tip));
+        ui::paths::fillEllipse (g, juce::Rectangle<float> (4.0f, 4.0f).withCentre (tip));
     }
 }
 
