@@ -165,6 +165,15 @@ constexpr int letterOfKeyCode (int code) noexcept
     return code > ' ' && code < 0x7f ? (code >= 'a' && code <= 'z' ? code - 'a' + 'A' : code) : 0;
 }
 
+// Issue #412 (round 190vq): Settings › General › "Shortcut set". FL Studio's keys are the default; "Live / Reaper style"
+// gives Ctrl+D to Duplicate in the Piano roll and the Playlist, as Ableton Live and REAPER do (Ctrl+B stays a second key for
+// it), and FL's Ctrl+D (Deselect) moves to Ctrl+Shift+A. Only the actions still at their defaults move: the user's own keys
+// stay on top of either set. Saved in keys-set.txt beside keys.json ("fl" / "liveReaper").
+enum class ShortcutSet : std::uint8_t { fl, liveReaper };
+const char* shortcutSetId (ShortcutSet set) noexcept; // "fl", "liveReaper"
+ShortcutSet shortcutSetFromId (const std::string& id) noexcept; // FL's for anything else
+const char* shortcutSetName (ShortcutSet set) noexcept; // English, for the UI ("FL Studio", "Live / Reaper style")
+
 class KeyMap
 {
 public:
@@ -221,6 +230,9 @@ public:
     // it reads the same either way).
     void setFlFileKeys (bool on);
     bool flFileKeys() const noexcept { return flFile; }
+    // Issue #412: the set the defaults come from (see ShortcutSet); as setFlFileKeys, only the actions at their defaults move
+    void setShortcutSet (ShortcutSet set);
+    ShortcutSet shortcutSet() const noexcept { return keySet; }
     // The default chords of an action under the current layout's rule (the Shortcut manager's "Reset to default")
     std::vector<Chord> defaultsFor (const std::string& actionId) const;
     static std::vector<Chord> flNewProjectChords();
@@ -264,9 +276,11 @@ private:
     bool loading = false; // (loadJson: one refreshMoved at the end)
     std::vector<std::vector<Chord>> chords; // parallel to actions()
     bool flFile = false;
+    ShortcutSet keySet = ShortcutSet::fl;
     bool ctrlNTakenByUser = false; // (set by setFlFileKeys: one of the user's own bindings uses Ctrl+N)
     std::vector<char> userSet;     // parallel to actions(): set by setChords / loadJson (the user's own keys)
-    std::vector<Chord> defaultChords (std::size_t index) const;
+    std::vector<Chord> defaultChords (std::size_t index) const; // flDefaultChords with the shortcut set's moves
+    std::vector<Chord> flDefaultChords (std::size_t index) const;
 };
 
 // The F1 shortcut sheet's first three columns as data (issue #327, round 190sj). Every key it names is a key-map action:

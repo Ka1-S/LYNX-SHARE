@@ -16,6 +16,17 @@ juce::File keyMapFile()
     return PluginHost::settingsFolder().getChildFile ("keys.json");
 }
 
+keys::ShortcutSet savedShortcutSet()
+{
+    const auto f = PluginHost::settingsFolder().getChildFile ("keys-set.txt");
+    return f.existsAsFile() ? keys::shortcutSetFromId (f.loadFileAsString().trim().toStdString()) : keys::ShortcutSet::fl;
+}
+
+void saveShortcutSet (keys::ShortcutSet set)
+{
+    PluginHost::settingsFolder().getChildFile ("keys-set.txt").replaceWithText (keys::shortcutSetId (set));
+}
+
 keys::Chord chordFromKeyPress (const juce::KeyPress& key)
 {
     keys::Chord c;
@@ -161,6 +172,8 @@ public:
         else if (! persistent)
             map.setChords ("pattern.next", { { keys::f9, keys::ctrl | keys::shift } }); // a changed one for the snapshot
         map.setFlFileKeys (flFileKeys); // round 190rs (D-4): the Pattern layout's FL Ctrl+N, as the main window has it
+        if (persistent)
+            map.setShortcutSet (savedShortcutSet()); // (issue #412, round 190vq: the defaults of the chosen set)
 
         search.setTextToShowWhenEmpty (tr ("Search an action or a key (e.g. \"Ctrl+L\")"), theme::colour::textDisabled);
         search.setFont (theme::font (theme::type::body));

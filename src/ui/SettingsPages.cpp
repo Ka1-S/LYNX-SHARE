@@ -39,6 +39,7 @@
 #include "ui/PlaylistComponent.h"
 #include "ui/PluginSkin.h"
 #include "ui/SimpleLook.h" // round 190oo (O-4)
+#include "core/KeyMap.h" // round 190vq (issue #412: the shortcut set's names)
 #include "ui/ThemeSettings.h" // round 190qw (the Soft look on the LYNX extras page)
 #include "ui/TouchInput.h" // round 190pm (P23)
 #include "ui/Updater.h"
@@ -186,7 +187,7 @@ public:
                                                                  &wavesLabel, &wavesBox, &stereoWaves, &noteNamesLabel, &noteNamesBox, &blackNotesLabel, &blackNotesBox, &everyKeyNames, &rackColumn, &rackStepColour, &pluginStyleLabel, &pluginStyleBox, &artMotion, &reducedEffects, &uiAnimations, &animationLabel, &animationBox, &animationNote, &gpuRendering, &editorsInMain, &templateLabel, &templateBox, &templateNote, &startupProjectLabel, &startupProjectBox, &newTrackSlotsLabel, &newTrackSlotsBox, &splash, &startupSound, &scanAtStart, &supportNoteBox, &menuEntry,
                                                                  &typingPiano, &keepEditors, &rememberSeek, &clipsLoop, &autoClipsAtPlayback, &firstChannel, &monoPaint, &altMeterScale, &autoSelectLinked, &noTypingPriority, &hoverValues, &escCloses, &editInLabel, &editInBox, &knobWheelLabel, &knobWheelBox, &undoLabel,
                                                                  &undoBox, &alternateUndo, &hintsTitle, &manageMessages, &messagesNote, &autosaveLabel, &autosaveBox, &keepLabel, &keepBox, &openBackups, &backupQuiet, &longestWaitLabel, &longestWaitBox, &unusedTakes, &saveWindow, &detachNew,
-                                                                 &sandboxLabel, &sandboxBox, &sandboxNote, &substitutes, &substitutesNote, &sampleAccurate, &limitEditors, &managePlugins, &manageShortcuts, &shortcutsNote,
+                                                                 &sandboxLabel, &sandboxBox, &sandboxNote, &substitutes, &substitutesNote, &sampleAccurate, &limitEditors, &managePlugins, &manageShortcuts, &shortcutsNote, &shortcutSetLabel, &shortcutSetBox,
                                                                  &reportsTitle, &crashLabel, &crashBox, &crashNote, &updatesTitle, &checkUpdates, &checkNow, &updatesNote,
                                                                  &previousLabel, &goBack, &autoNameChannels, &restoreAfterSolo, &readSampleTempo, &historyNewestFirst, &projectLayout, &historyOnUndo, &undoKnobTweaks, &dataSizeLabel, &dataSizeBox, &clickHold, &bothButtons })
             add (*c);
@@ -620,6 +621,16 @@ public:
                 hooks.manageShortcuts();
         };
         styleNote (shortcutsNote, tr ("See, search and change every keyboard shortcut."));
+        // issue #412 (round 190vq): the set the default keys come from; the keys changed by hand stay on top of either
+        styleLabel (shortcutSetLabel, tr ("Shortcut set"));
+        shortcutSetBox.addItem (tr (keys::shortcutSetName (keys::ShortcutSet::fl)), 1);
+        shortcutSetBox.addItem (tr (keys::shortcutSetName (keys::ShortcutSet::liveReaper)), 2);
+        shortcutSetBox.setSelectedId ((hooks.shortcutSet ? hooks.shortcutSet() : 0) + 1, juce::dontSendNotification);
+        shortcutSetBox.onChange = [this] {
+            if (hooks.setShortcutSet)
+                hooks.setShortcutSet (shortcutSetBox.getSelectedId() - 1);
+        };
+        shortcutSetBox.setTooltip (tr ("FL Studio's keys, or Ableton Live's and REAPER's Ctrl+D for Duplicate (Deselect moves to Ctrl+Shift+A). Shortcuts you changed yourself stay."));
 
         styleLabel (crashLabel, tr ("Crash reports"));
         crashBox.addItem (tr ("Ask after a crash or freeze"), 1);
@@ -741,6 +752,7 @@ public:
             words (managePlugins, "plugin manager scan VST VST3 CLAP database");
             manageShortcuts.setTooltip (tr ("See, search and change every keyboard shortcut."));
             words (manageShortcuts, "keyboard shortcuts hotkeys key bindings keymap");
+            words (shortcutSetBox, "keyboard shortcut set ableton live reaper ctrl+d duplicate deselect");
             words (manageMessages, "dialogs questions don't ask again remember my choice warnings");
             words (crashBox, "crash report bug privacy telemetry");
             checkNow.setTooltip (tr ("Asks now whether a newer version of LYNX SHARE is out"));
@@ -748,7 +760,7 @@ public:
             words (remoteControl, "API automation script local control");
         }
 
-        for (auto* b : { &templateBox, &startupProjectBox, &newTrackSlotsBox, &longestWaitBox, &languageBox, &fontBox, &textSizeBox, &scaleBox, &menuBox, &macMenuBox, &wavesBox, &noteNamesBox, &blackNotesBox, &pluginStyleBox, &animationBox, &editInBox, &knobWheelBox, &undoBox, &longestWaitBox, &autosaveBox, &keepBox, &crashBox, &sandboxBox, &dataSizeBox })
+        for (auto* b : { &templateBox, &startupProjectBox, &newTrackSlotsBox, &longestWaitBox, &languageBox, &fontBox, &textSizeBox, &scaleBox, &menuBox, &macMenuBox, &wavesBox, &noteNamesBox, &blackNotesBox, &pluginStyleBox, &animationBox, &editInBox, &knobWheelBox, &undoBox, &longestWaitBox, &autosaveBox, &keepBox, &crashBox, &sandboxBox, &dataSizeBox, &shortcutSetBox })
             styleCombo (*b);
         juce::ignoreUnused (engine, persistent);
     }
@@ -869,6 +881,7 @@ private:
             row.removeFromLeft (12);
             shortcutsNote.setBounds (row.withTrimmedTop (6));
         }
+        shortcutSetBox.setBounds (r.row (shortcutSetLabel, 260)); // (issue #412, round 190vq)
 
         r.section (reportsTitle);
         crashBox.setBounds (r.row (crashLabel, 260));
@@ -1064,6 +1077,8 @@ private:
     juce::ToggleButton undoKnobTweaks; // round 190mv (DF-134)
     juce::Label dataSizeLabel;                        // round 190mr (DF-147)
     juce::ComboBox dataSizeBox;
+    juce::Label shortcutSetLabel;    // issue #412 (round 190vq)
+    juce::ComboBox shortcutSetBox;
     juce::ToggleButton clickHold, bothButtons; // round 190mr (DE-63, DE-16)
     juce::ToggleButton escCloses; // round 190ng (issue #217)
     juce::ToggleButton showTips; // round 190qx

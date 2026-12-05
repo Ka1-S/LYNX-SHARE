@@ -29,6 +29,9 @@ juce::String changeShortcutForCheck (juce::Component& panel, const std::string& 
 
 // The key map file (%APPDATA%\LYNX\keys.json).
 juce::File keyMapFile();
+// Issue #412 (round 190vq): the chosen shortcut set (keys-set.txt beside keys.json; FL Studio's when there is none)
+keys::ShortcutSet savedShortcutSet();
+void saveShortcutSet (keys::ShortcutSet set);
 
 // JUCE key event -> LYNX key map chord.
 keys::Chord chordFromKeyPress (const juce::KeyPress& key);

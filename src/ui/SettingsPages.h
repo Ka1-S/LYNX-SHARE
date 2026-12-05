@@ -96,6 +96,8 @@ struct SettingsHooks
     std::function<GeneralOptions()> getGeneral;
     std::function<void (const GeneralOptions&)> setGeneral; // applies and saves
     std::function<void()> manageShortcuts, managePlugins;
+    std::function<int()> shortcutSet;            // issue #412 (round 190vq): keys::ShortcutSet, 0 = FL Studio
+    std::function<void (int)> setShortcutSet;    // saves it and reloads the key map
     std::function<void()> midiChanged;                   // the MIDI settings were changed (the engine already has them)
     // runs one of the main window's actions by id ("playlist.automationLanes"): the LYNX extras page switches a view
     // option exactly as its menu item does (round 190am)
