@@ -8015,6 +8015,11 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
 {
     if (touchInput.mouseDrag (e)) // round 190pm (P23)
         return;
+    // FL's Song mode (owner 2026-12-05): a clip drag updates the UI on every move, the audio graph waits for the next bar
+    engine.setAudioEditsDeferred (drag == Drag::move || drag == Drag::resize || drag == Drag::trimLeft || drag == Drag::slip
+                                  || drag == Drag::fadeIn || drag == Drag::fadeOut || drag == Drag::fadeTension || drag == Drag::clipGain
+                                  || drag == Drag::paint || drag == Drag::erase || drag == Drag::muting || drag == Drag::timeMove
+                                  || drag == Drag::regionLoop);
     // round 190rw: the song changed under the drag (not by it): go on only with the same clips
     if (dragAbandoned || ! dragSurvivesSwap())
         return;
@@ -9387,6 +9392,7 @@ void PlaylistComponent::mouseUp (const juce::MouseEvent& e)
     autoClip = autoPoint = -1;
     laneTrack = laneIndex = -1;
 
+    engine.setAudioEditsDeferred (false);
     drag = Drag::none;
     dragClip = -1;
     dragIndices.clear();
@@ -17268,6 +17274,9 @@ bool addAudioClip (AudioEngine& engine, const juce::File& file, std::int64_t sta
 
 void PlaylistComponent::filesDropped (const juce::StringArray& files, int x, int y)
 {
+    // owner 2026-12-05 (FL Song mode): the new clip/sample shows at once, the audio takes it on Stop/Start
+    engine.setAudioEditsDeferred (true);
+    const juce::ScopeGuard deferredReset { [this] { engine.setAudioEditsDeferred (false); } };
     FilesPlace place;
     place.track = yToTrack (y);
     place.start = juce::jmax<std::int64_t> (0, snap (xToTick (x), true));
@@ -19010,6 +19019,9 @@ void PlaylistComponent::dragOverForSnapshot (const juce::var& description, juce:
 
 void PlaylistComponent::itemDropped (const SourceDetails& details)
 {
+    // owner 2026-12-05 (FL Song mode): the new clip/sample shows at once, the audio takes it on Stop/Start
+    engine.setAudioEditsDeferred (true);
+    const juce::ScopeGuard deferredReset { [this] { engine.setAudioEditsDeferred (false); } };
     clearDropGhost();
     setDropLaneHot (false);
     // issue #177: entries dragged out of the Picker panel
