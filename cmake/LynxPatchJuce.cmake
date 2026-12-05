@@ -470,7 +470,7 @@
 #    instance). The info is kept compact (id, flags, steps, unit, default, title and units as Strings) and the on / off
 #    arrays share one set of strings. Same values to every reader (getName, getLabel, steps, flags, the parameter tree).
 
-# fix 190vc (round 190vc, the 0.1.33 release; "fix 190vc" until the coordinator numbers it) Every platform,
+# 65. (round 190vc, the 0.1.33 release, which shipped it labelled "fix 190vc"; numbered 65 in rollup 0.1.34) Every platform,
 #    juce_gui_basics/menus/juce_PopupMenu.cpp: a menu that opens with its first rows over the box (a ComboBox list:
 #    childYOffset < 0) is a window cut at the top of windowPos, the area it may grow into. ensureItemComponentIsVisible,
 #    called by LYNX's type-to-jump (fix 37) and a screen reader's focus, measured the row in the cut window's frame
@@ -481,7 +481,15 @@
 #    the rows scroll (childYOffset, kept within JUCE's limits), then the window follows (resizeToBestWindowPos: a cut
 #    window grows upwards, as the scroll zones grow it): the row ends just above the bottom zone. The menu's first
 #    placement (wantedY >= 0, the ComboBox's selected row over the box) is JUCE's. (JUCE 8.0.4's arrow keys never scroll a
-#    menu at all: selectNextItem only highlights. Not changed here.)
+#    menu at all: selectNextItem only highlights. Fix 66 does.) A JUCE copy patched by 0.1.33 (the "fix 190vc" label) gets
+#    its label renamed in place, so it is neither patched twice nor warned about.
+#
+# 66. (round 190ve, rollup 0.1.34; found by round 190vc) Every platform, juce_gui_basics/menus/juce_PopupMenu.cpp: JUCE
+#    8.0.4's selectNextItem (the Up and Down keys) only highlighted the next row, so Down past the last row in view of a menu
+#    or list taller than the screen (a ComboBox list, a long plugin menu) highlighted rows off screen, and Up past the first
+#    one did the same above. The row is now brought into view first, the way the keys' type-to-jump is (fix 65:
+#    ensureItemComponentIsVisible with wantedY < 0, only the rows scroll, the row ends clear of the scroll zones). A row
+#    already in view moves nothing. Checked by --round190vetest (also in --selftest).
 
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
@@ -633,9 +641,19 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("menu type-to-jump: space inside a prefix" "LYNX patch (round 190ib): a space inside a typed prefix"
             "        else if (key.isKeyCode (KeyPress::returnKey) || key.isKeyCode (KeyPress::spaceKey))|NL|        {|NL|            triggerCurrentlyHighlightedItem();"
             "        else if (key.isKeyCode (KeyPress::returnKey) || (key.isKeyCode (KeyPress::spaceKey) && ! lynxTypingNow())) // LYNX patch (round 190ib): a space inside a typed prefix is typed|NL|        {|NL|            triggerCurrentlyHighlightedItem();")
-        lynx_juce_fix("keyboard scroll in a cut menu window (fix 190vc)" "LYNX patch (fix 190vc): from the keys"
+        # fix 65 was labelled "fix 190vc" in 0.1.33: a JUCE copy patched then gets the new label, not a second patch
+        string(FIND "${text}" "LYNX patch (fix 190vc): from the keys" at_label_190vc)
+        if(NOT at_label_190vc EQUAL -1)
+            string(REPLACE "LYNX patch (fix 190vc): from the keys" "LYNX patch (fix 65): from the keys" text "${text}")
+            set(changed TRUE)
+            message(STATUS "LYNX: JUCE fix label renamed: fix 190vc -> fix 65")
+        endif()
+        lynx_juce_fix("keyboard scroll in a cut menu window (fix 65)" "LYNX patch (fix 65): from the keys"
             "    void ensureItemComponentIsVisible (const ItemComponent& itemComp, int wantedY)|NL|    {|NL|        if (windowPos.getHeight() > PopupMenuSettings::scrollZone * 4)"
-            "    void ensureItemComponentIsVisible (const ItemComponent& itemComp, int wantedY)|NL|    {|NL|        // LYNX patch (fix 190vc): from the keys (type-to-jump, a screen reader's focus: wantedY < 0) the row is measured in|NL|        // windowPos's frame against the part of the window on screen, clear of its scroll zones, and the rows scroll while|NL|        // windowPos stays: a window cut at the top (a ComboBox list opened with its first rows over the box, childYOffset|NL|        // < 0) grows upwards as the scroll zones grow it, and the row ends just above the bottom zone. (JUCE measured the|NL|        // row in the cut frame against the uncut height, moved windowPos and only re-laid the rows: the row stayed off|NL|        // screen or under the bottom zone.) The menu's first placement (wantedY >= 0) is JUCE's.|NL|        if (wantedY < 0)|NL|        {|NL|            const auto zone = PopupMenuSettings::scrollZone;|NL||NL|            if (windowPos.getHeight() <= zone * 4)|NL|                return;|NL||NL|            const auto top = getY() - windowPos.getY(); // (where the window starts in windowPos)|NL|            const auto y = itemComp.getY() + top;|NL|            const auto minY = top + (isTopScrollZoneActive() ? zone : 0);|NL|            const auto maxBottom = top + getHeight() - (isBottomScrollZoneActive() ? zone : 0);|NL||NL|            if (y >= minY && y + itemComp.getHeight() <= maxBottom)|NL|                return;|NL||NL|            const auto target = jlimit (zone, jmax (zone, windowPos.getHeight() - (zone + itemComp.getHeight())), y);|NL|            const auto limit = contentHeight - windowPos.getHeight() + getLookAndFeel().getPopupMenuBorderSizeWithOptions (options);|NL|            childYOffset = jlimit (jmin (childYOffset, 0), jmax (childYOffset, limit), childYOffset + y - target);|NL|            resizeToBestWindowPos();|NL|            repaint();|NL|            return;|NL|        }|NL||NL|        if (windowPos.getHeight() > PopupMenuSettings::scrollZone * 4)")
+            "    void ensureItemComponentIsVisible (const ItemComponent& itemComp, int wantedY)|NL|    {|NL|        // LYNX patch (fix 65): from the keys (type-to-jump, a screen reader's focus: wantedY < 0) the row is measured in|NL|        // windowPos's frame against the part of the window on screen, clear of its scroll zones, and the rows scroll while|NL|        // windowPos stays: a window cut at the top (a ComboBox list opened with its first rows over the box, childYOffset|NL|        // < 0) grows upwards as the scroll zones grow it, and the row ends just above the bottom zone. (JUCE measured the|NL|        // row in the cut frame against the uncut height, moved windowPos and only re-laid the rows: the row stayed off|NL|        // screen or under the bottom zone.) The menu's first placement (wantedY >= 0) is JUCE's.|NL|        if (wantedY < 0)|NL|        {|NL|            const auto zone = PopupMenuSettings::scrollZone;|NL||NL|            if (windowPos.getHeight() <= zone * 4)|NL|                return;|NL||NL|            const auto top = getY() - windowPos.getY(); // (where the window starts in windowPos)|NL|            const auto y = itemComp.getY() + top;|NL|            const auto minY = top + (isTopScrollZoneActive() ? zone : 0);|NL|            const auto maxBottom = top + getHeight() - (isBottomScrollZoneActive() ? zone : 0);|NL||NL|            if (y >= minY && y + itemComp.getHeight() <= maxBottom)|NL|                return;|NL||NL|            const auto target = jlimit (zone, jmax (zone, windowPos.getHeight() - (zone + itemComp.getHeight())), y);|NL|            const auto limit = contentHeight - windowPos.getHeight() + getLookAndFeel().getPopupMenuBorderSizeWithOptions (options);|NL|            childYOffset = jlimit (jmin (childYOffset, 0), jmax (childYOffset, limit), childYOffset + y - target);|NL|            resizeToBestWindowPos();|NL|            repaint();|NL|            return;|NL|        }|NL||NL|        if (windowPos.getHeight() > PopupMenuSettings::scrollZone * 4)")
+        lynx_juce_fix("the arrow keys scroll a long menu (fix 66)" "LYNX patch (fix 66): the arrow keys"
+            "                if (canBeTriggered (mic->item) || hasActiveSubMenu (mic->item))|NL|                {|NL|                    setCurrentlyHighlightedChild (mic);|NL|                    return;|NL|                }"
+            "                if (canBeTriggered (mic->item) || hasActiveSubMenu (mic->item))|NL|                {|NL|                    // LYNX patch (fix 66): the arrow keys bring the row they highlight into view (fix 65's way, as|NL|                    // the type-to-jump); JUCE only highlighted it, off screen past the rows in view of a long menu|NL|                    ensureItemComponentIsVisible (*mic, -1);|NL|                    setCurrentlyHighlightedChild (mic);|NL|                    return;|NL|                }")
     elseif(file MATCHES "juce_ListBox.cpp$")
         lynx_juce_fix("list type-to-jump: the hook" "LYNX patch (round 190ib, issue #182): type-to-jump"
             "bool ListBox::keyPressed (const KeyPress& key)|NL|{|NL|"

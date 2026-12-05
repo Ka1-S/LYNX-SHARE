@@ -192,7 +192,7 @@
                 };
                 // (round 190vc: each condition on its own line. The 0.1.33 release runner, 1024 x 720 and 90 families,
                 // highlighted the typed row but never brought it on screen: the list's window was cut at the top (its
-                // first rows open over the box) and JUCE measured the row against the uncut height; JUCE fix 190vc)
+                // first rows open over the box) and JUCE measured the row against the uncut height; JUCE fix 65, "fix 190vc" in 0.1.33)
                 // the menu's rows: "Default", a separator, the families (row i + 2); the rows wholly inside its window and
                 // clear of its scroll zones (JUCE's 24 px at the top while rows are hidden above, at the bottom while rows
                 // are hidden below: a row under a zone's arrow is not readable; the release runner's first fix left it there)
