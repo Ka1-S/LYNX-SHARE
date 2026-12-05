@@ -139,8 +139,8 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   LYNX's background colour so they don't show what is under them before they paint (#337); a menu window showed that
   colour for a moment each time it opened. Menu windows are made the way they were before, other windows keep the colour.
   On Windows the Playlist's "+", the Channel rack's "+", the Add menu and the Mixer slots' plugin menus also took about a
-  quarter of a second to open: their three view items (Categories, Simple, Tree) drew new pictures every time; they are
-  drawn once now.
+  quarter of a second to open: their three view items (Categories, Simple, Tree) drew three new pictures every time;
+  the two pictures are drawn once now.
   Reported by yannikthegenius.
 - In the Clip-launch layout, Ctrl+D duplicates the Playlist's selected clips, as in Ableton Live (#412); it deselected
   them, FL Studio's meaning of the key. The Pattern layout keeps FL's keys: Ctrl+B duplicates the selection, Ctrl+D

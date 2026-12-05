@@ -585,9 +585,10 @@ void addRadioItem (juce::PopupMenu& menu, const juce::String& text, bool selecte
 {
     // FL's radio items (a dot, not a tick): a small circle drawn as the item's icon, filled when it is the one chosen
     // (a picture at twice the size, so it stays sharp at the menu's 14 px)
-    // Issue #415 (round 190vm): the two pictures are drawn once per colour, in memory. Each menu used to draw three new
-    // ones, and on Windows a new image is a Direct2D bitmap: ~90 ms each, about a quarter of a second every time the
-    // Playlist's "+", the Channel rack's "+" or the Add menu opened (the same pixels)
+    // Issue #415 (round 190vm): the two pictures are drawn once per colour and kept. Each menu drew three new ones, and on
+    // Windows a new image is a Direct2D bitmap (~90 ms each): about a quarter of a second every time the Playlist's "+",
+    // the Channel rack's "+", the Add menu or a Mixer slot's plugin menu opened. They stay the platform's own images (a
+    // picture kept in software would be sent to the GPU at every paint of the menu)
     constexpr int px = 28;
     const auto colour = selected ? theme::colour::accent : theme::colour::textSecondary;
     struct Cached
@@ -595,11 +596,11 @@ void addRadioItem (juce::PopupMenu& menu, const juce::String& text, bool selecte
         juce::uint32 argb = 0;
         juce::Image picture;
     };
-    static Cached cache[2]; // (message thread only: menus are built there)
+    static Cached cache[2]; // (message thread only: menus are built there; released with the app's images at exit)
     auto& slot = cache[selected ? 1 : 0];
     if (! slot.picture.isValid() || slot.argb != colour.getARGB())
     {
-        juce::Image picture (juce::Image::ARGB, px, px, true, juce::SoftwareImageType());
+        juce::Image picture (juce::Image::ARGB, px, px, true);
         {
             juce::Graphics g (picture);
             g.setColour (colour);
