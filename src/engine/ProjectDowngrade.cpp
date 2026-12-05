@@ -2605,6 +2605,25 @@ void toRelease0131 (juce::var& root, Losses& lost)
     });
 }
 
+// --- 0.1.34 → 0.1.33 ------------------------------------------------------------------------------------------------------
+// Rollup 0.1.34 (round 190vo): what the 0.1.34 rounds save that 0.1.33 cannot hold, each loss reported only when the project
+// has it (the running list: rollup034/MERGES.md; checked against `git diff v0.1.33-alpha..wip/rollup034` on the project
+// writer, the effect registry and the data model: the only new project key or id is Diptych's effect id).
+// - round 190vk (issue #398): the effect "diptych": 0.1.33 does not know it and would drop the slot (every later slot of the
+//   insert moves up one, and automation, links and side-chains point at slots by position), so it becomes a switched-off
+//   Utility in its slot with one line naming it (flattenEffects, as the older steps do for the effects they lack);
+// Not in projects, so nothing to change here: Morphine's Polyphony and Glide mode lists (#399, round 190vd: its existing raw
+// engine values 3 and 2, FL's own; only the window shows them), LMMS and Live imports (190tx, 190ug: they write what the
+// project already holds, pattern event lanes, follow actions, warp, effect and channel kinds 0.1.33 has), Create Follow
+// Action Chain (the clip's existing follow fields), the Analyse sample panel and Recent downloads (nothing is stored in a
+// project), the mixer's row options, auto-warp on drop, the Tools guide and the 0.1.34 extras (settings and the profile).
+void toRelease0133 (juce::var& root, Losses& lost)
+{
+    flattenEffects (root, { "diptych" },
+                    TR_NOOP ("Diptych (the dimension chorus) is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})"),
+                    lost);
+}
+
 // --- 0.1.33 → 0.1.32 ------------------------------------------------------------------------------------------------------
 // Rollup 0.1.33 (round 190tf): what the 0.1.33 rounds save that 0.1.32 cannot hold, each loss reported only when the
 // project has it. A copy for an older release runs this step first, so the later steps never see these (the running list
@@ -2664,12 +2683,6 @@ void toRelease0132 (juce::var& root, Losses& lost)
 {
     auto& top = *objectOf (root);
     ownDataSets (root, lost);
-
-    // round 190vk (issue #398): Diptych, the dimension chorus, is new in 0.1.34 (the copy for 0.1.33 takes this line when
-    // that release gets its own step)
-    flattenEffects (root, { "diptych" },
-                    TR_NOOP ("Diptych (the dimension chorus) is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})"),
-                    lost);
 
     // round 190uf: draft lengths (no line: the same sound). Written: the automatic length it plays as; empty: the drawn
     // length, as 0.1.32 made it
@@ -2909,7 +2922,7 @@ struct Step
     void (*apply) (juce::var&, Losses&);
 };
 // newest first: a copy for release R runs every step down to R's
-constexpr Step steps[] = { { "0.1.32", toRelease0132 }, { "0.1.31", toRelease0131 }, { "0.1.30", toRelease0130 }, { "0.1.28", toRelease0128 }, { "0.1.27", toRelease0127 } };
+constexpr Step steps[] = { { "0.1.33", toRelease0133 }, { "0.1.32", toRelease0132 }, { "0.1.31", toRelease0131 }, { "0.1.30", toRelease0130 }, { "0.1.28", toRelease0128 }, { "0.1.27", toRelease0127 } };
 } // namespace
 
 // Round 190tj (issue #358, core/ItemNotes.h): the Notes window's notes on Playlist tracks, Mixer inserts, markers and

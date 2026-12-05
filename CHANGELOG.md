@@ -42,6 +42,12 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   open the entry, on the system's change notifications. **Get audio from a link** (in the panel, the Tools menu and the
   entry's menu): a direct link to a .wav, .mp3, .flac, .ogg or .m4a file, or an Internet Archive item, is saved in
   Documents/LYNX/Downloaded and analysed. You are responsible for having the rights to what you fetch.
+- **File › Save a copy for an older LYNX... can now save for LYNX SHARE 0.1.33**, so a 0.1.34 project opens cleanly in the
+  released 0.1.33. The one thing 0.1.34 saves that 0.1.33 does not know is the new **Diptych** effect: 0.1.33 would drop it
+  and move every later effect of the insert up one slot (automation and links point at slots by position), so the copy
+  turns it into a switched-off Utility in its place and the window lists where. Everything else 0.1.34 adds (Morphine's
+  Polyphony and Glide mode, the LMMS and Live imports, Follow Action Chains, the Analyse sample panel) is saved in keys 0.1.33
+  already reads, so nothing else is lost. A copy for 0.1.32 or older is made from the 0.1.33 copy.
 
 **Faster**
 - The Clip-launch layout's session mixer draws only the strips a repaint reaches, and its Live text uses one cached font:
