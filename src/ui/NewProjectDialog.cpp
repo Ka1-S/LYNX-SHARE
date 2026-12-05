@@ -561,9 +561,31 @@ private:
 };
 } // namespace
 
-juce::File userTemplatesFolder()
+juce::File defaultTemplatesFolder()
 {
     return lynx::platform::documentsFolder().getChildFile ("LYNX/Templates");
+}
+
+juce::String chosenTemplatesFolder()
+{
+    return lynx::platform::settingsFile ("templates-folder.txt").loadFileAsString().trim();
+}
+
+void setTemplatesFolder (const juce::String& path)
+{
+    const auto file = lynx::platform::settingsFile ("templates-folder.txt");
+    if (path.trim().isEmpty())
+        file.deleteFile();
+    else
+        lynx::safewrite::replaceWithText (file, path.trim());
+}
+
+juce::File userTemplatesFolder()
+{
+    // (issue #406, round 190vm: a chosen folder; a relative or unusable text falls back to the default)
+    if (const auto chosen = chosenTemplatesFolder(); chosen.isNotEmpty() && juce::File::isAbsolutePath (chosen))
+        return juce::File (chosen);
+    return defaultTemplatesFolder();
 }
 
 juce::File templateFileOf (const TemplateChoice& choice)

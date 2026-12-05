@@ -18,6 +18,7 @@
 #include "engine/PluginHost.h"
 #include "engine/JsfxFormat.h"
 #include "ui/I18n.h"
+#include "ui/NewProjectDialog.h" // round 190vm (issue #406: the templates folder)
 #include "ui/MissingFilesDialog.h"
 #include "ui/Theme.h"
 #include "platform/Paths.h"
@@ -1066,6 +1067,84 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
 };
 
+// Issue #406 (round 190vm, yannikthegenius): the templates' folder. Documents/LYNX/Templates by default (user content, kept
+// with the projects as FL Studio keeps its templates with the user's data); "Choose..." puts them anywhere else (a synced
+// folder, the settings folder), "Default" goes back. File › Save as template... and the New project window use it.
+class TemplatesFolderRow final : public juce::Component
+{
+public:
+    explicit TemplatesFolderRow (bool isPersistent) : persistent (isPersistent)
+    {
+        styleNote (note, tr ("File › Save as template... saves here and File › New project... lists the templates of this folder. By default they stay with your projects in Documents/LYNX/Templates."));
+        note.getProperties().set ("lynxSearchText", "templates folder new from template save as template documents config");
+        addAndMakeVisible (title);
+        addAndMakeVisible (note);
+        path.setReadOnly (true);
+        styleEditor (path);
+        addAndMakeVisible (path);
+        for (auto* b : { &choose, &open, &reset })
+            addAndMakeVisible (*b);
+        choose.onClick = [this] { pick(); };
+        open.onClick = [] {
+            userTemplatesFolder().createDirectory();
+            userTemplatesFolder().startAsProcess();
+        };
+        reset.onClick = [this] { take ({}); };
+        show();
+    }
+
+    static constexpr int height = 28 + 4 + 34 + 4 + 26;
+
+    void resized() override
+    {
+        auto r = getLocalBounds();
+        title.setBounds (r.removeFromTop (28));
+        r.removeFromTop (4);
+        note.setBounds (r.removeFromTop (34)); // (two lines: the note is longer than the other rows' in most languages)
+        r.removeFromTop (4);
+        auto row = r.removeFromTop (26);
+        reset.setBounds (row.removeFromRight (90));
+        row.removeFromRight (6);
+        open.setBounds (row.removeFromRight (100));
+        row.removeFromRight (6);
+        choose.setBounds (row.removeFromRight (110));
+        row.removeFromRight (6);
+        path.setBounds (row);
+    }
+
+    juce::String shownPath() const { return path.getText(); } // (checks)
+    void takeForCheck (const juce::String& folder) { take (folder); }
+
+private:
+    void show()
+    {
+        path.setText (persistent ? userTemplatesFolder().getFullPathName() : juce::String ("C:\\Users\\me\\Documents\\LYNX\\Templates"), false);
+        reset.setEnabled (persistent && chosenTemplatesFolder().isNotEmpty());
+    }
+    void take (const juce::String& folder)
+    {
+        if (persistent)
+            setTemplatesFolder (folder);
+        show();
+    }
+    void pick()
+    {
+        chooser = lynx::ui::makeFileChooser (tr ("Templates folder"), userTemplatesFolder().isDirectory() ? userTemplatesFolder() : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory));
+        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                                 [safe = juce::Component::SafePointer<TemplatesFolderRow> (this)] (const juce::FileChooser& c) {
+                                     if (safe != nullptr && c.getResult() != juce::File())
+                                         safe->take (c.getResult().getFullPathName());
+                                 });
+    }
+
+    const bool persistent;
+    SectionTitle title { tr ("Templates folder") };
+    juce::Label note;
+    juce::TextEditor path;
+    juce::TextButton choose { tr ("Choose...") }, open { tr ("Open") }, reset { tr ("Default") };
+    std::unique_ptr<juce::FileChooser> chooser;
+};
+
 // (rollup 0.1.28: a ScrollingPage since round 190fn added the fourth list: at a short window every list keeps its
 // Add / Remove buttons and two rows, and the page scrolls)
 class FilesPage final : public ScrollingPage
@@ -1165,6 +1244,8 @@ public:
         flFolder = std::make_unique<FlFolderRow> (persistent, browserChanged); // round 190rh (issue #291)
         flFolder->onHeight = [this] { resized(); };
         add (*flFolder);
+        templatesFolder = std::make_unique<TemplatesFolderRow> (persistent); // round 190vm (issue #406)
+        add (*templatesFolder);
 
         // FL's File page has "Manage plugins" next to the plugin settings (REA round 143b)
         if (managePlugins)
@@ -1191,7 +1272,7 @@ protected:
         constexpr int padX = 20, padY = 14, gap = 12;
         FolderList* lists[] = { searchFolders.get(), browserFolders.get(), pluginFolders.get(), jsfxFolders.get(), flmResources.get() };
         const auto flHeight = flFolder->heightFor (juce::jmax (0, width - 2 * padX));
-        const auto share = (getHeight() - 2 * padY - 5 * gap - flHeight) / 5;
+        const auto share = (getHeight() - 2 * padY - 6 * gap - flHeight - TemplatesFolderRow::height) / 5;
         auto y = padY;
         flFolder->setBounds (padX, y, juce::jmax (0, width - 2 * padX), flHeight);
         y += flHeight + gap;
@@ -1200,6 +1281,11 @@ protected:
             const auto h = juce::jmax (list->minimumHeight(), share);
             list->setBounds (padX, y, juce::jmax (0, width - 2 * padX), h);
             y += h + gap;
+            if (list == pluginFolders.get()) // (round 190vm, issue #406: the templates' folder after the plugin folders)
+            {
+                templatesFolder->setBounds (padX, y, juce::jmax (0, width - 2 * padX), TemplatesFolderRow::height);
+                y += TemplatesFolderRow::height + gap;
+            }
         }
         return y - gap + padY;
     }
@@ -1207,6 +1293,7 @@ protected:
 
 private:
     std::unique_ptr<FlFolderRow> flFolder;
+    std::unique_ptr<TemplatesFolderRow> templatesFolder; // round 190vm (issue #406)
     std::unique_ptr<FolderList> searchFolders, browserFolders, pluginFolders, jsfxFolders, flmResources;
 };
 

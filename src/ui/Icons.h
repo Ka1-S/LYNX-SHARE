@@ -126,6 +126,9 @@ public:
     // toggles on click, sits in a radio group or was given its own "on" colours.
     void setToggleLook (bool isSwitch);
     int getIdealWidth (int height) const;
+    // issue #416 (round 190vm): the whole-pixel box the text is drawn in: it starts where the text starts (rounded) and
+    // reaches its right end (never a fraction of a pixel short, which made drawFittedText cut "Song" to "So...")
+    static juce::Rectangle<int> textBox (juce::Rectangle<float> content) noexcept;
     // The icon's box: `fraction` of the button's height, at most `maxPx` (default 0.66 and 20 px). Icons are
     // drawn on whole pixels, so 16, 20 and 24 px boxes stay crisp.
     void setIconSizing (float fraction, float maxPx);
