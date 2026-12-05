@@ -8025,7 +8025,8 @@ void MainComponent::refreshRecordOptionButtons()
 
 void MainComponent::clonePatternNow()
 {
-    engine.editSong ([] (Song& s) { clonePattern (s, s.currentPattern); });
+    // (issue #407, round 190vq: the LYNX extra keeps the other patterns' names; off = FL's renumbering)
+    engine.editSong ([keep = patternclone::keepNames()] (Song& s) { clonePattern (s, s.currentPattern, keep); });
 }
 
 void MainComponent::movePatternNow (int delta)
@@ -8384,6 +8385,13 @@ juce::PopupMenu MainComponent::makePatternMenu (std::vector<int> picked)
     menu.addSeparator();
     menu.addItem (tr ("Rename and color...") + shortcutText ("pattern.rename"), [this, index] { showRenamePattern (index); });
     menu.addSubMenu (tr ("Color"), colours);
+    // FL's Patterns › Random color (round 190vq, gap QW-F3 of 190vp): the clip menu's pick from LYNX's palette
+    menu.addItem (tr ("Random color"), [this, index] {
+        const auto& palette = lynxPalette();
+        const auto c = palette[(std::size_t) juce::Random::getSystemRandom().nextInt ((int) palette.size())];
+        if (index < (int) engine.getSong().patterns.size())
+            engine.editSong ([index, c] (Song& s) { s.patterns[(std::size_t) index].colour = c; });
+    });
     menu.addSubMenu (tr ("Length"), lengths);
     if (picked.empty())
         picked = { index };

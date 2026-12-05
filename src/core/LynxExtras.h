@@ -433,6 +433,11 @@ inline constexpr Item items[] = {
     { "rack.selectionControls", TR_NOOP ("Channel Rack"), TR_NOOP ("Knobs and mute switches of a selected channel change every selected channel (LYNX)"),
       TR_NOOP ("With several channels selected in the Channel rack, a plain drag or reset of one of their volume or pan knobs, and a click on one of their mute switches, act on every selected channel, as Ableton Live's mixer does. Off, as in FL Studio: only that channel changes (the channel menu's Mute selected stays). Its only switch is here."),
       "ui-options.txt:rackSelectionControls" },
+    // round 190vq (issue #407): FL renumbers the default-named patterns after a clone (live check, round 190ri); on by default
+    // at the owner's brief, a name only, no gesture, key, file field or sound changes
+    { "patterns.cloneKeepsNames", TR_NOOP ("Playlist"), TR_NOOP ("Keep existing pattern names when cloning"),
+      TR_NOOP ("On by default: Clone (Patterns menu, the Picker's pattern menu, Ctrl+Shift+C) names the copy after its source (\"Pattern 3 #2\") and leaves every other pattern's name as it is. Off, as in FL Studio: a copy of a pattern with a default name takes the next number and the default-named patterns after it move down one (Pattern 4 becomes Pattern 5). Its only switch is here."),
+      "ui-options.txt:cloneKeepsNames" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },

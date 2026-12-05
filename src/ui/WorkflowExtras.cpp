@@ -56,6 +56,7 @@
 #include "core/TrackMoveDrag.h" // round 190tp (issue #365)
 #include "ui/SlotCopyDrag.h" // round 190ua (issue #370)
 #include "core/RackGroup.h" // round 190ut (issue #390)
+#include "core/RackOps.h"   // round 190vq (issue #407: patternclone::keepNames)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -275,6 +276,8 @@ bool readUiOption (const juce::String& key, bool on)
         rackgroup::shiftDrag() = on;
     else if (key == "rackSelectionControls") // issue #390 (round 190ut, LYNX extra, off)
         rackgroup::plainGestures() = on;
+    else if (key == "cloneKeepsNames") // issue #407 (round 190vq, LYNX extra, on)
+        patternclone::keepNames() = on;
     else if (key == "selectToolResizes") // issue #273 (round 190sr, LYNX extra)
         gesture::selectToolResizes() = on;
     else if (key == "pinnedActions") // round 190ss (#352)
@@ -366,6 +369,7 @@ juce::String uiOptionsText()
            + "\nslotDragCopy=" + juce::String (slotdragcopy::enabled() ? 1 : 0) // (round 190ua, issue #370)
            + "\nrackShiftDragSelection=" + juce::String (rackgroup::shiftDrag() ? 1 : 0) // (round 190ut, issue #390)
            + "\nrackSelectionControls=" + juce::String (rackgroup::plainGestures() ? 1 : 0)
+           + "\ncloneKeepsNames=" + juce::String (patternclone::keepNames() ? 1 : 0) // (round 190vq, issue #407)
            + "\nselectToolResizes=" + juce::String (gesture::selectToolResizes() ? 1 : 0) // (round 190sr, issue #273)
            // (round 190ss, 0.1.33 block C)
            + "\npinnedActions=" + juce::String (toolbarextras::pinnedActions ? 1 : 0) + "\nkeyboardMiddleClick=" + juce::String (toolbarextras::keyboardMiddleClick ? 1 : 0)
@@ -525,6 +529,8 @@ std::optional<bool> extraOn (std::string_view id)
         return rackgroup::shiftDrag();
     if (id == "rack.selectionControls")
         return rackgroup::plainGestures();
+    if (id == "patterns.cloneKeepsNames") // round 190vq (issue #407)
+        return patternclone::keepNames();
     if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         return gesture::selectToolResizes();
     if (id == "markers.commands") // round 190sv (issue #304)
@@ -687,6 +693,8 @@ bool setExtra (std::string_view id, bool on)
         rackgroup::shiftDrag() = on;
     else if (id == "rack.selectionControls")
         rackgroup::plainGestures() = on;
+    else if (id == "patterns.cloneKeepsNames") // round 190vq (issue #407)
+        patternclone::keepNames() = on;
     else if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         gesture::selectToolResizes() = on;
     else if (id == "markers.commands" || id == "markers.range") // round 190sv (issue #304)
