@@ -138,12 +138,15 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
 - Menus no longer flash a dark box before their items appear on Linux (#415, since 0.1.33). New windows had been given
   LYNX's background colour so they don't show what is under them before they paint (#337); a menu window showed that
   colour for a moment each time it opened. Menu windows are made the way they were before, other windows keep the colour.
+  On Windows the Playlist's "+", the Channel rack's "+", the Add menu and the Mixer slots' plugin menus also took about a
+  quarter of a second to open: their three view items (Categories, Simple, Tree) drew new pictures every time; they are
+  drawn once now.
   Reported by yannikthegenius.
 - In the Clip-launch layout, Ctrl+D duplicates the Playlist's selected clips, as in Ableton Live (#412); it deselected
   them, FL Studio's meaning of the key. The Pattern layout keeps FL's keys: Ctrl+B duplicates the selection, Ctrl+D
   deselects it, and the hint bar now says so when Ctrl+D deselects clips. Ctrl+C / Ctrl+V and Ctrl+Z on the Playlist's
   clips were checked in both layouts. Reported by OCTAV3R.
-- *Customize* (Options › Toolbar › Customize...) is a normal window instead of a dialog that locks the main window (#413):
+- *Customize* (Options › Toolbar › Customize toolbar..., also in the toolbar's right-click menu) is a normal window instead of a dialog that locks the main window (#413):
   the Browser, the track headers and the rest stay usable while it is open. *Pinned actions › Add...* opens the command
   palette in the main window, and the action you pick (Enter or a double click) is pinned. Before, the palette could not be
   used while Customize was open. Reported by yannikthegenius.
