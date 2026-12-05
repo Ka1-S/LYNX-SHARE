@@ -9640,8 +9640,16 @@
   "desc": "Additive synthesizer engine that morphs between waveforms, with a noise generator, equaliser and chorus, delay and reverb effects.",
   "img": "art/morphine-after-100.png",
   "wiki": {
-   "intro": "Morphine is an additive generator built on the engine of the FL plugin of the same name: four generators combined through a morph line into up to 128 sine oscillators per voice, plus a noise sample player, then overdrive, chorus, delay, reverb and an eight-band equalizer. The noise sample is read at run time from your own FL Studio installation; when it is not found the noise stays silent. A new instance starts from the plugin's preset in your own FL Studio installation, so adding one needs FL Studio installed; otherwise the Add menu lists it as requiring FL Studio. The generator, morph line and modulation pages are not editable here.",
+   "intro": "Morphine is an additive generator built on the engine of the FL plugin of the same name: four generators combined through a morph line into up to 128 sine oscillators per voice, plus a noise sample player, then overdrive, chorus, delay, reverb and an eight-band equalizer. The noise samples come from your FL Studio installation when it is there; without FL Studio, LYNX SHARE plays its own noise of the same kind. The Poly list sets how many notes play at once: a preset set to Mono, as many of FL Studio's leads and basses are, plays one note at a time, the last one of a chord, exactly as in FL Studio. The generator, morph line and modulation pages are not editable here.",
    "controls": [
+    [
+     "Poly",
+     "Polyphony: Mono plays one note at a time (a new note takes over, and letting it go returns to a key still held); 2 to 32 play chords with up to that many voices."
+    ],
+    [
+     "Glide mode",
+     "How Glide moves from note to note, with FL Studio's four modes: Bend VT, Held VT, Bend ST and Held ST."
+    ],
     [
      "Transp, Fine, Bend",
      "Transpose, fine tuning and pitch bend range."

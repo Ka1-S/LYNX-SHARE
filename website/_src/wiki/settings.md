@@ -98,7 +98,7 @@ The Settings window has eight pages: Audio, MIDI, General, Theme, Files, LYNX ex
 
 ## LYNX extras
 
-`Options › LYNX extras...`. LYNX SHARE's own additions in one place. Some that only change the look are on by default, and so are a few small additions: MIDI files dropped on the Playlist become pattern clips, the clip gain handle stays in view, new Clip-launch projects get a mixer track for every track, the Recent list and one row per plugin in the plugin lists, and the MIDI preview and the Tab completion in the Browser. Two that are on change the sound: stretched pattern clips loop their pattern, and in the Simple layout a dropped loop takes the tempo and key found in its audio. The rest are off. **FL-exact** turns every extra off except two that FL Studio does too, Esc closing the focused window and the start page. **Recommended** puts each one back at its default. Each switch is the same setting as in the menu or page its line names, and the line of each one on by default says so.
+`Options › LYNX extras...`. LYNX SHARE's own additions in one place. Some that only change the look are on by default, and so are a few small additions: MIDI files dropped on the Playlist become pattern clips, the clip gain handle stays in view, new Clip-launch projects get a mixer track for every track, the Recent list and one row per plugin in the plugin lists, the MIDI preview, the Tab completion and Recent downloads in the Browser, and in the Clip-launch layout audio dropped in follows the tempo. Two that are on change the sound: stretched pattern clips loop their pattern, and in the Simple layout a dropped loop takes the tempo and key found in its audio. The rest are off. **FL-exact** turns every extra off except two that FL Studio does too, Esc closing the focused window and the start page. **Recommended** puts each one back at its default. Each switch is the same setting as in the menu or page its line names, and the line of each one on by default says so.
 
 | Setting | What it does |
 |---|---|
@@ -119,6 +119,9 @@ The Settings window has eight pages: Audio, MIDI, General, Theme, Files, LYNX ex
 | `Save as and Save to new project folder use the Save as window (LYNX)` | Off. A saved project's Save as uses the Save as window instead of the file dialog |
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | On. With several channels selected in the Channel rack, the knob moves on each of them |
 | `Knobs and mute switches of a selected channel change every selected channel (LYNX)` | Off. The same without `Shift`, also for a reset and the mute switch, as in Ableton Live's mixer |
+| `Recent downloads in the Browser (LYNX)` | On. The Browser lists the audio files that arrive in your Downloads folder, each with an `Analyze` button, and a notice offers to analyse a new one. See [Browser](/wiki/browser/#recent-downloads) |
+| `Audio dropped in the Clip-launch layout follows the tempo` | On. Audio dropped in the Clip-launch layout is warped to the project's tempo (Auto-warp), in the same undo step as the drop |
+| `Audio dropped on the Playlist follows the tempo (Pattern layout, LYNX)` | Off. The same in the Pattern layout, where FL Studio leaves a dropped clip as it is |
 
 ## Project
 
