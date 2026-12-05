@@ -100,6 +100,10 @@ void MainComponent::showWelcomeCard (bool firstRun)
                     updater::startAutomaticCheck();
             }
             safe->applyWelcomeChoice (choice);
+            // round 190vg: the tour of the main windows, offered once after a first-run answer (not after Skip, nor with
+            // "I'm new to making music": that one starts the first-song tour)
+            if (firstRun && safe->persistent && choice != Choice::none && choice != Choice::newcomer)
+                safe->offerToolsTour();
             if (safe->isShowing())
                 safe->grabKeyboardFocus();
         });
