@@ -139,6 +139,27 @@
             }
             log << "     #415 the + menu: " << items << " rows, built in " << juce::String (buildMs, 2) << " ms (worst " << juce::String (worstBuild, 2)
                 << " ms), its rows measured and drawn in " << juce::String (paintMs, 2) << " ms\n";
+            {
+                // where the time goes (each part 3 times, the mean)
+                const auto timed = [] (std::function<void()> f) {
+                    const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                    for (int k = 0; k < 3; ++k)
+                        f();
+                    return (juce::Time::getMillisecondCounterHiRes() - t0) / 3.0;
+                };
+                const auto entriesMs = timed ([&] { (void) quickpick::generatorEntries (offline, true); });
+                const auto generatorMenuMs = timed ([&] {
+                    juce::PopupMenu m;
+                    quickpick::addGeneratorMenu (m, offline, [] (ChannelDef) {}, nullptr, nullptr, nullptr);
+                });
+                const auto viewItemsMs = timed ([&] {
+                    juce::PopupMenu m;
+                    quickpick::addFolderViewItems (m, offline);
+                });
+                log << "     #415 parts: generatorEntries " << juce::String (entriesMs, 2) << " ms, addGeneratorMenu " << juce::String (generatorMenuMs, 2)
+                    << " ms, addFolderViewItems " << juce::String (viewItemsMs, 2) << " ms, " << offline.getPluginHost().getKnownPlugins().getNumTypes()
+                    << " known plugins\n";
+            }
             check ("#415 the Playlist's + menu builds in under 30 ms after the first time", worstBuild < 30.0, juce::String (worstBuild, 1) + " ms");
 #if JUCE_LINUX
             // the cause: JUCE fix 58 (#337) gave every new opaque X window LYNX's dark background, which the X server showed

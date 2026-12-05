@@ -585,16 +585,31 @@ void addRadioItem (juce::PopupMenu& menu, const juce::String& text, bool selecte
 {
     // FL's radio items (a dot, not a tick): a small circle drawn as the item's icon, filled when it is the one chosen
     // (a picture at twice the size, so it stays sharp at the menu's 14 px)
+    // Issue #415 (round 190vm): the two pictures are drawn once per colour, in memory. Each menu used to draw three new
+    // ones, and on Windows a new image is a Direct2D bitmap: ~90 ms each, about a quarter of a second every time the
+    // Playlist's "+", the Channel rack's "+" or the Add menu opened (the same pixels)
     constexpr int px = 28;
-    juce::Image picture (juce::Image::ARGB, px, px, true);
+    const auto colour = selected ? theme::colour::accent : theme::colour::textSecondary;
+    struct Cached
     {
-        juce::Graphics g (picture);
-        g.setColour (selected ? theme::colour::accent : theme::colour::textSecondary);
-        g.drawEllipse (juce::Rectangle<float> (4.0f, 4.0f, px - 8.0f, px - 8.0f), 2.4f);
-        if (selected)
-            g.fillEllipse (juce::Rectangle<float> (px * 0.5f - 5.5f, px * 0.5f - 5.5f, 11.0f, 11.0f));
+        juce::uint32 argb = 0;
+        juce::Image picture;
+    };
+    static Cached cache[2]; // (message thread only: menus are built there)
+    auto& slot = cache[selected ? 1 : 0];
+    if (! slot.picture.isValid() || slot.argb != colour.getARGB())
+    {
+        juce::Image picture (juce::Image::ARGB, px, px, true, juce::SoftwareImageType());
+        {
+            juce::Graphics g (picture);
+            g.setColour (colour);
+            g.drawEllipse (juce::Rectangle<float> (4.0f, 4.0f, px - 8.0f, px - 8.0f), 2.4f);
+            if (selected)
+                g.fillEllipse (juce::Rectangle<float> (px * 0.5f - 5.5f, px * 0.5f - 5.5f, 11.0f, 11.0f));
+        }
+        slot = { colour.getARGB(), picture };
     }
-    auto icon = std::make_unique<juce::DrawableImage> (picture);
+    auto icon = std::make_unique<juce::DrawableImage> (slot.picture);
     juce::PopupMenu::Item item (text);
     item.setImage (std::move (icon));
     item.setAction (std::move (action));
