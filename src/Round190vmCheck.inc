@@ -193,6 +193,43 @@
 #endif
         }
 
+        // ===== #413: Customize is not modal; Pinned actions › Add... pins the row picked ===================================
+        {
+            AudioEngine offline (false);
+            MainComponent ui (offline, false);
+            ui.setSize (1600, 900);
+            ui.setLayoutStyle (layoutstyle::Style::pattern);
+            for (int k = 0; k < 3; ++k)
+                offline.dispatchPendingMessages();
+            const auto modalBefore = juce::Component::getNumCurrentlyModalComponents();
+            ui.showCustomizeForSnapshot (1);
+            for (int k = 0; k < 3; ++k)
+                offline.dispatchPendingMessages();
+            auto* panel = ui.customizeForSnapshot();
+            auto* window = panel != nullptr ? panel->findParentComponentOfClass<juce::DocumentWindow>() : nullptr;
+            check ("#413 Customize opens in its own window, not modal (the main window keeps its keys and mouse)",
+                   window != nullptr && window->isOnDesktop() && juce::Component::getNumCurrentlyModalComponents() == modalBefore && ! window->isCurrentlyModal(),
+                   juce::String (juce::Component::getNumCurrentlyModalComponents()) + " modal");
+            // Add...'s palette: picking a row pins it, without running it
+            ui.showActionSearchForCheck (true);
+            auto* palette = dynamic_cast<ActionSearchOverlay*> (ui.actionSearchForCheck());
+            juce::String picked;
+            bool pinnedNow = false;
+            if (palette != nullptr)
+            {
+                palette->setQueryAndSelectForCheck ("Metronome", 0);
+                picked = juce::String (palette->selectedId());
+                const auto ran = palette->runSelected();
+                pinnedNow = ran && ui.isPinnedForCheck (palette->selectedId().empty() ? picked.toStdString() : palette->selectedId());
+                pinnedNow = pinnedNow || (ran && ui.isPinnedForCheck (picked.toStdString()));
+            }
+            check ("#413 the palette from Add... pins the action picked (Enter)", palette != nullptr && pinnedNow, picked);
+            if (window != nullptr)
+                closeToolWindowOf (*panel);
+            for (int k = 0; k < 3; ++k)
+                offline.dispatchPendingMessages();
+        }
+
         // ===== #412: Ctrl+B / C / V / Z on the Playlist's clips; Live's Ctrl+D =================================================
         {
             for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::clipLaunch })
