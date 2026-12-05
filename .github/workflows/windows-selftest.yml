@@ -1,0 +1,140 @@
+# Windows self-test on a GitHub-hosted runner, the release's way, with no signing, packaging or publishing (round 190vc).
+#
+# Until 0.1.33, release.yml was the only workflow that ran `LYNX.exe --selftest` on a hosted Windows runner. A check that
+# failed only there (round190us on the release runner: a 1024 x 720 screen and 90 font families) was first seen when the
+# release ran, after the tag. This workflow runs the same build and the same self-test step on any branch first.
+#   build     (ubuntu)   LYNX.exe cross-compiled exactly as release.yml's build job (Zig 0.14.1 + JUCE 8.0.4, real -O3 + ThinLTO)
+#   selftest  (windows)  release.yml's "Self-test" step (no LYNX_TEST_MODE, a fresh profile), then, when one is named, one
+#                        check alone with its shots (`--<name>test <report> <shots>`); the reports and shots are artifacts
+# Runs on a push to selftest/** (a commit message with "[check:round190us]" names the focused check) and by hand
+# (workflow_dispatch, once this file is on the default branch). Read-only: contents: read, no secrets, no release.
+name: Windows self-test
+
+on:
+  push:
+    branches: ['selftest/**']
+  workflow_dispatch:
+    inputs:
+      check:
+        description: 'Optional: one check to run alone after the self-test, with its shots (e.g. round190us runs --round190ustest)'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-selftest-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+
+jobs:
+  build:
+    name: Build LYNX.exe (release code generation)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+
+      # the same toolchain cache as release.yml (checksums verified on download)
+      - name: Cache toolchain
+        id: cache
+        uses: actions/cache@v5
+        with:
+          path: ~/opt
+          key: toolchain-zig${{ env.ZIG_VERSION }}-juce${{ env.JUCE_VERSION }}-${{ env.ZIG_SHA256 }}-${{ env.JUCE_SHA256 }}
+
+      - name: Download Zig and JUCE
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p ~/opt && cd ~/opt
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xf zig.tar.xz && rm zig.tar.xz
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          tar xzf juce.tar.gz && mv "JUCE-$JUCE_VERSION" "juce-$JUCE_VERSION" && rm juce.tar.gz
+
+      # release.yml's build step as it is (real -O3 + ThinLTO, two compiles at a time)
+      - name: Build (Zig cross compile)
+        shell: bash
+        env:
+          LYNX_WIN_OPT: -O2 -Xclang -O3
+          LYNX_WIN_LTO: thin
+        run: |
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win JOBS=2 \
+            ./scripts/build-windows-zig.sh 2>&1 | grep -v '^1 warning generated\.$'
+          sha256sum build-win/LYNX.exe
+          ./scripts/fetch-onnxruntime.sh windows build-win
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: LYNX-selftest-bin
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            build-win/LYNX.exe
+            build-win/lynx-asio.dll
+            build-win/lynx-asio32.dll
+            build-win/LYNX-bridge32.exe
+            build-win/onnxruntime.dll
+
+  selftest:
+    name: Self-test (windows-latest)
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: LYNX-selftest-bin
+          path: bin
+
+      - name: Runner
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::AllScreens | Format-Table DeviceName, Bounds, WorkingArea -AutoSize
+          "font families: $((New-Object System.Drawing.Text.InstalledFontCollection).Families.Count)"
+
+      # release.yml's "Self-test" step
+      - name: Self-test
+        shell: pwsh
+        run: |
+          $p = Start-Process bin\LYNX.exe -ArgumentList '--selftest', "$PWD\selftest.txt", "$PWD\selftest-demo.lynx" -Wait -PassThru
+          Get-Content selftest.txt
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Path selftest.txt -Pattern '^result=OK' -Quiet)) { throw "self-test failed (exit $($p.ExitCode))" }
+
+      - name: Focused check
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          CHECK: ${{ inputs.check }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          $check = $env:CHECK
+          if (-not $check -and $env:MESSAGE -match '\[check:([A-Za-z0-9_]+)\]') { $check = $Matches[1] }
+          if (-not $check) { "no focused check named"; exit 0 }
+          if ($check -notmatch '^[A-Za-z0-9_]+$') { throw "bad check name" }
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $p = Start-Process bin\LYNX.exe -ArgumentList "--${check}test", "$PWD\focused.txt", "$PWD\shots\$check" -Wait -PassThru
+          Get-Content focused.txt
+          if ($p.ExitCode -ne 0) { throw "--${check}test failed (exit $($p.ExitCode))" }
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: selftest-report
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            selftest.txt
+            focused.txt
+            shots/
