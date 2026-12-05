@@ -48,6 +48,18 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   turns it into a switched-off Utility in its place and the window lists where. Everything else 0.1.34 adds (Morphine's
   Polyphony and Glide mode, the LMMS and Live imports, Follow Action Chains, the Analyse sample panel) is saved in keys 0.1.33
   already reads, so nothing else is lost. A copy for 0.1.32 or older is made from the 0.1.33 copy.
+- **Piano roll Chopper** (#411, Alt+U or Tools › Chop...) now matches FL's window: *Pattern* starts on FL's *Default*
+  (four 1/16 notes a beat, from your FL Studio's chop patterns), *Time mul*, the six *Levels*, *Absolute pattern* and the
+  new *Group notes* (the pieces of each chopped note become one note group); the notes are chopped live while the window
+  is open, Reset goes back to FL's defaults and Accept is one undo step. On macOS ⌥U (and the other Option keys that type
+  an accent, ⌥E, ⌥I, ⌥N) did nothing at all; they now reach the Piano roll.
+- **Shortcut set** (#412, Settings › General): *FL Studio* (the default) or *Live / Reaper style*, where Ctrl+D duplicates
+  the selection in the Piano roll and the Playlist (Ctrl+B still works) and Deselect moves to Ctrl+Shift+A. Keys you
+  changed yourself stay on top of either set; the F1 sheet and the menus show the set's keys.
+- **Patterns › Random color**, after *Color*, as in FL (the same pick as the Playlist clip menu's).
+- **Keep existing pattern names when cloning** (#407, Settings › LYNX extras, on): Clone names the copy after its source
+  ("Pattern 3 #2") and no other pattern is renamed. Off gives FL's numbering, where the default-named patterns after the
+  copy move down one.
 
 **Faster**
 - The Clip-launch layout's session mixer draws only the strips a repaint reaches, and its Live text uses one cached font:
