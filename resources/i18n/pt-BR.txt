@@ -14353,3 +14353,19 @@ countries: br
 # round 190vm (#413)
 "Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Abre a paleta de comandos: a ação que você escolher (Enter ou clique duplo) é fixada"
 "Deselected. Duplicate the selection: {0}" = "Seleção desfeita. Duplicar a seleção: {0}"
+
+# round 190vm (0.1.34 UI round: #407, #409, #406, #411, #410)
+"Drag a time selection on the ruler: move it, or resize it at its edges (LYNX)" = "Arrastar a seleção de tempo na régua: movê-la ou redimensioná-la pelas bordas (LYNX)"
+"On the Playlist's ruler a plain drag inside the time selection moves it, and its left and right edges are handles that make it longer or shorter. Off, as in FL Studio: a plain press on the ruler sets the song position; Shift+drag moves the selection and a right-drag moves its nearer edge. Always on in the Clip-launch and Simple layouts. Its only switch is here." = "Na régua da Playlist, arrastar dentro da seleção de tempo a move, e as bordas esquerda e direita são alças que a deixam mais longa ou mais curta. Desligado, como no FL Studio: um clique simples na régua define a posição da música; Shift+arrastar move a seleção e arrastar com o botão direito move a borda mais próxima. Sempre ligado nos layouts Clip-launch e Simples. A única chave é esta."
+"Time selection: [LMB] drag: move it  [LMB] click: song position  [Alt] no snap" = "Seleção de tempo: [LMB] arrastar: movê-la  [LMB] clique: posição da música  [Alt] sem grade"
+"Time selection edge: [LMB] drag: make the selection longer or shorter  [Alt] no snap" = "Borda da seleção de tempo: [LMB] arrastar: deixar a seleção mais longa ou mais curta  [Alt] sem grade"
+"File › Save as template... saves here and File › New project... lists the templates of this folder. By default they stay with your projects in Documents/LYNX/Templates." = "Arquivo › Salvar como modelo... salva aqui e Arquivo › Novo projeto... lista os modelos desta pasta. Por padrão eles ficam junto com seus projetos em Documentos/LYNX/Templates."
+"Templates folder" = "Pasta de modelos"
+"At the bottom of the Playlist" = "Na parte de baixo da Playlist"
+"At the top of the Playlist" = "No topo da Playlist"
+"Pinned (stays in view while the tracks scroll)" = "Fixas (ficam à vista enquanto as trilhas rolam)"
+"Row height" = "Altura das linhas"
+"Mixer rows (LYNX): drag to change the rows' height, right-click: which rows show" = "Linhas do mixer (LYNX): arraste para mudar a altura das linhas, clique direito: quais linhas aparecem"
+"Move to the top" = "Mover para o topo"
+"Reset the order" = "Restaurar a ordem"
+"Start a new project from this template (drag it or right-click it to change the order)" = "Começar um novo projeto com este modelo (arraste ou clique com o botão direito para mudar a ordem)"

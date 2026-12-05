@@ -14183,3 +14183,19 @@ countries: ru by kz
 # round 190vm (#413)
 "Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Открывает палитру команд: выбранное действие (Enter или двойной щелчок) закрепляется"
 "Deselected. Duplicate the selection: {0}" = "Выделение снято. Дублировать выделение: {0}"
+
+# round 190vm (0.1.34 UI round: #407, #409, #406, #411, #410)
+"Drag a time selection on the ruler: move it, or resize it at its edges (LYNX)" = "Перетаскивать выделение времени на линейке: сдвигать его или менять размер за края (LYNX)"
+"On the Playlist's ruler a plain drag inside the time selection moves it, and its left and right edges are handles that make it longer or shorter. Off, as in FL Studio: a plain press on the ruler sets the song position; Shift+drag moves the selection and a right-drag moves its nearer edge. Always on in the Clip-launch and Simple layouts. Its only switch is here." = "На линейке Playlist простое перетаскивание внутри выделения времени сдвигает его, а левый и правый края — ручки, которые делают его длиннее или короче. Выключено, как в FL Studio: простой щелчок по линейке задаёт позицию песни; Shift+перетаскивание сдвигает выделение, а перетаскивание правой кнопкой двигает его ближний край. Всегда включено в раскладках Clip-launch и Simple. Единственный переключатель — здесь."
+"Time selection: [LMB] drag: move it  [LMB] click: song position  [Alt] no snap" = "Выделение времени: [LMB] перетаскивание: сдвинуть  [LMB] щелчок: позиция песни  [Alt] без привязки"
+"Time selection edge: [LMB] drag: make the selection longer or shorter  [Alt] no snap" = "Край выделения времени: [LMB] перетаскивание: удлинить или укоротить выделение  [Alt] без привязки"
+"File › Save as template... saves here and File › New project... lists the templates of this folder. By default they stay with your projects in Documents/LYNX/Templates." = "Файл › Сохранить как шаблон... сохраняет сюда, а Файл › Новый проект... показывает шаблоны этой папки. По умолчанию они хранятся рядом с вашими проектами в Документы/LYNX/Templates."
+"Templates folder" = "Папка шаблонов"
+"At the bottom of the Playlist" = "Внизу Playlist"
+"At the top of the Playlist" = "Вверху Playlist"
+"Pinned (stays in view while the tracks scroll)" = "Закреплены (остаются на виду при прокрутке дорожек)"
+"Row height" = "Высота строк"
+"Mixer rows (LYNX): drag to change the rows' height, right-click: which rows show" = "Строки микшера (LYNX): перетащите, чтобы изменить высоту строк, правая кнопка: какие строки показывать"
+"Move to the top" = "Переместить наверх"
+"Reset the order" = "Сбросить порядок"
+"Start a new project from this template (drag it or right-click it to change the order)" = "Начать новый проект с этого шаблона (перетащите или щёлкните правой кнопкой, чтобы изменить порядок)"

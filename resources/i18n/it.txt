@@ -14183,3 +14183,19 @@ countries: it ch sm
 # round 190vm (#413)
 "Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Apre la palette dei comandi: l'azione scelta (Invio o doppio clic) viene fissata"
 "Deselected. Duplicate the selection: {0}" = "Selezione annullata. Duplica la selezione: {0}"
+
+# round 190vm (0.1.34 UI round: #407, #409, #406, #411, #410)
+"Drag a time selection on the ruler: move it, or resize it at its edges (LYNX)" = "Trascina la selezione temporale sul righello: spostala o ridimensionala dai bordi (LYNX)"
+"On the Playlist's ruler a plain drag inside the time selection moves it, and its left and right edges are handles that make it longer or shorter. Off, as in FL Studio: a plain press on the ruler sets the song position; Shift+drag moves the selection and a right-drag moves its nearer edge. Always on in the Clip-launch and Simple layouts. Its only switch is here." = "Sul righello della Playlist un semplice trascinamento dentro la selezione temporale la sposta, e i bordi sinistro e destro sono maniglie che la allungano o la accorciano. Disattivato, come in FL Studio: un semplice clic sul righello imposta la posizione del brano; Maiusc+trascina sposta la selezione e il trascinamento con il tasto destro sposta il bordo più vicino. Sempre attivo nei layout Clip-launch e Simple. Il suo unico interruttore è qui."
+"Time selection: [LMB] drag: move it  [LMB] click: song position  [Alt] no snap" = "Selezione temporale: [LMB] trascina: spostala  [LMB] clic: posizione del brano  [Alt] senza snap"
+"Time selection edge: [LMB] drag: make the selection longer or shorter  [Alt] no snap" = "Bordo della selezione temporale: [LMB] trascina: allunga o accorcia la selezione  [Alt] senza snap"
+"File › Save as template... saves here and File › New project... lists the templates of this folder. By default they stay with your projects in Documents/LYNX/Templates." = "File › Salva come modello... salva qui e File › Nuovo progetto... elenca i modelli di questa cartella. Per impostazione predefinita restano con i tuoi progetti in Documenti/LYNX/Templates."
+"Templates folder" = "Cartella dei modelli"
+"At the bottom of the Playlist" = "In fondo alla Playlist"
+"At the top of the Playlist" = "In cima alla Playlist"
+"Pinned (stays in view while the tracks scroll)" = "Fissate (restano visibili mentre le tracce scorrono)"
+"Row height" = "Altezza delle righe"
+"Mixer rows (LYNX): drag to change the rows' height, right-click: which rows show" = "Righe del mixer (LYNX): trascina per cambiare l'altezza delle righe, clic destro: quali righe mostrare"
+"Move to the top" = "Sposta in cima"
+"Reset the order" = "Ripristina l'ordine"
+"Start a new project from this template (drag it or right-click it to change the order)" = "Inizia un nuovo progetto da questo modello (trascinalo o fai clic destro per cambiare l'ordine)"

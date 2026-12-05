@@ -14183,3 +14183,19 @@ countries: cn sg
 # round 190vm (#413)
 "Opens the command palette: the action you pick (Enter or a double click) is pinned" = "打开命令面板：你选中的操作（Enter 或双击）会被固定"
 "Deselected. Duplicate the selection: {0}" = "已取消选择。复制选区：{0}"
+
+# round 190vm (0.1.34 UI round: #407, #409, #406, #411, #410)
+"Drag a time selection on the ruler: move it, or resize it at its edges (LYNX)" = "在标尺上拖动时间选区：移动它，或拖动边缘调整大小 (LYNX)"
+"On the Playlist's ruler a plain drag inside the time selection moves it, and its left and right edges are handles that make it longer or shorter. Off, as in FL Studio: a plain press on the ruler sets the song position; Shift+drag moves the selection and a right-drag moves its nearer edge. Always on in the Clip-launch and Simple layouts. Its only switch is here." = "在播放列表的标尺上，在时间选区内直接拖动会移动它，左右边缘是可以拉长或缩短选区的手柄。关闭时与 FL Studio 相同：在标尺上直接单击会设置歌曲位置；Shift+拖动移动选区，右键拖动移动较近的边缘。在 Clip-launch 和 Simple 布局中始终开启。只有这里能切换。"
+"Time selection: [LMB] drag: move it  [LMB] click: song position  [Alt] no snap" = "时间选区：[LMB] 拖动：移动  [LMB] 单击：歌曲位置  [Alt] 不吸附"
+"Time selection edge: [LMB] drag: make the selection longer or shorter  [Alt] no snap" = "时间选区边缘：[LMB] 拖动：拉长或缩短选区  [Alt] 不吸附"
+"File › Save as template... saves here and File › New project... lists the templates of this folder. By default they stay with your projects in Documents/LYNX/Templates." = "文件 › 另存为模板... 保存到这里，文件 › 新建项目... 列出此文件夹中的模板。默认情况下它们与你的项目一起放在 文档/LYNX/Templates 中。"
+"Templates folder" = "模板文件夹"
+"At the bottom of the Playlist" = "在播放列表底部"
+"At the top of the Playlist" = "在播放列表顶部"
+"Pinned (stays in view while the tracks scroll)" = "固定（轨道滚动时仍保持可见）"
+"Row height" = "行高"
+"Mixer rows (LYNX): drag to change the rows' height, right-click: which rows show" = "混音台行 (LYNX)：拖动以改变行高，右键：选择显示哪些行"
+"Move to the top" = "移到顶部"
+"Reset the order" = "重置顺序"
+"Start a new project from this template (drag it or right-click it to change the order)" = "用此模板新建项目（拖动或右键单击可更改顺序）"
