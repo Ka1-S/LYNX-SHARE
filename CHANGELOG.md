@@ -54,8 +54,27 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   a file is opened the old way. Reported by SCHWARZDICHTER.
 - The Up and Down keys in a menu or list taller than the screen scroll it, so the highlighted row stays in view (JUCE fix
   66; before, it went off screen). Type-to-jump in a cut list is 0.1.33's fix, now numbered 65.
+- Menu shortcuts sit in the dimmer key column at the right of their row again (#405). Most menus wrote the key after the
+  name ("Open... Ctrl+O", "Move up Alt+Up") in the name's own font and colour, because the row's text was drawn whole; the
+  name and the key are now drawn apart, the key right-aligned, smaller and greyer, as in the rest of the menus. Reported by
+  yannikthegenius.
+- Menus no longer flash a dark box before their items appear on Linux (#415, since 0.1.33). New windows had been given
+  LYNX's background colour so they don't show what is under them before they paint (#337); a menu window showed that
+  colour for a moment each time it opened. Menu windows are made the way they were before, other windows keep the colour.
+  Reported by yannikthegenius.
+- In the Clip-launch layout, Ctrl+D duplicates the Playlist's selected clips, as in Ableton Live (#412); it deselected
+  them, FL Studio's meaning of the key. The Pattern layout keeps FL's keys: Ctrl+B duplicates the selection, Ctrl+D
+  deselects it, and the hint bar now says so when Ctrl+D deselects clips. Ctrl+C / Ctrl+V and Ctrl+Z on the Playlist's
+  clips were checked in both layouts. Reported by OCTAV3R.
+- *Customize* (Options › Toolbar › Customize...) is a normal window instead of a dialog that locks the main window (#413):
+  the Browser, the track headers and the rest stay usable while it is open. *Pinned actions › Add...* opens the command
+  palette in the main window, and the action you pick (Enter or a double click) is pinned. Before, the palette could not be
+  used while Customize was open. Reported by yannikthegenius.
 
 **For developers**
+- A test switches the preset of every built-in instrument that has a LYNX bank (Morphine in Mono and with voices too)
+  while a chord plays, on the real-time path and with render-ahead, then stops: no key stays lit and nothing sounds after
+  Stop beyond the new preset's own release and effects tail (#399 follow-up: no stuck voice was found).
 - Every rollup batch runs the release's Windows `--selftest` on a GitHub-hosted runner (Round build's selftest job).
 - The CI perf gate compares big200's output by its level (RMS and peak within 0.001 dB) instead of its exact hash, which
   differs between AMD and Intel runners.
