@@ -45,6 +45,13 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   Morphine's Polyphony and Glide mode lists from FL Studio's top bar are now in its channel window: a preset set to
   **Mono** (like FL's "LED Machina 1 FG") plays one note at a time, the last one of a chord, exactly as in FL Studio;
   choose 2 to 32 voices to play chords. Reported by Jan12139.
+- On Windows, exporting to a folder or file name with letters such as ä, ö, ü, ß, é, Chinese or Japanese characters
+  or an emoji now works (#400). A WAV export failed with "Could not write …" after the render, because the loop and
+  marker data added to the WAV was written by an API that reads paths in the old Windows code page. Every place LYNX
+  SHARE opens a file by its path now passes the name to Windows in full Unicode. The same fix covers Edison's audio in
+  saved projects, FL Studio's native wavetables and samples when FL Studio's files sit in such a folder, sample names
+  in exported Live sets, the free name offered for a new project, and the performance logs. A test now fails the build if
+  a file is opened the old way. Reported by SCHWARZDICHTER.
 - The Up and Down keys in a menu or list taller than the screen scroll it, so the highlighted row stays in view (JUCE fix
   66; before, it went off screen). Type-to-jump in a cut list is 0.1.33's fix, now numbered 65.
 

@@ -18219,6 +18219,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Cliploop190ufTests.inc" // round 190uf: a stretched clip repeats right after its notes (draft lengths, .flp sections)
 #include "Issue269_190qmTests.inc" // round 190qm: issue #269, the hint bar's right-click crash
 #include "TextFit190ulTests.inc" // round 190ul: issue #379, no text is squeezed to fit (reads the sources)
+#include "UnicodePath190viTests.inc" // round 190vi: issue #400, Unicode paths (UTF-8 -> wide on Windows; reads the sources)
 #include "Overview190uoTests.inc" // round 190uo: issue #383, a press outside the overview's window waits to become a drag
 #include "Flatpak386Tests.inc" // round 190uo: PR #386, the Flatpak plugin extensions' folders (core/FlatpakPlugins.h)
 #include "HelperDock190urTests.inc" // round 190ur: issue #385, helper processes out of macOS's Dock and App Switcher
