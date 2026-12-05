@@ -1174,7 +1174,8 @@ private:
     bool simpleHeaders = false;
     mutable std::map<int, juce::Rectangle<int>> simpleIconBoxes; // (round 190rc: the Simple header icons, from the last paint)
     bool liveStyle = false;
-    bool dragCopies = false; // the clips being moved are copies made at the press
+    bool dragCopies = false;
+    bool audioEditDuringGesture = false; // (a clip drag edited: the release flushes the deferred audio) // the clips being moved are copies made at the press
     arrange::TimeClip timeClipboard;
     trackclips::Carried timePatterns; // round 190ne: the track clips of timeClipboard
     std::int64_t lastTrackClipLength = 0; // round 190ne: the length a new track clip is drawn with (0: one bar)

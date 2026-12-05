@@ -1557,6 +1557,12 @@ void AudioEngine::setRecordOptions (const RecordOptions& options)
 
 void AudioEngine::startPlayback()
 {
+    if (audioPublishPending)
+    {
+        // Start is FL's safe point: the arrangement edited during the last playback reaches the audio now
+        audioPublishPending = false;
+        publishSong();
+    }
     if (! transport.recording.load())
     {
         // FL's Wait for input with "Only when recording" off (round 190ld): Play alone waits for the first note too
@@ -4579,7 +4585,35 @@ void AudioEngine::editSong (const std::function<void (Song&)>& edit, bool undoab
     comp::checkAudition (song, auditioned);
     followPatternLengths (lengthsBefore, song);
     clipops::updateCrossfades (song); // FL's automatic crossfades follow every edit (round 166e)
+    if (transport.playing.load() && (audioEditsDeferred || audioPublishPending
+                                     || juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()))
+    {
+        // FL's Song mode: the UI shows the edit at once; the audio takes it at the next bar (a short, musical wait)
+        scheduleDeferredAudioPublish();
+        sendChangeMessage();
+        return;
+    }
     publishSong();
+}
+
+void AudioEngine::setAudioEditsDeferred (bool deferred)
+{
+    audioEditsDeferred = deferred;
+}
+
+void AudioEngine::scheduleDeferredAudioPublish()
+{
+    audioPublishPending = true;
+    auto dueMs = 150.0;
+    if (transport.playing.load())
+    {
+        // the next bar: at 140 BPM 4/4 that is between 0 and ~1.7 s (FL's "wait a moment and it plays")
+        const auto bar = juce::jmax<std::int64_t> (1, song.barTicks());
+        const auto pos = (std::int64_t) std::llround (transport.positionTicks.load());
+        const auto toBar = bar - (pos % bar);
+        dueMs = juce::jmax (150.0, 1000.0 * song.secondsForTicks (toBar));
+    }
+    audioPublishDueMs = juce::Time::getMillisecondCounterHiRes() + dueMs;
 }
 
 bool AudioEngine::setChannelAra (int channel, const std::string& pluginId, const std::string& pluginName)
@@ -4601,6 +4635,13 @@ void AudioEngine::editSongPatternOrder (const std::function<void (Song&)>& edit)
     modified = true;
     edit (song);
     clipops::updateCrossfades (song);
+    if (transport.playing.load() && (audioEditsDeferred || audioPublishPending
+                                     || juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()))
+    {
+        scheduleDeferredAudioPublish();
+        sendChangeMessage();
+        return;
+    }
     publishSong();
 }
 
@@ -7183,6 +7224,13 @@ void AudioEngine::timerCallback()
     rackExchange.collectGarbage();
     if (levelsPending && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
         flushLevels(); // a level drag ended: the full snapshot catches up (round 171c)
+    if (audioPublishPending && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()
+        && juce::Time::getMillisecondCounterHiRes() >= audioPublishDueMs)
+    {
+        // the mouse has been up for the short delay: the snapshot the UI shows goes to the audio, once per gesture
+        audioPublishPending = false;
+        publishSong();
+    }
 
     // Plugins are prepared at a fixed rate; if the device changed rate, recreate them.
     // A plugin whose latency changed (preset change, lookahead) requests a new PDC plan.
