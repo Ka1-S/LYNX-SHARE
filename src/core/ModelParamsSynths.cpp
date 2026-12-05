@@ -358,6 +358,11 @@ const std::vector<EngineParam>& morphineEngineParams()
             { 35, "EQ on" }, { 36, "Noise mix" }, { 37, "Noise pan" }, { 38, "Noise mute" }, { 39, "Noise velocity" } };
         for (const auto& [i, n] : named)
             b.unit (i, n);
+        // issue #399 (round 190vd): FL's top-bar lists, raw whole numbers (REA: Morphine_x64.dll FUN_1800fd2a0 fills the voices
+        // list "Mono", "2"…"32" and the glide list "Bend VT", "Held VT", "Bend ST", "Held ST"; the engine reads
+        // polyphony = int(A3) + 1, A3 = 0 → mono, glide mode = int(A2), REA_rodada39 §2.4)
+        b.knob (2, "Glide mode", 0.0f, 3.0f);
+        b.knob (3, "Polyphony", 0.0f, 31.0f);
         for (int i : { 16, 22, 26, 35, 38 })
             for (auto& p : b.t)
                 if (p.index == i)
