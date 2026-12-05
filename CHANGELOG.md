@@ -17,6 +17,12 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   track's volume, pan and sends; one-shot clips keep their hidden notes in and out; *Create Follow Action Chain* (several
   clips selected, Ctrl+Shift+Enter) in the Clip-launch clip menu and the Pattern layout's grid menu. Dropped audio is
   auto-warped in the Clip-launch layout (Settings › LYNX extras; off in the Pattern layout).
+- **Tools guide** (Help › Tools guide..., also in the command palette): every window, toolbar button, editing tool,
+  built-in instrument and effect of the current layout, with what it is and when to use it, its key from your key map,
+  a search box and group chips. *Show me* rings the control in the main window with a short card; *How to use...* and
+  *Wiki page* open the existing help. **Tour of the main windows** (Help menu, or *Take the tour* in the guide): six stops
+  per layout; offered once after the first-run welcome card (not after Skip, and not with "I'm new to making music", which
+  starts the first-song tour).
 
 **Fixed**
 - Notes deleted while a pattern plays no longer keep sounding (#399). With render-ahead on (the default), a chord
