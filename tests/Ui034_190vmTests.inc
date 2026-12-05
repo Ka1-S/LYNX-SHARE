@@ -2,6 +2,7 @@
 // (#405) and the Playlist's keys (#412) are checked in the app: --round190vmtest (src/Round190vmCheck.inc).
 
 #include "core/LiveKeys.h"
+#include "core/RulerGestures.h"
 #include "core/LynxBanks.h"
 
 namespace ui190vm
@@ -157,4 +158,42 @@ TEST (ui190vm_live_ctrl_d_duplicates)
     CHECK (livekeys::commandFor (Chord { 'D', keys::ctrl }, layoutstyle::Style::simple) == livekeys::Command::none);
     CHECK (livekeys::commandFor (Chord { 'D', keys::ctrl | keys::shift }, layoutstyle::Style::clipLaunch) == livekeys::Command::none);
     CHECK (std::string (livekeys::menuKey (livekeys::Command::duplicate, layoutstyle::Style::clipLaunch)) == "\tCtrl+D");
+}
+
+// #409: the extra's plain press on the selection; FL's table otherwise
+TEST (ui190vm_ruler_selection_drag)
+{
+    using namespace lynx;
+    using ruler::SelectionPart;
+    CHECK (ruler::selectionPartAt (100.0, 100.0, 300.0) == SelectionPart::startEdge);
+    CHECK (ruler::selectionPartAt (104.0, 100.0, 300.0) == SelectionPart::startEdge);
+    CHECK (ruler::selectionPartAt (96.0, 100.0, 300.0) == SelectionPart::startEdge);
+    CHECK (ruler::selectionPartAt (200.0, 100.0, 300.0) == SelectionPart::inside);
+    CHECK (ruler::selectionPartAt (298.0, 100.0, 300.0) == SelectionPart::endEdge);
+    CHECK (ruler::selectionPartAt (320.0, 100.0, 300.0) == SelectionPart::none);
+    CHECK (ruler::selectionPartAt (50.0, 100.0, 300.0) == SelectionPart::none);
+    CHECK (ruler::selectionPartAt (105.0, 100.0, 112.0) == SelectionPart::inside); // (narrow: the reach shrinks)
+    ruler::Press p;
+    p.hasSelection = true;
+    p.insideSelection = true;
+    p.part = (int) SelectionPart::inside;
+    CHECK (ruler::press (p) == ruler::Action::seek); // FL: plain press = song position
+    p.selectionDrag = true;
+    CHECK (ruler::press (p) == ruler::Action::moveSelection);
+    p.part = (int) SelectionPart::endEdge;
+    CHECK (ruler::press (p) == ruler::Action::adjust);
+    p.part = (int) SelectionPart::none;
+    p.insideSelection = false;
+    CHECK (ruler::press (p) == ruler::Action::seek);
+    p.part = (int) SelectionPart::inside;
+    p.mods.shift = true; // (FL's own Shift+drag: unchanged)
+    CHECK (ruler::press (p) == ruler::Action::moveSelection);
+    p.mods.shift = false;
+    p.mods.right = true; // (FL's right-drag: the nearer edge)
+    CHECK (ruler::press (p) == ruler::Action::adjust);
+    p.mods.right = false;
+    p.clicks = 2; // (FL's double-click drag: a new selection)
+    CHECK (ruler::press (p) == ruler::Action::select);
+    CHECK (! ruler::timeSelectionDrag());                                  // off by default (FL's plain press)
+    CHECK (! ruler::selectionDragsIn (true) && ruler::selectionDragsIn (false)); // always on outside the Pattern layout
 }

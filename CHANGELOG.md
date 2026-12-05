@@ -83,6 +83,20 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
 - **FL Studio Mobile's small gaps** (the Simple layout): *Unsolo all* in the track menu; *Rotate left / right* on a Drum
   Machine row (right-click its name). The **Tools guide** has a row for each part of the Simple dock and top bar
   (Keyboard, Editor, Effects, Pads, Drum Machine, Controls, Tuner, Lyrics and notes, Automation, Sections, Start from).
+- **Time selection handles on the ruler** (#409, a LYNX extra in Settings › LYNX extras › Playlist): a plain drag inside the
+  Playlist's time selection moves it, and its left and right edges are handles that make it longer or shorter (a plain
+  click still sets the song position). Off by default in the Pattern layout, where FL's plain press on the ruler sets the
+  song position (FL moves a selection with Shift+drag and its nearer edge with a right-drag, both unchanged); always on in
+  the Clip-launch and Simple layouts. Suggested by yannikthegenius.
+- **Master and return rows** (#410): their right-click menu puts them at the top or the bottom of the Playlist, keeps them
+  pinned in view (as before) or lets them scroll with the tracks, and sets their row height; unpinned, dragging their
+  divider sets the row height. Suggested by yannikthegenius.
+- **Templates folder** (#406): Settings › Files › Templates folder picks where File › Save as template... saves and File ›
+  New project... looks (Choose..., Open, Default). The default stays Documents/LYNX/Templates, beside your projects.
+  Suggested by yannikthegenius.
+- **Start page order** (#418): the "Start a new project" entries can be dragged into your own order, or moved with a
+  right-click (Move to the top, Move up, Move down, Reset the order). The order is kept in your settings, so your own
+  template can sit first. Suggested by yannikthegenius.
 
 **Faster**
 - The Clip-launch layout's session mixer draws only the strips a repaint reaches, and its Live text uses one cached font:
@@ -142,6 +156,24 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   quarter of a second to open: their three view items (Categories, Simple, Tree) drew three new pictures every time;
   the two pictures are drawn once now.
   Reported by yannikthegenius.
+- Switching from the Pattern layout to the Simple or Clip-launch layout no longer leaves the Pattern toolbar's second
+  time readout (Settings › LYNX extras) over the new toolbar's buttons (#417). Reported by yannikthegenius.
+- The output monitor in the toolbar stays still while nothing plays (#419): a sample that is not a number (from a plugin)
+  drew a line from top to bottom whenever the toolbar repainted, and a level under -80 dB moved the flat line by a
+  fraction of a pixel, so the stopped display flickered between a dash and a cross. Reported by yannikthegenius.
+- The Pan knob on the track headers has a ring in the lighter grey of the M and S buttons, so it shows at the centre
+  position too (#414). Reported by yannikthegenius.
+- Toolbar buttons with a word no longer cut it to "So..." when it fits: the text's box was rounded a fraction of a pixel
+  short of the word (#416, the Song mode button at 1920 px). Reported by yannikthegenius.
+- A linked track header with two rows (the M button on its first row, the volume, pan and In / Out on the second) can be
+  resized along its whole bottom edge (#428): the band stopped under the M button, as FL's does at its LED, which sits at
+  the bottom of FL's headers, and under the insert effects column a press on the band went to the list while the pointer
+  showed the resize cursor. The list's own rows still take their clicks. Reported by yannikthegenius.
+- On / off items in the track header menu, the command palette's row menu and the Plugin manager keep one name with a tick
+  (*Pin to top*, *Pin to toolbar*, *Hide from the plugin lists*), as *Show ghost notes* does, instead of changing their
+  words (#429). Suggested by yannikthegenius.
+- The track headers' clip marks (a note for tracks whose clips own their notes, a bus mark) take the header's readable
+  ink on a light track colour, as the name does, instead of white on yellow (#420). Reported by yannikthegenius.
 - In the Clip-launch layout, Ctrl+D duplicates the Playlist's selected clips, as in Ableton Live (#412); it deselected
   them, FL Studio's meaning of the key. The Pattern layout keeps FL's keys: Ctrl+B duplicates the selection, Ctrl+D
   deselects it, and the hint bar now says so when Ctrl+D deselects clips. Ctrl+C / Ctrl+V and Ctrl+Z on the Playlist's

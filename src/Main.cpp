@@ -325,6 +325,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
 #include "core/EscClose.h"
 #include "ui/MainComponent.h"
 #include "ui/MixerRowsView.h" // round 190so
+#include "core/RulerGestures.h" // round 190vm (#409)
 #include "core/ViewExtras.h" // round 190so
 #include "core/PinnedTracks.h" // round 190so
 #include "core/MixerRows.h" // round 190so
