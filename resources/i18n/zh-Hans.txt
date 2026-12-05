@@ -14127,3 +14127,4 @@ countries: cn sg
 "The window and layout settings were kept as {0} in the settings folder." = "窗口和布局设置已以 {0} 保留在设置文件夹中。"
 "The last project ({0}) is no longer there; the default template opened instead" = "上次的工程 ({0}) 已不存在；已改为打开默认模板"
 "The default template {0} could not be opened; LYNX SHARE's default project opened instead" = "无法打开默认模板 {0}；已改为打开 LYNX SHARE 的默认工程"
+"The last two starts of LYNX SHARE did not finish, so this one is a clean start: LYNX SHARE started with its default settings, as on a new computer (your language stays). Your settings were moved, not deleted, into the folder {0} in the settings folder; your projects are not touched. Copy files back from it one at a time to find the one that stopped the start." = "LYNX SHARE 最近两次启动都未完成，因此本次为干净启动：LYNX SHARE 以默认设置启动，如同在新电脑上（语言保持不变）。您的设置未被删除，已移至设置文件夹中的 {0} 文件夹；您的工程未受影响。可逐个复制回文件，找出阻止启动的那个。"

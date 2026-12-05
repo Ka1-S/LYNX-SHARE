@@ -58,7 +58,10 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   default project instead of the start-up project, no start page, the window's default place and panel layout (the old
   ones are kept as `main-window (before safe start).txt` and `workspace (before safe start).txt` in the settings folder),
   no LV2 folder load and no plugin scan at start; a notice says so, and the start after it is a normal one.
-  `LYNX --safe-mode` starts that way on purpose. A "Last used project" that is gone and a default template that is
+  `LYNX --safe-mode` starts that way on purpose. If the safe start does not finish either, the next start is a **clean
+  start**: the settings files move into a `Settings before the clean start <date>` folder (nothing is deleted; the
+  language and the finished setup stay) and LYNX starts as on a new computer, so a damaged setting can no longer keep it
+  closed. A "Last used project" that is gone and a default template that is
   damaged are now said ("no longer there", "could not be opened") instead of passing silently or as "not found".
 - The Browser lists `.m4a` and `.aac` files (#375). The Sampler and the drop targets already loaded them, but the Browser
   kept its own, shorter list of audio types, so they never appeared (also missing from its Audio filter and File types

@@ -6672,7 +6672,8 @@ public:
         safeStartWhy = lynx::startupguard::decide (askedOnCommandLine, uncleanSessionText.toStdString(), steps);
         // (scripted runs under LYNX_TEST_MODE are often stopped while they start: no automatic safe start there, unless
         // LYNX_TEST_SAFE_START=1; --safe-mode still works)
-        if (safeStartWhy == lynx::startupguard::Why::unfinishedStart && lynx::platform::testMode()
+        if ((safeStartWhy == lynx::startupguard::Why::unfinishedStart || safeStartWhy == lynx::startupguard::Why::unfinishedSafe)
+            && lynx::platform::testMode()
             && juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_SAFE_START", {}) != "1")
         {
             lynx::platform::testModeLog ("safe start: the last start did not finish (no automatic safe start in test mode)");
@@ -6681,8 +6682,13 @@ public:
         lynx::startupguard::active() = safeStartWhy != lynx::startupguard::Why::none;
         if (! lynx::startupguard::active())
             return;
-        safeStartSetAside = setAsideForSafeStart (lynx::PluginHost::settingsFolder());
-        startupTrace.mark (safeStartWhy == lynx::startupguard::Why::asked ? "safe start (--safe-mode)" : "safe start (the last start did not finish)");
+        if (safeStartWhy == lynx::startupguard::Why::unfinishedSafe)
+            cleanStartFolder = moveForCleanStart (lynx::PluginHost::settingsFolder(), juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S"));
+        else
+            safeStartSetAside = setAsideForSafeStart (lynx::PluginHost::settingsFolder());
+        startupTrace.mark (safeStartWhy == lynx::startupguard::Why::asked             ? "safe start (--safe-mode)"
+                           : safeStartWhy == lynx::startupguard::Why::unfinishedSafe ? "clean start (the safe start did not finish either)"
+                                                                                       : "safe start (the last start did not finish)");
     }
 
     // Issue #433 (round 190vu): the settings files a safe start does not read, renamed in `folder` (an older set-aside copy is
@@ -6701,6 +6707,25 @@ public:
         return names;
     }
 
+    // Issue #433 (round 190vu): a clean start (the safe start did not finish either): every settings file of `folder` but the
+    // kept ones (core/StartupGuard.h keptByCleanStart) and the Windows folder move into "Settings before the clean start
+    // <when>" inside it; nothing is deleted. Returns that folder's name ("" when nothing moved).
+    static juce::String moveForCleanStart (const juce::File& folder, const juce::String& when)
+    {
+        const auto target = folder.getChildFile (juce::String::fromUTF8 (lynx::startupguard::cleanStartFolder (when.toStdString()).c_str()));
+        auto moved = 0;
+        for (const auto& entry : folder.findChildFiles (juce::File::findFilesAndDirectories, false, "*"))
+        {
+            if (entry == target || lynx::startupguard::keptByCleanStart (entry.getFileName().toStdString(), entry.isDirectory()))
+                continue;
+            if (! target.isDirectory() && ! target.createDirectory())
+                return {};
+            if (entry.moveFileTo (target.getChildFile (entry.getFileName())))
+                ++moved;
+        }
+        return moved > 0 ? target.getFileName() : juce::String();
+    }
+
     // Issue #433 (round 190vu): the start is through (the window is on the screen, the start-up project opened): noted in
     // the session file a moment later, so that a hang or crash in the first seconds still counts as an unfinished start
     static void noteStartFinished()
@@ -6711,6 +6736,12 @@ public:
     // Issue #433 (round 190vu): what a safe start skipped, for the notices (English source, translated)
     juce::String safeStartText() const
     {
+        if (safeStartWhy == lynx::startupguard::Why::unfinishedSafe)
+            return lynx::tr ("The last two starts of LYNX SHARE did not finish, so this one is a clean start: LYNX SHARE started with "
+                             "its default settings, as on a new computer (your language stays). Your settings were moved, not deleted, "
+                             "into the folder {0} in the settings folder; your projects are not touched. Copy files back from it one "
+                             "at a time to find the one that stopped the start.",
+                             { cleanStartFolder.isNotEmpty() ? cleanStartFolder : juce::String ("-") });
         auto text = safeStartWhy == lynx::startupguard::Why::asked
                         ? lynx::tr ("LYNX SHARE was started in safe mode (--safe-mode).")
                         : lynx::tr ("The last start of LYNX SHARE did not finish, so this one is a safe start.");
@@ -7234,6 +7265,7 @@ private:
     juce::String uncleanLastStep; // last step of a previous run that ended without closing
     lynx::startupguard::Why safeStartWhy = lynx::startupguard::Why::none; // issue #433 (round 190vu): this start is a safe start, why
     juce::StringArray safeStartSetAside; // the settings files it renamed (beginSafeStartIfNeeded)
+    juce::String cleanStartFolder; // a clean start: the folder the settings moved into (moveForCleanStart)
 
     // LYNX_PROFILE_DIR=<folder> LYNX --lv2scantest report.txt (Linux, issue #85): the LV2 scan's promise, with real child
     // processes. A new PluginHost per step, as every start of LYNX has. The LV2 folders of the machine are read too.
