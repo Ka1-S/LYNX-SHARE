@@ -1,4 +1,5 @@
 #include "core/MiniSynth.h"
+#include "core/Utf8Path.h"
 #include "core/NativeData.h"
 #include "core/MidiControls.h" // round 190dw item 4
 #include "core/HostSlide.h"
@@ -109,12 +110,12 @@ std::optional<std::array<float, paramCount>> parseState (const std::vector<std::
 
 std::vector<std::uint8_t> readFileBytes (const std::string& path)
 {
-    std::ifstream in (path, std::ios::binary);
+    std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (! in)
     {
         auto local = path;
         std::replace (local.begin(), local.end(), '\\', '/');
-        in.open (local, std::ios::binary);
+        in.open (upath::fromUtf8 (local), std::ios::binary);
     }
     return std::vector<std::uint8_t> ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
 }

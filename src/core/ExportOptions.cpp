@@ -1,4 +1,5 @@
 #include "core/ExportOptions.h"
+#include "core/Utf8Path.h"
 #include "core/ExportNaming.h"
 #include "core/MarkerPlan.h"
 #include "core/Scheduler.h"
@@ -1508,7 +1509,7 @@ bool appendWavChunks (const std::string& path, const std::vector<std::uint8_t>& 
 {
     if (chunks.empty())
         return true;
-    std::fstream f (path, std::ios::in | std::ios::out | std::ios::binary);
+    std::fstream f (upath::fromUtf8 (path), std::ios::in | std::ios::out | std::ios::binary);
     if (! f)
         return false;
     char head[12] {};
@@ -1536,7 +1537,7 @@ bool appendWavChunks (const std::string& path, const std::vector<std::uint8_t>& 
 
 std::int64_t wavDataFrames (const std::string& path)
 {
-    std::ifstream f (path, std::ios::binary);
+    std::ifstream f (upath::fromUtf8 (path), std::ios::binary);
     char head[12] {};
     f.read (head, 12);
     if (! f || std::memcmp (head, "RIFF", 4) != 0 || std::memcmp (head + 8, "WAVE", 4) != 0)

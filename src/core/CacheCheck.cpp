@@ -1,4 +1,5 @@
 #include "core/CacheCheck.h"
+#include "core/Utf8Path.h"
 
 #include <atomic>
 #include <cstdio>
@@ -64,7 +65,7 @@ std::mutex logLock;
 std::string logFile, lastLine;
 std::atomic<int> rebuilt { 0 };
 
-fs::path u8path (const std::string& s) { return fs::path ((const char8_t*) s.c_str()); }
+fs::path u8path (const std::string& s) { return upath::fromUtf8 (s); }
 
 template <typename T>
 void put (char* at, const T& v) noexcept { std::memcpy (at, &v, sizeof (T)); }

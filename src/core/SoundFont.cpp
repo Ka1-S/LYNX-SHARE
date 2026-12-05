@@ -2,6 +2,7 @@
 // core/SoundFont.h and docs/analise/REA_rodada158.md.
 
 #include "core/SoundFont.h"
+#include "core/Utf8Path.h"
 #include "core/HostSlide.h"
 #include "core/Vfx.h"
 
@@ -492,7 +493,7 @@ namespace
 std::string fileStamp (const std::string& path)
 {
     std::error_code ec;
-    const std::filesystem::path p ((const char8_t*) path.c_str());
+    const auto p = upath::fromUtf8 (path);
     const auto size = std::filesystem::file_size (p, ec);
     if (ec)
         return "missing";

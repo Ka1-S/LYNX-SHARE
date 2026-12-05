@@ -1,4 +1,5 @@
 #include "core/HarmorResynth.h"
+#include "core/Utf8Path.h"
 #include "core/FlResampler.h"
 #include "core/FlVoiceProcessor.h"
 #include "core/OggVorbis.h"
@@ -571,7 +572,7 @@ bool readWavMono (const std::vector<std::uint8_t>& b, SampleData& out)
 
 bool readWavMono (const std::string& path, SampleData& out)
 {
-    std::ifstream in (path, std::ios::binary);
+    std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (! in)
         return false;
     const std::vector<std::uint8_t> b ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());

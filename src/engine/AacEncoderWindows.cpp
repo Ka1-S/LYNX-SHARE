@@ -4,6 +4,7 @@
 // (MF_MT_AUDIO_AVG_BYTES_PER_SECOND 12000 / 16000 / 20000 / 24000; "AAC Encoder", Microsoft Learn).
 
 #include "engine/AacEncoder.h"
+#include "core/Utf8Path.h"
 
 #if defined(_WIN32)
 
@@ -82,16 +83,7 @@ std::string failed (const char* what, HRESULT hr)
     return text;
 }
 
-std::wstring wide (const std::string& utf8)
-{
-    if (utf8.empty())
-        return {};
-    const auto n = MultiByteToWideChar (CP_UTF8, 0, utf8.data(), (int) utf8.size(), nullptr, 0);
-    std::wstring out ((std::size_t) std::max (0, n), L'\0');
-    if (n > 0)
-        MultiByteToWideChar (CP_UTF8, 0, utf8.data(), (int) utf8.size(), out.data(), n);
-    return out;
-}
+std::wstring wide (const std::string& utf8) { return upath::wide (utf8); } // (round 190vi: the one UTF-8 -> UTF-16 helper)
 
 bool findEncoder()
 {

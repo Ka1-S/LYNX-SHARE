@@ -3,6 +3,7 @@
 // samples as 16-bit. See core/SoundFont.h.
 
 #include "core/ContentShare.h"
+#include "core/Utf8Path.h"
 #include "core/Sfz.h"
 #include "core/SoundFont.h"
 
@@ -386,7 +387,7 @@ std::shared_ptr<const Font> loadFontFile (const std::string& path, std::string* 
 {
     if (sfz::isSfzPath (path)) // an SFZ instrument (round 167o): its regions and samples as a one-preset font
         return sfz::loadFile (path, error);
-    std::ifstream in (std::filesystem::path ((const char8_t*) path.c_str()), std::ios::binary);
+    std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (! in)
     {
         if (error != nullptr)
@@ -429,7 +430,7 @@ std::shared_ptr<const Font> loadFontFile (const std::string& path, std::string* 
     static std::condition_variable sharedDone;
     static std::multimap<std::uint64_t, Shared> sharedFonts;
     static std::set<std::pair<std::uint64_t, std::uint64_t>> parsing; // (the same bytes being parsed by another load)
-    const auto stem = std::filesystem::path ((const char8_t*) path.c_str()).stem().string();
+    const auto stem = upath::toUtf8 (upath::fromUtf8 (path).stem());
     const auto first = contentshare::hashBytes (bytes.data(), bytes.size());
     const auto second = contentshare::hashBytes (bytes.data(), bytes.size(), 0xC2B2AE3D27D4EB4Full);
     const auto key = std::make_pair (first, second);
@@ -507,7 +508,7 @@ FontInfo scanFontFile (const std::string& path)
     if (sfz::isSfzPath (path))
         return sfz::scanFile (path);
     // reads the chunk headers and every chunk but the sample data
-    std::ifstream in (std::filesystem::path ((const char8_t*) path.c_str()), std::ios::binary);
+    std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (! in)
         return {};
     in.seekg (0, std::ios::end);

@@ -1,4 +1,5 @@
 #include "core/Templates.h"
+#include "core/Utf8Path.h"
 
 #include "core/Effects.h"
 #include "core/PlaylistOps.h"
@@ -220,7 +221,7 @@ std::string freeProjectName (const std::string& folder, const std::string& base,
         const auto path = newProjectPath (setup, extension);
         if (path.empty())
             return setup.name; // (not saved yet: no folder to clash with)
-        const std::filesystem::path file (path);
+        const auto file = upath::fromUtf8 (path);
         if (std::filesystem::exists (file, ec))
             continue;
         if (ownFolder && std::filesystem::exists (file.parent_path(), ec)) // (an empty or older folder there too)

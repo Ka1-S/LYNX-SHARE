@@ -1,4 +1,5 @@
 #include "core/Toxic.h"
+#include "core/Utf8Path.h"
 #include "core/HostSlide.h"
 
 #include <algorithm>
@@ -191,11 +192,11 @@ int waveOf (const Patch& p, int slot) noexcept { return i32 ((double) p.P[(std::
 
 std::vector<std::uint8_t> readFile (std::string path)
 {
-    std::ifstream in (path, std::ios::binary);
+    std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (! in) // FL-style path on a system with '/' separators (the command-line tools on Linux)
     {
         std::replace (path.begin(), path.end(), '\\', '/');
-        in.open (path, std::ios::binary);
+        in.open (upath::fromUtf8 (path), std::ios::binary);
     }
     if (! in)
         return {};

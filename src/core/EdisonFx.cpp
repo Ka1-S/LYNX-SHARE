@@ -1,4 +1,5 @@
 #include "core/EdisonFx.h"
+#include "core/Utf8Path.h"
 
 #include <algorithm>
 #include <cmath>
@@ -786,7 +787,7 @@ std::shared_ptr<Effect> make (const EffectSlot& slot, double sampleRate, const s
 bool writeWavFile (const ae::Document& doc, const std::string& path)
 {
     const auto bytes = ae::encodeWav (doc, ae::WavFormat::float32);
-    std::ofstream out (path, std::ios::binary | std::ios::trunc);
+    std::ofstream out (upath::fromUtf8 (path), std::ios::binary | std::ios::trunc);
     if (! out)
         return false;
     out.write ((const char*) bytes.data(), (std::streamsize) bytes.size());
@@ -795,7 +796,7 @@ bool writeWavFile (const ae::Document& doc, const std::string& path)
 
 bool readWavFile (const std::string& path, ae::Document& out)
 {
-    std::ifstream in (path, std::ios::binary | std::ios::ate);
+    std::ifstream in (upath::fromUtf8 (path), std::ios::binary | std::ios::ate);
     if (! in)
         return false;
     const auto size = (std::size_t) in.tellg();
