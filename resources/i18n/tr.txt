@@ -881,6 +881,7 @@ countries: tr
 "All effects of this insert on/off; right-click opens or closes their plugin windows" = "Bu insert'in tüm efektleri aç/kapat; sağ tık plugin pencerelerini açar veya kapatır"
 "Effect slot: click edits, the LED bypasses, drag or wheel reorders, right-click: replace, move, delete" = "Efekt slot'u: tık düzenler, LED bypass eder, sürükleme veya tekerlek sıralar, sağ tık: değiştir, taşı, sil"
 "{0} notes. Changes are heard and seen right away; Accept keeps them as one undo step." = "{0} nota. Değişiklikler hemen duyulur ve görülür; Kabul et onları tek bir geri alma adımı olarak saklar."
+"1 note. Changes are heard and seen right away; Accept keeps them as one undo step." = "1 nota. Değişiklikler hemen duyulur ve görülür; Kabul et onları tek bir geri alma adımı olarak saklar."
 "steps" = "step"
 "Spread" = "Yayılım"
 "Curve" = "Eğri"

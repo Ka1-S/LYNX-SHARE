@@ -336,8 +336,10 @@ public:
                 const auto rowLabel = row.removeFromLeft (labelColumn).withTrimmedLeft (controls[c].indent);
                 if (end == c + 1)
                 {
+                    // (a knob alone, FL's Time mul: in the first column of the Levels row below, at the Levels knobs' size)
                     labels[c]->setBounds (rowLabel);
-                    editors[c]->setBounds (row.removeFromLeft (knobRowHeight - 6));
+                    const auto size = row.getHeight() - 14;
+                    editors[c]->setBounds (row.removeFromLeft (60).withSizeKeepingCentre (juce::jmin (60, size), size));
                     continue;
                 }
                 knobRowLabel.setBounds (rowLabel);
@@ -345,7 +347,9 @@ public:
                 for (auto k = c; k < end; ++k)
                 {
                     auto cell = row.removeFromLeft (width);
-                    labels[k]->setBounds (cell.removeFromBottom (14));
+                    // (the name may be wider than its knob: "MOD X" in a 40 px cell; it takes some of its neighbours' margins,
+                    // never narrowed, #379)
+                    labels[k]->setBounds (cell.removeFromBottom (14).expanded (juce::jmax (0, (64 - width) / 2), 0));
                     editors[k]->setBounds (cell.withSizeKeepingCentre (juce::jmin (cell.getWidth(), cell.getHeight()), cell.getHeight()));
                 }
                 continue;
@@ -810,7 +814,9 @@ private:
                     return juce::String (names[juce::jlimit (1, 7, juce::roundToInt (v)) - 1]);
                 } };
                 timeMul.knob = true;
-                add (timeMul);
+                const auto timeMulAt = add (timeMul);
+                if (auto* knob = dynamic_cast<juce::Slider*> (editors[timeMulAt].get()))
+                    knob->setColour (juce::Slider::rotarySliderFillColourId, theme::colour::accent); // (FL: its one coloured mark)
                 levelsAt = addLevelKnobs();
                 add ({ Control::toggle, tr ("Absolute pattern"), 0, 1, 1, 1 });
                 add ({ Control::toggle, tr ("Group notes"), 0, 1, 1, 0 });
@@ -1552,8 +1558,9 @@ private:
                                    : tr ("Replaces {0} notes of the selected channel. Accept keeps the result as one undo step.",
                                          { juce::String ((int) indices.size()) });
         else
-            text = tr ("{0} notes. Changes are heard and seen right away; Accept keeps them as one undo step.",
-                       { juce::String ((int) indices.size()) });
+            text = indices.size() == 1 ? tr ("1 note. Changes are heard and seen right away; Accept keeps them as one undo step.")
+                                       : tr ("{0} notes. Changes are heard and seen right away; Accept keeps them as one undo step.",
+                                             { juce::String ((int) indices.size()) });
 
         if (status.isNotEmpty())
             text = status;

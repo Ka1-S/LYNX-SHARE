@@ -881,6 +881,7 @@ countries: cn sg
 "All effects of this insert on/off; right-click opens or closes their plugin windows" = "此插入轨的所有效果 开/关；右键打开或关闭其插件窗口"
 "Effect slot: click edits, the LED bypasses, drag or wheel reorders, right-click: replace, move, delete" = "效果插槽：单击编辑，LED旁通，拖动或滚轮重新排序，右键：替换、移动、删除"
 "{0} notes. Changes are heard and seen right away; Accept keeps them as one undo step." = "{0}个音符。更改会立即听到和看到；“接受”会将其保存为一个撤销步骤。"
+"1 note. Changes are heard and seen right away; Accept keeps them as one undo step." = "1个音符。更改会立即听到和看到；“接受”会将其保存为一个撤销步骤。"
 "steps" = "步"
 "Spread" = "扩散"
 "Curve" = "曲线"

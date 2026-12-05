@@ -881,6 +881,7 @@ countries: tw hk mo
 "All effects of this insert on/off; right-click opens or closes their plugin windows" = "此插入軌的所有效果 開/關；右鍵開啟或關閉其外掛視窗"
 "Effect slot: click edits, the LED bypasses, drag or wheel reorders, right-click: replace, move, delete" = "效果插槽：點擊編輯，LED旁通，拖曳或滾輪重新排序，右鍵：取代、移動、刪除"
 "{0} notes. Changes are heard and seen right away; Accept keeps them as one undo step." = "{0}個音符。變更會立即聽到和看到；「接受」會將其儲存為一個復原步驟。"
+"1 note. Changes are heard and seen right away; Accept keeps them as one undo step." = "1個音符。變更會立即聽到和看到；「接受」會將其儲存為一個復原步驟。"
 "steps" = "步"
 "Spread" = "擴散"
 "Curve" = "曲線"

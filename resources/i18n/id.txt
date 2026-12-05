@@ -881,6 +881,7 @@ countries: id
 "All effects of this insert on/off; right-click opens or closes their plugin windows" = "Semua efek insert ini aktif/nonaktif; klik kanan membuka atau menutup jendela plugin-nya"
 "Effect slot: click edits, the LED bypasses, drag or wheel reorders, right-click: replace, move, delete" = "Slot efek: klik mengedit, LED mem-bypass, seret atau roda mengubah urutan, klik kanan: ganti, pindahkan, hapus"
 "{0} notes. Changes are heard and seen right away; Accept keeps them as one undo step." = "{0} not. Perubahan langsung terdengar dan terlihat; Terima menyimpannya sebagai satu langkah urungkan."
+"1 note. Changes are heard and seen right away; Accept keeps them as one undo step." = "1 not. Perubahan langsung terdengar dan terlihat; Terima menyimpannya sebagai satu langkah urungkan."
 "steps" = "step"
 "Spread" = "Sebaran"
 "Curve" = "Kurva"

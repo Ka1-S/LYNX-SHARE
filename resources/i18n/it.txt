@@ -881,6 +881,7 @@ countries: it ch sm
 "All effects of this insert on/off; right-click opens or closes their plugin windows" = "Tutti gli effetti di questo insert on/off; il clic destro apre o chiude le finestre dei loro plugin"
 "Effect slot: click edits, the LED bypasses, drag or wheel reorders, right-click: replace, move, delete" = "Slot effetto: il clic modifica, il LED fa il bypass, trascinare o la rotellina riordinano, clic destro: sostituisci, sposta, elimina"
 "{0} notes. Changes are heard and seen right away; Accept keeps them as one undo step." = "{0} note. Le modifiche si sentono e si vedono subito; Accetta le conserva come un unico passaggio di annullamento."
+"1 note. Changes are heard and seen right away; Accept keeps them as one undo step." = "1 nota. Le modifiche si sentono e si vedono subito; Accetta le conserva come un unico passaggio di annullamento."
 "steps" = "step"
 "Spread" = "Distribuzione"
 "Curve" = "Curva"

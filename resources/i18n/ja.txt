@@ -881,6 +881,7 @@ countries: jp
 "All effects of this insert on/off; right-click opens or closes their plugin windows" = "このインサートの全エフェクトのオン/オフ。右クリックでプラグインウィンドウを開く/閉じる"
 "Effect slot: click edits, the LED bypasses, drag or wheel reorders, right-click: replace, move, delete" = "エフェクトスロット: クリックで編集、LEDでバイパス、ドラッグまたはホイールで並べ替え、右クリック: 置き換え、移動、削除"
 "{0} notes. Changes are heard and seen right away; Accept keeps them as one undo step." = "{0}個のノート。変更はすぐに聴こえて表示されます。確定すると1回の元に戻す操作としてまとめられます。"
+"1 note. Changes are heard and seen right away; Accept keeps them as one undo step." = "1個のノート。変更はすぐに聴こえて表示されます。確定すると1回の元に戻す操作としてまとめられます。"
 "steps" = "ステップ"
 "Spread" = "スプレッド"
 "Curve" = "カーブ"

@@ -48,12 +48,26 @@
                    labels.contains (tr ("Pattern")) && labels.contains (tr ("Time mul")) && labels.contains (tr ("Absolute pattern")) && labels.contains (tr ("Group notes")),
                    labels.joinIntoString ("|"));
             check ("411 FL's defaults: Absolute pattern on, Group notes off", toggles.size() == 2 && toggles[0]->getToggleState() && ! toggles[1]->getToggleState());
+            check ("411 one note is \"1 note.\" (batch 6 review: it read \"1 notes.\")",
+                   labels.contains (tr ("1 note. Changes are heard and seen right away; Accept keeps them as one undo step.")), labels.joinIntoString ("|"));
 
             // the live preview: the pattern shows the chopped notes while the window is open, nothing in the history
             const auto& shown = offline.getSong().patterns[0].notes;
             check ("411 live preview: four 1/16 pieces while the window is open", shown.size() == 4 && shown[1].start - shown[0].start == ppq / 4,
                    juce::String ((int) shown.size()));
             check ("411 the preview is no undo step", ! offline.canUndo());
+
+            // the shots in the window's own state, as it opens (FL's defaults: Absolute pattern on, Group notes off); the Group
+            // notes part below turns that switch on (batch 6 review: the first shots were taken after it, with it ticked)
+            if (shotPrefix.isNotEmpty())
+                for (const auto scale : { 1.0f, 1.5f })
+                {
+                    const auto image = panel->createComponentSnapshot (panel->getLocalBounds(), true, scale);
+                    juce::File file (shotPrefix + (scale > 1.0f ? "-chopper@150.png" : "-chopper.png"));
+                    file.deleteFile();
+                    if (auto out = file.createOutputStream())
+                        juce::PNGImageFormat().writeImageToStream (image, *out);
+                }
 
             if (toggles.size() == 2)
             {
@@ -64,16 +78,6 @@
             const auto& grouped = offline.getSong().patterns[0].notes;
             check ("411 Group notes: the pieces share one new group",
                    grouped.size() == 4 && grouped[0].group > 0 && std::all_of (grouped.begin(), grouped.end(), [&] (const Note& x) { return x.group == grouped[0].group; }));
-
-            if (shotPrefix.isNotEmpty())
-                for (const auto scale : { 1.0f, 1.5f })
-                {
-                    const auto image = panel->createComponentSnapshot (panel->getLocalBounds(), true, scale);
-                    juce::File file (shotPrefix + (scale > 1.0f ? "-chopper@150.png" : "-chopper.png"));
-                    file.deleteFile();
-                    if (auto out = file.createOutputStream())
-                        juce::PNGImageFormat().writeImageToStream (image, *out);
-                }
 
             if (acceptButton != nullptr && acceptButton->onClick)
                 acceptButton->onClick();

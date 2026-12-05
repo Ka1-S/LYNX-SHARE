@@ -881,6 +881,7 @@ countries: ru by kz
 "All effects of this insert on/off; right-click opens or closes their plugin windows" = "Все эффекты этого инсерта вкл./выкл.; правый клик открывает или закрывает их окна"
 "Effect slot: click edits, the LED bypasses, drag or wheel reorders, right-click: replace, move, delete" = "Слот эффекта: клик — правка, индикатор — байпас, перетаскивание или колесо меняет порядок, правый клик: заменить, переместить, удалить"
 "{0} notes. Changes are heard and seen right away; Accept keeps them as one undo step." = "Нот: {0}. Изменения сразу слышны и видны; «Принять» сохраняет их одним шагом отмены."
+"1 note. Changes are heard and seen right away; Accept keeps them as one undo step." = "1 нота. Изменения сразу слышны и видны; «Принять» сохраняет их одним шагом отмены."
 "steps" = "шагов"
 "Spread" = "Разброс"
 "Curve" = "Кривая"

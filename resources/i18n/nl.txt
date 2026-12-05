@@ -881,6 +881,7 @@ countries: nl be
 "All effects of this insert on/off; right-click opens or closes their plugin windows" = "Alle effecten van deze insert aan/uit; rechtsklik opent of sluit hun pluginvensters"
 "Effect slot: click edits, the LED bypasses, drag or wheel reorders, right-click: replace, move, delete" = "Effectslot: klik bewerkt, de led bypasst, slepen of muiswiel herschikt, rechtsklik: vervangen, verplaatsen, verwijderen"
 "{0} notes. Changes are heard and seen right away; Accept keeps them as one undo step." = "{0} noten. Wijzigingen zijn meteen te horen en te zien; Accepteren bewaart ze als één ongedaan-maakstap."
+"1 note. Changes are heard and seen right away; Accept keeps them as one undo step." = "1 noot. Wijzigingen zijn meteen te horen en te zien; Accepteren bewaart ze als één ongedaan-maakstap."
 "steps" = "steps"
 "Spread" = "Spreiding"
 "Curve" = "Curve"
