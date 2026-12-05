@@ -1,11 +1,11 @@
 ---
-source: e4783aa589
+source: f8439fbe82
 ---
-`Bestand › Openen...` (`Ctrl+O`) opent de eigen `.lynx`-projecten van LYNX SHARE en ook `.flp`-, `.als`-, `.flm`-, `.dawproject`-, `.band`-, `.blx`-, `.mid`-, `.zip`-bestanden en trackermodules (`.mod`, `.xm`, `.s3m`, `.it`). Een project uit een ander programma is een import: het wordt een nieuw, niet-opgeslagen LYNX SHARE-project, en het originele bestand wordt nooit overschreven.
+`Bestand › Openen...` (`Ctrl+O`) opent de eigen `.lynx`-projecten van LYNX SHARE en ook `.flp`-, `.als`-, `.flm`-, `.dawproject`-, `.band`-, `.blx`-, `.mmp`-, `.mmpz`-, `.mid`-, `.zip`-bestanden en trackermodules (`.mod`, `.xm`, `.s3m`, `.it`). Een project uit een ander programma is een import: het wordt een nieuw, niet-opgeslagen LYNX SHARE-project, en het originele bestand wordt nooit overschreven.
 
 ## Een project uit een ander programma openen
 
-1. Kies `Bestand › Openen...` en selecteer het `.flp`-, `.als`-, `.flm`-, `.dawproject`-, `.band`-, `.blx`-, `.mid`-, `.zip`-bestand of trackermodule (`.mod`, `.xm`, `.s3m`, `.it`).
+1. Kies `Bestand › Openen...` en selecteer het `.flp`-, `.als`-, `.flm`-, `.dawproject`-, `.band`-, `.blx`-, `.mmp`-, `.mmpz`-, `.mid`-, `.zip`-bestand of trackermodule (`.mod`, `.xm`, `.s3m`, `.it`).
 2. Wacht terwijl LYNX SHARE de plugins en samples van het project zoekt.
 3. Als iets niet is gevonden, opent het venster `Ontbrekende bestanden`. Wijs het naar je samples, of sluit het.
 4. De titelbalk toont nu waar het project vandaan komt, bijvoorbeeld "(imported from FL Studio)".
@@ -22,6 +22,7 @@ source: e4783aa589
 | `.band` (GarageBand 10, GarageBand voor iOS) | Tracks, MIDI- en audioregio's, tempo, maatsoort, toonsoort, secties als markers, niveau, pan en mute, als tracks van de Eenvoudige lay-out. Sampler-instrumenten die in GarageBand voor iOS zijn gemaakt | Instrumenttracks spelen de ingebouwde synth en drums. Drummer-regio's, take-mappen en tempowijzigingen worden vermeld. Projecten van GarageBand 11 en ouder zijn niet leesbaar |
 | `.blx` (BandLab) | Tracks, MIDI- en audioregio's met hun loops, tempo, maatsoort, toonsoort, volume, pan en mute, volume- en panautomatisering en de gebruikelijke effecten, als tracks van de Eenvoudige lay-out | Instrumenttracks spelen de ingebouwde synth en drums. Andere effecten en de Mastering-preset worden weggelaten en vermeld. Alleen getest op verzonnen projecten |
 | `.mid` | Noten, maatsoorten en elke tempowijziging | Een MIDI-bestand bevat geen geluiden: kanalen krijgen de LYNX SHARE-synth of een MIDI Out-kanaal |
+| `.mmp`, `.mmpz` (LMMS 1.2 en 1.3) | Song Editor-tracks en patterns, de Beat/Bassline-editor als patterns, sampletracks, automatisering van volume, pan, pitch, mixerniveaus en tempo, de FX-mixer met sends; TripleOscillator op 3x Osc, AudioFileProcessor op de Sampler, Kicker op LYNX Kick, Sf2 Player op LYNX Soundfont, VeSTige als de VST-plugin | Andere instrumenten worden lege Sampler-kanalen; LADSPA-effecten, de meeste LMMS-effecten, DrumSynth-samples, controllers en pitchbends van noten staan in het importrapport |
 | `.mod`, `.xm`, `.s3m`, `.it` (trackermodules) | Instrumenten als Sampler-kanalen met hun samples, patterns, de volgordelijst als de Playlist, snelheid en tempo, notenvolume, pan, delay en cut; volume- en panwijzigingen als events van het kanaal (MOD en XM), en slides, vibrato, arpeggio's en toonhoogte-envelopes als toonhoogtecurves van de noten | Andere effecten en instrument-envelopes worden geteld in het importrapport. `Beeld › Tracker` bewerkt de noten op trackermanier |
 | `.zip` | Het gezipte looppakket van FL Studio, of een project dat met zijn samples is geëxporteerd: uitgepakt in een eigen map, waarna het project erin opent met zijn samples | |
 

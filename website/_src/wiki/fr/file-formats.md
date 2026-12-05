@@ -1,5 +1,5 @@
 ---
-source: f175171d49
+source: 8955d45708
 ---
 LYNX SHARE enregistre les projets en fichiers `.lynx`. Il ouvre aussi les projets d'autres programmes, charge les fichiers audio usuels et exporte de l'audio, du MIDI et des projets pour d'autres programmes. Le tableau liste tous les formats de la version 0.1.33 alpha.
 
@@ -8,7 +8,7 @@ Un projet ouvert depuis le format d'un autre programme est un import. `Fichier �
 ## Ouvrir un projet d'un autre programme
 
 1. Choisissez `Fichier › Ouvrir...` (`Ctrl+O`).
-2. Sélectionnez un fichier `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` ou un module tracker (`.mod`, `.xm`, `.s3m`, `.it`).
+2. Sélectionnez un fichier `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` ou un module tracker (`.mod`, `.xm`, `.s3m`, `.it`).
 3. Choisissez `Aide › Dernier rapport d'import de projet` afin de lire ce qui a été approximé ou laissé de côté.
 4. Choisissez `Fichier › Enregistrer` et indiquez où écrire le fichier `.lynx`.
 
@@ -25,6 +25,7 @@ Un projet ouvert depuis le format d'un autre programme est un import. `Fichier �
 | `.dawproject` | `Fichier › Ouvrir...` | `Fichier › Exporter › DAWproject (.dawproject)...` | Le format d'échange ouvert de Bitwig, Studio One, Cubase et d'autres applications : pistes, dossiers, clips, notes, audio avec ses marqueurs de warp, automation, tempo, marqueurs, le mixer avec ses envois, et plugins VST3, VST2 et CLAP avec leur état. Les effets de notes et les expressions MIDI sont laissés de côté à l'import ; la grille de clips, les autres arrangements et certains détails par note à l'export. Dans les deux sens, ce qui a été laissé de côté est listé |
 | `.band` | `Fichier › Ouvrir...` (le paquet, son fichier `projectData` ou un zip de celui-ci) | Non | Projet GarageBand 10 ou GarageBand pour iOS, comme pistes de la disposition simple. Partiel : les pistes d'instrument jouent le synthé et la batterie intégrés, sauf les instruments Sampler créés dans GarageBand pour iOS. Les projets de GarageBand 11 et antérieurs ne sont pas lisibles |
 | `.blx` | `Fichier › Ouvrir...`, ou son dossier avec l'import `Dossier...` de la disposition simple | Non | Projet BandLab téléchargé par Cakewalk ou Sonar, comme pistes de la disposition simple avec régions, tempo, tonalité, le mixage, l'automation du volume et du panoramique et les effets courants. Partiel : les sons d'instruments de BandLab et les autres pédales sont listés dans le rapport d'import |
+| `.mmp`, `.mmpz` | `Fichier › Ouvrir...`, un dépôt sur la fenêtre ou un double-clic dans le Browser | Non | Projet LMMS 1.2 et 1.3 : pistes du Song Editor avec leurs patterns, l'éditeur Beat/Bassline (Pattern) comme patterns, pistes d'échantillons, automation du volume, du panoramique, de la hauteur, des niveaux du mixer et du tempo, et le mixer FX avec ses envois. TripleOscillator joue sur 3x Osc, AudioFileProcessor sur le Sampler, Kicker sur LYNX Kick et Sf2 Player sur LYNX Soundfont. Partiel : les autres instruments deviennent des canaux Sampler vides, et les effets LADSPA, la plupart des effets LMMS, les échantillons DrumSynth et les contrôleurs sont listés dans le rapport d'import |
 | `.mid`, `.midi` | `Fichier › Ouvrir...` crée un nouveau projet. `Fichier › Importer › Fichier MIDI...` et le Piano Roll importent dans le projet actuel | `Fichier › Exporter › Fichier MIDI...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `Fichier › Ouvrir...` | Non | Modules de tracker (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). Les instruments deviennent des canaux Sampler avec leurs samples, le morceau devient des clips de pattern avec ses changements de tempo, et `Vue › Tracker` édite les notes. En partie : les effets comme les slides, le vibrato et les arpèges, les enveloppes et les changements de volume sur une note qui sonne sont listés dans le rapport d'import |
 | `.wav` | Comme sample ou comme clip audio. Ses points de repère et ses régions s'affichent comme des drapeaux sur le clip, et `Copier les marqueurs du fichier dans la Playlist` dans le menu du clip en fait des marqueurs du morceau | `Fichier › Exporter › Fichier Wave...`, 16 bits, 24 bits ou 32 bits flottant | Dither, informations de tempo, marqueurs de boucle et marqueurs de la Playlist en option |
@@ -74,7 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 ## Bon à savoir
 
 - Les fichiers audio de plus de 30 secondes sont lus en flux depuis un cache disque.
-- Un `.flp`, `.als`, `.flm`, `.dawproject`, `.band` ou `.blx` n'est jamais écrit quand vous enregistrez. Les commandes d'export écrivent de nouveaux fichiers.
+- Un `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx` ou `.mmp` / `.mmpz` n'est jamais écrit quand vous enregistrez. Les commandes d'export écrivent de nouveaux fichiers.
 - Les fichiers `.wv` sont en lecture seule.
 - Un `.zip` est d'abord extrait dans un dossier, puis le projet qu'il contient est ouvert.
 - Les fichiers `.bwproject` propres à Bitwig Studio ne s'ouvrent pas. Exportez un DAWproject depuis Bitwig et ouvrez celui-ci, et pour revenir utilisez `Fichier › Exporter › DAWproject (.dawproject)...`.

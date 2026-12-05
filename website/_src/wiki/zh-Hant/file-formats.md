@@ -1,5 +1,5 @@
 ---
-source: f175171d49
+source: 8955d45708
 ---
 LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專案、載入常見的音訊檔案，並匯出音訊、MIDI 和給其他程式使用的專案。下表列出 0.1.33 alpha 的所有格式。
 
@@ -8,7 +8,7 @@ LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專
 ## 開啟其他程式的專案
 
 1. 選擇 `檔案 › 開啟...`（`Ctrl+O`）。
-2. 選取 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx`、`.mid`、`.zip` 或 tracker 模組（`.mod`、`.xm`、`.s3m`、`.it`）檔案。
+2. 選取 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx`、`.mmp`、`.mmpz`、`.mid`、`.zip` 或 tracker 模組（`.mod`、`.xm`、`.s3m`、`.it`）檔案。
 3. 請選擇 `說明 › 上次專案匯入報告`，查看哪些內容被近似處理或略過。
 4. 選擇 `檔案 › 儲存`，並選擇 `.lynx` 檔案要寫到哪裡。
 
@@ -25,6 +25,7 @@ LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專
 | `.dawproject` | `檔案 › 開啟...` | `檔案 › 匯出 › DAWproject (.dawproject)...` | Bitwig、Studio One、Cubase 等程式使用的開放交換格式：軌道、資料夾、片段、音符、帶 warp 標記的音訊、自動化、速度、標記、帶傳送的混音器，以及帶狀態的 VST3、VST2 和 CLAP 外掛。匯入時，音符效果器和 MIDI 表情會被略過；匯出時，片段網格、其他編排和部分逐音符的細節會被略過。兩個方向都會列出被略過的內容 |
 | `.band` | `檔案 › 開啟...`（專案套件、其中的 `projectData` 檔案或它的 zip） | 否 | GarageBand 10 或 GarageBand for iOS 專案，作為簡易工作流程的音軌。部分匯入：樂器音軌用內建合成器和鼓來播放，GarageBand for iOS 中製作的 Sampler 樂器除外。GarageBand 11 及更早版本的專案無法讀取 |
 | `.blx` | `檔案 › 開啟...`，或用簡易工作流程的 `資料夾...` 匯入其資料夾 | 否 | 由 Cakewalk 或 Sonar 下載的 BandLab 專案，作為簡易工作流程的音軌，帶區域、速度、調性、混音、音量和聲像自動化以及常用效果器。部分匯入：BandLab 的樂器音色和其他踏板效果會列在匯入報告中 |
+| `.mmp`, `.mmpz` | `檔案 › 開啟...`、拖放到視窗上，或在瀏覽器中雙擊 | 否 | LMMS 1.2 和 1.3 專案：帶樣式的 Song Editor 軌道、作為樣式的 Beat/Bassline (Pattern) 編輯器、取樣音軌、音量、聲像、音高、混音器電平和速度的自動化，以及帶傳送的 FX 混音器。TripleOscillator 用 3x Osc 播放，AudioFileProcessor 用 Sampler，Kicker 用 LYNX Kick，Sf2 Player 用 LYNX Soundfont。部分匯入：其他樂器會變成空的 Sampler 通道，LADSPA 效果器、大多數 LMMS 效果器、DrumSynth 取樣和控制器會列在匯入報告中 |
 | `.mid`、`.midi` | `檔案 › 開啟...` 會建立新專案。`檔案 › 匯入 › MIDI檔案...` 和鋼琴捲軸則匯入到目前的專案 | `檔案 › 匯出 › MIDI檔案...`（`Ctrl+Shift+M`） | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `檔案 › 開啟...` | 否 | Tracker 模組（ProTracker、FastTracker 2、Scream Tracker 3、Impulse Tracker）。樂器會變成帶有取樣的取樣器通道，樂曲會連同速度變化變成模式片段，`檢視 › 追蹤器`可以編輯音符。部分支援：滑音、顫音和琶音等效果、封套以及正在發聲的音符上的音量變化會列在匯入報告中 |
 | `.wav` | 作為取樣或音訊片段。它的提示點和區域會以旗標顯示在片段上，片段選單中的 `將檔案標記複製到 Playlist` 會把它們變成歌曲標記 | `檔案 › 匯出 › Wave檔案...`，16 位元、24 位元或 32 位元浮點數 | 可選的抖動、速度資訊、循環標記和播放清單標記 |
@@ -74,7 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 ## 須知
 
 - 長度超過 30 秒的音訊檔案會從磁碟快取串流播放。
-- 儲存時絕不會寫入 `.flp`、`.als`、`.flm`、`.dawproject`、`.band` 或 `.blx`。要用匯出指令來寫入新檔案。
+- 儲存時絕不會寫入 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx` 或 `.mmp` / `.mmpz`。要用匯出指令來寫入新檔案。
 - `.wv` 檔案是唯讀的。
 - `.zip` 會先解壓縮到資料夾，再開啟裡面的專案。
 - Bitwig Studio 自己的 `.bwproject` 檔案無法開啟。請從 Bitwig 匯出 DAWproject 再開啟它，要回到 Bitwig 則用 `檔案 › 匯出 › DAWproject (.dawproject)...`。
