@@ -1,0 +1,85 @@
+// Round 190vu (issue #433, yannikthegenius, LYNX 0.1.33 Linux AppImage): after a start with the start page off, LYNX no
+// longer opened (killed before its window). core/StartupGuard.h: a session that ended before its start finished makes the
+// next start a safe start (no start-up project, start page, saved window place / layout, LV2 folder load or start-up
+// scan; a notice). The app parts run in --selftest "round190vu" (src/Round190vuCheck.inc); here the rules and, in the
+// source, the places that honour the safe start.
+
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+#include "core/StartupGuard.h"
+
+namespace startup190vu
+{
+inline std::string sourceText (const char* relative)
+{
+    const auto here = std::filesystem::path (__FILE__).parent_path().parent_path() / "src";
+    for (const auto& root : { here, std::filesystem::current_path() / "src", std::filesystem::current_path().parent_path() / "src" })
+        if (std::filesystem::is_regular_file (root / relative))
+        {
+            std::ifstream in (root / relative, std::ios::binary);
+            std::stringstream s;
+            s << in.rdbuf();
+            return s.str();
+        }
+    return {};
+}
+} // namespace startup190vu
+
+TEST (startup190vu_unfinished_start_makes_a_safe_start)
+{
+    using namespace lynx::startupguard;
+    const std::string header = "LYNX session\nversion=0.1.34\npid=7\nstart=1\nstarted=2026-12-05T21:04\n" + std::string (headerLine) + "\n";
+    // killed after the LV2 lines, before the window (issue #433): only the hang watch's lines, or none
+    CHECK (decide (false, header, {}) == Why::unfinishedStart);
+    CHECK (decide (false, header, { "UI not responding for 2 s", "UI responding again" }) == Why::unfinishedStart);
+    CHECK (decide (false, header, { std::string (safeStartStep) }) == Why::unfinishedStart); // (a safe start that did not finish either)
+    // through its start, then a crash: the next start is a normal one
+    CHECK (decide (false, header, { std::string (finishedStep), "crashed: backtrace in autosave" }) == Why::none);
+    // an older LYNX's session file has no startupSteps line: it cannot tell (0.1.33's sessions never cause a safe start)
+    CHECK (decide (false, "LYNX session\nversion=0.1.33\npid=7\n", {}) == Why::none);
+    CHECK (! endedBeforeStartFinished ("LYNX session\nstartupSteps=10\n", {})); // (the exact line only)
+    CHECK (endedBeforeStartFinished ("LYNX session\r\nstartupSteps=1 \r\n", {}));
+    // no unclean session: normal; --safe-mode: always
+    CHECK (decide (false, {}, {}) == Why::none);
+    CHECK (decide (true, {}, {}) == Why::asked);
+    CHECK (decide (true, header, { std::string (finishedStep) }) == Why::asked);
+}
+
+TEST (startup190vu_set_aside_names)
+{
+    using namespace lynx::startupguard;
+    CHECK (setAsideName ("workspace.txt") == "workspace (before safe start).txt");
+    CHECK (setAsideName ("main-window.txt") == "main-window (before safe start).txt");
+    CHECK (setAsideName ("noext") == "noext (before safe start)");
+    const auto files = setAsideFiles();
+    CHECK (files.size() == 2);
+    CHECK (std::find (files.begin(), files.end(), "ui-options.txt") == files.end()); // (the settings themselves stay)
+}
+
+// The places that read the last session or the plugins at start honour the safe start (source checks)
+TEST (startup190vu_safe_start_is_honoured_at_start)
+{
+    const auto main = startup190vu::sourceText ("Main.cpp");
+    const auto host = startup190vu::sourceText ("engine/PluginHost.cpp");
+    const auto component = startup190vu::sourceText ("ui/MainComponent.cpp");
+    CHECK (! main.empty() && ! host.empty() && ! component.empty());
+    // the decision before the engine and the window; the session header and the finished step
+    const auto decideAt = main.find ("beginSafeStartIfNeeded (args.contains (\"--safe-mode\"));");
+    const auto engineAt = main.find ("void startEngine()");
+    CHECK (decideAt != std::string::npos && engineAt != std::string::npos);
+    CHECK (main.find ("lynx::startupguard::headerLine.data()") != std::string::npos);
+    CHECK (main.find ("noteStartFinished();") != std::string::npos);
+    // the start page, the maximized window, a given project's plugins
+    CHECK (main.find ("openTimeReport != juce::File() || lynx::platform::testMode())\n            && ! lynx::startupguard::active())") != std::string::npos);
+    CHECK (main.find ("&& ! lynx::startupguard::active();") != std::string::npos);
+    CHECK (main.find ("(lynx::startupguard::active() && fileToOpen.hasFileExtension (\"lynx\"))") != std::string::npos);
+    // the in-process LV2 folder load and the start-up scan
+    CHECK (host.find ("if (persistent && ! startupguard::active())") != std::string::npos);
+    CHECK (component.find ("backgroundScanAtStart()) && startupguard::active())") != std::string::npos);
+    // the start-up project: none in a safe start; a last project gone and a damaged template are said
+    CHECK (component.find ("startupOutcome = \"safe start: the default project\";") != std::string::npos);
+    CHECK (component.find ("startupOutcome = \"last project gone\";") != std::string::npos);
+    CHECK (component.find ("startupOutcome = unreadable ? \"template unreadable\" : \"template missing\";") != std::string::npos);
+}
