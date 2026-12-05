@@ -404,6 +404,9 @@ changes that no longer freeze on warped clips and a Flatpak manifest. It closes 
   and the export sounded thinner. EQUO now renders as it plays, with or without that option; its own Oversample switch
   still works in both. Through the reported Master chain (Fruity Compressor, Maximus off, EQUO, Parametric EQ 2, Fruity
   Limiter, Emphasizer) the export now sounds the same as playback at 44.1 and 48 kHz.
+- Typing to jump in a long dropdown now scrolls to the row it picks. When a list opened with its first rows over the
+  box (the Interface font list on a smaller screen, for example), typing a name highlighted a row that stayed out of
+  view; the list now scrolls it into view, clear of the scroll arrows.
 - Changing the tempo with a long warped clip no longer freezes LYNX (#381). Each tempo step rendered the clip's whole
   stretch again on the UI, so dragging the tempo display with an auto-warped song (3:53, 119 markers) on the Playlist
   stopped LYNX responding. The new stretch now renders in the background, once the tempo stops moving; until it's
