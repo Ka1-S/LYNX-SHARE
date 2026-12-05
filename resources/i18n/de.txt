@@ -14045,3 +14045,19 @@ countries: de at ch li lu
 # round 190vm (#413)
 "Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Öffnet die Befehlspalette: die gewählte Aktion (Eingabe oder Doppelklick) wird angeheftet"
 "Deselected. Duplicate the selection: {0}" = "Auswahl aufgehoben. Auswahl duplizieren: {0}"
+
+# round 190vm (0.1.34 UI round: #407, #409, #406, #411, #410)
+"Drag a time selection on the ruler: move it, or resize it at its edges (LYNX)" = "Zeitauswahl im Lineal ziehen: verschieben oder an den Rändern in der Größe ändern (LYNX)"
+"On the Playlist's ruler a plain drag inside the time selection moves it, and its left and right edges are handles that make it longer or shorter. Off, as in FL Studio: a plain press on the ruler sets the song position; Shift+drag moves the selection and a right-drag moves its nearer edge. Always on in the Clip-launch and Simple layouts. Its only switch is here." = "Im Lineal der Playlist verschiebt einfaches Ziehen innerhalb der Zeitauswahl diese, und ihr linker und rechter Rand sind Griffe, die sie länger oder kürzer machen. Aus, wie in FL Studio: Ein einfacher Klick ins Lineal setzt die Songposition; Umschalt+Ziehen verschiebt die Auswahl und Ziehen mit der rechten Maustaste verschiebt ihren näheren Rand. In den Layouts Clip-launch und Simple immer an. Der einzige Schalter ist hier."
+"Time selection: [LMB] drag: move it  [LMB] click: song position  [Alt] no snap" = "Zeitauswahl: [LMB] ziehen: verschieben  [LMB] Klick: Songposition  [Alt] ohne Einrasten"
+"Time selection edge: [LMB] drag: make the selection longer or shorter  [Alt] no snap" = "Rand der Zeitauswahl: [LMB] ziehen: Auswahl verlängern oder verkürzen  [Alt] ohne Einrasten"
+"File › Save as template... saves here and File › New project... lists the templates of this folder. By default they stay with your projects in Documents/LYNX/Templates." = "Datei › Als Vorlage speichern... speichert hier und Datei › Neues Projekt... listet die Vorlagen dieses Ordners. Standardmäßig liegen sie bei deinen Projekten in Dokumente/LYNX/Templates."
+"Templates folder" = "Vorlagenordner"
+"At the bottom of the Playlist" = "Unten in der Playlist"
+"At the top of the Playlist" = "Oben in der Playlist"
+"Pinned (stays in view while the tracks scroll)" = "Angeheftet (bleiben sichtbar, während die Spuren scrollen)"
+"Row height" = "Zeilenhöhe"
+"Mixer rows (LYNX): drag to change the rows' height, right-click: which rows show" = "Mixer-Zeilen (LYNX): ziehen, um die Zeilenhöhe zu ändern, Rechtsklick: welche Zeilen angezeigt werden"
+"Move to the top" = "Ganz nach oben"
+"Reset the order" = "Reihenfolge zurücksetzen"
+"Start a new project from this template (drag it or right-click it to change the order)" = "Ein neues Projekt mit dieser Vorlage beginnen (ziehen oder Rechtsklick, um die Reihenfolge zu ändern)"

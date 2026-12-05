@@ -14045,3 +14045,19 @@ countries: jp
 # round 190vm (#413)
 "Opens the command palette: the action you pick (Enter or a double click) is pinned" = "コマンドパレットを開きます: 選んだアクション (Enter またはダブルクリック) が固定されます"
 "Deselected. Duplicate the selection: {0}" = "選択を解除しました。選択を複製: {0}"
+
+# round 190vm (0.1.34 UI round: #407, #409, #406, #411, #410)
+"Drag a time selection on the ruler: move it, or resize it at its edges (LYNX)" = "ルーラー上の時間選択をドラッグ: 移動、または端でサイズ変更 (LYNX)"
+"On the Playlist's ruler a plain drag inside the time selection moves it, and its left and right edges are handles that make it longer or shorter. Off, as in FL Studio: a plain press on the ruler sets the song position; Shift+drag moves the selection and a right-drag moves its nearer edge. Always on in the Clip-launch and Simple layouts. Its only switch is here." = "プレイリストのルーラーで、時間選択の内側を普通にドラッグすると選択が移動し、左右の端はハンドルになって選択を長くしたり短くしたりできます。オフにすると FL Studio と同じく、ルーラーを普通にクリックするとソング位置が移動します。Shift+ドラッグで選択を移動し、右ドラッグで近い方の端を動かします。Clip-launch と Simple のレイアウトでは常にオンです。切り替えはここだけです。"
+"Time selection: [LMB] drag: move it  [LMB] click: song position  [Alt] no snap" = "時間選択: [LMB] ドラッグ: 移動  [LMB] クリック: ソング位置  [Alt] スナップなし"
+"Time selection edge: [LMB] drag: make the selection longer or shorter  [Alt] no snap" = "時間選択の端: [LMB] ドラッグ: 選択を長く・短くする  [Alt] スナップなし"
+"File › Save as template... saves here and File › New project... lists the templates of this folder. By default they stay with your projects in Documents/LYNX/Templates." = "ファイル › テンプレートとして保存... はここに保存し、ファイル › 新規プロジェクト... はこのフォルダーのテンプレートを一覧表示します。既定ではプロジェクトと一緒に ドキュメント/LYNX/Templates に置かれます。"
+"Templates folder" = "テンプレートフォルダー"
+"At the bottom of the Playlist" = "プレイリストの下部"
+"At the top of the Playlist" = "プレイリストの上部"
+"Pinned (stays in view while the tracks scroll)" = "固定 (トラックをスクロールしても表示されたまま)"
+"Row height" = "行の高さ"
+"Mixer rows (LYNX): drag to change the rows' height, right-click: which rows show" = "ミキサー行 (LYNX): ドラッグで行の高さを変更、右クリック: 表示する行"
+"Move to the top" = "一番上へ移動"
+"Reset the order" = "順序をリセット"
+"Start a new project from this template (drag it or right-click it to change the order)" = "このテンプレートで新しいプロジェクトを開始 (ドラッグまたは右クリックで順序を変更)"

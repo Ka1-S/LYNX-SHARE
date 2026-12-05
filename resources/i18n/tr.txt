@@ -14045,3 +14045,19 @@ countries: tr
 # round 190vm (#413)
 "Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Komut paletini açar: seçtiğiniz eylem (Enter veya çift tık) sabitlenir"
 "Deselected. Duplicate the selection: {0}" = "Seçim kaldırıldı. Seçimi çoğalt: {0}"
+
+# round 190vm (0.1.34 UI round: #407, #409, #406, #411, #410)
+"Drag a time selection on the ruler: move it, or resize it at its edges (LYNX)" = "Cetveldeki zaman seçimini sürükle: taşı ya da kenarlarından yeniden boyutlandır (LYNX)"
+"On the Playlist's ruler a plain drag inside the time selection moves it, and its left and right edges are handles that make it longer or shorter. Off, as in FL Studio: a plain press on the ruler sets the song position; Shift+drag moves the selection and a right-drag moves its nearer edge. Always on in the Clip-launch and Simple layouts. Its only switch is here." = "Playlist cetvelinde zaman seçiminin içinde düz sürükleme onu taşır; sol ve sağ kenarları onu uzatan veya kısaltan tutamaçlardır. Kapalı, FL Studio'daki gibi: cetvele düz tıklama şarkı konumunu ayarlar; Shift+sürükleme seçimi taşır ve sağ tuşla sürükleme yakın kenarını taşır. Clip-launch ve Simple düzenlerinde her zaman açık. Tek anahtarı buradadır."
+"Time selection: [LMB] drag: move it  [LMB] click: song position  [Alt] no snap" = "Zaman seçimi: [LMB] sürükle: taşı  [LMB] tıkla: şarkı konumu  [Alt] snap yok"
+"Time selection edge: [LMB] drag: make the selection longer or shorter  [Alt] no snap" = "Zaman seçimi kenarı: [LMB] sürükle: seçimi uzat veya kısalt  [Alt] snap yok"
+"File › Save as template... saves here and File › New project... lists the templates of this folder. By default they stay with your projects in Documents/LYNX/Templates." = "Dosya › Şablon olarak kaydet... buraya kaydeder ve Dosya › Yeni proje... bu klasörün şablonlarını listeler. Varsayılan olarak projelerinizle birlikte Belgeler/LYNX/Templates içinde dururlar."
+"Templates folder" = "Şablon klasörü"
+"At the bottom of the Playlist" = "Playlist'in altında"
+"At the top of the Playlist" = "Playlist'in üstünde"
+"Pinned (stays in view while the tracks scroll)" = "Sabitlenmiş (parçalar kayarken görünür kalır)"
+"Row height" = "Satır yüksekliği"
+"Mixer rows (LYNX): drag to change the rows' height, right-click: which rows show" = "Mixer satırları (LYNX): satır yüksekliğini değiştirmek için sürükle, sağ tık: hangi satırlar görünsün"
+"Move to the top" = "En üste taşı"
+"Reset the order" = "Sırayı sıfırla"
+"Start a new project from this template (drag it or right-click it to change the order)" = "Bu şablonla yeni bir proje başlat (sırayı değiştirmek için sürükleyin veya sağ tıklayın)"
