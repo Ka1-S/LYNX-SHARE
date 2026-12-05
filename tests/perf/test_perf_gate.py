@@ -158,3 +158,63 @@ class PerfGateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OutputLevelTests(unittest.TestCase):
+    """Round 190ve: a scenario whose exact output hash depends on the CPU (big200: AMD and Intel round SSE's approximate
+    reciprocals differently) compares its RMS and peak within the baseline's level_tolerance instead."""
+
+    def run_dir(self, h, rms, peak, scenario="big200"):
+        d = tempfile.mkdtemp()
+        write(d, "calib-1-a.txt", "GATE scenario=calibrate calib_ms=10.000\n")
+        write(d, "bench-%s@256-1.txt" % scenario,
+              "GATE scenario=%s block=256 threads=0 seconds=4.00 cpu_pct=50.000 ns_per_sample=1 instr_per_sample=-1 import_ms=2 "
+              "build_ms=10.00 rebuild_ms=5 rss_mb=100.0 hash=%s hash_stable=1 out_rms_db=%.5f out_peak_db=%.5f\n" % (scenario, h, rms, peak))
+        return d
+
+    def summary(self, d, base):
+        path = os.path.join(d, "base.json")
+        json.dump(base, open(path, "w"))
+        perf_gate.compare(d, path)
+        return open(os.path.join(d, "summary.md")).read()
+
+    def base(self, scenario="big200", tolerance=True):
+        b = {"calib_ms": 10.0, "metrics": {}, "info": {"hash/%s@256" % scenario: "aaaa", "rms_db/%s@256" % scenario: -20.0,
+                                                      "peak_db/%s@256" % scenario: -3.0}}
+        if tolerance:
+            b["level_tolerance"] = {"scenarios": ["big200"], "db": 0.001, "reason": "CPU rounding."}
+        return b
+
+    def test_the_level_is_collected(self):
+        info = perf_gate.collect(self.run_dir("bbbb", -20.00012, -3.0))["info"]
+        self.assertAlmostEqual(info["rms_db/big200@256"], -20.00012)
+        self.assertAlmostEqual(info["peak_db/big200@256"], -3.0)
+
+    def test_another_hash_with_the_same_level_is_rounding(self):
+        text = self.summary(self.run_dir("bbbb", -20.0004, -3.0003), self.base())
+        self.assertNotIn("Output hash changed", text)
+        self.assertIn("level the same within 0.001 dB (RMS and peak): big200@256", text)
+
+    def test_a_level_change_is_still_a_changed_output(self):
+        text = self.summary(self.run_dir("bbbb", -20.01, -3.0), self.base())
+        self.assertIn("Output hash changed (not a performance failure; a sound change must be intended): hash/big200@256", text)
+
+    def test_other_scenarios_compare_the_hash_exactly(self):
+        text = self.summary(self.run_dir("bbbb", -20.0, -3.0, scenario="synth100"), self.base(scenario="synth100"))
+        self.assertIn("Output hash changed (not a performance failure; a sound change must be intended): hash/synth100@256", text)
+
+    def test_without_a_tolerance_or_a_level_the_hash_decides(self):
+        self.assertIn("Output hash changed", self.summary(self.run_dir("bbbb", -20.0, -3.0), self.base(tolerance=False)))
+        b = self.base()
+        del b["info"]["rms_db/big200@256"]
+        self.assertIn("Output hash changed", self.summary(self.run_dir("bbbb", -20.0, -3.0), b))
+        self.assertNotIn("Output hash", self.summary(self.run_dir("aaaa", -25.0, -3.0), self.base()))
+
+    def test_update_keeps_the_tolerance(self):
+        d = self.run_dir("bbbb", -20.0, -3.0)
+        path = os.path.join(d, "base.json")
+        json.dump(self.base(), open(path, "w"))
+        perf_gate.update(d, path)
+        b = json.load(open(path))
+        self.assertEqual(b["level_tolerance"]["scenarios"], ["big200"])
+        self.assertAlmostEqual(b["info"]["rms_db/big200@256"], -20.0)
