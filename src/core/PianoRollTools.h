@@ -89,6 +89,10 @@ struct ChopOptions
 {
     int timeMul = 4;           // FL wheel 1..7: x1/8, 1/4, 1/2, 1, 2, 3, 4
     bool absolute = true;      // the pattern stays on the song's grid (else it restarts at each note)
+    // FL's "Group notes" (round 190vq, issue #411; TPRSliceForm Process): the pieces of each chopped note that has no
+    // group get one new note group of their own (the next free number), so a click on one piece selects them all; a
+    // note already in a group passes it on to its pieces either way
+    bool groupNotes = false;
     LevelStrengths levels;
 };
 

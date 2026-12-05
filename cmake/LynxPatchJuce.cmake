@@ -490,6 +490,14 @@
 #    one did the same above. The row is now brought into view first, the way the keys' type-to-jump is (fix 65:
 #    ensureItemComponentIsVisible with wantedY < 0, only the rows scroll, the row ends clear of the scroll zones). A row
 #    already in view moves nothing. Checked by --round190vetest (also in --selftest).
+#
+# fix 190vq. (round 190vq, issue #411; the integration round gives it its number) macOS only,
+#    juce_gui_basics/native/juce_NSViewComponentPeer_mac.mm: an Option + letter that is a dead key in the keyboard layout
+#    (⌥U, ⌥E, ⌥I, ⌥N, ⌥` on US and German Macs: the umlaut, accents and tilde waiting for the next letter) gives an empty
+#    `characters`, and JUCE sent a key press only once per character, so none at all: Alt+U (the Piano roll's Chopper, FL
+#    for Mac's ⌥U), Alt+E (Riff machine), Alt+I, Alt+N did nothing. Such a key down now reaches the focused component as a
+#    key press of its key (no text character). Text fields are not concerned: they take keys through the input context
+#    before this point, and the dead key still composes there. Applied by a macOS configure only.
 
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
@@ -818,6 +826,10 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("LV2: unconnected outputs while suspended (fix 50)" "LYNX patch (fix 50): an output port"
             "                    const auto ptr = ports.getBufferForAudioOutput (i);|NL|                    std::fill (ptr, ptr + numSteps, 0.0f);|NL|"
             "                    const auto ptr = ports.getBufferForAudioOutput (i);|NL||NL|                    if (ptr != nullptr) // LYNX patch (fix 50): an output port the host left unconnected|NL|                        std::fill (ptr, ptr + numSteps, 0.0f);|NL|")
+    elseif(file MATCHES "juce_NSViewComponentPeer_mac.mm$")
+        lynx_juce_fix("an Option dead key still presses its key (fix 190vq)" "LYNX patch (fix 190vq): an Option dead key"
+            "                    used |= handleKeyUpOrDown (true);|NL|                    used |= handleKeyPress (keyCode, textCharacter);|NL|                }|NL||NL|                return used;"
+            "                    used |= handleKeyUpOrDown (true);|NL|                    used |= handleKeyPress (keyCode, textCharacter);|NL|                }|NL||NL|                // LYNX patch (fix 190vq): an Option dead key (⌥U, ⌥E, ⌥I, ⌥N: no characters) still presses its key, so|NL|                // the app's Alt shortcuts work (JUCE sent nothing for it); text fields compose through the input context|NL|                if (unicode.isEmpty() && keyCode != 0 && ([ev modifierFlags] & NSEventModifierFlagOption) != 0|NL|                     && ([ev modifierFlags] & NSEventModifierFlagCommand) == 0)|NL|                {|NL|                    used |= handleKeyUpOrDown (true);|NL|                    used |= handleKeyPress (keyCode, 0);|NL|                }|NL||NL|                return used;")
     elseif(file MATCHES "juce_CoreGraphicsContext_mac.mm$")
         lynx_juce_fix("no gradient flood from an empty path" "LYNX patch (issue #11): an empty path"
             "        CGContextReplacePathWithStrokedPath (context.get());|NL||NL|    ScopedCGContextState scopedState (context.get());"
@@ -1226,6 +1238,10 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_audio_processors/format_types/juce_LV2PluginFormat.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_NamedPipe_posix.cpp") # (fix 63)
+    # (macOS only, round 190vq: a Linux or Windows configure never rewrites it in a JUCE checkout that others share)
+    if(APPLE)
+        lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_NSViewComponentPeer_mac.mm") # (fix 190vq)
+    endif()
     # (Windows only, so a Linux or macOS configure never rewrites it in a JUCE checkout that others share)
     if(WIN32 OR CMAKE_SCRIPT_MODE_FILE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_FileChooser_windows.cpp")

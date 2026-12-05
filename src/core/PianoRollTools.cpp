@@ -538,6 +538,11 @@ void chop (Pattern& pattern, const std::vector<int>& indices, const Score& sourc
     if (pat.empty())
         return;
 
+    // (Group notes: FL counts on from the pattern's next free group number)
+    int nextGroup = 1;
+    for (const auto& n : pattern.notes)
+        nextGroup = std::max (nextGroup, n.group + 1);
+
     rewrite (pattern, indices, [&] (std::vector<Note>& notes) {
         std::vector<Note> out;
 
@@ -550,6 +555,9 @@ void chop (Pattern& pattern, const std::vector<int>& indices, const Score& sourc
             }
 
             auto offset = o.absolute ? -floorMod (n.start, period) : 0;
+            auto group = n.group;
+            if (group == 0 && o.groupNotes)
+                group = nextGroup++;
             const auto end = n.start + n.length;
             bool firstRound = true;
             std::size_t k = 0;
@@ -580,6 +588,7 @@ void chop (Pattern& pattern, const std::vector<int>& indices, const Score& sourc
                     piece.length = length;
                     piece.key = std::clamp (n.key + p.key - 60, 0, 127);
                     piece.slide = p.slide;
+                    piece.group = group;
                     // (issue #108: each piece keeps its part of the note's MPE curves)
                     piece.curves = notecurves::slice (n.curves, (double) (pos - n.start), (double) (pos - n.start + length));
                     blendLevels (piece, p, o.levels);
