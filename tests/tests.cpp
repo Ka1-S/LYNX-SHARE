@@ -18058,6 +18058,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "ApexMeter190gpTests.inc"
 #include "Toolchain190gtTests.inc"
 #include "RenderAhead190gqTests.inc"
+#include "Morphine399_190vdTests.inc" // round 190vd (issue #399): Morphine chords (FL mono presets), notes deleted while they play
 #include "EvPane190fzTests.inc"
 #include "U190heLinkTests.inc" // round 190he (issue #152 item 2: linkable LYNX instruments, knobs that follow links)
 #include "PluginDrop190hfTests.inc" // issue #152 point 6: plugins dropped on the tracks (FL and Live layouts)
