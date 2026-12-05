@@ -71,7 +71,13 @@
             return p.start ({ ff, "-y", "-loglevel", "error", "-i", wavFile.getFullPathName(), "-c:a", codec, to.getFullPathName() })
                    && p.waitForProcessToFinish (20000) && p.getExitCode() == 0 && to.getSize() > 0;
         };
-        const auto made = convert (m4a, "aac") && convert (aac, "aac");
+        // LYNX_ROUND190VH_FILES=<folder with tone.m4a and tone.AAC>: ready-made files (Windows has no ffmpeg; there the system decoder reads them)
+        bool made = false;
+        if (const juce::File given (juce::SystemStats::getEnvironmentVariable ("LYNX_ROUND190VH_FILES", {}));
+            given.isDirectory() && given.getChildFile ("tone.m4a").existsAsFile() && given.getChildFile ("tone.AAC").existsAsFile())
+            made = given.getChildFile ("tone.m4a").copyFileTo (m4a) && given.getChildFile ("tone.AAC").copyFileTo (aac);
+        if (! made)
+            made = convert (m4a, "aac") && convert (aac, "aac");
         if (! made)
         {
             log << "no ffmpeg here: the real-file part is skipped (the list parts above still ran)\n";
