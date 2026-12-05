@@ -1171,6 +1171,7 @@ public:
     // (--custom190ssshot / --selftest)
     std::vector<toolbarlayout::UserPreset>& userPresetsForSnapshot() { readUserPresets(); return userPresets; }
     void pinActionForSnapshot (const std::string& id, const juce::String& name) { pinAction (id, name); }
+    bool isPinnedForCheck (const std::string& id) const { return isPinned (id); } // (round 190vm, #413)
     toolbar::PinnedBar& pinnedBarForSnapshot() noexcept { return pinnedBar; }
     toolbar::WorkTimePanel& workTimeForSnapshot() noexcept { return workTimePanel; }
     juce::PopupMenu pinnedActionsMenuForSnapshot() { return pinnedActionsMenu(); }
