@@ -143,6 +143,8 @@ public:
     bool duplicateCardForCheck (int card);
     bool groupCardForCheck (int card, bool ungroup); // (round 190hr: Ctrl+G / Ctrl+Shift+G on the instrument card)
     juce::PopupMenu cardMenuForSnapshot (int card); // an effect card's right-click menu
+    bool keyOnChainForCheck (const juce::KeyPress& key); // (round 190vt: a key as the Device View gets it)
+    juce::TextEditor* renameBoxForCheck() const;        // (round 190vt: Rename's box while it is open)
     int cardCountForCheck() const;
     juce::Rectangle<int> windowButtonForCheck (int card) const; // (issue #191: in this component's coordinates)
     bool pressWindowButtonForCheck (int card); // (--zorder191test: the button's action when an editor covers it on screen)

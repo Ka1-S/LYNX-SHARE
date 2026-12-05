@@ -1013,6 +1013,8 @@ const std::vector<Entry>& all()
     static const std::vector<Entry> entries { { "DeleteMixerTrack", TR_NOOP ("Delete mixer track"), TR_NOOP ("File/Data") },
                                               { "TrimUnusedMixerTracks", TR_NOOP ("Trim unused mixer tracks"), TR_NOOP ("File/Data") },
                                               { "DeletePlugin", TR_NOOP ("Delete plugin"), TR_NOOP ("File/Data") }, // (round 190rx: the slot menu's Delete...)
+                                              // (round 190vt, FL 26.1.1 #21861: "Delete file in FL Browser warning"; its heading not decoded)
+                                              { "BrowserDeleteFile", TR_NOOP ("Delete file in Browser warning"), TR_NOOP ("File/Data") },
                                               { "RecAutoSwitchExternalInput", TR_NOOP ("Auto switch to external input only"), TR_NOOP ("Audio") } };
     return entries;
 }

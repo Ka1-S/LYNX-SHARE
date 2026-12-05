@@ -15,6 +15,7 @@
 #include "ui/TouchInput.h"
 
 #include "core/FileMarkers.h" // round 190st (#316)
+#include "core/FlClipMenu.h" // round 190vt (regionWindowsOf)
 #include "core/ArrangeOps.h"
 #include "core/RangeEdit.h"
 #include "core/AutoPointEdit.h"
@@ -370,6 +371,16 @@ public:
     // zoom (pixels per bar) and scroll (first bar, first track in view)
     void setViewForSnapshot (double pixelsPerBar, int firstBar, int firstTrack);
     void selectClipsForSnapshot (const std::vector<int>& clips) { setSelection (clips); repaint(); }
+    // Round 190vt (QW-F2, FL's Patterns › Select in playlist): every clip of these patterns becomes the selection (none: nothing
+    // selected). Returns how many.
+    int selectPatternClips (const std::vector<int>& patterns);
+    // Round 190vt (QW-F7): the regions of audio clip `index`'s file, as Select region lists them (ticks of the played part)
+    std::vector<flclipmenu::ClipWindow> regionWindowsOf (int index) const;
+    // Round 190vt (QW-L2): Live's H, "Optimize Arrangement Height" — every track in use (up to the last with a clip or a header
+    // of its own) gets the height that fills the view; pressed again while those heights are unchanged, the earlier heights
+    // come back. The heights are the song's (saved, one undo step each). Returns true when it optimized, false when it restored.
+    bool optimizeArrangementHeight();
+    juce::PopupMenu audioClipMenuForSnapshot (int index) { return buildAudioClipMenu (index, 0); }
     void setScrollTickForSnapshot (double tick) { scrollTicks = tick; repaint(); }
     // round 190ig (--design190igshot): the vertical scroll in px, and one frame step (the playhead, FL's activity column)
     void setScrollYForSnapshot (int y) { scrollY = juce::jmax (0, y); updateScrollBars(); repaint(); }
@@ -921,6 +932,10 @@ private:
     void bandToggleLock (int track);
     void bandReset (int track);
     std::vector<int> sortedTrackSelection() const;
+    struct OptimizedHeights // round 190vt (QW-L2): what H set and what it replaced (UI memory)
+    {
+        std::vector<int> tracks, before, set;
+    } optimizedHeights;
     void selectClipsOnTracks (int fromTrack, int toTrack, bool add);
     void followLinkedTrack (int track); // FL's select-only side effects (instrument channel, mixer track)
     int headerDragAnchor = -1;

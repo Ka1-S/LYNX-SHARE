@@ -196,6 +196,9 @@ public:
     std::unique_ptr<juce::Component> makeEuclideanPanel (int channel); // the window's content (also for --snapshot)
     void sortChannels (ChannelSort by);
     void selectUnused();
+    // Round 190vt (QW-F5): FL's Channel menu "Create layer with selected channels" (ChanCreateLayerMenu): a Layer channel after
+    // the last selected one, the selected channels its children, selected; one undo step. Returns its index (−1: none selected).
+    int createLayerWithSelected();
 
     // FL's Channel Rack looping (round 165f-rack): the title bar's Loop button switches the current pattern's looping
     // on or off; its menu picks the loop type and burns the loops. Burn MIDI writes what a channel plays as notes.

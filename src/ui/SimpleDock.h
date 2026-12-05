@@ -195,6 +195,7 @@ public:
     int stepsRowsForCheck() const;
     int stepsCountForCheck() const;
     void stepsClickForCheck (int row, int step);
+    juce::PopupMenu stepsRowMenuForCheck (int row); // round 190vt (QW-S2): a row head's right-click menu
     void stepsHoverCellForCheck (int row, int step); // round 190rb: the mouse over a step (its tooltip)
     void stepsLetterForCheck (int letter);
     void stepsAddClipForCheck();

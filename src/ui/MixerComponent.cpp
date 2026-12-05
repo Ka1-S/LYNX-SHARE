@@ -10077,6 +10077,50 @@ void MixerLayoutBox::mouseDown (const juce::MouseEvent&)
     menu (strips).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
 }
 
+bool MixerStrips::canAddTrackAfterSelected() const
+{
+    const auto& song = engine.getSong();
+    return selected > 0 && selected < (int) song.mixer.size() && ! mixerops::isCurrentTrack (song, selected) && mixerops::roomForInserts (song) > 0;
+}
+
+bool MixerStrips::addTrackAfterSelected()
+{
+    if (! canAddTrackAfterSelected())
+        return false;
+    const auto at = selected + 1;
+    auto ok = false;
+    engine.editSong ([at, &ok] (Song& s) { ok = mixerops::insertTrack (s, at); });
+    if (! ok)
+        return false;
+    revealed.insert (at); // shown even while unused
+    updateSize();
+    selectTrack (at);
+    return true;
+}
+
+void MixerStrips::showAddAfterSelectedMenu (juce::Component* target)
+{
+    // FL's AddMixerTracksMenu as this button opens it (round 190gw: AddMixerTracksMenuBeforePopup hides "Increase number of
+    // tracks to..." here): Add one / Add multiple... / Add from state, each after the selected track
+    juce::PopupMenu menu;
+    const auto room = canAddTrackAfterSelected();
+    const auto at = selected + 1;
+    menu.addItem (tr ("Add one"), room, false, [this] { addTrackAfterSelected(); });
+    menu.addItem (tr ("Add multiple..."), room, false, [this, at] { askInsertMultiple (at, true); });
+    juce::PopupMenu fromState;
+    for (const auto& f : mixerpresets::all())
+        fromState.addItem (f.getFileNameWithoutExtension(), room, false, [this, at, f] {
+            if (const auto added = mixerpresets::insertTrack (engine, at, f); added > 0)
+            {
+                revealed.insert (added);
+                updateSize();
+                selectTrack (added);
+            }
+        });
+    menu.addSubMenu (tr ("Add from state"), fromState, room && fromState.getNumItems() > 0);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (target));
+}
+
 MixerSwitchChips::MixerSwitchChips (AudioEngine& e, MixerStrips& s)
     : engine (e),
       strips (s)
@@ -10165,7 +10209,20 @@ MixerComponent::MixerComponent (AudioEngine& e)
     effectsView.setScrollBarsShown (true, false);
     effectsView.setScrollBarThickness (10);
     addAndMakeVisible (effectsView);
-    strips.onSelectionChanged = [this] (int track) { effects.setTrack (track); };
+    strips.onSelectionChanged = [this] (int track) {
+        effects.setTrack (track);
+        titleTools.addAfter.setEnabled (strips.canAddTrackAfterSelected()); // (round 190vt)
+    };
+    // round 190vt (QW-F12): FL's title bar "+" after the track inspector button, before the layout name (live check 190vp)
+    titleTools.addAfter.setFlat (true);
+    titleTools.addAfter.setTooltip (tr ("Add a new track after the selected track"));
+    ui::setQuickTip (titleTools.addAfter, tr ("Add a new track after the selected track"));
+    titleTools.addAfter.onClick = [this] {
+        strips.addTrackAfterSelected();
+        titleTools.addAfter.setEnabled (strips.canAddTrackAfterSelected());
+    };
+    titleTools.addAfter.onRightClick = [this] { strips.showAddAfterSelectedMenu (&titleTools.addAfter); };
+    titleTools.addAfter.setEnabled (strips.canAddTrackAfterSelected());
     strips.onSlotCopied = [this] (int track, int index) { openSlotEditor (track, index); }; // (issue #370: FL opens the copy)
     strips.onEffectDropped = [this] (int track, EffectSlot fx) {
         strips.selectTrack (track);

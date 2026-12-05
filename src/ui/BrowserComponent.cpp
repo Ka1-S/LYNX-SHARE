@@ -4,6 +4,7 @@
 #include "ui/DemoMode.h" // round 190pl
 #include "ui/PluginPresetMenu.h"
 #include "ui/UndoNameText.h" // round 190td
+#include "ui/Dialogs.h" // round 190vt: FL's message window with "Remember my choice"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/ExternalDrag.h"
 #include "ui/GeneratorPresetMenu.h"
@@ -6367,19 +6368,30 @@ void BrowserComponent::showNote (const juce::String& text)
     });
 }
 
+// FL 2026 26.1.1 (#21861): the Browser's "Delete file..." question has "Remember my choice" (FLEngine message id
+// BrowserDeleteFile, "Delete file in FL Browser warning"; round 190vt, QW-F1). A remembered Delete skips the question
+// (Settings › General › Manage messages shows it again); Cancel is never remembered, as FL's other messages.
 void BrowserComponent::confirmDeleteFile (const juce::File& file)
 {
     juce::Component::SafePointer<BrowserComponent> safe (this);
-    juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::WarningIcon, tr ("Delete file"),
-                                        tr ("Move \"{0}\" to the recycle bin?", { file.getFileName() }), tr ("Delete"), tr ("Cancel"), nullptr,
-                                        juce::ModalCallbackFunction::create ([safe, file] (int result) {
-                                            if (result == 0 || safe == nullptr)
-                                                return;
-                                            if (! file.moveToTrash())
-                                                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Delete file"),
-                                                                                        tr ("The file could not be deleted."));
-                                            safe->rebuildRoots();
-                                        }));
+    const auto remove = [safe, file] {
+        if (safe == nullptr)
+            return;
+        if (! file.moveToTrash())
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Delete file"), tr ("The file could not be deleted."));
+        safe->rebuildRoots();
+    };
+    if (! messages::shown ("BrowserDeleteFile"))
+        return remove();
+    FlMessage box { tr ("Delete file"), tr ("Move \"{0}\" to the recycle bin?", { file.getFileName() }), { tr ("Delete"), tr ("Cancel") }, true };
+    box.icon = juce::MessageBoxIconType::WarningIcon;
+    showFlMessage (box, [remove] (int button, bool remember) {
+        if (button != 1)
+            return;
+        if (remember)
+            messages::setShown ("BrowserDeleteFile", false);
+        remove();
+    });
 }
 
 void BrowserComponent::showFileMenu (const juce::File& file)

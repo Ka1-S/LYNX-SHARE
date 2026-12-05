@@ -1757,8 +1757,8 @@ std::vector<int> riffMachine (Pattern& pattern, const std::vector<int>& indices,
             case 0: chop (work, all(), o.progression.notes.empty() ? builtInRiffProgression (0) : o.progression, o.progressionChop); break;
             case 1: chop (work, all(), o.chord.notes.empty() ? builtInRiffChord (0) : o.chord, o.chordChop); break;
             case 2: notetools::arpeggiate (work, all(), o.arp); break;
-            case 3: notetools::randomise (work, all(), o.levels); break;
-            case 4: notetools::flip (work, all(), o.flipTime, o.flipPitch); break;
+            case 3: notetools::flip (work, all(), o.flipTime, o.flipPitch); break; // (FL's step 4, Mirror; round 190vt)
+            case 4: notetools::randomise (work, all(), o.levels); break;           // (FL's step 5, Levels)
             case 5: articulate (work, all(), o.articulation, meter); break;
             case 6: quantize (work, all(), o.groove.notes.empty() ? gridScore (ticksPerStep) : o.groove, o.grooveOptions); break;
             case 7:

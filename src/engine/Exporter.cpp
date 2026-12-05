@@ -1382,6 +1382,13 @@ void addStemItems (StemPlan& plan, int set, const Song& from, const Options& o, 
     if (o.stemsIncludeMaster) // (round 190ri: with "$track" in the name the full mix was called "...$track.wav")
         plan.items.push_back ({ prefix + juce::String ("Master"), exportnaming::hasStemWildcard (baseName) ? file (0, "Master") : base, set, 0, from, o });
 
+    // round 190vt (QW-F10): FL's "Current" box, the Current track's stem (its own render: core/ExportOptions.h currentStemSong)
+    if (includesCurrentStem (from, o))
+    {
+        const auto c = mixerops::currentTrack (from);
+        plan.items.push_back ({ prefix + juce::String ("Current"), file (c, from.mixer[(std::size_t) c].name), set, -1, currentStemSong (from, o.currentSource), o });
+    }
+
     if (o.stems == Stems::channels || o.stems == Stems::channelsDry)
         for (auto c : stemChannels (from, o.range))
             plan.items.push_back ({ prefix + juce::String::fromUTF8 (from.channels[(std::size_t) c].name.c_str()), file (c + 1, from.channels[(std::size_t) c].name), set,
