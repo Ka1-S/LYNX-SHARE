@@ -137,9 +137,12 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache \
             -DLYNX_LTO=OFF
-          # -j 2 on macOS only (rollup 0.1.32 step 12): the macos-15 runner has 3 cores and 7 GB; three UI objects at once (clang peaks
+          # -j 2 on macOS (rollup 0.1.32 step 12): the macos-15 runner has 3 cores and 7 GB; three UI objects at once (clang peaks
           # 1.1-1.9 GB each) made it swap: single files took 17-41 min (seconds on Linux). Runner RAM, as round 190ov's Windows JOBS=2.
-          cmake --build build --target LYNX lynx_remote_project_tests perfbench -- -k 0 ${{ runner.os == 'macOS' && '-j 2' || '' }}
+          # -j 3 on Linux (rollup 0.1.34 batch 5): ninja's default there is 6 on the 4-core, 16 GB ubuntu-24.04 runner; with
+          # src/Main.cpp (GCC peaks ~8 GB on it) and the big UI objects at once, the runner went away twice at the same build edge
+          # (~584 / 783, "The runner has received a shutdown signal": out of memory). Three at a time leaves it room.
+          cmake --build build --target LYNX lynx_remote_project_tests perfbench -- -k 0 ${{ runner.os == 'macOS' && '-j 2' || '-j 3' }}
           ccache --show-stats || true
 
       - name: Remote project document regressions
