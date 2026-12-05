@@ -27,6 +27,7 @@
 #include "core/Platter.h"
 #include "core/Timeprism.h"
 #include "core/Harmonia.h"
+#include "core/Diptych.h"
 #include "core/VoiceMatch.h"
 #include "core/VoxStrip.h"
 
@@ -4887,13 +4888,15 @@ std::unique_ptr<Effect> makeSoundboard();
 std::unique_ptr<Effect> makePlatter();
 std::unique_ptr<Effect> makeTimeprism(); // round 190ko (core/LiveFxSuite.inc)
 std::unique_ptr<Effect> makeHarmonia();
+std::unique_ptr<Effect> makeDiptych(); // round 190vk (core/DiptychSuite.inc)
 bool isSuiteKind (EffectKind kind) noexcept
 {
     return kind == EffectKind::ridgeStrip || kind == EffectKind::glowLeveler || kind == EffectKind::hushDeEsser
            || kind == EffectKind::aether || kind == EffectKind::ember || kind == EffectKind::kilnChannel
            || kind == EffectKind::fretChannel || kind == EffectKind::shellChannel || kind == EffectKind::strikeShaper
            || kind == EffectKind::anvilBus || kind == EffectKind::corrode || kind == EffectKind::soundboard
-           || kind == EffectKind::platter || kind == EffectKind::timeprism || kind == EffectKind::harmonia;
+           || kind == EffectKind::platter || kind == EffectKind::timeprism || kind == EffectKind::harmonia
+           || kind == EffectKind::diptych;
 }
 
 std::unique_ptr<Effect> make (EffectKind kind)
@@ -4915,6 +4918,7 @@ std::unique_ptr<Effect> make (EffectKind kind)
         case EffectKind::platter: return makePlatter();
         case EffectKind::timeprism: return makeTimeprism();
         case EffectKind::harmonia: return makeHarmonia();
+        case EffectKind::diptych: return makeDiptych();
         default: return nullptr;
     }
 }
@@ -4949,6 +4953,7 @@ std::string onOff (float v) { return on (v) ? "on" : "off"; }
 #include "core/StrikeSuite.inc" // round trans189d: Strike Shaper
 #include "core/AnvilSuite.inc" // round 190fk: Anvil Bus
 #include "core/LiveFxSuite.inc" // round 190kk: Corrode, Soundboard, Platter
+#include "core/DiptychSuite.inc" // round 190vk: Diptych
 
 namespace glow
 {
@@ -5112,6 +5117,8 @@ std::string paramText (EffectKind kind, int param, float v)
         return timeprismParamText (param, v);
     if (kind == EffectKind::harmonia)
         return harmoniaParamText (param, v);
+    if (kind == EffectKind::diptych)
+        return diptychParamText (param, v);
     if (kind == EffectKind::kilnChannel)
     {
         namespace k = kiln;

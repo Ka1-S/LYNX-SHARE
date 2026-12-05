@@ -48,6 +48,7 @@ there. Plugin names are LYNX names only, never an FL Studio name (a test checks 
 | LYNX Platter | record-wear effect (190ov) | yes | |
 | LYNX Timeprism | spectral freezer / delay (190ov) | yes | |
 | LYNX Chimefield | spectral resonator (190ov; the Harmonia engine) | yes | |
+| LYNX Diptych | stereo dimension chorus (190vk, #398) | yes | |
 | LYNX Model | instrument (physical models, 190ov) | yes | yes |
 | LYNX Fourfold | instrument (4-operator FM: the Tetra engine, 190pq) | yes | yes |
 | LYNX Wavecoil | instrument (wavetable: the Helix engine, 190pq) | yes | yes |

@@ -40,6 +40,7 @@ plugins use LYNX's own product names, which all start with "LYNX".
 | LYNX Platter | record-wear distortion and crackle | CLAP |
 | LYNX Timeprism | spectral freezer and delay | CLAP |
 | LYNX Chimefield | spectral resonator | CLAP |
+| LYNX Diptych | stereo dimension chorus (0.1.34) | CLAP |
 
 The CLAP holds every plugin in one file; each VST3 carries the whole LYNX engine, about 30 MB, so only a short list comes
 as VST3. On Linux the same short list also comes as LV2 bundles (since 0.1.31). Audio Units (macOS) are not built yet: Logic users can load the

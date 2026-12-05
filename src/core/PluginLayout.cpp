@@ -2355,6 +2355,33 @@ Layout strikeLayout()
     return l;
 }
 
+// round 190vk (issue #398): Diptych, LYNX's dimension chorus. The two lines' opposite sweeps across the top (the dot is
+// the LFO now); below them INPUT (its In / Out meter, the Input gain balanced by the output, the mono / stereo input),
+// MODE (the buttons and their combinations), COMPANDER (the compressor's gain now and the level at the BBD's charge
+// limit: the inside view the clean-to-dirty Input works on) and OUTPUT (mix, cross-mix, noise, trim)
+Layout diptychLayout()
+{
+    Layout l;
+    l.width = 640;
+    l.height = 300;
+    auto& v = l.items;
+    v.push_back (display (8, 8, 624, 84, "diptychlines"));
+    v.push_back (section (8, 100, 150, 192, TR_NOOP ("Input")));
+    v.push_back (display (14, 122, 62, 164, "iometer"));
+    v.push_back (dial (117, 158, 44, "Input", TR_NOOP ("Input"), bipolar));
+    v.push_back (tabs (82, 252, 70, 26, "Input mode", TR_NOOP ("Stereo|Mono"), { 0.0f, 1.0f }));
+    v.push_back (section (162, 100, 150, 192, TR_NOOP ("Mode")));
+    v.push_back (radio (178, 124, 120, 162, "Mode", "1|2|3|4|1+4|2+4|3+4", { 0.0f, 1.0f / 6.0f, 2.0f / 6.0f, 0.5f, 4.0f / 6.0f, 5.0f / 6.0f, 1.0f }));
+    v.push_back (section (316, 100, 120, 192, TR_NOOP ("Compander")));
+    v.push_back (display (322, 122, 108, 164, "compander"));
+    v.push_back (section (440, 100, 192, 192, TR_NOOP ("Output")));
+    v.push_back (dial (488, 148, 40, "Mix", TR_NOOP ("Mix")));
+    v.push_back (dial (584, 148, 40, "Cross-mix", TR_NOOP ("Cross-mix")));
+    v.push_back (dial (488, 232, 34, "Noise", TR_NOOP ("Noise")));
+    v.push_back (dial (584, 232, 34, "Output", TR_NOOP ("Output"), bipolar));
+    return l;
+}
+
 // round 190fk: Anvil Bus, LYNX's drum-bus processor (the editor draws the forged-steel look, ui/PluginArtEffects.inc).
 // Round 190gx: the controls in the reference's four columns, top to bottom [Live 12.4 Drum Buss panel shot,
 // /mnt/e/lynx-work/live190gu/drumbus/live-drumbuss-panel-type0-drive25.png]: Drive, the three types stacked, Trim, Comp |
@@ -4076,7 +4103,7 @@ const std::vector<EffectKind>& flLayoutKinds()
 const std::vector<EffectKind>& ownLayoutKinds()
 {
     static const std::vector<EffectKind> kinds { EffectKind::ridgeStrip, EffectKind::glowLeveler, EffectKind::hushDeEsser,
-                                                 EffectKind::aether, EffectKind::ember, EffectKind::kilnChannel, EffectKind::fretChannel, EffectKind::shellChannel, EffectKind::strikeShaper, EffectKind::anvilBus, EffectKind::epochVerb, EffectKind::atrium,
+                                                 EffectKind::aether, EffectKind::ember, EffectKind::kilnChannel, EffectKind::fretChannel, EffectKind::shellChannel, EffectKind::strikeShaper, EffectKind::anvilBus, EffectKind::diptych, EffectKind::epochVerb, EffectKind::atrium,
                                                  EffectKind::foilPlate, EffectKind::nebula, EffectKind::halo, EffectKind::horizon,
                                                  EffectKind::echoform, EffectKind::spiralEcho, EffectKind::orbit, EffectKind::latticeMod,
                                                  EffectKind::crestCompressor, EffectKind::prismMultiband, EffectKind::sentryGate,
@@ -4165,6 +4192,7 @@ const Layout& layoutFor (EffectKind kind)
         case EffectKind::shellChannel: l = shellLayout(); break;
         case EffectKind::strikeShaper: l = strikeLayout(); break;
         case EffectKind::anvilBus: l = anvilLayout(); break;
+        case EffectKind::diptych: l = diptychLayout(); break; // round 190vk
         case EffectKind::epochVerb: l = captionsAbove (epochVerbLayout()); break;
         case EffectKind::atrium: l = captionsAbove (atriumLayout()); break;
         case EffectKind::foilPlate: l = captionsAbove (foilPlateLayout()); break;

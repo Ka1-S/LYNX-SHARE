@@ -35,7 +35,7 @@ inline bool hasPage (const std::string& id)
 {
     static const std::string ids = " "
         "fx-aether fx-apex-limiter fx-atrium fx-audio-effect-rack fx-auto-pan fx-chorus fx-compressor "
-        "fx-control-surface fx-crest-compressor fx-crossover fx-delay fx-distortion fx-distructor fx-echoform fx-edison "
+        "fx-control-surface fx-crest-compressor fx-crossover fx-delay fx-diptych fx-distortion fx-distructor fx-echoform fx-edison "
         "fx-effector fx-ember-saturator fx-emphasis fx-emphasizer fx-epoch-verb fx-eq fx-equo fx-facet-eq fx-filter "
         "fx-foil-plate fx-formula-controller fx-frequency-shifter fx-frequency-shifter-2 fx-frequency-splitter "
         "fx-fret-channel fx-fruity-7-band-eq fx-fruity-balance fx-fruity-bass-boost fx-fruity-big-clock "

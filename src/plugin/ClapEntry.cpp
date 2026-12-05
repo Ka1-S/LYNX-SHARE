@@ -522,6 +522,7 @@ const char* const* featuresOf (const Entry& e)
             case EffectKind::platter: list = make ({ CLAP_PLUGIN_FEATURE_DISTORTION }); break;
             case EffectKind::timeprism: list = make ({ CLAP_PLUGIN_FEATURE_DELAY, CLAP_PLUGIN_FEATURE_GLITCH }); break;
             case EffectKind::harmonia: list = make ({ CLAP_PLUGIN_FEATURE_FILTER }); break;
+            case EffectKind::diptych: list = make ({ CLAP_PLUGIN_FEATURE_CHORUS }); break; // round 190vk
             default: list = make ({}); break;
         }
     lists.push_back (std::move (list));

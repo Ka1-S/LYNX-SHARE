@@ -2665,6 +2665,12 @@ void toRelease0132 (juce::var& root, Losses& lost)
     auto& top = *objectOf (root);
     ownDataSets (root, lost);
 
+    // round 190vk (issue #398): Diptych, the dimension chorus, is new in 0.1.34 (the copy for 0.1.33 takes this line when
+    // that release gets its own step)
+    flattenEffects (root, { "diptych" },
+                    TR_NOOP ("Diptych (the dimension chorus) is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})"),
+                    lost);
+
     // round 190uf: draft lengths (no line: the same sound). Written: the automatic length it plays as; empty: the drawn
     // length, as 0.1.32 made it
     if (auto* patterns = arrayOf (root["patterns"]))
