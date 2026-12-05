@@ -893,6 +893,12 @@ if(LYNX_BUILD_APP)
     target_sources(LYNX PRIVATE src/platform/ChildHygiene.cpp)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_link_options(LYNX PRIVATE "LINKER:--export-dynamic-symbol=waitpid")
+        # the Flatpak portal's D-Bus calls (src/platform/FlatpakPortal.cpp) use the host's libgio-2.0, linked at build time;
+        # the app's alone (not in LYNX_APP_SOURCES), so the plugins' runtime (cmake/LynxPlugins.cmake) needs no GIO
+        target_sources(LYNX PRIVATE src/platform/FlatpakPortal.cpp)
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
+        target_link_libraries(LYNX PRIVATE PkgConfig::GIO)
     endif()
     # Ableton Link 4.1.1 (GPL-2.0-or-later, used under the GPLv3; third_party/link, round 190gl) with its bundled Asio
     # (Boost licence): header-only, used by src/engine/AbletonLink.cpp alone (it sets Link's and Asio's macros itself)

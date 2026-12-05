@@ -1,9 +1,11 @@
 # LYNX SHARE on Linux
 
 LYNX SHARE plays through **PipeWire** directly when it runs (Ubuntu 22.10+, Fedora 34+, Debian 12, current Arch / Manjaro
-and most other current distributions), else through **JACK** (a running JACK server) or **ALSA**. Nothing extra has to
-be installed: LYNX SHARE loads `libpipewire-0.3.so.0`, `libjack.so.0` and `libdbus-1.so.3` from the system only when they are
-there.
+and most other current distributions), else through **JACK** (a running JACK server) or **ALSA**. LYNX SHARE loads
+`libpipewire-0.3.so.0`, `libjack.so.0` and `libdbus-1.so.3` from the system only when they are available.
+
+The AppImage and `.tar.gz` use GIO (`libgio-2.0.so.0`) from the host's GLib runtime package. They do not require
+Flatpak or the Freedesktop SDK. The Flatpak package gets GIO from its Freedesktop runtime.
 
 ## Choosing the driver
 
@@ -111,7 +113,13 @@ flatpak-builder --user --install --force-clean build com.lynx_share.LYNX.flatpak
 flatpak run com.lynx_share.LYNX
 ```
 
-To update, build it again from the new release's tarball.
+If you install from a Flatpak remote, LYNX SHARE shows **Install update** when Flatpak reports an available update.
+Select it to install the update and see progress while you keep working. When the bar asks you to restart, close and
+reopen LYNX SHARE when you're ready. If the in-app install fails, use your software center or run
+`flatpak update com.lynx_share.LYNX`.
+
+The local build above does not have an update remote. To update that installation, repeat the build and install steps
+with the new release's tarball.
 
 The Flatpak uses X11, including XWayland on Wayland desktops. In *Options › Audio settings*, use the native PipeWire
 driver or the JACK driver through PipeWire's JACK compatibility layer. The Flatpak runtime supplies PipeWire's JACK

@@ -54,7 +54,7 @@ jobs:
         30\";' > /etc/apt/apt.conf.d/80-lynx-retries\napt-get update -q\napt-get install -y -q --no-install-recommends ca-certificates curl git\
         \ gnupg software-properties-common\nadd-apt-repository -y ppa:ubuntu-toolchain-r/test\napt-get update -q\napt-get install -y -q gcc-13\
         \ g++-13 cmake ninja-build pkg-config file binutils xvfb xauth x11-utils \\\n  fonts-dejavu-core libasound2-dev libjack-jackd2-dev libx11-dev\
-        \ libxrandr-dev libxinerama-dev \\\n  libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev desktop-file-utils\
+        \ libxrandr-dev libxinerama-dev \\\n  libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev desktop-file-utils\
         \ zsync\nldd --version | head -1\ng++-13 --version | head -1\n"
     - uses: actions/checkout@v5
       with:
@@ -125,7 +125,7 @@ jobs:
         \ \"30\";' > /etc/apt/apt.conf.d/80-lynx-retries\napt-get update -q\napt-get install -y -q --no-install-recommends ca-certificates curl\
         \ git gnupg software-properties-common\nadd-apt-repository -y ppa:ubuntu-toolchain-r/test\napt-get update -q\napt-get install -y -q gcc-13\
         \ g++-13 cmake ninja-build pkg-config file binutils xvfb xauth x11-utils python3 \\\n  fonts-dejavu-core libasound2-dev libjack-jackd2-dev\
-        \ libx11-dev libxrandr-dev libxinerama-dev \\\n  libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev\
+        \ libx11-dev libxrandr-dev libxinerama-dev \\\n  libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev\
         \ desktop-file-utils zsync\nldd --version | head -1\ng++-13 --version | head -1\n"
     - uses: actions/checkout@v5
       with:
@@ -207,7 +207,7 @@ jobs:
         30\";' > /etc/apt/apt.conf.d/80-lynx-retries\napt-get update -q\napt-get install -y -q --no-install-recommends ca-certificates curl git\
         \ gnupg software-properties-common\nadd-apt-repository -y ppa:ubuntu-toolchain-r/test\napt-get update -q\napt-get install -y -q gcc-13\
         \ g++-13 cmake ninja-build pkg-config file binutils xvfb xauth x11-utils unzip xz-utils \\\n  fonts-dejavu-core libasound2-dev libjack-jackd2-dev\
-        \ libx11-dev libxrandr-dev libxinerama-dev \\\n  libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev\
+        \ libx11-dev libxrandr-dev libxinerama-dev \\\n  libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev libglib2.0-dev\
         \ libcurl4 \\\n  lv2-dev liblilv-dev libxxhash-dev python3-pip\n"
     - uses: actions/checkout@v5
       with:
