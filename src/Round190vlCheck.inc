@@ -82,13 +82,14 @@
             {
                 ui::QuickTipWindow tip;
                 const auto at = control.getScreenBounds();
+                // (no message loop between: a tip shown by hand is hidden by the tooltip timer as soon as the real pointer is over
+                // no LYNX component, e.g. on another monitor or another app, which a local Windows run hit)
                 tip.displayTip ({ at.getCentreX(), at.getBottom() + 4 }, "Second time readout (LYNX)");
-                settle (30);
                 check ("401 the bubble is a window of its own", tip.isOnDesktop() && tip.getPeer() != nullptr);
                 const auto good = [] (float s) { return std::isfinite (s) && s > 0.0f && s < 16.0f; };
                 const auto own = tip.scaleForPointerOn (&tip);
                 check ("401 the bubble's scale with the pointer on the bubble itself: the last good one (was an endless loop)", good (own), juce::String (own, 3));
-                if (tip.getPeer() != nullptr && window.getPeer() != nullptr)
+                if (window.getPeer() != nullptr) // (the loop shows the bubble again whenever the timer hid it)
                 {
                     auto onBubble = false, scalesOk = true;
                     const auto move = [] (juce::ComponentPeer& peer, juce::Point<float> p) {
