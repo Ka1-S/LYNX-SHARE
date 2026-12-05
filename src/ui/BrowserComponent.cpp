@@ -113,7 +113,7 @@ bool isAudio (const juce::File& f)
 
 bool isListed (const juce::File& f)
 {
-    return f.hasFileExtension ("wav;flac;ogg;mp3;aif;aiff;wv;ncw;mid;midi;lynx;flp;als;flm;fst;sf2;sf3;sfz;dwp;dwb;gig;nki;mod;xm;s3m;it;mmp;mmpz");
+    return SampleLibrary::isSampleFile (f) || f.hasFileExtension ("mid;midi;lynx;flp;als;flm;fst;sf2;sf3;sfz;dwp;dwb;gig;nki;mod;xm;s3m;it;mmp;mmpz"); // (audio: core/SampleFiles.h, round 190vh)
 }
 
 constexpr int maxResults = 500;
@@ -305,6 +305,8 @@ juce::Colour rootColour (int index)
     return index >= 0 && index < (int) std::size (colours) ? colours[index] : juce::Colour (0xff8fd18c);
 }
 } // namespace
+
+bool BrowserComponent::listsFile (const juce::File& file) { return isListed (file); } // (round 190vh: --round190vhtest)
 
 namespace
 {

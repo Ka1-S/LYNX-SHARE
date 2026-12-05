@@ -1,6 +1,7 @@
 #include "core/SimpleTracks.h"
 #include "core/TrackClips.h"
 #include "core/SimplePads.h"
+#include "core/SampleFiles.h"
 #include "core/FadeDefaults.h"
 
 #include <algorithm>
@@ -841,7 +842,6 @@ std::vector<FolderItem> folderPlan (std::vector<std::string> paths)
         return x.size() - i < y.size() - j || (x.size() - i == y.size() - j && a < b);
     };
     std::sort (paths.begin(), paths.end(), naturalLess);
-    static const std::vector<std::string> audioExt { "wav", "aif", "aiff", "flac", "mp3", "ogg", "m4a", "wv" };
     std::vector<FolderItem> out;
     std::vector<std::string> audioNames;
     for (const auto& p : paths)
@@ -851,7 +851,7 @@ std::vector<FolderItem> folderPlan (std::vector<std::string> paths)
         if (file.empty() || file[0] == '.')
             continue;
         const auto midi = ext == "mid" || ext == "midi";
-        if (! midi && std::find (audioExt.begin(), audioExt.end(), ext) == audioExt.end())
+        if (! midi && (ext == "speech" || ! isSampleExtension (ext))) // (the one audio list, core/SampleFiles.h; .speech has no audio of its own; round 190vh)
             continue;
         const auto stem = stemOf (file);
         if (midi && lower (stem).find ("(all tracks)") != std::string::npos)

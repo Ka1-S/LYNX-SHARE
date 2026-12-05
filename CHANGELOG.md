@@ -19,6 +19,10 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   auto-warped in the Clip-launch layout (Settings › LYNX extras; off in the Pattern layout).
 
 **Fixed**
+- The Browser lists `.m4a` and `.aac` files (#375). The Sampler and the drop targets already loaded them, but the Browser
+  kept its own, shorter list of audio types, so they never appeared (also missing from its Audio filter and File types
+  menu). The Browser, the Audio filter, the sample choosers and the Simple view's folder list now all read one list of
+  the audio files LYNX can load.
 - Notes deleted while a pattern plays no longer keep sounding (#399). With render-ahead on (the default), a chord
   deleted just before the pattern looped could start once more in the part rendered ahead; when the channel then moved
   back to the live part (a click on the Piano roll's keys, for example), nothing ended those notes, so the last chord

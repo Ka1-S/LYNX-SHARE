@@ -1,4 +1,6 @@
+#include "core/SampleFiles.h"
 #include "ui/Theme.h"
+#include "core/SampleFiles.h" // round 190vh
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #if JUCE_LINUX || JUCE_BSD
 namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58, issue #337)
@@ -3057,7 +3059,7 @@ void LookAndFeel::drawFileBrowserRow (juce::Graphics& g, int width, int height, 
     auto iconKind = Icon::file;
     if (isDirectory)
         iconKind = Icon::folder;
-    else if (file.hasFileExtension ("wav;aif;aiff;flac;ogg;mp3;wv"))
+    else if (isSampleExtension (file.getFileExtension().toStdString()))
         iconKind = Icon::audioFile;
     else if (file.hasFileExtension ("lynx;flp;als;flm;dawproj;dawproject;blx;mod;xm;s3m;it;mmp;mmpz"))
         iconKind = Icon::project;

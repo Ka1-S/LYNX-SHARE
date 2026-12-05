@@ -1,3 +1,4 @@
+#include "core/SampleFiles.h"
 #include "ui/DirectWaveEditor.h"
 #include "engine/SafeWrite.h"
 #include "ui/FileChoosers.h"
@@ -1718,7 +1719,7 @@ private:
 
     void chooseSamples (bool replace)
     {
-        chooser = lynx::ui::makeFileChooser (replace ? tr ("Replace sample(s)...") : tr ("Add sample(s)..."), folder, "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.aac");
+        chooser = lynx::ui::makeFileChooser (replace ? tr ("Replace sample(s)...") : tr ("Add sample(s)..."), folder, lynx::sampleFileWildcard());
         juce::Component::SafePointer<DirectWaveEditor> self (this);
         lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
                                  [self, replace] (const juce::FileChooser& fc) {
@@ -2039,7 +2040,7 @@ private:
         std::sort (files.entries.begin(), files.entries.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
         std::vector<juce::File> list;
         for (const auto& c : folder.findChildFiles (juce::File::findFiles, false))
-            if (c.hasFileExtension ("wav;aif;aiff;flac;ogg;mp3;dwp;dwb;sfz;sf2;sf3;gig;nki"))
+            if (c.hasFileExtension (lynx::sampleFileExtensionList().c_str()) || c.hasFileExtension ("dwp;dwb;sfz;sf2;sf3;gig;nki"))
                 list.push_back (c);
         std::sort (list.begin(), list.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
         files.entries.insert (files.entries.end(), list.begin(), list.end());
