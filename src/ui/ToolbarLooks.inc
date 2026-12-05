@@ -391,7 +391,9 @@ void MainComponent::hideToolbarParts()
                                           &waitInputButton, &blendButton, &loopRecordButton, &stepEditButton, &punchButton, &midiLight, &gridBox, &snapToggleButton,
                                           &patternBox, &newPatternButton, &patternMenuButton, &pluginPickerButton, &newButton, &openButton, &saveButton,
                                           &exportButton, &undoButton, &redoButton, &audioEditorButton, &perfMeter, &output, &chordPanel, &multilinkButton, &keyPanel, &linkToggle,
-                                          &pinnedBar, &workTimePanel }; // (round 190ss)
+                                          &pinnedBar, &workTimePanel, // (round 190ss)
+                                          &secondaryTime }; // (issue #417, round 190vm: the Pattern toolbar's second time readout stayed where
+                                                            // it was when another layout's toolbar took the row, over its buttons)
     for (auto& b : panelButtons)
         parts.push_back (&b);
     for (auto* c : lookOnlyParts())

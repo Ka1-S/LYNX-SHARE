@@ -1842,9 +1842,11 @@ bool OutputMonitor::update (double nowMs)
     engine.copyScope (samples.data(), (int) samples.size());
     if (stereoScope) // (round 190mv: FL's Stereo, the sides from mid and side)
         engine.copyScopeSide (sideSamples.data(), (int) sideSamples.size());
-    float now = 0.0f;
-    for (auto s : samples)
-        now = juce::jmax (now, std::abs (s));
+    // issue #419 (round 190vm, yannikthegenius): what the scope shows of silence is the flat line, frame after frame. A
+    // value that is not a number (a plugin's NaN / infinity) drew a line from top to bottom whenever the toolbar repainted
+    // the stopped display, and a level under what can show (a noise floor, denormals) moved the line by fractions of a
+    // pixel from one repaint to the next: the display flickered between a dash and a cross while nothing played
+    float now = steadyScope (samples, sideSamples);
 
     peak = juce::jmax (now, peak * ui::fallFor (0.82f, elapsed)); // fast attack, smooth fall
 
@@ -1964,6 +1966,26 @@ bool OutputMonitor::update (double nowMs)
     else
         repaint (barsArea().getSmallestIntegerContainer()); // (the stereo bars move every frame)
     return true;
+}
+
+float OutputMonitor::steadyScope (std::array<float, 1024>& samples, std::array<float, 1024>& side) noexcept
+{
+    float now = 0.0f;
+    for (auto& s : samples)
+    {
+        if (! std::isfinite (s))
+            s = 0.0f;
+        now = juce::jmax (now, std::abs (s));
+    }
+    for (auto& s : side)
+        if (! std::isfinite (s))
+            s = 0.0f;
+    if (now <= scopeVisible) // (#419: under -80 dB the scope draws the flat line, not the noise)
+    {
+        std::fill (samples.begin(), samples.end(), 0.0f);
+        std::fill (side.begin(), side.end(), 0.0f);
+    }
+    return now;
 }
 
 std::atomic<int>& OutputMonitor::overlayFrames()

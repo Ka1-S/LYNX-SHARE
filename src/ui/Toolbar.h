@@ -519,6 +519,13 @@ public:
     static inline bool stereoScope = false;
     void setScopeSidesForShot (float leftPhase, float rightPhase); // (--details190mvshot: two sines)
     static juce::String modeName (int m);
+    // issue #419 (round 190vm, yannikthegenius): what the scope draws of the output it copied. A value that is not a number
+    // (a plugin's NaN / infinity) becomes 0 (it drew a line from top to bottom on a repaint of the stopped display), and a
+    // level under what can show (scopeVisible, -80 dB: a noise floor, denormals) becomes the flat line (it moved by
+    // fractions of a pixel between repaints: the display flickered between a dash and a cross while nothing played).
+    // Returns the level (the largest magnitude).
+    static constexpr float scopeVisible = 1.0e-4f;
+    static float steadyScope (std::array<float, 1024>& samples, std::array<float, 1024>& side) noexcept;
     std::function<void()> onModeChanged;   // the main window saves the choice
 
     // diagnostics (LYNX_OVERLAY_STATS / --selftest): frames this display showed on the GPU overlay instead of a repaint
