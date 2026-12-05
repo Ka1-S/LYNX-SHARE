@@ -387,6 +387,14 @@ public:
     int trackAtYForSnapshot (int y) const { return yToTrack (y); }
     int trackYForSnapshot (int track) const { return trackToY (track); }
     int tracksTopForSnapshot() const { return tracksTop(); }
+    void scrollTracksForCheck (int y) { scrollY = juce::jmax (0, y); updateScrollBars(); repaint(); } // (round 190vm, #410)
+    int dividerAtForCheck (juce::Point<int> p) const { return dividerAt (p); }  // (round 190vm, #428)
+    bool resizingForCheck (int track) const { return drag == Drag::trackResize && resizeTrack == track; } // (round 190vm, #428)
+    void endResizeForCheck() { drag = Drag::none; resizeTrack = -1; }
+    bool onInsertRowForCheck (int track, juce::Point<int> p) const { return trackInserts (track).contains (p) && insertsItemAt (track, p) != -1; }
+    bool inInsertsForCheck (int track, juce::Point<int> p) const { return trackInserts (track).contains (p); }
+    int heightOfForCheck (int track) const { return heightOf (track); }
+    void setTrackHeightsForCheck (std::vector<int> tracks, int height) { setTrackHeights (std::move (tracks), height); }
     juce::Rectangle<int> wideMeterWellForSnapshot (int track) const { return wideMeterWell (track); }
     int bandScrollForSnapshot() const noexcept { return bandScroll; }
     juce::PopupMenu viewTrackMenuForSnapshot (int track) { return buildTrackMenu (track); }
@@ -651,7 +659,14 @@ public:
     void setVideoHeight (int height);
     int videoSectionHeight() const;
     int tracksTop() const { return paintTracksTop >= 0 ? paintTracksTop : laneTracksTop(); } // the clip tracks' top edge
-    int laneTracksTop() const { return headerHeight + sectionsLaneHeight() + chordLaneHeight() + videoSectionHeight(); }
+    int laneTracksTop() const { return headerHeight + sectionsLaneHeight() + chordLaneHeight() + videoSectionHeight() + mixerRowsTopHeight(); }
+    // issue #410 (round 190vm): the mixer rows' section by its place: pinned at the top (under the lanes), pinned at the
+    // bottom (mixerRowsSectionHeight), or unpinned, scrolling with the tracks (before the first / after the last)
+    int mixerRowsBand() const;         // the section's height wherever it is (0: not shown)
+    int mixerRowsTopHeight() const;    // pinned at the top: its height (the tracks start under it)
+    int mixerRowsScrolledTop() const;  // unpinned at the top: its height (the tracks' content starts under it)
+    int mixerRowsScrolledExtra() const; // unpinned: the scrolled content's extra height
+    void placeMixerRows();             // the section's bounds for its place and the scroll
     // The Sections lane (round 190ol, core/Sections.h; owner decision O-1): a thin lane under the ruler with the song's
     // sections. Simple: shown once the song has a section (the title bar's "Sections" button adds the first one, or hides
     // and shows it again); Pattern: the LYNX extra "Sections lane" (Playlist menu › View), off by default; Clip-launch: off.
@@ -1528,6 +1543,7 @@ private:
     static inline bool hasCopiedFadeTension = false;
     // FL: a double click held on the ruler drags a time selection (as Ctrl+drag); released without moving it clears
     bool rulerDoubleDrag = false;
+    bool selectionExtraPress = false; // #409 (round 190vm): a plain press the extra took (a click in place still seeks / keeps the selection)
     bool rulerMenuOnClick = false; // a right press on the ruler: the ruler menu if released in place (round 168t)
     juce::Rectangle<float> automationBody (const Clip& clip) const;
     // round 190gi: the curve a clip edits in place — an automation clip's points, or an audio clip's envelope lane shown

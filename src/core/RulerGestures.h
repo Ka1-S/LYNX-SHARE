@@ -46,6 +46,8 @@ struct Press
     bool hasSelection = false;
     bool insideSelection = false;
     bool anyToolSeeks = false; // #227 (round 190nq): the LYNX extra below is on
+    bool selectionDrag = false; // #409 (round 190vm): selectionDragsIn (the layout) — the plain drag moves / resizes
+    int part = 0;               // #409: the SelectionPart under the press (selectionPartAt)
 };
 
 // #227 (round 190nq), a LYNX extra, off by default (FL 2026 checked: with the Select tool a click on the Playlist's ruler
@@ -59,12 +61,49 @@ inline bool& seekWithAnyTool() noexcept
     return on;
 }
 
+// Issue #409 (round 190vm, yannikthegenius), a LYNX extra, off by default in the Pattern layout (FL's plain press on the
+// ruler sets the song position, even inside the selection): "Drag a time selection on the ruler: move it, or resize it at
+// its edges". On, a plain left press (no modifier, one click, any tool but Zoom) inside the selection moves it (FL's
+// Shift+drag) and one on its edge handle moves that edge (FL's right-drag). Always on in the Clip-launch and Simple
+// layouts (Live drags its loop brace and its ends). Settings › LYNX extras, ui-options.txt "timeSelectionDrag".
+inline bool& timeSelectionDrag() noexcept
+{
+    static bool on = false;
+    return on;
+}
+inline bool selectionDragsIn (bool patternLayout) noexcept { return ! patternLayout || timeSelectionDrag(); }
+// The edge handles' reach in px, either side of the edge (the selection narrower than two reaches: its inner half moves it)
+constexpr int edgeHandleReach = 5;
+enum class SelectionPart { none, inside, startEdge, endEdge };
+// Which part of the selection [fromX, toX) a press at `x` is on
+constexpr SelectionPart selectionPartAt (double x, double fromX, double toX) noexcept
+{
+    if (toX <= fromX)
+        return SelectionPart::none;
+    const auto reach = std::min ((double) edgeHandleReach, (toX - fromX) / 4.0);
+    const auto dStart = x > fromX ? x - fromX : fromX - x, dEnd = x > toX ? x - toX : toX - x;
+    if (dStart <= reach && dStart <= dEnd)
+        return SelectionPart::startEdge;
+    if (dEnd <= reach)
+        return SelectionPart::endEdge;
+    return x >= fromX && x < toX ? SelectionPart::inside : SelectionPart::none;
+}
+
 constexpr Action press (const Press& p) noexcept
 {
     const auto selectTool = p.tool == EditTool::lasso, zoomTool = p.tool == EditTool::zoom;
 
+    // #409 (round 190vm): the extra's plain drag on the selection or its edges
+    if (p.selectionDrag && p.hasSelection && ! p.mods.right && ! p.mods.ctrl && ! p.mods.shift && p.clicks < 2 && ! zoomTool && ! p.onMarkerTag)
+    {
+        if (p.part == (int) SelectionPart::startEdge || p.part == (int) SelectionPart::endEdge)
+            return Action::adjust;
+        if (p.part == (int) SelectionPart::inside)
+            return Action::moveSelection;
+    }
+
     if (p.anyToolSeeks && (selectTool || zoomTool) && ! p.mods.right) // #227: as with every other tool
-        return press (Press { p.mods, p.clicks, EditTool::pencil, p.onMarkerTag, p.hasSelection, p.insideSelection, false });
+        return press (Press { p.mods, p.clicks, EditTool::pencil, p.onMarkerTag, p.hasSelection, p.insideSelection, false, p.selectionDrag, p.part });
 
     if (p.mods.right)
     {

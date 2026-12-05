@@ -545,7 +545,8 @@ private:
         if (! r->id.empty())
         {
             menu.addItem (r->favourite ? tr ("Remove from favourites") : tr ("Add to favourites"), [this, row] { toggleFavourite (row); });
-            menu.addItem (r->hidden ? tr ("Show in the plugin lists") : tr ("Hide from the plugin lists"), [this, row] { toggleHidden (row); });
+            // (issue #429, round 190vm: one name, the tick shows the state)
+            menu.addItem (tr ("Hide from the plugin lists"), true, r->hidden, [this, row] { toggleHidden (row); });
         }
         if (r->status == prefs::PluginStatus::failed)
             menu.addItem (tr ("Try again (scan this file now)"), persistent && ! host.backgroundScan().running, false, [this, file] {

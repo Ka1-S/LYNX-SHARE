@@ -221,10 +221,16 @@ bool readUiOption (const juce::String& key, bool on)
         pinned::enabled = on;
     else if (key == "playlistMixerRows")
         mixerrows::shown = on;
+    else if (key == "timeSelectionDrag") // issue #409 (round 190vm)
+        ruler::timeSelectionDrag() = on;
     else if (key == "routingCables") // issue #292 (round 190sw)
         routecables::on = on;
     else if (key == "mixerRowsReturns")
         mixerrows::returnsShown = on;
+    else if (key == "mixerRowsTop") // issue #410 (round 190vm)
+        mixerrows::atTop = on;
+    else if (key == "mixerRowsPinned")
+        mixerrows::pinned = on;
     else if (key == "mixerRowsMaster")
         mixerrows::masterShown = on;
     else if (key == "playlistWideMeters")
@@ -290,6 +296,11 @@ bool readUiOption (const juce::String& key, bool on)
 
 bool readUiValue (const juce::String& key, const juce::String& value)
 {
+    if (key == "mixerRowsRowHeight") // issue #410 (round 190vm): the mixer rows' height
+    {
+        mixerrows::rowHeight = mixerrows::clampRowHeight (value.getIntValue());
+        return true;
+    }
     if (key == "secondaryTimeUnit") // round 190so (#343): the second readout's unit (core/ViewExtras.h)
     {
         toolbarextras::secondaryUnit = toolbarextras::unitFromInt (value.getIntValue());
@@ -351,7 +362,10 @@ juce::String uiOptionsText()
            // (round 190so, 0.1.33 block A3)
            + "\npinnedTracks=" + juce::String (pinned::enabled ? 1 : 0) + "\nplaylistMixerRows=" + juce::String (mixerrows::shown ? 1 : 0)
            + "\nroutingCables=" + juce::String (routecables::on ? 1 : 0) // (round 190sw, issue #292)
+           + "\ntimeSelectionDrag=" + juce::String (ruler::timeSelectionDrag() ? 1 : 0) // (round 190vm, issue #409)
            + "\nmixerRowsReturns=" + juce::String (mixerrows::returnsShown ? 1 : 0) + "\nmixerRowsMaster=" + juce::String (mixerrows::masterShown ? 1 : 0)
+           + "\nmixerRowsTop=" + juce::String (mixerrows::atTop ? 1 : 0) + "\nmixerRowsPinned=" + juce::String (mixerrows::pinned ? 1 : 0) // (round 190vm, #410)
+           + "\nmixerRowsRowHeight=" + juce::String (mixerrows::clampRowHeight (mixerrows::rowHeight))
            + "\nplaylistWideMeters=" + juce::String (widemeter::on ? 1 : 0) + "\ntoolbarMeterValues=" + juce::String (toolbarextras::meterValues ? 1 : 0)
            + "\nsecondaryTime=" + juce::String (toolbarextras::secondaryTime ? 1 : 0)
            + "\nsecondaryTimeUnit=" + juce::String (toolbarextras::unitToInt (toolbarextras::secondaryUnit))
@@ -460,6 +474,8 @@ std::optional<bool> extraOn (std::string_view id)
         return pinned::enabled;
     if (id == "playlist.mixerRows")
         return mixerrows::shown;
+    if (id == "playlist.timeSelectionDrag") // round 190vm (issue #409)
+        return ruler::timeSelectionDrag();
     if (id == "playlist.routingCables") // round 190sw (issue #292)
         return routecables::on;
     if (id == "playlist.wideMeters")
@@ -611,6 +627,8 @@ bool setExtra (std::string_view id, bool on)
         pinned::enabled = on;
     else if (id == "playlist.mixerRows") // round 190so (#294, kainproctor)
         mixerrows::shown = on;
+    else if (id == "playlist.timeSelectionDrag") // round 190vm (issue #409)
+        ruler::timeSelectionDrag() = on;
     else if (id == "playlist.routingCables") // round 190sw (issue #292)
         routecables::on = on;
     else if (id == "playlist.wideMeters") // round 190so (#295)

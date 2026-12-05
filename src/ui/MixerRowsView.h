@@ -30,8 +30,13 @@ public:
     MixerRowsView (AudioEngine& engine, PlaylistComponent& playlist);
 
     static constexpr int dividerHeight = 6;
-    static constexpr int rowHeight = 48;
+    static int rowHeight() noexcept { return mixerrows::clampRowHeight (mixerrows::rowHeight); } // (issue #410, round 190vm: 24…120)
     int contentHeight() const; // the divider and every row
+    // issue #410 (round 190vm): the whole section's height and how far its top lies above this view's (unpinned: the view
+    // is the part in view); 0, 0 = the view is the section
+    void setSection (int height, int contentOffset);
+    int sectionHeight() const noexcept { return section > 0 ? section : getHeight(); }
+    int contentOffset() const noexcept { return offset; }
 
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
@@ -64,9 +69,14 @@ private:
     std::map<int, widemeter::PeakMax> peakMax;
     std::map<int, std::array<float, 4>> shownLevels; // per insert: what the meters showed (level L/R, hold L/R)
     double shownPlayhead = -1.0;
-    enum class Drag { none, divider, fader };
+    enum class Drag { none, divider, fader, rowHeight };
+    // issue #410 (round 190vm): the divider is at the section's top at the bottom of the Playlist, at its bottom at the top
+    juce::Rectangle<int> dividerArea() const;
+    int rowsTop() const; // the first row's top (under the divider, or 0 with the divider below)
+    juce::Rectangle<int> inView (juce::Rectangle<int> r) const { return r.translated (0, -offset); } // (the section's to the view's)
+    int section = 0, offset = 0;
     Drag drag = Drag::none;
-    int dragRow = -1, dragStartHeight = 0;
+    int dragRow = -1, dragStartHeight = 0, dragStartRowHeight = 0;
     float dragStartVolume = 0.0f;
 };
 } // namespace lynx
