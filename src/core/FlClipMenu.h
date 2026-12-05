@@ -190,6 +190,58 @@ inline std::optional<ClipWindow> regionWindow (const Region& r, std::int64_t spa
     return ClipWindow { offset, length };
 }
 
+// Round 190vt (QW-F7): FL's Chop › "Chop into regions" (EEAUChopRegMenu, "Chop using sample built-in slicing information"):
+// the song ticks where `clip` is cut — the start and end of every region (as Select region gives them: ticks from the
+// played part's start) that fall inside the clip, ascending, each once.
+inline std::vector<std::int64_t> regionCuts (const std::vector<ClipWindow>& windows, const Clip& clip)
+{
+    std::vector<std::int64_t> cuts;
+    for (const auto& w : windows)
+        for (const auto edge : { w.offset, w.offset + w.length })
+            if (const auto t = clip.start + (edge - clip.offset); t > clip.start && t < clip.end())
+                cuts.push_back (t);
+    std::sort (cuts.begin(), cuts.end());
+    cuts.erase (std::unique (cuts.begin(), cuts.end()), cuts.end());
+    return cuts;
+}
+
+// Cuts clips[index] at `cuts` (ascending song ticks; the ones outside it are skipped); the pieces after the first are
+// appended. Returns the indices of all pieces.
+inline std::vector<int> cutClipAt (std::vector<Clip>& clips, int index, const std::vector<std::int64_t>& cuts)
+{
+    if (index < 0 || index >= (int) clips.size())
+        return {};
+    std::vector<int> pieces { index };
+    auto current = index;
+    for (const auto t : cuts)
+    {
+        if (t <= clips[(std::size_t) current].start || t >= clips[(std::size_t) current].end())
+            continue;
+        auto rest = splitClip (clips[(std::size_t) current], t);
+        clips.push_back (std::move (rest));
+        current = (int) clips.size() - 1;
+        pieces.push_back (current);
+    }
+    return pieces;
+}
+
+// Round 190vt (QW-F8): FL's Chop › "Trim outside selection" (EEAUChopSelMenu, "Trim parts outside playlist selection"): the
+// clip keeps only its part inside the time selection [from, to), cut at its edges. False (the clip as it was) when it has
+// no part outside the selection, or none inside.
+inline bool trimToRange (Clip& clip, std::int64_t from, std::int64_t to)
+{
+    if (to <= from || clip.length <= 0 || clip.end() <= from || clip.start >= to || (clip.start >= from && clip.end() <= to))
+        return false;
+    if (clip.start < from)
+    {
+        auto right = splitClip (clip, from);
+        clip = right;
+    }
+    if (clip.end() > to)
+        splitClip (clip, to);
+    return true;
+}
+
 // "Full": the whole played part of the file
 inline ClipWindow fullWindow (std::int64_t spanFrames, double perTick)
 {
@@ -206,8 +258,8 @@ inline int currentRegion (const std::vector<ClipWindow>& windows, const Clip& cl
 }
 
 // FL's Chop › "Time based" chops ([H 0x1236260], the submenu FL builds once): bars, beats and parts of a beat, in FL's
-// order. (FL's other groups — Chop into regions, Dull / Medium / Sharp auto-slicing, Trim outside selection, Repeating,
-// Marching, Patterns, Complex — are not in LYNX yet.)
+// order. (FL's other groups — Dull / Medium / Sharp auto-slicing, Repeating, Marching, Patterns, Complex — are not in LYNX
+// yet; Chop into regions and Trim outside selection since round 190vt.)
 struct Chop
 {
     const char* text;

@@ -231,6 +231,9 @@ public:
             menu.addItem (tr ("Copy") + "\tCtrl+C", [this, slot] { copyDevice (slot, false); });
             menu.addItem (tr ("Paste") + "\tCtrl+V", deviceClipboard().has_value() && effectCount() < maxEffectSlots, false, [this, slot] { pasteDevice (slot); });
             menu.addItem (tr ("Duplicate") + "\tCtrl+D", effectCount() < maxEffectSlots, false, [this, slot] { duplicateDevice (slot, -1); });
+            // round 190vt (QW-L1): Live's Rename (Ctrl+R) [shot livebrowser190ce live-d04-title-menu.png: after Cut / Copy]: the
+            // device's name typed in its title bar, kept as the slot's own name (EffectSlot::title, Live's UserName in .als)
+            menu.addItem (tr ("Rename") + "\tCtrl+R", [this, slot] { renameDevice (slot); });
             menu.addSeparator();
             menu.addItem (folded.count (key) > 0 ? tr ("Unfold") : tr ("Fold"), [this, key] { toggleFold (key); });
             menu.addItem (tr ("Hot-swap in the Browser") + "\tQ", hooks.toggleHotSwap != nullptr, linkedTo (hotswap::Kind::effect, key), [this, slot] { toggleSwap (hotswap::targetOfEffect (engine.getSong(), insert, slot)); });
@@ -296,6 +299,54 @@ public:
         return i < 0 ? hotswap::Target() : targetOf (cards[(std::size_t) i]);
     }
     void selectCard (int i) { select (i); }
+
+    // --- round 190vt (QW-L1): Live's Rename Device ----------------------------------------------------------------------
+    // The device's name in a text box over its title bar, selected; Enter or a click elsewhere keeps it, Esc cancels. An empty
+    // name, or the device's own, gives it its own name back. One undo step.
+    void renameDevice (int slot)
+    {
+        const auto* fx = effectAt (slot);
+        int card = -1;
+        for (int k = 0; k < (int) cards.size() && card < 0; ++k)
+            if (cards[(std::size_t) k].kind == Card::effect && cards[(std::size_t) k].index == slot)
+                card = k;
+        if (fx == nullptr || card < 0)
+            return;
+        auto own = *fx;
+        own.title.clear();
+        const auto ownName = quickpick::slotName (engine, own);
+        renameBox = std::make_unique<juce::TextEditor>();
+        auto* box = renameBox.get();
+        box->setFont (theme::font (theme::type::small, true));
+        box->setText (quickpick::slotName (engine, *fx), false);
+        box->setBounds (titleBounds (cards[(std::size_t) card]));
+        auto done = std::make_shared<bool> (false);
+        const auto finish = [safe = juce::Component::SafePointer<DeviceChain> (this), box, done, slot, ownName, t = insert] (bool keep) {
+            if (*done || safe == nullptr)
+                return;
+            *done = true;
+            if (keep)
+            {
+                const auto name = box->getText().trim();
+                safe->engine.editSong ([t, slot, title = (name.isEmpty() || name == ownName) ? std::string() : name.toStdString()] (Song& song) {
+                    if (t >= 0 && t < (int) song.mixer.size() && slot >= 0 && slot < (int) song.mixer[(std::size_t) t].effects.size())
+                        song.mixer[(std::size_t) t].effects[(std::size_t) slot].title = title;
+                });
+            }
+            juce::MessageManager::callAsync ([safe, box] {
+                if (safe != nullptr && safe->renameBox.get() == box)
+                    safe->renameBox.reset();
+            });
+            safe->repaint();
+        };
+        box->onReturnKey = [finish] { finish (true); };
+        box->onEscapeKey = [finish] { finish (false); };
+        box->onFocusLost = [finish] { finish (true); };
+        addAndMakeVisible (box);
+        box->grabKeyboardFocus();
+        box->selectAll();
+    }
+    juce::TextEditor* renameBoxForCheck() const noexcept { return renameBox.get(); }
     void showCardMenuForSnapshot (int i)
     {
         if (i >= 0 && i < (int) cards.size() && cards[(std::size_t) i].kind != Card::add)
@@ -659,6 +710,13 @@ public:
                 refresh();
                 return true;
             }
+        }
+        // round 190vt (QW-L1): Live's Ctrl+R renames the selected device
+        if (key.getModifiers().isCommandDown() && ! key.getModifiers().isAltDown() && ! key.getModifiers().isShiftDown() && i >= 0
+            && cards[(std::size_t) i].kind == Card::effect && juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) key.getKeyCode()) == 'R')
+        {
+            renameDevice (cards[(std::size_t) i].index);
+            return true;
         }
         // round 190hr (racks-061 / -062): Group and Ungroup on the instrument: an Instrument Rack holding it, and back
         if (key.getModifiers().isCommandDown() && ! key.getModifiers().isAltDown() && i >= 0 && cards[(std::size_t) i].kind == Card::instrument
@@ -2246,6 +2304,7 @@ private:
     int track = -1, insert = -1, channel = -1, chosenInsert = -1, actionsInsert = -1;
     std::vector<int> inserts;
     std::vector<Card> cards;
+    std::unique_ptr<juce::TextEditor> renameBox; // round 190vt (QW-L1): Rename's box over a title bar
     std::set<std::uint64_t> folded; // UI only, not saved (D2a)
     std::uint64_t selectedTag = 0;
     bool instrumentSelected = false;
@@ -4463,6 +4522,8 @@ bool DetailView::editDevice (EditCommand command)
 }
 bool DetailView::duplicateCardForCheck (int card) { return chain->duplicateCard (card); }
 bool DetailView::groupCardForCheck (int card, bool ungroup) { return chain->groupCardForCheck (card, ungroup); }
+bool DetailView::keyOnChainForCheck (const juce::KeyPress& key) { return chain->keyPressed (key); }
+juce::TextEditor* DetailView::renameBoxForCheck() const { return chain->renameBoxForCheck(); }
 juce::PopupMenu DetailView::cardMenuForSnapshot (int card)
 {
     juce::PopupMenu menu;

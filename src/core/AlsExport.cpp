@@ -1124,6 +1124,8 @@ struct Exporter
                 Node d;
                 if (pluginDevice (fx.plugin, false, fx.enabled, d))
                 {
+                    if (! fx.title.empty()) // (round 190vt, QW-L1: the slot's own name = Live's Rename Device)
+                        d.value ("UserName", fx.title);
                     addDevice (track, std::move (d));
                     continue;
                 }
@@ -1133,6 +1135,8 @@ struct Exporter
                 Node d;
                 if (rackDevice (fx.patcher, fx.enabled, {}, d))
                 {
+                    if (! fx.title.empty()) // (round 190vt)
+                        d.value ("UserName", fx.title);
                     addDevice (track, std::move (d));
                     continue;
                 }

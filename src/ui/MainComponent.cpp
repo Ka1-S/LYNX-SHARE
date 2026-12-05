@@ -3089,6 +3089,12 @@ bool MainComponent::runLiveKey (livekeys::Command command)
         case C::browser: return runAction ("panel.browser");
         case C::follow: return runAction ("playlist.follow");
         case C::consolidate: return runAction ("tools.consolidateSelection");
+        case C::optimizeHeight: // round 190vt (QW-L2): the Arrangement's (Playlist's) tracks fill the view; again: back
+            if ((clipGridView != nullptr && shownGridView == PlaylistArea::GridView::grid) || ! workspace.isPanelVisible (Panel::playlist)
+                || workspace.getFocused() != Panel::playlist)
+                return false;
+            playlist.optimizeArrangementHeight();
+            return true;
         case C::continuePlay: // Live: playback goes on from the point where it stopped (not from where it started)
             if (engine.getTransport().playing.load() || engine.isWaitingForInput() || engine.isCountingIn())
                 return true;
@@ -3491,6 +3497,11 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("pattern.clone")) clonePatternNow();
     else if (is ("pattern.moveUp")) movePatternNow (-1);
     else if (is ("pattern.moveDown")) movePatternNow (1);
+    else if (is ("pattern.openInBrowser")) // round 190vt (QW-F4): FL's Ctrl+Shift+P
+    {
+        showPanel (Panel::browser);
+        browser.revealProjectPattern (engine.getSong().currentPattern);
+    }
     else if (id.rfind ("pattern.select", 0) == 0) selectPattern (std::stoi (id.substr (14)) - 1);
     else if (is ("view.pluginPicker")) togglePluginPicker();
     else if (is ("view.projectPicker")) toggleProjectPicker();
@@ -4338,6 +4349,7 @@ void MainComponent::loadUiSettings()
     }
 
     undokeys::SettingsReader undoSetting; // "Alternate undo mode" (round 190mz: two keys, read in any order)
+    bool keyLabelsRead = false; // (round 190vt: FL's Key labels win over the older every-key switch)
     for (const auto& line : lines)
     {
         const auto key = line.upToFirstOccurrenceOf ("=", false, false).trim();
@@ -4487,7 +4499,17 @@ void MainComponent::loadUiSettings()
         else if (key == "noteFlats")
             notenames::currentFlats.store (on);
         else if (key == "pianoRollEveryKeyName") // (round 190jo: a new name, so the FL default reaches everybody once)
-            notenames::everyKey.store (on);
+        {
+            if (! keyLabelsRead) // (round 190vt: the older switch, when no Key labels line came first)
+                notenames::setEveryKeyNamed (on);
+        }
+        else if (key == "pianoRollKeyLabels") // round 190vt (QW-F15): FL's Key labels
+        {
+            notenames::keyLabels.store (juce::jlimit (0, 3, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue()));
+            keyLabelsRead = true;
+        }
+        else if (key == "pianoRollKeyLabelsWhite")
+            notenames::whiteKeysOnly.store (on);
         else if (key == "rackPlayheadColumn")
             ChannelRackComponent::playheadColumn.store (on);
         else if (key == "rackStepsChannelColour")
@@ -4930,7 +4952,9 @@ void MainComponent::saveUiSettings()
                                       + "\nsamplerMultichannelView=" + juce::String (samplerpage::waveViews().multichannel ? 1 : 0)
                                       + "\nnoteNames=" + juce::String (notenames::currentStyle.load())
                                       + "\nnoteFlats=" + juce::String (notenames::currentFlats.load() ? 1 : 0)
-                                      + "\npianoRollEveryKeyName=" + juce::String (notenames::everyKey.load() ? 1 : 0)
+                                      + "\npianoRollEveryKeyName=" + juce::String (notenames::everyKeyNamed() ? 1 : 0)
+                                      + "\npianoRollKeyLabels=" + juce::String (notenames::keyLabels.load()) // (round 190vt)
+                                      + "\npianoRollKeyLabelsWhite=" + juce::String (notenames::whiteKeysOnly.load() ? 1 : 0)
                                       + "\nrackPlayheadColumn=" + juce::String (ChannelRackComponent::playheadColumn.load() ? 1 : 0)
                                       + "\nrackStepsChannelColour=" + juce::String (ChannelRackComponent::stepsChannelColour.load() ? 1 : 0)
                                       + "\nrackCompletePreview=" + juce::String (ChannelRackComponent::completePreview.load() ? 1 : 0)
@@ -6416,6 +6440,9 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
             sort.addItem (tr ("By type"), [this] { rack.sortChannels (ChannelSort::type); });
             menu.addSubMenu (tr ("Sort channels"), sort);
             menu.addItem (tr ("Select unused channels"), [this] { rack.selectUnused(); });
+            // FL's SSMenu "Create layer with selected channels" (ChanCreateLayerMenu, rack-0056; round 190vt, QW-F5): FL has it
+            // after Clone / Delete selected and before Move up / Sort; LYNX's menu has no Clone / Delete here, so before Group
+            menu.addItem (tr ("Create layer with selected channels"), ! engine.getSelectedChannels().empty(), false, [this] { rack.createLayerWithSelected(); });
             action (menu, "rack.groupSelected", tr ("Group selected..."));
             // round 190ta (the 0.1.33 REA gap-hunt): FL's SSMenu items between Group selected and Transpose selected
             // (rea190bc/areas/rack.tsv rack-0065..0070): Color selected › Gradient... / Random / All..., Mute / Unmute selected
@@ -8348,6 +8375,17 @@ juce::PopupMenu MainComponent::playlistTrackExportMenu (bool groups)
     return menu;
 }
 
+// Round 190vt (QW-F2): FL's Patterns › Select in playlist — the clips of `patterns` selected in the Playlist, which is shown;
+// `zoom` (Shift held): the Playlist zooms on them too (its Shift+5). Returns how many clips.
+int MainComponent::selectPatternsInPlaylist (const std::vector<int>& patterns, bool zoom)
+{
+    showPanel (Panel::playlist);
+    const auto count = playlist.selectPatternClips (patterns);
+    if (zoom && count > 0)
+        playlist.runAction ("playlist.zoomSelection");
+    return count;
+}
+
 juce::PopupMenu MainComponent::makePatternMenu (std::vector<int> picked)
 {
     const auto& song = engine.getSong();
@@ -8381,10 +8419,19 @@ juce::PopupMenu MainComponent::makePatternMenu (std::vector<int> picked)
     menu.addItem (tr ("First empty pattern (and name it)") + shortcutText ("pattern.firstEmpty"), [this] { runAction ("pattern.firstEmpty"); });
     menu.addItem (tr ("Next empty pattern (and name it)") + shortcutText ("pattern.nextEmpty"), [this] { nextEmptyPattern(); });
     menu.addItem (tr ("Next empty pattern (no naming)") + shortcutText ("pattern.nextEmptyNoName"), [this] { runAction ("pattern.nextEmptyNoName"); });
+    // FL's Patterns › "Select in playlist" (PSPatChanSelectPLClipsMenu, hint "Hold shift to also zoom on selection"; round
+    // 190vt, QW-F2): every clip of the pattern (from the picker: of every picked pattern) selected in the Playlist, shown;
+    // Shift held as it is clicked zooms on them too
+    menu.addItem (tr ("Select in playlist"), [this, index, picked] {
+        selectPatternsInPlaylist (picked.empty() ? std::vector<int> { index } : picked, juce::ModifierKeys::getCurrentModifiersRealtime().isShiftDown());
+    });
     menu.addSeparator();
     menu.addItem (tr ("Rename and color...") + shortcutText ("pattern.rename"), [this, index] { showRenamePattern (index); });
     menu.addSubMenu (tr ("Color"), colours);
     menu.addSubMenu (tr ("Length"), lengths);
+    // FL's Patterns › "Open in project browser" (PSPatPBMenu, Ctrl+Shift+P; round 190vt, QW-F4): the Browser's project
+    // tree with the pattern revealed (FL's order: after Rename and color / Change color / Random color)
+    menu.addItem (tr ("Open in project browser") + shortcutText ("pattern.openInBrowser"), [this] { runAction ("pattern.openInBrowser"); });
     if (picked.empty())
         picked = { index };
     // FL's Patterns › Transpose... (PSPatTransposeMenu, round 190ri): every channel of the pattern; from the picker, every picked pattern
@@ -11547,7 +11594,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.waveStereo = ui::WaveformCache::stereo;
         o.noteNames = notenames::currentStyle.load();
         o.noteFlats = notenames::currentFlats.load();
-        o.noteNamesEveryKey = notenames::everyKey.load();
+        o.noteNamesEveryKey = notenames::everyKeyNamed();
         o.rackPlayheadColumn = ChannelRackComponent::playheadColumn.load();
         o.rackStepsChannelColour = ChannelRackComponent::stepsChannelColour.load();
         o.reducedEffects = skin::reducedEffects();
@@ -11623,11 +11670,12 @@ SettingsHooks MainComponent::settingsHooks()
                 if (auto* c = juce::Desktop::getInstance().getComponent (i)) c->repaint();
         }
         if (o.noteNames != notenames::currentStyle.load() || o.noteFlats != notenames::currentFlats.load()
-            || o.noteNamesEveryKey != notenames::everyKey.load())
+            || o.noteNamesEveryKey != notenames::everyKeyNamed())
         {
             notenames::currentStyle.store (juce::jlimit (0, 2, o.noteNames));
             notenames::currentFlats.store (o.noteFlats);
-            notenames::everyKey.store (o.noteNamesEveryKey);
+            if (o.noteNamesEveryKey != notenames::everyKeyNamed()) // (round 190vt: on = All notes; off from All = Root notes)
+                notenames::setEveryKeyNamed (o.noteNamesEveryKey);
             for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i) // the keyboards redraw with the new names
                 if (auto* c = juce::Desktop::getInstance().getComponent (i)) c->repaint();
         }

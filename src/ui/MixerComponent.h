@@ -21,6 +21,7 @@
 #include "ui/FrameTicker.h"
 #include "ui/SlotCopyDrag.h"
 #include "ui/ValueControl.h"
+#include "ui/Icons.h" // round 190vt (the title bar's +)
 
 namespace lynx
 {
@@ -236,6 +237,13 @@ public:
     // title bar's S / M chips). The memories last for the session.
     static inline mixerops::SwitchMemory soloMemory, muteMemory;
     void unsoloAllOrRestore();
+    // Round 190vt (QW-F12): FL's Mixer title bar "+" (AddTrackAfterSelectedBtn, "Add a new track after the selected track"): a
+    // blank insert right after the selected one, selected and shown; its right-click menu (FL's AddMixerTracksMenu without
+    // "Increase number of tracks to...", which FL hides for this button) adds there too. False when the Master or the Current
+    // track is selected, or the Mixer is full.
+    bool canAddTrackAfterSelected() const;
+    bool addTrackAfterSelected();
+    void showAddAfterSelectedMenu (juce::Component* target);
     void unmuteAllOrRestore();
     void toggleInputMonitoring();
     std::function<void()> onSwitchesChanged; // a solo or mute changed (the title bar's chips repaint)
@@ -913,16 +921,21 @@ class MixerTitleTools final : public juce::Component
 public:
     MixerTitleTools (MixerSwitchChips& c, MixerLayoutBox& l) : chips (c), layout (l)
     {
+        addAndMakeVisible (addAfter);
         addAndMakeVisible (chips);
         addAndMakeVisible (layout);
     }
     void resized() override
     {
         auto r = getLocalBounds();
+        addAfter.setBounds (r.removeFromLeft (addWidth).reduced (1, 3)); // (round 190vt: FL's "+" right before its layout name)
         layout.setBounds (r.removeFromLeft (MixerLayoutBox::width));
         chips.setBounds (r);
     }
-    static constexpr int width = MixerSwitchChips::width + MixerLayoutBox::width;
+    static constexpr int addWidth = 26;
+    static constexpr int width = addWidth + MixerSwitchChips::width + MixerLayoutBox::width;
+    // Round 190vt (QW-F12): FL's "Add a new track after the selected track" (wired by MixerComponent)
+    IconButton addAfter { "mixerAddAfter", Icon::plus };
 
 private:
     MixerSwitchChips& chips;

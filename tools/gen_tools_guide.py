@@ -9,11 +9,14 @@
 #
 # Inputs: website/_src/catalog.json (id, name, cat, desc: English), website/i18n/catalog/<lang>.json ("c.<id>": desc),
 # website/_src/strings.json + website/i18n/<lang>.json (ui "cat.c.<cat>": the category's name).
+# Round 190vt: it also checks the hand-written rows of src/core/ToolsGuide.h (the windows, toolbar, Simple parts and help
+# rows: every TR_NOOP text) against the 14 tables; those are translated by hand, so a missing one is reported (and makes
+# --check fail), never filled in.
 import json, pathlib, re, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root / "tools"))
-from i18n_keys import escape, table  # noqa: E402
+from i18n_keys import escape, table, unescape  # noqa: E402
 
 LANGS = ["pt-BR", "es", "fr", "de", "it", "ru", "pl", "tr", "ja", "ko", "zh-Hans", "zh-Hant", "id", "nl"]
 CATS = ["synth", "drums", "sampler", "eq", "dynamics", "reverb", "delay", "modulation", "distortion", "pitch", "stereo",
@@ -76,6 +79,15 @@ def pairs_for(lang, catalog, cats):
     return out
 
 
+GUIDE = root / "src/core/ToolsGuide.h"
+
+
+def hand_written_texts():
+    # every TR_NOOP ("...") text of ToolsGuide.h (its rows, groups and tour), as the tables key them
+    body = GUIDE.read_text(encoding="utf-8")
+    return sorted({unescape(m) for m in re.findall(r'TR_NOOP \("((?:[^"\\]|\\.)*)"\)', body)})
+
+
 def main():
     check = "--check" in sys.argv
     catalog, cats = load()
@@ -104,6 +116,13 @@ def main():
             body += MARK + "\n"
         body += "".join(f'"{escape(k)}" = "{escape(v.strip())}"\n' for k, v in add)
         path.write_text(body, encoding="utf-8")
+    texts = hand_written_texts()
+    for lang in LANGS:
+        have = table(root / f"resources/i18n/{lang}.txt")
+        missing = [t for t in texts if t not in have]
+        if missing:
+            print(f"{lang}: {len(missing)} hand-written guide texts untranslated (first: {missing[0][:60]})")
+            stale.append(f"{lang}: {len(missing)} hand-written texts")
     if stale:
         print(("out of date: " if check else "updated: ") + ", ".join(stale))
     return 1 if check and stale else 0

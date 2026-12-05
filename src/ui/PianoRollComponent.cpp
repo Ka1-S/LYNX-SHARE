@@ -2458,6 +2458,8 @@ void PianoRollComponent::paint (juce::Graphics& g)
             return pressed ? accent : colour;
         };
         const auto labelClass = scaleIndex() > 0 ? scaleRoot() : 0; // (once per paint)
+        const auto labelMode = notenames::keyLabelMode();                // (round 190vt: FL's Key labels)
+        const auto scaleShown = isAutoScale() ? autoKey >= 0 : scaleIndex() > 0;
         // FL's black keys at rest (round 190oo O-2): dark at the left to lighter at the tip (FL 2026: #2a2b2d -> #4e4f51),
         // six solid steps of the shade per key (a gradient fill, or one rectangle list per step, cost +1.7 % of the
         // Piano roll's frame, --paintbench); a lit (hovered, pressed) black key is filled in its own colour
@@ -2551,11 +2553,13 @@ void PianoRollComponent::paint (juce::Graphics& g)
             // the octave name on each C; with a chosen scale on each root, as FL labels it (round 190kd: "A3", "A4" in A minor)
             const auto isC = key % 12 == labelClass;
 
-            // every key named (LYNX, on by default: notenames::everyKey) once the rows are tall enough to read
-            const auto everyKey = notenames::everyKey.load (std::memory_order_relaxed) && rowHeight >= 8;
-            // (round 190jo FM-17: as FL, only the Cs are named on the piano by default, larger and bold; "Note names on
-            // every key" names the others; a folded list names each row)
-            if (isC || hovered || pressed || everyKey || (list && rowHeight >= 8))
+            // round 190vt (QW-F15): FL's Key labels (core/NoteNames.h labelsKey): Root notes by default (as round 190jo FM-17:
+            // only the Cs / roots, larger and bold), None, All notes, Highlighted notes, White notes only; the other names
+            // once the rows are tall enough to read; a folded list names each row
+            const auto named = notenames::labelsKey (key, isC, labelMode == notenames::KeyLabels::highlighted && inScale (key), scaleShown)
+                               && (isC || rowHeight >= 8);
+            const auto everyKey = named && ! isC;
+            if (named || hovered || pressed || (list && rowHeight >= 8))
             {
                 g.setFont (isC && ! list ? theme::font (juce::jmin (theme::type::body, fontHeight + 1.0f), true) : theme::font (fontHeight, isC));
                 // (round 190oo PAT-15: the hovered white key's name in the C keys' full ink, 11.9:1; it was at 55 %)
@@ -5278,8 +5282,8 @@ juce::PopupMenu PianoRollComponent::moreMenu()
         runOperation ([root, scale] (Pattern& p, const std::vector<int>& t) { notetools::snapNotesToScale (p, t, root, scale); return t; });
     });
     menu.addSeparator();
-    menu.addItem (tr ("Note names on every key"), true, notenames::everyKey.load(), [this] {
-        notenames::everyKey.store (! notenames::everyKey.load());
+    menu.addItem (tr ("Note names on every key"), true, notenames::everyKeyNamed(), [this] {
+        notenames::setEveryKeyNamed (! notenames::everyKeyNamed()); // (round 190vt: All notes on every key, or FL's Root notes)
         if (onNoteNamesChanged != nullptr)
             onNoteNamesChanged(); // (saved with the settings)
         repaint();
@@ -5464,8 +5468,11 @@ juce::PopupMenu PianoRollComponent::toolsMenu()
     // FL's piano roll Tools menu (REA round 143, EXEC capture): its groups and keys, in its order
     juce::PopupMenu menu;
     const auto grid = gridTicks();
-    auto tool = [this, &menu] (NoteTool t, const char* key) {
-        menu.addItem (tr (noteToolTitle (t)) + "..." + (key != nullptr ? juce::String ("\t") + key : juce::String()), [this, t] { openNoteTool (t); });
+    // round 190vt (QW-F13): FL 2026's own labels in the Pattern layout (live190cq curves190bw-03): "Randomize...", "Glue"
+    const auto flLabels = layoutstyle::current() == layoutstyle::Style::pattern;
+    auto tool = [this, &menu, flLabels] (NoteTool t, const char* key) {
+        const auto label = flLabels && t == NoteTool::randomise ? tr ("Randomize...") : tr (noteToolTitle (t)) + "...";
+        menu.addItem (label + (key != nullptr ? juce::String ("\t") + key : juce::String()), [this, t] { openNoteTool (t); });
     };
     menu.addSectionHeader (tr ("Built-in"));
     tool (NoteTool::riffMachine, "Alt+E");
@@ -5482,7 +5489,7 @@ juce::PopupMenu PianoRollComponent::toolsMenu()
     menu.addItem (tr ("Quick chop") + "\tCtrl+U", [this, grid] { runNamedOperation (undonames::Action::noteChop, [grid] (Pattern& p, const std::vector<int>& t) { return noteedit::chop (p, t, grid); }); });
     tool (NoteTool::chop, "Alt+U");
     menu.addSeparator();
-    menu.addItem (tr ("Glue notes") + "\tCtrl+G", [this] { runNamedOperation (undonames::Action::noteGlue, [] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; }); });
+    menu.addItem ((flLabels ? trc ("@piano roll tools: Glue") : tr ("Glue notes")) + "\tCtrl+G", [this] { runNamedOperation (undonames::Action::noteGlue, [] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; }); });
     menu.addSeparator();
     tool (NoteTool::arpeggiate, "Alt+A");
     tool (NoteTool::strum, "Alt+S");
@@ -7988,6 +7995,40 @@ juce::PopupMenu PianoRollComponent::stampMenu()
     return menu;
 }
 
+// Round 190vt (QW-F15): FL's Key labels submenu (EEKbModeMenu; its Presets left out): None / All notes / Root notes /
+// Highlighted notes as radio items (Highlighted greyed without scale highlighting), then the "White notes only" check
+// (greyed in Root notes). Saved with the settings (onNoteNamesChanged).
+juce::PopupMenu PianoRollComponent::keyLabelsMenu()
+{
+    using K = notenames::KeyLabels;
+    juce::PopupMenu menu;
+    const auto mode = notenames::keyLabelMode();
+    const auto changed = [safe = juce::Component::SafePointer<PianoRollComponent> (this)] {
+        if (safe == nullptr)
+            return;
+        if (safe->onNoteNamesChanged != nullptr)
+            safe->onNoteNamesChanged();
+        safe->repaint();
+    };
+    const auto radio = [&menu, mode, changed] (const juce::String& text, K value, bool enabled) {
+        menu.addItem (juce::PopupMenu::Item (text).setEnabled (enabled).setTicked (mode == value).setAction ([value, changed] {
+            notenames::keyLabels.store ((int) value);
+            changed();
+        }));
+    };
+    const auto scaleShown = isAutoScale() ? autoKey >= 0 : scaleIndex() > 0;
+    radio (tr ("None"), K::none, true);
+    radio (tr ("All notes"), K::all, true);
+    radio (tr ("Root notes"), K::root, true);
+    radio (tr ("Highlighted notes"), K::highlighted, scaleShown || mode == K::highlighted);
+    menu.addSeparator();
+    menu.addItem (tr ("White notes only"), mode != K::root, notenames::whiteKeysOnly.load(), [changed] {
+        notenames::whiteKeysOnly.store (! notenames::whiteKeysOnly.load());
+        changed();
+    });
+    return menu;
+}
+
 juce::PopupMenu PianoRollComponent::viewMenu()
 {
     // FL's EEViewMenu, its "Helpers" items (DFM)
@@ -8022,6 +8063,7 @@ juce::PopupMenu PianoRollComponent::viewMenu()
         add (tr ("Piano keys (lines between the white keys)"), pianokeys::Style::piano);
         menu.addSubMenu (tr ("Keyboard style"), style);
     }
+    menu.addSubMenu (tr ("Key labels"), keyLabelsMenu()); // round 190vt (QW-F15): FL's View › Keyboard options › Key labels
     if (const auto wave = backgroundWave())
         menu.addItem (tr ("Remove the background waveform ({0})", { wave->file.getFileName() }), [this] {
             backgroundWave().reset();

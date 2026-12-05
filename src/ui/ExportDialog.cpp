@@ -41,6 +41,9 @@
 
 #include <thread>
 
+#include "core/LayoutStyle.h" // round 190vt
+#include "core/MixerOps.h"   // round 190vt (the Current track)
+
 namespace lynx
 {
 namespace
@@ -200,6 +203,13 @@ private:
 // one render of the song, as FL makes them (engine/Exporter.h, StemPass); what one render cannot make exactly (channel
 // stems, an insert whose own render hears something else) gets its own render, as before. Plugins are created and
 // destroyed on the UI thread, so the background thread asks it to do that.
+// round 190vt (QW-F10): the options with the Current track's source (the Mixer's selected track) for its stem
+exportopts::Options withCurrentSource (exportopts::Options o, const AudioEngine& e)
+{
+    o.currentSource = e.getCurrentTrackSource();
+    return o;
+}
+
 class StemsThread final : public juce::ThreadWithProgressWindow
 {
 public:
@@ -211,7 +221,7 @@ public:
           afterRender (std::move (done)),
           options (o),
           baseFile (std::move (base)),
-          plan (planStemExport (e.getSong(), o, baseFile, onlyTracks))
+          plan (planStemExport (e.getSong(), withCurrentSource (o, e), baseFile, onlyTracks))
     {
         made.assign (plan.items.size(), 0);
     }
@@ -483,9 +493,19 @@ public:
         combo (tailLengthLabel, tr ("Longest tail"), tailLengthBox, { "3 s", "6 s", "12 s", "30 s" }, tr ("The tail stops earlier when the sound has faded out"));
         combo (stemsLabel, tr ("Files"), stemsBox, { tr ("One file (the mix)"), tr ("One per mixer insert (stems)"), tr ("One per channel (stems)"), tr ("One per channel, instruments only (no sends or buses)") },
                tr ("Stems: a file for each mixer insert that gets sound, or for each channel that plays"));
-        stemsMaster.setButtonText (tr ("Also the full mix"));
+        // round 190vt (QW-F10): FL 2026 26.1.6's two boxes in the Pattern layout (TRENDERFORM SplitMasterBox "Master",
+        // SplitCurrentBox "Current", their hints FL's); the other layouts keep "Also the full mix" and no Current box
+        const auto flLook = layoutstyle::current() == layoutstyle::Style::pattern;
+        stemsMaster.setButtonText (flLook ? tr ("Master") : tr ("Also the full mix"));
+        if (flLook)
+            stemsMaster.setTooltip (tr ("Include the Master track when splitting mixer tracks"));
         stemsMaster.onClick = [this] { readControls(); };
         addAndMakeVisible (stemsMaster);
+        stemsCurrent.setButtonText (tr ("Current"));
+        stemsCurrent.setTooltip (tr ("Include the Current track when splitting mixer tracks"));
+        stemsCurrent.onClick = [this] { readControls(); };
+        addChildComponent (stemsCurrent);
+        stemsCurrent.setVisible (flLook);
         // round 190ap: the song cut at its Playlist markers, a file (or a set of stems) per section
         sectionsToggle.setButtonText (tr ("One file per marker section"));
         sectionsToggle.onClick = [this] { readControls(); };
@@ -693,7 +713,7 @@ public:
         {
             // what FL locks for a render to an audio clip: the format (WAV), the range, the split into stems
             rangeBox.setItemEnabled (3, true);
-            for (auto* c : std::initializer_list<juce::Component*> { &rangeBox, &loopsBox, &stemsBox, &stemsMaster, &formatButtons })
+            for (auto* c : std::initializer_list<juce::Component*> { &rangeBox, &loopsBox, &stemsBox, &stemsMaster, &stemsCurrent, &formatButtons })
                 c->setEnabled (false);
             for (auto& t : alsoToggles)
                 t.setEnabled (false);
@@ -771,6 +791,7 @@ public:
         stemsLabel.setVisible (false);
         stemsBox.setVisible (false);
         stemsMaster.setVisible (false);
+        stemsCurrent.setVisible (false);
         realtimeToggle.setVisible (false);
         // (the Master export keeps its own window: no presets row, no sections; round 190ap)
         additions = false;
@@ -897,7 +918,16 @@ public:
             row (left, masterLabel, masterBox);
         else
             row (left, stemsLabel, stemsBox);
-        stemsMaster.setBounds (left.removeFromTop (22).withTrimmedLeft (labelWidth));
+        {
+            auto boxes = left.removeFromTop (22).withTrimmedLeft (labelWidth);
+            if (stemsCurrent.isVisible()) // (round 190vt: FL's Master and Current side by side)
+            {
+                stemsMaster.setBounds (boxes.removeFromLeft (juce::jmin (boxes.getWidth() / 2, 140)));
+                stemsCurrent.setBounds (boxes.removeFromLeft (140));
+            }
+            else
+                stemsMaster.setBounds (boxes);
+        }
         if (sectionsToggle.isVisible())
         {
             left.removeFromTop (2);
@@ -1277,6 +1307,7 @@ private:
             masterBox.setSelectedId (best, n);
         }
         stemsMaster.setToggleState (options.stemsIncludeMaster, n);
+        stemsCurrent.setToggleState (options.stemsIncludeCurrent, n);
         sectionsToggle.setToggleState (options.sections, n);
         songSectionsToggle.setToggleState (options.songSections, n);
         formatButtons.setSelected ((int) options.format);
@@ -1491,6 +1522,7 @@ private:
         options.maxTailSeconds = tails[juce::jlimit (0, 3, tailLengthBox.getSelectedItemIndex())];
         options.stems = (Stems) juce::jmax (0, stemsBox.getSelectedItemIndex());
         options.stemsIncludeMaster = stemsMaster.getToggleState();
+        options.stemsIncludeCurrent = stemsCurrent.isVisible() && stemsCurrent.getToggleState(); // (round 190vt)
         options.sections = additions && sectionsToggle.getToggleState();
         options.songSections = songSectionsShown && songSectionsToggle.getToggleState(); // (round 190ol)
         if (naming) // (round 190ng)
@@ -1601,6 +1633,8 @@ private:
                     rateBox.setSelectedItemIndex (i, juce::dontSendNotification);
         }
         stemsMaster.setEnabled (! realtime && options.stems != Stems::none && clip == nullptr);
+        // (round 190vt: FL's Current box splits mixer tracks only; greyed without a Current track in the Mixer)
+        stemsCurrent.setEnabled (! realtime && options.stems == Stems::mixerTracks && clip == nullptr && mixerops::currentTrack (engine.getSong()) > 0);
         normalizeToggle.setEnabled (! masterMode); // (the mastering sets the level)
         const auto ditherable = (options.format == Format::wav && options.wavBits != 32) || options.format == Format::flac || options.format == Format::aiff;
         ditherBox.setEnabled (ditherable);
@@ -1893,6 +1927,7 @@ private:
     juce::Label rangeLabel, loopsLabel, tailLabel, tailLengthLabel, stemsLabel;
     juce::ComboBox rangeBox, loopsBox, tailBox, tailLengthBox, stemsBox;
     juce::ToggleButton stemsMaster;
+    juce::ToggleButton stemsCurrent; // round 190vt (QW-F10): FL's "Current" box
     // round 190ap: "One file per marker section", the presets row and "Same as last time"
     bool additions = false;
     juce::ToggleButton sectionsToggle;

@@ -1681,6 +1681,7 @@ void effectsFrom (Ctx& ctx, const std::vector<Element>& devices, MixerTrack& ins
                 slot.enabled = d.boolean ("On/Manual", true);
                 slot.plugin.name = p->name;
                 slot.plugin.foreign = *p;
+                slot.title = d.value ("UserName"); // (round 190vt, QW-L1: Live's Rename Device = the slot's own name)
                 insert.effects.push_back (std::move (slot));
                 ctx.note (&FlpImportReport::converted, "Plugin: " + p->name);
                 // (round 190ed) envelopes on the plugin's parameters
@@ -1708,7 +1709,7 @@ void effectsFrom (Ctx& ctx, const std::vector<Element>& devices, MixerTrack& ins
             ctx.rackAutos = saved;
             if (read)
             {
-                insert.effects.push_back (std::move (slot));
+                insert.effects.push_back (std::move (slot)); // (a rack's UserName is its rack's name: rackFrom)
                 const auto track = (int) (&insert - ctx.song.mixer.data()), at = (int) insert.effects.size() - 1;
                 placeRackAutos (ctx, insert.effects.back().patcher, autos, [track, at] (int k) {
                     return AutomationTarget { AutomationTargetKind::effectParam, track, at, k };
@@ -1734,6 +1735,7 @@ void effectsFrom (Ctx& ctx, const std::vector<Element>& devices, MixerTrack& ins
             // parameter's own envelope is not carried as well
             if (modulator)
                 placeModulator (ctx, d, insert, track, *modulator, links, from);
+            slot.title = d.value ("UserName"); // (round 190vt, QW-L1: Live's Rename Device = the slot's own name)
             insert.effects.push_back (std::move (slot));
             if (modulator && ! ctx.pendingLinks.empty() && ctx.pendingLinks.back().targetSlot == -1)
                 ctx.pendingLinks.back().targetSlot = (int) insert.effects.size() - 1;

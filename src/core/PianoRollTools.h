@@ -232,7 +232,8 @@ struct RiffOptions
     bool onExistingNotes = false;
     int stepsUpTo = 7;         // preview up to this step (0..7)
 
-    // 0 Prog (chop), 1 Chord (chop), 2 Arp, 3 Levels, 4 Mirror, 5 Articulate, 6 Groove (quantize), 7 Fit (limit)
+    // 0 Prog (chop), 1 Chord (chop), 2 Arp, 3 Mirror, 4 Levels, 5 Articulate, 6 Groove (quantize), 7 Fit (limit): FL's order
+    // (round 190vt, QW-F14: FL's tabs Prog, Chord, Arp, Mirror, Levels, Art, Groove, Fit; LYNX had Levels before Mirror)
     bool enabled[8] { true, true, false, false, false, true, false, true };
     Score progression, chord;  // chopping patterns of steps 0 and 1 (empty = built-in)
     ChopOptions progressionChop, chordChop;

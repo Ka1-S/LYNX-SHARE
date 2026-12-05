@@ -114,6 +114,28 @@ public:
     bool previewingForCheck() const noexcept { return previewing; }
     void clickStepForCheck (int row, int step) { toggle (row, step); }
     void pickLetterForCheck (int l) { pickLetter (l); }
+    juce::PopupMenu rowMenuForCheck (int row) { return rowMenu (row); } // (round 190vt)
+
+    // Round 190vt (QW-S2, FL Studio Mobile 4.9's Drums sequencer): a right-click on a row's head — Rotate left / right moves
+    // the row's steps one step inside the letter's pattern, wrapping at its length (one undo step); greyed while the song
+    // plays, as the page's other edits
+    juce::PopupMenu rowMenu (int row)
+    {
+        juce::PopupMenu menu;
+        const auto ok = ! songPlaying && pattern >= 0 && row >= 0 && row < (int) rows.size();
+        const auto rotate = [this, row] (int delta) {
+            if (songPlaying || pattern < 0 || row < 0 || row >= (int) rows.size())
+                return;
+            engine.editSong ([p = pattern, ch = rows[(std::size_t) row], delta, n = steps] (Song& s) {
+                if (p >= 0 && p < (int) s.patterns.size())
+                    rotateSteps (s.patterns[(std::size_t) p], ch, delta, n);
+            });
+            repaint();
+        };
+        menu.addItem (tr ("Rotate left"), ok, false, [rotate] { rotate (-1); });
+        menu.addItem (tr ("Rotate right"), ok, false, [rotate] { rotate (1); });
+        return menu;
+    }
     void addClipForCheck() { addClip(); }
     int messagesShownForCheck() const // visible bubbles on the page
     {
@@ -410,7 +432,11 @@ public:
         if (addButton.contains (p))
             return songPlaying ? void() : addClip();
         if (const auto row = rowAt (p.y); row >= 0 && p.x < gridArea.getX() + headWidth && p.x >= gridArea.getX())
+        {
+            if (e.mods.isPopupMenu()) // round 190vt (QW-S2): FL Studio Mobile 4.9's row menu
+                return rowMenu (row).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
             return audition (row);
+        }
         const auto [row, step] = cellAt (p);
         if (row < 0 || pattern < 0)
             return;
