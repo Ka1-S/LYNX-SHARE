@@ -1,3 +1,4 @@
+#include "core/SampleFiles.h"
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/SlotAltClick.h" // (issue #320, round 190sr)
@@ -9520,7 +9521,7 @@ void EffectsPanel::showSlotMenu (int slot)
         source.addItem (fx.samplePath.empty() ? tr ("No sample") : current.getFileName(), false, false, [] {});
         source.addItem (tr ("Choose a sample..."), [this, slot, current] {
             sampleChooser = lynx::ui::makeFileChooser (tr ("Source sample"), current.existsAsFile() ? current : juce::File(),
-                                                                 "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+                                                                 lynx::sampleFileWildcard());
             lynx::ui::launchChooser (sampleChooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                                         [this, slot] (const juce::FileChooser& fc) {
                                             const auto file = fc.getResult();

@@ -64,6 +64,7 @@ class BrowserComponent final : public juce::Component,
                                private juce::Timer
 {
 public:
+    static bool listsFile (const juce::File& file); // whether the Browser lists a file of this type (round 190vh)
     static juce::String nothingFoundText (const juce::String& query); // (round 190td: Live's "No Results" in Clip-launch)
     // Live's pad menu › Next Similar (round 190el, ui/RackEditor.cpp): the samples most like `file` in the main
     // Browser's folders, nearest first, from its "Find similar samples" index (the first use starts the analysis, as the

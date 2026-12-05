@@ -1,3 +1,4 @@
+#include "core/SampleFiles.h"
 #include "ui/WaveTravellerEditor.h"
 #include "ui/FileChoosers.h"
 #include "ui/PluginSkin.h"
@@ -509,7 +510,7 @@ public:
 
     bool isInterestedInFileDrag (const juce::StringArray& files) override
     {
-        return files.size() == 1 && juce::File (files[0]).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3");
+        return files.size() == 1 && juce::File (files[0]).hasFileExtension (lynx::sampleFileExtensionList().c_str());
     }
 
     void filesDropped (const juce::StringArray& files, int, int) override
@@ -605,7 +606,7 @@ private:
 
     void chooseSample()
     {
-        chooser = lynx::ui::makeFileChooser (tr ("Load sample..."), juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.aac");
+        chooser = lynx::ui::makeFileChooser (tr ("Load sample..."), juce::File(), lynx::sampleFileWildcard());
         juce::Component::SafePointer<WaveTravellerEditor> self (this);
         lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [self] (const juce::FileChooser& fc) {
             if (self != nullptr && fc.getResult().existsAsFile())

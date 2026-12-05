@@ -1,4 +1,5 @@
 #include "core/BrowserView.h"
+#include "core/SampleFiles.h"
 
 
 #include <algorithm>
@@ -25,7 +26,7 @@ bool among (const std::string& ext, std::initializer_list<const char*> list)
 }
 
 // (".speech": FL's speech presets, spoken into a sample by core/Speech.h; round 168b)
-bool isAudioExt (const std::string& ext) { return among (ext, { "wav", "flac", "ogg", "mp3", "aif", "aiff", "wv", "speech", "ncw" }); }
+bool isAudioExt (const std::string& ext) { return isSampleExtension (ext); } // (core/SampleFiles.h: the one list; round 190vh, #375 m4a / aac)
 // (and other samplers' instruments, opened as DirectWave channels: core/SamplerImport.h, round 190ii)
 bool isFontExt (const std::string& ext) { return among (ext, { "sf2", "sf3", "dwp", "dwb", "gig", "nki" }); }
 bool isPresetExt (const std::string& ext) { return among (ext, { "fst" }); }
@@ -81,7 +82,7 @@ bool listed (const std::string& fileName, ContentFilter filter)
 const std::vector<TypeGroup>& typeGroups()
 {
     static const std::vector<TypeGroup> groups {
-        { "Audio", { "wav", "flac", "ogg", "mp3", "aif", "aiff", "wv", "ncw", "speech" } },
+        { "Audio", std::vector<std::string> (sampleFileExtensions.begin(), sampleFileExtensions.end()) },
         { "MIDI", { "mid", "midi" } },
         { "Projects", { "lynx", "flp" } },
         { "Presets", { "fst" } },
