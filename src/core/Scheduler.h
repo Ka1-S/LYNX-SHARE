@@ -154,6 +154,14 @@ public:
     }
     // channels inserted, removed or moved: from[c] = the old index of channel c (−1 = a new channel)
     void moveChannels (const std::vector<int>& from) noexcept;
+    // Issue #399 (round 190vd): the channels flagged in `channels` (maxChannels entries, non-zero = taken) move here from
+    // another renderer that played them (render-ahead's two parts, core/RenderAhead.h): this ledger forgets its own notes of
+    // those channels and takes `from`'s, their ends moved onto this clock. The renderer that played a channel's notes is
+    // the one that knows them; without this, notes the part rendered ahead had started were never ended once the channel
+    // came back to the live renderer (a chord deleted while the pattern wrapped kept sounding, its keys lit).
+    void adoptChannels (const ScheduledNotes& from, const char* channels, int channelCount) noexcept;
+    // the notes of the flagged channels are forgotten (their sound was ended: RackRenderer::silenceChannels)
+    void forgetChannels (const char* channels, int channelCount) noexcept;
     int sounding() const noexcept { return count; }
     int heldSteps() const noexcept { return heldCount; }
 

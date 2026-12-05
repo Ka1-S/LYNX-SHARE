@@ -505,6 +505,57 @@ void ScheduledNotes::moveChannels (const std::vector<int>& from) noexcept
     heldCount = kept;
 }
 
+void ScheduledNotes::forgetChannels (const char* channels, int channelCount) noexcept
+{
+    if (channels == nullptr)
+        return;
+    const auto taken = [channels, channelCount] (int c) { return c >= 0 && c < channelCount && channels[c] != 0; };
+    auto kept = 0;
+    for (int k = 0; k < count; ++k)
+        if (! taken (entries[(std::size_t) k].channel))
+            entries[(std::size_t) kept++] = entries[(std::size_t) k];
+    count = kept;
+    kept = 0;
+    for (int k = 0; k < heldCount; ++k)
+        if (! taken (held[(std::size_t) k].channel))
+            held[(std::size_t) kept++] = held[(std::size_t) k];
+    heldCount = kept;
+}
+
+void ScheduledNotes::adoptChannels (const ScheduledNotes& from, const char* channels, int channelCount) noexcept
+{
+    if (channels == nullptr || &from == this)
+        return;
+    const auto taken = [channels, channelCount] (int c) { return c >= 0 && c < channelCount && channels[c] != 0; };
+    auto kept = 0;
+    for (int k = 0; k < count; ++k)
+        if (! taken (entries[(std::size_t) k].channel))
+            entries[(std::size_t) kept++] = entries[(std::size_t) k];
+    count = kept;
+    const auto shift = clock - from.clock; // (the same at a sync point; kept exact if not)
+    for (int k = 0; k < from.count; ++k)
+        if (auto entry = from.entries[(std::size_t) k]; taken (entry.channel))
+        {
+            if (count >= capacity)
+            {
+                overflow = true;
+                break;
+            }
+            entry.end += shift; // (+inf stays +inf)
+            entries[(std::size_t) count++] = entry;
+        }
+    kept = 0;
+    for (int k = 0; k < heldCount; ++k)
+        if (! taken (held[(std::size_t) k].channel))
+            held[(std::size_t) kept++] = held[(std::size_t) k];
+    heldCount = kept;
+    for (int k = 0; k < from.heldCount && heldCount < (int) held.size(); ++k)
+        if (taken (from.held[(std::size_t) k].channel))
+            held[(std::size_t) heldCount++] = from.held[(std::size_t) k];
+    overflow = overflow || from.overflow;
+    nextId = std::max (nextId, from.nextId); // (an id is never given twice: an old "off" can't end a new voice)
+}
+
 std::int64_t scheduleIndexLength (const Song& song) noexcept
 {
     const auto length = song.songLength();
