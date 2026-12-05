@@ -262,6 +262,10 @@ public:
     // Issue #252 (round 190oq, LYNX extra; core/StartPage.h): the start page over the window — recent projects and
     // templates; at start-up when switched on (never over the welcome card), and File › Start page... at any time.
     void showStartPage();
+    // issue #433 (round 190vu): what openStartupProject did at this start ("default project", "last project", "last project
+    // gone", "default template", "template missing", "template unreadable", "safe start: the default project"; for checks)
+    const juce::String& startupOutcomeForCheck() const noexcept { return startupOutcome; }
+    void addRecentForCheck (const juce::File& file) { recent.addFile (file); } // (round 190vu: a last project that is gone)
     // A choice (Choice::none = Skip / × / Esc): its layout through the runtime switch (as View › Layout style), its starter,
     // then the "Next: 3 things" card. Skip changes nothing (the Pattern layout).
     void applyWelcomeChoice (onboarding::Choice choice);
@@ -1418,6 +1422,7 @@ private:
     juce::File importedFlpFile; // the .flp the current project was imported from (until another project is opened)
     juce::String importedSuffix; // " (imported from FL Studio)" in the title until saved as .lynx
     juce::String projectName; // suggested name for export (also from an imported .flp)
+    juce::String startupOutcome; // issue #433 (round 190vu): what openStartupProject did (startupOutcomeForCheck)
     HeldNotes heldKeys; // notes the typing piano is playing (tag: the key code)
     bool wasForeground = true; // (the Plugin database folder is read again when LYNX comes back to the front: issue #104)
     // round 190bf: the Plugin database folder's watcher (core/FolderWatcher.h); its thread only posts to this one

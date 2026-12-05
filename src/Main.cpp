@@ -431,6 +431,7 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "core/LynxExtras.h"          // (round 190qw: --polish190qwshot)
 #include "ui/AutoLookEditor.h" // (round 190od, issue #239)
 #include "core/StartPage.h" // (round 190oq, issue #252)
+#include "core/StartupGuard.h" // (round 190vu, issue #433: the safe start)
 #include "core/MuteKeys.h"
 #include "core/AraRegions.h"
 #include "ui/StartPage.h"
@@ -2551,6 +2552,19 @@ public:
                                      : 233.0;
             const auto result = round190unCheck (log, seconds);
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190un=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round190vutest"))
+        {
+            // LYNX --round190vutest report.txt (round 190vu, issue #433: a start that does not finish never stops the next one
+            // -- the safe start; the start-up project's fallbacks: a default template gone or damaged, a last project gone, a
+            // damaged new-project.txt; also in --selftest): src/Round190vuCheck.inc
+            juce::String log;
+            const auto i = args.indexOf ("--round190vutest");
+            const auto result = round190vuCheck (log);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190vu=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -6353,12 +6367,18 @@ public:
         if (uncleanLastStep.isNotEmpty())
             if (uncleanDevice = uncleanDeviceOpen(); uncleanDevice.isNotEmpty())
                 lynx::AudioEngine::skipSavedDevice = true;
+        // issue #433 (round 190vu): the last session ended before its start finished (or LYNX --safe-mode): a safe start
+        // (core/StartupGuard.h), decided before the engine and the window read anything of the last session
+        beginSafeStartIfNeeded (args.contains ("--safe-mode"));
         sessionsFolder().createDirectory();
         lynx::crashguard::beginSession (
             sessionsFolder().getChildFile ("session-" + juce::String (lynx::crashguard::processId()) + ".txt").getFullPathName().toStdString(),
             ("LYNX session\nversion=" + getApplicationVersion() + "\npid=" + juce::String (lynx::crashguard::processId())
              + "\nstart=" + juce::String ((juce::int64) lynx::crashguard::processStartTime())
-             + "\nstarted=" + juce::Time::getCurrentTime().toISO8601 (true) + "\n").toStdString());
+             + "\nstarted=" + juce::Time::getCurrentTime().toISO8601 (true) + "\n"
+             + juce::String (lynx::startupguard::headerLine.data(), lynx::startupguard::headerLine.size()) + "\n").toStdString());
+        if (lynx::startupguard::active())
+            lynx::crashguard::note (std::string (lynx::startupguard::safeStartStep));
         startHangWatch();
         // LYNX_PROFILE_MAIN=<file> (round 174f): the message thread sampled every millisecond, 5-second windows
         if (const auto profile = juce::SystemStats::getEnvironmentVariable ("LYNX_PROFILE_MAIN", {}); profile.isNotEmpty())
@@ -6599,6 +6619,7 @@ public:
         startupTrace.mark ("after the window: unclean-session notice");
         openStartupFile();
         startupTrace.mark ("startup file opened");
+        noteStartFinished();
         startOpenTimeProbe();
         if (! lynx::demo::active()) // (round 190np: --demo records videos: no update prompt, no support note)
         {
@@ -6630,12 +6651,75 @@ public:
         }
         // issue #252 (round 190oq; on by default as FL's Welcome window, rollup 0.1.31 step 6): the start page over the start-up project, never over the
         // first run's card, never when a file was given to open
+        // issue #433 (round 190vu): never in a safe start
         if (lynx::startpage::showAtStart (lynx::startpage::enabled(), fileToOpen != juce::File(), action != StartAction::none,
-                                          openTimeReport != juce::File() || lynx::platform::testMode()))
+                                          openTimeReport != juce::File() || lynx::platform::testMode())
+            && ! lynx::startupguard::active())
         {
             mainWindow->getContent().showStartPage();
             startupTrace.mark ("after the window: start page shown");
         }
+    }
+
+    // Issue #433 (round 190vu, core/StartupGuard.h): decides whether this start is a safe start (LYNX --safe-mode, or the
+    // newest session that ended without closing never finished its start) and, if so, sets the main window's place and the
+    // panel layout aside (renamed "<name> (before safe start).txt": kept for the user, not read). Before the engine.
+    void beginSafeStartIfNeeded (bool askedOnCommandLine)
+    {
+        std::vector<std::string> steps;
+        for (const auto& step : uncleanSteps)
+            steps.push_back (step.toStdString());
+        safeStartWhy = lynx::startupguard::decide (askedOnCommandLine, uncleanSessionText.toStdString(), steps);
+        // (scripted runs under LYNX_TEST_MODE are often stopped while they start: no automatic safe start there, unless
+        // LYNX_TEST_SAFE_START=1; --safe-mode still works)
+        if (safeStartWhy == lynx::startupguard::Why::unfinishedStart && lynx::platform::testMode()
+            && juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_SAFE_START", {}) != "1")
+        {
+            lynx::platform::testModeLog ("safe start: the last start did not finish (no automatic safe start in test mode)");
+            safeStartWhy = lynx::startupguard::Why::none;
+        }
+        lynx::startupguard::active() = safeStartWhy != lynx::startupguard::Why::none;
+        if (! lynx::startupguard::active())
+            return;
+        safeStartSetAside = setAsideForSafeStart (lynx::PluginHost::settingsFolder());
+        startupTrace.mark (safeStartWhy == lynx::startupguard::Why::asked ? "safe start (--safe-mode)" : "safe start (the last start did not finish)");
+    }
+
+    // Issue #433 (round 190vu): the settings files a safe start does not read, renamed in `folder` (an older set-aside copy is
+    // replaced); returns the new names
+    static juce::StringArray setAsideForSafeStart (const juce::File& folder)
+    {
+        juce::StringArray names;
+        for (const auto& name : lynx::startupguard::setAsideFiles())
+            if (const auto file = folder.getChildFile (juce::String::fromUTF8 (name.c_str())); file.existsAsFile())
+            {
+                const auto aside = folder.getChildFile (juce::String::fromUTF8 (lynx::startupguard::setAsideName (name).c_str()));
+                aside.deleteFile();
+                if (file.moveFileTo (aside))
+                    names.add (aside.getFileName());
+            }
+        return names;
+    }
+
+    // Issue #433 (round 190vu): the start is through (the window is on the screen, the start-up project opened): noted in
+    // the session file a moment later, so that a hang or crash in the first seconds still counts as an unfinished start
+    static void noteStartFinished()
+    {
+        juce::Timer::callAfterDelay (2000, [] { lynx::crashguard::note (std::string (lynx::startupguard::finishedStep)); });
+    }
+
+    // Issue #433 (round 190vu): what a safe start skipped, for the notices (English source, translated)
+    juce::String safeStartText() const
+    {
+        auto text = safeStartWhy == lynx::startupguard::Why::asked
+                        ? lynx::tr ("LYNX SHARE was started in safe mode (--safe-mode).")
+                        : lynx::tr ("The last start of LYNX SHARE did not finish, so this one is a safe start.");
+        text << " "
+             << lynx::tr ("It opened LYNX SHARE's default project instead of the start-up project, without the start page, the window's saved "
+                          "place and panel layout or the start-up plugin scan. The next start is a normal one.");
+        if (! safeStartSetAside.isEmpty())
+            text << " " << lynx::tr ("The window and layout settings were kept as {0} in the settings folder.", { safeStartSetAside.joinIntoString (", ") });
+        return text;
     }
 
     // round 190fq: the start-up support note (ui/SupportLynx.h) counts this start and, from the 10th on, may show its
@@ -6840,17 +6924,32 @@ public:
         {
             if (uncleanLastStep.isNotEmpty())
                 lynx::platform::testModeLog ("\"closed unexpectedly\" notice (last step: " + uncleanLastStep + ")");
+            if (lynx::startupguard::active()) // (round 190vu)
+                lynx::platform::testModeLog ("safe start notice: " + safeStartText());
             return;
         }
         if (uncleanLastStep.isEmpty())
         {
             lynx::crashreporter::retryPending(); // (reports an earlier run could not send: once more)
+            // issue #433 (round 190vu): LYNX --safe-mode on a clean session: a notice of its own
+            if (lynx::startupguard::active())
+            {
+                lynx::ui::Notice n;
+                n.kind = lynx::ui::Notice::Kind::info;
+                n.id = "safeStart";
+                n.text = lynx::tr ("Safe start");
+                n.detail = safeStartText();
+                n.holdMs = 15000;
+                lynx::ui::notify (std::move (n));
+            }
             return;
         }
         auto message = lynx::tr ("The last session ended without closing normally. Last step: {0}. Backup copies of your project are in "
                                  "LYNX SHARE's autosave folder; details in crash-history.log.",
                                  { uncleanLastStep });
         uncleanLastStep.clear();
+        if (lynx::startupguard::active()) // issue #433 (round 190vu): it stopped before its start finished
+            message << "\n\n" << safeStartText();
         if (uncleanDevice.isNotEmpty()) // (round 190rp)
             message << "\n\n"
                     << lynx::tr ("It stopped while the audio device {0} was opening, so LYNX SHARE started with the default device this time. "
@@ -7044,7 +7143,8 @@ public:
         startupFileHandled = true;
         if (fileToOpen != juce::File() && mainWindow != nullptr)
         {
-            if (std::exchange (startWithoutPlugins, false)) // --no-plugins (round 190ap)
+            // --no-plugins (round 190ap); issue #433 (round 190vu): a safe start opens a given .lynx without third-party plugins too
+            if (std::exchange (startWithoutPlugins, false) || (lynx::startupguard::active() && fileToOpen.hasFileExtension ("lynx")))
                 mainWindow->getContent().openNextWithoutPlugins (true);
             mainWindow->openFile (fileToOpen);
             mainWindow->getContent().openNextWithoutPlugins (false); // (a file that did not open leaves nothing behind)
@@ -7132,6 +7232,8 @@ private:
     bool relaunched = false; // relaunchFromAsciiPath ran LYNX from its short path: this process only waited
     bool updateHelper = false; // --apply-update (round 166b)
     juce::String uncleanLastStep; // last step of a previous run that ended without closing
+    lynx::startupguard::Why safeStartWhy = lynx::startupguard::Why::none; // issue #433 (round 190vu): this start is a safe start, why
+    juce::StringArray safeStartSetAside; // the settings files it renamed (beginSafeStartIfNeeded)
 
     // LYNX_PROFILE_DIR=<folder> LYNX --lv2scantest report.txt (Linux, issue #85): the LV2 scan's promise, with real child
     // processes. A new PluginHost per step, as every start of LYNX has. The LV2 folders of the machine are read too.
@@ -11948,6 +12050,10 @@ private:
         // small heights (src/Round190vlCheck.inc)
         juce::String round190vlLog;
         const auto round190vlResult = round190vlCheck (round190vlLog);
+        // round 190vu: issue #433, the safe start after a start that did not finish; the start-up project's fallbacks
+        // (src/Round190vuCheck.inc)
+        juce::String round190vuLog;
+        const auto round190vuResult = round190vuCheck (round190vuLog);
         // round 190vi: #400, every export and save into Unicode folders and file names (src/engine/UnicodePath190viTest.cpp)
         juce::String round190viLog;
         const auto round190viResult = [&round190viLog] {
@@ -13489,7 +13595,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190vlResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190vlResult == "OK" && round190vuResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -13646,6 +13752,7 @@ private:
                << "round190vd=" << round190vdResult << (round190vdResult == "OK" ? juce::String() : " | " + round190vdLog.replace ("\n", "; ")) << "\n"
                << "round190vh=" << round190vhResult << (round190vhResult == "OK" ? juce::String() : " | " + round190vhLog.replace ("\n", "; ")) << "\n"
                << "round190vl=" << round190vlResult << (round190vlResult == "OK" ? juce::String() : " | " + round190vlLog.replace ("\n", "; ")) << "\n"
+               << "round190vu=" << round190vuResult << (round190vuResult == "OK" ? juce::String() : " | " + round190vuLog.replace ("\n", "; ")) << "\n"
                << "round190vi=" << round190viResult << (round190viResult == "OK" ? juce::String() : " | " + round190viLog.replace ("\n", "; ")) << "\n"
                << "round190ue=" << round190ueResult << (round190ueResult == "OK" ? juce::String() : " | " + round190ueLog.replace ("\n", "; ")) << "\n"
                << "round190ug=" << round190ugResult << (round190ugResult == "OK" ? juce::String() : " | " + round190ugLog.replace ("\n", "; ")) << "\n"
@@ -24144,6 +24251,7 @@ private:
 #include "Round190ueCheck.inc" // round 190ue: PR #373, FL's Save as window for a new project
 #include "Round190vhCheck.inc" // round 190vh: the Browser lists m4a / aac, one audio list
 #include "Round190vlCheck.inc" // round 190vl: #401 / #403 the quick tip's bubble under the pointer, #402 dialogs at small heights
+#include "Round190vuCheck.inc" // round 190vu: issue #433, the safe start after a start that did not finish; start-up project fallbacks
 #include "Round190ugCheck.inc" // round 190ug: the 0.1.34 Ableton Live study (.als clip envelopes, Create Follow Action Chain)
 #include "Round190uaCheck.inc" // round 190ua: issue #370, an effect dragged from a mixer slot onto another insert is copied
 #include "Round190ukCheck.inc" // round 190uk: issue #378, the keys each system keeps reach it
@@ -44386,7 +44494,8 @@ private:
             // (LYNX_TEST_MODE keeps the fixed-size window scripted checks expect, unless LYNX_TEST_MAXIMIZE=1)
             const auto firstStart = saved.isEmpty()
                                     && (! lynx::platform::testMode() || juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_MAXIMIZE", {}) == "1");
-            maximiseOnReveal = firstStart || saved.startsWithIgnoreCase ("fs");
+            // (issue #433, round 190vu: a safe start shows the window as it is made, its saved place set aside)
+            maximiseOnReveal = (firstStart || saved.startsWithIgnoreCase ("fs")) && ! lynx::startupguard::active();
             if (saved.isNotEmpty())
                 restoreWindowStateFromString (saved.startsWithIgnoreCase ("fs") ? saved.substring (2).trim() : saved);
         }

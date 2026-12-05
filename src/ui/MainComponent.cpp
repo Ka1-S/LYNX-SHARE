@@ -1,4 +1,5 @@
 #include "ui/AutoLookEditor.h"
+#include "core/StartupGuard.h" // round 190vu (issue #433): the safe start
 #include "ui/FlMods.h"
 #include "ui/ReusedPaths.h" // round 190vf (QUEUE-0.1.34 #16)
 #include "ui/UndoNameText.h" // round 190td
@@ -1258,7 +1259,13 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
 
     // new or updated plugins since the last run: an incremental scan in the background (unchanged files are
     // skipped), a few seconds after start so it doesn't compete with loading; the first run asks in the wizard
-    if (autoscan::atStartup (persistent, setupWizardDone(), backgroundScanAtStart()) && platform::testMode())
+    // Issue #433 (round 190vu): none in a safe start (core/StartupGuard.h: the last start did not finish)
+    if (autoscan::atStartup (persistent, setupWizardDone(), backgroundScanAtStart()) && startupguard::active())
+    {
+        if (platform::testMode())
+            platform::testModeLog ("background plugin scan at start: skipped (safe start)");
+    }
+    else if (autoscan::atStartup (persistent, setupWizardDone(), backgroundScanAtStart()) && platform::testMode())
         platform::testModeLog ("background plugin scan at start");
     else if (autoscan::atStartup (persistent, setupWizardDone(), backgroundScanAtStart()))
         juce::Timer::callAfterDelay (4000, [safe = juce::Component::SafePointer<MainComponent> (this)] {
@@ -10897,14 +10904,29 @@ void MainComponent::openStartupProject()
     // (only over the untouched start-up song: a file, a resumed session or an edit made meanwhile stays)
     if (currentFile != juce::File() || projectName.isNotEmpty() || engine.isModified())
         return;
+    startupOutcome = {};
+    // issue #433 (round 190vu): a safe start (the last start did not finish, or --safe-mode) opens no start-up project:
+    // LYNX SHARE's default project stays (core/StartupGuard.h)
+    if (startupguard::active())
+    {
+        engine.markCreatedNow();
+        startupOutcome = "safe start: the default project";
+        return;
+    }
     switch (startupProject())
     {
         case StartupProject::lastProject:
             // FL's "Last used project": the project itself (saving goes to it), when it is still there
             if (const auto last = recent.getFile (0); last.existsAsFile())
             {
+                startupOutcome = "last project";
                 openFile (last);
                 return;
+            }
+            else if (last != juce::File()) // issue #433 (round 190vu): gone: said, then the default template as below
+            {
+                startupOutcome = "last project gone";
+                ui::postHint ({ tr ("The last project ({0}) is no longer there; the default template opened instead", { last.getFileName() }) }, 6000);
             }
             break; // (none, or gone: the default template, as FL's default)
         case StartupProject::emptyProject:
@@ -10917,15 +10939,25 @@ void MainComponent::openStartupProject()
     if (defaultTemplate().isLynxDefault())
     {
         engine.markCreatedNow(); // issue #231: the start-up song is a new project, started now (FL dates every new one)
+        if (startupOutcome.isEmpty())
+            startupOutcome = "default project";
         return; // (the start-up song is LYNX's default already)
     }
     bool missing = false;
     auto song = makeDefaultTemplateProject (&missing);
     if (missing)
     {
-        ui::postHint ({ tr ("The default template was not found; LYNX SHARE's default project opened instead") }, 6000);
+        // issue #433 (round 190vu): a template that is there but does not open (damaged, unreadable) says so, not "not found"
+        const auto file = templateFileOf (defaultTemplate());
+        const auto unreadable = file != juce::File() && file.existsAsFile();
+        startupOutcome = unreadable ? "template unreadable" : "template missing";
+        ui::postHint ({ unreadable ? tr ("The default template {0} could not be opened; LYNX SHARE's default project opened instead", { file.getFileName() })
+                                   : tr ("The default template was not found; LYNX SHARE's default project opened instead") },
+                      6000);
         return;
     }
+    if (startupOutcome.isEmpty())
+        startupOutcome = "default template";
     startNewProject (std::move (song), {});
 }
 
