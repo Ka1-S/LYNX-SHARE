@@ -317,7 +317,7 @@ public:
         }
         g.setColour (theme::colour::textPrimary);
         g.setFont (theme::font (theme::type::title, true));
-        g.drawFittedText (title, titleRow, juce::Justification::centredLeft, 1, 0.9f);
+        g.drawText (title, titleRow, juce::Justification::centredLeft, true);
         area.removeFromTop (4);
         const auto w = (float) area.getWidth();
         g.setColour (theme::colour::textPrimary.interpolatedWith (theme::colour::textSecondary, 0.35f));
