@@ -212,6 +212,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
 #include "engine/ShortExportTest.h"
 #include "engine/Export397Test.h" // (round 190uz, issue #397)
 #include "engine/Morphine399Test.h" // (round 190vd, issue #399)
+#include "engine/UnicodePath190viTest.h" // (round 190vi, issue #400)
 #include "core/SessionIds.h"
 #include "core/SessionParts.h"
 #include "engine/SampleLibrary.h"
@@ -2582,6 +2583,18 @@ public:
                     result = "ERROR no Morphine channel for the shot";
             }
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190vd=" + result + "\n");
+            setApplicationReturnValue (result.startsWith ("OK") ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round190vitest"))
+        {
+            // LYNX --round190vitest report.txt (round 190vi, issue #400: every export and save into folders and files named
+            // with ä ö ü ß é, CJK and an emoji; also in --selftest): src/engine/UnicodePath190viTest.cpp
+            juce::String log;
+            const auto i = args.indexOf ("--round190vitest");
+            const auto result = lynx::unicodePath190viSelfTest ([&log] (const juce::String& line) { log << line << "\n"; });
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190vi=" + result + "\n");
             setApplicationReturnValue (result.startsWith ("OK") ? 0 : 1);
             quit();
             return;
@@ -11842,6 +11855,12 @@ private:
             const auto r = lynx::morphine399SelfTest ([&round190vdLog] (const juce::String& line) { round190vdLog << line << "\n"; }, false);
             return r.startsWith ("OK") ? juce::String ("OK") : r;
         }();
+        // round 190vi: #400, every export and save into Unicode folders and file names (src/engine/UnicodePath190viTest.cpp)
+        juce::String round190viLog;
+        const auto round190viResult = [&round190viLog] {
+            const auto r = lynx::unicodePath190viSelfTest ([&round190viLog] (const juce::String& line) { round190viLog << line << "\n"; });
+            return r.startsWith ("OK") ? juce::String ("OK") : r;
+        }();
         // round 190ue: PR #373, FL's Save as window for a new project (src/Round190ueCheck.inc)
         juce::String round190ueLog;
         const auto round190ueResult = round190ueCheck (round190ueLog);
@@ -13368,7 +13387,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190viResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -13523,6 +13542,7 @@ private:
                << "round190un=" << round190unResult << (round190unResult == "OK" ? juce::String() : " | " + round190unLog.replace ("\n", "; ")) << "\n"
                << "round190uz=" << round190uzResult << (round190uzResult == "OK" ? juce::String() : " | " + round190uzLog.replace ("\n", "; ")) << "\n"
                << "round190vd=" << round190vdResult << (round190vdResult == "OK" ? juce::String() : " | " + round190vdLog.replace ("\n", "; ")) << "\n"
+               << "round190vi=" << round190viResult << (round190viResult == "OK" ? juce::String() : " | " + round190viLog.replace ("\n", "; ")) << "\n"
                << "round190ue=" << round190ueResult << (round190ueResult == "OK" ? juce::String() : " | " + round190ueLog.replace ("\n", "; ")) << "\n"
                << "round190ug=" << round190ugResult << (round190ugResult == "OK" ? juce::String() : " | " + round190ugLog.replace ("\n", "; ")) << "\n"
                << "round190tv=" << round190tvResult << (round190tvResult == "OK" ? juce::String() : " | " + round190tvLog.replace ("\n", "; ")) << "\n"
