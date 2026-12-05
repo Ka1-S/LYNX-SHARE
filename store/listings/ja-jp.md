@@ -40,7 +40,7 @@ LYNX SHAREは、ビートや曲を作るための無料・オープンソース�
 
 LYNX SHAREは独立したプロジェクトであり、Image-LineやAbletonとは提携しておらず、承認も受けていません。FL StudioとFL Studio MobileはImage-Line Softwareの、AbletonとLiveはAbleton AGの商標です。その他の製品名は各所有者の商標です。
 
-LYNX SHAREはアルファ版です。粗削りな部分もありますので、問題を見つけたらGitHubでご報告ください。
+LYNX SHAREはベータ版です。まだ粗削りな部分もありますので、問題を見つけたらGitHubでご報告ください。
 
 ## What's new
 

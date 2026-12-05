@@ -41,7 +41,7 @@ JSFX scripts, REAPER's effect and instrument format, run on every system too; 31
 
 ## Is it stable?
 
-It is an alpha. It opens, plays and exports whole projects, but it is not yet a replacement for the DAW you rely on every day. Save often and report what breaks.
+It is a beta. It opens, plays and exports whole projects, but it is not yet a replacement for the DAW you rely on every day. Save often and report what breaks.
 
 ## Why does Windows or macOS warn when I open it?
 

@@ -8,7 +8,7 @@
 Free and open source, for Windows, macOS and Linux. Opens your FL Studio, Ableton Live and FL Studio Mobile projects.</p>
 
 <p align="center">
-  <a href="https://github.com/Ka1-S/LYNX-SHARE/releases"><img src="https://img.shields.io/badge/Download-0.1.33%20alpha-d9534f?style=for-the-badge" alt="Download LYNX SHARE"></a>
+  <a href="https://github.com/Ka1-S/LYNX-SHARE/releases"><img src="https://img.shields.io/badge/Download-0.1.34%20beta-d9534f?style=for-the-badge" alt="Download LYNX SHARE"></a>
   <a href="https://apps.microsoft.com/detail/9NQRFBFDCX6N"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="28" alt="Get it from Microsoft"></a>
   <a href="https://discord.gg/XHKkbtbkY"><img src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the LYNX SHARE Discord"></a>
   <br>
@@ -23,7 +23,7 @@ Free and open source, for Windows, macOS and Linux. Opens your FL Studio, Ableto
   <a href="https://lynx-share.com/wiki/getting-started/">Getting started</a> ·
   <a href="#features">Features</a> ·
   <a href="#opens-your-projects">Your projects</a> ·
-  <a href="#status-alpha">Status</a> ·
+  <a href="#status-beta">Status</a> ·
   <a href="https://discord.gg/XHKkbtbkY">Discord</a> ·
   <a href="#building">Build from source</a>
 </p>
@@ -32,7 +32,7 @@ Free and open source, for Windows, macOS and Linux. Opens your FL Studio, Ableto
   <a href="https://github.com/Ka1-S/LYNX-SHARE/actions/workflows/tests.yml"><img src="https://github.com/Ka1-S/LYNX-SHARE/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
   <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-24292f" alt="Windows, macOS and Linux">
   <img src="https://img.shields.io/badge/VST3%20%C2%B7%20CLAP-supported-d9534f" alt="VST3 and CLAP">
-  <img src="https://img.shields.io/badge/status-alpha-f0ad4e" alt="Alpha">
+  <img src="https://img.shields.io/badge/status-beta-5bc0de" alt="Beta">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-5cb85c" alt="AGPL-3.0 license"></a>
 </p>
 
@@ -63,7 +63,7 @@ It opens FL Studio (`.flp`), Ableton Live (`.als`), FL Studio Mobile (`.flm`), D
 files and video files, plays DirectWave, SoundFont, GigaStudio and unprotected Kontakt instruments, and exports `.flp`,
 `.als`, `.dawproject`, `.flm` and MIDI back, so your work is not locked in. It runs on Windows, macOS and
 Linux (x86_64 and arm64), works fully offline, is written from scratch in C++20 with JUCE 8, is licensed under the
-AGPL-3.0, and is still an **alpha**.
+AGPL-3.0, and is now in **beta**.
 
 **It's for you if you…**
 
@@ -623,7 +623,7 @@ LYNX SHARE ships **native** plugins inspired by the third-party plugins producer
 ## Download
 
 Get the latest build from the [releases page](https://github.com/Ka1-S/LYNX-SHARE/releases) or the
-[download page](https://lynx-share.com/download/) (`<v>` is the version, e.g. `0.1.33-alpha`):
+[download page](https://lynx-share.com/download/) (`<v>` is the version, e.g. `0.1.34-beta`):
 
 | System | File | Notes |
 |---|---|---|
@@ -730,10 +730,11 @@ Pattern control can create and select empty patterns, clone complete patterns wi
 
 See the [protocol and operation reference](docs/REMOTE_CONTROL.md) and [standalone Python client](examples/remote_control.py). For unattended launches, `LYNX_CONTROL_ENABLED=1` enables the API for that run; `LYNX_CONTROL_DISCOVERY` optionally selects an absolute private discovery path. The path alone does not enable remote control. Keep discovery credentials out of chat, version control and shared folders.
 
-## Status: alpha
+## Status: beta
 
-LYNX SHARE already opens, plays and exports whole projects, and new releases come out often. It is not yet a
-replacement for the DAW you rely on every day: expect bugs, save often and keep backups. What is still missing or
+LYNX SHARE already opens, plays and exports whole projects, and new releases come out often. Since 0.1.34 it is a
+beta (0.1.0 to 0.1.33 were alphas). It is not yet a replacement for the DAW you rely on every day: expect bugs, save
+often and keep backups. What is still missing or
 rough today:
 
 - Not every FL Studio plugin sounds exactly like the original; [`docs/PLUGINS.md`](docs/PLUGINS.md) gives each one a status, from exact to approximate.

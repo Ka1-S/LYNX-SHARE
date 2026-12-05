@@ -45,7 +45,7 @@ LYNX SHARE bağımsız bir projedir; Image-Line veya Ableton ile bağlantılı d
 FL Studio ve FL Studio Mobile, Image-Line Software'in; Ableton ve Live, Ableton AG'nin ticari markalarıdır. Diğer ürün
 adları sahiplerinin ticari markalarıdır.
 
-LYNX SHARE alfa aşamasındadır: bazı pürüzler olabilir, lütfen sorunları GitHub'da bildirin.
+LYNX SHARE beta aşamasındadır: birkaç pürüz olabilir, lütfen sorunları GitHub'da bildirin.
 
 ## What's new
 

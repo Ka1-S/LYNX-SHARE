@@ -39,7 +39,7 @@ LYNX SHARE是一款免費開源的數位音訊工作站，用來製作節拍和�
 
 LYNX SHARE是獨立專案，與Image-Line或Ableton無關聯，也未獲其認可。FL Studio和FL Studio Mobile是Image-Line Software的商標；Ableton和Live是Ableton AG的商標。其他產品名稱是其各自所有者的商標。
 
-LYNX SHARE 目前為 Alpha 版：難免有不夠完善之處，遇到問題請到 GitHub 回報。
+LYNX SHARE 目前為 Beta 版：仍可能有些不夠完善之處，遇到問題請到 GitHub 回報。
 
 ## What's new
 

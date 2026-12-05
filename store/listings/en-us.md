@@ -59,7 +59,7 @@ LYNX SHARE is an independent project, not affiliated with or endorsed by Image-L
 Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG. Other product
 names are trademarks of their respective owners.
 
-LYNX SHARE is in alpha: expect rough edges, and please report problems on GitHub.
+LYNX SHARE is in beta: expect a few rough edges, and please report problems on GitHub.
 
 ## What's new
 
