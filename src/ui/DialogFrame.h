@@ -229,6 +229,93 @@ public:
     }
 };
 
+// Issue #402 (round 190vl, yannikthegenius): a dialog window made shorter than its parts (a window manager that fits it
+// to a small screen or tiles it, a resize) kept the buttons at the bottom and the text where it was: the About window's
+// last lines ran under Support / OK. Now the buttons keep their own row at the bottom and, when the parts don't fit
+// above it, the parts (and the sentence) move into a scrolling area between the title row and the buttons. A window of
+// its full height lays out and paints exactly as before (the parts stay on the window; nothing is added).
+class ContentScroll
+{
+public:
+    // `parts`: laid out on `owner` for the full height, from `top` (under the title row) to `bottom` (after the last part's
+    // gap); `limit`: where the content must end (above the button row). `paintContent` draws the window-painted content
+    // (the sentence, field labels) in the owner's coordinates. Returns true when the parts scroll.
+    bool fit (juce::Component& owner, const std::vector<juce::Component*>& parts, int top, int bottom, int limit,
+              std::function<void (juce::Graphics&)> paintContent)
+    {
+        restore (owner);
+        const auto area = dialogrules::scrollArea (top, bottom, limit);
+        if (! area.scrolls())
+            return false;
+        if (viewport.getParentComponent() != &owner)
+        {
+            viewport.setComponentID ("dialog.scroll");
+            viewport.setViewedComponent (&holder, false);
+            viewport.setScrollBarsShown (true, false, true, false);
+            owner.addChildComponent (viewport);
+        }
+        const auto x = 1; // (inside the frame's 1 px border)
+        holder.offset = { x, top };
+        holder.paintContent = std::move (paintContent);
+        holder.setSize (juce::jmax (1, owner.getWidth() - 2 * x), area.contentHeight);
+        for (auto* c : parts)
+        {
+            if (c == nullptr || c == &viewport)
+                continue;
+            moved.push_back ({ c, c->getBounds() });
+            const auto keep = c->getBounds();
+            holder.addChildComponent (c); // (its own visibility kept)
+            c->setBounds (keep.translated (-x, -top));
+        }
+        viewport.setBounds (x, area.top, owner.getWidth() - 2 * x, area.height);
+        viewport.setViewPosition (viewport.getViewPosition()); // (kept within the new size)
+        viewport.setVisible (true);
+        viewport.toBack();
+        active = true;
+        return true;
+    }
+    // the parts back on the window, where the full-height layout put them
+    void restore (juce::Component& owner)
+    {
+        for (auto& m : moved)
+            if (m.part != nullptr)
+            {
+                owner.addChildComponent (m.part.getComponent());
+                m.part->setBounds (m.bounds);
+            }
+        moved.clear();
+        viewport.setVisible (false);
+        active = false;
+    }
+    ~ContentScroll() { viewport.setViewedComponent (nullptr, false); }
+    bool scrolling() const noexcept { return active; }
+    bool owns (const juce::Component* c) const noexcept { return c == &viewport; }
+    juce::Viewport& scroller() noexcept { return viewport; }
+
+private:
+    struct Holder final : juce::Component
+    {
+        juce::Point<int> offset;
+        std::function<void (juce::Graphics&)> paintContent;
+        void paint (juce::Graphics& g) override
+        {
+            if (paintContent == nullptr)
+                return;
+            g.setOrigin (-offset);
+            paintContent (g);
+        }
+    };
+    struct Moved
+    {
+        juce::Component::SafePointer<juce::Component> part;
+        juce::Rectangle<int> bounds;
+    };
+    juce::Viewport viewport;
+    Holder holder;
+    std::vector<Moved> moved;
+    bool active = false;
+};
+
 // A LYNX dialog window. Add the buttons (and any content) then call `layout()`. `enterModalState` as for any
 // AlertWindow; the modal result is the pressed button's result.
 class Dialog : public juce::AlertWindow
@@ -318,6 +405,9 @@ public:
         if (! buttons.isEmpty())
             h += 8 + buttonHeight;
         h += 20;
+        // (issue #402, round 190vl: as the Alert below and JUCE's own, never taller than the screen; the parts scroll)
+        if (getParentComponent() == nullptr && getParentHeight() > 200)
+            h = juce::jmin (h, getParentHeight() - 50);
         if (isVisible())
             setBounds (getBounds().withSizeKeepingCentre (dialogWidth, h));
         else
@@ -327,6 +417,7 @@ public:
 
     void resized() override
     {
+        scroll.restore (*this); // (issue #402: the full-height layout first)
         auto r = bodyOf (getLocalBounds()).reduced (padding, 0);
         r.removeFromTop (20);
         textArea = {};
@@ -355,14 +446,21 @@ public:
             b->setTopLeftPosition (x, row.getY());
             x += b->getWidth() + buttonGap;
         }
+        // issue #402 (round 190vl): shorter than its parts, the sentence and the parts scroll above the button row
+        const auto top = titleRowHeight + 1;
+        const auto limit = buttons.isEmpty() ? getHeight() - 20 : row.getY() - 8;
+        scroll.fit (*this, contents, top, r.getY(), limit, [this] (juce::Graphics& g) { paintSentence (g, textArea, textLayout, icon); });
     }
 
     void paint (juce::Graphics& g) override
     {
         paintFrame (g, getLocalBounds().toFloat(), Kind::window);
         paintTitle (g, getLocalBounds(), getName());
-        paintSentence (g, textArea, textLayout, icon);
+        if (! scroll.scrolling())
+            paintSentence (g, textArea, textLayout, icon);
     }
+    bool contentScrolls() const noexcept { return scroll.scrolling(); } // (issue #402: the parts are in the scrolling area)
+    juce::Viewport& contentScroller() noexcept { return scroll.scroller(); }
 
     bool keyPressed (const juce::KeyPress& key) override
     {
@@ -416,6 +514,7 @@ private:
     juce::OwnedArray<Button> buttons;
     std::vector<juce::Component*> contents;
     bool buttonsCentred = false;
+    ContentScroll scroll; // (issue #402, round 190vl; declared last: destroyed first, its parts go back to the window)
 };
 
 // A LYNX dialog made of JUCE's AlertWindow parts (round 190oo, design review 2 WG-6): the windows built with addButton /
@@ -502,11 +601,12 @@ public:
     {
         if (! ready)
             return;
+        scroll.restore (*this); // (issue #402, round 190vl: the parts back on the window for the full-height layout)
         std::vector<juce::Component*> parts;
         juce::Component* accessLabel = nullptr;
         for (auto* c : getChildren())
         {
-            if (isAlertButton (c))
+            if (isAlertButton (c) || scroll.owns (c))
                 continue;
             if (dynamic_cast<juce::Label*> (c) != nullptr && ! isCustom (c))
                 accessLabel = c; // (AlertWindow's invisible message label, for screen readers)
@@ -590,39 +690,53 @@ public:
         if (! row.empty())
             y += buttonHeight;
         y += 20;
-        // (as JUCE's own: never taller than the screen; the buttons stay at the bottom)
+        // (as JUCE's own: never taller than the screen; the buttons stay at the bottom; issue #402: the parts scroll)
         auto height = y;
         if (getParentComponent() == nullptr && getParentHeight() > 200)
             height = juce::jmin (height, getParentHeight() - 50);
 
+        buttonRow = row;
+        scrollParts = parts;
+        contentBottom = y - 20 - (row.empty() ? 0 : buttonHeight) - 8; // (where the parts end, their last gap included)
+        laidOut = true;
         if (isVisible())
             setBounds (getBounds().withSizeKeepingCentre (width, height));
         else
             centreAroundComponent (around, width, height);
-        auto x = width - padding;
-        for (auto it = row.rbegin(); it != row.rend(); ++it)
-        {
-            x -= (*it)->getWidth();
-            (*it)->setTopLeftPosition (x, height - 20 - buttonHeight);
-            x -= buttonGap;
-        }
+        placeButtonsAndScroll();
         repaint();
     }
+
+    // issue #402 (round 190vl): a window manager's resize keeps the button row at the bottom and scrolls the parts
+    void resized() override
+    {
+        if (ready && laidOut)
+            placeButtonsAndScroll();
+    }
+    bool contentScrolls() const noexcept { return scroll.scrolling(); }
+    juce::Viewport& contentScroller() noexcept { return scroll.scroller(); }
 
     void paint (juce::Graphics& g) override
     {
         paintFrame (g, getLocalBounds().toFloat(), Kind::window);
         paintTitle (g, getLocalBounds(), getName());
+        if (! scroll.scrolling())
+            paintContent (g, {});
+    }
+
+    // the sentence and the labels above the fields (and above a named part, as AlertWindow draws them); `partsOffset`: where
+    // the parts' parent is in the window's coordinates (the scrolling area's content while the parts scroll)
+    void paintContent (juce::Graphics& g, juce::Point<int> partsOffset)
+    {
         paintSentence (g, textArea, textLayout, icon);
-        // the labels above the fields (and above a named part, as AlertWindow draws them)
         g.setColour (theme::colour::textSecondary);
         g.setFont (theme::font (theme::type::small));
         for (const auto& f : fields)
             if (f.label.isNotEmpty() && f.part->isVisible())
-                g.drawFittedText (f.label, f.part->getX(), f.part->getY() - 17, f.part->getWidth(), 15, juce::Justification::centredLeft, 1);
+                g.drawFittedText (f.label, partsOffset.x + f.part->getX(), partsOffset.y + f.part->getY() - 17, f.part->getWidth(), 15, juce::Justification::centredLeft, 1);
         for (int i = 0; i < getNumCustomComponents(); ++i)
             if (auto* c = getCustomComponent (i); c != nullptr && c->isVisible() && c->getName().isNotEmpty())
-                g.drawFittedText (c->getName(), c->getX(), c->getY() - 17, c->getWidth(), 15, juce::Justification::centredLeft, 1);
+                g.drawFittedText (c->getName(), partsOffset.x + c->getX(), partsOffset.y + c->getY() - 17, c->getWidth(), 15, juce::Justification::centredLeft, 1);
     }
 
     void lookAndFeelChanged() override
@@ -637,6 +751,22 @@ private:
         juce::Component* part;
         juce::String label;
     };
+
+    void placeButtonsAndScroll()
+    {
+        const auto height = getHeight();
+        auto x = getWidth() - padding;
+        for (auto it = buttonRow.rbegin(); it != buttonRow.rend(); ++it)
+        {
+            x -= (*it)->getWidth();
+            (*it)->setTopLeftPosition (x, height - 20 - buttonHeight);
+            x -= buttonGap;
+        }
+        const auto limit = buttonRow.empty() ? height - 20 : height - 20 - buttonHeight - 8;
+        scroll.fit (*this, scrollParts, titleRowHeight + 1, contentBottom, limit, [this] (juce::Graphics& g) {
+            paintContent (g, { 1, titleRowHeight + 1 }); // (the parts are in the scrolling area's content: x 1, y under the title row)
+        });
+    }
 
     bool isAlertButton (const juce::Component* c) const
     {
@@ -677,5 +807,10 @@ private:
     juce::TextLayout textLayout;
     juce::Rectangle<int> textArea;
     std::vector<Field> fields;
+    std::vector<juce::Button*> buttonRow;      // (issue #402, round 190vl: the row relayout ordered, kept for a resize)
+    std::vector<juce::Component*> scrollParts; // (the parts relayout placed)
+    int contentBottom = 0;
+    bool laidOut = false;
+    ContentScroll scroll; // (declared last: destroyed first, its parts go back to the window)
 };
 } // namespace lynx::ui::dialog

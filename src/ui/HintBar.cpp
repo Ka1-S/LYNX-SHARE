@@ -679,7 +679,21 @@ float QuickTipWindow::scaleFor (const juce::Component* underMouse)
 
 float QuickTipWindow::getDesktopScaleFactor() const
 {
-    return scaleFor (juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse());
+    return scaleForPointerOn (juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse());
+}
+
+float QuickTipWindow::scaleForPointerOn (const juce::Component* underMouse) const
+{
+    // issues #401 / #403 (round 190vl): the pointer on the bubble itself (X11 gives its window the moves), or a scale
+    // question that comes back here through another window: the bubble keeps the scale it has
+    const auto fallback = lastScale > 0.0f ? lastScale : juce::Desktop::getInstance().getGlobalScaleFactor();
+    if (askingScale || (underMouse != nullptr && (underMouse == this || isParentOf (underMouse))))
+        return fallback;
+    const juce::ScopedValueSetter<bool> asking (askingScale, true);
+    const auto scale = scaleFor (underMouse);
+    if (scale > 0.0f && std::isfinite (scale))
+        lastScale = scale;
+    return lastScale > 0.0f ? lastScale : fallback;
 }
 
 QuickTipWindow::~QuickTipWindow()

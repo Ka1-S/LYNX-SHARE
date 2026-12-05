@@ -243,18 +243,26 @@ void MixerRowsView::mouseDown (const juce::MouseEvent& e)
     {
         juce::PopupMenu menu;
         menu.addSectionHeader (tr ("Mixer rows (LYNX)"));
-        menu.addItem (tr ("Returns"), true, mixerrows::returnsShown, [this] {
-            mixerrows::returnsShown = ! mixerrows::returnsShown;
-            playlist.refreshViewOptions();
+        // round 190vl (#403): unticking the last row shown (the Master of a song without returns) left the section empty
+        // while its switch stayed on, and switching it on again showed nothing (the choice is saved): that untick now
+        // hides the mixer rows, as "Hide the mixer rows" does, and the rows keep their choice for the next time.
+        // (A SafePointer: the menu is asynchronous.)
+        const auto toggle = [safe = juce::Component::SafePointer<MixerRowsView> (this)] (bool& which) {
+            if (safe == nullptr)
+                return;
+            which = ! which;
+            if (mixerrows::rows (safe->engine.getSong()).empty())
+            {
+                which = ! which;
+                workflowextras::setExtra ("playlist.mixerRows", false);
+                return;
+            }
+            safe->playlist.refreshViewOptions();
             if (workflowextras::onChanged)
                 workflowextras::onChanged();
-        });
-        menu.addItem (tr ("Master"), true, mixerrows::masterShown, [this] {
-            mixerrows::masterShown = ! mixerrows::masterShown;
-            playlist.refreshViewOptions();
-            if (workflowextras::onChanged)
-                workflowextras::onChanged();
-        });
+        };
+        menu.addItem (tr ("Returns"), true, mixerrows::returnsShown, [toggle] { toggle (mixerrows::returnsShown); });
+        menu.addItem (tr ("Master"), true, mixerrows::masterShown, [toggle] { toggle (mixerrows::masterShown); });
         menu.addSeparator();
         menu.addItem (tr ("Hide the mixer rows"), [] { workflowextras::setExtra ("playlist.mixerRows", false); });
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));

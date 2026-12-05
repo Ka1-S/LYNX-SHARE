@@ -45,4 +45,20 @@ inline float bandRows (float height, float scale)
 {
     return height <= 1.0f ? std::max (1.0f, std::floor (scale)) : std::max (1.0f, std::round (height * scale));
 }
+// Issue #402 (round 190vl, yannikthegenius): a dialog window shorter than its parts (a window manager fitting it to a
+// small screen, tiling it, a resize) drew its last lines under the buttons. The parts then scroll in an area from
+// `contentTop` (under the title row) to `limit` (8 px above the button row; the window's bottom margin without buttons);
+// `contentBottom` is where they end at full height. No area (height 0) when they fit, or when the window has no room
+// for one (under 8 px): the window then shows what it can, as before.
+struct ScrollArea
+{
+    int top = 0, height = 0, contentHeight = 0;
+    bool scrolls() const noexcept { return height > 0; }
+};
+inline ScrollArea scrollArea (int contentTop, int contentBottom, int limit)
+{
+    if (contentBottom <= limit || limit - contentTop < 8)
+        return {};
+    return { contentTop, limit - contentTop, contentBottom - contentTop };
+}
 } // namespace lynx::dialogrules
