@@ -5,16 +5,28 @@
 <h2 id="tabs">分頁</h2>
 <div class="tablewrap"><table><thead><tr><th>分頁</th><th>顯示內容</th></tr></thead><tbody><tr><td>ALL</td><td>目前專案、外掛資料庫和所有取樣資料夾</td></tr><tr><td>PROJECT</td><td>只顯示目前專案用到的內容：樣式、效果器、產生器、自動化、音訊檔案</td></tr><tr><td>STARRED</td><td>你加上星標的檔案和資料夾（按右鍵，再選 <code>已加星標</code>）</td></tr></tbody></table></div>
 <h2 id="browse-and-preview">瀏覽與預覽</h2>
-<ul><li>點擊資料夾可展開或收合。按右鍵會出現選單（全部摺疊、在檔案管理器中顯示）。</li><li>點擊音訊檔案即可試聽。清單下方的預覽條會顯示它的波形。點擊預覽條可再聽一次，也可以從預覽條拖曳，效果等同拖曳檔案本身。</li><li>預覽條上方的面板會顯示所選檔案的日期、大小和路徑。</li></ul>
+<ul><li>點擊資料夾可展開或收合。按右鍵會出現選單（全部摺疊、在檔案管理器中顯示）。</li><li>點擊音訊檔案即可試聽。清單下方的預覽條會顯示它的波形。點擊預覽條可再聽一次，也可以從預覽條拖曳，效果等同拖曳檔案本身。</li><li>預覽條上方的面板會顯示所選檔案的日期、大小和路徑。</li><li>LYNX SHARE 能載入的每種音訊檔案都會列出：WAV、AIFF、FLAC、OGG、MP3、WavPack、M4A 和 AAC。<code>音訊</code> 篩選器和檔案類型選單使用同一份清單。</li></ul>
 <h2 id="use-a-sample">使用取樣</h2>
 <div class="tablewrap"><table><thead><tr><th>操作</th><th>作用</th></tr></thead><tbody><tr><td>按兩下</td><td>與 FL Studio 一樣，再次預覽該檔案。開啟 LYNX 附加功能 <code>在瀏覽器中雙擊取樣即可加入新通道 (LYNX)</code> 時會新增載入該取樣的通道，在片段啟動版面中則一律如此</td></tr><tr><td>按右鍵 › <code>在新通道中開啟</code></td><td>新增載入該取樣的通道</td></tr><tr><td>拖到通道機架</td><td>新增通道；放在某一列上則載入到該列</td></tr><tr><td>拖到播放清單</td><td>音訊片段</td></tr><tr><td><code>Enter</code></td><td>把檔案載入所選通道</td></tr><tr><td><code>Shift+Up</code> / <code>Shift+Down</code></td><td>切換到上一個或下一個檔案，並載入所選通道</td></tr></tbody></table></div>
 <p>最後一項讓你在樣式播放的同時，原地試聽不同的取樣。</p>
-<p>取樣的右鍵選單中還有 <code>作為音訊片段傳送到播放清單</code>、<code>在新的取樣器通道中開啟</code>、<code>在新的 Fruity Granulizer 通道中開啟</code>、<code>在新的 Fruity Slicer 通道中開啟</code> 和 <code>在新的 Slicex 通道中開啟</code>。</p>
+<p>取樣的右鍵選單中還有 <code>作為音訊片段傳送到播放清單</code>、<code>在新的取樣器通道中開啟</code>、<code>在新的 Fruity Granulizer 通道中開啟</code>、<code>在新的 Fruity Slicer 通道中開啟</code>、<code>在新的 Slicex 通道中開啟</code> 和 <code>分析取樣...</code>（見下文）。</p>
 <h2 id="other-file-types">其他檔案類型</h2>
 <ul><li><strong>專案</strong>：按兩下即可開啟。</li><li><strong>MIDI 檔案</strong>：按兩下會把它當作專案開啟。</li><li><strong>SoundFont 或 SFZ</strong>：點擊可預覽，按兩下會建立 LYNX Soundfont 通道（或載入到所選通道）。對於 <code>.sf2</code> 或 <code>.sf3</code>，按右鍵 › <code>在 DirectWave 中開啟</code> 會把預設集作為新的 DirectWave 通道開啟，<code>傳送到所選 DirectWave</code> 則把它載入所選的 DirectWave 通道。</li><li><strong>DirectWave、GigaStudio 或 Kontakt 樂器</strong>（<code>.dwp</code>、<code>.dwb</code>、<code>.gig</code>、未受保護的 <code>.nki</code>）：按兩下，或按右鍵 › <code>在新通道中開啟</code>，會用它建立一個 DirectWave 通道；<code>傳送到所選通道</code> 會把它載入所選的 DirectWave 通道。含有多個樂器的 <code>.gig</code> 會詢問要用哪一個。受保護的 Kontakt 音色庫會被拒絕。</li><li><strong>混音器預設集</strong>：按兩下會載入到所選的混音插入軌，也可以拖到某個插入軌上。</li><li><strong>效果器預設集</strong>：拖到混音插入軌上。</li></ul>
 <h2 id="plugin-database">外掛資料庫</h2>
 <p>外掛資料庫項目會列出 LYNX SHARE 的內建樂器和效果器，以及已安裝的外掛。按 <code>Shift+F8</code> 可直接跳到這裡。</p>
 <ul><li>對樂器按兩下可新增為通道，也可以把它拖到通道機架。</li><li>對效果器按兩下可加到<a href="/wiki/mixer/">混音器</a>中所選的插入軌，也可以把它拖到插入軌或效果插槽上。</li><li>對外掛按右鍵並選擇 <code>重新命名...</code> 即可重新命名。此操作預設沒有按鍵：<code>F2</code> 在 FL Studio 中是跳到上一個搜尋相符項目的按鍵。</li><li>對外掛按右鍵並選擇 <code>移到資料夾</code>，即可把外掛分類到資料夾。混音器的插槽選單和通道機架的新增選單隨後會列出每個頂層資料夾。</li></ul>
+<h2 id="analyse-a-sample">分析取樣</h2>
+<p><code>工具 › 分析取樣...</code> 會開啟一個面板，讀取音訊檔案，並告訴你如何在專案中使用它。也可以從瀏覽器中取樣的右鍵選單、播放清單中音訊片段的選單、通道機架中通道的選單，以及最近下載項目的 <code>分析</code> 按鈕開啟。把檔案或連結拖放到面板上，或點擊 <code>開啟檔案...</code>。</p>
+<div class="tablewrap"><table><thead><tr><th>列</th><th>顯示的內容</th></tr></thead><tbody><tr><td><code>速度</code></td><td>以 BPM 表示的速度，以及讀數的把握程度，依據檔案的速度資訊、檔名或音訊得出。÷2 和 ×2 可修正讀成一半或兩倍的結果</td></tr><tr><td><code>調</code></td><td>帶 Camelot 編碼和關係調的調性，以及應在 NewTone 或 Auto-Tune 中設定的調和音階</td></tr><tr><td><code>長度</code></td><td>依專案速度和依檔案自身速度計算的小節數</td></tr><tr><td><code>響度</code></td><td>整合響度（LUFS）和真峰值</td></tr></tbody></table></div>
+<ul><li><code>在專案中使用</code> 把專案的速度和調設為取樣的速度和調（只處理已勾選的項目，各佔一步復原）。</li><li><code>配合專案速度</code> 在保持原音高的前提下，把片段變速到專案速度（Auto-warp）。檔案會先被加入播放清單。</li><li>把波形拖到播放清單或通道機架，或使用 <code>傳送到播放清單</code>、<code>在音訊編輯器中編輯...</code>、<code>筆記...</code>（轉換為 MIDI），對於播放清單中的片段還可使用 <code>分軌...</code>。</li></ul>
+<p>分析在背景執行，並為每個檔案記住結果，所以再次開啟時會立即顯示數值。</p>
+<h2 id="recent-downloads">最近下載</h2>
+<p>外掛資料庫之後的 <code>最近下載</code> 項目，依由新到舊列出過去 30 天內進入下載資料夾的音訊檔案，以及用 <code>從連結取得音訊...</code> 儲存的檔案。未完成的下載不會列出。指向某個檔案並點擊 <code>分析</code>，即可在分析面板中開啟它。</p>
+<p>只有在你第一次開啟該項目之後，才會透過系統的變更通知監看這個資料夾。有新的音訊檔案進入時，會跳出通知，建議分析它。在該項目上按右鍵可看到 <code>開啟「下載」資料夾</code>、<code>開啟 LYNX 的 Downloaded 資料夾</code>、<code>從連結取得音訊...</code> 和 <code>Hide Recent downloads (Settings › LYNX extras)</code>。開關是 LYNX 附加功能中的 <code>瀏覽器中的最近下載 (LYNX)</code>，預設開啟。</p>
+<h2 id="get-audio-from-a-link">從連結取得音訊</h2>
+<p><code>工具 › 從連結取得音訊...</code>、分析面板的 <code>從連結取得</code> 欄位，或拖放到面板上的連結，會把網路上的檔案儲存到 <code>Documents/LYNX/Downloaded</code>，把它列在「最近下載」中並加以分析。</p>
+<ul><li>它接受指向音訊檔案的直接連結（<code>.wav</code>、<code>.mp3</code>、<code>.flac</code>、<code>.ogg</code>、<code>.m4a</code> 及其他音訊類型）和 Internet Archive 的項目，對項目會選取其中第一個原始音訊檔案。</li><li>其他任何內容都會被拒絕：請改用瀏覽器下載，LYNX SHARE 會把它列在「最近下載」中。</li><li>結果不是音訊的檔案會被刪除。離線模式下不會取得任何內容，也不會覆寫任何檔案。</li></ul>
+<p>只取得並使用你有權使用的音訊：你要為此負責，並遵守網站的條款。</p>
 <h2 id="the-project-tab">PROJECT 分頁</h2>
 <p>這裡列出的樣式，點擊可設為目前樣式，按兩下會在<a href="/wiki/piano-roll/">鋼琴捲軸</a>中開啟，也可以拖進播放清單。目前專案區段還會列出復原記錄：點擊其中一步即可回到那個狀態。</p>
 <h2 id="search">搜尋</h2>

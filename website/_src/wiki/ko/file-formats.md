@@ -1,5 +1,5 @@
 ---
-source: 8955d45708
+source: cac8c5d026
 ---
 LYNX SHARE는 프로젝트를 `.lynx` 파일로 저장합니다. 다른 프로그램의 프로젝트도 열고, 흔히 쓰는 오디오 파일을 불러오며, 오디오와 MIDI, 다른 프로그램용 프로젝트를 내보냅니다. 표에 0.1.33 알파의 모든 형식이 있습니다.
 
@@ -33,7 +33,7 @@ LYNX SHARE는 프로젝트를 `.lynx` 파일로 저장합니다. 다른 프로�
 | `.ogg` | 샘플 또는 오디오 클립으로 | `파일 › 내보내기 › OGG 파일...` | |
 | `.flac` | 샘플 또는 오디오 클립으로 | `파일 › 내보내기 › FLAC 파일...`, 압축 0~8 | 어느 단계든 무손실 |
 | `.aif`, `.aiff` | 샘플 또는 오디오 클립으로 | `파일 › 내보내기 › AIFF 파일...`, 16비트 또는 24비트 | |
-| `.m4a`, `.aac` | 샘플 또는 오디오 클립으로 | `파일 › 내보내기 › M4A 파일...` (`.m4a`) | AAC(`.m4a` 안의 Apple Lossless 포함). Windows와 macOS에서는 시스템 디코더로 열고, Linux에서는 ffmpeg가 설치되어 있으면 ffmpeg로 엽니다(없으면 LYNX SHARE가 설치 방법을 알려 줍니다). 내보내기: Windows와 macOS에서는 시스템 인코더를 쓰는 AAC이며 Linux에서는 제공되지 않습니다 |
+| `.m4a`, `.aac` | 샘플 또는 오디오 클립으로 | `파일 › 내보내기 › M4A 파일...` (`.m4a`) | AAC(`.m4a` 안의 Apple Lossless 포함). Windows와 macOS에서는 시스템 디코더로 열고, Linux에서는 ffmpeg가 설치되어 있으면 ffmpeg로 엽니다(없으면 LYNX SHARE가 설치 방법을 알려 줍니다). 브라우저에는 다른 샘플과 같이 표시됩니다. 내보내기: Windows와 macOS에서는 시스템 인코더를 쓰는 AAC이며 Linux에서는 제공되지 않습니다 |
 | `.wv` | 샘플로 | 불가 | FL Studio 팩에 들어 있는 WavPack 샘플 |
 | `.sf2`, `.sf3` | LYNX Soundfont로 재생. 프리셋은 DirectWave 프로그램으로도 열립니다: 브라우저의 `DirectWave에서 열기` 또는 `선택한 DirectWave로 보내기`, 또는 DirectWave의 `프로그램 / 뱅크 열기...` | 불가 | SoundFont. DirectWave 프로그램으로 열면 존, 루프, 튜닝, 볼륨 엔벨로프, 필터, 모듈레이션 엔벨로프, 비브라토가 DirectWave의 컨트롤에 매핑됩니다 |
 | `.dwp`, `.dwb` | 브라우저에서 더블 클릭, 채널 랙에 드롭, 또는 DirectWave의 `프로그램 / 뱅크 열기...` | DirectWave의 프로그램과 뱅크 저장 | DirectWave 프로그램과 뱅크. 샘플은 DirectWave가 찾는 위치에서 찾습니다 |

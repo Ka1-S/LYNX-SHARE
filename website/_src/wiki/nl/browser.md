@@ -1,5 +1,5 @@
 ---
-source: 6c5f1723f9
+source: 2b6dbdd0d3
 ---
 ![De Browser links met zijn drie tabs, het zoekvak, de mappenboom en de voorbeluisterstrook](/assets/img/wiki/browser-tree.webp)
 
@@ -26,6 +26,7 @@ De Browser toont je samplemappen, de inhoud van het huidige project en de plugin
 - Klik op een map om hem te openen of te sluiten. Rechtsklik erop voor een menu (alles inklappen, tonen in de bestandsbeheerder).
 - Klik op een audiobestand om het te horen. De voorbeluisterstrook onder de lijst toont de golfvorm. Klik op de strook om het bestand opnieuw te horen, of sleep vanaf de strook alsof het het bestand zelf is.
 - Het paneel boven de voorbeluisterstrook toont datum, grootte en pad van het geselecteerde bestand.
+- Elk audiobestand dat LYNX SHARE kan laden staat in de lijst: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A en AAC. Het filter `Audio` en het menu Bestandstypen gebruiken dezelfde lijst.
 
 ## Een sample gebruiken
 
@@ -40,7 +41,7 @@ De Browser toont je samplemappen, de inhoud van het huidige project en de plugin
 
 Met de laatste kun je verschillende samples ter plekke beluisteren terwijl het pattern speelt.
 
-Het rechtsklikmenu van een sample heeft ook `Naar de Playlist sturen als audioclip`, `Openen in een nieuw Sampler-kanaal`, `Openen in een nieuw Fruity Granulizer-kanaal`, `Openen in een nieuw Fruity Slicer-kanaal` en `Openen in een nieuw Slicex-kanaal`.
+Het rechtsklikmenu van een sample heeft ook `Naar de Playlist sturen als audioclip`, `Openen in een nieuw Sampler-kanaal`, `Openen in een nieuw Fruity Granulizer-kanaal`, `Openen in een nieuw Fruity Slicer-kanaal`, `Openen in een nieuw Slicex-kanaal` en `Sample analyseren...` (hieronder).
 
 ## Andere bestandstypen
 
@@ -59,6 +60,39 @@ Het onderdeel Plugindatabase toont de ingebouwde instrumenten en effecten van LY
 - Dubbelklik op een effect om het toe te voegen aan de geselecteerde [Mixer](/wiki/mixer/)-insert, of sleep het naar een insert of een effectslot.
 - Rechtsklik op een plugin en kies `Hernoemen...` om hem te hernoemen. Daar is standaard geen toets voor: `F2` is in FL Studio de toets voor de vorige zoektreffer.
 - Rechtsklik op een plugin en kies `Naar map verplaatsen` om plugins in mappen te sorteren. Het slotmenu van de Mixer en het toevoegmenu van het Channel Rack tonen dan elke hoofdmap.
+
+## Een sample analyseren
+
+`Extra › Sample analyseren...` opent een paneel dat een audiobestand leest en je vertelt hoe je het in het project kunt gebruiken. Het opent ook via het rechtsklikmenu van een sample in de Browser, het menu van een audioclip in de Playlist, het menu van een kanaal in het Channel Rack en de knop `Analyseren` van een recente download. Sleep een bestand of een link op het paneel, of klik op `Bestand openen...`.
+
+| Rij | Wat het toont |
+|---|---|
+| `Tempo` | Het tempo in BPM en hoe zeker de meting is, uit de tempogegevens van het bestand, de naam of de audio. ÷2 en ×2 corrigeren een meting op half of dubbel tempo |
+| `Toonsoort` | De toonsoort met de Camelot-code en de parallelle toonsoort, plus de toonsoort en toonladder om in te stellen in NewTone of Auto-Tune |
+| `Lengte` | De lengte in maten op het tempo van het project en op het eigen tempo van het bestand |
+| `Loudness` | De geïntegreerde loudness (LUFS) en de true peak |
+
+- `Gebruiken in project` zet het tempo en de toonsoort van het project op die van de sample (de aangevinkte; elk één stap voor ongedaan maken).
+- `Aanpassen aan het projecttempo` warpt de clip naar het tempo van het project met zijn eigen toonhoogte (Auto-warp). Een bestand komt eerst in de Playlist.
+- Sleep de golfvorm naar de Playlist of het Channel Rack, of gebruik `Naar Playlist sturen`, `Bewerken in de audio-editor...`, `Notities...` (Omzetten naar MIDI) en, voor een Playlist-clip, `Stems...`.
+
+De analyse draait op de achtergrond en wordt per bestand onthouden, dus als je het opnieuw opent zie je de waarden meteen.
+
+## Recente downloads
+
+Het onderdeel `Recente downloads`, na de Plugindatabase, toont de audiobestanden die in de laatste 30 dagen in je map Downloads zijn aangekomen, de nieuwste eerst, en de bestanden die door `Audio ophalen via een link...` zijn opgeslagen. Onvoltooide downloads blijven weg. Wijs naar een bestand en klik op `Analyseren` om het in het analysepaneel te openen.
+
+De map wordt pas bewaakt nadat je het onderdeel voor het eerst opent, met de wijzigingsmeldingen van het systeem. Als er een nieuw audiobestand binnenkomt, biedt een melding aan het te analyseren. Klik met rechts op het onderdeel voor `De map Downloads openen`, `De map Downloaded van LYNX openen`, `Audio ophalen via een link...` en `Hide Recent downloads (Settings › LYNX extras)`. De schakelaar is `Recente downloads in de Browser (LYNX)` bij de LYNX-extra's, standaard aan.
+
+## Audio ophalen via een link
+
+`Extra › Audio ophalen via een link...`, het veld `Ophalen via een link` van het analysepaneel, of een link die op het paneel wordt gesleept, slaat een bestand van het web op in `Documents/LYNX/Downloaded`, toont het onder Recente downloads en analyseert het.
+
+- Het accepteert directe links naar audiobestanden (`.wav`, `.mp3`, `.flac`, `.ogg`, `.m4a` en de andere audiotypen) en Internet Archive-items, waarbij het eerste originele audiobestand van het item wordt gekozen.
+- Al het andere wordt geweigerd: download het in plaats daarvan met je browser, en LYNX SHARE toont het onder Recente downloads.
+- Een bestand dat geen audio blijkt te zijn, wordt verwijderd. In de offlinemodus wordt niets opgehaald, en er wordt niets overschreven.
+
+Haal alleen audio op en gebruik alleen audio waarvoor je de rechten hebt: jij bent daarvoor verantwoordelijk, en ook voor het naleven van de voorwaarden van de site.
 
 ## De tab PROJECT
 

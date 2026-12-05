@@ -1,54 +1,4 @@
 {
-"fx-diptych": {
-"source": "c89cb02799",
-"intro": "Diptych ist der Dimension-Chorus von LYNX. Er schickt den Klang durch zwei modellierte Eimerketten-Verzögerungsleitungen (BBD), die ein langsamer LFO gegenläufig moduliert. So wird der Klang breiter und tiefer, ohne das übliche Chorus-Leiern. Jede Leitung hat ihren eigenen Compander, ihre Emphasis und Filter, daher atmet und kratzt der Klang bei heißerem Eingang wie die Rack-Geräte der 80er. Mit Cross-mix ganz aufgedreht ergeben linker und rechter Ausgang zusammen das trockene Signal, er bleibt also monosicher.",
-"controls": [
-[
-"Modus",
-"Die Tasten 1 bis 4 modulieren die Leitungen immer tiefer, von dezent bis deutlich. 1+4, 2+4 und 3+4 kombinieren zwei Tasten für eine tiefere, schnellere Modulation. Die maximale Tonhöhenänderung bleibt unter 8 Cent."
-],
-[
-"Input",
-"Pegel in die Verzögerungsleitungen, -12 dB bis +24 dB. Der Ausgang wird um denselben Betrag abgesenkt, der Pegel bleibt also gleich, während der Klang von sauber zu schmutzig wird."
-],
-[
-"Stereo / Mono",
-"Stereo schickt den linken Eingang durch eine Leitung und den rechten durch die andere. Mono speist die Summe beider Kanäle in beide Leitungen und beide Seiten."
-],
-[
-"In/Out-Anzeige",
-"Der Eingangspeak nach dem Input-Gain und der Ausgangspeak."
-],
-[
-"Compander-Anzeige",
-"Gain zeigt, wie stark der Kompressor einen leisen Eingang anhebt (nach oben) oder einen lauten zurückhält (nach unten); der Expander nach den Leitungen macht das rückgängig. Line zeigt den Pegel an der Grenze der Verzögerungsleitungen: Rot heißt, sie sättigen."
-],
-[
-"Anzeige Leitung A / Leitung B",
-"Die beiden Modulationen über zwei LFO-Zyklen, mit einem Punkt an der aktuellen LFO-Position, dazu Rate und Verzögerungsbereich des Modus."
-],
-[
-"Mix",
-"Verhältnis von trocken und Effekt. In der Mitte spielen beide mit vollem Pegel; ganz links nur trocken, ganz rechts nur Effekt."
-],
-[
-"Cross-mix",
-"Wie viel von der gegenüberliegenden Leitung, invertiert, jede Seite bekommt. Bei 100 % ist die Mono-Summe genau das trockene Signal; bei 0 hört jede Seite nur ihre eigene Leitung."
-],
-[
-"Noise",
-"Das Rauschen der Verzögerungsleitungen. Der Compander senkt es mit dem Signal ab, und bei Stille hört es auf."
-],
-[
-"Output",
-"Ausgangsanpassung, -12 dB bis +12 dB."
-]
-],
-"tips": [
-"Für 80er-Gesang mit dem Preset \"80s vocal\" (Modus 2) beginnen; für breite Gitarren \"Wide guitar\" (3+4) ausprobieren.",
-"Input anheben, bis die Line-Anzeige gerade Rot berührt, für einen wärmeren, raueren Klang; der Pegel bleibt gleich."
-]
-},
 "gen-3x-osc": {
 "source": "0b91d5342f",
 "intro": "3x Osc ist ein eingebauter Generator, den du zum Channel Rack hinzufügst. Er hat drei Oszillatoren, die du gegeneinander mischst und stimmst. Er ist ein schlichter Ausgangspunkt für Bässe, Leads und einfache Pads und öffnet beim Import eines .flp-Projekts die Einstellungen des passenden FL Studio-Plugins.",
@@ -795,9 +745,17 @@
 ]
 },
 "gen-morphine": {
-"source": "4724c81513",
-"intro": "Morphine ist ein additiver Generator auf Basis der Engine des gleichnamigen FL-Plugins: vier Generatoren, über eine Morph-Linie zu bis zu 128 Sinus-Oszillatoren pro Stimme kombiniert, dazu ein Noise-Sample-Player, dann Overdrive, Chorus, Delay, Reverb und ein Achtband-Equalizer. Das Noise-Sample wird zur Laufzeit aus deiner eigenen FL-Studio-Installation gelesen; wird es nicht gefunden, bleibt das Rauschen stumm. Eine neue Instanz startet vom Preset des Plugins in deiner eigenen FL-Studio-Installation, zum Hinzufügen muss FL Studio also installiert sein; sonst führt das Menü Add es als FL-Studio-pflichtig auf. Die Seiten für Generator, Morph-Linie und Modulation sind hier nicht bearbeitbar.",
+"source": "9ee704d8b0",
+"intro": "Morphine ist ein additiver Generator auf Basis der Engine des gleichnamigen FL-Plugins: vier Generatoren, über eine Morph-Linie zu bis zu 128 Sinus-Oszillatoren pro Stimme kombiniert, dazu ein Noise-Sample-Player, dann Overdrive, Chorus, Delay, Reverb und ein Achtband-Equalizer. Die Noise-Samples stammen aus deiner FL-Studio-Installation, wenn sie vorhanden ist; ohne FL Studio spielt LYNX SHARE ein eigenes Rauschen derselben Art. Die Liste Poly legt fest, wie viele Noten gleichzeitig spielen: Ein Preset auf Mono, wie viele Leads und Bässe von FL Studio, spielt immer nur eine Note, bei einem Akkord die letzte, genau wie in FL Studio. Die Seiten für Generator, Morph-Linie und Modulation sind hier nicht bearbeitbar.",
 "controls": [
+[
+"Poly",
+"Polyphonie: Mono spielt jeweils eine Note (eine neue Note übernimmt, und beim Loslassen kehrt der Klang zu einer noch gehaltenen Taste zurück); 2 bis 32 spielen Akkorde mit bis zu so vielen Stimmen."
+],
+[
+"Glide-Modus",
+"Wie Glide von Note zu Note gleitet, mit den vier Modi von FL Studio: Bend VT, Held VT, Bend ST und Held ST."
+],
 [
 "Transp, Fine, Bend",
 "Transposition, Feinstimmung und Pitchbend-Bereich."
@@ -5833,6 +5791,56 @@
 "tips": [
 "Das Display zeigt die linke und die rechte Modulationswelle, wie sie gegeneinander laufen.",
 "Lass Feedback für einen einfachen Chorus auf null und dreh es für eine Färbung wie bei einem Flanger auf."
+]
+},
+"fx-diptych": {
+"source": "c89cb02799",
+"intro": "Diptych ist der Dimension-Chorus von LYNX. Er schickt den Klang durch zwei modellierte Eimerketten-Verzögerungsleitungen (BBD), die ein langsamer LFO gegenläufig moduliert. So wird der Klang breiter und tiefer, ohne das übliche Chorus-Leiern. Jede Leitung hat ihren eigenen Compander, ihre Emphasis und Filter, daher atmet und kratzt der Klang bei heißerem Eingang wie die Rack-Geräte der 80er. Mit Cross-mix ganz aufgedreht ergeben linker und rechter Ausgang zusammen das trockene Signal, er bleibt also monosicher.",
+"controls": [
+[
+"Modus",
+"Die Tasten 1 bis 4 modulieren die Leitungen immer tiefer, von dezent bis deutlich. 1+4, 2+4 und 3+4 kombinieren zwei Tasten für eine tiefere, schnellere Modulation. Die maximale Tonhöhenänderung bleibt unter 8 Cent."
+],
+[
+"Eingang",
+"Pegel in die Verzögerungsleitungen, -12 dB bis +24 dB. Der Ausgang wird um denselben Betrag abgesenkt, der Pegel bleibt also gleich, während der Klang von sauber zu schmutzig wird."
+],
+[
+"Stereo / Mono",
+"Stereo schickt den linken Eingang durch eine Leitung und den rechten durch die andere. Mono speist die Summe beider Kanäle in beide Leitungen und beide Seiten."
+],
+[
+"In / Out meter",
+"Der Eingangspeak nach dem Input-Gain und der Ausgangspeak."
+],
+[
+"Compander meter",
+"Gain zeigt, wie stark der Kompressor einen leisen Eingang anhebt (nach oben) oder einen lauten zurückhält (nach unten); der Expander nach den Leitungen macht das rückgängig. Line zeigt den Pegel an der Grenze der Verzögerungsleitungen: Rot heißt, sie sättigen."
+],
+[
+"Line A / Line B display",
+"Die beiden Modulationen über zwei LFO-Zyklen, mit einem Punkt an der aktuellen LFO-Position, dazu Rate und Verzögerungsbereich des Modus."
+],
+[
+"Mix",
+"Verhältnis von trocken und Effekt. In der Mitte spielen beide mit vollem Pegel; ganz links nur trocken, ganz rechts nur Effekt."
+],
+[
+"Kreuzmischung",
+"Wie viel von der gegenüberliegenden Leitung, invertiert, jede Seite bekommt. Bei 100 % ist die Mono-Summe genau das trockene Signal; bei 0 hört jede Seite nur ihre eigene Leitung."
+],
+[
+"Rauschen",
+"Das Rauschen der Verzögerungsleitungen. Der Compander senkt es mit dem Signal ab, und bei Stille hört es auf."
+],
+[
+"Ausgang",
+"Ausgangsanpassung, -12 dB bis +12 dB."
+]
+],
+"tips": [
+"Für 80er-Gesang mit dem Preset \"80s vocal\" (Modus 2) beginnen; für breite Gitarren \"Wide guitar\" (3+4) ausprobieren.",
+"Input anheben, bis die Line-Anzeige gerade Rot berührt, für einen wärmeren, raueren Klang; der Pegel bleibt gleich."
 ]
 },
 "fx-effector": {

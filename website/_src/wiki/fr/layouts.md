@@ -1,5 +1,5 @@
 ---
-source: 70925230fe
+source: 686cbe39d7
 ---
 ![La disposition par lancement de clips : une grille de clips et de scènes à gauche, la Pipette et la Playlist à droite](/assets/img/cliplaunch.webp)
 
@@ -40,11 +40,12 @@ Faites un clic droit sur un clip pour ses réglages.
 | `Legato (garder la position)` | Le clip reprend la position de lecture du clip joué avant lui sur cette piste |
 | `Boucle` | Actif : le clip se répète. Désactivé : il joue une fois, puis la piste s'arrête |
 | `Action suivante` | Ce qui se passe après le clip : deux actions avec une probabilité chacune, et le délai après lequel elles agissent |
+| `Créer une chaîne d'actions suivantes` | Avec plusieurs clips sélectionnés : chacun joue une fois et passe au suivant, et le dernier retourne au premier, comme dans Ableton Live |
 | `Delete` | Vide l'emplacement |
 
 Faites un clic droit sur un emplacement vide pour `Bouton d'arrêt (une scène arrête cette piste ici)`. Un clic sur le carré à gauche d'un emplacement vide arrête cette piste. Faites un clic droit sur une scène pour `Insérer une scène`, `Ajouter une scène en dessous`, `Supprimer la scène`, `Renommer la scène...` et le tempo de la scène.
 
-Les clips peuvent être coupés, copiés, collés et dupliqués (`Ctrl+D`) depuis leur menu, et glissés entre les emplacements et vers ou depuis la Playlist. Un pattern ou un sample glissé depuis le Browser, ou des fichiers audio déposés depuis l'extérieur, remplissent l'emplacement où ils arrivent. Le menu d'une scène propose aussi `Dupliquer` et `Capturer et insérer une scène`, qui place les clips en cours de lecture dans une nouvelle scène. `Vue › Tempo et signature rythmique des scènes` affiche un tempo et une signature rythmique pour chaque scène.
+Les clips peuvent être coupés, copiés, collés et dupliqués (`Ctrl+D`) depuis leur menu, et glissés entre les emplacements et vers ou depuis la Playlist. Un pattern ou un sample glissé depuis le Browser, ou des fichiers audio déposés depuis l'extérieur, remplissent l'emplacement où ils arrivent, et l'audio déposé est calé sur le tempo du projet. Le menu d'une scène propose aussi `Dupliquer` et `Capturer et insérer une scène`, qui place les clips en cours de lecture dans une nouvelle scène. `Vue › Tempo et signature rythmique des scènes` affiche un tempo et une signature rythmique pour chaque scène.
 
 Le menu de l'emplacement a aussi deux options pour toute la grille : `Rendre les pistes à la Playlist à l'arrêt du transport` et `Actions suivantes sur toute la grille`.
 
@@ -53,6 +54,7 @@ Le menu de l'emplacement a aussi deux options pour toute la grille : `Rendre les
 | Se déplacer | Flèches | Sélectionne un autre emplacement |
 | Lancer un clip | `Enter` | Lance le clip sélectionné |
 | Lancer une scène | `Ctrl+Enter` | Lance la scène sélectionnée |
+| Créer une chaîne d'actions suivantes | `Ctrl+Shift+Enter` | Enchaîne les clips sélectionnés |
 | Supprimer un clip | `Del` | Vide l'emplacement sélectionné |
 | Draw Mode | `B` | Un glissement dans un couloir d'automation dessine des paliers aussi larges que la grille, ou à main levée avec le magnétisme désactivé ou `Alt` maintenu, comme dans Ableton Live. Aussi dans `Options` |
 

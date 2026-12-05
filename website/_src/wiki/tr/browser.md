@@ -1,5 +1,5 @@
 ---
-source: 6c5f1723f9
+source: 2b6dbdd0d3
 ---
 ![Solda üç sekmesi, arama kutusu, klasör ağacı ve önizleme şeridiyle Browser](/assets/img/wiki/browser-tree.webp)
 
@@ -26,6 +26,7 @@ Browser; sample klasörlerinizi, geçerli projenin içeriğini ve LYNX SHARE'in 
 - Bir klasörü açmak veya kapatmak için üzerine tıklayın. Menü için sağ tıklayın (tümünü daralt, dosya yöneticisinde göster).
 - Dinlemek için bir ses dosyasına tıklayın. Listenin altındaki önizleme şeridi dosyanın dalga formunu gösterir. Dosyayı yeniden dinlemek için şeride tıklayın ya da dosyaymış gibi şeritten sürükleyin.
 - Önizleme şeridinin üstündeki panel, seçili dosyanın tarihini, boyutunu ve yolunu gösterir.
+- LYNX SHARE'in yükleyebildiği her ses dosyası listelenir: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A ve AAC. `Ses` filtresi ve Dosya türleri menüsü aynı listeyi kullanır.
 
 ## Sample kullanma
 
@@ -40,7 +41,7 @@ Browser; sample klasörlerinizi, geçerli projenin içeriğini ve LYNX SHARE'in 
 
 Sonuncusu, pattern çalarken farklı sample'ları yerinde denemenizi sağlar.
 
-Bir sample'ın sağ tık menüsünde ayrıca `Playlist'e ses klibi olarak gönder`, `Yeni Sampler kanalında aç`, `Yeni Fruity Granulizer kanalında aç`, `Yeni Fruity Slicer kanalında aç` ve `Yeni Slicex kanalında aç` bulunur.
+Bir sample'ın sağ tık menüsünde ayrıca `Playlist'e ses klibi olarak gönder`, `Yeni Sampler kanalında aç`, `Yeni Fruity Granulizer kanalında aç`, `Yeni Fruity Slicer kanalında aç`, `Yeni Slicex kanalında aç` ve `Sample'ı analiz et...` (aşağıda) bulunur.
 
 ## Diğer dosya türleri
 
@@ -59,6 +60,39 @@ Plugin veritabanı girdisi, LYNX SHARE'in dahili enstrümanlarını ve efektleri
 - Bir efekte çift tıklayın, seçili [Mixer](/wiki/mixer/) insert'ine eklenir; ya da bir insert'in veya efekt yuvasının üstüne sürükleyin.
 - Bir plugin'i yeniden adlandırmak için ona sağ tıklayıp `Yeniden adlandır...` seçeneğini seçin. Bunun varsayılan bir tuşu yoktur: `F2`, FL Studio'da önceki arama eşleşmesinin tuşudur.
 - Plugin'leri klasörlere ayırmak için bir plugin'e sağ tıklayıp `Klasöre taşı` seçeneğini seçin. Mixer'in yuva menüsü ve Channel Rack'in ekleme menüsü de her üst klasörü listeler.
+
+## Sample'ı analiz etme
+
+`Araçlar › Sample'ı analiz et...` bir ses dosyasını okuyan ve projede nasıl kullanacağınızı söyleyen bir panel açar. Panel ayrıca Browser'daki bir sample'ın sağ tık menüsünden, Playlist'teki bir ses klibinin menüsünden, bir Channel rack kanalının menüsünden ve son indirilen bir dosyanın `Analiz et` düğmesinden açılır. Panele bir dosya veya bağlantı bırakın ya da `Dosya aç...` düğmesine tıklayın.
+
+| Satır | Ne gösterir |
+|---|---|
+| `Tempo` | BPM cinsinden tempo ve okumanın ne kadar güvenilir olduğu; dosyanın tempo verisinden, adından veya sesinden. ÷2 ve ×2 yarı veya çift hızdaki bir okumayı düzeltir |
+| `Ton` | Camelot kodu ve ilişkili tonuyla ton; ayrıca NewTone veya Auto-Tune'da ayarlanacak ton ve gam |
+| `Uzunluk` | Projenin temposunda ve dosyanın kendi temposunda ölçü cinsinden uzunluk |
+| `Loudness` | Entegre ses yüksekliği (LUFS) ve true peak |
+
+- `Projede kullan` projenin temposunu ve tonunu sample'ınkine ayarlar (işaretli olanlar; her biri için bir geri alma adımı).
+- `Proje temposuna uydur` klibi kendi perdesinde proje temposuna warp eder (Auto-warp). Bir dosya önce Playlist'e eklenir.
+- Dalga formunu Playlist'e veya Channel rack'e sürükleyin ya da `Playlist'e gönder`, `Ses editöründe düzenle...`, `Notlar...` (Convert to MIDI) ve bir Playlist klibi için `Stem'ler...` seçeneklerini kullanın.
+
+Analiz arka planda çalışır ve her dosya için hatırlanır; bu yüzden dosyayı yeniden açmak değerleri hemen gösterir.
+
+## Son indirilenler
+
+Plugin veritabanından sonra gelen `Son indirilenler` girdisi, İndirilenler klasörünüze son 30 günde gelen ses dosyalarını, en yenisi başta olacak şekilde, ve `Bağlantıdan ses indir...` ile kaydedilen dosyaları listeler. Bitmemiş indirmeler hariç tutulur. Bir dosyanın üzerine gelip `Analiz et` düğmesine tıklayarak onu analiz panelinde açın.
+
+Klasör yalnızca girdiyi ilk kez açtıktan sonra, sistemin değişiklik bildirimleriyle izlenir. Yeni bir ses dosyası geldiğinde bir bildirim onu analiz etmeyi önerir. Girdiye sağ tıklayınca `İndirilenler klasörünü aç`, `LYNX'in Downloaded klasörünü aç`, `Bağlantıdan ses indir...` ve `Hide Recent downloads (Settings › LYNX extras)` seçenekleri çıkar. Anahtar, LYNX ekstralarındaki `Browser'da son indirilenler (LYNX)` ayarıdır ve varsayılan olarak açıktır.
+
+## Bağlantıdan ses indirme
+
+`Araçlar › Bağlantıdan ses indir...`, analiz panelinin `Bağlantıdan indir` alanı veya panele bırakılan bir bağlantı, web'den bir dosyayı `Documents/LYNX/Downloaded` içine kaydeder, Son indirilenler altında listeler ve analiz eder.
+
+- Ses dosyalarına doğrudan bağlantıları (`.wav`, `.mp3`, `.flac`, `.ogg`, `.m4a` ve diğer ses türleri) ve Internet Archive öğelerini kabul eder; öğenin ilk özgün ses dosyasını seçer.
+- Başka her şey reddedilir: onu tarayıcınızla indirin, LYNX SHARE de Son indirilenler altında listeler.
+- Ses olmadığı anlaşılan bir dosya silinir. Çevrimdışı modda hiçbir şey alınmaz ve hiçbir şeyin üzerine yazılmaz.
+
+Yalnızca haklarına sahip olduğunuz sesi alın ve kullanın: bundan ve sitenin koşullarına uymaktan siz sorumlusunuz.
 
 ## PROJE sekmesi
 

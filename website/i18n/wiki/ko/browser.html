@@ -5,16 +5,28 @@
 <h2 id="tabs">탭</h2>
 <div class="tablewrap"><table><thead><tr><th>탭</th><th>보여 주는 것</th></tr></thead><tbody><tr><td>전체</td><td>현재 프로젝트, 플러그인 데이터베이스, 모든 샘플 폴더</td></tr><tr><td>프로젝트</td><td>현재 프로젝트가 쓰는 것만: 패턴, 이펙트, 제너레이터, 오토메이션, 오디오 파일</td></tr><tr><td>별표</td><td>별표를 붙인 파일과 폴더(우클릭한 다음 <code>별표</code>)</td></tr></tbody></table></div>
 <h2 id="browse-and-preview">탐색과 미리 듣기</h2>
-<ul><li>폴더를 클릭하면 열리거나 닫힙니다. 우클릭하면 메뉴가 나옵니다(모두 접기, 파일 관리자에서 보기).</li><li>오디오 파일을 클릭하면 소리가 납니다. 목록 아래의 미리 듣기 막대에 파형이 표시됩니다. 막대를 클릭하면 파일을 다시 들을 수 있고, 막대에서 끌면 파일을 끄는 것과 같습니다.</li><li>미리 듣기 막대 위의 패널에는 선택한 파일의 날짜, 크기, 경로가 표시됩니다.</li></ul>
+<ul><li>폴더를 클릭하면 열리거나 닫힙니다. 우클릭하면 메뉴가 나옵니다(모두 접기, 파일 관리자에서 보기).</li><li>오디오 파일을 클릭하면 소리가 납니다. 목록 아래의 미리 듣기 막대에 파형이 표시됩니다. 막대를 클릭하면 파일을 다시 들을 수 있고, 막대에서 끌면 파일을 끄는 것과 같습니다.</li><li>미리 듣기 막대 위의 패널에는 선택한 파일의 날짜, 크기, 경로가 표시됩니다.</li><li>LYNX SHARE가 불러올 수 있는 오디오 파일은 모두 표시됩니다: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A, AAC. <code>오디오</code> 필터와 파일 형식 메뉴도 같은 목록을 씁니다.</li></ul>
 <h2 id="use-a-sample">샘플 사용하기</h2>
 <div class="tablewrap"><table><thead><tr><th>동작</th><th>결과</th></tr></thead><tbody><tr><td>더블 클릭</td><td>FL Studio처럼 파일을 다시 미리 듣습니다. LYNX 추가 기능 <code>브라우저에서 샘플을 더블클릭하면 새 채널에 추가 (LYNX)</code> 항목이 켜져 있으면, 그리고 클립 실행 레이아웃에서는 항상 샘플이 담긴 새 채널을 추가합니다</td></tr><tr><td>우클릭 › <code>새 채널에서 열기</code></td><td>샘플이 담긴 새 채널</td></tr><tr><td>채널 랙으로 끌기</td><td>새 채널. 행에 놓으면 그 행에 불러옴</td></tr><tr><td>플레이리스트로 끌기</td><td>오디오 클립</td></tr><tr><td><code>Enter</code></td><td>선택한 채널에 파일을 불러옴</td></tr><tr><td><code>Shift+Up</code> / <code>Shift+Down</code></td><td>이전 또는 다음 파일로 넘어가 선택한 채널에 불러옴</td></tr></tbody></table></div>
 <p>마지막 방법을 쓰면 패턴이 재생되는 동안 그 자리에서 여러 샘플을 바꿔 가며 들어 볼 수 있습니다.</p>
-<p>샘플의 우클릭 메뉴에는 <code>플레이리스트에 오디오 클립으로 보내기</code>, <code>새 샘플러 채널에서 열기</code>, <code>새 Fruity Granulizer 채널에서 열기</code>, <code>새 Fruity Slicer 채널에서 열기</code>, <code>새 Slicex 채널에서 열기</code> 항목도 있습니다.</p>
+<p>샘플의 우클릭 메뉴에는 <code>플레이리스트에 오디오 클립으로 보내기</code>, <code>새 샘플러 채널에서 열기</code>, <code>새 Fruity Granulizer 채널에서 열기</code>, <code>새 Fruity Slicer 채널에서 열기</code>, <code>새 Slicex 채널에서 열기</code>, <code>샘플 분석...</code>(아래) 항목도 있습니다.</p>
 <h2 id="other-file-types">그 밖의 파일 형식</h2>
 <ul><li><strong>프로젝트</strong>: 더블 클릭하면 열립니다.</li><li><strong>MIDI 파일</strong>: 더블 클릭하면 프로젝트로 열립니다.</li><li><strong>SoundFont 또는 SFZ</strong>: 클릭하면 미리 듣고, 더블 클릭하면 LYNX Soundfont 채널을 만듭니다(선택한 채널이 있으면 거기에 불러옵니다). <code>.sf2</code>나 <code>.sf3</code>는 우클릭 › <code>DirectWave에서 열기</code> 항목이 프리셋을 새 DirectWave 채널로 열고, <code>선택한 DirectWave로 보내기</code> 항목이 선택한 DirectWave 채널에 불러옵니다.</li><li><strong>DirectWave, GigaStudio, Kontakt 악기</strong>(<code>.dwp</code>, <code>.dwb</code>, <code>.gig</code>, 보호되지 않은 <code>.nki</code>): 더블 클릭하거나 우클릭 › <code>새 채널에서 열기</code> 항목을 선택하면 그 악기로 DirectWave 채널을 만들고, <code>선택한 채널로 보내기</code> 항목은 선택한 DirectWave 채널에 불러옵니다. 악기가 여러 개 든 <code>.gig</code>는 어느 것을 쓸지 묻습니다. 보호된 Kontakt 라이브러리는 열지 않습니다.</li><li><strong>믹서 프리셋</strong>: 더블 클릭하면 선택한 믹서 인서트에 불러오고, 인서트로 끌어다 놓아도 됩니다.</li><li><strong>이펙트 프리셋</strong>: 믹서 인서트로 끌어다 놓습니다.</li></ul>
 <h2 id="plugin-database">플러그인 데이터베이스</h2>
 <p>플러그인 데이터베이스 항목에는 LYNX SHARE의 내장 악기와 이펙트, 설치된 플러그인이 나열됩니다. <code>Shift+F8</code> 키를 누르면 바로 이동합니다.</p>
 <ul><li>악기를 더블 클릭하면 새 채널로 추가되고, 채널 랙으로 끌어다 놓아도 됩니다.</li><li>이펙트를 더블 클릭하면 선택한 <a href="/wiki/mixer/">믹서</a> 인서트에 추가되고, 인서트나 이펙트 슬롯으로 끌어다 놓아도 됩니다.</li><li>플러그인을 우클릭하고 <code>이름 변경...</code> 항목을 선택하면 이름을 바꿉니다. 기본으로는 키가 없습니다. <code>F2</code> 키는 FL Studio에서 이전 검색 결과로 가는 키입니다.</li><li>플러그인을 우클릭하고 <code>폴더로 이동</code> 항목을 선택하면 플러그인을 폴더별로 정리할 수 있습니다. 그러면 믹서의 슬롯 메뉴와 채널 랙의 추가 메뉴에 최상위 폴더가 하나씩 나타납니다.</li></ul>
+<h2 id="analyse-a-sample">샘플 분석하기</h2>
+<p><code>도구 › 샘플 분석...</code>은 오디오 파일을 읽고 프로젝트에서 어떻게 쓰면 되는지 알려 주는 패널을 엽니다. 브라우저에서 샘플의 우클릭 메뉴, 플레이리스트에서 오디오 클립의 메뉴, 채널 랙에서 채널의 메뉴, 최근 다운로드의 <code>분석</code> 버튼으로도 열 수 있습니다. 파일이나 링크를 패널에 놓거나 <code>파일 열기...</code>을 클릭합니다.</p>
+<div class="tablewrap"><table><thead><tr><th>행</th><th>표시되는 내용</th></tr></thead><tbody><tr><td><code>템포</code></td><td>BPM 단위의 템포와 판독이 얼마나 확실한지. 파일의 템포 정보, 이름, 또는 오디오에서 구합니다. ÷2와 ×2로 절반이나 두 배 속도로 읽힌 값을 바로잡습니다</td></tr><tr><td><code>키</code></td><td>Camelot 코드와 관계조가 붙은 키, 그리고 NewTone이나 Auto-Tune에 설정할 키와 스케일</td></tr><tr><td><code>길이</code></td><td>프로젝트 템포에서의 마디 수와 파일 자체 템포에서의 마디 수</td></tr><tr><td><code>라우드니스</code></td><td>통합 라우드니스(LUFS)와 트루 피크</td></tr></tbody></table></div>
+<ul><li><code>프로젝트에 사용</code>는 프로젝트의 템포와 키를 샘플의 것으로 맞춥니다(체크한 항목만, 각각 실행 취소 한 단계).</li><li><code>프로젝트 템포에 맞추기</code>는 클립을 원래 음높이 그대로 프로젝트 템포에 워프합니다(Auto-warp). 파일은 먼저 플레이리스트에 추가됩니다.</li><li>파형을 플레이리스트나 채널 랙으로 끌어 놓거나, <code>플레이리스트로 보내기</code>, <code>오디오 에디터에서 편집...</code>, <code>메모...</code>(MIDI로 변환), 플레이리스트 클립이라면 <code>스템...</code>를 사용합니다.</li></ul>
+<p>분석은 백그라운드에서 실행되고 파일마다 기억되므로, 다시 열면 값이 바로 표시됩니다.</p>
+<h2 id="recent-downloads">최근 다운로드</h2>
+<p>플러그인 데이터베이스 다음에 있는 <code>최근 다운로드</code> 항목에는 최근 30일 동안 다운로드 폴더에 들어온 오디오 파일이 최신순으로 나열되고, <code>링크에서 오디오 가져오기...</code>로 저장한 파일도 함께 나열됩니다. 아직 끝나지 않은 다운로드는 제외됩니다. 파일에 마우스를 올리고 <code>분석</code>를 클릭하면 분석 패널에서 엽니다.</p>
+<p>폴더는 이 항목을 처음 연 뒤에만, 시스템의 변경 알림으로 감시됩니다. 새 오디오 파일이 들어오면 알림이 분석을 제안합니다. 항목을 우클릭하면 <code>다운로드 폴더 열기</code>, <code>LYNX의 Downloaded 폴더 열기</code>, <code>링크에서 오디오 가져오기...</code>, <code>Hide Recent downloads (Settings › LYNX extras)</code>가 나옵니다. 스위치는 LYNX 추가 기능의 <code>브라우저의 최근 다운로드 (LYNX)</code>이며 기본적으로 켜져 있습니다.</p>
+<h2 id="get-audio-from-a-link">링크에서 오디오 가져오기</h2>
+<p><code>도구 › 링크에서 오디오 가져오기...</code>, 분석 패널의 <code>링크에서 가져오기</code> 입력란, 또는 패널에 놓은 링크는 웹의 파일을 <code>Documents/LYNX/Downloaded</code>에 저장하고, 최근 다운로드에 나열하고, 분석합니다.</p>
+<ul><li>오디오 파일로 바로 연결되는 링크(<code>.wav</code>, <code>.mp3</code>, <code>.flac</code>, <code>.ogg</code>, <code>.m4a</code> 등의 오디오 형식)와 Internet Archive 항목을 받습니다. 항목에서는 첫 번째 원본 오디오 파일을 고릅니다.</li><li>그 밖의 것은 거부됩니다. 대신 브라우저로 다운로드하세요. LYNX SHARE가 최근 다운로드에 나열합니다.</li><li>오디오가 아닌 것으로 밝혀진 파일은 삭제됩니다. 오프라인 모드에서는 아무것도 가져오지 않고, 아무것도 덮어쓰지 않습니다.</li></ul>
+<p>사용할 권리가 있는 오디오만 가져와 사용하세요. 그에 대한 책임과 사이트의 약관을 지킬 책임은 사용자에게 있습니다.</p>
 <h2 id="the-project-tab">프로젝트 탭</h2>
 <p>여기에 나열된 패턴은 클릭하면 현재 패턴이 되고, 더블 클릭하면 <a href="/wiki/piano-roll/">피아노 롤</a>에서 열리며, 플레이리스트로 끌어다 놓을 수도 있습니다. 현재 프로젝트 섹션에는 실행 취소 기록도 나옵니다. 단계를 클릭하면 그 시점으로 돌아갑니다.</p>
 <h2 id="search">검색</h2>

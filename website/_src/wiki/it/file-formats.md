@@ -1,5 +1,5 @@
 ---
-source: 8955d45708
+source: cac8c5d026
 ---
 LYNX SHARE salva i progetti come file `.lynx`. Apre anche i progetti di altri programmi, carica i comuni file audio ed esporta audio, MIDI e progetti per altri programmi. La tabella elenca ogni formato della 0.1.33 alpha.
 
@@ -33,7 +33,7 @@ Un progetto aperto dal formato di un altro programma è un'importazione. `File �
 | `.ogg` | Come sample o come clip audio | `File › Esporta › File OGG...` | |
 | `.flac` | Come sample o come clip audio | `File › Esporta › File FLAC...`, compressione da 0 a 8 | Senza perdita a ogni livello |
 | `.aif`, `.aiff` | Come sample o come clip audio | `File › Esporta › File AIFF...`, 16 bit o 24 bit | |
-| `.m4a`, `.aac` | Come sample o come clip audio | `File › Esporta › File M4A...` (`.m4a`) | AAC (e Apple Lossless in `.m4a`). Aperto con il decoder del sistema su Windows e macOS; su Linux con ffmpeg, se è installato (altrimenti LYNX SHARE spiega come installarlo). Esportazione: AAC con l'encoder del sistema su Windows e macOS; non offerto su Linux |
+| `.m4a`, `.aac` | Come sample o come clip audio | `File › Esporta › File M4A...` (`.m4a`) | AAC (e Apple Lossless in `.m4a`). Aperto con il decoder del sistema su Windows e macOS; su Linux con ffmpeg, se è installato (altrimenti LYNX SHARE spiega come installarlo). Elencato nel Browser come gli altri sample. Esportazione: AAC con l'encoder del sistema su Windows e macOS; non offerto su Linux |
 | `.wv` | Come sample | No | Sample WavPack, come distribuiti nei pacchetti di FL Studio |
 | `.sf2`, `.sf3` | Suonati da LYNX Soundfont. Un preset si apre anche come programma DirectWave: `Apri in DirectWave` o `Invia al DirectWave selezionato` nel Browser, o `Apri programma / bank...` di DirectWave | No | SoundFont. Come programma DirectWave, zone, loop, accordatura, inviluppo del volume, filtro, inviluppo di modulazione e vibrato vengono riportati sui controlli di DirectWave |
 | `.dwp`, `.dwb` | Doppio clic nel Browser, un trascinamento sul Channel Rack, o `Apri programma / bank...` di DirectWave | Salvataggio di programmi e banchi di DirectWave | Programmi e banchi di DirectWave. I sample vengono cercati dove li cerca DirectWave |

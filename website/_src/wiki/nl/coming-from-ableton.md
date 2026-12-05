@@ -1,5 +1,5 @@
 ---
-source: 81ddbe70f0
+source: 21b5d51f12
 ---
 ![De Clip-launch-indeling: een clipraster met scènes naast de Playlist](/assets/img/cliplaunch.webp)
 
@@ -58,11 +58,15 @@ Een slot bevat een patternclip of een audioclip.
 
 Follow actions lopen af na een aantal maten of doorgangen van de clip. De acties zijn `Geen actie`, `Stop`, `Opnieuw afspelen`, `Vorige`, `Volgende`, `Eerste`, `Laatste`, `Willekeurig` en `Overig`. Een schakelaar zet follow actions voor het hele raster aan of uit.
 
+Selecteer meerdere clips en kies `Vervolgactieketen maken` in hun menu (`Ctrl+Shift+Enter`), zoals in Live: elke clip speelt één keer en gaat door naar de volgende, en de laatste springt terug naar de eerste. Audio die in het raster of de Playlist van de Clip-launch-indeling wordt neergezet, wordt gewarpt naar het tempo van het project (`Audio die in de Clip-launch-indeling wordt gesleept volgt het tempo` bij de LYNX-extra's).
+
 ## Wat uit een .als wordt geïmporteerd
 
 - MIDI-, audio-, groeps- en returntracks, tempo, maatsoort, locators, de loop, mixerinstellingen (volume, pan, mute, solo, sends) en hun automatisering.
 - VST2- en VST3-plugins met hun staat, als dezelfde plugin is geïnstalleerd. Zie [Plugins van derden](/wiki/plugins/).
 - Session-clips en scènes, in het clipraster, met hun startmodus, kwantisering, legato, loop, follow actions en stopknoppen. Om ze in plaats daarvan op de Playlist te zetten, één sectie per scène, wijzig je `Sessieclips uit Live-sets` in `Opties › Algemene instellingen...`.
+- MIDI-clipenveloppen (de clipautomatisering van Live), als eventbanen van het pattern van de clip. Enveloppen van devices die niet worden omgezet staan in het rapport.
+- De noten buiten de grenzen van een clip. Een clip die één keer speelt behoudt ze, zodat ze terugkomen als je de grenzen verplaatst en als de set opnieuw wordt geëxporteerd.
 - Warp-markeringen.
 
 ## Een .als exporteren
@@ -79,6 +83,7 @@ Follow actions lopen af na een aantal maten of doorgangen van de clip. De acties
 | Groepen, returns en sends | Routes van insert naar insert |
 | VST2- en VST3-plugins met hun staat | |
 | Markers, en automatisering van volume, pan en tempo | |
+| MIDI-clipenveloppen van het volume, de pan en de sends van de track | |
 | Het clipraster als Session-clips en scènes, racks en Drum Racks | |
 
 Een rapport na de export toont wat is weggelaten.

@@ -1,5 +1,5 @@
 ---
-source: 81ddbe70f0
+source: 21b5d51f12
 ---
 ![O layout de disparo de clipes: uma grade de clipes com cenas ao lado da Playlist](/assets/img/cliplaunch.webp)
 
@@ -58,11 +58,15 @@ Um slot guarda um clipe de pattern ou um clipe de áudio.
 
 As follow actions rodam depois de um número de compassos ou de passagens do clipe. As ações são `Nenhuma ação`, `Parar`, `Tocar de novo`, `Anterior`, `Próx.`, `Primeiro`, `Último`, `Qualquer` e `Outros`. Uma chave liga ou desliga as follow actions para a grade inteira.
 
+Selecione vários clipes e escolha `Criar cadeia de ações seguintes` no menu deles (`Ctrl+Shift+Enter`), como no Live: cada clipe toca uma vez e segue para o próximo, e o último volta ao primeiro. O áudio solto na grade ou na Playlist do layout Clip-launch é ajustado ao andamento do projeto (`Áudio solto no layout Clip-launch segue o tempo` nos extras do LYNX).
+
 ## O que é importado de um .als
 
 - Faixas MIDI, de áudio, de grupo e de retorno, tempo, fórmula de compasso, locators, o loop, configurações do mixer (volume, pan, mudo, solo, sends) e a automação delas.
 - Plugins VST2 e VST3 com o estado deles, se o mesmo plugin estiver instalado. Veja [Plugins de terceiros](/wiki/plugins/).
 - Clipes de Session e cenas, na grade de clipes, com o modo de disparo, a quantização, o legato, o loop, as follow actions e os botões de parada. Para colocá-los na Playlist, uma seção por cena, mude `Clipes de sessão de sets do Live` em `Opções › Configurações gerais...`.
+- Envelopes de clipes MIDI (a automação de clipes do Live), como faixas de eventos do pattern do clipe. Os envelopes de dispositivos que não são convertidos são listados no relatório.
+- As notas fora das bordas de um clipe. Um clipe que toca uma vez só as mantém, então elas voltam quando você move as bordas e quando o set é exportado de novo.
 - Marcadores de warp.
 
 ## Exportar um .als
@@ -79,6 +83,7 @@ As follow actions rodam depois de um número de compassos ou de passagens do cli
 | Grupos, retornos e sends | Rotas de insert para insert |
 | Plugins VST2 e VST3 com o estado deles | |
 | Marcadores e automação de volume, pan e tempo | |
+| Envelopes de clipes MIDI do volume, do pan e dos envios da faixa | |
 | A grade de clipes como clipes de Session e cenas, racks e Drum Racks | |
 
 Um relatório depois da exportação lista o que ficou de fora.

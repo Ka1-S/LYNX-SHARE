@@ -1,5 +1,5 @@
 ---
-source: 8955d45708
+source: cac8c5d026
 ---
 LYNX SHARE projeleri `.lynx` dosyası olarak kaydeder. Ayrıca başka programların projelerini açar, yaygın ses dosyalarını yükler ve ses, MIDI ve diğer programlar için projeleri dışa aktarır. Tablo, 0.1.33 alpha sürümünün bütün formatlarını listeler.
 
@@ -33,7 +33,7 @@ Başka bir programın formatından açılan proje bir içe aktarmadır. `Dosya �
 | `.ogg` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › OGG dosyası...` | |
 | `.flac` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › FLAC dosyası...`, sıkıştırma 0 ile 8 arası | Her düzeyde kayıpsız |
 | `.aif`, `.aiff` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › AIFF dosyası...`, 16 bit veya 24 bit | |
-| `.m4a`, `.aac` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › M4A dosyası...` (`.m4a`) | AAC (ve `.m4a` içinde Apple Lossless). Windows ve macOS'ta sistemin kod çözücüsüyle açılır; Linux'ta ffmpeg kuruluysa onunla (değilse LYNX SHARE nasıl kurulacağını söyler). Dışa aktarma: Windows ve macOS'ta sistemin kodlayıcısıyla AAC; Linux'ta sunulmaz |
+| `.m4a`, `.aac` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › M4A dosyası...` (`.m4a`) | AAC (ve `.m4a` içinde Apple Lossless). Windows ve macOS'ta sistemin kod çözücüsüyle açılır; Linux'ta ffmpeg kuruluysa onunla (değilse LYNX SHARE nasıl kurulacağını söyler). Browser'da diğer sample'lar gibi listelenir. Dışa aktarma: Windows ve macOS'ta sistemin kodlayıcısıyla AAC; Linux'ta sunulmaz |
 | `.wv` | Sample olarak | Hayır | FL Studio'nun paketlerinde gelen WavPack sample'ları |
 | `.sf2`, `.sf3` | LYNX Soundfont ile çalınır. Bir preset DirectWave programı olarak da açılır: Browser'daki `DirectWave'de aç` veya `Seçili DirectWave'e gönder` ya da DirectWave'in `Program / bank aç...` komutu | Hayır | SoundFont'lar. DirectWave programı olarak bölgeler, loop'lar, akort, ses seviyesi zarfı, filtre, modülasyon zarfı ve vibrato DirectWave'in kontrollerine aktarılır |
 | `.dwp`, `.dwb` | Browser'da çift tıklama, Channel Rack'e bırakma veya DirectWave'in `Program / bank aç...` komutu | DirectWave'in program ve banka kaydı | DirectWave programları ve bankaları. Sample'lar DirectWave'in aradığı yerlerde aranır |

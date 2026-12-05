@@ -1,5 +1,5 @@
 ---
-source: b826381f9b
+source: fa1e3176f6
 ---
 ![A página General da janela Configurações, com as abas de página ao longo do topo](/assets/img/wiki/settings-general.webp)
 
@@ -96,7 +96,7 @@ A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, 
 
 ## LYNX extras
 
-`Opções › Extras do LYNX...`. As adições próprias do LYNX SHARE num só lugar. Algumas que só mudam o visual vêm ligadas por padrão, assim como algumas pequenas adições: arquivos MIDI soltos na Playlist viram clipes de pattern, a alça de ganho do clipe fica à vista, novos projetos do layout Clip-launch ganham uma faixa de mixer para cada faixa, a lista Recentes e uma linha por plugin nas listas de plugins, e a prévia de MIDI e a conclusão com Tab no Browser. Duas das que vêm ligadas mudam o som: clipes de pattern esticados repetem o pattern e, no layout Simple, um loop solto recebe o andamento e o tom encontrados no áudio. As demais vêm desligadas. **Igual ao FL** desliga todos os extras, exceto dois que o FL Studio também tem: Esc fechando a janela em foco e a página inicial, **Recomendado** devolve cada um ao seu padrão. Cada chave é a mesma configuração do menu ou da página que a linha dela cita, e a linha de cada uma que vem ligada diz isso.
+`Opções › Extras do LYNX...`. As adições próprias do LYNX SHARE num só lugar. Algumas que só mudam o visual vêm ligadas por padrão, assim como algumas pequenas adições: arquivos MIDI soltos na Playlist viram clipes de pattern, a alça de ganho do clipe fica à vista, novos projetos do layout Clip-launch ganham uma faixa de mixer para cada faixa, a lista Recentes e uma linha por plugin nas listas de plugins, a prévia de MIDI, a conclusão com Tab e os Downloads recentes no Browser, e, no layout Clip-launch, o áudio solto segue o andamento. Duas das que vêm ligadas mudam o som: clipes de pattern esticados repetem o pattern e, no layout Simple, um loop solto recebe o andamento e o tom encontrados no áudio. As demais vêm desligadas. **Igual ao FL** desliga todos os extras, exceto dois que o FL Studio também tem: Esc fechando a janela em foco e a página inicial, **Recomendado** devolve cada um ao seu padrão. Cada chave é a mesma configuração do menu ou da página que a linha dela cita, e a linha de cada uma que vem ligada diz isso.
 
 | Configuração | O que faz |
 |---|---|
@@ -117,6 +117,9 @@ A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, 
 | `Salvar como e Salvar em nova pasta de projeto usam a janela Salvar como (LYNX)` | Desligado. Em um projeto já salvo, Salvar como usa a janela Salvar como em vez da janela de arquivos |
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Ligado. Com vários canais selecionados no Channel Rack, o knob se move em cada um deles |
 | `Knobs e botões de mudo de um canal selecionado mudam todos os canais selecionados (LYNX)` | Desligado. O mesmo sem `Shift`, também para um reset e para a chave de mudo, como no mixer do Ableton Live |
+| `Downloads recentes no Browser (LYNX)` | Ligado. O Browser lista os arquivos de áudio que chegam à sua pasta Downloads, cada um com um botão `Analisar`, e um aviso oferece analisar um novo. Veja [Browser](/wiki/browser/#recent-downloads) |
+| `Áudio solto no layout Clip-launch segue o tempo` | Ligado. O áudio solto no layout Clip-launch é ajustado ao andamento do projeto (Auto-warp), no mesmo passo de desfazer do ato de soltar |
+| `Áudio solto na Playlist segue o tempo (layout Pattern, LYNX)` | Desligado. O mesmo no layout Pattern, onde o FL Studio deixa um clipe solto como está |
 
 ## Projeto
 

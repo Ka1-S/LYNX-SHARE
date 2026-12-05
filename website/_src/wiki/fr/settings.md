@@ -1,5 +1,5 @@
 ---
-source: b826381f9b
+source: fa1e3176f6
 ---
 ![La page Général de la fenêtre Réglages, avec les onglets de page en haut](/assets/img/wiki/settings-general.webp)
 
@@ -96,7 +96,7 @@ La fenêtre Réglages a huit pages : Audio, MIDI, Général, Thème, Fichiers, E
 
 ## Extras LYNX
 
-`Options › Extras LYNX...`. Les ajouts propres à LYNX SHARE, en un seul endroit. Certains qui ne changent que l'apparence sont activés par défaut, ainsi que quelques petits ajouts : les fichiers MIDI déposés sur la Playlist deviennent des clips de pattern, la poignée de gain du clip reste visible, les nouveaux projets de la disposition Clip-launch ont une piste de mixage pour chaque piste, la liste Récents et une ligne par plugin dans les listes de plugins, et l'aperçu MIDI et la complétion par Tab dans le Browser. Deux de ceux qui sont activés changent le son : les clips de pattern étirés rejouent leur pattern et, dans la disposition Simple, une boucle déposée prend le tempo et la tonalité trouvés dans son audio. Les autres sont désactivés. **Comme FL** désactive tous les extras sauf deux que FL Studio a aussi : Échap ferme la fenêtre qui a le focus, et l'écran de démarrage. **Recommandé** remet chacun à sa valeur par défaut. Chaque interrupteur est le même réglage que dans le menu ou la page que sa ligne nomme, et la ligne de chacun de ceux activés par défaut le dit.
+`Options › Extras LYNX...`. Les ajouts propres à LYNX SHARE, en un seul endroit. Certains qui ne changent que l'apparence sont activés par défaut, ainsi que quelques petits ajouts : les fichiers MIDI déposés sur la Playlist deviennent des clips de pattern, la poignée de gain du clip reste visible, les nouveaux projets de la disposition Clip-launch ont une piste de mixage pour chaque piste, la liste Récents et une ligne par plugin dans les listes de plugins, l'aperçu MIDI, la complétion par Tab et les Téléchargements récents dans le Browser, et, dans la disposition Clip-launch, l'audio déposé suit le tempo. Deux de ceux qui sont activés changent le son : les clips de pattern étirés rejouent leur pattern et, dans la disposition Simple, une boucle déposée prend le tempo et la tonalité trouvés dans son audio. Les autres sont désactivés. **Comme FL** désactive tous les extras sauf deux que FL Studio a aussi : Échap ferme la fenêtre qui a le focus, et l'écran de démarrage. **Recommandé** remet chacun à sa valeur par défaut. Chaque interrupteur est le même réglage que dans le menu ou la page que sa ligne nomme, et la ligne de chacun de ceux activés par défaut le dit.
 
 | Réglage | Ce qu'il fait |
 |---|---|
@@ -117,6 +117,9 @@ La fenêtre Réglages a huit pages : Audio, MIDI, Général, Thème, Fichiers, E
 | `Enregistrer sous et Enregistrer dans un nouveau dossier de projet utilisent la fenêtre Enregistrer sous (LYNX)` | Désactivé. Pour un projet déjà enregistré, Enregistrer sous utilise la fenêtre Enregistrer sous au lieu de la boîte de dialogue de fichiers |
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Activé. Avec plusieurs canaux sélectionnés dans le Channel Rack, le potard bouge sur chacun d'eux |
 | `Les boutons et les interrupteurs de mute d'un canal sélectionné modifient tous les canaux sélectionnés (LYNX)` | Désactivé. La même chose sans `Shift`, aussi pour une réinitialisation et l'interrupteur de mute, comme dans le mixer d'Ableton Live |
+| `Téléchargements récents dans le Browser (LYNX)` | Activé. Le Browser liste les fichiers audio qui arrivent dans votre dossier Téléchargements, chacun avec un bouton `Analyser`, et une notification propose d'analyser un nouveau fichier. Voir [Browser](/wiki/browser/#recent-downloads) |
+| `L'audio déposé dans la disposition Clip-launch suit le tempo` | Activé. L'audio déposé dans la disposition Clip-launch est calé sur le tempo du projet (Auto-warp), dans la même étape d'annulation que le dépôt |
+| `L'audio déposé sur la Playlist suit le tempo (disposition Pattern, LYNX)` | Désactivé. La même chose dans la disposition Pattern, où FL Studio laisse un clip déposé tel quel |
 
 ## Projet
 

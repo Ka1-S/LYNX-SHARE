@@ -1,5 +1,5 @@
 ---
-source: 2f9287257f
+source: 8a155aad39
 ---
 ![La finestra principale con il progetto demo: barra degli strumenti in alto, Browser a sinistra, Playlist dietro e Channel Rack che le fluttua sopra](/assets/img/wiki/desktop.webp)
 
@@ -73,6 +73,18 @@ Ogni finestra ha una barra del titolo. Alla sua sinistra c'è un pulsante di men
 - `Vista › Salva layout con nome...` memorizza la disposizione con un nome, e `Vista › Carica layout` ne ripristina una.
 
 Il Browser è lo sfondo dell'area di lavoro: resta agganciato al lato e le altre finestre stanno sempre sopra di esso.
+
+## La Guida agli strumenti e il tour
+
+`Aiuto › Guida agli strumenti...` elenca ogni finestra, pulsante della barra degli strumenti, strumento di editing, strumento integrato ed effetto del layout in cui ti trovi. Ogni riga dice cos'è lo strumento, quando usarlo e qual è il suo tasto nella tua mappa dei tasti. Scrivi nella casella di ricerca (trova anche parole delle descrizioni, quindi "reverb" elenca i riverberi) oppure scegli un gruppo in alto.
+
+- `Mostrami` (oppure `Enter`, o un doppio clic) mostra la finestra e cerchia il controllo al suo interno, con una breve scheda accanto. Un clic altrove chiude la scheda.
+- `Come usare...` apre la scheda di aiuto della finestra, e `Pagina wiki` apre la pagina di un plugin integrato.
+- `Fai il tour` avvia il tour delle finestre principali.
+
+`Aiuto › Giro delle finestre principali` si ferma in sei punti del layout, uno dopo l'altro: nel layout Pattern il Browser, il Channel Rack, il Piano roll, la Playlist, il Mixer e la barra dei suggerimenti. `Indietro`, `Succ.` e `Salta il tour` permettono di muoversi al suo interno. Dopo la scheda di benvenuto del primo avvio, LYNX SHARE propone il tour una volta.
+
+La Guida agli strumenti è anche nella tavolozza dei comandi (`?`). Non ha un tasto, quindi i tasti di FL Studio restano come sono; puoi assegnargliene uno nell'editor delle scorciatoie.
 
 ## Da sapere
 

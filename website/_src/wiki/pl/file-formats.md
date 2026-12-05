@@ -1,5 +1,5 @@
 ---
-source: 8955d45708
+source: cac8c5d026
 ---
 LYNX SHARE zapisuje projekty jako pliki `.lynx`. Otwiera też projekty innych programów, wczytuje typowe pliki audio oraz eksportuje audio, MIDI i projekty dla innych programów. Tabela wylicza każdy format wersji 0.1.33 alpha.
 
@@ -33,7 +33,7 @@ Projekt otwarty z formatu innego programu to import. `Plik › Zapisz` pyta wted
 | `.ogg` | Jako sampel albo klip audio | `Plik › Eksportuj › Plik OGG...` | |
 | `.flac` | Jako sampel albo klip audio | `Plik › Eksportuj › Plik FLAC...`, kompresja od 0 do 8 | Bezstratny na każdym poziomie |
 | `.aif`, `.aiff` | Jako sampel albo klip audio | `Plik › Eksportuj › Plik AIFF...`, 16-bit lub 24-bit | |
-| `.m4a`, `.aac` | Jako sampel albo klip audio | `Plik › Eksportuj › Plik M4A...` (`.m4a`) | AAC (oraz Apple Lossless w `.m4a`). Otwierane systemowym dekoderem w Windows i macOS; w Linuksie przez ffmpeg, jeśli jest zainstalowany (w przeciwnym razie LYNX SHARE podpowiada, jak go zainstalować). Eksport: AAC z systemowym enkoderem w Windows i macOS; niedostępne w Linuksie |
+| `.m4a`, `.aac` | Jako sampel albo klip audio | `Plik › Eksportuj › Plik M4A...` (`.m4a`) | AAC (oraz Apple Lossless w `.m4a`). Otwierane systemowym dekoderem w Windows i macOS; w Linuksie przez ffmpeg, jeśli jest zainstalowany (w przeciwnym razie LYNX SHARE podpowiada, jak go zainstalować). Wymieniane w Browserze jak inne sample. Eksport: AAC z systemowym enkoderem w Windows i macOS; niedostępne w Linuksie |
 | `.wv` | Jako sampel | Nie | Sample WavPack, takie jak w paczkach FL Studio |
 | `.sf2`, `.sf3` | Gra je LYNX Soundfont. Preset otwiera się też jako program DirectWave: `Otwórz w DirectWave` lub `Wyślij do zaznaczonego DirectWave` w Browserze albo `Otwórz program / bank...` w DirectWave | Nie | SoundFonty. W programie DirectWave strefy, pętle, strojenie, obwiednia głośności, filtr, obwiednia modulacji i vibrato trafiają na regulatory DirectWave |
 | `.dwp`, `.dwb` | Dwuklik w Browserze, upuszczenie na Channel Rack lub `Otwórz program / bank...` w DirectWave | Zapis programu i banku DirectWave | Programy i banki DirectWave. Sampli szuka się tam, gdzie szuka ich DirectWave |

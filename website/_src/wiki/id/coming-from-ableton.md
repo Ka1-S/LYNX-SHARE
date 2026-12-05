@@ -1,5 +1,5 @@
 ---
-source: 81ddbe70f0
+source: 21b5d51f12
 ---
 ![Layout Clip-launch: kisi klip dengan scene di samping Playlist](/assets/img/cliplaunch.webp)
 
@@ -58,11 +58,15 @@ Sebuah slot berisi clip pattern atau clip audio.
 
 Follow action berjalan setelah sejumlah bar atau putaran clip. Aksinya adalah `Tanpa aksi`, `Stop`, `Putar lagi`, `Sebelumnya`, `Berikutnya`, `Pertama`, `Terakhir`, `Mana saja`, dan `Lainnya`. Sebuah sakelar menyalakan atau mematikan follow action untuk seluruh kisi.
 
+Pilih beberapa clip dan pilih `Buat rantai aksi lanjutan` di menunya (`Ctrl+Shift+Enter`), seperti di Live: setiap clip diputar sekali lalu lanjut ke berikutnya, dan yang terakhir melompat kembali ke yang pertama. Audio yang dijatuhkan ke kisi atau Playlist tata letak Clip-launch diwarp ke tempo proyek (`Audio yang dijatuhkan di tata letak Clip-launch mengikuti tempo` di Ekstra LYNX).
+
 ## Yang diimpor dari file .als
 
 - Track MIDI, audio, grup, dan return, tempo, birama, locator, loop, pengaturan mixer (volume, pan, mute, solo, send) beserta otomasinya.
 - Plugin VST2 dan VST3 beserta state-nya, jika plugin yang sama terinstal. Lihat [Plugin pihak ketiga](/wiki/plugins/).
 - Clip Session dan scene, ke dalam kisi klip, beserta mode peluncuran, kuantisasi, legato, loop, follow action, dan tombol stop-nya. Untuk menaruhnya di Playlist saja, satu bagian per scene, ubah `Klip sesi dari set Live` di `Opsi › Pengaturan umum...`.
+- Envelope clip MIDI (otomasi clip milik Live), sebagai jalur event dari pattern clip itu. Envelope device yang tidak dikonversi dicantumkan di laporan.
+- Not di luar batas clip. Clip yang diputar sekali menyimpannya, sehingga not itu kembali saat kamu memindahkan batasnya dan saat set diekspor lagi.
 - Warp marker.
 
 ## Mengekspor file .als
@@ -79,6 +83,7 @@ Follow action berjalan setelah sejumlah bar atau putaran clip. Aksinya adalah `T
 | Grup, return, dan send | Rute dari insert ke insert |
 | Plugin VST2 dan VST3 beserta state-nya | |
 | Marker, serta otomasi volume, pan, dan tempo | |
+| Envelope clip MIDI untuk volume, pan, dan send track | |
 | Kisi klip, sebagai clip Session dan scene, rack dan Drum Rack | |
 
 Laporan setelah ekspor mencantumkan apa yang tidak ikut ditulis.

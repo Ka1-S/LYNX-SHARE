@@ -1,5 +1,5 @@
 ---
-source: 70925230fe
+source: 686cbe39d7
 ---
 ![Alur kerja peluncuran klip: kisi clip dan scene di kiri, Picker dan Playlist di kanan](/assets/img/cliplaunch.webp)
 
@@ -40,11 +40,12 @@ Klik kanan sebuah clip untuk melihat pengaturannya.
 | `Legato (pertahankan posisi)` | Clip mengambil alih posisi putar dari clip yang sebelumnya diputar di track itu |
 | `Loop` | Aktif: clip berulang. Mati: diputar sekali, lalu track berhenti |
 | `Aksi lanjutan` | Yang terjadi setelah clip: dua aksi dengan peluang masing-masing, dan waktu sampai keduanya dijalankan |
+| `Buat rantai aksi lanjutan` | Dengan beberapa clip terpilih: setiap clip diputar sekali lalu lanjut ke berikutnya, dan yang terakhir melompat kembali ke yang pertama, seperti di Ableton Live |
 | `Delete` | Mengosongkan slot |
 
 Klik kanan slot kosong untuk `Tombol berhenti (adegan menghentikan trek ini di sini)`. Mengklik kotak di kiri slot kosong menghentikan track itu. Klik kanan sebuah scene untuk `Sisipkan adegan`, `Tambah adegan di bawah`, `Hapus adegan`, `Ganti nama adegan...`, dan tempo scene.
 
-Clip bisa dipotong, disalin, ditempel, dan diduplikasi (`Ctrl+D`) dari menunya, dan diseret antar slot serta ke atau dari Playlist. Pattern atau sample yang diseret dari Browser, atau file audio yang dijatuhkan dari luar, mengisi slot tempat mereka mendarat. Menu sebuah scene juga punya `Duplikat` dan `Tangkap dan sisipkan adegan`, yang menaruh clip yang sedang diputar ke scene baru. `Tampilan › Tempo dan birama adegan` menampilkan tempo dan birama untuk tiap scene.
+Clip bisa dipotong, disalin, ditempel, dan diduplikasi (`Ctrl+D`) dari menunya, dan diseret antar slot serta ke atau dari Playlist. Pattern atau sample yang diseret dari Browser, atau file audio yang dijatuhkan dari luar, mengisi slot tempat mereka mendarat, dan audio yang dijatuhkan diwarp ke tempo proyek. Menu sebuah scene juga punya `Duplikat` dan `Tangkap dan sisipkan adegan`, yang menaruh clip yang sedang diputar ke scene baru. `Tampilan › Tempo dan birama adegan` menampilkan tempo dan birama untuk tiap scene.
 
 Menu slot juga punya dua opsi untuk seluruh kisi: `Kembalikan trek ke Playlist saat transport berhenti` dan `Aksi lanjutan di seluruh kisi`.
 
@@ -53,6 +54,7 @@ Menu slot juga punya dua opsi untuk seluruh kisi: `Kembalikan trek ke Playlist s
 | Pindah | Tombol panah | Memilih slot lain |
 | Meluncurkan clip | `Enter` | Meluncurkan clip yang dipilih |
 | Meluncurkan scene | `Ctrl+Enter` | Meluncurkan scene yang dipilih |
+| Create Follow Action Chain | `Ctrl+Shift+Enter` | Merangkai clip yang dipilih |
 | Menghapus clip | `Del` | Mengosongkan slot yang dipilih |
 | Draw Mode | `B` | Seretan di lane otomasi menggambar step selebar grid, atau bebas dengan snap mati atau `Alt` ditahan, seperti di Ableton Live. Ada juga di `Opsi` |
 

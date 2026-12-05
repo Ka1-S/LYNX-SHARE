@@ -1,5 +1,5 @@
 ---
-source: 81ddbe70f0
+source: 21b5d51f12
 ---
 ![Das Clip-Start-Layout: ein Clip-Raster mit Szenen neben der Playlist](/assets/img/cliplaunch.webp)
 
@@ -58,11 +58,15 @@ Ein Slot enthält einen Pattern-Clip oder einen Audioclip.
 
 Follow Actions laufen nach einer Anzahl von Takten oder Durchgängen des Clips. Die Aktionen sind `Keine Aktion`, `Stopp`, `Erneut abspielen`, `Vorherige`, `Weiter`, `Erste`, `Letzter`, `Beliebige` und `Sonstige`. Ein Schalter aktiviert oder deaktiviert Follow Actions für das ganze Raster.
 
+Wähle mehrere Clips und dann `Folgeaktionskette erstellen` in ihrem Menü (`Ctrl+Shift+Enter`), wie in Live: Jeder Clip spielt einmal und geht zum nächsten über, und der letzte springt zurück zum ersten. Audio, das ins Raster oder in die Playlist des Clip-launch-Layouts gezogen wird, wird auf das Projekttempo gewarpt (`Im Clip-launch-Layout gezogenes Audio folgt dem Tempo` in den LYNX-Extras).
+
 ## Was aus einer .als importiert wird
 
 - MIDI-, Audio-, Gruppen- und Return-Spuren, Tempo, Taktart, Locators, der Loop, Mixer-Einstellungen (Lautstärke, Pan, Mute, Solo, Sends) und deren Automation.
 - VST2- und VST3-Plugins mit ihrem Zustand, wenn dasselbe Plugin installiert ist. Siehe [Plugins von Drittanbietern](/wiki/plugins/).
 - Session-Clips und Szenen, ins Clip-Raster, mit Startmodus, Quantisierung, Legato, Loop, Follow Actions und Stopp-Tasten. Um sie stattdessen auf die Playlist zu legen, einen Abschnitt pro Szene, ändere `Session-Clips aus Live-Sets` unter `Optionen › Allgemeine Einstellungen...`.
+- MIDI-Clip-Hüllkurven (die Clip-Automation von Live) als Event-Spuren des Clip-Patterns. Hüllkurven von Devices, die nicht umgewandelt werden, stehen im Bericht.
+- Die Noten außerhalb der Clip-Grenzen. Ein Clip, der einmal spielt, behält sie, sodass sie zurückkommen, wenn du seine Grenzen verschiebst und wenn das Set wieder exportiert wird.
 - Warp-Marker.
 
 ## Eine .als exportieren
@@ -79,6 +83,7 @@ Follow Actions laufen nach einer Anzahl von Takten oder Durchgängen des Clips. 
 | Gruppen, Returns und Sends | Routen von Insert zu Insert |
 | VST2- und VST3-Plugins mit ihrem Zustand | |
 | Marker sowie Automation von Lautstärke, Pan und Tempo | |
+| MIDI-Clip-Hüllkurven für Lautstärke, Pan und Sends der Spur | |
 | Das Clip-Raster als Session-Clips und Szenen, Racks und Drum Racks | |
 
 Ein Bericht nach dem Export listet auf, was ausgelassen wurde.

@@ -1,5 +1,5 @@
 ---
-source: 6c5f1723f9
+source: 2b6dbdd0d3
 ---
 ![Il Browser a sinistra con le sue tre schede, la casella di ricerca, l'albero delle cartelle e la barra di anteprima](/assets/img/wiki/browser-tree.webp)
 
@@ -26,6 +26,7 @@ Il Browser elenca le tue cartelle di sample, il contenuto del progetto corrente 
 - Fai clic su una cartella per aprirla o chiuderla. Clic destro per un menu (comprimi tutto, mostra nel file manager).
 - Fai clic su un file audio per ascoltarlo. La barra di anteprima sotto l'elenco ne mostra la forma d'onda. Fai clic sulla barra per riascoltare il file, oppure trascina da lì come se fosse il file.
 - Il pannello sopra la barra di anteprima mostra data, dimensione e percorso del file selezionato.
+- Viene elencato ogni file audio che LYNX SHARE può caricare: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A e AAC. Il filtro `Audio` e il menu Tipi di file usano lo stesso elenco.
 
 ## Usare un sample
 
@@ -40,7 +41,7 @@ Il Browser elenca le tue cartelle di sample, il contenuto del progetto corrente 
 
 L'ultimo ti permette di provare sample diversi sul posto mentre il pattern suona.
 
-Il menu del clic destro su un sample ha anche `Invia alla Playlist come clip audio`, `Apri in un nuovo canale Sampler`, `Apri in un nuovo canale Fruity Granulizer`, `Apri in un nuovo canale Fruity Slicer` e `Apri in un nuovo canale Slicex`.
+Il menu del clic destro su un sample ha anche `Invia alla Playlist come clip audio`, `Apri in un nuovo canale Sampler`, `Apri in un nuovo canale Fruity Granulizer`, `Apri in un nuovo canale Fruity Slicer`, `Apri in un nuovo canale Slicex` e `Analizza sample...` (sotto).
 
 ## Altri tipi di file
 
@@ -59,6 +60,39 @@ La voce Database dei plugin elenca gli strumenti e gli effetti integrati di LYNX
 - Fai doppio clic su un effetto per aggiungerlo all'insert del [Mixer](/wiki/mixer/) selezionato, oppure trascinalo su un insert o su uno slot di effetto.
 - Fai clic destro su un plugin e scegli `Rinomina...` per rinominarlo. Non ha un tasto predefinito: `F2` è il tasto di FL Studio per il risultato di ricerca precedente.
 - Fai clic destro su un plugin e scegli `Sposta nella cartella` per ordinare i plugin in cartelle. Il menu degli slot del Mixer e il menu di aggiunta del Channel Rack elencano poi ogni cartella di primo livello.
+## Analizzare un sample
+
+`Strumenti › Analizza sample...` apre un pannello che legge un file audio e ti dice come usarlo nel progetto. Si apre anche dal menu del clic destro di un sample nel Browser, dal menu di una clip audio nella Playlist, dal menu di un canale del Channel Rack e dal pulsante `Analizza` di un download recente. Rilascia un file o un link sul pannello, oppure fai clic su `Apri file...`.
+
+| Riga | Cosa mostra |
+|---|---|
+| `Tempo` | Il tempo in BPM e quanto è sicura la lettura, ricavata dai dati di tempo del file, dal suo nome o dal suo audio. ÷2 e ×2 correggono una lettura a metà o a doppia velocità |
+| `Tonalità` | La tonalità con il suo codice Camelot e la sua tonalità relativa, e la tonalità e la scala da impostare in NewTone o Auto-Tune |
+| `Durata` | La durata in battute al tempo del progetto e al tempo proprio del file |
+| `Loudness` | La loudness integrata (LUFS) e il true peak |
+
+- `Usa nel progetto` imposta tempo e tonalità del progetto su quelli del sample (quelli spuntati; un passo di annullamento ciascuno).
+- `Adatta al tempo del progetto` adatta la clip al tempo del progetto mantenendone l'intonazione (Auto-warp). Un file viene prima aggiunto alla Playlist.
+- Trascina la forma d'onda nella Playlist o nel Channel Rack, oppure usa `Invia alla Playlist`, `Modifica nell'editor audio...`, `Appunti...` (Converti in MIDI) e, per una clip della Playlist, `Stem...`.
+
+L'analisi gira in background e viene ricordata per ogni file, quindi riaprendolo i valori compaiono subito.
+
+## Download recenti
+
+La voce `Download recenti`, dopo il Database dei plugin, elenca i file audio arrivati nella tua cartella Download negli ultimi 30 giorni, i più recenti per primi, e i file salvati da `Scarica audio da un link...`. I download non terminati sono esclusi. Punta un file e fai clic su `Analizza` per aprirlo nel pannello di analisi.
+
+La cartella viene tenuta d'occhio solo dopo che hai aperto la voce per la prima volta, con le notifiche di modifica del sistema. Quando arriva un nuovo file audio, un avviso propone di analizzarlo. Fai clic destro sulla voce per `Apri la cartella Download`, `Apri la cartella Downloaded di LYNX`, `Scarica audio da un link...` e `Hide Recent downloads (Settings › LYNX extras)`. L'interruttore è `Download recenti nel Browser (LYNX)` negli extra di LYNX, attivo per impostazione predefinita.
+
+## Scaricare audio da un link
+
+`Strumenti › Scarica audio da un link...`, il campo `Scarica da un link` del pannello di analisi o un link rilasciato sul pannello salvano un file dal web in `Documents/LYNX/Downloaded`, lo elencano tra i Download recenti e lo analizzano.
+
+- Accetta link diretti a file audio (`.wav`, `.mp3`, `.flac`, `.ogg`, `.m4a` e gli altri tipi audio) e elementi di Internet Archive, dei quali prende il primo file audio originale.
+- Tutto il resto viene rifiutato: scaricalo con il tuo browser e LYNX SHARE lo elenca tra i Download recenti.
+- Un file che risulta non essere audio viene eliminato. In modalità offline non viene scaricato nulla, e nulla viene sovrascritto.
+
+Scarica e usa solo audio di cui hai i diritti: ne sei responsabile, così come del rispetto dei termini del sito.
+
 
 ## La scheda PROGETTO
 

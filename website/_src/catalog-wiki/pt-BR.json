@@ -1,54 +1,4 @@
 {
-"fx-diptych": {
-"source": "c89cb02799",
-"intro": "O Diptych é o chorus estilo dimension do LYNX. Ele passa o som por duas linhas de atraso bucket-brigade modeladas que um LFO lento varre em sentidos opostos, então o som fica mais largo e profundo sem a oscilação de afinação típica do chorus. Cada linha tem seu próprio compander, ênfase e filtros, então uma entrada mais quente faz o som respirar e ganhar sujeira como os racks dos anos 80. Com o Cross-mix no máximo, as saídas esquerda e direita somam o som seco, então ele continua seguro em mono.",
-"controls": [
-[
-"Modo",
-"Os botões 1 a 4 varrem as linhas mais fundo, do sutil ao evidente. 1+4, 2+4 e 3+4 combinam dois botões para uma varredura mais funda e rápida. A variação de afinação máxima fica abaixo de 8 cents."
-],
-[
-"Input",
-"Ganho para dentro das linhas de atraso, de -12 dB a +24 dB. A saída baixa na mesma medida, então o nível fica igual enquanto o som vai do limpo ao sujo."
-],
-[
-"Estéreo / Mono",
-"Estéreo passa a entrada esquerda por uma linha e a direita pela outra. Mono manda a soma dos dois canais para as duas linhas e os dois lados."
-],
-[
-"Medidor In / Out",
-"O pico da entrada depois do ganho de Input, e o pico da saída."
-],
-[
-"Medidor do compander",
-"Gain mostra quanto o compressor levanta uma entrada baixa (para cima) ou segura uma alta (para baixo); o expansor depois das linhas desfaz isso. Line mostra o nível no limite das linhas de atraso: vermelho quer dizer que elas saturam."
-],
-[
-"Visor Linha A / Linha B",
-"As duas varreduras em dois ciclos do LFO, com um ponto onde o LFO está agora, e a velocidade e a faixa de atraso do modo."
-],
-[
-"Mix",
-"Equilíbrio entre seco e efeito. No centro os dois tocam no nível cheio; todo à esquerda só o seco, todo à direita só o efeito."
-],
-[
-"Cross-mix",
-"Quanto da linha oposta, invertida, cada lado recebe. Em 100 % a soma mono é exatamente o som seco; em 0 cada lado ouve só a sua linha."
-],
-[
-"Noise",
-"O chiado das linhas de atraso. O compander o abaixa junto com o sinal, e ele para no silêncio."
-],
-[
-"Output",
-"Ajuste de saída, de -12 dB a +12 dB."
-]
-],
-"tips": [
-"Para vocais dos anos 80, comece pelo preset \"80s vocal\" (Modo 2); para guitarras largas, experimente \"Wide guitar\" (3+4).",
-"Suba o Input até o medidor Line encostar no vermelho para um som mais quente e sujo; o nível fica igual."
-]
-},
 "gen-3x-osc": {
 "source": "0b91d5342f",
 "intro": "O 3x Osc é um gerador embutido que você adiciona ao Channel Rack. Tem três osciladores que você mistura e afina uns contra os outros. É um ponto de partida simples para baixos, leads e pads simples, e abre as configurações do plugin correspondente do FL Studio quando um projeto .flp é importado.",
@@ -795,9 +745,17 @@
 ]
 },
 "gen-morphine": {
-"source": "4724c81513",
-"intro": "O Morphine é um gerador aditivo construído sobre o motor do plugin do FL de mesmo nome: quatro geradores combinados por uma linha de morph em até 128 osciladores senoidais por voz, mais um player de sample de ruído, depois overdrive, chorus, delay, reverb e um equalizador de oito bandas. O sample de ruído é lido em tempo de execução da sua própria instalação do FL Studio; quando não é encontrado, o ruído fica em silêncio. Uma instância nova parte do preset do plugin na sua própria instalação do FL Studio, então adicioná-la exige o FL Studio instalado; caso contrário, o menu Adicionar a lista como dependente do FL Studio. As páginas de gerador, de linha de morph e de modulação não são editáveis aqui.",
+"source": "9ee704d8b0",
+"intro": "O Morphine é um gerador aditivo construído sobre o motor do plugin do FL de mesmo nome: quatro geradores combinados por uma linha de morph em até 128 osciladores senoidais por voz, mais um player de sample de ruído, depois overdrive, chorus, delay, reverb e um equalizador de oito bandas. Os samples de ruído vêm da sua instalação do FL Studio quando ela existe; sem o FL Studio, o LYNX SHARE toca o seu próprio ruído do mesmo tipo. A lista Poly define quantas notas tocam ao mesmo tempo: um preset em Mono, como muitos leads e baixos do FL Studio, toca uma nota por vez, a última de um acorde, exatamente como no FL Studio. As páginas de gerador, de linha de morph e de modulação não são editáveis aqui.",
 "controls": [
+[
+"Poli",
+"Polifonia: Mono toca uma nota por vez (uma nota nova assume, e soltá-la volta a uma tecla ainda pressionada); de 2 a 32 tocam acordes com até esse número de vozes."
+],
+[
+"Modo de glide",
+"Como o Glide passa de uma nota para outra, com os quatro modos do FL Studio: Bend VT, Held VT, Bend ST e Held ST."
+],
 [
 "Transp, Fine, Bend",
 "Transposição, afinação fina e faixa do pitch bend."
@@ -5833,6 +5791,56 @@
 "tips": [
 "O display mostra as ondas de modulação esquerda e direita se movendo uma contra a outra.",
 "Deixe a Realimentação em zero para um chorus simples e aumente-a para uma cor próxima à de um flanger."
+]
+},
+"fx-diptych": {
+"source": "c89cb02799",
+"intro": "O Diptych é o chorus estilo dimension do LYNX. Ele passa o som por duas linhas de atraso bucket-brigade modeladas que um LFO lento varre em sentidos opostos, então o som fica mais largo e profundo sem a oscilação de afinação típica do chorus. Cada linha tem seu próprio compander, ênfase e filtros, então uma entrada mais quente faz o som respirar e ganhar sujeira como os racks dos anos 80. Com o Cross-mix no máximo, as saídas esquerda e direita somam o som seco, então ele continua seguro em mono.",
+"controls": [
+[
+"Modo",
+"Os botões 1 a 4 varrem as linhas mais fundo, do sutil ao evidente. 1+4, 2+4 e 3+4 combinam dois botões para uma varredura mais funda e rápida. A variação de afinação máxima fica abaixo de 8 cents."
+],
+[
+"Entrada",
+"Ganho para dentro das linhas de atraso, de -12 dB a +24 dB. A saída baixa na mesma medida, então o nível fica igual enquanto o som vai do limpo ao sujo."
+],
+[
+"Stereo / Mono",
+"Estéreo passa a entrada esquerda por uma linha e a direita pela outra. Mono manda a soma dos dois canais para as duas linhas e os dois lados."
+],
+[
+"In / Out meter",
+"O pico da entrada depois do ganho de Input, e o pico da saída."
+],
+[
+"Compander meter",
+"Gain mostra quanto o compressor levanta uma entrada baixa (para cima) ou segura uma alta (para baixo); o expansor depois das linhas desfaz isso. Line mostra o nível no limite das linhas de atraso: vermelho quer dizer que elas saturam."
+],
+[
+"Line A / Line B display",
+"As duas varreduras em dois ciclos do LFO, com um ponto onde o LFO está agora, e a velocidade e a faixa de atraso do modo."
+],
+[
+"Mix",
+"Equilíbrio entre seco e efeito. No centro os dois tocam no nível cheio; todo à esquerda só o seco, todo à direita só o efeito."
+],
+[
+"Mistura cruzada",
+"Quanto da linha oposta, invertida, cada lado recebe. Em 100 % a soma mono é exatamente o som seco; em 0 cada lado ouve só a sua linha."
+],
+[
+"Ruído",
+"O chiado das linhas de atraso. O compander o abaixa junto com o sinal, e ele para no silêncio."
+],
+[
+"Saída",
+"Ajuste de saída, de -12 dB a +12 dB."
+]
+],
+"tips": [
+"Para vocais dos anos 80, comece pelo preset \"80s vocal\" (Modo 2); para guitarras largas, experimente \"Wide guitar\" (3+4).",
+"Suba o Input até o medidor Line encostar no vermelho para um som mais quente e sujo; o nível fica igual."
 ]
 },
 "fx-effector": {
