@@ -24,6 +24,12 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   per layout; offered once after the first-run welcome card (not after Skip, and not with "I'm new to making music", which
   starts the first-song tour).
 
+**Faster**
+- The Clip-launch layout's session mixer draws only the strips a repaint reaches, and its Live text uses one cached font:
+  the clip grid's playhead column is cheaper than 0.1.32's again (0.1.33's text-never-squeezed change, #379, had made it
+  about 1 % dearer). The Channel rack's automation rows and the toolbar's rounded wells draw on kept paths instead of
+  building a new one per shape. The pixels are the same.
+
 **Fixed**
 - Notes deleted while a pattern plays no longer keep sounding (#399). With render-ahead on (the default), a chord
   deleted just before the pattern looped could start once more in the part rendered ahead; when the channel then moved

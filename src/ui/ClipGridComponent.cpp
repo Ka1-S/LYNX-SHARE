@@ -1998,7 +1998,7 @@ public:
     }
     // Live's grid text: LYNX's UI font at 12 px, 12 % wider — Live's own face is wider at the same 7 px cap ("Drums" 30 px
     // in Live, 26 px in LYNX's plain font; round 190ia's font note); Live's face itself is not copied
-    static juce::Font liveFont() { return theme::font (theme::type::small).withHorizontalScale (1.12f); }
+    static juce::Font liveFont() { return theme::scaledFont (theme::type::small, false, 1.12f); } // (round 190vf: one cached font object)
     // the launch zone of a slot whose left edge is x: Live's 16 px zone, the 1 px divider after it
     static juce::Rectangle<float> liveTriangle (juce::Rectangle<int> cell)
     {

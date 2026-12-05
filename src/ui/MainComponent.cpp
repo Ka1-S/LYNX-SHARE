@@ -1,5 +1,6 @@
 #include "ui/AutoLookEditor.h"
 #include "ui/FlMods.h"
+#include "ui/ReusedPaths.h" // round 190vf (QUEUE-0.1.34 #16)
 #include "ui/UndoNameText.h" // round 190td
 #include "ui/OsKeysUi.h" // round 190uk (issue #378)
 #include "ui/KeyText.h" // round 190uv (issue #393)
@@ -1554,9 +1555,9 @@ void MainComponent::paint (juce::Graphics& g)
                 // raised (the default's wells are sunk): a lighter face, a control outline and a faint top light
                 const auto frame = r.toFloat().reduced (1.0f, 3.0f);
                 g.setColour (colour::bg4.withAlpha (0.45f));
-                g.fillRoundedRectangle (frame, radius::lg);
+                ui::paths::fillRoundedRectangle (g, frame, radius::lg);
                 g.setColour (colour::borderStrong);
-                g.drawRoundedRectangle (frame.reduced (0.5f), radius::lg, 1.0f);
+                ui::paths::drawRoundedRectangle (g, frame.reduced (0.5f), radius::lg, 1.0f);
                 g.setColour (juce::Colours::white.withAlpha (0.05f));
                 g.fillRect (frame.reduced (radius::lg, 0.0f).withHeight (1.0f).translated (0.0f, 1.0f));
             }
@@ -1568,9 +1569,9 @@ void MainComponent::paint (juce::Graphics& g)
             {
                 const auto well = r.toFloat().reduced (1.0f, 2.0f);
                 g.setColour (colour::bg1.withAlpha (0.55f));
-                g.fillRoundedRectangle (well, radius::lg);
+                ui::paths::fillRoundedRectangle (g, well, radius::lg);
                 g.setColour (colour::border);
-                g.drawRoundedRectangle (well.reduced (0.5f), radius::lg, 1.0f);
+                ui::paths::drawRoundedRectangle (g, well.reduced (0.5f), radius::lg, 1.0f);
             }
     }
     else
@@ -1589,25 +1590,25 @@ void MainComponent::paint (juce::Graphics& g)
     if (! modeArea.isEmpty())
     {
         g.setColour (colour::bg2);
-        g.fillRoundedRectangle (modeArea.toFloat(), radius::lg);
+        ui::paths::fillRoundedRectangle (g, modeArea.toFloat(), radius::lg);
         g.setColour (colour::borderStrong);
-        g.drawRoundedRectangle (modeArea.toFloat().reduced (0.5f), radius::lg, 1.0f);
+        ui::paths::drawRoundedRectangle (g, modeArea.toFloat().reduced (0.5f), radius::lg, 1.0f);
     }
 
     // play, stop and record share one quiet well
     if (! transportArea.isEmpty())
     {
         g.setColour (colour::bg2);
-        g.fillRoundedRectangle (transportArea.toFloat(), radius::lg);
+        ui::paths::fillRoundedRectangle (g, transportArea.toFloat(), radius::lg);
         g.setColour (colour::border);
-        g.drawRoundedRectangle (transportArea.toFloat().reduced (0.5f), radius::lg, 1.0f);
+        ui::paths::drawRoundedRectangle (g, transportArea.toFloat().reduced (0.5f), radius::lg, 1.0f);
     }
 
     // the hint bar sits in an inset well under the menu
     if (! hintBar.getBounds().isEmpty())
     {
         g.setColour (colour::bg1);
-        g.fillRoundedRectangle (hintBar.getBounds().toFloat(), radius::md);
+        ui::paths::fillRoundedRectangle (g, hintBar.getBounds().toFloat(), radius::md);
     }
 
     // the project name, beside the menus (FL's title/hint panel: the title above the hint bar)

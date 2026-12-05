@@ -7,6 +7,7 @@ namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58
 #include "ui/ModRing.h"
 #include "ui/LiveLook.h"
 #include "ui/TextCache.h"
+#include "ui/ReusedPaths.h" // round 190vf
 
 #include "core/MenuMnemonic.h"
 
@@ -25,6 +26,7 @@ namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <map>
 #include <tuple>
 #include <unordered_map>
 #include <vector>
@@ -64,6 +66,7 @@ struct FontCache
 {
     juce::SpinLock lock;
     std::unordered_map<std::uint64_t, juce::Font> fonts;
+    std::map<std::tuple<std::uint32_t, int, std::uint32_t>, juce::Font> scaled; // (round 190vf: scaledFont, size / kind / width bits)
 };
 
 FontCache& fontCache()
@@ -74,6 +77,7 @@ FontCache& fontCache()
         lynx::ui::registerImageCache ([c] {
             const juce::SpinLock::ScopedLockType lock (c->lock);
             c->fonts.clear();
+            c->scaled.clear();
         });
         return c;
     }();
@@ -123,6 +127,30 @@ juce::Font font (float size, bool bold)
     return cachedFont (size, bold ? 1 : 0);
 }
 
+juce::Font scaledFont (float size, bool bold, float horizontalScale)
+{
+    if (! bold && boldTextInUse != 0) // (as font())
+        bold = textsize::boldFor (boldTextInUse, textsize::roleOf (size, { type::caption, type::small, type::body, type::title, type::display }));
+    const auto kind = bold ? 1 : 0;
+    if (! lynx::ui::paintCache())
+        return cachedFont (size, kind).withHorizontalScale (horizontalScale);
+    std::uint32_t sizeBits = 0, scaleBits = 0;
+    std::memcpy (&sizeBits, &size, sizeof (sizeBits));
+    std::memcpy (&scaleBits, &horizontalScale, sizeof (scaleBits));
+    const auto key = std::make_tuple (sizeBits, kind, scaleBits);
+    auto& cache = fontCache();
+    {
+        const juce::SpinLock::ScopedLockType lock (cache.lock);
+        if (const auto it = cache.scaled.find (key); it != cache.scaled.end())
+            return it->second;
+    }
+    auto made = cachedFont (size, kind).withHorizontalScale (horizontalScale); // (outside the lock: cachedFont takes it)
+    const juce::SpinLock::ScopedLockType lock (cache.lock);
+    if (cache.scaled.size() >= 256)
+        cache.scaled.clear();
+    return cache.scaled.emplace (key, std::move (made)).first->second;
+}
+
 juce::Font monoFont (float size)
 {
     return cachedFont (size, 2);
@@ -168,6 +196,7 @@ void clearFontCache()
     auto& cache = fontCache();
     const juce::SpinLock::ScopedLockType lock (cache.lock);
     cache.fonts.clear();
+    cache.scaled.clear();
 }
 
 namespace
@@ -847,7 +876,7 @@ juce::Colour drawDigitDisplay (juce::Graphics& g, juce::Rectangle<float> box, bo
     g.setColour (juce::Colours::black.withAlpha (0.35f));
     g.fillRect (box.reduced (radius::sm, 0.0f).withHeight (1.0f).translated (0.0f, 1.0f));
     g.setColour (c.edge);
-    g.drawRoundedRectangle (box.reduced (0.5f), radius::sm, 1.0f);
+    ui::paths::drawRoundedRectangle (g, box.reduced (0.5f), radius::sm, 1.0f); // (round 190vf: a kept path)
     if (marks) // FL's up / down marks: the value turns with the wheel or a vertical drag
     {
         const auto m = box.removeFromRight (digitMarksWidth).reduced (2.0f, 0.0f).withSizeKeepingCentre (5.0f, 11.0f);

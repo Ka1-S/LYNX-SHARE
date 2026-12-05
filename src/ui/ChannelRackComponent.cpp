@@ -5,6 +5,7 @@
 #include "core/FlSettings.h"
 #include <unordered_map>
 #include "ui/Motion.h"
+#include "ui/ReusedPaths.h" // round 190vf (QUEUE-0.1.34 #16)
 #include "core/RackLayout.h"
 #include "core/RackFilter.h"
 #include "ui/FlMods.h"
@@ -733,7 +734,7 @@ void ChannelRackComponent::paintLoopColumn (juce::Graphics& g)
         if (setting != ChannelLoop::dontLoop)
         {
             g.setColour (accent.withAlpha (hovered ? 0.9f : 0.6f));
-            g.drawRoundedRectangle (box.toFloat().reduced (0.5f), theme::radius::sm, 1.0f);
+            ui::paths::drawRoundedRectangle (g, box.toFloat().reduced (0.5f), theme::radius::sm, 1.0f);
         }
         g.setColour (setting == ChannelLoop::dontLoop ? textDisabled : textPrimary);
         const auto text = setting > 0 ? juce::String (setting) : setting == ChannelLoop::dontLoop ? juce::String ("...")
@@ -1072,7 +1073,7 @@ void ChannelRackComponent::paintStepHit (juce::Graphics& g, juce::Rectangle<floa
 {
     theme::fillRoundRect (g, r, keycapRadius, juce::Colours::white.withAlpha (0.55f));
     g.setColour (theme::colour::playhead);
-    g.drawRoundedRectangle (r.reduced (0.75f), keycapRadius, 1.5f);
+    ui::paths::drawRoundedRectangle (g, r.reduced (0.75f), keycapRadius, 1.5f);
 }
 
 // FL's raised step keycap (round 190io, design190ia FM-11; FL: a light top edge, a dark bottom edge and the dark LED slot
@@ -1219,12 +1220,12 @@ void ChannelRackComponent::paint (juce::Graphics& g)
                 if (any)
                 {
                     g.setColour (textDisabled);
-                    g.drawRoundedRectangle (r.toFloat().reduced (1.5f), keycapRadius, 1.0f);
+                    ui::paths::drawRoundedRectangle (g, r.toFloat().reduced (1.5f), keycapRadius, 1.0f);
                 }
                 if (hoverStepHere)
                 {
                     g.setColour (textSecondary.withAlpha (0.7f));
-                    g.drawRoundedRectangle (r.toFloat().reduced (0.5f), keycapRadius, 1.0f);
+                    ui::paths::drawRoundedRectangle (g, r.toFloat().reduced (0.5f), keycapRadius, 1.0f);
                 }
                 continue;
             }
@@ -1234,7 +1235,7 @@ void ChannelRackComponent::paint (juce::Graphics& g)
             {
                 theme::fillRoundRect (g, r.toFloat(), keycapRadius, fill.withMultipliedAlpha (hoverStepHere ? 0.9f : 0.35f));
                 g.setColour (fill.brighter (0.25f).withMultipliedAlpha (0.55f));
-                g.drawRoundedRectangle (r.toFloat().reduced (0.5f), keycapRadius, 1.0f);
+                ui::paths::drawRoundedRectangle (g, r.toFloat().reduced (0.5f), keycapRadius, 1.0f);
             }
             else
                 paintKeycap (g, r, hoverStepHere ? fill.brighter (any ? 0.15f : 0.35f) : fill, any);
@@ -1246,7 +1247,7 @@ void ChannelRackComponent::paint (juce::Graphics& g)
             if (hoverStepHere)
             {
                 g.setColour (textSecondary.withAlpha (0.7f));
-                g.drawRoundedRectangle (r.toFloat().reduced (0.5f), keycapRadius, 1.0f);
+                ui::paths::drawRoundedRectangle (g, r.toFloat().reduced (0.5f), keycapRadius, 1.0f);
             }
         }
 
@@ -1323,12 +1324,12 @@ void ChannelRackComponent::paint (juce::Graphics& g)
             {
                 const auto led = juce::Rectangle<float> (9.0f, (float) y + rowHeight / 2.0f - 4.5f, 9.0f, 9.0f);
                 g.setColour (theme::muteLed (channel.muted));
-                g.fillEllipse (led);
+                ui::paths::fillEllipse (g, led);
 
                 if (hovered (Area::mute)) // hover ring
                 {
                     g.setColour (textSecondary.withAlpha (0.8f));
-                    g.drawEllipse (led.expanded (2.5f), 1.0f);
+                    ui::paths::drawEllipse (g, led.expanded (2.5f), 1.0f);
                 }
 
                 const auto touched = knobDrag != Area::none && knobRow == row;
@@ -1380,7 +1381,7 @@ void ChannelRackComponent::paint (juce::Graphics& g)
                 if (row == primary) // the focused channel: a light outline (the selector beside it shows the selection)
                 {
                     g.setColour (textPrimary);
-                    g.drawRoundedRectangle (nameArea.reduced (0.75f), theme::radius::sm, 1.5f);
+                    ui::paths::drawRoundedRectangle (g, nameArea.reduced (0.75f), theme::radius::sm, 1.5f);
                 }
 
                 const auto locked = ! channel.receiveFrom.empty();
@@ -1392,7 +1393,7 @@ void ChannelRackComponent::paint (juce::Graphics& g)
                     shackle.addCentredArc (lockBox.getCentreX(), lockBox.getY() + 4.0f, 2.8f, 3.2f, 0.0f, -juce::MathConstants<float>::halfPi,
                                            juce::MathConstants<float>::halfPi, true);
                     g.strokePath (shackle, juce::PathStrokeType (1.4f));
-                    g.fillRoundedRectangle (lockBox.withTrimmedTop (4.5f), 1.5f);
+                    ui::paths::fillRoundedRectangle (g, lockBox.withTrimmedTop (4.5f), 1.5f);
                 }
                 // Online Sessions (round 168a): the plugin is not installed here, its stand-in render plays (an amber tag)
                 auto badgeWidth = 0.0f;
@@ -1699,7 +1700,7 @@ void ChannelRackComponent::paintAutomationSteps (juce::Graphics& g, juce::Rectan
                     }
                     theme::fillRoundRect (g, r.toFloat(), keycapRadius, fill.withMultipliedAlpha (0.35f)); // (a ghost step)
                     g.setColour (fill.brighter (0.25f).withMultipliedAlpha (0.55f));
-                    g.drawRoundedRectangle (r.toFloat().reduced (0.5f), keycapRadius, 1.0f);
+                    ui::paths::drawRoundedRectangle (g, r.toFloat().reduced (0.5f), keycapRadius, 1.0f);
                 }
         }
         // round 190ow (DE-123): the steps that start the clip, lit as a channel's (a note longer than a step in the
@@ -1728,7 +1729,7 @@ void ChannelRackComponent::paintAutomationSteps (juce::Graphics& g, juce::Rectan
         {
             const auto r = juce::Rectangle<int> (gridLeft() + hoverStep * stepWidth + 1, y + 5, stepWidth - 3, rowHeight - 10);
             g.setColour (textSecondary.withAlpha (0.7f));
-            g.drawRoundedRectangle (r.toFloat().reduced (0.5f), keycapRadius, 1.0f);
+            ui::paths::drawRoundedRectangle (g, r.toFloat().reduced (0.5f), keycapRadius, 1.0f);
         }
     }
     if (lastFromPicture && realSteps < steps) // (the colour the last ghost strip leaves set, as before)
@@ -1834,7 +1835,7 @@ void ChannelRackComponent::paintAutomationButton (juce::Graphics& g, int a, int 
     if (curves)
     {
         g.setColour (theme::muteLed (automation.muted)); // (round 190ow: FL's mute light, working)
-        g.fillEllipse (juce::Rectangle<float> (9.0f, (float) y + rowHeight / 2.0f - 4.5f, 9.0f, 9.0f));
+        ui::paths::fillEllipse (g, juce::Rectangle<float> (9.0f, (float) y + rowHeight / 2.0f - 4.5f, 9.0f, 9.0f));
     }
 
     if (rest) // round 190ow: FL's MIN / MAX of the clip (its channel's pan / volume knobs)
@@ -1852,9 +1853,9 @@ void ChannelRackComponent::paintAutomationButton (juce::Graphics& g, int a, int 
         const juce::Point<float> low (centre.x - 5.0f, centre.y + 3.5f), high (centre.x + 5.0f, centre.y - 3.5f);
         const auto along = (high - low) / low.getDistanceFrom (high) * 2.0f;
         g.setColour (textSecondary.withAlpha (0.75f));
-        g.drawEllipse (juce::Rectangle<float> (4.0f, 4.0f).withCentre (low), 1.0f);
-        g.drawEllipse (juce::Rectangle<float> (4.0f, 4.0f).withCentre (high), 1.0f);
-        g.drawLine (juce::Line<float> (low + along, high - along), 1.0f);
+        ui::paths::drawEllipse (g, juce::Rectangle<float> (4.0f, 4.0f).withCentre (low), 1.0f);
+        ui::paths::drawEllipse (g, juce::Rectangle<float> (4.0f, 4.0f).withCentre (high), 1.0f);
+        ui::paths::drawLine (g, juce::Line<float> (low + along, high - along), 1.0f);
     }
     // (round 190qw: the Soft look's slimmer plate, 20 px in FL's 30 px row)
     const auto nameArea = juce::Rectangle<float> ((float) nameLeft(), (float) y + (theme::soft() ? 5.0f : 3.0f), (float) nameWidth,
@@ -2010,9 +2011,9 @@ void ChannelRackComponent::paintNotePreview (juce::Graphics& g, int row, const P
         const auto b = previewMuteBounds (row).toFloat();
         const auto hot = hoveredHere && b.contains (getMouseXYRelative().toFloat());
         g.setColour (hot ? bg5 : bg3);
-        g.fillEllipse (b);
+        ui::paths::fillEllipse (g, b);
         g.setColour (border);
-        g.drawEllipse (b.reduced (0.5f), 1.0f);
+        ui::paths::drawEllipse (g, b.reduced (0.5f), 1.0f);
         // a speaker: box and cone, then sound waves (on) or a cross (muted)
         const auto c = b.getCentre();
         const auto u = b.getWidth() / 18.0f;
@@ -2812,7 +2813,7 @@ void ChannelRackComponent::paintLane (juce::Graphics& g)
             const auto rowH = (bottom - top) / (float) (hi - lo + 1);
             const auto block = juce::Rectangle<float> (x + 1.0f, bottom - (float) (first.key - lo + 1) * rowH, w - 2.0f, juce::jmax (3.0f, rowH));
             g.setColour (info.withAlpha (0.85f));
-            g.fillRoundedRectangle (block, 1.5f);
+            ui::paths::fillRoundedRectangle (g, block, 1.5f);
             if (block.getHeight() >= 9.0f && block.getWidth() >= 14.0f)
             {
                 g.setColour (bg0);
@@ -2829,7 +2830,7 @@ void ChannelRackComponent::paintLane (juce::Graphics& g)
             const auto rowH = (bottom - top) / 8.0f;
             const auto block = juce::Rectangle<float> (x + 1.0f, bottom - (float) (first.repeat - 6) * rowH, w - 2.0f, rowH);
             g.setColour (info.withAlpha (0.85f));
-            g.fillRoundedRectangle (block, 1.5f);
+            ui::paths::fillRoundedRectangle (g, block, 1.5f);
             const auto strikes = noterepeat::strikeCount (first, ticksPerStep);
             g.setColour (bg0.withAlpha (0.55f));
             for (int k = 1; k < strikes; ++k)
@@ -3210,11 +3211,11 @@ public:
             const auto centre = ring.getCentre() + juce::Point<float> (std::sin (angle), -std::cos (angle)) * 50.0f;
             const auto dot = juce::Rectangle<float> (12, 12).withCentre (centre);
             g.setColour (rhythm[(std::size_t) i] ? theme::colour::stepOn : theme::colour::stepOff);
-            g.fillEllipse (dot);
+            ui::paths::fillEllipse (g, dot);
             if (i == 0)
             {
                 g.setColour (theme::colour::textPrimary);
-                g.drawEllipse (dot.expanded (2.0f), 1.0f);
+                ui::paths::drawEllipse (g, dot.expanded (2.0f), 1.0f);
             }
         }
     }
@@ -4991,7 +4992,7 @@ void ChannelRackComponent::paintFileDropTarget (juce::Graphics& g)
     }
     const auto name = juce::Rectangle<float> ((float) (stickyX + nameLeft()), (float) rowY (fileDropRow) + 3.0f, (float) nameWidth,
                                               (float) rowHeight - 6.0f);
-    g.drawRoundedRectangle (name.reduced (0.5f), theme::radius::sm, 1.5f);
+    ui::paths::drawRoundedRectangle (g, name.reduced (0.5f), theme::radius::sm, 1.5f);
 }
 
 // A MIDI file dropped on a channel's row (FL 2026, seen in round 190qj): FL's "Import MIDI data" window for an import into
