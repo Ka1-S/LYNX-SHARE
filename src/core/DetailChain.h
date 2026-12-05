@@ -48,7 +48,9 @@ inline bool holds (const Chain& c, const AutomationTarget& t)
     }
 }
 
-// The channels a clip plays: an audio clip its channel, a pattern clip each channel with notes in the pattern.
+// The channels a clip plays: an audio clip its channel, a pattern clip each channel with notes in the pattern, each
+// channel once per clip (round 190vf: it was one entry per note, which forTrack then sorted — Live's Patience keeps its
+// one-shot clips' hidden notes since 0.1.34, 49,027 notes, and the clip grid asks for every track's chain at each paint).
 inline void channelsOfClip (const Song& song, const Clip& clip, std::vector<int>& out)
 {
     if (clip.kind == ClipKind::audio)
@@ -59,9 +61,15 @@ inline void channelsOfClip (const Song& song, const Clip& clip, std::vector<int>
     }
     if (clip.kind != ClipKind::pattern || clip.pattern < 0 || clip.pattern >= (int) song.patterns.size())
         return;
+    const auto first = (std::ptrdiff_t) out.size();
+    int last = -1; // (a pattern's notes come in runs of one channel)
     for (const auto& n : song.patterns[(std::size_t) clip.pattern].notes)
-        if (n.channel >= 0 && n.channel < (int) song.channels.size())
-            out.push_back (n.channel);
+        if (n.channel != last && n.channel >= 0 && n.channel < (int) song.channels.size())
+        {
+            last = n.channel;
+            if (std::find (out.begin() + first, out.end(), n.channel) == out.end())
+                out.push_back (n.channel);
+        }
 }
 
 inline int insertOfChannel (const Song& song, int channel) noexcept

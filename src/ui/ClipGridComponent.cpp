@@ -1773,7 +1773,7 @@ public:
     // Round 190op (P4): a deactivated track's title dimmed with the power tag; a hidden track shown again, dimmed
     void paintTrackStateMark (juce::Graphics& g, const Song& song, int t, juce::Rectangle<int> r) const
     {
-        const auto off = trackstates::trackDeactivated (song, trackstates::unitsOfTrack (song, t));
+        const auto off = &song == &engine.getSong() ? chainFactsOf (t).off : trackstates::trackDeactivated (song, trackstates::unitsOfTrack (song, t));
         const auto hidden = PlaylistComponent::showHiddenTracks && trackstates::isHidden (song, t);
         if (! off && ! hidden)
             return;
@@ -1809,7 +1809,7 @@ public:
         g.setFont (theme::font (theme::type::small));
         const auto name = info != nullptr && ! info->name.empty() ? utf8 (info->name) : tr ("Track {0}", { juce::String (t + 1) });
         // Freeze (round 190ay): the track's instrument is frozen — the snowflake tag, the name dimmed
-        const auto frozen = frozenChannelOf (song, t) >= 0;
+        const auto frozen = (&song == &engine.getSong() ? chainFactsOf (t).frozen : frozenChannelOf (song, t)) >= 0; // (round 190vf: cached)
         if (frozen)
         {
             g.setColour (c::textSecondary);
@@ -2019,7 +2019,7 @@ public:
         g.setColour (ink);
         g.setFont (liveFont());
         const auto name = info != nullptr && ! info->name.empty() ? utf8 (info->name) : tr ("Track {0}", { juce::String (t + 1) });
-        const auto frozen = frozenChannelOf (song, t) >= 0;
+        const auto frozen = (&song == &engine.getSong() ? chainFactsOf (t).frozen : frozenChannelOf (song, t)) >= 0; // (round 190vf: cached)
         if (frozen)
             theme::drawFrozenTag (g, juce::Rectangle<float> ((float) box.getRight() - (taken ? 38.0f : 18.0f), (float) box.getCentreY() - 6.5f, 14.0f, 13.0f),
                                   ink, fill);
@@ -4031,6 +4031,35 @@ private:
     }
     mutable std::vector<int> monitorCache;
     mutable std::uint64_t monitorStamp = 0;
+    // Round 190vf: what a column's title shows of its chain (the frozen instrument, deactivated), worked out again only
+    // when the song changed: detailchain::forTrack reads every note of the track's clips, and the titles asked it twice
+    // per column at each paint (Live's Patience, 49,027 notes since its hidden notes are kept: +5.6 % of a clip grid frame)
+    struct ChainFacts
+    {
+        int frozen = -1;  // frozenChannelOf
+        bool off = false; // trackstates::trackDeactivated (unitsOfTrack)
+        bool known = false;
+    };
+    mutable std::vector<ChainFacts> chainFacts;
+    mutable std::uint64_t chainStamp = 0;
+    mutable ChainFacts chainScratch; // (a column past maxTracks: worked out each time)
+    const ChainFacts& chainFactsOf (int t) const
+    {
+        if (const auto stamp = engine.getSongStamp(); stamp != chainStamp || chainFacts.empty())
+        {
+            chainStamp = stamp;
+            chainFacts.assign ((std::size_t) launcher::maxTracks, {});
+        }
+        auto& f = t >= 0 && t < (int) chainFacts.size() ? chainFacts[(std::size_t) t] : (chainScratch = {});
+        if (! f.known)
+        {
+            const auto& song = engine.getSong();
+            f.frozen = frozenChannelOf (song, t);
+            f.off = trackstates::trackDeactivated (song, trackstates::unitsOfTrack (song, t));
+            f.known = true;
+        }
+        return f;
+    }
     int monitorIconNow (int t) const
     {
         const auto& song = engine.getSong();
