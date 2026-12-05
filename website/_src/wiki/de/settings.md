@@ -1,5 +1,5 @@
 ---
-source: b826381f9b
+source: fa1e3176f6
 ---
 ![Die Seite Allgemein des Einstellungsfensters, mit den Seitenreitern oben](/assets/img/wiki/settings-general.webp)
 
@@ -96,7 +96,7 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 
 ## LYNX extras
 
-`Optionen › LYNX-Extras...`. Die eigenen Zusätze von LYNX SHARE an einem Ort. Einige, die nur das Aussehen ändern, sind standardmäßig an, ebenso ein paar kleine Ergänzungen: auf die Playlist gezogene MIDI-Dateien werden zu Pattern-Clips, der Gain-Griff eines Clips bleibt im Blick, neue Projekte im Clip-launch-Layout bekommen für jede Spur eine Mixerspur, die Liste „Zuletzt verwendet“ und eine Zeile pro Plugin in den Plugin-Listen sowie die MIDI-Vorschau und die Tab-Vervollständigung im Browser. Zwei der eingeschalteten ändern den Klang: Gedehnte Pattern-Clips wiederholen ihr Pattern, und im Simple-Layout übernimmt ein abgelegter Loop Tempo und Tonart aus seinem Audio. Die übrigen sind aus. **Wie FL** schaltet alle Extras aus bis auf zwei, die auch FL Studio hat: Esc schließt das fokussierte Fenster, und der Startbildschirm. **Empfohlen** setzt jedes auf seinen Standard zurück. Jeder Schalter ist dieselbe Einstellung wie im Menü oder auf der Seite, die seine Zeile nennt, und die Zeile jedes standardmäßig eingeschalteten sagt es.
+`Optionen › LYNX-Extras...`. Die eigenen Zusätze von LYNX SHARE an einem Ort. Einige, die nur das Aussehen ändern, sind standardmäßig an, ebenso ein paar kleine Ergänzungen: auf die Playlist gezogene MIDI-Dateien werden zu Pattern-Clips, der Gain-Griff eines Clips bleibt im Blick, neue Projekte im Clip-launch-Layout bekommen für jede Spur eine Mixerspur, die Liste „Zuletzt verwendet“ und eine Zeile pro Plugin in den Plugin-Listen sowie die MIDI-Vorschau, die Tab-Vervollständigung und Neueste Downloads im Browser, und im Clip-launch-Layout folgt abgelegtes Audio dem Tempo. Zwei der eingeschalteten ändern den Klang: Gedehnte Pattern-Clips wiederholen ihr Pattern, und im Simple-Layout übernimmt ein abgelegter Loop Tempo und Tonart aus seinem Audio. Die übrigen sind aus. **Wie FL** schaltet alle Extras aus bis auf zwei, die auch FL Studio hat: Esc schließt das fokussierte Fenster, und der Startbildschirm. **Empfohlen** setzt jedes auf seinen Standard zurück. Jeder Schalter ist dieselbe Einstellung wie im Menü oder auf der Seite, die seine Zeile nennt, und die Zeile jedes standardmäßig eingeschalteten sagt es.
 
 | Einstellung | Was sie macht |
 |---|---|
@@ -117,6 +117,9 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 | `Speichern unter und In neuem Projektordner speichern nutzen das Speichern-unter-Fenster (LYNX)` | Aus. Speichern unter nutzt bei einem schon gespeicherten Projekt das Fenster „Save as“ statt des Dateidialogs |
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | An. Sind im Channel Rack mehrere Kanäle gewählt, bewegt sich der Regler auf jedem von ihnen |
 | `Regler und Stummschalter eines ausgewählten Kanals ändern alle ausgewählten Kanäle (LYNX)` | Aus. Dasselbe ohne `Shift`, auch für ein Zurücksetzen und den Stummschalter, wie im Mixer von Ableton Live |
+| `Neueste Downloads im Browser (LYNX)` | An. Der Browser listet die Audiodateien, die in deinem Downloads-Ordner ankommen, jede mit einer Schaltfläche `Analysieren`, und ein Hinweis bietet an, eine neue zu analysieren. Siehe [Browser](/wiki/browser/#recent-downloads) |
+| `Im Clip-launch-Layout gezogenes Audio folgt dem Tempo` | An. Im Clip-launch-Layout abgelegtes Audio wird auf das Projekttempo gewarpt (Auto-warp), im selben Rückgängig-Schritt wie das Ablegen |
+| `Auf die Playlist gezogenes Audio folgt dem Tempo (Pattern-Layout, LYNX)` | Aus. Dasselbe im Pattern-Layout, wo FL Studio einen abgelegten Clip so lässt, wie er ist |
 
 ## Projekt
 

@@ -1,5 +1,5 @@
 ---
-source: 8955d45708
+source: cac8c5d026
 ---
 LYNX SHARE guarda los proyectos como archivos `.lynx`. También abre proyectos de otros programas, carga los archivos de audio habituales y exporta audio, MIDI y proyectos para otros programas. La tabla lista todos los formatos de la 0.1.33 alpha.
 
@@ -33,7 +33,7 @@ Un proyecto abierto desde el formato de otro programa es una importación. Enton
 | `.ogg` | Como sample o clip de audio | `Archivo › Exportar › Archivo OGG...` | |
 | `.flac` | Como sample o clip de audio | `Archivo › Exportar › Archivo FLAC...`, compresión de 0 a 8 | Sin pérdida en todos los niveles |
 | `.aif`, `.aiff` | Como sample o clip de audio | `Archivo › Exportar › Archivo AIFF...`, 16 bits o 24 bits | |
-| `.m4a`, `.aac` | Como sample o clip de audio | `Archivo › Exportar › Archivo M4A...` (`.m4a`) | AAC (y Apple Lossless en `.m4a`). Se abre con el decodificador del sistema en Windows y macOS; en Linux con ffmpeg, si está instalado (si no, LYNX SHARE explica cómo instalarlo). Exportación: AAC con el codificador del sistema en Windows y macOS; no se ofrece en Linux |
+| `.m4a`, `.aac` | Como sample o clip de audio | `Archivo › Exportar › Archivo M4A...` (`.m4a`) | AAC (y Apple Lossless en `.m4a`). Se abre con el decodificador del sistema en Windows y macOS; en Linux con ffmpeg, si está instalado (si no, LYNX SHARE explica cómo instalarlo). Se lista en el Browser como los demás samples. Exportación: AAC con el codificador del sistema en Windows y macOS; no se ofrece en Linux |
 | `.wv` | Como sample | No | Samples WavPack, como vienen en los packs de FL Studio |
 | `.sf2`, `.sf3` | Los reproduce LYNX Soundfont. Un preset también se abre como programa de DirectWave: `Abrir en DirectWave` o `Enviar al DirectWave seleccionado` en el Browser, o `Abrir programa / banco...` de DirectWave | No | SoundFonts. Como programa de DirectWave, las zonas, los loops, la afinación, la envolvente de volumen, el filtro, la envolvente de modulación y el vibrato pasan a los controles de DirectWave |
 | `.dwp`, `.dwb` | Doble clic en el Browser, soltarlo en el Channel Rack o `Abrir programa / banco...` de DirectWave | Guardado de programas y bancos de DirectWave | Programas y bancos de DirectWave. Los samples se buscan donde los busca DirectWave |

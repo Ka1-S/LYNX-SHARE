@@ -1,54 +1,4 @@
 {
-"fx-diptych": {
-"source": "c89cb02799",
-"intro": "Diptych est le chorus de type dimension de LYNX. Il fait passer le son dans deux lignes à retard bucket-brigade modélisées qu'un LFO lent balaie en sens opposés : le son s'élargit et gagne en profondeur sans l'ondulation de hauteur habituelle du chorus. Chaque ligne a son propre compander, son emphase et ses filtres, si bien qu'une entrée plus chaude le fait respirer et grésiller comme les racks des années 80. Avec Cross-mix au maximum, les sorties gauche et droite s'additionnent en son sec : il reste sûr en mono.",
-"controls": [
-[
-"Mode",
-"Les boutons 1 à 4 balaient les lignes de plus en plus profondément, du subtil au marqué. 1+4, 2+4 et 3+4 combinent deux boutons pour un balayage plus profond et plus rapide. La variation de hauteur maximale reste sous 8 cents."
-],
-[
-"Input",
-"Gain vers les lignes à retard, de -12 dB à +24 dB. La sortie baisse d'autant : le niveau reste le même pendant que le son passe du propre au sale."
-],
-[
-"Stéréo / Mono",
-"Stéréo envoie l'entrée gauche dans une ligne et la droite dans l'autre. Mono envoie la somme des deux canaux aux deux lignes et aux deux côtés."
-],
-[
-"Indicateur In / Out",
-"La crête d'entrée après le gain Input, et la crête de sortie."
-],
-[
-"Indicateur du compander",
-"Gain montre de combien le compresseur relève une entrée faible (vers le haut) ou retient une entrée forte (vers le bas) ; l'expandeur après les lignes l'annule. Line montre le niveau à la limite des lignes à retard : en rouge, elles saturent."
-],
-[
-"Affichage Ligne A / Ligne B",
-"Les deux balayages sur deux cycles du LFO, avec un point à la position actuelle du LFO, et la vitesse et la plage de retard du mode."
-],
-[
-"Mix",
-"Équilibre entre sec et effet. Au centre, les deux jouent à plein niveau ; tout à gauche, le sec seul ; tout à droite, l'effet seul."
-],
-[
-"Cross-mix",
-"La part de la ligne opposée, inversée, que reçoit chaque côté. À 100 %, la somme mono est exactement le son sec ; à 0, chaque côté n'entend que sa propre ligne."
-],
-[
-"Noise",
-"Le souffle des lignes à retard. Le compander le baisse avec le signal, et il s'arrête sur le silence."
-],
-[
-"Output",
-"Réglage de sortie, de -12 dB à +12 dB."
-]
-],
-"tips": [
-"Pour des voix années 80, partez du preset \"80s vocal\" (mode 2) ; pour des guitares larges, essayez \"Wide guitar\" (3+4).",
-"Montez Input jusqu'à ce que l'indicateur Line touche le rouge pour un son plus chaud et plus granuleux ; le niveau ne change pas."
-]
-},
 "gen-3x-osc": {
 "source": "0b91d5342f",
 "intro": "3x Osc est un générateur intégré que vous ajoutez au Channel Rack. Il a trois oscillateurs que vous mélangez et accordez les uns contre les autres. C'est un point de départ simple pour des basses, des leads et des pads simples, et il ouvre les réglages du plugin FL Studio correspondant quand un projet .flp est importé.",
@@ -795,9 +745,17 @@
 ]
 },
 "gen-morphine": {
-"source": "4724c81513",
-"intro": "Morphine est un générateur additif construit sur le moteur du plugin FL du même nom : quatre générateurs combinés par une ligne de morph en jusqu'à 128 oscillateurs sinusoïdaux par voix, plus un lecteur d'échantillon de bruit, puis overdrive, chorus, délai, réverb et un égaliseur à huit bandes. L'échantillon de bruit est lu à l'exécution dans votre propre installation de FL Studio ; quand il est introuvable, le bruit reste silencieux. Une nouvelle instance part du preset du plugin dans votre propre installation de FL Studio, donc en ajouter une demande que FL Studio soit installé ; sinon le menu Add l'indique comme nécessitant FL Studio. Les pages de générateurs, de ligne de morph et de modulation ne sont pas éditables ici.",
+"source": "9ee704d8b0",
+"intro": "Morphine est un générateur additif construit sur le moteur du plugin FL du même nom : quatre générateurs combinés par une ligne de morph en jusqu'à 128 oscillateurs sinusoïdaux par voix, plus un lecteur d'échantillon de bruit, puis overdrive, chorus, délai, réverb et un égaliseur à huit bandes. Les échantillons de bruit viennent de votre installation de FL Studio quand elle est là ; sans FL Studio, LYNX SHARE joue son propre bruit du même genre. La liste Poly règle combien de notes jouent à la fois : un preset réglé sur Mono, comme beaucoup de leads et de basses de FL Studio, joue une note à la fois, la dernière d'un accord, exactement comme dans FL Studio. Les pages de générateurs, de ligne de morph et de modulation ne sont pas éditables ici.",
 "controls": [
+[
+"Poly",
+"Polyphonie : Mono joue une note à la fois (une nouvelle note prend le relais, et la relâcher revient à une touche encore tenue) ; de 2 à 32 jouent des accords avec jusqu'à ce nombre de voix."
+],
+[
+"Mode glide",
+"Comment le Glide passe d'une note à l'autre, avec les quatre modes de FL Studio : Bend VT, Held VT, Bend ST et Held ST."
+],
 [
 "Transp, Fine, Bend",
 "Transposition, accordage fin et étendue du pitch bend."
@@ -5833,6 +5791,56 @@
 "tips": [
 "L'affichage montre les ondes de modulation gauche et droite qui se déplacent l'une contre l'autre.",
 "Laissez Réinjection à zéro pour un chorus simple, et montez-la pour une couleur proche du flanger."
+]
+},
+"fx-diptych": {
+"source": "c89cb02799",
+"intro": "Diptych est le chorus de type dimension de LYNX. Il fait passer le son dans deux lignes à retard bucket-brigade modélisées qu'un LFO lent balaie en sens opposés : le son s'élargit et gagne en profondeur sans l'ondulation de hauteur habituelle du chorus. Chaque ligne a son propre compander, son emphase et ses filtres, si bien qu'une entrée plus chaude le fait respirer et grésiller comme les racks des années 80. Avec Cross-mix au maximum, les sorties gauche et droite s'additionnent en son sec : il reste sûr en mono.",
+"controls": [
+[
+"Mode",
+"Les boutons 1 à 4 balaient les lignes de plus en plus profondément, du subtil au marqué. 1+4, 2+4 et 3+4 combinent deux boutons pour un balayage plus profond et plus rapide. La variation de hauteur maximale reste sous 8 cents."
+],
+[
+"Entrée",
+"Gain vers les lignes à retard, de -12 dB à +24 dB. La sortie baisse d'autant : le niveau reste le même pendant que le son passe du propre au sale."
+],
+[
+"Stereo / Mono",
+"Stéréo envoie l'entrée gauche dans une ligne et la droite dans l'autre. Mono envoie la somme des deux canaux aux deux lignes et aux deux côtés."
+],
+[
+"In / Out meter",
+"La crête d'entrée après le gain Input, et la crête de sortie."
+],
+[
+"Compander meter",
+"Gain montre de combien le compresseur relève une entrée faible (vers le haut) ou retient une entrée forte (vers le bas) ; l'expandeur après les lignes l'annule. Line montre le niveau à la limite des lignes à retard : en rouge, elles saturent."
+],
+[
+"Line A / Line B display",
+"Les deux balayages sur deux cycles du LFO, avec un point à la position actuelle du LFO, et la vitesse et la plage de retard du mode."
+],
+[
+"Mix",
+"Équilibre entre sec et effet. Au centre, les deux jouent à plein niveau ; tout à gauche, le sec seul ; tout à droite, l'effet seul."
+],
+[
+"Mixage croisé",
+"La part de la ligne opposée, inversée, que reçoit chaque côté. À 100 %, la somme mono est exactement le son sec ; à 0, chaque côté n'entend que sa propre ligne."
+],
+[
+"Bruit",
+"Le souffle des lignes à retard. Le compander le baisse avec le signal, et il s'arrête sur le silence."
+],
+[
+"Sortie",
+"Réglage de sortie, de -12 dB à +12 dB."
+]
+],
+"tips": [
+"Pour des voix années 80, partez du preset \"80s vocal\" (mode 2) ; pour des guitares larges, essayez \"Wide guitar\" (3+4).",
+"Montez Input jusqu'à ce que l'indicateur Line touche le rouge pour un son plus chaud et plus granuleux ; le niveau ne change pas."
 ]
 },
 "fx-effector": {

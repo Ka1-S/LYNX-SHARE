@@ -1,54 +1,4 @@
 {
-"fx-diptych": {
-"source": "c89cb02799",
-"intro": "Diptych adalah chorus bergaya dimension milik LYNX. Suara dialirkan melalui dua delay line bucket-brigade yang dimodelkan, yang disapu satu LFO lambat ke arah berlawanan, sehingga suara menjadi lebih lebar dan dalam tanpa goyangan nada yang biasa pada chorus. Tiap line punya compander, emphasis, dan filter sendiri, jadi input yang lebih panas membuat suara bernapas dan kasar seperti perangkat rack tahun 80-an. Dengan Cross-mix penuh, output kiri dan kanan dijumlahkan menjadi suara dry, jadi tetap aman di mono.",
-"controls": [
-[
-"Mode",
-"Tombol 1 sampai 4 menyapu line makin dalam, dari halus sampai jelas. 1+4, 2+4, dan 3+4 menggabungkan dua tombol untuk sapuan yang lebih dalam dan cepat. Perubahan nada maksimum di bawah 8 cent."
-],
-[
-"Input",
-"Drive ke delay line, -12 dB sampai +24 dB. Output diturunkan sebesar yang sama, jadi level tetap sama selagi suara berubah dari bersih ke kotor."
-],
-[
-"Stereo / Mono",
-"Stereo mengalirkan input kiri lewat satu line dan input kanan lewat line lainnya. Mono mengirim jumlah kedua kanal ke kedua line dan kedua sisi."
-],
-[
-"Meter In / Out",
-"Puncak input setelah gain Input, dan puncak output."
-],
-[
-"Meter compander",
-"Gain menunjukkan seberapa besar kompresor menaikkan input pelan (ke atas) atau menahan input keras (ke bawah); expander setelah line membalikkannya. Line menunjukkan level di batas delay line: merah berarti line tersaturasi."
-],
-[
-"Tampilan Line A / Line B",
-"Dua sapuan selama dua siklus LFO, dengan titik di posisi LFO saat ini, serta laju dan rentang delay mode tersebut."
-],
-[
-"Mix",
-"Keseimbangan dry dan efek. Di tengah keduanya berbunyi pada level penuh; paling kiri hanya dry, paling kanan hanya efek."
-],
-[
-"Cross-mix",
-"Seberapa banyak line seberang, terbalik, yang diterima tiap sisi. Pada 100 % jumlah mono tepat sama dengan suara dry; pada 0 tiap sisi hanya mendengar line-nya sendiri."
-],
-[
-"Noise",
-"Desis delay line. Compander menurunkannya bersama sinyal, dan berhenti saat hening."
-],
-[
-"Output",
-"Penyetelan output, -12 dB sampai +12 dB."
-]
-],
-"tips": [
-"Untuk vokal 80-an, mulailah dari preset \"80s vocal\" (Mode 2); untuk gitar yang lebar, coba \"Wide guitar\" (3+4).",
-"Naikkan Input sampai meter Line menyentuh merah untuk suara yang lebih hangat dan kasar; levelnya tetap sama."
-]
-},
 "gen-3x-osc": {
 "source": "0b91d5342f",
 "intro": "3x Osc adalah generator bawaan yang kamu tambahkan ke Channel Rack. Ia punya tiga oscillator yang kamu campur dan setel satu terhadap yang lain. Ini titik awal yang sederhana untuk bass, lead, dan pad sederhana, dan ia membuka pengaturan plugin FL Studio yang sama saat proyek .flp diimpor.",
@@ -795,9 +745,17 @@
 ]
 },
 "gen-morphine": {
-"source": "4724c81513",
-"intro": "Morphine adalah generator aditif yang dibangun di atas engine plugin FL dengan nama yang sama: empat generator digabung lewat morph line menjadi hingga 128 osilator sine per voice, ditambah pemutar sample noise, lalu overdrive, chorus, delay, reverb, dan equalizer delapan band. Sample noise dibaca saat dijalankan dari instalasi FL Studio milikmu sendiri; kalau tidak ditemukan, noise tetap senyap. Instance baru dimulai dari preset plugin di instalasi FL Studio milikmu sendiri, jadi menambahkannya butuh FL Studio terinstal; kalau tidak, menu Add mencantumkannya sebagai membutuhkan FL Studio. Halaman generator, morph line, dan modulasi tidak bisa diedit di sini.",
+"source": "9ee704d8b0",
+"intro": "Morphine adalah generator aditif yang dibangun di atas engine plugin FL dengan nama yang sama: empat generator digabung lewat morph line menjadi hingga 128 osilator sine per voice, ditambah pemutar sample noise, lalu overdrive, chorus, delay, reverb, dan equalizer delapan band. Sample noise berasal dari instalasi FL Studio-mu jika ada; tanpa FL Studio, LYNX SHARE memutar noise-nya sendiri yang sejenis. Daftar Poly mengatur berapa not yang berbunyi sekaligus: preset yang diatur ke Mono, seperti banyak lead dan bass FL Studio, memainkan satu not pada satu waktu, yaitu not terakhir dari sebuah chord, persis seperti di FL Studio. Halaman generator, morph line, dan modulasi tidak bisa diedit di sini.",
 "controls": [
+[
+"Poly",
+"Polifoni: Mono memainkan satu not pada satu waktu (not baru mengambil alih, dan melepasnya kembali ke tuts yang masih ditahan); 2 sampai 32 memainkan chord dengan voice sebanyak itu."
+],
+[
+"Mode glide",
+"Cara Glide bergerak dari not ke not, dengan empat mode FL Studio: Bend VT, Held VT, Bend ST, dan Held ST."
+],
 [
 "Transp, Fine, Bend",
 "Transpose, penyetelan halus, dan rentang pitch bend."
@@ -5833,6 +5791,56 @@
 "tips": [
 "Layar menampilkan gelombang modulasi kiri dan kanan yang bergerak berlawanan.",
 "Biarkan Feedback di nol untuk chorus biasa, dan naikkan untuk warna seperti flanger."
+]
+},
+"fx-diptych": {
+"source": "c89cb02799",
+"intro": "Diptych adalah chorus bergaya dimension milik LYNX. Suara dialirkan melalui dua delay line bucket-brigade yang dimodelkan, yang disapu satu LFO lambat ke arah berlawanan, sehingga suara menjadi lebih lebar dan dalam tanpa goyangan nada yang biasa pada chorus. Tiap line punya compander, emphasis, dan filter sendiri, jadi input yang lebih panas membuat suara bernapas dan kasar seperti perangkat rack tahun 80-an. Dengan Cross-mix penuh, output kiri dan kanan dijumlahkan menjadi suara dry, jadi tetap aman di mono.",
+"controls": [
+[
+"Mode",
+"Tombol 1 sampai 4 menyapu line makin dalam, dari halus sampai jelas. 1+4, 2+4, dan 3+4 menggabungkan dua tombol untuk sapuan yang lebih dalam dan cepat. Perubahan nada maksimum di bawah 8 cent."
+],
+[
+"Input",
+"Drive ke delay line, -12 dB sampai +24 dB. Output diturunkan sebesar yang sama, jadi level tetap sama selagi suara berubah dari bersih ke kotor."
+],
+[
+"Stereo / Mono",
+"Stereo mengalirkan input kiri lewat satu line dan input kanan lewat line lainnya. Mono mengirim jumlah kedua kanal ke kedua line dan kedua sisi."
+],
+[
+"In / Out meter",
+"Puncak input setelah gain Input, dan puncak output."
+],
+[
+"Compander meter",
+"Gain menunjukkan seberapa besar kompresor menaikkan input pelan (ke atas) atau menahan input keras (ke bawah); expander setelah line membalikkannya. Line menunjukkan level di batas delay line: merah berarti line tersaturasi."
+],
+[
+"Line A / Line B display",
+"Dua sapuan selama dua siklus LFO, dengan titik di posisi LFO saat ini, serta laju dan rentang delay mode tersebut."
+],
+[
+"Mix",
+"Keseimbangan dry dan efek. Di tengah keduanya berbunyi pada level penuh; paling kiri hanya dry, paling kanan hanya efek."
+],
+[
+"Campuran silang",
+"Seberapa banyak line seberang, terbalik, yang diterima tiap sisi. Pada 100 % jumlah mono tepat sama dengan suara dry; pada 0 tiap sisi hanya mendengar line-nya sendiri."
+],
+[
+"Noise",
+"Desis delay line. Compander menurunkannya bersama sinyal, dan berhenti saat hening."
+],
+[
+"Output",
+"Penyetelan output, -12 dB sampai +12 dB."
+]
+],
+"tips": [
+"Untuk vokal 80-an, mulailah dari preset \"80s vocal\" (Mode 2); untuk gitar yang lebar, coba \"Wide guitar\" (3+4).",
+"Naikkan Input sampai meter Line menyentuh merah untuk suara yang lebih hangat dan kasar; levelnya tetap sama."
 ]
 },
 "fx-effector": {

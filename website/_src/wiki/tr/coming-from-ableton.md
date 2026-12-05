@@ -1,5 +1,5 @@
 ---
-source: 81ddbe70f0
+source: 21b5d51f12
 ---
 ![Klip başlatma yerleşimi: Playlist'in yanında sahneli bir klip ızgarası](/assets/img/cliplaunch.webp)
 
@@ -58,11 +58,15 @@ Bir yuva bir pattern klibi ya da bir ses klibi tutar.
 
 Follow action'lar, klibin belirli sayıda ölçüsünden veya geçişinden sonra çalışır. Eylemler şunlardır: `Eylem yok`, `Durdur`, `Yeniden çal`, `Önceki`, `Sonraki`, `İlk`, `Son`, `Herhangi` ve `Diğer`. Bir anahtar, follow action'ları tüm ızgara için açar veya kapatır.
 
+Birkaç klip seçin ve menülerinde `Takip eylemi zinciri oluştur` seçeneğini seçin (`Ctrl+Shift+Enter`), tıpkı Live'daki gibi: her klip bir kez çalar ve sonrakine geçer, sonuncusu ilkine geri atlar. Clip-launch düzeninin ızgarasına veya Playlist'ine bırakılan ses projenin temposuna warp edilir (LYNX ekstralarında `Clip-launch düzeninde bırakılan ses tempoyu izler`).
+
 ## Bir .als'den neler içe aktarılır
 
 - MIDI, ses, grup ve return izleri, tempo, ölçü işareti, locator'lar, döngü, mixer ayarları (ses, pan, mute, solo, send'ler) ve bunların otomasyonu.
 - Aynı plugin kuruluysa durumlarıyla birlikte VST2 ve VST3 plugin'leri. Bkz. [Üçüncü taraf plugin'ler](/wiki/plugins/).
 - Session klipleri ve sahneler, başlatma modları, kuantizasyon, legato, loop, follow action'lar ve durdurma düğmeleriyle birlikte klip ızgarasına. Bunları sahne başına bir bölüm olacak şekilde Playlist'e yerleştirmek için `Seçenekler › Genel ayarlar...` içindeki `Live setlerinin oturum klipleri` ayarını değiştirin.
+- MIDI klip zarfları (Live'ın klip otomasyonu), klibin pattern'inin olay şeritleri olarak. Dönüştürülmeyen aygıtların zarfları raporda listelenir.
+- Bir klibin sınırları dışındaki notalar. Bir kez çalan klip bunları korur; böylece sınırlarını taşıdığınızda ve set yeniden dışa aktarıldığında geri gelirler.
 - Warp işaretçileri.
 
 ## Bir .als dışa aktarma
@@ -79,6 +83,7 @@ Follow action'lar, klibin belirli sayıda ölçüsünden veya geçişinden sonra
 | Gruplar, return'ler ve send'ler | Insert'ten insert'e yönlendirmeler |
 | Durumlarıyla VST2 ve VST3 plugin'leri | |
 | İşaretçiler ile ses, pan ve tempo otomasyonu | |
+| İzin ses, pan ve send'lerinin MIDI klip zarfları | |
 | Klip ızgarası Session klipleri ve sahneler olarak, rack'ler ve Drum Rack'ler | |
 
 Dışa aktarmadan sonra bir rapor, dışarıda bırakılanları listeler.

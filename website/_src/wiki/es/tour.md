@@ -1,5 +1,5 @@
 ---
-source: 2f9287257f
+source: 8a155aad39
 ---
 ![La ventana principal con el proyecto de demostración: barra de herramientas arriba, Browser a la izquierda, la Playlist detrás y el Channel Rack flotando encima](/assets/img/wiki/desktop.webp)
 
@@ -73,6 +73,18 @@ Cada ventana tiene una franja de título. A su izquierda hay un botón de menú 
 - `Ver › Guardar diseño como...` guarda el diseño con un nombre, y `Ver › Cargar diseño` recupera uno.
 
 El Browser es el fondo del escritorio: se queda acoplado al lado y las demás ventanas siempre quedan por encima.
+
+## La Guía de herramientas y el recorrido
+
+`Ayuda › Guía de herramientas...` lista cada ventana, botón de la barra de herramientas, herramienta de edición, instrumento integrado y efecto del diseño en el que estás. Cada fila dice qué es la herramienta, cuándo usarla y cuál es su tecla en tu mapa de teclas. Escribe en el cuadro de búsqueda (también encuentra palabras de las descripciones, así que "reverb" lista las reverberaciones) o elige un grupo arriba.
+
+- `Mostrar` (o `Enter`, o un doble clic) muestra la ventana y señala el control en ella, con una tarjeta breve al lado. Un clic en cualquier otro sitio cierra la tarjeta.
+- `Cómo usar...` abre la tarjeta de ayuda de la ventana, y `Página de la wiki` abre la página de un plugin integrado.
+- `Hacer el recorrido` inicia el recorrido por las ventanas principales.
+
+`Ayuda › Recorrido por las ventanas principales` se detiene en seis lugares del diseño, uno tras otro: en el diseño Pattern, el Browser, el Channel Rack, el Piano roll, la Playlist, el Mixer y la barra de ayuda. `Atrás`, `Siguiente` y `Omitir tour` te mueven por él. Tras la tarjeta de bienvenida del primer inicio, LYNX SHARE ofrece el recorrido una vez.
+
+La Guía de herramientas también está en la paleta de comandos (`?`). No tiene tecla, así que las teclas de FL Studio no cambian; puedes darle una en el editor de atajos.
 
 ## Conviene saber
 

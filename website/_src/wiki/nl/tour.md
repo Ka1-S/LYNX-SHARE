@@ -1,5 +1,5 @@
 ---
-source: 2f9287257f
+source: 8a155aad39
 ---
 ![Het hoofdvenster met het demoproject: werkbalk bovenaan, Browser links, Playlist erachter en het Channel Rack dat erboven zweeft](/assets/img/wiki/desktop.webp)
 
@@ -73,6 +73,18 @@ Elk venster heeft een titelstrook. Links daarvan zit een menuknop met de eigen o
 - `Beeld › Indeling opslaan als...` bewaart de indeling onder een naam, en `Beeld › Indeling laden` haalt er een terug.
 
 De Browser vormt de achtergrond van de werkruimte: hij blijft aan de zijkant vastgezet en de andere vensters blijven altijd erboven.
+
+## De Toolgids en de rondleiding
+
+`Help › Toolgids...` toont elk venster, elke werkbalkknop, elk bewerkingshulpmiddel, elk ingebouwd instrument en elk effect van de indeling waarin je zit. Elke rij zegt wat het hulpmiddel is, wanneer je het gebruikt en welke toets het heeft in je toetsenindeling. Typ in het zoekvak (het vindt ook woorden uit de beschrijvingen, dus "reverb" toont de reverbs) of kies bovenaan een groep.
+
+- `Toon me` (of `Enter`, of een dubbelklik) toont het venster en omcirkelt het bedieningselement erin, met een korte kaart ernaast. Een klik ergens anders sluit de kaart.
+- `Hoe gebruik je...` opent de hulpkaart van het venster, en `Wikipagina` opent de pagina van een ingebouwde plug-in.
+- `Volg de rondleiding` start de rondleiding door de hoofdvensters.
+
+`Help › Rondleiding door de hoofdvensters` stopt op zes plekken van de indeling, een voor een: in de Pattern-indeling de Browser, het Channel Rack, de Piano Roll, de Playlist, de Mixer en de hintbalk. `Terug`, `Volgende` en `Tour overslaan` brengen je erdoorheen. Na de welkomstkaart bij de eerste start biedt LYNX SHARE de rondleiding één keer aan.
+
+De Toolgids staat ook in het opdrachtpalet (`?`). Hij heeft geen toets, zodat de toetsen van FL Studio blijven zoals ze zijn; je kunt hem er een geven in de sneltoetseneditor.
 
 ## Goed om te weten
 

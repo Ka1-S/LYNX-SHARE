@@ -1,5 +1,5 @@
 ---
-source: 2f9287257f
+source: 8a155aad39
 ---
 ![La fenêtre principale avec le projet de démonstration : barre d'outils en haut, Browser à gauche, Playlist derrière et Channel Rack flottant par-dessus](/assets/img/wiki/desktop.webp)
 
@@ -73,6 +73,18 @@ Chaque fenêtre a une bande de titre. À sa gauche se trouve un bouton de menu a
 - `Vue › Enregistrer la disposition sous...` enregistre la disposition sous un nom, et `Vue › Charger une disposition` en ramène un.
 
 Le Browser est l'arrière-plan du bureau : il reste ancré sur le côté et les autres fenêtres restent toujours au-dessus de lui.
+
+## Le Guide des outils et la visite
+
+`Aide › Guide des outils...` liste chaque fenêtre, bouton de la barre d'outils, outil d'édition, instrument intégré et effet de la disposition dans laquelle vous êtes. Chaque ligne dit ce qu'est l'outil, quand l'utiliser et sa touche dans votre keymap. Tapez dans le champ de recherche (il trouve aussi des mots des descriptions, donc « reverb » liste les réverbs) ou choisissez un groupe en haut.
+
+- `Montrer` (ou `Enter`, ou un double-clic) affiche la fenêtre et entoure le contrôle dedans, avec une courte carte à côté. Un clic ailleurs ferme la carte.
+- `Comment utiliser...` ouvre la carte d'aide de la fenêtre, et `Page du wiki` ouvre la page d'un plugin intégré.
+- `Faire la visite` lance la visite des fenêtres principales.
+
+`Aide › Visite des fenêtres principales` s'arrête à six endroits de la disposition, l'un après l'autre : dans la disposition Pattern, le Browser, le Channel Rack, le Piano roll, la Playlist, le Mixer et la barre d'aide. `Retour`, `Suiv.` et `Passer le tour` permettent de s'y déplacer. Après la carte de bienvenue du premier lancement, LYNX SHARE propose la visite une fois.
+
+Le Guide des outils est aussi dans la palette de commandes (`?`). Il n'a pas de touche, donc les touches de FL Studio restent comme elles sont ; vous pouvez lui en donner une dans l'éditeur de raccourcis.
 
 ## À savoir
 

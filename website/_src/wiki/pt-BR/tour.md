@@ -1,5 +1,5 @@
 ---
-source: 2f9287257f
+source: 8a155aad39
 ---
 ![A janela principal com o projeto de demonstração: barra de ferramentas no topo, Browser à esquerda, Playlist ao fundo e o Channel Rack flutuando sobre ela](/assets/img/wiki/desktop.webp)
 
@@ -73,6 +73,18 @@ Toda janela tem uma faixa de título. À esquerda dela há um botão de menu com
 - `Exibir › Salvar layout como...` guarda o arranjo com um nome, e `Exibir › Carregar layout` traz um de volta.
 
 O Browser é o fundo da área de trabalho: ele fica encaixado na lateral e as outras janelas sempre ficam acima dele.
+
+## O Guia de ferramentas e o tour
+
+`Ajuda › Guia de ferramentas...` lista cada janela, botão da barra de ferramentas, ferramenta de edição, instrumento embutido e efeito do layout em que você está. Cada linha diz o que a ferramenta é, quando usá-la e qual é a tecla dela no seu mapa de teclas. Digite na caixa de busca (ela também encontra palavras das descrições, então "reverb" lista os reverbs) ou escolha um grupo no alto.
+
+- `Mostrar` (ou `Enter`, ou um clique duplo) mostra a janela e circunda o controle nela, com um cartão curto ao lado. Um clique em qualquer outro lugar fecha o cartão.
+- `Como usar...` abre o cartão de ajuda da janela, e `Página da wiki` abre a página de um plugin embutido.
+- `Fazer o tour` inicia o tour pelas janelas principais.
+
+`Ajuda › Tour pelas janelas principais` para em seis lugares do layout, um depois do outro: no layout Pattern, o Browser, o Channel Rack, o Piano roll, a Playlist, o Mixer e a barra de dicas. `Voltar`, `Próx.` e `Pular tour` percorrem o tour. Depois do cartão de boas-vindas da primeira execução, o LYNX SHARE oferece o tour uma vez.
+
+O Guia de ferramentas também está na paleta de comandos (`?`). Ele não tem tecla, então as teclas do FL Studio continuam como estão; você pode dar uma a ele no editor de atalhos.
 
 ## Bom saber
 

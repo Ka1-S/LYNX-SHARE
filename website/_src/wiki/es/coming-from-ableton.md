@@ -1,5 +1,5 @@
 ---
-source: 81ddbe70f0
+source: 21b5d51f12
 ---
 ![El diseño de lanzamiento de clips: una cuadrícula de clips con escenas junto a la Playlist](/assets/img/cliplaunch.webp)
 
@@ -58,11 +58,15 @@ Una ranura contiene un clip de patrón o un clip de audio.
 
 Las acciones siguientes se ejecutan tras un número de compases o de pasadas del clip. Las acciones son `Sin acción`, `Detener`, `Reproducir de nuevo`, `Anterior`, `Siguiente`, `Primero`, `Último`, `Cualquiera` y `Otros`. Un interruptor activa o desactiva las acciones siguientes en toda la cuadrícula.
 
+Selecciona varios clips y elige `Crear cadena de acciones siguientes` en su menú (`Ctrl+Shift+Enter`), como en Live: cada clip suena una vez y pasa al siguiente, y el último salta de nuevo al primero. El audio soltado en la cuadrícula o en la Playlist del diseño Clip-launch se ajusta al tempo del proyecto (`El audio soltado en el diseño Clip-launch sigue el tempo` en los extras de LYNX).
+
 ## Qué se importa de un .als
 
 - Pistas MIDI, de audio, de grupo y de retorno, tempo, compás, locators, el bucle, ajustes del mezclador (volumen, pan, silencio, solo, envíos) y su automatización.
 - Plugins VST2 y VST3 con su estado, si está instalado el mismo plugin. Consulta [Plugins de terceros](/wiki/plugins/).
 - Clips de sesión y escenas, en la cuadrícula de clips, con su modo de lanzamiento, cuantización, legato, bucle, acciones siguientes y botones de parada. Para colocarlos en la Playlist, una sección por escena, cambia `Clips de sesión de sets de Live` en `Opciones › Configuración general...`.
+- Envolventes de clips MIDI (la automatización de clips de Live), como carriles de eventos del patrón del clip. Las envolventes de dispositivos que no se convierten se listan en el informe.
+- Las notas fuera de los bordes de un clip. Un clip que suena una vez las conserva, de modo que vuelven al mover sus bordes y al exportar de nuevo el set.
 - Marcadores de warp.
 
 ## Exportar un .als
@@ -79,6 +83,7 @@ Las acciones siguientes se ejecutan tras un número de compases o de pasadas del
 | Grupos, retornos y envíos | Rutas de insert a insert |
 | Plugins VST2 y VST3 con su estado | |
 | Marcadores, y automatización de volumen, pan y tempo | |
+| Envolventes de clips MIDI del volumen, el pan y los envíos de la pista | |
 | La cuadrícula de clips como clips de sesión y escenas, racks y Drum Racks | |
 
 Un informe tras la exportación lista lo que quedó fuera.

@@ -1,5 +1,5 @@
 ---
-source: b826381f9b
+source: fa1e3176f6
 ---
 ![Settings penceresinin General sayfası, üstte sayfa sekmeleri](/assets/img/wiki/settings-general.webp)
 
@@ -96,7 +96,7 @@ Ayarlar penceresinin sekiz sayfası vardır: Audio, MIDI, General, Theme, Files,
 
 ## LYNX extras
 
-`Seçenekler › LYNX ekstraları...`. LYNX SHARE'in kendi eklemeleri tek bir yerde. Yalnızca görünümü değiştirenlerin bazıları varsayılan olarak açıktır, birkaç küçük ekleme de öyle: Playlist'e bırakılan MIDI dosyaları pattern klibi olur, klibin kazanç tutamacı görünür kalır, Clip-launch düzenindeki yeni projelerde her parça için bir mikser parçası olur, eklenti listelerinde Son kullanılanlar listesi ve eklenti başına tek satır, Browser'da MIDI önizlemesi ve Tab ile tamamlama. Açık olanlardan ikisi sesi değiştirir: uzatılmış pattern klipleri pattern'lerini tekrarlar ve Simple düzeninde bırakılan bir döngü, sesinde bulunan tempoyu ve tonu alır. Diğerleri kapalıdır. **FL ile aynı**, FL Studio'nun da yaptığı iki ekstra dışında tüm ekstraları kapatır: Esc ile odaktaki pencerenin kapanması ve başlangıç sayfası. **Önerilen** her birini varsayılanına döndürür. Her anahtar, satırının adını verdiği menüdeki veya sayfadaki ayarın aynısıdır ve varsayılan olarak açık olan her birinin satırı bunu söyler.
+`Seçenekler › LYNX ekstraları...`. LYNX SHARE'in kendi eklemeleri tek bir yerde. Yalnızca görünümü değiştirenlerin bazıları varsayılan olarak açıktır, birkaç küçük ekleme de öyle: Playlist'e bırakılan MIDI dosyaları pattern klibi olur, klibin kazanç tutamacı görünür kalır, Clip-launch düzenindeki yeni projelerde her parça için bir mikser parçası olur, eklenti listelerinde Son kullanılanlar listesi ve eklenti başına tek satır, Browser'da MIDI önizlemesi, Tab ile tamamlama ve Son indirilenler, ayrıca Clip-launch düzeninde bırakılan sesin tempoyu izlemesi. Açık olanlardan ikisi sesi değiştirir: uzatılmış pattern klipleri pattern'lerini tekrarlar ve Simple düzeninde bırakılan bir döngü, sesinde bulunan tempoyu ve tonu alır. Diğerleri kapalıdır. **FL ile aynı**, FL Studio'nun da yaptığı iki ekstra dışında tüm ekstraları kapatır: Esc ile odaktaki pencerenin kapanması ve başlangıç sayfası. **Önerilen** her birini varsayılanına döndürür. Her anahtar, satırının adını verdiği menüdeki veya sayfadaki ayarın aynısıdır ve varsayılan olarak açık olan her birinin satırı bunu söyler.
 
 | Ayar | Ne yapar |
 |---|---|
@@ -117,6 +117,9 @@ Ayarlar penceresinin sekiz sayfası vardır: Audio, MIDI, General, Theme, Files,
 | `Farklı kaydet ve Yeni proje klasörüne kaydet, Farklı kaydet penceresini kullanır (LYNX)` | Kapalı. Kaydedilmiş bir projenin Save as işlemi dosya penceresi yerine Save as penceresini kullanır |
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Açık. Channel Rack'te birkaç kanal seçiliyken knob her birinde hareket eder |
 | `Seçili bir kanalın düğmeleri ve sessiz anahtarları seçili tüm kanalları değiştirir (LYNX)` | Kapalı. Aynısı `Shift` olmadan; Ableton Live'ın mikserindeki gibi sıfırlama ve susturma anahtarı için de geçerlidir |
+| `Browser'da son indirilenler (LYNX)` | Açık. Browser, İndirilenler klasörünüze gelen ses dosyalarını her biri bir `Analiz et` düğmesiyle listeler ve bir bildirim yeni bir dosyayı analiz etmeyi önerir. Bkz. [Browser](/wiki/browser/#recent-downloads) |
+| `Clip-launch düzeninde bırakılan ses tempoyu izler` | Açık. Clip-launch düzenine bırakılan ses, bırakmayla aynı geri alma adımında projenin temposuna warp edilir (Auto-warp) |
+| `Playlist'e bırakılan ses tempoyu izler (Pattern düzeni, LYNX)` | Kapalı. Aynısı, FL Studio'nun bırakılan klibi olduğu gibi bıraktığı Pattern düzeninde |
 
 ## Proje
 

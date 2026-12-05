@@ -1,5 +1,5 @@
 ---
-source: b826381f9b
+source: fa1e3176f6
 ---
 ![La página General de la ventana Configuración, con las pestañas de página arriba](/assets/img/wiki/settings-general.webp)
 
@@ -96,7 +96,7 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 
 ## LYNX extras
 
-`Opciones › Extras de LYNX...`. Las incorporaciones propias de LYNX SHARE en un solo lugar. Algunas que solo cambian el aspecto están activadas por defecto, y también unas pocas incorporaciones pequeñas: los archivos MIDI soltados en la Playlist se convierten en clips de patrón, el control de ganancia del clip sigue a la vista, los proyectos nuevos del diseño Clip-launch tienen una pista de mezclador para cada pista, la lista Recientes y una fila por plugin en las listas de plugins, y la vista previa de MIDI y el autocompletado con Tab en el Browser. Dos de las activadas cambian el sonido: los clips de patrón estirados repiten su patrón y, en el diseño Simple, un loop soltado toma el tempo y la tonalidad hallados en su audio. Las demás están desactivadas. **Igual que FL** desactiva todos los extras salvo dos que FL Studio también tiene: Esc cierra la ventana con el foco y la pantalla de inicio. **Recomendado** devuelve cada uno a su valor por defecto. Cada interruptor es el mismo ajuste que el del menú o la página que nombra su línea, y la línea de cada uno activado por defecto lo dice.
+`Opciones › Extras de LYNX...`. Las incorporaciones propias de LYNX SHARE en un solo lugar. Algunas que solo cambian el aspecto están activadas por defecto, y también unas pocas incorporaciones pequeñas: los archivos MIDI soltados en la Playlist se convierten en clips de patrón, el control de ganancia del clip sigue a la vista, los proyectos nuevos del diseño Clip-launch tienen una pista de mezclador para cada pista, la lista Recientes y una fila por plugin en las listas de plugins, la vista previa de MIDI, el autocompletado con Tab y las Descargas recientes en el Browser, y, en el diseño Clip-launch, el audio soltado sigue el tempo. Dos de las activadas cambian el sonido: los clips de patrón estirados repiten su patrón y, en el diseño Simple, un loop soltado toma el tempo y la tonalidad hallados en su audio. Las demás están desactivadas. **Igual que FL** desactiva todos los extras salvo dos que FL Studio también tiene: Esc cierra la ventana con el foco y la pantalla de inicio. **Recomendado** devuelve cada uno a su valor por defecto. Cada interruptor es el mismo ajuste que el del menú o la página que nombra su línea, y la línea de cada uno activado por defecto lo dice.
 
 | Ajuste | Qué hace |
 |---|---|
@@ -117,6 +117,9 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 | `Guardar como y Guardar en nueva carpeta de proyecto usan la ventana Guardar como (LYNX)` | Desactivado. En un proyecto ya guardado, Guardar como usa la ventana Guardar como en lugar del diálogo de archivos |
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Activado. Con varios canales seleccionados en el Channel Rack, el control se mueve en cada uno de ellos |
 | `Los knobs y los interruptores de silencio de un canal seleccionado cambian todos los canales seleccionados (LYNX)` | Desactivado. Lo mismo sin `Shift`, también para un restablecimiento y el interruptor de silencio, como en el mixer de Ableton Live |
+| `Descargas recientes en el Browser (LYNX)` | Activado. El Browser lista los archivos de audio que llegan a tu carpeta Descargas, cada uno con un botón `Analizar`, y un aviso ofrece analizar uno nuevo. Consulta [Browser](/wiki/browser/#recent-downloads) |
+| `El audio soltado en el diseño Clip-launch sigue el tempo` | Activado. El audio soltado en el diseño Clip-launch se ajusta al tempo del proyecto (Auto-warp), en el mismo paso de deshacer que la acción de soltar |
+| `El audio soltado en la Playlist sigue el tempo (diseño Pattern, LYNX)` | Desactivado. Lo mismo en el diseño Pattern, donde FL Studio deja el clip soltado tal como está |
 
 ## Proyecto
 

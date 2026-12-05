@@ -1,5 +1,5 @@
 ---
-source: 8955d45708
+source: cac8c5d026
 ---
 LYNX SHARE menyimpan proyek sebagai file `.lynx`. Program ini juga membuka proyek dari program lain, memuat file audio yang umum, dan mengekspor audio, MIDI, dan proyek untuk program lain. Tabel mencantumkan setiap format di 0.1.33 alpha.
 
@@ -33,7 +33,7 @@ Proyek yang dibuka dari format program lain adalah impor. `File › Simpan` lalu
 | `.ogg` | Sebagai sample atau clip audio | `File › Ekspor › File OGG...` | |
 | `.flac` | Sebagai sample atau clip audio | `File › Ekspor › File FLAC...`, kompresi 0 sampai 8 | Lossless di setiap level |
 | `.aif`, `.aiff` | Sebagai sample atau clip audio | `File › Ekspor › File AIFF...`, 16 bit atau 24 bit | |
-| `.m4a`, `.aac` | Sebagai sample atau clip audio | `File › Ekspor › File M4A...` (`.m4a`) | AAC (dan Apple Lossless dalam `.m4a`). Dibuka dengan decoder sistem di Windows dan macOS; di Linux dengan ffmpeg, jika terpasang (jika tidak, LYNX SHARE menjelaskan cara memasangnya). Ekspor: AAC dengan encoder sistem di Windows dan macOS; tidak tersedia di Linux |
+| `.m4a`, `.aac` | Sebagai sample atau clip audio | `File › Ekspor › File M4A...` (`.m4a`) | AAC (dan Apple Lossless dalam `.m4a`). Dibuka dengan decoder sistem di Windows dan macOS; di Linux dengan ffmpeg, jika terpasang (jika tidak, LYNX SHARE menjelaskan cara memasangnya). Tercantum di Browser seperti sample lain. Ekspor: AAC dengan encoder sistem di Windows dan macOS; tidak tersedia di Linux |
 | `.wv` | Sebagai sample | Tidak | Sample WavPack, seperti yang disertakan di paket FL Studio |
 | `.sf2`, `.sf3` | Dimainkan oleh LYNX Soundfont. Preset juga bisa dibuka sebagai program DirectWave: `Buka di DirectWave` atau `Kirim ke DirectWave terpilih` di Browser, atau `Buka program / bank...` milik DirectWave | Tidak | SoundFont. Sebagai program DirectWave, zone, loop, tuning, envelope volume, filter, envelope modulasi, dan vibrato dipetakan ke kontrol DirectWave |
 | `.dwp`, `.dwb` | Klik ganda di Browser, drop di Channel Rack, atau `Buka program / bank...` milik DirectWave | Simpan program dan bank DirectWave | Program dan bank DirectWave. Sample dicari di tempat DirectWave mencarinya |

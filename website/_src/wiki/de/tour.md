@@ -1,5 +1,5 @@
 ---
-source: 2f9287257f
+source: 8a155aad39
 ---
 ![Das Hauptfenster mit dem Demo-Projekt: Werkzeugleiste oben, Browser links, dahinter die Playlist und darüber das schwebende Channel Rack](/assets/img/wiki/desktop.webp)
 
@@ -73,6 +73,18 @@ Jedes Fenster hat eine Titelleiste. Links davon sitzt eine Menütaste mit den ei
 - `Ansicht › Layout speichern unter...` speichert die Anordnung unter einem Namen, und `Ansicht › Layout laden` holt eine zurück.
 
 Der Browser ist der Hintergrund der Arbeitsfläche: Er bleibt seitlich angedockt, und die anderen Fenster liegen immer darüber.
+
+## Der Werkzeug-Guide und der Rundgang
+
+`Hilfe › Werkzeug-Guide...` listet jedes Fenster, jede Schaltfläche der Werkzeugleiste, jedes Bearbeitungswerkzeug, jedes eingebaute Instrument und jeden Effekt des Layouts, in dem du bist. Jede Zeile sagt, was das Werkzeug ist, wann man es nutzt und welche Taste es in deiner Tastenbelegung hat. Tippe in das Suchfeld (es findet auch Wörter der Beschreibungen, daher listet „Hall“ die Hall-Effekte) oder wähle oben eine Gruppe.
+
+- `Zeig es mir` (oder `Enter` oder ein Doppelklick) zeigt das Fenster und hebt das Bedienelement darin mit einem Ring hervor, mit einer kurzen Karte daneben. Ein Klick irgendwo sonst schließt die Karte.
+- `So geht's...` öffnet die Hilfekarte des Fensters, und `Wiki-Seite` öffnet die Seite eines eingebauten Plugins.
+- `Rundgang machen` startet den Rundgang durch die Hauptfenster.
+
+`Hilfe › Rundgang durch die Hauptfenster` hält an sechs Stellen des Layouts, nacheinander: im Pattern-Layout der Browser, das Channel Rack, die Piano Roll, die Playlist, der Mixer und die Hinweisleiste. `Zurück`, `Weiter` und `Tour überspringen` führen durch ihn. Nach der Willkommenskarte beim ersten Start bietet LYNX SHARE den Rundgang einmal an.
+
+Der Werkzeug-Guide ist auch in der Befehlspalette (`?`). Er hat keine Taste, damit die Tasten von FL Studio bleiben, wie sie sind; du kannst ihm im Tastenkürzel-Editor eine geben.
 
 ## Gut zu wissen
 

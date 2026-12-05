@@ -1,5 +1,5 @@
 ---
-source: 81ddbe70f0
+source: 21b5d51f12
 ---
 ![Il layout a lancio di clip: una griglia di clip con le scene accanto alla Playlist](/assets/img/cliplaunch.webp)
 
@@ -58,11 +58,15 @@ Uno slot contiene una clip di pattern o una clip audio.
 
 Le azioni successive vengono eseguite dopo un certo numero di battute o di passaggi della clip. Le azioni sono `Nessuna azione`, `Stop`, `Riproduci di nuovo`, `Precedente`, `Succ.`, `Primo`, `Ultimo`, `Qualsiasi` e `Altro`. Un interruttore attiva o disattiva le azioni successive per l'intera griglia.
 
+Seleziona più clip e scegli `Crea catena di azioni successive` nel loro menu (`Ctrl+Shift+Enter`), come in Live: ogni clip suona una volta e passa alla successiva, e l'ultima torna alla prima. L'audio rilasciato nella griglia o nella Playlist del layout Clip-launch viene adattato al tempo del progetto (`L'audio trascinato nel layout Clip-launch segue il tempo` negli extra di LYNX).
+
 ## Cosa si importa da un .als
 
 - Tracce MIDI, audio, di gruppo e di ritorno, tempo, indicazione di tempo, locator, il loop, impostazioni del mixer (volume, pan, mute, solo, mandate) e la loro automazione.
 - Plugin VST2 e VST3 con il loro stato, se lo stesso plugin è installato. Vedi [Plugin di terze parti](/wiki/plugins/).
 - Clip di sessione e scene, nella griglia di clip, con modalità di lancio, quantizzazione, legato, loop, azioni successive e pulsanti di stop. Per metterle invece sulla Playlist, una sezione per scena, cambia `Clip di sessione dei set di Live` in `Opzioni › Impostazioni generali...`.
+- Gli inviluppi delle clip MIDI (l'automazione delle clip di Live), come corsie di eventi del pattern della clip. Gli inviluppi dei dispositivi che non vengono convertiti sono elencati nel report.
+- Le note fuori dai bordi di una clip. Una clip che suona una volta sola le conserva, così tornano quando sposti i suoi bordi e quando il set viene esportato di nuovo.
 - Marker di warp.
 
 ## Esportare un .als
@@ -79,6 +83,7 @@ Le azioni successive vengono eseguite dopo un certo numero di battute o di passa
 | Gruppi, ritorni e mandate | I collegamenti da insert a insert |
 | Plugin VST2 e VST3 con il loro stato | |
 | Marker e automazione di volume, pan e tempo | |
+| Inviluppi delle clip MIDI del volume, del pan e delle mandate della traccia | |
 | La griglia di clip come clip di sessione e scene, rack e Drum Rack | |
 
 Un report dopo l'esportazione elenca ciò che è stato lasciato fuori.

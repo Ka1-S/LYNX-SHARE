@@ -1,5 +1,5 @@
 ---
-source: 70925230fe
+source: 686cbe39d7
 ---
 ![Der Clip-Start-Arbeitsablauf: links ein Raster aus Clips und Szenen, rechts die Auswahl und die Playlist](/assets/img/cliplaunch.webp)
 
@@ -40,11 +40,12 @@ Klicke mit rechts auf einen Clip für seine Einstellungen.
 | `Legato (Position beibehalten)` | Der Clip übernimmt die Abspielposition des Clips, der vorher auf dieser Spur lief |
 | `Loop` | An: Der Clip wiederholt sich. Aus: Er spielt einmal, dann hält die Spur an |
 | `Folgeaktion` | Was nach dem Clip geschieht: zwei Aktionen mit je einer Wahrscheinlichkeit und die Zeit, nach der sie greifen |
+| `Folgeaktionskette erstellen` | Bei mehreren gewählten Clips: Jeder spielt einmal und geht zum nächsten über, und der letzte springt zurück zum ersten, wie in Ableton Live |
 | `Delete` | Leert den Slot |
 
 Klicke mit rechts auf einen leeren Slot für `Stopp-Taste (eine Szene stoppt diese Spur hier)`. Ein Klick auf das Quadrat links von einem leeren Slot hält diese Spur an. Klicke mit rechts auf eine Szene für `Szene einfügen`, `Szene darunter hinzufügen`, `Szene löschen`, `Szene umbenennen...` und das Tempo der Szene.
 
-Clips lassen sich über ihr Menü ausschneiden, kopieren, einfügen und duplizieren (`Ctrl+D`) und zwischen Slots sowie zur oder von der Playlist ziehen. Ein Pattern oder ein Sample, das du aus dem Browser ziehst, oder Audiodateien, die du von außen ablegst, füllen den Slot, auf dem sie landen. Das Menü einer Szene hat außerdem `Duplizieren` und `Szene aufnehmen und einfügen`, das die gerade spielenden Clips in eine neue Szene legt. `Ansicht › Tempo und Taktart der Szenen` zeigt für jede Szene ein Tempo und eine Taktart.
+Clips lassen sich über ihr Menü ausschneiden, kopieren, einfügen und duplizieren (`Ctrl+D`) und zwischen Slots sowie zur oder von der Playlist ziehen. Ein Pattern oder ein Sample, das du aus dem Browser ziehst, oder Audiodateien, die du von außen ablegst, füllen den Slot, auf dem sie landen, und abgelegtes Audio wird auf das Projekttempo gewarpt. Das Menü einer Szene hat außerdem `Duplizieren` und `Szene aufnehmen und einfügen`, das die gerade spielenden Clips in eine neue Szene legt. `Ansicht › Tempo und Taktart der Szenen` zeigt für jede Szene ein Tempo und eine Taktart.
 
 Das Slot-Menü hat außerdem zwei Optionen für das ganze Raster: `Spuren beim Stoppen des Transports an die Playlist zurückgeben` und `Folgeaktionen im gesamten Raster`.
 
@@ -53,6 +54,7 @@ Das Slot-Menü hat außerdem zwei Optionen für das ganze Raster: `Spuren beim S
 | Bewegen | Pfeiltasten | Wählt einen anderen Slot |
 | Clip starten | `Enter` | Startet den gewählten Clip |
 | Szene starten | `Ctrl+Enter` | Startet die gewählte Szene |
+| Folgeaktionskette erstellen | `Ctrl+Shift+Enter` | Verkettet die gewählten Clips |
 | Clip löschen | `Del` | Leert den gewählten Slot |
 | Zeichenmodus | `B` | Ein Ziehen in einer Automationsspur zeichnet Stufen in Rasterbreite oder freihändig bei ausgeschaltetem Einrasten oder gehaltener `Alt`-Taste, wie in Ableton Live. Auch unter `Optionen` |
 

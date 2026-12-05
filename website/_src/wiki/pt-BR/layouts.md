@@ -1,5 +1,5 @@
 ---
-source: 70925230fe
+source: 686cbe39d7
 ---
 ![O layout de lançamento de clipes: uma grade de clipes e cenas à esquerda, o Picker e a Playlist à direita](/assets/img/cliplaunch.webp)
 
@@ -40,11 +40,12 @@ Clique com o botão direito em um clipe para ver as configurações dele.
 | `Legato (manter a posição)` | O clipe assume a posição de reprodução do clipe que tocava antes naquela faixa |
 | `Loop` | Ligado: o clipe se repete. Desligado: toca uma vez e depois a faixa para |
 | `Ação seguinte` | O que acontece depois do clipe: duas ações com uma chance cada, e o tempo depois do qual elas agem |
+| `Criar cadeia de ações seguintes` | Com vários clipes selecionados: cada um toca uma vez e segue para o próximo, e o último volta ao primeiro, como no Ableton Live |
 | `Delete` | Esvazia o slot |
 
 Clique com o botão direito em um slot vazio para ver `Botão de parar (uma cena para esta faixa aqui)`. Clicar no quadrado à esquerda de um slot vazio para aquela faixa. Clique com o botão direito em uma cena para ver `Inserir cena`, `Adicionar cena abaixo`, `Excluir cena`, `Renomear cena...` e o tempo da cena.
 
-Os clipes podem ser recortados, copiados, colados e duplicados (`Ctrl+D`) pelo menu deles, e arrastados entre slots e de ou para a Playlist. Um pattern ou um sample arrastado do Browser, ou arquivos de áudio soltos de fora, preenchem o slot em que caem. O menu de uma cena também tem `Duplicar` e `Capturar e inserir cena`, que põe os clipes que estão tocando agora em uma cena nova. `Exibir › Andamento e fórmula de compasso das cenas` mostra um andamento e uma fórmula de compasso para cada cena.
+Os clipes podem ser recortados, copiados, colados e duplicados (`Ctrl+D`) pelo menu deles, e arrastados entre slots e de ou para a Playlist. Um pattern ou um sample arrastado do Browser, ou arquivos de áudio soltos de fora, preenchem o slot em que caem, e o áudio solto é ajustado ao andamento do projeto. O menu de uma cena também tem `Duplicar` e `Capturar e inserir cena`, que põe os clipes que estão tocando agora em uma cena nova. `Exibir › Andamento e fórmula de compasso das cenas` mostra um andamento e uma fórmula de compasso para cada cena.
 
 O menu do slot também tem duas opções para a grade inteira: `Devolver as faixas à Playlist quando o transporte parar` e `Ações seguintes em toda a grade`.
 
@@ -53,6 +54,7 @@ O menu do slot também tem duas opções para a grade inteira: `Devolver as faix
 | Mover | Setas | Seleciona outro slot |
 | Disparar clipe | `Enter` | Dispara o clipe selecionado |
 | Disparar cena | `Ctrl+Enter` | Dispara a cena selecionada |
+| Criar cadeia de ações seguintes | `Ctrl+Shift+Enter` | Encadeia os clipes selecionados |
 | Apagar clipe | `Del` | Esvazia o slot selecionado |
 | Draw Mode | `B` | Um arrasto em uma faixa de automação desenha passos tão largos quanto a grade, ou à mão livre com a grade desligada ou `Alt` pressionado, como no Ableton Live. Também em `Opções` |
 

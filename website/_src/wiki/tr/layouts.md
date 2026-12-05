@@ -1,5 +1,5 @@
 ---
-source: 70925230fe
+source: 686cbe39d7
 ---
 ![Klip başlatma iş akışı: solda klip ve sahne gridi, sağda Picker ve Playlist](/assets/img/cliplaunch.webp)
 
@@ -40,11 +40,12 @@ Ayarları için bir klibe sağ tıklayın.
 | `Legato (konumu koru)` | Klip, o izde önce çalan klibin çalma konumunu devralır |
 | `Döngü` | Açık: klip tekrarlanır. Kapalı: bir kez çalar, sonra iz durur |
 | `Takip eylemi` | Klipten sonra ne olacağı: her birinin bir olasılığı olan iki eylem ve eylemlerin devreye gireceği süre |
+| `Takip eylemi zinciri oluştur` | Birkaç klip seçiliyken: her biri bir kez çalar ve sonrakine geçer, sonuncusu ilkine geri atlar, tıpkı Ableton Live'daki gibi |
 | `Delete` | Slotu boşaltır |
 
 `Durdurma düğmesi (sahne bu parçayı burada durdurur)` için boş bir slota sağ tıklayın. Boş bir slotun solundaki kareye tıklamak o izi durdurur. Bir sahneye sağ tıklayınca `Sahne ekle`, `Altına sahne ekle`, `Sahneyi sil`, `Sahneyi yeniden adlandır...` ve sahnenin tempo ayarı gelir.
 
-Klipler menüsünden kesilebilir, kopyalanabilir, yapıştırılabilir ve çoğaltılabilir (`Ctrl+D`); slotlar arasında ve Playlist'e veya Playlist'ten sürüklenebilir. Browser'dan sürüklenen bir pattern veya sample, ya da dışarıdan bırakılan ses dosyaları, düştükleri slotu doldurur. Bir sahnenin menüsünde ayrıca `Çoğalt` ve o anda çalan klipleri yeni bir sahneye koyan `Sahneyi yakala ve ekle` vardır. `Görünüm › Sahne temposu ve ölçü birimi` her sahne için bir tempo ve ölçü gösterir.
+Klipler menüsünden kesilebilir, kopyalanabilir, yapıştırılabilir ve çoğaltılabilir (`Ctrl+D`); slotlar arasında ve Playlist'e veya Playlist'ten sürüklenebilir. Browser'dan sürüklenen bir pattern veya sample, ya da dışarıdan bırakılan ses dosyaları, düştükleri slotu doldurur ve bırakılan ses projenin temposuna warp edilir. Bir sahnenin menüsünde ayrıca `Çoğalt` ve o anda çalan klipleri yeni bir sahneye koyan `Sahneyi yakala ve ekle` vardır. `Görünüm › Sahne temposu ve ölçü birimi` her sahne için bir tempo ve ölçü gösterir.
 
 Slot menüsünde tüm grid için iki seçenek daha vardır: `Aktarım durunca parçaları Playlist'e geri ver` ve `Tüm ızgarada takip eylemleri`.
 
@@ -53,6 +54,7 @@ Slot menüsünde tüm grid için iki seçenek daha vardır: `Aktarım durunca pa
 | Taşı | Ok tuşları | Başka bir slot seçer |
 | Klibi başlat | `Enter` | Seçili klibi başlatır |
 | Sahneyi başlat | `Ctrl+Enter` | Seçili sahneyi başlatır |
+| Create Follow Action Chain | `Ctrl+Shift+Enter` | Seçili klipleri zincirler |
 | Klibi sil | `Del` | Seçili slotu boşaltır |
 | Draw Mode | `B` | Bir otomasyon şeridinde sürüklemek, Ableton Live'daki gibi grid genişliğinde adımlar çizer; Snap kapalıyken veya `Alt` basılıyken serbest elle çizer. `Seçenekler` içinde de bulunur |
 

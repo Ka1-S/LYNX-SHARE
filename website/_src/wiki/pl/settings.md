@@ -1,5 +1,5 @@
 ---
-source: b826381f9b
+source: fa1e3176f6
 ---
 ![Strona Ogólne okna Ustawienia, z kartami stron na górze](/assets/img/wiki/settings-general.webp)
 
@@ -96,7 +96,7 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 
 ## Dodatki LYNX
 
-`Opcje › Dodatki LYNX...`. Własne dodatki LYNX SHARE w jednym miejscu. Niektóre, które zmieniają tylko wygląd, są domyślnie włączone, podobnie jak kilka małych dodatków: pliki MIDI upuszczone na Playlist stają się klipami patternu, uchwyt wzmocnienia klipu zostaje w widoku, nowe projekty w układzie Clip-launch dostają ścieżkę miksera dla każdej ścieżki, lista Ostatnie i jeden wiersz na wtyczkę na listach wtyczek oraz podgląd MIDI i uzupełnianie klawiszem Tab w Browserze. Dwa z włączonych zmieniają brzmienie: rozciągnięte klipy patternu powtarzają swój pattern, a w układzie Simple upuszczona pętla przyjmuje tempo i tonację znalezione w jej audio. Pozostałe są wyłączone. **Jak w FL** wyłącza wszystkie dodatki oprócz dwóch, które ma też FL Studio: Esc zamykający okno z fokusem i ekran powitalny. **Zalecane** przywraca każdemu wartość domyślną. Każdy przełącznik to to samo ustawienie co w menu lub na stronie, które wymienia jego wiersz, a wiersz każdego domyślnie włączonego to mówi.
+`Opcje › Dodatki LYNX...`. Własne dodatki LYNX SHARE w jednym miejscu. Niektóre, które zmieniają tylko wygląd, są domyślnie włączone, podobnie jak kilka małych dodatków: pliki MIDI upuszczone na Playlist stają się klipami patternu, uchwyt wzmocnienia klipu zostaje w widoku, nowe projekty w układzie Clip-launch dostają ścieżkę miksera dla każdej ścieżki, lista Ostatnie i jeden wiersz na wtyczkę na listach wtyczek oraz podgląd MIDI, uzupełnianie klawiszem Tab i Ostatnio pobrane w Browserze, a w układzie Clip-launch upuszczone audio podąża za tempem. Dwa z włączonych zmieniają brzmienie: rozciągnięte klipy patternu powtarzają swój pattern, a w układzie Simple upuszczona pętla przyjmuje tempo i tonację znalezione w jej audio. Pozostałe są wyłączone. **Jak w FL** wyłącza wszystkie dodatki oprócz dwóch, które ma też FL Studio: Esc zamykający okno z fokusem i ekran powitalny. **Zalecane** przywraca każdemu wartość domyślną. Każdy przełącznik to to samo ustawienie co w menu lub na stronie, które wymienia jego wiersz, a wiersz każdego domyślnie włączonego to mówi.
 
 | Ustawienie | Co robi |
 |---|---|
@@ -117,6 +117,9 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 | `Zapisz jako i Zapisz w nowym folderze projektu używają okna Zapisz jako (LYNX)` | Wyłączone. Zapisz jako dla już zapisanego projektu używa okna Save as zamiast okna wyboru pliku |
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Włączone. Gdy w Channel Racku zaznaczonych jest kilka kanałów, gałka przesuwa się na każdym z nich |
 | `Gałki i przełączniki wyciszenia zaznaczonego kanału zmieniają wszystkie zaznaczone kanały (LYNX)` | Wyłączone. To samo bez `Shift`, także dla resetu i przełącznika wyciszenia, jak w mikserze Ableton Live |
+| `Ostatnio pobrane w Browserze (LYNX)` | Włączone. Browser wymienia pliki audio, które trafiają do twojego folderu Pobrane, każdy z przyciskiem `Analizuj`, a komunikat proponuje analizę nowego. Zobacz [Browser](/wiki/browser/#recent-downloads) |
+| `Audio upuszczone w układzie Clip-launch podąża za tempem` | Włączone. Audio upuszczone w układzie Clip-launch jest dopasowywane warpem do tempa projektu (Auto-warp), w tym samym kroku cofania co upuszczenie |
+| `Audio upuszczone na Playlistę podąża za tempem (układ Pattern, LYNX)` | Wyłączone. To samo w układzie Pattern, gdzie FL Studio zostawia upuszczony klip bez zmian |
 
 ## Projekt
 

@@ -1,5 +1,5 @@
 ---
-source: 70925230fe
+source: 686cbe39d7
 ---
 ![El diseño de lanzamiento de clips: una cuadrícula de clips y escenas a la izquierda, el Selector y la Playlist a la derecha](/assets/img/cliplaunch.webp)
 
@@ -40,11 +40,12 @@ Haz clic derecho en un clip para ver sus ajustes.
 | `Legato (mantener la posición)` | El clip toma la posición de reproducción del clip que sonaba antes en esa pista |
 | `Bucle` | Activado: el clip se repite. Desactivado: suena una vez y luego la pista se detiene |
 | `Acción siguiente` | Qué ocurre tras el clip: dos acciones con una probabilidad cada una, y el tiempo tras el cual actúan |
+| `Crear cadena de acciones siguientes` | Con varios clips seleccionados: cada uno suena una vez y pasa al siguiente, y el último salta de nuevo al primero, como en Ableton Live |
 | `Delete` | Vacía la ranura |
 
 Haz clic derecho en una ranura vacía para ver `Botón de parada (una escena detiene esta pista aquí)`. Al hacer clic en el cuadrado a la izquierda de una ranura vacía, esa pista se detiene. Haz clic derecho en una escena para ver `Insertar escena`, `Añadir escena debajo`, `Eliminar escena`, `Renombrar escena...` y el tempo de la escena.
 
-Los clips se pueden cortar, copiar, pegar y duplicar (`Ctrl+D`) desde su menú, y arrastrar entre ranuras y hacia o desde la Playlist. Un patrón o un sample arrastrado desde el Browser, o archivos de audio soltados desde fuera, rellenan la ranura en la que caen. El menú de una escena también tiene `Duplicar` y `Capturar e insertar escena`, que pone los clips que suenan ahora en una escena nueva. `Ver › Tempo y compás de las escenas` muestra un tempo y un compás para cada escena.
+Los clips se pueden cortar, copiar, pegar y duplicar (`Ctrl+D`) desde su menú, y arrastrar entre ranuras y hacia o desde la Playlist. Un patrón o un sample arrastrado desde el Browser, o archivos de audio soltados desde fuera, rellenan la ranura en la que caen, y el audio soltado se ajusta al tempo del proyecto. El menú de una escena también tiene `Duplicar` y `Capturar e insertar escena`, que pone los clips que suenan ahora en una escena nueva. `Ver › Tempo y compás de las escenas` muestra un tempo y un compás para cada escena.
 
 El menú de la ranura también tiene dos opciones para toda la cuadrícula: `Devolver las pistas a la Playlist al detener el transporte` y `Acciones siguientes en toda la cuadrícula`.
 
@@ -53,6 +54,7 @@ El menú de la ranura también tiene dos opciones para toda la cuadrícula: `Dev
 | Mover | Teclas de flecha | Selecciona otra ranura |
 | Lanzar clip | `Enter` | Lanza el clip seleccionado |
 | Lanzar escena | `Ctrl+Enter` | Lanza la escena seleccionada |
+| Crear cadena de acciones siguientes | `Ctrl+Shift+Enter` | Encadena los clips seleccionados |
 | Borrar clip | `Del` | Vacía la ranura seleccionada |
 | Draw Mode | `B` | Un arrastre en un carril de automatización dibuja pasos tan anchos como la cuadrícula, o a mano alzada con el ajuste desactivado o `Alt` pulsado, como en Ableton Live. También en `Opciones` |
 
