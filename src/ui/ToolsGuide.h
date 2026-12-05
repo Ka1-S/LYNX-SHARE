@@ -85,6 +85,7 @@ public:
 private:
     enum class Mode { none, showMe, tour, offer };
     void showCoach (Mode mode, const Row* row, juce::Component* target);
+    juce::Component* openAndLocate (const Row& row);
     void place();
     void retry();
     void save();
