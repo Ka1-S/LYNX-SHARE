@@ -53,6 +53,13 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   the edit snapshot skips sorting notes that are already in order. Every note is kept; the sound is the same.
 
 **Fixed**
+- A start that does not finish no longer stops the next ones (#433). When the last session ended before LYNX had
+  finished starting (killed, crashed or hung before its window was up), the next start is a **safe start**: LYNX's
+  default project instead of the start-up project, no start page, the window's default place and panel layout (the old
+  ones are kept as `main-window (before safe start).txt` and `workspace (before safe start).txt` in the settings folder),
+  no LV2 folder load and no plugin scan at start; a notice says so, and the start after it is a normal one.
+  `LYNX --safe-mode` starts that way on purpose. A "Last used project" that is gone and a default template that is
+  damaged are now said ("no longer there", "could not be opened") instead of passing silently or as "not found".
 - The Browser lists `.m4a` and `.aac` files (#375). The Sampler and the drop targets already loaded them, but the Browser
   kept its own, shorter list of audio types, so they never appeared (also missing from its Audio filter and File types
   menu). The Browser, the Audio filter, the sample choosers and the Simple view's folder list now all read one list of
