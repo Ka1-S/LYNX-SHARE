@@ -270,7 +270,7 @@ bool isUnfinished (const std::string& name)
     if (name.empty() || name.front() == '.' || name.front() == '~')
         return true;
     const auto n = lower (name);
-    for (const char* tail : { ".part", ".crdownload", ".download", ".tmp", ".partial", ".opdownload", ".!ut", ".aria2", ".ytdl" })
+    for (const char* tail : { ".part", ".crdownload", ".download", ".tmp", ".partial", ".opdownload", ".!ut", ".aria2" })
         if (endsWith (n, tail))
             return true;
     return n.find (".part-frag") != std::string::npos; // (a downloader's fragments)
