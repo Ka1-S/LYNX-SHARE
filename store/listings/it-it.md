@@ -46,7 +46,7 @@ LYNX SHARE è un progetto indipendente, non affiliato né approvato da Image-Lin
 Mobile sono marchi di Image-Line Software; Ableton e Live sono marchi di Ableton AG. Gli altri nomi di prodotti sono
 marchi dei rispettivi proprietari.
 
-LYNX SHARE è in fase alpha: aspettati qualche imperfezione e segnala eventuali problemi su GitHub.
+LYNX SHARE è in fase beta: aspettati ancora qualche imperfezione e segnala eventuali problemi su GitHub.
 
 ## What's new
 

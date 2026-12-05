@@ -45,7 +45,7 @@ LYNX SHARE ist ein unabhängiges Projekt, weder mit Image-Line oder Ableton verb
 Studio und FL Studio Mobile sind Marken von Image-Line Software; Ableton und Live sind Marken der Ableton AG. Andere
 Produktnamen sind Marken ihrer jeweiligen Inhaber.
 
-LYNX SHARE befindet sich im Alpha-Stadium: Rechne mit Ecken und Kanten und melde Probleme bitte auf GitHub.
+LYNX SHARE befindet sich im Beta-Stadium: Rechne mit ein paar Ecken und Kanten und melde Probleme bitte auf GitHub.
 
 ## What's new
 

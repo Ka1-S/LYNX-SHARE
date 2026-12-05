@@ -1,5 +1,5 @@
 {
-"u.0.1.34.t": "Crash Linux diperbaiki, proyek LMMS, Panduan alat, dan penganalisis sample",
+"u.0.1.34.t": "Versi beta pertama: crash Linux diperbaiki, proyek LMMS, Panduan alat, dan penganalisis sample",
 "u.0.1.34.s": "LYNX SHARE 0.1.34 memperbaiki crash Linux di 0.1.33 saat mouse menyentuh balon nama sebuah alat, membuka proyek LMMS, membawa lebih banyak dari Ableton Live, menambahkan Panduan alat dengan tur jendela utama, panel Analisis sample dengan Unduhan terbaru di Browser, serta Diptych, chorus dimensi stereo, dan membuat ekspor ke folder dengan huruf seperti ä atau 例 berfungsi di Windows.",
 "u.0.1.34.n0": "<strong>Linux: crash 0.1.33 diperbaiki</strong> (#401, #403): menggerakkan mouse ke balon nama sebuah alat bisa membuat LYNX SHARE crash di X11 dan di Wayland. Setiap pengguna Linux 0.1.33 sebaiknya memperbarui.",
 "u.0.1.34.n1": "<strong>Proyek LMMS</strong> (#362): file .mmp dan .mmpz dari LMMS 1.2 dan 1.3 terbuka beserta track, pattern, Beat/Bassline editor, track sample, otomasi, dan mixer FX-nya.",

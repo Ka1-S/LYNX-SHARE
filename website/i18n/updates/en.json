@@ -1,5 +1,5 @@
 {
-"u.0.1.34.t": "The Linux crash fixed, LMMS projects, a Tools guide and a sample analyser",
+"u.0.1.34.t": "The first beta: the Linux crash fixed, LMMS projects, a Tools guide and a sample analyser",
 "u.0.1.34.s": "LYNX SHARE 0.1.34 fixes the Linux crash of 0.1.33 when the mouse touched a tool's name bubble, opens LMMS projects, brings more of Ableton Live, adds a Tools guide with a tour of the main windows, an Analyse sample panel with the Browser's Recent downloads, and Diptych, a stereo dimension chorus, and makes exports to folders with letters such as ä or 例 work on Windows.",
 "u.0.1.34.n0": "<strong>Linux: the 0.1.33 crash is fixed</strong> (#401, #403): moving the mouse onto a tool's name bubble could crash LYNX SHARE on X11 and under Wayland. Every Linux user of 0.1.33 should update.",
 "u.0.1.34.n1": "<strong>LMMS projects</strong> (#362): .mmp and .mmpz files from LMMS 1.2 and 1.3 open with their tracks, patterns, Beat/Bassline editor, sample tracks, automation and FX mixer.",

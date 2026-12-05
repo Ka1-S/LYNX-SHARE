@@ -1,5 +1,5 @@
 {
-"u.0.1.34.t": "A falha no Linux corrigida, projetos do LMMS, um Guia de ferramentas e um analisador de samples",
+"u.0.1.34.t": "O primeiro beta: a falha no Linux corrigida, projetos do LMMS, um Guia de ferramentas e um analisador de samples",
 "u.0.1.34.s": "O LYNX SHARE 0.1.34 corrige a falha no Linux da 0.1.33 quando o mouse tocava o balão com o nome de uma ferramenta, abre projetos do LMMS, traz mais do Ableton Live, adiciona um Guia de ferramentas com um tour pelas janelas principais, um painel Analisar sample com os Downloads recentes do Browser, e o Diptych, um chorus de dimensão estéreo, e faz funcionar no Windows as exportações para pastas com letras como ä ou 例.",
 "u.0.1.34.n0": "<strong>Linux: a falha da 0.1.33 foi corrigida</strong> (#401, #403): mover o mouse sobre o balão com o nome de uma ferramenta podia derrubar o LYNX SHARE no X11 e no Wayland. Todos os usuários de Linux da 0.1.33 devem atualizar.",
 "u.0.1.34.n1": "<strong>Projetos do LMMS</strong> (#362): arquivos .mmp e .mmpz do LMMS 1.2 e 1.3 abrem com suas faixas, patterns, Beat/Bassline editor, faixas de sample, automação e mixer FX.",
