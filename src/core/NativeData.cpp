@@ -1,4 +1,5 @@
 #include "core/NativeData.h"
+#include "core/Utf8Path.h"
 
 #include <algorithm>
 #include <cctype>
@@ -50,14 +51,7 @@ std::string& rootFolder()
     return folder;
 }
 
-std::filesystem::path pathOf (const std::string& utf8)
-{
-   #if defined(__cpp_char8_t)
-    return std::filesystem::path (std::u8string (utf8.begin(), utf8.end()));
-   #else
-    return std::filesystem::u8path (utf8);
-   #endif
-}
+std::filesystem::path pathOf (const std::string& utf8) { return upath::fromUtf8 (utf8); }
 
 std::string lower (std::string s)
 {
@@ -93,7 +87,7 @@ std::string under (const std::string& root, const std::string& tail)
             std::error_code ec;
             bool found = false;
             for (fs::directory_iterator it (pathOf (at), ec), end; ! ec && it != end; it.increment (ec))
-                if (const auto name = it->path().filename().string(); lower (name) == lower (part))
+                if (const auto name = upath::toUtf8 (it->path().filename()); lower (name) == lower (part))
                 {
                     next = at + separator + name;
                     found = true;

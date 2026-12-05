@@ -1,4 +1,5 @@
 #include "core/SoundFontIndex.h"
+#include "core/Utf8Path.h"
 #include "core/CacheCheck.h"
 
 #include <algorithm>
@@ -17,12 +18,8 @@ namespace
 {
 namespace fs = std::filesystem;
 
-fs::path u8path (const std::string& s) { return fs::path ((const char8_t*) s.c_str()); }
-std::string utf8 (const fs::path& p)
-{
-    const auto u = p.u8string();
-    return std::string ((const char*) u.data(), u.size());
-}
+fs::path u8path (const std::string& s) { return upath::fromUtf8 (s); }
+std::string utf8 (const fs::path& p) { return upath::toUtf8 (p); }
 
 std::string lower (std::string s)
 {

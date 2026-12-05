@@ -1,4 +1,5 @@
 #include "core/DistructorFx.h"
+#include "core/Utf8Path.h"
 
 #include "core/Effects.h"
 
@@ -2421,7 +2422,7 @@ struct Module::Impl
         auto bytes = st.impulseFile;
         if (bytes.empty() && info.file != nullptr && ! impulseFolder().empty())
         {
-            std::ifstream f (impulseFolder() + "/" + info.file, std::ios::binary);
+            std::ifstream f (upath::fromUtf8 (impulseFolder() + "/" + info.file), std::ios::binary);
             bytes.assign (std::istreambuf_iterator<char> (f), {});
         }
         DecodedAudio a;

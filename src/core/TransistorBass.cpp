@@ -2,6 +2,7 @@
 // layouts and formulas described in that document. Section numbers (§) below refer to it.
 
 #include "core/TransistorBass.h"
+#include "core/Utf8Path.h"
 #include "core/ModelParams.h"
 #include "core/HostSlide.h"
 #include "core/NativeData.h"
@@ -124,12 +125,12 @@ std::shared_ptr<const DllData> loadDll (const std::string& saved)
     std::lock_guard<std::mutex> g (lock);
     if (auto t = cache[path].lock())
         return t;
-    std::ifstream in (path, std::ios::binary);
+    std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (! in)
     {
         auto local = path;
         std::replace (local.begin(), local.end(), '\\', '/');
-        in.open (local, std::ios::binary);
+        in.open (upath::fromUtf8 (local), std::ios::binary);
     }
     if (! in)
         return nullptr;

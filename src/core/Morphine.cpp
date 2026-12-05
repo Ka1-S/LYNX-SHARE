@@ -1,4 +1,5 @@
 #include "core/Morphine.h"
+#include "core/Utf8Path.h"
 #include "core/NativeData.h"
 #include "core/EngineParams.h"
 #include "core/HostSlide.h"
@@ -438,11 +439,11 @@ std::shared_ptr<const NoiseSample> loadNoise (std::string path)
     }
     std::shared_ptr<const NoiseSample> result;
     auto key = path;
-    std::ifstream in (path, std::ios::binary);
+    std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (! in)
     {
         std::replace (path.begin(), path.end(), '\\', '/');
-        in.open (path, std::ios::binary);
+        in.open (upath::fromUtf8 (path), std::ios::binary);
     }
     if (in)
     {

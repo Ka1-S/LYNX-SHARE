@@ -1,4 +1,5 @@
 #include "core/FlCurve.h"
+#include "core/Utf8Path.h"
 #include "core/StepSlide.h"
 #include "core/FlpImport.h"
 #include "core/NativeKeys.h"
@@ -168,24 +169,24 @@ std::string existingPathIgnoringCase (const std::string& path)
 {
     namespace fs = std::filesystem;
     std::error_code ec;
-    if (path.empty() || path.front() != '/' || fs::exists (path, ec))
+    if (path.empty() || path.front() != '/' || fs::exists (upath::fromUtf8 (path), ec))
         return path;
     auto lower = [] (std::string t) {
         std::transform (t.begin(), t.end(), t.begin(), [] (unsigned char c) { return (char) std::tolower (c); });
         return t;
     };
     fs::path current ("/");
-    for (const auto& part : fs::path (path).relative_path())
+    for (const auto& part : upath::fromUtf8 (path).relative_path())
     {
         if (fs::exists (current / part, ec))
         {
             current /= part;
             continue;
         }
-        const auto wanted = lower (part.string());
+        const auto wanted = lower (upath::toUtf8 (part));
         bool found = false;
         for (fs::directory_iterator it (current, ec), end; ! ec && it != end; it.increment (ec))
-            if (lower (it->path().filename().string()) == wanted)
+            if (lower (upath::toUtf8 (it->path().filename())) == wanted)
             {
                 current = it->path();
                 found = true;
@@ -194,7 +195,7 @@ std::string existingPathIgnoringCase (const std::string& path)
         if (! found)
             return path;
     }
-    return current.string();
+    return upath::toUtf8 (current);
 }
 
 std::string resolveFlPath (const std::string& flPath, const FlPathRoots& roots)

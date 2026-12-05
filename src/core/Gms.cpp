@@ -1,4 +1,5 @@
 #include "core/Gms.h"
+#include "core/Utf8Path.h"
 #include "core/NativeData.h"
 #include "core/GmsMobile.h"
 #include "core/MidiControls.h" // round 190dw item 4
@@ -116,11 +117,11 @@ using Tables = std::vector<float>; // tableCount × tableSize
 
 std::vector<std::uint8_t> readFileBytes (std::string path)
 {
-    std::ifstream in (path, std::ios::binary);
+    std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (! in)
     {
         std::replace (path.begin(), path.end(), '\\', '/');
-        in.open (path, std::ios::binary);
+        in.open (upath::fromUtf8 (path), std::ios::binary);
     }
     if (! in)
         return {};

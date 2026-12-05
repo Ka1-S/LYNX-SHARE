@@ -1,4 +1,5 @@
 #include "core/FolderWatcher.h"
+#include "core/Utf8Path.h"
 #include "platform/CvWait.h"
 
 #include <algorithm>
@@ -32,7 +33,7 @@ namespace
 namespace fs = std::filesystem;
 using Clock = std::chrono::steady_clock;
 
-fs::path u8path (const std::string& s) { return fs::path ((const char8_t*) s.c_str()); }
+fs::path u8path (const std::string& s) { return upath::fromUtf8 (s); }
 
 // every folder of a tree with its modification time (the tree itself first); empty when it is missing
 std::map<std::string, std::int64_t> folderTimes (const std::string& folder)

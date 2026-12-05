@@ -1,4 +1,5 @@
 #include "core/Sections.h"
+#include "core/Utf8Path.h"
 #include "core/AlsExport.h"
 #include "core/TrackVersions.h"
 #include "core/MixerOps.h"
@@ -725,7 +726,7 @@ struct Exporter
         auto addPart = [&] (const SampleZone& z, float from, float to) {
             Node part = partSkeleton;
             part.set ("Id", num ((int) parts->kids.size()));
-            const auto stem = std::filesystem::path (z.path).stem().string();
+            const auto stem = upath::toUtf8 (upath::fromUtf8 (z.path).stem());
             part.value ("Name", stem);
             part.value ("KeyRange/Min", num (z.lowKey));
             part.value ("KeyRange/Max", num (z.highKey));

@@ -6,6 +6,7 @@
 // DLL's, so contraction stays off. Clean-room: behaviour described in our own words; no Image-Line code.
 
 #include "core/Sawer.h"
+#include "core/Utf8Path.h"
 #include "core/NativeData.h"
 #include "core/ModelParams.h"
 #include "core/HostSlide.h"
@@ -2804,12 +2805,12 @@ std::vector<float> sawerReadTable (const std::string& saved)
     if (nativedata::isOwn (saved))
         return {};
     const auto path = nativedata::locate (saved); // (round 190rh: FL at another place of this computer)
-    std::ifstream in (path, std::ios::binary);
+    std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (! in)
     {
         auto p = path;
         std::replace (p.begin(), p.end(), '\\', '/');
-        in.open (p, std::ios::binary);
+        in.open (upath::fromUtf8 (p), std::ios::binary);
     }
     if (! in)
         return {};

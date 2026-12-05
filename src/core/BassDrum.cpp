@@ -3,6 +3,7 @@
 // engine's own CRT powf/sincosf algorithms where their last bits matter, and long double for FL's x87 pan law.
 
 #include "core/BassDrum.h"
+#include "core/Utf8Path.h"
 #include "core/NativeData.h"
 #include "core/DrumParamRanges.h"
 #include "core/EngineParams.h"
@@ -168,7 +169,7 @@ std::shared_ptr<const Wave> readWave (const std::string& path)
     if (const auto it = cache.find (path); it != cache.end())
         return it->second;
     std::shared_ptr<const Wave> result;
-    std::ifstream in (path, std::ios::binary);
+    std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (in)
     {
         const std::vector<std::uint8_t> b ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());

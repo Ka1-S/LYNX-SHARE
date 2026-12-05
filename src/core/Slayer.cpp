@@ -1,5 +1,6 @@
 // FL Slayer's engine (REA_rodada68). Clean-room: our own code from the documented behaviour; field names are ours.
 #include "core/Slayer.h"
+#include "core/Utf8Path.h"
 #include "core/HostSlide.h"
 
 #include <algorithm>
@@ -183,12 +184,12 @@ std::shared_ptr<const DllData> loadDll (const std::string& saved)
     std::lock_guard<std::mutex> g (lock);
     if (auto t = cache[path].lock())
         return t;
-    std::ifstream in (path, std::ios::binary);
+    std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (! in)
     {
         auto local = path;
         std::replace (local.begin(), local.end(), '\\', '/');
-        in.open (local, std::ios::binary);
+        in.open (upath::fromUtf8 (local), std::ios::binary);
     }
     if (! in)
         return nullptr;
