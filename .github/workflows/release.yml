@@ -445,6 +445,65 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # Flatpak bundle of the exact tarball each Linux job uploaded, built on a native runner per architecture; nothing is
+  # compiled. The runtime and SDK come from Flathub, and each bundle carries Flathub's runtime repo so a clean machine
+  # can install the runtime with it; no app update remote is embedded.
+  flatpak:
+    name: Flatpak bundle (${{ matrix.arch }})
+    needs: [version, linux, linux-arm64]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    env:
+      LABEL: ${{ needs.version.outputs.label }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: LYNX-${{ env.LABEL }}-linux-${{ matrix.arch }}
+          path: linux
+      - name: Install flatpak-builder and the Flathub runtime
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive --arch="$ARCH" flathub \
+            org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
+      - name: Build Flatpak bundle
+        env:
+          TARBALL: linux/LYNX-${{ env.LABEL }}-linux-${{ matrix.arch }}.tar.gz
+          MANIFEST: resources/linux/com.lynx_share.LYNX.flatpak.yml
+          APPDATA: resources/linux/com.lynx_share.LYNX.appdata.xml
+          OUT: dist/LYNX-${{ env.LABEL }}-linux-${{ matrix.arch }}.flatpak
+        run: |
+          set -eu
+          date=$(git log -1 --format=%cs)
+          work="$RUNNER_TEMP/flatpak"
+          mkdir -p "$work/stage" dist
+          tar -xzf "$TARBALL" -C "$work/stage" --strip-components 1
+          cp "$MANIFEST" "$work/"
+          sed -e "s/@VERSION@/$LABEL/" -e "s/@DATE@/$date/" "$APPDATA" > "$work/com.lynx_share.LYNX.appdata.xml"
+          flatpak-builder --user --arch="$ARCH" --disable-rofiles-fuse --disable-updates --force-clean \
+            --repo="$work/repo" "$work/build" "$work/com.lynx_share.LYNX.flatpak.yml"
+          flatpak build-bundle --arch="$ARCH" --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+            "$work/repo" "$OUT" com.lynx_share.LYNX
+          ls -la "$OUT"
+      - name: Upload Flatpak bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: LYNX-${{ env.LABEL }}-linux-${{ matrix.arch }}-flatpak
+          path: dist/LYNX-${{ env.LABEL }}-linux-${{ matrix.arch }}.flatpak
+          if-no-files-found: error
+
   # round 190qd: each architecture on its own runner, merged with lipo (one universal job compiled everything twice and
   # neared GitHub's 6 h job limit); see macos-app.yml
   macos:
@@ -465,7 +524,7 @@ jobs:
 
   publish:
     name: Checksums and release
-    needs: [version, package, linux, macos, linux-arm64]
+    needs: [version, package, linux, flatpak, macos, linux-arm64]
     if: ${{ !cancelled() && needs.package.result == 'success' && needs.linux.result == 'success' && needs.macos.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
@@ -479,6 +538,18 @@ jobs:
           pattern: LYNX-${{ env.LABEL }}-*
           path: dist
           merge-multiple: true
+
+      - name: Warn about missing Flatpak bundles
+        run: |
+          for arch in x86_64 aarch64; do
+            bundle="LYNX-$LABEL-linux-$arch.flatpak"
+            if [[ ! -s "dist/$bundle" ]]; then
+              rm -f -- "dist/$bundle"
+              message="Flatpak bundle $bundle is missing; publishing the other release assets."
+              echo "::warning title=Missing Flatpak bundle::$message"
+              printf '> [!WARNING]\n> %s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
 
       # SPDX 2.3 software bill of materials of the third-party components (round 190nr): THIRD_PARTY.md + licenses/.
       - uses: actions/checkout@v5
