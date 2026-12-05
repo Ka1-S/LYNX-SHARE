@@ -425,6 +425,12 @@ public:
     void keepLayoutInSavesForSnapshot() { layoutInSaves = true; }
     juce::String layoutTextForSnapshot() const { return workspace.getLayoutText(); }
     void undoForSnapshot() { undoRedo (false); }
+    void redoForSnapshot() { undoRedo (true); } // (round 190vl: the Master row with undo / redo)
+    // round 190vl (#408): the "save changes?" question's ways in, as the toolbar and the File menu run them
+    void chooseFileToOpenForCheck() { chooseFileToOpen(); }
+    void newProjectForCheck() { newProject (false); }
+    juce::Button& openButtonForCheck() { return openButton; }
+    juce::Component* discardQuestionForCheck() const { return discardQuestion.getComponent(); }
     juce::Component& panelButtonForSnapshot (workspace::Panel p) { return panelButtons[(std::size_t) p]; }
     juce::Component& getRackViewportForSnapshot() { return rackViewport; }
     std::unique_ptr<juce::Component> makeQuickAddForSnapshot();

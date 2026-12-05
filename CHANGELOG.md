@@ -73,6 +73,23 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   a file is opened the old way. Reported by SCHWARZDICHTER.
 - The Up and Down keys in a menu or list taller than the screen scroll it, so the highlighted row stays in view (JUCE fix
   66; before, it went off screen). Type-to-jump in a cut list is 0.1.33's fix, now numbered 65.
+- On Linux, LYNX SHARE 0.1.33 could crash when the mouse moved onto a tool's quick tip, the small name bubble under a
+  toolbar button or control (#401, #403). This often happened right after using the second time readout or showing the
+  Playlist's Master row, because the bubble sits under the control the mouse has just left. The X11 window system,
+  which LYNX also uses under Wayland, passes mouse movement to the bubble's window. The bubble then took its size from
+  itself, which asked for its size again, endlessly, until the app ran out of stack. About 30 crash reports from 0.1.33
+  had this cause. The bubble now keeps its last size while the mouse is on it. Reported by yannikthegenius.
+- The "Save changes?" question (before opening a project from the toolbar, File › New, a template, a recent project, a
+  dropped project, quitting) is safer (#408). What runs after the answer now checks that the window is still there, and
+  a second request while the question is open no longer stacks a second question whose answer replaced the file
+  chooser the first one had opened. Reported by yannikthegenius.
+- Hiding the Master from the Playlist's Master and return rows in a song without return tracks emptied the section,
+  and turning the rows on again showed nothing, because that choice is saved (#403). Unticking the last row now hides
+  the rows, the same as *Hide the mixer rows*, and turning them on again brings the Master back.
+- A dialog made shorter than its text (About LYNX SHARE on a small screen or in a tiling window manager, for example)
+  drew its last lines under the buttons (#402). The buttons now stay on their own row at the bottom, and the text
+  scrolls above them. This also applies to Support LYNX SHARE, the confirmation dialogs and every message box. At full
+  height the dialogs look the same as before. Reported by yannikthegenius.
 
 **For developers**
 - Every rollup batch runs the release's Windows `--selftest` on a GitHub-hosted runner (Round build's selftest job).
