@@ -14041,3 +14041,7 @@ countries: ru by kz
 "No tool matches \"{0}\"" = "Нет инструмента, подходящего к \"{0}\""
 "Tools guide" = "Руководство по инструментам"
 "It is in the » menu: the toolbar has no room for it at this window size." = "Он в меню »: при таком размере окна на панели инструментов для него нет места."
+
+# round 190vm (#413)
+"Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Открывает палитру команд: выбранное действие (Enter или двойной щелчок) закрепляется"
+"Deselected. Duplicate the selection: {0}" = "Выделение снято. Дублировать выделение: {0}"

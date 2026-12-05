@@ -14041,3 +14041,7 @@ countries: de at ch li lu
 "No tool matches \"{0}\"" = "Kein Werkzeug passt zu \"{0}\""
 "Tools guide" = "Werkzeug-Guide"
 "It is in the » menu: the toolbar has no room for it at this window size." = "Es ist im »-Menü: In der Werkzeugleiste ist bei dieser Fenstergröße kein Platz dafür."
+
+# round 190vm (#413)
+"Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Öffnet die Befehlspalette: die gewählte Aktion (Eingabe oder Doppelklick) wird angeheftet"
+"Deselected. Duplicate the selection: {0}" = "Auswahl aufgehoben. Auswahl duplizieren: {0}"

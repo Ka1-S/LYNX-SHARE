@@ -14041,3 +14041,7 @@ countries: jp
 "No tool matches \"{0}\"" = "「{0}」に一致するツールはありません"
 "Tools guide" = "ツールガイド"
 "It is in the » menu: the toolbar has no room for it at this window size." = "» メニューにあります。このウィンドウサイズではツールバーに収まりません。"
+
+# round 190vm (#413)
+"Opens the command palette: the action you pick (Enter or a double click) is pinned" = "コマンドパレットを開きます: 選んだアクション (Enter またはダブルクリック) が固定されます"
+"Deselected. Duplicate the selection: {0}" = "選択を解除しました。選択を複製: {0}"

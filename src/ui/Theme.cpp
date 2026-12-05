@@ -2217,6 +2217,26 @@ void LookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
     label.setColour (juce::Label::textColourId, box.isEnabled() ? own : own == textPrimary ? textDisabled : own.withMultipliedAlpha (0.5f));
 }
 
+juce::Component* LookAndFeel::getParentComponentForMenuOptions (const juce::PopupMenu::Options& options)
+{
+   #if JUCE_LINUX || JUCE_BSD
+    // (issue #415, round 190vm) JUCE asks this in the menu window's constructor, before it makes its X windows (two: the
+    // window is made again once it is set opaque): they are made with no background, as before 0.1.33, and the colour is
+    // back once the menu is up. A menu window's first paint follows at once; the screen under it shows until then, as it did.
+    static unsigned long wanted = 0;
+    if (juce::lynxX11WindowBackground != 0)
+    {
+        wanted = juce::lynxX11WindowBackground;
+        juce::lynxX11WindowBackground = 0;
+        juce::MessageManager::callAsync ([] {
+            if (juce::lynxX11WindowBackground == 0) // (a palette set meanwhile keeps its own colour)
+                juce::lynxX11WindowBackground = wanted;
+        });
+    }
+   #endif
+    return juce::LookAndFeel_V4::getParentComponentForMenuOptions (options);
+}
+
 void LookAndFeel::preparePopupMenuWindow (juce::Component& window)
 {
     juce::LookAndFeel_V4::preparePopupMenuWindow (window);
@@ -2363,6 +2383,23 @@ static juce::String menuKeyText (const juce::String& text)
     return tab < 0 ? text : text.substring (0, tab + 1) + ui::keytext::chordText (text.substring (tab + 1));
 }
 
+namespace menus
+{
+// Issue #405 (round 190vm): a row written "Open...\tCtrl+O" (most of LYNX's menus) drew its keys inside the label, in the
+// label's font and colour ("Open... Ctrl+O"): nothing split the text at the tab (only the --snapshot renderer did). The
+// part after the tab is the row's key column, as JUCE's shortcutKeyDescription (FL's menus: right-aligned, dimmer).
+KeyColumn splitKeyColumn (const juce::String& text, const juce::String& shortcutKeyDescription)
+{
+    const auto tab = text.indexOfChar ('\t');
+    if (tab < 0)
+        return { text, shortcutKeyDescription };
+    const auto keys = text.substring (tab + 1).trim();
+    return { text.substring (0, tab).trimEnd(), shortcutKeyDescription.isNotEmpty() ? shortcutKeyDescription : keys };
+}
+
+juce::Font keyColumnFont() { return labelFont (type::small).italicised(); }
+} // namespace menus
+
 void LookAndFeel::getIdealPopupMenuItemSize (const juce::String& text, bool isSeparator, int standardMenuItemHeight, int& idealWidth,
                                              int& idealHeight)
 {
@@ -2383,8 +2420,12 @@ void LookAndFeel::getIdealPopupMenuItemSize (const juce::String& text, bool isSe
     }
     idealHeight = standardMenuItemHeight > 0 ? standardMenuItemHeight : menus::itemHeight();
     const auto iconWidth = juce::roundToInt ((float) idealHeight * 0.8f);
-    const auto shown = menuKeyText (text).removeCharacters (juce::String::charToString ((juce::juce_wchar) menumnemonic::mark)); // (an accelerator mark; issue #393: the Mac's key names)
-    idealWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (font, shown)) + iconWidth + (menus::compact() ? 36 : idealHeight + 30);
+    // (issue #405, round 190vm: the label and the key column measured apart, each in its own font; JUCE hands a row with
+    // a shortcutKeyDescription in as "text   keys")
+    const auto split = menus::splitKeyColumn (menuKeyText (text), {});
+    const auto shown = split.label.removeCharacters (juce::String::charToString ((juce::juce_wchar) menumnemonic::mark)); // (an accelerator mark; issue #393: the Mac's key names)
+    const auto keys = split.keys.isNotEmpty() ? juce::roundToInt (juce::GlyphArrangement::getStringWidth (menus::keyColumnFont(), ui::keytext::chordText (split.keys))) + 24 : 0;
+    idealWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (font, shown)) + keys + iconWidth + (menus::compact() ? 36 : idealHeight + 30);
 }
 
 namespace
@@ -2422,8 +2463,10 @@ void LookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<in
                                      bool isTicked, bool hasSubMenu, const juce::String& rawText, const juce::String& rawShortcutKeyText,
                                      const juce::Drawable* icon, const juce::Colour* textColourToUse)
 {
-    const auto text = menuKeyText (rawText);
-    const auto shortcutKeyText = ui::keytext::chordText (rawShortcutKeyText);
+    // (issue #405, round 190vm: "Label\tKeys" draws its keys in the key column, as a shortcutKeyDescription does)
+    const auto split = menus::splitKeyColumn (menuKeyText (rawText), rawShortcutKeyText);
+    const auto& text = split.label;
+    const auto shortcutKeyText = ui::keytext::chordText (split.keys);
     const auto look = menus::colours();
     if (isSeparator)
     {
@@ -2473,7 +2516,7 @@ void LookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<in
     if (shortcutKeyText.isNotEmpty())
     {
         // FL's shortcut column: right-aligned, italic, a step smaller; white under the mouse as FL's
-        const auto keyFont = labelFont (type::small).italicised();
+        const auto keyFont = menus::keyColumnFont();
         g.setColour (! isActive ? look.disabled : hot ? look.hoverText : look.shortcut);
         g.setFont (keyFont);
         g.drawText (shortcutKeyText, content.removeFromRight (juce::roundToInt (juce::GlyphArrangement::getStringWidth (keyFont, shortcutKeyText)) + 4),

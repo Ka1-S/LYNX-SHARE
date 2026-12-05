@@ -14041,3 +14041,7 @@ countries: tw hk mo
 "Tools guide" = "工具指南"
 "Multi-mode echo with tape, bucket brigade, analog, digital, shifter, pitch and reverse characters, tempo sync, wow and flutter, and feedback past 100 percent." = "多模式回音，有磁帶、斗鏈、類比、數位、移頻、移調和反向等特色，速度同步、wow 和 flutter，以及超過 100％ 的回饋。"
 "It is in the » menu: the toolbar has no room for it at this window size." = "它在 » 選單中：在此視窗大小下工具列放不下它。"
+
+# round 190vm (#413)
+"Opens the command palette: the action you pick (Enter or a double click) is pinned" = "開啟命令面板：你選取的動作（Enter 或按兩下）會被固定"
+"Deselected. Duplicate the selection: {0}" = "已取消選取。再製選取範圍：{0}"

@@ -2440,7 +2440,7 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
         if (host.openPalette)
             host.openPalette();
     };
-    ui::setHint (pinAddButton, tr ("Opens the command palette: right-click a row › Pin to toolbar"));
+    ui::setHint (pinAddButton, tr ("Opens the command palette: the action you pick (Enter or a double click) is pinned")); // (issue #413, round 190vm)
     pinRenameButton.onClick = [this] {
         if (host.renamePin && juce::isPositiveAndBelow (selectedPin, (int) layout.pins.size()))
             host.renamePin (selectedPin);

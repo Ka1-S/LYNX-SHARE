@@ -15402,6 +15402,10 @@ bool PlaylistComponent::runAction (const std::string& id)
     }
     else if (is ("playlist.deselect"))
     {
+        // issue #412 (round 190vm): Ctrl+D is FL's Deselect, Live's Duplicate. With clips selected the hint bar says where
+        // FL's Duplicate is, so a Live user who presses Ctrl+D finds it
+        if (! selection.empty())
+            ui::postHint ({ trKeys ("Deselected. Duplicate the selection: {0}", { ui::keytext::action ("playlist.duplicate") }) }, 4000);
         setSelection ({}); // (FL's EEDeselAction, FUN_00eb1a90: the clips and the time selection)
         rulerMark = -1;
         if (engine.getSong().hasLoop())

@@ -134,6 +134,7 @@ public:
     void autoNameClipsForSnapshot (int track) { autoNameClipsFromMenu (track, { track }); }        // (round 190mp, DE-127)
     const ToolStrip& toolsForSnapshot() const noexcept { return tools; }                           // (round 190mp)
     juce::Component* getAddTrackButtonForSnapshot() const noexcept { return addTrackButton.get(); }
+    juce::PopupMenu addTrackMenuForCheck() { return buildAddTrackMenu(); } // (round 190vm, issue #415)
     int addAudioTrackNow(); // FL's Add audio track: the new track (selected, in view), −1 when none could be made
 
     // Double-click on a pattern clip opens it in: 0 = the Piano Roll when it has piano-roll notes, else the

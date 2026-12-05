@@ -14041,3 +14041,7 @@ countries: nl be
 "No tool matches \"{0}\"" = "Geen tool komt overeen met \"{0}\""
 "Tools guide" = "Toolgids"
 "It is in the » menu: the toolbar has no room for it at this window size." = "Het staat in het »-menu: de werkbalk heeft er bij deze venstergrootte geen ruimte voor."
+
+# round 190vm (#413)
+"Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Opent het opdrachtenpalet: de gekozen actie (Enter of dubbelklik) wordt vastgezet"
+"Deselected. Duplicate the selection: {0}" = "Selectie opgeheven. Selectie dupliceren: {0}"

@@ -14041,3 +14041,7 @@ countries: tr
 "Tools guide" = "Araç rehberi"
 "Multi-mode echo with tape, bucket brigade, analog, digital, shifter, pitch and reverse characters, tempo sync, wow and flutter, and feedback past 100 percent." = "Bant, bucket brigade, analog, dijital, shifter, pitch ve reverse karakterli çok modlu echo; tempo senkronu, wow ve flutter, yüzde 100'ün üzerinde feedback."
 "It is in the » menu: the toolbar has no room for it at this window size." = "» menüsünde: bu pencere boyutunda araç çubuğunda ona yer yok."
+
+# round 190vm (#413)
+"Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Komut paletini açar: seçtiğiniz eylem (Enter veya çift tık) sabitlenir"
+"Deselected. Duplicate the selection: {0}" = "Seçim kaldırıldı. Seçimi çoğalt: {0}"

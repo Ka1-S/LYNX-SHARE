@@ -14211,3 +14211,7 @@ countries: br
 "No tool matches \"{0}\"" = "Nenhuma ferramenta corresponde a \"{0}\""
 "Tools guide" = "Guia de ferramentas"
 "It is in the » menu: the toolbar has no room for it at this window size." = "Está no menu »: a barra de ferramentas não tem espaço para ele neste tamanho de janela."
+
+# round 190vm (#413)
+"Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Abre a paleta de comandos: a ação que você escolher (Enter ou clique duplo) é fixada"
+"Deselected. Duplicate the selection: {0}" = "Seleção desfeita. Duplicar a seleção: {0}"

@@ -247,7 +247,7 @@ public:
     void showPanelsForSnapshot (std::initializer_list<workspace::Panel> panels);
     void openQuickAddForTest() { showQuickAdd(); } // --windowtest
     Workspace& workspaceForTest() { return workspace; } // --plugwintest dock mode (issue #116)
-    void showActionSearchForCheck() { showActionSearch(); }                        // (round 190ur: #387 check)
+    void showActionSearchForCheck (bool pinPick = false) { showActionSearch (pinPick); } // (round 190ur: #387 check; 190vm: #413)
     juce::Component* actionSearchForCheck() const { return actionSearch.get(); } // (null: the palette is closed)
     const keys::KeyMap& getKeyMapForSnapshot() const { return keyMap; }
     keys::KeyMap& keyMapForCheck() { return keyMap; } // (round 190sj: a remap, as Manage shortcuts makes one)
@@ -456,7 +456,9 @@ private:
     int lastSettingsPage = 3; // the page openSettings showed last (SettingsPage::general at first): Ctrl+, opens it (issue #181)
     void showPluginManager();
     void showShortcutManager (const std::string& changeAction = {}); // (#351, round 190sr: the palette's Change shortcut...)
-    void showActionSearch(); // #228 (round 190nq): "?"
+    // #228 (round 190nq): "?". `pinPick` (issue #413, round 190vm: Customize › Pinned actions › Add...): picking a row pins
+    // its action (and leaves it pinned) instead of running it
+    void showActionSearch (bool pinPick = false);
     std::vector<PaletteItem> commandPaletteItems(); // round 190on (P2): what the command palette lists
     double lastPaletteOpenMs = 0.0;                 // (how long the last open took: --snapshot)
     bool indexingMenusForPalette = false;           // (getMenuForIndex leaves the Add menu's generator tree out meanwhile)
