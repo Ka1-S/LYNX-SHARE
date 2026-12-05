@@ -295,6 +295,10 @@ inline constexpr Item items[] = {
     { "browser.doubleClickAdds", TR_NOOP ("Browser"), TR_NOOP ("Double-click a sample in the Browser to add it to a new channel (LYNX)"),
       TR_NOOP ("A double click on an audio file in the Browser makes a new Sampler channel with it. Off, as in FL Studio: a double click only previews the sample, Enter loads it into the selected channel and the right-click menu's \"Open in a new channel\" adds it. Always on in the Clip-launch layout, as in Live. Its only switch is here."),
       "ui-options.txt:browserDoubleClickAdds" },
+    // round 190vj (0.1.34 block C, the owner's 12-02 decision on study 190uh, option A): on by default, it only lists files
+    { "browser.recentDownloads", TR_NOOP ("Browser"), TR_NOOP ("Recent downloads in the Browser (LYNX)"),
+      TR_NOOP ("The Browser lists the audio files that arrive in your Downloads folder, newest first, each with an Analyse button (tempo, key, loudness, Use in project), and a notice offers to analyse a new one. LYNX watches the folder only once you open the entry, on the system's change notifications. Off: no entry and no notice. Its only switch is here."),
+      "ui-options.txt:browserRecentDownloads" },
     // round 190so (0.1.33 block A3, the Playlist view group; FL 2026 checked live 11-29, NOTES.md of the round)
     // #293: REAPER's "Pin tracks to top of arrange view"; FL's track menu has no pin (on: nothing shows until a track is pinned)
     { "playlist.pinnedTracks", TR_NOOP ("Playlist"), TR_NOOP ("Pin tracks to the top of the Playlist (LYNX)"),

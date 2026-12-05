@@ -18282,4 +18282,5 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Round190usTests.inc" // round 190us: #388 font list faces; item 134 Clip-launch plays on past the song end, plugins see what plays
 #include "Round190utTests.inc" // round 190ut (issues #389, #390, item 132): linked mutes agree, rack selection knobs, FL's Playlist Ctrl / Shift
 #include "ToolsGuide190vgTests.inc" // round 190vg (0.1.34 block D): the Tools guide (core/ToolsGuide.h, core/ToolsGuideCatalog.h)
+#include "AnalyseSample190vjTests.inc" // round 190vj (0.1.34 block C): the Analyse sample panel's logic, Recent downloads' watcher, links
 #include "Lmms190txTests.inc" // round 190tx (issue #362, queue 0.1.34 item 9): LMMS .mmp / .mmpz import (core/LmmsImport.h)

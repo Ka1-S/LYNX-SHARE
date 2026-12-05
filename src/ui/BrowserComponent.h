@@ -15,6 +15,7 @@
 #include "core/BrowserTags.h"
 #include "core/LoopKeywords.h"
 #include "core/ProjectKey.h"
+#include "core/SampleAnalysis.h"
 #include "core/BrowserView.h"
 #include "core/HotSwap.h"
 #include "engine/AudioEngine.h"
@@ -35,6 +36,10 @@ namespace lynx
 namespace loopinfo
 {
 class Shared;
+}
+namespace recentdownloads
+{
+class Service;
 }
 // File browser (like FL's Browser): drawn by LYNX itself so it can show what the mouse is over and explain it
 // in the hint bar.
@@ -132,6 +137,13 @@ public:
     std::function<void (ChannelDef)> onAddInstrument;
     std::function<void (EffectSlot)> onAddEffect;
     std::function<void (const juce::File&)> onSendToPlaylist; // a sample's "Send to the Playlist as an audio clip"
+    // round 190vj: a sample's "Analyse sample..." and Recent downloads' Analyse button; "Get audio from a link..."
+    std::function<void (const juce::File&)> onAnalyseSample;
+    std::function<void()> onGetFromLink;
+    // round 190vj: the LYNX extra "browser.recentDownloads" was switched (the tree shows or drops the entry)
+    void recentDownloadsSwitched();
+    static void recentDownloadsSwitchedEverywhere();
+    void openRecentDownloadsForCheck(); // (--round190vjshot: the ALL tab with Recent downloads open)
     std::function<void()> onPreviewVolumeChanged;             // the preview volume knob moved (the main window saves it)
 
     // The sample preview volume slider on the preview strip (0..125%, engine.setPreviewVolume): follows the engine.
@@ -619,6 +631,13 @@ private:
     // round 190kx (core/LoopAnalysis, ui/LoopInfo): the key and tempo of the user's loops — the Simple layout's rows (as
     // BandLab's loop rows) and the Loop Browser's Tempo / Key columns where the name has none. Made on first use.
     std::shared_ptr<loopinfo::Shared> loopInfo;
+    // round 190vj: Recent downloads (made when its entry first opens; the watcher runs while it is held)
+    std::shared_ptr<recentdownloads::Service> downloads;
+    bool downloadsOpen = false;
+    bool showsRecentDownloads() const;
+    std::vector<sampleanalysis::FileInfo> recentDownloadFiles();
+    void setDownloadsOpen (bool open);
+    void setRecentDownloadsShown (bool on);
     loopinfo::Shared& loopInfoShared();
     bool showsLoopRowInfo() const; // the Simple layout's file rows show their bars, tempo and key
     void loopInfoChanged();

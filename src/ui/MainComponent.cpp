@@ -164,6 +164,8 @@
 #include "ui/ActionSearch.h" // round 190nq (#228)
 #include "ui/HowTo.h" // round 190qx
 #include "ui/ToolsGuide.h" // round 190vg
+#include "ui/AnalyseSample.h" // round 190vj
+#include "ui/RecentDownloads.h" // round 190vj
 #include "ui/Notices.h" // round 190qx
 #include "engine/DeviceGuard.h" // round 190rp
 #include "ui/TrackerComponent.h"
@@ -274,6 +276,21 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     helixcards::install(); // (round 190ja: Helix shows as Live's Wavetable in the Device View)
     heldKeys.setSender ([this] (int channel, int key, float velocity, bool on) { engine.sendLiveNote (channel, key, velocity, on, true); });
     connectBrowser (browser);
+    // round 190vj (0.1.34 block C): the Analyse sample panel's Playlist (a file as an audio clip at the song position) and
+    // the notice of a new download (Recent downloads)
+    analysesample::sendToPlaylist = [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::File& file) {
+        if (safe == nullptr)
+            return -1;
+        const auto before = safe->engine.getSong().playlist.size();
+        safe->playlist.addAudioClipAtPlayhead (file);
+        safe->showPanel (Panel::playlist);
+        const auto after = safe->engine.getSong().playlist.size();
+        return after > before ? (int) after - 1 : -1;
+    };
+    recentdownloads::Service::onAnalyse = [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::File& file) {
+        if (safe != nullptr)
+            safe->openAnalyseSample (file);
+    };
     if (restoreUserSettings) // (issue #104: the Plugin database folder on disk; changes made in LYNX are written to it)
     {
         quickpick::installPluginDatabase (engine);
@@ -3785,6 +3802,8 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("audioEditor.extendToPrevTransient")) return audioEditorTransient (-1, true);
     else if (is ("help.toolsGuide")) // round 190vg
         showToolsGuide();
+    else if (is ("tools.analyseSample")) // round 190vj
+        openAnalyseSample ({});
     else if (is ("help.shortcuts"))
     {
         if (helpWindow != nullptr) // F1 again closes the sheet (issue #23)
@@ -4239,7 +4258,22 @@ void MainComponent::connectBrowser (BrowserComponent& b)
         playlist.addAudioClipAtPlayhead (file);
         showPanel (Panel::playlist);
     };
+    b.onAnalyseSample = [this] (const juce::File& file) { openAnalyseSample (file); }; // round 190vj
+    b.onGetFromLink = [this] { analysesample::openForLink (engine); };
     b.onToggleSampleBrowser = [this] { toggleSampleBrowser(); };
+}
+
+// Round 190vj: the Analyse sample panel on a file (none: the panel opens empty, to drop or open one)
+void MainComponent::openAnalyseSample (const juce::File& file)
+{
+    analysesample::open (engine, { file, -1, {} });
+}
+
+// --round190vjshot: the main Browser on the ALL tab with Recent downloads open
+void MainComponent::showRecentDownloadsForCheck()
+{
+    showPanel (Panel::browser);
+    browser.openRecentDownloadsForCheck();
 }
 
 void MainComponent::toggleSampleBrowser()
@@ -12929,6 +12963,9 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         });
         menu.addItem (tr ("Plugin performance monitor..."), [this] { showPluginMonitor (engine); });
         menu.addItem (tr ("Modulators..."), [this] { openModulators (engine); }); // round 177b: LYNX's own (FL has none)
+        // round 190vj (LYNX's own, 0.1.34 block C): tempo, key, Camelot, length and loudness of a file, and audio from a link
+        menu.addItem (tr ("Analyse sample...") + shortcutText ("tools.analyseSample"), [this] { openAnalyseSample ({}); });
+        menu.addItem (tr ("Get audio from a link..."), [this] { analysesample::openForLink (engine); });
         // FL's Clipboard and Score logger sections, in FL's place (round 181b)
         menu.addSectionHeader (tr ("Clipboard"));
         menu.addItem (tr ("Save audio clipboard to browser"), audioclipboard::hasAudio(), false, [this] { saveClipboardToBrowser (false); });

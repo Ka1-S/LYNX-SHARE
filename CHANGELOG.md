@@ -23,6 +23,18 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   *Wiki page* open the existing help. **Tour of the main windows** (Help menu, or *Take the tour* in the guide): six stops
   per layout; offered once after the first-run welcome card (not after Skip, and not with "I'm new to making music", which
   starts the first-song tour).
+- **Analyse sample** (Tools › Analyse sample..., the Browser's file menu, a Playlist audio clip's menu, a Channel rack
+  sample's menu, or a file or link dropped on it): the tempo with ÷2 / ×2 and how sure the reading is, the key with its
+  Camelot code and relative key, the key and scale to set in NewTone or Auto-Tune, the length in bars at the project's
+  tempo and the loudness (LUFS, true peak), from LYNX's own loop analysis, tempo detector and loudness meter. *Use in
+  project* sets the project's tempo and key, *Fit to the project tempo* warps the clip with Auto-warp; drag the waveform to
+  the Playlist or the Channel rack, or send it to the Playlist, the Audio editor, Convert to MIDI or (a Playlist clip) the
+  stem split.
+- **Recent downloads** in the Browser (Settings › LYNX extras, on): the audio files that arrive in your Downloads folder,
+  newest first, each with an *Analyse* button, and a notice when a new one arrives. The folder is watched only once you
+  open the entry, on the system's change notifications. **Get audio from a link** (in the panel, the Tools menu and the
+  entry's menu): a direct link to a .wav, .mp3, .flac, .ogg or .m4a file, or an Internet Archive item, is saved in
+  Documents/LYNX/Downloaded and analysed. You are responsible for having the rights to what you fetch.
 
 **Faster**
 - The Clip-launch layout's session mixer draws only the strips a repaint reaches, and its Live text uses one cached font:
