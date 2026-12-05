@@ -162,6 +162,7 @@
 #include "ui/AlsExportDialog.h"
 #include "ui/ActionSearch.h" // round 190nq (#228)
 #include "ui/HowTo.h" // round 190qx
+#include "ui/ToolsGuide.h" // round 190vg
 #include "ui/Notices.h" // round 190qx
 #include "engine/DeviceGuard.h" // round 190rp
 #include "ui/TrackerComponent.h"
@@ -3781,6 +3782,8 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("audioEditor.prevTransient")) return audioEditorTransient (-1, false);
     else if (is ("audioEditor.extendToNextTransient")) return audioEditorTransient (1, true);
     else if (is ("audioEditor.extendToPrevTransient")) return audioEditorTransient (-1, true);
+    else if (is ("help.toolsGuide")) // round 190vg
+        showToolsGuide();
     else if (is ("help.shortcuts"))
     {
         if (helpWindow != nullptr) // F1 again closes the sheet (issue #23)
@@ -13457,6 +13460,9 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
                                                                       : tr ("First-song tour (Simple layout)"), // (round 190rs G-11: it switches)
                       [this] { startFirstSongTourAnywhere(); });
         menu.addItem (tr ("Getting started"), [this] { showGettingStarted(); });
+        // round 190vg (0.1.34 block D, the owner's 12-02 ask): every window and tool, what it is, with Show me; and the short tour
+        menu.addItem (tr ("Tools guide...") + shortcutText ("help.toolsGuide"), [this] { showToolsGuide(); });
+        menu.addItem (tr ("Tour of the main windows"), [this] { startToolsTour(); });
         // round 190qx (the owner's "make the options easy"): every window's short guide, each also at the end of its menu
         {
             juce::PopupMenu guides;

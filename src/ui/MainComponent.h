@@ -67,6 +67,10 @@ struct State;
 
 class LyricsPanel;
 class NotesPanel;
+namespace toolsguide
+{
+class Guide; // ui/ToolsGuide.h (round 190vg)
+}
 
 class MainComponent final : public juce::Component,
                             public juce::DragAndDropContainer,
@@ -263,6 +267,12 @@ public:
     // Help › First-song tour in every layout (the Simple layout first; round 190rs G-11: from another layout it asks before
     // switching, unless `ask` is false)
     void startFirstSongTourAnywhere (bool ask = true);
+    // --- round 190vg: the Tools guide (core/ToolsGuide.h, ui/ToolsGuide.h, ui/MainToolsGuide.cpp) ------------------------------
+    // Help › Tools guide... (every window, tool, instrument and effect with Show me) and Help › Tour of the main windows
+    void showToolsGuide();
+    void startToolsTour();
+    void offerToolsTour(); // once, after the first-run welcome card was answered (not with Skip or the first-song tour)
+    toolsguide::Guide& getToolsGuide(); // (made on first use)
     // A confusion signal: shows its tip beside `anchor` unless a tip was shown this session or tips are off
     bool maybeShowTip (onboarding::Tip tip, juce::Component* anchor);
     void closeTip();
@@ -1443,6 +1453,9 @@ private:
     bool touchMadeLarge = false; // Touch mode switched Large controls on (and switches them off again)
     void hideTouchSuggestion();
     void placeTouchSuggestion();
+
+    // round 190vg: the Tools guide (declared last: it goes first, while the panels it points at still exist)
+    std::unique_ptr<toolsguide::Guide> toolsGuide;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)
 };

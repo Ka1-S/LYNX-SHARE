@@ -856,6 +856,9 @@ if(LYNX_BUILD_APP)
         src/ui/SettingsPages.cpp
         src/ui/Notices.cpp
         src/ui/HowTo.cpp
+        src/ui/CoachFind.cpp
+        src/ui/ToolsGuide.cpp
+        src/ui/MainToolsGuide.cpp
         src/ui/WorkflowExtras.cpp
         src/ui/KeyFocus.cpp
         src/ui/PluginManager.cpp
