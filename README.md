@@ -8,7 +8,7 @@
 Free and open source, for Windows, macOS and Linux. Opens your FL Studio, Ableton Live and FL Studio Mobile projects.</p>
 
 <p align="center">
-  <a href="https://github.com/Ka1-S/LYNX-SHARE/releases"><img src="https://img.shields.io/badge/Download-0.1.33%20alpha-d9534f?style=for-the-badge" alt="Download LYNX SHARE"></a>
+  <a href="https://github.com/Ka1-S/LYNX-SHARE/releases"><img src="https://img.shields.io/badge/Download-0.1.34%20alpha-d9534f?style=for-the-badge" alt="Download LYNX SHARE"></a>
   <a href="https://apps.microsoft.com/detail/9NQRFBFDCX6N"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="28" alt="Get it from Microsoft"></a>
   <a href="https://discord.gg/XHKkbtbkY"><img src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the LYNX SHARE Discord"></a>
   <br>
@@ -78,7 +78,7 @@ AGPL-3.0, and is still an **alpha**.
 | | |
 |---|---|
 | 🎹 **The FL Studio workflow** | Channel Rack, Piano Roll, Playlist with several arrangements, and a Mixer with up to 500 inserts, sends and sidechain. The default layout, never watered down. |
-| 📂 **Your projects come with you** | Opens `.flp` (also zipped), `.als` (Live 11 and 12), `.flm`, `.dawproject`, GarageBand `.band`, BandLab `.blx`, tracker modules (`.mod`, `.xm`, `.s3m`, `.it`) and MIDI; exports `.flp`, `.als`, `.dawproject`, `.flm` and MIDI. DirectWave (`.dwp`), SoundFont (`.sf2`, `.sf3`), GigaStudio (`.gig`) and unprotected Kontakt (`.nki`) instruments open as DirectWave channels, and a video file goes on the Playlist. FL Studio's native plugins play on LYNX SHARE's own engines, so a project that uses them plays without FL Studio installed. |
+| 📂 **Your projects come with you** | Opens `.flp` (also zipped), `.als` (Live 11 and 12), `.flm`, `.dawproject`, GarageBand `.band`, BandLab `.blx`, LMMS `.mmp` / `.mmpz`, tracker modules (`.mod`, `.xm`, `.s3m`, `.it`) and MIDI; exports `.flp`, `.als`, `.dawproject`, `.flm` and MIDI. DirectWave (`.dwp`), SoundFont (`.sf2`, `.sf3`), GigaStudio (`.gig`) and unprotected Kontakt (`.nki`) instruments open as DirectWave channels, and a video file goes on the Playlist. FL Studio's native plugins play on LYNX SHARE's own engines, so a project that uses them plays without FL Studio installed. |
 | 🎛️ **Three layouts, one program** | The Pattern layout by default, a Clip-launch layout in the style of Ableton Live, and a Simple layout that mixes BandLab's one-window style with FL Studio Mobile's. The first start asks where you are coming from and picks one; switch any time in *View › Layout style*. |
 | 🤝 **Make music together** | Send a project to a friend as one file, or work on it live with up to three other people, end-to-end encrypted. |
 | ⚡ **Lightweight** | A lock-free engine that spreads channels and mixer tracks across CPU cores, skips idle channels, renders ahead what you are not playing live and streams long audio from disk. Measured on one Windows PC, while FL's *Thief* demo plays LYNX SHARE 0.1.33 uses 28.7 % of one CPU core and 561 MB of memory (FL Studio 2026: 99.7 % and 908 MB), and opens it in 4.5 s (FL Studio: 8.2 s); [more numbers below](#performance). |
@@ -149,7 +149,8 @@ crossfader and Live's Solo / Cue (a Cue Out for your headphones). The Device Vie
 MIDI-effect racks with their chains inline, and a Macro Map mode assigns any device parameter to a macro. There is
 also a Drum Rack, Draw Mode, MIDI / Key Map Modes, Live's Freeze Track and Bounce, clip envelopes, and **Ableton
 Link** to play in sync with Live and other Link apps. Live sets bring their Session clips and scenes straight into the
-grid. The Pattern layout stays the default, and nothing is taken away from it.
+grid, with their MIDI clip envelopes, and *Create Follow Action Chain* (Ctrl+Shift+Enter) links the selected clips as Live
+does. The Pattern layout stays the default, and nothing is taken away from it.
 
 ### The Simple layout, in the style of BandLab and FL Studio Mobile
 
@@ -188,7 +189,8 @@ and kalimba), and engines for most of FL Studio's native synths.
 <td width="50%" valign="top">
 <img src="docs/img/eq.png" alt="Facet EQ">
 
-**Effects.** EQs, compressors, limiters, gates, de-essers, channel strips, reverbs, delays, modulation, saturation,
+**Effects.** EQs, compressors, limiters, gates, de-essers, channel strips, reverbs, delays, modulation (with Diptych, a
+stereo dimension chorus), saturation,
 pitch correction (LYNX Tune), a vocoder, a denoiser, Edison (the audio editor) on any mixer slot, and Patcher for
 building your own chains. Stand-ins for widely used third-party plugins take over when a project needs one you don't
 have ([below](#inspired-by-the-classics)).
@@ -334,6 +336,13 @@ compensation.
   templates.
 - **Find anything:** *Search actions...* (`?` or Ctrl+Shift+Y) finds any command, menu item, LYNX extra or Settings
   page by name; the Settings window has its own search (Ctrl+F).
+- **Learn the tools:** *Help › Tools guide...* lists every window, toolbar button, editing tool, instrument and effect
+  of your layout with what it is and when to use it, and *Show me* rings it on screen; *Help › Tour of the main windows*
+  walks through the main windows in six stops.
+- **Analyse a sample:** *Tools › Analyse sample...* (also in the Browser's and the Playlist's menus) reads a file's
+  tempo, key with its Camelot code, length in bars and loudness, sets them in the project and fits the clip to the
+  project's tempo. The Browser's *Recent downloads* lists the audio files that arrive in your Downloads folder, and
+  *Get audio from a link* saves a direct link to an audio file (or an Internet Archive item) and analyses it.
 - **More than one project:** *File › Open in new window* opens a second project beside the first, and notes, clips,
   patterns, channels and mixer settings copy and paste between them.
 - **Safe by default:** undo on every edit with an undo history, autosave and project versions, *Save a copy for an
@@ -346,7 +355,7 @@ compensation.
   BandLab `.blx`, LMMS `.mmp` / `.mmpz`, tracker modules and MIDI files, plus DirectWave (`.dwp`, `.dwb`), GigaStudio (`.gig`) and Kontakt
   (`.nki`, `.ncw`) instruments and samples, and SoundFont (`.sf2`, `.sf3`) presets as DirectWave programs; video files on the Playlist. Details in [Opens your projects](#opens-your-projects).
 - **Samples and audio clips:** WAV, AIFF, FLAC, OGG, MP3, WavPack (`.wv`), Kontakt `.ncw` and M4A / AAC (`.m4a`, `.aac`:
-  the system's decoder on Windows and macOS, ffmpeg on Linux when it is installed).
+  the system's decoder on Windows and macOS, ffmpeg on Linux when it is installed), all listed in the Browser.
 - **Export audio:** WAV (16/24/32-bit float), MP3, FLAC, OGG, AIFF (16/24-bit) and M4A (AAC, with the system's encoder
   on Windows and macOS): the song, one pattern, one file per marker or section, or stems (all mixer stems from one
   render), or one multichannel file with a channel per audio device output (the export window's *Channels* box:
@@ -590,7 +599,7 @@ original. The plugins FL Studio users reach for most are all at *Exact* or *Near
 *close*, the same algorithm within −60 dB. What each engine does and what it still lacks is in
 [`docs/PLUGINS.md`](docs/PLUGINS.md). Plugin names are Image-Line's trademarks, used only to describe compatibility.
 
-LYNX SHARE's own effects and instruments (39 of them, from Facet EQ to LYNX Model) are also available as plugins for
+LYNX SHARE's own effects and instruments (40 of them, from Facet EQ to LYNX Diptych) are also available as plugins for
 other DAWs in the optional `LYNX-Plugins` download ([above](#third-party-plugins-and-the-lynx-plugin-pack)).
 
 <!-- inspired:begin (generated by scripts/gen-inspired.py) -->
@@ -623,7 +632,7 @@ LYNX SHARE ships **native** plugins inspired by the third-party plugins producer
 ## Download
 
 Get the latest build from the [releases page](https://github.com/Ka1-S/LYNX-SHARE/releases) or the
-[download page](https://lynx-share.com/download/) (`<v>` is the version, e.g. `0.1.33-alpha`):
+[download page](https://lynx-share.com/download/) (`<v>` is the version, e.g. `0.1.34-alpha`):
 
 | System | File | Notes |
 |---|---|---|

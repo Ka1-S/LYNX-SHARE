@@ -76,6 +76,18 @@ Every window has a title strip. On its left is a menu button with the window's o
 
 The Browser is the background of the desktop: it stays docked at the side and the other windows always stay above it.
 
+## The Tools guide and the tour
+
+`Help › Tools guide...` lists every window, toolbar button, editing tool, built-in instrument and effect of the layout you are in. Each row says what the tool is, when to use it and its key from your key map. Type in the search box (it also finds words of the descriptions, so "reverb" lists the reverbs) or pick a group at the top.
+
+- `Show me` (or `Enter`, or a double click) shows the window and rings the control in it, with a short card beside it. A click anywhere else closes the card.
+- `How to use...` opens the window's help card, and `Wiki page` opens a built-in plugin's page.
+- `Take the tour` starts the tour of the main windows.
+
+`Help › Tour of the main windows` stops at six places of the layout, one after the other: in the Pattern layout the Browser, the Channel rack, the Piano roll, the Playlist, the Mixer and the hint bar. `Back`, `Next` and `Skip tour` move through it. After the first-start welcome card, LYNX SHARE offers the tour once.
+
+The Tools guide is also in the command palette (`?`). It has no key, so FL Studio's keys stay as they are; you can give it one in the shortcut editor.
+
 ## Good to know
 
 - Until you move, resize or detach something, the windows take their default places again whenever the main window changes size. After that, your arrangement is remembered and scales with the window.
