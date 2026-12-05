@@ -12,6 +12,7 @@
 #include "engine/SampleLibrary.h"
 #include "ui/AudioEditor.h"
 #include "ui/AudioToMidi.h"
+#include "ui/FileChoosers.h"
 #include "ui/I18n.h"
 #include "ui/RecentDownloads.h"
 #include "ui/StemExtract.h"
@@ -288,7 +289,7 @@ public:
             l.setFont (theme::font (size, bold));
             l.setColour (juce::Label::textColourId, c);
             l.setJustificationType (juce::Justification::centredLeft);
-            l.setMinimumHorizontalScale (0.7f);
+            l.setMinimumHorizontalScale (1.0f); // (texts are never squeezed, round 190ul)
             addAndMakeVisible (l);
         };
         using namespace theme::colour;
@@ -782,12 +783,13 @@ private:
 
     void chooseFile()
     {
-        chooser = std::make_unique<juce::FileChooser> (tr ("Analyse sample"), current.file.existsAsFile() ? current.file.getParentDirectory() : recentdownloads::osDownloadsFolder(),
-                                                       engine.getSampleLibrary().wildcard());
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe = juce::Component::SafePointer<Panel> (this)] (const juce::FileChooser& c) {
-            if (safe != nullptr && c.getResult().existsAsFile())
-                safe->show ({ c.getResult(), -1, {} });
-        });
+        chooser = ui::makeFileChooser (tr ("Analyse sample"), current.file.existsAsFile() ? current.file.getParentDirectory() : recentdownloads::osDownloadsFolder(),
+                                       engine.getSampleLibrary().wildcard());
+        ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                           [safe = juce::Component::SafePointer<Panel> (this)] (const juce::FileChooser& c) {
+                               if (safe != nullptr && c.getResult().existsAsFile())
+                                   safe->show ({ c.getResult(), -1, {} });
+                           });
     }
 
     void refresh()
