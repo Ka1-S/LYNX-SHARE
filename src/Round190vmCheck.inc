@@ -1,5 +1,6 @@
-    // Round 190vm (0.1.34 UI round, part 1): the app's side of #405 (menu keys in the key column) and #412 (Ctrl+B / C / V / Z
-    // on the Playlist's clips, Live's Ctrl+D in the Clip-launch layout). Included in the app class of Main.cpp;
+    // Round 190vm (0.1.34 UI round): the app's side of #405 (menu keys in the key column), #412 (Ctrl+B / C / V / Z on the
+    // Playlist's clips, Live's Ctrl+D in the Clip-launch layout), #413, #415; part 2: #406 (the templates folder), #409 (the
+    // ruler's time selection drag), #410 (the Master / return rows' place). Included in the app class of Main.cpp;
     // --round190vmtest <report> [--round190vmshot <prefix>] and --selftest "round190vm". #399's preset change is
     // tests/Ui034_190vmTests.inc.
     juce::String round190vmCheck (juce::String& log, const juce::String& shotPrefix = {})
@@ -14,7 +15,19 @@
         struct Keep
         {
             layoutstyle::Style was = layoutstyle::current();
-            ~Keep() { layoutstyle::setCurrent (was); }
+            bool drag = ruler::timeSelectionDrag(), rows = mixerrows::shown, top = mixerrows::atTop, pinned = mixerrows::pinned;
+            int rowHeight = mixerrows::rowHeight;
+            juce::String templates = chosenTemplatesFolder();
+            ~Keep()
+            {
+                layoutstyle::setCurrent (was);
+                ruler::timeSelectionDrag() = drag;
+                mixerrows::shown = rows;
+                mixerrows::atTop = top;
+                mixerrows::pinned = pinned;
+                mixerrows::rowHeight = rowHeight;
+                setTemplatesFolder (templates);
+            }
         } keep;
 
         // ===== #405: "Label\tKeys" rows draw their keys in the key column ===================================================
@@ -88,9 +101,414 @@
                         y += rowH;
                     }
                     juce::PNGImageFormat png;
-                    if (auto out = juce::File (shotPrefix + (scale > 1.2f ? "-menu-file@150.png" : "-menu-file.png")).createOutputStream())
+                    const juce::File file (shotPrefix + (scale > 1.2f ? "-menu-file@150.png" : "-menu-file.png"));
+                    file.deleteFile(); // (an output stream appends to a file that is there)
+                    if (auto out = file.createOutputStream())
                         png.writeImageToStream (im, *out);
                 }
+            }
+        }
+
+        // ===== #417: switching layouts leaves no toolbar part over another ===================================================
+        {
+            const auto keepSecondary = toolbarextras::secondaryTime;
+            toolbarextras::secondaryTime = true; // (the reporter's: the second time readout on)
+            AudioEngine offline (false);
+            MainComponent ui (offline, false);
+            ui.setSize (1920, 1000);
+            const auto settle = [&] {
+                for (int k = 0; k < 3; ++k)
+                    offline.dispatchPendingMessages();
+            };
+            auto& second = ui.getSecondaryTimeForSnapshot();
+            // every visible toolbar control that overlaps the readout (the menu bar and the toolbar's own background left out)
+            const auto overlaps = [&] {
+                juce::StringArray hits;
+                if (! second.isVisible())
+                    return hits;
+                for (auto* c : ui.getChildren())
+                    if (c != &second && c->isVisible() && c->getY() < 120 && c->getBounds().intersects (second.getBounds()) && c->getWidth() < 600)
+                        hits.add (c->getComponentID().isNotEmpty() ? c->getComponentID() : c->getName());
+                return hits;
+            };
+            juce::StringArray log417;
+            bool clean = true;
+            for (const auto style : { layoutstyle::Style::pattern, layoutstyle::Style::simple, layoutstyle::Style::pattern, layoutstyle::Style::clipLaunch,
+                                      layoutstyle::Style::pattern })
+            {
+                ui.setLayoutStyle (style);
+                ui.resized();
+                settle();
+                const auto hits = overlaps();
+                const auto name = juce::String (style == layoutstyle::Style::pattern ? "Pattern" : style == layoutstyle::Style::simple ? "Simple" : "Clip-launch");
+                log417.add (name + ": readout " + (second.isVisible() ? "shown" : "hidden") + (hits.isEmpty() ? juce::String() : " over " + hits.joinIntoString (", ")));
+                if (! hits.isEmpty() || (style != layoutstyle::Style::pattern && second.isVisible()))
+                    clean = false;
+            }
+            check ("#417 Pattern -> Simple -> Pattern -> Clip-launch -> Pattern: the Pattern toolbar's second time readout only in the Pattern "
+                   "layout, over no other control",
+                   clean, log417.joinIntoString ("; "));
+            toolbarextras::secondaryTime = keepSecondary;
+            layoutstyle::setCurrent (keep.was);
+        }
+
+        // ===== #419: the output monitor's scope is steady while nothing plays =================================================
+        {
+            std::array<float, 1024> a {}, b {};
+            a[100] = std::numeric_limits<float>::quiet_NaN();
+            a[200] = std::numeric_limits<float>::infinity();
+            a[300] = 3.0e-5f;   // (a noise floor under -80 dB)
+            a[301] = 1.0e-39f;  // (a denormal)
+            b[10] = -std::numeric_limits<float>::infinity();
+            const auto level = toolbar::OutputMonitor::steadyScope (a, b);
+            check ("#419 silence with a NaN, an infinity, a noise floor and denormals: the flat line (every sample 0)",
+                   level <= toolbar::OutputMonitor::scopeVisible && std::all_of (a.begin(), a.end(), [] (float v) { return v == 0.0f; })
+                       && std::all_of (b.begin(), b.end(), [] (float v) { return v == 0.0f; }));
+            std::array<float, 1024> c {}, d {};
+            c[5] = 0.5f;
+            c[6] = std::numeric_limits<float>::quiet_NaN();
+            const auto loud = toolbar::OutputMonitor::steadyScope (c, d);
+            check ("#419 a real signal is kept, a NaN in it drawn as 0", loud == 0.5f && c[5] == 0.5f && c[6] == 0.0f);
+        }
+
+        // ===== #416: a toolbar button's word is never cut by rounding ========================================================
+        {
+            bool ok = true;
+            juce::String worst;
+            for (int i = 0; i < 400 && ok; ++i)
+            {
+                const auto x = 10.0f + (float) i * 0.137f, w = 20.0f + (float) (i % 37) * 0.29f;
+                const auto box = IconButton::textBox ({ x, 4.0f, w, 20.0f });
+                ok = (float) box.getRight() >= x + w && std::abs ((float) box.getX() - x) <= 0.5f;
+                if (! ok)
+                    worst = box.toString() + " for " + juce::String (x) + " + " + juce::String (w);
+            }
+            check ("#416 the text box reaches the text's right end and starts where it starts (400 fractional places)", ok, worst);
+        }
+
+        // ===== #418: the start page's templates in the user's order =========================================================
+        {
+            using namespace startpage;
+            const std::vector<std::string> names { "LYNX demo song", "Default", "Empty", "Basic beat", "My template" };
+            auto order = orderedEntries (names, {});
+            check ("#418 no saved order: the list's own", order == std::vector<int> { 0, 1, 2, 3, 4 });
+            auto saved = movedEntry (names, order, 4, 0);
+            order = orderedEntries (names, saved);
+            check ("#418 the user's template moved to the top", order == std::vector<int> { 4, 0, 1, 2, 3 } && saved.front() == "My template");
+            // a new template (not in the saved order) goes after the user's order; a gone one is skipped
+            auto more = names;
+            more.insert (more.begin() + 2, "House");
+            const auto withNew = orderedEntries (more, saved);
+            check ("#418 a template added later comes after the saved ones", withNew.size() == 6 && more[(std::size_t) withNew[0]] == "My template"
+                                                                              && more[(std::size_t) withNew.back()] == "House");
+            // the card: a move as a drag or the row's menu makes it; the click opens the template the row shows
+            startpageui::Host host;
+            for (const auto& n : names)
+                host.templates.push_back (juce::String (n));
+            std::vector<std::string> stored;
+            int opened = -1;
+            host.saveOrder = [&stored] (const std::vector<std::string>& o) { stored = o; };
+            host.newFromTemplate = [&opened] (int i) { opened = i; };
+            auto card = startpageui::makeCard (host);
+            startpageui::moveTemplateForSnapshot (*card, 4, 0);
+            const auto rows = startpageui::templateRowsForSnapshot (*card);
+            check ("#418 the card shows the moved template first and keeps the order", rows.size() == 5 && rows[0] == "My template" && rows[1] == "LYNX demo song"
+                                                                                         && stored.size() == 5 && stored.front() == "My template",
+                   rows.joinIntoString (", "));
+        }
+
+        // ===== #429: an on / off menu item keeps its name and shows the tick ===============================================
+        {
+            const auto keepPins = pinned::enabled;
+            pinned::enabled = true;
+            AudioEngine engine (false);
+            PlaylistComponent playlist (engine);
+            playlist.setBounds (0, 0, 1400, 900);
+            const auto pinItem = [&] (int track) {
+                juce::String text = "(none)";
+                bool ticked = false;
+                bool twoNames = false;
+                auto menu = playlist.trackMenuForSnapshot (track);
+                for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+                {
+                    const auto& item = it.getItem();
+                    if (item.text.startsWith (tr ("Pin to top")))
+                    {
+                        text = item.text;
+                        ticked = item.isTicked;
+                    }
+                    if (item.text.containsIgnoreCase ("Unpin"))
+                        twoNames = true;
+                }
+                return std::tuple<juce::String, bool, bool> { text, ticked, twoNames };
+            };
+            const auto [offText, offTick, offTwo] = pinItem (0);
+            engine.editSong ([] (Song& s) {
+                if (s.playlistTracks.empty())
+                    s.playlistTracks.resize (1);
+                s.playlistTracks[0].pinned = true;
+            });
+            engine.dispatchPendingMessages();
+            const auto [onText, onTick, onTwo] = pinItem (0);
+            check ("#429 the track menu: \"Pin to top\" keeps its name, ticked while the track is pinned (no \"Unpin...\" item)",
+                   offText == tr ("Pin to top") && ! offTick && onText == tr ("Pin to top") && onTick && ! offTwo && ! onTwo,
+                   "unpinned: \"" + offText + "\" tick " + juce::String ((int) offTick) + "; pinned: \"" + onText + "\" tick " + juce::String ((int) onTick));
+            pinned::enabled = keepPins;
+        }
+
+        // ===== #428: every track header keeps its resize band ================================================================
+        {
+            const auto keepRoom = toolbarextras::headerRoom;
+            toolbarextras::headerRoom = true; // (the I/O column under a linked header's first row: on by default)
+            AudioEngine engine (false);
+            engine.editSong ([] (Song& s) {
+                s.linkTracksToMixer = true;
+                trackmodes::addAudioTrack (s);
+            });
+            PlaylistComponent playlist (engine);
+            playlist.setBounds (0, 0, 1400, 900);
+            playlist.setVisible (true);
+            playlist.refreshViewOptions();
+            juce::StringArray log428;
+            bool everyRow = true;
+            for (const auto height : { 30, 40, 53, 70, 100 })
+            {
+                playlist.setTrackHeightsForCheck ({ 0, 1 }, height);
+                engine.dispatchPendingMessages();
+                playlist.refreshViewOptions();
+                for (const auto t : { 0, 1 })
+                {
+                    const auto h = playlist.heightOfForCheck (t);
+                    const auto y = playlist.trackYForSnapshot (t) + h - 2; // (the bottom of the row: in its band)
+                    int hits = 0, probes = 0;
+                    for (int x = 8; x < playlist.headerWidthForSnapshot() - 40; x += 6, ++probes)
+                        hits += playlist.dividerAtForCheck ({ x, y }) == t ? 1 : 0;
+                    log428.add ("track " + juce::String (t) + " at " + juce::String (h) + " px: " + juce::String (hits) + " / " + juce::String (probes));
+                    everyRow = everyRow && hits * 10 >= probes * 9; // (the whole bottom edge: a linked header's M is on its first row)
+                }
+            }
+            check ("#428 a linked audio track's header (I/O column on) and the next track: the resize band along the whole bottom edge at every height", everyRow,
+                   log428.joinIntoString ("; "));
+            // the other states the reporter's header can be in: pinned to the top, an instrument track, the last row over the
+            // Master / return rows
+            const auto probe = [&] (int t) {
+                const auto y = playlist.trackYForSnapshot (t) + playlist.heightOfForCheck (t) - 2;
+                int hits = 0, probes = 0;
+                for (int x = 8; x < playlist.headerWidthForSnapshot() - 40; x += 6, ++probes)
+                    hits += playlist.dividerAtForCheck ({ x, y }) == t ? 1 : 0;
+                return std::pair<int, int> { hits, probes };
+            };
+            const auto keepRows = mixerrows::shown;
+            engine.editSong ([] (Song& s) {
+                ChannelDef c;
+                c.name = "bass";
+                c.instrument = InstrumentKind::synth;
+                trackmodes::addInstrumentTrack (s, c);
+                if (s.playlistTracks.size() < 1)
+                    s.playlistTracks.resize (1);
+                s.playlistTracks[0].pinned = true; // (the audio track pinned to the top)
+            });
+            engine.dispatchPendingMessages();
+            mixerrows::shown = true;
+            playlist.setTrackHeightsForCheck ({ 0, 1, 2 }, 53);
+            engine.dispatchPendingMessages();
+            playlist.refreshViewOptions();
+            juce::StringArray states;
+            bool allStates = true;
+            for (int t = 0; t < 3; ++t)
+            {
+                const auto [hits, probes] = probe (t);
+                states.add ("track " + juce::String (t) + ": " + juce::String (hits) + " / " + juce::String (probes));
+                allStates = allStates && hits * 10 >= probes * 9;
+            }
+            check ("#428 pinned, instrument track and the next rows with the Master / return rows shown: each keeps its band", allStates,
+                   states.joinIntoString ("; "));
+            mixerrows::shown = keepRows;
+
+            // the reporter's header (#428 shot: "bass (3)", 53 px, the insert effects column "+ Add" at its right): a left
+            // press on the band below the list starts the resize (it went to the list, under a resize cursor); a press on
+            // a row of the list still goes to the list
+            {
+                playlist.setTrackHeightsForCheck ({ 0, 1, 2 }, 53);
+                engine.dispatchPendingMessages();
+                playlist.refreshViewOptions();
+                auto source = juce::Desktop::getInstance().getMainMouseSource();
+                const juce::ModifierKeys left (juce::ModifierKeys::leftButtonModifier);
+                int bandInList = 0, pressesResize = 0, pressesTried = 0, rowsKept = 0, rowsTried = 0, cursorLies = 0;
+                for (int t = 0; t < 3; ++t)
+                {
+                    const auto h = playlist.heightOfForCheck (t);
+                    const auto top = playlist.trackYForSnapshot (t);
+                    for (int y = top + 2; y < top + h; ++y)
+                        for (int x = 8; x < playlist.headerWidthForSnapshot(); x += 3)
+                        {
+                            const juce::Point<int> p { x, y };
+                            const auto inList = playlist.inInsertsForCheck (t, p);
+                            if (! inList)
+                                continue;
+                            const auto inBand = y >= top + h - trackhdr::resizeBand (h);
+                            const auto onRow = playlist.onInsertRowForCheck (t, p);
+                            const auto divider = playlist.dividerAtForCheck (p);
+                            if (! inBand && ! onRow)
+                                continue; // (above the band, below the rows: the list's own empty room)
+                            if (inBand)
+                            {
+                                ++bandInList;
+                                if ((onRow && divider >= 0) || (! onRow && divider != t))
+                                    ++cursorLies;
+                            }
+                            if (x % 9 != 2 || y % 3 != 0)
+                                continue;
+                            const auto now = juce::Time::getCurrentTime();
+                            const juce::MouseEvent down (source, p.toFloat(), left, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &playlist, &playlist, now, p.toFloat(), now, 1, false);
+                            playlist.mouseDown (down);
+                            if (onRow)
+                            {
+                                ++rowsTried;
+                                rowsKept += playlist.resizingForCheck (t) ? 0 : 1;
+                            }
+                            else
+                            {
+                                ++pressesTried;
+                                pressesResize += playlist.resizingForCheck (t) ? 1 : 0;
+                            }
+                            playlist.endResizeForCheck();
+                        }
+                }
+                check ("#428 the insert effects column: a press on the band below its list resizes, a press on its rows stays theirs",
+                       bandInList > 0 && pressesTried > 0 && pressesResize == pressesTried && rowsKept == rowsTried && cursorLies == 0,
+                       juce::String (bandInList) + " band points in the column; presses below the list that resize " + juce::String (pressesResize)
+                           + " / " + juce::String (pressesTried) + "; presses on its rows kept " + juce::String (rowsKept) + " / "
+                           + juce::String (rowsTried) + "; points where the cursor and the press disagree " + juce::String (cursorLies));
+            }
+            toolbarextras::headerRoom = keepRoom;
+        }
+
+        // ===== #406: the templates folder =====================================================================================
+        {
+            const auto def = defaultTemplatesFolder();
+            setTemplatesFolder ({});
+            check ("#406 the default: Documents/LYNX/Templates", userTemplatesFolder() == def && def.getFullPathName().endsWith ("Templates")
+                                                                     && def.getParentDirectory().getFileName() == "LYNX");
+            const auto other = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lynx-190vm-tpl-" + juce::String (juce::Time::currentTimeMillis()));
+            other.createDirectory();
+            setTemplatesFolder (other.getFullPathName());
+            check ("#406 a chosen folder is used", userTemplatesFolder() == other);
+            setTemplatesFolder ("relative/path");
+            check ("#406 a relative text falls back to the default", userTemplatesFolder() == def);
+            setTemplatesFolder ({});
+            check ("#406 Default goes back", userTemplatesFolder() == def && chosenTemplatesFolder().isEmpty());
+            other.deleteRecursively();
+        }
+
+        // ===== #409: the ruler's time selection drag ==========================================================================
+        {
+            check ("#409 the extra is listed and off by default (FL's plain press sets the song position)",
+                   ! extras::defaultOn ("playlist.timeSelectionDrag") && ! workflowextras::extraOn ("playlist.timeSelectionDrag").value_or (true));
+            const auto run = [&] (bool extra, layoutstyle::Style style, int fromX, int toX, bool inside) {
+                ruler::timeSelectionDrag() = extra;
+                layoutstyle::setCurrent (style);
+                AudioEngine engine (false);
+                engine.editSong ([] (Song& s) {
+                    s.loopStart = 4 * s.barTicks();
+                    s.loopEnd = 8 * s.barTicks();
+                });
+                PlaylistComponent playlist (engine);
+                playlist.setBounds (0, 0, 1400, 500);
+                playlist.setVisible (true);
+                playlist.setViewForSnapshot (60.0, 0, 0);
+                const auto y = playlist.markerTagYForSnapshot() - 8;
+                const auto bar = (double) engine.getSong().barTicks();
+                const auto x0 = (int) std::lround (playlist.xOfTickForSnapshot (4 * bar)), x1 = (int) std::lround (playlist.xOfTickForSnapshot (8 * bar));
+                const auto from = inside ? (x0 + x1) / 2 : fromX < 0 ? x1 - 1 : fromX;
+                const auto to = from + (toX > 0 ? toX : 120);
+                auto source = juce::Desktop::getInstance().getMainMouseSource();
+                const auto mouse = [&] (int x, bool dragged) {
+                    const auto t = juce::Time::getCurrentTime();
+                    return juce::MouseEvent (source, juce::Point<float> ((float) x, (float) y), juce::ModifierKeys::leftButtonModifier, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                             &playlist, &playlist, t, juce::Point<float> ((float) from, (float) y), t, 1, dragged);
+                };
+                playlist.mouseDown (mouse (from, false));
+                playlist.mouseDrag (mouse ((from + to) / 2, true));
+                playlist.mouseDrag (mouse (to, true));
+                playlist.mouseUp (mouse (to, true));
+                return std::pair<double, double> { engine.getSong().loopStart / bar, engine.getSong().loopEnd / bar };
+            };
+            const auto fmt = [] (std::pair<double, double> r) { return juce::String (r.first, 2) + " - " + juce::String (r.second, 2); };
+            auto r = run (false, layoutstyle::Style::pattern, 0, 120, true);
+            check ("#409 off, Pattern layout: a plain drag inside the selection leaves it (FL: song position)", r.first == 4.0 && r.second == 8.0, fmt (r));
+            r = run (true, layoutstyle::Style::pattern, 0, 120, true);
+            check ("#409 on: a plain drag inside moves it, its length kept (2 bars at 60 px a bar)", r.first == 6.0 && r.second == 10.0, fmt (r));
+            r = run (true, layoutstyle::Style::pattern, -1, 120, false);
+            check ("#409 on: its end edge makes it longer", r.first == 4.0 && r.second == 10.0, fmt (r));
+            r = run (false, layoutstyle::Style::clipLaunch, 0, 120, true);
+            check ("#409 the Clip-launch layout: always on", r.first == 6.0 && r.second == 10.0, fmt (r));
+            ruler::timeSelectionDrag() = false;
+            layoutstyle::setCurrent (keep.was);
+        }
+
+        // ===== #410: the Master / return rows: top or bottom, pinned or scrolling, row height =================================
+        {
+            mixerrows::shown = true;
+            const auto place = [&] (bool top, bool pinnedRows, int scroll) {
+                mixerrows::atTop = top;
+                mixerrows::pinned = pinnedRows;
+                AudioEngine engine (false);
+                PlaylistComponent playlist (engine);
+                playlist.setBounds (0, 0, 1400, 700);
+                playlist.setVisible (true);
+                playlist.refreshViewOptions();
+                if (scroll > 0)
+                    playlist.scrollTracksForCheck (scroll);
+                auto* rows = playlist.getMixerRowsForSnapshot();
+                struct Got { juce::Rectangle<int> bounds; int tracksTop, firstTrackY, gridBottom, offset; bool visible; };
+                return Got { rows->getBounds(), playlist.tracksTopForSnapshot(), playlist.trackYForSnapshot (0), playlist.gridAreaForSnapshot().getBottom(),
+                             rows->contentOffset(), rows->isVisible() };
+            };
+            auto g = place (false, true, 0);
+            check ("#410 default (bottom, pinned): the section sits under the tracks, the grid ends above it",
+                   g.visible && g.bounds.getBottom() == 700 && g.gridBottom == g.bounds.getY(), g.bounds.toString());
+            g = place (true, true, 0);
+            check ("#410 top, pinned: the section under the lanes, the tracks start under it, the grid reaches the bottom",
+                   g.visible && g.bounds.getBottom() == g.tracksTop && g.firstTrackY == g.tracksTop && g.gridBottom == 700, g.bounds.toString());
+            g = place (true, false, 0);
+            check ("#410 top, unpinned: the section first in the scrolled content, the first track under it",
+                   g.visible && g.bounds.getY() == g.tracksTop && g.firstTrackY == g.bounds.getBottom() && g.offset == 0, g.bounds.toString());
+            g = place (true, false, 30);
+            check ("#410 top, unpinned, scrolled 30 px: the section scrolls away with the tracks", g.visible && g.offset == 30 && g.bounds.getY() == g.tracksTop
+                                                                                                  && g.firstTrackY == g.tracksTop + g.bounds.getHeight(),
+                   g.bounds.toString() + " offset " + juce::String (g.offset));
+            g = place (false, false, 0);
+            check ("#410 bottom, unpinned: after the last track (out of view at the top of a long song), the grid reaches the bottom",
+                   g.gridBottom == 700 && (! g.visible || g.bounds.getY() >= g.tracksTop), g.bounds.toString());
+            mixerrows::rowHeight = 72;
+            mixerrows::atTop = false;
+            mixerrows::pinned = true;
+            {
+                AudioEngine engine (false);
+                PlaylistComponent playlist (engine);
+                playlist.setBounds (0, 0, 1400, 700);
+                playlist.refreshViewOptions();
+                auto* rows = playlist.getMixerRowsForSnapshot();
+                check ("#410 the rows' height: 72 px rows", rows->rowArea (0).getHeight() == 72 && rows->contentHeight() == MixerRowsView::dividerHeight + 72 * (int) rows->insertsShown().size(),
+                       juce::String (rows->rowArea (0).getHeight()));
+                if (shotPrefix.isNotEmpty())
+                    for (const auto top : { false, true })
+                    {
+                        mixerrows::atTop = top;
+                        mixerrows::rowHeight = 48;
+                        playlist.refreshViewOptions();
+                        for (const auto scale : { 1.0f, 1.5f })
+                        {
+                            const auto area = juce::Rectangle<int> (0, 0, 1400, 700);
+                            const auto im = playlist.createComponentSnapshot (area, true, scale);
+                            juce::PNGImageFormat png;
+                            const juce::File file (shotPrefix + (top ? "-mixerrows-top" : "-mixerrows-bottom") + (scale > 1.2f ? "@150.png" : ".png"));
+                            file.deleteFile();
+                            if (auto out = file.createOutputStream())
+                                png.writeImageToStream (im, *out);
+                        }
+                    }
             }
         }
 
