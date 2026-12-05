@@ -119,6 +119,9 @@ public:
 
     // Asks "save changes?" if there are any; `then` runs unless the user cancels.
     void confirmDiscard (std::function<void()> then);
+    // round 190vl (#408): the open "save changes?" question (one at a time) and what runs after its answer
+    juce::Component::SafePointer<juce::Component> discardQuestion;
+    std::function<void()> afterDiscardQuestion;
     // The main window came up (issue #62): the detached panels restored with the layout go to their saved place, above it.
     void restoreDetachedWindows() { workspace.restoreDetachedWindows(); }
     // Issue #123: at start-up without a file to open, FL's "Startup project" (Settings › General › Startup): the default

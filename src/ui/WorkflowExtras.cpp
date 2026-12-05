@@ -610,7 +610,13 @@ bool setExtra (std::string_view id, bool on)
     else if (id == "playlist.pinnedTracks") // round 190so (#293)
         pinned::enabled = on;
     else if (id == "playlist.mixerRows") // round 190so (#294, kainproctor)
+    {
         mixerrows::shown = on;
+        // round 190vl (#403): switched on with a row choice that shows nothing for this song (the Master hidden, no
+        // return; saved by an earlier LYNX), the Master comes back, so the switch never shows an empty section
+        if (on && boundEngine != nullptr && mixerrows::rows (boundEngine->getSong()).empty())
+            mixerrows::masterShown = true;
+    }
     else if (id == "playlist.routingCables") // round 190sw (issue #292)
         routecables::on = on;
     else if (id == "playlist.wideMeters") // round 190so (#295)

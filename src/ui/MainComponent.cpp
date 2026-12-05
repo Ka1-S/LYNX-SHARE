@@ -9898,18 +9898,41 @@ std::unique_ptr<juce::AlertWindow> MainComponent::makeConfirmDiscardWindow()
 void MainComponent::confirmDiscard (std::function<void()> then)
 {
     finishPendingSave(); // (round 190sp: a quit or another project waits for the file being written; a failed write asks)
+    // Issue #408 (round 190vl, yannikthegenius: a crash after the toolbar's Open project asked to save): the question is
+    // asynchronous, and its answer (and the save, and the recordings question after it) ran on a raw `this`, as did most
+    // `then`s (open, new, a template...). Everything after the question now goes through a SafePointer and `then` runs only
+    // while this window exists; a second request while the question is open does not stack a second question (whose answer
+    // would replace the file chooser the first one opened): it takes the first one's place, and the one question answers it.
+    const juce::Component::SafePointer<MainComponent> safe (this);
+    std::function<void()> guarded = [safe, then = std::move (then)] {
+        if (safe != nullptr && then != nullptr)
+            then();
+    };
     if (! engine.isModified())
     {
-        offerToDeleteUnusedRecordings (true, std::move (then));
+        offerToDeleteUnusedRecordings (true, std::move (guarded));
+        return;
+    }
+    afterDiscardQuestion = std::move (guarded);
+    if (discardQuestion != nullptr && discardQuestion->isCurrentlyModal())
+    {
+        discardQuestion->toFront (true);
         return;
     }
 
     auto* window = makeConfirmDiscardWindow().release();
-    window->enterModalState (true, juce::ModalCallbackFunction::create ([this, then] (int result) {
+    discardQuestion = window;
+    window->enterModalState (true, juce::ModalCallbackFunction::create ([safe] (int result) {
+                                 if (safe == nullptr)
+                                     return;
+                                 auto go = std::exchange (safe->afterDiscardQuestion, nullptr);
                                  if (result == 1)
-                                     save (false, [this, then] { offerToDeleteUnusedRecordings (true, then); }); // (not after a cancelled "save as")
+                                     safe->save (false, [safe, go] { // (not after a cancelled "save as")
+                                         if (safe != nullptr)
+                                             safe->offerToDeleteUnusedRecordings (true, go);
+                                     });
                                  else if (result == 2)
-                                     offerToDeleteUnusedRecordings (false, then);
+                                     safe->offerToDeleteUnusedRecordings (false, go);
                              }),
                              true);
 }
