@@ -114,7 +114,18 @@ std::string newPatternName (const Song& song);
 
 // Copies pattern `index` (notes, length, colour) right after it, named as FL names it (core/CopyName.h: "foo" ->
 // "foo #2" -> "foo #3"; "Pattern 1" -> "Pattern 2", the later default names moving down one), and selects it. Playlist clips keep pointing at the same patterns. Returns the new index.
-int clonePattern (Song& song, int index);
+// Issue #407 (round 190vq): `keepNames` (the LYNX extra "Keep existing pattern names when cloning", on by default; the
+// Patterns menu's and the Picker's Clone pass it): no other pattern is renamed, and a default-named source gets a copy
+// name too ("Pattern 3" -> "Pattern 3 #2"), so a name never changes its meaning. Off = FL's renumbering above.
+int clonePattern (Song& song, int index, bool keepNames = false);
+namespace patternclone
+{
+    inline bool& keepNames() noexcept // ui-options.txt "cloneKeepsNames" (message thread)
+    {
+        static bool on = true;
+        return on;
+    }
+}
 
 // FL's "Transpose..." (Patterns menu and the Picker's pattern menu: every picked pattern, all channels) and "Transpose
 // selected..." (Channel rack menu: the selected channels in the current pattern): steps and piano roll notes move by
