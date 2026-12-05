@@ -116,6 +116,11 @@ inline const std::vector<Item>& items()
           howtowin::tracker },
         { "win.audioEditor", G::windows, TR_NOOP ("Audio editor"), TR_NOOP ("Edits a recorded or imported sound: cut, fade, normalize and more."),
           TR_NOOP ("To clean up a recording or shape a sample."), "view.audioEditor", "", "tip:Audio editor|panel:toolbarOverflow", pattern },
+        // round 190vj (0.1.34 block C): LYNX's own; Tools › Analyse sample..., the Browser's file menu and Recent downloads
+        { "win.analyseSample", G::windows, TR_NOOP ("Analyse sample"),
+          TR_NOOP ("Finds a sample's tempo (with half and double), key with its Camelot code, length in bars and loudness, and gets audio from a link."),
+          TR_NOOP ("To use a downloaded beat or loop: set the project's tempo and key from it, fit it to the project, drag it to the Playlist."),
+          "tools.analyseSample", "action:tools.analyseSample", "window:analyseSample", every },
         { "win.pluginPicker", G::windows, TR_NOOP ("Plugin picker"), TR_NOOP ("Every instrument and effect you can add, sorted by category."),
           TR_NOOP ("To see what you can add and pick one."), "panel.quickAdd", "", "tip:Plugin picker|panel:toolbarOverflow", pattern },
         { "win.settings", G::windows, TR_NOOP ("Settings"), TR_NOOP ("Audio and MIDI devices, plugin folders, the look, the language and the LYNX extras."),

@@ -212,6 +212,8 @@ std::vector<Action> makeActions()
         { "help.searchActions", TR_NOOP ("Search every LYNX action and run it"), Context::global, {} },
         // round 190vg (LYNX's own): the Tools guide, every window, tool, instrument and effect with Show me; no key of its own
         { "help.toolsGuide", TR_NOOP ("Tools guide: every window, tool, instrument and effect, with Show me"), Context::global, {} },
+        // round 190vj (LYNX's own): Tools › Analyse sample... (tempo, key, Camelot, length, loudness; Use in project); no key
+        { "tools.analyseSample", TR_NOOP ("Analyse sample: the tempo, key and loudness of an audio file, and use them in the project"), Context::global, {} },
         // round 190on (research190oe P2, owner decision O-2): the command palette — the same box with the menus, the LYNX
         // extras, the Settings pages and the recent projects. O-2's keys are all taken: Ctrl+Shift+P is FL's "Open in
         // project browser" (its Patterns menu; live check 190on), Ctrl+Shift+Space starts FL's playback (live check) and

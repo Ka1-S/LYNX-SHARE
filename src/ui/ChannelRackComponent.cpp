@@ -77,6 +77,7 @@
 #include "core/TrackStates.h" // round 190op (P4)
 #include "ui/WindowClipboard.h"
 #include "ui/SoundFontEditor.h"
+#include "ui/AnalyseSample.h" // round 190vj
 
 namespace lynx
 {
@@ -4268,6 +4269,11 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
     menu.addItem (tr ("Lock active/mute state") + "\t" + tr ("Shift+click"), true, c.soloLock, [this, channel] { toggleSoloLock (channel); });
     menu.addSeparator();
     menu.addItem (theme::mnemonic (tr ("Load sample..."), 'L'), c.instrument != InstrumentKind::audioClip, false, [this, channel] { chooseSample (channel); });
+    // round 190vj (LYNX's own, 0.1.34 block C): the channel's sample in the Analyse sample panel (tempo, key, Use in project)
+    if (! c.samplePath.empty())
+        menu.addItem (tr ("Analyse sample..."), juce::File (juce::String::fromUTF8 (c.samplePath.c_str())).existsAsFile(), false, [this, path = c.samplePath] {
+            analysesample::open (engine, { juce::File (juce::String::fromUTF8 (path.c_str())), -1, {} });
+        });
     {
         // "Cut itself": a new note cuts the channel's own sounding note (its cut group and "cut by" are its own)
         // (issue #68: the same state as the sample panel's checkbox and the Misc page's "Cut self")

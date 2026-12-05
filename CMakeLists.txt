@@ -163,6 +163,7 @@ add_library(lynx_core STATIC
     src/core/SimpleSteps.cpp
     src/core/KeyFollow.cpp
     src/core/LoopAnalysis.cpp
+    src/core/SampleAnalysis.cpp
     src/core/LoopKeywords.cpp
     src/core/GoalKnobs.cpp
     src/core/ChainPresets.cpp
@@ -841,6 +842,8 @@ if(LYNX_BUILD_APP)
         src/ui/LoopStarterWindow.cpp
         src/ui/SimpleWorkflow.cpp
         src/ui/LoopInfo.cpp
+        src/ui/AnalyseSample.cpp
+        src/ui/RecentDownloads.cpp
         src/ui/FinishDock.cpp
         src/ui/SimpleDock.cpp
         src/ui/SimpleTuner.cpp

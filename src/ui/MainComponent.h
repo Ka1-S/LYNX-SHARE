@@ -899,6 +899,11 @@ private:
     void dumpScoreLog (int minutes); // Tools › Score logger (REA round 165f)
     // View > Audio editor: the selected channel's sample when it is a Sampler with one, else an empty editor
     void openAudioEditorForSelection();
+    // round 190vj: the Analyse sample panel (Tools menu, the Browser, a download's notice)
+    void openAnalyseSample (const juce::File& file);
+public:
+    void showRecentDownloadsForCheck(); // (--round190vjshot)
+private:
     void addFactoryItem (const std::string& pluginKey); // round 190ke: a "LYNX content" item of the Browser (core/FactoryContent.h)
     void connectBrowser (BrowserComponent& b); // the main Browser and the Sample browser window (round 163)
     void toggleSampleBrowser();

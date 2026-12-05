@@ -105,6 +105,8 @@ inline constexpr std::string_view onSince0133[] = {
 // own speed)
 inline constexpr std::string_view onSince0134[] = {
     "audio.autoWarpDropClipLaunch",
+    // round 190vj (the owner's 12-02 decision, option A of study 190uh): a Browser entry and a notice, no gesture, file or sound
+    "browser.recentDownloads",
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

@@ -67,6 +67,7 @@
 #include "ui/VideoTracks.h"
 #include "core/PatternBlocks.h"
 #include "ui/StemExtract.h"
+#include "ui/AnalyseSample.h" // round 190vj
 #include "ui/AudioToMidi.h"
 
 #include "core/KeyMap.h"
@@ -14026,6 +14027,9 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
     // round 190ds (LYNX's own): the clip follows the project key, and its loop's key; round 190kx: in every layout (this
     // column is LYNX's own), with "Detect from the audio" in Loop key and a one-click fit to the project's tempo
     addKeyFollowItems (menu, index, targets);
+    // round 190vj (0.1.34 block C): the Analyse sample panel on this clip (its Fit and Stems act on the clip)
+    menu.addItem (tr ("Analyse sample..."), sample != nullptr && juce::File (juce::String::fromUTF8 (channel.samplePath.c_str())).existsAsFile(), false,
+                  [this, index, path = channel.samplePath] { analysesample::open (engine, { juce::File (juce::String::fromUTF8 (path.c_str())), index, {} }); });
     if (sample != nullptr)
     {
         // the loop analysis' tempo when it knows the file (the Browser showed it, a drop analysed it) and finds a loop of

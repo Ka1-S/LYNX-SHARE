@@ -36,6 +36,8 @@
 #include "core/MidiPreview.h"
 #include "core/BrowserTags.h"
 #include "core/BrowserDoubleClick.h" // round 190se (issue #323)
+#include "ui/BrowserComponent.h" // round 190vj
+#include "ui/RecentDownloads.h" // round 190vj
 #include "core/MarkerJump.h"  // round 190so (#312)
 #include "core/MixerRows.h"   // round 190so (#294, #295)
 #include "core/PinnedTracks.h" // round 190so (#293)
@@ -216,6 +218,8 @@ bool readUiOption (const juce::String& key, bool on)
         browsertags::tabCompletes() = on;
     else if (key == "browserDoubleClickAdds") // issue #323 (round 190se, LYNX extra)
         browserclick::doubleClickAdds() = on;
+    else if (key == "browserRecentDownloads") // round 190vj (Recent downloads)
+        recentdownloads::shown() = on;
     // round 190so (0.1.33 block A3, the Playlist view group)
     else if (key == "pinnedTracks")
         pinned::enabled = on;
@@ -348,6 +352,7 @@ juce::String uiOptionsText()
            + "\npluginRecent=" + juce::String (pluginpicks::recentShown() ? 1 : 0) + "\npluginOneRow=" + juce::String (pluginpicks::oneRowPerPlugin() ? 1 : 0)
            + "\nbrowserMidiPreview=" + juce::String (midipreview::enabled() ? 1 : 0) + "\nbrowserTabCompletes=" + juce::String (browsertags::tabCompletes() ? 1 : 0)
            + "\nbrowserDoubleClickAdds=" + juce::String (browserclick::doubleClickAdds() ? 1 : 0) // (round 190se, issue #323)
+           + "\nbrowserRecentDownloads=" + juce::String (recentdownloads::shown().load() ? 1 : 0) // (round 190vj)
            // (round 190so, 0.1.33 block A3)
            + "\npinnedTracks=" + juce::String (pinned::enabled ? 1 : 0) + "\nplaylistMixerRows=" + juce::String (mixerrows::shown ? 1 : 0)
            + "\nroutingCables=" + juce::String (routecables::on ? 1 : 0) // (round 190sw, issue #292)
@@ -455,6 +460,8 @@ std::optional<bool> extraOn (std::string_view id)
         return browsertags::tabCompletes();
     if (id == "browser.doubleClickAdds") // round 190se (issue #323)
         return browserclick::doubleClickAdds();
+    if (id == "browser.recentDownloads") // round 190vj
+        return recentdownloads::shown().load();
     // round 190so (0.1.33 block A3)
     if (id == "playlist.pinnedTracks")
         return pinned::enabled;
@@ -607,6 +614,11 @@ bool setExtra (std::string_view id, bool on)
         browsertags::tabCompletes() = on;
     else if (id == "browser.doubleClickAdds") // round 190se (issue #323)
         browserclick::doubleClickAdds() = on;
+    else if (id == "browser.recentDownloads") // round 190vj: the Browsers show or drop the entry
+    {
+        recentdownloads::shown() = on;
+        BrowserComponent::recentDownloadsSwitchedEverywhere();
+    }
     else if (id == "playlist.pinnedTracks") // round 190so (#293)
         pinned::enabled = on;
     else if (id == "playlist.mixerRows") // round 190so (#294, kainproctor)
