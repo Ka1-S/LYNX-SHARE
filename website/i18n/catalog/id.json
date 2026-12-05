@@ -10,6 +10,7 @@
 "c.fx-crest-compressor": "Compressor bergaya dengan sebelas gaya, knee, range, look-ahead, EQ side-chain tiga band, karakter, oversampling, dan grafik gain-reduction langsung.",
 "c.fx-crossover": "Filter high-pass dan low-pass dalam satu efek, masing-masing dengan cutoff dan slope sendiri dalam desibel per oktaf, serta tampilan respons.",
 "c.fx-delay": "Echo sederhana dengan time, feedback, damping, mix, dan sakelar ping-pong. Time bisa mengikuti tempo lagu, dan tampilannya menunjukkan pengulangan.",
+"c.fx-diptych": "Chorus dimension stereo: dua delay line bucket-brigade yang dimodelkan dan disapu ke arah berlawanan oleh satu LFO, dengan compander di tiap line, mode 1 sampai 4 beserta kombinasinya, gain input yang seimbang, dan meter compander.",
 "c.fx-distortion": "Distorsi berbasis drive dengan tone, mix, dan level output, serta grafik kurva input ke output.",
 "c.fx-distructor": "Rantai hingga empat modul, distorsi, filter, chorus, atau amp dan cabinet, masing-masing dengan kontrol in, mix, dan out, diikuti soft clipper.",
 "c.fx-echoform": "Echo multi-mode dengan karakter tape, bucket brigade, analog, digital, shifter, pitch, dan reverse, sinkron tempo, wow dan flutter, serta feedback melebihi 100 persen.",

@@ -1,4 +1,54 @@
 {
+"fx-diptych": {
+"source": "c89cb02799",
+"intro": "Diptych, LYNX'in dimension tarzı chorus efektidir. Sesi, yavaş bir LFO'nun zıt yönlerde taradığı iki modellenmiş bucket-brigade gecikme hattından geçirir; böylece ses, chorus'un alışılmış perde dalgalanması olmadan genişler ve derinleşir. Her hattın kendi kompanderi, vurgusu ve filtreleri vardır; daha sıcak bir giriş sesi 80'lerin rack cihazları gibi nefes aldırır ve kirletir. Cross-mix sonuna kadar açıkken sol ve sağ çıkışların toplamı kuru sestir, bu yüzden monoda güvenlidir.",
+"controls": [
+[
+"Mod",
+"1-4 düğmeleri hatları giderek daha derin tarar, hafiften belirgine. 1+4, 2+4 ve 3+4 daha derin ve hızlı bir tarama için iki düğmeyi birleştirir. En büyük perde değişimi 8 centin altında kalır."
+],
+[
+"Input",
+"Gecikme hatlarına giden kazanç, -12 dB ile +24 dB arası. Çıkış aynı miktarda kısılır; ses temizden kirliye giderken seviye aynı kalır."
+],
+[
+"Stereo / Mono",
+"Stereo sol girişi bir hattan, sağ girişi diğerinden geçirir. Mono iki kanalın toplamını iki hatta ve iki tarafa verir."
+],
+[
+"In / Out göstergesi",
+"Input kazancından sonraki giriş tepe değeri ve çıkış tepe değeri."
+],
+[
+"Kompander göstergesi",
+"Gain, kompresörün sessiz bir girişi ne kadar yükselttiğini (yukarı) ya da yüksek birini ne kadar tuttuğunu (aşağı) gösterir; hatlardan sonraki genişletici bunu geri alır. Line, gecikme hatlarının sınırındaki seviyeyi gösterir: kırmızı, doyuma ulaştıkları anlamına gelir."
+],
+[
+"Hat A / Hat B ekranı",
+"İki LFO döngüsü boyunca iki tarama, LFO'nun şu anki yerinde bir nokta ve modun hızı ile gecikme aralığı."
+],
+[
+"Mix",
+"Kuru ses ile efekt dengesi. Ortada ikisi de tam seviyede çalar; tamamen solda yalnızca kuru, tamamen sağda yalnızca efekt."
+],
+[
+"Cross-mix",
+"Her tarafın karşı hattan ters çevrilmiş olarak ne kadar aldığı. %100'de mono toplam tam olarak kuru sestir; 0'da her taraf yalnızca kendi hattını duyar."
+],
+[
+"Noise",
+"Gecikme hatlarının hışırtısı. Kompander onu sinyalle birlikte azaltır ve sessizlikte durur."
+],
+[
+"Output",
+"Çıkış ayarı, -12 dB ile +12 dB arası."
+]
+],
+"tips": [
+"80'ler vokalleri için \"80s vocal\" ön ayarıyla (Mod 2) başlayın; geniş gitarlar için \"Wide guitar\" (3+4) deneyin.",
+"Daha sıcak ve pürüzlü bir ses için Line göstergesi kırmızıya değene kadar Input'u artırın; seviye aynı kalır."
+]
+},
 "gen-3x-osc": {
 "source": "0b91d5342f",
 "intro": "3x Osc, Channel Rack'e eklediğiniz yerleşik bir generator'dür. Birbirine karşı karıştırıp akort ettiğiniz üç osilatörü vardır. Baslar, lead'ler ve basit pad'ler için sade bir başlangıç noktasıdır ve bir .flp projesi içe aktarıldığında eşleşen FL Studio plugin'inin ayarlarını açar.",

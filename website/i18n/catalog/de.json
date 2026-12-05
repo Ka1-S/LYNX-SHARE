@@ -10,6 +10,7 @@
 "c.fx-crest-compressor": "Kompressor mit Stilen: elf Stile, Knee, Range, Look-ahead, ein dreibandiger Sidechain-EQ, Character, Oversampling und ein Live-Graph der Gain-Reduktion.",
 "c.fx-crossover": "Ein Hochpass- und ein Tiefpassfilter in einem Effekt, jeweils mit eigener Eckfrequenz und Flankensteilheit in Dezibel pro Oktave, und eine Frequenzgang-Anzeige.",
 "c.fx-delay": "Einfaches Echo mit Zeit, Feedback, Dämpfung, Mix und einem Ping-Pong-Schalter. Die Zeit kann dem Songtempo folgen, und die Anzeige zeigt die Wiederholungen.",
+"c.fx-diptych": "Stereo-Dimension-Chorus: zwei modellierte Eimerketten-Verzögerungsleitungen, die ein LFO gegenläufig moduliert, mit einem Compander pro Leitung, den Modi 1 bis 4 und ihren Kombinationen, einem pegelneutralen Eingangsgain und Compander-Anzeigen.",
 "c.fx-distortion": "Drive-basierte Verzerrung mit Klang, Mix und Ausgangspegel und einem Graph der Eingangs-Ausgangs-Kennlinie.",
 "c.fx-distructor": "Kette aus bis zu vier Modulen, Verzerrung, Filter, Chorus oder Verstärker und Box, jeweils mit Reglern für In, Mix und Out, gefolgt von einem Soft Clipper.",
 "c.fx-echoform": "Multimode-Echo mit den Charakteren Tape, Eimerkette, Analog, Digital, Shifter, Pitch und Reverse, Tempo-Sync, Wow und Flutter und Feedback über 100 Prozent.",

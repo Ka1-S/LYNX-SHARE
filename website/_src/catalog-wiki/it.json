@@ -1,4 +1,54 @@
 {
+"fx-diptych": {
+"source": "c89cb02799",
+"intro": "Diptych è il chorus in stile dimension di LYNX. Fa passare il suono in due linee di ritardo bucket-brigade modellate che un LFO lento modula in direzioni opposte, così il suono si allarga e prende profondità senza la solita oscillazione di intonazione del chorus. Ogni linea ha il suo compander, la sua enfasi e i suoi filtri, quindi un ingresso più caldo lo fa respirare e sporcare come i rack degli anni '80. Con Cross-mix al massimo, le uscite sinistra e destra sommate danno il suono dry, quindi resta sicuro in mono.",
+"controls": [
+[
+"Modo",
+"I pulsanti da 1 a 4 modulano le linee sempre più a fondo, da sottile a evidente. 1+4, 2+4 e 3+4 combinano due pulsanti per una modulazione più profonda e veloce. La variazione di intonazione massima resta sotto gli 8 cent."
+],
+[
+"Input",
+"Guadagno verso le linee di ritardo, da -12 dB a +24 dB. L'uscita scende della stessa quantità, quindi il livello resta uguale mentre il suono passa da pulito a sporco."
+],
+[
+"Stereo / Mono",
+"Stereo manda l'ingresso sinistro in una linea e il destro nell'altra. Mono invia la somma dei due canali a entrambe le linee e a entrambi i lati."
+],
+[
+"Indicatore In / Out",
+"Il picco d'ingresso dopo il guadagno Input e il picco d'uscita."
+],
+[
+"Indicatore del compander",
+"Gain mostra quanto il compressore alza un ingresso debole (in su) o trattiene uno forte (in giù); l'espansore dopo le linee lo annulla. Line mostra il livello al limite delle linee di ritardo: rosso significa che saturano."
+],
+[
+"Display Linea A / Linea B",
+"Le due modulazioni su due cicli dell'LFO, con un punto dove si trova ora l'LFO, e la velocità e l'intervallo di ritardo del modo."
+],
+[
+"Mix",
+"Bilanciamento tra dry ed effetto. Al centro suonano entrambi a pieno livello; tutto a sinistra solo dry, tutto a destra solo effetto."
+],
+[
+"Cross-mix",
+"Quanto della linea opposta, invertita, riceve ciascun lato. Al 100 % la somma mono è esattamente il suono dry; a 0 ogni lato sente solo la propria linea."
+],
+[
+"Noise",
+"Il fruscio delle linee di ritardo. Il compander lo abbassa insieme al segnale e si ferma sul silenzio."
+],
+[
+"Output",
+"Regolazione d'uscita, da -12 dB a +12 dB."
+]
+],
+"tips": [
+"Per le voci anni '80 parti dal preset \"80s vocal\" (modo 2); per chitarre ampie prova \"Wide guitar\" (3+4).",
+"Alza Input finché l'indicatore Line sfiora il rosso per un suono più caldo e graffiante; il livello non cambia."
+]
+},
 "gen-3x-osc": {
 "source": "0b91d5342f",
 "intro": "3x Osc è un generatore integrato che aggiungi al Channel Rack. Ha tre oscillatori che mescoli e accordi uno contro l'altro. È un punto di partenza semplice per bassi, lead e pad elementari, e apre le impostazioni del plugin FL Studio corrispondente quando importi un progetto .flp.",
