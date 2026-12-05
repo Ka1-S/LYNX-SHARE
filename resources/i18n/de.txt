@@ -14180,3 +14180,6 @@ countries: de at ch li lu
 "To shape the song's structure quickly." = "Um die Struktur des Songs schnell zu formen."
 "Ready-made beats of many genres that start a song in one click." = "Fertige Beats vieler Genres, die einen Song mit einem Klick starten."
 "When the project is empty and you want a quick start." = "Wenn das Projekt leer ist und du schnell starten willst."
+# round 190vm (#413)
+"Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Öffnet die Befehlspalette: die gewählte Aktion (Eingabe oder Doppelklick) wird angeheftet"
+"Deselected. Duplicate the selection: {0}" = "Auswahl aufgehoben. Auswahl duplizieren: {0}"

@@ -14180,3 +14180,6 @@ countries: nl be
 "To shape the song's structure quickly." = "Om de structuur van het nummer snel vorm te geven."
 "Ready-made beats of many genres that start a song in one click." = "Kant-en-klare beats in veel genres die een nummer met één klik starten."
 "When the project is empty and you want a quick start." = "Als het project leeg is en je snel wilt beginnen."
+# round 190vm (#413)
+"Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Opent het opdrachtenpalet: de gekozen actie (Enter of dubbelklik) wordt vastgezet"
+"Deselected. Duplicate the selection: {0}" = "Selectie opgeheven. Selectie dupliceren: {0}"

@@ -2776,8 +2776,13 @@ toolbar::CustomizePanel::Host MainComponent::customizeHost()
         });
     };
     host.openPalette = [safe] {
-        if (safe != nullptr)
-            safe->showActionSearch();
+        if (safe == nullptr)
+            return;
+        // issue #413 (round 190vm): the main window comes forward (Customize, its own window, stays above it) and the
+        // palette opens there in its pin mode: the row picked lands in the list
+        if (auto* top = safe->getTopLevelComponent())
+            top->toFront (true);
+        safe->showActionSearch (true);
     };
     host.renamePin = [safe] (int i) {
         if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->toolbarLayout.pins.size()))
@@ -2816,22 +2821,17 @@ void MainComponent::showCustomize (int tab)
     if (customizeDialog != nullptr)
     {
         customizeDialog->showTab (tab);
-        if (auto* w = customizeDialog->findParentComponentOfClass<juce::DialogWindow>())
+        if (auto* w = customizeDialog->findParentComponentOfClass<juce::DocumentWindow>())
             w->toFront (true);
         return;
     }
     auto panel = std::make_unique<toolbar::CustomizePanel> (customizeHost(), tab);
     customizeDialog = panel.get();
-
-    juce::DialogWindow::LaunchOptions options;
-    options.content.setOwned (fitContentToScreen (std::move (panel)).release());
-    options.dialogTitle = tr ("Customize");
-    options.dialogBackgroundColour = theme::colour::bg2;
-    options.useNativeTitleBar = true;
-    options.resizable = false;
-    options.escapeKeyTriggersCloseButton = true;
-    if (auto* dialog = options.launchAsync())
-        keepAboveMainWindow (*dialog);
+    // issue #413 (round 190vm, yannikthegenius): a normal window, not a modal one. Modal, it kept the keys and the mouse from
+    // the main window: its "Add..." opened the command palette there, where nothing could be picked, and the Browser and the
+    // track headers could not be used while it was open. A tool window stays above the main window, closes with its button
+    // or Esc, and leaves the main window working.
+    openToolWindow (fitContentToScreen (std::move (panel)), tr ("Customize"), "customize");
 }
 
 void MainComponent::mouseDown (const juce::MouseEvent& e)
@@ -3095,6 +3095,11 @@ bool MainComponent::runLiveKey (livekeys::Command command)
                 return false;
             playlist.optimizeArrangementHeight();
             return true;
+        case C::duplicate: // (issue #412, round 190vm: Live's Ctrl+D, on the focused Playlist's selected clips only)
+            if (workspace.getFocused() != Panel::playlist || ! workspace.isPanelVisible (Panel::playlist) || pianoRollKeysHere()
+                || playlist.clipSelectionForTests().empty())
+                return false;
+            return playlist.runAction ("playlist.duplicate");
         case C::continuePlay: // Live: playback goes on from the point where it stopped (not from where it started)
             if (engine.getTransport().playing.load() || engine.isWaitingForInput() || engine.isCountingIn())
                 return true;
@@ -3313,12 +3318,25 @@ std::vector<PaletteItem> MainComponent::commandPaletteItems()
     return items;
 }
 
-void MainComponent::showActionSearch()
+void MainComponent::showActionSearch (bool pinPick)
 {
     if (actionSearch != nullptr)
-        return;
+    {
+        if (! pinPick)
+            return;
+        actionSearch = nullptr; // (issue #413: Add... over an open palette starts it again in its pin mode)
+    }
     const auto started = juce::Time::getMillisecondCounterHiRes();
-    actionSearch = std::make_unique<ActionSearchOverlay> (commandPaletteItems());
+    auto items = commandPaletteItems();
+    if (pinPick) // issue #413 (round 190vm): Customize › Pinned actions › Add...: the row picked is pinned, not run
+        for (auto& item : items)
+            if (item.run != nullptr && item.entry.kind != actionsearch::Kind::recent)
+                item.run = [safe = juce::Component::SafePointer<MainComponent> (this), id = item.entry.id, name = juce::String::fromUTF8 (item.entry.text.c_str())] {
+                    if (safe != nullptr && ! safe->isPinned (id))
+                        safe->pinAction (id, name);
+                    return true;
+                };
+    actionSearch = std::make_unique<ActionSearchOverlay> (std::move (items));
     actionSearch->setComponentID ("palette"); // (round 190pg: --demo)
     lastPaletteOpenMs = juce::Time::getMillisecondCounterHiRes() - started;
     actionSearch->onClose = [safe = juce::Component::SafePointer<MainComponent> (this)] {

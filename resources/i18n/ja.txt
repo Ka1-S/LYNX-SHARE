@@ -14180,3 +14180,6 @@ countries: jp
 "To shape the song's structure quickly." = "曲の構成を素早く組み立てるときに。"
 "Ready-made beats of many genres that start a song in one click." = "ワンクリックで曲を始められる、さまざまなジャンルの既製ビート。"
 "When the project is empty and you want a quick start." = "プロジェクトが空で、すぐに始めたいときに。"
+# round 190vm (#413)
+"Opens the command palette: the action you pick (Enter or a double click) is pinned" = "コマンドパレットを開きます: 選んだアクション (Enter またはダブルクリック) が固定されます"
+"Deselected. Duplicate the selection: {0}" = "選択を解除しました。選択を複製: {0}"

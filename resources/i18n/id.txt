@@ -14180,3 +14180,6 @@ countries: id
 "To shape the song's structure quickly." = "Untuk membentuk struktur lagu dengan cepat."
 "Ready-made beats of many genres that start a song in one click." = "Beat siap pakai dari berbagai genre yang memulai lagu dengan satu klik."
 "When the project is empty and you want a quick start." = "Saat proyek masih kosong dan Anda ingin mulai cepat."
+# round 190vm (#413)
+"Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Membuka palet perintah: aksi yang Anda pilih (Enter atau klik dua kali) disematkan"
+"Deselected. Duplicate the selection: {0}" = "Pilihan dihapus. Duplikat pilihan: {0}"

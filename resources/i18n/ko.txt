@@ -14180,3 +14180,6 @@ countries: kr
 "To shape the song's structure quickly." = "곡의 구조를 빠르게 잡을 때."
 "Ready-made beats of many genres that start a song in one click." = "클릭 한 번으로 곡을 시작하는 여러 장르의 기성 비트."
 "When the project is empty and you want a quick start." = "프로젝트가 비어 있고 빨리 시작하고 싶을 때."
+# round 190vm (#413)
+"Opens the command palette: the action you pick (Enter or a double click) is pinned" = "명령 팔레트를 엽니다: 고른 동작(Enter 또는 더블 클릭)이 고정됩니다"
+"Deselected. Duplicate the selection: {0}" = "선택을 해제했습니다. 선택 복제: {0}"

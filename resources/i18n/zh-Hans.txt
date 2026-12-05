@@ -14180,3 +14180,6 @@ countries: cn sg
 "To shape the song's structure quickly." = "快速搭建歌曲结构。"
 "Ready-made beats of many genres that start a song in one click." = "多种风格的现成节拍，一键开始一首歌。"
 "When the project is empty and you want a quick start." = "项目为空、想快速开始时。"
+# round 190vm (#413)
+"Opens the command palette: the action you pick (Enter or a double click) is pinned" = "打开命令面板：你选中的操作（Enter 或双击）会被固定"
+"Deselected. Duplicate the selection: {0}" = "已取消选择。复制选区：{0}"

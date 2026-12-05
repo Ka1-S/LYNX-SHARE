@@ -14180,3 +14180,6 @@ countries: ru by kz
 "To shape the song's structure quickly." = "Чтобы быстро выстроить структуру песни."
 "Ready-made beats of many genres that start a song in one click." = "Готовые биты разных жанров, с которых песня начинается одним щелчком."
 "When the project is empty and you want a quick start." = "Когда проект пуст и хочется быстро начать."
+# round 190vm (#413)
+"Opens the command palette: the action you pick (Enter or a double click) is pinned" = "Открывает палитру команд: выбранное действие (Enter или двойной щелчок) закрепляется"
+"Deselected. Duplicate the selection: {0}" = "Выделение снято. Дублировать выделение: {0}"
