@@ -4104,6 +4104,7 @@ void MainComponent::loadKeyMap()
 {
     chordOfShortcutText.clear(); // (round 190sw: the Mac menu bar's key equivalents follow the key map)
     keyMap.setFlFileKeys (false); // (keys.json is read over LYNX's defaults; the layout's rule comes after, round 190rs)
+    keyMap.setShortcutSet (keys::ShortcutSet::fl); // (issue #412: and the shortcut set's, round 190vq)
     keyMap.resetToDefaults();
     const auto file = PluginHost::settingsFolder().getChildFile ("keys.json");
 
@@ -4116,6 +4117,7 @@ void MainComponent::loadKeyMap()
             juce::Logger::writeToLog ("keys.json: " + juce::String (e));
     }
     keyMap.setFlFileKeys (layoutStyle == layoutstyle::Style::pattern); // round 190rs (D-4): FL's Ctrl+N in the Pattern layout
+    keyMap.setShortcutSet (savedShortcutSet()); // issue #412 (round 190vq): Settings › General › Shortcut set
 
     auto keyOf = [this] (const std::string& id) {
         const auto& chords = keyMap.chordsFor (id);
@@ -11739,6 +11741,16 @@ SettingsHooks MainComponent::settingsHooks()
     hooks.manageShortcuts = [safe] {
         if (safe != nullptr)
             safe->showShortcutManager();
+    };
+    // issue #412 (round 190vq): Settings › General › Shortcut set
+    hooks.shortcutSet = [] { return (int) savedShortcutSet(); };
+    hooks.setShortcutSet = [safe] (int set) {
+        saveShortcutSet ((keys::ShortcutSet) set);
+        if (safe == nullptr)
+            return;
+        safe->loadKeyMap();
+        safe->setControlHints();
+        safe->menuItemsChanged();
     };
     hooks.managePlugins = [safe] {
         if (safe != nullptr)

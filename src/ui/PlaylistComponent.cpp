@@ -10272,7 +10272,7 @@ juce::PopupMenu PlaylistComponent::editMenu()
     // (issue #366, round 190tp: also files copied in the file manager, core/OsPaste.h)
     m.addItem (tr ("Paste") + key ("playlist.paste"), canPasteClips() || (ospaste::enabled && ! osclip::files().isEmpty()), false,
                [this] { runAction ("playlist.paste"); });
-    m.addItem (tr ("Duplicate") + "\tCtrl+B", any || time, false, [this] { duplicateSelection(); });
+    m.addItem (tr ("Duplicate") + key ("playlist.duplicate"), any || time, false, [this] { duplicateSelection(); });
     // round 190ne (core/TrackClips.h): copies that keep sharing the clip's notes (only track clips differ from Duplicate)
     m.addItem (tr ("Duplicate as linked copies") + key ("playlist.duplicateLinked"), any || time, false, [this] { duplicateSelection (true); });
     m.addItem (tr ("Delete") + "\tDel", any, false, [this] { if (ripple) rippleDeleteSelection(); else deleteSelection(); });
