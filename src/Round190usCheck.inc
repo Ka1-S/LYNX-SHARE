@@ -157,8 +157,10 @@
                 auto firstFrame = shown != nullptr ? shown->createComponentSnapshot (shown->getLocalBounds(), true, 1.0f) : juce::Image();
                 const auto afterOpen = theme::fontpreview::stats();
                 const auto rowsOnScreen = shown != nullptr ? shown->getHeight() / juce::jmax (1, theme::menus::itemHeight()) + 2 : 0;
+                // (round 190vc: "never the whole list" = fewer faces than families whenever they don't all fit; it was "fewer than
+                // half", which a tall screen fails with a short list: 31 of 55 families at 1920 x 1080)
                 check ("1.2 opening the list loads only the faces of the rows on screen, never the whole list", shown != nullptr && afterOpen.loads > 0
-                           && afterOpen.loads <= rowsOnScreen && (families.size() < 40 || afterOpen.loads < families.size() / 2),
+                           && afterOpen.loads <= rowsOnScreen && (families.size() <= rowsOnScreen || afterOpen.loads < families.size()),
                        juce::String (afterOpen.loads) + " loaded of " + juce::String (families.size()) + " (" + juce::String (rowsOnScreen) + " rows fit), "
                            + juce::String (afterOpen.loadMs, 2) + " ms, " + juce::String (afterOpen.ownName) + " draw their own name");
                 log << "     a face loads in " << juce::String (afterOpen.loads > 0 ? afterOpen.loadMs / afterOpen.loads : 0.0, 3) << " ms on average\n";
@@ -188,23 +190,57 @@
                     }
                     return {};
                 };
+                // (round 190vc: each condition on its own line. The 0.1.33 release runner, 1024 x 720 and 90 families,
+                // highlighted the typed row but never brought it on screen: the list's window was cut at the top (its
+                // first rows open over the box) and JUCE measured the row against the uncut height; JUCE fix 190vc)
+                // the menu's rows: "Default", a separator, the families (row i + 2); the rows wholly inside its window and
+                // clear of its scroll zones (JUCE's 24 px at the top while rows are hidden above, at the bottom while rows
+                // are hidden below: a row under a zone's arrow is not readable; the release runner's first fix left it there)
+                const auto rowsInView = [] (juce::Component& m) {
+                    std::pair<int, int> range { -1, -1 };
+                    const auto n = m.getNumChildComponents();
+                    auto area = m.getLocalBounds();
+                    if (n > 0 && ! area.contains (m.getChildComponent (0)->getBounds()))
+                        area.removeFromTop (24);
+                    if (n > 0 && ! m.getLocalBounds().contains (m.getChildComponent (n - 1)->getBounds()))
+                        area.removeFromBottom (24);
+                    for (int i = 0; i < n; ++i)
+                        if (area.contains (m.getChildComponent (i)->getBounds()))
+                            range = { range.first < 0 ? i : range.first, i };
+                    return range;
+                };
+                const auto rangeText = [] (std::pair<int, int> r) { return juce::String (r.first) + ".." + juce::String (r.second); };
+                const auto rowsMatch = [&families] (juce::Component& m) { return m.getNumChildComponents() == families.size() + 2; };
                 if (const auto [far, farPrefix] = uniquePrefix (rowsOnScreen + 4); shown != nullptr && far.isNotEmpty())
                 {
+                    const auto farRow = families.indexOf (far) + 2;
+                    const auto before = rowsInView (*shown);
+                    const auto windowBefore = shown->getScreenBounds();
                     ui::typeAheadState() = {};
                     for (int k = 0; k < farPrefix.length(); ++k)
                         shown->keyPressed (juce::KeyPress (0, {}, farPrefix[k]));
-                    if (auto* m = juce::Component::getCurrentlyModalComponent())
-                        (void) m->createComponentSnapshot (m->getLocalBounds(), true, 1.0f);
+                    const auto stillShown = juce::Component::getCurrentlyModalComponent() == shown;
+                    if (stillShown)
+                        (void) shown->createComponentSnapshot (shown->getLocalBounds(), true, 1.0f);
+                    const auto after = stillShown ? rowsInView (*shown) : std::pair<int, int> { -1, -1 };
                     const auto scrolledLoads = theme::fontpreview::stats().loads;
-                    check ("... typing a family far down the list (" + farPrefix + " -> " + far + ") scrolls there, and the rows it brings in load then",
-                           juce::Component::getCurrentlyModalComponent() == shown && scrolledLoads > repainted.loads,
+                    log << "     typed \"" << farPrefix << "\": " << far << " is row " << farRow << " of " << shown->getNumChildComponents()
+                        << "; the list's window " << windowBefore.toString() << " -> " << (stillShown ? shown->getScreenBounds().toString() : juce::String ("closed"))
+                        << "; rows in view " << rangeText (before) << " -> " << rangeText (after) << "; faces loaded " << repainted.loads << " -> "
+                        << scrolledLoads << "\n";
+                    check ("... typing a family far down the list (" + farPrefix + " -> " + far + ") keeps the list open", stillShown);
+                    check ("... the family was below the rows in view before, and its row is in view after (it scrolls there)",
+                           stillShown && rowsMatch (*shown) && farRow > before.second && farRow >= after.first && farRow <= after.second,
+                           "row " + juce::String (farRow) + ": " + rangeText (before) + " -> " + rangeText (after));
+                    check ("... and the rows it brings in load then", stillShown && scrolledLoads > repainted.loads,
                            juce::String (repainted.loads) + " -> " + juce::String (scrolledLoads));
-                    if (shots.isNotEmpty() && juce::Component::getCurrentlyModalComponent() == shown)
+                    if (shots.isNotEmpty() && stillShown)
                         savePng (shown->createComponentSnapshot (shown->getLocalBounds(), true, 1.0f), shots + "-font-list-scrolled.png");
                 }
                 else
                     log << "     (scroll part skipped: the list fits on the screen)\n";
                 closeModals();
+
 
                 // the type-ahead: a family's first letters jump to it, Return picks it (a prefix only one family has)
                 const auto [target, prefix] = uniquePrefix (0);
