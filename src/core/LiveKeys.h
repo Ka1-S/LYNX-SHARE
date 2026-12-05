@@ -25,7 +25,8 @@ namespace lynx::livekeys
 enum class Command
 {
     none, toggleView, metronome, arrangementRecord, sessionRecord, backToArrangement, computerKeyboard, browser, follow, consolidate,
-    continuePlay // round 190ld (DL-66): Live's Shift+Space "Continue Play" from where the song stopped
+    continuePlay, // round 190ld (DL-66): Live's Shift+Space "Continue Play" from where the song stopped
+    optimizeHeight // round 190vt (QW-L2): Live's H "Optimize Arrangement Height" (a toggle; the typing keyboard keeps H when on)
 };
 
 constexpr Command commandFor (keys::Chord chord, layoutstyle::Style style) noexcept
@@ -42,6 +43,7 @@ constexpr Command commandFor (keys::Chord chord, layoutstyle::Style style) noexc
             if (key == f9) return Command::arrangementRecord;
             if (key == f10) return Command::backToArrangement;
             if (key == 'M') return Command::computerKeyboard;
+            if (key == 'H') return Command::optimizeHeight;
             return Command::none;
         case ctrl | shift:
             if (key == f9) return Command::sessionRecord;
@@ -75,6 +77,7 @@ constexpr const char* menuKey (Command c, layoutstyle::Style style) noexcept
         case Command::follow: return "\tCtrl+Shift+F";
         case Command::consolidate: return "\tCtrl+J";
         case Command::continuePlay: return "\tShift+Space";
+        case Command::optimizeHeight: return "\tH";
         case Command::none: break;
     }
     return "";

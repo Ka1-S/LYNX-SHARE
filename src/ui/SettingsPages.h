@@ -28,7 +28,7 @@ struct GeneralOptions
     bool waveSpectral = false, waveStereo = false;
     int noteNames = 0;          // notenames::Style: English, Germanic, Solfège (round 165f)
     bool noteFlats = false;     // black notes as flats
-    bool noteNamesEveryKey = false; // the Piano roll names every key (LYNX, round 170a; off as notenames::everyKey, round 190qx)
+    bool noteNamesEveryKey = false; // the Piano roll names every key (LYNX, round 170a; off as notenames::everyKey, round 190qx; = Key labels › All notes since round 190vt)
     bool rackPlayheadColumn = true; // the Channel Rack's playhead column + bar marks (LYNX, round 170a)
     bool rackStepsChannelColour = true; // lit Channel Rack steps in their channel's colour (LYNX, round 170a2)
     bool splash = true, startupSound = true, scanAtStart = true;

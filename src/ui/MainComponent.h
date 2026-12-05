@@ -198,6 +198,9 @@ public:
     // The Clip-launch workflow's detail view (round 183a), made with the grid; nullptr until then.
     DetailView* getDetailViewForSnapshot() const noexcept { return detailView.get(); }
     bool runActionForSnapshot (const std::string& id) { return runAction (id); }
+    // round 190vt (QW-F2): FL's Patterns › Select in playlist (`zoom`: Shift held); the Patterns menu as built (--round190vttest)
+    int selectPatternsInPlaylist (const std::vector<int>& patterns, bool zoom);
+    juce::PopupMenu patternMenuForSnapshot (std::vector<int> picked = {}) { return makePatternMenu (std::move (picked)); }
     // Tests (round 190sj): sees every action before it runs; false = taken as run without running it (the F1 sheet check
     // presses keys that would open file choosers and dialogs)
     static std::function<bool (const std::string&)> actionFilterForCheck;

@@ -42,6 +42,29 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   open the entry, on the system's change notifications. **Get audio from a link** (in the panel, the Tools menu and the
   entry's menu): a direct link to a .wav, .mp3, .flac, .ogg or .m4a file, or an Internet Archive item, is saved in
   Documents/LYNX/Downloaded and analysed. You are responsible for having the rights to what you fetch.
+- **FL Studio's small gaps** (the Pattern layout, as FL 2026 has them):
+  - the Browser's *Delete file...* question has *Remember my choice* (Settings › General › Manage messages asks again);
+  - *Patterns › Select in playlist* selects every clip of the pattern (from the picker, of every picked pattern); hold
+    Shift to also zoom on them;
+  - *Patterns › Open in project browser* (Ctrl+Shift+P) shows the pattern in the Browser's project tree;
+  - the Channel rack menu's *Create layer with selected channels* adds a Layer with the selected channels as its children;
+  - DirectWave: Up / Down pick the previous / next zone (Shift extends the selection);
+  - an audio clip's *Chop › Chop into regions* cuts it at its file's cue points and regions; *Chop › Trim outside
+    selection* keeps only its part inside the time selection;
+  - reversing the selected audio clips shows a hint, as the pitch keys do;
+  - *Export › Split mixer tracks*: FL's *Master* and *Current* boxes (Current: the Current track's stem; off by default);
+  - the Mixer's title bar has FL's **+** (*Add a new track after the selected track*; right-click: Add one / Add multiple /
+    Add from state);
+  - the Piano roll's Tools menu says *Randomize...* and *Glue*, as FL;
+  - the Riff machine's steps run in FL's order (4 Mirror, then 5 Levels), with FL's step captions as hints;
+  - *View › Key labels*: None, All notes, Root notes (the default), Highlighted notes and *White notes only*.
+- **Ableton Live's small gaps** (the Clip-launch layout): *Rename* (Ctrl+R) on a device card names the device; the name
+  goes to and comes from an `.als` set's device name. **H** (Optimize Arrangement Height) fits the Arrangement's tracks
+  to the view and, pressed again, gives back their heights (saved with the song, one undo step; the computer MIDI keyboard
+  keeps H while it is on).
+- **FL Studio Mobile's small gaps** (the Simple layout): *Unsolo all* in the track menu; *Rotate left / right* on a Drum
+  Machine row (right-click its name). The **Tools guide** has a row for each part of the Simple dock and top bar
+  (Keyboard, Editor, Effects, Pads, Drum Machine, Controls, Tuner, Lyrics and notes, Automation, Sections, Start from).
 
 **Faster**
 - The Clip-launch layout's session mixer draws only the strips a repaint reaches, and its Live text uses one cached font:

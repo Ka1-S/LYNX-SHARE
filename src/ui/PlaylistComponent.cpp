@@ -2023,6 +2023,76 @@ void PlaylistComponent::setTrackHeights (std::vector<int> tracks, int height)
     repaint();
 }
 
+bool PlaylistComponent::optimizeArrangementHeight()
+{
+    const auto& song = engine.getSong();
+    const auto storedOf = [&song] (int t) { return t < (int) song.playlistTracks.size() ? song.playlistTracks[(std::size_t) t].height : 0; };
+    const auto apply = [this] (const std::vector<int>& tracks, const std::vector<int>& heights) {
+        engine.editSong ([tracks, heights] (Song& s) {
+            for (std::size_t k = 0; k < tracks.size(); ++k)
+            {
+                if ((int) s.playlistTracks.size() <= tracks[k])
+                    s.playlistTracks.resize ((std::size_t) tracks[k] + 1);
+                s.playlistTracks[(std::size_t) tracks[k]].height = heights[k];
+            }
+        });
+        refreshTrackLayout();
+        updateScrollBars();
+        repaint();
+    };
+    // the second H: the heights it set are still there -> the earlier ones back
+    if (! optimizedHeights.tracks.empty())
+    {
+        auto same = true;
+        for (std::size_t k = 0; k < optimizedHeights.tracks.size() && same; ++k)
+            same = storedOf (optimizedHeights.tracks[k]) == optimizedHeights.set[k];
+        const auto memory = std::exchange (optimizedHeights, {});
+        if (same)
+        {
+            apply (memory.tracks, memory.before);
+            return false;
+        }
+    }
+    // the tracks in use: up to the last one with a clip, a name or a mixer track of its own
+    int last = -1;
+    for (const auto& c : song.playlist)
+        last = juce::jmax (last, c.track);
+    for (int t = 0; t < (int) song.playlistTracks.size(); ++t)
+        if (const auto& h = song.playlistTracks[(std::size_t) t]; ! h.name.empty() || h.mixerTrack >= 0)
+            last = juce::jmax (last, t);
+    std::vector<int> tracks;
+    auto fixed = 0;
+    for (int t = 0; t <= last && t < numTracks(); ++t)
+    {
+        const auto h = heightOf (t);
+        if (h <= 0)
+            continue;
+        const auto locked = t < (int) song.playlistTracks.size() ? song.playlistTracks[(std::size_t) t].lockedHeight : -1;
+        if (locked > 0 || arrange::isFolded (song, t) || noteedit::isFoldedAway (song, t))
+            fixed += h;
+        else
+            tracks.push_back (t);
+    }
+    if (tracks.empty())
+        return false;
+    const auto avail = juce::jmax (1, gridArea().getHeight() - fixed);
+    const auto px = avail / (int) tracks.size();
+    const auto stored = polish::clampTrackHeight ((int) std::floor ((double) px / juce::jmax (0.01, trackZoom)));
+    OptimizedHeights memory;
+    memory.tracks = tracks;
+    for (const auto t : tracks)
+    {
+        memory.before.push_back (storedOf (t));
+        memory.set.push_back (stored);
+    }
+    apply (tracks, memory.set);
+    optimizedHeights = std::move (memory);
+    scrollY = 0;
+    updateScrollBars();
+    repaint();
+    return true;
+}
+
 int PlaylistComponent::numTracks() const
 {
     if (paintNumTracks >= 0) // (round 190sz: inside paint())
@@ -10165,6 +10235,18 @@ void PlaylistComponent::moveClips (std::vector<int> chosen, std::int64_t delta, 
         }
 }
 
+int PlaylistComponent::selectPatternClips (const std::vector<int>& patterns)
+{
+    std::vector<int> found;
+    const auto& song = engine.getSong();
+    for (int i = 0; i < (int) song.playlist.size(); ++i)
+        if (const auto& c = song.playlist[(std::size_t) i]; c.kind == ClipKind::pattern && std::find (patterns.begin(), patterns.end(), c.pattern) != patterns.end())
+            found.push_back (i);
+    setSelection (found);
+    repaint();
+    return (int) found.size();
+}
+
 void PlaylistComponent::selectBySelectedSource()
 {
     const auto found = clipops::clipsOfSource (engine.getSong(), makeBrushClip (0, 0));
@@ -12108,9 +12190,19 @@ juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
         }
         if (simpleHeaders && simpletracks::kindOf (song, track).has_value())
             // round 190fo (the original's mobile app: "Reset all tracks"): every Simple track's level and pan back to the start
+        {
             menu.addItem (tr ("Reset all tracks (level and pan)"), [this] {
                 engine.editSong ([] (Song& s) { simpletracks::resetLevels (s); });
             });
+            // round 190vt (QW-S1, FL Studio Mobile 5.0.0's track menu): "Unsolo all" — every soloed track un-soloed, one undo
+            // step; greyed while none is soloed
+            menu.addItem (tr ("Unsolo all"), mixerops::anySolo (song), false, [this] {
+                engine.editSong ([] (Song& s) {
+                    for (std::size_t i = 1; i < s.mixer.size(); ++i)
+                        s.mixer[i].solo = false;
+                });
+            });
+        }
         menu.addItem (tr ("Merge clips"), hasClips, false, [this, track] {
             setSelection ({});
             engine.editSong ([track] (Song& s) { clipops::mergeTrackClips (s, track); });
@@ -13759,6 +13851,36 @@ juce::PopupMenu PlaylistComponent::buildClipMenu (int index, int mouseX)
 // FL Studio 2026's audio clip menu (round 190dz; the model, FL's evidence and what LYNX leaves out: core/FlClipMenu.h):
 // two columns — "Audio clip" and "Region" on the left, "Sample", "Automation" and "Fades" on the right — in FL's order
 // and with FL's labels, then LYNX's own items (no FL counterpart) below a line at the end.
+// Round 190vt (QW-F7): the regions of audio clip `index`'s file as Select region lists them (its cue markers, else LYNX's
+// region markers), as windows in ticks of the played part; none for another clip kind or a file without regions.
+std::vector<flclipmenu::ClipWindow> PlaylistComponent::regionWindowsOf (int index) const
+{
+    std::vector<flclipmenu::ClipWindow> windows;
+    const auto& song = engine.getSong();
+    if (index < 0 || index >= (int) song.playlist.size())
+        return windows;
+    const auto& clip = song.playlist[(std::size_t) index];
+    if (clip.kind != ClipKind::audio || clip.channel < 0 || clip.channel >= (int) song.channels.size())
+        return windows;
+    const auto& channel = song.channels[(std::size_t) clip.channel];
+    const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (channel.samplePath.c_str()));
+    if (sample == nullptr)
+        return windows;
+    const auto span = clipops::clipSpan (channel, sample);
+    const auto perTick = clipops::framesPerTick (channel, clip, (double) span.frames, sample->sampleRate, song.bpm);
+    if (! sample->fileMarkers.empty())
+    {
+        for (const auto& r : filemarkers::regions (sample->fileMarkers, (std::int64_t) sample->frames()))
+            if (const auto w = flclipmenu::regionWindow ({ r.first, r.end }, span.first, span.frames, perTick))
+                windows.push_back (*w);
+    }
+    else
+        for (const auto& r : flclipmenu::sampleRegions (sample->markerStarts, (std::int64_t) sample->frames()))
+            if (const auto w = flclipmenu::regionWindow (r, span.first, span.frames, perTick))
+                windows.push_back (*w);
+    return windows;
+}
+
 juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
 {
     const auto& song = engine.getSong();
@@ -13923,6 +14045,35 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
                 });
                 sortClips();
             };
+            // round 190vt (QW-F7 / QW-F8): FL's first Chop items (EEAUChopRegMenu, EEAUChopSelMenu; FL's order in its form:
+            // Chop into regions, the auto-slicing LYNX has not yet, Trim outside selection), before its Time based group.
+            // Chop into regions: each target clip cut at the regions of its own file (as Select region lists them)
+            {
+                std::vector<std::pair<int, std::vector<std::int64_t>>> cuts;
+                for (const auto t : targets)
+                    if (const auto w = regionWindowsOf (t); ! w.empty())
+                        if (auto at = flclipmenu::regionCuts (w, song.playlist[(std::size_t) t]); ! at.empty())
+                            cuts.push_back ({ t, std::move (at) });
+                chop.addItem (tr ("Chop into regions"), ! cuts.empty(), false, [this, cuts] {
+                    setSelection ({});
+                    engine.editSong ([cuts] (Song& s) {
+                        for (const auto& [i, at] : cuts) // (pieces are appended: the indices below stay valid)
+                            flclipmenu::cutClipAt (s.playlist.edit(), i, at);
+                    });
+                    sortClips();
+                });
+            }
+            chop.addItem (tr ("Trim outside selection"), song.hasLoop(), false, [this, targets] {
+                setSelection ({});
+                engine.editSong ([targets] (Song& s) {
+                    if (! s.hasLoop())
+                        return;
+                    for (const auto i : targets)
+                        if (i >= 0 && i < (int) s.playlist.size())
+                            flclipmenu::trimToRange (s.playlist.edit()[(std::size_t) i], s.loopStart, s.loopEnd);
+                });
+                sortClips();
+            });
             chop.addSectionHeader (tr ("Time based"));
             const auto bar = song.barTicks();
             for (const auto& c : flclipmenu::timeBasedChops())
@@ -16106,6 +16257,9 @@ void PlaylistComponent::reverseSelectedAudioClips()
             return (std::int64_t) 0;
         });
     });
+    // FL 25.1 (#20225, "Show a hint when using pitch down / pitch up / reverse shortcuts on audio clips"; round 190vt, QW-F9):
+    // the action's name, as the pitch keys post theirs
+    ui::postHint ({ tr ("Reverse selected audio clips"), {} }, 1500);
     repaint();
 }
 

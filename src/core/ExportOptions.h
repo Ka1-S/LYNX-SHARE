@@ -95,6 +95,11 @@ struct Options
     int loops = 1;                 // how many times the range plays (1..16)
     Stems stems = Stems::none;
     bool stemsIncludeMaster = false; // with stems: also the full mix
+    // FL 2026 26.1.6 (#22573, round 190vt QW-F10): "Split mixer tracks" › Current — also the stem of FL's Current track (what
+    // the track it takes in gives after its effects); off by default. Saved ("stemsCurrent"). `currentSource`: that track (the
+    // Mixer's, AudioEngine::getCurrentTrackSource; −1 / 0 = the Master), set by the export, not saved.
+    bool stemsIncludeCurrent = false;
+    int currentSource = -1;
     bool normalize = false;          // peak to 0 dBFS
     bool masterEffects = true;       // the Master insert's effects
     // FL's "Enable insert effects" (on by default; WAVRenderForm InputFXBox, REA round 167j §4): off = the inserts'
@@ -317,6 +322,13 @@ std::vector<Section> exportSections (const Song& song, const Options& o);
 // "<base> - <NN> <name>" (no extension: the stems of a section add theirs): the number is the section's place, two
 // digits (three from 100 sections on) so the files sort in song order; illegal file name characters replaced.
 std::string sectionBaseName (const std::string& base, int number, int count, const std::string& name);
+
+// Round 190vt (QW-F10, FL 26.1.6 #22573): "Split mixer tracks" › Current — true when the export writes the Current track's
+// stem (asked, mixer-track stems, and the song has FL's Current track). Its song: the Current track's source alone
+// (`source`, the Mixer's selected track; the Master — the full mix — for 0, −1 or the Current track itself) with the Current
+// track's effects after its own (as many as fit in the slots); the Current track's EQ is not applied.
+bool includesCurrentStem (const Song& song, const Options& o);
+Song currentStemSong (const Song& song, int source);
 
 // How many files an export writes with `o`: one per format, times the stems (and the full mix), times the sections.
 int fileCount (const Song& song, const Options& o, const std::vector<int>& onlyTracks = {});

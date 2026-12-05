@@ -67,6 +67,7 @@
 #include "ui/AudioEditor.h"
 #include "ui/AutoSamplerDialog.h"
 #include "core/RackOps.h"
+#include "core/Layer.h" // round 190vt (QW-F5)
 #include "core/TransportEdit.h"
 #include "core/ChannelBurn.h"
 #include "core/ChannelLoops.h"
@@ -3102,6 +3103,29 @@ void ChannelRackComponent::selectUnused()
     }
 
     selectRows (unused, unused.front());
+}
+
+int ChannelRackComponent::createLayerWithSelected()
+{
+    auto selected = engine.getSelectedChannels();
+    selected.erase (std::remove_if (selected.begin(), selected.end(), [this] (int c) { return c < 0 || c >= (int) engine.getSong().channels.size(); }), selected.end());
+    if (selected.empty())
+        return -1;
+    ChannelDef c;
+    c.name = "Layer";
+    c.instrument = InstrumentKind::layer;
+    if (filterGroup >= 0) // (a new channel joins the group shown, as addChannel)
+        c.group = filterGroup;
+    const auto at = *std::max_element (selected.begin(), selected.end()) + 1;
+    int index = -1;
+    engine.editSong ([&] (Song& s) {
+        c.mixerTrack = newChannelInsert (s, layoutstyle::current());
+        index = insertChannel (s, at, c); // (the selected channels all sit before it: their indices stay)
+        layer::setChildren (s, index, selected);
+    });
+    selectionAnchor = index;
+    selectRows ({ index }, index);
+    return index;
 }
 
 int ChannelRackComponent::addChannel (ChannelDef c, bool openEditor, int insert)

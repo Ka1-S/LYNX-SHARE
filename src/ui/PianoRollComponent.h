@@ -297,6 +297,8 @@ public:
     bool isAutoScaleForTests() const { return isAutoScale(); }
     int autoScaleKeyForTests() { updateAutoKey(); return isAutoScale() ? autoKey : -1; }
     juce::PopupMenu getViewMenuForSnapshot() { return viewMenu(); }
+    juce::PopupMenu keyLabelsMenuForSnapshot() { return keyLabelsMenu(); } // (round 190vt: FL's Key labels)
+    juce::PopupMenu toolsMenuForSnapshot() { return toolsMenu(); } // (round 190vt: FL's Tools labels)
     juce::PopupMenu getScaleHighlightMenuForSnapshot() { return scaleHighlightMenu(); }
     // issue #203 (round 190ll): the toolbar's scale choice as shown — the FL layout's box and the menu its click opens;
     // docked, the root and scale boxes (their texts and item counts)
@@ -1098,6 +1100,7 @@ private:
     juce::PopupMenu fileMenu();
     juce::PopupMenu editMenu();
     juce::PopupMenu viewMenu();
+    juce::PopupMenu keyLabelsMenu(); // round 190vt (QW-F15)
     juce::PopupMenu stampMenu(); // the chord stamp's list (the toolbar chord box's items)
     // FL's Piano roll › Time markers on the pattern's own markers (round 168g)
     juce::PopupMenu markersMenu();

@@ -146,6 +146,9 @@ std::vector<Action> makeActions()
         { "pattern.delete", TR_NOOP ("Delete the current pattern"), Context::global, { chord (del, ctrl | shift) } },
         { "pattern.moveUp", TR_NOOP ("Move the current pattern up"), Context::global, { chord (up, ctrl | shift) } },
         { "pattern.moveDown", TR_NOOP ("Move the current pattern down"), Context::global, { chord (down, ctrl | shift) } },
+        // FL's Patterns › Open in project browser (PSPatPBMenu, ShortCut 24656 = Ctrl+Shift+P; round 190vt, QW-F4): the key
+        // round 190on kept free for it
+        { "pattern.openInBrowser", TR_NOOP ("Open the current pattern in the project browser"), Context::global, { chord ('P', ctrl | shift) } },
 
         // recording
         { "transport.record", TR_NOOP ("Recording on/off"), Context::global, { chord ('R') } },

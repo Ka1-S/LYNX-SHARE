@@ -233,6 +233,8 @@ public:
         ui::dialog::styleButton (acceptButton, true); // (WG-6: Reset | Cancel | Accept, the one accent button at the far right)
         acceptButton.onClick = [this] { accept(); };
         resetButton.onClick = [this] { resetControls(); };
+        if (tool == NoteTool::riffMachine) // (round 190vt: FL's "Start over" hint on the button that does it here)
+            resetButton.setTooltip (tr ("Reset all steps"));
         cancelButton.onClick = [this] { close(); };
 
         if (hasExtraButton())
@@ -241,6 +243,8 @@ public:
                                        : tool == NoteTool::chordProgression ? tr ("Generate")
                                                                             : tr ("New variation"));
             extraButton.onClick = [this] { extraAction(); };
+            if (tool == NoteTool::riffMachine) // (round 190vt, QW-F14: FL's hints)
+                extraButton.setTooltip (tr ("Randomize all steps"));
             addAndMakeVisible (extraButton);
         }
 
@@ -831,8 +835,8 @@ private:
                 add ({ Control::toggle, tr ("2. Chords"), 0, 1, 1, 1 });
                 add ({ Control::choice, tr ("Chord shape"), 0, 0, 1, 0, {}, chord });
                 add ({ Control::toggle, tr ("3. Arpeggio"), 0, 1, 1, 0 });
-                add ({ Control::toggle, tr ("4. Humanize levels"), 0, 1, 1, 0 });
-                add ({ Control::toggle, tr ("5. Mirror"), 0, 1, 1, 0 });
+                add ({ Control::toggle, tr ("4. Mirror"), 0, 1, 1, 0 });          // (round 190vt: FL's order, Mirror before Levels)
+                add ({ Control::toggle, tr ("5. Humanize levels"), 0, 1, 1, 0 });
                 add ({ Control::toggle, tr ("6. Articulation"), 0, 1, 1, 1 });
                 add ({ Control::toggle, tr ("7. Groove"), 0, 1, 1, 0 });
                 add ({ Control::toggle, tr ("8. Fit to the scale"), 0, 1, 1, 1 });
@@ -841,6 +845,23 @@ private:
                 for (std::size_t s = 1; s < notetools::scales().size(); ++s)
                     scaleNames.add (tr (notetools::scales()[s].name));
                 add ({ Control::choice, tr ("Scale"), 0, 0, 1, 0, {}, scaleNames });
+                // round 190vt (QW-F14): FL's step captions ("Step 4. Flips / mirrors"...) and its option's hint, as the
+                // rows' hints
+                const std::pair<std::size_t, const char*> captions[] { { 1, TR_NOOP ("Work as effect on the existing score") },
+                                                                       { 3, TR_NOOP ("Creates the progression") },
+                                                                       { 5, TR_NOOP ("Turns into chord progression") },
+                                                                       { 7, TR_NOOP ("Adds arpeggiation") },
+                                                                       { 8, TR_NOOP ("Flips / mirrors") },
+                                                                       { 9, TR_NOOP ("Humanizes note levels") },
+                                                                       { 10, TR_NOOP ("Interprets performance") },
+                                                                       { 11, TR_NOOP ("Adds groove") },
+                                                                       { 12, TR_NOOP ("Restricts & transposes") } };
+                for (const auto& [row, text] : captions)
+                {
+                    labels[row]->setTooltip (tr (text));
+                    if (auto* t = dynamic_cast<juce::SettableTooltipClient*> (editors[row].get()))
+                        t->setTooltip (tr (text));
+                }
                 break;
             }
             case NoteTool::euclidean:
@@ -1409,8 +1430,11 @@ private:
             setValue (4, r.nextInt (juce::jmax (1, getCombo (4)->getNumItems())));
             setValue (6, r.nextInt (juce::jmax (1, getCombo (6)->getNumItems())));
             setValue (7, r.nextBool() ? 1 : 0);
-            setValue (8, r.nextBool() ? 1 : 0);
-            setValue (9, r.nextInt (3) == 0 ? 1 : 0);
+            // (round 190vt: Mirror is row 8 and Levels row 9 now; the dice are drawn in the old order, so a seed throws the same)
+            const auto levelsOn = r.nextBool();
+            const auto mirrorOn = r.nextInt (3) == 0;
+            setValue (8, mirrorOn ? 1 : 0);
+            setValue (9, levelsOn ? 1 : 0);
             setValue (11, r.nextBool() ? 1 : 0);
             dice.progressionMul = 3 + r.nextInt (3);
             dice.arpDirection = r.nextInt (4);
