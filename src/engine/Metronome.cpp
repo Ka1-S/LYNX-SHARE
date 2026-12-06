@@ -109,17 +109,27 @@ bool Metronome::render (float* outLeft, float* outRight, int numSamples) noexcep
     // during the count-in the clicks run on a position before the start (whole bars, so the beats line up)
     const auto startTick = transport.positionTicks.load (std::memory_order_relaxed) - (counting ? countIn : 0.0);
     const auto tps = transport.ticksPerSample();
+    // the click is unprocessed, the music is not: shift the grid by the metronome track's inAlign (its PDC)
+    const auto offsetTicks = (double) transport.metronomeOffsetSamples.load (std::memory_order_relaxed) * tps;
     const auto level = controls::metronomeGain (transport.metronomeVolume.load (std::memory_order_relaxed));
     auto any = false;
 
     for (int i = 0; i < numSamples; ++i)
     {
-        const auto beat = metronome::beatAt (startTick + i * tps, signatures.data(), songMode ? signatureCount : 0, base);
+        const auto beat = metronome::beatAt (startTick + i * tps - offsetTicks, signatures.data(), songMode ? signatureCount : 0, base);
 
-        if (! hasLastBeat || beat.start != lastBeat)
+        if (! hasLastBeat)
         {
+            // FL skips the metronome's very first beat after Stop/Start (forum.image-line.com p=833105): the first click
+            // is heard on the next beat, not at the sample the transport starts on. A count-in still clicks its first tick.
             lastBeat = beat.start;
             hasLastBeat = true;
+            if (counting)
+                voice.trigger (&sound (transport.metronomeSound.load (std::memory_order_relaxed)), beat.downbeat);
+        }
+        else if (beat.start != lastBeat)
+        {
+            lastBeat = beat.start;
             voice.trigger (&sound (transport.metronomeSound.load (std::memory_order_relaxed)), beat.downbeat);
         }
 

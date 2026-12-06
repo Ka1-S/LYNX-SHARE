@@ -7616,6 +7616,10 @@ juce::PopupMenu MainComponent::makeMetronomeMenu()
     // through is in Settings › Audio › Mixer.
     auto& transport = engine.getTransport();
     juce::PopupMenu menu;
+    menu.addSectionHeader (tr ("Metronome"));
+    menu.addItem (10001, juce::String (engine.metronomeLatencyMs(), 1) + " ms", false, false);
+    menu.addItem (10002, "PDC: " + juce::String (engine.projectLatencyMs(), 1) + " ms", false, false);
+    menu.addSeparator();
     menu.addSectionHeader (tr ("Metronome sound"));
     for (int i = 0; i < metronome::soundCount; ++i)
         menu.addItem (tr (metronome::soundName (i)), true, metronome::clampSound (transport.metronomeSound.load()) == i, [this, i] {
@@ -9471,6 +9475,19 @@ void MainComponent::autoCloseDevice()
 
 void MainComponent::timerCallback()
 {
+    if (metronomeButton.isVisible())
+    {
+        const auto clickMs = engine.metronomeLatencyMs();
+        const auto projectMs = engine.projectLatencyMs();
+        // existing translated "Metronome" + the PDC acronym: no new English UI words
+        const auto tip = tr ("Metronome") + ": " + juce::String (clickMs, 1) + " ms\nPDC: " + juce::String (projectMs, 1) + " ms";
+        if (metronomeButton.getTooltip() != tip)
+            metronomeButton.setTooltip (tip);
+        // LYNX's quick-tip window reads its own property (not TooltipClient): the toolbar's bubble shows this text
+        const auto quick = tr ("Metronome") + ": " + juce::String (clickMs, 1) + " ms · PDC: " + juce::String (projectMs, 1) + " ms";
+        if (ui::quickTipOf (metronomeButton) != quick)
+            ui::setQuickTip (metronomeButton, quick);
+    }
     const auto remoteHistoryError = engine.getRemoteHistoryError();
     const auto showRemote = (remoteui::enabled() || remoteui::active() || remoteHistoryError.isNotEmpty()) && ! demo::active(); // (round 190np: --demo hides it)
     if (next3Card != nullptr && ++onboardingTicks % 15 == 0) // (round 190np: what the Next-3 items read from the view)

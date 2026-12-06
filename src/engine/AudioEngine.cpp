@@ -6288,6 +6288,23 @@ void AudioEngine::publishSong()
     sendChangeMessage();
 }
 
+double AudioEngine::metronomeLatencyMs() const noexcept
+{
+    const auto rate = transport.sampleRate.load (std::memory_order_relaxed);
+    if (rate <= 0.0)
+        return 0.0;
+    const auto& plan = lastPublishedShape.pdc;
+    const auto track = juce::jlimit (0, juce::jmax (0, (int) plan.outLat.size() - 1), transport.metronomeTrack.load (std::memory_order_relaxed));
+    const auto samples = track < (int) plan.outLat.size() ? plan.outLat[(std::size_t) track] : 0;
+    return 1000.0 * (double) samples / rate;
+}
+
+double AudioEngine::projectLatencyMs() const noexcept
+{
+    const auto rate = transport.sampleRate.load (std::memory_order_relaxed);
+    return rate > 0.0 ? 1000.0 * (double) lastPublishedShape.pdc.total / rate : 0.0;
+}
+
 std::vector<MidiLink> AudioEngine::getGlobalLinks() const
 {
     std::vector<MidiLink> out;
@@ -7134,6 +7151,14 @@ void AudioEngine::applyTargetValues (const std::vector<std::pair<AutomationTarge
 
 void AudioEngine::timerCallback()
 {
+    {
+        // the metronome's PDC: its target track's inAlign (the unprocessed click waits for the delayed music)
+        const auto& plan = lastPublishedShape.pdc;
+        const auto track = juce::jlimit (0, juce::jmax (0, (int) plan.inAlign.size() - 1),
+                                         transport.metronomeTrack.load (std::memory_order_relaxed));
+        const auto offset = track < (int) plan.inAlign.size() ? plan.inAlign[(std::size_t) track] : 0;
+        transport.metronomeOffsetSamples.store (offset, std::memory_order_relaxed);
+    }
     // MIDI inputs: open the enabled devices that appeared (or were not ready) and reopen the ones that came back
     if (midiOpen && ++midiCheckTicks >= 60) // every 2 s
     {
