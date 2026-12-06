@@ -4,6 +4,7 @@
 #include "core/Effects.h"
 #include "ui/I18n.h"
 #include "ui/WindowOwner.h"
+#include "ui/Motion.h" // (round 190wd)
 
 #include <cstdint>
 #include <cstring>
@@ -243,7 +244,7 @@ Style styleFromName (const juce::String& name)
 
 void playOpenAnimation (juce::Component& content, Style st)
 {
-    if (reduced) return;
+    if (reduced || ! ui::motion::enabled()) return; // (round 190wd: Settings › General › Animations off snaps it too)
     new OpenAnimation (content, st); // deletes itself when done (or when the content goes away)
 }
 

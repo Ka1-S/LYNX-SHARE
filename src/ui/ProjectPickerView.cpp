@@ -9,6 +9,7 @@
 #include "ui/PlaylistComponent.h"
 #include "ui/PluginThumbs.h"
 #include "ui/Theme.h"
+#include "ui/Motion.h" // (round 190wd)
 
 namespace lynx
 {
@@ -58,7 +59,7 @@ public:
         setWantsKeyboardFocus (true);
         setOpaque (true);
         collectTiles();
-        setAlpha (0.0f); // (FL fades its picker form in; the mouse waits for most of it)
+        setAlpha (ui::motion::enabled() ? 0.0f : 1.0f); // (FL fades its picker form in; the mouse waits for most of it; round 190wd: not with Animations off)
         openedAt = juce::Time::getMillisecondCounterHiRes();
         startTimerHz (60);
     }

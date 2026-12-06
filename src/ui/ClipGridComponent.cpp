@@ -1871,7 +1871,7 @@ public:
             if (waiting)
             {
                 // a slot that waits for its recording to start: its launch button blinks in the record colour
-                const auto blinkOn = (juce::Time::getMillisecondCounter() / classicBlinkPhaseMs) % 2 == 0;
+                const auto blinkOn = ! ui::motion::enabled() || (juce::Time::getMillisecondCounter() / classicBlinkPhaseMs) % 2 == 0; // (round 190wd: steady with Animations off, as the scene triangle)
                 theme::fillLaunchTriangle (g, zone.withSizeKeepingCentre (9.0f, 11.0f), blinkOn ? c::record : c::record.withAlpha (0.3f));
             }
             else if (engine.isGridTrackArmed (t))
@@ -1902,7 +1902,7 @@ public:
                 g.fillRect (cell.withHeight (3).withY (cell.getBottom() - 3).toFloat().withWidth ((float) cell.getWidth() * progress));
             }
             // the launch triangle: lit while playing, blinking while it waits for its grid point
-            const auto blinkOn = (juce::Time::getMillisecondCounter() / classicBlinkPhaseMs) % 2 == 0;
+            const auto blinkOn = ! ui::motion::enabled() || (juce::Time::getMillisecondCounter() / classicBlinkPhaseMs) % 2 == 0; // (round 190wd: steady with Animations off, as the scene triangle)
             const auto blink = pending && blinkOn;
             // (a clip asked to stop blinks until its grid point: with a long quantisation it would seem to ignore the press)
             const auto stopping = playing && state->tracks[(std::size_t) t].stopping.load (std::memory_order_relaxed);
