@@ -7020,6 +7020,10 @@ public:
                 }, [this] {
                     const auto file = mainWindow != nullptr ? mainWindow->getContent().getCurrentProjectFile() : juce::File();
                     return file == juce::File() ? juce::String() : file.getFullPathName();
+                }, [this] (const juce::String& op, const juce::var& args, const std::function<bool()>& cancelled) {
+                    if (mainWindow == nullptr)
+                        throw lynx::RemoteError ("busy", "No project window is available");
+                    return mainWindow->getContent().dispatchRemoteProjectFile (op, args, cancelled);
                 });
             lynx::remoteui::setRuntimeStatus (remoteControl != nullptr && remoteControl->active());
         });

@@ -381,6 +381,33 @@ Device-state refusal checks apply only to these API history calls. Local
 undo/redo and History-window jumps retain normal native behavior after device
 changes, including while Remote Control is off.
 
+## Open, import, save a copy, and render
+
+Use `api.describe` to check availability. `project.open`, `asset.import_audio`,
+`project.save_copy`, and `render.start` take the project ID, epoch, and revision
+guards. Stop playback and recording and finish any mouse gesture before calling
+them. Pass an absolute local `path` explicitly. Output directories must already
+exist and support hard links so a completed file can be published without
+replacing an existing destination.
+
+| Operation | Arguments besides the guards | Result |
+|---|---|---|
+| `project.open` | `path` to a native `.lynx` project | Opens the project without a file chooser. Refuses to replace a project with unsaved changes. Inspect the newly opened project before editing it. |
+| `asset.import_audio` | WAV `path`, zero-based `trackIndex`, and nonnegative `startTicks` | Places the audio on the current arrangement in one undo step. A content-locked track is refused. |
+| `project.save_copy` | New `.lynx` `path` | Writes a copy without switching the current project path or clearing unsaved changes. |
+| `render.start` | New `.wav` `path` | Starts a whole-song 24-bit, 44.1 kHz render from a snapshot. Returns a `jobId`. |
+| `render.status` | `jobId`; no project guards | Reads the job's state and progress. |
+| `render.cancel` | `jobId`; no project guards | Requests cancellation. Use `render.status` to check the final outcome. |
+
+Render status and cancellation still require authentication. A job retains its
+source project and revision even if the current project changes. Only one render
+can run at a time. Stop polling when the state is `completed`, `cancelled`, or
+`failed`. A cancelled or failed render does not publish a partial destination.
+Cancellation cannot undo a render that has already published its file.
+
+These are explicit file operations, not extensions to `project.edit`. Open only
+projects you trust: a native project can reference external assets and plugins.
+
 ## Independent example client
 
 [`examples/remote_control.py`](../examples/remote_control.py) uses only Python's

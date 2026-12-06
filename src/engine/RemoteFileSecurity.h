@@ -1,8 +1,13 @@
 #pragma once
 
+#include "core/Utf8Path.h"
+#include "engine/RemoteError.h"
 #include "engine/RemoteJsonLimits.h"
 #include <juce_core/juce_core.h>
+#include <filesystem>
+#include <optional>
 #include <stdexcept>
+#include <system_error>
 #include <vector>
 
 #if JUCE_WINDOWS
@@ -219,5 +224,110 @@ inline void removeDiscoveryIfOwned (const juce::File& file, const juce::String& 
         return;
     const auto record = juce::JSON::parse (juce::String::fromUTF8 (static_cast<const char*> (bytes.getData()), (int) bytes.getSize()));
     if (record["token"].toString() == token) file.deleteFile();
+}
+
+// --- Files named by a local caller: project.open, asset.import_audio, project.save_copy and rendering -------------------
+// Both helpers fail closed with RemoteError: a path that cannot be shown to be safe is refused, never repaired.
+
+[[noreturn]] inline void refusePath (const juce::String& why) { throw RemoteError ("invalid", why.toStdString()); }
+
+inline std::filesystem::path nativePath (const juce::File& file)
+{
+    return upath::fromUtf8 (file.getFullPathName().toStdString());
+}
+
+// The type of the entry itself, never of a link's target; nullopt when it cannot be inspected for a reason other than
+// its absence.
+inline std::optional<std::filesystem::file_type> entryType (const juce::File& file)
+{
+    std::error_code error;
+    const auto type = std::filesystem::symlink_status (nativePath (file), error).type();
+    if (type == std::filesystem::file_type::not_found) return type;
+    if (error) return std::nullopt;
+    return type;
+}
+
+/// Checks a path a remote caller supplied for a project, input audio or render file, and returns it.
+///
+/// The path must be an absolute local path (on Windows, on a drive letter) without control characters, "." or ".."
+/// components, network shares, device namespaces or device names, and must end in `extension` (".lynx", ".wav"; any
+/// letter case). An input (`output` false) must be an existing, readable regular file, not a link. An output must not
+/// exist, not even as a dangling link, and its folder must be an existing, writable folder that is not a link. The checks
+/// cover the named entry and the output's folder, not every ancestor. Throws RemoteError with code "invalid" otherwise.
+inline juce::File checkedProjectPath (const juce::var& path, const char* extension, bool output)
+{
+    if (! path.isString()) refusePath ("path must be a string");
+    const auto text = path.toString();
+    if (text.isEmpty() || text.length() > 4096) refusePath ("path must be a nonempty absolute local path");
+    for (auto c = text.getCharPointer(); ! c.isEmpty(); ++c)
+        if (*c < 0x20 || *c == 0x7f) refusePath ("path must not contain control characters");
+#if JUCE_WINDOWS
+    // Drive-letter paths only: UNC shares, the \\?\ and \\.\ namespaces, drive-relative "C:name" and alternate data
+    // streams ("name.wav:stream") all reach past a plain local file.
+    if (text.length() < 3 || ! juce::CharacterFunctions::isLetter (text[0]) || text[1] != ':' || (text[2] != '\\' && text[2] != '/')
+        || text.substring (2).containsChar (':'))
+        refusePath ("path must be an absolute local path on a drive letter");
+    const juce::String separators ("\\/");
+#else
+    if (! text.startsWithChar ('/') || text.startsWith ("//") || text.startsWith ("/dev/") || text.startsWith ("/proc/")
+        || text.startsWith ("/sys/"))
+        refusePath ("path must be an absolute local path outside device and system folders");
+    const juce::String separators ("/");
+#endif
+    juce::StringArray parts;
+    parts.addTokens (text, separators, {});
+    for (const auto& part : parts)
+    {
+        if (part == "." || part == "..") refusePath ("path must not contain . or .. components");
+#if JUCE_WINDOWS
+        // "CON", "nul.wav" and the like open a device in any folder
+        const auto device = part.upToFirstOccurrenceOf (".", false, false).trimEnd().toUpperCase();
+        if (device == "CON" || device == "PRN" || device == "AUX" || device == "NUL"
+            || ((device.startsWith ("COM") || device.startsWith ("LPT")) && device.length() == 4
+                && juce::CharacterFunctions::isDigit (device[3])))
+            refusePath ("path must not name a Windows device");
+#endif
+    }
+    const juce::File file (text);
+    auto wanted = juce::String (extension);
+    if (! wanted.startsWithChar ('.')) wanted = "." + wanted;
+    if (! file.getFileExtension().equalsIgnoreCase (wanted) || file.getFileNameWithoutExtension().isEmpty())
+        refusePath ("path must name a " + wanted + " file");
+    if (! output)
+    {
+        if (entryType (file) != std::filesystem::file_type::regular)
+            refusePath ("path must name an existing regular file, not a folder, link or device");
+        if (! file.hasReadAccess()) refusePath ("path is not readable");
+        return file;
+    }
+    const auto folder = file.getParentDirectory();
+    if (entryType (folder) != std::filesystem::file_type::directory)
+        refusePath ("the output folder must be an existing folder, not a link");
+    if (entryType (file) != std::filesystem::file_type::not_found)
+        refusePath ("the output path already exists or cannot be inspected; choose a new file name");
+    if (! folder.hasWriteAccess()) refusePath ("the output folder is not writable");
+    return file;
+}
+
+/// Publishes the completed regular file `temporary` as `destination`, which must not exist, then removes the temporary
+/// name. `temporary` must sit in the destination's folder (checkedProjectPath with `output` true checked that folder).
+///
+/// An existing destination is never replaced, even one that appeared after it was checked: that throws RemoteError
+/// "invalid". A file system that cannot make a hard link throws RemoteError "failed" instead of falling back to a
+/// rename or copy that could overwrite. On any failure the caller still owns and deletes `temporary`.
+inline void publishNewFile (const juce::File& temporary, const juce::File& destination)
+{
+    if (temporary.getParentDirectory() != destination.getParentDirectory())
+        throw RemoteError ("failed", "A new file is published only from a temporary file in its own folder");
+    if (entryType (temporary) != std::filesystem::file_type::regular)
+        throw RemoteError ("failed", "The completed temporary file is missing");
+    std::error_code error;
+    // a hard link is the portable create-if-absent publish: it fails on any existing name instead of replacing it
+    std::filesystem::create_hard_link (nativePath (temporary), nativePath (destination), error);
+    if (error == std::errc::file_exists)
+        throw RemoteError ("invalid", "the output path already exists; choose a new file name");
+    if (error)
+        throw RemoteError ("failed", "Cannot create the new file without replacing another: " + error.message());
+    std::filesystem::remove (nativePath (temporary), error); // (a leftover name is the caller's cleanup)
 }
 }
