@@ -5564,7 +5564,7 @@ public:
             return;
         }
         auto area = getLocalBounds().toFloat();
-        const auto caption = area.removeFromBottom (twoLineCaption && getHeight() >= 70 ? 19.0f : 13.0f); // (round 190oo WG-31)
+        const auto caption = area.removeFromBottom (twoLineRoom() ? 19.0f : 13.0f); // (round 190oo WG-31)
         if (digitBox)
         {
             // FL's digiwheel (c_f14): a display about 22 px high, the value right-aligned before up / down marks; here dark,
@@ -5578,21 +5578,24 @@ public:
             drawCaption (g, caption);
             return;
         }
-        const auto valueArea = area.removeFromBottom (13.0f);
-        const auto size = juce::jmin (area.getWidth(), area.getHeight());
+        const auto valueArea = compactLook ? juce::Rectangle<float>() : area.removeFromBottom (13.0f);
+        const auto size = juce::jmin (area.getWidth(), area.getHeight(), compactLook ? compactDial : 1000.0f);
         const auto shown = shownValue (spec);
         const auto v = (float) juce::jlimit (0.0, 1.0, (shown - spec.minimum) / juce::jmax (1e-9, spec.maximum - spec.minimum));
         theme::drawKnob (g, juce::Rectangle<float> (size, size).withCentre (area.getCentre()), v, spec.minimum < 0.0,
                          isMouseOverOrDragging() ? theme::colour::accent : theme::colour::knobArc, isMouseOver());
-        g.setFont (theme::font (theme::type::caption));
-        g.setColour (theme::colour::textPrimary);
-        // squeezed (down to 65 %) before an ellipsis: translated captions are often longer (round 165o)
-        auto valueText = spec.text (shown);
-        // (round 190oj WG-5: a value read in several units — Levels adjustment's "100% 0.0dB 1.00" — shows its first one
-        // under the knob when the whole does not fit, as FL does; the hint bar keeps the whole)
-        if (valueText.containsChar (' ') && textcache::stringWidth (g.getCurrentFont(), valueText) > valueArea.getWidth())
-            valueText = valueText.upToFirstOccurrenceOf (" ", false, false);
-        g.drawFittedText (valueText, valueArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+        if (! compactLook)
+        {
+            g.setFont (theme::font (theme::type::caption));
+            g.setColour (theme::colour::textPrimary);
+            // squeezed (down to 65 %) before an ellipsis: translated captions are often longer (round 165o)
+            auto valueText = spec.text (shown);
+            // (round 190oj WG-5: a value read in several units — Levels adjustment's "100% 0.0dB 1.00" — shows its first one
+            // under the knob when the whole does not fit, as FL does; the hint bar keeps the whole)
+            if (valueText.containsChar (' ') && textcache::stringWidth (g.getCurrentFont(), valueText) > valueArea.getWidth())
+                valueText = valueText.upToFirstOccurrenceOf (" ", false, false);
+            g.drawFittedText (valueText, valueArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+        }
         g.setColour (theme::colour::textSecondary);
         drawCaption (g, caption);
     }
@@ -5603,6 +5606,11 @@ public:
     // (twoLineCaption, MiscPanel), else on one. An English caption that fits draws as before. (Issue #379, round 190ul:
     // no longer squeezed to 80 % first; a smaller face, never narrower glyphs.)
     bool twoLineCaption = false;
+    bool compactLook = false; // no value line under the knob: the caption sits right under the dial (value: hint bar / drag tip)
+    static constexpr float compactDial = 34.0f; // the dial's size in the compact look (smaller than its slot: space between knobs)
+
+    // two-line captions need the taller knob rows of their page (round 190oo WG-31); a compact knob row is shorter
+    bool twoLineRoom() const noexcept { return twoLineCaption && (compactLook || getHeight()) >= 70; }
 
     bool captionNeedsTwoLines (float width) const
     {
@@ -5617,7 +5625,7 @@ public:
         const auto box = caption.reduced (2.0f, 0.0f).toNearestInt();
         const auto normal = theme::font (theme::type::caption);
         const auto fit = textfit::captionFit (textcache::stringWidth (normal, text), (float) box.getWidth(), text.containsChar (' '),
-                                              twoLineCaption && getHeight() >= 70);
+                                              twoLineRoom());
         g.setFont (fit == textfit::CaptionFit::normal ? normal : theme::font (9.0f));
         g.drawFittedText (text, box, juce::Justification::centred, fit == textfit::CaptionFit::twoLines ? 2 : 1, 1.0f);
     }
@@ -5910,7 +5918,7 @@ class MiscPanel final : public juce::Component,
                         private juce::ChangeListener
 {
 public:
-    static constexpr int preferredWidth = 800, preferredHeight = 360;
+    static constexpr int preferredWidth = 698, preferredHeight = 488; // = the Sample tab's clip page (558 x 1.25, 390 x 1.25)
 
     MiscPanel (AudioEngine& e, int c) : engine (e), channel (c)
     {
@@ -6264,97 +6272,117 @@ public:
             sections.push_back ({ r, title });
             return r.withTrimmedTop (20).reduced (6, 4);
         };
-        constexpr int knobW = 50;
-        // round 190oo (WG-31): a caption that does not fit the knob's pitch on one line at 80 % (es "GRUPO DE CORTE", fr
-        // "GROUPE DE COUPURE", ru "ГРУППА ОБРЕЗКИ") takes two lines; then every knob row is 6 px taller, so the knobs
-        // keep their size and the captions their line. English: no change.
+        constexpr int knobW = 42; // was 50: FL's three-row arrangement needs the knobs closer together
+        // round 190oo (WG-31): a caption that does not fit the knob's pitch on one line takes two lines; then every
+        // knob row is 6 px taller, so the knobs keep their size and the captions their line. English: no change.
         bool twoLines = false;
         for (const auto& k : knobs)
             twoLines = twoLines || k->captionNeedsTwoLines ((float) knobW);
         for (const auto& k : knobs)
+        {
             k->twoLineCaption = twoLines;
-        const int knobH = twoLines ? 70 : 64;
+            k->compactLook = true; // no value line: the caption takes its place right under the dial
+        }
+        const int knobH = twoLines ? 57 : 51; // 38 px dial + 13 px caption (19 px for two lines)
+
+        // the knobs share the panel's whole width (up to 56 px each), so any spare room becomes space between them
         auto row = [knobH] (juce::Rectangle<int>& r, std::initializer_list<FrameKnob*> ks) {
             auto line = r.removeFromTop (knobH);
+            const int pitch = juce::jmin (56, line.getWidth() / (int) ks.size());
             for (auto* k : ks)
-                k->setBounds (line.removeFromLeft (knobW));
+                k->setBounds (line.removeFromLeft (pitch));
         };
-        auto top = area.removeFromTop (twoLines ? 124 : 118);
+
+        // FL's arrangement, in the Sample tab's window: three rows. The last one (Root note) takes all the height left.
+        constexpr int gap = 12, panelGap = 6;
+        const int row1H = knobH + 54, row2H = 128;
+
+        // ---- row 1: Levels adjustment | Polyphony | Time | Tracking ----
         {
-            auto levels = section (top.removeFromLeft (4 * knobW + 12), tr ("Levels adjustment"));
-            row (levels, { pan, volume, modX, modY });
-        }
-        top.removeFromLeft (6);
-        {
-            auto poly = section (top.removeFromLeft (2 * knobW + 30), tr ("Polyphony"));
-            row (poly, { maxPoly, slide });
-            auto toggles = poly.removeFromTop (22);
-            porta.setBounds (toggles.removeFromLeft (64));
-            mono.setBounds (toggles);
-        }
-        top.removeFromLeft (6);
-        {
-            auto time = section (top.removeFromLeft (3 * knobW + 12), tr ("Time"));
-            row (time, { timeGate, timeShift, swing });
-            fullPorta.setBounds (time.removeFromTop (22));
-        }
-        top.removeFromLeft (6);
-        {
-            auto track = section (top, tr ("Tracking"));
-            auto tabs = track.removeFromTop (0);
-            juce::ignoreUnused (tabs);
-            const auto title = sections.back().first;
-            trackVol.setBounds (title.getRight() - 84, title.getY() + 2, 38, 16);
-            trackKey.setBounds (title.getRight() - 44, title.getY() + 2, 38, 16);
-            row (track, { trackPan, trackModX, trackModY, trackMid });
-        }
-        area.removeFromTop (6);
-        auto bottom = area.removeFromTop (130);
-        {
-            auto group = section (bottom.removeFromLeft (2 * knobW + 16), tr ("Group"));
-            row (group, { cut, cutBy });
-            cutSelf.setBounds (group.removeFromTop (24).reduced (4, 0));
-        }
-        bottom.removeFromLeft (6);
-        {
-            auto arp = section (bottom.removeFromLeft (330), tr ("Arpeggiator"));
-            auto boxes = arp.removeFromLeft (118);
-            arpDirection.setBounds (boxes.removeFromTop (22));
-            boxes.removeFromTop (4);
-            arpTime.setBounds (boxes.removeFromTop (22));
-            boxes.removeFromTop (4);
-            arpChord.setBounds (boxes.removeFromTop (22));
-            boxes.removeFromTop (4);
-            arpSlide.setBounds (boxes.removeFromTop (22));
-            arp.removeFromLeft (6);
-            row (arp, { arpRange, arpGate, arpRepeat });
-        }
-        bottom.removeFromLeft (6);
-        {
-            auto echo = section (bottom, tr ("Echo delay / fat mode"));
+            auto top = area.removeFromTop (row1H);
             {
-                // seven knobs (round 151 added Mod X / Y): narrower when the window is
-                auto line = echo.removeFromTop (knobH);
-                const auto w = juce::jmin (knobW, line.getWidth() / 7);
-                for (auto* k : { echoFeed, echoPan, echoModX, echoModY, echoPitch, echoTime, echoCount })
-                    k->setBounds (line.removeFromLeft (w));
+                auto levels = section (top.removeFromLeft (4 * 45 + 12), tr ("Levels adjustment"));
+                row (levels, { pan, volume, modX, modY });
             }
-            auto toggles = echo.removeFromTop (22);
-            pingPong.setBounds (toggles.removeFromLeft (100));
-            fatMode.setBounds (toggles.removeFromLeft (100));
+            top.removeFromLeft (panelGap);
+            {
+                auto poly = section (top.removeFromLeft (130), tr ("Polyphony"));
+                row (poly, { maxPoly, slide });
+                auto toggles = poly.removeFromTop (22);
+                porta.setBounds (toggles.removeFromLeft (64));
+                mono.setBounds (toggles);
+            }
+            top.removeFromLeft (panelGap);
+            {
+                auto time = section (top.removeFromLeft (3 * 45 + 12), tr ("Time"));
+                row (time, { timeGate, timeShift, swing });
+                fullPorta.setBounds (time.removeFromTop (22));
+            }
+            top.removeFromLeft (panelGap);
+            {
+                auto track = section (top, tr ("Tracking")); // takes the rest of the row
+                const auto title = sections.back().first;
+                trackVol.setBounds (title.getRight() - 84, title.getY() + 2, 38, 16);
+                trackKey.setBounds (title.getRight() - 44, title.getY() + 2, 38, 16);
+                row (track, { trackPan, trackModX, trackModY, trackMid });
+            }
         }
-        area.removeFromTop (6);
+        area.removeFromTop (gap);
+
+        // ---- row 2: Group | Arpeggiator | Echo delay / fat mode ----
         {
-            auto rootRow = section (area.removeFromTop (74), tr ("Root note"));
+            auto mid = area.removeFromTop (row2H);
+            {
+                auto group = section (mid.removeFromLeft (100), tr ("Group"));
+                row (group, { cut, cutBy });
+                cutSelf.setBounds (group.removeFromTop (24).reduced (2, 0));
+            }
+            mid.removeFromLeft (panelGap);
+            {
+                auto arp = section (mid.removeFromLeft (256), tr ("Arpeggiator"));
+                auto boxes = arp.removeFromLeft (112);
+                arpDirection.setBounds (boxes.removeFromTop (22));
+                boxes.removeFromTop (4);
+                arpTime.setBounds (boxes.removeFromTop (22));
+                boxes.removeFromTop (4);
+                arpChord.setBounds (boxes.removeFromTop (22));
+                boxes.removeFromTop (4);
+                arpSlide.setBounds (boxes.removeFromTop (22));
+                arp.removeFromLeft (6);
+                row (arp, { arpRange, arpGate, arpRepeat });
+            }
+            mid.removeFromLeft (panelGap);
+            {
+                auto echo = section (mid, tr ("Echo delay / fat mode")); // takes the rest of the row
+                {
+                    // seven knobs (round 151 added Mod X / Y)
+                    auto line = echo.removeFromTop (knobH);
+                    const auto w = juce::jmin (56, line.getWidth() / 7);
+                    for (auto* k : { echoFeed, echoPan, echoModX, echoModY, echoPitch, echoTime, echoCount })
+                        k->setBounds (line.removeFromLeft (w));
+                }
+                auto toggles = echo.removeFromTop (22);
+                pingPong.setBounds (toggles.removeFromLeft (100));
+                fatMode.setBounds (toggles.removeFromLeft (100));
+            }
+        }
+        area.removeFromTop (gap);
+
+        // ---- row 3: Root note: a control strip on top (as FL), the keyboard under it ----
+        {
+            auto rootRow = section (area, tr ("Root note"));
             rootSection = (int) sections.size() - 1;
-            const auto resetWidth = theme::buttonWidth (rootReset, 50, 96); // long "Reset" translations
-            auto toggles = rootRow.removeFromLeft (100 + resetWidth);
-            mainPitch.setBounds (toggles.removeFromTop (22));
-            auto line = toggles.removeFromTop (22);
-            rootReset.setBounds (line.removeFromRight (resetWidth).reduced (0, 1));
-            addToKey.setBounds (line);
-            auto fine = rootRow.removeFromLeft (58);
+            auto strip = rootRow.removeFromTop (knobH);
+            rootRow.removeFromTop (4);
+            auto fine = strip.removeFromRight (58);
             row (fine, { fineTune });
+            const auto resetWidth = theme::buttonWidth (rootReset, 50, 96); // long "Reset" translations
+            auto line = strip.withSizeKeepingCentre (strip.getWidth(), 22);
+            rootReset.setBounds (line.removeFromLeft (resetWidth));
+            line.removeFromLeft (12);
+            mainPitch.setBounds (line.removeFromLeft (170));
+            line.removeFromLeft (8);
+            addToKey.setBounds (line.removeFromLeft (130));
             rootKeys.setBounds (rootRow.reduced (4, 2));
         }
     }
