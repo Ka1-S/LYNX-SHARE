@@ -39,7 +39,7 @@ crashing plugin cannot take your session down.
 • Your projects: opens FL Studio projects (.flp, also zipped) with their patterns, notes, mixer, automation and samples; opens and
 saves Ableton Live 11/12 sets (.als), Session clips included; opens and saves DAWproject files (.dawproject) for
 Bitwig, Studio One, Cubase and other apps; exports .flp back to FL Studio, saves .flm copies for FL Studio Mobile and exports MIDI files; imports FL Studio Mobile projects (.flm,
-partial), GarageBand projects (.band, partial), BandLab projects (.blx, partial) and MIDI files. DirectWave, SoundFont, GigaStudio (.gig) and unprotected Kontakt (.nki) instruments open as DirectWave channels, and a video file can go on the Playlist and be exported with the mix. LYNX SHARE does not open Bitwig's own .bwproject files: export a DAWproject from Bitwig.
+partial), GarageBand projects (.band, partial), BandLab projects (.blx, partial), LMMS projects (.mmp, .mmpz, partial) and MIDI files. DirectWave, SoundFont, GigaStudio (.gig) and unprotected Kontakt (.nki) instruments open as DirectWave channels, and a video file can go on the Playlist and be exported with the mix. LYNX SHARE does not open Bitwig's own .bwproject files: export a DAWproject from Bitwig.
 • Tracker modules: .mod, .xm, .s3m and .it files open with their samples, patterns and tempo, and a built-in tracker
 edits the notes.
 • Arrange faster: a Sections lane for whole song parts, track clips with their own notes, hide or deactivate tracks to
@@ -63,14 +63,14 @@ LYNX SHARE is in beta: expect a few rough edges, and please report problems on G
 
 ## What's new
 
-LYNX SHARE 0.1.33 is a feature release. The FL Studio native plugins that needed FL Studio's own data now play without FL Studio installed, and the native effects get factory presets. New: pinned Playlist tracks, Master and return rows, stretch markers on audio clips, M4A and AAC samples, SoundFont, .gig and unprotected Kontakt .nki instruments in DirectWave, FL Studio's Save as window and its effects switch on every Mixer strip, effects dragged from one insert to another, armed inserts that record without an input, and a menu editor. Saving and tempo changes on warped audio no longer freeze the window, and stopped projects use less CPU. Imported FL Studio projects play their automation at FL Studio's timing. The first project opened after updating rebuilds its cached audio once. Online sessions now tell you when the other side uses 0.1.32, and opening Helix's window no longer overwrites memory. Exports with EQUO now sound exactly like playback.
+LYNX SHARE 0.1.34, the first beta, opens LMMS projects (.mmp, .mmpz) and adds a Tools guide that explains every window, tool, instrument and effect, with a tour of the main windows. New: an Analyse sample panel (tempo, key with its Camelot code, length and loudness, used in the project in one click), Recent downloads in the Browser, Diptych, a stereo dimension chorus, and Morphine's Polyphony and Glide mode lists. Ableton Live sets keep their MIDI clip envelopes. Exporting to a folder whose name has letters such as ä, é or 例 now works, the Browser lists M4A and AAC files, and notes deleted during playback no longer keep sounding. Also new: FL Studio's Piano roll Chopper, a Live / Reaper style shortcut set, and a safe start if LYNX SHARE could not finish starting.
 
-LYNX SHARE 0.1.32 is a quality release. Saving on a full disk no longer destroys the project; exported .flp files no longer play as DC in FL Studio (export again .flp files made with 0.1.31, 0.1.31.1 or 0.1.31.2); .als exports no longer crash Live; tempo-synced CLAP plugins now follow the song. Everyone in an Online session should update. Also: FL Studio's Plugin options tab for 3x Osc, DX10, Granulizer and BeepMap, continuous scrolling, up to 25 mixer slots, fixes for reported issues and work by three contributors.
+LYNX SHARE 0.1.33 is a feature release: FL Studio's native plugins play without FL Studio installed, the native effects get factory presets, and the Playlist gets pinned tracks and Master and return rows. Also: stretch markers, M4A and AAC samples, SoundFont, .gig and Kontakt .nki instruments in DirectWave, FL Studio's Save as window and effects switch, and less CPU while stopped.
 
 ## Features
 
 1. Three layouts in one program: FL Studio-style patterns by default, Ableton Live-style clip launching, or a Simple layout in the style of BandLab and FL Studio Mobile
-2. Opens FL Studio (.flp and zipped), Ableton Live (.als), FL Studio Mobile (.flm), DAWproject, GarageBand, BandLab and MIDI; saves .flp, .als, .dawproject and .flm copies and MIDI files
+2. Opens FL Studio (.flp and zipped), Ableton Live (.als), FL Studio Mobile (.flm), DAWproject, GarageBand, BandLab, LMMS and MIDI; saves .flp, .als, .dawproject and .flm copies and MIDI files
 3. 100+ built-in instruments and effects
 4. Hosts VST3, CLAP and VST2 plugins, optionally sandboxed in their own process
 5. Low-latency audio: ASIO, WASAPI shared and exclusive

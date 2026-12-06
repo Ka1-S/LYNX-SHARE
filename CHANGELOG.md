@@ -3,27 +3,65 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
-## 0.1.34 beta (in progress)
+## 0.1.34 beta
 
-Collected by rollup 0.1.34 batch by batch; the release round writes the final text.
+Brought forward to fix the Linux crash of 0.1.33, with everything that was ready: LMMS projects, more of Ableton Live, a
+Tools guide with a tour of the main windows, an Analyse sample panel with the Browser's Recent downloads, Diptych (a
+stereo dimension chorus), FL Studio's Piano roll Chopper, a Live / Reaper shortcut set, Morphine's voice lists, Unicode
+paths on Windows, a safe start, and more than twenty fixes and small features from your reports.
 
-- **LYNX SHARE leaves alpha: this is the first beta.** The release is "LYNX SHARE 0.1.34 beta" (tag `v0.1.34-beta`, files
-  `LYNX-0.1.34-beta-...`). Nothing changes in how you update: 0.1.33 and older offer it through their Update button as
-  usual, and *Help › Go back to 0.1.33...* still returns to the last alpha.
+**LYNX SHARE leaves alpha: this is the first beta.** The release is "LYNX SHARE 0.1.34 beta" (tag `v0.1.34-beta`, files
+`LYNX-0.1.34-beta-...`). Nothing changes in how you update: 0.1.33 and older offer it through their Update button as usual,
+and *Help › Go back to 0.1.33...* still returns to the last alpha.
+
+**Fixed first: the crashes of 0.1.33** (#401, #403, #408, #423, #433)
+- On Linux, LYNX SHARE 0.1.33 could crash when the mouse moved onto a tool's quick tip, the small name bubble under a
+  toolbar button or control. The X11 window system, which LYNX also uses under Wayland, passes mouse movement to the
+  bubble's window. The bubble then took its size from itself, which asked for its size again, endlessly, until the app
+  ran out of stack. It often happened right after using the second time readout (#401), showing the Playlist's Master row
+  (#403) or clicking the toolbar's Open project button (#408), or after a few minutes of work with the pointer resting
+  where a bubble appears (#423), because the bubble sits under the control the mouse has just left. By the evening of the
+  release day, more than 80 crash reports from about 25 Linux machines had this cause; Windows and macOS were not affected
+  (their bubbles let the mouse through). The bubble now keeps its last size while the mouse is on it. Reported by
+  yannikthegenius, Flopatron2000 and danboy-lab.
+- LYNX no longer crashes at every start when an item of the File menu is pinned to the toolbar (#433). Pinning *File ›
+  Start page...* (or any File menu item) from the command palette made the next start crash before the window appeared
+  (the terminal said "Killed"), until the settings folder was removed: the pinned buttons asked their menus for their
+  state while the main window was being built, and the File menu's Online session items read the live-session part of
+  LYNX before it existed. The pinned buttons now ask their menus only once the main window is built, and the File menu
+  can be built safely at any time. A test starts LYNX on the reporter's own settings and on a single File menu pin.
+  Reported by yannikthegenius.
+- **A start that does not finish no longer stops the next ones** (#433). When the last session ended before LYNX had
+  finished starting (killed, crashed or hung before its window was up), the next start is a **safe start**: LYNX's
+  default project instead of the start-up project, no start page, the window's default place and panel layout (the old
+  ones are kept as `main-window (before safe start).txt` and `workspace (before safe start).txt` in the settings folder),
+  no LV2 folder load and no plugin scan at start; a notice says so, and the start after it is a normal one.
+  `LYNX --safe-mode` starts that way on purpose. If the safe start does not finish either, the next start is a **clean
+  start**: the settings files move into a `Settings before the clean start <date>` folder (nothing is deleted; the
+  language and the finished setup stay) and LYNX starts as on a new computer, so a damaged setting can no longer keep it
+  closed. A "Last used project" that is gone and a default template that is damaged are now said ("no longer there",
+  "could not be opened") instead of passing silently or as "not found".
+- Hiding the Master from the Playlist's Master and return rows in a song without return tracks emptied the section,
+  and turning the rows on again showed nothing, because that choice is saved (#403). Unticking the last row now hides
+  the rows, the same as *Hide the mixer rows*, and turning them on again brings the Master back.
+- The "Save changes?" question (before opening a project from the toolbar, File › New, a template, a recent project, a
+  dropped project, quitting) is safer (#408). What runs after the answer now checks that the window is still there, and
+  a second request while the question is open no longer stacks a second question whose answer replaced the file
+  chooser the first one had opened.
+
+**Please read before you update**
+- **Projects that use Diptych and 0.1.33.** 0.1.33 doesn't know the new Diptych effect: it would drop it and move every
+  later effect of the insert up one slot. To give such a project to someone on 0.1.33, use *File › Save a copy for an
+  older LYNX...* › 0.1.33 (new, see Added): the copy keeps every slot in place.
+- **Online sessions: everyone should use 0.1.34.** A 0.1.33 copy in a 0.1.34 session doesn't get Diptych (its slot stays
+  empty there); both sides now say so and name who should update (see Fixed).
 
 **Added**
-- **Diptych** (#398), a new built-in stereo **dimension chorus** (Mixer › LYNX SHARE effects; the plugin pack's
-  *LYNX Diptych*, CLAP): two modelled bucket-brigade delay lines swept in opposite directions by one LFO, so a sound gets
-  wide and deep with almost no pitch wobble (under 8 cents). Each line has its own compander, emphasis and BBD filters,
-  so the *Input* drive takes it from clean to dirty while the output level stays the same. Modes 1 to 4 and 1+4, 2+4,
-  3+4; mono or stereo input; *Cross-mix* at 100 % makes the mono sum exactly the dry sound. Its window shows the two
-  sweeps, the In / Out levels and a compander meter (the compressor's gain and the level at the lines' limit). Presets
-  for each mode, *80s vocal* and *Wide guitar*.
 - **LMMS projects** (#362): *File › Open*, a drop on the window and the Browser open LMMS 1.2 and 1.3 projects (`.mmp`,
   `.mmpz`): Song Editor tracks with their patterns, the Beat/Bassline editor as patterns, sample tracks, automation of
   volume, pan, pitch, mixer levels and tempo, and the FX mixer with its sends. TripleOscillator plays on 3x Osc,
   AudioFileProcessor on the Sampler, Kicker on LYNX Kick, Sf2 Player on LYNX Soundfont, VeSTige as the VST plugin; the
-  rest is named in the import report.
+  rest is named in the import report. Reported by pixfox-official.
 - **Ableton Live sets:** MIDI clip envelopes (Session automation) become pattern event lanes and go back on export for the
   track's volume, pan and sends; one-shot clips keep their hidden notes in and out; *Create Follow Action Chain* (several
   clips selected, Ctrl+Shift+Enter) in the Clip-launch clip menu and the Pattern layout's grid menu. Dropped audio is
@@ -46,24 +84,48 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   open the entry, on the system's change notifications. **Get audio from a link** (in the panel, the Tools menu and the
   entry's menu): a direct link to a .wav, .mp3, .flac, .ogg or .m4a file, or an Internet Archive item, is saved in
   Documents/LYNX/Downloaded and analysed. You are responsible for having the rights to what you fetch.
+- **Diptych** (#398), a new built-in stereo **dimension chorus** (Mixer › LYNX SHARE effects; the plugin pack's
+  *LYNX Diptych*, CLAP): two modelled bucket-brigade delay lines swept in opposite directions by one LFO, so a sound gets
+  wide and deep with almost no pitch wobble (under 8 cents). Each line has its own compander, emphasis and BBD filters,
+  so the *Input* drive takes it from clean to dirty while the output level stays the same. Modes 1 to 4 and 1+4, 2+4,
+  3+4; mono or stereo input; *Cross-mix* at 100 % makes the mono sum exactly the dry sound. Its window shows the two
+  sweeps, the In / Out levels and a compander meter (the compressor's gain and the level at the lines' limit). Presets
+  for each mode, *80s vocal* and *Wide guitar*. Suggested by MichaelFomenko.
+- **Piano roll Chopper** (#411, Alt+U or Tools › Chop...) now matches FL's window: *Pattern* starts on FL's *Default*
+  (four 1/16 notes a beat, from your FL Studio's chop patterns), *Time mul*, the six *Levels*, *Absolute pattern* and the
+  new *Group notes* (the pieces of each chopped note become one note group); the notes are chopped live while the window
+  is open, Reset goes back to FL's defaults and Accept is one undo step. On macOS ⌥U (and the other Option keys that type
+  an accent, ⌥E, ⌥I, ⌥N) did nothing at all; they now reach the Piano roll. Suggested by derpage.
+- **Shortcut set** (#412, Settings › General): *FL Studio* (the default) or *Live / Reaper style*, where Ctrl+D duplicates
+  the selection in the Piano roll and the Playlist (Ctrl+B still works) and Deselect moves to Ctrl+Shift+A. Keys you
+  changed yourself stay on top of either set; the F1 sheet and the menus show the set's keys. Suggested by OCTAV3R.
+- **Morphine's Polyphony and Glide mode lists** from FL Studio's top bar are now in its channel window (#399): a preset
+  set to **Mono** (like FL's "LED Machina 1 FG") plays one note at a time, the last one of a chord, exactly as in FL
+  Studio; choose 2 to 32 voices to play chords.
 - **File › Save a copy for an older LYNX... can now save for LYNX SHARE 0.1.33**, so a 0.1.34 project opens cleanly in the
   released 0.1.33. The one thing 0.1.34 saves that 0.1.33 does not know is the new **Diptych** effect: 0.1.33 would drop it
   and move every later effect of the insert up one slot (automation and links point at slots by position), so the copy
   turns it into a switched-off Utility in its place and the window lists where. Everything else 0.1.34 adds (Morphine's
   Polyphony and Glide mode, the LMMS and Live imports, Follow Action Chains, the Analyse sample panel) is saved in keys 0.1.33
   already reads, so nothing else is lost. A copy for 0.1.32 or older is made from the 0.1.33 copy.
-- **Piano roll Chopper** (#411, Alt+U or Tools › Chop...) now matches FL's window: *Pattern* starts on FL's *Default*
-  (four 1/16 notes a beat, from your FL Studio's chop patterns), *Time mul*, the six *Levels*, *Absolute pattern* and the
-  new *Group notes* (the pieces of each chopped note become one note group); the notes are chopped live while the window
-  is open, Reset goes back to FL's defaults and Accept is one undo step. On macOS ⌥U (and the other Option keys that type
-  an accent, ⌥E, ⌥I, ⌥N) did nothing at all; they now reach the Piano roll.
-- **Shortcut set** (#412, Settings › General): *FL Studio* (the default) or *Live / Reaper style*, where Ctrl+D duplicates
-  the selection in the Piano roll and the Playlist (Ctrl+B still works) and Deselect moves to Ctrl+Shift+A. Keys you
-  changed yourself stay on top of either set; the F1 sheet and the menus show the set's keys.
-- **Patterns › Random color**, after *Color*, as in FL (the same pick as the Playlist clip menu's).
+- **Time selection handles on the ruler** (#409, a LYNX extra in Settings › LYNX extras › Playlist): a plain drag inside the
+  Playlist's time selection moves it, and its left and right edges are handles that make it longer or shorter (a plain
+  click still sets the song position). Off by default in the Pattern layout, where FL's plain press on the ruler sets the
+  song position (FL moves a selection with Shift+drag and its nearer edge with a right-drag, both unchanged); always on in
+  the Clip-launch and Simple layouts. Suggested by yannikthegenius.
+- **Master and return rows** (#410): their right-click menu puts them at the top or the bottom of the Playlist, keeps them
+  pinned in view (as before) or lets them scroll with the tracks, and sets their row height; unpinned, dragging their
+  divider sets the row height. Suggested by yannikthegenius.
+- **Templates folder** (#406): Settings › Files › Templates folder picks where File › Save as template... saves and File ›
+  New project... looks (Choose..., Open, Default). The default stays Documents/LYNX/Templates, beside your projects.
+  Suggested by yannikthegenius.
+- **Start page order** (#418): the "Start a new project" entries can be dragged into your own order, or moved with a
+  right-click (Move to the top, Move up, Move down, Reset the order). The order is kept in your settings, so your own
+  template can sit first. Suggested by yannikthegenius.
 - **Keep existing pattern names when cloning** (#407, Settings › LYNX extras, on): Clone names the copy after its source
   ("Pattern 3 #2") and no other pattern is renamed. Off gives FL's numbering, where the default-named patterns after the
-  copy move down one.
+  copy move down one. Suggested by GCollist.
+- **Patterns › Random color**, after *Color*, as in FL (the same pick as the Playlist clip menu's).
 - **FL Studio's small gaps** (the Pattern layout, as FL 2026 has them):
   - the Browser's *Delete file...* question has *Remember my choice* (Settings › General › Manage messages asks again);
   - *Patterns › Select in playlist* selects every clip of the pattern (from the picker, of every picked pattern); hold
@@ -87,20 +149,6 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
 - **FL Studio Mobile's small gaps** (the Simple layout): *Unsolo all* in the track menu; *Rotate left / right* on a Drum
   Machine row (right-click its name). The **Tools guide** has a row for each part of the Simple dock and top bar
   (Keyboard, Editor, Effects, Pads, Drum Machine, Controls, Tuner, Lyrics and notes, Automation, Sections, Start from).
-- **Time selection handles on the ruler** (#409, a LYNX extra in Settings › LYNX extras › Playlist): a plain drag inside the
-  Playlist's time selection moves it, and its left and right edges are handles that make it longer or shorter (a plain
-  click still sets the song position). Off by default in the Pattern layout, where FL's plain press on the ruler sets the
-  song position (FL moves a selection with Shift+drag and its nearer edge with a right-drag, both unchanged); always on in
-  the Clip-launch and Simple layouts. Suggested by yannikthegenius.
-- **Master and return rows** (#410): their right-click menu puts them at the top or the bottom of the Playlist, keeps them
-  pinned in view (as before) or lets them scroll with the tracks, and sets their row height; unpinned, dragging their
-  divider sets the row height. Suggested by yannikthegenius.
-- **Templates folder** (#406): Settings › Files › Templates folder picks where File › Save as template... saves and File ›
-  New project... looks (Choose..., Open, Default). The default stays Documents/LYNX/Templates, beside your projects.
-  Suggested by yannikthegenius.
-- **Start page order** (#418): the "Start a new project" entries can be dragged into your own order, or moved with a
-  right-click (Move to the top, Move up, Move down, Reset the order). The order is kept in your settings, so your own
-  template can sit first. Suggested by yannikthegenius.
 
 **Faster**
 - The Clip-launch layout's session mixer draws only the strips a repaint reaches, and its Live text uses one cached font:
@@ -110,39 +158,19 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
 - Live sets with many hidden notes (one-shot clips keep them since this version, e.g. 49,027 notes in the "Patience"
   demo) no longer slow the clip grid or an edit: the clip grid's track titles look up their chain once per change, and
   the edit snapshot skips sorting notes that are already in order. Every note is kept; the sound is the same.
+- Measured against 0.1.33, FL Studio 2026 and Live 12 on one PC, CPU now in exact processor cycles: while FL's *Thief* plays, LYNX SHARE 0.1.34 uses 31.8 % of one core and 560 MB (FL Studio 91.9 %, 910 MB); *Exoplanet* 39.4 % (FL Studio 100.9 %); Live's *Patience* 66.2 % and 424 MB (Live 124 %, 1,780 MB); the same CPU as 0.1.33 everywhere.
 
 **Fixed**
-- **Online sessions: a 0.1.33 copy in a 0.1.34 session is told, on both sides.** The new effect Diptych does not reach a 0.1.33 guest (its slot stays empty there) and no version notice showed between 0.1.33 and 0.1.34. The 0.1.34 side now says who should update and names Diptych, as host and as guest; a 0.1.32 or older copy hears the older items too. The gate is a list tied to the "Save a copy for an older LYNX" steps, and a test fails when a release adds a step without its live-session entry. No protocol change.
-- LYNX no longer crashes at every start when an item of the File menu is pinned to the toolbar (#433). Pinning *File ›
-  Start page...* (or any File menu item) from the command palette made the next start crash before the window appeared
-  (the terminal said "Killed"), until the settings folder was removed. The pinned buttons now ask their menus only once
-  the main window is built.
 - **Scrolling a page with the wheel no longer turns the knobs it passes over** (#437): in Settings › Theme › Adjustments,
   and in every other scrolling view (Settings pages, mixer, channel settings, plugin editors, Browser), a wheel or trackpad
   gesture that starts on blank space keeps scrolling the page, however many knobs and sliders pass under the pointer; a
   knob or slider takes the wheel only when the gesture started on it (a pause of 300 ms starts a new gesture). Controls
-  that are not in a scrolling view still turn with the wheel, as in FL.
-- A start that does not finish no longer stops the next ones (#433). When the last session ended before LYNX had
-  finished starting (killed, crashed or hung before its window was up), the next start is a **safe start**: LYNX's
-  default project instead of the start-up project, no start page, the window's default place and panel layout (the old
-  ones are kept as `main-window (before safe start).txt` and `workspace (before safe start).txt` in the settings folder),
-  no LV2 folder load and no plugin scan at start; a notice says so, and the start after it is a normal one.
-  `LYNX --safe-mode` starts that way on purpose. If the safe start does not finish either, the next start is a **clean
-  start**: the settings files move into a `Settings before the clean start <date>` folder (nothing is deleted; the
-  language and the finished setup stay) and LYNX starts as on a new computer, so a damaged setting can no longer keep it
-  closed. A "Last used project" that is gone and a default template that is
-  damaged are now said ("no longer there", "could not be opened") instead of passing silently or as "not found".
-- The Browser lists `.m4a` and `.aac` files (#375). The Sampler and the drop targets already loaded them, but the Browser
-  kept its own, shorter list of audio types, so they never appeared (also missing from its Audio filter and File types
-  menu). The Browser, the Audio filter, the sample choosers and the Simple view's folder list now all read one list of
-  the audio files LYNX can load.
-- Notes deleted while a pattern plays no longer keep sounding (#399). With render-ahead on (the default), a chord
-  deleted just before the pattern looped could start once more in the part rendered ahead; when the channel then moved
-  back to the live part (a click on the Piano roll's keys, for example), nothing ended those notes, so the last chord
-  rang on with its keys lit on the Piano roll keyboard until Stop. Notes now end wherever the channel is rendered.
-  Morphine's Polyphony and Glide mode lists from FL Studio's top bar are now in its channel window: a preset set to
-  **Mono** (like FL's "LED Machina 1 FG") plays one note at a time, the last one of a chord, exactly as in FL Studio;
-  choose 2 to 32 voices to play chords. Reported by Jan12139.
+  that are not in a scrolling view still turn with the wheel, as in FL. Reported by stabbing-emoji.
+- **Online sessions: a 0.1.33 copy in a 0.1.34 session is told, on both sides.** The new effect Diptych does not reach a
+  0.1.33 guest (its slot stays empty there) and no version notice showed between 0.1.33 and 0.1.34. The 0.1.34 side now
+  says who should update and names Diptych, as host and as guest; a 0.1.32 or older copy hears the older items too. The
+  gate is a list tied to the "Save a copy for an older LYNX" steps, and a test fails when a release adds a step without its
+  live-session entry. No protocol change.
 - On Windows, exporting to a folder or file name with letters such as ä, ö, ü, ß, é, Chinese or Japanese characters
   or an emoji now works (#400). A WAV export failed with "Could not write …" after the render, because the loop and
   marker data added to the WAV was written by an API that reads paths in the old Windows code page. Every place LYNX
@@ -150,21 +178,19 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   saved projects, FL Studio's native wavetables and samples when FL Studio's files sit in such a folder, sample names
   in exported Live sets, the free name offered for a new project, and the performance logs. A test now fails the build if
   a file is opened the old way. Reported by SCHWARZDICHTER.
-- The Up and Down keys in a menu or list taller than the screen scroll it, so the highlighted row stays in view (JUCE fix
-  66; before, it went off screen). Type-to-jump in a cut list is 0.1.33's fix, now numbered 65.
-- On Linux, LYNX SHARE 0.1.33 could crash when the mouse moved onto a tool's quick tip, the small name bubble under a
-  toolbar button or control (#401, #403). This often happened right after using the second time readout or showing the
-  Playlist's Master row, because the bubble sits under the control the mouse has just left. The X11 window system,
-  which LYNX also uses under Wayland, passes mouse movement to the bubble's window. The bubble then took its size from
-  itself, which asked for its size again, endlessly, until the app ran out of stack. About 30 crash reports from 0.1.33
-  had this cause. The bubble now keeps its last size while the mouse is on it. Reported by yannikthegenius.
-- The "Save changes?" question (before opening a project from the toolbar, File › New, a template, a recent project, a
-  dropped project, quitting) is safer (#408). What runs after the answer now checks that the window is still there, and
-  a second request while the question is open no longer stacks a second question whose answer replaced the file
-  chooser the first one had opened. Reported by yannikthegenius.
-- Hiding the Master from the Playlist's Master and return rows in a song without return tracks emptied the section,
-  and turning the rows on again showed nothing, because that choice is saved (#403). Unticking the last row now hides
-  the rows, the same as *Hide the mixer rows*, and turning them on again brings the Master back.
+- Notes deleted while a pattern plays no longer keep sounding (#399). With render-ahead on (the default), a chord
+  deleted just before the pattern looped could start once more in the part rendered ahead; when the channel then moved
+  back to the live part (a click on the Piano roll's keys, for example), nothing ended those notes, so the last chord
+  rang on with its keys lit on the Piano roll keyboard until Stop. Notes now end wherever the channel is rendered. A
+  preset change while a chord plays was checked too (see For developers): it leaves no note behind. Reported by Jan12139.
+- The Browser lists `.m4a` and `.aac` files (#375). The Sampler and the drop targets already loaded them, but the Browser
+  kept its own, shorter list of audio types, so they never appeared (also missing from its Audio filter and File types
+  menu). The Browser, the Audio filter, the sample choosers and the Simple view's folder list now all read one list of
+  the audio files LYNX can load. Reported by HalanoSiblee.
+- In the Clip-launch layout, Ctrl+D duplicates the Playlist's selected clips, as in Ableton Live (#412); it deselected
+  them, FL Studio's meaning of the key. The Pattern layout keeps FL's keys: Ctrl+B duplicates the selection, Ctrl+D
+  deselects it, and the hint bar now says so when Ctrl+D deselects clips. Ctrl+C / Ctrl+V and Ctrl+Z on the Playlist's
+  clips were checked in both layouts. Reported by OCTAV3R.
 - A dialog made shorter than its text (About LYNX SHARE on a small screen or in a tiling window manager, for example)
   drew its last lines under the buttons (#402). The buttons now stay on their own row at the bottom, and the text
   scrolls above them. This also applies to Support LYNX SHARE, the confirmation dialogs and every message box. At full
@@ -178,17 +204,22 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   colour for a moment each time it opened. Menu windows are made the way they were before, other windows keep the colour.
   On Windows the Playlist's "+", the Channel rack's "+", the Add menu and the Mixer slots' plugin menus also took about a
   quarter of a second to open: their three view items (Categories, Simple, Tree) drew three new pictures every time;
-  the two pictures are drawn once now.
-  Reported by yannikthegenius.
+  the two pictures are drawn once now. Reported by yannikthegenius.
+- *Customize* (Options › Toolbar › Customize toolbar..., also in the toolbar's right-click menu) is a normal window instead
+  of a dialog that locks the main window (#413): the Browser, the track headers and the rest stay usable while it is open.
+  *Pinned actions › Add...* opens the command palette in the main window, and the action you pick (Enter or a double
+  click) is pinned. Before, the palette could not be used while Customize was open. Reported by yannikthegenius.
 - Switching from the Pattern layout to the Simple or Clip-launch layout no longer leaves the Pattern toolbar's second
   time readout (Settings › LYNX extras) over the new toolbar's buttons (#417). Reported by yannikthegenius.
 - The output monitor in the toolbar stays still while nothing plays (#419): a sample that is not a number (from a plugin)
   drew a line from top to bottom whenever the toolbar repainted, and a level under -80 dB moved the flat line by a
   fraction of a pixel, so the stopped display flickered between a dash and a cross. Reported by yannikthegenius.
-- The Pan knob on the track headers has a ring in the lighter grey of the M and S buttons, so it shows at the centre
-  position too (#414). Reported by yannikthegenius.
 - Toolbar buttons with a word no longer cut it to "So..." when it fits: the text's box was rounded a fraction of a pixel
   short of the word (#416, the Song mode button at 1920 px). Reported by yannikthegenius.
+- The Pan knob on the track headers has a ring in the lighter grey of the M and S buttons, so it shows at the centre
+  position too (#414). Reported by yannikthegenius.
+- The track headers' clip marks (a note for tracks whose clips own their notes, a bus mark) take the header's readable
+  ink on a light track colour, as the name does, instead of white on yellow (#420). Reported by yannikthegenius.
 - A linked track header with two rows (the M button on its first row, the volume, pan and In / Out on the second) can be
   resized along its whole bottom edge (#428): the band stopped under the M button, as FL's does at its LED, which sits at
   the bottom of FL's headers, and under the insert effects column a press on the band went to the list while the pointer
@@ -196,16 +227,8 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
 - On / off items in the track header menu, the command palette's row menu and the Plugin manager keep one name with a tick
   (*Pin to top*, *Pin to toolbar*, *Hide from the plugin lists*), as *Show ghost notes* does, instead of changing their
   words (#429). Suggested by yannikthegenius.
-- The track headers' clip marks (a note for tracks whose clips own their notes, a bus mark) take the header's readable
-  ink on a light track colour, as the name does, instead of white on yellow (#420). Reported by yannikthegenius.
-- In the Clip-launch layout, Ctrl+D duplicates the Playlist's selected clips, as in Ableton Live (#412); it deselected
-  them, FL Studio's meaning of the key. The Pattern layout keeps FL's keys: Ctrl+B duplicates the selection, Ctrl+D
-  deselects it, and the hint bar now says so when Ctrl+D deselects clips. Ctrl+C / Ctrl+V and Ctrl+Z on the Playlist's
-  clips were checked in both layouts. Reported by OCTAV3R.
-- *Customize* (Options › Toolbar › Customize toolbar..., also in the toolbar's right-click menu) is a normal window instead of a dialog that locks the main window (#413):
-  the Browser, the track headers and the rest stay usable while it is open. *Pinned actions › Add...* opens the command
-  palette in the main window, and the action you pick (Enter or a double click) is pinned. Before, the palette could not be
-  used while Customize was open. Reported by yannikthegenius.
+- The Up and Down keys in a menu or list taller than the screen scroll it, so the highlighted row stays in view (JUCE fix
+  66; before, it went off screen). Type-to-jump in a cut list is 0.1.33's fix, now numbered 65.
 
 **For developers**
 - A test switches the preset of every built-in instrument that has a LYNX bank (Morphine in Mono and with voices too)
@@ -213,8 +236,13 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   Stop beyond the new preset's own release and effects tail (#399 follow-up: no stuck voice was found).
 - Every rollup batch runs the release's Windows `--selftest` on a GitHub-hosted runner (Round build's selftest job).
 - The CI perf gate compares big200's output by its level (RMS and peak within 0.001 dB) instead of its exact hash, which
-  differs between AMD and Intel runners.
+  differs between AMD and Intel runners; its saved-project hashes follow the version string ("savedBy": "0.1.34").
 - The site's social-preview picture takes the app's version from CMake.
+- A self-test check that renders two JSFX plugins (round190te item 356) waits for both plugins to be ready before it
+  renders, so it no longer fails now and then on CI.
+- Windows CPU in the release's performance table is now measured in exact processor cycles (QueryProcessCycleTime /
+  QueryThreadCycleTime): the operating system's time accounting charges a thread at the clock tick and read a thread that
+  wakes in step with the display anywhere from 1 % to 25 % for the same work.
 
 ## 0.1.33 alpha
 

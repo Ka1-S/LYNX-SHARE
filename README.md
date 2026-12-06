@@ -81,7 +81,7 @@ AGPL-3.0, and is now in **beta**.
 | 📂 **Your projects come with you** | Opens `.flp` (also zipped), `.als` (Live 11 and 12), `.flm`, `.dawproject`, GarageBand `.band`, BandLab `.blx`, LMMS `.mmp` / `.mmpz`, tracker modules (`.mod`, `.xm`, `.s3m`, `.it`) and MIDI; exports `.flp`, `.als`, `.dawproject`, `.flm` and MIDI. DirectWave (`.dwp`), SoundFont (`.sf2`, `.sf3`), GigaStudio (`.gig`) and unprotected Kontakt (`.nki`) instruments open as DirectWave channels, and a video file goes on the Playlist. FL Studio's native plugins play on LYNX SHARE's own engines, so a project that uses them plays without FL Studio installed. |
 | 🎛️ **Three layouts, one program** | The Pattern layout by default, a Clip-launch layout in the style of Ableton Live, and a Simple layout that mixes BandLab's one-window style with FL Studio Mobile's. The first start asks where you are coming from and picks one; switch any time in *View › Layout style*. |
 | 🤝 **Make music together** | Send a project to a friend as one file, or work on it live with up to three other people, end-to-end encrypted. |
-| ⚡ **Lightweight** | A lock-free engine that spreads channels and mixer tracks across CPU cores, skips idle channels, renders ahead what you are not playing live and streams long audio from disk. Measured on one Windows PC, while FL's *Thief* demo plays LYNX SHARE 0.1.33 uses 28.7 % of one CPU core and 561 MB of memory (FL Studio 2026: 99.7 % and 908 MB), and opens it in 4.5 s (FL Studio: 8.2 s); [more numbers below](#performance). |
+| ⚡ **Lightweight** | A lock-free engine that spreads channels and mixer tracks across CPU cores, skips idle channels, renders ahead what you are not playing live and streams long audio from disk. Measured on one Windows PC, while FL's *Thief* demo plays LYNX SHARE 0.1.34 uses 31.8 % of one CPU core and 560 MB of memory (FL Studio 2026: 91.9 % and 910 MB), and opens it in 4.6 s (FL Studio: 6.7 s); [more numbers below](#performance). |
 | 🔒 **Free, private, clean-room** | No price, no account, no subscription, no telemetry, and nothing goes online before you say so. Everything is written from scratch: no Image-Line or Ableton code is in it. |
 
 ## Features
@@ -408,31 +408,32 @@ for guests who don't have the host's plugins. The host can let a guest only list
 - *Safe overloads* (on by default, as in FL Studio) keeps the interface responsive when the CPU runs out; deactivating
   the tracks and channels you are not using frees their CPU and memory.
 - Every release is measured against FL Studio and Ableton Live on the same PC, and the automated tests check the
-  engine's and the interface's cost on every change. The 0.1.33 numbers:
+  engine's and the interface's cost on every change. The 0.1.34 numbers:
 
-| Project (measured on one PC) | | LYNX SHARE 0.1.33 | FL Studio 2026 | Ableton Live 12 |
+| Project (measured on one PC) | | LYNX SHARE 0.1.34 | FL Studio 2026 | Ableton Live 12 |
 |---|---|---|---|---|
-| Empty project | window shown after the start | **0.9 s** | 1.5 s | |
-| | memory | **143 MB** | 313 MB | |
-| FL's demo *Thief* | opening | **4.5 s** | 8.2 s | |
-| | CPU playing / stopped | **28.7 % / 4.2 %** | 99.7 % / 18.0 % | |
-| | memory | **561 MB** | 908 MB | |
-| FL's demo *Exoplanet* | CPU playing / stopped | **35.9 % / 5.0 %** | 80.7 % / 41.5 % ¹ | |
-| | memory | **377 MB** | 914 MB | |
+| Empty project | window shown after the start | **0.9 s** | 1.4 s | |
+| | memory | **142 MB** | 314 MB | |
+| FL's demo *Thief* | opening | **4.6 s** | 6.7 s | |
+| | CPU playing / stopped | **31.8 % / 3.8 %** | 91.9 % / 23.2 % | |
+| | memory | **560 MB** | 910 MB | |
+| FL's demo *Exoplanet* | CPU playing / stopped | **39.4 % / 5.4 %** | 100.9 % / 55.2 % | |
+| | memory | **378 MB** | 915 MB | |
 | Live's demo *Patience* (Live's audio device) | opening | **3.4 s** or less | | 11-21 s |
-| | CPU playing / stopped | **64.6 % / 14.4 %** | | 117.2 % / 47.1 % |
-| | memory | **419 MB** | | 1,782 MB |
-| 8 x Surge XT (VST3), the same .flp | CPU playing / stopped | **31.0 % / 8.0 %** | 75.2 % / 51.3 % | |
-| | memory | **358 MB** | 360 MB | |
-| Screen while playing (every project above) | frames per second | 143 | 144 | 60 (*Patience*) |
+| | CPU playing / stopped | **66.2 % / 16.4 %** | | 124 % / 45 % ¹ |
+| | memory | **424 MB** | | 1,780 MB |
+| 8 x Surge XT (VST3), the same .flp | CPU playing / stopped | **31.5 % / 6.8 %** | 53.2 % / 22.9 % | |
+| | memory | **359 MB** | 360 MB | |
+| Screen while playing (every project above) | frames per second | 144 | 144 | 65-72 (*Patience*) |
 
 Windows 11, Ryzen 5 3600, a 144 Hz display; FL Studio 2026 (26.1.7) and LYNX SHARE on FL Studio ASIO, 44.1 kHz, 256
 samples; Live 12.4 (trial) on its own MME / DirectX device, and LYNX SHARE on the same device for *Patience*. CPU is the
-process's CPU in % of one core (100 % = one core), memory the private working set; medians of 2-7 runs, with nothing else
-running. ¹ FL Studio's *Exoplanet* playback could not be confirmed in these runs, so its CPU is 0.1.32's
-measurement (the same FL Studio build). After a profile's first start, the first 15 s of an empty start use about 2-3 % of
-one core. Your results will differ; the method and the raw ranges are in the
-[0.1.33 release notes](https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.33-alpha).
+process's CPU in % of one core (100 % = one core), measured in exact processor cycles (earlier releases' tables used the
+operating system's time accounting, which can be several points off for programs that redraw at the display's rate); memory
+is the private working set; medians of 2-6 runs, with nothing else running. ¹ Live was measured before this release's switch
+to cycle counting (its trial had ended), with the older method. After a profile's first start, the first 15 s of an empty
+start use about 2 % of one core. Your results will differ; the method and the raw ranges are in the
+[0.1.34 release notes](https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.34-beta).
 
 ### Platforms
 

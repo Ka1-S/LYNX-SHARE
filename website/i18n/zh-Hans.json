@@ -654,7 +654,7 @@
 "try.rnd": "随机化",
 "try.clr": "清除",
 "fe.engT": "性能",
-"fe.engP": "音频引擎会把通道和混音台轨道分配到各个 CPU 核心上，跳过静音的通道，提前一点渲染你没有实时播放的那部分工程，并从磁盘流式读取较长的音频文件。在一台电脑上（开发者的电脑：Windows 11，Ryzen 5 3600，FL Studio 和 LYNX SHARE 都使用 44.1 kHz 的 FL Studio ASIO）测量，FL Studio 2026 自带的演示歌曲 <i>Thief</i> 播放时，LYNX SHARE 0.1.33 使用了单个 CPU 核心的 28.7 % 和 561 MB 私有内存，而 FL Studio 使用了 99.7 % 和 908 MB，并且它打开这首歌用了 4.5 秒（FL Studio：8.2 秒）。在 Ableton Live 12 的演示 <i>Patience</i> 上，使用 Live 自己的音频设备，LYNX SHARE 使用了 65 % 和 419 MB，而 Live 使用了 117 % 和 1,782 MB。方法和所有数字见 <a href=\"https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.33-alpha\">0.1.33 发布说明</a>；你的结果会有所不同。",
+"fe.engP": "音频引擎会把通道和混音台轨道分配到各个 CPU 核心上，跳过静音的通道，提前一点渲染你没有实时播放的那部分工程，并从磁盘流式读取较长的音频文件。在一台电脑上（开发者的电脑：Windows 11，Ryzen 5 3600，FL Studio 和 LYNX SHARE 都使用 44.1 kHz 的 FL Studio ASIO）测量，FL Studio 2026 自带的演示歌曲 <i>Thief</i> 播放时，LYNX SHARE 0.1.34 使用了单个 CPU 核心的 31.8 % 和 560 MB 私有内存，而 FL Studio 使用了 91.9 % 和 910 MB，并且它打开这首歌用了 4.6 秒（FL Studio：6.7 秒）。在 Ableton Live 12 的演示 <i>Patience</i> 上，使用 Live 自己的音频设备，LYNX SHARE 使用了 66.2 % 和 424 MB，而 Live 使用了 124 % 和 1,780 MB。CPU 按精确的处理器周期计数（Live 的数据是之前用系统的时间统计测得的）；方法和所有数字见 <a href=\"https://github.com/Ka1-S/LYNX-SHARE/releases/tag/v0.1.34-beta\">0.1.34 发布说明</a>；你的结果会有所不同。",
 "fe.engP2": "安全过载默认开启，与 FL Studio 一样，会在 CPU 不够用时保持窗口响应，而停用轨道或通道会释放它的 CPU 和内存，直到你重新开启。Linux arm64 版本可在 Raspberry Pi 4 或 5 上运行。",
 "fe.offT": "离线且私密",
 "fe.offP": "LYNX SHARE 无需联网即可使用，在你回答首次启动窗口（它会询问是否检查更新）之前，它不会连接任何地方。没有账户，没有遥测，只有在你同意时才会发送崩溃报告。对于沙盒和打包者，LYNX_OFFLINE=1 或 --offline 会关闭 LYNX SHARE 自己的所有连接。<a href=\"https://github.com/Ka1-S/LYNX-SHARE/blob/main/PRIVACY.md\">隐私政策</a>列出了它可能联系的每个地址。",

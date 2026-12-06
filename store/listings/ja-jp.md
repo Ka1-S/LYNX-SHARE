@@ -25,7 +25,7 @@ LYNX SHAREは、ビートや曲を作るための無料・オープンソース�
 • 軽快：ロックフリーのオーディオエンジンがチャンネルとミキサートラックをCPUの各コアに分散。鳴っていないチャンネルは処理をスキップし、長いオーディオはディスクからストリーミング再生します。
 • 充実：シンセ (ウェーブテーブル、FM、LYNX Modelのマレット楽器の物理モデル)、ドラムマシン、サンプラー、EQ、コンプレッサー、リミッター、リバーブ、ディレイ、ピッチ補正、ビジュアライザーなど、100種類以上の内蔵インストゥルメントとエフェクトに加え、あらゆるノブに使えるモジュレーター (LFO、エンベロープフォロワー、ステップシーケンサーなど)。
 • お気に入りのプラグインも：VST3、CLAP、VST2のインストゥルメントとエフェクトをホスト。各プラグインを個別のサンドボックスプロセスで動かすこともでき、プラグインがクラッシュしてもセッションは落ちません。
-• あなたのプロジェクト: FL Studioのプロジェクト (.flp、zipも) をパターン、ノート、ミキサー、オートメーション、サンプルごと開けます。Ableton Live 11/12のセット (.als) をSessionのクリップも含めて開いて保存でき、Bitwig、Studio One、Cubaseなどのアプリ向けにDAWprojectファイル (.dawproject) も開いて保存できます。.flpとしてFL Studioへ書き出せ、FL Studio Mobile用に.flmのコピーも保存でき、MIDIファイルも書き出せ、FL Studio Mobileのプロジェクト (.flm、一部)、GarageBandのプロジェクト (.band、一部)、BandLabのプロジェクト (.blx、一部)、MIDIファイルもインポートできます。DirectWave、SoundFont、GigaStudio (.gig)、保護されていないKontakt (.nki) のインストゥルメントはDirectWaveチャンネルとして開き、動画ファイルはプレイリストに置いてミックスと一緒に書き出せます。Bitwig独自の.bwprojectファイルは開けません。BitwigからDAWprojectを書き出してください。
+• あなたのプロジェクト: FL Studioのプロジェクト (.flp、zipも) をパターン、ノート、ミキサー、オートメーション、サンプルごと開けます。Ableton Live 11/12のセット (.als) をSessionのクリップも含めて開いて保存でき、Bitwig、Studio One、Cubaseなどのアプリ向けにDAWprojectファイル (.dawproject) も開いて保存できます。.flpとしてFL Studioへ書き出せ、FL Studio Mobile用に.flmのコピーも保存でき、MIDIファイルも書き出せ、FL Studio Mobileのプロジェクト (.flm、一部)、GarageBandのプロジェクト (.band、一部)、BandLabのプロジェクト (.blx、一部)、LMMSのプロジェクト (.mmp、.mmpz、一部)、MIDIファイルもインポートできます。DirectWave、SoundFont、GigaStudio (.gig)、保護されていないKontakt (.nki) のインストゥルメントはDirectWaveチャンネルとして開き、動画ファイルはプレイリストに置いてミックスと一緒に書き出せます。Bitwig独自の.bwprojectファイルは開けません。BitwigからDAWprojectを書き出してください。
 • トラッカーモジュール：.mod、.xm、.s3m、.it ファイルをサンプル、パターン、テンポごと開き、内蔵トラッカーでノートを
 編集できます。
 • 速いアレンジ：曲のパート全体を扱うセクションレーン、自分のノートを持つトラッククリップ、CPUを節約するトラックの非表示と無効化、あらゆるアクションを探せるコマンド検索、2つのプロジェクトを並べて開いてコピー＆ペースト。
@@ -44,14 +44,14 @@ LYNX SHAREはベータ版です。まだ粗削りな部分もありますので�
 
 ## What's new
 
-LYNX SHARE 0.1.33 は機能追加のリリースです。FL Studio 自身のデータが必要だった FL Studio のネイティブプラグインが FL Studio をインストールしなくても鳴るようになり、ネイティブエフェクトにファクトリープリセットが付きました。新機能: Playlist のトラック固定、Master とリターンの行、オーディオクリップのストレッチマーカー、M4A と AAC のサンプル、DirectWave での SoundFont・.gig・保護されていない Kontakt .nki インストゥルメント、FL Studio の Save as ウィンドウとミキサーの各ストリップのエフェクトスイッチ、インサートから別のインサートへのエフェクトのドラッグ、入力なしで録音できるアーム済みインサート、メニューエディター。保存中やワープしたオーディオのテンポ変更でウィンドウが固まらなくなり、停止中のプロジェクトの CPU 使用量が減りました。読み込んだ FL Studio プロジェクトは FL Studio のタイミングでオートメーションを再生します。更新後に最初に開くプロジェクトは、キャッシュされたオーディオを一度作り直します。オンラインセッションは相手が0.1.32を使っているときに知らせるようになり、Helixのウィンドウを開いてもメモリを上書きしなくなりました。EQUOを使ったエクスポートが再生とまったく同じ音になりました。
+最初のベータ版となる LYNX SHARE 0.1.34 は LMMS プロジェクト (.mmp、.mmpz) を開けるようになり、すべてのウィンドウ、ツール、インストゥルメント、エフェクトを説明し主要ウィンドウのツアーも付いたツールガイドが加わりました。新機能: サンプルを解析するパネル (テンポ、Camelot コード付きのキー、長さ、ラウドネスを調べて、ワンクリックでプロジェクトに反映)、ブラウザーの「最近のダウンロード」、ステレオのディメンションコーラス Diptych、Morphine の Polyphony と Glide mode のリスト。Ableton Live のセットは MIDI クリップのエンベロープを保持します。ä、é、例 などの文字を含む名前のフォルダーへのエクスポートが動くようになり、ブラウザーに M4A と AAC のファイルが表示され、再生中に削除したノートが鳴り続けなくなりました。新機能: FL StudioのピアノロールのChopper、Live / Reaper風のショートカットセット、LYNX SHAREの起動が完了しなかった場合のセーフスタート。
 
-LYNX SHARE 0.1.32 は品質重視のリリースです。ディスクがいっぱいの状態で保存してもプロジェクトが壊れなくなり、書き出した .flp が FL Studio で DC として鳴ることがなくなり (0.1.31、0.1.31.1、0.1.31.2 で作った .flp は書き出し直してください)、.als の書き出しで Live がクラッシュしなくなり、テンポ同期する CLAP プラグインが曲に追従します。オンラインセッションの全員が更新することをお勧めします。ほかに、3x Osc、DX10、Granulizer、BeepMap 向けの FL Studio の Plugin options タブ、連続スクロール、最大 25 のミキサースロット、報告された問題の修正、3 人のコントリビューターの成果。
+LYNX SHARE 0.1.33 は機能追加のリリースです。FL Studio のネイティブプラグインが FL Studio をインストールしなくても鳴り、ネイティブエフェクトにファクトリープリセットが付き、Playlist にはトラック固定と Master・リターンの行が加わりました。ほかに、ストレッチマーカー、M4A と AAC のサンプル、DirectWave での SoundFont・.gig・Kontakt .nki インストゥルメント、FL Studio の Save as ウィンドウとエフェクトスイッチ、停止中の CPU 使用量の削減。
 
 ## Features
 
 1. 1つのプログラムに3つのワークフロー: 既定はFL Studio風のパターン、Ableton Live風のクリップ起動、またはBandLabとFL Studio Mobileのスタイルのシンプルワークフロー
-2. FL Studio (.flp、zipも)、Ableton Live (.als)、FL Studio Mobile (.flm)、DAWproject、GarageBand、BandLabのプロジェクト、トラッカーモジュール、MIDIファイルを開き、.flp、.als、.dawproject、.flmのコピー、MIDIファイルとして保存
+2. FL Studio (.flp、zipも)、Ableton Live (.als)、FL Studio Mobile (.flm)、DAWproject、GarageBand、BandLab、LMMSのプロジェクト、トラッカーモジュール、MIDIファイルを開き、.flp、.als、.dawproject、.flmのコピー、MIDIファイルとして保存
 3. 100種類以上の内蔵インストゥルメントとエフェクト
 4. VST3、CLAP、VST2プラグインをホスト。個別プロセスでのサンドボックス実行も可能
 5. 低レイテンシーのオーディオ：ASIO、WASAPI共有モード・排他モード
