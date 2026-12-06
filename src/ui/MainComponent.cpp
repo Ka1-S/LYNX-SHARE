@@ -63,6 +63,7 @@
 #include "ui/FileChoosers.h"
 #include "ui/ProjectLoading.h"
 #include "ui/UiTrace.h"
+#include "ui/WindowFrames.h" // (round 190wd)
 #include "core/LoadTrace.h"
 #include "ui/MainComponent.h"
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
@@ -1260,6 +1261,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         *last = rt;
         return text;
     });
+    if (uitrace::enabled()) // (round 190wd: LYNX_TRACE_UI, every native window's frames in ui.log every 5 s)
+        ui::windowframes::Registry::get().startTrace();
 
     // new or updated plugins since the last run: an incremental scan in the background (unchanged files are
     // skipped), a few seconds after start so it doesn't compete with loading; the first run asks in the wizard
