@@ -19687,6 +19687,7 @@ private:
                 text << "mouse position query: " << juce::String ((juce::Time::getMillisecondCounterHiRes() - q0) / 100.0, 3) << " ms\n";
                 app.mainWindow->onFrame = nullptr;
                 app.mainWindow->watchFrames ({});
+                lynx::ui::windowframes::Registry::get().onAnyFrame = nullptr;
                 app.engine->stop();
                 text << "result=OK\n";
                 report.replaceWithText (text);
@@ -19708,7 +19709,6 @@ private:
         };
 
         auto run = std::make_unique<UiPerf> (*this, report);
-        lynx::ui::windowframes::Registry::get().start(); // (round 190wd: a probe on every native window, ui/WindowFrames.h)
         mainWindow->onFrame = [r = run.get()] (double ms) { if (r->frame >= 0) r->rendered.push_back (ms); };
         // round 173f: every frame the window paints; a fader drag's moves count as shown when a frame covers the fader
         auto drag = std::make_shared<UiPerfDrag>();
@@ -19722,6 +19722,17 @@ private:
             drag->framePainted (now, area);
             latency->framePainted (now, area);
         });
+        // round 190wd: a probe on every native window (ui/WindowFrames.h); the frames of the windows other than the main one
+        // (on Windows the docked Playlist, Piano roll, Channel rack and Mixer are native child windows) also count for the
+        // fader drag and the input -> paint latency, in the main window's coordinates (they were "missed" there before)
+        lynx::ui::windowframes::Registry::get().onAnyFrame = [this, drag, latency] (juce::Component& window, double now, juce::Rectangle<int> area) {
+            if (mainWindow == nullptr || &window == mainWindow.get())
+                return;
+            const auto inMain = mainWindow->getLocalArea (nullptr, window.localAreaToGlobal (area));
+            drag->framePainted (now, inMain);
+            latency->framePainted (now, inMain);
+        };
+        lynx::ui::windowframes::Registry::get().start();
         run->text << "project: " << project.getFullPathName() << "\n"
                    << "LYNX " << getApplicationVersion() << ", " << juce::SystemStats::getOperatingSystemName() << ", "
                    << juce::SystemStats::getCpuModel() << ", window " << mainWindow->getWidth() << "x" << mainWindow->getHeight()

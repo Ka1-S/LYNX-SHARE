@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <typeinfo>
 #include <vector>
@@ -120,6 +121,10 @@ public:
 
     int probedWindows() const noexcept { return (int) windows.size(); }
 
+    // every frame of every probed window: the window, the time (ms) and the dirty area in the window's coordinates
+    // (--uiperf: input -> paint latency of views that are windows of their own, the docked panels on Windows)
+    std::function<void (juce::Component&, double, juce::Rectangle<int>)> onAnyFrame;
+
 private:
     struct Window
     {
@@ -196,9 +201,11 @@ private:
             w->owner = c;
             w->name = nameOf (*c);
             w->probe = std::make_unique<FrameProbe>();
-            w->probe->onFrame = [entry = w.get()] (double now, juce::Rectangle<int> area) {
+            w->probe->onFrame = [this, entry = w.get()] (double now, juce::Rectangle<int> area) {
                 entry->times.push_back (now);
                 entry->pixels += (double) area.getWidth() * (double) area.getHeight();
+                if (onAnyFrame != nullptr && entry->owner != nullptr)
+                    onAnyFrame (*entry->owner, now, area);
             };
             c->addChildComponent (*w->probe);
             w->probe->setBounds (c->getLocalBounds());
