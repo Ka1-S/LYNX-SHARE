@@ -1,5 +1,5 @@
 ---
-source: 2b6dbdd0d3
+source: 655b7fa20c
 ---
 ![Il Browser a sinistra con le sue tre schede, la casella di ricerca, l'albero delle cartelle e la barra di anteprima](/assets/img/wiki/browser-tree.webp)
 
@@ -61,6 +61,8 @@ La voce Database dei plugin elenca gli strumenti e gli effetti integrati di LYNX
 - Fai clic destro su un plugin e scegli `Rinomina...` per rinominarlo. Non ha un tasto predefinito: `F2` è il tasto di FL Studio per il risultato di ricerca precedente.
 - Fai clic destro su un plugin e scegli `Sposta nella cartella` per ordinare i plugin in cartelle. Il menu degli slot del Mixer e il menu di aggiunta del Channel Rack elencano poi ogni cartella di primo livello.
 ## Analizzare un sample
+
+![Il pannello Analizza campione: tempo, tonalità, durata in battute e loudness di un loop, con i pulsanti per usarli nel progetto](/assets/img/wiki/analyse-sample.webp)
 
 `Strumenti › Analizza sample...` apre un pannello che legge un file audio e ti dice come usarlo nel progetto. Si apre anche dal menu del clic destro di un sample nel Browser, dal menu di una clip audio nella Playlist, dal menu di un canale del Channel Rack e dal pulsante `Analizza` di un download recente. Rilascia un file o un link sul pannello, oppure fai clic su `Apri file...`.
 

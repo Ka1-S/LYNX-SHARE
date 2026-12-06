@@ -78,6 +78,8 @@ The Browser is the background of the desktop: it stays docked at the side and th
 
 ## The Tools guide and the tour
 
+![The Tools guide: every window, tool, instrument and effect of the layout, with what it is and when to use it](/assets/img/wiki/tools-guide.webp)
+
 `Help › Tools guide...` lists every window, toolbar button, editing tool, built-in instrument and effect of the layout you are in. Each row says what the tool is, when to use it and its key from your key map. Type in the search box (it also finds words of the descriptions, so "reverb" lists the reverbs) or pick a group at the top.
 
 - `Show me` (or `Enter`, or a double click) shows the window and rings the control in it, with a short card beside it. A click anywhere else closes the card.

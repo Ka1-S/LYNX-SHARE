@@ -1,5 +1,5 @@
 ---
-source: 8a155aad39
+source: eb586aed65
 ---
 ![Główne okno z projektem demo: pasek narzędzi na górze, Browser po lewej, Playlist z tyłu i Channel Rack unoszący się nad nim](/assets/img/wiki/desktop.webp)
 
@@ -75,6 +75,8 @@ Każde okno ma pasek tytułu. Po jego lewej stronie jest przycisk menu z opcjami
 Browser jest tłem pulpitu: zostaje zadokowany z boku, a pozostałe okna zawsze leżą nad nim.
 
 ## Przewodnik po narzędziach i przegląd
+
+![Przewodnik po narzędziach: każde okno, narzędzie, instrument i efekt układu, z opisem, czym jest i kiedy go użyć](/assets/img/wiki/tools-guide.webp)
 
 `Pomoc › Przewodnik po narzędziach...` wymienia każde okno, przycisk paska narzędzi, narzędzie edycji, wbudowany instrument i efekt układu, w którym jesteś. Każdy wiersz mówi, czym jest narzędzie, kiedy go użyć i jaki ma klawisz w twojej mapie klawiszy. Wpisz coś w polu wyszukiwania (znajduje też słowa z opisów, więc „pogłos” wymienia pogłosy) albo wybierz grupę u góry.
 

@@ -1,5 +1,5 @@
 ---
-source: fe9a918946
+source: a069aa377c
 ---
 ![鋼琴捲軸](/assets/img/pianoroll.webp)
 
@@ -82,6 +82,8 @@ source: fe9a918946
 | Randomise | `Alt+R` | 隨機改變力度、聲像、微調音高、時間和長度，以及 Mod X、Mod Y 和釋放 |
 | Scale levels | `Alt+X` | 從選取範圍的開頭到結尾縮放音符的某個電平，有 `偏移`、`中心`（縮放所圍繞的數值）和 `張力` |
 | LFO | `Alt+O` | 把 LFO 形狀寫入音符的某個電平。在 `週期` 滑桿上按右鍵可看到從 1 步到 512 步的清單 |
+
+![鋼琴捲簾的 Chopper：切分樣式、Time mul 以及它為新音符設定的參數](/assets/img/wiki/chopper.webp)
 
 ## MIDI 工具與腳本
 

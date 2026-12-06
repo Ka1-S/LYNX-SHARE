@@ -16,6 +16,7 @@
 <p>插件数据库条目列出 LYNX SHARE 的内置乐器和效果器，以及已安装的插件。按 <code>Shift+F8</code> 可直接跳到它。</p>
 <ul><li>双击乐器可将其添加为新通道，也可以把它拖到通道机架上。</li><li>双击效果器可将其添加到所选的<a href="/wiki/mixer/">混音台</a>插入轨，也可以把它拖到插入轨或效果器插槽上。</li><li>右键单击插件并选择 <code>重命名...</code> 即可重命名。此操作默认没有按键：<code>F2</code> 在 FL Studio 中是跳到上一个搜索匹配项的按键。</li><li>右键单击插件并选择 <code>移到文件夹</code>，可把插件分类到文件夹中。之后混音台的插槽菜单和通道机架的添加菜单会列出每个顶层文件夹。</li></ul>
 <h2 id="analyse-a-sample">分析采样</h2>
+<figure><a class="shot" href="/assets/img/wiki/analyse-sample.webp"><img src="/assets/img/wiki/analyse-sample.webp" alt="分析采样面板：循环的速度、调性、小节长度和响度，以及在项目中使用它们的按钮" loading="lazy" width="560" height="470"></a></figure>
 <p><code>工具 › 分析采样...</code> 会打开一个面板，读取音频文件，并告诉你如何在工程中使用它。也可以从浏览器中采样的右键菜单、播放列表中音频片段的菜单、通道机架中通道的菜单，以及最近下载项的 <code>分析</code> 按钮打开。把文件或链接拖放到面板上，或单击 <code>打开文件...</code>。</p>
 <div class="tablewrap"><table><thead><tr><th>行</th><th>显示的内容</th></tr></thead><tbody><tr><td><code>速度</code></td><td>以 BPM 表示的速度，以及读数的把握程度，依据文件的速度信息、文件名或音频得出。÷2 和 ×2 可修正读成一半或两倍的结果</td></tr><tr><td><code>调</code></td><td>带 Camelot 编码和关系调的调性，以及应在 NewTone 或 Auto-Tune 中设置的调和音阶</td></tr><tr><td><code>长度</code></td><td>按工程速度和按文件自身速度计算的小节数</td></tr><tr><td><code>响度</code></td><td>积分响度（LUFS）和真峰值</td></tr></tbody></table></div>
 <ul><li><code>在项目中使用</code> 把工程的速度和调设为采样的速度和调（只处理已勾选的项，各占一步撤销）。</li><li><code>适配项目速度</code> 在保持原音高的前提下，把片段扭曲到工程速度（Auto-warp）。文件会先被加入播放列表。</li><li>把波形拖到播放列表或通道机架，或使用 <code>发送到播放列表</code>、<code>在音频编辑器中编辑...</code>、<code>笔记...</code>（转换为 MIDI），对于播放列表中的片段还可使用 <code>分轨...</code>。</li></ul>

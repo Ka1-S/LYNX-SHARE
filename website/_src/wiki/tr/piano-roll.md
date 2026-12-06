@@ -1,5 +1,5 @@
 ---
-source: fe9a918946
+source: a069aa377c
 ---
 ![Piano Roll](/assets/img/pianoroll.webp)
 
@@ -82,6 +82,8 @@ Piano Roll'un `Araçlar` menüsü FL Studio'nun nota araçlarını diyalog olara
 | Randomise | `Alt+R` | Velocity, pan, ince pitch, zamanlama ve uzunlukta, ayrıca Mod X, Mod Y ve release'de rastgele değişiklikler |
 | Scale levels | `Alt+X` | Bir nota seviyesini seçimin başından sonuna ölçekler; `Ofset`, `Orta` (etrafında ölçeklediği değer) ve `Gerilim` ile |
 | LFO | `Alt+O` | Bir nota seviyesine LFO şekli yazar. Bir `Periyot` kaydırıcısına sağ tıklayınca 1 adımdan 512 adıma kadar bir liste çıkar |
+
+![Piyano rulosunun Chopper'ı: bir kesme deseni, Time mul ve yeni notalara verdiği seviyeler](/assets/img/wiki/chopper.webp)
 
 ## MIDI araçları ve script'ler
 

@@ -424,7 +424,7 @@
 "why.work.p4": "Widok › Styl układu › Prosty układ łączy przystępny, jednookienkowy styl BandLab ze sposobem pracy FL Studio Mobile i dobrze nadaje się na pierwszy utwór: jedno okno ze ścieżkami i osią czasu, wybór Nowej ścieżki, który jednym kliknięciem dodaje głos, instrument, sampler lub gotowy beat, pętle, pady i szybkie nagrywanie, panel ścieżki z efektami z jednym pokrętłem i Padem akordów oraz dok Zakończ, który zapisuje utwór jako plik. Otwierają się w nim projekty FL Studio Mobile (.flm). Wycieczka po pierwszym utworze prowadzi krok po kroku. Kreator konfiguracji oferuje trzy układy przy pierwszym uruchomieniu, a późniejsze przełączenie zostawia projekt bez zmian.",
 "why.work.x1": "Układ z uruchamianiem klipów i prosty układ są opcjonalne. Gdy są wyłączone, układ Pattern nie zmienia się.",
 "why.work.x2": "To jeden program z trzema układami, a nie kopia innego DAW-a: własnych urządzeń Live tu nie ma.",
-"why.work.cap": "Układ z uruchamianiem klipów w 0.1.33.",
+"why.work.cap": "Układ z uruchamianiem klipów w 0.1.34.",
 "why.crash.l": "Plugin zewnętrzny, który się wywali, nie musi zabrać ze sobą twojego projektu.",
 "why.crash.p1": "Każdy plik pluginu jest skanowany w osobnym procesie, więc plugin, który wywala się lub zawiesza podczas skanowania, jest oznaczany jako nieudany i pomijany. Gdy w ustawieniach ogólnych włączysz \"Run plugins in a separate process\", każdy plugin działa też poza LYNX SHARE w trakcie pracy: jeśli się wywali, milknie, pojawia się komunikat, a program działa dalej.",
 "why.crash.p2": "W Windows 32-bitowe pluginy VST2 i VST3 działają przez bridge, który nie dodaje opóźnienia. Plugin, który wywali się w bridge, zatrzymuje się sam, a LYNX SHARE gra dalej.",

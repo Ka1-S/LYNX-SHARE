@@ -59,7 +59,7 @@ lang=pick(q)||pick(saved);
 if(!lang){var nl=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];for(var i=0;i<nl.length&&!lang;i++)lang=pick(nl[i]);}
 lang=lang||"en";
 if(q&&pick(q))try{localStorage.setItem("lynx-lang",lang);}catch(e){}
-window.LYNX_LANG=lang;window.LYNX_V="fabf1f93";
+window.LYNX_LANG=lang;window.LYNX_V="2783bc2d";
 var F={"ja":"JP","ko":"KR","zh-Hans":"SC","zh-Hant":"TC"};
 (window.LYNX_FONT=function(l){if(!F[l]||document.getElementById("cjk-"+l))return;var k=document.createElement("link");k.id="cjk-"+l;k.rel="stylesheet";
   k.href="https://fonts.googleapis.com/css2?family=Noto+Sans+"+F[l]+":wght@400;500;700&display=swap";document.head.appendChild(k);})(lang);
@@ -77,7 +77,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=fabf1f93">
+<link rel="stylesheet" href="/assets/site.css?v=2783bc2d">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -107,6 +107,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <p>The Plugin database entry lists LYNX SHARE's built-in instruments and effects and the installed plugins. <code>Shift+F8</code> jumps to it.</p>
 <ul><li>Double-click an instrument to add it as a new channel, or drag it onto the Channel rack.</li><li>Double-click an effect to add it to the selected <a href="/wiki/mixer/">Mixer</a> insert, or drag it onto an insert or an effect slot.</li><li>Right-click a plugin and choose <code>Rename...</code> to rename it. This has no key by default: <code>F2</code> is FL Studio's key for the previous search match.</li><li>Right-click a plugin and choose <code>Move to folder</code> to sort plugins into folders. The Mixer's slot menu and the Channel rack's add menu then list each top folder.</li></ul>
 <h2 id="analyse-a-sample">Analyse a sample</h2>
+<figure><a class="shot" href="/assets/img/wiki/analyse-sample.webp"><img src="/assets/img/wiki/analyse-sample.webp" alt="The Analyse sample panel: a loop's tempo, key, length in bars and loudness, with buttons to use them in the project" loading="lazy" width="560" height="470"></a></figure>
 <p><code>Tools › Analyse sample...</code> opens a panel that reads an audio file and tells you how to use it in the project. It also opens from a sample's right-click menu in the Browser, the menu of an audio clip in the Playlist, a Channel rack channel's menu, and the <code>Analyze</code> button of a recent download. Drop a file or a link on the panel, or click <code>Open file...</code>.</p>
 <div class="tablewrap"><table><thead><tr><th>Row</th><th>What it shows</th></tr></thead><tbody><tr><td><code>Tempo</code></td><td>The tempo in BPM and how sure the reading is, from the file's tempo data, its name or its audio. ÷2 and ×2 fix a reading at half or double speed</td></tr><tr><td><code>Key</code></td><td>The key with its Camelot code and its relative key, and the key and scale to set in NewTone or Auto-Tune</td></tr><tr><td><code>Length</code></td><td>The length in bars at the project's tempo and at the file's own tempo</td></tr><tr><td><code>Loudness</code></td><td>The integrated loudness (LUFS) and the true peak</td></tr></tbody></table></div>
 <ul><li><code>Use in project</code> sets the project's tempo and key to the sample's (the ticked ones; one undo step each).</li><li><code>Fit to the project tempo</code> warps the clip to the project's tempo at its own pitch (Auto-warp). A file is first added to the Playlist.</li><li>Drag the waveform to the Playlist or the Channel rack, or use <code>Send to Playlist</code>, <code>Edit in the audio editor...</code>, <code>Notes...</code> (Convert to MIDI) and, for a Playlist clip, <code>Stems...</code>.</li></ul>
@@ -145,8 +146,8 @@ hat*.wav</code></pre>
   <p class="legal" data-i18n="legal">LYNX SHARE is an independent project, not affiliated with or endorsed by Image-Line, Ableton or BandLab. FL Studio and FL Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG; BandLab is a trademark of BandLab Technologies.</p>
 </div></footer>
 <script>window.LYNX_EN={"dl.yours":"Your system","aria.step":"{0}, step {1}","ws.none":"Nothing found","ws.ph":"Search the wiki"};</script>
-<script src="/assets/site.js?v=fabf1f93" defer></script>
-<script src="/assets/wiki.js?v=fabf1f93" defer></script>
-<script src="/assets/motion.js?v=fabf1f93" defer></script>
+<script src="/assets/site.js?v=2783bc2d" defer></script>
+<script src="/assets/wiki.js?v=2783bc2d" defer></script>
+<script src="/assets/motion.js?v=2783bc2d" defer></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 ---
-source: 2b6dbdd0d3
+source: 655b7fa20c
 ---
 ![Solda üç sekmesi, arama kutusu, klasör ağacı ve önizleme şeridiyle Browser](/assets/img/wiki/browser-tree.webp)
 
@@ -62,6 +62,8 @@ Plugin veritabanı girdisi, LYNX SHARE'in dahili enstrümanlarını ve efektleri
 - Plugin'leri klasörlere ayırmak için bir plugin'e sağ tıklayıp `Klasöre taşı` seçeneğini seçin. Mixer'in yuva menüsü ve Channel Rack'in ekleme menüsü de her üst klasörü listeler.
 
 ## Sample'ı analiz etme
+
+![Sample analizi paneli: bir loop'un temposu, tonu, ölçü cinsinden uzunluğu ve ses yüksekliği, bunları projede kullanma düğmeleriyle](/assets/img/wiki/analyse-sample.webp)
 
 `Araçlar › Sample'ı analiz et...` bir ses dosyasını okuyan ve projede nasıl kullanacağınızı söyleyen bir panel açar. Panel ayrıca Browser'daki bir sample'ın sağ tık menüsünden, Playlist'teki bir ses klibinin menüsünden, bir Channel rack kanalının menüsünden ve son indirilen bir dosyanın `Analiz et` düğmesinden açılır. Panele bir dosya veya bağlantı bırakın ya da `Dosya aç...` düğmesine tıklayın.
 

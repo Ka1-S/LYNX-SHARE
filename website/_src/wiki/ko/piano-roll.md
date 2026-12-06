@@ -1,5 +1,5 @@
 ---
-source: fe9a918946
+source: a069aa377c
 ---
 ![피아노 롤](/assets/img/pianoroll.webp)
 
@@ -82,6 +82,8 @@ source: fe9a918946
 | Randomise | `Alt+R` | 벨로시티, 팬, 파인 피치, 타이밍, 길이, 그리고 Mod X, Mod Y, 릴리스를 무작위로 바꿉니다 |
 | Scale levels | `Alt+X` | 선택 영역의 시작부터 끝까지 노트 레벨을 스케일합니다. `오프셋`, `중앙`(스케일의 기준 값), `텐션`이 있습니다 |
 | LFO | `Alt+O` | 노트 레벨에 LFO 모양을 기록합니다. `주기` 슬라이더를 우클릭하면 1스텝부터 512스텝까지의 목록이 나옵니다 |
+
+![피아노 롤의 Chopper: 자르기 패턴, Time mul, 새 노트에 설정하는 레벨](/assets/img/wiki/chopper.webp)
 
 ## MIDI 도구와 스크립트
 

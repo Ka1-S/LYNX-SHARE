@@ -1,5 +1,5 @@
 ---
-source: fe9a918946
+source: a069aa377c
 ---
 ![钢琴卷帘](/assets/img/pianoroll.webp)
 
@@ -82,6 +82,8 @@ source: fe9a918946
 | Randomise | `Alt+R` | 对力度、声像、微调音高、时值和长度，以及 Mod X、Mod Y 和释音做随机改变 |
 | Scale levels | `Alt+X` | 从选区的开头到结尾缩放音符的电平，带有 `偏移`、`中心`（缩放所围绕的值）和 `张力` |
 | LFO | `Alt+O` | 把 LFO 形状写入音符电平。右键单击 `周期` 滑块可得到从 1 步到 512 步的列表 |
+
+![钢琴卷帘的 Chopper：切分样式、Time mul 以及它为新音符设置的参数](/assets/img/wiki/chopper.webp)
 
 ## MIDI 工具和脚本
 

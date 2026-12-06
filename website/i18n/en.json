@@ -424,7 +424,7 @@
 "why.work.p4": "View › Layout style › Simple layout mixes BandLab's approachable one-window style with FL Studio Mobile's way of working, and suits a first song: one window with the tracks and the timeline, a New track chooser that adds a voice, an instrument, a sampler or a starter beat in one click, loops, pads and quick recording, a track dock with one-knob effects and a Chord pad, and a Finish dock that saves the song as a file. FL Studio Mobile projects (.flm) open in it. A first-song tour shows the way step by step. The setup wizard offers the three layouts at the first start, and switching later keeps the project as it is.",
 "why.work.x1": "The Clip-launch and Simple layouts are optional. The FL Studio workflow is unchanged when they are off.",
 "why.work.x2": "It is one program with three layouts, not a copy of another DAW: Live's own devices are not there.",
-"why.work.cap": "The Clip-launch layout in 0.1.32.",
+"why.work.cap": "The Clip-launch layout in 0.1.34.",
 "why.crash.l": "A third-party plugin that crashes does not have to take your project with it.",
 "why.crash.p1": "Every plugin file is scanned in a separate process, so a plugin that crashes or hangs during the scan is marked as failed and skipped. With \"Run plugins in a separate process\" turned on in the general settings, each plugin also runs outside LYNX SHARE while you work: if it crashes, it goes silent, a notice appears and the program keeps running.",
 "why.crash.p2": "On Windows, 32-bit VST2 and VST3 plugins run through a bridge that adds no latency. A plugin that crashes in the bridge stops on its own while LYNX SHARE keeps playing.",

@@ -1,5 +1,5 @@
 ---
-source: 8a155aad39
+source: eb586aed65
 ---
 ![Das Hauptfenster mit dem Demo-Projekt: Werkzeugleiste oben, Browser links, dahinter die Playlist und darüber das schwebende Channel Rack](/assets/img/wiki/desktop.webp)
 
@@ -75,6 +75,8 @@ Jedes Fenster hat eine Titelleiste. Links davon sitzt eine Menütaste mit den ei
 Der Browser ist der Hintergrund der Arbeitsfläche: Er bleibt seitlich angedockt, und die anderen Fenster liegen immer darüber.
 
 ## Der Werkzeug-Guide und der Rundgang
+
+![Der Werkzeug-Guide: jedes Fenster, Werkzeug, Instrument und jeder Effekt des Layouts, mit Zweck und Einsatz](/assets/img/wiki/tools-guide.webp)
 
 `Hilfe › Werkzeug-Guide...` listet jedes Fenster, jede Schaltfläche der Werkzeugleiste, jedes Bearbeitungswerkzeug, jedes eingebaute Instrument und jeden Effekt des Layouts, in dem du bist. Jede Zeile sagt, was das Werkzeug ist, wann man es nutzt und welche Taste es in deiner Tastenbelegung hat. Tippe in das Suchfeld (es findet auch Wörter der Beschreibungen, daher listet „Hall“ die Hall-Effekte) oder wähle oben eine Gruppe.
 

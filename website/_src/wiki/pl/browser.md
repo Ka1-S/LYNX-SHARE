@@ -1,5 +1,5 @@
 ---
-source: 2b6dbdd0d3
+source: 655b7fa20c
 ---
 ![Browser po lewej stronie z trzema kartami, polem wyszukiwania, drzewem folderów i paskiem odsłuchu](/assets/img/wiki/browser-tree.webp)
 
@@ -62,6 +62,8 @@ Pozycja Baza pluginów zawiera wbudowane instrumenty i efekty LYNX SHARE oraz za
 - Kliknij plugin prawym przyciskiem i wybierz `Przenieś do folderu`, aby posortować pluginy w folderach. Menu slotu w Mixerze i menu dodawania w Channel Rack wymieniają wtedy każdy folder najwyższego poziomu.
 
 ## Analiza sampla
+
+![Panel Analizuj sampel: tempo, tonacja, długość w taktach i głośność pętli, z przyciskami do użycia ich w projekcie](/assets/img/wiki/analyse-sample.webp)
 
 `Narzędzia › Analizuj sampel...` otwiera panel, który czyta plik audio i podpowiada, jak użyć go w projekcie. Otwiera się też z menu prawego przycisku sampla w Browserze, z menu klipu audio na Playliście, z menu kanału w Channel Racku i przyciskiem `Analizuj` przy ostatnio pobranym pliku. Przeciągnij na panel plik lub link albo kliknij `Otwórz plik...`.
 

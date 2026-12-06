@@ -16,6 +16,7 @@
 <p>外掛資料庫項目會列出 LYNX SHARE 的內建樂器和效果器，以及已安裝的外掛。按 <code>Shift+F8</code> 可直接跳到這裡。</p>
 <ul><li>對樂器按兩下可新增為通道，也可以把它拖到通道機架。</li><li>對效果器按兩下可加到<a href="/wiki/mixer/">混音器</a>中所選的插入軌，也可以把它拖到插入軌或效果插槽上。</li><li>對外掛按右鍵並選擇 <code>重新命名...</code> 即可重新命名。此操作預設沒有按鍵：<code>F2</code> 在 FL Studio 中是跳到上一個搜尋相符項目的按鍵。</li><li>對外掛按右鍵並選擇 <code>移到資料夾</code>，即可把外掛分類到資料夾。混音器的插槽選單和通道機架的新增選單隨後會列出每個頂層資料夾。</li></ul>
 <h2 id="analyse-a-sample">分析取樣</h2>
+<figure><a class="shot" href="/assets/img/wiki/analyse-sample.webp"><img src="/assets/img/wiki/analyse-sample.webp" alt="分析取樣面板：循環的速度、調性、小節長度和響度，以及在專案中使用它們的按鈕" loading="lazy" width="560" height="470"></a></figure>
 <p><code>工具 › 分析取樣...</code> 會開啟一個面板，讀取音訊檔案，並告訴你如何在專案中使用它。也可以從瀏覽器中取樣的右鍵選單、播放清單中音訊片段的選單、通道機架中通道的選單，以及最近下載項目的 <code>分析</code> 按鈕開啟。把檔案或連結拖放到面板上，或點擊 <code>開啟檔案...</code>。</p>
 <div class="tablewrap"><table><thead><tr><th>列</th><th>顯示的內容</th></tr></thead><tbody><tr><td><code>速度</code></td><td>以 BPM 表示的速度，以及讀數的把握程度，依據檔案的速度資訊、檔名或音訊得出。÷2 和 ×2 可修正讀成一半或兩倍的結果</td></tr><tr><td><code>調</code></td><td>帶 Camelot 編碼和關係調的調性，以及應在 NewTone 或 Auto-Tune 中設定的調和音階</td></tr><tr><td><code>長度</code></td><td>依專案速度和依檔案自身速度計算的小節數</td></tr><tr><td><code>響度</code></td><td>整合響度（LUFS）和真峰值</td></tr></tbody></table></div>
 <ul><li><code>在專案中使用</code> 把專案的速度和調設為取樣的速度和調（只處理已勾選的項目，各佔一步復原）。</li><li><code>配合專案速度</code> 在保持原音高的前提下，把片段變速到專案速度（Auto-warp）。檔案會先被加入播放清單。</li><li>把波形拖到播放清單或通道機架，或使用 <code>傳送到播放清單</code>、<code>在音訊編輯器中編輯...</code>、<code>筆記...</code>（轉換為 MIDI），對於播放清單中的片段還可使用 <code>分軌...</code>。</li></ul>

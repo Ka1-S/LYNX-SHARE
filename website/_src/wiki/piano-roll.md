@@ -85,6 +85,8 @@ The `Tools` menu of the Piano roll opens FL Studio's note tools as dialogs. They
 | Scale levels | `Alt+X` | Scales a note level from the start to the end of the selection, with `Offset`, `Center` (the value it scales around) and `Tension` |
 | LFO | `Alt+O` | Writes an LFO shape into a note level. Right-click a `Period` slider for a list from 1 step to 512 steps |
 
+![The Chopper of the Piano roll: a chop pattern, Time mul and the levels it sets on the new notes](/assets/img/wiki/chopper.webp)
+
 ## MIDI tools and scripts
 
 `Tools › MIDI Tools...` in the Piano roll's menu opens a panel with Arpeggiate, Chop, Connect, Ornament, Quantize, Recombine, Span, Strum, Time Warp and Velocity Shaper.
