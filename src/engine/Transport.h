@@ -28,6 +28,9 @@ struct Transport
     std::atomic<float> metronomeVolume { 1.0f };
     // FL's Settings › Audio › Mixer › "Metronome track": 0 = "---" (the Master), n = insert n
     std::atomic<int> metronomeTrack { 0 };
+    // The PDC-aligned click: the Metronome shifts its beat grid by this many samples (the metronome track's inAlign), so
+    // an unprocessed click lands at the output with the PDC-delayed music. Set by AudioEngine from the published plan.
+    std::atomic<int> metronomeOffsetSamples { 0 };
     // FL's Settings › Audio › Mixer (REA_rodada167j §2–§3): "Play truncated notes on transport" (FL's default: on) and
     // "Reset plugins on transport" (FL's default: off)
     std::atomic<bool> playTruncatedOnTransport { true };

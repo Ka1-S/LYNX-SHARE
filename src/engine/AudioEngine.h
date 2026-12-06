@@ -1141,6 +1141,10 @@ public:
     juce::ChangeBroadcaster& getLevelsBroadcaster() noexcept { return levelsChanged; }
     // + 1 at every full publish (not at a level-only edit): listeners can tell a drag's level change from the rest
     std::uint64_t getPublishCount() const noexcept { return publishCount; }
+    // The running snapshot's PDC: the click's whole path (its track's inAlign plus its slots) and the Master's total.
+    // Read by the UI for the metronome's tooltip; both are 0 without a plan or with no latency.
+    double metronomeLatencyMs() const noexcept;
+    double projectLatencyMs() const noexcept;
     // + 1 at every setSong (a project opened, imported or made new; round 190oo, CS O-3: views that set something up once
     // per opened project, e.g. the Clip-launch arrangement's folded automation lanes)
     std::uint64_t getOpenCount() const noexcept { return openCount; }
