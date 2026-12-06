@@ -381,7 +381,11 @@ void MainComponent::migratePins()
 
 void MainComponent::refreshPinStates()
 {
-    if (toolbarLayout.pins.empty() || ! toolbarextras::pinnedActions)
+    // issue #433 (round 190vu): never while the constructor runs. A pin's state is asked through its menu (a pin of
+    // "File > ..." builds the whole File menu), and the menus reach members made later in the constructor (the live
+    // session manager): with "File > Start page..." pinned, every start of 0.1.33 crashed in the constructor's first
+    // layout. The constructor's end asks them once (menusReady).
+    if (! menusReady || toolbarLayout.pins.empty() || ! toolbarextras::pinnedActions)
         return;
     if (! std::exchange (pinsMigrated, true))
         migratePins();
