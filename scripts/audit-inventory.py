@@ -1533,6 +1533,9 @@ OWN_ROLE_VALUE = {'LYNX Tune': 5, 'Hush De-esser': 4, 'Ridge Strip': 3, 'Glow Le
                   'Voice Shift': 3, 'Kiln Channel': 2, 'Fret Channel': 2, 'Strike Shaper': 3, 'Diptych': 3, 'Soundboard': 2, 'LYNX Model': 2,
                   'Hardware Insert': 1, 'X-Y-Z Controller': 1, 'Volume gate': 2, 'Pitch shift': 3, 'Crossover': 2, 'Rhythmic envelope': 2, 'Auto-pan': 3}
 
+# where the device map names a special case first (AlsDevices.cpp: Compressor in Expand mode -> Sentry Gate)
+PRIMARY_STANDIN = {'Compressor': 'Crest Compressor / Sentry Gate'}
+
 LIVE_TAGS = {'Eq8': 'EQ Eight', 'Compressor2': 'Compressor', 'GlueCompressor': 'Glue Compressor', 'StereoGain': 'Utility', 'Reverb': 'Reverb', 'Delay': 'Delay',
              'Echo': 'Echo', 'MultibandDynamics': 'Multiband Dynamics', 'AutoFilter2': 'Auto Filter', 'AutoFilter': 'Auto Filter', 'Saturator': 'Saturator',
              'Overdrive': 'Overdrive', 'Limiter': 'Limiter', 'Gate': 'Gate', 'ChannelEq': 'Channel EQ', 'Chorus2': 'Chorus-Ensemble', 'AutoPan': 'Auto Pan-Tremolo',
@@ -1560,9 +1563,11 @@ def classify(inv, ctx):
     for it in inv.items.values():
         if it['domain'] in 'AB' and it['kind'].startswith('Live device') and '-> LYNX ' in it['kind']:
             tgt = it['kind'].split('-> LYNX ', 1)[1]
+            tgt = PRIMARY_STANDIN.get(it.get('live_tag', ''), tgt)
             v = max(it['value'], usage_value(it, usage)[0])
-            for t in re.split(r'[,()/]| rack', tgt):
-                stand_in[norm(t)] = max(stand_in[norm(t)], v)
+            # the first engine named is the device's stand-in; the others (rack members, alternative modes) one step lower
+            for i, t in enumerate(x for x in re.split(r'[,()/]| rack', tgt) if norm(x)):
+                stand_in[norm(t)] = max(stand_in[norm(t)], v if i == 0 else v - 1)
     for it in inv.items.values():
         dom = it['domain']
         if dom in 'AB':
