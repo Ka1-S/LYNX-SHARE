@@ -6081,7 +6081,7 @@ private:
         if (listedStepper (item)) // round 170c (#14): one value per notch; a trackpad's small deltas add up to one
         {
             const auto delta = std::abs (wheel.deltaY) >= std::abs (wheel.deltaX) ? wheel.deltaY : -wheel.deltaX;
-            if (delta == 0.0f || ui::wheelScrolling())
+            if (delta == 0.0f || ui::wheelScrolling() || ! ui::wheelGestureTakes (e, wheel))
                 return;
             const auto sign = wheel.isReversed ? -1.0f : 1.0f;
             if (! wheel.isSmooth)
