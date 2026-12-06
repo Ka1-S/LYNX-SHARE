@@ -12,6 +12,9 @@
 
 #include <juce_graphics/juce_graphics.h>
 
+#include <atomic>
+#include <typeinfo>
+
 #include "ui/PaintAB.h"
 
 namespace lynx::ui::paths
@@ -29,9 +32,35 @@ inline Scratch& scratch()
     return s;
 }
 
+// Is the context JUCE's software renderer? Asked per shape, so the answer is kept per context TYPE (round 190wa): a failing
+// dynamic_cast walks the class hierarchy comparing type names, ~30 ns per call with the Windows build's C++ runtime (zig,
+// x86_64-windows-gnu, libc++), where every window paints on Direct2D: thousands of shapes per Channel rack frame paid it
+// (0.1.34 RC, Windows). typeid of a polymorphic object is one load from its vtable, and one dynamic type has one type_info
+// object, so comparing the pointers gives exactly the dynamic_cast's answer for that type. One slot for the software
+// renderer, a few for the other context types (Direct2D's window and image contexts); atomics, as pictures may be painted
+// off the message thread. A slot overwritten by a race only costs one more dynamic_cast.
+inline bool softwareRenderer (juce::LowLevelGraphicsContext& context)
+{
+    static std::atomic<const std::type_info*> software { nullptr };
+    static std::atomic<const std::type_info*> others[4] {};
+    static std::atomic<unsigned> nextOther { 0 };
+    const auto* type = &typeid (context);
+    if (type == software.load (std::memory_order_relaxed))
+        return true;
+    for (auto& o : others)
+        if (type == o.load (std::memory_order_relaxed))
+            return false;
+    const auto isSoftware = dynamic_cast<juce::LowLevelGraphicsSoftwareRenderer*> (&context) != nullptr;
+    if (isSoftware)
+        software.store (type, std::memory_order_relaxed);
+    else
+        others[nextOther.fetch_add (1, std::memory_order_relaxed) % 4].store (type, std::memory_order_relaxed);
+    return isSoftware;
+}
+
 inline bool reuse (juce::Graphics& g)
 {
-    return ui::paintCache() && dynamic_cast<juce::LowLevelGraphicsSoftwareRenderer*> (&g.getInternalContext()) != nullptr;
+    return ui::paintCache() && softwareRenderer (g.getInternalContext());
 }
 
 // the shape's pixels lie inside its bounds; a stroke's within half its thickness of them (a miter a little more)
