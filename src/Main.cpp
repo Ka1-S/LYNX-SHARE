@@ -338,6 +338,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
 #include "core/SoundLibrary.h"
 #include "ui/MidiToolsPanel.h"
 #include "ui/FrameProbe.h"
+#include "ui/WindowFrames.h" // (round 190wd: --uiperf frames per native window)
 #include "ui/MotionOverlay.h"
 #include "ui/UiTrace.h"
 #include "core/MixerOps.h"
@@ -19497,6 +19498,7 @@ private:
                     rendered.clear();
                     frames.clear();
                     paintedPixels = 0.0;
+                    lynx::ui::windowframes::Registry::get().reset(); // (round 190wd: every native window's frames)
                     wallStart = juce::Time::getMillisecondCounterHiRes();
                     cpuStart = lynx::processCpuSeconds();
                     messageCpuStart = lynx::threadCpuSeconds();
@@ -19546,6 +19548,7 @@ private:
                      << "    timed here (event + paint + blit): " << stats (times)
                      << "\n    window frames (probe): " << lynx::ui::FrameStats::of (frames, wall).describe()
                      << ", painted " << juce::String (wall > 0.0 ? paintedPixels / wall / 1000.0 : 0.0, 2) << " Mpx/s"
+                     << [] { const auto t = lynx::ui::windowframes::Registry::get().describe ("    per "); return t.isEmpty() ? juce::String() : "\n" + t.trimEnd(); }()
                      << "\n    CPU " << juce::String (wall > 0.0 ? 100.0 * cpu / wall : 0.0, 0) << "% (process, " << juce::String (wall / 1000.0, 1) << " s), message thread "
                      << juce::String (wall > 0.0 ? 100.0 * messageCpu / wall : 0.0, 1) << "%, audio device "
                      << juce::String (audioLoadTicks > 0 ? 100.0 * audioLoadSum / audioLoadTicks : 0.0, 1) << "%\n";
@@ -19705,6 +19708,7 @@ private:
         };
 
         auto run = std::make_unique<UiPerf> (*this, report);
+        lynx::ui::windowframes::Registry::get().start(); // (round 190wd: a probe on every native window, ui/WindowFrames.h)
         mainWindow->onFrame = [r = run.get()] (double ms) { if (r->frame >= 0) r->rendered.push_back (ms); };
         // round 173f: every frame the window paints; a fader drag's moves count as shown when a frame covers the fader
         auto drag = std::make_shared<UiPerfDrag>();
@@ -20695,6 +20699,56 @@ private:
                                          return juce::String();
                                      } });
             run->steps.push_back ({ "q3 open: Pattern layout again", [ui, paintAll] { ui->setClipLaunchWorkflow (false); paintAll(); }, {}, 800 });
+        }
+        // round 190wd (0.1.35 performance audit): the views and gestures the steps above leave out - the Browser scrolled
+        // (stopped, then with the song playing), the workspace's panels laid out again as its width changes 4 px a frame (a
+        // panel resize: every docked panel placed again), the Tools guide's window, and a hosted plugin's own editor (the
+        // first plugin channel's) open while the song plays. LYNX_UIPERF_ONLY="q35" runs these alone.
+        {
+            auto playSong = [this] (bool song) {
+                engine->getTransport().songMode = song;
+                engine->rewind();
+                engine->play();
+            };
+            auto browserWheel = [wheelAt, ui, none] (int f) { wheelAt (ui->getBrowserForSnapshot(), 0.0f, f < 40 ? -0.15f : 0.15f, none); };
+            run->steps.push_back ({ "q35 browser scroll down/up, stopped", [this, ui] {
+                                       engine->stop();
+                                       ui->showDesktopForSnapshot (false);
+                                   }, browserWheel, 80 });
+            run->steps.push_back ({ "q35 browser scroll down/up, song playing", [playSong] { playSong (true); }, browserWheel, 80 });
+            auto workspaceBounds = std::make_shared<juce::Rectangle<int>>();
+            run->steps.push_back ({ "q35 panels resized (the workspace narrower, then wider), song playing", [ui, workspaceBounds] {
+                                       *workspaceBounds = ui->getWorkspaceForSnapshot().getBounds();
+                                   },
+                                     [ui, workspaceBounds] (int f) {
+                                         ui->getWorkspaceForSnapshot().setBounds (workspaceBounds->withTrimmedRight (6 * (f < 30 ? f : 60 - f)));
+                                     }, 60, [ui, workspaceBounds] {
+                                         ui->getWorkspaceForSnapshot().setBounds (*workspaceBounds);
+                                         return juce::String();
+                                     } });
+            run->steps.push_back ({ "q35 open: Tools guide window", [this, ui] {
+                                       engine->stop();
+                                       ui->showToolsGuide();
+                                   }, {}, 1500 });
+            run->steps.push_back ({ "q35 Tools guide open, song playing", [playSong] { playSong (true); }, {}, 3000, [this, ui] {
+                                       engine->stop();
+                                       ui->getToolsGuide().closeWindow();
+                                       return juce::String();
+                                   } });
+            auto pluginChannel = std::make_shared<int> (-1);
+            run->steps.push_back ({ "q35 open: a hosted plugin's editor", [this, ui, pluginChannel] {
+                                       engine->stop();
+                                       const auto& channels = engine->getSong().channels;
+                                       for (int c = 0; c < (int) channels.size() && *pluginChannel < 0; ++c)
+                                           if (channels[(std::size_t) c].instrument == lynx::InstrumentKind::plugin)
+                                               *pluginChannel = c;
+                                       if (*pluginChannel >= 0)
+                                           ui->getRackForSnapshot().showEditor (*pluginChannel);
+                                   }, {}, 2000, [pluginChannel] { return "    plugin channel " + juce::String (*pluginChannel) + "\n"; } });
+            run->steps.push_back ({ "q35 hosted plugin's editor open, song playing", [playSong] { playSong (true); }, {}, 4000, [this] {
+                                       engine->stop();
+                                       return juce::String();
+                                   } });
         }
         // LYNX_UIPERF_ONLY=text: only the steps whose name has that text (round 190ry: "a|b|c", any of them)
         if (const auto only = juce::SystemStats::getEnvironmentVariable ("LYNX_UIPERF_ONLY", {}); only.isNotEmpty())

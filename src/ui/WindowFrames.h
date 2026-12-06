@@ -1,0 +1,234 @@
+#pragma once
+
+// Frame times per native window (round 190wd, the 0.1.35 performance audit). ui/FrameProbe.h's probe sits on the main
+// window only, but on Windows the docked panels (Playlist, Channel rack, Piano roll, Mixer, Browser and the plugin windows
+// are native child windows there, ui/NativeChild.h) and every detached window (Settings, the Tools guide, effect editors)
+// paint and present on their own: their frames never reached it, so --uiperf's "window frames" line on Windows was the
+// toolbar's and the hint bar's rate, not the Playlist's. While on, every window LYNX has on the desktop gets a probe of its
+// own (the same transparent, never-drawn FrameProbe, on top of that window's content), and the report has, per window, the
+// frames, the gaps between them (p50 / p95 / p99 / max) and the vertical blanks it missed while it moved (gaps up to 100 ms:
+// longer ones are a pause or a hitch, counted by the hitch columns).
+// On only with --uiperf (each step's "per window" lines) or LYNX_TRACE_UI (ui.log: one line per window every 5 s). Off,
+// nothing is made: no timer, no probe, no listener.
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include "ui/FrameProbe.h"
+#include "ui/FrameTicker.h"
+#include "ui/NativeChild.h"
+#include "ui/UiTrace.h"
+
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <typeinfo>
+#include <vector>
+
+namespace lynx::ui::windowframes
+{
+// Per-window frame numbers of one span (pure: tests and --uiperf). `times`: the frames' times (ms, ascending); `periodMs`:
+// the display's frame period (0: unknown, no missed count).
+struct Numbers
+{
+    FrameStats stats;
+    int missed = 0, periods = 0; // vertical blanks missed / passed, in gaps up to 100 ms
+
+    static Numbers of (const std::vector<double>& times, double spanMs, double periodMs)
+    {
+        Numbers n;
+        n.stats = FrameStats::of (times, spanMs);
+        if (periodMs <= 0.0)
+            return n;
+        for (std::size_t i = 1; i < times.size(); ++i)
+            if (const auto gap = times[i] - times[i - 1]; gap <= 100.0)
+            {
+                const auto blanks = std::max (1, (int) std::lround (gap / periodMs));
+                n.periods += blanks;
+                n.missed += blanks - 1;
+            }
+        return n;
+    }
+
+    juce::String describe() const
+    {
+        return juce::String (stats.frames) + " frames, " + juce::String (stats.fps, 1) + " fps, gap p50 " + juce::String (stats.p50, 1) + " / p95 "
+               + juce::String (stats.p95, 1) + " / p99 " + juce::String (stats.p99, 1) + " / max " + juce::String (stats.max, 1) + " ms, > 33 ms "
+               + juce::String (stats.hitches33) + ", > 50 ms " + juce::String (stats.hitches)
+               + (periods > 0 ? ", missed vblanks " + juce::String (missed) + " of " + juce::String (periods) + " ("
+                                    + juce::String (100.0 * (double) missed / (double) periods, 1) + " %)"
+                              : juce::String());
+    }
+};
+
+class Registry final : public juce::DeletedAtShutdown, private juce::Timer, private juce::ComponentListener
+{
+public:
+    // (deleted with JUCE's other shutdown objects, while the message thread and its timers still exist)
+    static Registry& get()
+    {
+        if (instance() == nullptr)
+            instance() = new Registry();
+        return *instance();
+    }
+
+    // --uiperf: probes on every window from now on (message thread)
+    void start()
+    {
+        if (! running)
+        {
+            running = true;
+            scan();
+            startTimer (250);
+        }
+    }
+    // LYNX_TRACE_UI: the same, plus a line per window in ui.log every 5 s
+    void startTrace()
+    {
+        tracing = true;
+        start();
+        reset();
+    }
+
+    // A new span: every window's frames cleared (and new windows probed)
+    void reset()
+    {
+        scan();
+        for (auto& w : windows)
+        {
+            w->times.clear();
+            w->pixels = 0.0;
+        }
+        spanStart = juce::Time::getMillisecondCounterHiRes();
+    }
+
+    // One line per window that painted two frames or more since reset(), the busiest first
+    juce::String describe (const juce::String& indent = "    ") const
+    {
+        const auto span = juce::Time::getMillisecondCounterHiRes() - spanStart;
+        const auto period = FrameTicker::displayPeriodMs();
+        std::vector<const Window*> busy;
+        for (const auto& w : windows)
+            if (w->times.size() >= 2)
+                busy.push_back (w.get());
+        std::sort (busy.begin(), busy.end(), [] (const Window* a, const Window* b) { return a->times.size() > b->times.size(); });
+        juce::String text;
+        for (const auto* w : busy)
+            text << indent << "window \"" << w->name << "\": " << Numbers::of (w->times, span, period).describe() << ", painted "
+                 << juce::String (span > 0.0 ? w->pixels / span / 1000.0 : 0.0, 2) << " Mpx/s\n";
+        return text;
+    }
+
+    int probedWindows() const noexcept { return (int) windows.size(); }
+
+private:
+    struct Window
+    {
+        juce::Component::SafePointer<juce::Component> owner;
+        std::unique_ptr<FrameProbe> probe;
+        juce::String name;
+        std::vector<double> times;
+        double pixels = 0.0;
+    };
+
+    static Registry*& instance()
+    {
+        static Registry* r = nullptr;
+        return r;
+    }
+
+    Registry() = default;
+    ~Registry() override
+    {
+        instance() = nullptr;
+        stopTimer();
+        for (auto& w : windows)
+            if (w->owner != nullptr)
+                w->owner->removeComponentListener (this);
+    }
+
+    static juce::String nameOf (juce::Component& c)
+    {
+        auto name = c.getName();
+        if (name.isEmpty())
+            name = c.getTitle();
+        if (name.isEmpty())
+        {
+            // the class name, from the mangled one ("N4lynx17PlaylistComponentE" -> "PlaylistComponent")
+            juce::String raw (typeid (c).name());
+            juce::String last;
+            for (int i = 0; i < raw.length();)
+                if (juce::CharacterFunctions::isDigit (raw[i]))
+                {
+                    auto len = 0;
+                    while (i < raw.length() && juce::CharacterFunctions::isDigit (raw[i]))
+                        len = len * 10 + (raw[i++] - '0');
+                    last = raw.substring (i, i + len);
+                    i += len;
+                }
+                else
+                    ++i;
+            name = last.isNotEmpty() ? last : raw;
+        }
+        return (nativechild::isAttached (c) ? "docked " : "") + name;
+    }
+
+    // Menus, tooltips and the probes' own kind are left alone (a menu's window lays out its children itself)
+    static bool wanted (juce::Component& c)
+    {
+        if (dynamic_cast<juce::TooltipWindow*> (&c) != nullptr || dynamic_cast<FrameProbe*> (&c) != nullptr)
+            return false;
+        const juce::String type (typeid (c).name());
+        return ! type.containsIgnoreCase ("MenuWindow") && ! type.containsIgnoreCase ("PopupMenu") && ! type.containsIgnoreCase ("Overlay");
+    }
+
+    void scan()
+    {
+        // windows that went away: their probe was taken off by the window's own destructor
+        windows.erase (std::remove_if (windows.begin(), windows.end(), [] (const std::unique_ptr<Window>& w) { return w->owner == nullptr; }), windows.end());
+        auto& desktop = juce::Desktop::getInstance();
+        for (int i = 0; i < desktop.getNumComponents(); ++i)
+        {
+            auto* c = desktop.getComponent (i);
+            if (c == nullptr || ! wanted (*c)
+                || std::any_of (windows.begin(), windows.end(), [c] (const std::unique_ptr<Window>& w) { return w->owner.getComponent() == c; }))
+                continue;
+            auto w = std::make_unique<Window>();
+            w->owner = c;
+            w->name = nameOf (*c);
+            w->probe = std::make_unique<FrameProbe>();
+            w->probe->onFrame = [entry = w.get()] (double now, juce::Rectangle<int> area) {
+                entry->times.push_back (now);
+                entry->pixels += (double) area.getWidth() * (double) area.getHeight();
+            };
+            c->addChildComponent (*w->probe);
+            w->probe->setBounds (c->getLocalBounds());
+            w->probe->setVisible (true);
+            c->addComponentListener (this);
+            windows.push_back (std::move (w));
+        }
+    }
+
+    void componentMovedOrResized (juce::Component& c, bool, bool wasResized) override
+    {
+        if (wasResized)
+            for (auto& w : windows)
+                if (w->owner.getComponent() == &c && w->probe != nullptr)
+                    w->probe->setBounds (c.getLocalBounds());
+    }
+
+    void timerCallback() override
+    {
+        scan();
+        if (tracing && uitrace::enabled() && juce::Time::getMillisecondCounterHiRes() - spanStart >= 5000.0)
+        {
+            if (const auto text = describe ("  "); text.isNotEmpty())
+                uitrace::append ("windows, last 5 s:\n" + text.trimEnd());
+            reset();
+        }
+    }
+
+    std::vector<std::unique_ptr<Window>> windows;
+    double spanStart = 0.0;
+    bool running = false, tracing = false;
+};
+} // namespace lynx::ui::windowframes

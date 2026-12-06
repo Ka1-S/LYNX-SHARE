@@ -139,6 +139,10 @@ public:
         static const bool on = std::getenv ("LYNX_UIPERF_TICKERS") != nullptr || std::getenv ("LYNX_TICKER_LOG") != nullptr;
         return on;
     }
+    // the display's frame period (ms) measured from the vertical blanks; 0 before the first one (round 190wd: the
+    // per-window frame report's missed vertical blanks, ui/WindowFrames.h)
+    static double displayPeriodMs() { return framePeriodMs(); }
+
     static std::map<std::string, std::pair<long long, long long>>& perOwner()
     {
         static std::map<std::string, std::pair<long long, long long>> m;
