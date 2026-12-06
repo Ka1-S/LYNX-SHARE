@@ -1441,6 +1441,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     if (startupMark != nullptr) startupMark ("main window: live sessions, the rest of the constructor");
     // issue #322 (round 190sw): the window is built, its menus may go to macOS's menu bar (after the window shows)
     menusReady = true;
+    // issue #433 (round 190vu): the pinned actions' states, now that every menu can be built (refreshPinStates)
+    refreshPinStates();
     juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this)] {
         if (safe != nullptr)
             safe->applyMacMenu();
@@ -13269,7 +13271,8 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             online.addItem (tr ("Send my part back..."), guestCopy, false, [this] { sessionui::sendPartBack (sessionContext()); });
             online.addItem (tr ("Merge a part..."), ! guestCopy, false, [this] { sessionui::mergePart (sessionContext()); });
             online.addSeparator();
-            liveui::addMenuItems (online, liveContext());
+            if (live != nullptr) // (issue #433, round 190vu: a menu built before the live session manager exists has no live items)
+                liveui::addMenuItems (online, liveContext());
             menu.addSubMenu (tr ("Online session"), online);
         }
 
