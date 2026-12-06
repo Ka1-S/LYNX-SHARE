@@ -1,5 +1,6 @@
 #include "RemotePluginControl.h"
 #include "AudioEngine.h"
+#include "engine/RemoteError.h"
 #include "core/Effects.h"
 #include "core/MixerOps.h"
 #include "core/PluginLayout.h"
@@ -112,6 +113,11 @@ bool hosted (const Song& song, const Target& t)
 {
     return t.instrument || song.mixer[(std::size_t) t.mixer].effects[(std::size_t) t.effect].kind == EffectKind::plugin;
 }
+juce::String pluginId (const Song& song, const Target& t)
+{
+    return hosted (song, t) ? text (pluginRef (song, t).id)
+                            : "native:" + juce::String ((int) song.mixer[(std::size_t) t.mixer].effects[(std::size_t) t.effect].kind);
+}
 struct Hosted
 {
     std::shared_ptr<Instrument> instrumentOwner;
@@ -179,10 +185,14 @@ bool readOnly (juce::AudioProcessorParameter& p)
 {
     return ((int) p.getCategory() >> 16) == 2; // JUCE meter categories
 }
-juce::var hostedParameter (juce::AudioProcessorParameter& p, int i)
+juce::String parameterId (juce::AudioProcessorParameter& p, int i)
 {
     auto* stable = dynamic_cast<juce::HostedAudioProcessorParameter*> (&p);
-    auto result = object ({ { "index", i }, { "parameterId", stable != nullptr ? stable->getParameterID() : juce::String (i) },
+    return stable != nullptr ? stable->getParameterID() : juce::String (i);
+}
+juce::var hostedParameter (juce::AudioProcessorParameter& p, int i)
+{
+    auto result = object ({ { "index", i }, { "parameterId", parameterId (p, i) },
                            { "name", p.getName (256) }, { "value", p.getValue() }, { "minimum", 0.0 }, { "maximum", 1.0 },
                            { "defaultValue", p.getDefaultValue() }, { "displayValue", p.getText (p.getValue(), 256) },
                            { "label", p.getLabel() }, { "readOnly", readOnly (p) }, { "automatable", p.isAutomatable() },
@@ -201,12 +211,13 @@ float nativeValue (const EffectSlot& slot, int parameter)
     return plugui::stateIndex (slot.kind, parameter) >= 0 ? plugui::stateValue01 (slot.kind, parameter, slot.state)
                                                         : slot.params[(std::size_t) parameter];
 }
+juce::String nativeParameterId (int i) { return "native:" + juce::String (i); }
 juce::var nativeParameter (const EffectSlot& slot, int i, double bpm)
 {
     const auto stateIndex = plugui::stateIndex (slot.kind, i);
     const auto value = nativeValue (slot, i);
     juce::String display;
-    auto result = object ({ { "index", i }, { "parameterId", "native:" + juce::String (i) },
+    auto result = object ({ { "index", i }, { "parameterId", nativeParameterId (i) },
                            { "name", plugui::paramName (slot.kind, i) }, { "value", value }, { "minimum", 0.0 },
                            { "maximum", 1.0 }, { "readOnly", false }, { "label", "" } });
     if (stateIndex >= 0)
@@ -237,7 +248,7 @@ juce::var describe (AudioEngine& engine, const Target& t, bool withParameters, i
     {
         const auto& ref = pluginRef (song, t);
         result.getDynamicObject()->setProperty ("name", text (ref.name));
-        result.getDynamicObject()->setProperty ("pluginId", text (ref.id));
+        result.getDynamicObject()->setProperty ("pluginId", pluginId (song, t));
         result.getDynamicObject()->setProperty ("type", "hosted");
         try
         {
@@ -259,7 +270,7 @@ juce::var describe (AudioEngine& engine, const Target& t, bool withParameters, i
     {
         const auto& slot = song.mixer[(std::size_t) t.mixer].effects[(std::size_t) t.effect];
         result.getDynamicObject()->setProperty ("name", effectInfo (slot.kind).name);
-        result.getDynamicObject()->setProperty ("pluginId", "native:" + juce::String ((int) slot.kind));
+        result.getDynamicObject()->setProperty ("pluginId", pluginId (song, t));
         result.getDynamicObject()->setProperty ("type", "native");
         result.getDynamicObject()->setProperty ("available", true);
         count = plugui::paramCount (slot.kind);
@@ -320,13 +331,66 @@ juce::var catalog (AudioEngine& engine, const juce::var& args)
     if (offset + limit < all.size()) result.getDynamicObject()->setProperty ("nextOffset", offset + limit);
     return result;
 }
-struct Change { int index = 0; float value = 0, expected = 0; };
+struct Change { int index = 0; float value = 0, expected = 0, current = 0; juce::String id; bool byId = false; };
+// Index of the only parameter whose ID is `id`; -1 when none has it, -2 when several share it.
+int findParameter (int count, const std::function<juce::String (int)>& idAt, const juce::String& id)
+{
+    int found = -1;
+    for (int i = 0; i < count; ++i)
+        if (idAt (i) == id)
+        {
+            if (found >= 0) return -2;
+            found = i;
+        }
+    return found;
+}
+// Finds a change's parameter in an instance of the plugin (staged, restored or running after the
+// commit). A change named by parameterId must match one unique ID here, so a repeated ID is
+// refused instead of written at a lookalike position. A change named only by index keeps its
+// position when that position still carries the observed ID, which preserves writes to plugins
+// that repeat IDs. Returns -1 when the instance does not expose the parameter, -2 when several
+// of its parameters share the ID.
+int locate (const juce::Array<juce::AudioProcessorParameter*>& list, const Change& change)
+{
+    if (! change.byId && change.index < list.size() && parameterId (*list[change.index], change.index) == change.id)
+        return change.index;
+    return findParameter (list.size(), [&] (int i) { return parameterId (*list[i], i); }, change.id);
+}
+juce::var appliedParameter (const juce::var& parameter)
+{
+    return object ({ { "index", parameter["index"] }, { "parameterId", parameter["parameterId"] },
+                     { "value", parameter["value"] }, { "displayValue", parameter["displayValue"] } });
+}
+juce::var parametersResult (const Target& t, int requested, bool committed, const std::function<juce::Array<juce::var>()>& readback)
+{
+    try
+    {
+        return object ({ { "target", t.value() }, { "changed", requested }, { "committed", committed }, { "parameters", readback() } });
+    }
+    catch (...)
+    {
+        // After a commit a refusal would hide an edit that is already in the project.
+        if (committed)
+            throw RemoteError ("uncertain", "The plugin edit committed but its parameters could not be read back; inspect before retrying", true);
+        throw;
+    }
+}
 juce::var setParameters (AudioEngine& engine, const juce::var& args, const std::function<bool()>& cancelled)
 {
-    fields (args, { "target", "parameters", "expectedProjectId", "expectedRevision", "expectedEpoch" });
+    fields (args, { "target", "parameters", "expectedPluginId", "expectedProjectId", "expectedRevision", "expectedEpoch" });
     const auto t = target (engine.getSong(), args["target"]);
     const auto* list = args["parameters"].getArray();
     if (list == nullptr || list->isEmpty() || list->size() > 64) invalid ("parameters must contain 1..64 changes");
+    // The target is only an observed location; parameter IDs are meaningful for the plugin they were read from.
+    const auto byPluginId = args.hasProperty ("expectedPluginId");
+    if (byPluginId)
+    {
+        const auto& expected = args["expectedPluginId"];
+        if (! expected.isString() || expected.toString().isEmpty() || expected.toString().length() > 4096)
+            invalid ("expectedPluginId must be a pluginId returned by plugin.inspect");
+        if (expected.toString() != pluginId (engine.getSong(), t))
+            throw RemoteError ("changed", "A different plugin is at this target; inspect it again");
+    }
     std::set<int> seen;
     std::vector<Change> changes;
     const auto isHosted = hosted (engine.getSong(), t);
@@ -334,18 +398,71 @@ juce::var setParameters (AudioEngine& engine, const juce::var& args, const std::
     const auto& song = engine.getSong();
     const auto* slot = ! t.instrument ? &song.mixer[(std::size_t) t.mixer].effects[(std::size_t) t.effect] : nullptr;
     const auto count = isHosted ? live->instance().getParameters().size() : plugui::paramCount (slot->kind);
+    const auto idAt = [&] (int i) { return isHosted ? parameterId (*live->instance().getParameters()[i], i) : nativeParameterId (i); };
     for (const auto& entry : *list)
     {
-        fields (entry, { "index", "value", "expectedValue" });
-        Change change { index (entry, "index", count), (float) number (entry, "value", 0, 1), (float) number (entry, "expectedValue", 0, 1) };
-        if (! seen.insert (change.index).second) invalid ("A parameter index may occur only once");
+        fields (entry, { "index", "parameterId", "value", "expectedValue" });
+        if (entry.hasProperty ("index") == entry.hasProperty ("parameterId")) invalid ("Each change needs exactly one of index or parameterId");
+        Change change;
+        if (entry.hasProperty ("parameterId"))
+        {
+            change.byId = true;
+            if (! byPluginId) invalid ("parameterId requires expectedPluginId from plugin.inspect");
+            const auto& id = entry["parameterId"];
+            if (! id.isString() || id.toString().isEmpty() || id.toString().length() > 4096)
+                invalid ("parameterId must be a parameterId returned by plugin.inspect");
+            change.index = findParameter (count, idAt, id.toString());
+            if (change.index == -1) invalid ("No parameter has this parameterId; inspect the plugin again");
+            if (change.index == -2) invalid ("Several parameters share this parameterId; use its index from plugin.inspect");
+        }
+        else change.index = index (entry, "index", count);
+        change.id = idAt (change.index);
+        change.value = (float) number (entry, "value", 0, 1);
+        change.expected = (float) number (entry, "expectedValue", 0, 1);
+        if (! seen.insert (change.index).second) invalid ("A parameter may occur only once");
         const auto value = isHosted ? live->instance().getParameters()[change.index]->getValue() : nativeValue (*slot, change.index);
         if (isHosted && readOnly (*live->instance().getParameters()[change.index])) invalid ("A read-only meter parameter cannot be changed");
         if (! std::isfinite (value) || std::abs (value - change.expected) > 0.000001f)
             invalid ("A parameter changed since it was read; inspect the plugin again");
+        change.current = value;
         changes.push_back (change);
     }
     checkCancelled (cancelled);
+    // Restating the observed values must not rewrite the saved device state: staging a fresh
+    // plugin would turn its empty persisted state into a captured blob without a parameter change.
+    const auto unchanged = std::all_of (changes.begin(), changes.end(), [] (const Change& change) { return change.value == change.current; });
+    if (unchanged)
+    {
+        checkCommit (engine, args, cancelled);
+        return parametersResult (t, (int) changes.size(), false, [&] {
+            juce::Array<juce::var> result;
+            if (isHosted)
+            {
+                const auto now = running (engine, t);
+                const auto& parameters = now.instance().getParameters();
+                for (const auto& change : changes)
+                {
+                    const auto p = locate (parameters, change);
+                    if (p == -2) invalid ("Several parameters share this parameterId; inspect the plugin again");
+                    if (p < 0 || parameters[p]->getValue() != change.current)
+                        invalid ("A parameter changed since it was read; inspect the plugin again");
+                    result.add (appliedParameter (hostedParameter (*parameters[p], p)));
+                }
+            }
+            else
+            {
+                const auto& now = engine.getSong();
+                const auto& effect = now.mixer[(std::size_t) t.mixer].effects[(std::size_t) t.effect];
+                for (const auto& change : changes)
+                {
+                    if (nativeValue (effect, change.index) != change.current)
+                        invalid ("A parameter changed since it was read; inspect the plugin again");
+                    result.add (appliedParameter (nativeParameter (effect, change.index, now.bpm)));
+                }
+            }
+            return result;
+        });
+    }
     if (isHosted)
     {
         auto ref = pluginRef (song, t);
@@ -355,12 +472,22 @@ juce::var setParameters (AudioEngine& engine, const juce::var& args, const std::
         auto staged = staging (engine, t, ref);
         checkCancelled (cancelled);
         if (staged.instance().getParameters().size() != count) invalid ("Staged plugin exposes different parameters; no changes made");
-        for (const auto& change : changes)
-            if (std::abs (staged.instance().getParameters()[change.index]->getValue() - change.expected) > 0.000001f)
-                invalid ("Plugin state did not reproduce the observed parameters; no changes made");
+        std::vector<int> at;
+        at.reserve (changes.size());
+        std::set<int> stagedSeen;
         for (const auto& change : changes)
         {
-            staged.set (change.index, change.value);
+            const auto s = locate (staged.instance().getParameters(), change);
+            if (s == -2) invalid ("Several parameters share this parameterId; no changes made");
+            if (s < 0) invalid ("Staged plugin exposes different parameters; no changes made");
+            if (! stagedSeen.insert (s).second) invalid ("Two changes address the same parameter; inspect the plugin again");
+            if (std::abs (staged.instance().getParameters()[s]->getValue() - change.expected) > 0.000001f)
+                invalid ("Plugin state did not reproduce the observed parameters; no changes made");
+            at.push_back (s);
+        }
+        for (std::size_t i = 0; i < changes.size(); ++i)
+        {
+            staged.set (at[i], changes[i].value);
             if (staged.crashed()) invalid ("The plugin rejected staged parameter changes; no project changes made");
         }
         staged.flushStagedParameters (song.bpm);
@@ -368,14 +495,14 @@ juce::var setParameters (AudioEngine& engine, const juce::var& args, const std::
         checkCancelled (cancelled);
         std::vector<float> desired;
         desired.reserve (changes.size());
-        for (const auto& change : changes)
+        for (std::size_t i = 0; i < changes.size(); ++i)
         {
-            const auto* parameter = staged.instance().getParameters()[change.index];
+            const auto* parameter = staged.instance().getParameters()[at[i]];
             const auto value = parameter->getValue();
             if (! std::isfinite (value)) invalid ("The staged plugin returned an invalid parameter value");
             const auto steps = parameter->getNumSteps();
             const auto tolerance = steps > 1 && steps < 1000000 ? 0.5f / (float) (steps - 1) + 0.000001f : 0.000001f;
-            if (std::abs (value - change.value) > tolerance)
+            if (std::abs (value - changes[i].value) > tolerance)
                 invalid ("The plugin did not apply the staged parameter value; no project changes made");
             desired.push_back (value);
         }
@@ -391,12 +518,19 @@ juce::var setParameters (AudioEngine& engine, const juce::var& args, const std::
                 return false;
             }
             for (std::size_t i = 0; i < changes.size(); ++i)
-                if (! std::isfinite (parameters[changes[i].index]->getValue())
-                    || std::abs (parameters[changes[i].index]->getValue() - desired[i]) > 0.000001f)
+            {
+                const auto p = locate (parameters, changes[i]);
+                if (p < 0)
+                {
+                    why = p == -2 ? "Restored plugin exposes an ambiguous parameterId" : "Restored plugin exposes different parameters";
+                    return false;
+                }
+                if (! std::isfinite (parameters[p]->getValue()) || std::abs (parameters[p]->getValue() - desired[i]) > 0.000001f)
                 {
                     why = "Plugin state did not retain staged parameter changes";
                     return false;
                 }
+            }
             return true;
         };
         if (! engine.getPluginHost().preloadChecked (ref, engine.getTransport().sampleRate.load(), error, verified))
@@ -404,29 +538,50 @@ juce::var setParameters (AudioEngine& engine, const juce::var& args, const std::
         const auto rate = engine.getTransport().sampleRate.load();
         const juce::ScopeGuard discardPrepared { [&] { engine.getPluginHost().discardPreloaded (ref, rate); } };
         checkCommit (engine, args, cancelled);
+        if (&running (engine, t).instance() != &live->instance()) invalid ("The plugin changed while preparing the edit; inspect it again");
         const auto stillBefore = live->capture();
         if (! stillBefore || *stillBefore != *before) invalid ("The plugin changed while preparing the edit; inspect it again");
-        engine.editSongRemoteTransaction ([t, ref] (Song& edited) { pluginRef (edited, t).state = ref.state; }, cancelled);
-    }
-    else
-    {
-        auto replacement = *slot;
-        for (const auto& change : changes)
-            if (const auto s = plugui::stateIndex (replacement.kind, change.index); s >= 0)
+        const auto committed = engine.editSongRemoteTransaction ([t, ref] (Song& edited) { pluginRef (edited, t).state = ref.state; }, cancelled);
+        return parametersResult (t, (int) changes.size(), committed, [&] {
+            const auto now = running (engine, t);
+            const auto& parameters = now.instance().getParameters();
+            juce::Array<juce::var> result;
+            for (std::size_t i = 0; i < changes.size(); ++i)
             {
-                const auto* table = stateparams::tableFor (replacement.kind);
-                replacement.state = table->with (replacement.state, s, plugui::stateRaw (replacement.kind, change.index, change.value));
-                if (! table->get (replacement.state, s)) invalid ("This state-backed parameter cannot be edited in this slot");
+                const auto p = locate (parameters, changes[i]);
+                if (p == -2) invalid ("Several parameters share this parameterId; inspect the plugin again");
+                if (p < 0 || ! std::isfinite (parameters[p]->getValue()) || std::abs (parameters[p]->getValue() - desired[i]) > 0.000001f)
+                    invalid ("The plugin does not report the requested parameter values; no project changes made");
+                result.add (appliedParameter (hostedParameter (*parameters[p], p)));
             }
-            else replacement.params[(std::size_t) change.index] = change.value;
-        checkCommit (engine, args, cancelled);
-        engine.editSongRemoteTransaction ([t, replacement = std::move (replacement)] (Song& edited) {
-            auto& effect = edited.mixer[(std::size_t) t.mixer].effects[(std::size_t) t.effect];
-            effect.params = replacement.params;
-            effect.state = replacement.state;
-        }, cancelled);
+            return result;
+        });
     }
-    return object ({ { "target", t.value() }, { "changed", (int) changes.size() } });
+    auto replacement = *slot;
+    for (const auto& change : changes)
+        if (const auto s = plugui::stateIndex (replacement.kind, change.index); s >= 0)
+        {
+            const auto* table = stateparams::tableFor (replacement.kind);
+            replacement.state = table->with (replacement.state, s, plugui::stateRaw (replacement.kind, change.index, change.value));
+            if (! table->get (replacement.state, s)) invalid ("This state-backed parameter cannot be edited in this slot");
+        }
+        else replacement.params[(std::size_t) change.index] = change.value;
+    const auto kind = replacement.kind;
+    checkCommit (engine, args, cancelled);
+    const auto committed = engine.editSongRemoteTransaction ([t, replacement = std::move (replacement)] (Song& edited) {
+        auto& effect = edited.mixer[(std::size_t) t.mixer].effects[(std::size_t) t.effect];
+        effect.params = replacement.params;
+        effect.state = replacement.state;
+    }, cancelled);
+    return parametersResult (t, (int) changes.size(), committed, [&] {
+        // The transaction replaced the song, so `slot` no longer points into it.
+        const auto& now = engine.getSong();
+        const auto& effect = now.mixer[(std::size_t) t.mixer].effects[(std::size_t) t.effect];
+        if (effect.kind != kind) invalid ("The native effect changed during the edit; no project changes made");
+        juce::Array<juce::var> result;
+        for (const auto& change : changes) result.add (appliedParameter (nativeParameter (effect, change.index, now.bpm)));
+        return result;
+    });
 }
 EffectSlot effectFor (AudioEngine& engine, const juce::String& id)
 {
