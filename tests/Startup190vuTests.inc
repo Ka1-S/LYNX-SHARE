@@ -76,6 +76,23 @@ TEST (startup190vu_set_aside_names)
     CHECK (std::find (files.begin(), files.end(), "ui-options.txt") == files.end()); // (the settings themselves stay)
 }
 
+// Issue #433's cause (source checks): the pinned actions' states are never asked while MainComponent's constructor runs
+// (a pin of the File menu built the File menu, whose Online session items used the live session manager before it was
+// made: SIGSEGV at every start of 0.1.33), and the File menu leaves its live items out while there is no manager. The
+// real start on his settings runs in --selftest "round190vu" (src/Round190vuCheck.inc, src/Issue433UiOptions.inc).
+TEST (startup190vu_433_pins_wait_for_the_constructor)
+{
+    const auto pins = startup190vu::sourceText ("ui/Customise190ss.inc");
+    const auto component = startup190vu::sourceText ("ui/MainComponent.cpp");
+    CHECK (! pins.empty() && ! component.empty());
+    const auto at = pins.find ("void MainComponent::refreshPinStates()");
+    CHECK (at != std::string::npos);
+    CHECK (pins.find ("if (! menusReady || toolbarLayout.pins.empty() || ! toolbarextras::pinnedActions)", at) != std::string::npos);
+    const auto ready = component.find ("    menusReady = true;\n");
+    CHECK (ready != std::string::npos && component.find ("refreshPinStates();", ready) < component.find ("MainComponent::~MainComponent()"));
+    CHECK (component.find ("if (live != nullptr) // (issue #433") != std::string::npos);
+}
+
 // The places that read the last session or the plugins at start honour the safe start (source checks)
 TEST (startup190vu_safe_start_is_honoured_at_start)
 {
