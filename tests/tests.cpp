@@ -17698,6 +17698,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Mixer168hTests.inc"
 #include "Mute53fTests.inc"
 #include "Issue32cTests.inc"
+#include "Wheel190vyTests.inc"
 #include "Drumaxx169eTests.inc"
 #include "PatternBlocks170fTests.inc"
 #include "Mixfx170bTests.inc"

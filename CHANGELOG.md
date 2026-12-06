@@ -112,6 +112,11 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   the edit snapshot skips sorting notes that are already in order. Every note is kept; the sound is the same.
 
 **Fixed**
+- **Scrolling a page with the wheel no longer turns the knobs it passes over** (#437): in Settings › Theme › Adjustments,
+  and in every other scrolling view (Settings pages, mixer, channel settings, plugin editors, Browser), a wheel or trackpad
+  gesture that starts on blank space keeps scrolling the page, however many knobs and sliders pass under the pointer; a
+  knob or slider takes the wheel only when the gesture started on it (a pause of 300 ms starts a new gesture). Controls
+  that are not in a scrolling view still turn with the wheel, as in FL.
 - A start that does not finish no longer stops the next ones (#433). When the last session ended before LYNX had
   finished starting (killed, crashed or hung before its window was up), the next start is a **safe start**: LYNX's
   default project instead of the start-up project, no start page, the window's default place and panel layout (the old

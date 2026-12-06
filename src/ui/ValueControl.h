@@ -117,6 +117,13 @@ double wheelNotchSize() noexcept;
 // view instead of changing (wheelValue gives nothing).
 void noteWheelScroll() noexcept;
 bool wheelScrolling() noexcept;
+// Round 190vy (issue #437): inside a scrolling view (a Viewport that can scroll) a control takes the wheel only when the
+// wheel gesture (events less than 300 ms apart) started on it; else the view scrolls (the event goes to it) and this is false.
+// wheelValue asks it itself; a control that reads the wheel on its own asks it first.
+bool wheelGestureTakes (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel);
+// Checks only: a wheel event at `position` (the component's own coordinates) at time `ms`, delivered as the Desktop does
+// (the global listeners, then the component's handler, which bubbles up the parents).
+void sendWheelForTests (juce::Component& target, juce::Point<float> position, juce::int64 ms, const juce::MouseWheelDetails& wheel);
 
 // The right-click menu. `set` receives the new value (typed or reset). `engine` may be null when the
 // control cannot be automated.
