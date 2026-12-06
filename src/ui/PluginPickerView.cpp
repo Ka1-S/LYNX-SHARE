@@ -11,6 +11,7 @@
 #include "ui/QuickPick.h"
 #include "ui/Theme.h"
 #include "ui/ValueControl.h"
+#include "ui/Motion.h" // (round 190wd)
 
 #if JUCE_WINDOWS
  #ifndef WIN32_LEAN_AND_MEAN
@@ -145,7 +146,9 @@ public:
         setWantsKeyboardFocus (true);
         setOpaque (true);
         collectTiles();
-        setAlpha (0.0f); // FL fades the picker in; the mouse waits until it is mostly there
+        // FL fades the picker in; the mouse waits until it is mostly there (round 190wd: not with Settings › General ›
+        // Animations off, which snaps every other fade)
+        setAlpha (ui::motion::enabled() ? 0.0f : 1.0f);
         openedAt = t0;
         startTimerHz (60);
         buildMs = juce::Time::getMillisecondCounterHiRes() - t0;
