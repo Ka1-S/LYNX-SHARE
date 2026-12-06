@@ -53,6 +53,10 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   the edit snapshot skips sorting notes that are already in order. Every note is kept; the sound is the same.
 
 **Fixed**
+- LYNX no longer crashes at every start when an item of the File menu is pinned to the toolbar (#433). Pinning *File ›
+  Start page...* (or any File menu item) from the command palette made the next start crash before the window appeared
+  (the terminal said "Killed"), until the settings folder was removed. The pinned buttons now ask their menus only once
+  the main window is built.
 - A start that does not finish no longer stops the next ones (#433). When the last session ended before LYNX had
   finished starting (killed, crashed or hung before its window was up), the next start is a **safe start**: LYNX's
   default project instead of the start-up project, no start page, the window's default place and panel layout (the old

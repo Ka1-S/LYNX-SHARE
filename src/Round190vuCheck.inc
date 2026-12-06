@@ -74,6 +74,70 @@
             folder.deleteRecursively();
         }
 
+        // ---- (3) issue #433's own cause: a pinned action of the File menu ("File > Start page..." in his toolbar) made the
+        // constructor's first layout build the File menu, whose Online session items reached the live session manager before
+        // it was made: every start crashed. His ui-options.txt, window and layout files in a profile of their own, and a
+        // real start of this LYNX on them (--opentime: the normal start-up, then a normal quit); also one pin alone.
+#if JUCE_LINUX || JUCE_WINDOWS
+        {
+            const juce::String hisOptions = juce::String::fromUTF8 (
+#include "Issue433UiOptions.inc"
+            );
+            check ("#433: his ui-options.txt has the File menu pin", hisOptions.contains ("toolbarPins=menu%3AFile > Start page...")
+                                                                         && hisOptions.contains ("pinnedActions=1"));
+            const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
+            const auto setEnv = [] (const char* name, const char* value) {
+               #if JUCE_WINDOWS
+                _putenv_s (name, value != nullptr ? value : "");
+               #else
+                if (value != nullptr)
+                    setenv (name, value, 1);
+                else
+                    unsetenv (name);
+               #endif
+            };
+            const auto startOn = [&] (const juce::String& tag, const juce::String& options) {
+                const auto profile = juce::File::createTempFile ("round190vu-" + tag);
+                profile.getChildFile ("LYNX").createDirectory();
+                const auto settings = profile.getChildFile ("LYNX");
+                settings.getChildFile ("ui-options.txt").replaceWithText (options, false, false, "\n");
+                settings.getChildFile ("main-window.txt").replaceWithText ("fs 3040 1760 800 400", false, false, "\n");
+                settings.getChildFile ("workspace.txt").replaceWithText (
+                    "lynx-layout 1\npanel playlist 1 1 0 0.46414 0.00000 0.53586 1.00000 0 0 0 0\n"
+                    "panel channelRack 1 0 1 0.47046 0.00000 0.52954 1.00000 2882 1152 476 956\n"
+                    "panel pianoRoll 0 0 0 0.26160 0.08073 0.47046 0.87760 0 0 0 0\n"
+                    "panel mixer 0 0 1 0.23840 0.50521 0.75316 0.46875 3362 1152 474 458\n"
+                    "panel browser 1 0 0 0.00000 0.00000 0.46414 1.00000 0 0 0 0\n"
+                    "order pianoRoll browser mixer channelRack playlist\nfocus playlist\ndock left\n", false, false, "\n");
+                settings.getChildFile ("new-project.txt").replaceWithText ("show=1\nfolder=\nauthor=\nownFolder=1\ndefaultTemplate=user:YTG-Template.lynx\n", false, false, "\n");
+                const auto report = profile.getChildFile ("opentime.txt");
+                const juce::String oldProfile = juce::SystemStats::getEnvironmentVariable ("LYNX_PROFILE_DIR", {}),
+                                   oldTest = juce::SystemStats::getEnvironmentVariable ("LYNX_TEST_MODE", {});
+                setEnv ("LYNX_PROFILE_DIR", profile.getFullPathName().toRawUTF8());
+                setEnv ("LYNX_TEST_MODE", "1");
+                juce::ChildProcess child;
+                const auto started = child.start (juce::StringArray { exe.getFullPathName(), "--opentime", "-", report.getFullPathName(), "1" }, 0);
+                setEnv ("LYNX_PROFILE_DIR", oldProfile.isNotEmpty() ? oldProfile.toRawUTF8() : nullptr);
+                setEnv ("LYNX_TEST_MODE", oldTest.isNotEmpty() ? oldTest.toRawUTF8() : nullptr);
+                const auto finished = started && child.waitForProcessToFinish (180000);
+                if (started && ! finished)
+                    child.kill();
+                const auto code = finished ? (int) child.getExitCode() : -1;
+                const auto crashFiles = settings.getChildFile ("autosave").findChildFiles (juce::File::findFiles, false, "crash*");
+                const auto text = report.loadFileAsString();
+                const auto ok = finished && code == 0 && text.contains ("result=OK") && crashFiles.isEmpty();
+                const auto detail = "exit " + juce::String (code) + ", " + juce::String (crashFiles.size()) + " crash file(s), "
+                                    + text.fromFirstOccurrenceOf ("window_s=", true, false).upToFirstOccurrenceOf ("\n", false, false);
+                profile.deleteRecursively();
+                return std::make_pair (ok, detail);
+            };
+            const auto his = startOn ("his", hisOptions);
+            check ("#433: LYNX starts and quits normally on his settings (0.1.33 crashed in the main window's constructor)", his.first, his.second);
+            const auto one = startOn ("pin", "pinnedActions=1\ntoolbarPins=menu%3AFile > Start page...:Start page...:1\n");
+            check ("#433: one pin of the File menu alone", one.first, one.second);
+        }
+#endif
+
         // ---- (2) the start-up project paths, through a real main component
         const auto settings = platform::settingsFile ("new-project.txt");
         const auto hadSettings = settings.existsAsFile();
