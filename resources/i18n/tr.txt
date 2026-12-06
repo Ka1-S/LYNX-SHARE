@@ -14207,3 +14207,8 @@ countries: tr
 "The last project ({0}) is no longer there; the default template opened instead" = "Son proje ({0}) artık yok; onun yerine varsayılan şablon açıldı"
 "The default template {0} could not be opened; LYNX SHARE's default project opened instead" = "Varsayılan şablon {0} açılamadı; onun yerine LYNX SHARE'in varsayılan projesi açıldı"
 "The last two starts of LYNX SHARE did not finish, so this one is a clean start: LYNX SHARE started with its default settings, as on a new computer (your language stays). Your settings were moved, not deleted, into the folder {0} in the settings folder; your projects are not touched. Copy files back from it one at a time to find the one that stopped the start." = "LYNX SHARE'in son iki başlatması tamamlanmadı, bu yüzden bu temiz bir başlatma: LYNX SHARE, yeni bir bilgisayardaki gibi varsayılan ayarlarıyla açıldı (diliniz korunur). Ayarlarınız silinmedi, ayarlar klasöründeki {0} klasörüne taşındı; projelerinize dokunulmadı. Başlatmayı engelleyen dosyayı bulmak için dosyaları tek tek geri kopyalayın."
+
+# --- round 190vz: the Online version notice for a 0.1.33 peer (Diptych)
+"{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0}, LYNX SHARE {1} kullanıyor: Diptych efektinin eşit kalması için güncelleyin"
+"The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "Ev sahibi LYNX SHARE {0} kullanıyor: Diptych efektinin eşit kalması için ev sahibinden güncellemesini isteyin"
+"The Diptych effect is missing there too." = "Diptych efekti orada da yok."

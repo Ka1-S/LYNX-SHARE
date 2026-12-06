@@ -43,8 +43,21 @@ bool keepsOwnSettings (const std::string& guestVersion, const std::string& hostV
 // A copy before it still joins (the same protocol) but plays an insert whose effects are switched off with its effects on,
 // shows no pins or notes, and as the host puts a newer guest's back: the newer side says who should update.
 constexpr const char* insertItemsSince = "0.1.33";
-// (a copy of a release before insertItemsSince met by one of insertItemsSince or later; never between equal versions)
+// Round 190vz: 0.1.34's native effect Diptych: a 0.1.33 copy drops it from the host's insert (its slot stays empty there).
+constexpr const char* diptychSince = "0.1.34";
+// Every release that put something into a shared session (the live Song) that the release before cannot hold: the first
+// release of each one, oldest first. It mirrors the "Save a copy for an older LYNX" steps (olderlynx::releases(), one step per
+// release that changed the file; a step "0.1.33" turns the 0.1.34 file into 0.1.33's), and the app's --round190vztest and
+// the unit test guestnote190vz_gate_matches_downgrade_steps fail when a step has no matching entry here, so a new
+// release cannot forget it.
+inline constexpr const char* itemBoundaries[] = { insertItemsSince, diptychSince };
+// (a copy of a release before `since` met by one of `since` or later; never between equal versions)
+bool missesSince (const std::string& otherVersion, const std::string& ownVersion, const std::string& since);
+// the other side is behind this one on any entry of itemBoundaries (the notice's gate)
+bool missesLiveItems (const std::string& otherVersion, const std::string& ownVersion);
+// ... on the Mixer's effects switches, pinned tracks and notes (insertItemsSince) / on Diptych (diptychSince)
 bool missesInsertItems (const std::string& otherVersion, const std::string& ownVersion);
+bool missesDiptych (const std::string& otherVersion, const std::string& ownVersion);
 // the "savedBy" stamp (the build that wrote it) at the head of a .lynx JSON text, "" when there is none: a guest reads the
 // host's version from the snapshot's song (every release's snapshot carries it; the protocol has no host version)
 std::string savedByOf (const std::string& projectJsonHead);

@@ -1464,13 +1464,24 @@ void LiveSessionManager::accept (int from)
     // pinned tracks or notes: the same notice names those too (a 0.1.31.x guest misses both)
     const bool keepsSettings = live::keepsOwnSettings (utf8 (peer.version), JUCE_APPLICATION_VERSION_STRING);
     const bool missesItems = live::missesInsertItems (utf8 (peer.version), JUCE_APPLICATION_VERSION_STRING);
-    if (onHint && keepsSettings && missesItems)
-        onHint (tr ("{0} uses LYNX SHARE {1}: update it so the tempo, project settings, the Mixer's effects switches, pinned tracks and notes stay in sync",
-                    { name, peer.version }));
-    else if (onHint && keepsSettings)
-        onHint (tr ("{0} uses LYNX SHARE {1}: update it so the tempo and project settings stay in sync", { name, peer.version }));
-    else if (onHint && missesItems)
-        onHint (tr ("{0} uses LYNX SHARE {1}: update it so the Mixer's effects switches, pinned tracks and notes stay in sync", { name, peer.version }));
+    // round 190vz: a 0.1.33 copy drops Diptych from the host's insert (0.1.34): its notice names it too
+    const bool missesDiptych = live::missesDiptych (utf8 (peer.version), JUCE_APPLICATION_VERSION_STRING);
+    if (onHint && (keepsSettings || missesItems || missesDiptych))
+    {
+        juce::String notice;
+        if (keepsSettings && missesItems)
+            notice = tr ("{0} uses LYNX SHARE {1}: update it so the tempo, project settings, the Mixer's effects switches, pinned tracks and notes stay in sync",
+                         { name, peer.version });
+        else if (keepsSettings)
+            notice = tr ("{0} uses LYNX SHARE {1}: update it so the tempo and project settings stay in sync", { name, peer.version });
+        else if (missesItems)
+            notice = tr ("{0} uses LYNX SHARE {1}: update it so the Mixer's effects switches, pinned tracks and notes stay in sync", { name, peer.version });
+        else
+            notice = tr ("{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync", { name, peer.version });
+        if (missesDiptych && (keepsSettings || missesItems))
+            notice += " " + tr ("The Diptych effect is missing there too.");
+        onHint (notice);
+    }
     else if (onHint)
         onHint (tr ("{0} joined the live session", { name }));
     setState (State::live, tr ("Live"));
@@ -1726,9 +1737,20 @@ void LiveSessionManager::onSnapshot (const juce::var& m)
         // version is the "savedBy" stamp at the head of the snapshot's song (no protocol change): say it, in place of the
         // joined hint, which would replace it at once in the one hint line
         const auto hostVersion = live::savedByOf (utf8 (m["song"].toString().substring (0, 1024)));
-        if (live::missesInsertItems (hostVersion, JUCE_APPLICATION_VERSION_STRING))
-            onHint (tr ("The host uses LYNX SHARE {0}: ask the host to update it so the Mixer's effects switches, pinned tracks and notes stay in sync",
-                        { str (hostVersion) }));
+        const bool hostMissesItems = live::missesInsertItems (hostVersion, JUCE_APPLICATION_VERSION_STRING);
+        const bool hostMissesDiptych = live::missesDiptych (hostVersion, JUCE_APPLICATION_VERSION_STRING); // (round 190vz)
+        if (hostMissesItems || hostMissesDiptych)
+        {
+            juce::String notice;
+            if (hostMissesItems)
+                notice = tr ("The host uses LYNX SHARE {0}: ask the host to update it so the Mixer's effects switches, pinned tracks and notes stay in sync",
+                             { str (hostVersion) });
+            else
+                notice = tr ("The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync", { str (hostVersion) });
+            if (hostMissesItems && hostMissesDiptych)
+                notice += " " + tr ("The Diptych effect is missing there too.");
+            onHint (notice);
+        }
         else
             onHint (tr ("You joined the live session. Your edits go to everyone."));
     }

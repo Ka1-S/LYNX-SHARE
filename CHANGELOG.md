@@ -112,6 +112,7 @@ Collected by rollup 0.1.34 batch by batch; the release round writes the final te
   the edit snapshot skips sorting notes that are already in order. Every note is kept; the sound is the same.
 
 **Fixed**
+- **Online sessions: a 0.1.33 copy in a 0.1.34 session is told, on both sides.** The new effect Diptych does not reach a 0.1.33 guest (its slot stays empty there) and no version notice showed between 0.1.33 and 0.1.34. The 0.1.34 side now says who should update and names Diptych, as host and as guest; a 0.1.32 or older copy hears the older items too. The gate is a list tied to the "Save a copy for an older LYNX" steps, and a test fails when a release adds a step without its live-session entry. No protocol change.
 - LYNX no longer crashes at every start when an item of the File menu is pinned to the toolbar (#433). Pinning *File ›
   Start page...* (or any File menu item) from the command palette made the next start crash before the window appeared
   (the terminal said "Killed"), until the settings folder was removed. The pinned buttons now ask their menus only once

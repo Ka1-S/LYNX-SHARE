@@ -18244,6 +18244,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Sweep190reTests.inc" // round 190re (0.1.32 regression sweep): the defects it found and fixed
 #include "Sweep190rjTests.inc" // round 190rj (0.1.32 regression sweep 2): the defects it found and fixed
 #include "GuestNote190uyTests.inc" // round 190uy: a 0.1.32 copy in a 0.1.33 Online session, the version notice on both sides
+#include "GuestNote190vzTests.inc" // round 190vz: a 0.1.33 copy in a 0.1.34 Online session (Diptych), the gate follows the downgrade steps
 #include "Stab190rpTests.inc" // round 190rp (0.1.32 Q4 stability): recovery, device loss
 #include "Plugsweep190rkTests.inc" // round 190rk (0.1.32 hosted plugin sweep): the defects it found and fixed
 #include "Issue309SamplerEnvelopeTests.inc" // round 190rt: issue #309, the Sampler's envelope ends a short note (FL: Envelope on)

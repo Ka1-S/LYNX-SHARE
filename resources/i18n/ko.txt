@@ -14207,3 +14207,8 @@ countries: kr
 "The last project ({0}) is no longer there; the default template opened instead" = "마지막 프로젝트({0})가 더 이상 없어 대신 기본 템플릿을 열었습니다"
 "The default template {0} could not be opened; LYNX SHARE's default project opened instead" = "기본 템플릿 {0}을(를) 열 수 없어 대신 LYNX SHARE의 기본 프로젝트를 열었습니다"
 "The last two starts of LYNX SHARE did not finish, so this one is a clean start: LYNX SHARE started with its default settings, as on a new computer (your language stays). Your settings were moved, not deleted, into the folder {0} in the settings folder; your projects are not touched. Copy files back from it one at a time to find the one that stopped the start." = "LYNX SHARE의 마지막 두 번의 시작이 끝나지 않아 이번에는 깨끗한 시작입니다. 새 컴퓨터에서처럼 기본 설정으로 시작했습니다(언어는 유지됩니다). 설정은 삭제되지 않고 설정 폴더 안의 {0} 폴더로 옮겨졌으며, 프로젝트는 건드리지 않았습니다. 파일을 하나씩 다시 복사해 시작을 막은 파일을 찾으세요."
+
+# --- round 190vz: the Online version notice for a 0.1.33 peer (Diptych)
+"{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0}님이 LYNX SHARE {1}을(를) 사용 중입니다. Diptych 이펙트가 맞춰지도록 업데이트하세요"
+"The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "호스트가 LYNX SHARE {0}을(를) 사용 중입니다. Diptych 이펙트가 맞춰지도록 호스트에게 업데이트를 요청하세요"
+"The Diptych effect is missing there too." = "그쪽에는 Diptych 이펙트도 없습니다."
