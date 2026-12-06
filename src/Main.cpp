@@ -404,6 +404,8 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
  #include "ui/XdndTestSourceX11.h" // (round 190sk, issues #332 / #333)
  #include <thread>
 #endif
+#include "engine/Vst2Format.h" // (round 190wc: --programrace190wc)
+#include "core/Utf8Clean.h" // (round 190wc: --demosave190wc)
 #include "core/EventEdit.h"
 #include "core/FacetEq.h"
 #include "core/LimiterLaw.h" // (rollup step 9: the copy for 0.1.28 self-test)
@@ -2368,6 +2370,13 @@ public:
             return;
         }
 
+        if (args.contains ("--programrace190wc"))
+        {
+            // LYNX --programrace190wc <instrument plugin file> <report> [unlocked] (round 190wc, issue #450; runProgramRace190wc)
+            const auto i = args.indexOf ("--programrace190wc");
+            runProgramRace190wc (args[i + 1].unquoted(), args[i + 2].unquoted(), args.contains ("unlocked"));
+            return;
+        }
         if (args.contains ("--plugintest"))
         {
             const auto i = args.indexOf ("--plugintest");
@@ -2571,6 +2580,21 @@ public:
             const auto s = args.indexOf ("--round190vqshot");
             const auto result = round190vqCheck (log, s >= 0 ? args[s + 1].unquoted() : juce::String());
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190vq=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round190wctest"))
+        {
+            // LYNX --round190wctest report.txt [shot prefix] (round 190wc, 0.1.35's first fixes: #457 the wheel setting on the
+            // Playlist's Master row and the knobs that skipped it, #459 / #460 the pinned actions, #455 Simple's + and Add; also in
+            // --selftest): src/Round190wcCheck.inc
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel); // (LYNX's menus and rows, for the shots)
+            juce::String log;
+            const auto i = args.indexOf ("--round190wctest");
+            const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            const auto result = round190wcCheck (log, shots);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190wc=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -6401,6 +6425,13 @@ public:
 
         // --convert190rm <in> <out> [--savecopyfor <release>] (round 190rm): open as File › Open does, write as the export
         // does (src/Iox190rmCheck.inc); before --savecopyfor, which it can take as an option
+        if (args.contains ("--demosave190wc"))
+        {
+            // LYNX --demosave190wc <FL demo folder> <report> <scratch folder> (round 190wc, audit B4-1; src/Iox190rmCheck.inc)
+            const auto i = args.indexOf ("--demosave190wc");
+            runDemoSave190wc (args[i + 1].unquoted(), args[i + 2].unquoted(), args[i + 3].unquoted());
+            return;
+        }
         if (args.contains ("--convert190rm"))
         {
             const auto i = args.indexOf ("--convert190rm");
@@ -12167,6 +12198,9 @@ private:
         // round 190vy: #437 the wheel gesture latch on the Theme page (src/Round190vyCheck.inc)
         juce::String round190vyLog;
         const auto round190vyResult = round190vyCheck (round190vyLog);
+        // round 190wc: #457 the wheel setting, #459 / #460 the pins, #455 Simple's + and Add (src/Round190wcCheck.inc)
+        juce::String round190wcLog;
+        const auto round190wcResult = round190wcCheck (round190wcLog);
         // round 190vt: the 0.1.34 REA quick wins, FL / Live / FL Studio Mobile (src/Round190vtCheck.inc)
         juce::String round190vtLog;
         const auto round190vtResult = round190vtCheck (round190vtLog);
@@ -13724,7 +13758,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK" && round190wcResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -13884,6 +13918,7 @@ private:
                << "round190vq=" << round190vqResult << (round190vqResult == "OK" ? juce::String() : " | " + round190vqLog.replace ("\n", "; ")) << "\n"
                << "round190vt=" << round190vtResult << (round190vtResult == "OK" ? juce::String() : " | " + round190vtLog.replace ("\n", "; ")) << "\n"
                << "round190vy=" << round190vyResult << (round190vyResult == "OK" ? juce::String() : " | " + round190vyLog.replace ("\n", "; ")) << "\n"
+               << "round190wc=" << round190wcResult << (round190wcResult == "OK" ? juce::String() : " | " + round190wcLog.replace ("\n", "; ")) << "\n"
                << "round190vu=" << round190vuResult << (round190vuResult == "OK" ? juce::String() : " | " + round190vuLog.replace ("\n", "; ")) << "\n"
                << "round190vi=" << round190viResult << (round190viResult == "OK" ? juce::String() : " | " + round190viLog.replace ("\n", "; ")) << "\n"
                << "round190vm=" << round190vmResult << (round190vmResult == "OK" ? juce::String() : " | " + round190vmLog.replace ("\n", "; ")) << "\n"
@@ -17118,6 +17153,110 @@ private:
         report << "plugin_crashes=" << lynx::pluginCrashCount() << "\n";
         report << "result=" << (ok ? "OK" : "FAILED") << "\n";
         folder.getChildFile ("report.txt").replaceWithText (report);
+        setApplicationReturnValue (ok ? 0 : 1);
+        quit();
+    }
+
+    // LYNX --programrace190wc <instrument plugin file> <report> [unlocked] (round 190wc, issue #450: Synth1 crashed when its
+    // preset changed). The plugin renders held notes on its own thread, as the audio thread renders it (PluginInstrument's
+    // try-lock), while this thread steps through its programs as the wrapper's preset arrows do (callPluginFromUi). With
+    // "unlocked" a VST2's program change runs without the plugin's processing lock, as 0.1.34 did (the A/B). Plain
+    // instruments only (no window); OK when nothing crashed and the notes sounded.
+    void runProgramRace190wc (const juce::String& pluginPath, const juce::String& reportPath, bool unlocked)
+    {
+        // modes (round 190wc): "unlocked" = 0.1.34's program change; "noprograms" = render only (the control); "programs N"
+        // steps through the first N programs even when the plugin reports fewer (a plugin's own preset list)
+        const auto args = juce::JUCEApplication::getCommandLineParameterArray();
+        const auto renderOnly = args.contains ("noprograms");
+        juce::String report;
+        bool ok = false;
+        lynx::vst2::lockedProgramChanges() = ! unlocked;
+        {
+            lynx::AudioEngine offline (false);
+            auto& host = offline.getPluginHost();
+            report << "plugins_in_file=" << host.addPluginFile (juce::File (pluginPath)) << "\n";
+            juce::PluginDescription instrument;
+            bool found = false;
+            for (const auto& type : host.getKnownPlugins().getTypes())
+                if (type.isInstrument && juce::File (type.fileOrIdentifier).getFileName() == juce::File (pluginPath).getFileName())
+                {
+                    instrument = type;
+                    found = true;
+                    break;
+                }
+            report << "instrument=" << (found ? instrument.name + " [" + instrument.pluginFormatName + "]" : juce::String ("none")) << "\n"
+                   << "program_changes_locked=" << (unlocked ? "no (0.1.34)" : "yes") << (renderOnly ? " (no program changes: render only)" : "") << "\n";
+            if (found)
+            {
+                lynx::PluginRef ref;
+                ref.id = instrument.createIdentifierString().toStdString();
+                ref.name = instrument.name.toStdString();
+                juce::String error;
+                const auto voice = host.makeInstrument (ref, 48000.0, &error); // (the rack's own way: created and prepared)
+                auto* hosted = dynamic_cast<lynx::PluginInstrument*> (voice.get());
+                report << "instrument_loaded=" << (hosted != nullptr ? "yes" : "no " + error) << "\n";
+                if (hosted != nullptr)
+                {
+                    auto& plugin = hosted->getInstance();
+                    const auto info = lynx::vst2::info (plugin);
+                    auto programs = plugin.getNumPrograms();
+                    if (const auto at = args.indexOf ("programs"); at >= 0 && at + 1 < args.size())
+                        programs = juce::jmax (1, args[at + 1].getIntValue());
+                    report << "vst2_numPrograms=" << (info ? juce::String (info->numPrograms) : juce::String ("-")) << "\n";
+                    std::atomic<bool> stop { false };
+                    std::atomic<int> blocks { 0 }, crashBlock { -1 };
+                    std::atomic<float> peak { 0.0f };
+                    const auto crashesBefore = lynx::pluginCrashCount();
+                    std::thread audio ([&] {
+                        std::vector<float> l (256), r (256);
+                        for (int k = 0; ! stop.load(); ++k)
+                        {
+                            const auto key = 48 + (k / 40) % 24;
+                            if (k % 40 == 0)
+                                hosted->noteOn (key, 0.9f);
+                            else if (k % 40 == 30)
+                                hosted->noteOff (key);
+                            std::fill (l.begin(), l.end(), 0.0f);
+                            std::fill (r.begin(), r.end(), 0.0f);
+                            hosted->beginChunk (256);
+                            hosted->render (l.data(), r.data(), 256, 1.0f, 1.0f);
+                            if (crashBlock.load() < 0 && lynx::pluginCrashCount() != crashesBefore)
+                                crashBlock = k;
+                            for (const auto v : l)
+                                if (std::isfinite (v) && std::abs (v) > peak.load())
+                                    peak = std::abs (v);
+                            ++blocks;
+                            std::this_thread::sleep_for (std::chrono::microseconds (500)); // (a 256-sample block is 5.3 ms at 48 kHz)
+                        }
+                    });
+                    const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                    int changes = 0, crashChange = -1;
+                    while (juce::Time::getMillisecondCounterHiRes() - t0 < 20000.0 && lynx::pluginCrashCount() == crashesBefore)
+                    {
+                        if (! renderOnly)
+                        {
+                            const auto program = changes % juce::jmax (1, programs);
+                            lynx::callPluginFromUi (plugin, "loading a program", [&plugin, program] { plugin.setCurrentProgram (program); });
+                            if (crashChange < 0 && lynx::pluginCrashCount() != crashesBefore && crashBlock.load() < 0)
+                                crashChange = changes;
+                            ++changes;
+                        }
+                        juce::Thread::sleep (3);
+                    }
+                    stop = true;
+                    audio.join();
+                    const auto crashes = lynx::pluginCrashCount() - crashesBefore;
+                    report << "programs=" << programs << "\nprogram_changes=" << changes << "\nblocks=" << blocks.load() << "\npeak=" << peak.load()
+                           << "\nplugin_crashes=" << crashes << "\ncrash_in_render_block=" << crashBlock.load() << "\ncrash_in_program_change=" << crashChange << "\n";
+                    for (const auto& c2 : lynx::pluginCrashes())
+                        report << "  crashed: " << c2.plugin << " (" << lynx::crashguard::describe (c2.code) << ")\n";
+                    ok = crashes == 0 && (renderOnly || changes > 100) && peak.load() > 0.0001f;
+                }
+            }
+        }
+        lynx::vst2::lockedProgramChanges() = true;
+        report << "result=" << (ok ? "OK" : "FAILED") << "\n";
+        juce::File (reportPath).replaceWithText (report);
         setApplicationReturnValue (ok ? 0 : 1);
         quit();
     }
@@ -24388,6 +24527,7 @@ private:
 #include "Round190vlCheck.inc" // round 190vl: #401 / #403 the quick tip's bubble under the pointer, #402 dialogs at small heights
 #include "Round190vqCheck.inc" // round 190vq: #411 the Piano roll Chopper, #407 Clone keeps names, #412 the shortcut set
 #include "Round190vyCheck.inc" // round 190vy: #437 the wheel gesture latch (Theme page knobs)
+#include "Round190wcCheck.inc" // round 190wc: #457 the wheel setting, #459 / #460 the pins, #455 Simple's + and Add
 #include "Round190vtCheck.inc" // round 190vt: the 0.1.34 REA quick wins (FL, Live, FL Studio Mobile)
 #include "Round190vmCheck.inc" // round 190vm: the 0.1.34 UI round (#405, #412)
 #include "Round190vuCheck.inc" // round 190vu: issue #433, the safe start after a start that did not finish; start-up project fallbacks

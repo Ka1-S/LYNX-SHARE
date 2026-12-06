@@ -54,6 +54,10 @@ public:
     // Starts the note already `startSeconds` in (only meaningful for samples; others ignore it).
     virtual void noteOnAt (int key, float velocity, double /*startSeconds*/) noexcept { noteOn (key, velocity); }
     virtual void noteOff (int key) noexcept = 0;
+    // Issue #446 (round 190wc): whether a Playlist audio clip's voice (its key, audioClipKey) still sounds here, not fading
+    // out. The rack asks it when Playlist mutes change while playing: a clip un-muted under the song position starts again
+    // mid-way only where it does not sound. Instruments that never play clips answer true (nothing to start).
+    virtual bool clipSounding (int /*key*/) const noexcept { return true; }
     virtual void allNotesOff() noexcept = 0;
     // A cut group's "cut" (another note of the group starts): the sound stops; a Patcher's VFX nodes keep the notes
     // they hold, as FL's do (round 165d: FL's Arpeggiator script on a "cut itself" Patcher keeps arpeggiating a chord

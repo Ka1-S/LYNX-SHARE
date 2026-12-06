@@ -1,6 +1,7 @@
 #include "ui/Toolbar.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
+#include "core/KnobWheel.h" // (issue #457)
 #include "core/MixerRows.h"  // round 190so (widemeter::peakText)
 #include "core/ViewExtras.h" // round 190so
 #include "ui/WorkflowExtras.h"
@@ -1005,9 +1006,13 @@ void MasterKnob::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhe
 
     if (kind == Kind::pitch)
     {
+        // issue #457 (round 190wc): Settings › "Mouse wheel on knobs and faders" (Ctrl then turns it by semitones)
+        if (! ui::wheelTurnsKnobs (e))
+            return juce::Component::mouseWheelMove (e, wheel);
         const auto delta = std::abs (wheel.deltaY) >= std::abs (wheel.deltaX) ? wheel.deltaY : -wheel.deltaX;
+        const auto fine = flmods::ctrl (e.mods) && knobwheel::ctrlIsFine (knobwheel::mode());
         if (delta != 0.0f)
-            setValue (value() + (delta > 0.0f ? 1.0 : -1.0) * (wheel.isReversed ? -1.0 : 1.0) * (flmods::ctrl (e.mods) ? 1.0 : 100.0));
+            setValue (value() + (delta > 0.0f ? 1.0 : -1.0) * (wheel.isReversed ? -1.0 : 1.0) * (fine ? 1.0 : 100.0));
         return;
     }
 
@@ -2458,6 +2463,8 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
     pinUpButton.setButtonText (tr ("Move up"));
     pinDownButton.setButtonText (tr ("Move down"));
     pinRemoveButton.setButtonText (tr ("Unpin"));
+    pinBar.setAutoHide (false);
+    pinBar.addListener (this); // (issue #460)
     pinAddButton.onClick = [this] {
         if (host.openPalette)
             host.openPalette();
@@ -2472,9 +2479,8 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
         if (! juce::isPositiveAndBelow (selectedPin, (int) layout.pins.size()) || ! juce::isPositiveAndBelow (to, (int) layout.pins.size()))
             return;
         std::swap (layout.pins[(std::size_t) selectedPin], layout.pins[(std::size_t) to]);
-        selectedPin = to;
         changed();
-        refreshPins();
+        selectPin (to); // (issue #460: and keeps it in view)
     };
     pinUpButton.onClick = [movePin] { movePin (-1); };
     pinDownButton.onClick = [movePin] { movePin (1); };
@@ -2482,9 +2488,8 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
         if (! juce::isPositiveAndBelow (selectedPin, (int) layout.pins.size()))
             return;
         layout.pins.erase (layout.pins.begin() + selectedPin);
-        selectedPin = juce::jmax (0, juce::jmin (selectedPin, (int) layout.pins.size() - 1));
         changed();
-        refreshPins();
+        selectPin (juce::jmax (0, juce::jmin (selectedPin, (int) layout.pins.size() - 1)));
     };
 
     // --- Track header ---
@@ -2528,7 +2533,7 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
     for (auto* c : std::initializer_list<juce::Component*> { &presetBox, &saveAsButton, &updateButton, &renameButton, &deleteButton, &upButton, &downButton,
                                                              &resetButton, &oneRowSwitch, &groupedSwitch, &separatorsSwitch, &iconSizeBox, &scaleBox,
                                                              &pinPlaceBox, &pinAddButton, &pinRenameButton, &pinUpButton, &pinDownButton, &pinRemoveButton,
-                                                             &insertsSwitch, &metersSwitch, &roomSwitch, &volumeAsBox, &headerDefaultButton })
+                                                             &pinBar, &insertsSwitch, &metersSwitch, &roomSwitch, &volumeAsBox, &headerDefaultButton })
         addChildComponent (c);
     for (auto& c : headerChecks)
         addChildComponent (c);
@@ -2567,6 +2572,7 @@ void CustomizePanel::showTab (int t)
     for (int i = 0; i < widthBoxes.size(); ++i)
         widthBoxes[i]->setVisible (tab == 0 && i < (int) layout.entries.size() && toolbarlayout::resizable (layout.entries[(std::size_t) i].group));
     on ({ &pinPlaceBox, &pinAddButton, &pinRenameButton, &pinUpButton, &pinDownButton, &pinRemoveButton }, 1);
+    pinBar.setVisible (tab == 1 && (int) layout.pins.size() > pinRowsShown()); // (issue #460)
     on ({ &insertsSwitch, &metersSwitch, &roomSwitch, &volumeAsBox, &headerDefaultButton }, 2);
     for (auto& c : headerChecks)
         c.setVisible (tab == 2);
@@ -2588,8 +2594,42 @@ juce::Rectangle<int> CustomizePanel::listArea() const
 
 juce::Rectangle<int> CustomizePanel::pinListArea() const
 {
+    // issue #460 (round 190wc): every row the page has room for (it was 12 at most, with more room below), whole rows
     auto r = pageArea().withTrimmedTop (40 + 30 + 24);
-    return r.withHeight (juce::jmin (r.getHeight() - 8, 12 * rowHeight)).withTrimmedRight (130);
+    return r.withHeight (juce::jmax (3, (r.getHeight() - 8) / rowHeight) * rowHeight).withTrimmedRight (130);
+}
+
+int CustomizePanel::pinRowsShown() const { return juce::jmax (1, pinListArea().getHeight() / rowHeight); }
+
+void CustomizePanel::scrollPinsTo (int first)
+{
+    const auto most = juce::jmax (0, (int) layout.pins.size() - pinRowsShown());
+    first = juce::jlimit (0, most, first);
+    auto list = pinListArea();
+    pinBar.setBounds (list.removeFromRight (10).reduced (0, 2));
+    pinBar.setRangeLimits (0.0, (double) juce::jmax ((int) layout.pins.size(), pinRowsShown()), juce::dontSendNotification);
+    pinBar.setCurrentRange ((double) first, (double) pinRowsShown(), juce::dontSendNotification);
+    pinBar.setVisible (tab == 1 && most > 0);
+    if (first != pinScroll)
+    {
+        pinScroll = first;
+        repaint (pinListArea());
+    }
+}
+
+void CustomizePanel::selectPin (int index)
+{
+    if (layout.pins.empty())
+        index = 0;
+    selectedPin = juce::jlimit (0, juce::jmax (0, (int) layout.pins.size() - 1), index);
+    // the selected row stays in view (Move up / down, the arrow keys, Unpin)
+    if (selectedPin < pinScroll)
+        scrollPinsTo (selectedPin);
+    else if (selectedPin >= pinScroll + pinRowsShown())
+        scrollPinsTo (selectedPin - pinRowsShown() + 1);
+    else
+        scrollPinsTo (pinScroll);
+    refreshPins();
 }
 
 void CustomizePanel::refreshPresetBox()
@@ -2665,6 +2705,7 @@ void CustomizePanel::rebuild()
 
 void CustomizePanel::refreshPins()
 {
+    scrollPinsTo (pinScroll); // (issue #460: the pins may be fewer or more now)
     const auto any = ! layout.pins.empty();
     for (auto* b : { &pinRenameButton, &pinRemoveButton })
         b->setEnabled (any && host.renamePin != nullptr);
@@ -2771,6 +2812,7 @@ void CustomizePanel::resized()
             b->setBounds (side.removeFromTop (28));
             side.removeFromTop (6);
         }
+        scrollPinsTo (pinScroll); // (issue #460: the bar and the scroll follow the list's height)
     }
     // Track header
     {
@@ -2841,9 +2883,12 @@ void CustomizePanel::paint (juce::Graphics& g)
             g.setColour (colour::textDisabled);
             g.drawFittedText (tr ("Nothing pinned yet"), list, juce::Justification::centred, 1);
         }
-        for (int i = 0; i < (int) layout.pins.size() && (i + 1) * rowHeight <= list.getHeight(); ++i)
+        // issue #460 (round 190wc): the rows from pinScroll on; room for the scroll bar while it shows
+        if (pinBar.isVisible())
+            list.removeFromRight (12);
+        for (int i = pinScroll; i < (int) layout.pins.size() && (i - pinScroll + 1) * rowHeight <= list.getHeight(); ++i)
         {
-            const auto row = list.withY (list.getY() + i * rowHeight).withHeight (rowHeight);
+            const auto row = list.withY (list.getY() + (i - pinScroll) * rowHeight).withHeight (rowHeight);
             if (i == selectedPin)
             {
                 g.setColour (colour::accent.withAlpha (0.18f));
@@ -2883,18 +2928,36 @@ void CustomizePanel::mouseDown (const juce::MouseEvent& e)
     }
     else if (tab == 1 && pinListArea().contains (e.getPosition()))
     {
-        const auto row = (e.y - pinListArea().getY()) / rowHeight;
+        const auto row = pinScroll + (e.y - pinListArea().getY()) / rowHeight; // (issue #460: scrolled)
         if (juce::isPositiveAndBelow (row, (int) layout.pins.size()))
-        {
-            selectedPin = row;
-            refreshPins();
-        }
+            selectPin (row);
     }
+}
+
+void CustomizePanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    // issue #460 (round 190wc): the wheel scrolls the Pinned actions list (three rows a notch; a trackpad by its distance)
+    if (tab == 1 && pinListArea().contains (e.getPosition()) && (int) layout.pins.size() > pinRowsShown())
+    {
+        const auto delta = std::abs (wheel.deltaY) >= std::abs (wheel.deltaX) ? wheel.deltaY : wheel.deltaX;
+        const auto rows = wheel.isSmooth ? -juce::roundToInt (delta * 8.0f) : (delta < 0.0f ? 3 : delta > 0.0f ? -3 : 0);
+        scrollPinsTo (pinScroll + (wheel.isReversed ? -rows : rows));
+        return;
+    }
+    juce::Component::mouseWheelMove (e, wheel);
 }
 
 bool CustomizePanel::keyPressed (const juce::KeyPress& key)
 {
     const auto up = key.getKeyCode() == juce::KeyPress::upKey, down = key.getKeyCode() == juce::KeyPress::downKey;
+    if (tab == 1 && (up || down) && ! layout.pins.empty()) // (issue #460: the arrows walk the pins, the list follows)
+    {
+        if (key.getModifiers().isAltDown())
+            (up ? pinUpButton : pinDownButton).triggerClick();
+        else
+            selectPin (selectedPin + (up ? -1 : 1));
+        return true;
+    }
     if (tab != 0 || (! up && ! down))
         return false;
 

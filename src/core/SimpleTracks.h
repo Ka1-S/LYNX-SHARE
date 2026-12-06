@@ -58,8 +58,9 @@ int rowsShown (const Song& song, int rows);
 // Round 190qu (Discord 11-24, sidthenugget): the project has a track already (a clip in any clip list, a track mode or a
 // name). Then the Simple layout drops the "Drop a loop, audio or MIDI file here" strip under the tracks (unless
 // dropStripAlways) and the New-track chooser its "Start from a demo song or a template..." / tour row: both are for
-// starting a song. Files can still be dropped under the tracks, "+ Add track" stays in the title bar and (round 190uq,
-// Discord 12-03: "keeping the plus button would be nice") the round "+" stays under the last track.
+// starting a song. Files can still be dropped under the tracks, the round "+" at the top of the track headers stays (issue
+// #455, round 190wc: it replaced the title bar's "+ Add track") and (round 190uq, Discord 12-03: "keeping the plus button
+// would be nice") so does the round "+" under the last track.
 bool anyTrack (const Song& song);
 // Playlist menu › "Drop strip under the tracks, always" in the Simple layout (ui-options.txt simpleDropStrip; off: the
 // strip shows only while the project is empty).

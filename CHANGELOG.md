@@ -3,6 +3,41 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
+## 0.1.35 beta (in progress)
+
+**Fixes**
+- Muting, unmuting or soloing a Playlist track while the song plays is now heard at once (#446). The track's button lit up
+  straight away, but an audio clip that was already playing went on to its end, and an unmuted one stayed silent until
+  playback was stopped and started again; the Mixer's mute and solo were not affected. A clip muted under the song
+  position now stops there (with its channel's declick), and one unmuted there goes on from that point, as a start of
+  playback there would play it, with render-ahead on or off. The same goes for a clip muted with the Mute tool. Notes of
+  pattern clips end where they were going to, as before. Reported by Crispy-alt.
+- Settings › *Mouse wheel on knobs and faders* now applies to the Playlist's Master and return rows: with *Turns them only
+  with Ctrl held* the plain wheel scrolls the Playlist and Ctrl+wheel changes the volume; with *Never* the wheel never
+  changes it (#457). A check of every knob and fader found a few more that ignored the setting, and they follow it now:
+  the toolbar's master pitch knob, the Simple dock's knobs, the Control Surface and X-Y-Z controller knobs, the band
+  points of the Mixer's EQ, the band width on the graphs of the parametric EQs and Facet EQ, the band edges of Prism, and
+  Gross Beat's scratch dial. Reported by yannikthegenius.
+- A pinned action in the toolbar's » overflow menu now shows its own menu (Run, Rename..., Move left / right, Unpin) on a
+  right-click, as its button in the row does; it used to run the action (#459). A greyed pin (its action isn't there
+  now) can be renamed or unpinned the same way. Reported by yannikthegenius.
+- *Customize › Pinned actions* now uses the page's whole height and scrolls when the pins don't fit, with the mouse wheel
+  or its scroll bar; the arrow keys walk the list, and the selected pin stays in view when it moves (#460). Reported by
+  yannikthegenius.
+- Simple layout: the "+ Add track" button left the Playlist's title bar. Its place is a round + at the top of the track
+  headers, where the other layouts have their +, and it opens the same New track chooser as the round + under the last
+  track, which stays (#455). Reported by Disar.
+- Synth1 (and other VST2 plugins) no longer crash when you change their preset with the plugin window's preset arrows or
+  list (#450). LYNX changed the plugin's program while the audio thread was in the middle of rendering it; Synth1 swaps
+  its whole patch there and crashed in its next block (LYNX caught it and switched the plugin off). A program change, a
+  loaded .fxp / .fxb bank and a restored state now wait for the plugin's block to end, the way other hosts do it.
+  Reported by medievilmusic.
+- FL Studio's demo "Astes - Bien Duro" can be saved after it is opened. Its comment holds half of an emoji, which became
+  text that is not valid UTF-8, and the save then failed its read-back check. Half a character in an FL project's text
+  now becomes the replacement character (�), and every text LYNX writes into a .lynx project is checked the same way. A
+  check opens each FL demo project, saves it and opens it again (found by the 0.1.35 quality audit).
+- The native-effect CPU bench (`tools/nativebench`) measures Harmonia and Diptych too; it stopped at Timeprism.
+
 ## 0.1.34 beta
 
 Brought forward to fix the Linux crash of 0.1.33, with everything that was ready: LMMS projects, more of Ableton Live, a

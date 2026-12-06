@@ -1197,6 +1197,8 @@ public:
     toolbar::WorkTimePanel& workTimeForSnapshot() noexcept { return workTimePanel; }
     juce::PopupMenu pinnedActionsMenuForSnapshot() { return pinnedActionsMenu(); }
     void refreshPinStatesForSnapshot() { refreshPinStates(); }
+    int lastPinMenu190wc = -1;    // (issue #459, round 190wc: the pin whose own menu opened last; the checks)
+    int pinsRun190wc = 0;         // (issue #459: pins run so far; the checks)
     void migratePinsForSnapshot() { migratePins(); }
     void showCustomizeForSnapshot (int tab) { showCustomize (tab); }
     juce::PopupMenu presetsMenuForSnapshot() { juce::PopupMenu m; addPresetItems (m); return m; }

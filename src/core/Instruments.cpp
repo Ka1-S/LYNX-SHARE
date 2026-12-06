@@ -3214,6 +3214,15 @@ public:
             }
     }
 
+    bool clipSounding (int key) const noexcept override
+    {
+        // (issue #446, round 190wc: a stolen voice is fading out, as a muted clip's does)
+        for (const auto& v : voices)
+            if (v.active && v.key == key && ! v.stolen)
+                return true;
+        return false;
+    }
+
     void noteOff (int key) noexcept override
     {
         if (clipMode)

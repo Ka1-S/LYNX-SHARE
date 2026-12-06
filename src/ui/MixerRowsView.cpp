@@ -1,12 +1,15 @@
 #include "ui/MixerRowsView.h"
 
+#include "core/KnobWheel.h" // (issue #457)
 #include "core/ProjectContents.h"
 #include "core/SessionMixer.h"
 #include "engine/AudioEngine.h"
+#include "ui/FlMods.h"
 #include "ui/I18n.h"
 #include "ui/PlaylistComponent.h"
 #include "ui/ShotShowing.h"
 #include "ui/Theme.h"
+#include "ui/ValueControl.h" // (issue #457: wheelTurnsKnobs)
 #include "ui/WideMeterPaint.h"
 #include "ui/WorkflowExtras.h"
 
@@ -430,7 +433,13 @@ void MixerRowsView::mouseMagnify (const juce::MouseEvent& e, float scale)
 void MixerRowsView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
     const auto r = rowAt (e.y);
-    if (r >= 0 && e.x < playlist.headerWidth && ! e.mods.isAnyModifierKeyDown()) // the wheel on a header: the volume
+    // the wheel on a header: the volume. Issue #457 (round 190wc): as Settings › "Mouse wheel on knobs and faders" says
+    // (Always: the plain wheel, as before; Only with Ctrl held: Ctrl+wheel; Never: the Playlist scrolls); else the wheel
+    // goes on to the Playlist (Ctrl+wheel: its zoom)
+    const auto mode = knobwheel::mode();
+    const auto turns = mode == knobwheel::withCtrl ? flmods::ctrl (e.mods) && ! e.mods.isAltDown() && ! e.mods.isShiftDown()
+                                                   : mode == knobwheel::always && ! e.mods.isAnyModifierKeyDown();
+    if (r >= 0 && e.x < playlist.headerWidth && turns)
     {
         const auto insert = rows[(std::size_t) r];
         const auto step = (wheel.deltaY > 0.0f ? 1.0f : -1.0f) * 0.01f;

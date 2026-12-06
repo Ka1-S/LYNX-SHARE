@@ -21,6 +21,7 @@
 #include "ui/PluginSkin.h"
 #include "ui/Theme.h"
 #include "ui/ValueControl.h"
+#include "core/KnobWheel.h" // (issue #457)
 #include "ui/WindowOwner.h"
 
 namespace lynx
@@ -993,7 +994,8 @@ public:
         auto b = nodeAt (e.position);
         if (b < 0) b = selected;
         if (! bandOn (b) || wheel.deltaY == 0.0f) return;
-        const auto step = (flmods::ctrl (e.mods) ? 0.04 : 0.15) * (wheel.deltaY > 0 ? 1.0 : -1.0);
+        if (! ui::wheelTurnsKnobs (e)) return; // (issue #457, round 190wc: Settings › "Mouse wheel on knobs and faders")
+        const auto step = (flmods::ctrl (e.mods) && knobwheel::ctrlIsFine (knobwheel::mode()) ? 0.04 : 0.15) * (wheel.deltaY > 0 ? 1.0 : -1.0);
         const auto q0 = q (param01 (param (b, 3)));
         set ({ { param (b, 3), qValue (juce::jlimit (0.025, 40.0, q0 * std::exp (step * 2.0))) } });
         ui::flashValueTip (*this, juce::Rectangle<int> (16, 16).withCentre (nodePosition (b).toInt()), "Q " + valueText (param (b, 3)));

@@ -177,10 +177,27 @@ class AddTrackButton : public juce::Component, public juce::SettableTooltipClien
 {
 public:
     std::function<void()> onMenu, onAddAudioTrack, onMorePlugins;
+    // issue #455 (round 190wc): the Simple layout's add button in the same place, round as the + under its tracks; every
+    // click opens the New-track chooser (onSimple)
+    std::function<void()> onSimple;
+    bool simple = false;
     void paint (juce::Graphics& g) override
     {
         using namespace theme;
         const auto over = isMouseOverOrDragging();
+        if (simple)
+        {
+            const auto side = (float) juce::jmin (getWidth(), getHeight()) - 1.0f;
+            const auto circle = getLocalBounds().toFloat().withSizeKeepingCentre (side, side);
+            g.setColour (over ? colour::bg5 : colour::bg4);
+            g.fillEllipse (circle);
+            g.setColour (over ? colour::textPrimary : colour::textSecondary);
+            const auto arm = side * 0.24f, stroke = ui::simplelook::px (1.75f, 2.0f);
+            const auto c = circle.getCentre();
+            g.fillRoundedRectangle (juce::Rectangle<float> (2.0f * arm, stroke).withCentre (c), stroke * 0.5f);
+            g.fillRoundedRectangle (juce::Rectangle<float> (stroke, 2.0f * arm).withCentre (c), stroke * 0.5f);
+            return;
+        }
         const auto r = getLocalBounds().toFloat().reduced (0.5f);
         fillRoundRect (g, r, radius::sm, over ? colour::bg4 : colour::bg3);
         g.setColour (over ? colour::accent : colour::textSecondary);
@@ -194,6 +211,12 @@ public:
     {
         if (! getLocalBounds().contains (e.getPosition()))
             return;
+        if (simple)
+        {
+            if (onSimple)
+                onSimple();
+            return;
+        }
         if (e.mods.isMiddleButtonDown())
         {
             if (onMorePlugins)
@@ -1407,6 +1430,10 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
         };
         button->onAddAudioTrack = [this] { addAudioTrackNow(); };
         button->onMorePlugins = [this] { morePluginsForTrack (-1); };
+        button->onSimple = [this] { // (issue #455, round 190wc)
+            if (onSimpleAddTrack)
+                onSimpleAddTrack();
+        };
         addTrackButton = std::move (button);
         addAndMakeVisible (*addTrackButton);
     }
@@ -2295,8 +2322,20 @@ void PlaylistComponent::resized()
     // FL's "+" (21 x 18 at 7 px from the left of the header panel), on the ruler's row; FL's headers only
     if (addTrackButton != nullptr)
     {
-        addTrackButton->setBounds (7, rulerTop + (timelineHeight - 18) / 2, 21, 18);
-        addTrackButton->setVisible (! simpleHeaders);
+        // issue #455 (round 190wc): the Simple layout has it too, in the same place (it replaces the title bar's "+ Add track";
+        // the round + under the last track stays), round as that one and opening the same New-track chooser
+        auto* button = static_cast<AddTrackButton*> (addTrackButton.get());
+        if (button->simple != simpleHeaders)
+        {
+            button->simple = simpleHeaders;
+            button->setComponentID (simpleHeaders ? "simple.addTrack" : juce::String());
+            button->setTooltip (simpleHeaders ? tr ("Add a track: voice, instrument, drums, sampler, guitar or bass, or import files")
+                                              : tr ("Add instrument track / Add audio track"));
+            button->repaint();
+        }
+        const auto side = simpleHeaders ? juce::jmin (24, timelineHeight - 2) : 18;
+        addTrackButton->setBounds (7, rulerTop + (timelineHeight - side) / 2, simpleHeaders ? side : 21, side);
+        addTrackButton->setVisible (true);
     }
     const auto blocks = blocksSectionHeight();
     blocksShown = blocks > 0;

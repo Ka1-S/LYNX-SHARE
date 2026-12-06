@@ -21,6 +21,47 @@
 
 namespace lynx
 {
+namespace
+{
+// Issue #459 (round 190wc): a pin as a menu item (the » chip's menu, the toolbar's "⋯" and overflow submenus). A click or
+// Enter runs it; a right-click opens the pin's own menu (Run, Rename..., Move, Unpin), as a right-click on its chip does.
+// JUCE runs a menu item on the release of any button, so the item notes which button pressed it (`rightClick`, read by
+// the item's action). A greyed pin is never run by the menu: its right-click opens the pin's menu from here.
+class PinMenuItem final : public juce::PopupMenu::CustomComponent
+{
+public:
+    PinMenuItem (juce::String t, bool enabled, bool ticked, std::shared_ptr<bool> right, std::function<void()> menu)
+        : juce::PopupMenu::CustomComponent (true), text (std::move (t)), active (enabled), tick (ticked), rightClick (std::move (right)),
+          openMenu (std::move (menu))
+    {
+    }
+    void getIdealSize (int& width, int& height) override
+    {
+        getLookAndFeel().getIdealPopupMenuItemSize (text, false, theme::menus::itemHeight(), width, height);
+    }
+    void paint (juce::Graphics& g) override
+    {
+        getLookAndFeel().drawPopupMenuItem (g, getLocalBounds(), false, active, active && isItemHighlighted(), tick, false, text, {}, nullptr, nullptr);
+    }
+    void mouseDown (const juce::MouseEvent& e) override { *rightClick = e.mods.isPopupMenu(); }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (active || ! e.mods.isPopupMenu() || ! openMenu)
+            return;
+        juce::PopupMenu::dismissAllActiveMenus();
+        juce::MessageManager::callAsync (openMenu);
+    }
+    // the checks: a press of the item as a mouse button would make it (true = the right one)
+    void pressFor (bool right) { *rightClick = right; }
+
+private:
+    juce::String text;
+    bool active, tick;
+    std::shared_ptr<bool> rightClick;
+    std::function<void()> openMenu;
+};
+} // namespace
+
 // A one-line text box (the generator presets' "Save preset" box, ui/GeneratorPresetMenu)
 void MainComponent::askText (juce::Component& owner, const juce::String& title, const juce::String& initial, std::function<void (const juce::String&)> done)
 {
@@ -334,6 +375,7 @@ void MainComponent::runPin (int index)
         migratePins();
     if (! juce::isPositiveAndBelow (index, (int) toolbarLayout.pins.size()))
         return;
+    ++pinsRun190wc;
     const auto pin = toolbarLayout.pins[(std::size_t) index];
     auto item = resolvePaletteEntry (pin.id);
     const auto name = juce::String::fromUTF8 (pin.name.c_str());
@@ -418,8 +460,20 @@ juce::PopupMenu MainComponent::pinnedActionsMenu()
         juce::PopupMenu::Item entry (juce::String::fromUTF8 (pin.name.c_str()));
         entry.isEnabled = item.run != nullptr && item.entry.enabled;
         entry.isTicked = item.entry.state == tr ("on").toStdString();
-        entry.action = [safe = juce::Component::SafePointer<MainComponent> (this), i] {
+        // issue #459 (round 190wc): a right-click opens the pin's menu, as on its chip, instead of running it
+        const juce::Component::SafePointer<MainComponent> safe (this);
+        const auto openMenu = [safe, i] {
             if (safe != nullptr)
+                safe->showPinMenu (i);
+        };
+        auto right = std::make_shared<bool> (false);
+        entry.customComponent = new PinMenuItem (entry.text, entry.isEnabled, entry.isTicked, right, openMenu);
+        entry.action = [safe, i, right, openMenu] {
+            if (safe == nullptr)
+                return;
+            if (std::exchange (*right, false))
+                openMenu();
+            else
                 safe->runPin (i);
         };
         menu.addItem (std::move (entry));
@@ -473,7 +527,12 @@ void MainComponent::showPinMenu (int index)
         if (safe != nullptr)
             safe->showCustomize (1);
     });
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&pinnedBar).withMousePosition());
+    // (issue #459: also from a menu, while the pins' row or panel may be hidden: then at the mouse only)
+    auto options = juce::PopupMenu::Options().withMousePosition();
+    if (pinnedBar.isShowing())
+        options = options.withTargetComponent (&pinnedBar);
+    lastPinMenu190wc = index;
+    menu.showMenuAsync (options);
 }
 
 void MainComponent::placePinnedRow()

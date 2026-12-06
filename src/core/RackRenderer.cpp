@@ -1031,6 +1031,7 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
         static std::atomic<std::uint64_t> serials { 1 };
         state->serial = serials.fetch_add (1, std::memory_order_relaxed);
         state->builtFrom = previous != nullptr ? previous->serial : 0;
+        state->playlistMutes = playlistMuteSignature (song); // (issue #446, round 190wc)
         state->channelFrom.assign (channelOrigin.begin(), channelOrigin.end());
         for (std::size_t c = 0; c < channelOrigin.size(); ++c)
             state->channelsMoved = state->channelsMoved || channelOrigin[c] != (long) c;
@@ -4400,6 +4401,24 @@ void RackRenderer::queueTimedPluginParams (const RackState& state, double startT
     }
 }
 
+void RackRenderer::followMutesNow (const RackState& state, double startTick, double tps, bool wrap, const TrackMask* skipTracks) noexcept
+{
+    struct Context
+    {
+        const RackRenderer* self;
+        const RackState* state;
+    } context { this, &state };
+    const auto sounding = [] (void* c, int channel, int key) -> int {
+        const auto& x = *static_cast<const Context*> (c);
+        if (channel < 0 || (std::size_t) channel >= x.state->instruments.size() || x.state->instruments[(std::size_t) channel] == nullptr
+            || x.self->foreignChannel (channel))
+            return -1; // (render-ahead: the other renderer's channel follows there)
+        return x.state->instruments[(std::size_t) channel]->clipSounding (key) ? 1 : 0;
+    };
+    if (followPlaylistMutes (state.song, startTick, tps, events, &state.schedule, wrap, sounding, &context, skipTracks) > 0)
+        events.sortByOffset();
+}
+
 void RackRenderer::deliverToEffects (const RackState& state, const NoteEvent& e) noexcept
 {
     if (e.channel < 0 || (std::size_t) e.channel >= state.effectMidiRoutes.size()
@@ -5822,6 +5841,14 @@ void RackRenderer::process (const RackState* state,
     // start or a jump resumes every clip already)
     if (newSnapshot && ! state->restretched.empty())
         resumeRestretched = playing && wasPlaying && ! jumped;
+    // issue #446 (round 190wc): a Playlist track muted, un-muted or soloed (or a clip muted) while the song plays is heard at
+    // once: the audio clips in progress stop or go on from here (the notes the scheduler plays already follow; a start or a
+    // jump resumes every clip anyway). Until 0.1.34 a muted clip played on to its end, an un-muted one waited for its next start.
+    if (state->playlistMutes != playedMutes)
+    {
+        followMutes = followMutes || (playing && wasPlaying && ! jumped);
+        playedMutes = state->playlistMutes;
+    }
     // FL's "Play truncated notes on transport": at the start of playback, and after the user moves the position while
     // playing (FL's set-position FUN_011e7a10 → FUN_011e78a0 → FUN_011e7470 with its catch-up flag set, round 167k),
     // the notes already sounding there play. The loop's wrap is not a set-position and chases nothing.
@@ -6204,6 +6231,7 @@ void RackRenderer::process (const RackState* state,
             ownNotesAfterChunk (*state, n);
         resumeAudio = false;
         resumeRestretched = false;
+        followMutes = false;
         chaseNotes = false;
         done += n;
         if (grid && atEvent)
@@ -6853,6 +6881,8 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
             runningLauncher = state.clipLauncher;
             launcher::playBlock (*state.clipLauncher, song, *song.clipGrid, state.gridIndex, startTick, numSamples, tps, events, resumeAudio,
                                  &state.schedule, wrap, chaseNotes, *scheduledNotes, fill);
+            if (followMutes && ! resumeAudio) // (issue #446: the Playlist's clips around the launched ones)
+                followMutesNow (state, startTick, tps, wrap, &state.clipLauncher->player.taken());
             if (resumeRestretched && ! resumeAudio) // (round 190un: a channel built anew from its new stretch while its clips play)
                 launcher::resumeAudio (*state.clipLauncher, song, state.restretched, state.clipLauncher->clock - numSamples * tps, startTick, numSamples,
                                        tps, events, &state.schedule, wrap);
@@ -6867,6 +6897,8 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
             scheduleSong (song, startTick, numSamples, tps, events, resumeAudio, &state.schedule, wrap, chaseNotes, fill);
             if (resumeRestretched && ! resumeAudio) // (round 190un)
                 scheduleResumedAudio (song, state.restretched, startTick, numSamples, tps, events, &state.schedule, wrap);
+            if (followMutes && ! resumeAudio) // (issue #446)
+                followMutesNow (state, startTick, tps, wrap, nullptr);
         }
         // Performance mode (round 165m): the launched clips, on the Player's steady clock (the transport's ticks from
         // where playback started, never wrapping with the song loop)
@@ -6893,6 +6925,8 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
             scheduleSong (song, startTick, numSamples, ticksPerSample (bpm, sampleRate), events, resumeAudio, &state.schedule, wrap, chaseNotes, fill);
             if (resumeRestretched && ! resumeAudio) // (round 190un: a channel built anew from its new stretch while its clips play)
                 scheduleResumedAudio (song, state.restretched, startTick, numSamples, ticksPerSample (bpm, sampleRate), events, &state.schedule, wrap);
+            if (followMutes && ! resumeAudio) // (issue #446)
+                followMutesNow (state, startTick, ticksPerSample (bpm, sampleRate), wrap, nullptr);
         }
         if (launchersRunning || (perfLive != nullptr && perfLive->anyPlaying.load (std::memory_order_relaxed)))
         {
@@ -8277,6 +8311,7 @@ void RackRenderer::processBatched (const RackState& state, bool playing, int num
         piece.recording = piece.live && liveInput->recording.load (std::memory_order_relaxed);
         resumeAudio = false;
         resumeRestretched = false;
+        followMutes = false;
         chaseNotes = false;
     }
 
@@ -9045,6 +9080,8 @@ void RackRenderer::adoptGlobals (const RackRenderer& from) noexcept
     expectedTick = from.expectedTick;
     resumeAudio = from.resumeAudio;
     resumeRestretched = from.resumeRestretched;
+    followMutes = from.followMutes;
+    playedMutes = from.playedMutes;
     chaseNotes = from.chaseNotes;
     playTruncatedOnTransport = from.playTruncatedOnTransport;
     resetPluginsOnTransport = from.resetPluginsOnTransport;

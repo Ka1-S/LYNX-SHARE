@@ -121,8 +121,10 @@ public:
         repaint();
     }
     void mouseDoubleClick (const juce::MouseEvent&) override { turnTo (resetValue); }
-    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel) override
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
     {
+        if (! ui::wheelTurnsKnobs (e)) // (issue #457, round 190wc: Settings › "Mouse wheel on knobs and faders"; else the dock scrolls)
+            return juce::Component::mouseWheelMove (e, wheel);
         if (std::abs (wheel.deltaY) > 0.0f)
             turnTo (shown + (wheel.deltaY > 0.0f ? 0.02f : -0.02f));
     }

@@ -639,7 +639,12 @@ void PresetBar::apply (const Entry& entry)
     } };
     if (entry.program >= 0)
     {
-        if (! callPluginFromUi (plugin, "loading a program", [this, &entry] { plugin.setCurrentProgram (entry.program); }))
+        // issue #450 (round 190wc): the program changes while the plugin is not rendering (every format; LYNX's audio thread
+        // skips a block it can't lock rather than wait)
+        if (! callPluginFromUi (plugin, "loading a program", [this, &entry] {
+                const juce::ScopedLock lock (plugin.getCallbackLock());
+                plugin.setCurrentProgram (entry.program);
+            }))
             return; // (round 190gg: it crashed and was switched off; the "Plugin crashed" prompt says so)
         currentProgram = entry.program;
         currentFile = juce::File();

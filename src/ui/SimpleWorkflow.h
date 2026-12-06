@@ -2,7 +2,7 @@
 
 // The Simple workflow (View › Layout style, round 184a; design: /mnt/e/lynx-work/simple184a/DESIGN.md): one window with
 // the tracks and the timeline. This object owns the style's own parts: slice S3's New track chooser (the home screen of
-// an empty project and the "Add track" button in the Playlist's title bar) and, in later slices, the dock for the
+// an empty project; the Playlist's round "+" buttons open it, issue #455) and, in later slices, the dock for the
 // selected track and the Finish dock. MainComponent makes it the first time the style is chosen and keeps it for the
 // session, so in Pattern and Clip-launch workflow nothing of it exists (the selftest checks `instances` stays 0).
 
@@ -205,7 +205,7 @@ private:
     std::unique_ptr<juce::Button> tunerButton;                // round 190ke
     juce::Component::SafePointer<juce::Component> tunerBox;   // the open tuner's call-out (null: closed)
     std::unique_ptr<Chooser> chooser;
-    std::unique_ptr<juce::Component> addButton, finishButton, titleTools;
+    std::unique_ptr<juce::Component> finishButton, titleTools; // (issue #455: no "+ Add track" in the title bar)
     std::unique_ptr<juce::Component> finishDock;
     std::unique_ptr<SimpleDock> dock;
     std::unique_ptr<FirstSongTour> tour; // round 190dv

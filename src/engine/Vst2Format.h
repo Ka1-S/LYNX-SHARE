@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -51,5 +53,8 @@ std::optional<Info> info (juce::AudioPluginInstance& plugin);
 // effGetChunk / effSetChunk: `program` = the current program only, else the whole bank
 bool getChunk (juce::AudioPluginInstance& plugin, std::vector<std::uint8_t>& out, bool program);
 bool setChunk (juce::AudioPluginInstance& plugin, const std::vector<std::uint8_t>& data, bool program);
+// Issue #450 (round 190wc): a program change waits for the plugin's block and holds its processing lock (on). Off only for
+// --programrace190wc's A/B (the 0.1.34 way).
+std::atomic<bool>& lockedProgramChanges() noexcept;
 } // namespace vst2
 } // namespace lynx

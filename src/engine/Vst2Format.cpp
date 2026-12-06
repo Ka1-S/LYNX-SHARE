@@ -439,8 +439,19 @@ public:
     {
         if (index >= 0 && index < effect->numPrograms)
         {
-            effect->dispatcher (effect, abi::setProgram, 0, index, nullptr, 0.0f);
-            refreshParameters();
+            // issue #450 (round 190wc, Synth1): never while the plugin renders. LYNX's audio thread renders a hosted plugin
+            // only while it holds this lock (a try-lock: a block it can't take plays silent, PluginHost.cpp), and a state
+            // restore holds it; a program change from the UI (the wrapper's preset arrows and list, an .fxp / .fxb bank)
+            // did not, so effSetProgram ran in the middle of processReplacing. Synth1 swaps its whole patch there and
+            // crashed on the next block; JUCE's own VST2 host takes its processing lock the same way.
+            const auto change = [this, index] {
+                effect->dispatcher (effect, abi::setProgram, 0, index, nullptr, 0.0f);
+                refreshParameters();
+            };
+            if (! vst2::lockedProgramChanges().load (std::memory_order_relaxed))
+                return change();
+            const juce::ScopedLock lock (getCallbackLock());
+            change();
         }
     }
     const juce::String getProgramName (int index) override
@@ -474,6 +485,7 @@ public:
 
     void setStateInformation (const void* data, int size) override
     {
+        const juce::ScopedLock lock (getCallbackLock()); // (issue #450: as setCurrentProgram; PluginHost's restore holds it already)
         FlVst2State state;
         if (! parseFlVst2State (std::vector<std::uint8_t> ((const std::uint8_t*) data, (const std::uint8_t*) data + size), state))
             return;
@@ -916,6 +928,12 @@ void Vst2PluginFormat::createPluginInstance (const juce::PluginDescription& d, d
 }
 namespace vst2
 {
+std::atomic<bool>& lockedProgramChanges() noexcept
+{
+    static std::atomic<bool> on { true };
+    return on;
+}
+
 // (round 162d: the wrapper's .fxp / .fxb presets)
 std::optional<Info> info (juce::AudioPluginInstance& plugin)
 {
@@ -945,6 +963,7 @@ bool setChunk (juce::AudioPluginInstance& plugin, const std::vector<std::uint8_t
     if (vst == nullptr || (vst->effect->flags & abi::programChunks) == 0 || data.empty())
         return false;
     auto copy = data; // (plugins may keep the pointer until the call returns, never const)
+    const juce::ScopedLock lock (vst->getCallbackLock()); // (issue #450: never while it renders, as setCurrentProgram)
     vst->effect->dispatcher (vst->effect, abi::setChunk, program ? 1 : 0, (std::intptr_t) copy.size(), copy.data(), 0.0f);
     vst->refreshParameters();
     vst->updateHostDisplay();

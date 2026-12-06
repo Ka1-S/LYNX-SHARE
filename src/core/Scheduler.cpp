@@ -1191,6 +1191,69 @@ void scheduleResumedAudio (const Song& song, const std::vector<std::uint8_t>& ch
         out.sortByOffset();
 }
 
+int followPlaylistMutes (const Song& song, double startTick, double tps, EventBuffer& out, const ScheduleIndex* index, bool wrap,
+                         int (*sounding) (void*, int, int), void* context, const TrackMask* skipTracks) noexcept
+{
+    if (tps <= 0.0 || song.playlist.empty() || sounding == nullptr)
+        return 0;
+    auto loop = index != nullptr ? index->songLength : scheduleIndexLength (song);
+    if (! wrap)
+        loop = std::max<std::int64_t> (loop, (std::int64_t) std::ceil (startTick + tps) + 1) * 2;
+    if (loop <= 0)
+        return 0;
+    const auto at = std::fmod (startTick, (double) loop);
+    const auto zoneEnd = song.performanceZoneEnd();
+    int added = 0;
+    // (the clips under the block's first sample: a window of one sample)
+    forClipsInBlock (song, index, loop, at, at + tps, [&] (std::size_t clipIndex) {
+        const auto& clip = song.playlist[clipIndex];
+        if (clip.kind != ClipKind::audio || clip.channel < 0 || clip.channel >= (int) song.channels.size() || clip.length <= 0
+            || ! (at > (double) clip.start && at < (double) clip.end()))
+            return;
+        if (skipTracks != nullptr && clip.track >= 0 && clip.track < scheduleMaskTracks && (*skipTracks)[(std::size_t) clip.track])
+            return;
+        const auto key = audioClipKey (clipIndex);
+        const auto state = sounding (context, clip.channel, key);
+        if (state < 0)
+            return;
+        if (! clipPlaysInSong (song, clip, zoneEnd))
+        {
+            if (state > 0) // muted under the song position: its voice ends now (with its channel's declick)
+            {
+                auto off = audioClipNote (song, clip, clipIndex, tps);
+                off.type = NoteEvent::Type::off;
+                off.sampleOffset = 0;
+                off.startSeconds = 0.0;
+                out.add (off);
+                ++added;
+            }
+        }
+        else if (state == 0 && resumeAudioClipAt (song, clip, clipIndex, at, tps, out)) // un-muted: it goes on from here
+            ++added;
+    });
+    return added;
+}
+
+std::uint64_t playlistMuteSignature (const Song& song) noexcept
+{
+    std::uint64_t h = 1469598103934665603ull;
+    const auto mix = [&h] (std::uint64_t v) {
+        h ^= v;
+        h *= 1099511628211ull;
+    };
+    mix ((std::uint64_t) song.playlistTracks.size());
+    for (std::size_t t = 0; t < song.playlistTracks.size(); ++t)
+        if (song.playlistTracks[t].muted)
+            mix (t + 1);
+    mix ((std::uint64_t) (song.auditionLane + 2));
+    mix ((std::uint64_t) (song.auditionComp + 2));
+    mix ((std::uint64_t) song.playlist.size());
+    for (std::size_t c = 0; c < song.playlist.size(); ++c)
+        if (song.playlist[c].muted)
+            mix (c + 0x100000000ull);
+    return h;
+}
+
 void scheduleSongAround (const Song& song, const TrackMask& taken, const TrackMask& givenBack, double startTick, int numSamples,
                          double tps, EventBuffer& out, bool resume, const ScheduleIndex* index, bool wrap, bool chase, bool fill) noexcept
 {

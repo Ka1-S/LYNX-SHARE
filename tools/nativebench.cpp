@@ -565,7 +565,7 @@ int main (int argc, char** argv)
         for (int kindIndex = 0; kindIndex < 256; ++kindIndex)
         {
             const auto kind = (EffectKind) kindIndex;
-            if (kindIndex > (int) EffectKind::timeprism) // (the last kind)
+            if (kindIndex > (int) lastEffectKind) // (round 190wc, audit 190we: it stopped at Timeprism; Harmonia and Diptych were skipped)
                 break;
             if (skipped.count (kind) != 0)
                 continue;

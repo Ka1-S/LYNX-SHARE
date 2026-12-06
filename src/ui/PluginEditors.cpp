@@ -6034,6 +6034,8 @@ private:
         const auto& item = activeLayout().items[(std::size_t) index];
         if (kind == EffectKind::grossBeat && isGbItem (item, "gbjog")) // round 190oa (DP-8): the scratch dial
         {
+            if (! ui::wheelTurnsKnobs (e)) // (issue #457, round 190wc: Settings › "Mouse wheel on knobs and faders")
+                return juce::Component::mouseWheelMove (e, wheel);
             gbScratchWheel (wheel);
             return;
         }
@@ -6060,6 +6062,8 @@ private:
                 b = eqSelected;
             if (b < 0)
                 return;
+            if (! ui::wheelTurnsKnobs (e)) // (issue #457, round 190wc: the band's width is a knob too)
+                return juce::Component::mouseWheelMove (e, wheel);
             eqSelected = b;
             const auto q = fx->params[(std::size_t) peq::param (b, 3)];
             // wheel up = narrower; FL's width grows the other way

@@ -1,6 +1,7 @@
 #include "engine/ProjectFile.h"
 #include "ui/I18n.h"
 #include "engine/SafeWrite.h"
+#include "core/Utf8Clean.h" // (round 190wc, audit B4-1)
 #include "core/AutomationModes.h" // round 190pa (P21)
 #include "core/Sections.h"
 #include "core/ChordLane.h"
@@ -201,7 +202,14 @@ InstrumentKind instrumentFromId (const juce::String& id)
     return InstrumentKind::synth;
 }
 
-juce::String str (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+// (round 190wc, audit B4-1: every text the project writes is valid UTF-8, a bad piece U+FFFD; core/Utf8Clean.h)
+juce::String str (const std::string& s)
+{
+    if (utf8clean::isValid (s))
+        return juce::String::fromUTF8 (s.c_str());
+    const auto clean = utf8clean::valid (s);
+    return juce::String::fromUTF8 (clean.c_str());
+}
 
 const char* effectId (EffectKind k)
 {
@@ -531,7 +539,7 @@ std::optional<EffectSlot> effectFromVar (const juce::var& e);
 juce::var flOriginToVar (const FlOrigin& origin)
 {
     auto o = std::make_unique<juce::DynamicObject>();
-    o->setProperty ("plugin", juce::String::fromUTF8 (origin.plugin.c_str()));
+    o->setProperty ("plugin", str (origin.plugin));
     if (! origin.state.empty())
         o->setProperty ("state", juce::Base64::toBase64 (origin.state.data(), origin.state.size()));
     o->setProperty ("print", juce::String::toHexString ((juce::int64) origin.fingerprint));
@@ -907,7 +915,7 @@ juce::var patcherToVar (const PatcherDoc& doc)
         juce::Array<juce::var> controls;
         for (const auto& c : doc.surface)
         {
-            juce::Array<juce::var> control { (int) c.kind, juce::String::fromUTF8 (c.name.c_str()), c.value, c.valueY, c.x, c.y };
+            juce::Array<juce::var> control { (int) c.kind, str (c.name), c.value, c.valueY, c.x, c.y };
             if (c.size != 1.0f || c.midi != SurfaceControl::Midi::none)
                 control.add (c.size);
             if (c.midi != SurfaceControl::Midi::none) // a Dashboard control's MIDI (round 165): type, number, low, high
@@ -2098,7 +2106,7 @@ juce::var channelToVar (const ChannelDef& c)
     {
         auto* labels = new juce::DynamicObject();
         for (const auto& [key, label] : c.keyLabels)
-            labels->setProperty (juce::String (key), juce::String::fromUTF8 (label.c_str()));
+            labels->setProperty (juce::String (key), str (label));
         o->setProperty ("keyLabels", juce::var (labels));
     }
     if (c.arp.enabled())
@@ -2884,7 +2892,7 @@ juce::var mixerTrackToVar (const MixerTrack& t)
     if (t.crossfade != CrossfadeAssign::none)
         o->setProperty ("crossfade", t.crossfade == CrossfadeAssign::a ? "A" : "B");
     if (! t.recordTo.empty())
-        o->setProperty ("recordTo", juce::String::fromUTF8 (t.recordTo.c_str()));
+        o->setProperty ("recordTo", str (t.recordTo));
     if (t.recordSource != RecordSource::postEq) // round 168x: FL's "Record" position (Post EQ, FL's default, not written)
         o->setProperty ("recordSource", (int) t.recordSource);
     if (t.recordDryToo)
@@ -2930,7 +2938,7 @@ juce::var mixerTrackToVar (const MixerTrack& t)
     {
         juce::Array<juce::var> lost;
         for (const auto& l : t.lostSends)
-            lost.add (juce::Array<juce::var> { juce::String::fromUTF8 (l.to.c_str()), projectNumber (l.level, 10000.0f) });
+            lost.add (juce::Array<juce::var> { str (l.to), projectNumber (l.level, 10000.0f) });
         o->setProperty ("lostSends", lost);
     }
 
@@ -3165,7 +3173,7 @@ juce::String toJson (const Song& song, bool stampVersion)
     if (song.scaleHighlight != Song::ScaleHighlight {})
         root->setProperty ("scaleHighlight", juce::Array<juce::var> { song.scaleHighlight.scale, song.scaleHighlight.root });
     if (! song.dataFolder.empty())
-        root->setProperty ("dataFolder", juce::String::fromUTF8 (song.dataFolder.c_str()));
+        root->setProperty ("dataFolder", str (song.dataFolder));
     if (! song.keyboardChords.empty()) // round 190ds: the Chord pad's chord set, [root, quality, octave, [extensions]]
     {
         juce::Array<juce::var> chords;
@@ -3179,13 +3187,13 @@ juce::String toJson (const Song& song, bool stampVersion)
         root->setProperty ("keyboardChords", chords);
     }
     if (! song.midiGenerate.isDefault()) // round 190fm: the MIDI Tools generators' settings (core/MidiGenerateOptions.h)
-        root->setProperty ("midiGenerate", juce::String::fromUTF8 (midigen::encode (song.midiGenerate).c_str()));
+        root->setProperty ("midiGenerate", str (midigen::encode (song.midiGenerate)));
     if (! song.info.empty())
     {
         auto info = std::make_unique<juce::DynamicObject>();
         auto set = [&info] (const char* key, const std::string& value) {
             if (! value.empty())
-                info->setProperty (key, juce::String::fromUTF8 (value.c_str()));
+                info->setProperty (key, str (value));
         };
         set ("title", song.info.title);
         set ("author", song.info.author);
@@ -3553,7 +3561,7 @@ juce::String toJson (const Song& song, bool stampVersion)
         for (const auto& v : song.vcas)
         {
             auto o = std::make_unique<juce::DynamicObject>();
-            o->setProperty ("name", juce::String::fromUTF8 (v.name.c_str()));
+            o->setProperty ("name", str (v.name));
             if (v.colour != 0)
                 o->setProperty ("colour", juce::String::toHexString ((juce::int64) (v.colour & 0xFFFFFF)).paddedLeft ('0', 6));
             o->setProperty ("level", (double) v.level);
@@ -3607,7 +3615,7 @@ juce::String toJson (const Song& song, bool stampVersion)
             if (l.port >= 0)
                 o.setProperty ("port", l.port);
             if (! l.formula.empty())
-                o.setProperty ("formula", juce::String::fromUTF8 (l.formula.c_str()));
+                o.setProperty ("formula", str (l.formula));
             if (l.smooth)
                 o.setProperty ("smooth", true);
             if (l.smoothing != 469)

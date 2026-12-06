@@ -643,7 +643,8 @@ private:
 //  - Track header (#300): the linked track headers' elements, volume as fader or knob, the I/O column
 //  - Menus (#300, round 190tr): the user's own menus (ui/MenuEditorPage.h)
 // Every change applies at once (Host::setLayout, ...).
-class CustomizePanel final : public juce::Component
+class CustomizePanel final : public juce::Component,
+                             private juce::ScrollBar::Listener // (issue #460)
 {
 public:
     struct Host
@@ -667,9 +668,14 @@ public:
     void paint (juce::Graphics& g) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent& e) override;
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override; // (issue #460: the pins' list)
     bool keyPressed (const juce::KeyPress& key) override;
     void select (toolbarlayout::Group g);
     void showTab (int tab);
+    // issue #460 (round 190wc): the Pinned actions list scrolls; the first row shown and the rows that fit (the checks)
+    int pinsScrolled() const noexcept { return pinScroll; }
+    int pinRowsShown() const;
+    void selectPin (int index); // (and scrolls it into view)
     int currentTab() const noexcept { return tab; }
     void refresh(); // the toolbar changed elsewhere (its menu, the edit mode)
 
@@ -682,6 +688,8 @@ private:
     void move (int delta);
     void refreshPresetBox();
     void refreshPins();
+    void scrollPinsTo (int first);
+    void scrollBarMoved (juce::ScrollBar*, double start) override { scrollPinsTo (juce::roundToInt (start)); }
     void refreshHeader();
     juce::Rectangle<int> listArea() const;
     juce::Rectangle<int> pinListArea() const;
@@ -703,6 +711,8 @@ private:
     // Pinned actions
     juce::ComboBox pinPlaceBox;
     juce::TextButton pinAddButton, pinRenameButton, pinUpButton, pinDownButton, pinRemoveButton;
+    juce::ScrollBar pinBar { true }; // (issue #460: shown while more pins than rows)
+    int pinScroll = 0;
     // Track header
     std::array<juce::ToggleButton, trackheader::elementCount> headerChecks;
     juce::ToggleButton insertsSwitch, metersSwitch, roomSwitch;
