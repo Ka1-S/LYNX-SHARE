@@ -640,7 +640,7 @@
   "cat": "modulation",
   "flp": "",
   "desc": "Stereo dimension chorus: two modelled bucket-brigade delay lines swept in opposite directions by one LFO, with a compander on each line, modes 1 to 4 and their combinations, a balanced input drive and compander meters.",
-  "img": "",
+  "img": "thumbs/fx-diptych-b7ca561b.png",
   "wiki": {
    "intro": "Diptych is LYNX's dimension-style chorus. It sends the sound through two modelled bucket-brigade delay lines that one slow LFO sweeps in opposite directions, so the sound gets wider and deeper without the usual chorus wobble. Each line has its own compander, emphasis and filters, so a hotter input makes it breathe and grit like the rack units of the 1980s. With Cross-mix fully up, the left and right outputs add up to the dry sound, so it stays safe in mono.",
    "controls": [

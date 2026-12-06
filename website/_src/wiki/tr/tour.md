@@ -1,5 +1,5 @@
 ---
-source: 8a155aad39
+source: eb586aed65
 ---
 ![Demo projesiyle ana pencere: üstte araç çubuğu, solda Browser, arkada Playlist ve üzerinde yüzen Channel Rack](/assets/img/wiki/desktop.webp)
 
@@ -75,6 +75,8 @@ Her pencerenin bir başlık şeridi vardır. Solunda pencerenin kendi seçenekle
 Browser, masaüstünün arka planıdır: yan tarafta yerleşik kalır ve diğer pencereler her zaman onun üzerinde durur.
 
 ## Araç rehberi ve tur
+
+![Araç rehberi: düzenin her penceresi, aracı, enstrümanı ve efekti, ne olduğu ve ne zaman kullanılacağıyla](/assets/img/wiki/tools-guide.webp)
 
 `Yardım › Araç rehberi...` içinde bulunduğunuz düzenin her penceresini, araç çubuğu düğmesini, düzenleme aracını, dahili enstrümanını ve efektini listeler. Her satır aracın ne olduğunu, ne zaman kullanılacağını ve tuş haritanızdaki tuşunu söyler. Arama kutusuna yazın (açıklamalardaki kelimeleri de bulur, yani "reverb" tüm reverb'leri listeler) veya üstteki bir grubu seçin.
 

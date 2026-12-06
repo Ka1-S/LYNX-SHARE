@@ -1,5 +1,5 @@
 ---
-source: 8a155aad39
+source: eb586aed65
 ---
 ![La ventana principal con el proyecto de demostración: barra de herramientas arriba, Browser a la izquierda, la Playlist detrás y el Channel Rack flotando encima](/assets/img/wiki/desktop.webp)
 
@@ -75,6 +75,8 @@ Cada ventana tiene una franja de título. A su izquierda hay un botón de menú 
 El Browser es el fondo del escritorio: se queda acoplado al lado y las demás ventanas siempre quedan por encima.
 
 ## La Guía de herramientas y el recorrido
+
+![La guía de herramientas: cada ventana, herramienta, instrumento y efecto del diseño, con qué es y cuándo usarlo](/assets/img/wiki/tools-guide.webp)
 
 `Ayuda › Guía de herramientas...` lista cada ventana, botón de la barra de herramientas, herramienta de edición, instrumento integrado y efecto del diseño en el que estás. Cada fila dice qué es la herramienta, cuándo usarla y cuál es su tecla en tu mapa de teclas. Escribe en el cuadro de búsqueda (también encuentra palabras de las descripciones, así que "reverb" lista las reverberaciones) o elige un grupo arriba.
 

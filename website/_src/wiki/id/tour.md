@@ -1,5 +1,5 @@
 ---
-source: 8a155aad39
+source: eb586aed65
 ---
 ![Jendela utama dengan proyek demo: toolbar di atas, Browser di kiri, Playlist di belakang, dan Channel Rack mengambang di atasnya](/assets/img/wiki/desktop.webp)
 
@@ -75,6 +75,8 @@ Setiap jendela punya strip judul. Di kirinya ada tombol menu dengan opsi milik j
 Browser adalah latar belakang desktop: ia tetap terpasang di sisi dan jendela lain selalu berada di atasnya.
 
 ## Panduan alat dan tur
+
+![Panduan alat: setiap jendela, alat, instrumen, dan efek tata letak, dengan apa itu dan kapan dipakai](/assets/img/wiki/tools-guide.webp)
 
 `Bantuan › Panduan alat...` mencantumkan setiap jendela, tombol toolbar, alat edit, instrumen bawaan, dan efek dari tata letak yang sedang kamu pakai. Setiap baris menjelaskan alat itu apa, kapan dipakai, dan tombolnya dari key map-mu. Ketik di kotak pencarian (ia juga menemukan kata dari deskripsi, jadi "reverb" mencantumkan semua reverb) atau pilih grup di bagian atas.
 

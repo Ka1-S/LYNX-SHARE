@@ -1,5 +1,5 @@
 ---
-source: fe9a918946
+source: a069aa377c
 ---
 ![Il Piano Roll](/assets/img/pianoroll.webp)
 
@@ -82,6 +82,8 @@ Il menu `Strumenti` del Piano roll apre gli strumenti per le note di FL Studio c
 | Randomise | `Alt+R` | Variazioni casuali di velocity, pan, intonazione fine, timing e lunghezza, e di Mod X, Mod Y e release |
 | Scale levels | `Alt+X` | Scala il livello di una nota dall'inizio alla fine della selezione, con `Offset`, `Centro` (il valore attorno a cui scala) e `Tensione` |
 | LFO | `Alt+O` | Scrive la forma di un LFO in un livello di nota. Clic destro su uno slider `Periodo` per un elenco da 1 step a 512 step |
+
+![Il Chopper del Piano roll: uno schema di taglio, Time mul e i livelli che assegna alle nuove note](/assets/img/wiki/chopper.webp)
 
 ## Strumenti MIDI e script
 

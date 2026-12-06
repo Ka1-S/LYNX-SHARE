@@ -1,5 +1,5 @@
 ---
-source: fe9a918946
+source: a069aa377c
 ---
 ![Piano Roll](/assets/img/pianoroll.webp)
 
@@ -82,6 +82,8 @@ Menu `Alat` di Piano roll membuka alat not FL Studio sebagai dialog. Alat-alat i
 | Randomise | `Alt+R` | Perubahan acak pada velocity, pan, fine pitch, timing, dan panjang, serta pada Mod X, Mod Y, dan release |
 | Scale levels | `Alt+X` | Menskalakan level not dari awal sampai akhir seleksi, dengan `Offset`, `Tengah` (nilai yang menjadi pusat skala), dan `Tegangan` |
 | LFO | `Alt+O` | Menulis bentuk LFO ke level not. Klik kanan slider `Periode` untuk daftar dari 1 step sampai 512 step |
+
+![Chopper di Piano roll: pola potongan, Time mul, dan level yang diberikannya pada not baru](/assets/img/wiki/chopper.webp)
 
 ## Alat MIDI dan skrip
 

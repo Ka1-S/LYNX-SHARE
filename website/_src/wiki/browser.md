@@ -65,6 +65,8 @@ The Plugin database entry lists LYNX SHARE's built-in instruments and effects an
 
 ## Analyse a sample
 
+![The Analyse sample panel: a loop's tempo, key, length in bars and loudness, with buttons to use them in the project](/assets/img/wiki/analyse-sample.webp)
+
 `Tools › Analyse sample...` opens a panel that reads an audio file and tells you how to use it in the project. It also opens from a sample's right-click menu in the Browser, the menu of an audio clip in the Playlist, a Channel rack channel's menu, and the `Analyze` button of a recent download. Drop a file or a link on the panel, or click `Open file...`.
 
 | Row | What it shows |

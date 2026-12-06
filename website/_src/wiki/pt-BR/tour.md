@@ -1,5 +1,5 @@
 ---
-source: 8a155aad39
+source: eb586aed65
 ---
 ![A janela principal com o projeto de demonstração: barra de ferramentas no topo, Browser à esquerda, Playlist ao fundo e o Channel Rack flutuando sobre ela](/assets/img/wiki/desktop.webp)
 
@@ -75,6 +75,8 @@ Toda janela tem uma faixa de título. À esquerda dela há um botão de menu com
 O Browser é o fundo da área de trabalho: ele fica encaixado na lateral e as outras janelas sempre ficam acima dele.
 
 ## O Guia de ferramentas e o tour
+
+![O guia de ferramentas: cada janela, ferramenta, instrumento e efeito do layout, com o que é e quando usar](/assets/img/wiki/tools-guide.webp)
 
 `Ajuda › Guia de ferramentas...` lista cada janela, botão da barra de ferramentas, ferramenta de edição, instrumento embutido e efeito do layout em que você está. Cada linha diz o que a ferramenta é, quando usá-la e qual é a tecla dela no seu mapa de teclas. Digite na caixa de busca (ela também encontra palavras das descrições, então "reverb" lista os reverbs) ou escolha um grupo no alto.
 

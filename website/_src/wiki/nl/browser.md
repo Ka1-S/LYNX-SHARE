@@ -1,5 +1,5 @@
 ---
-source: 2b6dbdd0d3
+source: 655b7fa20c
 ---
 ![De Browser links met zijn drie tabs, het zoekvak, de mappenboom en de voorbeluisterstrook](/assets/img/wiki/browser-tree.webp)
 
@@ -62,6 +62,8 @@ Het onderdeel Plugindatabase toont de ingebouwde instrumenten en effecten van LY
 - Rechtsklik op een plugin en kies `Naar map verplaatsen` om plugins in mappen te sorteren. Het slotmenu van de Mixer en het toevoegmenu van het Channel Rack tonen dan elke hoofdmap.
 
 ## Een sample analyseren
+
+![Het paneel Sample analyseren: tempo, toonsoort, lengte in maten en luidheid van een loop, met knoppen om ze in het project te gebruiken](/assets/img/wiki/analyse-sample.webp)
 
 `Extra › Sample analyseren...` opent een paneel dat een audiobestand leest en je vertelt hoe je het in het project kunt gebruiken. Het opent ook via het rechtsklikmenu van een sample in de Browser, het menu van een audioclip in de Playlist, het menu van een kanaal in het Channel Rack en de knop `Analyseren` van een recente download. Sleep een bestand of een link op het paneel, of klik op `Bestand openen...`.
 

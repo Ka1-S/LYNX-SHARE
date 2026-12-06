@@ -1,5 +1,5 @@
 ---
-source: 2b6dbdd0d3
+source: 655b7fa20c
 ---
 ![Der Browser links mit seinen drei Reitern, dem Suchfeld, dem Ordnerbaum und der Vorschauleiste](/assets/img/wiki/browser-tree.webp)
 
@@ -62,6 +62,8 @@ Der Eintrag Plugin-Datenbank listet die eingebauten Instrumente und Effekte von 
 - Klicke mit rechts auf ein Plugin und wähle `In Ordner verschieben`, um Plugins in Ordner zu sortieren. Das Slot-Menü des Mixers und das Hinzufügen-Menü des Channel Racks listen dann jeden obersten Ordner auf.
 
 ## Ein Sample analysieren
+
+![Das Fenster Sample analysieren: Tempo, Tonart, Länge in Takten und Lautheit eines Loops, mit Knöpfen, um sie im Projekt zu verwenden](/assets/img/wiki/analyse-sample.webp)
 
 `Tools › Sample analysieren...` öffnet ein Panel, das eine Audiodatei liest und dir sagt, wie du sie im Projekt verwenden kannst. Es öffnet sich auch über das Rechtsklick-Menü eines Samples im Browser, das Menü eines Audioclips in der Playlist, das Menü eines Kanals im Channel Rack und die Schaltfläche `Analysieren` eines neuesten Downloads. Ziehe eine Datei oder einen Link auf das Panel oder klicke auf `Datei öffnen...`.
 

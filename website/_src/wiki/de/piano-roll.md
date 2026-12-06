@@ -1,5 +1,5 @@
 ---
-source: fe9a918946
+source: a069aa377c
 ---
 ![Das Piano Roll](/assets/img/pianoroll.webp)
 
@@ -82,6 +82,8 @@ Das Menü `Tools` der Piano Roll öffnet die Notenwerkzeuge von FL Studio als Di
 | Zufällig | `Alt+R` | Zufällige Änderungen an Velocity, Pan, Feintonhöhe, Timing und Länge sowie an Mod X, Mod Y und Release |
 | Werte skalieren | `Alt+X` | Skaliert einen Notenwert vom Anfang bis zum Ende der Auswahl, mit `Versatz`, `Mitte` (der Wert, um den skaliert wird) und `Spannung` |
 | LFO | `Alt+O` | Schreibt eine LFO-Form in einen Notenwert. Klicke mit rechts auf einen `Periode`-Slider für eine Liste von 1 Step bis 512 Steps |
+
+![Der Chopper der Pianorolle: ein Chop-Muster, Time mul und die Werte, die er den neuen Noten gibt](/assets/img/wiki/chopper.webp)
 
 ## MIDI-Tools und Skripte
 

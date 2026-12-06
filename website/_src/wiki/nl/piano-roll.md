@@ -1,5 +1,5 @@
 ---
-source: fe9a918946
+source: a069aa377c
 ---
 ![De Piano Roll](/assets/img/pianoroll.webp)
 
@@ -82,6 +82,8 @@ Het menu `Extra` van de Piano roll opent de notentools van FL Studio als dialoge
 | Randomise | `Alt+R` | Willekeurige wijzigingen in velocity, pan, fijne toonhoogte, timing en lengte, en in Mod X, Mod Y en release |
 | Scale levels | `Alt+X` | Schaalt een nootniveau van het begin tot het einde van de selectie, met `Offset`, `Midden` (de waarde waaromheen wordt geschaald) en `Spanning` |
 | LFO | `Alt+O` | Schrijft een LFO-vorm in een nootniveau. Klik met rechts op een schuifregelaar `Periode` voor een lijst van 1 stap tot 512 stappen |
+
+![De Chopper van de pianorol: een hakpatroon, Time mul en de waarden die hij de nieuwe noten geeft](/assets/img/wiki/chopper.webp)
 
 ## MIDI-tools en scripts
 

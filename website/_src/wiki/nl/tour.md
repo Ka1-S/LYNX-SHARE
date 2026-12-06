@@ -1,5 +1,5 @@
 ---
-source: 8a155aad39
+source: eb586aed65
 ---
 ![Het hoofdvenster met het demoproject: werkbalk bovenaan, Browser links, Playlist erachter en het Channel Rack dat erboven zweeft](/assets/img/wiki/desktop.webp)
 
@@ -75,6 +75,8 @@ Elk venster heeft een titelstrook. Links daarvan zit een menuknop met de eigen o
 De Browser vormt de achtergrond van de werkruimte: hij blijft aan de zijkant vastgezet en de andere vensters blijven altijd erboven.
 
 ## De Toolgids en de rondleiding
+
+![De toolgids: elk venster, gereedschap, instrument en effect van de indeling, met wat het is en wanneer je het gebruikt](/assets/img/wiki/tools-guide.webp)
 
 `Help › Toolgids...` toont elk venster, elke werkbalkknop, elk bewerkingshulpmiddel, elk ingebouwd instrument en elk effect van de indeling waarin je zit. Elke rij zegt wat het hulpmiddel is, wanneer je het gebruikt en welke toets het heeft in je toetsenindeling. Typ in het zoekvak (het vindt ook woorden uit de beschrijvingen, dus "reverb" toont de reverbs) of kies bovenaan een groep.
 

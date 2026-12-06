@@ -1,5 +1,5 @@
 ---
-source: fe9a918946
+source: a069aa377c
 ---
 ![Piano Roll](/assets/img/pianoroll.webp)
 
@@ -82,6 +82,8 @@ Menu `Narzędzia` w Piano roll otwiera narzędzia nut z FL Studio jako okna dial
 | Randomise | `Alt+R` | Losowe zmiany velocity, panoramy, drobnej wysokości, czasu i długości oraz Mod X, Mod Y i release |
 | Scale levels | `Alt+X` | Skaluje poziom nuty od początku do końca zaznaczenia, z `Przesunięcie`, `Środek` (wartość, wokół której skaluje) i `Napięcie` |
 | LFO | `Alt+O` | Zapisuje kształt LFO w poziomie nuty. Kliknij suwak `Okres` prawym przyciskiem, aby zobaczyć listę od 1 kroku do 512 kroków |
+
+![Chopper w Piano roll: wzór cięcia, Time mul i poziomy, które nadaje nowym nutom](/assets/img/wiki/chopper.webp)
 
 ## Narzędzia MIDI i skrypty
 

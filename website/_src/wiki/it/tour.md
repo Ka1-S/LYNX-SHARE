@@ -1,5 +1,5 @@
 ---
-source: 8a155aad39
+source: eb586aed65
 ---
 ![La finestra principale con il progetto demo: barra degli strumenti in alto, Browser a sinistra, Playlist dietro e Channel Rack che le fluttua sopra](/assets/img/wiki/desktop.webp)
 
@@ -75,6 +75,8 @@ Ogni finestra ha una barra del titolo. Alla sua sinistra c'è un pulsante di men
 Il Browser è lo sfondo dell'area di lavoro: resta agganciato al lato e le altre finestre stanno sempre sopra di esso.
 
 ## La Guida agli strumenti e il tour
+
+![La guida agli strumenti: ogni finestra, strumento di lavoro, strumento musicale ed effetto del layout, con cosa fa e quando usarlo](/assets/img/wiki/tools-guide.webp)
 
 `Aiuto › Guida agli strumenti...` elenca ogni finestra, pulsante della barra degli strumenti, strumento di editing, strumento integrato ed effetto del layout in cui ti trovi. Ogni riga dice cos'è lo strumento, quando usarlo e qual è il suo tasto nella tua mappa dei tasti. Scrivi nella casella di ricerca (trova anche parole delle descrizioni, quindi "reverb" elenca i riverberi) oppure scegli un gruppo in alto.
 

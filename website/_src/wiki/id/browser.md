@@ -1,5 +1,5 @@
 ---
-source: 2b6dbdd0d3
+source: 655b7fa20c
 ---
 ![Browser di sisi kiri dengan tiga tab, kotak pencarian, pohon folder, dan strip pratinjau](/assets/img/wiki/browser-tree.webp)
 
@@ -62,6 +62,8 @@ Entri Database plugin mencantumkan instrumen dan efek bawaan LYNX SHARE serta pl
 - Klik kanan sebuah plugin dan pilih `Pindahkan ke folder` untuk menyortir plugin ke dalam folder. Menu slot Mixer dan menu tambah Channel Rack lalu mencantumkan setiap folder teratas.
 
 ## Menganalisis sample
+
+![Panel Analisis sampel: tempo, kunci nada, panjang dalam bar, dan kenyaringan sebuah loop, dengan tombol untuk memakainya di proyek](/assets/img/wiki/analyse-sample.webp)
 
 `Alat › Analisis sample...` membuka panel yang membaca sebuah file audio dan memberi tahu cara memakainya di proyek. Panel ini juga terbuka dari menu klik kanan sebuah sample di Browser, menu clip audio di Playlist, menu channel di Channel Rack, dan tombol `Analisis` pada unduhan terbaru. Jatuhkan file atau tautan ke panel, atau klik `Buka file...`.
 

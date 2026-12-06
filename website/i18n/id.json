@@ -424,7 +424,7 @@
 "why.work.p4": "Tampilan › Gaya tata letak › Alur kerja sederhana memadukan gaya satu jendela BandLab yang mudah dengan cara kerja FL Studio Mobile, dan cocok untuk lagu pertama: satu jendela berisi track dan linimasa, pemilih Trek baru yang menambahkan suara, instrumen, sampler, atau beat awal dengan satu klik, loop, pad, dan perekaman cepat, dok trek dengan efek satu knob dan Pad chord, dan dock Selesai yang menyimpan lagu sebagai file. Proyek FL Studio Mobile (.flm) bisa dibuka di dalamnya. Tur lagu pertama menunjukkan caranya langkah demi langkah. Wizard pengaturan menawarkan ketiga alur kerja saat pertama kali dijalankan, dan beralih belakangan tetap membiarkan proyek apa adanya.",
 "why.work.x1": "Alur kerja peluncuran klip dan sederhana bersifat opsional. Alur kerja FL Studio tidak berubah saat keduanya dimatikan.",
 "why.work.x2": "Ini satu program dengan tiga alur kerja, bukan salinan DAW lain: device bawaan Live tidak ada di sini.",
-"why.work.cap": "Tata letak peluncuran klip di 0.1.33.",
+"why.work.cap": "Tata letak peluncuran klip di 0.1.34.",
 "why.crash.l": "Plugin pihak ketiga yang crash tidak harus membawa proyekmu ikut.",
 "why.crash.p1": "Setiap file plugin dipindai di proses terpisah, jadi plugin yang crash atau macet saat pemindaian ditandai gagal dan dilewati. Dengan \"Run plugins in a separate process\" aktif di pengaturan umum, tiap plugin juga berjalan di luar LYNX SHARE saat kamu bekerja: jika crash, plugin itu menjadi senyap, sebuah pemberitahuan muncul, dan program tetap berjalan.",
 "why.crash.p2": "Di Windows, plugin VST2 dan VST3 32-bit berjalan lewat bridge yang tidak menambah latensi. Plugin yang crash di bridge berhenti sendiri sementara LYNX SHARE tetap memutar.",

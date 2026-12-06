@@ -1,5 +1,5 @@
 ---
-source: 8a155aad39
+source: eb586aed65
 ---
 ![La fenêtre principale avec le projet de démonstration : barre d'outils en haut, Browser à gauche, Playlist derrière et Channel Rack flottant par-dessus](/assets/img/wiki/desktop.webp)
 
@@ -75,6 +75,8 @@ Chaque fenêtre a une bande de titre. À sa gauche se trouve un bouton de menu a
 Le Browser est l'arrière-plan du bureau : il reste ancré sur le côté et les autres fenêtres restent toujours au-dessus de lui.
 
 ## Le Guide des outils et la visite
+
+![Le guide des outils : chaque fenêtre, outil, instrument et effet de la disposition, avec ce qu'il est et quand l'utiliser](/assets/img/wiki/tools-guide.webp)
 
 `Aide › Guide des outils...` liste chaque fenêtre, bouton de la barre d'outils, outil d'édition, instrument intégré et effet de la disposition dans laquelle vous êtes. Chaque ligne dit ce qu'est l'outil, quand l'utiliser et sa touche dans votre keymap. Tapez dans le champ de recherche (il trouve aussi des mots des descriptions, donc « reverb » liste les réverbs) ou choisissez un groupe en haut.
 

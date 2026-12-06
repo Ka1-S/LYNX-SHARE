@@ -1,5 +1,5 @@
 ---
-source: 2b6dbdd0d3
+source: 655b7fa20c
 ---
 ![Le Browser à gauche avec ses trois onglets, la zone de recherche, l'arborescence des dossiers et la bande d'aperçu](/assets/img/wiki/browser-tree.webp)
 
@@ -61,6 +61,8 @@ L'entrée Base de plugins liste les instruments et effets intégrés de LYNX SHA
 - Faites un clic droit sur un plugin et choisissez `Renommer...` pour le renommer. Aucune touche n'est attribuée par défaut : `F2` est la touche de FL Studio pour le résultat de recherche précédent.
 - Faites un clic droit sur un plugin et choisissez `Déplacer vers le dossier` pour ranger les plugins dans des dossiers. Le menu des slots du Mixer et le menu d'ajout du Channel Rack listent alors chaque dossier de premier niveau.
 ## Analyser un sample
+
+![Le panneau Analyser un sample : tempo, tonalité, durée en mesures et sonie d'une boucle, avec des boutons pour les utiliser dans le projet](/assets/img/wiki/analyse-sample.webp)
 
 `Outils › Analyser le sample...` ouvre un panneau qui lit un fichier audio et vous dit comment l'utiliser dans le projet. Il s'ouvre aussi depuis le menu du clic droit d'un sample dans le Browser, le menu d'un clip audio dans la Playlist, le menu d'un canal du Channel Rack et le bouton `Analyser` d'un téléchargement récent. Déposez un fichier ou un lien sur le panneau, ou cliquez sur `Ouvrir un fichier...`.
 

@@ -349,6 +349,17 @@ compensation.
   older LYNX...*, and *Collect all and save*, which copies every sample the project uses next to it.
 - **Your look and language:** themes, automatic colors and icons by track name, and the interface in 15 languages.
 
+<table>
+<tr>
+<td width="55%" valign="top">
+<img src="docs/img/tools-guide.png" alt="The Tools guide: every window, tool, instrument and effect of the layout, with what it is and when to use it">
+</td>
+<td width="45%" valign="top">
+<img src="docs/img/analyse-sample.png" alt="The Analyse sample panel: a loop's tempo, key, length in bars and loudness, with buttons to use them in the project">
+</td>
+</tr>
+</table>
+
 ### Import and export
 
 - **Open:** `.lynx`, `.flp` (also FL's zipped loop packages), `.als`, `.flm`, `.dawproject`, GarageBand `.band`,
