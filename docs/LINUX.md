@@ -137,6 +137,23 @@ anyway, give the app read-only access to the host system with
 `.../clap`, `.../lv2`, `/run/host/usr/local/lib/...`) in *Options › Plugins*. Plugins built by a distribution use its
 libraries, and the runtime may lack some of them, so not every one of those plugins loads.
 
+### H.264 video export
+
+The Freedesktop runtime supplies `ffmpeg` inside the Flatpak. The `codecs-extra` runtime extension supplies
+the `libx264` encoder that **Export video** in ZGameEditor Visualizer uses for MP4. Installing FFmpeg on the
+host does not supply that encoder to the sandbox.
+
+If you installed LYNX from a `.flatpak` bundle and the export log says `Unknown encoder 'libx264'`, install the
+extension from Flathub in the same scope as your Freedesktop 26.08 runtime, then retry the export:
+
+```sh
+# Per-user runtime
+flatpak install --user flathub org.freedesktop.Platform.codecs-extra//26.08-extra
+
+# System-wide runtime
+flatpak install --system flathub org.freedesktop.Platform.codecs-extra//26.08-extra
+```
+
 ## Building from source
 
 The build commands are in the [README](../README.md#building). To shorten a build you only need the app from (a distribution
