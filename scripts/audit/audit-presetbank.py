@@ -194,8 +194,12 @@ def cmd_score(a):
             m = fc.compare(flwav, lynx_out(work, r["key"]), mask=fx.demo_mask(flwav))
             row.update({k: m.get(k) for k in ("lag", "esr_db", "gesr_db", "rms_db", "spec_db", "env_corr", "silent", "match60")})
             row["score"] = fx.score(m)
+            if m.get("silent") == "both":  # nothing sounds on either side: no evidence either way (was scored 4)
+                row["score"] = None
+                row["why"] = "both renders silent: nothing to compare"
         log.add(row)
-    fl_rows = [r for r in log.rows if not str(r.get("why", "")).startswith("LYNX-only")]
+    latest = {r["key"]: r for r in log.rows}  # --force appends a new row per key: the last one counts
+    fl_rows = [r for r in latest.values() if not str(r.get("why", "")).startswith("LYNX-only")]
     summ = flplib.bank_score(fl_rows, phase_blind=a.phase_blind, total=len(rows))
     if status:  # coverage = presets that load in LYNX (render status), whether or not FL's render exists yet
         summ["loaded"] = sum(1 for r in rows if status.get(r["key"], {}).get("loads"))

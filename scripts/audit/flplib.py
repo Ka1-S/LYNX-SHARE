@@ -387,7 +387,8 @@ def bank_score(rows: list, phase_blind: bool = False, total: int | None = None) 
         dim, why = (5 if mean >= 5.25 else 4), "mean ≥ 4.5"
     else:
         dim, why = (3 if mean >= 3 else 2), "mean < 4.5"
-    need = min(20, total)
+    both_silent = sum(1 for r in rows if str(r.get("why", "")).startswith("both renders silent"))
+    need = min(20, total - both_silent)  # a preset silent in FL and LYNX alike has nothing to score
     if len(scored) < need and dim > 3:
         out["cap_note"] = f"cap 3: only {len(scored)} renders scored (< {need}; A.md §4.1 '< 20 renders scored' row, or the whole bank when it is smaller)"
         dim = 3
