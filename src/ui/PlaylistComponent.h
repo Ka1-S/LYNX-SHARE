@@ -400,6 +400,11 @@ public:
     int tracksTopForSnapshot() const { return tracksTop(); }
     void scrollTracksForCheck (int y) { scrollY = juce::jmax (0, y); updateScrollBars(); repaint(); } // (round 190vm, #410)
     int dividerAtForCheck (juce::Point<int> p) const { return dividerAt (p); }  // (round 190vm, #428)
+    // (round 190wm checks: #473 the row under the last Simple track, #476 the I/O column, #470 the Simple header's parts)
+    int hoverTrackForCheck (juce::Point<int> p) { return hoverAt (p).track; }
+    int dropLaneTrackForCheck() const { return dropLaneTrack(); }
+    juce::Rectangle<int> trackIoForCheck (int track) const { return trackIo (track); }
+    bool simpleNameHitForCheck (int track, juce::Point<int> p) const { return simpleNameHit (track, p); }
     bool resizingForCheck (int track) const { return drag == Drag::trackResize && resizeTrack == track; } // (round 190vm, #428)
     void endResizeForCheck() { drag = Drag::none; resizeTrack = -1; }
     bool onInsertRowForCheck (int track, juce::Point<int> p) const { return trackInserts (track).contains (p) && insertsItemAt (track, p) != -1; }

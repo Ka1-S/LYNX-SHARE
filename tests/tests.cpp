@@ -18297,3 +18297,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "QuickWins190vtTests.inc" // round 190vt: the 0.1.34 REA quick wins (FL, Live, FL Studio Mobile)
 #include "Startup190vuTests.inc" // round 190vu (issue #433): a start that does not finish makes the next one a safe start (core/StartupGuard.h)
 #include "Bugs035_190wcTests.inc" // round 190wc (0.1.35 first fixes): #446 Playlist mute / solo heard at once, #457 wheel setting on every fader, #459 / #460 pins, #455 Simple Add
+#include "Bugs035b_190wmTests.inc" // round 190wm (0.1.35 second batch): #468 output guard + chain-preset audit, #456 unique clones channels, #476 I/O click, #473 / #341, extras

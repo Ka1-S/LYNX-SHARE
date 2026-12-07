@@ -35,6 +35,50 @@ The short version of each release. The full notes, with measurements, known issu
   now becomes the replacement character (�), and every text LYNX writes into a .lynx project is checked the same way. A
   check opens each FL demo project, saves it and opens it again (found by the 0.1.35 quality audit).
 - The native-effect CPU bench (`tools/nativebench`) measures Harmonia and Diptych too; it stopped at Timeprism.
+- A double click on a Playlist track's resize band (the line between two track headers) now only does what the band
+  does; it used to open the rename window of a track a row or two below, because the first click had already resized
+  the track and the rows had moved under the pointer (#469, both layouts). Reported by audio2000.
+- Simple layout: a double click on a track header follows one rule for every kind of track. On the track's name it
+  renames the track; anywhere else on the header it opens what a double click on the track's clip opens (an instrument
+  track's notes, even before it has a clip). An audio track renamed itself wherever it was clicked (#470). Reported by
+  audio2000.
+- Simple layout: the row under the last track no longer lights up under the mouse or calls itself "Track 2" in the hint
+  bar, and a double click there renames nothing; it is only the place to drop files and add a track (#473). An empty
+  Simple project now shows just the drop strip, not the "Drag a loop here" card as well (#341). The Pattern layout keeps
+  FL Studio's fixed rows. Reported by audio2000.
+- The TRACK box at the top right of a channel's and a plugin's window shows only the mixer track's number, at its normal
+  width, as in FL Studio; the insert's name was squeezed in beside it. Hovering the box still names the insert in the hint
+  bar (#466). Reported by audio2000.
+- LYNX's dialogs can be used from the keyboard: Tab / Shift+Tab and the Left / Right arrows move a focus ring between the
+  buttons, and Enter or Space presses the one with the ring. Until the ring is moved, Enter presses the highlighted
+  button as before (#471). Reported by audio2000.
+- The accent colour reaches every button after a change in Settings › Theme without a restart: tool buttons, the Piano
+  roll's and Playlist's switches and the plugin windows (LYNX's own plugins' red follows the accent now); record and
+  clipping stay red (#454). Reported by stabbing-emoji.
+- Menu items that switch something on and off keep one name and show a tick: a plugin's *Favourite* (Plugin manager,
+  plugin picker), *Deactivate* (Channel rack, Mixer, Playlist and Clip-launch tracks), the Playlist clip's *Muted* (FL
+  Studio's word), Newtone's *Mute*, and *Show track* / *Show the toolbar panels*, ticked while shown (#429, the last ones
+  found by the 0.1.35 audit). Live's *Freeze Track* / *Unfreeze Track* keep Live's two names.
+- The About window opens with the project's one-line description, gives the formats their own paragraph, and puts each
+  credit on its own line with full stops (#462). Suggested by stabbing-emoji.
+- The FPC and Browser sample previews ignore a sample whose rate isn't a usable number (a damaged file header) instead of
+  stepping through it by NaN (found while looking into #468).
+
+**New**
+- Output guard (Settings › LYNX extras, on): if the sound turns invalid or runs away (a filter or a feedback loop that
+  blows up and keeps getting louder), the output is muted at once, every effect and plugin is reset as *Stop sound* does,
+  a notice says what happened, and the sound comes back once it is clean. A normal mix, however loud, passes untouched
+  (#468). A check also switches every effect chain preset to every other one of the same kind under a drum loop and finds
+  them stable. Reported by audio2000.
+- *Make unique also clones the pattern's channels* (Settings › LYNX extras, off): with it on, Make unique gives the copy
+  its own clones of the channels it plays, so their volume, pan and settings can differ from the original's (#456). Off,
+  FL Studio's rule stays: the copy has its own notes but plays the same channels. Suggested by yannikthegenius.
+- The I/O column of a linked track header selects the track on a plain click; Ctrl+click opens its routing in the Mixer.
+  *A click on the I/O column opens the Mixer routing* (Customize › Track header, and Settings › LYNX extras) brings back
+  the one-click way (#476). Suggested by yannikthegenius.
+- *FX button shows the effect count, not the preset name* (Settings › LYNX extras, off): in the Simple layout a track
+  with an effects chain preset keeps the plain "FX n" button, so its volume line keeps its width. The BandLab-style
+  "Fx <preset>" pill stays the default (#467). Suggested by audio2000.
 
 ## 0.1.34 beta
 

@@ -5498,6 +5498,8 @@ public:
     // the hint bar keeps "N · insert name"). Empty: the spec's text
     std::function<juce::String (double)> boxText;
     juce::String digitText (const ui::ValueSpec& spec) const { return boxText ? boxText (getter()) : spec.text (getter()); }
+    juce::String boxTextForCheck() const { return digitBox ? digitText (specOf()) : juce::String(); } // (issue #466, checks)
+    juce::String hintValueForCheck() const { return specOf().text (getter()); }
     std::function<void()> doubleClicked;
     std::function<void (juce::PopupMenu&)> extraMenuItems;
     // Round 190in (design190ia FW-3 / FW-4): FL's header look — a 30 px knob with no value line (the value shows in the
@@ -8361,6 +8363,15 @@ std::unique_ptr<juce::Component> makeChannelHeaderControls (AudioEngine& engine,
     if (channel < 0 || channel >= (int) engine.getSong().channels.size())
         return nullptr;
     return std::make_unique<ChannelHeaderControls> (engine, channel);
+}
+
+// Issue #466 (round 190wm, checks): the TRACK box's text and its hint value in a header strip made above
+std::pair<juce::String, juce::String> channelTrackBoxForCheck (juce::Component& headerControls)
+{
+    for (auto* c : headerControls.getChildren())
+        if (auto* k = dynamic_cast<FrameKnob*> (c); k != nullptr && k->boxTextForCheck().isNotEmpty() && k->doubleClicked)
+            return { k->boxTextForCheck(), k->hintValueForCheck() };
+    return {};
 }
 
 int channelHeaderControlsWidth() noexcept
