@@ -2586,13 +2586,19 @@ public:
         }
         if (args.contains ("--round190wmtest"))
         {
-            // LYNX --round190wmtest report.txt [shot prefix] (round 190wm, 0.1.35's second batch: #469 #470 #473 #466 #471 #467
-            // #454 #468 #462; also in --selftest): src/Round190wmCheck.inc
+            // LYNX --round190wmtest report.txt [shot prefix] [chain] (round 190wm, 0.1.35's second batch: #469 #470 #473 #466
+            // #471 #467 #454 #468 #462 #450; also in --selftest): src/Round190wmCheck.inc
             juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
             juce::String log;
             const auto i = args.indexOf ("--round190wmtest");
-            const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") && args[i + 2] != "chain" ? args[i + 2].unquoted() : juce::String();
+            // "chain": as --selftest runs it, after round 190wc's check and before round 190vt's (their state carries over)
+            juce::String before, after;
+            if (args.contains ("chain"))
+                log << "round190wc=" << round190wcCheck (before) << "\n";
             const auto result = round190wmCheck (log, shots);
+            if (args.contains ("chain"))
+                log << "round190vt=" << round190vtCheck (after) << " | " << after.replace ("\n", "; ") << "\n";
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190wm=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();

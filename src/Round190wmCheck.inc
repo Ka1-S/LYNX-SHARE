@@ -28,6 +28,10 @@
             } while (juce::Time::getMillisecondCounter() < end);
         };
         const auto modalShown = [] { return juce::Component::getCurrentlyModalComponent() != nullptr; };
+        const auto modalName = [] {
+            const auto* modal = juce::Component::getCurrentlyModalComponent();
+            return modal == nullptr ? juce::String() : ", modal " + juce::String (typeid (*modal).name()) + " \"" + modal->getName() + "\"";
+        };
         const auto closeModals = [&settle] {
             juce::PopupMenu::dismissAllActiveMenus();
             settle (40);
@@ -202,7 +206,7 @@
                 doubleClick (playlist, beside);
                 settle (60);
                 check ("#470: a double click beside the Instrument track's name opens its notes, not the rename window",
-                       notesOpened == keys && ! modalShown(), "opened " + juce::String (notesOpened));
+                       notesOpened == keys && ! modalShown(), "opened " + juce::String (notesOpened) + modalName());
                 closeModals();
                 snap (playlist, { 0, playlist.trackRowForSnapshot (0).getY(), playlist.headerWidthForSnapshot() + 420, 300 }, "simple-headers");
             }
