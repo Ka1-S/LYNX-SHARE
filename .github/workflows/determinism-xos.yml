@@ -1,0 +1,160 @@
+# Cross-OS determinism of LYNX's renders (round 190wi, audit 0.1.35, protocol E.md §5 "determinism-xos").
+#
+# The same core code, built on each OS with the compiler its release uses, renders the same set: every instrument engine
+# that needs no FL Studio (tools/genrender, a chord + line, 3 s at 48 kHz) and the engine audit's synthetic projects
+# (tools/flpgen through tools/renderwav). scripts/audit/xos-render.sh makes the set and hashes it; the compare job runs
+# scripts/audit/audit-xos-compare.py (identical hashes, else the error-to-signal ratio against Linux) and puts the table
+# in the run's summary. Report only: a difference does not fail the run (the audit's card scores it).
+#   linux    ubuntu-24.04, g++ (the Linux release's compiler family), CMake core-only build
+#   macos    macos-15, Apple clang, CMake core-only build
+#   windows  cross-compiled on ubuntu with Zig 0.14.1 (x86_64-windows-gnu, the Windows release's toolchain), run on windows-latest
+# Runs by hand (workflow_dispatch, once this file is on the default branch) and on a push to audit-ci/xos** (the audit's
+# verification branches). Read-only: contents: read, no secrets.
+name: Determinism (cross-OS renders)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['audit-ci/xos**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: determinism-xos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ZIG_VERSION: 0.14.1
+  ZIG_SHA256: 24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c
+  TOOLS: genrender flpgen renderwav
+
+jobs:
+  native:
+    name: Render set (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, os: ubuntu-24.04, cxx: g++ }
+          - { name: macos, os: macos-15, cxx: clang++ }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q ninja-build && break; [ $i = 6 ] && exit 1; sleep 30; done
+          else
+            brew list ninja > /dev/null 2>&1 || brew install ninja
+          fi
+      - name: Build the core tools (no JUCE)
+        shell: bash
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \
+            -DLYNX_BUILD_APP=OFF -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=ON
+          cmake --build build --target $TOOLS -- -k 0 -j 3
+      - name: Render
+        shell: bash
+        run: scripts/audit/xos-render.sh build out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xos-${{ matrix.name }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            out/*.wav
+            out/*.tsv
+            out/*.log
+
+  windows-build:
+    name: Build the core tools (Windows, Zig cross)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Zig (checksum verified) and Ninja
+        run: |
+          for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q ninja-build && break; [ $i = 6 ] && exit 1; sleep 30; done
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/zig" && tar xJf zig.tar.xz -C "$RUNNER_TEMP/zig" --strip-components 1 && rm zig.tar.xz
+      - name: Build (CMake, Zig c++ -target x86_64-windows-gnu)
+        run: |
+          Z="$RUNNER_TEMP/zig/zig"; W="$RUNNER_TEMP/zigwrap"; mkdir -p "$W"
+          printf '#!/bin/sh\nexec "%s" cc -target x86_64-windows-gnu "$@"\n' "$Z" > "$W/zcc"
+          printf '#!/bin/sh\nexec "%s" c++ -target x86_64-windows-gnu "$@"\n' "$Z" > "$W/zcxx"
+          printf '#!/bin/sh\nexec "%s" ar "$@"\n' "$Z" > "$W/zar"
+          printf '#!/bin/sh\nexec "%s" ranlib "$@"\n' "$Z" > "$W/zranlib"
+          chmod +x "$W"/*
+          cat > "$W/toolchain.cmake" << EOF
+          set(CMAKE_SYSTEM_NAME Windows)
+          set(CMAKE_SYSTEM_PROCESSOR x86_64)
+          set(CMAKE_C_COMPILER "$W/zcc")
+          set(CMAKE_CXX_COMPILER "$W/zcxx")
+          set(CMAKE_AR "$W/zar")
+          set(CMAKE_RANLIB "$W/zranlib")
+          set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+          EOF
+          cmake -S . -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$W/toolchain.cmake" \
+            -DLYNX_BUILD_APP=OFF -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=ON
+          cmake --build build-win --target $TOOLS -- -k 0 -j 3
+          ls -la build-win/*.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xos-windows-bin
+          retention-days: 3
+          if-no-files-found: error
+          path: build-win/*.exe
+
+  windows:
+    name: Render set (windows)
+    needs: windows-build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: xos-windows-bin
+          path: bin
+      - name: Render
+        shell: bash
+        run: scripts/audit/xos-render.sh bin out --exe .exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xos-windows
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            out/*.wav
+            out/*.tsv
+            out/*.log
+
+  compare:
+    name: Compare (Linux reference)
+    needs: [native, windows]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: xos-*
+          path: sets
+      - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q python3-numpy && break; [ $i = 6 ] && exit 1; sleep 30; done
+      - name: Compare
+        run: |
+          ls sets
+          args=(sets/xos-linux); names=linux
+          for o in macos windows; do [ -d "sets/xos-$o" ] && { args+=("sets/xos-$o"); names="$names,$o"; }; done
+          /usr/bin/python3 scripts/audit/audit-xos-compare.py "${args[@]}" --names "$names" --json xos.json --md xos.md --card-lines
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xos-compare
+          retention-days: 30
+          path: |
+            xos.json
+            xos.md
