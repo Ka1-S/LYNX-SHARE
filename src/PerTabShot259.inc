@@ -101,8 +101,9 @@
                 juce::StringArray line;
                 juce::Rectangle<int> first;
                 bool pagesFit = true;
-                // round 190qd: FL's Sampler window keeps ONE size on all its tabs (the largest page's); the others per tab
-                const bool oneSize = kind == InstrumentKind::sampler;
+                // round 190qd: FL's Sampler window kept ONE size on all its tabs (the largest page's). Dropped for LYNX:
+                // every tab, the Sampler's too, is its own page under the strip (the Sample tab keeps its LYNX extras)
+                const bool oneSize = false;
                 int largestW = 0, largestH = 0;
                 bool sameSize = true;
                 for (int tab = 0; tab < tabs; ++tab)
