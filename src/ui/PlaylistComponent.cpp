@@ -17074,6 +17074,8 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
     const auto& song = engine.getSong();
     const auto h = hoverAt (p);
     auto trackName = [&song] (int t) {
+        if (t < 0) // (issue #473, round 190wm: the Simple layout's row under the last track is no track)
+            return juce::String();
         return t < (int) song.playlistTracks.size() && ! song.playlistTracks[(std::size_t) t].name.empty()
                    ? juce::String::fromUTF8 (song.playlistTracks[(std::size_t) t].name.c_str())
                    : tr ("Track {0}", { juce::String (t + 1) });
@@ -17297,7 +17299,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
     // round 190mk (DL-70): Live's status bar names the insert marker while the pointer is over the lanes
     if (h.clip < 0 && insertMarkLine.isVisible() && insertMarkTrack >= 0 && liveArrangeLook())
         return { insertMarkText(), {} };
-    if (h.clip < 0 && ! m.ctrl && ! m.shift && (tools.getTool() == EditTool::pencil || tools.getTool() == EditTool::brush))
+    if (h.clip < 0 && h.track >= 0 && ! m.ctrl && ! m.shift && (tools.getTool() == EditTool::pencil || tools.getTool() == EditTool::brush))
     {
         if (projection.isChild (h.track))
             hint.text = tr ("Automation lane: [LMB] song position  [LMB] drag: select  (its clips: drag left / right)");
@@ -17381,7 +17383,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
             hint.value = clipSpan + hint.value;
     }
     else // round 190tb (capture A1a / A1o): the position under the mouse, then the track's name, as FL's "34:03:18  Synth Bass"
-        hint.value = juce::String (readout::position (song, juce::jmax (0.0, xToTick (p.x)), true)) + "  " + trackName (h.track);
+        hint.value = (juce::String (readout::position (song, juce::jmax (0.0, xToTick (p.x)), true)) + "  " + trackName (h.track)).trimEnd();
 
     return hint;
 }

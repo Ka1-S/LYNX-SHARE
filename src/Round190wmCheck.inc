@@ -200,7 +200,8 @@
                    "track " + juce::String (playlist.hoverTrackForCheck (inGrid)));
             const auto hint = playlist.hintAt (inGrid);
             check ("#473: the hint bar does not call it \"Track " + juce::String (lane + 1) + "\"",
-                   ! (hint.text + " " + hint.value).contains (tr ("Track {0}", { juce::String (lane + 1) })), hint.text + " | " + hint.value);
+                   ! (hint.text + " " + hint.value).contains (tr ("Track {0}", { juce::String (lane + 1) }))
+                       && ! hint.value.contains (tr ("Track {0}", { "0" })), hint.text + " | " + hint.value);
             doubleClick (playlist, { 40, laneRow.getCentreY() });
             settle (60);
             check ("#473: a double click on its header renames nothing", ! modalShown());
