@@ -141,11 +141,18 @@
             const auto before = names();
             const auto layout = juce::String (simple ? "Simple" : "Pattern");
             check ("#469 " + layout + ": a resize band found under track 2", band.y > 0);
-            for (const auto x : { band.x, 4 })
-                if (band.y > 0 && playlist.dividerAtForCheck ({ x, band.y }) == 1)
+            juce::Point<int> leftEnd; // (the Pattern layout's lock strip, x < 8)
+            for (int y = row.getBottom() - 1; y > row.getY() && leftEnd.y == 0; --y)
+                for (int x = 2; x < 8 && leftEnd.y == 0; ++x)
+                    if (playlist.dividerAtForCheck ({ x, y }) == 1)
+                        leftEnd = { x, y };
+            if (! simple)
+                check ("#469 Pattern: the band reaches the lock strip", leftEnd.y > 0);
+            for (const auto at : { band, leftEnd })
+                if (at.y > 0)
                 {
-                    const auto where = x == band.x ? juce::String ("its middle") : juce::String ("its left end");
-                    doubleClick (playlist, { x, band.y });
+                    const auto where = at == band ? juce::String ("its middle") : juce::String ("its left end");
+                    doubleClick (playlist, at);
                     settle (60);
                     check ("#469 " + layout + ": a double click on the band (" + where + ") opens no rename window", ! modalShown());
                     check ("#469 " + layout + ": no track was renamed (" + where + ")", names() == before);
