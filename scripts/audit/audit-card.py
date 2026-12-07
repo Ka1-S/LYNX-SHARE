@@ -241,6 +241,12 @@ def parse_card(path: Path) -> dict:
     c["tier"] = mt.group(1) if mt else None
     md = re.search(r"depth\s+\**(deep|standard|light)\**", text)
     c["depth"] = md.group(1) if md else None
+    # the card header's build and date (round 190wl): an evidence cell without its own inherits them, with a warning
+    head = text.split("\n## ", 1)[0]
+    hb = re.search(r"build\s+`?([0-9a-f]{7,40}|0\.1\.\d+(?:\.\d+)?)`?", head)
+    hd = re.search(r"date\s+(20\d\d-\d\d-\d\d)", head)
+    c["card_build"] = hb.group(1) if hb else None
+    c["card_date"] = hd.group(1) if hd else None
     # dimensions
     dsec = section(text, "Dimensions")
     if dsec is None:
@@ -299,9 +305,9 @@ def parse_card(path: Path) -> dict:
     rsec = section(text, "Re-measure recipe") or ""
     code = re.search(r"```[a-z]*\n(.*?)```", rsec, re.S)
     c["recipe"] = code.group(1).strip() if code else ""
-    wm = re.search(r"Worst dimension[^:]*:\s*(\d)\s*\((\d{1,2})\)", text)
+    wm = re.search(r"Worst dimension[^:]*:\s*\**(\d)\**\s*\((?:[^()]*?,\s*)?\**(\d{1,2})\**\)", text)
     c["worst_line"] = (int(wm.group(1)), int(wm.group(2))) if wm else None
-    im = re.search(r"Impact\s*=.*?=\s*(\d+)", text)
+    im = re.search(r"Impact\s*=.*?=\s*\**(\d+)", text)
     c["impact_line"] = int(im.group(1)) if im else None
     c["text"] = text
     return c
@@ -351,9 +357,15 @@ def lint(c: dict, inv: al.Inventory | None, strict: bool) -> dict:
                 E.append(f"dimension {k}: score {s} without evidence")
             else:
                 if not DATE_RE.search(ev):
-                    E.append(f"dimension {k}: evidence has no date")
+                    if c.get("card_date"):
+                        W.append(f"dimension {k}: evidence has no date: the card header's {c['card_date']} applies")
+                    else:
+                        E.append(f"dimension {k}: evidence has no date")
                 if not BUILD_RE.search(ev):
-                    E.append(f"dimension {k}: evidence has no build / commit / version")
+                    if c.get("card_build"):
+                        W.append(f"dimension {k}: evidence has no build: the card header's {c['card_build']} applies")
+                    else:
+                        E.append(f"dimension {k}: evidence has no build / commit / version")
                 if "`" not in ev and "—" not in ev and " - " not in ev:
                     W.append(f"dimension {k}: evidence names no method (tool + args)")
         # caps (COMMON §2)
@@ -576,7 +588,12 @@ def selftest() -> None:
         nodate = txt.replace("5f001d3fbc — 2026-12-06 | one render test", "5f001d3fbc | one render test")
         (root / "cards" / "A" / "A-bad.md").write_text(nodate.replace("# A-3xOsc", "# A-bad"))
         cb = lint(parse_card(root / "cards" / "A" / "A-bad.md"), al.Inventory(root), False)
-        t.check(any("no date" in e for e in cb["errors"]), "evidence without a date is an error")
+        t.check(any("no date" in w for w in cb["warnings"]) and not any("no date" in e for e in cb["errors"]),
+                "evidence without a date inherits the card header's date (warning)")
+        hdr = re.sub(r"date 20\d\d-\d\d-\d\d", "date ?", nodate, count=1)
+        (root / "cards" / "A" / "A-bad.md").write_text(hdr.replace("# A-3xOsc", "# A-bad"))
+        cb = lint(parse_card(root / "cards" / "A" / "A-bad.md"), al.Inventory(root), False)
+        t.check(any("no date" in e for e in cb["errors"]), "evidence without a date and no header date is an error")
         (root / "cards" / "A" / "A-bad.md").unlink()
         ns = argparse.Namespace(root=str(root), cards=[], strict=False, quiet=True)
         t.check(cmd_check(ns) == 0, "check passes on the filled card")
