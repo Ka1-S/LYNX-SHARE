@@ -2,6 +2,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstdio>
 #include <cstring>
 #include <map>
 #include <mutex>
@@ -933,6 +934,42 @@ std::atomic<bool>& lockedProgramChanges() noexcept
     static std::atomic<bool> on { true };
     return on;
 }
+
+#if JUCE_WINDOWS
+namespace
+{
+std::atomic<bool> probeFaulted { false };
+char probeText[512] {};
+LONG CALLBACK faultProbe (EXCEPTION_POINTERS* ep)
+{
+    if (ep == nullptr || ep->ExceptionRecord == nullptr || ep->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION
+        || probeFaulted.exchange (true))
+        return EXCEPTION_CONTINUE_SEARCH;
+    const auto* at = ep->ExceptionRecord->ExceptionAddress;
+    HMODULE module = nullptr;
+    wchar_t name[260] {};
+    if (GetModuleHandleExW (GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR) at, &module))
+        GetModuleFileNameW (module, name, 259);
+    char narrow[260] {};
+    WideCharToMultiByte (CP_UTF8, 0, name, -1, narrow, 259, nullptr, nullptr);
+    const auto* info = ep->ExceptionRecord->ExceptionInformation;
+    const auto* c = ep->ContextRecord;
+    std::snprintf (probeText, sizeof (probeText) - 1,
+                   "%s+0x%llx %s 0x%llx rip=%p rax=%llx rbx=%llx rcx=%llx rdx=%llx rsi=%llx rdi=%llx r8=%llx r9=%llx rsp=%llx thread=%lu",
+                   narrow, (unsigned long long) ((const char*) at - (const char*) module),
+                   info[0] == 1 ? "write" : info[0] == 8 ? "execute" : "read", (unsigned long long) info[1], at,
+                   (unsigned long long) c->Rax, (unsigned long long) c->Rbx, (unsigned long long) c->Rcx, (unsigned long long) c->Rdx,
+                   (unsigned long long) c->Rsi, (unsigned long long) c->Rdi, (unsigned long long) c->R8, (unsigned long long) c->R9,
+                   (unsigned long long) c->Rsp, (unsigned long) GetCurrentThreadId());
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+} // namespace
+void installFaultProbe() { AddVectoredExceptionHandler (1, faultProbe); }
+juce::String faultProbeText() { return probeFaulted.load() ? juce::String::fromUTF8 (probeText) : juce::String ("none"); }
+#else
+void installFaultProbe() {}
+juce::String faultProbeText() { return "n/a"; }
+#endif
 
 // (round 162d: the wrapper's .fxp / .fxb presets)
 std::optional<Info> info (juce::AudioPluginInstance& plugin)

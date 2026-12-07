@@ -17162,12 +17162,16 @@ private:
     // try-lock), while this thread steps through its programs as the wrapper's preset arrows do (callPluginFromUi). With
     // "unlocked" a VST2's program change runs without the plugin's processing lock, as 0.1.34 did (the A/B). Plain
     // instruments only (no window); OK when nothing crashed and the notes sounded.
+
     void runProgramRace190wc (const juce::String& pluginPath, const juce::String& reportPath, bool unlocked)
     {
         // modes (round 190wc): "unlocked" = 0.1.34's program change; "noprograms" = render only (the control); "programs N"
         // steps through the first N programs even when the plugin reports fewer (a plugin's own preset list)
         const auto args = juce::JUCEApplication::getCommandLineParameterArray();
         const auto renderOnly = args.contains ("noprograms");
+        const auto sameKey = args.contains ("samekey"), noOffs = args.contains ("nooffs");
+        const auto every = args.indexOf ("every") >= 0 && args.indexOf ("every") + 1 < args.size() ? juce::jmax (2, args[args.indexOf ("every") + 1].getIntValue()) : 40;
+        lynx::vst2::installFaultProbe();
         juce::String report;
         bool ok = false;
         lynx::vst2::lockedProgramChanges() = ! unlocked;
@@ -17211,10 +17215,10 @@ private:
                         std::vector<float> l (256), r (256);
                         for (int k = 0; ! stop.load(); ++k)
                         {
-                            const auto key = 48 + (k / 40) % 24;
-                            if (k % 40 == 0)
+                            const auto key = sameKey ? 60 : 48 + (k / every) % 24;
+                            if (k % every == 0)
                                 hosted->noteOn (key, 0.9f);
-                            else if (k % 40 == 30)
+                            else if (k % every == every * 3 / 4 && ! noOffs)
                                 hosted->noteOff (key);
                             std::fill (l.begin(), l.end(), 0.0f);
                             std::fill (r.begin(), r.end(), 0.0f);
@@ -17248,6 +17252,7 @@ private:
                     const auto crashes = lynx::pluginCrashCount() - crashesBefore;
                     report << "programs=" << programs << "\nprogram_changes=" << changes << "\nblocks=" << blocks.load() << "\npeak=" << peak.load()
                            << "\nplugin_crashes=" << crashes << "\ncrash_in_render_block=" << crashBlock.load() << "\ncrash_in_program_change=" << crashChange << "\n";
+                    report << "fault=" << lynx::vst2::faultProbeText() << "\n";
                     for (const auto& c2 : lynx::pluginCrashes())
                         report << "  crashed: " << c2.plugin << " (" << lynx::crashguard::describe (c2.code) << ")\n";
                     ok = crashes == 0 && (renderOnly || changes > 100) && peak.load() > 0.0001f;

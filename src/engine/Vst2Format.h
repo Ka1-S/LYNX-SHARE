@@ -56,5 +56,10 @@ bool setChunk (juce::AudioPluginInstance& plugin, const std::vector<std::uint8_t
 // Issue #450 (round 190wc): a program change waits for the plugin's block and holds its processing lock (on). Off only for
 // --programrace190wc's A/B (the 0.1.34 way).
 std::atomic<bool>& lockedProgramChanges() noexcept;
+// (round 190wc, --programrace190wc only) Windows: a first-chance handler that notes where the run's first access violation
+// happened (module + offset, read / write, address, registers) and lets it go on to the crash guard; faultProbeText() =
+// that note, "none" when nothing faulted (other systems: "n/a")
+void installFaultProbe();
+juce::String faultProbeText();
 } // namespace vst2
 } // namespace lynx
