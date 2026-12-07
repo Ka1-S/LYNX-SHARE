@@ -103,7 +103,6 @@
                 if (const auto* preset = chains::find ("Clear Voice"); preset != nullptr && made.insert > 0)
                     chains::apply (s, made.insert, *preset);
             });
-            engine.dispatchPendingMessages();
         };
 
         // ===== #469: a double click on a track's resize band only resizes (both layouts) =================================
@@ -237,7 +236,6 @@
                     s.mixer.resize (4);
                 s.mixer[3].name = "Drum bus with a long name";
             });
-            engine.dispatchPendingMessages();
             if (auto strip = makeChannelHeaderControls (engine, (int) engine.getSong().channels.size() - 1))
             {
                 strip->setSize (channelHeaderControlsWidth(), 64);
@@ -263,6 +261,7 @@
             const auto key = [&window] (int code, juce::ModifierKeys m = {}) { return window->keyPressed (juce::KeyPress (code, m, 0)); };
             check ("#471: no ring before a key", window->focusRingIndex() == -1);
             key (juce::KeyPress::returnKey);
+            settle (30); // (Button::triggerClick is asynchronous)
             check ("#471: Enter presses the highlighted button (Save) as before", pressed == 0);
             pressed = -1;
             key (juce::KeyPress::tabKey);
@@ -279,9 +278,11 @@
             key (juce::KeyPress::tabKey, juce::ModifierKeys::shiftModifier);
             check ("#471: Left and Shift+Tab go back", window->focusRingIndex() == 1);
             key (juce::KeyPress::spaceKey);
+            settle (30);
             check ("#471: Space presses the button with the ring (Discard)", pressed == 1);
             pressed = -1;
             key (juce::KeyPress::returnKey);
+            settle (30);
             check ("#471: and so does Enter", pressed == 1);
 
             // the Alert form (JUCE's buttons): the same keys, in the row's order on screen
@@ -301,6 +302,7 @@
             check ("#471 Alert: Left moves it", second >= 0 && second != first);
             snap (alert, {}, "alert-ring");
             alert.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey));
+            settle (30);
             check ("#471 Alert: Space presses it", second >= 0 && second < (int) row.size() && alertPressed >= 0
                                                        && alert.getButton (alertPressed) == row[(std::size_t) second]);
         }

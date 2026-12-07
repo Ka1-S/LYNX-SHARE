@@ -695,7 +695,7 @@ protected:
     }
 
     // the colour a control is drawn in: the plugin's accent unless the editor gave it its own
-    juce::Colour tint (const Ctl& c) const { return c.colour == theme::colour::accent ? accent : c.colour; }
+    juce::Colour tint (const Ctl& c) const { return c.colour.get() == theme::colour::accent ? accent : c.colour.get(); }
 
     void paintControl (juce::Graphics& g, const Ctl& c, int index = -1)
     {

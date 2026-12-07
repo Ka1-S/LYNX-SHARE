@@ -799,7 +799,7 @@ public:
             const auto r = i == hover || i == dragging ? 5.5f : 4.0f;
             g.setColour (theme::colour::bg0);
             g.fillEllipse (juce::Rectangle<float> (r * 2.0f + 2.0f, r * 2.0f + 2.0f).withCentre (p));
-            g.setColour (i == sustainPoint ? theme::colour::warning : colour);
+            g.setColour (i == sustainPoint ? theme::colour::warning : colour.get());
             g.fillEllipse (juce::Rectangle<float> (r * 2.0f, r * 2.0f).withCentre (p));
         }
         if (sustainPoint >= 0 && sustainPoint < (int) curve.points.size())

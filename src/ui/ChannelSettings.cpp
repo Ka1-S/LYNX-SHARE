@@ -1656,7 +1656,7 @@ public:
 
     // round 170j: the page draws its own art right now (Settings may force another style)
     bool themedNow() const { return pageArt != skin::Art::none && skin::resolve (pageStyle, pageArt) == skin::Style::themed; }
-    juce::Colour pageAccent() const { return themedNow() ? skin::artAccent (pageArt) : accent; }
+    juce::Colour pageAccent() const { return themedNow() ? skin::artAccent (pageArt) : accent.get(); }
     // the panel's own tint (canvas, sections): the page's accent, or for LYNX's drums a neutral grey, so the red is the
     // accent of the values only (round 190sy)
     juce::Colour panelAccent() const { return lynxDrum ? juce::Colour (0xff5b606b) : pageAccent(); }
@@ -2106,7 +2106,7 @@ public:
                 const auto level = (std::size_t) (drumSynthPatchParams * slot) < def.modelParams.size() ? def.modelParams[(std::size_t) (drumSynthPatchParams * slot)] : 0.0f;
                 static constexpr bool blackKey[12] = { false, true, false, true, false, false, true, false, true, false, true, false };
                 const auto black = blackKey[key % 12];
-                g.setColour (key == drumPart ? accent : level > 0.0f ? accent.withAlpha (0.35f) : black ? colour::bg1 : colour::bg4);
+                g.setColour (key == drumPart ? accent.get() : level > 0.0f ? accent.withAlpha (0.35f) : black ? colour::bg1 : colour::bg4);
                 g.fillRect (cell);
                 if (key % 12 == 0)
                 {
@@ -2765,7 +2765,7 @@ private:
             p.lineTo (xOf (t0 + a), r.getY());
             p.lineTo (xOf (t0 + a + h), r.getY());
             p.lineTo (xOf (t0 + 2.0f * a + h), r.getBottom());
-            g.setColour ((grain == 0 ? accent : colour::textSecondary).withAlpha (0.8f));
+            g.setColour ((grain == 0 ? accent.get() : colour::textSecondary).withAlpha (0.8f));
             g.strokePath (p, juce::PathStrokeType (1.5f));
         }
     }
@@ -2818,7 +2818,7 @@ private:
             const auto users = which == "tbrowpatchshared" ? bank->patchUsers[(std::size_t) bank->patch] : bank->sequenceUsers[(std::size_t) bank->sequence];
             const auto lit = users > 1;
             const auto bar = r.reduced (2.0f * f, 3.0f * f);
-            g.setColour (lit ? accent : colour::bg4);
+            g.setColour (lit ? accent.get() : colour::bg4);
             g.fillRoundedRectangle (bar, radius::sm * f);
         }
         else if (which == "tbrowreadwrite")
