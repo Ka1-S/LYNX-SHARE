@@ -1975,4 +1975,228 @@ int runLatencyTransportTest (const juce::StringArray& pluginPaths, const juce::S
     juce::File (reportPath).replaceWithText (report);
     return failures == 0 ? 0 : 1;
 }
+// --- round 190wi: the scripted lifecycle of one plugin (audit 0.1.35, H.md) ---------------------------------------------
+namespace
+{
+juce::String jsonText190wi (const juce::String& s) { return s.replace ("\\", "\\\\").replace ("\"", "\\\"").replace ("\n", " ").replace ("\r", " ").quoted(); }
+
+// the output of `blocks` blocks of the feeder through `p` (both channels, appended), a fresh feeder each call
+std::vector<float> renderOf (juce::AudioPluginInstance& p, int blocks, int blockSize, double rate)
+{
+    Feeder feed;
+    juce::AudioBuffer<float> buffer (juce::jmax (2, p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), blockSize);
+    juce::MidiBuffer midi;
+    std::vector<float> out;
+    out.reserve ((std::size_t) (blocks * blockSize * 2));
+    for (int b = 0; b < blocks; ++b)
+    {
+        feed.fill (p, buffer, midi, rate);
+        p.processBlock (buffer, midi);
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < blockSize; ++i)
+                out.push_back (buffer.getSample (juce::jmin (c, buffer.getNumChannels() - 1), i));
+    }
+    return out;
+}
+
+double rmsOf (const std::vector<float>& v)
+{
+    double s = 0.0;
+    for (const auto x : v)
+        s += (double) x * x;
+    return v.empty() ? 0.0 : std::sqrt (s / (double) v.size());
+}
+} // namespace
+
+int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPath, const juce::String& casesText)
+{
+    juce::StringArray wanted;
+    wanted.addTokens (casesText.isEmpty() ? juce::String ("scan,load,process,state,params,latency,midi,reload") : casesText, ",", "");
+    wanted.trim();
+    constexpr double rate = 48000.0;
+    constexpr int block = 512;
+    juce::StringArray rows;
+    int passed = 0, failed = 0;
+    auto put = [&] (const juce::String& name, const juce::String& status, double ms, const juce::String& extra) {
+        rows.add (jsonText190wi (name) + ":{\"status\":\"" + status + "\",\"ms\":" + juce::String (ms, 2) + (extra.isEmpty() ? "" : "," + extra) + "}");
+        passed += status == "pass" ? 1 : 0;
+        failed += status == "fail" ? 1 : 0;
+    };
+    auto timeMs = [] (auto&& f) {
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        f();
+        return juce::Time::getMillisecondCounterHiRes() - t0;
+    };
+    juce::String format = "?", name = "?";
+    {
+        AudioEngine offline (false);
+        auto& host = offline.getPluginHost();
+        std::optional<juce::PluginDescription> type;
+        int types = 0;
+        const auto scanMs = timeMs ([&] {
+            type = firstType (host, pluginPath);
+            for (const auto& t : host.getKnownPlugins().getTypes())
+                types += (juce::File (t.fileOrIdentifier) == juce::File (pluginPath) || t.fileOrIdentifier == pluginPath) ? 1 : 0;
+        });
+        if (type)
+        {
+            format = type->pluginFormatName;
+            name = type->name;
+        }
+        if (wanted.contains ("scan"))
+            put ("scan", type ? "pass" : "fail", scanMs,
+                 type ? "\"types\":" + juce::String (types) + ",\"name\":" + jsonText190wi (type->name) + ",\"vendor\":" + jsonText190wi (type->manufacturerName)
+                            + ",\"category\":" + jsonText190wi (type->category) + ",\"instrument\":" + (type->isInstrument ? "true" : "false")
+                            + ",\"ins\":" + juce::String (type->numInputChannels) + ",\"outs\":" + juce::String (type->numOutputChannels)
+                      : "\"error\":\"not found by the scan\"");
+        std::unique_ptr<juce::AudioPluginInstance> p;
+        juce::String error;
+        if (type)
+        {
+            const auto loadMs = timeMs ([&] {
+                p = createRightInstance (host.getFormats(), *type, rate, block, error);
+                if (p != nullptr)
+                    preparePlugin (*p, rate, block);
+            });
+            if (wanted.contains ("load"))
+                put ("load", p != nullptr ? "pass" : "fail", loadMs, p != nullptr ? "\"params\":" + juce::String (p->getParameters().size()) : "\"error\":" + jsonText190wi (error));
+        }
+        if (p != nullptr)
+        {
+            auto finite = true;
+            std::vector<float> first;
+            const auto processMs = timeMs ([&] { first = renderOf (*p, 200, block, rate); });
+            for (const auto x : first)
+                finite = finite && std::isfinite (x);
+            const auto level = rmsOf (first);
+            if (wanted.contains ("process"))
+                put ("process", finite ? "pass" : "fail", processMs,
+                     "\"rms_db\":" + juce::String (20.0 * std::log10 (juce::jmax (level, 1.0e-9)), 2) + ",\"finite\":" + (finite ? "true" : "false")
+                         + ",\"realtime_factor\":" + juce::String (processMs / 1000.0 / (200.0 * block / rate), 4));
+            if (wanted.contains ("latency"))
+                put ("latency", "pass", 0.0, "\"declared_samples\":" + juce::String (p->getLatencySamples()));
+            if (wanted.contains ("midi"))
+            {
+                if (! p->acceptsMidi())
+                    put ("midi", "skipped", 0.0, "\"why\":\"takes no MIDI\"");
+                else
+                    put ("midi", level > 1.0e-6 ? "pass" : "fail", 0.0, "\"rms_after_notes\":" + juce::String (level, 8));
+            }
+            if (wanted.contains ("params"))
+            {
+                // host -> plugin: each automatable parameter set to 0.25 and 0.75 reads back the same (±1e-3), then put back
+                int checkedParams = 0, mismatched = 0;
+                juce::String firstBad;
+                const auto paramMs = timeMs ([&] {
+                    for (auto* param : p->getParameters())
+                    {
+                        if (! param->isAutomatable() || checkedParams >= 256)
+                            continue;
+                        const auto before = param->getValue();
+                        for (const auto v : { 0.25f, 0.75f })
+                        {
+                            param->setValueNotifyingHost (v);
+                            const auto steps = param->getNumSteps();
+                            const auto tolerance = steps > 1 && steps < 0x7fffffff ? 1.0f / (float) (steps - 1) : 1.0e-3f;
+                            if (std::abs (param->getValue() - v) > tolerance + 1.0e-6f)
+                            {
+                                ++mismatched;
+                                if (firstBad.isEmpty())
+                                    firstBad = param->getName (64);
+                            }
+                        }
+                        param->setValueNotifyingHost (before);
+                        ++checkedParams;
+                    }
+                });
+                put ("params", mismatched == 0 ? "pass" : "fail", paramMs,
+                     "\"checked\":" + juce::String (checkedParams) + ",\"mismatched\":" + juce::String (mismatched)
+                         + (firstBad.isEmpty() ? juce::String() : ",\"first\":" + jsonText190wi (firstBad)));
+            }
+            if (wanted.contains ("state") || wanted.contains ("reload"))
+            {
+                // the state saved, a second instance made from it: the same output for the same input (a plugin with
+                // free-running randomness differs: reported as the difference, not hidden)
+                juce::MemoryBlock state;
+                std::unique_ptr<juce::AudioPluginInstance> q;
+                juce::String err2;
+                const auto stateMs = timeMs ([&] {
+                    p->getStateInformation (state);
+                    q = createRightInstance (host.getFormats(), *type, rate, block, err2);
+                    if (q != nullptr)
+                    {
+                        preparePlugin (*q, rate, block);
+                        q->setStateInformation (state.getData(), (int) state.getSize());
+                    }
+                });
+                if (q == nullptr)
+                    put ("state", "fail", stateMs, "\"error\":" + jsonText190wi (err2));
+                else
+                {
+                    p->reset();
+                    const auto a = renderOf (*p, 100, block, rate);
+                    const auto b = renderOf (*q, 100, block, rate);
+                    std::vector<float> d (a.size());
+                    for (std::size_t i = 0; i < a.size() && i < b.size(); ++i)
+                        d[i] = a[i] - b[i];
+                    const auto diffDb = 20.0 * std::log10 (juce::jmax (rmsOf (d), 1.0e-12) / juce::jmax (rmsOf (a), 1.0e-12));
+                    juce::MemoryBlock again;
+                    q->getStateInformation (again);
+                    if (wanted.contains ("state"))
+                        put ("state", diffDb <= -90.0 || rmsOf (a) < 1.0e-9 ? "pass" : "fail", stateMs,
+                             "\"state_bytes\":" + juce::String ((int) state.getSize()) + ",\"restored_bytes\":" + juce::String ((int) again.getSize())
+                                 + ",\"same_bytes\":" + (state == again ? "true" : "false") + ",\"output_diff_db\":" + juce::String (diffDb, 2));
+                    if (wanted.contains ("reload"))
+                    {
+                        // 10 more instances made and freed: the time each takes, and nothing crashes
+                        double worst = 0.0;
+                        auto made = 0;
+                        const auto reloadMs = timeMs ([&] {
+                            for (int k = 0; k < 10; ++k)
+                            {
+                                juce::String e3;
+                                const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                                auto r = createRightInstance (host.getFormats(), *type, rate, block, e3);
+                                made += r != nullptr ? 1 : 0;
+                                r.reset();
+                                worst = juce::jmax (worst, juce::Time::getMillisecondCounterHiRes() - t0);
+                            }
+                        });
+                        put ("reload", made == 10 ? "pass" : "fail", reloadMs, "\"made\":" + juce::String (made) + ",\"worst_ms\":" + juce::String (worst, 1));
+                    }
+                }
+            }
+            if (wanted.contains ("editor"))
+            {
+                if (! p->hasEditor())
+                    put ("editor", "skipped", 0.0, "\"why\":\"no editor\"");
+                else
+                {
+                    // open and close 10 times without a window on screen (the editor component only)
+                    auto opened = 0;
+                    int w = 0, h = 0;
+                    const auto editorMs = timeMs ([&] {
+                        for (int k = 0; k < 10; ++k)
+                        {
+                            std::unique_ptr<juce::AudioProcessorEditor> e (p->createEditorIfNeeded());
+                            if (e != nullptr)
+                            {
+                                ++opened;
+                                w = e->getWidth(), h = e->getHeight();
+                            }
+                        }
+                    });
+                    put ("editor", opened == 10 ? "pass" : "fail", editorMs,
+                         "\"opened\":" + juce::String (opened) + ",\"width\":" + juce::String (w) + ",\"height\":" + juce::String (h));
+                }
+            }
+            p->releaseResources();
+        }
+    }
+    const auto json = "{\"plugin\":" + jsonText190wi (pluginPath) + ",\"name\":" + jsonText190wi (name) + ",\"format\":" + jsonText190wi (format)
+                      + ",\"rate\":48000,\"block\":512,\"cases\":{" + rows.joinIntoString (",") + "},\"pass\":" + juce::String (passed) + ",\"fail\":"
+                      + juce::String (failed) + "}\n";
+    juce::File (outPath).replaceWithText (json);
+    return failed == 0 && passed > 0 ? 0 : 1;
+}
 } // namespace lynx

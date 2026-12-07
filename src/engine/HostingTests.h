@@ -60,4 +60,11 @@ juce::String latencyTransportSelfTest (juce::String& log);
 // JSFX latency script and after each "latent:<plugin>" given (a third-party effect that adds latency), in LYNX's process
 // and in a process of its own, off and on. A given plugin that reports no position is listed, not failed.
 int runLatencyTransportTest (const juce::StringArray& pluginPaths, const juce::String& reportPath);
+
+// Round 190wi (audit 0.1.35, protocol H.md §5): --hostlifecycle <plugin file> <out.json> [--cases scan,load,process,state,params,
+// latency,midi,editor,reload]: one plugin's scripted life in LYNX's host, without a window or an audio device. Each case
+// writes pass / fail, its time and what it measured into the JSON ({"plugin","format","cases":{…},"pass","fail"}); a case
+// that cannot run (no editor, an effect asked for MIDI) is "skipped". The caller runs one plugin per process and kills it
+// on a timeout. Exit code 0 = every case that ran passed.
+int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPath, const juce::String& cases);
 } // namespace lynx

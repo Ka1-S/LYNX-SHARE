@@ -542,7 +542,7 @@ target_link_libraries(lynx_core PUBLIC vorbis_decoder)
 # Developer-only executables. Both default ON (CI and the release builds use them); a package build from source can
 # switch them off to skip their links: -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=OFF (issue #368). The app is unaffected.
 option(LYNX_BUILD_TESTS "Build the test executables (lynx_tests, lynx_remote_*_tests, lynx_crossclipboard_tests) and register them with ctest" ON)
-option(LYNX_BUILD_TOOLS "Build the developer tools (flpdump, renderwav, modrender, perfbench, nativebench, recbench, physmodrender)" ON)
+option(LYNX_BUILD_TOOLS "Build the developer tools (flpdump, renderwav, modrender, perfbench, nativebench, recbench, physmodrender and the audit tools genrender, fxrender, stretchrender, meterconformance, notetoolsrun, flpgen)" ON)
 
 if(LYNX_BUILD_TESTS)
 add_executable(lynx_tests tests/tests.cpp)
@@ -582,6 +582,16 @@ target_link_libraries(recbench PRIVATE lynx_core)
 # LYNX Model (round 190ni): renders notes for the timbre score / calibration and measures the cost per voice
 add_executable(physmodrender tools/physmodrender.cpp)
 target_link_libraries(physmodrender PRIVATE lynx_core)
+
+# The audit 0.1.35's renderers and probes (round 190wi, /mnt/e/lynx-work/audit035/TOOLS.md): genrender (any instrument,
+# note scripts, presets, parameter sweeps), fxrender (any effect; --fst presets), stretchrender (the warp modes),
+# meterconformance (EBU 3341 / 3342 against core/Loudness), notetoolsrun (Piano roll tools on note fixtures), flpgen
+# (the engine audit's synthetic .flp projects), alsrender (a Live set, one WAV per MIDI track)
+foreach(audit_tool genrender fxrender alsrender stretchrender meterconformance notetoolsrun flpgen)
+    add_executable(${audit_tool} tools/${audit_tool}.cpp)
+    target_link_libraries(${audit_tool} PRIVATE lynx_core)
+    target_include_directories(${audit_tool} PRIVATE tools)
+endforeach()
 endif()
 
 if(LYNX_BUILD_TESTS)
