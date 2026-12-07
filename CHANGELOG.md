@@ -29,7 +29,12 @@ The short version of each release. The full notes, with measurements, known issu
   track, which stays (#455). Reported by Disar.
 - A VST2 plugin's program change (the plugin window's preset arrows and list), a loaded .fxp / .fxb bank and a restored
   state no longer reach the plugin while the audio thread is rendering it: they wait for its block to end, the way
-  other hosts do it. (Part of the work on #450, Synth1 crashing; that crash itself is still being looked into.)
+  other hosts do it (found while looking into #450).
+- Synth1 and other older 64-bit VST2 plugins that keep a memory address in 32 bits no longer crash LYNX on Windows
+  (#450). LYNX.exe placed its memory above 4 GB, where such a plugin's shortened address points nowhere; FL Studio's
+  FL64.exe keeps it lower, which is why the same plugin works there. LYNX.exe is now built the same way (no high-entropy
+  ASLR; ASLR and DEP stay on), and Synth1 played more than 13,000 blocks with program changes without a crash. The build
+  and --selftest check it.
 - FL Studio's demo "Astes - Bien Duro" can be saved after it is opened. Its comment holds half of an emoji, which became
   text that is not valid UTF-8, and the save then failed its read-back check. Half a character in an FL project's text
   now becomes the replacement character (�), and every text LYNX writes into a .lynx project is checked the same way. A

@@ -1,7 +1,8 @@
     // Round 190wm (0.1.35's second batch): #469 a double click on a track divider only resizes, #470 the Simple header's
     // double click (name = rename, elsewhere = what the track's clip opens), #473 the row under the last Simple track, #466
     // the TRACK box's number, #471 the dialogs' keyboard ring, #467 the FX count switch, #454 the live accent, #468 the output
-    // guard's notice, #462 the About text. #456 / #468's guard / #476 are tests/Bugs035b_190wmTests.inc.
+    // guard's notice, #462 the About text, #450 (Windows) the exe without high-entropy VA. #456 / #468's guard / #476 are
+    // tests/Bugs035b_190wmTests.inc.
     // Included in the app class of Main.cpp; --round190wmtest <report> [<shot prefix>] and --selftest "round190wm".
     // Every dialog and menu it opens is closed before it returns.
     juce::String round190wmCheck (juce::String& log, const juce::String& shots = {})
@@ -364,6 +365,22 @@
                 check ("#462: the About window was made", about->getHeight() > 300);
             }
         }
+        // ===== #450: LYNX.exe without high-entropy VA (as FL64.exe; scripts/pe_no_heva.py), ASLR and DEP on =============
+#if JUCE_WINDOWS && (defined (_M_X64) || defined (__x86_64__))
+        if (const auto* image = static_cast<const unsigned char*> (juce::Process::getCurrentModuleInstanceHandle()))
+        {
+            std::uint32_t pe = 0;
+            std::uint16_t magic = 0, characteristics = 0;
+            std::memcpy (&pe, image + 0x3c, sizeof (pe));
+            std::memcpy (&magic, image + pe + 24, sizeof (magic));
+            std::memcpy (&characteristics, image + pe + 24 + 70, sizeof (characteristics));
+            check ("#450: LYNX.exe has no high-entropy VA (a legacy VST2 keeping a pointer in 32 bits works, as in FL), ASLR and DEP on",
+                   magic == 0x20b && (characteristics & 0x20) == 0 && (characteristics & 0x40) != 0 && (characteristics & 0x100) != 0,
+                   "DllCharacteristics 0x" + juce::String::toHexString ((int) characteristics));
+        }
+        else
+            check ("#450: the exe's header was found", false);
+#endif
         closeModals();
         check ("no window left open", ! modalShown());
         return result;
