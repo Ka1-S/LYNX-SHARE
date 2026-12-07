@@ -70,10 +70,11 @@ jobs:
           mkdir -p fixtures
           "$Z" cc -shared -O2 -target x86_64-windows-gnu -Ithird_party/clap/include tools/testplugin/lynx_test_gain.c -o "fixtures/LYNX Test Gain.clap"
           "$Z" cc -shared -O2 -target x86_64-windows-gnu -Ithird_party/clap/include tools/testplugin/lynx_test_ext.c -o "fixtures/LYNX Test Ext.clap"
+          # (the SDK's funknown.cpp makes GUIDs with CoCreateGuid: ole32)
           for p in synth param; do
             n=$([ $p = synth ] && echo "LYNX Test Synth" || echo "LYNX Test Param")
             B="fixtures/$n.vst3/Contents/x86_64-win"; mkdir -p "$B"
-            "$Z" c++ -shared -O2 -std=c++17 -target x86_64-windows-gnu -I"$V" "tools/testplugin/lynx_test_${p}_vst3.cpp" "$V/pluginterfaces/base/funknown.cpp" -o "$B/$n.vst3"
+            "$Z" c++ -shared -O2 -std=c++17 -target x86_64-windows-gnu -I"$V" "tools/testplugin/lynx_test_${p}_vst3.cpp" "$V/pluginterfaces/base/funknown.cpp" -lole32 -o "$B/$n.vst3"
           done
           find fixtures -type f | sort
       - uses: actions/upload-artifact@v4
