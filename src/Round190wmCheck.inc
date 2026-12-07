@@ -141,20 +141,27 @@
             const auto before = names();
             const auto layout = juce::String (simple ? "Simple" : "Pattern");
             check ("#469 " + layout + ": a resize band found under track 2", band.y > 0);
-            juce::Point<int> leftEnd; // (the Pattern layout's lock strip, x < 8)
-            for (int y = row.getBottom() - 1; y > row.getY() && leftEnd.y == 0; --y)
-                for (int x = 2; x < 8 && leftEnd.y == 0; ++x)
-                    if (playlist.dividerAtForCheck ({ x, y }) == 1)
-                        leftEnd = { x, y };
+            // the band's left end (the Pattern layout's lock strip, x < 8), looked up again before its double click: the
+            // first one may have locked the row to another size
+            const auto findLeftEnd = [&playlist] {
+                const auto r = playlist.trackRowForSnapshot (1);
+                for (int y = r.getBottom() + 3; y > r.getY(); --y)
+                    for (int x = 2; x < 8; ++x)
+                        if (playlist.dividerAtForCheck ({ x, y }) == 1)
+                            return juce::Point<int> { x, y };
+                return juce::Point<int>();
+            };
             if (! simple)
-                check ("#469 Pattern: the band reaches the lock strip", leftEnd.y > 0);
-            for (const auto at : { band, leftEnd })
-                if (at.y > 0)
+                check ("#469 Pattern: the band reaches the lock strip", findLeftEnd().y > 0);
+            for (const auto leftOne : { false, true })
+                if (const auto at = leftOne ? findLeftEnd() : band; at.y > 0)
                 {
-                    const auto where = at == band ? juce::String ("its middle") : juce::String ("its left end");
+                    const auto where = leftOne ? juce::String ("its left end") : juce::String ("its middle");
                     doubleClick (playlist, at);
                     settle (60);
-                    check ("#469 " + layout + ": a double click on the band (" + where + ") opens no rename window", ! modalShown());
+                    const auto* modal = juce::Component::getCurrentlyModalComponent();
+                    check ("#469 " + layout + ": a double click on the band (" + where + ") opens no rename window", modal == nullptr,
+                           modal != nullptr ? juce::String (typeid (*modal).name()) + " \"" + modal->getName() + "\" at " + at.toString() : juce::String());
                     check ("#469 " + layout + ": no track was renamed (" + where + ")", names() == before);
                     closeModals();
                 }

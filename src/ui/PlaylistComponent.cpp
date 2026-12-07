@@ -6917,6 +6917,8 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
     hover = {};
     gliding = false;
     pointerPress = placedByDoubleClick = bandDoubleClick = false; // (round 190jq; issue #469, round 190wm)
+    const auto bandOfFirstPress = bandPressed; // (issue #469: the band the first press of a double click was on)
+    bandPressed = -1;
     // round 190qe: a zoom glide lands; the press is kept in the song (a selection box's corner while the view runs);
     // the selection before the press is what "Restore selection" brings back if this click replaces it
     settleViewGlide();
@@ -7053,11 +7055,17 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
     // the resize band at the bottom of a header (FL AUTracksPanelMouseDown, round 190ft): drag resizes the track (and
     // every selected track when it is one of them; LYNX's Shift: every track); Alt+click or a middle click = 100 %
     // and unlocked; a double click or a click on a locked row flips "Lock to this size"
-    if (const auto divider = dividerAt (e.getPosition()); divider >= 0 && (e.mods.isLeftButtonDown() || e.mods.isMiddleButtonDown()))
+    // issue #469 (round 190wm): a double click that began on a band stays on that band, even when its first press moved
+    // the rows (a new height, a lock) and the second one now lands on a header
+    auto divider = dividerAt (e.getPosition());
+    if (divider < 0 && e.getNumberOfClicks() > 1 && e.mods.isLeftButtonDown())
+        divider = bandOfFirstPress;
+    if (divider >= 0 && (e.mods.isLeftButtonDown() || e.mods.isMiddleButtonDown()))
     {
         // issue #469 (round 190wm): the double click's second press is the whole gesture. The rows may move under the
         // pointer (a new height, a lock), so mouseDoubleClick must not hit-test again: the header now under it was renamed
         bandDoubleClick = e.getNumberOfClicks() > 1;
+        bandPressed = divider;
         const auto press = e.mods.isMiddleButtonDown() ? trackhdr::BandPress::reset
                          : trackhdr::bandPress (pltracks::isSizeLocked (engine.getSong(), divider), e.getNumberOfClicks() > 1, e.mods.isAltDown());
         if (press == trackhdr::BandPress::toggleLock)

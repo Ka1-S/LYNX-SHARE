@@ -770,6 +770,7 @@ private:
     IconButton pointerButton { "pointerClick", Icon::pointer };
     bool pointerPress = false, placedByDoubleClick = false;
     bool bandDoubleClick = false; // issue #469 (round 190wm): a double click's second press landed on a resize band
+    int bandPressed = -1;         // issue #469: the band the last press was on (-1 none), for a double click's second press
     // #164: the header column's width before the dragged extra, and the extra when a drag started; the grip is lit
     int headerBaseWidth = flHeaderWidth, headerWidthDragStart = 0;
     bool headerGripLit = false;
