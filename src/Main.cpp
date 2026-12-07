@@ -17172,6 +17172,9 @@ private:
         const auto sameKey = args.contains ("samekey"), noOffs = args.contains ("nooffs");
         const auto every = args.indexOf ("every") >= 0 && args.indexOf ("every") + 1 < args.size() ? juce::jmax (2, args[args.indexOf ("every") + 1].getIntValue()) : 40;
         lynx::vst2::installFaultProbe();
+        lynx::vst2::hostQuirks() = (args.contains ("allevents") || args.contains ("jucelike") ? 1 : 0)
+                                   | (args.contains ("level0") || args.contains ("jucelike") ? 2 : 0)
+                                   | (args.contains ("clearfp") || args.contains ("jucelike") ? 4 : 0);
         juce::String report;
         bool ok = false;
         lynx::vst2::lockedProgramChanges() = ! unlocked;
@@ -17260,6 +17263,8 @@ private:
             }
         }
         lynx::vst2::lockedProgramChanges() = true;
+        report << "host_quirks=" << lynx::vst2::hostQuirks().load() << "\n";
+        lynx::vst2::hostQuirks() = 0;
         report << "result=" << (ok ? "OK" : "FAILED") << "\n";
         juce::File (reportPath).replaceWithText (report);
         setApplicationReturnValue (ok ? 0 : 1);

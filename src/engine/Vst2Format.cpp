@@ -14,6 +14,7 @@
 
 #if JUCE_WINDOWS
  #include <windows.h>
+ #include <float.h> // (_clearfp: round 190wc host quirk 4)
 #elif JUCE_LINUX || JUCE_BSD
  #include <dlfcn.h>
 #endif
@@ -359,7 +360,7 @@ public:
             std::memcpy (e.data, message.getRawData(), (std::size_t) message.getRawDataSize());
             ++count;
         }
-        if (count > 0)
+        if (count > 0 || (vst2::hostQuirks().load (std::memory_order_relaxed) & 1) != 0)
         {
             auto* header = events.data();
             const std::int32_t numEvents = count;
@@ -388,6 +389,10 @@ public:
             juce::FloatVectorOperations::clear (outputs[(std::size_t) ch], n);
         }
 
+       #if JUCE_WINDOWS
+        if ((vst2::hostQuirks().load (std::memory_order_relaxed) & 4) != 0)
+            _clearfp();
+       #endif
         if ((effect->flags & abi::canReplacing) != 0 && effect->processReplacing != nullptr)
             effect->processReplacing (effect, inputs.data(), outputs.data(), n);
         else if (effect->process != nullptr)
@@ -560,6 +565,8 @@ public:
             case abi::getSampleRate: return (std::intptr_t) rate;
             case abi::getBlockSize: return maxBlock;
             case abi::getCurrentProcessLevel:
+                if ((vst2::hostQuirks().load (std::memory_order_relaxed) & 2) != 0)
+                    return isNonRealtime() ? 4 : 0;
                 if (audioThread.load() == std::this_thread::get_id())
                     return isNonRealtime() ? 4 : 2;
                 return 1;
@@ -933,6 +940,12 @@ std::atomic<bool>& lockedProgramChanges() noexcept
 {
     static std::atomic<bool> on { true };
     return on;
+}
+
+std::atomic<int>& hostQuirks() noexcept
+{
+    static std::atomic<int> quirks { 0 };
+    return quirks;
 }
 
 #if JUCE_WINDOWS
