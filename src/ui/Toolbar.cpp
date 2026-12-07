@@ -2508,6 +2508,14 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
     roomSwitch.setButtonText (tr ("Wide linked track headers show an I/O column (LYNX)"));
     const std::pair<juce::ToggleButton*, const char*> switches[] { { &insertsSwitch, "playlist.trackInserts" }, { &metersSwitch, "playlist.wideMeters" },
                                                                     { &roomSwitch, "playlist.headerRoom" } };
+    // issue #476 (round 190wm): the I/O column's one-click way to the Mixer routing (off: a plain click selects the track)
+    ioClickSwitch.setButtonText (tr ("A click on the I/O column opens the Mixer routing (LYNX)"));
+    ioClickSwitch.onClick = [this] {
+        if (host.setExtra)
+            host.setExtra ("playlist.ioOneClick", ioClickSwitch.getToggleState());
+        if (host.headerChanged)
+            host.headerChanged();
+    };
     for (const auto& [button, id] : switches)
         button->onClick = [this, b = button, id] {
             if (host.setExtra)
@@ -2533,7 +2541,7 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
     for (auto* c : std::initializer_list<juce::Component*> { &presetBox, &saveAsButton, &updateButton, &renameButton, &deleteButton, &upButton, &downButton,
                                                              &resetButton, &oneRowSwitch, &groupedSwitch, &separatorsSwitch, &iconSizeBox, &scaleBox,
                                                              &pinPlaceBox, &pinAddButton, &pinRenameButton, &pinUpButton, &pinDownButton, &pinRemoveButton,
-                                                             &pinBar, &insertsSwitch, &metersSwitch, &roomSwitch, &volumeAsBox, &headerDefaultButton })
+                                                             &pinBar, &insertsSwitch, &metersSwitch, &roomSwitch, &ioClickSwitch, &volumeAsBox, &headerDefaultButton })
         addChildComponent (c);
     for (auto& c : headerChecks)
         addChildComponent (c);
@@ -2573,7 +2581,7 @@ void CustomizePanel::showTab (int t)
         widthBoxes[i]->setVisible (tab == 0 && i < (int) layout.entries.size() && toolbarlayout::resizable (layout.entries[(std::size_t) i].group));
     on ({ &pinPlaceBox, &pinAddButton, &pinRenameButton, &pinUpButton, &pinDownButton, &pinRemoveButton }, 1);
     pinBar.setVisible (tab == 1 && (int) layout.pins.size() > pinRowsShown()); // (issue #460)
-    on ({ &insertsSwitch, &metersSwitch, &roomSwitch, &volumeAsBox, &headerDefaultButton }, 2);
+    on ({ &insertsSwitch, &metersSwitch, &roomSwitch, &ioClickSwitch, &volumeAsBox, &headerDefaultButton }, 2);
     for (auto& c : headerChecks)
         c.setVisible (tab == 2);
     if (tab == 2)
@@ -2724,6 +2732,7 @@ void CustomizePanel::refreshHeader()
     insertsSwitch.setToggleState (host.extraOn && host.extraOn ("playlist.trackInserts"), juce::dontSendNotification);
     metersSwitch.setToggleState (host.extraOn && host.extraOn ("playlist.wideMeters"), juce::dontSendNotification);
     roomSwitch.setToggleState (host.extraOn && host.extraOn ("playlist.headerRoom"), juce::dontSendNotification);
+    ioClickSwitch.setToggleState (host.extraOn && host.extraOn ("playlist.ioOneClick"), juce::dontSendNotification); // (issue #476)
 }
 
 void CustomizePanel::select (toolbarlayout::Group g)
@@ -2823,7 +2832,7 @@ void CustomizePanel::resized()
         auto row = r.removeFromTop (30).reduced (0, 2);
         volumeAsBox.setBounds (row.withWidth (juce::jmin (row.getWidth(), 340)));
         r.removeFromTop (10);
-        for (auto* t : { &insertsSwitch, &metersSwitch, &roomSwitch })
+        for (auto* t : { &insertsSwitch, &metersSwitch, &roomSwitch, &ioClickSwitch })
             t->setBounds (r.removeFromTop (26));
         r.removeFromTop (12);
         headerDefaultButton.setBounds (r.removeFromTop (28).removeFromLeft (200));

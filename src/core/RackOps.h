@@ -125,6 +125,13 @@ namespace patternclone
         static bool on = true;
         return on;
     }
+    // Issue #456 (round 190wm, LYNX extra "patterns.uniqueClonesChannels", off = FL's rule): Make unique also clones the
+    // channels the pattern plays (core/EditorPolish.h makeClipsUnique). ui-options.txt "uniqueClonesChannels" (message thread)
+    inline bool& uniqueClonesChannels() noexcept
+    {
+        static bool on = false;
+        return on;
+    }
 }
 
 // FL's "Transpose..." (Patterns menu and the Picker's pattern menu: every picked pattern, all channels) and "Transpose

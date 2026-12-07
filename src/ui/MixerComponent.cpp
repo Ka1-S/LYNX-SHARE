@@ -4653,7 +4653,8 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
     // it); it carries silence, its routing stays. Every selected track with it; the Master and the Current track never
     if (const auto off = song.mixer[(std::size_t) t].deactivated;
         t > 0 && ! isCurrent && (layoutstyle::current() != layoutstyle::Style::pattern || trackstates::patternMenus() || off))
-        menu.addItem (off ? tr ("Reactivate") : (several ? tr ("Deactivate selected tracks") : tr ("Deactivate")), true, off, [this, targets, off] {
+        // (issue #429, round 190wm: one name, the tick shows the state; audit 190wd C5)
+        menu.addItem (several ? tr ("Deactivate selected tracks") : tr ("Deactivate"), true, off, [this, targets, off] {
             engine.setDeactivated ({}, targets, ! off);
             repaint();
         });

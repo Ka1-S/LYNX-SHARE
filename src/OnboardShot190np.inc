@@ -295,7 +295,8 @@
                 tour->hideWelcome();
             ui.updateOnboarding();
             settle();
-            check ("Simple: an empty song with its New-track card closed shows the hint", hintKind() == onboarding::EmptyHint::simple);
+            // (#341 / #473, round 190wm: the drop strip is its only hint now)
+            check ("Simple: an empty song with its New-track card closed shows only the drop strip", hintKind() == onboarding::EmptyHint::none);
             whole ("empty-simple");
             if (auto* hint = ui.emptyHintForSnapshot())
                 write (*hint, hint->getLocalBounds(), "empty-simple-card");

@@ -506,6 +506,8 @@ private:
     void showStopMenu(); // right-click on Stop: "remember seek time", panic // the Stop button
     double playStartTicks = 0.0;
     int markerStopsSeen = 0, markerMetronomeSeen = 0; // (issue #304, round 190sv: the command markers' events handled)
+    std::uint32_t outputGuardSeen = 0; // (issue #468, round 190wm: the output guard's mutes handled)
+    void outputGuardTripped(); // (issue #468: reset the effects, tell the user)
     // FL's seek mark (issue #169, transportedit::stopReturnTarget): where Stop / Space go back to, its mode, the ruler
     // clicks already taken in (EditorGlobals::seekMarkSerial), and whether the transport is paused (Ctrl+Space)
     double returnTicks = -1.0;

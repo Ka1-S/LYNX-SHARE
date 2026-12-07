@@ -1422,7 +1422,8 @@ private:
             }
             commit();
         });
-        menu.addItem (p.enabled ? tr ("Mute") : tr ("Unmute"), [this, on = ! p.enabled] {
+        // (issue #429, round 190wm: one name, the tick shows the state; audit 190wd C5)
+        menu.addItem (tr ("Mute"), true, ! p.enabled, [this, on = ! p.enabled] {
             for (const auto q : selection())
                 notes.pitches[(std::size_t) q].enabled = on;
             commit();

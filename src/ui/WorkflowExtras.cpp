@@ -57,6 +57,8 @@
 #include "ui/SlotCopyDrag.h" // round 190ua (issue #370)
 #include "core/RackGroup.h" // round 190ut (issue #390)
 #include "core/RackOps.h"   // round 190vq (issue #407: patternclone::keepNames)
+#include "core/OutputGuard.h" // round 190wm (issue #468)
+#include "core/TrackHeaderLayout.h" // round 190wm (issue #476: trackheader::ioOneClick)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -284,6 +286,14 @@ bool readUiOption (const juce::String& key, bool on)
         rackgroup::plainGestures() = on;
     else if (key == "cloneKeepsNames") // issue #407 (round 190vq, LYNX extra, on)
         patternclone::keepNames() = on;
+    else if (key == "uniqueClonesChannels") // issue #456 (round 190wm, LYNX extra, off)
+        patternclone::uniqueClonesChannels() = on;
+    else if (key == "ioOneClick") // issue #476 (round 190wm, LYNX extra, off)
+        trackheader::ioOneClick() = on;
+    else if (key == "simpleFxCount") // issue #467 (round 190wm, LYNX extra, off)
+        simpletracks::fxShowsCount = on;
+    else if (key == "outputGuard") // issue #468 (round 190wm, LYNX extra, on)
+        outputguard::enabled().store (on);
     else if (key == "selectToolResizes") // issue #273 (round 190sr, LYNX extra)
         gesture::selectToolResizes() = on;
     else if (key == "pinnedActions") // round 190ss (#352)
@@ -384,6 +394,9 @@ juce::String uiOptionsText()
            + "\nrackShiftDragSelection=" + juce::String (rackgroup::shiftDrag() ? 1 : 0) // (round 190ut, issue #390)
            + "\nrackSelectionControls=" + juce::String (rackgroup::plainGestures() ? 1 : 0)
            + "\ncloneKeepsNames=" + juce::String (patternclone::keepNames() ? 1 : 0) // (round 190vq, issue #407)
+           // (round 190wm: issues #456, #476, #467, #468)
+           + "\nuniqueClonesChannels=" + juce::String (patternclone::uniqueClonesChannels() ? 1 : 0) + "\nioOneClick=" + juce::String (trackheader::ioOneClick() ? 1 : 0)
+           + "\nsimpleFxCount=" + juce::String (simpletracks::fxShowsCount ? 1 : 0) + "\noutputGuard=" + juce::String (outputguard::enabled().load() ? 1 : 0)
            + "\nselectToolResizes=" + juce::String (gesture::selectToolResizes() ? 1 : 0) // (round 190sr, issue #273)
            // (round 190ss, 0.1.33 block C)
            + "\npinnedActions=" + juce::String (toolbarextras::pinnedActions ? 1 : 0) + "\nkeyboardMiddleClick=" + juce::String (toolbarextras::keyboardMiddleClick ? 1 : 0)
@@ -547,6 +560,14 @@ std::optional<bool> extraOn (std::string_view id)
         return rackgroup::plainGestures();
     if (id == "patterns.cloneKeepsNames") // round 190vq (issue #407)
         return patternclone::keepNames();
+    if (id == "patterns.uniqueClonesChannels") // round 190wm (issue #456)
+        return patternclone::uniqueClonesChannels();
+    if (id == "playlist.ioOneClick") // round 190wm (issue #476)
+        return trackheader::ioOneClick();
+    if (id == "simple.fxCount") // round 190wm (issue #467)
+        return simpletracks::fxShowsCount;
+    if (id == "audio.outputGuard") // round 190wm (issue #468)
+        return outputguard::enabled().load();
     if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         return gesture::selectToolResizes();
     if (id == "markers.commands") // round 190sv (issue #304)
@@ -713,6 +734,14 @@ bool setExtra (std::string_view id, bool on)
         rackgroup::plainGestures() = on;
     else if (id == "patterns.cloneKeepsNames") // round 190vq (issue #407)
         patternclone::keepNames() = on;
+    else if (id == "patterns.uniqueClonesChannels") // round 190wm (issue #456)
+        patternclone::uniqueClonesChannels() = on;
+    else if (id == "playlist.ioOneClick") // round 190wm (issue #476)
+        trackheader::ioOneClick() = on;
+    else if (id == "simple.fxCount") // round 190wm (issue #467)
+        simpletracks::fxShowsCount = on;
+    else if (id == "audio.outputGuard") // round 190wm (issue #468)
+        outputguard::enabled().store (on);
     else if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         gesture::selectToolResizes() = on;
     else if (id == "markers.commands" || id == "markers.range") // round 190sv (issue #304)

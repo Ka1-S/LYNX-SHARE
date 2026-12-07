@@ -142,6 +142,10 @@ inline constexpr Item items[] = {
     { "simple.dropStrip", TR_NOOP ("Simple workflow"), TR_NOOP ("Show the drop strip under the tracks when the project has tracks"),
       TR_NOOP ("The Simple layout shows the \"Drop a loop, audio or MIDI file here\" strip under the tracks only while the project is empty; on, it stays under the tracks. Files can be dropped under the tracks either way, and the round + under the tracks and + Add track in the title bar add a track. Also in the Playlist menu of the Simple layout."),
       "ui-options.txt:simpleDropStrip" },
+    // round 190wm (issue #467, audio2000): off = BandLab's pill with the chain preset's name (round 190ld DS-13)
+    { "simple.fxCount", TR_NOOP ("Simple workflow"), TR_NOOP ("FX button shows the effect count, not the preset name"),
+      TR_NOOP ("In the Simple layout a track with an effects chain preset keeps the plain \"FX n\" button with its effect count, as the other tracks, so the volume line keeps its width. Off, as in BandLab: a coloured \"Fx <preset name>\" pill. Its only switch is here."),
+      "ui-options.txt:simpleFxCount" },
     { "simple.touchMode", TR_NOOP ("Simple workflow"), TR_NOOP ("Touch mode"),
       TR_NOOP ("For a touch screen: in the Simple layout the controls are finger-sized, two fingers scroll the timeline and the editor and a pinch zooms them, and a long press on a knob opens a value pop-up with - and +. In every layout a long press opens the menu of what is under the finger. A mouse works as before. Suggested once when a finger is first used. Also in the View menu of the Simple layout."),
       "ui-options.txt:touchMode" },
@@ -443,6 +447,18 @@ inline constexpr Item items[] = {
     { "patterns.cloneKeepsNames", TR_NOOP ("Playlist"), TR_NOOP ("Keep existing pattern names when cloning"),
       TR_NOOP ("On by default: Clone (Patterns menu, the Picker's pattern menu, Ctrl+Shift+C) names the copy after its source (\"Pattern 3 #2\") and leaves every other pattern's name as it is. Off, as in FL Studio: a copy of a pattern with a default name takes the next number and the default-named patterns after it move down one (Pattern 4 becomes Pattern 5). Its only switch is here."),
       "ui-options.txt:cloneKeepsNames" },
+    // round 190wm (issue #456, yannikthegenius): off = FL's rule (a pattern plays the channels; their knobs are the channel's)
+    { "patterns.uniqueClonesChannels", TR_NOOP ("Playlist"), TR_NOOP ("Make unique also clones the pattern's channels"),
+      TR_NOOP ("Make unique (the clip menu, Edit, Shift+V while dragging a copy) also clones every channel the pattern plays and moves the copy's notes to the clones, so the copy has its own volume, pan and settings. Off, as in FL Studio: the copy gets its own notes but plays the same channels. Its only switch is here."),
+      "ui-options.txt:uniqueClonesChannels" },
+    // round 190wm (issue #476, yannikthegenius): off since 0.1.35, a plain click selects the track (the column is a LYNX extra, #300)
+    { "playlist.ioOneClick", TR_NOOP ("Playlist"), TR_NOOP ("A click on the I/O column opens the Mixer routing (LYNX)"),
+      TR_NOOP ("On a linked track header's I/O column a plain click shows the track's routing in the Mixer, as before 0.1.35. Off: a plain click selects the track like the rest of the header, and Ctrl+click shows the routing. Also in Customize › Track header."),
+      "ui-options.txt:ioOneClick" },
+    // round 190wm (issue #468, audio2000): on by default (the owner's decision); no sound changes while the signal is sane
+    { "audio.outputGuard", TR_NOOP ("Mixer"), TR_NOOP ("Output guard"),
+      TR_NOOP ("On by default: when the sound turns invalid or runs away (far over 0 dBFS for a moment, as a filter or a feedback loop that blows up), the output is muted at once, every effect and plugin is reset (Stop sound), a notice says so, and the sound comes back once it is clean. A normal mix, however loud, is never touched. Off: the output is only clamped to full scale. Its only switch is here."),
+      "ui-options.txt:outputGuard" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },

@@ -234,7 +234,7 @@ inline float titleText (juce::Graphics& g, Rectangle<float> a, const juce::Strin
 // --- groups ------------------------------------------------------------------------------------
 inline void section (juce::Graphics& g, Rectangle<float> a, float corner, bool raised, Colour tint, Style s)
 {
-    const auto accent = tint.getAlpha() > 0 ? tint : colour::crimson;
+    const auto accent = tint.getAlpha() > 0 ? tint : colour::crimson.get();
     if (s == Style::neon)
     {
         const auto n = neonOf (accent);

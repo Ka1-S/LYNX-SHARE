@@ -1,9 +1,9 @@
-# Black-box round 190lb — licence-protected plug-ins studied from outside (owner, 2026-11-17)
+# Black-box round 190lb — licence-protected plug-ins, measured through the host (owner, 2026-11-17)
 
 Owner's rule of 2026-11-17: **never break the encryption.** Round 190kt (`REA_rodada190kt.md` §1) found the code of SSL,
 Harrison, LiquidSonics Lustrous Plates, Antares Auto-Tune, Sonic Academy ANA 2, D16 Repeater and Overloud TH-U wrapped
 by PACE Fusion (`.text` at entropy 8.000). This round treats each of them as a **black box**: what the plug-in exposes
-through the normal VST3 API, its audio measured from outside, public manuals and research, and public descriptions of
+through the normal VST3 API, its audio measured while LYNX hosts it, public manuals and research, and public descriptions of
 the hardware the plug-in emulates. LYNX's models are written from those descriptions and fitted on our own renders.
 
 Not done, by rule: no decrypting, unpacking or dumping of protected code, no hooking inside a protected module, no licence

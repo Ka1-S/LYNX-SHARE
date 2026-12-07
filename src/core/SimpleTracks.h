@@ -65,6 +65,9 @@ bool anyTrack (const Song& song);
 // Playlist menu › "Drop strip under the tracks, always" in the Simple layout (ui-options.txt simpleDropStrip; off: the
 // strip shows only while the project is empty).
 inline bool dropStripAlways = false;
+// Issue #467 (round 190wm, LYNX extra "simple.fxCount", off = BandLab's "Fx <preset>" pill): a track with an effects chain
+// preset keeps the plain "FX n" button (ui-options.txt simpleFxCount)
+inline bool fxShowsCount = false;
 
 struct Request
 {

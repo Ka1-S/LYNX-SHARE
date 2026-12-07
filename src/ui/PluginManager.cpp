@@ -544,7 +544,8 @@ private:
         juce::PopupMenu menu;
         if (! r->id.empty())
         {
-            menu.addItem (r->favourite ? tr ("Remove from favourites") : tr ("Add to favourites"), [this, row] { toggleFavourite (row); });
+            // (issue #429, round 190wm: one name, the tick shows the state; audit 190wd C5)
+            menu.addItem (tr ("Favourite"), true, r->favourite, [this, row] { toggleFavourite (row); });
             // (issue #429, round 190vm: one name, the tick shows the state)
             menu.addItem (tr ("Hide from the plugin lists"), true, r->hidden, [this, row] { toggleHidden (row); });
         }

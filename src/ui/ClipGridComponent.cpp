@@ -3262,13 +3262,14 @@ public:
         {
             const auto units = trackstates::unitsOfTrack (song, track);
             const auto off = trackstates::trackDeactivated (song, units);
-            menu.addItem (off ? tr ("Reactivate Track") : tr ("Deactivate Track"), ! units.empty(), off, [this, track, off] {
+            // (issue #429, round 190wm: one name, the tick shows the state; audit 190wd C5)
+            menu.addItem (tr ("Deactivate Track"), ! units.empty(), off, [this, track, off] {
                 const auto u = trackstates::unitsOfTrack (engine.getSong(), track);
                 engine.setDeactivated (u.channels, u.inserts, ! off);
                 repaint();
             });
             const auto hidden = trackstates::isHidden (song, track);
-            menu.addItem (tr ("Hide Track"), true, hidden, [this, track, hidden] {
+            menu.addItem (tr ("Show Track"), true, ! hidden, [this, track, hidden] { // (issue #429: the tick means shown, as Show ghost notes)
                 engine.editSong ([track, hidden] (Song& s) { trackstates::setHidden (s, { track }, ! hidden); });
                 repaint();
             });

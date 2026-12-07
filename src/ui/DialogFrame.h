@@ -187,6 +187,66 @@ inline void paintSentence (juce::Graphics& g, juce::Rectangle<int> area, const j
     layout.draw (g, text);
 }
 
+// Issue #471 (round 190wm, audio2000): the keyboard way through a dialog's buttons. Tab / Shift+Tab and Right / Left move a
+// focus ring along the button row (wrapping), Enter or Space presses the button with the ring. The ring shows only once
+// the keyboard moved it: until then Enter presses the highlighted button as before. A text field or list with the
+// keyboard focus keeps its own keys (Tab then leaves the field as JUCE does).
+namespace keyring
+{
+// +1 / -1 for the keys that move the ring, 0 for any other
+inline int step (const juce::KeyPress& key) noexcept
+{
+    const auto m = key.getModifiers();
+    if (m.isCtrlDown() || m.isAltDown() || m.isCommandDown())
+        return 0;
+    if (key.getKeyCode() == juce::KeyPress::tabKey)
+        return m.isShiftDown() ? -1 : 1;
+    if (m.isShiftDown())
+        return 0;
+    if (key.getKeyCode() == juce::KeyPress::rightKey)
+        return 1;
+    if (key.getKeyCode() == juce::KeyPress::leftKey)
+        return -1;
+    return 0;
+}
+inline bool presses (const juce::KeyPress& key) noexcept
+{
+    return ! key.getModifiers().isAnyModifierKeyDown()
+           && (key.getKeyCode() == juce::KeyPress::returnKey || key.getKeyCode() == juce::KeyPress::spaceKey);
+}
+// a part of `window` other than its buttons has the keyboard focus (a text field, a list): its keys stay its own
+inline bool partHasFocus (const juce::Component& window, const std::function<bool (const juce::Component*)>& isButton)
+{
+    const auto* focused = juce::Component::getCurrentlyFocusedComponent();
+    return focused != nullptr && focused != &window && window.isParentOf (focused) && ! isButton (focused);
+}
+// the next enabled button from `from` (-1: from `start`) by `delta`, wrapping; -1 when none is enabled
+inline int next (const std::vector<juce::Button*>& row, int from, int start, int delta)
+{
+    const auto n = (int) row.size();
+    if (n == 0)
+        return -1;
+    auto at = from >= 0 ? from : start;
+    if (from < 0 && at >= 0 && at < n && row[(std::size_t) at]->isEnabled())
+        return at; // (the first press shows the ring on the highlighted button)
+    for (int k = 0; k < n; ++k)
+    {
+        at = ((at < 0 ? (delta > 0 ? -1 : 0) : at) + delta + n) % n;
+        if (row[(std::size_t) at]->isEnabled())
+            return at;
+    }
+    return -1;
+}
+// the ring: 2 px in the accent, 2 px outside the button
+inline void paint (juce::Graphics& g, const juce::Button* b)
+{
+    if (b == nullptr || ! b->isShowing())
+        return;
+    g.setColour (theme::colour::accentHover);
+    g.drawRoundedRectangle (b->getBounds().toFloat().expanded (3.0f), theme::radius::md + 3.0f, 2.0f);
+}
+} // namespace keyring
+
 // A dialog button with FL's underlined access letter (the key that presses it).
 class Button final : public juce::TextButton
 {
@@ -470,6 +530,23 @@ public:
             b->triggerClick();
             return true;
         };
+        // issue #471 (round 190wm): Tab / arrows move the focus ring, Enter / Space press the button that has it
+        if (! keyring::partHasFocus (*this, [this] (const juce::Component* c) { return buttons.contains (dynamic_cast<Button*> (const_cast<juce::Component*> (c))); }))
+        {
+            std::vector<juce::Button*> row (buttons.begin(), buttons.end());
+            if (const auto delta = keyring::step (key); delta != 0 && ! row.empty())
+            {
+                int start = 0;
+                for (int i = 0; i < buttons.size(); ++i)
+                    if (buttons[i]->primary)
+                        start = i;
+                ringAt = keyring::next (row, ringAt, start, delta);
+                repaint();
+                return true;
+            }
+            if (ringAt >= 0 && ringAt < buttons.size() && keyring::presses (key))
+                return press (buttons[ringAt]);
+        }
         if (key == juce::KeyPress::returnKey)
             for (auto* b : buttons)
                 if (b->primary)
@@ -497,8 +574,16 @@ public:
             layout();
     }
 
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        if (ringAt >= 0 && ringAt < buttons.size()) // (issue #471: the keyboard's focus ring)
+            keyring::paint (g, buttons[ringAt]);
+    }
+    int focusRingIndex() const noexcept { return ringAt; } // (issue #471, checks: -1 = no ring)
+
 private:
     bool hasIcon() const { return icon != juce::MessageBoxIconType::NoIcon; }
+    int ringAt = -1; // (issue #471, round 190wm: the button with the keyboard's focus ring, -1 = none yet)
 
     int buttonWidthFor (Button& b) const
     {
@@ -745,7 +830,43 @@ public:
         relayout();
     }
 
+    // issue #471 (round 190wm): Tab / arrows move a focus ring along the button row (in its order on screen), Enter / Space
+    // press the button that has it; until the keyboard moves it Enter does what it did
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        if (! keyring::partHasFocus (*this, [this] (const juce::Component* c) { return isAlertButton (c); }))
+        {
+            if (const auto delta = keyring::step (key); delta != 0 && ! buttonRow.empty())
+            {
+                int start = 0;
+                for (int i = 0; i < (int) buttonRow.size(); ++i)
+                    if (buttonRow[(std::size_t) i]->isRegisteredForShortcut (juce::KeyPress (juce::KeyPress::returnKey))
+                        || buttonRow[(std::size_t) i]->hasKeyboardFocus (false))
+                        start = i;
+                ringAt = keyring::next (buttonRow, ringAt, start, delta);
+                if (ringAt >= 0 && buttonRow[(std::size_t) ringAt]->getWantsKeyboardFocus())
+                    buttonRow[(std::size_t) ringAt]->grabKeyboardFocus();
+                repaint();
+                return true;
+            }
+            if (ringAt >= 0 && ringAt < (int) buttonRow.size() && keyring::presses (key) && buttonRow[(std::size_t) ringAt]->isEnabled())
+            {
+                buttonRow[(std::size_t) ringAt]->triggerClick();
+                return true;
+            }
+        }
+        return juce::AlertWindow::keyPressed (key);
+    }
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        if (ringAt >= 0 && ringAt < (int) buttonRow.size())
+            keyring::paint (g, buttonRow[(std::size_t) ringAt]);
+    }
+    int focusRingIndex() const noexcept { return ringAt; } // (issue #471, checks: -1 = no ring; an index of the row on screen)
+    const std::vector<juce::Button*>& buttonsOnScreen() const noexcept { return buttonRow; }
+
 private:
+    int ringAt = -1; // (issue #471, round 190wm)
     struct Field
     {
         juce::Component* part;

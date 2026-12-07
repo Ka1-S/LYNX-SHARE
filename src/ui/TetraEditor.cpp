@@ -212,7 +212,7 @@ private:
     int index;
     Curve curve;
     juce::String label;
-    juce::Colour accent;
+    theme::LiveColour accent; // (issue #454, round 190wm)
     ui::ValueDrag drag;
 };
 
@@ -248,7 +248,7 @@ private:
     Page& page;
     int index;
     juce::String label;
-    juce::Colour accent;
+    theme::LiveColour accent; // (issue #454, round 190wm)
 };
 
 // a menu of one stepped parameter
@@ -392,7 +392,7 @@ public:
     explicit EnvelopeView (Page& p) : page (p) {}
     int base = f::opBase (0) + f::op::envBase;
     bool pitch = false;
-    juce::Colour colour = theme::colour::accent;
+    theme::LiveColour colour = theme::colour::accent; // (issue #454, round 190wm: follows a live accent change)
 
     void paint (juce::Graphics& g) override
     {

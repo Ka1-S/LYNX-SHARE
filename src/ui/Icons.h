@@ -219,7 +219,8 @@ private:
     juce::String text;
     bool primary = false, flat = false, roundLeft = true, roundRight = true;
     float iconFraction = 0.66f, iconMax = 20.0f;
-    juce::Colour onColour, iconOnColour, iconColour;
+    // issue #454 (round 190wm): kept as colour roles when they are the accent family's, resolved at paint (a live accent change)
+    theme::LiveColour onLive, iconOnLive, iconLive;
     int toggleLook = -1; // -1 automatic, 0 acts once, 1 a switch
     bool onColoursSet = false;
     bool actsAsSwitch() const;

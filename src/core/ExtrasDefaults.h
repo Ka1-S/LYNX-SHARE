@@ -112,6 +112,9 @@ inline constexpr std::string_view onSince0134[] = {
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)
+// On by default since 0.1.35 (round 190wm, issue #468, the owner's decision): the output guard mutes only a signal that blew
+// up (NaN / inf, +60 dBFS, or over +24 dBFS for 0.3 s); a sane signal passes bit-exact. "FL-exact" turns it off
+inline constexpr std::string_view onSince0135[] = { "audio.outputGuard" };
 inline constexpr std::string_view onBefore0132[] = { "general.escCloses", "general.startPage", "simple.loopDetect", "general.stretchedClipsLoop" };
 // What FL Studio does: on for the two that are FL's own; every other extra off
 inline constexpr std::string_view onInFlExact[] = { "general.escCloses", "general.startPage" };
@@ -127,7 +130,8 @@ constexpr bool listed (std::string_view id, const std::string_view* first, const
 constexpr bool defaultOn (std::string_view id) noexcept
 {
     return listed (id, std::begin (onSince0132), std::end (onSince0132)) || listed (id, std::begin (onSince0133), std::end (onSince0133))
-           || listed (id, std::begin (onSince0134), std::end (onSince0134)) || listed (id, std::begin (onBefore0132), std::end (onBefore0132));
+           || listed (id, std::begin (onSince0134), std::end (onSince0134)) || listed (id, std::begin (onSince0135), std::end (onSince0135))
+           || listed (id, std::begin (onBefore0132), std::end (onBefore0132));
 }
 // the default through 0.1.31 (files without the user-set list)
 constexpr bool defaultOnBefore0132 (std::string_view id) noexcept { return listed (id, std::begin (onBefore0132), std::end (onBefore0132)); }

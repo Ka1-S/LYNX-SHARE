@@ -1199,7 +1199,7 @@ public:
         if (layout != nullptr)
         {
             accent = flKeys ? skin::colour::azure : boobass || transistorBass ? skin::colour::ember : harmor || sytrus ? skin::colour::violet
-                                                                                                                                           : skin::colour::crimson;
+                                                                                                                                           : skin::colour::crimson.get();
             // round 126: the page's own style (FL Keys hardware, BooBass vivid, the synths neon); round 170j: a plugin
             // with its own art (Sakura, Toxic Biohazard, Sytrus, 3x Osc) is Themed
             pageStyle = flKeys ? skin::Style::hardware : boobass || transistorBass ? skin::Style::vivid : skin::Style::neon;
@@ -3152,7 +3152,7 @@ private:
 
     AudioEngine& engine;
     ChannelRef ref;
-    juce::Colour accent { skin::colour::crimson }; // the plugin page's accent (ui/PluginSkin.h)
+    theme::LiveColour accent { skin::colour::crimson }; // the plugin page's accent (ui/PluginSkin.h; issue #454: follows a live accent)
     skin::Style pageStyle = skin::Style::glow;     // the plugin page's automatic style (round 126)
     skin::Art pageArt = skin::Art::none;           // its own art (round 170j: Themed)
     std::unique_ptr<skin::ArtLayer> artLayer;      // the art's moving part (petals, a glowing trefoil...)
@@ -5494,6 +5494,10 @@ public:
     // FL's number wheel (round 168s, issue #32): the value in a box over the caption instead of a knob; the whole
     // control is the hit area, a notch / 7.5 px of drag = one step (ui::digitWheel). Double-click: `doubleClicked`.
     bool digitBox = false;
+    // issue #466 (round 190wm): the box's own text when it differs from the hint's value (TRACK: the number only, as in FL;
+    // the hint bar keeps "N · insert name"). Empty: the spec's text
+    std::function<juce::String (double)> boxText;
+    juce::String digitText (const ui::ValueSpec& spec) const { return boxText ? boxText (getter()) : spec.text (getter()); }
     std::function<void()> doubleClicked;
     std::function<void (juce::PopupMenu&)> extraMenuItems;
     // Round 190in (design190ia FW-3 / FW-4): FL's header look — a 30 px knob with no value line (the value shows in the
@@ -5521,9 +5525,11 @@ public:
             const auto badge = badgeArea();
             juce::Path p;
             p.addRoundedRectangle (badge.getX(), badge.getY(), badge.getWidth(), badge.getHeight(), 4.0f, 4.0f, ! joinLeft, true, ! joinLeft, true);
-            g.setColour (hot ? juce::Colour (0xff6e252b) : colour::accentMuted);
+            // (issue #454, round 190wm, audit 190wd C3: the hover fill and the edge were fixed reds next to the accent; now
+            // mixes of the accent tokens, the same shades with the red accent)
+            g.setColour (hot ? colour::accentMuted.interpolatedWith (colour::accent, 0.12f) : colour::accentMuted);
             g.fillPath (p);
-            g.setColour (drag.isActive() ? colour::accent : juce::Colour (0xff8a2d33));
+            g.setColour (drag.isActive() ? colour::accent : colour::accentMuted.interpolatedWith (colour::accent, 0.33f));
             g.strokePath (p, juce::PathStrokeType (1.0f));
             // FL's ‹ › marks at the badge's right edge (the wheel)
             g.setColour (colour::textSecondary.withAlpha (0.8f));
@@ -5538,7 +5544,7 @@ public:
             }
             g.setColour (colour::textPrimary);
             g.setFont (font (18.0f, true));
-            g.drawFittedText (spec.text (getter()), badge.withTrimmedRight (9.0f).reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centredRight, 1, 1.0f);
+            g.drawFittedText (digitText (spec), badge.withTrimmedRight (9.0f).reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centredRight, 1, 1.0f);
             if (joinLeft)
                 caption = caption.withX (badge.getX()).withWidth (badge.getWidth());
         }
@@ -5572,7 +5578,7 @@ public:
             const auto box = area.withSizeKeepingCentre (juce::jmin (area.getWidth() - 2.0f, 48.0f), juce::jmin (22.0f, area.getHeight() - 4.0f));
             g.setColour (theme::drawDigitDisplay (g, box, isMouseOverOrDragging() || drag.isActive(), false, true));
             g.setFont (theme::font (13.0f, true));
-            g.drawFittedText (spec.text (getter()), box.withTrimmedRight (theme::digitMarksWidth).reduced (3.0f, 0.0f).toNearestInt(),
+            g.drawFittedText (digitText (spec), box.withTrimmedRight (theme::digitMarksWidth).reduced (3.0f, 0.0f).toNearestInt(),
                               juce::Justification::centredRight, 1, 1.0f);
             g.setColour (theme::colour::textSecondary);
             drawCaption (g, caption);
@@ -6966,6 +6972,12 @@ public:
         {
             auto& track = *header.back();
             track.digitBox = true;
+            // issue #466 (round 190wm): the box shows the number only, as FL's TRACK box (round 190rs G-04 meant the
+            // insert's name for the hint bar, where it stays)
+            track.boxText = [this] (double v) {
+                const auto t = juce::roundToInt (v);
+                return t == 0 ? tr ("Master") : juce::String (t);
+            };
             track.doubleClicked = [this] {
                 if (channel < (int) engine.getSong().channels.size() && openMixerInsertHandler())
                     openMixerInsertHandler() (engine.getSong().channels[(std::size_t) channel].mixerTrack);

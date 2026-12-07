@@ -1218,8 +1218,8 @@ bool sectionFillIsDark (int ordinal)
 }
 
 Style baseStyleOf (Art a) { return a == Art::none ? Style::glow : artkit::themeOf (a).base; }
-juce::Colour artAccent (Art a) { return a == Art::none ? colour::crimson : artkit::palette (a).accent; }
-juce::Colour artAccent2 (Art a) { return a == Art::none ? colour::crimson : artkit::palette (a).accent2; }
+juce::Colour artAccent (Art a) { return a == Art::none ? colour::crimson.get() : artkit::palette (a).accent; }
+juce::Colour artAccent2 (Art a) { return a == Art::none ? colour::crimson.get() : artkit::palette (a).accent2; }
 const char* artName (Art a) { return a == Art::none ? "" : artkit::themeOf (a).name; }
 
 bool osReducedMotion()

@@ -623,6 +623,7 @@ public:
     int simpleInstrumentChannel (int track) const;
     // where paint drew each Simple header's type icon (the click target; round 190rc)
     const std::map<int, juce::Rectangle<int>>& simpleIconTargets() const noexcept { return simpleIconBoxes; }
+    const std::map<int, juce::Rectangle<int>>& simpleNameTargets() const noexcept { return simpleNameBoxes; } // (issue #470, checks)
     // round 190qu (Discord 11-24): a clip was clicked / the clip selection changed (the Clip-launch Clip View follows)
     std::function<void (int clip)> onClipClicked;
     std::function<void()> onSelectionChanged;
@@ -763,6 +764,7 @@ private:
     // click that placed a clip (its double-click action, opening the clip, is skipped).
     IconButton pointerButton { "pointerClick", Icon::pointer };
     bool pointerPress = false, placedByDoubleClick = false;
+    bool bandDoubleClick = false; // issue #469 (round 190wm): a double click's second press landed on a resize band
     // #164: the header column's width before the dragged extra, and the extra when a drag started; the grip is lit
     int headerBaseWidth = flHeaderWidth, headerWidthDragStart = 0;
     bool headerGripLit = false;
@@ -1204,6 +1206,8 @@ private:
     // the Simple headers' controls (round 184a): empty with FL's headers, a row too short or a track without an insert
     bool simpleHeaders = false;
     mutable std::map<int, juce::Rectangle<int>> simpleIconBoxes; // (round 190rc: the Simple header icons, from the last paint)
+    mutable std::map<int, juce::Rectangle<int>> simpleNameBoxes; // (issue #470, round 190wm: the Simple header names' room, last paint)
+    bool simpleNameHit (int track, juce::Point<int> p) const;
     bool liveStyle = false;
     bool dragCopies = false; // the clips being moved are copies made at the press
     arrange::TimeClip timeClipboard;

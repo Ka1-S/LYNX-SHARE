@@ -1093,7 +1093,8 @@ void draw (juce::Graphics& g, Icon icon, juce::Rectangle<float> area, juce::Colo
 } // namespace icons
 
 IconButton::IconButton (const juce::String& name, Icon i, const juce::String& t)
-    : juce::Button (name), icon (i), text (t), onColour (theme::colour::accent), iconOnColour (theme::colour::onAccent)
+    : juce::Button (name), icon (i), text (t), onLive (theme::LiveColour::of (theme::colour::accent)),
+      iconOnLive (theme::LiveColour::of (theme::colour::onAccent, true))
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
 }
@@ -1127,8 +1128,8 @@ void IconButton::setText (const juce::String& newText)
 }
 
 void IconButton::setPrimary (bool b) { primary = b; repaint(); }
-void IconButton::setOnColour (juce::Colour c) { onColour = c; onColoursSet = true; repaint(); }
-void IconButton::setIconColourWhenOn (juce::Colour c) { iconOnColour = c; onColoursSet = true; repaint(); }
+void IconButton::setOnColour (juce::Colour c) { onLive = theme::LiveColour::of (c); onColoursSet = true; repaint(); }
+void IconButton::setIconColourWhenOn (juce::Colour c) { iconOnLive = theme::LiveColour::of (c, true); onColoursSet = true; repaint(); }
 void IconButton::setToggleLook (bool isSwitch) { toggleLook = isSwitch ? 1 : 0; repaint(); }
 
 bool IconButton::actsAsSwitch() const
@@ -1136,7 +1137,7 @@ bool IconButton::actsAsSwitch() const
     return toggleLook >= 0 ? toggleLook == 1 : (isToggleable() || getRadioGroupId() != 0 || onColoursSet);
 }
 void IconButton::setFlat (bool b) { flat = b; repaint(); }
-void IconButton::setIconColour (juce::Colour c) { iconColour = c; repaint(); }
+void IconButton::setIconColour (juce::Colour c) { iconLive = theme::LiveColour::of (c); repaint(); }
 
 void IconButton::setCorners (bool left, bool right)
 {
@@ -1435,6 +1436,7 @@ static const std::pair<juce::Path, juce::Path>& flTileBodyPaths (juce::Rectangle
 void IconButton::paintFlTile (juce::Graphics& g, bool highlighted, bool down)
 {
     using namespace theme;
+    const auto onColour = onLive.get(), iconOnColour = iconOnLive.get(), iconColour = iconLive.get(); // (issue #454)
     const auto on = getToggleState() || primary;
     const auto enabled = isEnabled();
     const auto h = ! enabled ? 0.0f : isTimerRunning() ? hover : (highlighted ? 1.0f : 0.0f);
@@ -1646,6 +1648,7 @@ void IconButton::paintBadge (juce::Graphics& g)
 void IconButton::paintButtonBody (juce::Graphics& g, bool highlighted, bool down)
 {
     using namespace theme;
+    const auto onColour = onLive.get(), iconOnColour = iconOnLive.get(), iconColour = iconLive.get(); // (issue #454)
     if (look == Look::flTile)
     {
         paintFlTile (g, highlighted, down);
@@ -1668,7 +1671,9 @@ void IconButton::paintButtonBody (juce::Graphics& g, bool highlighted, bool down
     const auto flatNow = flat || (theme::soft() && text.isEmpty() && ! primary);
     const auto kind = ! flatNow ? themes::ButtonKind::secondary : isSwitch ? themes::ButtonKind::flatToggle : themes::ButtonKind::flatMomentary;
     auto state = buttonColours (kind, on, h, down, enabled);
-    const auto ownOn = onColour != colour::accent; // a button with "on" colours of its own (bg6 + a red icon, a wash)
+    // a button with "on" colours of its own (bg6 + a red icon, a wash); issue #454 (round 190wm): by role, so the default
+    // button stays default after a live accent change
+    const auto ownOn = ! onLive.isPlain (LiveColour::Role::accent);
     if (on && enabled && (ownOn || flat))
     {
         state.fill = down ? colour::accentPressed : onColour.interpolatedWith (onColour.brighter (0.12f), h);

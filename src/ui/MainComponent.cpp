@@ -2548,7 +2548,8 @@ juce::PopupMenu MainComponent::makeToolbarMenu()
         layout.separators = ! layout.separators;
         setToolbarLayout (layout);
     });
-    menu.addItem (tr ("Hide the toolbar panels") + shortcutText ("view.toolbar"), true, ! toolbarLayout.visible, [this] {
+    // (issue #429, round 190wm: the tick means shown, as Show ghost notes; audit 190wd C5)
+    menu.addItem (tr ("Show the toolbar panels") + shortcutText ("view.toolbar"), true, toolbarLayout.visible, [this] {
         auto layout = toolbarLayout;
         layout.visible = ! layout.visible;
         setToolbarLayout (layout);
@@ -9595,6 +9596,20 @@ void MainComponent::autoCloseDevice()
     }
 }
 
+// Issue #468 (round 190wm): the output guard muted the device output (core/OutputGuard.h). Every effect and plugin is reset
+// as FL's Stop sound does (a filter or feedback state that blew up starts clean), and a notice says what happened; the guard
+// brings the sound back by itself once the signal has stayed clean for half a second.
+void MainComponent::outputGuardTripped()
+{
+    engine.stopSound();
+    ui::Notice notice;
+    notice.kind = ui::Notice::Kind::problem;
+    notice.id = "audio.outputGuard";
+    notice.text = tr ("The output was muted: the sound turned invalid or ran away (far over 0 dBFS)");
+    notice.detail = tr ("The effects and plugins were reset (Stop sound); the sound comes back once it is clean. The switch: Settings › LYNX extras › Output guard.");
+    ui::notify (notice);
+}
+
 void MainComponent::timerCallback()
 {
     const auto remoteHistoryError = engine.getRemoteHistoryError();
@@ -9629,6 +9644,11 @@ void MainComponent::timerCallback()
         }
     if (engine.isStepEdit())
         applyStepEdit();
+    if (const auto trips = engine.outputGuardTrips(); trips != outputGuardSeen) // issue #468 (round 190wm)
+    {
+        outputGuardSeen = trips;
+        outputGuardTripped();
+    }
     revealPanelUnderDrag(); // round 190mr (DF-34)
     // LYNX command markers (issue #304, round 190sv): a "!stop" marker stopped playback where it is; the rest of Stop (back
     // to where Play started) is done here. A "!metronome" marker switched the click: the button follows
@@ -13873,18 +13893,22 @@ std::unique_ptr<juce::AlertWindow> MainComponent::makeAboutWindow()
             versionLine.setComponentID ("about.version");
             addAndMakeVisible (versionLine);
             versionLine.setBounds (0, 0, width, versionHeight);
+            // issue #462 (round 190wm, stabbing-emoji): the repository's one-line description first, the formats in their own
+            // paragraph under it (owner rule: the app lists every project format it opens and exports), a blank line
+            // between paragraphs, each credit on its own line, full stops everywhere
             add (about,
-                 tr ("Lightweight C++/JUCE DAW: FL Studio-style patterns and Ableton Live-style clips.\n"
-                     "Independent implementation: no Image-Line or Ableton code was copied.")
+                 tr ("LYNX SHARE: a lightweight open-source DAW in C++20/JUCE with the FL Studio workflow: Channel rack, Piano roll, Playlist, Mixer and .flp import.")
                      // round 190mw (owner rule: the app lists every project format it opens and exports)
-                     + "\n" + tr ("Opens .flp, .als, .flm, .dawproject, .band, .blx and .mmp projects, tracker modules and MIDI, and DirectWave, SoundFont, .gig and unprotected Kontakt instruments; exports .flp, .als, .flm, .dawproject and MIDI.")
+                     + "\n\n" + tr ("Opens .flp, .als, .flm, .dawproject, .band, .blx and .mmp projects, tracker modules and MIDI, and DirectWave, SoundFont, .gig and unprotected Kontakt instruments; exports .flp, .als, .flm, .dawproject and MIDI.")
                      // (round 190ud, issue #375: the sample formats, M4A / AAC included)
-                     + "\n" + tr ("Samples: WAV, AIFF, FLAC, OGG, MP3, WavPack, Kontakt .ncw and M4A / AAC (on Linux with ffmpeg)."),
+                     + "\n" + tr ("Samples: WAV, AIFF, FLAC, OGG, MP3, WavPack, Kontakt .ncw and M4A / AAC (on Linux with ffmpeg).")
+                     + "\n\n" + tr ("Independent implementation: no Image-Line or Ableton code was copied."),
                  theme::font (theme::type::body), theme::colour::textPrimary);
             add (credits,
-                 tr ("Logo by {0}", { "w3teal" }) // the community member who made it
+                 tr ("Logo by {0}.", { "w3teal" }) // the community member who made it
                      // round 190gl: Ableton Link's credit (GPL-2.0-or-later; THIRD_PARTY.md lists every component)
-                     + "\n" + tr ("Ableton Link by Ableton AG (GPL 2.0 or later). Every open-source component and its licence: THIRD_PARTY.md"),
+                     + "\n\n" + tr ("Ableton Link by Ableton AG (GPL 2.0 or later).")
+                     + "\n" + tr ("Every open-source component and its licence: THIRD_PARTY.md."),
                  theme::font (theme::type::small), quiet);
             // round 190fq: one short line under the logo, and a button to the Support window (Help › Support LYNX SHARE...)
             add (support, tr ("LYNX SHARE is free and open source. Donations are optional and help it keep going."), theme::font (theme::type::body), quiet);
@@ -13896,7 +13920,7 @@ std::unique_ptr<juce::AlertWindow> MainComponent::makeAboutWindow()
             for (const auto& paragraph : juce::StringArray::fromLines (text))
             {
                 juce::AttributedString s;
-                s.append (paragraph, font, colour);
+                s.append (paragraph.isEmpty() ? juce::String (" ") : paragraph, font, colour); // (issue #462: a blank line keeps its height)
                 s.setJustification (juce::Justification::centredTop);
                 s.setWordWrap (juce::AttributedString::byWord);
                 s.setLineSpacing (2.0f);

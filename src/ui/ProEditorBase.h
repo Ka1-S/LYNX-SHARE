@@ -106,7 +106,7 @@ protected:
         int size = 1;               // knobs: 0 small, 1 medium, 2 big
         bool bipolar = false;
         int id = 0;                 // custom / button identifiers
-        juce::Colour colour { theme::colour::accent };
+        theme::LiveColour colour { theme::colour::accent }; // (issue #454, round 190wm: follows a live accent change)
         juce::StringArray options;  // menu / tabs / barMenu
         std::vector<float> values;  // the value of each option (empty: i / (n − 1))
         juce::String hint;          // what it does (the hint bar)

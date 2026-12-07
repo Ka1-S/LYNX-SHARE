@@ -715,7 +715,7 @@ private:
     int pinScroll = 0;
     // Track header
     std::array<juce::ToggleButton, trackheader::elementCount> headerChecks;
-    juce::ToggleButton insertsSwitch, metersSwitch, roomSwitch;
+    juce::ToggleButton insertsSwitch, metersSwitch, roomSwitch, ioClickSwitch; // (ioClickSwitch: issue #476, round 190wm)
     juce::ComboBox volumeAsBox;
     juce::TextButton headerDefaultButton;
     // Menus (round 190tr, #300)

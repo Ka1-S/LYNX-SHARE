@@ -398,9 +398,8 @@ Four effects of LYNX SHARE's own design (REA round 101, [`docs/analise/REA_rodad
 inspired by the delay / modulation plugins producers use most. They are written from published DSP literature
 (fractional delay lines, the Hilbert-transform frequency shifter, delay-line pitch shifting, barber-pole and
 through-zero flanging, tape and bucket-brigade echo descriptions from AES / DAFx papers and textbooks). The
-reference plugins — the official demos, installed by the user — were only **measured from the outside**, the way a
-DAW hosts them (parameter names and value laws, test signals in, audio out); nothing in them was decompiled or
-copied. Their parameters follow the measured value laws, so when a project uses one of the originals on a machine
+reference plugins — the official demos, installed by the user — were measured the way a DAW hosts them (parameter
+names and value laws, test signals in, audio out); no code, tables or presets of theirs were copied. Their parameters follow the measured value laws, so when a project uses one of the originals on a machine
 that does not have it, the LYNX SHARE effect stands in **with the saved settings translated** (the original's state stays in
 the project byte for byte and is used again once the plugin is installed — see [`PLUGIN_FALLBACK.md`](PLUGIN_FALLBACK.md)).
 

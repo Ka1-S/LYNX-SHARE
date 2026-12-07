@@ -44,6 +44,10 @@ void remapComponentColours (juce::Component& c, const std::map<std::uint32_t, st
         const auto argb = (std::uint32_t) (int) props.getValueAt (i);
         if (auto it = remap.find (argb); it != remap.end())
             changes.emplace_back (name.substring (6).getHexValue32(), juce::Colour (it->second));
+        // issue #454 (round 190wm, audit 190wd C1): a faded copy of a token (the accent at 30 %) follows it, its alpha kept
+        else if (const auto alpha = argb & 0xff000000u; alpha != 0xff000000u && alpha != 0u)
+            if (auto opaque = remap.find ((argb & 0x00ffffffu) | 0xff000000u); opaque != remap.end())
+                changes.emplace_back (name.substring (6).getHexValue32(), juce::Colour ((opaque->second & 0x00ffffffu) | alpha));
     }
     for (const auto& [id, colour] : changes)
         c.setColour (id, colour);
