@@ -140,7 +140,7 @@
             const auto before = names();
             const auto layout = juce::String (simple ? "Simple" : "Pattern");
             check ("#469 " + layout + ": a resize band found under track 2", band.y > 0);
-            for (const auto x : { band.x, 3 })
+            for (const auto x : { band.x, 4 })
                 if (band.y > 0 && playlist.dividerAtForCheck ({ x, band.y }) == 1)
                 {
                     const auto where = x == band.x ? juce::String ("its middle") : juce::String ("its left end");
