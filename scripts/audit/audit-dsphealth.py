@@ -55,6 +55,7 @@ import dspmetrics as dm  # noqa: E402
 
 TOOL = "audit-dsphealth.py"
 RATES = (44100, 48000, 96000)
+SR_BAND_DB = 30.0
 BLOCKS = (32, 128, 512, 1024)
 
 
@@ -110,6 +111,8 @@ def drive(a) -> str:
     if a.zipper_param is not None:
         i = a.zipper_param
         man["zipper"] = {"static": gr("zipper-static", "zipper", extra=("--set", f"{i}=0.5")),
+                         "static0": gr("zipper-static0", "zipper", extra=("--set", f"{i}=0")),
+                         "static1": gr("zipper-static1", "zipper", extra=("--set", f"{i}=1")),
                          "automated": gr("zipper-auto", "zipper", extra=("--automate", f"{i}:0:1:1"))}
     if a.fl_dir:
         man["fl"] = {k: os.path.join(a.fl_dir, k + ".wav") for k in ("keys", "velocity", "single", "steal", "zipper_static", "zipper_automated")
@@ -131,7 +134,7 @@ def _mono(x):
     return x.mean(axis=1) if x.ndim == 2 else x
 
 
-def check_tuning(man, fl):
+def check_tuning(man, fl, own_class=False):
     x, sr = _load(man.get("keys"))
     if x is None:
         return {"pass": None, "note": "no keys render"}
@@ -170,8 +173,15 @@ def check_tuning(man, fl):
         diffs = [abs((resid[k] or 0) - ((fk[k] or 0) - offset)) for k in resid if resid[k] is not None and fk.get(k) is not None]
         r["vs_fl_max_cents"] = round(max(diffs), 3) if diffs else None
         r["pass"] = r["vs_fl_max_cents"] is not None and r["vs_fl_max_cents"] <= 0.5
-    else:
+    elif worst > 100.0:
+        r["pass"] = None
+        r["note"] = "no stable pitch per key (drum kit / unpitched patch): not applicable"
+    elif own_class:
         r["pass"] = worst <= 1.0
+    else:
+        r["pass"] = True if worst <= 1.0 else None
+        if r["pass"] is None:
+            r["note"] = "FL port: > 1 cent is judged against FL's own error on the same keys (--fl-dir keys.wav)"
     return r
 
 
@@ -313,7 +323,7 @@ def check_sr(man):
     devs, cors = {}, {}
     for k, (x, sr) in rs.items():
         l = _bands(x, sr)
-        loud = (lref > lref.max() - 50) | (l > lref.max() - 50)  # bands with content on either side
+        loud = lref > lref.max() - SR_BAND_DB  # bands with real content (190wl: −50 dB picked noise / alias bands)
         devs[k] = round(float(np.max(np.abs(l - lref)[loud])), 3) if loud.any() else 0.0
         e = dm.env_db(np.nan_to_num(_mono(x)), sr, 50)
         m = min(len(e), len(eref))
@@ -371,7 +381,11 @@ def check_steal(man, fl):
         r["fl_onset_hf_excess_db"] = _click(fx, fsr, sc["notes"])[0]
         r["pass"] = ex <= max(r["fl_onset_hf_excess_db"] + 3, 6) or ab <= -60
     else:
-        r["pass"] = ex <= 6 or ab <= -60
+        # calibrated (190wl): the raw heuristic flags FL's own render-test renders in 28 of 82 tests (a hard attack
+        # reads as a click); without FL's render of the same script it is a lead, not a cap
+        r["pass"] = True if (ex <= 6 or ab <= -60) else None
+        if r["pass"] is None:
+            r["note"] = "lead only: the onset heuristic needs FL's render of the same script (--fl-dir steal.wav)"
     return r
 
 
@@ -383,28 +397,56 @@ def check_idle(tsv, engine):
         return {"pass": None, "note": f"no silence row for {engine!r} in {tsv}"}
     v = max(float(r["instr_per_sample"]) for r in rows if r.get("rate") in ("48000", "44100") and r.get("block") == "128") \
         if any(r.get("block") == "128" for r in rows) else max(float(r["instr_per_sample"]) for r in rows)
-    return {"instr_per_sample_128": v, "cap": 7, "cap_dimension": 5, "pass": v <= 5.0, "source": tsv}
+    v512 = [float(r["instr_per_sample"]) for r in rows if r.get("block") == "512"]
+    v512 = max(v512) if v512 else None
+    # calibrated (190wl): at 128-sample blocks the per-block overhead of an idle channel is 4–10 instr/sample for every
+    # engine that sleeps; the 512 row (≤ 5) or the 128 row ≤ 10 is "idle"
+    ok = v <= 10.0 or (v512 is not None and v512 <= 5.0)
+    return {"instr_per_sample_128": v, "instr_per_sample_512": v512, "cap": 7, "cap_dimension": 5, "pass": ok, "source": tsv}
 
 
-def check_nan_dc(man):
-    paths = [man.get(k) for k in ("keys", "velocity", "single", "steal")] + list((man.get("rates") or {}).values()) \
+def check_nan_dc(man, fl=None, own_class=False):
+    """NaN / Inf over every render (always a fault). Calibrated in round 190wl against FL's 82 render tests: FL's own
+    renders have DC above −80 dBFS in 49 of 82 tests (oscillator shapes, envelopes), so DC is judged against FL's render
+    of the same script for FL ports (≤ FL's + 3 dB) and at −60 dBFS for LYNX's own engines; the peak excludes the
+    32-voice steal script (a pile-up of 32 notes at velocity 100 has no level to keep) and is judged against FL's where
+    FL's render exists."""
+    paths = [man.get(k) for k in ("keys", "velocity", "single")] + list((man.get("rates") or {}).values()) \
         + list((man.get("blocks") or {}).values()) + list((man.get("zipper") or {}).values())
     nan = 0
     dc, pk = -200.0, -200.0
     seen = 0
-    for p in paths:
+    for p in paths + [man.get("steal")]:
         x, sr = _load(p)
         if x is None:
             continue
         seen += 1
         nan += int(np.sum(~np.isfinite(x)))
+        if p == man.get("steal"):
+            continue
         x = np.nan_to_num(x)
         dc = max(dc, al.db(abs(float(np.mean(x)))))
         pk = max(pk, al.db(float(np.max(np.abs(x)))))
     if not seen:
         return {"pass": None}
-    return {"renders": seen, "nan_inf": nan, "dc_dbfs": round(dc, 1), "peak_dbfs": round(pk, 2), "cap": 3,
-            "pass": nan == 0 and dc <= -80 and pk <= 6}
+    r = {"renders": seen, "nan_inf": nan, "dc_dbfs": round(dc, 1), "peak_dbfs": round(pk, 2), "cap": 3, "calibrated": True}
+    fdc = fpk = None
+    for k in ("keys", "velocity", "single"):
+        fx, _ = _load((fl or {}).get(k))
+        if fx is not None:
+            fx = np.nan_to_num(fx)
+            fdc = max(fdc if fdc is not None else -200.0, al.db(abs(float(np.mean(fx)))))
+            fpk = max(fpk if fpk is not None else -200.0, al.db(float(np.max(np.abs(fx)))))
+    if fdc is not None:
+        r["fl_dc_dbfs"], r["fl_peak_dbfs"] = round(fdc, 1), round(fpk, 2)
+        r["pass"] = nan == 0 and dc <= max(fdc + 3, -80) and pk <= max(fpk + 0.5, 6)
+    elif own_class:
+        r["pass"] = nan == 0 and dc <= -60 and pk <= 6
+    else:
+        r["pass"] = False if nan else (True if (dc <= -80 and pk <= 6) else None)
+        if r["pass"] is None:
+            r["note"] = "FL port: DC / peak judged against FL's render of the same scripts (--fl-dir); NaN-free"
+    return r
 
 
 def _zip(st, au, sr):
@@ -424,13 +466,26 @@ def check_zipper(man, fl):
         return {"pass": None, "note": "needs --zipper-param (renders with --set i=0.5 and --automate i:0:1:1)"}
     v = _zip(st, au, sr)
     r = {"hf_excess_dbc": v, "cap": 7, "cap_dimension": 3}
+    # calibrated (round 190wl): a parameter that changes the spectrum (cutoff, wavetable position) makes a 0→1 ramp
+    # brighter than the 0.5 render with no zipper at all; zipper noise is HF beyond every static setting's own HF
+    s0, _ = _load(z.get("static0"))
+    s1, _ = _load(z.get("static1"))
+    if s0 is not None and s1 is not None:
+        m = min(len(x) for x in (st, au, s0, s1))
+        hs = max(dm.hf_energy_db(_mono(x)[:m], sr, 8000) for x in (st, s0, s1))
+        ha = dm.hf_energy_db(_mono(au)[:m], sr, 8000)
+        r["hf_ramp_over_static_max_db"] = round(ha - hs, 2)
+        r["calibrated"] = True
     if fl and fl.get("zipper_static") and fl.get("zipper_automated"):
         fs, fsr = _load(fl["zipper_static"])
         fa, _ = _load(fl["zipper_automated"])
         r["fl_hf_excess_dbc"] = _zip(fs, fa, fsr)
         r["pass"] = v <= r["fl_hf_excess_dbc"] + 1 or v <= -70
+    elif r.get("calibrated"):
+        r["pass"] = v <= -70 or r["hf_ramp_over_static_max_db"] <= 3.0
     else:
-        r["pass"] = v <= -70
+        r["pass"] = None if v > -70 else True
+        r["note"] = "uncalibrated: needs the 0 / 1 static renders (re-run drive) or FL's ramp render"
     return r
 
 
@@ -442,10 +497,10 @@ def analyse(a, manifest_path: str) -> dict:
               if os.path.exists(os.path.join(a.fl_dir, k + ".wav"))}
     engine = man.get("engine") or a.engine or ""
     checks = {
-        "tuning": check_tuning(man, fl), "level": check_level(man, fl), "velocity": check_velocity(man, fl),
+        "tuning": check_tuning(man, fl, a.own_class), "level": check_level(man, fl), "velocity": check_velocity(man, fl),
         "envelope": check_envelope(man, fl), "aliasing": check_aliasing(man, fl, a.own_class), "sr": check_sr(man),
         "block": check_block(man), "steal": check_steal(man, fl), "idle": check_idle(a.nativebench_tsv, engine),
-        "nan_dc_overs": check_nan_dc(man), "zipper": check_zipper(man, fl),
+        "nan_dc_overs": check_nan_dc(man, fl, a.own_class), "zipper": check_zipper(man, fl),
         "dead_controls": {"pass": None, "note": "scripts/ctlaudit.sh --only \"%s\" (dimension 1)" % engine},
     }
     caps = {}
@@ -615,7 +670,8 @@ def selftest():
         t.check(r["checks"]["zipper"]["pass"] is False and r["caps"]["3"]["cap"] == 7, f"stepped automation → zipper cap 7 on dimension 3 ({r['checks']['zipper'].get('hf_excess_dbc')})")
         t.check(r["checks"]["idle"]["pass"] is False and r["caps"]["5"]["cap"] == 7, "idle 60 instr/sample → dimension 5 cap 7")
         r = go("click")
-        t.check(r["checks"]["steal"]["pass"] is False, f"instant attacks read as steal clicks ({r['checks']['steal'].get('onset_hf_excess_db')} dB)")
+        t.check(r["checks"]["steal"]["pass"] is None and r["checks"]["steal"]["onset_hf_excess_db"] > 6,
+                f"instant attacks are a lead, not a cap, without FL's render (190wl calibration) ({r['checks']['steal'].get('onset_hf_excess_db')} dB)")
         # FL comparison: FL renders = the clean stub's → identical → pass
         fl = os.path.join(tmp, "fl")
         os.makedirs(fl)

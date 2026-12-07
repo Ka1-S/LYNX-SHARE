@@ -81,7 +81,7 @@ def load_nb(path):
 
 
 def nb_rows(nb, names):
-    want = {norm(n) for n in names}
+    want = {norm(n) for n in names} | {norm("LYNX " + n + " (default)") for n in names} | {norm(n + " (default)") for n in names}
     out = {}
     for r in nb:
         if norm(r.get("name", "")) in want:
@@ -161,7 +161,9 @@ def facts(iid, inv, ctx) -> dict:
     names = names_of(row)
     rt, sc = ctx["b2"]
     test = None
-    for n in names:
+    fe = row.get("fl_equivalent", "")
+    rt_names = [x for x in (fe, re.sub(r"^Fruity ", "", fe), row["name"]) if fe and fe != "-"]
+    for n in rt_names:
         for cand in (RT_ALIAS.get(n), n, "Fruity " + n):
             if cand and norm(cand) in rt:
                 test = rt[norm(cand)]
@@ -169,7 +171,7 @@ def facts(iid, inv, ctx) -> dict:
         if test:
             break
     score = next(({"engine": n, "score": sc["scores"][n], "source": (sc.get("source") or {}).get(n)}
-                  for n in names if n in sc.get("scores", {})), None)
+                  for n in rt_names if n in sc.get("scores", {})), None)
     led = [r for r in ctx["ledger"] if r.get("inventory_id") == iid]
     f = {"id": iid, "names": names, "inventory": row,
          "ledger": {"n": len(led), "by_status": {s: sum(1 for r in led if r["status"] == s) for s in
