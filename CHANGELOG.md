@@ -27,11 +27,9 @@ The short version of each release. The full notes, with measurements, known issu
 - Simple layout: the "+ Add track" button left the Playlist's title bar. Its place is a round + at the top of the track
   headers, where the other layouts have their +, and it opens the same New track chooser as the round + under the last
   track, which stays (#455). Reported by Disar.
-- Synth1 (and other VST2 plugins) no longer crash when you change their preset with the plugin window's preset arrows or
-  list (#450). LYNX changed the plugin's program while the audio thread was in the middle of rendering it; Synth1 swaps
-  its whole patch there and crashed in its next block (LYNX caught it and switched the plugin off). A program change, a
-  loaded .fxp / .fxb bank and a restored state now wait for the plugin's block to end, the way other hosts do it.
-  Reported by medievilmusic.
+- A VST2 plugin's program change (the plugin window's preset arrows and list), a loaded .fxp / .fxb bank and a restored
+  state no longer reach the plugin while the audio thread is rendering it: they wait for its block to end, the way
+  other hosts do it. (Part of the work on #450, Synth1 crashing; that crash itself is still being looked into.)
 - FL Studio's demo "Astes - Bien Duro" can be saved after it is opened. Its comment holds half of an emoji, which became
   text that is not valid UTF-8, and the save then failed its read-back check. Half a character in an FL project's text
   now becomes the replacement character (�), and every text LYNX writes into a .lynx project is checked the same way. A
