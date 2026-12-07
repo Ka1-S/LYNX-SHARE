@@ -98,8 +98,9 @@ jobs:
           set(CMAKE_RANLIB "$W/zranlib")
           set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
           EOF
+          # (renderwav's core calls timeBeginPeriod: winmm, which the app's own build links)
           cmake -S . -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$W/toolchain.cmake" \
-            -DLYNX_BUILD_APP=OFF -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=ON
+            -DLYNX_BUILD_APP=OFF -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=ON "-DCMAKE_EXE_LINKER_FLAGS=-lwinmm"
           cmake --build build-win --target $TOOLS -- -k 0 -j 3
           ls -la build-win/*.exe
       - uses: actions/upload-artifact@v4
