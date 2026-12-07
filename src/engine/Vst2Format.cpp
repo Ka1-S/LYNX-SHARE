@@ -953,14 +953,20 @@ LONG CALLBACK faultProbe (EXCEPTION_POINTERS* ep)
     char narrow[260] {};
     WideCharToMultiByte (CP_UTF8, 0, name, -1, narrow, 259, nullptr, nullptr);
     const auto* info = ep->ExceptionRecord->ExceptionInformation;
+    const auto offset = (unsigned long long) ((const char*) at - (const char*) module);
+    const auto* kind = info[0] == 1 ? "write" : info[0] == 8 ? "execute" : "read";
+   #if defined (_M_X64) || defined (__x86_64__)
     const auto* c = ep->ContextRecord;
     std::snprintf (probeText, sizeof (probeText) - 1,
                    "%s+0x%llx %s 0x%llx rip=%p rax=%llx rbx=%llx rcx=%llx rdx=%llx rsi=%llx rdi=%llx r8=%llx r9=%llx rsp=%llx thread=%lu",
-                   narrow, (unsigned long long) ((const char*) at - (const char*) module),
-                   info[0] == 1 ? "write" : info[0] == 8 ? "execute" : "read", (unsigned long long) info[1], at,
+                   narrow, offset, kind, (unsigned long long) info[1], at,
                    (unsigned long long) c->Rax, (unsigned long long) c->Rbx, (unsigned long long) c->Rcx, (unsigned long long) c->Rdx,
                    (unsigned long long) c->Rsi, (unsigned long long) c->Rdi, (unsigned long long) c->R8, (unsigned long long) c->R9,
                    (unsigned long long) c->Rsp, (unsigned long) GetCurrentThreadId());
+   #else // (the 32-bit bridge: no x64 registers)
+    std::snprintf (probeText, sizeof (probeText) - 1, "%s+0x%llx %s 0x%llx at=%p thread=%lu", narrow, offset, kind,
+                   (unsigned long long) info[1], at, (unsigned long) GetCurrentThreadId());
+   #endif
     return EXCEPTION_CONTINUE_SEARCH;
 }
 } // namespace
