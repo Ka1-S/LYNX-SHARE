@@ -10,6 +10,7 @@
 #include <cmath>
 #include <set>
 
+#include "core/RackOps.h" // round 190vt (QW-S2: rotateSteps)
 #include "core/ChainPresets.h"
 #include "core/DetailChain.h"
 #include "core/GoalKnobs.h"
@@ -3417,6 +3418,7 @@ juce::Component* SimpleDock::stepsComponentForSnapshot() { return stepsPage.get(
 int SimpleDock::stepsRowsForCheck() const { return stepsPage->rowCountForCheck(); }
 int SimpleDock::stepsCountForCheck() const { return stepsPage->stepCountForCheck(); }
 void SimpleDock::stepsClickForCheck (int row, int step) { stepsPage->clickStepForCheck (row, step); }
+juce::PopupMenu SimpleDock::stepsRowMenuForCheck (int row) { return stepsPage != nullptr ? stepsPage->rowMenuForCheck (row) : juce::PopupMenu(); }
 void SimpleDock::stepsHoverCellForCheck (int row, int step) { stepsPage->hoverForCheck (stepsPage->cellForCheck (row, step).getCentre()); }
 void SimpleDock::stepsLetterForCheck (int letter) { stepsPage->pickLetterForCheck (letter); }
 void SimpleDock::stepsAddClipForCheck() { stepsPage->addClipForCheck(); }

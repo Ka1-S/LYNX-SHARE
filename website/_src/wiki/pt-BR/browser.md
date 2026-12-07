@@ -1,5 +1,5 @@
 ---
-source: 6c5f1723f9
+source: 655b7fa20c
 ---
 ![O Browser à esquerda, com as três abas, a caixa de busca, a árvore de pastas e a faixa de pré-escuta](/assets/img/wiki/browser-tree.webp)
 
@@ -26,6 +26,7 @@ O Browser lista suas pastas de samples, o conteúdo do projeto atual e os plugin
 - Clique em uma pasta para abri-la ou fechá-la. Clique com o botão direito para ver um menu (recolher tudo, mostrar no gerenciador de arquivos).
 - Clique em um arquivo de áudio para ouvi-lo. A faixa de pré-escuta abaixo da lista mostra a forma de onda. Clique na faixa para ouvir o arquivo de novo, ou arraste a partir dela como se fosse o próprio arquivo.
 - O painel acima da faixa de pré-escuta mostra a data, o tamanho e o caminho do arquivo selecionado.
+- Todo arquivo de áudio que o LYNX SHARE consegue carregar é listado: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A e AAC. O filtro `Áudio` e o menu Tipos de arquivo usam a mesma lista.
 
 ## Usar um sample
 
@@ -40,7 +41,7 @@ O Browser lista suas pastas de samples, o conteúdo do projeto atual e os plugin
 
 O último atalho permite testar samples diferentes no próprio lugar enquanto o pattern toca.
 
-O menu do botão direito de um sample também tem `Enviar para a Playlist como clipe de áudio`, `Abrir num novo canal Sampler`, `Abrir num novo canal Fruity Granulizer`, `Abrir num novo canal Fruity Slicer` e `Abrir num novo canal Slicex`.
+O menu do botão direito de um sample também tem `Enviar para a Playlist como clipe de áudio`, `Abrir num novo canal Sampler`, `Abrir num novo canal Fruity Granulizer`, `Abrir num novo canal Fruity Slicer`, `Abrir num novo canal Slicex` e `Analisar sample...` (abaixo).
 
 ## Outros tipos de arquivo
 
@@ -59,6 +60,41 @@ A entrada Banco de plugins lista os instrumentos e efeitos embutidos do LYNX SHA
 - Dê um clique duplo em um efeito para adicioná-lo ao insert selecionado do [Mixer](/wiki/mixer/), ou arraste-o para um insert ou um slot de efeito.
 - Clique com o botão direito em um plugin e escolha `Renomear...` para renomeá-lo. Isso não tem tecla por padrão: `F2` é a tecla do FL Studio para o resultado de busca anterior.
 - Clique com o botão direito em um plugin e escolha `Mover para a pasta` para organizar os plugins em pastas. O menu de slot do Mixer e o menu de adicionar do Channel Rack passam então a listar cada pasta de nível superior.
+## Analisar um sample
+
+![O painel Analisar sample: andamento, tom, duração em compassos e loudness de um loop, com botões para usá-los no projeto](/assets/img/wiki/analyse-sample.webp)
+
+`Ferramentas › Analisar sample...` abre um painel que lê um arquivo de áudio e diz como usá-lo no projeto. Ele também abre pelo menu do botão direito de um sample no Browser, pelo menu de um clipe de áudio na Playlist, pelo menu de um canal do Channel Rack e pelo botão `Analisar` de um download recente. Solte um arquivo ou um link no painel, ou clique em `Abrir arquivo...`.
+
+| Linha | O que mostra |
+|---|---|
+| `Tempo` | O andamento em BPM e o grau de certeza da leitura, a partir dos dados de andamento do arquivo, do nome dele ou do áudio. ÷2 e ×2 corrigem uma leitura na metade ou no dobro da velocidade |
+| `Tom` | O tom com o código Camelot e o tom relativo, e o tom e a escala a definir no NewTone ou no Auto-Tune |
+| `Duração` | A duração em compassos no andamento do projeto e no andamento do próprio arquivo |
+| `Volume` | O loudness integrado (LUFS) e o true peak |
+
+- `Usar no projeto` define o andamento e o tom do projeto como os do sample (os marcados; um passo de desfazer cada um).
+- `Ajustar ao andamento do projeto` ajusta o clipe ao andamento do projeto mantendo o pitch dele (Auto-warp). Um arquivo é primeiro adicionado à Playlist.
+- Arraste a forma de onda para a Playlist ou para o Channel Rack, ou use `Enviar para a Playlist`, `Editar no editor de áudio...`, `Anotações...` (Converter para MIDI) e, para um clipe da Playlist, `Stems...`.
+
+A análise roda em segundo plano e fica guardada para cada arquivo, então ao abri-lo de novo os valores aparecem na hora.
+
+## Downloads recentes
+
+A entrada `Downloads recentes`, depois do Banco de plugins, lista os arquivos de áudio que chegaram à sua pasta Downloads nos últimos 30 dias, os mais novos primeiro, e os arquivos salvos por `Baixar áudio de um link...`. Downloads inacabados ficam de fora. Aponte para um arquivo e clique em `Analisar` para abri-lo no painel de análise.
+
+A pasta só é monitorada depois que você abre a entrada pela primeira vez, com as notificações de mudança do sistema. Quando chega um novo arquivo de áudio, um aviso oferece analisá-lo. Clique com o botão direito na entrada para `Abrir a pasta Downloads`, `Abrir a pasta Downloaded do LYNX`, `Baixar áudio de um link...` e `Hide Recent downloads (Settings › LYNX extras)`. A chave é `Downloads recentes no Browser (LYNX)` nos extras do LYNX, ligada por padrão.
+
+## Baixar áudio de um link
+
+`Ferramentas › Baixar áudio de um link...`, o campo `Baixar de um link` do painel de análise ou um link solto no painel salvam um arquivo da web em `Documents/LYNX/Downloaded`, listam-no em Downloads recentes e o analisam.
+
+- Aceita links diretos para arquivos de áudio (`.wav`, `.mp3`, `.flac`, `.ogg`, `.m4a` e os outros tipos de áudio) e itens do Internet Archive, dos quais pega o primeiro arquivo de áudio original.
+- Todo o resto é recusado: baixe com o seu navegador e o LYNX SHARE o lista em Downloads recentes.
+- Um arquivo que se revela não ser áudio é apagado. Nada é baixado no modo offline, e nada é sobrescrito.
+
+Baixe e use apenas áudio sobre o qual você tenha direitos: a responsabilidade é sua, assim como seguir os termos do site.
+
 
 ## A aba PROJECT
 

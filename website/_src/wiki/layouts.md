@@ -42,11 +42,12 @@ Right-click a clip for its settings.
 | `Legato (keep the position)` | The clip takes over the play position of the clip that played before on that track |
 | `Loop` | On: the clip repeats. Off: it plays once, then the track stops |
 | `Follow action` | What happens after the clip: two actions with a chance each, and the time after which they act |
+| `Create Follow Action Chain` | With several clips selected: each one plays once and goes on to the next, and the last one jumps back to the first, as in Ableton Live |
 | `Delete` | Empties the slot |
 
 Right-click an empty slot for `Stop button (a scene stops this track here)`. Clicking the square at the left of an empty slot stops that track. Right-click a scene for `Insert scene`, `Add scene below`, `Delete scene`, `Rename scene...` and the scene's tempo.
 
-Clips can be cut, copied, pasted and duplicated (`Ctrl+D`) from their menu, and dragged between slots and to or from the Playlist. A pattern or a sample dragged from the Browser, or audio files dropped from outside, fill the slot they land on. A scene's menu also has `Duplicate` and `Capture and insert scene`, which puts the clips playing now into a new scene. `View › Scene tempo and time signature` shows a tempo and time signature for each scene.
+Clips can be cut, copied, pasted and duplicated (`Ctrl+D`) from their menu, and dragged between slots and to or from the Playlist. A pattern or a sample dragged from the Browser, or audio files dropped from outside, fill the slot they land on, and dropped audio is warped to the project's tempo. A scene's menu also has `Duplicate` and `Capture and insert scene`, which puts the clips playing now into a new scene. `View › Scene tempo and time signature` shows a tempo and time signature for each scene.
 
 The slot menu also has two options for the whole grid: `Give tracks back to the Playlist when the transport stops` and `Follow actions on the whole grid`.
 
@@ -55,6 +56,7 @@ The slot menu also has two options for the whole grid: `Give tracks back to the 
 | Move | Arrow keys | Selects another slot |
 | Launch clip | `Enter` | Launches the selected clip |
 | Launch scene | `Ctrl+Enter` | Launches the selected scene |
+| Create Follow Action Chain | `Ctrl+Shift+Enter` | Chains the selected clips |
 | Delete clip | `Del` | Empties the selected slot |
 | Draw Mode | `B` | A drag in an automation lane draws steps as wide as the grid, or freehand with snap off or `Alt` held, as in Ableton Live. Also in `Options` |
 

@@ -169,6 +169,10 @@ void saveBoldText (int setting);
 // The cache empties when the interface font changes (clearFontCache) and with the image caches (ui/ImageCaches.h).
 // LYNX_PAINT_CACHE=0 (diagnostics) makes a new font on every call, as before.
 juce::Font font (float size, bool bold = false);
+// font (size, bold).withHorizontalScale (horizontalScale) from the same cache (round 190vf: the clip grid's and the session
+// mixer's Live text, 1.12 wide, made a new JUCE font object per call: a heap block each, and JUCE's glyph cache and LYNX's
+// text cache then compared the whole font options, as the objects differed). The same font, so the same pixels.
+juce::Font scaledFont (float size, bool bold, float horizontalScale);
 void clearFontCache();
 
 
@@ -242,6 +246,14 @@ struct Colours
     juce::Colour background, border, text, shortcut, disabled, band, bandText, hover, hoverText, separator, check;
 };
 Colours colours(); // the palette in use, in the style in use
+// Issue #405 (round 190vm): a row's label and its key column. "Open...\tCtrl+O" splits at the tab (LYNX writes most menu
+// keys that way); a shortcutKeyDescription (JUCE's own column) wins over the text after the tab.
+struct KeyColumn
+{
+    juce::String label, keys;
+};
+KeyColumn splitKeyColumn (const juce::String& text, const juce::String& shortcutKeyDescription);
+juce::Font keyColumnFont(); // the key column's font: type::small, italic (FL's)
 } // namespace menus
 
 juce::Font monoFont (float size); // (cached as font() is)
@@ -540,6 +552,10 @@ public:
     // keeps a submenu from opening over its own multi-column parent menu (round 162d: JUCE then misses the click on
     // the submenu's items — the mixer track menu's "Change color" did nothing, issue #9)
     void preparePopupMenuWindow (juce::Component& newWindow) override;
+    // Issue #415 (round 190vm): a menu's windows are made with no X background (JUCE's way): JUCE fix 58 (#337) gave every
+    // new opaque X window LYNX's dark background, which the X server shows the moment a menu window is mapped, before its
+    // first paint (a dark box for a moment on a compositor, every time a menu opens). Linux / BSD; elsewhere JUCE's.
+    juce::Component* getParentComponentForMenuOptions (const juce::PopupMenu::Options& options) override;
     void drawMenuBarBackground (juce::Graphics&, int width, int height, bool isMouseOverBar, juce::MenuBarComponent&) override;
     void drawMenuBarItem (juce::Graphics&, int width, int height, int itemIndex, const juce::String& itemText, bool isMouseOverItem,
                           bool isMenuOpen, bool isMouseOverBar, juce::MenuBarComponent&) override;

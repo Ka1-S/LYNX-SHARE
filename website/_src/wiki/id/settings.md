@@ -1,5 +1,5 @@
 ---
-source: b826381f9b
+source: fa1e3176f6
 ---
 ![Halaman Umum di jendela Pengaturan, dengan tab halaman di bagian atas](/assets/img/wiki/settings-general.webp)
 
@@ -96,7 +96,7 @@ Jendela Pengaturan punya delapan halaman: Audio, MIDI, Umum, Tema, File, Ekstra 
 
 ## Ekstra LYNX
 
-`Opsi › Ekstra LYNX...`. Tambahan milik LYNX SHARE sendiri di satu tempat. Beberapa yang hanya mengubah tampilan menyala secara bawaan, begitu pula beberapa tambahan kecil: file MIDI yang dijatuhkan ke Playlist menjadi clip pattern, pegangan gain clip tetap terlihat, proyek baru di tata letak Clip-launch mendapat satu track mixer untuk setiap track, daftar Terbaru dan satu baris per plugin di daftar plugin, serta pratinjau MIDI dan pelengkapan dengan Tab di Browser. Dua yang menyala mengubah suara: clip pattern yang diregangkan mengulang pattern-nya, dan di tata letak Simple loop yang dijatuhkan mengambil tempo dan kunci yang ditemukan di audionya. Sisanya mati. **Sama seperti FL** mematikan semua ekstra kecuali dua yang juga dimiliki FL Studio: Esc menutup jendela yang sedang fokus, dan splash screen. **Direkomendasikan** mengembalikan masing-masing ke bawaannya. Setiap sakelar adalah pengaturan yang sama dengan di menu atau halaman yang disebut barisnya, dan baris setiap yang menyala secara bawaan menyebutkannya.
+`Opsi › Ekstra LYNX...`. Tambahan milik LYNX SHARE sendiri di satu tempat. Beberapa yang hanya mengubah tampilan menyala secara bawaan, begitu pula beberapa tambahan kecil: file MIDI yang dijatuhkan ke Playlist menjadi clip pattern, pegangan gain clip tetap terlihat, proyek baru di tata letak Clip-launch mendapat satu track mixer untuk setiap track, daftar Terbaru dan satu baris per plugin di daftar plugin, pratinjau MIDI, pelengkapan dengan Tab dan Unduhan terbaru di Browser, dan di tata letak Clip-launch audio yang dijatuhkan mengikuti tempo. Dua yang menyala mengubah suara: clip pattern yang diregangkan mengulang pattern-nya, dan di tata letak Simple loop yang dijatuhkan mengambil tempo dan kunci yang ditemukan di audionya. Sisanya mati. **Sama seperti FL** mematikan semua ekstra kecuali dua yang juga dimiliki FL Studio: Esc menutup jendela yang sedang fokus, dan splash screen. **Direkomendasikan** mengembalikan masing-masing ke bawaannya. Setiap sakelar adalah pengaturan yang sama dengan di menu atau halaman yang disebut barisnya, dan baris setiap yang menyala secara bawaan menyebutkannya.
 
 | Pengaturan | Fungsinya |
 |---|---|
@@ -117,6 +117,9 @@ Jendela Pengaturan punya delapan halaman: Audio, MIDI, Umum, Tema, File, Ekstra 
 | `Simpan sebagai dan Simpan ke folder proyek baru memakai jendela Simpan sebagai (LYNX)` | Mati. Save as pada proyek yang sudah disimpan memakai jendela Save as, bukan dialog file |
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Menyala. Dengan beberapa channel terpilih di Channel rack, knob bergerak di masing-masing channel itu |
 | `Knob dan saklar bisu sebuah channel yang dipilih mengubah semua channel yang dipilih (LYNX)` | Mati. Sama, tetapi tanpa `Shift`, juga untuk reset dan sakelar mute, seperti di mixer Ableton Live |
+| `Unduhan terbaru di Browser (LYNX)` | Menyala. Browser mencantumkan file audio yang masuk ke folder Unduhan-mu, masing-masing dengan tombol `Analisis`, dan sebuah pemberitahuan menawarkan untuk menganalisis yang baru. Lihat [Browser](/wiki/browser/#recent-downloads) |
+| `Audio yang dijatuhkan di tata letak Clip-launch mengikuti tempo` | Menyala. Audio yang dijatuhkan di tata letak Clip-launch diwarp ke tempo proyek (Auto-warp), dalam langkah urungkan yang sama dengan penjatuhannya |
+| `Audio yang dijatuhkan ke Playlist mengikuti tempo (tata letak Pattern, LYNX)` | Mati. Sama di tata letak Pattern, tempat FL Studio membiarkan clip yang dijatuhkan apa adanya |
 
 ## Proyek
 

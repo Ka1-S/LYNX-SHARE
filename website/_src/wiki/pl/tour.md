@@ -1,5 +1,5 @@
 ---
-source: 2f9287257f
+source: eb586aed65
 ---
 ![Główne okno z projektem demo: pasek narzędzi na górze, Browser po lewej, Playlist z tyłu i Channel Rack unoszący się nad nim](/assets/img/wiki/desktop.webp)
 
@@ -73,6 +73,20 @@ Każde okno ma pasek tytułu. Po jego lewej stronie jest przycisk menu z opcjami
 - `Widok › Zapisz układ jako...` zapisuje układ pod nazwą, a `Widok › Wczytaj układ` go przywraca.
 
 Browser jest tłem pulpitu: zostaje zadokowany z boku, a pozostałe okna zawsze leżą nad nim.
+
+## Przewodnik po narzędziach i przegląd
+
+![Przewodnik po narzędziach: każde okno, narzędzie, instrument i efekt układu, z opisem, czym jest i kiedy go użyć](/assets/img/wiki/tools-guide.webp)
+
+`Pomoc › Przewodnik po narzędziach...` wymienia każde okno, przycisk paska narzędzi, narzędzie edycji, wbudowany instrument i efekt układu, w którym jesteś. Każdy wiersz mówi, czym jest narzędzie, kiedy go użyć i jaki ma klawisz w twojej mapie klawiszy. Wpisz coś w polu wyszukiwania (znajduje też słowa z opisów, więc „pogłos” wymienia pogłosy) albo wybierz grupę u góry.
+
+- `Pokaż` (albo `Enter`, albo dwukrotne kliknięcie) pokazuje okno i obwodzi w nim kółkiem element sterujący, z krótką kartą obok. Kliknięcie gdziekolwiek indziej zamyka kartę.
+- `Jak używać...` otwiera kartę pomocy okna, a `Strona wiki` otwiera stronę wbudowanego pluginu.
+- `Zobacz przegląd` uruchamia przegląd głównych okien.
+
+`Pomoc › Przegląd głównych okien` zatrzymuje się w sześciu miejscach układu, jedno po drugim: w układzie Pattern to Browser, Channel Rack, Piano Roll, Playlist, Mixer i pasek podpowiedzi. `Wstecz`, `Następny` i `Pomiń samouczek` prowadzą przez niego. Po karcie powitalnej przy pierwszym uruchomieniu LYNX SHARE proponuje przegląd jeden raz.
+
+Przewodnik po narzędziach jest też w palecie poleceń (`?`). Nie ma klawisza, więc klawisze FL Studio zostają, jakie są; możesz mu go nadać w edytorze skrótów.
 
 ## Warto wiedzieć
 

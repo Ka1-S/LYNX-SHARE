@@ -13,7 +13,7 @@ body:
     attributes:
       label: LYNX SHARE version
       description: Help › About, or the file name you downloaded.
-      placeholder: "0.1.16-alpha"
+      placeholder: "0.1.34-beta"
     validations:
       required: true
 

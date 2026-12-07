@@ -8,6 +8,7 @@
 // files only.
 
 #include "core/AlsDevices.h"
+#include "core/Utf8Path.h"
 
 #include <algorithm>
 #include <cmath>
@@ -185,7 +186,7 @@ std::string fileNameOf (const Element& sampleRef)
 
 std::vector<std::uint8_t> readFile (const std::string& path)
 {
-    std::ifstream in (std::filesystem::path ((const char8_t*) path.c_str()), std::ios::binary);
+    std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (! in)
         return {};
     return std::vector<std::uint8_t> ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());

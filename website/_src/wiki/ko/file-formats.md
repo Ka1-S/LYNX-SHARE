@@ -1,5 +1,5 @@
 ---
-source: f175171d49
+source: cac8c5d026
 ---
 LYNX SHARE는 프로젝트를 `.lynx` 파일로 저장합니다. 다른 프로그램의 프로젝트도 열고, 흔히 쓰는 오디오 파일을 불러오며, 오디오와 MIDI, 다른 프로그램용 프로젝트를 내보냅니다. 표에 0.1.33 알파의 모든 형식이 있습니다.
 
@@ -8,7 +8,7 @@ LYNX SHARE는 프로젝트를 `.lynx` 파일로 저장합니다. 다른 프로�
 ## 다른 프로그램의 프로젝트 열기
 
 1. `파일 › 열기...`(`Ctrl+O`)을 선택합니다.
-2. `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` 또는 트래커 모듈(`.mod`, `.xm`, `.s3m`, `.it`) 파일을 고릅니다.
+2. `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` 또는 트래커 모듈(`.mod`, `.xm`, `.s3m`, `.it`) 파일을 고릅니다.
 3. `도움말 › 마지막 프로젝트 가져오기 보고서`를 선택해 근사치로 처리했거나 빠진 항목을 확인합니다.
 4. `파일 › 저장`를 선택하고 `.lynx` 파일을 쓸 위치를 고릅니다.
 
@@ -25,6 +25,7 @@ LYNX SHARE는 프로젝트를 `.lynx` 파일로 저장합니다. 다른 프로�
 | `.dawproject` | `파일 › 열기...` | `파일 › 내보내기 › DAWproject (.dawproject)...` | Bitwig, Studio One, Cubase 등이 쓰는 개방형 교환 형식: 트랙, 폴더, 클립, 노트, 워프 마커가 있는 오디오, 오토메이션, 템포, 마커, 센드가 있는 믹서, 상태가 담긴 VST3, VST2, CLAP 플러그인. 가져올 때는 노트 이펙트와 MIDI 표현이 빠지고, 내보낼 때는 클립 그리드, 다른 어레인지먼트, 노트별 세부 정보 일부가 빠집니다. 두 방향 모두 빠진 것을 목록으로 보여 줍니다 |
 | `.band` | `파일 › 열기...`(패키지, 그 안의 `projectData` 파일 또는 그 zip) | 불가 | GarageBand 10 또는 GarageBand for iOS 프로젝트를 간단한 레이아웃 트랙으로 엽니다. 일부 지원: 악기 트랙은 내장 신스와 드럼으로 재생됩니다(GarageBand for iOS에서 만든 Sampler 악기는 예외). GarageBand 11 및 이전 버전의 프로젝트는 읽을 수 없습니다 |
 | `.blx` | `파일 › 열기...` 또는 간단한 레이아웃의 `폴더...` 가져오기로 그 폴더 | 불가 | Cakewalk 또는 Sonar가 내려받은 BandLab 프로젝트를 리전, 템포, 키, 믹스, 볼륨과 팬 오토메이션, 흔한 이펙트와 함께 간단한 레이아웃 트랙으로 엽니다. 일부 지원: BandLab의 악기 소리와 다른 페달은 가져오기 보고서에 목록으로 나옵니다 |
+| `.mmp`, `.mmpz` | `파일 › 열기...`, 창에 끌어다 놓기, 또는 브라우저에서 더블클릭 | 불가 | LMMS 1.2와 1.3 프로젝트를 패턴이 있는 Song Editor 트랙, Beat/Bassline (Pattern) 에디터의 패턴, 샘플 트랙, 볼륨, 팬, 피치, 믹서 레벨, 템포의 오토메이션, 센드가 있는 FX 믹서로 엽니다. TripleOscillator는 3x Osc, AudioFileProcessor는 Sampler, Kicker는 LYNX Kick, Sf2 Player는 LYNX Soundfont로 재생됩니다. 일부 지원: 다른 악기는 빈 Sampler 채널이 되고, LADSPA 이펙트, 대부분의 LMMS 이펙트, DrumSynth 샘플, 컨트롤러는 가져오기 보고서에 목록으로 나옵니다 |
 | `.mid`, `.midi` | `파일 › 열기...`은 새 프로젝트를 만듭니다. `파일 › 가져오기 › MIDI 파일...`과 피아노 롤은 현재 프로젝트로 가져옵니다 | `파일 › 내보내기 › MIDI 파일...`(`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `파일 › 열기...` | 불가 | 트래커 모듈(ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). 악기는 샘플과 함께 샘플러 채널이 되고, 곡은 템포 변화와 함께 패턴 클립이 되며, `보기 › 트래커`에서 노트를 편집합니다. 일부: 슬라이드, 비브라토, 아르페지오 같은 효과, 엔벨로프, 울리고 있는 노트의 볼륨 변화는 가져오기 보고서에 나옵니다 |
 | `.wav` | 샘플 또는 오디오 클립으로. 큐 포인트와 리전은 클립 위에 깃발로 표시되고, 클립 메뉴의 `파일 마커를 Playlist에 복사` 항목으로 곡 마커로 만들 수 있습니다 | `파일 › 내보내기 › Wave 파일...`, 16비트, 24비트, 32비트 부동소수점 | 디더, 템포 정보, 루프 마커, 플레이리스트 마커는 선택 사항입니다 |
@@ -32,7 +33,7 @@ LYNX SHARE는 프로젝트를 `.lynx` 파일로 저장합니다. 다른 프로�
 | `.ogg` | 샘플 또는 오디오 클립으로 | `파일 › 내보내기 › OGG 파일...` | |
 | `.flac` | 샘플 또는 오디오 클립으로 | `파일 › 내보내기 › FLAC 파일...`, 압축 0~8 | 어느 단계든 무손실 |
 | `.aif`, `.aiff` | 샘플 또는 오디오 클립으로 | `파일 › 내보내기 › AIFF 파일...`, 16비트 또는 24비트 | |
-| `.m4a`, `.aac` | 샘플 또는 오디오 클립으로 | `파일 › 내보내기 › M4A 파일...` (`.m4a`) | AAC(`.m4a` 안의 Apple Lossless 포함). Windows와 macOS에서는 시스템 디코더로 열고, Linux에서는 ffmpeg가 설치되어 있으면 ffmpeg로 엽니다(없으면 LYNX SHARE가 설치 방법을 알려 줍니다). 내보내기: Windows와 macOS에서는 시스템 인코더를 쓰는 AAC이며 Linux에서는 제공되지 않습니다 |
+| `.m4a`, `.aac` | 샘플 또는 오디오 클립으로 | `파일 › 내보내기 › M4A 파일...` (`.m4a`) | AAC(`.m4a` 안의 Apple Lossless 포함). Windows와 macOS에서는 시스템 디코더로 열고, Linux에서는 ffmpeg가 설치되어 있으면 ffmpeg로 엽니다(없으면 LYNX SHARE가 설치 방법을 알려 줍니다). 브라우저에는 다른 샘플과 같이 표시됩니다. 내보내기: Windows와 macOS에서는 시스템 인코더를 쓰는 AAC이며 Linux에서는 제공되지 않습니다 |
 | `.wv` | 샘플로 | 불가 | FL Studio 팩에 들어 있는 WavPack 샘플 |
 | `.sf2`, `.sf3` | LYNX Soundfont로 재생. 프리셋은 DirectWave 프로그램으로도 열립니다: 브라우저의 `DirectWave에서 열기` 또는 `선택한 DirectWave로 보내기`, 또는 DirectWave의 `프로그램 / 뱅크 열기...` | 불가 | SoundFont. DirectWave 프로그램으로 열면 존, 루프, 튜닝, 볼륨 엔벨로프, 필터, 모듈레이션 엔벨로프, 비브라토가 DirectWave의 컨트롤에 매핑됩니다 |
 | `.dwp`, `.dwb` | 브라우저에서 더블 클릭, 채널 랙에 드롭, 또는 DirectWave의 `프로그램 / 뱅크 열기...` | DirectWave의 프로그램과 뱅크 저장 | DirectWave 프로그램과 뱅크. 샘플은 DirectWave가 찾는 위치에서 찾습니다 |
@@ -74,7 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 ## 알아 두기
 
 - 30초보다 긴 오디오 파일은 디스크 캐시에서 스트리밍합니다.
-- 저장할 때 `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`는 절대 쓰지 않습니다. 내보내기 명령이 새 파일을 씁니다.
+- 저장할 때 `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`는 절대 쓰지 않습니다. 내보내기 명령이 새 파일을 씁니다.
 - `.wv` 파일은 읽기 전용입니다.
 - `.zip`은 먼저 폴더에 풀리고, 그 안의 프로젝트가 열립니다.
 - Bitwig Studio 자체 `.bwproject` 파일은 열리지 않습니다. Bitwig에서 DAWproject를 내보내 그것을 열고, 되돌아갈 때는 `파일 › 내보내기 › DAWproject (.dawproject)...`를 쓰세요.

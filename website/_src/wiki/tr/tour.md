@@ -1,5 +1,5 @@
 ---
-source: 2f9287257f
+source: eb586aed65
 ---
 ![Demo projesiyle ana pencere: üstte araç çubuğu, solda Browser, arkada Playlist ve üzerinde yüzen Channel Rack](/assets/img/wiki/desktop.webp)
 
@@ -73,6 +73,20 @@ Her pencerenin bir başlık şeridi vardır. Solunda pencerenin kendi seçenekle
 - `Görünüm › Düzeni farklı kaydet...` düzeni bir adla saklar, `Görünüm › Düzen yükle` birini geri getirir.
 
 Browser, masaüstünün arka planıdır: yan tarafta yerleşik kalır ve diğer pencereler her zaman onun üzerinde durur.
+
+## Araç rehberi ve tur
+
+![Araç rehberi: düzenin her penceresi, aracı, enstrümanı ve efekti, ne olduğu ve ne zaman kullanılacağıyla](/assets/img/wiki/tools-guide.webp)
+
+`Yardım › Araç rehberi...` içinde bulunduğunuz düzenin her penceresini, araç çubuğu düğmesini, düzenleme aracını, dahili enstrümanını ve efektini listeler. Her satır aracın ne olduğunu, ne zaman kullanılacağını ve tuş haritanızdaki tuşunu söyler. Arama kutusuna yazın (açıklamalardaki kelimeleri de bulur, yani "reverb" tüm reverb'leri listeler) veya üstteki bir grubu seçin.
+
+- `Göster` (ya da `Enter`, ya da çift tıklama) pencereyi gösterir ve içindeki kontrolü, yanında kısa bir kartla çevreler. Başka bir yere tıklamak kartı kapatır.
+- `Nasıl kullanılır...` pencerenin yardım kartını açar, `Wiki sayfası` ise dahili bir plugin'in sayfasını açar.
+- `Tura çık` ana pencerelerin turunu başlatır.
+
+`Yardım › Ana pencerelerin turu` düzenin altı durağında sırayla durur: Pattern düzeninde Browser, Channel rack, Piano roll, Playlist, Mixer ve ipucu çubuğu. `Geri`, `Sonraki` ve `Turu atla` turda ilerletir. İlk açılış karşılama kartından sonra LYNX SHARE turu bir kez önerir.
+
+Araç rehberi komut paletinde de vardır (`?`). Bir tuşu yoktur, bu yüzden FL Studio'nun tuşları olduğu gibi kalır; kısayol düzenleyicisinde ona bir tuş verebilirsiniz.
 
 ## Bilmekte fayda var
 

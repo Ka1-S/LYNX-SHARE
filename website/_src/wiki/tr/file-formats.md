@@ -1,5 +1,5 @@
 ---
-source: f175171d49
+source: cac8c5d026
 ---
 LYNX SHARE projeleri `.lynx` dosyası olarak kaydeder. Ayrıca başka programların projelerini açar, yaygın ses dosyalarını yükler ve ses, MIDI ve diğer programlar için projeleri dışa aktarır. Tablo, 0.1.33 alpha sürümünün bütün formatlarını listeler.
 
@@ -8,7 +8,7 @@ Başka bir programın formatından açılan proje bir içe aktarmadır. `Dosya �
 ## Başka bir programın projesini açmak
 
 1. `Dosya › Aç...` (`Ctrl+O`) yolunu seçin.
-2. Bir `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` veya tracker modülü (`.mod`, `.xm`, `.s3m`, `.it`) dosyası seçin.
+2. Bir `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` veya tracker modülü (`.mod`, `.xm`, `.s3m`, `.it`) dosyası seçin.
 3. Nelerin yaklaşık karşılandığını veya dışarıda bırakıldığını okumak üzere `Yardım › Son proje içe aktarma raporu` yolunu seçin.
 4. `Dosya › Kaydet` yolunu seçin ve `.lynx` dosyasının yazılacağı yeri seçin.
 
@@ -25,6 +25,7 @@ Başka bir programın formatından açılan proje bir içe aktarmadır. `Dosya �
 | `.dawproject` | `Dosya › Aç...` | `Dosya › Dışa aktar › DAWproject (.dawproject)...` | Bitwig, Studio One, Cubase ve diğer uygulamaların açık alışveriş formatı: track'ler, klasörler, klipler, notalar, warp işaretleriyle ses, otomasyon, tempo, işaretler, send'li mixer ve durumlarıyla VST3, VST2 ve CLAP plugin'leri. İçe aktarırken nota efektleri ve MIDI ifadeleri dışarıda kalır; dışa aktarırken klip ızgarası, diğer aranjmanlar ve nota başına bazı ayrıntılar. Her iki yönde de nelerin dışarıda kaldığı listelenir |
 | `.band` | `Dosya › Aç...` (paket, içindeki `projectData` dosyası veya onun zip'i) | Hayır | GarageBand 10 veya iOS için GarageBand projesi, Basit iş akışı track'leri olarak. Kısmi: enstrüman track'leri, iOS için GarageBand'de yapılan Sampler enstrümanları dışında dahili synth'i ve davulları çalar. GarageBand 11 ve öncesinin projeleri okunamaz |
 | `.blx` | `Dosya › Aç...` veya klasörü, Basit iş akışının `Klasör...` içe aktarmasıyla | Hayır | Cakewalk veya Sonar'ın indirdiği BandLab projesi, region'lar, tempo, tonalite, mix, ses seviyesi ve pan otomasyonu ile yaygın efektlerle Basit iş akışı track'leri olarak. Kısmi: BandLab'in enstrüman sesleri ve diğer pedalları içe aktarma raporunda listelenir |
+| `.mmp`, `.mmpz` | `Dosya › Aç...`, pencereye bırakma veya Browser'da çift tıklama | Hayır | LMMS 1.2 ve 1.3 projesi: pattern'leriyle Song Editor track'leri, pattern olarak Beat/Bassline (Pattern) editörü, sample track'leri, ses seviyesi, pan, pitch, mixer seviyeleri ve tempo otomasyonu, ayrıca send'li FX mixer. TripleOscillator 3x Osc'ta, AudioFileProcessor Sampler'da, Kicker LYNX Kick'te ve Sf2 Player LYNX Soundfont'ta çalar. Kısmi: diğer enstrümanlar boş Sampler kanalları olur; LADSPA efektleri, LMMS efektlerinin çoğu, DrumSynth sample'ları ve controller'lar içe aktarma raporunda listelenir |
 | `.mid`, `.midi` | `Dosya › Aç...` yeni bir proje oluşturur. `Dosya › İçe aktar › MIDI dosyası...` ve Piano Roll mevcut projeye içe aktarır | `Dosya › Dışa aktar › MIDI dosyası...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `Dosya › Aç...` | Hayır | Tracker modülleri (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). Enstrümanlar sample'larıyla birlikte Sampler kanallarına, şarkı tempo değişiklikleriyle birlikte pattern kliplerine dönüşür ve `Görünüm › Tracker` notaları düzenler. Kısmen: slide, vibrato ve arpej gibi efektler, zarflar ve çalan bir notadaki ses değişiklikleri içe aktarma raporunda listelenir |
 | `.wav` | Sample veya ses klibi olarak. Cue noktaları ve bölgeleri klipte bayrak olarak görünür; klip menüsündeki `Dosya işaretçilerini Playlist'e kopyala` bunlardan şarkı işaretçileri oluşturur | `Dosya › Dışa aktar › Wave dosyası...`, 16 bit, 24 bit veya 32 bit float | İsteğe bağlı dither, tempo bilgisi, döngü işaretçileri ve Playlist işaretçileri |
@@ -32,7 +33,7 @@ Başka bir programın formatından açılan proje bir içe aktarmadır. `Dosya �
 | `.ogg` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › OGG dosyası...` | |
 | `.flac` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › FLAC dosyası...`, sıkıştırma 0 ile 8 arası | Her düzeyde kayıpsız |
 | `.aif`, `.aiff` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › AIFF dosyası...`, 16 bit veya 24 bit | |
-| `.m4a`, `.aac` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › M4A dosyası...` (`.m4a`) | AAC (ve `.m4a` içinde Apple Lossless). Windows ve macOS'ta sistemin kod çözücüsüyle açılır; Linux'ta ffmpeg kuruluysa onunla (değilse LYNX SHARE nasıl kurulacağını söyler). Dışa aktarma: Windows ve macOS'ta sistemin kodlayıcısıyla AAC; Linux'ta sunulmaz |
+| `.m4a`, `.aac` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › M4A dosyası...` (`.m4a`) | AAC (ve `.m4a` içinde Apple Lossless). Windows ve macOS'ta sistemin kod çözücüsüyle açılır; Linux'ta ffmpeg kuruluysa onunla (değilse LYNX SHARE nasıl kurulacağını söyler). Browser'da diğer sample'lar gibi listelenir. Dışa aktarma: Windows ve macOS'ta sistemin kodlayıcısıyla AAC; Linux'ta sunulmaz |
 | `.wv` | Sample olarak | Hayır | FL Studio'nun paketlerinde gelen WavPack sample'ları |
 | `.sf2`, `.sf3` | LYNX Soundfont ile çalınır. Bir preset DirectWave programı olarak da açılır: Browser'daki `DirectWave'de aç` veya `Seçili DirectWave'e gönder` ya da DirectWave'in `Program / bank aç...` komutu | Hayır | SoundFont'lar. DirectWave programı olarak bölgeler, loop'lar, akort, ses seviyesi zarfı, filtre, modülasyon zarfı ve vibrato DirectWave'in kontrollerine aktarılır |
 | `.dwp`, `.dwb` | Browser'da çift tıklama, Channel Rack'e bırakma veya DirectWave'in `Program / bank aç...` komutu | DirectWave'in program ve banka kaydı | DirectWave programları ve bankaları. Sample'lar DirectWave'in aradığı yerlerde aranır |
@@ -74,7 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 ## Bilmekte fayda var
 
 - 30 saniyeden uzun ses dosyaları bir disk önbelleğinden akıtılır.
-- Kaydettiğinizde bir `.flp`, `.als`, `.flm`, `.dawproject`, `.band` veya `.blx` asla yazılmaz. Dışa aktarma komutları yeni dosyalar yazar.
+- Kaydettiğinizde bir `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx` veya `.mmp` / `.mmpz` asla yazılmaz. Dışa aktarma komutları yeni dosyalar yazar.
 - `.wv` dosyaları yalnızca okunur.
 - Bir `.zip` önce bir klasöre çıkarılır, sonra içindeki proje açılır.
 - Bitwig Studio'nun kendi `.bwproject` dosyaları açılmaz. Bitwig'den bir DAWproject dışa aktarıp onu açın; geri dönmek için `Dosya › Dışa aktar › DAWproject (.dawproject)...` kullanın.

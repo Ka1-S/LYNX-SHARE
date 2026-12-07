@@ -64,6 +64,7 @@ CORE="$CORE src/core/physmod/ModalBank.cpp src/core/physmod/LynxModel.cpp src/co
 CORE="$CORE src/core/TrackClips.cpp"
 # The tracker editor's model and the module import (round 190nw)
 CORE="$CORE src/core/TrackerGrid.cpp src/core/ModuleImport.cpp"
+CORE="$CORE src/core/LmmsImport.cpp" # round 190tx: LMMS projects
 # Copy and paste between LYNX SHARE windows: what a pasted clip brings along (round 190nz, #232 stage 2)
 CORE="$CORE src/core/CrossPaste.cpp"
 # Track versions and the import of tracks from another project (round 190pe, research190oe P20 / P11)
@@ -82,6 +83,7 @@ CORE="$CORE src/core/PolyEdit.cpp third_party/pitchnet-poly/PolyEngine.cpp third
 CORE="$CORE src/core/PluginCatalog.cpp"
 CORE="$CORE src/core/PluginDbFolder.cpp"
 CORE="$CORE src/core/FolderWatcher.cpp"
+CORE="$CORE src/core/SampleAnalysis.cpp" # the Analyse sample panel's logic (round 190vj)
 # project safety: backups, versions, packages (REA round 118)
 CORE="$CORE src/core/ProjectSafety.cpp"
 # Online Sessions P1: stable ids, parts, stand-ins (round 168a)

@@ -21,6 +21,12 @@ void showNewProjectDialog (NewProjectCallback onCreate);
 // Whether File › New opens the window (the "Don't show this again" choice), and the user templates' folder.
 bool newProjectDialogEnabled();
 juce::File userTemplatesFolder();
+// Issue #406 (round 190vm): the templates' folder is Documents/LYNX/Templates (user content beside the projects, as FL Studio
+// keeps its templates with the user's data), unless Settings › Files › "Templates folder" chose another one (kept in
+// templates-folder.txt in the settings folder; empty or missing: the default).
+juce::File defaultTemplatesFolder();
+juce::String chosenTemplatesFolder();               // the saved choice ("" = the default)
+void setTemplatesFolder (const juce::String& path); // "" = back to the default
 // A user template's file (issue #346: the "could not be opened" box names it); an invalid file for the built-in ones.
 juce::File templateFileOf (const TemplateChoice& choice);
 

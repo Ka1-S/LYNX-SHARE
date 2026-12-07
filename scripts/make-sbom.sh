@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Writes an SPDX 2.3 JSON software bill of materials of LYNX SHARE's third-party components (round 190nr, 0.1.31).
 #
-#   scripts/make-sbom.sh <version label, e.g. 0.1.31-alpha> <output .spdx.json> [licenses folder]
+#   scripts/make-sbom.sh <version label, e.g. 0.1.34-beta> <output .spdx.json> [licenses folder]
 #
 # Sources: the component table of THIRD_PARTY.md (name, link, version, licence) and the licence texts the packages
 # carry in licenses/ (scripts/collect-licenses.sh; run into a temporary folder when no folder is given). The SPDX

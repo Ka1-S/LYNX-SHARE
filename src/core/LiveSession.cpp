@@ -1593,10 +1593,28 @@ bool keepsOwnSettings (const std::string& guestVersion, const std::string& hostV
 }
 
 // round 190uy
+bool missesSince (const std::string& otherVersion, const std::string& ownVersion, const std::string& since)
+{
+    return ! otherVersion.empty() && otherVersion != ownVersion && safety::compareVersions (otherVersion, since) < 0
+        && safety::compareVersions (ownVersion, since) >= 0;
+}
+
 bool missesInsertItems (const std::string& otherVersion, const std::string& ownVersion)
 {
-    return ! otherVersion.empty() && otherVersion != ownVersion && safety::compareVersions (otherVersion, insertItemsSince) < 0
-        && safety::compareVersions (ownVersion, insertItemsSince) >= 0;
+    return missesSince (otherVersion, ownVersion, insertItemsSince);
+}
+
+bool missesLiveItems (const std::string& otherVersion, const std::string& ownVersion)
+{
+    for (const char* since : itemBoundaries)
+        if (missesSince (otherVersion, ownVersion, since))
+            return true;
+    return false;
+}
+
+bool missesDiptych (const std::string& otherVersion, const std::string& ownVersion)
+{
+    return missesSince (otherVersion, ownVersion, diptychSince);
 }
 
 std::string savedByOf (const std::string& json)

@@ -745,9 +745,17 @@
 ]
 },
 "gen-morphine": {
-"source": "4724c81513",
-"intro": "Morphine to generator addytywny zbudowany na silniku pluginu FL o tej samej nazwie: cztery generatory połączone linią morph w maksymalnie 128 oscylatorów sinusoidalnych na głos, plus odtwarzacz sampla szumu, a potem overdrive, chorus, delay, reverb i ośmiopasmowy korektor. Sample szumu jest odczytywany w czasie działania z twojej własnej instalacji FL Studio; gdy go nie ma, szum milczy. Nowa instancja startuje z presetu pluginu z twojej własnej instalacji FL Studio, więc dodanie jej wymaga zainstalowanego FL Studio; w przeciwnym razie menu Dodaj wymienia ją jako wymagającą FL Studio. Strony generatora, linii morph i modulacji nie są tu edytowalne.",
+"source": "9ee704d8b0",
+"intro": "Morphine to generator addytywny zbudowany na silniku pluginu FL o tej samej nazwie: cztery generatory połączone linią morph w maksymalnie 128 oscylatorów sinusoidalnych na głos, plus odtwarzacz sampla szumu, a potem overdrive, chorus, delay, reverb i ośmiopasmowy korektor. Sample szumu pochodzą z twojej instalacji FL Studio, jeśli jest; bez FL Studio LYNX SHARE odtwarza własny szum tego samego rodzaju. Lista Poly ustala, ile nut gra naraz: preset ustawiony na Mono, jak wiele leadów i basów z FL Studio, gra jedną nutę naraz, w akordzie ostatnią, dokładnie jak w FL Studio. Strony generatora, linii morph i modulacji nie są tu edytowalne.",
 "controls": [
+[
+"Poly",
+"Polifonia: Mono gra jedną nutę naraz (nowa nuta przejmuje głos, a jej puszczenie wraca do wciąż trzymanego klawisza); od 2 do 32 gra akordy z tyloma głosami."
+],
+[
+"Tryb glide",
+"Jak Glide przechodzi od nuty do nuty, z czterema trybami FL Studio: Bend VT, Held VT, Bend ST i Held ST."
+],
 [
 "Transp, Fine, Bend",
 "Transpozycja, strojenie dokładne i zakres pitch bend."
@@ -5783,6 +5791,56 @@
 "tips": [
 "Wyświetlacz pokazuje lewą i prawą falę modulacji poruszające się w przeciwnych kierunkach.",
 "Zostaw Feedback na zerze, jeśli chcesz zwykły chorus, a podnieś go, by uzyskać barwę zbliżoną do flangera."
+]
+},
+"fx-diptych": {
+"source": "c89cb02799",
+"intro": "Diptych to chorus typu dimension w LYNX. Przepuszcza dźwięk przez dwie modelowane linie opóźniające BBD, które wolny LFO moduluje w przeciwnych kierunkach, więc dźwięk staje się szerszy i głębszy bez typowego dla chorusa pływania wysokości. Każda linia ma własny kompander, emfazę i filtry, więc mocniejsze wejście sprawia, że dźwięk oddycha i brudzi się jak rackowe urządzenia z lat 80. Przy Cross-mix na maksimum lewe i prawe wyjście sumują się do suchego dźwięku, więc jest bezpieczny w mono.",
+"controls": [
+[
+"Tryb",
+"Przyciski 1–4 modulują linie coraz głębiej, od subtelnie do wyraźnie. 1+4, 2+4 i 3+4 łączą dwa przyciski dla głębszej i szybszej modulacji. Maksymalna zmiana wysokości jest mniejsza niż 8 centów."
+],
+[
+"Wejście",
+"Poziom do linii opóźniających, od -12 dB do +24 dB. Wyjście jest ściszane o tyle samo, więc poziom się nie zmienia, gdy dźwięk przechodzi od czystego do brudnego."
+],
+[
+"Stereo / Mono",
+"Stereo prowadzi lewe wejście przez jedną linię, a prawe przez drugą. Mono podaje sumę obu kanałów do obu linii i obu stron."
+],
+[
+"In / Out meter",
+"Szczyt wejścia po wzmocnieniu Input i szczyt wyjścia."
+],
+[
+"Compander meter",
+"Gain pokazuje, o ile kompresor podnosi ciche wejście (w górę) lub powstrzymuje głośne (w dół); ekspander za liniami to odwraca. Line pokazuje poziom na granicy linii opóźniających: czerwony oznacza nasycenie."
+],
+[
+"Line A / Line B display",
+"Dwie modulacje w ciągu dwóch cykli LFO, z kropką tam, gdzie jest teraz LFO, oraz tempo i zakres opóźnienia trybu."
+],
+[
+"Miks",
+"Proporcja sygnału suchego i efektu. Na środku oba grają z pełnym poziomem; skrajnie w lewo tylko suchy, skrajnie w prawo tylko efekt."
+],
+[
+"Miks krzyżowy",
+"Ile przeciwnej linii, odwróconej, dostaje każda strona. Przy 100 % suma mono to dokładnie suchy dźwięk; przy 0 każda strona słyszy tylko swoją linię."
+],
+[
+"Szum",
+"Szum linii opóźniających. Kompander ścisza go razem z sygnałem, a w ciszy zanika."
+],
+[
+"Wyjście",
+"Korekta wyjścia, od -12 dB do +12 dB."
+]
+],
+"tips": [
+"Do wokali w stylu lat 80 zacznij od presetu \"80s vocal\" (tryb 2); do szerokich gitar spróbuj \"Wide guitar\" (3+4).",
+"Podnoś Input, aż wskaźnik Line dotknie czerwieni, aby uzyskać cieplejszy, bardziej szorstki dźwięk; poziom się nie zmienia."
 ]
 },
 "fx-effector": {

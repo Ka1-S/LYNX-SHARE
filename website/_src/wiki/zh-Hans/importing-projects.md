@@ -1,11 +1,11 @@
 ---
-source: e4783aa589
+source: f8439fbe82
 ---
-`文件 › 打开...`（`Ctrl+O`）可以打开 LYNX SHARE 自己的 `.lynx` 工程，也可以打开 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx`、`.mid`、`.zip` 和 tracker 模块（`.mod`、`.xm`、`.s3m`、`.it`）文件。来自其他程序的工程属于导入：它会成为一个新的、未保存的 LYNX SHARE 工程，原文件绝不会被写入。
+`文件 › 打开...`（`Ctrl+O`）可以打开 LYNX SHARE 自己的 `.lynx` 工程，也可以打开 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx`、`.mmp`、`.mmpz`、`.mid`、`.zip` 和 tracker 模块（`.mod`、`.xm`、`.s3m`、`.it`）文件。来自其他程序的工程属于导入：它会成为一个新的、未保存的 LYNX SHARE 工程，原文件绝不会被写入。
 
 ## 打开来自其他程序的工程
 
-1. 选择 `文件 › 打开...`，然后选取 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx`、`.mid`、`.zip` 或跟踪器模块（`.mod`、`.xm`、`.s3m`、`.it`）文件。
+1. 选择 `文件 › 打开...`，然后选取 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx`、`.mmp`、`.mmpz`、`.mid`、`.zip` 或跟踪器模块（`.mod`、`.xm`、`.s3m`、`.it`）文件。
 2. 等待 LYNX SHARE 查找工程的插件和采样。
 3. 如果有内容没有找到，会打开 `缺失的文件` 窗口。请把它指向你的采样，或者关闭它。
 4. 标题栏现在会显示工程的来源，例如“（从 FL Studio 导入）”。
@@ -22,6 +22,7 @@ source: e4783aa589
 | `.band`（GarageBand 10、GarageBand for iOS） | 轨道、MIDI 和音频区域、速度、拍号、调性、作为标记的段落、电平、声像和静音，作为简易工作流程的音轨。GarageBand for iOS 中制作的 Sampler 乐器 | 乐器音轨用内置合成器和鼓来播放。Drummer 区域、take 文件夹和速度变化会被列出。GarageBand 11 及更早版本的工程无法读取 |
 | `.blx`（BandLab） | 轨道、带循环的 MIDI 和音频区域、速度、拍号、调性、音量、声像和静音、音量和声像自动化以及常用效果器，作为简易工作流程的音轨 | 乐器音轨用内置合成器和鼓来播放。其他效果器和 Mastering 预设会被舍去并列出。只在自制的测试工程上测试过 |
 | `.mid` | 音符、拍号和所有速度变化 | MIDI 文件不含声音：通道会得到 LYNX SHARE 合成器或一个 MIDI Out 通道 |
+| `.mmp`, `.mmpz`（LMMS 1.2 和 1.3） | Song Editor 的音轨和样式、作为样式的 Beat/Bassline 编辑器、采样音轨、音量、声像、音高、混音台电平和速度的自动化、带发送的 FX 混音台；TripleOscillator 用 3x Osc，AudioFileProcessor 用 Sampler，Kicker 用 LYNX Kick，Sf2 Player 用 LYNX Soundfont，VeSTige 作为 VST 插件 | 其他乐器会变成空的 Sampler 通道；LADSPA 效果器、大多数 LMMS 效果器、DrumSynth 采样、控制器和音符的弯音会列在导入报告中 |
 | `.mod`、`.xm`、`.s3m`、`.it`（跟踪器模块） | 乐器变成带采样的 Sampler 通道、样式、作为播放列表的顺序列表、行速度和节拍速度、音符音量、声像、延迟和切断；音量和声像变化作为通道的事件（MOD 和 XM），滑音、颤音、琶音和音高包络作为音符的音高曲线 | 其他效果和乐器包络会计入导入报告。`视图 › 跟踪器` 以跟踪器的方式编辑音符 |
 | `.zip` | FL Studio 的压缩循环包，或连同采样导出的工程：解压到它自己的文件夹，然后打开其中的工程及其采样 | |
 

@@ -295,6 +295,10 @@ inline constexpr Item items[] = {
     { "browser.doubleClickAdds", TR_NOOP ("Browser"), TR_NOOP ("Double-click a sample in the Browser to add it to a new channel (LYNX)"),
       TR_NOOP ("A double click on an audio file in the Browser makes a new Sampler channel with it. Off, as in FL Studio: a double click only previews the sample, Enter loads it into the selected channel and the right-click menu's \"Open in a new channel\" adds it. Always on in the Clip-launch layout, as in Live. Its only switch is here."),
       "ui-options.txt:browserDoubleClickAdds" },
+    // round 190vj (0.1.34 block C, the owner's 12-02 decision on study 190uh, option A): on by default, it only lists files
+    { "browser.recentDownloads", TR_NOOP ("Browser"), TR_NOOP ("Recent downloads in the Browser (LYNX)"),
+      TR_NOOP ("The Browser lists the audio files that arrive in your Downloads folder, newest first, each with an Analyse button (tempo, key, loudness, Use in project), and a notice offers to analyse a new one. LYNX watches the folder only once you open the entry, on the system's change notifications. Off: no entry and no notice. Its only switch is here."),
+      "ui-options.txt:browserRecentDownloads" },
     // round 190so (0.1.33 block A3, the Playlist view group; FL 2026 checked live 11-29, NOTES.md of the round)
     // #293: REAPER's "Pin tracks to top of arrange view"; FL's track menu has no pin (on: nothing shows until a track is pinned)
     { "playlist.pinnedTracks", TR_NOOP ("Playlist"), TR_NOOP ("Pin tracks to the top of the Playlist (LYNX)"),
@@ -310,6 +314,11 @@ inline constexpr Item items[] = {
     { "playlist.routingCables", TR_NOOP ("Playlist"), TR_NOOP ("Routing cables beside the Playlist tracks (LYNX)"),
       TR_NOOP ("A narrow column left of the Playlist's track headers draws the selected track's routing as cables: its route to the Master, its sends and sidechains to other inserts (red), and what comes into it (blue). Each cable ends at the row that shows that insert (a linked track, a Master or return row) or at a numbered tag. Point at a cable to read it, double-click it to open the Mixer there. FL Studio shows routing cables only in the Mixer. Also in the Playlist menu › View."),
       "ui-options.txt:routingCables" },
+    // issue #409 (round 190vm, yannikthegenius): FL's plain press on the ruler sets the song position, even inside a time
+    // selection (REA_rodada168t); FL moves a selection with Shift+drag and its nearer edge with a right-drag
+    { "playlist.timeSelectionDrag", TR_NOOP ("Playlist"), TR_NOOP ("Drag a time selection on the ruler: move it, or resize it at its edges (LYNX)"),
+      TR_NOOP ("On the Playlist's ruler a plain drag inside the time selection moves it, and its left and right edges are handles that make it longer or shorter. Off, as in FL Studio: a plain press on the ruler sets the song position; Shift+drag moves the selection and a right-drag moves its nearer edge. Always on in the Clip-launch and Simple layouts. Its only switch is here."),
+      "ui-options.txt:timeSelectionDrag" },
     // #295: REAPER's track meter with the dB marks and the peak; FL's header level is a 9 px stereo bar (round 190w)
     { "playlist.wideMeters", TR_NOOP ("Playlist"), TR_NOOP ("Wide track meters with the dB scale (LYNX)"),
       TR_NOOP ("The level meters at the right of the Playlist's track headers get wider, with the dB scale on tall rows and the highest peak since a reset above the bars (a click on it resets it, Alt+click every one). The header column gets a little wider, so the track names keep their room. Off, as in FL Studio: a thin stereo bar. Also in the Playlist menu › View › Track headers."),
@@ -400,6 +409,13 @@ inline constexpr Item items[] = {
       "ui-options.txt:stretchGripOther" },
     // issue #356 (round 190te, core/LatencyTransport.h): FL tells every slot the mixer's position; REAPER and Bitwig the
     // position of the slot's own audio. An FL project can sound different with it on: off in the Pattern layout
+    // round 190ug (owner decision; Live's "Auto-Warp Long Samples"): core/ClipWarp.h dropAutoWarps
+    { "audio.autoWarpDrop", TR_NOOP ("Playlist"), TR_NOOP ("Audio dropped on the Playlist follows the tempo (Pattern layout, LYNX)"),
+      TR_NOOP ("A loop or a long recording dropped on the Playlist gets warp markers at once (its tempo from its name, else from its audio), so it plays in time and follows the project's tempo, as in Ableton Live. Short one-shots keep their own speed. FL Studio places audio at its own speed, so this is off in the Pattern layout. Its only switch is here."),
+      "ui-options.txt:autoWarpDrop" },
+    { "audio.autoWarpDropClipLaunch", TR_NOOP ("Playlist"), TR_NOOP ("Audio dropped in the Clip-launch layout follows the tempo"),
+      TR_NOOP ("The same in the Clip-launch layout, on the clip grid and on the Playlist: a dropped loop or long recording is warped to the project's tempo at once, as Live does by default. Short one-shots keep their own speed. Its only switch is here."),
+      "ui-options.txt:autoWarpDropClipLaunch" },
     { "plugins.latencyTransport", TR_NOOP ("Plugins"), TR_NOOP ("Tempo-synced effects follow the latency before them (Pattern layout, LYNX)"),
       TR_NOOP ("An effect placed after effects that add latency (a linear-phase EQ, a look-ahead limiter) gets its audio that much later, but FL Studio tells it the song position of the insert's input, so an LFO or volume shaper (ShaperBox, LFOTool, Gross Beat) runs early. With this on, each effect is told the position of the audio it gets, as in REAPER and Bitwig. An FL project with such a chain then sounds different from FL Studio, so this is off in the Pattern layout. Its only switch is here."),
       "ui-options.txt:latencyTransport" },
@@ -422,6 +438,11 @@ inline constexpr Item items[] = {
     { "rack.selectionControls", TR_NOOP ("Channel Rack"), TR_NOOP ("Knobs and mute switches of a selected channel change every selected channel (LYNX)"),
       TR_NOOP ("With several channels selected in the Channel rack, a plain drag or reset of one of their volume or pan knobs, and a click on one of their mute switches, act on every selected channel, as Ableton Live's mixer does. Off, as in FL Studio: only that channel changes (the channel menu's Mute selected stays). Its only switch is here."),
       "ui-options.txt:rackSelectionControls" },
+    // round 190vq (issue #407): FL renumbers the default-named patterns after a clone (live check, round 190ri); on by default
+    // at the owner's brief, a name only, no gesture, key, file field or sound changes
+    { "patterns.cloneKeepsNames", TR_NOOP ("Playlist"), TR_NOOP ("Keep existing pattern names when cloning"),
+      TR_NOOP ("On by default: Clone (Patterns menu, the Picker's pattern menu, Ctrl+Shift+C) names the copy after its source (\"Pattern 3 #2\") and leaves every other pattern's name as it is. Off, as in FL Studio: a copy of a pattern with a default name takes the next number and the default-named patterns after it move down one (Pattern 4 becomes Pattern 5). Its only switch is here."),
+      "ui-options.txt:cloneKeepsNames" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },

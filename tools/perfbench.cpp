@@ -256,6 +256,23 @@ std::uint64_t hashSamples (const std::vector<float>& l, const std::vector<float>
     add (r);
     return h;
 }
+
+// (rollup 0.1.34, round 190ve) the output's level, RMS and peak of both channels in dBFS (-999: silence): what
+// scripts/perf_gate.py compares, within a tolerance, for a scenario whose exact hash depends on the CPU (big200: the
+// approximate reciprocals of SSE's rcpps, refined once, round differently on AMD and Intel)
+std::pair<double, double> levelDb (const std::vector<float>& l, const std::vector<float>& r)
+{
+    double sum = 0.0, peak = 0.0;
+    for (const auto* v : { &l, &r })
+        for (const auto x : *v)
+        {
+            sum += (double) x * (double) x;
+            peak = std::max (peak, std::abs ((double) x));
+        }
+    const auto n = (double) (l.size() + r.size());
+    const auto db = [] (double a) { return a > 0.0 ? 20.0 * std::log10 (a) : -999.0; };
+    return { db (n > 0.0 ? std::sqrt (sum / n) : 0.0), db (peak) };
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -473,6 +490,7 @@ int main (int argc, char** argv)
     std::vector<long long> instr;
     std::uint64_t firstHash = 0;
     bool sameHash = true;
+    std::pair<double, double> firstLevel { -999.0, -999.0 }; // (rep 0's RMS / peak in dBFS)
     for (int rep = 0; rep < reps; ++rep)
     {
         const auto build0 = std::chrono::steady_clock::now();
@@ -717,7 +735,10 @@ int main (int argc, char** argv)
                     std::printf ("level insert %d \"%s\": %.1f dBFS%s\n", (int) t, song.mixer[t].name.c_str(), 20.0 * std::log10 (trackPeaks[t]),
                                  trackPeaks[t] > 1.5849e-5f ? " (above smart disable's -96 dB)" : "");
         if (rep == 0)
+        {
             firstHash = h;
+            firstLevel = levelDb (left, right);
+        }
         sameHash = sameHash && h == firstHash;
         cpu.push_back (used);
         nsPerSample.push_back (used * 1e6 / (double) totalSamples);
@@ -814,6 +835,7 @@ int main (int argc, char** argv)
                      scenario.c_str(), blockSize, threads, audioMs / 1000.0, 100.0 * median (cpu) / audioMs, median (nsPerSample),
                      median (instr) < 0 ? -1.0 : (double) median (instr) / (double) totalSamples, importMs, firstBuild, rebuild, edit, peakRssMb(),
                      (unsigned long long) firstHash, sameHash ? 1 : 0);
+        std::printf (" out_rms_db=%.5f out_peak_db=%.5f", firstLevel.first, firstLevel.second);
         if (editInstructions > 0)
             std::printf (" edit_instr=%.0f", editInstructions);
         if (paced)

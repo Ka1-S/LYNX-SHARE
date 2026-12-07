@@ -1,11 +1,11 @@
 ---
-source: e4783aa589
+source: f8439fbe82
 ---
-`File › Buka...` (`Ctrl+O`) membuka proyek `.lynx` milik LYNX SHARE sendiri dan juga file `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip`, dan modul tracker (`.mod`, `.xm`, `.s3m`, `.it`). Proyek dari program lain adalah impor: ia menjadi proyek LYNX SHARE baru yang belum disimpan, dan file aslinya tidak pernah ditulisi.
+`File › Buka...` (`Ctrl+O`) membuka proyek `.lynx` milik LYNX SHARE sendiri dan juga file `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip`, dan modul tracker (`.mod`, `.xm`, `.s3m`, `.it`). Proyek dari program lain adalah impor: ia menjadi proyek LYNX SHARE baru yang belum disimpan, dan file aslinya tidak pernah ditulisi.
 
 ## Membuka proyek dari program lain
 
-1. Pilih `File › Buka...` dan pilih file `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip`, atau modul tracker (`.mod`, `.xm`, `.s3m`, `.it`).
+1. Pilih `File › Buka...` dan pilih file `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip`, atau modul tracker (`.mod`, `.xm`, `.s3m`, `.it`).
 2. Tunggu selagi LYNX SHARE mencari plugin dan sample proyek itu.
 3. Jika ada yang tidak ditemukan, jendela `File hilang` terbuka. Arahkan ke folder sample kamu, atau tutup.
 4. Bilah judul sekarang menampilkan asal proyek, misalnya "(imported from FL Studio)".
@@ -22,6 +22,7 @@ source: e4783aa589
 | `.band` (GarageBand 10, GarageBand untuk iOS) | Track, region MIDI dan audio, tempo, birama, nada dasar, section sebagai marker, level, pan, dan mute, sebagai track Alur kerja sederhana. Instrumen Sampler yang dibuat di GarageBand untuk iOS | Track instrumen memainkan synth dan drum bawaan. Region Drummer, folder take, dan perubahan tempo dicantumkan. Proyek dari GarageBand 11 dan yang lebih lama tidak bisa dibaca |
 | `.blx` (BandLab) | Track, region MIDI dan audio beserta loop-nya, tempo, birama, nada dasar, volume, pan, dan mute, otomasi volume dan pan, dan efek umum, sebagai track Alur kerja sederhana | Track instrumen memainkan synth dan drum bawaan. Efek lain dan preset Mastering dilewati dan dicantumkan. Hanya diuji pada proyek rekaan |
 | `.mid` | Not, birama, dan setiap perubahan tempo | File MIDI tidak membawa suara: channel mendapat synth LYNX SHARE atau channel MIDI Out |
+| `.mmp`, `.mmpz` (LMMS 1.2 dan 1.3) | Track dan pattern Song Editor, editor Beat/Bassline sebagai pattern, track sampel, otomasi volume, pan, pitch, level mixer, dan tempo, mixer FX dengan send; TripleOscillator di 3x Osc, AudioFileProcessor di Sampler, Kicker di LYNX Kick, Sf2 Player di LYNX Soundfont, VeSTige sebagai plugin VST | Instrumen lain menjadi channel Sampler kosong; efek LADSPA, sebagian besar efek LMMS, sampel DrumSynth, controller, dan pitch bend not dicantumkan di laporan impor |
 | `.mod`, `.xm`, `.s3m`, `.it` (modul tracker) | Instrumen sebagai channel Sampler beserta sample-nya, pattern, daftar urutan sebagai Playlist, kecepatan dan tempo, volume not, pan, delay, dan cut; perubahan volume dan pan sebagai event channel (MOD dan XM), serta slide, vibrato, arpeggio, dan envelope pitch sebagai kurva pitch not | Efek lain dan envelope instrumen dihitung di laporan impor. `Tampilan › Tracker` mengedit not dengan cara tracker |
 | `.zip` | Paket loop zip FL Studio, atau proyek yang diekspor beserta sample-nya: diekstrak ke folder tersendiri, lalu proyek di dalamnya dibuka beserta sample-nya | |
 

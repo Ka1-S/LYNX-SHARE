@@ -1,5 +1,5 @@
 ---
-source: 70925230fe
+source: 686cbe39d7
 ---
 ![Układ z uruchamianiem klipów: siatka klipów i scen po lewej, wybór pluginu i Playlist po prawej](/assets/img/cliplaunch.webp)
 
@@ -40,11 +40,12 @@ Kliknij klip prawym przyciskiem, żeby zobaczyć jego ustawienia.
 | `Legato (zachowaj pozycję)` | Klip przejmuje pozycję odtwarzania klipu, który grał wcześniej na tej ścieżce |
 | `Pętla` | Włączone: klip się powtarza. Wyłączone: gra raz, po czym ścieżka milknie |
 | `Akcja następcza` | Co dzieje się po klipie: dwie akcje, każda z własnym prawdopodobieństwem, i czas, po którym działają |
+| `Utwórz łańcuch akcji następczych` | Przy kilku zaznaczonych klipach: każdy gra raz i przechodzi do następnego, a ostatni wraca do pierwszego, jak w Ableton Live |
 | `Delete` | Opróżnia slot |
 
 Kliknij pusty slot prawym przyciskiem, żeby zobaczyć `Przycisk stopu (scena zatrzymuje tu tę ścieżkę)`. Kliknięcie kwadratu po lewej stronie pustego slotu zatrzymuje tę ścieżkę. Kliknij scenę prawym przyciskiem, żeby zobaczyć `Wstaw scenę`, `Dodaj scenę poniżej`, `Usuń scenę`, `Zmień nazwę sceny...` i tempo sceny.
 
-Klipy można wycinać, kopiować, wklejać i duplikować (`Ctrl+D`) z ich menu oraz przeciągać między slotami i na Playlistę lub z niej. Pattern lub sample przeciągnięte z Browsera albo pliki audio upuszczone z zewnątrz wypełniają slot, na który trafią. Menu sceny ma też `Duplikuj` i `Przechwyć i wstaw scenę`, które umieszcza w nowej scenie klipy grające w tej chwili. `Widok › Tempo i metrum scen` pokazuje tempo i metrum dla każdej sceny.
+Klipy można wycinać, kopiować, wklejać i duplikować (`Ctrl+D`) z ich menu oraz przeciągać między slotami i na Playlistę lub z niej. Pattern lub sample przeciągnięte z Browsera albo pliki audio upuszczone z zewnątrz wypełniają slot, na który trafią, a upuszczone audio jest dopasowywane warpem do tempa projektu. Menu sceny ma też `Duplikuj` i `Przechwyć i wstaw scenę`, które umieszcza w nowej scenie klipy grające w tej chwili. `Widok › Tempo i metrum scen` pokazuje tempo i metrum dla każdej sceny.
 
 Menu slotu ma też dwie opcje dla całej siatki: `Oddawaj ścieżki Playliście po zatrzymaniu transportu` i `Akcje następcze w całej siatce`.
 
@@ -53,6 +54,7 @@ Menu slotu ma też dwie opcje dla całej siatki: `Oddawaj ścieżki Playliście 
 | Ruch | Klawisze strzałek | Zaznacza inny slot |
 | Uruchom klip | `Enter` | Uruchamia zaznaczony klip |
 | Uruchom scenę | `Ctrl+Enter` | Uruchamia zaznaczoną scenę |
+| Utwórz łańcuch akcji następczych | `Ctrl+Shift+Enter` | Łączy zaznaczone klipy w łańcuch |
 | Usuń klip | `Del` | Opróżnia zaznaczony slot |
 | Draw Mode | `B` | Przeciągnięcie na ścieżce automatyzacji rysuje stopnie tak szerokie jak siatka, albo odręcznie przy wyłączonym przyciąganiu lub z przytrzymanym `Alt`, jak w Ableton Live. Także w `Opcje` |
 

@@ -1,4 +1,5 @@
 #include "platform/CrashGuard.h"
+#include "core/Utf8Path.h"
 #include "platform/CvWait.h"
 #include "core/CrashReport.h"
 
@@ -571,22 +572,7 @@ const std::tm* localTime (std::time_t now, std::tm& parts) noexcept
 #endif
 }
 
-std::FILE* openUtf8 (const std::string& path, const char* mode)
-{
-#if defined(_WIN32)
-    const auto n = MultiByteToWideChar (CP_UTF8, 0, path.c_str(), -1, nullptr, 0);
-    if (n <= 0)
-        return nullptr;
-    std::wstring wide ((std::size_t) n, L'\0');
-    MultiByteToWideChar (CP_UTF8, 0, path.c_str(), -1, wide.data(), n);
-    std::wstring wmode;
-    for (const char* m = mode; *m != 0; ++m)
-        wmode += (wchar_t) *m;
-    return _wfopen (wide.c_str(), wmode.c_str());
-#else
-    return std::fopen (path.c_str(), mode);
-#endif
-}
+std::FILE* openUtf8 (const std::string& path, const char* mode) { return upath::openFile (path, mode); }
 
 void writeSession() // sessionLock held
 {
@@ -2140,7 +2126,7 @@ void writeProfileWindow (const std::string& file, double fromS, double toS, long
             v.resize (count);
         return v;
     };
-    auto* out = std::fopen (file.c_str(), "ab");
+    auto* out = openUtf8 (file, "ab"); // (round 190vi: UTF-8 path, _wfopen on Windows)
     if (out == nullptr)
         return;
     std::fprintf (out, "=== window %.1f-%.1f s: %ld ticks, message thread CPU %.1f %% (shares below: by CPU cycles)\n", fromS, toS, ticks, cpuPercent);
@@ -2326,7 +2312,7 @@ void startMainProfiler (const std::string& fileUtf8, int intervalUs, int windowS
         DuplicateHandle (GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &p.uiThread,
                          THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, 0);
         p.stackBase = (std::uintptr_t) reinterpret_cast<NT_TIB*> (NtCurrentTeb())->StackBase;
-        if (auto* out = std::fopen (p.file.c_str(), "wb"))
+        if (auto* out = openUtf8 (p.file, "wb"))
         {
             std::fprintf (out, "LYNX message-thread profile: a sample every %d us while the thread runs, windows of %d s\n", p.intervalUs, p.windowS);
             std::fclose (out);
@@ -2586,7 +2572,7 @@ void stopStallSampler (const std::string& fileUtf8) noexcept
         s.thread.join();
         s.tsc1 = __rdtsc();
         s.ms1 = stallNowMs (s);
-        auto* out = std::fopen (fileUtf8.c_str(), "wb");
+        auto* out = openUtf8 (fileUtf8, "wb");
         if (out != nullptr)
         {
             // the format (perf190os/s/stalls.py reads it): R <cycles per ms>; H <index> <id> <stacks 0|1> <start> <name>;

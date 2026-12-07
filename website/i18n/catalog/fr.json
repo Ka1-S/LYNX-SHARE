@@ -10,6 +10,7 @@
 "c.fx-crest-compressor": "Compresseur à styles avec onze styles, knee, range, look-ahead, un EQ de sidechain à trois bandes, character, suréchantillonnage et un graphique de réduction de gain en direct.",
 "c.fx-crossover": "Un filtre passe-haut et un filtre passe-bas dans un seul effet, chacun avec sa propre fréquence de coupure et sa pente en décibels par octave, et un affichage de la réponse.",
 "c.fx-delay": "Écho simple avec time, feedback, damping, mix et un interrupteur ping-pong. Le temps peut suivre le tempo du morceau, et l'affichage montre les répétitions.",
+"c.fx-diptych": "Chorus stéréo dimension : deux lignes à retard bucket-brigade modélisées, balayées en sens opposés par un seul LFO, avec un compander sur chaque ligne, les modes 1 à 4 et leurs combinaisons, un gain d'entrée compensé et des indicateurs du compander.",
 "c.fx-distortion": "Distorsion à drive avec tone, mix et niveau de sortie, et un graphique de la courbe d'entrée vers sortie.",
 "c.fx-distructor": "Chaîne de quatre modules au plus, distorsion, filtre, chorus ou ampli et baffle, chacun avec des contrôles in, mix et out, suivie d'un soft clipper.",
 "c.fx-echoform": "Écho multimode avec les caractères tape, bucket brigade, analog, digital, shifter, pitch et reverse, synchro au tempo, wow et flutter, et feedback au-delà de 100 pour cent.",

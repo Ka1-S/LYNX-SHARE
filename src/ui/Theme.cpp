@@ -1,4 +1,6 @@
+#include "core/SampleFiles.h"
 #include "ui/Theme.h"
+#include "core/SampleFiles.h" // round 190vh
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #if JUCE_LINUX || JUCE_BSD
 namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58, issue #337)
@@ -7,6 +9,7 @@ namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58
 #include "ui/ModRing.h"
 #include "ui/LiveLook.h"
 #include "ui/TextCache.h"
+#include "ui/ReusedPaths.h" // round 190vf
 
 #include "core/MenuMnemonic.h"
 
@@ -25,6 +28,7 @@ namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <map>
 #include <tuple>
 #include <unordered_map>
 #include <vector>
@@ -64,6 +68,7 @@ struct FontCache
 {
     juce::SpinLock lock;
     std::unordered_map<std::uint64_t, juce::Font> fonts;
+    std::map<std::tuple<std::uint32_t, int, std::uint32_t>, juce::Font> scaled; // (round 190vf: scaledFont, size / kind / width bits)
 };
 
 FontCache& fontCache()
@@ -74,6 +79,7 @@ FontCache& fontCache()
         lynx::ui::registerImageCache ([c] {
             const juce::SpinLock::ScopedLockType lock (c->lock);
             c->fonts.clear();
+            c->scaled.clear();
         });
         return c;
     }();
@@ -123,6 +129,30 @@ juce::Font font (float size, bool bold)
     return cachedFont (size, bold ? 1 : 0);
 }
 
+juce::Font scaledFont (float size, bool bold, float horizontalScale)
+{
+    if (! bold && boldTextInUse != 0) // (as font())
+        bold = textsize::boldFor (boldTextInUse, textsize::roleOf (size, { type::caption, type::small, type::body, type::title, type::display }));
+    const auto kind = bold ? 1 : 0;
+    if (! lynx::ui::paintCache())
+        return cachedFont (size, kind).withHorizontalScale (horizontalScale);
+    std::uint32_t sizeBits = 0, scaleBits = 0;
+    std::memcpy (&sizeBits, &size, sizeof (sizeBits));
+    std::memcpy (&scaleBits, &horizontalScale, sizeof (scaleBits));
+    const auto key = std::make_tuple (sizeBits, kind, scaleBits);
+    auto& cache = fontCache();
+    {
+        const juce::SpinLock::ScopedLockType lock (cache.lock);
+        if (const auto it = cache.scaled.find (key); it != cache.scaled.end())
+            return it->second;
+    }
+    auto made = cachedFont (size, kind).withHorizontalScale (horizontalScale); // (outside the lock: cachedFont takes it)
+    const juce::SpinLock::ScopedLockType lock (cache.lock);
+    if (cache.scaled.size() >= 256)
+        cache.scaled.clear();
+    return cache.scaled.emplace (key, std::move (made)).first->second;
+}
+
 juce::Font monoFont (float size)
 {
     return cachedFont (size, 2);
@@ -168,6 +198,7 @@ void clearFontCache()
     auto& cache = fontCache();
     const juce::SpinLock::ScopedLockType lock (cache.lock);
     cache.fonts.clear();
+    cache.scaled.clear();
 }
 
 namespace
@@ -847,7 +878,7 @@ juce::Colour drawDigitDisplay (juce::Graphics& g, juce::Rectangle<float> box, bo
     g.setColour (juce::Colours::black.withAlpha (0.35f));
     g.fillRect (box.reduced (radius::sm, 0.0f).withHeight (1.0f).translated (0.0f, 1.0f));
     g.setColour (c.edge);
-    g.drawRoundedRectangle (box.reduced (0.5f), radius::sm, 1.0f);
+    ui::paths::drawRoundedRectangle (g, box.reduced (0.5f), radius::sm, 1.0f); // (round 190vf: a kept path)
     if (marks) // FL's up / down marks: the value turns with the wheel or a vertical drag
     {
         const auto m = box.removeFromRight (digitMarksWidth).reduced (2.0f, 0.0f).withSizeKeepingCentre (5.0f, 11.0f);
@@ -2186,6 +2217,26 @@ void LookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
     label.setColour (juce::Label::textColourId, box.isEnabled() ? own : own == textPrimary ? textDisabled : own.withMultipliedAlpha (0.5f));
 }
 
+juce::Component* LookAndFeel::getParentComponentForMenuOptions (const juce::PopupMenu::Options& options)
+{
+   #if JUCE_LINUX || JUCE_BSD
+    // (issue #415, round 190vm) JUCE asks this in the menu window's constructor, before it makes its X windows (two: the
+    // window is made again once it is set opaque): they are made with no background, as before 0.1.33, and the colour is
+    // back once the menu is up. A menu window's first paint follows at once; the screen under it shows until then, as it did.
+    static unsigned long wanted = 0;
+    if (juce::lynxX11WindowBackground != 0)
+    {
+        wanted = juce::lynxX11WindowBackground;
+        juce::lynxX11WindowBackground = 0;
+        juce::MessageManager::callAsync ([] {
+            if (juce::lynxX11WindowBackground == 0) // (a palette set meanwhile keeps its own colour)
+                juce::lynxX11WindowBackground = wanted;
+        });
+    }
+   #endif
+    return juce::LookAndFeel_V4::getParentComponentForMenuOptions (options);
+}
+
 void LookAndFeel::preparePopupMenuWindow (juce::Component& window)
 {
     juce::LookAndFeel_V4::preparePopupMenuWindow (window);
@@ -2332,6 +2383,23 @@ static juce::String menuKeyText (const juce::String& text)
     return tab < 0 ? text : text.substring (0, tab + 1) + ui::keytext::chordText (text.substring (tab + 1));
 }
 
+namespace menus
+{
+// Issue #405 (round 190vm): a row written "Open...\tCtrl+O" (most of LYNX's menus) drew its keys inside the label, in the
+// label's font and colour ("Open... Ctrl+O"): nothing split the text at the tab (only the --snapshot renderer did). The
+// part after the tab is the row's key column, as JUCE's shortcutKeyDescription (FL's menus: right-aligned, dimmer).
+KeyColumn splitKeyColumn (const juce::String& text, const juce::String& shortcutKeyDescription)
+{
+    const auto tab = text.indexOfChar ('\t');
+    if (tab < 0)
+        return { text, shortcutKeyDescription };
+    const auto keys = text.substring (tab + 1).trim();
+    return { text.substring (0, tab).trimEnd(), shortcutKeyDescription.isNotEmpty() ? shortcutKeyDescription : keys };
+}
+
+juce::Font keyColumnFont() { return labelFont (type::small).italicised(); }
+} // namespace menus
+
 void LookAndFeel::getIdealPopupMenuItemSize (const juce::String& text, bool isSeparator, int standardMenuItemHeight, int& idealWidth,
                                              int& idealHeight)
 {
@@ -2352,8 +2420,12 @@ void LookAndFeel::getIdealPopupMenuItemSize (const juce::String& text, bool isSe
     }
     idealHeight = standardMenuItemHeight > 0 ? standardMenuItemHeight : menus::itemHeight();
     const auto iconWidth = juce::roundToInt ((float) idealHeight * 0.8f);
-    const auto shown = menuKeyText (text).removeCharacters (juce::String::charToString ((juce::juce_wchar) menumnemonic::mark)); // (an accelerator mark; issue #393: the Mac's key names)
-    idealWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (font, shown)) + iconWidth + (menus::compact() ? 36 : idealHeight + 30);
+    // (issue #405, round 190vm: the label and the key column measured apart, each in its own font; JUCE hands a row with
+    // a shortcutKeyDescription in as "text   keys")
+    const auto split = menus::splitKeyColumn (menuKeyText (text), {});
+    const auto shown = split.label.removeCharacters (juce::String::charToString ((juce::juce_wchar) menumnemonic::mark)); // (an accelerator mark; issue #393: the Mac's key names)
+    const auto keys = split.keys.isNotEmpty() ? juce::roundToInt (juce::GlyphArrangement::getStringWidth (menus::keyColumnFont(), ui::keytext::chordText (split.keys))) + 24 : 0;
+    idealWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (font, shown)) + keys + iconWidth + (menus::compact() ? 36 : idealHeight + 30);
 }
 
 namespace
@@ -2391,8 +2463,10 @@ void LookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<in
                                      bool isTicked, bool hasSubMenu, const juce::String& rawText, const juce::String& rawShortcutKeyText,
                                      const juce::Drawable* icon, const juce::Colour* textColourToUse)
 {
-    const auto text = menuKeyText (rawText);
-    const auto shortcutKeyText = ui::keytext::chordText (rawShortcutKeyText);
+    // (issue #405, round 190vm: "Label\tKeys" draws its keys in the key column, as a shortcutKeyDescription does)
+    const auto split = menus::splitKeyColumn (menuKeyText (rawText), rawShortcutKeyText);
+    const auto& text = split.label;
+    const auto shortcutKeyText = ui::keytext::chordText (split.keys);
     const auto look = menus::colours();
     if (isSeparator)
     {
@@ -2442,7 +2516,7 @@ void LookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<in
     if (shortcutKeyText.isNotEmpty())
     {
         // FL's shortcut column: right-aligned, italic, a step smaller; white under the mouse as FL's
-        const auto keyFont = labelFont (type::small).italicised();
+        const auto keyFont = menus::keyColumnFont();
         g.setColour (! isActive ? look.disabled : hot ? look.hoverText : look.shortcut);
         g.setFont (keyFont);
         g.drawText (shortcutKeyText, content.removeFromRight (juce::roundToInt (juce::GlyphArrangement::getStringWidth (keyFont, shortcutKeyText)) + 4),
@@ -3057,9 +3131,9 @@ void LookAndFeel::drawFileBrowserRow (juce::Graphics& g, int width, int height, 
     auto iconKind = Icon::file;
     if (isDirectory)
         iconKind = Icon::folder;
-    else if (file.hasFileExtension ("wav;aif;aiff;flac;ogg;mp3;wv"))
+    else if (isSampleExtension (file.getFileExtension().toStdString()))
         iconKind = Icon::audioFile;
-    else if (file.hasFileExtension ("lynx;flp;als;flm;dawproj;dawproject;blx;mod;xm;s3m;it"))
+    else if (file.hasFileExtension ("lynx;flp;als;flm;dawproj;dawproject;blx;mod;xm;s3m;it;mmp;mmpz"))
         iconKind = Icon::project;
     else if (file.hasFileExtension ("mid;midi"))
         iconKind = Icon::pianoRoll;

@@ -28,7 +28,7 @@ struct GeneralOptions
     bool waveSpectral = false, waveStereo = false;
     int noteNames = 0;          // notenames::Style: English, Germanic, Solfège (round 165f)
     bool noteFlats = false;     // black notes as flats
-    bool noteNamesEveryKey = false; // the Piano roll names every key (LYNX, round 170a; off as notenames::everyKey, round 190qx)
+    bool noteNamesEveryKey = false; // the Piano roll names every key (LYNX, round 170a; off as notenames::everyKey, round 190qx; = Key labels › All notes since round 190vt)
     bool rackPlayheadColumn = true; // the Channel Rack's playhead column + bar marks (LYNX, round 170a)
     bool rackStepsChannelColour = true; // lit Channel Rack steps in their channel's colour (LYNX, round 170a2)
     bool splash = true, startupSound = true, scanAtStart = true;
@@ -96,6 +96,8 @@ struct SettingsHooks
     std::function<GeneralOptions()> getGeneral;
     std::function<void (const GeneralOptions&)> setGeneral; // applies and saves
     std::function<void()> manageShortcuts, managePlugins;
+    std::function<int()> shortcutSet;            // issue #412 (round 190vq): keys::ShortcutSet, 0 = FL Studio
+    std::function<void (int)> setShortcutSet;    // saves it and reloads the key map
     std::function<void()> midiChanged;                   // the MIDI settings were changed (the engine already has them)
     // runs one of the main window's actions by id ("playlist.automationLanes"): the LYNX extras page switches a view
     // option exactly as its menu item does (round 190am)

@@ -34,6 +34,16 @@ inline bool shown = false;
 // which rows (the section's right-click menu): the returns, the Master
 inline bool returnsShown = true;
 inline bool masterShown = true;
+// Issue #410 (round 190vm, yannikthegenius): where the section sits and how it scrolls (the section's right-click menu;
+// ui-options.txt mixerRowsTop / mixerRowsPinned / mixerRowsRowHeight). At the bottom (Live's and Bitwig's place, the
+// default) or at the top, under the ruler's lanes. Pinned (the default): it stays in view while the tracks scroll; unpinned:
+// it scrolls with the tracks, after the last one (bottom) or before the first one (top), and takes no room when scrolled
+// away. Row height: 24…120 px (48 by default); dragging the section's divider when unpinned sets it.
+inline bool atTop = false;
+inline bool pinned = true;
+inline int rowHeight = 48;
+constexpr int minRowHeight = 24, maxRowHeight = 120;
+inline int clampRowHeight (int h) noexcept { return std::clamp (h, minRowHeight, maxRowHeight); }
 
 inline bool validInsert (const Song& song, int insert) noexcept { return insert > 0 && insert < (int) song.mixer.size(); }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Points the AppImage's fixed update address (update/.htaccess on lynx-share.com) at a published release, after checking
 # that release's files. It changes that one file on the site, no deploy. Run it from the release checklist.
-# usage: scripts/publish-appimage-update.sh v0.1.25-alpha [--check-only]
+# usage: scripts/publish-appimage-update.sh v0.1.34-beta [--check-only]
 # A release with an arm64 AppImage (LYNX-<label>-aarch64.AppImage, from 0.1.31) also gets its own address,
 # update/LYNX-aarch64.AppImage.zsync, checked the same way (round 190oy).
 # Anything wrong: exit 1 with the address left as it was.

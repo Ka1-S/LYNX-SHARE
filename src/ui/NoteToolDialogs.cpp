@@ -4,6 +4,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <string_view>
 
 #include "core/FlArpeggiator.h"
 #include "core/NoteTools.h"
@@ -159,6 +160,9 @@ struct Control
     // (round 190ct) shares the row of the control before it, to its right (FL's "Key / scale" row: key + list)
     bool joinPrevious = false;
     int indent = 0; // pixels the label moves right (an option that belongs to the row above, as FL draws it)
+    // (round 190vq, issue #411) a slider drawn as FL's knob: its value pops up while it turns. Knobs that follow one another
+    // with joinPrevious share one row (FL's chopper "Levels" row), each with its name under it in small capitals
+    bool knob = false;
     // (round 190ct) fills a choice box itself (headings and separators, as FL's chord / scale list); the selected
     // index counts the items only
     std::function<void (juce::ComboBox&)> fill;
@@ -233,6 +237,8 @@ public:
         ui::dialog::styleButton (acceptButton, true); // (WG-6: Reset | Cancel | Accept, the one accent button at the far right)
         acceptButton.onClick = [this] { accept(); };
         resetButton.onClick = [this] { resetControls(); };
+        if (tool == NoteTool::riffMachine) // (round 190vt: FL's "Start over" hint on the button that does it here)
+            resetButton.setTooltip (tr ("Reset all steps"));
         cancelButton.onClick = [this] { close(); };
 
         if (hasExtraButton())
@@ -241,12 +247,14 @@ public:
                                        : tool == NoteTool::chordProgression ? tr ("Generate")
                                                                             : tr ("New variation"));
             extraButton.onClick = [this] { extraAction(); };
+            if (tool == NoteTool::riffMachine) // (round 190vt, QW-F14: FL's hints)
+                extraButton.setTooltip (tr ("Randomize all steps"));
             addAndMakeVisible (extraButton);
         }
 
         int height = 92 + 44 + titleGrowth + (hasExtraButton() ? rowHeight : 0);
         for (const auto& c : controls)
-            height += c.kind == Control::header ? headerHeight : c.joinPrevious ? 0 : rowHeight;
+            height += c.kind == Control::header ? headerHeight : c.joinPrevious ? 0 : c.knob ? knobRowHeight : rowHeight;
         if (stripView != nullptr) // (round 190kd: FL's chord viewer above the options, as wide as FL's tool)
             height += stripView->preferredHeight() + 6;
 
@@ -319,6 +327,34 @@ public:
             if (controls[c].joinPrevious)
                 continue; // placed with the control before it
 
+            if (controls[c].knob) // (round 190vq: FL's knobs, a row of them when the next ones join it)
+            {
+                auto row = area.removeFromTop (knobRowHeight).reduced (0, 3);
+                std::size_t end = c + 1;
+                while (end < controls.size() && controls[end].knob && controls[end].joinPrevious)
+                    ++end;
+                const auto rowLabel = row.removeFromLeft (labelColumn).withTrimmedLeft (controls[c].indent);
+                if (end == c + 1)
+                {
+                    // (a knob alone, FL's Time mul: in the first column of the Levels row below, at the Levels knobs' size)
+                    labels[c]->setBounds (rowLabel);
+                    const auto size = row.getHeight() - 14;
+                    editors[c]->setBounds (row.removeFromLeft (60).withSizeKeepingCentre (juce::jmin (60, size), size));
+                    continue;
+                }
+                knobRowLabel.setBounds (rowLabel);
+                const auto width = juce::jmin (60, row.getWidth() / (int) (end - c));
+                for (auto k = c; k < end; ++k)
+                {
+                    auto cell = row.removeFromLeft (width);
+                    // (the name may be wider than its knob: "MOD X" in a 40 px cell; it takes some of its neighbours' margins,
+                    // never narrowed, #379)
+                    labels[k]->setBounds (cell.removeFromBottom (14).expanded (juce::jmax (0, (64 - width) / 2), 0));
+                    editors[k]->setBounds (cell.withSizeKeepingCentre (juce::jmin (cell.getWidth(), cell.getHeight()), cell.getHeight()));
+                }
+                continue;
+            }
+
             auto row = area.removeFromTop (rowHeight).reduced (0, 3);
             labels[c]->setBounds (row.removeFromLeft (labelColumn).withTrimmedLeft (controls[c].indent));
             if (c + 1 < controls.size() && controls[c + 1].joinPrevious && editors[c] != nullptr && editors[c + 1] != nullptr)
@@ -346,7 +382,8 @@ public:
     }
 
 private:
-    static constexpr int rowHeight = 30, headerHeight = 26;
+    static constexpr int rowHeight = 30, headerHeight = 26, knobRowHeight = 58;
+    juce::Label knobRowLabel; // (round 190vq) the name of a row of knobs (FL's chopper: "Levels")
     // the title row (WG-6) is 21 px taller than the old 24 px title line under a 10 px margin
     static constexpr int titleGrowth = ui::dialog::titleRowHeight + 1 - 24;
     int labelColumn = 150; // (round 190oo WG-13: wider for long translations, see the constructor)
@@ -384,6 +421,12 @@ private:
             auto s = std::make_unique<PresetSlider> (juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight);
             s->presets = c.presets;
             s->setTextBoxStyle (juce::Slider::TextBoxRight, false, 78, 20);
+            if (c.knob) // (round 190vq: FL's knob; the value shows while it turns and as its tooltip)
+            {
+                s->setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+                s->setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+                s->setPopupDisplayEnabled (true, true, this);
+            }
             s->setRange (c.minimum, c.maximum, c.interval);
             s->setValue (c.initial, juce::dontSendNotification);
             s->setDoubleClickReturnValue (true, c.initial);
@@ -582,6 +625,45 @@ private:
         return first;
     }
 
+    // FL's chopper's Levels row (round 190vq, issue #411): six knobs in FL's order, 100 % by default
+    std::size_t addLevelKnobs()
+    {
+        knobRowLabel.setText (tr ("Levels"), juce::dontSendNotification);
+        knobRowLabel.setFont (theme::font (theme::type::body));
+        addAndMakeVisible (knobRowLabel);
+        std::size_t first = 0;
+        // FL draws each Levels knob's ring in its level's colour (purple, blue, green, lime, yellow, red)
+        static constexpr std::uint32_t rings[] { 0xff8a6cf0, 0xff4aa8e8, 0xff3cc88c, 0xff8cd23c, 0xffe8c23c, 0xffe85454 };
+        int ring = 0;
+        for (const auto* name : { "Pan", "Vel", "Rel", "Mod X", "Mod Y", "Pitch" })
+        {
+            Control k { Control::slider, tr (name).toUpperCase(), 0.0, 1.0, 0.01, 1.0, percent };
+            k.knob = true;
+            k.joinPrevious = std::string_view (name) != "Pan";
+            const auto at = add (k);
+            if (auto* knob = dynamic_cast<juce::Slider*> (editors[at].get()))
+                knob->setColour (juce::Slider::rotarySliderFillColourId, juce::Colour (rings[ring]));
+            ++ring;
+            labels[at]->setFont (theme::font (theme::type::small));
+            labels[at]->setJustificationType (juce::Justification::centred);
+            if (! k.joinPrevious)
+                first = at;
+        }
+        return first;
+    }
+
+    prtools::LevelStrengths levelKnobStrengths (std::size_t first) const
+    {
+        prtools::LevelStrengths s;
+        s.pan = (float) value (first);
+        s.velocity = (float) value (first + 1);
+        s.release = (float) value (first + 2);
+        s.modX = (float) value (first + 3);
+        s.modY = (float) value (first + 4);
+        s.pitch = (float) value (first + 5);
+        return s;
+    }
+
     prtools::LevelStrengths levelStrengths (std::size_t first) const
     {
         prtools::LevelStrengths s;
@@ -717,11 +799,29 @@ private:
                 break;
             }
             case NoteTool::chop:
-                add ({ Control::choice, tr ("Pattern"), 0, 0, 1, 0, {}, withBuiltIn (tr ("Piano roll grid"), scoreFolder ("Chopping").names) });
-                add ({ Control::choice, tr ("Time"), 1, 7, 1, 3, {}, { "x1/8", "x1/4", "x1/2", "x1", "x2", "x3", "x4" } });
-                add ({ Control::toggle, tr ("Keep on the song grid"), 0, 1, 1, 1 });
-                levelsAt = addLevelStrengths();
+            {
+                // FL's chopper (TPRSliceForm, REA_rodada83 §2; round 190vq, issue #411): FL's names, its "Default" pattern
+                // (Chopping\Default.fsc of the user's FL, four 1/16 notes a beat) chosen at the start and by Reset when it is
+                // there, Time mul x1, Absolute pattern on, Group notes off, the levels at 100 %
+                const auto& chopping = scoreFolder ("Chopping");
+                const auto flDefault = chopping.names.indexOf ("Default");
+                add ({ Control::choice, tr ("Pattern"), 0, 0, 1, flDefault >= 0 ? (double) (flDefault + 1) : 0.0, {}, withBuiltIn (tr ("Piano roll grid"), chopping.names) });
+                // FL's window (TPRSliceForm, issue #411's shot): the Time mul knob (7 places), the Levels knobs in one row (PAN,
+                // VEL, REL, MOD X, MOD Y, PITCH, 100 %), then the two switches
+                header (tr ("Options")); // (FL's "Options" fold under the pattern row)
+                Control timeMul { Control::slider, tr ("Time mul"), 1.0, 7.0, 1.0, 4.0, [] (double v) {
+                    static const char* names[] { "x1/8", "x1/4", "x1/2", "x1", "x2", "x3", "x4" };
+                    return juce::String (names[juce::jlimit (1, 7, juce::roundToInt (v)) - 1]);
+                } };
+                timeMul.knob = true;
+                const auto timeMulAt = add (timeMul);
+                if (auto* knob = dynamic_cast<juce::Slider*> (editors[timeMulAt].get()))
+                    knob->setColour (juce::Slider::rotarySliderFillColourId, theme::colour::accent); // (FL: its one coloured mark)
+                levelsAt = addLevelKnobs();
+                add ({ Control::toggle, tr ("Absolute pattern"), 0, 1, 1, 1 });
+                add ({ Control::toggle, tr ("Group notes"), 0, 1, 1, 0 });
                 break;
+            }
             case NoteTool::flam:
             {
                 const auto preset = add ({ Control::choice, tr ("Preset"), 0, 4, 1, 3, {},
@@ -831,8 +931,8 @@ private:
                 add ({ Control::toggle, tr ("2. Chords"), 0, 1, 1, 1 });
                 add ({ Control::choice, tr ("Chord shape"), 0, 0, 1, 0, {}, chord });
                 add ({ Control::toggle, tr ("3. Arpeggio"), 0, 1, 1, 0 });
-                add ({ Control::toggle, tr ("4. Humanize levels"), 0, 1, 1, 0 });
-                add ({ Control::toggle, tr ("5. Mirror"), 0, 1, 1, 0 });
+                add ({ Control::toggle, tr ("4. Mirror"), 0, 1, 1, 0 });          // (round 190vt: FL's order, Mirror before Levels)
+                add ({ Control::toggle, tr ("5. Humanize levels"), 0, 1, 1, 0 });
                 add ({ Control::toggle, tr ("6. Articulation"), 0, 1, 1, 1 });
                 add ({ Control::toggle, tr ("7. Groove"), 0, 1, 1, 0 });
                 add ({ Control::toggle, tr ("8. Fit to the scale"), 0, 1, 1, 1 });
@@ -841,6 +941,23 @@ private:
                 for (std::size_t s = 1; s < notetools::scales().size(); ++s)
                     scaleNames.add (tr (notetools::scales()[s].name));
                 add ({ Control::choice, tr ("Scale"), 0, 0, 1, 0, {}, scaleNames });
+                // round 190vt (QW-F14): FL's step captions ("Step 4. Flips / mirrors"...) and its option's hint, as the
+                // rows' hints
+                const std::pair<std::size_t, const char*> captions[] { { 1, TR_NOOP ("Work as effect on the existing score") },
+                                                                       { 3, TR_NOOP ("Creates the progression") },
+                                                                       { 5, TR_NOOP ("Turns into chord progression") },
+                                                                       { 7, TR_NOOP ("Adds arpeggiation") },
+                                                                       { 8, TR_NOOP ("Flips / mirrors") },
+                                                                       { 9, TR_NOOP ("Humanizes note levels") },
+                                                                       { 10, TR_NOOP ("Interprets performance") },
+                                                                       { 11, TR_NOOP ("Adds groove") },
+                                                                       { 12, TR_NOOP ("Restricts & transposes") } };
+                for (const auto& [row, text] : captions)
+                {
+                    labels[row]->setTooltip (tr (text));
+                    if (auto* t = dynamic_cast<juce::SettableTooltipClient*> (editors[row].get()))
+                        t->setTooltip (tr (text));
+                }
                 break;
             }
             case NoteTool::euclidean:
@@ -1230,9 +1347,10 @@ private:
                     break;
                 }
                 prtools::ChopOptions o;
-                o.timeMul = intValue (1) + 1;
-                o.absolute = on (2);
-                o.levels = levelStrengths (levelsAt);
+                o.timeMul = intValue (levelsAt - 1); // (the Time mul knob, just before the Levels row)
+                o.levels = levelKnobStrengths (levelsAt);
+                o.absolute = on (levelsAt + 6);
+                o.groupNotes = on (levelsAt + 7);
                 prtools::chop (p, indices, *pattern, o);
                 break;
             }
@@ -1409,8 +1527,11 @@ private:
             setValue (4, r.nextInt (juce::jmax (1, getCombo (4)->getNumItems())));
             setValue (6, r.nextInt (juce::jmax (1, getCombo (6)->getNumItems())));
             setValue (7, r.nextBool() ? 1 : 0);
-            setValue (8, r.nextBool() ? 1 : 0);
-            setValue (9, r.nextInt (3) == 0 ? 1 : 0);
+            // (round 190vt: Mirror is row 8 and Levels row 9 now; the dice are drawn in the old order, so a seed throws the same)
+            const auto levelsOn = r.nextBool();
+            const auto mirrorOn = r.nextInt (3) == 0;
+            setValue (8, mirrorOn ? 1 : 0);
+            setValue (9, levelsOn ? 1 : 0);
             setValue (11, r.nextBool() ? 1 : 0);
             dice.progressionMul = 3 + r.nextInt (3);
             dice.arpDirection = r.nextInt (4);
@@ -1437,8 +1558,9 @@ private:
                                    : tr ("Replaces {0} notes of the selected channel. Accept keeps the result as one undo step.",
                                          { juce::String ((int) indices.size()) });
         else
-            text = tr ("{0} notes. Changes are heard and seen right away; Accept keeps them as one undo step.",
-                       { juce::String ((int) indices.size()) });
+            text = indices.size() == 1 ? tr ("1 note. Changes are heard and seen right away; Accept keeps them as one undo step.")
+                                       : tr ("{0} notes. Changes are heard and seen right away; Accept keeps them as one undo step.",
+                                             { juce::String ((int) indices.size()) });
 
         if (status.isNotEmpty())
             text = status;

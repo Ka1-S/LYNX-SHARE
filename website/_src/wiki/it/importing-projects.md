@@ -1,11 +1,11 @@
 ---
-source: e4783aa589
+source: f8439fbe82
 ---
-`File › Apri...` (`Ctrl+O`) apre i progetti `.lynx` di LYNX SHARE e anche i file `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` e moduli tracker (`.mod`, `.xm`, `.s3m`, `.it`). Un progetto di un altro programma è un'importazione: diventa un nuovo progetto LYNX SHARE non salvato, e il file originale non viene mai scritto.
+`File › Apri...` (`Ctrl+O`) apre i progetti `.lynx` di LYNX SHARE e anche i file `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` e moduli tracker (`.mod`, `.xm`, `.s3m`, `.it`). Un progetto di un altro programma è un'importazione: diventa un nuovo progetto LYNX SHARE non salvato, e il file originale non viene mai scritto.
 
 ## Aprire un progetto di un altro programma
 
-1. Scegli `File › Apri...` e seleziona il file `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` o di modulo tracker (`.mod`, `.xm`, `.s3m`, `.it`).
+1. Scegli `File › Apri...` e seleziona il file `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` o di modulo tracker (`.mod`, `.xm`, `.s3m`, `.it`).
 2. Aspetta mentre LYNX SHARE cerca i plugin e i sample del progetto.
 3. Se qualcosa non è stato trovato, si apre la finestra `File mancanti`. Indicale dove sono i tuoi sample, oppure chiudila.
 4. La barra del titolo ora mostra da dove viene il progetto, per esempio "(importato da FL Studio)".
@@ -22,6 +22,7 @@ source: e4783aa589
 | `.band` (GarageBand 10, GarageBand per iOS) | Tracce, regioni MIDI e audio, tempo, indicazione di tempo, tonalità, sezioni come marker, livello, pan e mute, come tracce del flusso semplice. Strumenti Sampler creati in GarageBand per iOS | Le tracce di strumento suonano con il synth e la batteria integrati. Le regioni di Drummer, le cartelle di take e i cambi di tempo vengono elencati. I progetti di GarageBand 11 e precedenti non sono leggibili |
 | `.blx` (BandLab) | Tracce, regioni MIDI e audio con i loro loop, tempo, indicazione di tempo, tonalità, volume, pan e mute, automazione di volume e pan, e gli effetti comuni, come tracce del flusso semplice | Le tracce di strumento suonano con il synth e la batteria integrati. Gli altri effetti e il preset Mastering vengono lasciati fuori ed elencati. Testato solo su progetti inventati |
 | `.mid` | Note, indicazioni di tempo e ogni cambio di tempo | Un file MIDI non contiene suoni: i canali ricevono il synth di LYNX SHARE o un canale MIDI Out |
+| `.mmp`, `.mmpz` (LMMS 1.2 e 1.3) | Tracce e pattern del Song Editor, l'editor Beat/Bassline come pattern, tracce di campioni, automazione di volume, pan, pitch, livelli del mixer e tempo, il mixer FX con i send; TripleOscillator su 3x Osc, AudioFileProcessor sul Sampler, Kicker su LYNX Kick, Sf2 Player su LYNX Soundfont, VeSTige come plugin VST | Gli altri strumenti diventano canali Sampler vuoti; gli effetti LADSPA, la maggior parte degli effetti LMMS, i campioni DrumSynth, i controller e i pitch bend delle note sono elencati nel report di importazione |
 | `.mod`, `.xm`, `.s3m`, `.it` (moduli tracker) | Gli strumenti come canali Sampler con i loro sample, i pattern, la lista d'ordine come Playlist, velocità e tempo, volume delle note, pan, ritardo e taglio; i cambi di volume e di pan come eventi del canale (MOD e XM), e slide, vibrato, arpeggi e inviluppi di intonazione come curve di intonazione delle note | Gli altri effetti e gli inviluppi degli strumenti sono conteggiati nel report di importazione. `Vista › Tracker` modifica le note alla maniera di un tracker |
 | `.zip` | Il pacchetto di loop zippato di FL Studio, o un progetto esportato con i suoi sample: estratto in una cartella a parte, poi si apre il progetto al suo interno con i suoi sample | |
 

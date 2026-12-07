@@ -1,4 +1,5 @@
 #include "core/PhysicalModels.h"
+#include "core/Utf8Path.h"
 #include "core/Vfx.h"
 #include "core/DrumParamRanges.h"
 #include "core/HostSlide.h"
@@ -1868,12 +1869,12 @@ std::unique_ptr<BooBassTables> booBassTablesFor (const std::string& saved)
 
 std::unique_ptr<BooBassTables> loadBooBassTables (const std::string& path)
 {
-    std::ifstream in (path, std::ios::binary);
+    std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (! in) // FL-style path on a system with '/' separators (the command-line tools on Linux)
     {
         auto local = path;
         std::replace (local.begin(), local.end(), '\\', '/');
-        in.open (local, std::ios::binary);
+        in.open (upath::fromUtf8 (local), std::ios::binary);
     }
     if (! in)
         return nullptr;

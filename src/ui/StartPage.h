@@ -27,6 +27,10 @@ struct Host
     std::function<void (const juce::String& path)> open;
     std::function<void()> newProject;            // the New project dialog
     std::function<void (int)> newFromTemplate;   // an index into `templates`
+    // issue #418 (round 190vm): the user's order of the templates (their names; empty: the list's own). `saveOrder` keeps a
+    // new one (null: the order lasts while the page is open: shots, tests)
+    std::vector<std::string> templateOrder;
+    std::function<void (const std::vector<std::string>&)> saveOrder;
     std::function<void()> openDialog;            // File › Open...
     std::function<void()> close;                 // Esc / ×: the project behind stays
     bool showAtStart = false;
@@ -45,6 +49,10 @@ std::unique_ptr<juce::Component> makeCard (Host host);
 void typeForSnapshot (juce::Component& cardOrOverlay, const juce::String& text);
 int shownRowsForSnapshot (juce::Component& cardOrOverlay);
 void selectRowForSnapshot (juce::Component& cardOrOverlay, int row);
+// issue #418: the template rows' names as shown, and a move of row `from` to `to` (rows of the templates, 0 = the first
+// template under "New project...") as a drag or the row's menu makes it
+juce::StringArray templateRowsForSnapshot (juce::Component& cardOrOverlay);
+void moveTemplateForSnapshot (juce::Component& cardOrOverlay, int from, int to);
 bool openSelectedForSnapshot (juce::Component& cardOrOverlay); // as Enter
 juce::TextEditor* searchBoxForSnapshot (juce::Component& cardOrOverlay);
 } // namespace lynx::startpageui

@@ -1,3 +1,4 @@
+#include "core/SampleFiles.h"
 #include "ui/DirectWaveEditor.h"
 #include "engine/SafeWrite.h"
 #include "ui/FileChoosers.h"
@@ -412,6 +413,17 @@ public:
             selectZone (arg.getIntValue(), false, false);
             return "OK";
         }
+        if (word == "key") // round 190vt: "key up|down [shift]" as the zone grid gets it; answers "<current> <selected rows>"
+        {
+            const auto shift = arg.contains ("shift");
+            grid.keyPressed (juce::KeyPress (arg.startsWith ("up") ? juce::KeyPress::upKey : juce::KeyPress::downKey,
+                                             shift ? juce::ModifierKeys::shiftModifier : 0, 0));
+            juce::String rows;
+            for (int z = 0; z < (int) selected.size(); ++z)
+                if (selected[(std::size_t) z])
+                    rows << (rows.isEmpty() ? "" : ",") << z;
+            return juce::String (currentZone) + " " + rows;
+        }
         if (word == "add")
         {
             addSamples ({ arg }, false);
@@ -641,6 +653,7 @@ private:
     {
         addAndMakeVisible (grid);
         grid.owner = this;
+        grid.setWantsKeyboardFocus (true); // (round 190vt: Up / Down pick the zone)
         addAndMakeVisible (keyMap);
         keyMap.owner = this;
         ui::setHint (keyMap, tr ("Zone map: drag a zone to move its keys and velocities (Alt: the root too), its corner squares to resize it"));
@@ -1718,7 +1731,7 @@ private:
 
     void chooseSamples (bool replace)
     {
-        chooser = lynx::ui::makeFileChooser (replace ? tr ("Replace sample(s)...") : tr ("Add sample(s)..."), folder, "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.aac");
+        chooser = lynx::ui::makeFileChooser (replace ? tr ("Replace sample(s)...") : tr ("Add sample(s)..."), folder, lynx::sampleFileWildcard());
         juce::Component::SafePointer<DirectWaveEditor> self (this);
         lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
                                  [self, replace] (const juce::FileChooser& fc) {
@@ -2039,7 +2052,7 @@ private:
         std::sort (files.entries.begin(), files.entries.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
         std::vector<juce::File> list;
         for (const auto& c : folder.findChildFiles (juce::File::findFiles, false))
-            if (c.hasFileExtension ("wav;aif;aiff;flac;ogg;mp3;dwp;dwb;sfz;sf2;sf3;gig;nki"))
+            if (c.hasFileExtension (lynx::sampleFileExtensionList().c_str()) || c.hasFileExtension ("dwp;dwb;sfz;sf2;sf3;gig;nki"))
                 list.push_back (c);
         std::sort (list.begin(), list.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
         files.entries.insert (files.entries.end(), list.begin(), list.end());
@@ -2221,8 +2234,30 @@ private:
             return y < head ? -1 : scroll + (y - head) / head;
         }
 
+        // FL 2026 26.1 (#21913, round 190vt QW-F6): Up / Down select the previous / next zone and make it the zone the
+        // pages edit, as a click on its row (Shift extends the selection as Shift+click); the row scrolls into view
+        bool keyPressed (const juce::KeyPress& key) override
+        {
+            const auto up = key.isKeyCode (juce::KeyPress::upKey), down = key.isKeyCode (juce::KeyPress::downKey);
+            const auto mods = key.getModifiers();
+            if ((! up && ! down) || mods.isCommandDown() || mods.isAltDown() || owner->prog.zones.empty())
+                return false;
+            const auto count = (int) owner->prog.zones.size();
+            const auto to = std::clamp (owner->currentZone + (up ? -1 : 1), 0, count - 1);
+            owner->selectZone (to, false, mods.isShiftDown());
+            const auto head = juce::roundToInt (rowHeight * scale);
+            const auto visible = juce::jmax (1, (getHeight() - head) / juce::jmax (1, head));
+            if (to < scroll)
+                scroll = to;
+            else if (to >= scroll + visible)
+                scroll = to - visible + 1;
+            repaint();
+            return true;
+        }
+
         void mouseDown (const juce::MouseEvent& e) override
         {
+            grabKeyboardFocus(); // (round 190vt: the arrow keys then walk the zones)
             const auto row = rowAt (e.y);
             if (row >= 0 && row < (int) owner->prog.zones.size())
             {

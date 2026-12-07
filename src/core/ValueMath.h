@@ -197,6 +197,21 @@ struct WheelScrollLatch
     bool scrolling (double nowMs) const noexcept { return nowMs >= lastScrollMs && nowMs - lastScrollMs < holdMs; }
 };
 
+// Round 190vy (issue #437, "scrolling the Theme page changes the Adjustments knobs under the pointer"): a wheel gesture
+// belongs to what it started on, as in macOS and browsers. A gesture begins with the first wheel event after `gapMs`
+// without any (a trackpad's inertia events arrive well inside that); `begins` says whether this event starts one.
+struct WheelGestureLatch
+{
+    static constexpr double gapMs = 300.0;
+    double lastEventMs = -1.0e12;
+    bool begins (double nowMs) noexcept
+    {
+        const bool starts = ! (nowMs >= lastEventMs && nowMs - lastEventMs < gapMs);
+        lastEventMs = nowMs;
+        return starts;
+    }
+};
+
 inline double snapToInterval (double value, double minimum, double interval) noexcept
 {
     return interval > 0.0 ? minimum + std::round ((value - minimum) / interval) * interval : value;

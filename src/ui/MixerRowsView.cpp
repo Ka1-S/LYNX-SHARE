@@ -20,8 +20,27 @@ MixerRowsView::MixerRowsView (AudioEngine& e, PlaylistComponent& p) : engine (e)
 
 int MixerRowsView::contentHeight() const
 {
-    return dividerHeight + (int) rows.size() * rowHeight;
+    return dividerHeight + (int) rows.size() * rowHeight();
 }
+
+juce::Rectangle<int> MixerRowsView::dividerArea() const
+{
+    return mixerrows::atTop ? juce::Rectangle<int> (0, sectionHeight() - dividerHeight, getWidth(), dividerHeight) : juce::Rectangle<int> (0, 0, getWidth(), dividerHeight);
+}
+
+// issue #410 (round 190vm): unpinned, the section scrolls with the tracks; the Playlist gives this view the part in view
+// (its bounds) and how far the section's top lies above it (the offset): drawing and the mouse work in the section's own
+// coordinates
+void MixerRowsView::setSection (int height, int contentOffset)
+{
+    if (height == section && contentOffset == offset)
+        return;
+    section = height;
+    offset = contentOffset;
+    repaint();
+}
+
+int MixerRowsView::rowsTop() const { return mixerrows::atTop ? 0 : dividerHeight; }
 
 void MixerRowsView::refresh()
 {
@@ -39,8 +58,8 @@ void MixerRowsView::refresh()
 juce::Rectangle<int> MixerRowsView::rowArea (int r) const
 {
     const auto n = juce::jmax (1, (int) rows.size());
-    const auto h = juce::jlimit (24, rowHeight, (getHeight() - dividerHeight) / n);
-    return { 0, dividerHeight + r * h, getWidth(), h };
+    const auto h = juce::jlimit (juce::jmin (24, rowHeight()), rowHeight(), (sectionHeight() - dividerHeight) / n);
+    return { 0, rowsTop() + r * h, getWidth(), h };
 }
 
 std::pair<int, int> MixerRowsView::slotDropAt (juce::Point<int> local) const
@@ -107,11 +126,13 @@ void MixerRowsView::paint (juce::Graphics& g)
     const auto& song = engine.getSong();
     g.fillAll (colour::bg1);
     // the divider (as the Pattern Blocks section's): a grip in the middle
+    g.setOrigin (0, -offset); // (issue #410: unpinned, the part of the section in view)
+    const auto divider = dividerArea(); // (issue #410: under the rows at the top of the Playlist)
     g.setColour (colour::bg3);
-    g.fillRect (0, 0, getWidth(), dividerHeight);
+    g.fillRect (divider);
     g.setColour (colour::textSecondary.withAlpha (0.6f));
-    g.fillRect (getWidth() / 2 - 14, 1, 28, 1);
-    g.fillRect (getWidth() / 2 - 14, 3, 28, 1);
+    g.fillRect (getWidth() / 2 - 14, divider.getY() + 1, 28, 1);
+    g.fillRect (getWidth() / 2 - 14, divider.getY() + 3, 28, 1);
 
     const auto gridX = playlist.headerWidth;
     const auto right = getWidth() - playlist.scrollBarSize;
@@ -189,7 +210,7 @@ void MixerRowsView::paint (juce::Graphics& g)
         if (x >= (float) gridX && x < (float) right)
         {
             g.setColour (colour::playhead);
-            g.fillRect (juce::Rectangle<float> (x - 0.5f, (float) dividerHeight, 1.5f, (float) (getHeight() - dividerHeight)));
+            g.fillRect (juce::Rectangle<float> (x - 0.5f, (float) rowsTop(), 1.5f, (float) (sectionHeight() - dividerHeight)));
         }
     }
 }
@@ -212,12 +233,12 @@ bool MixerRowsView::step (double playheadTick)
         }
         moving = moving || now[0] > 0.0f || now[1] > 0.0f || now[2] > 0.0f || now[3] > 0.0f;
         if (changed)
-            repaint (meterArea (r));
+            repaint (inView (meterArea (r)));
     }
     if (playheadTick != shownPlayhead)
     {
         const auto column = [this] (double t) {
-            return t < 0.0 ? juce::Rectangle<int>() : juce::Rectangle<int> ((int) std::floor (playlist.tickToX (t)) - 2, dividerHeight, 5, getHeight() - dividerHeight);
+            return t < 0.0 ? juce::Rectangle<int>() : inView (juce::Rectangle<int> ((int) std::floor (playlist.tickToX (t)) - 2, rowsTop(), 5, sectionHeight() - dividerHeight));
         };
         const auto before = column (shownPlayhead), after = column (playheadTick);
         shownPlayhead = playheadTick;
@@ -232,29 +253,60 @@ bool MixerRowsView::step (double playheadTick)
 void MixerRowsView::mouseDown (const juce::MouseEvent& e)
 {
     drag = Drag::none;
-    const auto p = e.getPosition();
-    if (p.y < dividerHeight)
+    const auto p = e.getPosition().translated (0, offset); // (issue #410: the section's own coordinates)
+    if (dividerArea().contains (p) && ! e.mods.isPopupMenu())
     {
-        drag = Drag::divider;
-        dragStartHeight = getHeight();
+        // pinned: the section's height (as before); unpinned (issue #410): the rows' height
+        drag = mixerrows::pinned ? Drag::divider : Drag::rowHeight;
+        dragStartHeight = sectionHeight();
+        dragStartRowHeight = rowHeight();
         return;
     }
     if (e.mods.isPopupMenu())
     {
         juce::PopupMenu menu;
         menu.addSectionHeader (tr ("Mixer rows (LYNX)"));
-        menu.addItem (tr ("Returns"), true, mixerrows::returnsShown, [this] {
-            mixerrows::returnsShown = ! mixerrows::returnsShown;
+        // round 190vl (#403): unticking the last row shown (the Master of a song without returns) left the section empty
+        // while its switch stayed on, and switching it on again showed nothing (the choice is saved): that untick now
+        // hides the mixer rows, as "Hide the mixer rows" does, and the rows keep their choice for the next time.
+        // (A SafePointer: the menu is asynchronous.)
+        const auto toggle = [safe = juce::Component::SafePointer<MixerRowsView> (this)] (bool& which) {
+            if (safe == nullptr)
+                return;
+            which = ! which;
+            if (mixerrows::rows (safe->engine.getSong()).empty())
+            {
+                which = ! which;
+                workflowextras::setExtra ("playlist.mixerRows", false);
+                return;
+            }
+            safe->playlist.refreshViewOptions();
+            if (workflowextras::onChanged)
+                workflowextras::onChanged();
+        };
+        menu.addItem (tr ("Returns"), true, mixerrows::returnsShown, [toggle] { toggle (mixerrows::returnsShown); });
+        menu.addItem (tr ("Master"), true, mixerrows::masterShown, [toggle] { toggle (mixerrows::masterShown); });
+        // issue #410 (round 190vm): the place, pinned or scrolling, the rows' height
+        menu.addSeparator();
+        const auto changed = [this] {
             playlist.refreshViewOptions();
             if (workflowextras::onChanged)
                 workflowextras::onChanged();
+        };
+        menu.addItem (tr ("At the bottom of the Playlist"), true, ! mixerrows::atTop, [changed] { mixerrows::atTop = false; changed(); });
+        menu.addItem (tr ("At the top of the Playlist"), true, mixerrows::atTop, [changed] { mixerrows::atTop = true; changed(); });
+        menu.addItem (tr ("Pinned (stays in view while the tracks scroll)"), true, mixerrows::pinned, [changed] {
+            mixerrows::pinned = ! mixerrows::pinned;
+            changed();
         });
-        menu.addItem (tr ("Master"), true, mixerrows::masterShown, [this] {
-            mixerrows::masterShown = ! mixerrows::masterShown;
-            playlist.refreshViewOptions();
-            if (workflowextras::onChanged)
-                workflowextras::onChanged();
-        });
+        juce::PopupMenu heights;
+        for (const auto& [label, h] : { std::pair<const char*, int> { TR_NOOP ("Small"), 32 }, { TR_NOOP ("Normal"), 48 }, { TR_NOOP ("Large"), 72 },
+                                        { TR_NOOP ("Extra large"), 96 } })
+            heights.addItem (tr (label), true, rowHeight() == h, [changed, h = h] {
+                mixerrows::rowHeight = h;
+                changed();
+            });
+        menu.addSubMenu (tr ("Row height"), heights);
         menu.addSeparator();
         menu.addItem (tr ("Hide the mixer rows"), [] { workflowextras::setExtra ("playlist.mixerRows", false); });
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
@@ -299,7 +351,7 @@ void MixerRowsView::mouseDown (const juce::MouseEvent& e)
             if (insert >= 0 && insert < (int) s.mixer.size())
                 s.mixer[(std::size_t) insert].volume = v;
         });
-        repaint (rowArea (r));
+        repaint (inView (rowArea (r)));
         return;
     }
     if (p.x < playlist.headerWidth && onSelectInsert)
@@ -310,7 +362,19 @@ void MixerRowsView::mouseDrag (const juce::MouseEvent& e)
 {
     if (drag == Drag::divider)
     {
-        playlist.setMixerRowsHeight (dragStartHeight - e.getDistanceFromDragStartY());
+        // (issue #410: at the top of the Playlist the divider is below the rows: dragging down makes the section taller)
+        playlist.setMixerRowsHeight (dragStartHeight + (mixerrows::atTop ? 1 : -1) * e.getDistanceFromDragStartY());
+        return;
+    }
+    if (drag == Drag::rowHeight) // (issue #410, unpinned: the divider sets the rows' height)
+    {
+        const auto n = juce::jmax (1, (int) rows.size());
+        const auto h = mixerrows::clampRowHeight (dragStartRowHeight + (mixerrows::atTop ? 1 : -1) * e.getDistanceFromDragStartY() / n);
+        if (h != mixerrows::rowHeight)
+        {
+            mixerrows::rowHeight = h;
+            playlist.refreshViewOptions();
+        }
         return;
     }
     if (drag == Drag::fader && dragRow >= 0 && dragRow < (int) rows.size())
@@ -322,7 +386,7 @@ void MixerRowsView::mouseDrag (const juce::MouseEvent& e)
             if (insert >= 0 && insert < (int) s.mixer.size())
                 s.mixer[(std::size_t) insert].volume = v;
         });
-        repaint (rowArea (dragRow));
+        repaint (inView (rowArea (dragRow)));
     }
 }
 
@@ -334,9 +398,9 @@ void MixerRowsView::mouseUp (const juce::MouseEvent&)
 
 void MixerRowsView::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    const auto p = e.getPosition();
+    const auto p = e.getPosition().translated (0, offset);
     const auto r = rowAt (p.y);
-    if (p.y < dividerHeight)
+    if (dividerArea().contains (p))
     {
         playlist.setMixerRowsHeight (contentHeight()); // (every row at its full height)
         return;
@@ -350,7 +414,7 @@ void MixerRowsView::mouseDoubleClick (const juce::MouseEvent& e)
             if (insert >= 0 && insert < (int) s.mixer.size())
                 s.mixer[(std::size_t) insert].volume = unityFader;
         });
-        repaint (rowArea (r));
+        repaint (inView (rowArea (r)));
         return;
     }
     if (p.x < playlist.headerWidth - widemeter::width && ! muteButton (r).expanded (1).contains (p) && ! soloButton (r).expanded (1).contains (p) && onOpenMixer)
@@ -374,7 +438,7 @@ void MixerRowsView::mouseWheelMove (const juce::MouseEvent& e, const juce::Mouse
             if (insert >= 0 && insert < (int) s.mixer.size())
                 s.mixer[(std::size_t) insert].volume = juce::jlimit (0.0f, 1.0f, s.mixer[(std::size_t) insert].volume + step);
         });
-        repaint (rowArea (r));
+        repaint (inView (rowArea (r)));
         return;
     }
     playlist.mouseWheelMove (e.getEventRelativeTo (&playlist), wheel); // (over the lanes: the Playlist's time scroll and zoom)
@@ -383,9 +447,11 @@ void MixerRowsView::mouseWheelMove (const juce::MouseEvent& e, const juce::Mouse
 ui::Hint MixerRowsView::hintAt (juce::Point<int> p)
 {
     ui::Hint h;
-    if (p.y < dividerHeight)
+    p = p.translated (0, offset); // (issue #410: the section's own coordinates)
+    if (dividerArea().contains (p))
     {
-        h.text = tr ("Mixer rows (LYNX): drag to resize, double-click: every row, right-click: which rows show");
+        h.text = mixerrows::pinned ? tr ("Mixer rows (LYNX): drag to resize, double-click: every row, right-click: which rows show")
+                                   : tr ("Mixer rows (LYNX): drag to change the rows' height, right-click: which rows show");
         return h;
     }
     const auto r = rowAt (p.y);

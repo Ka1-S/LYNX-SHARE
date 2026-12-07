@@ -1,4 +1,5 @@
 #include "engine/JsfxFormat.h"
+#include "core/Utf8Path.h"
 #include "engine/SafeWrite.h"
 
 #include <algorithm>
@@ -82,11 +83,10 @@ juce::File& projectFolderNow()
 std::string canonical (const juce::File& file)
 {
     std::error_code ec;
-    const auto p = std::filesystem::weakly_canonical (std::filesystem::path ((const char8_t*) file.getFullPathName().toRawUTF8()), ec);
+    const auto p = std::filesystem::weakly_canonical (upath::fromUtf8 (file.getFullPathName().toStdString()), ec);
     if (ec)
         return jsfx::normalise (utf8 (file.getFullPathName()));
-    const auto s = p.generic_u8string();
-    return jsfx::normalise (std::string ((const char*) s.data(), s.size()));
+    return jsfx::normalise (upath::toUtf8 (p)); // (normalise turns '\\' into '/', as generic_u8string did)
 }
 
 // The folders scripts may read below: every root, the Data folders REAPER's layout puts beside / inside them, and the

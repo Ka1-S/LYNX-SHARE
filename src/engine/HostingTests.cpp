@@ -1608,10 +1608,13 @@ JsfxPair writeJsfxPair (const juce::File& dir)
                                "@init\npdc_delay = 480;\npdc_bot_ch = 0;\npdc_top_ch = 2;\npos = 0;\n"
                                "@sample\na = pos * 2;\nl = a[0];\nr = a[1];\na[0] = spl0;\na[1] = spl1;\nspl0 = l;\nspl1 = r;\n"
                                "pos += 1;\npos >= 480 ? pos = 0;\n");
-    p.position.replaceWithText ("desc:LYNX song position (round 190te test)\n"
-                                "@init\next_noinit = 1;\nfirst = -1000;\ngot = 0;\n"
-                                "@block\nplay_state == 1 && got == 0 ? (\n  first = beat_position;\n  got = 1;\n);\n"
-                                "@sample\nspl0 = first / 100;\nspl1 = 1 / 100;\n");
+    // LYNX_190TE_SILENT_JSFX=1 (round 190ve): the position script outputs nothing, to prove the check still fails when the
+    // plugin (in LYNX's process or in its own) really produces no audio
+    const auto silent = juce::SystemStats::getEnvironmentVariable ("LYNX_190TE_SILENT_JSFX", {}) == "1";
+    p.position.replaceWithText (juce::String ("desc:LYNX song position (round 190te test)\n"
+                                              "@init\next_noinit = 1;\nfirst = -1000;\ngot = 0;\n"
+                                              "@block\nplay_state == 1 && got == 0 ? (\n  first = beat_position;\n  got = 1;\n);\n")
+                                + (silent ? "@sample\nspl0 = 0;\nspl1 = 0;\n" : "@sample\nspl0 = first / 100;\nspl1 = 1 / 100;\n"));
     return p;
 }
 
@@ -1670,11 +1673,55 @@ FirstPosition renderFirstPosition (const std::vector<EffectSlot>& slots, const j
     for (const auto& f : files) // (the plugins the slots name, known to this engine's host)
         if (f.isNotEmpty())
             offline.getPluginHost().addPluginFile (juce::File (f));
+    // (rollup 0.1.34, round 190ve: the CI-way --selftest flake, round190te item 356 "JSFX: no output (latency 0)" about one
+    // run in three under load, in any of the four renders) The render waits for the real readiness signal of both hosted
+    // plugins first: each slot holds the hosted plugin (not the silent stand-in a failed instantiation leaves), it has not
+    // been switched off by a crash, and the latency script reports its 480 samples (its @init ran: in LYNX's process at
+    // prepareToPlay, in a process of its own in the child's reply to "open"). A slot that is not ready is built again
+    // (an instantiation that failed never becomes ready by waiting), bounded at 10 s; what was waited for is logged in
+    // `how`. Readiness is all it waits for: a ready plugin that renders no audio still fails below.
+    const auto slotState = [&offline] (int index) -> juce::String {
+        const auto e = offline.getEffect (0, index);
+        if (e == nullptr)
+            return "no slot";
+        const auto* plugin = dynamic_cast<const PluginEffect*> (e.get());
+        if (plugin == nullptr)
+            return "the stand-in (the plugin was not created)";
+        if (plugin->hasCrashed())
+            return "switched off (crashed)";
+        return {};
+    };
+    const auto readiness = [&] {
+        for (int i = 0; i < 2; ++i)
+            if (const auto state = slotState (i); state.isNotEmpty())
+                return "slot " + juce::String (i) + ": " + state;
+        if (const auto pdc = offline.getEffect (0, 0)->latencySamples(); pdc != 480)
+            return "slot 0 reports " + juce::String (pdc) + " samples of latency, not its script's 480";
+        return juce::String();
+    };
     offline.setSong (latencySong (slots));
+    const auto waitStart = juce::Time::getMillisecondCounterHiRes();
+    int builds = 1;
+    juce::String waitedFor = readiness();
+    const auto firstState = waitedFor;
+    while (waitedFor.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() - waitStart < 10000.0)
+    {
+        juce::Thread::sleep (250);
+        if ((waitedFor = readiness()).isEmpty())
+            break;
+        offline.setSong (latencySong ({})); // (the plugins made again: an unchanged slot would keep its stand-in)
+        offline.setSong (latencySong (slots));
+        ++builds;
+        waitedFor = readiness();
+    }
+    const auto waitedMs = juce::roundToInt (juce::Time::getMillisecondCounterHiRes() - waitStart);
+    const auto readyNote = firstState.isEmpty() ? juce::String ("ready at once")
+                           : waitedFor.isEmpty() ? "ready after " + juce::String (waitedMs) + " ms and " + juce::String (builds) + " builds (first: " + firstState + ")"
+                                                 : "NOT ready after " + juce::String (waitedMs) + " ms and " + juce::String (builds) + " builds: " + waitedFor;
     const auto first = offline.getEffect (0, 0), second = offline.getEffect (0, 1);
     if (first == nullptr || second == nullptr)
     {
-        error = "a slot was not made";
+        error = "a slot was not made (" + readyNote + ")";
         return r;
     }
     latency = first->latencySamples();
@@ -1701,10 +1748,23 @@ FirstPosition renderFirstPosition (const std::vector<EffectSlot>& slots, const j
             const auto at = audio.getNumSamples() - 1;
             const auto ref = audio.getSample (1, at);
             if (std::abs (ref) > 1.0e-4f)
-                return { true, (double) audio.getSample (0, at) / (double) ref, "JSFX output" };
+                return { true, (double) audio.getSample (0, at) / (double) ref, "JSFX output, " + readyNote };
         }
+        // what the engine had when the output was silent (a real failure: kept as one)
+        juce::String why;
+        if (std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (wavFile)); reader != nullptr)
+        {
+            juce::AudioBuffer<float> audio (2, (int) juce::jmax ((juce::int64) 1, reader->lengthInSamples));
+            reader->read (&audio, 0, audio.getNumSamples(), 0, true, true);
+            why << "wav " << (int) reader->lengthInSamples << " frames, peaks " << juce::String (audio.getMagnitude (0, 0, audio.getNumSamples()), 6) << " / "
+                << juce::String (audio.getMagnitude (1, 0, audio.getNumSamples()), 6);
+        }
+        else
+            why << "no wav";
+        const auto failures = offline.getPluginHost().getLoadFailures();
+        why << "; " << readyNote << "; load failures: " << (failures.isEmpty() ? juce::String ("none") : failures.joinIntoString (" | "));
         wavFile.deleteFile();
-        r.how = "JSFX: no output";
+        r.how = "JSFX: no output (" + why + ")";
     }
     return r;
 }
@@ -1788,7 +1848,7 @@ juce::String latencyTransportSelfTest (juce::String& log)
                     check (latency == 480 && first.found && closeTo (first.quarters, expected),
                            juce::String ("356 JSFX after a JSFX that reports 480 samples") + (separate ? " (a process for each plugin)" : "") + (on ? ", extra on" : ", extra off")
                                + ": position " + (first.found ? juce::String (first.quarters, 6) : first.how + error) + ", expected " + juce::String (expected, 6)
-                               + " (latency " + juce::String (latency) + ")");
+                               + " (latency " + juce::String (latency) + (first.found ? "; " + first.how : juce::String()) + ")");
                 }
     }
     dir.deleteRecursively();

@@ -51,7 +51,7 @@
             offline.dispatchPendingMessages();
             auto& roll = ui.getPianoRollForSnapshot();
             // (the black keys' own names off for the measurement: their text is not a seam)
-            const auto names = notenames::everyKey.exchange (false);
+            const auto names = notenames::keyLabels.exchange ((int) notenames::KeyLabels::root);
             int seams = 0, rows = 0;
             for (const auto rowPixels : { 8, 12, 16, 24 })
             {
@@ -85,7 +85,7 @@
                     }
                 }
             }
-            notenames::everyKey.store (names);
+            notenames::keyLabels.store (names);
             note ("black key rows scanned at 100 / 125 / 150 %, row heights 8 / 12 / 16 / 24: " + juce::String (rows) + ", rows with a seam: " + juce::String (seams));
             check ("1 the black keys have no light seam at any scale or row height", rows > 50 && seams == 0);
             save (roll, roll.getLocalBounds().withHeight (juce::jmin (roll.getHeight(), 520)), "1-pianoroll");

@@ -69,10 +69,18 @@ public:
     // left of the control (at 150 %, two thirds of its x). The window's scale is that one times the global zoom.
     float getDesktopScaleFactor() const override;
     static float scaleFor (const juce::Component* underMouse);
+    // Issues #401 / #403 (round 190vl, yannikthegenius; ~30 Linux crash reports of 0.1.33): on X11 / XWayland the bubble's
+    // own window still gets the pointer's enter and move events (JUCE's windowIgnoresMouseClicks drops only the clicks), so
+    // the component under the mouse could be this bubble, and its scale asked this window's scale again, without end: a
+    // stack overflow as soon as the pointer touched a quick tip. The scale for `underMouse` as the window uses it: the last
+    // good one while the pointer is on the bubble (or the question comes back round), else scaleFor.
+    float scaleForPointerOn (const juce::Component* underMouse) const;
 
 private:
     struct Look;
     std::unique_ptr<Look> look;
+    mutable float lastScale = 0.0f;  // (0 = none yet: the global zoom)
+    mutable bool askingScale = false; // (a question that comes back round gets lastScale)
 };
 
 class HintBar final : public juce::Component

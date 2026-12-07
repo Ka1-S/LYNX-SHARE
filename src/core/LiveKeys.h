@@ -14,6 +14,9 @@
 //   Ctrl+Alt+B    show / hide the Browser                 (FL layout: Alt+F8)
 //   Ctrl+Shift+F  Follow on / off                         (the Playlist's follow)
 //   Ctrl+J        Consolidate (LYNX's consolidate of the Playlist selection, which renders it to audio)
+//   Ctrl+D        Duplicate the Playlist's selected clips (issue #412, round 190vm; FL's Ctrl+D is Deselect, its Duplicate
+//                 Ctrl+B, both kept in the Pattern layout). Only with the Playlist focused and clips selected; elsewhere the
+//                 key goes on (the clip grid's own Ctrl+D, Deselect)
 // Not here yet (they need the clip grid or the Playlist, edited by another round): 0 = deactivate the selected clip,
 // Ctrl+E = split, Shift+? = Info View.
 
@@ -25,7 +28,9 @@ namespace lynx::livekeys
 enum class Command
 {
     none, toggleView, metronome, arrangementRecord, sessionRecord, backToArrangement, computerKeyboard, browser, follow, consolidate,
-    continuePlay // round 190ld (DL-66): Live's Shift+Space "Continue Play" from where the song stopped
+    continuePlay, // round 190ld (DL-66): Live's Shift+Space "Continue Play" from where the song stopped
+    optimizeHeight, // round 190vt (QW-L2): Live's H "Optimize Arrangement Height" (a toggle; the typing keyboard keeps H when on)
+    duplicate     // round 190vm (issue #412): Ctrl+D duplicates the Playlist's selected clips
 };
 
 constexpr Command commandFor (keys::Chord chord, layoutstyle::Style style) noexcept
@@ -42,6 +47,7 @@ constexpr Command commandFor (keys::Chord chord, layoutstyle::Style style) noexc
             if (key == f9) return Command::arrangementRecord;
             if (key == f10) return Command::backToArrangement;
             if (key == 'M') return Command::computerKeyboard;
+            if (key == 'H') return Command::optimizeHeight;
             return Command::none;
         case ctrl | shift:
             if (key == f9) return Command::sessionRecord;
@@ -52,7 +58,7 @@ constexpr Command commandFor (keys::Chord chord, layoutstyle::Style style) noexc
         case shift:
             return key == space ? Command::continuePlay : Command::none;
         case ctrl:
-            return key == 'J' ? Command::consolidate : Command::none;
+            return key == 'J' ? Command::consolidate : key == 'D' ? Command::duplicate : Command::none;
         default:
             return Command::none;
     }
@@ -75,6 +81,8 @@ constexpr const char* menuKey (Command c, layoutstyle::Style style) noexcept
         case Command::follow: return "\tCtrl+Shift+F";
         case Command::consolidate: return "\tCtrl+J";
         case Command::continuePlay: return "\tShift+Space";
+        case Command::optimizeHeight: return "\tH";
+        case Command::duplicate: return "\tCtrl+D";
         case Command::none: break;
     }
     return "";

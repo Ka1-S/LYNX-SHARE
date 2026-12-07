@@ -58,3 +58,46 @@ jobs:
             build-win/*.exe
             build-win/*.dll
             build-win/*.pdb
+
+  # (rollup 0.1.34, QUEUE 0.1.34 item 31) release.yml's Windows self-test on a GitHub-hosted runner, on the build above. Until
+  # 0.1.33 a check that failed only on a hosted runner (round190us: a 1024 x 720 screen, 90 font families) was first seen by
+  # the release, after the tag. Every rollup batch (ci/rollup*) runs it, and its verdict requires it; any other branch does
+  # when its head commit message says [selftest]; other round builds skip it (tools/ci-round-build.sh waits for the whole
+  # run). About 10 runner-minutes: the artifact, then release.yml's "Self-test" step as it is (no LYNX_TEST_MODE, a fresh
+  # profile). The round build's -O2 code, and no onnxruntime.dll (stem extraction's library; the self-test doesn't load it).
+  selftest:
+    name: Self-test (windows-latest)
+    needs: windows
+    if: startsWith(github.ref_name, 'ci/rollup') || contains(github.event.head_commit.message, '[selftest]')
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-win
+          path: bin
+
+      - name: Runner
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::AllScreens | Format-Table DeviceName, Bounds, WorkingArea -AutoSize
+          "font families: $((New-Object System.Drawing.Text.InstalledFontCollection).Families.Count)"
+
+      # release.yml's "Self-test" step
+      - name: Self-test
+        shell: pwsh
+        run: |
+          $p = Start-Process bin\LYNX.exe -ArgumentList '--selftest', "$PWD\selftest.txt", "$PWD\selftest-demo.lynx" -Wait -PassThru
+          Get-Content selftest.txt
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Path selftest.txt -Pattern '^result=OK' -Quiet)) { throw "self-test failed (exit $($p.ExitCode))" }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: selftest-report
+          retention-days: 14
+          if-no-files-found: warn
+          path: selftest.txt

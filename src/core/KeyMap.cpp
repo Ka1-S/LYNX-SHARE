@@ -146,6 +146,9 @@ std::vector<Action> makeActions()
         { "pattern.delete", TR_NOOP ("Delete the current pattern"), Context::global, { chord (del, ctrl | shift) } },
         { "pattern.moveUp", TR_NOOP ("Move the current pattern up"), Context::global, { chord (up, ctrl | shift) } },
         { "pattern.moveDown", TR_NOOP ("Move the current pattern down"), Context::global, { chord (down, ctrl | shift) } },
+        // FL's Patterns › Open in project browser (PSPatPBMenu, ShortCut 24656 = Ctrl+Shift+P; round 190vt, QW-F4): the key
+        // round 190on kept free for it
+        { "pattern.openInBrowser", TR_NOOP ("Open the current pattern in the project browser"), Context::global, { chord ('P', ctrl | shift) } },
 
         // recording
         { "transport.record", TR_NOOP ("Recording on/off"), Context::global, { chord ('R') } },
@@ -210,6 +213,10 @@ std::vector<Action> makeActions()
         // #228 (round 190nq, LYNX extra): the action search. "?" opens it wherever the Clip-launch Info View (Live's "?")
         // doesn't use the key (MainComponent::keyPressed); no other key until the user gives it one
         { "help.searchActions", TR_NOOP ("Search every LYNX action and run it"), Context::global, {} },
+        // round 190vg (LYNX's own): the Tools guide, every window, tool, instrument and effect with Show me; no key of its own
+        { "help.toolsGuide", TR_NOOP ("Tools guide: every window, tool, instrument and effect, with Show me"), Context::global, {} },
+        // round 190vj (LYNX's own): Tools › Analyse sample... (tempo, key, Camelot, length, loudness; Use in project); no key
+        { "tools.analyseSample", TR_NOOP ("Analyse sample: the tempo, key and loudness of an audio file, and use them in the project"), Context::global, {} },
         // round 190on (research190oe P2, owner decision O-2): the command palette — the same box with the menus, the LYNX
         // extras, the Settings pages and the recent projects. O-2's keys are all taken: Ctrl+Shift+P is FL's "Open in
         // project browser" (its Patterns menu; live check 190on), Ctrl+Shift+Space starts FL's playback (live check) and
@@ -1403,7 +1410,58 @@ std::vector<Chord> KeyMap::flNewProjectChords()
     return {}; // FL 2026's File › New has no key of its own (live check, round 190rs)
 }
 
+const char* shortcutSetId (ShortcutSet set) noexcept
+{
+    return set == ShortcutSet::liveReaper ? "liveReaper" : "fl";
+}
+
+ShortcutSet shortcutSetFromId (const std::string& id) noexcept
+{
+    return id == "liveReaper" ? ShortcutSet::liveReaper : ShortcutSet::fl;
+}
+
+const char* shortcutSetName (ShortcutSet set) noexcept
+{
+    return set == ShortcutSet::liveReaper ? TR_NOOP ("Live / Reaper style") : TR_NOOP ("FL Studio");
+}
+
+// Issue #412 (round 190vq): the "Live / Reaper style" set's moves over FL's defaults
 std::vector<Chord> KeyMap::defaultChords (std::size_t index) const
+{
+    auto out = flDefaultChords (index);
+    if (keySet != ShortcutSet::liveReaper)
+        return out;
+    const std::string id (actions()[index].id);
+    const Chord ctrlD { 'D', ctrl }, ctrlB { 'B', ctrl };
+    if (id == "pianoRoll.duplicate" || id == "playlist.duplicate")
+    {
+        if (std::find (out.begin(), out.end(), ctrlB) != out.end() && std::find (out.begin(), out.end(), ctrlD) == out.end())
+            out.insert (out.begin(), ctrlD); // (Ctrl+D first: the menus and the F1 sheet show it; Ctrl+B still works)
+    }
+    else if (id == "pianoRoll.deselect" || id == "playlist.deselect")
+    {
+        for (auto& c : out)
+            if (c == ctrlD)
+                c = Chord { 'A', (std::uint8_t) (ctrl | shift) };
+    }
+    return out;
+}
+
+void KeyMap::setShortcutSet (ShortcutSet set)
+{
+    if (set == keySet)
+        return;
+    const auto& list = actions();
+    std::vector<char> atDefault (list.size());
+    for (std::size_t i = 0; i < list.size(); ++i)
+        atDefault[i] = ! userSet[i] && chords[i] == defaultChords (i);
+    keySet = set;
+    for (std::size_t i = 0; i < list.size(); ++i)
+        if (atDefault[i])
+            chords[i] = defaultChords (i);
+}
+
+std::vector<Chord> KeyMap::flDefaultChords (std::size_t index) const
 {
     const auto& a = actions()[index];
     auto base = platDefaults[index]; // (round 190uk: FL's defaults with the keys this platform keeps moved)

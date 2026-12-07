@@ -1,5 +1,5 @@
 ---
-source: 2f9287257f
+source: eb586aed65
 ---
 ![Jendela utama dengan proyek demo: toolbar di atas, Browser di kiri, Playlist di belakang, dan Channel Rack mengambang di atasnya](/assets/img/wiki/desktop.webp)
 
@@ -73,6 +73,20 @@ Setiap jendela punya strip judul. Di kirinya ada tombol menu dengan opsi milik j
 - `Tampilan › Simpan tata letak sebagai...` menyimpan susunan dengan sebuah nama, dan `Tampilan › Muat tata letak` mengembalikannya.
 
 Browser adalah latar belakang desktop: ia tetap terpasang di sisi dan jendela lain selalu berada di atasnya.
+
+## Panduan alat dan tur
+
+![Panduan alat: setiap jendela, alat, instrumen, dan efek tata letak, dengan apa itu dan kapan dipakai](/assets/img/wiki/tools-guide.webp)
+
+`Bantuan › Panduan alat...` mencantumkan setiap jendela, tombol toolbar, alat edit, instrumen bawaan, dan efek dari tata letak yang sedang kamu pakai. Setiap baris menjelaskan alat itu apa, kapan dipakai, dan tombolnya dari key map-mu. Ketik di kotak pencarian (ia juga menemukan kata dari deskripsi, jadi "reverb" mencantumkan semua reverb) atau pilih grup di bagian atas.
+
+- `Tunjukkan` (atau `Enter`, atau klik dua kali) menampilkan jendelanya dan melingkari kontrol di dalamnya, dengan kartu singkat di sampingnya. Klik di mana saja untuk menutup kartu itu.
+- `Cara memakai...` membuka kartu bantuan jendela itu, dan `Halaman wiki` membuka halaman sebuah plugin bawaan.
+- `Ikuti tur` memulai tur jendela utama.
+
+`Bantuan › Tur jendela utama` berhenti di enam tempat tata letak, satu demi satu: di tata letak Pattern Browser, Channel Rack, Piano Roll, Playlist, Mixer, dan bilah petunjuk. `Kembali`, `Berikutnya`, dan `Lewati tur` berpindah di dalamnya. Setelah kartu sambutan saat pertama kali mulai, LYNX SHARE menawarkan tur itu satu kali.
+
+Panduan alat juga ada di palet perintah (`?`). Ia tidak punya tombol, jadi tombol FL Studio tetap seperti semula; kamu bisa memberinya satu di editor pintasan.
 
 ## Perlu diketahui
 

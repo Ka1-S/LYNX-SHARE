@@ -100,6 +100,17 @@ Lush chorus      | Mode = Tri chorus; Rate = 0.5 Hz; Depth = 10 ms; Feedback = 0
 Doubler          | Mode = Doubler; Rate = 0.3 Hz; Depth = 5 ms; Mix = 40 %
 Ensemble strings | Mode = Ensemble; Rate = 0.6 Hz; Depth = 16.8 ms
 
+[Diptych]
+Mode 1         | Mode = 1
+Mode 2         | Mode = 2
+Mode 3         | Mode = 3
+Mode 4         | Mode = 4
+Mode 1+4       | Mode = 1+4
+Mode 2+4       | Mode = 2+4
+Mode 3+4       | Mode = 3+4
+80s vocal      | Mode = 2; Input = +3.0 dB; Mix = 45 %; Cross-mix = 100 %; Noise = 15 %
+Wide guitar    | Mode = 3+4; Input = +6.0 dB; Mix = 55 %; Cross-mix = 80 %; Noise = 20 %
+
 [Lattice Mod]
 Subtle chorus   | Taps = 2; Depth = 25 %; Delay = 10 ms; Mix = 35 %
 Wide ensemble   | Taps = 4; Depth = 50 %; Delay = 15 ms; Width = 150 %

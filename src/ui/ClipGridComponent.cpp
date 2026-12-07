@@ -16,6 +16,7 @@
 #include <cstring>
 
 #include "core/ClipLauncher.h"
+#include "core/ClipWarp.h" // round 190ug: auto-warp on drop
 #include "core/ClipLoopOps.h"
 #include "core/Comping.h"
 #include "core/TrackStates.h"
@@ -1047,6 +1048,15 @@ public:
             notify (GridPick::select);
             return true;
         }
+        // round 190ug (session-048): Live's Create Follow Action Chain key (Ctrl+Shift+Enter) on the selected clips, Clip-launch
+        // layout only (core/SessionKeys.h); without a selection of several clips the key launches the scene as before
+        if (code == juce::KeyPress::returnKey && key.getModifiers().isCommandDown() && key.getModifiers().isShiftDown() && ! key.getModifiers().isAltDown()
+            && sessionkeys::defaultKeyActs (sessionkeys::Command::gridFollowChain))
+            if (int t0, s0, t1, s1; rangeAround (selectedTrack, selectedScene, t0, s0, t1, s1) && followChainCount (t0, s0, t1, s1) > 0)
+            {
+                followChain (t0, s0, t1, s1);
+                return true;
+            }
         if (code == juce::KeyPress::returnKey)
         {
             if (key.getModifiers().isCommandDown())
@@ -1763,7 +1773,7 @@ public:
     // Round 190op (P4): a deactivated track's title dimmed with the power tag; a hidden track shown again, dimmed
     void paintTrackStateMark (juce::Graphics& g, const Song& song, int t, juce::Rectangle<int> r) const
     {
-        const auto off = trackstates::trackDeactivated (song, trackstates::unitsOfTrack (song, t));
+        const auto off = &song == &engine.getSong() ? chainFactsOf (t).off : trackstates::trackDeactivated (song, trackstates::unitsOfTrack (song, t));
         const auto hidden = PlaylistComponent::showHiddenTracks && trackstates::isHidden (song, t);
         if (! off && ! hidden)
             return;
@@ -1799,7 +1809,7 @@ public:
         g.setFont (theme::font (theme::type::small));
         const auto name = info != nullptr && ! info->name.empty() ? utf8 (info->name) : tr ("Track {0}", { juce::String (t + 1) });
         // Freeze (round 190ay): the track's instrument is frozen — the snowflake tag, the name dimmed
-        const auto frozen = frozenChannelOf (song, t) >= 0;
+        const auto frozen = (&song == &engine.getSong() ? chainFactsOf (t).frozen : frozenChannelOf (song, t)) >= 0; // (round 190vf: cached)
         if (frozen)
         {
             g.setColour (c::textSecondary);
@@ -1988,7 +1998,7 @@ public:
     }
     // Live's grid text: LYNX's UI font at 12 px, 12 % wider — Live's own face is wider at the same 7 px cap ("Drums" 30 px
     // in Live, 26 px in LYNX's plain font; round 190ia's font note); Live's face itself is not copied
-    static juce::Font liveFont() { return theme::font (theme::type::small).withHorizontalScale (1.12f); }
+    static juce::Font liveFont() { return theme::scaledFont (theme::type::small, false, 1.12f); } // (round 190vf: one cached font object)
     // the launch zone of a slot whose left edge is x: Live's 16 px zone, the 1 px divider after it
     static juce::Rectangle<float> liveTriangle (juce::Rectangle<int> cell)
     {
@@ -2009,7 +2019,7 @@ public:
         g.setColour (ink);
         g.setFont (liveFont());
         const auto name = info != nullptr && ! info->name.empty() ? utf8 (info->name) : tr ("Track {0}", { juce::String (t + 1) });
-        const auto frozen = frozenChannelOf (song, t) >= 0;
+        const auto frozen = (&song == &engine.getSong() ? chainFactsOf (t).frozen : frozenChannelOf (song, t)) >= 0; // (round 190vf: cached)
         if (frozen)
             theme::drawFrozenTag (g, juce::Rectangle<float> ((float) box.getRight() - (taken ? 38.0f : 18.0f), (float) box.getCentreY() - 6.5f, 14.0f, 13.0f),
                                   ink, fill);
@@ -2546,6 +2556,9 @@ public:
             }
             if (! session::putAudio (s, track, scene, channel, length) && made)
                 s.channels.pop_back();
+            // round 190ug (owner decision; Live's Auto-Warp): a new loop / long recording follows the project's tempo
+            else if (made && clipwarp::dropAutoWarps (layoutstyle::current()))
+                clipwarp::autoWarpDropped (s, channel, *data, name);
         });
         return true;
     }
@@ -2839,6 +2852,24 @@ public:
         menu.addItem (tr ("Edit in tracker"), [this, pattern = clip->pattern] { openTracker (engine, pattern); });
     }
 
+    // round 190ug (session-048): how many clips Create Follow Action Chain would set (0: no track has two clips in the range)
+    int followChainCount (int t0, int s0, int t1, int s1) const
+    {
+        const auto* grid = gridOf();
+        if (grid == nullptr)
+            return 0;
+        auto copy = *grid;
+        return launcher::createFollowChain (copy, t0, s0, t1, s1);
+    }
+    void followChain (int t0, int s0, int t1, int s1)
+    {
+        engine.editSong ([=] (Song& s) {
+            if (s.clipGrid)
+                launcher::createFollowChain (*s.clipGrid, t0, s0, t1, s1);
+        });
+        repaint();
+    }
+
 public:
     juce::PopupMenu buildSlotMenu (int track, int scene)
     {
@@ -2874,6 +2905,14 @@ public:
                 menu.addItem (tr ("Crop Clip") + sessionkeys::menuKey (sessionkeys::Command::gridCropClip), [this, track, scene] { cropClip (track, scene); });
                 menu.addSeparator();
             }
+            // round 190ug (session-048): Live's Create Follow Action Chain, with several clips selected, in its own group
+            // after Crop Clip(s) [LIVE 12.4.16 clip menu of four selected clips, ableton034_190ug/raw/l08c.png]
+            if (int t0, s0, t1, s1; rangeAround (track, scene, t0, s0, t1, s1) && followChainCount (t0, s0, t1, s1) > 0)
+            {
+                menu.addItem (tr ("Create Follow Action Chain") + sessionkeys::menuKey (sessionkeys::Command::gridFollowChain),
+                              [this, t0, s0, t1, s1] { followChain (t0, s0, t1, s1); });
+                menu.addSeparator();
+            }
             menu.addSubMenu (tr ("Change color"), ui::colourMenu (slot->colour, [this, track, scene] (std::uint32_t c) {
                 editSlot (track, scene, [c] (ClipGridSlot& s) { s.colour = c; });
             }, mouseArea()));
@@ -2906,6 +2945,11 @@ public:
             menu.addItem ((slot->active ? tr ("Deactivate Clip") : tr ("Activate Clip")) + sessionkeys::menuKey (sessionkeys::Command::gridDeactivateClip),
                           [this, track, scene] { toggleClipActive (track, scene); });
             menu.addSubMenu (tr ("Follow action"), followMenu (track, scene, slot->follow));
+            // round 190ug (owner decision): Live's Create Follow Action Chain in this menu too, with several clips selected
+            // (menu only: its key acts in the Clip-launch layout, core/SessionKeys.h)
+            if (int t0, s0, t1, s1; rangeAround (track, scene, t0, s0, t1, s1) && followChainCount (t0, s0, t1, s1) > 0)
+                menu.addItem (tr ("Create Follow Action Chain") + sessionkeys::menuKey (sessionkeys::Command::gridFollowChain),
+                              [this, t0, s0, t1, s1] { followChain (t0, s0, t1, s1); });
             // round 190kn (DL-24 / DL-25): Live's clip Rename (Ctrl+R) and the clip's colour, from the clip's own menu
             menu.addItem (tr ("Rename") + sessionkeys::menuKey (sessionkeys::Command::gridRename), [this, track, scene] { renameClip (track, scene); });
             menu.addSubMenu (tr ("Change color"), ui::colourMenu (slot->colour, [this, track, scene] (std::uint32_t c) {
@@ -3987,6 +4031,35 @@ private:
     }
     mutable std::vector<int> monitorCache;
     mutable std::uint64_t monitorStamp = 0;
+    // Round 190vf: what a column's title shows of its chain (the frozen instrument, deactivated), worked out again only
+    // when the song changed: detailchain::forTrack reads every note of the track's clips, and the titles asked it twice
+    // per column at each paint (Live's Patience, 49,027 notes since its hidden notes are kept: +5.6 % of a clip grid frame)
+    struct ChainFacts
+    {
+        int frozen = -1;  // frozenChannelOf
+        bool off = false; // trackstates::trackDeactivated (unitsOfTrack)
+        bool known = false;
+    };
+    mutable std::vector<ChainFacts> chainFacts;
+    mutable std::uint64_t chainStamp = 0;
+    mutable ChainFacts chainScratch; // (a column past maxTracks: worked out each time)
+    const ChainFacts& chainFactsOf (int t) const
+    {
+        if (const auto stamp = engine.getSongStamp(); stamp != chainStamp || chainFacts.empty())
+        {
+            chainStamp = stamp;
+            chainFacts.assign ((std::size_t) launcher::maxTracks, {});
+        }
+        auto& f = t >= 0 && t < (int) chainFacts.size() ? chainFacts[(std::size_t) t] : (chainScratch = {});
+        if (! f.known)
+        {
+            const auto& song = engine.getSong();
+            f.frozen = frozenChannelOf (song, t);
+            f.off = trackstates::trackDeactivated (song, trackstates::unitsOfTrack (song, t));
+            f.known = true;
+        }
+        return f;
+    }
     int monitorIconNow (int t) const
     {
         const auto& song = engine.getSong();

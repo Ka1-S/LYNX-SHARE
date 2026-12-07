@@ -1,6 +1,7 @@
 #include "engine/PluginHost.h"
 #include "engine/SafeWrite.h"
 #include "core/PluginPicks.h"
+#include "core/StartupGuard.h" // round 190vu (issue #433): the safe start
 #include "core/FlSettings.h"
 #include "platform/PrefaultMemory.h"
 #include "platform/Paths.h"
@@ -2452,8 +2453,9 @@ PluginHost::PluginHost (bool keep)
 {
     addPluginFormats (formats);
     // JUCE's LV2 host only knows ~/.lv2 and one of /usr/lib/lv2 or /usr/lib64/lv2: the plugins found elsewhere by a
-    // scan must load in a later session too, before (or without) the next scan
-    if (persistent)
+    // scan must load in a later session too, before (or without) the next scan. Issue #433 (round 190vu): not in a safe
+    // start (core/StartupGuard.h: the last start did not finish), which leaves every plugin folder alone
+    if (persistent && ! startupguard::active())
         for (auto* format : formats.getFormats())
             if (format->getName() == "LV2")
                 format->searchPathsForPlugins (lv2Folders (lv2SearchFolders()), true, false);

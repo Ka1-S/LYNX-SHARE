@@ -1,5 +1,5 @@
 ---
-source: f175171d49
+source: cac8c5d026
 ---
 LYNX SHARE guarda los proyectos como archivos `.lynx`. También abre proyectos de otros programas, carga los archivos de audio habituales y exporta audio, MIDI y proyectos para otros programas. La tabla lista todos los formatos de la 0.1.33 alpha.
 
@@ -8,7 +8,7 @@ Un proyecto abierto desde el formato de otro programa es una importación. Enton
 ## Abrir un proyecto de otro programa
 
 1. Elige `Archivo › Abrir...` (`Ctrl+O`).
-2. Selecciona un archivo `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` o un módulo tracker (`.mod`, `.xm`, `.s3m`, `.it`).
+2. Selecciona un archivo `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` o un módulo tracker (`.mod`, `.xm`, `.s3m`, `.it`).
 3. Elige `Ayuda › Último informe de importación de proyecto` para leer qué se aproximó o se dejó fuera.
 4. Elige `Archivo › Guardar` y selecciona dónde escribir el archivo `.lynx`.
 
@@ -25,6 +25,7 @@ Un proyecto abierto desde el formato de otro programa es una importación. Enton
 | `.dawproject` | `Archivo › Abrir...` | `Archivo › Exportar › DAWproject (.dawproject)...` | El formato de intercambio abierto de Bitwig, Studio One, Cubase y otras apps: pistas, carpetas, clips, notas, audio con sus marcadores de warp, automatización, tempo, marcadores, el mezclador con envíos y plugins VST3, VST2 y CLAP con su estado. Los efectos de notas y las expresiones MIDI se dejan fuera al importar; la cuadrícula de clips, otros arreglos y algunos detalles por nota, al exportar. En ambas direcciones se lista lo que se dejó fuera |
 | `.band` | `Archivo › Abrir...` (el paquete, su archivo `projectData` o un zip de él) | No | Proyecto de GarageBand 10 o GarageBand para iOS, como pistas del diseño simple. Parcial: las pistas de instrumento suenan con el sintetizador integrado y la batería, salvo los instrumentos Sampler hechos en GarageBand para iOS. Los proyectos de GarageBand 11 y anteriores no se pueden leer |
 | `.blx` | `Archivo › Abrir...`, o su carpeta con la importación `Carpeta...` del diseño simple | No | Proyecto de BandLab descargado por Cakewalk o Sonar, como pistas del diseño simple con regiones, tempo, tonalidad, la mezcla, automatización de volumen y pan y los efectos comunes. Parcial: los sonidos de instrumento de BandLab y otros pedales se listan en el informe de importación |
+| `.mmp`, `.mmpz` | `Archivo › Abrir...`, soltarlo sobre la ventana o doble clic en el Browser | No | Proyecto de LMMS 1.2 y 1.3: pistas del Song Editor con sus patrones, el editor Beat/Bassline (Pattern) como patrones, pistas de muestras, automatización de volumen, pan, tono, niveles del mezclador y tempo, y el mezclador FX con sus envíos. TripleOscillator suena con 3x Osc, AudioFileProcessor con el Sampler, Kicker con LYNX Kick y Sf2 Player con LYNX Soundfont. Parcial: los demás instrumentos pasan a ser canales Sampler vacíos, y los efectos LADSPA, la mayoría de los efectos de LMMS, las muestras de DrumSynth y los controladores se listan en el informe de importación |
 | `.mid`, `.midi` | `Archivo › Abrir...` crea un proyecto nuevo. `Archivo › Importar › Archivo MIDI...` y el Piano Roll importan al actual | `Archivo › Exportar › Archivo MIDI...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `Archivo › Abrir...` | No | Módulos de tracker (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). Los instrumentos pasan a ser canales Sampler con sus samples, la canción pasa a ser clips de patrón con sus cambios de tempo, y `Ver › Tracker` edita las notas. Parcial: efectos como slides, vibrato y arpegios, envolventes y cambios de volumen sobre una nota que suena aparecen en el informe de importación |
 | `.wav` | Como sample o clip de audio. Sus puntos de cue y regiones se muestran como banderas en el clip, y `Copiar los marcadores del archivo a la Playlist` del menú del clip los convierte en marcadores de la canción | `Archivo › Exportar › Archivo WAV...`, 16 bits, 24 bits o 32 bits flotante | Dither, información de tempo, marcadores de bucle y marcadores de la Playlist opcionales |
@@ -32,7 +33,7 @@ Un proyecto abierto desde el formato de otro programa es una importación. Enton
 | `.ogg` | Como sample o clip de audio | `Archivo › Exportar › Archivo OGG...` | |
 | `.flac` | Como sample o clip de audio | `Archivo › Exportar › Archivo FLAC...`, compresión de 0 a 8 | Sin pérdida en todos los niveles |
 | `.aif`, `.aiff` | Como sample o clip de audio | `Archivo › Exportar › Archivo AIFF...`, 16 bits o 24 bits | |
-| `.m4a`, `.aac` | Como sample o clip de audio | `Archivo › Exportar › Archivo M4A...` (`.m4a`) | AAC (y Apple Lossless en `.m4a`). Se abre con el decodificador del sistema en Windows y macOS; en Linux con ffmpeg, si está instalado (si no, LYNX SHARE explica cómo instalarlo). Exportación: AAC con el codificador del sistema en Windows y macOS; no se ofrece en Linux |
+| `.m4a`, `.aac` | Como sample o clip de audio | `Archivo › Exportar › Archivo M4A...` (`.m4a`) | AAC (y Apple Lossless en `.m4a`). Se abre con el decodificador del sistema en Windows y macOS; en Linux con ffmpeg, si está instalado (si no, LYNX SHARE explica cómo instalarlo). Se lista en el Browser como los demás samples. Exportación: AAC con el codificador del sistema en Windows y macOS; no se ofrece en Linux |
 | `.wv` | Como sample | No | Samples WavPack, como vienen en los packs de FL Studio |
 | `.sf2`, `.sf3` | Los reproduce LYNX Soundfont. Un preset también se abre como programa de DirectWave: `Abrir en DirectWave` o `Enviar al DirectWave seleccionado` en el Browser, o `Abrir programa / banco...` de DirectWave | No | SoundFonts. Como programa de DirectWave, las zonas, los loops, la afinación, la envolvente de volumen, el filtro, la envolvente de modulación y el vibrato pasan a los controles de DirectWave |
 | `.dwp`, `.dwb` | Doble clic en el Browser, soltarlo en el Channel Rack o `Abrir programa / banco...` de DirectWave | Guardado de programas y bancos de DirectWave | Programas y bancos de DirectWave. Los samples se buscan donde los busca DirectWave |
@@ -74,7 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 ## Conviene saber
 
 - Los archivos de audio de más de 30 segundos se leen en streaming desde una caché en disco.
-- Un `.flp`, `.als`, `.flm`, `.dawproject`, `.band` o `.blx` nunca se escribe al guardar. Los comandos de exportación escriben archivos nuevos.
+- Un `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx` o `.mmp` / `.mmpz` nunca se escribe al guardar. Los comandos de exportación escriben archivos nuevos.
 - Los archivos `.wv` son de solo lectura.
 - Un `.zip` se extrae primero a una carpeta y luego se abre el proyecto de dentro.
 - Los archivos `.bwproject` propios de Bitwig Studio no se abren. Exporta un DAWproject desde Bitwig y abre ese, y para volver usa `Archivo › Exportar › DAWproject (.dawproject)...`.

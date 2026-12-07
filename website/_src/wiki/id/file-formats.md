@@ -1,5 +1,5 @@
 ---
-source: f175171d49
+source: cac8c5d026
 ---
 LYNX SHARE menyimpan proyek sebagai file `.lynx`. Program ini juga membuka proyek dari program lain, memuat file audio yang umum, dan mengekspor audio, MIDI, dan proyek untuk program lain. Tabel mencantumkan setiap format di 0.1.33 alpha.
 
@@ -8,7 +8,7 @@ Proyek yang dibuka dari format program lain adalah impor. `File › Simpan` lalu
 ## Membuka proyek dari program lain
 
 1. Pilih `File › Buka...` (`Ctrl+O`).
-2. Pilih file `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip`, atau modul tracker (`.mod`, `.xm`, `.s3m`, `.it`).
+2. Pilih file `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip`, atau modul tracker (`.mod`, `.xm`, `.s3m`, `.it`).
 3. Pilih `Bantuan › Laporan impor proyek terakhir` untuk membaca apa yang diperkirakan atau dilewati.
 4. Pilih `File › Simpan` lalu tentukan tempat menulis file `.lynx`.
 
@@ -25,6 +25,7 @@ Proyek yang dibuka dari format program lain adalah impor. `File › Simpan` lalu
 | `.dawproject` | `File › Buka...` | `File › Ekspor › DAWproject (.dawproject)...` | Format pertukaran terbuka milik Bitwig, Studio One, Cubase, dan aplikasi lain: track, folder, clip, not, audio beserta penanda warp-nya, otomasi, tempo, penanda, mixer dengan send, dan plugin VST3, VST2, dan CLAP beserta statusnya. Efek not dan ekspresi MIDI dilewati saat impor; grid clip, aransemen lain, dan beberapa detail per not dilewati saat ekspor. Kedua arah mencantumkan apa yang dilewati |
 | `.band` | `File › Buka...` (paketnya, file `projectData`-nya, atau zip-nya) | Tidak | Proyek GarageBand 10 atau GarageBand untuk iOS, sebagai track Alur kerja sederhana. Parsial: track instrumen memainkan synth dan drum bawaan, kecuali instrumen Sampler yang dibuat di GarageBand untuk iOS. Proyek dari GarageBand 11 dan yang lebih lama tidak bisa dibaca |
 | `.blx` | `File › Buka...`, atau foldernya dengan impor `Folder...` Alur kerja sederhana | Tidak | Proyek BandLab yang diunduh oleh Cakewalk atau Sonar, sebagai track Alur kerja sederhana dengan region, tempo, nada dasar, mix, otomasi volume dan pan, dan efek umum. Parsial: suara instrumen BandLab dan pedal lainnya dicantumkan di laporan impor |
+| `.mmp`, `.mmpz` | `File › Buka...`, drop di jendela, atau klik ganda di Browser | Tidak | Proyek LMMS 1.2 dan 1.3: track Song Editor beserta pattern-nya, editor Beat/Bassline (Pattern) sebagai pattern, track sampel, otomasi volume, pan, pitch, level mixer, dan tempo, serta mixer FX dengan send-nya. TripleOscillator dimainkan di 3x Osc, AudioFileProcessor di Sampler, Kicker di LYNX Kick, dan Sf2 Player di LYNX Soundfont. Parsial: instrumen lain menjadi channel Sampler kosong, dan efek LADSPA, sebagian besar efek LMMS, sampel DrumSynth, dan controller dicantumkan di laporan impor |
 | `.mid`, `.midi` | `File › Buka...` membuat proyek baru. `File › Impor › File MIDI...` dan Piano Roll mengimpor ke proyek yang sedang terbuka | `File › Ekspor › File MIDI...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `File › Buka...` | Tidak | Modul tracker (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). Instrumennya menjadi channel Sampler dengan sample-nya, lagunya menjadi klip pattern dengan perubahan temponya, dan `Tampilan › Tracker` mengedit not-notnya. Sebagian: efek seperti slide, vibrato dan arpeggio, envelope, serta perubahan volume pada not yang sedang berbunyi dicantumkan di laporan impor |
 | `.wav` | Sebagai sample atau clip audio. Cue point dan region-nya tampil sebagai bendera di clip, dan `Salin penanda file ke Playlist` di menu clip menjadikannya marker lagu | `File › Ekspor › File Wave...`, 16 bit, 24 bit, atau 32 bit float | Dither, informasi tempo, marker loop, dan marker Playlist bersifat opsional |
@@ -32,7 +33,7 @@ Proyek yang dibuka dari format program lain adalah impor. `File › Simpan` lalu
 | `.ogg` | Sebagai sample atau clip audio | `File › Ekspor › File OGG...` | |
 | `.flac` | Sebagai sample atau clip audio | `File › Ekspor › File FLAC...`, kompresi 0 sampai 8 | Lossless di setiap level |
 | `.aif`, `.aiff` | Sebagai sample atau clip audio | `File › Ekspor › File AIFF...`, 16 bit atau 24 bit | |
-| `.m4a`, `.aac` | Sebagai sample atau clip audio | `File › Ekspor › File M4A...` (`.m4a`) | AAC (dan Apple Lossless dalam `.m4a`). Dibuka dengan decoder sistem di Windows dan macOS; di Linux dengan ffmpeg, jika terpasang (jika tidak, LYNX SHARE menjelaskan cara memasangnya). Ekspor: AAC dengan encoder sistem di Windows dan macOS; tidak tersedia di Linux |
+| `.m4a`, `.aac` | Sebagai sample atau clip audio | `File › Ekspor › File M4A...` (`.m4a`) | AAC (dan Apple Lossless dalam `.m4a`). Dibuka dengan decoder sistem di Windows dan macOS; di Linux dengan ffmpeg, jika terpasang (jika tidak, LYNX SHARE menjelaskan cara memasangnya). Tercantum di Browser seperti sample lain. Ekspor: AAC dengan encoder sistem di Windows dan macOS; tidak tersedia di Linux |
 | `.wv` | Sebagai sample | Tidak | Sample WavPack, seperti yang disertakan di paket FL Studio |
 | `.sf2`, `.sf3` | Dimainkan oleh LYNX Soundfont. Preset juga bisa dibuka sebagai program DirectWave: `Buka di DirectWave` atau `Kirim ke DirectWave terpilih` di Browser, atau `Buka program / bank...` milik DirectWave | Tidak | SoundFont. Sebagai program DirectWave, zone, loop, tuning, envelope volume, filter, envelope modulasi, dan vibrato dipetakan ke kontrol DirectWave |
 | `.dwp`, `.dwb` | Klik ganda di Browser, drop di Channel Rack, atau `Buka program / bank...` milik DirectWave | Simpan program dan bank DirectWave | Program dan bank DirectWave. Sample dicari di tempat DirectWave mencarinya |
@@ -74,7 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 ## Baik diketahui
 
 - File audio yang lebih panjang dari 30 detik di-stream dari cache disk.
-- `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, atau `.blx` tidak pernah ditulis saat kamu menyimpan. Perintah ekspor menulis file baru.
+- `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, atau `.mmp` / `.mmpz` tidak pernah ditulis saat kamu menyimpan. Perintah ekspor menulis file baru.
 - File `.wv` hanya bisa dibaca.
 - `.zip` diekstrak ke folder dulu, lalu proyek di dalamnya dibuka.
 - File `.bwproject` milik Bitwig Studio sendiri tidak bisa dibuka. Ekspor DAWproject dari Bitwig lalu buka itu, dan untuk kembali pakai `File › Ekspor › DAWproject (.dawproject)...`.

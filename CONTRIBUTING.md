@@ -1,6 +1,6 @@
 # Contributing to LYNX SHARE
 
-Thanks for wanting to help! LYNX SHARE is an alpha, so bug reports, ideas and pull requests are all very welcome.
+Thanks for wanting to help! LYNX SHARE is a beta, so bug reports, ideas and pull requests are all very welcome.
 
 ## Reporting bugs and asking for features
 - Use the [issue templates](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose): *Bug report*, *Feature request* or *Sound / plugin difference*.

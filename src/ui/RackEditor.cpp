@@ -1,3 +1,4 @@
+#include "core/SampleFiles.h"
 #include "ui/RackEditor.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "engine/SafeWrite.h"
@@ -3332,7 +3333,7 @@ struct RackView::Impl
 
     void chooseSample (int key)
     {
-        chooser = lynx::ui::makeFileChooser (tr ("Load sample..."), juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a;*.aac");
+        chooser = lynx::ui::makeFileChooser (tr ("Load sample..."), juce::File(), lynx::sampleFileWildcard());
         juce::Component::SafePointer<RackView> safe (&owner);
         lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe, key] (const juce::FileChooser& fc) {
             if (safe != nullptr && fc.getResult().existsAsFile())

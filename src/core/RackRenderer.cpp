@@ -617,10 +617,19 @@ std::vector<std::vector<std::pair<int, std::uint32_t>>> notesByChannel (const st
     for (std::size_t p = 0; p < patterns.size(); ++p)
     {
         auto& list = index[p];
-        list.reserve (patterns[p].notes.size());
-        for (std::size_t k = 0; k < patterns[p].notes.size(); ++k)
-            list.push_back ({ patterns[p].notes[k].channel, (std::uint32_t) k });
-        std::sort (list.begin(), list.end());
+        const auto& notes = patterns[p].notes;
+        list.resize (notes.size());
+        // (round 190vf: a pattern of one channel — most of them — is in order already; the sort ran anyway, and Live's
+        // Patience keeps its one-shot clips' hidden notes since 0.1.34: 49,027 notes, +80 % per edit snapshot. The pairs
+        // are unique, so skipping the sort of a list already in order gives the same list.)
+        bool inOrder = true;
+        for (std::size_t k = 0; k < notes.size(); ++k)
+        {
+            list[k] = { notes[k].channel, (std::uint32_t) k };
+            inOrder = inOrder && (k == 0 || list[k - 1].first <= list[k].first);
+        }
+        if (! inOrder)
+            std::sort (list.begin(), list.end());
     }
     return index;
 }
@@ -9094,6 +9103,9 @@ void RackRenderer::adoptAutomationValues (const RackRenderer& from, const int* a
 
 void RackRenderer::adoptUnits (const RackRenderer& from, const char* channels, const char* tracks) noexcept
 {
+    // issue #399 (round 190vd): the notes the other renderer started on these channels end here now
+    if (channels != nullptr)
+        scheduledNotes->adoptChannels (*from.scheduledNotes, channels, maxChannels);
     if (channels != nullptr)
         for (std::size_t c = 0; c < (std::size_t) maxChannels; ++c)
         {
@@ -9143,6 +9155,7 @@ void RackRenderer::adoptUnits (const RackRenderer& from, const char* channels, c
 
 void RackRenderer::silenceChannels (const RackState& state, const char* channels) noexcept
 {
+    scheduledNotes->forgetChannels (channels, maxChannels); // (round 190vd: their notes were ended here)
     for (std::size_t c = 0; c < state.instruments.size() && c < (std::size_t) maxChannels; ++c)
     {
         if (channels[c] == 0 || foreignChannel ((int) c))

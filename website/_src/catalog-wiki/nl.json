@@ -745,9 +745,17 @@
 ]
 },
 "gen-morphine": {
-"source": "4724c81513",
-"intro": "Morphine is een additieve generator, gebouwd op de engine van de FL-plugin met dezelfde naam: vier generatoren gecombineerd via een morphlijn tot maximaal 128 sinusoscillatoren per stem, plus een noise-sampleplayer, daarna overdrive, chorus, delay, reverb en een equalizer met acht banden. Het noise-sample wordt tijdens het draaien uit je eigen FL Studio-installatie gelezen. Als het niet wordt gevonden, blijft de ruis stil. Een nieuwe instantie begint bij de preset van de plugin in je eigen FL Studio-installatie, dus om er een toe te voegen moet FL Studio geïnstalleerd zijn. Anders vermeldt het menu Toevoegen hem als FL Studio vereist. De generator-, morphlijn- en modulatiepagina's zijn hier niet te bewerken.",
+"source": "9ee704d8b0",
+"intro": "Morphine is een additieve generator, gebouwd op de engine van de FL-plugin met dezelfde naam: vier generatoren gecombineerd via een morphlijn tot maximaal 128 sinusoscillatoren per stem, plus een noise-sampleplayer, daarna overdrive, chorus, delay, reverb en een equalizer met acht banden. De noise-samples komen uit je FL Studio-installatie als die er is; zonder FL Studio speelt LYNX SHARE zijn eigen ruis van dezelfde soort. De lijst Poly bepaalt hoeveel noten tegelijk spelen: een preset op Mono, zoals veel leads en bassen van FL Studio, speelt één noot tegelijk, bij een akkoord de laatste, precies zoals in FL Studio. De generator-, morphlijn- en modulatiepagina's zijn hier niet te bewerken.",
 "controls": [
+[
+"Poly",
+"Polyfonie: Mono speelt één noot tegelijk (een nieuwe noot neemt het over, en loslaten keert terug naar een nog ingehouden toets); 2 tot 32 spelen akkoorden met maximaal zoveel stemmen."
+],
+[
+"Glidemodus",
+"Hoe Glide van noot naar noot beweegt, met de vier modi van FL Studio: Bend VT, Held VT, Bend ST en Held ST."
+],
 [
 "Transp, Fine, Bend",
 "Transpositie, fijnstemming en bereik van de pitch bend."
@@ -5783,6 +5791,56 @@
 "tips": [
 "Het display toont de modulatiegolven van links en rechts die tegen elkaar in bewegen.",
 "Houd Feedback op nul voor een gewone chorus en draai hem op voor een kleur die op een flanger lijkt."
+]
+},
+"fx-diptych": {
+"source": "c89cb02799",
+"intro": "Diptych is de dimension-chorus van LYNX. Het stuurt het geluid door twee gemodelleerde bucket-brigade-vertragingslijnen die één langzame LFO in tegengestelde richting beweegt, zodat het geluid breder en dieper wordt zonder het gebruikelijke toonhoogtegezwabber van een chorus. Elke lijn heeft een eigen compander, emphasis en filters, dus een hetere ingang laat het geluid ademen en kraken zoals de rackapparaten uit de jaren 80. Met Cross-mix helemaal open tellen de linker- en rechteruitgang op tot het droge geluid, dus het blijft veilig in mono.",
+"controls": [
+[
+"Modus",
+"Knoppen 1 tot 4 bewegen de lijnen steeds dieper, van subtiel tot duidelijk. 1+4, 2+4 en 3+4 combineren twee knoppen voor een diepere, snellere beweging. De grootste toonhoogteverandering blijft onder 8 cent."
+],
+[
+"Ingang",
+"Drive in de vertragingslijnen, -12 dB tot +24 dB. De uitgang gaat evenveel omlaag, dus het niveau blijft gelijk terwijl het geluid van schoon naar vies gaat."
+],
+[
+"Stereo / Mono",
+"Stereo stuurt de linkeringang door de ene lijn en de rechteringang door de andere. Mono stuurt de som van beide kanalen naar beide lijnen en beide kanten."
+],
+[
+"In / Out meter",
+"De ingangspiek na de Input-versterking, en de uitgangspiek."
+],
+[
+"Compander meter",
+"Gain toont hoeveel de compressor een zachte ingang optilt (omhoog) of een harde tegenhoudt (omlaag); de expander na de lijnen maakt dat ongedaan. Line toont het niveau bij de grens van de vertragingslijnen: rood betekent dat ze verzadigen."
+],
+[
+"Line A / Line B display",
+"De twee bewegingen over twee LFO-cycli, met een stip waar de LFO nu is, en de snelheid en het vertragingsbereik van de modus."
+],
+[
+"Mix",
+"Balans tussen droog en effect. In het midden spelen beide op vol niveau; helemaal links alleen droog, helemaal rechts alleen effect."
+],
+[
+"Kruismix",
+"Hoeveel van de tegenoverliggende lijn, omgekeerd, elke kant krijgt. Op 100 % is de monosom precies het droge geluid; op 0 hoort elke kant alleen zijn eigen lijn."
+],
+[
+"Ruis",
+"De ruis van de vertragingslijnen. De compander verlaagt die samen met het signaal, en bij stilte stopt hij."
+],
+[
+"Uitgang",
+"Uitgangsaanpassing, -12 dB tot +12 dB."
+]
+],
+"tips": [
+"Begin voor zang uit de jaren 80 met de preset \"80s vocal\" (modus 2); probeer voor brede gitaren \"Wide guitar\" (3+4).",
+"Verhoog Input tot de Line-meter net rood raakt voor een warmer, ruwer geluid; het niveau blijft gelijk."
 ]
 },
 "fx-effector": {

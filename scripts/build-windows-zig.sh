@@ -15,6 +15,8 @@ TARGET=x86_64-windows-gnu
 # Single version source: project(LYNX VERSION x.y.z[.r]) in CMakeLists.txt (r: a hotfix, e.g. 0.1.31.1)
 VERSION="$(sed -n 's/^project(LYNX VERSION \([0-9]*\.[0-9]*\.[0-9]*\(\.[0-9]*\)\{0,1\}\).*/\1/p' CMakeLists.txt)"
 [[ -n "$VERSION" ]] || { echo "could not read the version from CMakeLists.txt" >&2; exit 1; }
+# the release stage (round 190vr): set(LYNX_RELEASE_STAGE "beta") in CMakeLists.txt, the suffix of the release tag
+STAGE="$(sed -n 's/^set(LYNX_RELEASE_STAGE "\([A-Za-z0-9.]*\)").*/\1/p' CMakeLists.txt)"
 
 mkdir -p "$OUT/juce" "$OUT/app" "$OUT/shim"
 
@@ -41,6 +43,7 @@ MODULES=(juce_core juce_data_structures juce_events juce_graphics juce_gui_basic
     echo '#define JUCE_USE_MP3AUDIOFORMAT 0' # MP3: src/engine/Mp3Format (minimp3), round 157b
     echo '#define JUCE_APPLICATION_NAME_STRING "LYNX"'
     echo "#define JUCE_APPLICATION_VERSION_STRING \"$VERSION\""
+    echo "#define LYNX_RELEASE_STAGE \"$STAGE\""
     for m in "${MODULES[@]}"; do echo "#define JUCE_MODULE_AVAILABLE_$m 1"; done
 } > "$OUT/JuceConfig.h.new"
 # only replace the file if it changed, so the module cache is not invalidated
@@ -269,6 +272,7 @@ APP_SOURCES+=(src/core/physmod/ModalBank.cpp src/core/physmod/LynxModel.cpp src/
 APP_SOURCES+=(src/core/TrackClips.cpp)
 # The tracker editor and the module import (round 190nw)
 APP_SOURCES+=(src/core/TrackerGrid.cpp src/core/ModuleImport.cpp src/ui/TrackerComponent.cpp)
+APP_SOURCES+=(src/core/LmmsImport.cpp) # LMMS .mmp / .mmpz import (round 190tx, issue #362)
 # Copy and paste between LYNX SHARE windows, the Window menu and the audio device hand-over (round 190nz, #232 stage 2)
 APP_SOURCES+=(src/core/CrossPaste.cpp src/engine/CrossClipboard.cpp src/ui/WindowClipboard.cpp src/ui/LynxWindows.cpp src/ui/WindowAudio.cpp)
 # Track versions and the import of tracks from another project (round 190pe, research190oe P20 / P11)
@@ -293,7 +297,7 @@ APP_SOURCES+=(src/core/LiveSession.cpp src/core/LiveCrypto.cpp src/engine/LiveLi
 APP_SOURCES+=(src/core/RemotePlugins.cpp src/engine/LiveRemotePlugins.cpp src/ui/LiveRemoteUi.cpp)
 # round 190c: the device-change and short-export self-tests (issues #134, #138)
 APP_SOURCES+=(src/engine/DeviceChangeTest.cpp src/engine/ShortExportTest.cpp)
-APP_SOURCES+=(src/engine/ExportParityTest.cpp src/engine/InsertRecord190ubTest.cpp src/engine/SamplerPitch190udTest.cpp src/engine/TempoStretch190unTest.cpp src/engine/Export397Test.cpp src/engine/MidiHotplugTest.cpp src/engine/MidiOutPortTest.cpp src/engine/PadRecordTest.cpp src/engine/ShareMemoryTest.cpp)
+APP_SOURCES+=(src/engine/ExportParityTest.cpp src/engine/InsertRecord190ubTest.cpp src/engine/SamplerPitch190udTest.cpp src/engine/TempoStretch190unTest.cpp src/engine/Export397Test.cpp src/engine/Morphine399Test.cpp src/engine/UnicodePath190viTest.cpp src/engine/MidiHotplugTest.cpp src/engine/MidiOutPortTest.cpp src/engine/PadRecordTest.cpp src/engine/ShareMemoryTest.cpp)
 # round 190rp: the crash-recovery round trip and the sample-0 start with latency (--selftest "stab190rp", --recoverytest)
 APP_SOURCES+=(src/engine/RecoveryTest.cpp src/engine/SampleZeroTest.cpp src/engine/DeviceGuard.cpp)
 # round 190az: a CLAP plugin deleted on another thread while the message thread is blocked
@@ -372,6 +376,8 @@ APP_SOURCES+=(src/core/VisualFx.cpp src/ui/VisualEditors.cpp)
 # FL plugins LYNX lacked: Mute 2, Big Clock, Tuner, HTML NoteBook (round 165g)
 APP_SOURCES+=(src/core/FlExtraFx.cpp src/core/Scratcher.cpp src/core/Dvs.cpp src/core/Transmitter.cpp src/ui/FlExtraEditors.cpp src/core/VideoPlayer.cpp src/core/VideoTime.cpp src/core/VideoTrack.cpp src/core/Adr.cpp src/core/DialogueAlign.cpp src/ui/VideoPlayerView.cpp src/ui/VideoMedia.cpp src/ui/VideoMediaWindows.cpp src/ui/VideoTracks.cpp src/ui/AdrWindow.cpp)
 APP_SOURCES+=(src/core/VisualFx.cpp src/core/FruityDance.cpp src/ui/VisualEditors.cpp src/ui/VisualGl.cpp src/ui/DanceView.cpp)
+APP_SOURCES+=(src/ui/CoachFind.cpp src/ui/ToolsGuide.cpp src/ui/MainToolsGuide.cpp) # round 190vg (the Tools guide)
+APP_SOURCES+=(src/core/SampleAnalysis.cpp src/ui/AnalyseSample.cpp src/ui/RecentDownloads.cpp) # round 190vj (Analyse sample, Recent downloads)
 
 for lib in wavpack vorbis lame pocketpy monocypher; do declare "TP_KEY_$lib=$(tree_hash third_party/$lib)"; done
 TP_KEY_libxmp_lite="$(tree_hash third_party/libxmp-lite)"

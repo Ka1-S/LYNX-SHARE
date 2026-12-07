@@ -212,7 +212,7 @@
             return (int) std::count_if (c.lost.begin(), c.lost.end(), [begin] (const olderlynx::Loss& l) { return juce::String (l.text).startsWith (begin); });
         };
         const auto releases = olderlynx::releases();
-        if (releases.joinIntoString (" ") != "0.1.32 0.1.31 0.1.30 0.1.28 0.1.27")
+        if (releases.joinIntoString (" ") != "0.1.33 0.1.32 0.1.31 0.1.30 0.1.28 0.1.27")
             return "ERROR the release list: " + releases.joinIntoString (" ");
         const auto copy = olderlynx::forRelease (original, "0.1.32");
         if (! copy.ok)

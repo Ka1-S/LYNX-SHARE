@@ -100,6 +100,45 @@ int setClip (Song& song, int track, int scene, Clip clip)
     return id;
 }
 
+int createFollowChain (ClipGrid& grid, int t0, int s0, int t1, int s1) noexcept
+{
+    if (t1 < t0)
+        std::swap (t0, t1);
+    if (s1 < s0)
+        std::swap (s0, s1);
+    int set = 0;
+    for (int t = t0; t <= t1; ++t)
+    {
+        int first = -1, last = -1, count = 0;
+        for (int s = s0; s <= s1; ++s)
+            if (clipAt (grid, t, s) != nullptr)
+            {
+                first = first < 0 ? s : first;
+                last = s;
+                ++count;
+            }
+        if (count < 2)
+            continue;
+        for (int s = first; s <= last; ++s)
+            if (auto* slot = clipAt (grid, t, s) != nullptr ? settingsAt (grid, t, s) : nullptr)
+            {
+                auto& f = slot->follow;
+                f.enabled = true;
+                f.linked = true;
+                f.iterations = 1;
+                f.ticks = 4 * ppq; // (Live's FollowTime 4 beats; with Linked on it is not used)
+                f.a = s == last ? FollowKind::jump : FollowKind::next;
+                f.jumpA = s == last ? first : 0;
+                f.chanceA = 100;
+                f.b = FollowKind::none;
+                f.chanceB = 0;
+                f.jumpB = 0;
+                ++set;
+            }
+    }
+    return set;
+}
+
 bool clearClip (Song& song, int track, int scene)
 {
     if (! song.clipGrid)

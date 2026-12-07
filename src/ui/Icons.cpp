@@ -1732,7 +1732,17 @@ void IconButton::paintButtonBody (juce::Graphics& g, bool highlighted, bool down
     content.removeFromLeft (gap);
     g.setColour (fg);
     g.setFont (font);
-    g.drawFittedText (text, content.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
+    // issue #416 (round 190vm, yannikthegenius): the box reaches the text's right end. Rounded to the nearest pixel it could
+    // end a fraction of a pixel before it, and drawFittedText then cut a word that fits ("So..." on a button as wide as
+    // "Pattern"'s). The text starts where it did.
+    g.drawFittedText (text, textBox (content), juce::Justification::centredLeft, 1, 1.0f);
+}
+
+juce::Rectangle<int> IconButton::textBox (juce::Rectangle<float> content) noexcept
+{
+    auto box = content.toNearestInt();
+    box.setRight (juce::jmax (box.getRight(), (int) std::ceil (content.getRight())));
+    return box;
 }
 
 juce::String flTileCacheSelfTest()

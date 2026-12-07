@@ -5,6 +5,7 @@
 // float/double steps. Section references (§) are to REA_rodada37.
 
 #include "core/Ogun.h"
+#include "core/Utf8Path.h"
 #include "core/HostSlide.h"
 
 #include <algorithm>
@@ -3898,11 +3899,11 @@ std::vector<std::uint8_t> readInstallFile (std::string path)
 {
     if (path.empty())
         return {};
-    std::ifstream in (path, std::ios::binary);
+    std::ifstream in (upath::fromUtf8 (path), std::ios::binary);
     if (! in)
     {
         std::replace (path.begin(), path.end(), '\\', '/');
-        in.open (path, std::ios::binary);
+        in.open (upath::fromUtf8 (path), std::ios::binary);
     }
     if (! in)
         return {};

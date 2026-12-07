@@ -100,6 +100,10 @@ void MainComponent::showWelcomeCard (bool firstRun)
                     updater::startAutomaticCheck();
             }
             safe->applyWelcomeChoice (choice);
+            // round 190vg: the tour of the main windows, offered once after a first-run answer (not after Skip, nor with
+            // "I'm new to making music": that one starts the first-song tour)
+            if (firstRun && safe->persistent && choice != Choice::none && choice != Choice::newcomer)
+                safe->offerToolsTour();
             if (safe->isShowing())
                 safe->grabKeyboardFocus();
         });
@@ -186,6 +190,25 @@ void MainComponent::showStartPage()
         using Kind = startfrom::Entry::Kind;
         host.templateDetails.push_back (e.kind == Kind::demo ? tr ("Demo song") : e.kind == Kind::lynxDefault ? tr ("LYNX SHARE's default project")
                                         : e.kind == Kind::builtIn ? tr ("Template") : tr ("Your template"));
+    }
+    // issue #418 (round 190vm): the user's order of these entries, one name a line in the settings folder
+    if (persistent)
+    {
+        juce::StringArray lines;
+        lines.addLines (platform::settingsFile ("start-page-order.txt").loadFileAsString());
+        lines.removeEmptyStrings();
+        for (const auto& l : lines)
+            host.templateOrder.push_back (l.toStdString());
+        host.saveOrder = [] (const std::vector<std::string>& order) {
+            juce::StringArray lines;
+            for (const auto& n : order)
+                lines.add (juce::String::fromUTF8 (n.c_str()));
+            const auto file = platform::settingsFile ("start-page-order.txt");
+            if (lines.isEmpty())
+                file.deleteFile();
+            else
+                safewrite::replaceWithText (file, lines.joinIntoString ("\n"));
+        };
     }
     const auto closeThen = [safe] (std::function<void (MainComponent&)> then) {
         juce::MessageManager::callAsync ([safe, then = std::move (then)] { // (the page's own button is still running)

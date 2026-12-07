@@ -55,6 +55,7 @@
 #include "core/Vocodex.h"
 #include "core/LovePhilter.h"
 #include "core/HardwareInsert.h"
+#include "core/Diptych.h"
 #include "engine/Text.h"
 #include "ui/DynamicsDisplays.h"
 #include "ui/HintBar.h"
@@ -212,6 +213,7 @@ public:
         for (const auto& item : l.items) // live meters and graphs (mixing suite, LYNX Tune's pitch, round 108's dynamics): 30 Hz
             if (item.type == Item::display && item.display != nullptr
                 && (std::strcmp (item.display, "grmeter") == 0 || std::strcmp (item.display, "grleds") == 0 || std::strcmp (item.display, "vumeter") == 0 || std::strcmp (item.display, "iometer") == 0 || std::strcmp (item.display, "outmeter") == 0 || std::strcmp (item.display, "limitpill") == 0 || std::strcmp (item.display, "gcmeter") == 0
+                    || std::strcmp (item.display, "diptychlines") == 0 || std::strcmp (item.display, "compander") == 0 // (round 190vk)
                     || std::strcmp (item.display, "pitchgraph") == 0 || std::strcmp (item.display, "panpos") == 0 || std::strcmp (item.display, "hwping") == 0
                     || std::strcmp (item.display, "pitchtrace") == 0 || std::strcmp (item.display, "pitchring") == 0 || std::strcmp (item.display, "tssenvelope") == 0
                     || std::strcmp (item.display, "pitchin") == 0 // (round 190oa, DP-81: Pitcher's input / output pitch)
@@ -3608,6 +3610,110 @@ public: // (the class stays public from here, as before)
             }
             return;
         }
+        else if (id == "diptychlines") // round 190vk (issue #398): Diptych's two lines, swept by one LFO in opposite phase
+        {
+            namespace d = diptych;
+            const auto& m = d::modes[d::modeOf (fx.params[(std::size_t) d::mode])];
+            auto phase = juce::jlimit (0.0f, 1.0f, liveMeter (7));
+            if (demoDisplays && phase == 0.0f)
+                phase = 0.3f;
+            const auto area = r.reduced (8.0f * s, 6.0f * s);
+            const auto plot = area.withTrimmedTop (14.0f * s).withTrimmedBottom (4.0f * s);
+            // each line's delay about the common base, on a scale where the deepest mode fills the height
+            const auto& deepest = d::modes[d::modeCount - 1];
+            const auto extent = d::offsetMs (deepest) + 0.5 * deepest.sweepMs;
+            const auto offset = d::offsetMs (m) / extent, depth = 0.5 * m.sweepMs / extent;
+            g.setColour (colour::gridBar);
+            g.drawHorizontalLine ((int) plot.getCentreY(), plot.getX(), plot.getRight());
+            const auto tri = [] (double ph) { ph -= std::floor (ph); return ph < 0.5 ? 4.0 * ph - 1.0 : 3.0 - 4.0 * ph; };
+            const juce::Colour lineColour[2] { curveColour, fx.enabled ? colour::info : colour::textDisabled };
+            constexpr int points = 160;
+            for (int line = 0; line < 2; ++line)
+            {
+                juce::Path path;
+                for (int i = 0; i <= points; ++i)
+                {
+                    const auto t = 2.0 * (double) i / points; // two LFO cycles
+                    const auto y = (line == 0 ? 1.0 : -1.0) * (offset + tri (t) * depth);
+                    const juce::Point<float> pt { plot.getX() + plot.getWidth() * (float) i / (float) points, plot.getCentreY() - plot.getHeight() * 0.45f * (float) y };
+                    if (i == 0) path.startNewSubPath (pt); else path.lineTo (pt);
+                }
+                skin::glowStroke (g, path, lineColour[line], juce::jmax (1.5f, 2.0f * s), fx.enabled ? 1.0f : 0.0f);
+            }
+            // now: the LFO's place in the first cycle, a dot on each line
+            const auto x = plot.getX() + plot.getWidth() * 0.5f * phase;
+            g.setColour (colour::textSecondary.withAlpha (0.5f));
+            g.drawVerticalLine ((int) x, plot.getY(), plot.getBottom());
+            for (int line = 0; line < 2; ++line)
+            {
+                const auto y = plot.getCentreY() - plot.getHeight() * 0.45f * (float) ((line == 0 ? 1.0 : -1.0) * (offset + tri (phase) * depth));
+                g.setColour (lineColour[line]);
+                g.fillEllipse (juce::Rectangle<float> (7.0f * s, 7.0f * s).withCentre ({ x, y }));
+            }
+            g.setFont (font (juce::jmax (8.0f, 9.5f * s), true));
+            g.setColour (colour::textSecondary);
+            g.drawText (caps (tr ("Mode")) + " " + juce::String (m.name) + "   " + juce::String (m.rateHz, 2) + " Hz   "
+                            + juce::String (m.baseMs - d::offsetMs (m) - 0.5 * m.sweepMs, 2) + juce::String::fromUTF8 (" \xe2\x80\xa6 ")
+                            + juce::String (m.baseMs + d::offsetMs (m) + 0.5 * m.sweepMs, 2) + " ms",
+                        area.withHeight (13.0f * s), juce::Justification::topLeft, false);
+            g.setColour (lineColour[0]);
+            g.drawText (tr ("Line A"), area.withHeight (13.0f * s).withTrimmedRight (52.0f * s), juce::Justification::topRight, false);
+            g.setColour (lineColour[1]);
+            g.drawText (tr ("Line B"), area.withHeight (13.0f * s), juce::Justification::topRight, false);
+            return;
+        }
+        else if (id == "compander") // round 190vk (issue #398): Diptych's compander gain now and the level at the BBD's charge limit
+        {
+            auto gainDb = liveMeter (5), line = liveMeter (6);
+            if (demoDisplays && gainDb == 0.0f && line == 0.0f)
+                gainDb = 4.5f, line = 0.62f;
+            compHold = std::abs (gainDb) > std::abs (compHold) ? gainDb : compHold + 0.2f * (gainDb - compHold);
+            lineHold = juce::jmax (line, lineHold * 0.92f);
+            const auto labelH = 13.0f * s, readH = 13.0f * s;
+            auto area = r.reduced (4.0f * s);
+            const auto top = area.removeFromTop (labelH), bottom = area.removeFromBottom (readH);
+            const auto half = area.getWidth() * 0.5f;
+            g.setFont (font (juce::jmax (7.0f, 8.5f * s), true));
+            g.setColour (colour::textSecondary);
+            g.drawText (caps (tr ("Gain")), top.withWidth (half), juce::Justification::centred, false);
+            g.drawText (caps (tr ("Line")), top.withTrimmedLeft (half), juce::Justification::centred, false);
+            // the compressor's gain, ±24 dB about the centre (the expander mirrors it)
+            const auto gainWell = area.withWidth (half).reduced (half * 0.28f, 0.0f);
+            g.setColour (colour::bg0);
+            g.fillRoundedRectangle (gainWell, radius::sm);
+            g.setFont (font (juce::jmax (6.5f, 7.5f * s)));
+            for (const auto db : { 24, 12, 0, -12, -24 })
+            {
+                const auto y = gainWell.getCentreY() - gainWell.getHeight() * 0.5f * (float) db / 24.0f;
+                g.setColour (db == 0 ? colour::textSecondary.withAlpha (0.6f) : colour::gridBeat);
+                g.drawHorizontalLine ((int) y, gainWell.getX(), gainWell.getRight());
+                g.setColour (colour::textDisabled);
+                g.drawText (juce::String (db > 0 ? "+" : "") + juce::String (db), juce::Rectangle<float> (area.getX(), y - 5.0f * s, gainWell.getX() - area.getX() - 2.0f * s, 10.0f * s),
+                            juce::Justification::centredRight, false);
+            }
+            const auto shown = juce::jlimit (-24.0f, 24.0f, compHold);
+            const auto y0 = gainWell.getCentreY(), y1 = y0 - gainWell.getHeight() * 0.5f * shown / 24.0f;
+            g.setColour ((fx.enabled ? accent : colour::textDisabled).withAlpha (0.85f));
+            g.fillRoundedRectangle (juce::Rectangle<float> (gainWell.getX() + 2.0f * s, juce::jmin (y0, y1), gainWell.getWidth() - 4.0f * s, juce::jmax (1.5f * s, std::abs (y1 - y0))), radius::sm);
+            // the line's level against its charge limit (1 = the knee); past it the BBD saturates (the "dirty" side)
+            const auto lineWell = area.withTrimmedLeft (half).reduced (half * 0.28f, 0.0f);
+            g.setColour (colour::bg0);
+            g.fillRoundedRectangle (lineWell, radius::sm);
+            const auto lineY = [&lineWell] (float v) { return lineWell.getBottom() - lineWell.getHeight() * juce::jlimit (0.0f, 1.0f, v / 2.0f); };
+            const auto level = juce::jlimit (0.0f, 2.0f, lineHold);
+            const auto hot = juce::Colour (0xffe5383b);
+            g.setColour ((fx.enabled ? (level > 1.0f ? hot : accent) : colour::textDisabled).withAlpha (0.85f));
+            g.fillRoundedRectangle (lineWell.withTop (lineY (level)).reduced (2.0f * s, 0.0f), radius::sm);
+            g.setColour (hot.withAlpha (0.7f));
+            g.drawHorizontalLine ((int) lineY (1.0f), lineWell.getX(), lineWell.getRight());
+            g.setFont (font (juce::jmax (7.0f, 8.5f * s)));
+            g.setColour (colour::textPrimary);
+            g.drawText (juce::String (compHold >= 0.0f ? "+" : "") + juce::String (compHold, 1), bottom.withWidth (half), juce::Justification::centred, false);
+            g.setColour (level > 1.0f ? hot : colour::textPrimary);
+            g.drawText (level > 0.001f ? juce::String (20.0f * std::log10 (juce::jmax (1.0e-4f, level)), 1) : juce::String ("-inf"), bottom.withTrimmedLeft (half),
+                        juce::Justification::centred, false);
+            return;
+        }
         else if (id == "gcmeter") // round 152: RComp's bipolar gain-change meter (+6 … 0 … −12, deeper reductions compressed)
         {
             // the engine's control output 5 = the block's signed gain change in dB (negative = reduction, positive = the
@@ -5975,7 +6081,7 @@ private:
         if (listedStepper (item)) // round 170c (#14): one value per notch; a trackpad's small deltas add up to one
         {
             const auto delta = std::abs (wheel.deltaY) >= std::abs (wheel.deltaX) ? wheel.deltaY : -wheel.deltaX;
-            if (delta == 0.0f || ui::wheelScrolling())
+            if (delta == 0.0f || ui::wheelScrolling() || ! ui::wheelGestureTakes (e, wheel))
                 return;
             const auto sign = wheel.isReversed ? -1.0f : 1.0f;
             if (! wheel.isSmooth)
@@ -6598,7 +6704,7 @@ private:
                     pitchHistory.erase (pitchHistory.begin(), pitchHistory.begin() + (std::ptrdiff_t) (pitchHistory.size() - pitchHistoryLength));
                 repaint (rectOf (item).getSmallestIntegerContainer());
             }
-            if (item.type == Item::display && item.display != nullptr && (std::strcmp (item.display, "grmeter") == 0 || std::strcmp (item.display, "grleds") == 0 || std::strcmp (item.display, "vumeter") == 0 || std::strcmp (item.display, "iometer") == 0 || std::strcmp (item.display, "outmeter") == 0 || std::strcmp (item.display, "limitpill") == 0 || std::strcmp (item.display, "gcmeter") == 0 || std::strcmp (item.display, "pitchring") == 0 || dynui::isLive (item.display)) && visible (item))
+            if (item.type == Item::display && item.display != nullptr && (std::strcmp (item.display, "grmeter") == 0 || std::strcmp (item.display, "grleds") == 0 || std::strcmp (item.display, "vumeter") == 0 || std::strcmp (item.display, "iometer") == 0 || std::strcmp (item.display, "outmeter") == 0 || std::strcmp (item.display, "limitpill") == 0 || std::strcmp (item.display, "gcmeter") == 0 || std::strcmp (item.display, "pitchring") == 0 || std::strcmp (item.display, "diptychlines") == 0 || std::strcmp (item.display, "compander") == 0 || dynui::isLive (item.display)) && visible (item))
             {
                 history = history || std::strcmp (item.display, "grhistory") == 0;
                 repaint (rectOf (item).getSmallestIntegerContainer());
@@ -7287,6 +7393,7 @@ private:
     float vuNeedle = 0.0f;     // the VU display's needle (dB below 0 VU, with inertia)
     std::array<skin::Ballistics, 2> ioMeters {};
     bool ioClip = false;         // the "iometer" display's clip lamp (round 135w)
+    float compHold = 0.0f, lineHold = 0.0f; // Diptych's "compander" display (round 190vk): the shown gain and line level
     skin::Ballistics outMeter;   // the "outmeter" display (round 135w): level, highest peak since the last click, clip lamp
     float outMax = 0.0f;
     bool outClip = false;

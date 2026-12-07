@@ -1,4 +1,5 @@
 #include "core/PluginDbFolder.h"
+#include "core/Utf8Path.h"
 
 #include <algorithm>
 #include <cctype>
@@ -20,7 +21,7 @@ namespace
 {
 namespace fs = std::filesystem;
 
-fs::path u8path (const std::string& s) { return fs::path ((const char8_t*) s.c_str()); }
+fs::path u8path (const std::string& s) { return upath::fromUtf8 (s); }
 std::string utf8 (const fs::path& p)
 {
     const auto s = p.generic_u8string();

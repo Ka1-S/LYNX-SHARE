@@ -41,6 +41,12 @@ Version parseVersion (const std::string& text);
 // "0.1.28" and Help › "Go back to..." in 0.1.28 reinstalled 0.1.28 itself). Two prereleases still order by semver.
 int compare (const Version& a, const Version& b);
 
+// Round 190vr: the release tag of a build: "v" + its (bare) version + "-" + the release stage ("v0.1.34-beta"; no
+// suffix when `stage` is empty). Releases up to 0.1.33 were "alpha", 0.1.34 is the first "beta" (CMake's
+// LYNX_RELEASE_STAGE). The stage never decides whether a release is newer: the numbers do (compare() above), so an
+// installed 0.1.33-alpha (its build says "0.1.33") is offered 0.1.34-beta, and 0.1.34-beta can go back to 0.1.33-alpha.
+std::string releaseTag (const std::string& version, const std::string& stage);
+
 // --- releases ---------------------------------------------------------------------------------------------------
 struct Asset
 {

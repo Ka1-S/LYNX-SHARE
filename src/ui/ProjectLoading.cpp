@@ -8,6 +8,7 @@
 #include "core/LoadTrace.h"
 #include "flp/Flp.h"
 #include "core/AlsImport.h"
+#include "core/LmmsImport.h"
 #include "core/DawProject.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
@@ -128,6 +129,8 @@ private:
                         // an FL Studio Mobile project (round 182c), a BandLab project (round 190jr), a tracker module
                         // (round 190nw): no third-party plugins
                     }
+                    else if (file.hasFileExtension ("mmp;mmpz")) // an LMMS project (round 190tx): its VeSTige / VST effects
+                        uses = lmmsForeignPlugins (std::vector<std::uint8_t> (bytes, bytes + data.getSize()));
                     else if (file.hasFileExtension ("als")) // a Live set (round 175a)
                         uses = alsForeignPlugins (std::vector<std::uint8_t> (bytes, bytes + data.getSize()));
                     else if (file.hasFileExtension ("dawproject")) // a DAWproject (round 190jf, B22)

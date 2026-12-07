@@ -4,6 +4,7 @@
 #include "ui/DemoMode.h" // round 190pl
 #include "ui/PluginPresetMenu.h"
 #include "ui/UndoNameText.h" // round 190td
+#include "ui/Dialogs.h" // round 190vt: FL's message window with "Remember my choice"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/ExternalDrag.h"
 #include "ui/GeneratorPresetMenu.h"
@@ -49,6 +50,7 @@
 #include "platform/Paths.h"
 #include "platform/CrashGuard.h"
 #include "core/FolderWatcher.h"
+#include "ui/RecentDownloads.h" // round 190vj
 
 #include <atomic>
 #include <chrono>
@@ -99,6 +101,7 @@
 #include "core/MidiPreview.h"   // round 190qi
 #include "core/BrowserDoubleClick.h" // round 190se (issue #323)
 #include "engine/MidiFileIo.h" // round 190qi
+#include "core/LmmsImport.h"   // round 190tx: LMMS projects in the Browser
 
 namespace lynx
 {
@@ -112,7 +115,7 @@ bool isAudio (const juce::File& f)
 
 bool isListed (const juce::File& f)
 {
-    return f.hasFileExtension ("wav;flac;ogg;mp3;aif;aiff;wv;ncw;mid;midi;lynx;flp;als;flm;fst;sf2;sf3;sfz;dwp;dwb;gig;nki;mod;xm;s3m;it");
+    return SampleLibrary::isSampleFile (f) || f.hasFileExtension ("mid;midi;lynx;flp;als;flm;fst;sf2;sf3;sfz;dwp;dwb;gig;nki;mod;xm;s3m;it;mmp;mmpz"); // (audio: core/SampleFiles.h, round 190vh)
 }
 
 constexpr int maxResults = 500;
@@ -184,7 +187,7 @@ Icon iconFor (const juce::File& f, bool folder)
         return Icon::audioFile;
     if (f.hasFileExtension ("mid;midi"))
         return Icon::pianoRoll;
-    if (f.hasFileExtension ("lynx;flp;als;flm"))
+    if (f.hasFileExtension ("lynx;flp;als;flm;mmp;mmpz")) // (round 190tx: LMMS projects)
         return Icon::project;
     if (f.hasFileExtension ("fst;sf2;sf3;sfz;lynxpreset;fxp;fxb;vstpreset;adv;adg;dwp;dwb;gig;nki")) // (round 190hr: Live device / rack presets; round 190ii: sampler instruments; 190sx: Kontakt)
         return Icon::preset;
@@ -209,7 +212,7 @@ juce::String rowHint (const juce::File& f, bool folder, bool expanded)
                    ? tr ("MIDI file: [2xLMB] open it as a project  drag onto the Playlist (a clip), the Channel Rack or the Piano roll to import it")
                    : tr ("MIDI file: [2xLMB] open it as a project  drag onto the Channel Rack or the Piano roll to import it (onto the Playlist: "
                          "Playlist menu › \"MIDI files dropped on the Playlist become pattern clips\")");
-    if (f.hasFileExtension ("lynx;flp;als;flm"))
+    if (f.hasFileExtension ("lynx;flp;als;flm;mmp;mmpz"))
         return tr ("Project: [2xLMB] open it");
     if (f.hasFileExtension ("lynxtrack") || (f.hasFileExtension ("fst") && f.getFullPathName().containsIgnoreCase ("Mixer presets")))
         return tr ("Mixer preset: [2xLMB] load it onto the selected mixer tracks  drag onto a mixer track (onto the empty mixer space: a new track)");
@@ -304,6 +307,8 @@ juce::Colour rootColour (int index)
     return index >= 0 && index < (int) std::size (colours) ? colours[index] : juce::Colour (0xff8fd18c);
 }
 } // namespace
+
+bool BrowserComponent::listsFile (const juce::File& file) { return isListed (file); } // (round 190vh: --round190vhtest)
 
 namespace
 {
@@ -756,7 +761,8 @@ public:
         plugins,  // the Plugin database and its folders (round 142): built-in, FL engines, installed plugins
         plugin,   // one of its plugins (double-click adds it)
         collection, // a collection's heading in the STARRED tab (round 190ce): its items are its children
-        factory     // round 190ke: "LYNX content" and its folders (the Simple layout): LYNX's own sounds, beats, chains
+        factory,    // round 190ke: "LYNX content" and its folders (the Simple layout): LYNX's own sounds, beats, chains
+        downloads   // round 190vj: "Recent downloads" (ui/RecentDownloads.h): its children are the files, newest first
     };
 
     struct Node
@@ -1306,6 +1312,63 @@ public:
         return n;
     }
 
+    // round 190vj: "Recent downloads" (its files are listed when it opens: the watcher starts then)
+    static std::unique_ptr<Node> makeDownloads (bool open)
+    {
+        auto n = std::make_unique<Node>();
+        n->kind = Kind::downloads;
+        n->folder = true;
+        n->expanded = open;
+        n->label = tr ("Recent downloads");
+        n->icon = Icon::folder;
+        n->colour = theme::colour::info;
+        return n;
+    }
+
+    // round 190vj: Recent downloads' files changed (the watcher): its rows again, the selection kept
+    void refreshDownloads()
+    {
+        if (root == nullptr || flat)
+            return;
+        for (auto& c : root->children)
+            if (c->kind == Kind::downloads)
+            {
+                const auto keep = selectionKey();
+                c->loaded = false;
+                c->children.clear();
+                if (c->expanded)
+                    load (*c);
+                rebuild();
+                restoreSelection (keep);
+                return;
+            }
+    }
+
+    // --round190vjshot: the first Recent downloads file selected
+    void selectFirstDownloadForCheck()
+    {
+        for (int i = 0; i < (int) rows.size(); ++i)
+            if (rows[(std::size_t) i]->kind == Kind::file && rows[(std::size_t) i]->parent != nullptr && rows[(std::size_t) i]->parent->kind == Kind::downloads)
+            {
+                selected = i;
+                repaint();
+                return;
+            }
+    }
+
+    // round 190vj: the Analyse button on a Recent downloads row (hovered or selected); empty: none there
+    juce::Rectangle<int> analyseBox (int row) const
+    {
+        if (! juce::isPositiveAndBelow (row, (int) rows.size()) || (row != hovered && row != selected))
+            return {};
+        const auto& n = *rows[(std::size_t) row];
+        if (n.kind != Kind::file || n.parent == nullptr || n.parent->kind != Kind::downloads)
+            return {};
+        const auto w = juce::jmax (56, theme::font (theme::type::caption).getStringWidth (tr ("Analyse")) + 14);
+        const auto right = starBox (row).isEmpty() ? getWidth() - 4 : starBox (row).getX() - 4;
+        return { right - w, row * rowHeight + 3, w, rowHeight - 6 };
+    }
+
     // flat mode: a list of files with their path relative to the folder searched that holds them
     // (`details`: the dimmed text after each name, e.g. how similar the file is; round 190as)
     void setFiles (const juce::Array<juce::File>& files, const juce::Array<juce::File>& newBases, const juce::String& newStatus,
@@ -1815,6 +1878,17 @@ public:
                 browsertabicons::drawRowStar (g, box, starred, starred ? warning : overStar ? textPrimary : textSecondary);
                 text.setRight (starBox (i).getX() - 2);
             }
+            // round 190vj: Recent downloads' rows: an Analyse button on the hovered or selected one
+            if (const auto chip = analyseBox (i); ! chip.isEmpty())
+            {
+                const auto over = i == hovered && chip.contains (getMouseXYRelative());
+                g.setColour (over ? accent : bg4);
+                g.fillRoundedRectangle (chip.toFloat(), 3.0f);
+                g.setColour (over ? onAccent : textPrimary);
+                g.setFont (theme::font (theme::type::caption));
+                g.drawText (tr ("Analyse"), chip, juce::Justification::centred);
+                text.setRight (chip.getX() - 4);
+            }
 
             // the collections the row is in: one small square per colour at the right edge (round 190ce; round 190iz:
             // Starred is the star in the FL layout)
@@ -2092,6 +2166,13 @@ public:
             sendRow (n);
             return;
         }
+        if (e.mods.isLeftButtonDown() && analyseBox (row).contains (e.getPosition())) // round 190vj: Recent downloads' Analyse
+        {
+            select (row, false);
+            if (browser.onAnalyseSample)
+                browser.onAnalyseSample (n.file);
+            return;
+        }
         if (e.mods.isLeftButtonDown() && rowHeight != liveRowHeight && starBox (row).contains (e.getPosition()))
         {
             browser.toggleStarredItem (itemOf (n));
@@ -2277,6 +2358,11 @@ public:
 
         const auto& n = *rows[(std::size_t) row];
         h.hasMenu = true;
+        if (analyseBox (row).contains (p)) // round 190vj
+        {
+            h.text = tr ("Analyse: [LMB] its tempo, key and loudness, and use them in the project");
+            return h;
+        }
         if (starBox (row).contains (p) && rowHeight != liveRowHeight) // round 190iz: FL's favourite star
         {
             h.text = BrowserComponent::collectionStore().has (itemOf (n), 0) ? tr ("Favorite: [LMB] take it out of the STARRED tab")
@@ -2325,6 +2411,11 @@ public:
                          + (n.generator ? generatorRowHint (layoutstyle::current() == layoutstyle::Style::simple)
                                         : tr ("[double-click] add it to the selected insert, or drag it onto a mixer insert or an effect slot"));
                 h.hasMenu = true;
+                return h;
+            case Kind::downloads: // round 190vj
+                h.text = tr ("Recent downloads: audio files that arrived in your Downloads folder (and from Get from a link), newest first") + "  "
+                         + (n.expanded ? tr ("[LMB] close") : tr ("[LMB] open")) + "  " + tr ("[RMB] menu");
+                h.value = n.detail;
                 return h;
             case Kind::factory:
                 h.text = tr ("LYNX content: LYNX's own sounds, beats and effect chains, with tags (the TAGS button filters them)") + "  "
@@ -2532,6 +2623,22 @@ private:
                 c->parameter = target;
                 n.children.push_back (std::move (c));
             }
+            return;
+        }
+
+        if (n.kind == Kind::downloads) // round 190vj
+        {
+            n.children.clear();
+            for (const auto& f : browser.recentDownloadFiles())
+            {
+                auto c = std::make_unique<Node>();
+                c->kind = Kind::file;
+                c->file = juce::File (juce::String::fromUTF8 (f.path.c_str()));
+                c->depth = n.depth + 1;
+                c->parent = &n;
+                n.children.push_back (std::move (c));
+            }
+            n.detail = juce::String ((int) n.children.size());
             return;
         }
 
@@ -3142,6 +3249,26 @@ private:
             present (menu);
             return;
         }
+        if (n.kind == Kind::downloads) // round 190vj
+        {
+            auto safeBrowser = juce::Component::SafePointer<BrowserComponent> (&browser);
+            menu.addSectionHeader (n.label);
+            const auto folder = recentdownloads::osDownloadsFolder();
+            menu.addItem (tr ("Open the Downloads folder"), folder.isDirectory(), false, [folder] { folder.startAsProcess(); });
+            const auto own = recentdownloads::linkFolder();
+            menu.addItem (tr ("Open LYNX's Downloaded folder"), own.isDirectory(), false, [own] { own.startAsProcess(); });
+            menu.addItem (tr ("Get audio from a link..."), [safeBrowser] {
+                if (safeBrowser != nullptr && safeBrowser->onGetFromLink)
+                    safeBrowser->onGetFromLink();
+            });
+            menu.addSeparator();
+            menu.addItem (tr ("Hide Recent downloads (Settings › LYNX extras)"), [safeBrowser] {
+                if (safeBrowser != nullptr)
+                    safeBrowser->setRecentDownloadsShown (false);
+            });
+            present (menu);
+            return;
+        }
         if (n.kind == Kind::collection)
         {
             auto safeBrowser = juce::Component::SafePointer<BrowserComponent> (&browser);
@@ -3326,6 +3453,11 @@ private:
                 browser.openPluginFolders.insert (key);
             else
                 browser.openPluginFolders.erase (key);
+        }
+        if (n.kind == Kind::downloads) // round 190vj (remembered; the watcher starts when it first opens)
+        {
+            browser.setDownloadsOpen (n.expanded);
+            n.loaded = false;
         }
         if (n.kind == Kind::factory) // round 190ke (remembered: the folders are built again with the tree)
         {
@@ -3958,6 +4090,20 @@ public:
                     const auto version = flp::readSavedVersion ({ (const std::uint8_t*) head.getData(), head.getSize() });
                     if (! version.empty())
                         rows.push_back ({ tr ("Version"), juce::String (version) });
+                }
+                // round 190tx: an LMMS project names the LMMS that saved it (a .mmpz is unpacked; at most 64 MB read)
+                else if (file.hasFileExtension ("mmp;mmpz") && file.getSize() < (juce::int64) 64 * 1024 * 1024)
+                {
+                    juce::MemoryBlock data;
+                    if (file.hasFileExtension ("mmpz") ? file.loadFileAsData (data) : [&] {
+                            juce::FileInputStream in (file);
+                            return in.openedOk() && in.readIntoMemoryBlock (data, 4096) > 0;
+                        }())
+                    {
+                        const auto version = lmmsCreatorVersion ((const std::uint8_t*) data.getData(), data.getSize());
+                        if (! version.empty())
+                            rows.push_back ({ tr ("Version"), "LMMS " + juce::String (version) });
+                    }
                 }
             }
             rows.push_back ({ tr ("Path"), file.getFullPathName() });
@@ -5661,6 +5807,9 @@ void BrowserComponent::rebuildTree()
         top.push_back (FileTree::makePluginDatabase (*this, openPluginFolders));
         browserStartupMark ("  browser: the Plugin database tree");
     }
+    // round 190vj (LYNX extra "browser.recentDownloads", on): Recent downloads, while a Downloads folder exists
+    if ((liveLayout ? cat == Category::all : (allLike || tab == soundsTab)) && showsRecentDownloads())
+        top.push_back (FileTree::makeDownloads (downloadsOpen));
     // round 190ke (owner decision D2): LYNX's own content with its tags, in the Simple layout
     if (! liveLayout && layoutstyle::current() == layoutstyle::Style::simple && (allLike || tab == presetsTab || tab == soundsTab))
         top.push_back (FileTree::makeFactoryRoot (*this, openFactoryFolders));
@@ -5749,6 +5898,67 @@ loopinfo::Shared& BrowserComponent::loopInfoShared()
     return *loopInfo;
 }
 
+// round 190vj: Recent downloads (ui/RecentDownloads.h). The node shows while the switch is on and a folder exists; the
+// watcher starts only when it is open (then a change re-lists its rows)
+bool BrowserComponent::showsRecentDownloads() const
+{
+    if (! recentdownloads::shown().load())
+        return false;
+    if (! recentdownloads::testFolders().empty())
+        return true;
+    return recentdownloads::osDownloadsFolder().isDirectory() || recentdownloads::linkFolder().isDirectory();
+}
+
+std::vector<sampleanalysis::FileInfo> BrowserComponent::recentDownloadFiles()
+{
+    if (downloads == nullptr)
+    {
+        downloads = recentdownloads::Service::get();
+        downloads->addChangeListener (this);
+    }
+    return downloads->files();
+}
+
+void BrowserComponent::setDownloadsOpen (bool open)
+{
+    if (open == downloadsOpen)
+        return;
+    downloadsOpen = open;
+    savePrefs();
+}
+
+void BrowserComponent::setRecentDownloadsShown (bool on)
+{
+    workflowextras::setExtra ("browser.recentDownloads", on);
+}
+
+void BrowserComponent::recentDownloadsSwitched()
+{
+    if (! recentdownloads::shown().load() && downloads != nullptr)
+    {
+        downloads->removeChangeListener (this);
+        downloads.reset(); // (the watcher stops with the last holder)
+    }
+    rebuildTree();
+}
+
+void BrowserComponent::recentDownloadsSwitchedEverywhere()
+{
+    for (auto* b : liveBrowsers())
+        b->recentDownloadsSwitched();
+}
+
+void BrowserComponent::openRecentDownloadsForCheck()
+{
+    if (liveLayout)
+        showLiveEntry ({});
+    else
+        setTab (allTab);
+    downloadsOpen = true;
+    rebuildTree();
+    tree->selectFirstDownloadForCheck(); // (its row shows the Analyse button)
+}
+
 bool BrowserComponent::showsLoopRowInfo() const { return ! liveLayout && layoutstyle::current() == layoutstyle::Style::simple; }
 
 void BrowserComponent::loopInfoChanged()
@@ -5767,6 +5977,11 @@ void BrowserComponent::loopInfoChanged()
 
 void BrowserComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
+    if (downloads != nullptr && source == downloads.get()) // round 190vj
+    {
+        tree->refreshDownloads();
+        return;
+    }
     if (loopInfo != nullptr && source == loopInfo.get())
     {
         loopInfoChanged();
@@ -5933,6 +6148,8 @@ BrowserComponent::~BrowserComponent()
         similar->service->cancel();
     if (loopInfo != nullptr)
         loopInfo->removeChangeListener (this);
+    if (downloads != nullptr) // round 190vj
+        downloads->removeChangeListener (this);
     focusWatcher.reset();
     engine.previewFile ({});
     midiPreview.reset(); // (round 190qi: its sounding notes end)
@@ -6151,19 +6368,30 @@ void BrowserComponent::showNote (const juce::String& text)
     });
 }
 
+// FL 2026 26.1.1 (#21861): the Browser's "Delete file..." question has "Remember my choice" (FLEngine message id
+// BrowserDeleteFile, "Delete file in FL Browser warning"; round 190vt, QW-F1). A remembered Delete skips the question
+// (Settings › General › Manage messages shows it again); Cancel is never remembered, as FL's other messages.
 void BrowserComponent::confirmDeleteFile (const juce::File& file)
 {
     juce::Component::SafePointer<BrowserComponent> safe (this);
-    juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::WarningIcon, tr ("Delete file"),
-                                        tr ("Move \"{0}\" to the recycle bin?", { file.getFileName() }), tr ("Delete"), tr ("Cancel"), nullptr,
-                                        juce::ModalCallbackFunction::create ([safe, file] (int result) {
-                                            if (result == 0 || safe == nullptr)
-                                                return;
-                                            if (! file.moveToTrash())
-                                                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Delete file"),
-                                                                                        tr ("The file could not be deleted."));
-                                            safe->rebuildRoots();
-                                        }));
+    const auto remove = [safe, file] {
+        if (safe == nullptr)
+            return;
+        if (! file.moveToTrash())
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Delete file"), tr ("The file could not be deleted."));
+        safe->rebuildRoots();
+    };
+    if (! messages::shown ("BrowserDeleteFile"))
+        return remove();
+    FlMessage box { tr ("Delete file"), tr ("Move \"{0}\" to the recycle bin?", { file.getFileName() }), { tr ("Delete"), tr ("Cancel") }, true };
+    box.icon = juce::MessageBoxIconType::WarningIcon;
+    showFlMessage (box, [remove] (int button, bool remember) {
+        if (button != 1)
+            return;
+        if (remember)
+            messages::setShown ("BrowserDeleteFile", false);
+        remove();
+    });
 }
 
 void BrowserComponent::showFileMenu (const juce::File& file)
@@ -6201,8 +6429,13 @@ juce::PopupMenu BrowserComponent::buildFileMenu (const juce::File& file)
         // the Browser's own folders, round 190as)
         if (! file.hasFileExtension ("speech"))
             menu.addItem (tr ("Find similar samples"), [this, file] { findSimilar (file); });
+        // round 190vj (LYNX's own): tempo, key, Camelot, length and loudness, and Use in project
+        menu.addItem (tr ("Analyse sample..."), onAnalyseSample != nullptr && file.existsAsFile(), false, [this, file] {
+            if (onAnalyseSample)
+                onAnalyseSample (file);
+        });
     }
-    else if (file.hasFileExtension ("lynx;flp;als;flm"))
+    else if (file.hasFileExtension ("lynx;flp;als;flm;mmp;mmpz"))
         menu.addItem (tr ("Open project"), onOpenProject != nullptr, false, [this, file] { onOpenProject (file); });
     else if (file.hasFileExtension ("mid;midi"))
         menu.addItem (tr ("Open MIDI file"), onOpenProject != nullptr, false, [this, file] { onOpenProject (file); });
@@ -7401,7 +7634,7 @@ void BrowserComponent::openFile (const juce::File& file)
         return;
     }
 
-    if (file.hasFileExtension ("lynx;flp;als;flm;mid;midi;mod;xm;s3m;it") && onOpenProject) // (round 190nw: tracker modules)
+    if (file.hasFileExtension ("lynx;flp;als;flm;mid;midi;mod;xm;s3m;it;mmp;mmpz") && onOpenProject) // (round 190nw: tracker modules)
         onOpenProject (file);
 }
 
@@ -7941,6 +8174,8 @@ void BrowserComponent::loadPrefs()
             loopCategoryMask = juce::jlimit (1, 7, value.getIntValue());
         else if (key == "loopLayout")
             loopLayoutState = loopkeys::Layout::fromText (value.replaceCharacter ('|', '\n').toStdString());
+        else if (key == "recentDownloads") // round 190vj
+            downloadsOpen = value == "1";
     }
     {
         const auto shown = shownTags();
@@ -7963,7 +8198,8 @@ void BrowserComponent::savePrefs() const
          << "liveCollection=" << liveSelection.collection << "\n"
          << "livePath=" << juce::String::fromUTF8 (liveSelection.path.c_str()) << "\n"
          << "loopsPanel=" << (loopsShown ? 1 : 0) << "\n"
-         << "loopCategories=" << loopCategoryMask << "\n";
+         << "loopCategories=" << loopCategoryMask << "\n"
+         << "recentDownloads=" << (downloadsOpen ? 1 : 0) << "\n";
     if (loopLayoutState != loopkeys::Layout::defaults())
         text << "loopLayout=" << juce::String::fromUTF8 (loopLayoutState.toText().c_str()).trimEnd().replaceCharacter ('\n', '|') << "\n";
     for (const auto& t : picked)

@@ -1,5 +1,5 @@
 ---
-source: 81ddbe70f0
+source: 21b5d51f12
 ---
 ![Układ Clip-launch: siatka klipów ze scenami obok Playlisty](/assets/img/cliplaunch.webp)
 
@@ -58,11 +58,15 @@ Slot zawiera klip patternu albo klip audio.
 
 Akcje następcze uruchamiają się po określonej liczbie taktów lub przejść klipu. Dostępne akcje to `Brak akcji`, `Stop`, `Odtwórz ponownie`, `Poprzedni`, `Następny`, `Pierwszy`, `Ostatni`, `Dowolny` i `Inne`. Przełącznik włącza lub wyłącza akcje następcze w całej siatce.
 
+Zaznacz kilka klipów i wybierz w ich menu `Utwórz łańcuch akcji następczych` (`Ctrl+Shift+Enter`), jak w Live: każdy klip gra raz i przechodzi do następnego, a ostatni wraca do pierwszego. Audio upuszczone w siatce lub na Playliście układu Clip-launch jest dopasowywane warpem do tempa projektu (`Audio upuszczone w układzie Clip-launch podąża za tempem` w Dodatkach LYNX).
+
 ## Co jest importowane z pliku .als
 
 - Ścieżki MIDI, audio, grupowe i return, tempo, metrum, lokatory, pętla, ustawienia miksera (głośność, panorama, wyciszenie, solo, wysyłki) i ich automatyka.
 - Pluginy VST2 i VST3 wraz ze stanem, jeśli ten sam plugin jest zainstalowany. Zobacz [Pluginy zewnętrzne](/wiki/plugins/).
 - Klipy sesji i sceny trafiają do siatki klipów razem z trybem uruchamiania, kwantyzacją, legato, pętlą, akcjami następczymi i przyciskami stopu. Aby umieścić je zamiast tego na Playliście, po jednej sekcji na scenę, zmień `Klipy sesji z zestawów Live` w `Opcje › Ustawienia ogólne...`.
+- Obwiednie klipów MIDI (automatyka klipów z Live), jako ścieżki zdarzeń patternu klipu. Obwiednie urządzeń, które nie są konwertowane, są wymienione w raporcie.
+- Nuty poza granicami klipu. Klip, który gra raz, zachowuje je, więc wracają, gdy przesuniesz jego granice i gdy set jest ponownie eksportowany.
 - Znaczniki warp.
 
 ## Eksport do pliku .als
@@ -79,6 +83,7 @@ Akcje następcze uruchamiają się po określonej liczbie taktów lub przejść 
 | Grupy, returny i wysyłki | Trasy między insertami |
 | Pluginy VST2 i VST3 wraz ze stanem | |
 | Znaczniki oraz automatyka głośności, panoramy i tempa | |
+| Obwiednie klipów MIDI dla głośności, panoramy i wysyłek ścieżki | |
 | Siatka klipów jako klipy sesji i sceny, racki i Racki perkusyjne | |
 
 Raport po eksporcie wymienia, co pominięto.

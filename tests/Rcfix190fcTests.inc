@@ -51,11 +51,17 @@ TEST (rcfix190fc_tour_card_floats_above_the_native_panels)
     const auto tour = readFile ("src/ui/FirstSongTour.cpp");
     const auto show = tour.find ("void FirstSongTour::showCard()");
     CHECK (show != std::string::npos);
-    CHECK (tour.find ("nativechild::addFloater (c);", show) != std::string::npos);
-    CHECK (tour.find ("nativechild::passInputThrough (c);", show) != std::string::npos);
-    CHECK (tour.find ("juce::ComponentPeer::windowIgnoresMouseClicks", show) != std::string::npos);
+    // (round 190vg: the floater and the search moved to ui/CoachFind.cpp, shared with the Tools guide's Show me)
+    const auto coach = readFile ("src/ui/CoachFind.cpp");
+    const auto attach = coach.find ("bool attachFloater (juce::Component& c, juce::Component& window, juce::Rectangle<int> bounds, bool passThrough)");
+    CHECK (tour.find ("coach::attachFloater (c, *window, bounds, passThrough)", show) != std::string::npos);
+    CHECK (attach != std::string::npos);
+    CHECK (coach.find ("nativechild::addFloater (c);", attach) != std::string::npos);
+    CHECK (coach.find ("nativechild::passInputThrough (c);", attach) != std::string::npos);
+    CHECK (coach.find ("juce::ComponentPeer::windowIgnoresMouseClicks", attach) != std::string::npos);
     // the ring finds its targets inside the panels' native windows too
-    CHECK (tour.find ("nativechild::attachedChildren (peer->getNativeHandle())") != std::string::npos);
+    CHECK (tour.find ("coach::findShowing (window,") != std::string::npos);
+    CHECK (coach.find ("nativechild::attachedChildren (peer->getNativeHandle())") != std::string::npos);
     // the card takes no focus
     const auto card = tour.find ("class FirstSongTour::Card final");
     CHECK (tour.find ("setWantsKeyboardFocus (false);", card) < tour.find ("void show (int stepIndex, bool done)", card));

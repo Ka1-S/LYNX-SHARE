@@ -33,7 +33,7 @@ eletrônicas, samplers, EQs, compressores, limitadores, reverbs, delays, afinaç
 moduladores (LFOs, seguidores de envelope, step sequencers e mais) para qualquer knob.
 • Seus plugins: carrega instrumentos e efeitos VST3, CLAP e VST2, cada um opcionalmente em um processo separado
 (sandbox), para que um plugin que trave não derrube sua sessão.
-• Seus projetos: abre projetos do FL Studio (.flp, também zipados) com patterns, notas, mixer, automação e samples; abre e salva sets do Ableton Live 11/12 (.als), com os clipes da Session; abre e salva arquivos DAWproject (.dawproject) para Bitwig, Studio One, Cubase e outros apps; exporta .flp de volta para o FL Studio, salva cópias em .flm para o FL Studio Mobile e exporta arquivos MIDI; importa projetos do FL Studio Mobile (.flm, parcial), do GarageBand (.band, parcial), do BandLab (.blx, parcial) e arquivos MIDI. Instrumentos DirectWave, SoundFont, GigaStudio (.gig) e Kontakt sem proteção (.nki) abrem como canais DirectWave, e um arquivo de vídeo pode ir para a Playlist e ser exportado com a mixagem. O LYNX SHARE não abre os arquivos .bwproject do próprio Bitwig: exporte um DAWproject a partir do Bitwig.
+• Seus projetos: abre projetos do FL Studio (.flp, também zipados) com patterns, notas, mixer, automação e samples; abre e salva sets do Ableton Live 11/12 (.als), com os clipes da Session; abre e salva arquivos DAWproject (.dawproject) para Bitwig, Studio One, Cubase e outros apps; exporta .flp de volta para o FL Studio, salva cópias em .flm para o FL Studio Mobile e exporta arquivos MIDI; importa projetos do FL Studio Mobile (.flm, parcial), do GarageBand (.band, parcial), do BandLab (.blx, parcial), do LMMS (.mmp, .mmpz, parcial) e arquivos MIDI. Instrumentos DirectWave, SoundFont, GigaStudio (.gig) e Kontakt sem proteção (.nki) abrem como canais DirectWave, e um arquivo de vídeo pode ir para a Playlist e ser exportado com a mixagem. O LYNX SHARE não abre os arquivos .bwproject do próprio Bitwig: exporte um DAWproject a partir do Bitwig.
 • Módulos de tracker: arquivos .mod, .xm, .s3m e .it abrem com seus samples, patterns e andamento, e um tracker
 embutido edita as notas.
 • Organize mais rápido: uma faixa de Seções para partes inteiras da música, clipes de faixa com as próprias notas, faixas ocultas ou desativadas para economizar CPU, uma busca de comandos para toda ação e dois projetos abertos lado a lado com copiar e colar entre eles.
@@ -52,18 +52,18 @@ LYNX SHARE é um projeto independente, sem afiliação ou endosso da Image-Line 
 Mobile são marcas da Image-Line Software; Ableton e Live são marcas da Ableton AG. Outros nomes de produtos são marcas
 de seus respectivos donos.
 
-O LYNX SHARE está em fase alfa: pode ter arestas; por favor, relate problemas no GitHub.
+O LYNX SHARE está em fase beta: ainda pode ter algumas arestas; por favor, relate problemas no GitHub.
 
 ## What's new
 
-O LYNX SHARE 0.1.33 é uma versão de recursos. Os plugins nativos do FL Studio que precisavam dos dados do próprio FL Studio agora tocam sem o FL Studio instalado, e os efeitos nativos ganham presets de fábrica. Novidades: faixas fixadas na Playlist, linhas do Master e de retorno, marcadores de stretch em clipes de áudio, samples M4A e AAC, instrumentos SoundFont, .gig e Kontakt .nki sem proteção no DirectWave, a janela Save as do FL Studio e o botão de efeitos em cada faixa do Mixer, efeitos arrastados de um insert para outro, inserts armados que gravam sem entrada e um editor de menus. Salvar e mudar o tempo com áudio em warp não congelam mais a janela, e projetos parados usam menos CPU. Projetos do FL Studio importados tocam a automação no tempo do FL Studio. O primeiro projeto aberto após a atualização recria uma vez o áudio em cache. As sessões online agora avisam quando o outro lado usa a 0.1.32, e abrir a janela do Helix não sobrescreve mais a memória. Exportações com o EQUO agora soam exatamente como a reprodução.
+O LYNX SHARE 0.1.34, o primeiro beta, abre projetos do LMMS (.mmp, .mmpz) e adiciona um Guia de ferramentas que explica cada janela, ferramenta, instrumento e efeito, com um tour pelas janelas principais. Novidades: um painel Analisar sample (andamento, tom com o código Camelot, duração e volume, usados no projeto com um clique), Downloads recentes no Browser, o Diptych, um chorus dimension estéreo, e as listas Polyphony e Glide mode do Morphine. Sets do Ableton Live mantêm os envelopes dos clipes MIDI. Exportar para uma pasta cujo nome tem letras como ä, é ou 例 agora funciona, o Browser lista arquivos M4A e AAC, e notas apagadas durante a reprodução não continuam mais soando. Também novo: o Chopper do Piano roll do FL Studio, um conjunto de atalhos no estilo Live / Reaper e um início seguro se o LYNX SHARE não conseguiu terminar de iniciar.
 
-O LYNX SHARE 0.1.32 é uma versão de qualidade. Salvar em um disco cheio não destrói mais o projeto; os .flp exportados não tocam mais como DC no FL Studio (exporte de novo os .flp feitos com 0.1.31, 0.1.31.1 ou 0.1.31.2); as exportações .als não travam mais o Live; plugins CLAP sincronizados com o tempo agora seguem a música. Todos em uma sessão Online devem atualizar.
+O LYNX SHARE 0.1.33 é uma versão de recursos: os plugins nativos do FL Studio tocam sem o FL Studio instalado, os efeitos nativos ganham presets de fábrica, e a Playlist ganha faixas fixadas e linhas do Master e de retorno. Também: marcadores de stretch, samples M4A e AAC, instrumentos SoundFont, .gig e Kontakt .nki no DirectWave, a janela Save as e o botão de efeitos do FL Studio, e menos CPU com o projeto parado.
 
 ## Features
 
 1. Três workflows em um só programa: patterns no estilo do FL Studio por padrão, disparo de clipes no estilo do Ableton Live ou um Fluxo simples no estilo do BandLab e do FL Studio Mobile
-2. Abre FL Studio (.flp e zipados), Ableton Live (.als), FL Studio Mobile (.flm), DAWproject, GarageBand, BandLab e MIDI; salva .flp, .als, .dawproject, cópias .flm e MIDI
+2. Abre FL Studio (.flp e zipados), Ableton Live (.als), FL Studio Mobile (.flm), DAWproject, GarageBand, BandLab, LMMS e MIDI; salva .flp, .als, .dawproject, cópias .flm e MIDI
 3. Mais de 100 instrumentos e efeitos embutidos
 4. Carrega plugins VST3, CLAP e VST2, opcionalmente isolados em processo próprio
 5. Áudio com baixa latência: ASIO, WASAPI compartilhado e exclusivo

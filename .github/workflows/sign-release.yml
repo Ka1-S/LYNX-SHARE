@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag whose Windows files are signed, e.g. v0.1.30-alpha (draft or published release)'
+        description: 'Release tag whose Windows files are signed, e.g. v0.1.34-beta (draft or published release)'
         required: true
         type: string
       signing_request_id:
@@ -58,7 +58,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || { echo "::error::'$TAG' is not a release tag like v0.1.30-alpha"; exit 1; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || { echo "::error::'$TAG' is not a release tag like v0.1.34-beta"; exit 1; }
           [[ -z "$REQID" || "$REQID" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "::error::signing_request_id must be a GUID"; exit 1; }
           label="${TAG#v}"
           gh release view "$TAG" --json tagName,isDraft,isPrerelease,assets --jq '"release \(.tagName) draft=\(.isDraft) prerelease=\(.isPrerelease) assets=\(.assets|length)"'

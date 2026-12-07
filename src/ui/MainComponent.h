@@ -67,6 +67,10 @@ struct State;
 
 class LyricsPanel;
 class NotesPanel;
+namespace toolsguide
+{
+class Guide; // ui/ToolsGuide.h (round 190vg)
+}
 
 class MainComponent final : public juce::Component,
                             public juce::DragAndDropContainer,
@@ -115,6 +119,9 @@ public:
 
     // Asks "save changes?" if there are any; `then` runs unless the user cancels.
     void confirmDiscard (std::function<void()> then);
+    // round 190vl (#408): the open "save changes?" question (one at a time) and what runs after its answer
+    juce::Component::SafePointer<juce::Component> discardQuestion;
+    std::function<void()> afterDiscardQuestion;
     // The main window came up (issue #62): the detached panels restored with the layout go to their saved place, above it.
     void restoreDetachedWindows() { workspace.restoreDetachedWindows(); }
     // Issue #123: at start-up without a file to open, FL's "Startup project" (Settings › General › Startup): the default
@@ -191,6 +198,9 @@ public:
     // The Clip-launch workflow's detail view (round 183a), made with the grid; nullptr until then.
     DetailView* getDetailViewForSnapshot() const noexcept { return detailView.get(); }
     bool runActionForSnapshot (const std::string& id) { return runAction (id); }
+    // round 190vt (QW-F2): FL's Patterns › Select in playlist (`zoom`: Shift held); the Patterns menu as built (--round190vttest)
+    int selectPatternsInPlaylist (const std::vector<int>& patterns, bool zoom);
+    juce::PopupMenu patternMenuForSnapshot (std::vector<int> picked = {}) { return makePatternMenu (std::move (picked)); }
     // Tests (round 190sj): sees every action before it runs; false = taken as run without running it (the F1 sheet check
     // presses keys that would open file choosers and dialogs)
     static std::function<bool (const std::string&)> actionFilterForCheck;
@@ -243,7 +253,7 @@ public:
     void showPanelsForSnapshot (std::initializer_list<workspace::Panel> panels);
     void openQuickAddForTest() { showQuickAdd(); } // --windowtest
     Workspace& workspaceForTest() { return workspace; } // --plugwintest dock mode (issue #116)
-    void showActionSearchForCheck() { showActionSearch(); }                        // (round 190ur: #387 check)
+    void showActionSearchForCheck (bool pinPick = false) { showActionSearch (pinPick); } // (round 190ur: #387 check; 190vm: #413)
     juce::Component* actionSearchForCheck() const { return actionSearch.get(); } // (null: the palette is closed)
     const keys::KeyMap& getKeyMapForSnapshot() const { return keyMap; }
     keys::KeyMap& keyMapForCheck() { return keyMap; } // (round 190sj: a remap, as Manage shortcuts makes one)
@@ -255,6 +265,10 @@ public:
     // Issue #252 (round 190oq, LYNX extra; core/StartPage.h): the start page over the window — recent projects and
     // templates; at start-up when switched on (never over the welcome card), and File › Start page... at any time.
     void showStartPage();
+    // issue #433 (round 190vu): what openStartupProject did at this start ("default project", "last project", "last project
+    // gone", "default template", "template missing", "template unreadable", "safe start: the default project"; for checks)
+    const juce::String& startupOutcomeForCheck() const noexcept { return startupOutcome; }
+    void addRecentForCheck (const juce::File& file) { recent.addFile (file); } // (round 190vu: a last project that is gone)
     // A choice (Choice::none = Skip / × / Esc): its layout through the runtime switch (as View › Layout style), its starter,
     // then the "Next: 3 things" card. Skip changes nothing (the Pattern layout).
     void applyWelcomeChoice (onboarding::Choice choice);
@@ -263,6 +277,12 @@ public:
     // Help › First-song tour in every layout (the Simple layout first; round 190rs G-11: from another layout it asks before
     // switching, unless `ask` is false)
     void startFirstSongTourAnywhere (bool ask = true);
+    // --- round 190vg: the Tools guide (core/ToolsGuide.h, ui/ToolsGuide.h, ui/MainToolsGuide.cpp) ------------------------------
+    // Help › Tools guide... (every window, tool, instrument and effect with Show me) and Help › Tour of the main windows
+    void showToolsGuide();
+    void startToolsTour();
+    void offerToolsTour(); // once, after the first-run welcome card was answered (not with Skip or the first-song tour)
+    toolsguide::Guide& getToolsGuide(); // (made on first use)
     // A confusion signal: shows its tip beside `anchor` unless a tip was shown this session or tips are off
     bool maybeShowTip (onboarding::Tip tip, juce::Component* anchor);
     void closeTip();
@@ -412,6 +432,12 @@ public:
     void keepLayoutInSavesForSnapshot() { layoutInSaves = true; }
     juce::String layoutTextForSnapshot() const { return workspace.getLayoutText(); }
     void undoForSnapshot() { undoRedo (false); }
+    void redoForSnapshot() { undoRedo (true); } // (round 190vl: the Master row with undo / redo)
+    // round 190vl (#408): the "save changes?" question's ways in, as the toolbar and the File menu run them
+    void chooseFileToOpenForCheck() { chooseFileToOpen(); }
+    void newProjectForCheck() { newProject (false); }
+    juce::Button& openButtonForCheck() { return openButton; }
+    juce::Component* discardQuestionForCheck() const { return discardQuestion.getComponent(); }
     juce::Component& panelButtonForSnapshot (workspace::Panel p) { return panelButtons[(std::size_t) p]; }
     juce::Component& getRackViewportForSnapshot() { return rackViewport; }
     std::unique_ptr<juce::Component> makeQuickAddForSnapshot();
@@ -446,7 +472,9 @@ private:
     int lastSettingsPage = 3; // the page openSettings showed last (SettingsPage::general at first): Ctrl+, opens it (issue #181)
     void showPluginManager();
     void showShortcutManager (const std::string& changeAction = {}); // (#351, round 190sr: the palette's Change shortcut...)
-    void showActionSearch(); // #228 (round 190nq): "?"
+    // #228 (round 190nq): "?". `pinPick` (issue #413, round 190vm: Customize › Pinned actions › Add...): picking a row pins
+    // its action (and leaves it pinned) instead of running it
+    void showActionSearch (bool pinPick = false);
     std::vector<PaletteItem> commandPaletteItems(); // round 190on (P2): what the command palette lists
     double lastPaletteOpenMs = 0.0;                 // (how long the last open took: --snapshot)
     bool indexingMenusForPalette = false;           // (getMenuForIndex leaves the Add menu's generator tree out meanwhile)
@@ -889,6 +917,11 @@ private:
     void dumpScoreLog (int minutes); // Tools › Score logger (REA round 165f)
     // View > Audio editor: the selected channel's sample when it is a Sampler with one, else an empty editor
     void openAudioEditorForSelection();
+    // round 190vj: the Analyse sample panel (Tools menu, the Browser, a download's notice)
+    void openAnalyseSample (const juce::File& file);
+public:
+    void showRecentDownloadsForCheck(); // (--round190vjshot)
+private:
     void addFactoryItem (const std::string& pluginKey); // round 190ke: a "LYNX content" item of the Browser (core/FactoryContent.h)
     void connectBrowser (BrowserComponent& b); // the main Browser and the Sample browser window (round 163)
     void toggleSampleBrowser();
@@ -1159,6 +1192,7 @@ public:
     // (--custom190ssshot / --selftest)
     std::vector<toolbarlayout::UserPreset>& userPresetsForSnapshot() { readUserPresets(); return userPresets; }
     void pinActionForSnapshot (const std::string& id, const juce::String& name) { pinAction (id, name); }
+    bool isPinnedForCheck (const std::string& id) const { return isPinned (id); } // (round 190vm, #413)
     toolbar::PinnedBar& pinnedBarForSnapshot() noexcept { return pinnedBar; }
     toolbar::WorkTimePanel& workTimeForSnapshot() noexcept { return workTimePanel; }
     juce::PopupMenu pinnedActionsMenuForSnapshot() { return pinnedActionsMenu(); }
@@ -1394,6 +1428,7 @@ private:
     juce::File importedFlpFile; // the .flp the current project was imported from (until another project is opened)
     juce::String importedSuffix; // " (imported from FL Studio)" in the title until saved as .lynx
     juce::String projectName; // suggested name for export (also from an imported .flp)
+    juce::String startupOutcome; // issue #433 (round 190vu): what openStartupProject did (startupOutcomeForCheck)
     HeldNotes heldKeys; // notes the typing piano is playing (tag: the key code)
     bool wasForeground = true; // (the Plugin database folder is read again when LYNX comes back to the front: issue #104)
     // round 190bf: the Plugin database folder's watcher (core/FolderWatcher.h); its thread only posts to this one
@@ -1443,6 +1478,9 @@ private:
     bool touchMadeLarge = false; // Touch mode switched Large controls on (and switches them off again)
     void hideTouchSuggestion();
     void placeTouchSuggestion();
+
+    // round 190vg: the Tools guide (declared last: it goes first, while the panels it points at still exist)
+    std::unique_ptr<toolsguide::Guide> toolsGuide;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)
 };

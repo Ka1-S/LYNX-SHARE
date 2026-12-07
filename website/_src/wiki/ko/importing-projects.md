@@ -1,11 +1,11 @@
 ---
-source: e4783aa589
+source: f8439fbe82
 ---
-`파일 › 열기...` (`Ctrl+O`) 메뉴는 LYNX SHARE 자체 `.lynx` 프로젝트와 `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` 및 트래커 모듈(`.mod`, `.xm`, `.s3m`, `.it`) 파일을 엽니다. 다른 프로그램의 프로젝트는 가져오기로 처리됩니다. 저장되지 않은 새 LYNX SHARE 프로젝트가 만들어지고, 원본 파일에는 절대 쓰지 않습니다.
+`파일 › 열기...` (`Ctrl+O`) 메뉴는 LYNX SHARE 자체 `.lynx` 프로젝트와 `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` 및 트래커 모듈(`.mod`, `.xm`, `.s3m`, `.it`) 파일을 엽니다. 다른 프로그램의 프로젝트는 가져오기로 처리됩니다. 저장되지 않은 새 LYNX SHARE 프로젝트가 만들어지고, 원본 파일에는 절대 쓰지 않습니다.
 
 ## 다른 프로그램의 프로젝트 열기
 
-1. `파일 › 열기...` 메뉴를 선택하고 `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` 또는 트래커 모듈(`.mod`, `.xm`, `.s3m`, `.it`) 파일을 고릅니다.
+1. `파일 › 열기...` 메뉴를 선택하고 `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` 또는 트래커 모듈(`.mod`, `.xm`, `.s3m`, `.it`) 파일을 고릅니다.
 2. LYNX SHARE가 프로젝트의 플러그인과 샘플을 찾는 동안 기다립니다.
 3. 찾지 못한 것이 있으면 `누락된 파일` 창이 열립니다. 샘플이 있는 위치를 알려 주거나 창을 닫습니다.
 4. 제목 표시줄에 프로젝트의 출처가 표시됩니다. 예를 들어 "(imported from FL Studio)"입니다.
@@ -22,6 +22,7 @@ source: e4783aa589
 | `.band` (GarageBand 10, GarageBand for iOS) | 트랙, MIDI와 오디오 리전, 템포, 박자, 키, 마커가 되는 섹션, 레벨, 팬, 뮤트를 간단한 레이아웃 트랙으로. GarageBand for iOS에서 만든 Sampler 악기 | 악기 트랙은 내장 신스와 드럼으로 재생됩니다. Drummer 리전, 테이크 폴더, 템포 변경은 목록으로 보여 줍니다. GarageBand 11 및 이전 버전의 프로젝트는 읽을 수 없습니다 |
 | `.blx` (BandLab) | 트랙, 루프가 있는 MIDI와 오디오 리전, 템포, 박자, 키, 볼륨, 팬, 뮤트, 볼륨과 팬 오토메이션, 흔한 이펙트를 간단한 레이아웃 트랙으로 | 악기 트랙은 내장 신스와 드럼으로 재생됩니다. 다른 이펙트와 Mastering 프리셋은 빠지고 목록으로 보여 줍니다. 직접 만든 테스트 프로젝트로만 시험했습니다 |
 | `.mid` | 노트, 박자, 모든 템포 변경 | MIDI 파일에는 사운드가 없습니다. 채널에는 LYNX SHARE 신스 또는 MIDI Out 채널이 지정됩니다 |
+| `.mmp`, `.mmpz` (LMMS 1.2와 1.3) | Song Editor 트랙과 패턴, Beat/Bassline 에디터의 패턴, 샘플 트랙, 볼륨, 팬, 피치, 믹서 레벨, 템포의 오토메이션, 센드가 있는 FX 믹서, TripleOscillator는 3x Osc, AudioFileProcessor는 Sampler, Kicker는 LYNX Kick, Sf2 Player는 LYNX Soundfont, VeSTige는 VST 플러그인으로 | 다른 악기는 빈 Sampler 채널이 됩니다. LADSPA 이펙트, 대부분의 LMMS 이펙트, DrumSynth 샘플, 컨트롤러, 노트 피치 벤드는 가져오기 보고서에 나열됩니다 |
 | `.mod`, `.xm`, `.s3m`, `.it` (트래커 모듈) | 샘플이 있는 샘플러 채널로 된 악기, 패턴, 플레이리스트로 된 오더 리스트, 스피드와 템포, 노트 볼륨, 팬, 딜레이, 컷. 볼륨과 팬 변화는 채널의 이벤트(MOD와 XM)로, 슬라이드, 비브라토, 아르페지오, 피치 엔벨로프는 노트의 피치 곡선으로 | 다른 이펙트와 악기 엔벨로프는 가져오기 보고서에 개수로 나옵니다. `보기 › 트래커`로 노트를 트래커 방식으로 편집합니다 |
 | `.zip` | FL Studio의 압축 루프 패키지, 또는 샘플과 함께 내보낸 프로젝트: 전용 폴더에 풀린 뒤 그 안의 프로젝트가 샘플과 함께 열립니다 | |
 

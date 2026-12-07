@@ -1,11 +1,11 @@
 ---
-source: e4783aa589
+source: f8439fbe82
 ---
-`Plik › Otwórz...` (`Ctrl+O`) otwiera własne projekty `.lynx` LYNX SHARE, a także pliki `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` oraz moduły trackerowe (`.mod`, `.xm`, `.s3m`, `.it`). Projekt z innego programu jest importem: staje się nowym, niezapisanym projektem LYNX SHARE, a oryginalny plik nigdy nie jest zapisywany.
+`Plik › Otwórz...` (`Ctrl+O`) otwiera własne projekty `.lynx` LYNX SHARE, a także pliki `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` oraz moduły trackerowe (`.mod`, `.xm`, `.s3m`, `.it`). Projekt z innego programu jest importem: staje się nowym, niezapisanym projektem LYNX SHARE, a oryginalny plik nigdy nie jest zapisywany.
 
 ## Otwarcie projektu z innego programu
 
-1. Wybierz `Plik › Otwórz...` i wskaż plik `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mid`, `.zip` albo moduł trackerowy (`.mod`, `.xm`, `.s3m`, `.it`).
+1. Wybierz `Plik › Otwórz...` i wskaż plik `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` albo moduł trackerowy (`.mod`, `.xm`, `.s3m`, `.it`).
 2. Poczekaj, aż LYNX SHARE poszuka pluginów i sampli projektu.
 3. Jeśli czegoś nie znaleziono, otwiera się okno `Brakujące pliki`. Wskaż w nim swoje sample albo je zamknij.
 4. Pasek tytułu pokazuje teraz, skąd pochodzi projekt, na przykład „(imported from FL Studio)".
@@ -22,6 +22,7 @@ source: e4783aa589
 | `.band` (GarageBand 10, GarageBand na iOS) | Ścieżki, regiony MIDI i audio, tempo, metrum, tonacja, sekcje jako znaczniki, poziom, panorama i wyciszenie, jako ścieżki Prostego układu. Instrumenty Sampler z GarageBand na iOS | Ścieżki instrumentów grają wbudowanym syntezatorem i perkusją. Regiony Drummer, foldery z podejściami i zmiany tempa są wymienione. Projekty z GarageBand 11 i starszych nie są czytelne |
 | `.blx` (BandLab) | Ścieżki, regiony MIDI i audio z ich pętlami, tempo, metrum, tonacja, głośność, panorama i wyciszenie, automatyka głośności i panoramy oraz typowe efekty, jako ścieżki Prostego układu | Ścieżki instrumentów grają wbudowanym syntezatorem i perkusją. Inne efekty i preset Mastering są pomijane i wymienione. Testowane tylko na zmyślonych projektach |
 | `.mid` | Nuty, metrum i każda zmiana tempa | Plik MIDI nie niesie dźwięków: kanały dostają syntezator LYNX SHARE albo kanał MIDI Out |
+| `.mmp`, `.mmpz` (LMMS 1.2 i 1.3) | Ścieżki i patterny Song Editora, edytor Beat/Bassline jako patterny, ścieżki sampli, automatyka głośności, panoramy, wysokości, poziomów miksera i tempa, mikser FX z wysyłkami; TripleOscillator na 3x Osc, AudioFileProcessor na Samplerze, Kicker na LYNX Kick, Sf2 Player na LYNX Soundfont, VeSTige jako plugin VST | Inne instrumenty stają się pustymi kanałami Sampler; efekty LADSPA, większość efektów LMMS, sample DrumSynth, kontrolery i pitch bendy nut są wymienione w raporcie importu |
 | `.mod`, `.xm`, `.s3m`, `.it` (moduły trackerowe) | Instrumenty jako kanały Samplera z ich samplami, patterny, lista kolejności jako Playlist, szybkość i tempo, głośność nut, panorama, opóźnienie i cięcie; zmiany głośności i panoramy jako zdarzenia kanału (MOD i XM) oraz slajdy, vibrato, arpeggia i obwiednie wysokości jako krzywe wysokości nut | Inne efekty i obwiednie instrumentów są liczone w raporcie importu. `Widok › Tracker` edytuje nuty na sposób trackera |
 | `.zip` | Spakowany pakiet loopów FL Studio albo projekt wyeksportowany z samplami: rozpakowany do własnego folderu, po czym otwiera się projekt w środku wraz z samplami | |
 

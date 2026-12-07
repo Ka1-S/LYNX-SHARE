@@ -1,4 +1,5 @@
 #include "core/ExportOptions.h"
+#include "core/Utf8Path.h"
 #include "core/ExportNaming.h"
 #include "core/MarkerPlan.h"
 #include "core/Scheduler.h"
@@ -417,6 +418,7 @@ std::string toText (const Options& o)
       << "loops=" << o.loops << "\n"
       << "stems=" << (int) o.stems << "\n"
       << "stemsMaster=" << (o.stemsIncludeMaster ? 1 : 0) << "\n"
+      << "stemsCurrent=" << (o.stemsIncludeCurrent ? 1 : 0) << "\n" // (round 190vt)
       << "normalize=" << (o.normalize ? 1 : 0) << "\n"
       << "masterEffects=" << (o.masterEffects ? 1 : 0) << "\n"
       << "insertEffects=" << (o.insertEffects ? 1 : 0) << "\n"
@@ -458,6 +460,7 @@ Options fromText (const std::string& text)
     o.loops = toInt (kv, "loops", d.loops);
     o.stems = (Stems) toInt (kv, "stems", (int) d.stems);
     o.stemsIncludeMaster = toInt (kv, "stemsMaster", d.stemsIncludeMaster ? 1 : 0) != 0;
+    o.stemsIncludeCurrent = toInt (kv, "stemsCurrent", d.stemsIncludeCurrent ? 1 : 0) != 0; // (round 190vt)
     o.normalize = toInt (kv, "normalize", d.normalize ? 1 : 0) != 0;
     o.masterEffects = toInt (kv, "masterEffects", d.masterEffects ? 1 : 0) != 0;
     o.insertEffects = toInt (kv, "insertEffects", d.insertEffects ? 1 : 0) != 0;
@@ -1129,6 +1132,27 @@ std::string sectionBaseName (const std::string& base, int number, int count, con
     return base + " - " + digits + (clean.empty() ? "" : " " + clean);
 }
 
+bool includesCurrentStem (const Song& song, const Options& o)
+{
+    return o.stemsIncludeCurrent && o.stems == Stems::mixerTracks && mixerops::currentTrack (song) > 0;
+}
+
+Song currentStemSong (const Song& song, int source)
+{
+    const auto c = mixerops::currentTrack (song);
+    auto out = song;
+    if (c <= 0)
+        return out;
+    // FL (round 190mv): the Master is the source while the Master or the Current track itself is selected
+    const auto src = source <= 0 || source == c || source >= (int) song.mixer.size() ? 0 : source;
+    auto& chain = out.mixer[(std::size_t) src].effects;
+    for (const auto& fx : song.mixer[(std::size_t) c].effects)
+        if ((int) chain.size() < maxEffectSlots)
+            chain.push_back (fx);
+    out.mixer[(std::size_t) c].effects.clear();
+    return src > 0 ? makeBounceSong (out, src) : out;
+}
+
 int fileCount (const Song& song, const Options& o, const std::vector<int>& onlyTracks)
 {
     const auto perRender = (int) formatsOf (o).size();
@@ -1136,7 +1160,7 @@ int fileCount (const Song& song, const Options& o, const std::vector<int>& onlyT
         if (with.stems == Stems::none)
             return 1;
         const auto stems = with.stems == Stems::mixerTracks ? (int) stemTracks (s, onlyTracks).size() : (int) stemChannels (s, with.range).size();
-        return stems + (with.stemsIncludeMaster ? 1 : 0);
+        return stems + (with.stemsIncludeMaster ? 1 : 0) + (includesCurrentStem (s, with) ? 1 : 0);
     };
     if (! exportsSections (song, o))
         return parts (song, o) * perRender;
@@ -1508,7 +1532,7 @@ bool appendWavChunks (const std::string& path, const std::vector<std::uint8_t>& 
 {
     if (chunks.empty())
         return true;
-    std::fstream f (path, std::ios::in | std::ios::out | std::ios::binary);
+    std::fstream f (upath::fromUtf8 (path), std::ios::in | std::ios::out | std::ios::binary);
     if (! f)
         return false;
     char head[12] {};
@@ -1536,7 +1560,7 @@ bool appendWavChunks (const std::string& path, const std::vector<std::uint8_t>& 
 
 std::int64_t wavDataFrames (const std::string& path)
 {
-    std::ifstream f (path, std::ios::binary);
+    std::ifstream f (upath::fromUtf8 (path), std::ios::binary);
     char head[12] {};
     f.read (head, 12);
     if (! f || std::memcmp (head, "RIFF", 4) != 0 || std::memcmp (head + 8, "WAVE", 4) != 0)

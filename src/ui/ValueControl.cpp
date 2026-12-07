@@ -272,8 +272,88 @@ double wheelNotchSize() noexcept
    #endif
 }
 
+namespace
+{
+struct WheelGesture
+{
+    controls::WheelGestureLatch latch;
+    juce::Component::SafePointer<juce::Component> owner; // what the running gesture started on
+    juce::Time lastEvent;
+    juce::Component* lastEventComponent = nullptr;
+};
+
+WheelGesture& wheelGesture() noexcept
+{
+    static WheelGesture g;
+    return g;
+}
+
+// Every wheel event is seen here once (the knob's own handler and the global listener both call it; the second sees the
+// same event time and does nothing).
+void observeWheelGesture (const juce::MouseEvent& e) noexcept
+{
+    auto& g = wheelGesture();
+
+    if (g.lastEvent == e.eventTime && g.lastEventComponent == e.originalComponent)
+        return;
+
+    g.lastEvent = e.eventTime;
+    g.lastEventComponent = e.originalComponent;
+
+    if (g.latch.begins ((double) e.eventTime.toMilliseconds()))
+        g.owner = e.originalComponent;
+}
+
+// The nearest ancestor view that scrolls (the Viewport of a Settings page, the mixer, a plugin editor...).
+juce::Viewport* scrollingViewOf (juce::Component* c)
+{
+    for (auto* vp = c != nullptr ? c->findParentComponentOfClass<juce::Viewport>() : nullptr; vp != nullptr;
+         vp = vp->findParentComponentOfClass<juce::Viewport>())
+        if (vp->canScrollVertically() || vp->canScrollHorizontally())
+            return vp;
+
+    return nullptr;
+}
+
+// A control inside a scrolling view takes the wheel only when the gesture started on it; otherwise the view keeps
+// scrolling (forward: hand the event to the view, for a control that does not bubble it up itself, as a juce::Slider does).
+bool wheelGestureAllows (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel, bool forward)
+{
+    observeWheelGesture (e);
+    auto* c = e.eventComponent;
+    auto* view = scrollingViewOf (c);
+
+    if (view == nullptr)
+        return true; // (not in a scrolling view: the wheel on a knob changes it, as in FL)
+
+    const auto* owner = wheelGesture().owner.getComponent();
+
+    if (owner != nullptr && (owner == c || c->isParentOf (owner)))
+        return true;
+
+    if (forward)
+        view->mouseWheelMove (e.getEventRelativeTo (view), wheel);
+
+    return false;
+}
+
+std::optional<double> wheelValueImpl (double value, const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel, const ValueSpec& spec, bool forward);
+}
+
+bool wheelGestureTakes (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) { return wheelGestureAllows (e, wheel, true); }
+
 std::optional<double> wheelValue (double value, const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel, const ValueSpec& spec)
 {
+    return wheelValueImpl (value, e, wheel, spec, true);
+}
+
+namespace
+{
+std::optional<double> wheelValueImpl (double value, const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel, const ValueSpec& spec, bool forward)
+{
+    if (! wheelGestureAllows (e, wheel, forward))
+        return std::nullopt;
+
     const auto delta = std::abs (wheel.deltaY) >= std::abs (wheel.deltaX) ? wheel.deltaY : -wheel.deltaX;
 
     if (delta == 0.0f || wheelScrolling() || ! wheelTurnsKnobs (e))
@@ -306,6 +386,7 @@ std::optional<double> wheelValue (double value, const juce::MouseEvent& e, const
 
     return controls::wheelValueScaled (value, notches, spec.minimum, spec.maximum, controls::fineScale (fineCtrl, e.mods.isShiftDown()), spec.interval);
 }
+} // namespace
 
 bool wheelTurnsKnobs (const juce::MouseEvent& e) noexcept { return knobwheel::turns (knobwheel::mode(), flmods::ctrl (e.mods)); }
 
@@ -825,12 +906,13 @@ struct SliderContract final : juce::MouseListener
 
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
     {
+        observeWheelGesture (e); // (every wheel event, over a control or not: where the gesture started)
         auto* s = sliderOf (e.eventComponent);
 
         if (! takesContract (s) || ! s->isEnabled() || ! s->getProperties().contains (configuredProperty))
             return;
 
-        if (const auto v = wheelValue (s->getValue(), e, wheel, sliderSpec (*s)))
+        if (const auto v = wheelValueImpl (s->getValue(), e, wheel, sliderSpec (*s), false)) // (a juce::Slider bubbles the wheel to its view itself)
         {
             s->setValue (*v, juce::sendNotificationSync);
             if (wantsValueTip (*s))
@@ -905,6 +987,21 @@ Hint hintFor (juce::Component* component, juce::Point<int> position)
     }
 
     return {};
+}
+
+void sendWheelForTests (juce::Component& target, juce::Point<float> position, juce::int64 ms, const juce::MouseWheelDetails& wheel)
+{
+    const auto time = juce::Time (ms);
+    const auto source = juce::Desktop::getInstance().getMainMouseSource();
+    const juce::MouseEvent e (source, position, juce::ModifierKeys(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &target, &target, time, position, time, 0, false);
+
+    if (contract() != nullptr)
+    {
+        contract()->mouseMove (e);
+        contract()->mouseWheelMove (e, wheel);
+    }
+
+    target.mouseWheelMove (e, wheel);
 }
 
 void installSliderContract()

@@ -204,7 +204,7 @@ int splitPatternByChannel (Song& song, int index, bool keepPatternName)
     return (int) created.size();
 }
 
-int clonePattern (Song& song, int index)
+int clonePattern (Song& song, int index, bool keepNames)
 {
     if (index < 0 || index >= (int) song.patterns.size())
         return -1;
@@ -213,7 +213,7 @@ int clonePattern (Song& song, int index)
     const auto taken = [&song] (const std::string& name) {
         return std::any_of (song.patterns.begin(), song.patterns.end(), [&] (const Pattern& p) { return p.name == name; });
     };
-    if (copyname::defaultPatternNumber (copy.name) == 0)
+    if (keepNames || copyname::defaultPatternNumber (copy.name) == 0) // (issue #407: keepNames renames nothing else)
         copy.name = copyname::next (copy.name, taken);
     else if (copy.name == "Pattern " + std::to_string (index + 1)) // (FL: a pattern with no name shows its position, so the
     {                                                              // copy is the next number and the ones below move down one)

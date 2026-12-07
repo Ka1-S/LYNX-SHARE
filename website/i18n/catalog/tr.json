@@ -10,6 +10,7 @@
 "c.fx-crest-compressor": "On bir stilli, knee, range, look-ahead, üç bantlı side-chain EQ, karakter, oversampling ve canlı gain-reduction grafikli stil kompresörü.",
 "c.fx-crossover": "Tek efektte bir high-pass ve bir low-pass filtre; her birinin kendi cutoff'u ve oktav başına desibel cinsinden eğimi ile bir tepki ekranı vardır.",
 "c.fx-delay": "Time, feedback, damping, mix ve ping-pong anahtarlı basit echo. Time şarkı temposunu izleyebilir ve ekran tekrarları gösterir.",
+"c.fx-diptych": "Stereo dimension chorus: tek bir LFO'nun zıt yönlerde taradığı iki modellenmiş bucket-brigade gecikme hattı, her hatta bir kompander, 1-4 modları ve kombinasyonları, dengeli giriş kazancı ve kompander göstergeleri.",
 "c.fx-distortion": "Drive tabanlı distorsiyon; tone, mix ve çıkış seviyesi ile girişten çıkışa eğrinin grafiği vardır.",
 "c.fx-distructor": "En fazla dört modüllük bir zincir (distorsiyon, filtre, chorus ya da amp ve kabin); her birinde in, mix ve out kontrolleri vardır, sonunda bir soft clipper gelir.",
 "c.fx-echoform": "Bant, bucket brigade, analog, dijital, shifter, pitch ve reverse karakterli çok modlu echo; tempo senkronu, wow ve flutter, %100'ün üzerinde feedback.",

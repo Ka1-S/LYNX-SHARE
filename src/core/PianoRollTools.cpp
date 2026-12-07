@@ -538,6 +538,11 @@ void chop (Pattern& pattern, const std::vector<int>& indices, const Score& sourc
     if (pat.empty())
         return;
 
+    // (Group notes: FL counts on from the pattern's next free group number)
+    int nextGroup = 1;
+    for (const auto& n : pattern.notes)
+        nextGroup = std::max (nextGroup, n.group + 1);
+
     rewrite (pattern, indices, [&] (std::vector<Note>& notes) {
         std::vector<Note> out;
 
@@ -550,6 +555,9 @@ void chop (Pattern& pattern, const std::vector<int>& indices, const Score& sourc
             }
 
             auto offset = o.absolute ? -floorMod (n.start, period) : 0;
+            auto group = n.group;
+            if (group == 0 && o.groupNotes)
+                group = nextGroup++;
             const auto end = n.start + n.length;
             bool firstRound = true;
             std::size_t k = 0;
@@ -580,6 +588,7 @@ void chop (Pattern& pattern, const std::vector<int>& indices, const Score& sourc
                     piece.length = length;
                     piece.key = std::clamp (n.key + p.key - 60, 0, 127);
                     piece.slide = p.slide;
+                    piece.group = group;
                     // (issue #108: each piece keeps its part of the note's MPE curves)
                     piece.curves = notecurves::slice (n.curves, (double) (pos - n.start), (double) (pos - n.start + length));
                     blendLevels (piece, p, o.levels);
@@ -1748,8 +1757,8 @@ std::vector<int> riffMachine (Pattern& pattern, const std::vector<int>& indices,
             case 0: chop (work, all(), o.progression.notes.empty() ? builtInRiffProgression (0) : o.progression, o.progressionChop); break;
             case 1: chop (work, all(), o.chord.notes.empty() ? builtInRiffChord (0) : o.chord, o.chordChop); break;
             case 2: notetools::arpeggiate (work, all(), o.arp); break;
-            case 3: notetools::randomise (work, all(), o.levels); break;
-            case 4: notetools::flip (work, all(), o.flipTime, o.flipPitch); break;
+            case 3: notetools::flip (work, all(), o.flipTime, o.flipPitch); break; // (FL's step 4, Mirror; round 190vt)
+            case 4: notetools::randomise (work, all(), o.levels); break;           // (FL's step 5, Levels)
             case 5: articulate (work, all(), o.articulation, meter); break;
             case 6: quantize (work, all(), o.groove.notes.empty() ? gridScore (ticksPerStep) : o.groove, o.grooveOptions); break;
             case 7:

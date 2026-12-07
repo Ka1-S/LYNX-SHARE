@@ -15,6 +15,7 @@
 #include "ui/TouchInput.h"
 
 #include "core/FileMarkers.h" // round 190st (#316)
+#include "core/FlClipMenu.h" // round 190vt (regionWindowsOf)
 #include "core/ArrangeOps.h"
 #include "core/RangeEdit.h"
 #include "core/AutoPointEdit.h"
@@ -134,6 +135,7 @@ public:
     void autoNameClipsForSnapshot (int track) { autoNameClipsFromMenu (track, { track }); }        // (round 190mp, DE-127)
     const ToolStrip& toolsForSnapshot() const noexcept { return tools; }                           // (round 190mp)
     juce::Component* getAddTrackButtonForSnapshot() const noexcept { return addTrackButton.get(); }
+    juce::PopupMenu addTrackMenuForCheck() { return buildAddTrackMenu(); } // (round 190vm, issue #415)
     int addAudioTrackNow(); // FL's Add audio track: the new track (selected, in view), −1 when none could be made
 
     // Double-click on a pattern clip opens it in: 0 = the Piano Roll when it has piano-roll notes, else the
@@ -370,6 +372,16 @@ public:
     // zoom (pixels per bar) and scroll (first bar, first track in view)
     void setViewForSnapshot (double pixelsPerBar, int firstBar, int firstTrack);
     void selectClipsForSnapshot (const std::vector<int>& clips) { setSelection (clips); repaint(); }
+    // Round 190vt (QW-F2, FL's Patterns › Select in playlist): every clip of these patterns becomes the selection (none: nothing
+    // selected). Returns how many.
+    int selectPatternClips (const std::vector<int>& patterns);
+    // Round 190vt (QW-F7): the regions of audio clip `index`'s file, as Select region lists them (ticks of the played part)
+    std::vector<flclipmenu::ClipWindow> regionWindowsOf (int index) const;
+    // Round 190vt (QW-L2): Live's H, "Optimize Arrangement Height" — every track in use (up to the last with a clip or a header
+    // of its own) gets the height that fills the view; pressed again while those heights are unchanged, the earlier heights
+    // come back. The heights are the song's (saved, one undo step each). Returns true when it optimized, false when it restored.
+    bool optimizeArrangementHeight();
+    juce::PopupMenu audioClipMenuForSnapshot (int index) { return buildAudioClipMenu (index, 0); }
     void setScrollTickForSnapshot (double tick) { scrollTicks = tick; repaint(); }
     // round 190ig (--design190igshot): the vertical scroll in px, and one frame step (the playhead, FL's activity column)
     void setScrollYForSnapshot (int y) { scrollY = juce::jmax (0, y); updateScrollBars(); repaint(); }
@@ -386,6 +398,14 @@ public:
     int trackAtYForSnapshot (int y) const { return yToTrack (y); }
     int trackYForSnapshot (int track) const { return trackToY (track); }
     int tracksTopForSnapshot() const { return tracksTop(); }
+    void scrollTracksForCheck (int y) { scrollY = juce::jmax (0, y); updateScrollBars(); repaint(); } // (round 190vm, #410)
+    int dividerAtForCheck (juce::Point<int> p) const { return dividerAt (p); }  // (round 190vm, #428)
+    bool resizingForCheck (int track) const { return drag == Drag::trackResize && resizeTrack == track; } // (round 190vm, #428)
+    void endResizeForCheck() { drag = Drag::none; resizeTrack = -1; }
+    bool onInsertRowForCheck (int track, juce::Point<int> p) const { return trackInserts (track).contains (p) && insertsItemAt (track, p) != -1; }
+    bool inInsertsForCheck (int track, juce::Point<int> p) const { return trackInserts (track).contains (p); }
+    int heightOfForCheck (int track) const { return heightOf (track); }
+    void setTrackHeightsForCheck (std::vector<int> tracks, int height) { setTrackHeights (std::move (tracks), height); }
     juce::Rectangle<int> wideMeterWellForSnapshot (int track) const { return wideMeterWell (track); }
     int bandScrollForSnapshot() const noexcept { return bandScroll; }
     juce::PopupMenu viewTrackMenuForSnapshot (int track) { return buildTrackMenu (track); }
@@ -650,7 +670,14 @@ public:
     void setVideoHeight (int height);
     int videoSectionHeight() const;
     int tracksTop() const { return paintTracksTop >= 0 ? paintTracksTop : laneTracksTop(); } // the clip tracks' top edge
-    int laneTracksTop() const { return headerHeight + sectionsLaneHeight() + chordLaneHeight() + videoSectionHeight(); }
+    int laneTracksTop() const { return headerHeight + sectionsLaneHeight() + chordLaneHeight() + videoSectionHeight() + mixerRowsTopHeight(); }
+    // issue #410 (round 190vm): the mixer rows' section by its place: pinned at the top (under the lanes), pinned at the
+    // bottom (mixerRowsSectionHeight), or unpinned, scrolling with the tracks (before the first / after the last)
+    int mixerRowsBand() const;         // the section's height wherever it is (0: not shown)
+    int mixerRowsTopHeight() const;    // pinned at the top: its height (the tracks start under it)
+    int mixerRowsScrolledTop() const;  // unpinned at the top: its height (the tracks' content starts under it)
+    int mixerRowsScrolledExtra() const; // unpinned: the scrolled content's extra height
+    void placeMixerRows();             // the section's bounds for its place and the scroll
     // The Sections lane (round 190ol, core/Sections.h; owner decision O-1): a thin lane under the ruler with the song's
     // sections. Simple: shown once the song has a section (the title bar's "Sections" button adds the first one, or hides
     // and shows it again); Pattern: the LYNX extra "Sections lane" (Playlist menu › View), off by default; Clip-launch: off.
@@ -921,6 +948,10 @@ private:
     void bandToggleLock (int track);
     void bandReset (int track);
     std::vector<int> sortedTrackSelection() const;
+    struct OptimizedHeights // round 190vt (QW-L2): what H set and what it replaced (UI memory)
+    {
+        std::vector<int> tracks, before, set;
+    } optimizedHeights;
     void selectClipsOnTracks (int fromTrack, int toTrack, bool add);
     void followLinkedTrack (int track); // FL's select-only side effects (instrument channel, mixer track)
     int headerDragAnchor = -1;
@@ -1527,6 +1558,7 @@ private:
     static inline bool hasCopiedFadeTension = false;
     // FL: a double click held on the ruler drags a time selection (as Ctrl+drag); released without moving it clears
     bool rulerDoubleDrag = false;
+    bool selectionExtraPress = false; // #409 (round 190vm): a plain press the extra took (a click in place still seeks / keeps the selection)
     bool rulerMenuOnClick = false; // a right press on the ruler: the ruler menu if released in place (round 168t)
     juce::Rectangle<float> automationBody (const Clip& clip) const;
     // round 190gi: the curve a clip edits in place — an automation clip's points, or an audio clip's envelope lane shown

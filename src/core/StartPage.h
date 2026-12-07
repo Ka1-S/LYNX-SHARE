@@ -142,4 +142,43 @@ inline int moveRow (int row, int delta, int count) noexcept
     const auto to = row + delta;
     return to < 0 ? 0 : to >= count ? count - 1 : to;
 }
+// Issue #418 (round 190vm, yannikthegenius): the user's own order of "Start a new project"'s entries (drag a row, or its
+// right-click menu: Move to the top / up / down). `saved`: the entries' names in the order the user left them (kept in
+// the settings folder, start-page-order.txt). The entries named there come first, in that order; the others after them,
+// in the list's own order (a new template, a demo song a new version adds). Returns indices into `names`.
+inline std::vector<int> orderedEntries (const std::vector<std::string>& names, const std::vector<std::string>& saved)
+{
+    std::vector<int> out;
+    std::vector<bool> taken (names.size(), false);
+    for (const auto& s : saved)
+        for (std::size_t i = 0; i < names.size(); ++i)
+            if (! taken[i] && names[i] == s)
+            {
+                taken[i] = true;
+                out.push_back ((int) i);
+                break;
+            }
+    for (std::size_t i = 0; i < names.size(); ++i)
+        if (! taken[i])
+            out.push_back ((int) i);
+    return out;
+}
+
+// `order` (indices into `names`) with the entry at position `from` moved to position `to`; the names in their new order
+// (what is saved). Positions outside the list leave it as it is.
+inline std::vector<std::string> movedEntry (const std::vector<std::string>& names, std::vector<int> order, int from, int to)
+{
+    const auto n = (int) order.size();
+    if (from >= 0 && from < n && to >= 0 && to < n && from != to)
+    {
+        const auto item = order[(std::size_t) from];
+        order.erase (order.begin() + from);
+        order.insert (order.begin() + to, item);
+    }
+    std::vector<std::string> out;
+    for (const auto i : order)
+        if (i >= 0 && i < (int) names.size())
+            out.push_back (names[(std::size_t) i]);
+    return out;
+}
 } // namespace lynx::startpage

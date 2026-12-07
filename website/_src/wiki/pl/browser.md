@@ -1,5 +1,5 @@
 ---
-source: 6c5f1723f9
+source: 655b7fa20c
 ---
 ![Browser po lewej stronie z trzema kartami, polem wyszukiwania, drzewem folderów i paskiem odsłuchu](/assets/img/wiki/browser-tree.webp)
 
@@ -26,6 +26,7 @@ Browser pokazuje Twoje foldery z samplami, zawartość bieżącego projektu i pl
 - Kliknij folder, aby go otworzyć lub zamknąć. Prawy klik otwiera menu (zwiń wszystko, pokaż w menedżerze plików).
 - Kliknij plik audio, aby go posłuchać. Pasek odsłuchu pod listą pokazuje jego przebieg. Kliknij pasek, aby usłyszeć plik jeszcze raz, albo przeciągnij z niego tak, jakby to był sam plik.
 - Panel nad paskiem odsłuchu pokazuje datę, rozmiar i ścieżkę zaznaczonego pliku.
+- Lista zawiera każdy plik audio, który LYNX SHARE potrafi wczytać: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A i AAC. Filtr `Audio` i menu Typy plików używają tej samej listy.
 
 ## Użycie sampla
 
@@ -40,7 +41,7 @@ Browser pokazuje Twoje foldery z samplami, zawartość bieżącego projektu i pl
 
 Ostatni skrót pozwala przesłuchiwać różne sample na miejscu, gdy pattern gra.
 
-Menu prawego przycisku sampla ma też `Wyślij do Playlisty jako klip audio`, `Otwórz w nowym kanale Samplera`, `Otwórz w nowym kanale Fruity Granulizer`, `Otwórz w nowym kanale Fruity Slicer` i `Otwórz w nowym kanale Slicex`.
+Menu prawego przycisku sampla ma też `Wyślij do Playlisty jako klip audio`, `Otwórz w nowym kanale Samplera`, `Otwórz w nowym kanale Fruity Granulizer`, `Otwórz w nowym kanale Fruity Slicer`, `Otwórz w nowym kanale Slicex` i `Analizuj sampel...` (niżej).
 
 ## Inne typy plików
 
@@ -59,6 +60,41 @@ Pozycja Baza pluginów zawiera wbudowane instrumenty i efekty LYNX SHARE oraz za
 - Kliknij efekt dwukrotnie, aby dodać go do zaznaczonego inserta [Mixera](/wiki/mixer/), albo przeciągnij go na insert lub na slot efektu.
 - Kliknij plugin prawym przyciskiem i wybierz `Zmień nazwę...`, aby zmienić jego nazwę. Domyślnie nie ma do tego klawisza: `F2` to w FL Studio klawisz poprzedniego wyniku wyszukiwania.
 - Kliknij plugin prawym przyciskiem i wybierz `Przenieś do folderu`, aby posortować pluginy w folderach. Menu slotu w Mixerze i menu dodawania w Channel Rack wymieniają wtedy każdy folder najwyższego poziomu.
+
+## Analiza sampla
+
+![Panel Analizuj sampel: tempo, tonacja, długość w taktach i głośność pętli, z przyciskami do użycia ich w projekcie](/assets/img/wiki/analyse-sample.webp)
+
+`Narzędzia › Analizuj sampel...` otwiera panel, który czyta plik audio i podpowiada, jak użyć go w projekcie. Otwiera się też z menu prawego przycisku sampla w Browserze, z menu klipu audio na Playliście, z menu kanału w Channel Racku i przyciskiem `Analizuj` przy ostatnio pobranym pliku. Przeciągnij na panel plik lub link albo kliknij `Otwórz plik...`.
+
+| Wiersz | Co pokazuje |
+|---|---|
+| `Tempo` | Tempo w BPM i pewność odczytu, na podstawie danych o tempie w pliku, jego nazwy lub dźwięku. ÷2 i ×2 poprawiają odczyt o połowę wolniejszy lub dwa razy szybszy |
+| `Tonacja` | Tonacja z kodem Camelot i tonacja równoległa oraz tonacja i skala do ustawienia w NewTone lub Auto-Tune |
+| `Długość` | Długość w taktach przy tempie projektu i przy własnym tempie pliku |
+| `Głośność` | Głośność zintegrowana (LUFS) i true peak |
+
+- `Użyj w projekcie` ustawia tempo i tonację projektu na te z sampla (zaznaczone; każde jako osobny krok cofania).
+- `Dopasuj do tempa projektu` dopasowuje klip do tempa projektu przy jego własnej wysokości dźwięku (Auto-warp). Plik trafia najpierw na Playlistę.
+- Przeciągnij przebieg na Playlistę lub do Channel Racka albo użyj `Wyślij do Playlisty`, `Edytuj w edytorze audio...`, `Notatki...` (Konwertuj na MIDI) oraz, dla klipu z Playlisty, `Stemy...`.
+
+Analiza działa w tle i jest zapamiętywana dla każdego pliku, więc po ponownym otwarciu wartości pojawiają się od razu.
+
+## Ostatnio pobrane
+
+Pozycja `Ostatnio pobrane`, po Bazie pluginów, wymienia pliki audio, które w ciągu ostatnich 30 dni trafiły do twojego folderu Pobrane, od najnowszych, oraz pliki zapisane przez `Pobierz audio z linku...`. Niedokończone pobierania są pomijane. Wskaż plik i kliknij `Analizuj`, żeby otworzyć go w panelu analizy.
+
+Folder jest obserwowany dopiero po pierwszym otwarciu pozycji, za pomocą powiadomień systemu o zmianach. Gdy pojawi się nowy plik audio, komunikat proponuje jego analizę. Kliknij pozycję prawym przyciskiem, żeby zobaczyć `Otwórz folder Pobrane`, `Otwórz folder Downloaded LYNX`, `Pobierz audio z linku...` i `Hide Recent downloads (Settings › LYNX extras)`. Przełącznik to `Ostatnio pobrane w Browserze (LYNX)` w Dodatkach LYNX, domyślnie włączony.
+
+## Pobieranie audio z linku
+
+`Narzędzia › Pobierz audio z linku...`, pole `Pobierz z linku` w panelu analizy albo link upuszczony na panel zapisuje plik z internetu w `Documents/LYNX/Downloaded`, wymienia go w Ostatnio pobranych i analizuje.
+
+- Przyjmuje bezpośrednie linki do plików audio (`.wav`, `.mp3`, `.flac`, `.ogg`, `.m4a` i inne typy audio) oraz pozycje Internet Archive, z których wybiera pierwszy oryginalny plik audio.
+- Wszystko inne jest odrzucane: pobierz to przeglądarką, a LYNX SHARE wymieni to w Ostatnio pobranych.
+- Plik, który okaże się nie być audio, jest usuwany. W trybie offline nic nie jest pobierane i nic nie jest nadpisywane.
+
+Pobieraj i używaj tylko audio, do którego masz prawa: odpowiadasz za nie i za przestrzeganie regulaminu strony.
 
 ## Karta PROJEKT
 

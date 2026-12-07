@@ -132,6 +132,9 @@ def collect(d, pick=min):
                     add(base + "import_norm", float(g["import_ms"]) / calib)
                     add(base + "rss_mb", float(g["rss_mb"]))
                 info["hash/" + cell] = g["hash"]
+                for k in ("out_rms_db", "out_peak_db"):  # (round 190ve: the output's level, compared within a tolerance)
+                    if k in g:
+                        info[k[4:] + "/" + cell] = float(g[k])
             continue
         m = re.match(r"paint-(.+)-\d+\.txt$", f)
         if m:
@@ -201,6 +204,26 @@ def fmt(v):
     return ("%.4g" % v) if abs(v) < 1000 else "%.0f" % v
 
 
+def output_changes(info, base):
+    """The hash/ cells whose output hash differs from the baseline's: (changed, rounding). A cell of a scenario named in the
+    baseline's "level_tolerance" ({"scenarios": [...], "db": x, "reason": "..."}; round 190ve) whose exact hash depends on
+    the CPU counts as the same output when its RMS and peak (rms_db/, peak_db/) are both within x dB of the baseline's:
+    rounding, not a sound change. Every other cell compares its hash exactly."""
+    binfo, tol = base.get("info", {}), base.get("level_tolerance", {})
+    changed, rounding = [], []
+    for k, v in sorted(info.items()):
+        if not k.startswith("hash/") or binfo.get(k) in (None, v):
+            continue
+        cell = k[len("hash/"):]
+        levels = [(info.get(m + "/" + cell), binfo.get(m + "/" + cell)) for m in ("rms_db", "peak_db")]
+        if (cell.split("@")[0] in tol.get("scenarios", []) and all(a is not None and b is not None for a, b in levels)
+                and all(abs(a - b) <= float(tol["db"]) for a, b in levels)):
+            rounding.append(cell)
+        else:
+            changed.append(k)
+    return changed, rounding
+
+
 def compare(d, baseline_path, show=False):
     res = collect(d)
     json.dump(res, open(os.path.join(d, "results.json"), "w"), indent=1, sort_keys=True)
@@ -261,9 +284,12 @@ def compare(d, baseline_path, show=False):
     out += ["| %s |" % " | ".join(r) for r in rows]
     if failed:
         out += ["", "**Regressed:** " + ", ".join(failed)]
-    changed = [k for k, v in res["info"].items() if k.startswith("hash/") and base.get("info", {}).get(k) not in (None, v)]
+    changed, rounding = output_changes(res["info"], base)
     if changed:
         out += ["", "Output hash changed (not a performance failure; a sound change must be intended): " + ", ".join(changed)]
+    if rounding:
+        tol = base["level_tolerance"]
+        out += ["", "Output hash differs, level the same within %s dB (RMS and peak): %s. %s" % (tol["db"], ", ".join(rounding), tol.get("reason", ""))]
     text = "\n".join(out) + "\n"
     open(os.path.join(d, "summary.md"), "w").write(text)
     open(os.path.join(d, "retry.txt"), "w").write("\n".join(sorted(retry)) + ("\n" if retry else ""))
@@ -301,7 +327,7 @@ def update(d, baseline_path, show=False):
            "machine": old["machine"] if keep_default else res["machine"], "calib_ms": old["calib_ms"] if keep_default else res["calib_ms"],
            "metrics": old["metrics"] if keep_default else res["metrics"], "info": res["info"],
            "machines": machines, "thresholds": old.get("thresholds", {})}
-    for k in ("note", "cross_machine_factor"):
+    for k in ("note", "cross_machine_factor", "level_tolerance"):
         if k in old:
             new[k] = old[k]
     json.dump(new, open(baseline_path, "w"), indent=1, sort_keys=True)

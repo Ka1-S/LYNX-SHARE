@@ -474,6 +474,14 @@ const std::map<std::pair<K, std::string>, const char*>& own()
         { { K::harmonia, "hf damp" }, TR_NOOP ("Makes the high partials die sooner") },
         { { K::harmonia, "lf damp" }, TR_NOOP ("Makes the low partials die sooner") },
         { { K::harmonia, "harmonics" }, TR_NOOP ("How many partials ring") },
+        // Diptych (round 190vk, issue #398)
+        { { K::diptych, "mode" }, TR_NOOP ("Each button sweeps the two delay lines deeper; the combinations (1+4, 2+4, 3+4) go deeper still and faster") },
+        { { K::diptych, "input" }, TR_NOOP ("Drives the delay lines from clean to dirty; the output is turned down by the same amount, so the level stays put") },
+        { { K::diptych, "mix" }, TR_NOOP ("Left: dry only; centre: dry and effect both at full level; right: effect only") },
+        { { K::diptych, "cross-mix" }, TR_NOOP ("How much of the other line, upside down, each side gets; turned fully up, the mono sum is exactly the dry sound") },
+        { { K::diptych, "noise" }, TR_NOOP ("The hiss of the delay lines; the compander lowers it with the signal") },
+        { { K::diptych, "input mode" }, TR_NOOP ("Mono: both lines and both sides take the sum of the input's channels") },
+        { { K::diptych, "output" }, TR_NOOP ("Trims the output level") },
         // Anvil Bus (round 190fk)
         { { K::anvilBus, "drive" }, TR_NOOP ("How hard the drums hit the drive stage") },
         { { K::anvilBus, "drive type" }, TR_NOOP ("Soft folds the loudest peaks over, Medium and Hard clip them, each with its own tone") },

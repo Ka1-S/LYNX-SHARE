@@ -1,5 +1,5 @@
 ---
-source: 81ddbe70f0
+source: 21b5d51f12
 ---
 ![La disposition Clip-launch : une grille de clips avec des scènes à côté de la Playlist](/assets/img/cliplaunch.webp)
 
@@ -58,11 +58,15 @@ Un slot contient un clip de pattern ou un clip audio.
 
 Les actions de suite s'exécutent après un certain nombre de mesures ou de passages du clip. Les actions sont `Aucune action`, `Arrêter`, `Rejouer`, `Précédent`, `Suiv.`, `Premier`, `Dernier`, `N'importe lequel` et `Autres`. Un interrupteur active ou désactive les actions de suite pour toute la grille.
 
+Sélectionnez plusieurs clips et choisissez `Créer une chaîne d'actions suivantes` dans leur menu (`Ctrl+Shift+Enter`), comme dans Live : chaque clip joue une fois et passe au suivant, et le dernier retourne au premier. L'audio déposé dans la grille ou la Playlist de la disposition Clip-launch est calé sur le tempo du projet (`L'audio déposé dans la disposition Clip-launch suit le tempo` dans les extras LYNX).
+
 ## Ce qui est importé d'un .als
 
 - Les pistes MIDI, audio, de groupe et de retour, le tempo, la signature, les locators, la boucle, les réglages du mixeur (volume, pan, muet, solo, envois) et leur automation.
 - Les plugins VST2 et VST3 avec leur état, si le même plugin est installé. Voir [Plugins tiers](/wiki/plugins/).
 - Les clips Session et les scènes, dans la grille de clips, avec leur mode de lancement, leur quantification, leur legato, leur boucle, leurs actions de suite et leurs boutons d'arrêt. Pour les placer plutôt sur la Playlist, une section par scène, modifiez `Clips de session des sets Live` dans `Options › Réglages généraux...`.
+- Les enveloppes de clips MIDI (l'automation de clip de Live), comme voies d'événements du pattern du clip. Les enveloppes des dispositifs qui ne sont pas convertis figurent dans le rapport.
+- Les notes hors des bornes d'un clip. Un clip qui ne joue qu'une fois les conserve : elles reviennent quand vous déplacez ses bornes et quand le set est exporté de nouveau.
 - Les marqueurs de warp.
 
 ## Exporter un .als
@@ -79,6 +83,7 @@ Les actions de suite s'exécutent après un certain nombre de mesures ou de pass
 | Groupes, retours et envois | Les routages d'insert à insert |
 | Plugins VST2 et VST3 avec leur état | |
 | Marqueurs, et automation du volume, du pan et du tempo | |
+| Enveloppes de clips MIDI du volume, du pan et des départs de la piste | |
 | La grille de clips en clips Session et scènes, racks et Drum Racks | |
 
 Un rapport après l'export liste ce qui a été laissé de côté.

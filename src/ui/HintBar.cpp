@@ -1,5 +1,6 @@
 #include "ui/FlMods.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
+#include "ui/ReusedPaths.h" // round 190vf (QUEUE-0.1.34 #16)
 #include "ui/HintBar.h"
 
 #include <cmath>
@@ -228,9 +229,9 @@ void drawLine (juce::Graphics& g, const std::vector<Item>& line, juce::Rectangle
             {
                 const auto cap = box.withSizeKeepingCentre (box.getWidth(), juce::jmin (box.getHeight(), keyFont.getHeight() + 5.0f));
                 g.setColour (colour::bg4);
-                g.fillRoundedRectangle (cap, radius::sm);
+                ui::paths::fillRoundedRectangle (g, cap, radius::sm);
                 g.setColour (colour::borderStrong);
-                g.drawRoundedRectangle (cap.reduced (0.5f), radius::sm, 1.0f);
+                ui::paths::drawRoundedRectangle (g, cap.reduced (0.5f), radius::sm, 1.0f);
                 g.setColour (colour::textPrimary);
                 g.setFont (keyFont);
                 g.drawText (item.text, cap, juce::Justification::centred, false);
@@ -678,7 +679,21 @@ float QuickTipWindow::scaleFor (const juce::Component* underMouse)
 
 float QuickTipWindow::getDesktopScaleFactor() const
 {
-    return scaleFor (juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse());
+    return scaleForPointerOn (juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse());
+}
+
+float QuickTipWindow::scaleForPointerOn (const juce::Component* underMouse) const
+{
+    // issues #401 / #403 (round 190vl): the pointer on the bubble itself (X11 gives its window the moves), or a scale
+    // question that comes back here through another window: the bubble keeps the scale it has
+    const auto fallback = lastScale > 0.0f ? lastScale : juce::Desktop::getInstance().getGlobalScaleFactor();
+    if (askingScale || (underMouse != nullptr && (underMouse == this || isParentOf (underMouse))))
+        return fallback;
+    const juce::ScopedValueSetter<bool> asking (askingScale, true);
+    const auto scale = scaleFor (underMouse);
+    if (scale > 0.0f && std::isfinite (scale))
+        lastScale = scale;
+    return lastScale > 0.0f ? lastScale : fallback;
 }
 
 QuickTipWindow::~QuickTipWindow()

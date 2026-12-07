@@ -1,5 +1,5 @@
 ---
-source: b826381f9b
+source: fa1e3176f6
 ---
 ![La pagina Generale della finestra Impostazioni, con le schede delle pagine in alto](/assets/img/wiki/settings-general.webp)
 
@@ -96,7 +96,7 @@ La finestra Impostazioni ha otto pagine: Audio, MIDI, Generale, Tema, File, LYNX
 
 ## LYNX extras
 
-`Opzioni › Extra di LYNX...`. Le aggiunte proprie di LYNX SHARE in un solo posto. Alcune che cambiano solo l'aspetto sono attive per impostazione predefinita, e così poche piccole aggiunte: i file MIDI trascinati sulla Playlist diventano clip di pattern, la maniglia del guadagno della clip resta in vista, i nuovi progetti del layout Clip-launch hanno una traccia del mixer per ogni traccia, l'elenco Recenti e una riga per plugin negli elenchi dei plugin, e l'anteprima MIDI e il completamento con Tab nel Browser. Due di quelle attive cambiano il suono: le clip di pattern allungate ripetono il loro pattern e, nel layout Simple, un loop trascinato prende il tempo e la tonalità trovati nel suo audio. Le altre sono disattivate. **Come FL** disattiva tutti gli extra tranne due che ha anche FL Studio: Esc che chiude la finestra attiva e la schermata iniziale. **Consigliato** rimette ognuno al suo valore predefinito. Ogni interruttore è la stessa impostazione del menu o della pagina che la sua riga nomina, e la riga di ognuno attivo per impostazione predefinita lo dice.
+`Opzioni › Extra di LYNX...`. Le aggiunte proprie di LYNX SHARE in un solo posto. Alcune che cambiano solo l'aspetto sono attive per impostazione predefinita, e così poche piccole aggiunte: i file MIDI trascinati sulla Playlist diventano clip di pattern, la maniglia del guadagno della clip resta in vista, i nuovi progetti del layout Clip-launch hanno una traccia del mixer per ogni traccia, l'elenco Recenti e una riga per plugin negli elenchi dei plugin, l'anteprima MIDI, il completamento con Tab e i Download recenti nel Browser, e, nel layout Clip-launch, l'audio rilasciato segue il tempo. Due di quelle attive cambiano il suono: le clip di pattern allungate ripetono il loro pattern e, nel layout Simple, un loop trascinato prende il tempo e la tonalità trovati nel suo audio. Le altre sono disattivate. **Come FL** disattiva tutti gli extra tranne due che ha anche FL Studio: Esc che chiude la finestra attiva e la schermata iniziale. **Consigliato** rimette ognuno al suo valore predefinito. Ogni interruttore è la stessa impostazione del menu o della pagina che la sua riga nomina, e la riga di ognuno attivo per impostazione predefinita lo dice.
 
 | Impostazione | Cosa fa |
 |---|---|
@@ -117,6 +117,9 @@ La finestra Impostazioni ha otto pagine: Audio, MIDI, Generale, Tema, File, LYNX
 | `Salva come e Salva in una nuova cartella di progetto usano la finestra Salva come (LYNX)` | Disattivato. Per un progetto già salvato, Salva come usa la finestra Salva come invece della finestra di dialogo dei file |
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Attivo. Con più canali selezionati nel Channel Rack, la manopola si muove su ciascuno di essi |
 | `Manopole e interruttori di mute di un canale selezionato cambiano tutti i canali selezionati (LYNX)` | Disattivato. Lo stesso senza `Shift`, anche per un ripristino e per l'interruttore di mute, come nel mixer di Ableton Live |
+| `Download recenti nel Browser (LYNX)` | Attivo. Il Browser elenca i file audio che arrivano nella tua cartella Download, ognuno con un pulsante `Analizza`, e un avviso propone di analizzarne uno nuovo. Vedi [Browser](/wiki/browser/#recent-downloads) |
+| `L'audio trascinato nel layout Clip-launch segue il tempo` | Attivo. L'audio rilasciato nel layout Clip-launch viene adattato al tempo del progetto (Auto-warp), nello stesso passo di annullamento del rilascio |
+| `L'audio trascinato nella Playlist segue il tempo (layout Pattern, LYNX)` | Disattivato. Lo stesso nel layout Pattern, dove FL Studio lascia una clip rilasciata così com'è |
 
 ## Progetto
 

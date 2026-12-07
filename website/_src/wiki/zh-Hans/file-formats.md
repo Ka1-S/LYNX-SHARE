@@ -1,5 +1,5 @@
 ---
-source: f175171d49
+source: cac8c5d026
 ---
 LYNX SHARE 把工程保存为 `.lynx` 文件。它也能打开其他程序的工程，加载常见的音频文件，并导出供其他程序使用的音频、MIDI 和工程。下表列出了 0.1.33 alpha 的所有格式。
 
@@ -8,7 +8,7 @@ LYNX SHARE 把工程保存为 `.lynx` 文件。它也能打开其他程序的工
 ## 打开其他程序的工程
 
 1. 选择 `文件 › 打开...`（`Ctrl+O`）。
-2. 选取 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx`、`.mid`、`.zip` 或 tracker 模块（`.mod`、`.xm`、`.s3m`、`.it`）文件。
+2. 选取 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx`、`.mmp`、`.mmpz`、`.mid`、`.zip` 或 tracker 模块（`.mod`、`.xm`、`.s3m`、`.it`）文件。
 3. 选择 `帮助 › 上次工程导入报告`，查看哪些内容被近似处理或舍去。
 4. 选择 `文件 › 保存`，并选择 `.lynx` 文件的写入位置。
 
@@ -25,6 +25,7 @@ LYNX SHARE 把工程保存为 `.lynx` 文件。它也能打开其他程序的工
 | `.dawproject` | `文件 › 打开...` | `文件 › 导出 › DAWproject (.dawproject)...` | Bitwig、Studio One、Cubase 等程序使用的开放交换格式：轨道、文件夹、片段、音符、带形变标记的音频、自动化、速度、标记、带发送的混音台，以及带状态的 VST3、VST2 和 CLAP 插件。导入时，音符效果器和 MIDI 表情会被舍去；导出时，片段网格、其他编排和部分逐音符的细节会被舍去。两个方向都会列出被舍去的内容 |
 | `.band` | `文件 › 打开...`（工程包、其中的 `projectData` 文件或它的 zip） | 不支持 | GarageBand 10 或 GarageBand for iOS 工程，作为简易工作流程的音轨。部分导入：乐器音轨用内置合成器和鼓来播放，GarageBand for iOS 中制作的 Sampler 乐器除外。GarageBand 11 及更早版本的工程无法读取 |
 | `.blx` | `文件 › 打开...`，或用简易工作流程的 `文件夹...` 导入其文件夹 | 不支持 | 由 Cakewalk 或 Sonar 下载的 BandLab 工程，作为简易工作流程的音轨，带区域、速度、调性、混音、音量和声像自动化以及常用效果器。部分导入：BandLab 的乐器音色和其他踏板效果会列在导入报告中 |
+| `.mmp`, `.mmpz` | `文件 › 打开...`、拖放到窗口上，或在浏览器中双击 | 不支持 | LMMS 1.2 和 1.3 工程：带样式的 Song Editor 音轨、作为样式的 Beat/Bassline (Pattern) 编辑器、采样音轨、音量、声像、音高、混音台电平和速度的自动化，以及带发送的 FX 混音台。TripleOscillator 用 3x Osc 播放，AudioFileProcessor 用 Sampler，Kicker 用 LYNX Kick，Sf2 Player 用 LYNX Soundfont。部分导入：其他乐器会变成空的 Sampler 通道，LADSPA 效果器、大多数 LMMS 效果器、DrumSynth 采样和控制器会列在导入报告中 |
 | `.mid`、`.midi` | `文件 › 打开...` 会新建一个工程。`文件 › 导入 › MIDI文件...` 和钢琴卷帘则导入到当前工程 | `文件 › 导出 › MIDI文件...`（`Ctrl+Shift+M`） | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `文件 › 打开...` | 不支持 | Tracker 模块（ProTracker、FastTracker 2、Scream Tracker 3、Impulse Tracker）。乐器会变成带有采样的采样器通道，乐曲会连同速度变化变成模式片段，`视图 › 跟踪器`可以编辑音符。部分支持：滑音、颤音和琶音等效果、包络以及正在发声的音符上的音量变化会列在导入报告中 |
 | `.wav` | 作为采样或音频片段。它的提示点和区域会以旗标显示在片段上，片段菜单中的 `将文件标记复制到 Playlist` 会把它们变成歌曲标记 | `文件 › 导出 › Wave文件...`，16 位、24 位或 32 位浮点 | 可选抖动、速度信息、循环标记和播放列表标记 |
@@ -32,7 +33,7 @@ LYNX SHARE 把工程保存为 `.lynx` 文件。它也能打开其他程序的工
 | `.ogg` | 作为采样或音频片段 | `文件 › 导出 › OGG文件...` | |
 | `.flac` | 作为采样或音频片段 | `文件 › 导出 › FLAC文件...`，压缩级别 0 到 8 | 每个级别都是无损的 |
 | `.aif`、`.aiff` | 作为采样或音频片段 | `文件 › 导出 › AIFF文件...`，16 位或 24 位 | |
-| `.m4a`, `.aac` | 作为采样或音频片段 | `文件 › 导出 › M4A文件...` (`.m4a`) | AAC（以及 `.m4a` 中的 Apple Lossless）。在 Windows 和 macOS 上用系统的解码器打开；在 Linux 上，如已安装 ffmpeg 则用 ffmpeg 打开（否则 LYNX SHARE 会说明如何安装）。导出：在 Windows 和 macOS 上使用系统的编码器生成 AAC；Linux 上不提供 |
+| `.m4a`, `.aac` | 作为采样或音频片段 | `文件 › 导出 › M4A文件...` (`.m4a`) | AAC（以及 `.m4a` 中的 Apple Lossless）。在 Windows 和 macOS 上用系统的解码器打开；在 Linux 上，如已安装 ffmpeg 则用 ffmpeg 打开（否则 LYNX SHARE 会说明如何安装）。浏览器会像其他采样一样列出它们。导出：在 Windows 和 macOS 上使用系统的编码器生成 AAC；Linux 上不提供 |
 | `.wv` | 作为采样 | 不支持 | WavPack 采样，与 FL Studio 的包一起提供 |
 | `.sf2`、`.sf3` | 由 LYNX Soundfont 播放。预设也能作为 DirectWave 程序打开：浏览器中的 `在 DirectWave 中打开` 或 `发送到所选 DirectWave`，或 DirectWave 的 `打开程序 / 音色库...` | 不支持 | SoundFont。作为 DirectWave 程序时，区域、循环、调音、音量包络、滤波器、调制包络和颤音会映射到 DirectWave 的控件上 |
 | `.dwp`、`.dwb` | 在浏览器中双击、拖放到通道机架，或使用 DirectWave 的 `打开程序 / 音色库...` | DirectWave 的程序和音色库保存 | DirectWave 程序和音色库。采样会在 DirectWave 查找它们的位置查找 |
@@ -74,7 +75,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 ## 须知
 
 - 超过 30 秒的音频文件会从磁盘缓存中流式读取。
-- 保存时永远不会写入 `.flp`、`.als`、`.flm`、`.dawproject`、`.band` 或 `.blx`。导出命令会写出新文件。
+- 保存时永远不会写入 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx` 或 `.mmp` / `.mmpz`。导出命令会写出新文件。
 - `.wv` 文件是只读的。
 - `.zip` 会先解压到一个文件夹，再打开其中的工程。
 - Bitwig Studio 自己的 `.bwproject` 文件无法打开。请从 Bitwig 导出 DAWproject 再打开它，要回到 Bitwig 则用 `文件 › 导出 › DAWproject (.dawproject)...`。

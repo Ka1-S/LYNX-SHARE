@@ -60,11 +60,15 @@ A slot holds a pattern clip or an audio clip.
 
 Follow actions run after a number of bars or passes of the clip. The actions are `No action`, `Stop`, `Play again`, `Previous`, `Next`, `First`, `Last`, `Any` and `Other`. A switch turns follow actions on or off for the whole grid.
 
+Select several clips and choose `Create Follow Action Chain` in their menu (`Ctrl+Shift+Enter`), as in Live: each clip plays once and goes on to the next one, and the last one jumps back to the first. Audio dropped into the grid or the Playlist of the Clip-launch layout is warped to the project's tempo (`Audio dropped in the Clip-launch layout follows the tempo` in the LYNX extras).
+
 ## What is imported from a .als
 
 - MIDI, audio, group and return tracks, tempo, time signature, locators, the loop, mixer settings (volume, pan, mute, solo, sends) and their automation.
 - VST2 and VST3 plugins with their state, if the same plugin is installed. See [Third-party plugins](/wiki/plugins/).
 - Session clips and scenes, into the clip grid, with their launch mode, quantization, legato, loop, follow actions and stop buttons. To place them on the Playlist instead, one section per scene, change `Session clips of Live sets` in `Options › General settings...`.
+- MIDI clip envelopes (Live's clip automation), as event lanes of the clip's pattern. Envelopes of devices that are not converted are listed in the report.
+- The notes outside a clip's borders. A clip that plays once keeps them, so they come back when you move its borders and when the set is exported again.
 - Warp markers.
 
 ## Export a .als
@@ -81,6 +85,7 @@ Follow actions run after a number of bars or passes of the clip. The actions are
 | Groups, returns and sends | Insert-to-insert routes |
 | VST2 and VST3 plugins with their state | |
 | Markers, and volume, pan and tempo automation | |
+| MIDI clip envelopes of the track's volume, pan and sends | |
 | The clip grid as Session clips and scenes, racks and Drum Racks | |
 
 A report after the export lists what was left out.

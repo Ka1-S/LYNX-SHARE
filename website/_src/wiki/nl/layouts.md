@@ -1,5 +1,5 @@
 ---
-source: 70925230fe
+source: 686cbe39d7
 ---
 ![De Clipstart-lay-out: links een raster van clips en scènes, rechts de Picker en de Playlist](/assets/img/cliplaunch.webp)
 
@@ -40,11 +40,12 @@ Klik met rechts op een clip voor zijn instellingen.
 | `Legato (positie behouden)` | De clip neemt de afspeelpositie over van de clip die daarvoor op die track speelde |
 | `Loop` | Aan: de clip herhaalt. Uit: hij speelt één keer, daarna stopt de track |
 | `Vervolgactie` | Wat er na de clip gebeurt: twee acties met elk een kans, en de tijd waarna ze optreden |
+| `Vervolgactieketen maken` | Met meerdere clips geselecteerd: elke clip speelt één keer en gaat door naar de volgende, en de laatste springt terug naar de eerste, zoals in Ableton Live |
 | `Delete` | Maakt het slot leeg |
 
 Klik met rechts op een leeg slot voor `Stopknop (een scène stopt dit spoor hier)`. Klikken op het vierkantje links van een leeg slot stopt die track. Klik met rechts op een scène voor `Scène invoegen`, `Scène eronder toevoegen`, `Scène verwijderen`, `Scène hernoemen...` en het tempo van de scène.
 
-Clips kunnen via hun menu worden geknipt, gekopieerd, geplakt en gedupliceerd (`Ctrl+D`), en tussen slots en van of naar de Playlist worden gesleept. Een pattern of een sample die uit de Browser wordt gesleept, of audiobestanden die van buiten worden neergezet, vullen het slot waarop ze landen. Het menu van een scene heeft ook `Dupliceren` en `Scène vastleggen en invoegen`, dat de clips die nu spelen in een nieuwe scene zet. `Beeld › Tempo en maatsoort van scènes` toont voor elke scene een tempo en maatsoort.
+Clips kunnen via hun menu worden geknipt, gekopieerd, geplakt en gedupliceerd (`Ctrl+D`), en tussen slots en van of naar de Playlist worden gesleept. Een pattern of een sample die uit de Browser wordt gesleept, of audiobestanden die van buiten worden neergezet, vullen het slot waarop ze landen, en neergezette audio wordt gewarpt naar het tempo van het project. Het menu van een scene heeft ook `Dupliceren` en `Scène vastleggen en invoegen`, dat de clips die nu spelen in een nieuwe scene zet. `Beeld › Tempo en maatsoort van scènes` toont voor elke scene een tempo en maatsoort.
 
 Het slotmenu heeft ook twee opties voor het hele raster: `Sporen teruggeven aan de Playlist wanneer het transport stopt` en `Vervolgacties in het hele raster`.
 
@@ -53,6 +54,7 @@ Het slotmenu heeft ook twee opties voor het hele raster: `Sporen teruggeven aan 
 | Verplaatsen | Pijltoetsen | Selecteert een ander slot |
 | Clip lanceren | `Enter` | Lanceert de geselecteerde clip |
 | Scène lanceren | `Ctrl+Enter` | Lanceert de geselecteerde scène |
+| Vervolgactieketen maken | `Ctrl+Shift+Enter` | Koppelt de geselecteerde clips aan elkaar |
 | Clip verwijderen | `Del` | Maakt het geselecteerde slot leeg |
 | Draw Mode | `B` | Een sleepbeweging in een automatiseringsbaan tekent stappen zo breed als het raster, of uit de losse hand met snap uit of `Alt` ingedrukt, zoals in Ableton Live. Ook in `Opties` |
 

@@ -745,9 +745,17 @@
 ]
 },
 "gen-morphine": {
-"source": "4724c81513",
-"intro": "Morphine è un generatore additivo costruito sul motore del plugin FL omonimo: quattro generatori combinati tramite una linea di morph in fino a 128 oscillatori sinusoidali per voce, più un player di sample di rumore, poi overdrive, chorus, delay, reverb e un equalizzatore a otto bande. Il sample di rumore viene letto a runtime dalla tua installazione di FL Studio; quando non viene trovato il rumore resta muto. Una nuova istanza parte dal preset del plugin nella tua installazione di FL Studio, quindi per aggiungerne una serve FL Studio installato; altrimenti il menu Aggiungi lo elenca come richiedente FL Studio. Il generatore, la linea di morph e le pagine di modulazione qui non sono modificabili.",
+"source": "9ee704d8b0",
+"intro": "Morphine è un generatore additivo costruito sul motore del plugin FL omonimo: quattro generatori combinati tramite una linea di morph in fino a 128 oscillatori sinusoidali per voce, più un player di sample di rumore, poi overdrive, chorus, delay, reverb e un equalizzatore a otto bande. I sample di rumore provengono dalla tua installazione di FL Studio quando c'è; senza FL Studio, LYNX SHARE suona un proprio rumore dello stesso genere. La lista Poly imposta quante note suonano insieme: un preset impostato su Mono, come molti lead e bassi di FL Studio, suona una nota alla volta, l'ultima di un accordo, esattamente come in FL Studio. Il generatore, la linea di morph e le pagine di modulazione qui non sono modificabili.",
 "controls": [
+[
+"Poly",
+"Polifonia: Mono suona una nota alla volta (una nuova nota subentra, e rilasciarla torna a un tasto ancora premuto); da 2 a 32 suonano accordi con al massimo quel numero di voci."
+],
+[
+"Modalità glide",
+"Come il Glide passa da una nota all'altra, con i quattro modi di FL Studio: Bend VT, Held VT, Bend ST e Held ST."
+],
 [
 "Transp, Fine, Bend",
 "Trasposizione, intonazione fine ed estensione del pitch bend."
@@ -5783,6 +5791,56 @@
 "tips": [
 "Il display mostra le onde di modulazione sinistra e destra che si muovono una contro l'altra.",
 "Tieni Feedback a zero per un chorus semplice e alzalo per un colore simile al flanger."
+]
+},
+"fx-diptych": {
+"source": "c89cb02799",
+"intro": "Diptych è il chorus in stile dimension di LYNX. Fa passare il suono in due linee di ritardo bucket-brigade modellate che un LFO lento modula in direzioni opposte, così il suono si allarga e prende profondità senza la solita oscillazione di intonazione del chorus. Ogni linea ha il suo compander, la sua enfasi e i suoi filtri, quindi un ingresso più caldo lo fa respirare e sporcare come i rack degli anni '80. Con Cross-mix al massimo, le uscite sinistra e destra sommate danno il suono dry, quindi resta sicuro in mono.",
+"controls": [
+[
+"Modalità",
+"I pulsanti da 1 a 4 modulano le linee sempre più a fondo, da sottile a evidente. 1+4, 2+4 e 3+4 combinano due pulsanti per una modulazione più profonda e veloce. La variazione di intonazione massima resta sotto gli 8 cent."
+],
+[
+"Ingresso",
+"Guadagno verso le linee di ritardo, da -12 dB a +24 dB. L'uscita scende della stessa quantità, quindi il livello resta uguale mentre il suono passa da pulito a sporco."
+],
+[
+"Stereo / Mono",
+"Stereo manda l'ingresso sinistro in una linea e il destro nell'altra. Mono invia la somma dei due canali a entrambe le linee e a entrambi i lati."
+],
+[
+"In / Out meter",
+"Il picco d'ingresso dopo il guadagno Input e il picco d'uscita."
+],
+[
+"Compander meter",
+"Gain mostra quanto il compressore alza un ingresso debole (in su) o trattiene uno forte (in giù); l'espansore dopo le linee lo annulla. Line mostra il livello al limite delle linee di ritardo: rosso significa che saturano."
+],
+[
+"Line A / Line B display",
+"Le due modulazioni su due cicli dell'LFO, con un punto dove si trova ora l'LFO, e la velocità e l'intervallo di ritardo del modo."
+],
+[
+"Mix",
+"Bilanciamento tra dry ed effetto. Al centro suonano entrambi a pieno livello; tutto a sinistra solo dry, tutto a destra solo effetto."
+],
+[
+"Mix incrociato",
+"Quanto della linea opposta, invertita, riceve ciascun lato. Al 100 % la somma mono è esattamente il suono dry; a 0 ogni lato sente solo la propria linea."
+],
+[
+"Rumore",
+"Il fruscio delle linee di ritardo. Il compander lo abbassa insieme al segnale e si ferma sul silenzio."
+],
+[
+"Uscita",
+"Regolazione d'uscita, da -12 dB a +12 dB."
+]
+],
+"tips": [
+"Per le voci anni '80 parti dal preset \"80s vocal\" (modo 2); per chitarre ampie prova \"Wide guitar\" (3+4).",
+"Alza Input finché l'indicatore Line sfiora il rosso per un suono più caldo e graffiante; il livello non cambia."
 ]
 },
 "fx-effector": {

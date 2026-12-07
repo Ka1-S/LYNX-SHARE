@@ -1,5 +1,5 @@
 ---
-source: fe9a918946
+source: a069aa377c
 ---
 ![El Piano Roll](/assets/img/pianoroll.webp)
 
@@ -82,6 +82,8 @@ El menú `Herram.` del Piano roll abre las herramientas de notas de FL Studio co
 | Randomise | `Alt+R` | Cambios aleatorios de velocidad, pan, afinación fina, tiempo y duración, y de Mod X, Mod Y y liberación |
 | Scale levels | `Alt+X` | Escala el nivel de una nota desde el inicio hasta el final de la selección, con `Desplazamiento`, `Centro` (el valor alrededor del que escala) y `Tensión` |
 | LFO | `Alt+O` | Escribe una forma de LFO en el nivel de una nota. Haz clic derecho en un deslizador `Periodo` para ver una lista de 1 paso a 512 pasos |
+
+![El Chopper del Piano roll: un patrón de troceado, Time mul y los niveles que pone a las notas nuevas](/assets/img/wiki/chopper.webp)
 
 ## Herramientas MIDI y scripts
 

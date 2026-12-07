@@ -139,6 +139,8 @@ private:
     void showDeviceOutputMenu (bool cue);
     bool cueInEffect() const; // Live's Cue mode in effect (the switch on Cue, the Cue Out separate from Main)
     juce::String tipFor (const Hit& hit) const;
+    bool stripInClip (const juce::Graphics& g, int column) const; // round 190vf: a strip the clip region misses is skipped
+    std::string returnLetterOf (int insert) const;                 // round 190vf: sessionmixer::returnLetter from returnInserts
 
     static constexpr int mainColumn = -2;
     AudioEngine& engine;

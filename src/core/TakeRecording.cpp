@@ -1,4 +1,5 @@
 #include "core/TakeRecording.h"
+#include "core/Utf8Path.h"
 
 #include "core/Comping.h"
 #include "core/NoteEdit.h"
@@ -757,38 +758,7 @@ void seekTo (std::FILE* f, std::int64_t at)
 #endif
 }
 
-std::FILE* openFile (const std::string& path, const char* mode)
-{
-#if defined(_WIN32)
-    // UTF-8 path -> wide
-    std::wstring wide;
-    for (std::size_t i = 0; i < path.size();)
-    {
-        auto c = (unsigned char) path[i];
-        std::uint32_t cp = c;
-        int extra = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
-        if (extra > 0)
-            cp = c & (0x3Fu >> extra);
-        for (int k = 1; k <= extra && i + (std::size_t) k < path.size(); ++k)
-            cp = (cp << 6) | ((unsigned char) path[i + (std::size_t) k] & 0x3Fu);
-        i += (std::size_t) extra + 1;
-        if (cp >= 0x10000)
-        {
-            cp -= 0x10000;
-            wide.push_back ((wchar_t) (0xD800 + (cp >> 10)));
-            wide.push_back ((wchar_t) (0xDC00 + (cp & 0x3FF)));
-        }
-        else
-            wide.push_back ((wchar_t) cp);
-    }
-    std::wstring m;
-    for (const char* p = mode; *p != 0; ++p)
-        m.push_back ((wchar_t) *p);
-    return _wfopen (wide.c_str(), m.c_str());
-#else
-    return std::fopen (path.c_str(), mode);
-#endif
-}
+std::FILE* openFile (const std::string& path, const char* mode) { return upath::openFile (path, mode); } // (UTF-8 path; _wfopen on Windows)
 
 constexpr int headerSize = 44;
 } // namespace

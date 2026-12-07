@@ -361,7 +361,7 @@ TEST (groove190fm_als_import_reads_the_pool_and_clip_grooves)
     }
     CHECK (report.notReproduced.count ("Clip groove that is not in the set's Groove Pool (left out)") == 1);
     CHECK (report.notReproduced.count ("Default groove for new clips (LYNX's new clips start without a groove)") == 1);
-    CHECK (report.approximated.count ("Grooves (LYNX's groove timing and accents; Live's exact law needs a live check)") == 1);
+    CHECK (report.approximated.count ("Grooves (timing as Live's, measured; the accents are LYNX's law)") == 1);
 
     // no default groove, the global amount above Live's 130 %: kept at 130, reported
     FlpImportReport second;

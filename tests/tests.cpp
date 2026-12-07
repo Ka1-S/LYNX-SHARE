@@ -17698,6 +17698,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Mixer168hTests.inc"
 #include "Mute53fTests.inc"
 #include "Issue32cTests.inc"
+#include "Wheel190vyTests.inc"
 #include "Drumaxx169eTests.inc"
 #include "PatternBlocks170fTests.inc"
 #include "Mixfx170bTests.inc"
@@ -17734,6 +17735,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Comp177Tests.inc"
 #include "AlsImport175aTests.inc"
 #include "Als190kaTests.inc" // round als190ka (issue #193): .als automation laws, sends, device on / off, Main devices, video clips
+#include "Als190ugTests.inc" // round 190ug: MIDI clip envelopes as pattern events (and back), Create Follow Action Chain
 #include "AlsColours190igTests.inc" // round 190ig (CL-6): Live's colour table for .als imports in the Clip-launch layout
 #include "FlmImport182cTests.inc"
 #include "FlmEngines190uTests.inc"
@@ -18050,6 +18052,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "StemPass190gjTests.inc"
 #include "Small190ghTests.inc"
 #include "GoBack190hlTests.inc"
+#include "Beta190vrTests.inc"
 #include "Link190glTests.inc"
 #include "SynthLanes190gpTests.inc"
 #include "SchedIndex190gpTests.inc"
@@ -18057,6 +18060,9 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "ApexMeter190gpTests.inc"
 #include "Toolchain190gtTests.inc"
 #include "RenderAhead190gqTests.inc"
+#include "Morphine399_190vdTests.inc" // round 190vd (issue #399): Morphine chords (FL mono presets), notes deleted while they play
+#include "Diptych190vkTests.inc" // round 190vk (issue #398): Diptych, the dimension chorus (core/Diptych.h)
+#include "Ui034_190vmTests.inc" // round 190vm: #399, a native's preset changed while its notes sound
 #include "EvPane190fzTests.inc"
 #include "U190heLinkTests.inc" // round 190he (issue #152 item 2: linkable LYNX instruments, knobs that follow links)
 #include "PluginDrop190hfTests.inc" // issue #152 point 6: plugins dropped on the tracks (FL and Live layouts)
@@ -18217,6 +18223,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Cliploop190ufTests.inc" // round 190uf: a stretched clip repeats right after its notes (draft lengths, .flp sections)
 #include "Issue269_190qmTests.inc" // round 190qm: issue #269, the hint bar's right-click crash
 #include "TextFit190ulTests.inc" // round 190ul: issue #379, no text is squeezed to fit (reads the sources)
+#include "UnicodePath190viTests.inc" // round 190vi: issue #400, Unicode paths (UTF-8 -> wide on Windows; reads the sources)
 #include "Overview190uoTests.inc" // round 190uo: issue #383, a press outside the overview's window waits to become a drag
 #include "Flatpak386Tests.inc" // round 190uo: PR #386, the Flatpak plugin extensions' folders (core/FlatpakPlugins.h)
 #include "HelperDock190urTests.inc" // round 190ur: issue #385, helper processes out of macOS's Dock and App Switcher
@@ -18238,6 +18245,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Sweep190reTests.inc" // round 190re (0.1.32 regression sweep): the defects it found and fixed
 #include "Sweep190rjTests.inc" // round 190rj (0.1.32 regression sweep 2): the defects it found and fixed
 #include "GuestNote190uyTests.inc" // round 190uy: a 0.1.32 copy in a 0.1.33 Online session, the version notice on both sides
+#include "GuestNote190vzTests.inc" // round 190vz: a 0.1.33 copy in a 0.1.34 Online session (Diptych), the gate follows the downgrade steps
 #include "Stab190rpTests.inc" // round 190rp (0.1.32 Q4 stability): recovery, device loss
 #include "Plugsweep190rkTests.inc" // round 190rk (0.1.32 hosted plugin sweep): the defects it found and fixed
 #include "Issue309SamplerEnvelopeTests.inc" // round 190rt: issue #309, the Sampler's envelope ends a short note (FL: Envelope on)
@@ -18269,6 +18277,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "MixFx190toTests.inc" // round 190to (0.1.33, QUEUE item 96): FL's per-insert effects switch; the Master's arm tap
 #include "InsRec190ubTests.inc" // round 190ub (0.1.33, issue #371): armed inserts record their routed audio without an input device
 #include "Pitch190udTests.inc" // round 190ud (0.1.33, issue #375): the channel's PITCH reaches sounding audio clips and shifted voices
+#include "Browser190vhTests.inc" // round 190vh (0.1.34, issue #375 follow-up): the Browser lists m4a / aac, one audio list
 #include "StretchDefer190unTests.inc" // round 190un (0.1.33, issue #381): tempo changes never render a warped clip's stretch on the message thread
 #include "Tempo190tvTests.inc" // round 190tv (0.1.33, QUEUE item 99 / issue #364): FL's tempo digits, the number wheel, History rows
 #include "UxTracks190tpTests.inc" // round 190tp (issues #365 / #366): the header drag that moves a track, Ctrl+V of copied files
@@ -18279,3 +18288,10 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Simple190uqTests.inc" // round 190uq (Discord 12-03): a clip's editor channel, the + row under the last track, an empty Song mode never wraps
 #include "Round190usTests.inc" // round 190us: #388 font list faces; item 134 Clip-launch plays on past the song end, plugins see what plays
 #include "Round190utTests.inc" // round 190ut (issues #389, #390, item 132): linked mutes agree, rack selection knobs, FL's Playlist Ctrl / Shift
+#include "ToolsGuide190vgTests.inc" // round 190vg (0.1.34 block D): the Tools guide (core/ToolsGuide.h, core/ToolsGuideCatalog.h)
+#include "AnalyseSample190vjTests.inc" // round 190vj (0.1.34 block C): the Analyse sample panel's logic, Recent downloads' watcher, links
+#include "Lmms190txTests.inc" // round 190tx (issue #362, queue 0.1.34 item 9): LMMS .mmp / .mmpz import (core/LmmsImport.h)
+#include "Crashes190vlTests.inc" // round 190vl (issues #401, #403, #402): the quick tip never asks its own scale; dialogs scroll above the buttons
+#include "Round190vqTests.inc" // round 190vq (issues #411, #407, #412): Chopper Group notes, Clone keeps names, the shortcut set
+#include "QuickWins190vtTests.inc" // round 190vt: the 0.1.34 REA quick wins (FL, Live, FL Studio Mobile)
+#include "Startup190vuTests.inc" // round 190vu (issue #433): a start that does not finish makes the next one a safe start (core/StartupGuard.h)

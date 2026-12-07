@@ -1,4 +1,5 @@
 #include "core/FlInstall.h"
+#include "core/Utf8Path.h"
 
 #include <algorithm>
 #include <cctype>
@@ -14,19 +15,8 @@ namespace fs = std::filesystem;
 
 namespace
 {
-fs::path pathOf (const std::string& utf8)
-{
-   #if defined(__cpp_char8_t)
-    return fs::path (std::u8string (utf8.begin(), utf8.end()));
-   #else
-    return fs::u8path (utf8);
-   #endif
-}
-std::string textOf (const fs::path& p)
-{
-    const auto s = p.u8string();
-    return std::string (s.begin(), s.end());
-}
+fs::path pathOf (const std::string& utf8) { return upath::fromUtf8 (utf8); }
+std::string textOf (const fs::path& p) { return upath::toUtf8 (p); }
 std::string lower (std::string s)
 {
     for (auto& c : s)
