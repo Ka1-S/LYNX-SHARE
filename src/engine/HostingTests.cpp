@@ -59,12 +59,25 @@ void setEnv (const char* name, const juce::String& value)
    #endif
 }
 
+// A known type from this plugin file or bundle: on Windows a VST3 bundle's type names the module inside it
+// (<bundle>/Contents/x86_64-win/<name>.vst3), so the bundle folder itself never matched (round 190wi, found by the
+// hosting-windows CI job: Surge XT's and the test plugins' VST3 bundles were "not found by the scan")
+bool typeIsFrom (const juce::PluginDescription& t, const juce::String& path)
+{
+    if (t.fileOrIdentifier == path)
+        return true;
+    if (! juce::File::isAbsolutePath (t.fileOrIdentifier) || ! juce::File::isAbsolutePath (path))
+        return false;
+    const juce::File f (t.fileOrIdentifier), p (path);
+    return f == p || (p.isDirectory() && f.isAChildOf (p));
+}
+
 std::optional<juce::PluginDescription> firstType (PluginHost& host, const juce::String& path, bool preferEffect = false)
 {
     host.addPluginFile (juce::File (path));
     std::optional<juce::PluginDescription> any, effect;
     for (const auto& t : host.getKnownPlugins().getTypes())
-        if (juce::File (t.fileOrIdentifier) == juce::File (path) || t.fileOrIdentifier == path)
+        if (typeIsFrom (t, path))
         {
             if (! any)
                 any = t;
@@ -944,7 +957,7 @@ int runPluginBench (const juce::String& listOrPlugin, const juce::String& report
         const auto scanMs = juce::Time::getMillisecondCounterHiRes() - s0;
         std::vector<juce::PluginDescription> types;
         for (const auto& t : host.getKnownPlugins().getTypes())
-            if (juce::File (t.fileOrIdentifier) == juce::File (path) || t.fileOrIdentifier == path)
+            if (typeIsFrom (t, path)) // (a Windows VST3 bundle names its inner module: round 190wi)
             {
                 auto wanted = only.isEmpty() || t.name.containsIgnoreCase (only);
                 if (wanted && ! filters.isEmpty())
@@ -2036,7 +2049,7 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
         const auto scanMs = timeMs ([&] {
             type = firstType (host, pluginPath);
             for (const auto& t : host.getKnownPlugins().getTypes())
-                types += (juce::File (t.fileOrIdentifier) == juce::File (pluginPath) || t.fileOrIdentifier == pluginPath) ? 1 : 0;
+                types += typeIsFrom (t, pluginPath) ? 1 : 0;
         });
         if (type)
         {
@@ -2133,19 +2146,37 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
                     put ("state", "fail", stateMs, "\"error\":" + jsonText190wi (err2));
                 else
                 {
+                    // Passes when the restored instance saves the same bytes back. The output is compared too, but only
+                    // reported: the original has already played (voices, filter memory, LFO phase), and plugins with
+                    // free-running randomness or modulation (Surge XT, Airwindows) never repeat; a second instance made
+                    // from the same state ("twin") shows whether a restore itself is repeatable (round 190wi: the first
+                    // Windows run failed every third-party plugin on the original-vs-restored output alone).
+                    auto diffDbOf = [] (const std::vector<float>& x, const std::vector<float>& y) {
+                        std::vector<float> d (x.size());
+                        for (std::size_t i = 0; i < x.size() && i < y.size(); ++i)
+                            d[i] = x[i] - y[i];
+                        return 20.0 * std::log10 (juce::jmax (rmsOf (d), 1.0e-12) / juce::jmax (rmsOf (x), 1.0e-12));
+                    };
                     p->reset();
                     const auto a = renderOf (*p, 100, block, rate);
                     const auto b = renderOf (*q, 100, block, rate);
-                    std::vector<float> d (a.size());
-                    for (std::size_t i = 0; i < a.size() && i < b.size(); ++i)
-                        d[i] = a[i] - b[i];
-                    const auto diffDb = 20.0 * std::log10 (juce::jmax (rmsOf (d), 1.0e-12) / juce::jmax (rmsOf (a), 1.0e-12));
+                    const auto diffDb = diffDbOf (a, b);
+                    double twinDb = 0.0;
+                    juce::String e4;
+                    if (auto r = createRightInstance (host.getFormats(), *type, rate, block, e4); r != nullptr)
+                    {
+                        preparePlugin (*r, rate, block);
+                        r->setStateInformation (state.getData(), (int) state.getSize());
+                        twinDb = diffDbOf (b, renderOf (*r, 100, block, rate));
+                    }
                     juce::MemoryBlock again;
                     q->getStateInformation (again);
+                    const auto sameBytes = state == again;
                     if (wanted.contains ("state"))
-                        put ("state", diffDb <= -90.0 || rmsOf (a) < 1.0e-9 ? "pass" : "fail", stateMs,
+                        put ("state", sameBytes || diffDb <= -90.0 || rmsOf (a) < 1.0e-9 ? "pass" : "fail", stateMs,
                              "\"state_bytes\":" + juce::String ((int) state.getSize()) + ",\"restored_bytes\":" + juce::String ((int) again.getSize())
-                                 + ",\"same_bytes\":" + (state == again ? "true" : "false") + ",\"output_diff_db\":" + juce::String (diffDb, 2));
+                                 + ",\"same_bytes\":" + (sameBytes ? "true" : "false") + ",\"output_diff_db\":" + juce::String (diffDb, 2)
+                                 + ",\"twin_diff_db\":" + juce::String (twinDb, 2) + ",\"repeatable\":" + (twinDb <= -90.0 || rmsOf (b) < 1.0e-9 ? "true" : "false"));
                     if (wanted.contains ("reload"))
                     {
                         // 10 more instances made and freed: the time each takes, and nothing crashes
