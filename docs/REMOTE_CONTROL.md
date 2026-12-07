@@ -162,6 +162,85 @@ Refresh after each committed indexed edit. Pattern deletion is not a typed
 operation; a valid document transaction can edit the full native model subject
 to its reference and identity rules.
 
+## Edit plugin parameters
+
+`plugin.parameters_set` changes 1–64 parameters of one top-level target from
+`plugin.inspect`: a hosted instrument, a hosted mixer effect or a native mixer
+effect. Hosted plugins include VST2, VST3 and CLAP. Nested devices, such as
+Patcher nodes, are not targets. The request requires the normal
+project/process/revision guards and stopped playback/recording. A target is a
+location observed under that guard triple, not a durable device handle.
+
+```json
+{"op":"plugin.parameters_set","args":{"target":{"kind":"effect","mixerIndex":2,"effectIndex":0},
+ "expectedPluginId":"…","parameters":[{"parameterId":"…","value":0.75,"expectedValue":0.5}],
+ "expectedProjectId":"…","expectedEpoch":"…","expectedRevision":42}}
+```
+
+Each change has a normalized `value` and the `expectedValue` it replaces, both in
+`0..1`, and names its parameter with exactly one of these fields:
+
+- `index`: the parameter position from `plugin.inspect`. This is the original
+  form.
+- `parameterId`: the exact `parameterId` string from `plugin.inspect`. It
+  requires `expectedPluginId`.
+
+`expectedPluginId` is the `pluginId` that `plugin.inspect` reported for the
+target. It is optional with `index` and required as soon as one change uses
+`parameterId`. A parameter may appear only once in a request.
+
+These refusals happen before LYNX changes anything. They have
+`"uncertain":false` and add no undo step:
+
+- `changed`: the guard triple is stale, or the plugin at the target has a
+  different `pluginId` than `expectedPluginId`.
+- `invalid`: `parameterId` is given without `expectedPluginId`; no parameter, or
+  more than one parameter, has that `parameterId` (use `index` for a plugin that
+  repeats IDs); a current value differs from `expectedValue`; the parameter is a
+  read-only meter; the project, the running plugin or its state changed while
+  LYNX prepared the edit; or a staged or restored copy of the plugin does not
+  expose the parameter, apply the value or retain it.
+
+LYNX applies a hosted edit to a separate staged instance, checks that a freshly
+restored instance retains the result, and only then commits the new state. In
+each of these instances, and in the running plugin after the commit, a
+parameter named by `parameterId` must have a unique ID: a plugin that repeats
+an ID is refused rather than written at a lookalike position. A parameter named
+only by `index` keeps its position when that position still carries the same ID.
+An instance that orders its parameters differently still receives the intended
+value. VST2 parameter IDs are the plugin's own parameter numbers.
+
+A successful result has these fields in addition to the common identity
+metadata:
+
+```json
+{"ok":true,"result":{"target":{"kind":"effect","mixerIndex":2,"effectIndex":0},"changed":1,"committed":true,
+ "parameters":[{"index":4,"parameterId":"…","value":0.75,"displayValue":"…"}],
+ "projectId":"…","controlEpoch":"…","revision":43}}
+```
+
+- `changed`: the number of requested changes, as before. It does not say
+  whether the project changed.
+- `committed`: `true` when the request added one native undo step and advanced
+  the revision. `false` means a no-op: the project, including the saved device
+  state, already held the result. When every requested value already equals the
+  observed value, LYNX stages no instance and writes no device state.
+- `parameters`: one entry per requested change, in request order, read after the
+  request from the running plugin or, for a native effect, from the project.
+  `index` is the parameter's current position, `value` the normalized value it
+  holds and `displayValue` that value in the device's own units. A stepped
+  parameter reports the step it applied, which can differ from the requested
+  `value`; a hosted plugin must land within half a step of it.
+
+If the readback fails or differs from the staged value after a commit, the
+request returns code `uncertain` with `"uncertain":true`: the edit may be in the
+project. Run `plugin.inspect` before deciding what to do, and never repeat the
+write automatically. LYNX itself never retries a parameter write.
+
+Requests that use only `index` and omit `expectedPluginId` keep their form and
+still receive `target` and `changed`. They also receive `committed` and
+`parameters`, and they are subject to the same matching and uncertainty rules.
+
 ## Read a complete project document
 
 `project.read` exposes every field of LYNX's native versioned project format,
@@ -301,6 +380,33 @@ Clients must establish ownership of the intended top step before issuing them.
 Device-state refusal checks apply only to these API history calls. Local
 undo/redo and History-window jumps retain normal native behavior after device
 changes, including while Remote Control is off.
+
+## Open, import, save a copy, and render
+
+Use `api.describe` to check availability. `project.open`, `asset.import_audio`,
+`project.save_copy`, and `render.start` take the project ID, epoch, and revision
+guards. Stop playback and recording and finish any mouse gesture before calling
+them. Pass an absolute local `path` explicitly. Output directories must already
+exist and support hard links so a completed file can be published without
+replacing an existing destination.
+
+| Operation | Arguments besides the guards | Result |
+|---|---|---|
+| `project.open` | `path` to a native `.lynx` project | Opens the project without a file chooser. Refuses to replace a project with unsaved changes. Inspect the newly opened project before editing it. |
+| `asset.import_audio` | WAV `path`, zero-based `trackIndex`, and nonnegative `startTicks` | Places the audio on the current arrangement in one undo step. A content-locked track is refused. |
+| `project.save_copy` | New `.lynx` `path` | Writes a copy without switching the current project path or clearing unsaved changes. |
+| `render.start` | New `.wav` `path` | Starts a whole-song 24-bit, 44.1 kHz render from a snapshot. Returns a `jobId`. |
+| `render.status` | `jobId`; no project guards | Reads the job's state and progress. |
+| `render.cancel` | `jobId`; no project guards | Requests cancellation. Use `render.status` to check the final outcome. |
+
+Render status and cancellation still require authentication. A job retains its
+source project and revision even if the current project changes. Only one render
+can run at a time. Stop polling when the state is `completed`, `cancelled`, or
+`failed`. A cancelled or failed render does not publish a partial destination.
+Cancellation cannot undo a render that has already published its file.
+
+These are explicit file operations, not extensions to `project.edit`. Open only
+projects you trust: a native project can reference external assets and plugins.
 
 ## Independent example client
 

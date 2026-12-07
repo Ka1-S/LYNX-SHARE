@@ -6,6 +6,11 @@
 #include "ui/OsKeysUi.h" // round 190uk (issue #378)
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "engine/SafeWrite.h"
+#include "engine/RemoteError.h"
+#include "engine/RemoteFileSecurity.h"
+#include "engine/RemotePlaylistEdits.h"
+#include "core/SessionIds.h"
+#include "core/FadeDefaults.h"
 #include "ui/ControllerBridge.h"
 #include "ui/KeyFocus.h"
 #include "ui/TrackIcons.h"
@@ -11500,17 +11505,26 @@ void MainComponent::showPluginsOff()
         window->setResizable (true, false);
 }
 
-void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins)
+bool MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins, juce::String* error,
+                                     const std::function<bool()>* cancelled)
 {
-    juce::String error, savedBy;
+    juce::String loadError, savedBy;
     ProjectFile::WindowLayout layout; // round 190mr (DF-141)
-    auto song = ProjectFile::load (file, error, &savedBy, &layout);
+    auto song = ProjectFile::load (file, loadError, &savedBy, &layout);
 
     if (! song)
     {
-        ui::showCouldNotOpen (file, error);
-        return;
+        if (error != nullptr)
+            *error = loadError;
+        else
+            ui::showCouldNotOpen (file, loadError);
+        return false;
     }
+
+    // the file has been read and checked: a remote request may still be cancelled before the open replaces anything
+    if (cancelled != nullptr && *cancelled && (*cancelled)())
+        throw RemoteError ("failed", "Remote operation cancelled after reading the project");
+
     withoutPlugins = withoutPlugins || std::exchange (nextOpenWithoutPlugins, false);
     // issue #235 (round 190ns): with "Link Playlist tracks to mixer tracks" on, a linked track and insert show one colour
     if (const auto matched = autolink::matchLinkedColours (*song); matched > 0)
@@ -11573,6 +11587,187 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
         else if (engine.getSong().info.showOnOpen)
             openSettings (1);
     }
+    return true;
+}
+
+// --- Remote Control's project.open, asset.import_audio and project.save_copy (RemoteControl's ProjectFileHandler) ------
+namespace
+{
+juce::var remoteObject (std::initializer_list<std::pair<const char*, juce::var>> fields)
+{
+    auto* result = new juce::DynamicObject();
+    for (const auto& [name, value] : fields)
+        result->setProperty (name, value);
+    return result;
+}
+
+// Rejects any field the operation does not take, so a caller never believes it set something that was silently ignored.
+// The three fences are the parent dispatcher's, passed through by every request and checked there.
+void remoteFields (const juce::var& args, std::initializer_list<const char*> allowed)
+{
+    const auto* object = args.getDynamicObject();
+    if (object == nullptr)
+        throw RemoteError ("invalid", "Arguments must be an object");
+    for (const auto& property : object->getProperties())
+    {
+        const auto name = property.name.toString();
+        if (! std::any_of (allowed.begin(), allowed.end(), [&name] (const char* field) { return name == field; }))
+            throw RemoteError ("invalid", "Unsupported field: " + name.toStdString());
+    }
+}
+
+// A whole number in `low`..`high`: a fraction, a string or a boolean is refused instead of rounded or coerced.
+bool remoteWholeNumber (const juce::var& value, std::int64_t low, std::int64_t high, std::int64_t& out)
+{
+    if (! value.isInt() && ! value.isInt64()) return false;
+    const auto number = (juce::int64) value;
+    if (number < low || number > high) return false;
+    out = number;
+    return true;
+}
+} // namespace
+
+juce::var MainComponent::dispatchRemoteProjectFile (const juce::String& op, const juce::var& args,
+                                                    const std::function<bool()>& cancelled)
+{
+    if (! juce::MessageManager::existsAndIsCurrentThread())
+        throw RemoteError ("failed", "Project file operations run on the message thread");
+    if (op == "project.open") return remoteProjectOpen (args, cancelled);
+    if (op == "asset.import_audio") return remoteImportAudio (args, cancelled);
+    if (op == "project.save_copy") return remoteSaveCopy (args, cancelled);
+    throw RemoteError ("invalid", "Unsupported project file operation: " + op.toStdString());
+}
+
+juce::var MainComponent::remoteProjectOpen (const juce::var& args, const std::function<bool()>& cancelled)
+{
+    remoteFields (args, { "path", "expectedProjectId", "expectedEpoch", "expectedRevision" });
+    const auto file = remote_files::checkedProjectPath (args["path"], ProjectFile::extension, false);
+
+    if (projectLoadRunning())
+        throw RemoteError ("busy", "A project is already loading");
+    if (juce::Component::getCurrentlyModalComponent() != nullptr)
+        throw RemoteError ("busy", "Close the open window before a remote project.open");
+    finishPendingSave(); // a save being written is finished here, as File › Open does
+    commitSongNotes();   // text still being typed in the Lyrics or Notes window is committed first, so a refusal cannot lose it
+    if (engine.isModified())
+        throw RemoteError ("busy", "Save or discard the current project's changes before a remote project.open");
+
+    if (cancelled && cancelled())
+        throw RemoteError ("failed", "Remote operation cancelled before opening the project");
+    // the native open: it reads and validates the whole file before it replaces anything and returns only once the
+    // project is in place, so the answer is never a window or a background job that has merely started
+    juce::String error;
+    if (! openLynxProject (file, false, &error, &cancelled))
+        throw RemoteError ("failed", "Cannot open " + file.getFileName().toStdString() + ": "
+                                        + (error.isNotEmpty() ? error.toStdString() : "the project could not be read"));
+    return remoteObject ({ { "path", file.getFullPathName() }, { "result", "opened" } });
+}
+
+juce::var MainComponent::remoteImportAudio (const juce::var& args, const std::function<bool()>& cancelled)
+{
+    remoteFields (args, { "path", "trackIndex", "startTicks", "expectedProjectId", "expectedEpoch", "expectedRevision" });
+    const auto file = remote_files::checkedProjectPath (args["path"], ".wav", false);
+    std::int64_t track = -1, start = -1;
+    if (! remoteWholeNumber (args["trackIndex"], 0, remote_playlist::maxTrack, track))
+        throw RemoteError ("invalid", "trackIndex must be a whole Playlist row");
+    if (! remoteWholeNumber (args["startTicks"], 0, remote_playlist::maxTick, start))
+        throw RemoteError ("invalid", "startTicks must be a whole, nonnegative tick");
+    if (track >= playlist.numTracksForSnapshot())
+        throw RemoteError ("invalid", "trackIndex must name a Playlist row that exists");
+    remote_playlist::writableTrack (engine.getSong(), (int) track); // a track locked to its content is refused first
+    if (projectLoadRunning())
+        throw RemoteError ("busy", "A project is loading; import into it after it has finished");
+    if (cancelled && cancelled())
+        throw RemoteError ("failed", "Remote operation cancelled before importing audio");
+
+    // the file must be WAV audio the sample library can read: checked before the project is touched
+    juce::WavAudioFormat wav;
+    auto stream = file.createInputStream();
+    if (stream == nullptr)
+        throw RemoteError ("invalid", "The audio file could not be opened: " + file.getFileName().toStdString());
+    std::unique_ptr<juce::AudioFormatReader> reader (wav.createReaderFor (stream.release(), true));
+    if (reader == nullptr || reader->lengthInSamples <= 0 || reader->numChannels <= 0
+        || ! std::isfinite (reader->sampleRate) || reader->sampleRate <= 0.0)
+        throw RemoteError ("invalid", "The file is not readable WAV audio: " + file.getFileName().toStdString());
+    const auto seconds = (double) reader->lengthInSamples / reader->sampleRate;
+    reader.reset();
+
+    const auto path = file.getFullPathName().toStdString();
+    const auto name = file.getFileNameWithoutExtension().toStdString();
+    // the audio's length in ticks at the current tempo, as a drop computes it; a length that is not a finite, positive
+    // number of ticks inside the Playlist's range is refused before the sample is decoded and before anything changes
+    const auto bpm = engine.getSong().bpm;
+    const auto ticks = std::isfinite (seconds) && std::isfinite (bpm) && bpm > 0.0 ? seconds * bpm / 60.0 * ppq : -1.0;
+    const auto available = remote_playlist::maxTick - start;
+    if (! std::isfinite (ticks) || ticks < 0.0 || ticks > (double) available || available < ppq / 4)
+        throw RemoteError ("invalid", "The audio's length is outside the Playlist's tick range at this tempo");
+    const auto length = juce::jmax<std::int64_t> (ppq / 4, (std::int64_t) ticks);
+
+    const auto sample = engine.getSampleLibrary().load (file.getFullPathName());
+    if (sample == nullptr)
+        throw RemoteError ("invalid", "The audio file could not be decoded: " + file.getFileName().toStdString());
+
+    int channel = -1;
+    std::uint64_t clipId = 0;
+    // one native remote undo step: the channel and its clip are staged, validated and then published together, or not at all
+    engine.editSongRemoteTransaction ([&] (Song& song) {
+        ChannelDef added;
+        added.name = name;
+        added.instrument = InstrumentKind::audioClip;
+        added.sampler.declickMode = audioClipDeclickMode;
+        added.samplePath = path;
+        // dropped on an audio track: the new channel plays through that mixer track, as a drop does
+        const auto linked = trackmodes::armableInsert (song, (int) track);
+        added.mixerTrack = linked > 0 ? linked : song.claimFreeInsert();
+        song.channels.push_back (added);
+        channel = (int) song.channels.size() - 1;
+
+        Clip clip;
+        clip.kind = ClipKind::audio;
+        clip.channel = channel;
+        clip.track = (int) track;
+        clip.start = start;
+        clip.length = length;
+        clip.flFadeFlags = EditorGlobals::get().manualFades ? 3u : 0u;
+        fadedefaults::onImported (clip, song.bpm);
+        remote_playlist::validateClip (song, clip); // the locked row and the tick range again, on the staged project
+        clip.uid = uids::next (song);
+        if (clip.uid == 0)
+            remote_playlist::fail ("Cannot allocate a Playlist clip identity");
+        song.playlist.push_back (clip);
+        trackmodes::followAudioTracks (song, { (int) song.playlist.size() - 1 });
+        song.mode = PlayMode::song;
+        clipId = clip.uid;
+    }, cancelled);
+
+    return remoteObject ({ { "path", file.getFullPathName() }, { "result", "imported" },
+                           { "trackIndex", (int) track }, { "startTicks", (juce::int64) start },
+                           { "channel", channel }, { "clipId", juce::String::fromUTF8 (uids::toHex (clipId).c_str()) } });
+}
+
+juce::var MainComponent::remoteSaveCopy (const juce::var& args, const std::function<bool()>& cancelled)
+{
+    remoteFields (args, { "path", "expectedProjectId", "expectedEpoch", "expectedRevision" });
+    const auto destination = remote_files::checkedProjectPath (args["path"], ProjectFile::extension, true);
+    if (projectLoadRunning())
+        throw RemoteError ("busy", "A project is loading; its snapshot is not complete yet");
+    if (cancelled && cancelled())
+        throw RemoteError ("failed", "Remote operation cancelled before saving the copy");
+
+    // the snapshot copies the song and captures the plugins' live settings into that copy, as Save does, and refuses
+    // while playback or recording runs; the open project, its file and its edit state are not changed, and unlike Save
+    // nothing is written over the project's own file
+    const auto snapshot = engine.snapshotForRemoteControl();
+    const auto temporary = destination.getSiblingFile ("." + destination.getFileName() + ".~"
+                                                       + remote_files::randomToken().substring (0, 16) + ".tmp");
+    const juce::ScopeGuard discardTemporary { [&temporary] { temporary.deleteFile(); } };
+    juce::String error;
+    if (! ProjectFile::save (snapshot, temporary, error, currentWindowLayout()))
+        throw RemoteError ("failed", error.isNotEmpty() ? error.toStdString() : "The project copy could not be written");
+    if (cancelled && cancelled())
+        throw RemoteError ("failed", "Remote operation cancelled before publishing the copy");
+    remote_files::publishNewFile (temporary, destination); // a name taken in the meantime is refused, never replaced
+    return remoteObject ({ { "path", destination.getFullPathName() }, { "result", "saved_copy" } });
 }
 
 // round 190qx: what's new for finding your way, once per version, as a notice (and in the hint bar)

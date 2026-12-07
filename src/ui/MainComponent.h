@@ -300,6 +300,14 @@ public:
     void updateOnboarding(); // the song or the view changed: the Next-3 ticks and the empty-state hint
     // --demo (ui/DemoMode.cpp): the Remote Control API's ui.* / session.* operations, run on the message thread
     juce::var handleDemoOp (const juce::String& op, const juce::var& args);
+    // Remote Control's project.open, asset.import_audio and project.save_copy, run on the message thread and through the
+    // native open, Playlist import and project writer. `cancelled` is asked before each step that cannot be undone;
+    // a refused or failed request throws lynx::RemoteError and leaves the open file and the project's content as they
+    // were, except that text still being typed into the Lyrics or Notes window is committed first (so it is not lost)
+    // and a save already being written is finished. Each path must be an absolute local file named by the request
+    // (engine/RemoteFileSecurity.h checks it), and an output path must not exist.
+    juce::var dispatchRemoteProjectFile (const juce::String& op, const juce::var& args,
+                                         const std::function<bool()>& cancelled);
     juce::Component* danceStageForTest() const { return danceStage.get(); } // (a DanceStage, ui/DanceView.h)
     void waitForBrowserForSnapshot() { browser.waitForListing (5000); }
     // --no-plugins project.lynx (round 190ap): the next .lynx project opens with its third-party plugins off
@@ -458,7 +466,16 @@ private:
     void showImportReport();
     void importFlp (const juce::File& file);
     void flpImported (const juce::File& file); // after the import: title, recent files, missing files
-    void openLynxProject (const juce::File& file, bool withoutPlugins = false);
+    // Returns false when the file cannot be read and leaves the project as it was; `error` receives the reason, and the
+    // "Could not open" alert is shown only when no `error` was asked for (a remote request reports the error instead).
+    // A non-null `cancelled` is asked once the file has been read and before the open replaces anything, and throws
+    // lynx::RemoteError "failed" when it answers true.
+    bool openLynxProject (const juce::File& file, bool withoutPlugins = false, juce::String* error = nullptr,
+                          const std::function<bool()>* cancelled = nullptr);
+    // dispatchRemoteProjectFile's three operations (Remote Control: project.open, asset.import_audio, project.save_copy).
+    juce::var remoteProjectOpen (const juce::var& args, const std::function<bool()>& cancelled);
+    juce::var remoteImportAudio (const juce::var& args, const std::function<bool()>& cancelled);
+    juce::var remoteSaveCopy (const juce::var& args, const std::function<bool()>& cancelled);
     // round 190ap: "Open without third-party plugins" (File menu; --no-plugins on the command line): the project opens
     // with every hosted plugin switched off, its settings kept; the panel switches them back on
     void chooseFileToOpenWithoutPlugins();

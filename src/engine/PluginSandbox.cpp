@@ -972,7 +972,21 @@ public:
     {
         const juce::MemoryBlock block (data, (std::size_t) juce::jmax (0, size));
         lastState = block.toBase64Encoding();
-        session->ask (juce::ValueTree ("setState").setProperty ("state", lastState, nullptr), 10000);
+        const auto reply = session->ask (juce::ValueTree ("setState").setProperty ("state", lastState, nullptr), 10000);
+        // The slot applies the state on its own thread and its parameter changes reach this process only
+        // in the next block. Take the values it reports as it restores, quietly: notifying listeners here
+        // would look like a user change, and setValue would queue the value back to the slot.
+        const auto params = reply.isValid() ? reply.getChildWithName ("params") : juce::ValueTree();
+        if (params.isValid())
+            for (int i = 0; i < params.getNumChildren(); ++i)
+            {
+                const auto child = params.getChild (i);
+                const auto index = child.getProperty ("index");
+                const auto value = child.getProperty ("value");
+                if (! index.isInt() || value.isVoid() || (int) index < 0 || (int) index >= (int) remoteParams.size())
+                    continue;
+                remoteParams[(std::size_t) (int) index]->setLocally ((float) (double) value);
+            }
     }
 
     void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
