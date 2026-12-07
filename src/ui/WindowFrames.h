@@ -151,6 +151,25 @@ private:
                 w->owner->removeComponentListener (this);
     }
 
+    // the class name, from the mangled one ("N4lynx17PlaylistComponentE" -> "PlaylistComponent")
+    static juce::String className (const juce::Component& c)
+    {
+        juce::String raw (typeid (c).name());
+        juce::String last;
+        for (int i = 0; i < raw.length();)
+            if (juce::CharacterFunctions::isDigit (raw[i]))
+            {
+                auto len = 0;
+                while (i < raw.length() && juce::CharacterFunctions::isDigit (raw[i]))
+                    len = len * 10 + (raw[i++] - '0');
+                last = raw.substring (i, i + len);
+                i += len;
+            }
+            else
+                ++i;
+        return last.isNotEmpty() ? last : raw;
+    }
+
     static juce::String nameOf (juce::Component& c)
     {
         auto name = c.getName();
@@ -158,21 +177,15 @@ private:
             name = c.getTitle();
         if (name.isEmpty())
         {
-            // the class name, from the mangled one ("N4lynx17PlaylistComponentE" -> "PlaylistComponent")
-            juce::String raw (typeid (c).name());
-            juce::String last;
-            for (int i = 0; i < raw.length();)
-                if (juce::CharacterFunctions::isDigit (raw[i]))
-                {
-                    auto len = 0;
-                    while (i < raw.length() && juce::CharacterFunctions::isDigit (raw[i]))
-                        len = len * 10 + (raw[i++] - '0');
-                    last = raw.substring (i, i + len);
-                    i += len;
-                }
-                else
-                    ++i;
-            name = last.isNotEmpty() ? last : raw;
+            name = className (c);
+            // a frame (the Workspace's docked panels are all "PanelFrame"): which view it holds, its biggest child
+            const juce::Component* biggest = nullptr;
+            for (auto* child : c.getChildren())
+                if (dynamic_cast<FrameProbe*> (child) == nullptr
+                    && (biggest == nullptr || child->getWidth() * child->getHeight() > biggest->getWidth() * biggest->getHeight()))
+                    biggest = child;
+            if (biggest != nullptr && name.endsWith ("Frame"))
+                name << " (" << (biggest->getName().isNotEmpty() ? biggest->getName() : className (*biggest)) << ")";
         }
         return (nativechild::isAttached (c) ? "docked " : "") + name;
     }
