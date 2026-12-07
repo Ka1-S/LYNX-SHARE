@@ -19697,8 +19697,8 @@ private:
         };
 
         auto* ui = &mainWindow->getContent();
-        auto wheelAt = [this] (juce::Component& target, float dx, float dy, juce::ModifierKeys mods) {
-            auto* peer = mainWindow->getPeer();
+        auto wheelAt = [] (juce::Component& target, float dx, float dy, juce::ModifierKeys mods) {
+            auto* peer = target.getPeer(); // (round 190wd: the target's own window: on Windows the docked panels are native child windows)
             if (peer == nullptr || ! target.isShowing())
                 return;
             juce::ModifierKeys::currentModifiers = mods;
@@ -19795,10 +19795,10 @@ private:
                                         strips.setLayout (lynx::mixerlayout::Layout::extraLarge);
                                     }
                                 },
-                                [this, ui, scrollTrace] (int f) {
+                                [ui, scrollTrace] (int f) {
                                    auto& mixer = ui->getMixerForSnapshot();
                                    auto& strips = mixer.getStripsForSnapshot();
-                                   auto* peer = mainWindow->getPeer();
+                                   auto* peer = strips.getPeer(); // (round 190wd: the Mixer's own window when docked)
                                    if (peer == nullptr || ! strips.isShowing())
                                        return;
                                    const auto centre = strips.getLocalPoint (&mixer, mixer.getLocalBounds().getCentre());
@@ -19882,8 +19882,8 @@ private:
                 int stalls = 0, longestStall = 0, run = 0;
             };
             auto feel = std::make_shared<FeelPerf>();
-            auto inject = [this] (juce::Component& target, juce::Point<int> p, bool down) {
-                auto* peer = mainWindow->getPeer();
+            auto inject = [] (juce::Component& target, juce::Point<int> p, bool down) {
+                auto* peer = target.getPeer(); // (round 190wd: the target's own window)
                 if (peer == nullptr)
                     return;
                 const auto mods = down ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier) : juce::ModifierKeys();
@@ -20448,8 +20448,8 @@ private:
                         if (auto* p = c->getPeer())
                             p->performAnyPendingRepaintsNow();
             };
-            auto mouse = [this] (juce::Component& target, juce::Point<int> p, juce::ModifierKeys mods) {
-                auto* peer = mainWindow->getPeer();
+            auto mouse = [] (juce::Component& target, juce::Point<int> p, juce::ModifierKeys mods) {
+                auto* peer = target.getPeer(); // (round 190wd: the target's own window)
                 if (peer == nullptr)
                     return;
                 juce::ModifierKeys::currentModifiers = mods;
