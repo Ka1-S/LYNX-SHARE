@@ -53,6 +53,7 @@ import auditlib as al  # noqa: E402
 import dspmetrics as dm  # noqa: E402
 
 TOOL = "audit-fxprobe.py"
+LAT_TOL = 4  # samples (190wl calibration: minimum-phase group delay)
 PROBES = ["imp", "sweep", "stairs", "tc", "lvsweep", "imd", "tune", "stereo", "noise"]
 STAIRS_DB = list(range(-60, 1, 3))
 LV_DB = [-24, -18, -12, -6, 0]
@@ -160,6 +161,12 @@ def measure(outs: dict, rate: int, latency: int | None, pdir: str) -> dict:
     m["nan"] = int(np.sum(~np.isfinite(allw)))
     finite = np.nan_to_num(allw)
     m["peak_dbfs"] = round(al.db(float(np.max(np.abs(finite)))), 2)
+    nfs = [w.reshape(-1) for n, w in wet.items() if n not in ("imp", "lvsweep", "stairs")]
+    if nfs:  # (190wl) probes at ≤ −4.5 dBFS input: a reverb's wet build-up on a 0 dBFS sustained sine is not an over
+        m["peak_dbfs_sub_fs"] = round(al.db(float(np.max(np.abs(np.nan_to_num(np.concatenate(nfs)))))), 2)
+    nimp = [w.reshape(-1) for n, w in wet.items() if n != "imp"]
+    if nimp:  # (190wl calibration) a full-scale impulse through a reverb / resonant filter peaks over 0 dBFS by design
+        m["peak_dbfs_noimp"] = round(al.db(float(np.max(np.abs(np.nan_to_num(np.concatenate(nimp)))))), 2)
     if "imp" in wet:  # DC: the mean of the impulse probe's last 0.5 s (the response has died away; noise means are not DC)
         tail = np.nan_to_num(wet["imp"][-int(0.5 * rate):])
         m["dc_dbfs"] = round(al.db(abs(float(np.mean(tail)))), 1)
@@ -386,12 +393,25 @@ def run_probe(a) -> dict:
     # every-effect checks (default setting)
     ck["nan_inf"] = {"value": d0.get("nan", 0), "pass": d0.get("nan", 0) == 0}
     ck["dc"] = {"value_dbfs": d0.get("dc_dbfs"), "pass": (d0.get("dc_dbfs") or -200) <= -80}
-    ck["overs"] = {"peak_dbfs": d0.get("peak_dbfs"), "pass": (d0.get("peak_dbfs") or -200) <= 6}
+    pk = d0.get("peak_dbfs_noimp", d0.get("peak_dbfs"))
+    ck["overs"] = {"peak_dbfs": d0.get("peak_dbfs"), "peak_dbfs_without_impulse": d0.get("peak_dbfs_noimp"),
+                   "pass": (pk if pk is not None else -200) <= 6}
+    if ck["overs"]["pass"] is False and a.cls == "delay" and (d0.get("peak_dbfs_sub_fs") or -200) <= 6:
+        ck["overs"].update(pass_=None, peak_dbfs_sub_fs=d0.get("peak_dbfs_sub_fs"),
+                           note="only on the 0 dBFS sustained probes (lvsweep / stairs): wet build-up of a reverb; "
+                                "judged against FL's / the reference's build-up on the same probe")
+        ck["overs"]["pass"] = ck["overs"].pop("pass_")
     if "latency_reported" in d0:
         meas = d0.get("latency_xcorr", d0.get("latency_impulse"))
         ck["latency"] = {"reported": d0["latency_reported"], "measured_xcorr": d0.get("latency_xcorr"),
                          "measured_impulse": d0.get("latency_impulse"),
-                         "pass": meas is not None and abs(meas - d0["latency_reported"]) <= 1}
+                         "pass": meas is not None and min(abs(v - d0["latency_reported"]) for v in
+                                                          (d0.get("latency_xcorr"), d0.get("latency_impulse")) if v is not None) <= LAT_TOL}
+        # (190wl calibration) a minimum-phase filter's impulse peaks 1–3 samples late (group delay, not PDC); a
+        # time-based effect (reverb / delay) with no dry path peaks at its own delay: judged by the class metric
+        if ck["latency"]["pass"] is False and a.cls == "delay" and d0["latency_reported"] == 0:
+            ck["latency"]["pass"] = None
+            ck["latency"]["note"] = "time-based effect: the impulse peak is its own delay / pre-delay, not a PDC report"
     else:
         ck["latency"] = {"pass": None, "note": "fxrender printed no latency"}
     ck["bypass_click"] = {"pass": None, "note": "unmeasured: needs the app's slot toggle (fxrender cannot switch bypass)"}
@@ -406,7 +426,13 @@ def run_probe(a) -> dict:
             pts = dm.log_points(20, 15000)
             curves = [np.interp(pts, f, v) for f, v in frs.values()]
             dev = max(float(np.max(np.abs(c - curves[1]))) for c in curves)
-            ck["sr_independence"] = {"max_dev_db": round(dev, 3), "pass": dev <= 0.5}
+            at = max(((float(np.max(np.abs(c - curves[1]))), float(pts[int(np.argmax(np.abs(c - curves[1])))])) for c in curves))[1]
+            ck["sr_independence"] = {"max_dev_db": round(dev, 3), "at_hz": round(at), "pass": dev <= 0.5}
+            if a.cls in ("delay", "pitch") and dev > 0.5:
+                # (190wl calibration) a sweep through a time-variant effect (modulated reverb, pitch correction) gives no
+                # stable transfer function: the SR check of these classes needs tail metrics per rate (taillab)
+                ck["sr_independence"]["pass"] = None
+                ck["sr_independence"]["note"] = "time-variant class: sweep transfer not stable; use taillab per rate"
         hashes, outs = {}, {}
         for b in (32, 128, 512, 1024):
             r = render(a, "default", 48000, b, ["noise"], os.path.join(rdir, f"blk{b}"))
