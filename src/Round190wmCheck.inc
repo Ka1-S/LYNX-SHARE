@@ -203,10 +203,13 @@
                 const auto beside = juce::Point<int> (name.getRight() - 4, name.getCentreY());
                 check ("#470: right of a short name is not the name", ! playlist.simpleNameHitForCheck (keys, beside));
                 notesOpened = -1;
+                closeModals();
+                const auto modalBefore = modalName();
                 doubleClick (playlist, beside);
                 settle (60);
                 check ("#470: a double click beside the Instrument track's name opens its notes, not the rename window",
-                       notesOpened == keys && ! modalShown(), "opened " + juce::String (notesOpened) + modalName());
+                       notesOpened == keys && ! modalShown(), "opened " + juce::String (notesOpened) + modalName()
+                                                                  + (modalBefore.isNotEmpty() ? " (before it" + modalBefore + ")" : juce::String()));
                 closeModals();
                 snap (playlist, { 0, playlist.trackRowForSnapshot (0).getY(), playlist.headerWidthForSnapshot() + 420, 300 }, "simple-headers");
             }
@@ -377,6 +380,7 @@
             if (auto* card = ui::shownNotice (0))
                 snap (*card, {}, "output-guard-notice");
             ui::clearNotices();
+            ui::postNotice ({}, 0); // (the hint bar's copy of the notice too: the checks after this one read the hint bar)
             if (auto about = MainComponent::makeAboutWindow())
             {
                 snap (*about, {}, "about");
