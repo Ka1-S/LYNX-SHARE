@@ -629,6 +629,20 @@ class Runner:
         if t == "audio2midi":
             refn = load_notes(resolve(ref, self.base))
             estn = load_notes(out)
+            if (row.get("mode") or "") == "drums":
+                # drum transcription: the 3-class convention of the DT literature (kick / snare / hi-hat, GM keys folded:
+                # 35-36 -> 36, 37-40 -> 38, 42 / 44 / 46 -> 42; toms and cymbals left out of both lists), onset only
+                # (a hit has no offset); "f1_anyclass" = every reference hit against every estimated onset, class ignored
+                fold = {35: 36, 36: 36, 37: 38, 38: 38, 39: 38, 40: 38, 42: 42, 44: 42, 46: 42}
+                hits = lambda ns: [dict(n, key=fold[int(n["key"])], len=0.05) for n in ns if int(n["key"]) in fold]
+                r3, e3 = hits(refn), hits(estn)
+                on = note_f1(r3, e3)
+                anyc = note_f1([dict(n, key=0, len=0.05) for n in refn], [dict(n, key=0, len=0.05) for n in estn])
+                per = {}
+                for k, nm in ((36, "kick"), (38, "snare"), (42, "hihat")):
+                    per[nm] = note_f1([n for n in r3 if n["key"] == k], [n for n in e3 if n["key"] == k])["f"]
+                return {"f1": on["f"], "precision": on["precision"], "recall": on["recall"], "f1_offset": None,
+                        "f1_anyclass": anyc["f"], "per_class": per, "n_ref": on["n_ref"], "n_est": on["n_est"]}
             on = note_f1(refn, estn)
             off = note_f1(refn, estn, with_offsets=True)
             return {"f1": on["f"], "precision": on["precision"], "recall": on["recall"], "f1_offset": off["f"],
@@ -701,7 +715,7 @@ def aggregate(tool, rows):
                    if ok else None, metric_name="uSDR mean of stem medians", unit="dB")
     elif tool == "audio2midi":
         f = [r["f1"] for r in ok]
-        agg.update(metric=float(np.mean(f)) if f else None, f1_offset=float(np.mean([r["f1_offset"] for r in ok])) if ok else None,
+        agg.update(metric=float(np.mean(f)) if f else None, f1_offset=float(np.mean([r["f1_offset"] for r in ok if r.get("f1_offset") is not None])) if any(r.get("f1_offset") is not None for r in ok) else None,
                    metric_name="note F1 (onset ± 50 ms)", unit="")
     elif tool == "tempo":
         agg.update(metric=100.0 * np.mean([r["acc1"] for r in ok]) if ok else None,
