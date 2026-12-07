@@ -152,8 +152,18 @@ def check_tuning(man, fl):
         return {"pass": None, "per_key_cents": pk, "note": "no pitch found (noise / drum engine?)"}
     offset = 100.0 * round(float(np.median(vals)) / 100.0)  # the patch's own transposition, whole semitones
     resid = {k: (None if v is None else round(v - offset, 3)) for k, v in pk.items()}
+    # (round 190wi, first real run on 3x Osc: YIN locked one octave off on C1 while the other keys read 0.00 cents) a key
+    # whose residual is a whole number of octaves away is folded back and listed, so an octave error of the detector is not
+    # read as a tuning error; a real octave fault still shows in "octave_folded"
+    folded = []
+    for k, v in list(resid.items()):
+        if v is not None and abs(v) > 600.0:
+            f = ((v + 600.0) % 1200.0) - 600.0
+            if abs(f) <= 50.0:
+                folded.append(k)
+                resid[k] = round(f, 3)
     worst = max(abs(v) for v in resid.values() if v is not None)
-    r = {"per_key_cents": resid, "transpose_cents": offset, "max_abs_cents": round(worst, 3), "cap": 6}
+    r = {"per_key_cents": resid, "transpose_cents": offset, "max_abs_cents": round(worst, 3), "cap": 6, "octave_folded": folded}
     if fl and fl.get("keys"):
         fx, fsr = _load(fl["keys"])
         fk = per_key(fx, fsr)
