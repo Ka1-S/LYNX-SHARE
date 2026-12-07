@@ -7006,6 +7006,8 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         const auto onRow = e.y - trackToY (track) < heightOf (track) && ! noteedit::isFoldedAway (engine.getSong(), track);
         if (onRow && zone == trackhdr::HeaderZone::lockStrip && e.mods.isLeftButtonDown() && ! trackArrow (track).contains (e.getPosition()))
         {
+            // issue #469 (round 190wm): the resize band's left end is the lock strip; its double click renames nothing either
+            bandDoubleClick = e.getNumberOfClicks() > 1 && dividerAt (e.getPosition()) >= 0;
             bandToggleLock (track);
             return;
         }

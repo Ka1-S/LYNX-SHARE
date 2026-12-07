@@ -240,7 +240,7 @@ inline int next (const std::vector<juce::Button*>& row, int from, int start, int
 // the ring: 2 px in the accent, 2 px outside the button
 inline void paint (juce::Graphics& g, const juce::Button* b)
 {
-    if (b == nullptr || ! b->isShowing())
+    if (b == nullptr || ! b->isVisible())
         return;
     g.setColour (theme::colour::accentHover);
     g.drawRoundedRectangle (b->getBounds().toFloat().expanded (3.0f), theme::radius::md + 3.0f, 2.0f);

@@ -66,16 +66,12 @@
         {
             layoutstyle::Style was = layoutstyle::current();
             bool fxCount = simpletracks::fxShowsCount;
-            juce::Colour accent = theme::colour::accent, hover = theme::colour::accentHover, pressed = theme::colour::accentPressed,
-                         muted = theme::colour::accentMuted;
+            themes::Palette palette = theme::currentPalette();
             ~Keep()
             {
                 layoutstyle::setCurrent (was);
                 simpletracks::fxShowsCount = fxCount;
-                theme::colour::accent = accent;
-                theme::colour::accentHover = hover;
-                theme::colour::accentPressed = pressed;
-                theme::colour::accentMuted = muted;
+                theme::setPalette (palette);
             }
         } keep;
         closeModals();
@@ -127,11 +123,14 @@
             const auto img = playlist.createComponentSnapshot (playlist.getLocalBounds(), true, 1.0f); // (the boxes of the last paint)
             juce::ignoreUnused (img);
             const auto row = playlist.trackRowForSnapshot (1);
+            // the band's middle, and its left end (the Pattern layout's lock strip: FL's click there flips the lock)
             juce::Point<int> band;
-            for (int y = row.getBottom() - 1; y > row.getY() && band.y == 0; --y)
-                for (int x = 4; x < playlist.headerWidthForSnapshot() - 4 && band.y == 0; x += 4)
-                    if (playlist.dividerAtForCheck ({ x, y }) == 1)
-                        band = { x, y };
+            int bandY = 0;
+            for (int y = row.getBottom() - 1; y > row.getY() && bandY == 0; --y)
+                if (playlist.dividerAtForCheck ({ playlist.headerWidthForSnapshot() / 2, y }) == 1)
+                    bandY = y;
+            if (bandY > 0)
+                band = { playlist.headerWidthForSnapshot() / 2, bandY };
             const auto names = [&engine] {
                 juce::StringArray n;
                 for (const auto& t : engine.getSong().playlistTracks)
@@ -141,14 +140,16 @@
             const auto before = names();
             const auto layout = juce::String (simple ? "Simple" : "Pattern");
             check ("#469 " + layout + ": a resize band found under track 2", band.y > 0);
-            if (band.y > 0)
-            {
-                doubleClick (playlist, band);
-                settle (60);
-                check ("#469 " + layout + ": a double click on the band opens no rename window", ! modalShown());
-                check ("#469 " + layout + ": no track was renamed", names() == before);
-                closeModals();
-            }
+            for (const auto x : { band.x, 3 })
+                if (band.y > 0 && playlist.dividerAtForCheck ({ x, band.y }) == 1)
+                {
+                    const auto where = x == band.x ? juce::String ("its middle") : juce::String ("its left end");
+                    doubleClick (playlist, { x, band.y });
+                    settle (60);
+                    check ("#469 " + layout + ": a double click on the band (" + where + ") opens no rename window", ! modalShown());
+                    check ("#469 " + layout + ": no track was renamed (" + where + ")", names() == before);
+                    closeModals();
+                }
         }
 
         // ===== #470: the Simple header's double click; #473: the row under the last track; #467: the FX count ===========
@@ -322,10 +323,12 @@
             plain.setSize (40, 32);
             snap (plain, {}, "accent-before");
             const auto blue = juce::Colour (0xff2f6fed);
-            theme::colour::accent = blue;
-            theme::colour::accentHover = blue.brighter (0.2f);
-            theme::colour::accentPressed = blue.darker (0.2f);
-            theme::colour::accentMuted = blue.darker (0.6f);
+            auto bluePalette = keep.palette; // (as Settings › Theme sets an accent: the palette, then the windows)
+            bluePalette.accent = blue.getARGB();
+            bluePalette.accentHover = blue.brighter (0.2f).getARGB();
+            bluePalette.accentPressed = blue.darker (0.2f).getARGB();
+            bluePalette.accentMuted = blue.darker (0.6f).getARGB();
+            theme::setPalette (bluePalette);
             const auto bluish = [] (juce::Colour c) { return c.getBlue() > c.getRed() + 40; };
             const auto centre = [] (juce::Component& c) {
                 const auto im = c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f);
@@ -338,6 +341,7 @@
             check ("#454 (owner): record red stays red", theme::colour::record.getRed() > theme::colour::record.getBlue());
             snap (plain, {}, "accent-after");
             snap (tool, {}, "accent-tool-after");
+            theme::setPalette (keep.palette);
         }
 
         // ===== #468: the output guard's notice; #462: the About text =================================================
