@@ -4,6 +4,8 @@
 // Usage: alsrender set.als out-folder [prefix] [seconds] [track-name-filter]
 // LYNX_BLOCK=n: block size (default 256). Prints each channel's instrument kind and the render time per track.
 
+#include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -49,10 +51,20 @@ int main (int argc, char** argv)
     const std::string out = argv[2], prefix = argc > 3 ? argv[3] : "t";
     const double seconds = argc > 4 ? std::atof (argv[4]) : 12.0;
     const std::string filter = argc > 5 ? argv[5] : "";
+    // (round 190wl) absolute Windows paths in the set ("E:/lynx-work/…/sig.wav", as Live saved them) → the WSL mount, as
+    // renderwav does; without it every audio track of the captured effect sets imported with its sample missing
+    auto toLocal = [] (std::string p) {
+        std::replace (p.begin(), p.end(), '\\', '/');
+#if ! defined(_WIN32)
+        if (p.size() > 2 && p[1] == ':' && p[2] == '/' && std::isalpha ((unsigned char) p[0]))
+            p = "/mnt/" + std::string (1, (char) std::tolower ((unsigned char) p[0])) + p.substr (2);
+#endif
+        return p;
+    };
     lynx::AlsImportOptions options;
     lynx::FlpImportReport report;
     options.common.report = &report;
-    options.common.fileExists = [] (const std::string& p) { return std::filesystem::exists (p); };
+    options.common.fileExists = [&toLocal] (const std::string& p) { return std::filesystem::exists (toLocal (p)); };
     std::string error;
     auto song = lynx::importAls (bytes, options, &error);
     if (! song)
@@ -68,16 +80,43 @@ int main (int argc, char** argv)
     std::filesystem::create_directories (out);
     for (std::size_t c = 0; c < song->channels.size(); ++c)
     {
-        const auto name = song->channels[c].name;
+        auto name = song->channels[c].name;
+        // (round 190wl) an audio track's clip channel is named after its sample ("sig.wav" on every track of the captured
+        // effect sets): name it after its playlist track, as Live's per-track export does, and render it in a song that
+        // holds only that channel and its clips (muting the others rebuilt all 87 tracks' channels for each one)
+        const bool audio = song->channels[c].instrument == lynx::InstrumentKind::audioClip;
+        if (audio)
+            for (const auto& clip : song->playlist)
+                if (clip.kind == lynx::ClipKind::audio && clip.channel == (int) c)
+                {
+                    if (clip.track >= 0 && (std::size_t) clip.track < song->playlistTracks.size() && ! song->playlistTracks[(std::size_t) clip.track].name.empty())
+                        name = song->playlistTracks[(std::size_t) clip.track].name;
+                    break;
+                }
         if (! filter.empty() && name.find (filter) == std::string::npos)
             continue;
         auto solo = *song;
-        for (std::size_t j = 0; j < solo.channels.size(); ++j)
-            solo.channels[j].muted = j != c;
+        if (audio)
+        {
+            solo.channels = { song->channels[c] };
+            solo.patterns.clear();
+            std::vector<lynx::Clip> kept;
+            for (const auto& clip : song->playlist)
+                if (clip.kind == lynx::ClipKind::audio && clip.channel == (int) c)
+                {
+                    auto k = clip;
+                    k.channel = 0;
+                    kept.push_back (k);
+                }
+            solo.playlist = kept;
+        }
+        else
+            for (std::size_t j = 0; j < solo.channels.size(); ++j)
+                solo.channels[j].muted = j != c;
         std::int64_t songTicks = 0;
         solo = lynx::makeExportSong (solo, true, (std::int64_t) std::ceil (lynx::ticksPerSample (solo.bpm, rate) * rate), songTicks);
         lynx::RackState::Factories factories;
-        factories.samples = [] (const std::string& p) { return lynx::tools::readWav (p); };
+        factories.samples = [&toLocal] (const std::string& p) { return lynx::tools::readWav (toLocal (p)); };
         auto state = lynx::RackState::build (solo, nullptr, rate, factories);
         lynx::RackRenderer renderer;
         renderer.prepare (rate, std::max (2048, block));
