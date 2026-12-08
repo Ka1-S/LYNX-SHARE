@@ -703,6 +703,11 @@ if(LYNX_BUILD_APP)
         src/engine/RenderAgainTest.cpp
         src/engine/Determinism190poTest.cpp
         src/engine/HostingTests.cpp
+        src/engine/AuditW6.cpp
+        src/engine/AuditW6F.cpp
+        src/engine/AuditW6I.cpp
+        src/engine/AuditW6J.cpp
+        src/engine/AuditW6L.cpp
         src/engine/Modulators190oxTest.cpp
         src/engine/Exporter.cpp
         # M4A export through the system's AAC encoder (owner decision D5): each file compiles on its own platform only

@@ -198,6 +198,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
  #include <unistd.h>
 #endif
 #include "engine/HostingTests.h"
+#include "engine/AuditW6.h"
 #include "engine/Modulators190oxTest.h"
 #include "ui/ModRing.h"
 #include "core/EdisonFx.h"
@@ -1698,6 +1699,14 @@ public:
         {
             // LYNX --timertest report.txt (round 174f): ui::TimerWhileShowing through hide / show / minimise (opens a small window)
             runTimerTest (juce::File (args[args.indexOf ("--timertest") + 1].unquoted()));
+            return;
+        }
+
+        // round 190wy (audit 0.1.35 Wave 6): the wave's headless routes, engine/AuditW6*.cpp (-1 = none on the command line)
+        if (const auto w6 = lynx::auditw6::dispatch (args); w6 >= 0)
+        {
+            setApplicationReturnValue (w6);
+            quit();
             return;
         }
 
