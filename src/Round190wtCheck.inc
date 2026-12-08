@@ -350,6 +350,7 @@
                     check ("2 ... which brings the menus back", ! menuui::store().isEmpty());
                 }
                 ui::clearNotices();
+                ui::postNotice ({}, 0); // (and its line in the hint bar: the checks after read the bar's hints)
                 ui::removeNoticeHost (&ui);
                 menuui::store() = saved;
                 menuui::save();
@@ -631,6 +632,8 @@
             log << "     (English cuts: " << lines.size() << ")\n";
         }
         closeModals();
+        ui::postNotice ({}, 0); // (no hint-bar line left to the checks after: round190vt reads the bar)
+        ui::clearPostedHint();
         return result;
 #endif
     }
