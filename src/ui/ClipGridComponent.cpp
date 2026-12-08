@@ -178,7 +178,7 @@ public:
         {
             bar->setAutoHide (true);
             bar->addListener (this);
-            addChildComponent (*bar);
+            addAndMakeVisible (*bar); // (ScrollBar::setVisible (true) lets it show; it still hides while everything fits)
         }
         for (auto* b : { &stopAll, &backToPlaylist, &grooves, &mixerButton })
         {

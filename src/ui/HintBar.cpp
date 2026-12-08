@@ -352,7 +352,9 @@ void InfoView::paint (juce::Graphics& g)
     const auto area = r.withTrimmedTop (4).reduced (6, 0).toFloat();
     if (idle) // (one line from the text cache: a TextLayout draws its glyphs again every frame, +1.8 % of the clip grid's frame)
     {
-        textcache::drawText (g, tr ("Point at anything to read about it here."), area.withHeight (15.0f), juce::Justification::centredLeft, true);
+        // (round 190wt, audit W3: a translation longer than the view's width was cut: it wraps over up to three lines)
+        textcache::drawFittedText (g, tr ("Point at anything to read about it here."), area.withHeight (45.0f).toNearestInt(),
+                                   juce::Justification::topLeft, 3, 1.0f);
         return;
     }
     if (area.getWidth() != layoutWidth)

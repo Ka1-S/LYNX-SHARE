@@ -197,7 +197,9 @@ juce::Component* deepestShowingAt (juce::Component& root, juce::Point<int> p)
         for (int i = found->getNumChildComponents(); --i >= 0;)
         {
             auto* child = found->getChildComponent (i);
-            if (child->isVisible() && child->getBounds().contains (local))
+            // (a see-through overlay over the whole window, as the Dance stage, does not take the point: its hitTest
+            // says so, and the text under it belongs to what it covers)
+            if (child->isVisible() && child->getBounds().contains (local) && child->hitTest (local.x - child->getX(), local.y - child->getY()))
             {
                 next = child;
                 break;

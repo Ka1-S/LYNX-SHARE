@@ -501,12 +501,22 @@
 
         // ============ item 8b: a selected note stands apart from the notes (FL replaces its colour; LYNX's notes are red)
         {
+            // (LYNX's own red notes by brightness at every velocity; the 15 other colour groups, a hue wheel, by colour:
+            // FL's selection is one colour too, told apart from a group colour by its hue)
             const auto selectedNote = theme::selectedNoteColour();
-            auto closest = 1.0f;
-            for (int group = 0; group < 16; ++group)
+            auto closestRed = 1.0f, closestGroup = 1.0f;
+            const auto distance = [] (juce::Colour a, juce::Colour b) {
+                const auto d = [] (juce::uint8 x, juce::uint8 y) { return ((float) x - (float) y) / 255.0f; };
+                return std::sqrt ((d (a.getRed(), b.getRed()) * d (a.getRed(), b.getRed()) + d (a.getGreen(), b.getGreen()) * d (a.getGreen(), b.getGreen())
+                                   + d (a.getBlue(), b.getBlue()) * d (a.getBlue(), b.getBlue())) / 3.0f);
+            };
+            for (auto velocity : { 0.0f, 0.5f, 0.8f, 1.0f })
+                closestRed = juce::jmin (closestRed, std::abs (selectedNote.getPerceivedBrightness() - theme::noteGroupColour (0, velocity).getPerceivedBrightness()));
+            for (int group = 1; group < 16; ++group)
                 for (auto velocity : { 0.0f, 0.5f, 0.8f, 1.0f })
-                    closest = juce::jmin (closest, std::abs (selectedNote.getPerceivedBrightness() - theme::noteGroupColour (group, velocity).getPerceivedBrightness()));
-            check ("8b a selected note is apart from every note colour by brightness", closest >= 0.12f, juce::String (closest, 3));
+                    closestGroup = juce::jmin (closestGroup, distance (selectedNote, theme::noteGroupColour (group, velocity)));
+            check ("8b a selected note is apart from LYNX's notes at every velocity by brightness", closestRed >= 0.12f, juce::String (closestRed, 3));
+            check ("8b ... and from every other note colour group", closestGroup >= 0.12f, juce::String (closestGroup, 3));
             const auto red = std::abs (selectedNote.getPerceivedBrightness() - theme::noteGroupColour (0, 0.8f).getPerceivedBrightness());
             check ("8b ... clearly from LYNX's red notes", red >= 0.25f, juce::String (red, 3) + " " + selectedNote.toDisplayString (false));
         }
@@ -593,7 +603,15 @@
             check ("5 ... and names the component that drew them",
                    ! cuts.empty() && std::all_of (cuts.begin(), cuts.end(), [&painted] (const auto& c) { return c.component == &painted; }));
             const auto baseline = juce::File::getCurrentWorkingDirectory().getChildFile ("tests/textfit-baseline.tsv");
+            // (as the --textfitgate route measures: the app's look and the default Pattern layout, whatever the checks
+            // before left)
+            const auto layoutBefore = layoutstyle::current();
+            layoutstyle::setCurrent (layoutstyle::Style::pattern);
+            auto* lookBefore = &juce::LookAndFeel::getDefaultLookAndFeel();
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
             const auto lines = textFitGate190wt ("en");
+            juce::LookAndFeel::setDefaultLookAndFeel (lookBefore);
+            layoutstyle::setCurrent (layoutBefore);
             const auto base = baseline.existsAsFile() ? textFitBaseline190wt (baseline, "en") : -1;
             check ("5 English text-fit gate: no more cut texts than tests/textfit-baseline.tsv", base < 0 || lines.size() <= base,
                    juce::String (lines.size()) + " cut, baseline " + juce::String (base) + (lines.size() > base ? ": " + lines.joinIntoString ("; ").substring (0, 600) : juce::String()));
