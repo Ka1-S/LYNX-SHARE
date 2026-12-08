@@ -918,7 +918,7 @@ void WaveformDisplay::paint (juce::Graphics& g)
     {
         g.setColour (colour::textDisabled);
         const auto text = path.isEmpty() ? emptyText
-                          : cache.hasFailed (path) ? tr ("Could not read this audio file")
+                          : cache.hasFailed (path) ? tr ("Could not read this audio file: try another one")
                                                    : tr ("Analysing...");
         g.drawText (text, getLocalBounds(), juce::Justification::centred);
         return;

@@ -8574,7 +8574,7 @@ void AudioEngine::failRemoteHistory (bool uncertain)
     remoteHistoryCode = uncertain ? "uncertain" : "failed";
     remoteHistoryError = uncertain
         ? tr ("The history operation did not finish; the project or its history may have changed. Inspect before further undo/redo.")
-        : tr ("The history operation could not be prepared. No history step was moved; inspect the device before retrying.");
+        : tr ("The history operation could not be prepared. No history step was moved; check the device, then try again.");
     try { juce::Logger::writeToLog (remoteHistoryError); } catch (...) {}
 }
 

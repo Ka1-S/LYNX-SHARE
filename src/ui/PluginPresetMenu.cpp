@@ -250,7 +250,7 @@ bool loadUnguarded (juce::AudioPluginInstance& plugin, const juce::File& file, j
         const auto converted = PluginHost::stateFromFlWrapper (*f, plugin.getPluginDescription());
         if (converted.empty() || ! state.fromBase64Encoding (juce::String::fromUTF8 (converted.c_str())))
         {
-            error = tr ("The settings of this preset can't be carried over to this version of the plugin (VST2 / VST3).");
+            error = tr ("The settings of this preset can't be carried over to this version of the plugin (VST2 / VST3). Load it in the other version of the plugin.");
             return false;
         }
         plugin.setStateInformation (state.getData(), (int) state.getSize());

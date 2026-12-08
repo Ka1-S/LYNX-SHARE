@@ -7879,7 +7879,7 @@ void PianoRollComponent::loadBackgroundWave (const juce::File& file)
         juce::MessageManager::callAsync ([safe, wave] {
             if (wave->lo.empty())
             {
-                ui::postHint ({ tr ("This audio file could not be read") }, 2000);
+                ui::postHint ({ tr ("This audio file could not be read: try another one") }, 2000);
                 return;
             }
             backgroundWave() = wave;
