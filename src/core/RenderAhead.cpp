@@ -2,6 +2,7 @@
 #include "core/OverloadGuard.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <cstring>
 #include <utility>
@@ -170,6 +171,7 @@ RenderAhead::RenderAhead (RackRenderer& liveRenderer)
       current (std::make_unique<Partition>()),
       next (std::make_unique<Partition>()),
       wake (std::make_unique<OsSemaphore>()),
+      ownerFree (std::make_unique<OsSemaphore>()),
       forward (std::make_unique<LiveEventQueue>()),
       localEvents (std::make_unique<LiveEventQueue>())
 {
@@ -800,7 +802,7 @@ void RenderAhead::threadLoop (std::function<void()> onStart)
         }
         if (! producing() || aheadState == nullptr) // (the callback asked for a drain meanwhile)
         {
-            owner.store (0, std::memory_order_release);
+            releaseOwnerFromThread();
             continue;
         }
         if (const auto* s = aheadNext.load (std::memory_order_acquire); s != nullptr && s != aheadState)
@@ -848,7 +850,7 @@ void RenderAhead::threadLoop (std::function<void()> onStart)
         if (useWorkers && (fill + 1 >= targetFill.load (std::memory_order_relaxed) || sb.last))
             pool->park(); // (the window is full: the workers sleep instead of spinning)
         writeIndex.store (w + 1, std::memory_order_release);
-        owner.store (0, std::memory_order_release);
+        releaseOwnerFromThread();
        #if ! defined(__APPLE__)
         // round 190px (perf 7, fluidity): the UI starving while two or more blocks wait in the ring — the callbacks are
         // served — the thread gives the screen as long as the block took (0.5 … 4 ms), so a window refilled after an
@@ -941,12 +943,44 @@ void RenderAhead::noteLoad (double ns, int samples, bool playing) noexcept
 
 bool RenderAhead::claimForCallback() noexcept
 {
-    for (int spins = 0;; ++spins)
+    for (;;)
     {
         auto expected = 0;
         if (owner.compare_exchange_strong (expected, 2, std::memory_order_acq_rel))
             return true;
-        WorkerPool::relax(); // the thread is finishing a block
+        waitWhileThreadRenders(); // the thread is finishing a block
+    }
+}
+
+void RenderAhead::releaseOwnerFromThread() noexcept
+{
+    owner.store (0, std::memory_order_seq_cst);
+    if (ownerWaiters.load (std::memory_order_seq_cst) > 0)
+        ownerFree->release();
+}
+
+void RenderAhead::waitWhileThreadRenders() noexcept
+{
+    static const std::int64_t spinNs = [] {
+        const auto* v = std::getenv ("LYNX_RA_SPIN_US");
+        return v != nullptr ? (std::int64_t) std::atoi (v) * 1000 : (std::int64_t) 50000;
+    }();
+    const auto start = ProcessTimes::now();
+    for (int spins = 0; owner.load (std::memory_order_acquire) == 1; ++spins)
+    {
+        if (spinNs >= 0 && (spins & 63) == 63 && (std::int64_t) (ProcessTimes::now() - start) > spinNs)
+        {
+            // (the thread lets go with a seq_cst store and then reads ownerWaiters: one of the two sees the other)
+            ownerWaiters.fetch_add (1, std::memory_order_seq_cst);
+            if (owner.load (std::memory_order_seq_cst) == 1)
+            {
+                counters.waitSleeps.fetch_add (1, std::memory_order_relaxed);
+                ownerFree->acquire();
+            }
+            ownerWaiters.fetch_sub (1, std::memory_order_seq_cst);
+            continue;
+        }
+        WorkerPool::relax();
         if ((spins & 1023) == 1023)
             std::this_thread::yield(); // (as WorkerPool's wait: never starve the thread of its core)
     }
@@ -1352,12 +1386,7 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
             counters.waited.fetch_add (1, std::memory_order_relaxed);
             if (tweakHoldSamples.load (std::memory_order_relaxed) == 0) // (a drag holds the window at one block: waits are expected)
                 ++windowWaits;
-            for (int spins = 0; owner.load (std::memory_order_acquire) == 1; ++spins)
-            {
-                WorkerPool::relax();
-                if ((spins & 1023) == 1023)
-                    std::this_thread::yield();
-            }
+            waitWhileThreadRenders(); // (round 190wv: spins briefly, then sleeps until the thread lets go)
             continue;
         }
         claimForCallback();

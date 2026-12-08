@@ -138,7 +138,8 @@ struct Stats
     std::atomic<std::uint64_t> blocks { 0 }, fromRing { 0 }, waited { 0 }, inline_ { 0 }, flushes { 0 }, drains { 0 },
         engagements { 0 }, partitionChanges { 0 }, promoted { 0 }, splitMismatches { 0 }, statesSwapped { 0 }, backoffs { 0 },
         probes { 0 }, keptOn { 0 }, keptOff { 0 },
-        keptForOverruns { 0 }; // (perfgate190id: kept on by favourFewerOverruns alone, not by a CPU win)
+        keptForOverruns { 0 }, // (perfgate190id: kept on by favourFewerOverruns alone, not by a CPU win)
+        waitSleeps { 0 }; // (round 190wv: waits for the thread that slept on ownerFree after the spin budget)
     // the last probe: the rack's CPU (% of a core) and overruns per minute, render-ahead off and on
     std::atomic<float> probeCpuOff { 0.0f }, probeCpuOn { 0.0f }, probeOverOff { 0.0f }, probeOverOn { 0.0f };
     std::atomic<int> aheadChannels { 0 }, aheadTracks { 0 }, boundary { 0 }, window { 0 };
@@ -305,6 +306,11 @@ private:
     bool producing() const noexcept;
     void wakeThread() noexcept;
     bool claimForCallback() noexcept; // waits while the thread renders; true when the callback holds the renderer
+    // Round 190wv (W4 P13, E-renderAhead): the callback waits for the thread finishing a block — it spun until then (an
+    // unpaced run burned a core on it: big200's process CPU 2x). It spins at most spinBudgetNs (the thread is usually just
+    // finishing), then sleeps on ownerFree until the thread lets go. LYNX_RA_SPIN_US=<µs> (A/B; -1 = always spin).
+    void waitWhileThreadRenders() noexcept;
+    void releaseOwnerFromThread() noexcept;
     void releaseClaim() noexcept;
     void renderJob (Entry& entry, const RackState& state, double startTick, int samples, bool playing, bool useWorkers) noexcept;
     void harvestMeters (Entry& entry) noexcept;
@@ -354,6 +360,8 @@ private:
     std::atomic<bool> engagedNow { false };
     std::atomic<double> pinned { 0.0 };
     std::unique_ptr<OsSemaphore> wake;
+    std::atomic<int> ownerWaiters { 0 }; // round 190wv (waitWhileThreadRenders)
+    std::unique_ptr<OsSemaphore> ownerFree;
     std::thread worker;
 
     // the thread's model of the transport (written by whoever holds the claim)

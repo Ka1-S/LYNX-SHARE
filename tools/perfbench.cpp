@@ -635,6 +635,10 @@ int main (int argc, char** argv)
                     ++over; // the callback itself took longer than its block lasts
                 if (std::chrono::steady_clock::now() > due) // finished after the next block was due: a dropout
                 {
+                    // round 190wv (W4 P8): LYNX_PB_DROPOUTS=1 says which blocks were late (the first blocks after Play?)
+                    static const bool sayDropouts = std::getenv ("LYNX_PB_DROPOUTS") != nullptr;
+                    if (sayDropouts)
+                        std::printf ("dropout: rep %d block %zu took %.3f ms\n", rep, pos / (std::size_t) blockSize, wallSpent);
                     ++dropouts;
                     due = std::chrono::steady_clock::now(); // (the device goes on from now)
                 }

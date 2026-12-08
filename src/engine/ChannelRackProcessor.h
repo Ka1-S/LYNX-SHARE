@@ -64,6 +64,12 @@ public:
     void setMetronomeAllowed (bool allowed) noexcept { metronomeAllowed.store (allowed); }
     // The renderer (its per-unit CPU profile, REA round 87).
     RackRenderer& getRenderer() noexcept { return renderer; }
+    // round 190wv (W4 P7): both renderers (RackRenderer::armRenderModeSwitch)
+    void armRenderModeSwitch (bool on) noexcept
+    {
+        renderer.armRenderModeSwitch (on);
+        ahead->aheadRenderer().armRenderModeSwitch (on);
+    }
     // Per instrument / effect processing time (Plugin performance monitor).
     ProcessTimes& processTimes() noexcept { return renderer.processTimes(); }
 

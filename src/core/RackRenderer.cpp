@@ -1392,6 +1392,7 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
     }
     state->launchers = ! state->performanceZone.empty() || state->clipLauncher != nullptr;
     state->sampleRate = sampleRate;
+    state->builtOffline = offlineRendering();
     state->buildMidiRoutes();
     state->buildAutomationTables();
     {
@@ -5749,6 +5750,23 @@ void RackRenderer::process (const RackState* state,
             if (! foreignTrack ((int) t))
                 for (auto& effect : state->effects[t])
                     effect->prepare (sampleRate);
+    }
+    // round 190wv (W4 P7): an export's render mode, switched on after this snapshot was built (armRenderModeSwitch; the
+    // render's own thread, before its first block: prepare() may allocate there)
+    else if (state != lastState && state->builtOffline != offlineRendering() && renderModeSwitch.load (std::memory_order_relaxed))
+    {
+        // (the engines whose render mode W4 measured closer to FL's /R render: Sytrus −39 → −87 dB, Ogun +1.5 → −79,
+        // Granulizer −31.5 → −83; Autogun is Ogun's engine. Wave Traveller's and Slicex's render modes are not closer to
+        // FL yet (−31.2 → −26.5, −80.4 → −75.3 dB): they keep playing as heard, and nothing else is re-prepared here)
+        for (std::size_t c = 0; c < state->instruments.size() && c < state->song.channels.size(); ++c)
+        {
+            const auto& def = state->song.channels[c];
+            const auto kind = def.instrument;
+            if (! foreignChannel ((int) c) && def.engineRev >= renderSwitchRev && state->instruments[c] != nullptr
+                && (kind == InstrumentKind::sytrus || kind == InstrumentKind::ogun || kind == InstrumentKind::autogun
+                    || kind == InstrumentKind::granulizer))
+                state->instruments[c]->prepare (sampleRate);
+        }
     }
 
     // channels inserted, removed or moved (round 168s): their held keys and voice order go with them

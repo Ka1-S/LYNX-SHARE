@@ -1102,6 +1102,7 @@ float AudioEngine::renderOffline (const RenderOptions& options)
     if (rackProcessor != nullptr)
     {
         rackProcessor->setMetering (false); // nobody looks at the meters during the render
+        rackProcessor->armRenderModeSwitch (options.hqAllPlugins); // (round 190wv, W4 P7: the instruments in their render mode)
         rackProcessor->setMetronomeAllowed (options.includeMetronome);
     }
 
@@ -1222,6 +1223,7 @@ float AudioEngine::renderOffline (const RenderOptions& options)
     {
         rackProcessor->setMetering (true);
         rackProcessor->setMetronomeAllowed (true);
+        rackProcessor->armRenderModeSwitch (false);
     }
 
     graph.releaseResources();

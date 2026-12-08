@@ -78,6 +78,9 @@ struct RackState
     std::vector<std::shared_ptr<Instrument>> instruments; // one per channel
     std::vector<std::vector<std::shared_ptr<Effect>>> effects; // [mixer track][slot]
     double sampleRate = 44100.0; // rate the new instruments were prepared with
+    // Round 190wv (W4 P7): whether offlineRendering() (an export's render quality) was on when this snapshot was built; the
+    // instruments read it in prepare() / configure() only (RackRenderer::armRenderModeSwitch)
+    bool builtOffline = false;
     // Round 190gn (A1): the keep-pitch samplers' stock of fresh pitch shifters (shared with the racks built from this one)
     std::shared_ptr<ShifterStock> shifterStock;
     // Round 168s (issue #32): this snapshot's number, the one it was built from, and for each channel the channel of
@@ -791,6 +794,14 @@ public:
     // While the transport is stopped, the Patcher graphs of channels and inserts may put their silent built-in devices to
     // sleep and skip themselves once all sleep (patcher::Graph::setStoppedSleep). LYNX_STOPPED_SLEEP=0 switches it off.
     void setStoppedSleep (bool on) noexcept { stoppedSleep.store (on, std::memory_order_relaxed); }
+    // Round 190wv (W4 P7, E-exportParity): an export with FL's "HQ for all plugins" turns offlineRendering() on after the
+    // export engine's rack was built (its instruments prepared for playback). Armed by AudioEngine::renderOffline: the
+    // first snapshot this renderer picks up that was built with the other setting gets its instruments prepared again, so
+    // Sytrus, Ogun / Autogun, Granulizer, Wave Traveller and the Sampler render in their render mode as FL's export does.
+    // Only channels from engine revision 8 on (ChannelDef::engineRev: new channels and FL imports): a project saved
+    // before exports as it did.
+    void armRenderModeSwitch (bool on) noexcept { renderModeSwitch.store (on, std::memory_order_relaxed); }
+    static constexpr int renderSwitchRev = 8;
     bool stoppedSleepOn() const noexcept { return stoppedSleep.load (std::memory_order_relaxed); }
     bool isProfiling() const noexcept { return profiling.load (std::memory_order_relaxed); }
     const UnitTimes& unitTimes() const noexcept { return *units; }
@@ -1475,6 +1486,7 @@ private:
     void sumChannelsInto (const RackState& state, int track, int channels, int n) noexcept;
     std::atomic<bool> profiling { false };
     std::atomic<bool> stoppedSleep { false }; // round 190ts (setStoppedSleep)
+    std::atomic<bool> renderModeSwitch { false }; // round 190wv (armRenderModeSwitch)
     bool sleepNow() const noexcept { return ! chunkPlaying && stoppedSleep.load (std::memory_order_relaxed); }
     std::unique_ptr<UnitTimes> ownUnits = std::make_unique<UnitTimes>();
     std::unique_ptr<ProcessTimes> ownTimes = std::make_unique<ProcessTimes>();

@@ -1942,6 +1942,8 @@ public:
         sampleRate = sr;
         length = (int) std::min<std::size_t> (buffer[0].size(), (std::size_t) (maxSeconds * sr) + 8);
         reset();
+        if (reportsLatency) // (the default Window until the first block says otherwise)
+            latency.store (latencyFor (std::min (pitch::windowMs (0.4f) * 0.001 * sampleRate, (double) length - 4.0)), std::memory_order_relaxed);
     }
 
     void reset() noexcept override
@@ -1952,12 +1954,20 @@ public:
         phase = 0.0;
     }
 
+    // Round 190wv (W4, E-pdc): the two heads sweep a delay of 1 … 1 + window samples under a sine-shaped crossfade, so the
+    // sound comes out 1 + window / 2 samples late on average (1441 at 48 kHz with the default 60 ms window, measured by
+    // fxprobe): reported to PDC from slot engine revision 6 on (a project saved before keeps it unreported, as it played)
+    void setEngineRev (int rev) noexcept override { reportsLatency = rev >= 6; }
+    int latencySamples() const noexcept override { return latency.load (std::memory_order_relaxed); }
+
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
         const auto ratio = std::pow (2.0, (pitch::semitones (p[0]) + pitch::cents (p[1]) / 100.0) / 12.0);
         const auto mix = std::clamp (p[2], 0.0f, 1.0f);
         const auto window = std::min (pitch::windowMs (p[3]) * 0.001 * sampleRate, (double) length - 4.0);
         const auto step = (1.0 - ratio) / window; // the delay grows (pitch down) or shrinks (pitch up)
+        if (reportsLatency)
+            latency.store (latencyFor (window), std::memory_order_relaxed);
 
         for (int i = 0; i < n; ++i)
         {
@@ -1995,9 +2005,13 @@ private:
         return b[(std::size_t) i0] + (b[(std::size_t) i1] - b[(std::size_t) i0]) * frac;
     }
 
+    static int latencyFor (double window) noexcept { return (int) std::lround (1.0 + 0.5 * window); }
+
     std::array<std::vector<float>, 2> buffer;
     double sampleRate = 44100.0, phase = 0.0;
     int length = 1, write = 0;
+    bool reportsLatency = false;
+    std::atomic<int> latency { 0 };
 };
 
 // Frequency shifter: the analytic signal (quadrature pair from two chains of 2nd-order allpasses

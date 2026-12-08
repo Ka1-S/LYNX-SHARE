@@ -1075,7 +1075,11 @@ struct ChannelDef
     // Player does (before: the pitch only).
     // Envelope Controller 6 (round 190qz): an output sends nothing to its links before
     // a note has reached it, so their targets keep their own values, as in FL (before: the output's base from the start).
-    int engineRev = 6;
+    // 8 (round 190wv, W4; 7 is round 190wp's Sytrus FLAT): an export with "HQ for all plugins" switches the channel's
+    // instrument to its render mode as FL's export does (Sytrus, Ogun / Autogun, Granulizer: RackRenderer::
+    // armRenderModeSwitch; before, only when the device's restart prepared the rack again, so a project exported right
+    // after it was opened kept the playback mode).
+    int engineRev = 8;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1410,8 +1414,9 @@ struct EffectSlot
     // plugin quality gate): LYNX's own devices compute their per-sample tanh / exp / log / pow / sin with core/FastMath.h
     // (Effect::setEngineRev; a project saved with 0 or 1 keeps the C library's results, bit for bit). 3 (round 190qz): the
     // Peak Controller sends nothing to its links until it has processed a block (a slot bypassed from the start leaves its
-    // targets at their own values, as in FL; before: 0 from the start).
-    int engineRev = 3;
+    // targets at their own values, as in FL; before: 0 from the start). 6 (round 190wv, W4; 4 and 5 are round 190wp's):
+    // LYNX's Pitch shift reports its average delay (1 + window / 2 samples) to PDC (before: 0, its path late by ~1441).
+    int engineRev = 6;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot
