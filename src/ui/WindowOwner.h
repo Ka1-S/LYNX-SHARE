@@ -125,6 +125,8 @@ juce::String focusedPluginViewForTest();
 // replaced the sample of the Channel Rack row under the window). Runs whenever the main window comes to the front
 // (setMainWindowForOwnership listens), so also when the drag image hides at the drop and Windows activates the main window.
 void matchWindowOrderToScreen();
+// (tests: how deep matchWindowOrderToScreen is running now; 0 outside it, never above 1)
+int windowOrderDepthForTest() noexcept;
 
 // Makes the main window the active one (round 165q): a closing secondary window that is active calls it first, so
 // the activation does not go to another program.

@@ -1377,11 +1377,36 @@ std::unique_ptr<juce::Component> fitContentToScreen (std::unique_ptr<juce::Compo
     return std::make_unique<ScrollingContent> (std::move (content));
 }
 
+namespace
+{
+int& windowOrderDepth() noexcept
+{
+    static int depth = 0;
+    return depth;
+}
+} // namespace
+
+int windowOrderDepthForTest() noexcept { return windowOrderDepth(); }
+
 void matchWindowOrderToScreen()
 {
     auto* owner = mainWindow().getComponent();
     if (owner == nullptr)
         return;
+    // Crash a07c8bfb (0.1.34 Linux, opening a .lynx): a modal component inside the main window made this endless. Raising
+    // a window above the main window brings JUCE's modal components to the front (ModalComponentManager::
+    // bringModalComponentsToFront), so the main window came to the front again, which called this again, until the stack
+    // overflowed. Never re-entered (a call made while one runs is that one's own echo), and nothing is raised above the
+    // main window while a modal component inside it holds the front: JUCE raises the main window back at once anyway.
+    if (windowOrderDepth() > 0)
+        return;
+    if (auto* modal = juce::Component::getCurrentlyModalComponent(); modal != nullptr && modal->getTopLevelComponent() == owner)
+        return;
+    struct Depth
+    {
+        Depth() noexcept { ++windowOrderDepth(); }
+        ~Depth() { --windowOrderDepth(); }
+    } const depth;
 
     // the windows above the main window, from the lowest up (raising them in that order keeps their order). Issue #188
     // (round 190ir): a minimised window is not on the screen, so it is not put back above the main window in JUCE's list
