@@ -24,9 +24,10 @@ The short version of each release. The full notes, with measurements, known issu
 - Transporter starts playback and exports the way FL does: FL flushes it when playback starts, so its output fades out
   and back in over the first ~0.17 s (as FL's renders of its presets show). Transporter slots of projects saved before
   keep playing through.
-- LYNX no longer crashes on Linux when a project opens while a window is kept above the main window and a message is
-  shown inside it: the two kept bringing each other to the front until the app ran out of stack (crash report
-  a07c8bfb).
+- LYNX no longer crashes on Linux when a dialog or message is up while a window is kept above the main window
+  (opening a project, clicking, pressing Esc or dragging): the windows kept bringing each other to the front until the
+  app ran out of stack (crash report a07c8bfb). While a dialog is up the window order is now left alone and matched
+  again when it closes.
 - With *Separate plugin process* on, plugins with many outputs (Kontakt 8 has 64) no longer crash in their process
   (#478): the block the two processes share holds 128 channels (it held 32), and a plugin with even more has its extra
   output buses switched off, its main output always kept. Reported by YoussefZidan-1.

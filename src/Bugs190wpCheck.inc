@@ -1,8 +1,9 @@
     // Round 190wp (0.1.35 fix batch 3), the two app-side fixes:
     //  - crash a07c8bfb (0.1.34 Linux, opening a .lynx): a modal component inside the main window and a window kept above
     //    it made matchWindowOrderToScreen and JUCE's bringModalComponentsToFront raise each other until the stack
-    //    overflowed. The main window comes to the front here with exactly that set-up; before the fix this check never
-    //    came back (a stack overflow), now the order keeper runs once and the modal state is left as it was.
+    //    overflowed. The main window comes to the front here with exactly that set-up, and again with the modal one in a
+    //    dialog window of its own (round 190wq's monkey); before the fix this check never came back (a stack overflow),
+    //    now the order keeper refuses to raise anything while a modal component is up and the modal state is left as it was.
     //  - issue #478: the sandbox's shared block holds 128 channels (was 32) and a plugin with more channels gets its
     //    extra buses switched off, the last ones first (SandboxBuses.h fitBusesToBlock).
     // Included in the app class of Main.cpp; --bugs190wptest <report> and --selftest "bugs190wp". No window is left behind.
@@ -64,6 +65,7 @@
             lynx::keepAboveMainWindow (above);
             main.getContentComponent()->addAndMakeVisible (modal);
             modal.enterModalState (false);
+            const auto tripsBefore = lynx::windowOrderTripsForTest();
             const auto start = juce::Time::getMillisecondCounterHiRes();
             main.toFront (false);       // (the main window to the front: its listener, the order keeper, runs)
             above.toFront (false);      // (a window kept above: JUCE brings the modal component's window back to the front)
@@ -71,10 +73,33 @@
             const auto ms = juce::Time::getMillisecondCounterHiRes() - start;
             check (lynx::windowOrderDepthForTest() == 0, "a07c8bfb: the order keeper returned (" + juce::String (ms, 1) + " ms)");
             check (modal.isCurrentlyModal(), "a07c8bfb: the modal component is still the modal one");
+            check (lynx::windowOrderTripsForTest() > tripsBefore, "a07c8bfb: the order keeper refused to raise anything under the modal one");
             modal.exitModalState (0);
             main.getContentComponent()->removeChildComponent (&modal);
             check (juce::Component::getCurrentlyModalComponent() == nullptr || juce::Component::getCurrentlyModalComponent() != &modal,
                    "a07c8bfb: no modal state left behind");
+
+            // round 190wq's monkey: the same loop with the modal component in a window of its own (a dialog), not only
+            // inside the main window
+            {
+                juce::DocumentWindow dialog ("LYNX 190wp dialog", juce::Colours::dimgrey, 0, true);
+                dialog.setUsingNativeTitleBar (true);
+                dialog.setBounds (120, 120, 200, 120);
+                dialog.setVisible (true);
+                dialog.enterModalState (false);
+                const auto trips = lynx::windowOrderTripsForTest();
+                const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                main.toFront (false);
+                above.toFront (false);
+                lynx::matchWindowOrderToScreen();
+                const auto took = juce::Time::getMillisecondCounterHiRes() - t0;
+                check (lynx::windowOrderDepthForTest() == 0 && lynx::windowOrderTripsForTest() > trips,
+                       "a07c8bfb: a modal dialog window: the order keeper returned without raising (" + juce::String (took, 1) + " ms)");
+                check (dialog.isCurrentlyModal(), "a07c8bfb: the dialog is still the modal one");
+                dialog.exitModalState (0);
+                dialog.setVisible (false);
+                check (juce::Component::getCurrentlyModalComponent() != &dialog, "a07c8bfb: no modal dialog left behind");
+            }
             lynx::setMainWindowForOwnership (previous);
             above.setVisible (false);
             main.setVisible (false);

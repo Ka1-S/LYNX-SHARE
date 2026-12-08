@@ -127,6 +127,8 @@ juce::String focusedPluginViewForTest();
 void matchWindowOrderToScreen();
 // (tests: how deep matchWindowOrderToScreen is running now; 0 outside it, never above 1)
 int windowOrderDepthForTest() noexcept;
+// (tests: how often it refused to run so far, re-entered or with a modal component up; crash a07c8bfb, round 190wp)
+int windowOrderTripsForTest() noexcept;
 
 // Makes the main window the active one (round 165q): a closing secondary window that is active calls it first, so
 // the activation does not go to another program.
