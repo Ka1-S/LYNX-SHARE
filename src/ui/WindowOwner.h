@@ -180,17 +180,16 @@ void removeDialogTextFocus();
 juce::TextEditor* firstTextField (juce::Component& dialog);
 
 // The LYNX SHARE logo by w3teal as the app icon (the mark on its dark tile; 512 px, with transparency), and the icon's
-// small-size form (thicker lines, the mark larger in the tile: tools/make_logo.py) with the pepper stem for 21-32
-// physical pixels and without it for 20 px and less. All three are square with the tile filling them.
+// small-size form (thicker lines, the mark larger in the tile: tools/make_logo.py) for 32 physical pixels and less.
+// Both are square with the tile filling them.
 juce::Image logoImage();
 // The app icon decoded now, on the calling thread, outside the image cache (round 190hd: the splash's own thread)
 juce::Image decodeLogoImage();
 juce::Image logoSmallImage();
-juce::Image logoTinyImage();
-// The mark alone (w3teal's lynx in the red ring with the stem, no tile; 512 px) and its small-size form (128 px).
+// The mark alone (w3teal's lynx in the red ring, no tile; 512 px) and its small-size form (128 px).
 juce::Image logoMarkImage();
 juce::Image logoMarkSmallImage();
-// Where the mark's ring sits in the mark pictures (the ears and the stem rise above it): centre and radius as
+// Where the mark's ring sits in the mark pictures (the ears rise above it): centre and radius as
 // fractions of the picture's side.
 struct LogoDisc { float x, y, r; };
 LogoDisc logoDisc();

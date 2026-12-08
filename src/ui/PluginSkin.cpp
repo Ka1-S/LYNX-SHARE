@@ -519,7 +519,7 @@ void brandMark (juce::Graphics& g, juce::Rectangle<float> a)
             img = img.rescaled (px, px, juce::Graphics::highResamplingQuality);
         return img;
     };
-    // The mark by w3teal (the lynx in the red ring with the pepper stem) without the app icon's tile, which would
+    // The mark by w3teal (the lynx in the red ring) without the app icon's tile, which would
     // shrink the lynx to half the button (round 190eq): its ring fills the button's circle
     // (d + 3, over the place of the old dark edge and ring) and its ears rise above it, as far as the area's top; a
     // dark disc under it (1 px wider) so the cut-outs read the same on every skin. Up to 32 physical pixels across

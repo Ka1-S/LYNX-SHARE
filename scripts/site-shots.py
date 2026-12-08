@@ -25,7 +25,7 @@ WebP: lossless when that costs little (flat interface pictures), else quality 92
 --logo-was LOGO.png: the logo the build that made the renders draws (its src/ui/LogoData.h image), for renders made
 before a logo change. Wherever that build drew its logo button (plugin headers), the button is repainted with the
 brand's mark (the logo by w3teal without its app-icon tile, rendered by tools/make_logo.py from resources/brand; up to
-32 px its small-size form, below 24 px without the pepper stem): a dark disc over the old button and the mark on it,
+32 px its small-size form): a dark disc over the old button and the mark on it,
 its ears inside the picture, as the program draws it (src/ui/PluginSkin.cpp brandMark). Leave it out for renders of a build that draws the current logo.
 """
 import argparse

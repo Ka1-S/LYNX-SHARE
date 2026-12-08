@@ -3,6 +3,12 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
+## 0.1.35 beta (in progress)
+
+**Look**
+- Logo polished: the pepper stem is gone, the curves are cleaner, and the mark is larger in the app icon, so it reads
+  better in the taskbar and title bars (logo by w3teal).
+
 ## 0.1.34 beta
 
 Brought forward to fix the Linux crash of 0.1.33, with everything that was ready: LMMS projects, more of Ableton Live, a

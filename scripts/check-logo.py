@@ -25,8 +25,7 @@ h, img = header("src/ui/LogoData.h", "png512")
 if h != sha("resources/lynx_badge.png"): bad.append("LogoData.h is stale: rerun tools/make_logo_data.py")
 if img.size != (512, 512): bad.append("LogoData.h image is %s, expected 512x512" % (img.size,))
 text = open(p("src/ui/LogoData.h")).read()
-for tag, src in (("small", "resources/brand/lynx-share-logo-small.png"), ("tiny", "resources/brand/lynx-share-logo-tiny.png"),
-                 ("mark", "resources/lynx_logo.png"), ("mark-small", "resources/brand/lynx-share-mark-small.png")):
+for tag, src in (("small", "resources/brand/lynx-share-logo-small.png"), ("mark", "resources/lynx_logo.png"), ("mark-small", "resources/brand/lynx-share-mark-small.png")):
     m = re.search(r"// %s-sha256: ([0-9a-f]{64})" % tag, text)
     if not m or m.group(1) != sha(src): bad.append("LogoData.h %s picture is stale: rerun tools/make_logo_data.py" % tag)
 
