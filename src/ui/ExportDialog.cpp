@@ -818,7 +818,11 @@ public:
             const auto buttonFont = theme::font (theme::type::body);
             // (issue #355, round 190td: Save as... | Update | Rename... | Delete, the toolbar presets' row; a little narrower)
             const auto button = [&] (juce::Button& b, const char* english, int base) {
-                b.setBounds (row.removeFromRight (base + juce::jmin (48, theme::translationExtra (buttonFont, { english }))));
+                // (round 190wt, audit W3 C-exportDialog: "Renam..." at 100 %: at least the width its text needs)
+                auto width = base + juce::jmin (48, theme::translationExtra (buttonFont, { english }));
+                if (auto* text = dynamic_cast<juce::TextButton*> (&b))
+                    width = juce::jmax (width, juce::jmin (base + 48, text->getBestWidthForHeight (26)));
+                b.setBounds (row.removeFromRight (width));
                 row.removeFromRight (4);
             };
             button (deletePresetButton, "Delete", 56);
@@ -836,7 +840,9 @@ public:
         cancelButton.setBounds (buttons.removeFromRight (96));
         buttons.removeFromRight (8);
         exportButton.setBounds (buttons.removeFromRight (128));
-        infoLabel.setBounds (buttons.removeFromTop (16));
+        // (round 190wt, audit W3 C-exportDialog C04: the summary on a line of its own, the whole width: "Disk space: 477.1 ..."
+        // was cut beside the buttons; the warning keeps the buttons' row)
+        infoLabel.setBounds (area.removeFromBottom (infoRowHeight));
         warningLabel.setBounds (buttons);
         area.removeFromBottom (8);
 
@@ -1060,7 +1066,8 @@ private:
     int columnsBottom = 0;
     static constexpr int presetRowHeight = 26 + 14;
     static constexpr int namingHeight = 6 + 26 + 2 + 18 + 4; // (round 190ng: the file name row)
-    int wantedHeight() { return 12 + (additions ? presetRowHeight : 0) + columnsHeight() + 6 + (naming ? namingHeight : 0) + mixHeight() + 8 + 32 + 12; }
+    static constexpr int infoRowHeight = 18; // (round 190wt: the summary's own line)
+    int wantedHeight() { return 12 + (additions ? presetRowHeight : 0) + columnsHeight() + 6 + (naming ? namingHeight : 0) + mixHeight() + 8 + infoRowHeight + 32 + 12; }
 
     // ---- round 190ap: presets and "same as last time" ------------------------------------------------------------
     void fillPresets (const juce::String& select)

@@ -6842,7 +6842,7 @@ void BrowserComponent::showScores (const juce::String& subfolder)
             }
             return;
         }
-    showNote (tr ("FL Studio's scores were not found (FL Studio is not installed)"));
+    showNote (tr ("FL Studio's scores were not found (FL Studio is not installed). To list MIDI files of your own, choose Add folder... in the Browser's right-click menu."));
 }
 
 void BrowserComponent::showFactoryContentForSnapshot (const juce::StringArray& openFolders)

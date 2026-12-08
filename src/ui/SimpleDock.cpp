@@ -3665,7 +3665,9 @@ void SimpleDock::StripButton::paintButton (juce::Graphics& g, bool over, bool do
     const auto text = getButtonText();
     const auto iconSize = (float) ui::simplelook::px (14, 18), gap = 6.0f;
     const auto textWidth = juce::GlyphArrangement::getStringWidth (f, text);
-    const auto total = juce::jmin (r.getWidth() - 12.0f, iconSize + gap + textWidth);
+    // (round 190wt: 2 px of slack: the label's box rounded to whole pixels was a fraction narrower than the text, so a
+    // label that fits was cut, "Edit..." for "Editor", audit W3 UX-simpleDock-C01)
+    const auto total = juce::jmin (r.getWidth() - 12.0f, iconSize + gap + textWidth + 2.0f);
     auto content = lone ? r.withTrimmedLeft (4.0f).withWidth (total) : r.withSizeKeepingCentre (total, r.getHeight());
     const auto ink = on ? colour::onAccent : lone ? colour::textPrimary : over ? colour::textPrimary : colour::textSecondary;
     ui::simplelook::drawGlyph (g, (ui::simplelook::Glyph) glyph, content.removeFromLeft (iconSize).withSizeKeepingCentre (iconSize, iconSize), ink, 1.4f);
@@ -3704,11 +3706,17 @@ void SimpleDock::resized()
     if (controlsTab)
         shown.push_back (&controlsButton);
     shown.push_back (&effectsButton);
+    // round 190wt (audit W3 K-layoutSimple: "Edit...", "Contr..." and the Effects tab cut in 5 languages): a tab is as
+    // wide as its icon and label (bold, as when it is on) need, at least the design's width
+    const auto tabFont = theme::font (ui::simplelook::largeControls() ? theme::type::title : theme::type::body, true);
+    const auto iconRoom = (float) ui::simplelook::px (14, 18) + 6.0f + 24.0f;
     for (std::size_t i = 0; i < shown.size(); ++i)
     {
         shown[i]->setConnectedEdges ((i > 0 ? juce::Button::ConnectedOnLeft : 0) | (i + 1 < shown.size() ? juce::Button::ConnectedOnRight : 0));
         static_cast<StripButton*> (shown[i])->lone = shown.size() == 1; // (round 190jc: an audio track's only tab is a title)
-        shown[i]->setBounds (tabs.removeFromLeft (tabWidth));
+        const auto wanted = juce::jmax (tabWidth, (int) std::ceil (iconRoom + juce::GlyphArrangement::getStringWidth (tabFont, shown[i]->getButtonText())));
+        shown[i]->setBounds (tabs.getX(), tabs.getY(), wanted, tabs.getHeight());
+        tabs.setLeft (tabs.getX() + wanted);
     }
     const auto body = getLocalBounds().withTrimmedTop (stripHeight());
     effectsPage->setBounds (body);

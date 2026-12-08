@@ -8921,7 +8921,7 @@ bool EffectsPanel::dropPreset (const juce::File& file, juce::Point<int> position
         if (auto live = importLiveDevicePreset (std::vector<std::uint8_t> (bytes, bytes + data.getSize()), {}, &error))
             return dropEffect (std::move (live->slot), position);
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Preset"),
-                                                tr ("LYNX SHARE can't build an effect from this preset."));
+                                                tr ("LYNX SHARE can't build an effect from this preset. Load the plugin itself, then open the preset from its window's preset menu."));
         return false;
     }
     const auto fx = effectFromFlPreset (std::vector<std::uint8_t> (bytes, bytes + data.getSize()), engine.getSong().bpm, natives::flDataReader (flStudioAccess()));
@@ -8929,7 +8929,7 @@ bool EffectsPanel::dropPreset (const juce::File& file, juce::Point<int> position
     if (! fx)
     {
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Preset"),
-                                                tr ("LYNX SHARE can't build an effect from this preset."));
+                                                tr ("LYNX SHARE can't build an effect from this preset. Load the plugin itself, then open the preset from its window's preset menu."));
         return false;
     }
 

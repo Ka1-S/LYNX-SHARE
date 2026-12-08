@@ -26,7 +26,11 @@ The short version of each release. The full notes, with measurements, known issu
   project*, *Recorded* (LYNX's recordings), *Rendered* (where your last export went) and *Backup* (the autosave copies).
 - Selected notes in the Piano roll are a pale rose instead of a brighter red, so they stand apart from LYNX's red notes
   at a glance (FL Studio likewise swaps a selected note's colour, without an outline).
-- The hint bar's value box gets the room a time readout needs ("77:01:00 for 4:00:00" was cut).
+- Less text cut short at the default size: the hint bar's value box gets the room a time readout needs ("77:01:00 for
+  4:00:00" was cut); Mixer strip and Playlist track names that don't fit take the narrower condensed face before they
+  are shortened; Channel settings' RANGE caption and a three-digit TRACK number fit; the Piano roll's lane chooser
+  shows "Velocity" whole; the Simple layout's dock tabs fit their names ("Edit..." was "Editor"); the Export window's
+  summary has a line of its own and its preset buttons fit their names.
 - A new check finds text cut short in the main windows in every language, including the text the views draw
   themselves (strip names, hint values, clip names); it runs on every change, so new cuts are caught before a release.
 

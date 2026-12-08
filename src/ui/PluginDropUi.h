@@ -21,7 +21,7 @@ inline juce::String message (plugindrop::Error error)
         case Error::noEffectSlot: return tr ("There are no available effect slots on the mixer track.");
         case Error::onlyGenerators: return tr ("Only generators can be used as instrument tracks.");
         case Error::onlyAudioEffects: return tr ("Only audio effects can go on an audio track.");
-        case Error::noInsert: return tr ("This track plays through no mixer track of its own: the device can't go there");
+        case Error::noInsert: return tr ("This track plays through no mixer track of its own: the device can't go there. Drop it on a track that has its own mixer track.");
         case Error::noTrack:
         case Error::none: break;
     }

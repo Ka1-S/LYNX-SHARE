@@ -935,7 +935,7 @@ public:
             }
             if (! fx)
             {
-                ui::postHint ({ tr ("LYNX SHARE can't build an effect from this preset."), {} }, 3000);
+                ui::postHint ({ tr ("LYNX SHARE can't build an effect from this preset. Load the plugin itself, then open the preset from its window's preset menu."), {} }, 3000);
                 return;
             }
         }
@@ -1514,7 +1514,7 @@ private:
         auto trial = song;
         if (! rack::groupChannel (trial, channel, value))
         {
-            ui::postNotice ({ tr ("This instrument can't go into a rack (more than 16 automated parameters, or their values are unknown)"), {} }, 3000);
+            ui::postNotice ({ tr ("This instrument can't go into a rack (more than 16 automated parameters, or their values are unknown). Remove the automation of some of its parameters, or keep it on its own channel."), {} }, 3000);
             return;
         }
         engine.editSong ([channel, value] (Song& s) { rack::groupChannel (s, channel, value); });

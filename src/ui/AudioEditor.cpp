@@ -3903,7 +3903,7 @@ private:
         auto& out = r.outcome;
         if (out.status == S::failed)
         {
-            setStatus (tr ("The script stopped with an error"), true);
+            setStatus (tr ("The script stopped with an error: its message is in the window that opened. Fix the script and run it again."), true);
             showScriptText (tr ("Script error"), juce::String::fromUTF8 (out.error.c_str()));
             return;
         }

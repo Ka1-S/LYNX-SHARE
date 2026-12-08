@@ -78,6 +78,15 @@
                 panel->setTopLeftPosition (0, 0);
                 look (frame, "channel-settings");
             }
+            // the Export window with its presets row (round 190wt: "Renam...", "Disk space: 477.1 ...")
+            if (auto panel = makeExportPanelWithAdditions (offline))
+            {
+                juce::Component frame;
+                frame.setSize (panel->getWidth(), panel->getHeight());
+                frame.addAndMakeVisible (*panel);
+                panel->setTopLeftPosition (0, 0);
+                look (frame, "export");
+            }
             const std::pair<SettingsPage, const char*> pages[] = { { SettingsPage::audio, "settings-audio" },     { SettingsPage::general, "settings-general" },
                                                                    { SettingsPage::files, "settings-files" },     { SettingsPage::extras, "settings-extras" },
                                                                    { SettingsPage::project, "settings-project" } };
@@ -264,8 +273,15 @@
             settle (20);
             const auto steps = offline.getHistorySize();
             const auto position = offline.getHistoryPosition();
+            {
+                AudioEngine empty (false);
+                auto emptyPanel = makeHistoryPanel (empty);
+                emptyPanel->setSize (340, 420);
+                shoot (*emptyPanel, "history-empty");
+            }
             auto panel = makeHistoryPanel (offline);
             panel->setSize (340, 420);
+            shoot (*panel, "history-steps");
             auto* list = dynamic_cast<juce::ListBox*> (findIn (*panel, [] (juce::Component& c) { return dynamic_cast<juce::ListBox*> (&c) != nullptr; }));
             check ("2 History panel has its list", list != nullptr && list->getListBoxModel() != nullptr);
             if (list != nullptr && list->getListBoxModel() != nullptr && steps >= 3)
@@ -386,6 +402,7 @@
             const auto x = strips.stripLeft (2) + strips.widthOf (2) / 2;
             strips.itemDragEnter ({ fxDrag, nullptr, { x, 200 } });
             check ("9 mixer: the strip under an effect drag is marked", strips.dropHoverForCheck() == 2, juce::String (strips.dropHoverForCheck()));
+            shoot (strips, "mixer-drop-target");
             {
                 juce::Image picture (juce::Image::ARGB, 900, 420, true);
                 juce::Graphics g (picture);
@@ -492,6 +509,37 @@
             check ("8b a selected note is apart from every note colour by brightness", closest >= 0.12f, juce::String (closest, 3));
             const auto red = std::abs (selectedNote.getPerceivedBrightness() - theme::noteGroupColour (0, 0.8f).getPerceivedBrightness());
             check ("8b ... clearly from LYNX's red notes", red >= 0.25f, juce::String (red, 3) + " " + selectedNote.toDisplayString (false));
+        }
+
+        // (the picture of a selected and an unselected run of notes, for the review against FL's fl-213-pr-selected.png)
+        if (shots.isNotEmpty())
+        {
+            AudioEngine offline (false);
+            auto song = Song::makeDefault();
+            song.patterns.resize (1);
+            song.patterns[0].notes.clear();
+            const int keys[] = { 60, 64, 67, 72, 71, 67, 64, 62 };
+            for (int i = 0; i < 8; ++i)
+            {
+                Note n;
+                n.channel = 0;
+                n.key = keys[i];
+                n.start = i * ppq;
+                n.length = ppq / 2;
+                n.velocity = 0.6f + 0.05f * (float) i;
+                song.patterns[0].notes.push_back (n);
+            }
+            song.currentPattern = 0;
+            offline.setSong (std::move (song));
+            offline.setSelectedChannel (0);
+            offline.dispatchPendingMessages();
+            PianoRollComponent roll (offline);
+            roll.setBounds (0, 0, 900, 520);
+            roll.setVisible (true);
+            roll.scrollToNotes (true);
+            roll.setSelectionForSnapshot ({ 4, 5, 6, 7 });
+            offline.dispatchPendingMessages();
+            shoot (roll, "pianoroll-selected-notes");
         }
 
         // ============ item 8: a tool window reopens where it was

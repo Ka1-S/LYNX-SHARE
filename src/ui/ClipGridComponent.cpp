@@ -791,7 +791,7 @@ public:
             const auto to = sessionmixer::stripOf (engine.getSong(), t).insert;
             if (to <= 0)
             {
-                ui::postHint ({ tr ("This track plays through no mixer track of its own: the device can't go there"), {} }, 3000);
+                ui::postHint ({ tr ("This track plays through no mixer track of its own: the device can't go there. Drop it on a track that has its own mixer track."), {} }, 3000);
                 return;
             }
             if (to == from)

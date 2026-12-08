@@ -5506,7 +5506,9 @@ public:
     juce::Rectangle<float> badgeArea() const
     {
         const auto b = getLocalBounds().toFloat();
-        const auto w = joinLeft ? 28.0f : 40.0f;
+        // (round 190wt, audit W3 C-channelSettings: TRACK's badge takes its column's width, so three digits fit: "1..." was
+        // insert 125)
+        const auto w = joinLeft ? 28.0f : juce::jmax (40.0f, b.getWidth());
         return { joinLeft ? 0.0f : b.getCentreX() - w * 0.5f, 5.0f, w, 26.0f };
     }
 
@@ -5539,8 +5541,8 @@ public:
             g.setColour (colour::textPrimary);
             g.setFont (font (18.0f, true));
             g.drawFittedText (spec.text (getter()), badge.withTrimmedRight (9.0f).reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centredRight, 1, 1.0f);
-            if (joinLeft)
-                caption = caption.withX (badge.getX()).withWidth (badge.getWidth());
+            if (joinLeft) // (round 190wt: RANGE's caption spans its whole column, past the badge, as FL's runs past it: "RA..." was cut)
+                caption = caption.withX (badge.getX()).withWidth (b.getWidth());
         }
         else
         {
@@ -6998,8 +7000,9 @@ public:
         on.setBounds (w - 229, 0, 30, h);
         // (round 190oj WG-1: RANGE at w-92, not w-96 — the PITCH and RANGE columns overlapped by 2 px and their captions
         // ran together, "PITCHRANGE"; de "TONHÖHE" / "BEREICH" drew over each other)
+        // (round 190wt: RANGE's column 40 wide, up to TRACK, for its caption; the badge stays 28)
         const int xs[] = { w - 197, w - 162, w - 128, w - 92, w - 52 };
-        const int ws[] = { 34, 34, 34, 32, 46 };
+        const int ws[] = { 34, 34, 34, 40, 46 };
         for (std::size_t i = 0; i < header.size() && i < 5; ++i)
             header[i]->setBounds (xs[i], 0, ws[i], h);
     }

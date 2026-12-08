@@ -553,8 +553,9 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     laneBox.setWantsKeyboardFocus (false);
     laneBox.setMouseClickGrabsKeyboardFocus (false);
     laneBox.onChange = [this] {
-        if (fitKeysToNotes) // (round gap190og: the Live footer comes and goes with the Velocity lane)
-            resized();
+        // (round gap190og: the Live footer comes and goes with the Velocity lane; round 190wt: the chooser's width follows
+        // its choice)
+        resized();
         repaint();
     };
     addAndMakeVisible (laneBox);
@@ -1238,7 +1239,11 @@ void PianoRollComponent::resized()
         return loadStackedLanes(); // (it lays everything out again)
     const auto offered = stackingWas && velocityHeight >= 24 && ! mpeStacked;
     // (round 190qw: the "+" under the chooser, which keeps the keyboard's width: beside it the chooser was cut to "V...")
-    const auto buttonSide = 20, chooserWidth = keyboardWidth - 4;
+    // (round 190wt, audit W3 C-pianoRoll A05: "Velo..." at 100 %: the chooser overhangs into the lane, as FL's does, by what
+    // its shown choice needs; the keyboard's width stays its least)
+    const auto shownText = laneBox.getText();
+    const auto needed = (int) std::ceil (textcache::stringWidth (getLookAndFeel().getComboBoxFont (laneBox), shownText)) + 30;
+    const auto buttonSide = 20, chooserWidth = juce::jlimit (keyboardWidth - 4, keyboardWidth + 140, needed);
     laneBox.setBounds (2, velocityArea().getY() + 4, chooserWidth, 20);
     addLaneButton.setBounds (2, velocityArea().getY() + 4 + 20 + 3, buttonSide, buttonSide);
     laidFooter = liveFooterHeight();
