@@ -85,6 +85,10 @@
             const auto copy = olderlynx::forRelease (song, "0.1.33");
             const auto lines = std::count_if (copy.lost.begin(), copy.lost.end(), [] (const auto& l) { return juce::String (l.text).startsWith ("Tempo changes hold for each audio block"); });
             check ("the copy for 0.1.33 drops tempoRev with a line", copy.ok && lines == 1 && ! copy.json.contains ("tempoRev"), juce::String ((int) lines));
+            // a song whose tempo never moves: no key (the copies for older releases keep every key as before), read back as 1
+            const auto still = ProjectFile::toJson (Song::makeDefault());
+            const auto stillBack = ProjectFile::fromJson (still, why);
+            check ("a still tempo writes no tempoRev and reads back FL's law", ! still.contains ("tempoRev") && stillBack.has_value() && stillBack->tempoRev == 1, why);
         }
         return result;
     }

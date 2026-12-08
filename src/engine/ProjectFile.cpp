@@ -3055,6 +3055,19 @@ MixerTrack mixerTrackFromVar (const juce::var& t)
     return track;
 }
 
+// Round 190wv: the tempo can move while the song plays (a tempo automation, a pattern's Tempo events): Song::tempoRev matters
+static bool tempoMovesIn (const Song& song)
+{
+    for (const auto& a : song.automations)
+        if (a.target.kind == AutomationTargetKind::tempo)
+            return true;
+    for (const auto& p : song.patterns)
+        for (const auto& lane : p.events)
+            if (lane.target.kind == AutomationTargetKind::tempo && ! lane.events.empty())
+                return true;
+    return false;
+}
+
 juce::String toJson (const Song& song, bool stampVersion)
 {
     auto root = std::make_unique<juce::DynamicObject>();
@@ -3071,7 +3084,7 @@ juce::String toJson (const Song& song, bool stampVersion)
         root->setProperty ("beatUnit", meterUnit (song.beatUnit));
     if (song.flAutomationPpq > 0) // (round 190tk: FL's automation timing, an imported FL project's PPQ; older files: LYNX's)
         root->setProperty ("flAutomationPpq", song.flAutomationPpq);
-    if (song.tempoRev > 0) // (round 190wv: a moving tempo held per FL tick; older files: per audio block)
+    if (song.tempoRev > 0 && tempoMovesIn (song)) // (round 190wv: a moving tempo held per FL tick; older files: per audio block)
         root->setProperty ("tempoRev", song.tempoRev);
 
     if (song.swing > 0.0f)
@@ -4244,7 +4257,6 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
     song.beatsPerBar = juce::jlimit (1, 32, (int) root.getProperty ("beatsPerBar", 4));
     song.beatUnit = meterUnit ((int) root.getProperty ("beatUnit", 4));
     song.flAutomationPpq = juce::jlimit (0, 960, (int) root.getProperty ("flAutomationPpq", 0)); // (round 190tk)
-    song.tempoRev = juce::jlimit (0, 1, (int) root.getProperty ("tempoRev", 0)); // (round 190wv: older files hold the tempo per block)
     song.swing = juce::jlimit (0.0f, 1.0f, (float) (double) root.getProperty ("swing", 0.0));
     song.chanceSeed = (std::uint32_t) (juce::int64) root.getProperty ("chanceSeed", 0);
     if (auto* groups = root["channelGroups"].getArray())
@@ -5403,6 +5415,10 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
         for (auto& c : song.channels)
             if (c.instrument == InstrumentKind::audioClip)
                 c.sampler.clipNoteLegacy = true;
+    // Round 190wv (W4 E-tempoMap): a file with a moving tempo and no "tempoRev" (saved before 0.1.35) holds it per audio
+    // block as it did; one whose tempo never moves has nothing to hear either way and gets FL's per-tick law (the key is
+    // written only with a moving tempo, so a song without one saves as before)
+    song.tempoRev = root.hasProperty ("tempoRev") ? juce::jlimit (0, 1, (int) root.getProperty ("tempoRev", 1)) : (tempoMovesIn (song) ? 0 : 1);
     return song;
 }
 } // namespace
