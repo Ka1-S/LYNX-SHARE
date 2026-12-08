@@ -114,7 +114,52 @@ bool looksLikeMp3 (const std::uint8_t* head, std::size_t size)
     return frameBytes > 0 && (std::size_t) at + 4 <= size && validHeader (head + at);
 }
 
+namespace
+{
+bool decodeImpl (const std::uint8_t* data, std::size_t size, Decoded& out, Timing timing);
+
+// Round 190wx (W6-L-2): the samples per channel the frames from `from` on will decode to, at `hz`, from their headers
+// alone (+ a margin); what follows a break in the frame chain counts at 128 kbps.
+double estimateSamples (const std::uint8_t* buf, std::size_t from, std::size_t total, int hz)
+{
+    double samples = 4096.0;
+    auto pos = from;
+    while (pos + 4 <= total)
+    {
+        const auto* h = buf + pos;
+        if (! validHeader (h) || HDR_IS_FREE_FORMAT (h))
+            break;
+        const auto bytes = hdr_frame_bytes (h, 0) + hdr_padding (h);
+        if (bytes <= 4 || pos + (std::size_t) bytes > total)
+            break;
+        if ((int) hdr_sample_rate_hz (h) == hz)
+            samples += (double) hdr_frame_samples (h);
+        pos += (std::size_t) bytes;
+    }
+    if (pos < total && hz > 0)
+        samples += (double) (total - pos) * 8.0 / 128000.0 * hz * 1.05;
+    return samples;
+}
+}
+
 bool decode (const std::uint8_t* data, std::size_t size, Decoded& out, Timing timing)
+{
+    // round 190wx (W6-L-2): a stream longer than the memory left is refused, not a crash (bad_alloc ended LYNX)
+    try
+    {
+        return decodeImpl (data, size, out, timing);
+    }
+    catch (const std::bad_alloc&)
+    {
+        out = {};
+        out.outOfMemory = true;
+        return false;
+    }
+}
+
+namespace
+{
+bool decodeImpl (const std::uint8_t* data, std::size_t size, Decoded& out, Timing timing)
 {
     out = {};
     if (data == nullptr || size < 4)
@@ -202,8 +247,12 @@ bool decode (const std::uint8_t* data, std::size_t size, Decoded& out, Timing ti
 
         if (! reserved && info.bitrate_kbps > 0)
         {
-            const auto seconds = (double) total * 8.0 / (1000.0 * info.bitrate_kbps);
-            const auto estimate = (std::size_t) std::min (seconds * info.hz * 1.05 + 4096.0, 2.0e9);
+            // round 190wx (W6-L-2, field crash 6e571509): the first frame's bitrate is no measure of a VBR stream. An
+            // encoder writes silence at its lowest rate (32 kbps), so a 40-minute VBR mix that starts quietly reserved
+            // 4.25 GB from it and ended LYNX in bad_alloc. The frames are counted instead (a walk over their headers,
+            // no decoding: about 1 ms per 10 MB); where the walk stops (free format, damage) the rest of the file counts
+            // at no less than 128 kbps. Past the estimate the vectors grow on demand.
+            const auto estimate = (std::size_t) std::min (estimateSamples (buf, pos - (std::size_t) info.frame_bytes, total, info.hz), 4.0e8);
             out.left.reserve (estimate);
             if (out.info.channels > 1)
                 out.right.reserve (estimate);
@@ -268,6 +317,7 @@ bool decode (const std::uint8_t* data, std::size_t size, Decoded& out, Timing ti
     out.info.frames = (std::int64_t) out.left.size();
     return out.info.frames > 0;
 }
+} // namespace
 
 bool decodeReference (const std::uint8_t* data, std::size_t size, Decoded& out)
 {

@@ -5933,6 +5933,15 @@ public:
             return;
         }
 
+        if (args.contains ("--round190wxshot"))
+        {
+            // LYNX --round190wxshot <folder> (round 190wx): offscreen PNGs of the damaged-file box (English, pt-BR), the
+            // Plugin manager while a plugin's licence window waits for the user, and the LYNX extras page; the failed
+            // row's tooltip in <folder>/tooltips.txt (no window opens)
+            const auto i = args.indexOf ("--round190wxshot");
+            runRobust190wxShot (args[i + 1].unquoted());
+            return;
+        }
         if (args.contains ("--stabilityshot"))
         {
             // LYNX --stabilityshot <folder> (round 190gg): offscreen PNGs of the crash prompt, the plugin window's crash
@@ -19187,20 +19196,30 @@ private:
                 }
 
                 step ("state");
-                // hung child: the block returns in ~0.5 s, muted, and the plugin is marked dead
+                // hung child: muted, and the plugin is marked dead within ~0.5 s. Round 190wx: no block waits for it longer
+                // than about a block and a half (before, one block waited 0.5 s and the whole audio callback with it), so
+                // the blocks go on (silent) while LYNX waits for it to answer
                 lynx::hangSandboxedPluginForTest (proxy);
                 juce::Thread::sleep (200);
                 std::fill (l.begin(), l.end(), 1.0f);
                 std::fill (r.begin(), r.end(), 1.0f);
                 const auto hangStart = juce::Time::getMillisecondCounterHiRes();
                 voice.render (l.data(), r.data(), 4096, 0.0f, 0.0f);
+                auto longestBlockMs = juce::Time::getMillisecondCounterHiRes() - hangStart;
+                while (! lynx::isSandboxedPluginDead (proxy) && juce::Time::getMillisecondCounterHiRes() - hangStart < 3000.0)
+                {
+                    const auto t = juce::Time::getMillisecondCounterHiRes();
+                    voice.render (l.data(), r.data(), 512, 0.0f, 0.0f);
+                    longestBlockMs = std::max (longestBlockMs, juce::Time::getMillisecondCounterHiRes() - t);
+                    juce::Thread::sleep (10);
+                }
                 std::fill (l.begin(), l.end(), 0.0f);
                 std::fill (r.begin(), r.end(), 0.0f);
                 voice.render (l.data(), r.data(), 4096, 1.0f, 1.0f);
                 const auto hangMs = juce::Time::getMillisecondCounterHiRes() - hangStart;
                 const auto dead = lynx::isSandboxedPluginDead (proxy);
                 const auto hangPeak = peakOf();
-                report << "hung_ms=" << hangMs << " dead=" << (dead ? 1 : 0) << " peak_after=" << hangPeak << "\n";
+                report << "hung_ms=" << hangMs << " longest_block_ms=" << longestBlockMs << " dead=" << (dead ? 1 : 0) << " peak_after=" << hangPeak << "\n";
 
                 // crashed child (round 161): a second instance aborts; LYNX notices, mutes it and keeps running
                 bool crashOk = false;
@@ -19235,7 +19254,7 @@ private:
                 }
                 step ("crash");
 
-                ok = peak > 1e-4f && stateOk && dead && hangMs < 1500.0 && hangPeak == 0.0f && crashOk;
+                ok = peak > 1e-4f && stateOk && dead && hangMs < 1500.0 && longestBlockMs < 250.0 && hangPeak == 0.0f && crashOk;
             }
         }
 
@@ -42005,6 +42024,55 @@ private:
         typeAheadTest = std::make_unique<TypeAheadTest>();
         typeAheadTest->out = out;
         typeAheadTest->start();
+    }
+
+    void runRobust190wxShot (const juce::String& folder)
+    {
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const juce::File dir (folder);
+        dir.createDirectory();
+        juce::String tips;
+        {
+            lynx::AudioEngine offline (false);
+            const auto save = [&dir] (juce::Component& c, const juce::String& name) {
+                juce::Component frame;
+                frame.setSize (c.getWidth(), c.getHeight());
+                frame.setOpaque (true);
+                if (c.isOnDesktop())
+                    c.removeFromDesktop();
+                frame.addAndMakeVisible (c);
+                c.setTopLeftPosition (0, 0);
+                const auto image = lynx::shot::paint (frame, lynx::theme::panel);
+                const auto file = dir.getChildFile (name);
+                file.deleteFile();
+                juce::PNGImageFormat png;
+                if (auto out = file.createOutputStream())
+                    png.writeImageToStream (image, *out);
+                frame.removeChildComponent (&c);
+            };
+            const auto before = lynx::i18n::current();
+            for (const auto* lang : { "en", "pt-BR" })
+            {
+                lynx::i18n::apply (lang);
+                const auto text = lynx::ui::couldNotOpenText (juce::File ("/home/user/Music/Bien Duro.flp"), "damaged file: more than 4096 channels");
+                juce::AlertWindow box (lynx::tr ("Could not open"), text, juce::MessageBoxIconType::WarningIcon);
+                box.addButton (lynx::tr ("OK"), 1);
+                box.setSize (560, 260);
+                save (box, juce::String ("damaged-file-box-") + lang + ".png");
+                auto waiting = lynx::makePluginManagerPanelForShot (offline, "iZotope Ozone 11.vst3", "its module did not load: The specified module could not be found. (error 126)");
+                waiting->setSize (1100, 620);
+                save (*waiting, juce::String ("plugin-manager-waiting-") + lang + ".png");
+                tips << lang << ": " << lynx::pluginManagerFailedTooltip (*waiting).replace ("\n", " | ") << "\n";
+            }
+            lynx::i18n::apply (before);
+            lynx::SettingsHooks hooks;
+            auto extras = lynx::makeExtrasPage (offline, hooks, false);
+            extras->setSize (900, 2600);
+            save (*extras, "extras-page.png");
+        }
+        dir.getChildFile ("tooltips.txt").replaceWithText (tips);
+        setApplicationReturnValue (0);
+        quit();
     }
 
     void runStabilityShot (const juce::String& folder)

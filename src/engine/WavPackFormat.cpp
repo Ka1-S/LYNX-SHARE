@@ -51,12 +51,20 @@ WavPackAudioFormat::WavPackAudioFormat()
 juce::AudioFormatReader* WavPackAudioFormat::createReaderFor (juce::InputStream* source, bool deleteStreamIfOpeningFails)
 {
     std::unique_ptr<juce::InputStream> owned (source);
-    juce::MemoryBlock bytes;
-    if (source != nullptr)
-        source->readIntoMemoryBlock (bytes);
-
     DecodedAudio audio;
-    if (source == nullptr || ! decodeWavPack (static_cast<const std::uint8_t*> (bytes.getData()), bytes.getSize(), audio))
+    bool decoded = false;
+    try // (round 190wx: out of memory fails the load, it never ends LYNX)
+    {
+        juce::MemoryBlock bytes;
+        if (source != nullptr)
+            source->readIntoMemoryBlock (bytes);
+        decoded = source != nullptr && decodeWavPack (static_cast<const std::uint8_t*> (bytes.getData()), bytes.getSize(), audio);
+    }
+    catch (const std::bad_alloc&)
+    {
+        audio = {};
+    }
+    if (! decoded)
     {
         if (! deleteStreamIfOpeningFails && source != nullptr)
         {

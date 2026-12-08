@@ -93,6 +93,25 @@ def smoke_set(d: Path) -> list[Path]:
         "midi-division-zero.mid": b"MThd" + struct.pack(">IHHH", 6, 0, 1, 0) + b"MTrk" + struct.pack(">I", 12)
                                   + bytes([0, 0x90, 60, 100, 0x60, 0x80, 60, 0, 0, 0xFF, 0x2F, 0]),
     }
+    # FL Studio projects with event floods (G-5: 65,536 channels and patterns; G-6: a million mixer-insert events)
+    def flp(events: bytes) -> bytes:
+        version = b"20.8.4.0\0"
+        data = bytes([0xC7, len(version)]) + version + events
+        return b"FLhd" + struct.pack("<IhHH", 6, 0, 1, 96) + b"FLdt" + struct.pack("<I", len(data)) + data
+    flood = bytearray()
+    for k in range(65536):
+        flood += bytes([0x41, (k % 999) & 0xFF, (k % 999) >> 8, 0x40, k & 0xFF, k >> 8, 0x44, 1, 0])
+    files["flp-channel-flood.flp"] = flp(bytes(flood))
+    files["flp-insert-flood.flp"] = flp(bytes([0xEC, 0]) * 1_000_000)
+    # a zipped package whose sample unpacks to 1 GiB of zeros (G-8, about 1 MB)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        z.writestr("bomb/bomb.lynx", json.dumps({"format": "lynx-project", "version": 1, "bpm": 120.0, "channels": [], "patterns": [], "playlist": [], "mixer": []}))
+        with z.open("bomb/Samples/big.wav", "w", force_zip64=True) as w:
+            block = bytes(1 << 20)
+            for _ in range(1024):
+                w.write(block)
+    files["package-bomb-1g.zip"] = buf.getvalue()
     # a MIDI file of 1,000,000 note on / off pairs with running status (G-7, 3 MB)
     body = bytearray([0, 0x90])
     for _ in range(500_000):

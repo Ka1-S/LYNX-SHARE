@@ -3,6 +3,43 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
+## 0.1.35 beta (in progress)
+
+**Safer with damaged files and crashing plugins** (an audit of what a bad file or plugin can do to LYNX SHARE)
+- A damaged or hand-made file no longer crashes, hangs, fills the disk or takes all the memory. LYNX refuses it with one
+  message: the file is damaged or incomplete, nothing was changed, open a backup or an earlier copy, or ask for the file
+  again; the reader's own reason follows as a detail. This covers files nested tens of thousands of levels deep (.lynx,
+  .dawproject, .als, .mmp, GarageBand and JSON from the clipboard or an Online session), a .dawproject clip that refers
+  to itself, FL Studio projects flooded with channel, pattern or mixer events (LYNX keeps FL's own limits), MIDI files
+  of millions of notes (paired in one pass now, up to 4 million events) or without a time division, LMMS
+  Beat/Bassline clips a billion bars long, an Ableton set with a note at -10^30 beats, FL Studio Mobile clips repeated
+  without end, and a GarageBand project whose binary list names one object a million times.
+- A long VBR MP3 that starts with silence (most DJ mixes, podcasts and long recordings) no longer crashes LYNX when a
+  project, the Browser or a drag opens it: the decoder sized its memory from the first frame's bitrate (32 kbps for
+  silence), so a 40-minute mix asked for 4.25 GB. It now counts the frames first and reserves what decodes, and any
+  sample reader that runs out of memory fails that one file as unreadable instead of ending LYNX.
+- Samples and instruments: a WAV, RF64, FLAC, WavPack or Ogg file whose header claims hours or terabytes no longer
+  writes gigabytes of cache or asks for gigabytes of memory (the length is checked against the file, rates outside
+  1 kHz to 768 kHz are refused, a failed cache write stops at once); a SoundFont with too many presets or key zones, an
+  SF3 sample that points past its data, a DirectWave zone whose length wraps, an SFZ that includes itself, doubles its
+  #defines or names a folder as its sample: each is refused or left silent, never a crash.
+- A zipped project package is unpacked file by file with a budget (four times its size plus 2 GB, a file more than 200
+  times the package's size is refused as a zip bomb, links are not made), and the same package opened again reuses its
+  folder instead of unpacking a new copy. A .dawproject's embedded files are capped the same way.
+- Plugin scan: when a plugin shows a window while it is examined (a licence or first-run box), the scan waits for you, as
+  FL Studio does, instead of marking it as hung after 30 seconds; the window comes to the front, and the Plugin manager
+  says what it waits for, with a Skip button. A plugin whose file cannot be loaded at all (a missing runtime, the wrong
+  architecture) is listed as failed with the system's reason in its tooltip, instead of disappearing.
+- New LYNX extra, on by default: plugins that crashed on this computer before, and the few that crash most in LYNX's
+  crash reports (Serum 2, Vital, DecentSampler, LABS, ValhallaVintageVerb), run in a separate process, so a crash closes
+  that plugin and not your project (Settings › LYNX extras; off is FL Studio's way). A sandboxed plugin that stops
+  answering no longer stalls the whole audio for half a second: its own blocks go silent while LYNX waits for it.
+- MP3 exports carry the LAME tag (encoder delay and padding), so players and DAWs that read it play them without the
+  short silence at the start. MIDI import keeps the controllers (volume, pan, other CCs and pitch bend as event lanes)
+  and the time-signature changes, and a MIDI file with only a tempo map opens. FL Studio project export writes the
+  automation of FL's own plugins (Love Philter, Reeverb 2, LuxeVerb, Convolver, Patcher, native generators) back as FL
+  automation. Saving a project whose text holds a broken UTF-16 character (an FL comment) no longer fails.
+
 ## 0.1.34 beta
 
 Brought forward to fix the Linux crash of 0.1.33, with everything that was ready: LMMS projects, more of Ableton Live, a

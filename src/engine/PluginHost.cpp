@@ -2767,7 +2767,7 @@ bool childShowsWindow (const juce::File& result, bool bringToFront)
         auto& f = *reinterpret_cast<Find*> (data);
         DWORD owner = 0;
         GetWindowThreadProcessId (window, &owner);
-        if (owner == f.pid && IsWindowVisible (window) && GetWindow (window, GW_OWNER) == nullptr)
+        if (owner == f.pid && IsWindowVisible (window)) // (a licence box is often owned by a hidden window of its own)
         {
             f.window = window;
             return FALSE;
@@ -3175,7 +3175,7 @@ void PluginHost::rememberScanReason (const juce::String& file, const juce::Strin
     if (reasons[file] == reason)
         return;
     if (reason.isEmpty())
-        reasons.remove (file);
+        reasons.remove (juce::StringRef (file));
     else
         reasons.set (file, reason.replaceCharacters ("\t\r\n", "   "));
     if (! persistent)

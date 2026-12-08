@@ -77,13 +77,22 @@ juce::AudioFormatReader* Mp3AudioFormat::createReaderFor (juce::InputStream* sou
     if (! mp3::looksLikeMp3 (static_cast<const std::uint8_t*> (head.getData()), head.getSize()))
         return fail();
 
-    juce::MemoryBlock bytes;
-    source->setPosition (start);
-    source->readIntoMemoryBlock (bytes);
-    mp3::Decoded decoded;
-    if (! mp3::decode (static_cast<const std::uint8_t*> (bytes.getData()), bytes.getSize(), decoded) || decoded.left.empty())
+    // round 190wx (W6-L-2, field crash 6e571509): out of memory reading or decoding a long file fails the load (the
+    // caller's "can't read this file"), it never ends LYNX
+    try
+    {
+        juce::MemoryBlock bytes;
+        source->setPosition (start);
+        source->readIntoMemoryBlock (bytes);
+        mp3::Decoded decoded;
+        if (! mp3::decode (static_cast<const std::uint8_t*> (bytes.getData()), bytes.getSize(), decoded) || decoded.left.empty())
+            return fail();
+        return new Mp3Reader (std::move (decoded)); // the stream has been fully read: it can go
+    }
+    catch (const std::bad_alloc&)
+    {
         return fail();
-    return new Mp3Reader (std::move (decoded)); // the stream has been fully read: it can go
+    }
 }
 
 void registerAudioFormats (juce::AudioFormatManager& formats)

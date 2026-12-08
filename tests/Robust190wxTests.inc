@@ -126,3 +126,84 @@ TEST (robust190wx_json_from_files_goes_through_safejson)
     for (const auto& o : offenders)
         std::printf ("  juce::JSON::parse outside engine/SafeJson.h: %s\n", o.c_str());
 }
+
+#include "core/ApexLimiter.h"
+#include "core/FlpExport.h"
+#include "core/FruityDynamics.h"
+#include "flp/Flp.h"
+
+TEST (robust190wx_flp_export_keeps_the_master_apex_limiter_as_fruity_limiter)
+{
+    // W5 G-flpExport gap 2: the Master's Apex Limiter (the demos' last stage, +5 dB into a -1.1 dB ceiling) was left out,
+    // so the export played up to its gain quieter in FL and in LYNX (Sunrise -3.3 dB). It goes as FL's Fruity Limiter with
+    // its gain, ceiling, attack and release.
+    using namespace lynx;
+    auto song = Song::makeDefault();
+    auto apexSlot = makeEffectSlot (EffectKind::apexLimiter);
+    apexSlot.params[(std::size_t) apex::pGain] = 5.0f / 30.0f;
+    apexSlot.params[(std::size_t) apex::pCeiling] = (30.0f - 1.1f) / 30.0f;
+    song.mixer[0].effects.push_back (apexSlot);
+    flpexport::Options options;
+    flpexport::Report report;
+    const auto bytes = flpexport::exportFlp (song, options, report);
+    const auto project = flp::parseProject (bytes);
+    const flp::MixerInsert::Slot* limiter = nullptr;
+    for (const auto& insert : project.mixer)
+        if (insert.index == 0)
+            for (const auto& slot : insert.slots)
+                if (slot.plugin == "Fruity Limiter")
+                    limiter = &slot;
+    CHECK (limiter != nullptr);
+    if (limiter == nullptr)
+        return;
+    const auto state = fldyn::parseLimiter (limiter->state);
+    CHECK (state.has_value());
+    if (! state)
+        return;
+    const auto db = [] (double g) { return 20.0 * std::log10 (g); };
+    const auto gain = (std::pow (7.0, state->p[0] / 1000.0) - 1.0) / 6.0, ceiling = (std::pow (3.0, state->p[2] / 1000.0) - 1.0) / 2.0;
+    CHECK (std::abs (db (gain) - 5.0) < 0.05);
+    CHECK (std::abs (db (ceiling) + 1.1) < 0.05);
+    CHECK (state->exactCeiling);
+    for (const auto& line : report.dropped)
+        CHECK (line.find ("Apex Limiter") == std::string::npos);
+}
+
+#include "core/Mp3Decoder.h"
+#include "core/Mp3Encoder.h"
+
+TEST (robust190wx_vbr_mp3_starting_quiet_reserves_what_it_decodes)
+{
+    // W6-L-2 (field crash 6e571509 on 0.1.34): the decoder sized its output from the FIRST frame's bitrate. A VBR file
+    // starts its silence at 32 kbps, so a 40-minute mix reserved 4.25 GB and LYNX ended in bad_alloc. Here: 2 s of
+    // silence at 32 kbps, then 20 s of noise at 320 kbps (the old estimate: 10× what decodes).
+    using namespace lynx;
+    std::vector<std::uint8_t> bytes;
+    for (const auto& [kbps, seconds, loud] : { std::tuple { 32, 2, false }, std::tuple { 320, 20, true } })
+    {
+        Mp3Encoder encoder;
+        std::string error;
+        CHECK (encoder.open (44100, 44100, 2, kbps, error));
+        std::vector<std::uint8_t> part;
+        std::vector<float> l (44100), r (44100);
+        std::uint32_t seed = 12345;
+        for (int s = 0; s < seconds; ++s)
+        {
+            for (std::size_t i = 0; i < l.size(); ++i)
+            {
+                seed = seed * 1664525u + 1013904223u;
+                l[i] = loud ? 0.4f * ((float) (seed >> 8) / 16777216.0f - 0.5f) : 0.0f;
+                r[i] = -l[i];
+            }
+            CHECK (encoder.encode (l.data(), r.data(), (int) l.size(), part));
+        }
+        CHECK (encoder.finish (part));
+        bytes.insert (bytes.end(), part.begin(), part.end());
+    }
+    mp3::Decoded decoded;
+    CHECK (mp3::decode (bytes.data(), bytes.size(), decoded));
+    CHECK (decoded.left.size() > (std::size_t) (21 * 44100));
+    CHECK (decoded.left.capacity() <= decoded.left.size() + decoded.left.size() / 4);
+    CHECK (decoded.right.capacity() <= decoded.right.size() + decoded.right.size() / 4);
+    CHECK (! decoded.outOfMemory);
+}

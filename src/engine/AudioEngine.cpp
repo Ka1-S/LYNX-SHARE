@@ -5251,6 +5251,12 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
     const auto bandFolder = ProjectPackage::garageBandPackage (file);
     {
         const loadtrace::Scope timing ("read_project");
+        // (round 190wx, W5: a project file past 1 GB is not one; the readers' values cost 10 to 50 times the file)
+        if (bandFolder == juce::File() && ! file.hasFileExtension ("zip") && file.getSize() > (1ll << 30))
+        {
+            out.error = utf8 (saferead::damaged ("the file is larger than 1 GB").c_str());
+            return;
+        }
         if (bandFolder == juce::File() && ! file.loadFileAsData (data))
         {
             out.error = utf8 ("could not read the file");

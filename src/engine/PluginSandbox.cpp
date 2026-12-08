@@ -736,7 +736,7 @@ public:
             process->tell (message.setProperty ("slot", slot, nullptr));
     }
 
-    // Round 190wx (C12): a block on the live audio thread waits for the child at most `waitMs` (a few block periods).
+    // Round 190wx (C12): a block on the live audio thread waits for the child at most `waitMs` (about a block and a half).
     // A child that misses it is "late": its block is silence, the shared block stays its own until its answer comes
     // (catchUp, at the next blocks), and only a child late for `hungAfterMs` in all is marked as not responding. Before,
     // one block waited up to 500 ms, and the whole audio callback (every other track) stalled with it.
@@ -1072,8 +1072,10 @@ public:
         // round 190wx: the child is still on an earlier block: this one is silence until it answers (see runBlockShort)
         const auto realtime = ! isNonRealtime();
         const auto blockMs = 1000.0 * frames / std::max (1.0, getSampleRate());
-        const auto waitMs = realtime ? juce::jlimit (20, 500, (int) std::ceil (3.0 * blockMs)) : 30000;
-        if (session->isLate() && ! session->catchUp (waitMs))
+        // (live: about one and a half blocks, the most the callback can give before every track glitches; a late child is
+        // then only polled, so the callback never waits on it again until it has answered)
+        const auto waitMs = realtime ? juce::jlimit (5, 500, (int) std::ceil (1.5 * blockMs)) : 30000;
+        if (session->isLate() && ! session->catchUp (0))
         {
             buffer.clear();
             midi.clear();

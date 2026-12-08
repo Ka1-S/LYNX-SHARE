@@ -13,6 +13,13 @@ namespace flp
 {
 namespace
 {
+// round 190wx (W5): one warning per malformed event made 3 file bytes into ~70 bytes of text: the first 1000 are kept
+void warn (Project& project, std::string text)
+{
+    if (project.warnings.size() < 1000)
+        project.warnings.push_back (std::move (text));
+}
+
 // Event IDs (names describe the meaning, they do not follow any API)
 enum : std::uint32_t
 {
@@ -546,7 +553,7 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
     project.header = reader.header();
 
     if (project.header.format != 0 && kind == FileKind::project)
-        project.warnings.push_back ("format " + std::to_string (project.header.format) + " is not a project");
+        warn (project, "format " + std::to_string (project.header.format) + " is not a project");
 
     // Events are contextual: a NewChannel/NewPattern/Arrangement determines
     // who the following events belong to, until the next selector.
@@ -1174,7 +1181,7 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
 
                 if (e.data.size() % noteRecordSize != 0)
                 {
-                    project.warnings.push_back ("notes of pattern " + std::to_string (currentPattern)
+                    warn (project, "notes of pattern " + std::to_string (currentPattern)
                                                 + " have an unexpected size; ignored");
                     break;
                 }
@@ -1355,7 +1362,7 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
 
                 if (recordSize == 0)
                 {
-                    project.warnings.push_back ("playlist items with unexpected size; ignored");
+                    warn (project, "playlist items with unexpected size; ignored");
                     break;
                 }
 
@@ -1621,7 +1628,7 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
 
                 if (automationHeaderSize + (std::size_t) count * automationPointSize > e.data.size())
                 {
-                    project.warnings.push_back ("automation of channel " + std::to_string (currentChannel) + " truncated; ignored");
+                    warn (project, "automation of channel " + std::to_string (currentChannel) + " truncated; ignored");
                     break;
                 }
 
@@ -1819,7 +1826,7 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
     if (mixerOverflow && project.mixer.size() > (std::size_t) maxFlpInserts)
     {
         project.mixer.pop_back();
-        project.warnings.push_back ("mixer inserts past FL's 127 ignored");
+        warn (project, "mixer inserts past FL's 127 ignored");
     }
 
     if (mixerPreset)

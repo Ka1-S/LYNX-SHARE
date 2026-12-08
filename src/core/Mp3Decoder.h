@@ -40,6 +40,7 @@ struct Decoded
 {
     Info info;
     std::vector<float> left, right; // right empty for mono files
+    bool outOfMemory = false;       // (round 190wx) decode() failed: the stream needs more memory than is left
 };
 
 // Whether the bytes look like an MPEG audio stream: an ID3v2 tag, or (in the first `size` bytes) a frame header

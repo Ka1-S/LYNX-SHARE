@@ -64,12 +64,19 @@ juce::AudioFormatReader* NcwAudioFormat::createReaderFor (juce::InputStream* sou
     if (source->read (head, (int) sizeof (head)) != (int) sizeof (head) || ! ncw::isNcw (head, sizeof (head))
         || source->getTotalLength() > ((juce::int64) 1 << 31))
         return fail();
-    source->setPosition (start);
-    juce::MemoryBlock bytes;
-    source->readIntoMemoryBlock (bytes);
-    ncw::Decoded decoded;
-    if (! ncw::decode (static_cast<const std::uint8_t*> (bytes.getData()), bytes.getSize(), decoded) || decoded.channels.empty())
+    try // (round 190wx: out of memory fails the load, it never ends LYNX)
+    {
+        source->setPosition (start);
+        juce::MemoryBlock bytes;
+        source->readIntoMemoryBlock (bytes);
+        ncw::Decoded decoded;
+        if (! ncw::decode (static_cast<const std::uint8_t*> (bytes.getData()), bytes.getSize(), decoded) || decoded.channels.empty())
+            return fail();
+        return new NcwReader (std::move (decoded)); // the stream has been fully read: it can go
+    }
+    catch (const std::bad_alloc&)
+    {
         return fail();
-    return new NcwReader (std::move (decoded)); // the stream has been fully read: it can go
+    }
 }
 } // namespace lynx

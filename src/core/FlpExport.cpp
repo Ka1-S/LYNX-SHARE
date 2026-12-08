@@ -45,7 +45,9 @@
 #include "core/Transmitter.h"
 #include "core/Vocodex.h"
 #include "core/KeyRegions.h"
-#include "core/ConvolverFx.h" // round 190wx: the exact engines whose automation goes back with FL's control numbers
+#include "core/ApexLimiter.h"
+#include "core/ConvolverFx.h"
+#include "core/FruityDynamics.h" // round 190wx: the exact engines whose automation goes back with FL's control numbers
 #include "core/LovePhilter.h"
 #include "core/LuxeVerb.h"
 #include "core/Reeverb2.h"
@@ -266,10 +268,39 @@ const std::uint8_t parametricEq2Default[354] = {
 };
 
 // option B's clean mappings: the LYNX effect → an FL plugin with its state
+// Round 190wx (W5 G-flpExport gap 2): LYNX's Apex Limiter as FL's Fruity Limiter with its gain, ceiling, attack
+// (Apex's look-ahead) and release. On the Master, where no render can stand in for it, it was left out, and the export
+// played up to its gain quieter (Sunrise: -3.3 dB in FL and in LYNX; the demos' last stage adds about 5 dB). FL's laws
+// (core/FruityDynamics.cpp): gain (7^x - 1) / 6 and ceiling (3^x - 1) / 2 for x = raw / 1000; attack 2·(501^(r/10^4) - 1)
+// ms, release twice that.
+EffectParams fruityLimiterFromApex (const EffectParams& apexParams)
+{
+    EffectParams p {};
+    for (int i = 0; i < fldyn::limiterControls; ++i)
+        p[(std::size_t) i] = fldyn::normalised (fldyn::limiterDefault[(std::size_t) i], fldyn::limiterMin[(std::size_t) i], fldyn::limiterMax[(std::size_t) i]);
+    const auto set = [&p] (int i, double raw) {
+        const auto r = (int) std::lround (std::clamp (raw, (double) fldyn::limiterMin[(std::size_t) i], (double) fldyn::limiterMax[(std::size_t) i]));
+        p[(std::size_t) i] = fldyn::normalised (r, fldyn::limiterMin[(std::size_t) i], fldyn::limiterMax[(std::size_t) i]);
+    };
+    const auto gainDb = 30.0 * std::clamp ((double) apexParams[(std::size_t) apex::pGain], 0.0, 1.0);
+    const auto ceilingDb = -30.0 + 30.0 * std::clamp ((double) apexParams[(std::size_t) apex::pCeiling], 0.0, 1.0);
+    const auto lookaheadMs = 5.0 * std::clamp ((double) apexParams[(std::size_t) apex::pLookahead], 0.0, 1.0);
+    const auto releaseMs = std::pow (1000.0, std::clamp ((double) apexParams[(std::size_t) apex::pRelease], 0.0, 1.0));
+    set (0, 1000.0 * std::log (6.0 * std::pow (10.0, gainDb / 20.0) + 1.0) / std::log (7.0));
+    set (2, 1000.0 * std::log (2.0 * std::pow (10.0, ceilingDb / 20.0) + 1.0) / std::log (3.0));
+    set (3, 10000.0 * std::log (lookaheadMs / 2.0 + 1.0) / std::log (501.0));
+    set (5, 10000.0 * std::log (releaseMs / 4.0 + 1.0) / std::log (501.0));
+    p[(std::size_t) fldyn::limiterControls] = 1.0f; // (the ceiling exactly: Apex's is a brick wall)
+    return p;
+}
+
 std::optional<std::pair<std::string, std::vector<std::uint8_t>>> substituteFor (const EffectSlot& slot)
 {
     if (slot.kind == EffectKind::limiter)
         return std::pair { std::string ("Fruity Limiter"), std::vector<std::uint8_t> (std::begin (fruityLimiterDefault), std::end (fruityLimiterDefault)) };
+    if (slot.kind == EffectKind::apexLimiter) // (round 190wx)
+        return std::pair { std::string ("Fruity Limiter"),
+                           flstate::limiter (fruityLimiterFromApex (slot.params), std::vector<std::uint8_t> (std::begin (fruityLimiterDefault), std::end (fruityLimiterDefault))) };
     return std::nullopt;
 }
 
@@ -1643,7 +1674,16 @@ struct Converter
             }
             if (! id && src.target.kind != AutomationTargetKind::none)
             {
-                report.dropped.push_back ("Automation '" + src.name + "': its target has no FL equivalent");
+                // (round 190wx: an FL plugin's own parameter that LYNX's engine of it doesn't number as FL does is not "no
+                // FL equivalent", W5 G-flpExport: the text said so for Love Philter, Reeverb 2 and Harmless)
+                const auto flPlugin = (src.target.kind == AutomationTargetKind::effectParam && slotPlugin.count ({ src.target.index, src.target.slot }) > 0
+                                       && slotPlugin.at ({ src.target.index, src.target.slot }) != "Fruity Wrapper")
+                                      || (src.target.kind == AutomationTargetKind::channelParam && src.target.index >= 0 && src.target.index < (int) out.channels.size()
+                                          && ! out.channels[(std::size_t) src.target.index].pluginName.empty()
+                                          && out.channels[(std::size_t) src.target.index].pluginName != "Fruity Wrapper");
+                report.dropped.push_back ("Automation '" + src.name + "': "
+                                          + (flPlugin ? std::string ("LYNX's engine of this FL plugin has no FL parameter number for its target")
+                                                      : std::string ("its target has no FL equivalent")));
                 continue;
             }
             // (no target at all: FL's own unlinked automation clip, kept as one)
@@ -2182,7 +2222,8 @@ struct Converter
                 {
                     slot.plugin = sub->first;
                     slot.state = sub->second;
-                    report.substituted.push_back (label + effectInfo (fx.kind).name + " → " + sub->first + " (FL's defaults)");
+                    report.substituted.push_back (label + effectInfo (fx.kind).name + " → " + sub->first
+                                                  + (fx.kind == EffectKind::apexLimiter ? " (its gain, ceiling, attack and release)" : " (FL's defaults)"));
                 }
                 if (slot.plugin.empty())
                 {

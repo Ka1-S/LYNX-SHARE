@@ -329,7 +329,20 @@ std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce
         reader->lengthInSamples = std::min (reader->lengthInSamples, framesFileCanHold (file, *reader));
         return reader;
     };
-    return checked ([&]() -> std::unique_ptr<juce::AudioFormatReader> {
+    // round 190wx (W6-L-2): every reader that decodes up front (MP3, FL's Ogg, WavPack, NCW) can run out of memory on
+    // a long file; that fails this file's load as unreadable, it never ends LYNX (field crash 6e571509: bad_alloc out of
+    // the MP3 reader while a project opened)
+    const auto guarded = [&checked] (auto&& open) -> std::unique_ptr<juce::AudioFormatReader> {
+        try
+        {
+            return checked (open());
+        }
+        catch (const std::bad_alloc&)
+        {
+            return nullptr;
+        }
+    };
+    return guarded ([&]() -> std::unique_ptr<juce::AudioFormatReader> {
 
     // round 190ud (issue #375): M4A / AAC. macOS: JUCE's CoreAudioFormat reads them (by extension); elsewhere the app's
     // decoder writes a cached WAV. Never tried by content: no other reader here reads MPEG-4, and an ADTS stream could
@@ -365,7 +378,7 @@ std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce
     }
 
     return nullptr;
-    }());
+    });
 }
 
 namespace

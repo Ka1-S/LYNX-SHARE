@@ -1,5 +1,6 @@
 #include "core/FlPatcher.h"
 
+#include <unordered_map>
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -284,9 +285,14 @@ std::optional<PatcherGraph> parsePatcher (const std::vector<std::uint8_t>& state
     // positions: the nodes by id; the first two others are the I/O nodes (input, then output)
     {
         int io = 0;
+        // (round 190wx, W5: an id → node map; a find per position was O(positions × nodes), 2.5e11 compares in 28 MB)
+        std::unordered_map<std::uint64_t, std::size_t> byId;
+        for (std::size_t k = 0; k < graph.nodes.size(); ++k)
+            byId.emplace (graph.nodes[k].id, k);
         for (const auto& [nodeId, xy] : positions)
         {
-            auto node = std::find_if (graph.nodes.begin(), graph.nodes.end(), [nodeId = nodeId] (const PatcherNode& n) { return n.id == nodeId; });
+            const auto found = byId.find ((std::uint64_t) nodeId);
+            auto node = found != byId.end() ? graph.nodes.begin() + (std::ptrdiff_t) found->second : graph.nodes.end();
             if (node != graph.nodes.end() && nodeId != 0)
             {
                 node->x = xy.first;

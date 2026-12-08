@@ -470,6 +470,16 @@ private:
 
     void backgroundClicked (const juce::MouseEvent&) override { table.deselectAllRows(); }
 
+public:
+    // (round 190wx, --round190wxshot) the Status tooltip of the first failed row shown
+    juce::String failedTooltipForShot()
+    {
+        for (int row = 0; row < (int) visible.size(); ++row)
+            if (const auto* r = rowAt (row); r != nullptr && r->status == prefs::PluginStatus::failed)
+                return getCellTooltip (row, statusColumn);
+        return {};
+    }
+
     juce::String getCellTooltip (int row, int column) override
     {
         const auto* r = rowAt (row);
@@ -485,7 +495,7 @@ private:
         if (column == statusColumn && r->status == prefs::PluginStatus::failed)
         {
             // round 190wx (C14): why, when the scan knows it (the engine's English detail, as the error boxes' "Detail")
-            const auto why = host.scanFailureReason (u8 (r->file));
+            const auto why = persistent ? host.scanFailureReason (u8 (r->file)) : shotReason;
             return tr ("The scan couldn't load this file (it crashed, hung or isn't a plugin). Right-click > Try again.")
                    + (why.isEmpty() ? juce::String() : "\n" + tr ("Detail: {0}", { why }));
         }
@@ -623,9 +633,18 @@ private:
                               });
     }
 
+public:
+    juce::String shotWaitingFor, shotReason; // (round 190wx: --round190wxshot)
+
     void updateScan()
     {
-        const auto state = persistent ? host.backgroundScan() : PluginHost::ScanState {};
+        auto state = persistent ? host.backgroundScan() : PluginHost::ScanState {};
+        if (! persistent && shotWaitingFor.isNotEmpty())
+        {
+            state.running = state.waitingForWindow = true;
+            state.progress = 0.42f;
+            state.file = shotWaitingFor;
+        }
         progressValue = state.progress;
         if (progress.isVisible() != state.running)
         {
@@ -692,5 +711,22 @@ void showPluginManager (AudioEngine& engine, std::function<void()> onFolders)
 std::unique_ptr<juce::Component> makePluginManagerPanel (AudioEngine& engine, bool persistent, std::function<void()> onFolders)
 {
     return std::make_unique<PluginManagerPanel> (engine, persistent, std::move (onFolders));
+}
+
+std::unique_ptr<juce::Component> makePluginManagerPanelForShot (AudioEngine& engine, const juce::String& waitingFor, const juce::String& failedReason)
+{
+    auto panel = std::make_unique<PluginManagerPanel> (engine, false, std::function<void()> {});
+    panel->shotWaitingFor = waitingFor;
+    panel->shotReason = failedReason;
+    panel->updateScan();
+    panel->resized();
+    return panel;
+}
+
+juce::String pluginManagerFailedTooltip (juce::Component& panel)
+{
+    if (auto* p = dynamic_cast<PluginManagerPanel*> (&panel))
+        return p->failedTooltipForShot();
+    return {};
 }
 } // namespace lynx
