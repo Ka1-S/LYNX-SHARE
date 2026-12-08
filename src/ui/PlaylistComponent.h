@@ -405,6 +405,28 @@ public:
     int dropLaneTrackForCheck() const { return dropLaneTrack(); }
     juce::Rectangle<int> trackIoForCheck (int track) const { return trackIo (track); }
     bool simpleNameHitForCheck (int track, juce::Point<int> p) const { return simpleNameHit (track, p); }
+    // (round 190wm, #470 checks: the header's own controls under `p`, "" when none)
+    juce::String headerPartsAtForCheck (int track, juce::Point<int> p) const
+    {
+        juce::StringArray parts;
+        const auto at = [&] (const char* name, juce::Rectangle<int> r) { if (r.contains (p)) parts.add (name); };
+        at ("led", trackLed (track).expanded (3));
+        at ("arm", trackArm (track).expanded (2));
+        at ("input", trackInput (track).expanded (2));
+        at ("arrow", trackArrow (track));
+        at ("volume", trackVolume (track).expanded (0, 4));
+        at ("pan", trackPan (track).expanded (2));
+        at ("solo", trackSolo (track));
+        at ("fx", trackFx (track));
+        at ("shared", trackSharedMark (track));
+        at ("audition", trackAudition (track).expanded (2));
+        at ("version", trackVersionChip (track));
+        at ("automenu", simpleAutomation ? simpleAutoMenu (track) : juce::Rectangle<int>());
+        at ("lanearrow", trackLaneArrow (track).expanded (2));
+        if (const auto it = simpleIconBoxes.find (track); it != simpleIconBoxes.end())
+            at ("icon", it->second.expanded (2));
+        return parts.joinIntoString (",");
+    }
     bool resizingForCheck (int track) const { return drag == Drag::trackResize && resizeTrack == track; } // (round 190vm, #428)
     void endResizeForCheck() { drag = Drag::none; resizeTrack = -1; }
     bool onInsertRowForCheck (int track, juce::Point<int> p) const { return trackInserts (track).contains (p) && insertsItemAt (track, p) != -1; }

@@ -200,8 +200,19 @@
                 }
                 // elsewhere on the Instrument track's header (right of its name, left of M): its notes, as its clip opens
                 const auto name = boxes.at (keys);
-                const auto beside = juce::Point<int> (name.getRight() - 4, name.getCentreY());
-                check ("#470: right of a short name is not the name", ! playlist.simpleNameHitForCheck (keys, beside));
+                // right of the short name "Keys", on none of the header's controls (other checks of --selftest may have
+                // left switches on that add some: an input, a version chip...)
+                auto beside = juce::Point<int> (name.getRight() - 4, name.getCentreY());
+                for (int x = name.getRight() - 4; x > name.getX(); x -= 2)
+                    if (const juce::Point<int> q { x, name.getCentreY() };
+                        ! playlist.simpleNameHitForCheck (keys, q) && playlist.headerPartsAtForCheck (keys, q).isEmpty())
+                    {
+                        beside = q;
+                        break;
+                    }
+                check ("#470: right of a short name is not the name", ! playlist.simpleNameHitForCheck (keys, beside)
+                                                                         && playlist.headerPartsAtForCheck (keys, beside).isEmpty(),
+                       playlist.headerPartsAtForCheck (keys, beside));
                 notesOpened = -1;
                 closeModals();
                 const auto modalBefore = modalName();
