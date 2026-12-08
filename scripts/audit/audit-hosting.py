@@ -149,6 +149,10 @@ def cmd_run(a):
                 os.remove(f)
         prof = os.path.join(a.profiles or a.out, "prof", name)
         os.makedirs(prof, exist_ok=True)
+        if a.plugin_folders:  # LYNX's own extra plugin folders (Settings): the sandbox child finds LV2 bundles only there
+            os.makedirs(os.path.join(prof, "LYNX"), exist_ok=True)
+            with open(os.path.join(prof, "LYNX", "plugin-folders.txt"), "w") as pf:
+                pf.write("\n".join(x for x in a.plugin_folders.split(os.pathsep) if x) + "\n")
         if a.windows:
             rc, secs, tail, timed_out = run_one_windows(a.app, plugin, out_json, a.cases, a.timeout, prof, a.gui_lock_pid,
                                                         a.round, a.reason)
@@ -262,7 +266,8 @@ esac
         open(lst, "w").write(f"{td}/good.clap\n{td}/crash.clap\n{td}/hang.vst3\n")
         out = os.path.join(td, "out")
         ns = argparse.Namespace(app=fake, list=lst, out=out, cases="scan", timeout=3, tag="selftest", windows=False,
-                                quietwait=None, profiles=None, gui_lock_pid=0, round="190ww", reason="", max_seconds=0)
+                                quietwait=None, profiles=None, gui_lock_pid=0, round="190ww", reason="", max_seconds=0,
+                                plugin_folders="")
         cmd_run(ns)
         rows, per, problems = summarize([out])
         st = sorted(r["status"] for r in rows)
@@ -292,6 +297,7 @@ def main(argv):
     r.add_argument("--gui-lock-pid", type=int, default=0)
     r.add_argument("--round", default="190ww")
     r.add_argument("--reason", default="")
+    r.add_argument("--plugin-folders", default="", help="extra plugin folders written to each profile's plugin-folders.txt (os.pathsep-separated)")
     r.add_argument("--profiles", default=None, help="folder for per-plugin profiles (Windows: under E:\\lynx-work\\<round>)")
     r.add_argument("--quietwait", default="/mnt/e/lynx-work/coord-scripts/quietwait.sh")
     r.add_argument("--max-seconds", type=int, default=0, help="stop starting new plugins after this long (GUI-lock holds)")
