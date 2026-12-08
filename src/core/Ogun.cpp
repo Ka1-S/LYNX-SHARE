@@ -2241,9 +2241,7 @@ public:
         quietFor = quietNeeded;
         pool.reserve (maxVoices);
         order.reserve (maxVoices);
-        // round 190wv (W4 P15, M-nativeCpu): 16 voices made here (UI thread) — with 4, a chord or a fast phrase grew the
-        // pool from the audio thread (nativebench: 104 allocations in 2 s, block spikes 12x the median)
-        grow (std::min (16, maxVoices));
+        grow (std::min (4, maxVoices));
     }
 
     const Patch& patch() const noexcept { return *pt; }
