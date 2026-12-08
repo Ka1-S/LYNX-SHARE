@@ -255,6 +255,7 @@
                     server.sums = "1111111111111111111111111111111111111111111111111111111111111111  " + server.assetName + "\n";
                 }
                 error = downloader::installBlocking ({}, {}, true);
+                got.reset(); // (loadFileAsData appends)
                 own.loadFileAsData (got);
                 check ("update: a checksum that doesn't match installs nothing", error.isNotEmpty() && got == server.asset
                                                                                        && downloader::loadSettings().installedTag == "2026.12.06",
@@ -439,12 +440,20 @@
             show (*c);
             both (*c, "install-progress");
         }
+        // (the page on the Settings window's background, as it shows there)
+        struct Backed final : public juce::Component
         {
-            auto page = downloader::makeSettingsPage();
-            page->setSize (760, 420);
-            show (*page);
+            std::unique_ptr<juce::Component> page;
+            explicit Backed (std::unique_ptr<juce::Component> p) : page (std::move (p)) { addAndMakeVisible (*page); }
+            void paint (juce::Graphics& g) override { g.fillAll (theme::colour::bg2); }
+            void resized() override { page->setBounds (getLocalBounds()); }
+        };
+        {
+            Backed page (downloader::makeSettingsPage());
+            page.setSize (760, 420);
+            show (page);
             settle (300);
-            both (*page, "settings-not-installed");
+            both (page, "settings-not-installed");
         }
         {
             // LYNX's copy, as after Install (a copy of LYNX answers --version)
@@ -455,11 +464,11 @@
             downloader::toolsFolder().createDirectory();
             juce::File::getSpecialLocation (juce::File::currentExecutableFile).createSymbolicLink (downloader::ownProgram(), true);
             // (Windows without the right to make links: the page then shows "Not installed")
-            auto page = downloader::makeSettingsPage();
-            page->setSize (760, 420);
-            show (*page);
+            Backed page (downloader::makeSettingsPage());
+            page.setSize (760, 420);
+            show (page);
             settle (2500); // (the version query)
-            both (*page, "settings-installed");
+            both (page, "settings-installed");
         }
         // the panel while a page downloads, and the tune offer's notice
         {
@@ -546,9 +555,11 @@
             {
                 settle (50);
                 const auto s = analysesample::panelState (*panel);
-                if (field (s, "fetching") == "0" && (analysesample::panelReady (*panel) || s.contains ("status=")))
-                    if (t > 500)
-                        break;
+                if (analysesample::panelReady (*panel))
+                    break;
+                // (an error: nothing runs, no file is analysed)
+                if (t > 3000 && field (s, "fetching") == "0" && ! s.contains ("file=") && ! juce::ModalComponentManager::getInstance()->getNumModalComponents())
+                    break;
             }
             const auto state = analysesample::panelState (*panel);
             log << "get: " << juce::String ((juce::Time::getMillisecondCounterHiRes() - t1) / 1000.0, 1) << " s\n" << state << "\n";

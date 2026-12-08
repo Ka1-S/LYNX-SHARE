@@ -658,7 +658,7 @@ private:
                                                  });
             juce::MessageManager::callAsync ([safe = panel, r, u = url] {
                 if (safe != nullptr)
-                    safe->fetched (u, r.error, r.saved, (int) r.kind);
+                    safe->fetched (u, r.error, r.saved, (int) r.kind, true);
             });
         }
         juce::Component::SafePointer<Panel> panel;
@@ -824,11 +824,23 @@ private:
             stopTimer();
     }
 
-    void fetched (const juce::String& url, const juce::String& error, const juce::File& saved, int errorKind = 0)
+    void fetched (const juce::String& url, const juce::String& error, const juce::File& saved, int errorKind = 0, bool viaDownloader = false)
     {
         stopTimer();
         getButton.setButtonText (tr ("Get"));
         getButton.setEnabled (true);
+       #if LYNX_DOWNLOADER
+        // round 190xa: a page whose address ends like an audio file (a media site's file page: ".../File:Song.ogg") brought
+        // a web page, not the file: the downloader reads such pages
+        if (! viaDownloader && error == tr ("The link did not bring an audio file, so nothing was kept.")
+            && sampleanalysis::archiveIdentifier (url.toStdString()).empty())
+        {
+            fetchWithDownloader (url);
+            return;
+        }
+       #else
+        juce::ignoreUnused (viaDownloader);
+       #endif
         if (error.isNotEmpty())
         {
             status.setText (error, juce::dontSendNotification);
