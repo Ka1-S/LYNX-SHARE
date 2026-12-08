@@ -175,7 +175,7 @@ public:
                                   juce::dontSendNotification);
         }
         else
-            flStatus.setText (tr ("FL Studio was not found on this PC. .flp projects still open; their plugins are found by scanning."),
+            flStatus.setText (tr ("FL Studio isn't on this PC: .flp projects still open, and a plugin scan finds their plugins."),
                               juce::dontSendNotification);
         flStatus.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         flStatus.setMinimumHorizontalScale (1.0f);
