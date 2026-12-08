@@ -56,8 +56,8 @@ Mixer	pl	Mixer | mikser	proper name; ścieżka miksera (doc)
 Mixer	tr	Mixer
 Mixer	ja	ミキサー
 Mixer	ko	믹서
-Mixer	zh-Hans	混音器	FL Studio's Chinese term (Image-Line manual); one name: not 混音台 / 调音台 (调音台 = an analog console)
-Mixer	zh-Hant	混音器
+Mixer	zh-Hans	混音器 | 混音插入轨 | 混音轨道	FL Studio's Chinese term (Image-Line manual); one name: not 混音台 / 调音台 (调音台 = an analog console)
+Mixer	zh-Hant	混音器 | 混音插入軌 | 混音軌道
 Mixer	id	Mixer
 Mixer	nl	Mixer
 Browser	-	web browser	not this term
@@ -88,6 +88,8 @@ Pattern	-	tap pattern	not this term
 Pattern	-	gate pattern	not this term
 Pattern	-	= patterns	not this term
 Pattern	-	patterns not	not this term
+Pattern	-	step pattern	not this term
+Pattern	-	gated step pattern	not this term
 Pattern	pt-BR	pattern	FL pattern (not a generic rhythm / gate pattern)
 Pattern	es	patrón
 Pattern	fr	pattern
@@ -278,6 +280,9 @@ Delay	-	p. delay	not this term
 Delay	-	-delay)	not this term
 Delay	-	delay line	not this term
 Delay	-	delay-line	not this term
+Delay	-	delay compensated	not this term
+Delay	-	delays the notes	not this term
+Delay	-	delay playback	not this term
 Delay	pt-BR	delay | atraso	the delay EFFECT (and a delay time); not latency
 Delay	es	delay | retardo
 Delay	fr	delay | délai | retard
