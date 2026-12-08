@@ -635,6 +635,7 @@ private:
     // round 190vj: Recent downloads (made when its entry first opens; the watcher runs while it is held)
     std::shared_ptr<recentdownloads::Service> downloads;
     bool downloadsOpen = false;
+    bool recentOpen = false; // round 190wt: "Recent files" open (this session)
     bool showsRecentDownloads() const;
     std::vector<sampleanalysis::FileInfo> recentDownloadFiles();
     void setDownloadsOpen (bool open);

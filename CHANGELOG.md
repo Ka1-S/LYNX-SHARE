@@ -3,6 +3,33 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
+## 0.1.35 beta (in progress)
+
+**Easier to use** (an audit of LYNX SHARE's windows, design and usability)
+- The Audio editor no longer throws your edits away when you close it. With edits not yet sent back, closing asks:
+  *Send to channel* (or *Save as...* for a file opened on its own), *Discard* or *Cancel*. Opening the same channel's
+  audio again while its editor still holds unsent edits brings that window to the front instead of reloading it.
+- History: a right-click on a step no longer jumps the project to it. It opens a menu (*Undo to this step* / *Redo to
+  this step*, *Copy name*, and FL Studio's *Reset history...*, which asks first); a click or Enter still jumps. The row
+  under the mouse is highlighted, and an empty History says what will appear there.
+- *Reset* in Customize toolbar and in Settings › Menus now shows a notice with *Undo* for ten seconds.
+- The Device View of a track without devices (Clip-launch) takes the first drop: an instrument, an audio effect or a
+  sample from the Browser makes the track's chain, as Live's does. The empty view says "Drop an Instrument or Sample Here"
+  and is outlined while something is dragged over it.
+- The Mixer outlines the strip a plugin or mixer preset from the Browser or the Plugin picker would land on.
+- The snap box's short label ("Main: Line") now works in Korean and Chinese, whose names use other brackets.
+- Tool windows (Audio editor, Event editor, plugin windows...) reopen where they were last closed, at their last size
+  when they can be resized; a place that is no longer on a screen is ignored.
+- The clip grid (Clip-launch) has scroll bars, so tracks and scenes past the edge can be reached with the mouse.
+- The Plugin picker's hint says what each built-in plugin is for, in one sentence.
+- The Browser has FL Studio's daily folders: *Recent files* (the projects you opened lately) right under *Current
+  project*, *Recorded* (LYNX's recordings), *Rendered* (where your last export went) and *Backup* (the autosave copies).
+- Selected notes in the Piano roll are a pale rose instead of a brighter red, so they stand apart from LYNX's red notes
+  at a glance (FL Studio likewise swaps a selected note's colour, without an outline).
+- The hint bar's value box gets the room a time readout needs ("77:01:00 for 4:00:00" was cut).
+- A new check finds text cut short in the main windows in every language, including the text the views draw
+  themselves (strip names, hint values, clip names); it runs on every change, so new cuts are caught before a release.
+
 ## 0.1.34 beta
 
 Brought forward to fix the Linux crash of 0.1.33, with everything that was ready: LMMS projects, more of Ableton Live, a

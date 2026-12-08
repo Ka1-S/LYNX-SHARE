@@ -174,6 +174,15 @@ juce::Font labelFont (float size, bool bold)
     return cachedFont (size * condensedScale, bold ? 4 : 3);
 }
 
+juce::Font labelFontToFit (const juce::String& text, float size, bool bold, float width)
+{
+    const auto f = labelFont (size, bold);
+    if (condensedOn || textcache::stringWidth (f, text) <= width || condensedFace (bold) == nullptr)
+        return f;
+    // (the same size in the condensed face, about 80 % as wide; the caller still cuts what does not fit then)
+    return cachedFont (size, bold ? 4 : 3);
+}
+
 void setCondensedLabels (bool on)
 {
     if (on != condensedOn)

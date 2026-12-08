@@ -2,6 +2,7 @@
 
 #include "core/PickerView.h"
 #include "core/PluginCatalog.h"
+#include "core/ToolsGuideCatalog.h"
 #include "ui/AutomationUi.h"
 #include "ui/BrowserComponent.h"
 #include "ui/DemoMode.h"
@@ -397,13 +398,35 @@ public:
         return false;
     }
 
+    // Round 190wt (audit W3 C-pluginPicker B01 / C01): what a built-in plugin is for, in one sentence: the first sentence of
+    // its Tools guide text (core/ToolsGuideCatalog.h, the site's catalogue, already in the i18n tables). Empty for a
+    // third-party plugin.
+    static juce::String purposeOf (const Tile& tile)
+    {
+        const auto wanted = tile.name.trim();
+        for (const auto& p : toolsguide::catalog::plugins)
+            if (wanted.equalsIgnoreCase (juce::String::fromUTF8 (p.name)) && (juce::String (p.id).startsWith ("gen-") == tile.generator))
+            {
+                const auto text = tr (p.what);
+                for (const auto* end : { ". ", "\xe3\x80\x82", "\xef\xbc\x8e" }) // ". ", "。", "．"
+                    if (const auto at = text.indexOf (juce::String::fromUTF8 (end)); at > 0)
+                        return text.substring (0, at + (end[0] == '.' ? 1 : (int) juce::String::fromUTF8 (end).length()));
+                return text;
+            }
+        return {};
+    }
+
     ui::Hint hintAt (juce::Point<int> p) override
     {
         ui::Hint h;
         if (const auto i = tileAt (p); i >= 0)
-            h.text = tiles[(std::size_t) i].name + " — "
-                     + (tiles[(std::size_t) i].generator ? tr ("double-click, right-click or Enter: a new channel; drag it onto the Channel Rack (onto a channel: replaces its instrument)")
-                                                         : tr ("double-click, right-click or Enter: into the selected mixer insert; drag it onto a mixer insert or one of its slots"));
+        {
+            const auto& tile = tiles[(std::size_t) i];
+            const auto purpose = purposeOf (tile);
+            h.text = tile.name + " — " + (purpose.isNotEmpty() ? purpose + " " : juce::String())
+                     + (tile.generator ? tr ("double-click, right-click or Enter: a new channel; drag it onto the Channel Rack (onto a channel: replaces its instrument)")
+                                       : tr ("double-click, right-click or Enter: into the selected mixer insert; drag it onto a mixer insert or one of its slots"));
+        }
         else if (const auto k = tabAt (p); k >= 0)
             h.text = tabLabel (k) + " — " + tr ("point at a category to show it; click it to open it in the Browser");
         return h;
@@ -1181,6 +1204,14 @@ private:
 std::unique_ptr<juce::Component> makePluginPickerView (AudioEngine& engine, PluginPickerTargets targets)
 {
     return std::make_unique<PluginPickerView> (engine, std::move (targets));
+}
+
+juce::String pluginPickerPurposeForCheck (const juce::String& name, bool generator)
+{
+    Tile tile;
+    tile.name = name;
+    tile.generator = generator;
+    return PluginPickerView::purposeOf (tile);
 }
 
 void takePluginPickerBackdrop (juce::Component& view, juce::Rectangle<int> screenArea)

@@ -33,18 +33,26 @@ std::map<juce::String, juce::Rectangle<int>>& places()
     }
     return map;
 }
+void writePlaces()
+{
+    juce::StringArray lines;
+    for (const auto& [kind, r] : places())
+        lines.add (kind + "\t" + juce::String (r.getX()) + "\t" + juce::String (r.getY()) + "\t" + juce::String (r.getWidth()) + "\t" + juce::String (r.getHeight()));
+    if (lines.isEmpty())
+        placesFile().deleteFile();
+    else
+        placesFile().replaceWithText (lines.joinIntoString ("\n") + "\n");
+}
 void rememberPlace (const juce::String& key, juce::Rectangle<int> bounds)
 {
     if (key.isEmpty() || bounds.isEmpty())
         return;
     auto& map = places();
-    if (map[placeKind (key)] == bounds)
+    const auto it = map.find (placeKind (key));
+    if (it != map.end() ? it->second == bounds : map.size() >= 400) // (a cap: Patcher node windows have a kind each)
         return;
     map[placeKind (key)] = bounds;
-    juce::StringArray lines;
-    for (const auto& [kind, r] : map)
-        lines.add (kind + "\t" + juce::String (r.getX()) + "\t" + juce::String (r.getY()) + "\t" + juce::String (r.getWidth()) + "\t" + juce::String (r.getHeight()));
-    placesFile().replaceWithText (lines.joinIntoString ("\n") + "\n");
+    writePlaces();
 }
 
 // the guard of a tool window's content (the content itself, or what its scrolling wrapper shows)
@@ -229,10 +237,11 @@ juce::Rectangle<int> rememberedToolWindowPlace (const juce::String& key)
     return it != map.end() ? it->second : juce::Rectangle<int>();
 }
 
-void forgetToolWindowPlaces()
+void forgetToolWindowPlace (const juce::String& key)
 {
-    places().clear();
-    placesFile().deleteFile();
+    auto& map = places();
+    if (map.erase (placeKind (key)) > 0)
+        writePlaces();
 }
 
 void closeToolWindowOf (juce::Component& content)

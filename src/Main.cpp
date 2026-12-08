@@ -457,6 +457,8 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "core/SampleAnalysis.h" // round 190vj
 #include "core/Details190mv.h" // (round 190mv)
 #include "ui/TextFitProbe.h" // round 190wt: painted-text cuts in checkTextFit
+#include "ui/PluginPickerView.h" // round 190wt: the picker tiles' purpose line
+#include "ui/MixerComponent.h" // round 190wt: the Mixer's drop outline
 #include "platform/CrashGuard.h"
 #include "platform/ChildHygiene.h"
 #include "ui/CrashReporter.h"

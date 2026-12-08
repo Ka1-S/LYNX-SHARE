@@ -170,8 +170,45 @@ private:
         menu.addItem (step < position ? tr ("Undo to this step") : step > position ? tr ("Redo to this step") : tr ("Current step"), step != position, false,
                       [this, step] { engine.jumpToHistory (step); });
         menu.addItem (tr ("Copy name"), [name = labels[step]] { juce::SystemClipboard::copyTextToClipboard (name); });
+        menu.addSeparator();
+        addResetItem (menu);
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (list.getComponentForRowNumber (row)).withMousePosition());
     }
+    void backgroundClicked (const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            return;
+        juce::PopupMenu menu;
+        addResetItem (menu);
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&list).withMousePosition());
+    }
+
+public:
+    // FL's "Reset history" (its History's menu, FL-PROOF Q2): every undo and redo step goes, after FL's question
+    void addResetItem (juce::PopupMenu& menu)
+    {
+        menu.addItem (tr ("Reset history..."), engine.getHistorySize() > 1, false, [this] { askReset(); });
+    }
+    void askReset()
+    {
+        auto done = [safe = juce::Component::SafePointer<HistoryPanel> (this)] (int answer) {
+            if (safe != nullptr && answer == 1)
+                safe->engine.resetHistory();
+        };
+        if (resetAnswerForCheck != nullptr)
+            return done (resetAnswerForCheck());
+        juce::AlertWindow::showAsync (juce::MessageBoxOptions()
+                                          .withIconType (juce::MessageBoxIconType::QuestionIcon)
+                                          .withTitle (tr ("Reset history"))
+                                          .withMessage (tr ("Are you sure you want to reset the entire undo history? This can't be undone."))
+                                          .withButton (tr ("Reset"))
+                                          .withButton (tr ("Cancel"))
+                                          .withAssociatedComponent (this),
+                                      done);
+    }
+    static inline std::function<int()> resetAnswerForCheck; // (the check's answer: 1 Reset, 0 Cancel)
+
+private:
 
     AudioEngine& engine;
     juce::Label title, note;
@@ -186,5 +223,15 @@ private:
 std::unique_ptr<juce::Component> makeHistoryPanel (AudioEngine& engine)
 {
     return std::make_unique<HistoryPanel> (engine);
+}
+
+void historyPanelResetForCheck (juce::Component& panel, bool confirm)
+{
+    if (auto* history = dynamic_cast<HistoryPanel*> (&panel))
+    {
+        HistoryPanel::resetAnswerForCheck = [confirm] { return confirm ? 1 : 0; };
+        history->askReset();
+        HistoryPanel::resetAnswerForCheck = nullptr;
+    }
 }
 } // namespace lynx

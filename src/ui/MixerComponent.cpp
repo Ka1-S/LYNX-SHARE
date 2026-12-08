@@ -644,8 +644,41 @@ bool MixerStrips::isInterestedInDragSource (const SourceDetails& details)
     return lastAnswer;
 }
 
+void MixerStrips::itemDragMove (const SourceDetails& details)
+{
+    const auto t = trackAt (details.localPosition.x);
+    const auto tracks = (int) engine.getSong().mixer.size();
+    // a plugin lands on a track; a mixer preset on a track, or on "+" / the empty space (a new track: "+" is marked)
+    const auto preset = BrowserComponent::isBrowserDrag (details);
+    setDropHover (t >= 0 && t < tracks ? t : preset ? tracks : -1);
+}
+
+void MixerStrips::setDropHover (int track)
+{
+    if (track == dropHover)
+        return;
+    const auto area = [this] (int t) {
+        return t < 0 ? juce::Rectangle<int>() : juce::Rectangle<int> (stripX (t), 0, stripWidthOf (t), getHeight()).expanded (2, 0);
+    };
+    repaint (area (dropHover));
+    dropHover = track;
+    repaint (area (dropHover));
+}
+
+void MixerStrips::paintOverChildren (juce::Graphics& g)
+{
+    if (dropHover < 0)
+        return;
+    const auto box = juce::Rectangle<int> (stripX (dropHover), 0, stripWidthOf (dropHover), getHeight()).toFloat().reduced (1.0f);
+    g.setColour (theme::colour::accent.withAlpha (0.10f));
+    g.fillRoundedRectangle (box, theme::radius::sm);
+    g.setColour (theme::colour::accent);
+    g.drawRoundedRectangle (box.reduced (0.5f), theme::radius::sm, 1.5f);
+}
+
 void MixerStrips::itemDropped (const SourceDetails& details)
 {
+    setDropHover (-1);
     const auto t = trackAt (details.localPosition.x);
     const auto tracks = (int) engine.getSong().mixer.size();
     // FL's mixer preset dropped from the Browser (WhatsNew): onto a track it loads there, onto the empty mixer space
@@ -2372,6 +2405,9 @@ void MixerStrips::paint (juce::Graphics& g)
         if (const auto box = nameArea (t); ! sp.verticalName)
         {
             const auto room = box.withTrimmedLeft (standIn || pluginOff ? 16 : 0);
+            // (round 190wt, audit W3: "In..t 1" at the default size: a name too wide takes the condensed face first,
+            // at the same size; theme::labelFontToFit)
+            g.setFont (labelFontToFit (name, compactLayout ? 10.0f : type::body, isSelected, (float) room.getWidth()));
             // (issue #379, round 190ul: FL's middle ellipsis at the box's own width, the glyphs no longer squeezed to 70 %)
             textcache::drawFittedText (g, fitMiddle (name, g.getCurrentFont(), (float) room.getWidth()), room, juce::Justification::centred, 1, 1.0f);
             if (standIn)
@@ -2396,6 +2432,7 @@ void MixerStrips::paint (juce::Graphics& g)
             juce::Graphics::ScopedSaveState state (g);
             g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, (float) column.getCentreX(), (float) column.getCentreY()));
             const auto rotated = juce::Rectangle<int> (column.getHeight(), column.getWidth()).withCentre (column.getCentre());
+            g.setFont (labelFontToFit (name, compactLayout ? 10.0f : type::body, isSelected, (float) rotated.getWidth())); // (round 190wt)
             // FL's middle ellipsis ("CUTLAY..idated)", FM-14) at the column's length (issue #379, round 190ul: no longer
             // squeezed to 80 % first)
             textcache::drawFittedText (g, fitMiddle (name, g.getCurrentFont(), (float) rotated.getWidth()), rotated, juce::Justification::centredLeft, 1, 1.0f); // (laid out once: round 173f)

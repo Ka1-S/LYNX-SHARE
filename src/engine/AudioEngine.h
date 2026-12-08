@@ -1184,6 +1184,9 @@ public:
     int getHistoryPosition() const noexcept { return sessionHistory ? (int) sessionUndo.size() : (int) undoStack.size(); }
     ChangeLabel getHistoryLabel (int index) const; // index 0 = the oldest state kept
     void jumpToHistory (int index);
+    // Round 190wt: FL's History › "Reset history" (it asks first, ui/HistoryPanel.cpp): the undo and redo steps go, the
+    // song stays as it is (the first row is FL's "Last reset" again)
+    void resetHistory();
 
     // Channel selected in the Channel Rack (target of the Piano Roll and keyboard). UI thread.
     int getSelectedChannel() const noexcept { return selectedChannel; }

@@ -1951,7 +1951,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
             const auto selected = isSelected (i);
             const auto hovered = i == hover.note && drag == Drag::none;
             // a selected muted note keeps a muted look (round 167k: Alt+M on a selection showed no change)
-            auto fill = selected ? (n.muted ? accentHover.interpolatedWith (noteMuted, 0.6f) : accentHover.brighter (0.15f))
+            auto fill = selected ? theme::selectedNoteColour (n.muted) // (round 190wt: apart from the notes' red; FL-PROOF Q4)
                                  : n.muted ? noteMuted : theme::noteGroupColour (n.colour, n.velocity);
             if (liveLookNotes && ! selected && ! n.muted) // Live: the clip's colour × 0.86 with a black edge, square
             {
@@ -1967,7 +1967,8 @@ void PianoRollComponent::paint (juce::Graphics& g)
             {
                 if (hovered)
                     fill = fill.brighter (0.18f);
-                paintNoteBody (g, r, fill, selected ? textPrimary : hovered ? textPrimary.withAlpha (0.75f) : juce::Colour(), nolength::is (n) ? 3.0f : 2.0f);
+                // (round 190wt: a selected note is its colour alone, as FL's, its own edge; the hovered one keeps the light outline)
+                paintNoteBody (g, r, fill, hovered && ! selected ? textPrimary.withAlpha (0.75f) : juce::Colour(), nolength::is (n) ? 3.0f : 2.0f);
             }
             if (nolength::is (n)) // FL's pill (issue #272, round 190tc: every note of no length): the body alone
                 continue;
@@ -2253,7 +2254,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
                     && outside (juce::Rectangle<float> (x - 6.0f, (float) lane.getY(), 12.0f + juce::jmax (3.0f, (float) (n.length * pixelsPerTick)), (float) lane.getHeight()), 1.0f))
                     continue;
                 const auto top = (float) lane.getBottom() - 2.0f - usable * laneValue (n);
-                auto colour = isSelected (i) ? accentHover.brighter (0.15f) : theme::noteGroupColour (n.colour, n.velocity);
+                auto colour = isSelected (i) ? theme::selectedNoteColour() : theme::noteGroupColour (n.colour, n.velocity);
                 if (n.muted)
                     colour = noteMuted;
                 const auto hovered = i == hover.note && drag == Drag::none;
@@ -8632,7 +8633,7 @@ void PianoRollComponent::paintMpeLane (juce::Graphics& g, juce::Rectangle<int> a
         if (x1 < (float) area.getX() || x0 > (float) area.getRight())
             continue;
         const auto selected = isSelected (i);
-        auto colour = selected ? accentHover.brighter (0.15f) : theme::noteGroupColour (n.colour, n.velocity);
+        auto colour = selected ? theme::selectedNoteColour() : theme::noteGroupColour (n.colour, n.velocity);
         if (n.muted)
             colour = noteMuted;
         // the note's length, faintly (where its curve lives)
@@ -9136,7 +9137,7 @@ void PianoRollComponent::paintMpeValueLane (juce::Graphics& g, juce::Rectangle<i
         if (x < (float) area.getX() - 4.0f || x > (float) area.getRight() + 4.0f)
             continue;
         const auto selected = isSelected (i);
-        auto colour = selected ? accentHover.brighter (0.15f) : theme::noteGroupColour (n.colour, n.velocity);
+        auto colour = selected ? theme::selectedNoteColour() : theme::noteGroupColour (n.colour, n.velocity);
         if (n.muted)
             colour = noteMuted;
         const auto y = (float) area.getBottom() - 2.0f - usable * mpeValueLaneValue (lane, n);

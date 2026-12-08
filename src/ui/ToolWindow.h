@@ -46,5 +46,5 @@ void requestCloseToolWindowOf (juce::Component& content);
 // when it is resizable; kept in the settings folder (window-places.txt), so it holds across starts. Off screen: centred.
 // The place of a kind (empty: none yet) and forgetting them all (tests).
 juce::Rectangle<int> rememberedToolWindowPlace (const juce::String& key);
-void forgetToolWindowPlaces();
+void forgetToolWindowPlace (const juce::String& key); // (that kind's only)
 } // namespace lynx

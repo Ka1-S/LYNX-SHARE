@@ -44,6 +44,9 @@ enum class RootKind
     pluginPresets,  // LYNX's own plugin presets folder
     speech,         // speech files (.speech): FL's Data/Patches/Speech and LYNX's own (round 168b)
     clipboardFiles, // FL's "Clipboard files": what Tools › Clipboard saved (round 181b)
+    recorded,       // FL's "Recorded": LYNX's recordings folder (round 190wt)
+    rendered,       // FL's "Rendered": the folder of the last export (round 190wt)
+    backup,         // FL's "Backup": LYNX's autosave copies (round 190wt)
     documents,
     music,
     desktop,

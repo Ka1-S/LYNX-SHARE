@@ -292,6 +292,17 @@ inline juce::Colour noteColour (float velocity)
     return colour::noteSoft.interpolatedWith (colour::noteHard, juce::jlimit (0.0f, 1.0f, velocity));
 }
 
+// A selected note (round 190wt, audit W3 C-pianoRoll A01 / K-feedback): FL replaces a selected note's colour with one
+// selection colour (its green notes turn salmon, no extra outline; FL-PROOF Q4, fl-213-pr-selected.png). LYNX's notes
+// are already red, so its selection colour is the note red lifted to a pale rose: apart from every note colour by
+// lightness, not by hue (a dark rose on a light theme).
+inline juce::Colour selectedNoteColour (bool muted = false)
+{
+    const auto lightTheme = colour::bg1.getPerceivedBrightness() > 0.5f;
+    const auto c = lightTheme ? colour::noteHard.darker (0.55f) : colour::noteHard.interpolatedWith (juce::Colours::white, 0.62f);
+    return muted ? c.interpolatedWith (colour::noteMuted, 0.6f) : c;
+}
+
 // Note colour groups (REA round 153): group 0 is LYNX's note colour, groups 1..15 LYNX's own hue wheel; the velocity
 // sets the brightness, as for group 0.
 inline juce::Colour noteGroupHue (int group)

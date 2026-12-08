@@ -4873,6 +4873,18 @@ ChangeLabel AudioEngine::getHistoryLabel (int index) const
     return label;
 }
 
+void AudioEngine::resetHistory()
+{
+    if (isEditGestureHeld()) // (as the jumps: never under a held drag)
+        return;
+    lastWheelControl = 0;
+    undoStack.clear();
+    redoStack.clear();
+    sessionUndo.clear();
+    sessionRedo.clear();
+    sendChangeMessage();
+}
+
 void AudioEngine::jumpToHistory (int index)
 {
     lastWheelControl = 0; // (round 190tv: a wheel run ends at a history move)

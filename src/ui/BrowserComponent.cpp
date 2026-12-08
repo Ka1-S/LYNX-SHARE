@@ -51,6 +51,7 @@
 #include "platform/CrashGuard.h"
 #include "core/FolderWatcher.h"
 #include "ui/RecentDownloads.h" // round 190vj
+#include "core/ExportOptions.h" // round 190wt: the Rendered root (the last export's folder)
 
 #include <atomic>
 #include <chrono>
@@ -762,7 +763,8 @@ public:
         plugin,   // one of its plugins (double-click adds it)
         collection, // a collection's heading in the STARRED tab (round 190ce): its items are its children
         factory,    // round 190ke: "LYNX content" and its folders (the Simple layout): LYNX's own sounds, beats, chains
-        downloads   // round 190vj: "Recent downloads" (ui/RecentDownloads.h): its children are the files, newest first
+        downloads,  // round 190vj: "Recent downloads" (ui/RecentDownloads.h): its children are the files, newest first
+        recent      // round 190wt: FL's "Recent files": the projects opened lately (File › Recent projects), newest first
     };
 
     struct Node
@@ -1320,6 +1322,19 @@ public:
         n->folder = true;
         n->expanded = open;
         n->label = tr ("Recent downloads");
+        n->icon = Icon::folder;
+        n->colour = theme::colour::info;
+        return n;
+    }
+
+    // round 190wt (audit W3 C-browser A06, FL-PROOF Q5): FL's "Recent files", second of FL 2026's roots
+    static std::unique_ptr<Node> makeRecent (bool open)
+    {
+        auto n = std::make_unique<Node>();
+        n->kind = Kind::recent;
+        n->folder = true;
+        n->expanded = open;
+        n->label = tr ("Recent files");
         n->icon = Icon::folder;
         n->colour = theme::colour::info;
         return n;
@@ -2417,6 +2432,11 @@ public:
                          + (n.expanded ? tr ("[LMB] close") : tr ("[LMB] open")) + "  " + tr ("[RMB] menu");
                 h.value = n.detail;
                 return h;
+            case Kind::recent: // round 190wt
+                h.text = tr ("Recent files: the projects you opened lately, newest first (File > Recent projects)") + "  "
+                         + (n.expanded ? tr ("[LMB] close") : tr ("[LMB] open"));
+                h.value = n.detail;
+                return h;
             case Kind::factory:
                 h.text = tr ("LYNX content: LYNX's own sounds, beats and effect chains, with tags (the TAGS button filters them)") + "  "
                          + (n.expanded ? tr ("[LMB] close") : tr ("[LMB] open"));
@@ -2623,6 +2643,26 @@ private:
                 c->parameter = target;
                 n.children.push_back (std::move (c));
             }
+            return;
+        }
+
+        if (n.kind == Kind::recent) // round 190wt: File › Recent projects' list (MainComponent keeps it in recentes.txt)
+        {
+            n.children.clear();
+            juce::RecentlyOpenedFilesList list;
+            list.setMaxNumberOfItems (50);
+            list.restoreFromString (PluginHost::settingsFolder().getChildFile ("recentes.txt").loadFileAsString());
+            for (int i = 0; i < list.getNumFiles(); ++i)
+                if (const auto file = list.getFile (i); file.existsAsFile())
+                {
+                    auto c = std::make_unique<Node>();
+                    c->kind = Kind::file;
+                    c->file = file;
+                    c->depth = n.depth + 1;
+                    c->parent = &n;
+                    n.children.push_back (std::move (c));
+                }
+            n.detail = juce::String ((int) n.children.size());
             return;
         }
 
@@ -3453,6 +3493,11 @@ private:
                 browser.openPluginFolders.insert (key);
             else
                 browser.openPluginFolders.erase (key);
+        }
+        if (n.kind == Kind::recent) // round 190wt (read again each time it opens)
+        {
+            browser.recentOpen = n.expanded;
+            n.loaded = false;
         }
         if (n.kind == Kind::downloads) // round 190vj (remembered; the watcher starts when it first opens)
         {
@@ -5601,8 +5646,24 @@ void BrowserComponent::rebuildRoots()
                RootKind::flPresets);
     pluginpresetui::presetsRoot().createDirectory(); // (the plugin window saves presets there; round 162d)
     add (tr ("Plugin presets"), pluginpresetui::presetsRoot(), RootKind::pluginPresets);
+    // FL's daily roots (round 190wt, audit W3 C-browser A06; FL-PROOF Q5, FL 2026's ALL tab: Backup, Clipboard files, …,
+    // Recorded, Rendered): LYNX's autosave copies, its recordings folder and the folder of the last export
+    add (tr ("Backup"), platform::settingsFile ("autosave"), RootKind::backup); // (ui/SettingsPages.h autosaveFolder)
     audioclipboard::folder().createDirectory(); // (Tools › Clipboard saves there; round 181b)
     add (tr ("Clipboard files"), audioclipboard::folder(), RootKind::clipboardFiles);
+    AudioEngine::defaultRecordingFolder().createDirectory(); // (an unsaved project records there; a saved one beside it)
+    add (tr ("Recorded"), AudioEngine::defaultRecordingFolder(), RootKind::recorded);
+    {
+        const auto last = exportopts::lastExportFromText (platform::settingsFile ("export-last.txt").loadFileAsString().toStdString());
+        const auto folder = last.file.empty() ? juce::File() : juce::File (juce::String::fromUTF8 (last.file.c_str())).getParentDirectory();
+        // (not a folder of its own: Music, Documents, Desktop, the home folder keep their own root)
+        auto common = false;
+        for (auto special : { juce::File::userMusicDirectory, juce::File::userDocumentsDirectory, juce::File::userDesktopDirectory, juce::File::userHomeDirectory })
+            common = common || folder == juce::File::getSpecialLocation (special);
+        common = common || folder == juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads");
+        if (! common)
+            add (tr ("Rendered"), folder, RootKind::rendered);
+    }
     add (tr ("Documents"), juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), RootKind::documents);
     add (tr ("Music"), juce::File::getSpecialLocation (juce::File::userMusicDirectory), RootKind::music);
     add (tr ("Desktop"), juce::File::getSpecialLocation (juce::File::userDesktopDirectory), RootKind::desktop);
@@ -5799,6 +5860,9 @@ void BrowserComponent::rebuildTree()
     if (liveLayout ? (cat == Category::currentProject || (allLike && view.shows (browserview::projectRootId)))
                    : (tab == projectTab || (allLike && view.shows (browserview::projectRootId))))
         top.push_back (FileTree::makeProject (shownTab() == projectTab));
+    // FL's "Recent files", under the project (round 190wt; FL-PROOF Q5: Current project, Recent files, Plugin database, …)
+    if (liveLayout ? cat == Category::all : allLike)
+        top.push_back (FileTree::makeRecent (recentOpen));
     // FL's Plugin database, under the project (round 142); always while hot-swap is on (round 190ce: it is what the
     // linked device is replaced from, also when the user's view leaves it out)
     if (allLike && (view.shows (browserview::pluginsRootId) || swapSession.active()))

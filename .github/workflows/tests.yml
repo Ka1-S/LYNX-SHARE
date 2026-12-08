@@ -166,6 +166,18 @@ jobs:
           cat selftest.txt
           grep -q '^result=OK' selftest.txt
 
+      # Round 190wt (audit W3, K-i18n-fit): the text-fit gate. Every cut text of the main windows (Labels, buttons and the
+      # text the views paint themselves, src/ui/TextFitProbe.h) per language, against tests/textfit-baseline.tsv: a change
+      # that cuts more text in a language than its row fails. Linux only, with the Latin / Cyrillic tables: the bundled
+      # Open Sans draws them the same on every runner (CJK text depends on the system's fonts).
+      - name: Text-fit gate
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          xvfb-run -a build/LYNX_artefacts/Release/LYNX --textfitgate "$PWD/textfit" "en pt-BR es fr de it ru pl tr id nl" \
+            --baseline "$PWD/tests/textfit-baseline.tsv" || { cat textfit/report.txt; exit 1; }
+          cat textfit/report.txt
+
       # Round perfgate190id (community slice B12): the big-project performance gate on the synthetic projects
       # (core/PerfProjects.h): audio CPU per block size, load / rebuild time, memory, .lynx save / load, open time and
       # paint per frame of every view, against tests/perf/baseline-ci-ubuntu.json (scripts/perf-gate.sh; times are

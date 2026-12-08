@@ -100,13 +100,22 @@
         return lines;
     }
 
-    // The committed counts (tests/textfit-baseline.tsv: lang <TAB> count); -1 when the language has no row
+    // The committed counts (tests/textfit-baseline.tsv: lang <TAB> count); -1 when the language has no row. The rows are
+    // the Linux build's (its bundled Open Sans, as CI draws); Windows / macOS fonts measure differently, so they read the
+    // rows "<lang>@windows" / "<lang>@macos" and are not gated without one.
     static int textFitBaseline190wt (const juce::File& file, const juce::String& lang)
     {
+       #if JUCE_WINDOWS
+        const auto key = lang + "@windows";
+       #elif JUCE_MAC
+        const auto key = lang + "@macos";
+       #else
+        const auto key = lang;
+       #endif
         juce::StringArray lines;
         lines.addLines (file.loadFileAsString());
         for (const auto& line : lines)
-            if (line.upToFirstOccurrenceOf ("\t", false, false).trim() == lang)
+            if (line.upToFirstOccurrenceOf ("\t", false, false).trim() == key)
                 return line.fromFirstOccurrenceOf ("\t", false, false).trim().getIntValue();
         return -1;
     }
@@ -123,7 +132,7 @@
             for (const auto& l : i18n::languages())
                 list.add (l.id);
         else
-            list.addTokens (langs, ",", "");
+            list.addTokens (langs, ", ", ""); // (comma or space separated)
         list.removeEmptyStrings();
         juce::StringArray report { "lang\tcount\tbaseline\tverdict" };
         auto ok = true;
@@ -192,6 +201,42 @@
             return nullptr;
         };
 
+        // ============ item 11: the plugin picker's tiles say what a built-in plugin is for (its hint, one sentence)
+        {
+            const auto sytrus = pluginPickerPurposeForCheck ("Sytrus", true);
+            check ("11 picker: Sytrus's hint has its purpose", sytrus.startsWith ("Six-operator FM") && sytrus.endsWith ("unison."), sytrus);
+            check ("11 ... an effect's too (Delay)", pluginPickerPurposeForCheck ("Delay", false).startsWith ("Simple echo"));
+            check ("11 ... none for a plugin the catalogue doesn't know", pluginPickerPurposeForCheck ("Some VST 3", false).isEmpty());
+            i18n::apply ("de");
+            const auto german = pluginPickerPurposeForCheck ("Sytrus", true);
+            check ("11 ... in the UI language", german.isNotEmpty() && german != sytrus, german);
+            i18n::apply ("ja");
+            const auto japanese = pluginPickerPurposeForCheck ("Sytrus", true);
+            check ("11 ... cut at the first Japanese full stop", japanese.isNotEmpty() && japanese.length() < tr ("Six-operator FM and ring-modulation synth with a modulation matrix, three filters and unison. It plays imported FL Studio Sytrus channels and presets.").length(),
+                   japanese);
+            i18n::apply ("en");
+        }
+
+        // ============ item 11: FL's daily Browser roots: Recent files under Current project, Recorded (FL-PROOF Q5)
+        {
+            AudioEngine offline (false);
+            const auto keepPrefs = BrowserComponent::readPrefs;
+            BrowserComponent::readPrefs = false;
+            {
+                BrowserComponent browser (offline);
+                browser.setSize (260, 900);
+                browser.setTab (BrowserComponent::allTab);
+                settle (30);
+                const auto labels = browser.rowLabelsForCheck();
+                const auto project = labels.indexOf (tr ("Current project")), recentRow = labels.indexOf (tr ("Recent files"));
+                check ("11 Browser: Recent files is the root after Current project", project >= 0 && recentRow == project + 1,
+                       labels.joinIntoString (", ").substring (0, 400));
+                check ("11 ... and Recorded is a root", labels.contains (tr ("Recorded")));
+                shoot (browser, "browser-daily-roots");
+            }
+            BrowserComponent::readPrefs = keepPrefs;
+        }
+
         // ============ item 4: the snap box's short form in every language (EditorTools.cpp grid::shortName)
         {
             check ("4 short form: English \"Line (follows zoom)\" -> \"Line\"", grid::shortName ("Line (follows zoom)") == "Line");
@@ -235,9 +280,21 @@
                 model->listBoxItemClicked (row, mouseOn (*list, { 20, 30 }, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier)));
                 settle (30);
                 check ("2 a left-click goes to that step", offline.getHistoryPosition() != position, juce::String (offline.getHistoryPosition()));
-                model->returnKeyPressed (list->getNumRows() - 1);
+                model->returnKeyPressed (model->getNumRows() - 1);
                 settle (30);
                 check ("2 Enter on a row goes to that step", offline.getHistoryPosition() == position, juce::String (offline.getHistoryPosition()));
+                // FL's "Reset history" asks first: Cancel keeps every step, Reset drops them and keeps the song
+                const auto bpm = offline.getSong().bpm;
+                historyPanelResetForCheck (*panel, false);
+                settle (20);
+                check ("2 Reset history, answered Cancel, keeps the steps", offline.getHistorySize() == steps, juce::String (offline.getHistorySize()));
+                historyPanelResetForCheck (*panel, true);
+                settle (20);
+                check ("2 ... answered Reset, leaves one step and the song as it was", offline.getHistorySize() == 1 && offline.getSong().bpm == bpm && ! offline.canUndo(),
+                       juce::String (offline.getHistorySize()));
+                for (int i = 0; i < 4; ++i)
+                    offline.editSong ([i] (Song& s) { s.bpm = 110.0 + i; });
+                settle (20);
             }
             // the reset of Customize › Menus can be undone from its notice
             {
@@ -316,6 +373,30 @@
             }
             editor.reset();
             wav.deleteFile();
+        }
+
+        // ============ item 9: the Mixer outlines the strip a Browser / picker drop would land on
+        {
+            AudioEngine offline (false);
+            MixerStrips strips (offline);
+            strips.setSize (900, 420);
+            settle (20);
+            BrowserComponent::setDraggedPluginForCheck (nullptr, [] { return std::optional<EffectSlot> (makeEffectSlot (EffectKind::eq)); });
+            const juce::var fxDrag (juce::String (BrowserComponent::effectDragDescription) + "|EQ");
+            const auto x = strips.stripLeft (2) + strips.widthOf (2) / 2;
+            strips.itemDragEnter ({ fxDrag, nullptr, { x, 200 } });
+            check ("9 mixer: the strip under an effect drag is marked", strips.dropHoverForCheck() == 2, juce::String (strips.dropHoverForCheck()));
+            {
+                juce::Image picture (juce::Image::ARGB, 900, 420, true);
+                juce::Graphics g (picture);
+                strips.paintEntireComponent (g, true);
+                const auto edge = picture.getPixelAt (strips.stripLeft (2) + 1, 210);
+                check ("9 ... with an accent outline", std::abs (edge.getHue() - theme::colour::accent.getHue()) < 0.05f && edge.getSaturation() > 0.3f,
+                       edge.toDisplayString (true));
+            }
+            strips.itemDragExit ({ fxDrag, nullptr, { x, 200 } });
+            check ("9 ... and unmarked when the drag leaves", strips.dropHoverForCheck() < 0);
+            BrowserComponent::setDraggedPluginForCheck (nullptr, nullptr);
         }
 
         // ============ item 3: the Device View takes the first drop on a track without devices (Live)
@@ -401,9 +482,21 @@
             settle (20);
         }
 
+        // ============ item 8b: a selected note stands apart from the notes (FL replaces its colour; LYNX's notes are red)
+        {
+            const auto selectedNote = theme::selectedNoteColour();
+            auto closest = 1.0f;
+            for (int group = 0; group < 16; ++group)
+                for (auto velocity : { 0.0f, 0.5f, 0.8f, 1.0f })
+                    closest = juce::jmin (closest, std::abs (selectedNote.getPerceivedBrightness() - theme::noteGroupColour (group, velocity).getPerceivedBrightness()));
+            check ("8b a selected note is apart from every note colour by brightness", closest >= 0.12f, juce::String (closest, 3));
+            const auto red = std::abs (selectedNote.getPerceivedBrightness() - theme::noteGroupColour (0, 0.8f).getPerceivedBrightness());
+            check ("8b ... clearly from LYNX's red notes", red >= 0.25f, juce::String (red, 3) + " " + selectedNote.toDisplayString (false));
+        }
+
         // ============ item 8: a tool window reopens where it was
         {
-            forgetToolWindowPlaces();
+            forgetToolWindowPlace ("check190wt");
             auto content = std::make_unique<juce::Component>();
             content->setSize (300, 200);
             if (auto* window = openToolWindow (std::move (content), "190wt", "check190wt:a", true))
@@ -425,7 +518,7 @@
                     settle (40);
                 }
             }
-            forgetToolWindowPlaces();
+            forgetToolWindowPlace ("check190wt");
         }
 
         // ============ item 5: the text-fit check sees painted text, and English stays within its gate
