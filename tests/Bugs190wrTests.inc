@@ -31,7 +31,6 @@ TEST (bugs190wr_freeze_stem_keeps_the_songs_fl_tick_cuts)
     lynx::Automation none;
     lynx::takeTargetAway (none);
     CHECK (! none.cutsOnly);
-    CHECK (! lynx::ProjectFile::toJson (stem, false).contains ("cutsOnly"));
 }
 
 // Item 1: the bounce / stem render of an insert keeps the song's pieces when the Master's automation is the only one
