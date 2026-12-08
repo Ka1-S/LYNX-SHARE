@@ -181,7 +181,8 @@ class Monkey:
 
     # --- one random action, resolved to a replayable record --------------------------------------------------------
     def plan(self, rng):
-        weights = {k: (0 if self.a.api_only and (k.startswith("x_") or k == "escape") else v) for k, v in WEIGHTS.items()}
+        skip = set(self.a.skip or [])  # (round 190wq: --skip layout keeps a known crash from ending every run)
+        weights = {k: (0 if k in skip or (self.a.api_only and (k.startswith("x_") or k == "escape")) else v) for k, v in WEIGHTS.items()}
         kind = rng.choices(list(weights), weights=list(weights.values()))[0]
         if kind == "api_click":
             c = self.control(rng)
@@ -426,6 +427,8 @@ def parse():
     p.add_argument("--project", default="")
     p.add_argument("--projects", nargs="*", default=[], help="files the 'open' action picks from")
     p.add_argument("--replay", default="")
+    p.add_argument("--skip", nargs="*", default=[], choices=sorted(WEIGHTS),
+                   help="action kinds never drawn (e.g. layout while a known layout-switch crash is open)")
     p.add_argument("--delay", type=float, default=0.08, help="seconds after each action")
     p.add_argument("--hang-seconds", type=float, default=45)
     p.add_argument("--start-seconds", type=float, default=240)
