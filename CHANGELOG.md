@@ -35,7 +35,9 @@ The short version of each release. The full notes, with measurements, known issu
   summary has a line of its own and its preset buttons fit their names. In the other languages: the editors' snap box
   ("Principal: Lí..."), the Clip-launch bar's Key / MIDI / quantisation boxes ("Ta...", "1 m..."), *Stop all clips*
   under the Main column, the *Track clips* header, the Browser's TAGS button ("ETIQUET"), the Simple layout's preset
-  *Save* button and the Audio settings' test buttons take the room their translation needs.
+  *Save* button, its *Automation* / *Lyrics* / *Sections* / *Loops* buttons, the Pattern / Song switch and the Audio
+  settings' test buttons take the room their translation needs; the Info View's first line, the History window's note
+  and the clip fades note in Project settings wrap instead of being cut.
 - A new check finds text cut short in the main windows in every language, including the text the views draw
   themselves (strip names, hint values, clip names); it runs on every change, so new cuts are caught before a release.
 - Error messages say what to do next: about a hundred of them (a plugin that won't load, a file that can't be read,
