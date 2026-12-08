@@ -50,7 +50,7 @@ SoundFont, CPU, preset/algorithm names in "|" lists.
 | Channel Rack | 通道机架 | window name (FL Studio 中文版) |
 | Piano Roll | 钢琴卷帘 | window name; zh-Hant 鋼琴捲簾 |
 | Playlist | 播放列表 | window name |
-| Mixer | 混音台 | window name |
+| Mixer | 混音器 | window name (FL Studio's own Chinese term, Image-Line manual; 0.1.35: was 混音台, unified) |
 | Browser | 浏览器 | window name; zh-Hant 瀏覽器 |
 | project | 工程 | always 工程 (not 项目): 新建工程, 保存工程 |
 | pattern | 样式 | FL 中文 term; Pattern/Song mode = 样式模式 / 歌曲模式 |
@@ -58,7 +58,7 @@ SoundFont, CPU, preset/algorithm names in "|" lists.
 | arrangement | 编排 | |
 | clip | 片段 | audio clip = 音频片段, automation clip = 自动化片段, pattern clip = 样式片段 |
 | track (Playlist) | 轨道 | "Track {0}" = 轨道{0} |
-| Mixer track / insert | 混音轨道 / 插入轨 | |
+| Mixer track / insert | 混音器轨道 / 插入轨 | FL manual: 混音器轨道 (混音轨道 also accepted) |
 | channel | 通道 | |
 | send | 发送 | |
 | slot | 插槽 | effect slot = 效果插槽 |

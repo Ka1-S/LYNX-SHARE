@@ -56,7 +56,7 @@ Mixer	pl	Mixer | mikser	proper name; ścieżka miksera (doc)
 Mixer	tr	Mixer
 Mixer	ja	ミキサー
 Mixer	ko	믹서
-Mixer	zh-Hans	混音台	one name: not 调音台 / 混音器
+Mixer	zh-Hans	混音器	FL Studio's Chinese term (Image-Line manual); one name: not 混音台 / 调音台 (调音台 = an analog console)
 Mixer	zh-Hant	混音器
 Mixer	id	Mixer
 Mixer	nl	Mixer
@@ -238,8 +238,8 @@ Mixer track	pl	ścieżka miksera | ścieżka
 Mixer track	tr	mixer kanalı
 Mixer track	ja	ミキサートラック
 Mixer track	ko	믹서 트랙
-Mixer track	zh-Hans	混音轨道
-Mixer track	zh-Hant	混音軌道
+Mixer track	zh-Hans	混音器轨道 | 混音轨道
+Mixer track	zh-Hant	混音軌道 | 混音器軌道
 Mixer track	id	track mixer
 Mixer track	nl	mixertrack
 Playlist track	pt-BR	faixa	a track of the Playlist

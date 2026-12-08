@@ -2,17 +2,17 @@
 # `python3 tools/i18n_tool.py terms` fails when a count goes UP; after fixing entries, lower it with
 # `python3 tools/i18n_tool.py terms --update-baseline` and commit this file.
 lang	term_offenders	english_left
-pt-BR	120	228
-es	325	231
-fr	261	260
-de	114	213
-it	79	345
-ru	286	205
-pl	213	366
-tr	522	382
-ja	175	176
-ko	147	154
-zh-Hans	589	169
-zh-Hant	526	171
-id	381	470
-nl	207	445
+pt-BR	119	228
+es	320	231
+fr	257	260
+de	111	213
+it	77	345
+ru	284	205
+pl	209	366
+tr	517	381
+ja	171	176
+ko	144	154
+zh-Hans	368	169
+zh-Hant	389	171
+id	380	470
+nl	205	444
