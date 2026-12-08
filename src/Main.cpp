@@ -440,7 +440,7 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "ui/AraMenu.h"
 #include "ui/WaveformView.h"
 #include "ui/WindowOwner.h"
-#include "engine/SandboxShared.h" // (round 190wp: the selftest of #478's guard, src/Bugs190wpCheck.inc)
+#include "engine/SandboxBuses.h" // (round 190wp: the selftest of #478's guard, src/Bugs190wpCheck.inc)
 #include "ui/PluginKeysTest.h"
 #include "ui/ZOrder191Test.h"
 #include "ui/Toolbar.h"

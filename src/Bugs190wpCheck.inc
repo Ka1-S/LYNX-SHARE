@@ -4,7 +4,7 @@
     //    overflowed. The main window comes to the front here with exactly that set-up; before the fix this check never
     //    came back (a stack overflow), now the order keeper runs once and the modal state is left as it was.
     //  - issue #478: the sandbox's shared block holds 128 channels (was 32) and a plugin with more channels gets its
-    //    extra buses switched off, the last ones first (SandboxShared.h fitBusesToBlock).
+    //    extra buses switched off, the last ones first (SandboxBuses.h fitBusesToBlock).
     // Included in the app class of Main.cpp; --bugs190wptest <report> and --selftest "bugs190wp". No window is left behind.
     juce::String bugs190wpCheck (juce::String& log)
     {
@@ -18,7 +18,7 @@
         // #478: the block and the guard
         {
             using Set = juce::AudioChannelSet;
-            check (lynx::sandboxipc::SharedBlock::maxChannels == 128, "#478: the shared block holds 128 channels");
+            check (lynx::sandboxipc::blockChannels == 128, "#478: the shared block holds 128 channels");
             juce::AudioProcessor::BusesLayout kontakt; // (Kontakt 8: a stereo main out and 31 stereo aux outs = 64 channels)
             for (int b = 0; b < 32; ++b)
                 kontakt.outputBuses.add (Set::stereo());

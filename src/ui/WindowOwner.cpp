@@ -1406,7 +1406,7 @@ void matchWindowOrderToScreen()
     {
         Depth() noexcept { ++windowOrderDepth(); }
         ~Depth() { --windowOrderDepth(); }
-    } const depth;
+    } const reentry;
 
     // the windows above the main window, from the lowest up (raising them in that order keeps their order). Issue #188
     // (round 190ir): a minimised window is not on the screen, so it is not put back above the main window in JUCE's list
