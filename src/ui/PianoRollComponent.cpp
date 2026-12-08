@@ -2243,8 +2243,10 @@ void PianoRollComponent::paint (juce::Graphics& g)
                 g.setFont (theme::font (theme::type::caption, true));
                 // (round 190wt, audit W3: "Veloc..." in a narrow lane: the lane chooser beside it already names it, so a
                 // name that doesn't fit is left out rather than cut)
+                // (the chooser, as wide as its choice, may reach into the lane: it names the lane there itself)
                 const auto nameBox = lane.reduced (8, 3).removeFromTop (14);
-                if (textcache::stringWidth (g.getCurrentFont(), laneName()) <= (float) nameBox.getWidth())
+                const auto underChooser = laneBox.isVisible() && laneBox.getBounds().intersects (nameBox);
+                if (! underChooser && textcache::stringWidth (g.getCurrentFont(), laneName()) <= (float) nameBox.getWidth())
                     textcache::drawText (g, laneName(), nameBox, juce::Justification::topLeft, true);
             }
 
