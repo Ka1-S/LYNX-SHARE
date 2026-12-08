@@ -66,7 +66,11 @@ public:
     {
         auto area = getLocalBounds().reduced (10);
         title.setBounds (area.removeFromTop (24));
-        note.setBounds (area.removeFromTop (22));
+        // (round 190wt: "...Newest at the b..." at 340 px: the note takes a second line when one doesn't hold it)
+        const auto noteFits = juce::GlyphArrangement::getStringWidth (note.getFont(), note.getText())
+                              <= (float) (area.getWidth() - note.getBorderSize().getLeftAndRight());
+        note.setMinimumHorizontalScale (1.0f);
+        note.setBounds (area.removeFromTop (noteFits ? 22 : 36));
         area.removeFromTop (4);
         list.setBounds (area);
     }
@@ -83,9 +87,12 @@ private:
         position = engine.getHistoryPosition();
         // FL's General › Undo history › "Show recent changes at the top" (round 190bx, core/FlSettings.h)
         newestFirst = flsettings::options().historyNewestFirst.load();
+        const auto noteBefore = note.getText();
         note.setText (newestFirst ? tr ("Click a step to go back (or forward) to it. Newest at the top.")
                                   : tr ("Click a step to go back (or forward) to it. Newest at the bottom."),
                       juce::dontSendNotification);
+        if (note.getText() != noteBefore && getWidth() > 0)
+            resized(); // (round 190wt: one line or two)
         list.updateContent();
         list.scrollToEnsureRowIsOnscreen (rowOf (position));
         list.repaint();

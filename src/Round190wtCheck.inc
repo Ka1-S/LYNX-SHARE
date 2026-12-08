@@ -87,6 +87,18 @@
                 panel->setTopLeftPosition (0, 0);
                 look (frame, "export");
             }
+            // the stem separation options (coordinator 12-08: 190wr's "When done" box read "Mute source tr..."; measured
+            // here so the gate sees it once that branch lands)
+            if (auto stems = makeStemOptionsPanel (stemsplit::Options {}, [] (stemsplit::Options) {}))
+            {
+                if (stems->getWidth() <= 0 || stems->getHeight() <= 0)
+                    stems->setSize (460, 320);
+                juce::Component frame;
+                frame.setSize (stems->getWidth(), stems->getHeight());
+                frame.addAndMakeVisible (*stems);
+                stems->setTopLeftPosition (0, 0);
+                look (frame, "stem-options");
+            }
             const std::pair<SettingsPage, const char*> pages[] = { { SettingsPage::audio, "settings-audio" },     { SettingsPage::general, "settings-general" },
                                                                    { SettingsPage::files, "settings-files" },     { SettingsPage::extras, "settings-extras" },
                                                                    { SettingsPage::project, "settings-project" } };

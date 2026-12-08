@@ -10621,7 +10621,7 @@ countries: tr
 "Beats law: Classic plays as LYNX did before 0.1.28, Measured as 0.1.28 and 0.1.29 did (this project was saved then); Pitch-aware also cuts where the pitch of a held note steps" = "Beats yasası: Classic, LYNX'in 0.1.28 öncesindeki gibi, Ölçülmüş 0.1.28 ve 0.1.29'daki gibi çalar (bu proje o zaman kaydedildi); Perdeye duyarlı, tutulan bir notanın perdesinin değiştiği yerde de keser"
 "Texture and Complex Pro law: Classic plays as LYNX did before 0.1.30 (this project was saved then); Measured follows Live 12.4's renders (grains and Flux, formants kept)" = "Texture ve Complex Pro yasası: Classic, LYNX'in 0.1.30 öncesindeki gibi çalar (bu proje o zaman kaydedildi); Ölçülmüş, Live 12.4'ün render'larını izler (taneler ve Flux, formantlar korunur)"
 "Large controls (touch size)" = "Büyük denetimler (dokunmatik boyut)"
-"Nothing to save yet" = "Henüz kaydedilecek bir şey yok"
+"Nothing to save yet" = "Kaydedilecek bir şey yok"
 "LYNX backs your work up by itself. Click to save the project ({0})" = "LYNX çalışmanızı kendisi yedekler. Projeyi kaydetmek için tıklayın ({0})"
 "More: the panels and options this toolbar leaves out" = "Daha fazla: bu çubuğun dışarıda bıraktığı paneller ve seçenekler"
 "Session view: the clip grid (Tab)" = "Session görünümü: klip ızgarası (Tab)"

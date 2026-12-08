@@ -413,8 +413,12 @@ public:
             // whole name in the hint bar)
             const auto stopText = tr ("Stop all clips");
             const auto stopRoom = stop.withX (stop.getRight() + 6).withWidth (sceneWidthNow() - 30);
-            g.setFont (theme::labelFontToFit (stopText, theme::type::caption, false, (float) stopRoom.getWidth()));
-            g.drawText (stopText, stopRoom, juce::Justification::centredLeft, true);
+            const auto stopFont = theme::labelFontToFit (stopText, theme::type::caption, false, (float) stopRoom.getWidth());
+            if (juce::GlyphArrangement::getStringWidth (stopFont, stopText) <= (float) stopRoom.getWidth())
+            {
+                g.setFont (stopFont);
+                g.drawText (stopText, stopRoom, juce::Justification::centredLeft, true);
+            } // (a translation that doesn't fit even so: the square alone, as Live draws it; the hint bar names it)
             // (round 190oj CS-10: a solid square as Live's and as the tracks' stop squares; with a light outline it read
             // as an unticked checkbox)
             g.setColour (stopAllDown ? c::bg6 : juce::Colour (0xff1e1e1e));
