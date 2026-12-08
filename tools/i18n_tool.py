@@ -255,11 +255,16 @@ def english_left(t):
     return [k for k, v in t.items() if v == k and not neutral(k) and len(re.findall(r"[A-Za-z]{2,}", k)) >= 2]
 
 
+def fold(s):
+    """lower case; Turkish dotted capital I lowers to i + U+0307 in Python: drop the combining dot"""
+    return s.lower().replace("\u0307", "")
+
+
 def has_variant(trans, variant, lang):
-    low = trans.lower()
+    low = fold(trans)
     if lang not in STEMMED:
-        return variant.lower() in low
-    return all((w[:-2] if len(w) > 5 else w) in low for w in re.findall(r"\w+", variant.lower()))
+        return fold(variant) in low
+    return all((w[:-2] if len(w) > 5 else w) in low for w in re.findall(r"\w+", fold(variant)))
 
 
 def term_offenders(t, glossary, lang):
@@ -379,6 +384,7 @@ def terms_selftest():
     ja = {"Save as": "保存形式", "Save as...": "名前を付けて保存..."}
     n, off = term_offenders(ja, gl, "ja")
     check(n == 2 and [o[1] for o in off] == ["Save as"], "ja: bare key checked too")
+    check(has_variant("İşaretçiyi sil", "işaretçi", "tr"), "tr: dotted capital İ matches i")
     tables = {"de": de, "ru": ru}
     counts, worse = terms_report(tables, gl, {"de": (1, 1), "ru": (1, 0)}, out=lambda s: None)
     check(counts == {"de": (1, 1), "ru": (1, 0)} and not worse, "equal to the baseline passes")

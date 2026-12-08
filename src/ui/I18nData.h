@@ -43,7 +43,7 @@ inline constexpr Table tables[] = {
     { "pl", t_pl, 410595, 1217055 },
     { "pt-BR", t_pt_BR, 402718, 1235987 },
     { "ru", t_ru, 466047, 1615845 },
-    { "tr", t_tr, 400447, 1218152 },
+    { "tr", t_tr, 400205, 1217504 },
     { "zh-Hans", t_zh_Hans, 413607, 1142933 },
     { "zh-Hant", t_zh_Hant, 415070, 1148390 },
 };
