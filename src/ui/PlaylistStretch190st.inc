@@ -204,12 +204,23 @@ void PlaylistComponent::addStretchMarkerMenu (juce::PopupMenu& menu, int index, 
     sub.addSeparator();
     // (round 190gi's two items, moved in here: the owner's decision 2026-11-29)
     sub.addItem (tr ("Auto-warp"), warpable, false, [this, index, sample, file = juce::File (path).getFileNameWithoutExtension().toStdString()] {
-        int placed = 0;
-        engine.editSong ([&] (Song& s) { placed = clipwarp::autoWarp (s, index, *sample, file); });
-        ui::Hint done;
-        done.text = placed > 0 ? tr ("Auto-warp: {0} markers", { juce::String (placed) }) : tr ("Auto-warp found no beat to lock to");
-        ui::postHint (done, 2500);
-        repaint();
+        // round 190wr (audit W2 X3): the analysis on a worker behind a progress window (modal: the clip stays put)
+        auto found = std::make_shared<autowarp::Result>();
+        const auto& song = engine.getSong();
+        ui::runSmartJob (tr ("Auto-warp"), tr ("Finding the beats..."),
+                         [found, sample, file, bpm = song.bpm, beats = song.beatsPerBar] (const ui::SmartJobContext&) {
+                             *found = clipwarp::autoWarpAnalysis (*sample, bpm, beats, file);
+                         },
+                         [safe = juce::Component::SafePointer<PlaylistComponent> (this), found, sample, index] {
+                             if (safe == nullptr)
+                                 return;
+                             int placed = 0;
+                             safe->engine.editSong ([&] (Song& s) { placed = clipwarp::applyAutoWarp (s, index, *sample, *found); });
+                             ui::Hint done;
+                             done.text = placed > 0 ? tr ("Auto-warp: {0} markers", { juce::String (placed) }) : tr ("Auto-warp found no beat to lock to");
+                             ui::postHint (done, 2500);
+                             safe->repaint();
+                         });
     });
     sub.addItem (tr ("Quantize audio"), warpable, false, [this, index, sample] {
         int placed = 0;

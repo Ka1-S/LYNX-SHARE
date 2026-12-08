@@ -14695,6 +14695,96 @@ void PlaylistComponent::showDetectTempo (int index, std::shared_ptr<const Sample
     ui::showTempoDetectionDialog (std::move (r));
 }
 
+// --- round 190wr: the smart tools by their key-map actions (the command palette, the Tools guide) ------------------------
+int PlaylistComponent::selectedAudioClip() const
+{
+    const auto& song = engine.getSong();
+    for (const auto i : selection)
+        if (i >= 0 && i < (int) song.playlist.size() && song.playlist[(std::size_t) i].kind == ClipKind::audio)
+            return i;
+    return -1;
+}
+
+bool PlaylistComponent::runClipTool (const std::string& id)
+{
+    static const char* const tools[] { "tools.extractStems", "tools.convertToMidi", "tools.sliceToMidiTrack", "tools.detectTempo", "tools.detectChords", "tools.autoWarp" };
+    if (std::none_of (std::begin (tools), std::end (tools), [&id] (const char* t) { return id == t; }))
+        return false;
+    const auto index = selectedAudioClip();
+    const auto& song = engine.getSong();
+    if (index < 0)
+    {
+        ui::postHint ({ tr ("Select an audio clip in the Playlist first"), {}, false, false }, 3000);
+        return true;
+    }
+    const auto& clip = song.playlist[(std::size_t) index];
+    if (clip.channel < 0 || clip.channel >= (int) song.channels.size())
+        return true;
+    const auto& channel = song.channels[(std::size_t) clip.channel];
+    const auto path = juce::String::fromUTF8 (channel.samplePath.c_str());
+    const auto sample = engine.getSampleLibrary().load (path);
+    if (sample == nullptr)
+    {
+        ui::postHint ({ tr ("The clip's audio file can't be read"), {}, false, false }, 3000);
+        return true;
+    }
+    juce::Component::SafePointer<PlaylistComponent> self (this);
+    const auto sorted = [self] {
+        if (self != nullptr)
+            self->sortClips();
+    };
+    if (id == "tools.extractStems")
+        extractStemsFromClip (engine, index, sorted);
+    else if (id == "tools.convertToMidi")
+        showConvertOptions (engine, this, gridTicks(), [self, index, sorted] (const a2m::ConvertOptions& options) {
+            if (self != nullptr)
+                convertClipToMidi (self->engine, index, options, sorted);
+        });
+    else if (id == "tools.sliceToMidiTrack")
+    {
+        if (clipops::playsBackwards (channel, clip))
+            ui::postHint ({ tr ("A clip that plays backwards can't be sliced"), {}, false, false }, 3000);
+        else
+            startSliceToNewTrack (engine, *this, index, sorted);
+    }
+    else if (id == "tools.detectTempo")
+        showDetectTempo (index, sample);
+    else if (id == "tools.detectChords")
+    {
+        if (! chordLaneShown() || chordLane == nullptr)
+        {
+            workflowextras::setExtra ("playlist.chordLane", true); // (the lane the chords go to)
+            chordLaneChanged();
+        }
+        if (chordLane != nullptr)
+            chordLane->detectFromAudio (index);
+    }
+    else if (id == "tools.autoWarp")
+    {
+        if (clipops::playsBackwards (channel, clip))
+            ui::postHint ({ tr ("A clip that plays backwards can't be warped"), {}, false, false }, 3000);
+        else
+        {
+            auto found = std::make_shared<autowarp::Result>();
+            const auto file = juce::File (path).getFileNameWithoutExtension().toStdString();
+            ui::runSmartJob (tr ("Auto-warp"), tr ("Finding the beats..."),
+                             [found, sample, file, bpm = song.bpm, beats = song.beatsPerBar] (const ui::SmartJobContext&) {
+                                 *found = clipwarp::autoWarpAnalysis (*sample, bpm, beats, file);
+                             },
+                             [self, found, sample, index] {
+                                 if (self == nullptr)
+                                     return;
+                                 int placed = 0;
+                                 self->engine.editSong ([&] (Song& s) { placed = clipwarp::applyAutoWarp (s, index, *sample, *found); });
+                                 ui::postHint ({ placed > 0 ? tr ("Auto-warp: {0} markers", { juce::String (placed) }) : tr ("Auto-warp found no beat to lock to"), {}, false, false },
+                                               2500);
+                                 self->repaint();
+                             });
+        }
+    }
+    return true;
+}
+
 // --- Split at silence (round 190hp, slice B18; core/StripSilence.h) ------------------------------------------------------
 stripsilence::Options& PlaylistComponent::splitSilenceOptions()
 {

@@ -208,6 +208,16 @@ FrameRange framesOf (double fromBeats, double toBeats, double framesPerBeat, std
 
 // One step of FL's "Zoom in" / "Zoom out": the shown length × 2^∓0.225 about its centre (round 190aj: two steps from
 // 0…8 beats saved 1.0718286…6.9281714)
+// Round 190wr (REA Slicex_x64.dll: deck handler 0x8815a0, event 5; length 0x62bcd0 = frames × 1000 / rate): a sample
+// loaded on a deck without regions is auto-sliced (Medium) only when it lasts 1 to 30 seconds, both ends included.
+inline bool autoSlicesOnLoad (std::int64_t frames, double sampleRate) noexcept
+{
+    if (frames <= 0 || ! (sampleRate > 0.0))
+        return false;
+    const auto ms = (double) frames * 1000.0 / sampleRate;
+    return ms >= 1000.0 && ms <= 30000.0;
+}
+
 inline constexpr double zoomStep = 0.8555950256826;
 // "Zoom on left / right of selection": FL shows half a frame a pixel (357 frames across its 714 pixels) centred on
 // that edge of the selection

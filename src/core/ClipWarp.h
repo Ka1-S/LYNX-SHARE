@@ -24,16 +24,27 @@ inline double fileSeconds (const SampleData& sample) noexcept { return sample.sa
 
 // Auto-warp (the audio editor's: markers from the tempo — the file name's, else its length — and, in a long recording,
 // on every bar). Returns the markers placed (0: nothing to lock to, the song unchanged).
+// Round 190wr (audit W2 X3): the analysis (any thread) and its result applied (in editSong) apart, as a job runs them.
+inline autowarp::Result autoWarpAnalysis (const SampleData& sample, double songBpm, int beatsPerBar, const std::string& fileName)
+{
+    autowarp::Options o;
+    o.songBpm = songBpm;
+    o.beatsPerBar = std::max (1, beatsPerBar);
+    o.knownBpm = autowarp::bpmInName (fileName);
+    return autowarp::analyse (sample, o);
+}
+inline int applyAutoWarp (Song& song, int clip, const SampleData& sample, const autowarp::Result& result);
 inline int autoWarp (Song& song, int clip, const SampleData& sample, const std::string& fileName)
+{
+    if (! (fileSeconds (sample) > 0.0))
+        return 0;
+    return applyAutoWarp (song, clip, sample, autoWarpAnalysis (sample, song.bpm, song.beatsPerBar, fileName));
+}
+inline int applyAutoWarp (Song& song, int clip, const SampleData& sample, const autowarp::Result& result)
 {
     const auto seconds = fileSeconds (sample);
     if (! (seconds > 0.0))
         return 0;
-    autowarp::Options o;
-    o.songBpm = song.bpm;
-    o.beatsPerBar = std::max (1, song.beatsPerBar);
-    o.knownBpm = autowarp::bpmInName (fileName);
-    const auto result = autowarp::analyse (sample, o);
     if (result.markers.size() < 2)
         return 0;
     const auto channel = warpedit::channelForClipEdit (song, clip);

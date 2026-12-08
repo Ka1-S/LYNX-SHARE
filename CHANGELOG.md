@@ -3,6 +3,32 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
+## 0.1.35 beta (in progress)
+
+**Fixes**
+- Freeze nulls again on real projects: FL Studio's "Ookay - Thief" demo, frozen, sounds as it plays live (the frozen
+  mix was −2.5 dB off since 0.1.33, Synth Bass and White Noise rendered as if alone). A frozen channel is rendered in
+  the same timing pieces as the whole song, so its automated sounds change at the same moments. A release gate now
+  freezes Thief and the Late Bus demo every version (`scripts/freeze-null-gate.sh`).
+- Split stem export with a peak / formula controller or Master automation renders the shared mix once instead of once
+  per insert (about 50× faster on such projects), and every stem still sounds as its own render.
+- Long analyses no longer freeze the window: tempo detection, auto-warp (the Audio editor, the Playlist's Stretch
+  markers, a drop that warps a loop), every slicer (the Channel rack's Slice and Slice to Drum Rack, Slice to New MIDI
+  Track, the Audio editor's auto-slicing, Fruity Slicer, Slicex) and the Simple layout's key detection of a dropped loop
+  run in the background, with a progress window and Cancel; the result is one undo step, as before.
+- Extract stems works as in FL: only the part of the sample the clip plays is separated, the new tracks are named
+  "Drums", "Bass", "Instruments", "Vocals", When done mutes the source track by default, and it refuses while
+  recording. It checks the free disk space first, its progress window no longer blocks the project, and a new "Rest"
+  stem holds what the stems leave out, so that the stems add up to the source.
+- Slicex auto-slices a loaded sample as FL does: only one of 1 to 30 seconds (it sliced short one-shots, and skipped
+  long files only by accident).
+
+**Changes**
+- Convert to MIDI (Harmony, and the polyphonic dialog) starts from Basic Pitch's own thresholds, which find more of
+  the notes; "Fewer ghost notes" in the dialog keeps the earlier, stricter values.
+- Extract stems, Convert to MIDI, Slice to New MIDI Track, tempo, key and chord detection and Auto-warp are in the
+  command palette (on the selected audio clip) and in the Tools guide, with the slicers.
+
 ## 0.1.34 beta
 
 Brought forward to fix the Linux crash of 0.1.33, with everything that was ready: LMMS projects, more of Ableton Live, a

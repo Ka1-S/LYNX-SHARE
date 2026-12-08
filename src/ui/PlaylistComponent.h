@@ -697,6 +697,11 @@ public:
     ChordLaneView* getChordLaneForSnapshot() { return chordLane.get(); }
     // Round 190pf (research190oe P12): the audio clip menu's "Make the project tempo follow this clip..." (Smart Tempo)
     void followClipTempo (int clip);
+    // Round 190wr (audit W2 X5, the command palette and the Tools guide): the audio clip menu's smart tools on the
+    // selected audio clip ("tools.extractStems", "tools.convertToMidi", "tools.sliceToMidiTrack", "tools.detectTempo",
+    // "tools.detectChords", "tools.autoWarp"). False: `id` is none of them. Without an audio clip selected, a hint says so.
+    bool runClipTool (const std::string& id);
+    int selectedAudioClip() const; // the first selected audio clip (-1: none)
     VideoLanesView* getVideoLanesForSnapshot() { return videoLanes.get(); }
     static juce::Colour audioClipColour (const ChannelDef& channel);
 

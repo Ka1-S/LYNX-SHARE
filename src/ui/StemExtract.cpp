@@ -202,10 +202,15 @@ bool writeWav (const juce::File& file, const std::array<std::vector<float>, 2>& 
 bool separateToFiles (const stemsplit::Options& options, const SampleData& sample, const juce::String& name, const juce::File& folder,
                       const std::function<bool()>& cancelled, const std::function<void (double)>& progress,
                       std::vector<std::pair<int, juce::File>>& files, const std::function<void (const juce::String&)>& status, juce::String& error,
-                      const std::function<void (StemModel*)>& active = {})
+                      const std::function<void (StemModel*)>& active = {}, stemsplit::SourceRegion region = {})
 {
     using namespace stemsplit;
-    const auto frames = (std::int64_t) sample.frames();
+    // round 190wr (FL F6): only the clip's region when it plays a part of the file
+    if (! region.part)
+        region = { 0, (std::int64_t) sample.frames(), false };
+    region.from = std::clamp<std::int64_t> (region.from, 0, (std::int64_t) sample.frames());
+    region.to = std::clamp<std::int64_t> (region.to, region.from, (std::int64_t) sample.frames());
+    const auto frames = region.to - region.from;
     if (frames <= 0 || sample.sampleRate <= 0.0)
     {
         error = tr ("The sample is empty.");
@@ -219,8 +224,8 @@ bool separateToFiles (const stemsplit::Options& options, const SampleData& sampl
     }
     // the model works in stereo at 44.1 kHz; the clip plays each file at its own rate, so it stays aligned
     const auto outFrames = juce::jmax<std::int64_t> (1, std::llround ((double) frames * sampleRate / sample.sampleRate));
-    std::vector<float> left (sample.leftData(), sample.leftData() + frames);
-    std::vector<float> right = sample.isStereo() ? std::vector<float> (sample.rightData(), sample.rightData() + frames) : left;
+    std::vector<float> left (sample.leftData() + region.from, sample.leftData() + region.to);
+    std::vector<float> right = sample.isStereo() ? std::vector<float> (sample.rightData() + region.from, sample.rightData() + region.to) : left;
     left = audioedit::resampleChannel (left, outFrames, cancelled); // (a long file takes a while: Cancel works here too)
     right = audioedit::resampleChannel (right, outFrames, cancelled);
     if (cancelled())
@@ -237,6 +242,10 @@ bool separateToFiles (const stemsplit::Options& options, const SampleData& sampl
         return false;
     };
     const auto threads = separationThreads (juce::SystemStats::getNumPhysicalCpus(), juce::SystemStats::getNumCpus(), options);
+    std::array<std::vector<float>, 2> sum; // round 190wr: the stems written so far, for the "rest" stem
+    if (options.rest)
+        for (auto& c : sum)
+            c.assign (left.size(), 0.0f);
     for (std::size_t p = 0; p < passes.size(); ++p)
     {
         const auto& pass = passes[p];
@@ -258,6 +267,10 @@ bool separateToFiles (const stemsplit::Options& options, const SampleData& sampl
             return fail();
         for (const auto s : pass.take)
         {
+            if (options.rest)
+                for (std::size_t c = 0; c < 2; ++c)
+                    for (std::size_t i = 0; i < sum[c].size() && i < stems[(std::size_t) s][c].size(); ++i)
+                        sum[c][i] += stems[(std::size_t) s][c][i];
             const auto file = folder.getNonexistentChildFile (name + " - " + allStemNames[(std::size_t) s], ".wav", false);
             files.push_back ({ s, file });
             if (cancelled() || ! writeWav (file, stems[(std::size_t) s]))
@@ -268,6 +281,23 @@ bool separateToFiles (const stemsplit::Options& options, const SampleData& sampl
             }
         }
     } // (each pass's session, its threads and its tensors go before the next one opens)
+    if (options.rest)
+    {
+        // the source minus every stem written: the stems then sum back to the source (to float precision)
+        for (std::size_t i = 0; i < sum[0].size(); ++i)
+        {
+            sum[0][i] = left[i] - sum[0][i];
+            sum[1][i] = right[i] - sum[1][i];
+        }
+        const auto file = folder.getNonexistentChildFile (name + " - " + stemName (restStem), ".wav", false);
+        files.push_back ({ restStem, file });
+        if (cancelled() || ! writeWav (file, sum))
+        {
+            if (! cancelled())
+                error = tr ("can't write {0}", { file.getFullPathName() });
+            return fail();
+        }
+    }
     return true;
 }
 
@@ -279,22 +309,24 @@ class StemJob final : private juce::Thread,
 {
 public:
     StemJob (AudioEngine& e, int clip, std::string path, std::string sampleName, juce::File targetFolder, std::shared_ptr<const SampleData> data,
-             stemsplit::Options chosen, std::function<void()> done)
+             stemsplit::Options chosen, std::function<void()> done, stemsplit::SourceRegion part = {})
         : juce::Thread ("LYNX stem extraction"),
           engine (e), clipIndex (clip), sourcePath (std::move (path)), name (std::move (sampleName)), folder (std::move (targetFolder)), sample (std::move (data)),
-          onDone (std::move (done)), options (chosen)
+          onDone (std::move (done)), options (chosen), region (part)
     {
         active() = this;
+        if (clipIndex >= 0 && clipIndex < (int) engine.getSong().playlist.size())
+            clipUid = engine.getSong().playlist[(std::size_t) clipIndex].uid;
         window = std::make_unique<juce::AlertWindow> (tr ("Extract stems from sample"), tr ("Extracting stems..."), juce::MessageBoxIconType::NoIcon);
         window->addProgressBarComponent (shownProgress);
         window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        // modal, as the song must not change under the job. The callback comes asynchronously, also after finish()
-        // closed the window: it only acts while the window (owned by this job) still exists
-        juce::Component::SafePointer<juce::AlertWindow> alive (window.get());
-        window->enterModalState (true, juce::ModalCallbackFunction::create ([this, alive] (int) {
-                                     if (alive != nullptr)
-                                         cancel();
-                                 }), false);
+        // round 190wr (audit W2 UX-H1-01): not modal, so the project stays playable and editable while a long song is
+        // separated; the stems go to the clip found again by its id at the end (finish)
+        if (auto* b = window->getButton (0))
+            b->onClick = [this] { cancel(); };
+        window->setAlwaysOnTop (true);
+        window->setVisible (true);
+        window->toFront (false);
         startThread (juce::Thread::Priority::low);
         startTimer (100);
     }
@@ -344,7 +376,8 @@ private:
                                         model = m;
                                         if (m != nullptr && threadShouldExit())
                                             m->terminate();
-                                    });
+                                    },
+                                    region);
     } // (the sessions, their threads and the library are released as each pass ends: RAM goes back once the job ends)
 
     void timerCallback() override
@@ -364,8 +397,6 @@ private:
     {
         stopTimer();
         finishing = true;
-        if (window != nullptr)
-            window->exitModalState (0);
         window.reset();
 
         if (cancelled || ! finished)
@@ -378,13 +409,27 @@ private:
         {
             std::vector<stemsplit::StemFile> stems;
             for (const auto& [stem, file] : files)
-                stems.push_back ({ stemsplit::allStemNames[(std::size_t) stem], file.getFullPathName().toStdString() });
+                stems.push_back ({ stemsplit::stemName (stem), file.getFullPathName().toStdString() });
             stemsplit::Placement place;
             place.newInserts = options.newInserts;
             place.groupTracks = options.groupTracks;
             place.whenDone = options.whenDone;
+            place.region = region.part;
+            // (the window is not modal: the clip again by its id, its index may have moved)
+            const auto& playlist = engine.getSong().playlist;
+            auto index = clipIndex >= 0 && clipIndex < (int) playlist.size() && playlist[(std::size_t) clipIndex].uid == clipUid ? clipIndex : -1;
+            for (int i = 0; index < 0 && clipUid != 0 && i < (int) playlist.size(); ++i)
+                if (playlist[(std::size_t) i].uid == clipUid)
+                    index = i;
             bool added = false;
-            engine.editSong ([&] (Song& s) { added = stemsplit::addStemClips (s, clipIndex, sourcePath, stems, place); });
+            if (index >= 0)
+                engine.editSong ([&] (Song& s) { added = stemsplit::addStemClips (s, index, sourcePath, stems, place); });
+            if (! added)
+            {
+                deleteFiles();
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Extract stems from sample"),
+                                                        tr ("The clip was removed or changed while its stems were extracted, so they were not added."));
+            }
             if (added && onDone)
                 onDone();
         }
@@ -563,6 +608,8 @@ private:
     std::shared_ptr<const SampleData> sample;
     std::function<void()> onDone;
     stemsplit::Options options;
+    stemsplit::SourceRegion region;
+    std::uint64_t clipUid = 0;
     std::vector<std::pair<int, juce::File>> files;
     juce::String error;
     std::atomic<bool> finished { false };
@@ -618,6 +665,9 @@ public:
         newInserts.setButtonText (tr ("Assign to new mixer tracks"));
         newInserts.setTooltip (tr ("Assign each stem to a different mixer track"));
         newInserts.setToggleState (options.newInserts, juce::dontSendNotification);
+        rest.setButtonText (tr ("Rest of the mix"));
+        rest.setTooltip (tr ("Also extract what the stems leave out, so that the stems add up to the source"));
+        rest.setToggleState (options.rest, juce::dontSendNotification);
         // LYNX's model row (BandLab's Splitter offers 4 and 6 stems; the fine-tuned models are the best of HT-Demucs)
         modelLabel.setText (tr ("Model"), juce::dontSendNotification);
         model.addItem (tr ("Standard (4 stems)"), 1);
@@ -632,12 +682,12 @@ public:
         extractButton.setTooltip (tr ("Extract stems responsibly"));
         extractButton.onClick = [this] { extract(); };
         for (juce::Component* c : std::initializer_list<juce::Component*> { &limitCpu, &safeMode, &whenDone, &whenDoneLabel, &groupTracks, &newInserts, &modelLabel,
-                                                                            &model, &note, &cancel, &extractButton })
+                                                                            &model, &rest, &note, &cancel, &extractButton })
             addAndMakeVisible (c);
         note.setFont (theme::font (theme::type::small));
         note.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         note.setJustificationType (juce::Justification::topLeft);
-        setSize (289, 300);
+        setSize (289, 322);
         refresh();
     }
 
@@ -651,6 +701,7 @@ public:
         o.whenDone = (stemsplit::WhenDone) juce::jlimit (0, 2, whenDone.getSelectedId() - 1);
         o.groupTracks = groupTracks.getToggleState();
         o.newInserts = newInserts.getToggleState();
+        o.rest = rest.getToggleState();
         o.model = (stemsplit::Model) juce::jlimit (0, 2, model.getSelectedId() - 1);
         return o;
     }
@@ -660,7 +711,7 @@ public:
         g.fillAll (theme::colour::bg2);
         g.setColour (theme::colour::bg3);
         g.fillRect (getLocalBounds().withHeight (176).reduced (1, 0)); // (FL's OptionsPanel plate)
-        g.fillRect (juce::Rectangle<int> (1, 180, getWidth() - 2, 82));  // LYNX's model rows
+        g.fillRect (juce::Rectangle<int> (1, 180, getWidth() - 2, 104)); // LYNX's model rows
     }
 
     void resized() override
@@ -681,7 +732,8 @@ public:
         model.setBounds (64, 186, 211, 23);
         stems[4].setBounds (12, 213, 130, 21);
         stems[5].setBounds (143, 213, 130, 21);
-        note.setBounds (12, 236, 265, 24);
+        rest.setBounds (12, 236, 130, 21);
+        note.setBounds (12, 258, 265, 24);
         cancel.setBounds (0, getHeight() - 29, 60, 29);
         extractButton.setBounds (getWidth() - 61, getHeight() - 29, 60, 29);
     }
@@ -728,11 +780,39 @@ private:
     stemsplit::Options options;
     std::function<void (stemsplit::Options)> onExtract;
     std::array<juce::ToggleButton, stemsplit::maxStems> stems;
-    juce::ToggleButton limitCpu, safeMode, groupTracks, newInserts;
+    juce::ToggleButton limitCpu, safeMode, groupTracks, newInserts, rest;
     juce::ComboBox whenDone, model;
     juce::Label whenDoneLabel, modelLabel, note;
     juce::TextButton cancel, extractButton;
 };
+} // namespace
+
+namespace
+{
+// Round 190wr (audit W2 GAP-D-stems-05): the free space of the disk a folder is on (the folder may not exist yet)
+std::int64_t freeBytesAt (juce::File folder)
+{
+    while (! folder.exists() && folder.getParentDirectory() != folder)
+        folder = folder.getParentDirectory();
+    return folder.getBytesFreeOnVolume();
+}
+
+// The stems' files (and a model still to download) against the free space; a message, empty when it fits.
+juce::String diskShortage (const juce::File& stemsFolder, std::int64_t stemBytes, std::int64_t modelBytes)
+{
+    constexpr std::int64_t margin = 64LL * 1024 * 1024; // (the project, the recordings: never fill the disk to the brim)
+    const auto stemsFree = freeBytesAt (stemsFolder), modelsFree = freeBytesAt (modelFolder());
+    const auto sameDisk = stemsFree == modelsFree;
+    const auto mb = [] (std::int64_t b) { return juce::String ((b + 999999) / 1000000); };
+    const auto need = stemBytes + (sameDisk ? modelBytes : 0);
+    if (stemsFree > 0 && need + margin > stemsFree)
+        return tr ("There isn't enough free disk space to extract the stems: they need {0} MB in {1} and {2} MB is free.",
+                   { mb (need + margin), stemsFolder.getFullPathName(), mb (stemsFree) });
+    if (! sameDisk && modelsFree > 0 && modelBytes > 0 && modelBytes + margin > modelsFree)
+        return tr ("There isn't enough free disk space to extract the stems: they need {0} MB in {1} and {2} MB is free.",
+                   { mb (modelBytes + margin), modelFolder().getFullPathName(), mb (modelsFree) });
+    return {};
+}
 } // namespace
 
 std::unique_ptr<juce::Component> makeStemOptionsPanel (const stemsplit::Options& start, std::function<void (stemsplit::Options)> extract)
@@ -759,6 +839,15 @@ void extractStemsFromClip (AudioEngine& engine, int clipIndex, std::function<voi
     const auto sample = engine.getSampleLibrary().load (source);
     if (sample == nullptr)
         return;
+    // FL refuses while recording (REA 167x F3; round 190wr, audit W2 GAP-D-stems-05)
+    if (engine.isRecording() || engine.isRecordingAudioTakes())
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Extract stems from sample"),
+                                                tr ("Can't extract stems while recording.") + "\n" + tr ("Please stop recording before extracting stems."));
+        return;
+    }
+    // FL separates only the clip's region when it plays a part of the file (REA 167x F6; round 190wr)
+    const auto part = stemsplit::clipRegion (song.channels[(std::size_t) clip.channel], clip, (std::int64_t) sample->frames(), sample->sampleRate, song.bpm);
 
     // the runtime first: a computer that can't run it gets the reason before any download (unloaded again right away)
     {
@@ -773,15 +862,22 @@ void extractStemsFromClip (AudioEngine& engine, int clipIndex, std::function<voi
 
     // next to the project: <project>/Audio/Recorded/Stems (the global recordings folder for an unsaved project)
     const auto folder = engine.getRecordingFolder().getChildFile ("Stems");
-    auto start = [&engine, clipIndex, path, name = juce::File (source).getFileNameWithoutExtension().toStdString(), folder, sample, done] (stemsplit::Options o) {
+    auto start = [&engine, clipIndex, path, name = juce::File (source).getFileNameWithoutExtension().toStdString(), folder, sample, done, part] (stemsplit::Options o) {
         if (StemJob::active() == nullptr)
-            new StemJob (engine, clipIndex, path, name, folder, sample, o, done); // (deletes itself when it ends)
+            new StemJob (engine, clipIndex, path, name, folder, sample, o, done, part); // (deletes itself when it ends)
     };
     // FL's form first (round 190jr): the stems, the model and what happens after
-    auto chosen = [start] (stemsplit::Options o) {
+    auto chosen = [start, folder, part, rate = sample->sampleRate] (stemsplit::Options o) {
         saveOptions (o);
         const auto passes = stemsplit::passesFor (o);
         const auto missing = stemsplit::downloadBytes (passes, [] (const stemsplit::ModelFile& m) { return installed (m); });
+        // round 190wr: the free disk space first (the stems are 32-bit float files, about 21 MB per stem and minute)
+        const auto files = (int) stemsplit::wantedStems (o).size() + (o.rest ? 1 : 0);
+        if (const auto shortage = diskShortage (folder, stemsplit::stemFileBytes (part.to - part.from, rate, files), missing); shortage.isNotEmpty())
+        {
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Extract stems from sample"), shortage);
+            return;
+        }
         if (missing <= 0)
         {
             start (o);

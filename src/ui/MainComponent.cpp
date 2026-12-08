@@ -3846,6 +3846,19 @@ bool MainComponent::runAction (const std::string& id)
         showToolsGuide();
     else if (is ("tools.analyseSample")) // round 190vj
         openAnalyseSample ({});
+    else if (is ("tools.detectKey")) // round 190wr: Analyse sample on the selected audio clip's file
+    {
+        const auto& song = engine.getSong();
+        const auto clip = playlist.selectedAudioClip();
+        const auto ch = clip >= 0 ? song.playlist[(std::size_t) clip].channel : -1;
+        if (ch < 0 || ch >= (int) song.channels.size())
+            ui::postHint ({ tr ("Select an audio clip in the Playlist first"), {}, false, false }, 3000);
+        else
+            openAnalyseSample (juce::File (juce::String::fromUTF8 (song.channels[(std::size_t) ch].samplePath.c_str())));
+    }
+    else if (id.rfind ("tools.", 0) == 0 && playlist.runClipTool (id)) // round 190wr: the audio clip menu's smart tools
+    {
+    }
     else if (is ("help.shortcuts"))
     {
         if (helpWindow != nullptr) // F1 again closes the sheet (issue #23)

@@ -3444,10 +3444,14 @@ private:
         // 190ac). It is the framework's auto slicer LYNX already has (flslice, decoded in round 165g): on FL's own save
         // of such a load the markers are its output to the frame (round 190aj). The markers live in the deck's WAV, as
         // in FL, so only a WAV file gets them.
-        // Round 190wr (audit W2 D-slicing lead 7, X3): a file over 30 s plays from the disk (SampleLibrary maps it: its
-        // `left` stays empty) and was never sliced; it is read through leftData() / rightData() as everywhere else. The
-        // slicer runs on a worker behind a progress window; the markers go to the deck while it still holds the file.
-        if (sample->markerStarts.empty() && canEmbed (deck) && sample->frames() > 0 && sample->leftData() != nullptr)
+        // Round 190wr (audit W2 D-slicing lead 7, X3; REA: Slicex_x64.dll's deck handler 0x8815a0, event 5 "sample
+        // loaded"): FL auto-slices (Medium, 0x86f680) only a sample of 1 to 30 seconds (frames × 1000 / rate in
+        // [1000, 30000], 0x62bcd0) that has no regions. LYNX skipped every file over 30 s only by accident (a mapped
+        // file's `left` stays empty) and sliced the short ones; the length rule is now FL's, read through
+        // leftData() / rightData(). The slicer runs on a worker behind a progress window; the markers go to the deck while
+        // it still holds the file.
+        if (sample->markerStarts.empty() && canEmbed (deck) && slicex::autoSlicesOnLoad ((std::int64_t) sample->frames(), sample->sampleRate)
+            && sample->leftData() != nullptr)
         {
             auto starts = std::make_shared<std::vector<std::int64_t>>();
             juce::Component::SafePointer<SlicexEditor> safe (this);

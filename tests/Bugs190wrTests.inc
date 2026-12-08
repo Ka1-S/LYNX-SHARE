@@ -138,3 +138,136 @@ TEST (bugs190wr_split_render_with_a_controller_and_master_automation)
         other += withPump[i] != noPump[i] ? 1 : 0;
     CHECK (other > 1000);
 }
+
+// Round 190wr (item 3, audit W2 GAP-D-stems-02/04/05/06; REA 167x F5, F6, F13, F15): what is separated, the rest stem's
+// options, FL's track names and default, the disk a run takes
+TEST (bugs190wr_stems_region_rest_names_and_defaults)
+{
+    using namespace lynx;
+    using namespace lynx::stemsplit;
+    // FL's default When done when never set: Mute source track (F5); the rest stem is off, and round-trips as text
+    CHECK (Options {}.whenDone == WhenDone::muteTrack && ! Options {}.rest);
+    Options o;
+    o.rest = true;
+    CHECK (optionsFromText (toText (o)) == o && toText (o).find ("rest=1") != std::string::npos);
+    CHECK (optionsFromText ("stems=111100 model=0") .whenDone == WhenDone::muteTrack); // (an older file without done=)
+    // FL's track names (F13), LYNX's extra stems the same way
+    CHECK (trackName ("drums") == "Drums" && trackName ("instruments") == "Instruments" && trackName (stemName (restStem)) == "Rest"
+           && trackName (stemName (5)) == "Piano");
+    // the disk: 32-bit float stereo at 44.1 kHz per file (a minute at 48 kHz, 5 files)
+    CHECK (stemFileBytes (48000 * 60, 48000.0, 5) == 5 * (44100LL * 60 * 2 * 4 + 4096));
+    CHECK (stemFileBytes (0, 44100.0, 4) == 0);
+
+    // the region (F6): a clip that plays 1 s from 0.5 s of a 4 s file at its own speed
+    ChannelDef ch;
+    ch.instrument = InstrumentKind::audioClip;
+    Clip clip;
+    clip.kind = ClipKind::audio;
+    const double bpm = 120.0, rate = 44100.0;
+    const auto ticksPerSecond = bpm / 60.0 * ppq;
+    clip.offset = (std::int64_t) (0.5 * ticksPerSecond);
+    clip.length = (std::int64_t) (1.0 * ticksPerSecond);
+    const auto r = clipRegion (ch, clip, (std::int64_t) (4 * rate), rate, bpm);
+    CHECK (r.part && std::llabs (r.from - (std::int64_t) (0.5 * rate)) <= 1 && std::llabs (r.to - (std::int64_t) (1.5 * rate)) <= 1);
+    // the whole file: the clip plays it all, loops past its end, is stretched to beats, warped or reversed
+    Clip all = clip;
+    all.offset = 0, all.length = (std::int64_t) (4 * ticksPerSecond);
+    CHECK (! clipRegion (ch, all, (std::int64_t) (4 * rate), rate, bpm).part);
+    Clip loops = clip;
+    loops.length = (std::int64_t) (8 * ticksPerSecond);
+    CHECK (! clipRegion (ch, loops, (std::int64_t) (4 * rate), rate, bpm).part);
+    auto stretched = ch;
+    stretched.sampler.stretchBeats = 8.0f;
+    CHECK (! clipRegion (stretched, clip, (std::int64_t) (4 * rate), rate, bpm).part);
+    Clip backwards = clip;
+    backwards.reversed = true;
+    CHECK (! clipRegion (ch, backwards, (std::int64_t) (4 * rate), rate, bpm).part);
+    CHECK (clipRegion (ch, all, (std::int64_t) (4 * rate), rate, bpm).to == (std::int64_t) (4 * rate)); // (whole: from 0 to the end)
+
+    // placement: tracks named, a region's clips start at its file's start (F15), the source's track muted
+    Song song;
+    ch.name = "song";
+    ch.samplePath = "/a/song.wav";
+    song.channels.push_back (ch);
+    clip.channel = 0;
+    clip.track = 0;
+    song.playlist.push_back (clip);
+    Placement place;
+    place.whenDone = Options {}.whenDone;
+    place.region = true;
+    CHECK (addStemClips (song, 0, "/a/song.wav", { { "drums", "/d.wav" }, { "rest", "/r.wav" } }, place));
+    CHECK (song.playlistTracks.size() >= 3 && song.playlistTracks[1].name == "Drums" && song.playlistTracks[2].name == "Rest");
+    CHECK (song.playlist[1].offset == 0 && song.playlist[2].offset == 0 && song.playlist[1].start == clip.start && song.playlist[1].length == clip.length);
+    CHECK (song.playlistTracks[0].muted && ! song.playlist[0].muted);
+    // the whole file: the clips keep the source's offset
+    Song whole = song;
+    whole.playlist.resize (1);
+    place.region = false;
+    CHECK (addStemClips (whole, 0, "/a/song.wav", { { "vocals", "/v.wav" } }, place));
+    CHECK (whole.playlist.back().offset == clip.offset);
+}
+
+// Round 190wr (item 3, audit W2 X3): the auto-warp analyses run on a worker; analysis + apply = the one-call versions
+TEST (bugs190wr_autowarp_split_matches_the_one_call)
+{
+    using namespace lynx;
+    SampleData loop;
+    loop.sampleRate = 44100.0;
+    loop.left.assign ((std::size_t) (44100 * 4), 0.0f); // 4 s, a click every 0.5 s (120 BPM)
+    for (std::size_t i = 0; i < loop.left.size(); i += 22050)
+        for (std::size_t k = 0; k < 400 && i + k < loop.left.size(); ++k)
+            loop.left[i + k] = (k % 2 == 0 ? 0.9f : -0.9f) * (1.0f - (float) k / 400.0f);
+    Song a;
+    a.bpm = 100.0;
+    ChannelDef c;
+    c.instrument = InstrumentKind::audioClip;
+    c.samplePath = "/loop.wav";
+    a.channels.push_back (c);
+    Clip clip;
+    clip.kind = ClipKind::audio;
+    clip.channel = 0;
+    clip.length = 4 * ppq;
+    a.playlist.push_back (clip);
+    auto b = a, d = a, e = a;
+    const auto placed = clipwarp::autoWarp (a, 0, loop, "drum loop");
+    CHECK (clipwarp::applyAutoWarp (b, 0, loop, clipwarp::autoWarpAnalysis (loop, b.bpm, b.beatsPerBar, "drum loop")) == placed);
+    CHECK (a.channels[0].sampler.warp == b.channels[0].sampler.warp);
+    // the drop's own (Live's Auto-Warp on drop)
+    const auto dropped = clipwarp::autoWarpDropped (d, 0, loop, "drum loop");
+    CHECK (clipwarp::applyDropWarp (e, 0, loop, "drum loop", clipwarp::dropAnalysis (loop, e.bpm, e.beatsPerBar, "drum loop")) == dropped);
+    CHECK (d.channels[0].sampler.warp == e.channels[0].sampler.warp && d.playlist[0].length == e.playlist[0].length);
+}
+
+// Round 190wr (item 6, audit W2 D-slicing lead 7): FL's rule for Slicex's auto-slice on load (REA Slicex_x64.dll
+// 0x8815a0 event 5, 0x62bcd0): 1 to 30 s, both ends included, at any sample rate
+TEST (bugs190wr_slicex_auto_slices_1_to_30_seconds_on_load)
+{
+    using lynx::slicex::autoSlicesOnLoad;
+    CHECK (autoSlicesOnLoad (44100, 44100.0) && autoSlicesOnLoad (30 * 48000, 48000.0) && autoSlicesOnLoad (10 * 96000, 96000.0));
+    CHECK (! autoSlicesOnLoad (44099, 44100.0) && ! autoSlicesOnLoad (30 * 44100 + 1, 44100.0) && ! autoSlicesOnLoad (0, 44100.0)
+           && ! autoSlicesOnLoad (44100, 0.0));
+}
+
+// Round 190wr (item 5, audit W2 X5): the smart audio tools have key-map actions (the command palette lists every action)
+// and Tools guide rows that show their keys; none has a default key
+TEST (bugs190wr_smart_tools_in_the_palette_and_the_tools_guide)
+{
+    using namespace lynx;
+    for (const char* id : { "tools.extractStems", "tools.convertToMidi", "tools.sliceToMidiTrack", "tools.detectTempo", "tools.detectKey", "tools.detectChords",
+                            "tools.autoWarp" })
+    {
+        const auto* a = keys::findAction (id);
+        CHECK (a != nullptr && a->defaults.empty());
+        bool row = false;
+        for (const auto& i : toolsguide::items())
+            row = row || std::string (i.action) == id;
+        CHECK (row);
+    }
+    for (const char* id : { "tool.extractStems", "tool.convertToMidi", "tool.sliceToMidiTrack", "tool.detectTempo", "tool.detectKey", "tool.detectChords",
+                            "tool.autoWarp", "tool.slicers" })
+    {
+        const auto* item = toolsguide::findItem (id);
+        CHECK (item != nullptr && item->group == toolsguide::Group::editing && (item->layouts & toolsguide::pattern) != 0);
+        CHECK (item != nullptr && (*item->action == 0 || keys::findAction (item->action) != nullptr));
+    }
+}

@@ -89,6 +89,14 @@ only made at load). Other formats (MP3, FLAC…) stay one region, because LYNX k
 Not measured: whether FL skips the slicing for long files or files with an ACID chunk but no cues; what FL does with
 u2's single marker at 4310 (whether the part before it plays).
 
+Round 190wr (audit W2 D-slicing lead 7) [DECOMP Slicex_x64.dll sha256 401b5ece…857b]: the slicing on load is the deck
+handler 0x8815a0, event 5 (sample loaded, not while a state loads: form +0x132c). When the deck's sample has no tempo
+(+0x164 = 0) or no regions (+0x100 empty) **and lasts 1 to 30 s** (0x62bcd0 = frames × 1000 / rate, tested
+`1000.0 <= ms <= 30000.0`), FL detects the tempo (0x84eb80, no tempo only) and runs the Medium auto-slice (0x86f680 with
+the deck's menu item +2000, the same handler as Regions ▸ Medium auto-slicing). A file under 1 s or over 30 s keeps one
+region. LYNX: `slicex::autoSlicesOnLoad`, used by `SlicexEditor::loadSample` (before, a file over 30 s was skipped only
+because its mapped samples sat outside `left`, and files under 1 s were sliced).
+
 ## 9. Best way?
 
 - Selection in beats (FL's own unit) rather than frames: a project saved by LYNX opens in FL with the same
