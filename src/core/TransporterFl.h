@@ -71,6 +71,9 @@ public:
     void prepare (float sampleRate);
     void setParam (int k, float v) noexcept;
     void clear() noexcept;   // the DSP's state (not the loop buffers)
+    // FL's Flush when playback starts (round 190wp, FPD_Flush): the state is cleared and the flush fades the output
+    // out from fully open (FL ran the plug-in before the transport started), clears the loops and fades back in
+    void transportFlush() noexcept;
     int latency() const noexcept;
     // inL/inR the audio, detL/detR the detector input, beat the bar position per sample; sends may be null
     void process (const float* inL, const float* inR, const float* detL, const float* detR, const float* beat, float* outL, float* outR,

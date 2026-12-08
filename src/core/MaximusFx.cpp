@@ -39,9 +39,9 @@ std::optional<Blob> unpack (const std::vector<std::uint8_t>& bytes)
     return b;
 }
 
-std::shared_ptr<const hlfx::MaximusPreset> presetOf (const Blob& blob)
+std::shared_ptr<const hlfx::MaximusPreset> presetOf (const Blob& blob, bool allCurveTypes)
 {
-    return hlfx::makeMaximusPreset (blob.state, blob.build);
+    return hlfx::makeMaximusPreset (blob.state, blob.build, allCurveTypes);
 }
 
 std::optional<SoundgoodizerState> parseSoundgoodizer (const std::vector<std::uint8_t>& state)
@@ -70,7 +70,7 @@ public:
     MaximusEffect (const std::vector<std::uint8_t>& slotState, int rev) : engineRev (rev)
     {
         if (const auto blob = unpack (slotState))
-            if ((preset = presetOf (*blob)) != nullptr)
+            if ((preset = presetOf (*blob, rev >= 4)) != nullptr) // (round 190wp: engineRev 4 plays every curve shape)
                 mix = blob->mix >= 0 ? blob->mix : hlfx::maximusMixParameter (*preset);
     }
 

@@ -212,6 +212,13 @@ void Engine::clear() noexcept
     }
 }
 
+void Engine::transportFlush() noexcept
+{
+    clear();
+    fade[0] = fade[1] = 1.0f;
+    setParam (12, 1.0f);
+}
+
 int Engine::latency() const noexcept
 {
     if (lookahead == 0.0f)
@@ -711,6 +718,11 @@ public:
     // the look-ahead the plug-in reports to FL's PDC: trunc(rate · 0.005)
     int latencySamples() const noexcept override { return (int) (rate * 0.005f); }
     void setSongPosition (double t) noexcept override { ticks = t; }
+    void setPlaying (bool on) noexcept override { playing = on; }
+    // round 190wp: from slot revision 5, FL's Flush when playback starts (FL sends it to every plug-in; Transporter
+    // fades its output out and back in: about 0.17 s of silence at the start of playback and of an export, as in FL's
+    // renders of its factory presets). Projects saved before keep playing through.
+    void setEngineRev (int rev) noexcept override { flushOnPlay = rev >= 5; }
     void setSidechain (const float* l, const float* r) noexcept override
     {
         scL = l;
@@ -786,6 +798,9 @@ public:
             engine->setParam (22, (float) bpm);
             tempo = bpm;
         }
+        if (flushOnPlay && playing && ! wasPlaying)
+            engine->transportFlush();
+        wasPlaying = playing;
         for (int done = 0; done < n;)
         {
             const int m = std::min (blockSize, n - done);
@@ -837,7 +852,7 @@ private:
     float *sendL = nullptr, *sendR = nullptr;
     double ticks = 0.0, tempo = -1.0;
     float rate = 44100.0f;
-    bool ready = false, sidechained = false;
+    bool ready = false, sidechained = false, playing = false, wasPlaying = false, flushOnPlay = false;
 };
 } // namespace
 

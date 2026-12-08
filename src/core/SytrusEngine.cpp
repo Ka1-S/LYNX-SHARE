@@ -403,43 +403,31 @@ void normaliseLength (EnvRaw& e)
 // FL 2026's factory presets of versions 5–16 whose sound LYNX's engine does not match yet (round 190su's per-preset gate:
 // C5 against the installation's DLL, residual above −60 dB, or the DLL itself faults on the state). Their states are
 // read exactly — the result equals FL's own re-save — but the engine differs on these patches, so they stay unreadable
-// ("This preset could not be read") until the engine follow-up; FNV-1a 64 of the whole state.
+// ("This preset could not be read") until the engine follow-up; FNV-1a 64 of the whole state. Round 190wp removed 16 of
+// the 34 (Brass/Greasy, Smooth, Smooth 3, Smooth 4, Majesty; Pad/Gandalf the white, Icaria, Lemuria, CRT display;
+// Short synth/Basic subtracting 5, Hyper resonant, Popcorn; Sequence/Grinder, Power; Synth string/Bee drone;
+// Orchestral/Pizzicato): their difference was FLAT on Chocolate filters with a moving cutoff (filterSeg), now
+// −75…−129 dB from the DLL (C5; live and render settings).
 bool knownEngineMismatch (const std::vector<std::uint8_t>& blob) noexcept
 {
     static constexpr std::uint64_t hashes[] {
-        0xc57c01e292612364ull, // v5 Brass/Greasy (engine -38.5 dB)
-        0x7d80b3a26d198866ull, // v5 Brass/Smooth 3 (engine -25.8 dB)
-        0x06b3d7c8b994d841ull, // v5 Brass/Smooth (engine -31.8 dB)
         0xdb1b729a22559b22ull, // v5 Guitar/Electric 2 (engine -52.6 dB)
         0xc2f02b76eeebaa10ull, // v5 Guitar/Electric (engine -45.5 dB)
         0xda3ac398cc0675eaull, // v5 Orchestral/Orchestral 2 (engine -19.2 dB)
         0xe8f835fe78857035ull, // v5 Pad/Atlan (engine -27.3 dB)
-        0x279ca8b341ce30faull, // v5 Pad/Gandalf the white (engine 1.4 dB)
-        0x80e63583cb555513ull, // v5 Pad/Icaria (engine 0.0 dB)
-        0xb52b196b2c11c333ull, // v5 Pad/Lemuria (engine -14.5 dB)
         0x4a54286aae4da89bull, // v5 Sequence/2-steppa (engine -52.2 dB)
-        0x4f8dd68663cff5a0ull, // v5 Short synth/Basic subtracting 5 (engine -12.6 dB)
         0xe8d76e20077cb699ull, // v5 Short synth/Trance pluck 2 (engine -21.8 dB)
         0xeb4520361ddf221cull, // v5 Synth string/Classic sweeper (FL's DLL faults on it)
         0xfb1279046e9bcb47ull, // v5 Synth string/Sweeper (engine 1.8 dB)
-        0x850d3e0854244fc7ull, // v6 Brass/Majesty (engine -4.4 dB)
-        0x41c9ff0983fd4449ull, // v6 Brass/Smooth 4 (engine -29.7 dB)
-        0x25444a30a4d935faull, // v6 Sequence/Grinder (engine -27.6 dB)
-        0xb803ece639951fedull, // v6 Sequence/Power (engine -2.5 dB)
         0x68b51f66eb74f7d7ull, // v6 Sequence/Pulstar 2 (engine -24.4 dB)
         0xb9fc0641c8290b62ull, // v7 Pad/Synth 3 (engine -3.3 dB)
         0x0746df3739b4f7e9ull, // v7 Sequence/Big layer (engine -8.3 dB)
-        0xb0623792673c45e5ull, // v7 Short synth/Hyper resonant (engine -13.3 dB)
-        0x8a986fde18ca9cfdull, // v7 Short synth/Popcorn (engine -1.7 dB)
-        0x7ebf368662c62895ull, // v7 Synth string/Bee drone (engine -14.8 dB)
         0x724be018a207145full, // v7 Synth string/Saw to square (engine -46.1 dB)
         0x827ab8c62dd3879eull, // v13 Arp/Countdown 2 (engine -47.9 dB)
         0xb1ee057f0e7c2f5eull, // v13 Arp/Echoes (engine -56.1 dB)
         0x68147b627090351full, // v13 Arp/Trance pluck (engine -20.0 dB)
         0xa7bf3e677081c59eull, // v13 Sequence/Hydronium (engine -9.8 dB)
         0x508230e7530392c2ull, // v14 Arp/Echoes 2 (engine -29.0 dB)
-        0x1fa07b325b733c9aull, // v14 Orchestral/Pizzicato (engine 6.9 dB)
-        0xa97230875802ceedull, // v14 Pad/CRT display (engine -38.7 dB)
         0x1f6d5cb62caa0761ull, // v15 Arp/Stairs (engine -2.0 dB)
     };
     std::uint64_t h = 0xcbf29ce484222325ull;
@@ -1689,6 +1677,7 @@ struct FiltDef
 {
     int type = 3, mode = 0, n = -1, nph = 0;
     bool hq = false, flat = false, os2 = false, alt = false;
+    bool flatRamp = true; // FLAT also in the ramped kernel (ChannelDef::engineRev 7 on, round 190wp; Engine::setFlatRamp)
     double k184 = 1.0, qexp = 1.0, fmode = 0.0, gL = 0, gB = 0, gH = 0;
     int p[10] {};
     std::vector<double> tab;
@@ -2385,6 +2374,15 @@ void filterSeg (const FiltDef& D, FiltState& S, FiltScratch& W, const float* x, 
             const auto df = (float) steps[i];
             auto q = i == 0 ? (float) start[nt - 1] : 1.0f;
             const auto dq = i == 0 ? (float) steps[nt - 1] : 0.0f;
+            // FLAT rescales the stage's damping here too (round 190wp, FUN_00870820): stage 0's ramp start q·k / F, the
+            // other stages k / F, F = the larger of the stage's coefficient at the start and at the end of this sub-block's
+            // ramp; the damping step itself is not rescaled. (Before, the ramped kernel ignored FLAT: FL's Fargas and
+            // Lemuria, FLAT Chocolate filters under a cutoff envelope, were −2 / −14 dB from FL's DLL.)
+            if (D.flat && D.flatRamp)
+            {
+                const auto rate = (float) D.k184, fm = std::max ((float) S.prev[i], f);
+                q = i == 0 ? (q * rate) / fm : rate / fm;
+            }
             auto lo = S.svf[i][0], bd = S.svf[i][1];
             for (int k = 0; k < nn; ++k)
             {
@@ -3429,6 +3427,7 @@ struct Engine::Impl
     int maxBlock = 512, order = 0, K = 1, tick = 96, maxSub = 96;
     double fsv = 44100.0, bpm = 120.0;
     std::array<FiltDef, 3> fdef;
+    bool flatRamp = true;
     double ttEnv[kNumArts] {}, ttLfo[kNumArts] {};
     long long lfoInc[kNumArts] {};
     bool glfoOn[kNumArts] {};
@@ -3496,7 +3495,10 @@ struct Engine::Impl
         tick = std::max (4, 4 * (int) rnd (T0 * fsv / 44100.0 / 4.0));
         maxSub = tick;
         for (int k = 0; k < 3; ++k)
+        {
             fdef[(std::size_t) k].build (S.units[(std::size_t) (6 + k)], fsv);
+            fdef[(std::size_t) k].flatRamp = flatRamp;
+        }
         computeTimes();
         for (int i = 0; i < kNumArts; ++i)
         {
@@ -5327,6 +5329,13 @@ void Engine::setPatch (std::shared_ptr<const Patch> patch)
     impl->configure();
 }
 
+void Engine::setFlatRamp (bool on) noexcept
+{
+    impl->flatRamp = on;
+    for (auto& d : impl->fdef)
+        d.flatRamp = on;
+}
+
 void Engine::setTempo (double bpm) noexcept
 {
     if (bpm > 0 && bpm != impl->bpm)
@@ -5540,6 +5549,7 @@ public:
         loadedMode = render;
         auto e = std::make_unique<sytrus::Engine>();
         e->setTempo (tempo.load());
+        e->setFlatRamp (engineRev.load() >= 7); // (round 190wp: channels saved before keep the old ramped FLAT)
         e->prepare (loadedRate, render, block);
         if (patch != nullptr)
             e->setPatch (patch);

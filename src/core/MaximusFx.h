@@ -32,8 +32,10 @@ struct Blob
 std::vector<std::uint8_t> pack (const Blob& blob);
 std::optional<Blob> unpack (const std::vector<std::uint8_t>& bytes);
 
-// The engine's preset for a container (nullptr when the state is not supported: see makeMaximusPreset)
-std::shared_ptr<const hlfx::MaximusPreset> presetOf (const Blob& blob);
+// The engine's preset for a container (nullptr when the state is not supported: see makeMaximusPreset).
+// allCurveTypes: curves with FL's other segment shapes (round 190wp: new slots and imports; a slot of engineRev < 4
+// keeps refusing them, so it plays as before)
+std::shared_ptr<const hlfx::MaximusPreset> presetOf (const Blob& blob, bool allCurveTypes = true);
 
 // Soundgoodizer's state (0xD5, 12 bytes): version, preset 0…3 (A…D → Data\Presets\a…d.dat), amount 0…1000
 struct SoundgoodizerState
@@ -43,7 +45,8 @@ struct SoundgoodizerState
 std::optional<SoundgoodizerState> parseSoundgoodizer (const std::vector<std::uint8_t>& state);
 const char* soundgoodizerPresetFile (int preset); // "a.dat" … "d.dat"
 
-// engineRev: EffectSlot::engineRev (0 = the x87 gain smoothers as before, 1 = double precision, round 190kz)
+// engineRev: EffectSlot::engineRev (0 = the x87 gain smoothers as before, 1 = double precision, round 190kz; 4 = drawn
+// curves with every FL segment shape, round 190wp)
 std::unique_ptr<Effect> make (const std::vector<std::uint8_t>& slotState, int engineRev = 0);
 
 // --- editing a Maximus slot (the native editor's page) -------------------------------------------------------
