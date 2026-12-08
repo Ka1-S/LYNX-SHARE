@@ -29,6 +29,7 @@
 #include "ui/MotionOverlay.h"
 #include "ui/Theme.h"
 #include "ui/ValueControl.h"
+#include "ui/SmartJob.h" // round 190wr (audit W2 X3)
 
 namespace lynx
 {
@@ -3443,19 +3444,34 @@ private:
         // 190ac). It is the framework's auto slicer LYNX already has (flslice, decoded in round 165g): on FL's own save
         // of such a load the markers are its output to the frame (round 190aj). The markers live in the deck's WAV, as
         // in FL, so only a WAV file gets them.
-        if (sample->markerStarts.empty() && canEmbed (deck) && sample->left.size() == sample->frames())
+        // Round 190wr (audit W2 D-slicing lead 7, X3): a file over 30 s plays from the disk (SampleLibrary maps it: its
+        // `left` stays empty) and was never sliced; it is read through leftData() / rightData() as everywhere else. The
+        // slicer runs on a worker behind a progress window; the markers go to the deck while it still holds the file.
+        if (sample->markerStarts.empty() && canEmbed (deck) && sample->frames() > 0 && sample->leftData() != nullptr)
         {
-            const auto starts = flslice::autoSlice (sample->left.data(), sample->right.size() == sample->left.size() ? sample->right.data() : nullptr,
-                                                    (std::int64_t) sample->frames(), sample->sampleRate);
-            std::vector<slicex::WavRegion> list;
-            for (const auto start : starts)
-            {
-                slicex::WavRegion marker;
-                marker.start = start;
-                list.push_back (marker);
-            }
-            if (! list.empty())
-                setRegions (deck, std::move (list), std::vector<int> (starts.size(), -1), 0);
+            auto starts = std::make_shared<std::vector<std::int64_t>>();
+            juce::Component::SafePointer<SlicexEditor> safe (this);
+            ui::runSmartJob (tr ("Slicex"), tr ("Finding the slices..."),
+                             [sample, starts] (const ui::SmartJobContext&) {
+                                 const auto found = flslice::autoSlice (sample->leftData(), sample->isStereo() ? sample->rightData() : nullptr,
+                                                                        (std::int64_t) sample->frames(), sample->sampleRate);
+                                 starts->assign (found.begin(), found.end());
+                             },
+                             [safe, starts, deck, sample] {
+                                 // (the deck still holds the file: the library's copy of it, or the same audio)
+                                 const auto& now = safe != nullptr ? safe->samples[(std::size_t) deck] : nullptr;
+                                 if (now == nullptr || (now != sample && now->frames() != sample->frames()))
+                                     return;
+                                 std::vector<slicex::WavRegion> list;
+                                 for (const auto start : *starts)
+                                 {
+                                     slicex::WavRegion marker;
+                                     marker.start = start;
+                                     list.push_back (marker);
+                                 }
+                                 if (! list.empty())
+                                     safe->setRegions (deck, std::move (list), std::vector<int> (starts->size(), -1), 0);
+                             });
         }
     }
 

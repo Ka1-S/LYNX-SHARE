@@ -79,6 +79,7 @@
 #include "ui/WindowClipboard.h"
 #include "ui/SoundFontEditor.h"
 #include "ui/AnalyseSample.h" // round 190vj
+#include "ui/SmartJob.h"      // round 190wr (audit W2 X3)
 
 namespace lynx
 {
@@ -4902,27 +4903,36 @@ void sliceChannelToDrumRack (AudioEngine& engine, int channel)
     const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (c.samplePath.c_str()));
     if (sample == nullptr || sample->frames() == 0)
         return;
-    std::vector<float> starts = c.sampler.slices;
-    if (starts.empty())
-    {
-        if (juce::File (juce::String::fromUTF8 (c.samplePath.c_str())).hasFileExtension ("speech") && ! sample->markerStarts.empty())
-            for (const auto start : sample->markerStarts)
-                starts.push_back ((float) ((double) start / (double) sample->frames()));
-        else
-            starts = detectSlices (*sample, 0.5f, rack::maxSlicePads);
-    }
-    const auto from = std::clamp (c.sampler.regionStart, 0.0f, 1.0f), to = std::clamp (c.sampler.regionEnd, from, 1.0f);
-    const auto slices = rack::slicesInRegion (starts, from, to);
-    const auto stem = juce::File (juce::String::fromUTF8 (c.samplePath.c_str())).getFileNameWithoutExtension().toStdString();
-    auto drum = rack::sliceToDrumRack (c.samplePath, slices, stem.empty() ? c.name : stem, rack::SliceTemplate::gated, to);
-    engine.editSong ([channel, patcher = std::move (drum.patcher)] (Song& s) {
-        if (channel >= (int) s.channels.size())
-            return;
-        auto& ch = s.channels[(std::size_t) channel];
-        ch.instrument = InstrumentKind::patcher;
-        ch.patcher = patcher;
-        ch.sampler.slices.clear();
-    });
+    auto starts = std::make_shared<std::vector<float>> (c.sampler.slices);
+    const auto detect = starts->empty();
+    if (detect && juce::File (juce::String::fromUTF8 (c.samplePath.c_str())).hasFileExtension ("speech") && ! sample->markerStarts.empty())
+        for (const auto start : sample->markerStarts)
+            starts->push_back ((float) ((double) start / (double) sample->frames()));
+    // round 190wr (audit W2 X3): the transients on a worker behind a progress window; the rack goes to the channel when
+    // it still plays the same sample
+    ui::runSmartJob (tr ("Slice to Drum Rack"), tr ("Finding the slices..."),
+                     [sample, starts, detect = detect && starts->empty()] (const ui::SmartJobContext&) {
+                         if (detect)
+                             *starts = detectSlices (*sample, 0.5f, rack::maxSlicePads);
+                     },
+                     [&engine, channel, starts, path = c.samplePath] {
+                         const auto& now = engine.getSong();
+                         if (channel >= (int) now.channels.size() || now.channels[(std::size_t) channel].samplePath != path)
+                             return;
+                         const auto& ch = now.channels[(std::size_t) channel];
+                         const auto from = std::clamp (ch.sampler.regionStart, 0.0f, 1.0f), to = std::clamp (ch.sampler.regionEnd, from, 1.0f);
+                         const auto slices = rack::slicesInRegion (*starts, from, to);
+                         const auto stem = juce::File (juce::String::fromUTF8 (path.c_str())).getFileNameWithoutExtension().toStdString();
+                         auto drum = rack::sliceToDrumRack (path, slices, stem.empty() ? ch.name : stem, rack::SliceTemplate::gated, to);
+                         engine.editSong ([channel, patcher = std::move (drum.patcher)] (Song& s) {
+                             if (channel >= (int) s.channels.size())
+                                 return;
+                             auto& c2 = s.channels[(std::size_t) channel];
+                             c2.instrument = InstrumentKind::patcher;
+                             c2.patcher = patcher;
+                             c2.sampler.slices.clear();
+                         });
+                     });
 }
 } // namespace
 
@@ -4936,12 +4946,29 @@ void ChannelRackComponent::sliceChannel (int channel)
         return;
 
     // a spoken .speech sample is cut at its words (FL hands its words to the slicer as a Zero-X grid; round 168b)
-    std::vector<float> slices;
-    if (juce::File (juce::String::fromUTF8 (c.samplePath.c_str())).hasFileExtension ("speech") && ! sample->markerStarts.empty())
+    auto found = std::make_shared<std::vector<float>>();
+    const auto speech = juce::File (juce::String::fromUTF8 (c.samplePath.c_str())).hasFileExtension ("speech") && ! sample->markerStarts.empty();
+    if (speech)
         for (const auto start : sample->markerStarts)
-            slices.push_back ((float) ((double) start / (double) sample->frames()));
-    else
-        slices = detectSlices (*sample, 0.5f);
+            found->push_back ((float) ((double) start / (double) sample->frames()));
+    // round 190wr (audit W2 X3): the transients on a worker behind a progress window
+    ui::runSmartJob (tr ("Slice"), tr ("Finding the slices..."),
+                     [sample, found, speech] (const ui::SmartJobContext&) {
+                         if (! speech)
+                             *found = detectSlices (*sample, 0.5f);
+                     },
+                     [safe = juce::Component::SafePointer<ChannelRackComponent> (this), channel, sample, found, path = c.samplePath] {
+                         if (safe != nullptr && channel < (int) safe->engine.getSong().channels.size()
+                             && safe->engine.getSong().channels[(std::size_t) channel].samplePath == path)
+                             safe->sliceChannelAt (channel, *sample, *found);
+                     });
+}
+
+void ChannelRackComponent::sliceChannelAt (int channel, const SampleData& sampleData, const std::vector<float>& slices)
+{
+    const auto& song = engine.getSong();
+    const auto& c = song.channels[(std::size_t) channel];
+    const auto* sample = &sampleData;
     const auto seconds = (double) sample->frames() / sample->sampleRate;
     const auto ticksPerSecond = song.bpm * ppq / 60.0;
     const auto name = c.name + " (slices)";

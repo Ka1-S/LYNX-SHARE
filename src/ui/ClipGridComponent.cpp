@@ -43,6 +43,7 @@
 #include "ui/I18n.h"
 #include "ui/WorkflowExtras.h" // round 190iu (issue #191.2)
 #include "ui/Theme.h"
+#include "ui/SmartJob.h" // round 190wr (audit W2 X3)
 
 #ifndef TR_NOOP
  #define TR_NOOP(text) text
@@ -2537,6 +2538,10 @@ public:
         const auto length = juce::jmax<std::int64_t> (ppq / 4, (std::int64_t) (seconds * engine.getSong().bpm / 60.0 * ppq));
         const auto path = file.getFullPathName().toStdString();
         const auto name = file.getFileNameWithoutExtension().toStdString();
+        std::vector<std::string> channelsBefore; // (the audio channels before the drop: whether it makes one)
+        for (const auto& c : engine.getSong().channels)
+            if (c.instrument == InstrumentKind::audioClip)
+                channelsBefore.push_back (c.samplePath);
         engine.editSong ([=] (Song& s) {
             int channel = -1;
             for (int c = 0; c < (int) s.channels.size(); ++c)
@@ -2556,10 +2561,37 @@ public:
             }
             if (! session::putAudio (s, track, scene, channel, length) && made)
                 s.channels.pop_back();
-            // round 190ug (owner decision; Live's Auto-Warp): a new loop / long recording follows the project's tempo
-            else if (made && clipwarp::dropAutoWarps (layoutstyle::current()))
-                clipwarp::autoWarpDropped (s, channel, *data, name);
         });
+        // round 190ug (owner decision; Live's Auto-Warp): a new loop / long recording follows the project's tempo — round
+        // 190wr (audit W2 X3): analysed on a worker behind a progress window, then given to the channel the drop made
+        // (as part of the drop: no undo step of its own)
+        if (clipwarp::dropAutoWarps (layoutstyle::current()))
+        {
+            const auto& song = engine.getSong();
+            const auto made = std::none_of (channelsBefore.begin(), channelsBefore.end(), [&path] (const std::string& p) { return p == path; });
+            if (made && std::any_of (song.channels.begin(), song.channels.end(), [&path] (const ChannelDef& c) { return c.samplePath == path; }))
+            {
+                auto result = std::make_shared<autowarp::Result>();
+                ui::runSmartJob (tr ("Auto-warp"), tr ("Finding the beats..."),
+                                 [data, result, bpm = song.bpm, beats = song.beatsPerBar, name] (const ui::SmartJobContext&) {
+                                     *result = clipwarp::dropAnalysis (*data, bpm, beats, name);
+                                 },
+                                 [safe = juce::Component::SafePointer<juce::Component> (this), &engine = engine, data, result, path, name] {
+                                     if (safe == nullptr)
+                                         return;
+                                     engine.editSong (
+                                         [=] (Song& s) {
+                                             for (int c = (int) s.channels.size(); --c >= 0;)
+                                                 if (s.channels[(std::size_t) c].instrument == InstrumentKind::audioClip && s.channels[(std::size_t) c].samplePath == path)
+                                                 {
+                                                     clipwarp::applyDropWarp (s, c, *data, name, *result);
+                                                     break;
+                                                 }
+                                         },
+                                         false);
+                                 });
+            }
+        }
         return true;
     }
 

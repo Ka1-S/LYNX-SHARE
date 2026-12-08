@@ -284,6 +284,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
 #include "ui/PluginSkin.h"
 #include "ui/ChannelSettings.h"
 #include "ui/TempoDetectionDialog.h"
+#include "ui/SmartJob.h"
 #include "ui/AudioClipboard.h"
 #include "ui/FlVoicePanel.h"
 #include "ui/SlicexEditor.h"
@@ -1038,6 +1039,9 @@ public:
         // issue #378 (round 190uk): the key map's defaults are this platform's (core/OsKeys.h: the keys the system keeps moved),
         // before anything builds a key map
         lynx::oskeys::setKeymapPlatform (lynx::oskeys::hostPlatform());
+        // round 190wr: the command-line modes (checks, shots, routes) run the smart tools' detection jobs where they are
+        // asked, as before; the normal start below puts them on workers (ui/SmartJob.h)
+        lynx::ui::setSmartJobsInline (true);
         // round 190nx: --offline (or LYNX_OFFLINE=1) = no network connection of LYNX's own, before anything can start one
         if (juce::StringArray::fromTokens (commandLine, true).contains ("--offline"))
             lynx::offline::set (true);
@@ -6464,6 +6468,7 @@ public:
             lynx::crashguard::startMainProfiler (profile.toStdString());
 
         startupTrace.mark ("initialise (normal start)");
+        lynx::ui::setSmartJobsInline (false); // (round 190wr)
         // (round 190hd, Windows) how long before the trace's 0 the process was made: the loader (the exe, its DLLs,
         // relocations) and the static initialisers that ran before this file's
         if (const auto created = lynx::crashguard::processStartTime(); created != 0)
@@ -7277,6 +7282,7 @@ public:
         splash = nullptr;
         lynx::shutdownStemExtraction(); // (a separation in flight stops before its window and the engine go)
         lynx::shutdownAudioToMidi();    // (the same for a conversion to MIDI)
+        lynx::ui::shutdownSmartJobs();  // (and a detection job: round 190wr)
         if (mainWindow != nullptr && mainWindow->isVisible())
             mainWindow->saveState();
         lynx::remoteui::shutdown();

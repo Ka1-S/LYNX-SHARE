@@ -222,25 +222,39 @@ inline bool dropWarps (const autowarp::Result& r, double seconds, bool tempoInNa
     const auto beats = r.markers.back().beats - r.markers.front().beats;
     return seconds >= 2.0 && r.bpm >= 60.0 && r.bpm <= 200.0 && beats >= beatsPerBar - 1.0e-6;
 }
-// Auto-warp channel `channel` (an audio clip channel just made for a dropped file): its markers, then Warp on, which
-// scales the channel's clips to the warped length (clipsample::setWarp). False when it stays at its own speed.
-inline bool autoWarpDropped (Song& song, int channel, const SampleData& sample, const std::string& fileName)
+// The analysis of a dropped sample (any thread: round 190wr runs it on a worker, audit W2 X3).
+inline autowarp::Result dropAnalysis (const SampleData& sample, double songBpm, int beatsPerBar, const std::string& fileName)
+{
+    autowarp::Options o;
+    o.songBpm = songBpm;
+    o.beatsPerBar = std::max (1, beatsPerBar);
+    o.knownBpm = autowarp::bpmInName (fileName);
+    return autowarp::analyse (sample, o);
+}
+// Channel `channel` (an audio clip channel just made for a dropped file) takes `result` (dropAnalysis of its sample):
+// its markers, then Warp on, which scales the channel's clips to the warped length (clipsample::setWarp). False when it
+// stays at its own speed.
+inline bool applyDropWarp (Song& song, int channel, const SampleData& sample, const std::string& fileName, const autowarp::Result& result)
 {
     if (channel < 0 || channel >= (int) song.channels.size() || song.channels[(std::size_t) channel].instrument != InstrumentKind::audioClip)
         return false;
     const auto seconds = fileSeconds (sample);
     if (! (seconds > 0.0) || clipsample::isWarped (song.channels[(std::size_t) channel].sampler))
         return false;
-    autowarp::Options o;
-    o.songBpm = song.bpm;
-    o.beatsPerBar = std::max (1, song.beatsPerBar);
-    o.knownBpm = autowarp::bpmInName (fileName);
-    const auto result = autowarp::analyse (sample, o);
-    if (! dropWarps (result, seconds, o.knownBpm > 0.0, o.beatsPerBar))
+    if (! dropWarps (result, seconds, autowarp::bpmInName (fileName) > 0.0, std::max (1, song.beatsPerBar)))
         return false;
     auto& sampler = song.channels[(std::size_t) channel].sampler;
     sampler.warp = result.markers;
     sampler.keepPitch = true;
     return clipsample::setWarp (song, channel, true, seconds);
+}
+// Both at once (the analysis where it is called).
+inline bool autoWarpDropped (Song& song, int channel, const SampleData& sample, const std::string& fileName)
+{
+    if (channel < 0 || channel >= (int) song.channels.size() || song.channels[(std::size_t) channel].instrument != InstrumentKind::audioClip)
+        return false;
+    if (! (fileSeconds (sample) > 0.0) || clipsample::isWarped (song.channels[(std::size_t) channel].sampler))
+        return false;
+    return applyDropWarp (song, channel, sample, fileName, dropAnalysis (sample, song.bpm, song.beatsPerBar, fileName));
 }
 } // namespace lynx::clipwarp

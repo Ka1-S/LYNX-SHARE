@@ -58,6 +58,7 @@
 #include "core/KeyMap.h"
 #include "ui/NativeChild.h"
 #include "ui/WindowOwner.h"
+#include "ui/SmartJob.h"
 
 namespace lynx
 {
@@ -1364,14 +1365,23 @@ public:
             o.knownBpm = bpm;
         if (variant == 2)
             o.trackBars = 1.0e12; // never bar by bar: one tempo
-        const auto result = autowarp::analyse (sample, o);
-        if (result.markers.size() < 2)
-        {
-            setStatus (tr ("Auto-warp found no beat to lock to"), true);
-            return;
-        }
-        editWarp ([seconds, tail = result.markers] (SamplerSettings& sampler, double file) { warptools::warpTailFromHere (sampler, seconds, file, tail); });
-        setStatus (tr ("Auto-warp: {0} markers at {1} BPM", { juce::String ((int) result.markers.size()), juce::String (result.bpm, 2) }), false);
+        // round 190wr (audit W2 X3): the analysis on a worker behind a progress window (about 5 s per song)
+        auto found = std::make_shared<autowarp::Result>();
+        juce::Component::SafePointer<AudioEditor> safe (this);
+        ui::runSmartJob (tr ("Auto-warp"), tr ("Finding the beats..."),
+                     [data = std::make_shared<SampleData> (std::move (sample)), o, found] (const ui::SmartJobContext&) { *found = autowarp::analyse (*data, o); },
+                     [safe, seconds, found] {
+                         if (safe == nullptr)
+                             return;
+                         const auto& result = *found;
+                         if (result.markers.size() < 2)
+                         {
+                             safe->setStatus (tr ("Auto-warp found no beat to lock to"), true);
+                             return;
+                         }
+                         safe->editWarp ([seconds, tail = result.markers] (SamplerSettings& sampler, double file) { warptools::warpTailFromHere (sampler, seconds, file, tail); });
+                         safe->setStatus (tr ("Auto-warp: {0} markers at {1} BPM", { juce::String ((int) result.markers.size()), juce::String (result.bpm, 2) }), false);
+                     });
     }
     // the audio at `seconds` becomes 1.1.1; the clip the editor was opened from starts there
     void setWarpOneOneOne (double seconds)
@@ -1472,19 +1482,28 @@ public:
         o.songBpm = engine.getSong().bpm;
         o.beatsPerBar = (double) engine.getSong().barTicks() / ppq; // (round 190fg: a bar in quarter notes)
         o.knownBpm = autowarp::bpmInName (juce::File (source.path).getFileNameWithoutExtension().toStdString());
-        const auto result = autowarp::analyse (sample, o);
-        if (result.markers.size() < 2)
-        {
-            setStatus (tr ("Auto-warp found no beat to lock to"), true);
-            return;
-        }
-        editWarp ([markers = result.markers] (SamplerSettings& s, double) {
-            s.warp = markers;
-            s.keepPitch = true;
-        });
-        if (! warpMode)
-            setWarpMode (true);
-        setStatus (tr ("Auto-warp: {0} markers at {1} BPM", { juce::String ((int) result.markers.size()), juce::String (result.bpm, 2) }), false);
+        // round 190wr (audit W2 X3): the analysis on a worker behind a progress window (about 5 s per song)
+        auto found = std::make_shared<autowarp::Result>();
+        juce::Component::SafePointer<AudioEditor> safe (this);
+        ui::runSmartJob (tr ("Auto-warp"), tr ("Finding the beats..."),
+                     [data = std::make_shared<SampleData> (std::move (sample)), o, found] (const ui::SmartJobContext&) { *found = autowarp::analyse (*data, o); },
+                     [safe, found] {
+                         if (safe == nullptr)
+                             return;
+                         const auto& result = *found;
+                         if (result.markers.size() < 2)
+                         {
+                             safe->setStatus (tr ("Auto-warp found no beat to lock to"), true);
+                             return;
+                         }
+                         safe->editWarp ([markers = result.markers] (SamplerSettings& s, double) {
+                             s.warp = markers;
+                             s.keepPitch = true;
+                         });
+                         if (! safe->warpMode)
+                             safe->setWarpMode (true);
+                         safe->setStatus (tr ("Auto-warp: {0} markers at {1} BPM", { juce::String ((int) result.markers.size()), juce::String (result.bpm, 2) }), false);
+                     });
     }
     void setEnvModeForSnapshot (int mode) { setEnvMode ((EnvMode) juce::jlimit (0, 3, mode)); }
     // round 190ee: a marker's menu (with its Trigger note submenu) and FL's snap mode, for the off-screen checks
@@ -4120,17 +4139,26 @@ private:
         if (doc.audio.empty())
             return;
         const auto r = ae::orAll (doc, selection);
-        auto part = ae::copy (doc.audio, r);
-        int added = 0;
-        for (auto f : ae::detectOnsets (part, sensitivity))
-            if (f > 0 || r.start > 0)
-            {
-                ae::addMarker (doc, r.start + f, {});
-                ++added;
-            }
-        if (added > 0)
-            commit (tr ("Auto-slice"));
-        setStatus (tr ("{0} markers added", { juce::String (added) }), false);
+        // round 190wr (audit W2 X3): the onsets on a worker behind a progress window (the window is modal: the document
+        // stays as the job found it)
+        auto part = std::make_shared<decltype (ae::copy (doc.audio, r))> (ae::copy (doc.audio, r));
+        auto onsets = std::make_shared<decltype (ae::detectOnsets (*part, sensitivity))>();
+        juce::Component::SafePointer<AudioEditor> safe (this);
+        ui::runSmartJob (tr ("Auto-slice"), tr ("Finding the slices..."), [part, onsets, sensitivity] (const ui::SmartJobContext&) { *onsets = ae::detectOnsets (*part, sensitivity); },
+                         [safe, onsets, r] {
+                             if (safe == nullptr)
+                                 return;
+                             int added = 0;
+                             for (auto f : *onsets)
+                                 if (f > 0 || r.start > 0)
+                                 {
+                                     ae::addMarker (safe->doc, r.start + f, {});
+                                     ++added;
+                                 }
+                             if (added > 0)
+                                 safe->commit (tr ("Auto-slice"));
+                             safe->setStatus (tr ("{0} markers added", { juce::String (added) }), false);
+                         });
     }
 
     void gridSlice (double beats)

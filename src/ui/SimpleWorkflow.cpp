@@ -24,6 +24,7 @@
 #include "ui/StartFromPanel.h"
 #include "ui/SimpleLook.h"
 #include "ui/Theme.h"
+#include "ui/SmartJob.h" // round 190wr
 
 namespace lynx
 {
@@ -1490,15 +1491,17 @@ void SimpleWorkflow::addFiles (const juce::Array<juce::File>& files, std::int64_
         }
         // round 190ds: a loop follows the project key — its key from its name, else detected from a loop's audio (a
         // file made for a tempo); voice takes and songs (over 70 s) are left alone
+        bool keyAfter = false;
         if (seconds <= 70.0)
         {
             auto key = keyfollow::keyInName (file.getFileName().toStdString());
             int source = key ? 1 : 0;
             if (! key && found && found->key && (q.audioBeats > 0.0f || found->isLoop()))
                 key = found->key, source = 2; // (round 190kx: the analysis' key)
+            // (round 190wr, audit W2 D-keyDetect: the key of the audio on a worker after the loop is placed, as
+            // applyLoopAnalysis does; it ran here, on the message thread, for every such drop)
             if (! key && q.audioBeats > 0.0f && ! detects)
-                if (key = keyfollow::detectKey (*data).key; key)
-                    source = 2;
+                keyAfter = true;
             if (key)
             {
                 q.audioKeyRoot = key->root;
@@ -1510,8 +1513,13 @@ void SimpleWorkflow::addFiles (const juce::Array<juce::File>& files, std::int64_
             }
         }
         const auto fitLater = analyseLater && q.audioBeats <= 0.0f, keyLater = analyseLater && ! q.followKey;
-        if (add (std::move (q)) && (fitLater || keyLater))
-            applyLoopAnalysis (file, data, fitLater, keyLater);
+        if (add (std::move (q)))
+        {
+            if (fitLater || keyLater)
+                applyLoopAnalysis (file, data, fitLater, keyLater);
+            else if (keyAfter)
+                applyLoopKey (file, data);
+        }
     }
     if (! failed.isEmpty())
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not import"),
@@ -1576,6 +1584,48 @@ void SimpleWorkflow::addDrums (const std::string& genre, bool steps, bool useTem
 // already loaded); the answer then fits the loop's channel to the project's tempo (a loop of whole beats, pitch kept)
 // and / or gives it the key it found (its clips follow the project key) — one more undo step, and only where the user
 // hasn't changed the channel meanwhile (its stretch, its loop key).
+// Round 190wr (audit W2 D-keyDetect): a placed loop's key from its audio (keyfollow::detectKey, the detector this drop
+// always used) on a worker; it follows the key as a loop whose key was found at the drop did
+void SimpleWorkflow::applyLoopKey (const juce::File& file, std::shared_ptr<const SampleData> data)
+{
+    const auto inlineJob = ui::smartJobsInline(); // (the command-line checks: at once, as before)
+    auto job = [this, alive = std::weak_ptr<int> (lifetime), data, path = file.getFullPathName().toStdString(), inlineJob] {
+        const auto key = keyfollow::detectKey (*data).key;
+        if (! key)
+            return;
+        auto place = [this, alive, path, key] {
+            if (alive.expired())
+                return;
+            bool keyed = false;
+            engine.editSong ([&] (Song& s) {
+                for (int c = 0; c < (int) s.channels.size(); ++c)
+                {
+                    auto& ch = s.channels[(std::size_t) c];
+                    if (ch.instrument != InstrumentKind::audioClip || ch.samplePath != path || ch.sampler.loopKeyRoot >= 0)
+                        continue;
+                    std::vector<int> clips;
+                    for (int i = 0; i < (int) s.playlist.size(); ++i)
+                        if (s.playlist[(std::size_t) i].kind == ClipKind::audio && s.playlist[(std::size_t) i].channel == c)
+                            clips.push_back (i);
+                    keyfollow::setLoopKey (s, c, key, 2);
+                    keyfollow::setFollow (s, clips, true);
+                    keyed = true;
+                }
+            });
+            if (keyed && keyfollow::asksToSetKey (engine.getSong()))
+                offerProjectKey (key->root, key->minor);
+        };
+        if (inlineJob)
+            place();
+        else
+            juce::MessageManager::callAsync (std::move (place));
+    };
+    if (inlineJob)
+        job();
+    else
+        juce::Thread::launch (std::move (job));
+}
+
 void SimpleWorkflow::applyLoopAnalysis (const juce::File& file, std::shared_ptr<const SampleData> data, bool fit, bool key)
 {
     const loopanalysis::Stamp stamp { file.getFullPathName().toStdString(), file.getSize(), file.getLastModificationTime().toMilliseconds() };
