@@ -158,7 +158,8 @@ def selftest() -> None:
         report(p, evaluate(load_tasks(p), "fl"), t.tmp / "audit", True, "selftest", "2026-12-06")
         t.check((t.tmp / "audit/evidence/C/C-x/klm-x.json").exists(), "evidence written")
         for f in sorted((al.TOOLS_DATA / "klm").glob("*.yaml")) if (al.TOOLS_DATA / "klm").exists() else []:
-            r = evaluate(load_tasks(f), "fl")
+            d = load_tasks(f)
+            r = evaluate(d, d.get("ref") or "fl")  # (round 190wq: a file names its own reference app, e.g. live / bandlab)
             t.check(r["tasks"] and r["mean_ratio"] is not None, f"shipped task file {f.name} evaluates")
 
 
@@ -166,7 +167,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="*", help="task files (.yaml / .json)")
     ap.add_argument("--all", action="store_true", help="every task file in tools-data/klm/")
-    ap.add_argument("--ref", default="fl", help="reference app key in the task files (fl, live, bandlab…; default fl)")
+    ap.add_argument("--ref", default=None, help="reference app key in the task files (fl, live, bandlab…); default: the file's own "
+                    "`ref:` key, else fl")
     ap.add_argument("--card-lines", action="store_true", help="print the card's dimension 4 evidence line")
     al.add_common_args(ap)
     a = ap.parse_args()
@@ -180,7 +182,8 @@ def main() -> None:
     build, date = al.git_build(), al.today()
     for f in files:
         print(f"== {f}")
-        report(f, evaluate(load_tasks(f), a.ref), Path(a.root), a.card_lines, build, date)
+        d = load_tasks(f)
+        report(f, evaluate(d, a.ref or d.get("ref") or "fl"), Path(a.root), a.card_lines, build, date)
 
 
 if __name__ == "__main__":
