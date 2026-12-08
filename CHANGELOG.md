@@ -3,6 +3,20 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
+## 0.1.35 beta (in progress)
+
+**Get from a link, for pages too** (GitHub and website builds; not in the Microsoft Store version)
+- *Tools › Analyse sample › Get from a link* now also takes the link of a web page with audio, through a downloader you
+  install with one click the first time: LYNX asks first, says what it is (yt-dlp, free open-source software by a third
+  party; you are responsible for each site's terms and for copyright), gets it from its official GitHub release, checks it
+  against the release's SHA-256 sums and keeps it up to date once a day in the background, never while playing or
+  recording. A copy you already have is found and used, or you point LYNX at one (*Settings › Downloader*: Install,
+  Update now, Use a custom path, Remove). The audio lands in Documents/LYNX/Downloaded, shows under Recent downloads and
+  opens analysed (tempo, key, Camelot); Get becomes Cancel while it runs, and when a site has changed LYNX offers to
+  update the downloader and try again.
+- *Use in project* now puts the sample on the Playlist too, at the project's tempo (*Fit* stretches it, only if you
+  choose), and when the sample's mixer track has LYNX Tune or Auto-Tune, offers to set its key from the analysis.
+
 ## 0.1.34 beta
 
 Brought forward to fix the Linux crash of 0.1.33, with everything that was ready: LMMS projects, more of Ableton Live, a

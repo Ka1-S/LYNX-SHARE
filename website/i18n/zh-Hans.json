@@ -852,7 +852,7 @@
 "faq.q10": "为什么打开时 Windows 或 macOS 会发出警告？",
 "faq.a10": "<p>Windows 可执行文件尚未代码签名，所以 SmartScreen 可能会发出警告：点击 <code>More info</code>，再点击 <code>Run anyway</code>。macOS 应用没有经过 Apple 公证：第一次请右键单击它并选择 <code>Open</code>。具体步骤见<a href=\"/wiki/troubleshooting/\">故障排除</a>页面。</p>",
 "faq.q11": "它会发送数据吗？",
-"faq.a11": "<p>没有遥测、统计分析、账号或许可证检查。LYNX SHARE 自己只建立一个连接：启动几秒后向 GitHub 询问最新版本号，你可以在首次启动时或在 <code>设置 › 常规 › 更新</code> 中关闭它。其他一切只在你要求时才联网：你同意发送的崩溃报告、分轨模型下载，或在线实时协作。<a href=\"https://github.com/Ka1-S/LYNX-SHARE/blob/main/PRIVACY.md\">隐私政策</a>列出了它连接的每个地址。</p>",
+"faq.a11": "<p>没有遥测、统计分析、账号或许可证检查。LYNX SHARE 自己只建立一个连接：启动几秒后向 GitHub 询问最新版本号，你可以在首次启动时或在 <code>设置 › 常规 › 更新</code> 中关闭它。其他一切只在你要求时才联网：你同意发送的崩溃报告、分轨模型下载，或在线实时协作。只有在你安装了“从链接获取”的下载器之后，LYNX 才会为它连接 github.com（仅限 GitHub 和网站版本）。<a href=\"https://github.com/Ka1-S/LYNX-SHARE/blob/main/PRIVACY.md\">隐私政策</a>列出了它连接的每个地址。</p>",
 "faq.q12": "更新是怎么送达的？",
 "faq.a12": "<p>有新版本时，工具栏下方会出现一个提供 <code>更新</code> 的栏。Windows 安装版会直接覆盖安装。便携版和 macOS 版会把新文件保存到你的下载文件夹。Linux AppImage 通过 AppImageUpdate 或 Gear Lever 更新。Microsoft Store 版本由 Store 更新，没有 <code>更新</code> 按钮。发行说明在<a href=\"/updates/\">更新页面</a>。</p>",
 "faq.q13": "界面有哪些语言？",

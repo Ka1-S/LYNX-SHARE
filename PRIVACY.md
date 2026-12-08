@@ -5,7 +5,7 @@ user or the person installing or operating it.
 
 ## What LYNX SHARE does and does not do
 
-- **Four network connections, all disclosed and under your control.** LYNX SHARE contains no telemetry, analytics,
+- **A few network connections, all disclosed and under your control.** LYNX SHARE contains no telemetry, analytics,
   advertising, online account or licence check, and nothing in it "phones home". Only the first item below can happen
   without a click of yours, and you choose it on the first start:
 
@@ -16,6 +16,10 @@ user or the person installing or operating it.
   | Crash report | `https://lynx-share.com/api/crash.php` | only when you click *Send* (or chose *Always send*), and a report that could not be sent is retried once at the next start | *Settings › General › Crash reports › Never send* |
   | Stem model | `https://huggingface.co/...` | only after you choose *Extract stems from sample* and agree to the download, once | — |
   | Live session | `https://relay.lynx-share.com` | only while you are in a live session you started or joined | leave the session |
+  | Get from a link | the link you paste (an audio file or an Internet Archive item: `https://archive.org/...`) | only when you click *Get* in *Tools › Analyse sample* | — |
+  <!-- downloader:start -->
+  | The downloader (GitHub and website builds) | `https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest` and `https://github.com/yt-dlp/yt-dlp/releases/...`; the downloader itself contacts the page you paste | only after you installed it (*Install* in its first-use notice or *Settings › Downloader*): at most once a day at start-up, never while playing or recording, and when you choose *Update now* | *Settings › Downloader › Keep LYNX's copy up to date*, or *Remove* |
+  <!-- downloader:end -->
 
   1. **The update check** (below): a version query to GitHub.
   2. **Crash reports**: sending a crash / freeze report to `https://lynx-share.com/api/crash.php`, only with your
@@ -31,6 +35,11 @@ user or the person installing or operating it.
      went through; it keeps no log of the frames and forgets a room when the session ends. The other people in the
      session see your name, your edits, the samples your part uses and whether you are playing or recording; they
      do not see your IP address (nobody connects to your computer directly).
+  <!-- downloader:start -->
+  5. **The downloader** (GitHub and website builds only, never the Microsoft Store version): LYNX only contacts
+     github.com for the downloader when you installed it. It is yt-dlp, free open-source software by a third party that
+     LYNX never ships; *Get from a link* runs it on your computer, with the page link you pasted and nothing else.
+  <!-- downloader:end -->
   Links in the program (*Help*, *Support LYNX SHARE*, a web link in Project info, the translation link) open in your web
   browser only when you click them.
   The source code is public, so this can be verified: the update check in `src/ui/Updater.cpp`, the report upload

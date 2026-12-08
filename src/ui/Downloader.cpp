@@ -413,7 +413,7 @@ juce::String httpGet (const juce::String& url, const juce::File& dest, std::int6
     if (code != 200 || child.getExitCode() != 0)
     {
         dest.deleteFile();
-        return child.getExitCode() == 63 ? tr ("The file is larger than expected.") : code == 0 ? tr ("no connection") : "HTTP " + juce::String (code);
+        return child.getExitCode() == 63 ? trd ("The file is larger than expected.") : code == 0 ? tr ("no connection") : "HTTP " + juce::String (code);
     }
     return {};
    #else
@@ -455,7 +455,7 @@ juce::String httpGet (const juce::String& url, const juce::File& dest, std::int6
         {
             out.flush();
             dest.deleteFile();
-            return tr ("The file is larger than expected.");
+            return trd ("The file is larger than expected.");
         }
         if (progress && total > 0)
             progress (juce::jlimit (0.0, 1.0, (double) got / (double) total));
