@@ -41,8 +41,8 @@ The short version of each release. The full notes, with measurements, known issu
   automation. Saving a project whose text holds a broken UTF-16 character (an FL comment) no longer fails. The Master's
   Apex Limiter goes to FL as a Fruity Limiter with its gain and ceiling; it was left out, so the exported song played
   quieter (the demo Sunrise by 3.3 dB).
-- Opening a big project from another program (.flp, .als, .mid, .dawproject…) offers Cancel after a moment: the open ends
-  when the current step is done, and the project you had stays as it was.
+- Opening a big project from another program (.flp, .als, .mid, .dawproject…) offers Cancel after a moment: the project
+  you had stays as it was and is usable at once.
 
 ## 0.1.34 beta
 
