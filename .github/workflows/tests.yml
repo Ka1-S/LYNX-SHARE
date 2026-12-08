@@ -26,6 +26,17 @@ jobs:
       - run: /usr/bin/python3 -m unittest discover -s server/tests -p 'test_*.py' -v
       - run: /usr/bin/python3 -m unittest discover -s tools/physmod -p 'test_*.py' -v
 
+  # Round 190wt: the translation tables (placeholders, escapes, % signs, missing keys) and the terminology gate:
+  # a language may not get worse than resources/i18n/terms-baseline.tsv (glossary terms, entries left in English).
+  i18n:
+    name: Translations
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 tools/i18n_tool.py lint all
+      - run: python3 tools/i18n_tool.py terms --selftest
+      - run: python3 tools/i18n_tool.py terms
+
   # Round speed185a: a Core job took 76-130 min, ~90 % of it compiling the core again for every tool (now once, in
   # parallel: scripts/cxx-once.sh) and the rest running the tests one by one (now in parallel shards, then the
   # timing-sensitive ones alone: scripts/run-tests.sh). ccache keeps the objects between runs: main saves the cache,

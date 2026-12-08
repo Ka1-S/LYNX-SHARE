@@ -1,0 +1,404 @@
+# LYNX SHARE terminology glossary (round 190wt): one preferred translation per core term and language.
+# Columns: term, lang, preferred, note. lang '*' = default for every language; lang '-' = an English context in
+# which the word is not this term (those entries are not checked); 'a | b' = the preferred term, then accepted
+# variants (the generic word in prose or a time sense the language's glossary doc names, docs/i18n/<lang>-glossary.md). Words are matched on
+# stems in inflected languages. Check: python3 tools/i18n_tool.py terms (docs/i18n/README.md).
+term	lang	preferred	note
+Piano roll	pt-BR	Piano Roll	window name (FL)
+Piano roll	es	Piano Roll
+Piano roll	fr	Piano Roll
+Piano roll	de	Piano Roll
+Piano roll	it	Piano Roll
+Piano roll	ru	Piano Roll
+Piano roll	pl	Piano Roll
+Piano roll	tr	Piano Roll
+Piano roll	ja	ピアノロール
+Piano roll	ko	피아노 롤
+Piano roll	zh-Hans	钢琴卷帘
+Piano roll	zh-Hant	鋼琴捲軸
+Piano roll	id	Piano Roll
+Piano roll	nl	Piano Roll
+Playlist	pt-BR	Playlist	window name (FL)
+Playlist	es	Playlist
+Playlist	fr	Playlist
+Playlist	de	Playlist
+Playlist	it	Playlist
+Playlist	ru	Playlist
+Playlist	pl	Playlist | playlist
+Playlist	tr	Playlist
+Playlist	ja	プレイリスト
+Playlist	ko	플레이리스트
+Playlist	zh-Hans	播放列表
+Playlist	zh-Hant	播放清單
+Playlist	id	Playlist
+Playlist	nl	Playlist
+Channel rack	pt-BR	Channel Rack	window name (FL)
+Channel rack	es	Channel Rack
+Channel rack	fr	Channel Rack
+Channel rack	de	Channel Rack
+Channel rack	it	Channel Rack
+Channel rack	ru	Channel Rack
+Channel rack	pl	Channel Rack
+Channel rack	tr	Channel Rack
+Channel rack	ja	チャンネルラック
+Channel rack	ko	채널 랙
+Channel rack	zh-Hans	通道机架
+Channel rack	zh-Hant	通道機架
+Channel rack	id	Channel Rack
+Channel rack	nl	Channel Rack
+Mixer	pt-BR	Mixer	window name (FL); generic 'mixer' in prose where the language's glossary doc allows it
+Mixer	es	Mixer
+Mixer	fr	Mixer
+Mixer	de	Mixer
+Mixer	it	Mixer
+Mixer	ru	Mixer | микшер	proper name; generic 'mixer' in prose = микшер (doc)
+Mixer	pl	Mixer | mikser	proper name; ścieżka miksera (doc)
+Mixer	tr	Mixer
+Mixer	ja	ミキサー
+Mixer	ko	믹서
+Mixer	zh-Hans	混音台	one name: not 调音台 / 混音器
+Mixer	zh-Hant	混音器
+Mixer	id	Mixer
+Mixer	nl	Mixer
+Browser	-	web browser	not this term
+Browser	-	your browser	not this term
+Browser	-	in browser	not this term
+Browser	-	in a browser	not this term
+Browser	-	sample browser	not this term
+Browser	-	browser favourites	not this term
+Browser	-	browser's address	not this term
+Browser	pt-BR	Browser	window name (FL)
+Browser	es	Browser
+Browser	fr	Browser
+Browser	de	Browser
+Browser	it	Browser
+Browser	ru	Browser
+Browser	pl	Browser
+Browser	tr	Browser
+Browser	ja	ブラウザー
+Browser	ko	브라우저
+Browser	zh-Hans	浏览器
+Browser	zh-Hant	瀏覽器
+Browser	id	Browser
+Browser	nl	Browser
+Pattern	-	rhythm pattern	not this term
+Pattern	-	a pattern of	not this term
+Pattern	-	of the pattern is	not this term
+Pattern	-	tap pattern	not this term
+Pattern	-	gate pattern	not this term
+Pattern	-	= patterns	not this term
+Pattern	-	patterns not	not this term
+Pattern	pt-BR	pattern	FL pattern (not a generic rhythm / gate pattern)
+Pattern	es	patrón
+Pattern	fr	pattern
+Pattern	de	Pattern
+Pattern	it	pattern
+Pattern	ru	паттерн
+Pattern	pl	pattern
+Pattern	tr	pattern
+Pattern	ja	パターン
+Pattern	ko	패턴
+Pattern	zh-Hans	样式
+Pattern	zh-Hant	樣式
+Pattern	id	pattern
+Pattern	nl	pattern
+Automation clip	pt-BR	clipe de automação
+Automation clip	es	clip de automatización
+Automation clip	fr	clip d'automation
+Automation clip	de	Automationsclip | Automations-Clip
+Automation clip	it	clip di automazione
+Automation clip	ru	клип автоматизации
+Automation clip	pl	klip automatyki
+Automation clip	tr	otomasyon klip | otomasyon klib
+Automation clip	ja	オートメーションクリップ
+Automation clip	ko	오토메이션 클립
+Automation clip	zh-Hans	自动化片段
+Automation clip	zh-Hant	自動化片段
+Automation clip	id	clip otomasi
+Automation clip	nl	automation clip | automationclip | automatiseringsclip
+Plugin	pt-BR	plugin
+Plugin	es	plugin
+Plugin	fr	plugin
+Plugin	de	Plugin
+Plugin	it	plugin
+Plugin	ru	плагин
+Plugin	pl	plugin
+Plugin	tr	plugin
+Plugin	ja	プラグイン
+Plugin	ko	플러그인
+Plugin	zh-Hans	插件
+Plugin	zh-Hant	外掛
+Plugin	id	plugin
+Plugin	nl	plugin
+Preset	pt-BR	preset	zh-Hant: 預設 alone means 'default'
+Preset	es	preset
+Preset	fr	preset
+Preset	de	Preset
+Preset	it	preset
+Preset	ru	пресет
+Preset	pl	preset
+Preset	tr	preset
+Preset	ja	プリセット
+Preset	ko	프리셋
+Preset	zh-Hans	预设
+Preset	zh-Hant	預設集	預設 alone means 'default'
+Preset	id	preset
+Preset	nl	preset
+Quantize	pt-BR	quantizar | quantização
+Quantize	es	cuantizar | cuantización
+Quantize	fr	quantifier | quantification
+Quantize	de	Quantisieren | Quantisierung
+Quantize	it	quantizza | quantizzazione
+Quantize	ru	квантизация | квантизировать | квантовать
+Quantize	pl	kwantyzuj | kwantyzacja
+Quantize	tr	kuantize
+Quantize	ja	クオンタイズ
+Quantize	ko	퀀타이즈
+Quantize	zh-Hans	量化
+Quantize	zh-Hant	量化
+Quantize	id	kuantisasi
+Quantize	nl	kwantiser | quantize
+Arrangement	pt-BR	arranjo
+Arrangement	es	arreglo
+Arrangement	fr	arrangement
+Arrangement	de	Arrangement
+Arrangement	it	arrangiamento
+Arrangement	ru	аранжировка
+Arrangement	pl	aranżacja
+Arrangement	tr	aranjman
+Arrangement	ja	アレンジメント
+Arrangement	ko	어레인지먼트
+Arrangement	zh-Hans	编排
+Arrangement	zh-Hant	編排
+Arrangement	id	aransemen
+Arrangement	nl	arrangement
+Marker	pt-BR	marcador
+Marker	es	marcador
+Marker	fr	marqueur
+Marker	de	Marker
+Marker	it	marker
+Marker	ru	маркер
+Marker	pl	znacznik
+Marker	tr	işaretçi
+Marker	ja	マーカー
+Marker	ko	마커
+Marker	zh-Hans	标记
+Marker	zh-Hant	標記
+Marker	id	marker
+Marker	nl	marker
+Sidechain	pt-BR	sidechain
+Sidechain	es	sidechain
+Sidechain	fr	sidechain
+Sidechain	de	Sidechain
+Sidechain	it	sidechain
+Sidechain	ru	сайдчейн
+Sidechain	pl	sidechain
+Sidechain	tr	sidechain
+Sidechain	ja	サイドチェーン
+Sidechain	ko	사이드체인
+Sidechain	zh-Hans	侧链
+Sidechain	zh-Hant	側鏈
+Sidechain	id	sidechain
+Sidechain	nl	sidechain
+Metronome	pt-BR	metrônomo
+Metronome	es	metrónomo
+Metronome	fr	métronome
+Metronome	de	Metronom
+Metronome	it	metronomo
+Metronome	ru	метроном
+Metronome	pl	metronom
+Metronome	tr	metronom
+Metronome	ja	メトロノーム
+Metronome	ko	메트로놈
+Metronome	zh-Hans	节拍器
+Metronome	zh-Hant	節拍器
+Metronome	id	metronom
+Metronome	nl	metronoom
+Mixer insert	pt-BR	insert	the Mixer's insert track
+Mixer insert	es	insert
+Mixer insert	fr	insert
+Mixer insert	de	Insert
+Mixer insert	it	insert
+Mixer insert	ru	инсерт
+Mixer insert	pl	insert
+Mixer insert	tr	insert
+Mixer insert	ja	インサート
+Mixer insert	ko	인서트
+Mixer insert	zh-Hans	插入轨
+Mixer insert	zh-Hant	插入軌
+Mixer insert	id	insert
+Mixer insert	nl	insert
+Mixer track	pt-BR	faixa do Mixer | insert	a Mixer insert track (FL: 'mixer track')
+Mixer track	es	pista del Mixer
+Mixer track	fr	piste du Mixer
+Mixer track	de	Mixer-Insert | Insert	doc: Mixer-Insert, not Spur (the Playlist track)
+Mixer track	it	traccia del Mixer
+Mixer track	ru	канал микшера
+Mixer track	pl	ścieżka miksera | ścieżka
+Mixer track	tr	mixer kanalı
+Mixer track	ja	ミキサートラック
+Mixer track	ko	믹서 트랙
+Mixer track	zh-Hans	混音轨道
+Mixer track	zh-Hant	混音軌道
+Mixer track	id	track mixer
+Mixer track	nl	mixertrack
+Playlist track	pt-BR	faixa	a track of the Playlist
+Playlist track	es	pista
+Playlist track	fr	piste
+Playlist track	de	Spur
+Playlist track	it	traccia
+Playlist track	ru	дорожка
+Playlist track	pl	ścieżka
+Playlist track	tr	iz
+Playlist track	ja	トラック
+Playlist track	ko	트랙
+Playlist track	zh-Hans	轨道
+Playlist track	zh-Hant	軌道
+Playlist track	id	track
+Playlist track	nl	track
+Audio clip	pt-BR	clipe de áudio
+Audio clip	es	clip de audio
+Audio clip	fr	clip audio
+Audio clip	de	Audioclip | Audio-Clip
+Audio clip	it	clip audio
+Audio clip	ru	аудиоклип
+Audio clip	pl	klip audio
+Audio clip	tr	ses klip | ses klib
+Audio clip	ja	オーディオクリップ
+Audio clip	ko	오디오 클립
+Audio clip	zh-Hans	音频片段
+Audio clip	zh-Hant	音訊片段
+Audio clip	id	clip audio
+Audio clip	nl	audioclip
+Delay	-	delay compensation	not this term
+Delay	-	latency	not this term
+Delay	-	pre-delay	not this term
+Delay	-	predelay	not this term
+Delay	-	p. delay	not this term
+Delay	-	-delay)	not this term
+Delay	-	delay line	not this term
+Delay	-	delay-line	not this term
+Delay	pt-BR	delay | atraso	the delay EFFECT (and a delay time); not latency
+Delay	es	delay | retardo
+Delay	fr	delay | délai | retard
+Delay	de	Delay | Verzögerung
+Delay	it	delay | ritardo
+Delay	ru	дилей | задержка	doc: дилей (effect); the table uses задержка for delay times and most effect names (majority) - native review
+Delay	pl	delay | opóźnienie
+Delay	tr	delay | gecikme
+Delay	ja	ディレイ | 遅延
+Delay	ko	딜레이 | 지연
+Delay	zh-Hans	延时	延时 = delay effect and delay time; 延迟 = latency only
+Delay	zh-Hant	延時	延時 = delay effect and delay time; 延遲 = latency only
+Delay	id	delay | tunda
+Delay	nl	delay | vertraging
+Release	-	release notes	not this term
+Release	-	this release	not this term
+Release	-	new release	not this term
+Release	-	release build	not this term
+Release	-	releases page	not this term
+Release	-	release page	not this term
+Release	-	a release	not this term
+Release	-	beta release	not this term
+Release	-	stable release	not this term
+Release	-	the release has	not this term
+Release	-	release the mouse	not this term
+Release	-	release to 	not this term
+Release	-	to release	not this term
+Release	-	release after	not this term
+Release	-	/release/	not this term
+Release	pt-BR	release | soltura	envelope release (not a software release)
+Release	es	liberación | release
+Release	fr	release | relâchement
+Release	de	Release
+Release	it	release | rilascio
+Release	ru	релиз | release
+Release	pl	release
+Release	tr	release
+Release	ja	リリース
+Release	ko	릴리스
+Release	zh-Hans	释音 | 释放
+Release	zh-Hant	釋放
+Release	id	release
+Release	nl	release
+Velocity	pt-BR	velocity	note velocity
+Velocity	es	velocidad
+Velocity	fr	vélocité
+Velocity	de	Velocity
+Velocity	it	velocity
+Velocity	ru	velocity
+Velocity	pl	velocity
+Velocity	tr	velocity
+Velocity	ja	ベロシティ
+Velocity	ko	벨로시티
+Velocity	zh-Hans	力度
+Velocity	zh-Hant	力度
+Velocity	id	velocity
+Velocity	nl	velocity
+Save as	-	save as wav	not this term
+Save as	-	save as template	not this term
+Save as	-	save as midi	not this term
+Save as	-	save as my 	not this term
+Save as	-	save as a 	not this term
+Save as	-	save as default	not this term
+Save as	-	save as similarity	not this term
+Save as	-	save as live	not this term
+Save as	-	save as mp3	not this term
+Save as	-	save as preset	not this term
+Save as	-	save as new	not this term
+Save as	pt-BR	Salvar como	the File menu command / window
+Save as	es	Guardar como
+Save as	fr	Enregistrer sous
+Save as	de	Speichern unter	doc: Speichern unter
+Save as	it	Salva con nome	doc: salva con nome
+Save as	ru	Сохранить как
+Save as	pl	Zapisz jako
+Save as	tr	Farklı kaydet
+Save as	ja	名前を付けて保存	not 保存形式 ('save format')
+Save as	ko	다른 이름으로 저장	not 저장 형식 ('save format')
+Save as	zh-Hans	另存为
+Save as	zh-Hant	另存新檔
+Save as	id	Simpan sebagai
+Save as	nl	Opslaan als
+Mod amp	pt-BR	Qtd. mod.	knob caption of the reverb's 'Mod amount' parameter: modulation AMOUNT, never amplitude / amplifier
+Mod amp	es	Cant. mod
+Mod amp	fr	Qté mod.
+Mod amp	de	Mod-Stärke
+Mod amp	it	Q.tà mod
+Mod amp	ru	Глуб. мод.
+Mod amp	pl	Głęb. mod.
+Mod amp	tr	Mod miktarı
+Mod amp	ja	Mod量
+Mod amp	ko	Mod 양
+Mod amp	zh-Hans	调制量
+Mod amp	zh-Hant	調變量
+Mod amp	id	Jumlah mod
+Mod amp	nl	Mod-diepte
+Wet	pt-BR	molhado	wet signal (effect mix); table majority (no glossary rule); owner decision: wet/dry as Brazilian producers say?
+Wet	es	wet | procesada
+Wet	fr	wet
+Wet	de	Wet
+Wet	it	wet | processato
+Wet	ru	wet
+Wet	pl	wet | przetworzony
+Wet	tr	wet
+Wet	ja	ウェット
+Wet	ko	웻
+Wet	zh-Hans	湿
+Wet	zh-Hant	濕
+Wet	id	wet
+Wet	nl	wet
+Dry	pt-BR	seco | seca	dry signal (effect mix); table majority (no glossary rule); owner decision: wet/dry as Brazilian producers say?
+Dry	es	dry | seca | seco
+Dry	fr	dry | sec | sèche
+Dry	de	Dry | trockenes
+Dry	it	dry
+Dry	ru	dry | сухой
+Dry	pl	dry | czysty
+Dry	tr	dry | kuru
+Dry	ja	ドライ
+Dry	ko	드라이
+Dry	zh-Hans	干
+Dry	zh-Hant	乾
+Dry	id	dry | kering
+Dry	nl	dry | droog

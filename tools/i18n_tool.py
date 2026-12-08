@@ -12,6 +12,11 @@
 #   python3 tools/i18n_tool.py lint <lang>                 validates resources/i18n/<lang>.txt itself
 #   python3 tools/i18n_tool.py pending                     rewrites resources/i18n/pending.keys with the pt-BR keys
 #                                                          some other table still lacks (the tests accept those)
+#   python3 tools/i18n_tool.py lint all                    lint of every language (CI)
+#   python3 tools/i18n_tool.py terms [--baseline F] [--update-baseline] [--show N] [--langs de,ja] [--selftest]
+#                                                          terminology (resources/i18n/GLOSSARY.tsv) and English left
+#                                                          in, per language; fails when a language gets worse than
+#                                                          the committed baseline (resources/i18n/terms-baseline.tsv)
 #
 # Output chunk format: one line per string, exactly like the tables:  "English text" = "Translation"
 # (escapes \n \t \" \\; keep {0} {1}... placeholders, % signs, and leading/trailing spaces and punctuation).
@@ -199,6 +204,194 @@ def cmd_pending():
     print(f"{len(lacking)} pending key(s) in {path.name}")
 
 
+# --- terms: glossary consistency + English left in (round 190wt) ---------------------------------------------------
+# GLOSSARY.tsv columns: term, lang, preferred, note.
+#   lang = a table id   the preferred translation of the term in that language; "a | b" lists accepted variants the
+#                       language's glossary doc names (e.g. a window's proper name and its generic word in prose)
+#   lang = *            the default for every language without its own row (empty preferred = the table's own
+#                       translation of the bare term)
+#   lang = -            an English context in which the word is NOT this term ("web browser" for Browser): entries
+#                       whose English key contains it are not checked
+# An entry whose English text contains the term (word match, optional plural "s", case ignored; "@context: " key
+# prefixes ignored) is consistent when its translation contains the preferred term or one of its variants.
+# Inflected languages are matched on word stems (each word minus its last 2 letters when longer than 5), as the
+# audit tool (scripts/audit/audit-i18n-terms.py) does.
+STEMMED = {"ru", "pl", "tr", "de", "nl", "it", "es", "pt-BR", "fr", "id"}
+NEUTRAL_WORDS = {"Hz", "kHz", "dB", "ms", "Ctrl", "Alt", "Shift", "FL", "LYNX", "VST", "VST3", "CLAP", "AU", "MIDI", "SHARE",
+                 "LV2", "ASIO", "WASAPI", "JACK", "ALSA", "BPM", "LFO", "EQ", "ADSR", "OK", "URL", "ID", "CPU", "RAM", "PDC"}
+GLOSSARY = i18n / "GLOSSARY.tsv"
+BASELINE = i18n / "terms-baseline.tsv"
+
+
+def read_glossary(path):
+    """-> {term: {"skip": [phrases], lang or "*": [variants]}} in file order"""
+    g = {}
+    for n, line in enumerate(pathlib.Path(path).read_text(encoding="utf-8").split("\n"), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        cols = (line.split("\t") + ["", "", "", ""])[:4]
+        term, lang, pref = cols[0].strip(), cols[1].strip(), cols[2].strip()
+        if term == "term" and lang == "lang":
+            continue
+        if not term or not lang:
+            raise SystemExit(f"{path}:{n}: a row needs a term and a lang")
+        row = g.setdefault(term, {"skip": []})
+        if lang == "-":
+            row["skip"].append(pref.lower())
+        else:
+            row[lang] = [v.strip() for v in pref.split("|") if v.strip()]
+    return g
+
+
+def neutral(k):
+    words = re.findall(r"[A-Za-z]{2,}", k)
+    if not words or len(k) <= 3:
+        return True
+    return all(w.isupper() or w in NEUTRAL_WORDS for w in words)
+
+
+def english_left(t):
+    """multi-word, non-neutral entries whose translation is still the English text"""
+    return [k for k, v in t.items() if v == k and not neutral(k) and len(re.findall(r"[A-Za-z]{2,}", k)) >= 2]
+
+
+def has_variant(trans, variant, lang):
+    low = trans.lower()
+    if lang not in STEMMED:
+        return variant.lower() in low
+    return all((w[:-2] if len(w) > 5 else w) in low for w in re.findall(r"\w+", variant.lower()))
+
+
+def term_offenders(t, glossary, lang):
+    """-> (entries checked, [(term, key, translation, preferred)])"""
+    checked, off = 0, []
+    for term, row in glossary.items():
+        prefs = row.get(lang) or row.get("*")
+        if prefs is None:
+            continue
+        if not prefs:  # "*" with an empty preferred: the table's own translation of the bare term
+            own = t.get(term) or t.get(term[:1].upper() + term[1:]) or term
+            prefs = [own]
+        rx = re.compile(r"(?<![A-Za-z])" + re.escape(term) + r"(?:s|es)?(?![A-Za-z])", re.I)
+        for k, v in t.items():
+            visible = re.sub(r"^@[^:]{1,60}:\s*", "", k)
+            if not v or not rx.search(visible) or any(s in visible.lower() for s in row["skip"]):
+                continue
+            checked += 1
+            if not any(has_variant(v, p, lang) for p in prefs):
+                off.append((term, k, v, prefs[0]))
+    return checked, off
+
+
+def read_baseline(path):
+    out = {}
+    if pathlib.Path(path).exists():
+        for line in pathlib.Path(path).read_text(encoding="utf-8").split("\n"):
+            c = line.split("\t")
+            if len(c) >= 3 and not line.startswith("#") and c[0] != "lang":
+                out[c[0]] = (int(c[1]), int(c[2]))
+    return out
+
+
+def write_baseline(path, counts):
+    lines = ["# per language: glossary-term entries that miss the preferred term, multi-word entries left in English.",
+             "# `python3 tools/i18n_tool.py terms` fails when a count goes UP; after fixing entries, lower it with",
+             "# `python3 tools/i18n_tool.py terms --update-baseline` and commit this file.",
+             "lang\tterm_offenders\tenglish_left"]
+    lines += [f"{l}\t{o}\t{e}" for l, (o, e) in counts.items()]
+    pathlib.Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def terms_report(tables, glossary, baseline, show=0, out=print):
+    """-> (counts {lang: (offenders, english_left)}, regressions [str])"""
+    counts, worse = {}, []
+    for lang, t in tables.items():
+        checked, off = term_offenders(t, glossary, lang)
+        eng = english_left(t)
+        counts[lang] = (len(off), len(eng))
+        share = 100.0 * (checked - len(off)) / checked if checked else 100.0
+        b = baseline.get(lang)
+        note = ""
+        if b:
+            if len(off) > b[0]:
+                worse.append(f"{lang}: {len(off)} term offenders, baseline {b[0]}")
+            if len(eng) > b[1]:
+                worse.append(f"{lang}: {len(eng)} entries left in English, baseline {b[1]}")
+            if (len(off), len(eng)) < b and len(off) <= b[0] and len(eng) <= b[1]:
+                note = f"  (better than the baseline {b[0]} / {b[1]}: --update-baseline)"
+        out(f"{lang:8} terms {share:5.1f} % of {checked:5} ({len(off):4} off)   english-left {len(eng):4}{note}")
+        for term, k, v, p in off[:show]:
+            out(f"           {term!r} -> {p!r}: \"{escape(k)[:60]}\" = \"{escape(v)[:60]}\"")
+    return counts, worse
+
+
+def cmd_terms(args):
+    def opt(name, default=None):
+        return args[args.index(name) + 1] if name in args else default
+    if "--selftest" in args:
+        return terms_selftest()
+    glossary = read_glossary(opt("--glossary", GLOSSARY))
+    langs = opt("--langs", ",".join(LANGUAGES)).split(",")
+    tables = {l: table(i18n / f"{l}.txt") for l in langs}
+    base_path = opt("--baseline", BASELINE)
+    counts, worse = terms_report(tables, glossary, read_baseline(base_path), int(opt("--show", 0)))
+    if "--update-baseline" in args:
+        old = read_baseline(base_path)
+        old.update(counts)
+        write_baseline(base_path, {l: old[l] for l in LANGUAGES if l in old})
+        print(f"baseline written: {base_path}")
+        return 0
+    for w in worse:
+        print("WORSE THAN BASELINE: " + w)
+    if worse:
+        print("Use the glossary's preferred term (resources/i18n/GLOSSARY.tsv, docs/i18n/<lang>-glossary.md) or translate "
+              "the entry; list offenders with --show 20 --langs <lang>.")
+    return 1 if worse else 0
+
+
+def terms_selftest():
+    import tempfile
+    ok = True
+
+    def check(cond, what):
+        nonlocal ok
+        print(("PASS " if cond else "FAIL ") + what)
+        ok = ok and cond
+    d = pathlib.Path(tempfile.mkdtemp(prefix="i18n-terms-selftest-"))
+    g = d / "GLOSSARY.tsv"
+    g.write_text("term\tlang\tpreferred\tnote\n"
+                 "Mixer\tde\tMixer\tproper name\n"
+                 "Mixer\tru\tMixer | микшер\tproper name; generic word in prose\n"
+                 "Browser\t*\t\ttable's own\n"
+                 "Browser\t-\tweb browser\tnot the window\n"
+                 "Save as\tja\t名前を付けて保存\t\n", encoding="utf-8")
+    gl = read_glossary(g)
+    check(gl["Mixer"]["ru"] == ["Mixer", "микшер"] and gl["Browser"]["skip"] == ["web browser"], "glossary rows, variants, skips")
+    de = {"Mixer": "Mixer", "Show the mixer": "Mixer anzeigen", "Mixer tracks": "Mischpult-Spuren",
+          "Browser": "Browser", "Open in your web browser": "Im Webbrowser öffnen", "Sample browser": "Sample-Browser",
+          "Show the mixer window": "Show the mixer window", "Hz": "Hz", "VST3 MIDI": "VST3 MIDI"}
+    n, off = term_offenders(de, gl, "de")
+    check(n == 6 and [o[1] for o in off] == ["Mixer tracks"], f"de: 6 checked, 1 offender ({n}, {[o[1] for o in off]})")
+    check(english_left(de) == ["Show the mixer window"], "english-left: multi-word only, neutral keys excluded")
+    ru = {"Mixer": "Mixer", "Mixer level": "Уровень микшера", "Mixer insert": "Инсерт микшеров", "Open the mixer": "Открыть пульт"}
+    n, off = term_offenders(ru, gl, "ru")
+    check(n == 4 and [o[1] for o in off] == ["Open the mixer"], "ru: variants and stems (микшера / микшеров)")
+    ja = {"Save as": "保存形式", "Save as...": "名前を付けて保存..."}
+    n, off = term_offenders(ja, gl, "ja")
+    check(n == 2 and [o[1] for o in off] == ["Save as"], "ja: bare key checked too")
+    tables = {"de": de, "ru": ru}
+    counts, worse = terms_report(tables, gl, {"de": (1, 1), "ru": (1, 0)}, out=lambda s: None)
+    check(counts == {"de": (1, 1), "ru": (1, 0)} and not worse, "equal to the baseline passes")
+    counts, worse = terms_report(tables, gl, {"de": (0, 1), "ru": (1, 0)}, out=lambda s: None)
+    check(len(worse) == 1 and worse[0].startswith("de:"), "one more offender than the baseline fails")
+    write_baseline(d / "b.tsv", counts)
+    check(read_baseline(d / "b.tsv") == counts, "baseline round trip")
+    import shutil
+    shutil.rmtree(d, ignore_errors=True)
+    print("terms selftest: " + ("OK" if ok else "FAILED"))
+    return 0 if ok else 1
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if not a:
@@ -214,4 +407,9 @@ if __name__ == "__main__":
     elif a[0] == "pending":
         cmd_pending()
     elif a[0] == "lint":
-        sys.exit(1 if cmd_lint(a[1]) else 0)
+        langs = list(LANGUAGES) if a[1] == "all" else [a[1]]
+        sys.exit(1 if sum(cmd_lint(l) for l in langs) else 0)
+    elif a[0] == "terms":
+        sys.exit(cmd_terms(a[1:]))
+    else:
+        sys.exit(f"unknown command: {a[0]}")
