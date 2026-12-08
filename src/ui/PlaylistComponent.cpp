@@ -4278,42 +4278,84 @@ namespace
 // the project opened, and the files coming and going in memory). A file nothing holds is now decoded once: its span is
 // kept per path, channel settings (what precompute::playedSpan depends on) and waveform summary (a file read again
 // gets a new one). Message thread.
+// Round 190wv (W4 P9, 190wd F15): the span of a channel with a precomputed effect needs its file decoded, and that ran
+// here, in paint: the first Playlist paint after an open decoded Ogg on the message thread (oggvorbis 31 % of a 529 M-
+// instruction paint, a 0.2-0.5 s hitch). It is now decoded on the waveform cache's workers (a SampleLibrary of the job's
+// own: nothing of the engine is touched off the message thread); until then the clip is drawn over the file's length
+// (the summary's), then the Playlist repaints with the exact span. LYNX_SPAN_SYNC=1: decoded here, as before (A/B).
+struct DrawnSpanEntry
+{
+    juce::String path;
+    std::weak_ptr<const wave::Summary> summary;
+    float regionStart, regionEnd;
+    bool reverse, loops, whole;
+    std::int64_t loopStart, loopEnd;
+    std::vector<std::int32_t> flChannel;
+    SamplePrecompute precompute;
+    precompute::PlayedSpan span;
+    std::uint64_t id = 0; // (a decode on its way fills the entry with this id)
+};
+
+std::vector<DrawnSpanEntry>& drawnSpanCache()
+{
+    static std::vector<DrawnSpanEntry> cache; // (message thread)
+    return cache;
+}
+
 precompute::PlayedSpan drawnSpan (SampleLibrary& samples, const ChannelDef& channel, const juce::String& path,
-                                  const std::shared_ptr<const wave::Summary>& summary)
+                                  const std::shared_ptr<const wave::Summary>& summary, juce::Component* repaintWhenReady = nullptr)
 {
     if (const auto held = samples.findLoaded (path)) // (held by the rack: playedSpan keeps its own span for it)
         return clipops::clipSpan (channel, held);
     const auto whole = channel.instrument == InstrumentKind::audioClip;
     const auto& s = channel.sampler;
-    struct Entry
-    {
-        juce::String path;
-        std::weak_ptr<const wave::Summary> summary;
-        float regionStart, regionEnd;
-        bool reverse, loops, whole;
-        std::int64_t loopStart, loopEnd;
-        std::vector<std::int32_t> flChannel;
-        SamplePrecompute precompute;
-        precompute::PlayedSpan span;
-    };
-    static std::vector<Entry> cache;
+    auto& cache = drawnSpanCache();
     for (const auto& e : cache)
         if (e.path == path && e.whole == whole && e.regionStart == s.regionStart && e.regionEnd == s.regionEnd && e.reverse == s.reverse
             && e.loops == s.useLoopPoints && e.loopStart == s.loopStart && e.loopEnd == s.loopEnd && e.flChannel == s.flChannel
             && e.precompute == s.precompute && ! e.summary.expired() && e.summary.lock() == summary)
             return e.span;
     // round 190rd (perf 9: a 200-450 ms paint after an edit or a project open): a channel without a precomputed effect has
-    // its span from the summary's length (the file's); only one with one decodes the file here (nothing holds it)
+    // its span from the summary's length (the file's); only one with one decodes the file (nothing holds it)
     auto span = precompute::playedSpanOfLength ((std::int64_t) summary->frames, s, whole).value_or (precompute::PlayedSpan { -1, -1 });
+    static std::uint64_t nextId = 0;
+    std::uint64_t pendingId = 0;
     if (span.first < 0)
     {
-        const auto data = samples.load (path);
-        span = data != nullptr ? clipops::clipSpan (channel, data) : precompute::PlayedSpan { 0, (std::int64_t) summary->frames };
+        static const bool sync = [] { const auto* v = std::getenv ("LYNX_SPAN_SYNC"); return v != nullptr && juce::String (v) == "1"; }();
+        const auto placeholder = precompute::PlayedSpan { 0, (std::int64_t) summary->frames };
+        if (sync)
+        {
+            const auto data = samples.load (path);
+            span = data != nullptr ? clipops::clipSpan (channel, data) : placeholder;
+        }
+        else
+        {
+            span = placeholder;
+            pendingId = ++nextId;
+            juce::Component::SafePointer<juce::Component> target (repaintWhenReady);
+            ui::WaveformCache::getInstance()->runInBackground ([pendingId, channel, path, placeholder, target] {
+                SampleLibrary own;
+                const auto data = own.load (path);
+                const auto exact = data != nullptr ? clipops::clipSpan (channel, data) : placeholder;
+                juce::MessageManager::callAsync ([pendingId, exact, target] {
+                    for (auto& e : drawnSpanCache())
+                        if (e.id == pendingId)
+                        {
+                            e.span = exact;
+                            e.id = 0;
+                            if (target != nullptr)
+                                target->repaint();
+                            break;
+                        }
+                });
+            });
+        }
     }
-    std::erase_if (cache, [] (const Entry& e) { return e.summary.expired(); });
+    std::erase_if (cache, [] (const DrawnSpanEntry& e) { return e.summary.expired(); });
     if (cache.size() >= 256)
         cache.erase (cache.begin());
-    cache.push_back ({ path, summary, s.regionStart, s.regionEnd, s.reverse, s.useLoopPoints, whole, s.loopStart, s.loopEnd, s.flChannel, s.precompute, span });
+    cache.push_back ({ path, summary, s.regionStart, s.regionEnd, s.reverse, s.useLoopPoints, whole, s.loopStart, s.loopEnd, s.flChannel, s.precompute, span, pendingId });
     return span;
 }
 } // namespace
@@ -4380,13 +4422,13 @@ void PlaylistComponent::addSmallClip (SmallClips& batch, float physicalScale, co
     {
         const auto& channel = song.channels[(std::size_t) c.channel];
         const auto path = juce::String::fromUTF8 (channel.samplePath.c_str());
-        const auto summary = ui::WaveformCache::getInstance()->find (path, [this, path] { return engine.getSampleLibrary().load (path); });
+        const auto summary = ui::WaveformCache::getInstance()->find (path, [this, path] { return engine.getSampleLibrary().findLoaded (path); });
         if (summary == nullptr)
             return;
         // the same mapping as paintAudioClip
         const auto wave = body.reduced (0.0f, body.getHeight() >= 14.0f ? 2.0f : 1.0f);
         // what the clip plays of the file (its Trim; round 180d): the same frames as the playback
-        const auto span = drawnSpan (engine.getSampleLibrary(), channel, path, summary);
+        const auto span = drawnSpan (engine.getSampleLibrary(), channel, path, summary, this);
         const auto total = (double) span.frames;
         const auto perTick = clipops::framesPerTick (channel, c, total, summary->sampleRate, song.bpm);
         const auto startTick = (double) c.offset + (double) (wave.getX() - r.getX()) / pixelsPerTick;
@@ -4481,13 +4523,13 @@ void PlaylistComponent::paintAudioClip (juce::Graphics& g, const Clip& c, juce::
     const auto path = juce::String::fromUTF8 (channel.samplePath.c_str());
     // (round 190jn: a collapsed Live lane draws no waveform, so it does not ask for one — nor load the file for it)
     const auto summary = liveLook && body.isEmpty() ? nullptr
-                                                    : ui::WaveformCache::getInstance()->find (path, [this, path] { return engine.getSampleLibrary().load (path); });
+                                                    : ui::WaveformCache::getInstance()->find (path, [this, path] { return engine.getSampleLibrary().findLoaded (path); });
 
     if (summary != nullptr && body.getHeight() >= 3.0f && body.getWidth() >= 3.0f) // (narrower: the body colour says enough)
     {
         const auto wave = body.reduced (0.0f, body.getHeight() >= 14.0f ? 2.0f : 1.0f);
         // what the clip plays of the file (its Trim; round 180d): the same frames as the playback
-        const auto span = drawnSpan (engine.getSampleLibrary(), channel, path, summary);
+        const auto span = drawnSpan (engine.getSampleLibrary(), channel, path, summary, this);
         const auto total = (double) span.frames;
         const auto perTick = clipops::framesPerTick (channel, c, total, summary->sampleRate, song.bpm);
         // r's left edge is the clip start, i.e. tick `offset` of the audio (counted from the played span's end when
@@ -17829,6 +17871,15 @@ void PlaylistComponent::glideBy (double ticks, double pixels, bool immediate)
     glideFrame();
 }
 
+void PlaylistComponent::zoomGlideFrame()
+{
+    if (! zoomGlide.step (pixelsPerTick, scrollTicks))
+        return;
+    updateScrollBars();
+    zoomGlide.last = pixelsPerTick; // (the scroll bars may have clamped the scroll, never the zoom)
+    repaintZoomed();
+}
+
 void PlaylistComponent::glideFrame()
 {
     if (! gliding)
@@ -18035,10 +18086,18 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
         const auto grid = gridArea();
         const auto anchorPixels = zoomanchor::anchorX (zoomanchor::atSongPosition(), (double) juce::jmax (0, e.x - headerWidth),
                                                        tickToX ((double) songPositionTick()) - headerWidth, 0.0, (double) grid.getWidth());
+        zoomBeforeAll = 0.0;
+        if (! wheel.isSmooth && ui::motion::enabled() && gesture::ZoomGlide::enabled()) // round 190wv (W4 P1)
+        {
+            zoomGlide.aim (pixelsPerTick, gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth), 4.0 / (4 * ppq), maxPixelsPerTick, anchorPixels);
+            vblank.start();
+            zoomGlideFrame(); // (the notch's first step now: the input shows on the next frame, as before)
+            return;
+        }
+        zoomGlide.active = false;
         const auto zoomed = juce::jlimit (4.0 / (4 * ppq), maxPixelsPerTick, pixelsPerTick * gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth));
         scrollTicks = gesture::zoomAnchored (scrollTicks, pixelsPerTick, zoomed, anchorPixels);
         pixelsPerTick = zoomed;
-        zoomBeforeAll = 0.0;
         updateScrollBars();
         repaintZoomed();
         return;

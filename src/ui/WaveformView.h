@@ -51,6 +51,10 @@ public:
     // --snapshot / tests: waits until every queued analysis is done.
     bool waitUntilIdle (int timeoutMs);
 
+    // Round 190wv (W4 P9): other work for the views that must stay off the message thread (a clip's played span that
+    // needs its file decoded), on the same workers: waitUntilIdle covers it, and shut-down waits for it
+    void runInBackground (std::function<void()> work);
+
     // UI thread (round 190tm): the file changed on disk (Channel settings › Reload): the waveform held for `path` goes, and
     // one still being analysed is dropped when it ends; the next find() analyses the file again. Every view repaints.
     void forget (const juce::String& path);

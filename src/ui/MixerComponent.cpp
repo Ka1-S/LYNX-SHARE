@@ -5907,7 +5907,14 @@ bool MixerStrips::liveFrame (double nowMs)
     auto& meters = engine.getMeters();
     const auto showing = isShowing();
     repaintAutomatedStrips();
-    const auto elapsed = lastFrameMs > 0.0 ? juce::jlimit (0.0, 250.0, nowMs - lastFrameMs) : 1000.0 / 30.0;
+    // round 190wv (W4 P6, M-uiMixer): a view that comes back after more than a second without frames (another tab was
+    // maximised, the window hidden) gets the meters as they would be now: the peaks the engine kept meanwhile are the
+    // loudest of that whole time, and drawn as new they sent the bars up and down again for ~3 s at the display's rate
+    // (the Mixer at 93-142 fps with the transport stopped). They are taken and dropped, and the bars fall for the time
+    // that passed (the next frame shows what still sounds).
+    const auto gapMs = lastFrameMs > 0.0 ? nowMs - lastFrameMs : 0.0;
+    const auto resumed = gapMs > 1000.0;
+    const auto elapsed = resumed ? juce::jmin (gapMs, 30000.0) : lastFrameMs > 0.0 ? juce::jlimit (0.0, 250.0, gapMs) : 1000.0 / 30.0;
     lastFrameMs = nowMs;
     const auto& mixer = engine.getSong().mixer;
     inputLevels.resize (mixer.size(), 0.0f);
@@ -5916,7 +5923,9 @@ bool MixerStrips::liveFrame (double nowMs)
     const auto inputFall = ui::fallFor (0.8f, elapsed);
     for (std::size_t t = 1; t < mixer.size(); ++t)
     {
-        const auto peak = mixer[t].inputChannel >= 0 ? juce::jmax (engine.takeInputPeak ((int) t, 0), engine.takeInputPeak ((int) t, 1)) : 0.0f;
+        auto peak = mixer[t].inputChannel >= 0 ? juce::jmax (engine.takeInputPeak ((int) t, 0), engine.takeInputPeak ((int) t, 1)) : 0.0f;
+        if (resumed)
+            peak = 0.0f;
         auto level = juce::jmax (peak, inputLevels[t] * inputFall);
         level = level < 1e-4f ? 0.0f : level;
         if (std::abs (level - inputLevels[t]) > 1e-4f)
@@ -5958,19 +5967,20 @@ bool MixerStrips::liveFrame (double nowMs)
     {
         auto& m = levels[i];
         const auto before = m;
-        const auto peak = meters.takePeak ((int) (i / 2), (int) (i % 2));
+        const auto taken = meters.takePeak ((int) (i / 2), (int) (i % 2));
+        const auto peak = resumed ? 0.0f : taken;
         m.advanceFl (peak, elapsed);
         if (showPeakValues) // round 190qh (D2-VF5): the strip's highest peak since a reset
         {
             if (peakHeld.size() < levels.size() / 2)
                 peakHeld.resize (levels.size() / 2, 0.0f);
             auto& held = peakHeld[i / 2];
-            held = juce::jmax (held, std::isfinite (peak) ? peak : 0.0f);
+            held = juce::jmax (held, std::isfinite (taken) ? taken : 0.0f); // (the highest since a reset, hidden or not)
         } // ~20 dB/s bar falloff; FL's 2.6 s peak hold, then an accelerating fall (round 190jd)
         if (meterWaveforms && i < waveFrameMax.size()) // (round 190lr: the frame's peak for the waveform's next row)
             waveFrameMax[i] = juce::jmax (waveFrameMax[i], peak);
         // "Show only used inserts" (round 190am): an insert that receives audio always shows, whatever feeds it
-        if (showUsedOnly && peak > 1.0e-4f && i >= 2 && revealed.count ((int) (i / 2)) == 0 && isHidden ((int) (i / 2)))
+        if (showUsedOnly && taken > 1.0e-4f && i >= 2 && revealed.count ((int) (i / 2)) == 0 && isHidden ((int) (i / 2)))
             woken = (int) (i / 2);
         if (m.level != before.level || m.peak != before.peak)
             moving = true;
