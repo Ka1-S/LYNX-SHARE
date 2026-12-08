@@ -2,6 +2,7 @@
 #include "platform/PrefaultMemory.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <map>
@@ -2012,6 +2013,27 @@ std::vector<float> renderOf (juce::AudioPluginInstance& p, int blocks, int block
     return out;
 }
 
+// round 190ww: the case about to run, appended to <out>.progress (flushed) so a caller that finds the process dead or hung
+// knows which case did it
+void note190ww (const juce::String& outPath, const juce::String& what)
+{
+    juce::File (outPath + ".progress").appendText (what + "\n");
+}
+
+// round 190ww: LYNX's own PE header, Windows: is high-entropy ASLR on (issue #450: a plugin that keeps heap pointers in 32
+// bits crashes when the host's heap lives above 4 GB)? "null" elsewhere
+juce::String hostHeva190ww()
+{
+   #if JUCE_WINDOWS
+    const auto* base = reinterpret_cast<const unsigned char*> (GetModuleHandleW (nullptr));
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*> (base);
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*> (base + dos->e_lfanew);
+    return (nt->OptionalHeader.DllCharacteristics & 0x20) != 0 ? "true" : "false";
+   #else
+    return "null";
+   #endif
+}
+
 double rmsOf (const std::vector<float>& v)
 {
     double s = 0.0;
@@ -2040,7 +2062,9 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
         f();
         return juce::Time::getMillisecondCounterHiRes() - t0;
     };
-    juce::String format = "?", name = "?";
+    juce::String format = "?", name = "?", vendor = "?";
+    bool bits32 = false;
+    juce::File (outPath + ".progress").replaceWithText ("start\n");
     {
         AudioEngine offline (false);
         auto& host = offline.getPluginHost();
@@ -2055,6 +2079,8 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
         {
             format = type->pluginFormatName;
             name = type->name;
+            vendor = type->manufacturerName;
+            bits32 = isPlugin32Bit (*type);
         }
         if (wanted.contains ("scan"))
             put ("scan", type ? "pass" : "fail", scanMs,
@@ -2066,10 +2092,16 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
         juce::String error;
         if (type)
         {
+            note190ww (outPath, "load");
             const auto loadMs = timeMs ([&] {
-                p = createRightInstance (host.getFormats(), *type, rate, block, error);
-                if (p != nullptr)
-                    preparePlugin (*p, rate, block);
+                if (bits32) // (a 32-bit plugin always runs in LYNX-bridge32, as PluginHost loads it; round 190ww)
+                    p = createSandboxedPlugin (*type, rate, block, {}, error);
+                else
+                {
+                    p = createRightInstance (host.getFormats(), *type, rate, block, error);
+                    if (p != nullptr)
+                        preparePlugin (*p, rate, block);
+                }
             });
             if (wanted.contains ("load"))
                 put ("load", p != nullptr ? "pass" : "fail", loadMs, p != nullptr ? "\"params\":" + juce::String (p->getParameters().size()) : "\"error\":" + jsonText190wi (error));
@@ -2078,6 +2110,7 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
         {
             auto finite = true;
             std::vector<float> first;
+            note190ww (outPath, "process");
             const auto processMs = timeMs ([&] { first = renderOf (*p, 200, block, rate); });
             for (const auto x : first)
                 finite = finite && std::isfinite (x);
@@ -2098,6 +2131,7 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
             if (wanted.contains ("params"))
             {
                 // host -> plugin: each automatable parameter set to 0.25 and 0.75 reads back the same (±1e-3), then put back
+                note190ww (outPath, "params");
                 int checkedParams = 0, mismatched = 0;
                 juce::String firstBad;
                 const auto paramMs = timeMs ([&] {
@@ -2130,6 +2164,7 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
             {
                 // the state saved, a second instance made from it: the same output for the same input (a plugin with
                 // free-running randomness differs: reported as the difference, not hidden)
+                note190ww (outPath, "state");
                 juce::MemoryBlock state;
                 std::unique_ptr<juce::AudioPluginInstance> q;
                 juce::String err2;
@@ -2204,6 +2239,7 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
                 else
                 {
                     // open and close 10 times without a window on screen (the editor component only)
+                    note190ww (outPath, "editor");
                     auto opened = 0;
                     int w = 0, h = 0;
                     const auto editorMs = timeMs ([&] {
@@ -2221,13 +2257,291 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
                          "\"opened\":" + juce::String (opened) + ",\"width\":" + juce::String (w) + ",\"height\":" + juce::String (h));
                 }
             }
+            // --- round 190ww (audit 0.1.35 W5): program changes, note sequences, bus layouts, the sandbox and its isolation ---
+            if (wanted.contains ("notes"))
+            {
+                // a sequence of single notes, note-offs, chords and pitch bends over 400 blocks (issue #450 crashed on the
+                // SECOND note a plugin played; the feeder above holds one chord from the first block only)
+                if (! p->acceptsMidi())
+                    put ("notes", "skipped", 0.0, "\"why\":\"takes no MIDI\"");
+                else
+                {
+                    note190ww (outPath, "notes");
+                    auto finite = true;
+                    double sum = 0.0;
+                    int events = 0;
+                    const auto notesMs = timeMs ([&] {
+                        p->reset();
+                        juce::AudioBuffer<float> buffer (juce::jmax (2, p->getTotalNumInputChannels(), p->getTotalNumOutputChannels()), block);
+                        juce::MidiBuffer midi;
+                        for (int b = 0; b < 400; ++b)
+                        {
+                            buffer.clear();
+                            midi.clear();
+                            const int key = 36 + (b * 7) % 48;
+                            if (b % 10 == 0)
+                                midi.addEvent (juce::MidiMessage::noteOn (1, key, (juce::uint8) (40 + b % 80)), (b * 37) % block);
+                            if (b % 10 == 6)
+                                midi.addEvent (juce::MidiMessage::noteOff (1, 36 + ((b - 6) * 7) % 48), (b * 11) % block);
+                            if (b % 50 == 25)
+                                for (const auto k : { 60, 64, 67 })
+                                    midi.addEvent (juce::MidiMessage::noteOn (1, k, (juce::uint8) 90), 0);
+                            if (b % 50 == 45)
+                                for (const auto k : { 60, 64, 67 })
+                                    midi.addEvent (juce::MidiMessage::noteOff (1, k), block - 1);
+                            if (b % 20 == 3)
+                                midi.addEvent (juce::MidiMessage::pitchWheel (1, 8192 + (b % 40 == 3 ? 3000 : -3000)), block / 2);
+                            if (b % 30 == 7)
+                                midi.addEvent (juce::MidiMessage::controllerEvent (1, 1, b % 128), 5);
+                            events += midi.getNumEvents();
+                            p->processBlock (buffer, midi);
+                            for (int c = 0; c < buffer.getNumChannels(); ++c)
+                                for (int i = 0; i < block; ++i)
+                                {
+                                    const auto x = buffer.getSample (c, i);
+                                    finite = finite && std::isfinite (x);
+                                    sum += (double) x * x;
+                                }
+                        }
+                        midi.clear();
+                        midi.addEvent (juce::MidiMessage::allNotesOff (1), 0);
+                        buffer.clear();
+                        p->processBlock (buffer, midi);
+                    });
+                    put ("notes", finite && sum > 0.0 ? "pass" : "fail", notesMs,
+                         "\"events\":" + juce::String (events) + ",\"finite\":" + (finite ? "true" : "false") + ",\"energy\":" + juce::String (sum, 6));
+                }
+            }
+            if (wanted.contains ("programs") || wanted.contains ("programs_race"))
+            {
+                const auto count = p->getNumPrograms();
+                if (count < 2)
+                {
+                    if (wanted.contains ("programs"))
+                        put ("programs", "skipped", 0.0, "\"why\":\"" + juce::String (count) + " program(s)\"");
+                    if (wanted.contains ("programs_race"))
+                        put ("programs_race", "skipped", 0.0, "\"why\":\"" + juce::String (count) + " program(s)\"");
+                }
+                else
+                {
+                    const auto n = juce::jmin (count, 128);
+                    if (wanted.contains ("programs"))
+                    {
+                        // FL's wrapper preset arrows: each program set between blocks while a note plays; the name read back
+                        note190ww (outPath, "programs");
+                        juce::StringArray names;
+                        auto finite = true, landed = true;
+                        double worst = 0.0;
+                        const auto progMs = timeMs ([&] {
+                            Feeder feed;
+                            juce::AudioBuffer<float> buffer (juce::jmax (2, p->getTotalNumInputChannels(), p->getTotalNumOutputChannels()), block);
+                            juce::MidiBuffer midi;
+                            for (int k = 0; k < n; ++k)
+                            {
+                                const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                                p->setCurrentProgram (k);
+                                worst = juce::jmax (worst, juce::Time::getMillisecondCounterHiRes() - t0);
+                                landed = landed && p->getCurrentProgram() == k;
+                                names.addIfNotAlreadyThere (p->getProgramName (k));
+                                for (int b = 0; b < 4; ++b)
+                                {
+                                    feed.fill (*p, buffer, midi, rate);
+                                    if (b == 0 && p->acceptsMidi())
+                                        midi.addEvent (juce::MidiMessage::noteOn (1, 60 + k % 12, (juce::uint8) 100), 0);
+                                    if (b == 3 && p->acceptsMidi())
+                                        midi.addEvent (juce::MidiMessage::noteOff (1, 60 + k % 12), block - 1);
+                                    p->processBlock (buffer, midi);
+                                    for (int c = 0; c < buffer.getNumChannels(); ++c)
+                                        finite = finite && std::isfinite (buffer.getRMSLevel (c, 0, block));
+                                }
+                            }
+                        });
+                        put ("programs", finite ? "pass" : "fail", progMs,
+                             "\"programs\":" + juce::String (count) + ",\"tried\":" + juce::String (n) + ",\"distinct_names\":" + juce::String (names.size())
+                                 + ",\"current_follows\":" + (landed ? "true" : "false") + ",\"worst_change_ms\":" + juce::String (worst, 2)
+                                 + ",\"finite\":" + (finite ? "true" : "false"));
+                    }
+                    if (wanted.contains ("programs_race"))
+                    {
+                        // the app's real threads: blocks with notes on an "audio" thread while the message thread changes
+                        // programs (issue #450's report: Synth1 crashed on every preset switch while playing). The plugin's
+                        // own locks decide; LYNX's VST2 host holds the callback lock around the change (190wc)
+                        note190ww (outPath, "programs_race");
+                        std::atomic<bool> stop { false }, bad { false };
+                        std::atomic<int> blocksDone { 0 };
+                        auto* raw = p.get();
+                        const auto raceMs = timeMs ([&] {
+                            std::thread audio ([&] {
+                                Feeder feed;
+                                juce::AudioBuffer<float> buffer (juce::jmax (2, raw->getTotalNumInputChannels(), raw->getTotalNumOutputChannels()), block);
+                                juce::MidiBuffer midi;
+                                for (int b = 0; ! stop.load(); ++b)
+                                {
+                                    feed.fill (*raw, buffer, midi, rate);
+                                    if (raw->acceptsMidi() && b % 3 == 0)
+                                        midi.addEvent (juce::MidiMessage::noteOn (1, 48 + b % 24, (juce::uint8) 100), b % block);
+                                    if (raw->acceptsMidi() && b % 3 == 2)
+                                        midi.addEvent (juce::MidiMessage::noteOff (1, 48 + (b - 2) % 24), 0);
+                                    raw->processBlock (buffer, midi);
+                                    for (int c = 0; c < buffer.getNumChannels(); ++c)
+                                        if (! std::isfinite (buffer.getRMSLevel (c, 0, block)))
+                                            bad = true;
+                                    ++blocksDone;
+                                }
+                            });
+                            for (int round = 0; round < 3; ++round)
+                                for (int k = 0; k < n; ++k)
+                                {
+                                    raw->setCurrentProgram (k);
+                                    std::this_thread::sleep_for (std::chrono::microseconds (1500));
+                                }
+                            stop = true;
+                            audio.join();
+                        });
+                        put ("programs_race", bad.load() ? "fail" : "pass", raceMs,
+                             "\"changes\":" + juce::String (3 * n) + ",\"blocks\":" + juce::String (blocksDone.load()) + ",\"finite\":" + (bad.load() ? "false" : "true"));
+                    }
+                }
+            }
+            if (wanted.contains ("buses"))
+            {
+                // the bus layout as loaded, then every bus switched on (multi-out instruments, sidechain inputs) and played
+                note190ww (outPath, "buses");
+                auto describe = [] (juce::AudioPluginInstance& q, bool input) {
+                    juce::StringArray parts;
+                    for (int b = 0; b < q.getBusCount (input); ++b)
+                        if (auto* bus = q.getBus (input, b))
+                            parts.add (juce::String (bus->getNumberOfChannels()) + (bus->isEnabled() ? "" : "off"));
+                    return parts.joinIntoString ("+");
+                };
+                const auto inBefore = describe (*p, true), outBefore = describe (*p, false);
+                const auto chBefore = juce::jmax (p->getTotalNumInputChannels(), p->getTotalNumOutputChannels());
+                auto finite = true;
+                bool allOn = false;
+                const auto busMs = timeMs ([&] {
+                    p->releaseResources();
+                    allOn = p->enableAllBuses();
+                    preparePlugin (*p, rate, block);
+                    const auto first = renderOf (*p, 50, block, rate);
+                    for (const auto x : first)
+                        finite = finite && std::isfinite (x);
+                });
+                const auto chAll = juce::jmax (p->getTotalNumInputChannels(), p->getTotalNumOutputChannels());
+                put ("buses", finite ? "pass" : "fail", busMs,
+                     "\"in\":" + jsonText190wi (inBefore) + ",\"out\":" + jsonText190wi (outBefore) + ",\"channels\":" + juce::String (chBefore)
+                         + ",\"all_on\":" + (allOn ? "true" : "false") + ",\"in_all\":" + jsonText190wi (describe (*p, true)) + ",\"out_all\":"
+                         + jsonText190wi (describe (*p, false)) + ",\"channels_all\":" + juce::String (chAll) + ",\"finite\":" + (finite ? "true" : "false"));
+            }
+            if (! bits32 && (wanted.contains ("sandbox") || wanted.contains ("isolation")))
+            {
+                // the same plugin in a separate process (Settings › Plugins › Plugin processes; FL's "Make bridged"): it loads
+                // with the in-process instance's state, plays the same, reports the same latency, saves its state back
+                note190ww (outPath, "sandbox");
+                setPluginSandboxAlerts (false);
+                juce::MemoryBlock state;
+                p->getStateInformation (state);
+                juce::String err;
+                std::unique_ptr<juce::AudioPluginInstance> remote;
+                const auto openMs = timeMs ([&] { remote = createSandboxedPlugin (*type, rate, block, state.toBase64Encoding().toStdString(), err); });
+                if (remote == nullptr)
+                {
+                    if (wanted.contains ("sandbox"))
+                        put ("sandbox", "fail", openMs, "\"error\":" + jsonText190wi (err));
+                }
+                else
+                {
+                    juce::String e5;
+                    auto local = createRightInstance (host.getFormats(), *type, rate, block, e5);
+                    if (local != nullptr)
+                    {
+                        preparePlugin (*local, rate, block);
+                        local->setStateInformation (state.getData(), (int) state.getSize());
+                    }
+                    std::vector<float> a, b;
+                    const auto playMs = timeMs ([&] { b = renderOf (*remote, 200, block, rate); });
+                    if (local != nullptr)
+                        a = renderOf (*local, 200, block, rate);
+                    auto finite = true;
+                    for (const auto x : b)
+                        finite = finite && std::isfinite (x);
+                    double diffDb = 0.0;
+                    if (! a.empty())
+                    {
+                        std::vector<float> d (a.size());
+                        for (std::size_t i = 0; i < a.size() && i < b.size(); ++i)
+                            d[i] = a[i] - b[i];
+                        diffDb = 20.0 * std::log10 (juce::jmax (rmsOf (d), 1.0e-12) / juce::jmax (rmsOf (a), 1.0e-12));
+                    }
+                    juce::MemoryBlock back;
+                    remote->getStateInformation (back);
+                    const auto sameLatency = local == nullptr || remote->getLatencySamples() == local->getLatencySamples();
+                    if (wanted.contains ("sandbox"))
+                        put ("sandbox", finite && ! isSandboxedPluginDead (*remote) ? "pass" : "fail", openMs + playMs,
+                             "\"open_ms\":" + juce::String (openMs, 1) + ",\"realtime_factor\":" + juce::String (playMs / 1000.0 / (200.0 * block / rate), 4)
+                                 + ",\"rms_db\":" + juce::String (20.0 * std::log10 (juce::jmax (rmsOf (b), 1.0e-9)), 2) + ",\"vs_in_process_db\":"
+                                 + juce::String (diffDb, 2) + ",\"latency\":" + juce::String (remote->getLatencySamples()) + ",\"same_latency\":"
+                                 + (sameLatency ? "true" : "false") + ",\"state_back_bytes\":" + juce::String ((int) back.getSize()) + ",\"same_state\":"
+                                 + (back == state ? "true" : "false") + ",\"pid\":" + juce::String (sandboxedPluginProcessId (*remote)));
+                    if (wanted.contains ("isolation"))
+                    {
+                        // the child is made to crash, then a second one to hang: LYNX keeps running, the blocks after it come
+                        // back (silent) without stalling, the death is noted
+                        note190ww (outPath, "isolation");
+                        const auto deathsBefore = pluginSandboxDeathCount();
+                        crashSandboxedPluginForTest (*remote);
+                        double worstBlock = 0.0;
+                        const auto crashStart = juce::Time::getMillisecondCounterHiRes();
+                        for (int k = 0; k < 40 || (! isSandboxedPluginDead (*remote) && juce::Time::getMillisecondCounterHiRes() - crashStart < 5000.0); ++k)
+                        {
+                            juce::AudioBuffer<float> buffer (juce::jmax (2, remote->getTotalNumInputChannels(), remote->getTotalNumOutputChannels()), block);
+                            juce::MidiBuffer midi;
+                            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                            remote->processBlock (buffer, midi);
+                            worstBlock = juce::jmax (worstBlock, juce::Time::getMillisecondCounterHiRes() - t0);
+                        }
+                        const auto crashDead = isSandboxedPluginDead (*remote);
+                        const auto crashMs = juce::Time::getMillisecondCounterHiRes() - crashStart;
+                        double hangWorst = 0.0;
+                        bool hangDead = false;
+                        juce::String e6;
+                        if (auto second = createSandboxedPlugin (*type, rate, block, state.toBase64Encoding().toStdString(), e6))
+                        {
+                            hangSandboxedPluginForTest (*second);
+                            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                            for (int k = 0; k < 400 && ! isSandboxedPluginDead (*second) && juce::Time::getMillisecondCounterHiRes() - t0 < 15000.0; ++k)
+                            {
+                                juce::AudioBuffer<float> buffer (juce::jmax (2, second->getTotalNumInputChannels(), second->getTotalNumOutputChannels()), block);
+                                juce::MidiBuffer midi;
+                                const auto t1 = juce::Time::getMillisecondCounterHiRes();
+                                second->processBlock (buffer, midi);
+                                hangWorst = juce::jmax (hangWorst, juce::Time::getMillisecondCounterHiRes() - t1);
+                            }
+                            hangDead = isSandboxedPluginDead (*second);
+                            second.reset();
+                        }
+                        juce::Thread::sleep (100);
+                        const auto deaths = pluginSandboxDeathCount() - deathsBefore;
+                        // pass: both deaths seen, and no block after the crash took longer than 250 ms (the hang: its
+                        // timeout is the stall the user hears once; reported, judged on the card)
+                        put ("isolation", crashDead && hangDead && worstBlock < 250.0 ? "pass" : "fail", 0.0,
+                             "\"crash_detected\":" + juce::String (crashDead ? "true" : "false") + ",\"crash_detect_ms\":" + juce::String (crashMs, 1)
+                                 + ",\"worst_block_after_crash_ms\":" + juce::String (worstBlock, 1)
+                                 + ",\"hang_detected\":" + (hangDead ? "true" : "false") + ",\"worst_block_in_hang_ms\":" + juce::String (hangWorst, 1)
+                                 + ",\"deaths_noted\":" + juce::String (deaths));
+                    }
+                    remote.reset();
+                    finishSandboxTeardowns (5000);
+                }
+            }
             p->releaseResources();
         }
     }
     const auto json = "{\"plugin\":" + jsonText190wi (pluginPath) + ",\"name\":" + jsonText190wi (name) + ",\"format\":" + jsonText190wi (format)
+                      + ",\"vendor\":" + jsonText190wi (vendor) + ",\"bits32\":" + (bits32 ? "true" : "false") + ",\"host_high_entropy_va\":" + hostHeva190ww()
                       + ",\"rate\":48000,\"block\":512,\"cases\":{" + rows.joinIntoString (",") + "},\"pass\":" + juce::String (passed) + ",\"fail\":"
                       + juce::String (failed) + "}\n";
     juce::File (outPath).replaceWithText (json);
+    note190ww (outPath, "done");
     return failed == 0 && passed > 0 ? 0 : 1;
 }
 } // namespace lynx

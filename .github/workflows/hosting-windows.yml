@@ -4,7 +4,9 @@
 #   - LYNX's own test plugins (tools/testplugin: two CLAP effects, two VST3 built against the VST3 SDK's pluginterfaces)
 #   - Surge XT 1.3.4 (VST3 + CLAP, the plugins-only zip, md5 checked against the release's md5sum.txt)
 #   - Airwindows Consolidated (VST3 + CLAP, the DAWPlugin release's Windows zip, md5 checked against its artifact_md5sum.txt)
-# Cases: scan, load, process, state, params, latency, midi, reload, editor (engine/HostingTests.cpp runHostLifecycle).
+# Cases: scan, load, process, state, params, latency, midi, reload, editor (engine/HostingTests.cpp runHostLifecycle);
+# round 190ww adds notes, programs, programs_race, buses, sandbox, isolation, three VST2 fixtures (64-bit, 32-bit via
+# LYNX-bridge32.exe, "Synth1like" = issue #450's pattern) and an A/B run of Synth1like on LYNX.exe with high-entropy ASLR off.
 # Report only for now: a failed case is listed in the summary and the JSON artifact (the audit's H cards score it); the run
 # fails only when LYNX.exe or every plugin could not run at all.
 # Runs by hand (workflow_dispatch, once this file is on the default branch) and on a push to audit-ci/hosting** (the
@@ -76,7 +78,28 @@ jobs:
             B="fixtures/$n.vst3/Contents/x86_64-win"; mkdir -p "$B"
             "$Z" c++ -shared -O2 -std=c++17 -target x86_64-windows-gnu -I"$V" "tools/testplugin/lynx_test_${p}_vst3.cpp" "$V/pluginterfaces/base/funknown.cpp" -lole32 -o "$B/$n.vst3"
           done
+          # round 190ww (audit W5): VST2 fixtures — LYNX's VST2 test synth (64-bit, and 32-bit through LYNX-bridge32.exe) and
+          # "Synth1like" (8 programs + Synth1's 32-bit heap pointer habit, issue #450: crashes in a host with high-entropy ASLR)
+          "$Z" cc -shared -O2 -target x86_64-windows-gnu tools/testplugin/lynx_test_vst2.c -o "fixtures/LYNX Test Synth.dll"
+          "$Z" cc -shared -O2 -target x86-windows-gnu tools/testplugin/lynx_test_vst2.c -luser32 -o "fixtures/LYNX Test Synth 32.dll"
+          "$Z" cc -shared -O2 -target x86_64-windows-gnu -DLYNX_TEST_VST2_SYNTH1LIKE tools/testplugin/lynx_test_vst2.c -o "fixtures/LYNX Test Synth1like.dll"
+          find fixtures -name '*.pdb' -delete -o -name '*.lib' -delete
           find fixtures -type f | sort
+      - name: LYNX.exe without high-entropy ASLR (A/B for issue #450)
+        shell: bash
+        run: |
+          # the same exe with IMAGE_DLLCHARACTERISTICS_HIGH_ENTROPY_VA (0x20) cleared, as FL64.exe ships and round 190wm links it
+          python3 - <<'PY'
+          import struct, shutil
+          shutil.copy("build-win/LYNX.exe", "build-win/LYNX-noheva.exe")
+          b = bytearray(open("build-win/LYNX-noheva.exe", "rb").read())
+          pe = struct.unpack_from("<I", b, 0x3c)[0]
+          off = pe + 24 + 70  # PE signature + COFF header, then OptionalHeader.DllCharacteristics (PE32+)
+          v = struct.unpack_from("<H", b, off)[0]
+          print(f"DllCharacteristics 0x{v:04x} -> 0x{v & ~0x20:04x}")
+          struct.pack_into("<H", b, off, v & ~0x20)
+          open("build-win/LYNX-noheva.exe", "wb").write(b)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: hosting-windows-bin
@@ -84,6 +107,7 @@ jobs:
           if-no-files-found: error
           path: |
             build-win/LYNX.exe
+            build-win/LYNX-noheva.exe
             build-win/onnxruntime.dll
             build-win/LYNX-bridge32.exe
             fixtures/
@@ -130,6 +154,7 @@ jobs:
           $plugins = @()
           $plugins += Get-ChildItem dl\fixtures -Filter *.clap | ForEach-Object FullName
           $plugins += Get-ChildItem dl\fixtures -Directory -Filter *.vst3 | ForEach-Object FullName
+          $plugins += Get-ChildItem dl\fixtures -Filter *.dll | ForEach-Object FullName
           foreach ($root in 'third\surge', 'third\airwindows') {
             if (Test-Path $root) {
               $plugins += Get-ChildItem $root -Recurse -Filter *.clap | Where-Object { -not $_.PSIsContainer } | ForEach-Object FullName
@@ -144,9 +169,16 @@ jobs:
             $out = "$PWD\results\$name.json"
             $env:LYNX_PROFILE_DIR = "$PWD\profiles\$name"
             New-Item -ItemType Directory -Force $env:LYNX_PROFILE_DIR | Out-Null
-            $proc = Start-Process dl\build-win\LYNX.exe -ArgumentList '--hostlifecycle', "`"$p`"", "`"$out`"", '--cases', 'scan,load,process,state,params,latency,midi,reload,editor' -PassThru
-            if (-not $proc.WaitForExit(300000)) { $proc.Kill(); "TIMEOUT $p" | Tee-Object -Append results\timeouts.txt }
-            if (Test-Path $out) { $ran++; "{0,-60} exit {1}" -f $name, $proc.ExitCode } else { "{0,-60} no report (exit {1})" -f $name, $proc.ExitCode }
+            # round 190ww: + notes, programs, programs_race, buses, sandbox, isolation (engine/HostingTests.cpp); <out>.progress = the case running
+            $exes = @('LYNX.exe')
+            if ($p -match 'Synth1like') { $exes += 'LYNX-noheva.exe' }   # issue #450 A/B: the same plugin without high-entropy ASLR
+            foreach ($exe in $exes) {
+              $o = if ($exe -eq 'LYNX.exe') { $out } else { $out -replace '\.json$', '-noheva.json' }
+              $proc = Start-Process "dl\build-win\$exe" -ArgumentList '--hostlifecycle', "`"$p`"", "`"$o`"", '--cases', 'scan,load,process,state,params,latency,midi,notes,programs,programs_race,buses,reload,editor,sandbox,isolation' -PassThru
+              if (-not $proc.WaitForExit(300000)) { $proc.Kill(); "TIMEOUT $p ($exe)" | Tee-Object -Append results\timeouts.txt }
+              $last = if (Test-Path "$o.progress") { (Get-Content "$o.progress" | Select-Object -Last 1) } else { '?' }
+              if (Test-Path $o) { $ran++; "{0,-60} {1,-16} exit {2}" -f $name, $exe, $proc.ExitCode } else { "{0,-60} {1,-16} NO REPORT (exit {2}, died in case '{3}')" -f $name, $exe, $proc.ExitCode, $last | Tee-Object -Append results\died.txt }
+            }
           }
           "ran: $ran of $($plugins.Count)"
           if ($ran -eq 0) { throw "no plugin produced a report" }
@@ -160,6 +192,7 @@ jobs:
             $failed = @($j.cases.PSObject.Properties | Where-Object { $_.Value.status -eq 'fail' } | ForEach-Object Name) -join ', '
             $rows += "| $($j.name) | $($j.format) | $($j.pass) | $($j.fail) | $failed |"
           }
+          if (Test-Path results\died.txt) { $rows += ''; $rows += '**Died (no report):**'; $rows += (Get-Content results\died.txt | ForEach-Object { "- $_" }) }
           $md = "### Windows hosting lifecycle`n`n" + ($rows -join "`n") + "`n"
           $md | Out-File -Encoding utf8 results\summary.md
           $md | Out-File -Encoding utf8 -Append $env:GITHUB_STEP_SUMMARY
