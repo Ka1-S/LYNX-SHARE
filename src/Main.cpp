@@ -11990,7 +11990,7 @@ private:
             }
             else
                 perTab259Result = "ERROR no window";
-            // round 190qd: FL's Sampler window keeps one size on all its tabs (Sample, Envelope / instrument, Misc)
+            // round 190qd: the Sampler window's Envelope and Misc tabs share one size; the Sample tab (LYNX extras) is taller
             e.editSong ([] (lynx::Song& s) {
                 lynx::ChannelDef d;
                 d.instrument = lynx::InstrumentKind::sampler;
@@ -12006,7 +12006,8 @@ private:
                 const auto envelope = w->getBounds();
                 lynx::showChannelWindowTab (*w, -1);
                 const auto misc = w->getBounds();
-                if (envelope != first || misc != first)
+                // LYNX: the Envelope and Misc tabs share one size; the Sample tab (with LYNX's extras) has the same width, taller
+                if (envelope != misc || first.getWidth() != misc.getWidth() || first.getHeight() <= misc.getHeight())
                     perTab259Result = "ERROR Sampler tabs differ " + first.toString() + " / " + envelope.toString() + " / " + misc.toString();
             }
             else if (perTab259Result == "OK")

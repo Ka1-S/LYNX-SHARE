@@ -101,8 +101,9 @@
                 juce::StringArray line;
                 juce::Rectangle<int> first;
                 bool pagesFit = true;
-                // round 190qd: FL's Sampler window keeps ONE size on all its tabs (the largest page's); the others per tab
-                const bool oneSize = kind == InstrumentKind::sampler;
+                // round 190qd: FL's Sampler window kept ONE size on all its tabs (the largest page's). Dropped for LYNX:
+                // every tab, the Sampler's too, is its own page under the strip (the Sample tab keeps its LYNX extras)
+                const bool oneSize = false;
                 int largestW = 0, largestH = 0;
                 bool sameSize = true;
                 for (int tab = 0; tab < tabs; ++tab)
@@ -201,13 +202,16 @@
                 savePng (shot::snapshot (*w), shot::fileName (prefix + "-sampler-misc.png"));
                 showChannelWindowTab (*w, 0);
                 st->sizes.add ("Sampler window (docked look): sample " + State::text (onSample) + ", envelope " + State::text (onEnvelope) + ", misc " + State::text (onMisc));
-                st->check ("Sampler window (FL): Sample, Envelope and Misc tabs one size", onEnvelope == onSample && onMisc == onSample && w->getBounds() == onSample);
+                st->check ("Sampler window: Envelope and Misc tabs one size, the Sample tab (LYNX extras) taller",
+                           onEnvelope == onMisc && onSample.getWidth() == onMisc.getWidth() && onSample.getHeight() > onMisc.getHeight()
+                               && w->getBounds() == onSample);
                 pressChannelHeaderGear (*w);
                 const auto hiddenSample = w->getBounds();
                 showChannelWindowTab (*w, -1);
                 const auto hiddenMisc = w->getBounds();
                 showChannelWindowTab (*w, 0);
-                st->check ("Sampler window, header hidden: one size, less the header", hiddenSample.getHeight() == onSample.getHeight() - header && hiddenMisc == hiddenSample);
+                st->check ("Sampler window, header hidden: each tab's size, less the header",
+                           hiddenSample.getHeight() == onSample.getHeight() - header && hiddenMisc.getHeight() == onMisc.getHeight() - header);
                 pressChannelHeaderGear (*w);
                 st->check ("Sampler window, header shown again: the same size", w->getBounds() == onSample);
             }

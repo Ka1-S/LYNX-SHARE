@@ -191,9 +191,11 @@ public:
         for (auto& l : labels)
             l.setBounds (header.removeFromLeft (w));
 
+        const auto rowH = area.getHeight() / 2;
+
         for (auto& row : rows)
         {
-            auto line = area.removeFromTop (62);
+            auto line = area.removeFromTop (rowH);
             row.title.setBounds (line.removeFromLeft (80).withSizeKeepingCentre (80, 24));
             for (auto* s : { &row.amount, &row.attack, &row.hold, &row.decay, &row.sustain, &row.release })
                 s->setBounds (line.removeFromLeft (w));
@@ -314,9 +316,11 @@ public:
         for (auto& l : labels)
             l.setBounds (header.removeFromLeft (w));
 
+        const auto rowH = area.getHeight() / lfoTargets;
+
         for (auto& row : rows)
         {
-            auto line = area.removeFromTop (60);
+            auto line = area.removeFromTop (rowH);
             row.title.setBounds (line.removeFromLeft (80).withSizeKeepingCentre (80, 24));
             row.amount.setBounds (line.removeFromLeft (w));
             row.period.setBounds (line.removeFromLeft (w));
@@ -410,17 +414,19 @@ public:
         addAndMakeVisible (lfos);
         refresh();
         engine.addChangeListener (this);
-        setSize (660, 20 + ModEnvelopeEditor::preferredHeight + 16 + LfoEditor::preferredHeight);
+        setSize (698, 488); // the same page size as the Sample and Misc tabs (the editors share the extra room)
     }
 
     ~ModulationPanel() override { engine.removeChangeListener (this); }
 
     void resized() override
     {
-        auto area = getLocalBounds().reduced (10);
-        envelopes.setBounds (area.removeFromTop (ModEnvelopeEditor::preferredHeight));
-        area.removeFromTop (16);
-        lfos.setBounds (area.removeFromTop (LfoEditor::preferredHeight));
+        auto area = getLocalBounds().withTrimmedLeft (24).reduced (0, 10);
+        const auto extra = juce::jmax (0, getHeight() - (ModEnvelopeEditor::preferredHeight + 16 + LfoEditor::preferredHeight));
+        const auto envExtra = extra / 4, lfoExtra = extra / 2, gap = 16 + (extra - envExtra - lfoExtra);
+        envelopes.setBounds (area.removeFromTop (ModEnvelopeEditor::preferredHeight + envExtra));
+        area.removeFromTop (gap);
+        lfos.setBounds (area.removeFromTop (LfoEditor::preferredHeight + lfoExtra));
     }
 
     int getChannel() const noexcept { return ref.index; }
@@ -3895,11 +3901,11 @@ public:
         if (! clipChannel)
             groups.push_back ({ R (7, 168, 268, 79), tr ("Playback"), 0 });
         place (startOffsetKnob, startOffsetLabel, 26, 194, 9, 68);
-        place (loopStartKnob, loopStartLabel, 80, 194, 66, 40);
-        place (loopEndKnob, loopEndLabel, 118, 194, 112, 30);
-        loopGlyph = clipChannel ? juce::Rectangle<int>() : R (105, 229, 10, 10);
-        useLoops.setBounds (R (150, 191, 122, 21));
-        pingPong.setBounds (R (150, 213, 122, 21));
+        place (loopStartKnob, loopStartLabel, 90, 194, 86, 40);
+        place (loopEndKnob, loopEndLabel, 128, 194, 130, 30);
+        loopGlyph = clipChannel ? juce::Rectangle<int>() : R (121, 227, 10, 10);
+        useLoops.setBounds (R (170, 191, 122, 21));
+        pingPong.setBounds (R (170, 213, 122, 21));
 
         // right column: Time stretching, Precomputed effects
         groups.push_back ({ R (283, 7, 268, 76), tr ("Time stretching"), 0 });
@@ -5564,7 +5570,7 @@ public:
             return;
         }
         auto area = getLocalBounds().toFloat();
-        const auto caption = area.removeFromBottom (twoLineCaption && getHeight() >= 70 ? 19.0f : 13.0f); // (round 190oo WG-31)
+        const auto caption = area.removeFromBottom (twoLineRoom() ? 19.0f : 13.0f); // (round 190oo WG-31)
         if (digitBox)
         {
             // FL's digiwheel (c_f14): a display about 22 px high, the value right-aligned before up / down marks; here dark,
@@ -5578,21 +5584,24 @@ public:
             drawCaption (g, caption);
             return;
         }
-        const auto valueArea = area.removeFromBottom (13.0f);
-        const auto size = juce::jmin (area.getWidth(), area.getHeight());
+        const auto valueArea = compactLook ? juce::Rectangle<float>() : area.removeFromBottom (13.0f);
+        const auto size = juce::jmin (area.getWidth(), area.getHeight(), compactLook ? compactDial : 1000.0f);
         const auto shown = shownValue (spec);
         const auto v = (float) juce::jlimit (0.0, 1.0, (shown - spec.minimum) / juce::jmax (1e-9, spec.maximum - spec.minimum));
-        theme::drawKnob (g, juce::Rectangle<float> (size, size).withCentre (area.getCentre()), v, spec.minimum < 0.0,
+        theme::drawKnob (g, juce::Rectangle<float> (size, size).withCentre (compactLook ? area.getCentre().translated (0.0f, 5.0f) : area.getCentre()), v, spec.minimum < 0.0,
                          isMouseOverOrDragging() ? theme::colour::accent : theme::colour::knobArc, isMouseOver());
-        g.setFont (theme::font (theme::type::caption));
-        g.setColour (theme::colour::textPrimary);
-        // squeezed (down to 65 %) before an ellipsis: translated captions are often longer (round 165o)
-        auto valueText = spec.text (shown);
-        // (round 190oj WG-5: a value read in several units — Levels adjustment's "100% 0.0dB 1.00" — shows its first one
-        // under the knob when the whole does not fit, as FL does; the hint bar keeps the whole)
-        if (valueText.containsChar (' ') && textcache::stringWidth (g.getCurrentFont(), valueText) > valueArea.getWidth())
-            valueText = valueText.upToFirstOccurrenceOf (" ", false, false);
-        g.drawFittedText (valueText, valueArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+        if (! compactLook)
+        {
+            g.setFont (theme::font (theme::type::caption));
+            g.setColour (theme::colour::textPrimary);
+            // squeezed (down to 65 %) before an ellipsis: translated captions are often longer (round 165o)
+            auto valueText = spec.text (shown);
+            // (round 190oj WG-5: a value read in several units — Levels adjustment's "100% 0.0dB 1.00" — shows its first one
+            // under the knob when the whole does not fit, as FL does; the hint bar keeps the whole)
+            if (valueText.containsChar (' ') && textcache::stringWidth (g.getCurrentFont(), valueText) > valueArea.getWidth())
+                valueText = valueText.upToFirstOccurrenceOf (" ", false, false);
+            g.drawFittedText (valueText, valueArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+        }
         g.setColour (theme::colour::textSecondary);
         drawCaption (g, caption);
     }
@@ -5603,23 +5612,34 @@ public:
     // (twoLineCaption, MiscPanel), else on one. An English caption that fits draws as before. (Issue #379, round 190ul:
     // no longer squeezed to 80 % first; a smaller face, never narrower glyphs.)
     bool twoLineCaption = false;
+    bool compactLook = false; // no value line under the knob: the caption sits right under the dial (value: hint bar / drag tip)
+    static constexpr float compactDial = 34.0f; // the dial's size in the compact look (smaller than its slot: space between knobs)
+
+    // two-line captions need the taller knob rows of their page (round 190oo WG-31); a compact knob row is shorter
+    bool twoLineRoom() const noexcept { return twoLineCaption && (compactLook || getHeight() >= 70); }
 
     bool captionNeedsTwoLines (float width) const
     {
         const auto text = theme::caps (label);
-        return textfit::captionFit (textcache::stringWidth (theme::font (theme::type::caption), text), width - 4.0f, text.containsChar (' '), true)
+        return textfit::captionFit (textcache::stringWidth (theme::font (theme::type::caption, true), text), width - 4.0f, text.containsChar (' '), true)
                == textfit::CaptionFit::twoLines;
     }
 
     void drawCaption (juce::Graphics& g, juce::Rectangle<float> caption) const
     {
         const auto text = theme::caps (label);
-        const auto box = caption.reduced (2.0f, 0.0f).toNearestInt();
-        const auto normal = theme::font (theme::type::caption);
+        const auto box = caption.reduced (2.0f, 0.0f).translated (0.0f, compactLook ? 1.0f : 0.0f).toNearestInt();
+        const auto normal = theme::font (theme::type::caption, compactLook);
         const auto fit = textfit::captionFit (textcache::stringWidth (normal, text), (float) box.getWidth(), text.containsChar (' '),
-                                              twoLineCaption && getHeight() >= 70);
-        g.setFont (fit == textfit::CaptionFit::normal ? normal : theme::font (9.0f));
-        g.drawFittedText (text, box, juce::Justification::centred, fit == textfit::CaptionFit::twoLines ? 2 : 1, 1.0f);
+                                              twoLineRoom());
+        const auto smallFace = theme::font (9.0f, compactLook);
+        g.setFont (fit == textfit::CaptionFit::normal ? normal : smallFace);
+        // every one-line caption shares one centre line, whatever its face
+        const bool wraps = fit == textfit::CaptionFit::twoLines &&  textcache::stringWidth (smallFace, text) > (float) box.getWidth();
+        const auto drawBox = compactLook && ! wraps ? box.withHeight (juce::jmin (box.getHeight(), 13)) : box;
+        g.setFont (fit == textfit::CaptionFit::normal ? normal : theme::font (9.0f, compactLook));
+        g.drawFittedText (text, drawBox, compactLook && wraps ? juce::Justification::centredTop : juce::Justification::centred,
+                        wraps ? 2 : 1, 1.0f);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -5729,16 +5749,30 @@ ui::ValueSpec countSpec (const juce::String& name, int maximum, int defaultValue
 // Arpeggiator).
 // FL's Root note keyboard (Misc tab, REA round 149): every key 0…127 (C0…G10, C5 = 60), the channel's root marked;
 // a click sets it. LYNX's own drawing.
-class RootKeyboard final : public juce::Component, public juce::SettableTooltipClient
+class RootKeyboard final : public juce::Component,
+                           public juce::SettableTooltipClient,
+                           private juce::ScrollBar::Listener
 {
 public:
     std::function<void (int)> onPick;
     // FL's key region ruler (round 164): a drag on the strip above the keys sets the notes the channel plays,
     // a double-click there gives it the whole keyboard back
     std::function<void (int, int)> onRegion;
+
+    RootKeyboard()
+    {
+        bar.setAutoHide (false);
+        bar.addListener (this);
+        addAndMakeVisible (bar);
+    }
+    ~RootKeyboard() override { bar.removeListener (this); }
+
     void setRoot (int key)
     {
         root = key;
+        // the keys are zoomed in (as FL's): bring the root into view when it is off screen, never while it is visible
+        if (getWidth() > 0 && (keyLeft (key) < scrollX || keyRight (key) > scrollX + (float) getWidth()))
+            centreOn (key);
         repaint();
     }
     void setRegion (int low, int high)
@@ -5751,15 +5785,30 @@ public:
         }
     }
 
+    void resized() override
+    {
+        bar.setBounds (0, getHeight() - barHeight, getWidth(), barHeight);
+        if (needsCentre && getWidth() > 0)
+        {
+            needsCentre = false;
+            centreOn (root);
+        }
+        else
+            setScroll (scrollX);
+    }
+
     void paint (juce::Graphics& g) override
     {
         using namespace theme;
-        const auto w = whiteWidth();
+        const auto w = keyW;
         const auto top = (float) rulerHeight();
-        const auto keysH = (float) getHeight() - top;
+        const auto keysTop = (float) keysTopY();
+        const auto keysH = keysBottom() - keysTop;
+        g.reduceClipRegion (0, 0, getWidth(), getHeight() - barHeight);
+        g.addTransform (juce::AffineTransform::translation (-scrollX, 0.0f)); // everything below is in "all 128 keys" coordinates
         if (onRegion)
         {
-            const auto ruler = juce::Rectangle<float> (0.0f, 0.0f, (float) getWidth(), top - 2.0f);
+            const auto ruler = juce::Rectangle<float> (0.0f, 0.0f, totalWidth(), top - 2.0f);
             g.setColour (colour::bg0);
             g.fillRect (ruler);
             const auto full = regionLow <= 0 && regionHigh >= 127;
@@ -5767,27 +5816,27 @@ public:
             g.setColour (full ? colour::bg5 : colour::accent);
             g.fillRect (juce::Rectangle<float> (x0, 1.0f, juce::jmax (2.0f, x1 - x0), ruler.getHeight() - 2.0f));
         }
+        // the octaves' names above the keys, as FL (C5 = 60)
+        g.setFont (font (9.0f, true));
+        for (int k = 0; k < 128; k += 12)
+        {
+            g.setColour (k == root ? colour::textPrimary : colour::textSecondary);
+            g.drawText ("C" + juce::String (k / 12), juce::Rectangle<float> (keyLeft (k) + 2.0f, top, w * 3.0f, (float) labelHeight).toNearestInt(),
+                        juce::Justification::centredLeft);
+        }
         for (int k = 0, white = 0; k < 128; ++k)
             if (! isBlack (k))
             {
-                const auto r = juce::Rectangle<float> ((float) (white++) * w, top, w - 1.0f, keysH);
+                const auto r = juce::Rectangle<float> ((float) (white++) * w, keysTop, w - 1.0f, keysH);
                 const auto outside = onRegion && (k < regionLow || k > regionHigh);
                 g.setColour (k == root ? colour::accent : k == hover ? juce::Colour (0xffc8ccd4) : outside ? juce::Colour (0xff9a9ea8) : juce::Colour (0xffe6e8ec));
                 g.fillRect (r);
-                if (k % 12 == 0 && w * 7.0f >= 14.0f) // the octave's C named (FL's C5 = 60)
-                {
-                    g.setColour (k == root ? colour::onAccent : juce::Colour (0xff5a5f6a));
-                    g.setFont (font (8.5f));
-                    g.drawText ("C" + juce::String (k / 12), r.withTrimmedTop (r.getHeight() - 11.0f).expanded (6.0f, 0.0f).toNearestInt(),
-                                juce::Justification::centred);
-                }
             }
         for (int k = 0; k < 128; ++k)
             if (isBlack (k))
             {
-                const auto x = (float) whitesBefore (k) * w - w * 0.32f;
                 g.setColour (k == root ? colour::accent : k == hover ? colour::bg5 : colour::bg0);
-                g.fillRect (juce::Rectangle<float> (x, top, w * 0.64f, keysH * 0.6f));
+                g.fillRect (juce::Rectangle<float> (keyLeft (k), keysTop, w * 0.64f, keysH * 0.6f));
             }
     }
 
@@ -5816,7 +5865,7 @@ public:
         dragFrom = -1;
         if (onRegion && e.position.y < (float) rulerHeight())
         {
-            dragFrom = keyAtX (e.position.x);
+            dragFrom = keyAtX (e.position.x + scrollX);
             if (dragFrom >= 0)
                 onRegion (dragFrom, dragFrom);
             return;
@@ -5828,7 +5877,7 @@ public:
     {
         if (dragFrom < 0 || ! onRegion)
             return;
-        const auto k = keyAtX (e.position.x);
+        const auto k = keyAtX (e.position.x + scrollX);
         if (k >= 0)
             onRegion (juce::jmin (dragFrom, k), juce::jmax (dragFrom, k));
     }
@@ -5837,6 +5886,11 @@ public:
         if (onRegion && e.position.y < (float) rulerHeight())
             onRegion (0, 127);
     }
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel) override
+    {
+        const auto d = std::abs (wheel.deltaX) > std::abs (wheel.deltaY) ? wheel.deltaX : wheel.deltaY;
+        setScroll (scrollX - d * 8.0f * keyW);
+    }
 
     static juce::String keyName (int key)
     {
@@ -5844,6 +5898,23 @@ public:
     }
 
 private:
+    static constexpr float keyW = 19.0f;          // a white key's width: about five octaves in view (FL's zoom)
+    static constexpr int barHeight = 12, labelHeight = 12;
+
+    void scrollBarMoved (juce::ScrollBar*, double newStart) override
+    {
+        scrollX = (float) newStart;
+        repaint();
+    }
+    void setScroll (float x)
+    {
+        scrollX = juce::jlimit (0.0f, juce::jmax (0.0f, totalWidth() - (float) getWidth()), x);
+        bar.setRangeLimits (0.0, (double) totalWidth());
+        bar.setCurrentRange ((double) scrollX, (double) getWidth(), juce::dontSendNotification);
+        repaint();
+    }
+    void centreOn (int key) { setScroll (keyLeft (key) + keyW * 0.5f - (float) getWidth() * 0.5f); }
+
     static bool isBlack (int k) noexcept
     {
         const auto n = k % 12;
@@ -5857,15 +5928,19 @@ private:
         return count;
     }
     int rulerHeight() const noexcept { return onRegion ? 9 : 0; }
-    float whiteWidth() const noexcept { return (float) getWidth() / 75.0f; } // 75 white keys in 0…127
+    int keysTopY() const noexcept { return rulerHeight() + labelHeight; }
+    float keysBottom() const noexcept { return (float) (getHeight() - barHeight); }
+    float totalWidth() const noexcept { return 75.0f * keyW; } // 75 white keys in 0…127
+
+    // (all x below are in "all 128 keys" coordinates: the view's x plus scrollX)
     float keyLeft (int k) const noexcept
     {
-        const auto w = whiteWidth();
+        const auto w = keyW;
         return isBlack (k) ? (float) whitesBefore (k) * w - w * 0.32f : (float) whitesBefore (k) * w;
     }
     float keyRight (int k) const noexcept
     {
-        const auto w = whiteWidth();
+        const auto w = keyW;
         return isBlack (k) ? keyLeft (k) + w * 0.64f : keyLeft (k) + w;
     }
     // the key under x on the ruler (each key owns its own horizontal span; black keys win where they overlap)
@@ -5874,7 +5949,7 @@ private:
         for (int k = 0; k < 128; ++k)
             if (isBlack (k) && x >= keyLeft (k) && x < keyRight (k))
                 return k;
-        const auto white = (int) std::floor (x / whiteWidth());
+        const auto white = (int) std::floor (x / keyW);
         for (int k = 0, n = 0; k < 128; ++k)
             if (! isBlack (k) && n++ == white)
                 return k;
@@ -5882,25 +5957,26 @@ private:
     }
     int keyAt (juce::Point<float> p) const noexcept
     {
-        const auto w = whiteWidth();
-        const auto top = (float) rulerHeight();
-        if (p.y < top)
-            return keyAtX (p.x);
-        if (p.y < top + ((float) getHeight() - top) * 0.6f)
+        const auto x = p.x + scrollX;
+        const auto keysTop = (float) keysTopY();
+        if (p.y < (float) rulerHeight())
+            return keyAtX (x);
+        if (p.y < keysTop || p.y >= keysBottom()) // the octave names, the scroll bar
+            return -1;
+        if (p.y < keysTop + (keysBottom() - keysTop) * 0.6f)
             for (int k = 0; k < 128; ++k)
-                if (isBlack (k))
-                {
-                    const auto x = (float) whitesBefore (k) * w - w * 0.32f;
-                    if (p.x >= x && p.x < x + w * 0.64f)
-                        return k;
-                }
-        const auto white = (int) std::floor (p.x / w);
+                if (isBlack (k) && x >= keyLeft (k) && x < keyRight (k))
+                    return k;
+        const auto white = (int) std::floor (x / keyW);
         for (int k = 0, n = 0; k < 128; ++k)
             if (! isBlack (k) && n++ == white)
                 return k;
         return -1;
     }
 
+    juce::ScrollBar bar { false };
+    float scrollX = 0.0f;
+    bool needsCentre = true; // the first layout shows the root (C5) in the middle
     int root = 60, hover = -1, dragFrom = -1;
     int regionLow = 0, regionHigh = 127;
     bool hoverRuler = false;
@@ -5910,7 +5986,7 @@ class MiscPanel final : public juce::Component,
                         private juce::ChangeListener
 {
 public:
-    static constexpr int preferredWidth = 800, preferredHeight = 360;
+    static constexpr int preferredWidth = 698, preferredHeight = 488; // = the Sample tab's clip page (558 x 1.25, 390 x 1.25)
 
     MiscPanel (AudioEngine& e, int c) : engine (e), channel (c)
     {
@@ -6243,16 +6319,30 @@ public:
     void paint (juce::Graphics& g) override
     {
         g.fillAll (theme::colour::bg2);
+        constexpr float s = 1.25f; 
         for (const auto& [area, title] : sections)
         {
+            const auto r = area.toFloat();
             g.setColour (theme::colour::bg3);
-            g.fillRoundedRectangle (area.toFloat(), 4.0f);
-            g.setColour (theme::colour::textSecondary);
-            g.setFont (theme::font (theme::type::caption, true));
-            auto text = theme::caps (title);
+            g.fillRoundedRectangle (r, 3.0f);
+            g.setColour (theme::colour::border);
+            g.drawRoundedRectangle (r.reduced(0.5f), 3.0f, 1.0f); 
+            auto text = title;
             if (&title == &sections[(std::size_t) juce::jmax (0, rootSection)].second && rootSection >= 0 && current() != nullptr)
                 text << ": " << RootKeyboard::keyName (current()->misc.rootNote); // FL's "Root note: C5"
-            g.drawText (text, area.withHeight (20).reduced (8, 0), juce::Justification::centredLeft);
+            const auto h = 19.0f * s;
+            g.setFont (theme::font (juce::jlimit (10.0f, 18.0f, 12.5f * s), true));
+            const auto w = (float) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text) + 16.0f * s;
+            juce::Path tab;
+            tab.startNewSubPath (r.getX(), r.getY());
+            tab.lineTo (r.getX() + w, r.getY());
+            tab.lineTo (r.getX() + w - h * 0.45f, r.getY() + h);
+            tab.lineTo (r.getX(), r.getY() + h);
+            tab.closeSubPath();
+            g.setColour (theme::colour::bg4);
+            g.fillPath (tab);
+            g.setColour (theme::colour::textPrimary);
+            g.drawText (text, juce::Rectangle<float> (r.getX() + 6.0f * s, r.getY(), w, h), juce::Justification::centredLeft, false);
         }
     }
 
@@ -6262,99 +6352,123 @@ public:
         auto area = getLocalBounds().reduced (8);
         auto section = [this] (juce::Rectangle<int> r, const juce::String& title) {
             sections.push_back ({ r, title });
-            return r.withTrimmedTop (20).reduced (6, 4);
+            return r.withTrimmedTop (24).reduced (6, 4);
         };
-        constexpr int knobW = 50;
-        // round 190oo (WG-31): a caption that does not fit the knob's pitch on one line at 80 % (es "GRUPO DE CORTE", fr
-        // "GROUPE DE COUPURE", ru "ГРУППА ОБРЕЗКИ") takes two lines; then every knob row is 6 px taller, so the knobs
-        // keep their size and the captions their line. English: no change.
+        constexpr int knobW = 42; // was 50: FL's three-row arrangement needs the knobs closer together
+        // round 190oo (WG-31): a caption that does not fit the knob's pitch on one line takes two lines; then every
+        // knob row is 6 px taller, so the knobs keep their size and the captions their line. English: no change.
         bool twoLines = false;
         for (const auto& k : knobs)
             twoLines = twoLines || k->captionNeedsTwoLines ((float) knobW);
         for (const auto& k : knobs)
+        {
             k->twoLineCaption = twoLines;
-        const int knobH = twoLines ? 70 : 64;
+            k->compactLook = true; // no value line: the caption takes its place right under the dial
+        }
+        const int knobH = twoLines ? 57 : 51; // 38 px dial + 13 px caption (19 px for two lines)
+
+        // the knobs share the panel's whole width (up to 56 px each), so any spare room becomes space between them
         auto row = [knobH] (juce::Rectangle<int>& r, std::initializer_list<FrameKnob*> ks) {
             auto line = r.removeFromTop (knobH);
+            const int pitch = juce::jmin (56, line.getWidth() / (int) ks.size());
             for (auto* k : ks)
-                k->setBounds (line.removeFromLeft (knobW));
+                k->setBounds (line.removeFromLeft (pitch));
         };
-        auto top = area.removeFromTop (twoLines ? 124 : 118);
+
+        // FL's arrangement, in the Sample tab's window: three rows. The last one (Root note) takes all the height left.
+        constexpr int gap = 12, panelGap = 6;
+        const int row1H = knobH + 54, row2H = 128;
+
+        // ---- row 1: Levels adjustment | Polyphony | Time | Tracking ----
         {
-            auto levels = section (top.removeFromLeft (4 * knobW + 12), tr ("Levels adjustment"));
-            row (levels, { pan, volume, modX, modY });
-        }
-        top.removeFromLeft (6);
-        {
-            auto poly = section (top.removeFromLeft (2 * knobW + 30), tr ("Polyphony"));
-            row (poly, { maxPoly, slide });
-            auto toggles = poly.removeFromTop (22);
-            porta.setBounds (toggles.removeFromLeft (64));
-            mono.setBounds (toggles);
-        }
-        top.removeFromLeft (6);
-        {
-            auto time = section (top.removeFromLeft (3 * knobW + 12), tr ("Time"));
-            row (time, { timeGate, timeShift, swing });
-            fullPorta.setBounds (time.removeFromTop (22));
-        }
-        top.removeFromLeft (6);
-        {
-            auto track = section (top, tr ("Tracking"));
-            auto tabs = track.removeFromTop (0);
-            juce::ignoreUnused (tabs);
-            const auto title = sections.back().first;
-            trackVol.setBounds (title.getRight() - 84, title.getY() + 2, 38, 16);
-            trackKey.setBounds (title.getRight() - 44, title.getY() + 2, 38, 16);
-            row (track, { trackPan, trackModX, trackModY, trackMid });
-        }
-        area.removeFromTop (6);
-        auto bottom = area.removeFromTop (130);
-        {
-            auto group = section (bottom.removeFromLeft (2 * knobW + 16), tr ("Group"));
-            row (group, { cut, cutBy });
-            cutSelf.setBounds (group.removeFromTop (24).reduced (4, 0));
-        }
-        bottom.removeFromLeft (6);
-        {
-            auto arp = section (bottom.removeFromLeft (330), tr ("Arpeggiator"));
-            auto boxes = arp.removeFromLeft (118);
-            arpDirection.setBounds (boxes.removeFromTop (22));
-            boxes.removeFromTop (4);
-            arpTime.setBounds (boxes.removeFromTop (22));
-            boxes.removeFromTop (4);
-            arpChord.setBounds (boxes.removeFromTop (22));
-            boxes.removeFromTop (4);
-            arpSlide.setBounds (boxes.removeFromTop (22));
-            arp.removeFromLeft (6);
-            row (arp, { arpRange, arpGate, arpRepeat });
-        }
-        bottom.removeFromLeft (6);
-        {
-            auto echo = section (bottom, tr ("Echo delay / fat mode"));
+            auto top = area.removeFromTop (row1H);
             {
-                // seven knobs (round 151 added Mod X / Y): narrower when the window is
-                auto line = echo.removeFromTop (knobH);
-                const auto w = juce::jmin (knobW, line.getWidth() / 7);
-                for (auto* k : { echoFeed, echoPan, echoModX, echoModY, echoPitch, echoTime, echoCount })
-                    k->setBounds (line.removeFromLeft (w));
+                auto levels = section (top.removeFromLeft (4 * 45 + 12), tr ("Levels adjustment"));
+                row (levels, { pan, volume, modX, modY });
             }
-            auto toggles = echo.removeFromTop (22);
-            pingPong.setBounds (toggles.removeFromLeft (100));
-            fatMode.setBounds (toggles.removeFromLeft (100));
+            top.removeFromLeft (panelGap);
+            {
+                auto poly = section (top.removeFromLeft (130), tr ("Polyphony"));
+                row (poly, { maxPoly, slide });
+                auto toggles = poly.removeFromTop (22);
+                porta.setBounds (toggles.removeFromLeft (64));
+                mono.setBounds (toggles);
+            }
+            top.removeFromLeft (panelGap);
+            {
+                auto time = section (top.removeFromLeft (3 * 45 + 12), tr ("Time"));
+                row (time, { timeGate, timeShift, swing });
+                fullPorta.setBounds (time.removeFromTop (22));
+            }
+            top.removeFromLeft (panelGap);
+            {
+                auto track = section (top, tr ("Tracking")); // takes the rest of the row
+                row (track, { trackPan, trackModX, trackModY, trackMid });
+                // Vol / Key under the knobs, where the row has room: the title tab can be long in other languages
+                auto toggles = track.removeFromTop (22);
+                trackVol.setBounds (toggles.removeFromLeft (50).reduced (0, 3));
+                toggles.removeFromLeft (8);
+                trackKey.setBounds (toggles.removeFromLeft (50).reduced (0, 3));
+            }
         }
-        area.removeFromTop (6);
+        area.removeFromTop (gap);
+
+        // ---- row 2: Group | Arpeggiator | Echo delay / fat mode ----
         {
-            auto rootRow = section (area.removeFromTop (74), tr ("Root note"));
+            auto mid = area.removeFromTop (row2H);
+            {
+                auto group = section (mid.removeFromLeft (100), tr ("Group"));
+                row (group, { cut, cutBy });
+                group.removeFromTop (5);
+                cutSelf.setBounds (group.removeFromTop (24).reduced (2, 0));
+            }
+            mid.removeFromLeft (panelGap);
+            {
+                auto arp = section (mid.removeFromLeft (256), tr ("Arpeggiator"));
+                auto boxes = arp.removeFromLeft (112);
+                arpDirection.setBounds (boxes.removeFromTop (22));
+                boxes.removeFromTop (4);
+                arpTime.setBounds (boxes.removeFromTop (22));
+                boxes.removeFromTop (4);
+                arpChord.setBounds (boxes.removeFromTop (22));
+                boxes.removeFromTop (4);
+                arpSlide.setBounds (boxes.removeFromTop (22));
+                arp.removeFromLeft (6);
+                row (arp, { arpRange, arpGate, arpRepeat });
+            }
+            mid.removeFromLeft (panelGap);
+            {
+                auto echo = section (mid, tr ("Echo delay / fat mode")); // takes the rest of the row
+                {
+                    // seven knobs (round 151 added Mod X / Y)
+                    auto line = echo.removeFromTop (knobH);
+                    const auto w = juce::jmin (56, line.getWidth() / 7);
+                    for (auto* k : { echoFeed, echoPan, echoModX, echoModY, echoPitch, echoTime, echoCount })
+                        k->setBounds (line.removeFromLeft (w));
+                }
+                auto toggles = echo.removeFromTop (22);
+                pingPong.setBounds (toggles.removeFromLeft (75));
+                fatMode.setBounds (toggles.removeFromLeft (75));
+            }
+        }
+        area.removeFromTop (gap);
+
+        // ---- row 3: Root note: the controls together on the left (as FL), the keyboard under them ----
+        {
+            auto rootRow = section (area, tr ("Root note"));
             rootSection = (int) sections.size() - 1;
+            auto strip = rootRow.removeFromTop (knobH);
+            rootRow.removeFromTop (4);
+            auto line = strip.withSizeKeepingCentre (strip.getWidth(), 22);
+            line.removeFromLeft (10);
             const auto resetWidth = theme::buttonWidth (rootReset, 50, 96); // long "Reset" translations
-            auto toggles = rootRow.removeFromLeft (100 + resetWidth);
-            mainPitch.setBounds (toggles.removeFromTop (22));
-            auto line = toggles.removeFromTop (22);
-            rootReset.setBounds (line.removeFromRight (resetWidth).reduced (0, 1));
-            addToKey.setBounds (line);
-            auto fine = rootRow.removeFromLeft (58);
-            row (fine, { fineTune });
+            rootReset.setBounds (line.removeFromLeft (resetWidth));
+            line.removeFromLeft (10);
+            mainPitch.setBounds (line.removeFromLeft (106));
+            line.removeFromLeft (4);
+            addToKey.setBounds (line.removeFromLeft (76));
+            line.removeFromLeft (0);
+            fineTune->setBounds (line.getX() - 2, strip.getY(), 58, knobH);
             rootKeys.setBounds (rootRow.reduced (4, 2));
         }
     }
@@ -7141,7 +7255,7 @@ public:
                                   : InstrumentKind::synth;
             // FL 2026's Sampler window keeps one size on all its tabs (Sample, Envelope / instrument, Misc; checked in
             // FL, round 190pw); every other channel window takes the shown tab's size (FL, PR #259). Round 190qd.
-            oneSize = kind == InstrumentKind::sampler;
+            oneSize = false;
             if (kind == InstrumentKind::sampler || kind == InstrumentKind::audioClip)
                 addPage (std::move (instrumentPage), tr ("Sample"), tr ("Sample settings"), Icon::audioFile);
             else
