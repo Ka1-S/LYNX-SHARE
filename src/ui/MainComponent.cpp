@@ -5693,6 +5693,9 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     }
     if (style == from && partsReady (style))
         return;
+    // round 190ws: a layout switch is a session step, so a crash report shows the switches before it (the 0.1.32-0.1.34
+    // Clip-launch re-entry crash could not be recognised in the reports without them)
+    crashguard::note (std::string ("layout ") + layoutstyle::id (from) + " -> " + layoutstyle::id (style) + (partsReady (style) ? "" : " (first visit)"));
     // each style's own parts are made the first time it is chosen (nothing of them exists in Pattern workflow)
     if (style == Style::clipLaunch && clipGridView == nullptr)
     {

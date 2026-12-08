@@ -806,8 +806,24 @@ EmptyHintCard::EmptyHintCard (onboarding::EmptyHint k, std::vector<Button> list,
 
 EmptyHintCard::~EmptyHintCard()
 {
+    watch (nullptr);
+}
+
+void EmptyHintCard::watch (juce::Component* view)
+{
+    if (watched == view)
+        return;
     if (watched != nullptr)
+    {
         watched->removeComponentListener (this);
+        --listening;
+    }
+    watched = view;
+    if (view != nullptr)
+    {
+        view->addComponentListener (this);
+        ++listening;
+    }
 }
 
 int EmptyHintCard::idealHeight() const
@@ -821,25 +837,28 @@ int EmptyHintCard::idealHeight() const
 // (PlaylistComponent::PlayheadCache); as a child the card was painted into that picture, so every wheel step left shifted
 // or stretched copies of it in the view (#313's video: two or three cards side by side). It is placed in view coordinates
 // and follows the view's moves, size and visibility.
+//
+// Round 190ws (crash in 0.1.32-0.1.34: Clip-launch → Pattern or Simple → Clip-launch): the card is a listener of exactly the
+// view in `watched` and of no other component. A view taken out of its parent (the clip grid when Clip-launch is left)
+// used to clear `watched` but leave the card in the view's listener list; the card was then deleted (another layout's
+// hint) and putting the grid back called the freed card. Now a view without a parent stays watched (the card leaves the
+// window and comes back with the view); only attachTo (nullptr), another view or the destructor stop the watch.
 void EmptyHintCard::attachTo (juce::Component* view)
 {
-    if (watched != nullptr && watched != view)
-        watched->removeComponentListener (this);
+    const auto newView = watched != view;
+    watch (view);
     auto* host = view != nullptr ? view->getParentComponent() : nullptr;
-    if (view == nullptr || host == nullptr)
+    if (host == nullptr)
     {
         if (auto* p = getParentComponent())
             p->removeChildComponent (this);
-        watched = nullptr;
         return;
     }
-    const auto fresh = watched != view || getParentComponent() != host;
+    const auto fresh = newView || getParentComponent() != host;
     if (fresh)
     {
         if (auto* p = getParentComponent())
             p->removeChildComponent (this);
-        view->addComponentListener (this);
-        watched = view;
     }
     // right above the view in its parent's z-order (a window docked over the view stays over the card)
     if (fresh || host->getIndexOfChildComponent (this) != host->getIndexOfChildComponent (view) + 1)
