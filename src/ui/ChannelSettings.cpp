@@ -5588,7 +5588,7 @@ public:
         const auto size = juce::jmin (area.getWidth(), area.getHeight(), compactLook ? compactDial : 1000.0f);
         const auto shown = shownValue (spec);
         const auto v = (float) juce::jlimit (0.0, 1.0, (shown - spec.minimum) / juce::jmax (1e-9, spec.maximum - spec.minimum));
-        theme::drawKnob (g, juce::Rectangle<float> (size, size).withCentre (area.getCentre()), v, spec.minimum < 0.0,
+        theme::drawKnob (g, juce::Rectangle<float> (size, size).withCentre (compactLook ? area.getCentre().translated (0.0f, 5.0f) : area.getCentre()), v, spec.minimum < 0.0,
                          isMouseOverOrDragging() ? theme::colour::accent : theme::colour::knobArc, isMouseOver());
         if (! compactLook)
         {
@@ -5628,12 +5628,18 @@ public:
     void drawCaption (juce::Graphics& g, juce::Rectangle<float> caption) const
     {
         const auto text = theme::caps (label);
-        const auto box = caption.reduced (2.0f, 0.0f).toNearestInt();
+        const auto box = caption.reduced (2.0f, 0.0f).translated (0.0f, compactLook ? 1.0f : 0.0f).toNearestInt();
         const auto normal = theme::font (theme::type::caption, compactLook);
         const auto fit = textfit::captionFit (textcache::stringWidth (normal, text), (float) box.getWidth(), text.containsChar (' '),
                                               twoLineRoom());
+        const auto smallFace = theme::font (9.0f, compactLook);
+        g.setFont (fit == textfit::CaptionFit::normal ? normal : smallFace);
+        // every one-line caption shares one centre line, whatever its face
+        const bool wraps = fit == textfit::CaptionFit::twoLines &&  textcache::stringWidth (smallFace, text) > (float) box.getWidth();
+        const auto drawBox = compactLook && ! wraps ? box.withHeight (juce::jmin (box.getHeight(), 13)) : box;
         g.setFont (fit == textfit::CaptionFit::normal ? normal : theme::font (9.0f, compactLook));
-        g.drawFittedText (text, box, juce::Justification::centred, fit == textfit::CaptionFit::twoLines ? 2 : 1, 1.0f);
+        g.drawFittedText (text, box, compactLook && wraps ? juce::Justification::centredTop : juce::Justification::centred,
+                        wraps ? 2 : 1, 1.0f);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -6313,16 +6319,30 @@ public:
     void paint (juce::Graphics& g) override
     {
         g.fillAll (theme::colour::bg2);
+        constexpr float s = 1.25f; 
         for (const auto& [area, title] : sections)
         {
+            const auto r = area.toFloat();
             g.setColour (theme::colour::bg3);
-            g.fillRoundedRectangle (area.toFloat(), 4.0f);
-            g.setColour (theme::colour::textSecondary);
-            g.setFont (theme::font (12.0f, true)); // section titles: bigger than the caption face
-            auto text = theme::caps (title);
+            g.fillRoundedRectangle (r, 3.0f);
+            g.setColour (theme::colour::border);
+            g.drawRoundedRectangle (r.reduced(0.5f), 3.0f, 1.0f); 
+            auto text = title;
             if (&title == &sections[(std::size_t) juce::jmax (0, rootSection)].second && rootSection >= 0 && current() != nullptr)
                 text << ": " << RootKeyboard::keyName (current()->misc.rootNote); // FL's "Root note: C5"
-            g.drawText (text, area.withHeight (20).reduced (8, 0), juce::Justification::centredLeft);
+            const auto h = 19.0f * s;
+            g.setFont (theme::font (juce::jlimit (10.0f, 18.0f, 12.5f * s), true));
+            const auto w = (float) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text) + 16.0f * s;
+            juce::Path tab;
+            tab.startNewSubPath (r.getX(), r.getY());
+            tab.lineTo (r.getX() + w, r.getY());
+            tab.lineTo (r.getX() + w - h * 0.45f, r.getY() + h);
+            tab.lineTo (r.getX(), r.getY() + h);
+            tab.closeSubPath();
+            g.setColour (theme::colour::bg4);
+            g.fillPath (tab);
+            g.setColour (theme::colour::textPrimary);
+            g.drawText (text, juce::Rectangle<float> (r.getX() + 6.0f * s, r.getY(), w, h), juce::Justification::centredLeft, false);
         }
     }
 
@@ -6332,7 +6352,7 @@ public:
         auto area = getLocalBounds().reduced (8);
         auto section = [this] (juce::Rectangle<int> r, const juce::String& title) {
             sections.push_back ({ r, title });
-            return r.withTrimmedTop (20).reduced (6, 4);
+            return r.withTrimmedTop (24).reduced (6, 4);
         };
         constexpr int knobW = 42; // was 50: FL's three-row arrangement needs the knobs closer together
         // round 190oo (WG-31): a caption that does not fit the knob's pitch on one line takes two lines; then every
@@ -6383,10 +6403,12 @@ public:
             top.removeFromLeft (panelGap);
             {
                 auto track = section (top, tr ("Tracking")); // takes the rest of the row
-                const auto title = sections.back().first;
-                trackVol.setBounds (title.getRight() - 84, title.getY() + 2, 38, 16);
-                trackKey.setBounds (title.getRight() - 44, title.getY() + 2, 38, 16);
                 row (track, { trackPan, trackModX, trackModY, trackMid });
+                // Vol / Key under the knobs, where the row has room: the title tab can be long in other languages
+                auto toggles = track.removeFromTop (22);
+                trackVol.setBounds (toggles.removeFromLeft (50).reduced (0, 3));
+                toggles.removeFromLeft (8);
+                trackKey.setBounds (toggles.removeFromLeft (50).reduced (0, 3));
             }
         }
         area.removeFromTop (gap);
@@ -6397,6 +6419,7 @@ public:
             {
                 auto group = section (mid.removeFromLeft (100), tr ("Group"));
                 row (group, { cut, cutBy });
+                group.removeFromTop (5);
                 cutSelf.setBounds (group.removeFromTop (24).reduced (2, 0));
             }
             mid.removeFromLeft (panelGap);
@@ -6424,8 +6447,8 @@ public:
                         k->setBounds (line.removeFromLeft (w));
                 }
                 auto toggles = echo.removeFromTop (22);
-                pingPong.setBounds (toggles.removeFromLeft (100));
-                fatMode.setBounds (toggles.removeFromLeft (100));
+                pingPong.setBounds (toggles.removeFromLeft (75));
+                fatMode.setBounds (toggles.removeFromLeft (75));
             }
         }
         area.removeFromTop (gap);
@@ -6436,8 +6459,9 @@ public:
             rootSection = (int) sections.size() - 1;
             auto strip = rootRow.removeFromTop (knobH);
             rootRow.removeFromTop (4);
-            const auto resetWidth = theme::buttonWidth (rootReset, 50, 96); // long "Reset" translations
             auto line = strip.withSizeKeepingCentre (strip.getWidth(), 22);
+            line.removeFromLeft (10);
+            const auto resetWidth = theme::buttonWidth (rootReset, 50, 96); // long "Reset" translations
             rootReset.setBounds (line.removeFromLeft (resetWidth));
             line.removeFromLeft (10);
             mainPitch.setBounds (line.removeFromLeft (106));
