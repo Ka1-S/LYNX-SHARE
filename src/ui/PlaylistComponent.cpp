@@ -18119,7 +18119,15 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
         const auto anchorPixels = zoomanchor::anchorX (zoomanchor::atSongPosition(), (double) juce::jmax (0, e.x - headerWidth),
                                                        tickToX ((double) songPositionTick()) - headerWidth, 0.0, (double) grid.getWidth());
         zoomBeforeAll = 0.0;
-        if (! wheel.isSmooth && ui::motion::enabled() && gesture::ZoomGlide::enabled()) // round 190wv (W4 P1)
+        // round 190wv (W4 P1). Only where Direct2D draws the window: drawn by the CPU (Linux, macOS, Windows without the GPU)
+        // each glide frame scales the whole lanes of the picture (Linux uiperf Thief: 73 frames of 16 ms where the jump
+        // drew 41 of 0.9 ms)
+       #if JUCE_WINDOWS
+        const auto glideDrawn = ! ui::windowDrawnByCpu (*this);
+       #else
+        const auto glideDrawn = false;
+       #endif
+        if (! wheel.isSmooth && ui::motion::enabled() && gesture::ZoomGlide::enabled() && glideDrawn)
         {
             zoomGlide.aim (pixelsPerTick, gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth), 4.0 / (4 * ppq), maxPixelsPerTick, anchorPixels);
             vblank.start();
