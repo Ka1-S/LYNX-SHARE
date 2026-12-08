@@ -25,6 +25,10 @@ jobs:
       - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q python3-aiohttp python3-numpy && break; [ $i = 6 ] && exit 1; sleep 30; done
       - run: /usr/bin/python3 -m unittest discover -s server/tests -p 'test_*.py' -v
       - run: /usr/bin/python3 -m unittest discover -s tools/physmod -p 'test_*.py' -v
+      # round 190wx (W6-I-2): text from outside (relays, files, plugins) reaches JUCE through lynx::utf8text::toJuce, never
+      # the length-less juce::String::fromUTF8 (a heap overflow on broken UTF-8) or juce::String (X.c_str())
+      - name: Outside UTF-8 lint
+        run: /usr/bin/python3 tools/safe_fromutf8.py --check
 
   # Round speed185a: a Core job took 76-130 min, ~90 % of it compiling the core again for every tool (now once, in
   # parallel: scripts/cxx-once.sh) and the rest running the tests one by one (now in parallel shards, then the

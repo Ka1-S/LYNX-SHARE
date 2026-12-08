@@ -243,3 +243,94 @@ TEST (robust190wx_utf8_check_and_repair_on_the_bad_relay_frame)
                                   std::string ("\xF8\x88\x80\x80\x80"), std::string ("\x80"), std::string ("\xC0\xAF") })
         CHECK (! valid (no) && valid (repaired (no)));
 }
+
+TEST (robust190wx_no_unbounded_fromutf8_on_outside_bytes)
+{
+    // W6-I-2: juce::String::fromUTF8 (ptr) with no length overflows the heap on invalid UTF-8. Product code converts
+    // through lynx::utf8text::toJuce (engine/SafeText.h); `python3 tools/safe_fromutf8.py` rewrites what a merge brings.
+    namespace fs = std::filesystem;
+    const auto src = fs::path (__FILE__).parent_path().parent_path() / "src";
+    if (! fs::is_directory (src))
+        return;
+    std::vector<std::string> offenders;
+    const std::string call = "juce::String::fromUTF8";
+    for (const auto& entry : fs::recursive_directory_iterator (src))
+    {
+        if (! entry.is_regular_file())
+            continue;
+        const auto name = entry.path().filename().string();
+        const auto ext = entry.path().extension().string();
+        if ((ext != ".cpp" && ext != ".h" && ext != ".inc") || name == "Utf8Text.h" || name == "SafeText.h" || name == "I18n.cpp")
+            continue;
+        const bool product = ext != ".inc" && name.find ("Test") == std::string::npos && name.find ("Check") == std::string::npos
+                             && name.find ("Shot") == std::string::npos && name.find ("Wf") == std::string::npos;
+        std::ifstream in (entry.path());
+        const std::string text ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
+        for (auto at = text.find (call); at != std::string::npos; at = text.find (call, at + 1))
+        {
+            auto i = text.find ('(', at + call.size());
+            if (i == std::string::npos)
+                break;
+            int depth = 1;
+            bool comma = false;
+            std::size_t j = i + 1;
+            for (; j < text.size() && depth > 0; ++j)
+            {
+                const char c = text[j];
+                if (c == '(' || c == '[' || c == '{')
+                    ++depth;
+                else if (c == ')' || c == ']' || c == '}')
+                    --depth;
+                else if (c == ',' && depth == 1)
+                    comma = true;
+            }
+            if (comma)
+                continue;
+            auto arg = text.substr (i + 1, j - i - 2);
+            while (! arg.empty() && std::isspace ((unsigned char) arg.back()))
+                arg.pop_back();
+            const bool literal = ! arg.empty() && arg.find_first_not_of (" \t\r\n") != std::string::npos && arg[arg.find_first_not_of (" \t\r\n")] == '"' && arg.back() == '"';
+            const bool cstr = arg.size() > 8 && arg.compare (arg.size() - 8, 8, ".c_str()") == 0;
+            if (cstr || (product && ! literal))
+                offenders.push_back (name + ": " + arg.substr (0, 60));
+        }
+    }
+    // and juce::String (X.c_str()) in product code (UTF-8 read as Latin-1), but for LYNX's own damaged() texts and
+    // Package.cpp's wide name (the allowed list of tools/safe_fromutf8.py)
+    const std::string plain = "juce::String (";
+    for (const auto& entry : fs::recursive_directory_iterator (src))
+    {
+        const auto name = entry.path().filename().string();
+        const auto ext = entry.path().extension().string();
+        if (! entry.is_regular_file() || (ext != ".cpp" && ext != ".h") || name.find ("Test") != std::string::npos
+            || name.find ("Check") != std::string::npos || name.find ("Shot") != std::string::npos || name.find ("Wf") != std::string::npos)
+            continue;
+        std::ifstream in (entry.path());
+        const std::string text ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
+        for (auto at = text.find (plain); at != std::string::npos; at = text.find (plain, at + 1))
+        {
+            int depth = 1;
+            std::size_t j = at + plain.size();
+            for (; j < text.size() && depth > 0; ++j)
+                depth += text[j] == '(' ? 1 : text[j] == ')' ? -1 : 0;
+            const auto arg = text.substr (at + plain.size(), j - at - plain.size() - 1);
+            if (arg.size() > 8 && arg.compare (arg.size() - 8, 8, ".c_str()") == 0 && arg.rfind ("saferead::damaged (", 0) != 0 && arg != "name.c_str()")
+                offenders.push_back (name + ": juce::String (" + arg.substr (0, 60) + ")");
+        }
+    }
+    CHECK (offenders.empty());
+    for (const auto& o : offenders)
+        std::printf ("  unbounded fromUTF8 / Latin-1 String: %s\n", o.c_str());
+    // the relay's text frames: LiveLink closes on one that is not UTF-8 (both transports), the session checks again
+    const auto link = i18ntest::readFile ("src/engine/LiveLink.cpp");
+    std::size_t uses = 0;
+    for (auto at = link.find ("! textIsUtf8 (message)"); at != std::string::npos; at = link.find ("! textIsUtf8 (message)", at + 1))
+        ++uses;
+    CHECK (uses == 2);
+    const auto live = i18ntest::readFile ("src/engine/LiveSessions.cpp");
+    const auto handle = live.find ("void LiveSessionManager::handleEvent (const livelink::Event& e)");
+    const auto guard = live.find ("if (! remote_json::canonicalUtf8 (e.text))", handle);
+    const auto parse = live.find ("lynx::safejson::parse (str (e.text))", handle);
+    CHECK (handle != std::string::npos && guard < parse && parse != std::string::npos);
+    CHECK (live.find ("juce::String str (const std::string& s) { return lynx::utf8text::toJuce (s); }") != std::string::npos);
+}

@@ -7,6 +7,10 @@ a merge brings new calls in (tests/Robust190wxTests.inc fails while one is left)
 
     python3 tools/safe_fromutf8.py [--check]
 
+Idempotent: a second run rewrites nothing, so a rollup may drop the mechanical commit and run it again after merging.
+--check (CI's "Outside UTF-8 lint") rewrites nothing and fails on any call left, and on juce::String (X.c_str()) in
+product code.
+
 In product .cpp / .h files (not *Test* / *Check* / *Shot*) every other one-argument call but a plain literal is
 rewritten too (plugin, file and network strings reach them). Adds #include "engine/SafeText.h" to each rewritten .cpp / .h (an .inc relies on the file that includes it)."""
 import pathlib, re, sys
@@ -50,12 +54,35 @@ def single_arg_calls(s: str, everything: bool = False):
             yield m.start(), j, a
 
 
+STRING_CALL = re.compile(r"juce::String\s*\(")
+# juce::String (X.c_str()) reads the bytes as Latin-1 (no overflow, but a name from outside shows wrong): flagged by
+# --check in product code, fixed by hand (lynx::utf8text::toJuce). Allowed: these, whose bytes are LYNX's own or wide.
+STRING_ALLOWED = ("saferead::damaged (", "name.c_str()")  # (damaged ("literal"); Package.cpp: a std::wstring)
+
+
+def plain_string_calls(s: str):
+    """the arguments of juce::String (X.c_str()) calls not on the allowed list"""
+    for m in STRING_CALL.finditer(s):
+        i = j = m.end()
+        depth = 1
+        while j < len(s) and depth:
+            depth += {"(": 1, ")": -1}.get(s[j], 0)
+            j += 1
+        a = s[i:j - 1].strip()
+        if a.endswith(".c_str()") and not any(a.startswith(p) or a == p for p in STRING_ALLOWED):
+            yield a
+
+
 def rewrite(path: pathlib.Path, check: bool) -> int:
     if path.name in SKIP_FILES:
         return 0
     s = path.read_text(encoding="utf-8", errors="surrogateescape")
     product = path.suffix in (".cpp", ".h") and not TEST_NAME.search(path.name) and path.name not in LITERAL_TABLES
     calls = list(single_arg_calls(s, product))
+    if check and product:
+        for a in plain_string_calls(s):
+            print(f"{path.relative_to(ROOT.parent)}: juce::String ({a}) reads UTF-8 as Latin-1: use lynx::utf8text::toJuce")
+            calls.append(None)
     if not calls or check:
         return len(calls)
     out, last = [], 0
