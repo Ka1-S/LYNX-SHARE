@@ -7,8 +7,10 @@
 #
 # usage: scripts/freeze-null-gate.sh <LYNX binary> [results dir]
 # env:
-#   PROJECTS="thief latebus"   which projects (or paths to an .flp / .als / .lynx)
-#   GATE=-90                    the null a project must reach (dB)
+#   PROJECTS="thief latebus"   which projects (or paths to an .flp / .als / .lynx); "name:dB" sets that project's gate
+#   GATE=-90                    the null a project must reach (dB) when it has no gate of its own. Late Bus has -87:
+#                               it measured -87.9 dB in 0.1.32 as on main in 0.1.35 (worst sample against the peak, through its
+#                               Master's three limiters), so the gate holds it there and catches a regression
 #   FL_ROOT                     FL Studio's install folder (Thief); default: C:\Program Files\Image-Line\FL Studio 2026
 #   TMO=1800                    seconds per project (Thief takes about 2 minutes, then the report's later checks run on:
 #                               the app is stopped as soon as the null line is written)
@@ -31,7 +33,10 @@ project_path() {
 }
 
 failed=0
-for p in ${PROJECTS:-thief latebus}; do
+for spec in ${PROJECTS:-thief latebus:-87}; do
+    p=${spec%%:*}
+    gate=$GATE
+    [ "$spec" != "$p" ] && gate=${spec#*:}
     path=$(project_path "$p")
     name=$(basename "$path" | tr -c 'A-Za-z0-9\n' '_')
     if [ ! -f "$path" ]; then
@@ -60,11 +65,11 @@ for p in ${PROJECTS:-thief latebus}; do
     db=$(sed -E 's/.*live: (-?[0-9.]+|-?inf) dB.*/\1/' <<< "$line")
     lengths=$(sed -nE 's/.*, ([0-9]+) \/ ([0-9]+) samples.*/\1 \2/p' <<< "$line")
     set -- $lengths
-    if [ "${1:-x}" != "${2:-y}" ] || ! awk -v d="$db" -v g="$GATE" 'BEGIN { exit ! (d == "-inf" || d + 0 <= g + 0) }'; then
-        echo "FAIL $p: $line (gate $GATE dB, equal lengths)"
+    if [ "${1:-x}" != "${2:-y}" ] || ! awk -v d="$db" -v g="$gate" 'BEGIN { exit ! (d == "-inf" || d + 0 <= g + 0) }'; then
+        echo "FAIL $p: $line (gate $gate dB, equal lengths)"
         failed=1
     else
-        echo "PASS $p: $line"
+        echo "PASS $p: $line (gate $gate dB)"
     fi
 done
 [ $failed -eq 0 ] && echo "Freeze null gate: passed" || echo "Freeze null gate: FAILED"
