@@ -1,3 +1,4 @@
+#include "ui/ImageReadback.h" // round 190wv
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/SelectionRename.h"
@@ -1040,6 +1041,12 @@ static void drawIdleStepStrip (juce::Graphics& g, juce::Rectangle<int> firstCell
     }
     static std::unordered_map<std::uint64_t, juce::Image> cache;
     static const bool registered = ui::registerImageCache ([] { cache.clear(); }); (void) registered;
+    static int lossSeen = ui::pictureLossCount(); // (round 190wv: strips drawn without readback, lost with their device)
+    if (const auto lost = ui::pictureLossCount(); lost != lossSeen)
+    {
+        cache.clear();
+        lossSeen = lost;
+    }
     std::uint64_t key = 0xcbf29ce484222325ull;
     for (const std::uint64_t v : { (std::uint64_t) a.getARGB(), (std::uint64_t) b.getARGB(), (std::uint64_t) bg.getARGB(), (std::uint64_t) pitch,
                                    (std::uint64_t) firstCell.getWidth(), (std::uint64_t) firstCell.getHeight(), (std::uint64_t) scale,
@@ -1058,6 +1065,7 @@ static void drawIdleStepStrip (juce::Graphics& g, juce::Rectangle<int> firstCell
                           #endif
                           );
         {
+            const ui::ScopedNoImageReadback noReadback (image); // (round 190wv: only ever drawn to a window: no GPU readback)
             juce::Graphics ig (image);
             ig.addTransform (juce::AffineTransform::scale ((float) scale));
             paintInto (ig, true);

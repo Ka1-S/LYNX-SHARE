@@ -1,5 +1,6 @@
 #include "ui/PluginSkin.h"
 #include "ui/ImageCaches.h"
+#include "ui/ImageReadback.h" // round 190wv
 
 #include "core/Effects.h"
 #include "ui/I18n.h"
@@ -387,6 +388,12 @@ void bloom (juce::Graphics& g, juce::Point<float> c, float radius, juce::Colour 
     const auto key = (std::uint64_t) colour.withAlpha ((juce::uint8) 255).getARGB() * 67u + (std::uint64_t) level;
     static std::unordered_map<std::uint64_t, juce::Image> sprites;
     static const bool registered = lynx::ui::registerImageCache ([] { sprites.clear(); }); (void) registered;
+    static int lossSeen = lynx::ui::pictureLossCount(); // (round 190wv: sprites drawn without readback, lost with their device)
+    if (const auto lost = lynx::ui::pictureLossCount(); lost != lossSeen)
+    {
+        sprites.clear();
+        lossSeen = lost;
+    }
     auto it = sprites.find (key);
     if (it == sprites.end())
     {
@@ -394,6 +401,7 @@ void bloom (juce::Graphics& g, juce::Point<float> c, float radius, juce::Colour 
         constexpr int n = 96;
         juce::Image img (juce::Image::ARGB, n, n, true);
         {
+            const lynx::ui::ScopedNoImageReadback noReadback (img); // (round 190wv: only ever drawn to a window)
             juce::Graphics ig (img);
             const auto a = (float) level / 64.0f;
             juce::ColourGradient grad (colour.withAlpha (a), n * 0.5f, n * 0.5f, colour.withAlpha (0.0f), (float) n, n * 0.5f, true);
@@ -946,12 +954,22 @@ void knob (juce::Graphics& g, juce::Rectangle<float> boundsIn, const KnobLook& k
 
     static std::unordered_map<std::uint64_t, juce::Image> cache;
     static const bool registered = lynx::ui::registerImageCache ([] { cache.clear(); }); (void) registered;
+    static int lossSeen = lynx::ui::pictureLossCount(); // (round 190wv: knobs drawn without readback, lost with their device)
+    if (const auto lost = lynx::ui::pictureLossCount(); lost != lossSeen)
+    {
+        cache.clear();
+        lossSeen = lost;
+    }
     auto it = cache.find (key);
     if (it == cache.end())
     {
         if (cache.size() > 1500) cache.clear();
         juce::Image img (juce::Image::ARGB, px, px, true);
         {
+            // round 190wv (W4 item 1, Windows): a knob picture is only ever drawn to a window; JUCE's readback of each new
+            // one (a GPU stall) was most of what remained of opening 30 effect windows (24 % of the samples), and each new
+            // knob value is a new picture
+            const lynx::ui::ScopedNoImageReadback noReadback (img);
             juce::Graphics ig (img);
             ig.addTransform (juce::AffineTransform::scale ((float) px / area.getWidth()));
             drawKnobDirect (ig, juce::Rectangle<float> (pad, pad, size, size).expanded (1.0f), k);
