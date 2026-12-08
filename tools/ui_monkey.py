@@ -148,6 +148,10 @@ class Monkey:
         f = Path(__file__).resolve().parent.parent / "src/core/KeyMap.cpp"
         import re
         ids = sorted(set(re.findall(r'\{\s*"([a-z]+\.[A-Za-z0-9.]+)"', f.read_text(errors="replace")))) if f.exists() else []
+        # (round 190wq: actions that end the session on purpose are not drawn at random: a W3 run "crashed" on file.exit,
+        # which only quit; closing / quitting stays covered by save_reload and the harness's own app.quit)
+        quits = {"file.exit", "file.quit", "app.quit", "file.close", "window.close"}
+        ids = [i for i in ids if i not in quits]
         return ids or ["edit.undo", "edit.redo"]
 
     def xdo(self, *args):
@@ -351,9 +355,15 @@ class Monkey:
             reports += sorted(str(p.relative_to(self.out)) for p in self.profile.rglob("crash *.txt"))
             if hasattr(self.proc, "close"):
                 self.proc.close()
+        # (round 190wq: LYNX's own crash report and its hang watch's samples, on Linux too: a release build has no sanitizer
+        # report, and a message-thread stall of more than ~2 s that recovers is no "hang" for the harness but a finding)
+        own_crashes = sorted(str(p.relative_to(self.out)) for p in self.profile.rglob("crash *.txt"))
+        stalls = sorted(str(p.relative_to(self.out)) for p in self.profile.rglob("hang *.txt"))
+        if not self.a.windows:
+            reports += own_crashes
         result = {"status": status, "detail": detail, "actions": self.count, "rc": rc, "seed": self.a.seed,
                   "layout": self.a.layout, "project": self.a.project, "sanitizer_reports": reports,
-                  "seconds": round(time.time() - self.t0, 1)}
+                  "ui_stalls": stalls, "seconds": round(time.time() - self.t0, 1)}
         (self.out / "result.json").write_text(json.dumps(result, indent=1))
         if self.a.windows:  # (the run's caches, hundreds of MB on the system drive: the logs and crash files stay)
             import shutil
@@ -393,6 +403,11 @@ class Monkey:
                 pass
             time.sleep(self.a.delay)
             if not self.alive():
+                # (round 190wq: a process that exited with code 0 quit through the UI, e.g. a random menu click on Exit or a key
+                # chord bound to it: report it as "quit", not as a crash; a signal or a non-zero code stays a crash)
+                rc = self.proc.poll() if self.proc is not None else None
+                if rc == 0:
+                    return self.finish("quit", f"quit with code 0 after action {act['n']} ({act['k']})")
                 return self.finish("crash", f"died after action {act['n']} ({act['k']})")
             if self.count % 10 == 0 and not self.responsive():
                 return self.finish("hang", f"no API answer for {self.a.hang_seconds} s after action {act['n']}")
