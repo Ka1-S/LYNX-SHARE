@@ -767,7 +767,7 @@ void LiveSessionManager::pump()
     if (state == State::reconnecting || state == State::waitingHost)
     {
         if (now - droppedAtMs > options.reconnectForMs)
-            return end (host ? tr ("The live session could not be resumed: the connection did not come back.")
+            return end (host ? tr ("The live session could not be resumed: the connection did not come back. Start it again in File › Online session.")
                              : (keepFull ? tr ("The host did not come back. The project stays as it is.")
                                          : tr ("The host did not come back. Your part of the project stays here.")),
                         ! host && ! keepFull);
@@ -974,7 +974,7 @@ void LiveSessionManager::handleEvent (const livelink::Event& e)
         else if (e.code == 4000)
             why = host ? tr ("The relay closed the session.") : tr ("The host ended the live session.");
         else if (e.code == 4001)
-            why = tr ("The LYNX SHARE relay closed this live session: it reached the relay's traffic limit or stayed open too long.");
+            why = tr ("The LYNX SHARE relay closed this live session: it reached the relay's traffic limit or stayed open too long. Start a new one in File › Online session.");
         else
             why = tr ("The connection to the session was lost.");
         const bool keep = ! host && ! keepFull;

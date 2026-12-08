@@ -80,7 +80,7 @@ bool writeFlmCopy (const Song& song, const juce::File& target, FlmExportResult& 
     result = exportFlm (song, optionsFor (target, audioFormats()));
     if (! result.ok)
     {
-        error = tr ("The FL Studio Mobile project could not be written");
+        error = tr ("The FL Studio Mobile project could not be written: check the folder and the free disk space");
         return false;
     }
     // the samples first (a copy that already holds the same file is left as it is), then the project

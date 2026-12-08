@@ -469,7 +469,7 @@ public:
         {
             g.setColour (theme::colour::textSecondary);
             g.setFont (theme::font (theme::type::body));
-            g.drawText (state == State::noSample ? tr ("The sample of this clip could not be read.") : status.getText(), notesArea(), juce::Justification::centred, true);
+            g.drawText (state == State::noSample ? tr ("The sample of this clip could not be read. Check that the file still exists.") : status.getText(), notesArea(), juce::Justification::centred, true);
         }
     }
 

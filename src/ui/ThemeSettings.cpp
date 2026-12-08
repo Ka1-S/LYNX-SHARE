@@ -1368,7 +1368,7 @@ private:
             const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (fc.getResult()));
             if (reader == nullptr || reader->sampleRate <= 0.0)
             {
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Startup sound"), tr ("LYNX SHARE can't read this audio file."));
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Startup sound"), tr ("LYNX SHARE can't read this audio file. Choose a WAV, AIFF or FLAC file."));
                 return;
             }
             if ((double) reader->lengthInSamples / reader->sampleRate > 30.0)
@@ -1440,7 +1440,7 @@ void chooseWorkspaceImage (std::function<void (const juce::File&)> done)
             return;
         if (! juce::ImageFileFormat::loadFrom (fc.getResult()).isValid())
         {
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Workspace image"), tr ("LYNX SHARE can't read this image (PNG, JPEG or GIF)."));
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Workspace image"), tr ("LYNX SHARE can't read this image. Choose a PNG, JPEG or GIF file."));
             return;
         }
         // kept in the Backgrounds folder (issue #12): a copy, unless it is there already (the same file under that

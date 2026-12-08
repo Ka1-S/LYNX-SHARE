@@ -798,7 +798,7 @@ void appImageUpdate()
                 else if (cancelled)
                     controller().setPhase (Phase::available);
                 else
-                    fail (tr ("appimageupdatetool could not update the AppImage"));
+                    fail (tr ("appimageupdatetool could not update the AppImage: download the new AppImage from lynx-share.com"));
             });
         });
         return;

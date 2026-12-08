@@ -452,7 +452,7 @@ const std::map<std::pair<K, std::string>, const char*>& own()
         { { K::soundboard, "gain" }, TR_NOOP ("Level of the ringing body (it is limited at 0 dBFS)") },
         // Platter (round 190kk)
         { { K::platter, "drive" }, TR_NOOP ("The overall amount of distortion: at 0 nothing is added") },
-        { { K::platter, "tracing" }, TR_NOOP ("The stylus' tracing error: a rectified copy of a band, opposite on the two channels") },
+        { { K::platter, "tracing" }, TR_NOOP ("The stylus' tracing distortion: a rectified copy of a band, opposite on the two channels") },
         { { K::platter, "pinch" }, TR_NOOP ("The pinch effect: a second band's distortion, the same on both channels") },
         { { K::platter, "hard" }, TR_NOOP ("Soft: a gentle, constant colour; Hard: grit that grows with the level") },
         { { K::platter, "crackle volume" }, TR_NOOP ("Level of the surface crackle") },

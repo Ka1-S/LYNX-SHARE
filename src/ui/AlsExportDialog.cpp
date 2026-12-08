@@ -325,7 +325,7 @@ juce::File writeAlsProject (const Song& song, PluginHost* host, AlsVersion versi
         notes.add (fromUtf8 (n));
     if (result.bytes.empty())
     {
-        error = tr ("The Live set could not be written");
+        error = tr ("The Live set could not be written: check the folder and the free disk space");
         return {};
     }
     const auto als = project.getChildFile (stem + ".als");
