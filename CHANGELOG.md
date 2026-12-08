@@ -3,6 +3,18 @@
 The short version of each release. The full notes, with measurements, known issues and downloads, are on the
 [GitHub releases page](https://github.com/Ka1-S/LYNX-SHARE/releases).
 
+## 0.1.35 beta (in progress)
+
+**Fixes**
+- Going back to the Clip-launch layout no longer crashes LYNX SHARE. Since 0.1.32, *View › Layout style*: Clip-launch,
+  then Pattern or Simple, then Clip-launch again closed the app on Linux and Windows, leaving only the emergency save. It
+  happened whenever the hint over an empty clip grid ("Launch clips from this grid") had been shown in the session, as it
+  is in a new project, whatever project was open by the time of the switch back. The hint kept listening to the grid
+  after the grid left the window, and was then removed for the next layout's hint; showing the grid again called the
+  removed hint. The hint now follows only the view it is shown over. Layout switches are also written to the session
+  log, so a crash report shows them, and a test switches between all three layouts 20 times each way, with windows,
+  docks and a project open.
+
 ## 0.1.34 beta
 
 Brought forward to fix the Linux crash of 0.1.33, with everything that was ready: LMMS projects, more of Ableton Live, a
