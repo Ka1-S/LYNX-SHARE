@@ -3901,11 +3901,11 @@ public:
         if (! clipChannel)
             groups.push_back ({ R (7, 168, 268, 79), tr ("Playback"), 0 });
         place (startOffsetKnob, startOffsetLabel, 26, 194, 9, 68);
-        place (loopStartKnob, loopStartLabel, 80, 194, 66, 40);
-        place (loopEndKnob, loopEndLabel, 118, 194, 112, 30);
-        loopGlyph = clipChannel ? juce::Rectangle<int>() : R (105, 229, 10, 10);
-        useLoops.setBounds (R (150, 191, 122, 21));
-        pingPong.setBounds (R (150, 213, 122, 21));
+        place (loopStartKnob, loopStartLabel, 90, 194, 86, 40);
+        place (loopEndKnob, loopEndLabel, 128, 194, 130, 30);
+        loopGlyph = clipChannel ? juce::Rectangle<int>() : R (121, 227, 10, 10);
+        useLoops.setBounds (R (170, 191, 122, 21));
+        pingPong.setBounds (R (170, 213, 122, 21));
 
         // right column: Time stretching, Precomputed effects
         groups.push_back ({ R (283, 7, 268, 76), tr ("Time stretching"), 0 });
@@ -5616,7 +5616,7 @@ public:
     static constexpr float compactDial = 34.0f; // the dial's size in the compact look (smaller than its slot: space between knobs)
 
     // two-line captions need the taller knob rows of their page (round 190oo WG-31); a compact knob row is shorter
-    bool twoLineRoom() const noexcept { return twoLineCaption && (compactLook || getHeight()) >= 70; }
+    bool twoLineRoom() const noexcept { return twoLineCaption && (compactLook || getHeight() >= 70); }
 
     bool captionNeedsTwoLines (float width) const
     {
@@ -5638,7 +5638,7 @@ public:
         const bool wraps = fit == textfit::CaptionFit::twoLines &&  textcache::stringWidth (smallFace, text) > (float) box.getWidth();
         const auto drawBox = compactLook && ! wraps ? box.withHeight (juce::jmin (box.getHeight(), 13)) : box;
         g.setFont (fit == textfit::CaptionFit::normal ? normal : theme::font (9.0f, compactLook));
-        g.drawFittedText (text, box, compactLook && wraps ? juce::Justification::centredTop : juce::Justification::centred,
+        g.drawFittedText (text, drawBox, compactLook && wraps ? juce::Justification::centredTop : juce::Justification::centred,
                         wraps ? 2 : 1, 1.0f);
     }
 
