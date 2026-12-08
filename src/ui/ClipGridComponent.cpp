@@ -337,9 +337,10 @@ public:
                 {
                     const auto edge = (float) cells.getRight();
                     const auto bottom = (float) (cells.getBottom() + statusHeight);
-                    g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.0f), edge - 12.0f, 0.0f,
-                                                             juce::Colours::black.withAlpha (0.45f), edge, 0.0f, false));
-                    g.fillRect (juce::Rectangle<float> (edge - 12.0f, 0.0f, 12.0f, bottom));
+                    // (three flat steps, not a gradient: the grid repaints every frame while clips play)
+                    g.setColour (juce::Colours::black.withAlpha (0.15f));
+                    g.fillRect (juce::Rectangle<float> (edge - 9.0f, 0.0f, 8.0f, bottom));
+                    g.fillRect (juce::Rectangle<float> (edge - 5.0f, 0.0f, 4.0f, bottom));
                     g.setColour (juce::Colours::black.withAlpha (0.8f));
                     g.fillRect (juce::Rectangle<float> (edge - 1.0f, 0.0f, 1.0f, bottom));
                     break;
@@ -414,7 +415,7 @@ public:
             const auto stopText = tr ("Stop all clips");
             const auto stopRoom = stop.withX (stop.getRight() + 6).withWidth (sceneWidthNow() - 30);
             const auto stopFont = theme::labelFontToFit (stopText, theme::type::caption, false, (float) stopRoom.getWidth());
-            if (juce::GlyphArrangement::getStringWidth (stopFont, stopText) <= (float) stopRoom.getWidth())
+            if (textcache::stringWidth (stopFont, stopText) <= (float) stopRoom.getWidth())
             {
                 g.setFont (stopFont);
                 g.drawText (stopText, stopRoom, juce::Justification::centredLeft, true);

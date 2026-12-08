@@ -3704,11 +3704,8 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                                                 : juce::Rectangle<int> (nameLeft, y, juce::jmax (8, nameRight - nameLeft), trackHeight - 1);
                     // FL's middle ellipsis for a name too long ("GROSS..w Bass"). Issue #379 (round 190ul): no longer set
                     // narrower first (round 190qw squeezed it down to 80 %): FL 2026 cuts its names, it doesn't squeeze them
-                    // (round 190wt, audit W3 C-playlist / K-typography: a name too wide takes the condensed face first, at
-                    // the same size, then FL's middle ellipsis; theme::labelFontToFit)
-                    const auto fitFont = labelFontToFit (name, type::body, true, (float) nameBox.getWidth());
-                    g.setFont (fitFont);
-                    textcache::drawText (g, theme::fitMiddle (name, fitFont, (float) nameBox.getWidth()), nameBox, juce::Justification::centredLeft, false);
+                    g.setFont (nameFont);
+                    textcache::drawText (g, theme::fitMiddle (name, nameFont, (float) nameBox.getWidth()), nameBox, juce::Justification::centredLeft, false);
                 }
                 else if (const auto icon = live ? trackicons::Icon::none // (Live's name box has no icon)
                                            : simpleHeaders ? simpleTrackIcon (song, t)
