@@ -193,7 +193,7 @@ private:
     void offerProjectKey (int root, bool minor); // a keyed loop came into a project without a key
     // round 190kx: a dropped loop the analysis cache didn't know: analysed on a worker, then fitted / keyed
     void applyLoopAnalysis (const juce::File& file, std::shared_ptr<const SampleData> data, bool fit, bool key);
-    void applyLoopKey (const juce::File& file, std::shared_ptr<const SampleData> data); // (round 190wr)
+    void applyLoopKey (const juce::File& file, std::shared_ptr<const SampleData> data, bool offer); // (round 190wr)
 
     AudioEngine& engine;
     Host host;

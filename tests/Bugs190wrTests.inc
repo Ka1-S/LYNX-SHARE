@@ -204,7 +204,7 @@ TEST (bugs190wr_stems_region_rest_names_and_defaults)
     whole.playlist.resize (1);
     place.region = false;
     CHECK (addStemClips (whole, 0, "/a/song.wav", { { "vocals", "/v.wav" } }, place));
-    CHECK (whole.playlist.back().offset == clip.offset);
+    CHECK (whole.playlist[whole.playlist.size() - 1].offset == clip.offset);
 }
 
 // Round 190wr (item 3, audit W2 X3): the auto-warp analyses run on a worker; analysis + apply = the one-call versions

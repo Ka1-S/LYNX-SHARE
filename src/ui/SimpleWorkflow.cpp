@@ -1363,6 +1363,7 @@ void SimpleWorkflow::addFiles (const juce::Array<juce::File>& files, std::int64_
 {
     juce::StringArray failed;
     std::optional<keyfollow::LoopKey> firstKey; // the first keyed loop (a project without a key is offered its key)
+    bool keyOffered = false; // (round 190wr: a key found after the drop, on a worker, offered once)
     // round 190fo: a folder of stems and MIDI files (BandLab's "Download Stems", LYNX's own export for other apps): its
     // files, one track each, all from `start`, named without their numbers; stems play at their own speed and key
     struct One
@@ -1518,7 +1519,10 @@ void SimpleWorkflow::addFiles (const juce::Array<juce::File>& files, std::int64_
             if (fitLater || keyLater)
                 applyLoopAnalysis (file, data, fitLater, keyLater);
             else if (keyAfter)
-                applyLoopKey (file, data);
+            {
+                applyLoopKey (file, data, ! firstKey && ! keyOffered); // (one offer per drop, as before)
+                keyOffered = true;
+            }
         }
     }
     if (! failed.isEmpty())
@@ -1586,14 +1590,14 @@ void SimpleWorkflow::addDrums (const std::string& genre, bool steps, bool useTem
 // hasn't changed the channel meanwhile (its stretch, its loop key).
 // Round 190wr (audit W2 D-keyDetect): a placed loop's key from its audio (keyfollow::detectKey, the detector this drop
 // always used) on a worker; it follows the key as a loop whose key was found at the drop did
-void SimpleWorkflow::applyLoopKey (const juce::File& file, std::shared_ptr<const SampleData> data)
+void SimpleWorkflow::applyLoopKey (const juce::File& file, std::shared_ptr<const SampleData> data, bool offer)
 {
     const auto inlineJob = ui::smartJobsInline(); // (the command-line checks: at once, as before)
-    auto job = [this, alive = std::weak_ptr<int> (lifetime), data, path = file.getFullPathName().toStdString(), inlineJob] {
+    auto job = [this, alive = std::weak_ptr<int> (lifetime), data, path = file.getFullPathName().toStdString(), inlineJob, offer] {
         const auto key = keyfollow::detectKey (*data).key;
         if (! key)
             return;
-        auto place = [this, alive, path, key] {
+        auto place = [this, alive, path, key, offer] {
             if (alive.expired())
                 return;
             bool keyed = false;
@@ -1612,7 +1616,7 @@ void SimpleWorkflow::applyLoopKey (const juce::File& file, std::shared_ptr<const
                     keyed = true;
                 }
             });
-            if (keyed && keyfollow::asksToSetKey (engine.getSong()))
+            if (keyed && offer && keyfollow::asksToSetKey (engine.getSong()))
                 offerProjectKey (key->root, key->minor);
         };
         if (inlineJob)
