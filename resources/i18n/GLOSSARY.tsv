@@ -1,9 +1,9 @@
+term	lang	preferred	note
 # LYNX SHARE terminology glossary (round 190wt): one preferred translation per core term and language.
 # Columns: term, lang, preferred, note. lang '*' = default for every language; lang '-' = an English context in
 # which the word is not this term (those entries are not checked); 'a | b' = the preferred term, then accepted
 # variants (the generic word in prose or a time sense the language's glossary doc names, docs/i18n/<lang>-glossary.md). Words are matched on
 # stems in inflected languages. Check: python3 tools/i18n_tool.py terms (docs/i18n/README.md).
-term	lang	preferred	note
 Piano roll	pt-BR	Piano Roll	window name (FL)
 Piano roll	es	Piano Roll
 Piano roll	fr	Piano Roll
