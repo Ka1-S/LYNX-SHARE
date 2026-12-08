@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <cstring>
 #include <mutex>
+#include <optional>
 #include <set>
 
 #if JUCE_PLUGINHOST_ARA && (JUCE_PLUGINHOST_VST3 || JUCE_PLUGINHOST_AU) && (JUCE_MAC || JUCE_WINDOWS || JUCE_LINUX)
@@ -327,6 +328,9 @@ struct Binding
     // (the timeline's map, read by the play head on the audio thread inside the plugin's process call: replaced only
     // under the plugin's callback lock)
     std::shared_ptr<const ara::TimeMap> map;
+    // round 190wp (GAP-ARA-05 / 06): the clips' gain and fades, applied to what the plugin plays (replaced only under
+    // the plugin's callback lock, like the map)
+    std::shared_ptr<const ara::ClipLevels> levels;
     AraPlayHead playHead { *this };
     std::shared_ptr<Controller> controller;
     std::unique_ptr<juce::AudioPluginInstance> plugin;
@@ -432,11 +436,33 @@ public:
                 return;
             const auto* l = view.getReadPointer (0);
             const auto* r = view.getNumChannels() > 1 && plugin.getTotalNumOutputChannels() > 1 ? view.getReadPointer (1) : l;
-            for (int i = 0; i < count; ++i)
+            // round 190wp: the clips' gain and fades on the plugin's output, at the timeline's seconds of each sample
+            // (while the song plays; the editor's previews keep the plugin's level)
+            const auto* levels = binding->levels.get();
+            std::optional<double> t0;
+            if (levels != nullptr && levels->any && hostTimeline().playing.load (std::memory_order_relaxed))
             {
-                left[at + i] += l[i] * gl;
-                right[at + i] += r[i] * gr;
+                setHostBlockOffset (offset + at);
+                if (const auto pos = binding->playHead.getPosition(); pos.hasValue() && pos->getTimeInSeconds().hasValue())
+                    t0 = *pos->getTimeInSeconds();
+                setHostBlockOffset (0);
             }
+            if (t0.has_value())
+            {
+                const auto step = 1.0 / juce::jmax (1.0, binding->sampleRate);
+                for (int i = 0; i < count; ++i)
+                {
+                    const auto g = levels->at (*t0 + (double) i * step);
+                    left[at + i] += l[i] * gl * g;
+                    right[at + i] += r[i] * gr * g;
+                }
+            }
+            else
+                for (int i = 0; i < count; ++i)
+                {
+                    left[at + i] += l[i] * gl;
+                    right[at + i] += r[i] * gr;
+                }
             at += count;
         }
     }
@@ -460,6 +486,7 @@ struct Chan
     std::unique_ptr<HM::RegionSequence> sequence;
     std::map<std::uint64_t, std::unique_ptr<HM::PlaybackRegion>> regions; // by clip uid
     std::map<std::uint64_t, ara::Region> placed;
+    std::shared_ptr<const ara::ClipLevels> levels; // (round 190wp: handed to its binding)
     std::shared_ptr<Binding> binding;
     std::shared_ptr<Instrument> instrument; // (the same one for every rack build)
     std::string name;
@@ -562,6 +589,11 @@ struct AraHost::Impl : private juce::Timer
                     c->binding->editorOpen.store (c->binding->plugin->getActiveEditor() != nullptr, std::memory_order_relaxed);
                 if (c->source == nullptr || c->data == nullptr)
                     continue;
+                if (c->regions.empty()) // (round 190wp: nothing of it plays, nothing to wait for)
+                {
+                    c->data->analysing.store (0, std::memory_order_relaxed);
+                    continue;
+                }
                 bool incomplete = false;
                 for (const auto type : doc->analyzeable)
                     incomplete = incomplete || dc.isAudioSourceContentAnalysisIncomplete (c->source->getPluginRef(), type);
@@ -757,6 +789,7 @@ struct AraHost::Impl : private juce::Timer
         b->editor = extension.getEditorRendererInterface();
         b->plugin = std::move (instance);
         b->map = doc.map;
+        b->levels = c.levels;
         b->plugin->setPlayHead (&b->playHead); // (round 190oq: the tempo map's seconds)
         for (auto& [uid, region] : c.regions)
         {
@@ -893,9 +926,18 @@ void AraHost::sync (const Song& song, double sampleRate)
                 c.seen = true;
                 const auto seconds = c.data->sample->sampleRate > 0.0 ? (double) c.data->sample->frames() / c.data->sample->sampleRate : 0.0;
                 Pending p { &c, {}, {} };
-                if (impl->placeRegions (*doc, c, ara::regionsOf (song, i, seconds, doc->map.get()), p.added, p.removed))
+                const auto regions = ara::regionsOf (song, i, seconds, doc->map.get());
+                if (impl->placeRegions (*doc, c, regions, p.added, p.removed))
                     changes.push_back (std::move (p));
-                if (c.binding == nullptr)
+                c.levels = std::make_shared<const ara::ClipLevels> (ara::clipLevelsOf (song, regions, doc->map));
+                if (c.binding != nullptr)
+                {
+                    const juce::ScopedLock hold (c.binding->plugin->getCallbackLock());
+                    c.binding->levels = c.levels;
+                }
+                // GAP-ARA-07 (round 190wp): no instance for a channel with nothing to play (its only clip muted: the
+                // render of such a project never finished, the plugin bound with no region); its document keeps the edits
+                else if (! regions.empty())
                     unbound.push_back (&c);
                 ++order;
             }

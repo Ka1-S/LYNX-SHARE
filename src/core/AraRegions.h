@@ -27,11 +27,13 @@
 // through the same per-channel ARA path as before, and the insert's chain after the slot hears them. A bypassed slot
 // plays the clips unedited (A/B), as in those hosts.
 
+#include "core/ClipOps.h"
 #include "core/Song.h"
 #include "core/TempoMap.h"
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -274,6 +276,54 @@ inline std::vector<Region> regionsOf (const Song& song, int channel, double sour
         }
         out.push_back (r);
     }
+    return out;
+}
+
+// --- the clips' own levels (round 190wp, GAP-ARA-05 / 06) -------------------------------------------------------------
+// What LYNX does to an audio clip after its channel has played it, done to an ARA clip too: the clip's gain and fades
+// (before, an ARA clip ignored both: the plugin renders the regions, and the gain and fades were the sampler's). The
+// plugin renders a channel's regions as one stream, so the clip under the play position gives the level (where clips
+// overlap, the one that starts last, as it is drawn on top).
+struct ClipLevel
+{
+    double start = 0.0, end = 0.0; // timeline seconds (its region's)
+    Clip clip;                     // (gain, fades, start and length in ticks)
+};
+
+struct ClipLevels
+{
+    std::vector<ClipLevel> clips; // by start
+    std::shared_ptr<const TimeMap> map; // (ticks of a tempo map; none = the constant tempo below)
+    double secondsPerTick = 0.0;
+    bool any = false; // some clip has a gain other than 1 or a fade (otherwise nothing to do)
+
+    // the level at `seconds` on the timeline (1 outside every clip)
+    float at (double seconds) const noexcept
+    {
+        for (auto it = clips.rbegin(); it != clips.rend(); ++it)
+            if (seconds >= it->start && seconds < it->end)
+            {
+                const auto tick = map != nullptr && ! map->constant() ? map->ticksAt (seconds)
+                                                                      : (secondsPerTick > 0.0 ? seconds / secondsPerTick : 0.0);
+                return it->clip.gain * clipops::fadePreviewGain (it->clip, tick - (double) it->clip.start);
+            }
+        return 1.0f;
+    }
+};
+
+inline ClipLevels clipLevelsOf (const Song& song, const std::vector<Region>& regions, std::shared_ptr<const TimeMap> map = nullptr)
+{
+    ClipLevels out;
+    out.map = std::move (map);
+    out.secondsPerTick = secondsPerTick (song);
+    for (const auto& r : regions)
+        if (r.clipIndex >= 0 && r.clipIndex < (int) song.playlist.size())
+        {
+            const auto& c = song.playlist[(std::size_t) r.clipIndex];
+            out.clips.push_back ({ r.playStart, r.playStart + r.playDuration, c });
+            out.any = out.any || c.gain != 1.0f || c.effectiveFadeIn() > 0 || c.effectiveFadeOut() > 0;
+        }
+    std::stable_sort (out.clips.begin(), out.clips.end(), [] (const ClipLevel& a, const ClipLevel& b) { return a.start < b.start; });
     return out;
 }
 
