@@ -14107,6 +14107,15 @@ countries: fr be ch ca lu
 "New audio in Downloads: {0}" = "Nouvel audio dans Téléchargements : {0}"
 "{0} new audio files in Downloads, the newest: {1}" = "{0} nouveaux fichiers audio dans Téléchargements, le plus récent : {1}"
 "Find its tempo and key, then use it in the project. Also in the Browser's Recent downloads." = "Trouvez son tempo et sa tonalité, puis utilisez-le dans le projet. Aussi dans Téléchargements récents du Browser."
+# --- round 190xa: Use in project puts the sample on the Playlist and offers its key to the pitch correction (0.1.35)
+"The project has the sample's tempo and key, and the sample is on the Playlist." = "Le projet a le tempo et la tonalité du sample, et le sample est sur la Playlist."
+"{0} on the sample's mixer track can follow its key: Key {1}, Scale {2}" = "{0} sur la piste du Mixer du sample peut suivre sa tonalité : Tonalité {1}, Gamme {2}"
+"Set key" = "Définir la tonalité"
+"Newtone takes its key from its own sample: set its scale in Newtone." = "Newtone prend sa tonalité de son propre sample : réglez sa gamme dans Newtone."
+"Key {0}, Scale {1}" = "Tonalité {0}, Gamme {1}"
+"Set {0} in Auto-Tune by hand: it did not take them from LYNX." = "Réglez {0} à la main dans Auto-Tune : il ne les a pas repris de LYNX."
+"The pitch correction follows the sample: {0}." = "La correction de hauteur suit le sample : {0}."
+
 # --- round 190vk (issue #398): Diptych, the dimension chorus
 "Each button sweeps the two delay lines deeper; the combinations (1+4, 2+4, 3+4) go deeper still and faster" = "Chaque bouton balaie les deux lignes à retard plus profondément ; les combinaisons (1+4, 2+4, 3+4) vont encore plus loin et plus vite"
 "Drives the delay lines from clean to dirty; the output is turned down by the same amount, so the level stays put" = "Pousse les lignes à retard du propre au sale ; la sortie baisse d'autant, le niveau ne bouge donc pas"

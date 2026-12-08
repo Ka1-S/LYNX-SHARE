@@ -457,6 +457,7 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #endif
 #include "ui/RecentDownloads.h" // round 190vj
 #include "core/SampleAnalysis.h" // round 190vj
+#include "core/VocalPitch.h" // round 190xa (--round190xatest: LYNX Tune's scale)
 #include "core/Details190mv.h" // (round 190mv)
 #include "platform/CrashGuard.h"
 #include "platform/ChildHygiene.h"
@@ -2880,6 +2881,14 @@ public:
             const auto result = round190xaCheck (log);
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190xa=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round190xalive"))
+        {
+            // LYNX --round190xalive <link> <report> (round 190xa, by hand: the real downloader from GitHub on a CC page)
+            const auto i = args.indexOf ("--round190xalive");
+            setApplicationReturnValue (runRound190xaLive (args[i + 1].unquoted(), juce::File (args[i + 2].unquoted())) ? 0 : 1);
             quit();
             return;
         }

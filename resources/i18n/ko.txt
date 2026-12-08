@@ -14107,6 +14107,15 @@ countries: kr
 "New audio in Downloads: {0}" = "다운로드에 새 오디오: {0}"
 "{0} new audio files in Downloads, the newest: {1}" = "다운로드에 새 오디오 파일 {0}개, 최신: {1}"
 "Find its tempo and key, then use it in the project. Also in the Browser's Recent downloads." = "템포와 키를 찾아 프로젝트에 사용하세요. 브라우저의 최근 다운로드에도 있습니다."
+# --- round 190xa: Use in project puts the sample on the Playlist and offers its key to the pitch correction (0.1.35)
+"The project has the sample's tempo and key, and the sample is on the Playlist." = "프로젝트에 샘플의 템포와 키가 들어갔고, 샘플이 플레이리스트에 있습니다."
+"{0} on the sample's mixer track can follow its key: Key {1}, Scale {2}" = "샘플의 믹서 트랙에 있는 {0}이(가) 샘플의 키를 따를 수 있습니다: 키 {1}, 스케일 {2}"
+"Set key" = "키 설정"
+"Newtone takes its key from its own sample: set its scale in Newtone." = "Newtone은 자체 샘플에서 키를 가져옵니다. Newtone에서 스케일을 설정하세요."
+"Key {0}, Scale {1}" = "키 {0}, 스케일 {1}"
+"Set {0} in Auto-Tune by hand: it did not take them from LYNX." = "Auto-Tune에서 {0}을(를) 직접 설정하세요. LYNX에서 값을 가져오지 못했습니다."
+"The pitch correction follows the sample: {0}." = "피치 보정이 샘플을 따릅니다: {0}."
+
 # --- round 190vk (issue #398): Diptych, the dimension chorus
 "Each button sweeps the two delay lines deeper; the combinations (1+4, 2+4, 3+4) go deeper still and faster" = "버튼마다 두 딜레이 라인을 더 깊게 흔듭니다. 조합(1+4, 2+4, 3+4)은 더 깊고 더 빠릅니다"
 "Drives the delay lines from clean to dirty; the output is turned down by the same amount, so the level stays put" = "딜레이 라인을 깨끗한 소리에서 지저분한 소리까지 드라이브합니다. 출력은 같은 양만큼 낮아지므로 레벨은 그대로입니다"

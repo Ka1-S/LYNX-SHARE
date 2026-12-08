@@ -133,6 +133,12 @@ over Partner Center's limits.
   **opt-in** (asked after a crash; *Settings › General › Crash reports*). Say so in the privacy questions. (The other
   builds also have an update check, a version query to GitHub; a packaged LYNX never runs it, so the Store privacy
   answers stay as they are.)
+- **No downloader (round 190xa):** the GitHub and site builds can install the user's own downloader for *Get from a link*
+  (yt-dlp, a third-party program fetched from its GitHub release). The Store's LYNX.exe is built without it
+  (`LYNX_DOWNLOADER=0 scripts/build-windows-zig.sh`, the release workflow's `build-store` job): no code, no words, no
+  network use of it, and the packaged PRIVACY.md loses its lines between `<!-- downloader:start/end -->`.
+  `scripts/make-msix-layout.py` refuses an exe that still carries it, so a package made by hand from the GitHub build's
+  exe fails instead of shipping it.
 - **`runFullTrust`** is a restricted capability; the submission asks why. Answer: *"LYNX SHARE is a desktop digital audio
   workstation (Win32/JUCE). It needs full trust to host the user's VST3/CLAP audio plugins, open ASIO/WASAPI audio
   drivers with low latency and read and write the user's project and sample files anywhere on disk."*

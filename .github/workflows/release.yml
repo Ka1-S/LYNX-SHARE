@@ -151,6 +151,65 @@ jobs:
           retention-days: 90
           if-no-files-found: warn
 
+  # Round 190xa: the Microsoft Store's LYNX.exe, built without the user's downloader (LYNX_DOWNLOADER=0: no code and no
+  # words of it; GitHub and site builds keep it). The Store signs the package itself, so this exe skips SignPath; the
+  # package job packs the MSIX from it, and scripts/make-msix-layout.py refuses an exe that still carries the downloader.
+  build-store:
+    name: Build LYNX.exe for the Microsoft Store
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Cache toolchain
+        id: cache
+        uses: actions/cache@v5
+        with:
+          path: ~/opt
+          key: toolchain-zig${{ env.ZIG_VERSION }}-juce${{ env.JUCE_VERSION }}-${{ env.ZIG_SHA256 }}-${{ env.JUCE_SHA256 }}
+
+      - name: Download Zig and JUCE
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p ~/opt && cd ~/opt
+          curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -
+          tar xf zig.tar.xz && rm zig.tar.xz
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
+          tar xzf juce.tar.gz && mv "JUCE-$JUCE_VERSION" "juce-$JUCE_VERSION" && rm juce.tar.gz
+
+      - name: Build (Zig cross compile, no downloader)
+        shell: bash
+        env:
+          LYNX_WIN_OPT: -O2 -Xclang -O3
+          LYNX_WIN_LTO: thin
+          LYNX_DOWNLOADER: '0'
+        run: |
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" JUCE_DIR="$HOME/opt/juce-$JUCE_VERSION" OUT=build-win-store JOBS=2 \
+            ./scripts/build-windows-zig.sh 2>&1 | grep -v '^1 warning generated\.$'
+          sha256sum build-win-store/LYNX.exe
+
+      - name: The downloader is absent
+        shell: bash
+        run: |
+          python3 - build-win-store/LYNX.exe <<'PY'
+          import importlib.util, sys
+          spec = importlib.util.spec_from_file_location("msix", "scripts/make-msix-layout.py")
+          m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+          found = m.downloader_marks(sys.argv[1])
+          print("downloader marks in the Store exe:", found or "none")
+          sys.exit(1 if found else 0)
+          PY
+
+      - name: Upload the Store's LYNX.exe
+        uses: actions/upload-artifact@v7
+        with:
+          name: LYNX-store-unsigned
+          path: build-win-store/LYNX.exe
+          if-no-files-found: error
+
   # ---------------------------------------------------------------------------------------------
   # SignPath code signing (docs/CODE_SIGNING.md). Build and signing are separate jobs: with the
   # release-signing policy (SignPath Foundation certificate) every request waits for a manual
@@ -198,7 +257,7 @@ jobs:
 
   package:
     name: Self-test and package
-    needs: [version, build, sign]
+    needs: [version, build, sign, build-store]
     if: ${{ !cancelled() && needs.build.result == 'success' && (needs.sign.result == 'success' || needs.sign.result == 'skipped') }}
     runs-on: windows-latest
     env:
@@ -288,6 +347,15 @@ jobs:
           Start-Process "$inst\Uninstall.exe" -ArgumentList '/S', "_?=$inst" -Wait
           if (Test-Path "$inst\LYNX.exe") { throw "uninstaller left LYNX.exe" }
 
+      # round 190xa: the Store's LYNX.exe (built without the downloader) next to the same DLLs as the GitHub build
+      - name: Download the Store's LYNX.exe
+        if: ${{ needs.build-store.result == 'success' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: LYNX-store-unsigned
+          path: bin-store
+
       # Microsoft Store package (round 165n, docs/STORE.md): an unsigned .msix the Store signs after certification.
       # Its identity comes from Partner Center (Product identity) through repository variables; placeholders until then.
       - name: Microsoft Store package (MSIX)
@@ -305,7 +373,7 @@ jobs:
           $tools = $sdk.DirectoryName; "Windows SDK tools: $tools"
           $demo = "pkg\LYNX-$env:LABEL-windows-x64\Demo.lynx"
           function Pack($layout, $out, [switch]$test) {
-            $a = @('scripts\make-msix-layout.py', '--version', $env:VERSION, '--bin', 'bin', '--out', $layout, '--extra', $demo, 'LICENSE', 'THIRD_PARTY.md', 'PRIVACY.md', "pkg\LYNX-$env:LABEL-windows-x64\licenses")
+            $a = @('scripts\make-msix-layout.py', '--version', $env:VERSION, '--bin', 'bin-store', '--out', $layout, '--extra', $demo, 'LICENSE', 'THIRD_PARTY.md', 'PRIVACY.md', "pkg\LYNX-$env:LABEL-windows-x64\licenses")
             if ($test) { $a += '--test-identity' }
             python @a; if ($LASTEXITCODE -ne 0) { throw "make-msix-layout failed" }
             & "$tools\makepri.exe" createconfig /cf "$layout.priconfig.xml" /dq en-US_pt-BR_es-ES_fr-FR_de-DE_it-IT_nl-NL_pl-PL_ru-RU_tr-TR_id-ID_ja-JP_ko-KR_zh-CN_zh-TW /pv 10.0.0 /o | Out-Null
@@ -315,6 +383,10 @@ jobs:
             & "$tools\makeappx.exe" pack /d $layout /p $out /o
             if ($LASTEXITCODE -ne 0) { throw "makeappx pack failed" }
           }
+          # round 190xa: the Store's own LYNX.exe (no downloader) with the GitHub build's DLLs; make-msix-layout.py
+          # refuses an exe that carries the downloader, so a missing Store build fails this step instead of shipping it
+          if (-not (Test-Path 'bin-store\LYNX.exe')) { throw "the Store's LYNX.exe (job build-store) is missing" }
+          Get-ChildItem bin -File | Where-Object { $_.Name -ne 'LYNX.exe' } | Copy-Item -Destination bin-store
           New-Item -ItemType Directory -Force msix | Out-Null
           Pack 'msix\store' "dist\LYNX-$env:LABEL-store.msix"
           Pack 'msix\test' 'msix\LYNX-test.msix' -test

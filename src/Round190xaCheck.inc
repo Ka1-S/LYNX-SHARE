@@ -500,3 +500,70 @@
 #endif
         return result == "OK";
     }
+
+    // LYNX --round190xalive <link> <report> (round 190xa, by hand, needs the network): the whole way with the real
+    // downloader in a folder of its own: Install from its official GitHub release (checksum checked), the panel's Get on
+    // `link` (a public-domain / CC page), the analysis. Never in --selftest or CI.
+    bool runRound190xaLive (const juce::String& link, const juce::File& report)
+    {
+        using namespace lynx;
+        juce::String log;
+        bool ok = false;
+#if (JUCE_LINUX || JUCE_WINDOWS) && LYNX_DOWNLOADER
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const auto settle = [] (int ms) {
+            const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+            do
+            {
+                for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                juce::Thread::sleep (2);
+            } while (juce::Time::getMillisecondCounter() < end);
+        };
+        auto folder = report.getParentDirectory().getChildFile ("live190xa");
+        folder.createDirectory();
+        downloader::setFoldersForCheck (folder.getChildFile ("profile"));
+        analysesample::setLinkFolderForCheck (folder.getChildFile ("Downloaded"));
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        const auto error = downloader::installBlocking();
+        const auto st = downloader::loadSettings();
+        log << "install: " << (error.isEmpty() ? juce::String ("OK") : error) << " tag=" << juce::String (st.installedTag) << " in "
+            << juce::String ((juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0, 1) << " s, " << downloader::ownProgram().getFullPathName()
+            << " (" << juce::String (downloader::ownProgram().getSize() / 1048576.0, 1) << " MB)\n";
+        log << "version: " << downloader::queryVersion (downloader::ownProgram()) << "\n";
+        if (error.isEmpty())
+        {
+            AudioEngine offline (false);
+            offline.setSong (makeNewProject());
+            auto panel = analysesample::makePanel (offline, {});
+            downloader::answerConsentForCheck (1);
+            analysesample::setLinkForCheck (*panel, link);
+            const auto t1 = juce::Time::getMillisecondCounterHiRes();
+            analysesample::pressForCheck (*panel, "get");
+            const auto field = [] (const juce::String& state, const juce::String& name) {
+                return state.fromFirstOccurrenceOf (";" + name + "=", false, false).upToFirstOccurrenceOf (";", false, false);
+            };
+            for (int t = 0; t < 600000; t += 50)
+            {
+                settle (50);
+                const auto s = analysesample::panelState (*panel);
+                if (field (s, "fetching") == "0" && (analysesample::panelReady (*panel) || s.contains ("status=")))
+                    if (t > 500)
+                        break;
+            }
+            const auto state = analysesample::panelState (*panel);
+            log << "get: " << juce::String ((juce::Time::getMillisecondCounterHiRes() - t1) / 1000.0, 1) << " s\n" << state << "\n";
+            ok = analysesample::panelReady (*panel) && field (state, "bpm").getDoubleValue() > 0.0;
+            for (const auto& f : folder.getChildFile ("Downloaded").findChildFiles (juce::File::findFiles, false))
+                log << "saved: " << f.getFileName() << " (" << f.getSize() << " bytes)\n";
+            downloader::answerConsentForCheck (-1);
+            panel.reset();
+        }
+        downloader::setFoldersForCheck ({});
+        analysesample::setLinkFolderForCheck ({});
+#else
+        juce::ignoreUnused (link);
+        log << "not in this build\n";
+#endif
+        report.replaceWithText (log + "round190xalive=" + (ok ? "OK" : "FAILED") + "\n");
+        return ok;
+    }

@@ -14107,6 +14107,15 @@ countries: cn sg
 "New audio in Downloads: {0}" = "“下载”中有新音频：{0}"
 "{0} new audio files in Downloads, the newest: {1}" = "“下载”中有 {0} 个新音频文件，最新的：{1}"
 "Find its tempo and key, then use it in the project. Also in the Browser's Recent downloads." = "找出它的速度和调，然后在项目中使用。也在浏览器的“最近下载”中。"
+# --- round 190xa: Use in project puts the sample on the Playlist and offers its key to the pitch correction (0.1.35)
+"The project has the sample's tempo and key, and the sample is on the Playlist." = "项目已有该采样的速度和调，采样也已放到播放列表中。"
+"{0} on the sample's mixer track can follow its key: Key {1}, Scale {2}" = "该采样混音轨道上的 {0} 可以跟随它的调：调 {1}，音阶 {2}"
+"Set key" = "设置调"
+"Newtone takes its key from its own sample: set its scale in Newtone." = "Newtone 从它自己的采样中获取调：请在 Newtone 中设置音阶。"
+"Key {0}, Scale {1}" = "调 {0}，音阶 {1}"
+"Set {0} in Auto-Tune by hand: it did not take them from LYNX." = "请在 Auto-Tune 中手动设置 {0}：它没有从 LYNX 获取。"
+"The pitch correction follows the sample: {0}." = "音高校正会跟随采样：{0}。"
+
 # --- round 190vk (issue #398): Diptych, the dimension chorus
 "Each button sweeps the two delay lines deeper; the combinations (1+4, 2+4, 3+4) go deeper still and faster" = "每个按钮让两条延迟线扫得更深；组合 (1+4、2+4、3+4) 更深也更快"
 "Drives the delay lines from clean to dirty; the output is turned down by the same amount, so the level stays put" = "把延迟线从干净推到脏；输出按同样的量降低，所以电平保持不变"

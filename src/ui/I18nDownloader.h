@@ -5,11 +5,37 @@
 
 #include "ui/I18nData.h"
 
+#include "ui/i18n/downloader/de.h"
+#include "ui/i18n/downloader/es.h"
+#include "ui/i18n/downloader/fr.h"
+#include "ui/i18n/downloader/id.h"
+#include "ui/i18n/downloader/it.h"
+#include "ui/i18n/downloader/ja.h"
+#include "ui/i18n/downloader/ko.h"
+#include "ui/i18n/downloader/nl.h"
+#include "ui/i18n/downloader/pl.h"
 #include "ui/i18n/downloader/pt-BR.h"
+#include "ui/i18n/downloader/ru.h"
+#include "ui/i18n/downloader/tr.h"
+#include "ui/i18n/downloader/zh-Hans.h"
+#include "ui/i18n/downloader/zh-Hant.h"
 
 namespace lynx::i18n::data
 {
 inline constexpr Table downloaderTables[] = {
+    { "de", dl_de, 2822, 7761 },
+    { "es", dl_es, 2705, 7598 },
+    { "fr", dl_fr, 2791, 7980 },
+    { "id", dl_id, 2600, 7318 },
+    { "it", dl_it, 2666, 7607 },
+    { "ja", dl_ja, 3130, 9172 },
+    { "ko", dl_ko, 2982, 8160 },
+    { "nl", dl_nl, 2653, 7664 },
+    { "pl", dl_pl, 2841, 7781 },
     { "pt-BR", dl_pt_BR, 2682, 7402 },
+    { "ru", dl_ru, 3315, 9964 },
+    { "tr", dl_tr, 2790, 7363 },
+    { "zh-Hans", dl_zh_Hans, 2873, 7040 },
+    { "zh-Hant", dl_zh_Hant, 2877, 7034 },
 };
 } // namespace lynx::i18n::data
