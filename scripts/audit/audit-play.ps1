@@ -53,4 +53,5 @@ if ($h -ne [IntPtr]::Zero) {
 foreach ($c in @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" -ErrorAction SilentlyContinue)) { Stop-Process -Id $c.ProcessId -Force -ErrorAction SilentlyContinue }
 Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
 if (-not $res) { '{{"app":"{0}","pid":{1},"error":"no main window with title {2} in {3} s"}}' -f $App, $p.Id, $Title, $TimeoutS; exit 1 }
-'{{"app":"{0}","pid":{1},"window_s":{2:F2},"cyclemeter":{3}}}' -f $App, $p.Id, $win, $res
+# (round 190wu) invariant culture: under pt-BR '-f' wrote "window_s":1,27 and broke the JSON line
+[string]::Format([Globalization.CultureInfo]::InvariantCulture, '{{"app":"{0}","pid":{1},"window_s":{2:F2},"cyclemeter":{3}}}', $App, $p.Id, $win, $res)
