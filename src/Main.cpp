@@ -42057,7 +42057,7 @@ private:
                 const auto text = lynx::ui::couldNotOpenText (juce::File ("/home/user/Music/Bien Duro.flp"), "damaged file: more than 4096 channels");
                 juce::AlertWindow box (lynx::tr ("Could not open"), text, juce::MessageBoxIconType::WarningIcon);
                 box.addButton (lynx::tr ("OK"), 1);
-                box.setSize (560, 260);
+                box.setSize (820, 250);
                 save (box, juce::String ("damaged-file-box-") + lang + ".png");
                 auto waiting = lynx::makePluginManagerPanelForShot (offline, "iZotope Ozone 11.vst3", "its module did not load: The specified module could not be found. (error 126)");
                 waiting->setSize (1100, 620);
@@ -42067,8 +42067,34 @@ private:
             lynx::i18n::apply (before);
             lynx::SettingsHooks hooks;
             auto extras = lynx::makeExtrasPage (offline, hooks, false);
-            extras->setSize (900, 2600);
-            save (*extras, "extras-page.png");
+            extras->setSize (900, 16000);
+            // the new row (Plugins › crash-prone plugins in a separate process): the part of the page around its switch
+            std::function<juce::Component* (juce::Component&)> findRow = [&findRow] (juce::Component& c) -> juce::Component* {
+                if (auto* b = dynamic_cast<juce::Button*> (&c); b != nullptr && b->getButtonText().contains ("Crash-prone"))
+                    return b;
+                for (auto* child : c.getChildren())
+                    if (auto* found = findRow (*child))
+                        return found;
+                return nullptr;
+            };
+            juce::Component frame;
+            frame.setSize (extras->getWidth(), extras->getHeight());
+            frame.addAndMakeVisible (*extras);
+            const auto whole = lynx::shot::paint (frame, lynx::theme::panel);
+            frame.removeChildComponent (extras.get());
+            if (auto* row = findRow (*extras))
+            {
+                const auto at = extras->getLocalArea (row->getParentComponent(), row->getBounds());
+                const auto area = juce::Rectangle<int> (0, juce::jmax (0, at.getY() - 140), extras->getWidth(), 360).getIntersection (whole.getBounds());
+                const auto file = dir.getChildFile ("extras-page-crash-prone.png");
+                file.deleteFile();
+                juce::PNGImageFormat png;
+                if (auto out = file.createOutputStream())
+                    png.writeImageToStream (whole.getClippedImage (area), *out);
+                tips << "extras row at y " << at.getY() << "\n";
+            }
+            else
+                tips << "extras row: not found\n";
         }
         dir.getChildFile ("tooltips.txt").replaceWithText (tips);
         setApplicationReturnValue (0);

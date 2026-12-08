@@ -65,10 +65,12 @@ TEST (robust190wx_sfz_include_cycle_and_define_bomb_are_refused)
     const auto self = [] (const std::string&) -> std::optional<std::string> { return std::string ("#include \"me.sfz\"\n<region> sample=a.wav\n"); };
     const auto cycle = sfz::parse ("#include \"me.sfz\"\n", self);
     CHECK (cycle.regions.size() < 1000);
-    // a #define that doubles itself 40 times: refused at the output budget
-    std::string bomb = "#define $A0 xx\n";
+    // a #define that doubles itself 40 times: refused at the output budget (two-digit names: "$A1" would be expanded
+    // inside the name "$A10" itself)
+    const auto name = [] (int i) { return std::string ("$A") + (i < 10 ? "0" : "") + std::to_string (i); };
+    std::string bomb = "#define $A00 xx\n";
     for (int i = 1; i <= 40; ++i)
-        bomb += "#define $A" + std::to_string (i) + " $A" + std::to_string (i - 1) + "$A" + std::to_string (i - 1) + "\n";
+        bomb += "#define " + name (i) + " " + name (i - 1) + name (i - 1) + "\n";
     bomb += "<region> sample=$A40.wav\n";
     const auto expanded = sfz::parse (bomb);
     CHECK (! expanded.damaged.empty());
