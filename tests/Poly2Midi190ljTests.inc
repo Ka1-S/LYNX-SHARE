@@ -144,7 +144,14 @@ TEST (poly190lj_dialog_settings)
     paint (67, 100, 200, 0.6f, 0.0f); // no onset: the melodia trick only
     paint (43, 120, 140, 0.9f, 0.95f);
     const auto harmony = transcribe (pg, Mode::harmony), dialog = transcribe (pg, ConvertOptions {});
-    CHECK (harmony.size() == dialog.size() && harmony.size() == 3);
+    // (round 190wr: at Basic Pitch's own thresholds the onset-less 67 is a note too, its onset inferred from the frames;
+    // "Fewer ghost notes" = the earlier 0.7 / 0.4 leaves it out)
+    CHECK (harmony.size() == dialog.size() && harmony.size() == 4);
+    ConvertOptions fewer;
+    fewer.noteSensitivity = fewerGhostsNoteSensitivity;
+    fewer.splitSensitivity = fewerGhostsSplitSensitivity;
+    const auto strict = transcribe (pg, fewer);
+    CHECK (strict.size() == 3 && std::none_of (strict.begin(), strict.end(), [] (const Note& x) { return x.key == 67; }));
     for (std::size_t i = 0; i < std::min (harmony.size(), dialog.size()); ++i)
         CHECK (harmony[i].key == dialog[i].key && harmony[i].start == dialog[i].start && harmony[i].end == dialog[i].end && dialog[i].bends.empty());
     ConvertOptions mono; // (the dialog sets the Melody item's thresholds when one note at a time is picked: round 190wr)
@@ -160,7 +167,7 @@ TEST (poly190lj_dialog_settings)
     ConvertOptions high;
     high.minKey = 48;
     const auto ranged = transcribe (pg, high);
-    CHECK (std::none_of (ranged.begin(), ranged.end(), [] (const Note& x) { return x.key == 43; }) && ranged.size() == 2);
+    CHECK (std::none_of (ranged.begin(), ranged.end(), [] (const Note& x) { return x.key == 43; }) && ranged.size() == 3);
 }
 
 TEST (poly190lj_pitch_bends_follow_the_contour)
