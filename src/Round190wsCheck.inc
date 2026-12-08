@@ -23,6 +23,7 @@
         };
 
 #if ! (JUCE_LINUX || JUCE_WINDOWS)
+        juce::ignoreUnused (check);
         log << "the UI part skipped on this platform (the check pumps the message queue)\n";
         return result;
 #else
