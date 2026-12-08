@@ -1027,7 +1027,7 @@ countries: ru by kz
 "wheel" = "колесо"
 "Piano Roll: [LMB] add a note, drag to move  [RMB] delete  [Ctrl][LMB] drag to select  [Ctrl][Wheel] zoom" = "Piano Roll: [LMB] добавить ноту, перетаскивание двигает  [RMB] удалить  [Ctrl][LMB] перетаскивание выделяет  [Ctrl][Wheel] масштаб"
 "Playlist: [LMB] paint the current pattern  [RMB] delete  [Ctrl][LMB] drag to select  [Ctrl][Wheel] zoom" = "Playlist: [LMB] рисовать текущий паттерн  [RMB] удалить  [Ctrl][LMB] перетаскивание выделяет  [Ctrl][Wheel] масштаб"
-"Untitled" = "Без названия"
+"Untitled" = "Без имени"
 "SNAP" = "СЕТКА"
 "PATTERN" = "ПАТТЕРН"
 "[LMB] drag the decimals for fine changes  [Wheel] 0.01  [2xLMB] type  [RMB] tap tempo, half, double" = "[LMB] тяните дробную часть для точной настройки  [Wheel] 0,01  [2xLMB] ввод  [RMB] тап-темп, вдвое медленнее, вдвое быстрее"
