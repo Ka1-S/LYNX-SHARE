@@ -60,8 +60,9 @@ inline void trace (const juce::String& what)
 struct SharedBlock
 {
     static constexpr std::uint32_t magicValue = 0x4C594E58; // "LYNX"
-    // (32 channels: a bridged multi-output instrument keeps 16 stereo outputs for the wrapper's Connections, issue #114)
-    static constexpr int maxChannels = 32, maxFrames = 4096 /* PluginHost::maxBlockSize */, maxMidi = 1024, maxParams = 512, maxTimed = 512;
+    // (32 channels: a bridged multi-output instrument keeps 16 stereo outputs for the wrapper's Connections, issue #114;
+    // 128 since issue #478: Kontakt 8 has 64 outputs and died in the child on a 32-channel buffer. 2 MB of audio.)
+    static constexpr int maxChannels = 128, maxFrames = 4096 /* PluginHost::maxBlockSize */, maxMidi = 1024, maxParams = 512, maxTimed = 512;
 
     struct Midi
     {
@@ -104,6 +105,27 @@ struct SharedBlock
     std::int32_t midiOutCount;
     Midi midiOut[maxMidi];
 };
+// Issue #478: a plugin with more channels than the block has its extra buses switched off, the last ones first and
+// never its main bus, until each side fits (an AudioBuffer has max(ins, outs) channels). True when the layout changed.
+inline bool fitBusesToBlock (juce::AudioProcessor::BusesLayout& layout, int maxChannels = SharedBlock::maxChannels)
+{
+    const auto total = [] (const juce::Array<juce::AudioChannelSet>& buses) {
+        int n = 0;
+        for (const auto& b : buses)
+            n += b.size();
+        return n;
+    };
+    bool changed = false;
+    for (auto* buses : { &layout.outputBuses, &layout.inputBuses })
+        for (int i = buses->size() - 1; i > 0 && total (*buses) > maxChannels; --i)
+            if (! buses->getReference (i).isDisabled())
+            {
+                buses->getReference (i) = juce::AudioChannelSet::disabled();
+                changed = true;
+            }
+    return changed;
+}
+
 // one layout for the 64-bit LYNX and the 32-bit bridge (x86 MinGW aligns doubles to 8 as x64 does; alignas pins it)
 static_assert (offsetof (SharedBlock, transport) == 40 && sizeof (SharedBlock::Transport) == 64, "SharedBlock layout");
 static_assert (offsetof (SharedBlock, midi) == 104 && sizeof (SharedBlock::Midi) == 8 && sizeof (SharedBlock::Param) == 8, "SharedBlock layout");
