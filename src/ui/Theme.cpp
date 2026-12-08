@@ -1,5 +1,6 @@
 #include "core/SampleFiles.h"
 #include "ui/Theme.h"
+#include "ui/TextFitProbe.h" // round 190wt
 #include "core/SampleFiles.h" // round 190vh
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #if JUCE_LINUX || JUCE_BSD
@@ -547,7 +548,11 @@ juce::String fitMiddle (const juce::String& text, const juce::Font& font, float 
                         (std::uint64_t) style.hashCode64());
     for (auto [it, end] = cache.equal_range (h); it != end; ++it)
         if (it->second.quarters == quarters && it->second.height == height && it->second.text == text && it->second.name == name && it->second.style == style)
+        {
+            if (textfit::probing() && it->second.fitted != text) // (round 190wt: the text-fit probe counts the cut)
+                textfit::noteMiddleCut (it->second.fitted, text);
             return it->second.fitted;
+        }
     if (cache.size() > 4000)
         cache.clear();
     const auto n = text.length();
@@ -557,6 +562,8 @@ juce::String fitMiddle (const juce::String& text, const juce::Font& font, float 
                   : head == 0               ? text.substring (0, 1) // (nothing fits: the drawText that follows clips it)
                                             : text.substring (0, head).trimEnd() + ".." + text.substring (n - tail).trimStart();
     cache.emplace (h, Entry { text, name, style, height, quarters, fitted });
+    if (textfit::probing() && fitted != text)
+        textfit::noteMiddleCut (fitted, text);
     return fitted;
 }
 

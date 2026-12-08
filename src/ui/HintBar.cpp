@@ -460,7 +460,11 @@ void HintBar::paint (juce::Graphics& g)
     if (current.value.isNotEmpty())
     {
         const juce::Font valueFont (font (type::small, true));
-        const auto w = juce::jmin (r.getWidth() / 3.0f, textcache::stringWidth (valueFont, current.value) + 18.0f);
+        // round 190wt (audit W3 C-toolbar A02 / C03, K-feedback): a readout with numbers ("1:01:00 for 1:04:00", "77:01:00 for
+        // 4:00:00") gets its text width first, up to 55 % of the bar (the hint text moves to two smaller lines); a name
+        // keeps the third, as before, and is the one shortened
+        const auto numeric = current.value.containsAnyOf ("0123456789");
+        const auto w = juce::jmin (r.getWidth() * (numeric ? 0.55f : 1.0f / 3.0f), textcache::stringWidth (valueFont, current.value) + 18.0f);
         const auto valueArea = r.removeFromRight (juce::jmax (44.0f, w)).reduced (0.0f, 3.0f);
         g.setColour (live ? colour::accentMuted : colour::bg3);
         g.fillRoundedRectangle (valueArea, radius::sm);

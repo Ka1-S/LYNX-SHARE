@@ -434,10 +434,19 @@ const std::vector<Option>& options()
     return list;
 }
 
+juce::String shortName (const juce::String& translatedName)
+{
+    auto cut = translatedName.length();
+    for (const auto* open : { " (", "(", "\xef\xbc\x88" /* U+FF08 fullwidth ( */ })
+        if (const auto at = translatedName.indexOf (juce::String::fromUTF8 (open)); at > 0)
+            cut = juce::jmin (cut, at);
+    return translatedName.substring (0, cut).trimEnd();
+}
+
 juce::String mainText()
 {
     const auto& option = options()[(std::size_t) juce::jlimit (0, (int) options().size() - 1, EditorGlobals::get().getGridOption())];
-    return tr ("Main: {0}", { tr (option.name).upToFirstOccurrenceOf (" (", false, false) });
+    return tr ("Main: {0}", { shortName (tr (option.name)) });
 }
 
 void fillEditorBox (juce::ComboBox& box)
@@ -575,7 +584,7 @@ ui::Hint SnapBox::hintAt (juce::Point<int>)
     const auto what = followsMain ? tr ("Main: follows the toolbar snap, now {0}", { tr (option.name) }) + " - " + grid::describe (option)
                                   : tr (option.name) + ": " + grid::describe (option);
     h.text = h.text.isEmpty() ? what : what + "  |  " + h.text;
-    h.value = tr (option.name).upToFirstOccurrenceOf (" (", false, false);
+    h.value = grid::shortName (tr (option.name));
     return h;
 }
 

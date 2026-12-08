@@ -275,6 +275,7 @@ struct Source
 };
 
 class AudioEditor final : public juce::Component,
+                          public CloseGuard, // (round 190wt: unsent edits are not lost on close)
                           public juce::FileDragAndDropTarget,
                           public audiotools::Host,
                           public juce::DragAndDropTarget,
@@ -498,6 +499,65 @@ public:
             engine.getMeters().capture.setSource (AudioCapture::off);
         releaseInput();
     }
+
+    // --- closing with edits (round 190wt, audit W3 UX-audioEditor-C01) ------------------------------------------------
+    // The window's close button and Esc used to throw away edits that were not sent or saved (only the title's " *" told).
+    // An Edison slot keeps its audio in the slot (FL), so it closes as before; any other editor with edits asks first:
+    // opened on a channel's sample: send the edits back to it (FL's Send to channel), else save them as a WAV file;
+    // discard them; or keep the window open.
+    bool askBeforeClose (std::function<void()> close) override
+    {
+        if (slotMode() || ! modified || doc.audio.empty() || recState != RecState::idle)
+            return false;
+        const auto toChannel = sourceChannelValid();
+        auto options = closeQuestion();
+        juce::Component::SafePointer<AudioEditor> self (this);
+        auto answer = [self, close, toChannel] (int result) {
+            if (self == nullptr)
+                return;
+            if (result == 1) // Send back / Save as...
+            {
+                if (toChannel)
+                {
+                    self->sendBackToChannel();
+                    if (! self->modified && close)
+                        close();
+                }
+                else
+                    self->saveAs (self->bits, close); // (closes once the file is written)
+            }
+            else if (result == 2 && close) // Discard
+            {
+                self->modified = false;
+                close();
+            }
+        };
+        if (closeQuestionHook != nullptr)
+            closeQuestionHook (options, std::move (answer));
+        else
+            juce::AlertWindow::showAsync (options, std::move (answer));
+        return true;
+    }
+
+    juce::MessageBoxOptions closeQuestion() const
+    {
+        const auto toChannel = sourceChannelValid();
+        const auto& channels = engine.getSong().channels;
+        const auto channelName = toChannel ? juce::String::fromUTF8 (channels[(std::size_t) source.index].name.c_str()) : juce::String();
+        return juce::MessageBoxOptions()
+            .withIconType (juce::MessageBoxIconType::QuestionIcon)
+            .withTitle (tr ("Audio editor"))
+            .withMessage (toChannel ? tr ("Send your edits back to \"{0}\" before closing? If you don't, they are lost.", { channelName })
+                                    : tr ("Save your edits as a WAV file before closing? If you don't, they are lost."))
+            .withButton (toChannel ? tr ("Send to channel") : tr ("Save as..."))
+            .withButton (tr ("Discard"))
+            .withButton (tr ("Cancel"));
+    }
+
+    // (tests) answers the close question instead of a window: the options shown and the callback with the button (1, 2, 0)
+    static inline std::function<void (const juce::MessageBoxOptions&, std::function<void (int)>)> closeQuestionHook;
+    bool hasUnsentEditsForCheck() const noexcept { return modified; }
+    void reverseAllForCheck() { edit (tr ("Reverse"), [] (ae::Document& d, ae::Range r) { ae::reverse (d, r); }); }
 
     // --- an Edison slot (round 190cd) -------------------------------------------------------------------------
     bool slotMode() const noexcept { return source.kind == Source::Kind::slot; }
@@ -4589,7 +4649,7 @@ private:
         return true;
     }
 
-    void saveAs (ae::WavFormat format)
+    void saveAs (ae::WavFormat format, std::function<void()> afterSaved = {})
     {
         if (doc.audio.empty())
             return;
@@ -4598,7 +4658,7 @@ private:
         chooser = lynx::ui::makeFileChooser (tr ("Save as WAV"), start, "*.wav");
         juce::Component::SafePointer<AudioEditor> self (this);
         lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
-                              [self, format] (const juce::FileChooser& fc) {
+                              [self, format, afterSaved] (const juce::FileChooser& fc) {
                                   if (self == nullptr || fc.getResult() == juce::File {})
                                       return;
                                   const auto file = fc.getResult().withFileExtension ("wav");
@@ -4609,6 +4669,8 @@ private:
                                       self->modified = false;
                                       self->setStatus (tr ("Saved {0}", { file.getFileName() }), false);
                                       self->updateTitle();
+                                      if (afterSaved)
+                                          afterSaved();
                                   }
                               });
     }
@@ -6542,11 +6604,24 @@ juce::String windowKey (const Source& s)
     return "audioeditor";
 }
 
-AudioEditor* openWindow (AudioEngine& engine, Source source)
+// round 190wt: an editor of the same source that holds unsent edits stays (it comes to the front, `reused` set) instead of
+// being replaced by a fresh one, which dropped the edits
+AudioEditor* openWindow (AudioEngine& engine, Source source, bool* reused = nullptr)
 {
+    if (reused != nullptr)
+        *reused = false;
+    if (source.kind != Source::Kind::none && source.kind != Source::Kind::slot)
+        if (auto* open = findToolWindow (windowKey (source)))
+            if (auto* existing = dynamic_cast<AudioEditor*> (open->getContentComponent()); existing != nullptr && existing->hasUnsentEditsForCheck())
+            {
+                open->toFront (true);
+                if (reused != nullptr)
+                    *reused = true;
+                return existing;
+            }
     auto editor = std::make_unique<AudioEditor> (engine, source);
     auto* raw = editor.get();
-    if (auto* window = openToolWindow (std::move (editor), tr ("Audio editor"), windowKey (source)))
+    if (auto* window = openToolWindow (std::move (editor), tr ("Audio editor"), windowKey (source), true))
     {
         window->setResizable (true, false);
         window->setResizeLimits (720, 380, 4000, 3000);
@@ -6568,7 +6643,9 @@ void openAudioEditor (AudioEngine& engine)
 void openAudioEditor (AudioEngine& engine, const juce::File& file)
 {
     Source s { Source::Kind::file, -1, file.getFullPathName() };
-    openWindow (engine, s)->loadFile (file);
+    bool reused = false;
+    if (auto* editor = openWindow (engine, s, &reused); ! reused)
+        editor->loadFile (file);
 }
 
 void openAudioEditorForChannel (AudioEngine& engine, int channel, int clip)
@@ -6578,8 +6655,9 @@ void openAudioEditorForChannel (AudioEngine& engine, int channel, int clip)
         return;
     const auto& c = song.channels[(std::size_t) channel];
     const auto path = juce::String::fromUTF8 (c.samplePath.c_str());
-    auto* editor = openWindow (engine, { Source::Kind::channel, channel, path, clip });
-    if (path.isNotEmpty())
+    bool reused = false;
+    auto* editor = openWindow (engine, { Source::Kind::channel, channel, path, clip }, &reused);
+    if (path.isNotEmpty() && ! reused)
         editor->loadFile (juce::File (path));
 }
 
@@ -6591,8 +6669,10 @@ void openAudioEditorDeverb (AudioEngine& engine, int channel, int clip)
     const auto path = juce::String::fromUTF8 (song.channels[(std::size_t) channel].samplePath.c_str());
     if (path.isEmpty())
         return;
-    auto* editor = openWindow (engine, { Source::Kind::channel, channel, path, clip });
-    editor->loadFile (juce::File (path));
+    bool reused = false;
+    auto* editor = openWindow (engine, { Source::Kind::channel, channel, path, clip }, &reused);
+    if (! reused)
+        editor->loadFile (juce::File (path));
     editor->openDeverbTool();
 }
 
@@ -6749,6 +6829,29 @@ std::unique_ptr<juce::Component> makeAudioEditorForSnapshot (AudioEngine& engine
     editor->setDocument (std::move (doc), tr ("Open"));
     editor->selectForSnapshot ({ frames / 4, frames / 2 }, spectrum);
     return editor;
+}
+
+// round 190wt (tests): an edit made, then the close asked with a scripted answer (1 send / save, 2 discard, 0 cancel)
+bool audioEditorCloseForCheck (juce::Component& panel, bool makeEdit, int answer, juce::String& question, std::function<void()> close)
+{
+    auto* editor = dynamic_cast<AudioEditor*> (&panel);
+    if (editor == nullptr)
+        return false;
+    if (makeEdit)
+        editor->reverseAllForCheck();
+    AudioEditor::closeQuestionHook = [&question, answer] (const juce::MessageBoxOptions& o, std::function<void (int)> reply) {
+        question = o.getMessage() + " [" + o.getButtonText (0) + " | " + o.getButtonText (1) + " | " + o.getButtonText (2) + "]";
+        reply (answer);
+    };
+    const auto asked = editor->askBeforeClose (std::move (close));
+    AudioEditor::closeQuestionHook = nullptr;
+    return asked;
+}
+
+bool audioEditorHasUnsentEditsForCheck (juce::Component& panel)
+{
+    auto* editor = dynamic_cast<AudioEditor*> (&panel);
+    return editor != nullptr && editor->hasUnsentEditsForCheck();
 }
 
 std::unique_ptr<juce::Component> makeAudioEditorForFileSnapshot (AudioEngine& engine, const juce::File& file)

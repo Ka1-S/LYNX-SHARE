@@ -854,6 +854,7 @@ if(LYNX_BUILD_APP)
         src/ui/SimpleDock.cpp
         src/ui/SimpleTuner.cpp
         src/ui/HistoryPanel.cpp
+        src/ui/TextFitProbe.cpp
         src/ui/VersionsPanel.cpp
         src/ui/LyricsPanel.cpp
         src/ui/NotesPanel.cpp

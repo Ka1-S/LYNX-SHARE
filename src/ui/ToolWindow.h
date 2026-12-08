@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -28,4 +29,22 @@ void closeAllToolWindows();
 
 // The open tool window with this key, or nullptr.
 juce::DocumentWindow* findToolWindow (const juce::String& key);
+
+// Round 190wt (audit W3 UX-audioEditor-C01): content with work that would be lost (the audio editor's unsent edits)
+// answers before its tool window closes by the close button or Esc. Return false: close now; true: the content took
+// over (it asks the user) and calls `close` itself if the window should go after all.
+struct CloseGuard
+{
+    virtual ~CloseGuard() = default;
+    virtual bool askBeforeClose (std::function<void()> close) = 0;
+};
+// The tool window that holds `content` asks its guard first (as its close button does); for tests and menus.
+void requestCloseToolWindowOf (juce::Component& content);
+
+// Round 190wt (audit W3 C-workspace / K-layoutPattern "tool windows don't reopen where they were"): a tool window opens
+// where the last one of its kind was closed (the key's kind, before its first ':', e.g. "audioeditor"), at that size
+// when it is resizable; kept in the settings folder (window-places.txt), so it holds across starts. Off screen: centred.
+// The place of a kind (empty: none yet) and forgetting them all (tests).
+juce::Rectangle<int> rememberedToolWindowPlace (const juce::String& key);
+void forgetToolWindowPlaces();
 } // namespace lynx

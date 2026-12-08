@@ -36,6 +36,8 @@
 #include "engine/AudioEngine.h"
 #include "engine/FlStudio.h"
 #include "ui/BrowserComponent.h"
+#include "ui/PluginDropUi.h" // round 190wt
+#include "core/PluginDrop.h"
 #include "ui/ClipAudioPanel.h"
 #include "ui/ColourPicker.h"
 #include "ui/EditorTools.h"
@@ -447,9 +449,16 @@ public:
             {
                 g.setColour (colour::textSecondary); // (round 190oj CS-15: the hints read 3.0-3.2:1)
                 g.setFont (font (type::small));
+                // round 190wt (audit W3 K-errors: the wrong cause): a track without devices takes a drop now, and says so
+                // in Live's words
                 g.drawText (track < 0 ? tr ("Select a track in the clip grid to see its devices")
-                                      : tr ("This track has no clips yet: put a clip on it to see its devices"),
+                                      : tr ("Drop an Instrument or Sample Here"),
                             area, juce::Justification::centred, true);
+                if (emptyDropHot && track >= 0)
+                {
+                    g.setColour (colour::accent);
+                    g.drawRoundedRectangle (area.reduced (4).toFloat(), 4.0f, 2.0f);
+                }
             }
             else if (insert >= 0) // the free room after the last card shows the drop hint, as the reference does [SHOT d01]
             {
@@ -801,6 +810,10 @@ public:
     bool isInterestedInDragSource (const SourceDetails& details) override
     {
         int from = -1, slot = -1;
+        // round 190wt (audit W3 C-detailView A11 / B01 / C01): a track with no devices yet takes an instrument or an audio
+        // effect too, as Live's empty Device View does ("Drop an Instrument or Sample Here"); before, it refused every drop
+        if (insert < 0 && channel < 0)
+            return track >= 0 && (BrowserComponent::isEffectDrag (details) || BrowserComponent::isGeneratorDrag (details) || droppedSample (details).has_value());
         return insert >= 0
                && ((BrowserComponent::isBrowserDrag (details) && BrowserComponent::draggedFile (details).hasFileExtension ("fst;adv;adg"))
                    || BrowserComponent::isEffectDrag (details) || BrowserComponent::isGeneratorDrag (details)
@@ -808,6 +821,12 @@ public:
     }
     void itemDragMove (const SourceDetails& details) override
     {
+        if (insert < 0 && channel < 0) // (round 190wt: the empty view outlines itself as the drop target)
+        {
+            if (! emptyDropHot)
+                emptyDropHot = true, repaint();
+            return;
+        }
         const auto at = BrowserComponent::isGeneratorDrag (details) ? -1 : positionAt (details.localPosition.x);
         if (at != dropBefore)
         {
@@ -817,11 +836,17 @@ public:
     }
     void itemDragExit (const SourceDetails&) override
     {
+        emptyDropHot = false;
         dropBefore = -1;
         repaint();
     }
     void itemDropped (const SourceDetails& details) override
     {
+        if (insert < 0 && channel < 0)
+        {
+            dropOnEmptyTrack (details);
+            return;
+        }
         const auto position = effectPositionFor (positionAt (details.localPosition.x));
         dropBefore = -1;
         repaint();
@@ -917,6 +942,48 @@ public:
         if (! fx)
             return;
         dropEffect (std::move (*fx), position);
+    }
+
+    // a sample file from the Browser as a Sampler instrument (Live: a sample dropped there makes a Simpler)
+    static std::optional<ChannelDef> droppedSample (const SourceDetails& details)
+    {
+        if (! BrowserComponent::isBrowserDrag (details))
+            return std::nullopt;
+        const auto file = BrowserComponent::draggedFile (details);
+        if (! file.existsAsFile() || ! SampleLibrary::isSampleFile (file))
+            return std::nullopt;
+        ChannelDef c;
+        c.name = file.getFileNameWithoutExtension().toStdString();
+        c.instrument = InstrumentKind::sampler;
+        c.samplePath = file.getFullPathName().toStdString();
+        return c;
+    }
+
+    // Round 190wt: an instrument or an audio effect dropped on the Device View of a track without devices: the same as the
+    // drop on that track's column of the clip grid (plugindrop::instrumentOnSessionTrack / effectOnSessionTrack: an empty
+    // track becomes a MIDI track of a new channel, or an audio track on a free mixer track). A refused drop says why and
+    // leaves no undo step.
+    void dropOnEmptyTrack (const SourceDetails& details)
+    {
+        emptyDropHot = false;
+        dropBefore = -1;
+        repaint();
+        const auto t = track;
+        auto generator = BrowserComponent::isGeneratorDrag (details) ? BrowserComponent::draggedGenerator (details) : droppedSample (details);
+        auto fx = generator ? std::optional<EffectSlot>() : BrowserComponent::draggedEffect (details);
+        if (t < 0 || (! generator && ! fx))
+            return;
+        auto apply = [&] (Song& song) {
+            return generator ? plugindrop::instrumentOnSessionTrack (song, *generator, t) : plugindrop::effectOnSessionTrack (song, *fx, t);
+        };
+        auto trial = engine.getSong();
+        if (const auto check = apply (trial); ! check.ok())
+        {
+            ui::postHint ({ plugindropui::message (check.error), {} }, 4000);
+            return;
+        }
+        engine.editSong ([&] (Song& song) { apply (song); });
+        refresh();
     }
 
 private:
@@ -2302,6 +2369,7 @@ private:
     std::array<meters::PeakHold, 2> levels {};
 
     int track = -1, insert = -1, channel = -1, chosenInsert = -1, actionsInsert = -1;
+    bool emptyDropHot = false; // round 190wt: a drag over the Device View of a track without devices
     std::vector<int> inserts;
     std::vector<Card> cards;
     std::unique_ptr<juce::TextEditor> renameBox; // round 190vt (QW-L1): Rename's box over a title bar
@@ -4542,6 +4610,14 @@ bool DetailView::pressWindowButtonForCheck (int card) { return chain->pressWindo
 int DetailView::chainInsertForCheck() const { return chain->insertShown(); }
 double DetailView::knobValueForCheck (int card, int knob) const { return chain->knobValueForCheck (card, knob); }
 int DetailView::chainChannelForCheck() const { return chain->channelShown(); }
+bool DetailView::dropOnChainForCheck (const juce::DragAndDropTarget::SourceDetails& details)
+{
+    if (! chain->isInterestedInDragSource (details))
+        return false;
+    chain->itemDragMove (details);
+    chain->itemDropped (details);
+    return true;
+}
 bool DetailView::isFoldedForCheck (int card) const { return chain->isCardFolded (card); }
 void DetailView::toggleFoldForCheck (int card) { chain->toggleCardFold (card); }
 void DetailView::deviceLevelsForSnapshot (float left, float right) { chain->deviceLevelsForSnapshot (left, right); }

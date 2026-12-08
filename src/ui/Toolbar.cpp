@@ -20,6 +20,7 @@
 #include "ui/FrameTicker.h"
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
+#include "ui/Notices.h" // round 190wt
 #include "ui/Icons.h"
 #include "ui/PaintAB.h"
 #include "ui/Theme.h"
@@ -2418,9 +2419,20 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
         auto d = toolbarlayout::Layout::makeDefault();
         d.pins = layout.pins; // (the pinned actions are the user's: Unpin removes them)
         d.uiScale = layout.uiScale;
+        const auto before = layout;
         layout = d;
         rebuild();
         changed();
+        // round 190wt (audit W3 UX-customize-D01): a reset acted at once with no way back; the notice undoes it
+        ui::notify ({ ui::Notice::Kind::done, tr ("The toolbar is back to its default layout."), {}, tr ("Undo"),
+                      [safe = juce::Component::SafePointer<CustomizePanel> (this), before] {
+                          if (safe == nullptr)
+                              return;
+                          safe->layout = before;
+                          safe->rebuild();
+                          safe->changed();
+                      },
+                      10000, "toolbar.reset" });
     };
     oneRowSwitch.setButtonText (tr ("One row (FL single line)"));
     groupedSwitch.setButtonText (tr ("Grouped look (framed panels, steady spacing)"));
@@ -2960,6 +2972,13 @@ EditOverlay::EditOverlay (Host h, int height) : host (std::move (h)), toolbarHei
         l.uiScale = now.uiScale;
         l.pins = now.pins; // (round 190ss: the pinned actions are the user's)
         apply (l);
+        // round 190wt (audit W3 UX-customize-D01): the reset can be undone from its notice
+        ui::notify ({ ui::Notice::Kind::done, tr ("The toolbar is back to its default layout."), {}, tr ("Undo"),
+                      [safe = juce::Component::SafePointer<EditOverlay> (this), now] {
+                          if (safe != nullptr)
+                              safe->apply (now);
+                      },
+                      10000, "toolbar.reset" });
     };
     ui::setHint (resetButton, tr ("Every panel back, in the default order"));
     doneButton.setButtonText (tr ("Done"));

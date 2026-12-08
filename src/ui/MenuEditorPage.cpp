@@ -4,6 +4,7 @@
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
 #include "ui/MenuCustomUi.h"
+#include "ui/Notices.h" // round 190wt
 #include "ui/Theme.h"
 
 namespace lynx
@@ -286,22 +287,43 @@ void MenuEditorPage::setSelectedColour (int colour)
     commit();
 }
 
+// Round 190wt (audit W3 UX-customize-D01): "Reset this menu" / "Reset all menus" acted at once with no confirm and no undo,
+// while the Shortcut manager asks first. The reset stays one click (as LYNX's other resets); its notice undoes it.
+void MenuEditorPage::offerUndo (const juce::String& text, menucustom::Store before)
+{
+    ui::notify ({ ui::Notice::Kind::done, text, {}, tr ("Undo"),
+                  [safe = juce::Component::SafePointer<MenuEditorPage> (this), before = std::move (before)] {
+                      menuui::store() = before;
+                      menuui::save();
+                      if (safe == nullptr)
+                          return;
+                      if (safe->host.changed)
+                          safe->host.changed();
+                      safe->reload();
+                  },
+                  10000, "menus.reset" });
+}
+
 void MenuEditorPage::resetMenu()
 {
+    auto before = menuui::store();
     menuui::store().reset (menuId);
     menuui::save();
     if (host.changed)
         host.changed();
     reload();
+    offerUndo (tr ("This menu is back to LYNX's own."), std::move (before));
 }
 
 void MenuEditorPage::resetAll()
 {
+    auto before = menuui::store();
     menuui::store() = {};
     menuui::save();
     if (host.changed)
         host.changed();
     reload();
+    offerUndo (tr ("Every menu is back to LYNX's own."), std::move (before));
 }
 
 void MenuEditorPage::refreshButtons()

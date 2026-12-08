@@ -1,13 +1,62 @@
 #include "core/EscClose.h"
 #include "ui/ToolWindow.h"
 
+#include "platform/Paths.h"
 #include "ui/Theme.h"
 #include "ui/WindowOwner.h"
+
+#include <map>
 
 namespace lynx
 {
 namespace
 {
+// round 190wt: where each kind of tool window was last closed (kind = the key up to its first ':')
+juce::String placeKind (const juce::String& key) { return key.upToFirstOccurrenceOf (":", false, false); }
+juce::File placesFile() { return platform::settingsFile ("window-places.txt"); }
+std::map<juce::String, juce::Rectangle<int>>& places()
+{
+    static std::map<juce::String, juce::Rectangle<int>> map;
+    static bool read = false;
+    if (! read)
+    {
+        read = true;
+        juce::StringArray lines;
+        lines.addLines (placesFile().loadFileAsString());
+        for (const auto& line : lines)
+        {
+            juce::StringArray parts;
+            parts.addTokens (line, "\t", "");
+            if (parts.size() == 5 && parts[0].isNotEmpty())
+                map[parts[0]] = { parts[1].getIntValue(), parts[2].getIntValue(), parts[3].getIntValue(), parts[4].getIntValue() };
+        }
+    }
+    return map;
+}
+void rememberPlace (const juce::String& key, juce::Rectangle<int> bounds)
+{
+    if (key.isEmpty() || bounds.isEmpty())
+        return;
+    auto& map = places();
+    if (map[placeKind (key)] == bounds)
+        return;
+    map[placeKind (key)] = bounds;
+    juce::StringArray lines;
+    for (const auto& [kind, r] : map)
+        lines.add (kind + "\t" + juce::String (r.getX()) + "\t" + juce::String (r.getY()) + "\t" + juce::String (r.getWidth()) + "\t" + juce::String (r.getHeight()));
+    placesFile().replaceWithText (lines.joinIntoString ("\n") + "\n");
+}
+
+// the guard of a tool window's content (the content itself, or what its scrolling wrapper shows)
+CloseGuard* guardOf (juce::Component* content)
+{
+    if (auto* guard = dynamic_cast<CloseGuard*> (content))
+        return guard;
+    if (auto* viewport = dynamic_cast<juce::Viewport*> (content))
+        return dynamic_cast<CloseGuard*> (viewport->getViewedComponent());
+    return nullptr;
+}
+
 class ToolWindow final : public juce::DocumentWindow
 {
 public:
@@ -20,7 +69,19 @@ public:
 
     ~ToolWindow() override { all().removeFirstMatchingValue (this); }
 
-    void closeButtonPressed() override { closeSoon(); }
+    void closeButtonPressed() override { requestClose(); }
+
+    // round 190wt: the content's guard first (the audio editor asks about unsent edits)
+    void requestClose()
+    {
+        auto* guard = guardOf (getContentComponent());
+        if (guard == nullptr
+            || ! guard->askBeforeClose ([safe = juce::Component::SafePointer<ToolWindow> (this)] {
+                   if (safe != nullptr)
+                       safe->closeSoon();
+               }))
+            closeSoon();
+    }
 
     // #244 follow-up (hotfix 0.1.31.2, round 190ra; Linux COSMIC / Wayland): a window manager that activates the new window
     // only after openToolWindow returned (XWayland under a Wayland compositor) left the caret out of the search box: the
@@ -54,7 +115,7 @@ public:
     {
         if (k == juce::KeyPress::escapeKey && escclose::enabled()) // (issue #217: the switch keeps it open)
         {
-            closeSoon();
+            requestClose();
             return true;
         }
         return juce::DocumentWindow::keyPressed (k);
@@ -67,6 +128,8 @@ public:
         // The main window takes the activation first, as a closing plugin window does (round 165q).
         if (isActiveWindow())
             activateMainWindow();
+        if (isVisible() && ! isMinimised() && ! isFullScreen())
+            rememberPlace (key, getBounds()); // (round 190wt: it reopens here)
         setVisible (false);
         juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<juce::Component> (this)] { delete safe.getComponent(); });
     }
@@ -128,6 +191,15 @@ juce::DocumentWindow* openToolWindow (std::unique_ptr<juce::Component> content, 
         window->setCentrePosition (main->getScreenBounds().getCentre());
     else
         window->centreWithSize (window->getWidth(), window->getHeight());
+    // round 190wt: where the last window of its kind was (FL reopens its windows where they were), when that is still on a
+    // screen; a resizable one at that size too
+    if (const auto place = rememberedToolWindowPlace (key); ! place.isEmpty())
+    {
+        auto wanted = resizable ? place : place.withSize (window->getWidth(), window->getHeight());
+        const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (wanted);
+        if (display != nullptr && display->userArea.intersects (wanted.withHeight (juce::jmin (wanted.getHeight(), 40))))
+            window->setBounds (wanted.constrainedWithin (display->userArea));
+    }
 
     window->setVisible (true);
     keepAboveMainWindow (*window);
@@ -140,6 +212,27 @@ juce::DocumentWindow* openToolWindow (std::unique_ptr<juce::Component> content, 
                 focusMarked (*safe);
         });
     return window;
+}
+
+void requestCloseToolWindowOf (juce::Component& content)
+{
+    if (auto* window = content.findParentComponentOfClass<ToolWindow>())
+        window->requestClose();
+}
+
+juce::Rectangle<int> rememberedToolWindowPlace (const juce::String& key)
+{
+    if (key.isEmpty())
+        return {};
+    const auto& map = places();
+    const auto it = map.find (placeKind (key));
+    return it != map.end() ? it->second : juce::Rectangle<int>();
+}
+
+void forgetToolWindowPlaces()
+{
+    places().clear();
+    placesFile().deleteFile();
 }
 
 void closeToolWindowOf (juce::Component& content)

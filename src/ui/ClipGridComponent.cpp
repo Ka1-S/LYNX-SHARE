@@ -162,7 +162,8 @@ class ClipGridComponent final : public juce::Component,
                                 public mapmode::SpotSource,
                                 public juce::DragAndDropTarget,
                                 public juce::FileDragAndDropTarget,
-                                private juce::ComponentMovementWatcher
+                                private juce::ComponentMovementWatcher,
+                                private juce::ScrollBar::Listener
 {
 public:
     explicit ClipGridComponent (AudioEngine& e) : juce::ComponentMovementWatcher (this), engine (e)
@@ -170,6 +171,14 @@ public:
         setWantsKeyboardFocus (true);
         setTitle (tr ("Clip grid"));
         setAccessible (true);
+        // round 190wt (audit W3 C-clipGrid A04, ledger session-070): Live's Session View scrolls with bars at the bottom of the
+        // tracks and right of the scenes; the grid had none, so tracks past the width were reachable only by Shift + wheel
+        for (auto* bar : { &hScroll, &vScroll })
+        {
+            bar->setAutoHide (true);
+            bar->addListener (this);
+            addChildComponent (*bar);
+        }
         for (auto* b : { &stopAll, &backToPlaylist, &grooves, &mixerButton })
         {
             addAndMakeVisible (*b);
@@ -1325,6 +1334,8 @@ private:
 
     AudioEngine& engine;
     juce::TextButton stopAll, backToPlaylist, grooves, mixerButton;
+    juce::ScrollBar hScroll { false }, vScroll { true }; // round 190wt
+    bool scrollBarsUpdating = false;
     std::unique_ptr<SessionMixerComponent> mixer;
     RingButton sessionRecord;
     juce::ComboBox globalQuant;
@@ -1691,6 +1702,31 @@ public:
         scrollX = juce::jlimit (0, juce::jmax (0, shownColumns() * columnWidth - cells.getWidth()), scrollX);
         scrollY = juce::jlimit (0, juce::jmax (0, rowCount() * rowHeight - cells.getHeight()), scrollY);
         syncMixer();
+        updateScrollBars();
+    }
+    // round 190wt: the bars follow the grid (thin, over the cells' bottom / right edge; hidden when everything fits)
+    void updateScrollBars()
+    {
+        const auto cells = cellArea();
+        const auto thickness = 8;
+        const auto contentW = shownColumns() * (int) columnWidth, contentH = rowCount() * (int) rowHeight;
+        const juce::ScopedValueSetter<bool> quiet (scrollBarsUpdating, true);
+        hScroll.setBounds (cells.getX(), cells.getBottom() - thickness, juce::jmax (0, cells.getWidth() - (contentH > cells.getHeight() ? thickness : 0)), thickness);
+        vScroll.setBounds (cells.getRight() - thickness, cells.getY(), thickness, juce::jmax (0, cells.getHeight() - (contentW > cells.getWidth() ? thickness : 0)));
+        hScroll.setRangeLimits (0.0, (double) juce::jmax (contentW, cells.getWidth()), juce::dontSendNotification);
+        hScroll.setCurrentRange ((double) scrollX, (double) cells.getWidth(), juce::dontSendNotification);
+        vScroll.setRangeLimits (0.0, (double) juce::jmax (contentH, cells.getHeight()), juce::dontSendNotification);
+        vScroll.setCurrentRange ((double) scrollY, (double) cells.getHeight(), juce::dontSendNotification);
+        hScroll.setSingleStepSize ((double) (int) columnWidth);
+        vScroll.setSingleStepSize ((double) (int) rowHeight);
+    }
+    void scrollBarMoved (juce::ScrollBar* bar, double start) override
+    {
+        if (scrollBarsUpdating)
+            return;
+        (bar == &hScroll ? scrollX : scrollY) = juce::roundToInt (start);
+        clampScroll();
+        repaint();
     }
     void revealSelection()
     {

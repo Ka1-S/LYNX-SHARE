@@ -135,6 +135,11 @@ constexpr int screenOption = 1;
 // Editor combo: id 1 = "Follow global", id i + 2 = options()[i]. Global combo: id i + 1.
 constexpr int followId = 1;
 juce::String mainText(); // "Main: Line": the editors' entry that follows the toolbar snap, by its current name
+// Round 190wt (audit W3 K-typography, K-lang-ko / zh): an option's name without its note in parentheses ("Line (follows
+// zoom)" -> "Line"), in every language: the note may open with " (", "(" (Korean: "선(줌을 따름)") or a fullwidth "（"
+// (Chinese / Japanese: "线（跟随缩放）"). Before, only " (" was cut, so the CJK short forms kept the whole note and the
+// snap boxes cut them.
+juce::String shortName (const juce::String& translatedName);
 void fillEditorBox (juce::ComboBox& box);
 void fillGlobalBox (juce::ComboBox& box);
 

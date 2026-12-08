@@ -1,0 +1,464 @@
+    // Round 190wt (0.1.35 UX fix batch 5, audit W3 /mnt/e/lynx-work/audit035/GAPS-W3.md): windows, design and usability.
+    // Included in the app class of Main.cpp; --round190wttest <report> [<shot prefix>], --selftest "round190wt", and the
+    // text-fit gate --textfitgate <outdir> [langs] [--baseline <tsv>] (tests/textfit-baseline.tsv). Every modal it could
+    // open is answered by a hook (the audio editor's close question) or closed before it returns.
+
+    // ---- the text-fit gate: the windows of the audit's --windowshots route, an empty project, 1600 x 900, in `lang`;
+    // every cut text (widgets and painted text, checkTextFit + ui/TextFitProbe) once per window
+    juce::StringArray textFitGate190wt (const juce::String& lang, const juce::File& shotsFolder = {})
+    {
+        using namespace lynx;
+        i18n::apply (lang);
+        textFitLog().clear();
+        {
+            AudioEngine offline (false);
+            MainComponent ui (offline, false);
+            ui.setSize (1600, 900);
+            offline.dispatchPendingMessages();
+            ui.waitForBrowserForSnapshot();
+            const auto look = [&] (juce::Component& c, const juce::String& id) {
+                if (c.getWidth() <= 0 || c.getHeight() <= 0)
+                    return;
+                if (shotsFolder != juce::File())
+                    saveSnapshot (c, shotsFolder.getChildFile (lang + "-" + id + ".png").getFullPathName());
+                else
+                    checkTextFit (c, id);
+            };
+            ui.showDesktopForSnapshot (false);
+            offline.dispatchPendingMessages();
+            look (ui, "desktop");
+            const std::pair<int, const char*> tabs[] = { { 0, "channel-rack" }, { 1, "piano-roll" }, { 2, "playlist" }, { 3, "mixer" } };
+            for (const auto& [tab, id] : tabs)
+            {
+                ui.selectTabForSnapshot (tab);
+                offline.dispatchPendingMessages();
+                look (ui, id);
+            }
+            ui.showDesktopForSnapshot (true);
+            offline.dispatchPendingMessages();
+            look (ui, "desktop-panels");
+            look (ui.getBrowserForSnapshot(), "browser");
+            ui.togglePluginPickerForSnapshot();
+            offline.dispatchPendingMessages();
+            if (auto* picker = ui.pluginPickerForSnapshot())
+                look (*picker, "plugin-picker");
+            ui.togglePluginPickerForSnapshot();
+            ui.showDesktopForSnapshot (false);
+            ui.selectTabForSnapshot (2);
+            ui.setLayoutStyle (layoutstyle::Style::clipLaunch);
+            offline.dispatchPendingMessages();
+            ui.resized();
+            look (ui, "layout-cliplaunch");
+            ui.setLayoutStyle (layoutstyle::Style::pattern);
+            offline.dispatchPendingMessages();
+            ui.selectTabForSnapshot (2);
+            ui.setLayoutStyle (layoutstyle::Style::simple);
+            offline.dispatchPendingMessages();
+            if (auto* simple = ui.getSimpleWorkflowForSnapshot())
+            {
+                simple->hideChooser();
+                offline.dispatchPendingMessages();
+            }
+            ui.resized();
+            look (ui, "layout-simple");
+            ui.setLayoutStyle (layoutstyle::Style::pattern);
+            offline.dispatchPendingMessages();
+            ui.showDesktopForSnapshot (false);
+            // a Sampler channel's settings window (FL's Channel settings: the "File" / "RANGE" captions)
+            offline.editSong ([] (Song& s) {
+                if (s.channels.empty())
+                    s.channels.emplace_back();
+                s.channels[0].instrument = InstrumentKind::sampler;
+            }, false);
+            if (auto panel = makeChannelSettingsPanel (offline, 0))
+            {
+                juce::Component frame;
+                frame.setSize (panel->getWidth(), panel->getHeight());
+                frame.addAndMakeVisible (*panel);
+                panel->setTopLeftPosition (0, 0);
+                look (frame, "channel-settings");
+            }
+            const std::pair<SettingsPage, const char*> pages[] = { { SettingsPage::audio, "settings-audio" },     { SettingsPage::general, "settings-general" },
+                                                                   { SettingsPage::files, "settings-files" },     { SettingsPage::extras, "settings-extras" },
+                                                                   { SettingsPage::project, "settings-project" } };
+            for (const auto& [page, id] : pages)
+            {
+                auto panel = makeSettingsPanel (offline, page);
+                if (panel == nullptr)
+                    continue;
+                juce::Component frame;
+                frame.setSize (panel->getWidth(), panel->getHeight());
+                frame.addAndMakeVisible (*panel);
+                panel->setTopLeftPosition (0, 0);
+                look (frame, id);
+            }
+            closeAllToolWindows();
+        }
+        auto lines = textFitLog();
+        textFitLog().clear();
+        i18n::apply ("en");
+        return lines;
+    }
+
+    // The committed counts (tests/textfit-baseline.tsv: lang <TAB> count); -1 when the language has no row
+    static int textFitBaseline190wt (const juce::File& file, const juce::String& lang)
+    {
+        juce::StringArray lines;
+        lines.addLines (file.loadFileAsString());
+        for (const auto& line : lines)
+            if (line.upToFirstOccurrenceOf ("\t", false, false).trim() == lang)
+                return line.fromFirstOccurrenceOf ("\t", false, false).trim().getIntValue();
+        return -1;
+    }
+
+    // --textfitgate <outdir> [langs|all] [--baseline <tsv>]: per language <outdir>/<lang>-textfit.txt and report.txt
+    // (lang count baseline verdict); result FAIL when a language cuts more texts than its baseline row.
+    bool runTextFitGate190wt (const juce::File& outdir, juce::String langs, const juce::File& baseline, bool shots)
+    {
+        using namespace lynx;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        outdir.createDirectory();
+        juce::StringArray list;
+        if (langs.isEmpty() || langs == "all")
+            for (const auto& l : i18n::languages())
+                list.add (l.id);
+        else
+            list.addTokens (langs, ",", "");
+        list.removeEmptyStrings();
+        juce::StringArray report { "lang\tcount\tbaseline\tverdict" };
+        auto ok = true;
+        for (const auto& lang : list)
+        {
+            const auto lines = textFitGate190wt (lang, shots ? outdir : juce::File());
+            outdir.getChildFile (lang + "-textfit.txt").replaceWithText (lines.joinIntoString ("\n") + "\n");
+            const auto base = baseline.existsAsFile() ? textFitBaseline190wt (baseline, lang) : -1;
+            const auto fine = base < 0 || lines.size() <= base;
+            ok = ok && fine;
+            report.add (lang + "\t" + juce::String (lines.size()) + "\t" + juce::String (base) + "\t" + (fine ? "ok" : "MORE CUTS"));
+        }
+        report.add (juce::String ("result=") + (ok ? "OK" : "FAIL"));
+        outdir.getChildFile ("report.txt").replaceWithText (report.joinIntoString ("\n") + "\n");
+        juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+        return ok;
+    }
+
+    juce::String round190wtCheck (juce::String& log, const juce::String& shots = {})
+    {
+        using namespace lynx;
+        juce::String result = "OK";
+        const auto check = [&] (const juce::String& what, bool ok, const juce::String& detail = {}) {
+            log << (ok ? "ok   " : "FAIL ") << what << (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()) << "\n";
+            if (! ok && result == "OK")
+                result = "ERROR " + what;
+        };
+#if ! (JUCE_LINUX || JUCE_WINDOWS)
+        juce::ignoreUnused (shots);
+        log << "skipped on this platform (the check pumps the message queue)\n";
+        return result;
+#else
+        const auto settle = [] (int ms) {
+            const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+            do
+            {
+                for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                juce::Thread::sleep (2);
+            } while (juce::Time::getMillisecondCounter() < end);
+        };
+        const auto closeModals = [&settle] {
+            juce::PopupMenu::dismissAllActiveMenus();
+            for (int k = 0; k < 20; ++k)
+                if (auto* modal = juce::Component::getCurrentlyModalComponent())
+                    modal->exitModalState (0);
+            settle (40);
+        };
+        const auto mouseOn = [] (juce::Component& target, juce::Point<int> p, juce::ModifierKeys mods) {
+            auto source = juce::Desktop::getInstance().getMainMouseSource();
+            const auto now = juce::Time::getCurrentTime();
+            return juce::MouseEvent (source, p.toFloat(), mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &target, &target, now, p.toFloat(), now, 1, false);
+        };
+        const auto shoot = [&shots] (juce::Component& c, const juce::String& name) {
+            if (shots.isNotEmpty())
+                saveSnapshot (c, shots + "-" + name + ".png");
+        };
+        std::function<juce::Component* (juce::Component&, std::function<bool (juce::Component&)>)> findIn
+            = [&findIn] (juce::Component& root, std::function<bool (juce::Component&)> wanted) -> juce::Component* {
+            for (auto* child : root.getChildren())
+            {
+                if (wanted (*child))
+                    return child;
+                if (auto* found = findIn (*child, wanted))
+                    return found;
+            }
+            return nullptr;
+        };
+
+        // ============ item 4: the snap box's short form in every language (EditorTools.cpp grid::shortName)
+        {
+            check ("4 short form: English \"Line (follows zoom)\" -> \"Line\"", grid::shortName ("Line (follows zoom)") == "Line");
+            check ("4 short form: Korean without a space before the note", grid::shortName (juce::String::fromUTF8 ("\xec\x84\xa0(\xec\xa4\x8c\xec\x9d\x84 \xeb\x94\xb0\xeb\xa6\x84)"))
+                                                                             == juce::String::fromUTF8 ("\xec\x84\xa0"));
+            check ("4 short form: Chinese fullwidth parenthesis", grid::shortName (juce::String::fromUTF8 ("\xe7\xba\xbf\xef\xbc\x88\xe8\xb7\x9f\xe9\x9a\x8f\xe7\xbc\xa9\xe6\x94\xbe\xef\xbc\x89"))
+                                                                     == juce::String::fromUTF8 ("\xe7\xba\xbf"));
+            check ("4 short form: a name without a note stays whole", grid::shortName ("1/4 step") == "1/4 step");
+            for (const auto* lang : { "ko", "zh-Hans", "zh-Hant", "ja" })
+            {
+                i18n::apply (lang);
+                const auto main = grid::mainText();
+                const auto full = tr ("Line (follows zoom)");
+                check (juce::String ("4 \"Main: Line\" in ") + lang + " has no note in parentheses", ! main.containsAnyOf (juce::String::fromUTF8 ("(\xef\xbc\x88")) && main.isNotEmpty(),
+                       main + " / " + full);
+            }
+            i18n::apply ("en");
+        }
+
+        // ============ item 2: History, a right-click no longer goes to the step; Enter does; resets can be undone
+        {
+            AudioEngine offline (false);
+            for (int i = 0; i < 4; ++i)
+                offline.editSong ([i] (Song& s) { s.bpm = 100.0 + i; });
+            settle (20);
+            const auto steps = offline.getHistorySize();
+            const auto position = offline.getHistoryPosition();
+            auto panel = makeHistoryPanel (offline);
+            panel->setSize (340, 420);
+            auto* list = dynamic_cast<juce::ListBox*> (findIn (*panel, [] (juce::Component& c) { return dynamic_cast<juce::ListBox*> (&c) != nullptr; }));
+            check ("2 History panel has its list", list != nullptr && list->getListBoxModel() != nullptr);
+            if (list != nullptr && list->getListBoxModel() != nullptr && steps >= 3)
+            {
+                auto* model = list->getListBoxModel();
+                const auto row = 1; // (oldest first by default: row 1 = step 1, before the current one)
+                model->listBoxItemClicked (row, mouseOn (*list, { 20, 30 }, juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier | juce::ModifierKeys::popupMenuClickModifier)));
+                settle (30);
+                check ("2 a right-click on a History row keeps the project where it is", offline.getHistoryPosition() == position,
+                       juce::String (offline.getHistoryPosition()) + " vs " + juce::String (position));
+                closeModals();
+                model->listBoxItemClicked (row, mouseOn (*list, { 20, 30 }, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier)));
+                settle (30);
+                check ("2 a left-click goes to that step", offline.getHistoryPosition() != position, juce::String (offline.getHistoryPosition()));
+                model->returnKeyPressed (list->getNumRows() - 1);
+                settle (30);
+                check ("2 Enter on a row goes to that step", offline.getHistoryPosition() == position, juce::String (offline.getHistoryPosition()));
+            }
+            // the reset of Customize › Menus can be undone from its notice
+            {
+                MainComponent ui (offline, false);
+                ui.setSize (1400, 800);
+                ui.setVisible (true);
+                ui::addNoticeHost (&ui);
+                auto saved = menuui::store();
+                menuui::store().menus["File"].ordered = true;
+                MenuEditorPage page ({ [] (const std::string&) { juce::PopupMenu m; m.addItem ("A", [] {}); return m; }, [] {} });
+                page.setSize (600, 400);
+                page.resetAll();
+                settle (40);
+                check ("2 Reset all menus empties the menus", menuui::store().isEmpty());
+                juce::Button* undo = nullptr;
+                for (int i = 0; i < ui::shownNoticeCount() && undo == nullptr; ++i)
+                    if (auto* card = ui::shownNotice (i))
+                        undo = dynamic_cast<juce::Button*> (findIn (*card, [] (juce::Component& c) { return c.getComponentID() == "notice.action"; }));
+                check ("2 ... and its notice offers Undo", undo != nullptr);
+                if (undo != nullptr)
+                {
+                    undo->triggerClick();
+                    settle (60);
+                    check ("2 ... which brings the menus back", ! menuui::store().isEmpty());
+                }
+                ui::clearNotices();
+                ui::removeNoticeHost (&ui);
+                menuui::store() = saved;
+                menuui::save();
+            }
+        }
+
+        // ============ item 1: the audio editor asks before it drops edits (Send to channel / Save as..., Discard, Cancel)
+        {
+            AudioEngine offline (false);
+            const auto wav = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lynx-190wt-edit.wav");
+            {
+                juce::AudioBuffer<float> buffer (1, 4410);
+                for (int i = 0; i < buffer.getNumSamples(); ++i)
+                    buffer.setSample (0, i, (float) i / (float) buffer.getNumSamples());
+                wav.deleteFile();
+                juce::WavAudioFormat format;
+                if (auto stream = std::unique_ptr<juce::OutputStream> (wav.createOutputStream()))
+                    if (auto writer = std::unique_ptr<juce::AudioFormatWriter> (format.createWriterFor (stream.get(), 44100.0, 1, 16, {}, 0)))
+                    {
+                        stream.release();
+                        writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
+                    }
+            }
+            offline.editSong ([&wav] (Song& s) {
+                if (s.channels.empty())
+                    s.channels.emplace_back();
+                s.channels[0].name = "Kick";
+                s.channels[0].instrument = InstrumentKind::sampler;
+                s.channels[0].samplePath = wav.getFullPathName().toStdString();
+            }, false);
+            auto editor = makeAudioEditorPanel (offline, 0, -1, false);
+            check ("1 an audio editor on the channel's sample", editor != nullptr);
+            if (editor != nullptr)
+            {
+                juce::String question;
+                auto closed = 0;
+                check ("1 without edits it closes at once", ! audioEditorCloseForCheck (*editor, false, 0, question, [&closed] { ++closed; }));
+                const auto askedCancel = audioEditorCloseForCheck (*editor, true, 0, question, [&closed] { ++closed; });
+                check ("1 with an edit it asks first", askedCancel && question.contains ("Kick") && question.contains (tr ("Send to channel"))
+                                                           && question.contains (tr ("Discard")) && question.contains (tr ("Cancel")), question);
+                check ("1 Cancel keeps the window and the edits", closed == 0 && audioEditorHasUnsentEditsForCheck (*editor));
+                audioEditorCloseForCheck (*editor, false, 1, question, [&closed] { ++closed; });
+                settle (30);
+                const auto path = juce::String::fromUTF8 (offline.getSong().channels[0].samplePath.c_str());
+                check ("1 Send to channel: the channel plays the edited audio, then the window closes",
+                       closed == 1 && path != wav.getFullPathName() && ! audioEditorHasUnsentEditsForCheck (*editor), path);
+                audioEditorCloseForCheck (*editor, true, 2, question, [&closed] { ++closed; });
+                check ("1 Discard closes without sending", closed == 2 && juce::String::fromUTF8 (offline.getSong().channels[0].samplePath.c_str()) == path);
+                juce::File (path).deleteFile();
+            }
+            editor.reset();
+            wav.deleteFile();
+        }
+
+        // ============ item 3: the Device View takes the first drop on a track without devices (Live)
+        {
+            AudioEngine offline (false);
+            MainComponent ui (offline, false);
+            ui.setSize (1600, 900);
+            ui.setVisible (true);
+            const auto shownBefore = DetailView::shownSetting;
+            const auto devicesBefore = DetailView::devicesPage;
+            DetailView::shownSetting = true;
+            DetailView::devicesPage = true;
+            ui.setClipLaunchWorkflow (true);
+            settle (40);
+            ui.resized();
+            if (auto* detail = ui.getDetailViewForSnapshot())
+            {
+                const auto track = trackmodes::firstFreeTrack (offline.getSong());
+                detail->showSelection (track, 0);
+                detail->setPage (DetailView::Page::devices);
+                settle (40);
+                check ("3 an empty track: no chain shown", detail->chainInsertForCheck() < 0 && detail->chainChannelForCheck() < 0,
+                       "track " + juce::String (track));
+                shoot (*detail, "device-view-empty");
+                BrowserComponent::setDraggedPluginForCheck (nullptr, [] { return std::optional<EffectSlot> (makeEffectSlot (EffectKind::eq)); });
+                const juce::var fxDrag (juce::String (BrowserComponent::effectDragDescription) + "|EQ");
+                const auto taken = detail->dropOnChainForCheck ({ fxDrag, nullptr, { 40, 40 } });
+                settle (40);
+                const auto chain = detailchain::forTrack (offline.getSong(), track);
+                check ("3 the empty Device View takes an audio effect", taken && chain.insert > 0, "insert " + juce::String (chain.insert));
+                check ("3 ... into that track's chain",
+                       chain.insert > 0 && ! offline.getSong().mixer[(std::size_t) chain.insert].effects.empty()
+                           && offline.getSong().mixer[(std::size_t) chain.insert].effects.back().kind == EffectKind::eq);
+                const auto other = trackmodes::firstFreeTrack (offline.getSong());
+                detail->showSelection (other, 0);
+                settle (40);
+                BrowserComponent::setDraggedPluginForCheck ([] {
+                    ChannelDef c;
+                    c.name = "Synth";
+                    c.instrument = InstrumentKind::synth;
+                    return std::optional<ChannelDef> (c);
+                }, nullptr);
+                const juce::var genDrag (juce::String (BrowserComponent::generatorDragDescription) + "|Synth");
+                const auto channelsBefore = offline.getSong().channels.size();
+                const auto tookInstrument = detail->dropOnChainForCheck ({ genDrag, nullptr, { 40, 40 } });
+                settle (40);
+                check ("3 ... and an instrument (a new MIDI track)", tookInstrument && offline.getSong().channels.size() == channelsBefore + 1
+                                                                       && detailchain::forTrack (offline.getSong(), other).channel >= 0);
+                BrowserComponent::setDraggedPluginForCheck (nullptr, nullptr);
+            }
+            else
+                check ("3 the Clip-launch layout has its Detail View", false);
+
+            // ============ item 7: the clip grid scrolls with bars (Live's Session View), so no track hides past the edge
+            if (auto* grid = ui.getClipGridForSnapshot())
+            {
+                const auto oldBounds = grid->getBounds();
+                grid->setSize (460, 260);
+                settle (30);
+                juce::ScrollBar* horizontal = nullptr;
+                for (auto* child : grid->getChildren())
+                    if (auto* bar = dynamic_cast<juce::ScrollBar*> (child); bar != nullptr && ! bar->isVertical())
+                        horizontal = bar;
+                check ("7 the grid has a horizontal scroll bar", horizontal != nullptr);
+                if (horizontal != nullptr)
+                {
+                    check ("7 ... shown when the tracks are wider than the grid", horizontal->isVisible() && horizontal->getWidth() > 0,
+                           horizontal->getBounds().toString() + " range " + juce::String (horizontal->getMaximumRangeLimit()));
+                    const auto before = clipGridCellForSnapshot (*grid, 0, 0, 0).getX();
+                    horizontal->setCurrentRangeStart (horizontal->getMaximumRangeLimit());
+                    settle (20);
+                    const auto after = clipGridCellForSnapshot (*grid, 0, 0, 0).getX();
+                    check ("7 ... and dragging it scrolls the tracks", after < before, juce::String (before) + " -> " + juce::String (after));
+                    shoot (*grid, "clip-grid-scrollbar");
+                    horizontal->setCurrentRangeStart (0.0);
+                }
+                grid->setBounds (oldBounds);
+                settle (20);
+            }
+            DetailView::shownSetting = shownBefore;
+            DetailView::devicesPage = devicesBefore;
+            ui.setClipLaunchWorkflow (false);
+            settle (20);
+        }
+
+        // ============ item 8: a tool window reopens where it was
+        {
+            forgetToolWindowPlaces();
+            auto content = std::make_unique<juce::Component>();
+            content->setSize (300, 200);
+            if (auto* window = openToolWindow (std::move (content), "190wt", "check190wt:a", true))
+            {
+                window->setBounds (123, 145, 360, 240);
+                auto* inside = window->getContentComponent();
+                closeToolWindowOf (*inside);
+                settle (60);
+                const auto place = rememberedToolWindowPlace ("check190wt:b");
+                check ("8 a closed tool window's place is kept for its kind", place == juce::Rectangle<int> (123, 145, 360, 240), place.toString());
+                auto again = std::make_unique<juce::Component>();
+                again->setSize (300, 200);
+                if (auto* reopened = openToolWindow (std::move (again), "190wt", "check190wt:b", true))
+                {
+                    const auto display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (place);
+                    const auto onScreen = display != nullptr && display->userArea.contains (place);
+                    check ("8 ... and the next one of its kind opens there", ! onScreen || reopened->getBounds() == place, reopened->getBounds().toString());
+                    closeToolWindowOf (*reopened->getContentComponent());
+                    settle (40);
+                }
+            }
+            forgetToolWindowPlaces();
+        }
+
+        // ============ item 5: the text-fit check sees painted text, and English stays within its gate
+        {
+            juce::Component box;
+            struct Painted final : juce::Component
+            {
+                void paint (juce::Graphics& g) override
+                {
+                    g.setFont (theme::font (14.0f));
+                    g.drawText ("A much too long caption for this box", getLocalBounds(), juce::Justification::centredLeft, true);
+                    textcache::drawText (g, theme::fitMiddle ("Insert 1 with a long name", g.getCurrentFont(), 40.0f), juce::Rectangle<int> (0, 20, 40, 18),
+                                         juce::Justification::centredLeft, false);
+                }
+            } painted;
+            box.setSize (200, 60);
+            painted.setBounds (0, 0, 60, 40);
+            painted.setName ("painted");
+            box.addAndMakeVisible (painted);
+            const auto cuts = textfit::paintedCuts (box);
+            const auto has = [&cuts] (const char* kind) { return std::any_of (cuts.begin(), cuts.end(), [kind] (const auto& c) { return c.kind == kind; }); };
+            check ("5 the probe sees a painted ellipsis", has ("ellipsis"), juce::String ((int) cuts.size()));
+            check ("5 the probe sees FL's middle ellipsis", has ("middle"));
+            check ("5 ... and names the component that drew them",
+                   ! cuts.empty() && std::all_of (cuts.begin(), cuts.end(), [&painted] (const auto& c) { return c.component == &painted; }));
+            const auto baseline = juce::File::getCurrentWorkingDirectory().getChildFile ("tests/textfit-baseline.tsv");
+            const auto lines = textFitGate190wt ("en");
+            const auto base = baseline.existsAsFile() ? textFitBaseline190wt (baseline, "en") : -1;
+            check ("5 English text-fit gate: no more cut texts than tests/textfit-baseline.tsv", base < 0 || lines.size() <= base,
+                   juce::String (lines.size()) + " cut, baseline " + juce::String (base) + (lines.size() > base ? ": " + lines.joinIntoString ("; ").substring (0, 600) : juce::String()));
+            log << "     (English cuts: " << lines.size() << ")\n";
+        }
+        closeModals();
+        return result;
+#endif
+    }

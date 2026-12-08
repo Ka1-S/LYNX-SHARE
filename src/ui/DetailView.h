@@ -151,6 +151,8 @@ public:
     int chainInsertForCheck() const;
     double knobValueForCheck (int card, int knob) const; // (hotfix 0.1.31.1: the value a card's knob shows; -100: none)
     int chainChannelForCheck() const;
+    // round 190wt: a drag dropped on the Device View's chain (false: the chain refused it)
+    bool dropOnChainForCheck (const juce::DragAndDropTarget::SourceDetails& details);
     bool isFoldedForCheck (int card) const;
     void toggleFoldForCheck (int card);
     void deviceLevelsForSnapshot (float left, float right); // round 190lr (DL-87): every device meter at these peaks
