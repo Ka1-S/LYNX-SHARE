@@ -147,9 +147,11 @@ TEST (poly190lj_dialog_settings)
     CHECK (harmony.size() == dialog.size() && harmony.size() == 3);
     for (std::size_t i = 0; i < std::min (harmony.size(), dialog.size()); ++i)
         CHECK (harmony[i].key == dialog[i].key && harmony[i].start == dialog[i].start && harmony[i].end == dialog[i].end && dialog[i].bends.empty());
-    ConvertOptions mono;
+    ConvertOptions mono; // (the dialog sets the Melody item's thresholds when one note at a time is picked: round 190wr)
     mono.polyphonic = false;
     mono.minNoteMs = 50.0;
+    mono.noteSensitivity = fewerGhostsNoteSensitivity;
+    mono.splitSensitivity = fewerGhostsSplitSensitivity;
     const auto melody = transcribe (pg, Mode::melody), one = transcribe (pg, mono);
     CHECK (melody.size() == one.size() && ! one.empty());
     for (std::size_t i = 0; i < std::min (melody.size(), one.size()); ++i)

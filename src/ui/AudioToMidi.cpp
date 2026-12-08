@@ -474,6 +474,12 @@ void detectClip (AudioEngine& engine, int clipIndex, std::function<void (std::ve
 {
     Request request;
     request.mode = a2m::Mode::harmony;
+    // (round 190wr: the chord lane keeps the thresholds its chords were measured with, 0.7 / 0.4 — "Fewer ghost notes" —
+    // while Convert to MIDI › Harmony moved to Basic Pitch's own)
+    a2m::ConvertOptions chordNotes;
+    chordNotes.noteSensitivity = a2m::fewerGhostsNoteSensitivity;
+    chordNotes.splitSensitivity = a2m::fewerGhostsSplitSensitivity;
+    request.options = chordNotes;
     auto work = prepareClip (engine, clipIndex, request);
     if (! work)
         return;
@@ -608,8 +614,18 @@ public:
                                             tr ("Higher finds quieter notes (and more false ones). Basic Pitch's default: 70 %."));
         split = std::make_unique<SliderRow> (tr ("Split sensitivity"), o.splitSensitivity,
                                              tr ("Higher splits a held sound into more repeated notes. Basic Pitch's default: 50 %."));
+        // round 190wr: Basic Pitch's own thresholds are the default; LYNX's earlier ones stay one tick away
+        fewer = std::make_unique<ToggleRow> (tr ("Fewer ghost notes"), isFewer(),
+                                             tr ("LYNX's thresholds until 0.1.34: fewer false notes, but some quiet ones are missed."));
+        fewer->toggle.onClick = [this] {
+            const auto on = fewer->toggle.getToggleState();
+            note->slider.setValue (std::round ((on ? a2m::fewerGhostsNoteSensitivity : a2m::basicPitchNoteSensitivity) * 100.0f), juce::dontSendNotification);
+            split->slider.setValue (std::round ((on ? a2m::fewerGhostsSplitSensitivity : a2m::basicPitchSplitSensitivity) * 100.0f), juce::dontSendNotification);
+        };
+        note->slider.onValueChange = split->slider.onValueChange = [this] { fewer->toggle.setToggleState (isFewer(), juce::dontSendNotification); };
         addCustomComponent (note.get());
         addCustomComponent (split.get());
+        addCustomComponent (fewer.get());
         addTextEditor ("minimum", juce::String (juce::roundToInt (o.minNoteMs)), tr ("Shortest note (ms)"));
 
         juce::StringArray keys;
@@ -647,6 +663,12 @@ public:
             const auto now = minimum->getText().trim().getIntValue();
             if (now == (poly ? 50 : 128))
                 minimum->setText (poly ? "128" : "50", juce::dontSendNotification);
+            // (round 190wr: the thresholds too — Basic Pitch's for chords, the Melody item's 0.7 / 0.4 one at a time)
+            if (poly == isFewer() && (poly || isBasicPitch()))
+            {
+                fewer->toggle.setToggleState (! poly, juce::dontSendNotification);
+                fewer->toggle.onClick();
+            }
         };
 
         addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
@@ -673,9 +695,20 @@ public:
     }
 
 private:
+    bool isFewer() const
+    {
+        return juce::roundToInt (note->slider.getValue()) == juce::roundToInt (a2m::fewerGhostsNoteSensitivity * 100.0f)
+               && juce::roundToInt (split->slider.getValue()) == juce::roundToInt (a2m::fewerGhostsSplitSensitivity * 100.0f);
+    }
+    bool isBasicPitch() const
+    {
+        return juce::roundToInt (note->slider.getValue()) == juce::roundToInt (a2m::basicPitchNoteSensitivity * 100.0f)
+               && juce::roundToInt (split->slider.getValue()) == juce::roundToInt (a2m::basicPitchSplitSensitivity * 100.0f);
+    }
+
     std::int64_t gridTicks;
     std::unique_ptr<SliderRow> note, split;
-    std::unique_ptr<ToggleRow> bends, quantize;
+    std::unique_ptr<ToggleRow> bends, quantize, fewer;
     std::vector<int> channels; // the channel combo's items after the first: song channel indices
 };
 } // namespace
