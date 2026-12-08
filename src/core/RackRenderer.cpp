@@ -2811,7 +2811,8 @@ void RackState::buildFlChangeTicks (int count)
     for (int a = 0; a < count && (std::size_t) a < automationClips.size(); ++a)
     {
         const auto& automation = automations[(std::size_t) a];
-        if (automation.isLive() || (automation.target.kind == AutomationTargetKind::none && automation.links.empty()))
+        // (round 190wr: a render copy's automation whose target was taken away cuts as in the song: Automation::cutsOnly)
+        if (automation.isLive() || (automation.target.kind == AutomationTargetKind::none && automation.links.empty() && ! automation.cutsOnly))
             continue;
         for (const auto i : automationClips[(std::size_t) a])
             clipRanges (automation, song.playlist[(std::size_t) i]);

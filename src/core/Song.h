@@ -2250,6 +2250,10 @@ struct Automation
     // FL's mute light of the automation clip channel (round 190ow; .flp channel event 0x00): a muted clip drives
     // nothing, neither from the Playlist nor from its steps. Saved as "muted" when set.
     bool muted = false;
+    // Round 190wr: set only on the copy a stem / freeze / bounce render plays, where the automation's target was taken
+    // away (takeTargetAway): it drives nothing, but its clips still cut FL's ticks (RackState::flChangeTicks) where the
+    // song's own render cuts them, so every instrument plays in the same pieces as in the song. Never saved.
+    bool cutsOnly = false;
     bool reranged() const noexcept { return rangeMin != pointsMin || rangeMax != pointsMax; }
     float rerange (float v) const noexcept; // a played value from pointsMin..pointsMax into rangeMin..rangeMax
     float mapLive (float v) const noexcept; // applies the curve
@@ -2266,6 +2270,18 @@ struct Automation
     std::int64_t length() const noexcept; // tick of the last point (minimum 1)
     bool operator== (const Automation&) const = default;
 };
+
+// Round 190wr: a render copy (a channel's freeze stem, a stem / bounce render, the frozen song's projection) takes an
+// automation's target away. The pieces the renderer cuts the song into follow every bound automation clip of an
+// imported FL project (round 190tk), and FL's engines do not all make the same samples in other pieces (Harmless,
+// 3x Osc's noise): with the cuts gone, Thief's frozen Synth Bass and White Noise were +2.6 / +2.8 dB off their sound in
+// the song. The automation keeps cutting where it did (Automation::cutsOnly) and drives nothing.
+inline void takeTargetAway (Automation& a) noexcept
+{
+    if (a.target.kind != AutomationTargetKind::none)
+        a.cutsOnly = true;
+    a.target = {};
+}
 
 // Round 177b: LYNX's modulators (not FL: FL's controllers stay as they are). A modulator moves its targets around their
 // own value (relative, as Bitwig's and Live's "Mod"): the played value = clamp (the knob's value, or its automation, +
