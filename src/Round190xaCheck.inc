@@ -388,6 +388,7 @@
 #endif
     }
 
+#if LYNX_DOWNLOADER
     bool runRound190xaShot (const juce::String& prefix)
     {
         using namespace lynx;
@@ -561,3 +562,4 @@
         report.replaceWithText (log + "round190xalive=" + (ok ? "OK" : "FAILED") + "\n");
         return ok;
     }
+#endif

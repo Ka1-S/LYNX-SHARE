@@ -2884,6 +2884,7 @@ public:
             quit();
             return;
         }
+       #if LYNX_DOWNLOADER
         if (args.contains ("--round190xalive"))
         {
             // LYNX --round190xalive <link> <report> (round 190xa, by hand: the real downloader from GitHub on a CC page)
@@ -2899,6 +2900,7 @@ public:
             quit();
             return;
         }
+       #endif
         if (args.contains ("--round190vjtest"))
         {
             // LYNX --round190vjtest report.txt (round 190vj, 0.1.34 block C: the Analyse sample panel, Recent downloads and Get
