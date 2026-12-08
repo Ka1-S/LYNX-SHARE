@@ -141,6 +141,9 @@ juce::String mainText(); // "Main: Line": the editors' entry that follows the to
 // snap boxes cut them.
 juce::String shortName (const juce::String& translatedName);
 void fillEditorBox (juce::ComboBox& box);
+// Round 190wt (audit W3: "Principal: Lí...", "Основная: ..."): the editors' snap box width for its current text, at
+// least the 128 px it always had, at most 180
+int editorBoxWidth (juce::ComboBox& box);
 void fillGlobalBox (juce::ComboBox& box);
 
 // The option an editor combo stands for (resolving "Follow global").

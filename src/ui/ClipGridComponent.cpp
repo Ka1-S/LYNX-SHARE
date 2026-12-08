@@ -43,6 +43,7 @@
 #include "ui/I18n.h"
 #include "ui/WorkflowExtras.h" // round 190iu (issue #191.2)
 #include "ui/Theme.h"
+#include "ui/LabelFont.h" // round 190wt (Stop all clips in the condensed face before it is cut)
 
 #ifndef TR_NOOP
  #define TR_NOOP(text) text
@@ -408,8 +409,12 @@ public:
         {
             const auto stop = stopAllBox();
             g.setColour (c::textSecondary);
-            g.setFont (theme::font (theme::type::caption));
-            g.drawText (tr ("Stop all clips"), stop.withX (stop.getRight() + 6).withWidth (sceneWidthNow() - 30), juce::Justification::centredLeft, true);
+            // (round 190wt, audit W3: "Alle Clips s...", "Detener to..." in 11 languages: the condensed face first, the
+            // whole name in the hint bar)
+            const auto stopText = tr ("Stop all clips");
+            const auto stopRoom = stop.withX (stop.getRight() + 6).withWidth (sceneWidthNow() - 30);
+            g.setFont (theme::labelFontToFit (stopText, theme::type::caption, false, (float) stopRoom.getWidth()));
+            g.drawText (stopText, stopRoom, juce::Justification::centredLeft, true);
             // (round 190oj CS-10: a solid square as Live's and as the tracks' stop squares; with a light outline it read
             // as an unticked checkbox)
             g.setColour (stopAllDown ? c::bg6 : juce::Colour (0xff1e1e1e));
@@ -1238,6 +1243,11 @@ public:
             return hint;
         const auto& song = engine.getSong();
         const auto cells = cellArea();
+        if (! buttonRow && p.x >= sceneX() && p.y >= cells.getBottom() && p.y < cells.getBottom() + statusHeight) // (round 190wt)
+        {
+            hint.text = tr ("Stop all clips");
+            return hint;
+        }
         if (const auto t = headerTrackAt (p); t >= 0 && p.x >= columnX (t) + columnWidth - 22 && trackTaken (t)) // (round 190lr)
         {
             hint.text = tr ("Back to Arrangement: [LMB] this track plays its Playlist clips again");

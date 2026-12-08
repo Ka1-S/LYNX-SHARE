@@ -335,7 +335,7 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     ui::setQuickTip (snapBox, tr ("Piano Roll snap"));
     snapBox.setWantsKeyboardFocus (false);
     snapBox.setMouseClickGrabsKeyboardFocus (false);
-    snapBox.onChange = [this] { repaint(); };
+    snapBox.onChange = [this] { resized(); repaint(); }; // (round 190wt: the box follows its text's width)
     addAndMakeVisible (snapBox);
     // round 190hr: the reference's grid value and menu (docked only)
     liveGridButton.setConnectedEdges (0);
@@ -1197,7 +1197,7 @@ void PianoRollComponent::resized()
     else
     {
         liveGridButton.setVisible (false);
-        place (snapBox, 128);
+        place (snapBox, grid::editorBoxWidth (snapBox)); // (round 190wt: its text's width)
     }
     place (ghostButton, h);
     place (followButton, h);

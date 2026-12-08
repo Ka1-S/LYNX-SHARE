@@ -10621,7 +10621,7 @@ countries: fr be ch ca lu
 "Beats law: Classic plays as LYNX did before 0.1.28, Measured as 0.1.28 and 0.1.29 did (this project was saved then); Pitch-aware also cuts where the pitch of a held note steps" = "Loi Beats : Classique joue comme LYNX avant la 0.1.28, Mesuré comme la 0.1.28 et la 0.1.29 (ce projet a été enregistré à ce moment-là) ; Sensible à la hauteur coupe aussi là où la hauteur d'une note tenue change"
 "Texture and Complex Pro law: Classic plays as LYNX did before 0.1.30 (this project was saved then); Measured follows Live 12.4's renders (grains and Flux, formants kept)" = "Loi Texture et Complex Pro : Classique joue comme LYNX avant la 0.1.30 (ce projet a été enregistré à ce moment-là) ; Mesuré suit les rendus de Live 12.4 (grains et Flux, formants conservés)"
 "Large controls (touch size)" = "Grandes commandes (taille tactile)"
-"Nothing to save yet" = "Rien à enregistrer pour l'instant"
+"Nothing to save yet" = "Rien à enregistrer"
 "LYNX backs your work up by itself. Click to save the project ({0})" = "LYNX sauvegarde votre travail tout seul. Cliquez pour enregistrer le projet ({0})"
 "More: the panels and options this toolbar leaves out" = "Plus : les panneaux et options que cette barre laisse de côté"
 "Session view: the clip grid (Tab)" = "Vue Session : la grille de clips (Tab)"

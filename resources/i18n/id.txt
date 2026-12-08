@@ -10621,7 +10621,7 @@ countries: id
 "Beats law: Classic plays as LYNX did before 0.1.28, Measured as 0.1.28 and 0.1.29 did (this project was saved then); Pitch-aware also cuts where the pitch of a held note steps" = "Hukum Beats: Classic berbunyi seperti LYNX sebelum 0.1.28, Terukur seperti 0.1.28 dan 0.1.29 (proyek ini disimpan saat itu); Peka nada juga memotong di tempat nada dari not yang ditahan berpindah"
 "Texture and Complex Pro law: Classic plays as LYNX did before 0.1.30 (this project was saved then); Measured follows Live 12.4's renders (grains and Flux, formants kept)" = "Hukum Texture dan Complex Pro: Classic berbunyi seperti LYNX sebelum 0.1.30 (proyek ini disimpan saat itu); Terukur mengikuti render Live 12.4 (grain dan Flux, forman dipertahankan)"
 "Large controls (touch size)" = "Kontrol besar (ukuran sentuh)"
-"Nothing to save yet" = "Belum ada yang perlu disimpan"
+"Nothing to save yet" = "Belum perlu disimpan"
 "LYNX backs your work up by itself. Click to save the project ({0})" = "LYNX mencadangkan pekerjaan Anda sendiri. Klik untuk menyimpan proyek ({0})"
 "More: the panels and options this toolbar leaves out" = "Lainnya: panel dan opsi yang tidak ada di bilah ini"
 "Session view: the clip grid (Tab)" = "Tampilan Session: grid clip (Tab)"

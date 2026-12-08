@@ -6247,7 +6247,7 @@ void BrowserComponent::resized()
         auto row = area.removeFromTop (24);
         viewButton.setBounds (row.removeFromRight (22));
         row.removeFromRight (4);
-        tagsButton->setBounds (row.removeFromRight (TagsButton::width)); // (FL's TAGS button in the search row)
+        tagsButton->setBounds (row.removeFromRight (TagsButton::wantedWidth())); // (FL's TAGS button in the search row)
         row.removeFromRight (4);
         if (loopsButton->isVisible()) // (round gaps190kf: the Sample browser window's LOOPS)
         {

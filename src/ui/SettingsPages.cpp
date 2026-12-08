@@ -1230,10 +1230,15 @@ private:
         bufferBox.setBounds (r.row (bufferLabel, 260));
         bufferNote.setBounds (r.indentedNote (bufferNote, 18).translated (0, -3)); // (round 190wt: wraps; "...(fewe..." was cut)
         {
+            // (round 190wt, audit W3: es "Reproducir un sonido de prueba" wrapped over the button's edges: both buttons
+            // take their text's width, measured at their own height)
             auto row = r.indented();
-            panelButton.setBounds (row.removeFromLeft (170));
+            for (auto* b : { &panelButton, &testButton })
+                b->setSize (b->getWidth(), row.getHeight());
+            const auto panelWidth = theme::buttonWidth (panelButton, 170, 260);
+            panelButton.setBounds (row.removeFromLeft (panelWidth));
             row.removeFromLeft (8);
-            testButton.setBounds (row.removeFromLeft (150));
+            testButton.setBounds (row.removeFromLeft (juce::jmin (row.getWidth(), theme::buttonWidth (testButton, 150, 260))));
         }
         autoClose.setBounds (r.indented (24)); // (FL: "Auto close", under the device in the Input / output panel)
         safeOverloads.setBounds (r.indented (24)); // (round 190ok: FL's "Safe overloads", the same panel)

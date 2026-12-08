@@ -826,6 +826,21 @@ void MainComponent::layoutLiveControlBar (juce::Rectangle<int> bar, int menuWidt
     widths[(std::size_t) I::key] = toolbarLayout.isShown (Group::key) ? lb::defaultWidth (I::key) : 0;
     widths[(std::size_t) I::cpu] = toolbarLayout.isShown (Group::meters) ? lb::defaultWidth (I::cpu) : 0;
     widths[(std::size_t) I::metronome] = 24; // (the ring-and-dot box; its options are on the right-click, as FL's)
+    {
+        // round 190wt (audit W3, K-layoutClipLaunch): "Key" was "Ta..." / "Кл..." in 7 languages and "1 bar" "1 m...": the
+        // text boxes take their translation's width (English keeps Live's measured widths)
+        const auto captionFont = theme::font (theme::type::caption);
+        const auto wants = [&captionFont] (const juce::String& text, int extra) {
+            return (int) std::ceil (juce::GlyphArrangement::getStringWidth (captionFont, text)) + extra;
+        };
+        widths[(std::size_t) I::keyMap] = juce::jmax (widths[(std::size_t) I::keyMap], juce::jmin (90, wants (trc ("@computer key: Key"), 10)));
+        widths[(std::size_t) I::midiMap] = juce::jmax (widths[(std::size_t) I::midiMap], juce::jmin (90, wants (tr ("MIDI"), 10)));
+        juce::String widestQuant;
+        for (const auto* name : { "8 bars", "4 bars", "2 bars", "1 bar" })
+            if (tr (name).length() > widestQuant.length())
+                widestQuant = tr (name);
+        widths[(std::size_t) I::quantisation] = juce::jmax (widths[(std::size_t) I::quantisation], juce::jmin (110, wants (widestQuant, 22)));
+    }
     liveShown = lb::fit (widths, bar.getWidth() - 16 - 3 * lb::sectionGap);
     for (int i = 0; i < lb::itemCount; ++i) // (round 190qg)
         liveWanted[(std::size_t) i] = widths[(std::size_t) i] > 0;

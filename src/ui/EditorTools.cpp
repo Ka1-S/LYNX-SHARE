@@ -449,6 +449,13 @@ juce::String mainText()
     return tr ("Main: {0}", { shortName (tr (option.name)) });
 }
 
+int editorBoxWidth (juce::ComboBox& box)
+{
+    const auto font = box.getLookAndFeel().getComboBoxFont (box);
+    const auto text = box.getText().isNotEmpty() ? box.getText() : mainText();
+    return juce::jlimit (128, 180, (int) std::ceil (juce::GlyphArrangement::getStringWidth (font, text)) + 34);
+}
+
 void fillEditorBox (juce::ComboBox& box)
 {
     box.clear (juce::dontSendNotification);

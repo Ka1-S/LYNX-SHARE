@@ -541,7 +541,10 @@ public:
         nextPreset.setBounds (row.removeFromRight (22).reduced (0, 2));
         side.removeFromTop (6);
         auto second = side.removeFromTop (26); // BandLab: Save and the chain bypass under the preset
-        saveButton.setBounds (second.removeFromLeft (theme::buttonWidth (saveButton, 58, 110))); // (round 190oj WG-12: de "Speiche...")
+        // (round 190oj WG-12: de "Speiche..."; round 190wt: still cut in de / ru / fr / es, as the width was measured at
+        // the 20 px font of a button not placed yet: the button gets its height first)
+        saveButton.setSize (saveButton.getWidth(), second.getHeight());
+        saveButton.setBounds (second.removeFromLeft (theme::buttonWidth (saveButton, 58, 120)));
         second.removeFromLeft (8);
         bypassButton.setBounds (second.removeFromLeft (26));
         side.removeFromTop (8);
