@@ -13,7 +13,7 @@ M.md §4 / C.md §4 (display period P = 1000 / --hz, 144 Hz here):
   idle                  ≤ 1 frame / s
   open                  show ≤ 100 ms (view / menu / page) or ≤ 250 ms (a window)
   latency               p95 ≤ 2P
-Dimension 5 (C.md): every check passed → 10, one miss → 8, two → 6, more → 4; capped at 8 while the FL gesture column is
+Linux (Xvfb) rows use --hz-linux (60). Dimension 5 (C.md): every check passed → 10, one miss → 8, two → 6, more → 4; capped at 8 while the FL gesture column is
 missing (190wd §5) and marked "noisy" when the row's build says a build ran or LYNX_TRACE_UI was on (CPU % from those
 rows is never used: Windows CPU only in cycles, and only from quiet runs); scores from noisy rows are marked provisional,
 ``--exclude-noisy`` leaves those rows out (an item with only noisy rows is then "unmeasured").
@@ -21,6 +21,19 @@ rows is never used: Windows CPU only in cycles, and only from quiet runs); score
 Outputs (``--out``, default ``<root>/evidence/M``): ``m-matrix.json`` (rows with item, gesture, checks), one
 ``<ID>/matrix.md`` table per item, ``m-matrix-trend.json`` (one entry per ``--release``; deltas vs the previous entry),
 and with ``--card-lines`` one dimension-5 line per item.
+
+Round 190wu (W4) rules on top:
+  - invalid rows: Windows gesture rows (scroll / zoom / drag / latency) of a build whose text says its "gesture rows
+    [are] invalid" (190wd W1, before 6551a9c3e6: the events never reached the docked panels) are left out, always;
+  - --supersede: the TSV files are given oldest first; a row is dropped when a later file has the same os + project +
+    step, so a W4 quiet re-run replaces W1 / W2 / W-cal rows of the same step (when the later file has only main-window
+    rows for the step, e.g. a build without per-window probes, the earlier files' other windows are kept);
+  - window attribution: the row's own window decides where it is not the step's view: on Windows the main window
+    ("(main window probe)" / "main") is the toolbar + hint bar (C-toolbar: its ticker cap is 72 Hz); a named native window
+    (Formula / Envelope / Gross Beat / Fruity … effect windows) → C-nativeEditorKit, the plugin picker → C-pluginPicker; a
+    docked panel named after another view than the step's target (e.g. the Playlist playing behind a Browser scroll) is
+    checked as that view "playing"; one-frame tooltip cards (TipCard) and unnamed W1 panels are left out;
+  - the card line also gives the share of passed checks.
 
 usage:
   audit-m-matrix.py [ITEMS-M.tsv ...] [--release 0.1.34] [--hz 144] [--out DIR] [--card-lines] [--item ID] [--selftest]
@@ -73,6 +86,37 @@ def num(x):
         return None
 
 
+PANEL_ITEMS = [(r"Playlist", "C-playlist", "M-uiPlaylist"), (r"PianoRoll", "C-pianoRoll", "M-uiPianoRoll"),
+               (r"ChannelRack", "C-channelRack", "M-uiChannelRack"), (r"Mixer", "C-mixer", "M-uiMixer"),
+               (r"Browser", "C-browser", "M-uiBrowser"), (r"ClipGrid|Session", "C-clipGrid", "M-uiClipLaunch"),
+               (r"Simple", "C-simpleTimeline", "M-uiSimple"), (r"Automation", "C-automation", None)]
+NATIVE_WIN = r"Formula|Envelope|Gross Beat|Fruity|Utility|Effect|Controller|Patcher|Peak Contr"
+
+
+def window_attr(row, step_items):
+    """(items, scenario, gesture override, drop?) from the row's own window (190wu)."""
+    w = (row.get("window") or "").strip()
+    osn = (row.get("os") or "").lower()
+    if not w or w.startswith("(main window probe)") and osn != "win":
+        return None
+    if re.match(r"TipCard", w):
+        return ([], None, None, True)
+    if osn == "win" and (w == "main" or w.startswith("(main window probe)")):
+        return (["C-toolbar"], None, None, False)
+    if re.match(r"^panel$", w):  # W1: a docked panel without a name
+        return ([], None, None, True)
+    if re.search(r"PluginPicker", w):
+        return (["C-pluginPicker"], "M-uiPluginEditors", None, False)
+    if re.search(NATIVE_WIN, w) and not re.search(r"PanelFrame|Component|Viewpor|Area", w):
+        return (["C-nativeEditorKit"], "M-uiPluginEditors", None, False)
+    for rx, it, sc in PANEL_ITEMS:
+        if re.search(rx, w):
+            if it in step_items:
+                return None
+            return ([it], sc, "playing", False)
+    return None
+
+
 def classify(row):
     text = f"{row.get('step', '')} | {row.get('window', '')}"
     items, scen = [], None
@@ -82,6 +126,23 @@ def classify(row):
             break
     step = row.get("step", "")
     g = next((name for name, rx in GESTURES if re.search(rx, re.sub(r"^q3?5? ", "", step), re.I)), "other")
+    is_main = (row.get("window") or "").strip() in ("main", "") or (row.get("window") or "").startswith("(main window probe)")
+    if g in ("open", "latency"):
+        # show time and input -> paint are step-level numbers (repeated on every window row): the main row carries them
+        if not is_main:
+            return items, scen, None, "nocheck"
+        wa = None
+    else:
+        wa = window_attr(row, items)
+    if wa is not None:
+        items, scen2, gover, drop = wa
+        scen = scen2 if scen2 is not None or not items else scen
+        if gover == "playing" and not re.search(r"playing|launched", step, re.I):
+            gover = "idle"
+        if gover:
+            g = gover
+        if drop:
+            return [], None, None, "drop"
     if g == "idle" or step.startswith("idle"):
         scen_idle = "M-idle"
     else:
@@ -134,21 +195,55 @@ def item_score(rows):
     return min(s, 8), misses, n  # cap 8: no FL gesture column yet (190wd §5)
 
 
+SUPERSEDE = False
+
+
 def load(paths):
     rows = []
-    for p in paths:
+    for i, p in enumerate(paths):
         date = al._dt.date.fromtimestamp(Path(p).stat().st_mtime).isoformat()
         for r in al.read_tsv(p):
-            r["_src"], r["_date"] = str(p), date
+            r["_src"], r["_date"], r["_file"] = str(p), date, i
             rows.append(r)
+    if SUPERSEDE:
+        # a later file replaces the step's rows of earlier files; when the later file has only main-window rows for the
+        # step (a build without the per-window probes, e.g. the Linux bin-190wi), only the earlier main-window rows go
+        mainw = lambda r: (r.get("window") or "") in MAIN_WINDOWS
+        last, last_any = {}, {}
+        for r in rows:
+            k = (r.get("os"), r.get("project"), r.get("step"))
+            last[k] = max(last.get(k, -1), r["_file"])
+            if not mainw(r):
+                last_any[k] = max(last_any.get(k, -1), r["_file"])
+        def keep(r):
+            k = (r.get("os"), r.get("project"), r.get("step"))
+            if r["_file"] == last[k]:
+                return True
+            # an earlier file's other window survives only when no later file measured other windows for the step
+            return not mainw(r) and last_any.get(k, -1) == r["_file"]
+        rows = [r for r in rows if keep(r)]
     return rows
 
 
+MAIN_WINDOWS = ("(main window probe)", "main", "LYNX SHARE")
+
+
+HZ_LINUX = 60.0
+
+
 def build_matrix(rows, hz):
-    period = 1000.0 / hz
     out = []
     for r in rows:
+        # (190wu) Linux rows come from Xvfb (no display; FrameTicker's 60 Hz fallback): their period is 1000 / --hz-linux
+        period = 1000.0 / (HZ_LINUX if (r.get("os") or "").lower() == "linux" else hz)
         items, scen, scen_idle, g = classify(r)
+        if g == "drop":
+            continue
+        if g == "nocheck":
+            g = "other"
+        if (r.get("os") == "win" and re.search(r"gesture rows invalid", r.get("build", ""), re.I)
+                and g in ("scroll", "zoom", "drag", "latency")):
+            continue  # 190wd W1: the events never reached the docked panels
         noisy = bool(re.search(r"noisy|TRACE_UI|build ran", r.get("build", ""), re.I))
         targets = list(items) + ([scen] if scen else []) + ([scen_idle] if scen_idle else [])
         out.append({"os": r.get("os"), "build": r.get("build"), "project": r.get("project"), "step": r.get("step"),
@@ -186,7 +281,8 @@ def card_line(iid, rows, date):
     worst = [f"{r['os']} {r['step']}: {c['check']} {c['value']}" for r in rows for c in r["checks"] if not c["pass"]][:3]
     builds = sorted({(r["build"] or "")[:24] for r in rows})
     noisy = sum(1 for r in rows if r["noisy"])
-    return (f"{iid}\tdim5 {s if s >= 0 else 'unmeasured'}: {n} frame checks over {len(rows)} rows, {misses} missed"
+    share = f" ({100.0 * (n - misses) / n:.0f} % passed)" if n else ""
+    return (f"{iid}\tdim5 {s if s >= 0 else 'unmeasured'}: {n} frame checks over {len(rows)} rows, {misses} missed{share}"
             + (f" ({'; '.join(worst)})" if worst else "")
             + (f"; {noisy} of {len(rows)} rows measured under load (noisy){' and left out' if EXCLUDE_NOISY else ': provisional'}" if noisy else "")
             + f"; cap 8 (no FL gesture column) {al.EM_DASH} `audit-m-matrix.py` on ITEMS-M.tsv (`--uiperf`) {al.EM_DASH} "
@@ -233,11 +329,16 @@ def main(argv=None):
     ap.add_argument("--card-lines", action="store_true")
     ap.add_argument("--item")
     ap.add_argument("--exclude-noisy", action="store_true", help="leave rows measured under load out of the scores")
+    ap.add_argument("--hz-linux", type=float, default=60.0, help="period of Linux (Xvfb) rows: 1000 / this (190wu)")
+    ap.add_argument("--supersede", action="store_true", help="files oldest first: a later file's os + project + step replaces earlier rows")
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
-    global EXCLUDE_NOISY
+    global EXCLUDE_NOISY, SUPERSEDE
     EXCLUDE_NOISY = a.exclude_noisy
+    SUPERSEDE = a.supersede
+    global HZ_LINUX
+    HZ_LINUX = a.hz_linux
     paths = [Path(p) for p in a.tsv] or [DEFAULT_TSV]
     matrix = build_matrix(load(paths), a.hz)
     items = per_item(matrix)
@@ -268,8 +369,9 @@ def selftest():
             r.update(os="win", build="0.1.34", project="thief", step=step, window="(main window probe)", command="s/window.sh")
             r.update({k: str(v) for k, v in kw.items()})
             return r
-        rows = [row("q3 playlist scroll down/up, song playing", fps=140, gaps50=0, frames=400),
-                row("playlist maximised, playing", fps=140, p50_ms=6.9, p99_ms=20.0, gaps33=0, frames=500, missed_vblanks=3),
+        dock = "docked PanelFrame (PlaylistArea)"
+        rows = [row("q3 playlist scroll down/up, song playing", fps=140, gaps50=0, frames=400, window=dock),
+                row("playlist maximised, playing", fps=140, p50_ms=6.9, p99_ms=20.0, gaps33=0, frames=500, missed_vblanks=3, window=dock),
                 row("q3 open: Settings window (General)", show_ms=206),
                 row("idle: mixer, stopped", fps=0.4),
                 row("q3 latency: mixer mute click", p95_ms=10.0)]
@@ -297,6 +399,37 @@ def selftest():
         tr = json.loads((t.tmp / "M" / "m-matrix-trend.json").read_text())
         t.check(set(tr["releases"]) == {"r1", "r2"} and tr["deltas"]["r2"]["vs"] == "r1", "trend keeps both releases")
         t.check(any("fps 140.0→30.0" in x for x in tr["deltas"]["r2"]["worse_10pct"].get("C-playlist", [])), "fps drop found by the trend")
+        # 190wu rules: invalid W1 gesture rows, window attribution, supersede
+        w1 = "branch x CI (W1; gesture rows invalid for docked panels)"
+        r2 = [row("playlist zoom (Ctrl+wheel)", fps=3, gaps50=9, build=w1, window="panel"),
+              row("playlist maximised, playing", fps=40, p50_ms=20, p99_ms=60, gaps33=3, frames=80, window="main"),
+              row("playlist maximised, playing", fps=140, p50_ms=6.9, p99_ms=7.1, gaps33=0, frames=280, window="docked PanelFrame (PlaylistArea)"),
+              row("q35 browser scroll down/up, song playing", fps=14, p50_ms=49, p99_ms=190, gaps33=20, frames=28, window="PlaylistArea"),
+              row("Gross Beat window, song playing", fps=29, p50_ms=34, p99_ms=40, gaps33=1, frames=58, window="Envelope Contr")]
+        p2 = t.tmp / "W1.tsv"
+        al.write_tsv(p2, r2, hdr)
+        with contextlib.redirect_stdout(io.StringIO()):
+            main([str(p2), "--out", str(t.tmp / "M2"), "--release", "w"])
+        m2 = json.loads((t.tmp / "M2" / "m-matrix.json").read_text())["rows"]
+        t.check(not any(r["step"].startswith("playlist zoom") for r in m2), "invalid W1 gesture row left out")
+        t.check(any(r["window"] == "main" and "C-toolbar" in r["items"] and "C-playlist" not in r["items"] for r in m2), "Windows main window → C-toolbar")
+        t.check(any(r["window"].startswith("docked") and "C-playlist" in r["items"] for r in m2), "docked Playlist panel → C-playlist")
+        t.check(any(r["window"] == "PlaylistArea" and r["items"][0] == "C-playlist" and r["gesture"] == "playing" for r in m2),
+                "Playlist playing behind a Browser scroll → C-playlist playing")
+        t.check(any(r["window"] == "Envelope Contr" and r["items"][0] == "C-nativeEditorKit" for r in m2), "Envelope controller → nativeEditorKit")
+        p3 = t.tmp / "W4.tsv"
+        al.write_tsv(p3, [row("playlist maximised, playing", fps=144, p50_ms=6.9, p99_ms=7.0, gaps33=0, frames=288, window="docked PanelFrame (PlaylistArea)")], hdr)
+        with contextlib.redirect_stdout(io.StringIO()):
+            main([str(p2), str(p3), "--supersede", "--out", str(t.tmp / "M3"), "--release", "w4"])
+        m3 = json.loads((t.tmp / "M3" / "m-matrix.json").read_text())["rows"]
+        t.check(sum(1 for r in m3 if r["step"] == "playlist maximised, playing") == 1, "supersede: the later file's step replaces the older rows")
+        p4 = t.tmp / "W4main.tsv"
+        al.write_tsv(p4, [row("Gross Beat window, song playing", fps=60, p50_ms=16, p99_ms=17, gaps33=0, frames=120, window="(main window probe)")], hdr)
+        with contextlib.redirect_stdout(io.StringIO()):
+            main([str(p2), str(p4), "--supersede", "--out", str(t.tmp / "M4"), "--release", "w4"])
+        m4 = json.loads((t.tmp / "M4" / "m-matrix.json").read_text())["rows"]
+        gb = [r["window"] for r in m4 if r["step"] == "Gross Beat window, song playing"]
+        t.check(sorted(gb) == ["(main window probe)", "Envelope Contr"], "supersede: a main-only later file keeps the earlier other windows")
 
 
 if __name__ == "__main__":
