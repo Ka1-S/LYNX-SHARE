@@ -54,6 +54,8 @@ for ((a = 1; a <= ATT; a++)); do
     (
         exec 8>~/.cache/lynx-wingui.lock; flock -w "$LW" 8 || { log "no GUI lock in $LW s"; exit 6; }
         exec 9>~/.cache/lynx-fl.lock; flock -w "$LW" 9 || { log "no FL lock in $LW s"; exit 6; }
+        # a quiet window may have begun while this batch waited for the locks (190ww lane G, 11:26): skip the batch
+        [[ -e ~/.cache/lynx-quiet.lock && "${LYNX_QUIET_OWNER:-0}" != 1 ]] && { log "quiet lock appeared during the lock wait: batch skipped"; exit 5; }
         idle=$("$PS" -NoProfile -ExecutionPolicy Bypass -File 'E:\lynx-work\watch\useridle.ps1' -Min 60 < /dev/null 2>/dev/null | tr -d '\r')
         [[ $? -ne 0 || -z "$idle" || "$idle" -lt 60 ]] && { log "owner active ($idle s idle): batch skipped"; exit 5; }
         log "locks held (holder $BASHPID); batch of up to $MAXHOLD s"

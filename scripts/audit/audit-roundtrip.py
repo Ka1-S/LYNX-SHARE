@@ -139,6 +139,7 @@ def score(pcts) -> int:
 class Lynx:
     def __init__(self, app: Path, scratch: Path, timeout: float):
         self.app, self.scratch, self.timeout = app, scratch, timeout
+        self.bad_utf8 = []
         for d in ("home", "cfg", "prof"):
             (scratch / d).mkdir(parents=True, exist_ok=True)
         ldp = ":".join(d for d in ("/home/kauan/opt/linux-devroot/usr/lib/x86_64-linux-gnu", "/home/kauan/opt/r161b/root/usr/lib/x86_64-linux-gnu") if os.path.isdir(d))
@@ -160,11 +161,27 @@ class Lynx:
         return ok, res or (f"rc={rc}" + (" timeout" if rc == 124 else ""))
 
     def projectjson(self, src: Path, dst: Path):
+        if Path(src).suffix.lower() in (".mid", ".midi"):
+            # (190ww) --projectjson sends non-.lynx files through the .flp import pipeline, which refuses .mid; File › Open
+            # reads MIDI with MidiFileIo, as --convert190rm does: open → .lynx (no save loss: B shows that) → JSON
+            mid = Path(str(dst) + ".mid.lynx")
+            ok, why = self.convert(src, mid)
+            if not ok:
+                return None, "open: " + why
+            src = mid
         ok, why = self.call("--projectjson", src, dst)
         if not ok:
             return None, why
         try:
-            return json.loads(dst.read_text(encoding="utf-8")), ""
+            raw = dst.read_bytes()
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError as e:
+                # (190ww) LYNX wrote invalid UTF-8 (e.g. a lone surrogate from an .flp name as 0xED 0xA0..): counted, then
+                # read with replacement characters so the rest of the round trip is still measured
+                self.bad_utf8.append({"file": str(src), "json": str(dst), "offset": e.start, "bytes": raw[e.start:e.start + 6].hex()})
+                text = raw.decode("utf-8", "replace")
+            return json.loads(text), ""
         except (json.JSONDecodeError, OSError) as e:
             return None, f"bad JSON: {type(e).__name__}"
 
@@ -195,6 +212,9 @@ def roundtrip_one(lx: Lynx, fmt: str, path: Path, steps: set, ignore) -> list[di
     if "C" in steps and ext and ext != "lynx":
         o = w / f"out.{ext}"
         ok, why = lx.convert(s, o)
+        if not ok and why.startswith("OK") and (w / f"out Project/out.{ext}").exists():
+            # (190ww) a Live set is written as a Live project folder: <dir>/out Project/out.als (report beside out.als)
+            o, ok = w / f"out Project/out.{ext}", True
         if ok:
             C, why = lx.projectjson(o, w / "C.json")
             rows.append({"step": "C", "ok": C is not None, "why": why, **({"diff": diff_docs(A, C, ignore)} if C else {})})
@@ -295,6 +315,11 @@ def main(argv=None):
         al.quietwait()
         for r in roundtrip_one(lx, fmt, p, steps, ignore):
             log.add({"key": f"{p}|{r['step']}", "fmt": fmt, "path": str(p), "build": build, "date": al.today(), **r})
+        if lx.bad_utf8:
+            with open(out / "bad-utf8.jsonl", "a") as f:
+                for b in lx.bad_utf8:
+                    f.write(json.dumps(b) + "\n")
+            lx.bad_utf8.clear()
     summ = summarise(log.rows)
     al.write_json(out / "roundtrip-summary.json", {"tool": "audit-roundtrip.py", "app": str(a.app), "build": build, "date": al.today(),
                                                    "machine": al.machine(), "steps": sorted(steps), "summary": summ})
