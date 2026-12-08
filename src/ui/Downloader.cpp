@@ -92,11 +92,29 @@ std::atomic<int>& runningCount()
     return n;
 }
 
+#if JUCE_WINDOWS
+// A PE image for this kind of CPU ("MZ", then "PE\0\0" with an x64, ARM64 or x86 machine)
+bool isWindowsProgram (const juce::File& f)
+{
+    juce::FileInputStream in (f);
+    if (! in.openedOk())
+        return false;
+    unsigned char head[4096] = {};
+    const auto n = in.read (head, (int) sizeof (head));
+    if (n < 64 || head[0] != 'M' || head[1] != 'Z')
+        return false;
+    const auto pe = (int) (head[0x3c] | (head[0x3d] << 8) | (head[0x3e] << 16) | ((unsigned) head[0x3f] << 24));
+    if (pe < 64 || pe + 6 > n || head[pe] != 'P' || head[pe + 1] != 'E' || head[pe + 2] != 0 || head[pe + 3] != 0)
+        return false;
+    const auto machine = head[pe + 4] | (head[pe + 5] << 8);
+    return machine == 0x8664 || machine == 0xAA64 || machine == 0x014c;
+}
+#endif
+
 // ---------------------------------------------------------------------------------------------------------------------
 // A process of our own: an argument list (never a shell), stdout and stderr in one pipe, stdin from the null device, and
 // an end that reaches only the process tree it started (Windows: a job object that kills its members when closed;
 // macOS / Linux: a process group of its own: the downloader's single-file build starts a child of its own).
-// ---------------------------------------------------------------------------------------------------------------------
 class ToolProcess
 {
 public:
@@ -121,6 +139,10 @@ public:
         if (args.isEmpty() || started)
             return false;
        #if JUCE_WINDOWS
+        // only a Windows program: a damaged or foreign file would make Windows show its own "unsupported 16-bit
+        // application" box on the user's screen (a custom path pointing at anything, round 190xa's Windows run)
+        if (! isWindowsProgram (juce::File (args[0])))
+            return false;
         job = CreateJobObjectW (nullptr, nullptr);
         if (job == nullptr)
             return false;
@@ -153,9 +175,12 @@ public:
             commandLine << (commandLine.isEmpty() ? "" : " ") << quote (a);
         auto environment = environmentBlock();
         PROCESS_INFORMATION pi {};
+        DWORD oldMode = 0;
+        SetThreadErrorMode (SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX, &oldMode); // (no system box for a bad image)
         const auto ok = CreateProcessW (args[0].toWideCharPointer(), (LPWSTR) commandLine.toWideCharPointer(), nullptr, nullptr, TRUE,
                                         CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | (haveAttrs ? EXTENDED_STARTUPINFO_PRESENT : 0),
                                         environment.data(), nullptr, &si.StartupInfo, &pi);
+        SetThreadErrorMode (oldMode, nullptr);
         if (haveAttrs)
             DeleteProcThreadAttributeList (attrs);
         CloseHandle (writeEnd);
