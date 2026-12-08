@@ -13,6 +13,9 @@
 //   LYNX_ALLOCS=1     counts the heap allocations made while a block is processed (the audio thread and the
 //                     workers; round 167e) and prints where the first distinct ones came from (Linux: addresses for
 //                     addr2line -e renderwav)
+//   LYNX_PDC_TRIM=0   keep the reported plug-in delay at the start (default since round 190wp: trimmed, as the app's export)
+//   LYNX_STOP_AT_END=1 "song": stop the transport at the music's end (default since round 190wp: it plays through the
+//                     1 s tail, as the app's export and FL's render)
 // The block timing report (budget = block duration) is always printed.
 
 #include <cctype>
@@ -363,11 +366,16 @@ int main (int argc, char** argv)
 
     // "song" instead of the index: the whole song (playlist), like the app's export
     const bool wholeSong = argc > 3 && std::string (argv[3]) == "song";
-    std::int64_t songTicks = 0;
+    std::int64_t songTicks = 0, playedTail = 0;
 
     if (wholeSong) // with the app's empty tail (1 s), so the song does not wrap to its start inside the rendered tail
     {
         const auto tail = (std::int64_t) std::ceil (lynx::ticksPerSample (song.bpm, 44100) * 44100.0);
+        // round 190wp: the transport keeps playing through the tail, as in the app's export (the tail is an empty
+        // pattern of the export song) and FL's render; before, it stopped at the music's end and cut releases (Sytrus'
+        // Cicada fell to zero at 2 s where FL rings to 4.6 s). LYNX_STOP_AT_END=1: the old behaviour
+        if (! std::getenv ("LYNX_STOP_AT_END"))
+            playedTail = tail;
         // round 190pr: following the Start / skip / pause markers, as the app's export (and FL's) when Song::exportMarkers is on
         if (const auto spans = lynx::exportopts::exportSpans (song); spans.size() > 1 || (spans.size() == 1 && spans.front().first > 0))
         {
@@ -548,7 +556,7 @@ int main (int argc, char** argv)
     for (std::size_t pos = 0; pos < totalSamples; pos += blockSize)
     {
         const auto n = (int) std::min<std::size_t> (blockSize, totalSamples - pos);
-        const bool playing = tick < (double) lengthTicks;
+        const bool playing = tick < (double) (lengthTicks + playedTail);
         const auto t0 = std::chrono::steady_clock::now();
         const auto c0 = threadCpuMs();
         const auto allocsBefore = allocs::count.load();
