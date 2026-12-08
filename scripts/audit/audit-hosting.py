@@ -132,9 +132,13 @@ def cmd_run(a):
     res = open(os.path.join(a.out, "results.jsonl"), "a")
     env = dict(os.environ)
     env.setdefault("LYNX_TEST_MODE", "1")
+    started = time.time()
     for k, plugin in enumerate(plugins, 1):
         if plugin in done:
             continue
+        if a.max_seconds and time.time() - started > a.max_seconds:
+            print(f"max-seconds {a.max_seconds} reached: stopping (resumable)", flush=True)
+            break
         if a.quietwait and os.path.exists(a.quietwait):
             subprocess.run([a.quietwait])
         name = safe_name(k, plugin)
@@ -258,7 +262,7 @@ esac
         open(lst, "w").write(f"{td}/good.clap\n{td}/crash.clap\n{td}/hang.vst3\n")
         out = os.path.join(td, "out")
         ns = argparse.Namespace(app=fake, list=lst, out=out, cases="scan", timeout=3, tag="selftest", windows=False,
-                                quietwait=None, profiles=None, gui_lock_pid=0, round="190ww", reason="")
+                                quietwait=None, profiles=None, gui_lock_pid=0, round="190ww", reason="", max_seconds=0)
         cmd_run(ns)
         rows, per, problems = summarize([out])
         st = sorted(r["status"] for r in rows)
@@ -290,6 +294,7 @@ def main(argv):
     r.add_argument("--reason", default="")
     r.add_argument("--profiles", default=None, help="folder for per-plugin profiles (Windows: under E:\\lynx-work\\<round>)")
     r.add_argument("--quietwait", default="/mnt/e/lynx-work/coord-scripts/quietwait.sh")
+    r.add_argument("--max-seconds", type=int, default=0, help="stop starting new plugins after this long (GUI-lock holds)")
     d = sub.add_parser("discover")
     d.add_argument("dirs", nargs="+")
     s = sub.add_parser("summary")

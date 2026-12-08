@@ -67,6 +67,28 @@ bool typeIsFrom (const juce::PluginDescription& t, const juce::String& path)
 {
     if (t.fileOrIdentifier == path)
         return true;
+    // an LV2 bundle: its types are known by URI, the ones its manifest names (round 190ww: every .lv2 bundle of the
+    // Linux matrix was "not found by the scan" although PluginHost::addPluginFile had added it)
+    if (t.pluginFormatName == "LV2" && ! juce::File::isAbsolutePath (t.fileOrIdentifier))
+    {
+        const juce::File bundle (path);
+        if (! bundle.isDirectory())
+            return false;
+        const auto manifest = bundle.getChildFile ("manifest.ttl").loadFileAsString();
+        if (manifest.contains ("<" + t.fileOrIdentifier + ">"))
+            return true;
+        // a prefixed name (`@prefix lsp_p: <http://lsp-plug.in/plugins/lv2/> .` then `lsp_p:comp_delay_mono`)
+        for (const auto& line : juce::StringArray::fromLines (manifest))
+            if (const auto l = line.trim(); l.startsWithIgnoreCase ("@prefix"))
+            {
+                const auto prefix = l.fromFirstOccurrenceOf ("@prefix", false, true).upToFirstOccurrenceOf (":", false, false).trim();
+                const auto ns = l.fromFirstOccurrenceOf ("<", false, false).upToFirstOccurrenceOf (">", false, false);
+                if (ns.isNotEmpty() && t.fileOrIdentifier.startsWith (ns)
+                    && manifest.contains (prefix + ":" + t.fileOrIdentifier.substring (ns.length())))
+                    return true;
+            }
+        return false;
+    }
     if (! juce::File::isAbsolutePath (t.fileOrIdentifier) || ! juce::File::isAbsolutePath (path))
         return false;
     const juce::File f (t.fileOrIdentifier), p (path);
@@ -2090,6 +2112,16 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
                       : "\"error\":\"not found by the scan\"");
         std::unique_ptr<juce::AudioPluginInstance> p;
         juce::String error;
+        // another instance as LYNX makes it: a 32-bit plugin always runs in LYNX-bridge32 (round 190ww: the state and
+        // reload cases made their second instance in this process, so a 32-bit plugin's state "could not load")
+        auto makeInstance = [&] (juce::String& err) -> std::unique_ptr<juce::AudioPluginInstance> {
+            if (bits32)
+                return createSandboxedPlugin (*type, rate, block, {}, err);
+            auto inst = createRightInstance (host.getFormats(), *type, rate, block, err);
+            if (inst != nullptr)
+                preparePlugin (*inst, rate, block);
+            return inst;
+        };
         if (type)
         {
             note190ww (outPath, "load");
@@ -2125,6 +2157,8 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
             {
                 if (! p->acceptsMidi())
                     put ("midi", "skipped", 0.0, "\"why\":\"takes no MIDI\"");
+                else if (p->isMidiEffect() || p->getTotalNumOutputChannels() == 0)
+                    put ("midi", "skipped", 0.0, "\"why\":\"a MIDI effect (no audio out)\""); // round 190ww: JSFX MIDI tools
                 else
                     put ("midi", level > 1.0e-6 ? "pass" : "fail", 0.0, "\"rms_after_notes\":" + juce::String (level, 8));
             }
@@ -2132,7 +2166,9 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
             {
                 // host -> plugin: each automatable parameter set to 0.25 and 0.75 reads back the same (±1e-3), then put back
                 note190ww (outPath, "params");
-                int checkedParams = 0, mismatched = 0;
+                // a parameter that ignores both writes (a VST3 "Current Program" list with one program, a read-only
+                // meter flagged automatable) is counted as `ignored`, not as a mismatch (round 190ww: DPF's VST3s)
+                int checkedParams = 0, mismatched = 0, ignored = 0;
                 juce::String firstBad;
                 const auto paramMs = timeMs ([&] {
                     for (auto* param : p->getParameters())
@@ -2140,24 +2176,30 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
                         if (! param->isAutomatable() || checkedParams >= 256)
                             continue;
                         const auto before = param->getValue();
+                        int bad = 0, stuck = 0;
                         for (const auto v : { 0.25f, 0.75f })
                         {
                             param->setValueNotifyingHost (v);
                             const auto steps = param->getNumSteps();
                             const auto tolerance = steps > 1 && steps < 0x7fffffff ? 1.0f / (float) (steps - 1) : 1.0e-3f;
-                            if (std::abs (param->getValue() - v) > tolerance + 1.0e-6f)
-                            {
-                                ++mismatched;
-                                if (firstBad.isEmpty())
-                                    firstBad = param->getName (64);
-                            }
+                            const auto now = param->getValue();
+                            stuck += std::abs (now - before) < 1.0e-6f ? 1 : 0;
+                            bad += std::abs (now - v) > tolerance + 1.0e-6f ? 1 : 0;
+                        }
+                        if (stuck == 2 && bad == 2)
+                            ++ignored;
+                        else if (bad > 0)
+                        {
+                            mismatched += bad;
+                            if (firstBad.isEmpty())
+                                firstBad = param->getName (64);
                         }
                         param->setValueNotifyingHost (before);
                         ++checkedParams;
                     }
                 });
                 put ("params", mismatched == 0 ? "pass" : "fail", paramMs,
-                     "\"checked\":" + juce::String (checkedParams) + ",\"mismatched\":" + juce::String (mismatched)
+                     "\"checked\":" + juce::String (checkedParams) + ",\"mismatched\":" + juce::String (mismatched) + ",\"ignored\":" + juce::String (ignored)
                          + (firstBad.isEmpty() ? juce::String() : ",\"first\":" + jsonText190wi (firstBad)));
             }
             if (wanted.contains ("state") || wanted.contains ("reload"))
@@ -2170,12 +2212,9 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
                 juce::String err2;
                 const auto stateMs = timeMs ([&] {
                     p->getStateInformation (state);
-                    q = createRightInstance (host.getFormats(), *type, rate, block, err2);
+                    q = makeInstance (err2);
                     if (q != nullptr)
-                    {
-                        preparePlugin (*q, rate, block);
                         q->setStateInformation (state.getData(), (int) state.getSize());
-                    }
                 });
                 if (q == nullptr)
                     put ("state", "fail", stateMs, "\"error\":" + jsonText190wi (err2));
@@ -2198,9 +2237,8 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
                     const auto diffDb = diffDbOf (a, b);
                     double twinDb = 0.0;
                     juce::String e4;
-                    if (auto r = createRightInstance (host.getFormats(), *type, rate, block, e4); r != nullptr)
+                    if (auto r = makeInstance (e4); r != nullptr)
                     {
-                        preparePlugin (*r, rate, block);
                         r->setStateInformation (state.getData(), (int) state.getSize());
                         twinDb = diffDbOf (b, renderOf (*r, 100, block, rate));
                     }
@@ -2222,7 +2260,7 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
                             {
                                 juce::String e3;
                                 const auto t0 = juce::Time::getMillisecondCounterHiRes();
-                                auto r = createRightInstance (host.getFormats(), *type, rate, block, e3);
+                                auto r = makeInstance (e3);
                                 made += r != nullptr ? 1 : 0;
                                 r.reset();
                                 worst = juce::jmax (worst, juce::Time::getMillisecondCounterHiRes() - t0);
@@ -2264,6 +2302,8 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
                 // SECOND note a plugin played; the feeder above holds one chord from the first block only)
                 if (! p->acceptsMidi())
                     put ("notes", "skipped", 0.0, "\"why\":\"takes no MIDI\"");
+                else if (p->isMidiEffect() || p->getTotalNumOutputChannels() == 0 || p->getTotalNumInputChannels() > 0)
+                    put ("notes", "skipped", 0.0, "\"why\":\"not an instrument (audio in, or MIDI out only)\""); // round 190ww
                 else
                 {
                     note190ww (outPath, "notes");
