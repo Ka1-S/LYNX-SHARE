@@ -10626,7 +10626,7 @@ public:
     void threadComplete (bool) override
     {
         if (! ok)
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"),
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
                                                     error.isNotEmpty() ? error : tr ("Could not write {0}", { zip.getFullPathName() }));
         else
         {
@@ -10670,7 +10670,7 @@ void MainComponent::exportDataFiles()
                                   juce::String error;
                                   if (! ProjectPackage::copyDataFiles (safe->engine.getSong(), folder, result, error))
                                   {
-                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not copy"), error);
+                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not copy: see the reason below, then try again"), error);
                                       return;
                                   }
                                   auto text = tr ("{0} files copied to {1}.", { juce::String (result.files), folder.getFullPathName() });
@@ -10699,7 +10699,7 @@ void MainComponent::collectAllAndSave()
     juce::String error;
     if (! ProjectPackage::collectIntoProject (engine.getSong(), folder, relink, result, error))
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not copy"), error);
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not copy: see the reason below, then try again"), error);
         return;
     }
     if (! relink.empty())
@@ -10732,7 +10732,7 @@ void MainComponent::collectSamples()
                                   juce::String error;
                                   if (! ProjectPackage::collectSamples (safe->engine.getSong(), folder, relink, result, error))
                                   {
-                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not copy"), error);
+                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not copy: see the reason below, then try again"), error);
                                       return;
                                   }
                                   safe->engine.editSong ([&relink] (Song& song) { applyRelocations (song, relink); });
@@ -10772,7 +10772,7 @@ void MainComponent::saveToNewProjectFolder()
             folder = folder.getNonexistentSibling (false);
         if (! folder.createDirectory())
         {
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"),
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
                                                     tr ("Could not create the folder {0}", { folder.getFullPathName() }));
             return;
         }
@@ -10798,7 +10798,7 @@ void MainComponent::saveToNewProjectFolder()
         self.engine.markCreatedNow(); // (issue #231)
         if (! ProjectFile::save (self.engine.getSong(), file, error, self.currentWindowLayout()))
         {
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"), error);
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), error);
             return;
         }
         self.engine.markSaved();
@@ -11075,7 +11075,7 @@ void MainComponent::startNewProject (Song song, const juce::File& file)
             projectName = file.getFileNameWithoutExtension();
         }
         else
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"), error);
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), error);
     }
     updateTitle();
     // round 190oj: a new project starts at bar 1, as an opened one does (FL's File › New); before, the Playlist kept the
@@ -11166,7 +11166,7 @@ void MainComponent::saveAsTemplate()
         safe->engine.capturePluginStates();
         juce::String error;
         if (! saveUserTemplate (safe->engine.getSong(), w->getTextEditorContents ("name"), error))
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"), error);
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), error);
     }), true);
 }
 
@@ -11237,7 +11237,7 @@ void MainComponent::saveCopyForOlder()
                                       juce::String why;
                                       if (! copy.ok || ! safewrite::writeText (file, copy.json, why, false, false, nullptr) || file.loadFileAsString() != copy.json)
                                       {
-                                          juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"),
+                                          juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
                                                                                   ! copy.ok ? copy.error
                                                                                   : why.isNotEmpty() ? tr ("Not written: {0}. {1} was not changed.", { tr (why), file.getFileName() })
                                                                                                      : file.getFullPathName());
@@ -12228,7 +12228,7 @@ void MainComponent::importMidiFileWithWindow (const juce::File& file)
     const auto midi = MidiFileIo::parseFile (file, error);
     if (! midi)
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not import"), error);
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not import: see the reason below, then try another file"), error);
         return;
     }
     static MidiFileIo::ImportOptions remembered; // FL keeps the window's choices
@@ -12284,7 +12284,7 @@ void MainComponent::importTracksFrom (const juce::File& picked)
     juce::MouseCursor::hideWaitCursor();
     if (! read)
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not import"), error);
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not import: see the reason below, then try another file"), error);
         return;
     }
     // the samples the importer could not find go back on their channels, for the Missing files window below
@@ -12360,7 +12360,7 @@ void MainComponent::importMidiFile (const juce::File& file, const MidiFileIo::Im
             juce::String err;
             if (! MidiFileIo::importInto (song, file, o, err))
             {
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not import"), err);
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not import: see the reason below, then try another file"), err);
                 return;
             }
             engine.stop();
@@ -12377,7 +12377,7 @@ void MainComponent::importMidiFile (const juce::File& file, const MidiFileIo::Im
     auto song = engine.getSong();
     if (! MidiFileIo::importInto (song, file, o, error))
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not import"), error);
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not import: see the reason below, then try another file"), error);
         return;
     }
     engine.editSong ([&song] (Song& s) { s = std::move (song); });
@@ -12400,7 +12400,7 @@ void MainComponent::exportMidiFile()
                                       file = file.withFileExtension (".mid");
                                   juce::String error;
                                   if (! MidiFileIo::saveSong (safe->engine.getSong(), file, error))
-                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export"), error);
+                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"), error);
                                   else
                                       file.revealToUser();
                               });
@@ -12466,7 +12466,7 @@ void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
     if (! job->ok)
     {
         engine.markModified(); // (not on disk: Save changes? asks again)
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"), job->error);
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), job->error);
         return;
     }
     if (job->onSaved)
@@ -12547,14 +12547,14 @@ void MainComponent::chooseSaveFile (std::function<void()> afterSaved)
                                       const auto folder = file.getParentDirectory();
                                       if (file.existsAsFile() || folder.existsAsFile())
                                       {
-                                          juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"),
+                                          juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
                                                                                   tr ("{0} already exists. Choose another name or folder.",
                                                                                       { (folder.existsAsFile() ? folder : file).getFullPathName() }));
                                           return;
                                       }
                                       if (! folder.isDirectory() && ! folder.createDirectory())
                                       {
-                                          juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"),
+                                          juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
                                                                                   "could not create " + folder.getFullPathName());
                                           return;
                                       }
@@ -12562,7 +12562,7 @@ void MainComponent::chooseSaveFile (std::function<void()> afterSaved)
                                   // the dialog's overwrite warning was about the name typed, without the extension
                                   if (file != chosen && file != currentFile && file.existsAsFile())
                                   {
-                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"),
+                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
                                                                               tr ("{0} already exists. Choose another name or folder.", { file.getFullPathName() }));
                                       return;
                                   }
@@ -12609,7 +12609,7 @@ void MainComponent::writeProjectFile (const juce::File& file, std::function<void
         ProjectPackage::Result collected;
         juce::String collectError;
         if (! ProjectPackage::collectIntoProject (engine.getSong(), file.getParentDirectory(), relink, collected, collectError))
-            ui::postHint ({ tr ("Could not copy"), collectError, false, false }, 5000);
+            ui::postHint ({ tr ("Could not copy: see the reason below, then try again"), collectError, false, false }, 5000);
         else
         {
             if (! relink.empty())
@@ -12723,7 +12723,7 @@ void MainComponent::saveFromWindow (const SaveProjectRequest& request, std::func
             ProjectPackage::Result collected;
             juce::String collectError;
             if (! ProjectPackage::collectIntoProject (self.engine.getSong(), folder, relink, collected, collectError))
-                ui::postHint ({ tr ("Could not copy"), collectError, false, false }, 5000);
+                ui::postHint ({ tr ("Could not copy: see the reason below, then try again"), collectError, false, false }, 5000);
             else
             {
                 if (! relink.empty())

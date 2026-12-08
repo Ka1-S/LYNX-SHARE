@@ -141,7 +141,7 @@ void showFlmExportDialog (AudioEngine& engine, juce::Component* parent, const ju
                                juce::String error;
                                if (! writeFlmCopy (engine.getSong(), target, result, error))
                                {
-                                   juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"), error, {},
+                                   juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"), error, {},
                                                                            safe.getComponent());
                                    return;
                                }

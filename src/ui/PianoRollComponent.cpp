@@ -7769,7 +7769,7 @@ void PianoRollComponent::pasteFromMidiClipboard()
     const auto midi = MidiFileIo::parseBytes (smf->getData(), smf->getSize(), error);
     if (! midi)
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MIDI", tr ("Error parsing the MIDI data..."));
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MIDI", tr ("Could not read the MIDI data in the clipboard. Copy the notes again, then paste."));
         return;
     }
     importMidi (*midi, tr ("MIDI from clipboard")); // (FL: the same "Import MIDI data" window, FUN_00e1d090)

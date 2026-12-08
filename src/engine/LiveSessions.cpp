@@ -1479,7 +1479,7 @@ void LiveSessionManager::accept (int from)
         else
             notice = tr ("{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync", { name, peer.version });
         if (missesDiptych && (keepsSettings || missesItems))
-            notice += " " + tr ("The Diptych effect is missing there too.");
+            notice += " " + tr ("Its version also lacks the Diptych effect: updating adds it.");
         onHint (notice);
     }
     else if (onHint)
@@ -1748,7 +1748,7 @@ void LiveSessionManager::onSnapshot (const juce::var& m)
             else
                 notice = tr ("The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync", { str (hostVersion) });
             if (hostMissesItems && hostMissesDiptych)
-                notice += " " + tr ("The Diptych effect is missing there too.");
+                notice += " " + tr ("Its version also lacks the Diptych effect: updating adds it.");
             onHint (notice);
         }
         else

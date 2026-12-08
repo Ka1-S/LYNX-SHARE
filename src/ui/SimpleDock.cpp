@@ -2506,7 +2506,7 @@ private:
         const auto data = engine.getSampleLibrary().load (file.getFullPathName());
         if (data == nullptr)
         {
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not import"),
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not import: see the reason below, then try another file"),
                                                     tr ("Could not read {0}", { file.getFileName() }));
             return;
         }

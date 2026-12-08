@@ -457,7 +457,7 @@ private:
             return false;
         if (hash.finish() == model.sha256)
             return true;
-        error = tr ("The downloaded model failed its checksum, so it was not used.");
+        error = tr ("The downloaded model failed its checksum, so it was not used. Download it again.");
         return false;
     }
 
@@ -476,7 +476,7 @@ private:
         if (! child.start ({ "curl", "-fsSL", "--connect-timeout", "8", "--speed-limit", "1", "--speed-time", "30",
                              "--max-filesize", juce::String (modelBytes), "-o", dest.getFullPathName(), modelUrl }, 0))
         {
-            error = tr ("the curl program is missing");
+            error = tr ("the curl program is missing (install curl, then try again)");
             return false;
         }
         while (child.isRunning())
@@ -546,7 +546,7 @@ private:
             got += n;
             if (got > modelBytes)
             {
-                error = tr ("The downloaded model failed its checksum, so it was not used."); // (more than the pinned file)
+                error = tr ("The downloaded model failed its checksum, so it was not used. Download it again."); // (more than the pinned file)
                 return false;
             }
             progress = (double) got / (double) modelBytes;

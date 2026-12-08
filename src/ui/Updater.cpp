@@ -217,7 +217,7 @@ public:
         auto child = std::make_unique<juce::ChildProcess>();
         if (! child->start (args, juce::ChildProcess::wantStdOut))
         {
-            failure = tr ("the curl program is missing");
+            failure = tr ("the curl program is missing (install curl, then try again)");
             return false;
         }
         {
@@ -522,7 +522,7 @@ bool fetchVerified (Controller& c, const update::Asset& asset, const update::Ass
     if (! update::checksumMatches (expected, actual))
     {
         part.deleteFile();
-        failure = tr ("the download is damaged (its checksum does not match)");
+        failure = tr ("the download is damaged (its checksum does not match): try the update again");
         log ("checksum mismatch for " + fromUtf8 (asset.name) + ": expected " + fromUtf8 (expected) + ", got " + fromUtf8 (actual));
         return false;
     }
@@ -1392,7 +1392,7 @@ void UpdateBar::showForSnapshot (int state)
     c.release.version = update::parseVersion ("0.1.22-alpha");
     c.release.body = "## New\n- The Update button";
     c.result = downloadsFolder().getChildFile ("LYNX-0.1.22-alpha-windows-x64.zip");
-    c.error = tr ("the download is damaged (its checksum does not match)");
+    c.error = tr ("the download is damaged (its checksum does not match): try the update again");
     c.progress = 0.42f;
     c.rollingBack = state == 4 || state == 5; // (round 190gh: going back, downloading; went back)
     if (c.rollingBack)
