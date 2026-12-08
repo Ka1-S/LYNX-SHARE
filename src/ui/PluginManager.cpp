@@ -156,6 +156,7 @@ public:
         scanNew.onClick = [this] { startScan (false); };
         rescanAll.onClick = [this] { confirmRescanAll(); };
         stop.onClick = [this] { host.cancelBackgroundScan(); };
+        skip.onClick = [this] { host.skipScanWindow(); }; // (round 190wx, C13: the plugin's window waits for the user)
         foldersButton.onClick = [this] {
             if (onFolders)
                 onFolders();
@@ -163,6 +164,8 @@ public:
         addFile.onClick = [this] { chooseFile(); };
         for (auto* b : { &scanNew, &rescanAll, &stop, &foldersButton, &addFile })
             addAndMakeVisible (b);
+        addChildComponent (skip);
+        skip.setTooltip (tr ("Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later."));
         scanNew.setColour (juce::TextButton::buttonColourId, theme::colour::accent);
         scanNew.setColour (juce::TextButton::textColourOffId, theme::colour::onAccent);
 
@@ -173,6 +176,7 @@ public:
         scanNew.setComponentID ("pluginManager.scanNew");
         rescanAll.setComponentID ("pluginManager.rescanAll");
         stop.setComponentID ("pluginManager.stop");
+        skip.setComponentID ("pluginManager.skip");
         foldersButton.setComponentID ("pluginManager.folders");
         addFile.setComponentID ("pluginManager.addFile");
         scanStatus.setComponentID ("pluginManager.status");
@@ -225,6 +229,8 @@ public:
         rescanAll.setBounds (bottom.removeFromLeft (120));
         bottom.removeFromLeft (8);
         stop.setBounds (bottom.removeFromLeft (80));
+        bottom.removeFromLeft (8);
+        skip.setBounds (bottom.removeFromLeft (80));
         area.removeFromBottom (8);
         auto status = area.removeFromBottom (22);
         if (progress.isVisible())
@@ -477,7 +483,12 @@ private:
         if (column == hiddenColumn)
             return tr ("Hidden: left out of the plugin lists (picker, menus, Quick-add palette). Projects still load it; click to switch.");
         if (column == statusColumn && r->status == prefs::PluginStatus::failed)
-            return tr ("The scan couldn't load this file (it crashed, hung or isn't a plugin). Right-click > Try again.");
+        {
+            // round 190wx (C14): why, when the scan knows it (the engine's English detail, as the error boxes' "Detail")
+            const auto why = host.scanFailureReason (u8 (r->file));
+            return tr ("The scan couldn't load this file (it crashed, hung or isn't a plugin). Right-click > Try again.")
+                   + (why.isEmpty() ? juce::String() : "\n" + tr ("Detail: {0}", { why }));
+        }
         return u8 (r->file);
     }
 
@@ -622,10 +633,14 @@ private:
             resized();
         }
         stop.setEnabled (state.running);
+        skip.setVisible (state.waitingForWindow);
         scanNew.setEnabled (persistent && ! state.running);
         rescanAll.setEnabled (persistent && ! state.running);
         addFile.setEnabled (persistent && ! state.running);
-        if (state.running)
+        if (state.waitingForWindow) // round 190wx (C13): as in FL Studio, the scan waits for the user
+            scanStatus.setText (tr ("Waiting for {0}: it shows a window (a licence or first-run box). Answer it, or Skip.", { state.file }),
+                                juce::dontSendNotification);
+        else if (state.running)
             scanStatus.setText (tr ("Scanning: {0}", { state.file }), juce::dontSendNotification);
         else if (state.finished > 0)
             scanStatus.setText (state.found == 1 ? tr ("Last scan: 1 new plugin.") : tr ("Last scan: {0} new plugins.", { juce::String (state.found) }),
@@ -663,7 +678,7 @@ private:
     juce::Label count, scanStatus, emptyHint;
     juce::TableListBox table;
     juce::ProgressBar progress { progressValue };
-    juce::TextButton scanNew { tr ("Find new plugins") }, rescanAll { tr ("Rescan all...") }, stop { tr ("Stop") },
+    juce::TextButton scanNew { tr ("Find new plugins") }, rescanAll { tr ("Rescan all...") }, stop { tr ("Stop") }, skip { tr ("Skip") },
         foldersButton { tr ("Plugin folders...") }, addFile { tr ("Add plugin file...") };
     std::unique_ptr<juce::FileChooser> chooser;
 };

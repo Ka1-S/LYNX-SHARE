@@ -1,4 +1,5 @@
 #include "engine/CrossClipboard.h"
+#include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "engine/SafeWrite.h"
 
 #include "engine/ProjectFile.h"
@@ -25,7 +26,7 @@ Song carrier()
 
 juce::var songVar (const Song& song)
 {
-    return juce::JSON::parse (ProjectFile::toJson (song, false));
+    return lynx::safejson::parse (ProjectFile::toJson (song, false));
 }
 
 std::optional<Song> songOf (const juce::var& v)
@@ -109,7 +110,7 @@ juce::String toJson (const Payload& payload)
         {
             juce::Array<juce::var> tracks;
             for (const auto& t : payload.mixerTracks)
-                tracks.add (juce::JSON::parse (ProjectFile::mixerTrackStateToJson (t)));
+                tracks.add (lynx::safejson::parse (ProjectFile::mixerTrackStateToJson (t)));
             root->setProperty ("mixerTracks", tracks);
             break;
         }
@@ -128,7 +129,7 @@ juce::String toJson (const Payload& payload)
 
 std::optional<Payload> fromJson (const juce::String& json)
 {
-    const auto root = juce::JSON::parse (json);
+    const auto root = lynx::safejson::parse (json);
     if (! root.isObject() || (int) root.getProperty ("lynxClipboard", 0) < 1 || (int) root.getProperty ("lynxClipboard", 0) > formatVersion)
         return std::nullopt;
     const auto kind = kindFromName (root["kind"].toString());

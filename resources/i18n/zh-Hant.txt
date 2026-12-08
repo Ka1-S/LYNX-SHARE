@@ -14212,3 +14212,12 @@ countries: tw hk mo
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} 使用的是 LYNX SHARE {1}：請更新，讓 Diptych 效果器保持同步"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "主持人使用的是 LYNX SHARE {0}：請主持人更新，讓 Diptych 效果器保持同步"
 "The Diptych effect is missing there too." = "對方的版本也沒有 Diptych 效果器。"
+
+# round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
+"This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "此檔案已損壞或不完整，因此 LYNX 沒有開啟它，也沒有做任何變更。請開啟備份或較早的副本，或重新取得該檔案。"
+"Detail: {0}" = "詳細資訊：{0}"
+"Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "不再等待此外掛的視窗。它會以失敗狀態列出：稍後可右鍵 > 重試來回應它的視窗。"
+"Waiting for {0}: it shows a window (a licence or first-run box). Answer it, or Skip." = "正在等待 {0}：它顯示了一個視窗（授權或首次執行）。請回應該視窗，或按跳過。"
+"Plugin scan: {0} shows a window (a licence or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "外掛掃描：{0} 顯示了一個視窗（授權或首次執行）並在等待你。請回應該視窗，或在外掛管理器中按跳過。"
+"Crash-prone plugins run in a separate process (LYNX)" = "容易崩潰的外掛在獨立的處理程序中執行 (LYNX)"
+"Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "曾在這台電腦上崩潰過的外掛，以及在 LYNX 崩潰報告中最常崩潰的少數外掛，會在自己的處理程序中執行，因此崩潰只會關閉該外掛，而不會關閉你的專案。關閉時與 FL Studio 相同：除非設為橋接，所有外掛都在 LYNX 內執行。只能在這裡切換。"

@@ -522,7 +522,12 @@ public:
         juce::String file;  // being examined
         int found = 0;      // new plugins of the last (or current) background scan
         int finished = 0;   // how many background scans finished since start (changes when one ends)
+        bool waitingForWindow = false; // round 190wx: the plugin being examined shows a window (a licence box): the scan waits for the user
     };
+    // Round 190wx (C14): why the scan could not use a plugin file ("Failed to load" rows), empty when not known
+    juce::String scanFailureReason (const juce::String& file) const;
+    // round 190wx (C13): the plugin being examined shows a window: stop waiting for it (it is listed as failed)
+    void skipScanWindow() noexcept { skipScanFile = true; }
     void startBackgroundScan (const juce::FileSearchPath& paths);
     void startBackgroundScan() { startBackgroundScan (pluginFolders()); }
     ScanState backgroundScan() const;
@@ -730,6 +735,11 @@ private:
     std::map<juce::String, bool> existsCache;
     std::mutex existsLock;
     void rememberEmptyScan (const juce::String& file);
+    void rememberScanReason (const juce::String& file, const juce::String& reason); // (round 190wx)
+    mutable std::mutex reasonsLock;
+    mutable juce::StringPairArray reasons { false };
+    mutable bool reasonsRead = false;
+    std::atomic<bool> scanWaitsForWindow { false }, skipScanFile { false };
     bool describeLv2 (const juce::FileSearchPath& paths, const std::function<bool (float, const juce::String&)>& progress);
     void save();
     bool scanOne (juce::AudioPluginFormat& format, const juce::String& file, const std::function<bool()>& keepGoing = {});

@@ -1,4 +1,5 @@
 #include "core/LmmsImport.h"
+#include "core/SafeLimits.h"
 
 // Round 190tx (issue #362): LMMS .mmp / .mmpz import. Clean-room reader, format notes in docs/analise/REA_rodada190tx.md
 // (written from LMMS's own demo projects, projects made for the round and their `lmms render` output; the meaning of a
@@ -1364,13 +1365,25 @@ struct Imp
             for (const auto& clip : track.children (clipTag))
             {
                 const auto pos = numberOf (clip.attr ("pos"), 0.0);
-                const auto len = ticks (std::max (0.0, numberOf (clip.attr ("len"), 0.0)));
+                auto len = ticks (std::clamp (numberOf (clip.attr ("len"), 0.0), 0.0, 1.0e12));
                 if (pos < 0.0 || len <= 0)
                     continue;
+                // round 190wx (G-3): a B/B clip's length came from the file unchecked; len = 1e12 pushed about 1e10
+                // playlist clips until the RAM ran out. 4096 repeats per clip (about 1000 bars of a 1-bar B/B)
+                if (len / length > 4096)
+                {
+                    len = length * 4096;
+                    note (&FlpImportReport::approximated, "Beat/Bassline clip longer than 4096 repeats (shortened)");
+                }
                 const auto muted = model (clip, "muted", 0.0) > 0.5;
                 // the Beat/Bassline repeats over the clip at its own length
                 for (std::int64_t at = 0; at < len; at += length)
                 {
+                    if (song.playlist.size() >= saferead::maxImportedClips)
+                    {
+                        note (&FlpImportReport::notReproduced, "Playlist clips past 1,000,000 (left out)");
+                        return;
+                    }
                     Clip c;
                     c.kind = ClipKind::pattern;
                     c.pattern = pattern;
@@ -1827,7 +1840,7 @@ std::optional<Song> importLmms (const std::vector<std::uint8_t>& fileBytes, cons
     if (bpm < minTempo || bpm > maxTempo)
         imp.note (&FlpImportReport::approximated, "Tempo outside LYNX's 10 … 522 BPM (clamped)");
     imp.timeNum = std::clamp ((int) imp.model (head, "timesig_numerator", 4.0, nullptr, "Time signature"), 1, 32);
-    imp.timeDen = (int) imp.model (head, "timesig_denominator", 4.0, nullptr, "Time signature");
+    imp.timeDen = (int) std::clamp (imp.model (head, "timesig_denominator", 4.0, nullptr, "Time signature"), 1.0, 64.0); // (190wx: no UB cast)
     if (meterUnit (imp.timeDen) != imp.timeDen)
         imp.note (&FlpImportReport::approximated, "Time signature denominator LYNX does not have (the nearest one)");
     imp.timeDen = meterUnit (imp.timeDen);

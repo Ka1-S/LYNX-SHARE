@@ -14212,3 +14212,12 @@ countries: id
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} memakai LYNX SHARE {1}: perbarui agar efek Diptych tetap selaras"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "Host memakai LYNX SHARE {0}: minta host memperbaruinya agar efek Diptych tetap selaras"
 "The Diptych effect is missing there too." = "Efek Diptych juga tidak ada di sana."
+
+# round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
+"This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "File ini rusak atau tidak lengkap, jadi LYNX tidak membukanya dan tidak ada yang diubah. Buka cadangan atau salinan sebelumnya, atau minta file itu lagi."
+"Detail: {0}" = "Detail: {0}"
+"Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "Berhenti menunggu jendela plugin ini. Plugin dicantumkan sebagai gagal: klik kanan > Coba lagi untuk menjawab jendelanya nanti."
+"Waiting for {0}: it shows a window (a licence or first-run box). Answer it, or Skip." = "Menunggu {0}: plugin ini menampilkan jendela (lisensi atau pertama kali dijalankan). Jawab jendelanya, atau Lewati."
+"Plugin scan: {0} shows a window (a licence or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "Pemindaian plugin: {0} menampilkan jendela (lisensi atau pertama kali dijalankan) dan menunggu Anda. Jawab jendelanya, atau Lewati di Pengelola plugin."
+"Crash-prone plugins run in a separate process (LYNX)" = "Plugin yang rawan crash berjalan di proses terpisah (LYNX)"
+"Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "Plugin yang pernah crash di komputer ini, dan beberapa plugin yang paling sering crash dalam laporan crash LYNX, berjalan di prosesnya sendiri, jadi crash hanya menutup plugin itu dan bukan proyek Anda. Mati, seperti di FL Studio: setiap plugin berjalan di dalam LYNX kecuali Anda menjadikannya bridged. Hanya bisa diubah di sini."

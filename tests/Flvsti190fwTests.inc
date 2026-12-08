@@ -79,12 +79,12 @@ TEST (flvsti190fw_scan_child_that_works_gets_more_time_up_to_the_cap)
         spin.report (t, act (cpu += 400));
     CHECK (! spin.expired (busyCapMs - 1));
     CHECK (spin.expired (busyCapMs));
-    // a window waiting for the user: kept up to the cap
+    // a window waiting for the user: kept up to the cap; since round 190wx (C13) as long as it shows, as in FL Studio
     ChildWatch dialog;
     for (int t = 0; t <= 120000; t += 500)
         dialog.report (t, act (10, 0, 0, 1));
     CHECK (! dialog.expired (120000));
-    CHECK (dialog.expired (busyCapMs));
+    CHECK (! dialog.expired (busyCapMs));
     // work only early on: no extension past the old limit plus the stall time
     ChildWatch early;
     early.report (0, act (0));

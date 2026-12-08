@@ -37,7 +37,10 @@ bool Mp3Encoder::open (int inputRate, int outputRate, int numChannels, int kbps,
     lame_set_mode (gf, channels == 1 ? MONO : JOINT_STEREO);
     lame_set_brate (gf, kbps);
     lame_set_quality (gf, 2); // near-best psychoacoustics
-    lame_set_bWriteVbrTag (gf, 0); // constant bitrate: no Xing header to patch afterwards
+    // round 190wx (W5 interop): the LAME "Info" tag (the Xing frame of a constant-bitrate file) with the encoder delay and
+    // padding, so players and DAWs that read it (foobar2000, iTunes, Reaper, Live) play the export gapless, without the
+    // ~50 ms of encoder silence at the start; finish() writes its final values over the placeholder
+    lame_set_bWriteVbrTag (gf, 1);
 
     if ((! title.empty() && plainAscii (title)) || (! artist.empty() && plainAscii (artist)))
     {
@@ -82,7 +85,18 @@ bool Mp3Encoder::finish (std::vector<std::uint8_t>& out)
     out.resize (start + 7200);
     const auto written = lame_encode_flush ((lame_t) handle, out.data() + start, 7200);
     out.resize (start + (std::size_t) std::max (0, written));
-    return written >= 0;
+    if (written < 0)
+        return false;
+    // the final LAME tag over its placeholder: the first frame, after the ID3v2 tag (round 190wx)
+    std::size_t at = 0;
+    if (out.size() >= 10 && out[0] == 'I' && out[1] == 'D' && out[2] == '3')
+        at = 10 + (((std::size_t) out[6] & 0x7f) << 21 | ((std::size_t) out[7] & 0x7f) << 14 | ((std::size_t) out[8] & 0x7f) << 7 | ((std::size_t) out[9] & 0x7f))
+             + ((out[5] & 0x10) != 0 ? 10 : 0);
+    std::uint8_t tag[2880];
+    const auto size = lame_get_lametag_frame ((lame_t) handle, tag, sizeof (tag));
+    if (size > 0 && size <= sizeof (tag) && at + size <= out.size() && out[at] == 0xff)
+        std::copy (tag, tag + size, out.begin() + (std::ptrdiff_t) at);
+    return true;
 }
 
 Mp3Scan scanMp3 (const std::vector<std::uint8_t>& b)

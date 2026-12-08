@@ -9001,6 +9001,8 @@ juce::String MainComponent::idleHint() const
     if (engine.isMultilinkOn())
         return tr ("Please tweak the controls you want to link...");
 
+    if (const auto scan = engine.getPluginHost().backgroundScan(); scan.waitingForWindow) // (round 190wx, C13)
+        return tr ("Plugin scan: {0} shows a window (a licence or first-run box) and waits for you. Answer it, or Skip in the Plugin manager.", { scan.file });
     if (const auto scan = engine.getPluginHost().backgroundScan(); scan.running)
         return tr ("Scanning for plugins in the background: {0}% {1}", { juce::String (juce::roundToInt (scan.progress * 100.0f)), scan.file });
 
@@ -9715,6 +9717,8 @@ void MainComponent::timerCallback()
                        + juce::String::toHexString ((juce::int64) c.code));
         }
         PluginHost::settingsFolder().getChildFile ("plugin-crashes.log").appendText (lines[lines.size() - 1] + "\n");
+        for (const auto& n : names) // round 190wx (C11): from its next load on, in a process of its own (the LYNX extra)
+            rememberPluginCrash (n);
         // round 190ao: "Reload" starts it again without reopening the project (only on request: a plugin that crashes
         // again shows this again)
         const auto crashedName = names[names.size() - 1];
@@ -9757,6 +9761,7 @@ void MainComponent::timerCallback()
                 juce::Time::getCurrentTime().toISO8601 (true) + "  " + d.plugin + "  " + (d.crashed ? "crashed" : "stopped responding")
                 + (d.bits32 ? " (32-bit bridge)" : d.group.isNotEmpty() ? " (process group " + d.group + ")" : " (separate process)")
                 + (withIt.isEmpty() ? juce::String() : ", with " + withIt.joinIntoString (", ")) + "\n");
+            rememberPluginCrash (d.plugin); // (round 190wx: kept in a process of its own from now on)
             announceSeparateProcessCrash (d.plugin, d.crashed, d.bits32, withIt);
         }
     }
@@ -9766,6 +9771,8 @@ void MainComponent::timerCallback()
     {
         editorCrashesSeen = crashes;
         const auto all = PluginWindows::editorCrashes();
+        if (! all.empty())
+            rememberPluginCrash (all.back().plugin); // (round 190wx)
         if (! all.empty())
             announceEditorCrash (all.back().plugin);
     }

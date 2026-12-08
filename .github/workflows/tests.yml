@@ -200,6 +200,15 @@ jobs:
           cat lv2scan.txt
           grep -q '^result=OK' lv2scan.txt
 
+      # Round 190wx (0.1.35 robustness, audit W5): damaged files never crash, hang, fill the disk or take the RAM. Small
+      # damaged files (deep JSON / XML, a .dawproject clip that refers to itself, an SFZ that includes itself or doubles its
+      # defines, a WAV whose data size lies, MIDI floods and a MIDI file without a time division) are opened the way File ›
+      # Open does, each under a 4 GB address-space cap, a 1.5 GB file-size cap and a 60 s timeout (tools/robustfiles.py)
+      - name: Damaged files (fuzz smoke)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: python3 tools/robustfiles.py run --app build/LYNX_artefacts/Release/LYNX --smoke --out robustfiles.jsonl
+
       # Round 170c (issue #11): the plugin editors as this platform draws them (macOS = CoreGraphics), one PNG each,
       # and the renderer probe (gradient text / empty paths must stay inside their shapes). Kept as an artifact.
       - name: Editor pictures

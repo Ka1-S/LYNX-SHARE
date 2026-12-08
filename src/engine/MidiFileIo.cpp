@@ -1,4 +1,5 @@
 #include "engine/MidiFileIo.h"
+#include "core/SafeLimits.h"
 #include "ui/I18n.h"
 #include "engine/SafeWrite.h"
 
@@ -21,6 +22,12 @@ namespace lynx::MidiFileIo
 {
 namespace
 {
+struct Controller // round 190wx: a controller (0…127), the pitch bend (−1) or a program change (−2) of a track
+{
+    std::int64_t tick = 0;
+    int midiChannel = 0, number = 0, value = 0;
+};
+
 struct Parsed
 {
     std::vector<std::vector<Note>> tracks; // notes per track (channel = track index)
@@ -28,6 +35,15 @@ struct Parsed
     std::vector<std::vector<int>> midiChannels; // per track, per note: its MIDI channel 0..15
     double bpm = 120.0;
     int numerator = 0, denominator = 4; // the first time signature (0 = none)
+    // round 190wx: the later time signatures, and the controllers per track (number 0…127; −1 pitch bend, −2 program)
+    struct Signature
+    {
+        std::int64_t tick = 0;
+        int numerator = 4, denominator = 4;
+    };
+    std::vector<Signature> signatures;
+    std::vector<std::vector<Controller>> controllers; // (per entry of `tracks`)
+    std::size_t unplacedControllers = 0;              // (in tracks without notes: no channel to put them on)
     std::vector<PatternEvent> tempos; // every Set Tempo (issue #86)
     std::vector<midiimport::ParsedMidi::KeyChange> keys; // round 190nu
 };
@@ -126,20 +142,100 @@ juce::MemoryBlock smfTrackChunksOnly (juce::MemoryBlock data)
     return skipped ? out : data;
 }
 
+// Round 190wx (G-7): what a MIDI file may ask of the reader. JUCE pairs note-ons with their offs by inserting into an
+// array (O(n²) for notes without offs: 2,000,000 note-ons were minutes) and reorders each run of events at one time
+// stamp in O(k²); and each event costs JUCE about 100 bytes. LYNX pairs notes itself (O(n), below) and refuses, before
+// JUCE reads anything, a file of more than 4,000,000 events or more than 65,536 events at one moment of one track.
+// The SMF event walk: a variable-length delta, a status (running status allowed), its data (sysex / meta: a length).
+juce::String midiTooHeavy (const juce::MemoryBlock& data)
+{
+    const auto* d = static_cast<const std::uint8_t*> (data.getData());
+    const auto size = data.getSize();
+    constexpr std::size_t maxEvents = 4000000, maxRun = 65536;
+    std::size_t events = 0;
+    const auto vlq = [d] (std::size_t& at, std::size_t end) -> std::uint32_t {
+        std::uint32_t v = 0;
+        for (int k = 0; k < 4 && at < end; ++k)
+        {
+            const auto b = d[at++];
+            v = (v << 7) | (b & 0x7F);
+            if ((b & 0x80) == 0)
+                break;
+        }
+        return v;
+    };
+    std::size_t at = 0;
+    while (at + 8 <= size && std::memcmp (d + at, "MTrk", 4) != 0) // (to the first track chunk)
+        ++at;
+    while (at + 8 <= size)
+    {
+        const auto length = ((std::size_t) d[at + 4] << 24) | ((std::size_t) d[at + 5] << 16) | ((std::size_t) d[at + 6] << 8) | d[at + 7];
+        const auto end = std::min (size, at + 8 + length);
+        if (std::memcmp (d + at, "MTrk", 4) == 0)
+        {
+            std::uint8_t status = 0;
+            std::size_t run = 0;
+            for (auto p = at + 8; p < end;)
+            {
+                const auto delta = vlq (p, end);
+                run = delta == 0 ? run + 1 : 1;
+                if (++events > maxEvents)
+                    return "more than 4,000,000 MIDI events";
+                if (run > maxRun)
+                    return "more than 65,536 MIDI events at one moment";
+                if (p >= end)
+                    break;
+                if (d[p] >= 0x80)
+                    status = d[p++];
+                if (status == 0xFF)
+                {
+                    ++p; // (type)
+                    const auto n = vlq (p, end);
+                    p += n;
+                }
+                else if (status == 0xF0 || status == 0xF7)
+                {
+                    const auto n = vlq (p, end);
+                    p += n;
+                }
+                else if (status >= 0x80)
+                    p += (status & 0xF0) == 0xC0 || (status & 0xF0) == 0xD0 ? 1 : 2;
+                else
+                    break; // (no status yet: JUCE refuses the file)
+            }
+        }
+        at = end;
+    }
+    return {};
+}
+
 std::optional<Parsed> parse (const juce::File& file, juce::String& error)
 {
     juce::MemoryBlock bytes;
-    const auto read = file.loadFileAsData (bytes);
-    juce::MemoryInputStream in (smfTrackChunksOnly (std::move (bytes)), true);
+    const auto read = file.getSize() <= (200 << 20) && file.loadFileAsData (bytes);
+    auto tracks = smfTrackChunksOnly (std::move (bytes));
+    if (const auto heavy = midiTooHeavy (tracks); heavy.isNotEmpty())
+    {
+        error = juce::String (saferead::damaged (heavy.toStdString()).c_str());
+        return std::nullopt;
+    }
+    juce::MemoryInputStream in (std::move (tracks), true);
     juce::MidiFile midi;
 
-    if (! read || ! midi.readFrom (in))
+    // (round 190wx: notes are paired below, not by JUCE's O(n²) updateMatchedPairs)
+    if (! read || ! midi.readFrom (in, false))
     {
         error = utf8 ("not a valid MIDI file");
         return std::nullopt;
     }
 
     const auto format = midi.getTimeFormat();
+    // round 190wx (W5): a division of 0 ticks (per beat or per SMPTE frame) divided by zero: every note at INT64_MIN
+    if (format == 0 || (format < 0 && (format & 0xff) == 0))
+    {
+        error = utf8 (saferead::damaged ("its header gives no time division").c_str());
+        return std::nullopt;
+    }
 
     if (format <= 0)
     {
@@ -150,16 +246,22 @@ std::optional<Parsed> parse (const juce::File& file, juce::String& error)
     Parsed out;
     const auto filePpq = format > 0 ? (double) format : 0.0;
     auto toTicks = [&] (double t) {
-        return filePpq > 0.0 ? (std::int64_t) std::llround (t * ppq / filePpq) : (std::int64_t) std::llround (t * out.bpm / 60.0 * ppq);
+        // (round 190wx: within ±1e12 ticks, about 30 years at 120 BPM: a long delta on a 1-tick division stays defined)
+        const auto ticks = filePpq > 0.0 ? t * ppq / filePpq : t * out.bpm / 60.0 * ppq;
+        return (std::int64_t) std::llround (std::clamp (std::isfinite (ticks) ? ticks : 0.0, -1e12, 1e12));
     };
 
     for (int t = 0; t < midi.getNumTracks(); ++t)
     {
-        auto track = *midi.getTrack (t);
-        track.updateMatchedPairs();
+        const auto& track = *midi.getTrack (t);
         std::vector<Note> notes;
         std::vector<int> channels;
         std::string name;
+        // round 190wx (G-7): JUCE's pairing in O(n), with its result: a note ends at the next note off or note on of
+        // the same key and MIDI channel (JUCE inserted a note off there), else one step after it starts
+        std::vector<std::int32_t> open (16 * 128, -1);
+        std::vector<Controller> controllers;
+        const auto noteSlot = [] (const juce::MidiMessage& m) { return juce::jlimit (0, 15, m.getChannel() - 1) * 128 + (m.getNoteNumber() & 127); };
 
         for (int i = 0; i < track.getNumEvents(); ++i)
         {
@@ -182,24 +284,53 @@ std::optional<Parsed> parse (const juce::File& file, juce::String& error)
                 name = m.getTextFromTextMetaEvent().toStdString();
             else if (m.isNoteOn())
             {
+                const auto slot = noteSlot (m);
+                if (const auto o = open[(std::size_t) slot]; o >= 0)
+                    notes[(std::size_t) o].length = std::max<std::int64_t> (1, toTicks (m.getTimeStamp()) - notes[(std::size_t) o].start);
+                open[(std::size_t) slot] = (std::int32_t) notes.size();
                 Note n;
                 n.start = toTicks (m.getTimeStamp());
-                const auto end = e->noteOffObject != nullptr ? toTicks (e->noteOffObject->message.getTimeStamp()) : n.start + ticksPerStep;
-                n.length = std::max<std::int64_t> (1, end - n.start);
+                n.length = -1; // (until its end is found)
                 n.key = m.getNoteNumber();
                 n.velocity = m.getFloatVelocity();
                 n.colour = juce::jlimit (0, noteColourCount - 1, m.getChannel() - 1); // FL: MIDI channel = note colour
                 notes.push_back (n);
                 channels.push_back (juce::jlimit (0, 15, m.getChannel() - 1));
             }
+            else if (m.isNoteOff())
+            {
+                const auto slot = noteSlot (m);
+                if (const auto o = open[(std::size_t) slot]; o >= 0)
+                    notes[(std::size_t) o].length = std::max<std::int64_t> (1, toTicks (m.getTimeStamp()) - notes[(std::size_t) o].start);
+                open[(std::size_t) slot] = -1;
+            }
+            // round 190wx (P1): controllers, the pitch bend and program changes were dropped. FL turns them into
+            // automation of the channel; LYNX keeps them as the pattern's event lanes of the channel (see loadSong)
+            else if (m.isController() || m.isPitchWheel() || m.isProgramChange())
+                controllers.push_back ({ toTicks (m.getTimeStamp()), juce::jlimit (0, 15, m.getChannel() - 1),
+                                         m.isController() ? m.getControllerNumber() : m.isPitchWheel() ? -1 : -2,
+                                         m.isController() ? m.getControllerValue() : m.isPitchWheel() ? m.getPitchWheelValue() : m.getProgramChangeNumber() });
+            else if (m.isTimeSignatureMetaEvent()) // (later signatures: markers, as FL's import makes them)
+            {
+                int num = 0, den = 0;
+                m.getTimeSignatureInfo (num, den);
+                if (num > 0 && den > 0 && toTicks (m.getTimeStamp()) > 0)
+                    out.signatures.push_back ({ toTicks (m.getTimeStamp()), num, den });
+            }
         }
+        for (auto& n : notes)
+            if (n.length < 0)
+                n.length = ticksPerStep;
 
         if (! notes.empty())
         {
             out.tracks.push_back (std::move (notes));
             out.names.push_back (name);
             out.midiChannels.push_back (std::move (channels));
+            out.controllers.push_back (std::move (controllers));
         }
+        else
+            out.unplacedControllers += controllers.size();
     }
 
     collectTempos (midi, out, toTicks);
@@ -207,7 +338,9 @@ std::optional<Parsed> parse (const juce::File& file, juce::String& error)
     if (! out.tempos.empty())
         out.bpm = std::nearbyint (tempoFromValue (out.tempos.front().value)); // (FL's whole BPM, exact)
 
-    if (out.tracks.empty())
+    // round 190wx (P1): a file with only a tempo map (a click / tempo track for another program) opens as an empty
+    // project with that tempo map, as in FL; only a file with nothing at all is refused
+    if (out.tracks.empty() && out.tempos.empty() && out.numerator == 0)
     {
         error = utf8 ("the file has no notes");
         return std::nullopt;
@@ -253,6 +386,53 @@ std::optional<Song> loadSong (const juce::File& file, juce::String& error)
         }
     }
 
+    // round 190wx (P1): each track's controllers as event lanes of its channel. Volume (CC 7) and pan (CC 10) drive the
+    // channel's own knobs with FL's import law (value × 100 of 12800, REA_rodada167i §1.6), the others and the pitch
+    // bend reach the channel's instrument as MIDI (core/MidiControls.h: a hosted plugin gets the messages); program
+    // changes have no LYNX target and are left out
+    for (std::size_t t = 0; t < parsed->controllers.size() && t < parsed->tracks.size(); ++t)
+        for (const auto& c : parsed->controllers[t])
+        {
+            AutomationTarget target;
+            float value = 0.0f;
+            if (c.number == 7 || c.number == 10)
+            {
+                target = { c.number == 7 ? AutomationTargetKind::channelVolume : AutomationTargetKind::channelPan, (int) t };
+                value = std::clamp (c.value * 100.0f / 12800.0f, 0.0f, 1.0f);
+            }
+            else if (c.number >= 0)
+            {
+                target = { AutomationTargetKind::channelParam, (int) t, 0, midictl::ccBase + (c.number & 127) };
+                value = (c.value & 127) / 127.0f;
+            }
+            else if (c.number == -1)
+            {
+                target = { AutomationTargetKind::channelParam, (int) t, 0, midictl::pitchBendBase + (c.midiChannel & 15) };
+                value = (float) (c.value & 16383) / 16383.0f;
+            }
+            else
+                continue;
+            auto lane = std::find_if (pattern.events.begin(), pattern.events.end(), [&] (const PatternEvents& l) { return l.target == target; });
+            if (lane == pattern.events.end())
+            {
+                pattern.events.push_back ({ target, {} });
+                lane = pattern.events.end() - 1;
+            }
+            if (! lane->events.empty() && lane->events.back().tick == c.tick)
+                lane->events.back().value = value; // (one event per tick)
+            else
+                lane->events.push_back ({ c.tick, value });
+        }
+    for (const auto& sig : parsed->signatures) // (the time signatures after the first: FL's signature markers)
+    {
+        Marker m;
+        m.tick = sig.tick;
+        m.numerator = std::clamp (sig.numerator, 1, 32);
+        m.denominator = meterUnit (sig.denominator);
+        m.action = Marker::timeSignature;
+        song.addMarker (m);
+    }
+
     midiimport::setTempoEvents (pattern, parsed->tempos, 0); // every Set Tempo as the pattern's Tempo events (issue #86)
     // round 190nu: the key at the start is the project key, the later ones the pattern's key markers
     for (const auto& k : parsed->keys)
@@ -272,25 +452,42 @@ static std::optional<midiimport::ParsedMidi> parseStream (juce::InputStream& sou
     juce::MemoryBlock bytes;
     if (opened)
         source.readIntoMemoryBlock (bytes, 200 * 1024 * 1024);
-    juce::MemoryInputStream in (smfTrackChunksOnly (std::move (bytes)), true);
+    auto tracks = smfTrackChunksOnly (std::move (bytes));
+    if (const auto heavy = midiTooHeavy (tracks); heavy.isNotEmpty()) // (round 190wx, G-7)
+    {
+        error = juce::String (saferead::damaged (heavy.toStdString()).c_str());
+        return std::nullopt;
+    }
+    juce::MemoryInputStream in (std::move (tracks), true);
     juce::MidiFile midi;
-    if (! opened || ! midi.readFrom (in))
+    // (round 190wx: without JUCE's O(n²) pairing; the note offs it inserted are made below, in O(n))
+    if (! opened || ! midi.readFrom (in, false))
     {
         error = utf8 ("not a valid MIDI file");
         return std::nullopt;
     }
     const auto format = midi.getTimeFormat();
+    if (format == 0 || (format < 0 && (format & 0xff) == 0)) // (round 190wx: no division)
+    {
+        error = utf8 (saferead::damaged ("its header gives no time division").c_str());
+        return std::nullopt;
+    }
     if (format <= 0)
         midi.convertTimestampTicksToSeconds();
     midiimport::ParsedMidi out;
     const auto filePpq = format > 0 ? (double) format : 0.0;
     auto toTicks = [&] (double t) {
-        return filePpq > 0.0 ? (std::int64_t) std::llround (t * ppq / filePpq) : (std::int64_t) std::llround (t * out.bpm / 60.0 * ppq);
+        // (round 190wx: within ±1e12 ticks, about 30 years at 120 BPM: a long delta on a 1-tick division stays defined)
+        const auto ticks = filePpq > 0.0 ? t * ppq / filePpq : t * out.bpm / 60.0 * ppq;
+        return (std::int64_t) std::llround (std::clamp (std::isfinite (ticks) ? ticks : 0.0, -1e12, 1e12));
     };
     for (int t = 0; t < midi.getNumTracks(); ++t)
     {
         const auto& track = *midi.getTrack (t);
         std::string name;
+        // round 190wx: JUCE's updateMatchedPairs inserted a note off (status 0x80, velocity 0) of the same key and
+        // channel just before a note on that found the key still sounding; the import's pairing counts on those
+        std::vector<bool> sounding (16 * 128, false);
         for (int i = 0; i < track.getNumEvents(); ++i)
         {
             const auto& m = track.getEventPointer (i)->message;
@@ -311,6 +508,13 @@ static std::optional<midiimport::ParsedMidi> parseStream (juce::InputStream& sou
             else if (m.isNoteOnOrOff() || m.isController() || m.isPitchWheel() || m.isProgramChange()) // (bend / program: MIDI Out import)
             {
                 const auto* raw = m.getRawData();
+                if (m.isNoteOnOrOff())
+                {
+                    const auto slot = (std::size_t) (juce::jlimit (0, 15, m.getChannel() - 1) * 128 + (m.getNoteNumber() & 127));
+                    if (m.isNoteOn() && sounding[slot])
+                        out.events.push_back ({ t, toTicks (m.getTimeStamp()), (std::uint8_t) (0x80 | (raw[0] & 0x0F)), raw[1], (std::uint8_t) 0 });
+                    sounding[slot] = m.isNoteOn();
+                }
                 // a running-status note off may come as a note on with velocity 0: kept as it is (the import decides)
                 out.events.push_back ({ t, toTicks (m.getTimeStamp()), raw[0], raw[1], m.getRawDataSize() > 2 ? raw[2] : (std::uint8_t) 0 });
             }
@@ -393,6 +597,11 @@ std::optional<std::vector<Note>> loadNotes (const juce::File& file, int channel,
             n.channel = channel;
             notes.push_back (n);
         }
+    if (notes.empty()) // (round 190wx: a tempo-only file opens as a project, but gives no notes to a channel)
+    {
+        error = utf8 ("the file has no notes");
+        return std::nullopt;
+    }
 
     std::stable_sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b) { return a.start < b.start; });
     return notes;

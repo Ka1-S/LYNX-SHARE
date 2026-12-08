@@ -1,4 +1,5 @@
 #include "core/Offline.h"
+#include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "engine/SafeWrite.h"
 #include "engine/FileSort.h"
 #include "ui/CrashReporter.h"
@@ -405,7 +406,7 @@ Outcome post (const juce::MemoryBlock& body, juce::String& message)
                                               .withStatusCode (&status));
     const auto text = stream != nullptr ? stream->readEntireStreamAsString() : juce::String();
    #endif
-    const auto reply = juce::JSON::parse (text);
+    const auto reply = lynx::safejson::parse (text);
     if (status == 200 && (bool) reply.getProperty ("ok", false))
     {
         message = reply.getProperty ("id", {}).toString();

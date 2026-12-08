@@ -200,7 +200,18 @@ TEST (export_mp3_encoder_frames)
         CHECK (bytes.size() > 3 && bytes[0] == 'I' && bytes[1] == 'D' && bytes[2] == '3');
         const auto scan = lynx::scanMp3 (bytes);
         // one second = rate / 1152 frames (plus the encoder's delay and padding frames)
-        CHECK (scan.frames >= rate / 1152 && scan.frames <= rate / 1152 + 4);
+        CHECK (scan.frames >= rate / 1152 && scan.frames <= rate / 1152 + 5); // (+1: the LAME "Info" frame, round 190wx)
+        // round 190wx: the first frame after the ID3 tag is the LAME tag, with the encoder delay and padding filled in
+        const auto id3 = 10 + ((std::size_t) (bytes[6] & 0x7f) << 21 | (std::size_t) (bytes[7] & 0x7f) << 14 | (std::size_t) (bytes[8] & 0x7f) << 7 | (std::size_t) (bytes[9] & 0x7f));
+        const std::string first (bytes.begin() + (std::ptrdiff_t) id3, bytes.begin() + (std::ptrdiff_t) std::min (bytes.size(), id3 + 400));
+        const auto info = first.find ("Info");
+        CHECK (info != std::string::npos && first.find ("LAME", info) != std::string::npos);
+        if (const auto lame = first.find ("LAME", info == std::string::npos ? 0 : info); lame != std::string::npos && lame + 24 < first.size())
+        {
+            const auto* d = (const unsigned char*) first.data() + lame + 21; // delay (12 bits), padding (12 bits)
+            const auto delay = (d[0] << 4) | (d[1] >> 4), padding = ((d[1] & 0x0f) << 8) | d[2];
+            CHECK (delay >= 528 && delay < 2000 && padding < 2304);
+        }
         CHECK (scan.kbps == kbps && scan.sampleRate == rate && scan.channels == channels);
     }
 
@@ -212,7 +223,7 @@ TEST (export_mp3_encoder_frames)
     resampled.encode (silence.data(), silence.data(), (int) silence.size(), bytes);
     resampled.finish (bytes);
     const auto scan = lynx::scanMp3 (bytes);
-    CHECK (scan.sampleRate == 48000 && scan.frames >= 41 && scan.frames <= 46);
+    CHECK (scan.sampleRate == 48000 && scan.frames >= 41 && scan.frames <= 47);
 }
 
 TEST (perfmon_sources_loads_and_find)

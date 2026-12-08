@@ -14212,3 +14212,12 @@ countries: es mx ar co cl pe ve
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} usa LYNX SHARE {1}: actualízalo para que el efecto Diptych siga sincronizado"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "El anfitrión usa LYNX SHARE {0}: pídele que lo actualice para que el efecto Diptych siga sincronizado"
 "The Diptych effect is missing there too." = "El efecto Diptych tampoco está allí."
+
+# round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
+"This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "Este archivo está dañado o incompleto, así que LYNX no lo abrió y no se cambió nada. Abre una copia de seguridad o una copia anterior, o pide el archivo de nuevo."
+"Detail: {0}" = "Detalle: {0}"
+"Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "Dejar de esperar la ventana de este plugin. Queda en la lista como fallido: clic derecho > Reintentar para responder a su ventana más tarde."
+"Waiting for {0}: it shows a window (a licence or first-run box). Answer it, or Skip." = "Esperando a {0}: muestra una ventana (de licencia o de primer uso). Respóndela, u Omitir."
+"Plugin scan: {0} shows a window (a licence or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "Escaneo de plugins: {0} muestra una ventana (de licencia o de primer uso) y te espera. Respóndela, u Omitir en el Gestor de plugins."
+"Crash-prone plugins run in a separate process (LYNX)" = "Los plugins propensos a fallar se ejecutan en un proceso aparte (LYNX)"
+"Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "Los plugins que ya fallaron en este equipo, y los pocos que más fallan en los informes de errores de LYNX, se ejecutan en un proceso propio, así que un fallo cierra ese plugin y no tu proyecto. Desactivado, como en FL Studio: todos los plugins se ejecutan dentro de LYNX salvo que los ejecutes en bridge. Solo se cambia aquí."

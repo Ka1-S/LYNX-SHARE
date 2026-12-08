@@ -23,7 +23,8 @@ public:
 
     // Encodes `n` frames (float, ±1 full scale; `right` ignored for mono) and appends the MP3 bytes to `out`.
     bool encode (const float* left, const float* right, int n, std::vector<std::uint8_t>& out);
-    // Flushes the last frames.
+    // Flushes the last frames, and writes the LAME tag (delay, padding, length) over the first frame: `out` must hold the
+    // whole stream from its first byte (round 190wx).
     bool finish (std::vector<std::uint8_t>& out);
 
 private:

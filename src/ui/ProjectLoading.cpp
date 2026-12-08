@@ -138,7 +138,7 @@ private:
                     else
                         uses = flpForeignPlugins (flp::parseProject ({ bytes, data.getSize() }));
                 }
-                catch (const flp::Error&)
+                catch (const std::exception&) // (round 190wx: also std::bad_alloc; flp::Error is one)
                 {
                 }
             auto& host = engine.getPluginHost();

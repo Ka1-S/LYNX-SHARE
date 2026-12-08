@@ -6,6 +6,7 @@
 #endif
 
 #include "engine/RemoteControl.h"
+#include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "engine/AudioEngine.h"
 #include "engine/RemotePluginControl.h"
 #include "engine/RemotePlaylistControl.h"
@@ -457,7 +458,7 @@ struct RemoteControl::Impl final : juce::Thread
             return failure ("Request is invalid UTF-8 or exceeds the JSON nesting limit");
         const auto json = juce::String::fromUTF8 (bytes.data(), (int) bytes.size());
         juce::var input;
-        if (juce::JSON::parse (json, input).failed() || input.getDynamicObject() == nullptr)
+        if (lynx::safejson::parse (json, input).failed() || input.getDynamicObject() == nullptr)
             return failure ("Invalid JSON request");
         if (input.getDynamicObject()->getProperties().size() != 2 || input.hasProperty ("token"))
             return failure ("Authenticated requests require only op and args");
@@ -566,7 +567,7 @@ struct RemoteControl::Impl final : juce::Thread
         if (! readLine (socket, pending, line, maxHandshake, deadline)
             || ! remote_json::withinNestingLimit (line, 8)) return false;
         juce::var hello;
-        if (juce::JSON::parse (juce::String::fromUTF8 (line.data(), (int) line.size()), hello).failed()
+        if (lynx::safejson::parse (juce::String::fromUTF8 (line.data(), (int) line.size()), hello).failed()
             || hello.getDynamicObject() == nullptr || hello.getDynamicObject()->getProperties().size() != 3
             || hello["type"].toString() != "hello" || hello["protocol"].toString() != protocol
             || ! hello["nonce"].isString() || ! remote_auth::isLowerHex (hello["nonce"].toString().toStdString(), 32))
@@ -580,7 +581,7 @@ struct RemoteControl::Impl final : juce::Thread
             || ! readLine (socket, pending, line, maxHandshake, deadline)
             || ! remote_json::withinNestingLimit (line, 8)) return false;
         juce::var auth;
-        if (juce::JSON::parse (juce::String::fromUTF8 (line.data(), (int) line.size()), auth).failed()
+        if (lynx::safejson::parse (juce::String::fromUTF8 (line.data(), (int) line.size()), auth).failed()
             || auth.getDynamicObject() == nullptr || auth.getDynamicObject()->getProperties().size() != 2
             || auth["type"].toString() != "auth" || ! auth["proof"].isString()) return false;
         const auto supplied = auth["proof"].toString().toStdString();

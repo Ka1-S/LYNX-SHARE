@@ -14212,3 +14212,12 @@ countries: fr be ch ca lu
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} utilise LYNX SHARE {1} : mettez-le à jour pour que l'effet Diptych reste synchronisé"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "L'hôte utilise LYNX SHARE {0} : demandez-lui de le mettre à jour pour que l'effet Diptych reste synchronisé"
 "The Diptych effect is missing there too." = "L'effet Diptych est lui aussi absent là-bas."
+
+# round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
+"This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "Ce fichier est endommagé ou incomplet : LYNX ne l'a pas ouvert et rien n'a été modifié. Ouvrez une sauvegarde ou une copie plus ancienne, ou redemandez le fichier."
+"Detail: {0}" = "Détail : {0}"
+"Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "Ne plus attendre la fenêtre de ce plugin. Il est listé comme en échec : clic droit > Réessayer pour répondre à sa fenêtre plus tard."
+"Waiting for {0}: it shows a window (a licence or first-run box). Answer it, or Skip." = "En attente de {0} : il affiche une fenêtre (licence ou premier lancement). Répondez-y, ou Passer."
+"Plugin scan: {0} shows a window (a licence or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "Recherche de plugins : {0} affiche une fenêtre (licence ou premier lancement) et vous attend. Répondez-y, ou Passer dans le Gestionnaire de plugins."
+"Crash-prone plugins run in a separate process (LYNX)" = "Les plugins sujets aux plantages tournent dans un processus séparé (LYNX)"
+"Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "Les plugins qui ont déjà planté sur cet ordinateur, et les quelques-uns qui plantent le plus dans les rapports de plantage de LYNX, tournent dans leur propre processus : un plantage ferme ce plugin et pas votre projet. Désactivé, comme dans FL Studio : chaque plugin tourne dans LYNX sauf si vous l'exécutez en bridge. Seul réglage, ici."

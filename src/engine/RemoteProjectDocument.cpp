@@ -1,4 +1,5 @@
 #include "engine/RemoteProjectControl.h"
+#include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "engine/ProjectFile.h"
 #include "engine/RemoteJsonPatch.h"
 #include "engine/RemoteError.h"
@@ -525,7 +526,7 @@ std::string hash (const std::string& document)
 Song stage (const Song& source, const juce::var& patch)
 {
     juce::var before;
-    if (juce::JSON::parse (juce::String::fromUTF8 (bytes (source).c_str()), before).failed())
+    if (lynx::safejson::parse (juce::String::fromUTF8 (bytes (source).c_str()), before).failed())
         remote_json::invalid ("Cannot decode the native project document");
     const auto candidate = remote_json::apply (before, patch);
     if (candidate.getDynamicObject() == nullptr) remote_json::invalid ("Project root must remain an object");
@@ -540,7 +541,7 @@ Song stage (const Song& source, const juce::var& patch)
     auto loaded = ProjectFile::fromJson (json, error);
     if (! loaded) remote_json::invalid ("Edited document is not a supported native project");
     juce::var roundtrip;
-    if (juce::JSON::parse (ProjectFile::toJsonExact (*loaded), roundtrip).failed() || ! remote_json::equal (candidate, roundtrip, true))
+    if (lynx::safejson::parse (ProjectFile::toJsonExact (*loaded), roundtrip).failed() || ! remote_json::equal (candidate, roundtrip, true))
         remote_json::invalid ("Edited document has unsupported fields, invalid types or values the native format would discard or clamp");
     references (*loaded);
     identityAndLocks (source, *loaded);

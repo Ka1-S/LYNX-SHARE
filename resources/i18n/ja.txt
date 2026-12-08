@@ -14212,3 +14212,12 @@ countries: jp
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} は LYNX SHARE {1} を使っています。エフェクト Diptych を同期させるには更新してください"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "ホストは LYNX SHARE {0} を使っています。エフェクト Diptych を同期させるには、ホストに更新を頼んでください"
 "The Diptych effect is missing there too." = "あちらには Diptych エフェクトもありません。"
+
+# round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
+"This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "このファイルは破損しているか不完全なため、LYNX は開かず、何も変更していません。バックアップや以前のコピーを開くか、ファイルをもう一度入手してください。"
+"Detail: {0}" = "詳細: {0}"
+"Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "このプラグインのウィンドウを待つのをやめます。失敗として一覧に残ります: 後でウィンドウに応答するには 右クリック > 再試行。"
+"Waiting for {0}: it shows a window (a licence or first-run box). Answer it, or Skip." = "{0} を待っています: ウィンドウ (ライセンスまたは初回起動) を表示しています。応答するか、スキップしてください。"
+"Plugin scan: {0} shows a window (a licence or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "プラグインのスキャン: {0} がウィンドウ (ライセンスまたは初回起動) を表示して応答を待っています。応答するか、プラグインマネージャーでスキップしてください。"
+"Crash-prone plugins run in a separate process (LYNX)" = "クラッシュしやすいプラグインを別プロセスで実行 (LYNX)"
+"Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "このコンピューターで以前クラッシュしたプラグインと、LYNX のクラッシュレポートで特によくクラッシュする少数のプラグインは、専用のプロセスで実行されます。クラッシュしてもそのプラグインだけが閉じ、プロジェクトは閉じません。オフ (FL Studio と同じ): ブリッジにしない限り、すべてのプラグインは LYNX の中で実行されます。切り替えはここだけです。"

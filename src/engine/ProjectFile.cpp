@@ -1,4 +1,5 @@
 #include "engine/ProjectFile.h"
+#include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "ui/I18n.h"
 #include "engine/SafeWrite.h"
 #include "core/AutomationModes.h" // round 190pa (P21)
@@ -40,6 +41,7 @@
 #include "core/PluginSubstitutes.h"
 #include "core/ProjectKey.h"
 #include "core/ProjectSafety.h"
+#include "core/CrashReport.h" // round 190wx: repairUtf8
 #include "core/RemotePlugins.h"
 #include "core/SessionOps.h"
 #include "engine/Text.h"
@@ -201,7 +203,15 @@ InstrumentKind instrumentFromId (const juce::String& id)
     return InstrumentKind::synth;
 }
 
-juce::String str (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String str (const std::string& s)
+{
+    // round 190wx (B4-1): text read from other programs' files may hold bytes that are not UTF-8 (FL's "Bien Duro": a
+    // lone UTF-16 surrogate in a comment). JUCE kept them, the JSON writer wrote them back as they were, and the save's
+    // read-back refused the file ("cannot be saved after import"): repaired to U+FFFD here, where every text goes in
+    if (std::all_of (s.begin(), s.end(), [] (char c) { return (unsigned char) c < 0x80; }))
+        return juce::String::fromUTF8 (s.c_str());
+    return juce::String::fromUTF8 (crashreport::repairUtf8 (s).c_str());
+}
 
 const char* effectId (EffectKind k)
 {
@@ -4212,7 +4222,7 @@ namespace
 std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error, juce::String* savedBy, WindowLayout* layout)
 {
     juce::var root;
-    const auto parsed = juce::JSON::parse (json, root);
+    const auto parsed = lynx::safejson::parse (json, root);
 
     if (parsed.failed())
     {
@@ -4353,7 +4363,8 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
             Pattern pattern;
             pattern.name = p["name"].toString().toStdString();
             pattern.uid = uidFrom (p.getProperty ("uid", {}));
-            pattern.lengthTicks = (juce::int64) p.getProperty ("length", 0);
+            // (round 190wx: a damaged length, negative or about 9e18, is no length; 1e12 ticks is about 30 years)
+            pattern.lengthTicks = juce::jlimit<juce::int64> (0, 1000000000000LL, (juce::int64) p.getProperty ("length", 0));
 
             if (p.hasProperty ("colour"))
                 pattern.colour = 0xFF000000u | (std::uint32_t) p["colour"].toString().getHexValue32();
@@ -5475,7 +5486,23 @@ std::optional<Song> load (const juce::File& file, juce::String& error, juce::Str
         return std::nullopt;
     }
 
-    auto song = fromJsonImpl (file.loadFileAsString(), error, savedBy, layout);
+    // round 190wx: no LYNX project is near 1 GB (its samples are files beside it); a file that is, or that asks for more
+    // memory than there is while it is read, is refused as damaged instead of ending LYNX
+    if (file.getSize() > (1ll << 30))
+    {
+        error = juce::String (saferead::damaged ("larger than 1 GB").c_str());
+        return std::nullopt;
+    }
+    std::optional<Song> song;
+    try
+    {
+        song = fromJsonImpl (file.loadFileAsString(), error, savedBy, layout);
+    }
+    catch (const std::bad_alloc&)
+    {
+        error = juce::String (saferead::damaged ("it asks for more memory than any project needs").c_str());
+        return std::nullopt;
+    }
 
     // samples saved relative to the project (a package) or moved along with it are found next to it (REA round 118)
     if (song)
@@ -5509,7 +5536,7 @@ juce::String mixerTrackStateToJson (const MixerTrack& track)
 
 std::optional<MixerTrack> mixerTrackStateFromJson (const juce::String& json, juce::String& error)
 {
-    const auto root = juce::JSON::parse (json);
+    const auto root = lynx::safejson::parse (json);
     if (root["format"].toString() != "lynx-mixer-track" || ! root["track"].isObject())
     {
         error = utf8 ("not a LYNX SHARE mixer track state");
@@ -5551,7 +5578,7 @@ std::vector<std::uint8_t> channelStateBytes (const ChannelDef& channel)
 
 std::optional<ChannelDef> channelFromStateBytes (const std::vector<std::uint8_t>& bytes)
 {
-    const auto root = juce::JSON::parse (juce::String::fromUTF8 ((const char*) bytes.data(), (int) bytes.size()));
+    const auto root = lynx::safejson::parse (juce::String::fromUTF8 ((const char*) bytes.data(), (int) bytes.size()));
     if (root["format"].toString() != "lynx-channel" || ! root["channel"].isObject())
         return std::nullopt;
     return channelFromVar (root["channel"], Song {});
@@ -5568,7 +5595,7 @@ std::vector<std::uint8_t> effectStateBytes (const EffectSlot& slot)
 
 std::optional<EffectSlot> effectFromStateBytes (const std::vector<std::uint8_t>& bytes)
 {
-    const auto root = juce::JSON::parse (juce::String::fromUTF8 ((const char*) bytes.data(), (int) bytes.size()));
+    const auto root = lynx::safejson::parse (juce::String::fromUTF8 ((const char*) bytes.data(), (int) bytes.size()));
     if (root["format"].toString() != "lynx-effect" || ! root["effect"].isObject())
         return std::nullopt;
     return effectFromVar (root["effect"]);

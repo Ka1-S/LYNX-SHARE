@@ -2321,7 +2321,12 @@ namespace
 std::vector<std::uint8_t> wavOf (const Zone& z)
 {
     const auto bytes = (std::size_t) (z.bits == 16 ? 2 : 4);
-    const auto frames = (std::size_t) std::max<std::int64_t> (0, z.frames);
+    // round 190wx (L-2): the frame count is a 64-bit number from the file. (frames + 512) × bytes × channels wrapped,
+    // passed the size check with a tiny buffer, and the copy wrote 2^62 frames of file bytes past it (heap overflow).
+    // A count larger than the embedded bytes can hold is refused before any product is formed.
+    if (z.frames < 0 || (std::uint64_t) z.frames > z.embedded.size())
+        return {};
+    const auto frames = (std::size_t) z.frames;
     const auto block = (frames + 512) * bytes;
     if (z.embedded.empty() || z.channels < 1 || z.channels > 2 || (z.bits != 16 && z.bits != 32)
         || block * (std::size_t) z.channels != z.embedded.size() || ! (z.rate >= 1000.0f && z.rate <= 384000.0f))

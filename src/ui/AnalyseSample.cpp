@@ -1,4 +1,5 @@
 #include "ui/AnalyseSample.h"
+#include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 
 #include <atomic>
 #include <cmath>
@@ -148,7 +149,7 @@ juce::String fetchLink (const juce::String& url, const juce::File& folder, juce:
         const auto id = sampleanalysis::archiveIdentifier (text);
         const auto json = folder.getNonexistentChildFile ("." + juce::String (id) + "-metadata", ".json", false);
         const auto error = download (archiveBase() + "/metadata/" + juce::URL::addEscapeChars (juce::String (id), false), json, 16 << 20, cancelled, {});
-        const auto metadata = error.isEmpty() ? juce::JSON::parse (json.loadFileAsString()) : juce::var();
+        const auto metadata = error.isEmpty() ? lynx::safejson::parse (json.loadFileAsString()) : juce::var();
         json.deleteFile();
         if (error.isNotEmpty())
             return error;

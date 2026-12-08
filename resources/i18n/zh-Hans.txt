@@ -14212,3 +14212,12 @@ countries: cn sg
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} 使用的是 LYNX SHARE {1}：请更新，以便 Diptych 效果器保持同步"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "主持人使用的是 LYNX SHARE {0}：请让主持人更新，以便 Diptych 效果器保持同步"
 "The Diptych effect is missing there too." = "对方的版本也没有 Diptych 效果器。"
+
+# round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
+"This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "此文件已损坏或不完整，因此 LYNX 没有打开它，也没有做任何更改。请打开备份或较早的副本，或重新获取该文件。"
+"Detail: {0}" = "详情：{0}"
+"Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "不再等待此插件的窗口。它会以失败状态列出：稍后可右键 > 重试来响应它的窗口。"
+"Waiting for {0}: it shows a window (a licence or first-run box). Answer it, or Skip." = "正在等待 {0}：它显示了一个窗口（许可证或首次运行）。请响应该窗口，或点击跳过。"
+"Plugin scan: {0} shows a window (a licence or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "插件扫描：{0} 显示了一个窗口（许可证或首次运行）并在等待你。请响应该窗口，或在插件管理器中点击跳过。"
+"Crash-prone plugins run in a separate process (LYNX)" = "易崩溃的插件在单独的进程中运行 (LYNX)"
+"Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "曾在这台电脑上崩溃过的插件，以及在 LYNX 崩溃报告中最常崩溃的少数插件，会在自己的进程中运行，因此崩溃只会关闭该插件，而不会关闭你的项目。关闭时与 FL Studio 相同：除非设为桥接，所有插件都在 LYNX 内运行。只能在这里切换。"

@@ -272,14 +272,22 @@ std::optional<Plist> readBinaryPlist (const Bytes& bytes)
         || p.table >= t || ! p.valid (p.table, p.count * p.offsetSize))
         return std::nullopt;
     Plist out;
-    // every data object, in object order
+    // every data object, in object order. Round 190wx (W5 RAM): an object is copied once, however many offsets name it,
+    // and all copies together never exceed the file (offsets that repeat one object asked for count × its size: 10^12
+    // bytes from a 2 MB file)
+    std::set<std::size_t> seen;
+    std::size_t copied = 0;
     for (std::size_t k = 0; k < p.count; ++k)
     {
         const auto at = p.offsetOf (k);
         std::uint8_t marker = 0;
         std::size_t length = 0, body = 0;
-        if (at && p.header (*at, marker, length, body) && (marker >> 4) == 0x4 && p.valid (body, length))
+        if (at && p.header (*at, marker, length, body) && (marker >> 4) == 0x4 && p.valid (body, length) && seen.insert (*at).second
+            && copied + length <= bytes.size())
+        {
+            copied += length;
             out.data.emplace_back (bytes.begin() + (std::ptrdiff_t) body, bytes.begin() + (std::ptrdiff_t) (body + length));
+        }
     }
     // the top dictionary's scalars
     if (const auto at = p.offsetOf (p.top))

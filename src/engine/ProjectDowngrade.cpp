@@ -1,4 +1,5 @@
 #include "engine/ProjectDowngrade.h"
+#include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 
 #include "engine/ProjectFile.h"
 
@@ -2980,7 +2981,7 @@ Copy forRelease (const juce::String& projectJson, const juce::String& release)
         copy.error = "no such release: " + release;
         return copy;
     }
-    auto root = juce::JSON::parse (projectJson);
+    auto root = lynx::safejson::parse (projectJson);
     if (objectOf (root) == nullptr)
     {
         copy.error = "not a project";
@@ -2997,7 +2998,7 @@ Copy forRelease (const juce::String& projectJson, const juce::String& release)
             if (const auto dropped = trackversions::keepActiveOnly (*song); dropped > 0)
                 copy.lost.push_back ({ TR_NOOP ("{0} track version(s) that are not active are left out: each track keeps the version it plays"),
                                        juce::String (dropped), false });
-            auto again = juce::JSON::parse (ProjectFile::toJson (*song, false));
+            auto again = lynx::safejson::parse (ProjectFile::toJson (*song, false));
             // (what the song does not hold, e.g. the window layout, stays as it was)
             for (const auto& p : objectOf (root)->getProperties())
                 if (p.name.toString() != "playlistTrackVersions" && ! objectOf (again)->hasProperty (p.name))

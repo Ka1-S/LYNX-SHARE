@@ -14212,3 +14212,12 @@ countries: tr
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0}, LYNX SHARE {1} kullanıyor: Diptych efektinin eşit kalması için güncelleyin"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "Ev sahibi LYNX SHARE {0} kullanıyor: Diptych efektinin eşit kalması için ev sahibinden güncellemesini isteyin"
 "The Diptych effect is missing there too." = "Diptych efekti orada da yok."
+
+# round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
+"This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "Bu dosya hasarlı veya eksik, bu yüzden LYNX onu açmadı ve hiçbir şey değişmedi. Bir yedeği veya daha eski bir kopyasını açın ya da dosyayı yeniden isteyin."
+"Detail: {0}" = "Ayrıntı: {0}"
+"Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "Bu pluginin penceresini beklemeyi bırak. Başarısız olarak listelenir: penceresini sonra yanıtlamak için sağ tık > Tekrar dene."
+"Waiting for {0}: it shows a window (a licence or first-run box). Answer it, or Skip." = "{0} bekleniyor: bir pencere gösteriyor (lisans veya ilk açılış). Yanıtlayın ya da Atla."
+"Plugin scan: {0} shows a window (a licence or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "Plugin taraması: {0} bir pencere gösteriyor (lisans veya ilk açılış) ve sizi bekliyor. Yanıtlayın ya da Plugin yöneticisinde Atla."
+"Crash-prone plugins run in a separate process (LYNX)" = "Çökmeye yatkın pluginler ayrı bir süreçte çalışır (LYNX)"
+"Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "Bu bilgisayarda daha önce çökmüş pluginler ve LYNX çökme raporlarında en sık çöken birkaç plugin kendi süreçlerinde çalışır; böylece bir çökme projenizi değil yalnızca o plugini kapatır. Kapalı, FL Studio'daki gibi: köprülü yapmadığınız sürece her plugin LYNX içinde çalışır. Tek anahtarı burada."

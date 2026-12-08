@@ -1,4 +1,5 @@
 #include "ui/WorkflowExtras.h"
+#include "engine/PluginSandbox.h" // round 190wx: crash-prone plugins in a separate process
 
 #include <utility>
 #include "core/EscClose.h"
@@ -209,6 +210,8 @@ bool readUiOption (const juce::String& key, bool on)
         saveextras::setSaveWindowAlways (on);
     else if (key == "simpleDropStrip") // round 190qu (Discord 11-24): the Simple drop strip under the tracks, always
         simpletracks::dropStripAlways = on;
+    else if (key == "crashProneSeparate") // round 190wx (C11): crash-prone plugins in a separate process
+        setCrashProneSeparate (on);
     else if (key == "pluginRecent") // round 190qi's lists (rollup 0.1.32 step 3: switches on the extras page)
         pluginpicks::recentShown() = on;
     else if (key == "pluginOneRow")
@@ -363,6 +366,7 @@ juce::String uiOptionsText()
            + "\nsaveWindowAlways=" + juce::String (saveextras::saveWindowAlways() ? 1 : 0) // (round 190ue, PR #373)
            + "\nsimpleDropStrip=" + juce::String (simpletracks::dropStripAlways ? 1 : 0) // (round 190qu)
            // (round 190qi's lists; rollup 0.1.32 step 3)
+           + "\ncrashProneSeparate=" + juce::String (crashProneSeparate() ? 1 : 0) // (round 190wx)
            + "\npluginRecent=" + juce::String (pluginpicks::recentShown() ? 1 : 0) + "\npluginOneRow=" + juce::String (pluginpicks::oneRowPerPlugin() ? 1 : 0)
            + "\nbrowserMidiPreview=" + juce::String (midipreview::enabled() ? 1 : 0) + "\nbrowserTabCompletes=" + juce::String (browsertags::tabCompletes() ? 1 : 0)
            + "\nbrowserDoubleClickAdds=" + juce::String (browserclick::doubleClickAdds() ? 1 : 0) // (round 190se, issue #323)
@@ -468,6 +472,8 @@ std::optional<bool> extraOn (std::string_view id)
         return saveextras::saveWindowAlways();
     if (id == "simple.dropStrip") // round 190qu
         return simpletracks::dropStripAlways;
+    if (id == "plugins.crashProneSeparate") // round 190wx (C11)
+        return crashProneSeparate();
     if (id == "plugins.recent") // round 190qi (rollup 0.1.32 step 3)
         return pluginpicks::recentShown();
     if (id == "plugins.oneRow")
@@ -626,6 +632,8 @@ bool setExtra (std::string_view id, bool on)
         saveextras::setSaveWindowAlways (on);
     else if (id == "simple.dropStrip") // round 190qu
         simpletracks::dropStripAlways = on;
+    else if (id == "plugins.crashProneSeparate") // round 190wx (C11)
+        setCrashProneSeparate (on);
     else if (id == "plugins.recent") // round 190qi's lists (rollup 0.1.32 step 3; the lists read them when they open)
         pluginpicks::recentShown() = on;
     else if (id == "plugins.oneRow")

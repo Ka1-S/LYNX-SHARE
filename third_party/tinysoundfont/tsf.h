@@ -14,6 +14,8 @@
    [OPTIONAL] #define TSF_MEMCPY, TSF_MEMSET to avoid string.h
    [OPTIONAL] #define TSF_POW, TSF_POWF, TSF_EXPF, TSF_LOG, TSF_TAN, TSF_LOG10, TSF_SQRT to avoid math.h
 
+   LYNX modification (2026-12-08, round 190wx): tsf_decode_sf3_samples checks a raw record of an SF3 against the
+   sample chunk (an out-of-bounds read before).
    LYNX modification (2026-10-25): tsf_region also keeps the ChorusEffectsSend and ReverbEffectsSend generators
    (fields chorusSend / reverbSend); LYNX renders its own voices from the parsed regions.
 
@@ -941,8 +943,17 @@ static int tsf_decode_sf3_samples(const void* rawBuffer, float** pFloatBuffer, u
 			float *out; short *in = (short*)smplBuffer + resNum, *inEnd; tsf_u32 oldResNum = resNum;
 			if (is_sf3) // Fix up sample indices in shdr
 			{
-				tsf_u32 fix_offset = resNum - shdr->start;
-				in -= fix_offset;
+				// LYNX modification (round 190wx, L-3): a raw record whose start lay past the samples decoded so far made
+				// the unsigned offset wrap, so `in` pointed about 8 GB below the buffer (out-of-bounds read). The record
+				// must lie inside the sample chunk; `in` is taken from its start directly.
+				tsf_u32 fix_offset;
+				if (shdr->start > shdr->end || shdr->end > smplLength / 2)
+				{
+					shdr->start = shdr->end = shdr->startLoop = shdr->endLoop = 0;
+					continue;
+				}
+				fix_offset = resNum - shdr->start;
+				in = (short*)smplBuffer + shdr->start;
 				shdr->start = resNum;
 				shdr->end += fix_offset;
 				shdr->startLoop += fix_offset;

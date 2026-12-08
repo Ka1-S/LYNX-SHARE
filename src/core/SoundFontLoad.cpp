@@ -6,6 +6,7 @@
 #include "core/Utf8Path.h"
 #include "core/Sfz.h"
 #include "core/SoundFont.h"
+#include "core/SafeLimits.h"
 
 #include <algorithm>
 #include <cmath>
@@ -255,7 +256,9 @@ Envelope envelopeOf (const tsf_envelope& e)
 }
 } // namespace
 
-std::shared_ptr<const Font> parseFont (const std::vector<std::uint8_t>& bytes, std::string* error)
+namespace
+{
+std::shared_ptr<const Font> parseFontImpl (const std::vector<std::uint8_t>& bytes, std::string* error)
 {
     const auto fail = [error] (const std::string& why) -> std::shared_ptr<const Font> {
         if (error != nullptr)
@@ -288,6 +291,32 @@ std::shared_ptr<const Font> parseFont (const std::vector<std::uint8_t>& bytes, s
     for (int i = 0; i < h.igenNum; ++i)
         if (h.igens[i].genOper == 53 && h.igens[i].genAmount.wordAmount >= h.shdrNum - 1)
             h.igens[i].genOper = 14;
+
+    // round 190wx (L-5, L-6): what TinySoundFont would build, bounded before it allocates. Its preset sort is O(n²)
+    // (300,000 presets: minutes), and a preset's regions are (instrument references) × (sample zones), so a 28 KB font
+    // asked for 9 M regions (3.35 GB). FL's Soundfont player lists 128 banks × 129 presets; real fonts stay far below
+    // 100,000 regions in all.
+    if (h.phdrNum - 1 > 128 * 129)
+        return fail ("damaged file: more presets than a SoundFont can hold");
+    {
+        std::vector<std::uint64_t> zonesOf ((std::size_t) std::max (0, h.instNum - 1), 0);
+        for (int i = 0; i + 1 < h.instNum; ++i)
+            for (int b = h.insts[i].instBagNdx; b < h.insts[i + 1].instBagNdx && b + 1 < h.ibagNum; ++b)
+                for (int g = h.ibags[b].instGenNdx; g < h.ibags[b + 1].instGenNdx && g < h.igenNum; ++g)
+                    zonesOf[(std::size_t) i] += h.igens[g].genOper == 53 ? 1 : 0;
+        std::uint64_t total = 0;
+        for (int p = 0; p + 1 < h.phdrNum; ++p)
+        {
+            std::uint64_t regions = 0;
+            for (int b = h.phdrs[p].presetBagNdx; b < h.phdrs[p + 1].presetBagNdx && b + 1 < h.pbagNum; ++b)
+                for (int g = h.pbags[b].genNdx; g < h.pbags[b + 1].genNdx && g < h.pgenNum; ++g)
+                    if (h.pgens[g].genOper == 41 && h.pgens[g].genAmount.wordAmount < zonesOf.size())
+                        regions += zonesOf[h.pgens[g].genAmount.wordAmount];
+            total += regions;
+            if (regions > 65536 || total > 500000)
+                return fail ("damaged file: more key zones than a SoundFont can hold");
+        }
+    }
 
     auto font = std::make_shared<Font>();
     if (c.inam.data != nullptr)
@@ -383,7 +412,38 @@ std::shared_ptr<const Font> parseFont (const std::vector<std::uint8_t>& bytes, s
     return font;
 }
 
-std::shared_ptr<const Font> loadFontFile (const std::string& path, std::string* error)
+} // namespace
+
+// Round 190wx (L-4 / L-5 / L-7): whatever a damaged font asks for (an allocation the machine can't give, a decoder that
+// throws), the font is refused as damaged and LYNX goes on
+template <typename Load>
+std::shared_ptr<const Font> refusingDamaged (std::string* error, Load&& load)
+{
+    try
+    {
+        return load();
+    }
+    catch (const std::bad_alloc&)
+    {
+        if (error != nullptr)
+            *error = saferead::damaged ("it asks for more memory than this computer has");
+    }
+    catch (const std::exception& e)
+    {
+        if (error != nullptr)
+            *error = saferead::damaged (e.what());
+    }
+    return nullptr;
+}
+
+std::shared_ptr<const Font> parseFont (const std::vector<std::uint8_t>& bytes, std::string* error)
+{
+    return refusingDamaged (error, [&] { return parseFontImpl (bytes, error); });
+}
+
+namespace
+{
+std::shared_ptr<const Font> loadFontFileImpl (const std::string& path, std::string* error)
 {
     if (sfz::isSfzPath (path)) // an SFZ instrument (round 167o): its regions and samples as a one-preset font
         return sfz::loadFile (path, error);
@@ -496,6 +556,12 @@ std::shared_ptr<const Font> loadFontFile (const std::string& path, std::string* 
         sharedFonts.emplace (first, Shared { bytes.size(), second, namedInFile, stem, font });
     }
     return font;
+}
+} // namespace
+
+std::shared_ptr<const Font> loadFontFile (const std::string& path, std::string* error)
+{
+    return refusingDamaged (error, [&] { return loadFontFileImpl (path, error); });
 }
 
 FontInfo scanFont (const std::vector<std::uint8_t>& bytes)

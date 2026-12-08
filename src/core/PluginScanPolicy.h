@@ -78,14 +78,34 @@ public:
         return (int) std::min<long long> ((long long) base + extra, maxTimeoutMs);
     }
 
+    // Round 190wx (C13): whether the child shows a window now, seen by the parent itself (Windows: the child's visible
+    // top-level windows). The child's own report can't say it when the plugin holds the loader lock or blocks the
+    // child's threads while its licence box is up, so a box waiting for the user was killed as "no sign of work". As in
+    // FL Studio, a child that shows a window is never killed by the limit: the scan waits for the user (who can also
+    // Stop the scan); the limits run again from the moment the window goes.
+    void windowSeen (int elapsedMs, bool shown) noexcept
+    {
+        if (shown)
+        {
+            lastWork = elapsedMs;
+            lastWindow = elapsedMs;
+        }
+        windowNow = shown;
+    }
+
+    bool waitingForWindow() const noexcept { return windowNow || (seen && last.windows > 0); }
+
     // true once the child should be killed
     bool expired (int elapsedMs) const noexcept
     {
+        if (waitingForWindow())
+            return false;
         const auto limit = limitMs();
         if (elapsedMs < limit)
             return false;
-        // past the limit: only a child that still works (and not past the cap) gets more time
-        return lastWork < 0 || elapsedMs - lastWork >= stallLimit || elapsedMs >= std::max (limit, capLimit);
+        // past the limit: only a child that still works (and not past the cap) gets more time; the cap counts from the
+        // last window the child showed (the time the user took to answer it is not the plugin's)
+        return lastWork < 0 || elapsedMs - lastWork >= stallLimit || elapsedMs >= std::max (limit, capLimit + std::max (0, lastWindow));
     }
 
     // why it was killed, for scan-failures.log
@@ -104,7 +124,8 @@ private:
     ChildActivity last {};
     int lastAt = 0;
     int lastWork = -1;
-    bool seen = false;
+    int lastWindow = -1;
+    bool seen = false, windowNow = false;
 };
 
 // The format a file the scan could not describe belongs to, for the Plugin Manager's "Failed to load" rows (round

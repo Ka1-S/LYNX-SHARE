@@ -1,4 +1,5 @@
 #include "engine/AudioEngine.h"
+#include "core/SafeLimits.h"
 #include "platform/CrashGuard.h" // round 190rp: session steps around the device open
 #include "engine/DeviceGuard.h" // round 190rp: bounded device opens
 #include "engine/SafeWrite.h"
@@ -5666,6 +5667,18 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
     {
         out.error = juce::String::fromUTF8 (e.what());
     }
+    // round 190wx (G-3, L-9): a file whose sizes ask for more memory than there is, or that makes a reader throw, is
+    // refused as damaged; an uncaught std::bad_alloc ended LYNX
+    catch (const std::bad_alloc&)
+    {
+        out.ok = false;
+        out.error = juce::String (saferead::damaged ("it asks for more memory than any project needs").c_str());
+    }
+    catch (const std::exception& e)
+    {
+        out.ok = false;
+        out.error = juce::String (saferead::damaged (e.what()).c_str());
+    }
 }
 
 void AudioEngine::adoptPrepared (PreparedFlp& prepared)
@@ -5803,7 +5816,7 @@ bool AudioEngine::importFlpFile (const juce::File& file, juce::String& error, co
             PluginHost::newOpen();
             plugins.startModulesFor (flpForeignPlugins (flp::parseProject ({ static_cast<const std::uint8_t*> (data.getData()), data.getSize() })));
         }
-        catch (const flp::Error&)
+        catch (const std::exception&) // (round 190wx: also std::bad_alloc; flp::Error is one)
         {
         }
     PreparedFlp prepared;

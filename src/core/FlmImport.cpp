@@ -260,6 +260,11 @@ struct Pass
     double at, from, length;
 };
 
+// Round 190wx (W5 RAM / hang): passes one import may make in all (4096 per clip, but K clips sharing one looped
+// content made 4096·K playlist clips and 4096·K·N notes) and notes one channel may bake; set by importFlmProject
+thread_local std::size_t passBudget = 200000;
+constexpr std::size_t passesPerImport = 200000, notesPerChannel = 4000000;
+
 std::vector<Pass> passesOf (const flm::Clip& clip)
 {
     std::vector<Pass> out;
@@ -273,7 +278,7 @@ std::vector<Pass> passesOf (const flm::Clip& clip)
         return out;
     }
     double at = 0.0, from = std::fmod (std::max (0.0, clip.offset), loop);
-    for (int guard = 0; at < total - 1e-9 && guard < 4096; ++guard)
+    for (int guard = 0; at < total - 1e-9 && guard < 4096 && passBudget > 0; ++guard)
     {
         const auto take = std::min (loop - from, total - at);
         if (take <= 1e-9)
@@ -282,6 +287,7 @@ std::vector<Pass> passesOf (const flm::Clip& clip)
             continue;
         }
         out.push_back ({ at, from, take });
+        --passBudget;
         at += take;
         from = 0.0;
     }
@@ -1409,6 +1415,7 @@ int bakeTimeline (Ctx& ctx, const flm::Channel& ch, const std::vector<const flm:
 {
     std::vector<flmnotefx::TimedNote> notes;
     int skipped = 0;
+    std::size_t work = 0;
     for (const auto& lane : ch.lanes)
     {
         if (lane.kind() != flm::LaneKind::notes)
@@ -1421,6 +1428,8 @@ int bakeTimeline (Ctx& ctx, const flm::Channel& ch, const std::vector<const flm:
             for (const auto& pass : passesOf (clip))
                 for (const auto& e : source->events)
                 {
+                    if (++work > notesPerChannel * 16 || notes.size() >= notesPerChannel) // (round 190wx: a bounded bake)
+                        break;
                     if (e.key < 0)
                         continue;
                     if (e.slide != 0 || e.repeat > 0)
@@ -1859,6 +1868,7 @@ std::string skippedLaneLabel (const flm::Lane& lane)
 void addAutomationClips (Ctx& ctx, const flm::Lane& lane, AutomationTarget target, const std::function<float (std::uint16_t)>& valueOf, int rowIndex,
                          const std::string& name)
 {
+    std::size_t work = 0; // (round 190wx: a bounded bake)
     for (const auto& clip : lane.clips)
     {
         Automation a;
@@ -1867,6 +1877,8 @@ void addAutomationClips (Ctx& ctx, const flm::Lane& lane, AutomationTarget targe
         for (const auto& pass : passesOf (clip))
             for (const auto& e : clip.events)
             {
+                if (++work > notesPerChannel * 16)
+                    break;
                 const auto beat = (double) e.tick / flm::ticksPerBeat;
                 if (beat < pass.from - 1e-9 || beat > pass.from + pass.length + 1e-9)
                     continue;
@@ -2348,6 +2360,7 @@ std::optional<FlmRackChannel> importFlmRackState (const std::vector<std::uint8_t
 
 std::optional<Song> importFlmProject (const flm::Project& project, const FlmImportOptions& options)
 {
+    passBudget = passesPerImport; // (round 190wx)
     Ctx ctx (options);
     auto& song = ctx.song;
     song.channels.clear();

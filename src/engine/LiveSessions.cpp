@@ -1,4 +1,5 @@
 #include "engine/LiveSessions.h"
+#include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "engine/SafeWrite.h"
 
 #include "core/LiveRekey.h" // round 190on (removing a guest)
@@ -150,7 +151,7 @@ RelayAnswer relayRequest (const juce::String& method, const juce::String& url, c
             headers.push_back (utf8 ("Authorization: Bearer " + bearer));
         const auto r = livelink::http (utf8 (method), utf8 (url), headers, utf8 (json), userAgent(), std::max (1, timeoutMs / 1000));
         answer.status = r.status;
-        answer.body = juce::JSON::parse (str (r.body));
+        answer.body = lynx::safejson::parse (str (r.body));
         return answer;
     }
     juce::StringArray headers;
@@ -167,7 +168,7 @@ RelayAnswer relayRequest (const juce::String& method, const juce::String& url, c
     if (json.isNotEmpty())
         target = target.withPOSTData (json);
     if (auto in = target.createInputStream (method == "POST" ? options : options.withHttpRequestCmd (method)))
-        answer.body = juce::JSON::parse (in->readEntireStreamAsString());
+        answer.body = lynx::safejson::parse (in->readEntireStreamAsString());
     return answer;
 }
 
@@ -850,7 +851,7 @@ void LiveSessionManager::handleEvent (const livelink::Event& e)
     using T = livelink::Event::Type;
     if (e.type == T::text)
     {
-        const auto ctl = juce::JSON::parse (str (e.text));
+        const auto ctl = lynx::safejson::parse (str (e.text));
         const auto type = ctl["type"].toString();
         if (type == "welcome")
         {
@@ -1045,7 +1046,7 @@ void LiveSessionManager::handleFrame (int from, std::vector<std::uint8_t> payloa
     }
     else
         return;
-    const auto m = juce::JSON::parse (text);
+    const auto m = lynx::safejson::parse (text);
     if (m.isObject())
         handleMessage (from, m);
 }
@@ -2815,7 +2816,7 @@ std::optional<LiveSessionManager::JournalInfo> LiveSessionManager::readJournal (
 {
     if (! file.existsAsFile() || file.getSize() > ((juce::int64) 256 << 20))
         return std::nullopt;
-    const auto j = juce::JSON::parse (file.loadFileAsString());
+    const auto j = lynx::safejson::parse (file.loadFileAsString());
     if (! j.isObject() || (int) j["version"] != 1)
         return std::nullopt;
     livecrypto::Invite invite { utf8 (j["room"].toString()), utf8 (j["secret"].toString()) };
@@ -2837,7 +2838,7 @@ std::optional<LiveSessionManager::JournalInfo> LiveSessionManager::readJournal (
 
 void LiveSessionManager::discardJournal (const juce::File& file, const juce::String& relayDefault)
 {
-    const auto j = juce::JSON::parse (file.loadFileAsString());
+    const auto j = lynx::safejson::parse (file.loadFileAsString());
     file.deleteFile();
     const auto room = j["room"].toString(), token = j["hostToken"].toString();
     auto relay = j["relay"].toString();
@@ -2853,7 +2854,7 @@ bool LiveSessionManager::resumeHost (const juce::File& file, const Options& o)
 {
     if (isActive())
         return false;
-    const auto j = juce::JSON::parse (file.loadFileAsString());
+    const auto j = lynx::safejson::parse (file.loadFileAsString());
     if (! j.isObject() || (int) j["version"] != 1)
         return false;
     livecrypto::Invite inv { utf8 (j["room"].toString()), utf8 (j["secret"].toString()) };
@@ -3025,7 +3026,7 @@ std::optional<LiveSessionManager::GuestJournalInfo> LiveSessionManager::readGues
 {
     if (! file.existsAsFile() || file.getSize() > ((juce::int64) 512 << 20))
         return std::nullopt;
-    const auto j = juce::JSON::parse (file.loadFileAsString());
+    const auto j = lynx::safejson::parse (file.loadFileAsString());
     if (! j.isObject() || (int) j["version"] != 1 || j["kind"].toString() != "guest")
         return std::nullopt;
     livecrypto::Invite invite { utf8 (j["room"].toString()), utf8 (j["secret"].toString()) };
@@ -3045,7 +3046,7 @@ std::optional<LiveSessionManager::GuestJournalInfo> LiveSessionManager::readGues
 
 void LiveSessionManager::discardGuestJournal (const juce::File& file, const juce::String& relayDefault)
 {
-    const auto j = juce::JSON::parse (file.loadFileAsString());
+    const auto j = lynx::safejson::parse (file.loadFileAsString());
     file.deleteFile();
     livecrypto::Invite invite { utf8 (j["room"].toString()), utf8 (j["secret"].toString()) };
     const auto token = j["token"].toString();
@@ -3097,7 +3098,7 @@ bool LiveSessionManager::resumeGuest (const juce::File& file, const Options& o)
 {
     if (isActive() || ! readGuestJournal (file))
         return false;
-    const auto j = juce::JSON::parse (file.loadFileAsString());
+    const auto j = lynx::safejson::parse (file.loadFileAsString());
     livecrypto::Invite inv { utf8 (j["room"].toString()), utf8 (j["secret"].toString()) };
     const auto parsed = livecrypto::parseCode (livecrypto::formatCode (inv));
     livecrypto::PublicKey key {};

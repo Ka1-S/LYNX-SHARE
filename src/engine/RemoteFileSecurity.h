@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/RemoteJsonLimits.h"
+#include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include <juce_core/juce_core.h>
 #include <stdexcept>
 #include <vector>
@@ -217,7 +218,7 @@ inline void removeDiscoveryIfOwned (const juce::File& file, const juce::String& 
     if (bytes.getSize() == 0 || bytes.getSize() > maxBytes
         || ! remote_json::withinNestingLimit ({ static_cast<const char*> (bytes.getData()), bytes.getSize() }, 8))
         return;
-    const auto record = juce::JSON::parse (juce::String::fromUTF8 (static_cast<const char*> (bytes.getData()), (int) bytes.getSize()));
+    const auto record = lynx::safejson::parse (juce::String::fromUTF8 (static_cast<const char*> (bytes.getData()), (int) bytes.getSize()));
     if (record["token"].toString() == token) file.deleteFile();
 }
 }

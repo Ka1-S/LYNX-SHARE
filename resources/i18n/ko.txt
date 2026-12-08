@@ -14212,3 +14212,12 @@ countries: kr
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0}님이 LYNX SHARE {1}을(를) 사용 중입니다. Diptych 이펙트가 맞춰지도록 업데이트하세요"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "호스트가 LYNX SHARE {0}을(를) 사용 중입니다. Diptych 이펙트가 맞춰지도록 호스트에게 업데이트를 요청하세요"
 "The Diptych effect is missing there too." = "그쪽에는 Diptych 이펙트도 없습니다."
+
+# round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
+"This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "이 파일은 손상되었거나 불완전하여 LYNX가 열지 않았으며, 아무것도 변경되지 않았습니다. 백업이나 이전 사본을 열거나, 파일을 다시 받으세요."
+"Detail: {0}" = "세부 정보: {0}"
+"Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "이 플러그인의 창을 더 이상 기다리지 않습니다. 실패로 목록에 남습니다: 나중에 창에 응답하려면 우클릭 > 다시 시도."
+"Waiting for {0}: it shows a window (a licence or first-run box). Answer it, or Skip." = "{0} 대기 중: 창(라이선스 또는 첫 실행)을 표시하고 있습니다. 응답하거나 건너뛰기를 누르세요."
+"Plugin scan: {0} shows a window (a licence or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "플러그인 스캔: {0}이(가) 창(라이선스 또는 첫 실행)을 표시하고 응답을 기다립니다. 응답하거나 플러그인 관리자에서 건너뛰기를 누르세요."
+"Crash-prone plugins run in a separate process (LYNX)" = "충돌이 잦은 플러그인은 별도 프로세스에서 실행 (LYNX)"
+"Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "이 컴퓨터에서 이전에 충돌한 플러그인과 LYNX 충돌 보고서에서 가장 자주 충돌하는 몇몇 플러그인은 자체 프로세스에서 실행되므로, 충돌이 나도 그 플러그인만 닫히고 프로젝트는 닫히지 않습니다. 끄면 FL Studio처럼: 브리지로 실행하지 않는 한 모든 플러그인이 LYNX 안에서 실행됩니다. 여기에서만 켜고 끌 수 있습니다."

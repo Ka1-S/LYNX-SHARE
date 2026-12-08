@@ -14212,3 +14212,12 @@ countries: ru by kz
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} использует LYNX SHARE {1}: обновите его, чтобы эффект Diptych оставался синхронным"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "Хост использует LYNX SHARE {0}: попросите хоста обновить его, чтобы эффект Diptych оставался синхронным"
 "The Diptych effect is missing there too." = "Эффекта Diptych там тоже нет."
+
+# round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
+"This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "Этот файл повреждён или неполон, поэтому LYNX не открыл его, и ничего не изменилось. Откройте резервную или более раннюю копию либо запросите файл заново."
+"Detail: {0}" = "Подробно: {0}"
+"Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "Не ждать окна этого плагина. Он будет в списке как неудачный: правый клик > Повторить, чтобы ответить на его окно позже."
+"Waiting for {0}: it shows a window (a licence or first-run box). Answer it, or Skip." = "Ожидание {0}: он показывает окно (лицензия или первый запуск). Ответьте на него или нажмите «Пропустить»."
+"Plugin scan: {0} shows a window (a licence or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "Сканирование плагинов: {0} показывает окно (лицензия или первый запуск) и ждёт вас. Ответьте на него или нажмите «Пропустить» в Менеджере плагинов."
+"Crash-prone plugins run in a separate process (LYNX)" = "Плагины, склонные к сбоям, работают в отдельном процессе (LYNX)"
+"Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "Плагины, которые уже давали сбой на этом компьютере, и те немногие, что чаще всего падают в отчётах о сбоях LYNX, работают в собственном процессе: сбой закрывает только этот плагин, а не ваш проект. Выкл., как в FL Studio: каждый плагин работает внутри LYNX, если вы не запустите его через мост. Переключается только здесь."

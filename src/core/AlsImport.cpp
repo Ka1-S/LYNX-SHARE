@@ -44,7 +44,8 @@ constexpr double minusInfGain = 0.000316228; // Live's −70 dB fader floor = of
 constexpr double beforeSongTime = -63072000.0; // the automation's "before the song" point [DATA]
 constexpr double noteStartSlack = 0.5 / 960.0; // (round 190ug) half a LYNX tick, in beats
 
-std::int64_t ticksOf (double beats) noexcept { return (std::int64_t) std::llround (beats * ppq); }
+// (round 190wx: a time outside ±1e9 beats, about 50 years at 120 BPM, is a damaged value; llround of it was undefined)
+std::int64_t ticksOf (double beats) noexcept { return (std::int64_t) std::llround (std::clamp (std::isfinite (beats) ? beats : 0.0, -1e9, 1e9) * ppq); }
 
 int intOf (const std::string& s, int fallback = 0)
 {
@@ -60,7 +61,9 @@ double numberAttr (const Element& e, std::string_view a, double fallback = 0.0)
     const auto s = e.attr (a);
     char* end = nullptr;
     const auto v = std::strtod (s.c_str(), &end);
-    return end != s.c_str() ? v : fallback;
+    // round 190wx (W5 hang): "-inf", "nan" or -1e30 from a damaged set are the fallback / ±1e12 (a note at -1e30 looped
+    // for ever below, where origin -= 4 no longer changes a number that large)
+    return end != s.c_str() && std::isfinite (v) ? std::clamp (v, -1e12, 1e12) : fallback;
 }
 
 std::string trackName (const Element& track)
@@ -1910,7 +1913,9 @@ int patternFromMidiClip (Ctx& ctx, const Element& clip, int channel, double leng
         for (const auto& keyTrack : clip.path ("Notes/KeyTracks").children ("KeyTrack"))
             for (const auto& n : keyTrack.path ("Notes").children ("MidiNoteEvent"))
             {
-                const auto t = numberAttr (n, "Time");
+                const auto t = std::max (numberAttr (n, "Time"), -1e9); // (round 190wx: in one step, then exact)
+                if (t < origin - noteStartSlack)
+                    origin -= 4.0 * std::floor ((origin - noteStartSlack - t) / 4.0);
                 while (t < origin - noteStartSlack)
                     origin -= 4.0;
                 contentEnd = std::max (contentEnd, t + numberAttr (n, "Duration", 0.25));

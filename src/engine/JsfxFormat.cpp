@@ -1,4 +1,5 @@
 #include "engine/JsfxFormat.h"
+#include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "core/Utf8Path.h"
 #include "engine/SafeWrite.h"
 
@@ -1279,7 +1280,7 @@ juce::String selfTest (const juce::File& reportFolder)
             {
                 const auto copy = olderlynx::forRelease (song, release);
                 require (copy.ok, "the copy for " + juce::String (release));
-                const auto json = juce::JSON::parse (copy.json);
+                const auto json = lynx::safejson::parse (copy.json);
                 require (json["mixer"][1]["effects"][0]["kind"].toString() == "utility" && ! (bool) json["mixer"][1]["effects"][0]["on"],
                          "the JSFX insert of the copy for " + juce::String (release));
                 require (json["channels"][0]["instrument"].toString() == "sampler", "the JSFX channel of the copy for " + juce::String (release));

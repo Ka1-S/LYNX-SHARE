@@ -45,6 +45,10 @@
 #include "core/Transmitter.h"
 #include "core/Vocodex.h"
 #include "core/KeyRegions.h"
+#include "core/ConvolverFx.h" // round 190wx: the exact engines whose automation goes back with FL's control numbers
+#include "core/LovePhilter.h"
+#include "core/LuxeVerb.h"
+#include "core/Reeverb2.h"
 
 namespace lynx::flpexport
 {
@@ -1312,6 +1316,24 @@ struct Converter
                     id.raw = ((std::uint32_t) t.index << 16) | (std::uint32_t) (flp::ControlId::pluginParamBase + t.param);
                     return id;
                 }
+                // round 190wx (W5 G-flpExport gap 1): an FL-native generator written back as FL's own plugin with its state
+                // (the channel unchanged since the import): the import kept FL's parameter number, so it goes back as is.
+                // LYNX's own controls (MIDI CCs, pitch bend: 0x1000 on) have no such number
+                // (the import's own renumberings go back the other way: 3x Osc's Mod X / Y are its parameters 110 / 111;
+                // the Soundfont player, Dashboard and Voltage Controller take LYNX's numbers, not FL's)
+                if (t.index >= 0 && t.index < (int) song.channels.size() && t.param >= 0 && t.param < 0x1000
+                    && originMatches (song.channels[(std::size_t) t.index]) && out.channels[(std::size_t) t.index].pluginName != "Fruity Wrapper"
+                    && sameName (out.channels[(std::size_t) t.index].pluginName, song.channels[(std::size_t) t.index].flOrigin.plugin))
+                {
+                    const auto kind = song.channels[(std::size_t) t.index].instrument;
+                    if (kind == InstrumentKind::soundfont || kind == InstrumentKind::dashboard || kind == InstrumentKind::voltage)
+                        return std::nullopt;
+                    if (kind == InstrumentKind::threeosc && (t.param == 110 || t.param == 111))
+                        id.raw = ((std::uint32_t) t.index << 16) | (t.param == 110 ? 2u : 3u);
+                    else
+                        id.raw = ((std::uint32_t) t.index << 16) | (std::uint32_t) (flp::ControlId::pluginParamBase + t.param);
+                    return id;
+                }
                 if (t.index < 0 || t.index >= (int) song.channels.size() || song.channels[(std::size_t) t.index].instrument != InstrumentKind::plugin
                     || out.channels[(std::size_t) t.index].pluginName != "Fruity Wrapper")
                     return std::nullopt;
@@ -1348,6 +1370,31 @@ struct Converter
                         *valueMap = [] (float v) { return 1.0f - v; };
                     id.raw = mixerId (t.index, found->second, flp::ControlId::pluginParamBase + t.param);
                     return id;
+                }
+                // round 190wx (W5 G-flpExport gap 1): the exact engines that keep FL's own control numbers (the import's
+                // FlpImport resolveTarget): the same number back; the exact Love Philter's 48 controls through its table
+                {
+                    const auto& fx = song.mixer[(std::size_t) t.index].effects[(std::size_t) t.slot];
+                    const auto same = (fx.kind == EffectKind::reeverb2 && t.param >= 0 && t.param < 15)
+                                      || (fx.kind == EffectKind::reeverb1 && t.param >= 0 && t.param < reeverb1ParamCount)
+                                      || (fx.kind == EffectKind::luxeVerb && t.param >= 0 && t.param < luxeVerbControlCount)
+                                      || (fx.kind == EffectKind::convolver && t.param >= 0 && t.param < convolverParamCount)
+                                      || (fx.kind == EffectKind::patcher && t.param >= 0 && t.param < (int) fx.patcher.published.size());
+                    if (plugin != "Fruity Wrapper" && same)
+                    {
+                        id.raw = mixerId (t.index, found->second, flp::ControlId::pluginParamBase + t.param);
+                        return id;
+                    }
+                    if (plugin != "Fruity Wrapper" && fx.kind == EffectKind::lovePhilter)
+                    {
+                        for (int k = 0; k < 4096; ++k)
+                            if (philter::paramOfFlIndex (k) == t.param)
+                            {
+                                id.raw = mixerId (t.index, found->second, flp::ControlId::pluginParamBase + k);
+                                return id;
+                            }
+                        return std::nullopt;
+                    }
                 }
                 if (plugin != "Fruity Wrapper")
                 {

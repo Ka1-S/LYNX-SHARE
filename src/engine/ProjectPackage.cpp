@@ -1,4 +1,5 @@
 #include "platform/Paths.h"
+#include "core/SafeLimits.h"
 #include "ui/I18n.h"
 #include "engine/SafeWrite.h"
 #include "engine/ProjectPackage.h"
@@ -168,6 +169,13 @@ bool collectIntoProject (const Song& song, const juce::File& projectFolder, std:
     return true;
 }
 
+namespace
+{
+// round 190wx (G-8): the mark of a folder a package was unpacked to (the zip's size and date), and the project in it
+const char* const unpackedMarkName = ".lynx-unpacked";
+juce::File projectInFolder (const juce::File& folder, const juce::File& zipFile, bool zippedBand);
+} // namespace
+
 juce::File extractZip (const juce::File& zipFile, const juce::File& destinationRoot, juce::String& error)
 {
     juce::ZipFile zip (zipFile);
@@ -197,19 +205,106 @@ juce::File extractZip (const juce::File& zipFile, const juce::File& destinationR
     destinationRoot.createDirectory();
     // (round 190ic: a GarageBand song that arrived as one zipped file, "Song.band", unpacks into a "Song.band" folder)
     const auto zippedBand = zipFile.hasFileExtension ("band");
-    const auto folder = destinationRoot.getNonexistentChildFile (juce::File::createLegalFileName (zipFile.getFileNameWithoutExtension()),
-                                                                 zippedBand ? ".band" : "", false);
+    // round 190wx (G-8): the same package opened again reuses the folder it was unpacked to (a mark inside names the
+    // zip's size and date); it was unpacked into a new folder every time
+    const auto stamp = juce::String (zipFile.getSize()) + "|" + juce::String (zipFile.getLastModificationTime().toMilliseconds());
+    const auto legalName = juce::File::createLegalFileName (zipFile.getFileNameWithoutExtension());
+    for (int k = 0; k < 64; ++k)
+    {
+        const auto earlier = destinationRoot.getChildFile (legalName + (k == 0 ? juce::String() : " (" + juce::String (k + 1) + ")") + (zippedBand ? ".band" : ""));
+        if (! earlier.isDirectory())
+            break;
+        if (earlier.getChildFile (unpackedMarkName).loadFileAsString() == stamp)
+            if (const auto project = projectInFolder (earlier, zipFile, zippedBand); project != juce::File())
+                return project;
+    }
+    const auto folder = destinationRoot.getNonexistentChildFile (legalName, zippedBand ? ".band" : "", false);
     if (! folder.createDirectory())
     {
         error = "could not create " + folder.getFullPathName();
         return {};
     }
-    if (const auto r = zip.uncompressTo (folder, false); r.failed()) // (JUCE refuses entries outside the folder)
+    // round 190wx (G-8): unpacked entry by entry with budgets. JUCE's uncompressTo wrote whatever the streams inflated
+    // to: a 1 MB download wrote 1 GiB of zeros, and many entries can share one stream. One entry may not inflate past
+    // its declared size, a large entry more than 200 times the package's size is a zip bomb, and the whole package may
+    // unpack to 4 × its own size + 2 GB. Links (symlink entries) are not made. On a refusal the folder goes again.
+    const auto zipBytes = std::max<juce::int64> (0, zipFile.getSize());
+    const auto budget = zipBytes * 4 + (2048ll << 20);
+    juce::int64 written = 0;
+    auto refuse = [&] (const juce::String& why) {
+        folder.deleteRecursively();
+        error = juce::String (saferead::damaged (why.toStdString()).c_str());
+        return juce::File();
+    };
+    std::vector<char> chunk (1 << 16);
+    for (int i = 0; i < zip.getNumEntries(); ++i)
     {
-        error = r.getErrorMessage();
-        return {};
+        const auto* e = zip.getEntry (i);
+        if (e == nullptr || e->isSymbolicLink)
+            continue;
+        const auto name = e->filename.replaceCharacter ('\\', '/');
+        if (name.isEmpty())
+            continue;
+        const auto target = folder.getChildFile (name);
+        if (! target.isAChildOf (folder))
+            continue; // (outside the folder: never written)
+        if (name.endsWithChar ('/'))
+        {
+            target.createDirectory();
+            continue;
+        }
+        const auto declared = (juce::int64) e->uncompressedSize;
+        // (JUCE gives no packed size per entry: the whole package's size bounds it)
+        if (declared > (64ll << 20) && declared / std::max<juce::int64> (1, zipBytes) > 200)
+            return refuse ("the package holds a file that unpacks to more than 200 times its size (" + name + ")");
+        if (written + declared > budget)
+            return refuse ("the package unpacks to more than four times its size plus 2 GB");
+        std::unique_ptr<juce::InputStream> in (zip.createStreamForEntry (i));
+        if (in == nullptr || ! target.getParentDirectory().createDirectory())
+            continue;
+        juce::String failed; // (the stream is closed before the folder goes: Windows keeps an open file)
+        bool tooLarge = false;
+        {
+            juce::FileOutputStream out (target);
+            if (out.failedToOpen())
+                failed = "could not write " + target.getFullPathName();
+            juce::int64 entryBytes = 0;
+            while (failed.isEmpty())
+            {
+                const auto n = in->read (chunk.data(), (int) chunk.size());
+                if (n <= 0)
+                    break;
+                entryBytes += n;
+                written += n;
+                if (entryBytes > declared || written > budget)
+                {
+                    tooLarge = true;
+                    break;
+                }
+                if (! out.write (chunk.data(), (size_t) n))
+                    failed = "could not write " + target.getFullPathName() + " (is the disk full?)";
+            }
+        }
+        if (tooLarge)
+            return refuse ("a file in the package is larger than the package says (" + name + ")");
+        if (failed.isNotEmpty())
+        {
+            folder.deleteRecursively();
+            error = failed;
+            return {};
+        }
     }
+    folder.getChildFile (unpackedMarkName).replaceWithText (stamp);
+    const auto project = projectInFolder (folder, zipFile, zippedBand);
+    if (project == juce::File())
+        error = "the package has no project file (.lynx, .flp or .flm)";
+    return project;
+}
 
+namespace
+{
+juce::File projectInFolder (const juce::File& folder, const juce::File& zipFile, bool zippedBand)
+{
     // (an FL Studio Mobile share-zip, round 182c: the .flm with its library tree, "My Samples/…", beside it)
     for (const auto* pattern : { "*.lynx", "*.flp", "*.flm", "*.blx" })
     {
@@ -238,9 +333,9 @@ juce::File extractZip (const juce::File& zipFile, const juce::File& destinationR
     for (const auto& band : bands)
         if (garageBandPackage (band) == band)
             return band;
-    error = "the package has no project file (.lynx, .flp or .flm)";
     return {};
 }
+} // namespace
 
 juce::File garageBandPackage (const juce::File& file)
 {

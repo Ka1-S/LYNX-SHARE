@@ -1,5 +1,6 @@
 #include "core/Sfz.h"
 #include "core/Utf8Path.h"
+#include "core/SafeLimits.h"
 
 #include <algorithm>
 #include <cmath>
@@ -40,8 +41,21 @@ std::string trim (const std::string& s)
 
 bool isNameChar (char c) noexcept { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '$'; }
 
+// round 190wx (L-7): a path that is not a regular file (a folder: `sample=.`) is not read. On Linux std::ifstream opens
+// a folder, and reading it threw from inside the stream (an uncaught exception: LYNX ended)
+bool isReadableFile (const std::string& path)
+{
+    std::error_code ec;
+    return std::filesystem::is_regular_file (u8path (path), ec) && ! ec;
+}
+
 std::optional<std::string> readText (const std::string& path)
 {
+    if (! isReadableFile (path))
+        return std::nullopt;
+    std::error_code ec;
+    if (const auto size = std::filesystem::file_size (u8path (path), ec); ec || size > (64u << 20)) // (an SFZ is text: 64 MB)
+        return std::nullopt;
     std::ifstream in (u8path (path), std::ios::binary);
     if (! in)
         return std::nullopt;
@@ -58,9 +72,22 @@ Decoder& installedDecoder()
 }
 
 // comments out (// to the end of the line, /* … */), then #include and #define expanded, line by line
-std::string preprocess (const std::string& text, const std::function<std::optional<std::string> (const std::string&)>& readInclude,
-                        std::vector<std::pair<std::string, std::string>>& defines, int depth)
+// round 190wx (L-4, L-6): what the preprocessor may make of a file. `#define $b $a$a` line after line doubled the text
+// each time (36 lines asked for 10 × 2^35 bytes), and a file that #included itself four times was read 4^16 times
+struct PreBudget
 {
+    static constexpr std::size_t maxLine = 1u << 20, maxOutput = 256u << 20, maxDefine = 64u << 10;
+    int includesLeft = 256;
+    std::vector<std::string> including; // the #include chain being read (a cycle check)
+    std::size_t output = 0;
+    std::string damaged;
+};
+
+std::string preprocess (const std::string& text, const std::function<std::optional<std::string> (const std::string&)>& readInclude,
+                        std::vector<std::pair<std::string, std::string>>& defines, int depth, PreBudget& budget)
+{
+    if (! budget.damaged.empty())
+        return {};
     std::string noComments;
     noComments.reserve (text.size());
     for (std::size_t i = 0; i < text.size(); ++i)
@@ -97,7 +124,14 @@ std::string preprocess (const std::string& text, const std::function<std::option
         if (line.find ('$') != std::string::npos)
             for (const auto& [name, value] : defines)
                 for (std::size_t at = line.find (name); at != std::string::npos; at = line.find (name, at + value.size()))
+                {
+                    if (line.size() - name.size() + value.size() > PreBudget::maxLine)
+                    {
+                        budget.damaged = "the SFZ's #define values expand to more than 1 MB per line";
+                        return {};
+                    }
                     line.replace (at, name.size(), value);
+                }
         const auto t = trim (line);
         if (t.rfind ("#define", 0) == 0)
         {
@@ -106,6 +140,11 @@ std::string preprocess (const std::string& text, const std::function<std::option
             words >> name;
             std::getline (words, value);
             value = trim (value);
+            if (value.size() > PreBudget::maxDefine)
+            {
+                budget.damaged = "an SFZ #define longer than 64 KB";
+                return {};
+            }
             if (! name.empty() && name[0] == '$')
             {
                 defines.erase (std::remove_if (defines.begin(), defines.end(), [&] (const auto& d) { return d.first == name; }), defines.end());
@@ -117,10 +156,27 @@ std::string preprocess (const std::string& text, const std::function<std::option
         if (t.rfind ("#include", 0) == 0)
         {
             const auto q1 = t.find ('"'), q2 = t.rfind ('"');
-            if (q1 != std::string::npos && q2 > q1 && readInclude && depth < 16)
-                if (auto included = readInclude (t.substr (q1 + 1, q2 - q1 - 1)))
-                    out += preprocess (*included, readInclude, defines, depth + 1) + "\n";
+            const auto file = q1 != std::string::npos && q2 > q1 ? t.substr (q1 + 1, q2 - q1 - 1) : std::string();
+            const bool cycle = std::find (budget.including.begin(), budget.including.end(), file) != budget.including.end();
+            if (! file.empty() && readInclude && depth < 16 && ! cycle && budget.includesLeft > 0)
+            {
+                --budget.includesLeft;
+                if (auto included = readInclude (file))
+                {
+                    budget.including.push_back (file);
+                    out += preprocess (*included, readInclude, defines, depth + 1, budget) + "\n";
+                    budget.including.pop_back();
+                    if (! budget.damaged.empty())
+                        return {};
+                }
+            }
             continue;
+        }
+        budget.output += line.size() + 1;
+        if (budget.output > PreBudget::maxOutput)
+        {
+            budget.damaged = "the SFZ expands to more than 256 MB of text";
+            return {};
         }
         out += line;
         out += '\n';
@@ -192,9 +248,13 @@ int noteNumber (const std::string& textIn)
 Parsed parse (const std::string& text, const std::function<std::optional<std::string> (const std::string&)>& readInclude)
 {
     std::vector<std::pair<std::string, std::string>> defines;
-    const auto source = preprocess (text, readInclude, defines, 0);
+    PreBudget budget;
+    const auto source = preprocess (text, readInclude, defines, 0, budget);
 
     Parsed out;
+    out.damaged = budget.damaged;
+    if (! out.damaged.empty())
+        return out;
     enum class Header { none, control, global, master, group, region, other };
     auto header = Header::none;
     std::map<std::string, std::string> global, master, group, region;
@@ -314,6 +374,9 @@ void setDecoder (Decoder decoder)
 
 bool decodeWavFile (const std::string& path, Audio& out)
 {
+    std::error_code ec;
+    if (! isReadableFile (path) || std::filesystem::file_size (u8path (path), ec) > (2048ull << 20) || ec) // (190wx: L-7)
+        return false;
     std::ifstream in (u8path (path), std::ios::binary);
     if (! in)
         return false;
@@ -345,6 +408,12 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
             found = readText (existingPathIgnoringCase (utf8 (u8path (folder) / u8path (p))));
         return found;
     });
+    if (! parsed.damaged.empty())
+    {
+        if (error != nullptr)
+            *error = saferead::damaged (parsed.damaged);
+        return nullptr;
+    }
 
     Decoder decode;
     {

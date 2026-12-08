@@ -14212,3 +14212,12 @@ countries: de at ch li lu
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} verwendet LYNX SHARE {1}: Aktualisiert es, damit der Effekt Diptych synchron bleibt"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "Der Host verwendet LYNX SHARE {0}: Bittet den Host, es zu aktualisieren, damit der Effekt Diptych synchron bleibt"
 "The Diptych effect is missing there too." = "Der Effekt Diptych fehlt dort ebenfalls."
+
+# round 190wx (0.1.35 robustness): damaged files, the scan's licence windows, crash-prone plugins
+"This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again." = "Diese Datei ist beschädigt oder unvollständig. LYNX hat sie daher nicht geöffnet, und nichts wurde geändert. Öffne eine Sicherung oder eine frühere Kopie davon, oder lass dir die Datei noch einmal schicken."
+"Detail: {0}" = "Detail: {0}"
+"Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later." = "Nicht mehr auf das Fenster dieses Plugins warten. Es wird als fehlgeschlagen geführt: Rechtsklick > Erneut versuchen, um sein Fenster später zu beantworten."
+"Waiting for {0}: it shows a window (a licence or first-run box). Answer it, or Skip." = "Warte auf {0}: Es zeigt ein Fenster (Lizenz oder erster Start). Beantworte es, oder Überspringen."
+"Plugin scan: {0} shows a window (a licence or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "Plugin-Suche: {0} zeigt ein Fenster (Lizenz oder erster Start) und wartet auf dich. Beantworte es, oder Überspringen im Plugin-Manager."
+"Crash-prone plugins run in a separate process (LYNX)" = "Absturzgefährdete Plugins laufen in einem eigenen Prozess (LYNX)"
+"Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "Plugins, die auf diesem Computer schon abgestürzt sind, und die wenigen, die in den Absturzberichten von LYNX am häufigsten abstürzen, laufen in einem eigenen Prozess: Ein Absturz schließt dann nur dieses Plugin, nicht dein Projekt. Aus, wie in FL Studio: Jedes Plugin läuft in LYNX, außer du lädst es per Bridge. Nur hier einstellbar."
