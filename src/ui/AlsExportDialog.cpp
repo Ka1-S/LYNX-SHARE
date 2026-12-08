@@ -423,7 +423,7 @@ private:
                                   const auto als = writeAlsProject (engine.getSong(), &engine.getPluginHost(), lastLive11 ? AlsVersion::live11 : AlsVersion::live12, ! lastReference,
                                                                     folder, name, notes, error);
                                   if (als == juce::File())
-                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export"), error);
+                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"), error);
                                   else
                                       showAlsReport (als, notes.joinIntoString ("\n"));
                               });

@@ -458,7 +458,7 @@ public:
         else if (ok)
             showReport (result);
         else
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export"), result.failed.joinIntoString ("\n"));
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"), result.failed.joinIntoString ("\n"));
         juce::MessageManager::callAsync ([this] { delete this; });
     }
 
@@ -519,7 +519,7 @@ public:
     void threadComplete (bool cancelled) override
     {
         if (! ok && ! cancelled)
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export"), error);
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"), error);
         juce::MessageManager::callAsync ([this] { delete this; });
     }
 
@@ -698,7 +698,7 @@ void exportOneTrack (AudioEngine& engine, int track, bool asMidi, const juce::Fi
                                              t.clips.push_back (i);
                                      const auto notes = exportbundle::trackNotes (song, t);
                                      if (notes.empty() || ! otherapps::writeMidi (song, notes, file, error))
-                                         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export"),
+                                         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"),
                                                                                  notes.empty() ? tr ("The track has no notes.") : error);
                                      return;
                                  }

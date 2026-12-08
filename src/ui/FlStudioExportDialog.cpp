@@ -132,7 +132,7 @@ public:
         if (ok)
             showReport (target, written);
         else if (! cancelled)
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export"), error);
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"), error);
         juce::MessageManager::callAsync ([this] { delete this; });
     }
 

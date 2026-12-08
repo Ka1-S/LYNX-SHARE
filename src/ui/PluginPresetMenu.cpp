@@ -260,7 +260,7 @@ bool loadUnguarded (juce::AudioPluginInstance& plugin, const juce::File& file, j
     juce::MemoryBlock data;
     if (! file.loadFileAsData (data) || data.getSize() == 0)
     {
-        error = tr ("The file could not be read.");
+        error = tr ("The file could not be read. Check that it still exists, then try again.");
         return false;
     }
     if (file.hasFileExtension ("fxp;fxb"))
@@ -338,7 +338,7 @@ bool save (juce::AudioPluginInstance& plugin, const juce::File& file, const juce
     file.getParentDirectory().createDirectory();
     if (! safewrite::replaceWithData (file, bytes.data(), bytes.size()))
     {
-        error = tr ("The file could not be written.");
+        error = tr ("The file could not be written. Check that the folder exists and is not read-only, then try again.");
         return false;
     }
     return true;

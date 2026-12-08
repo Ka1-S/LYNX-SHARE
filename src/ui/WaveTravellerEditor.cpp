@@ -626,7 +626,7 @@ private:
         for (int i = 0; i < presets.size(); ++i)
             m.addItem (i + 1, presets[i].getFileNameWithoutExtension());
         if (presets.isEmpty())
-            m.addItem (-1, tr ("No presets found (FL Studio is not installed)"), false);
+            m.addItem (-1, tr ("No presets: they come with FL Studio (install it to use them)"), false);
         juce::Component::SafePointer<WaveTravellerEditor> self (this);
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetButton), [self] (int r) {
             if (self == nullptr || r <= 0 || r > self->presets.size())

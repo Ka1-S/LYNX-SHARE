@@ -824,7 +824,7 @@ private:
                     stream.release();
                     return writer->writeFromFloatArrays (chans, channels, (int) data->frames());
                 }, why))
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"),
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
                                                         tr ("Not written: {0}. {1} was not changed.", { tr (why), file.getFileName() }));
         });
     }

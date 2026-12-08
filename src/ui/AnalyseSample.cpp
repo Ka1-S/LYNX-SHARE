@@ -50,7 +50,7 @@ juce::String download (const juce::String& url, const juce::File& dest, std::int
     if (! child.start ({ "curl", "-fsSL", "--proto", "=http,https", "--max-redirs", "8", "--connect-timeout", "10", "--speed-limit", "1",
                          "--speed-time", "30", "--max-filesize", juce::String (maxBytes), "-o", dest.getFullPathName(), url },
                        0))
-        return tr ("the curl program is missing");
+        return tr ("the curl program is missing (install curl, then try again)");
     while (child.isRunning())
     {
         if (cancelled && cancelled())
@@ -632,7 +632,7 @@ private:
         {
             report.reset();
             if (! peaks.empty() || ! r)
-                status.setText (tr ("The file could not be read."), juce::dontSendNotification);
+                status.setText (tr ("The file could not be read. Check that it still exists, then try again."), juce::dontSendNotification);
             refresh();
             return;
         }

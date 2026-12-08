@@ -151,7 +151,7 @@ void writePackage (Context c, const juce::String& title, std::vector<sessionpack
                                            c.engine.editSong ([&rendered] (Song& s) { sessionpack::apply (s, rendered); }, false);
                                        if (! ok)
                                        {
-                                           warn (title, tr ("Could not write the package:") + "\n" + error);
+                                           warn (title, tr ("Could not write the package (check the folder and the free disk space):") + "\n" + error);
                                            return;
                                        }
                                        after (result, rendered);
@@ -440,7 +440,7 @@ void openPackage (Context c, const juce::File& file)
     const auto manifest = sessionpack::readManifest (file, error);
     if (! manifest)
     {
-        warn (tr ("Could not open"), ui::couldNotOpenText (file, error)); // (issue #346: the box names the file)
+        warn (tr ("Could not open: check the file below, then try again"), ui::couldNotOpenText (file, error)); // (issue #346: the box names the file)
         return;
     }
     if (manifest->part)

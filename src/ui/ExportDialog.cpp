@@ -131,7 +131,7 @@ public:
         if (onDone)
         {
             if (! ok && ! userPressedCancel)
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not render"), error);
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not render: see the reason below, then try again"), error);
 
             onDone (ok);
         }
@@ -162,7 +162,7 @@ public:
                                                         + (job->getInfo().isEmpty() ? juce::String() : "\n" + job->getInfo())
                                                         + (job->getNotice().isEmpty() ? juce::String() : "\n\n" + job->getNotice()));
         else if (! userPressedCancel)
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export"), error);
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"), error);
 
         if (ok && then)
             then();
@@ -2322,7 +2322,7 @@ public:
         {
             file.deleteFile();
             if (! userPressedCancel)
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not render"), error);
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not render: see the reason below, then try again"), error);
         }
         juce::MessageManager::callAsync ([this] { delete this; });
     }
