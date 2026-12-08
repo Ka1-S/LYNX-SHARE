@@ -206,7 +206,7 @@ class Monkey:
                     "button": rng.choice([1, 1, 3]), "mod": rng.choice(["", "", "ctrl", "shift", "alt"]), "steps": rng.randint(2, 12)}
         if kind == "x_wheel":
             x, y = self.point(rng)
-            return {"k": kind, "x": x, "y": y, "button": rng.choice([4, 5, 6, 7]), "n": rng.randint(1, 8),
+            return {"k": kind, "x": x, "y": y, "button": rng.choice([4, 5, 6, 7]), "clicks": rng.randint(1, 8),
                     "mod": rng.choice(["", "", "ctrl", "shift", "alt"])}
         if kind == "x_key":
             return {"k": kind, "key": rng.choice(KEYS)}
@@ -257,7 +257,9 @@ class Monkey:
             self.xdo("mousemove", act["x"], act["y"])
             if act["mod"]:
                 self.xdo("keydown", act["mod"])
-            self.xdo("click", "--repeat", act["n"], "--delay", 30, act["button"])
+            # (round 190wq: the wheel count was logged as "n", which is also the action's index: results named the wrong
+            # action; older logs still replay, their "n" is the count)
+            self.xdo("click", "--repeat", act.get("clicks", act.get("n", 1)), "--delay", 30, act["button"])
             if act["mod"]:
                 self.xdo("keyup", act["mod"])
         elif k == "x_key":
