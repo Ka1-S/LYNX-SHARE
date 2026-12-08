@@ -974,7 +974,8 @@ private:
             // round 190qh: the meters' own thresholds, under the dots (the Meters dot sets their green)
             auto r = row (24);
             meterZones.setBounds (r.removeFromLeft (juce::jmin (220, r.getWidth() / 3)));
-            const auto label = juce::jmin (90, r.getWidth() / 6);
+            // (round 190wt: the captions take their text's width; "Yellow fr..." was cut at 100 % in English)
+            const auto label = juce::jmin (r.getWidth() / 4, theme::labelColumnWidth ({ &meterYellowLabel, &meterRedLabel }, r.getWidth() / 6, 140));
             meterYellowLabel.setBounds (r.removeFromLeft (label));
             meterYellow.setBounds (r.removeFromLeft (juce::jmin (110, r.getWidth() / 2)));
             r.removeFromLeft (8);

@@ -3873,7 +3873,11 @@ public:
             fileLabel.setFont (theme::font (textFont, true));
             // round 190oo (WG-13): the caption grows by what its translation needs over "File" (de "Datei" was "Da..." in
             // 24 units); the file name gives the room up. English keeps its 24 units.
-            const auto fileExtra = juce::jmin (40, (int) std::ceil ((float) theme::translationExtra (fileLabel.getFont(), { "File" }) / scale));
+            // Round 190wt (audit W3 #3): English "File" was "F..." too: the label's own border takes 10 px of the 24, so
+            // the caption takes its text's width plus that border (the file name still gets at least 112 units).
+            const auto fileNeeds = (juce::GlyphArrangement::getStringWidth (fileLabel.getFont(), fileLabel.getText())
+                                    + (float) fileLabel.getBorderSize().getLeftAndRight() + 2.0f) / scale;
+            const auto fileExtra = juce::jlimit (0, 40, (int) std::ceil (fileNeeds) - 24);
             fileLabel.setBounds (R (11, 15, 24 + fileExtra, 15));
             fileName.setFont (theme::font (textFont));
             fileName.setBounds (R (38 + fileExtra, 13, 152 - fileExtra, 21));

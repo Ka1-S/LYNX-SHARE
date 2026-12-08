@@ -329,6 +329,20 @@ public:
                     g.fillRect (juce::Rectangle<int> (x, rowY (scenes), (int) columnWidth - 2, cells.getBottom() - rowY (scenes)).getIntersection (cells));
                 }
             }
+            // Round 190wt (audit W3, C-clipGrid C01): a column cut by the fixed Returns / Main no longer runs into them: a
+            // short shade and a dark line mark the cut edge (the scroll bar reaches the rest)
+            for (int t = firstColumn(); t < columns && columnX (t) < cells.getRight(); t = nextShown (t))
+                if (columnX (t) + (int) columnWidth > cells.getRight() + 1)
+                {
+                    const auto edge = (float) cells.getRight();
+                    const auto bottom = (float) (cells.getBottom() + statusHeight);
+                    g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.0f), edge - 12.0f, 0.0f,
+                                                             juce::Colours::black.withAlpha (0.45f), edge, 0.0f, false));
+                    g.fillRect (juce::Rectangle<float> (edge - 12.0f, 0.0f, 12.0f, bottom));
+                    g.setColour (juce::Colours::black.withAlpha (0.8f));
+                    g.fillRect (juce::Rectangle<float> (edge - 1.0f, 0.0f, 1.0f, bottom));
+                    break;
+                }
         }
 
         // the scene column stays in place

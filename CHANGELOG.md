@@ -20,7 +20,8 @@ The short version of each release. The full notes, with measurements, known issu
 - The snap box's short label ("Main: Line") now works in Korean and Chinese, whose names use other brackets.
 - Tool windows (Audio editor, Event editor, plugin windows...) reopen where they were last closed, at their last size
   when they can be resized; a place that is no longer on a screen is ignored.
-- The clip grid (Clip-launch) has scroll bars, so tracks and scenes past the edge can be reached with the mouse.
+- The clip grid (Clip-launch) has scroll bars, so tracks and scenes past the edge can be reached with the mouse, and a
+  track cut by the Returns / Main columns ends in a shade instead of running into them.
 - The Plugin picker's hint says what each built-in plugin is for, in one sentence.
 - The Browser has FL Studio's daily folders: *Recent files* (the projects you opened lately) right under *Current
   project*, *Recorded* (LYNX's recordings), *Rendered* (where your last export went) and *Backup* (the autosave copies).
@@ -28,11 +29,18 @@ The short version of each release. The full notes, with measurements, known issu
   at a glance (FL Studio likewise swaps a selected note's colour, without an outline).
 - Less text cut short at the default size: the hint bar's value box gets the room a time readout needs ("77:01:00 for
   4:00:00" was cut); Mixer strip and Playlist track names that don't fit take the narrower condensed face before they
-  are shortened; Channel settings' RANGE caption and a three-digit TRACK number fit; the Piano roll's lane chooser
+  are shortened; Channel settings' File and RANGE captions and a three-digit TRACK number fit; Settings' Buffer size
+  note wraps, the meter thresholds' captions (Theme) and a MIDI input's controller type fit; the Piano roll's lane chooser
   shows "Velocity" whole; the Simple layout's dock tabs fit their names ("Edit..." was "Editor"); the Export window's
   summary has a line of its own and its preset buttons fit their names.
 - A new check finds text cut short in the main windows in every language, including the text the views draw
   themselves (strip names, hint values, clip names); it runs on every change, so new cuts are caught before a release.
+- Error messages say what to do next: about a hundred of them (a plugin that won't load, a file that can't be read,
+  a drop that can't land...) now end with the step that gets you going again, in all 15 languages.
+- Translations use one word per idea: a glossary of LYNX SHARE's core terms in every language, and a check on every
+  change that keeps the tables to it. "Mod amp" (the modulation amount) is fixed in every language, *Save as* in
+  Japanese, Korean, German, Italian and Chinese, and Chinese uses one word for the Mixer and keeps "delay" (the effect)
+  apart from latency.
 
 ## 0.1.34 beta
 

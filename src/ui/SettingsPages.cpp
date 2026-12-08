@@ -1228,7 +1228,7 @@ private:
         inputBox.setBounds (r.row (inputLabel, 0));
         rateBox.setBounds (r.row (rateLabel, 160));
         bufferBox.setBounds (r.row (bufferLabel, 260));
-        bufferNote.setBounds (r.indented (18).translated (0, -3));
+        bufferNote.setBounds (r.indentedNote (bufferNote, 18).translated (0, -3)); // (round 190wt: wraps; "...(fewe..." was cut)
         {
             auto row = r.indented();
             panelButton.setBounds (row.removeFromLeft (170));
@@ -1841,6 +1841,7 @@ public:
             const auto id = type.getSelectedId();
             prefsNow.controller = id <= 1 ? std::string() : id == 2 ? std::string (controller::genericChoice) : typeIds[(std::size_t) (id - 3)];
             update();
+            resized(); // (round 190wt: the box follows its text's width)
         };
         styleCombo (type);
         addAndMakeVisible (type);
@@ -1959,7 +1960,11 @@ public:
         auto bottom = r.removeFromTop (26);
         bottom.removeFromLeft (28); // (under the name, past the check box)
         typeLabel.setBounds (bottom.removeFromLeft (110));
-        type.setBounds (bottom.removeFromLeft (juce::jmin (260, bottom.getWidth())));
+        // (round 190wt: "Detect automatically (Mackie Control Uni..." was cut: the box takes its text's width, up to the
+        // room left by the port box; the status line gives the room up)
+        const auto typeWants = (int) std::ceil (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getComboBoxFont (type), type.getText())) + 34;
+        const auto typeMin = juce::jmin (260, bottom.getWidth());
+        type.setBounds (bottom.removeFromLeft (juce::jlimit (typeMin, juce::jmax (typeMin, bottom.getWidth() - 110), typeWants)));
         bottom.removeFromLeft (10);
         port->setBounds (bottom.removeFromRight (48).reduced (0, 2));
         portLabel.setBounds (bottom.removeFromRight (44));
