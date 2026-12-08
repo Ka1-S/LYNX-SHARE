@@ -11,7 +11,8 @@
 #   GATE=-90                    the null a project must reach (dB) when it has no gate of its own. Late Bus has -87:
 #                               it measured -87.9 dB in 0.1.32 as on main in 0.1.35 (worst sample against the peak, through its
 #                               Master's three limiters), so the gate holds it there and catches a regression
-#   FL_ROOT                     FL Studio's install folder (Thief); default: C:\Program Files\Image-Line\FL Studio 2026
+#   FL_ROOT                     FL Studio's install folder (Thief, and LYNX_FL_INSTALL unless set); default:
+#                               C:\Program Files\Image-Line\FL Studio 2026
 #   TMO=1800                    seconds per project (Thief takes about 2 minutes, then the report's later checks run on:
 #                               the app is stopped as soon as the null line is written)
 # Needs a display for the app (DISPLAY, e.g. a private Xvfb). Exit 0 = every project passed.
@@ -22,6 +23,8 @@ GATE=${GATE:--90}
 TMO=${TMO:-1800}
 FL_ROOT=${FL_ROOT:-"/mnt/c/Program Files/Image-Line/FL Studio 2026"}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
+# (Thief's samples and FL's native plugin data come from the FL install: without it the song renders differently, -86 dB)
+export LYNX_FL_INSTALL="${LYNX_FL_INSTALL:-$FL_ROOT}"
 mkdir -p "$OUT"
 
 project_path() {
