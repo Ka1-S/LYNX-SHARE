@@ -457,6 +457,8 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "core/AutoWarp.h"      // round 190wi: --autowarp (src/AuditRoutes190wi.inc)
 #include "core/ChordLaneOps.h"  // round 190wi: --chords
 #include "core/FlAutoSlicer.h"  // round 190wi: --slices
+#include "core/Slicer.h"        // round 190wn: --slices with LYNX_AUDIT_SLICER=rack
+#include "core/AudioEdit.h"     // round 190wn: --slices with LYNX_AUDIT_SLICER=editor
 #include "core/Details190mv.h" // (round 190mv)
 #include "platform/CrashGuard.h"
 #include "platform/ChildHygiene.h"

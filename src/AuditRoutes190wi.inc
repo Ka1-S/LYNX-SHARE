@@ -119,12 +119,36 @@
         }
         else if (tool == "slices")
         {
-            const auto starts = lynx::flslice::autoSlice (sample->leftData(), sample->isStereo() ? sample->rightData() : nullptr,
-                                                         (std::int64_t) sample->frames(), sample->sampleRate);
+            // the detector: FL's auto-slicer law (Slicex, Granulizer; default), or with LYNX_AUDIT_SLICER=rack the Channel
+            // Rack / Slice to MIDI / Fruity Slicer one (lynx::detectSlices, uncapped here: the menus cap it at their pad
+            // count), =editor the audio editor's Auto-slice (audioedit::detectOnsets); LYNX_AUDIT_SLICE_SENS 0..1 (0.5)
+            // for the last two (round 190wn)
+            const auto method = juce::SystemStats::getEnvironmentVariable ("LYNX_AUDIT_SLICER", "fl");
+            const auto sens = (float) juce::SystemStats::getEnvironmentVariable ("LYNX_AUDIT_SLICE_SENS", "0.5").getDoubleValue();
+            std::vector<std::int64_t> starts;
+            if (method == "rack")
+            {
+                for (const auto f : lynx::detectSlices (*sample, sens, 1 << 20))
+                    starts.push_back ((std::int64_t) std::llround ((double) f * (double) sample->frames()));
+            }
+            else if (method == "editor")
+            {
+                lynx::audioedit::Audio a;
+                a.sampleRate = sample->sampleRate;
+                a.channels.emplace_back (sample->leftData(), sample->leftData() + sample->frames());
+                if (sample->isStereo())
+                    a.channels.emplace_back (sample->rightData(), sample->rightData() + sample->frames());
+                starts = lynx::audioedit::detectOnsets (a, sens);
+            }
+            else
+                starts = lynx::flslice::autoSlice (sample->leftData(), sample->isStereo() ? sample->rightData() : nullptr,
+                                                   (std::int64_t) sample->frames(), sample->sampleRate);
             juce::StringArray onsets;
             for (const auto s : starts)
                 onsets.add (num190wi ((double) s / sample->sampleRate, 5));
-            json << "{\"method\":\"flslice::autoSlice\",\"slices\":" << (int) starts.size() << ",\"onsets\":[" << onsets.joinIntoString (",") << "]}";
+            const auto name = method == "rack" ? "lynx::detectSlices" : method == "editor" ? "audioedit::detectOnsets" : "flslice::autoSlice";
+            json << "{\"method\":\"" << name << "\",\"sensitivity\":" << num190wi (sens) << ",\"slices\":" << (int) starts.size()
+                 << ",\"onsets\":[" << onsets.joinIntoString (",") << "]}";
         }
         else if (tool == "chords")
         {
