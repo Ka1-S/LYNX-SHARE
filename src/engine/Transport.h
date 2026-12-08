@@ -143,6 +143,10 @@ struct Transport
     // Render-ahead (round 190gq, core/RenderAhead.h): while part of the rack renders ahead, the tempo the position moves
     // with is the one both parts render with (> 0); a tempo edit takes over when it reaches both. Audio thread only.
     std::atomic<double> pinnedBpm { 0.0 };
+    // Round 190wv (Song::tempoRev 1): the rack's last block moved its tempo tick by tick (RackRenderer::tickExactBlock):
+    // the position then moves on with the tempo the rack reported after it (its average over the block), not with the
+    // one read before it. Audio thread only.
+    std::atomic<bool> tickExact { false };
     // The device callback's block (samples) and where its current sub-block starts, while the callback runs the rack
     // (inDeviceCallback); an offline render through the graph leaves them unset. Audio thread only.
     std::atomic<int> callbackSamples { 0 }, callbackOffset { 0 };

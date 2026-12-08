@@ -73,7 +73,7 @@ bool TransportModel::operator== (const TransportModel& o) const noexcept
                                                      [] (const MarkerJump& a, const MarkerJump& b) { return a.at == b.at && a.to == b.to && a.kind == b.kind; })));
 }
 
-SubBlock planSubBlock (const TransportModel& m, double position, int done, double tps) noexcept
+SubBlock planSubBlock (const TransportModel& m, double position, int done, double tps, double movedTps) noexcept
 {
     // AudioEngine::audioDeviceIOCallbackWithContext, one turn of its loop while playing (not counting in): the same
     // values in the same order, so the positions come out bit for bit as the callback's
@@ -102,7 +102,7 @@ SubBlock planSubBlock (const TransportModel& m, double position, int done, doubl
     }
     s.start = position;
     s.samples = n;
-    auto after = position + n * tps;
+    auto after = position + n * (movedTps > 0.0 ? movedTps : tps);
     if (userJump && transportReached (after, m.pendingAt))
         s.last = true; // the user's quantized jump: the callback moves the position
     else if (jump != nullptr && transportReached (after, (double) jump->at))
@@ -813,7 +813,8 @@ void RenderAhead::threadLoop (std::function<void()> onStart)
         const auto w = writeIndex.load (std::memory_order_relaxed);
         const auto fill = w - readIndex.load (std::memory_order_acquire);
         auto& entry = *entries[(std::size_t) (w % entryCount.load (std::memory_order_relaxed))];
-        const auto sb = planSubBlock (model, nextPosition, nextDone, transportTps (ahead->currentBpm(), model.sampleRate));
+        const auto plannedTps = transportTps (ahead->currentBpm(), model.sampleRate);
+        auto sb = planSubBlock (model, nextPosition, nextDone, plannedTps);
         // (serial while the window is comfortable: no hand-off cost; the workers when it runs thin)
         // (macOS: the workers may sit in the device's Audio Workgroup, round 190gt; render-ahead is not deadline work and
         // stays on its own thread there)
@@ -844,6 +845,9 @@ void RenderAhead::threadLoop (std::function<void()> onStart)
             serialLoadSeen.store ((float) serialLoad, std::memory_order_relaxed);
             jobsSinceSerial = 0;
         }
+        // (round 190wv: a block whose tempo moved tick by tick: the callback moves on with its averaged tempo, so does this)
+        if (ahead->tickExactBlock())
+            sb = planSubBlock (model, nextPosition, nextDone, plannedTps, transportTps (ahead->currentBpm(), model.sampleRate));
         nextPosition = sb.next;
         nextDone = nextDone + sb.samples >= model.deviceBlock ? 0 : nextDone + sb.samples;
         modelStop.store (sb.last, std::memory_order_release);
@@ -1086,7 +1090,8 @@ void RenderAhead::account (double wallNs, double cpuNs, int samples, bool playin
     lastAheadCpu = aheadNs;
     if (! playing)
         return;
-    recentOverruns += std::min (1.0, seconds / 2.0) * ((over ? 1.0 / seconds : 0.0) - recentOverruns);
+    recentOverruns = overrunAverage (recentOverruns, seconds, 2.0, over);
+    recentMisses = overrunAverage (recentMisses, seconds, probeMissSeconds, over);
     if (! engagedNow.load (std::memory_order_relaxed))
         workShare += std::min (1.0, seconds / 2.0) * (live.lastWorkShare() - workShare);
     const auto engaged = engagedNow.load (std::memory_order_relaxed);
@@ -1094,7 +1099,7 @@ void RenderAhead::account (double wallNs, double cpuNs, int samples, bool playin
     switch (probe)
     {
         case Probe::none:
-            if (! engaged && (recentOverruns >= probeTriggerOverruns || loadAverage >= probeTriggerLoad) && workShare <= probeMaxWork)
+            if (! engaged && probeWanted (recentOverruns, recentMisses, loadAverage, workShare))
             {
                 probe = Probe::off;
                 probeLeft = probeSeconds;
@@ -1438,7 +1443,8 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
         if (tweakHoldSamples.load (std::memory_order_relaxed) == 0)
             ++windowWaits;
         // the thread goes on after this block: where the callback will put the position
-        const auto sb = planSubBlock (*m, b.startTick, m->offset, b.tps);
+        // (round 190wv: the part rendered ahead just now tells whether its tempo moved tick by tick; both parts move alike)
+        const auto sb = planSubBlock (*m, b.startTick, m->offset, b.tps, ahead->tickExactBlock() ? transportTps (ahead->currentBpm(), m->sampleRate) : 0.0);
         if (sb.start == b.startTick && sb.samples == b.samples)
         {
             nextPosition = sb.next;

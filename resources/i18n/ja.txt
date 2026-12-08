@@ -14214,3 +14214,4 @@ countries: jp
 "The Diptych effect is missing there too." = "あちらには Diptych エフェクトもありません。"
 "Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}" = "このリリースでは、書き出し時にこれらのチャンネルが FL の書き出しで使われるレンダーモードではなく、再生モードで鳴ることがあります: {0}"
 "Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}" = "このリリースでは Pitch shift の遅延は補正されません (音が Window の約半分だけ遅れます): {0}"
+"Tempo changes hold for each audio block in this release, not for each tick as in FL: on a tempo ramp the beats can land a few milliseconds off" = "このリリースではテンポの変化がオーディオブロックごとに保持され、FL のようにティックごとではありません: テンポのランプでは拍が数ミリ秒ずれることがあります"

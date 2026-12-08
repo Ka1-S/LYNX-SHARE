@@ -707,6 +707,8 @@ public:
             softwareImage = software;
             lossesSeen = losses;
             spare = {};
+            spare2 = {};
+            zoomBase = {};
             valid.clear();
         }
         ui::notePicture ("Playlist", image, scale, softwareImage, owner, noted);
@@ -730,14 +732,29 @@ public:
         const auto view = owner.cacheView();
         CacheShift shift;
         Zoom zoom;
+        auto fromBase = false;
         if (view != drawnView)
         {
             shift = owner.cacheShift (drawnView, view, scale);
-            if (shift.area.isEmpty())
+            if (shift.area.isEmpty() && zoomBaseOn() && owner.zoomGesture)
+            {
+                // (round 190wv) the base: the picture now when its lanes are exact (the gesture's first frame), else the
+                // one kept; anything that repainted part of the lanes since drops it (valid then lacks them)
+                if (! lanesScaled && valid.containsRectangle (lanes))
+                    zoomBase = image, zoomBaseView = drawnView;
+                if (zoomBase.isValid() && valid.containsRectangle (lanes))
+                {
+                    zoom = zoomFrom (zoomBaseView, view, lanes, true);
+                    fromBase = zoom.on;
+                }
+            }
+            if (shift.area.isEmpty() && ! zoom.on)
                 zoom = zoomFrom (drawnView, view, lanes);
             if (shift.area.isEmpty() && ! zoom.on)
                 valid.clear();
         }
+        if (! fromBase && ! zoom.on)
+            zoomBase = {};
         auto validNow = valid;
         if (! shift.area.isEmpty())
         {
@@ -782,6 +799,8 @@ public:
         const auto moving = ! shift.area.isEmpty() || zoom.on;
         if (moving || ! invalid.isEmpty())
         {
+            if (moving && zoomBase.isValid() && spare.getPixelData() == zoomBase.getPixelData())
+                std::swap (spare, spare2); // (round 190wv: the base's pixels stay as they are)
             if (moving && (spare.isNull() || spare.getBounds() != image.getBounds()))
             {
                 spare = ui::makePicture (image.getWidth(), image.getHeight(), softwareImage);
@@ -810,7 +829,8 @@ public:
                 else if (! zoom.covered.isEmpty() && imageGraphics.reduceClipRegion ((zoom.covered.toFloat() * scale).getSmallestIntegerContainer()))
                 {
                     imageGraphics.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
-                    imageGraphics.drawImageTransformed (image, juce::AffineTransform ((float) zoom.a, 0.0f, (float) zoom.b * scale, 0.0f, 1.0f, 0.0f), false);
+                    imageGraphics.drawImageTransformed (fromBase ? zoomBase : image,
+                                                        juce::AffineTransform ((float) zoom.a, 0.0f, (float) zoom.b * scale, 0.0f, 1.0f, 0.0f), false);
                 }
             }
             if (! shift.heldBands.empty()) // (round 190im: the held titles' bands, each by its own clip)
@@ -841,6 +861,7 @@ public:
         {
             lanesScaled = false; // (the lanes were all painted exactly)
             scaledSteps = 0;
+            zoomBase = {}, spare2 = {}; // (round 190wv: the gesture is over: its third picture goes)
         }
         valid = bounds;
         drawnView = view;
@@ -898,10 +919,10 @@ private:
         double a = 1.0, b = 0.0;
         juce::Rectangle<int> covered; // the part of the lanes the scaled picture fills
     };
-    Zoom zoomFrom (const CacheView& from, const CacheView& to, juce::Rectangle<int> lanes) const
+    Zoom zoomFrom (const CacheView& from, const CacheView& to, juce::Rectangle<int> lanes, bool fromBase = false) const
     {
         Zoom z;
-        if (! owner.zoomGesture || owner.blocksShown || image.isNull() || from.pixelsPerTick <= 0.0 || scaledSteps >= maxScaledSteps
+        if (! owner.zoomGesture || owner.blocksShown || image.isNull() || from.pixelsPerTick <= 0.0 || (scaledSteps >= maxScaledSteps && ! fromBase)
             || from.scrollY != to.scrollY || from.tracksHeight != to.tracksHeight || from.tracks != to.tracks || from.overlays || to.overlays
             || from.width != to.width || from.height != to.height || lanes.isEmpty())
             return z;
@@ -949,6 +970,17 @@ private:
 
     PlaylistComponent& owner;
     juce::Image image, spare; // spare: the shifted / scaled copy is drawn into it, then they swap
+    // round 190wv (W4 P1's zoom glide: about nine frames a notch): the last exact picture of the lanes and its view. A
+    // zoom frame scales this one, not the frame before, so the frames of a glide do not blur on (no step limit) and none
+    // of them paints the lanes again until the zoom leaves 1/2 … 2x of it. spare2: the third picture then (spare must not
+    // be the base's pixels)
+    juce::Image zoomBase, spare2;
+    CacheView zoomBaseView;
+    static bool zoomBaseOn() noexcept
+    {
+        static const bool on = [] { const auto* v = std::getenv ("LYNX_ZOOM_BASE"); return v == nullptr || v[0] != '0'; }(); // (0: A/B)
+        return on;
+    }
     juce::RectangleList<int> valid;
     CacheView drawnView;
     bool lanesScaled = false; // the lanes are a zoom gesture's scaled picture

@@ -33,6 +33,7 @@
 // The audio thread never allocates, locks or waits on a lock here; it may spin briefly while the render-ahead thread
 // finishes the very block it needs.
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -111,7 +112,9 @@ struct SubBlock
     double next = 0.0;  // the transport's position after it (wrapped at the loop's end)
     bool last = false;  // a marker jump / pause is due after it: nothing after it can be foreseen
 };
-SubBlock planSubBlock (const TransportModel& model, double position, int done, double tps) noexcept;
+// `movedTps` > 0 (round 190wv): the block's tempo moved tick by tick (RackRenderer::tickExactBlock), and the position
+// moves on with this (the rack's averaged tempo after it, as the callback does); the samples are planned with `tps`
+SubBlock planSubBlock (const TransportModel& model, double position, int done, double tps, double movedTps = 0.0) noexcept;
 // the transport's ticks per sample at `bpm` (engine/Transport.h ticksPerSample, the same arithmetic)
 inline double transportTps (double bpm, double sampleRate) noexcept { return bpm * ppq / (60.0 * sampleRate); }
 
@@ -284,6 +287,27 @@ private:
     static constexpr double probeMaxWork = 0.7;
     double workShare = 0.0; // (an average of RackRenderer::lastWorkShare while off)
     double recentOverruns = 0.0; // (an average of overruns per second, the last couple of seconds)
+    // round 190wv (#427): isolated misses — a heavy plugin's 10…35 ms block now and then, two or three in a few seconds —
+    // never reached probeTriggerOverruns (the 2 s average peaks near 0.75 a second) and the load average stays low, so
+    // render-ahead was never tried on them. A slower average (probeMissSeconds) starts a probe from probeTriggerMisses: three
+    // misses within about six seconds of playback (two at once do not). The probe's verdict decides as before.
+    double recentMisses = 0.0;
+
+public:
+    static constexpr double probeMissSeconds = 10.0, probeTriggerMisses = 0.22;
+    // the averages (overruns per second over `tau` seconds) after a block of `seconds`
+    static double overrunAverage (double average, double seconds, double tau, bool over) noexcept
+    {
+        return average + std::min (1.0, seconds / tau) * ((over ? 1.0 / seconds : 0.0) - average);
+    }
+    // whether a probe starts (render-ahead off, measured while playing)
+    static bool probeWanted (double recentOverruns, double recentMisses, double loadAverage, double workShare) noexcept
+    {
+        return (recentOverruns >= probeTriggerOverruns || recentMisses >= probeTriggerMisses || loadAverage >= probeTriggerLoad)
+               && workShare <= probeMaxWork;
+    }
+
+private:
     double offHold = decidedSeconds; // a "kept off" verdict holds this long; doubled for each one in a row (max 10 min)
     // a project where render-ahead cuts the overruns 5-20x for a few % more CPU (at most probeCpuMargin): kept on.
     // Owner decision for 0.1.28 (rollup step 9): on by default — synth100-type projects keep render-ahead (its probe:

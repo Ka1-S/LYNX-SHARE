@@ -66,6 +66,8 @@ namespace
 {
 std::atomic<bool> countingAllocs { false };
 std::atomic<long> allocCount { 0 };
+// (round 190wv: only the measuring thread's own: Ogun's voice maker thread allocates off the audio thread on purpose)
+thread_local bool measuringThread = false;
 // LYNX_NB_ALLOCTRACE=n: the call stacks of the first n allocations made while rendering (where an engine allocates)
 int allocTraces = -1;
 void noteAlloc (std::size_t size)
@@ -88,7 +90,7 @@ void noteAlloc (std::size_t size)
 
 void* operator new (std::size_t size)
 {
-    if (countingAllocs.load (std::memory_order_relaxed))
+    if (countingAllocs.load (std::memory_order_relaxed) && measuringThread)
         noteAlloc (size);
     if (auto* p = std::malloc (size == 0 ? 1 : size))
         return p;
@@ -97,14 +99,14 @@ void* operator new (std::size_t size)
 void* operator new[] (std::size_t size) { return operator new (size); }
 void* operator new (std::size_t size, const std::nothrow_t&) noexcept
 {
-    if (countingAllocs.load (std::memory_order_relaxed))
+    if (countingAllocs.load (std::memory_order_relaxed) && measuringThread)
         noteAlloc (size);
     return std::malloc (size == 0 ? 1 : size);
 }
 void* operator new[] (std::size_t size, const std::nothrow_t& t) noexcept { return operator new (size, t); }
 void* operator new (std::size_t size, std::align_val_t al)
 {
-    if (countingAllocs.load (std::memory_order_relaxed))
+    if (countingAllocs.load (std::memory_order_relaxed) && measuringThread)
         noteAlloc (size);
     const auto a = std::max<std::size_t> ((std::size_t) al, sizeof (void*));
     if (auto* p = std::aligned_alloc (a, (size + a - 1) / a * a))
@@ -468,6 +470,7 @@ Stats diff (const Run& with, const Run& base, double rate)
 
 int main (int argc, char** argv)
 {
+    measuringThread = true;
 #if defined(__x86_64__)
     _mm_setcsr (_mm_getcsr() | 0x8040u); // FTZ + DAZ, as LYNX's audio threads
 #endif
@@ -477,6 +480,7 @@ int main (int argc, char** argv)
     std::vector<int> blocks { 128, 512 };
     std::set<std::string> only;
     double seconds = 3.0;
+    int wake = 0;
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -506,6 +510,8 @@ int main (int argc, char** argv)
         else if (a == "--only")
             for (const auto& n : split (next()))
                 only.insert (lower (n));
+        else if (a == "--wake")
+            wake = std::max (1, std::atoi (next().c_str()));
     }
     for (const auto r : rates)
         for (const auto b : blocks)
@@ -548,6 +554,64 @@ int main (int argc, char** argv)
         }
     };
 
+    // ---- round 190wv (W4 P14): play sleep's wake, bit for bit. Each effect kind, with its default settings and `wake` − 1
+    // random ones: 1 s of the programme, 12 s of silence, 1 s of the programme, 48 kHz / 512. Run once with
+    // LYNX_PLAY_SLEEP=off and once with =all: a kind whose hashes match in every setting, and that slept, may sleep
+    // while playing (RackRenderer.cpp's playSleepKinds). Lines: "wake <kind> <name> <setting> <hash> <slot-blocks skipped>"
+    if (wake > 0)
+    {
+        const Config c { 48000.0, 512 };
+        currentRate = c.rate;
+        progs[c.rate] = programme (c.rate, 16.0);
+        static const std::set<EffectKind> skipped { EffectKind::plugin, EffectKind::parallel, EffectKind::hardwareInsert };
+        for (int kindIndex = 0; kindIndex <= (int) lastEffectKind; ++kindIndex)
+        {
+            const auto kind = (EffectKind) kindIndex;
+            if (skipped.count (kind) != 0)
+                continue;
+            const auto name = std::string (effectInfo (kind).name != nullptr ? effectInfo (kind).name : "?");
+            if (! only.empty() && only.count (lower (name)) == 0)
+                continue;
+            auto made = natives::newEffect (kind, fl, bpm);
+            if (! made)
+                continue;
+            const auto& info = effectInfo (kind);
+            std::uint32_t seed = 2463534242u + (std::uint32_t) kindIndex * 7919u;
+            for (int setting = 0; setting < wake; ++setting)
+            {
+                auto slot = *made;
+                slot.smartDisable = false;
+                if (setting > 0)
+                    for (std::size_t p = 0; p < slot.params.size() && p < info.params.size(); ++p)
+                    {
+                        seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5;
+                        slot.params[p] = (float) (seed >> 8) / (float) (1u << 24);
+                    }
+                auto song = effectSong ({ slot }, 1, true, 1.0);
+                auto again = song.playlist.back();
+                again.start = (std::int64_t) (13.0 * bpm / 60.0 * ppq);
+                song.playlist.push_back (again);
+                auto state = RackState::build (song, nullptr, c.rate, provider);
+                auto renderer = std::make_unique<RackRenderer>();
+                renderer->prepare (c.rate, 2048);
+                auto live = std::make_unique<LiveEventQueue>();
+                std::vector<float> l ((std::size_t) c.block), r ((std::size_t) c.block), outL, outR;
+                double tick = 0.0;
+                for (int b = 0; b < (int) std::ceil (15.0 * c.rate / c.block); ++b)
+                {
+                    renderer->process (state.get(), true, tick, c.block, l.data(), r.data(), live.get(), nullptr);
+                    tick += c.block * ticksPerSample (bpm, c.rate);
+                    outL.insert (outL.end(), l.begin(), l.end());
+                    outR.insert (outR.end(), r.begin(), r.end());
+                }
+                std::printf ("wake %d %s %d %016llx %llu\n", kindIndex, name.c_str(), setting, (unsigned long long) hashOf (outL, outR),
+                             (unsigned long long) renderer->playSleepSkips.load());
+                std::fflush (stdout);
+            }
+        }
+        return 0;
+    }
+
     // ---- effects
     if (kinds == "all" || kinds == "fx")
     {
@@ -579,6 +643,20 @@ int main (int argc, char** argv)
                 continue;
             }
             auto slot = *made;
+            // (round 190wv: LYNX_NB_PARAMS="16=0.5,8=0.7" sets parameters of the made slot; LYNX_NB_REV=<n> its engine
+            //  revision — an A/B of one engine's revisions on the same build)
+            if (const char* ps = std::getenv ("LYNX_NB_PARAMS"))
+                for (std::string rest = ps; ! rest.empty();)
+                {
+                    const auto comma = rest.find (',');
+                    const auto item = rest.substr (0, comma);
+                    rest = comma == std::string::npos ? std::string() : rest.substr (comma + 1);
+                    if (const auto eq = item.find ('='); eq != std::string::npos)
+                        if (const auto at = std::atoi (item.substr (0, eq).c_str()); at >= 0 && at < (int) slot.params.size())
+                            slot.params[(std::size_t) at] = (float) std::atof (item.substr (eq + 1).c_str());
+                }
+            if (const char* rv = std::getenv ("LYNX_NB_REV"))
+                slot.engineRev = std::atoi (rv);
             const auto& info = effectInfo (kind);
             for (std::size_t k = 0; k < configs.size(); ++k)
             {

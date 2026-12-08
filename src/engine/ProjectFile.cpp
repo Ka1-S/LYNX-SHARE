@@ -3071,6 +3071,8 @@ juce::String toJson (const Song& song, bool stampVersion)
         root->setProperty ("beatUnit", meterUnit (song.beatUnit));
     if (song.flAutomationPpq > 0) // (round 190tk: FL's automation timing, an imported FL project's PPQ; older files: LYNX's)
         root->setProperty ("flAutomationPpq", song.flAutomationPpq);
+    if (song.tempoRev > 0) // (round 190wv: a moving tempo held per FL tick; older files: per audio block)
+        root->setProperty ("tempoRev", song.tempoRev);
 
     if (song.swing > 0.0f)
         root->setProperty ("swing", projectNumber (song.swing, 1000.0f));
@@ -4242,6 +4244,7 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
     song.beatsPerBar = juce::jlimit (1, 32, (int) root.getProperty ("beatsPerBar", 4));
     song.beatUnit = meterUnit ((int) root.getProperty ("beatUnit", 4));
     song.flAutomationPpq = juce::jlimit (0, 960, (int) root.getProperty ("flAutomationPpq", 0)); // (round 190tk)
+    song.tempoRev = juce::jlimit (0, 1, (int) root.getProperty ("tempoRev", 0)); // (round 190wv: older files hold the tempo per block)
     song.swing = juce::jlimit (0.0f, 1.0f, (float) (double) root.getProperty ("swing", 0.0));
     song.chanceSeed = (std::uint32_t) (juce::int64) root.getProperty ("chanceSeed", 0);
     if (auto* groups = root["channelGroups"].getArray())

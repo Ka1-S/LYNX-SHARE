@@ -98,5 +98,10 @@ struct RefOptions
 // (2·length), empty if the state is unusable.
 std::vector<float> renderReference (const std::vector<std::uint8_t>& state, const std::vector<RefNote>& notes, double sampleRate,
                                     int length, const RefOptions& options = {});
+// round 190wv (W4 P15): voices are made by a maker thread off the audio thread (true, the default; LYNX_OGUN_VOICES=audio
+// starts with false); false = the audio thread makes them when the polyphony reaches a new high, as before. Same sound.
+void setVoiceMaker (bool on) noexcept;
+// the voices the audio thread still had to make itself since the start (all engines)
+long long audioThreadVoiceCount() noexcept;
 } // namespace ogun
 } // namespace lynx

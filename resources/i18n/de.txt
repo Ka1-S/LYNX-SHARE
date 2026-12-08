@@ -14214,3 +14214,4 @@ countries: de at ch li lu
 "The Diptych effect is missing there too." = "Der Effekt Diptych fehlt dort ebenfalls."
 "Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}" = "Exporte können diese Kanäle in dieser Version im Wiedergabemodus spielen, nicht im Render-Modus, mit dem FL sie exportiert: {0}"
 "Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}" = "Die Verzögerung von Pitch shift wird in dieser Version nicht ausgeglichen (sein Klang kommt etwa um die halbe Window zu spät): {0}"
+"Tempo changes hold for each audio block in this release, not for each tick as in FL: on a tempo ramp the beats can land a few milliseconds off" = "In dieser Version gelten Tempoänderungen für jeden Audioblock, nicht für jeden Tick wie in FL: Bei einer Temporampe können die Schläge einige Millisekunden daneben liegen"

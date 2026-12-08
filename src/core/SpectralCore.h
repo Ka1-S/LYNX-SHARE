@@ -46,16 +46,19 @@ public:
         for (int i = 0; i < n; ++i)
             if (i < rev[(std::size_t) i])
                 std::swap (a[i], a[rev[(std::size_t) i]]);
+        // (round 190wv, W4 P15: the product written out — the same ac − bd, ad + bc as std::complex's, without its
+        //  NaN recovery call, which finite audio never takes — and the direction chosen once per stage: the same bits)
+        const float sign = inverse ? -1.0f : 1.0f;
         for (int len = 2; len <= n; len <<= 1)
         {
             const int half = len >> 1, step = n / len;
             for (int i = 0; i < n; i += len)
                 for (int j = 0; j < half; ++j)
                 {
-                    auto w = twiddle[(std::size_t) (j * step)];
-                    if (inverse)
-                        w = std::conj (w);
-                    const auto u = a[i + j], v = a[i + j + half] * w;
+                    const auto& t = twiddle[(std::size_t) (j * step)];
+                    const float wr = t.real(), wi = sign * t.imag();
+                    const auto u = a[i + j], x = a[i + j + half];
+                    const cpx v (x.real() * wr - x.imag() * wi, x.real() * wi + x.imag() * wr);
                     a[i + j] = u + v;
                     a[i + j + half] = u - v;
                 }
@@ -155,10 +158,12 @@ private:
     template <typename F>
     void frame (F& onFrame) noexcept
     {
-        for (int j = 0; j < size; ++j)
+        // (round 190wv: the rings read in their two straight runs instead of a division per sample; the same bits)
+        for (int j = 0, s = fill; j < size; ++j)
         {
-            const auto s = (std::size_t) ((fill + j) % size);
-            work[(std::size_t) j] = cpx (inL[s] * window[(std::size_t) j], inR[s] * window[(std::size_t) j]);
+            work[(std::size_t) j] = cpx (inL[(std::size_t) s] * window[(std::size_t) j], inR[(std::size_t) s] * window[(std::size_t) j]);
+            if (++s == size)
+                s = 0;
         }
         fft.run (work.data(), false);
         unpack (work.data(), size, specL.data(), specR.data());
@@ -168,12 +173,13 @@ private:
         // overlap-add: the frame's first sample lands `size` samples after the oldest input sample it holds, i.e. the
         // output is the input delayed by exactly `size` samples when nothing is changed
         const auto scale = 1.0f / ((float) size * 1.5f);
-        for (int j = 0; j < size; ++j)
+        for (int j = 0, o = readPos; j < size; ++j)
         {
             const auto w = window[(std::size_t) j] * scale;
-            const auto o = (std::size_t) ((readPos + j) % (size * 2));
-            outL[o] += work[(std::size_t) j].real() * w;
-            outR[o] += work[(std::size_t) j].imag() * w;
+            outL[(std::size_t) o] += work[(std::size_t) j].real() * w;
+            outR[(std::size_t) o] += work[(std::size_t) j].imag() * w;
+            if (++o == size * 2)
+                o = 0;
         }
     }
 

@@ -9140,7 +9140,9 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
 
         if (playing)
         {
-            auto position = transport.positionTicks.load (std::memory_order_relaxed) + n * tps;
+            // (round 190wv: a block whose tempo moved tick by tick moves on with the tempo the rack reported after it)
+            const auto movedTps = transport.tickExact.load (std::memory_order_relaxed) ? transport.ticksPerSample() : tps;
+            auto position = transport.positionTicks.load (std::memory_order_relaxed) + n * movedTps;
 
             if (pendingDue && transportReached (position, pendingAt))
             {

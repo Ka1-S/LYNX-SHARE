@@ -73,7 +73,7 @@ TEST (dsp190kz_new_channels_and_slots_take_the_current_revisions)
     lynx::ChannelDef c;
     c.instrument = lynx::InstrumentKind::audioClip;
     CHECK (c.engineRev == 8); // (round 190wv: 8, the export render-mode switch; round 190om: revision 2, SimSynth's velocity law; round 190pr: 3, Harmor's automation; round 190py: 4, 3x Osc's; round 190qo: 5, the SoundFont's slide velocity; round 190qz: 6, the Envelope Controller's first value)
-    CHECK (lynx::makeEffectSlot (lynx::EffectKind::maximus).engineRev == 6); // (round 190wv: 6, Pitch shift reports its delay; round 190ok: revision 2, FastMath; round 190qz: 3, the Peak Controller's first value)
+    CHECK (lynx::makeEffectSlot (lynx::EffectKind::maximus).engineRev == 7); // (round 190wv: 6, Pitch shift reports its delay; 7, the reverbs' rotations; round 190ok: revision 2, FastMath; round 190qz: 3, the Peak Controller's first value)
     lynx::EffectSlot a = lynx::makeEffectSlot (lynx::EffectKind::maximus), b = a;
     b.engineRev = 0;
     CHECK (! (a == b)); // (undo and the rebuild see a revision change)

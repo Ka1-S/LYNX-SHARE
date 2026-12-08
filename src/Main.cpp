@@ -19505,11 +19505,21 @@ private:
                 auto& s = steps[step];
                 if (frame < 0)
                 {
+                    // round 190wv: the stall sampler runs from before the step's set-up, so a slow "show" (a window or menu
+                    // opening) is sampled too; setup-<step>.txt holds the set-up's span (the samples' clock)
+                    if (stallsFolder.isNotEmpty())
+                        lynx::crashguard::startStallSampler ({ "swap chain", "VBlank", "Timer" }, 2000, &app.engine->getOverloadGuard().stateTag());
                     const auto t0 = juce::Time::getMillisecondCounterHiRes();
                     if (s.setup)
                         s.setup();
                     paintNow();
                     setupMs = juce::Time::getMillisecondCounterHiRes() - t0;
+                    if (stallsFolder.isNotEmpty())
+                    {
+                        juce::File (stallsFolder).createDirectory();
+                        juce::File (stallsFolder).getChildFile ("setup-" + juce::String ((int) step) + ".txt")
+                            .replaceWithText (juce::String (t0, 3) + " " + juce::String (t0 + setupMs, 3) + "\n");
+                    }
                     times.clear();
                     rendered.clear();
                     frames.clear();
@@ -19529,8 +19539,6 @@ private:
                     if (const auto prio = juce::SystemStats::getEnvironmentVariable ("LYNX_UIPERF_DRVPRIO", {}); prio.isNotEmpty())
                         text << "    (driver threads at priority " << prio.getIntValue() << ": "
                              << lynx::setThreadPriorities ({ "module:nvwgf2um", "module:amdxx", "module:atidxx", "module:igd10", "module:igd12" }, false, prio.getIntValue()) << " set)\n";
-                    if (stallsFolder.isNotEmpty())
-                        lynx::crashguard::startStallSampler ({ "swap chain", "VBlank", "Timer" }, 2000, &app.engine->getOverloadGuard().stateTag());
                     presentsStart = uiPerfPresents();
                     if (threadsWanted) // round 190ih: LYNX_UIPERF_THREADS=1, the CPU of every thread over the step
                         threadsStart = lynx::threadCpuList();

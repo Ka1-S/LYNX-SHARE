@@ -59,5 +59,32 @@
             const auto plain = olderlynx::forRelease (Song::makeDefault(), "0.1.33");
             check ("no line for the default song", plain.ok && plain.lost.empty(), juce::String ((int) plain.lost.size()));
         }
+
+        // Song::tempoRev (W4 E-tempoMap: a moving tempo held per FL tick): saved, an older file (no key) loads 0, the copy
+        // for 0.1.33 drops it with a line when the tempo moves
+        {
+            using namespace lynx;
+            auto song = Song::makeDefault();
+            Automation a;
+            a.name = "Tempo";
+            a.target = { AutomationTargetKind::tempo, 0 };
+            a.points = { { 0, valueFromTempo (90.0) }, { 32 * ppq, valueFromTempo (180.0) } };
+            song.automations.push_back (a);
+            Clip c;
+            c.kind = ClipKind::automation;
+            c.automation = (int) song.automations.size() - 1;
+            c.track = 1;
+            c.length = 32 * ppq;
+            song.playlist.push_back (c);
+            const auto json = ProjectFile::toJson (song);
+            juce::String why;
+            const auto back = ProjectFile::fromJson (json, why);
+            const auto older = ProjectFile::fromJson (json.replace ("\"tempoRev\"", "\"tempoRevGone\""), why);
+            check ("tempoRev saved and read back; an older file holds per block", Song::makeDefault().tempoRev == 1 && json.contains ("\"tempoRev\"")
+                                                                                     && back.has_value() && back->tempoRev == 1 && older.has_value() && older->tempoRev == 0, why);
+            const auto copy = olderlynx::forRelease (song, "0.1.33");
+            const auto lines = std::count_if (copy.lost.begin(), copy.lost.end(), [] (const auto& l) { return juce::String (l.text).startsWith ("Tempo changes hold for each audio block"); });
+            check ("the copy for 0.1.33 drops tempoRev with a line", copy.ok && lines == 1 && ! copy.json.contains ("tempoRev"), juce::String ((int) lines));
+        }
         return result;
     }

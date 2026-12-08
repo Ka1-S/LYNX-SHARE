@@ -72,6 +72,9 @@ double flAutomationTicksOf (const Song& song) noexcept;
 
 // Immutable snapshot published by the UI. Instruments are shared between
 // consecutive snapshots so voices are not cut off when the song is edited.
+// Round 190wv (W4 P14): an effect kind that may sleep while playing once settled to exact zeros (RackRenderer.cpp's list)
+bool playSleepKind (EffectKind kind) noexcept;
+
 struct RackState
 {
     Song song;
@@ -225,6 +228,9 @@ struct RackState
     int tempoAutomation = -1; // tempo automation, if any
     int crossfaderAutomation = -1; // round 190kc: Live's crossfader automation, if any
     bool tempoMap = false;    // the tempo moves while playing (tempo automation or pattern Tempo events, core/TempoMap.h)
+    // round 190wv: the playlist indices of the clips tempoAt reads (tempomap::tempoClips), for the tick-by-tick tempo of
+    // Song::tempoRev 1 (RackRenderer::planTempoSegments); empty otherwise
+    std::vector<int> tempoClipIndex;
 
     // PDC: per-edge delays (nullptr = no delay) and the latencies used to build the plan.
     PdcPlan pdc;
@@ -501,6 +507,7 @@ struct RackState
         bool hasMixAuto = false;    // effectMixAuto has its entry (mixAuto)
         bool tailHold = false;      // smart disable may take the effect's declared tail (a built-in with no side input)
         bool stoppedSleep = false;  // round 190ts: a built-in that may sleep while stopped (RackRenderer::setStoppedSleep)
+        bool playSleep = false;     // round 190wv (W4 P14): it may sleep while playing once settled to exact zeros (playSleepKind)
         int mixAuto = -1;
         float mix = 1.0f;
         int used = 0;               // the parameters its kind has (and the slot holds)
@@ -794,6 +801,10 @@ public:
     // While the transport is stopped, the Patcher graphs of channels and inserts may put their silent built-in devices to
     // sleep and skip themselves once all sleep (patcher::Graph::setStoppedSleep). LYNX_STOPPED_SLEEP=0 switches it off.
     void setStoppedSleep (bool on) noexcept { stoppedSleep.store (on, std::memory_order_relaxed); }
+    // Round 190wv (W4 P14): built-ins settled to exact zeros sleep while playing too (runEffects, playSleepKind);
+    // LYNX_PLAY_SLEEP=off turns it off. playSleepSkips: the slot-blocks skipped so (nativebench, perfbench)
+    static bool playSleepEnabled() noexcept;
+    std::atomic<std::uint64_t> playSleepSkips { 0 };
     // Round 190wv (W4 P7, E-exportParity): an export with FL's "HQ for all plugins" turns offlineRendering() on after the
     // export engine's rack was built (its instruments prepared for playback). Armed by AudioEngine::renderOffline: the
     // first snapshot this renderer picks up that was built with the other setting gets its instruments prepared again, so
@@ -928,8 +939,14 @@ public:
         return ((overridden[(std::size_t) slot / 32].load (std::memory_order_relaxed) | released[(std::size_t) slot / 32].load (std::memory_order_relaxed)) & bit) != 0;
     }
 
-    // Tempo used in the last block (changes with tempo automation). The transport advances with it.
+    // Tempo used in the last block (changes with tempo automation). The transport advances with it. (Round 190wv: a block
+    // whose tempo moved tick by tick, tickExactBlock(), reports the tempo its whole length averaged: the transport moving
+    // on with it lands exactly where the block's last tick ended.)
     double currentBpm() const noexcept { return bpm; }
+    // Round 190wv (W4 E-tempoMap, Song::tempoRev 1): the last block's tempo moved tick by tick (FL's law: the tempo holds
+    // over each tick of the FL timing's PPQ, at the tempo of the tick's start), so the transport moves on with the
+    // block's averaged tempo after it (AudioEngine, RenderAhead), not with the tempo it began with.
+    bool tickExactBlock() const noexcept { return tempoSegs > 0; }
     // The song's own tempo in the last block (its tempo, automation and tempo events), with or without an override
     // (round 190gl: the Link session proposes it to its peers)
     double songBpm() const noexcept { return ownBpm; }
@@ -1418,6 +1435,19 @@ private:
     bool flInRange (const RackState& state, double tick, std::int64_t gridPos, double tps) noexcept;
     std::int64_t pieceStart = 0;   // where the current piece began (on that count): a block's end may cut it
     double gridNextTick = -1.0;    // the tick the next block starts at when nothing jumps; < 0: not playing
+    // Round 190wv (Song::tempoRev 1): the block's stretches of one tempo (each a run of FL ticks of one tempo), from
+    // planTempoSegments; 0 = one tempo for the whole block (the tempo at its start, every project saved before 0.1.35)
+    struct TempoSeg
+    {
+        int offset = 0;    // the stretch's first sample in the block
+        double tick = 0.0; // the song position at that sample
+        double bpm = 0.0, tps = 0.0;
+    };
+    static constexpr int maxTempoSegs = 512;
+    std::array<TempoSeg, maxTempoSegs> tempoSeg {};
+    int tempoSegs = 0;
+    double tempoEndTick = 0.0; // where the block's last stretch ends
+    void planTempoSegments (const RackState& state, double startTick, int numSamples) noexcept;
     bool routesLiveNotes (const RackState& state, int channel) const noexcept;
     // Layer channels (round 164): each note event of a Layer is copied to the children it plays (core/Layer.h). The
     // child a Random / Sequential note picked is kept per Layer and key so its "off" reaches the same child.
@@ -1497,6 +1527,7 @@ private:
     {
         const Effect* effect = nullptr;
         int silentSamples = 0;
+        int zeroSamples = 0;    // round 190wv: in and out exactly zero (every bit) for this long (play sleep)
         std::uint32_t stop = 0; // round 190ts: the stop its stopped-sleep count belongs to (stopSerial)
     };
     std::uint32_t stopSerial = 0; // round 190ts: +1 at each stop (a slot's stopped-sleep count starts again)

@@ -14214,3 +14214,4 @@ countries: ru by kz
 "The Diptych effect is missing there too." = "Эффекта Diptych там тоже нет."
 "Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}" = "В этой версии экспорт может играть эти каналы в режиме воспроизведения, а не в режиме рендера, с которым их экспортирует FL: {0}"
 "Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}" = "В этой версии задержка Pitch shift не компенсируется (его звук запаздывает примерно на половину Window): {0}"
+"Tempo changes hold for each audio block in this release, not for each tick as in FL: on a tempo ramp the beats can land a few milliseconds off" = "В этой версии изменения темпа держатся на каждый аудиоблок, а не на каждый тик, как в FL: на плавном изменении темпа доли могут сместиться на несколько миллисекунд"

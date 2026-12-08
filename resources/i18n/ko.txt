@@ -14214,3 +14214,4 @@ countries: kr
 "The Diptych effect is missing there too." = "그쪽에는 Diptych 이펙트도 없습니다."
 "Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}" = "이 릴리스에서는 내보내기 시 이 채널들이 FL이 내보낼 때 쓰는 렌더 모드가 아니라 재생 모드로 연주될 수 있습니다: {0}"
 "Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}" = "이 릴리스에서는 Pitch shift의 지연이 보정되지 않습니다 (소리가 Window의 약 절반만큼 늦게 나옵니다): {0}"
+"Tempo changes hold for each audio block in this release, not for each tick as in FL: on a tempo ramp the beats can land a few milliseconds off" = "이 릴리스에서는 템포 변화가 FL처럼 틱마다가 아니라 오디오 블록마다 유지됩니다: 템포 램프에서 박자가 몇 밀리초 어긋날 수 있습니다"

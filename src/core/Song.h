@@ -1416,7 +1416,9 @@ struct EffectSlot
     // Peak Controller sends nothing to its links until it has processed a block (a slot bypassed from the start leaves its
     // targets at their own values, as in FL; before: 0 from the start). 6 (round 190wv, W4; 4 and 5 are round 190wp's):
     // LYNX's Pitch shift reports its average delay (1 + window / 2 samples) to PDC (before: 0, its path late by ~1441).
-    int engineRev = 6;
+    // 7 (round 190wv, W4 P4): the LYNX reverbs' law 1 (core/LynxVerbs: Epoch, Atrium, Foil, Nebula, Halo, Horizon and the
+    // devices that run them) turns its per-sample sines into rotations (the plugin quality gate: the same sound, cheaper).
+    int engineRev = 7;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot
@@ -3089,6 +3091,12 @@ struct Song
     // LYNX's own timing (the value at each piece's start, a piece of at most 128 samples); > 0 = FL's, on ticks of this
     // PPQ (an imported .flp: its file's PPQ; saved as "flAutomationPpq").
     int flAutomationPpq = 0;
+    // Round 190wv (0.1.35, W4 E-tempoMap): how a moving tempo (tempo automation, FL's pattern Tempo events) moves the song
+    // on. 1: FL's law — the tempo holds over each tick of the FL timing's PPQ (flAutomationPpq; LYNX's own songs FL's
+    // default 96) at the tempo of the tick's start, whatever the audio block; FL's render of a 90 → 180 BPM ramp matches
+    // it within half a sample. 0 (every project saved before 0.1.35): the tempo at each audio block's start holds for the
+    // whole block. Hidden: saved as "tempoRev"; new songs and imports get 1, a file without the key 0.
+    int tempoRev = 1;
     // round 190fg: the meter's denominator (a beat is a 1/beatUnit note; Meter). 4 in every project before 0.1.28;
     // saved only when it is not 4. A launched scene with its own "n / d" sets both.
     int beatUnit = 4;

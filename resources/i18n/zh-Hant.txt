@@ -14214,3 +14214,4 @@ countries: tw hk mo
 "The Diptych effect is missing there too." = "對方的版本也沒有 Diptych 效果器。"
 "Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}" = "在此版本中,匯出時這些通道可能以播放模式發聲,而不是 FL 匯出時使用的算繪模式: {0}"
 "Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}" = "此版本不補償 Pitch shift 的延遲 (其聲音約晚 Window 的一半): {0}"
+"Tempo changes hold for each audio block in this release, not for each tick as in FL: on a tempo ramp the beats can land a few milliseconds off" = "在此版本中,速度變化按每個音訊區塊保持,而不是像 FL 那樣按每個 tick: 在速度漸變上,節拍可能偏離幾毫秒"
