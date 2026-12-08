@@ -855,11 +855,12 @@ std::vector<EffectSlot> soundgoodizerApproximation (int preset, int amount)
     return chain;
 }
 
-std::optional<VocodexConversion> vocodexEffect (const std::vector<std::uint8_t>& d, const FlDataReader& data)
+std::optional<VocodexConversion> vocodexEffect (const std::vector<std::uint8_t>& flState, const FlDataReader& data)
 {
-    auto out = vocodexEffect (d);
+    auto out = vocodexEffect (flState);
     if (! out || ! data)
         return out;
+    const auto d = vocodex::upgradeState (flState); // (round 190wp: versions 2 / 3 in the version-5 layout)
     const auto state = vocodex::parseState (d);
     vocodex::InstallData files;
     const std::string folder = "Plugins\\Fruity\\Effects\\Vocodex\\";
@@ -887,9 +888,11 @@ std::optional<VocodexConversion> vocodexEffect (const std::vector<std::uint8_t>&
     return out;
 }
 
-std::optional<VocodexConversion> vocodexEffect (const std::vector<std::uint8_t>& d)
+std::optional<VocodexConversion> vocodexEffect (const std::vector<std::uint8_t>& flState)
 {
-    // the exact engine keeps FL's raw state (REA_rodada35); ModIn/CarIn index the track's inputs list
+    // the exact engine keeps FL's raw state (REA_rodada35); ModIn/CarIn index the track's inputs list. Round 190wp: a
+    // state of version 2 / 3 (most factory presets) is kept in the version-5 layout FL's loader gives it (it was dropped)
+    const auto d = vocodex::upgradeState (flState);
     const auto state = vocodex::parseState (d);
     if (! state)
         return std::nullopt;

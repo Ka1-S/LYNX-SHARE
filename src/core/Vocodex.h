@@ -88,6 +88,13 @@ struct State
 };
 
 std::optional<State> parseState (const std::vector<std::uint8_t>& bytes);
+// Round 190wp: FL's state of version 2 or 3 (12 of the 21 factory presets: Elderly, Helium, Droplets, Old school,
+// Sidechained carrier…) rewritten in the version-5 layout parseState reads, as FL's loader fills it (REA_rodada20
+// §4.2.1, REA_rodada35 §12.2): version 2 has 19 controls (control 7, Car noise HP, absent: 58000); both have a 0x20-byte
+// options block (the seven i32, then L-R encoding, MIN TIMES, TO MOD, THREADED; the subtractive flag stays 1, TO NOISE /
+// FROM CAR / FROM CONSONANTS 0) and no map option bytes (maps 3 and 4 follow the pitch shift, as a new instance). Any
+// other state is returned unchanged (version 4 is not in the data; its layout is not confirmed).
+std::vector<std::uint8_t> upgradeState (const std::vector<std::uint8_t>& bytes);
 
 // --- map editing (FL's own layout, so FL export/import stay valid; the slot state may carry the install-data trailer)
 std::vector<MapPoint> mapPoints (const Map& map);

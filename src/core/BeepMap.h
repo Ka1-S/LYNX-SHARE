@@ -18,7 +18,7 @@
 // is the FL project's PPQ.
 //
 // Not modelled / not confirmed (REA_rodada65 §2.8): bitmaps taller than "Max height" (FL resamples them with its own
-// image scaler; LYNX picks rows by nearest neighbour), image formats other than uncompressed 24/32-bit BMP, FL's
+// image scaler; LYNX picks rows by nearest neighbour), image formats other than uncompressed 16/24/32-bit BMP, FL's
 // process-global random seed (LYNX: one per instrument, so phases differ from any given FL render).
 
 #include <cstdint>

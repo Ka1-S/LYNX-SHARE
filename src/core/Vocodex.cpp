@@ -1275,6 +1275,62 @@ std::optional<State> parseState (const std::vector<std::uint8_t>& d)
     return s;
 }
 
+std::vector<std::uint8_t> upgradeState (const std::vector<std::uint8_t>& d)
+{
+    auto i32 = [&d] (std::size_t o) {
+        std::int32_t v = 0;
+        std::memcpy (&v, d.data() + o, 4);
+        return v;
+    };
+    if (d.size() < 4)
+        return d;
+    auto version = (std::uint32_t) i32 (0);
+    if (version > 0xffff)
+        version >>= 16;
+    if (version != 2 && version != 3)
+        return d;
+    // the 13 maps: the same records as in version 5
+    std::size_t o = 4;
+    for (int m = 0; m < 13; ++m)
+    {
+        if (o + 12 > d.size())
+            return d;
+        const auto n = i32 (o + 8);
+        if (n < 0 || n > 4096 || o + 12 + 24 * (std::size_t) n + 20 > d.size())
+            return d;
+        o += 12 + 24 * (std::size_t) n + 20;
+    }
+    const std::size_t mapsEnd = o;
+    const int controls = version == 2 ? 19 : 20;
+    const std::size_t blockAt = mapsEnd + 4 * (std::size_t) controls, toneAt = blockAt + 0x20;
+    if (toneAt + 1 > d.size() || toneAt + 1 + d[toneAt] + 4 > d.size())
+        return d;
+    const auto noteCountAt = toneAt + 1 + d[toneAt];
+    const auto notes = i32 (noteCountAt);
+    if (notes < 0 || notes > 128 || noteCountAt + 4 + 4 * (std::size_t) notes != d.size()) // FL's state ends with the notes
+        return d;
+    std::vector<std::uint8_t> out;
+    out.reserve (d.size() + 4 + 4 + 13);
+    const std::int32_t v5 = 5;
+    out.insert (out.end(), (const std::uint8_t*) &v5, (const std::uint8_t*) &v5 + 4);
+    out.insert (out.end(), d.begin() + 4, d.begin() + (std::ptrdiff_t) mapsEnd);
+    for (int k = 0, from = 0; k < paramCount; ++k)
+    {
+        std::int32_t v = 58000; // FL's value for the control version 2 does not store (carNoiseHp)
+        if (! (version == 2 && k == carNoiseHp))
+            v = i32 (mapsEnd + 4 * (std::size_t) from++);
+        out.insert (out.end(), (const std::uint8_t*) &v, (const std::uint8_t*) &v + 4);
+    }
+    out.insert (out.end(), d.begin() + (std::ptrdiff_t) blockAt, d.begin() + (std::ptrdiff_t) toneAt);
+    const std::uint8_t loaderDefaults[4] { 1, 0, 0, 0 }; // subtractive gate 1, TO NOISE / FROM CAR / FROM CONSONANTS 0
+    out.insert (out.end(), loaderDefaults, loaderDefaults + 4);
+    std::array<std::uint8_t, 13> axis {};
+    axis[3] = axis[4] = 1; // a new instance's option bytes (mask 0x18), also given to states older than version 4
+    out.insert (out.end(), axis.begin(), axis.end());
+    out.insert (out.end(), d.begin() + (std::ptrdiff_t) toneAt, d.end());
+    return out;
+}
+
 // --- map editing -----------------------------------------------------------------------------------------------------
 namespace
 {
