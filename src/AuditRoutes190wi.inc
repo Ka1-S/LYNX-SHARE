@@ -75,7 +75,9 @@
         juce::String error, json;
         lynx::AudioEngine loader (false);
         const auto sample = loader.getSampleLibrary().load (input.getFullPathName());
-        if (sample == nullptr || sample->left.empty())
+        // (a file over SampleLibrary::streamAboveSeconds is memory-mapped, not decoded into `left`: frames() covers both;
+        // round 190wn: every tool failed on files over 30 s)
+        if (sample == nullptr || sample->frames() == 0)
             error = "can't read " + input.getFullPathName();
         else if (tool == "analyse")
         {
@@ -117,8 +119,8 @@
         }
         else if (tool == "slices")
         {
-            const auto starts = lynx::flslice::autoSlice (sample->left.data(), sample->right.empty() ? nullptr : sample->right.data(),
-                                                         (std::int64_t) sample->left.size(), sample->sampleRate);
+            const auto starts = lynx::flslice::autoSlice (sample->leftData(), sample->isStereo() ? sample->rightData() : nullptr,
+                                                         (std::int64_t) sample->frames(), sample->sampleRate);
             juce::StringArray onsets;
             for (const auto s : starts)
                 onsets.add (num190wi ((double) s / sample->sampleRate, 5));
@@ -126,14 +128,15 @@
         }
         else if (tool == "chords")
         {
-            // the Chord lane's "Detect chords" on an audio clip: the notes of the polyphonic transcription (Convert to MIDI,
-            // harmony), then the lane's detector one chord per beat at the file's tempo (120 BPM when none is found)
+            // the Chord lane's "Detect chords from the selected audio clip": the notes of the polyphonic transcription (Convert
+            // to MIDI, harmony), then the lane's detector at half-bar resolution (as ui/ChordLane190pf.h detectFromAudio) at the
+            // file's tempo as Analyse sample reads it (a song over 70 s: Detect tempo on its middle stretch; 120 BPM when none)
             const auto csv = output.getSiblingFile (output.getFileNameWithoutExtension() + "-notes.csv");
             error = lynx::convertFileToMidiCsv (loader, input, lynx::a2m::Mode::harmony, csv);
             if (error.isEmpty())
             {
-                const auto loopResult = lynx::loopanalysis::analyse (*sample, input.getFileName().toStdString());
-                const auto bpm = loopResult.bpm > 0.0 ? loopResult.bpm : 120.0;
+                const auto report = lynx::sampleanalysis::analyse (*sample, input.getFileName().toStdString());
+                const auto bpm = report.loop.bpm > 0.0 ? report.loop.bpm : 120.0;
                 lynx::Song song;
                 song.bpm = bpm;
                 const auto ticksPerSecond = bpm / 60.0 * lynx::ppq;
@@ -142,7 +145,7 @@
                 for (const auto& line : juce::StringArray::fromLines (csv.loadFileAsString()))
                 {
                     const auto t = juce::StringArray::fromTokens (line, ",", "");
-                    if (t.size() < 4 || t[0] == "bend")
+                    if (t.size() < 4 || t[0] == "bend" || ! t[0].containsOnly ("0123456789.-eE")) // (the CSV header, bend lines)
                         continue;
                     lynx::chordlane::TimedNote n;
                     n.start = (std::int64_t) std::llround (t[0].getDoubleValue() * ticksPerSecond);
@@ -151,7 +154,7 @@
                     end = std::max (end, n.end);
                     notes.push_back (n);
                 }
-                const auto chords = lynx::chordlane::detect (song, notes, 0, end, lynx::chordlane::Resolution::beat);
+                const auto chords = lynx::chordlane::detect (song, notes, 0, end, lynx::chordlane::Resolution::halfBar);
                 juce::StringArray rows;
                 static const char* roots[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
                 for (const auto& c : chords)
