@@ -72,16 +72,25 @@ double flSampleOf (double samples) noexcept
 // Round 190wv (Song::tempoRev 1, a moving tempo held per FL tick): the renderer cuts its blocks where the tempo moves on,
 // and such a block starts between two samples of tick / tps's grid (ScopedTickFrame). A tick's sample then counts from the
 // block's own start, ties upwards (the same rounding on both sides of a tempo stretch's border: the note on a stretch's
-// first tick plays once, in the stretch that holds its sample). Off: the block starts on a whole sample of tick / tps, as
-// a song of one tempo (and tempoRev 0's block-held tempo) always did. (tickFrame, above)
+// first tick plays once, in the stretch that holds its sample). A block on a whole sample of tick / tps — every block of
+// a song of one tempo, also with a tempo clip that holds it, and tempoRev 0's block-held tempo — keeps FL's ties to even
+// (flSampleOf), bit for bit as before (the final gold 32: Thief's flat tempo clip moved its off-grid notes and cuts one
+// sample at 183.75 samples per tick). (tickFrame, above)
 
-// The block's first sample on tick / tps's grid (fractional in a tick frame)
-double blockFirst (double start, double tps) noexcept { return tickFrame ? start / tps : std::nearbyint (start / tps); }
+// The block's first sample on tick / tps's grid: fractional in a tick frame unless within 1e-3 of a whole sample (the
+// renderer's position adds up block by block, so a song of one tempo drifts off its whole samples: ~2e-6 samples after
+// 4 minutes at 150 BPM, past 1e-6 from ~110 s on. A tick frame's piece that starts that near a whole sample rounds as
+// FL's ties to even — the same sample but within 1e-3 of a tie)
+double blockFirst (double start, double tps) noexcept
+{
+    const auto q = start / tps, whole = std::nearbyint (q);
+    return tickFrame && std::abs (q - whole) > 1.0e-3 ? q : whole;
+}
 
 // Tick `tick`'s sample in the block that starts at sample `first` (blockFirst)
 double sampleInBlock (double tick, double tps, double first) noexcept
 {
-    return tickFrame ? std::floor (tick / tps - first + 0.5) : flSampleOf (tick / tps) - first;
+    return first != std::floor (first) ? std::floor (tick / tps - first + 0.5) : flSampleOf (tick / tps) - first;
 }
 
 // Emits an event for each repetition of tick `t` (within the pattern) whose sample (FL's rounding) falls in the block

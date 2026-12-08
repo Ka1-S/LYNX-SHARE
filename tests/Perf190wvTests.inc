@@ -260,6 +260,84 @@ TEST (perf190wv_tempo_ramp_plays_every_note_once)
     }
 }
 
+// Round 190wv (final gold 32, Ookay - Thief): a tempo clip that holds one tempo plays every event on the sample a song
+// without it does, FL's ties to even (flSampleOf) included. At 150 BPM, 44.1 kHz and FL's 96 PPQ a tick is 183.75
+// samples, so FL ticks 2, 6, 10... land on a half sample (367.5 + 735 k). The tick frame (on for every block of a
+// tempoRev 1 song with a tempo map) once rounded those upwards; then, past ~2 minutes, the drift of the added-up position
+TEST (perf190wv_flat_tempo_clip_keeps_fl_ties)
+{
+    using namespace lynx;
+    Song song;
+    song.channels.resize (1);
+    Pattern p;
+    p.name = "Ties";
+    const auto flTick = ppq / 96;
+    for (int k = 0; k < 64; ++k)
+    {
+        Note n;
+        n.key = 48 + k % 24;
+        n.start = (4 * k + 2) * flTick;
+        n.length = flTick;
+        n.velocity = 0.8f;
+        p.notes.push_back (n);
+    }
+    p.lengthTicks = 64 * 4 * flTick;
+    song.patterns.push_back (p);
+    // the clip 30 minutes in (4,500 beats = 79,380,000 samples), the position added up block by block as the renderer
+    // does: its drift off whole samples (~1e-5 by then) must not move a tie either
+    Clip c;
+    c.pattern = 0;
+    c.track = 0;
+    c.start = 4500 * ppq;
+    c.length = p.lengthTicks;
+    song.playlist.push_back (c);
+    const auto index = makeScheduleIndex (song);
+    const auto spt = 44100.0 * 60.0 / (150.0 * 96.0); // samples per FL tick
+    CHECK (spt == 183.75);
+    const auto tps = (double) flTick / spt;
+    const std::int64_t clipAt = 79380000;
+    const auto total = clipAt + (std::int64_t) std::ceil (64.0 * 4.0 * spt);
+    for (const int block : { 512, 128, 37 })
+    {
+        auto ons = 0, moved = 0, notEven = 0;
+        auto tick = 0.0;
+        std::int64_t s = 0;
+        for (; s + 4096 <= clipAt - 4096; s += 4096)
+            tick += 4096.0 * tps;
+        for (; s < total;)
+        {
+            const auto n = (int) std::min<std::int64_t> (block, total - s);
+            EventBuffer plain, framed;
+            scheduleSong (song, tick, n, tps, plain, false, &index, false);
+            {
+                const ScopedTickFrame frame (true);
+                scheduleSong (song, tick, n, tps, framed, false, &index, false);
+            }
+            tick += (double) n * tps;
+            CHECK (plain.size() == framed.size());
+            for (int i = 0; i < std::min (plain.size(), framed.size()); ++i)
+            {
+                const auto& x = plain.begin()[i];
+                const auto& y = framed.begin()[i];
+                moved += x.sampleOffset != y.sampleOffset || x.key != y.key || x.type != y.type ? 1 : 0;
+                if (x.type == NoteEvent::Type::on)
+                {
+                    ++ons;
+                    const auto at = (double) (s + x.sampleOffset - clipAt);
+                    const auto j = std::floor ((at - 367.5) / 735.0 + 0.5);
+                    notEven += at == std::nearbyint (367.5 + 735.0 * j) ? 0 : 1; // (FL's tie: to the even sample)
+                }
+            }
+            s += n;
+        }
+        CHECK (ons == 64);
+        CHECK (moved == 0);
+        CHECK (notEven == 0);
+        if (ons != 64 || moved != 0 || notEven != 0)
+            std::printf ("  FAIL flat tempo ties block %d: %d notes, %d moved by the tick frame, %d not on FL's even sample\n", block, ons, moved, notEven);
+    }
+}
+
 // Round 190wv (W4 P4, EffectSlot::engineRev 7): the LYNX reverbs' law 1 with its per-sample sines as rotations sounds
 // the same as with std::sin (the plugin quality gate: the difference stays far under anything a score can see), and a
 // slot saved before (revision 6) keeps std::sin
