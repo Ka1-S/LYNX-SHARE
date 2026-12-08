@@ -170,6 +170,9 @@
 #include "ui/HowTo.h" // round 190qx
 #include "ui/ToolsGuide.h" // round 190vg
 #include "ui/AnalyseSample.h" // round 190vj
+#if LYNX_DOWNLOADER
+ #include "ui/Downloader.h" // round 190xa: the downloader's once-a-day update (GitHub and site builds only)
+#endif
 #include "ui/RecentDownloads.h" // round 190vj
 #include "ui/Notices.h" // round 190qx
 #include "engine/DeviceGuard.h" // round 190rp
@@ -296,6 +299,12 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         if (safe != nullptr)
             safe->openAnalyseSample (file);
     };
+   #if LYNX_DOWNLOADER
+    // round 190xa: LYNX's copy of the downloader, checked at most once a day, in the background, never while the song plays
+    // or records (it waits); nothing when the user never installed it
+    if (restoreUserSettings)
+        downloader::startAutomaticUpdate ([&e = engine] { return e.getTransport().playing.load() || e.isRecording(); });
+   #endif
     if (restoreUserSettings) // (issue #104: the Plugin database folder on disk; changes made in LYNX are written to it)
     {
         quickpick::installPluginDatabase (engine);
@@ -1455,6 +1464,9 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
 
 MainComponent::~MainComponent()
 {
+   #if LYNX_DOWNLOADER
+    downloader::stopAutomaticUpdate(); // round 190xa (its thread reads this window's engine)
+   #endif
     if (const auto job = pendingSave) // (round 190sp: the project being written reaches the disk before the window goes)
         job->written.wait (-1);
     if (ui::keytext::liveMap() == &keyMap)
@@ -3271,7 +3283,11 @@ std::vector<PaletteItem> MainComponent::commandPaletteItems()
                                                            { SettingsPage::general, TR_NOOP ("General") }, { SettingsPage::files, TR_NOOP ("Files") },
                                                            { SettingsPage::theme, TR_NOOP ("Theme") },     { SettingsPage::project, TR_NOOP ("Project") },
                                                            { SettingsPage::info, TR_NOOP ("Info") },       { SettingsPage::link, TR_NOOP ("Ableton Link") },
-                                                           { SettingsPage::extras, TR_NOOP ("LYNX extras") } };
+                                                           { SettingsPage::extras, TR_NOOP ("LYNX extras") }
+                                                          #if LYNX_DOWNLOADER
+                                                           , { SettingsPage::downloader, "Downloader" } // round 190xa (its own table: ui/Downloader.h trd)
+                                                          #endif
+                                                         };
     for (const auto& [page, name] : pages)
     {
         PaletteItem p;
@@ -11620,7 +11636,7 @@ juce::Component* MainComponent::guideAnchor (howto::Window w)
 void MainComponent::openSettings (int page)
 {
     lastSettingsPage = page; // (issue #181: Ctrl+, opens this page next time)
-    showSettings (engine, (SettingsPage) juce::jlimit (0, (int) SettingsPage::link, page), settingsHooks()); // (Theme was clamped to MIDI)
+    showSettings (engine, (SettingsPage) juce::jlimit (0, (int) SettingsPage::downloader, page), settingsHooks()); // (Theme was clamped to MIDI; round 190xa: Downloader)
 }
 
 // (round 190on: also the command palette's, which switches the LYNX extras as the Settings page does)

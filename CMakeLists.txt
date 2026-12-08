@@ -170,6 +170,7 @@ add_library(lynx_core STATIC
     src/core/KeyFollow.cpp
     src/core/LoopAnalysis.cpp
     src/core/SampleAnalysis.cpp
+    src/core/Downloader.cpp # round 190xa: the user's downloader, its logic (only linked where ui/Downloader.cpp calls it)
     src/core/LoopKeywords.cpp
     src/core/GoalKnobs.cpp
     src/core/ChainPresets.cpp
@@ -902,6 +903,15 @@ if(LYNX_BUILD_APP)
         src/ui/StemExtract.cpp
         src/ui/AudioToMidi.cpp
         src/ui/PolyEditor.cpp)
+    # Round 190xa (0.1.35 "Get from a link", part C): the user's own downloader, in the GitHub and site builds only. OFF builds
+    # carry none of it: no ui/Downloader.cpp, and the few files that call it compile those lines out (the Microsoft Store
+    # package is built with LYNX_DOWNLOADER=0 by scripts/build-windows-zig.sh; scripts/make-msix-layout.py checks the exe)
+    option(LYNX_DOWNLOADER "The user's own downloader for Get from a link (OFF for the Microsoft Store package)" ON)
+    if(LYNX_DOWNLOADER)
+        list(APPEND LYNX_APP_SOURCES src/ui/Downloader.cpp)
+        set_property(SOURCE src/Main.cpp src/ui/AnalyseSample.cpp src/ui/SettingsDialog.cpp src/ui/MainComponent.cpp src/ui/I18n.cpp src/ui/Downloader.cpp
+                     APPEND PROPERTY COMPILE_DEFINITIONS LYNX_DOWNLOADER=1)
+    endif()
     target_sources(LYNX PRIVATE src/Main.cpp ${LYNX_APP_SOURCES})
     # issue #359 (round 190th): LYNX's own waitpid, exported for the plugins it hosts (src/platform/ChildHygiene.h). In the
     # executable only, never in LYNX's plugin build (it must not reach another host's process)

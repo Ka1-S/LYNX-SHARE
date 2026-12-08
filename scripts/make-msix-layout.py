@@ -54,6 +54,42 @@ def xml_escape(text):
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
+# Round 190xa: the Microsoft Store package never carries the user's downloader (GitHub and site builds only). Its LYNX.exe
+# is built with LYNX_DOWNLOADER=0 (scripts/build-windows-zig.sh); an exe that still has the downloader's words (ASCII or
+# UTF-16) is refused here, and the documents lose their lines between these marks.
+DOWNLOADER_MARKS = (b"yt-dlp", b"SHA2-256SUMS", b"LYNX_FAKE_DOWNLOADER", b"Install the downloader")
+DOC_START, DOC_END = "<!-- downloader:start -->", "<!-- downloader:end -->"
+
+
+def downloader_marks(path):
+    """The downloader's words found in a file (ASCII or UTF-16LE), empty when there are none."""
+    with open(path, "rb") as f:
+        data = f.read()
+    found = []
+    for mark in DOWNLOADER_MARKS:
+        if mark in data or mark.decode().encode("utf-16-le") in data:
+            found.append(mark.decode())
+    return found
+
+
+def strip_downloader_lines(path):
+    """Drops the lines between the downloader marks (and the marks) of a text document copied into the package."""
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().split("\n")
+    out, inside = [], False
+    for line in lines:
+        if DOC_START in line:
+            inside = True
+            continue
+        if DOC_END in line:
+            inside = False
+            continue
+        if not inside:
+            out.append(line)
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write("\n".join(out))
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", required=True)
@@ -91,6 +127,17 @@ def main(argv):
             shutil.copytree(extra, os.path.join(a.out, os.path.basename(os.path.normpath(extra))), dirs_exist_ok=True)
         else:
             shutil.copy2(extra, a.out)
+            if extra.lower().endswith((".md", ".txt")):
+                strip_downloader_lines(os.path.join(a.out, os.path.basename(extra)))
+    # round 190xa: the Store's exe must have been built without the downloader
+    for name in ("LYNX.exe",):
+        marks = downloader_marks(os.path.join(a.out, name))
+        if marks:
+            raise SystemExit(f"{name} carries the downloader ({', '.join(marks)}): build it with LYNX_DOWNLOADER=0 for the Microsoft Store package")
+    for root_dir, _dirs, files in os.walk(a.out):
+        for name in files:
+            if name.lower().endswith((".md", ".txt", ".html")) and downloader_marks(os.path.join(root_dir, name)):
+                raise SystemExit(f"{name} in the package names the downloader")
     assets = os.path.join(a.out, "Assets")
     shutil.copytree(os.path.join(ROOT, "resources", "msix", "Assets"), assets)
     if a.loose:

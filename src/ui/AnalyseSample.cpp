@@ -5,19 +5,26 @@
 
 #include "core/ClipOps.h"
 #include "core/Instruments.h"
+#include "core/LynxTune.h"
+#include "core/VocalPitch.h"
 #include "core/Offline.h"
 #include "core/ProjectKey.h"
 #include "core/SampleFiles.h"
 #include "engine/AudioEngine.h"
+#include "engine/PluginHost.h"
 #include "engine/SampleLibrary.h"
 #include "ui/AudioEditor.h"
 #include "ui/AudioToMidi.h"
 #include "ui/FileChoosers.h"
 #include "ui/I18n.h"
+#include "ui/Notices.h"
 #include "ui/RecentDownloads.h"
 #include "ui/StemExtract.h"
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
+#if LYNX_DOWNLOADER
+ #include "ui/Downloader.h" // round 190xa: a page link goes to the user's downloader (GitHub and site builds only)
+#endif
 
 namespace lynx::analysesample
 {
@@ -33,6 +40,14 @@ juce::String& archiveBaseOverride()
     static juce::String base;
     return base;
 }
+juce::File& linkFolderOverride()
+{
+    static juce::File f;
+    return f;
+}
+// where a link's file is saved (round 190xa: the checks use their own folder)
+juce::File linkTarget() { return linkFolderOverride() != juce::File() ? linkFolderOverride() : recentdownloads::linkFolder(); }
+
 juce::String archiveBase()
 {
     const auto& v = archiveBaseOverride();
@@ -339,6 +354,9 @@ public:
                 extractStemsFromClip (engine, current.clip, {});
         });
         button (getButton, tr ("Get"), tr ("Download the link into Documents/LYNX/Downloaded and analyse it"), "get", [this] { fetch (linkBox.getText()); });
+       #if LYNX_DOWNLOADER
+        getButton.setTooltip (downloader::trd ("Download the link's audio into Documents/LYNX/Downloaded and analyse it (a page through the downloader)"));
+       #endif
         for (auto* t : { &useTempo, &useKey })
         {
             t->setToggleState (true, juce::dontSendNotification);
@@ -348,7 +366,11 @@ public:
         useKey.setButtonText (tr ("Key"));
         linkCaption.setText (tr ("Get from a link"), juce::dontSendNotification);
         label (linkCaption, theme::type::body, false, textSecondary);
+       #if LYNX_DOWNLOADER
+        linkBox.setTextToShowWhenEmpty (downloader::trd ("Paste a link: an audio file, an Internet Archive item or a page"), textDisabled);
+       #else
         linkBox.setTextToShowWhenEmpty (tr ("Paste a link to an audio file or an Internet Archive item"), textDisabled);
+       #endif
         linkBox.setComponentID ("analyseSample.link");
         linkBox.onReturnKey = [this] { fetch (linkBox.getText()); };
         addAndMakeVisible (linkBox);
@@ -364,6 +386,10 @@ public:
             analyser->stopThread (15000);
         if (fetcher != nullptr)
             fetcher->stopThread (15000);
+       #if LYNX_DOWNLOADER
+        if (toolFetcher != nullptr)
+            toolFetcher->stopThread (15000);
+       #endif
     }
 
     // --- what it shows --------------------------------------------------------------------------------------------------
@@ -401,12 +427,15 @@ public:
               << ";lufs=" << juce::String (report->loudness.integratedLufs, 2) << ";truePeak=" << juce::String (report->loudness.truePeakDb, 2)
               << ";seconds=" << juce::String (report->seconds, 3) << ";excerpt=" << (report->excerpt ? 1 : 0);
         }
+        s << ";fetching=" << (fetching() ? 1 : 0) << ";getText=" << getButton.getButtonText() << ";tuneOffer=" << tuneOffer;
         s << ";status=" << status.getText();
         return s;
     }
 
     bool press (const juce::String& id)
     {
+        if (id == "tuneKey") // (the offer's "Set key", round 190xa)
+            return applyTuneKey();
         for (auto* b : { &halfButton, &doubleButton, &useButton, &fitButton, &sendButton, &editButton, &notesButton, &stemsButton, &getButton, &openButton })
             if (b->getComponentID() == "analyseSample." + id)
             {
@@ -602,7 +631,7 @@ private:
         void run() override
         {
             juce::File saved;
-            const auto error = fetchLink (url, recentdownloads::linkFolder(), saved, [this] { return threadShouldExit(); },
+            const auto error = fetchLink (url, linkTarget(), saved, [this] { return threadShouldExit(); },
                                           [this] (double bytes) { got = bytes; });
             juce::MessageManager::callAsync ([safe = panel, error, saved, u = url] {
                 if (safe != nullptr)
@@ -613,6 +642,86 @@ private:
         juce::String url;
         std::atomic<double> got { 0.0 };
     };
+
+#if LYNX_DOWNLOADER
+    // Round 190xa: a page link through the user's downloader (ui/Downloader.h)
+    class ToolFetcher final : public juce::Thread
+    {
+    public:
+        ToolFetcher (Panel& p, juce::String u) : juce::Thread ("LYNX downloader"), panel (&p), url (std::move (u)) {}
+        void run() override
+        {
+            const auto r = downloader::download (downloader::currentTool(), url, linkTarget(), [this] { return threadShouldExit(); },
+                                                 [this] (double f, double bytes) {
+                                                     fraction = f;
+                                                     got = bytes;
+                                                 });
+            juce::MessageManager::callAsync ([safe = panel, r, u = url] {
+                if (safe != nullptr)
+                    safe->fetched (u, r.error, r.saved, (int) r.kind);
+            });
+        }
+        juce::Component::SafePointer<Panel> panel;
+        juce::String url;
+        std::atomic<double> fraction { -1.0 }, got { 0.0 };
+    };
+
+    void fetchWithDownloader (const juce::String& url)
+    {
+        if (! downloader::validLink (url.toStdString()))
+        {
+            status.setText (tr ("That is not a web link (it should start with https://)."), juce::dontSendNotification);
+            return;
+        }
+        if (offline::enabled())
+        {
+            status.setText (tr ("LYNX SHARE is in offline mode (LYNX_OFFLINE or --offline), so nothing is downloaded."), juce::dontSendNotification);
+            return;
+        }
+        downloader::ensureReady ([safe = juce::Component::SafePointer<Panel> (this), url] (bool ready) {
+            if (safe == nullptr)
+                return;
+            if (! ready)
+            {
+                safe->status.setText (downloader::trd ("This link needs the downloader (Settings › Downloader)."), juce::dontSendNotification);
+                return;
+            }
+            safe->startToolFetch (url);
+        });
+    }
+
+    void startToolFetch (const juce::String& url)
+    {
+        if (fetching())
+            return;
+        toolFetcher = std::make_unique<ToolFetcher> (*this, url);
+        toolFetcher->startThread (juce::Thread::Priority::low);
+        status.setText (downloader::trd ("Downloading with the downloader..."), juce::dontSendNotification);
+        getButton.setButtonText (tr ("Cancel"));
+        startTimer (250);
+    }
+
+    // The site changed under the downloader: LYNX's copy (or a new one, when the one in use was found on the computer) is
+    // updated, then the same link again. A custom path is the user's to update.
+    void offerUpdateAndRetry (const juce::String& url, const juce::String& error)
+    {
+        if (downloader::currentTool().source == downloader::Source::custom)
+            return;
+        auto* w = new juce::AlertWindow (downloader::trd ("Update the downloader and retry?"), error, juce::MessageBoxIconType::QuestionIcon);
+        w->addButton (downloader::trd ("Update the downloader and retry"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+        w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        w->setComponentID ("analyseSample.updateAndRetry");
+        w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<Panel> (this), url] (int choice) {
+                                if (choice != 1 || safe == nullptr)
+                                    return;
+                                downloader::installWithProgress ([safe, url] (bool ok) {
+                                    if (ok && safe != nullptr)
+                                        safe->startToolFetch (url);
+                                });
+                            }),
+                            true);
+    }
+#endif
 
     void analyse()
     {
@@ -654,14 +763,43 @@ private:
         wave.repaint();
     }
 
+    // Round 190xa: a download is running (the Get button is its Cancel then)
+    bool fetching() const
+    {
+       #if LYNX_DOWNLOADER
+        if (toolFetcher != nullptr && toolFetcher->isThreadRunning())
+            return true;
+       #endif
+        return fetcher != nullptr && fetcher->isThreadRunning();
+    }
+
     void fetch (const juce::String& url)
     {
-        if (url.trim().isEmpty() || (fetcher != nullptr && fetcher->isThreadRunning()))
+        if (fetching()) // round 190xa: Get turned into Cancel while a download runs
+        {
+            if (fetcher != nullptr)
+                fetcher->signalThreadShouldExit();
+           #if LYNX_DOWNLOADER
+            if (toolFetcher != nullptr)
+                toolFetcher->signalThreadShouldExit();
+           #endif
+            status.setText (tr ("Cancelled"), juce::dontSendNotification);
             return;
+        }
+        if (url.trim().isEmpty())
+            return;
+       #if LYNX_DOWNLOADER
+        // round 190xa: a page (not a direct audio file or an Internet Archive item) goes to the user's downloader
+        if (sampleanalysis::classifyLink (url.trim().toStdString()) == sampleanalysis::LinkKind::unsupported)
+        {
+            fetchWithDownloader (url.trim());
+            return;
+        }
+       #endif
         fetcher = std::make_unique<Fetcher> (*this, url.trim());
         fetcher->startThread (juce::Thread::Priority::low);
         status.setText (tr ("Downloading..."), juce::dontSendNotification);
-        getButton.setEnabled (false);
+        getButton.setButtonText (tr ("Cancel"));
         startTimer (250);
     }
 
@@ -672,17 +810,34 @@ private:
             const auto mb = fetcher->got.load() / (1024.0 * 1024.0);
             status.setText (tr ("Downloading... {0} MB", { juce::String (mb, 1) }), juce::dontSendNotification);
         }
+       #if LYNX_DOWNLOADER
+        else if (toolFetcher != nullptr && toolFetcher->isThreadRunning())
+        {
+            const auto fraction = toolFetcher->fraction.load();
+            const auto mb = toolFetcher->got.load() / (1024.0 * 1024.0);
+            status.setText (fraction >= 0.0 ? downloader::trd ("Downloading with the downloader... {0} %", { juce::String (juce::roundToInt (fraction * 100.0)) })
+                                            : downloader::trd ("Downloading with the downloader... {0} MB", { juce::String (mb, 1) }),
+                            juce::dontSendNotification);
+        }
+       #endif
         else
             stopTimer();
     }
 
-    void fetched (const juce::String& url, const juce::String& error, const juce::File& saved)
+    void fetched (const juce::String& url, const juce::String& error, const juce::File& saved, int errorKind = 0)
     {
         stopTimer();
+        getButton.setButtonText (tr ("Get"));
         getButton.setEnabled (true);
         if (error.isNotEmpty())
         {
             status.setText (error, juce::dontSendNotification);
+           #if LYNX_DOWNLOADER
+            if (errorKind == (int) downloader::ErrorKind::extractor)
+                offerUpdateAndRetry (url, error);
+           #else
+            juce::ignoreUnused (errorKind);
+           #endif
             return;
         }
         if (auto service = recentdownloads::Service::get())
@@ -715,8 +870,132 @@ private:
             const auto key = keyfollow::projectKeyFor (*report->loop.key);
             engine.editSong ([key] (Song& s) { projectkey::set (s, key); });
         }
-        status.setText (tr ("The project now has the sample's tempo and key."), juce::dontSendNotification);
+        // round 190xa: and the file on the Playlist at the song position (a Playlist clip stays where it is); it plays at its
+        // own speed: "Fit to the project tempo" stretches it, only when the user chooses
+        auto clip = current.clip;
+        if ((clip < 0 || clip >= (int) engine.getSong().playlist.size()) && sendToPlaylist && current.file.existsAsFile())
+            if (clip = sendToPlaylist (current.file); clip >= 0)
+                current.clip = clip;
+        status.setText (clip >= 0 ? tr ("The project has the sample's tempo and key, and the sample is on the Playlist.")
+                                  : tr ("The project now has the sample's tempo and key."),
+                        juce::dontSendNotification);
         refresh();
+        offerTuneKey (clip);
+    }
+
+    // Round 190xa: the pitch correctors on the clip's mixer track (its channel's insert): LYNX Tune (its Key and Scale are
+    // set, one undo step), Auto-Tune (its "Key" and "Scale" parameters, when the plugin has them) and Newtone (named:
+    // its key is the one of its own sample). The offer is a notice with a "Set key" button.
+    struct TuneTarget
+    {
+        int insert = -1;
+        std::vector<int> lynxTunes, autoTunes, newtones;
+        bool any() const { return ! lynxTunes.empty() || ! autoTunes.empty() || ! newtones.empty(); }
+    };
+    TuneTarget tuneTargets (int clip) const
+    {
+        TuneTarget t;
+        const auto& song = engine.getSong();
+        if (clip < 0 || clip >= (int) song.playlist.size())
+            return t;
+        const auto channel = song.playlist[(std::size_t) clip].channel;
+        if (channel < 0 || channel >= (int) song.channels.size())
+            return t;
+        t.insert = song.channels[(std::size_t) channel].mixerTrack;
+        if (t.insert < 0 || t.insert >= (int) song.mixer.size())
+            return {};
+        const auto& effects = song.mixer[(std::size_t) t.insert].effects;
+        for (int i = 0; i < (int) effects.size(); ++i)
+        {
+            const auto& fx = effects[(std::size_t) i];
+            const auto name = juce::String (fx.plugin.name).toLowerCase().removeCharacters (" -");
+            if (fx.kind == EffectKind::lynxTune)
+                t.lynxTunes.push_back (i);
+            else if (fx.kind == EffectKind::plugin && name.contains ("autotune"))
+                t.autoTunes.push_back (i);
+            else if (fx.kind == EffectKind::newtone)
+                t.newtones.push_back (i);
+        }
+        return t;
+    }
+
+    void offerTuneKey (int clip)
+    {
+        tuneOffer = {};
+        tuneClip = clip;
+        if (! report || ! report->loop.key)
+            return;
+        const auto t = tuneTargets (clip);
+        if (! t.any())
+            return;
+        const auto hint = sampleanalysis::tuneHint (*report->loop.key);
+        juce::StringArray names;
+        if (! t.lynxTunes.empty()) names.add ("LYNX Tune");
+        if (! t.autoTunes.empty()) names.add ("Auto-Tune");
+        if (! t.newtones.empty()) names.add ("Newtone");
+        tuneOffer = names.joinIntoString ("+");
+        ui::Notice n;
+        n.text = tr ("{0} on the sample's mixer track can follow its key: Key {1}, Scale {2}", { names.joinIntoString (", "), juce::String (hint.key),
+                                                                                                 report->loop.key->minor ? tr ("Minor") : tr ("Major") });
+        if (! t.lynxTunes.empty() || ! t.autoTunes.empty())
+        {
+            n.actionText = tr ("Set key");
+            n.action = [safe = juce::Component::SafePointer<Panel> (this)] {
+                if (safe != nullptr)
+                    safe->applyTuneKey();
+            };
+        }
+        else
+            n.detail = tr ("Newtone takes its key from its own sample: set its scale in Newtone.");
+        n.holdMs = 15000;
+        n.id = "analyseSample.tuneKey";
+        ui::notify (n);
+    }
+
+    bool applyTuneKey()
+    {
+        if (! report || ! report->loop.key)
+            return false;
+        const auto t = tuneTargets (tuneClip);
+        if (t.lynxTunes.empty() && t.autoTunes.empty())
+            return false;
+        const auto key = *report->loop.key;
+        const auto hint = sampleanalysis::tuneHint (key);
+        if (! t.lynxTunes.empty())
+            engine.editSong ([insert = t.insert, slots = t.lynxTunes, key] (Song& s) {
+                for (const auto i : slots)
+                {
+                    auto& fx = s.mixer[(std::size_t) insert].effects[(std::size_t) i];
+                    fx.params[(std::size_t) lynxtune::key] = (float) (((key.root % 12) + 12) % 12) / 11.0f;
+                    fx.params[(std::size_t) lynxtune::scale] = (float) (key.minor ? (int) vocal::Scale::minor : (int) vocal::Scale::major) / (float) (vocal::scaleCount - 1);
+                    fx.params[(std::size_t) lynxtune::moreScales] = 0.0f;
+                }
+            });
+        int autoTunesSet = 0;
+        for (const auto i : t.autoTunes)
+            if (auto* p = dynamic_cast<PluginEffect*> (engine.getEffect (t.insert, i).get()); p != nullptr && ! p->hasCrashed())
+            {
+                // (Auto-Tune lists its key and scale as parameters named so; set by their texts, checked by reading them back)
+                int set = 0;
+                for (auto* param : p->getInstance().getParameters())
+                {
+                    const auto name = param->getName (64).trim();
+                    const auto want = name.equalsIgnoreCase ("Key") ? juce::String (hint.key)
+                                    : name.equalsIgnoreCase ("Scale") ? juce::String (key.minor ? "Minor" : "Major")
+                                                                      : juce::String();
+                    if (want.isEmpty())
+                        continue;
+                    param->setValueNotifyingHost (param->getValueForText (want));
+                    set += param->getCurrentValueAsText().equalsIgnoreCase (want) ? 1 : 0;
+                }
+                autoTunesSet += set == 2 ? 1 : 0;
+            }
+        const auto values = tr ("Key {0}, Scale {1}", { juce::String (hint.key), key.minor ? tr ("Minor") : tr ("Major") });
+        status.setText (autoTunesSet < (int) t.autoTunes.size() ? tr ("Set {0} in Auto-Tune by hand: it did not take them from LYNX.", { values })
+                                                                : tr ("The pitch correction follows the sample: {0}.", { values }),
+                        juce::dontSendNotification);
+        tuneOffer << ";set";
+        return true;
     }
 
     void fitToProject()
@@ -884,6 +1163,11 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
     std::unique_ptr<Analyser> analyser; // (last: stopped first)
     std::unique_ptr<Fetcher> fetcher;
+   #if LYNX_DOWNLOADER
+    std::unique_ptr<ToolFetcher> toolFetcher;
+   #endif
+    juce::String tuneOffer; // round 190xa: which pitch correctors the last "Use in project" offered to set ("" none)
+    int tuneClip = -1;
 
 };
 } // namespace
@@ -913,6 +1197,13 @@ void openForLink (AudioEngine& engine, const juce::String& url)
 bool isOpen() { return openPanel().getComponent() != nullptr && findToolWindow (windowKey) != nullptr; }
 
 void setArchiveBaseForCheck (const juce::String& base) { archiveBaseOverride() = base; }
+void setLinkFolderForCheck (const juce::File& folder) { linkFolderOverride() = folder; }
+
+void setLinkForCheck (juce::Component& panel, const juce::String& url)
+{
+    if (auto* p = dynamic_cast<Panel*> (&panel))
+        p->focusLink (url);
+}
 
 std::unique_ptr<juce::Component> makePanel (AudioEngine& engine, Source source) { return std::make_unique<Panel> (engine, std::move (source)); }
 

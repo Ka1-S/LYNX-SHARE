@@ -84,6 +84,7 @@ CORE="$CORE src/core/PluginCatalog.cpp"
 CORE="$CORE src/core/PluginDbFolder.cpp"
 CORE="$CORE src/core/FolderWatcher.cpp"
 CORE="$CORE src/core/SampleAnalysis.cpp" # the Analyse sample panel's logic (round 190vj)
+CORE="$CORE src/core/Downloader.cpp" # the user's downloader, its logic (round 190xa; tests/Downloader190xaTests.inc)
 # project safety: backups, versions, packages (REA round 118)
 CORE="$CORE src/core/ProjectSafety.cpp"
 # Online Sessions P1: stable ids, parts, stand-ins (round 168a)

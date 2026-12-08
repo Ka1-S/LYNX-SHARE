@@ -378,6 +378,17 @@ APP_SOURCES+=(src/core/FlExtraFx.cpp src/core/Scratcher.cpp src/core/Dvs.cpp src
 APP_SOURCES+=(src/core/VisualFx.cpp src/core/FruityDance.cpp src/ui/VisualEditors.cpp src/ui/VisualGl.cpp src/ui/DanceView.cpp)
 APP_SOURCES+=(src/ui/CoachFind.cpp src/ui/ToolsGuide.cpp src/ui/MainToolsGuide.cpp) # round 190vg (the Tools guide)
 APP_SOURCES+=(src/core/SampleAnalysis.cpp src/ui/AnalyseSample.cpp src/ui/RecentDownloads.cpp) # round 190vj (Analyse sample, Recent downloads)
+# round 190xa (0.1.35 "Get from a link", part C): the user's own downloader, GitHub and site builds only. LYNX_DOWNLOADER=0
+# builds the Microsoft Store's LYNX.exe without it: no Downloader sources, and the files that call it compile those lines
+# out (they alone get -DLYNX_DOWNLOADER=1, so the other objects stay the same and come from the object cache)
+LYNX_DOWNLOADER="${LYNX_DOWNLOADER:-1}"
+DOWNLOADER_FILES=""
+if [[ "$LYNX_DOWNLOADER" != 0 ]]; then
+    APP_SOURCES+=(src/core/Downloader.cpp src/ui/Downloader.cpp)
+    DOWNLOADER_FILES="src/Main.cpp src/ui/AnalyseSample.cpp src/ui/SettingsDialog.cpp src/ui/MainComponent.cpp src/ui/I18n.cpp src/ui/Downloader.cpp"
+fi
+export DOWNLOADER_FILES
+echo "the downloader: $([[ "$LYNX_DOWNLOADER" != 0 ]] && echo "in (GitHub / site build)" || echo "out (Microsoft Store build)")"
 
 for lib in wavpack vorbis lame pocketpy monocypher; do declare "TP_KEY_$lib=$(tree_hash third_party/$lib)"; done
 TP_KEY_libxmp_lite="$(tree_hash third_party/libxmp-lite)"
@@ -469,6 +480,7 @@ printf '%s\n' "${APP_SOURCES[@]}" | xargs -P "$JOBS" -I{} bash -c '
     extra=""; [[ "$src" == src/platform/CrashGuard.cpp ]] && extra="-fms-extensions"
     [[ "$src" == src/ui/CrashReporter.cpp ]] && extra="-iquote $OUT"
     [[ "$src" == src/engine/AbletonLink.cpp ]] && extra="-isystem third_party/link/include -isystem third_party/link/asio/include"
+    [[ " $DOWNLOADER_FILES " == *" $src "* ]] && extra="$extra -DLYNX_DOWNLOADER=1"
     common="$COMMON_STR"; [[ " $LYNX_WIN_LTO_SKIP " == *" $src "* ]] && common="$NOLTO_COMMON_STR"
     [[ "$LYNX_WIN_LTO_SCOPE" == core && "$src" != src/core/* && "$src" != src/flp/* ]] && common="$NOLTO_COMMON_STR"
     cached_pp "$obj" -- $ZIG c++ $common $extra -Wall -Wextra -Werror=return-type -c "$src" -o "$obj"'

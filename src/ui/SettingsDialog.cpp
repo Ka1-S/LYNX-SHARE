@@ -18,6 +18,9 @@
 #include "engine/PluginHost.h"
 #include "engine/JsfxFormat.h"
 #include "ui/I18n.h"
+#if LYNX_DOWNLOADER
+ #include "ui/Downloader.h" // round 190xa: Settings › Downloader (GitHub and site builds only)
+#endif
 #include "ui/NewProjectDialog.h" // round 190vm (issue #406: the templates folder)
 #include "ui/MissingFilesDialog.h"
 #include "ui/Theme.h"
@@ -1714,6 +1717,12 @@ juce::String pageName (SettingsPage page)
         case SettingsPage::info: return tr ("Info");
         case SettingsPage::link: return tr ("Ableton Link");
         case SettingsPage::extras: return tr ("LYNX extras");
+        case SettingsPage::downloader:
+           #if LYNX_DOWNLOADER
+            return downloader::trd ("Downloader");
+           #else
+            break;
+           #endif
     }
     return {};
 }
@@ -1730,6 +1739,7 @@ bool canResetPage (SettingsPage page, const SettingsHooks& hooks)
         case SettingsPage::extras: return true;
         case SettingsPage::files:
         case SettingsPage::project:
+        case SettingsPage::downloader: // (round 190xa: its own buttons; nothing to reset)
         case SettingsPage::info: return false;
     }
     return false;
@@ -1749,6 +1759,7 @@ juce::String resetKeeps (SettingsPage page)
         case SettingsPage::files: return tr ("This page lists your folders: remove one with its Remove button.");
         case SettingsPage::project:
         case SettingsPage::info: return trKeys ("This page edits the project: {0} undoes a change.", { ui::keytext::action ("edit.undo") });
+        case SettingsPage::downloader: break;
     }
     return {};
 }
@@ -1904,6 +1915,7 @@ std::function<void()> resetPage (AudioEngine& engine, const SettingsHooks& hooks
         }
         case SettingsPage::files:
         case SettingsPage::project:
+        case SettingsPage::downloader:
         case SettingsPage::info: break;
     }
     return {};
@@ -2034,8 +2046,13 @@ public:
         tabs.setOutline (0);
         // FL's order (round 190jp, design190ia FW-19: MIDI, Audio, General, File, Theme, Project, Info), then LYNX's own
         // pages after a gap (Ableton Link, named in full as Ableton's Link integration guidelines ask of other apps)
+        // (round 190xa: Downloader last, only in builds with the downloader)
         const SettingsPage order[] = { SettingsPage::midi, SettingsPage::audio, SettingsPage::general, SettingsPage::files, SettingsPage::theme,
-                                       SettingsPage::project, SettingsPage::info, SettingsPage::link, SettingsPage::extras };
+                                       SettingsPage::project, SettingsPage::info, SettingsPage::link, SettingsPage::extras
+                                      #if LYNX_DOWNLOADER
+                                       , SettingsPage::downloader
+                                      #endif
+                                     };
         tabs.firstOwnTab = 7;
         for (const auto p : order)
         {
@@ -2164,6 +2181,12 @@ private:
             case SettingsPage::info: return new InfoPage (engine);
             case SettingsPage::extras: return makeExtrasPage (engine, hooks, persistent).release();
             case SettingsPage::link: return makeLinkPage (engine, hooks).release();
+            case SettingsPage::downloader:
+               #if LYNX_DOWNLOADER
+                return downloader::makeSettingsPage().release();
+               #else
+                break;
+               #endif
         }
         return new juce::Component();
     }
@@ -2358,7 +2381,7 @@ bool loadIndex()
     {
         juce::StringArray f;
         f.addTokens (lines[i], "\t", {});
-        if (f.size() < 4 || ! juce::isPositiveAndBelow (f[0].getIntValue(), (int) SettingsPage::link + 1))
+        if (f.size() < 4 || ! juce::isPositiveAndBelow (f[0].getIntValue(), (int) SettingsPage::downloader + 1))
             continue;
         cached.push_back ({ (SettingsPage) f[0].getIntValue(), f[2], f[1], f[3] });
     }
