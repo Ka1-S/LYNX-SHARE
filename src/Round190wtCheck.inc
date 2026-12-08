@@ -418,9 +418,12 @@
             check ("9 mixer: the strip under an effect drag is marked", strips.dropHoverForCheck() == 2, juce::String (strips.dropHoverForCheck()));
             shoot (strips, "mixer-drop-target");
             {
-                juce::Image picture (juce::Image::ARGB, 900, 420, true);
-                juce::Graphics g (picture);
-                strips.paintEntireComponent (g, true);
+                // (a software image, its Graphics gone before the read: Windows' Direct2D images are drawn when it ends)
+                juce::Image picture (juce::Image::ARGB, 900, 420, true, juce::SoftwareImageType());
+                {
+                    juce::Graphics g (picture);
+                    strips.paintEntireComponent (g, true);
+                }
                 const auto edge = picture.getPixelAt (strips.stripLeft (2) + 1, 210);
                 check ("9 ... with an accent outline", std::abs (edge.getHue() - theme::colour::accent.getHue()) < 0.05f && edge.getSaturation() > 0.3f,
                        edge.toDisplayString (true));
