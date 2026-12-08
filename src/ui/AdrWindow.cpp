@@ -900,7 +900,7 @@ private:
                     return;
                 if (! ok)
                 {
-                    self->status.setText (tr ("The alignment failed"), juce::dontSendNotification);
+                    self->status.setText (tr ("The alignment failed: try again, or record a new take"), juce::dontSendNotification);
                     return;
                 }
                 self->addTakeClip (file, from, to, takeName, takeTrack, takeChannel, true);

@@ -1443,7 +1443,7 @@ juce::String muxWithVideo (const Song& song, double origin, const juce::File& au
             return {};
     }
     out.deleteFile();
-    return tr ("FFmpeg could not write the video:") + "\n" + log.trim().getLastCharacters (600);
+    return tr ("FFmpeg could not write the video (check the folder and the free disk space):") + "\n" + log.trim().getLastCharacters (600);
 }
 } // namespace videotracks
 } // namespace lynx

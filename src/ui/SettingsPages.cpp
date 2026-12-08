@@ -563,7 +563,7 @@ public:
         // tips the first time a window opens and when something can't work yet; on again also brings back "No more tips"
         styleToggle (showTips, tr ("Show tips and hints"));
         showTips.setComponentID ("general.showTips");
-        showTips.setTooltip (tr ("Hints over an empty Playlist, a short tip the first time the Mixer, the Piano roll, the Tracker or the Device view opens, and a tip when something can't work yet. Also in the Help menu."));
+        showTips.setTooltip (tr ("Hints over an empty Playlist, a short tip the first time the Mixer, the Piano roll, the Tracker or the Device view opens, and a tip when something isn't ready yet. Also in the Help menu."));
         showTips.getProperties().set ("lynxSearchText", "tips hints onboarding help don't show tips");
         showTips.setToggleState (hooks.tipsShown ? hooks.tipsShown() : true, juce::dontSendNotification);
         showTips.setEnabled (hooks.showTips != nullptr);
@@ -2571,7 +2571,7 @@ private:
         else if (! persistent)
             text = tr ("Running: beat {0}, {1} BPM", { "17", "120.0" }); // --snapshot
         else if (! engine.getActiveMidiInputs().contains (juce::String::fromUTF8 (p.clockInput.c_str())))
-            text = tr ("Error: the input is not open");
+            text = tr ("Error: the input is not open (enable it in Settings › MIDI)");
         else if (! sync.receiver().receiving (now))
             text = tr ("Ready, no clock");
         else if (sync.receiver().tooFast())

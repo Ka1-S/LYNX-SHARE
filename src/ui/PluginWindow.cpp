@@ -2997,8 +2997,7 @@ bool canAlwaysRunSeparately (const juce::String& plugin)
 
 juce::String alwaysSeparateHint()
 {
-    return tr ("In a separate process a crash of the plugin cannot take LYNX SHARE down. Its window then opens on its own "
-               "(it cannot be docked).");
+    return tr ("In a separate process, a plugin crash leaves LYNX SHARE running. Its window then opens on its own (no docking).");
 }
 
 CrashPrompt crashPrompt (const juce::String& plugin, bool onLoad)
