@@ -67,7 +67,7 @@ juce::String download (const juce::String& url, const juce::File& dest, std::int
     {
         dest.deleteFile();
         const auto code = child.getExitCode();
-        return code == 63 ? tr ("The file is larger than 1 GB.") : code == 22 ? tr ("The site answered with an error (the link may be wrong or the file gone).") : tr ("no connection");
+        return code == 63 ? tr ("The file is larger than 1 GB.") : code == 22 ? tr ("The site answered with an error: check the link, then try again.") : tr ("no connection");
     }
     return {};
    #else

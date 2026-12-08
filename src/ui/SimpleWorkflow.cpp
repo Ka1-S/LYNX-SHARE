@@ -1148,7 +1148,7 @@ bool SimpleWorkflow::add (simpletracks::Request request)
     {
         const auto text = r.error == simpletracks::Error::mixerFull ? tr ("There are no available mixer tracks.")
                         : r.error == simpletracks::Error::noFreeTrack ? tr ("No free Playlist track is left.")
-                                                                       : tr ("This sound can't be played as an instrument.");
+                                                                       : tr ("This sound can't be played as an instrument. Choose another sound.");
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("New track"), text);
         return false;
     }

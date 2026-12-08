@@ -11455,7 +11455,7 @@ bool MainComponent::openInNewWindow (const juce::File& file)
     auto child = std::make_unique<juce::ChildProcess>();
     if (! child->start (args, 0))
     {
-        ui::postHint ({ tr ("Could not open a new window") }, 5000);
+        ui::postHint ({ tr ("Could not open a new window: start LYNX SHARE again from its icon") }, 5000);
         return false;
     }
     started.push_back (std::move (child));
@@ -14454,7 +14454,7 @@ void MainComponent::updateGamepad()
             safe->gamepadChanges (c, s, dt);
     });
     if (! gamepadInput->available())
-        ui::postHint ({ tr ("Game controllers are not supported on this system yet."), {} }, 5000);
+        ui::postHint ({ tr ("Game controllers are not supported on this system yet. Use a MIDI controller instead."), {} }, 5000);
 }
 
 int MainComponent::gamepadInsert() const

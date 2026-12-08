@@ -586,7 +586,7 @@ private:
         const auto score = scoreFolder ("Arpeggiator").load (pattern);
         if (! score)
         {
-            status = tr ("The pattern could not be read.");
+            status = tr ("The pattern could not be read. Choose another file.");
             return true;
         }
         flarp::Options f;
@@ -1326,7 +1326,7 @@ private:
                 const auto groove = chosenScore ("Quantization", intValue (0), prtools::gridScore (grid, (float) value (1)));
                 if (! groove)
                 {
-                    status = tr ("This template could not be read.");
+                    status = tr ("This template could not be read. Choose another file.");
                     break;
                 }
                 prtools::QuantizeOptions o;
@@ -1343,7 +1343,7 @@ private:
                 const auto pattern = chosenScore ("Chopping", intValue (0), prtools::gridScore (grid));
                 if (! pattern)
                 {
-                    status = tr ("This pattern could not be read.");
+                    status = tr ("This pattern could not be read. Choose another file.");
                     break;
                 }
                 prtools::ChopOptions o;
