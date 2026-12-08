@@ -13,6 +13,7 @@
 //   LYNX_ALLOCS=1     counts the heap allocations made while a block is processed (the audio thread and the
 //                     workers; round 167e) and prints where the first distinct ones came from (Linux: addresses for
 //                     addr2line -e renderwav)
+//   LYNX_EFFECT_REV=n / LYNX_CHANNEL_REV=n  every insert slot / channel at most at engine revision n (attribution)
 //   LYNX_PDC_TRIM=0   keep the reported plug-in delay at the start (default since round 190wp: trimmed, as the app's export)
 //   LYNX_STOP_AT_END=1 "song": stop the transport at the music's end (default since round 190wp: it plays through the
 //                     1 s tail, as the app's export and FL's render)
@@ -314,6 +315,16 @@ int main (int argc, char** argv)
             if (! keep[i])
                 song.channels[i].muted = true;
     }
+
+    // LYNX_EFFECT_REV=n / LYNX_CHANNEL_REV=n: every insert slot / channel at most at that engine revision (round 190wp: which
+    // revision-gated engine change moved a render, e.g. a gold song's hash)
+    if (const char* e = std::getenv ("LYNX_EFFECT_REV"))
+        for (auto& track : song.mixer)
+            for (auto& fx : track.effects)
+                fx.engineRev = std::min (fx.engineRev, std::atoi (e));
+    if (const char* e = std::getenv ("LYNX_CHANNEL_REV"))
+        for (auto& c : song.channels)
+            c.engineRev = std::min (c.engineRev, std::atoi (e));
 
     // LYNX_SUBSTITUTES=1: third-party effects become their LYNX substitutes, as in the app when none is installed
     // (otherwise they stay unresolved, i.e. silent pass-through); LYNX_DISABLE="t.k t.k": those insert slots off
