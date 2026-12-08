@@ -449,11 +449,26 @@ juce::String mainText()
     return tr ("Main: {0}", { shortName (tr (option.name)) });
 }
 
+int comboWidthFor (juce::ComboBox& box, int minWidth, int maxWidth, bool widestItem)
+{
+    juce::Label* label = nullptr;
+    for (auto* child : box.getChildren())
+        if (auto* l = dynamic_cast<juce::Label*> (child))
+            label = l;
+    if (label == nullptr || box.getWidth() <= 0 || label->getWidth() <= 0)
+        return minWidth;
+    const auto font = label->getFont();
+    auto textWidth = juce::GlyphArrangement::getStringWidth (font, box.getText());
+    if (widestItem)
+        for (int i = 0; i < box.getNumItems(); ++i)
+            textWidth = juce::jmax (textWidth, juce::GlyphArrangement::getStringWidth (font, box.getItemText (i)));
+    const auto around = box.getWidth() - label->getWidth() + label->getBorderSize().getLeftAndRight();
+    return juce::jlimit (minWidth, juce::jmax (minWidth, maxWidth), (int) std::ceil (textWidth) + around + 2);
+}
+
 int editorBoxWidth (juce::ComboBox& box)
 {
-    const auto font = box.getLookAndFeel().getComboBoxFont (box);
-    const auto text = box.getText().isNotEmpty() ? box.getText() : mainText();
-    return juce::jlimit (128, 180, (int) std::ceil (juce::GlyphArrangement::getStringWidth (font, text)) + 34);
+    return comboWidthFor (box, 128, 190);
 }
 
 void fillEditorBox (juce::ComboBox& box)

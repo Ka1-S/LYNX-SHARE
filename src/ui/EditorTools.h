@@ -144,6 +144,10 @@ void fillEditorBox (juce::ComboBox& box);
 // Round 190wt (audit W3: "Principal: Lí...", "Основная: ..."): the editors' snap box width for its current text, at
 // least the 128 px it always had, at most 180
 int editorBoxWidth (juce::ComboBox& box);
+// The width a combo box needs to show `text` (its current text when empty; the widest of its items with `widestItem`)
+// whole, measured with its own label's font and the room its look takes around that label (the arrow, borders); within
+// minWidth..maxWidth. A box not laid out yet gets minWidth (lay it out again once it has bounds).
+int comboWidthFor (juce::ComboBox& box, int minWidth, int maxWidth, bool widestItem = false);
 void fillGlobalBox (juce::ComboBox& box);
 
 // The option an editor combo stands for (resolving "Follow global").

@@ -571,19 +571,31 @@ public:
     }
     static constexpr int automationWidth = 96, sectionsWidth = 86;
     // (round 190jr: + Automation; round 190lx: + Loops; round 190ol: + Sections)
-    static constexpr int width = 110 + 6 + automationWidth + 6 + 80 + 6 + sectionsWidth + 6 + 80 + 10;
+    // round 190wt (audit W3: ru "Автоматизац...", es "Automatizaci..."): each button is as wide as its text needs, at least
+    // the width it had
+    int widthOf (juce::Component& c, int least) const
+    {
+        if (auto* b = dynamic_cast<juce::TextButton*> (&c))
+            return juce::jlimit (least, least + 64, b->getBestWidthForHeight (getHeight() > 0 ? getHeight() : 26));
+        return least;
+    }
+    int wantedWidth() const
+    {
+        return widthOf (add, 110) + 6 + widthOf (automation, automationWidth) + 6 + widthOf (lyrics, 80) + 6 + widthOf (sections, sectionsWidth) + 6
+               + widthOf (loops, 80) + 10;
+    }
     void resized() override
     {
         auto r = getLocalBounds();
-        add.setBounds (r.removeFromLeft (110));
+        add.setBounds (r.removeFromLeft (widthOf (add, 110)));
         r.removeFromLeft (6);
-        automation.setBounds (r.removeFromLeft (automationWidth)); // (BandLab: the automation switch beside Add Track)
+        automation.setBounds (r.removeFromLeft (widthOf (automation, automationWidth))); // (BandLab: the automation switch beside Add Track)
         r.removeFromLeft (6);
-        lyrics.setBounds (r.removeFromLeft (80));
+        lyrics.setBounds (r.removeFromLeft (widthOf (lyrics, 80)));
         r.removeFromLeft (6);
-        sections.setBounds (r.removeFromLeft (sectionsWidth)); // (round 190ol: GarageBand's Arrangement track, research190oe P1)
+        sections.setBounds (r.removeFromLeft (widthOf (sections, sectionsWidth))); // (round 190ol: GarageBand's Arrangement track, research190oe P1)
         r.removeFromLeft (6);
-        loops.setBounds (r.removeFromLeft (80)); // (round 190lx, DS-42: BandLab's Sounds button beside Lyrics / Notes)
+        loops.setBounds (r.removeFromLeft (widthOf (loops, 80))); // (round 190lx, DS-42: BandLab's Sounds button beside Lyrics / Notes)
     }
 
 private:
@@ -880,7 +892,7 @@ void SimpleWorkflow::entered()
 {
     active = true;
     if (host.setTitleAccessory)
-        host.setTitleAccessory (titleTools.get(), SimpleTitleTools::width);
+        host.setTitleAccessory (titleTools.get(), static_cast<SimpleTitleTools&> (*titleTools).wantedWidth());
     songChanged();
 }
 

@@ -1123,6 +1123,9 @@ private:
     {
         deletePresetButton.setEnabled (chosenPreset() != nullptr);
         renamePresetButton.setEnabled (chosenPreset() != nullptr); // (issue #355)
+        // (round 190wt: a long preset name is shortened in the box; its tooltip names it whole)
+        const auto what = tr ("Sets every choice of this window as it was when the preset was saved");
+        presetBox.setTooltip (presetBox.getText().isNotEmpty() ? presetBox.getText() + "\n" + what : what);
         updatePresetButton.setEnabled (presetModified());
         if (const auto shown = additions && presetModified(); shown != modifiedMark.isVisible())
         {

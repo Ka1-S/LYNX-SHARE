@@ -1241,9 +1241,11 @@ void PianoRollComponent::resized()
     // (round 190qw: the "+" under the chooser, which keeps the keyboard's width: beside it the chooser was cut to "V...")
     // (round 190wt, audit W3 C-pianoRoll A05: "Velo..." at 100 %: the chooser overhangs into the lane, as FL's does, by what
     // its shown choice needs; the keyboard's width stays its least)
-    const auto shownText = laneBox.getText();
-    const auto needed = (int) std::ceil (textcache::stringWidth (getLookAndFeel().getComboBoxFont (laneBox), shownText)) + 30;
-    const auto buttonSide = 20, chooserWidth = juce::jlimit (keyboardWidth - 4, keyboardWidth + 140, needed);
+    // (measured with the box's own label once it is laid out)
+    const auto buttonSide = 20;
+    if (laneBox.getWidth() <= 0)
+        laneBox.setBounds (2, velocityArea().getY() + 4, keyboardWidth - 4, 20);
+    const auto chooserWidth = grid::comboWidthFor (laneBox, keyboardWidth - 4, keyboardWidth + 140);
     laneBox.setBounds (2, velocityArea().getY() + 4, chooserWidth, 20);
     addLaneButton.setBounds (2, velocityArea().getY() + 4 + 20 + 3, buttonSide, buttonSide);
     laidFooter = liveFooterHeight();
@@ -2237,7 +2239,11 @@ void PianoRollComponent::paint (juce::Graphics& g)
                 // the lane's name in it, as FL writes it next to "Control" (round 149: the box on the left is narrow)
                 g.setColour (theme::colour::textSecondary.withAlpha (0.8f));
                 g.setFont (theme::font (theme::type::caption, true));
-                textcache::drawText (g, laneName(), lane.reduced (8, 3).removeFromTop (14), juce::Justification::topLeft, true);
+                // (round 190wt, audit W3: "Veloc..." in a narrow lane: the lane chooser beside it already names it, so a
+                // name that doesn't fit is left out rather than cut)
+                const auto nameBox = lane.reduced (8, 3).removeFromTop (14);
+                if (textcache::stringWidth (g.getCurrentFont(), laneName()) <= (float) nameBox.getWidth())
+                    textcache::drawText (g, laneName(), nameBox, juce::Justification::topLeft, true);
             }
 
             // round 190mf (DL-80, capture 190mf B2): in the Clip View's Live look the hovered note's velocity marker and its

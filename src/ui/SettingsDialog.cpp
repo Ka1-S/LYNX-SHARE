@@ -367,7 +367,14 @@ private:
     void layoutClipFades (juce::Rectangle<int>& area)
     {
         area.removeFromTop (6);
-        clipFadesNote.setBounds (area.removeFromTop (22).withTrimmedLeft (4));
+        {
+            // (round 190wt, audit W3: cut in 13 languages: two lines when one doesn't hold it)
+            const auto width = area.getWidth() - 4 - clipFadesNote.getBorderSize().getLeftAndRight();
+            const auto twoLines = juce::GlyphArrangement::getStringWidth (clipFadesNote.getFont(), clipFadesNote.getText()) > (float) width;
+            clipFadesNote.setJustificationType (juce::Justification::centredLeft);
+            clipFadesNote.setMinimumHorizontalScale (1.0f);
+            clipFadesNote.setBounds (area.removeFromTop (twoLines ? 36 : 22).withTrimmedLeft (4));
+        }
         const auto lengthRow = [&area] (juce::Label& l, juce::Slider& sl, juce::ComboBox& box) {
             auto r = area.removeFromTop (28).withTrimmedLeft (24);
             l.setBounds (r.removeFromLeft (150));

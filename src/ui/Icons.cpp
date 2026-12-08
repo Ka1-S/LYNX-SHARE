@@ -1181,9 +1181,11 @@ void IconButton::mouseDoubleClick (const juce::MouseEvent& e)
 
 int IconButton::getIdealWidth (int height) const
 {
-    const auto iconSize = icon == Icon::none ? 0 : juce::roundToInt (height * 0.55f);
+    // (round 190wt, audit W3: ru "Патте..." on the Pattern switch: the icon is drawn at iconFraction of the height, up to
+    // iconMax, so the width counts it at that size, and the text's whole width; paint keeps 12 px of padding)
+    const auto iconSize = icon == Icon::none ? 0 : (int) std::ceil (juce::jmin ((float) height * iconFraction, iconMax));
     const auto textWidth = text.isEmpty() ? 0
-                                          : juce::roundToInt (juce::GlyphArrangement::getStringWidth (juce::Font (theme::font (theme::type::body)), text));
+                                          : (int) std::ceil (juce::GlyphArrangement::getStringWidth (juce::Font (theme::font (theme::type::body)), text));
     const auto gap = iconSize > 0 && textWidth > 0 ? 6 : 0;
     return juce::jmax (height, iconSize + gap + textWidth + (textWidth > 0 ? 20 : 0));
 }

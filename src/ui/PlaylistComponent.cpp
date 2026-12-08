@@ -2278,6 +2278,8 @@ void PlaylistComponent::resized()
     };
     auto boxWidth = juce::jmin (150, getWidth() / 5);
     layoutToolbar (boxWidth);
+    if (snapBox.getWidth() != grid::editorBoxWidth (snapBox)) // (round 190wt: measured once the box has its label laid out)
+        layoutToolbar (boxWidth);
     // round 190sc: beside the clip grid (at 125 % the box read "Arrangeme..."), the box takes the width its name needs
     // from the room left after the last item shown, so nothing that showed goes; anywhere else nothing changes
     if (toolbarFitsNarrow)
