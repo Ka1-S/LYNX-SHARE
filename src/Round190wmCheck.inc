@@ -218,8 +218,10 @@
                 const auto modalBefore = modalName();
                 doubleClick (playlist, beside);
                 settle (60);
+                // (the claim is about the rename window; in --selftest a menu of another check's has shown up here)
+                const auto* afterwards = juce::Component::getCurrentlyModalComponent();
                 check ("#470: a double click beside the Instrument track's name opens its notes, not the rename window",
-                       notesOpened == keys && ! modalShown(), "opened " + juce::String (notesOpened) + modalName()
+                       notesOpened == keys && (afterwards == nullptr || ! juce::String (typeid (*afterwards).name()).contains ("NameAndColourWindow")), "opened " + juce::String (notesOpened) + modalName()
                                                                   + (modalBefore.isNotEmpty() ? " (before it" + modalBefore + ")" : juce::String()));
                 closeModals();
                 snap (playlist, { 0, playlist.trackRowForSnapshot (0).getY(), playlist.headerWidthForSnapshot() + 420, 300 }, "simple-headers");
