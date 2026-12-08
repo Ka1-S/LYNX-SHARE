@@ -28,8 +28,8 @@ The short version of each release. The full notes, with measurements, known issu
 - Selected notes in the Piano roll are a pale rose instead of a brighter red, so they stand apart from LYNX's red notes
   at a glance (FL Studio likewise swaps a selected note's colour, without an outline).
 - Less text cut short at the default size: the hint bar's value box gets the room a time readout needs ("77:01:00 for
-  4:00:00" was cut); Mixer strip and Playlist track names that don't fit take the narrower condensed face before they
-  are shortened; Channel settings' File and RANGE captions and a three-digit TRACK number fit; Settings' Buffer size
+  4:00:00" was cut); Mixer strip names that don't fit take the narrower condensed face before they are
+  shortened; Channel settings' File and RANGE captions and a three-digit TRACK number fit; Settings' Buffer size
   note wraps, the meter thresholds' captions (Theme) and a MIDI input's controller type fit; the Piano roll's lane chooser
   shows "Velocity" whole; the Simple layout's dock tabs fit their names ("Edit..." was "Editor"); the Export window's
   summary has a line of its own and its preset buttons fit their names. In the other languages: the editors' snap box
