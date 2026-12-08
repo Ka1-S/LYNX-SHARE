@@ -25,7 +25,6 @@
 #include <chrono>
 #include <cstdio>
 #include <deque>
-#include <fstream>
 #include <random>
 
 #include "core/History.h"
@@ -65,11 +64,11 @@ std::uint64_t fnv (const juce::String& text)
 
 double rssMb()
 {
-    std::ifstream statm ("/proc/self/statm");
-    long pages = 0, resident = 0;
-    if (statm >> pages >> resident)
-        return (double) resident * 4096.0 / 1048576.0;
-    return -1.0;
+    // juce::File, not a narrow file stream (the UnicodePath190vi lint)
+    const auto fields = juce::StringArray::fromTokens (juce::File ("/proc/self/statm").loadFileAsString(), " ", "");
+    if (fields.size() < 2)
+        return -1.0;
+    return (double) fields[1].getLargeIntValue() * 4096.0 / 1048576.0;
 }
 
 // a project as File › Open reads it (.lynx) or imports it (other formats); demo:<n> = LYNX's demo song n
