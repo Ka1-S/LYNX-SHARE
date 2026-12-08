@@ -93,8 +93,16 @@ def run_one(app, seed, work, rel, how, project, wait, rng, start_script):
     shutil.copytree(seed, d, symlinks=True)
     mutate(d / rel, how, rng)
     env = dict(os.environ, APP=app, WAIT_S=str(wait))
-    p = subprocess.run([start_script, str(d), str(Path(work) / "last")] + ([project] if project else []), capture_output=True,
-                       text=True, env=env, timeout=wait + 60)
+    try:
+        p = subprocess.run([start_script, str(d), str(Path(work) / "last")] + ([project] if project else []), capture_output=True,
+                           text=True, env=env, timeout=wait + 60)
+    except subprocess.TimeoutExpired:
+        # (round 190wy) the start script did not return: keep the input, record it, go on with the next case
+        keep = Path(work) / "crashes"
+        keep.mkdir(exist_ok=True)
+        shutil.copy(d / rel, keep / f"{rel.replace('/', '_')}.{how}.timeout.input")
+        return {"file": rel, "mutation": how, "verdict": "harness_timeout", "crash_files": [], "frames": "",
+                "stderr_tail": f"start script still running after {wait + 60} s"}
     line = (p.stdout.strip().splitlines() or ["?"])[-1]
     kv = dict(x.split("=", 1) for x in line.split() if "=" in x)
     crashes = sorted(str(x.relative_to(d)) for x in d.rglob("crash *.txt") if "autosave" in str(x) and (seed / x.relative_to(d)).exists() is False)
