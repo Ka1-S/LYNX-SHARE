@@ -302,7 +302,10 @@ juce::int64 framesFileCanHold (const juce::File& file, const juce::AudioFormatRe
 {
     const auto bytes = std::max<juce::int64> (0, file.getSize());
     const auto format = reader.getFormatName();
-    const bool pcm = format.containsIgnoreCase ("WAV") || format.containsIgnoreCase ("AIFF");
+    // (an M4A / AAC file off macOS is read from the WAV the system decoder wrote: the WAV reader, the small AAC file;
+    // the Windows self-test's 1.5 s tone came out 0.1 s long with the PCM bound)
+    const bool pcm = (format.containsIgnoreCase ("WAV") || format.containsIgnoreCase ("AIFF"))
+                     && ! isSystemDecodedExtension (file.getFileExtension().toStdString());
     const auto frameBytes = (juce::int64) std::max (1, (int) reader.numChannels) * std::max (1, (int) reader.bitsPerSample / 8);
     const auto bound = pcm ? bytes / frameBytes : bytes * 2048;
     return std::min<juce::int64> (bound, (juce::int64) saferead::maxStreamFrames);
