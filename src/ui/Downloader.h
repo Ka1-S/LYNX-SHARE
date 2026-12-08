@@ -100,6 +100,8 @@ std::unique_ptr<juce::Component> makeSettingsPage();
 void setReleaseUrlForCheck (const juce::String& url);
 // The tools folder, downloader.txt and downloader.log inside `base` instead of the user's ("" = the user's)
 void setFoldersForCheck (const juce::File& base);
+// Sets (or with "" removes) an environment variable of this process (the check's LYNX_FAKE_DOWNLOADER, whose children inherit it)
+void setEnvForCheck (const char* name, const juce::String& value);
 // Installs or updates LYNX's copy without a window (blocking; the check, the automatic update). "" or the reason.
 juce::String installBlocking (const std::function<bool()>& cancelled = {}, const std::function<void (double)>& progress = {}, bool onlyIfNewer = false);
 // The consent window as it shows (`found`: one already installed), for the shots; `answer` answers ensureReady's next

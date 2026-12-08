@@ -1276,6 +1276,18 @@ std::unique_ptr<juce::Component> makeSettingsPage() { return std::make_unique<Do
 // --- tests ---------------------------------------------------------------------------------------------------------------
 void setReleaseUrlForCheck (const juce::String& url) { releaseUrlOverride() = url; }
 void setFoldersForCheck (const juce::File& base) { checkBase() = base; }
+
+void setEnvForCheck (const char* name, const juce::String& value)
+{
+   #if JUCE_WINDOWS
+    SetEnvironmentVariableW (juce::String (name).toWideCharPointer(), value.isEmpty() ? nullptr : value.toWideCharPointer());
+   #else
+    if (value.isEmpty())
+        unsetenv (name);
+    else
+        setenv (name, value.toRawUTF8(), 1);
+   #endif
+}
 void answerConsentForCheck (int answer) { consentAnswer() = answer; }
 int runningProcessesForCheck() { return runningCount().load(); }
 

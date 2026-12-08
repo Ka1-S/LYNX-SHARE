@@ -125,16 +125,7 @@
         downloader::setFoldersForCheck (base);
         const auto linkFolder = folder.getChildFile ("Downloaded");
         analysesample::setLinkFolderForCheck (linkFolder);
-        const auto setEnv = [] (const char* name, const juce::String& value) {
-           #if JUCE_WINDOWS
-            SetEnvironmentVariableW (juce::String (name).toWideCharPointer(), value.isEmpty() ? nullptr : value.toWideCharPointer());
-           #else
-            if (value.isEmpty())
-                unsetenv (name);
-            else
-                setenv (name, value.toRawUTF8(), 1);
-           #endif
-        };
+        const auto setEnv = [] (const char* name, const juce::String& value) { downloader::setEnvForCheck (name, value); };
         {
             std::string why;
             check ("a link with a space is refused", ! downloader::validLink ("https://example.org/a b", &why), why);
@@ -476,11 +467,7 @@
             offline.setSong (makeNewProject());
             auto panel = analysesample::makePanel (offline, {});
             show (*panel);
-           #if JUCE_WINDOWS
-            SetEnvironmentVariableW (L"LYNX_FAKE_DOWNLOADER", L"hang");
-           #else
-            setenv ("LYNX_FAKE_DOWNLOADER", "hang", 1);
-           #endif
+            downloader::setEnvForCheck ("LYNX_FAKE_DOWNLOADER", "hang");
             analysesample::setLinkFolderForCheck (folder.getChildFile ("Downloaded"));
             analysesample::setLinkForCheck (*panel, "https://example.org/beats/page");
             analysesample::pressForCheck (*panel, "get");
@@ -488,11 +475,7 @@
             both (*panel, "panel-downloading");
             analysesample::pressForCheck (*panel, "get");
             settle (500);
-           #if JUCE_WINDOWS
-            SetEnvironmentVariableW (L"LYNX_FAKE_DOWNLOADER", nullptr);
-           #else
-            unsetenv ("LYNX_FAKE_DOWNLOADER");
-           #endif
+            downloader::setEnvForCheck ("LYNX_FAKE_DOWNLOADER", {});
             analysesample::setLinkFolderForCheck ({});
         }
         {
