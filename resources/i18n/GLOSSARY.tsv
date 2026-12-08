@@ -288,7 +288,7 @@ Delay	es	delay | retardo
 Delay	fr	delay | délai | retard
 Delay	de	Delay | Verzögerung
 Delay	it	delay | ritardo
-Delay	ru	дилей | задержка	doc: дилей (effect); the table uses задержка for delay times and most effect names (majority) - native review
+Delay	ru	дилей | дилея | дилеем | дилею | задержка	doc: дилей (effect); the table uses задержка for delay times and most effect names (majority) - native review
 Delay	pl	delay | opóźnienie
 Delay	tr	delay | gecikme
 Delay	ja	ディレイ | 遅延
@@ -331,7 +331,7 @@ Velocity	es	velocidad
 Velocity	fr	vélocité
 Velocity	de	Velocity
 Velocity	it	velocity
-Velocity	ru	velocity
+Velocity	ru	velocity | велосити
 Velocity	pl	velocity
 Velocity	tr	velocity
 Velocity	ja	ベロシティ
@@ -398,7 +398,7 @@ Dry	es	dry | seca | seco
 Dry	fr	dry | sec | sèche
 Dry	de	Dry | trockenes
 Dry	it	dry
-Dry	ru	dry | сухой
+Dry	ru	dry | сухой | сухого | сухим | сухая | сухие | сухих
 Dry	pl	dry | czysty
 Dry	tr	dry | kuru
 Dry	ja	ドライ
