@@ -10,6 +10,7 @@
         using namespace lynx;
         i18n::apply (lang);
         textFitLog().clear();
+        pluginthumbs::skipRenderingForChecks(); // (the picker below: no renderer child left to the checks after)
         {
             AudioEngine offline (false);
             MainComponent ui (offline, false);
