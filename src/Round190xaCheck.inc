@@ -345,9 +345,10 @@
                 downloader::saveSettings (s);
             }
             downloader::toolsFolder().createDirectory();
-            const auto linked = self.createSymbolicLink (downloader::ownProgram(), true);
+            // (a link to LYNX, or a copy where links need rights: Windows)
+            const auto linked = self.createSymbolicLink (downloader::ownProgram(), true) || self.copyFileTo (downloader::ownProgram());
             if (! linked || downloader::currentTool().source != downloader::Source::own)
-                log << "     the update offer: skipped (no link to LYNX could stand in for LYNX's copy here)\n";
+                log << "     the update offer: skipped (no link to or copy of LYNX could stand in for LYNX's copy here)\n";
             else
             {
                 analysesample::setLinkForCheck (*panel, "https://example.org/beats/changed");
@@ -454,13 +455,16 @@
             st.consent = true;
             downloader::saveSettings (st);
             downloader::toolsFolder().createDirectory();
-            juce::File::getSpecialLocation (juce::File::currentExecutableFile).createSymbolicLink (downloader::ownProgram(), true);
+            if (const auto self = juce::File::getSpecialLocation (juce::File::currentExecutableFile); ! self.createSymbolicLink (downloader::ownProgram(), true))
+                self.copyFileTo (downloader::ownProgram());
             // (Windows without the right to make links: the page then shows "Not installed")
+            downloader::setEnvForCheck ("LYNX_FAKE_DOWNLOADER", "ok"); // (the version query answers as the downloader)
             Backed page (downloader::makeSettingsPage());
             page.setSize (760, 420);
             show (page);
             settle (2500); // (the version query)
             both (page, "settings-installed");
+            downloader::setEnvForCheck ("LYNX_FAKE_DOWNLOADER", {});
         }
         // the panel while a page downloads, and the tune offer's notice
         {
@@ -468,6 +472,12 @@
             offline.setSong (makeNewProject());
             auto panel = analysesample::makePanel (offline, {});
             show (*panel);
+            // (LYNX itself as the downloader, through a custom path: no link needed, no consent window)
+            auto st2 = downloader::loadSettings();
+            st2.customPath = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName().toStdString();
+            st2.consent = true;
+            downloader::saveSettings (st2);
+            downloader::answerConsentForCheck (1);
             downloader::setEnvForCheck ("LYNX_FAKE_DOWNLOADER", "hang");
             analysesample::setLinkFolderForCheck (folder.getChildFile ("Downloaded"));
             analysesample::setLinkForCheck (*panel, "https://example.org/beats/page");
@@ -477,6 +487,7 @@
             analysesample::pressForCheck (*panel, "get");
             settle (500);
             downloader::setEnvForCheck ("LYNX_FAKE_DOWNLOADER", {});
+            downloader::answerConsentForCheck (-1);
             analysesample::setLinkFolderForCheck ({});
         }
         {
