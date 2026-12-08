@@ -164,7 +164,8 @@
                 for (const auto& r : rows)
                 {
                     hand += toolsguide::findItem (r.id) != nullptr ? 1 : 0;
-                    tools += r.group == toolsguide::Group::editing ? 1 : 0;
+                    // (the editing tools from the registry; round 190wr's hand-written audio clip tools are rows of the group too)
+                    tools += r.group == toolsguide::Group::editing && toolsguide::findItem (r.id) == nullptr ? 1 : 0;
                     gens += r.group == toolsguide::Group::instruments ? 1 : 0;
                     fxs += r.group == toolsguide::Group::effects ? 1 : 0;
                     if (r.group == toolsguide::Group::instruments || r.group == toolsguide::Group::effects)
