@@ -1516,7 +1516,7 @@ MainComponent::~MainComponent()
     PianoRollComponent::shortcutText = nullptr;
     PlaylistComponent::shortcutText = nullptr;
     saveUiSettings();
-    workspace.saveState();
+    workspace.saveState (true);
     // Round 190fc (0.1.27 RC blocker B1): the Simple workflow goes while everything its Host reaches still exists. As a
     // member it was destroyed after `workspace` (declared later, destroyed first), and its destructor leaves the style
     // (SimpleWorkflow::left): Host::setTitleAccessory then reached the destroyed Workspace's panel frames — an access

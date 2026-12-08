@@ -860,7 +860,7 @@ Workspace::Workspace()
 
 Workspace::~Workspace()
 {
-    saveState();
+    saveState (true);
     nativeFader.reset();
     peerWatch.reset();
     // the native child frames go before the main window's native window does
@@ -1946,12 +1946,14 @@ void Workspace::setPersistent (bool shouldPersist)
     persistent = shouldPersist;
 
     if (persistent && ! layoutReady)
-        pendingState = stateFile().loadFileAsString();
+        pendingState = (safewrite::flushPendingWrites(), stateFile().loadFileAsString()); // (round 190wv: a save still on its way lands first)
 }
 
-void Workspace::saveState()
+void Workspace::saveState (bool wait)
 {
     if (persistent && layoutReady)
-        safewrite::replaceWithText (stateFile(), getLayoutText());
+        safewrite::replaceWithTextLater (stateFile(), getLayoutText());
+    if (wait)
+        safewrite::flushPendingWrites();
 }
 } // namespace lynx

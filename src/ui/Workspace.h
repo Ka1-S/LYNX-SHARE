@@ -80,7 +80,9 @@ public:
 
     // Persistence of the current layout in the user settings (off for --snapshot).
     void setPersistent (bool shouldPersist);
-    void saveState();
+    // round 190wv (W4 P3): the layout file is written off the message thread (safewrite::replaceWithTextLater, ~0.3 s
+    // later); saveState (true) waits until it is on disk (shut-down)
+    void saveState (bool wait = false);
 
     // True while one of the detached windows is the active window.
     bool isDetachedWindowActive() const;
