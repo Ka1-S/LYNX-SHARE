@@ -214,6 +214,8 @@ def main() -> int:
     failed = 0
     rows = []
     for f in files:
+        if os.environ.get("LYNX_QUIETWAIT"):  # (a shared machine: a script that waits while a perf round measures)
+            subprocess.run([os.environ["LYNX_QUIETWAIT"]])
         row = run_one(a.app.resolve(), f, work, a.timeout, a.vcap_gb)
         rows.append(row)
         failed += 0 if row["ok"] else 1

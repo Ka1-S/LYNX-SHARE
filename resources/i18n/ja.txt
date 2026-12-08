@@ -14221,3 +14221,4 @@ countries: jp
 "Plugin scan: {0} shows a window (a licence or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "プラグインのスキャン: {0} がウィンドウ (ライセンスまたは初回起動) を表示して応答を待っています。応答するか、プラグインマネージャーでスキップしてください。"
 "Crash-prone plugins run in a separate process (LYNX)" = "クラッシュしやすいプラグインを別プロセスで実行 (LYNX)"
 "Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "このコンピューターで以前クラッシュしたプラグインと、LYNX のクラッシュレポートで特によくクラッシュする少数のプラグインは、専用のプロセスで実行されます。クラッシュしてもそのプラグインだけが閉じ、プロジェクトは閉じません。オフ (FL Studio と同じ): ブリッジにしない限り、すべてのプラグインは LYNX の中で実行されます。切り替えはここだけです。"
+"Cancelling... Your current project stays open." = "キャンセル中... 現在のプロジェクトは開いたままです。"

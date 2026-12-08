@@ -14221,3 +14221,4 @@ countries: cn sg
 "Plugin scan: {0} shows a window (a licence or first-run box) and waits for you. Answer it, or Skip in the Plugin manager." = "插件扫描：{0} 显示了一个窗口（许可证或首次运行）并在等待你。请响应该窗口，或在插件管理器中点击跳过。"
 "Crash-prone plugins run in a separate process (LYNX)" = "易崩溃的插件在单独的进程中运行 (LYNX)"
 "Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "曾在这台电脑上崩溃过的插件，以及在 LYNX 崩溃报告中最常崩溃的少数插件，会在自己的进程中运行，因此崩溃只会关闭该插件，而不会关闭你的项目。关闭时与 FL Studio 相同：除非设为桥接，所有插件都在 LYNX 内运行。只能在这里切换。"
+"Cancelling... Your current project stays open." = "正在取消... 当前项目保持打开。"

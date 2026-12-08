@@ -38,7 +38,11 @@ The short version of each release. The full notes, with measurements, known issu
   short silence at the start. MIDI import keeps the controllers (volume, pan, other CCs and pitch bend as event lanes)
   and the time-signature changes, and a MIDI file with only a tempo map opens. FL Studio project export writes the
   automation of FL's own plugins (Love Philter, Reeverb 2, LuxeVerb, Convolver, Patcher, native generators) back as FL
-  automation. Saving a project whose text holds a broken UTF-16 character (an FL comment) no longer fails.
+  automation. Saving a project whose text holds a broken UTF-16 character (an FL comment) no longer fails. The Master's
+  Apex Limiter goes to FL as a Fruity Limiter with its gain and ceiling; it was left out, so the exported song played
+  quieter (the demo Sunrise by 3.3 dB).
+- Opening a big project from another program (.flp, .als, .mid, .dawproject…) offers Cancel after a moment: the open ends
+  when the current step is done, and the project you had stays as it was.
 
 ## 0.1.34 beta
 

@@ -44,6 +44,19 @@ public:
             skipButton.setVisible (false);
         };
         addChildComponent (skipButton);
+        // round 190wx (0.1.35 robustness): a big file can take a while to read; after a moment the panel offers Cancel,
+        // which ends the open when the current step is done (the reading has no point to stop at in between), and the
+        // project you had stays as it was: nothing of the new one has reached the engine yet
+        cancelButton.setButtonText (tr ("Cancel"));
+        cancelButton.setComponentID ("projectLoading.cancel");
+        cancelButton.onClick = [this] {
+            cancelled = true;
+            abort = true;
+            cancelButton.setEnabled (false);
+            statusText = tr ("Cancelling... Your current project stays open.");
+            repaint();
+        };
+        addChildComponent (cancelButton);
         startScan();
         startTimerHz (30);
     }
@@ -94,6 +107,7 @@ public:
     {
         const auto box = panelBounds().reduced (20, 16);
         skipButton.setBounds (box.getRight() - 170, box.getBottom() - 26, 170, 26);
+        cancelButton.setBounds (box.getRight() - 110, box.getBottom() - 26, 110, 26);
     }
     void mouseDown (const juce::MouseEvent&) override {}
     bool keyPressed (const juce::KeyPress&) override { return true; } // nothing reaches the project being replaced
@@ -111,7 +125,7 @@ private:
 
     juce::Rectangle<int> panelBounds() const
     {
-        return juce::Rectangle<int> (0, 0, juce::jmin (480, getWidth() - 32), slowWait ? 158 : 104).withCentre (getLocalBounds().getCentre());
+        return juce::Rectangle<int> (0, 0, juce::jmin (480, getWidth() - 32), slowWait ? 158 : cancelButton.isVisible() ? 140 : 104).withCentre (getLocalBounds().getCentre());
     }
 
     // 1. the project's plugins LYNX doesn't know yet, and has not searched for already: a scan of just their files
@@ -222,6 +236,24 @@ private:
     {
         if (auto* parent = getParentComponent(); parent != nullptr && getBounds() != parent->getLocalBounds())
             setBounds (parent->getLocalBounds()); // (the main window may still be settling its size at start-up)
+        // (round 190wx) Cancel: offered while the project is read and its plugins looked for, after a moment
+        const auto early = step == Step::scanning || step == Step::preparing;
+        if (early && ! cancelButton.isVisible() && std::chrono::steady_clock::now() - opened > cancelAfter)
+        {
+            cancelButton.setVisible (true);
+            resized();
+            repaint();
+        }
+        if (cancelled && early && stageDone)
+        {
+            if (worker.joinable())
+                worker.join();
+            if (resumeBackground)
+                engine.getPluginHost().startBackgroundScan();
+            resumeBackground = false;
+            finishCancelled();
+            return;
+        }
         if (step == Step::scanning && stageDone)
             startPrepare();
         else if (step == Step::preparing && stageDone)
@@ -233,6 +265,8 @@ private:
                 return;
             }
             step = Step::modules;
+            cancelButton.setVisible (false);
+            resized();
             modulesWaitStarted = std::chrono::steady_clock::now();
             loadtrace::stage (0.55, 0.90, TR_NOOP ("Loading plugins..."), TR_NOOP ("Loading {0}... {1}/{2}"));
             refresh();
@@ -307,12 +341,24 @@ private:
         const auto target = loadtrace::progress();
         shown = juce::jmax (shown, target);
         const auto st = loadtrace::status();
-        statusText = juce::String::fromUTF8 (loadtrace::describe (st, [] (const std::string& s) { return tr (juce::String::fromUTF8 (s.c_str())).toStdString(); }).c_str());
+        statusText = cancelled ? tr ("Cancelling... Your current project stays open.")
+                               : juce::String::fromUTF8 (loadtrace::describe (st, [] (const std::string& s) { return tr (juce::String::fromUTF8 (s.c_str())).toStdString(); }).c_str());
         repaint();
         // the next plugin blocks this thread: paint now, not when the message queue happens to be empty
         if (step == Step::plugins || step == Step::finishing)
             if (auto* peer = getPeer())
                 peer->performAnyPendingRepaintsNow();
+    }
+
+    // (round 190wx) the open was cancelled: no project replaced, no message (the user asked for it)
+    void finishCancelled()
+    {
+        engine.getPluginHost().onInstantiate = nullptr;
+        step = Step::finished;
+        stopTimer();
+        loadtrace::end();
+        running = false;
+        delete this;
     }
 
     void finish (bool ok, const juce::String& error)
@@ -342,7 +388,10 @@ private:
     Step step = Step::scanning;
     double shown = 0.0;
     std::vector<FlpPluginUse> allUses;
-    juce::TextButton skipButton;
+    juce::TextButton skipButton, cancelButton;
+    bool cancelled = false;
+    const std::chrono::steady_clock::time_point opened = std::chrono::steady_clock::now();
+    static constexpr std::chrono::milliseconds cancelAfter { 1500 };
     bool slowWait = false;
     std::chrono::steady_clock::time_point modulesWaitStarted = std::chrono::steady_clock::now();
     int created = 0; // hosted plugins created so far
