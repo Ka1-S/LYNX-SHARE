@@ -171,16 +171,18 @@ def contact_sheet(res: dict, out: Path, shots_root: Path | None) -> None:
         sheet.save(out / "worst.png")
 
 
-def write_outputs(res: dict, out: Path, root: Path, build: str, date: str, card: bool) -> None:
+def write_outputs(res: dict, out: Path, root: Path, build: str, date: str, card: bool, scale: float = 1.0) -> None:
     out.mkdir(parents=True, exist_ok=True)
+    # a run at another UI scale keeps its own per-item files (textfit@150.json), so it never overwrites the 100 % evidence
+    fn = "textfit.json" if not scale or abs(scale - 1.0) < 1e-6 else f"textfit@{int(round(scale * 100))}.json"
     al.write_json(out / "textfit.json", dict(res, tool=TOOL, build=build, date=date, machine=al.machine()))
     cmap = c_items(root)
     for l, v in res["languages"].items():
-        al.write_json(al.evidence_dir(f"K-lang-{l}", root) / "textfit.json", dict(v, lang=l, tool=TOOL, build=build, date=date))
+        al.write_json(al.evidence_dir(f"K-lang-{l}", root) / fn, dict(v, lang=l, tool=TOOL, build=build, date=date))
     for w, v in res["windows"].items():
         cid = cmap.get(re.sub(r"[^a-z0-9]", "", w.lower()))
         if cid:
-            al.write_json(al.evidence_dir(cid, root) / "textfit.json", dict(v, window=w, tool=TOOL, build=build, date=date))
+            al.write_json(al.evidence_dir(cid, root) / fn, dict(v, window=w, tool=TOOL, build=build, date=date))
     for l, v in sorted(res["languages"].items()):
         print(f"{l:8} cuts {v['cuts']:4}  score {v['score']}  " + " ".join(f"{w}:{n}" for w, n in v["windows"].items() if n))
     for w, v in sorted(res["windows"].items()):
@@ -247,7 +249,9 @@ def main() -> None:
     if a.selftest:
         selftest()
     root = Path(a.root)
-    build, date = al.git_build(binary=a.app), al.today()
+    # the build of the numbers is the LYNX binary's (<binary>.commit), not this checkout's: resolve the binary first
+    app_bin = Path(a.app) if a.app else (None if a.logs else al.find_binary("LYNX"))
+    build, date = al.git_build(binary=str(app_bin) if app_bin else None), al.today()
     out = Path(a.out) if a.out else root / "evidence" / "K" / "_shared" / f"textfit-{build}"
     langs = LANGS if a.langs == "all" else a.langs.split(",")
     if a.logs:
@@ -265,7 +269,7 @@ def main() -> None:
         rows = read_logs([out / "runs"])
         shots = out / "runs"
     res = analyse(rows, langs)
-    write_outputs(res, out, root, build, date, a.card_lines)
+    write_outputs(res, out, root, build, date, a.card_lines, a.scale or 1.0)
     contact_sheet(res, out, shots)
 
 
