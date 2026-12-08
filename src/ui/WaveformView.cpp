@@ -1,6 +1,7 @@
 #include "ui/WaveformView.h"
 #include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "engine/SafeWrite.h"
+#include "engine/SampleLibrary.h" // (round 190wv: Job::build's own library)
 
 #include "core/SamplerPage.h"
 #include "core/Spectrogram.h"
