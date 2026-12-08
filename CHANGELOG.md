@@ -11,7 +11,8 @@ The short version of each release. The full notes, with measurements, known issu
   the same timing pieces as the whole song, so its automated sounds change at the same moments. A release gate now
   freezes Thief and the Late Bus demo every version (`scripts/freeze-null-gate.sh`).
 - Split stem export with a peak / formula controller or Master automation renders the shared mix once instead of once
-  per insert (about 50× faster on such projects), and every stem still sounds as its own render.
+  per insert, so each stem is the insert as it plays in the mix: FL's "Right Night feeling" demo (46 inserts) took 50
+  minutes, now 3; "Inner Days" (12 inserts) 4.5 minutes, now 37 seconds.
 - Long analyses no longer freeze the window: tempo detection, auto-warp (the Audio editor, the Playlist's Stretch
   markers, a drop that warps a loop), every slicer (the Channel rack's Slice and Slice to Drum Rack, Slice to New MIDI
   Track, the Audio editor's auto-slicing, Fruity Slicer, Slicex) and the Simple layout's key detection of a dropped loop
