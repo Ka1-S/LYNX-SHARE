@@ -14212,3 +14212,5 @@ countries: pl
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} używa LYNX SHARE {1}: zaktualizuj go, aby efekt Diptych pozostał zsynchronizowany"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "Gospodarz używa LYNX SHARE {0}: poproś gospodarza o aktualizację, aby efekt Diptych pozostał zsynchronizowany"
 "The Diptych effect is missing there too." = "Efektu Diptych też tam brakuje."
+"Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}" = "W tej wersji eksport może odtwarzać te kanały w trybie odtwarzania, a nie w trybie renderowania, w którym eksportuje je FL: {0}"
+"Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}" = "W tej wersji opóźnienie Pitch shift nie jest kompensowane (jego dźwięk spóźnia się o około połowę Window): {0}"

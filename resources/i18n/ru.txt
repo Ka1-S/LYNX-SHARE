@@ -14212,3 +14212,5 @@ countries: ru by kz
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} использует LYNX SHARE {1}: обновите его, чтобы эффект Diptych оставался синхронным"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "Хост использует LYNX SHARE {0}: попросите хоста обновить его, чтобы эффект Diptych оставался синхронным"
 "The Diptych effect is missing there too." = "Эффекта Diptych там тоже нет."
+"Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}" = "В этой версии экспорт может играть эти каналы в режиме воспроизведения, а не в режиме рендера, с которым их экспортирует FL: {0}"
+"Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}" = "В этой версии задержка Pitch shift не компенсируется (его звук запаздывает примерно на половину Window): {0}"

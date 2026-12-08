@@ -11753,8 +11753,8 @@ private:
             const auto rels = lynx::olderlynx::releases();
             if (oscParam < 0)
                 rollup032Result = "ERROR set-up: no 3x Osc FL target";
-            else if (song.channels[(std::size_t) first].engineRev != 6 || song.channels[(std::size_t) fontChannel].engineRev != 6) // (round 190qo: 5, issue #271's slide velocity; round 190qz: 6)
-                rollup032Result = "ERROR set-up: a new channel is not at revision 6";
+            else if (song.channels[(std::size_t) first].engineRev != 8 || song.channels[(std::size_t) fontChannel].engineRev != 8) // (round 190qo: 5, issue #271's slide velocity; round 190qz: 6; round 190wv: 8)
+                rollup032Result = "ERROR set-up: a new channel is not at revision 8";
             else if (rels.size() != 6 || rels[0] != "0.1.33" || rels[1] != "0.1.32" || rels[2] != "0.1.31" || rels[3] != "0.1.30" || rels[4] != "0.1.28" || rels[5] != "0.1.27") // (rollup 0.1.34, round 190vo: 0.1.33 first)
                 rollup032Result = "ERROR the release list: " + rels.joinIntoString (" ");
             for (const auto* release : { "0.1.31", "0.1.30", "0.1.28" })

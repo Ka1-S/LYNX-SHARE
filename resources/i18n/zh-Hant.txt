@@ -14212,3 +14212,5 @@ countries: tw hk mo
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} 使用的是 LYNX SHARE {1}：請更新，讓 Diptych 效果器保持同步"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "主持人使用的是 LYNX SHARE {0}：請主持人更新，讓 Diptych 效果器保持同步"
 "The Diptych effect is missing there too." = "對方的版本也沒有 Diptych 效果器。"
+"Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}" = "在此版本中,匯出時這些通道可能以播放模式發聲,而不是 FL 匯出時使用的算繪模式: {0}"
+"Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}" = "此版本不補償 Pitch shift 的延遲 (其聲音約晚 Window 的一半): {0}"

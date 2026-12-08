@@ -27,5 +27,37 @@
         check ("a lone request is written by itself after the pause", file.loadFileAsString() == "after");
         check ("a flush with nothing pending returns at once", lynx::safewrite::flushPendingWrites (50));
         dir.deleteRecursively();
+
+        // the copy for 0.1.33 (File > Save a copy for an older LYNX): the two revisions this round adds are named, and the
+        // copy is written at the revisions 0.1.33 plays (channels 6, slots 3)
+        {
+            using namespace lynx;
+            auto song = Song::makeDefault();
+            ChannelDef sy;
+            sy.name = "Sytrus 190wv";
+            sy.instrument = InstrumentKind::sytrus;
+            song.channels.push_back (sy);
+            song.mixer[1].effects = { makeEffectSlot (EffectKind::pitchShift) };
+            const auto copy = olderlynx::forRelease (song, "0.1.33");
+            juce::String text;
+            for (const auto& l : copy.lost)
+                text << juce::String::fromUTF8 (l.text).replace ("{0}", l.detail) << " | ";
+            const auto has = [&copy] (const char* begin) {
+                return std::count_if (copy.lost.begin(), copy.lost.end(), [begin] (const auto& l) { return juce::String (l.text).startsWith (begin); }) == 1;
+            };
+            check ("the copy for 0.1.33 names the render-mode channel", copy.ok && has ("Exports can play these channels in their playback mode"), text);
+            check ("the copy for 0.1.33 names the Pitch shift", has ("Pitch shift's delay is not compensated"), text);
+            const auto root = juce::JSON::parse (copy.json);
+            int maxChannel = 0, maxSlot = 0;
+            if (const auto* cs = root["channels"].getArray())
+                for (const auto& c : *cs)
+                    maxChannel = std::max (maxChannel, (int) c["engineRev"]);
+            if (const auto* fx = root["mixer"][1]["effects"].getArray())
+                for (const auto& e : *fx)
+                    maxSlot = std::max (maxSlot, (int) e["engineRev"]);
+            check ("the copy is written at revisions 0.1.33 plays", maxChannel == 6 && maxSlot == 3, juce::String (maxChannel) + " / " + juce::String (maxSlot));
+            const auto plain = olderlynx::forRelease (Song::makeDefault(), "0.1.33");
+            check ("no line for the default song", plain.ok && plain.lost.empty(), juce::String ((int) plain.lost.size()));
+        }
         return result;
     }

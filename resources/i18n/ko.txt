@@ -14212,3 +14212,5 @@ countries: kr
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0}님이 LYNX SHARE {1}을(를) 사용 중입니다. Diptych 이펙트가 맞춰지도록 업데이트하세요"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "호스트가 LYNX SHARE {0}을(를) 사용 중입니다. Diptych 이펙트가 맞춰지도록 호스트에게 업데이트를 요청하세요"
 "The Diptych effect is missing there too." = "그쪽에는 Diptych 이펙트도 없습니다."
+"Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}" = "이 릴리스에서는 내보내기 시 이 채널들이 FL이 내보낼 때 쓰는 렌더 모드가 아니라 재생 모드로 연주될 수 있습니다: {0}"
+"Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}" = "이 릴리스에서는 Pitch shift의 지연이 보정되지 않습니다 (소리가 Window의 약 절반만큼 늦게 나옵니다): {0}"
