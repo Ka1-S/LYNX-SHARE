@@ -503,6 +503,17 @@ int main (int argc, char** argv)
 #endif
     renderer.setProfiling (profile);
 
+    // round 190wp: like the app's export (ExportOptions::trimPdc, on by default) and FL's render, the latency the Master
+    // output carries (the effects' look-ahead: Fruity Limiter 2 ms, Maximus's LMH delay) is cut from the start, so the
+    // file lines up with the project's timeline; the render runs that much longer so the length stays the same.
+    // LYNX_PDC_TRIM=0: the old file (the reported latency left in it: W1's 88 / 153-sample "lags" against FL)
+    const bool pdcTrimOn = std::getenv ("LYNX_PDC_TRIM") == nullptr || std::getenv ("LYNX_PDC_TRIM")[0] != '0';
+    const auto pdcTrim = pdcTrimOn ? (std::size_t) std::max (0, state->pdc.total) : 0;
+    const auto keptSamples = totalSamples;
+    totalSamples += pdcTrim;
+    if (pdcTrim > 0)
+        std::printf ("PDC trim: %zu samples (the Master's reported latency; LYNX_PDC_TRIM=0 keeps it)\n", pdcTrim);
+
     std::vector<float> left (totalSamples), right (totalSamples);
     // the units whose latency is only known after their first block (the app then re-plans PDC once)
     const auto latenciesBefore = state->currentLatencies();
@@ -666,6 +677,13 @@ int main (int argc, char** argv)
             for (std::size_t c = 0; c < state->instruments.size(); ++c)
                 if (const auto& i = state->instruments[c]; i != nullptr && i->pitchShiftersHeld() > 0)
                     std::printf ("  shifters %2zu %-28s %d\n", c, song.channels[c].name.c_str(), i->pitchShiftersHeld());
+    }
+
+    if (pdcTrim > 0)
+    {
+        left.erase (left.begin(), left.begin() + (std::ptrdiff_t) pdcTrim);
+        right.erase (right.begin(), right.begin() + (std::ptrdiff_t) pdcTrim);
+        totalSamples = keptSamples;
     }
 
     // LYNX_RAW=path: also write the un-normalized float samples (L block then R block), for bit-exact comparisons

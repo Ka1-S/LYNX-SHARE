@@ -1,7 +1,8 @@
 #pragma once
 
 // Minimal WAV reader (PCM 8/16/24/32 and float 32, WavPack, FL's Ogg Vorbis: Ogg-in-WAV and .ogg, and MP3, decoded as
-// the app decodes them, core/OggVorbis.h and core/Mp3Decoder.h) for the tools and tests. The app uses JUCE's readers for the rest (FLAC…).
+// the app decodes them, core/OggVorbis.h and core/Mp3Decoder.h; FLAC since round 190wp, FlacRead.h) for the tools and
+// tests. The app uses JUCE's readers for the rest.
 
 #include <algorithm>
 #include <cstdint>
@@ -17,6 +18,7 @@
 #include "core/Mp3Decoder.h"
 #include "core/OggVorbis.h"
 #include "core/WavPack.h"
+#include "FlacRead.h"
 
 namespace lynx::tools
 {
@@ -40,6 +42,19 @@ inline std::shared_ptr<const SampleData> readWav (const std::string& path)
         out->left = std::move (audio.channels[0]);
         if (audio.channels.size() > 1)
             out->right = std::move (audio.channels[1]);
+        return out;
+    }
+
+    // FLAC (round 190wp: FL's factory kits in Packs/Drums/Kits/Jayce Lewis are .flac; the app reads them with JUCE)
+    if (looksLikeFlac (d.data(), d.size()))
+    {
+        auto out = std::make_shared<SampleData>();
+        std::vector<std::vector<float>> channels;
+        if (! decodeFlac (d.data(), d.size(), channels, out->sampleRate) || channels.empty())
+            return nullptr;
+        out->left = std::move (channels[0]);
+        if (channels.size() > 1)
+            out->right = std::move (channels[1]);
         return out;
     }
 
