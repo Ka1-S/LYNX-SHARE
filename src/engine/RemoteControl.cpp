@@ -6,6 +6,7 @@
 #endif
 
 #include "engine/RemoteControl.h"
+#include "engine/SafeText.h"
 #include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "engine/AudioEngine.h"
 #include "engine/RemotePluginControl.h"
@@ -55,7 +56,7 @@ juce::var object (std::initializer_list<Field> fields)
     return result;
 }
 
-juce::String text (const std::string& value) { return juce::String::fromUTF8 (value.c_str()); }
+juce::String text (const std::string& value) { return lynx::utf8text::toJuce (value); }
 juce::var success (juce::var result) { return object ({ { "ok", true }, { "result", std::move (result) } }); }
 juce::var failure (const juce::String& error, const juce::String& code = "invalid", bool uncertain = false)
 {

@@ -1,4 +1,5 @@
 #include "engine/MidiFileIo.h"
+#include "engine/SafeText.h"
 #include "core/SafeLimits.h"
 #include "ui/I18n.h"
 #include "engine/SafeWrite.h"
@@ -86,7 +87,7 @@ void addKeySignatures (juce::MidiMessageSequence& tempo, const Pattern& pattern,
     {
         const auto [sharps, minor] = keyregions::midiSignature (key);
         tempo.addEvent (juce::MidiMessage::keySignatureMetaEvent (sharps, minor != 0), (double) tick);
-        tempo.addEvent (juce::MidiMessage::textMetaEvent (6, juce::String::fromUTF8 (keyregions::midiKeyText (key).c_str())), (double) tick);
+        tempo.addEvent (juce::MidiMessage::textMetaEvent (6, lynx::utf8text::toJuce (keyregions::midiKeyText (key))), (double) tick);
     }
 }
 
@@ -559,7 +560,7 @@ juce::MemoryBlock writeNotes (const Song& song, const std::vector<Note>& notes, 
     tempo.addEvent (juce::MidiMessage::tempoMetaEvent (juce::roundToInt (60'000'000.0 / juce::jmax (1.0, song.bpm))), 0.0);
     tempo.addEvent (juce::MidiMessage::timeSignatureMetaEvent (juce::jmax (1, song.beatsPerBar), meterUnit (song.beatUnit)), 0.0);
     midi.addTrack (tempo);
-    seq.addEvent (juce::MidiMessage::textMetaEvent (3, juce::String::fromUTF8 (trackName.c_str())), 0.0);
+    seq.addEvent (juce::MidiMessage::textMetaEvent (3, lynx::utf8text::toJuce (trackName)), 0.0);
     seq.sort();
     seq.updateMatchedPairs();
     midi.addTrack (seq);
@@ -645,7 +646,7 @@ bool writeMidi (const Song& song, int patternIndex, const juce::File& file, juce
         if (seq.getNumEvents() == 0) // (round 190rm: the track's name first, before its notes at tick 0, as SMF readers expect)
         {
             const auto name = n.channel >= 0 && n.channel < (int) song.channels.size() ? song.channels[(std::size_t) n.channel].name : std::string ("Channel");
-            seq.addEvent (juce::MidiMessage::textMetaEvent (3, juce::String::fromUTF8 (name.c_str())), 0.0);
+            seq.addEvent (juce::MidiMessage::textMetaEvent (3, lynx::utf8text::toJuce (name)), 0.0);
         }
         const auto velocity = (juce::uint8) juce::jlimit (1, 127, juce::roundToInt (n.velocity * 127.0f));
         const auto midiChannel = juce::jlimit (1, 16, n.colour + 1); // FL: the note colour is the MIDI channel

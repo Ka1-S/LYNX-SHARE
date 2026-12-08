@@ -1,4 +1,5 @@
 #include "engine/SessionPack.h"
+#include "engine/SafeText.h"
 #include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 
 #include <mutex>
@@ -26,7 +27,7 @@ namespace lynx::sessionpack
 {
 namespace
 {
-juce::String str (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String str (const std::string& s) { return lynx::utf8text::toJuce (s); }
 std::string utf8 (const juce::String& s) { return s.toStdString(); }
 
 juce::String colourHex (std::uint32_t c) { return juce::String::toHexString ((juce::int64) (c & 0xFFFFFF)).paddedLeft ('0', 6); }

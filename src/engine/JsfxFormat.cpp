@@ -1,4 +1,5 @@
 #include "engine/JsfxFormat.h"
+#include "engine/SafeText.h"
 #include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "core/Utf8Path.h"
 #include "engine/SafeWrite.h"
@@ -34,7 +35,7 @@ constexpr bool caseInsensitivePaths = false;
 #endif
 
 std::string utf8 (const juce::String& s) { return s.toStdString(); }
-juce::String fromUtf8 (const char* s) { return s != nullptr ? juce::String::fromUTF8 (s) : juce::String(); }
+juce::String fromUtf8 (const char* s) { return s != nullptr ? lynx::utf8text::toJuce (s) : juce::String(); }
 
 // --- logs -------------------------------------------------------------------------------------------------------------
 // ysfx reports through its config's reporter; LYNX keeps the errors of a compile (they become the failure message)
@@ -1292,7 +1293,7 @@ juce::String selfTest (const juce::File& reportFolder)
     catch (const std::exception& e)
     {
         temp.deleteRecursively();
-        return "ERROR " + juce::String::fromUTF8 (e.what());
+        return "ERROR " + lynx::utf8text::toJuce (e.what());
     }
     if (reportFolder != juce::File())
         safewrite::replaceWithText (reportFolder.getChildFile ("jsfx-selftest.txt"), notes.joinIntoString ("\n") + "\n");

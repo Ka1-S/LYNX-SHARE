@@ -1,4 +1,6 @@
 #include "engine/LiveSessions.h"
+#include "engine/SafeText.h"
+#include "engine/RemoteJsonLimits.h"
 #include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "engine/SafeWrite.h"
 
@@ -78,7 +80,7 @@ std::set<live::Key> keysFromVar (const juce::var& v)
     return out;
 }
 
-juce::String str (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String str (const std::string& s) { return lynx::utf8text::toJuce (s); }
 std::string utf8 (const juce::String& s) { return s.toStdString(); }
 
 std::uint32_t colourOf (std::uint32_t tag)
@@ -851,6 +853,9 @@ void LiveSessionManager::handleEvent (const livelink::Event& e)
     using T = livelink::Event::Type;
     if (e.type == T::text)
     {
+        // round 190wx (W6-I-2): only canonical UTF-8 reaches JUCE (LiveLink already closes on a frame that is not)
+        if (! remote_json::canonicalUtf8 (e.text))
+            return;
         const auto ctl = lynx::safejson::parse (str (e.text));
         const auto type = ctl["type"].toString();
         if (type == "welcome")

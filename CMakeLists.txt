@@ -1022,6 +1022,16 @@ if(LYNX_BUILD_APP)
             target_link_libraries(lynx_remote_project_tests PRIVATE bcrypt advapi32)
         endif()
         add_test(NAME lynx_remote_project_tests COMMAND lynx_remote_project_tests)
+        # round 190wx (W6-I-2): outside UTF-8 through JUCE's text, a sanitizer regression test (the hostile relay's frame)
+        add_executable(lynx_utf8_text_tests tests/Utf8TextJuceTests.cpp)
+        target_include_directories(lynx_utf8_text_tests PRIVATE src)
+        target_compile_definitions(lynx_utf8_text_tests PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0
+            JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
+        target_link_libraries(lynx_utf8_text_tests PRIVATE juce::juce_core)
+        if(WIN32)
+            target_link_libraries(lynx_utf8_text_tests PRIVATE bcrypt advapi32)
+        endif()
+        add_test(NAME lynx_utf8_text_tests COMMAND lynx_utf8_text_tests)
         # round 190nz (issue #232 stage 2): the cross-window clipboard's documents and side file
         add_executable(lynx_crossclipboard_tests
             tests/CrossClipboardTests.cpp

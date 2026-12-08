@@ -1,4 +1,5 @@
 #include "engine/FileSort.h"
+#include "engine/SafeText.h"
 #include "core/SafeLimits.h"
 #include "engine/SampleLibrary.h"
 #include "core/FlSettings.h"
@@ -906,7 +907,7 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStretchedSpan (const juce::
         return nullptr;
     if (! stretchBakesPitch (method, options.modes))
         semitones = 0.0;
-    const auto key = path + "|span|" + juce::String::fromUTF8 (variantKey.c_str()) + "|" + juce::String (ratio, 10) + "|"
+    const auto key = path + "|span|" + lynx::utf8text::toJuce (variantKey) + "|" + juce::String (ratio, 10) + "|"
                      + juce::String ((int) method) + (semitones != 0.0 ? "|st" + juce::String (semitones, 6) : juce::String())
                      + juce::String (stretchOptionsKey (options, method));
     auto& shared = sharedCache();

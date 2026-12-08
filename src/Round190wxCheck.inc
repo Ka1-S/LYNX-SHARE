@@ -96,5 +96,23 @@
             check ("the crash service's top plugins are crash-prone", pluginIsCrashProne ("Vital") && pluginIsCrashProne ("Serum 2") && pluginIsCrashProne ("DecentSampler"));
             check ("an ordinary plugin is not", ! pluginIsCrashProne ("LYNX Test Synth"));
         }
+        // 7. W6-I-2: the hostile relay's control frame (a "welcome" named with 256 overlong 'A's, 0xC1 0x81). The session
+        // read it with the length-less fromUTF8, which wrote past its buffer (ASan: heap-buffer-overflow); now the session
+        // drops it, and any such text that is converted is repaired (U+FFFD) and bounded. Run this in a LYNX_SANITIZE build.
+        {
+            std::string name;
+            for (int i = 0; i < 256; ++i)
+                name += "\xC1\x81";
+            const std::string frame = R"({"type":"welcome","peer":2,"peers":[1,2],"name":")" + name + R"("})";
+            check ("the relay's non-UTF-8 control frame is dropped before JSON", ! remote_json::canonicalUtf8 (frame));
+            juce::var ctl;
+            const auto parsed = safejson::parse (utf8text::toJuce (frame), ctl);
+            const auto got = ctl["name"].toString();
+            check ("converted anyway, it reads as text with a replacement character per bad byte",
+                   parsed.wasOk() && ctl["type"].toString() == "welcome" && got.length() == 512 && got.containsOnly (juce::String::charToString (0xFFFD)),
+                   juce::String (got.length()));
+            const std::string withNul ("ab\0cd", 5);
+            check ("text stops at a NUL as before", utf8text::toJuce (withNul) == "ab" && utf8text::toJuce ((const char*) nullptr).isEmpty());
+        }
         return result;
     }

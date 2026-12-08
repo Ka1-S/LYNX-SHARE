@@ -1,4 +1,5 @@
 #include "engine/Vst2Format.h"
+#include "engine/SafeText.h"
 
 #include <array>
 #include <atomic>
@@ -158,7 +159,7 @@ juce::String dispatcherText (abi::Effect* e, std::int32_t opcode, std::int32_t i
     char text[512] {};
     e->dispatcher (e, opcode, index, 0, text, 0.0f);
     text[sizeof (text) - 1] = 0;
-    return juce::String::fromUTF8 (text).trim();
+    return lynx::utf8text::toJuce (text).trim();
 }
 
 // Opens one plugin of the file (the shell sub-plugin `shellId`, or the plain plugin with 0); nullptr if it isn't a VST2.
@@ -447,7 +448,10 @@ public:
     {
         char text[256] {};
         if (effect->dispatcher (effect, abi::getProgramNameIndexed, index, -1, text, 0.0f) != 0)
-            return juce::String::fromUTF8 (text);
+        {
+            text[sizeof (text) - 1] = 0; // (a plugin may fill the whole buffer)
+            return lynx::utf8text::toJuce (text);
+        }
         return index == getCurrentProgram() ? dispatcherText (effect, abi::getProgramName) : juce::String();
     }
     void changeProgramName (int, const juce::String&) override {}
@@ -609,7 +613,7 @@ private:
         if (effect.dispatcher (&effect, input ? abi::getInputProperties : abi::getOutputProperties, channel, 0, &pin, 0.0f) != 0)
         {
             pin.label[63] = 0;
-            const auto text = juce::String::fromUTF8 (pin.label).trim();
+            const auto text = lynx::utf8text::toJuce (pin.label).trim();
             return { text.isNotEmpty() ? text : fallback, (pin.flags & 1) != 0 };
         }
         return { fallback, true };
@@ -810,7 +814,8 @@ void Vst2PluginFormat::findAllTypesForFile (juce::OwnedArray<juce::PluginDescrip
             const auto id = (std::int32_t) effect->dispatcher (effect, abi::shellGetNextPlugin, 0, 0, name, 0.0f);
             if (id == 0)
                 break;
-            ids.push_back ({ id, juce::String::fromUTF8 (name).trim() });
+            name[sizeof (name) - 1] = 0;
+            ids.push_back ({ id, lynx::utf8text::toJuce (name).trim() });
         }
         closeEffect (effect);
         for (const auto& [id, name] : ids)

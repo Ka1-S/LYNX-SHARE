@@ -1,6 +1,7 @@
 // Issue #366 (round 190tp): the files on the system clipboard (platform/OsClipboardFiles.h). A file of its own: X11's
 // headers define Status, None, Bool... as macros, which clash with LYNX's own names.
 #include "platform/OsClipboardFiles.h"
+#include "engine/SafeText.h"
 
 #include "core/OsPaste.h"
 #include "platform/Paths.h"
@@ -125,7 +126,7 @@ X11Read readX11 (bool wantFiles)
         const auto text = requestTarget (display, clipboard, target);
         const auto paths = ospaste::pathsOfText (text.toStdString());
         for (const auto& p : paths)
-            out.files.add (juce::String::fromUTF8 (p.c_str()));
+            out.files.add (lynx::utf8text::toJuce (p));
         if (! out.files.isEmpty())
             break;
     }
@@ -217,7 +218,7 @@ juce::StringArray filesOfText (const juce::String& text)
     if (text.length() > 1 << 20)
         return out;
     for (const auto& p : ospaste::pathsOfText (text.toStdString()))
-        out.add (juce::String::fromUTF8 (p.c_str()));
+        out.add (lynx::utf8text::toJuce (p));
     return existingOnly (out).size() == out.size() ? out : juce::StringArray(); // (all of them files, or it is text)
 }
 

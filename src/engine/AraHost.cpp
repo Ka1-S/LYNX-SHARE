@@ -12,6 +12,7 @@
 //    same edit (restoreObjectsFromArchive, ARA 2.0 Final).
 
 #include "engine/AraHost.h"
+#include "engine/SafeText.h"
 
 #include "core/AraRegions.h"
 #include "core/Instruments.h"
@@ -828,11 +829,11 @@ void AraHost::sync (const Song& song, double sampleRate)
 
     for (const auto& [pluginId, indices] : byPlugin)
     {
-        auto description = impl->plugins.find (juce::String::fromUTF8 (pluginId.c_str()));
+        auto description = impl->plugins.find (lynx::utf8text::toJuce (pluginId));
         if (description == nullptr)
         {
             // (not failed for good: the plugin list may still be loading, or a scan may add it; asked again next time)
-            error = juce::String::fromUTF8 (song.channels[(std::size_t) indices.front()].ara.pluginName.c_str()) + ": not installed";
+            error = lynx::utf8text::toJuce (song.channels[(std::size_t) indices.front()].ara.pluginName) + ": not installed";
             logLine (error);
             continue;
         }
@@ -884,7 +885,7 @@ void AraHost::sync (const Song& song, double sampleRate)
                     slot = std::make_unique<Chan>();
                     if (! impl->makeChannel (*doc, *slot, def, order))
                     {
-                        logLine ("channel " + juce::String::fromUTF8 (def.name.c_str()) + ": its sample is not loaded (" + juce::String::fromUTF8 (def.samplePath.c_str()) + ")");
+                        logLine ("channel " + lynx::utf8text::toJuce (def.name) + ": its sample is not loaded (" + lynx::utf8text::toJuce (def.samplePath) + ")");
                         doc->channels.erase (def.uid);
                         continue;
                     }
@@ -904,7 +905,7 @@ void AraHost::sync (const Song& song, double sampleRate)
                     if (it->pluginId == pluginId)
                     {
                         juce::MemoryOutputStream decoded;
-                        if (juce::Base64::convertFromBase64 (decoded, juce::String::fromUTF8 (it->archive.c_str())))
+                        if (juce::Base64::convertFromBase64 (decoded, lynx::utf8text::toJuce (it->archive)))
                         {
                             ArchiveIn block;
                             block.data = juce::MemoryBlock (decoded.getData(), decoded.getDataSize());
@@ -959,7 +960,7 @@ void AraHost::sync (const Song& song, double sampleRate)
                 }
             }
             c->binding = impl->bind (*doc, *c, std::move (instance));
-            logLine (description->name + " bound to channel " + juce::String::fromUTF8 (c->name.c_str()) + (c->binding != nullptr ? ": ok" : ": " + impl->error)
+            logLine (description->name + " bound to channel " + lynx::utf8text::toJuce (c->name) + (c->binding != nullptr ? ": ok" : ": " + impl->error)
                      + " (" + juce::String ((int) c->regions.size()) + " region(s))");
         }
     }

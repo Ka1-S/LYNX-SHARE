@@ -1,4 +1,5 @@
 #include "RemotePluginControl.h"
+#include "engine/SafeText.h"
 #include "AudioEngine.h"
 #include "core/Effects.h"
 #include "core/MixerOps.h"
@@ -20,7 +21,7 @@ juce::var object (std::initializer_list<Field> fields)
     for (const auto& [name, value] : fields) result->setProperty (name, value);
     return result;
 }
-juce::String text (const std::string& value) { return juce::String::fromUTF8 (value.c_str()); }
+juce::String text (const std::string& value) { return lynx::utf8text::toJuce (value); }
 [[noreturn]] void invalid (const juce::String& message) { throw std::runtime_error (message.toStdString()); }
 void checkCancelled (const std::function<bool()>& cancelled)
 {

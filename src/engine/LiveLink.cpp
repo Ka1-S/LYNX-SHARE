@@ -1,5 +1,6 @@
 #include "engine/LiveLink.h"
 #include "core/Offline.h"
+#include "core/Utf8Text.h"
 #include "platform/CvWait.h"
 
 #include <chrono>
@@ -18,6 +19,17 @@
 
 namespace lynx::livelink
 {
+namespace
+{
+constexpr int invalidTextCode = 1007; // RFC 6455: invalid frame payload data
+constexpr const char* invalidTextReason = "the relay sent a text message that is not UTF-8";
+
+bool textIsUtf8 (const std::vector<std::uint8_t>& message)
+{
+    return utf8text::valid (std::string_view (reinterpret_cast<const char*> (message.data()), message.size()));
+}
+} // namespace
+
 void Connection::push (Event e)
 {
     const std::lock_guard<std::mutex> g (lock);
@@ -240,6 +252,14 @@ void Connection::run (std::string url, std::string token, std::string userAgent)
         }
         else if (type == WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE)
         {
+            if (! textIsUtf8 (message))
+            {
+                // round 190wx (W6-I-2): a text frame that is not UTF-8 ends the link (RFC 6455 §8.1: close 1007)
+                WinHttpWebSocketShutdown (socket, invalidTextCode, nullptr, 0);
+                closed.code = invalidTextCode;
+                closed.text = invalidTextReason;
+                break;
+            }
             push ({ Event::Type::text, {}, std::string (message.begin(), message.end()), 0 });
             message.clear();
         }
@@ -496,6 +516,17 @@ void Connection::run (std::string url, std::string token, std::string userAgent)
             {
                 if ((messageFlags & wsBinary) != 0)
                     push ({ Event::Type::binary, std::move (message), {}, 0 });
+                else if (! textIsUtf8 (message))
+                {
+                    // round 190wx (W6-I-2): a text frame that is not UTF-8 ends the link (RFC 6455 §8.1: close 1007)
+                    std::size_t sent = 0;
+                    const std::uint8_t code[2] = { (std::uint8_t) (invalidTextCode >> 8), (std::uint8_t) (invalidTextCode & 0xff) };
+                    c.wsSend (h, code, 2, &sent, 0, wsClose);
+                    closed.code = invalidTextCode;
+                    closed.text = invalidTextReason;
+                    done = true;
+                    break;
+                }
                 else
                     push ({ Event::Type::text, {}, std::string (message.begin(), message.end()), 0 });
                 message.clear();

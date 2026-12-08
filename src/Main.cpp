@@ -1,4 +1,5 @@
 #include <cfenv>
+#include "engine/SafeText.h"
 #include <random> // round 190sp (src/Undo190spCheck.inc)
 #if defined(__linux__)
  #include <malloc.h> // round 190sp: mallinfo2 (src/Undo190spCheck.inc)
@@ -164,6 +165,7 @@
 #include "engine/FlStudioExport.h"
 #include "engine/MidiFileIo.h"
 #include "engine/SafeJson.h" // round 190wx
+#include "engine/RemoteJsonLimits.h" // round 190wx (W6-I-2 check)
 #include "core/MidiPreview.h" // round 190qi
 #include "core/PluginPicks.h" // round 190qi
 #include "engine/PluginHost.h"

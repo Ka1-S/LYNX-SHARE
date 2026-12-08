@@ -1,4 +1,5 @@
 #include "platform/Paths.h"
+#include "engine/SafeText.h"
 #include "core/SafeLimits.h"
 #include "ui/I18n.h"
 #include "engine/SafeWrite.h"
@@ -12,7 +13,7 @@ namespace lynx::ProjectPackage
 {
 namespace
 {
-juce::String str (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String str (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
 juce::File fileFor (const std::string& path)
 {

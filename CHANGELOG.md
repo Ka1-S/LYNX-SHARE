@@ -14,6 +14,10 @@ The short version of each release. The full notes, with measurements, known issu
   of millions of notes (paired in one pass now, up to 4 million events) or without a time division, LMMS
   Beat/Bassline clips a billion bars long, an Ableton set with a note at -10^30 beats, FL Studio Mobile clips repeated
   without end, and a GarageBand project whose binary list names one object a million times.
+- Live sessions: a relay that sends a message with broken UTF-8 text no longer crashes everyone connected to it (one
+  such message wrote past the end of a buffer). LYNX now ends the connection to that relay, and the text LYNX reads
+  from relays, files and plugins (names, paths, messages) goes through one checked conversion that shows a broken
+  character as � and never writes past its buffer.
 - A long VBR MP3 that starts with silence (most DJ mixes, podcasts and long recordings) no longer crashes LYNX when a
   project, the Browser or a drag opens it: the decoder sized its memory from the first frame's bitrate (32 kbps for
   silence), so a 40-minute mix asked for 4.25 GB. It now counts the frames first and reserves what decodes, and any

@@ -1,4 +1,5 @@
 #include "engine/RemotePlaylistControl.h"
+#include "engine/SafeText.h"
 #include "engine/AudioEngine.h"
 #include "engine/RemotePlaylistEdits.h"
 #include <cmath>
@@ -17,7 +18,7 @@ juce::var object (std::initializer_list<Field> fields)
     for (const auto& [name, value] : fields) result->setProperty (name, value);
     return result;
 }
-juce::String text (const std::string& value) { return juce::String::fromUTF8 (value.c_str()); }
+juce::String text (const std::string& value) { return lynx::utf8text::toJuce (value); }
 [[noreturn]] void fail (const juce::String& why) { throw std::runtime_error (why.toStdString()); }
 
 void fields (const juce::var& value, std::initializer_list<std::string_view> allowed)

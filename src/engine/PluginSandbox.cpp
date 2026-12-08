@@ -1,4 +1,5 @@
 #include "engine/PluginSandbox.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <array>
@@ -200,7 +201,7 @@ std::vector<SandboxDeath> pluginSandboxDeaths()
     for (int i = juce::jmax (0, n - deathSlots); i < n; ++i)
     {
         const auto& slot = deathSlotsArray[(std::size_t) (i % deathSlots)];
-        out.push_back ({ juce::String::fromUTF8 (slot.name), slot.crashed, slot.bits32, juce::String::fromUTF8 (slot.group), slot.alone });
+        out.push_back ({ lynx::utf8text::toJuce (slot.name), slot.crashed, slot.bits32, lynx::utf8text::toJuce (slot.group), slot.alone });
     }
     return out;
 }
@@ -1204,7 +1205,7 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
             trace ("parent: starting child " + executable.getFileName());
             if (! process->start (executable))
             {
-                error = juce::String::fromUTF8 (bridged32 ? "could not start the 32-bit bridge (LYNX-bridge32.exe)" : "could not start the plugin process");
+                error = lynx::utf8text::toJuce (bridged32 ? "could not start the 32-bit bridge (LYNX-bridge32.exe)" : "could not start the plugin process");
                 return nullptr;
             }
             fresh = true;
@@ -1228,7 +1229,7 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     open.setProperty ("description", description.createXml()->toString(), nullptr);
     open.setProperty ("sampleRate", sampleRate, nullptr);
     open.setProperty ("blockSize", blockSize, nullptr);
-    open.setProperty ("state", juce::String::fromUTF8 (stateBase64.c_str()), nullptr);
+    open.setProperty ("state", lynx::utf8text::toJuce (stateBase64), nullptr);
 
     trace ("parent: open");
     const auto info = session->ask (open, 30000);

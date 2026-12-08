@@ -209,3 +209,37 @@ TEST (robust190wx_vbr_mp3_starting_quiet_reserves_what_it_decodes)
     CHECK (decoded.right.capacity() <= decoded.right.size() + decoded.right.size() / 4);
     CHECK (! decoded.outOfMemory);
 }
+
+#include "core/Utf8Text.h"
+#include "engine/RemoteJsonLimits.h"
+
+namespace robust190wx
+{
+// W6-I-2: the hostile relay's control frame (badrelay.py): a "welcome" whose name is 256 overlong 'A's (0xC1 0x81)
+inline std::string badWelcomeFrame (int n = 256)
+{
+    std::string name;
+    for (int i = 0; i < n; ++i)
+        name += "\xC1\x81";
+    return R"({"type":"welcome","peer":2,"peers":[1,2],"name":")" + name + R"("})";
+}
+} // namespace robust190wx
+
+TEST (robust190wx_utf8_check_and_repair_on_the_bad_relay_frame)
+{
+    using namespace lynx::utf8text;
+    const auto bad = robust190wx::badWelcomeFrame();
+    CHECK (! valid (bad));
+    CHECK (! lynx::remote_json::canonicalUtf8 (bad)); // LiveSessionManager::handleEvent drops it before JSON
+    const auto fixed = repaired (bad);
+    CHECK (valid (fixed));
+    // every one of the 512 bad bytes became U+FFFD (3 bytes); the JSON around them is untouched
+    CHECK (fixed.size() == bad.size() - 512 + 512 * 3);
+    CHECK (fixed.rfind (R"({"type":"welcome","peer":2,"peers":[1,2],"name":")", 0) == 0);
+    // the edges: valid text passes as it is; truncated, surrogate, past-U+10FFFF and overlong forms do not
+    for (const std::string ok : { std::string(), std::string ("plain"), std::string ("Can\xC3\xA7\xC3\xA3o \xE4\xBE\x8B \xF0\x9F\x8E\xB5") })
+        CHECK (valid (ok) && repaired (ok) == ok);
+    for (const std::string no : { std::string ("\xC3"), std::string ("\xE0\x80\xAF"), std::string ("\xED\xA0\x80"), std::string ("\xF4\x90\x80\x80"),
+                                  std::string ("\xF8\x88\x80\x80\x80"), std::string ("\x80"), std::string ("\xC0\xAF") })
+        CHECK (! valid (no) && valid (repaired (no)));
+}

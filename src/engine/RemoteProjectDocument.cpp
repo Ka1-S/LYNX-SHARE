@@ -1,4 +1,5 @@
 #include "engine/RemoteProjectControl.h"
+#include "engine/SafeText.h"
 #include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "engine/ProjectFile.h"
 #include "engine/RemoteJsonPatch.h"
@@ -526,7 +527,7 @@ std::string hash (const std::string& document)
 Song stage (const Song& source, const juce::var& patch)
 {
     juce::var before;
-    if (lynx::safejson::parse (juce::String::fromUTF8 (bytes (source).c_str()), before).failed())
+    if (lynx::safejson::parse (lynx::utf8text::toJuce (bytes (source)), before).failed())
         remote_json::invalid ("Cannot decode the native project document");
     const auto candidate = remote_json::apply (before, patch);
     if (candidate.getDynamicObject() == nullptr) remote_json::invalid ("Project root must remain an object");
