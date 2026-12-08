@@ -716,9 +716,9 @@ const char* whyNot (const Song& song, int channel) noexcept
     // audio that leaves the channel on other inserts would be folded into the one stem
     if (c.instrument == InstrumentKind::plugin
         && std::any_of (c.plugin.outputs.begin(), c.plugin.outputs.end(), [] (const PluginOutputRoute& r) { return r.offset != 0; }))
-        return TR_NOOP ("This plugin sends outputs to other mixer inserts (Processing > Connections): one frozen audio file could not keep them apart.");
+        return TR_NOOP ("This plugin sends outputs to other mixer inserts (Processing › Connections): one frozen audio file could not keep them apart. Set all its outputs to one insert to freeze it.");
     if (c.instrument == InstrumentKind::patcher && ! c.patcher.outputTracks.empty())
-        return TR_NOOP ("This Patcher sends outputs to other mixer inserts: one frozen audio file could not keep them apart.");
+        return TR_NOOP ("This Patcher sends outputs to other mixer inserts: one frozen audio file could not keep them apart. Set all its outputs to one insert to freeze it.");
     for (const auto& other : song.channels)
         if (other.instrument == InstrumentKind::layer
             && std::find (other.layer.children.begin(), other.layer.children.end(), channel) != other.layer.children.end())
@@ -727,16 +727,16 @@ const char* whyNot (const Song& song, int channel) noexcept
     // around it: the render of this channel alone would not hear that, and the frozen audio would differ
     for (const auto& a : song.automations)
         if (a.isLive() && a.target.kind == AutomationTargetKind::channelParam && a.target.index == channel)
-            return TR_NOOP ("A controller is linked to this instrument's knobs and moves them live: frozen audio could not follow it.");
+            return TR_NOOP ("A controller is linked to this instrument's knobs and moves them live: frozen audio could not follow it. Remove the link to freeze it.");
     // launched clips have no place on the timeline: a stem cannot follow them
     if (song.performanceMode)
-        return TR_NOOP ("Performance mode launches clips live: a frozen channel could not follow them.");
+        return TR_NOOP ("Performance mode launches clips live: a frozen channel could not follow them. Switch Performance mode off to freeze it.");
     if (song.clipGrid)
         for (const auto& clip : song.clipGrid->clips)
             if (clip.kind == ClipKind::pattern && clip.pattern >= 0 && clip.pattern < (int) song.patterns.size()
                 && std::any_of (song.patterns[(std::size_t) clip.pattern].notes.begin(), song.patterns[(std::size_t) clip.pattern].notes.end(),
                                 [channel] (const Note& n) { return n.channel == channel; }))
-                return TR_NOOP ("This channel plays in clips of the clip grid, launched live: a frozen channel could not follow them.");
+                return TR_NOOP ("This channel plays in clips of the clip grid, launched live: a frozen channel could not follow them. Export stems instead (File › Export).");
     return nullptr;
 }
 
@@ -880,16 +880,16 @@ const char* insertTaken (const Song& song, int channel, int insert) noexcept
         const auto& track = song.mixer[(std::size_t) m];
         if (std::any_of (track.sends.begin(), track.sends.end(), [insert] (const MixerSend& x) { return x.target == insert; })
             || std::any_of (track.effects.begin(), track.effects.end(), [insert] (const EffectSlot& e) { return slotSendsTo (e, insert); }))
-            return TR_NOOP ("Another mixer insert sends audio into this track's insert: a frozen track could not hear it.");
+            return TR_NOOP ("Another mixer insert sends audio into this track's insert: a frozen track could not hear it. Remove that send to freeze the track.");
     }
     const auto& own = song.mixer[(std::size_t) insert];
     if (own.inputChannel >= 0)
-        return TR_NOOP ("This track's mixer insert takes an audio input: a frozen track could not play it.");
+        return TR_NOOP ("This track's mixer insert takes an audio input: a frozen track could not play it. Remove its audio input to freeze it.");
     if (std::any_of (own.effects.begin(), own.effects.end(), [] (const EffectSlot& e) { return slotReachesOut (e); }))
-        return TR_NOOP ("An effect on this track listens to or sends to another mixer insert: frozen audio could not keep that.");
+        return TR_NOOP ("An effect on this track listens to or sends to another mixer insert: frozen audio could not keep that. Remove that side-chain or send to freeze the track.");
     for (const auto& a : song.automations)
         if (a.isLive() && drivesInsertEffects (a.target, insert))
-            return TR_NOOP ("A controller is linked to this track's effects and moves them live: frozen audio could not follow it.");
+            return TR_NOOP ("A controller is linked to this track's effects and moves them live: frozen audio could not follow it. Remove the link to freeze the track.");
     return nullptr;
 }
 } // namespace
@@ -1219,7 +1219,7 @@ const char* planConsolidate (const Song& song, const std::vector<int>& selected,
     {
         const auto& c = song.playlist[(std::size_t) i];
         if ((c.kind == ClipKind::audio) != plan.audio)
-            return TR_NOOP ("Pattern clips and audio clips can't be consolidated together.");
+            return TR_NOOP ("Pattern clips and audio clips can't be consolidated together. Select only one kind.");
         if (plan.audio && c.channel != plan.channel)
             return TR_NOOP ("Audio clips of one channel only can be consolidated.");
         if (! plan.audio)
@@ -1229,7 +1229,7 @@ const char* planConsolidate (const Song& song, const std::vector<int>& selected,
             const auto& p = song.patterns[(std::size_t) c.pattern];
             if (std::any_of (p.events.begin(), p.events.end(), [] (const PatternEvents& lane) { return lane.target.kind != AutomationTargetKind::none; })
                 || ! p.channelLoops.empty())
-                return TR_NOOP ("A pattern of these clips has event lanes or channel loops: they can't be joined into one pattern.");
+                return TR_NOOP ("A pattern of these clips has event lanes or channel loops: they can't be joined into one pattern. Remove the event lanes and loops first.");
         }
     }
     if (plan.audio && (plan.channel < 0 || plan.channel >= (int) song.channels.size()))

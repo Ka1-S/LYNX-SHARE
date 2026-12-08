@@ -77,7 +77,7 @@ void writeVideoWithMix (const Song& song, const exportopts::Options& o, const ju
             if (error.isEmpty())
                 ui::postHint ({ tr ("Video written") + ": " + out.getFullPathName(), {} }, 8000);
             else
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not write the video"), error);
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not write the video: see the reason below, then try again"), error);
         });
     }).detach();
 }
@@ -131,7 +131,7 @@ public:
         if (onDone)
         {
             if (! ok && ! userPressedCancel)
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not render"), error);
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not render: see the reason below, then try again"), error);
 
             onDone (ok);
         }
@@ -162,7 +162,7 @@ public:
                                                         + (job->getInfo().isEmpty() ? juce::String() : "\n" + job->getInfo())
                                                         + (job->getNotice().isEmpty() ? juce::String() : "\n\n" + job->getNotice()));
         else if (! userPressedCancel)
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export"), error);
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"), error);
 
         if (ok && then)
             then();
@@ -2161,7 +2161,7 @@ public:
                 ui::postHint ({ tr ("{0} is frozen: its audio plays and its instrument is unloaded. Right-click the channel to unfreeze it.", { plan.name }), {} }, 8000);
         }
         else if (! userPressedCancel)
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not freeze"), error);
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not freeze: see the reason below, then try again"), error);
         if (onDone)
             onDone (ok);
         juce::MessageManager::callAsync ([this] { delete this; });
@@ -2223,7 +2223,7 @@ void freezeTrack (AudioEngine& engine, int channel, std::function<void (bool)> d
     if (const auto refusal = whyNoFreeze (engine, channel, true); refusal.isNotEmpty())
     {
         const auto name = trackName (engine.getSong(), channel);
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, name.isNotEmpty() ? tr ("Can't freeze {0}", { name }) : tr ("Can't freeze this track"), refusal);
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, name.isNotEmpty() ? tr ("Can't freeze {0}", { name }) : tr ("Can't freeze this track: see why below"), refusal);
         if (done)
             done (false);
         return;
@@ -2322,7 +2322,7 @@ public:
         {
             file.deleteFile();
             if (! userPressedCancel)
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not render"), error);
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not render: see the reason below, then try again"), error);
         }
         juce::MessageManager::callAsync ([this] { delete this; });
     }
@@ -2363,7 +2363,7 @@ juce::String bounceToNewTrack (AudioEngine& engine, const std::vector<int>& clip
     if (const auto* why = freeze::planBounceToNewTrack (engine.getSong(), clips, plan))
     {
         if (! now)
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Can't bounce"), tr (why));
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Can't bounce: see why below"), tr (why));
         return tr (why);
     }
     engine.capturePluginStates();
@@ -2423,7 +2423,7 @@ void freezeChannel (AudioEngine& engine, int channel, std::function<void (bool)>
         const auto& song = engine.getSong();
         const auto name = channel >= 0 && channel < (int) song.channels.size() ? juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()) : juce::String();
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon,
-                                                name.isNotEmpty() ? tr ("Can't freeze {0}", { name }) : tr ("Can't freeze this channel"), refusal);
+                                                name.isNotEmpty() ? tr ("Can't freeze {0}", { name }) : tr ("Can't freeze this channel: see why below"), refusal);
         if (done)
             done (false);
         return;

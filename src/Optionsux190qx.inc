@@ -407,7 +407,7 @@
         {
             ui::openPluginManager = [] {};
             auto a = ui::makeNoticeCard ({ ui::Notice::Kind::problem, tr ("Couldn't open {0}", { "Serum" }),
-                                           tr ("It isn't installed on this computer, or it hasn't been scanned yet. Its slot stays as it is in the project."),
+                                           tr ("It isn't installed on this computer, or it hasn't been scanned yet: install it, then rescan in the Plugin manager. Its slot stays as it is in the project."),
                                            tr ("Plugin manager..."), [] {}, 0, {} });
             both (*a, a->getLocalBounds(), "notice-plugin");
             auto b = ui::makeNoticeCard ({ ui::Notice::Kind::done, tr ("Saved a copy for LYNX SHARE {0}", { "0.1.31" }), "Night Drive.lynx", tr ("Show in folder"), [] {}, 0, {} });

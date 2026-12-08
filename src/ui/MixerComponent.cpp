@@ -6313,7 +6313,7 @@ void EffectsPanel::groupIntoRack (int slot, bool all)
     if (at < 0 || ! rack::fromPatcher (trial.mixer[(std::size_t) t].effects[(std::size_t) at].patcher, values))
     {
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Group into Audio Effect Rack"),
-                                                tr ("These effects can't go into a rack (a side-chain, or more than 16 automated parameters)."));
+                                                tr ("These effects can't go into a rack: remove the side-chain, or keep 16 automated parameters or fewer."));
         return;
     }
     int placed = -1;
@@ -9971,7 +9971,7 @@ void showMenu (AudioEngine& engine, int track, juce::Component* target, std::fun
     if (track > 0) // record safe (round 163): the insert can't be armed by accident
     {
         menu.addSeparator();
-        menu.addItem (tr ("Record safe (can't be armed)"), true, mt.recordSafe,
+        menu.addItem (tr ("Record safe (arming locked)"), true, mt.recordSafe,
                       [&engine, track, safe = mt.recordSafe] { engine.setInsertRecordSafe (track, ! safe); });
     }
 

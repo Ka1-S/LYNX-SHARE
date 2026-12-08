@@ -807,7 +807,7 @@ juce::String soundFileMessage (const juce::File& file, bool noDecoder)
         s << "openSUSE:  sudo zypper install ffmpeg";
         return s;
     }
-    return tr ("{0} could not be read: {1}", { file.getFileName(), tr ("the audio in this file could not be decoded") });
+    return tr ("{0} could not be read: {1}", { file.getFileName(), tr ("the audio in this file could not be decoded (convert it to WAV, then try again)") });
 }
 
 #if ! JUCE_WINDOWS

@@ -767,7 +767,7 @@ void LiveSessionManager::pump()
     if (state == State::reconnecting || state == State::waitingHost)
     {
         if (now - droppedAtMs > options.reconnectForMs)
-            return end (host ? tr ("The live session could not be resumed: the connection did not come back.")
+            return end (host ? tr ("The live session could not be resumed: the connection did not come back. Start it again in File › Online session.")
                              : (keepFull ? tr ("The host did not come back. The project stays as it is.")
                                          : tr ("The host did not come back. Your part of the project stays here.")),
                         ! host && ! keepFull);
@@ -974,7 +974,7 @@ void LiveSessionManager::handleEvent (const livelink::Event& e)
         else if (e.code == 4000)
             why = host ? tr ("The relay closed the session.") : tr ("The host ended the live session.");
         else if (e.code == 4001)
-            why = tr ("The LYNX SHARE relay closed this live session: it reached the relay's traffic limit or stayed open too long.");
+            why = tr ("The LYNX SHARE relay closed this live session: it reached the relay's traffic limit or stayed open too long. Start a new one in File › Online session.");
         else
             why = tr ("The connection to the session was lost.");
         const bool keep = ! host && ! keepFull;
@@ -1479,7 +1479,7 @@ void LiveSessionManager::accept (int from)
         else
             notice = tr ("{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync", { name, peer.version });
         if (missesDiptych && (keepsSettings || missesItems))
-            notice += " " + tr ("The Diptych effect is missing there too.");
+            notice += " " + tr ("Its version also lacks the Diptych effect: updating adds it.");
         onHint (notice);
     }
     else if (onHint)
@@ -1748,7 +1748,7 @@ void LiveSessionManager::onSnapshot (const juce::var& m)
             else
                 notice = tr ("The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync", { str (hostVersion) });
             if (hostMissesItems && hostMissesDiptych)
-                notice += " " + tr ("The Diptych effect is missing there too.");
+                notice += " " + tr ("Its version also lacks the Diptych effect: updating adds it.");
             onHint (notice);
         }
         else

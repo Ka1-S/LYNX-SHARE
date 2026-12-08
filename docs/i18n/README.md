@@ -45,13 +45,43 @@ countries: de at ch li lu
 
 ```
 python3 tools/i18n_tool.py status              # coverage of every language
-python3 tools/i18n_tool.py lint de             # placeholders, line breaks, % signs, missing keys
+python3 tools/i18n_tool.py lint de             # placeholders, line breaks, % signs, missing keys ("lint all": every table)
 python3 tools/i18n_tool.py export de /tmp/de   # the keys de still lacks, in chunks (with the pt-BR text as a hint)
 #   ... translate /tmp/de/src-NN.txt into /tmp/de/out-NN.txt (same "English" = "translation" lines) ...
 python3 tools/i18n_tool.py check de /tmp/de    # validates the chunks
 python3 tools/i18n_tool.py merge de /tmp/de    # merges them into resources/i18n/de.txt
 python3 tools/make_i18n.py                     # embeds the tables (src/ui/i18n/<id>.h)
 ```
+
+## Terms glossary and the terminology check
+
+`resources/i18n/GLOSSARY.tsv` names one preferred translation per language for the core window and DAW terms
+(Piano Roll, Playlist, Channel Rack, Mixer, Browser, pattern, automation clip, plugin, preset, quantize, arrangement,
+marker, sidechain, metronome, mixer insert / track, Playlist track, audio clip, delay, release, velocity, Save as,
+wet / dry and a few knob captions such as "Mod amp" = modulation *amount*). Columns: `term`, `lang`, `preferred`,
+`note`.
+
+- `lang` is a table id; `*` is the default for every language without its own row; `-` lists an English context in
+  which the word is *not* this term ("web browser", "release the mouse"): those entries are not checked.
+- `preferred` may list accepted variants after the preferred term: `Mixer | микшер` (the generic word in prose that
+  the language's glossary doc allows), `delay | retardo` (a delay time). The first one is the one to use.
+- The rows follow the language's glossary doc (`docs/i18n/<id>-glossary.md`) and, where the doc is silent, the
+  majority of its table; where FL Studio ships the language (de, es, fr, ja, ko, zh), FL's term wins. Change a row
+  together with the doc.
+
+```
+python3 tools/i18n_tool.py terms                       # every language: glossary consistency + entries left in English
+python3 tools/i18n_tool.py terms --langs ru --show 30  # the entries that miss the preferred term
+python3 tools/i18n_tool.py terms --update-baseline     # after fixing entries: lower resources/i18n/terms-baseline.tsv
+python3 tools/i18n_tool.py terms --selftest
+```
+
+An entry counts for a term when its English text contains the term (whole words, plural "s", case ignored); it is
+consistent when its translation contains the preferred term or a variant (word stems in inflected languages).
+"English left" counts multi-word entries whose translation is still the English text (names, units and acronyms
+excluded). CI (`.github/workflows/tests.yml`, job *Translations*) runs `lint all` and `terms`: a language may not get
+worse than the committed `terms-baseline.tsv`, so new strings must use the glossary terms; the existing backlog does
+not block. When you improve a language, run `--update-baseline` and commit the lower numbers.
 
 Try it: `LYNX --lang de` starts in that language for one run (Settings keeps the saved one), and
 `LYNX --lang de --snapshot shots/de` writes off-screen pictures of the main windows to check that nothing is cut.

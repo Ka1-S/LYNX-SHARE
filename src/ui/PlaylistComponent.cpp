@@ -19147,7 +19147,7 @@ juce::String PlaylistComponent::simpleDropRefusal (int track, ClipKind kind) con
     if (! simpleHeaders || kind != ClipKind::audio)
         return {};
     const auto k = simpletracks::kindOf (engine.getSong(), track);
-    return k && (*k == K::instrument || *k == K::drums || *k == K::sampler || *k == K::pads) ? tr ("Region not supported by this track") : juce::String();
+    return k && (*k == K::instrument || *k == K::drums || *k == K::sampler || *k == K::pads) ? tr ("This track takes no audio regions: drop it on an audio track") : juce::String();
 }
 
 // The ghost the drag shows now; only the old and the new ghost (and the Simple tag) are repainted, on drag moves only

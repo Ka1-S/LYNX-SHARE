@@ -29,6 +29,6 @@ inline juce::String& lastCouldNotOpenText()
 inline void showCouldNotOpen (const juce::File& file, const juce::String& error)
 {
     lastCouldNotOpenText() = couldNotOpenText (file, error);
-    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not open"), lastCouldNotOpenText());
+    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not open: check the file below, then try again"), lastCouldNotOpenText());
 }
 } // namespace lynx::ui

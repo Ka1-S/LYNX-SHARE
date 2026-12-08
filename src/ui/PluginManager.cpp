@@ -631,7 +631,7 @@ private:
             scanStatus.setText (state.found == 1 ? tr ("Last scan: 1 new plugin.") : tr ("Last scan: {0} new plugins.", { juce::String (state.found) }),
                                 juce::dontSendNotification);
         else
-            scanStatus.setText (tr ("Each plugin file is examined in a separate process: one that crashes is marked as failed and skipped later."),
+            scanStatus.setText (tr ("Each plugin file is examined in a separate process: one that crashes is marked as failed and skipped later; rescan it to try again."),
                                 juce::dontSendNotification);
     }
 

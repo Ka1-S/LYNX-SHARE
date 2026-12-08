@@ -44,7 +44,7 @@ void setEnabled (bool on)
             requested = false;
             if (change) change (false);
         }
-        detail = juce::String::fromUTF8 (TR_NOOP ("The remote control setting could not be saved."));
+        detail = juce::String::fromUTF8 (TR_NOOP ("The remote control setting could not be saved. Check that the settings folder can be written."));
         return;
     }
     requested = on;

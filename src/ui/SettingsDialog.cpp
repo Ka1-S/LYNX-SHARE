@@ -742,7 +742,7 @@ private:
         const auto exists = ! check || juce::File (folders[row]).isDirectory();
         g.setFont (theme::font (theme::type::body));
         g.setColour (exists ? theme::colour::textPrimary : theme::colour::warning);
-        g.drawText (folders[row] + (exists ? juce::String() : "  (" + tr ("not found") + ")"), 10, 0, width - 20, height,
+        g.drawText (folders[row] + (exists ? juce::String() : "  (" + tr ("not found: remove it or choose it again") + ")"), 10, 0, width - 20, height,
                     juce::Justification::centredLeft, true);
     }
 
@@ -977,7 +977,7 @@ private:
             return;
         if (! setFlFolderSetting (folder))
         {
-            setStatus (tr ("The setting could not be saved."));
+            setStatus (tr ("The setting could not be saved. Check that the settings folder can be written, then try again."));
             return;
         }
         if (onChanged)

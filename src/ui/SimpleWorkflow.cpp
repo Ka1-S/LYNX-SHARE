@@ -1148,7 +1148,7 @@ bool SimpleWorkflow::add (simpletracks::Request request)
     {
         const auto text = r.error == simpletracks::Error::mixerFull ? tr ("There are no available mixer tracks.")
                         : r.error == simpletracks::Error::noFreeTrack ? tr ("No free Playlist track is left.")
-                                                                       : tr ("This sound can't be played as an instrument.");
+                                                                       : tr ("This sound can't be played as an instrument. Choose another sound.");
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("New track"), text);
         return false;
     }
@@ -1296,7 +1296,7 @@ void SimpleWorkflow::chooseSample()
                            sampleFolder = file.getParentDirectory();
                            if (engine.getSampleLibrary().load (file.getFullPathName()) == nullptr)
                            {
-                               juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not import"),
+                               juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not import: see the reason below, then try another file"),
                                                                        tr ("Could not read {0}", { file.getFileName() }));
                                return;
                            }
@@ -1514,7 +1514,7 @@ void SimpleWorkflow::addFiles (const juce::Array<juce::File>& files, std::int64_
             applyLoopAnalysis (file, data, fitLater, keyLater);
     }
     if (! failed.isEmpty())
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not import"),
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not import: see the reason below, then try another file"),
                                                 tr ("Could not read {0}", { failed.joinIntoString (", ") }));
     if (firstKey && keyfollow::asksToSetKey (engine.getSong()))
         offerProjectKey (firstKey->root, firstKey->minor);

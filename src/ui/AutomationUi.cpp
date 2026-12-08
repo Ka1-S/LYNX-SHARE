@@ -1970,7 +1970,7 @@ public:
         if (modring::assign (index, *target))
             ui::postHint ({ tr ("Modulated: {0}", { describeAutomationTarget (engine, *target) }), {} }, 2500);
         else if (! Modulator::canModulate (engine.getSong(), *target))
-            ui::postHint ({ tr ("This control can't be modulated"), describeAutomationTarget (engine, *target) }, 2500);
+            ui::postHint ({ tr ("This control can't be modulated: pick another one"), describeAutomationTarget (engine, *target) }, 2500);
     }
 
 private:

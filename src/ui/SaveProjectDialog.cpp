@@ -320,7 +320,7 @@ private:
             safe->busy = false;
             if (! file.getParentDirectory().isDirectory() && ! file.getParentDirectory().createDirectory())
             {
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"),
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
                                                         tr ("Could not create the folder {0}", { file.getParentDirectory().getFullPathName() }));
                 return;
             }
@@ -338,7 +338,7 @@ private:
         };
         if (dir.existsAsFile() || file.isDirectory()) // (a file where the folder goes, or a folder named like the project file)
         {
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"),
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
                                                     tr ("{0} already exists. Choose another name or folder.",
                                                         { (dir.existsAsFile() ? dir : file).getFullPathName() }));
             return;

@@ -256,7 +256,7 @@ void pluginNotLoaded (const juce::String& pluginName)
     n.kind = Notice::Kind::problem;
     n.id = "plugin.notLoaded";
     n.text = pluginName.isNotEmpty() ? tr ("Couldn't open {0}", { pluginName }) : tr ("Couldn't open this plugin");
-    n.detail = tr ("It isn't installed on this computer, or it hasn't been scanned yet. Its slot stays as it is in the project.");
+    n.detail = tr ("It isn't installed on this computer, or it hasn't been scanned yet: install it, then rescan in the Plugin manager. Its slot stays as it is in the project.");
     if (openPluginManager)
     {
         n.actionText = tr ("Plugin manager...");

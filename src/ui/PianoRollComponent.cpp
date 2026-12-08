@@ -7770,7 +7770,7 @@ void PianoRollComponent::pasteFromMidiClipboard()
     const auto midi = MidiFileIo::parseBytes (smf->getData(), smf->getSize(), error);
     if (! midi)
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MIDI", tr ("Error parsing the MIDI data..."));
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MIDI", tr ("Could not read the MIDI data in the clipboard. Copy the notes again, then paste."));
         return;
     }
     importMidi (*midi, tr ("MIDI from clipboard")); // (FL: the same "Import MIDI data" window, FUN_00e1d090)
@@ -7880,7 +7880,7 @@ void PianoRollComponent::loadBackgroundWave (const juce::File& file)
         juce::MessageManager::callAsync ([safe, wave] {
             if (wave->lo.empty())
             {
-                ui::postHint ({ tr ("This audio file could not be read") }, 2000);
+                ui::postHint ({ tr ("This audio file could not be read: try another one") }, 2000);
                 return;
             }
             backgroundWave() = wave;

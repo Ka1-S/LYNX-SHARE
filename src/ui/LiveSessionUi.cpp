@@ -266,7 +266,7 @@ void offerResume (Context c)
                                           if (r != 1)
                                               return LiveSessionManager::discardGuestJournal (guestJournal, o.relay);
                                           if (! c.live.resumeGuest (guestJournal, o))
-                                              warn (tr ("Go back into the live session"), tr ("The live session could not be resumed."));
+                                              warn (tr ("Go back into the live session"), tr ("The live session could not be resumed. Start or join it again in File › Online session."));
                                       }),
                                       true);
         return;
@@ -284,7 +284,7 @@ void offerResume (Context c)
             {
                 o.projectFile = juce::File(); // (the journal knows the project)
                 if (! c.live.resumeHost (journal, o))
-                    warn (tr ("Resume live session"), tr ("The live session could not be resumed."));
+                    warn (tr ("Resume live session"), tr ("The live session could not be resumed. Start or join it again in File › Online session."));
                 return;
             }
             LiveSessionManager::discardJournal (journal, o.relay);

@@ -49,7 +49,7 @@ std::uint32_t importGrooveFile (AudioEngine& engine, const juce::File& file)
     std::string error;
     if (! groove::parseAgr (std::move (text), g, &error))
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not read the groove file"), file.getFileName());
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not read the groove file: try another one"), file.getFileName());
         return 0;
     }
     if (g.name.empty())
