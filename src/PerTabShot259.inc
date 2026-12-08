@@ -202,13 +202,16 @@
                 savePng (shot::snapshot (*w), shot::fileName (prefix + "-sampler-misc.png"));
                 showChannelWindowTab (*w, 0);
                 st->sizes.add ("Sampler window (docked look): sample " + State::text (onSample) + ", envelope " + State::text (onEnvelope) + ", misc " + State::text (onMisc));
-                st->check ("Sampler window (FL): Sample, Envelope and Misc tabs one size", onEnvelope == onSample && onMisc == onSample && w->getBounds() == onSample);
+                st->check ("Sampler window: Envelope and Misc tabs one size, the Sample tab (LYNX extras) taller",
+                           onEnvelope == onMisc && onSample.getWidth() == onMisc.getWidth() && onSample.getHeight() > onMisc.getHeight()
+                               && w->getBounds() == onSample);
                 pressChannelHeaderGear (*w);
                 const auto hiddenSample = w->getBounds();
                 showChannelWindowTab (*w, -1);
                 const auto hiddenMisc = w->getBounds();
                 showChannelWindowTab (*w, 0);
-                st->check ("Sampler window, header hidden: one size, less the header", hiddenSample.getHeight() == onSample.getHeight() - header && hiddenMisc == hiddenSample);
+                st->check ("Sampler window, header hidden: each tab's size, less the header",
+                           hiddenSample.getHeight() == onSample.getHeight() - header && hiddenMisc.getHeight() == onMisc.getHeight() - header);
                 pressChannelHeaderGear (*w);
                 st->check ("Sampler window, header shown again: the same size", w->getBounds() == onSample);
             }
