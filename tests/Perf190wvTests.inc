@@ -166,6 +166,100 @@ TEST (perf190wv_tempo_ramp_holds_per_fl_tick_whatever_the_block)
     CHECK (! renderer.tickExactBlock() && std::abs (renderer.currentBpm() - lynx::tempomap::tempoAt (old, 10 * lynx::ppq)) < 1.0e-9);
 }
 
+// Round 190wv: the notes of a ramp all play, once, on FL's sample. The renderer cuts a block where the tempo moves on
+// (each FL tick), and such a piece starts between two samples of tick / tps's grid (ScopedTickFrame): a note on a tick's
+// first sample played in neither piece before (an export of a 90 -> 180 BPM ramp lost 6 of its 32 beats). The pieces
+// here follow FL's law on their own (tick j from fractional sample x_j at tempoAt (j x T)), whatever the block.
+TEST (perf190wv_tempo_ramp_plays_every_note_once)
+{
+    using namespace lynx;
+    auto song = perf190wv::rampSong (1, 96);
+    if (song.channels.empty())
+        song.channels.resize (1);
+    Pattern p;
+    p.name = "Beats";
+    for (int k = 0; k < 32; ++k)
+        for (const auto [key, at] : { std::pair { 60, 0 }, std::pair { 61, 37 } }) // (on the beat, and between two FL ticks)
+        {
+            Note n;
+            n.key = key;
+            n.start = k * ppq + at;
+            n.length = ppq / 8;
+            n.velocity = 0.8f;
+            p.notes.push_back (n);
+        }
+    p.lengthTicks = 32 * ppq;
+    song.patterns.push_back (p);
+    Clip c;
+    c.pattern = (int) song.patterns.size() - 1;
+    c.track = 0;
+    c.start = 0;
+    c.length = 32 * ppq;
+    song.playlist.push_back (c);
+    const auto index = makeScheduleIndex (song);
+    const auto T = (double) ppq / 96.0;
+    for (const double sr : { 44100.0, 48000.0 })
+    {
+        // x[j]: FL tick j's start in (fractional) samples
+        std::vector<double> x { 0.0 };
+        while (x.back() < sr * 20.0)
+            x.push_back (x.back() + sr * 60.0 / (tempomap::tempoAt (song, (double) (x.size() - 1) * T) * 96.0));
+        const auto exactOf = [&] (double tick) {
+            const auto j = (std::size_t) std::floor (tick / T + 1.0e-9);
+            return x[j] + (tick - (double) j * T) / T * (x[j + 1] - x[j]);
+        };
+        for (const int block : { 512, 128, 37 })
+        {
+            std::vector<int> count (64, 0);
+            double worst = 0.0;
+            const ScopedTickFrame frame (true);
+            EventBuffer ev;
+            std::size_t j = 0;
+            const auto total = (std::int64_t) std::ceil (x[(std::size_t) (32 * 96)]) + 100;
+            for (std::int64_t s = 0; s < total;)
+            {
+                while (x[j + 1] <= (double) s)
+                    ++j;
+                const auto blockEnd = (s / block + 1) * block;
+                const auto pieceEnd = std::min<std::int64_t> (blockEnd, (std::int64_t) std::ceil (x[j + 1] - 1.0e-9));
+                const auto n = (int) std::max<std::int64_t> (1, pieceEnd - s);
+                const auto tps = T / (x[j + 1] - x[j]);
+                const auto tick = (double) j * T + ((double) s - x[j]) * tps;
+                ev.clear();
+                scheduleSong (song, tick, n, tps, ev, s == 0, &index, false);
+                for (const auto& e : ev)
+                    if (e.type == NoteEvent::Type::on && (e.key == 60 || e.key == 61))
+                    {
+                        const auto at = (double) (s + e.sampleOffset);
+                        // the note it is: the one whose exact sample is nearest
+                        auto best = 0;
+                        auto bestErr = 1.0e9;
+                        for (int k = 0; k < 32; ++k)
+                            if (const auto err = std::abs (at - exactOf ((double) (k * ppq + (e.key == 61 ? 37 : 0)))); err < bestErr)
+                            {
+                                bestErr = err;
+                                best = k;
+                            }
+                        ++count[(std::size_t) (best * 2 + (e.key == 61 ? 1 : 0))];
+                        worst = std::max (worst, bestErr);
+                    }
+                s += n;
+            }
+            const auto once = std::all_of (count.begin(), count.end(), [] (int v) { return v == 1; });
+            CHECK (once);
+            CHECK (worst <= 0.5 + 1.0e-6); // (each on FL's own rounding of its exact sample)
+            if (! once || worst > 0.5 + 1.0e-6)
+            {
+                std::printf ("  FAIL ramp notes %.0f Hz block %d: worst %.3f samples; counts", sr, block, worst);
+                for (std::size_t k = 0; k < count.size(); ++k)
+                    if (count[k] != 1)
+                        std::printf (" [%d%s]=%d", (int) k / 2, k % 2 ? "+37" : "", count[k]);
+                std::printf ("\n");
+            }
+        }
+    }
+}
+
 // Round 190wv (W4 P4, EffectSlot::engineRev 7): the LYNX reverbs' law 1 with its per-sample sines as rotations sounds
 // the same as with std::sin (the plugin quality gate: the difference stays far under anything a score can see), and a
 // slot saved before (revision 6) keeps std::sin

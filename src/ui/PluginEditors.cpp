@@ -7423,9 +7423,11 @@ class NativeEffectWindow final : public juce::DocumentWindow
 {
 public:
     NativeEffectWindow (AudioEngine& engine, int track, int slot, const juce::String& title)
-        : DocumentWindow (title, theme::colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton),
+        : DocumentWindow (title, theme::colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton, false),
           gone (engine, track, slot, [this] { closeButtonPressed(); })
     {
+        // (round 190wv, W4 item 1: made off the desktop; dockOrKeepAbove docks it, or puts it on the desktop when it does
+        // not dock, without a top-level window made and made again for each editor first)
         setUsingNativeTitleBar (true);
         auto* editor = new NativeEffectEditor (engine, track, slot, 1.25f, 0);
         const auto design = editor->designSize();

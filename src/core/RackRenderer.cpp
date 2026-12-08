@@ -6034,6 +6034,7 @@ void RackRenderer::process (const RackState* state,
         planTempoSegments (*state, startTick, numSamples);
     if (tempoSegs > 0)
         bpm = tempoSeg[0].bpm;
+    const ScopedTickFrame tickFrame (tempoSegs > 0); // (the block's pieces start between samples of tick / tps's grid)
     // issue #187 (round 190ik): warped samples follow the playing tempo (automation, Tempo events, a dragged or Link
     // tempo); at the song's own fixed tempo the ratio is exactly 1 and nothing changes
     const auto followTempo = [&] {
