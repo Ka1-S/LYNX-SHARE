@@ -1713,11 +1713,12 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                         found.push_back (std::move (pad));
                 }
 
-                // One FPC channel (round 190q) when it plays what the pad channels play: every pad on the channel's own
-                // mixer insert (a pad with an output offset needs its own insert: those kits keep a channel per pad)
-                const auto oneInsert = std::all_of (found.begin(), found.end(), [] (const DrumPad& pad) { return pad.mixerOffset == 0; });
+                // One FPC channel (round 190q), as in FL. Round 190wp: also a kit whose pads have output offsets (FL's
+                // "Multi audio output" kits): the FPC engine sends those pads to the inserts after the channel's own
+                // (FpcInstrument's extra outputs) and nulls with FL's renders (808 multi out −84 dB, Rock lite −53 dB),
+                // where the old channel per pad played them through the Sampler 1–6 dB off (W1 A-FPC)
                 const auto kit = fpc::read (c.pluginState);
-                if (kit && ! options.fpcAsPads && (options.fpcAsChannel || (! found.empty() && oneInsert)))
+                if (kit && ! options.fpcAsPads && (options.fpcAsChannel || ! found.empty()))
                 {
                     def.instrument = InstrumentKind::fpc;
                     def.plugin = {};
