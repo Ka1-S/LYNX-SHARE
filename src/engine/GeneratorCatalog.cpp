@@ -1,4 +1,5 @@
 #include "engine/GeneratorCatalog.h"
+#include "engine/SafeText.h"
 #include "engine/AudioEngine.h"
 #include "core/ControlSurface.h"
 #include "core/Rack.h"
@@ -80,7 +81,7 @@ std::vector<Entry> entries (AudioEngine& engine, bool withUnavailable)
         const auto available = natives::available (e, fl);
         if (available || withUnavailable)
         {
-            add (e.name, juce::String::fromUTF8 (e.name), juce::String ("built-in FL engine"), 1, 1, e.kind, [kind = e.kind] { return natives::makeChannel (kind, flStudioAccess()); });
+            add (e.name, lynx::utf8text::toJuce (e.name), juce::String ("built-in FL engine"), 1, 1, e.kind, [kind = e.kind] { return natives::makeChannel (kind, flStudioAccess()); });
             out.back().available = available;
             if (! available) out.back().unavailableReason = "Requires a usable FL Studio installation and preset";
         }

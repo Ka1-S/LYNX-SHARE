@@ -1,4 +1,5 @@
 #include "ui/MenuCustomUi.h"
+#include "engine/SafeText.h"
 
 #include <map>
 #include <utility>
@@ -73,7 +74,7 @@ bool saveTo (const juce::File& f)
 {
     if (store().isEmpty())
         return ! f.existsAsFile() || f.deleteFile();
-    return f.replaceWithText (juce::String::fromUTF8 (store().toString().c_str()));
+    return f.replaceWithText (lynx::utf8text::toJuce (store().toString()));
 }
 
 void load (bool persistent)

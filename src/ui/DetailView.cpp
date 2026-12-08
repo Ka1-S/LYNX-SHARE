@@ -1,4 +1,5 @@
 #include "ui/TextCache.h"
+#include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/HowTo.h" // round 190qx
 #include "ui/ShotShowing.h"
@@ -64,7 +65,7 @@ using namespace theme;
 
 namespace
 {
-juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String utf8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
 // A size in LYNX's look and in Live's (round 190jn, design190ia CL-21: the Clip-launch layout's Live look); reads as an int.
 struct LookMetric
@@ -3229,7 +3230,7 @@ private:
         if (c->kind == ClipKind::pattern)
             engine.editSong ([t = track, sc = scene] (Song& s) { groove::commit (s, t, sc); });
         else if (c->kind == ClipKind::audio && c->channel >= 0 && c->channel < (int) song.channels.size())
-            if (const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (song.channels[(std::size_t) c->channel].samplePath.c_str())))
+            if (const auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (song.channels[(std::size_t) c->channel].samplePath)))
                 engine.editSong ([t = track, sc = scene, sample] (Song& s) { grooveaudio::commit (s, t, sc, *sample); });
     }
 

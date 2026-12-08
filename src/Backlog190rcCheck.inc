@@ -64,13 +64,13 @@
                             firstMiss = own[k];
                     }
                     log << "     " << name << ": " << read << " / " << tried << " presets open " << name
-                        << (firstMiss.empty() ? juce::String() : "  (first not read: " + juce::String::fromUTF8 (firstMiss.c_str()) + ")") << "\n";
+                        << (firstMiss.empty() ? juce::String() : "  (first not read: " + lynx::utf8text::toJuce (firstMiss) + ")") << "\n";
                 }
                 if (! files.empty() && std::any_of (files.begin(), files.end(), [] (const std::string& f) { return f.find ("Plugin database") == std::string::npos; }))
                 {
                     std::string pick;
                     for (const auto& f : files)
-                        if (f.find ("Plugin database") == std::string::npos && juce::File (juce::String::fromUTF8 (f.c_str())).getFileNameWithoutExtension() != "Default")
+                        if (f.find ("Plugin database") == std::string::npos && juce::File (lynx::utf8text::toJuce (f)).getFileNameWithoutExtension() != "Default")
                         {
                             pick = f;
                             break;
@@ -84,11 +84,11 @@
                             pick = f;
                             break;
                         }
-                    const auto presetName = juce::File (juce::String::fromUTF8 (pick.c_str())).getFileNameWithoutExtension().toStdString();
+                    const auto presetName = juce::File (lynx::utf8text::toJuce (pick)).getFileNameWithoutExtension().toStdString();
                     const auto c = natives::channelFromAnyPreset (pick, presetName, fl);
                     const auto ok = c.has_value() && c->instrument == e.kind && c->name == presetName;
                     browserOk += ok ? 1 : 0;
-                    check ("288 browser opens " + name + " for " + juce::String::fromUTF8 (presetName.c_str()), ok);
+                    check ("288 browser opens " + name + " for " + lynx::utf8text::toJuce (presetName), ok);
                 }
                 // the channel window's preset menu (its title bar and the wrapper's Presets): a row loads its preset
                 AudioEngine engine (false);
@@ -111,7 +111,7 @@
                     tried = plain (items[k].text);
                     items[k].action();
                     const auto& after = engine.getSong().channels[0];
-                    loaded = after.instrument == e.kind && juce::String::fromUTF8 (after.name.c_str()) == tried
+                    loaded = after.instrument == e.kind && lynx::utf8text::toJuce (after.name) == tried
                              && ! genpresets::sameSound (before, after);
                 }
                 if (items.size() < 2) // (only FL's Default here: 3x Osc's presets are channel presets, MiniSynth's .flms)
@@ -127,7 +127,7 @@
             if (flHere)
             {
                 // a channel preset of FL's "Channel presets\3x Osc": a 3x Osc channel, no longer LYNX's synth
-                const auto threeOsc = juce::File (juce::String::fromUTF8 (fl.roots.data.c_str())).getChildFile ("Patches/Channel presets/3x Osc");
+                const auto threeOsc = juce::File (lynx::utf8text::toJuce (fl.roots.data)).getChildFile ("Patches/Channel presets/3x Osc");
                 const auto any = threeOsc.findChildFiles (juce::File::findFiles, true, "*.fst");
                 if (! any.isEmpty())
                 {

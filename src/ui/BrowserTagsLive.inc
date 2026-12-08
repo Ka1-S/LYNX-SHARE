@@ -254,7 +254,7 @@ public:
                     h.text = tr ("All: show only items with all the picked tags");
                 else
                 {
-                    h.text = tr ("Tag \"{0}\": [LMB] pick / unpick it to filter the list  [RMB] rename or delete", { juce::String::fromUTF8 (chip.tag.c_str()) });
+                    h.text = tr ("Tag \"{0}\": [LMB] pick / unpick it to filter the list  [RMB] rename or delete", { lynx::utf8text::toJuce (chip.tag) });
                     h.value = juce::String (chip.count);
                     h.hasMenu = true;
                 }
@@ -329,7 +329,7 @@ private:
             for (const auto& [node, depth] : order)
                 if (! simple || isPicked (node->path) == (pass == 0))
                 {
-                    auto text = juce::String::fromUTF8 (node->name.c_str());
+                    auto text = lynx::utf8text::toJuce (node->name);
                     if (! node->children.empty())
                         text << juce::String::fromUTF8 (" \xe2\x80\xba");
                     Chip chip { ChipKind::tag, node->path, text, node->items, {} };
@@ -341,13 +341,13 @@ private:
     void tagMenu (const std::string& tag)
     {
         juce::PopupMenu menu;
-        ui::addItemHeader (menu, tr ("Tag"), juce::String::fromUTF8 (tag.c_str()), theme::colour::accent);
+        ui::addItemHeader (menu, tr ("Tag"), lynx::utf8text::toJuce (tag), theme::colour::accent);
         auto safe = juce::Component::SafePointer<BrowserComponent> (&browser);
         menu.addItem (tr ("Rename..."), [safe, tag] {
             if (safe == nullptr)
                 return;
             auto* window = new juce::AlertWindow (tr ("Rename tag"), tr ("The tag's new name, on every item that has it:"), juce::MessageBoxIconType::NoIcon);
-            window->addTextEditor ("name", juce::String::fromUTF8 (tag.c_str()));
+            window->addTextEditor ("name", lynx::utf8text::toJuce (tag));
             window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
             window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
             window->enterModalState (true, juce::ModalCallbackFunction::create ([window, safe, tag] (int result) {
@@ -520,7 +520,7 @@ public:
         else if (e.category == browserplaces::Category::addFolder)
             h.text = tr ("Add a folder to the Browser's places");
         else if (e.category == browserplaces::Category::folder)
-            h.text = labelOf (e) + ": " + juce::String::fromUTF8 (e.path.c_str()) + "  " + tr ("[LMB] show it");
+            h.text = labelOf (e) + ": " + lynx::utf8text::toJuce (e.path) + "  " + tr ("[LMB] show it");
         else
             h.text = labelOf (e) + "  " + tr ("[LMB] show it");
         return h;
@@ -544,7 +544,7 @@ private:
     static juce::String labelOf (const browserplaces::Entry& e)
     {
         if (e.category == browserplaces::Category::folder || e.category == browserplaces::Category::collection)
-            return juce::String::fromUTF8 (e.label.c_str());
+            return lynx::utf8text::toJuce (e.label);
         using browserplaces::Category;
         switch (e.category)
         {
@@ -566,7 +566,7 @@ private:
             case Category::userLibrary: return tr ("User Library");
             case Category::currentProject: return tr ("Current Project");
             case Category::addFolder: return tr ("Add Folder...");
-            default: return juce::String::fromUTF8 (e.label.c_str());
+            default: return lynx::utf8text::toJuce (e.label);
         }
     }
 

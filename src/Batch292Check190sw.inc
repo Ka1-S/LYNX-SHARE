@@ -267,7 +267,7 @@
 #endif
                     ;
             }());
-            const auto key = ui.keyForShortcutText (juce::String::fromUTF8 (keys::displayString (keys::Chord { 'S', keys::ctrl }).c_str()));
+            const auto key = ui.keyForShortcutText (lynx::utf8text::toJuce (keys::displayString (keys::Chord { 'S', keys::ctrl })));
             check ("322 a shortcut text reads back as its key", key.has_value() && key->getModifiers().isCommandDown() && key->getKeyCode() == 's');
 
             macmenu::mode() = macmenu::Mode::both;

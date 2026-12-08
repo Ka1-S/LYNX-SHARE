@@ -18,6 +18,7 @@
 // real-time export one block late: "best lag 441").
 
 #include "engine/AudioEngine.h"
+#include "engine/SafeText.h"
 
 #include "engine/ChannelRackProcessor.h"
 #include "engine/Exporter.h"
@@ -979,7 +980,7 @@ juce::String AudioEngine::exportLiveSelfTest (const std::function<void (const ju
             if (! sessionpack::renderFreeze (live.getSong(), hostedChannel, ParityDevice::rate, freshFolder, freshStems, {}, error) || freshStems.empty())
                 errors.add (name + ", Freeze with a new instance: " + error);
             else
-                freshStem = readWav (juce::File (juce::String::fromUTF8 (freshStems.front().path.c_str())));
+                freshStem = readWav (juce::File (lynx::utf8text::toJuce (freshStems.front().path)));
             if (const auto e = freezeChannelNow (live, hostedChannel, {}, true); e.isNotEmpty())
                 errors.add (name + ", Freeze: " + e);
             else
@@ -988,7 +989,7 @@ juce::String AudioEngine::exportLiveSelfTest (const std::function<void (const ju
                 if (! f.on() || f.stems.empty())
                     errors.add (name + ": Freeze left the channel unfrozen");
                 else
-                    heldStem = readWav (juce::File (juce::String::fromUTF8 (f.stems.front().path.c_str())));
+                    heldStem = readWav (juce::File (lynx::utf8text::toJuce (f.stems.front().path)));
             }
             if (live.heldForExport())
                 errors.add (name + ": the engine is still held after Freeze");

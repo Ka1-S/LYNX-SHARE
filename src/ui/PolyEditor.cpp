@@ -1,4 +1,5 @@
 #include "ui/PolyEditor.h"
+#include "engine/SafeText.h"
 #include "core/KeyMap.h"
 
 #include <algorithm>
@@ -245,8 +246,8 @@ public:
             {
                 const auto& c = song.channels[(std::size_t) channel];
                 path = c.samplePath;
-                channelName = juce::String::fromUTF8 (c.name.c_str());
-                sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (path.c_str()));
+                channelName = lynx::utf8text::toJuce (c.name);
+                sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (path));
                 if (sample != nullptr && ! c.polyEdit.empty())
                     if (auto saved = polyedit::parse (c.polyEdit); saved && saved->frames == (std::int64_t) sample->left.size()
                                                                     && std::abs (saved->sampleRate - sample->sampleRate) < 0.5)
@@ -1785,7 +1786,7 @@ void open (AudioEngine& engine, int channel)
     const auto& song = engine.getSong();
     if (channel < 0 || channel >= (int) song.channels.size() || song.channels[(std::size_t) channel].instrument != InstrumentKind::audioClip)
         return;
-    const auto name = juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str());
+    const auto name = lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name);
     open[channel] = std::make_unique<PolyEditorWindow> (engine, channel, tr ("Edit notes (polyphonic)") + (name.isNotEmpty() ? " - " + name : juce::String()));
 }
 
@@ -1835,7 +1836,7 @@ int prepareEditedClips (AudioEngine& engine)
         auto m = polyedit::parse (c.polyEdit);
         if (! m || ! m->edited() || std::any_of (jobs.begin(), jobs.end(), [&c] (const Job& j) { return j.path == c.samplePath; }))
             continue;
-        auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (c.samplePath.c_str()));
+        auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (c.samplePath));
         if (sample != nullptr && ! sample->left.empty())
             jobs.push_back ({ c.samplePath, std::move (sample), std::move (*m) });
     }

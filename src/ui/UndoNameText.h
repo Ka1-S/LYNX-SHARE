@@ -5,6 +5,7 @@
 // `list`: a list row (the History, the hint after an undo: FL capitalises there), not a menu item ("Undo ...").
 
 #include <juce_core/juce_core.h>
+#include "engine/SafeText.h"
 
 #include "core/History.h"
 #include "core/LayoutStyle.h"
@@ -17,7 +18,7 @@ inline juce::String undoStepName (const ChangeLabel& label, bool list)
 {
     const auto app = undonames::inLayout (label.action, label.actionArg, layoutstyle::current(), list);
     if (! app.empty())
-        return juce::String::fromUTF8 (app.c_str());
-    return tr (label.text, { juce::String::fromUTF8 (label.arg.c_str()) });
+        return lynx::utf8text::toJuce (app);
+    return tr (label.text, { lynx::utf8text::toJuce (label.arg) });
 }
 } // namespace lynx::ui

@@ -1,6 +1,7 @@
 // Round 190rp (0.1.32 Q4, FIX-LIST item 3): the crash-recovery round trip (engine/RecoveryTest.h).
 
 #include "engine/RecoveryTest.h"
+#include "engine/SafeText.h"
 
 #include "core/ProjectSafety.h"
 #include "core/TakeRecording.h"
@@ -167,7 +168,7 @@ bool runRecoveryChild (const juce::StringArray& args)
         j.wav = wav.getFullPathName().toStdString();
         j.sampleRate = 48000.0;
         j.ticksPerSample = 0.02;
-        folder.getChildFile ("Audio_Take1.wav.lynxrec").replaceWithText (juce::String::fromUTF8 (takes::journalText (j).c_str()));
+        folder.getChildFile ("Audio_Take1.wav.lynxrec").replaceWithText (lynx::utf8text::toJuce (takes::journalText (j)));
         std::vector<float> l (512), r (512);
         const float* data[] = { l.data(), r.data() };
         std::int64_t written = 0;
@@ -238,7 +239,7 @@ juce::String recoveryRoundTripSelfTest (juce::String& log)
             say ("crash mid-session: the crash file says \"" + crashLine + "\"; files: "
                  + juce::String (folder.findChildFiles (juce::File::findFiles, false, "*").size()));
             const auto name = safety::crashRecoveryCandidate (backupsIn (folder), sessionStart);
-            const auto offered = folder.getChildFile (juce::String::fromUTF8 (name.c_str()) + ProjectFile::extension);
+            const auto offered = folder.getChildFile (lynx::utf8text::toJuce (name) + ProjectFile::extension);
             juce::String e1, e2;
             const auto a = jsonOf (before, e1), b = name.empty() ? juce::String() : jsonOf (offered, e2);
             say ("crash mid-session: exit code 0x" + juce::String::toHexString ((juce::int64) child.getExitCode()) + ", offered \"" + juce::String (name)
@@ -274,7 +275,7 @@ juce::String recoveryRoundTripSelfTest (juce::String& log)
         const auto temp = temporaryIn (folder, "Recovery");
         const auto name = safety::crashRecoveryCandidate (backupsIn (folder), sessionStart);
         juce::String error;
-        const auto opens = ! name.empty() && ProjectFile::load (folder.getChildFile (juce::String::fromUTF8 (name.c_str()) + ProjectFile::extension), error).has_value();
+        const auto opens = ! name.empty() && ProjectFile::load (folder.getChildFile (lynx::utf8text::toJuce (name) + ProjectFile::extension), error).has_value();
         say ("killed during an autosave: " + juce::String (caught ? "a half-written " + temp.getFileName() + " (" + juce::String (temp.getSize()) + " bytes) was left"
                                                                   : "no temporary file was caught")
              + ", offered \"" + juce::String (name) + "\" (" + (opens ? "opens" : "does not open: " + error) + ")");

@@ -1,4 +1,5 @@
 #include "ui/SlotWatch.h"
+#include "engine/SafeText.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "ui/HintBar.h"
 #include "ui/WindowPlaces.h"
@@ -27,7 +28,7 @@ using ctlui::Knob;
 using ctlui::unitSpec;
 juce::String nameOf (const std::string& s)
 {
-    return juce::String::fromUTF8 (s.c_str());
+    return lynx::utf8text::toJuce (s);
 }
 
 // The history of a control output, drawn as FL's controller monitors do.

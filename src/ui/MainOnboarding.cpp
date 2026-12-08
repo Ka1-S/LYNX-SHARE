@@ -3,6 +3,7 @@
 // Part of MainComponent (its members are defined here to keep MainComponent.cpp's hooks short).
 
 #include "ui/MainComponent.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include "core/ClipLauncher.h"
@@ -202,7 +203,7 @@ void MainComponent::showStartPage()
         host.saveOrder = [] (const std::vector<std::string>& order) {
             juce::StringArray lines;
             for (const auto& n : order)
-                lines.add (juce::String::fromUTF8 (n.c_str()));
+                lines.add (lynx::utf8text::toJuce (n));
             const auto file = platform::settingsFile ("start-page-order.txt");
             if (lines.isEmpty())
                 file.deleteFile();

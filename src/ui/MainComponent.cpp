@@ -1,4 +1,5 @@
 #include "ui/AutoLookEditor.h"
+#include "engine/SafeText.h"
 #include "core/StartupGuard.h" // round 190vu (issue #433): the safe start
 #include "ui/FlMods.h"
 #include "ui/ReusedPaths.h" // round 190vf (QUEUE-0.1.34 #16)
@@ -503,7 +504,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         const auto& pause = keyMap.chordsFor ("transport.pause");
         playButton.setTooltip (tr ("Play; pressed again, stops and goes back to where it started")
                                + (pause.empty() ? juce::String (" (Space)")
-                                                : juce::String (" (Space; Ctrl+Space pauses)").replace ("Ctrl+Space", juce::String::fromUTF8 (keys::displayString (pause.front()).c_str()))));
+                                                : juce::String (" (Space; Ctrl+Space pauses)").replace ("Ctrl+Space", lynx::utf8text::toJuce (keys::displayString (pause.front())))));
     }
     // round 190np: the transport's controls by component ID (--demo, the tips' anchors)
     playButton.setComponentID ("toolbar.play");
@@ -1224,7 +1225,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             return;
         refreshChordOptions();
         chordReadout.selection (keys, juce::Time::getMillisecondCounter());
-        auto text = juce::String::fromUTF8 (chordReadout.text().c_str());
+        auto text = lynx::utf8text::toJuce (chordReadout.text());
         chordPanel.setText (chordReadout.lastWasNovelty() ? tr (text) : text);
     };
 
@@ -1301,7 +1302,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         if (safe == nullptr)
             return;
         const auto* host = song.session.find (session::hostTag);
-        const auto hostName = host != nullptr ? juce::String::fromUTF8 (host->name.c_str()) : juce::String();
+        const auto hostName = host != nullptr ? lynx::utf8text::toJuce (host->name) : juce::String();
         safe->startNewProject (std::move (song), {});
         safe->projectName = hostName.isNotEmpty() ? tr ("Live session with {0}", { hostName }) : tr ("Live session");
         safe->updateTitle();
@@ -1324,7 +1325,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         if (safe == nullptr)
             return;
         const auto* host = song.session.find (session::hostTag);
-        const auto hostName = host != nullptr ? juce::String::fromUTF8 (host->name.c_str()) : juce::String();
+        const auto hostName = host != nullptr ? lynx::utf8text::toJuce (host->name) : juce::String();
         safe->startNewProject (std::move (song), {});
         safe->projectName = hostName.isNotEmpty() ? tr ("Live session with {0}", { hostName }) : tr ("Live session");
         safe->updateTitle();
@@ -2779,7 +2780,7 @@ toolbar::CustomizePanel::Host MainComponent::customizeHost()
     host.renamePreset = [safe] (int i, std::function<void()> then) {
         if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->userPresets.size()))
             return;
-        askText (*safe, tr ("Rename the preset"), juce::String::fromUTF8 (safe->userPresets[(std::size_t) i].name.c_str()), [safe, i, then] (const juce::String& name) {
+        askText (*safe, tr ("Rename the preset"), lynx::utf8text::toJuce (safe->userPresets[(std::size_t) i].name), [safe, i, then] (const juce::String& name) {
             if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->userPresets.size()))
                 return;
             safe->userPresets[(std::size_t) i].name = name.toStdString();
@@ -2800,7 +2801,7 @@ toolbar::CustomizePanel::Host MainComponent::customizeHost()
     host.renamePin = [safe] (int i) {
         if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->toolbarLayout.pins.size()))
             return;
-        askText (*safe, tr ("Rename the pinned action"), juce::String::fromUTF8 (safe->toolbarLayout.pins[(std::size_t) i].name.c_str()), [safe, i] (const juce::String& name) {
+        askText (*safe, tr ("Rename the pinned action"), lynx::utf8text::toJuce (safe->toolbarLayout.pins[(std::size_t) i].name), [safe, i] (const juce::String& name) {
             if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->toolbarLayout.pins.size()))
                 return;
             auto layout = safe->toolbarLayout;
@@ -3344,7 +3345,7 @@ void MainComponent::showActionSearch (bool pinPick)
     if (pinPick) // issue #413 (round 190vm): Customize › Pinned actions › Add...: the row picked is pinned, not run
         for (auto& item : items)
             if (item.run != nullptr && item.entry.kind != actionsearch::Kind::recent)
-                item.run = [safe = juce::Component::SafePointer<MainComponent> (this), id = item.entry.id, name = juce::String::fromUTF8 (item.entry.text.c_str())] {
+                item.run = [safe = juce::Component::SafePointer<MainComponent> (this), id = item.entry.id, name = lynx::utf8text::toJuce (item.entry.text)] {
                     if (safe != nullptr && ! safe->isPinned (id))
                         safe->pinAction (id, name);
                     return true;
@@ -3488,7 +3489,7 @@ bool MainComponent::runAction (const std::string& id)
         {
             engine.jumpToMarker (index);
             const auto& m = markers[(std::size_t) index];
-            ui::postHint ({ tr ("Time marker {0}", { juce::String (n) }), m.name.empty() ? juce::String() : juce::String::fromUTF8 (m.name.c_str()), false, false }, 1500);
+            ui::postHint ({ tr ("Time marker {0}", { juce::String (n) }), m.name.empty() ? juce::String() : lynx::utf8text::toJuce (m.name), false, false }, 1500);
         }
         else
             ui::postHint ({ tr ("No time marker {0} in this arrangement", { juce::String (n) }), {} }, 1500);
@@ -4366,7 +4367,7 @@ void MainComponent::loadUiSettings()
         extras::followDefaults (raw);
         for (int i = 0; i < lines.size(); ++i)
             if (raw[(std::size_t) i] != lines[i].toStdString())
-                lines.set (i, juce::String::fromUTF8 (raw[(std::size_t) i].c_str()));
+                lines.set (i, lynx::utf8text::toJuce (raw[(std::size_t) i]));
     }
     // the sound in FL's order (0.1.20) wins over the old key, wherever each line is
     const auto flMetronomeSound = std::any_of (lines.begin(), lines.end(), [] (const juce::String& l) { return l.trim().startsWith ("metronomeSoundFl"); });
@@ -5087,7 +5088,7 @@ void MainComponent::saveUiSettings()
                                       + "\ntoolbarOneRow=" + juce::String (toolbarLayout.oneRow ? 1 : 0)
                                       + "\ntoolbarGrouped=" + juce::String (toolbarLayout.grouped ? 1 : 0)
                                       + "\ntoolbarWidths=" + juce::String (toolbarlayout::widthsToString (toolbarLayout)) // (round 190ss)
-                                      + "\ntoolbarPins=" + juce::String::fromUTF8 (toolbarlayout::pinsToString (toolbarLayout.pins).c_str())
+                                      + "\ntoolbarPins=" + lynx::utf8text::toJuce (toolbarlayout::pinsToString (toolbarLayout.pins))
                                       + "\nautosaveMinutes=" + juce::String (autosaveMinutes) + "\nautosaveKeep=" + juce::String (autosaveKeep)
                                       + "\naskUnusedRecordings=" + juce::String (askUnusedRecordings ? 1 : 0)
                                       + "\naskSaveWindow=" + juce::String (askSaveWindow ? 1 : 0)
@@ -8111,7 +8112,7 @@ void MainComponent::showRenamePattern (int index)
         return;
 
     const auto& p = engine.getSong().patterns[(std::size_t) index];
-    showNameAndColourDialog (tr ("Rename pattern"), juce::String::fromUTF8 (p.name.c_str()), p.colour,
+    showNameAndColourDialog (tr ("Rename pattern"), lynx::utf8text::toJuce (p.name), p.colour,
                              [this, index] (const juce::String& name, std::uint32_t colour) {
                                  if (index < (int) engine.getSong().patterns.size())
                                      engine.editSong ([index, n = name.toStdString(), colour] (Song& s) {
@@ -8130,12 +8131,12 @@ void MainComponent::refreshToolbar()
     // pattern's index + 1, and a current track clip still shows its name)
     for (std::size_t i = 0; i < song.patterns.size(); ++i)
         if (trackclips::listedInSelector (song, (int) i))
-            patternBox.addItem (juce::String::fromUTF8 (song.patterns[i].name.c_str()), (int) i + 1);
+            patternBox.addItem (lynx::utf8text::toJuce (song.patterns[i].name), (int) i + 1);
 
     if (trackclips::listedInSelector (song, song.currentPattern))
         patternBox.setSelectedId (song.currentPattern + 1, juce::dontSendNotification);
     else
-        patternBox.setText (juce::String::fromUTF8 (song.activePattern().name.c_str()), juce::dontSendNotification);
+        patternBox.setText (lynx::utf8text::toJuce (song.activePattern().name), juce::dontSendNotification);
     swingSlider.setValue (song.swing, juce::dontSendNotification);
     tempoDisplay.repaint();
     refreshModeButton();
@@ -8148,7 +8149,7 @@ void MainComponent::refreshRackPatternSelector()
 {
     const auto& song = engine.getSong();
     const auto valid = song.currentPattern >= 0 && song.currentPattern < (int) song.patterns.size();
-    const auto text = valid ? juce::String::fromUTF8 (song.activePattern().name.c_str()) : juce::String();
+    const auto text = valid ? lynx::utf8text::toJuce (song.activePattern().name) : juce::String();
     const auto colour = valid ? PlaylistComponent::patternColour (song, song.currentPattern) : juce::Colour();
 
     if (text != rackPatternSelector.text || colour != rackPatternSelector.colour)
@@ -8166,7 +8167,7 @@ void MainComponent::showRackPatternList()
 
     for (int i = 0; i < (int) song.patterns.size(); ++i)
         if (trackclips::listedInSelector (song, i) || i == song.currentPattern) // (round 190ne: track clips only while shown)
-            menu.addItem (juce::String::fromUTF8 (song.patterns[(std::size_t) i].name.c_str()), true, i == song.currentPattern, [this, i] { selectPattern (i); });
+            menu.addItem (lynx::utf8text::toJuce (song.patterns[(std::size_t) i].name), true, i == song.currentPattern, [this, i] { selectPattern (i); });
 
     menu.addSeparator();
     menu.addItem (tr ("New pattern"), [this] { newPatternButton.onClick(); });
@@ -8444,7 +8445,7 @@ juce::PopupMenu MainComponent::makePatternMenu (std::vector<int> picked)
 
     juce::PopupMenu menu;
     // a double-click on the title renames the pattern (issue #12)
-    ui::addItemHeader (menu, tr ("Pattern"), juce::String::fromUTF8 (pattern.name.c_str()), PlaylistComponent::patternColour (song, index),
+    ui::addItemHeader (menu, tr ("Pattern"), lynx::utf8text::toJuce (pattern.name), PlaylistComponent::patternColour (song, index),
                        [this, index] { showRenamePattern (index); });
     menu.addItem (tr ("Next pattern") + shortcutText ("pattern.next"), index + 1 < (int) song.patterns.size(), false,
                   [this] { selectPattern (stepPattern (engine.getSong(), 1)); });
@@ -8677,14 +8678,14 @@ void MainComponent::changeListenerCallback (juce::ChangeBroadcaster*)
             if (trackclips::listedInSelector (song, i))
             {
                 namesChanged = item >= patternBox.getNumItems() || patternBox.getItemId (item) != i + 1
-                               || patternBox.getItemText (item) != juce::String::fromUTF8 (song.patterns[(std::size_t) i].name.c_str());
+                               || patternBox.getItemText (item) != lynx::utf8text::toJuce (song.patterns[(std::size_t) i].name);
                 ++item;
             }
         namesChanged = namesChanged || item != patternBox.getNumItems();
     }
     const auto boxShowsCurrent = trackclips::listedInSelector (song, song.currentPattern)
                                      ? patternBox.getSelectedId() == song.currentPattern + 1
-                                     : patternBox.getText() == juce::String::fromUTF8 (song.activePattern().name.c_str());
+                                     : patternBox.getText() == lynx::utf8text::toJuce (song.activePattern().name);
 
     refreshModeButton();
     tempoDisplay.repaint();
@@ -9246,7 +9247,7 @@ void MainComponent::refreshChordOptions()
 
 void MainComponent::showChordText()
 {
-    auto text = juce::String::fromUTF8 (chordReadout.text().c_str());
+    auto text = lynx::utf8text::toJuce (chordReadout.text());
     if (chordReadout.lastWasNovelty())
         text = tr (text);
     chordPanel.setText (text);
@@ -9711,7 +9712,7 @@ void MainComponent::timerCallback()
         juce::StringArray names, lines;
         for (const auto& c : pluginCrashes())
         {
-            const auto name = juce::String::fromUTF8 (c.plugin.c_str());
+            const auto name = lynx::utf8text::toJuce (c.plugin);
             names.addIfNotAlreadyThere (name);
             lines.add (juce::Time::getCurrentTime().toISO8601 (true) + "  " + name + "  " + crashguard::describe (c.code) + " 0x"
                        + juce::String::toHexString ((juce::int64) c.code));
@@ -9931,7 +9932,7 @@ void MainComponent::timerCallback()
                 if (type->getTypeName() == "ASIO")
                     for (const auto& name : type->getDeviceNames())
                         asio.push_back (name.toStdString());
-            perfMeter.setDriverTip (juce::String::fromUTF8 (prefs::suggestedAsioDriver (driverTipType.toStdString(), asio).c_str()));
+            perfMeter.setDriverTip (lynx::utf8text::toJuce (prefs::suggestedAsioDriver (driverTipType.toStdString(), asio)));
         }
         // Linux: the first dropouts without real-time priority explain how to get it, once per installation (round 161)
         if (device != nullptr && ! realtimeHintChecked && (rt.overBudget > 0 || device->getXRunCount() > 0)
@@ -10112,7 +10113,7 @@ void MainComponent::offerToDeleteUnusedRecordings (bool keepsCurrentState, std::
     const auto referenced = keepsCurrentState ? safety::referencedSamples (engine.getSong()) : savedSamples;
     std::vector<juce::File> unused;
     for (const auto& path : safety::unusedRecordings (recorded, referenced))
-        unused.emplace_back (juce::String::fromUTF8 (path.c_str()));
+        unused.emplace_back (lynx::utf8text::toJuce (path));
 
     if (unused.empty() || ! askUnusedRecordings || ! persistent)
     {
@@ -10152,7 +10153,7 @@ void MainComponent::deleteUnusedRecordingsAndSave()
             recorded.push_back (f.getFullPathName().toStdString());
     std::vector<juce::File> unused;
     for (const auto& path : safety::unusedRecordings (recorded, safety::referencedSamples (engine.getSong())))
-        unused.emplace_back (juce::String::fromUTF8 (path.c_str()));
+        unused.emplace_back (lynx::utf8text::toJuce (path));
 
     if (unused.empty())
     {
@@ -10197,9 +10198,9 @@ juce::File newBackupFile (const juce::File& folder, const juce::String& stem, sa
     const auto now = juce::Time::getCurrentTime();
     const auto name = safety::backupName (stem.toStdString(), kind, now.getYear(), now.getMonth() + 1, now.getDayOfMonth(), now.getHours(), now.getMinutes());
     const auto unique = safety::uniqueName (name, [&folder] (const std::string& n) {
-        return folder.getChildFile (juce::String::fromUTF8 (n.c_str()) + ProjectFile::extension).exists();
+        return folder.getChildFile (lynx::utf8text::toJuce (n) + ProjectFile::extension).exists();
     });
-    return folder.getChildFile (juce::String::fromUTF8 (unique.c_str()) + ProjectFile::extension);
+    return folder.getChildFile (lynx::utf8text::toJuce (unique) + ProjectFile::extension);
 }
 } // namespace
 
@@ -10278,7 +10279,7 @@ void MainComponent::rotateBackups (const juce::String& stem)
     const auto files = safety::versions::withoutLabelled (backupFiles (folder), backupLabels (folder, stem));
     for (const auto& old : safety::backupsToRemove (files, stem.toStdString(), autosaveKeep))
     {
-        const auto f = folder.getChildFile (juce::String::fromUTF8 (old.c_str()) + ProjectFile::extension);
+        const auto f = folder.getChildFile (lynx::utf8text::toJuce (old) + ProjectFile::extension);
         f.setReadOnly (false); // (FL clears the read-only flag before deleting an old backup too)
         f.deleteFile();
     }
@@ -10310,9 +10311,9 @@ void MainComponent::saveNewVersion()
     }
     const auto folder = currentFile.getParentDirectory();
     const auto name = safety::nextVersionName (currentFile.getFileNameWithoutExtension().toStdString(), [&folder] (const std::string& n) {
-        return folder.getChildFile (juce::String::fromUTF8 (n.c_str()) + ProjectFile::extension).exists();
+        return folder.getChildFile (lynx::utf8text::toJuce (n) + ProjectFile::extension).exists();
     });
-    const auto file = folder.getChildFile (juce::String::fromUTF8 (name.c_str()) + ProjectFile::extension);
+    const auto file = folder.getChildFile (lynx::utf8text::toJuce (name) + ProjectFile::extension);
     engine.capturePluginStates();
     engine.markCreatedNow(); // (issue #231)
     // (round 190sp: written on a worker, as Save)
@@ -10394,7 +10395,7 @@ void MainComponent::revertToLastBackup()
                                                 tr ("There is no backup of this project yet."));
         return;
     }
-    const auto backup = autosaveFolder().getChildFile (juce::String::fromUTF8 (name.c_str()) + ProjectFile::extension);
+    const auto backup = autosaveFolder().getChildFile (lynx::utf8text::toJuce (name) + ProjectFile::extension);
     const auto when = backup.getLastModificationTime().formatted ("%Y-%m-%d %H:%M");
 
     auto* w = new juce::AlertWindow (tr ("Revert to last backup"),
@@ -10626,7 +10627,7 @@ public:
         catch (const std::exception& e)
         {
             ok = false;
-            error = juce::String::fromUTF8 (e.what());
+            error = lynx::utf8text::toJuce (e.what());
         }
     }
 
@@ -10847,9 +10848,8 @@ void MainComponent::startSession()
         });
     }
     sessionMarker = folder.getChildFile ("session-running-" + juce::String (crashguard::processId()) + ".txt");
-    safewrite::replaceWithText (sessionMarker, juce::String::fromUTF8 (safety::sessionMarkerText (juce::Time::getCurrentTime().toMilliseconds(),
-                                                                                                    crashguard::processId(), crashguard::processStartTime())
-                                                                          .c_str()));
+    safewrite::replaceWithText (sessionMarker, lynx::utf8text::toJuce (safety::sessionMarkerText (juce::Time::getCurrentTime().toMilliseconds(),
+                                                                                                    crashguard::processId(), crashguard::processStartTime())));
     // takes that were recording when LYNX stopped (crash, power loss, closed while recording): after the backup offer
     juce::Timer::callAfterDelay (4000, [safe = juce::Component::SafePointer<MainComponent> (this)] {
         if (safe != nullptr)
@@ -10873,8 +10873,8 @@ void MainComponent::checkInterruptedTakes()
         return;
     juce::StringArray names;
     for (const auto& j : takes)
-        names.add (juce::File (juce::String::fromUTF8 (j.wav.c_str())).getFileName());
-    const auto folder = juce::File (juce::String::fromUTF8 (takes.front().wav.c_str())).getParentDirectory();
+        names.add (juce::File (lynx::utf8text::toJuce (j.wav)).getFileName());
+    const auto folder = juce::File (lynx::utf8text::toJuce (takes.front().wav)).getParentDirectory();
     auto* w = new juce::AlertWindow (tr ("Recordings recovered"),
                                      tr ("LYNX SHARE was recording when it stopped. These takes were saved and repaired:\n{0}\n\nPut them on the Playlist "
                                          "where they were recorded?", { names.joinIntoString ("\n") }),
@@ -10914,7 +10914,7 @@ void MainComponent::checkPreviousSession (juce::Time sessionStart)
     const auto name = safety::crashRecoveryCandidate (backupFiles (folder), sessionStart.toMilliseconds());
     if (name.empty())
         return; // nothing was saved in that session
-    const auto backup = folder.getChildFile (juce::String::fromUTF8 (name.c_str()) + ProjectFile::extension);
+    const auto backup = folder.getChildFile (lynx::utf8text::toJuce (name) + ProjectFile::extension);
 
     // round 190rp (0.1.32 Q4, decision O-2 (a)): "Open backup without third-party plugins" is always offered, and is the
     // default when the session ended while a plugin's window was open (Main.cpp's uncleanCause): a backup that holds
@@ -11681,7 +11681,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.startupSound = safe->startup.sound;
         o.scanAtStart = backgroundScanAtStart();
         o.supportNote = support::noteEnabled();
-        o.defaultTemplate = juce::String::fromUTF8 (defaultTemplate().toText().c_str());
+        o.defaultTemplate = lynx::utf8text::toJuce (defaultTemplate().toText());
         o.startupProject = (int) startupProject();
         o.typingPiano = safe->typingPiano;
         o.keepEditorsOpen = ChannelRackComponent::keepEditorsOpen;
@@ -11926,7 +11926,7 @@ void MainComponent::showMissingFiles (bool afterOpening)
     info.projectName = projectName;
     const auto fromFlp = importedFlpFile.existsAsFile() && currentFile == juce::File();
     info.fromFlStudio = fromFlp && importedFlpFile.hasFileExtension ("flp");
-    const auto exists = [] (const std::string& path) { return juce::File::isAbsolutePath (juce::String::fromUTF8 (path.c_str())) && juce::File (juce::String::fromUTF8 (path.c_str())).existsAsFile(); };
+    const auto exists = [] (const std::string& path) { return juce::File::isAbsolutePath (lynx::utf8text::toJuce (path)) && juce::File (lynx::utf8text::toJuce (path)).existsAsFile(); };
 
     if (fromFlp)
     {
@@ -11952,11 +11952,11 @@ void MainComponent::showMissingFiles (bool afterOpening)
                 it->usedBy.push_back (user);
         };
         for (const auto& c : song.channels)
-            if (c.instrument == InstrumentKind::plugin && ! c.plugin.id.empty() && host.find (juce::String::fromUTF8 (c.plugin.id.c_str())) == nullptr)
+            if (c.instrument == InstrumentKind::plugin && ! c.plugin.id.empty() && host.find (lynx::utf8text::toJuce (c.plugin.id)) == nullptr)
                 addPlugin (c.plugin, c.name, "Silence: the channel keeps the plugin's settings until it is installed");
         for (std::size_t t = 0; t < song.mixer.size(); ++t)
             for (const auto& fx : song.mixer[t].effects)
-                if (fx.kind == EffectKind::plugin && ! fx.plugin.id.empty() && host.find (juce::String::fromUTF8 (fx.plugin.id.c_str())) == nullptr)
+                if (fx.kind == EffectKind::plugin && ! fx.plugin.id.empty() && host.find (lynx::utf8text::toJuce (fx.plugin.id)) == nullptr)
                     addPlugin (fx.plugin, song.mixer[t].name.empty() ? (t == 0 ? std::string ("Master") : "Insert " + std::to_string (t)) : song.mixer[t].name,
                                "Bypassed: the slot keeps the plugin's settings until it is installed");
         // played by a LYNX substitute until the original is installed
@@ -12332,7 +12332,7 @@ void MainComponent::importTracksFrom (const juce::File& picked)
             if (t > 0 && t < (int) now.mixer.size())
                 added.mixer.push_back (now.mixer[(std::size_t) t]);
         const auto exists = [] (const std::string& path) {
-            return juce::File::isAbsolutePath (juce::String::fromUTF8 (path.c_str())) && juce::File (juce::String::fromUTF8 (path.c_str())).existsAsFile();
+            return juce::File::isAbsolutePath (lynx::utf8text::toJuce (path)) && juce::File (lynx::utf8text::toJuce (path)).existsAsFile();
         };
         MissingFilesInfo info;
         info.files = findMissingSamples (added, exists);
@@ -12483,7 +12483,7 @@ void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
 // Issue #251 follow-up (round 190sq): where the first save of a new project goes with "Always collect and save" on
 static juce::File projectFolderFile (const juce::File& chosen)
 {
-    return juce::File (juce::String::fromUTF8 (projectFolderSavePath (chosen.getFullPathName().toStdString(), ProjectFile::extension).c_str())
+    return juce::File (lynx::utf8text::toJuce (projectFolderSavePath (chosen.getFullPathName().toStdString(), ProjectFile::extension))
                            .replaceCharacter ('/', juce::File::getSeparatorChar()));
 }
 
@@ -13747,7 +13747,7 @@ std::optional<juce::KeyPress> MainComponent::keyForShortcutText (const juce::Str
     if (chordOfShortcutText.empty())
         for (const auto& action : keys::actions())
             for (const auto& chord : keyMap.chordsFor (action.id))
-                chordOfShortcutText.emplace (juce::String::fromUTF8 (keys::displayString (chord).c_str()), chord);
+                chordOfShortcutText.emplace (lynx::utf8text::toJuce (keys::displayString (chord)), chord);
     const auto found = chordOfShortcutText.find (text.trim());
     if (found == chordOfShortcutText.end())
         return std::nullopt;
@@ -13971,7 +13971,7 @@ void MainComponent::showLanguageChoice (const juce::String& id)
     // the message is shown in the language just chosen
     const auto table = i18n::tableText (id);
     const juce::LocalisedStrings strings (table, false);
-    auto say = [&] (const char* text) { return table.isEmpty() ? juce::String::fromUTF8 (text) : strings.translate (juce::String::fromUTF8 (text)); };
+    auto say = [&] (const char* text) { return table.isEmpty() ? lynx::utf8text::toJuce (text) : strings.translate (lynx::utf8text::toJuce (text)); };
 
     auto* window = new juce::AlertWindow (say (TR_NOOP ("Language")), say (TR_NOOP ("The new language is applied when LYNX SHARE restarts.")),
                                           juce::MessageBoxIconType::InfoIcon);
@@ -14063,7 +14063,7 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
         if (sections.empty() || sections.back().title != title)
             sections.push_back ({ title, {} });
         const auto gesture = r.typingKeys ? std::string (r.gesture) : tr (r.gesture).toStdString();
-        sections.back().rows.push_back ({ juce::String::fromUTF8 (keys::sheet::keysText (r, map, lynx::keytext::displayOs(), &gesture).c_str()),
+        sections.back().rows.push_back ({ lynx::utf8text::toJuce (keys::sheet::keysText (r, map, lynx::keytext::displayOs(), &gesture)),
                                           tr (keys::sheet::description (r, map)) }); // (the keys' names: tr(), issue #393)
     }
 
@@ -14306,7 +14306,7 @@ void MainComponent::showImportReport()
         std::sort (sorted.rbegin(), sorted.rend());
         juce::StringArray lines;
         for (const auto& [count, name] : sorted)
-            lines.add ("  " + juce::String::fromUTF8 (name.c_str()) + (count > 1 ? " (" + juce::String (count) + ")" : juce::String()));
+            lines.add ("  " + lynx::utf8text::toJuce (name) + (count > 1 ? " (" + juce::String (count) + ")" : juce::String()));
         return lines.joinIntoString ("\n");
     };
 

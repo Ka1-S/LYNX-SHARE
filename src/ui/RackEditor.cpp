@@ -1,4 +1,5 @@
 #include "core/SampleFiles.h"
+#include "engine/SafeText.h"
 #include "ui/RackEditor.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "engine/SafeWrite.h"
@@ -59,7 +60,7 @@ constexpr int padOverviewWidth = 26, padCellMax = 50, padsWidth = 6 + padOvervie
 constexpr int drumNameWidth = 92, receiveWidth = 40, playWidth = 36, chokeWidth = 40, sendWidth = 44, audioToWidth = 128;
 constexpr int volWidth = 52, panWidth = 30, ledWidth = 18, soloWidth = 18;
 
-juce::String str (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String str (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
 // Round 190nc (DL-95): Live 12.4's rack in the Device View with the selected chain's devices inline, and its Macro Map
 // overlay, measured in 190my raw/l8.png (Map on, Glue Compressor's Attack picked) and 190mv raw/mm6.png (Map on). Only
@@ -1409,7 +1410,7 @@ struct RackView::Impl
                         g.fillRect (b);
                         // (round 190lr: a sounding pad's ▶ glyph turns Live's orange, its cell stays)
                         g.setColour (lit[k] ? col::bg0 : k == 1 && padLit (key) ? padLitColour() : k == 1 ? ll::raised.brighter (0.3f) : ll::text);
-                        g.drawText (juce::String::fromUTF8 (labels[k]), b, juce::Justification::centred);
+                        g.drawText (lynx::utf8text::toJuce (labels[k]), b, juce::Justification::centred);
                     }
                 }
                 else
@@ -1432,7 +1433,7 @@ struct RackView::Impl
                         g.setColour (lit[k] ? on[k] : col::bg4);
                         g.fillRoundedRectangle (b, 2.0f);
                         g.setColour (lit[k] ? col::bg0 : k == 1 && padLit (key) ? padLitColour() : col::textSecondary); // (round 190lr)
-                        g.drawText (juce::String::fromUTF8 (labels[k]), b, juce::Justification::centred);
+                        g.drawText (lynx::utf8text::toJuce (labels[k]), b, juce::Justification::centred);
                     }
                 }
                 if (key == selected && ! (chainIndex >= 0 && theme::livelook::active())) // (Live: the selected pad's fill)
@@ -3215,7 +3216,7 @@ struct RackView::Impl
             for (const auto n : r->chains[(std::size_t) c].nodes)
                 if (auto& x = d.nodes[(std::size_t) n]; x.generator && x.channel.instrument == InstrumentKind::sampler)
                 {
-                    const auto old = juce::File (juce::String::fromUTF8 (x.channel.samplePath.c_str())).getFileNameWithoutExtension().toStdString();
+                    const auto old = juce::File (lynx::utf8text::toJuce (x.channel.samplePath)).getFileNameWithoutExtension().toStdString();
                     if (r->chains[(std::size_t) c].name == old || r->chains[(std::size_t) c].name == x.channel.name)
                         r->chains[(std::size_t) c].name = stem;
                     if (x.channel.name == old || x.channel.name.empty())
@@ -4021,7 +4022,7 @@ void saveLivePreset (AudioEngine& engine, RackLocator locate, const juce::String
         {
             juce::StringArray lines;
             for (std::size_t i = 0; i < std::min<std::size_t> (result.notes.size(), 8); ++i)
-                lines.add (juce::String::fromUTF8 (result.notes[i].c_str()));
+                lines.add (lynx::utf8text::toJuce (result.notes[i]));
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Save as Live rack preset (.adg)..."),
                                                     tr ("Saved. Left out (Live has no such device):") + "\n" + lines.joinIntoString ("\n"));
         }

@@ -1,4 +1,5 @@
 #include "ui/MixerRowsView.h"
+#include "engine/SafeText.h"
 
 #include "core/ProjectContents.h"
 #include "core/SessionMixer.h"
@@ -166,7 +167,7 @@ void MixerRowsView::paint (juce::Graphics& g)
         g.fillRect (plate.withWidth (3));
         g.setColour (m.muted ? colour::textDisabled : colour::textPrimary);
         g.setFont (font (type::small, true));
-        g.drawFittedText (juce::String::fromUTF8 (projectcontents::insertName (song, insert).c_str()), plate.withTrimmedLeft (6).withHeight (juce::jmin (18, row.getHeight() / 2)),
+        g.drawFittedText (lynx::utf8text::toJuce (projectcontents::insertName (song, insert)), plate.withTrimmedLeft (6).withHeight (juce::jmin (18, row.getHeight() / 2)),
                           juce::Justification::centredLeft, 1, 1.0f);
         // M and S
         const auto button = [&] (juce::Rectangle<int> b, const char* label, bool on, juce::Colour lit) {
@@ -459,7 +460,7 @@ ui::Hint MixerRowsView::hintAt (juce::Point<int> p)
         return h;
     const auto insert = rows[(std::size_t) r];
     const auto& song = engine.getSong();
-    const auto name = juce::String::fromUTF8 (projectcontents::insertName (song, insert).c_str());
+    const auto name = lynx::utf8text::toJuce (projectcontents::insertName (song, insert));
     if (meterArea (r).contains (p))
         h.text = tr ("{0}: level, highest peak since a reset  [LMB] reset  [Alt+LMB] reset every row", { name });
     else if (muteButton (r).expanded (1).contains (p))

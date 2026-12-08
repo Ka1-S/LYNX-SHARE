@@ -1,4 +1,5 @@
 #include "ui/AutoLookEditor.h"
+#include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/RemoteControl.h"
 #include "core/KnobWheel.h" // (issue #302, round 190sr)
@@ -228,7 +229,7 @@ public:
         int id = 1;
         for (const auto& l : i18n::languages())
         {
-            languageBox.addItem (juce::String::fromUTF8 (l.nativeName), id);
+            languageBox.addItem (lynx::utf8text::toJuce (l.nativeName), id);
             if (options.language == l.id)
                 languageBox.setSelectedId (id, juce::dontSendNotification);
             ++id;
@@ -359,7 +360,7 @@ public:
         templateBox.onChange = [this] {
             const auto index = templateBox.getSelectedId() - 1;
             if (juce::isPositiveAndBelow (index, (int) templateChoices.size()))
-                change ([&] { options.defaultTemplate = juce::String::fromUTF8 (templateChoices[(std::size_t) index].toText().c_str()); });
+                change ([&] { options.defaultTemplate = lynx::utf8text::toJuce (templateChoices[(std::size_t) index].toText()); });
         };
         // FL's "Startup project", under it (FL's order)
         styleLabel (startupProjectLabel, tr ("Startup project"));
@@ -1464,7 +1465,7 @@ private:
             const auto names = engine.getInputChannelNames();
             juce::StringArray list;
             for (const auto& n : names)
-                list.add (juce::String::fromUTF8 (n.c_str()));
+                list.add (lynx::utf8text::toJuce (n));
             styleNote (inputChannels, names.empty() ? tr ("Input channels: none open. Choose an input device above to record a microphone or an instrument.")
                                                     : tr ("Input channels ({0}): {1}", { juce::String ((int) names.size()), list.joinIntoString (", ") }));
         }
@@ -1665,7 +1666,7 @@ private:
             pingOutBox.setSelectedId (s.pingOutput + 1, juce::dontSendNotification);
             const auto ins = engine.getInputChannelNames();
             for (int c = 0; c < (int) ins.size(); ++c)
-                pingInBox.addItem (juce::String::fromUTF8 (ins[(std::size_t) c].c_str()), c + 1);
+                pingInBox.addItem (lynx::utf8text::toJuce (ins[(std::size_t) c]), c + 1);
             pingInBox.setSelectedId (s.pingInput + 1, juce::dontSendNotification);
         }
         measureButton.setButtonText (measuring ? tr ("Stop measuring") : tr ("Measure the round trip"));
@@ -1832,7 +1833,7 @@ public:
         {
             typeIds.push_back (p.controller);
             chosen = (int) typeIds.size() + 2;
-            type.addItem (juce::String::fromUTF8 (p.controller.c_str()), chosen);
+            type.addItem (lynx::utf8text::toJuce (p.controller), chosen);
         }
         type.setSelectedId (chosen, juce::dontSendNotification);
         type.setTooltip (tr ("A controller profile sets up the device's transport buttons, faders, knobs, pads, lights and display. "
@@ -1887,7 +1888,7 @@ public:
 
         plays.addItem (tr ("Plays the selected channels"), 1);
         for (int i = 0; i < (int) channels.size(); ++i)
-            plays.addItem (tr ("Plays {0}", { juce::String (i + 1) + "  " + juce::String::fromUTF8 (channels[(std::size_t) i].c_str()) }), i + 2);
+            plays.addItem (tr ("Plays {0}", { juce::String (i + 1) + "  " + lynx::utf8text::toJuce (channels[(std::size_t) i]) }), i + 2);
         if (p.target >= (int) channels.size()) // a channel this project doesn't have (kept)
             plays.addItem (tr ("Plays channel {0}", { juce::String (p.target + 1) }), p.target + 2);
         plays.setSelectedId (p.target + 2, juce::dontSendNotification);
@@ -2488,8 +2489,8 @@ private:
         const auto& controllers = engine.getControllers();
         MidiInputRow::Controllers types;
         for (const auto& profile : controllers.library().profiles)
-            types.profiles.push_back ({ profile->id, profile->user ? tr ("{0} (user)", { juce::String::fromUTF8 (profile->name.c_str()) })
-                                                                   : juce::String::fromUTF8 (profile->name.c_str()) });
+            types.profiles.push_back ({ profile->id, profile->user ? tr ("{0} (user)", { lynx::utf8text::toJuce (profile->name) })
+                                                                   : lynx::utf8text::toJuce (profile->name) });
         std::sort (types.profiles.begin(), types.profiles.end(),
                    [] (const auto& a, const auto& b) { return a.second.compareNatural (b.second) < 0; });
 
@@ -2499,12 +2500,12 @@ private:
             if (! persistent && name == sampleMpeDevice) // (the snapshot's sample row for an MPE controller)
                 settings.mpe = true;
             const auto detected = controllers.library().detect (name.toStdString());
-            types.detected = detected != nullptr ? juce::String::fromUTF8 (detected->name.c_str()) : juce::String();
+            types.detected = detected != nullptr ? lynx::utf8text::toJuce (detected->name) : juce::String();
             types.status = {};
             if (settings.enabled && controllers.library().resolve (settings.controller, name.toStdString()) != nullptr)
             {
                 const auto output = persistent ? controllers.outputOf (name.toStdString()) : sampleFeedback (name);
-                types.status = output.empty() ? tr ("No output port for its lights and display") : tr ("Feedback to {0}", { juce::String::fromUTF8 (output.c_str()) });
+                types.status = output.empty() ? tr ("No output port for its lights and display") : tr ("Feedback to {0}", { lynx::utf8text::toJuce (output) });
             }
             auto row = std::make_unique<MidiInputRow> (name, settings, channels, types,
                                                        [this] (const prefs::MidiInputPrefs& in) {
@@ -2529,7 +2530,7 @@ private:
 
         // the clock input list: off, then the inputs (a saved one missing now stays listed)
         clockInputs = names;
-        if (const auto saved = juce::String::fromUTF8 (engine.getMidiPrefs().clockInput.c_str()); saved.isNotEmpty() && ! clockInputs.contains (saved))
+        if (const auto saved = lynx::utf8text::toJuce (engine.getMidiPrefs().clockInput); saved.isNotEmpty() && ! clockInputs.contains (saved))
             clockInputs.add (saved);
         clockBox.clear (juce::dontSendNotification);
         clockBox.addItem (tr ("Off"), 1);
@@ -2570,7 +2571,7 @@ private:
             text = tr ("Off");
         else if (! persistent)
             text = tr ("Running: beat {0}, {1} BPM", { "17", "120.0" }); // --snapshot
-        else if (! engine.getActiveMidiInputs().contains (juce::String::fromUTF8 (p.clockInput.c_str())))
+        else if (! engine.getActiveMidiInputs().contains (lynx::utf8text::toJuce (p.clockInput)))
             text = tr ("Error: the input is not open");
         else if (! sync.receiver().receiving (now))
             text = tr ("Ready, no clock");
@@ -2650,7 +2651,7 @@ private:
         if (link.port >= 0)
             extras.add (tr ("Port") + " " + juce::String (link.port));
         if (! link.formula.empty())
-            extras.add (juce::String::fromUTF8 (link.formula.c_str()));
+            extras.add (lynx::utf8text::toJuce (link.formula));
         if (link.smooth)
             extras.add (tr ("Smoothing"));
         if (link.omni)

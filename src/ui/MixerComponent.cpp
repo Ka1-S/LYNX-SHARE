@@ -1,4 +1,5 @@
 #include "core/SampleFiles.h"
+#include "engine/SafeText.h"
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/SlotAltClick.h" // (issue #320, round 190sr)
@@ -318,7 +319,7 @@ LoopCheck explainLoopingRoutes (const Song& song, const std::vector<int>& from, 
     if (loops.empty())
         return check;
     const auto name = [&song] (int t) {
-        const auto own = juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str()).trim();
+        const auto own = lynx::utf8text::toJuce (song.mixer[(std::size_t) t].name).trim();
         const auto insert = tr ("Insert {0}", { juce::String (t) });
         return own.isEmpty() || own == insert ? insert : insert + " (" + own + ")";
     };
@@ -850,7 +851,7 @@ void MixerStrips::paintFoldTab (juce::Graphics& g, int t)
         paintFoldTabLevel (g, t);
 
     // the group's name, bottom to top
-    const auto name = juce::String::fromUTF8 (head.name.c_str());
+    const auto name = lynx::utf8text::toJuce (head.name);
     const auto column = juce::Rectangle<int> ((int) area.getX() + 1, 40, (int) area.getWidth() - 8, juce::jmax (20, rail.getY() - 46));
     juce::Graphics::ScopedSaveState state (g);
     g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, (float) column.getCentreX(), (float) column.getCentreY()));
@@ -921,7 +922,7 @@ float MixerStrips::vcaShownLevel (int i) const noexcept
 ui::ValueSpec MixerStrips::vcaSpec (int i) const
 {
     const auto& vcas = engine.getSong().vcas;
-    const auto name = i >= 0 && i < (int) vcas.size() ? juce::String::fromUTF8 (vcas[(std::size_t) i].name.c_str()) : juce::String();
+    const auto name = i >= 0 && i < (int) vcas.size() ? lynx::utf8text::toJuce (vcas[(std::size_t) i].name) : juce::String();
     auto spec = ui::faderSpec (name + " - " + tr ("VCA level"), unityFader);
     spec.pixelsForRange = juce::jmax (60, faderRail (vcaStrip (i)).getHeight());
     spec.target = AutomationTarget { AutomationTargetKind::vcaLevel, i };
@@ -972,7 +973,7 @@ juce::String MixerStrips::vcaNote (int track) const
     for (const auto v : chain)
     {
         const auto& vca = song.vcas[(std::size_t) v];
-        parts.add ("VCA '" + juce::String::fromUTF8 (vca.name.c_str()) + "' " + faderToDb (vca.level) + " dB" + (vca.muted ? " (" + tr ("Muted") + ")" : juce::String()));
+        parts.add ("VCA '" + lynx::utf8text::toJuce (vca.name) + "' " + faderToDb (vca.level) + " dB" + (vca.muted ? " (" + tr ("Muted") + ")" : juce::String()));
     }
     const auto playing = faderPosition (faderGain (song.mixer[(std::size_t) track].volume) * mixerops::vcaGain (song, track));
     return "(" + parts.joinIntoString (", ") + juce::String::fromUTF8 (" \xe2\x86\x92 ") + faderToDb (playing) + " dB)";
@@ -985,7 +986,7 @@ ui::Hint MixerStrips::vcaHint (int i, juce::Point<int> p) const
     if (i < 0 || i >= (int) song.vcas.size())
         return h;
     const auto& vca = song.vcas[(std::size_t) i];
-    const auto name = juce::String::fromUTF8 (vca.name.c_str());
+    const auto name = lynx::utf8text::toJuce (vca.name);
     const auto part = dragVca >= 0 ? Part::fader : vcaPartAt (i, p);
     switch (part)
     {
@@ -1079,7 +1080,7 @@ void MixerStrips::showVcaMenu (int i)
         if (i >= (int) engine.getSong().vcas.size())
             return;
         const auto& item = engine.getSong().vcas[(std::size_t) i];
-        showNameAndColourDialog (tr ("Rename VCA"), juce::String::fromUTF8 (item.name.c_str()), item.colour,
+        showNameAndColourDialog (tr ("Rename VCA"), lynx::utf8text::toJuce (item.name), item.colour,
                                  [this, i] (const juce::String& name, std::uint32_t colour) {
                                      engine.editSong ([i, n = name.trim().toStdString(), colour] (Song& s) {
                                          if (i >= (int) s.vcas.size())
@@ -1090,7 +1091,7 @@ void MixerStrips::showVcaMenu (int i)
                                      });
                                  });
     };
-    ui::addItemHeader (menu, tr ("VCA"), juce::String::fromUTF8 (vca.name.c_str()), vca.colour != 0 ? juce::Colour (vca.colour) : juce::Colour(), rename);
+    ui::addItemHeader (menu, tr ("VCA"), lynx::utf8text::toJuce (vca.name), vca.colour != 0 ? juce::Colour (vca.colour) : juce::Colour(), rename);
     menu.addItem (tr ("Rename and color..."), rename);
 
     // the selected inserts (not the Master) join or leave this VCA
@@ -1125,7 +1126,7 @@ void MixerStrips::showVcaMenu (int i)
                 loops = true;
                 break;
             }
-        follow.addItem (juce::String::fromUTF8 (song.vcas[(std::size_t) other].name.c_str()), ! loops, vca.parent == other, [this, i, other] {
+        follow.addItem (lynx::utf8text::toJuce (song.vcas[(std::size_t) other].name), ! loops, vca.parent == other, [this, i, other] {
             engine.editSong ([i, other] (Song& s) {
                 if (i < (int) s.vcas.size() && other < (int) s.vcas.size())
                     s.vcas[(std::size_t) i].parent = other;
@@ -1361,7 +1362,7 @@ void MixerStrips::paintVcaStrip (juce::Graphics& g, int i)
     textcache::drawFittedText (g, juce::String::fromUTF8 ("\xc3\x97") + juce::String ((int) vca.members.size()), iconArea (v),
                                juce::Justification::centred, 1, 1.0f);
 
-    const auto name = juce::String::fromUTF8 (vca.name.c_str());
+    const auto name = lynx::utf8text::toJuce (vca.name);
     g.setColour (vca.muted ? colour::textDisabled : colour::textPrimary.withAlpha (0.9f));
     g.setFont (font (compactLayout ? 10.0f : type::small));
     if (const auto box = nameArea (v); ! sp.verticalName)
@@ -2368,7 +2369,7 @@ void MixerStrips::paint (juce::Graphics& g)
         const auto standIn = engine.insertPlaysStandIn (t);
         // round 190ap: opened without third-party plugins, a plugin of this insert is still off (a grey power tag)
         const auto pluginOff = ! standIn && (engine.insertPluginOff (t) || engine.insertDeactivated (t)); // (round 190op: deactivated too)
-        const auto name = juce::String::fromUTF8 (track.name.c_str());
+        const auto name = lynx::utf8text::toJuce (track.name);
         if (const auto box = nameArea (t); ! sp.verticalName)
         {
             const auto room = box.withTrimmedLeft (standIn || pluginOff ? 16 : 0);
@@ -2647,7 +2648,7 @@ void MixerStrips::paint (juce::Graphics& g)
             g.setColour (colour::textDisabled);
             g.fillPath (dashed);
             g.setFont (font (10.0f));
-            textcache::drawFittedText (g, juce::String::fromUTF8 ("\xc3\x97 ") + (lost.size() == 1 ? juce::String::fromUTF8 (lost[0].to.c_str()) : juce::String ((int) lost.size())),
+            textcache::drawFittedText (g, juce::String::fromUTF8 ("\xc3\x97 ") + (lost.size() == 1 ? lynx::utf8text::toJuce (lost[0].to) : juce::String ((int) lost.size())),
                                        r.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 1.0f);
         }
 
@@ -3345,7 +3346,7 @@ ui::ValueSpec MixerStrips::specFor (Part part, int t) const
 {
     const auto& song = engine.getSong();
     const auto nameOf = [&song] (int track) {
-        return track >= 0 && track < (int) song.mixer.size() ? juce::String::fromUTF8 (song.mixer[(std::size_t) track].name.c_str()) : juce::String();
+        return track >= 0 && track < (int) song.mixer.size() ? lynx::utf8text::toJuce (song.mixer[(std::size_t) track].name) : juce::String();
     };
     const auto name = nameOf (t);
 
@@ -3649,11 +3650,11 @@ juce::PopupMenu MixerStrips::buildSendMenu (int t)
     const auto& song = engine.getSong();
     const auto from = selected;
 
-    const auto fromName = juce::String::fromUTF8 (song.mixer[(std::size_t) from].name.c_str());
+    const auto fromName = lynx::utf8text::toJuce (song.mixer[(std::size_t) from].name);
     juce::PopupMenu menu;
     const auto sources = (int) std::count_if (selection.begin(), selection.end(), [t] (int x) { return x > 0 && x != t; });
     menu.addSectionHeader ((sources > 1 ? tr ("{0} selected tracks", { juce::String (sources) }) : fromName)
-                           + juce::String::fromUTF8 (" \xe2\x86\x92 ") + juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str()));
+                           + juce::String::fromUTF8 (" \xe2\x86\x92 ") + lynx::utf8text::toJuce (song.mixer[(std::size_t) t].name));
     // FL's route arrow menu (round 168s, issue #32 [SHOT] r168s c_f10): route / route only / sidechain / sidechain only
     const auto on = song.routes (from, t);
     const auto can = on || song.canRoute (from, t);
@@ -3777,7 +3778,7 @@ ui::Hint MixerStrips::hintAt (juce::Point<int> p)
     }
 
     const auto part = active ? dragPart : partAt (t, p);
-    const auto name = juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str());
+    const auto name = lynx::utf8text::toJuce (song.mixer[(std::size_t) t].name);
     const auto gesture = ui::valueGestures();
 
     // round 190qh: the peak value box and the correlation bar (LYNX extras)
@@ -3798,7 +3799,7 @@ ui::Hint MixerStrips::hintAt (juce::Point<int> p)
         juce::StringArray names;
         for (const auto& c : song.channels)
             if (juce::jlimit (0, tracks - 1, c.mixerTrack) == t)
-                names.add (juce::String::fromUTF8 (c.name.c_str()));
+                names.add (lynx::utf8text::toJuce (c.name));
         if (names.isEmpty())
             return juce::String();
         const auto shown = names.size() > 6 ? names[0] + ", " + names[1] + ", " + names[2] + " +" + juce::String (names.size() - 3)
@@ -4182,7 +4183,7 @@ juce::PopupMenu trackLatencyMenu (AudioEngine& engine, int t)
             const auto ms = trackLatencyMs (engine, o);
             if (o == t || std::abs (ms) < 0.005)
                 continue;
-            const auto name = o == 0 ? tr ("Master") : juce::String (o) + " " + juce::String::fromUTF8 (song.mixer[(std::size_t) o].name.c_str());
+            const auto name = o == 0 ? tr ("Master") : juce::String (o) + " " + lynx::utf8text::toJuce (song.mixer[(std::size_t) o].name);
             from.addItem (name + "  (" + juce::String (ms, 2) + " ms)", [&engine, t, o] {
                 const auto manual = (double) engine.getSong().mixer[(std::size_t) t].latencyMs + trackLatencyMs (engine, o) - trackLatencyMs (engine, t);
                 if (manual < 0.0)
@@ -4558,7 +4559,7 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
         return menu;
     // the tracks the "selected track(s)" items act on: the selection when the clicked track is in it
     const auto targets = std::find (selection.begin(), selection.end(), t) != selection.end() ? selection : std::vector<int> { t };
-    const auto trackName = juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str());
+    const auto trackName = lynx::utf8text::toJuce (song.mixer[(std::size_t) t].name);
     // FL's Current track (round 190my, DF-82; capture 190my A1): its menu is an insert's with what can't apply to it
     // greyed — Assign to new Audio track(s), Track routing, Compensate for master latency, Auto color group, Delete and
     // the Insert items; its title is "Mixer track (Current)"
@@ -4571,7 +4572,7 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
             return;
         const auto& track = engine.getSong().mixer[(std::size_t) t];
         // issue #220 (round 190ng): FL's "Rename, color and icon": the icon in the same window (FL: every selected track)
-        showNameColourIconDialog (tr ("Rename track"), juce::String::fromUTF8 (track.name.c_str()), track.colour, track.icon,
+        showNameColourIconDialog (tr ("Rename track"), lynx::utf8text::toJuce (track.name), track.colour, track.icon,
                                   [this, t, targets, oldName = track.name, oldColour = track.colour, oldIcon = track.icon] (const juce::String& name, std::uint32_t colour, int icon) {
                                       if (t < (int) engine.getSong().mixer.size())
                                           engine.editSong ([t, targets, icon, oldIcon, r = selrename::Result { oldName, name.trim().toStdString(), oldColour, colour }] (Song& s) {
@@ -4718,7 +4719,7 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
     {
         const auto& mt = song.mixer[(std::size_t) t];
         const auto current = mt.inputChannel >= 0
-                                 ? juce::String::fromUTF8 (inputSourceName (mt.inputChannel, mt.inputStereo, engine.getInputChannelNames()).c_str())
+                                 ? lynx::utf8text::toJuce (inputSourceName (mt.inputChannel, mt.inputStereo, engine.getInputChannelNames()))
                                  : tr ("none");
         menu.addItem (tr ("Audio input: {0}...", { current }), [this, t] { mixerinput::showMenu (engine, t, this); });
     }
@@ -4763,7 +4764,7 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
             linkSelectedChannels (true);
         });
         if (channel < (int) song.channels.size())
-            channels.addItem (tr ("Route channel \"{0}\" here", { juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()) }), ! isCurrent, false,
+            channels.addItem (tr ("Route channel \"{0}\" here", { lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name) }), ! isCurrent, false,
                               [this, channel, t] { engine.editSong ([channel, t] (Song& s) { s.channels[(std::size_t) channel].mixerTrack = t; }); });
         menu.addSubMenu (tr ("Channel routing"), channels);
     }
@@ -4794,7 +4795,7 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
         routing.addSeparator();
         routing.addItem (tr ("Create submix..."), any && t > 0, false, [this, others, t] {
             const auto& track = engine.getSong().mixer[(std::size_t) t];
-            const auto name = mixerops::hasDefaultName (engine.getSong(), t) ? juce::String() : juce::String::fromUTF8 (track.name.c_str());
+            const auto name = mixerops::hasDefaultName (engine.getSong(), t) ? juce::String() : lynx::utf8text::toJuce (track.name);
             showNameAndColourDialog (tr ("Create submix"), name, track.colour, [this, others, t] (const juce::String& n, std::uint32_t colour) {
                 if (t < (int) engine.getSong().mixer.size())
                     engine.editSong ([others, t, n = n.trim().toStdString(), colour] (Song& s) {
@@ -4821,11 +4822,11 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
                 juce::PopupMenu to;
                 for (int x = 1; x < (int) song.mixer.size(); ++x)
                     if (x != t)
-                        to.addItem (juce::String (x) + ". " + juce::String::fromUTF8 (song.mixer[(std::size_t) x].name.c_str()), song.routes (t, x) || song.canRoute (t, x),
+                        to.addItem (juce::String (x) + ". " + lynx::utf8text::toJuce (song.mixer[(std::size_t) x].name), song.routes (t, x) || song.canRoute (t, x),
                                     false, [this, t, i, x] { engine.editSong ([t, i, x] (Song& s) { mixerops::reconnectLostSend (s, t, i, x); }); });
                 one.addSubMenu (tr ("Reconnect to"), to);
                 one.addItem (tr ("Remove"), [this, t, i] { engine.editSong ([t, i] (Song& s) { mixerops::removeLostSends (s, t, i); }); });
-                lost.addSubMenu (tr ("Send to {0} (deleted)", { juce::String::fromUTF8 (lostSends[(std::size_t) i].to.c_str()) }), one);
+                lost.addSubMenu (tr ("Send to {0} (deleted)", { lynx::utf8text::toJuce (lostSends[(std::size_t) i].to) }), one);
             }
             lost.addSeparator();
             lost.addItem (tr ("Remove all"), [this, t] { engine.editSong ([t] (Song& s) { mixerops::removeLostSends (s, t); }); });
@@ -4872,7 +4873,7 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
     menu.addItem (tr ("Reset selected track(s) routing"), [this, targets] { engine.editSong ([targets] (Song& s) { mixerops::resetRouting (s, targets); }); });
     menu.addItem (tr ("Unroute tracks routed to the selected track(s)"), [this, targets] { engine.editSong ([targets] (Song& s) { mixerops::unrouteInto (s, targets); }); });
     if (selected > 0 && selected != t && (t == 0 || song.canRoute (selected, t) || song.routes (selected, t)))
-        menu.addItem (tr ("Send \"{0}\" only to this track", { juce::String::fromUTF8 (song.mixer[(std::size_t) selected].name.c_str()) }),
+        menu.addItem (tr ("Send \"{0}\" only to this track", { lynx::utf8text::toJuce (song.mixer[(std::size_t) selected].name) }),
                       [this, from = selected, t] {
                           engine.editSong ([from, t] (Song& s) {
                               s.mixer[(std::size_t) from].sends.clear();
@@ -4988,7 +4989,7 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
             const auto in = [&vca] (int m) { return std::binary_search (vca.members.begin(), vca.members.end(), m); };
             const auto all = std::all_of (members.begin(), members.end(), in);
             const auto any = std::any_of (members.begin(), members.end(), in);
-            const auto name = juce::String::fromUTF8 (vca.name.c_str());
+            const auto name = lynx::utf8text::toJuce (vca.name);
             assign.addItem (name, ! all, all, [this, members, i] {
                 engine.editSong ([members, i] (Song& s) { mixerops::assignToVca (s, members, i); });
             });
@@ -5566,7 +5567,7 @@ void MixerStrips::toggleInputMonitoring()
     else
         monitorBefore.erase (t);
     engine.setInsertMonitor (t, next);
-    const auto name = juce::String::fromUTF8 (engine.getSong().mixer[(std::size_t) t].name.c_str());
+    const auto name = lynx::utf8text::toJuce (engine.getSong().mixer[(std::size_t) t].name);
     ui::postHint ({ tr ("Input monitoring"), name + ": " + (next == InputMonitor::on ? tr ("On") : next == InputMonitor::off ? tr ("Off") : next == InputMonitor::automatic ? tr ("Auto (when armed, not while playing back)") : tr ("When armed")), false, false },
                   2500);
     repaint();
@@ -6147,7 +6148,7 @@ bool addableEffectAvailable (EffectKind kind)
 
 juce::String addableEffectName (EffectKind kind)
 {
-    const auto name = juce::String::fromUTF8 (effectInfo (kind).name);
+    const auto name = lynx::utf8text::toJuce (effectInfo (kind).name);
     // LYNX's own pitch / frequency effects sit next to FL's look-alikes (Pitch Shifter, Frequency Shifter, Pitcher)
     // in the lists: tell them apart (round 162, issue #7 review)
     if (kind == EffectKind::pitchShift || kind == EffectKind::freqShift || kind == EffectKind::pitchCorrect)
@@ -6746,10 +6747,10 @@ juce::PopupMenu snapshotsMenu (AudioEngine& engine)
         int made = -1;
         engine.editSong ([&made] (Song& s) { made = mixsnap::take (s, tr ("Snapshot").toStdString()); });
         if (made >= 0)
-            ui::postHint ({ tr ("Mix saved as \"{0}\"", { juce::String::fromUTF8 (engine.getSong().mixSnapshots[(std::size_t) made].name.c_str()) }), {}, false, false }, 2500);
+            ui::postHint ({ tr ("Mix saved as \"{0}\"", { lynx::utf8text::toJuce (engine.getSong().mixSnapshots[(std::size_t) made].name) }), {}, false, false }, 2500);
     });
     const auto ab = mixsnap::canCompare (song);
-    menu.addItem (ab ? tr ("Compare A/B: back to \"{0}\"", { juce::String::fromUTF8 (song.mixSnapshots[(std::size_t) song.mixSnapshotPrevious].name.c_str()) })
+    menu.addItem (ab ? tr ("Compare A/B: back to \"{0}\"", { lynx::utf8text::toJuce (song.mixSnapshots[(std::size_t) song.mixSnapshotPrevious].name) })
                      : tr ("Compare A/B"),
                   ab, false, [&engine] { engine.editSong ([] (Song& s) { mixsnap::compareAB (s); }); });
     if (count == 0)
@@ -6758,7 +6759,7 @@ juce::PopupMenu snapshotsMenu (AudioEngine& engine)
     for (int i = 0; i < count; ++i)
     {
         const auto& snap = song.mixSnapshots[(std::size_t) i];
-        const auto name = juce::String::fromUTF8 (snap.name.c_str());
+        const auto name = lynx::utf8text::toJuce (snap.name);
         // ticked: the mix is this snapshot now
         const auto now = mixsnap::matches (song, snap);
         juce::PopupMenu one;
@@ -6964,7 +6965,7 @@ juce::String label (const AudioEngine& engine, int track, bool compact)
     }
 
     auto nameOf = [&] (int c) {
-        return c < (int) names.size() ? juce::String::fromUTF8 (names[(std::size_t) c].c_str()) : tr ("Out {0}", { juce::String (c + 1) });
+        return c < (int) names.size() ? lynx::utf8text::toJuce (names[(std::size_t) c]) : tr ("Out {0}", { juce::String (c + 1) });
     };
     auto text = mode == OutputMode::stereo ? nameOf (channel) + " - " + nameOf (channel + 1) : nameOf (channel);
     text += modeSuffix (mode);
@@ -6991,7 +6992,7 @@ void showMenu (AudioEngine& engine, int track, juce::Component* target, juce::Re
 
     if (track == 0)
     {
-        const auto first = names.size() >= 2 ? juce::String::fromUTF8 (names[0].c_str()) + " - " + juce::String::fromUTF8 (names[1].c_str())
+        const auto first = names.size() >= 2 ? lynx::utf8text::toJuce (names[0]) + " - " + lynx::utf8text::toJuce (names[1])
                                              : tr ("first output pair");
         menu.addItem (first + "  " + tr ("(default)"), true, mt.outputChannel == outputDefault, set (outputDefault, OutputMode::stereo));
         menu.addItem (tr ("(none)"), true, mt.outputChannel == outputNone, set (outputNone, OutputMode::stereo));
@@ -7014,7 +7015,7 @@ void showMenu (AudioEngine& engine, int track, juce::Component* target, juce::Re
     auto pairsHeader = false, monoHeader = false;
     for (const auto& t : targets)
     {
-        const auto name = juce::String::fromUTF8 (t.name.c_str());
+        const auto name = lynx::utf8text::toJuce (t.name);
         if (t.mode == OutputMode::stereo)
         {
             if (! std::exchange (pairsHeader, true))
@@ -7424,7 +7425,7 @@ void EffectsPanel::paint (juce::Graphics& g)
     const auto& song = engine.getSong();
     g.setColour (colour::textPrimary);
     g.setFont (font (type::title, true));
-    textcache::drawText (g, tr ("Effects: {0}", { juce::String::fromUTF8 (song.mixer[(std::size_t) track].name.c_str()) }), 10, 4,
+    textcache::drawText (g, tr ("Effects: {0}", { lynx::utf8text::toJuce (song.mixer[(std::size_t) track].name) }), 10, 4,
                 getWidth() - 70, panelHeader - 8, juce::Justification::centredLeft, true);
 
     // input row: arm switch (inserts) and the audio input source with its level (the Master has one too, as in FL;
@@ -7476,7 +7477,7 @@ void EffectsPanel::paint (juce::Graphics& g)
 
         icons::draw (g, Icon::mic, box.withWidth (18.0f).reduced (2.0f).translated (3.0f, -1.0f), mt.inputChannel >= 0 ? colour::textPrimary : colour::textDisabled);
         const auto names = engine.getInputChannelNames();
-        const auto label = mt.inputChannel >= 0 ? juce::String::fromUTF8 (inputSourceName (mt.inputChannel, mt.inputStereo, names).c_str())
+        const auto label = mt.inputChannel >= 0 ? lynx::utf8text::toJuce (inputSourceName (mt.inputChannel, mt.inputStereo, names))
                            : armedNoInput         ? tr ("Choose an input to record")
                                                   : tr ("No audio input");
         g.setColour (mt.inputChannel >= 0 ? colour::textPrimary : armedNoInput ? colour::record : colour::textSecondary);
@@ -7562,7 +7563,7 @@ void EffectsPanel::paint (juce::Graphics& g)
             if (goals::active (slot)) // a one-knob effect of the Simple workflow's dock (round 190bu): its goal's name too
                 name << " (" << (slot.goal == goals::punch ? trc ("@one-knob effect: Punch") : tr (goals::name (slot.goal))) << ")";
             if (slot.sidechain > 0 && slot.sidechain < (int) engine.getSong().mixer.size())
-                name << juce::String::fromUTF8 (" \xe2\x86\x90 ") << juce::String::fromUTF8 (engine.getSong().mixer[(std::size_t) slot.sidechain].name.c_str());
+                name << juce::String::fromUTF8 (" \xe2\x86\x90 ") << lynx::utf8text::toJuce (engine.getSong().mixer[(std::size_t) slot.sidechain].name);
             auto text = textArea;
             if (substitute)
             {
@@ -7709,7 +7710,7 @@ void EffectsPanel::paint (juce::Graphics& g)
         auto y = knobBounds (0).getY() - 28;
         g.setColour (colour::textPrimary);
         g.setFont (font (type::title, true));
-        textcache::drawText (g, juce::String::fromUTF8 (effectInfo (slot.kind).name), 10, y, getWidth() - 20, 20, juce::Justification::centredLeft);
+        textcache::drawText (g, lynx::utf8text::toJuce (effectInfo (slot.kind).name), 10, y, getWidth() - 20, 20, juce::Justification::centredLeft);
         g.setFont (font (type::small));
         for (std::size_t b = 0; b < slot.branches.size(); ++b)
         {
@@ -7718,7 +7719,7 @@ void EffectsPanel::paint (juce::Graphics& g)
             if (slot.branches[b].chain.empty())
                 chain = tr ("dry");
             for (std::size_t c = 0; c < slot.branches[b].chain.size(); ++c)
-                chain += (c > 0 ? " -> " : "") + juce::String::fromUTF8 (effectInfo (slot.branches[b].chain[c].kind).name);
+                chain += (c > 0 ? " -> " : "") + lynx::utf8text::toJuce (effectInfo (slot.branches[b].chain[c].kind).name);
             const auto line = tr ("Branch {0} (x{1}): {2}", { juce::String ((int) b + 1), juce::String (slot.branches[b].gain, 2), chain });
             g.setColour (colour::textSecondary);
             textcache::drawText (g, line, 14, y, getWidth() - 28, 20, juce::Justification::centredLeft, true);
@@ -7736,13 +7737,13 @@ void EffectsPanel::paint (juce::Graphics& g)
     const auto titleY = (gate ? gateStepsBounds().getY() : vocoder ? bandLevelsBounds().getY() : tune ? tuneKeysBounds().getY() : knobBounds (0).getY()) - 28;
     const auto scButton = sidechainButtonBounds();
     const auto titleRight = scButton.isEmpty() ? getWidth() - 10 - (editorButton ? editorButtonBounds().getWidth() + 6 : 0) : scButton.getX() - 6;
-    textcache::drawText (g, juce::String::fromUTF8 (info.name), 10, titleY, titleRight - 10, 20, juce::Justification::centredLeft, true);
+    textcache::drawText (g, lynx::utf8text::toJuce (info.name), 10, titleY, titleRight - 10, 20, juce::Justification::centredLeft, true);
     if (slot.isSubstitute()) // which missing plugin this stands in for (the project keeps it)
     {
-        const auto titleWidth = juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), juce::String::fromUTF8 (info.name));
+        const auto titleWidth = juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), lynx::utf8text::toJuce (info.name));
         g.setColour (colour::info);
         g.setFont (font (type::caption));
-        const auto original = juce::String::fromUTF8 (substituteOriginalName (slot).c_str());
+        const auto original = lynx::utf8text::toJuce (substituteOriginalName (slot));
         textcache::drawText (g, engine.getSong().substitutesBypassed ? tr ("LYNX SHARE substitute for {0} (bypassed)", { original }) : tr ("LYNX SHARE substitute for {0}", { original }),
                     10 + titleWidth + 10, titleY,
                     juce::jmax (0, titleRight - 20 - titleWidth), 20, juce::Justification::centredLeft, true);
@@ -7855,7 +7856,7 @@ void EffectsPanel::paint (juce::Graphics& g)
         textcache::drawFittedText (g, tr (info.params[(std::size_t) p].name), r.getX(), r.getY() + knobHeight + 2, r.getWidth(), 14,
                           juce::Justification::centred, 1, 1.0f);
         g.setColour (colour::textPrimary);
-        textcache::drawText (g, juce::String::fromUTF8 (formatEffectParam (slot.kind, p, value, song.bpm, slot.params).c_str()), r.getX(), r.getY() + knobHeight + 16,
+        textcache::drawText (g, lynx::utf8text::toJuce (formatEffectParam (slot.kind, p, value, song.bpm, slot.params)), r.getX(), r.getY() + knobHeight + 16,
                     r.getWidth(), 14, juce::Justification::centred);
     }
 }
@@ -7871,7 +7872,7 @@ bool EffectsPanel::refuseFrozenSlots (juce::Point<int> p)
         inSlots = slotBounds (row).contains (p);
     if (! inSlots)
         return false;
-    ui::postNotice ({ tr ("{0} is frozen with its effects: Unfreeze the track to edit them", { juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()) }), {} },
+    ui::postNotice ({ tr ("{0} is frozen with its effects: Unfreeze the track to edit them", { lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name) }), {} },
                     3000);
     return true;
 }
@@ -8219,7 +8220,7 @@ ui::ValueSpec EffectsPanel::specFor (int param, int slot) const
     {
         const auto band = (eqParamBase - param) / 3, what = (eqParamBase - param) % 3;
         const juce::String whatName = what == 0 ? tr ("level") : what == 1 ? tr ("frequency") : tr ("width");
-        spec.name = juce::String::fromUTF8 (song.mixer[(std::size_t) track].name.c_str()) + " - " + tr ("EQ band {0} ({1})", { juce::String (band + 1), tr (eqBandNames[band]) })
+        spec.name = lynx::utf8text::toJuce (song.mixer[(std::size_t) track].name) + " - " + tr ("EQ band {0} ({1})", { juce::String (band + 1), tr (eqBandNames[band]) })
                     + " " + whatName;
         TrackEq defaults;
         spec.defaultValue = eqToValue (defaults, band, what);
@@ -8240,7 +8241,7 @@ ui::ValueSpec EffectsPanel::specFor (int param, int slot) const
 
     const auto& fx = (*slots())[(std::size_t) slot];
     const auto& info = effectInfo (fx.kind);
-    const auto trackName = juce::String::fromUTF8 (song.mixer[(std::size_t) track].name.c_str());
+    const auto trackName = lynx::utf8text::toJuce (song.mixer[(std::size_t) track].name);
 
     if (param == mixParam)
     {
@@ -8479,7 +8480,7 @@ ui::Hint EffectsPanel::hintAt (juce::Point<int> p)
         h.hasMenu = true;
         const auto& mt = engine.getSong().mixer[(std::size_t) track];
         if (mt.inputChannel >= 0)
-            h.value = juce::String::fromUTF8 (inputSourceName (mt.inputChannel, mt.inputStereo, engine.getInputChannelNames()).c_str());
+            h.value = lynx::utf8text::toJuce (inputSourceName (mt.inputChannel, mt.inputStereo, engine.getInputChannelNames()));
         return h;
     }
     if (fxSwitchBounds().contains (p) && slots() != nullptr && ! slots()->empty())
@@ -9185,7 +9186,7 @@ void EffectsPanel::showAddMenu (int row)
     juce::PopupMenu equivalents;
     for (const auto& entry : pluginSubstitutes())
         if (! entry.instrument)
-            equivalents.addItem (juce::String::fromUTF8 (entry.product.c_str()) + juce::String::fromUTF8 (" \xe2\x86\x92 ") + juce::String::fromUTF8 (effectInfo (entry.effect).name),
+            equivalents.addItem (lynx::utf8text::toJuce (entry.product) + juce::String::fromUTF8 (" \xe2\x86\x92 ") + lynx::utf8text::toJuce (effectInfo (entry.effect).name),
                                  [place, entry] { place (makeSubstituteSlot (entry)); });
     if (equivalents.getNumItems() > 0)
         menu.addSubMenu (tr ("LYNX SHARE equivalents"), equivalents);
@@ -9342,12 +9343,12 @@ void EffectsPanel::showSlotMenu (int slot)
     {
         juce::PopupMenu presets;
         const auto roots = findFlStudioRoots();
-        const auto base = juce::File (juce::String::fromUTF8 (roots.data.c_str())).getChildFile ("Patches/Plugin presets/Effects");
+        const auto base = juce::File (lynx::utf8text::toJuce (roots.data)).getChildFile ("Patches/Plugin presets/Effects");
 
         for (const auto& plugin : flPluginsForEffect (fx.kind))
         {
             juce::PopupMenu sub;
-            auto files = base.getChildFile (juce::String::fromUTF8 (plugin.c_str())).findChildFiles (juce::File::findFiles, true, "*.fst");
+            auto files = base.getChildFile (lynx::utf8text::toJuce (plugin)).findChildFiles (juce::File::findFiles, true, "*.fst");
             std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
 
             for (const auto& f : files)
@@ -9368,7 +9369,7 @@ void EffectsPanel::showSlotMenu (int slot)
                 });
 
             if (sub.getNumItems() > 0)
-                presets.addSubMenu (juce::String::fromUTF8 (plugin.c_str()), sub);
+                presets.addSubMenu (lynx::utf8text::toJuce (plugin), sub);
         }
         menu.addSubMenu (tr ("Presets"), presets, presets.getNumItems() > 0);
     }
@@ -9481,7 +9482,7 @@ void EffectsPanel::showSlotMenu (int slot)
     // wrapper menu, round 190oa); a hosted plugin has none of LYNX's
     if (! isPlugin)
         menu.addItem (tr ("Help"), [url = pluginhelp::pageFor (effectInfo (fx.kind).name, false)] {
-            juce::URL (juce::String::fromUTF8 (url.c_str())).launchInDefaultBrowser();
+            juce::URL (lynx::utf8text::toJuce (url)).launchInDefaultBrowser();
         });
     else
         menu.addItem (tr ("Help"), false, false, [] {});
@@ -9516,7 +9517,7 @@ void EffectsPanel::showSlotMenu (int slot)
     if (kind == EffectKind::newtone || kind == EffectKind::newtime)
     {
         // the sample the plugin plays in slave mode (REA_rodada73): FL's edits are kept in the state but not reproduced
-        const auto current = juce::File (juce::String::fromUTF8 (fx.samplePath.c_str()));
+        const auto current = juce::File (lynx::utf8text::toJuce (fx.samplePath));
         juce::PopupMenu source;
         source.addItem (fx.samplePath.empty() ? tr ("No sample") : current.getFileName(), false, false, [] {});
         source.addItem (tr ("Choose a sample..."), [this, slot, current] {
@@ -9805,7 +9806,7 @@ void warnDoubleMonitoring (AudioEngine& engine, int track)
             insert = t;
     if (insert < 0)
         return;
-    const auto name = juce::String::fromUTF8 (mixer[(std::size_t) insert].name.c_str());
+    const auto name = lynx::utf8text::toJuce (mixer[(std::size_t) insert].name);
     auto options = juce::MessageBoxOptions()
                        .withIconType (juce::MessageBoxIconType::WarningIcon)
                        .withTitle (tr ("The same input plays twice"))
@@ -9890,7 +9891,7 @@ void showMenu (AudioEngine& engine, int track, juce::Component* target, std::fun
         if (! source.stereo && source.channel == 0 && names.size() > 1)
             menu.addSeparator(); // pairs, then single channels
         const auto ticked = mt.inputChannel == source.channel && mt.inputStereo == source.stereo;
-        menu.addItem (juce::String::fromUTF8 (source.name.c_str()) + (source.stereo ? "" : "  " + tr ("(mono)")), true, ticked,
+        menu.addItem (lynx::utf8text::toJuce (source.name) + (source.stereo ? "" : "  " + tr ("(mono)")), true, ticked,
                       [&engine, track, source, chosen, before = mt.inputChannel] {
                           engine.setInsertInput (track, source.channel, source.stereo);
                           warnDoubleMonitoring (engine, track);
@@ -9963,7 +9964,7 @@ juce::String armHint (const AudioEngine& engine, int track)
            + (mt.recordDryToo && mt.recordSource != RecordSource::externalInput ? " + " + tr ("dry input") : juce::String()) + "  " + text;
     if (mt.recordTo.empty())
         return text;
-    const auto file = juce::File (juce::String::fromUTF8 (engine.getSong().mixer[(std::size_t) track].recordTo.c_str()));
+    const auto file = juce::File (lynx::utf8text::toJuce (engine.getSong().mixer[(std::size_t) track].recordTo));
     return tr ("Record to: {0}", { file.getFileName() }) + "  " + text;
 }
 
@@ -9979,20 +9980,19 @@ void chooseRecordTo (AudioEngine& engine, int track)
         explain (notice);
         return;
     }
-    const auto insert = juce::String::fromUTF8 (mixerops::insertDisplayName (engine.getSong(), track).c_str());
+    const auto insert = lynx::utf8text::toJuce (mixerops::insertDisplayName (engine.getSong(), track));
     const auto& current = engine.getSong().mixer[(std::size_t) track].recordTo;
     juce::File initial;
-    if (! current.empty() && juce::File::isAbsolutePath (juce::String::fromUTF8 (current.c_str())))
-        initial = juce::File (juce::String::fromUTF8 (current.c_str()));
+    if (! current.empty() && juce::File::isAbsolutePath (lynx::utf8text::toJuce (current)))
+        initial = juce::File (lynx::utf8text::toJuce (current));
     else
     {
         // FL's default: Audio\Recorded, "<project title>_YYYY-MM-DD HH-MM-SS_<insert name>"
         auto folder = engine.getRecordingFolder();
         folder.createDirectory();
         const auto now = juce::Time::getCurrentTime();
-        const auto name = juce::File::createLegalFileName (juce::String::fromUTF8 (
-            safety::recordingName (engine.getRecordingStem().toStdString(), now.getYear(), now.getMonth() + 1, now.getDayOfMonth(), now.getHours(),
-                                   now.getMinutes(), now.getSeconds(), insert.toStdString()).c_str()));
+        const auto name = juce::File::createLegalFileName (lynx::utf8text::toJuce (safety::recordingName (engine.getRecordingStem().toStdString(), now.getYear(), now.getMonth() + 1, now.getDayOfMonth(), now.getHours(),
+                                   now.getMinutes(), now.getSeconds(), insert.toStdString())));
         initial = folder.getChildFile (name + ".wav");
     }
     static std::unique_ptr<juce::FileChooser> chooser;

@@ -1,4 +1,5 @@
 #include "ui/MenuEditorPage.h"
+#include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 
 #include "ui/HintBar.h"
@@ -93,7 +94,7 @@ juce::StringArray MenuEditorPage::menuIds() const
 {
     juce::StringArray ids;
     for (const auto& m : menus)
-        ids.add (juce::String::fromUTF8 (m.id.c_str()));
+        ids.add (lynx::utf8text::toJuce (m.id));
     return ids;
 }
 
@@ -220,7 +221,7 @@ juce::String MenuEditorPage::rowText (int i) const
     const auto& r = rows[(std::size_t) i];
     if (r.separator)
         return menucustom::isUserSeparator (r.key) ? tr ("Separator (yours)") : tr ("Separator");
-    auto text = juce::isPositiveAndBelow (r.live, texts.size()) ? texts[r.live] : juce::String::fromUTF8 (r.key.c_str());
+    auto text = juce::isPositiveAndBelow (r.live, texts.size()) ? texts[r.live] : lynx::utf8text::toJuce (r.key);
     if (r.live >= 0 && r.live < (int) isSubmenu.size() && isSubmenu[(std::size_t) r.live])
         text += juce::String::fromUTF8 ("  \xe2\x80\xba");
     return text;

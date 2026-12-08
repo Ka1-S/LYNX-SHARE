@@ -1,4 +1,5 @@
 #include "ui/ExportDialog.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include "core/ExportDone.h"
@@ -555,7 +556,7 @@ public:
             addAndMakeVisible (tracksLabel);
             juce::StringArray names;
             for (auto t : stemTracks (song, onlyTracks))
-                names.add (juce::String (t) + " " + juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str()));
+                names.add (juce::String (t) + " " + lynx::utf8text::toJuce (song.mixer[(std::size_t) t].name));
             tracksText.setText (names.joinIntoString (", "), juce::dontSendNotification);
             tracksText.setTooltip (names.joinIntoString ("\n"));
             tracksText.setMinimumHorizontalScale (1.0f);
@@ -1069,7 +1070,7 @@ private:
         int id = 1, chosen = 0;
         for (const auto& p : presets)
         {
-            const auto name = juce::String::fromUTF8 (p.name.c_str());
+            const auto name = lynx::utf8text::toJuce (p.name);
             presetBox.addItem (name, id);
             if (name == select)
                 chosen = id;
@@ -1132,7 +1133,7 @@ private:
     void storePresets()
     {
         if (persistent)
-            safewrite::replaceWithText (exportPresetsFile(), juce::String::fromUTF8 (exportopts::presetsToText (presets).c_str()));
+            safewrite::replaceWithText (exportPresetsFile(), lynx::utf8text::toJuce (exportopts::presetsToText (presets)));
     }
 
     void savePreset()
@@ -1140,7 +1141,7 @@ private:
         readControls();
         const auto* chosen = chosenPreset();
         auto* w = new juce::AlertWindow (tr ("Save export preset"), tr ("A name for these export choices (an existing name is replaced)"), juce::MessageBoxIconType::NoIcon);
-        w->addTextEditor ("name", chosen != nullptr ? juce::String::fromUTF8 (chosen->name.c_str()) : juce::String());
+        w->addTextEditor ("name", chosen != nullptr ? lynx::utf8text::toJuce (chosen->name) : juce::String());
         w->addButton (tr ("Save"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         w->enterModalState (true, juce::ModalCallbackFunction::create ([w, safe = juce::Component::SafePointer<ExportPanel> (this)] (int result) {
@@ -1151,7 +1152,7 @@ private:
                                     return;
                                 safe->presets = exportopts::withPreset (std::move (safe->presets), { name, safe->options });
                                 safe->storePresets();
-                                safe->fillPresets (juce::String::fromUTF8 (name.c_str()));
+                                safe->fillPresets (lynx::utf8text::toJuce (name));
                             }),
                             true);
     }
@@ -1165,7 +1166,7 @@ private:
             const auto name = p->name;
             presets = exportopts::withPreset (std::move (presets), { name, options });
             storePresets();
-            fillPresets (juce::String::fromUTF8 (name.c_str()));
+            fillPresets (lynx::utf8text::toJuce (name));
         }
     }
 
@@ -1177,7 +1178,7 @@ private:
             return;
         const auto old = chosen->name;
         auto* w = new juce::AlertWindow (tr ("Rename the preset"), {}, juce::MessageBoxIconType::NoIcon);
-        w->addTextEditor ("name", juce::String::fromUTF8 (old.c_str()));
+        w->addTextEditor ("name", lynx::utf8text::toJuce (old));
         w->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         w->enterModalState (true, juce::ModalCallbackFunction::create ([w, old, safe = juce::Component::SafePointer<ExportPanel> (this)] (int result) {
@@ -1196,7 +1197,7 @@ public:
             return;
         presets = exportopts::withPresetRenamed (std::move (presets), old, name);
         storePresets();
-        fillPresets (juce::String::fromUTF8 (name.c_str()));
+        fillPresets (lynx::utf8text::toJuce (name));
         options = keptOptions;
         updatePresetButtons();
     }
@@ -1237,7 +1238,7 @@ private:
         const auto path = exportopts::sameAsLastFile (lastExport, suggestedName.toStdString());
         if (path.empty())
             return {};
-        const juce::File file (juce::String::fromUTF8 (path.c_str()));
+        const juce::File file (lynx::utf8text::toJuce (path));
         return snapshotLast || file.getParentDirectory().isDirectory() ? file : juce::File();
     }
 
@@ -1340,7 +1341,7 @@ private:
         playlistMarkersToggle.setToggleState (options.playlistMarkers, n);
         for (int i = 0; i < exportopts::formatCount; ++i)
             alsoToggles[(std::size_t) i].setToggleState (i == (int) options.format || (options.moreFormats & (1u << i)) != 0, n);
-        nameEditor.setText (juce::String::fromUTF8 (options.nameTemplate.c_str()), n);
+        nameEditor.setText (lynx::utf8text::toJuce (options.nameTemplate), n);
         refresh();
         refreshName();
     }
@@ -1393,7 +1394,7 @@ private:
             c.pattern = song.patterns[(std::size_t) song.currentPattern].name;
         const auto folder = exportFolder();
         const auto ext = juce::String (extension (options.format));
-        c.exists = [folder, ext] (const std::string& name) { return folder.getChildFile (juce::String::fromUTF8 (name.c_str()) + ext).exists(); };
+        c.exists = [folder, ext] (const std::string& name) { return folder.getChildFile (lynx::utf8text::toJuce (name) + ext).exists(); };
         return c;
     }
 
@@ -1401,7 +1402,7 @@ private:
     juce::String resolvedName() const
     {
         const auto stems = options.stems != exportopts::Stems::none;
-        return juce::String::fromUTF8 (exportnaming::resolve (options.nameTemplate, namingContext(), stems).c_str());
+        return lynx::utf8text::toJuce (exportnaming::resolve (options.nameTemplate, namingContext(), stems));
     }
 
     // Round 190qp (#215 follow-up: "/BOUNCE/..." still opened the file manager): a file name with a folder part names the
@@ -1456,7 +1457,7 @@ private:
         if (options.stems != exportopts::Stems::none)
         {
             const auto base = resolvedName().toStdString();
-            const auto example = juce::String::fromUTF8 (exportopts::stemFileName (base, 1, "Kick", exportopts::extension (options.format)).c_str());
+            const auto example = lynx::utf8text::toJuce (exportopts::stemFileName (base, 1, "Kick", exportopts::extension (options.format)));
             text = tr ("Stems:") + " " + example + ", ...";
             if (writesWithoutDialog())
                 text = tr ("Stems:") + " " + exportFolder().getChildFile (example).getFullPathName() + ", ...";
@@ -1597,7 +1598,7 @@ private:
         {
             juce::StringArray names;
             for (const auto& section : sectionList)
-                names.add (juce::String::fromUTF8 (section.name.c_str()));
+                names.add (lynx::utf8text::toJuce (section.name));
             sectionsToggle.setTooltip (sectionList.empty() ? tr ("The song is cut at its Playlist markers and each section becomes a file named after its marker. This song has no markers yet")
                                                            : tr ("The song is cut at its Playlist markers and each section becomes a file named after its marker; with stems, each section gets its stems. Sections: {0}",
                                                                  { names.joinIntoString (", ") }));
@@ -1608,7 +1609,7 @@ private:
             songSectionsToggle.setEnabled (! realtime && options.range == Range::song && ! lane.empty());
             juce::StringArray names;
             for (const auto& section : lane)
-                names.add (juce::String::fromUTF8 (section.name.c_str()));
+                names.add (lynx::utf8text::toJuce (section.name));
             songSectionsToggle.setTooltip (tr ("The song is cut at the sections of its Sections lane and each section becomes a file named after it; with stems, each section gets its stems. Sections: {0}",
                                                { names.joinIntoString (", ") }));
         }
@@ -1749,12 +1750,12 @@ private:
             const auto& song = engine.getSong();
             const auto list = exportopts::stemTracks (song, onlyTracks);
             const auto all = ! list.empty() && std::all_of (list.begin(), list.end(), [&song] (int t) {
-                return t > 0 && t < (int) song.mixer.size() && juce::File::isAbsolutePath (juce::String::fromUTF8 (song.mixer[(std::size_t) t].recordTo.c_str()));
+                return t > 0 && t < (int) song.mixer.size() && juce::File::isAbsolutePath (lynx::utf8text::toJuce (song.mixer[(std::size_t) t].recordTo));
             });
             if (all)
             {
                 engine.capturePluginStates();
-                const auto base = juce::File (juce::String::fromUTF8 (song.mixer[(std::size_t) list.front()].recordTo.c_str())).withFileExtension (extension);
+                const auto base = juce::File (lynx::utf8text::toJuce (song.mixer[(std::size_t) list.front()].recordTo)).withFileExtension (extension);
                 base.getParentDirectory().createDirectory();
                 auto& engineRef = engine;
                 const auto tracks = onlyTracks;
@@ -1865,7 +1866,7 @@ private:
             lastFolder = base != juce::File() ? base : file.getParentDirectory();
         // round 190ap: what "Same as last time" repeats (the plain Export window only)
         if (persistent && additions)
-            safewrite::replaceWithText (exportLastFile(), juce::String::fromUTF8 (exportopts::lastExportToText ({ o, file.getFullPathName().toStdString() }).c_str()));
+            safewrite::replaceWithText (exportLastFile(), lynx::utf8text::toJuce (exportopts::lastExportToText ({ o, file.getFullPathName().toStdString() })));
         engineRef.capturePluginStates(); // the copy carries the current plugin state
 
         if (inRealTime) // round 165c: through the device, in real time
@@ -1982,7 +1983,7 @@ InsertRender makeInsertRender (AudioEngine& engine, int track, const juce::File&
 {
     const auto& song = engine.getSong();
     engine.capturePluginStates();
-    const auto name = juce::String::fromUTF8 (song.mixer[(std::size_t) track].name.c_str());
+    const auto name = lynx::utf8text::toJuce (song.mixer[(std::size_t) track].name);
     folder.createDirectory();
     InsertRender r;
     r.file = folder.getNonexistentChildFile (juce::File::createLegalFileName (name), ".wav");
@@ -2063,7 +2064,7 @@ juce::String whyNoFreeze (AudioEngine& engine, int channel, bool track = false)
         standins::pluginsOf (song.mixer[(std::size_t) insert], refs);
     for (const auto* r : refs)
         if (! engine.getPluginHost().isInstalled (*r))
-            return tr ("The plugin {0} is not installed on this PC: there is nothing to render.", { juce::String::fromUTF8 (r->name.c_str()) });
+            return tr ("The plugin {0} is not installed on this PC: there is nothing to render.", { lynx::utf8text::toJuce (r->name) });
     return {};
 }
 
@@ -2082,7 +2083,7 @@ FreezePlan planFreeze (AudioEngine& engine, int channel, bool track = false)
     plan.uid = plan.song.channels[(std::size_t) channel].uid;
     plan.rate = engine.getTransport().sampleRate.load();
     plan.folder = engine.getFreezeFolder();
-    plan.name = juce::String::fromUTF8 (plan.song.channels[(std::size_t) channel].name.c_str());
+    plan.name = lynx::utf8text::toJuce (plan.song.channels[(std::size_t) channel].name);
     // a track freeze (round 190ff) unloads the insert's effects too: their windows go as well
     plan.insert = track ? freeze::trackInsert (plan.song, channel) : 0;
     if (plan.insert > 0)
@@ -2098,7 +2099,7 @@ FreezePlan planFreeze (AudioEngine& engine, int channel, bool track = false)
 void deleteStems (const std::vector<StandIn>& stems)
 {
     for (const auto& s : stems)
-        juce::File (juce::String::fromUTF8 (s.path.c_str())).deleteFile();
+        juce::File (lynx::utf8text::toJuce (s.path)).deleteFile();
 }
 
 // the rendered stems onto the channel (found by its uid); the audio of an earlier freeze goes
@@ -2128,7 +2129,7 @@ void finishFreeze (AudioEngine& engine, const FreezePlan& plan, std::vector<Stan
     });
     for (const auto& o : old)
         if (std::none_of (stems.begin(), stems.end(), [&o] (const StandIn& n) { return n.path == o.path; }))
-            juce::File (juce::String::fromUTF8 (o.path.c_str())).deleteFile();
+            juce::File (lynx::utf8text::toJuce (o.path)).deleteFile();
 }
 
 class FreezeThread final : public juce::ThreadWithProgressWindow
@@ -2204,7 +2205,7 @@ void startFreeze (AudioEngine& engine, FreezePlan plan, std::function<void (bool
 
 juce::String trackName (const Song& song, int channel)
 {
-    return channel >= 0 && channel < (int) song.channels.size() ? juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()) : juce::String();
+    return channel >= 0 && channel < (int) song.channels.size() ? lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name) : juce::String();
 }
 
 // a frozen channel whose audio matches what it was rendered from (its track freeze holding), so Flatten can use it
@@ -2341,7 +2342,7 @@ juce::File liveRenderFile (AudioEngine& engine, const char* folder, const std::s
     // next to the project's recordings and frozen audio, as Live keeps them in Samples/Processed/<folder>
     const auto dir = engine.getFreezeFolder().getSiblingFile (folder);
     dir.createDirectory();
-    return dir.getNonexistentChildFile (juce::File::createLegalFileName (juce::String::fromUTF8 (name.c_str())), ".wav", false);
+    return dir.getNonexistentChildFile (juce::File::createLegalFileName (lynx::utf8text::toJuce (name)), ".wav", false);
 }
 
 void bounceApply (AudioEngine& engine, const freeze::BouncePlan& plan, const juce::File& file)
@@ -2421,7 +2422,7 @@ void freezeChannel (AudioEngine& engine, int channel, std::function<void (bool)>
     {
         // (round 190bj: the title names the channel)
         const auto& song = engine.getSong();
-        const auto name = channel >= 0 && channel < (int) song.channels.size() ? juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()) : juce::String();
+        const auto name = channel >= 0 && channel < (int) song.channels.size() ? lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name) : juce::String();
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon,
                                                 name.isNotEmpty() ? tr ("Can't freeze {0}", { name }) : tr ("Can't freeze this channel"), refusal);
         if (done)
@@ -2474,7 +2475,7 @@ juce::File renderFolder()
 
 juce::File uniqueWav (const juce::File& folder, const std::string& name)
 {
-    return folder.getNonexistentChildFile (juce::File::createLegalFileName (juce::String::fromUTF8 (name.c_str())), ".wav", false);
+    return folder.getNonexistentChildFile (juce::File::createLegalFileName (lynx::utf8text::toJuce (name)), ".wav", false);
 }
 
 double fileSeconds (const juce::File& file)
@@ -2822,7 +2823,7 @@ void exportAllPlaylistTracks (AudioEngine& engine, const juce::String& projectNa
             for (int k = 2; taken.contains (file); ++k)
                 file = uniqueWav (folder, fileName + " (" + std::to_string (k) + ")");
             taken.add (file);
-            items.push_back ({ juce::String::fromUTF8 (fileName.c_str()), file, quickrender::makePlanRenderSong (song, plan) });
+            items.push_back ({ lynx::utf8text::toJuce (fileName), file, quickrender::makePlanRenderSong (song, plan) });
         }
         if (items.empty())
         {
@@ -2846,7 +2847,7 @@ int writeProjectBones (const Song& song, const juce::File& dir, juce::StringArra
     {
         const auto folder = dir.getChildFile (bone.folder);
         folder.createDirectory();
-        const auto name = juce::String::fromUTF8 (bone.name.c_str());
+        const auto name = lynx::utf8text::toJuce (bone.name);
         bool ok = false;
         juce::File file;
         if (bone.kind == quickrender::Bone::Kind::mixer)
@@ -2867,10 +2868,10 @@ int writeProjectBones (const Song& song, const juce::File& dir, juce::StringArra
                 juce::MemoryBlock state;
                 if (state.fromBase64Encoding (juce::String (slot.plugin.state)))
                     preset.state.assign ((const std::uint8_t*) state.getData(), (const std::uint8_t*) state.getData() + state.getSize());
-                ok = ! preset.state.empty() && safewrite::replaceWithText (file, juce::String::fromUTF8 (pluginpresets::toText (preset).c_str()));
+                ok = ! preset.state.empty() && safewrite::replaceWithText (file, lynx::utf8text::toJuce (pluginpresets::toText (preset)));
             }
             else
-                ok = safewrite::replaceWithText (file, juce::String::fromUTF8 (presets::toText (slot.kind, bone.name, slot.params).c_str()));
+                ok = safewrite::replaceWithText (file, lynx::utf8text::toJuce (presets::toText (slot.kind, bone.name, slot.params)));
         }
         else
         {
@@ -2884,7 +2885,7 @@ int writeProjectBones (const Song& song, const juce::File& dir, juce::StringArra
         if (ok)
             ++written;
         else
-            failed.add (juce::String::fromUTF8 (bone.folder.c_str()) + "/" + name);
+            failed.add (lynx::utf8text::toJuce (bone.folder) + "/" + name);
     }
     return written;
 }
@@ -2902,7 +2903,7 @@ void exportProjectBones (AudioEngine& engine, const juce::File& suggestedFolder,
             return;
         engineRef->capturePluginStates();
         const auto& song = engineRef->getSong();
-        const auto base = juce::String::fromUTF8 (quickrender::safeFileName (projectName.toStdString(), "LYNX SHARE").c_str());
+        const auto base = lynx::utf8text::toJuce (quickrender::safeFileName (projectName.toStdString(), "LYNX SHARE"));
         auto dir = folder.getChildFile (base);
         if (! dir.createDirectory())
         {

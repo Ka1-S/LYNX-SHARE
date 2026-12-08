@@ -1,4 +1,5 @@
 #include "ui/LoopInfo.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include "core/CacheCheck.h"
@@ -59,7 +60,7 @@ Shared::Shared (AudioEngine& engine) : reader (std::make_unique<Reader>())
     }
     loopanalysis::Service::Callbacks cb;
     cb.stat = [] (const std::string& path, std::int64_t& size, std::int64_t& modified) {
-        const juce::File f (juce::String::fromUTF8 (path.c_str()));
+        const juce::File f (lynx::utf8text::toJuce (path));
         if (! f.existsAsFile())
             return false;
         size = f.getSize();
@@ -67,7 +68,7 @@ Shared::Shared (AudioEngine& engine) : reader (std::make_unique<Reader>())
         return true;
     };
     cb.decode = [raw = reader.get()] (const std::string& path, double seconds, SampleData& out, double& total) {
-        return raw->library.readForAnalysis (juce::File (juce::String::fromUTF8 (path.c_str())), seconds, out, total);
+        return raw->library.readForAnalysis (juce::File (lynx::utf8text::toJuce (path)), seconds, out, total);
     };
     cb.analysed = [this] (const std::string& path) { answered (path); };
     // (the engine outlives every holder; these are atomics)

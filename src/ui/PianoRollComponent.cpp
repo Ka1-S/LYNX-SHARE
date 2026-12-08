@@ -1,4 +1,5 @@
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
+#include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/ShotShowing.h"
 #include "core/HoverReadout.h" // round 190tb
@@ -171,7 +172,7 @@ juce::String chordName (const std::vector<int>& keys)
     chordread::NameOptions options;
     options.notes = &notes;
     const auto named = chordread::nameKeys (keys, options);
-    const auto text = juce::String::fromUTF8 (named.text.c_str());
+    const auto text = lynx::utf8text::toJuce (named.text);
     return named.novelty ? tr (text) : text;
 }
 
@@ -1528,7 +1529,7 @@ bool PianoRollComponent::refuseFrozenEdit()
     const auto channel = engine.getSelectedChannel();
     if (channel < 0 || channel >= (int) song.channels.size() || ! song.channels[(std::size_t) channel].freeze.on())
         return false;
-    ui::postNotice ({ tr ("{0} is frozen: Unfreeze to edit ([RMB] on the channel, Unfreeze)", { juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()) }), {} },
+    ui::postNotice ({ tr ("{0} is frozen: Unfreeze to edit ([RMB] on the channel, Unfreeze)", { lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name) }), {} },
                     3000);
     return true;
 }
@@ -2368,7 +2369,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
             juce::Path flag;
             flag.addTriangle (x, (float) rulerTop + 11.0f, x + 6.0f, (float) rulerTop + 14.0f, x, (float) rulerTop + 17.0f);
             g.fillPath (flag);
-            auto label = juce::String::fromUTF8 (m.name.c_str());
+            auto label = lynx::utf8text::toJuce (m.name);
             if (label.isEmpty() && m.action != 0)
                 label = tr (markers::actionName (m.action));
             auto textX = (int) x + 8;
@@ -2578,7 +2579,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
                 g.fillRect (area);
                 g.setFont (theme::font (fontHeight, false));
                 g.setColour (pressed ? onAccent : bg0);
-                g.drawFittedText (juce::String::fromUTF8 (label->second.c_str()), area.reduced (1, 0), juce::Justification::centredLeft, 1, 1.0f);
+                g.drawFittedText (lynx::utf8text::toJuce (label->second), area.reduced (1, 0), juce::Justification::centredLeft, 1, 1.0f);
             }
             if (! padRows.empty()) // (a Drum Rack's pad rows: a strip at the right in the key's piano colour, as Live's list)
             {
@@ -2669,7 +2670,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
         g.fillRoundedRectangle (4.0f, (float) toolbarHeight + 6.0f, 3.0f, (float) (headerHeight - toolbarHeight) - 12.0f, 1.0f);
         g.setColour (textPrimary);
         g.setFont (theme::font (theme::type::caption, true));
-        textcache::drawFittedText (g, juce::String::fromUTF8 (ch.name.c_str()), 11, toolbarHeight, keyboardWidth - 14, headerHeight - toolbarHeight,
+        textcache::drawFittedText (g, lynx::utf8text::toJuce (ch.name), 11, toolbarHeight, keyboardWidth - 14, headerHeight - toolbarHeight,
                           juce::Justification::centredLeft, 2, 1.0f);
         // Freeze (round 190ay): the frozen mark over the notes' top right corner, with what to do
         if (ch.freeze.on())
@@ -4762,7 +4763,7 @@ ui::Hint PianoRollComponent::hintAt (juce::Point<int> p)
     {
         const auto ghostChannel = notes[(std::size_t) h.ghost].channel;
         const auto name = ghostChannel >= 0 && ghostChannel < (int) song.channels.size()
-                              ? juce::String::fromUTF8 (song.channels[(std::size_t) ghostChannel].name.c_str())
+                              ? lynx::utf8text::toJuce (song.channels[(std::size_t) ghostChannel].name)
                               : juce::String();
         hint.text = editGhosts ? tr ("Ghost note of {0} (editable): [LMB] edit it (switches to {0})  [RMB] deletes it  [Ctrl][Alt][V] read-only ghosts",
                                      { name })
@@ -5016,7 +5017,7 @@ void PianoRollComponent::refreshChannelBox()
     juce::StringArray names;
     names.add (tr ("All")); // (issue #12: every channel's notes; drawn bold)
     for (std::size_t c = 0; c < song.channels.size(); ++c)
-        names.add ((hasNotes[c] ? juce::String::fromUTF8 ("\xe2\x97\x8f ") : juce::String ("    ")) + juce::String::fromUTF8 (song.channels[c].name.c_str()));
+        names.add ((hasNotes[c] ? juce::String::fromUTF8 ("\xe2\x97\x8f ") : juce::String ("    ")) + lynx::utf8text::toJuce (song.channels[c].name));
 
     // only rebuilds when something changed (rebuilding closes an open menu)
     bool same = channelBox.getNumItems() == names.size();
@@ -5370,7 +5371,7 @@ juce::PopupMenu PianoRollComponent::ghostChannelsMenu()
     const auto current = engine.getSelectedChannel();
     for (int c = 0; c < (int) song.channels.size(); ++c)
     {
-        const auto name = juce::String::fromUTF8 (song.channels[(std::size_t) c].name.c_str());
+        const auto name = lynx::utf8text::toJuce (song.channels[(std::size_t) c].name);
         juce::PopupMenu::Item item (name);
         item.customComponent = new ChannelItem (name, ghostShown (c), c == current);
         item.action = [this, c] { setGhostChannels ([c] (int k, bool shown) { return k == c ? ! shown : shown; }); };
@@ -6079,7 +6080,7 @@ void PianoRollComponent::showKeyMenu (int key)
     menu.addSectionHeader (keyName (key));
     menu.addItem (tr ("Rename this key..."), [key, setLabels, text = current != labels.end() ? current->second : std::string()] {
         auto* window = new juce::AlertWindow (tr ("Key label"), tr ("The name shown on {0} for this channel", { keyName (key) }), juce::MessageBoxIconType::NoIcon);
-        window->addTextEditor ("label", juce::String::fromUTF8 (text.c_str()));
+        window->addTextEditor ("label", lynx::utf8text::toJuce (text));
         window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         window->enterModalState (true, juce::ModalCallbackFunction::create ([window, key, setLabels] (int result) {
@@ -6390,7 +6391,7 @@ bool PianoRollComponent::runAction (const std::string& id)
     else if (is ("pianoRoll.exportMidi"))
     {
         const auto& song = engine.getSong();
-        const auto name = juce::String::fromUTF8 (song.activePattern().name.c_str());
+        const auto name = lynx::utf8text::toJuce (song.activePattern().name);
         chooser = lynx::ui::makeFileChooser (tr ("Export MIDI"), juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile (name + ".mid"),
                                                        "*.mid");
         lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
@@ -6409,7 +6410,7 @@ bool PianoRollComponent::runAction (const std::string& id)
     {
         const auto channel = engine.getSelectedChannel();
         const auto& song = engine.getSong();
-        auto name = channel >= 0 && channel < (int) song.channels.size() ? juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str())
+        auto name = channel >= 0 && channel < (int) song.channels.size() ? lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name)
                                                                         : juce::String ("Score");
         chooser = lynx::ui::makeFileChooser (tr ("Save score as"),
                                                        juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile (juce::File::createLegalFileName (name) + ".fsc"),
@@ -7215,7 +7216,7 @@ void PianoRollComponent::importMidi (const midiimport::ParsedMidi& midi, const j
         });
         if (added.empty())
         {
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MIDI", juce::String::fromUTF8 (err.c_str()));
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MIDI", lynx::utf8text::toJuce (err));
             return;
         }
         safe->knownNoteCount = currentPattern (safe->engine.getSong()).notes.size();
@@ -8152,7 +8153,7 @@ void PianoRollComponent::updateDegreeGhost (juce::Point<int> at)
             keys.push_back (root + i);
         const auto numeral = keyregions::degreeNumeral (scale, root, keys, degreeSize);
         const auto detected = prtools::detectChord (keys, notenames::currentFlats.load() || keyregions::prefersFlats (scale));
-        next.label = juce::String::fromUTF8 (numeral.c_str()) + (detected ? juce::String::fromUTF8 ("  \xc2\xb7  ") + juce::String::fromUTF8 (detected->name.c_str()) : juce::String());
+        next.label = lynx::utf8text::toJuce (numeral) + (detected ? juce::String::fromUTF8 ("  \xc2\xb7  ") + lynx::utf8text::toJuce (detected->name) : juce::String());
     }
     if (next.tick == degreeGhost.tick && next.keys == degreeGhost.keys && next.label == degreeGhost.label)
         return;
@@ -8358,7 +8359,7 @@ void PianoRollComponent::askMarkerPair (std::int64_t from, std::int64_t to)
 void PianoRollComponent::editPatternMarker (std::int64_t tick, int existing)
 {
     const auto& markers = currentPattern (engine.getSong()).markers;
-    const auto current = existing >= 0 && existing < (int) markers.size() ? juce::String::fromUTF8 (markers[(std::size_t) existing].name.c_str())
+    const auto current = existing >= 0 && existing < (int) markers.size() ? lynx::utf8text::toJuce (markers[(std::size_t) existing].name)
                                                                           : tr ("Marker");
     // FL's "Marker name" prompt
     auto* window = new juce::AlertWindow (existing >= 0 ? tr ("Rename marker") : tr ("New marker"), {}, juce::MessageBoxIconType::NoIcon, this);
@@ -8441,7 +8442,7 @@ juce::PopupMenu PianoRollComponent::patternMarkerMenu (int index)
     if (index >= 0 && index < (int) markers.size()) // (FL's heading: "C Minor Natural (Aeolian) - Key/Scale at 3:01:00")
     {
         const auto& m = markers[(std::size_t) index];
-        auto title = juce::String::fromUTF8 (m.name.c_str());
+        auto title = lynx::utf8text::toJuce (m.name);
         if (m.action != 0)
             title += " - " + tr (markers::actionName (m.action));
         menu.addSectionHeader (title);

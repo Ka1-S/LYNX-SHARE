@@ -211,7 +211,7 @@
                 {
                     juce::PopupMenu list, more;
                     for (int i = 0; i < 128; ++i)
-                        (i < 64 ? list : more).addItem (juce::String (i + 1) + "  " + (bank->patches[(std::size_t) i].empty() ? tr ("(no name)") : juce::String::fromUTF8 (bank->patches[(std::size_t) i].c_str())),
+                        (i < 64 ? list : more).addItem (juce::String (i + 1) + "  " + (bank->patches[(std::size_t) i].empty() ? tr ("(no name)") : lynx::utf8text::toJuce (bank->patches[(std::size_t) i])),
                                                         true, i == bank->patch, [] {});
                     list.addSeparator();
                     list.addSubMenu ("65 - 128", more);

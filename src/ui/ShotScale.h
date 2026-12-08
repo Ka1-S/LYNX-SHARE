@@ -6,6 +6,7 @@
 // Without any of them every route draws exactly what it drew before (scale 1, same calls, same pixels).
 
 #include <optional>
+#include "engine/SafeText.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -79,7 +80,7 @@ inline bool given()
 inline juce::String fileName (const juce::String& path)
 {
     const auto& suffix = detail::argumentSuffix();
-    return suffix.isEmpty() ? path : juce::String::fromUTF8 (shotscale::withSuffix (path.toStdString(), suffix.toStdString()).c_str());
+    return suffix.isEmpty() ? path : lynx::utf8text::toJuce (shotscale::withSuffix (path.toStdString(), suffix.toStdString()));
 }
 inline juce::File file (const juce::File& f)
 {

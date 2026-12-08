@@ -69,7 +69,7 @@
         const auto& fl = flStudioAccess();
         if (! fl.roots.data.empty())
         {
-            const auto file = juce::File (juce::String::fromUTF8 (fl.roots.data.c_str())).getChildFile ("System/Render tests/Patcher (generator).flp");
+            const auto file = juce::File (lynx::utf8text::toJuce (fl.roots.data)).getChildFile ("System/Render tests/Patcher (generator).flp");
             juce::MemoryBlock bytes;
             if (file.loadFileAsData (bytes))
             {

@@ -1,4 +1,5 @@
 #include "ui/AnalyseSample.h"
+#include "engine/SafeText.h"
 #include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 
 #include <atomic>
@@ -157,9 +158,9 @@ juce::String fetchLink (const juce::String& url, const juce::File& folder, juce:
         if (files.empty())
             return tr ("This Internet Archive item has no audio files LYNX can open.");
         const auto pick = archiveChoice ? juce::jlimit (0, (int) files.size() - 1, archiveChoice (files)) : 0;
-        fileUrl = juce::String::fromUTF8 (sampleanalysis::archiveDownloadUrl (id, files[(std::size_t) pick].name, archiveBase().toStdString()).c_str());
+        fileUrl = lynx::utf8text::toJuce (sampleanalysis::archiveDownloadUrl (id, files[(std::size_t) pick].name, archiveBase().toStdString()));
     }
-    const auto name = juce::String::fromUTF8 (sampleanalysis::fileNameForLink (fileUrl.toStdString()).c_str());
+    const auto name = lynx::utf8text::toJuce (sampleanalysis::fileNameForLink (fileUrl.toStdString()));
     const auto temp = folder.getNonexistentChildFile ("." + juce::File::createLegalFileName (name), ".part", false);
     if (const auto error = download (fileUrl, temp, sampleanalysis::maxDownloadBytes, cancelled, progress); error.isNotEmpty())
     {

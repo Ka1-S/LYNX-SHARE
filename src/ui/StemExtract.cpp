@@ -1,4 +1,5 @@
 #include "ui/StemExtract.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <array>
@@ -167,7 +168,7 @@ private:
     {
         if (status == nullptr)
             return true;
-        error = juce::String::fromUTF8 (api->GetErrorMessage (status));
+        error = lynx::utf8text::toJuce (api->GetErrorMessage (status));
         api->ReleaseStatus (status);
         return false;
     }
@@ -337,7 +338,7 @@ private:
             return;
         setStatus (tr ("Extracting stems..."));
         progress = -1.0;
-        finished = separateToFiles (options, *sample, juce::String::fromUTF8 (name.c_str()), folder, [this] { return threadShouldExit(); },
+        finished = separateToFiles (options, *sample, lynx::utf8text::toJuce (name), folder, [this] { return threadShouldExit(); },
                                     [this] (double p) { progress = p; }, files, [this] (const juce::String& t) { setStatus (t); }, error,
                                     [this] (StemModel* m) {
                                         const std::lock_guard<std::mutex> lock (active_);
@@ -755,7 +756,7 @@ void extractStemsFromClip (AudioEngine& engine, int clipIndex, std::function<voi
     if (clip.kind != ClipKind::audio || clip.channel < 0 || clip.channel >= (int) song.channels.size())
         return;
     const auto path = song.channels[(std::size_t) clip.channel].samplePath;
-    const auto source = juce::String::fromUTF8 (path.c_str());
+    const auto source = lynx::utf8text::toJuce (path);
     const auto sample = engine.getSampleLibrary().load (source);
     if (sample == nullptr)
         return;

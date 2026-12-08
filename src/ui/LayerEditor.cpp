@@ -1,4 +1,5 @@
 #include "ui/LayerEditor.h"
+#include "engine/SafeText.h"
 
 #include <algorithm>
 
@@ -14,7 +15,7 @@ namespace
 {
 juce::String text (const std::string& s)
 {
-    return juce::String::fromUTF8 (s.c_str());
+    return lynx::utf8text::toJuce (s);
 }
 
 juce::String keyName (int key)

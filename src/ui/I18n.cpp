@@ -1,4 +1,5 @@
 #include "ui/I18n.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <algorithm>
@@ -71,7 +72,7 @@ juce::String withPlatformKeys (const juce::String& english, const juce::String& 
 {
     if (keytext::displayOs() != modmap::Os::mac || ! (english.contains ("Ctrl") || english.contains ("Alt") || english.contains ("Shift+")))
         return shown;
-    return juce::String::fromUTF8 (keytext::platformText (english.toStdString(), shown.toStdString(), modmap::Os::mac).c_str());
+    return lynx::utf8text::toJuce (keytext::platformText (english.toStdString(), shown.toStdString(), modmap::Os::mac));
 }
 
 juce::String translated (const juce::String& english)
@@ -138,7 +139,7 @@ juce::String trKeys (const char* englishUtf8, std::initializer_list<juce::String
     std::vector<std::string> list;
     for (const auto& k : keyTexts)
         list.push_back (k.toStdString());
-    return juce::String::fromUTF8 (keytext::fillKeys (tr (englishUtf8).toStdString(), list).c_str());
+    return lynx::utf8text::toJuce (keytext::fillKeys (tr (englishUtf8).toStdString(), list));
 }
 
 namespace i18n

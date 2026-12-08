@@ -1,4 +1,5 @@
 #include <cstring>
+#include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/KeyRegions.h"     // round 190ti (Add key marker)
 #include "ui/PianoRollComponent.h" // round 190ti (its key menu)
@@ -1017,7 +1018,7 @@ PlaylistComponent::CacheShift PlaylistComponent::cacheShift (const CacheView& fr
                 const auto xOld = x0 - (float) dx;
                 if ((x0 < left) == (xOld < left) || x1 - x0 < 16.0f) // (a clip under 16 px wide shows no title)
                     continue;
-                const auto reach = 22.0f + (float) std::abs (dx) + juce::GlyphArrangement::getStringWidth (titleFont, juce::String::fromUTF8 (name->c_str()));
+                const auto reach = 22.0f + (float) std::abs (dx) + juce::GlyphArrangement::getStringWidth (titleFont, lynx::utf8text::toJuce (name->c_str()));
                 const auto r = clipRectAt (x0, x1, (float) y, h);
                 const auto bandHeight = ! fl                                   ? (liveArrangeLook() ? juce::jmin (r.getHeight(), (float) liveStripHeight) : clipHeaderHeight (r))
                                         : r.getHeight() + 1.0f < (float) flBandBelow ? juce::jmin (r.getHeight(), 15.0f)
@@ -1442,7 +1443,7 @@ void PlaylistComponent::refreshArrangementBox()
     juce::StringArray names;
 
     for (const auto& a : song.arrangements)
-        names.add (juce::String::fromUTF8 (a.name.c_str()));
+        names.add (lynx::utf8text::toJuce (a.name));
 
     // only rebuilds when something changed (rebuilding closes the open menu)
     bool same = arrangementBox.getNumItems() == names.size() + 4;
@@ -1515,7 +1516,7 @@ void PlaylistComponent::renameArrangement()
 {
     const auto index = engine.getSong().currentArrangement;
     auto* window = new juce::AlertWindow (tr ("Rename arrangement"), {}, juce::MessageBoxIconType::NoIcon);
-    window->addTextEditor ("name", juce::String::fromUTF8 (engine.getSong().arrangements[(std::size_t) index].name.c_str()));
+    window->addTextEditor ("name", lynx::utf8text::toJuce (engine.getSong().arrangements[(std::size_t) index].name));
     window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
     window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
     window->enterModalState (true, juce::ModalCallbackFunction::create ([this, index, window] (int result) {
@@ -1890,7 +1891,7 @@ void PlaylistComponent::updateProjection (int count)
     for (const auto& c : song.playlist)
         if (projection.isChild (c.track) && laneNames[(std::size_t) c.track].isEmpty() && c.kind == ClipKind::automation && c.automation >= 0
             && c.automation < (int) song.automations.size())
-            laneNames[(std::size_t) c.track] = juce::String::fromUTF8 (song.automations[(std::size_t) c.automation].name.c_str());
+            laneNames[(std::size_t) c.track] = lynx::utf8text::toJuce (song.automations[(std::size_t) c.automation].name);
 }
 
 bool PlaylistComponent::laneHidden (int owner) const
@@ -2794,7 +2795,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
             const auto liveLook = live ? std::optional<theme::ClipLook> (liveClipLook (c)) : std::nullopt; // (round 190jn, CL-17)
 
             // body + name strip
-            const auto patternName = juce::String::fromUTF8 (song.patterns[(std::size_t) c.pattern].name.c_str());
+            const auto patternName = lynx::utf8text::toJuce (song.patterns[(std::size_t) c.pattern].name);
             const auto clipBody = liveLook ? paintLiveClipFrame (g, r, *liveLook, patternName)
                                            : paintClipFrame (g, r, base, patternName, ClipGlyph::pattern, shownMuted (song, c), simpleLook ? &*simpleLook : nullptr);
 
@@ -3683,7 +3684,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                     g.setColour (muted ? colour::textDisabled : flHeaderInk (plate));
                     const auto nameFont = labelFont (type::body, true); // (round 190je: condensed with FL-style labels on)
                     g.setFont (nameFont);
-                    const auto name = custom ? juce::String::fromUTF8 (song.playlistTracks[(std::size_t) t].name.c_str()) : tr ("Track {0}", { juce::String (t + 1) });
+                    const auto name = custom ? lynx::utf8text::toJuce (song.playlistTracks[(std::size_t) t].name) : tr ("Track {0}", { juce::String (t + 1) });
                     auto nameLeft = (int) left + 6;
                     // round 190rs (G-06, FL 2026 pairs/92b): an instrument track without an icon of its own carries a mark
                     // before its name, as FL's (LYNX's own keyboard glyph)
@@ -3729,14 +3730,14 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                     g.setFont (font (type::small, groupHead));
                     const auto nameRight = (int) juce::jmin (textRight, plateArea.getRight() - 3.0f);
                     const auto nameBox = juce::Rectangle<int> (textLeft - 1, y, juce::jmax (8, nameRight - textLeft + 1), juce::jmin (trackHeight - 2, liveStripHeight));
-                    textcache::drawText (g, custom ? juce::String::fromUTF8 (song.playlistTracks[(std::size_t) t].name.c_str()) : tr ("Track {0}", { juce::String (t + 1) }),
+                    textcache::drawText (g, custom ? lynx::utf8text::toJuce (song.playlistTracks[(std::size_t) t].name) : tr ("Track {0}", { juce::String (t + 1) }),
                                          nameBox, juce::Justification::centredLeft, false);
                 }
                 else if (! fl)
                 {
                     g.setColour (muted ? colour::textDisabled : (custom ? colour::textPrimary : colour::textSecondary));
                     g.setFont (font (simpleHeaders ? type::body : type::small, groupHead || (simpleHeaders && custom)));
-                    textcache::drawFittedText (g, custom ? juce::String::fromUTF8 (song.playlistTracks[(std::size_t) t].name.c_str())
+                    textcache::drawFittedText (g, custom ? lynx::utf8text::toJuce (song.playlistTracks[(std::size_t) t].name)
                                              : tr ("Track {0}", { juce::String (t + 1) }),
                                       textLeft, y, juce::jmax (8, (int) textRight - textLeft - 2), nameHeight, juce::Justification::centredLeft,
                                       nameHeight >= 30 ? 2 : 1, 1.0f);
@@ -3990,14 +3991,14 @@ void PlaylistComponent::paintStickyTitles (juce::Graphics& g)
         {
             const auto& channel = song.channels[(std::size_t) c.channel];
             const auto look = theme::clipBody (juce::Colour (channel.colour), trackColourIn (song, c.track), ClipKind::audio, theme::ClipStyle::flTint);
-            paintFlClipTitle (g, r, look, juce::String::fromUTF8 (channel.name.c_str()), ClipGlyph::audio, false, band, left, true);
+            paintFlClipTitle (g, r, look, lynx::utf8text::toJuce (channel.name), ClipGlyph::audio, false, band, left, true);
             continue;
         }
         if (fl && c.kind == ClipKind::automation && c.automation >= 0 && c.automation < (int) song.automations.size())
         {
             const auto& automation = song.automations[(std::size_t) c.automation];
             const auto look = theme::clipBody (juce::Colour (automation.colour), trackColourIn (song, c.track), ClipKind::automation, theme::ClipStyle::flTint);
-            paintFlClipTitle (g, r, look, juce::String::fromUTF8 (automation.name.c_str()), ClipGlyph::automation, false, band, left, true);
+            paintFlClipTitle (g, r, look, lynx::utf8text::toJuce (automation.name), ClipGlyph::automation, false, band, left, true);
             continue;
         }
         // the name each layout's painter shows (paintClipFrame, paintLiveClipFrame)
@@ -4006,21 +4007,21 @@ void PlaylistComponent::paintStickyTitles (juce::Graphics& g)
         juce::Colour base;
         if (c.kind == ClipKind::audio && c.channel >= 0 && c.channel < (int) song.channels.size())
         {
-            name = juce::String::fromUTF8 (song.channels[(std::size_t) c.channel].name.c_str());
+            name = lynx::utf8text::toJuce (song.channels[(std::size_t) c.channel].name);
             glyph = ClipGlyph::audio;
             base = audioClipColour (song.channels[(std::size_t) c.channel]);
         }
         else if (c.kind == ClipKind::automation && c.automation >= 0 && c.automation < (int) song.automations.size())
         {
             const auto& automation = song.automations[(std::size_t) c.automation];
-            name = juce::String::fromUTF8 (automation.name.c_str());
+            name = lynx::utf8text::toJuce (automation.name);
             glyph = ClipGlyph::automation;
             base = automation.target.kind == AutomationTargetKind::none ? theme::colour::textDisabled
                                                                          : theme::colour::automation.withMultipliedSaturation (0.75f).withMultipliedBrightness (0.8f);
         }
         else if (c.kind == ClipKind::pattern && c.pattern >= 0 && c.pattern < (int) song.patterns.size())
         {
-            name = juce::String::fromUTF8 (song.patterns[(std::size_t) c.pattern].name.c_str());
+            name = lynx::utf8text::toJuce (song.patterns[(std::size_t) c.pattern].name);
             base = theme::tame (patternColour (song, c.pattern));
         }
         else
@@ -4379,7 +4380,7 @@ void PlaylistComponent::addSmallClip (SmallClips& batch, float physicalScale, co
     if (c.kind == ClipKind::audio && body.getWidth() >= 3.0f && body.getHeight() >= 3.0f)
     {
         const auto& channel = song.channels[(std::size_t) c.channel];
-        const auto path = juce::String::fromUTF8 (channel.samplePath.c_str());
+        const auto path = lynx::utf8text::toJuce (channel.samplePath);
         const auto summary = ui::WaveformCache::getInstance()->find (path, [this, path] { return engine.getSampleLibrary().load (path); });
         if (summary == nullptr)
             return;
@@ -4462,7 +4463,7 @@ void PlaylistComponent::paintAudioClip (juce::Graphics& g, const Clip& c, juce::
 
     const auto& channel = song.channels[(std::size_t) c.channel];
     const auto colour = audioClipColour (channel);
-    const auto name = juce::String::fromUTF8 (channel.name.c_str());
+    const auto name = lynx::utf8text::toJuce (channel.name);
     // round 190ig (FM-21): FL's recipe in the Pattern layout — the channel's own colour for the header and the waveform,
     // the track's colour for the body; LYNX's recipe in the other layouts
     const auto fl = flClipLook();
@@ -4478,7 +4479,7 @@ void PlaylistComponent::paintAudioClip (juce::Graphics& g, const Clip& c, juce::
 
     // the waveform (ui/WaveformView, analysed in the background): the clean style fills the body with the
     // peak envelope mirrored around the centre, in a light tint of the clip colour
-    const auto path = juce::String::fromUTF8 (channel.samplePath.c_str());
+    const auto path = lynx::utf8text::toJuce (channel.samplePath);
     // (round 190jn: a collapsed Live lane draws no waveform, so it does not ask for one — nor load the file for it)
     const auto summary = liveLook && body.isEmpty() ? nullptr
                                                     : ui::WaveformCache::getInstance()->find (path, [this, path] { return engine.getSampleLibrary().load (path); });
@@ -4723,13 +4724,13 @@ void PlaylistComponent::paintAutomationClip (juce::Graphics& g, const Clip& c, j
         paintFlClipFrame (g, r, look, band);
     else if (liveLook)
     {
-        liveBody = paintLiveClipFrame (g, r, *liveLook, juce::String::fromUTF8 (automation.name.c_str()));
+        liveBody = paintLiveClipFrame (g, r, *liveLook, lynx::utf8text::toJuce (automation.name));
         if (liveBody.getHeight() < 6.0f) // (= automationBody: none on a collapsed lane)
             return;
     }
     else
     {
-        paintClipFrame (g, r, colour, juce::String::fromUTF8 (automation.name.c_str()), ClipGlyph::automation, shownMuted (engine.getSong(), c));
+        paintClipFrame (g, r, colour, lynx::utf8text::toJuce (automation.name), ClipGlyph::automation, shownMuted (engine.getSong(), c));
         paintClipOutline (g, r, colour, false, false);
     }
 
@@ -4779,7 +4780,7 @@ void PlaylistComponent::paintAutomationClip (juce::Graphics& g, const Clip& c, j
         }
         g.setColour (look.content);
         g.strokePath (curve, juce::PathStrokeType (1.5f));
-        paintFlClipTitle (g, r, look, juce::String::fromUTF8 (automation.name.c_str()), ClipGlyph::automation, shownMuted (engine.getSong(), c), band, heldTitleLeft, false);
+        paintFlClipTitle (g, r, look, lynx::utf8text::toJuce (automation.name), ClipGlyph::automation, shownMuted (engine.getSong(), c), band, heldTitleLeft, false);
     }
     else
     {
@@ -5327,7 +5328,7 @@ void PlaylistComponent::paintLaneHeaders (juce::Graphics& g, juce::Rectangle<int
             g.fillRoundedRectangle (plate.withWidth (3.0f).reduced (0.0f, 3.0f), 1.5f);
             g.setColour (song.isTrackMuted (t) ? colour::textDisabled : colour::textSecondary);
             g.setFont (font (type::caption));
-            textcache::drawFittedText (g, a >= 0 ? juce::String::fromUTF8 (song.automations[(std::size_t) a].name.c_str()) : juce::String(),
+            textcache::drawFittedText (g, a >= 0 ? lynx::utf8text::toJuce (song.automations[(std::size_t) a].name) : juce::String(),
                                        (int) plate.getX() + 7, row.getY(), (int) plate.getWidth() - 10, row.getHeight(), juce::Justification::centredLeft,
                                        row.getHeight() >= 30 ? 2 : 1, 1.0f);
         }
@@ -5512,7 +5513,7 @@ void PlaylistComponent::showLaneMenu (int track, int lane)
     if (a < 0)
         return;
     juce::PopupMenu menu;
-    menu.addSectionHeader (juce::String::fromUTF8 (engine.getSong().automations[(std::size_t) a].name.c_str()));
+    menu.addSectionHeader (lynx::utf8text::toJuce (engine.getSong().automations[(std::size_t) a].name));
     if (engine.getSong().automations[(std::size_t) a].target.kind == AutomationTargetKind::tempo)
     {
         // the lane's range [xml TempoAutomationViewBottom / Top: 60 / 200 in a new set of the reference]
@@ -6090,7 +6091,7 @@ double PlaylistComponent::clipFileSeconds (int index) const
     const auto channel = song.playlist[(std::size_t) index].channel;
     if (channel < 0 || channel >= (int) song.channels.size())
         return 0.0;
-    const auto path = juce::String::fromUTF8 (song.channels[(std::size_t) channel].samplePath.c_str());
+    const auto path = lynx::utf8text::toJuce (song.channels[(std::size_t) channel].samplePath);
     if (const auto data = engine.getSampleLibrary().findLoaded (path); data != nullptr && data->sampleRate > 0.0)
         return (double) data->frames() / data->sampleRate;
     // (not held by the engine: the waveform's own summary, as the clip is painted from it)
@@ -6710,7 +6711,7 @@ void PlaylistComponent::askToMakeClipsUnique (std::vector<int> placed, std::vect
     for (const auto i : placed)
         if (i >= 0 && i < (int) song.playlist.size())
             was.emplace_back (i, song.playlist[(std::size_t) i].track, song.playlist[(std::size_t) i].start);
-    const auto name = juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str());
+    const auto name = lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name);
     auto options = juce::MessageBoxOptions()
                        .withIconType (juce::MessageBoxIconType::QuestionIcon)
                        .withTitle (tr ("Make clip unique?"))
@@ -6783,7 +6784,7 @@ Clip PlaylistComponent::makeSourceClip (ClipKind kind, int index, int track, std
         c.flFadeFlags = newClipFadeFlags();
 
         // audio length in ticks at the current BPM
-        if (auto data = engine.getSampleLibrary().load (juce::String::fromUTF8 (song.channels[(std::size_t) index].samplePath.c_str())))
+        if (auto data = engine.getSampleLibrary().load (lynx::utf8text::toJuce (song.channels[(std::size_t) index].samplePath)))
             c.length = juce::jmax<std::int64_t> (ppq / 4, (std::int64_t) ((double) data->frames() / data->sampleRate * song.bpm / 60.0 * ppq));
     }
     else if (kind == ClipKind::automation && index >= 0 && index < (int) song.automations.size())
@@ -10581,7 +10582,7 @@ juce::PopupMenu PlaylistComponent::selectMenu()
 juce::String PlaylistComponent::describeLinkPlan (const Song& song, const autolink::Report& report)
 {
     using Kind = autolink::Change::Kind;
-    const auto u8 = [] (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); };
+    const auto u8 = [] (const std::string& s) { return lynx::utf8text::toJuce (s); };
     const auto insert = [] (int m) { return m <= 0 ? tr ("Master") : tr ("Insert {0}", { juce::String (m) }); };
     const auto named = [&u8] (const std::string& name) { return name.empty() ? juce::String() : " (" + u8 (name) + ")"; };
     const auto bullet = juce::String::fromUTF8 ("\xe2\x80\xa2  ");
@@ -10835,11 +10836,11 @@ juce::String PlaylistComponent::routeHintFor (const Song& song, int track)
     if (r.channels.size() == 1)
     {
         const auto& ch = song.channels[(std::size_t) r.channels.front()];
-        const auto name = ch.name.empty() ? tr ("Channel {0}", { juce::String (r.channels.front() + 1) }) : juce::String::fromUTF8 (ch.name.c_str());
+        const auto name = ch.name.empty() ? tr ("Channel {0}", { juce::String (r.channels.front() + 1) }) : lynx::utf8text::toJuce (ch.name);
         const auto t = r.inserts.front();
         if (t == 0)
             return tr ("plays {0} → Master", { name });
-        const auto own = t < (int) song.mixer.size() ? juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str()).trim() : juce::String();
+        const auto own = t < (int) song.mixer.size() ? lynx::utf8text::toJuce (song.mixer[(std::size_t) t].name).trim() : juce::String();
         return own.isEmpty() || own == "Insert " + juce::String (t) ? tr ("plays {0} → insert {1}", { name, juce::String (t) })
                                                                       : tr ("plays {0} → insert {1} ({2})", { name, juce::String (t), own });
     }
@@ -10954,7 +10955,7 @@ void PlaylistComponent::paintIo (juce::Graphics& g, int track, bool hovered)
         if (target <= 0 || target >= (int) song.mixer.size())
             return tr ("Master");
         const auto& name = song.mixer[(std::size_t) target].name;
-        return name.empty() ? tr ("Insert {0}", { juce::String (target) }) : juce::String::fromUTF8 (name.c_str());
+        return name.empty() ? tr ("Insert {0}", { juce::String (target) }) : lynx::utf8text::toJuce (name);
     };
     g.setColour (colour::bg1.withAlpha (hovered && hover.io ? 0.95f : 0.7f));
     g.fillRoundedRectangle (box.toFloat(), radius::sm);
@@ -11069,7 +11070,7 @@ juce::String PlaylistComponent::simpleFxPreset (int track) const
 {
     const auto insert = headerInsert (track); // (round 190oo CS-24: an FL track's borrowed insert too)
     const auto& song = engine.getSong();
-    return insert > 0 && insert < (int) song.mixer.size() ? juce::String::fromUTF8 (song.mixer[(std::size_t) insert].chainPreset.c_str()) : juce::String();
+    return insert > 0 && insert < (int) song.mixer.size() ? lynx::utf8text::toJuce (song.mixer[(std::size_t) insert].chainPreset) : juce::String();
 }
 
 // The Fx pill's width: "+ FX" / "FX n" in the usual pill; with a chain preset BandLab's "Fx <preset>" pill, as wide as
@@ -11780,7 +11781,7 @@ void PlaylistComponent::deleteTracksAsked (std::vector<int> tracks)
     {
         const auto t = tracks[i];
         const auto& list = engine.getSong().playlistTracks;
-        names << "\n" << (t < (int) list.size() && ! list[(std::size_t) t].name.empty() ? juce::String::fromUTF8 (list[(std::size_t) t].name.c_str())
+        names << "\n" << (t < (int) list.size() && ! list[(std::size_t) t].name.empty() ? lynx::utf8text::toJuce (list[(std::size_t) t].name)
                                                                                         : tr ("Track {0}", { juce::String (t + 1) }));
         if (i == 0 || tracks[i - 1] != t - 1)
         {
@@ -11868,7 +11869,7 @@ juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
     const auto count = numTracks();
     const auto info = track < (int) song.playlistTracks.size() ? song.playlistTracks[(std::size_t) track] : PlaylistTrack {};
     juce::PopupMenu menu;
-    ui::addItemHeader (menu, tr ("Playlist track"), ! info.name.empty() ? juce::String::fromUTF8 (info.name.c_str()) : tr ("Track {0}", { juce::String (track + 1) }),
+    ui::addItemHeader (menu, tr ("Playlist track"), ! info.name.empty() ? lynx::utf8text::toJuce (info.name) : tr ("Track {0}", { juce::String (track + 1) }),
                        info.colour != 0 ? juce::Colour (info.colour) : juce::Colour());
     menu.addItem (theme::mnemonic (tr ("Rename, color and icon..."), 'R'), [this, track] { renameTrack (track); }); // (FL's text, round 190ng)
     // (issue #201, round 190ll: a colour picked here goes to every selected track when this one is among them)
@@ -11963,7 +11964,7 @@ juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
         audio.addItem (tr ("New mixer track(s)"), audioMenu.canAddMixerTrack, false, [assign] { assign (trackmodes::newMixerTrack); });
         audio.addSeparator();
         for (const auto& item : audioMenu.inserts)
-            audio.addItem (juce::String (item.mixer) + ". " + (item.name.empty() ? tr ("Insert {0}", { juce::String (item.mixer) }) : juce::String::fromUTF8 (item.name.c_str())),
+            audio.addItem (juce::String (item.mixer) + ". " + (item.name.empty() ? tr ("Insert {0}", { juce::String (item.mixer) }) : lynx::utf8text::toJuce (item.name)),
                            item.enabled, item.ticked, [assign, m = item.mixer] { assign (m); });
         modes.addSubMenu (theme::mnemonic (tr ("Audio track"), 'A'), audio, true, nullptr, info.mode == PlaylistTrackMode::audio);
         // FL's Instrument track › (EEPLTrackModeInstrMenu, round 190dx): "Use existing channel" ›, a line, "More
@@ -11974,7 +11975,7 @@ juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
             const auto kind = song.channels[(std::size_t) c].instrument;
             if (kind == InstrumentKind::audioClip || kind == InstrumentKind::controller)
                 continue;
-            existing.addItem (juce::String::fromUTF8 (song.channels[(std::size_t) c].name.c_str()), true,
+            existing.addItem (lynx::utf8text::toJuce (song.channels[(std::size_t) c].name), true,
                                  info.mode == PlaylistTrackMode::instrument && info.channel == c, [this, track, c] {
                                      bool ok = false;
                                      engine.editSong ([track, c, &ok] (Song& s) { ok = trackmodes::makeInstrumentTrack (s, track, c); });
@@ -12187,11 +12188,11 @@ juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
             seen.push_back (key);
             juce::String name;
             if (key.first == ClipKind::pattern && key.second >= 0 && key.second < (int) song.patterns.size())
-                name = juce::String::fromUTF8 (song.patterns[(std::size_t) key.second].name.c_str());
+                name = lynx::utf8text::toJuce (song.patterns[(std::size_t) key.second].name);
             else if (key.first == ClipKind::automation && key.second >= 0 && key.second < (int) song.automations.size())
-                name = juce::String::fromUTF8 (song.automations[(std::size_t) key.second].name.c_str());
+                name = lynx::utf8text::toJuce (song.automations[(std::size_t) key.second].name);
             else if (key.second >= 0 && key.second < (int) song.channels.size())
-                name = juce::String::fromUTF8 (song.channels[(std::size_t) key.second].name.c_str());
+                name = lynx::utf8text::toJuce (song.channels[(std::size_t) key.second].name);
             const auto ticked = brush.kind == key.first && (key.first == ClipKind::pattern ? song.currentPattern == key.second : brush.index == key.second);
             sources.addItem (name, true, ticked, [this, key] {
                 brush.kind = key.first;
@@ -12489,7 +12490,7 @@ juce::PopupMenu PlaylistComponent::buildTrackVersionMenu (int track)
     {
         menu.addSectionHeader (tr ("Track versions"));
         for (int v = 0; v < count; ++v)
-            menu.addItem (juce::String::fromUTF8 (trackversions::nameOf (song, track, v).c_str()), here, v == active, [this, track, v, refresh] {
+            menu.addItem (lynx::utf8text::toJuce (trackversions::nameOf (song, track, v)), here, v == active, [this, track, v, refresh] {
                 setSelection ({});
                 engine.editSongStructural ([track, v] (Song& s) { trackversions::switchTo (s, track, v); });
                 refresh();
@@ -12526,7 +12527,7 @@ juce::PopupMenu PlaylistComponent::buildTrackVersionMenu (int track)
         const auto selection = exportopts::hasSelection (song);
         for (int v = 0; v < count; ++v)
             if (v != active)
-                promote.addItem (juce::String::fromUTF8 (trackversions::nameOf (song, track, v).c_str()), selection && here, false, [this, track, v, refresh] {
+                promote.addItem (lynx::utf8text::toJuce (trackversions::nameOf (song, track, v)), selection && here, false, [this, track, v, refresh] {
                     setSelection ({});
                     engine.editSong ([track, v] (Song& s) { trackversions::promote (s, track, v, s.loopStart, s.loopEnd); });
                     refresh();
@@ -12539,7 +12540,7 @@ juce::PopupMenu PlaylistComponent::buildTrackVersionMenu (int track)
 void PlaylistComponent::renameTrackVersion (int track, int version)
 {
     auto* window = new juce::AlertWindow (tr ("Rename version"), {}, juce::MessageBoxIconType::NoIcon);
-    window->addTextEditor ("name", juce::String::fromUTF8 (trackversions::nameOf (engine.getSong(), track, version).c_str()));
+    window->addTextEditor ("name", lynx::utf8text::toJuce (trackversions::nameOf (engine.getSong(), track, version)));
     window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
     window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
     juce::Component::SafePointer<PlaylistComponent> safe (this);
@@ -12568,7 +12569,7 @@ juce::Rectangle<int> PlaylistComponent::trackVersionChip (int track) const
     for (const auto& r : { trackSolo (track), trackArrow (track), trackArm (track), trackInput (track), trackAddLane (track) })
         if (! r.isEmpty())
             right = juce::jmin (right, r.getX());
-    const auto name = juce::String::fromUTF8 (trackversions::nameOf (song, track, trackversions::active (song, track)).c_str());
+    const auto name = lynx::utf8text::toJuce (trackversions::nameOf (song, track, trackversions::active (song, track)));
     const auto width = juce::jlimit (30, 92, juce::GlyphArrangement::getStringWidthInt (theme::font (theme::type::caption), name) + 18);
     const auto left = juce::jmax (headerIndent (song, track) + 4, right - 4 - width);
     return { left, trackToY (track) + h - 17, right - 4 - left, 14 };
@@ -12594,7 +12595,7 @@ void PlaylistComponent::paintVersionChips (juce::Graphics& g, juce::Rectangle<in
         g.setColour (theme::colour::borderStrong);
         g.drawRoundedRectangle (box, 3.0f, 1.0f);
         g.setColour (here ? theme::colour::textPrimary : theme::colour::textDisabled);
-        const auto name = juce::String::fromUTF8 (trackversions::nameOf (song, t, trackversions::active (song, t)).c_str());
+        const auto name = lynx::utf8text::toJuce (trackversions::nameOf (song, t, trackversions::active (song, t)));
         g.drawFittedText (name, chip.withTrimmedLeft (5).withTrimmedRight (12), juce::Justification::centredLeft, 1, 1.0f);
         // the drop-down caret
         juce::Path caret;
@@ -12628,7 +12629,7 @@ void PlaylistComponent::freezeTrackChannels (std::vector<std::uint64_t> uids)
 void PlaylistComponent::renameTrack (int track, std::function<void (Song&)> alsoEdit)
 {
     const auto& tracks = engine.getSong().playlistTracks;
-    const auto current = track < (int) tracks.size() ? juce::String::fromUTF8 (tracks[(std::size_t) track].name.c_str()) : juce::String();
+    const auto current = track < (int) tracks.size() ? lynx::utf8text::toJuce (tracks[(std::size_t) track].name) : juce::String();
     const auto colour = track < (int) tracks.size() ? tracks[(std::size_t) track].colour : 0u;
     const auto oldIcon = track < (int) tracks.size() ? tracks[(std::size_t) track].icon : 0;
     // issue #201 (round 190ll, core/SelectionRename.h): a new colour goes to every selected track (the name to this one)
@@ -12697,7 +12698,7 @@ void PlaylistComponent::autoNameClipsFromMenu (int track, const std::vector<int>
 
 juce::String PlaylistComponent::markerLabel (const Marker& m)
 {
-    auto label = juce::String::fromUTF8 (m.name.c_str());
+    auto label = lynx::utf8text::toJuce (m.name);
     if (const auto fraction = juce::String (m.numerator) + "/" + juce::String (m.denominator); m.isSignature() && label != fraction)
         label = fraction + (label.isEmpty() ? "" : " " + label);
     // FL's marker actions: a symbol before the name (unnamed: the action's name)
@@ -12706,7 +12707,7 @@ juce::String PlaylistComponent::markerLabel (const Marker& m)
         if (label.isEmpty())
             label = tr (markers::actionName (m.action));
         // (round 190ti: a key marker shows FL's note before its key, "♪ C Other Dorian", live check 11-30)
-        label = juce::String::fromUTF8 (m.action == Marker::keyScale ? "\xe2\x99\xaa" : markers::actionTag (m.action)) + " " + label;
+        label = lynx::utf8text::toJuce (m.action == Marker::keyScale ? "\xe2\x99\xaa" : markers::actionTag (m.action)) + " " + label;
     }
     if (label.isEmpty())
         label = "*";
@@ -12800,7 +12801,7 @@ juce::PopupMenu PlaylistComponent::markerMenu (int index, int x)
         const auto rest = tick - bar.tick;
         const auto two = [] (std::int64_t v) { return juce::String (v).paddedLeft ('0', 2); };
         const auto at = juce::String (bar.number) + ":" + two (rest / ticksPerStep + 1) + ":" + two ((rest % ticksPerStep) * 96 / ppq);
-        const auto name = marker.name.empty() ? markerLabel (marker) : juce::String::fromUTF8 (marker.name.c_str());
+        const auto name = marker.name.empty() ? markerLabel (marker) : lynx::utf8text::toJuce (marker.name);
         menu.addSectionHeader (tr ("{0} at {1}", { name, at }));
     }
     menu.addItem (tr ("Delete"), [this, index] {
@@ -12851,7 +12852,7 @@ juce::PopupMenu PlaylistComponent::markerMenu (int index, int x)
             if (thenRename)
                 editMarkerName (0, index);
         };
-        const auto lower = juce::String::fromUTF8 (marker.name.c_str()).trim().toLowerCase();
+        const auto lower = lynx::utf8text::toJuce (marker.name).trim().toLowerCase();
         if (markers::commandMarkersOn())
         {
             commands.addItem (tr ("Stop") + "  (!stop)", true, lower == "!stop", [nameAs] { nameAs ("!stop", false); });
@@ -13249,7 +13250,7 @@ void PlaylistComponent::askSimpleSignature (std::int64_t bar)
 void PlaylistComponent::editMarkerName (std::int64_t tick, int existing)
 {
     const auto& markers = engine.getSong().markers();
-    const auto current = existing >= 0 && existing < (int) markers.size() ? juce::String::fromUTF8 (markers[(std::size_t) existing].name.c_str())
+    const auto current = existing >= 0 && existing < (int) markers.size() ? lynx::utf8text::toJuce (markers[(std::size_t) existing].name)
                                                                           : tr ("Marker");
     auto* window = new juce::AlertWindow (existing >= 0 ? tr ("Rename marker") : tr ("New marker"), {}, juce::MessageBoxIconType::NoIcon);
     window->addTextEditor ("name", current);
@@ -13373,7 +13374,7 @@ void PlaylistComponent::addKeyFollowItems (juce::PopupMenu& menu, int index, con
     // round 190kx: the key of the audio itself (core/LoopAnalysis detectKey, on a worker thread): found, it becomes the
     // loop key ("detected"); not found, the hint says so and nothing changes
     {
-        const auto path = juce::String::fromUTF8 (song.channels[(std::size_t) channel].samplePath.c_str());
+        const auto path = lynx::utf8text::toJuce (song.channels[(std::size_t) channel].samplePath);
         keys.addItem (tr ("Detect from the audio"), path.isNotEmpty(), false, [this, channel, path] {
             auto sample = engine.getSampleLibrary().load (path);
             if (sample == nullptr)
@@ -13385,7 +13386,7 @@ void PlaylistComponent::addKeyFollowItems (juce::PopupMenu& menu, int index, con
                     if (safe == nullptr)
                         return;
                     auto& song = safe->engine.getSong();
-                    if (channel >= (int) song.channels.size() || juce::String::fromUTF8 (song.channels[(std::size_t) channel].samplePath.c_str()) != path)
+                    if (channel >= (int) song.channels.size() || lynx::utf8text::toJuce (song.channels[(std::size_t) channel].samplePath) != path)
                         return; // (the channel changed meanwhile)
                     if (! d.key)
                     {
@@ -13436,7 +13437,7 @@ ClipSlices clipSlices (AudioEngine& engine, int clipIndex, rack::SlicePer per, b
     if (clip.kind != ClipKind::audio || clip.channel < 0 || clip.channel >= (int) song.channels.size())
         return out;
     const auto channel = song.channels[(std::size_t) clip.channel];
-    const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (channel.samplePath.c_str()));
+    const auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (channel.samplePath));
     if (sample == nullptr || sample->frames() == 0 || sample->sampleRate <= 0.0 || clipops::playsBackwards (channel, clip))
         return out;
     // the part of the file the clip plays, as fractions of the file (the clip's own timing: its trim, stretch and pitch)
@@ -13477,7 +13478,7 @@ ClipSlices clipSlices (AudioEngine& engine, int clipIndex, rack::SlicePer per, b
         out.tickOf = [=, rate = sample->sampleRate, bpm = song.bpm] (float fraction) {
             return ((double) fraction * fileFrames - fromFrame) / rate * std::max (1.0, bpm) / 60.0 * (double) ppq;
         };
-    const auto stem = juce::File (juce::String::fromUTF8 (channel.samplePath.c_str())).getFileNameWithoutExtension().toStdString();
+    const auto stem = juce::File (lynx::utf8text::toJuce (channel.samplePath)).getFileNameWithoutExtension().toStdString();
     out.name = ! channel.name.empty() ? channel.name : stem; // (the audio clip's name: its channel's, as the Playlist shows it)
     out.samplePath = channel.samplePath;
     out.colour = channel.colour;
@@ -13678,7 +13679,7 @@ void PlaylistComponent::addGrooveItems (juce::PopupMenu& menu, int index, const 
     };
     chooser.addItem (tr ("None"), true, clip.groove == 0, [set] { set (0); });
     for (const auto& g : song.grooves.grooves)
-        chooser.addItem (juce::String::fromUTF8 (g.name.c_str()), true, clip.groove == g.id, [set, id = g.id] { set (id); });
+        chooser.addItem (lynx::utf8text::toJuce (g.name), true, clip.groove == g.id, [set, id = g.id] { set (id); });
     chooser.addSeparator();
     juce::PopupMenu add;
     addGrooveMenuItems (add, engine, this, [safe = juce::Component::SafePointer<PlaylistComponent> (this), targets] (std::uint32_t id) {
@@ -13689,7 +13690,7 @@ void PlaylistComponent::addGrooveItems (juce::PopupMenu& menu, int index, const 
     });
     chooser.addSubMenu (tr ("Add a groove"), add);
     const auto* current = groove::ofClip (song, clip);
-    menu.addSubMenu (current != nullptr ? tr ("Groove") + ": " + juce::String::fromUTF8 (current->name.c_str()) : tr ("Groove"), chooser);
+    menu.addSubMenu (current != nullptr ? tr ("Groove") + ": " + lynx::utf8text::toJuce (current->name) : tr ("Groove"), chooser);
     const auto anyGroove = std::any_of (targets.begin(), targets.end(), [&song] (int i) {
         return i >= 0 && i < (int) song.playlist.size() && groove::ofClip (song, song.playlist[(std::size_t) i]) != nullptr;
     });
@@ -13732,11 +13733,11 @@ juce::PopupMenu PlaylistComponent::buildClipMenu (int index, int mouseX)
     // --- the source: name, colour, uniqueness -------------------------------------------------------
     juce::String sourceName;
     if (clip.kind == ClipKind::pattern && clip.pattern >= 0 && clip.pattern < (int) song.patterns.size())
-        sourceName = juce::String::fromUTF8 (song.patterns[(std::size_t) clip.pattern].name.c_str());
+        sourceName = lynx::utf8text::toJuce (song.patterns[(std::size_t) clip.pattern].name);
     else if (clip.kind == ClipKind::audio && clip.channel >= 0 && clip.channel < (int) song.channels.size())
-        sourceName = juce::String::fromUTF8 (song.channels[(std::size_t) clip.channel].name.c_str());
+        sourceName = lynx::utf8text::toJuce (song.channels[(std::size_t) clip.channel].name);
     else if (clip.kind == ClipKind::automation && clip.automation >= 0 && clip.automation < (int) song.automations.size())
-        sourceName = juce::String::fromUTF8 (song.automations[(std::size_t) clip.automation].name.c_str());
+        sourceName = lynx::utf8text::toJuce (song.automations[(std::size_t) clip.automation].name);
     {
         // the title band in the clip's colour
         auto colour = theme::colour::automation;
@@ -13791,11 +13792,11 @@ juce::PopupMenu PlaylistComponent::buildClipMenu (int index, int mouseX)
         juce::PopupMenu sources;
         if (clip.kind == ClipKind::pattern)
             for (int p = 0; p < (int) song.patterns.size(); ++p)
-                sources.addItem (juce::String::fromUTF8 (song.patterns[(std::size_t) p].name.c_str()), true, p == clip.pattern,
+                sources.addItem (lynx::utf8text::toJuce (song.patterns[(std::size_t) p].name), true, p == clip.pattern,
                                  [this, targets, p] { engine.editSong ([targets, p] (Song& s) { clipops::setClipSource (s, targets, ClipKind::pattern, p); }); });
         else if (clip.kind == ClipKind::automation)
             for (int a = 0; a < (int) song.automations.size(); ++a)
-                sources.addItem (juce::String::fromUTF8 (song.automations[(std::size_t) a].name.c_str()), true, a == clip.automation,
+                sources.addItem (lynx::utf8text::toJuce (song.automations[(std::size_t) a].name), true, a == clip.automation,
                                  [this, targets, a] { engine.editSong ([targets, a] (Song& s) { clipops::setClipSource (s, targets, ClipKind::automation, a); }); });
         menu.addSubMenu (clip.kind == ClipKind::pattern ? tr ("Select source pattern") : tr ("Select source channel"), sources, sources.getNumItems() > 1);
     }
@@ -13965,7 +13966,7 @@ std::vector<flclipmenu::ClipWindow> PlaylistComponent::regionWindowsOf (int inde
     if (clip.kind != ClipKind::audio || clip.channel < 0 || clip.channel >= (int) song.channels.size())
         return windows;
     const auto& channel = song.channels[(std::size_t) clip.channel];
-    const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (channel.samplePath.c_str()));
+    const auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (channel.samplePath));
     if (sample == nullptr)
         return windows;
     const auto span = clipops::clipSpan (channel, sample);
@@ -13992,7 +13993,7 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
     const auto many = targets.size() > 1;
     const auto ch = clip.channel;
     const auto& channel = song.channels[(std::size_t) ch];
-    const auto path = juce::String::fromUTF8 (channel.samplePath.c_str());
+    const auto path = lynx::utf8text::toJuce (channel.samplePath);
     const auto sample = engine.getSampleLibrary().load (path);
     const auto span = sample != nullptr ? clipops::clipSpan (channel, sample) : precompute::PlayedSpan {};
     // the frames the clip plays (its Trim; round 180d), as the drawing and the playback count them
@@ -14021,7 +14022,7 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
             menu.addColumnBreak();
         else if (e.kind == K::header && t == "Audio clip")
             ui::addItemHeader (menu, many ? tr ("Audio clip") + " (" + juce::String ((int) targets.size()) + ")" : tr ("Audio clip"),
-                               juce::String::fromUTF8 (channel.name.c_str()), audioClipColour (channel));
+                               lynx::utf8text::toJuce (channel.name), audioClipColour (channel));
         else if (e.kind == K::header)
             menu.addSectionHeader (tr (t.c_str()));
         else if (t == "Preview")
@@ -14037,7 +14038,7 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
         else if (t == "Rename and color...")
             menu.addItem (label (e), [this, ch] {
                 const auto& c = engine.getSong().channels[(std::size_t) ch];
-                showNameAndColourDialog (tr ("Rename audio clip"), juce::String::fromUTF8 (c.name.c_str()), c.colour,
+                showNameAndColourDialog (tr ("Rename audio clip"), lynx::utf8text::toJuce (c.name), c.colour,
                                          [this, ch] (const juce::String& name, std::uint32_t colour) {
                                              if (ch < (int) engine.getSong().channels.size())
                                                  engine.editSong ([ch, n = name.toStdString(), colour] (Song& s) {
@@ -14068,7 +14069,7 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
             juce::PopupMenu sources;
             for (int c = 0; c < (int) song.channels.size(); ++c)
                 if (song.channels[(std::size_t) c].instrument == InstrumentKind::audioClip)
-                    sources.addItem (juce::String::fromUTF8 (song.channels[(std::size_t) c].name.c_str()), true, c == ch,
+                    sources.addItem (lynx::utf8text::toJuce (song.channels[(std::size_t) c].name), true, c == ch,
                                      [this, targets, c] { engine.editSong ([targets, c] (Song& s) { clipops::setClipSource (s, targets, ClipKind::audio, c); }); });
             menu.addSubMenu (label (e), sources, sources.getNumItems() > 1);
         }
@@ -14103,7 +14104,7 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
                     if (const auto w = flclipmenu::regionWindow ({ r.first, r.end }, span.first, span.frames, perTick))
                     {
                         windows.push_back (*w);
-                        names.push_back (juce::String::fromUTF8 (r.name.c_str()));
+                        names.push_back (lynx::utf8text::toJuce (r.name));
                     }
             }
             else if (sample != nullptr)
@@ -14230,7 +14231,7 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
             for (const auto other : crossfadeOthers)
             {
                 const auto oc = song.playlist[(std::size_t) other].channel;
-                const auto name = oc >= 0 && oc < (int) song.channels.size() ? juce::String::fromUTF8 (song.channels[(std::size_t) oc].name.c_str()) : juce::String();
+                const auto name = oc >= 0 && oc < (int) song.channels.size() ? lynx::utf8text::toJuce (song.channels[(std::size_t) oc].name) : juce::String();
                 others.addItem (name, [this, index, other] {
                     int made = -1;
                     engine.editSong ([index, other, &made] (Song& s) { made = clipops::crossfadeWith (s, index, other); });
@@ -14281,8 +14282,8 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
     // column is LYNX's own), with "Detect from the audio" in Loop key and a one-click fit to the project's tempo
     addKeyFollowItems (menu, index, targets);
     // round 190vj (0.1.34 block C): the Analyse sample panel on this clip (its Fit and Stems act on the clip)
-    menu.addItem (tr ("Analyse sample..."), sample != nullptr && juce::File (juce::String::fromUTF8 (channel.samplePath.c_str())).existsAsFile(), false,
-                  [this, index, path = channel.samplePath] { analysesample::open (engine, { juce::File (juce::String::fromUTF8 (path.c_str())), index, {} }); });
+    menu.addItem (tr ("Analyse sample..."), sample != nullptr && juce::File (lynx::utf8text::toJuce (channel.samplePath)).existsAsFile(), false,
+                  [this, index, path = channel.samplePath] { analysesample::open (engine, { juce::File (lynx::utf8text::toJuce (path)), index, {} }); });
     if (sample != nullptr)
     {
         // the loop analysis' tempo when it knows the file (the Browser showed it, a drop analysed it) and finds a loop of
@@ -14580,7 +14581,7 @@ bool PlaylistComponent::crossfadeDragOver (std::int64_t tick)
         if (clip.channel < 0 || clip.channel >= (int) song.channels.size())
             return 0;
         const auto& channel = song.channels[(std::size_t) clip.channel];
-        const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (channel.samplePath.c_str()));
+        const auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (channel.samplePath));
         if (sample == nullptr || sample->frames() == 0 || sample->sampleRate <= 0.0 || clipops::playsBackwards (channel, clip))
             return 0;
         const auto span = clipops::clipSpan (channel, sample);
@@ -14631,7 +14632,7 @@ void PlaylistComponent::showDetectTempo (int index, std::shared_ptr<const Sample
     {
         const auto& song = engine.getSong();
         const auto ch = song.playlist[(std::size_t) index].channel;
-        r.name = ch >= 0 && ch < (int) song.channels.size() ? juce::String::fromUTF8 (song.channels[(std::size_t) ch].name.c_str()) : juce::String();
+        r.name = ch >= 0 && ch < (int) song.channels.size() ? lynx::utf8text::toJuce (song.channels[(std::size_t) ch].name) : juce::String();
     }
     r.sample = sample;
     r.projectBpm = engine.getSong().bpm;
@@ -14659,7 +14660,7 @@ bool PlaylistComponent::canSplitAtSilence (int index)
     // (warp markers bend the clip's time: its frames are not a straight line over its ticks)
     if (channel.sampler.warp.size() >= 2)
         return false;
-    const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (channel.samplePath.c_str()));
+    const auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (channel.samplePath));
     return sample != nullptr && sample->frames() > 0 && sample->sampleRate > 0.0;
 }
 
@@ -14674,7 +14675,7 @@ int PlaylistComponent::splitClipsAtSilence (const std::vector<int>& targets, con
             continue;
         const auto& c = song.playlist[(std::size_t) i];
         const auto& channel = song.channels[(std::size_t) c.channel];
-        const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (channel.samplePath.c_str()));
+        const auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (channel.samplePath));
         // the frames the clip plays (as Normalize finds them: its trim, stretch, pitch and direction)
         const auto span = clipops::clipSpan (channel, sample);
         const auto total = (double) span.frames;
@@ -14770,7 +14771,7 @@ void PlaylistComponent::normalizeClips (const std::vector<int>& targets, bool as
             continue;
 
         const auto& channel = song.channels[(std::size_t) c.channel];
-        const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (channel.samplePath.c_str()));
+        const auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (channel.samplePath));
 
         if (sample == nullptr || sample->frames() == 0)
             continue;
@@ -16246,7 +16247,7 @@ std::vector<double> PlaylistComponent::clipAttacks (int index)
     const auto& clip = song.playlist[(std::size_t) index];
     if (clip.channel < 0 || clip.channel >= (int) song.channels.size())
         return {};
-    const auto path = juce::String::fromUTF8 (song.channels[(std::size_t) clip.channel].samplePath.c_str());
+    const auto path = lynx::utf8text::toJuce (song.channels[(std::size_t) clip.channel].samplePath);
     const auto sample = engine.getSampleLibrary().load (path);
     if (sample == nullptr)
         return {};
@@ -16349,7 +16350,7 @@ void PlaylistComponent::reverseSelectedAudioClips()
                 if (const auto& c = song.playlist[(std::size_t) i]; c.kind == ClipKind::audio && c.channel >= 0 && c.channel < (int) song.channels.size())
                 {
                     const auto& channel = song.channels[(std::size_t) c.channel];
-                    if (const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (channel.samplePath.c_str())); sample != nullptr)
+                    if (const auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (channel.samplePath)); sample != nullptr)
                         t = clipops::fileTicks (channel, c, (double) clipops::clipSpan (channel, sample).frames, sample->sampleRate, song.bpm);
                 }
             ticks.push_back (t);
@@ -17002,7 +17003,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
     const auto h = hoverAt (p);
     auto trackName = [&song] (int t) {
         return t < (int) song.playlistTracks.size() && ! song.playlistTracks[(std::size_t) t].name.empty()
-                   ? juce::String::fromUTF8 (song.playlistTracks[(std::size_t) t].name.c_str())
+                   ? lynx::utf8text::toJuce (song.playlistTracks[(std::size_t) t].name)
                    : tr ("Track {0}", { juce::String (t + 1) });
     };
 
@@ -17023,7 +17024,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
         if (a >= 0)
         {
             const auto& automation = song.automations[(std::size_t) a];
-            hint.value = juce::String::fromUTF8 (automation.name.c_str());
+            hint.value = lynx::utf8text::toJuce (automation.name);
             if (p.x >= headerWidth)
                 hint.value << "  " << automationPointValueText (automation.target, automation.valueAt (juce::jmax (0.0, xToTick (p.x))));
         }
@@ -17070,7 +17071,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
         if (h.insertItem == trackinserts::addRow)
         {
             hint.text = tr ("Track effects: [LMB] add an effect to its mixer track  [MMB] or double-click: search for one  (drop one from the Browser here too)");
-            hint.value = m.name.empty() ? tr ("Insert {0}", { juce::String (simpleInsert (h.track)) }) : juce::String::fromUTF8 (m.name.c_str());
+            hint.value = m.name.empty() ? tr ("Insert {0}", { juce::String (simpleInsert (h.track)) }) : lynx::utf8text::toJuce (m.name);
         }
         else
         {
@@ -17088,7 +17089,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
         const auto insert = simpleInsert (h.track);
         hint.text = tr ("Track I/O: input, output and sends of its mixer track  [LMB] show it in the Mixer, where they are set");
         hint.value = insert > 0 && insert < (int) song.mixer.size() && ! song.mixer[(std::size_t) insert].name.empty()
-                         ? juce::String::fromUTF8 (song.mixer[(std::size_t) insert].name.c_str())
+                         ? lynx::utf8text::toJuce (song.mixer[(std::size_t) insert].name)
                          : tr ("Insert {0}", { juce::String (insert) });
         return hint;
     }
@@ -17134,7 +17135,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
         else if (h.pan)
             hint.value = juce::String (juce::roundToInt (m.pan * 100.0f));
         else if (h.fx && ! m.chainPreset.empty()) // round 190dg: the track's chain preset, as the dock names it
-            hint.value = juce::String::fromUTF8 (m.chainPreset.c_str())
+            hint.value = lynx::utf8text::toJuce (m.chainPreset)
                          + (chains::unchanged (song, insert) ? juce::String() : " " + tr ("(edited)"));
         else
             hint.value = trackName (h.track);
@@ -17192,7 +17193,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
             // LYNX command markers (issue #304, round 190sv; Settings › LYNX extras): what the name does
             std::string arg;
             if (const auto command = markers::commandText (song, marker.name, arg); ! command.empty())
-                hint.value += "  " + tr ("LYNX command marker: {0}", { tr (command.c_str(), { juce::String::fromUTF8 (arg.c_str()) }) });
+                hint.value += "  " + tr ("LYNX command marker: {0}", { tr (command.c_str(), { lynx::utf8text::toJuce (arg) }) });
             hint.hasMenu = true;
             return hint;
         }
@@ -17290,14 +17291,14 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
         const auto clipSpan = tr ("{0} for {1}", { juce::String (readout::position (song, (double) c.start, true)),
                                                     juce::String (readout::length (song, (double) c.length)) }) + "  ";
         if (c.kind == ClipKind::pattern && c.pattern >= 0 && c.pattern < (int) song.patterns.size())
-            hint.value = juce::String::fromUTF8 (song.patterns[(std::size_t) c.pattern].name.c_str());
+            hint.value = lynx::utf8text::toJuce (song.patterns[(std::size_t) c.pattern].name);
         else if (c.kind == ClipKind::audio && c.channel >= 0 && c.channel < (int) song.channels.size())
             hint.value = h.target == gesture::Target::gainHandle ? tr ("Gain: {0}", { gainText (c.gain) })
-                                                                 : juce::String::fromUTF8 (song.channels[(std::size_t) c.channel].name.c_str());
+                                                                 : lynx::utf8text::toJuce (song.channels[(std::size_t) c.channel].name);
         else if (c.kind == ClipKind::automation && c.automation >= 0 && c.automation < (int) song.automations.size())
         {
             const auto& automation = song.automations[(std::size_t) c.automation];
-            hint.value = juce::String::fromUTF8 (automation.name.c_str());
+            hint.value = lynx::utf8text::toJuce (automation.name);
             // round 190im (DE-119): over the curve the value at the mouse, as the automation lanes show it
             if (automationEditable (h.clip) && automationBody (c).contains (p.toFloat()))
                 hint.value << "  " << curveValueText (h.clip, curveValueAt (h.clip, (double) c.offset + xToTick (p.x) - (double) c.start));
@@ -17568,7 +17569,7 @@ void PlaylistComponent::filesDropped (const juce::StringArray& files, int x, int
         const auto& song = engine.getSong();
         for (auto c = channelsBefore; c < song.channels.size(); ++c)
             if (song.channels[c].instrument == InstrumentKind::audioClip && ! clipsample::isWarped (song.channels[c].sampler))
-                if (auto data = engine.getSampleLibrary().load (juce::String::fromUTF8 (song.channels[c].samplePath.c_str())))
+                if (auto data = engine.getSampleLibrary().load (lynx::utf8text::toJuce (song.channels[c].samplePath)))
                     made.push_back ({ (int) c, data });
         // (part of the drop's own undo step: no step of its own, issue #325's one-step rule)
         if (! made.empty())
@@ -17576,7 +17577,7 @@ void PlaylistComponent::filesDropped (const juce::StringArray& files, int x, int
                 [made] (Song& s) {
                     for (const auto& [channel, data] : made)
                         if (channel < (int) s.channels.size())
-                            clipwarp::autoWarpDropped (s, channel, *data, juce::File (juce::String::fromUTF8 (s.channels[(std::size_t) channel].samplePath.c_str()))
+                            clipwarp::autoWarpDropped (s, channel, *data, juce::File (lynx::utf8text::toJuce (s.channels[(std::size_t) channel].samplePath))
                                                                               .getFileNameWithoutExtension().toStdString());
                 },
                 false);
@@ -17764,7 +17765,7 @@ bool PlaylistComponent::replaceSampleOnDrop (int clip, const juce::File& file)
     std::int64_t oldTicks = 0;
     if (channel.sampler.stretchBeats > 0.0f)
         oldTicks = (std::int64_t) std::llround ((double) channel.sampler.stretchBeats * ppq);
-    else if (auto old = engine.getSampleLibrary().load (juce::String::fromUTF8 (channel.samplePath.c_str())); old != nullptr && old->sampleRate > 0)
+    else if (auto old = engine.getSampleLibrary().load (lynx::utf8text::toJuce (channel.samplePath)); old != nullptr && old->sampleRate > 0)
         oldTicks = ticksOf ((double) old->frames() / old->sampleRate);
     const auto newTicks = data->sampleRate > 0 ? ticksOf ((double) data->frames() / data->sampleRate) : (std::int64_t) 0;
     auto done = false;
@@ -17789,7 +17790,7 @@ bool PlaylistComponent::sampleDropGhost (juce::Point<int> p, const juce::File& f
             if (c.kind == ClipKind::audio && c.channel == channel)
                 ghost.push_back (c);
         ui::postHint ({ tr ("Replaces the sample of {0} with {1}: its clips, insert and effects stay  [Shift] new clip",
-                            { juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()), file.getFileNameWithoutExtension() }), {} });
+                            { lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name), file.getFileNameWithoutExtension() }), {} });
         return true;
     }
     if (nothing)
@@ -19013,7 +19014,7 @@ void PlaylistComponent::updateDropGhost (const SourceDetails& details)
         const auto channelTicks = [&] (int channel) -> std::int64_t {
             if (channel < 0 || channel >= (int) song.channels.size())
                 return 0;
-            if (auto data = engine.getSampleLibrary().findLoaded (juce::String::fromUTF8 (song.channels[(std::size_t) channel].samplePath.c_str())))
+            if (auto data = engine.getSampleLibrary().findLoaded (lynx::utf8text::toJuce (song.channels[(std::size_t) channel].samplePath)))
                 return ticksOfSeconds ((double) data->frames() / data->sampleRate);
             return 0;
         };
@@ -19048,9 +19049,9 @@ void PlaylistComponent::updateDropGhost (const SourceDetails& details)
                 const auto index = e.getIntValue();
                 if (name.isEmpty())
                     name = kind == ClipKind::pattern && index >= 0 && index < (int) song.patterns.size()
-                               ? juce::String::fromUTF8 (song.patterns[(std::size_t) index].name.c_str())
+                               ? lynx::utf8text::toJuce (song.patterns[(std::size_t) index].name)
                            : kind == ClipKind::audio && index >= 0 && index < (int) song.channels.size()
-                               ? juce::String::fromUTF8 (song.channels[(std::size_t) index].name.c_str())
+                               ? lynx::utf8text::toJuce (song.channels[(std::size_t) index].name)
                                : juce::String();
                 const auto length = kind == ClipKind::pattern ? patternTicks (index)
                                     : kind == ClipKind::audio  ? channelTicks (index)
@@ -19070,7 +19071,7 @@ void PlaylistComponent::updateDropGhost (const SourceDetails& details)
         {
             add (ClipKind::pattern, pattern, track, snapped, patternTicks (pattern));
             if (pattern < (int) song.patterns.size())
-                name = juce::String::fromUTF8 (song.patterns[(std::size_t) pattern].name.c_str());
+                name = lynx::utf8text::toJuce (song.patterns[(std::size_t) pattern].name);
         }
         else if (const auto file = BrowserComponent::draggedFile (details); file.existsAsFile() && p.x >= headerWidth)
         {
@@ -19443,7 +19444,7 @@ const std::vector<PatternPicker::Row>& PatternPicker::rows() const
             if (song.patterns[(std::size_t) i].trackClip)
                 ++trackClips;
             else
-                list.push_back ({ ClipKind::pattern, i, juce::String::fromUTF8 (song.patterns[(std::size_t) i].name.c_str()),
+                list.push_back ({ ClipKind::pattern, i, lynx::utf8text::toJuce (song.patterns[(std::size_t) i].name),
                                   PlaylistComponent::patternColour (song, i) });
         if (trackClips > 0)
         {
@@ -19461,7 +19462,7 @@ const std::vector<PatternPicker::Row>& PatternPicker::rows() const
                 });
                 for (const auto i : order)
                 {
-                    Row row { ClipKind::pattern, i, juce::String::fromUTF8 (song.patterns[(std::size_t) i].name.c_str()), PlaylistComponent::patternColour (song, i) };
+                    Row row { ClipKind::pattern, i, lynx::utf8text::toJuce (song.patterns[(std::size_t) i].name), PlaylistComponent::patternColour (song, i) };
                     row.trackClip = true;
                     row.uses = uses[(std::size_t) i];
                     list.push_back (std::move (row));
@@ -19473,12 +19474,12 @@ const std::vector<PatternPicker::Row>& PatternPicker::rows() const
     if (view == 1)
         for (int c = 0; c < (int) song.channels.size(); ++c)
             if (song.channels[(std::size_t) c].instrument == InstrumentKind::audioClip)
-                list.push_back ({ ClipKind::audio, c, juce::String::fromUTF8 (song.channels[(std::size_t) c].name.c_str()),
+                list.push_back ({ ClipKind::audio, c, lynx::utf8text::toJuce (song.channels[(std::size_t) c].name),
                                   PlaylistComponent::audioClipColour (song.channels[(std::size_t) c]) });
 
     if (view == 2)
         for (int a = 0; a < (int) song.automations.size(); ++a)
-            list.push_back ({ ClipKind::automation, a, juce::String::fromUTF8 (song.automations[(std::size_t) a].name.c_str()),
+            list.push_back ({ ClipKind::automation, a, lynx::utf8text::toJuce (song.automations[(std::size_t) a].name),
                               flClipLook() ? flHeaderFill (song.automations[(std::size_t) a].colour) : theme::colour::automation }); // (round 190ig)
 
     return list;

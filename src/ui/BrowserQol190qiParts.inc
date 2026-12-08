@@ -26,7 +26,7 @@ void BrowserComponent::updateSearchSuggestion (bool evenWithoutFocus)
                 if (std::find (tags.begin(), tags.end(), parent) == tags.end())
                     tags.push_back (parent); // (a group made only by its children's names: "Drums" of "Drums/Kick")
         }
-        const auto done = juce::String::fromUTF8 (browsertags::completeQuery (text.toStdString(), tags, searchNames()).c_str());
+        const auto done = lynx::utf8text::toJuce (browsertags::completeQuery (text.toStdString(), tags, searchNames()));
         if (done.length() > text.length())
         {
             rest = done.substring (text.length());

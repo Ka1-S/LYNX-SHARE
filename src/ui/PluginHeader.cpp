@@ -1,4 +1,5 @@
 #include "ui/PluginHeader.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <map>
@@ -144,7 +145,7 @@ juce::String modeLine (EffectKind kind, const EffectParams& params, double bpm)
     if (s.param < 0)
         return {};
     const auto& info = effectInfo (kind);
-    auto line = tr (info.params[(std::size_t) s.param].name) + ": " + tr (juce::String::fromUTF8 (formatEffectParam (kind, s.param, params[(std::size_t) s.param], bpm, params).c_str()));
+    auto line = tr (info.params[(std::size_t) s.param].name) + ": " + tr (lynx::utf8text::toJuce (formatEffectParam (kind, s.param, params[(std::size_t) s.param], bpm, params)));
     if (s.text != nullptr)
         line << juce::String::fromUTF8 (" \xe2\x80\x94 ") << tr (s.text);
     if (s.detail != nullptr)
@@ -762,7 +763,7 @@ juce::String sidechainSourceText (const Song& song, const EffectSlot& fx, bool s
     const auto source = second ? fx.sidechain2 : fx.sidechain;
     if (source <= 0 || source >= (int) song.mixer.size())
         return {};
-    return juce::String (source) + " " + juce::String::fromUTF8 (song.mixer[(std::size_t) source].name.c_str());
+    return juce::String (source) + " " + lynx::utf8text::toJuce (song.mixer[(std::size_t) source].name);
 }
 
 void addSidechainPicker (juce::PopupMenu& menu, AudioEngine& engine, int track, int slot, bool second)
@@ -777,9 +778,9 @@ void addSidechainPicker (juce::PopupMenu& menu, AudioEngine& engine, int track, 
         engine.editSong ([&] (Song& s) { result = mixerops::sidechainFrom (s, track, slot, from, second); });
         const auto& now = engine.getSong();
         if (result == mixerops::SidechainPick::linked && from < (int) now.mixer.size())
-            ui::postHint ({ tr ("Sidechain") + ": " + juce::String (from) + " " + juce::String::fromUTF8 (now.mixer[(std::size_t) from].name.c_str())
+            ui::postHint ({ tr ("Sidechain") + ": " + juce::String (from) + " " + lynx::utf8text::toJuce (now.mixer[(std::size_t) from].name)
                                 + juce::String::fromUTF8 (" \xe2\x86\x92 ") + juce::String (track) + " "
-                                + juce::String::fromUTF8 (now.mixer[(std::size_t) track].name.c_str()),
+                                + lynx::utf8text::toJuce (now.mixer[(std::size_t) track].name),
                             tr ("The source still plays through its own outputs.") }, 4000);
         else if (result == mixerops::SidechainPick::cycle)
             ui::postHint ({ tr ("Sidechain"), tr ("That track is fed by this one: the link would make a loop.") }, 4000);
@@ -791,7 +792,7 @@ void addSidechainPicker (juce::PopupMenu& menu, AudioEngine& engine, int track, 
         if (t == track)
             continue;
         const auto loop = track != 0 && ! song.routes (t, track) && ! song.canRoute (t, track);
-        auto text = juce::String (t) + " " + juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str());
+        auto text = juce::String (t) + " " + lynx::utf8text::toJuce (song.mixer[(std::size_t) t].name);
         if (loop)
             text << " (" << tr ("loop") << ")";
         menu.addItem (text, ! loop, current == t, [pick, t] { pick (t); });

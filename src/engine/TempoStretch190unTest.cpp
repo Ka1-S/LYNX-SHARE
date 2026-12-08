@@ -21,6 +21,7 @@
 //     Resample clip (nothing renders) and a Clip-launch clip, each with a tempo burst.
 
 #include "engine/AudioEngine.h"
+#include "engine/SafeText.h"
 
 #include "core/AutoWarp.h"
 #include "core/ClipLauncher.h"
@@ -463,11 +464,11 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
         const auto cachedMs = now() - t0;
         const auto cachedCpuMs = cpuNow() - c0;
         RackState::Factories fresh;
-        fresh.samples = [&library] (const std::string& path) { return library.load (juce::String::fromUTF8 (path.c_str())); };
+        fresh.samples = [&library] (const std::string& path) { return library.load (lynx::utf8text::toJuce (path)); };
         fresh.stretchedSamples = [] (const std::string& path, double ratio, StretchMethod method, double semitones, const StretchMap& map,
                                      const StretchOptions& options) -> std::shared_ptr<const SampleData> {
             SampleLibrary own;
-            const auto original = own.load (juce::String::fromUTF8 (path.c_str()));
+            const auto original = own.load (lynx::utf8text::toJuce (path));
             if (original == nullptr)
                 return nullptr;
             if (! stretchBakesPitch (method, options.modes))

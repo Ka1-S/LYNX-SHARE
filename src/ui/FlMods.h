@@ -5,6 +5,7 @@
 // click and never maps Cmd to Ctrl). On Windows and Linux they return exactly isCtrlDown() / isPopupMenu().
 
 #include "core/EditorGestures.h"
+#include "engine/SafeText.h"
 #include "core/ModifierMap.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -56,6 +57,6 @@ inline juce::String keyNames (const juce::String& text)
 {
     if (modmap::hostOs() != modmap::Os::mac)
         return text;
-    return juce::String::fromUTF8 (modmap::keyNames (text.toStdString(), modmap::hostOs()).c_str());
+    return lynx::utf8text::toJuce (modmap::keyNames (text.toStdString(), modmap::hostOs()));
 }
 } // namespace lynx::flmods

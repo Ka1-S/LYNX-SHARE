@@ -1,4 +1,5 @@
 #include "ui/AudioEditor.h"
+#include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "engine/SafeWrite.h"
@@ -800,7 +801,7 @@ public:
     double warpFileSeconds() const
     {
         if (const auto* c = warpChannel())
-            if (const auto data = engine.getSampleLibrary().findLoaded (juce::String::fromUTF8 (c->samplePath.c_str())); data != nullptr && data->sampleRate > 0.0)
+            if (const auto data = engine.getSampleLibrary().findLoaded (lynx::utf8text::toJuce (c->samplePath)); data != nullptr && data->sampleRate > 0.0)
                 return (double) data->frames() / data->sampleRate;
         return doc.audio.sampleRate > 0.0 ? (double) doc.audio.frames() / doc.audio.sampleRate : 0.0;
     }
@@ -3126,7 +3127,7 @@ private:
             {
                 g.setFont (font (type::caption));
                 g.setColour (colour::textPrimary);
-                g.drawText (juce::String::fromUTF8 (m.name.c_str()), juce::Rectangle<float> (x + 8.0f, (float) rulerArea.getY() + 10.0f, 120.0f, 12.0f),
+                g.drawText (lynx::utf8text::toJuce (m.name), juce::Rectangle<float> (x + 8.0f, (float) rulerArea.getY() + 10.0f, 120.0f, 12.0f),
                             juce::Justification::centredLeft);
             }
         }
@@ -3284,7 +3285,7 @@ private:
         field (right.removeFromRight (110), "BAR:BEAT:TICK", has ? barBeatTick (at) : juce::String ("-"), juce::Justification::centredRight);
         right.removeFromRight (12);
         field (right, "LENGTH", has ? formatTime (doc.audio.frames()) : juce::String ("-"), juce::Justification::centredRight);
-        field (area, "TITLE", doc.title.empty() ? juce::String ("-") : juce::String::fromUTF8 (doc.title.c_str()), juce::Justification::centredLeft);
+        field (area, "TITLE", doc.title.empty() ? juce::String ("-") : lynx::utf8text::toJuce (doc.title), juce::Justification::centredLeft);
     }
 
     // FL's bar:beat:tick ("003:01:000"): bars and beats of the song's tempo and meter, ticks at FL's 96 per quarter note
@@ -3727,8 +3728,8 @@ private:
         for (const auto& b : ae::script::builtins())
         {
             ScriptRef r;
-            r.name = juce::String::fromUTF8 (b.name);
-            r.folder = juce::String::fromUTF8 (b.folder);
+            r.name = lynx::utf8text::toJuce (b.name);
+            r.folder = lynx::utf8text::toJuce (b.folder);
             r.key = "lynx:" + r.folder + "/" + r.name;
             r.source = b.source;
             own[r.folder].addItem (r.name, true, false, [this, r] { runScript (r); });
@@ -3819,7 +3820,7 @@ private:
                 return ! a.empty();
             };
             host.setClipboard = [r] (const ae::Audio& a) { r->clip = a; };
-            host.loadFile = [] (const std::string& path, ae::Audio& a) { return readAudioFile (juce::File (juce::String::fromUTF8 (path.c_str())), a); };
+            host.loadFile = [] (const std::string& path, ae::Audio& a) { return readAudioFile (juce::File (lynx::utf8text::toJuce (path)), a); };
             r->outcome = ae::script::run (job->source, r->doc, job->selection, answers, host);
             juce::MessageManager::callAsync ([done, r] { done (r); });
         }).detach();
@@ -3844,7 +3845,7 @@ private:
         if (out.status == S::failed)
         {
             setStatus (tr ("The script stopped with an error"), true);
-            showScriptText (tr ("Script error"), juce::String::fromUTF8 (out.error.c_str()));
+            showScriptText (tr ("Script error"), lynx::utf8text::toJuce (out.error));
             return;
         }
         juce::Component::SafePointer<AudioEditor> self (this);
@@ -3889,7 +3890,7 @@ private:
 
         // done: one undo step (nothing when the script changed nothing)
         for (const auto& m : out.messages)
-            showScriptText (tr ("Script message"), juce::String::fromUTF8 (m.c_str()));
+            showScriptText (tr ("Script message"), lynx::utf8text::toJuce (m));
         if (r.clip)
             clipboard() = std::move (*r.clip);
         if (docVersion != job->version)
@@ -3940,7 +3941,7 @@ private:
             if (! file.existsAsFile())
             {
                 file.getParentDirectory().createDirectory();
-                safewrite::replaceWithText (file, juce::String::fromUTF8 (lastScript.source.c_str()), false, false, "\n");
+                safewrite::replaceWithText (file, lynx::utf8text::toJuce (lastScript.source), false, false, "\n");
             }
             lastScript.file = file;
             lastScript.key = file.getFullPathName();
@@ -4242,7 +4243,7 @@ private:
         const auto x = e.getScreenX();
         scrubSpeedNow = edisonview::scrubSpeed (scrubSpeedNow, (double) (x - std::exchange (scrubLastX, x)), 1.0);
         engine.setPreviewScrubSpeed (scrubSpeedNow);
-        setStatus (scrubSpeedNow == 0.0 ? tr ("Paused") : juce::String::fromUTF8 (edisonview::scrubText (scrubSpeedNow).c_str()), false);
+        setStatus (scrubSpeedNow == 0.0 ? tr ("Paused") : lynx::utf8text::toJuce (edisonview::scrubText (scrubSpeedNow)), false);
     }
 
     void endScrub()
@@ -4532,7 +4533,7 @@ private:
             return tr ("the Master");
         const auto& mixer = engine.getSong().mixer;
         if (juce::isPositiveAndBelow (s, (int) mixer.size()) && ! mixer[(std::size_t) s].name.empty())
-            return tr ("insert {0}", { juce::String (s) }) + " (" + juce::String::fromUTF8 (mixer[(std::size_t) s].name.c_str()) + ")";
+            return tr ("insert {0}", { juce::String (s) }) + " (" + lynx::utf8text::toJuce (mixer[(std::size_t) s].name) + ")";
         return tr ("insert {0}", { juce::String (s) });
     }
 
@@ -4561,7 +4562,7 @@ private:
     // --- output ---------------------------------------------------------------------------------------------
     juce::String safeTitle() const
     {
-        auto t = juce::File::createLegalFileName (juce::String::fromUTF8 (doc.title.c_str())).trim();
+        auto t = juce::File::createLegalFileName (lynx::utf8text::toJuce (doc.title)).trim();
         return t.isEmpty() ? juce::String ("Audio") : t;
     }
 
@@ -4671,7 +4672,7 @@ private:
                                       ae::Document part;
                                       part.audio = ae::copy (self->doc.audio, parts[i]);
                                       const auto name = names[i].empty() ? self->safeTitle() + " " + juce::String (i + 1).paddedLeft ('0', 2)
-                                                                         : juce::File::createLegalFileName (juce::String::fromUTF8 (names[i].c_str()));
+                                                                         : juce::File::createLegalFileName (lynx::utf8text::toJuce (names[i]));
                                       const auto bytes = ae::encodeWav (part, self->bits);
                                       written += safewrite::replaceWithData (fc.getResult().getNonexistentChildFile (name, ".wav"), bytes.data(), bytes.size()) ? 1 : 0;
                                   }
@@ -4757,7 +4758,7 @@ private:
             index = (int) s.channels.size() - 1;
         });
         engine.setSelectedChannel (index);
-        setStatus (tr ("The selection went to a new Sampler channel ({0})", { juce::String::fromUTF8 (name.c_str()) }), false);
+        setStatus (tr ("The selection went to a new Sampler channel ({0})", { lynx::utf8text::toJuce (name) }), false);
     }
 
     void sendToNewSampler()
@@ -4789,7 +4790,7 @@ private:
     {
         const auto& channels = engine.getSong().channels;
         return source.kind == Source::Kind::channel && juce::isPositiveAndBelow (source.index, (int) channels.size())
-               && juce::String::fromUTF8 (channels[(std::size_t) source.index].samplePath.c_str()) == source.path;
+               && lynx::utf8text::toJuce (channels[(std::size_t) source.index].samplePath) == source.path;
     }
 
     void sendBackToChannel()
@@ -4841,7 +4842,7 @@ private:
         juce::PopupMenu menu;
         menu.addSectionHeader (tr ("Undo history"));
         for (int i = history.size() - 1; i >= 0; --i)
-            menu.addItem (juce::String::fromUTF8 (history.label (i).c_str()), true, i == history.getPosition(), [this, i] {
+            menu.addItem (lynx::utf8text::toJuce (history.label (i)), true, i == history.getPosition(), [this, i] {
                 if (recState != RecState::idle)
                     return;
                 stopPlayback();
@@ -4922,7 +4923,7 @@ private:
         {
             const auto& channels = engine.getSong().channels;
             const auto name = juce::isPositiveAndBelow (source.index, (int) channels.size())
-                                  ? juce::String::fromUTF8 (channels[(std::size_t) source.index].name.c_str())
+                                  ? lynx::utf8text::toJuce (channels[(std::size_t) source.index].name)
                                   : juce::String();
             menu.addItem (tr ("Replace the sample of \"{0}\"", { name }), has && sourceChannelValid(), false, [this] { sendBackToChannel(); });
         }
@@ -4952,7 +4953,7 @@ private:
         if (assignWalk >= 0)
             assignChanged = true; // (the walk is one undo step)
         else
-            commit (tr ("Set trigger note for {0}", { m.name.empty() ? tr ("Region") : juce::String::fromUTF8 (m.name.c_str()) }));
+            commit (tr ("Set trigger note for {0}", { m.name.empty() ? tr ("Region") : lynx::utf8text::toJuce (m.name) }));
         repaint();
     }
 
@@ -5032,7 +5033,7 @@ private:
     {
         juce::PopupMenu menu;
         const auto m = doc.markers[(std::size_t) index];
-        menu.addSectionHeader (m.name.empty() ? (m.isRegion() ? tr ("Region") : tr ("Marker")) : juce::String::fromUTF8 (m.name.c_str()));
+        menu.addSectionHeader (m.name.empty() ? (m.isRegion() ? tr ("Region") : tr ("Marker")) : lynx::utf8text::toJuce (m.name));
         menu.addItem (tr ("Rename..."), [this, index] { renameMarker (index); });
         menu.addItem (tr ("Set info..."), [this, index] { setMarkerInfo (index); });
         menu.addSubMenu (tr ("Trigger note"), triggerNoteMenu (index));
@@ -5064,7 +5065,7 @@ private:
     void renameMarker (int index)
     {
         auto* box = new juce::AlertWindow (tr ("Rename"), {}, juce::MessageBoxIconType::NoIcon, this);
-        box->addTextEditor ("name", juce::String::fromUTF8 (doc.markers[(std::size_t) index].name.c_str()));
+        box->addTextEditor ("name", lynx::utf8text::toJuce (doc.markers[(std::size_t) index].name));
         box->addButton (tr ("Accept"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         box->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         juce::Component::SafePointer<AudioEditor> self (this);
@@ -5109,11 +5110,11 @@ private:
                 name = utf8 (edisonfx::info().name);
                 if (t >= 0)
                 {
-                    const auto track = t == 0 ? tr ("Master") : juce::String::fromUTF8 (engine.getSong().mixer[(std::size_t) t].name.c_str());
+                    const auto track = t == 0 ? tr ("Master") : lynx::utf8text::toJuce (engine.getSong().mixer[(std::size_t) t].name);
                     name += " - " + (track.isNotEmpty() ? track : tr ("Insert {0}", { juce::String (t) })) + " (" + tr ("slot {0}", { juce::String (i + 1) }) + ")";
                 }
             }
-            window->setName (name + (doc.title.empty() ? juce::String() : " - " + juce::String::fromUTF8 (doc.title.c_str())) + (modified && ! slotMode() ? " *" : ""));
+            window->setName (name + (doc.title.empty() ? juce::String() : " - " + lynx::utf8text::toJuce (doc.title)) + (modified && ! slotMode() ? " *" : ""));
         }
     }
 
@@ -5892,7 +5893,7 @@ private:
     void setMarkerInfo (int index)
     {
         auto* box = new juce::AlertWindow (tr ("Set info"), {}, juce::MessageBoxIconType::NoIcon, this);
-        box->addTextEditor ("info", juce::String::fromUTF8 (doc.markers[(std::size_t) index].info.c_str()));
+        box->addTextEditor ("info", lynx::utf8text::toJuce (doc.markers[(std::size_t) index].info));
         box->addButton (tr ("Accept"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         box->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         juce::Component::SafePointer<AudioEditor> self (this);
@@ -5920,7 +5921,7 @@ private:
         repaint();
         auto* box = new juce::AlertWindow (tr ("Rename") + " (" + juce::String (index + 1) + "/" + juce::String ((int) doc.markers.size()) + ")", {},
                                            juce::MessageBoxIconType::NoIcon, this);
-        box->addTextEditor ("name", juce::String::fromUTF8 (m.name.c_str()));
+        box->addTextEditor ("name", lynx::utf8text::toJuce (m.name));
         box->addButton (tr ("Accept"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         box->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         juce::Component::SafePointer<AudioEditor> self (this);
@@ -6577,7 +6578,7 @@ void openAudioEditorForChannel (AudioEngine& engine, int channel, int clip)
     if (! juce::isPositiveAndBelow (channel, (int) song.channels.size()))
         return;
     const auto& c = song.channels[(std::size_t) channel];
-    const auto path = juce::String::fromUTF8 (c.samplePath.c_str());
+    const auto path = lynx::utf8text::toJuce (c.samplePath);
     auto* editor = openWindow (engine, { Source::Kind::channel, channel, path, clip });
     if (path.isNotEmpty())
         editor->loadFile (juce::File (path));
@@ -6588,7 +6589,7 @@ void openAudioEditorDeverb (AudioEngine& engine, int channel, int clip)
     const auto& song = engine.getSong();
     if (! juce::isPositiveAndBelow (channel, (int) song.channels.size()))
         return;
-    const auto path = juce::String::fromUTF8 (song.channels[(std::size_t) channel].samplePath.c_str());
+    const auto path = lynx::utf8text::toJuce (song.channels[(std::size_t) channel].samplePath);
     if (path.isEmpty())
         return;
     auto* editor = openWindow (engine, { Source::Kind::channel, channel, path, clip });
@@ -6601,7 +6602,7 @@ std::unique_ptr<juce::Component> makeAudioEditorPanel (AudioEngine& engine, int 
     const auto& song = engine.getSong();
     if (! juce::isPositiveAndBelow (channel, (int) song.channels.size()))
         return {};
-    const auto path = juce::String::fromUTF8 (song.channels[(std::size_t) channel].samplePath.c_str());
+    const auto path = lynx::utf8text::toJuce (song.channels[(std::size_t) channel].samplePath);
     auto editor = std::make_unique<AudioEditor> (engine, Source { Source::Kind::channel, channel, path, clip });
     if (path.isNotEmpty())
         editor->loadFile (juce::File (path));

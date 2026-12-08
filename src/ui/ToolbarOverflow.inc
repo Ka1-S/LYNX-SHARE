@@ -330,7 +330,7 @@ void MainComponent::addOverflowItem (juce::PopupMenu& menu, Item item)
             juce::PopupMenu patterns;
             const auto& song = engine.getSong();
             for (int p = 0; p < (int) song.patterns.size() && p < 200; ++p)
-                patterns.addItem (juce::String::fromUTF8 (song.patterns[(std::size_t) p].name.c_str()), true, song.currentPattern == p, [this, p] { selectPattern (p); });
+                patterns.addItem (lynx::utf8text::toJuce (song.patterns[(std::size_t) p].name), true, song.currentPattern == p, [this, p] { selectPattern (p); });
             patterns.addSeparator();
             patterns.addItem (tr ("New pattern"), [this] { newPatternButton.triggerClick(); });
             patterns.addSubMenu (tr ("Pattern"), makePatternMenu());

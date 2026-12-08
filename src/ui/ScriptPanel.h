@@ -5,6 +5,7 @@
 // asks for, Preview (automatic, when a control changes), Regenerate, Reset, Edit script and Accept.
 
 #include <cmath>
+#include "engine/SafeText.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -40,10 +41,10 @@ public:
         : form (std::move (f)), defaults (form), run (std::move (runAction)), preview (std::move (previewAction)), edit (std::move (editAction)),
           options (std::move (panelOptions))
     {
-        header.setText (juce::String::fromUTF8 (form.title.c_str()), juce::dontSendNotification);
+        header.setText (lynx::utf8text::toJuce (form.title), juce::dontSendNotification);
         ui::dialog::styleTitle (header); // (round 190oo, WG-6: the one dialog title row, centred, 44 px)
         addAndMakeVisible (header);
-        description.setText (juce::String::fromUTF8 (form.description.c_str()), juce::dontSendNotification);
+        description.setText (lynx::utf8text::toJuce (form.description), juce::dontSendNotification);
         description.setFont (theme::font (theme::type::body));
         description.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         description.setJustificationType (juce::Justification::topLeft);
@@ -55,10 +56,10 @@ public:
         for (std::size_t i = 0; i < form.controls.size(); ++i)
         {
             const auto& c = form.controls[i];
-            auto* label = labels.add (new juce::Label ({}, juce::String::fromUTF8 (c.name.c_str())));
+            auto* label = labels.add (new juce::Label ({}, lynx::utf8text::toJuce (c.name)));
             label->setFont (theme::font (theme::type::body));
             label->setColour (juce::Label::textColourId, theme::colour::textSecondary);
-            label->setTooltip (juce::String::fromUTF8 (c.hint.c_str()));
+            label->setTooltip (lynx::utf8text::toJuce (c.hint));
             addAndMakeVisible (label);
             std::unique_ptr<juce::Component> editor;
             switch (c.type)
@@ -84,7 +85,7 @@ public:
                 {
                     auto b = std::make_unique<juce::ComboBox>();
                     for (std::size_t o = 0; o < c.options.size(); ++o)
-                        b->addItem (juce::String::fromUTF8 (c.options[o].c_str()), (int) o + 1);
+                        b->addItem (lynx::utf8text::toJuce (c.options[o]), (int) o + 1);
                     b->setSelectedItemIndex ((int) c.value, juce::dontSendNotification);
                     b->onChange = [this, i, p = b.get()] {
                         form.controls[i].value = juce::jmax (0, p->getSelectedItemIndex());
@@ -107,7 +108,7 @@ public:
                 case T::text:
                 {
                     auto t = std::make_unique<juce::TextEditor>();
-                    t->setText (juce::String::fromUTF8 (c.text.c_str()), false);
+                    t->setText (lynx::utf8text::toJuce (c.text), false);
                     t->onTextChange = [this, i, p = t.get()] {
                         form.controls[i].text = p->getText().toStdString();
                         changed();
@@ -280,7 +281,7 @@ private:
             else if (auto* t = dynamic_cast<juce::ToggleButton*> (e))
                 t->setToggleState (c.value != 0.0, juce::dontSendNotification);
             else if (auto* x = dynamic_cast<juce::TextEditor*> (e); x != nullptr && c.type == T::text)
-                x->setText (juce::String::fromUTF8 (c.text.c_str()), false);
+                x->setText (lynx::utf8text::toJuce (c.text), false);
         }
         changed();
     }

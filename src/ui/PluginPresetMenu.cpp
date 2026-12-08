@@ -1,4 +1,5 @@
 #include "ui/PluginPresetMenu.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include "core/FlWrapper.h"
@@ -160,7 +161,7 @@ bool saveFx (juce::AudioPluginInstance& plugin, bool bank, const juce::String& n
 // Whether FL's wrapper record `f` (an .fst preset) is for this plugin: the same name, or the same VST2 id
 bool sameFlPlugin (const ForeignPlugin& f, const juce::PluginDescription& d)
 {
-    if (d.name.equalsIgnoreCase (juce::String::fromUTF8 (f.name.c_str())))
+    if (d.name.equalsIgnoreCase (lynx::utf8text::toJuce (f.name)))
         return true;
     return f.format == ForeignPlugin::Format::vst2 && f.vst2Id != 0 && d.pluginFormatName == Vst2PluginFormat::formatName
            && (juce::uint32) d.uniqueId == f.vst2Id;
@@ -185,7 +186,7 @@ juce::File presetsRoot()
 
 juce::File folderFor (const juce::String& pluginName)
 {
-    return presetsRoot().getChildFile (juce::String::fromUTF8 (pp::folderNameFor (pluginName.toStdString()).c_str()));
+    return presetsRoot().getChildFile (lynx::utf8text::toJuce (pp::folderNameFor (pluginName.toStdString())));
 }
 
 bool isPresetFile (const juce::File& file)
@@ -224,7 +225,7 @@ bool loadUnguarded (juce::AudioPluginInstance& plugin, const juce::File& file, j
         const auto id = pluginIdOf (plugin).toStdString();
         if (! preset->pluginId.empty() && preset->pluginId != id && preset->pluginName != plugin.getName().toStdString())
         {
-            error = tr ("This preset belongs to {0}.", { juce::String::fromUTF8 (preset->pluginName.c_str()) });
+            error = tr ("This preset belongs to {0}.", { lynx::utf8text::toJuce (preset->pluginName) });
             return false;
         }
         const ScopedClapStateContext forPreset (ClapStateContext::preset); // (round 190jg: a CLAP plugin's preset state)
@@ -243,12 +244,12 @@ bool loadUnguarded (juce::AudioPluginInstance& plugin, const juce::File& file, j
         }
         if (! sameFlPlugin (*f, plugin.getPluginDescription()))
         {
-            error = tr ("This preset belongs to {0}.", { juce::String::fromUTF8 (f->name.c_str()) });
+            error = tr ("This preset belongs to {0}.", { lynx::utf8text::toJuce (f->name) });
             return false;
         }
         juce::MemoryBlock state;
         const auto converted = PluginHost::stateFromFlWrapper (*f, plugin.getPluginDescription());
-        if (converted.empty() || ! state.fromBase64Encoding (juce::String::fromUTF8 (converted.c_str())))
+        if (converted.empty() || ! state.fromBase64Encoding (lynx::utf8text::toJuce (converted)))
         {
             error = tr ("The settings of this preset can't be carried over to this version of the plugin (VST2 / VST3).");
             return false;
@@ -362,7 +363,7 @@ bool applyFromBrowser (AudioEngine& engine, const juce::File& file, juce::String
     auto matches = [&] (juce::AudioPluginInstance& p) {
         if (preset)
             return preset->pluginId == pluginIdOf (p).toStdString() || preset->pluginName == p.getName().toStdString();
-        return folderName == juce::String::fromUTF8 (pp::folderNameFor (p.getName().toStdString()).c_str());
+        return folderName == lynx::utf8text::toJuce (pp::folderNameFor (p.getName().toStdString()));
     };
     std::vector<juce::AudioPluginInstance*> candidates = PluginWindows::openPlugins();
     if (auto* p = dynamic_cast<PluginInstrument*> (engine.getChannelInstrument (engine.getSelectedChannel()).get()))
@@ -396,7 +397,7 @@ bool applyFromBrowser (AudioEngine& engine, const juce::File& file, juce::String
         return false;
     }
     if (preset)
-        if (const auto d = engine.getPluginHost().find (juce::String::fromUTF8 (preset->pluginId.c_str())); d != nullptr && d->isInstrument)
+        if (const auto d = engine.getPluginHost().find (lynx::utf8text::toJuce (preset->pluginId)); d != nullptr && d->isInstrument)
         {
             PluginRef ref;
             ref.id = preset->pluginId;
@@ -413,7 +414,7 @@ bool applyFromBrowser (AudioEngine& engine, const juce::File& file, juce::String
             engine.setSelectedChannel ((int) engine.getSong().channels.size() - 1);
             return true;
         }
-    message = preset ? tr ("Open {0} first (its plugin window), then double-click the preset.", { juce::String::fromUTF8 (preset->pluginName.c_str()) })
+    message = preset ? tr ("Open {0} first (its plugin window), then double-click the preset.", { lynx::utf8text::toJuce (preset->pluginName) })
                      : tr ("Open the plugin first (its plugin window), then double-click the preset.");
     return false;
 }
@@ -428,7 +429,7 @@ bool applyFlPresetFromBrowser (AudioEngine& engine, const juce::File& file, juce
     const auto f = flWrapperOf (file);
     if (! f)
         return false;
-    const auto name = juce::String::fromUTF8 (f->name.c_str());
+    const auto name = lynx::utf8text::toJuce (f->name);
     // an open window of that plugin first (the last one used first), then the selected channel's plugin
     std::vector<juce::AudioPluginInstance*> candidates = PluginWindows::openPlugins();
     if (auto* p = dynamic_cast<PluginInstrument*> (engine.getChannelInstrument (engine.getSelectedChannel()).get()))

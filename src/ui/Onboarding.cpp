@@ -1,4 +1,5 @@
 #include "ui/Onboarding.h"
+#include "engine/SafeText.h"
 
 #include <map>
 
@@ -234,7 +235,7 @@ public:
         int id = 1;
         for (const auto& l : i18n::languages())
         {
-            languageBox.addItem (juce::String::fromUTF8 (l.nativeName), id);
+            languageBox.addItem (lynx::utf8text::toJuce (l.nativeName), id);
             if (i18n::current() == l.id)
                 languageBox.setSelectedId (id, juce::dontSendNotification);
             ++id;

@@ -1,4 +1,5 @@
 #include "ui/ClipProperties.h"
+#include "engine/SafeText.h"
 
 #include "core/PlaylistOps.h"
 #include "core/RackOps.h"
@@ -308,14 +309,14 @@ private:
         current = song.playlist[(std::size_t) i];
         loading = true;
         const auto n = juce::dontSendNotification;
-        name.setText (juce::String::fromUTF8 (props.name.c_str()), false);
+        name.setText (lynx::utf8text::toJuce (props.name), false);
         colours.colour = props.colour;
         colours.repaint();
         colourLabel.setVisible (props.kind != ClipKind::automation);
         colours.setVisible (props.kind != ClipKind::automation);
         source.clear (n);
         for (const auto& [id, text] : clipprops::sourcesFor (song, props.kind))
-            source.addItem (juce::String::fromUTF8 (text.c_str()), id + 1);
+            source.addItem (lynx::utf8text::toJuce (text), id + 1);
         source.setSelectedId (props.source + 1, n);
         track.setValue (props.track + 1, n);
         start.setText (clipprops::formatPosition (props.start, song.meter()), false);
@@ -564,7 +565,7 @@ private:
     juce::String getNameForRow (int row) override
     {
         const auto& all = engine.getSong().arrangements;
-        return juce::isPositiveAndBelow (row, (int) all.size()) ? juce::String::fromUTF8 (all[(std::size_t) row].name.c_str()) : juce::String();
+        return juce::isPositiveAndBelow (row, (int) all.size()) ? lynx::utf8text::toJuce (all[(std::size_t) row].name) : juce::String();
     }
     int getNumRows() override { return (int) engine.getSong().arrangements.size(); }
 
@@ -586,7 +587,7 @@ private:
         }
         g.setColour (theme::colour::textPrimary);
         g.setFont (theme::font (theme::type::body, current));
-        g.drawText (juce::String::fromUTF8 (song.arrangements[(std::size_t) row].name.c_str()), 12, 0, width - 160, height, juce::Justification::centredLeft, true);
+        g.drawText (lynx::utf8text::toJuce (song.arrangements[(std::size_t) row].name), 12, 0, width - 160, height, juce::Justification::centredLeft, true);
         const auto bar = song.barTicks();
         const auto bars = (arrangeops::lengthOf (song, row) + bar - 1) / bar;
         const auto clips = (int) arrangeops::clipsOf (song, row).size();
@@ -614,13 +615,13 @@ private:
         sourceBox.clear (juce::dontSendNotification);
         for (int i = 0; i < (int) song.arrangements.size(); ++i)
             if (i != song.currentArrangement)
-                sourceBox.addItem (juce::String::fromUTF8 (song.arrangements[(std::size_t) i].name.c_str()), i + 1);
+                sourceBox.addItem (lynx::utf8text::toJuce (song.arrangements[(std::size_t) i].name), i + 1);
         if (previous > 0 && previous - 1 != song.currentArrangement && previous <= (int) song.arrangements.size())
             sourceBox.setSelectedId (previous, juce::dontSendNotification);
         else if (sourceBox.getNumItems() > 0)
             sourceBox.setSelectedItemIndex (0, juce::dontSendNotification);
         mergeButton.setEnabled (sourceBox.getNumItems() > 0);
-        mergeTitle.setText (tr ("Merge into \"{0}\"", { juce::String::fromUTF8 (song.arrangements[(std::size_t) juce::jlimit (0, (int) song.arrangements.size() - 1, song.currentArrangement)].name.c_str()) }));
+        mergeTitle.setText (tr ("Merge into \"{0}\"", { lynx::utf8text::toJuce (song.arrangements[(std::size_t) juce::jlimit (0, (int) song.arrangements.size() - 1, song.currentArrangement)].name) }));
         refreshButtons();
     }
 
@@ -652,7 +653,7 @@ private:
         if (row < 0)
             return;
         auto* w = new juce::AlertWindow (tr ("Rename arrangement"), {}, juce::MessageBoxIconType::NoIcon);
-        w->addTextEditor ("name", juce::String::fromUTF8 (engine.getSong().arrangements[(std::size_t) row].name.c_str()));
+        w->addTextEditor ("name", lynx::utf8text::toJuce (engine.getSong().arrangements[(std::size_t) row].name));
         w->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         auto* engineRef = &engine;

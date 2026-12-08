@@ -1,4 +1,5 @@
 #include "ui/RemoteControlSettings.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 #include "platform/Paths.h"
 #include "ui/I18n.h"
@@ -30,7 +31,7 @@ bool active() { return running; }
 juce::String status()
 {
     if (detail.isNotEmpty()) return detail;
-    return juce::String::fromUTF8 (running ? TR_NOOP ("Remote control active — local clients can read and edit this project.")
+    return lynx::utf8text::toJuce (running ? TR_NOOP ("Remote control active — local clients can read and edit this project.")
                    : enabled() ? TR_NOOP ("Remote control could not start. Disable and re-enable to retry.")
                                : TR_NOOP ("Remote control is off."));
 }
@@ -44,7 +45,7 @@ void setEnabled (bool on)
             requested = false;
             if (change) change (false);
         }
-        detail = juce::String::fromUTF8 (TR_NOOP ("The remote control setting could not be saved."));
+        detail = lynx::utf8text::toJuce (TR_NOOP ("The remote control setting could not be saved."));
         return;
     }
     requested = on;

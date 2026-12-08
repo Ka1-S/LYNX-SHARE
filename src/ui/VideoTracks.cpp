@@ -1,4 +1,5 @@
 #include "ui/VideoTracks.h"
+#include "engine/SafeText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -192,7 +193,7 @@ juce::Image thumbAt (ThumbStrip& strip, double fileSeconds)
 juce::String trackName (const Song& song, int track)
 {
     const auto& n = song.videoTracks[(std::size_t) track].name;
-    return n.empty() ? tr ("Video {0}", { juce::String (track + 1) }) : juce::String::fromUTF8 (n.c_str());
+    return n.empty() ? tr ("Video {0}", { juce::String (track + 1) }) : lynx::utf8text::toJuce (n);
 }
 
 juce::Colour trackColour (const Song& song, int track)
@@ -371,7 +372,7 @@ private:
         juce::String path;
         if (show)
         {
-            path = juce::String::fromUTF8 (vt.clips[(std::size_t) show->clip].path.c_str());
+            path = lynx::utf8text::toJuce (vt.clips[(std::size_t) show->clip].path);
             path = platform::localFile (path).getFullPathName();
         }
         if (path != shownPath)
@@ -802,7 +803,7 @@ void VideoLanesView::paint (juce::Graphics& g)
                 g.setColour (colour.darker (0.75f));
                 g.fillRect (box);
                 const auto body = box.withTrimmedTop (titleH).reduced (1, 1);
-                if (auto strip = thumbsFor (juce::String::fromUTF8 (clip.path.c_str())); strip->h > 0 && body.getHeight() > 6)
+                if (auto strip = thumbsFor (lynx::utf8text::toJuce (clip.path)); strip->h > 0 && body.getHeight() > 6)
                 {
                     juce::Graphics::ScopedSaveState s2 (g);
                     g.reduceClipRegion (body);
@@ -830,7 +831,7 @@ void VideoLanesView::paint (juce::Graphics& g)
                 g.fillRect (box.getX() + 3, box.getY() + titleH / 2 - 3, 6, 1);
                 g.fillRect (box.getX() + 3, box.getY() + titleH / 2, 6, 1);
                 g.fillRect (box.getX() + 3, box.getY() + titleH / 2 + 3, 6, 1);
-                textcache::drawText (g, juce::File (juce::String::fromUTF8 (clip.path.c_str())).getFileName(), box.getX() + 12, box.getY(),
+                textcache::drawText (g, juce::File (lynx::utf8text::toJuce (clip.path)).getFileName(), box.getX() + 12, box.getY(),
                                      box.getWidth() - 14, titleH, juce::Justification::centredLeft, true);
                 g.setColour (hovered ? colour::textPrimary.withAlpha (0.8f) : colour.brighter (0.2f).withAlpha (0.8f));
                 g.drawRect (box, 1);
@@ -1148,7 +1149,7 @@ void VideoLanesView::showMenu (const Hit& h, juce::Point<int> at)
     if (h.track >= 0 && h.clip >= 0)
     {
         const auto t = h.track, c = h.clip;
-        m.addSectionHeader (juce::File (juce::String::fromUTF8 (song.videoTracks[(std::size_t) t].clips[(std::size_t) c].path.c_str())).getFileName());
+        m.addSectionHeader (juce::File (lynx::utf8text::toJuce (song.videoTracks[(std::size_t) t].clips[(std::size_t) c].path)).getFileName());
         m.addItem (tr ("Split at the play position"), [this, t, c] {
             const auto split = videotrack::snapToFrame (engine.getSong().video, playheadSeconds (engine));
             engine.editSong ([t, c, split] (Song& s) {
@@ -1369,7 +1370,7 @@ juce::File videoFileFor (const Song& song, const juce::File& audio)
     juce::String ext = ".mp4";
     if (const auto* c = exportClip (song))
     {
-        const auto source = juce::File (juce::String::fromUTF8 (c->path.c_str())).getFileExtension().toLowerCase();
+        const auto source = juce::File (lynx::utf8text::toJuce (c->path)).getFileExtension().toLowerCase();
         if (source == ".mov" || source == ".mkv" || source == ".m4v" || source == ".mp4")
             ext = source;
     }
@@ -1394,7 +1395,7 @@ juce::String muxWithVideo (const Song& song, double origin, const juce::File& au
     }
     if (audioLength <= 0.0)
         return tr ("Could not read {0}", { audio.getFullPathName() });
-    const auto video = juce::File (juce::String::fromUTF8 (clip->path.c_str()));
+    const auto video = juce::File (lynx::utf8text::toJuce (clip->path));
     if (! video.existsAsFile())
         return tr ("Could not read {0}", { video.getFullPathName() });
     // where the clip's picture starts in the export, and from where in its file

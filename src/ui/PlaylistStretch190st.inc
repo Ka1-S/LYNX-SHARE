@@ -28,7 +28,7 @@ std::shared_ptr<const SampleData> PlaylistComponent::clipSampleData (int index) 
         if (auto data = slot.data.lock())
             return data;
     // (the engine loaded it to play it; nothing is read here)
-    auto data = engine.getSampleLibrary().findLoaded (juce::String::fromUTF8 (path.c_str()));
+    auto data = engine.getSampleLibrary().findLoaded (lynx::utf8text::toJuce (path));
     slot = { path, data };
     return data;
 }
@@ -113,7 +113,7 @@ std::optional<filemarkers::Flag> PlaylistComponent::fileFlagAt (int index, juce:
 
 juce::String PlaylistComponent::fileFlagHint (const filemarkers::Flag& f, double sampleRate) const
 {
-    const auto name = juce::String::fromUTF8 (f.marker.name.c_str());
+    const auto name = lynx::utf8text::toJuce (f.marker.name);
     const auto at = juce::String (filemarkers::timeText ((double) f.marker.start / sampleRate));
     if (f.marker.isRegion())
     {

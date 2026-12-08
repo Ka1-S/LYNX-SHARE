@@ -1,4 +1,5 @@
 #include "ui/SamplerImportUi.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include "core/NativeEngines.h"
@@ -10,12 +11,12 @@ namespace lynx
 {
 namespace
 {
-juce::File fileOf (const std::string& path) { return juce::File (juce::String::fromUTF8 (path.c_str())); }
+juce::File fileOf (const std::string& path) { return juce::File (lynx::utf8text::toJuce (path)); }
 
 msimport::Access diskAccess (const juce::File& source)
 {
     msimport::Access a;
-    a.exists = [] (const std::string& p) { return juce::File::isAbsolutePath (juce::String::fromUTF8 (p.c_str())) && fileOf (p).existsAsFile(); };
+    a.exists = [] (const std::string& p) { return juce::File::isAbsolutePath (lynx::utf8text::toJuce (p)) && fileOf (p).existsAsFile(); };
     a.size = [] (const std::string& p) { const auto f = fileOf (p); return f.existsAsFile() ? (std::uint64_t) f.getSize() : (std::uint64_t) 0; };
     a.read = [] (const std::string& p, std::size_t limit) {
         const auto f = fileOf (p);
@@ -49,7 +50,7 @@ msimport::Access diskAccess (const juce::File& source)
         const auto hash = juce::String::toHexString ((juce::int64) juce::DefaultHashFunctions::generateHash (
             juce::String::createStringFromData (wav.data(), (int) std::min<std::size_t> (wav.size(), 65536)) + juce::String ((juce::int64) wav.size()),
             0x7FFFFFFF));
-        const auto file = folder.getChildFile (juce::File::createLegalFileName (juce::String::fromUTF8 (name.c_str())).substring (0, 80) + "-" + hash + ".wav");
+        const auto file = folder.getChildFile (juce::File::createLegalFileName (lynx::utf8text::toJuce (name)).substring (0, 80) + "-" + hash + ".wav");
         if (! file.existsAsFile() && ! safewrite::replaceWithData (file, wav.data(), wav.size()))
             return {};
         return file.getFullPathName().toStdString();
@@ -58,7 +59,7 @@ msimport::Access diskAccess (const juce::File& source)
         const auto dir = fileOf (folder);
         if (folder.empty() || ! dir.isDirectory())
             return {};
-        const auto wanted = juce::String::fromUTF8 (name.c_str());
+        const auto wanted = lynx::utf8text::toJuce (name);
         int seen = 0;
         for (const auto& entry : juce::RangedDirectoryIterator (dir, true, "*", juce::File::findFiles))
         {
@@ -80,16 +81,16 @@ void showReportBox (const juce::File& file, const msimport::Report& r, bool ok)
         return;
     juce::String text;
     if (! ok)
-        text << tr ("Nothing was imported.") << "\n\n" << juce::String::fromUTF8 (r.error.c_str());
+        text << tr ("Nothing was imported.") << "\n\n" << lynx::utf8text::toJuce (r.error);
     else
     {
-        text << tr ("Imported as a DirectWave channel") << ": " << juce::String::fromUTF8 (r.name.c_str()) << " (" << r.zones << " "
+        text << tr ("Imported as a DirectWave channel") << ": " << lynx::utf8text::toJuce (r.name) << " (" << r.zones << " "
              << tr ("zones") << ")";
         if (r.instruments > 1)
             text << "\n" << tr ("Instrument") << " " << (r.instrument + 1) << " / " << r.instruments;
         text << "\n\n" << tr ("Not brought over") << ":";
         for (const auto& s : r.skipped)
-            text << "\n- " << juce::String::fromUTF8 (s.c_str());
+            text << "\n- " << lynx::utf8text::toJuce (s);
     }
     juce::AlertWindow::showMessageBoxAsync (ok ? juce::MessageBoxIconType::InfoIcon : juce::MessageBoxIconType::WarningIcon,
                                             tr ("Import") + " - " + file.getFileName(), text);
@@ -167,7 +168,7 @@ void openSamplerInstrumentFile (AudioEngine& engine, const juce::File& file, int
     juce::PopupMenu menu;
     menu.addSectionHeader (file.getFileName());
     for (std::size_t i = 0; i < names.size() && i < 500; ++i)
-        menu.addItem ((int) i + 1, juce::String::fromUTF8 (names[i].c_str()));
+        menu.addItem ((int) i + 1, lynx::utf8text::toJuce (names[i]));
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [&engine, file, channel] (int chosen) {
         if (chosen > 0)
             importInstrument (engine, file, chosen - 1, channel);

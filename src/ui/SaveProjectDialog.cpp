@@ -1,4 +1,5 @@
 #include "ui/SaveProjectDialog.h"
+#include "engine/SafeText.h"
 
 #include "core/Templates.h"
 #include "engine/ProjectFile.h"
@@ -21,7 +22,7 @@ namespace
 {
 using namespace settingsui;
 
-juce::String fromStd (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String fromStd (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
 // FL's folded panel header ("Information..." / "Information"): a section title that opens and closes its panel
 class FoldHeader final : public juce::Button

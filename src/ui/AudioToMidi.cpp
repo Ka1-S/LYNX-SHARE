@@ -1,4 +1,5 @@
 #include "ui/AudioToMidi.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 #include "ui/BasicPitchSession.h"
 
@@ -127,7 +128,7 @@ private:
     {
         if (status == nullptr)
             return true;
-        error = juce::String::fromUTF8 (api->GetErrorMessage (status));
+        error = lynx::utf8text::toJuce (api->GetErrorMessage (status));
         api->ReleaseStatus (status);
         return false;
     }
@@ -400,7 +401,7 @@ std::optional<ClipWork> prepareClip (AudioEngine& engine, int clipIndex, const R
     if (clip.kind != ClipKind::audio || clip.channel < 0 || clip.channel >= (int) song.channels.size())
         return {};
     const auto channel = song.channels[(std::size_t) clip.channel];
-    const auto source = juce::String::fromUTF8 (channel.samplePath.c_str());
+    const auto source = lynx::utf8text::toJuce (channel.samplePath);
     const auto sample = engine.getSampleLibrary().load (source);
     if (sample == nullptr || sample->frames() == 0)
         return {};
@@ -635,7 +636,7 @@ public:
             if (a2m::canPlayNotes (song.channels[(std::size_t) c]))
             {
                 channels.push_back (c);
-                names.add (juce::String (c + 1) + "  " + juce::String::fromUTF8 (song.channels[(std::size_t) c].name.c_str()));
+                names.add (juce::String (c + 1) + "  " + lynx::utf8text::toJuce (song.channels[(std::size_t) c].name));
             }
         addComboBox ("channel", names, tr ("Play them on"));
         getComboBoxComponent ("channel")->setSelectedItemIndex (0, juce::dontSendNotification);

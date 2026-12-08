@@ -1,4 +1,5 @@
 #include "ui/VideoPlayerView.h"
+#include "engine/SafeText.h"
 #include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "ui/FileChoosers.h"
 #include "ui/WaveTravellerEditor.h"
@@ -497,7 +498,7 @@ private:
         {
             const auto& c = d->surface[(std::size_t) i];
             const auto r = controlBounds (c);
-            const auto name = juce::String::fromUTF8 (c.name.c_str());
+            const auto name = lynx::utf8text::toJuce (c.name);
             const auto active = surfaceDrag_ == i;
             g.setFont (theme::type::caption);
             switch (c.kind)
@@ -703,7 +704,7 @@ private:
         if (d == nullptr || i < 0 || i >= (int) d->surface.size())
             return;
         auto* window = new juce::AlertWindow (tr ("Rename"), {}, juce::MessageBoxIconType::NoIcon);
-        window->addTextEditor ("name", juce::String::fromUTF8 (d->surface[(std::size_t) i].name.c_str()));
+        window->addTextEditor ("name", lynx::utf8text::toJuce (d->surface[(std::size_t) i].name));
         window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         juce::Component::SafePointer<PatcherEditor> safe (this);
@@ -1234,7 +1235,7 @@ private:
                     zones = vfx::parseKeyboardSplitter (st->fl);
             for (int o = 0; o < shown; ++o)
                 add (true, PatchWire::Kind::midi, o,
-                     zones && o < 16 && ! zones->zones[(std::size_t) o].name.empty() ? juce::String::fromUTF8 (zones->zones[(std::size_t) o].name.c_str())
+                     zones && o < 16 && ! zones->zones[(std::size_t) o].name.empty() ? lynx::utf8text::toJuce (zones->zones[(std::size_t) o].name)
                      : kind ? juce::String (vfx::outputName (*kind, o))
                      : node.generator && node.channel.instrument == InstrumentKind::layer ? tr ("Children") // (round 165c)
                             : tr ("MIDI out"));
@@ -1276,7 +1277,7 @@ private:
                 p.kind = PatchWire::Kind::control;
                 p.port = port++;
                 p.at = { at.x + nodeWidth, y };
-                p.label = juce::String::fromUTF8 (c.name.c_str()) + (c.outputs() > 1 ? (k == 0 ? " X" : " Y") : "");
+                p.label = lynx::utf8text::toJuce (c.name) + (c.outputs() > 1 ? (k == 0 ? " X" : " Y") : "");
                 pins.push_back (p);
                 y += pinSpacing;
             }
@@ -1449,7 +1450,7 @@ private:
     {
         const auto& node = d.nodes[(std::size_t) n];
         const auto off = ! node.generator && ! node.effect.enabled;
-        drawBox (g, nodeBounds (d, n), juce::String::fromUTF8 (patcher::nodeName (node).c_str()), selectedNode == n, false, off);
+        drawBox (g, nodeBounds (d, n), lynx::utf8text::toJuce (patcher::nodeName (node)), selectedNode == n, false, off);
         if (node.generator)
         {
             const auto r = nodeBounds (d, n);
@@ -1492,7 +1493,7 @@ private:
         {
             const auto& info = effectInfo (node.effect.kind);
             if (param >= 0 && param < (int) info.params.size())
-                return juce::String::fromUTF8 (info.params[(std::size_t) param].name);
+                return lynx::utf8text::toJuce (info.params[(std::size_t) param].name);
         }
         if (isEnvelopeControllerNode (node) && (param == envelopeControllerModXParam || param == envelopeControllerModYParam))
             return param == envelopeControllerModXParam ? tr ("Mod X") : tr ("Mod Y");
@@ -1571,7 +1572,7 @@ private:
         {
             const auto& info = effectInfo (node.effect.kind);
             for (int p = 0; p < (int) info.params.size(); ++p)
-                menu.addItem (juce::String::fromUTF8 (info.params[(std::size_t) p].name), [done, p] { done (p); });
+                menu.addItem (lynx::utf8text::toJuce (info.params[(std::size_t) p].name), [done, p] { done (p); });
         }
         else
         {
@@ -2269,7 +2270,7 @@ private:
         const auto pluginName = plugin->getName();
         const auto folder = pluginpresetui::folderFor (pluginName);
         folder.createDirectory();
-        presetChooser = lynx::ui::makeFileChooser (tr ("Save preset as..."), folder.getChildFile (juce::String::fromUTF8 (patcher::nodeName (d->nodes[(std::size_t) n]).c_str()) + ".lynxpreset"),
+        presetChooser = lynx::ui::makeFileChooser (tr ("Save preset as..."), folder.getChildFile (lynx::utf8text::toJuce (patcher::nodeName (d->nodes[(std::size_t) n])) + ".lynxpreset"),
                                                              pluginpresetui::saveWildcard (*plugin));
         juce::Component::SafePointer<PatcherEditor> safe (this);
         lynx::ui::launchChooser (presetChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [safe, n] (const juce::FileChooser& chooser) {
@@ -2483,7 +2484,7 @@ private:
     {
         const auto* d = currentDoc();
         auto* box = new juce::AlertWindow (tr ("Rename"), {}, juce::MessageBoxIconType::NoIcon);
-        box->addTextEditor ("name", juce::String::fromUTF8 (patcher::nodeName (d->nodes[(std::size_t) n]).c_str()));
+        box->addTextEditor ("name", lynx::utf8text::toJuce (patcher::nodeName (d->nodes[(std::size_t) n])));
         box->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         box->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         box->enterModalState (true, juce::ModalCallbackFunction::create ([this, safe = juce::Component::SafePointer<PatcherEditor> (this), box, n] (int r) {
@@ -2506,7 +2507,7 @@ private:
         if (d == nullptr || n < 0 || n >= (int) d->nodes.size())
             return;
         const auto& node = d->nodes[(std::size_t) n];
-        const auto title = juce::String::fromUTF8 (patcher::nodeName (node).c_str());
+        const auto title = lynx::utf8text::toJuce (patcher::nodeName (node));
         if (graph != nullptr)
         {
             auto effect = graph->effectAt (n);
@@ -2692,7 +2693,7 @@ private:
             }
         // round 190qx: notices, not boxes to click away
         if (node.effect.kind == EffectKind::plugin || node.channel.instrument == InstrumentKind::plugin)
-            ui::pluginNotLoaded (juce::String::fromUTF8 ((node.effect.kind == EffectKind::plugin ? node.effect.plugin.name : node.channel.plugin.name).c_str()));
+            ui::pluginNotLoaded (lynx::utf8text::toJuce ((node.effect.kind == EffectKind::plugin ? node.effect.plugin.name : node.channel.plugin.name)));
         else
             ui::notify ({ ui::Notice::Kind::info, tr ("This node has no editor of its own here."), {}, {}, {}, 0, "patcher.noEditor" });
     }
@@ -2722,13 +2723,13 @@ private:
                 for (int p = 0; p < (int) info.params.size(); ++p)
                 {
                     auto row = std::make_unique<Row>();
-                    row->label.setText (juce::String::fromUTF8 (info.params[(std::size_t) p].name), juce::dontSendNotification);
+                    row->label.setText (lynx::utf8text::toJuce (info.params[(std::size_t) p].name), juce::dontSendNotification);
                     row->slider.setSliderStyle (juce::Slider::LinearHorizontal);
                     row->slider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 80, 18);
                     row->slider.setRange (0.0, 1.0);
                     row->slider.setValue (slot->params[(std::size_t) p], juce::dontSendNotification);
                     row->slider.textFromValueFunction = [kind = slot->kind, p, &song = engine.getSong()] (double v) {
-                        return juce::String::fromUTF8 (formatEffectParam (kind, p, (float) v, song.bpm).c_str());
+                        return lynx::utf8text::toJuce (formatEffectParam (kind, p, (float) v, song.bpm));
                     };
                     row->slider.updateText();
                     row->slider.onValueChange = [this, p, s = &row->slider] { set (p, (float) s->getValue(), false); };
@@ -2862,7 +2863,7 @@ void openSlot (AudioEngine& engine, int track, int slot)
     if (track >= 0 && track < (int) song.mixer.size() && slot >= 0 && slot < (int) song.mixer[(std::size_t) track].effects.size()
         && rack::isRack (song.mixer[(std::size_t) track].effects[(std::size_t) slot]))
         return RackWindows::openSlot (engine, track, slot);
-    const auto name = track >= 0 && track < (int) song.mixer.size() ? juce::String::fromUTF8 (song.mixer[(std::size_t) track].name.c_str()) : juce::String();
+    const auto name = track >= 0 && track < (int) song.mixer.size() ? lynx::utf8text::toJuce (song.mixer[(std::size_t) track].name) : juce::String();
     open (engine, { false, track, slot }, tr ("Patcher") + (name.isNotEmpty() ? " - " + name : juce::String()));
 }
 
@@ -2871,7 +2872,7 @@ void openChannel (AudioEngine& engine, int channel)
     const auto& song = engine.getSong();
     if (channel >= 0 && channel < (int) song.channels.size() && rack::isRack (song.channels[(std::size_t) channel])) // (round 183c)
         return RackWindows::openChannel (engine, channel);
-    const auto name = channel >= 0 && channel < (int) song.channels.size() ? juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str())
+    const auto name = channel >= 0 && channel < (int) song.channels.size() ? lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name)
                                                                             : juce::String();
     open (engine, { true, channel, 0 }, tr ("Patcher") + (name.isNotEmpty() ? " - " + name : juce::String()));
 }

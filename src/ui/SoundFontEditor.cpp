@@ -1,4 +1,5 @@
 #include "ui/SoundFontEditor.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <algorithm>
@@ -23,7 +24,7 @@ namespace
 {
 constexpr const char* dragPrefix = "lynx-sf-preset|";
 
-juce::String u8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String u8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
 std::string std8 (const juce::String& s) { return s.toStdString(); }
 
 // a parameter's shown value, translated (the numbers kept)
@@ -358,7 +359,7 @@ private:
     // issue #182: typing jumps to the preset whose name starts with it (JUCE fix 37 reads the names)
     juce::String getNameForRow (int row) override
     {
-        return juce::isPositiveAndBelow (row, (int) rows.size()) ? juce::String::fromUTF8 (rows[(std::size_t) row].name.c_str()) : juce::String();
+        return juce::isPositiveAndBelow (row, (int) rows.size()) ? lynx::utf8text::toJuce (rows[(std::size_t) row].name) : juce::String();
     }
     int getNumRows() override { return (int) rows.size(); }
 
@@ -526,7 +527,7 @@ public:
                 {
                     const auto name = t == 0 ? tr ("Master")
                                              : song.mixer[(std::size_t) t].name.empty() ? tr ("Insert {0}", { juce::String (t) })
-                                                                                        : juce::String (t) + ": " + juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str());
+                                                                                        : juce::String (t) + ": " + lynx::utf8text::toJuce (song.mixer[(std::size_t) t].name);
                     menu.addItem (name, true, current == t, [pick, t] { pick (t); });
                 }
                 return menu;

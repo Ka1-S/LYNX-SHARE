@@ -17,6 +17,7 @@
 // The name a new section gets in the language shown: GarageBand's names in order (translated), the first one no section
 // has yet, then "Section N"
 #include <algorithm>
+#include "engine/SafeText.h"
 #include <cstdint>
 #include <iterator>
 #include <string>
@@ -55,7 +56,7 @@ inline juce::String sectionPresetName (int index)
 inline std::string nextSectionName (const std::vector<SongSection>& list)
 {
     const auto taken = [&list] (const juce::String& name) {
-        return std::any_of (list.begin(), list.end(), [&name] (const SongSection& s) { return juce::String::fromUTF8 (s.name.c_str()) == name; });
+        return std::any_of (list.begin(), list.end(), [&name] (const SongSection& s) { return lynx::utf8text::toJuce (s.name) == name; });
     };
     for (int i = 0; i < (int) std::size (sections::presetNames); ++i)
         if (const auto name = sectionPresetName (i); ! taken (name))
@@ -297,7 +298,7 @@ public:
         const auto own = index >= 0 && index < (int) engine.getSong().sections().size() && s.colour != 0;
         const auto fill = own ? juce::Colour (s.colour)
                               : simpleLook() ? (isSelected ? juce::Colour (0xffb7b8bd) : juce::Colour (0xff47494f)) : colour::warning;
-        const auto name = s.name.empty() ? tr ("Section") : juce::String::fromUTF8 (s.name.c_str());
+        const auto name = s.name.empty() ? tr ("Section") : lynx::utf8text::toJuce (s.name);
         if (simpleLook())
         {
             // GarageBand's Arrangement track (Apple's guide, "Add arrangement markers"): flat blocks the lane's height side by
@@ -562,7 +563,7 @@ public:
         if (index < 0 || index >= (int) list.size())
             return;
         auto* window = new juce::AlertWindow (tr ("Rename section"), {}, juce::MessageBoxIconType::NoIcon, this);
-        window->addTextEditor ("name", juce::String::fromUTF8 (list[(std::size_t) index].name.c_str()));
+        window->addTextEditor ("name", lynx::utf8text::toJuce (list[(std::size_t) index].name));
         window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         window->enterModalState (true, juce::ModalCallbackFunction::create ([this, uid = list[(std::size_t) index].uid, window] (int result) {
@@ -591,14 +592,14 @@ public:
             return menu;
         const auto& s = list[(std::size_t) index];
         const auto uid = s.uid;
-        menu.addSectionHeader (s.name.empty() ? tr ("Section") : juce::String::fromUTF8 (s.name.c_str()));
+        menu.addSectionHeader (s.name.empty() ? tr ("Section") : lynx::utf8text::toJuce (s.name));
         {
             // GarageBand's name menu: its names, then Rename
             juce::PopupMenu names;
             for (int i = 0; i < (int) std::size (sections::presetNames); ++i)
             {
                 const auto name = sectionPresetName (i);
-                names.addItem (name, true, juce::String::fromUTF8 (s.name.c_str()) == name, [this, uid, n = name.toStdString()] { setName (uid, n); });
+                names.addItem (name, true, lynx::utf8text::toJuce (s.name) == name, [this, uid, n = name.toStdString()] { setName (uid, n); });
             }
             names.addSeparator();
             names.addItem (tr ("Rename..."), [this, index] { rename (index); });
@@ -693,7 +694,7 @@ public:
             if (h.part == Hit::edge)
                 return { tr ("Drag to resize the section (its clips stay where they are)"), bars };
             return { tr ("[LMB] drag to move it with its clips, Ctrl+drag a copy, drop onto another section to swap, Shift: replace it  [2xLMB] rename  [Del] delete its clips, again the section  [RMB] menu"),
-                     juce::String::fromUTF8 (s.name.c_str()) + "  " + bars, false, true };
+                     lynx::utf8text::toJuce (s.name) + "  " + bars, false, true };
         }
         return { tr ("[2xLMB] add a section at the end  [RMB] menu"), {}, false, true };
     }

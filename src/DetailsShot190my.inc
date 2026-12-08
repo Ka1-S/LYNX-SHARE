@@ -198,7 +198,7 @@
             check ("Project picker: the channels on the right half", ! channelTile.isEmpty() && channelTile.getX() > 960);
             for (int c = 0; c < (int) song.channels.size(); ++c)
                 if (const auto b = projectPickerTileBounds (*view, 3, c); ! b.isEmpty() && ! song.channels[(std::size_t) c].samplePath.empty())
-                    line ("  channel " + juce::String::fromUTF8 (song.channels[(std::size_t) c].name.c_str()) + " " + juce::String (b.getWidth()) + " px");
+                    line ("  channel " + lynx::utf8text::toJuce (song.channels[(std::size_t) c].name) + " " + juce::String (b.getWidth()) + " px");
             write (*view, view->getLocalBounds(), "project-picker");
             projectPickerHoverForSnapshot (*view, first.getCentre());
             write (*view, first.expanded (60, 50), "project-picker-hover");
@@ -206,7 +206,7 @@
             projectPickerTypeForSnapshot (*view, "sax");
             write (*view, view->getLocalBounds(), "project-picker-search");
             check ("typing filters: a pattern whose name lacks the text is gone (FL)", projectPickerTileBounds (*view, 1, 0).isEmpty()
-                       || juce::String::fromUTF8 (song.patterns.front().name.c_str()).containsIgnoreCase ("sax"));
+                       || lynx::utf8text::toJuce (song.patterns.front().name).containsIgnoreCase ("sax"));
             projectPickerTypeForSnapshot (*view, "");
             projectPickerShowTabForSnapshot (*view, 1);
             write (*view, view->getLocalBounds(), "project-picker-patterns");

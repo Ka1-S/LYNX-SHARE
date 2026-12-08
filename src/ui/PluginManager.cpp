@@ -1,4 +1,5 @@
 #include "ui/TypeAhead.h"
+#include "engine/SafeText.h"
 #include "ui/PluginManager.h"
 
 #include "core/PluginCatalog.h"
@@ -21,7 +22,7 @@ namespace lynx
 {
 namespace
 {
-juce::String u8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String u8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
 enum Column
 {
@@ -201,7 +202,7 @@ public:
     juce::Rectangle<int> demoCellNamed (int, const juce::String& name) const override
     {
         for (int i = 0; i < (int) visible.size(); ++i)
-            if (juce::String::fromUTF8 (rows[(std::size_t) visible[(std::size_t) i]].name.c_str()) == name)
+            if (lynx::utf8text::toJuce (rows[(std::size_t) visible[(std::size_t) i]].name) == name)
                 return demoCellBounds (i, 0);
         return {};
     }
@@ -379,7 +380,7 @@ private:
                     break;
                 g.setColour (r->favourite ? theme::colour::warning : theme::colour::textDisabled.withAlpha (0.6f));
                 g.setFont (theme::font (theme::type::title));
-                textcache::drawText (g, juce::String::fromUTF8 (r->favourite ? "\xe2\x98\x85" : "\xe2\x98\x86"), 0, 0, width, height, juce::Justification::centred);
+                textcache::drawText (g, lynx::utf8text::toJuce (r->favourite ? "\xe2\x98\x85" : "\xe2\x98\x86"), 0, 0, width, height, juce::Justification::centred);
                 break;
             case nameColumn: text (u8 (r->name), ok && ! r->hidden ? theme::colour::textPrimary : theme::colour::textSecondary); break;
             case vendorColumn: text (u8 (r->vendor), theme::colour::textSecondary); break;

@@ -110,7 +110,7 @@
         const auto order = [&engine] {
             juce::StringArray names;
             for (const auto& s : engine.getSong().sections())
-                names.add (juce::String::fromUTF8 (s.name.c_str()));
+                names.add (lynx::utf8text::toJuce (s.name));
             return names.joinIntoString (",");
         };
         dragLane (14 * bar, 4 * bar + bar / 4, {}, "pattern-drag-chorus");

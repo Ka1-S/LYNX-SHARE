@@ -179,7 +179,7 @@
                 check ("F12 a blank insert 3 after the selected insert 2, selected; Bass moved to 4",
                        song.mixer.size() >= size && song.mixer.size() <= size + 1 && song.mixer[4].name == "Bass" && song.mixer[3].effects.empty()
                            && mixer.getSelectedTrack() == 3,
-                       juce::String::fromUTF8 (song.mixer[3].name.c_str()) + " / " + juce::String::fromUTF8 (song.mixer[4].name.c_str()) + " / "
+                       lynx::utf8text::toJuce (song.mixer[3].name) + " / " + lynx::utf8text::toJuce (song.mixer[4].name) + " / "
                            + juce::String ((int) song.mixer.size()) + " of " + juce::String ((int) size)
                            + " / selected " + juce::String (mixer.getSelectedTrack()));
                 mixer.selectTrack (0);

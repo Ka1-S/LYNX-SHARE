@@ -1,4 +1,5 @@
 #include "ui/GeneratorPresetMenu.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include "ui/I18n.h"
@@ -8,7 +9,7 @@ namespace lynx::genpresetui
 {
 namespace
 {
-juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String utf8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
 // The first bytes of a file (enough to tell a generator preset by its first line)
 std::string startOf (const juce::File& file)

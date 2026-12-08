@@ -168,13 +168,13 @@
                 {
                     const auto& c = s.channels[0];
                     check (tag + "no clip, no channel added", s.playlist.size() == clipsBefore && s.channels.size() == channelsBefore);
-                    check (tag + "the channel plays the new file, named after it", juce::String::fromUTF8 (c.samplePath.c_str()) == newFile.getFullPathName()
-                                                                                       && juce::String::fromUTF8 (c.name.c_str()) == "New hit");
+                    check (tag + "the channel plays the new file, named after it", lynx::utf8text::toJuce (c.samplePath) == newFile.getFullPathName()
+                                                                                       && lynx::utf8text::toJuce (c.name) == "New hit");
                     check (tag + "its insert and effects stay", c.mixerTrack == 3 && s.mixer[3].effects.size() == 1);
                     check (tag + "whole clips show the whole new file", s.playlist[0].length == bar / 2 && s.playlist[1].length == bar / 2 && s.playlist[0].start == bar,
                            juce::String (s.playlist[0].length) + " / " + juce::String (s.playlist[1].length));
                     check (tag + "fades stay, the trimmed clip keeps its length", s.playlist[1].fadeOut == ppq && s.playlist[2].length == 3 * bar / 4);
-                    check (tag + "the other channel is untouched", juce::String::fromUTF8 (s.channels[1].name.c_str()) == "Other");
+                    check (tag + "the other channel is untouched", lynx::utf8text::toJuce (s.channels[1].name) == "Other");
                     if (shots.isNotEmpty())
                     {
                         ui.setHintForSnapshot ({});
@@ -184,12 +184,12 @@
                 }
                 else
                     check (tag + "a new clip where it was dropped (Live)", s.playlist.size() == clipsBefore + 1
-                                                                                && juce::String::fromUTF8 (s.channels[0].samplePath.c_str()) == oldFile.getFullPathName());
+                                                                                && lynx::utf8text::toJuce (s.channels[0].samplePath) == oldFile.getFullPathName());
             }
             offline.undo();
             settle();
             check (tag + "undo restores it", offline.getSong().playlist.size() == clipsBefore
-                                                && juce::String::fromUTF8 (offline.getSong().channels[0].samplePath.c_str()) == oldFile.getFullPathName()
+                                                && lynx::utf8text::toJuce (offline.getSong().channels[0].samplePath) == oldFile.getFullPathName()
                                                 && offline.getSong().playlist[0].length == bar);
             if (! pattern)
                 continue;
@@ -200,7 +200,7 @@
             settle();
             PlaylistComponent::shiftDropForCheck = false;
             check (tag + "Shift adds a clip instead", offline.getSong().playlist.size() == clipsBefore + 1
-                                                          && juce::String::fromUTF8 (offline.getSong().channels[0].samplePath.c_str()) == oldFile.getFullPathName());
+                                                          && lynx::utf8text::toJuce (offline.getSong().channels[0].samplePath) == oldFile.getFullPathName());
             offline.undo();
             settle();
 

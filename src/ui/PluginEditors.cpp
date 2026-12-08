@@ -1,4 +1,5 @@
 #include "ui/ModRing.h"
+#include "engine/SafeText.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "engine/SafeWrite.h" // (rollup 0.1.32 step 6: Gross Beat's .fnv save, ui/GrossBeatEditor.inc)
 #include "ui/SlotWatch.h"
@@ -615,12 +616,12 @@ public:
         {
             const auto mode = hwinsert::outputModeOf (p);
             const auto names = engine.getOutputChannelNames();
-            auto text = juce::String::fromUTF8 (outputTargetName (channel, mode, names, false).c_str());
+            auto text = lynx::utf8text::toJuce (outputTargetName (channel, mode, names, false));
             return text.replace ("(mono)", tr ("(mono)")).replace ("(missing)", tr ("(missing)"));
         }
         const auto stereo = p[hwinsert::inputStereo] >= 0.5f;
         const auto names = engine.getInputChannelNames();
-        return juce::String::fromUTF8 (inputSourceName (channel, stereo, names).c_str());
+        return lynx::utf8text::toJuce (inputSourceName (channel, stereo, names));
     }
 
     // the hardware insert's channel menus: the device's pairs, then every channel alone (as the mixer lists them)
@@ -646,7 +647,7 @@ public:
             {
                 const auto isMono = t.mode != OutputMode::stereo;
                 const auto busy = t.channel < 2 && engine.getSong().mixer[0].outputChannel == outputDefault; // the Master's own pair
-                auto name = juce::String::fromUTF8 (t.name.c_str()) + (isMono ? " " + tr ("(mono)") : juce::String());
+                auto name = lynx::utf8text::toJuce (t.name) + (isMono ? " " + tr ("(mono)") : juce::String());
                 if (busy)
                     name += "  " + tr ("(the Master plays here)");
                 menu.addItem (name, true, chosen == t.channel && mono == isMono,
@@ -665,7 +666,7 @@ public:
                     repaint();
                 });
             for (const auto& source : inputSources (names))
-                menu.addItem (juce::String::fromUTF8 (source.name.c_str()), true, chosen == source.channel && stereo == source.stereo,
+                menu.addItem (lynx::utf8text::toJuce (source.name), true, chosen == source.channel && stereo == source.stereo,
                               [apply, source] { apply ({ { hwinsert::input, hwinsert::channelValue (source.channel) }, { hwinsert::inputStereo, source.stereo ? 1.0f : 0.0f } }); });
         }
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (r.toNearestInt())));
@@ -675,7 +676,7 @@ public:
     juce::String insertName (int t) const
     {
         const auto& mixer = engine.getSong().mixer;
-        const auto name = t > 0 && t < (int) mixer.size() ? juce::String::fromUTF8 (mixer[(std::size_t) t].name.c_str()) : juce::String();
+        const auto name = t > 0 && t < (int) mixer.size() ? lynx::utf8text::toJuce (mixer[(std::size_t) t].name) : juce::String();
         return name.isNotEmpty() ? name : tr ("Insert {0}", { juce::String (t) });
     }
 
@@ -686,7 +687,7 @@ public:
         const auto& mixer = engine.getSong().mixer;
         if (track == 0)
             return tr ("Master");
-        const auto name = track < (int) mixer.size() ? juce::String::fromUTF8 (mixer[(std::size_t) track].name.c_str()) : juce::String();
+        const auto name = track < (int) mixer.size() ? lynx::utf8text::toJuce (mixer[(std::size_t) track].name) : juce::String();
         return name.isNotEmpty() ? name : tr ("Insert {0}", { juce::String (track) });
     }
 
@@ -1292,7 +1293,7 @@ public: // (the class stays public from here, as before)
                             g.drawRect (cell, 1.0f);
                         }
                         g.setColour (o == chosen ? colour::textPrimary : colour::textSecondary);
-                        if (! drawWaveGlyph (g, cell.reduced (cell.getWidth() * 0.25f, cell.getHeight() * 0.28f), juce::String::fromUTF8 (labels[(std::size_t) o].c_str())))
+                        if (! drawWaveGlyph (g, cell.reduced (cell.getWidth() * 0.25f, cell.getHeight() * 0.28f), lynx::utf8text::toJuce (labels[(std::size_t) o])))
                             g.drawFittedText (texts[(std::size_t) o], cell.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
                     }
                     break;
@@ -1654,7 +1655,7 @@ public: // (the class stays public from here, as before)
                         g.setColour (juce::Colours::white.withAlpha (0.85f));
                         drawSmallArrow (g, half.reduced (3.0f * s), up);
                     }
-                    ledReadout (g, r.withTrimmedLeft (16.0f * s), chosen < (int) labels.size() ? tr (juce::String::fromUTF8 (labels[(std::size_t) chosen].c_str())) : valueText (param, value),
+                    ledReadout (g, r.withTrimmedLeft (16.0f * s), chosen < (int) labels.size() ? tr (lynx::utf8text::toJuce (labels[(std::size_t) chosen])) : valueText (param, value),
                                 s, fx.enabled, juce::Justification::centredLeft);
                     break;
                 }
@@ -1700,7 +1701,7 @@ public: // (the class stays public from here, as before)
                     else if (kind == EffectKind::hardwareInsert) // the device's channel names (round 164d)
                         g.drawFittedText (valueText (param, value), textArea.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
                     else if (chosen < (int) labels.size())
-                        g.drawFittedText (tr (juce::String::fromUTF8 (labels[(std::size_t) chosen].c_str())), textArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                        g.drawFittedText (tr (lynx::utf8text::toJuce (labels[(std::size_t) chosen])), textArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                 }
                 break;
             }
@@ -2615,16 +2616,16 @@ public: // (the class stays public from here, as before)
         std::vector<juce::String> out;
         const auto labels = plugui::optionLabels (item);
         // the whole list is one translation ("Mono|Stereo|Ping pong|Off"); single words are translated alone
-        const auto whole = juce::StringArray::fromTokens (tr (juce::String::fromUTF8 (item.options != nullptr ? item.options : "")), "|", "");
+        const auto whole = juce::StringArray::fromTokens (tr (lynx::utf8text::toJuce (item.options != nullptr ? item.options : "")), "|", "");
         for (std::size_t o = 0; o < labels.size(); ++o)
-            out.push_back (whole.size() == (int) labels.size() ? whole[(int) o] : tr (juce::String::fromUTF8 (labels[o].c_str())));
+            out.push_back (whole.size() == (int) labels.size() ? whole[(int) o] : tr (lynx::utf8text::toJuce (labels[o])));
         if (kind == EffectKind::grossBeat && item.columns > 0)
             if (const auto* fx = current())
             {
                 const auto names = grossbeat::slotNames (fx->state, std::strcmp (item.param, "Volume slot") == 0);
                 for (std::size_t i = 0; i < names.size() && i < out.size(); ++i)
                     if (! names[i].empty())
-                        out[i] = juce::String::fromUTF8 (names[i].c_str());
+                        out[i] = lynx::utf8text::toJuce (names[i]);
             }
         return out;
     }
@@ -4232,7 +4233,7 @@ public: // (the class stays public from here, as before)
         if (fx == nullptr)
             return {};
         return tr ("Main level") + ": "
-               + juce::String::fromUTF8 (formatEffectParam (fx->kind, peq::outputParam, fx->params[(std::size_t) peq::outputParam], engine.getSong().bpm, fx->params).c_str());
+               + lynx::utf8text::toJuce (formatEffectParam (fx->kind, peq::outputParam, fx->params[(std::size_t) peq::outputParam], engine.getSong().bpm, fx->params));
     }
 
     void eqMouseDrag (const juce::MouseEvent& e)
@@ -4333,7 +4334,7 @@ public: // (the class stays public from here, as before)
             const auto roots = findFlStudioRoots();
             juce::MemoryBlock data;
             if (! roots.factoryData.empty()
-                && juce::File (juce::String::fromUTF8 (roots.factoryData.c_str()))
+                && juce::File (lynx::utf8text::toJuce (roots.factoryData))
                        .getChildFile ("Plugins/Fruity/Effects/Soundgoodizer/Data/Presets")
                        .getChildFile (maximusfx::soundgoodizerPresetFile (preset))
                        .loadFileAsData (data))
@@ -6231,7 +6232,7 @@ private:
         // folder's own presets before its subfolders, numbers as numbers
         for (const auto& plugin : flPluginsForEffect (kind))
             for (const auto& p : presetcycle::listPresets (presetcycle::pluginPresetFolders (roots, false, plugin)))
-                all.add (juce::File (juce::String::fromUTF8 (p.path.c_str())));
+                all.add (juce::File (lynx::utf8text::toJuce (p.path)));
         return all;
     }
 
@@ -7807,7 +7808,7 @@ void open (AudioEngine& engine, int track, int slot)
         open.erase (it); // the slot now holds another effect
     }
 
-    const auto name = track == 0 ? tr ("Master") : juce::String::fromUTF8 (mixer[(std::size_t) track].name.c_str());
+    const auto name = track == 0 ? tr ("Master") : lynx::utf8text::toJuce (mixer[(std::size_t) track].name);
     // round 190in (FW-8): the FL name of an editor that follows an FL plugin, as its header shows it
     const auto* flName = plugui::hasFlLayout (kind) ? plugui::layoutFor (kind).fl : nullptr;
     const auto* shown = isSoundgoodizerApprox (fxSlot) ? "Soundgoodizer"

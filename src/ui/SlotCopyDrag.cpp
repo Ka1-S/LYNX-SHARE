@@ -1,4 +1,5 @@
 #include "ui/SlotCopyDrag.h"
+#include "engine/SafeText.h"
 
 #include "core/StandIns.h"
 #include "core/UndoNames.h"
@@ -178,7 +179,7 @@ std::optional<Payload> payloadFor (AudioEngine& engine, int track, int slot, slo
     p.slot = slot;
     p.instance = fx.instance.id;
     p.mode = mode;
-    p.name = juce::String::fromUTF8 (! fx.title.empty() ? fx.title.c_str() : fx.kind == EffectKind::plugin ? fx.plugin.name.c_str() : effectInfo (fx.kind).name);
+    p.name = lynx::utf8text::toJuce (! fx.title.empty() ? fx.title.c_str() : fx.kind == EffectKind::plugin ? fx.plugin.name.c_str() : effectInfo (fx.kind).name);
     return p;
 }
 
@@ -192,7 +193,7 @@ std::optional<Payload> trackPayloadFor (AudioEngine& engine, int track)
     p.track = track;
     p.wholeTrack = true;
     const auto& name = song.mixer[(std::size_t) track].name;
-    p.name = name.empty() ? (track == 0 ? tr ("Master") : tr ("Insert {0}", { juce::String (track) })) : juce::String::fromUTF8 (name.c_str());
+    p.name = name.empty() ? (track == 0 ? tr ("Master") : tr ("Insert {0}", { juce::String (track) })) : lynx::utf8text::toJuce (name);
     return p;
 }
 
@@ -209,7 +210,7 @@ slotcopy::Result applyTrack (const Payload& payload, int toTrack)
     if (const auto channel = freeze::frozenByInsert (song, toTrack); channel >= 0)
     {
         ui::postNotice ({ tr ("{0} is frozen with its effects: Unfreeze the track to edit them",
-                              { juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()) }), {} },
+                              { lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name) }), {} },
                         3000);
         return result;
     }
@@ -251,7 +252,7 @@ slotcopy::Result apply (const Payload& payload, int toTrack, int row)
     if (const auto channel = freeze::frozenByInsert (engine.getSong(), toTrack); channel >= 0)
     {
         ui::postNotice ({ tr ("{0} is frozen with its effects: Unfreeze the track to edit them",
-                              { juce::String::fromUTF8 (engine.getSong().channels[(std::size_t) channel].name.c_str()) }), {} },
+                              { lynx::utf8text::toJuce (engine.getSong().channels[(std::size_t) channel].name) }), {} },
                         3000);
         return result;
     }

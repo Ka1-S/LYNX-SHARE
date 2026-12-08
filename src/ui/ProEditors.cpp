@@ -1,4 +1,5 @@
 #include "ui/SlotWatch.h"
+#include "engine/SafeText.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "ui/WindowPlaces.h"
 #include "ui/ProEditors.h"
@@ -246,7 +247,7 @@ private:
             out.push_back (knob ({ p.getX() + 346.0f, p.getY() + 34.0f, 80.0f, 66.0f }, apex::pLink, tr ("Transients")));
             out.push_back (knob ({ p.getX() + 428.0f, p.getY() + 34.0f, 80.0f, 66.0f }, apex::pLinkRelease, tr ("Release")));
             out.push_back (button ({ p.getRight() - 30.0f, p.getY() + 4.0f, 26.0f, p.getHeight() - 8.0f }, idAdvanced,
-                                   juce::String::fromUTF8 (advancedOpen ? "\xc2\xab" : "\xc2\xbb"), advancedOpen,
+                                   lynx::utf8text::toJuce (advancedOpen ? "\xc2\xab" : "\xc2\xbb"), advancedOpen,
                                    tr ("Advanced: DC offset filter, unity gain, audition limiting, side-chain triggering")));
             if (advancedOpen)
             {
@@ -837,7 +838,7 @@ private:
         const auto& song = engine.getSong();
         for (int t = 1; t < (int) song.mixer.size(); ++t)
             if (t != track)
-                from.addItem (juce::String (t) + " " + juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str()), true, ext && fx->sidechain == t, [assign, t] { assign (t); });
+                from.addItem (juce::String (t) + " " + lynx::utf8text::toJuce (song.mixer[(std::size_t) t].name), true, ext && fx->sidechain == t, [assign, t] { assign (t); });
         menu.addSubMenu (tr ("Ext: side chain from"), from);
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
     }
@@ -1373,7 +1374,7 @@ private:
         if (tab.r.isEmpty()) return;
         g.setColour (colour::textSecondary);
         g.setFont (font (type::small, true));
-        g.drawText (juce::String::fromUTF8 (kneeOpen ? "\xc2\xab" : "\xc2\xbb"), tab.r.withHeight (18.0f), juce::Justification::centred, false);
+        g.drawText (lynx::utf8text::toJuce (kneeOpen ? "\xc2\xab" : "\xc2\xbb"), tab.r.withHeight (18.0f), juce::Justification::centred, false);
         const juce::Point<float> centre (tab.r.getCentreX(), tab.r.getCentreY() + 8.0f);
         g.saveState();
         g.addTransform (juce::AffineTransform::rotation (juce::MathConstants<float>::halfPi, centre.x, centre.y));
@@ -2605,7 +2606,7 @@ private:
             g.fillPath (tabShape);
             g.setColour (juce::Colour (0xff222222));
             g.setFont (font (15.0f, true));
-            g.drawText (juce::String::fromUTF8 (expert ? "\xc2\xab" : "\xc2\xbb"), tab.withHeight (18.0f).translated (0.0f, 2.0f), juce::Justification::centred, false);
+            g.drawText (lynx::utf8text::toJuce (expert ? "\xc2\xab" : "\xc2\xbb"), tab.withHeight (18.0f).translated (0.0f, 2.0f), juce::Justification::centred, false);
             g.saveState();
             const auto mid = juce::Point<float> (tab.getCentreX(), tab.getCentreY() + 8.0f);
             g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, mid.x, mid.y));
@@ -4317,7 +4318,7 @@ void open (AudioEngine& engine, int track, int slot)
     auto editor = make (engine, track, slot, false);
     if (editor == nullptr) return;
     const auto& mixer = engine.getSong().mixer;
-    const auto name = track == 0 ? tr ("Master") : juce::String::fromUTF8 (mixer[(std::size_t) track].name.c_str());
+    const auto name = track == 0 ? tr ("Master") : lynx::utf8text::toJuce (mixer[(std::size_t) track].name);
     const auto title = utf8 (effectInfo (mixer[(std::size_t) track].effects[(std::size_t) slot].kind).name) + " - "
                        + (name.isNotEmpty() ? name : tr ("Insert {0}", { juce::String (track) })) + " (" + tr ("slot {0}", { juce::String (slot + 1) }) + ")";
     open[key] = std::make_unique<ProEditorWindow> (std::move (editor), title, engine, track, slot);

@@ -1,4 +1,5 @@
 #include "ui/VersionsPanel.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include "ui/DemoMode.h"
@@ -25,12 +26,12 @@ std::vector<safety::versions::FileInfo> filesOf (const juce::File& folder, const
 
 juce::String familyOf (const juce::String& stem)
 {
-    return juce::String::fromUTF8 (safety::versions::familyOf (stem.toStdString()).c_str());
+    return lynx::utf8text::toJuce (safety::versions::familyOf (stem.toStdString()));
 }
 
 juce::File labelsFile (const juce::File& folder, const juce::String& stem)
 {
-    return folder.getChildFile (juce::String::fromUTF8 (safety::versions::labelsFileName (familyOf (stem).toStdString()).c_str()));
+    return folder.getChildFile (lynx::utf8text::toJuce (safety::versions::labelsFileName (familyOf (stem).toStdString())));
 }
 
 Labels readLabels (const juce::File& file)
@@ -214,7 +215,7 @@ private:
         if (e == nullptr || ! actions.openAsCopy)
             return;
         const auto file = versionFile (shown, *e);
-        const auto name = juce::String::fromUTF8 (safety::versions::copyName (*e, currentStem (shown).toStdString()).c_str());
+        const auto name = lynx::utf8text::toJuce (safety::versions::copyName (*e, currentStem (shown).toStdString()));
         actions.openAsCopy (file, name); // (may close this panel: nothing after it)
     }
 
@@ -230,9 +231,9 @@ private:
         if (e == nullptr)
             return;
         const auto entry = *e;
-        auto* w = new juce::AlertWindow (tr ("Label"), tr ("A short note for {0} (empty: no label)", { juce::String::fromUTF8 (entry.name.c_str()) }),
+        auto* w = new juce::AlertWindow (tr ("Label"), tr ("A short note for {0} (empty: no label)", { lynx::utf8text::toJuce (entry.name) }),
                                          juce::MessageBoxIconType::NoIcon);
-        w->addTextEditor ("label", juce::String::fromUTF8 (entry.label.c_str()));
+        w->addTextEditor ("label", lynx::utf8text::toJuce (entry.label));
         w->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         w->enterModalState (true, juce::ModalCallbackFunction::create ([w, entry, safe = juce::Component::SafePointer<VersionsPanel> (this)] (int result) {
@@ -294,13 +295,13 @@ private:
         {
             g.setFont (theme::font (theme::type::body));
             g.setColour (theme::colour::textPrimary);
-            g.drawText (juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x9c")) + juce::String::fromUTF8 (e.label.c_str()) + juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x9d")), x, 4,
+            g.drawText (juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x9c")) + lynx::utf8text::toJuce (e.label) + juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x9d")), x, 4,
                         textRight - x, 18, juce::Justification::centredLeft, true);
         }
         // second line: the file's name
         g.setFont (theme::font (theme::type::small));
         g.setColour (theme::colour::textDisabled);
-        g.drawText (juce::String::fromUTF8 (e.name.c_str()) + shown.extension, left, 22, textRight - left, 16, juce::Justification::centredLeft, true);
+        g.drawText (lynx::utf8text::toJuce (e.name) + shown.extension, left, 22, textRight - left, 16, juce::Justification::centredLeft, true);
 
         // the date (and how long ago), the size
         const auto when = juce::Time (e.time);
@@ -362,7 +363,7 @@ std::vector<safety::versions::Entry> versionEntries (const VersionsContext& c)
 juce::File versionFile (const VersionsContext& c, const safety::versions::Entry& entry)
 {
     const auto folder = entry.kind == Kind::version ? c.projectFile.getParentDirectory() : c.backupFolder;
-    return folder.getChildFile (juce::String::fromUTF8 (entry.name.c_str()) + c.extension);
+    return folder.getChildFile (lynx::utf8text::toJuce (entry.name) + c.extension);
 }
 
 bool setVersionLabel (const VersionsContext& c, const safety::versions::Entry& entry, const juce::String& label)
@@ -377,12 +378,12 @@ bool setVersionLabel (const VersionsContext& c, const safety::versions::Entry& e
         labels[entry.name] = clean;
     // (labels of files that are gone, a rotated backup's for one, go with them)
     labels = safety::versions::pruned (labels, [&] (const std::string& name) {
-        return folder.getChildFile (juce::String::fromUTF8 (name.c_str()) + c.extension).existsAsFile();
+        return folder.getChildFile (lynx::utf8text::toJuce (name) + c.extension).existsAsFile();
     });
     const auto text = safety::versions::labelsToText (labels);
     if (text.empty())
         return ! file.existsAsFile() || file.deleteFile();
-    return safewrite::replaceWithText (file, juce::String::fromUTF8 (text.c_str()), false, false, "\n");
+    return safewrite::replaceWithText (file, lynx::utf8text::toJuce (text), false, false, "\n");
 }
 
 safety::versions::Labels backupLabels (const juce::File& backupFolder, const juce::String& projectStem)

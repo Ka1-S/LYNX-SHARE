@@ -1,4 +1,5 @@
 #include "core/ModifierMap.h"
+#include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "ui/SlotWatch.h"
@@ -1000,7 +1001,7 @@ private:
         if (fx->samplePath != samplePath || sample == nullptr)
         {
             samplePath = fx->samplePath;
-            sample = samplePath.empty() ? nullptr : engine.getSampleLibrary().load (juce::String::fromUTF8 (samplePath.c_str()));
+            sample = samplePath.empty() ? nullptr : engine.getSampleLibrary().load (lynx::utf8text::toJuce (samplePath));
             analyseView();
             readSampleTempo();
             fresh = true;
@@ -1043,7 +1044,7 @@ private:
     {
         sampleTempo = 0.0;
         tempoSync = false;
-        const juce::File f (juce::String::fromUTF8 (samplePath.c_str()));
+        const juce::File f (lynx::utf8text::toJuce (samplePath));
         if (! f.hasFileExtension ("wav") || f.getSize() > (juce::int64) 512 * 1024 * 1024)
             return;
         juce::MemoryBlock data;
@@ -1120,7 +1121,7 @@ private:
 
     void chooseSample()
     {
-        const juce::File current (juce::String::fromUTF8 (samplePath.c_str()));
+        const juce::File current (lynx::utf8text::toJuce (samplePath));
         chooser = lynx::ui::makeFileChooser (tr ("Source sample"), current.existsAsFile() ? current : juce::File(), engine.getSampleLibrary().wildcard());
         lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                               [safe = juce::Component::SafePointer<NewtoneEditor> (this)] (const juce::FileChooser& fc) {
@@ -1215,7 +1216,7 @@ private:
         const auto part = flLook() && hasTimeSelection();
         if (part)
             out = newtonefx::cropped (*out, timeSelA, timeSelB);
-        const juce::File src (juce::String::fromUTF8 (samplePath.c_str()));
+        const juce::File src (lynx::utf8text::toJuce (samplePath));
         const auto folder = intoFolder != juce::File() ? intoFolder : juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("LYNX/Edits");
         folder.createDirectory();
         const auto title = src.getFileNameWithoutExtension().isNotEmpty() ? src.getFileNameWithoutExtension() : juce::String ("Dragged sample");
@@ -1289,7 +1290,7 @@ private:
     {
         const auto src = platform::localFile (samplePath);
         const auto folder = src.getParentDirectory().isDirectory() && src != juce::File() ? src.getParentDirectory() : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
-        const auto name = juce::String::fromUTF8 (samplePath.c_str()).replaceCharacter ('\\', '/').fromLastOccurrenceOf ("/", false, false).upToLastOccurrenceOf (".", false, false);
+        const auto name = lynx::utf8text::toJuce (samplePath).replaceCharacter ('\\', '/').fromLastOccurrenceOf ("/", false, false).upToLastOccurrenceOf (".", false, false);
         return folder.getChildFile (juce::File::createLegalFileName (name.isNotEmpty() ? name : juce::String ("Sample")) + ending);
     }
 
@@ -1339,7 +1340,7 @@ private:
         juce::PopupMenu menu, channels;
         const auto& song = engine.getSong();
         for (int c = 0; c < (int) song.channels.size(); ++c)
-            channels.addItem (juce::String (c + 1) + ". " + juce::String::fromUTF8 (song.channels[(std::size_t) c].name.c_str()), [this, c] {
+            channels.addItem (juce::String (c + 1) + ". " + lynx::utf8text::toJuce (song.channels[(std::size_t) c].name), [this, c] {
                 const auto add = scoreNotes (c);
                 engine.editSong ([add] (Song& s) {
                     if (s.patterns.empty())
@@ -1462,7 +1463,7 @@ private:
         juce::String text;
         if (sample != nullptr)
         {
-            const juce::File f (juce::String::fromUTF8 (samplePath.c_str()));
+            const juce::File f (lynx::utf8text::toJuce (samplePath));
             text = f.getFileName() + "  ·  " + juce::String ((double) frames() / sample->sampleRate, 2) + " s  ·  ";
             text += warpMode() ? tr ("{0} warp markers. Double-click: add a marker, drag it to move that point, right-click: remove", { juce::String ((int) warp.markers.size()) })
                     : cutMode.getToggleState()
@@ -2101,7 +2102,7 @@ private:
         g.drawText (tr ("TEMPO"), juce::Rectangle<float> (477.0f + shift, 61.0f, 37.0f, 9.0f), juce::Justification::centred, false);
         g.setColour (flnt::nameInk);
         g.setFont (juce::FontOptions (12.0f));
-        const juce::File f (juce::String::fromUTF8 (samplePath.c_str()));
+        const juce::File f (lynx::utf8text::toJuce (samplePath));
         g.drawText (sample != nullptr ? f.getFileName() : juce::String(), juce::Rectangle<float> (6.0f, 70.0f, 301.0f + shift, 14.0f), juce::Justification::centredLeft, true);
         g.setColour (flnt::valueInk);
         const auto lengthText = sample == nullptr ? juce::String()
@@ -2539,7 +2540,7 @@ private:
         m.addItem (tr ("Send to playlist as audio clip"), sample != nullptr, false, [this] { sendToPlaylist(); });
         const auto& song = engine.getSong();
         for (int c = 0; c < (int) song.channels.size(); ++c)
-            channels.addItem (juce::String (c + 1) + ". " + juce::String::fromUTF8 (song.channels[(std::size_t) c].name.c_str()), [this, c] { sendScoreTo (c, true); });
+            channels.addItem (juce::String (c + 1) + ". " + lynx::utf8text::toJuce (song.channels[(std::size_t) c].name), [this, c] { sendScoreTo (c, true); });
         m.addSubMenu (tr ("Send to piano roll"), channels, sample != nullptr && ! song.channels.empty() && ! song.patterns.empty());
         return m;
     }
@@ -2748,7 +2749,7 @@ private:
             return;
         if (hasTimeSelection())
             out = newtonefx::cropped (*out, timeSelA, timeSelB);
-        const juce::File src (juce::String::fromUTF8 (samplePath.c_str()));
+        const juce::File src (lynx::utf8text::toJuce (samplePath));
         const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("LYNX")
                               .getChildFile (juce::File::createLegalFileName (src.getFileNameWithoutExtension() + " (Newtone).wav"));
         file.getParentDirectory().createDirectory();
@@ -3415,7 +3416,7 @@ void open (AudioEngine& engine, int track, int slot)
     if (track < 0 || track >= (int) mixer.size() || slot < 0 || slot >= (int) mixer[(std::size_t) track].effects.size())
         return;
     const auto kind = mixer[(std::size_t) track].effects[(std::size_t) slot].kind;
-    const auto name = track == 0 ? tr ("Master") : juce::String::fromUTF8 (mixer[(std::size_t) track].name.c_str());
+    const auto name = track == 0 ? tr ("Master") : lynx::utf8text::toJuce (mixer[(std::size_t) track].name);
     open[key] = std::make_unique<NewtoneWindow> (engine, track, slot,
                                                  utf8 (effectInfo (kind).name) + " - " + (name.isNotEmpty() ? name : tr ("Insert {0}", { juce::String (track) }))
                                                      + " (" + tr ("slot {0}", { juce::String (slot + 1) }) + ")");

@@ -1,4 +1,5 @@
 #include "core/StandIns.h"
+#include "engine/SafeText.h"
 #include "ui/I18n.h"
 #include "engine/SafeWrite.h"
 #include "engine/FlStudioExport.h"
@@ -16,7 +17,7 @@ namespace lynx::flstudio
 {
 namespace
 {
-juce::String str (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String str (const std::string& s) { return lynx::utf8text::toJuce (s); }
 } // namespace
 
 flpexport::Options optionsFor (PluginHost* host, flpexport::LynxOnly mode)

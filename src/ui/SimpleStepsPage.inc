@@ -500,7 +500,7 @@ private:
     juce::String rowName (int channel) const
     {
         const auto& song = engine.getSong();
-        return channel >= 0 && channel < (int) song.channels.size() ? juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()) : juce::String();
+        return channel >= 0 && channel < (int) song.channels.size() ? lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name) : juce::String();
     }
 
     AudioEngine& engine;
@@ -537,7 +537,7 @@ private:
         if (c.icon > 0)
             if (const auto own = trackicons::iconFor (c.icon); own != I::none && own != I::tag)
                 return own;
-        const auto name = juce::String::fromUTF8 (c.name.c_str()).toLowerCase();
+        const auto name = lynx::utf8text::toJuce (c.name).toLowerCase();
         switch (c.instrument)
         {
             case InstrumentKind::kick: return I::kick;

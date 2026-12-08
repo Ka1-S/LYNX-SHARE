@@ -334,13 +334,13 @@
             {
                 moduleEngine.dispatchPendingMessages();
                 const auto& s = moduleEngine.getSong();
-                line ("module: " + juce::String::fromUTF8 (s.info.comments.c_str()) + ", " + juce::String ((int) s.channels.size()) + " channels, "
+                line ("module: " + lynx::utf8text::toJuce (s.info.comments) + ", " + juce::String ((int) s.channels.size()) + " channels, "
                       + juce::String ((int) s.patterns.size()) + " patterns, " + juce::String ((int) s.playlist.size()) + " clips, " + juce::String (s.bpm, 2) + " BPM, "
                       + juce::String (s.tracker.rowsPerBeat) + " rows a beat");
                 const auto& r = moduleEngine.getImportReport();
                 for (const auto* list : { &r.converted, &r.approximated, &r.notReproduced })
                     for (const auto& [what, n] : *list)
-                        line ("report: " + juce::String::fromUTF8 (what.c_str()) + " x" + juce::String (n));
+                        line ("report: " + lynx::utf8text::toJuce (what) + " x" + juce::String (n));
                 TrackerComponent mt (moduleEngine);
                 mt.setSize (1280, 760);
                 moduleEngine.dispatchPendingMessages();

@@ -1,4 +1,5 @@
 #include "ui/TrackerComponent.h"
+#include "engine/SafeText.h"
 
 #include <algorithm>
 #include <array>
@@ -202,7 +203,7 @@ struct TrackerComponent::Impl
         }
         auto& t = keyTexts[(std::size_t) key];
         if (t.isEmpty())
-            t = juce::String::fromUTF8 (keyText (key).c_str());
+            t = lynx::utf8text::toJuce (keyText (key));
         return t;
     }
     const juce::String& number (int value, int digits, bool inHex)
@@ -481,7 +482,7 @@ struct TrackerComponent::Impl
                 cx += cg.width + (int) cw;
                 tg.columns.push_back (cg);
             }
-            const auto nameWidth = (int) std::ceil (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::small, true), juce::String::fromUTF8 (l.tracks[(std::size_t) t].name.c_str()).substring (0, 14))) + 48;
+            const auto nameWidth = (int) std::ceil (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::small, true), lynx::utf8text::toJuce (l.tracks[(std::size_t) t].name).substring (0, 14))) + 48;
             tg.width = std::max (cx - x + 4, std::min (nameWidth + (l.tracks[(std::size_t) t].group ? 70 : 0), 240));
             x += tg.width;
             geom.push_back (std::move (tg));
@@ -555,7 +556,7 @@ struct TrackerComponent::Impl
             patternBox.clear (juce::dontSendNotification);
             for (int p = 0; p < (int) s.patterns.size(); ++p)
                 if (! s.patterns[(std::size_t) p].trackClip || p == patternIndex())
-                    patternBox.addItem (juce::String (p + 1) + "  " + juce::String::fromUTF8 (s.patterns[(std::size_t) p].name.c_str()), p + 1);
+                    patternBox.addItem (juce::String (p + 1) + "  " + lynx::utf8text::toJuce (s.patterns[(std::size_t) p].name), p + 1);
             patternBox.setSelectedId (patternIndex() + 1, juce::dontSendNotification);
         }
         rpbBox.setSelectedId (s.tracker.rowsPerBeat, juce::dontSendNotification);
@@ -821,7 +822,7 @@ struct TrackerComponent::Impl
             return;
         const auto s = selection();
         clipboard = tracker::copy (song().patterns[(std::size_t) p], owner.layout, s);
-        clipboardTextCopied = juce::String::fromUTF8 (clipboardText (song(), owner.layout, s, hex).c_str());
+        clipboardTextCopied = lynx::utf8text::toJuce (clipboardText (song(), owner.layout, s, hex));
         juce::SystemClipboard::copyTextToClipboard (clipboardTextCopied);
         if (cut)
         {
@@ -1288,7 +1289,7 @@ struct TrackerComponent::Impl
     juce::String headerName (int t) const
     {
         const auto& track = owner.layout.tracks[(std::size_t) t];
-        auto name = juce::String::fromUTF8 (track.name.c_str());
+        auto name = lynx::utf8text::toJuce (track.name);
         if (track.group)
             name << " · " << tr ("group of {0}", { juce::String ((int) track.channels.size()) });
         return name;
@@ -1403,7 +1404,7 @@ struct TrackerComponent::Impl
         const auto beat = c.row / std::max (1, l.rowsPerBeat), bar = c.row / std::max (1, l.rowsPerBar);
         auto text = tr ("Row {0} · bar {1} beat {2} · {3}", { numberText ((int) c.row, 2, hex), juce::String (bar + 1),
                                                                  juce::String (beat % std::max (1, l.rowsPerBar / std::max (1, l.rowsPerBeat)) + 1),
-                                                                 juce::String::fromUTF8 (l.tracks[(std::size_t) c.track].name.c_str()) })
+                                                                 lynx::utf8text::toJuce (l.tracks[(std::size_t) c.track].name) })
                     + " · " + fieldName (c.field) + ": ";
         const auto cell = cellAt (l, c.track, c.column, c.row);
         switch (c.field)
@@ -1858,7 +1859,7 @@ void TrackerComponent::paint (juce::Graphics& g)
                 const auto barsValue = (double) c->length / (double) std::max<std::int64_t> (1, s.barTicks());
                 const auto bars = std::abs (barsValue - std::round (barsValue)) < 1.0e-9 ? juce::String ((int) std::lround (barsValue)) : juce::String (barsValue, 2);
                 textcache::drawText (pg, tr ("{0} bars", { bars }), row.removeFromRight (70).withTrimmedRight (6), juce::Justification::centredRight, false);
-                textcache::drawText (pg, juce::String::fromUTF8 (s.patterns[(std::size_t) c->pattern].name.c_str()), row, juce::Justification::centredLeft, true);
+                textcache::drawText (pg, lynx::utf8text::toJuce (s.patterns[(std::size_t) c->pattern].name), row, juce::Justification::centredLeft, true);
             }
             if ((int) clips.size() > listRows)
             {

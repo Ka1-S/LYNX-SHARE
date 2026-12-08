@@ -1,4 +1,5 @@
 #include "engine/PipeWireDevice.h"
+#include "engine/SafeText.h"
 
 #if JUCE_LINUX
 
@@ -437,12 +438,12 @@ struct DeviceList
         for (std::size_t i = 0; i < sinks.size(); ++i)
         {
             auto channels = c.channelsOf (sinks[i], true);
-            list.outputs.push_back ({ juce::String::fromUTF8 (outNames[i].c_str()), c.nodes[sinks[i]].name, channels.empty() ? stereo : channels });
+            list.outputs.push_back ({ lynx::utf8text::toJuce (outNames[i]), c.nodes[sinks[i]].name, channels.empty() ? stereo : channels });
         }
         for (std::size_t i = 0; i < sources.size(); ++i)
         {
             auto channels = c.channelsOf (sources[i], false);
-            list.inputs.push_back ({ juce::String::fromUTF8 (inNames[i].c_str()), c.nodes[sources[i]].name, channels.empty() ? stereo : channels });
+            list.inputs.push_back ({ lynx::utf8text::toJuce (inNames[i]), c.nodes[sources[i]].name, channels.empty() ? stereo : channels });
         }
         c.unlock();
         return list;
@@ -628,7 +629,7 @@ private:
     {
         juce::StringArray out;
         for (std::size_t i = 0; i < channels.size(); ++i)
-            out.add (juce::String::fromUTF8 (prefs::pipewireChannelName (channels[i], (int) i).c_str()));
+            out.add (lynx::utf8text::toJuce (prefs::pipewireChannelName (channels[i], (int) i)));
         return out;
     }
 
@@ -721,7 +722,7 @@ private:
                 auto& st = *static_cast<Stream*> (data);
                 st.state = state;
                 if (state == PW_STREAM_STATE_ERROR)
-                    st.error = juce::String::fromUTF8 (error != nullptr ? error : "error");
+                    st.error = lynx::utf8text::toJuce (error != nullptr ? error : "error");
                 st.owner->connection->api.threadLoopSignal (st.owner->connection->loop, false);
             };
             e.io_changed = [] (void* data, std::uint32_t id, void* area, std::uint32_t) {

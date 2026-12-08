@@ -1,4 +1,5 @@
 #include "ui/AudioCheck.h"
+#include "engine/SafeText.h"
 
 #include "core/AudioCheck.h"
 #include "engine/AudioEngine.h"
@@ -242,7 +243,7 @@ private:
         if (v != audiocheck::Verdict::works)
             for (const auto& c : alternatives())
             {
-                auto b = std::make_unique<juce::TextButton> (tr ("Try {0}: {1}", { juce::String::fromUTF8 (c.type.c_str()), juce::String::fromUTF8 (c.name.c_str()) }));
+                auto b = std::make_unique<juce::TextButton> (tr ("Try {0}: {1}", { lynx::utf8text::toJuce (c.type), lynx::utf8text::toJuce (c.name) }));
                 b->setTooltip (tr ("Switches the output to this device and plays the tone again"));
                 b->onClick = [this, c] { switchTo (c); };
                 addAndMakeVisible (*b);
@@ -285,11 +286,11 @@ private:
         if (! persistent || sampleDevice)
             return;
         auto& dm = engine.getDeviceManager();
-        const auto type = juce::String::fromUTF8 (c.type.c_str());
+        const auto type = lynx::utf8text::toJuce (c.type);
         if (dm.getCurrentAudioDeviceType() != type)
             dm.setCurrentAudioDeviceType (type, true);
         auto setup = dm.getAudioDeviceSetup();
-        setup.outputDeviceName = juce::String::fromUTF8 (c.name.c_str());
+        setup.outputDeviceName = lynx::utf8text::toJuce (c.name);
         setup.useDefaultOutputChannels = true;
         pendingReplay = true;
         const auto error = dm.setAudioDeviceSetup (setup, true);

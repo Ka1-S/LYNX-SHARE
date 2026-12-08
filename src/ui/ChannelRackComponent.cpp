@@ -1,4 +1,5 @@
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
+#include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/SelectionRename.h"
 #include "engine/SafeWrite.h"
@@ -182,7 +183,7 @@ void setStep (Pattern& p, int channel, int step, bool on, bool muteRemoved = fal
 
 juce::String channelName (const Song& song, int row)
 {
-    return row >= 0 && row < (int) song.channels.size() ? juce::String::fromUTF8 (song.channels[(std::size_t) row].name.c_str()) : juce::String();
+    return row >= 0 && row < (int) song.channels.size() ? lynx::utf8text::toJuce (song.channels[(std::size_t) row].name) : juce::String();
 }
 } // namespace
 
@@ -334,7 +335,7 @@ juce::String ChannelRackComponent::filterName() const
         return tr ("Audio");
     if (filterGroup == rackfilter::unsorted)
         return tr ("Unsorted");
-    return filterGroup >= 0 && filterGroup < (int) groups.size() ? juce::String::fromUTF8 (rackfilter::shownName (groups[(std::size_t) filterGroup]).c_str()) : tr ("All");
+    return filterGroup >= 0 && filterGroup < (int) groups.size() ? lynx::utf8text::toJuce (rackfilter::shownName (groups[(std::size_t) filterGroup])) : tr ("All");
 }
 
 void ChannelRackComponent::showFilterMenu (juce::Component* target)
@@ -353,7 +354,7 @@ void ChannelRackComponent::showFilterMenu (juce::Component* target)
     std::vector<Entry> entries { { tr ("Audio"), rackfilter::audioClips }, { tr ("Unsorted"), rackfilter::unsorted } };
     for (int g = 0; g < (int) song.channelGroups.size(); ++g)
         if (! rackfilter::isBuiltinName (song.channelGroups[(std::size_t) g])) // (FL's own "Audio" / "Unsorted": the views above)
-            entries.push_back ({ juce::String::fromUTF8 (rackfilter::shownName (song.channelGroups[(std::size_t) g]).c_str()), g });
+            entries.push_back ({ lynx::utf8text::toJuce (rackfilter::shownName (song.channelGroups[(std::size_t) g])), g });
     std::stable_sort (entries.begin(), entries.end(), [] (const Entry& a, const Entry& b) { return a.name.compareIgnoreCase (b.name) < 0; });
     menu.addSeparator();
     for (const auto& e : entries)
@@ -365,7 +366,7 @@ void ChannelRackComponent::showFilterMenu (juce::Component* target)
         juce::PopupMenu move;
         move.addItem (tr ("(no group)"), [this] { moveSelectedToGroup (-1); });
         for (int g = 0; g < (int) song.channelGroups.size(); ++g)
-            move.addItem (juce::String::fromUTF8 (song.channelGroups[(std::size_t) g].c_str()), [this, g] { moveSelectedToGroup (g); });
+            move.addItem (lynx::utf8text::toJuce (song.channelGroups[(std::size_t) g]), [this, g] { moveSelectedToGroup (g); });
         menu.addSubMenu (tr ("Move selected channels to"), move, ! engine.getSelectedChannels().empty());
     }
     menu.addItem (tr ("Rename this group..."), filterGroup >= 0, false, [this] {
@@ -474,7 +475,7 @@ void ChannelRackComponent::setButtonWidth (int percent)
         const auto font = theme::font (theme::type::body);
         float widest = 0.0f;
         for (const auto& c : engine.getSong().channels)
-            widest = juce::jmax (widest, juce::GlyphArrangement::getStringWidth (font, juce::String::fromUTF8 (c.name.c_str())));
+            widest = juce::jmax (widest, juce::GlyphArrangement::getStringWidth (font, lynx::utf8text::toJuce (c.name)));
         nameWidth = juce::jlimit (widthForPercent (100), widthForPercent (400), (int) std::ceil (widest) + 34);
     }
     updateSize();
@@ -1461,7 +1462,7 @@ void ChannelRackComponent::paint (juce::Graphics& g)
                     leftTrim += 15.0f;
                 }
                 const auto textArea = nameArea.withTrimmedLeft (leftTrim).withTrimmedRight (rightTrim);
-                textcache::drawText (g, theme::fitMiddle (juce::String::fromUTF8 (channel.name.c_str()), g.getCurrentFont(), textArea.getWidth()), textArea,
+                textcache::drawText (g, theme::fitMiddle (lynx::utf8text::toJuce (channel.name), g.getCurrentFont(), textArea.getWidth()), textArea,
                                      left ? juce::Justification::centredLeft : juce::Justification::centred, false);
                 g.setFont (theme::font (theme::type::body));
             }
@@ -1793,7 +1794,7 @@ void ChannelRackComponent::paintAutomationButtons (juce::Graphics& g, juce::Rect
                                        bits (automation.rangeMin), bits (automation.rangeMax),
                                        (std::uint64_t) (knobState (Area::autoMin) ? 1 : 0), (std::uint64_t) (knobState (Area::autoMax) ? 1 : 0) })
             key = textcache::detail::mixHash (key, v);
-        key = textcache::detail::mixHash (key, (std::uint64_t) (automation.name.empty() ? tr ("Automation clip") : juce::String::fromUTF8 (automation.name.c_str())).hashCode64());
+        key = textcache::detail::mixHash (key, (std::uint64_t) (automation.name.empty() ? tr ("Automation clip") : lynx::utf8text::toJuce (automation.name)).hashCode64());
         auto& picture = autoRowPictures[(std::size_t) i];
         if (picture.key != key || ! picture.image.isValid())
         {
@@ -1885,7 +1886,7 @@ void ChannelRackComponent::paintAutomationButton (juce::Graphics& g, int a, int 
     g.setFont (theme::font (theme::type::body + (soft ? 0.0f : 1.0f)));
     const auto left = nameAlignLeft || soft;
     const auto textArea = nameArea.withTrimmedLeft (soft ? 11.0f : left ? 7.0f : 6.0f).withTrimmedRight (left ? 5.0f : 6.0f);
-    const auto name = automation.name.empty() ? tr ("Automation clip") : juce::String::fromUTF8 (automation.name.c_str());
+    const auto name = automation.name.empty() ? tr ("Automation clip") : lynx::utf8text::toJuce (automation.name);
     textcache::drawText (g, theme::fitMiddle (name, g.getCurrentFont(), textArea.getWidth()), textArea,
                          left ? juce::Justification::centredLeft : juce::Justification::centred, false);
     g.setFont (theme::font (theme::type::body));
@@ -1917,14 +1918,14 @@ void ChannelRackComponent::showAutomationMenu (int automation)
     const auto gap = rackauto::gapOf (song, a);
     const auto count = (int) song.channels.size();
     juce::PopupMenu menu;
-    menu.addSectionHeader (a.name.empty() ? tr ("Automation clip") : juce::String::fromUTF8 (a.name.c_str()));
+    menu.addSectionHeader (a.name.empty() ? tr ("Automation clip") : lynx::utf8text::toJuce (a.name));
     menu.addItem (tr ("Edit points..."), [this, automation] { openAutomationEditor (engine, automation); });
     menu.addItem (tr ("Rename and color..."), [this, automation] {
         const auto& s = engine.getSong();
         if (automation >= (int) s.automations.size())
             return;
         const auto& clip = s.automations[(std::size_t) automation];
-        showNameAndColourDialog (tr ("Rename automation clip"), juce::String::fromUTF8 (clip.name.c_str()), clip.colour,
+        showNameAndColourDialog (tr ("Rename automation clip"), lynx::utf8text::toJuce (clip.name), clip.colour,
                                  [this, automation] (const juce::String& name, std::uint32_t colour) {
                                      engine.editSong ([automation, text = name.toStdString(), colour] (Song& edited) {
                                          if (automation < (int) edited.automations.size())
@@ -2072,7 +2073,7 @@ ui::ValueSpec ChannelRackComponent::specFor (Area area, int row) const
     {
         const auto& song = engine.getSong();
         const auto clip = row >= 0 && row < (int) song.automations.size() && ! song.automations[(std::size_t) row].name.empty()
-                              ? juce::String::fromUTF8 (song.automations[(std::size_t) row].name.c_str())
+                              ? lynx::utf8text::toJuce (song.automations[(std::size_t) row].name)
                               : tr ("Automation clip");
         return ui::percentSpec (clip + " - " + (area == Area::autoMin ? tr ("Minimum") : tr ("Maximum")), area == Area::autoMin ? 0.0 : 1.0);
     }
@@ -2637,7 +2638,7 @@ void ChannelRackComponent::freezeChannels (std::vector<std::uint64_t> uids)
             if (it == song.channels.end())
                 continue;
             if (const auto why = freezeRefusal (engine, (int) (it - song.channels.begin())); why.isNotEmpty())
-                refused.add (juce::String::fromUTF8 (it->name.c_str()) + ": " + why);
+                refused.add (lynx::utf8text::toJuce (it->name) + ": " + why);
             else
                 go.push_back (uid);
         }
@@ -3197,7 +3198,7 @@ public:
         setup (pulses, pulsesLabel, tr ("Pulses"), 0, 32, 5);
         setup (length, lengthLabel, tr ("Length (steps)"), 1, 32, 16);
         setup (rotation, rotationLabel, tr ("Rotation"), -16, 16, 0);
-        title.setText (tr ("Euclidean fill: {0}", { juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()) }), juce::dontSendNotification);
+        title.setText (tr ("Euclidean fill: {0}", { lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name) }), juce::dontSendNotification);
         ui::dialog::styleTitle (title); // (round 190oo, WG-6: the one dialog title row, centred, 44 px)
         addAndMakeVisible (title);
 
@@ -3764,7 +3765,7 @@ void ChannelRackComponent::mouseDrag (const juce::MouseEvent& e)
         const auto shown = juce::roundToInt ((bipolar ? v * 2.0f - 1.0f : v) * 100.0f);
         // Note pitch, Shift and Repeat show FL's own values (a key, the part of a step, the repeat rate: issue #208)
         const auto own = notetools::levelText ((notetools::Level) graphLevel, v);
-        auto ownText = tr (juce::String::fromUTF8 (own.c_str())); // ("No repeat"; FL's rate names keep their notation)
+        auto ownText = tr (lynx::utf8text::toJuce (own)); // ("No repeat"; FL's rate names keep their notation)
         for (const char* word : { TR_NOOP ("dotted"), TR_NOOP ("triplet"), TR_NOOP ("Beat"), TR_NOOP ("Half step"), TR_NOOP ("Quarter step") })
             ownText = ownText.replace (word, tr (word));
         ownText = ownText.replace ("(Step)", "(" + tr ("Step") + ")");
@@ -3991,7 +3992,7 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
         if (row >= 0 && row < (int) song.automations.size())
         {
             const auto& a = song.automations[(std::size_t) row];
-            const auto name = a.name.empty() ? tr ("Automation clip") : juce::String::fromUTF8 (a.name.c_str());
+            const auto name = a.name.empty() ? tr ("Automation clip") : lynx::utf8text::toJuce (a.name);
             if (area == Area::autoMin || area == Area::autoMax) // round 190ow: FL's MIN / MAX knobs
                 return ui::valueHint (specFor (area, row), valueOf (area, row), ui::valueGestures());
             if (area == Area::autoMute)
@@ -4038,7 +4039,7 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
                 && (song.channels[(std::size_t) row].instrument == InstrumentKind::sampler || song.channels[(std::size_t) row].instrument == InstrumentKind::audioClip))
                 h.text << "  " << tr ("(pitch: [RMB] › Pitch...)");
             if (row >= 0 && row < (int) song.channels.size() && ! song.channels[(std::size_t) row].receiveFrom.empty())
-                h.text << "  " << tr ("(locked: receives the notes of {0})", { juce::String::fromUTF8 (song.channels[(std::size_t) row].receiveFrom.c_str()) });
+                h.text << "  " << tr ("(locked: receives the notes of {0})", { lynx::utf8text::toJuce (song.channels[(std::size_t) row].receiveFrom) });
             if (engine.playsStandIn (row))
                 h.text = name + " - " + tr ("Stand-in: its plugin is not installed on this PC, a render of this part plays (the plugin's settings are kept)");
             else if (engine.channelPluginOff (row)) // round 190ap
@@ -4053,7 +4054,7 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
             if (row >= 0 && row < (int) song.channels.size())
             {
                 const auto& c = song.channels[(std::size_t) row];
-                h.value = c.instrument == InstrumentKind::plugin && ! c.plugin.name.empty() ? juce::String::fromUTF8 (c.plugin.name.c_str())
+                h.value = c.instrument == InstrumentKind::plugin && ! c.plugin.name.empty() ? lynx::utf8text::toJuce (c.plugin.name)
                                                                                              : instrumentLabel (c.instrument);
             }
             break;
@@ -4081,7 +4082,7 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
             if (row >= 0 && row < (int) song.channels.size())
             {
                 const auto& c = song.channels[(std::size_t) row];
-                h.value = c.instrument == InstrumentKind::plugin && ! c.plugin.name.empty() ? juce::String::fromUTF8 (c.plugin.name.c_str())
+                h.value = c.instrument == InstrumentKind::plugin && ! c.plugin.name.empty() ? lynx::utf8text::toJuce (c.plugin.name)
                                                                                              : instrumentLabel (c.instrument);
             }
             break;
@@ -4246,7 +4247,7 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
     // insert / replace / clone / delete) and its steps on the right (clipboard, fills, rotation); LYNX's own
     // items (settings windows, arpeggiator, organisation) follow in their place
     juce::PopupMenu menu;
-    ui::addItemHeader (menu, tr ("Channel"), juce::String::fromUTF8 (c.name.c_str()), c.colour != 0 ? juce::Colour (c.colour) : juce::Colour());
+    ui::addItemHeader (menu, tr ("Channel"), lynx::utf8text::toJuce (c.name), c.colour != 0 ? juce::Colour (c.colour) : juce::Colour());
     const auto selected = (int) engine.getSelectedChannels().size();
     const auto count = (int) engine.getSong().channels.size();
 
@@ -4295,8 +4296,8 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
     menu.addItem (theme::mnemonic (tr ("Load sample..."), 'L'), c.instrument != InstrumentKind::audioClip, false, [this, channel] { chooseSample (channel); });
     // round 190vj (LYNX's own, 0.1.34 block C): the channel's sample in the Analyse sample panel (tempo, key, Use in project)
     if (! c.samplePath.empty())
-        menu.addItem (tr ("Analyse sample..."), juce::File (juce::String::fromUTF8 (c.samplePath.c_str())).existsAsFile(), false, [this, path = c.samplePath] {
-            analysesample::open (engine, { juce::File (juce::String::fromUTF8 (path.c_str())), -1, {} });
+        menu.addItem (tr ("Analyse sample..."), juce::File (lynx::utf8text::toJuce (c.samplePath)).existsAsFile(), false, [this, path = c.samplePath] {
+            analysesample::open (engine, { juce::File (lynx::utf8text::toJuce (path)), -1, {} });
         });
     {
         // "Cut itself": a new note cuts the channel's own sounding note (its cut group and "cut by" are its own)
@@ -4550,7 +4551,7 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
         }
         // a device of the project that is not connected now stays listed
         if (! c.receiveFrom.empty() && std::none_of (devices.begin(), devices.end(), [&c] (const juce::MidiDeviceInfo& d) { return d.name.toStdString() == c.receiveFrom; }))
-            receive.addItem (juce::String::fromUTF8 (c.receiveFrom.c_str()) + " (" + tr ("not connected") + ")", false, true, [] {});
+            receive.addItem (lynx::utf8text::toJuce (c.receiveFrom) + " (" + tr ("not connected") + ")", false, true, [] {});
         if (devices.isEmpty() && c.receiveFrom.empty())
             receive.addItem (tr ("No MIDI input device"), false, false, [] {});
         menu.addSubMenu (theme::mnemonic (c.receiveFrom.empty() ? tr ("Receive notes from") : tr ("Receive notes from") + " (" + tr ("locked") + ")", 'n'), receive);
@@ -4622,7 +4623,7 @@ void ChannelRackComponent::showChannelMenu (int channel)
 
 juce::String flEngineName (const natives::InstrumentEngine& e)
 {
-    const auto name = juce::String::fromUTF8 (e.name);
+    const auto name = lynx::utf8text::toJuce (e.name);
     if (! natives::available (e, flStudioAccess()))
     {
         if (const auto why = natives::needsText (e.kind); ! why.empty()) // (round 190rh: what is missing, not only that it is)
@@ -4697,7 +4698,7 @@ void ChannelRackComponent::saveChannelState (int channel)
     const auto& c = engine.getSong().channels[(std::size_t) channel];
     const auto folder = channelStateFolder();
     folder.createDirectory();
-    const auto name = juce::File::createLegalFileName (juce::String::fromUTF8 (c.name.c_str())).trim();
+    const auto name = juce::File::createLegalFileName (lynx::utf8text::toJuce (c.name)).trim();
     fileChooser = lynx::ui::makeFileChooser (tr ("Save channel state as..."), folder.getChildFile ((name.isEmpty() ? juce::String ("Channel") : name) + ".lynxchannel"),
                                              "*.lynxchannel");
     lynx::ui::launchChooser (fileChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
@@ -4861,13 +4862,13 @@ void ChannelRackComponent::openPluginWindow (int channel)
             return p != nullptr && p->hasCrashed();
         };
         PluginWindows::open (instrument, plugin->getInstance(),
-                             juce::String::fromUTF8 (engine.getSong().channels[(std::size_t) channel].name.c_str()), std::move (context));
+                             lynx::utf8text::toJuce (engine.getSong().channels[(std::size_t) channel].name), std::move (context));
         return;
     }
 
     // round 190qx: a notice, not a box to click away (the plugin's name in it)
     const auto& channels = engine.getSong().channels;
-    ui::pluginNotLoaded (juce::isPositiveAndBelow (channel, (int) channels.size()) ? juce::String::fromUTF8 (channels[(std::size_t) channel].plugin.name.c_str()) : juce::String());
+    ui::pluginNotLoaded (juce::isPositiveAndBelow (channel, (int) channels.size()) ? lynx::utf8text::toJuce (channels[(std::size_t) channel].plugin.name) : juce::String());
 }
 
 void ChannelRackComponent::rename (int channel)
@@ -4876,7 +4877,7 @@ void ChannelRackComponent::rename (int channel)
     // issue #201 (round 190ll, core/SelectionRename.h): a new colour goes to every selected channel (the name to this one)
     const auto targets = selrename::targets (channel, engine.getSelectedChannels());
     // issue #220 (round 190ng): FL's "Rename, color and icon" sets the channel's icon in the same window
-    showNameColourIconDialog (tr ("Rename channel"), juce::String::fromUTF8 (c.name.c_str()), c.colour, c.icon,
+    showNameColourIconDialog (tr ("Rename channel"), lynx::utf8text::toJuce (c.name), c.colour, c.icon,
                               [this, channel, targets, oldName = c.name, oldColour = c.colour, oldIcon = c.icon] (const juce::String& name, std::uint32_t colour, int icon) {
                                   if (channel < (int) engine.getSong().channels.size())
                                       engine.editSong ([channel, targets, icon, oldIcon, r = selrename::Result { oldName, name.toStdString(), oldColour, colour }] (Song& s) {
@@ -4899,13 +4900,13 @@ void sliceChannelToDrumRack (AudioEngine& engine, int channel)
     if (channel < 0 || channel >= (int) song.channels.size())
         return;
     const auto& c = song.channels[(std::size_t) channel];
-    const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (c.samplePath.c_str()));
+    const auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (c.samplePath));
     if (sample == nullptr || sample->frames() == 0)
         return;
     std::vector<float> starts = c.sampler.slices;
     if (starts.empty())
     {
-        if (juce::File (juce::String::fromUTF8 (c.samplePath.c_str())).hasFileExtension ("speech") && ! sample->markerStarts.empty())
+        if (juce::File (lynx::utf8text::toJuce (c.samplePath)).hasFileExtension ("speech") && ! sample->markerStarts.empty())
             for (const auto start : sample->markerStarts)
                 starts.push_back ((float) ((double) start / (double) sample->frames()));
         else
@@ -4913,7 +4914,7 @@ void sliceChannelToDrumRack (AudioEngine& engine, int channel)
     }
     const auto from = std::clamp (c.sampler.regionStart, 0.0f, 1.0f), to = std::clamp (c.sampler.regionEnd, from, 1.0f);
     const auto slices = rack::slicesInRegion (starts, from, to);
-    const auto stem = juce::File (juce::String::fromUTF8 (c.samplePath.c_str())).getFileNameWithoutExtension().toStdString();
+    const auto stem = juce::File (lynx::utf8text::toJuce (c.samplePath)).getFileNameWithoutExtension().toStdString();
     auto drum = rack::sliceToDrumRack (c.samplePath, slices, stem.empty() ? c.name : stem, rack::SliceTemplate::gated, to);
     engine.editSong ([channel, patcher = std::move (drum.patcher)] (Song& s) {
         if (channel >= (int) s.channels.size())
@@ -4930,14 +4931,14 @@ void ChannelRackComponent::sliceChannel (int channel)
 {
     const auto& song = engine.getSong();
     const auto& c = song.channels[(std::size_t) channel];
-    const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (c.samplePath.c_str()));
+    const auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (c.samplePath));
 
     if (sample == nullptr || sample->frames() == 0)
         return;
 
     // a spoken .speech sample is cut at its words (FL hands its words to the slicer as a Zero-X grid; round 168b)
     std::vector<float> slices;
-    if (juce::File (juce::String::fromUTF8 (c.samplePath.c_str())).hasFileExtension ("speech") && ! sample->markerStarts.empty())
+    if (juce::File (lynx::utf8text::toJuce (c.samplePath)).hasFileExtension ("speech") && ! sample->markerStarts.empty())
         for (const auto start : sample->markerStarts)
             slices.push_back ((float) ((double) start / (double) sample->frames()));
     else

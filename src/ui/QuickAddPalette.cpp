@@ -1,4 +1,5 @@
 #include "ui/QuickAddPalette.h"
+#include "engine/SafeText.h"
 #include "core/ControlSurface.h"
 #include "core/VideoPlayer.h"
 #include "core/VoltageController.h"
@@ -211,8 +212,8 @@ public:
         instruments.all.push_back ({ "LYNX Soundfont", tr ("built-in"), [this] { targets.addInstrument (sf::makeChannel()); } });
         ensureSoundFontIndex();
         for (const auto& hit : sf::PresetIndex::shared().search ({}, 5000))
-            instruments.all.push_back ({ juce::String::fromUTF8 (hit.presetName.c_str()),
-                                         tr ("SoundFont preset: {0}", { juce::String::fromUTF8 (hit.fontName.c_str()) }) + " " + juce::String::fromUTF8 (hit.category.c_str()),
+            instruments.all.push_back ({ lynx::utf8text::toJuce (hit.presetName),
+                                         tr ("SoundFont preset: {0}", { lynx::utf8text::toJuce (hit.fontName) }) + " " + lynx::utf8text::toJuce (hit.category),
                                          [this, hit] {
                                              auto c = sf::makeChannel (hit.path, hit.bank, hit.program);
                                              c.name = hit.presetName;
@@ -230,8 +231,8 @@ public:
         // LYNX equivalents of well-known third-party effects (the substitutes table): findable by the product's name
         for (const auto& entry : pluginSubstitutes())
             if (! entry.instrument)
-                effects.all.push_back ({ tr ("{0} (LYNX SHARE equivalent of {1})", { juce::String::fromUTF8 (effectInfo (entry.effect).name), juce::String::fromUTF8 (entry.product.c_str()) }),
-                                         tr ("built-in") + " " + juce::String::fromUTF8 (entry.vendor.c_str()),
+                effects.all.push_back ({ tr ("{0} (LYNX SHARE equivalent of {1})", { lynx::utf8text::toJuce (effectInfo (entry.effect).name), lynx::utf8text::toJuce (entry.product) }),
+                                         tr ("built-in") + " " + lynx::utf8text::toJuce (entry.vendor),
                                          [this, entry] { targets.addEffect (makeSubstituteSlot (entry)); } });
 
         // plugins: favourites (Plugin manager) first, each group by name; round 190qi: none hidden in the Plugin manager,
@@ -318,7 +319,7 @@ public:
                     continue;
                 }
                 e.detail = e.name + juce::String::fromUTF8 (" \xc2\xb7 ") + e.detail;
-                e.name = juce::String::fromUTF8 (it->second.c_str());
+                e.name = lynx::utf8text::toJuce (it->second);
                 renamed.push_back (std::move (e));
             }
             std::stable_sort (renamed.begin(), renamed.end(), [] (const Entry& a, const Entry& b) { return a.name.compareNatural (b.name) < 0; });

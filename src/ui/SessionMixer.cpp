@@ -1,4 +1,5 @@
 #include "ui/TextCache.h"
+#include "engine/SafeText.h"
 #include "ui/SessionMixer.h"
 #include "ui/PaintAB.h"
 #include "ui/ReusedPaths.h" // round 190vf
@@ -28,7 +29,7 @@ using Part = SessionMixerComponent::Part;
 constexpr int pad = 5;
 constexpr int maxSendRows = 6; // (more sends stay reachable in the Mixer)
 
-juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String utf8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
 // The reference's dB labels beside a Session meter: 0, 12 ... 60 below 0 dB [SHOT session1.png]; drawn on LYNX's own
 // meter scale (-60 dB at the bottom, +6 dB at the top: core/MeterBallistics.h).

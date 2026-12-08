@@ -1,4 +1,5 @@
 #include "ui/ActionSearch.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include "platform/Paths.h"
@@ -180,9 +181,9 @@ public:
     {
         using lynx::keytext::displayOs;
         using lynx::keytext::keyName;
-        const juce::String keysText[] = { juce::String::fromUTF8 ((keyName (keys::up, displayOs()) + " / " + keyName (keys::down, displayOs())).c_str()),
-                                          juce::String::fromUTF8 (keyName (keys::enter, displayOs()).c_str()),
-                                          juce::String::fromUTF8 (keyName (keys::escape, displayOs()).c_str()) };
+        const juce::String keysText[] = { lynx::utf8text::toJuce ((keyName (keys::up, displayOs()) + " / " + keyName (keys::down, displayOs()))),
+                                          lynx::utf8text::toJuce (keyName (keys::enter, displayOs())),
+                                          lynx::utf8text::toJuce (keyName (keys::escape, displayOs())) };
         std::vector<Part> parts;
         auto rest = tr ("Pick: {0}   Run: {1}   Close: {2}");
         while (rest.isNotEmpty())
@@ -386,11 +387,11 @@ private:
     {
         switch (e.kind)
         {
-            case actionsearch::Kind::action: return juce::String::fromUTF8 (e.where.c_str());
-            case actionsearch::Kind::menu: return juce::String::fromUTF8 (e.where.c_str());
-            case actionsearch::Kind::extra: return tr ("LYNX extras") + " > " + juce::String::fromUTF8 (e.where.c_str());
+            case actionsearch::Kind::action: return lynx::utf8text::toJuce (e.where);
+            case actionsearch::Kind::menu: return lynx::utf8text::toJuce (e.where);
+            case actionsearch::Kind::extra: return tr ("LYNX extras") + " > " + lynx::utf8text::toJuce (e.where);
             case actionsearch::Kind::setting: // (round 190qx: an option shows its page and section)
-                return e.where.empty() ? tr ("Settings") : juce::String::fromUTF8 (e.where.c_str());
+                return e.where.empty() ? tr ("Settings") : lynx::utf8text::toJuce (e.where);
             case actionsearch::Kind::recent: return tr ("Recent projects");
         }
         return {};
@@ -404,14 +405,14 @@ private:
         if (selected)
             g.fillAll (theme::colour::accentMuted);
         const auto keysWidth = juce::jmin (160, width / 5), whereWidth = juce::jmin (200, width / 4);
-        auto text = juce::String::fromUTF8 (e.text.c_str());
+        auto text = lynx::utf8text::toJuce (e.text);
         g.setFont (theme::font (theme::type::body));
         g.setColour (e.enabled ? theme::colour::textPrimary : theme::colour::textDisabled);
         const auto textWidth = width - keysWidth - whereWidth - 24;
         if (! e.state.empty())
         {
             // a switch: its state in a small pill after the name
-            const auto state = juce::String::fromUTF8 (e.state.c_str());
+            const auto state = lynx::utf8text::toJuce (e.state);
             const auto pill = juce::jmin (48, textWidth / 4);
             g.drawText (text, 10, 0, textWidth - pill - 6, height, juce::Justification::centredLeft, true);
             const juce::Rectangle<float> box ((float) (10 + textWidth - pill), (float) height * 0.5f - 8.0f, (float) pill - 4.0f, 16.0f);
@@ -428,7 +429,7 @@ private:
         g.setColour (theme::colour::textSecondary);
         g.drawText (kindTag (e), width - keysWidth - whereWidth - 8, 0, whereWidth, height, juce::Justification::centredLeft, true);
         g.setColour (e.keys.empty() ? theme::colour::textDisabled : theme::colour::textPrimary);
-        g.drawText (e.keys.empty() ? juce::String::fromUTF8 ("\xe2\x80\x94") : juce::String::fromUTF8 (e.keys.c_str()), width - keysWidth, 0, keysWidth - 8, height,
+        g.drawText (e.keys.empty() ? juce::String::fromUTF8 ("\xe2\x80\x94") : lynx::utf8text::toJuce (e.keys), width - keysWidth, 0, keysWidth - 8, height,
                     juce::Justification::centredRight, true);
         // round 190ss (#352): a pinned action shows the pin left of its place
         if (auto& pinned = ActionSearchOverlay::pinnedHook(); pinned != nullptr && pinned (e.id))
@@ -610,7 +611,7 @@ bool ActionSearchOverlay::runSelected()
     actionsearch::noteRun (recentIds(), id);
     juce::StringArray lines;
     for (const auto& r : recentIds())
-        lines.add (juce::String::fromUTF8 (r.c_str()));
+        lines.add (lynx::utf8text::toJuce (r));
     if (! platform::testMode())
         safewrite::replaceWithText (recentFile(), lines.joinIntoString ("\n"));
     if (close)

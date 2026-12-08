@@ -1,4 +1,5 @@
 #include "ui/WorkflowExtras.h"
+#include "engine/SafeText.h"
 #include "engine/PluginSandbox.h" // round 190wx: crash-prone plugins in a separate process
 
 #include <utility>
@@ -930,7 +931,7 @@ bool dropEach (AudioEngine& engine, const juce::StringArray& files, Apply&& appl
         if (r.ok)
             placed (r);
         if (r.ok)
-            ui::postHint ({ tr ("MIDI file {0}: a clip of pattern \"{1}\"", { file.getFileName(), juce::String::fromUTF8 (name.c_str()) }), {} }, 2500);
+            ui::postHint ({ tr ("MIDI file {0}: a clip of pattern \"{1}\"", { file.getFileName(), lynx::utf8text::toJuce (name) }), {} }, 2500);
     }
     return any;
 }
@@ -967,7 +968,7 @@ void showPickerItemMenu (AudioEngine& engine, ClipKind kind, int index, std::fun
     juce::PopupMenu menu;
     if (kind == ClipKind::audio && index >= 0 && index < (int) song.channels.size())
     {
-        const auto name = juce::String::fromUTF8 (song.channels[(std::size_t) index].name.c_str());
+        const auto name = lynx::utf8text::toJuce (song.channels[(std::size_t) index].name);
         menu.addSectionHeader (name);
         menu.addItem (tr ("Delete (its clips and its channel)"), [&engine, index, edited] {
             engine.editSong ([index] (Song& s) { takecleanup::deleteAudioClip (s, index); });
@@ -977,7 +978,7 @@ void showPickerItemMenu (AudioEngine& engine, ClipKind kind, int index, std::fun
     }
     else if (kind == ClipKind::automation && index >= 0 && index < (int) song.automations.size())
     {
-        const auto name = juce::String::fromUTF8 (song.automations[(std::size_t) index].name.c_str());
+        const auto name = lynx::utf8text::toJuce (song.automations[(std::size_t) index].name);
         menu.addSectionHeader (name);
         const auto uses = takecleanup::automationUses (song, index);
         menu.addItem (uses > 0 ? tr ("Delete (with its {0} clips)", { juce::String (uses) }) : tr ("Delete"), [&engine, index, edited] {

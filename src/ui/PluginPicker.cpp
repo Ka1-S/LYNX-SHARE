@@ -1,4 +1,5 @@
 #include "ui/PluginPicker.h"
+#include "engine/SafeText.h"
 
 #include "core/PluginCatalog.h"
 #include "core/PluginPicks.h"
@@ -111,7 +112,7 @@ public:
     juce::Rectangle<int> demoCellNamed (int, const juce::String& name) const override
     {
         for (int i = 0; i < (int) shown.size(); ++i)
-            if (juce::String::fromUTF8 (entries[(std::size_t) shown[(std::size_t) i]].name.c_str()) == name)
+            if (lynx::utf8text::toJuce (entries[(std::size_t) shown[(std::size_t) i]].name) == name)
                 return demoCellBounds (0, i);
         return {};
     }
@@ -311,8 +312,8 @@ public:
             g.setColour (favourite ? theme::colour::accent : theme::colour::textDisabled.withAlpha (0.5f));
             g.setFont (theme::font (theme::type::body));
             textcache::drawText (g, star, juce::Rectangle<int> (0, 0, starWidth, height), juce::Justification::centred);
-            const juce::String cells[] = { juce::String::fromUTF8 (e.shownName().c_str()), juce::String::fromUTF8 (e.vendor.c_str()),
-                                           {}, juce::String::fromUTF8 (e.bits.c_str()),
+            const juce::String cells[] = { lynx::utf8text::toJuce (e.shownName()), lynx::utf8text::toJuce (e.vendor),
+                                           {}, lynx::utf8text::toJuce (e.bits),
                                            picker->categoryText[(std::size_t) entryIndex] };
             for (int i = 0; i < columnCount; ++i)
             {
@@ -365,14 +366,14 @@ public:
                 }, under);
                 x += w + 3;
             };
-            chip (juce::String::fromUTF8 (builds[(std::size_t) first].format.c_str()), true);
+            chip (lynx::utf8text::toJuce (builds[(std::size_t) first].format), true);
             const auto others = (int) builds.size() - 1;
             int drawn = 0;
             for (int i = 0; i < (int) builds.size(); ++i)
             {
                 if (i == first)
                     continue;
-                const auto text = juce::String::fromUTF8 (builds[(std::size_t) i].format.c_str());
+                const auto text = lynx::utf8text::toJuce (builds[(std::size_t) i].format);
                 const auto rest = others - drawn;
                 if (x + widthOf (text) + (rest > 1 ? 24 : 0) > area.getRight())
                 {
@@ -462,7 +463,7 @@ private:
                 case Group::Kind::favourites: name = star + " " + tr ("Favourites"); break;
                 case Group::Kind::recent: name = tr ("Recent"); break;
                 case Group::Kind::category: name = tr (juce::String (r.value)); break;
-                case Group::Kind::vendor: name = juce::String::fromUTF8 (r.value.c_str()); break;
+                case Group::Kind::vendor: name = lynx::utf8text::toJuce (r.value); break;
                 case Group::Kind::heading: break;
             }
             const auto indent = r.kind == Group::Kind::vendor || r.kind == Group::Kind::category ? 16 : 8;
@@ -645,11 +646,11 @@ private:
         juce::Component::SafePointer<PluginPicker> safe (this);
         if (! builtIn)
         {
-            menu.addSectionHeader (juce::String::fromUTF8 (entries[(std::size_t) index].shownName().c_str()));
+            menu.addSectionHeader (lynx::utf8text::toJuce (entries[(std::size_t) index].shownName()));
             const auto picked = pickedBuild (row);
             for (int i = 0; i < (int) builds.size(); ++i)
             {
-                const auto format = juce::String::fromUTF8 (builds[(std::size_t) i].format.c_str());
+                const auto format = lynx::utf8text::toJuce (builds[(std::size_t) i].format);
                 menu.addItem (i == picked ? tr ("Add as {0} (default)", { format }) : tr ("Add as {0}", { format }), [safe, row, i] {
                     if (safe != nullptr)
                         safe->choose (row, i);

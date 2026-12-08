@@ -1,4 +1,5 @@
 #include "core/SampleFiles.h"
+#include "engine/SafeText.h"
 #include "ui/FpcEditor.h"
 #include "ui/FileChoosers.h"
 
@@ -36,14 +37,14 @@ juce::String keyName (int key)
 
 juce::String fileName (const std::string& path)
 {
-    return juce::String::fromUTF8 (path.c_str()).fromLastOccurrenceOf ("\\", false, false).fromLastOccurrenceOf ("/", false, false);
+    return lynx::utf8text::toJuce (path).fromLastOccurrenceOf ("\\", false, false).fromLastOccurrenceOf ("/", false, false);
 }
 
 juce::String text (const std::u16string& s)
 {
     auto t = s;
     t.erase (std::find (t.begin(), t.end(), u'\0'), t.end());
-    return juce::String::fromUTF8 (fpc::toUtf8 (t).c_str());
+    return lynx::utf8text::toJuce (fpc::toUtf8 (t));
 }
 
 // a layer with a sample (the rule of fpcLayerPaths: a path up to its first NUL)
@@ -778,7 +779,7 @@ private:
         if (pad < 0 || pad >= (int) files.size() || layer < 0 || layer >= (int) files[(std::size_t) pad].size())
             return nullptr;
         const auto& file = files[(std::size_t) pad][(std::size_t) layer];
-        return file.empty() ? nullptr : engine.getSampleLibrary().load (juce::String::fromUTF8 (file.c_str()));
+        return file.empty() ? nullptr : engine.getSampleLibrary().load (lynx::utf8text::toJuce (file));
     }
 
     void preview (int pad, int layer)

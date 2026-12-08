@@ -1,4 +1,5 @@
 #include "ui/VfxEditors.h"
+#include "engine/SafeText.h"
 
 #include <algorithm>
 #include <array>
@@ -1218,7 +1219,7 @@ private:
         for (int p = 0; p < 2; ++p)
             pages[(std::size_t) p].setToggleState (p == settings.page, juce::dontSendNotification);
         if (! name.hasKeyboardFocus (true))
-            name.setText (juce::String::fromUTF8 (z.name.c_str()), juce::dontSendNotification);
+            name.setText (lynx::utf8text::toJuce (z.name), juce::dontSendNotification);
         name.setTextToShowWhenEmpty (tr ("Zone {0}", { juce::String (zone + 1) }), theme::colour::textDisabled);
         const auto keyboard = settings.page == 0;
         flag.setButtonText (keyboard ? tr ("Random (the map is a probability)") : tr ("Absolute (the map sets the volume)"));
@@ -2319,7 +2320,7 @@ int errorLine (const std::string& error)
 // The error's last line (type: message)
 juce::String errorSummary (const std::string& error)
 {
-    auto lines = juce::StringArray::fromLines (juce::String::fromUTF8 (error.c_str()));
+    auto lines = juce::StringArray::fromLines (lynx::utf8text::toJuce (error));
     lines.removeEmptyStrings();
     return lines.isEmpty() ? juce::String() : lines[lines.size() - 1].trim();
 }
@@ -2394,7 +2395,7 @@ public:
             t->setColour (juce::TextEditor::backgroundColourId, theme::colour::bg0);
             addChildComponent (t);
         }
-        reference.setText (juce::String::fromUTF8 (vfx::script::apiReference()), false);
+        reference.setText (lynx::utf8text::toJuce (vfx::script::apiReference()), false);
         logHint.setText (tr ("Use print() in the script to write to this log"), juce::dontSendNotification);
         logHint.setFont (theme::font (theme::type::caption));
         logHint.setColour (juce::Label::textColourId, theme::colour::textSecondary);
@@ -2549,7 +2550,7 @@ private:
         for (int k = 0; k < (int) info->controls.size(); ++k)
         {
             const auto& c = info->controls[(std::size_t) k];
-            const auto g = juce::String::fromUTF8 (c.group.c_str());
+            const auto g = lynx::utf8text::toJuce (c.group);
             if (g != group && g.isNotEmpty())
             {
                 Row header;
@@ -2559,13 +2560,13 @@ private:
             group = g;
             Row row;
             row.control = k;
-            row.label = std::make_unique<juce::Label> (juce::String(), juce::String::fromUTF8 (c.label.c_str()));
+            row.label = std::make_unique<juce::Label> (juce::String(), lynx::utf8text::toJuce (c.label));
             row.label->setFont (theme::font (theme::type::small));
             row.label->setJustificationType (juce::Justification::centredRight);
             row.label->setColour (juce::Label::textColourId, theme::colour::textSecondary);
             row.label->setMinimumHorizontalScale (1.0f);
             controls.addAndMakeVisible (*row.label);
-            const auto hint = juce::String::fromUTF8 ((c.hint.empty() ? c.label : c.hint).c_str());
+            const auto hint = lynx::utf8text::toJuce ((c.hint.empty() ? c.label : c.hint));
             using T = vfx::script::Control::Type;
             switch (c.type)
             {
@@ -2581,7 +2582,7 @@ private:
                 {
                     auto box = std::make_unique<juce::ComboBox>();
                     for (int o = 0; o < (int) c.options.size(); ++o)
-                        box->addItem (juce::String::fromUTF8 (c.options[(std::size_t) o].c_str()), o + 1);
+                        box->addItem (lynx::utf8text::toJuce (c.options[(std::size_t) o]), o + 1);
                     box->onChange = [this, k, raw = box.get()] {
                         if (raw->getSelectedId() > 0)
                             setValue (k, raw->getSelectedId() - 1, {});
@@ -2603,7 +2604,7 @@ private:
                 default:
                 {
                     ui::ValueSpec spec;
-                    spec.name = juce::String::fromUTF8 (c.label.c_str());
+                    spec.name = lynx::utf8text::toJuce (c.label);
                     const auto lo = c.type == T::value || c.type == T::surface ? 0.0 : c.minimum;
                     const auto hi = c.type == T::value || c.type == T::surface ? 1.0 : c.maximum;
                     spec.minimum = std::min (lo, hi);
@@ -2704,8 +2705,8 @@ private:
     {
         if (info == nullptr)
             return {};
-        auto title = juce::String::fromUTF8 (info->title.c_str()).trim();
-        auto desc = juce::String::fromUTF8 (info->description.c_str()).trim();
+        auto title = lynx::utf8text::toJuce (info->title).trim();
+        auto desc = lynx::utf8text::toJuce (info->description).trim();
         if (title.isNotEmpty() && desc.isNotEmpty())
             return title + ": " + desc;
         return title + desc;
@@ -2750,7 +2751,7 @@ private:
             {
                 const auto y = outputsTop + 22 + (int) k * 18;
                 g.setColour (theme::colour::textSecondary);
-                g.drawText (juce::String::fromUTF8 (info->outputs[k].c_str()), juce::Rectangle<int> (10, y, 150, 16), juce::Justification::centredLeft, true);
+                g.drawText (lynx::utf8text::toJuce (info->outputs[k]), juce::Rectangle<int> (10, y, 150, 16), juce::Justification::centredLeft, true);
                 const auto bar = juce::Rectangle<float> (166.0f, (float) y + 4.0f, (float) std::max (40, width - 186), 8.0f);
                 g.setColour (theme::colour::bg0);
                 g.fillRoundedRectangle (bar, 3.0f);
@@ -2778,7 +2779,7 @@ private:
             {
                 auto* t = static_cast<juce::TextEditor*> (r.widget.get());
                 if (! t->hasKeyboardFocus (true))
-                    t->setText (juce::String::fromUTF8 (values.texts[(std::size_t) r.control].c_str()), false);
+                    t->setText (lynx::utf8text::toJuce (values.texts[(std::size_t) r.control]), false);
             }
             else
                 r.widget->repaint();
@@ -2808,7 +2809,7 @@ private:
 
     void setEditorText (const std::string& text)
     {
-        document.replaceAllContent (juce::String::fromUTF8 (text.c_str()));
+        document.replaceAllContent (lynx::utf8text::toJuce (text));
         document.clearUndoHistory();
         document.setSavePoint();
         updateButtons();
@@ -2887,7 +2888,7 @@ private:
         if (const auto version = monitor->logVersion(); version != seenLog)
         {
             seenLog = version;
-            auto text = juce::String::fromUTF8 (monitor->log().c_str());
+            auto text = lynx::utf8text::toJuce (monitor->log());
             if (text != log.getText())
             {
                 log.setText (text, false);
@@ -3161,11 +3162,11 @@ private:
     {
         std::vector<PresetEntry> out;
         for (auto& p : vfx::builtInPresets (kind))
-            out.push_back ({ juce::String::fromUTF8 (p.folder.c_str()), juce::String::fromUTF8 (p.name.c_str()), std::move (p.fl), {} });
+            out.push_back ({ lynx::utf8text::toJuce (p.folder), lynx::utf8text::toJuce (p.name), std::move (p.fl), {} });
         const auto roots = findFlStudioRoots();
         if (! roots.data.empty())
         {
-            const auto base = juce::File (juce::String::fromUTF8 (roots.data.c_str())).getChildFile ("Patches/Plugin presets/Effects").getChildFile (vfx::flName (kind));
+            const auto base = juce::File (lynx::utf8text::toJuce (roots.data)).getChildFile ("Patches/Plugin presets/Effects").getChildFile (vfx::flName (kind));
             auto files = base.findChildFiles (juce::File::findFiles, true, "*.fst");
             std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b) { return a.getFullPathName().compareNatural (b.getFullPathName()) < 0; });
             for (const auto& f : files)
@@ -3174,7 +3175,7 @@ private:
                 out.push_back ({ "FL Studio" + (folder.isEmpty() ? juce::String() : " / " + folder), f.getFileNameWithoutExtension(), {}, f });
             }
             // the Sequencer's factory programs are one bank: the state of FL's plugin database entry
-            const auto bank = juce::File (juce::String::fromUTF8 (roots.data.c_str())).getChildFile ("Patches/Plugin database/Effects/Patcher/VFX Sequencer.fst");
+            const auto bank = juce::File (lynx::utf8text::toJuce (roots.data)).getChildFile ("Patches/Plugin database/Effects/Patcher/VFX Sequencer.fst");
             if (kind == vfx::Kind::sequencer && bank.existsAsFile())
                 out.push_back ({ "FL Studio", tr ("Factory bank"), {}, bank });
         }
@@ -3244,7 +3245,7 @@ private:
         const auto p = s ? s->port : 0;
         for (int c = 0; c < (int) song.channels.size(); ++c)
             if (song.channels[(std::size_t) c].instrument == InstrumentKind::plugin)
-                menu.addItem (juce::String::fromUTF8 (song.channels[(std::size_t) c].name.c_str()), true,
+                menu.addItem (lynx::utf8text::toJuce (song.channels[(std::size_t) c].name), true,
                               song.channels[(std::size_t) c].plugin.midiInPort == p, [this, c, p] {
                                   engine.editSong ([c, p] (Song& song) {
                                       auto& in = song.channels[(std::size_t) c].plugin.midiInPort;

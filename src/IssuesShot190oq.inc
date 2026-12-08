@@ -500,7 +500,7 @@
             bool allThere = reopened.has_value();
             if (reopened)
                 for (int i = (int) reopened->channels.size() - 3; i < (int) reopened->channels.size(); ++i)
-                    allThere = allThere && juce::File (juce::String::fromUTF8 (reopened->channels[(std::size_t) i].samplePath.c_str())).existsAsFile();
+                    allThere = allThere && juce::File (lynx::utf8text::toJuce (reopened->channels[(std::size_t) i].samplePath)).existsAsFile();
             check ("#251 the package opens with every sample found", allThere);
             // Project data files (FL): copies, flat, the project untouched
             const auto before = song;
@@ -516,7 +516,7 @@
             const auto imported = projectDir.getChildFile ("Samples").getChildFile ("Imported");
             check ("#251 Collect all (Live): the two outside files copied into Samples/Imported and used from there",
                    collected && r.files == 2 && imported.getChildFile ("Kick.wav").existsAsFile() && imported.getChildFile ("Kick_2.wav").existsAsFile()
-                       && juce::File (juce::String::fromUTF8 (song.channels[song.channels.size() - 3].samplePath.c_str())).isAChildOf (projectDir));
+                       && juce::File (lynx::utf8text::toJuce (song.channels[song.channels.size() - 3].samplePath)).isAChildOf (projectDir));
             check ("#251 ... a file already inside the project folder stays where it is",
                    song.channels.back().samplePath == projectDir.getChildFile ("Audio").getChildFile ("Recorded").getChildFile ("Take 1.wav").getFullPathName().toStdString());
             dir.deleteRecursively();

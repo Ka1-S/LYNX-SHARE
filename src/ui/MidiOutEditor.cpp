@@ -5,6 +5,7 @@
 // stay: "Send to a plugin...", "Automate MIDI controller..." and the list of the plugins its port plays.
 
 #include "ui/ControllerEditors.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <algorithm>
@@ -50,7 +51,7 @@ const char* const gmPrograms[128] = {
     "Guitar Fret Noise", "Breath Noise", "Seashore", "Bird Tweet", "Telephone Ring", "Helicopter", "Applause", "Gunshot"
 };
 
-juce::String utf (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String utf (const std::string& s) { return lynx::utf8text::toJuce (s); }
 juce::String nameOf (const std::string& s) { return utf (s); }
 
 // FL's cog: the glyph an unassigned knob shows instead of a name

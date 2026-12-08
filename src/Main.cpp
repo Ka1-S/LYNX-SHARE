@@ -644,10 +644,10 @@ void onCrash (void* exceptionPointers)
     // JUCE's backtrace (named frames only), then every frame of the faulting thread as module+offset (round 157a: a
     // release LYNX.exe has no symbols, so its own frames were missing from the file)
     // (round 190rp: an abort that is not a heap corruption names what the C library said and gets the emergency save)
-    const auto libraryMessage = juce::String::fromUTF8 (lynx::crashguard::abortMessage()).trim();
+    const auto libraryMessage = lynx::utf8text::toJuce (lynx::crashguard::abortMessage()).trim();
     const auto crashFile = folder.getChildFile ("crash " + stamp + ".txt");
     crashFile.replaceWithText (juce::SystemStats::getStackBacktrace() + "\n--- frames (module+offset)\n"
-                               + juce::String::fromUTF8 (lynx::crashguard::exceptionBacktrace (exceptionPointers).c_str())
+                               + lynx::utf8text::toJuce (lynx::crashguard::exceptionBacktrace (exceptionPointers))
                                + (libraryMessage.isNotEmpty() ? "\n--- C library: " + libraryMessage + " (not a heap corruption: the emergency save is attempted)\n"
                                                               : juce::String()));
     lynx::crashguard::note (("crashed: backtrace in autosave\\crash " + stamp + ".txt").toStdString());
@@ -713,7 +713,7 @@ UncleanCause uncleanCause()
     // likely cause when the session then ended without a word: offer it a separate process too
     for (int i = uncleanSteps.size(); --i >= 0 && cause.editorPlugin.isEmpty();)
         if (const auto editor = lynx::crashreport::parseEditorCrashStep (uncleanSteps[i].toStdString()); ! editor.plugin.empty())
-            cause.editorPlugin = juce::String::fromUTF8 (editor.plugin.c_str());
+            cause.editorPlugin = lynx::utf8text::toJuce (editor.plugin);
     if (crashFile.existsAsFile())
     {
         // the first frames after the crash handler's own (the "--- frames" part lists the faulting thread)
@@ -1015,7 +1015,7 @@ public:
         const auto files = lynx::safety::filesInCommandLine (commandLine.toStdString());
         if (files.empty())
             return;
-        const auto file = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String::fromUTF8 (files.front().c_str()));
+        const auto file = juce::File::getCurrentWorkingDirectory().getChildFile (lynx::utf8text::toJuce (files.front()));
         if (! startupFileHandled) // still starting: openStartupFile takes it, nothing to ask about yet
         {
             fileToOpen = file;
@@ -1155,7 +1155,7 @@ public:
         lynx::sfz::setDecoder ([] (const std::string& path, lynx::sfz::Audio& out) {
             juce::AudioFormatManager formats;
             formats.registerBasicFormats();
-            std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (juce::File (juce::String::fromUTF8 (path.c_str()))));
+            std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (juce::File (lynx::utf8text::toJuce (path))));
             if (reader == nullptr || reader->lengthInSamples <= 0 || reader->lengthInSamples > (1 << 28) || reader->numChannels == 0)
                 return false;
             const auto frames = (int) reader->lengthInSamples;
@@ -1840,7 +1840,7 @@ public:
                 report << "flvstfolder=" << f << "\n";
             report << "dbfiles=" << host.flPluginDatabaseFiles() << " entries=" << (int) host.flPluginDatabase().entries().size() << "\n";
             for (const auto& e : host.flPluginDatabase().entries())
-                report << "  entry: " << juce::String::fromUTF8 (e.name.c_str()) << " | " << juce::String::fromUTF8 (e.path.c_str()) << " | role=" << e.role << "\n";
+                report << "  entry: " << lynx::utf8text::toJuce (e.name) << " | " << lynx::utf8text::toJuce (e.path) << " | role=" << e.role << "\n";
             const auto suggested = host.suggestedFolders();
             for (int k = 0; k < suggested.getNumPaths(); ++k)
                 report << "folder=" << suggested[k].getFullPathName() << "\n";
@@ -1855,9 +1855,9 @@ public:
                         juce::String how;
                         const auto d = host.findForeign (use.plugin, use.instrument, &how);
                         const auto* entry = host.flPluginDatabase().match (use.plugin, use.instrument);
-                        report << "plugin: " << juce::String::fromUTF8 (use.plugin.name.c_str()) << " -> "
+                        report << "plugin: " << lynx::utf8text::toJuce (use.plugin.name) << " -> "
                                << (d ? d->fileOrIdentifier + " (" + how + ")" : juce::String ("not known"))
-                               << (entry != nullptr ? " | fl db: " + juce::String::fromUTF8 (entry->path.c_str()) : juce::String()) << "\n";
+                               << (entry != nullptr ? " | fl db: " + lynx::utf8text::toJuce (entry->path) : juce::String()) << "\n";
                     }
                     const auto uses = lynx::flpForeignPlugins (flp::parseProject ({ static_cast<const std::uint8_t*> (data.getData()), data.getSize() }));
                     const auto candidates = host.filesToScanFor (uses);
@@ -1870,7 +1870,7 @@ public:
                         {
                             juce::String how;
                             const auto d = host.findForeign (use.plugin, use.instrument, &how);
-                            report << "after_scan: " << juce::String::fromUTF8 (use.plugin.name.c_str()) << " -> "
+                            report << "after_scan: " << lynx::utf8text::toJuce (use.plugin.name) << " -> "
                                    << (d ? d->fileOrIdentifier + " (" + how + ")" : juce::String ("not known")) << "\n";
                         }
                     }
@@ -3815,14 +3815,14 @@ public:
                     kinds.push_back (own);
                 // FL's Default preset when the installation has one (the state-backed controls need FL's state)
                 const auto roots = lynx::findFlStudioRoots();
-                const auto presets = juce::File (juce::String::fromUTF8 (roots.data.c_str())).getChildFile ("Patches/Plugin presets/Effects");
+                const auto presets = juce::File (lynx::utf8text::toJuce (roots.data)).getChildFile ("Patches/Plugin presets/Effects");
                 for (const auto kind : kinds)
                 {
                     auto fx = lynx::makeEffectSlot (kind);
                     for (const auto& plugin : lynx::flPluginsForEffect (kind))
                     {
                         juce::MemoryBlock data;
-                        const auto file = presets.getChildFile (juce::String::fromUTF8 (plugin.c_str())).getChildFile ("Default.fst");
+                        const auto file = presets.getChildFile (lynx::utf8text::toJuce (plugin)).getChildFile ("Default.fst");
                         if (file.existsAsFile() && file.loadFileAsData (data))
                         {
                             const auto* bytes = static_cast<const std::uint8_t*> (data.getData());
@@ -4281,7 +4281,7 @@ public:
             const auto json = lynx::crashreporter::buildJson (input, false);
             out.withFileExtension (out.getFileExtension() + ".json").replaceWithText (json);
             const auto error = args.contains ("--dry") ? juce::String() : lynx::crashreporter::sendNow (json);
-            out.replaceWithText ("id=" + juce::String::fromUTF8 (input.id.c_str()) + "\nendpoint=" + lynx::crashreporter::endpoint() + "\nbytes="
+            out.replaceWithText ("id=" + lynx::utf8text::toJuce (input.id) + "\nendpoint=" + lynx::crashreporter::endpoint() + "\nbytes="
                                  + juce::String (json.getNumBytesAsUTF8()) + "\nresult=" + (error.isEmpty() ? juce::String ("OK") : error) + "\n");
             setApplicationReturnValue (error.isEmpty() ? 0 : 1);
             quit();
@@ -4294,7 +4294,7 @@ public:
             // (needs this build's LYNX.pdb next to LYNX.exe — the release's "LYNX-symbols" CI artifact; round 157a)
             const auto i = args.indexOf ("--symbolize");
             const auto text = juce::File (args[i + 1].unquoted()).loadFileAsString();
-            juce::File (args[i + 2].unquoted()).replaceWithText (juce::String::fromUTF8 (lynx::crashguard::symbolizeOwnFrames (text.toStdString()).c_str()));
+            juce::File (args[i + 2].unquoted()).replaceWithText (lynx::utf8text::toJuce (lynx::crashguard::symbolizeOwnFrames (text.toStdString())));
             quit();
             return;
         }
@@ -6323,7 +6323,7 @@ public:
                     ok = lynx::writeFlmCopy (loader.getSong(), out, result, error);
                     report << "bytes=" << (int) result.bytes.size() << "\nsamples=" << (int) result.samples.size() << "\n";
                     for (const auto& l : result.lost)
-                        report << (l.sound ? "sound: " : "other: ") << juce::String::fromUTF8 (l.text.c_str()).replace ("{0}", juce::String::fromUTF8 (l.detail.c_str())) << "\n";
+                        report << (l.sound ? "sound: " : "other: ") << lynx::utf8text::toJuce (l.text).replace ("{0}", lynx::utf8text::toJuce (l.detail)) << "\n";
                 }
             }
             report << "result=" << (ok ? "OK" : "ERROR " + error) << "\n";
@@ -6445,7 +6445,7 @@ public:
             {
                 const auto copy = lynx::olderlynx::forRelease (*song, release);
                 for (const auto& l : copy.lost)
-                    report << (l.sound ? "sound: " : "view: ") << juce::String::fromUTF8 (l.text).replace ("{0}", l.detail) << "\n";
+                    report << (l.sound ? "sound: " : "view: ") << lynx::utf8text::toJuce (l.text).replace ("{0}", l.detail) << "\n";
                 ok = copy.ok && output.replaceWithText (copy.json, false, false, nullptr);
                 if (! copy.ok)
                     error = copy.error;
@@ -6515,9 +6515,9 @@ public:
         const auto startupFile = [] (const juce::String& argument) {
             const auto cwd = juce::File::getCurrentWorkingDirectory();
             const auto path = lynx::safety::fileArgumentPath (argument.unquoted().toStdString(), [&cwd] (const std::string& p) {
-                return cwd.getChildFile (juce::String::fromUTF8 (p.c_str())).exists();
+                return cwd.getChildFile (lynx::utf8text::toJuce (p)).exists();
             });
-            return cwd.getChildFile (juce::String::fromUTF8 (path.c_str()));
+            return cwd.getChildFile (lynx::utf8text::toJuce (path));
         };
         {
             std::vector<std::string> unquoted;
@@ -6800,9 +6800,9 @@ public:
     {
         juce::StringArray names;
         for (const auto& name : lynx::startupguard::setAsideFiles())
-            if (const auto file = folder.getChildFile (juce::String::fromUTF8 (name.c_str())); file.existsAsFile())
+            if (const auto file = folder.getChildFile (lynx::utf8text::toJuce (name)); file.existsAsFile())
             {
-                const auto aside = folder.getChildFile (juce::String::fromUTF8 (lynx::startupguard::setAsideName (name).c_str()));
+                const auto aside = folder.getChildFile (lynx::utf8text::toJuce (lynx::startupguard::setAsideName (name)));
                 aside.deleteFile();
                 if (file.moveFileTo (aside))
                     names.add (aside.getFileName());
@@ -6815,7 +6815,7 @@ public:
     // <when>" inside it; nothing is deleted. Returns that folder's name ("" when nothing moved).
     static juce::String moveForCleanStart (const juce::File& folder, const juce::String& when)
     {
-        const auto target = folder.getChildFile (juce::String::fromUTF8 (lynx::startupguard::cleanStartFolder (when.toStdString()).c_str()));
+        const auto target = folder.getChildFile (lynx::utf8text::toJuce (lynx::startupguard::cleanStartFolder (when.toStdString())));
         auto moved = 0;
         for (const auto& entry : folder.findChildFiles (juce::File::findFilesAndDirectories, false, "*"))
         {
@@ -6967,8 +6967,8 @@ public:
         {
             // Options › Theme › Startup sound (issue #12): the user's file, else (or when it can't be read) LYNX's own
             std::shared_ptr<const lynx::SampleData> sound;
-            if (const auto& own = lynx::themeui::current().startupSound; ! own.empty() && juce::File (juce::String::fromUTF8 (own.c_str())).existsAsFile())
-                sound = engine->getSampleLibrary().load (juce::String::fromUTF8 (own.c_str()));
+            if (const auto& own = lynx::themeui::current().startupSound; ! own.empty() && juce::File (lynx::utf8text::toJuce (own)).existsAsFile())
+                sound = engine->getSampleLibrary().load (lynx::utf8text::toJuce (own));
             if (sound == nullptr && startupSampleJob.valid())
                 sound = startupSampleJob.get();
             engine->previewSample (sound != nullptr ? sound : lynx::makeStartupSample());
@@ -7143,7 +7143,7 @@ public:
         if (action == lynx::crashreport::Action::sendSilently)
         {
             const auto input = lynx::crashreporter::makeInput (session, session.kind(), devices);
-            lynx::crashreporter::send (lynx::crashreporter::buildJson (input, false), juce::String::fromUTF8 (input.id.c_str()));
+            lynx::crashreporter::send (lynx::crashreporter::buildJson (input, false), lynx::utf8text::toJuce (input.id));
             message << "\n\n" << lynx::tr ("A crash report is being sent to help fix it (Options > General settings > Crash reports).");
         }
         if (separatePlugin.isNotEmpty())
@@ -8531,7 +8531,7 @@ private:
                 }
                 return "OK (" + juce::String (checks) + " checks)";
             }
-            catch (const std::exception& e) { return "ERROR " + juce::String::fromUTF8 (e.what()); }
+            catch (const std::exception& e) { return "ERROR " + lynx::utf8text::toJuce (e.what()); }
         }();
 
         // Hosted state access and processing share a per-instance lock, including fixed blocks and deferred resets.
@@ -8658,7 +8658,7 @@ private:
                 }
                 return "OK (" + juce::String (checks) + " checks)";
             }
-            catch (const std::exception& e) { return "ERROR " + juce::String::fromUTF8 (e.what()); }
+            catch (const std::exception& e) { return "ERROR " + lynx::utf8text::toJuce (e.what()); }
         }();
 
         const auto hostedStateContentionResult = lynx::pluginStateContentionSelfTest();
@@ -8769,7 +8769,7 @@ private:
                 const auto song = project.existsAsFile() ? lynx::ProjectFile::load (project, packageError) : std::nullopt;
                 if (song && ! song->channels.empty())
                 {
-                    const juce::File back (juce::String::fromUTF8 (song->channels.back().samplePath.c_str()));
+                    const juce::File back (lynx::utf8text::toJuce (song->channels.back().samplePath));
                     packageOk = back.existsAsFile() && back.isAChildOf (project.getParentDirectory()) && back.getSize() == wav.getSize();
                 }
             }
@@ -8851,7 +8851,7 @@ private:
             const std::vector<lynx::sessionpack::RenderItem> items { { false, hitChannel, false, "Hit", "Test" } };
             const auto renderedOk = guest != nullptr && lynx::sessionpack::render (host, items, 44100.0, dir.getChildFile ("stems"), "Host", rendered, {}, e)
                                     && rendered.size() == 1 && rendered[0].standIns.size() == 2
-                                    && juce::File (juce::String::fromUTF8 (rendered[0].standIns[0].path.c_str())).getSize() > 1000;
+                                    && juce::File (lynx::utf8text::toJuce (rendered[0].standIns[0].path)).getSize() > 1000;
             if (renderedOk)
                 lynx::sessionpack::apply (host, rendered);
             lynx::sessionpack::Manifest m;
@@ -8867,10 +8867,10 @@ private:
             if (opened && opened->corrupt.isEmpty())
             {
                 const auto& g = opened->song;
-                const juce::File sample (juce::String::fromUTF8 (g.channels[(std::size_t) hitChannel].samplePath.c_str()));
+                const juce::File sample (lynx::utf8text::toJuce (g.channels[(std::size_t) hitChannel].samplePath));
                 openOk = g.session.me == 2 && g.projectId == host.projectId && g.channels[(std::size_t) hitChannel].uid == host.channels[(std::size_t) hitChannel].uid
                          && sample.existsAsFile() && sample.isAChildOf (opened->folder) && g.channels[(std::size_t) hitChannel].standIns.size() == 2
-                         && juce::File (juce::String::fromUTF8 (g.channels[(std::size_t) hitChannel].standIns[1].path.c_str())).existsAsFile();
+                         && juce::File (lynx::utf8text::toJuce (g.channels[(std::size_t) hitChannel].standIns[1].path)).existsAsFile();
                 // the guest adds a channel and a pattern of his own, sends his part back
                 auto copy = g;
                 lynx::ChannelDef mine;
@@ -8904,7 +8904,7 @@ private:
                     const auto report = lynx::parts::merge (host, partOpened->song, 2);
                     const auto& added = host.channels.back();
                     mergeOk = report.ok && report.channels >= 1 && added.name == "Ana's hit" && lynx::uids::tagOf (added.uid) == 2
-                              && juce::File (juce::String::fromUTF8 (added.samplePath.c_str())).isAChildOf (dir.getChildFile ("Session media/Ana"))
+                              && juce::File (lynx::utf8text::toJuce (added.samplePath)).isAChildOf (dir.getChildFile ("Session media/Ana"))
                               && host.channels[(std::size_t) hitChannel].name == "Hit";
                 }
             }
@@ -8950,12 +8950,12 @@ private:
                 const auto media = dir.getChildFile ("Session media/Evil");
                 mergeOk = evilOpened && lynx::sessionpack::adoptMedia (evilOpened->song, media, e)
                           && std::none_of (evilOpened->song.channels.begin(), evilOpened->song.channels.end(), [&] (const lynx::ChannelDef& ch) {
-                                 return juce::File (juce::String::fromUTF8 (ch.samplePath.c_str())) == secret
-                                        || std::any_of (ch.zones.begin(), ch.zones.end(), [&] (const lynx::SampleZone& z) { return juce::File (juce::String::fromUTF8 (z.path.c_str())) == secret; });
+                                 return juce::File (lynx::utf8text::toJuce (ch.samplePath)) == secret
+                                        || std::any_of (ch.zones.begin(), ch.zones.end(), [&] (const lynx::SampleZone& z) { return juce::File (lynx::utf8text::toJuce (z.path)) == secret; });
                              })
                           && evilOpened->song.channels.back().patcher.nodes.size() == 2
-                          && juce::File (juce::String::fromUTF8 (evilOpened->song.channels.back().patcher.nodes[0].channel.samplePath.c_str())) != secret
-                          && juce::File (juce::String::fromUTF8 (evilOpened->song.channels.back().patcher.nodes[1].effect.samplePath.c_str())) != secret
+                          && juce::File (lynx::utf8text::toJuce (evilOpened->song.channels.back().patcher.nodes[0].channel.samplePath)) != secret
+                          && juce::File (lynx::utf8text::toJuce (evilOpened->song.channels.back().patcher.nodes[1].effect.samplePath)) != secret
                           && evilOpened->song.mixer[1].recordTo.empty()
                           && media.findChildFiles (juce::File::findFiles, true).isEmpty();
                 if (! mergeOk && e.isEmpty())
@@ -9000,7 +9000,7 @@ private:
                 mergeOk = evilOpened && evilOpened->folder == folder && evilOpened->corrupt.contains ("secret.wav")
                           && lynx::sessionpack::adoptMedia (evilOpened->song, media, e) && evilOpened->song.channels.size() >= 2
                           && std::none_of (evilOpened->song.channels.begin(), evilOpened->song.channels.end(), [&] (const lynx::ChannelDef& ch) {
-                                 const auto p = juce::String::fromUTF8 (ch.samplePath.c_str());
+                                 const auto p = lynx::utf8text::toJuce (ch.samplePath);
                                  return p == climb || p == dotted || (juce::File::isAbsolutePath (p) && juce::File (p) == secret);
                              })
                           && media.findChildFiles (juce::File::findFiles, true).isEmpty();
@@ -9019,7 +9019,7 @@ private:
         juce::String wavpack = "NO_FL";
         {
             const auto roots = lynx::findFlStudioRoots();
-            const auto packs = juce::File (juce::String::fromUTF8 (roots.data.c_str())).getChildFile ("Patches/Packs");
+            const auto packs = juce::File (lynx::utf8text::toJuce (roots.data)).getChildFile ("Patches/Packs");
             const auto found = packs.isDirectory() ? packs.findChildFiles (juce::File::findFiles, true, "*.wv") : juce::Array<juce::File> {};
             if (! found.isEmpty())
             {
@@ -9257,7 +9257,7 @@ private:
                 same = a.instrument == b.instrument && a.pluginState == b.pluginState && a.samplePath == b.samplePath && a.zones.size() == b.zones.size()
                        && a.modelParams.size() == b.modelParams.size();
                 if (! same)
-                    nativesResult = "ERROR channel " + juce::String::fromUTF8 (a.name.c_str());
+                    nativesResult = "ERROR channel " + lynx::utf8text::toJuce (a.name);
             }
             for (std::size_t i = 0; same && i < song.mixer[2].effects.size(); ++i)
             {
@@ -9331,7 +9331,7 @@ private:
                 if (! (player.renderOffline (1.0, 48000.0) > 1.0e-4f))
                 {
                     ++nativesSilent;
-                    silentNames.add (juce::String::fromUTF8 (song.channels[i].name.c_str()));
+                    silentNames.add (lynx::utf8text::toJuce (song.channels[i].name));
                 }
             }
             toneWav.deleteFile();
@@ -14193,7 +14193,7 @@ private:
                 *cost = timed ([&engine] { lynx::NativeEffectWindows::open (engine, 1, 0); });
                 lynx::NativeEffectWindows::closeAll();
             }
-            line ("effect " + juce::String::fromUTF8 (lynx::effectInfo (kind).name), a, b);
+            line ("effect " + lynx::utf8text::toJuce (lynx::effectInfo (kind).name), a, b);
         }
         for (int k = 0; natives && k <= (int) lynx::InstrumentKind::soundfont; ++k)
         {
@@ -14368,7 +14368,7 @@ private:
                         for (const auto until = now() + 1500; now() < until && lynx::crashguard::lastHangFile() == before;)
                             std::this_thread::sleep_for (std::chrono::milliseconds (20));
                         lynx::crashguard::stopHangWatch();
-                        const juce::File hang (juce::String::fromUTF8 (lynx::crashguard::lastHangFile().c_str()));
+                        const juce::File hang (lynx::utf8text::toJuce (lynx::crashguard::lastHangFile()));
                         const auto text = hang.loadFileAsString();
                         const auto frames = juce::StringArray::fromLines (text).size() - 2;
                        #if JUCE_WINDOWS
@@ -14377,7 +14377,7 @@ private:
                         const auto hangOk = lynx::crashguard::lastHangFile() != before && hang.existsAsFile() && frames >= 3;
                        #endif
                         report << "hang watch: " << (hangOk ? "OK" : "FAIL") << " (" << hang.getFileName() << ", " << frames << " lines"
-                               << (before.empty() ? juce::String() : "; a step stalled > 5 s earlier: " + juce::String::fromUTF8 (before.c_str())) << ")\n";
+                               << (before.empty() ? juce::String() : "; a step stalled > 5 s earlier: " + lynx::utf8text::toJuce (before)) << ")\n";
                         ok = ok && hangOk;
                     }
                     report << "windows opened: " << opened << ", paints: " << painted << "\nresult=" << (ok ? "OK" : "FAIL") << "\n";
@@ -14467,7 +14467,7 @@ private:
 
             for (const auto& [variant, makeSong] : variants)
             {
-                const auto label = juce::String::fromUTF8 (info.name) + " / " + variant;
+                const auto label = lynx::utf8text::toJuce (info.name) + " / " + variant;
                 steps.push_back ({ label + ": open", [test, &engine, label, makeSong = makeSong] {
                                       auto song = makeSong();
                                       if (! song)
@@ -14520,7 +14520,7 @@ private:
                                           // a real font when FL's is there; NaN / huge / truncated settings
                                           const auto& roots = lynx::flStudioAccess().roots;
                                           if (! roots.data.empty())
-                                              song.channels.back().samplePath = (juce::File (juce::String::fromUTF8 (roots.data.c_str()))
+                                              song.channels.back().samplePath = (juce::File (lynx::utf8text::toJuce (roots.data))
                                                                                      .getChildFile ("Patches/Soundfonts/STR_Ensemble.sf2"))
                                                                                     .getFullPathName().toStdString();
                                           if (variant == "odd settings")
@@ -22209,7 +22209,7 @@ private:
                         const auto& path = s.channels[(std::size_t) take].samplePath;
                         lynx::takes::readWav (path, audio, &takeRate);
                         const auto frames = audio.empty() ? (juce::int64) 0 : (juce::int64) audio[0].size();
-                        step ("take=" + juce::String::fromUTF8 (path.c_str()) + " frames " + juce::String (frames) + " (" + juce::String ((double) frames / rate, 3)
+                        step ("take=" + lynx::utf8text::toJuce (path) + " frames " + juce::String (frames) + " (" + juce::String ((double) frames / rate, 3)
                               + " s of " + juce::String (seconds, 1) + " s played) lost " + juce::String (engine->getLostRecordingFrames()));
                         // the clicks in the file (peaks above -12 dBFS, one per 1/8 s at most)
                         std::vector<juce::int64> peaks;
@@ -22724,7 +22724,7 @@ private:
         juce::File take;
         for (const auto& c : engine->getSong().channels)
             if (c.instrument == lynx::InstrumentKind::audioClip)
-                take = juce::File (juce::String::fromUTF8 (c.samplePath.c_str()));
+                take = juce::File (lynx::utf8text::toJuce (c.samplePath));
         if (! take.existsAsFile())
             return text + "\n  recording: no take (" + engine->getLastRecordingError() + ")\n";
         target.deleteFile();
@@ -22772,7 +22772,7 @@ private:
                 if (c.instrument == lynx::InstrumentKind::sampler || c.instrument == lynx::InstrumentKind::audioClip)
                 {
                     ++samplers;
-                    samplersLoaded += offline.getSampleLibrary().load (juce::String::fromUTF8 (c.samplePath.c_str())) != nullptr;
+                    samplersLoaded += offline.getSampleLibrary().load (lynx::utf8text::toJuce (c.samplePath)) != nullptr;
                 }
 
             const juce::File output (outputPath);
@@ -23895,7 +23895,7 @@ private:
             const auto& ch = engine.getSong().channels;
             check ("gw_open_in_new_named_after_sample", ch.size() >= 3 && ch[1].name == "Basic 808 Clap #2" && ch[2].name == "Basic 808 Clap #3"
                                                               && ch[1].instrument == lynx::InstrumentKind::fruityslicer && ch[2].instrument == lynx::InstrumentKind::slicex,
-                   ch.size() >= 3 ? juce::String::fromUTF8 (ch[1].name.c_str()) + " | " + juce::String::fromUTF8 (ch[2].name.c_str()) : juce::String ((int) ch.size()));
+                   ch.size() >= 3 ? lynx::utf8text::toJuce (ch[1].name) + " | " + lynx::utf8text::toJuce (ch[2].name) : juce::String ((int) ch.size()));
             wav.getParentDirectory().deleteRecursively();
 
             // the mixer's two boxes (live check 190gu B4): "Insert multiple..." asks "Number of tracks to add" (1),
@@ -24879,7 +24879,7 @@ private:
             const auto* clip = ok ? &song.playlist.back() : nullptr;
             check ("automate_volume_clip", ok && clip->kind == lynx::ClipKind::automation && clip->track == 3 && clip->start == 4 * lynx::ppq
                                                 && clip->length == 2 * lynx::ppq,
-                   ok ? juce::String::fromUTF8 (song.automations.back().name.c_str()) : juce::String());
+                   ok ? lynx::utf8text::toJuce (song.automations.back().name) : juce::String());
             engine.undo();
             check ("automate_undo", engine.getSong().automations.size() == before);
             // Preview: the clip's own audio (FL plays it through its channel); LYNX renders it for the preview output
@@ -25173,7 +25173,7 @@ private:
             check ("dx10_load_click", menu.has_value() && click (*menu, "My FM Bell"));
             check ("dx10_loaded_identical", sameSound (channel (0), mine) && channel (0).pluginState == mine.pluginState);
             check ("dx10_loaded_name_and_insert", channel (0).name == "My FM Bell" && channel (0).mixerTrack == 1,
-                   juce::String::fromUTF8 (channel (0).name.c_str()));
+                   lynx::utf8text::toJuce (channel (0).name));
             check ("dx10_project_changed", engine.isModified());
             engine.undo();
             check ("dx10_one_undo_step", ! sameSound (channel (0), mine));
@@ -25397,7 +25397,7 @@ private:
             // CTL-4: Remove sample renames the channel "Sampler"
             lynx::samplerFileRowPress (f, 3);
             check ("remove_sample_renames", engine.getSong().channels[0].name == "Sampler" && engine.getSong().channels[0].samplePath.empty(),
-                   juce::String::fromUTF8 (engine.getSong().channels[0].name.c_str()));
+                   lynx::utf8text::toJuce (engine.getSong().channels[0].name));
             lynx::samplerPageTurn (f, "show", 0.0);
             check ("no_sample_content_greyed", lynx::samplerPageQuery (f, "keepOnDisk") == "0" && lynx::samplerPageQuery (f, "resample") == "0");
             shoot (f, "sampler-removed");
@@ -25472,8 +25472,8 @@ private:
             const auto again = playlist.getClipMenuForSnapshot (clipIndex);
             const auto* automate2 = findSub (again, lynx::tr ("Automate"));
             check ("automate_second_is_2", automate2 != nullptr && click (*automate2, lynx::tr ("Volume"))
-                                               && juce::String::fromUTF8 (engine.getSong().automations.back().name.c_str()).endsWith (" #2"),
-                   juce::String::fromUTF8 (engine.getSong().automations.back().name.c_str()));
+                                               && lynx::utf8text::toJuce (engine.getSong().automations.back().name).endsWith (" #2"),
+                   lynx::utf8text::toJuce (engine.getSong().automations.back().name));
             // PL-7: Fade in / out curve
             const auto* fadeIn = findSub (menu, lynx::tr ("Fade in curve"));
             const auto* fadeOut = findSub (menu, lynx::tr ("Fade out curve"));
@@ -25854,7 +25854,7 @@ private:
             const auto ok = song.automations.size() == before + 1 && song.automations.back().target.kind == lynx::AutomationTargetKind::channelAdjust
                             && song.automations.back().target.param == lynx::leveladjust::volume && song.automations.back().target.index == vox
                             && std::abs (song.automations.back().points[0].value - 0.5f) < 1.0e-6f;
-            check ("automate_volume_is_level_adjust", ok, ok ? juce::String::fromUTF8 (song.automations.back().name.c_str()) : juce::String());
+            check ("automate_volume_is_level_adjust", ok, ok ? lynx::utf8text::toJuce (song.automations.back().name) : juce::String());
             engine.undo();
             engine.dispatchPendingMessages();
         }
@@ -25878,8 +25878,8 @@ private:
             engine.dispatchPendingMessages();
             const auto& xsong = engine.getSong();
             const auto xok = made && ! xsong.automations.empty() && xsong.automations.back().links.size() == 2
-                             && juce::String::fromUTF8 (xsong.automations.back().name.c_str()).endsWith (" to Vox 2 crossfade");
-            check ("crossfade_with_makes_the_clip", xok, xok ? juce::String::fromUTF8 (xsong.automations.back().name.c_str()) : juce::String());
+                             && lynx::utf8text::toJuce (xsong.automations.back().name).endsWith (" to Vox 2 crossfade");
+            check ("crossfade_with_makes_the_clip", xok, xok ? lynx::utf8text::toJuce (xsong.automations.back().name) : juce::String());
             if (made)
                 engine.undo();
             engine.undo();
@@ -26139,7 +26139,7 @@ private:
             ui.commitSongNotes();
             const auto& s = offline.getSong();
             check ("Marker at playhead stamps the line [11.3] and adds one marker",
-                   juce::String::fromUTF8 (s.info.comments.c_str()).contains ("[11.3] I keep driving") && s.markers().size() == markersBefore + 1);
+                   lynx::utf8text::toJuce (s.info.comments).contains ("[11.3] I keep driving") && s.markers().size() == markersBefore + 1);
             // (no audio device here: the seek is the request the audio thread takes at its next block)
             const auto& seek = offline.getTransport().seekRequest;
             check ("clicking the stamped line moves the playhead to bar 7", panel->jumpToLineForSnapshot (4) && std::abs (seek.load() - 6.0 * bar) < 1.0);
@@ -26154,7 +26154,7 @@ private:
             const auto back = lynx::ProjectFile::fromJson (json, error);
             check ("lyrics round-trip through .lynx (the Comments field)", back.has_value() && back->info.comments == offline.getSong().info.comments);
             const auto text = lynx::lyrics::exportText (offline.getSong(), lynx::lyrics::Stamps::times);
-            juce::File (prefix + "-lyrics-export.txt").replaceWithText (juce::String::fromUTF8 (text.c_str()));
+            juce::File (prefix + "-lyrics-export.txt").replaceWithText (lynx::utf8text::toJuce (text));
             check ("export as text with times", text.find ("[0:") != std::string::npos);
             panel->showForSnapshot ({}, 6.5 * bar);
         }
@@ -26182,7 +26182,7 @@ private:
                 ui.showLyrics (false);
             shoot (ui, "lyrics-simple");
             ui.hideLyrics();
-            check ("closing the panel keeps the text", juce::String::fromUTF8 (offline.getSong().info.comments.c_str()).contains ("Night drive, night drive"));
+            check ("closing the panel keeps the text", lynx::utf8text::toJuce (offline.getSong().info.comments).contains ("Night drive, night drive"));
 
             // ---- 4. Clean voice: on a voice track, from the track's menu
             lynx::simpletracks::Result voice;
@@ -26419,7 +26419,7 @@ private:
             const auto entries = lynx::versionEntries (context);
             const auto label = [&] (const juce::String& startsWith, const char* text) {
                 for (const auto& e : entries)
-                    if (juce::String::fromUTF8 (e.name.c_str()).startsWith (startsWith))
+                    if (lynx::utf8text::toJuce (e.name).startsWith (startsWith))
                     {
                         lynx::setVersionLabel (context, e, text);
                         return;
@@ -27297,7 +27297,7 @@ private:
             if (ok && juce::File (outputPath).hasFileExtension ("m4a;aac") && ! lynx::aac::available())
             {
                 ok = false;
-                error = juce::String::fromUTF8 (lynx::aac::unavailableReason().c_str());
+                error = lynx::utf8text::toJuce (lynx::aac::unavailableReason());
             }
 
             if (ok)
@@ -27361,7 +27361,7 @@ private:
                 auto joined = [] (const std::map<std::string, int>& items) {
                     juce::StringArray names;
                     for (const auto& [name, count] : items)
-                        names.add (juce::String::fromUTF8 (name.c_str()) + "x" + juce::String (count));
+                        names.add (lynx::utf8text::toJuce (name) + "x" + juce::String (count));
                     return names.joinIntoString (", ");
                 };
                 const auto& importReport = loader.getImportReport();
@@ -27376,8 +27376,8 @@ private:
                 for (const auto& line : loader.getMatchedPlugins())
                     report << "plugin_found=" << line << "\n";
                 for (const auto& m : loader.getMissingPluginDetails())
-                    report << "plugin_missing=" << juce::String::fromUTF8 (m.name.c_str()) << " -> "
-                           << juce::String::fromUTF8 (m.replacement.c_str()).replace ("{0}", juce::String::fromUTF8 (m.replacementArg.c_str())) << "\n";
+                    report << "plugin_missing=" << lynx::utf8text::toJuce (m.name) << " -> "
+                           << lynx::utf8text::toJuce (m.replacement).replace ("{0}", lynx::utf8text::toJuce (m.replacementArg)) << "\n";
                 {
                     const auto& song = loader.getSong();
                     for (std::size_t t = 0; t < song.mixer.size(); ++t)
@@ -27391,8 +27391,8 @@ private:
                             report << " send>" << s.target << "@" << juce::String (s.level, 3);
                         report << " |";
                         for (const auto& fx : track.effects)
-                            report << " [" << (fx.kind == lynx::EffectKind::plugin ? juce::String::fromUTF8 (fx.plugin.name.c_str())
-                                                                                 : juce::String::fromUTF8 (lynx::effectInfo (fx.kind).name))
+                            report << " [" << (fx.kind == lynx::EffectKind::plugin ? lynx::utf8text::toJuce (fx.plugin.name)
+                                                                                 : lynx::utf8text::toJuce (lynx::effectInfo (fx.kind).name))
                                    << (fx.isSubstitute() ? " (substitute)" : "") << (fx.enabled ? "" : " off")
                                    << (fx.mix < 0.999f ? " mix=" + juce::String (fx.mix, 2) : juce::String()) << "]";
                         report << "\n";
@@ -27421,7 +27421,7 @@ private:
                 if (ok && job.getPeak() <= 0.001f)
                 {
                     ok = false;
-                    error = juce::String::fromUTF8 (lynx::exportsilence::reason (loader.getSong(), patternOnly).c_str());
+                    error = lynx::utf8text::toJuce (lynx::exportsilence::reason (loader.getSong(), patternOnly));
                 }
             }
         }
@@ -27527,7 +27527,7 @@ private:
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         int kindIndex = -1;
         for (int k = 0; k <= (int) lynx::lastEffectKind; ++k)
-            if (juce::String::fromUTF8 (lynx::effectInfo ((lynx::EffectKind) k).name).equalsIgnoreCase (effectName))
+            if (lynx::utf8text::toJuce (lynx::effectInfo ((lynx::EffectKind) k).name).equalsIgnoreCase (effectName))
                 kindIndex = k;
         if (kindIndex < 0)
         {
@@ -27919,7 +27919,7 @@ private:
             if (kind == K::lovePhilter || kind == K::distructor)
             {
                 const auto roots = lynx::findFlStudioRoots();
-                const auto file = juce::File (juce::String::fromUTF8 (roots.data.c_str()))
+                const auto file = juce::File (lynx::utf8text::toJuce (roots.data))
                                       .getChildFile ("Patches/Plugin presets/Effects")
                                       .getChildFile (kind == K::lovePhilter ? "Fruity Love Philter/Default.fst" : "Distructor/Default.fst");
                 juce::MemoryBlock bytes;
@@ -28323,7 +28323,7 @@ private:
                     s.channels.push_back (*osc);
                     generator = (int) s.channels.size() - 1;
                 }
-                if (const juce::File kick (juce::String::fromUTF8 (fl.roots.data.c_str()) + "/Patches/Packs/Drums/Kicks/808 Kick.wav"); kick.existsAsFile())
+                if (const juce::File kick (lynx::utf8text::toJuce (fl.roots.data) + "/Patches/Packs/Drums/Kicks/808 Kick.wav"); kick.existsAsFile())
                 {
                     lynx::ChannelDef d; // FL's Sampler with a kick, as FL's default channel (the Sample, Envelope and Misc tabs)
                     d.instrument = lynx::InstrumentKind::sampler;
@@ -28437,7 +28437,7 @@ private:
             out.createDirectory();
             lynx::AudioEngine offline (false);
             const auto roots = lynx::findFlStudioRoots();
-            const auto presets = juce::File (juce::String::fromUTF8 (roots.data.c_str())).getChildFile ("Patches/Plugin presets/Effects");
+            const auto presets = juce::File (lynx::utf8text::toJuce (roots.data)).getChildFile ("Patches/Plugin presets/Effects");
 
             auto kinds = lynx::plugui::flLayoutKinds();
             kinds.push_back (lynx::EffectKind::maximus); // Soundgoodizer (below)
@@ -28447,7 +28447,7 @@ private:
             kinds.push_back (lynx::EffectKind::ridgeStrip); // round 145: the second pass shows the Vocal strip voicing
             kinds.push_back (lynx::EffectKind::ridgeStrip); // round 165: the third pass shows the E console voicing
             kinds.push_back (lynx::EffectKind::compressor); // round 152: the RComp role's panel (vintage voicing, RComp ranges)
-            const auto database = juce::File (juce::String::fromUTF8 (roots.data.c_str())).getChildFile ("Patches/Plugin database/Effects");
+            const auto database = juce::File (lynx::utf8text::toJuce (roots.data)).getChildFile ("Patches/Plugin database/Effects");
 
             auto maximusPasses = 0; // Maximus has its own page (first pass); the second pass shows Soundgoodizer
             auto ridgePasses = 0;
@@ -28464,10 +28464,10 @@ private:
                 juce::String name (lynx::effectInfo (kind).name);
                 for (const auto& plugin : lynx::flPluginsForEffect (kind))
                 {
-                    const auto dir = presets.getChildFile (juce::String::fromUTF8 (plugin.c_str()));
+                    const auto dir = presets.getChildFile (lynx::utf8text::toJuce (plugin));
                     auto file = dir.getChildFile ("Default.fst");
                     if (! file.existsAsFile()) // plugins without presets: their entry of FL's plugin database
-                        for (const auto& f : database.findChildFiles (juce::File::findFiles, true, juce::String::fromUTF8 (plugin.c_str()) + ".fst"))
+                        for (const auto& f : database.findChildFiles (juce::File::findFiles, true, lynx::utf8text::toJuce (plugin) + ".fst"))
                             file = f;
                     if (only.isNotEmpty() && onlyPreset.isNotEmpty())
                         file = juce::File (onlyPreset);
@@ -28490,14 +28490,14 @@ private:
                                 fx.flOrigin.plugin = plugin;
                         }
                     }
-                    name = juce::String::fromUTF8 (plugin.c_str());
+                    name = lynx::utf8text::toJuce (plugin);
                     break;
                 }
 
                 if (kind == lynx::EffectKind::maximus && ++maximusPasses == 2) // Soundgoodizer: preset A of the installation, Amount 60 %
                 {
                     juce::MemoryBlock data;
-                    juce::File (juce::String::fromUTF8 (roots.factoryData.c_str())).getChildFile ("Plugins/Fruity/Effects/Soundgoodizer/Data/Presets/a.dat").loadFileAsData (data);
+                    juce::File (lynx::utf8text::toJuce (roots.factoryData)).getChildFile ("Plugins/Fruity/Effects/Soundgoodizer/Data/Presets/a.dat").loadFileAsData (data);
                     lynx::maximusfx::Blob blob;
                     blob.build = lynx::hlfx::MaximusBuild::soundgoodizer;
                     blob.mix = 600;
@@ -28765,7 +28765,7 @@ private:
             }
 
             // generators in FL's arrangement: the channel's plugin page with the FL preset's settings
-            const auto generators = juce::File (juce::String::fromUTF8 (roots.data.c_str())).getChildFile ("Patches/Plugin presets/Generators");
+            const auto generators = juce::File (lynx::utf8text::toJuce (roots.data)).getChildFile ("Patches/Plugin presets/Generators");
             for (auto [folder, preset] : std::vector<std::pair<const char*, const char*>> { { "3x Osc", "Default.fst" }, { "FL Keys", "Grand Piano.fst" }, { "BooBass", "" }, { "Sytrus", "Default.fst" }, { "Harmor", "Default.fst" } })
             {
                 juce::MemoryBlock data;
@@ -28821,7 +28821,7 @@ private:
                         return std::vector<std::uint8_t> (b, b + block.getSize());
                     };
                     options.saveEmbedded = [out] (const std::vector<std::uint8_t>& wav, const std::string& name) {
-                        const auto f = out.getChildFile ("samples").getNonexistentChildFile (juce::String::fromUTF8 (name.c_str()), ".wav");
+                        const auto f = out.getChildFile ("samples").getNonexistentChildFile (lynx::utf8text::toJuce (name), ".wav");
                         f.getParentDirectory().createDirectory();
                         f.replaceWithData (wav.data(), wav.size());
                         return f.getFullPathName().toStdString();
@@ -29233,7 +29233,7 @@ private:
                 sheetReport << "sheet_rows=" << loaded->layout.rows << "\nsheet_frame=" << loaded->layout.frameWidth << "x" << loaded->layout.frameHeight
                             << "\nsheet_moves=" << loaded->moves() << "\nsheet_names=";
                 for (const auto& n : loaded->names)
-                    sheetReport << juce::String::fromUTF8 (n.c_str()) << ";";
+                    sheetReport << lynx::utf8text::toJuce (n) << ";";
                 sheetReport << "\n";
                 ok = ok && loaded->layout.rows == (int) rows.size() && loaded->layout.frameWidth == fw && loaded->layout.frameHeight == fh;
                 // the animation as the stage draws it: a row of moments of the move "Wave" (blending on), then mirrored,
@@ -29630,7 +29630,7 @@ private:
             session->setDocument (withMarkers);
             engine.flushEdisonAudio();
             engine.dispatchPendingMessages();
-            const juce::File file (juce::String::fromUTF8 (slotOf().samplePath.c_str()));
+            const juce::File file (lynx::utf8text::toJuce (slotOf().samplePath));
             check ("audio_written_to_the_project_folder", file.existsAsFile() && file.isAChildOf (folder.getChildFile ("Audio").getChildFile ("Recorded")),
                    file.getFullPathName());
             check ("file_listed_with_the_session_recordings", std::find (engine.getSessionRecordings().begin(), engine.getSessionRecordings().end(), file)
@@ -29638,7 +29638,7 @@ private:
             check ("effect_kept_running_through_the_flush", engine.getEffect (1, at) == fx);
             check ("nothing_unsaved_after_the_flush", ! session->dirty());
             engine.flushEdisonAudio(); // (a second flush writes nothing new)
-            check ("second_flush_keeps_the_file", juce::File (juce::String::fromUTF8 (slotOf().samplePath.c_str())) == file);
+            check ("second_flush_keeps_the_file", juce::File (lynx::utf8text::toJuce (slotOf().samplePath)) == file);
 
             // the project file: saved, loaded, the same slot with the same audio
             engine.editSong ([at] (lynx::Song& s) {
@@ -30420,7 +30420,7 @@ private:
             for (const auto& n : notes)
                 curved += n.curves.has() ? 1 : 0;
             check (! notes.empty(), name + ": " + juce::String ((int) notes.size()) + " notes (" + juce::String (curved) + " with a pitch curve) in pattern \""
-                                         + juce::String::fromUTF8 (song.patterns[(std::size_t) pattern].name.c_str()) + "\", " + juce::String (ms, 0) + " ms");
+                                         + lynx::utf8text::toJuce (song.patterns[(std::size_t) pattern].name) + "\", " + juce::String (ms, 0) + " ms");
             check (options.channel >= 0 ? song.channels.size() == channelsBefore : song.channels.size() == channelsBefore + 1,
                    name + (options.channel >= 0 ? ": played by the chosen channel (none added)" : ": one new Synth channel"));
             const auto& added = song.playlist.back();
@@ -30937,7 +30937,7 @@ private:
         // a Script with FL's "Snap To Scale"
         if (const auto roots = lynx::findFlStudioRoots(); ! roots.data.empty())
         {
-            const auto data = juce::File (juce::String::fromUTF8 (roots.data.c_str()));
+            const auto data = juce::File (lynx::utf8text::toJuce (roots.data));
             const std::pair<lynx::vfx::Kind, juce::String> extra[] = {
                 { lynx::vfx::Kind::sequencer, "Patches/Plugin database/Effects/Patcher/VFX Sequencer.fst" },
                 { lynx::vfx::Kind::script, "Patches/Plugin presets/Effects/VFX Script/Snap To Scale.fst" },
@@ -31158,7 +31158,7 @@ private:
                             ++clips, muted += c.muted ? 1 : 0;
                     const auto& pt = s.playlistTracks[(std::size_t) t];
                     if (clips > 0 || pt.grouped || ! pt.name.empty())
-                        report << "track " << (t + 1) << " '" << juce::String::fromUTF8 (pt.name.c_str()) << "' grouped=" << (pt.grouped ? 1 : 0) << " collapsed=" << (pt.collapsed ? 1 : 0)
+                        report << "track " << (t + 1) << " '" << lynx::utf8text::toJuce (pt.name) << "' grouped=" << (pt.grouped ? 1 : 0) << " collapsed=" << (pt.collapsed ? 1 : 0)
                                << " comp=" << (pt.compTrack ? 1 : 0) << " clips=" << clips << " muted=" << muted << "\n";
                 }
             };
@@ -31901,7 +31901,7 @@ private:
             offline.dispatchPendingMessages();
             auto* instance = dynamic_cast<lynx::PluginInstrument*> (offline.getChannelInstrument (0).get());
             check (hostedChannel == 0 && instance != nullptr, "the hosted plugin is loaded on channel 1");
-            report << "hosted plugin: " << juce::String::fromUTF8 (offline.getSong().channels[0].plugin.name.c_str())
+            report << "hosted plugin: " << lynx::utf8text::toJuce (offline.getSong().channels[0].plugin.name)
                    << ", engine latency " << offline.getLatencySamples() << " frames, instances alive " << hostedAlive() << "\n";
         }
         const auto hostedLine = [&] (const char* stage) {
@@ -32021,7 +32021,7 @@ private:
             const auto plays = std::any_of (before.patterns.begin(), before.patterns.end(), [c] (const lynx::Pattern& p) {
                 return std::any_of (p.notes.begin(), p.notes.end(), [c] (const lynx::Note& n) { return n.channel == c; });
             });
-            report << "channel " << (c + 1) << " '" << juce::String::fromUTF8 (before.channels[(std::size_t) c].name.c_str()) << "': "
+            report << "channel " << (c + 1) << " '" << lynx::utf8text::toJuce (before.channels[(std::size_t) c].name) << "': "
                    << (why != nullptr ? juce::String ("not frozen (") + why + ")" : plays ? juce::String ("freeze") : juce::String ("no notes, left alone")) << "\n";
             if (why == nullptr && plays)
             {
@@ -32149,7 +32149,7 @@ private:
                             w->writeFromAudioSampleBuffer (m->audio, 0, m->audio.getNumSamples());
                     }
                 }
-                report << "channel " << (c + 1) << " '" << juce::String::fromUTF8 (before.channels[(std::size_t) c].name.c_str()) << "' instrument "
+                report << "channel " << (c + 1) << " '" << lynx::utf8text::toJuce (before.channels[(std::size_t) c].name) << "' instrument "
                        << (int) before.channels[(std::size_t) c].instrument << (error.isEmpty() ? juce::String() : " (freeze: " + error + ")")
                        << ": null " << juce::String (direct, 1) << " dB (peak " << juce::String (peak, 3) << "), best lag " << bestLag
                        << " samples, residual there " << juce::String (atLag, 1) << " dB of its energy, lengths " << liveC.audio.getNumSamples() << " / "
@@ -32263,7 +32263,7 @@ private:
             allFrozen = allFrozen && ch.freeze.on() && ! offline.frozenAudioMissing (c) && ! offline.freezeOutOfDate (c);
             for (const auto& stem : ch.freeze.stems)
             {
-                stemBytes += juce::File (juce::String::fromUTF8 (stem.path.c_str())).getSize();
+                stemBytes += juce::File (lynx::utf8text::toJuce (stem.path)).getSize();
                 ++stemFiles;
             }
             pluginsGone = pluginsGone && dynamic_cast<lynx::PluginInstrument*> (offline.getChannelInstrument (c).get()) == nullptr;
@@ -32302,7 +32302,7 @@ private:
         offline.setSelectedChannel (first);
         offline.dispatchPendingMessages();
         ui.setHintForSnapshot ({ lynx::tr ("{0} is frozen: Unfreeze to edit ([RMB] on the channel, Unfreeze)",
-                                           { juce::String::fromUTF8 (offline.getSong().channels[(std::size_t) first].name.c_str()) }), {} });
+                                           { lynx::utf8text::toJuce (offline.getSong().channels[(std::size_t) first].name) }), {} });
         write ("pianoroll-frozen");
 
         // --- exports that do not play the song's timeline once: a selection, one pattern twice ---
@@ -32400,7 +32400,7 @@ private:
             std::vector<std::pair<juce::File, juce::File>> moved;
             for (const auto& stem : stems)
             {
-                const juce::File file (juce::String::fromUTF8 (stem.path.c_str()));
+                const juce::File file (lynx::utf8text::toJuce (stem.path));
                 const auto away = file.getSiblingFile (file.getFileName() + ".away");
                 if (file.moveFileTo (away))
                     moved.emplace_back (file, away);
@@ -32425,7 +32425,7 @@ private:
                     std::vector<std::pair<juce::File, juce::File>> aside;
                     for (const auto& stem : offline.getSong().channels[(std::size_t) c].freeze.stems)
                     {
-                        const juce::File file (juce::String::fromUTF8 (stem.path.c_str()));
+                        const juce::File file (lynx::utf8text::toJuce (stem.path));
                         const auto away = file.getSiblingFile (file.getFileName() + ".away");
                         if (file.moveFileTo (away))
                             aside.emplace_back (file, away);
@@ -32443,7 +32443,7 @@ private:
         std::vector<juce::File> stemPaths;
         for (const auto c : targets)
             for (const auto& stem : offline.getSong().channels[(std::size_t) c].freeze.stems)
-                stemPaths.emplace_back (juce::String::fromUTF8 (stem.path.c_str()));
+                stemPaths.emplace_back (lynx::utf8text::toJuce (stem.path));
         for (const auto c : targets)
             lynx::unfreezeChannel (offline, c);
         offline.dispatchPendingMessages();
@@ -33360,7 +33360,7 @@ private:
                 for (const auto t : columns)
                 {
                     laneColumns += lynx::comp::isTakeLane (song, t) ? 1 : 0;
-                    names.add (t < (int) song.playlistTracks.size() ? juce::String::fromUTF8 (song.playlistTracks[(std::size_t) t].name.c_str()) : "(empty)");
+                    names.add (t < (int) song.playlistTracks.size() ? lynx::utf8text::toJuce (song.playlistTracks[(std::size_t) t].name) : "(empty)");
                 }
                 info << "playlist tracks " << (int) song.playlistTracks.size() << ", take lanes " << lanes << ", grid columns " << (int) columns.size()
                      << ", lane columns " << laneColumns << "\ncolumns: " << names.joinIntoString (" | ") << "\n";
@@ -34844,7 +34844,7 @@ private:
                     ++count;
                     if (count > tracksBefore)
                     {
-                        names.add (juce::String::fromUTF8 (s.playlistTracks[(std::size_t) t].name.c_str()) + (s.playlistTracks[(std::size_t) t].muted ? " (muted)" : ""));
+                        names.add (lynx::utf8text::toJuce (s.playlistTracks[(std::size_t) t].name) + (s.playlistTracks[(std::size_t) t].muted ? " (muted)" : ""));
                         muted += s.playlistTracks[(std::size_t) t].muted ? 1 : 0;
                     }
                 }
@@ -39009,7 +39009,7 @@ private:
             line ("set: " + juce::String ((int) song.playlist.size()) + " Arrangement clips, " + juce::String ((int) song.playlistTracks.size()) + " tracks");
             int drums = -1;
             for (int t = 0; t < (int) song.playlistTracks.size() && drums < 0; ++t)
-                if (juce::String::fromUTF8 (song.playlistTracks[(std::size_t) t].name.c_str()).containsIgnoreCase ("drum"))
+                if (lynx::utf8text::toJuce (song.playlistTracks[(std::size_t) t].name).containsIgnoreCase ("drum"))
                     drums = t;
             if (drums >= 0)
                 line ("set: Drums track colour #" + juce::String::toHexString ((int) (song.playlistTracks[(std::size_t) drums].colour & 0xffffff)).paddedLeft ('0', 6));
@@ -39041,7 +39041,7 @@ private:
             // a tall audio lane (live-arrangement-audiolane.png: Vocal Main at ~250 px)
             int vocal = -1;
             for (int t = 0; t < (int) song.playlistTracks.size() && vocal < 0; ++t)
-                if (juce::String::fromUTF8 (song.playlistTracks[(std::size_t) t].name.c_str()).containsIgnoreCase ("vocal"))
+                if (lynx::utf8text::toJuce (song.playlistTracks[(std::size_t) t].name).containsIgnoreCase ("vocal"))
                     vocal = t;
             if (vocal >= 0)
             {
@@ -39452,7 +39452,7 @@ private:
             settle();
             write (*detail, "clip-audio-groove");
             const auto* audio = lynx::launcher::clipAt (*song.clipGrid, audioTrack, audioScene);
-            const auto sample = audio != nullptr && audio->channel >= 0 ? offline.getSampleLibrary().load (juce::String::fromUTF8 (song.channels[(std::size_t) audio->channel].samplePath.c_str()))
+            const auto sample = audio != nullptr && audio->channel >= 0 ? offline.getSampleLibrary().load (lynx::utf8text::toJuce (song.channels[(std::size_t) audio->channel].samplePath))
                                                                          : nullptr;
             check ("the audio clip's file loads", sample != nullptr);
             if (sample != nullptr && audio != nullptr)
@@ -39783,7 +39783,7 @@ private:
             juce::File (lynx::shot::file (juce::File (prefix + "-warmup.png"))).deleteFile();
             int synthBass = 0;
             for (int p = 0; p < (int) song.patterns.size(); ++p)
-                if (juce::String::fromUTF8 (song.patterns[(std::size_t) p].name.c_str()).equalsIgnoreCase ("Synth Bass"))
+                if (lynx::utf8text::toJuce (song.patterns[(std::size_t) p].name).equalsIgnoreCase ("Synth Bass"))
                 {
                     synthBass = p;
                     break;
@@ -41774,7 +41774,7 @@ private:
                             if (w.kind == lynx::PatchWire::Kind::control)
                                 report << "control " << w.from << ":" << w.fromPort << " -> " << w.to << ":" << w.toPort << "\n";
                         for (const auto& p : d.published)
-                            report << "published " << p.node << ":" << p.param << " " << juce::String::fromUTF8 (p.name.c_str()) << "\n";
+                            report << "published " << p.node << ":" << p.param << " " << lynx::utf8text::toJuce (p.name) << "\n";
                     }
                     else
                         report << "patcher round trip: load failed: " << error << "\n";

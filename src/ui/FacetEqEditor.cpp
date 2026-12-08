@@ -1,4 +1,5 @@
 #include "core/PluginLayout.h"
+#include "engine/SafeText.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "ui/SlotWatch.h"
 #include "ui/WindowPlaces.h"
@@ -388,7 +389,7 @@ public:
     {
         const auto& mixer = engine.getSong().mixer;
         if (track == 0) return tr ("Master");
-        const auto name = track < (int) mixer.size() ? juce::String::fromUTF8 (mixer[(std::size_t) track].name.c_str()) : juce::String();
+        const auto name = track < (int) mixer.size() ? lynx::utf8text::toJuce (mixer[(std::size_t) track].name) : juce::String();
         return name.isNotEmpty() ? name : tr ("Insert {0}", { juce::String (track) });
     }
 
@@ -512,7 +513,7 @@ public:
         const auto& song = engine.getSong();
         for (int t = 1; t < (int) song.mixer.size(); ++t)
             if (t != track)
-                from.addItem (juce::String (t) + " " + juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str()), true, fx->sidechain == t, [assign, t] { assign (t); });
+                from.addItem (juce::String (t) + " " + lynx::utf8text::toJuce (song.mixer[(std::size_t) t].name), true, fx->sidechain == t, [assign, t] { assign (t); });
         menu.addSubMenu (tr ("Sidechain from"), from);
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
     }
@@ -539,7 +540,7 @@ public:
     {
         if (! hasTarget()) return {};
         const auto t = current()->sidechain;
-        return juce::String (t) + " " + juce::String::fromUTF8 (engine.getSong().mixer[(std::size_t) t].name.c_str());
+        return juce::String (t) + " " + lynx::utf8text::toJuce (engine.getSong().mixer[(std::size_t) t].name);
     }
     void showCompareMenu (bool thenListen = false)
     {
@@ -566,7 +567,7 @@ public:
         const auto& song = engine.getSong();
         for (int t = 1; t < (int) song.mixer.size(); ++t)
             if (t != track)
-                from.addItem (juce::String (t) + " " + juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str()), true, fx->sidechain == t, [assign, t] { assign (t); });
+                from.addItem (juce::String (t) + " " + lynx::utf8text::toJuce (song.mixer[(std::size_t) t].name), true, fx->sidechain == t, [assign, t] { assign (t); });
         if (! plugui::hostedElsewhere) // (no other tracks around a plugin in another host; Capture below still makes a target)
             menu.addSubMenu (tr ("Target track (sidechain)"), from);
         menu.addItem (tr ("Match the target's level to this track"), true, param01 (targetLevelParam) >= 0.5f,
@@ -2053,7 +2054,7 @@ void open (AudioEngine& engine, int track, int slot)
         }
         open.erase (it);
     }
-    const auto name = track == 0 ? tr ("Master") : juce::String::fromUTF8 (mixer[(std::size_t) track].name.c_str());
+    const auto name = track == 0 ? tr ("Master") : lynx::utf8text::toJuce (mixer[(std::size_t) track].name);
     const auto title = juce::String ("Facet EQ - ") + (name.isNotEmpty() ? name : tr ("Insert {0}", { juce::String (track) })) + " ("
                        + tr ("slot {0}", { juce::String (slot + 1) }) + ")";
     open[key] = std::make_unique<FacetEqWindow> (engine, track, slot, title);

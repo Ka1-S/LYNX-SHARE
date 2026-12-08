@@ -1,4 +1,5 @@
 #include "ui/LiveSessionUi.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <memory>
@@ -229,7 +230,7 @@ std::unique_ptr<juce::AlertWindow> makeRejoinDialog (const juce::String& hostNam
 
 std::unique_ptr<juce::AlertWindow> makeMediaLimitDialog (const juce::String& name, juce::int64 used, juce::int64 limit)
 {
-    auto size = [] (juce::int64 bytes) { return juce::String::fromUTF8 (lynx::live::mediaSize (bytes).c_str()); };
+    auto size = [] (juce::int64 bytes) { return lynx::utf8text::toJuce (lynx::live::mediaSize (bytes)); };
     auto w = std::make_unique<ui::dialog::Alert> (
         tr ("Live session"),
         tr ("{0} has sent {1} of audio files into this session; the limit for one guest is {2}. Their newest files are waiting on their computer.",
@@ -312,7 +313,7 @@ void attach (LiveSessionManager& live)
             return juce::AlertWindow::showMessageBoxAsync (
                 juce::MessageBoxIconType::InfoIcon, tr ("Live session"),
                 tr ("This live session has moved {0} of audio files, its limit. New audio files are not sent any more; everything else goes on.",
-                    { juce::String::fromUTF8 (lynx::live::mediaSize (limit.limit).c_str()) })
+                    { lynx::utf8text::toJuce (lynx::live::mediaSize (limit.limit)) })
                     + " " + tr ("For a big project, File > Online session > Send project... sends everything in one package."));
         auto w = makeMediaLimitDialog (limit.name, limit.used, limit.limit);
         w.release()->enterModalState (true, juce::ModalCallbackFunction::create ([answer = limit.answer] (int r) {

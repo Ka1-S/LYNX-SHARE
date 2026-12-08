@@ -5,6 +5,7 @@
 // component itself): no input reaches the operating system.
 
 #include "ui/DemoMode.h"
+#include "engine/SafeText.h"
 
 #include <atomic>
 #include <iterator>
@@ -1032,7 +1033,7 @@ juce::var MainComponent::handleDemoOp (const juce::String& op, const juce::var& 
         if (channel < 0 || channel >= (int) song.channels.size())
             fail ("ui.polyeditor needs channel (index), channelId or a clip that plays audio");
         const auto& ch = song.channels[(std::size_t) channel];
-        if (ch.instrument != InstrumentKind::audioClip || ch.ara.active() || engine.getSampleLibrary().load (juce::String::fromUTF8 (ch.samplePath.c_str())) == nullptr)
+        if (ch.instrument != InstrumentKind::audioClip || ch.ara.active() || engine.getSampleLibrary().load (lynx::utf8text::toJuce (ch.samplePath)) == nullptr)
             fail ("That channel is not an audio clip with a loaded sample, so it has no polyphonic editor");
         PolyEditorWindows::open (engine, channel);
         return object ({ { "channel", channel }, { "screen", rect (PolyEditorWindows::boundsOf (channel)) } });

@@ -1,4 +1,5 @@
 #include "ui/ToolsGuide.h"
+#include "engine/SafeText.h"
 
 #include "engine/SafeWrite.h"
 #include "platform/Paths.h"
@@ -20,7 +21,7 @@ constexpr const char* layerId = "toolsGuide.layer";
 constexpr const char* cardId = "toolsGuide.card";
 constexpr const char* windowKey = "toolsGuide";
 
-juce::String str (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String str (const std::string& s) { return lynx::utf8text::toJuce (s); }
 std::string utf8 (const juce::String& s) { return s.toStdString(); }
 
 void styleButton (juce::TextButton& b, bool primary)

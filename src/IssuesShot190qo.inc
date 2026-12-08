@@ -93,7 +93,7 @@
                 const auto order = [] {
                     juce::StringArray o;
                     for (const auto& r : autolook::current().list)
-                        o.add (juce::String::fromUTF8 (r.text.c_str()));
+                        o.add (lynx::utf8text::toJuce (r.text));
                     return o.joinIntoString (",");
                 };
                 check ("#239 REC moved up: " + order(), order() == "BEAT,REC,VOX");

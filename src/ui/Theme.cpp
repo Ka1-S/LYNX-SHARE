@@ -1,4 +1,5 @@
 #include "core/SampleFiles.h"
+#include "engine/SafeText.h"
 #include "ui/Theme.h"
 #include "core/SampleFiles.h" // round 190vh
 #include "ui/KeyText.h" // round 190uv (issue #393)
@@ -1313,7 +1314,7 @@ ButtonColours buttonColours (themes::ButtonKind kind, bool on, float hover, bool
 
 juce::String mnemonic (const juce::String& text, char key)
 {
-    return juce::String::fromUTF8 (menumnemonic::apply (text.toStdString(), key).c_str());
+    return lynx::utf8text::toJuce (menumnemonic::apply (text.toStdString(), key));
 }
 
 int labelColumnWidth (std::initializer_list<const juce::Label*> labels, int minWidth, int maxWidth)
@@ -1341,7 +1342,7 @@ int translationExtra (const juce::Font& font, std::initializer_list<const char*>
     float extra = 0.0f;
     for (const auto* text : english)
     {
-        const auto source = juce::String::fromUTF8 (text);
+        const auto source = lynx::utf8text::toJuce (text);
         const auto shown = tr (text);
         if (shown != source)
             extra = juce::jmax (extra, juce::GlyphArrangement::getStringWidth (font, shown) - juce::GlyphArrangement::getStringWidth (font, source));
@@ -1377,7 +1378,7 @@ namespace
         if (auto* dirs = FcConfigGetFontDirs (config))
         {
             while (const auto* dir = FcStrListNext (dirs))
-                folders.add (juce::String::fromUTF8 (reinterpret_cast<const char*> (dir)));
+                folders.add (lynx::utf8text::toJuce (reinterpret_cast<const char*> (dir)));
             FcStrListDone (dirs);
         }
         FcConfigDestroy (config);
@@ -1804,14 +1805,14 @@ juce::String LookAndFeel::applyInterfaceFont (const juce::String& languageId, co
     {
         const auto installed = juce::Font::findAllTypefaceNames(); // (only when a font was chosen: it costs a scan)
         const auto family = chooseUiFont (saved.toStdString(), [&installed] (const std::string& name) {
-            return installed.contains (juce::String::fromUTF8 (name.c_str()));
+            return installed.contains (lynx::utf8text::toJuce (name));
         });
         if (! family.empty())
         {
             // the user's font also in Chinese, Japanese and Korean: what it lacks comes from JUCE's per-glyph fallback
-            setDefaultSansSerifTypefaceName (juce::String::fromUTF8 (family.c_str()));
+            setDefaultSansSerifTypefaceName (lynx::utf8text::toJuce (family));
             clearFontCache();
-            return juce::String::fromUTF8 (family.c_str());
+            return lynx::utf8text::toJuce (family);
         }
     }
     return applyLanguageFont (languageId);

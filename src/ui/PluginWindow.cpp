@@ -1,4 +1,5 @@
 #include "core/EscClose.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 #include "ui/WindowOwner.h"
 #include "ui/PluginWindow.h"
@@ -1784,7 +1785,7 @@ private:
                 std::function<void()> separate;
                 juce::String name;
                 if (const auto* ref = context.engine != nullptr && context.find ? context.find (const_cast<Song&> (context.engine->getSong())) : nullptr)
-                    name = juce::String::fromUTF8 (ref->name.c_str());
+                    name = lynx::utf8text::toJuce (ref->name);
                 if (! isSandboxedPlugin (plugin) && ! isBridged32 (plugin) && PluginWindows::canAlwaysRunSeparately (name))
                     separate = [engine = context.engine, name] {
                         juce::MessageManager::callAsync ([engine, name] { PluginWindows::alwaysRunSeparately (*engine, name); });
@@ -2603,14 +2604,14 @@ void onEditorFault (const crashguard::WindowFault& fault)
     folder.createDirectory();
     const auto traceFile = folder.getChildFile ("editor-crash " + stamp + ".txt");
     safewrite::replaceWithText (traceFile, "LYNX: the editor of " + name + " crashed in its own window; LYNX closed the editor and went on\n"
-                               + juce::String::fromUTF8 (fault.trace.c_str()));
+                               + lynx::utf8text::toJuce (fault.trace));
     crashguard::note ((juce::String (crashreport::editorCrashStepPrefix) + name + " (" + crashguard::describe (fault.code) + " at "
-                       + juce::String::fromUTF8 (fault.where.c_str()) + "), trace in autosave\\" + traceFile.getFileName())
+                       + lynx::utf8text::toJuce (fault.where) + "), trace in autosave\\" + traceFile.getFileName())
                           .toStdString());
     PluginHost::settingsFolder().getChildFile ("plugin-crashes.log")
         .appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  " + name + "  editor: " + crashguard::describe (fault.code) + " 0x"
-                     + juce::String::toHexString ((juce::int64) fault.code) + " at " + juce::String::fromUTF8 (fault.where.c_str()) + "\n");
-    editorCrashList().push_back ({ name, juce::String (crashguard::describe (fault.code)) + " at " + juce::String::fromUTF8 (fault.where.c_str()), traceFile });
+                     + juce::String::toHexString ((juce::int64) fault.code) + " at " + lynx::utf8text::toJuce (fault.where) + "\n");
+    editorCrashList().push_back ({ name, juce::String (crashguard::describe (fault.code)) + " at " + lynx::utf8text::toJuce (fault.where), traceFile });
 
     // close the editor from a message of its own (not inside the dispatch that faulted). Its teardown calls into the
     // plugin again (editor close): when that faults too, the window object is left behind (hidden) rather than
@@ -2937,7 +2938,7 @@ int reload (AudioEngine& engine, const std::vector<AudioEngine::HostedSlot>& whi
         if (auto* instance = instanceAt (engine, w)) // (a window keeps the old instance alive)
             close (*instance);
         if (const auto* ref = refAt (engine.getSong(), w))
-            names.add (juce::String::fromUTF8 (ref->name.c_str()));
+            names.add (lynx::utf8text::toJuce (ref->name));
     }
     const auto running = engine.reloadHostedPlugins (which);
     if (running < (int) which.size())
@@ -2958,7 +2959,7 @@ void promptReload (AudioEngine& engine, AudioEngine::HostedSlot where, std::func
     auto* instance = instanceAt (engine, where);
     if (ref == nullptr || instance == nullptr)
         return;
-    const auto name = juce::String::fromUTF8 (ref->name.c_str());
+    const auto name = lynx::utf8text::toJuce (ref->name);
     // a plugin that ran inside LYNX can come back in a process of its own, where its next crash can't reach LYNX
     const auto offerSeparate = ! isSandboxedPlugin (*instance) && ! pluginSandboxEnabled() && ! ref->separateProcess && ! pluginAlwaysSeparate (name);
     auto options = juce::MessageBoxOptions()
@@ -3144,7 +3145,7 @@ juce::PopupMenu pluginProcessingMenu (AudioEngine& engine, const PluginRef& curr
     // round 157a: this plugin always in its own process, in every project (e.g. after its editor crashed LYNX)
     if (! all && ! bits32 && ! current.name.empty())
     {
-        const auto name = juce::String::fromUTF8 (current.name.c_str());
+        const auto name = lynx::utf8text::toJuce (current.name);
         const auto always = pluginAlwaysSeparate (name);
         menu.addItem (tr ("Always run {0} in a separate process", { name }), true, always, [&engine, find, instance, name, always] {
             if (instance != nullptr)

@@ -1,4 +1,5 @@
 #include "core/SampleFiles.h"
+#include "engine/SafeText.h"
 #include "ui/SlicexEditor.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
@@ -51,7 +52,7 @@ juce::String keyName (int key)
 
 juce::String fileName (const std::string& path)
 {
-    return juce::String::fromUTF8 (path.c_str()).fromLastOccurrenceOf ("\\", false, false).fromLastOccurrenceOf ("/", false, false);
+    return lynx::utf8text::toJuce (path).fromLastOccurrenceOf ("\\", false, false).fromLastOccurrenceOf ("/", false, false);
 }
 
 // A WAV's title (LIST/INFO INAM), "" when it has none: what FL shows as the deck's title
@@ -1206,7 +1207,7 @@ public:
                 if (next - textX > 10.0f)
                 {
                     g.setColour (lit ? theme::colour::textPrimary : theme::colour::textSecondary);
-                    const auto name = juce::String::fromUTF8 (slicex::regionName ((*list)[i], (int) i).c_str());
+                    const auto name = lynx::utf8text::toJuce (slicex::regionName ((*list)[i], (int) i));
                     g.drawText (name, juce::Rectangle<float> (textX, tabs.getY(), next - textX - 1.0f, tabs.getHeight()), juce::Justification::centredLeft, false);
                     if ((*list)[i].key >= 0) // a region with a trigger note of its own shows it
                     {
@@ -1572,7 +1573,7 @@ private:
                         next = std::min (next, xOf ((double) (*list)[j].start));
                         break;
                     }
-                const auto name = juce::String::fromUTF8 (slicex::regionName ((*list)[i], (int) i).c_str());
+                const auto name = lynx::utf8text::toJuce (slicex::regionName ((*list)[i], (int) i));
                 reach = std::min (next - tabWidth - 3.0f, at + tabWidth + 2.0f + (float) juce::GlyphArrangement::getStringWidthInt (font, name));
             }
             if (x >= at - 2.0f && x <= reach)
@@ -2461,7 +2462,7 @@ public:
         // regions kept their settings, the added ones get the defaults
         const auto folder = juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("LYNX/Edits");
         folder.createDirectory();
-        const auto base = juce::File (juce::String::fromUTF8 (paths[(std::size_t) deck].c_str())).getFileNameWithoutExtension();
+        const auto base = juce::File (lynx::utf8text::toJuce (paths[(std::size_t) deck])).getFileNameWithoutExtension();
         const auto file = folder.getNonexistentChildFile ((base.isNotEmpty() ? base : juce::String ("Slicex")) + " (appended)", ".wav");
         if (! safewrite::replaceWithData (file, wav.data(), wav.size()))
             return false;
@@ -2815,7 +2816,7 @@ private:
         for (int k = 0; k < 2; ++k)
         {
             const auto i = (std::size_t) k;
-            samples[i] = paths[i].empty() ? nullptr : engine.getSampleLibrary().load (juce::String::fromUTF8 (paths[i].c_str()));
+            samples[i] = paths[i].empty() ? nullptr : engine.getSampleLibrary().load (lynx::utf8text::toJuce (paths[i]));
             regions[i].clear();
             loopShown[i] = false;
             const auto fresh = samples[i].get() != viewOf[i];
@@ -2906,7 +2907,7 @@ private:
             if (bothDecks)
                 regionSel.addSectionHeading (d == 0 ? tr ("Deck A") : tr ("Deck B"));
             for (std::size_t i = 0; i < regions[(std::size_t) d].size(); ++i)
-                regionSel.addItem (juce::String::fromUTF8 (slicex::regionName (regions[(std::size_t) d][i], (int) i).c_str()), ((d << 16) | (int) i) + 1);
+                regionSel.addItem (lynx::utf8text::toJuce (slicex::regionName (regions[(std::size_t) d][i], (int) i)), ((d << 16) | (int) i) + 1);
         }
         const auto* rec = record();
         const auto has = rec != nullptr && regionIndex() < (int) regions[(std::size_t) regionDeck()].size();
@@ -3675,7 +3676,7 @@ private:
         keys.addSeparator();
         for (int k = 0; k < 128; ++k)
             keys.addItem (1000 + k, keyName (k), true, own == k);
-        m.addSectionHeader (juce::String::fromUTF8 (slicex::regionName (region, index).c_str()));
+        m.addSectionHeader (lynx::utf8text::toJuce (slicex::regionName (region, index)));
         m.addItem (2, tr ("Delete"), can);
         m.addItem (3, tr ("Clone as region"), can);
         m.addItem (4, tr ("Turn into marker"), can && ! region.marker);
@@ -3710,7 +3711,7 @@ private:
         const auto& d = state.decks[(std::size_t) deck];
         if (! d.wav.empty())
             return d.wav;
-        const juce::File file (juce::String::fromUTF8 (paths[(std::size_t) deck].c_str()));
+        const juce::File file (lynx::utf8text::toJuce (paths[(std::size_t) deck]));
         juce::MemoryBlock data;
         if (! file.existsAsFile() || file.getSize() > 512 * 1024 * 1024 || ! file.loadFileAsData (data))
             return {};
@@ -3972,7 +3973,7 @@ private:
         if (all)
             selectRegion (deck, index, false);
         auto* box = new juce::AlertWindow (tr ("Rename"), {}, juce::MessageBoxIconType::NoIcon, this);
-        box->addTextEditor ("name", juce::String::fromUTF8 (slicex::regionName (list[(std::size_t) index], index).c_str()));
+        box->addTextEditor ("name", lynx::utf8text::toJuce (slicex::regionName (list[(std::size_t) index], index)));
         box->addButton (tr ("Accept"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         box->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         juce::Component::SafePointer<SlicexEditor> self (this);

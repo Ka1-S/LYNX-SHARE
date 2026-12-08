@@ -1,4 +1,5 @@
 #include <optional>
+#include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "engine/SafeWrite.h"
 #include "ui/ModRing.h"
@@ -458,7 +459,7 @@ private:
             w != nullptr && (w->getContentComponent() == this
                              || (getParentComponent() == w->getContentComponent() && getParentComponent() != nullptr
                                  && (bool) getParentComponent()->getProperties().getWithDefault ("lynxScaledContent", false))))
-            w->setName (tr ("Modulation - {0}", { juce::String::fromUTF8 (c->name.c_str()) }));
+            w->setName (tr ("Modulation - {0}", { lynx::utf8text::toJuce (c->name) }));
     }
 
     void apply()
@@ -644,7 +645,7 @@ public:
             knob->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 70, 16);
             knob->setRange (k.low, k.high, 1.0);
             knob->setValue (k.invert ? k.low + k.high - value : value, juce::dontSendNotification);
-            knob->setName (juce::String::fromUTF8 (k.name.c_str()));
+            knob->setName (lynx::utf8text::toJuce (k.name));
             knob->onValueChange = [this, part = k.part, index = k.index, flip = k.invert ? k.low + k.high : 0, s = knob.get()] {
                 const auto shown = (std::int32_t) s->getValue();
                 ref.edit (engine, [part, index, v = flip != 0 ? flip - shown : shown] (ChannelDef& channelDef) {
@@ -1161,7 +1162,7 @@ public:
         if (granulizer && ref.index < 0)
         {
             sampleButton.setButtonText (tr ("Sample..."));
-            const auto path = juce::String::fromUTF8 (def.samplePath.c_str());
+            const auto path = lynx::utf8text::toJuce (def.samplePath);
             ui::setHint (sampleButton, path.isEmpty() ? tr ("Choose the sample the Granulizer plays") : path);
             sampleButton.onClick = [this] {
                 juce::StringArray patterns;
@@ -1395,7 +1396,7 @@ public:
         knob->setRange (p.low, p.high, p.stepped ? 1.0 : 0.0);
         knob->setValue (modelparams::rawValue (def, p.index).value_or (p.low), juce::dontSendNotification);
         knob->setDoubleClickReturnValue (false, 0.0);
-        knob->setName (juce::String::fromUTF8 (p.name.c_str()));
+        knob->setName (lynx::utf8text::toJuce (p.name));
         const auto index = p.index;
         knob->onValueChange = [this, index, s = knob.get()] {
             ref.edit (engine, [index, v = (float) s->getValue()] (ChannelDef& c) {
@@ -2017,7 +2018,7 @@ public:
                         g.setColour (colour::textSecondary);
                         g.setFont (font (juce::jmax (8.0f, 9.5f * f)));
                         const auto text = def.samplePath.empty() ? tr ("Needs FL Studio's files")
-                                                                 : juce::File (juce::String::fromUTF8 (def.samplePath.c_str())).getFileName();
+                                                                 : juce::File (lynx::utf8text::toJuce (def.samplePath)).getFileName();
                         g.drawFittedText (text, r.reduced (6.0f * f).toNearestInt(), juce::Justification::centred, 3, 1.0f);
                     }
                     if (juce::String (item.display) == "flkeysname")
@@ -2025,7 +2026,7 @@ public:
                         {
                             g.setColour (colour::textPrimary);
                             g.setFont (font (juce::jmax (9.0f, 11.0f * f)));
-                            g.drawFittedText (juce::String::fromUTF8 (st->wavetable.c_str()), r.reduced (6.0f * f, 0.0f).toNearestInt(),
+                            g.drawFittedText (lynx::utf8text::toJuce (st->wavetable), r.reduced (6.0f * f, 0.0f).toNearestInt(),
                                               juce::Justification::centredLeft, 1, 1.0f);
                         }
                     break;
@@ -2057,7 +2058,7 @@ public:
         };
         if (id == "drumaxxkit")
         {
-            const auto name = juce::String::fromUTF8 (drumaxxKitName (def.pluginState).c_str());
+            const auto name = lynx::utf8text::toJuce (drumaxxKitName (def.pluginState));
             text (name.isEmpty() ? tr ("(no kit name)") : name, colour::textPrimary, juce::Justification::centredLeft);
         }
         else if (id == "drumaxxpad")
@@ -2073,7 +2074,7 @@ public:
         }
         else if (id == "drumaxxpadname")
         {
-            const auto name = juce::String::fromUTF8 (drumaxxPadName (def.pluginState, item.steps).c_str());
+            const auto name = lynx::utf8text::toJuce (drumaxxPadName (def.pluginState, item.steps));
             text (name.isEmpty() ? tr ("Pad {0}", { juce::String (item.steps + 1) }) : name, item.steps == drumPart ? accent.brighter (0.4f) : colour::textSecondary,
                   juce::Justification::centredLeft);
         }
@@ -2083,7 +2084,7 @@ public:
                 text (tr ("Needs FL Studio's files"), colour::textSecondary);
             else
             {
-                const auto name = juce::String::fromUTF8 (bassDrumNoiseName (def.pluginState).c_str());
+                const auto name = lynx::utf8text::toJuce (bassDrumNoiseName (def.pluginState));
                 text (name.isEmpty() ? tr ("(no noise sample)") : name, colour::textPrimary, juce::Justification::centredLeft);
             }
         }
@@ -2429,11 +2430,11 @@ public:
     juce::String description() const
     {
         if (plugui::hostedElsewhere)
-            return juce::String::fromUTF8 (hostedName.c_str());
+            return lynx::utf8text::toJuce (hostedName);
         if (dataSource == natives::DataSource::own || dataSource == natives::DataSource::ownForFl) // (round 190rh)
             if (const auto* def = ref.get (engine))
                 if (const auto* e = natives::instrumentEngine (def->instrument))
-                    return tr ("{0} — FL's engine on LYNX SHARE's own data set", { juce::String::fromUTF8 (e->name) });
+                    return tr ("{0} — FL's engine on LYNX SHARE's own data set", { lynx::utf8text::toJuce (e->name) });
         return drumsynth ? tr ("DrumSynth Live — FL's engine, patch on key {0}", { juce::String (editorKey) })
                                + (wavesFound ? tr (" (next hit; recorded waves from your FL installation)")
                                              : tr (" (next hit; recorded waves not found: silent)"))
@@ -2708,7 +2709,7 @@ private:
         {
             granulizerPeaksPath = path;
             granulizerPeaks.clear();
-            if (const auto s = engine.getSampleLibrary().load (juce::String::fromUTF8 (path.c_str())))
+            if (const auto s = engine.getSampleLibrary().load (lynx::utf8text::toJuce (path)))
             {
                 const auto n = (std::int64_t) s->left.size();
                 constexpr int columns = 400;
@@ -2741,7 +2742,7 @@ private:
         }
         g.setColour (colour::textSecondary);
         g.setFont (font (juce::jmax (8.0f, 9.5f * f)));
-        g.drawFittedText (juce::File (juce::String::fromUTF8 (path.c_str())).getFileName(), r.removeFromTop (14.0f * f).toNearestInt(),
+        g.drawFittedText (juce::File (lynx::utf8text::toJuce (path)).getFileName(), r.removeFromTop (14.0f * f).toNearestInt(),
                           juce::Justification::topLeft, 1, 1.0f);
     }
 
@@ -2802,7 +2803,7 @@ private:
             const auto patch = which == "tbrowpatchname";
             const auto& name = patch ? bank->patches[(std::size_t) bank->patch] : bank->sequences[(std::size_t) bank->sequence];
             g.setColour (name.empty() ? colour::textDisabled : colour::textPrimary);
-            g.drawFittedText (name.empty() ? tr ("(no name)") : juce::String::fromUTF8 (name.c_str()), r.reduced (5.0f * f, 0.0f).withTrimmedRight (10.0f * f).toNearestInt(),
+            g.drawFittedText (name.empty() ? tr ("(no name)") : lynx::utf8text::toJuce (name), r.reduced (5.0f * f, 0.0f).withTrimmedRight (10.0f * f).toNearestInt(),
                               juce::Justification::centredLeft, 1, 1.0f);
             // FL's share glyph at the field's right end (three linked dots: "used by other programs" sits next to it)
             const auto c = juce::Point<float> (r.getRight() - 7.0f * f, r.getCentreY());
@@ -2896,7 +2897,7 @@ private:
         for (int i = 0; i < 128; ++i)
         {
             const auto& name = patch ? bank->patches[(std::size_t) i] : bank->sequences[(std::size_t) i];
-            const auto text = juce::String (i + 1) + "  " + (name.empty() ? tr ("(no name)") : juce::String::fromUTF8 (name.c_str()));
+            const auto text = juce::String (i + 1) + "  " + (name.empty() ? tr ("(no name)") : lynx::utf8text::toJuce (name));
             auto& into = i < 64 ? menu : more;
             into.addItem (text, true, i == current, [safe = juce::Component::SafePointer<juce::Slider> (&knob), i] {
                 if (safe != nullptr)
@@ -2917,7 +2918,7 @@ private:
         const auto index = patch ? bank->patch : bank->sequence;
         const auto& old = patch ? bank->patches[(std::size_t) index] : bank->sequences[(std::size_t) index];
         auto* box = new juce::AlertWindow (patch ? tr ("Patch name") : tr ("Sequence name"), {}, juce::MessageBoxIconType::NoIcon, this);
-        box->addTextEditor ("name", juce::String::fromUTF8 (old.c_str()));
+        box->addTextEditor ("name", lynx::utf8text::toJuce (old));
         box->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         box->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         box->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<ModelPanel> (this), box, patch, index] (int result) {
@@ -3026,7 +3027,7 @@ private:
             return;
         }
         const auto* c = channelNow();
-        const auto name = c != nullptr && ! c->name.empty() ? juce::File::createLegalFileName (juce::String::fromUTF8 (c->name.c_str())) : juce::String ("Transistor Bass");
+        const auto name = c != nullptr && ! c->name.empty() ? juce::File::createLegalFileName (lynx::utf8text::toJuce (c->name)) : juce::String ("Transistor Bass");
         auto smf = std::make_shared<juce::MemoryBlock> (MidiFileIo::writeNotes (engine.getSong(), notes, c != nullptr ? c->name : std::string()));
         chooser = lynx::ui::makeFileChooser (tr ("Export the sequence as a MIDI file"),
                                              juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (name + ".mid"), "*.mid");
@@ -3520,12 +3521,12 @@ public:
         loadButton.onWheel = [this] (int delta) {
             if (const auto* c = current())
                 if (const auto next = samplehistory::step (c->samplePath, delta))
-                    replaceSample (juce::File (juce::String::fromUTF8 (next->c_str())));
+                    replaceSample (juce::File (lynx::utf8text::toJuce (next->c_str())));
         };
         locateButton.setTooltip (tr ("Locate sample in browser"));
         locateButton.onClick = [this] {
             if (const auto* c = current(); c != nullptr && ! c->samplePath.empty() && locateInBrowserHandler())
-                locateInBrowserHandler() (juce::File (juce::String::fromUTF8 (c->samplePath.c_str())));
+                locateInBrowserHandler() (juce::File (lynx::utf8text::toJuce (c->samplePath)));
         };
         removeButton.setTooltip (tr ("Remove sample"));
         removeButton.onClick = [this] { removeSample(); };
@@ -4161,7 +4162,7 @@ private:
     void chooseSample()
     {
         const auto* c = current();
-        const juce::File now (c != nullptr ? juce::String::fromUTF8 (c->samplePath.c_str()) : juce::String());
+        const juce::File now (c != nullptr ? lynx::utf8text::toJuce (c->samplePath) : juce::String());
         sampleChooser = lynx::ui::makeFileChooser (tr ("Load sample file..."), now.existsAsFile() ? now : juce::File(),
                                                    lynx::sampleFileWildcard());
         lynx::ui::launchChooser (sampleChooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
@@ -4182,7 +4183,7 @@ private:
         menu.addSectionHeader (tr ("Sample history"));
         for (const auto& p : paths)
         {
-            const juce::File file (juce::String::fromUTF8 (p.c_str()));
+            const juce::File file (lynx::utf8text::toJuce (p));
             menu.addItem (file.getFileName(), [safe = juce::Component::SafePointer<SettingsPanel> (this), file] {
                 if (safe != nullptr)
                     if (const auto* c = safe->current(); c != nullptr && c->samplePath != file.getFullPathName().toStdString())
@@ -4217,7 +4218,7 @@ private:
         if (c == nullptr)
             return menu;
         const auto sample = sampleOf (*c);
-        const juce::File file (juce::String::fromUTF8 (c->samplePath.c_str()));
+        const juce::File file (lynx::utf8text::toJuce (c->samplePath));
         const auto has = sample != nullptr && sample->frames() > 0;
         auto pendingLine = false;
         for (const auto& e : samplerpage::waveMenu())
@@ -4236,7 +4237,7 @@ private:
             const auto text = tr (e.text) + (juce::String (e.shortcut).isNotEmpty() ? "\t" + juce::String (e.shortcut) : juce::String());
             auto safe = juce::Component::SafePointer<SettingsPanel> (this);
             if (key == "Reload")
-                menu.addItem (text, file.existsAsFile(), false, [safe, path = juce::String::fromUTF8 (c->samplePath.c_str())] {
+                menu.addItem (text, file.existsAsFile(), false, [safe, path = lynx::utf8text::toJuce (c->samplePath)] {
                     if (safe == nullptr)
                         return;
                     // round 190tm (QUEUE 0.1.33 item 91): FL 2026's Reload reads the file from disk again and keeps the channel's
@@ -4323,7 +4324,7 @@ private:
                         return;
                     const auto* ch = safe->current();
                     ui::TempoDetectionRequest r;
-                    r.name = ch != nullptr ? juce::String::fromUTF8 (ch->name.c_str()) : juce::String();
+                    r.name = ch != nullptr ? lynx::utf8text::toJuce (ch->name) : juce::String();
                     r.sample = sample;
                     r.projectBpm = safe->engine.getSong().bpm;
                     r.hasTempoInfo = sample->acidBeats > 0.0f;
@@ -4344,7 +4345,7 @@ private:
         const auto sample = c != nullptr ? sampleOf (*c) : nullptr;
         if (sample == nullptr)
             return;
-        const juce::File now (juce::String::fromUTF8 (c->samplePath.c_str()));
+        const juce::File now (lynx::utf8text::toJuce (c->samplePath));
         sampleChooser = lynx::ui::makeFileChooser (tr ("Save as..."), now.getParentDirectory().getChildFile (now.getFileNameWithoutExtension() + ".wav"), "*.wav");
         lynx::ui::launchChooser (sampleChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
                                                     | juce::FileBrowserComponent::warnAboutOverwriting,
@@ -4392,7 +4393,7 @@ private:
     {
         if (c.samplePath.empty() || ! c.zones.empty())
             return nullptr;
-        return engine.getSampleLibrary().load (juce::String::fromUTF8 (c.samplePath.c_str()));
+        return engine.getSampleLibrary().load (lynx::utf8text::toJuce (c.samplePath));
     }
 
     void refresh()
@@ -4497,7 +4498,7 @@ private:
         porta.setToggleState (s.porta, juce::dontSendNotification);
         showAutomation (true);
 
-        const auto path = juce::String::fromUTF8 ((c->samplePath.empty() && ! c->zones.empty() ? c->zones.front().path : c->samplePath).c_str());
+        const auto path = lynx::utf8text::toJuce ((c->samplePath.empty() && ! c->zones.empty() ? c->zones.front().path : c->samplePath));
         fileName.setText (juce::File (path).getFileName(), juce::dontSendNotification); // (FL: the name, the path's end)
         fileName.setTooltip (path);
         locateButton.setEnabled (! c->samplePath.empty());
@@ -4509,7 +4510,7 @@ private:
         wave.setStartOffset (s.startOffset); // round 190w (FL dims the region before it)
 
         if (auto* w = findParentComponentOfClass<juce::DocumentWindow>())
-            w->setName (tr ("Sampler settings - {0}", { juce::String::fromUTF8 (c->name.c_str()) })
+            w->setName (tr ("Sampler settings - {0}", { lynx::utf8text::toJuce (c->name) })
                         + (c->zones.empty() ? juce::String() : tr (" (multi-sample: {0} zones)", { juce::String ((int) c->zones.size()) })));
     }
 
@@ -4744,7 +4745,7 @@ private:
         if (c == nullptr)
             return;
         const auto& song = engine.getSong();
-        const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (c->samplePath.c_str()));
+        const auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (c->samplePath));
         const auto now = samplerpage::stretchTime (c->sampler);
         auto set = [this] (float beats) { ref.edit (engine, [beats] (ChannelDef& d) { samplerpage::setStretchTime (d.sampler, beats); }); };
         juce::PopupMenu m;
@@ -5073,7 +5074,7 @@ private:
     void showFlPresets()
     {
         const auto roots = findFlStudioRoots();
-        const auto patches = juce::File (juce::String::fromUTF8 (roots.data.c_str())).getChildFile ("Patches");
+        const auto patches = juce::File (lynx::utf8text::toJuce (roots.data)).getChildFile ("Patches");
         auto sorted = [] (juce::Array<juce::File> files) {
             std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b) {
                 return a.getFileName().compareNatural (b.getFileName()) < 0;
@@ -5269,7 +5270,7 @@ private:
         showAutomation (true); // (issue #152: an automated knob keeps showing its automation)
 
         if (auto* w = findParentComponentOfClass<juce::DocumentWindow>())
-            w->setName (tr ("LYNX Synth settings - {0}", { juce::String::fromUTF8 (c->name.c_str()) })); // (round 190ss, #307: the window names the instrument)
+            w->setName (tr ("LYNX Synth settings - {0}", { lynx::utf8text::toJuce (c->name) })); // (round 190ss, #307: the window names the instrument)
     }
 
     void apply()
@@ -5355,7 +5356,7 @@ private:
         presetBox.clear (juce::dontSendNotification);
         const auto presets = synthPresets();
         for (int i = 0; i < (int) presets.size(); ++i)
-            presetBox.addItem (juce::String::fromUTF8 (presets[(std::size_t) i].first.c_str()), i + 1);
+            presetBox.addItem (lynx::utf8text::toJuce (presets[(std::size_t) i].first), i + 1);
         userFiles = genpresetui::userPresets (InstrumentKind::synth);
         if (! userFiles.isEmpty())
         {
@@ -5385,7 +5386,7 @@ private:
             lastUserPreset = file;
         }
         else
-            ui::postHint ({ tr ("This preset is for {0}.", { juce::String::fromUTF8 (genpresets::engineName (preset->kind).c_str()) }), {} }, 2500);
+            ui::postHint ({ tr ("This preset is for {0}.", { lynx::utf8text::toJuce (genpresets::engineName (preset->kind)) }), {} }, 2500);
     }
 
     void saveUserPreset()
@@ -5393,7 +5394,7 @@ private:
         const auto* d = current();
         if (d == nullptr)
             return;
-        genpresetui::askName (*this, juce::String::fromUTF8 (d->name.c_str()), [safe = juce::Component::SafePointer<SynthPanel> (this)] (const juce::String& name) {
+        genpresetui::askName (*this, lynx::utf8text::toJuce (d->name), [safe = juce::Component::SafePointer<SynthPanel> (this)] (const juce::String& name) {
             if (safe != nullptr)
                 safe->saveNamed (name);
         });
@@ -5700,7 +5701,7 @@ juce::String channelNameOf (const Song& song, int channel)
     if (channel < 0 || channel >= (int) song.channels.size())
         return "?";
     const auto& n = song.channels[(std::size_t) channel].name;
-    return n.empty() ? tr ("Channel {0}", { juce::String (channel + 1) }) : juce::String::fromUTF8 (n.c_str());
+    return n.empty() ? tr ("Channel {0}", { juce::String (channel + 1) }) : lynx::utf8text::toJuce (n);
 }
 
 // An integer spec shown as a number, 0 as "--" (FL's empty number boxes).
@@ -6618,7 +6619,7 @@ private:
             listedKind = kind;
             loaded = true;
             current = d != nullptr ? presetcycle::indexOfName (presets, d->name) : -1; // (a channel named after its preset)
-            currentName = current >= 0 ? juce::String::fromUTF8 (presets[(std::size_t) current].name.c_str()) : juce::String();
+            currentName = current >= 0 ? lynx::utf8text::toJuce (presets[(std::size_t) current].name) : juce::String();
         }
         return presets;
     }
@@ -6649,7 +6650,7 @@ private:
         std::optional<ChannelDef> changed;
         if (index >= userFrom) // one of the user's own presets (round 190fs)
         {
-            if (const auto own = genpresetui::read (juce::File (juce::String::fromUTF8 (preset.path.c_str()))))
+            if (const auto own = genpresetui::read (juce::File (lynx::utf8text::toJuce (preset.path))))
                 changed = genpresets::withPreset (*d, *own);
         }
         else
@@ -6657,20 +6658,20 @@ private:
         if (! changed)
         {
             if (reportFailure)
-                ui::postHint ({ tr ("This preset could not be read: {0}", { juce::String::fromUTF8 (preset.name.c_str()) }), {} }, 2500);
+                ui::postHint ({ tr ("This preset could not be read: {0}", { lynx::utf8text::toJuce (preset.name) }), {} }, 2500);
             current = index; // (the next step goes on from it)
             return false;
         }
         const auto kind = d->instrument;
-        const auto oldName = juce::String::fromUTF8 (d->name.c_str());
+        const auto oldName = lynx::utf8text::toJuce (d->name);
         engine.editSong ([ch = channel, kind, c = std::move (*changed)] (Song& s) {
             if (ch < (int) s.channels.size() && s.channels[(std::size_t) ch].instrument == kind)
                 s.channels[(std::size_t) ch] = c;
         });
         if (onLoaded != nullptr)
-            onLoaded (oldName, juce::String::fromUTF8 (preset.name.c_str()));
+            onLoaded (oldName, lynx::utf8text::toJuce (preset.name));
         current = index;
-        currentName = juce::String::fromUTF8 (preset.name.c_str());
+        currentName = lynx::utf8text::toJuce (preset.name);
         ui::postHint ({ currentName, juce::String (presetcycle::positionText (index, (int) all.size())) }, 2500);
         repaint();
         return true;
@@ -6696,14 +6697,14 @@ public:
             const auto folder = slash == std::string::npos ? std::string() : rel.substr (0, slash);
             if (folders.find (folder) == folders.end())
                 order.push_back (folder);
-            folders[folder].addItem (juce::String::fromUTF8 (all[(std::size_t) i].name.c_str()), true, i == current, [this, i] { load (i); });
+            folders[folder].addItem (lynx::utf8text::toJuce (all[(std::size_t) i].name), true, i == current, [this, i] { load (i); });
         }
         for (const auto& folder : order)
             if (folder.empty())
                 for (juce::PopupMenu::MenuItemIterator it (folders[folder]); it.next();)
                     menu.addItem (it.getItem());
             else
-                menu.addSubMenu (juce::String::fromUTF8 (folder.c_str()), folders[folder]);
+                menu.addSubMenu (lynx::utf8text::toJuce (folder), folders[folder]);
         if (menu.getNumItems() == 0 && userFrom >= (int) all.size())
             menu.addItem (tr ("No presets found (they come with FL Studio)"), false, false, [] {});
         addUserItems (menu);
@@ -6724,7 +6725,7 @@ public:
         {
             menu.addSectionHeader (tr ("Your presets"));
             for (int i = userFrom; i < (int) all.size(); ++i)
-                menu.addItem (juce::String::fromUTF8 (all[(std::size_t) i].name.c_str()), true, i == current, [this, i] { load (i); });
+                menu.addItem (lynx::utf8text::toJuce (all[(std::size_t) i].name), true, i == current, [this, i] { load (i); });
         }
         menu.addSeparator();
         menu.addItem (tr ("Save preset..."), [safe = juce::Component::SafePointer<ChannelPresetBar> (this)] {
@@ -6733,7 +6734,7 @@ public:
         });
         if (current >= userFrom && current < (int) all.size())
         {
-            const juce::File file (juce::String::fromUTF8 (all[(std::size_t) current].path.c_str()));
+            const juce::File file (lynx::utf8text::toJuce (all[(std::size_t) current].path));
             menu.addItem (tr ("Delete preset \"{0}\"", { file.getFileNameWithoutExtension() }),
                           [safe = juce::Component::SafePointer<ChannelPresetBar> (this), file] {
                               file.deleteFile();
@@ -6751,7 +6752,7 @@ public:
         const auto* d = def();
         if (d == nullptr)
             return;
-        genpresetui::askName (*this, current >= 0 ? currentName : juce::String::fromUTF8 (d->name.c_str()),
+        genpresetui::askName (*this, current >= 0 ? currentName : lynx::utf8text::toJuce (d->name),
                               [safe = juce::Component::SafePointer<ChannelPresetBar> (this)] (const juce::String& name) {
                                   if (safe != nullptr)
                                       safe->saveNamed (name);
@@ -6809,10 +6810,10 @@ private:
         current = -1;
         currentName = {};
         for (int i = userFrom; i < (int) all.size() && select.isNotEmpty(); ++i)
-            if (juce::File (juce::String::fromUTF8 (all[(std::size_t) i].path.c_str())) == juce::File (select))
+            if (juce::File (lynx::utf8text::toJuce (all[(std::size_t) i].path)) == juce::File (select))
             {
                 current = i;
-                currentName = juce::String::fromUTF8 (all[(std::size_t) i].name.c_str());
+                currentName = lynx::utf8text::toJuce (all[(std::size_t) i].name);
             }
         repaint();
     }
@@ -7043,8 +7044,8 @@ public:
             [this] {
                 const auto& song = engine.getSong();
                 const auto* f = fx();
-                const auto insert = track < (int) song.mixer.size() ? juce::String::fromUTF8 (song.mixer[(std::size_t) track].name.c_str()) : juce::String();
-                auto spec = ui::percentSpec (insert + " - " + (f != nullptr ? juce::String::fromUTF8 (effectInfo (f->kind).name) : juce::String()) + " - "
+                const auto insert = track < (int) song.mixer.size() ? lynx::utf8text::toJuce (song.mixer[(std::size_t) track].name) : juce::String();
+                auto spec = ui::percentSpec (insert + " - " + (f != nullptr ? lynx::utf8text::toJuce (effectInfo (f->kind).name) : juce::String()) + " - "
                                                  + tr ("Mix level"),
                                              1.0);
                 spec.target = AutomationTarget { AutomationTargetKind::effectMix, track, slot };
@@ -7435,7 +7436,7 @@ juce::PopupMenu ChannelFrame::buildWrapperMenu()
         }
         else
             spec.help = [url = pluginhelp::pageFor (genpresets::engineName (d->instrument), true)] {
-                juce::URL (juce::String::fromUTF8 (url.c_str())).launchInDefaultBrowser();
+                juce::URL (lynx::utf8text::toJuce (url)).launchInDefaultBrowser();
             };
     }
     // round 190ti: Slicex's Parameters section as FL's (live check 11-30, its wrapper menu): Link all parameters... and
@@ -7879,8 +7880,8 @@ public:
             const auto t = def.mixerTrack;
             const auto track = t <= 0 || t >= (int) song.mixer.size() ? tr ("Master")
                                : song.mixer[(std::size_t) t].name.empty() ? tr ("Insert {0}", { juce::String (t) })
-                                                                          : juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str());
-            setName (juce::String::fromUTF8 (def.name.c_str()) + " (" + track + ")"
+                                                                          : lynx::utf8text::toJuce (song.mixer[(std::size_t) t].name);
+            setName (lynx::utf8text::toJuce (def.name) + " (" + track + ")"
                      + (modulation ? " - " + tr ("Envelope / instrument") : juce::String()));
         }
 

@@ -1,4 +1,5 @@
 #include "ui/StartPage.h"
+#include "engine/SafeText.h"
 
 #include "ui/DialogFrame.h"
 #include "ui/I18n.h"
@@ -10,7 +11,7 @@ namespace
 {
 constexpr int pad = 20, rowHeight = 64, templateRowHeight = 50, footerHeight = 44, captionHeight = 28;
 
-juce::String u8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String u8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
 // the date column, in FL's Welcome window's words (core/StartPage.h)
 juce::String whenText (std::int64_t now, std::int64_t then)

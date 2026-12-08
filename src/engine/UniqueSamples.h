@@ -6,6 +6,7 @@
 // and applied on the message thread; the render works on its own copy of the song. A cancelled render leaves nothing behind.
 
 #include <functional>
+#include "engine/SafeText.h"
 #include <map>
 #include <string>
 #include <tuple>
@@ -118,14 +119,14 @@ inline bool render (Plan& plan, const std::function<bool (double)>& progress)
 {
     SampleLibrary library; // (its cache is the process's: what the project already decoded is found)
     RackState::Factories factories;
-    factories.samples = [&library] (const std::string& path) { return library.load (juce::String::fromUTF8 (path.c_str())); };
+    factories.samples = [&library] (const std::string& path) { return library.load (lynx::utf8text::toJuce (path)); };
     factories.stretchedSamples = [&library] (const std::string& path, double ratio, StretchMethod method, double semitones, const StretchMap& map,
                                              const StretchOptions& options) {
-        return library.loadStretched (juce::String::fromUTF8 (path.c_str()), ratio, method, semitones, map, options);
+        return library.loadStretched (lynx::utf8text::toJuce (path), ratio, method, semitones, map, options);
     };
     factories.stretchedSpans = [&library] (const std::string& path, const std::string& variant, const std::shared_ptr<const SampleData>& span, double ratio,
                                            StretchMethod method, double semitones, const StretchOptions& options) {
-        return library.loadStretchedSpan (juce::String::fromUTF8 (path.c_str()), variant, span, ratio, method, semitones, options);
+        return library.loadStretchedSpan (lynx::utf8text::toJuce (path), variant, span, ratio, method, semitones, options);
     };
 
     std::vector<juce::File> made;

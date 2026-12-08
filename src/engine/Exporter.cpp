@@ -1,4 +1,5 @@
 #include "engine/Exporter.h"
+#include "engine/SafeText.h"
 #include "core/ExportNaming.h"
 #include "engine/SafeWrite.h"
 #include "core/AraRegions.h"
@@ -60,7 +61,7 @@ bool formatsWritable (const Options& o, juce::String& error)
     for (const auto f : formatsOf (o))
         if (f == exportopts::Format::aac && ! aac::available())
         {
-            error = juce::String::fromUTF8 (aac::unavailableReason().c_str());
+            error = lynx::utf8text::toJuce (aac::unavailableReason());
             return false;
         }
     return true;
@@ -227,7 +228,7 @@ std::shared_ptr<Instrument> LiveExportHold::lendInstrument (const ChannelDef& ch
             at = i;
     if (at == song.channels.size() || song.channels[at].instrument != channel.instrument)
     {
-        refusal = "channel " + juce::String::fromUTF8 (channel.name.c_str()) + ": not in the live project";
+        refusal = "channel " + lynx::utf8text::toJuce (channel.name) + ": not in the live project";
         return nullptr;
     }
     const auto& mine = song.channels[at];
@@ -238,7 +239,7 @@ std::shared_ptr<Instrument> LiveExportHold::lendInstrument (const ChannelDef& ch
         if (! AraHost::isAraInstrument (unit.get()) || ara::effectiveLink (song, (int) at) != channel.ara // (round 190oq: or its ARA insert's)
             || live.getTransport().sampleRate.load() != sampleRate)
         {
-            refusal = "channel " + juce::String::fromUTF8 (channel.name.c_str()) + ": ARA plugin not lent";
+            refusal = "channel " + lynx::utf8text::toJuce (channel.name) + ": ARA plugin not lent";
             return nullptr;
         }
         return unit;
@@ -248,13 +249,13 @@ std::shared_ptr<Instrument> LiveExportHold::lendInstrument (const ChannelDef& ch
         auto* p = dynamic_cast<PluginInstrument*> (unit.get());
         if (p == nullptr || p->hasCrashed() || mine.plugin.id != channel.plugin.id)
         {
-            refusal = "channel " + juce::String::fromUTF8 (channel.name.c_str()) + ": no running plugin";
+            refusal = "channel " + lynx::utf8text::toJuce (channel.name) + ": no running plugin";
             return nullptr;
         }
         note (unit, p, nullptr); // (its state and rate before the export, before fitRate changes the rate)
         if (! fitRate (sampleRate, p, nullptr))
         {
-            refusal = "channel " + juce::String::fromUTF8 (channel.name.c_str()) + ": the plugin does not take " + juce::String (sampleRate) + " Hz";
+            refusal = "channel " + lynx::utf8text::toJuce (channel.name) + ": the plugin does not take " + juce::String (sampleRate) + " Hz";
             return nullptr;
         }
         return unit;
@@ -264,7 +265,7 @@ std::shared_ptr<Instrument> LiveExportHold::lendInstrument (const ChannelDef& ch
     hostedInGraph (patcher::graphOf (unit.get()), inside);
     if (inside.empty() || ! patcher::sameStructure (mine.patcher, channel.patcher) || live.getTransport().sampleRate.load() != sampleRate)
     {
-        refusal = "channel " + juce::String::fromUTF8 (channel.name.c_str()) + ": Patcher not lent";
+        refusal = "channel " + lynx::utf8text::toJuce (channel.name) + ": Patcher not lent";
         return nullptr;
     }
     for (const auto& [keep, adapter] : inside)
@@ -286,7 +287,7 @@ std::shared_ptr<Effect> LiveExportHold::lendEffect (const EffectSlot& slot, doub
             }
     if (track < 0 || song.mixer[(std::size_t) track].effects[(std::size_t) index].kind != slot.kind)
     {
-        refusal = "effect " + juce::String::fromUTF8 (slot.plugin.name.c_str()) + ": not in the live project";
+        refusal = "effect " + lynx::utf8text::toJuce (slot.plugin.name) + ": not in the live project";
         return nullptr;
     }
     const auto& mine = song.mixer[(std::size_t) track].effects[(std::size_t) index];
@@ -296,13 +297,13 @@ std::shared_ptr<Effect> LiveExportHold::lendEffect (const EffectSlot& slot, doub
         auto* p = dynamic_cast<PluginEffect*> (unit.get());
         if (p == nullptr || p->hasCrashed() || mine.plugin.id != slot.plugin.id)
         {
-            refusal = "effect " + juce::String::fromUTF8 (slot.plugin.name.c_str()) + ": no running plugin";
+            refusal = "effect " + lynx::utf8text::toJuce (slot.plugin.name) + ": no running plugin";
             return nullptr;
         }
         note (unit, nullptr, p);
         if (! fitRate (sampleRate, nullptr, p))
         {
-            refusal = "effect " + juce::String::fromUTF8 (slot.plugin.name.c_str()) + ": the plugin does not take " + juce::String (sampleRate) + " Hz";
+            refusal = "effect " + lynx::utf8text::toJuce (slot.plugin.name) + ": the plugin does not take " + juce::String (sampleRate) + " Hz";
             return nullptr;
         }
         return unit;
@@ -1092,7 +1093,7 @@ struct StemPass::Shared final : AudioEngine::RenderOptions::Shared
                 o->plan = exportopts::planStemTap (song, o->target.track, channelLatency, slotLatency, pass.options.sampleRate);
                 if (! o->plan.ok)
                 {
-                    o->leave (juce::String::fromUTF8 (o->plan.why.c_str()));
+                    o->leave (lynx::utf8text::toJuce (o->plan.why));
                     continue;
                 }
                 stemLatency = o->plan.latency;
@@ -1359,7 +1360,7 @@ juce::File recordToFile (const Song& song, int t)
 {
     if (t <= 0 || t >= (int) song.mixer.size())
         return {};
-    const auto path = juce::String::fromUTF8 (song.mixer[(std::size_t) t].recordTo.c_str());
+    const auto path = lynx::utf8text::toJuce (song.mixer[(std::size_t) t].recordTo);
     return path.isNotEmpty() && juce::File::isAbsolutePath (path) ? juce::File (path) : juce::File();
 }
 
@@ -1372,10 +1373,10 @@ void addStemItems (StemPlan& plan, int set, const Song& from, const Options& o, 
     const auto baseName = base.getFileNameWithoutExtension().toStdString();
     // (round 190ri: a "$track" name of two inserts called the same gets "_2"; one file would overwrite the other)
     auto file = [&] (int number, const std::string& name) {
-        auto f = base.getSiblingFile (juce::String::fromUTF8 (stemFileName (baseName, number, name, ext).c_str()));
+        auto f = base.getSiblingFile (lynx::utf8text::toJuce (stemFileName (baseName, number, name, ext)));
         const auto used = [&plan] (const juce::File& x) { return std::any_of (plan.items.begin(), plan.items.end(), [&x] (const StemPlan::Item& i) { return i.file == x; }); };
         for (int n = 2; used (f); ++n)
-            f = base.getSiblingFile (juce::String::fromUTF8 (stemFileName (baseName, number, name, "").c_str()) + "_" + juce::String (n) + ext);
+            f = base.getSiblingFile (lynx::utf8text::toJuce (stemFileName (baseName, number, name, "")) + "_" + juce::String (n) + ext);
         return f;
     };
 
@@ -1391,11 +1392,11 @@ void addStemItems (StemPlan& plan, int set, const Song& from, const Options& o, 
 
     if (o.stems == Stems::channels || o.stems == Stems::channelsDry)
         for (auto c : stemChannels (from, o.range))
-            plan.items.push_back ({ prefix + juce::String::fromUTF8 (from.channels[(std::size_t) c].name.c_str()), file (c + 1, from.channels[(std::size_t) c].name), set,
+            plan.items.push_back ({ prefix + lynx::utf8text::toJuce (from.channels[(std::size_t) c].name), file (c + 1, from.channels[(std::size_t) c].name), set,
                                     -1, makeChannelStemSong (from, c, o.stems == Stems::channelsDry), o });
     else
         for (auto t : stemTracks (from, onlyTracks))
-            plan.items.push_back ({ prefix + juce::String::fromUTF8 (from.mixer[(std::size_t) t].name.c_str()),
+            plan.items.push_back ({ prefix + lynx::utf8text::toJuce (from.mixer[(std::size_t) t].name),
                                     ! onlyTracks.empty() && recordToFile (from, t) != juce::File() ? recordToFile (from, t).withFileExtension (ext)
                                                                                                    : file (t, from.mixer[(std::size_t) t].name),
                                     set, t, makeBounceSong (from, t), o });
@@ -1417,14 +1418,14 @@ StemPlan planStemExport (const Song& song, const Options& options, const juce::F
         for (std::size_t i = 0; i < sections.size(); ++i)
         {
             const auto name = sectionBaseName (baseName, (int) i + 1, (int) sections.size(), sections[i].name);
-            const auto file = base.getSiblingFile (juce::String::fromUTF8 (name.c_str()) + ext);
+            const auto file = base.getSiblingFile (lynx::utf8text::toJuce (name) + ext);
             const auto part = makeSectionSong (song, sections[i]);
             plan.sets.push_back ({ part, each, each.stems != Stems::none && each.tail == TailMode::leave });
             const auto set = (int) plan.sets.size() - 1;
             if (each.stems == Stems::none)
-                plan.items.push_back ({ juce::String::fromUTF8 (sections[i].name.c_str()), file, set, 0, part, each });
+                plan.items.push_back ({ lynx::utf8text::toJuce (sections[i].name), file, set, 0, part, each });
             else
-                addStemItems (plan, set, part, each, file, onlyTracks, juce::String::fromUTF8 (sections[i].name.c_str()) + ": ");
+                addStemItems (plan, set, part, each, file, onlyTracks, lynx::utf8text::toJuce (sections[i].name) + ": ");
         }
         return plan;
     }
