@@ -2436,7 +2436,7 @@ public:
                     return tr ("{0} — FL's engine on LYNX SHARE's own data set", { juce::String::fromUTF8 (e->name) });
         return drumsynth ? tr ("DrumSynth Live — FL's engine, patch on key {0}", { juce::String (editorKey) })
                                + (wavesFound ? tr (" (next hit; recorded waves from your FL installation)")
-                                             : tr (" (next hit; recorded waves not found: silent)"))
+                                             : tr (" (next hit; silent: install FL Studio for its recorded waves)"))
                : harmless ? tr ("Harmless — FL's additive engine with its effects rack")
                : harmor ? tr ("Harmor — FL's additive engine with its effects rack")
                : gms ? tr ("GMS — FL's engine (waves read from your FL installation)")
@@ -5145,7 +5145,7 @@ private:
             ref.edit (engine, [s = *synth] (ChannelDef& channelDef) { channelDef.synth = s; });
         else
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("FL presets"),
-                                                    tr ("This preset is not for a synth LYNX SHARE converts, or it could not be read."));
+                                                    tr ("This preset is not for a synth LYNX SHARE converts, or it could not be read. Try another preset."));
     }
     MenuSlider porta;
     juce::ComboBox filterTypeBox;

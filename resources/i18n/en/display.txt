@@ -265,7 +265,6 @@ countries:
 "Any control: right-click it > Automate in lane" = "Any control: right-click it › Automate in lane"
 "No target yet: right-click any LYNX knob > Modulate > {0}" = "No target yet: right-click any LYNX knob › Modulate > {0}"
 "Every button and stick can also be linked to a knob: right-click it > Link to MIDI controller, then move the stick." = "Every button and stick can also be linked to a knob: right-click it › Link to MIDI controller, then move the stick."
-"This plugin sends outputs to other mixer inserts (Processing > Connections): one frozen audio file could not keep them apart." = "This plugin sends outputs to other mixer inserts (Processing › Connections): one frozen audio file could not keep them apart."
 "Collection: the items you put in it (right-click an item > Collections, or the keys 1-7 on a selected row)" = "Collection: the items you put in it (right-click an item › Collections, or the keys 1-7 on a selected row)"
 "No noise threshold yet: select a part with only the background noise, then Tools > Acquire noise threshold" = "No noise threshold yet: select a part with only the background noise, then Tools › Acquire noise threshold"
 "Every plugin runs in a separate process (Options > General settings)." = "Every plugin runs in a separate process (Options › General settings)."

@@ -277,7 +277,7 @@ void addGeneratorMenu (juce::PopupMenu& menu, AudioEngine& engine, std::function
             }
             else
                 juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("FL engines"),
-                                                        tr ("This engine needs the data files of an FL Studio installation, which were not found or could not be read."));
+                                                        tr ("This engine needs the data files of an FL Studio installation, which were not found or could not be read. Install FL Studio, or set its folder in Settings › Files › FL Studio folder."));
         });
     });
     if (chooseSample)
