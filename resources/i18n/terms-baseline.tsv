@@ -3,15 +3,15 @@
 # `python3 tools/i18n_tool.py terms --update-baseline` and commit this file.
 lang	term_offenders	english_left
 pt-BR	116	228
-es	315	231
-fr	256	260
+es	140	231
+fr	104	260
 de	105	213
 it	77	345
 ru	79	205
 pl	74	366
 tr	88	381
-ja	170	176
-ko	144	154
+ja	69	176
+ko	54	154
 zh-Hans	63	168
 zh-Hant	72	170
 id	376	470
