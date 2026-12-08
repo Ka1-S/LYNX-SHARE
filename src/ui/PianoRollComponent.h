@@ -369,7 +369,7 @@ public:
     void setScrollTicksForTests (double t) { scrollTicks = juce::jmax (0.0, t); updateScrollBars(); repaint(); } // (round 190uo)
     OverviewBar& overviewForSnapshot() noexcept { return overview; }                                          // (round 190uo)
     static constexpr int rulerTopForSnapshot() noexcept { return rulerTop; }                                  // (round 190uo)
-    void settleViewForSnapshot() { settleViewGlide(); }                                                       // (round 190uo)
+    void settleViewForSnapshot() { settleViewGlide(); for (int i = 0; i < 200 && zoomGlide.active; ++i) zoomGlideFrame(); }                                                       // (round 190uo; 190wv: the zoom glide too)
     double pixelsPerTickForTests() const noexcept { return pixelsPerTick; }
     int scrollYForTests() const noexcept { return scrollY; } // (round 190tb: FL's plain arrows scroll)
     void setViewForTests (double firstTick, int rowPixels, int centreKey)

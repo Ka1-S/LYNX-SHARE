@@ -1930,7 +1930,8 @@ class PitchShift final : public Effect
 public:
     static constexpr double maxSeconds = 0.13;
 
-    PitchShift()
+    // (round 190wv: the slot's Window, so the delay it reports is known before the first block, as the Fruity Limiter's)
+    explicit PitchShift (float windowParam = 0.4f) : initialWindow (windowParam)
     {
         const auto size = (std::size_t) (maxSeconds * maxSampleRate) + 8;
         buffer[0].assign (size, 0.0f);
@@ -1942,8 +1943,8 @@ public:
         sampleRate = sr;
         length = (int) std::min<std::size_t> (buffer[0].size(), (std::size_t) (maxSeconds * sr) + 8);
         reset();
-        if (reportsLatency) // (the default Window until the first block says otherwise)
-            latency.store (latencyFor (std::min (pitch::windowMs (0.4f) * 0.001 * sampleRate, (double) length - 4.0)), std::memory_order_relaxed);
+        if (reportsLatency) // (the slot's Window as made; its automation moves it with the blocks)
+            latency.store (latencyFor (std::min (pitch::windowMs (initialWindow) * 0.001 * sampleRate, (double) length - 4.0)), std::memory_order_relaxed);
     }
 
     void reset() noexcept override
@@ -2011,6 +2012,7 @@ private:
     double sampleRate = 44100.0, phase = 0.0;
     int length = 1, write = 0;
     bool reportsLatency = false;
+    float initialWindow = 0.4f;
     std::atomic<int> latency { 0 };
 };
 
@@ -5553,6 +5555,8 @@ std::unique_ptr<Effect> makeEffectOfSlot (const EffectSlot& slot)
         return fldyn::makeLimiter (&slot.params);
     if (slot.kind == EffectKind::fruityCompressor) // its reported look-ahead known before the first block
         return fldyn::makeCompressor (&slot.params);
+    if (slot.kind == EffectKind::pitchShift) // (round 190wv: its reported delay known before the first block)
+        return std::make_unique<PitchShift> (slot.params.size() > 3 ? slot.params[3] : 0.4f);
     if (slot.kind == EffectKind::hyperChorus)
         return hyperchorusfx::make (hyperchorusfx::instanceOf (slot.state));
     if (slot.kind == EffectKind::vintageChorus)
