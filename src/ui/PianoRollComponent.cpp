@@ -1197,7 +1197,9 @@ void PianoRollComponent::resized()
     else
     {
         liveGridButton.setVisible (false);
-        place (snapBox, grid::editorBoxWidth (snapBox)); // (round 190wt: its text's width)
+        if (snapBox.getWidth() <= 0) // (round 190wt: its text's width, measured with its label: lay the box out once first)
+            snapBox.setSize (128, h);
+        place (snapBox, grid::editorBoxWidth (snapBox));
     }
     place (ghostButton, h);
     place (followButton, h);
