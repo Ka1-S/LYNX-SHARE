@@ -2,8 +2,8 @@
 
 // LYNX's own algorithmic reverbs (round 100, docs/analise/REA_rodada100.md).
 //
-// Six effects on one engine, each "inspired by" a well-known plugin whose behaviour we measured from the outside
-// (black-box: VST3 parameter API and test signals only) so a project that used that plugin sounds close when LYNX
+// Six effects on one engine, each "inspired by" a well-known plugin whose behaviour we measured
+// (VST3 parameter API and test signals in, audio out) so a project that used that plugin sounds close when LYNX
 // stands in for it (core/PluginSubstitutes.h):
 //
 //   Epoch Verb   multi-mode vintage-digital reverb: 22 algorithms, three eras of converter colour

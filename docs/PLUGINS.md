@@ -364,8 +364,8 @@ which role each LYNX SHARE effect plays. LYNX SHARE is not affiliated with, endo
 
 Six reverbs of LYNX SHARE's own design (REA round 100, [`docs/analise/REA_rodada100.md`](analise/REA_rodada100.md)), each
 **inspired by** a Valhalla DSP reverb and fitted to measurements of it. The originals were only hosted the way a DAW
-hosts them — the official demo versions, VST3 parameter API, test signals in, audio out — never opened, decompiled or
-disassembled; no preset, graphic or manual text was copied. The DSP is LYNX SHARE's own, written from the published
+hosts them — the official demo versions, VST3 parameter API, test signals in, audio out. No preset, graphic, manual
+text or code was copied. The DSP is LYNX SHARE's own, written from the published
 literature (Schroeder / Moorer all-pass diffusion, Jot's feedback delay networks with frequency-dependent absorption,
 Dattorro's input diffusers, a two-head delay-line pitch shifter). The parameter laws follow the measured ones, so a
 project's saved Valhalla settings translate one to one when LYNX SHARE stands in for a missing Valhalla plugin; the effects
@@ -398,8 +398,8 @@ Four effects of LYNX SHARE's own design (REA round 101, [`docs/analise/REA_rodad
 inspired by the delay / modulation plugins producers use most. They are written from published DSP literature
 (fractional delay lines, the Hilbert-transform frequency shifter, delay-line pitch shifting, barber-pole and
 through-zero flanging, tape and bucket-brigade echo descriptions from AES / DAFx papers and textbooks). The
-reference plugins — the official demos, installed by the user — were only **measured from the outside**, the way a
-DAW hosts them (parameter names and value laws, test signals in, audio out); nothing in them was decompiled or
+reference plugins — the official demos, installed by the user — were **measured** the way a
+DAW hosts them (parameter names and value laws, test signals in, audio out); no code or content of theirs was
 copied. Their parameters follow the measured value laws, so when a project uses one of the originals on a machine
 that does not have it, the LYNX SHARE effect stands in **with the saved settings translated** (the original's state stays in
 the project byte for byte and is used again once the plugin is installed — see [`PLUGIN_FALLBACK.md`](PLUGIN_FALLBACK.md)).
@@ -437,7 +437,7 @@ Three dynamics processors of LYNX SHARE's own design (REA round 108, [`docs/anal
 in the roles of the style compressor, multiband dynamics and gate most mix engineers know. Unlike the mixing suite
 above they were **fitted to measurements**: the official trial versions of the reference plugins were run only as a
 DAW runs them (parameters set through the VST3 API, test tones in, audio out — [`MEASURE_fabfilter.md`](analise/MEASURE_fabfilter.md)),
-never opened, disassembled or decompiled; the curves and timings below are our own models of what we measured, with
+with no code, preset, graphic or manual text copied; the curves and timings below are our own models of what we measured, with
 their residuals documented. Own names, own code, own panels (dark / red, live gain-reduction and level graphs). All
 are on every mixer insert (*Insert*), report their latency before the first block and never allocate on the audio thread.
 

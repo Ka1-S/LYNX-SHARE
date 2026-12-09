@@ -1,12 +1,11 @@
 # Measurements 99 — FabFilter effects, black-box (and LYNX's Facet EQ / Apex Limiter)
 
-Goal: learn how the reference mixing / mastering effects behave **from the outside**, so LYNX's own EQ and limiter
+Goal: learn how the reference mixing / mastering effects behave, through a DAW's own view of them, so LYNX's own EQ and limiter
 (and later its compressor, de-esser, gate, saturator and reverb) can be designed against measured targets.
 
 Rules agreed with the user (STRICT): the official 30-day trials installed by the user were **only hosted as a DAW
-hosts them** — VST3 parameter API (names, ranges, value ↔ text), test signals in, recorded audio out. No
-disassembly / decompilation / string dumps of the binaries or installers, nothing bypassed, no presets, graphics or
-manual text copied. Every number below is our own measurement ([EXEC]); formulas are fitted models ([fit]) with
+hosts them** — VST3 parameter API (names, ranges, value ↔ text), test signals in, recorded audio out. Nothing
+bypassed, and no code, presets, graphics or manual text copied. Every number below is our own measurement ([EXEC]); formulas are fitted models ([fit]) with
 their residuals; anything not measured is marked "not measured" / "not confirmed". Raw captures stay in
 `tmp/r99` (never in git).
 
