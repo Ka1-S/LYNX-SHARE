@@ -104,9 +104,13 @@ TEST (robust190wx_json_from_files_goes_through_safejson)
     // G-1 / L-8: juce::JSON::parse recurses once per level; files, the clipboard and the network are parsed through
     // engine/SafeJson.h, which refuses a text nested past saferead::maxNesting first. Only tests and checks may call it.
     namespace fs = std::filesystem;
-    const auto src = fs::path (__FILE__).parent_path().parent_path() / "src";
+    // (from the repository root, as scripts/run-tests.sh runs; __FILE__ is relative to the build folder: "../tests/…")
+    auto src = fs::path ("src");
     if (! fs::is_directory (src))
-        return; // (the sources are not beside this build)
+        src = fs::path (__FILE__).parent_path().parent_path() / "src";
+    CHECK (fs::is_directory (src)); // (a lint that finds no sources must not pass quietly)
+    if (! fs::is_directory (src))
+        return;
     std::vector<std::string> offenders;
     for (const auto& entry : fs::recursive_directory_iterator (src))
     {
@@ -249,7 +253,11 @@ TEST (robust190wx_no_unbounded_fromutf8_on_outside_bytes)
     // W6-I-2: juce::String::fromUTF8 (ptr) with no length overflows the heap on invalid UTF-8. Product code converts
     // through lynx::utf8text::toJuce (engine/SafeText.h); `python3 tools/safe_fromutf8.py` rewrites what a merge brings.
     namespace fs = std::filesystem;
-    const auto src = fs::path (__FILE__).parent_path().parent_path() / "src";
+    // (from the repository root, as scripts/run-tests.sh runs; __FILE__ is relative to the build folder: "../tests/…")
+    auto src = fs::path ("src");
+    if (! fs::is_directory (src))
+        src = fs::path (__FILE__).parent_path().parent_path() / "src";
+    CHECK (fs::is_directory (src)); // (a lint that finds no sources must not pass quietly)
     if (! fs::is_directory (src))
         return;
     std::vector<std::string> offenders;
