@@ -80,15 +80,18 @@
             juce::String why;
             const auto back = ProjectFile::fromJson (json, why);
             const auto older = ProjectFile::fromJson (json.replace ("\"tempoRev\"", "\"tempoRevGone\""), why);
-            check ("tempoRev saved and read back; an older file holds per block", Song::makeDefault().tempoRev == 1 && json.contains ("\"tempoRev\"")
-                                                                                     && back.has_value() && back->tempoRev == 1 && older.has_value() && older->tempoRev == 0, why);
+            check ("tempoRev saved and read back; an older file holds per block", Song::makeDefault().tempoRev == Song::newestTempoRev && json.contains ("\"tempoRev\"")
+                                                                                     && back.has_value() && back->tempoRev == Song::newestTempoRev && older.has_value() && older->tempoRev == 0, why);
             const auto copy = olderlynx::forRelease (song, "0.1.33");
             const auto lines = std::count_if (copy.lost.begin(), copy.lost.end(), [] (const auto& l) { return juce::String (l.text).startsWith ("Tempo changes hold for each audio block"); });
             check ("the copy for 0.1.33 drops tempoRev with a line", copy.ok && lines == 1 && ! copy.json.contains ("tempoRev"), juce::String ((int) lines));
-            // a song whose tempo never moves: no key (the copies for older releases keep every key as before), read back as 1
+            // a song whose tempo never moves: no key (the copies for older releases keep every key as before), read back as the newest
             const auto still = ProjectFile::toJson (Song::makeDefault());
             const auto stillBack = ProjectFile::fromJson (still, why);
-            check ("a still tempo writes no tempoRev and reads back FL's law", ! still.contains ("tempoRev") && stillBack.has_value() && stillBack->tempoRev == 1, why);
+            // round 190xg: a file saved with revision 1 (FL's per-tick tempo without FL's tempo clip reading) keeps 1
+            const auto rev1 = ProjectFile::fromJson (json.replace ("\"tempoRev\": " + juce::String (Song::newestTempoRev), "\"tempoRev\": 1"), why);
+            check ("a file saved with tempoRev 1 keeps it", json.contains ("\"tempoRev\": " + juce::String (Song::newestTempoRev)) && rev1.has_value() && rev1->tempoRev == 1, why);
+            check ("a still tempo writes no tempoRev and reads back FL's law", ! still.contains ("tempoRev") && stillBack.has_value() && stillBack->tempoRev == Song::newestTempoRev, why);
         }
         return result;
     }

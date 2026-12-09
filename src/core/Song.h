@@ -3096,8 +3096,12 @@ struct Song
     // default 96) at the tempo of the tick's start, whatever the audio block; FL's render of a 90 → 180 BPM ramp matches
     // it within half a sample. 0 (every project saved before 0.1.35): the tempo at each audio block's start holds for the
     // whole block. Hidden: saved as "tempoRev" with a moving tempo only; new songs and imports get 1, a file without the
-    // key 0 when its tempo moves (1 when it does not: nothing differs until a tempo change is added).
-    int tempoRev = 1;
+    // key 0 when its tempo moves (the newest when it does not: nothing differs until a tempo change is added).
+    // 2 (round 190xg, core/TempoMap.h): also FL's reading of a tempo clip — the clip's time runs on (float) (1 / PPQ)
+    // beats per FL tick, and the tempo is FL's integer of 0.001 BPM (FL's renders of 42 test ramps and Thief's to the
+    // sample). A file saved with 1 keeps 1.
+    static constexpr int newestTempoRev = 2;
+    int tempoRev = newestTempoRev;
     // round 190fg: the meter's denominator (a beat is a 1/beatUnit note; Meter). 4 in every project before 0.1.28;
     // saved only when it is not 4. A launched scene with its own "n / d" sets both.
     int beatUnit = 4;

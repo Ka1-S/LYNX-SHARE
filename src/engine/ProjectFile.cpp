@@ -5417,8 +5417,9 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
                 c.sampler.clipNoteLegacy = true;
     // Round 190wv (W4 E-tempoMap): a file with a moving tempo and no "tempoRev" (saved before 0.1.35) holds it per audio
     // block as it did; one whose tempo never moves has nothing to hear either way and gets FL's per-tick law (the key is
-    // written only with a moving tempo, so a song without one saves as before)
-    song.tempoRev = root.hasProperty ("tempoRev") ? juce::jlimit (0, 1, (int) root.getProperty ("tempoRev", 1)) : (tempoMovesIn (song) ? 0 : 1);
+    // written only with a moving tempo, so a song without one saves as before). Round 190xg: 2 = FL's tempo clip reading
+    // too (Song::tempoRev); a file saved with 1 keeps 1, one without a moving tempo gets the newest.
+    song.tempoRev = root.hasProperty ("tempoRev") ? juce::jlimit (0, Song::newestTempoRev, (int) root.getProperty ("tempoRev", Song::newestTempoRev)) : (tempoMovesIn (song) ? 0 : Song::newestTempoRev);
     return song;
 }
 } // namespace
