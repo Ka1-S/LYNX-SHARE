@@ -6034,7 +6034,9 @@ void RackRenderer::process (const RackState* state,
         planTempoSegments (*state, startTick, numSamples);
     if (tempoSegs > 0)
         bpm = tempoSeg[0].bpm;
-    const ScopedTickFrame tickFrame (tempoSegs > 0); // (the block's pieces start between samples of tick / tps's grid)
+    std::optional<ScopedTickFrame> tickFrame; // (the block's pieces start between samples of tick / tps's grid)
+    if (tempoSegs > 0) [[unlikely]]
+        tickFrame.emplace (true);
     // issue #187 (round 190ik): warped samples follow the playing tempo (automation, Tempo events, a dragged or Link
     // tempo); at the song's own fixed tempo the ratio is exactly 1 and nothing changes
     const auto followTempo = [&] {
@@ -6321,10 +6323,12 @@ void RackRenderer::process (const RackState* state,
         ++batchRefused[(std::size_t) BatchRefusal::manyPieces];
     else if (batch && ! batched && pieceCount == -2) // (round 190lv: a later piece goes on without its live values)
         ++batchRefused[(std::size_t) BatchRefusal::liveControllers];
-    if (batched)
-        processBatched (*state, playing, numSamples, left, right, meters);
-    else
-    for (int done = 0, seg = 0; done < numSamples;)
+    // round 190wv: the piece loop compiled twice, without tempo stretches (every block but a moving tempoRev 1 tempo's: the
+    // loop as it was, instruction for instruction — the plugin quality gate measured +2.8 instr/sample at 128 on every
+    // instrument when one loop served both) and with them
+    const auto pieceLoop = [&]<bool Stretches>() {
+    [[maybe_unused]] int seg = 0;
+    for (int done = 0; done < numSamples;)
     {
         auto n = std::min (chunk, numSamples - done);
         auto continuing = false;
@@ -6333,8 +6337,8 @@ void RackRenderer::process (const RackState* state,
         // position at sample d of the block is base + d * ptps, and a piece ends where the tempo moves on
         auto ptps = tps;
         auto base = startTick;
-        auto segEnd = numSamples;
-        if (tempoSegs > 0)
+        [[maybe_unused]] auto segEnd = numSamples;
+        if constexpr (Stretches)
         {
             while (seg + 1 < tempoSegs && tempoSeg[(std::size_t) seg + 1].offset <= done)
                 ++seg;
@@ -6371,7 +6375,8 @@ void RackRenderer::process (const RackState* state,
             }
             n = (int) std::min<std::int64_t> (std::min (blockCapacity, numSamples - done), pieceEnd - pos);
         }
-        n = std::min (n, segEnd - done);
+        if constexpr (Stretches)
+            n = std::min (n, segEnd - done);
 
         // pattern events take effect at their own sample, as in FL (REA_rodada85 §3): a chunk ends where one falls
         auto atEvent = false;
@@ -6410,6 +6415,13 @@ void RackRenderer::process (const RackState* state,
         if (grid && atEvent)
             pieceStart = pos + n; // (the next piece starts at the event, as in an export)
     }
+    };
+    if (batched)
+        processBatched (*state, playing, numSamples, left, right, meters);
+    else if (tempoSegs > 0) [[unlikely]]
+        pieceLoop.template operator()<true>();
+    else
+        pieceLoop.template operator()<false>();
     if (playing && tps > 0.0)
     {
         gridSample += numSamples;
