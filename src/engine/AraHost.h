@@ -80,6 +80,28 @@ public:
     // The last problem (a plugin that failed to load or has no ARA), for the UI; empty = none
     juce::String lastError() const { return error; }
 
+    // Round 190xk (gap S7): what the host asked of the plugins so far (tests, --aratest's bench): ARA edit cycles,
+    // playback regions made / changed / taken away, instances prepared again around a region set change, musical context
+    // updates; syncs, syncs that found nothing to change, changes held back during a gesture and applied later; the time
+    // spent in the plugins' model calls (ms)
+    struct Stats
+    {
+        std::uint64_t syncs = 0, unchanged = 0, editCycles = 0, regionsMade = 0, regionsChanged = 0, regionsRemoved = 0,
+                      reprepared = 0, contextUpdates = 0, heldBack = 0, appliedLater = 0;
+        double modelMs = 0.0, longestMs = 0.0;
+    };
+    Stats stats() const;
+    // A channel's playback regions as the plugin has them now (tests, the bench), by clip uid
+    struct PlacedRegion
+    {
+        std::uint64_t clipUid = 0;
+        double playStart = 0.0, playDuration = 0.0, sourceStart = 0.0, sourceDuration = 0.0;
+    };
+    std::vector<PlacedRegion> placedRegions (std::uint64_t channelUid) const;
+    // Whether the user is in the middle of a mouse gesture (a clip drag): region moves are then batched. Empty = a mouse
+    // button is down (tests and the bench set their own)
+    std::function<bool()> gestureActive;
+
 private:
     struct Impl;
     std::unique_ptr<Impl> impl;

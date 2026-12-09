@@ -73,6 +73,8 @@ std::vector<AraDocumentArchive> AraHost::archives() { return {}; }
 bool AraHost::analysing() { return false; }
 int AraHost::documentCount() const { return 0; }
 int AraHost::instanceCount() const { return 0; }
+AraHost::Stats AraHost::stats() const { return {}; }
+std::vector<AraHost::PlacedRegion> AraHost::placedRegions (std::uint64_t) const { return {}; }
 #else
 
 namespace
@@ -586,6 +588,7 @@ struct AraHost::Impl : private juce::Timer
     std::vector<AraDocumentArchive> pendingArchives;  // the song's archives, for documents not made yet
     double sampleRate = 44100.0;
     juce::String error;
+    AraHost::Stats stats; // (round 190xk)
 
     Impl (PluginHost& p, SampleProvider s) : plugins (p), samples (std::move (s)) {}
 
@@ -664,6 +667,8 @@ struct AraHost::Impl : private juce::Timer
             doc.timeline->bars = bars;
         }
         if (changed)
+            ++stats.contextUpdates;
+        if (changed)
             doc.controller->get().updateMusicalContextContent (doc.context->getPluginRef(), nullptr, ARA::ContentUpdateScopes::timelineIsAffected());
         if (mapChanged)
             for (auto& [uid, c] : doc.channels)
@@ -724,12 +729,16 @@ struct AraHost::Impl : private juce::Timer
             if (auto it = c.regions.find (r.clipUid); it != c.regions.end())
             {
                 if (c.placed[r.clipUid] != r)
+                {
                     it->second->update (props);
+                    ++stats.regionsChanged;
+                }
             }
             else
             {
                 c.regions[r.clipUid] = std::make_unique<HM::PlaybackRegion> (reinterpret_cast<ARA::ARAPlaybackRegionHostRef> (&c.placed[r.clipUid]), dc, *c.modification, props);
                 added.push_back (c.regions[r.clipUid].get());
+                ++stats.regionsMade;
             }
             c.placed[r.clipUid] = r;
         }
@@ -803,6 +812,9 @@ void AraHost::reset()
 void AraHost::sync (const Song& song, double sampleRate)
 {
     JUCE_ASSERT_MESSAGE_THREAD
+    const auto syncStart = juce::Time::getMillisecondCounterHiRes();
+    const auto statsBefore = impl->stats;
+    ++impl->stats.syncs;
     if (sampleRate > 0.0)
         impl->sampleRate = sampleRate;
     // the archives of documents not made yet (a project just opened); a made document keeps its own state
@@ -867,6 +879,7 @@ void AraHost::sync (const Song& song, double sampleRate)
         std::vector<Chan*> unbound;
         {
             const juce::ARAEditGuard guard (doc->controller->get());
+            ++impl->stats.editCycles;
             int order = 0;
             for (const auto i : indices)
             {
@@ -875,6 +888,7 @@ void AraHost::sync (const Song& song, double sampleRate)
                 if (slot != nullptr && slot->path != def.samplePath)
                 {
                     // another sample: the channel starts over (its edits were for the old audio)
+                    impl->stats.reprepared += slot->binding != nullptr ? 1 : 0;
                     if (slot->binding != nullptr)
                         slot->binding->unprepared ([&slot] { slot->regions.clear(); });
                     slot.reset();
@@ -931,6 +945,8 @@ void AraHost::sync (const Song& song, double sampleRate)
                     }
                 {
                     const juce::ARAEditGuard guard (doc->controller->get());
+                    ++impl->stats.editCycles;
+                    impl->stats.regionsRemoved += p.removed.size();
                     for (const auto uid : p.removed)
                     {
                         c.regions.erase (uid); // (its registries take it out of the renderers as it goes)
@@ -939,7 +955,10 @@ void AraHost::sync (const Song& song, double sampleRate)
                 }
             };
             if (c.binding != nullptr)
+            {
+                ++impl->stats.reprepared;
                 c.binding->unprepared (apply);
+            }
             else
                 apply();
         }
@@ -977,7 +996,9 @@ void AraHost::sync (const Song& song, double sampleRate)
             }
             {
                 const juce::ARAEditGuard guard (doc.controller->get());
+                ++impl->stats.editCycles;
                 auto& chan = *c->second;
+                impl->stats.reprepared += chan.binding != nullptr ? 1 : 0;
                 if (chan.binding != nullptr)
                     chan.binding->unprepared ([&chan] { chan.regions.clear(); });
                 chan.regions.clear();
@@ -993,6 +1014,26 @@ void AraHost::sync (const Song& song, double sampleRate)
             ++it;
     }
     impl->heartbeat();
+    auto& st = impl->stats;
+    if (st.regionsMade == statsBefore.regionsMade && st.regionsChanged == statsBefore.regionsChanged && st.regionsRemoved == statsBefore.regionsRemoved
+        && st.reprepared == statsBefore.reprepared && st.contextUpdates == statsBefore.contextUpdates && st.editCycles <= statsBefore.editCycles + impl->docs.size())
+        ++st.unchanged;
+    const auto took = juce::Time::getMillisecondCounterHiRes() - syncStart;
+    st.modelMs += took;
+    st.longestMs = std::max (st.longestMs, took);
+}
+
+AraHost::Stats AraHost::stats() const { return impl->stats; }
+
+std::vector<AraHost::PlacedRegion> AraHost::placedRegions (std::uint64_t channelUid) const
+{
+    std::vector<PlacedRegion> out;
+    for (const auto& [id, doc] : impl->docs)
+        if (auto it = doc->channels.find (channelUid); it != doc->channels.end())
+            for (const auto& [uid, r] : it->second->placed)
+                if (it->second->regions.contains (uid))
+                    out.push_back ({ uid, r.playStart, r.playDuration, r.sourceStart, r.sourceDuration });
+    return out;
 }
 
 std::shared_ptr<Instrument> AraHost::instrumentFor (const ChannelDef& channel, double sampleRate)
