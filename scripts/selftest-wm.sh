@@ -27,9 +27,9 @@ start_x() { # <log name> <Xvfb arguments...>
     for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$dn" ] && break; sleep 0.2; done
     if [ -n "$openbox" ]; then DISPLAY=":$dn" "$openbox" --sm-disable > "$out/openbox-$name.log" 2>&1 & pids+=($!); sleep 2; fi
 }
-fresh() { # a fresh settings folder per part
-    rm -rf "$out/$1-home"; mkdir -p "$out/$1-home/cfg" "$out/$1-home/prof"
-    echo "HOME=$out/$1-home XDG_CONFIG_HOME=$out/$1-home/cfg LYNX_PROFILE_DIR=$out/$1-home/prof"
+fresh() { # a fresh settings folder per part (a new one each run: nothing is deleted)
+    local h; h="$(mktemp -d "$out/$1-home.XXXXXX")"; mkdir -p "$h/cfg" "$h/prof"
+    echo "HOME=$h XDG_CONFIG_HOME=$h/cfg LYNX_PROFILE_DIR=$h/prof"
 }
 run() { # <part> <timeout> <LYNX arguments...>
     local part="$1" t="$2"; shift 2

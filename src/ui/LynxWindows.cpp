@@ -3,6 +3,8 @@
 
 #include <juce_events/juce_events.h>
 
+#include <algorithm>
+
 #include "platform/CrashGuard.h"
 #include "platform/Paths.h"
 #include "engine/SafeParse.h"
@@ -44,6 +46,7 @@ juce::var toVar (const Entry& e)
     o->setProperty ("deviceType", e.deviceType);
     o->setProperty ("deviceName", e.deviceName);
     o->setProperty ("started", e.started);
+    o->setProperty ("opensFiles", e.opensFiles);
     return juce::var (o.release());
 }
 
@@ -56,6 +59,7 @@ Entry fromVar (const juce::var& v)
     e.deviceType = v["deviceType"].toString();
     e.deviceName = v["deviceName"].toString();
     e.started = (double) v.getProperty ("started", 0.0);
+    e.opensFiles = (bool) v.getProperty ("opensFiles", false); // (0.1.34 and older ignore "open-file": never hand a file to them)
     return e;
 }
 
@@ -398,10 +402,11 @@ bool handOff (const juce::File& file)
 {
     if (! enabled() || ! handOffEnabled() || file == juce::File())
         return false;
-    const auto list = others();
+    auto list = others();
+    list.erase (std::remove_if (list.begin(), list.end(), [] (const Entry& e) { return ! e.opensFiles; }), list.end());
     if (list.empty())
         return false;
-    const auto& target = list.front(); // (the oldest window: the one a single-instance program would have)
+    const auto& target = list.front(); // (the oldest window that takes files: the one a single-instance program would have)
     const auto line = "open-file " + juce::String (processId()) + " " + file.getFullPathName() + "\n";
     if (file.getFullPathName().containsAnyOf ("\r\n") || line.getNumBytesAsUTF8() > (size_t) maxLine + 1)
         return false;

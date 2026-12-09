@@ -1,0 +1,5 @@
+{"k": "welcome", "choice": "skip", "n": 0}
+{"k": "start_layout", "style": "clipLaunch", "n": 1}
+{"k": "layout", "style": "simple", "n": 2}
+{"k": "layout", "style": "clipLaunch", "n": 3}
+{"k": "x_key", "key": "space", "n": 4}

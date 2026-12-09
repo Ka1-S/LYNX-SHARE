@@ -2639,6 +2639,25 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--clicktiming190xd"))
+        {
+            // LYNX --clicktiming190xd report.txt (round 190xd, #13): the live click against the beat grid and the Master PDC
+            // at 44.1 / 48 / 96 kHz with 64 / 256 / 1024-sample callbacks (stab190xdClickTiming)
+            juce::String log;
+            const auto i = args.indexOf ("--clicktiming190xd");
+            auto worst = 0;
+            for (const auto rate : { 44100.0, 48000.0, 96000.0 })
+                for (const auto block : { 64, 256, 1024 })
+                {
+                    const auto w = stab190xdClickTiming (rate, block, log);
+                    worst = w < 0 ? 1000000 : std::max (worst, w);
+                }
+            log << "worst |click - beat - PDC| " << worst << " samples\n";
+            juce::File (args[i + 1].unquoted()).replaceWithText (log);
+            setApplicationReturnValue (worst <= 1 ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--stab190xdtest"))
         {
             // LYNX --stab190xdtest report.txt (round 190xd, the 0.1.35 stability batch 8: the window-order keeper under a modal

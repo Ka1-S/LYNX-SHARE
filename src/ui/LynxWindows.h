@@ -26,6 +26,7 @@ struct Entry
     juce::String deviceType;  // the audio device it plays through ("" = none open)
     juce::String deviceName;
     double started = 0.0;     // when the window started (seconds since 1970)
+    bool opensFiles = true;   // round 190xd: it takes "open-file" (handOff); an older LYNX SHARE's entry has no such field
 };
 
 // The other windows' messages: "<verb> <from pid> <argument>" (verbs: hello, bye, changed, activate, release-audio,

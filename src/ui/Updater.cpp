@@ -649,6 +649,7 @@ void restartInto (const juce::File& program)
         juce::StringArray args { program.getFullPathName() };
         if (const auto project = c.host.currentProject ? c.host.currentProject() : juce::File(); project.existsAsFile())
             args.add (project.getFullPathName());
+        args.add ("--new-window"); // (round 190xd: its own window, never handed to this one, which is quitting)
         juce::ChildProcess child;
         if (! child.start (args, 0))
         {
@@ -1245,7 +1246,7 @@ bool runApplyHelper (const juce::StringArray& args)
         // LYNX SHARE starts again (the old one when the installation failed: it shows why)
         const auto exe = folder.getChildFile ("LYNX.exe");
         if (exe.existsAsFile())
-            exe.startAsProcess (juce::File::isAbsolutePath (project) ? project.quoted() : juce::String());
+            exe.startAsProcess (juce::File::isAbsolutePath (project) ? project.quoted() + " --new-window" : juce::String()); // (round 190xd: never handed over)
     };
     log ("helper: waiting for process " + juce::String ((int) pid) + ", then " + setup.getFullPathName() + " into " + folder.getFullPathName());
     if (! setup.existsAsFile() || ! folder.isDirectory())

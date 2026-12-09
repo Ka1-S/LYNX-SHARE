@@ -13,6 +13,98 @@
     //  - #12 a save whose text holds a lone surrogate reads back as written;
     //  - #14 a project handed over by a second start opens in this window, and waits while recording.
     // --stab190xdtest <report> and --selftest "stab190xd". Leaves no window or modal state behind.
+    // Round 190xd (#13, audit W6 F-metronome gap 1): where the live engine's click leaves the output against the beat grid,
+    // at `rate` with `block`-sample callbacks: the live AudioEngine on the stand-in device, an empty song at 120 bpm, the
+    // metronome on, Play. Each click's onset (first sample above -80 dBFS after 2,000 quiet ones) mapped to a song tick
+    // through the transport position after each callback. Returns the largest |onset - beat - Master PDC| in samples (the
+    // click should leave with the music: the Master's delay compensation late), -1 when nothing was heard.
+    static int stab190xdClickTiming (double rate, int block, juce::String& log)
+    {
+        using namespace lynx;
+        struct Shared
+        {
+            std::vector<float> out;
+            struct Block { std::int64_t end; double posAfter; bool playing; };
+            std::vector<Block> blocks;
+            std::atomic<std::int64_t> frames { 0 };
+            AudioEngine* engine = nullptr;
+        } shared;
+        shared.out.reserve ((std::size_t) (rate * 8.0) + 8192);
+        shared.blocks.reserve (16384);
+        AudioEngine e (false);
+        shared.engine = &e;
+        const auto opened = e.openStandInDevice (rate, block, [&shared] (const juce::AudioBuffer<float>& b) {
+            const auto n = b.getNumSamples();
+            if (shared.out.size() + (std::size_t) n <= shared.out.capacity() && shared.blocks.size() < shared.blocks.capacity())
+            {
+                shared.out.insert (shared.out.end(), b.getReadPointer (0), b.getReadPointer (0) + n);
+                const auto& t = shared.engine->getTransport();
+                shared.blocks.push_back ({ (std::int64_t) shared.out.size(), t.positionTicks.load(), t.callbackPlaying.load() });
+            }
+            shared.frames.fetch_add (n);
+        }, 0);
+        if (opened.isNotEmpty())
+        {
+            log << "click timing " << rate << "/" << block << ": no device (" << opened << ")\n";
+            return -1;
+        }
+        auto song = Song::makeDefault();
+        song.bpm = 120.0;
+        song.mode = PlayMode::song;
+        song.playlist.clear();
+        for (auto& p : song.patterns)
+            p.notes.clear();
+        e.setSong (song);
+        const auto pump = [&e] (int times) {
+            for (int i = 0; i < times; ++i)
+            {
+                e.timerCallbackForTests();
+                juce::Thread::sleep (5);
+            }
+        };
+        pump (20);
+        e.getTransport().metronome.store (true);
+        e.stop();
+        e.rewind();
+        pump (3);
+        const auto startFrames = shared.frames.load();
+        e.startPlayback();
+        const auto since = juce::Time::getMillisecondCounter();
+        while (shared.frames.load() - startFrames < (std::int64_t) (4.0 * rate) && juce::Time::getMillisecondCounter() - since < 30000)
+            pump (1);
+        e.stop();
+        pump (3);
+        const auto pdc = e.getPdcPlan().total;
+        e.closeStandInDevice();
+        const auto tps = 120.0 * ppq / (60.0 * rate);
+        int worst = -1, onsets = 0;
+        std::int64_t quiet = 100000;
+        std::size_t k = 0;
+        juce::String errors;
+        for (std::int64_t f = 0; f < (std::int64_t) shared.out.size(); ++f)
+        {
+            const auto loud = std::abs (shared.out[(std::size_t) f]) > 1.0e-4f;
+            if (loud && quiet >= 2000)
+            {
+                while (k < shared.blocks.size() && shared.blocks[k].end <= f)
+                    ++k;
+                if (k < shared.blocks.size() && shared.blocks[k].playing)
+                {
+                    const auto tick = shared.blocks[k].posAfter - (double) (shared.blocks[k].end - f) * tps;
+                    const auto late = (tick - std::round (tick / ppq) * ppq) / tps;
+                    const auto off = (int) std::lround (std::abs (late - pdc));
+                    worst = std::max (worst, off);
+                    if (++onsets <= 4)
+                        errors << juce::String (late, 1) << " ";
+                }
+            }
+            quiet = loud ? 0 : quiet + 1;
+        }
+        log << "click timing " << rate << "/" << block << ": " << onsets << " clicks, late " << errors << "samples, Master PDC "
+            << pdc << "\n";
+        return onsets >= 4 ? worst : -1;
+    }
+
     juce::String stab190xdCheck (juce::String& log)
     {
         using namespace lynx;

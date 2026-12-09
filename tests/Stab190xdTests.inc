@@ -124,7 +124,7 @@ TEST (stab190xd_keys_json_long_numbers)
     CHECK (parseChord ("F5").has_value());
     KeyMap map;
     std::vector<std::string> errors;
-    CHECK (map.loadJson ("{\"$keymap\": 2, \"file.save\": \"F99999999999\"}", &errors));
+    CHECK (map.loadJson ("{\"file.save\": \"F99999999999\"}", &errors));
     CHECK (! errors.empty());
     // the typing piano's .scr files: an octave too long for an int (UBSan: 12 * octave overflowed) is no note
     std::array<TypingKey, 47> keys;
