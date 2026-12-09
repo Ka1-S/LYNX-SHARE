@@ -82,4 +82,6 @@ class Element;
 // fingerprint of an effect slot's settings (LiveOrigin::fingerprint: unchanged since the import = the same number)
 std::string alsElementXml (const xml::Element& element);
 std::uint64_t liveOriginFingerprint (const EffectSlot& slot);
+// (round 190xe) the same for an instrument an .als import translated (Operator → Tetra, Meld → Braid)
+std::uint64_t liveOriginFingerprint (const ChannelDef& channel);
 } // namespace lynx

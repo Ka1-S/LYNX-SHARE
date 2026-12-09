@@ -1145,6 +1145,12 @@ struct Exporter
         return true;
     }
 
+    // (round 190xe) an instrument an .als import translated whose engine still is the translation's: Live's device goes back
+    static bool liveInstrument (const ChannelDef& ch)
+    {
+        return ! ch.liveOrigin.empty() && (ch.instrument == InstrumentKind::tetra || ch.instrument == InstrumentKind::braid);
+    }
+
     bool liveOriginDevice (const EffectSlot& fx, const std::string& where, Node& out)
     {
         if (fx.liveOrigin.empty())
@@ -2257,7 +2263,8 @@ struct Exporter
                 continue;
             // (a plugin or an Instrument Rack (round 183c) is a device of its own: its track goes out even with no notes)
             const auto plugin = ch.instrument == InstrumentKind::plugin || rack::isRack (ch);
-            const auto native = ch.instrument == InstrumentKind::helix; // (a LYNX engine with a Live twin, round 190ja)
+            const auto native = ch.instrument == InstrumentKind::helix // (a LYNX engine with a Live twin, round 190ja)
+                                || liveInstrument (ch);                     // (round 190xe: Live's own Operator / Meld back)
             if (! plays[i] && ! plugin && ! native)
                 continue;
             LiveTrack t;
@@ -2516,6 +2523,17 @@ struct Exporter
                     else
                         note ("Helix not exported (this Live version's set has no Wavetable skeleton): " + ch.name);
                 }
+                else if (liveInstrument (ch)) // (round 190xe: the Operator / Meld it was imported from)
+                {
+                    xml::Document doc;
+                    if (doc.parse (ch.liveOrigin.xml()) && doc.root())
+                    {
+                        addDevice (n, fromElement (doc.root()));
+                        ++result.liveDevicesWritten;
+                        if (liveOriginFingerprint (ch) != ch.liveOrigin.fingerprint)
+                            note ("Changes made in LYNX to an instrument imported from Live are not exported (Live's device goes back as imported): " + ch.name);
+                    }
+                }
                 else if (rack::isRack (ch)) // (round 183c: an Instrument Rack)
                 {
                     Node d;
@@ -2635,6 +2653,9 @@ struct Exporter
         auto* main = set.child (mainName());
         if (main != nullptr)
         {
+            // round 190xe [LIVE 12.4.16]: an empty EffectiveName showed as "-3 Main"; Live saves "Main" ("Master" in Live 11)
+            if (main->at ("Name/EffectiveName") != nullptr)
+                main->value ("Name/EffectiveName", live11 ? "Master" : "Main");
             main->value ("DeviceChain/Mixer/Tempo/Manual", num (song.bpm));
             // round 190kc: Live's crossfader position and curve
             main->value ("DeviceChain/Mixer/CrossFade/Manual", num ((double) std::clamp (song.crossfader, -1.0f, 1.0f)));
@@ -3100,6 +3121,23 @@ std::uint64_t liveOriginFingerprint (const EffectSlot& slot)
                 add (n.effect);
     };
     add (slot);
+    return h;
+}
+
+std::uint64_t liveOriginFingerprint (const ChannelDef& channel)
+{
+    // (round 190xe) FNV-1a over what the instrument translators set: the engine, its state, the wheel's range
+    std::uint64_t h = 1469598103934665603ull;
+    const auto mixIn = [&h] (const void* data, std::size_t size) {
+        const auto* b = static_cast<const std::uint8_t*> (data);
+        for (std::size_t i = 0; i < size; ++i)
+            h = (h ^ b[i]) * 1099511628211ull;
+    };
+    const auto kind = (int) channel.instrument;
+    mixIn (&kind, sizeof (kind));
+    mixIn (channel.modelParams.data(), sizeof (float) * channel.modelParams.size());
+    mixIn (channel.pluginState.data(), channel.pluginState.size());
+    mixIn (&channel.misc.pitchRange, sizeof (channel.misc.pitchRange));
     return h;
 }
 

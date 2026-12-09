@@ -21,6 +21,10 @@ public:
     SampleLibrary();
 
     std::shared_ptr<const SampleData> load (const juce::String& path);
+    // Round 190xe (Live's Sample Reference.als: 2,677 short samples, 2.9 GB decoded): the sample from the memory-mapped disk
+    // cache whatever its length (as samples above streamAboveSeconds always are), so a project with thousands of short
+    // samples keeps them out of the process's memory. Shares load()'s cache: either one finds what the other loaded.
+    std::shared_ptr<const SampleData> loadMapped (const juce::String& path);
     // The sample when something already holds it loaded (nullptr otherwise): never reads the file (round 149: the
     // stream prefetcher looked its clips up with load(), which decoded again every audio clip whose channel plays a
     // time-stretched copy, seconds on every edit of a song with many of them)
@@ -112,7 +116,8 @@ public:
 private:
     std::unique_ptr<juce::AudioFormatReader> createReader (const juce::File& file);
     std::shared_ptr<const SampleData> loadStreamed (const juce::File& file, juce::AudioFormatReader& reader);
-    std::shared_ptr<const SampleData> decode (const juce::String& path);
+    std::shared_ptr<const SampleData> decode (const juce::String& path, bool mapped = false);
+    std::shared_ptr<const SampleData> loadVia (const juce::String& path, bool mapped);
 
     juce::AudioFormatManager formats;
 };

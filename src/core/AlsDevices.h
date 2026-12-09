@@ -435,6 +435,8 @@ bool pedalToEmber (const xml::Element& device, Translated& out);
 bool tubeToEmber (const xml::Element& device, Translated& out);
 bool autoPan2ToAutoPan (const xml::Element& device, double bpm, Translated& out);
 bool spectrumToWaveCandy (const xml::Element& device, Translated& out);
+// (round 190xe) Phaser-Flanger (PhaserNew): Fruity Phaser / Fruity Flanger / Orbit's Doubler by its Mode
+bool phaserFlangerTo (const xml::Element& device, Translated& out);
 
 // nullopt: not one of the devices above, or its element lacks the parameters (then the importer does what it did
 // before: the device is dropped and listed)

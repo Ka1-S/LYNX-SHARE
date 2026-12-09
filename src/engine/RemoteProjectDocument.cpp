@@ -120,6 +120,7 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
         add (S::channel, "freeze trackFreeze", S::readOnly); // (rendered stems: files LYNX wrote, and the live channel)
         add (S::channel, "plugin", S::plugin);
         add (S::channel, "flOrigin", S::origin);
+        add (S::channel, "liveOrigin", S::readOnly); // (round 190xe: the Live instrument an .als import translated)
         add (S::channel, "keyLabels", S::keyLabels);
         add (S::channel, "arpFl", S::arp);
         add (S::channel, "misc", S::misc);

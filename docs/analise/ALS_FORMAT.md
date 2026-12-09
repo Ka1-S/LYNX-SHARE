@@ -853,3 +853,33 @@ Window-by-window compares of LYNX's renders against Live 12.4.16's cached render
   Annotation, Audition, ArrangementClipsListWrapper LomId 0}, AreTakeLanesFolded}`; each lane clip's `TakeId` is its
   lane's number (1 …), the main lane's clips are the track's own. LYNX writes a take lane row's clips there (a comp
   group's lanes, an imported track's lanes) instead of deactivated clips on the main lane (left out where they overlapped).
+- **Export: translated instruments go back as themselves.** Operator → Tetra and Meld → Braid keep the instrument's
+  element as well (`ChannelDef::liveOrigin`, saved in .lynx) with a fingerprint of the engine, its state and the wheel
+  range after the import. The export writes Live's Operator / Meld back on the MIDI track in place of "Instrument not
+  exported". When the Tetra / Braid state was edited in LYNX, the export notes that the edit is not carried (Tetra's and
+  Braid's states are Live's own values, so a reverse map is possible; it is not written yet).
+- **Export: the Main track's name [LIVE 12.4.16].** An empty `MainTrack/Name/EffectiveName` showed as "-3 Main" in Live;
+  Live's own sets say "Main" ("Master" in Live 11's `MasterTrack`), which the export now writes.
+- **Phaser-Flanger (`PhaserNew`) [DATA: its 12 Core Library presets].** `Mode` 0 Phaser, 1 Flanger, 2 Doubler; `Notches`
+  (4 … 35 in the presets; 8 … 13 on the phasers), `CenterFrequency` Hz, `Spread`, `Feedback` 0 … 1, `Warmth`, `SafeBassFrequency`,
+  `FlangerDelayTime` / `DoublerDelayTime` in seconds (0.0016 … 0.019 / 0.027 … 0.08), `ModulationBlend`,
+  `Modulation_{Amount, Waveform, Frequency (Hz), Sync, SyncedRate, PhaseOffset, Spin, EnvelopeEnabled, EnvelopeAmount}`,
+  `InvertWet`, `OutputGain` (a linear gain: 0.63 … 1.52 in the presets, 0.89 = −1 dB), `DryWet`. Translated by mode onto the FL-named LYNX
+  effects: Fruity Phaser (stages from Notches, sweep rate through Fruity Phaser's own Hz law, the depth range placed
+  around Center Frequency's position on 20 Hz … 20 kHz), Fruity Flanger (delay, depth and rate through its own curves),
+  Orbit's Doubler mode. All reported as approximated (no Live renders to fit them to).
+- **Not translated, and why.** Beat Repeat has no LYNX effect in its role (a buffer repeater triggered on a grid; Gross
+  Beat's engine is position-based and would need a translated time map: an L-size job). Filter Delay is three band-passed
+  delay lines (L, L+R, R) with their own feedback, pan and volume [DATA: "Ambidel"]: a rack of three filtered delays,
+  M–L size, left for a later lot.
+
+### Sample Reference.als: opening a set of 2,677 samples (round 190xe) [measured on this machine]
+Live's own Core Library set `Sample Reference.als` holds 2,679 Session audio clips, almost every one its own file shorter
+than 30 s, on 11 audio tracks, in 39 folders. Before: 133 s to open, 2.9 GB RSS (48.5 s of it 2,679 one-by-one file
+checks on a Windows drive seen from WSL; 62.8 s of decoding and 38 s of stretching; 21 s building the rack). The open now:
+- answers the file checks of a folder asked about twice from one listing of it (a name the listing holds only in another
+  case is still asked of the file system);
+- leaves the files only the clip grid plays (no Playlist clip, no other channel) out of the open when there are at least
+  256 of them; a background thread reads them afterwards from the memory-mapped disk cache (`SampleLibrary::loadMapped`),
+  stretches the warped ones there, and hands them to their channels in batches (one rack build each). Until its batch
+  arrives such a clip is silent.

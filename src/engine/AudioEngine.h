@@ -6,6 +6,9 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <set>
+#include <string>
+#include <thread>
 #include <tuple>
 #include <utility>
 #include <functional>
@@ -1002,6 +1005,13 @@ public:
     // whose plugin keeps the audio it read itself. Message thread. Round 190tm: also Channel settings › Reload (FL's: the
     // file read from disk again, the channels' settings kept).
     int reloadSampleEverywhere (const juce::String& path, bool& araKept);
+    // Round 190xe: the samples read after the open (lazySamplesOf): how many are still being read (0: none left). Any thread.
+    int lazySamplesLeft() const;
+    // the sample paths an opened project reads after its open: the audio-clip channels' files that only the clip grid
+    // plays (no Playlist clip, no other channel), when there are at least `lazySampleMinimum` of them (Live's Sample
+    // Reference.als: 2,677). Their channels start silent and get their sample as it is read (from the disk cache, mapped)
+    static constexpr std::size_t lazySampleMinimum = 256;
+    static std::vector<std::string> lazySamplesOf (const Song& song);
     // FL's tempo menu "Half speed" (round 190mp, DF-16; capture 190mp A4): playback at half the tempo, the tempo shown and
     // saved unchanged; a temporary state (not saved, exports play at the normal speed)
     void setHalfSpeed (bool on) noexcept { transport.playSpeed.store (on ? 0.5 : 1.0, std::memory_order_relaxed); }
@@ -1229,6 +1239,8 @@ public:
         Song song;
         FlpImportReport report;
         std::vector<std::shared_ptr<const SampleData>> decoded; // kept alive until the rack is built
+        // round 190xe: samples read after the open (a project with hundreds of samples only its Session clips play)
+        std::vector<std::string> lazySamples;
         std::vector<PluginRef> pluginQueue;                     // hosted plugins to create, in rack order
         std::size_t pluginsDone = 0;
         bool adopted = false;
@@ -1485,6 +1497,17 @@ public:
 
 private:
     bool detachNewPluginsOn = false;
+    // round 190xe: the lazily read samples (see lazySamplesOf), the reader thread, and the batch the message thread adopts
+    mutable std::mutex lazyLock;
+    std::set<std::string> lazyPending; // read or not, not adopted by the rack yet (the rack only looks them up)
+    std::thread lazyReader;
+    std::atomic<bool> lazyStop { false };
+    std::atomic<int> lazyGeneration { 0 }; // (a batch from an earlier project's reader is not adopted)
+    bool keepLazyOnce = false;
+    void startLazySamples (std::vector<std::string> paths, const Song& song);
+    void stopLazySamples();
+    void adoptLazySamples (const std::vector<std::string>& paths);
+    bool isLazySample (const std::string& path) const;
     void audioDeviceIOCallbackWithContext (const float* const* inputChannelData,
                                            int numInputChannels,
                                            float* const* outputChannelData,

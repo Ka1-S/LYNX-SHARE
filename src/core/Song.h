@@ -1159,6 +1159,7 @@ struct ChannelDef
     std::string loopStarterSlot, loopStarterCategory;
     bool loopStarterLocked = false;
     FlOrigin flOrigin;    // imported from FL: the original generator (round 171e)
+    LiveOrigin liveOrigin; // imported from a Live set: the original instrument (Operator / Meld; round 190xe)
     // Round 190fo (core/SimplePads.h): a pad of a Simple Sampler track (16 pads, one Sampler channel each, in one group
     // through one insert). index −1 = not a pad. The pad's own settings that a Sampler channel has no field for; the
     // rest (sample, region, reverse, attack, pitch, gain, volume, pan, cut groups) live in the channel as usual.

@@ -920,8 +920,19 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
         t.to = "Wave Candy";
         ok = spectrumToWaveCandy (device, t);
     }
+    else if (tag == "PhaserNew")
+    {
+        const auto mode = (int) device.number ("Mode/Manual", 0.0);
+        t.from = "Phaser-Flanger";
+        t.to = mode == 1 ? "Fruity Flanger" : mode == 2 ? "Orbit (Doubler)" : "Fruity Phaser";
+        t.approximate = true;
+        ok = phaserFlangerTo (device, t);
+    }
     if (! ok)
         return std::nullopt;
+    // round 190xe: lot 7's laws are read from the presets, not yet measured against Live's sound: the report says so
+    if (tag == "Amp" || tag == "Cabinet" || tag == "Pedal" || tag == "Tube")
+        t.notes.approximated.push_back ("approximated (its sound is not yet measured against Live's)");
     t.slot.enabled = device.boolean ("On/Manual", true);
     return t;
 }

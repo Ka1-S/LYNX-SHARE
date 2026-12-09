@@ -13,7 +13,10 @@
 #include <cmath>
 #include <cstdio>
 
+#include "core/EchoSuite.h"
 #include "core/Effects.h"
+#include "core/FlangusFastDist.h"
+#include "core/FruityPhaser.h"
 #include "core/FacetEq.h"
 #include "core/MixSuite.h"
 #include "core/XmlLite.h"
@@ -282,6 +285,102 @@ bool spectrumToWaveCandy (const Element& device, Translated& out)
     (void) device;
     out.slot = makeEffectSlot (EffectKind::waveCandy);
     out.notes.dropped.push_back ("display settings (block size, refresh, average, scale)");
+    return true;
+}
+// ================================================================================================ Phaser-Flanger
+// Round 190xe. Live's Phaser-Flanger (PhaserNew) [DATA: its Core Library presets] is three devices in one, picked by Mode
+// (0 Phaser, 1 Flanger, 2 Doubler); each mode goes onto the LYNX effect of its kind, the FL names kept:
+//   Phaser  → Fruity Phaser: Notches → the stages (3 … 23), Feedback 0 … 1 → 0 … 1000, Modulation_Frequency (Hz) →
+//             the sweep (FL's law: Hz = (e^(4v) − 1) / (e^4 − 1) · 2, or · 10 with the large range), Center Frequency
+//             and Modulation_Amount → the sweep's low and high depth around the centre's place on 20 Hz … 20 kHz,
+//             Modulation_PhaseOffset (°) → the stereo control (0 … 180°), DryWet → FL's dry-wet (it counts the dry
+//             part), OutputGain (a linear gain) → the out gain (FL: v · 2).
+//   Flanger → Fruity Flanger: FlangerDelayTime (s) → the delay (FL's law: ms = 20 · 0.2 v / (1 − 0.8 v)), the delay ±
+//             Modulation_Amount · delay → the depth (same law), the rate (Hz = 5 · 0.1 v / (1 − 0.9 v)), the phase
+//             offset (0 … 360°), Feedback → feed (0 … 100 %), InvertWet → invert wet, DryWet → dry / wet.
+//   Doubler → Orbit's Doubler mode: DryWet → mix, the rate (Orbit: ±10 Hz, |x|^3.333), Feedback → feedback.
+// All three are approximations (Live's notch spread, warmth, safe bass, envelope follower and LFO shapes have no place).
+namespace
+{
+// v of FL's flanger curve y = ((k + 1) v) / (k v + 1) for y in 0 … 1
+float flangerCurveInverse (double y, double k) noexcept
+{
+    y = std::clamp (y, 0.0, 1.0);
+    return unit (y / ((k + 1.0) - k * y));
+}
+}
+
+bool phaserFlangerTo (const Element& device, Translated& out)
+{
+    if (! has (device, "Mode") || ! has (device, "DryWet"))
+        return false;
+    const auto mode = (int) manual (device, "Mode", 0);
+    const auto hz = std::max (0.0, manual (device, "Modulation_Frequency", 0.5));
+    const auto amount = std::clamp (manual (device, "Modulation_Amount", 0.5), 0.0, 1.0);
+    const auto feedback = std::clamp (manual (device, "Feedback", 0.0), -1.0, 1.0);
+    const auto dryWet = std::clamp (manual (device, "DryWet", 1.0), 0.0, 1.0);
+    const auto offset = std::clamp (manual (device, "Modulation_PhaseOffset", 0.0), 0.0, 360.0);
+    const auto gain = std::max (0.0, manual (device, "OutputGain", 1.0));
+    if (mode == 0)
+    {
+        out.slot = makeEffectSlot (EffectKind::fruityPhaser);
+        auto& p = out.slot.params;
+        const auto large = hz > 2.0;
+        p[3] = large ? 1.0f : 0.0f;
+        p[0] = unit (std::log (1.0 + std::min (hz / (large ? 10.0 : 2.0), 1.0) * (std::exp (4.0) - 1.0)) / 4.0);
+        if (hz > 10.0)
+            out.notes.approximated.push_back (text ("rate %.1f Hz (Fruity Phaser: up to 10 Hz)", hz));
+        const auto centre = std::clamp (std::log (std::max (manual (device, "CenterFrequency", 1000.0), 20.0) / 20.0) / std::log (1000.0), 0.0, 1.0);
+        p[1] = unit (centre - 0.5 * amount);
+        p[2] = unit (centre + 0.5 * amount);
+        p[4] = unit (std::min (offset, 180.0) / 180.0);
+        const auto notches = (int) std::lround (manual (device, "Notches", 8.0));
+        p[5] = unit ((double) (std::clamp (notches, 3, 23) - 1) / 22.0);
+        if (notches > 23)
+            out.notes.approximated.push_back (text ("%.0f notches (Fruity Phaser: 23 stages at most)", notches));
+        p[6] = unit (std::abs (feedback));
+        p[7] = unit (1.0 - dryWet);
+        p[8] = unit (gain / 2.0);
+        out.notes.approximated.push_back ("the sweep's depth (Center Frequency and Amount placed on Fruity Phaser's low and high depth)");
+    }
+    else if (mode == 1)
+    {
+        out.slot = makeEffectSlot (EffectKind::fruityFlanger);
+        auto& p = out.slot.params;
+        const auto delayMs = std::max (0.0, manual (device, "FlangerDelayTime", 0.0025)) * 1000.0;
+        p[0] = flangerCurveInverse (delayMs / 20.0, -0.8);
+        p[1] = flangerCurveInverse (amount * delayMs / 20.0, -0.8);
+        p[2] = flangerCurveInverse (hz / 5.0, -0.9);
+        if (hz > 5.0)
+            out.notes.approximated.push_back (text ("rate %.1f Hz (Fruity Flanger: up to 5 Hz)", hz));
+        if (delayMs > 20.0)
+            out.notes.approximated.push_back (text ("delay %.1f ms (Fruity Flanger: up to 20 ms)", delayMs));
+        p[3] = unit (offset / 360.0);
+        p[6] = unit (std::abs (feedback));
+        p[7] = feedback < 0.0 ? 1.0f : 0.0f;
+        p[8] = manualBool (device, "InvertWet", false) ? 1.0f : 0.0f;
+        p[9] = unit ((1.0 - dryWet) * gain * 0.7);
+        p[10] = unit (dryWet * gain * 0.7);
+        out.notes.approximated.push_back ("dry / wet levels and the LFO shape");
+    }
+    else if (mode == 2)
+    {
+        out.slot = makeEffectSlot (EffectKind::orbit);
+        auto& p = out.slot.params;
+        p[echosuite::orbit::mode] = echosuite::orbit::modeValue (echosuite::orbit::Mode::doubler);
+        p[echosuite::orbit::mix] = unit (dryWet);
+        p[echosuite::orbit::rate] = unit (0.5 + 0.5 * std::pow (std::min (hz, 10.0) / 10.0, 1.0 / 3.333));
+        p[echosuite::orbit::feedback] = unit (0.5 + 0.5 * std::copysign (std::pow (std::min (std::abs (feedback), 0.7) / 0.7, 1.0 / 1.5), feedback));
+        out.notes.approximated.push_back ("the doubler's delay and depth (Orbit's Doubler voices)");
+    }
+    else
+        return false;
+    if (manual (device, "Warmth", 0.0) > 1.0e-3)
+        out.notes.dropped.push_back ("Warmth");
+    if (manualBool (device, "Modulation_Sync", false))
+        out.notes.approximated.push_back ("the synced LFO rate (its rate in Hz is used)");
+    if (manualBool (device, "Modulation_EnvelopeEnabled", false) && std::abs (manual (device, "Modulation_EnvelopeAmount", 0.0)) > 1.0e-3)
+        out.notes.dropped.push_back ("the envelope follower");
     return true;
 }
 } // namespace lynx::alsdev

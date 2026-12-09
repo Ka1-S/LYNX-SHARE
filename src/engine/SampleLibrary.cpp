@@ -1071,6 +1071,9 @@ void checkPcmLater (const juce::String& path, std::vector<juce::File> files)
     });
 }
 
+// round 190xe: this thread's load is loadMapped's: loadStreamed leaves the pages on disk
+static thread_local bool mappedLoad = false;
+
 // Round 167e: the decoded copies (*.L.pcm / *.R.pcm) had no size limit (2.4 GB in the temp folder of the PC LYNX is
 // made on). Like the stretched copies: past the limit the least recently used go (oldest first) down to 3/4 of it, once
 // per session in the background. A copy mapped right now is not lost: Windows refuses to delete it, and elsewhere the
@@ -1271,8 +1274,9 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
                             : (rightIsLeft ? data->mappedLeft : nullptr); // (stereo, the same samples: isStereo() stays true)
     data->mapping = mapped;
 
-    // the first seconds already in memory: the clip start doesn't wait for the disk
-    const auto head = juce::jmin ((std::size_t) frames, (std::size_t) (reader.sampleRate * 3.0));
+    // the first seconds already in memory: the clip start doesn't wait for the disk (round 190xe: not for loadMapped's
+    // thousands of short samples read after an open, whose whole files would be brought in: they come in when played)
+    const auto head = mappedLoad ? (std::size_t) 0 : juce::jmin ((std::size_t) frames, (std::size_t) (reader.sampleRate * 3.0));
     volatile float sink = touch (data->leftData(), 0, head) + touch (data->rightData(), 0, head);
     juce::ignoreUnused (sink);
     return data;
@@ -1343,6 +1347,18 @@ void SampleLibrary::forgetShared (const juce::String& path)
 
 std::shared_ptr<const SampleData> SampleLibrary::load (const juce::String& path)
 {
+    return loadVia (path, false);
+}
+
+std::shared_ptr<const SampleData> SampleLibrary::loadMapped (const juce::String& path)
+{
+    mappedLoad = true;
+    const juce::ScopeGuard done { [] { mappedLoad = false; } };
+    return loadVia (path, true);
+}
+
+std::shared_ptr<const SampleData> SampleLibrary::loadVia (const juce::String& path, bool mapped)
+{
     auto& shared = sharedCache();
     {
         std::unique_lock l (shared.lock);
@@ -1357,7 +1373,7 @@ std::shared_ptr<const SampleData> SampleLibrary::load (const juce::String& path)
         }
         shared.loading.insert (path);
     }
-    auto data = decode (path);
+    auto data = decode (path, mapped);
     // round 190ks: a sample decoded into RAM whose audio another file already holds shares that one's (mapped ones are
     // the OS's page cache already). The print is made outside the lock.
     const auto print = data != nullptr && ! data->isMapped() && data->frames() > 0 && contentshare::enabled() ? contentPrint (*data) : 0;
@@ -1488,7 +1504,7 @@ SampleLibrary::MemoryUse SampleLibrary::memoryUse()
     return use;
 }
 
-std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& path)
+std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& path, bool mapped)
 {
     auto file = platform::localFile (path); // FL's Windows spelling on macOS/Linux (platform/Paths.h)
 
@@ -1528,7 +1544,7 @@ std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& pat
     if (reader == nullptr || reader->lengthInSamples <= 0 || reader->numChannels == 0)
         return nullptr;
 
-    if ((double) reader->lengthInSamples > reader->sampleRate * streamAboveSeconds)
+    if (mapped || (double) reader->lengthInSamples > reader->sampleRate * streamAboveSeconds)
         if (auto streamed = loadStreamed (file, *reader))
             return streamed;
     // In memory: 10-minute safety limit (long ones go through the disk cache).

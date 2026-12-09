@@ -414,3 +414,106 @@ TEST (als190xe_take_lanes_go_back_as_live_take_lanes)
     if (again)
         CHECK (std::count_if (again->playlistTracks.begin(), again->playlistTracks.end(), [] (const lynx::PlaylistTrack& t) { return t.takeLane; }) == 2);
 }
+
+// Phaser-Flanger by its Mode: Phaser → Fruity Phaser, Flanger → Fruity Flanger, Doubler → Orbit's Doubler (round 190xe)
+TEST (als190xe_phaser_flanger_translates_by_mode)
+{
+    using namespace lynx;
+    const auto pf = [] (int mode, double hz) {
+        return als190xe::device ("PhaserNew", "<Mode><Manual Value=\"" + std::to_string (mode) + "\" /></Mode>"
+                                              "<Modulation_Amount><Manual Value=\"0.5\" /></Modulation_Amount>"
+                                              "<Modulation_Frequency><Manual Value=\"" + std::to_string (hz) + "\" /></Modulation_Frequency>"
+                                              "<Notches><Manual Value=\"10\" /></Notches>"
+                                              "<CenterFrequency><Manual Value=\"632.4555\" /></CenterFrequency>"
+                                              "<FlangerDelayTime><Manual Value=\"0.0025\" /></FlangerDelayTime>"
+                                              "<Feedback><Manual Value=\"0.5\" /></Feedback>"
+                                              "<DryWet><Manual Value=\"0.75\" /></DryWet>"
+                                              "<OutputGain><Manual Value=\"1\" /></OutputGain>");
+    };
+    const auto phaser = pf (0, 0.5);
+    CHECK (phaser.has_value() && phaser->slot.kind == EffectKind::fruityPhaser && phaser->approximate);
+    if (phaser)
+    {
+        const auto& p = phaser->slot.params;
+        CHECK (std::abs (phaserfx::sweepHz (p[0], false) - 0.5f) < 1e-3f && p[3] == 0.0f);
+        CHECK (std::abs (p[1] - 0.25f) < 1e-3f && std::abs (p[2] - 0.75f) < 1e-3f); // 632 Hz: halfway on 20 Hz … 20 kHz
+        CHECK (phaserfx::fromParams (p.data())[5] == 9 && phaserfx::fromParams (p.data())[6] == 500);
+        CHECK (std::abs (p[7] - 0.25f) < 1e-6f && std::abs (p[8] - 0.5f) < 1e-6f); // 75 % wet; unity gain
+    }
+    const auto fast = pf (0, 5.0); // past the small range: the large one
+    CHECK (fast.has_value() && fast->slot.params[3] == 1.0f && std::abs (phaserfx::sweepHz (fast->slot.params[0], true) - 5.0f) < 1e-3f);
+    const auto flanger = pf (1, 1.0);
+    CHECK (flanger.has_value() && flanger->slot.kind == EffectKind::fruityFlanger);
+    if (flanger)
+    {
+        // FL's law: ((k + 1) v) / (k v + 1); 2.5 ms of 20 at k = −0.8, 1 Hz of 5 at k = −0.9
+        const auto law = [] (double v, double k) { return ((k + 1.0) * v) / (k * v + 1.0); };
+        CHECK (std::abs (law (flanger->slot.params[0], -0.8) * 20.0 - 2.5) < 0.01);
+        CHECK (std::abs (law (flanger->slot.params[2], -0.9) * 5.0 - 1.0) < 0.01);
+    }
+    const auto doubler = pf (2, 0.5);
+    CHECK (doubler.has_value() && doubler->slot.kind == EffectKind::orbit);
+    if (doubler)
+        CHECK (echosuite::orbit::modeOf (doubler->slot.params[echosuite::orbit::mode]) == echosuite::orbit::Mode::doubler && std::abs (doubler->slot.params[echosuite::orbit::mix] - 0.75f) < 1e-6f);
+    CHECK (! pf (3, 1.0).has_value());
+}
+
+// Operator → Tetra goes back to Live as the Operator it was; the Main track keeps its name (round 190xe)
+TEST (als190xe_operator_goes_back_as_operator)
+{
+    using namespace als190xe;
+    auto text = modSet ("");
+    const auto at = text.find ("<DeviceChain><Devices /></DeviceChain>");
+    CHECK (at != std::string::npos);
+    if (at == std::string::npos)
+        return;
+    text.replace (at, std::string ("<DeviceChain><Devices /></DeviceChain>").size(),
+                  "<DeviceChain><Devices>" + als190ed::operatorDevice (0, { 0.8, 0.251188643, 0.000316227757, 0.000316227757 }, 0, 2) + "</Devices></DeviceChain>");
+    const auto song = load (text);
+    CHECK (song.has_value());
+    if (! song)
+        return;
+    int tetra = -1;
+    for (std::size_t i = 0; i < song->channels.size(); ++i)
+        if (song->channels[i].instrument == lynx::InstrumentKind::tetra)
+            tetra = (int) i;
+    CHECK (tetra >= 0);
+    if (tetra < 0)
+        return;
+    const auto& ch = song->channels[(std::size_t) tetra];
+    CHECK (! ch.liveOrigin.empty() && ch.liveOrigin.fingerprint == lynx::liveOriginFingerprint (ch));
+    const auto countOperators = [] (const std::string& xml, std::string* mainName) {
+        lynx::xml::Document doc;
+        if (! doc.parse (xml))
+            return -1;
+        int n = 0;
+        for (const auto& t : doc.root().path ("LiveSet/Tracks").children ("MidiTrack"))
+            n += (int) t.path ("DeviceChain/DeviceChain/Devices").children ("Operator").size();
+        if (mainName != nullptr)
+            *mainName = doc.root().path ("LiveSet/MainTrack").value ("Name/EffectiveName");
+        return n;
+    };
+    const auto out = lynx::exportAls (*song);
+    std::string mainName;
+    CHECK (countOperators (out.xml, &mainName) == 1 && out.liveDevicesWritten >= 1);
+    CHECK (mainName == "Main");
+    CHECK (std::none_of (out.notes.begin(), out.notes.end(), [] (const std::string& n) { return n.find ("Instrument not exported") != std::string::npos; }));
+    // edited in LYNX: Live's device still goes back, and the report says the edit is not in it
+    auto edited = *song;
+    edited.channels[(std::size_t) tetra].modelParams[0] += 0.25f;
+    const auto out2 = lynx::exportAls (edited);
+    CHECK (countOperators (out2.xml, nullptr) == 1);
+    CHECK (std::any_of (out2.notes.begin(), out2.notes.end(), [] (const std::string& n) { return n.find ("instrument imported from Live") != std::string::npos; }));
+}
+
+// Lot 7's devices say in the import report that they are approximated (round 190xe)
+TEST (als190xe_lot7_reported_as_approximated)
+{
+    using namespace als190xe;
+    const auto amp = device ("Amp", par ("AmpType", 4) + par ("Bass", 5) + par ("Middle", 5) + par ("Treble", 5) + par ("Presence", 5) + par ("Gain", 5)
+                                        + par ("Volume", 7) + flag ("DualMono", false) + par ("DryWet", 1));
+    CHECK (amp.has_value());
+    if (amp)
+        CHECK (amp->approximate && std::any_of (amp->notes.approximated.begin(), amp->notes.approximated.end(),
+                                                [] (const std::string& n) { return n.find ("approximated") != std::string::npos; }));
+}

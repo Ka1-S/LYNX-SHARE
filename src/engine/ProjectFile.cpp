@@ -2201,6 +2201,8 @@ juce::var channelToVar (const ChannelDef& c)
             o->setProperty ("smartDisable", true);
     if (! c.flOrigin.empty()) // the FL generator it was imported from (round 171e)
         o->setProperty ("flOrigin", flOriginToVar (c.flOrigin));
+    if (! c.liveOrigin.empty()) // the Live instrument it was imported from (round 190xe)
+        o->setProperty ("liveOrigin", liveOriginToVar (c.liveOrigin));
     if (c.loopStarterPattern >= 0) // FL's Loop Starter (round 168b): [pattern, slot, category, locked]
         o->setProperty ("loopStarter", juce::Array<juce::var> { c.loopStarterPattern, str (c.loopStarterSlot), str (c.loopStarterCategory), c.loopStarterLocked });
     if (c.simplePad.index >= 0) // round 190fo: a Simple Sampler track's pad: [index, mode, tone, release, group, colour]
@@ -2548,6 +2550,8 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
     def.followChords = (std::uint8_t) juce::jlimit (0, 2, (int) c.getProperty ("followChords", 0)); // (round 190pf)
     if (c.hasProperty ("flOrigin"))
         def.flOrigin = flOriginFromVar (c["flOrigin"]);
+    if (c.hasProperty ("liveOrigin"))
+        def.liveOrigin = liveOriginFromVar (c["liveOrigin"]);
     if (const auto& from = c["receiveFrom"]; from.isArray() && from.size() >= 2)
     {
         def.receiveFrom = from[0].toString().toStdString();

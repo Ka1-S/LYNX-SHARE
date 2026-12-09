@@ -710,7 +710,11 @@ void stampLiveOrigins (Song& song)
         for (auto& fx : m.effects)
             stampLiveOrigins (fx);
     for (auto& c : song.channels)
+    {
         stampLiveOrigins (c.patcher);
+        if (! c.liveOrigin.empty()) // (the instrument as the import left it: what an export writes back unchanged)
+            c.liveOrigin.fingerprint = liveOriginFingerprint (c);
+    }
 }
 
 
@@ -1387,6 +1391,8 @@ bool instrumentFrom (Ctx& ctx, const Element& device, ChannelDef& channel, std::
         if (alsdev::operatorToTetra (device, fm, notes))
         {
             channel = std::move (fm);
+            if (depth == 0 && ! ctx.inDrumPad) // (round 190xe: the export writes Live's own device back)
+                channel.liveOrigin.device = std::make_shared<const std::string> (alsElementXml (device));
             ctx.note (&FlpImportReport::converted, "Operator -> Tetra (LYNX's FM synth)");
             for (const auto& n : notes.approximated)
                 ctx.note (&FlpImportReport::partialEffects, "Operator: " + n);
@@ -1421,6 +1427,8 @@ bool instrumentFrom (Ctx& ctx, const Element& device, ChannelDef& channel, std::
         if (alsdev::meldToBraid (device, meld, notes))
         {
             channel = std::move (meld);
+            if (depth == 0 && ! ctx.inDrumPad) // (round 190xe: the export writes Live's own device back)
+                channel.liveOrigin.device = std::make_shared<const std::string> (alsElementXml (device));
             ctx.note (&FlpImportReport::converted, "Meld -> Braid (LYNX's two-engine synth)");
             for (const auto& n : notes.approximated)
                 ctx.note (&FlpImportReport::partialEffects, "Meld: " + n);
