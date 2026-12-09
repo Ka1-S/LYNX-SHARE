@@ -5170,9 +5170,76 @@ std::vector<std::string> liveLibraryRoots()
     const auto music = juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("Ableton");
     add (music.getChildFile ("User Library"));
     add (music.getChildFile ("Factory Packs"));
-    return roots;
+    // round 190xe: the User Library and Factory Packs folders the user set in Live (Live's Library.cfg, newest Live first:
+    // ContentLibrary/UserLibrary/LibraryProject{ProjectPath, ProjectName}, PreferredFactoryPacksInstallationPath [DATA,
+    // Live 12.4.16's own file on this PC])
+   #if JUCE_WINDOWS
+    const auto prefs = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Ableton");
+   #elif JUCE_MAC
+    const auto prefs = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Library/Preferences/Ableton");
+   #else
+    const juce::File prefs;
+   #endif
+    if (prefs.isDirectory())
+    {
+        auto lives = prefs.findChildFiles (juce::File::findDirectories, false, "Live*");
+        std::sort (lives.begin(), lives.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName() > b.getFileName(); });
+        for (const auto& live : lives)
+            for (const auto& cfg : { live.getChildFile ("Preferences/Library.cfg"), live.getChildFile ("Library.cfg") })
+                if (auto xml = juce::parseXML (cfg))
+                {
+                    if (auto* content = xml->getChildByName ("ContentLibrary"))
+                    {
+                        if (auto* user = content->getChildByName ("UserLibrary"))
+                            for (auto* project : user->getChildIterator())
+                            {
+                                const auto value = [project] (const char* tag) {
+                                    auto* e = project->getChildByName (tag);
+                                    return e != nullptr ? e->getStringAttribute ("Value") : juce::String();
+                                };
+                                const auto path = value ("ProjectPath");
+                                if (path.isNotEmpty() && juce::File::isAbsolutePath (path))
+                                {
+                                    const juce::File folder (path);
+                                    if (value ("ProjectName").isNotEmpty())
+                                        add (folder.getChildFile (value ("ProjectName")));
+                                    add (folder.getChildFile ("Factory Packs"));
+                                }
+                            }
+                        if (auto* packs = content->getChildByName ("PreferredFactoryPacksInstallationPath"))
+                            if (const auto path = packs->getStringAttribute ("Value"); path.isNotEmpty() && juce::File::isAbsolutePath (path))
+                                add (juce::File (path));
+                    }
+                }
+    }
+    std::vector<std::string> unique;
+    for (const auto& r : roots)
+        if (std::find (unique.begin(), unique.end(), r) == unique.end())
+            unique.push_back (r);
+    return unique;
 }
 } // namespace
+
+// Round 190xe (G-presets): the import options for a Live device / rack preset file — the library roots its samples'
+// RelativePath is read against: first the library the preset itself sits in (an ancestor folder that holds "Ableton
+// Folder Info", Live's own marker of a library or pack, or is named "Core Library" / "User Library"), then Live's
+// installed and configured libraries (liveLibraryRoots); the preset's folder for paths relative to it; files on disk.
+AlsImportOptions livePresetImportOptions (const juce::File& preset)
+{
+    AlsImportOptions o;
+    for (auto dir = preset.getParentDirectory(); dir.exists() && dir != dir.getParentDirectory(); dir = dir.getParentDirectory())
+        if (dir.getChildFile ("Ableton Folder Info").isDirectory() || dir.getFileName() == "Core Library" || dir.getFileName() == "User Library")
+        {
+            o.libraryRoots.push_back (dir.getFullPathName().toStdString());
+            break;
+        }
+    for (auto& r : liveLibraryRoots())
+        if (std::find (o.libraryRoots.begin(), o.libraryRoots.end(), r) == o.libraryRoots.end())
+            o.libraryRoots.push_back (std::move (r));
+    o.common.projectFolder = preset.getParentDirectory().getFullPathName().toStdString();
+    o.common.fileExists = [] (const std::string& p) { return platform::localFile (p).existsAsFile(); };
+    return o;
+}
 
 // round 190tx: where an LMMS project's factory samples ("drums/kick01.ogg", "factorysample:...") and the user's own LMMS
 // folder are on this computer: LYNX_LMMS_DATA (folders separated by ';' or ':'), then LMMS's install folders; only

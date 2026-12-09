@@ -60,4 +60,28 @@ inline double gainAt (double p, bool send) noexcept
         return 0.0;
     return std::pow (10.0, (volumeDb (p) - (send ? sendOffsetDb : 0.0)) / 20.0);
 }
+
+// Utility's Gain knob (Live 12, −inf … +35 dB; a set stores the linear gain, 0 … 56.23) along its travel q (0 … 1), as a
+// clip's relative modulation moves it: m (−1 … 1) puts the knob at q0·(1 + m)/2, q0 = the knob's own place (round 190xe;
+// LIVE 12.4.16 renders of 190ug's s6 / s6b, Utility at 0 dB under a MIDI clip's Gain modulation: m = ½, 0, −½, −1 played
+// −8.75, −17.5, −29.6 dB and silence). Linear in dB from q = 0.25 up, 70 dB per unit (0 dB at 0.5, +35 at 1); below,
+// gain ∝ q² (−17.5 + 40·log10 (q / 0.25): through the −½ point within 0.1 dB, and its slope meets the line's at 0.25).
+inline double utilityGainDb (double q) noexcept
+{
+    if (q >= 0.25)
+        return 70.0 * std::min (q, 1.0) - 35.0;
+    if (q <= 0.0)
+        return -INFINITY;
+    return -17.5 + 40.0 * std::log10 (q / 0.25);
+}
+inline double utilityPosition (double gain) noexcept
+{
+    if (! (gain > 0.0))
+        return 0.0;
+    const auto db = 20.0 * std::log10 (gain);
+    if (db >= -17.5)
+        return std::min (1.0, (db + 35.0) / 70.0);
+    return 0.25 * std::pow (10.0, (db + 17.5) / 40.0);
+}
+inline double utilityGainAt (double q) noexcept { return q > 0.0 ? std::pow (10.0, utilityGainDb (q) / 20.0) : 0.0; }
 } // namespace lynx::livefader

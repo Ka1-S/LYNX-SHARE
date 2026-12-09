@@ -1,4 +1,5 @@
 #include "core/AlsImport.h"
+#include "core/AlsExport.h" // (round 190xe: alsElementXml, liveOriginFingerprint)
 #include "core/TrackClips.h"
 #include "core/ClipEnvelope.h"
 #include "core/AlsDevices.h"
@@ -684,6 +685,35 @@ void placeRackAutos (Ctx& ctx, PatcherDoc& doc, const std::vector<RackAuto>& aut
 
 bool rackFrom (Ctx& ctx, const Element& device, PatcherDoc& doc, int depth);
 
+// Round 190xe (G-alsExport): the fingerprint of every translated device (EffectSlot::liveOrigin), once the import has
+// made all its settings: the export writes a device back as Live saved it while the slot still has this fingerprint
+void stampLiveOrigins (PatcherDoc& doc);
+void stampLiveOrigins (EffectSlot& fx)
+{
+    if (! fx.liveOrigin.empty())
+        fx.liveOrigin.fingerprint = liveOriginFingerprint (fx);
+    stampLiveOrigins (fx.patcher);
+}
+void stampLiveOrigins (PatcherDoc& doc)
+{
+    for (auto& n : doc.nodes)
+    {
+        if (n.generator)
+            stampLiveOrigins (n.channel.patcher);
+        else
+            stampLiveOrigins (n.effect);
+    }
+}
+void stampLiveOrigins (Song& song)
+{
+    for (auto& m : song.mixer)
+        for (auto& fx : m.effects)
+            stampLiveOrigins (fx);
+    for (auto& c : song.channels)
+        stampLiveOrigins (c.patcher);
+}
+
+
 // One of Live's own audio effects as the LYNX effect in its role, settings translated (round 190bq, core/AlsDevices.h).
 // The report lists the pair — under "converted" when the maths is the same, under "kept but approximated" when the
 // pair is fitted — and every setting that is clamped, fitted or has no counterpart. False: not a device LYNX maps (or
@@ -736,6 +766,9 @@ bool nativeEffectFrom (Ctx& ctx, const Element& d, EffectSlot& slot, std::vector
     for (const auto& n : t->notes.dropped)
         ctx.note (&FlpImportReport::partialEffects, t->from + ": " + n + " (not applied)");
     slot = std::move (t->slot);
+    // round 190xe (G-alsExport): the device as Live saved it, for the .als export to write it back (its fingerprint is
+    // taken once the whole set is read: stampLiveOrigins)
+    slot.liveOrigin.device = std::make_shared<const std::string> (alsElementXml (d));
     return true;
 }
 
@@ -2091,7 +2124,9 @@ int clipEnvelopeOf (Ctx& ctx, const Element& clip, const ToTicks& contentTicks)
         const auto asClipGain = [trackVolume, fader] (double live) {
             if (! trackVolume)
                 return live;
-            const auto db = livefader::volumeDb (fader * (1.0 + std::clamp (live, 0.0, 1.0)) * 0.5) - livefader::volumeDb (fader);
+            // (round 190xe: m runs −1 … 1 [LIVE 12.4.16, 190ug's s6b steps 1, ½, 0, −½, −1: 0, −8.5, −17.0, −32.9 dB,
+            // silence with the fader at 0 dB; 0, −5.5, −14.4, −30.8 dB, silence at −12 dB], the same fader law below 0)
+            const auto db = livefader::volumeDb (fader * (1.0 + std::clamp (live, -1.0, 1.0)) * 0.5) - livefader::volumeDb (fader);
             return clipenv::liveValueOfGain (std::isfinite (db) ? std::pow (10.0, db / 20.0) : 0.0);
         };
         if (trackVolume)
@@ -2112,11 +2147,21 @@ int clipEnvelopeOf (Ctx& ctx, const Element& clip, const ToTicks& contentTicks)
         float before = clipenv::neutralOf (lane);
         bool curves = false;
         std::vector<std::pair<double, double>> events; // (clip beats, Live value)
+        struct RawEvent
+        {
+            double time, value;
+        };
+        std::vector<RawEvent> raw;
         for (const auto& ev : env.path ("Automation/Events").children())
         {
-            const auto t = numberAttr (ev, "Time");
-            const auto live = asClipGain (numberAttr (ev, "Value"));
             curves = curves || ev.hasAttr ("CurveControl1X") || ev.hasAttr ("CurveControl1Y") || ev.hasAttr ("CurveControl2X") || ev.hasAttr ("CurveControl2Y");
+            raw.push_back ({ numberAttr (ev, "Time"), numberAttr (ev, "Value") });
+        }
+        std::stable_sort (raw.begin(), raw.end(), [] (const auto& a, const auto& b) { return a.time < b.time; });
+        firstEventBeforeSong (raw, false); // (round 190xe: the first event is the "before the song" one, whatever its time)
+        for (const auto& [t, value] : raw)
+        {
+            const auto live = asClipGain (value);
             if (t < -1.0e6) // the "before the song" event [DATA]
             {
                 before = clipenv::fromLive (lane, live);
@@ -2124,7 +2169,6 @@ int clipEnvelopeOf (Ctx& ctx, const Element& clip, const ToTicks& contentTicks)
             }
             events.push_back ({ t, live });
         }
-        std::stable_sort (events.begin(), events.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
         auto addPoint = [&] (double t, float v) {
             AutomationPoint p;
             p.tick = (std::int64_t) std::llround (contentTicks (t));
@@ -2416,6 +2460,26 @@ struct LiveEvent
     double x1 = 0.0, y1 = 0.0, x2 = 1.0, y2 = 1.0;
 };
 
+// Round 190xe [LIVE 12.4.16 renders of 190ug's s6-modulation / s2-synth, ALS_FORMAT.md §31]: an envelope's first event IS its
+// "before the song" event, whatever time it holds. Live plays a clip envelope saved as (0 → 1), (8 → 0) at 0 from the
+// clip's start (s6 w0: −17.0 dB, the fader at half its travel, for the whole clip; w5: Track Panning hard right), as a
+// line from −63072000 to the next event. So the first event (in time order) moves to −63072000, and a float envelope's
+// value at time 0 is that line's (≈ the next event's value; exactly it when the next event sits at 0, as Live saves).
+// Bool and enum events hold their value until the next event, so theirs stays.
+template <typename Event>
+void firstEventBeforeSong (std::vector<Event>& events, bool stepped)
+{
+    if (events.empty())
+        return;
+    auto& first = events.front();
+    first.time = std::min (first.time, beforeSongTime);
+    if (! stepped && events.size() >= 2 && events[1].time > beforeSongTime + 1.0)
+    {
+        const auto f = std::clamp ((0.0 - beforeSongTime) / (events[1].time - beforeSongTime), 0.0, 1.0);
+        first.value += (events[1].value - first.value) * f;
+    }
+}
+
 std::vector<LiveEvent> eventsOf (const Element& events, bool& stepped)
 {
     std::vector<LiveEvent> out;
@@ -2450,6 +2514,7 @@ std::vector<LiveEvent> eventsOf (const Element& events, bool& stepped)
     }
     // in time order; events at one time keep the set's order (Live writes a jump as the value before, then after)
     std::stable_sort (out.begin(), out.end(), [] (const LiveEvent& a, const LiveEvent& b) { return a.time < b.time; });
+    firstEventBeforeSong (out, stepped);
     return out;
 }
 
@@ -2567,9 +2632,14 @@ void curvePoints (const Target& target, const std::vector<LiveEvent>& events, bo
 
 void addAutomation (Ctx& ctx, const Element& envelopes, const std::string& owner, int& automationRow)
 {
+    std::set<std::string> seen;
     for (const auto& env : envelopes.path ("Envelopes").children ("AutomationEnvelope"))
     {
         const auto id = env.path ("EnvelopeTarget/PointeeId").attr ("Value");
+        // round 190xe [LIVE 12.4.16 renders of 190ug's s2 sets]: of two envelopes on one parameter Live plays the first
+        // (the default set's one-event tempo envelope at 120 BPM before a 120 → 140 ramp added after it: Live stays at 120)
+        if (! seen.insert (id).second)
+            continue;
         // the time signature and its changes along the Arrangement (round 190cg): EnumEvents holding the signature
         // code, the first one "before the song" [DATA: every stored set has that one event, Value = Manual]; each later
         // one becomes a time signature marker [INFERRED: Time in beats as in every other envelope]
@@ -2675,6 +2745,129 @@ std::string clipEnvelopeReason (Ctx& ctx, const std::string& id, std::map<std::s
     return "Clip envelopes of a device parameter LYNX does not translate";
 }
 
+// Round 190xe: what a relative clip modulation (a MIDI clip's envelope on a parameter's ModulationTarget) moves — the
+// parameter's AutomationTarget Id, its own value (Manual) and its kind — read once from the whole set
+struct ModulatedParam
+{
+    std::string automationId;
+    double base = 0.0;
+    bool utilityGain = false; // Utility's (StereoGain) Gain
+};
+
+const ModulatedParam* modulatedParamOf (Ctx& ctx, const std::string& modulationId, std::map<std::string, ModulatedParam>& params)
+{
+    if (params.empty() && ctx.set)
+    {
+        params[""] = {};
+        std::vector<std::pair<Element, std::string>> stack { { ctx.set, std::string() } }; // (element, its parent's name)
+        while (! stack.empty())
+        {
+            const auto [e, parent] = stack.back();
+            stack.pop_back();
+            if (const auto mod = e.child ("ModulationTarget"); mod && mod.hasAttr ("Id"))
+                if (const auto aut = e.child ("AutomationTarget"); aut && aut.hasAttr ("Id"))
+                {
+                    ModulatedParam m;
+                    m.automationId = aut.attr ("Id");
+                    m.base = e.number ("Manual", 0.0);
+                    m.utilityGain = e.name() == "Gain" && parent == "StereoGain";
+                    params[mod.attr ("Id")] = m;
+                }
+            const std::string name (e.name());
+            for (const auto& k : e.children())
+                stack.push_back ({ k, name });
+        }
+    }
+    const auto it = params.find (modulationId);
+    return it != params.end() && ! it->second.automationId.empty() ? &it->second : nullptr;
+}
+
+// Round 190xe: a MIDI clip's relative modulation of its track's Volume or Pan, or of a Utility's Gain → the pattern's
+// event lane of that control, as the values Live plays [LIVE 12.4.16 renders of 190ug's s6 / s6b: the Volume
+// modulation m (−1 … 1) puts the fader at (1 + m)/2 of its place, as on audio clips (−17.0 dB at m = 0 from 0 dB),
+// and Utility's Gain knob the same way along its own travel (core/LiveFader.h)]. Pan: the track's pan plus m
+// [ASSUMED beyond a centred pan: 190ug's renders pan from the centre]. The value moves on a 1/32-beat grid (m straight
+// between the points); at the end of each pass the control goes back to its own value (Live's modulation ends with the
+// clip). False: not a kind LYNX plays (listed by the caller).
+bool addModulationLane (Ctx& ctx, Pattern& pattern, const Ctx::PendingClipEnvelopes& pending, const Element& env, const ModulatedParam& mod)
+{
+    const auto it = ctx.targets.find (mod.automationId);
+    if (it == ctx.targets.end())
+        return false;
+    // the clip's own absolute envelope of the same control holds that lane (the two together stay listed)
+    for (const auto& other : pending.clip.path ("Envelopes/Envelopes").children ("ClipEnvelope"))
+        if (other.path ("EnvelopeTarget/PointeeId").attr ("Value") == mod.automationId)
+            return false;
+    const auto& target = it->second;
+    std::function<float (double)> valueOf; // m → the target's 0…1
+    double neutral = 1.0;                  // the m that leaves the control at its own value
+    if (target.target.kind == AutomationTargetKind::mixerVolume && ! target.law && target.map == ValueMap::fader)
+    {
+        const auto p0 = livefader::positionOfGain (mod.base, false);
+        valueOf = [p0] (double m) { return mapValue (ValueMap::fader, livefader::gainAt (p0 * (1.0 + std::clamp (m, -1.0, 1.0)) * 0.5, false)); };
+    }
+    else if (target.target.kind == AutomationTargetKind::mixerPan && ! target.law)
+    {
+        const auto base = mod.base;
+        valueOf = [base] (double m) { return mapValue (ValueMap::pan, std::clamp (base + m, -1.0, 1.0)); };
+        neutral = 0.0;
+    }
+    else if (mod.utilityGain && target.law)
+    {
+        const auto q0 = livefader::utilityPosition (mod.base);
+        const auto law = target.law;
+        valueOf = [q0, law] (double m) { return std::clamp (law (livefader::utilityGainAt (q0 * (1.0 + std::clamp (m, -1.0, 1.0)) * 0.5)), 0.0f, 1.0f); };
+    }
+    else
+        return false;
+    bool stepped = false;
+    auto events = eventsOf (env.path ("Automation/Events"), stepped);
+    if (events.empty())
+        return false;
+    bool curved = false;
+    for (auto& e : events)
+    {
+        e.time = std::max (0.0, e.time);
+        curved = curved || e.curved;
+    }
+    const auto mAt = [&events] (double t) {
+        if (t <= events.front().time)
+            return events.front().value;
+        const auto next = std::upper_bound (events.begin(), events.end(), t, [] (double x, const LiveEvent& p) { return x < p.time; });
+        if (next == events.end())
+            return events.back().value;
+        const auto& a = *(next - 1);
+        return next->time <= a.time ? next->value : a.value + (next->value - a.value) * (t - a.time) / (next->time - a.time);
+    };
+    constexpr std::int64_t step = ppq / 32;
+    constexpr float resolution = 1.0f / 512.0f;
+    auto& lane = eventedit::laneFor (pattern, target.target);
+    const auto own = valueOf (neutral);
+    for (const auto& pass : pending.passes)
+    {
+        const auto t0 = ticksOf (pass.at), t1 = ticksOf (pass.at + (pass.to - pass.from));
+        if (t1 <= t0)
+            continue;
+        float last = -1.0f;
+        for (auto t = t0; t < t1; t += step)
+        {
+            const auto v = valueOf (mAt (pass.from + (double) (t - t0) / ppq));
+            if (t == t0 || std::abs (v - last) >= resolution)
+            {
+                eventedit::setEvent (lane, t, v);
+                last = v;
+            }
+        }
+        if (t1 - 1 > t0)
+            eventedit::setEvent (lane, t1 - 1, own);
+    }
+    ctx.note (&FlpImportReport::approximated, "Clip modulation of the track's Volume / Pan or a Utility's Gain in MIDI clips (as the values Live plays, "
+                                               "from the control's own setting; its arrangement automation is not added)");
+    if (curved)
+        ctx.note (&FlpImportReport::approximated, "Curved clip modulation segments (straight in LYNX)");
+    return true;
+}
+
 // Round 190ug: a MIDI clip's clip envelopes → its pattern's event lanes. A Session clip's envelope is absolute automation
 // of a control of its track while the clip plays [DATA: Live 12.4's demo set "Patience": 400+ on rack macros, sends and
 // devices of its Session MIDI clips; LIVE 12.4: the round's probe set s1 saved by Live]. LYNX's pattern events are the
@@ -2688,14 +2881,20 @@ void addClipEnvelopeLanes (Ctx& ctx)
     constexpr std::int64_t step = ppq / 32;
     constexpr float resolution = 1.0f / 512.0f;
     std::map<std::string, std::string> kinds;
+    std::map<std::string, ModulatedParam> modulated;
     for (const auto& pending : ctx.clipEnvelopeLanes)
     {
         if (pending.pattern < 0 || pending.pattern >= (int) ctx.song.patterns.size())
             continue;
         auto& pattern = ctx.song.patterns[(std::size_t) pending.pattern];
+        std::set<std::string> seen;
         for (const auto& env : pending.clip.path ("Envelopes/Envelopes").children ("ClipEnvelope"))
         {
             const auto id = env.path ("EnvelopeTarget/PointeeId").attr ("Value");
+            if (! seen.insert (id).second) // (round 190xe: the first envelope of a parameter is the one Live plays)
+                continue;
+            if (const auto* mod = modulatedParamOf (ctx, id, modulated); mod != nullptr && addModulationLane (ctx, pattern, pending, env, *mod))
+                continue;
             const auto it = ctx.targets.find (id);
             if (it == ctx.targets.end() || it->second.target.kind == AutomationTargetKind::none || it->second.target.kind == AutomationTargetKind::tempo)
             {
@@ -3306,6 +3505,7 @@ std::optional<LiveInstrumentPreset> importLiveInstrumentPreset (const std::vecto
     if (! instrumentFrom (ctx, d, out.channel, nullptr, 1)) // (depth 1: no track-level automation to collect)
         return fail ("Live's " + deviceName (d) + " has no LYNX counterpart yet");
     out.rack = rack::isRack (out.channel);
+    stampLiveOrigins (out.channel.patcher); // (round 190xe)
     return out;
 }
 
@@ -3337,6 +3537,7 @@ std::optional<LiveDevicePreset> importLiveDevicePreset (const std::vector<std::u
         if (! rackFrom (ctx, d, out.slot.patcher, 0))
             return fail ("the rack could not be read");
         out.rack = true;
+        stampLiveOrigins (out.slot); // (round 190xe)
         return out;
     }
     if (tag == "PluginDevice")
@@ -3349,6 +3550,7 @@ std::optional<LiveDevicePreset> importLiveDevicePreset (const std::vector<std::u
         out.slot.plugin.name = p->name;
         out.slot.plugin.foreign = *p;
         ctx.note (&FlpImportReport::converted, "Plugin: " + p->name);
+        stampLiveOrigins (out.slot); // (round 190xe)
         return out;
     }
     if (isInstrumentDevice (tag) || isMidiEffect (tag) || tag == "InstrumentGroupDevice" || tag == "MidiEffectGroupDevice" || tag == "DrumGroupDevice")
@@ -3360,6 +3562,7 @@ std::optional<LiveDevicePreset> importLiveDevicePreset (const std::vector<std::u
     }
     if (out.name.empty())
         out.name = deviceName (d);
+    stampLiveOrigins (out.slot); // (round 190xe)
     return out;
 }
 
@@ -3414,6 +3617,7 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
                 bool stepped = false;
                 if (const auto events = eventsOf (env.path ("Automation/Events"), stepped); ! events.empty())
                     song.bpm = std::clamp (events.front().value, minTempo, maxTempo);
+                break; // (round 190xe: the first envelope of a parameter is the one Live plays)
             }
     }
     ctx.signatureTarget = targetId (mainMixer.child ("TimeSignature"));
@@ -3948,6 +4152,8 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
                 slot.scaleRoot = plain.scaleRoot;
                 slot.scaleIndex = plain.scaleIndex;
             }
+    // round 190xe: each translated device's fingerprint, now that every setting the import makes is in place
+    stampLiveOrigins (ctx.song);
     return std::move (ctx.song);
 }
 } // namespace lynx

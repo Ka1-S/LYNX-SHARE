@@ -6408,6 +6408,55 @@ public:
             return;
         }
 
+        // --presetload <preset.adv|.adg> <out.txt> (round 190xe, G-presets gap 5): a Live device / rack preset loaded as the
+        // Browser loads it (an effect, else an instrument; samples against the preset's own library and Live's), headless:
+        // kind=effect|instrument|none, the device, the import report's lines, missing samples, load_ms, result=OK
+        if (args.contains ("--presetload"))
+        {
+            const auto i = args.indexOf ("--presetload");
+            const juce::File input (args[i + 1].unquoted()), output (args[i + 2].unquoted());
+            juce::MemoryBlock data;
+            juce::String out;
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            if (input.loadFileAsData (data))
+            {
+                const auto* bytes = static_cast<const std::uint8_t*> (data.getData());
+                const std::vector<std::uint8_t> v (bytes, bytes + data.getSize());
+                lynx::FlpImportReport report;
+                // (LYNX_PRESETLOAD_NOLIB=1: no library roots, as preset loads were before round 190xe; for the coverage table)
+                auto options = juce::SystemStats::getEnvironmentVariable ("LYNX_PRESETLOAD_NOLIB", {}) == "1" ? lynx::AlsImportOptions {}
+                                                                                                             : lynx::livePresetImportOptions (input);
+                options.common.report = &report;
+                std::string fxError, instError;
+                if (auto fx = lynx::importLiveDevicePreset (v, options, &fxError))
+                    out << "kind=effect\ndevice=" << juce::String::fromUTF8 (lynx::effectInfo (fx->slot.kind).name) << (fx->rack ? " (rack)" : "") << "\n";
+                else if (auto inst = lynx::importLiveInstrumentPreset (v, options, &instError))
+                    out << "kind=instrument\ndevice=" << juce::String::fromUTF8 (lynx::genpresets::engineName (inst->channel.instrument).c_str()) << (inst->rack ? " (rack)" : "") << "\n";
+                else
+                    out << "kind=none\nwhy=" << juce::String::fromUTF8 ((instError.empty() ? fxError : instError).c_str()) << "\n";
+                const auto list = [&out] (const char* key, const std::map<std::string, int>& m) {
+                    out << key << "=";
+                    for (const auto& [text, n] : m)
+                        out << juce::String::fromUTF8 (text.c_str()) << "x" << n << "; ";
+                    out << "\n";
+                };
+                list ("converted", report.converted);
+                list ("approximated", report.approximated);
+                list ("unsupported", report.unsupported);
+                list ("not_reproduced", report.notReproduced);
+                list ("dropped_effects", report.droppedEffects);
+                list ("partial_effects", report.partialEffects);
+                out << "missing_samples=" << report.missingSamples << "\n";
+            }
+            else
+                out << "kind=none\nwhy=unreadable\n";
+            out << "load_ms=" << juce::String (juce::Time::getMillisecondCounterHiRes() - t0, 1) << "\nresult=OK\n";
+            output.replaceWithText (out);
+            setApplicationReturnValue (0);
+            quit();
+            return;
+        }
+
         if (args.contains ("--savecopyfor"))
         {
             // LYNX --savecopyfor <in.lynx> <release> <out.lynx> (round 190hq, B20): File › "Save a copy for an older
@@ -12097,6 +12146,10 @@ private:
         // project folder of "Always collect and save") and #347 (the drop outline follows an XWayland drag)
         juce::String yannik190sqLog;
         const auto yannik190sqResult = yannik190sqCheck (yannik190sqLog);
+        // round 190xe (0.1.35, Live interop): translated Live devices kept through a .lynx save and written back to .als
+        // (src/Als190xeCheck.inc)
+        juce::String als190xeLog;
+        const auto als190xeResult = als190xeCheck (als190xeLog);
         // round 190sv: #334 (the XDND relay into a plugin's editor), #290 (touchpad pinch on Linux), #304 (command markers)
         juce::String batch334svLog;
         const auto batch334svResult = batch334svCheck (batch334svLog);
@@ -13724,7 +13777,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK" && als190xeResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -13862,6 +13915,7 @@ private:
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
                << "yannik190sq=" << yannik190sqResult << (yannik190sqResult == "OK" ? juce::String() : " | " + yannik190sqLog.replace ("\n", "; ")) << "\n"
+               << "als190xe=" << als190xeResult << (als190xeResult == "OK" ? juce::String() : " | " + als190xeLog.replace ("\n", "; ")) << "\n"
                << "batch334sv=" << batch334svResult << (batch334svResult == "OK" ? juce::String() : " | " + batch334svLog.replace ("\n", "; ")) << "\n"
                << "rea190ta=" << rea190taResult << (rea190taResult == "OK" ? juce::String() : " | " + rea190taLog.replace ("\n", "; ")) << "\n"
                << "details190td=" << details190tdResult << (details190tdResult == "OK" ? juce::String() : " | " + details190tdLog.replace ("\n", "; ")) << "\n"
@@ -24372,6 +24426,7 @@ private:
 #include "MenuWindows190skCheck.inc" // round 190sk: the File menu's "..." items open their windows (DAWproject export did nothing)
 #include "Issues330skCheck.inc" // round 190sk: audio2000's Linux issues #330-#342
 #include "Yannik190sqCheck.inc" // round 190sq: yannik's issues #346, #251 follow-up, #347
+#include "Als190xeCheck.inc" // round 190xe: Live devices kept through a .lynx save and written back to .als
 #include "Batch334svCheck.inc" // round 190sv: #334 drops into plugin editors (XDND relay), #290 touchpad pinch, #304 command markers
 #include "Rea190taCheck.inc" // round 190ta: the 0.1.33 REA gap-hunt's small FL-exact fixes
 #include "Details190tdCheck.inc" // round 190td: undo names per layout (D2), Esc clears the selection first (D1), items 73-78

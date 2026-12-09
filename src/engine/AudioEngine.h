@@ -60,6 +60,11 @@
 
 namespace lynx
 {
+struct AlsImportOptions;
+// Round 190xe (G-presets): import options for a Live device / rack preset file: its own library (the ancestor holding
+// "Ableton Folder Info"), then Live's installed / configured libraries (Library.cfg) for its samples' RelativePath.
+AlsImportOptions livePresetImportOptions (const juce::File& preset);
+
 class AudioLogger;
 
 // Owns the audio device, the processing graph and the document (Song).

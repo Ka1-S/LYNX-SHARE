@@ -791,3 +791,53 @@ Measured on 41 sets (Live's 26, 12 earlier probes, 3 of this round saved by Live
 - **Create Follow Action Chain [LIVE: s1-chain2 / s1-chain3].** Each selected clip: FollowActionEnabled, IsLinked,
   LoopIterations 1, FollowActionA 4 (Next) at FollowChanceA 100, FollowActionB 0 at 0, JumpIndexB 1, FollowTime 4; the
   last: FollowActionA 9 (Jump), JumpIndexA = the first clip's scene number (1-based).
+
+## 31. Envelopes as Live 12.4.16 plays them, translated devices back to Live, take lanes out (round 190xe, 2026-12-09) [LIVE renders, DATA]
+Window-by-window compares of LYNX's renders against Live 12.4.16's cached renders of round 190ug's probe sets
+(`/mnt/e/lynx-work/ableton034_190ug/live/renders`; 50 ms windows; numbers in `/mnt/e/lynx-work/als035_190xe/`).
+- **An envelope's first event is its "before the song" event, whatever its time [LIVE renders s6 w0 / w1 / w5, s2-synth
+  clip 2].** Sets Live writes put it at −63072000; generated sets put it at 0. Live plays a 1 → 0 ramp stored as
+  (0, 1), (8, 0) at the second value from the start (s6 w0: −17 dB throughout, m = 0), a Pan modulation (0, −1), (8, 1)
+  hard right throughout (s6 w5). The import moves the first event before the song; a ramp keeps the value it has at
+  time 0 on the straight line from the first event to the second (`firstEventBeforeSong`).
+- **Two envelopes on one parameter: the first plays [LIVE render s2 / s2-voice].** Generated s2 sets hold the default
+  set's one-event tempo envelope (120) and, after it, a 120 → 140 ramp on the same `PointeeId`; Live plays 120 BPM
+  (onsets every 0.500 s). LYNX played the ramp (the Complex Pro clip measured as 1.16 × faster: the tempo, not the
+  warp engine). The import keeps the first envelope per target (track and clip envelopes alike) and says nothing of the
+  rest (Live shows only that one).
+- **Track Volume clip modulation runs −1 … 1 [LIVE render s6b].** At fader 0 dB: m = 1, ½, 0, −½, −1 → 0, −8.5, −17.0,
+  −32.9 dB, silence; at fader −12 dB: 0, −5.5, −14.4, −30.8, silence = the fader's position p0 × (1 + m) / 2 on its own
+  law (core/LiveFader.h). LYNX clamped m at 0.
+- **MIDI clips' relative modulation of the track's Volume / Pan, or of a Utility's Gain [LIVE renders s6 w2 / w3, s6b
+  w3 / w4, s2-synth clip 2].** Now pattern events (the values Live plays: Volume at p0 (1 + m) / 2, Pan at base + m,
+  Utility Gain at q0 (1 + m) / 2 on its knob law below), on a 1/32-beat grid; a clip that also has an absolute envelope
+  on the control keeps the old listing. **Utility's Gain knob law [FITTED on s6 / s6b, Gain at 0 dB]:** dB = 70 q − 35
+  for q ≥ 0.25 (0 dB at ½, +35 at 1), −17.5 + 40 log10 (q / 0.25) below (gain ∝ q², the same slope at 0.25): m = ½, 0,
+  −½, −1 → −8.75, −17.5, −29.6 dB, silence.
+- **Presets' samples [DATA: Core Library .adv, Live 12.4.16's Library.cfg].** A Simpler / Sampler preset's
+  `SampleRef/FileRef` has `RelativePathType` 5 and `RelativePath` from its library's root ("Samples/One Shots/…"), `Path`
+  from Ableton's build machine. A library or pack root holds an "Ableton Folder Info" folder. Live's own
+  `Preferences/Library.cfg` (per Live version, `%APPDATA%\Ableton\Live x.y.z\Preferences`) names the User Library:
+  `ContentLibrary/UserLibrary/LibraryProject{ProjectPath, ProjectName}` (here `C:/Users/…/Documentos/Ableton` + "User
+  Library") and `PreferredFactoryPacksInstallationPath`. LYNX reads a preset's samples against its own library first,
+  then Live's installed and configured libraries (`livePresetImportOptions`).
+- **Guitar devices, lot 7 [DATA: the Core Library's 12 Amp, 11 Cabinet, 15 Pedal, 6 Dynamic Tube presets; ASSUMED laws:
+  this Live cannot render].** Amp{AmpType 0 … 6 (Clean, Boost, Blues, Rock, Lead, Heavy, Bass), Gain 0 … 10, Bass /
+  Middle / Treble / Presence 0 … 10, Volume 0 … 10 (3.6 … 8.3 in the presets, 7 most often), DualMono, DryWet};
+  Cabinet{CabinetType 0 … 4 (1x12, 2x12, 4x12, 4x10, 4x10 Bass), MicrophonePosition 0 … 2 (Near On-Axis, Near Off-Axis,
+  Far), MicrophoneTypeSwitch (condenser), DualMono, DryWet}; Pedal{Type 0 … 2 (Overdrive, Distortion, Fuzz), Gain 0 … 1,
+  Output −7.6 … +1 dB, Bass / Mid / Treble −1 … 1, MidFreq 0 … 2, Sub, DryWet}; Tube{Type 0 … 2 (A, B, C), PreDrive
+  −4.3 … +12.1 dB, PostDrive, Bias, AutoBias (Envelope), AutoBiasAttack / Release, Tone, DryWet}. Translations:
+  core/AlsDevicesLot7.cpp (Fret Channel's amp, a Facet EQ speaker band, Ember Saturator), all reported as approximated
+  until Live can render them.
+- **Export: translated devices go back as themselves.** The import keeps each translated device's element
+  (`EffectSlot::liveOrigin`, saved in .lynx) and a fingerprint of the slot after the import; the export writes that
+  element back (its `On`, the slot's name as `UserName`, every `*Target` renumbered with the rest of the set). An edited
+  slot goes back with the changed settings mapped through the translator's links, each law inverted numerically over the
+  parameter's `MidiControllerRange`; LYNX settings with no Live counterpart are listed. Automation of such a slot's
+  parameter becomes an `AutomationEnvelope` on the device's own `AutomationTarget`, values through the same inversion.
+- **Export: take lanes [LIVE: 190ug's s9-takelanes-live.als, saved by Live 12.4.16].** Track `TakeLanes{TakeLanes/TakeLane
+  {LomId 0, Height 51, IsContentSelectedInDocument, ClipAutomation/Events (arrangement clips), Name ("Take N"),
+  Annotation, Audition, ArrangementClipsListWrapper LomId 0}, AreTakeLanesFolded}`; each lane clip's `TakeId` is its
+  lane's number (1 …), the main lane's clips are the track's own. LYNX writes a take lane row's clips there (a comp
+  group's lanes, an imported track's lanes) instead of deactivated clips on the main lane (left out where they overlapped).

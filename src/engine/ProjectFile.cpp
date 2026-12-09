@@ -540,6 +540,37 @@ juce::var flOriginToVar (const FlOrigin& origin)
     return juce::var (o.release());
 }
 
+// The Live device an imported effect came from (round 190xe, .als export): {device (gzip + base64 of its XML), print}
+juce::var liveOriginToVar (const LiveOrigin& origin)
+{
+    auto o = std::make_unique<juce::DynamicObject>();
+    juce::MemoryOutputStream packed;
+    {
+        juce::GZIPCompressorOutputStream zip (packed, 9);
+        zip.write (origin.xml().data(), origin.xml().size());
+    }
+    o->setProperty ("device", juce::Base64::toBase64 (packed.getData(), packed.getDataSize()));
+    o->setProperty ("print", juce::String::toHexString ((juce::int64) origin.fingerprint));
+    return juce::var (o.release());
+}
+
+LiveOrigin liveOriginFromVar (const juce::var& v)
+{
+    LiveOrigin origin;
+    if (! v.isObject())
+        return origin;
+    juce::MemoryOutputStream packed;
+    if (! juce::Base64::convertFromBase64 (packed, v["device"].toString()) || packed.getDataSize() == 0)
+        return origin;
+    juce::MemoryInputStream in (packed.getData(), packed.getDataSize(), false);
+    juce::GZIPDecompressorInputStream unzip (&in, false, juce::GZIPDecompressorInputStream::gzipFormat);
+    juce::MemoryOutputStream xml;
+    xml.writeFromInputStream (unzip, 64 * 1024 * 1024);
+    origin.device = std::make_shared<const std::string> ((const char*) xml.getData(), xml.getDataSize());
+    origin.fingerprint = (std::uint64_t) v["print"].toString().getHexValue64();
+    return origin;
+}
+
 FlOrigin flOriginFromVar (const juce::var& v)
 {
     FlOrigin origin;
@@ -1244,6 +1275,8 @@ juce::var effectToVar (const EffectSlot& slot)
         e->setProperty ("sample", str (slot.samplePath));
     if (! slot.flOrigin.empty()) // the FL effect it was imported from (round 171e)
         e->setProperty ("flOrigin", flOriginToVar (slot.flOrigin));
+    if (! slot.liveOrigin.empty()) // the Live device it was imported from (round 190xe)
+        e->setProperty ("liveOrigin", liveOriginToVar (slot.liveOrigin));
     if (! slot.presetName.empty()) // the editor's preset name and A/B compare (round 129)
         e->setProperty ("preset", str (slot.presetName));
     if (! slot.title.empty()) // (round 190tc: FL's own name for the slot, its "Plugin name" box)
@@ -1364,6 +1397,8 @@ std::optional<EffectSlot> effectFromVar (const juce::var& e)
     }
     if (e.hasProperty ("flOrigin"))
         slot.flOrigin = flOriginFromVar (e["flOrigin"]);
+    if (e.hasProperty ("liveOrigin"))
+        slot.liveOrigin = liveOriginFromVar (e["liveOrigin"]);
 
     if (auto* branches = e["branches"].getArray())
         for (const auto& b : *branches)

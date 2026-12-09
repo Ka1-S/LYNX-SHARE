@@ -208,6 +208,7 @@ add_library(lynx_core STATIC
     src/core/Braid.cpp
     src/core/BraidParams.cpp
     src/core/AlsDevicesLot6.cpp
+    src/core/AlsDevicesLot7.cpp
     src/core/Morphine.cpp
     src/core/FruitKick.cpp
     src/core/BassDrum.cpp

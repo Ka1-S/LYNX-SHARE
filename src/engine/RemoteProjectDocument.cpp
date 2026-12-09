@@ -160,6 +160,7 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
              "look goal goalAmount lockState engineRev"); // (engineRev: round 190kz)
         add (S::effect, "plugin substituteFor", S::plugin);
         add (S::effect, "flOrigin", S::origin);
+        add (S::effect, "liveOrigin", S::readOnly); // (round 190xe: the Live device an .als import translated)
         add (S::effect, "patcher", S::patcher);
         add (S::effect, "branches", S::branch, true);
         add (S::effect, "links", S::link, true);

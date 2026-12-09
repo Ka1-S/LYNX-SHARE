@@ -878,6 +878,35 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
         t.approximate = true;
         ok = spectralResonatorToHarmonia (device, t);
     }
+    // ---- lot 7 (round 190xe) ----
+    else if (tag == "Amp")
+    {
+        t.from = "Amp";
+        t.to = "Fret Channel";
+        t.approximate = true;
+        ok = ampToFret (device, t);
+    }
+    else if (tag == "Cabinet")
+    {
+        t.from = "Cabinet";
+        t.to = "Facet EQ";
+        t.approximate = true;
+        ok = cabinetToFacet (device, t);
+    }
+    else if (tag == "Pedal")
+    {
+        t.from = "Pedal";
+        t.to = "Ember Saturator";
+        t.approximate = true;
+        ok = pedalToEmber (device, t);
+    }
+    else if (tag == "Tube")
+    {
+        t.from = "Dynamic Tube";
+        t.to = "Ember Saturator";
+        t.approximate = true;
+        ok = tubeToEmber (device, t);
+    }
     if (! ok)
         return std::nullopt;
     t.slot.enabled = device.boolean ("On/Manual", true);

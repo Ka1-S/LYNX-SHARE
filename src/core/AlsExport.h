@@ -52,6 +52,8 @@ struct AlsExportResult
     std::vector<std::uint8_t> bytes; // the .als file (gzip)
     std::string xml;                 // the same, uncompressed (tests, debugging)
     std::vector<std::string> notes;  // what was left out or approximated (one line each)
+    int liveDevicesWritten = 0;      // (round 190xe) devices written back from their EffectSlot::liveOrigin
+    int takeLanesWritten = 0;        // (round 190xe) Live 12 take lanes written
 };
 
 AlsExportResult exportAls (const Song& song, const AlsExportOptions& options = {});
@@ -71,4 +73,13 @@ AlsExportResult exportLiveRackPreset (const PatcherDoc& rack, const std::string&
 // "This file does not appear to be a valid WAV file" for both, and crashed loading a set full of them. `extension` is
 // the file's extension without the dot (any case); `head` is the start of the file (4 KB is plenty).
 bool alsSampleNeedsWav (const std::string& extension, const std::uint8_t* head, std::size_t size);
+
+namespace xml
+{
+class Element;
+}
+// Round 190xe: an element of a Live set as XML text (EffectSlot::liveOrigin keeps an imported device this way), and the
+// fingerprint of an effect slot's settings (LiveOrigin::fingerprint: unchanged since the import = the same number)
+std::string alsElementXml (const xml::Element& element);
+std::uint64_t liveOriginFingerprint (const EffectSlot& slot);
 } // namespace lynx

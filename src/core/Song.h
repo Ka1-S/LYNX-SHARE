@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <map>
@@ -1004,6 +1005,25 @@ struct FlOrigin
     bool operator== (const FlOrigin&) const = default;
 };
 
+// Round 190xe (G-alsExport): the Live device an effect was translated from by an .als import (core/AlsImport.cpp
+// nativeEffectFrom): the device element as Live saved it, and a fingerprint of the slot right after the import. The .als
+// export writes that device back instead of dropping the LYNX built-in: as it was when the slot is unchanged, with the
+// changed settings mapped back through the translator's laws otherwise (core/AlsExport.cpp). Saved in .lynx
+// ("liveOrigin", gzip + base64); FL exports ignore it.
+struct LiveOrigin
+{
+    // the device element's XML (null / "" = not from a Live set), shared by the slot's copies (undo, snapshots)
+    std::shared_ptr<const std::string> device;
+    std::uint64_t fingerprint = 0; // EffectSlot's settings at the import (liveOriginFingerprint)
+    bool empty() const noexcept { return device == nullptr || device->empty(); }
+    const std::string& xml() const noexcept
+    {
+        static const std::string none;
+        return device != nullptr ? *device : none;
+    }
+    bool operator== (const LiveOrigin& o) const noexcept { return fingerprint == o.fingerprint && (device == o.device || xml() == o.xml()); }
+};
+
 struct StandIn
 {
     std::uint64_t pattern = 0; // pattern uid; 0 = the whole song (a timeline stem, Song mode)
@@ -1449,6 +1469,7 @@ struct EffectSlot
     // only when on ("ara"); FL hosts no ARA (an FL import never has it).
     bool ara = false;
     FlOrigin flOrigin;    // imported from FL: the original effect plugin (round 171e)
+    LiveOrigin liveOrigin; // imported from a Live set: the original device (round 190xe)
     InstanceTag instance; // runtime identity of the slot (never saved, not compared)
 
     bool operator== (const EffectSlot& o) const; // every field (Song.cpp)

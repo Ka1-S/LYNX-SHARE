@@ -879,7 +879,7 @@ public:
             if (file.loadFileAsData (data))
             {
                 const auto* bytes = static_cast<const std::uint8_t*> (data.getData());
-                if (auto live = importLiveDevicePreset (std::vector<std::uint8_t> (bytes, bytes + data.getSize())))
+                if (auto live = importLiveDevicePreset (std::vector<std::uint8_t> (bytes, bytes + data.getSize()), livePresetImportOptions (file)))
                     fx = std::move (live->slot);
             }
             if (! fx)

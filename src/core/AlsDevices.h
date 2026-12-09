@@ -56,6 +56,12 @@
 //   Meld (an instrument)           → Braid (LYNX's own two-engine macro synth; AlsImport places it)
 //   Spectral Time                  → Timeprism (LYNX's own spectral freezer / delay)
 //   Spectral Resonator             → Harmonia (LYNX's own spectral resonator)
+// Lot 7 (round 190xe, AlsDevicesLot7.cpp; Live 12 Trial cannot render here: laws [ASSUMED], every one reported as
+// approximated):
+//   Amp                            → Fret Channel (its guitar / bass amp, tone stack as its EQ)
+//   Cabinet                        → Facet EQ (a speaker's band per cabinet and mic position)
+//   Pedal                          → Ember Saturator (tube / transistor / fuzz, the tone stack on band 1)
+//   Dynamic Tube                   → Ember Saturator (tube)
 
 #include <array>
 #include <functional>
@@ -409,6 +415,22 @@ std::vector<std::pair<std::string, int>> braidAutomatable (const xml::Element& d
 // Spectral Time → Timeprism, Spectral Resonator → Harmonia (core/Timeprism.h, core/Harmonia.h have the measured laws)
 bool spectralTimeToTimeprism (const xml::Element& device, Translated& out);
 bool spectralResonatorToHarmonia (const xml::Element& device, Translated& out);
+
+// ================================================================================================ lot 7 (190xe)
+// Amp → Fret Channel: the model's pre-amp gain (dB), a tone knob (0 … 10, 5 flat) in dB, Volume (0 … 10) as the output
+double ampPreAmpDb (int type) noexcept;
+double ampToneDb (double knob) noexcept;   // (knob − 5) × 2.4, ±12 dB
+double ampVolumeDb (double volume) noexcept; // (volume − 7) × 2
+bool ampToFret (const xml::Element& device, Translated& out);
+// Cabinet → Facet EQ: the speaker's band for CabinetType 0 … 4, MicrophonePosition 0 … 2 and the mic type
+struct CabinetCurve
+{
+    double lowCutHz = 80.0, resonanceHz = 110.0, resonanceDb = 4.0, presenceDb = 0.0, highCutHz = 5000.0;
+};
+CabinetCurve cabinetCurve (int cabinet, int micPosition, bool condenser) noexcept;
+bool cabinetToFacet (const xml::Element& device, Translated& out);
+bool pedalToEmber (const xml::Element& device, Translated& out);
+bool tubeToEmber (const xml::Element& device, Translated& out);
 
 // nullopt: not one of the devices above, or its element lacks the parameters (then the importer does what it did
 // before: the device is dropped and listed)
