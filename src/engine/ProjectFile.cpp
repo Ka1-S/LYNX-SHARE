@@ -563,7 +563,7 @@ LiveOrigin liveOriginFromVar (const juce::var& v)
     if (! juce::Base64::convertFromBase64 (packed, v["device"].toString()) || packed.getDataSize() == 0)
         return origin;
     juce::MemoryInputStream in (packed.getData(), packed.getDataSize(), false);
-    juce::GZIPDecompressorInputStream unzip (&in, false, juce::GZIPDecompressorInputStream::gzipFormat);
+    juce::GZIPDecompressorInputStream unzip (&in, false, juce::GZIPDecompressorInputStream::zlibFormat); // (as liveOriginToVar writes it)
     juce::MemoryOutputStream xml;
     xml.writeFromInputStream (unzip, 64 * 1024 * 1024);
     origin.device = std::make_shared<const std::string> ((const char*) xml.getData(), xml.getDataSize());
