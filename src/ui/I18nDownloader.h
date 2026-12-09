@@ -23,19 +23,19 @@
 namespace lynx::i18n::data
 {
 inline constexpr Table downloaderTables[] = {
-    { "de", dl_de, 2822, 7761 },
-    { "es", dl_es, 2705, 7598 },
-    { "fr", dl_fr, 2791, 7980 },
-    { "id", dl_id, 2600, 7318 },
-    { "it", dl_it, 2666, 7607 },
-    { "ja", dl_ja, 3130, 9172 },
-    { "ko", dl_ko, 2982, 8160 },
-    { "nl", dl_nl, 2653, 7664 },
-    { "pl", dl_pl, 2841, 7781 },
-    { "pt-BR", dl_pt_BR, 2682, 7402 },
-    { "ru", dl_ru, 3315, 9964 },
-    { "tr", dl_tr, 2790, 7363 },
-    { "zh-Hans", dl_zh_Hans, 2873, 7040 },
-    { "zh-Hant", dl_zh_Hant, 2877, 7034 },
+    { "de", dl_de, 3339, 11105 },
+    { "es", dl_es, 3186, 11033 },
+    { "fr", dl_fr, 3278, 11506 },
+    { "id", dl_id, 3051, 10379 },
+    { "it", dl_it, 3129, 10820 },
+    { "ja", dl_ja, 3636, 13014 },
+    { "ko", dl_ko, 3472, 11571 },
+    { "nl", dl_nl, 3127, 10893 },
+    { "pl", dl_pl, 3340, 11167 },
+    { "pt-BR", dl_pt_BR, 3135, 10539 },
+    { "ru", dl_ru, 3845, 14254 },
+    { "tr", dl_tr, 3286, 10644 },
+    { "zh-Hans", dl_zh_Hans, 3345, 10059 },
+    { "zh-Hant", dl_zh_Hant, 3358, 10095 },
 };
 } // namespace lynx::i18n::data

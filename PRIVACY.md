@@ -19,6 +19,7 @@ user or the person installing or operating it.
   | Get from a link | the link you paste (an audio file or an Internet Archive item: `https://archive.org/...`) | only when you click *Get* in *Tools › Analyse sample* | — |
   <!-- downloader:start -->
   | The downloader (GitHub and website builds) | `https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest` and `https://github.com/yt-dlp/yt-dlp/releases/...`; the downloader itself contacts the page you paste | only after you installed it (*Install* in its first-use notice or *Settings › Downloader*): at most once a day at start-up, never while playing or recording, and when you choose *Update now* | *Settings › Downloader › Keep LYNX's copy up to date*, or *Remove* |
+  | The downloader's JavaScript runtime, Deno (GitHub and website builds) | `https://api.github.com/repos/denoland/deno/releases/latest` and `https://github.com/denoland/deno/releases/...` | only after you installed it (*Install* in its offer, which appears when a site needs it, or *Settings › Downloader › Helper: JavaScript runtime*): at most once a day at start-up with the downloader's check, never while playing or recording, and when you choose *Update now* | *Settings › Downloader › Keep LYNX's copy up to date*, or *Remove* |
   <!-- downloader:end -->
 
   1. **The update check** (below): a version query to GitHub.
@@ -38,7 +39,9 @@ user or the person installing or operating it.
   <!-- downloader:start -->
   5. **The downloader** (GitHub and website builds only, never the Microsoft Store version): LYNX only contacts
      github.com for the downloader when you installed it. It is yt-dlp, free open-source software by a third party that
-     LYNX never ships; *Get from a link* runs it on your computer, with the page link you pasted and nothing else.
+     LYNX never ships; *Get from a link* runs it on your computer, with the page link you pasted and nothing else. Some
+     sites need a JavaScript runtime for it: LYNX offers Deno (free open-source software by a third party) the same way,
+     from its official GitHub release, only when you agree.
   <!-- downloader:end -->
   Links in the program (*Help*, *Support LYNX SHARE*, a web link in Project info, the translation link) open in your web
   browser only when you click them.

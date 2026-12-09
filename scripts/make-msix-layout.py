@@ -57,7 +57,9 @@ def xml_escape(text):
 # Round 190xa: the Microsoft Store package never carries the user's downloader (GitHub and site builds only). Its LYNX.exe
 # is built with LYNX_DOWNLOADER=0 (scripts/build-windows-zig.sh); an exe that still has the downloader's words (ASCII or
 # UTF-16) is refused here, and the documents lose their lines between these marks.
-DOWNLOADER_MARKS = (b"yt-dlp", b"SHA2-256SUMS", b"LYNX_FAKE_DOWNLOADER", b"Install the downloader")
+# (round 190xc: and its JavaScript runtime, Deno)
+DOWNLOADER_MARKS = (b"yt-dlp", b"SHA2-256SUMS", b"LYNX_FAKE_DOWNLOADER", b"Install the downloader", b"denoland/deno",
+                    b"Install a JavaScript runtime")
 DOC_START, DOC_END = "<!-- downloader:start -->", "<!-- downloader:end -->"
 
 

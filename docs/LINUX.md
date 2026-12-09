@@ -113,6 +113,12 @@ flatpak run com.lynx_share.LYNX
 
 To update, build it again from the new release's tarball.
 
+**Flathub builds (PR #435, round 190xc):** a Flatpak meant for Flathub must not carry *Get from a link*'s downloader,
+like the Microsoft Store package. The manifest above repacks the released tarball, which is a GitHub build with the
+downloader, so a Flathub build has to compile LYNX itself with `-DLYNX_DOWNLOADER=OFF` (CMake; the same switch as
+`LYNX_DOWNLOADER=0 scripts/build-windows-zig.sh` for the Store). That build has no downloader, no JavaScript runtime
+and none of their words or network use; the Opus / WebM reader stays. The AppImage and the tarball keep the downloader.
+
 The Flatpak uses X11, including XWayland on Wayland desktops. In *Options › Audio settings*, use the native PipeWire
 driver or the JACK driver through PipeWire's JACK compatibility layer. The Flatpak runtime supplies PipeWire's JACK
 client, not a standalone JACK client. To connect to `jackd`, use the AppImage or tarball build with your host's

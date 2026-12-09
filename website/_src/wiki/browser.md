@@ -28,7 +28,7 @@ The Browser lists your sample folders, the contents of the current project and t
 - Click a folder to open or close it. Right-click it for a menu (collapse all, show in the file manager).
 - Click an audio file to hear it. The preview strip under the list shows its waveform. Click the strip to hear the file again, or drag from it as if it were the file.
 - The panel above the preview strip shows the selected file's date, size and path.
-- Every audio file LYNX SHARE can load is listed: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A and AAC. The `Audio` filter and the File types menu use the same list.
+- Every audio file LYNX SHARE can load is listed: WAV, AIFF, FLAC, OGG, Opus, WebM / Matroska audio, MP3, WavPack, M4A and AAC. The `Audio` filter and the File types menu use the same list.
 
 ## Use a sample
 

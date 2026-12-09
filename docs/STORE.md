@@ -137,6 +137,8 @@ over Partner Center's limits.
   (yt-dlp, a third-party program fetched from its GitHub release). The Store's LYNX.exe is built without it
   (`LYNX_DOWNLOADER=0 scripts/build-windows-zig.sh`, the release workflow's `build-store` job): no code, no words, no
   network use of it, and the packaged PRIVACY.md loses its lines between `<!-- downloader:start/end -->`.
+  Its JavaScript runtime (Deno, round 190xc) lives in the same files, so the Store build has none of it either; the
+  Opus / WebM audio reader is part of every build.
   `scripts/make-msix-layout.py` refuses an exe that still carries it, so a package made by hand from the GitHub build's
   exe fails instead of shipping it.
 - **`runFullTrust`** is a restricted capability; the submission asks why. Answer: *"LYNX SHARE is a desktop digital audio

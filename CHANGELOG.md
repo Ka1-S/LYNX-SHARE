@@ -14,6 +14,14 @@ The short version of each release. The full notes, with measurements, known issu
   Update now, Use a custom path, Remove). The audio lands in Documents/LYNX/Downloaded, shows under Recent downloads and
   opens analysed (tempo, key, Camelot); Get becomes Cancel while it runs, and when a site has changed LYNX offers to
   update the downloader and try again.
+- LYNX now reads Opus and WebM audio itself, on Windows, macOS and Linux: `.opus` files, Opus in `.ogg`, and `.webm`,
+  `.weba` and `.mka` files with Opus or Vorbis audio show in the Browser, drop onto the Channel rack, the Playlist and
+  the samplers, and open in Analyse sample like any sample (a `.webm` with a video track stays a video). The downloader
+  picks these formats first, so pages need no ffmpeg on any system.
+- Some sites need a JavaScript runtime for the downloader. When one does, LYNX offers to install Deno (free open-source
+  software by a third party) the same way: one click, from its official GitHub release, checked against its SHA-256
+  checksum, kept up to date with the downloader, and then it gets the link again. *Settings › Downloader* shows it under
+  *Helper: JavaScript runtime* (Install, Update now, Remove).
 - *Use in project* now puts the sample on the Playlist too, at the project's tempo (*Fit* stretches it, only if you
   choose), and when the sample's mixer track has LYNX Tune or Auto-Tune, offers to set its key from the analysis.
 
