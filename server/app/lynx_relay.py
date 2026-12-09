@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import time
 
@@ -39,6 +40,15 @@ CLOSE_SLOW = 4002                                                          # Web
 # peer has its own outbox, so a slow reader never holds up what its sender sends to the others.
 PEER_QUEUE_BYTES = env_int("LYNX_RELAY_PEER_QUEUE", 16 * 1024 * 1024)
 CLOSE_REMOVED = 4003                                                       # WebSocket close code: the host removed this peer
+# Round 190xf: the relay restarts (a deploy, an update): every room is kept and the peers are closed with this code, so
+# LYNX connects again by itself (with back-off) and the session goes on. Before, a restart sent 4000 like a room the host
+# closed, and guests were told "the host ended the live session".
+CLOSE_RESTART = 4004
+# Where the rooms wait while the relay restarts: written once at shutdown, read and deleted at start ("" = rooms are not
+# kept). Only what the relay already holds in memory goes there: room ids, SHA-256 hashes of the tokens, times, byte
+# counts and the salted client keys of the limits and bans (never an address, never a frame).
+STATE_FILE = env_str("LYNX_RELAY_STATE", os.path.join(env_str("LYNX_DATA_DIR", ""), "relay-restart.json") if env_str("LYNX_DATA_DIR", "") else "")
+ROOM_ID = re.compile(r"^[a-z2-7]{10}$")
 MAX_BANS = 64                                                              # removed clients remembered per room
 SUBPROTOCOL = "lynx-relay.v1"
 # A room token the host chose (LYNX derives it from the invite code, so a guest who has the code can connect without the
@@ -51,6 +61,8 @@ connect_limiter = RateLimiter(60, 60)
 frames_total = 0
 bytes_total = 0
 limits_hit = 0
+rooms_restored = 0      # rooms read back after the last restart
+rooms_reregistered = 0  # rooms a host registered again after the relay lost them (a crash: nothing was saved)
 
 
 class DayBudget:
@@ -189,6 +201,7 @@ async def health(request: web.Request) -> web.Response:
         "ok": True, "service": "lynx-relay", "api": VERSION, "uptime": int(time.time() - STARTED),
         "rooms": len(rooms), "peers": sum(len(r.peers) for r in rooms.values()), "maxPeers": MAX_PEERS,
         "frames": frames_total, "bytes": bytes_total, "limitsHit": limits_hit,
+        "restored": rooms_restored, "reregistered": rooms_reregistered, "keepsRooms": bool(STATE_FILE),
         "limits": {"frame": MAX_FRAME, "roomBytes": ROOM_BYTES, "clientBytesDay": CLIENT_BYTES_DAY,
                    "roomsPerClient": ROOMS_PER_CLIENT, "roomHours": ROOM_MAX_HOURS, "idleHours": ROOM_IDLE_HOURS},
     })
@@ -204,6 +217,7 @@ async def create_room(request: web.Request) -> web.Response:
         return fail(503, "relay is full, try again later", {"Retry-After": "300"})
     # optional body {"token": "<43..128 url-safe chars>"}: the room token the host chose (SHARE_API.md §3.1)
     chosen = ""
+    again, again_host = "", ""
     if request.can_read_body:
         try:
             body = await request.json()
@@ -214,7 +228,34 @@ async def create_room(request: web.Request) -> web.Response:
         chosen = body.get("token") or ""
         if chosen and (not isinstance(chosen, str) or not CHOSEN_TOKEN.match(chosen)):
             return fail(400, "token: 43 to 128 characters A-Z a-z 0-9 _ -")
+        # round 190xf: {"room": id, "hostToken": …} registers a room again that this relay lost (it crashed, so nothing
+        # was kept): the host of a live session goes on under the same id, so its guests' invite code still works
+        again, again_host = body.get("room") or "", body.get("hostToken") or ""
+        if again or again_host:
+            if not isinstance(again, str) or not ROOM_ID.match(again):
+                return fail(400, "room: 10 characters a-z 2-7")
+            if not isinstance(again_host, str) or not CHOSEN_TOKEN.match(again_host) or not chosen:
+                return fail(400, "registering a room again needs its token and hostToken")
     # Body reads yield to other creates: reserve capacity only after the last await.
+    if again:
+        global rooms_reregistered
+        known = rooms.get(again)
+        if known is not None:
+            # (the room is still here: its host may set the token it has now, e.g. after an invite code change)
+            if not token_matches(again_host, known.host_hash):
+                return fail(409, "that room exists")
+            known.token_hash = token_hash(chosen)
+            known.touched = time.time()
+            return json_response(200, {"ok": True, "room": again, "token": "", "hostToken": "", "again": True,
+                                       "maxPeers": MAX_PEERS, "expires": int(known.expires()), "subprotocol": SUBPROTOCOL})
+        if len(rooms) >= MAX_ROOMS:
+            return fail(503, "relay is full, try again later", {"Retry-After": "300"})
+        room = Room(again, chosen, again_host, creator)
+        rooms[again] = room
+        rooms_reregistered += 1
+        log.info("room %s… registered again by its host (%d rooms)", again[:4], len(rooms))
+        return json_response(201, {"ok": True, "room": again, "token": "", "hostToken": "", "again": True,
+                                   "maxPeers": MAX_PEERS, "expires": int(room.expires()), "subprotocol": SUBPROTOCOL})
     if len(rooms) >= MAX_ROOMS:
         return fail(503, "relay is full, try again later", {"Retry-After": "300"})
     rid = random_id(7)[:10]
@@ -429,13 +470,90 @@ async def sweep(now: float) -> None:
     client_budget.sweep()
 
 
+def room_state(room: Room) -> dict:
+    return {"id": room.id, "token": room.token_hash, "host": room.host_hash, "created": room.created,
+            "touched": room.touched, "lastFrame": room.last_frame, "bytes": room.bytes, "creator": room.creator,
+            "banned": sorted(room.banned)}
+
+
+def save_rooms(path: str = "") -> int:
+    """Round 190xf: writes every room to the state file (at shutdown); returns how many."""
+    path = path or STATE_FILE
+    if not path:
+        return 0
+    data = {"version": 1, "saved": time.time(), "rooms": [room_state(r) for r in rooms.values()]}
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(data, f, separators=(",", ":"))
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    return len(data["rooms"])
+
+
+def load_rooms(path: str = "", now: float | None = None) -> int:
+    """Round 190xf: the rooms kept over a restart come back (then the file goes); returns how many. A room that expired
+    or went over a limit meanwhile, or a damaged entry, is left out."""
+    global rooms_restored
+    path = path or STATE_FILE
+    if not path or not os.path.exists(path):
+        return 0
+    now = time.time() if now is None else now
+    try:
+        with open(path) as f:
+            data = json.load(f)
+        entries = data.get("rooms", []) if isinstance(data, dict) and data.get("version") == 1 else []
+    except (OSError, ValueError):
+        entries = []
+    count = 0
+    for e in entries[:MAX_ROOMS]:
+        try:
+            rid = e["id"]
+            if not isinstance(rid, str) or not ROOM_ID.match(rid) or rid in rooms:
+                continue
+            room = Room(rid, "", "", str(e.get("creator", "")))
+            room.token_hash, room.host_hash = str(e["token"]), str(e["host"])
+            if not re.fullmatch(r"[0-9a-f]{64}", room.token_hash) or not re.fullmatch(r"[0-9a-f]{64}", room.host_hash):
+                continue
+            room.created, room.touched = float(e["created"]), float(e["touched"])
+            room.last_frame, room.bytes = float(e.get("lastFrame", room.touched)), int(e.get("bytes", 0))
+            room.banned = set(str(b) for b in e.get("banned", [])[:MAX_BANS])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if now >= room.expires() or room.over_limit(now):
+            continue
+        rooms[rid] = room
+        count += 1
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+    rooms_restored = count
+    if count:
+        log.info("%d rooms kept over the restart", count)
+    return count
+
+
 async def on_startup(app: web.Application) -> None:
+    load_rooms()
     app["gc"] = asyncio.create_task(gc_loop(app))
 
 
+async def close_for_restart() -> None:
+    """Round 190xf: every peer is told the relay restarts (4004); the rooms stay (saved first when STATE_FILE is set)."""
+    try:
+        kept = save_rooms()
+    except OSError as e:
+        kept = 0
+        log.warning("could not keep the rooms over the restart: %s", e)
+    sockets = [ws for room in rooms.values() for ws in room.peers.values() if not ws.closed]
+    log.info("restarting: %d rooms kept, %d peers told", kept, len(sockets))
+    await asyncio.gather(*(ws.close(code=CLOSE_RESTART, message=b"relay restarting") for ws in sockets), return_exceptions=True)
+
+
 async def on_shutdown(app: web.Application) -> None:
-    for room in list(rooms.values()):
-        await drop_room(room, "relay restarting")
+    await close_for_restart()
     app["gc"].cancel()
 
 
