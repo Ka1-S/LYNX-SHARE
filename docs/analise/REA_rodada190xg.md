@@ -47,14 +47,14 @@ for 4 beats, then 32 beats to 60 BPM, a click every half beat (81). Clicks are f
 
 | case | what | LYNX 884c9a5fc6 − FL: max (mean), samples | LYNX tempoRev 2 − FL |
 |---|---|---|---|
-| T0-thief-clone | Thief's clip at beat 544 (97 clicks) | 1 (−0.11); 11 clicks −1 | see §4 |
-| s00-thiefshape | the same shape at beat 4 | 0 | see §4 |
-| s01 / s02 / s03 / s04 / s05 | plain, full range, upward, tension on the start point, no 0xD8 | 0 | see §4 |
-| m00…m12 × tension ±0.5 | every curve mode on the ramp | ≤ 1 except Stairs 7 / 49, Pulse 276 / 276 | see §4 |
-| m00 t ±0.9, t −0.114; m03 / m06 t 0 | extra tensions | ≤ 1 | see §4 |
-| P960-T0 / P72-T0 | Thief's clip at PPQ 960 / 72 | 1 (22 clicks) / 1 (4) | see §4 |
-| C500-T0 | the clip starts at beat 500 | 0 | see §4 |
-| P960-m03-tp05 | Stairs at PPQ 960 | 6 (55 clicks) | see §4 |
+| T0-thief-clone | Thief's clip at beat 544 (97 clicks) | 1 (−0.11); 11 clicks −1 | 0 |
+| s00-thiefshape | the same shape at beat 4 | 0 | 0 |
+| s01 / s02 / s03 / s04 / s05 | plain, full range, upward, tension on the start point, no 0xD8 | 0 | 0 |
+| m00…m12 × tension ±0.5 | every curve mode on the ramp | ≤ 1 except Stairs 7 / 49, Pulse 276 / 276 | ≤ 1: Stairs 0 / 1, Pulse 1 / 1 |
+| m00 t ±0.9, t −0.114; m03 / m06 t 0 | extra tensions | ≤ 1 | ≤ 1 (Wave t 0: 18 clicks at −1) |
+| P960-T0 / P72-T0 | Thief's clip at PPQ 960 / 72 | 1 (22 clicks) / 1 (4) | 0 / 0 |
+| C500-T0 | the clip starts at beat 500 | 0 | 0 |
+| P960-m03-tp05 | Stairs at PPQ 960 | 6 (55 clicks) | 0 |
 
 Model fit (`ana/fit*.py`, the FL tick law with each candidate): exact clip time 11 / 22 / 41 clicks off on T0 / P960 /
 P960 Stairs; `(float) (1 / PPQ)` clip time 0 / 0 / 13; plus the integer tempo 0 / 0 / 0; all 23 modelled cases with
@@ -66,12 +66,21 @@ the single-precision value chain: 2 clicks off by 1 of about 1 900 (single curve
 time on by `(float) (1 / PPQ) × PPQ` per song tick (the FL timing's PPQ, `Song::flAutomationPpq`; LYNX's own songs 96),
 `flTempoFromValue` turns a clip or Tempo event value into FL's integer 0.001 BPM. Revisions 0 (files saved before
 0.1.35 with a moving tempo) and 1 (0.1.35 builds before this round) play as they did. LYNX keeps its own value
-arithmetic (the points hold the ranged value), which leaves the 1-sample roundings of §2's last line.
+arithmetic (the points hold the ranged value), which leaves the 1-sample roundings of §4.
 Tests: `tests/Tempo190xgTests.inc` (FL's own click samples of Thief's clip and of the clip at beat 500; a Stairs tie).
 
-## 4. Before / after
+## 4. Before / after [EXEC]
 
-Filled in from the round's renders: see `/mnt/e/lynx-work/tempo035_190xg/HANDOFF.md`.
+LYNX 884c9a5fc6 (tempoRev 1) against this round's build (42f4fc81ff, tempoRev 2 for the imports), both `--export` at
+44.1 kHz, against FL's `/R` renders of the 42 projects: clicks more than 0 samples off FL **463 → 37 of 3 466**; max
+|LYNX − FL| ≤ 1 sample in 37 → 42 of 42 cases. The 37 left are 1-sample roundings: Wave at tension 0 (18 clicks), 1–2
+clicks in single / double curve, Stairs +0.5, Pulse ±0.5, Smooth: LYNX evaluates the curve on the ranged value in
+double precision, FL in single precision on the clip's 0..1 value (the single-precision model leaves 2 of ~1 900).
+
+Thief itself: the new render is bit-identical to 884c9a5fc6's up to 218.28 s (the ramp starts at 217.6 s: until then the
+clip holds a flat 150 BPM, an exact integer either way), then moves by ≤ 2 samples (LYNX-vs-LYNX cross-correlation, 64
+of 85 windows; the rest is tempo-synced modulation of the pads, r < 0.75). FL-vs-LYNX mix cross-correlation stays noise
+for every build (pre-ramp 190–217 s at constant tempo: mean |lag| 1 051 samples for all three).
 
 ## 5. Open
 
