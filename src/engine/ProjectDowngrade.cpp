@@ -2646,7 +2646,8 @@ void toRelease0133 (juce::var& root, Losses& lost)
     if (! pitchShift.isEmpty())
         lost.push_back ({ TR_NOOP ("Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}"),
                           listOf (pitchShift), true });
-    // Song::tempoRev 1: a moving tempo held per FL tick; 0.1.33 holds it per audio block (a line when the tempo moves)
+    // Song::tempoRev 1 / 2: a moving tempo held per FL tick (2: FL's tempo clip reading too, round 190xg); 0.1.33 holds it per
+    // audio block (a line when the tempo moves)
     if (auto* o = objectOf (root); o != nullptr && drop (*o, "tempoRev"))
     {
         bool moves = false;
