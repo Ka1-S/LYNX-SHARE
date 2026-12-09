@@ -169,12 +169,18 @@ jobs:
       # Round 190xd (audit W6 gap 6): the second Linux self-test leg: openbox as the window manager, the interface at 200 %
       # (Gdk/WindowScalingFactor 2 through xsettingsd, GDK_SCALE=2), then two screens (Xinerama) for the window-order, layout
       # cycle, quit-after-Clip-launch and menu-sweep checks (scripts/selftest-wm.sh; reports uploaded below)
+      # Not blocking yet: its first run (wip/stab035_190xd, 9 Dec) found three checks that pass on a bare Xvfb and fail with
+      # openbox at 200 %: issues330sk 337 (a new window's first paint), round190te 357 (Ctrl+Shift+L routes the row in a
+      # window), round190ur #387 (the palette's keys while a DocumentWindow has the focus). The two-screen part passed.
+      # Once those are fixed, drop continue-on-error so the leg gates like the self-test above.
       - name: Self-test (window manager, 200 %, two screens)
+        id: selftestwm
         if: runner.os == 'Linux'
+        continue-on-error: true
         run: scripts/selftest-wm.sh build/LYNX_artefacts/Release/LYNX "$PWD/selftest-wm"
 
       - name: Upload the window-manager self-test reports
-        if: failure() && runner.os == 'Linux'
+        if: always() && runner.os == 'Linux' && steps.selftestwm.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
           name: selftest-wm

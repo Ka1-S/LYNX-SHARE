@@ -68,11 +68,11 @@ void Card::paint (juce::Graphics& g)
     auto area = getLocalBounds().reduced (22, 12).withTrimmedLeft (2);
     g.setColour (theme::colour::textPrimary);
     g.setFont (theme::font (theme::type::body, true));
-    g.drawFittedText (tr ("New audio devices"), area.removeFromTop (18), juce::Justification::centredLeft, 1, 0.9f);
+    g.drawFittedText (tr ("New audio devices"), area.removeFromTop (18), juce::Justification::centredLeft, 1, 1.0f);
     g.setColour (theme::colour::textSecondary);
     g.setFont (theme::font (theme::type::body));
     g.drawFittedText (tr ("{0}: measure the recording latency once, so takes land in time?", { devices }),
-                      area.removeFromTop (44), juce::Justification::centredLeft, 3, 0.9f);
+                      area.removeFromTop (44), juce::Justification::centredLeft, 3, 1.0f); // (never squeezed: a longer translation wraps or ends in "...")
 }
 
 void Card::resized()

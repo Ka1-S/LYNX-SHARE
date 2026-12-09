@@ -2672,6 +2672,11 @@ public:
             const auto result = stab190xdCheck (log);
             if (const auto s = args.indexOf ("--stab190xdshot"); s >= 0 && s + 1 < args.size())
                 log << "shots: " << stab190xdShots (args[s + 1].unquoted()).joinIntoString (", ") << "\n";
+            if (args.contains ("--then-recoverytest")) // (the order of --selftest: round 190rp's recovery box after this check)
+            {
+                juce::String rpLog;
+                log << rpLog << "stab190rp after it=" << stab190rpCheck (rpLog) << "\n" << rpLog;
+            }
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "stab190xd=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
