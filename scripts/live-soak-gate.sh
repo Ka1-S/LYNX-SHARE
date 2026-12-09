@@ -26,8 +26,9 @@
 # new relay 3 s later; relay-crash = SIGKILL (nothing kept: the host registers its room again); host-restart = the host
 # "crashes" (exit 7) and comes back from its journal; guest-rejoin = a guest leaves and joins again; legacy = the last
 # guest behaves like a copy before 0.1.35 (no key exchange).
-# A run passes when it converged, every edit was seen everywhere, no client ended, and RSS stayed flat (after the first
-# minute: growth <= max(10 %, 12 MB) and slope <= 1 MB/min). Every client runs under prlimit --as=4 GiB and timeout.
+# A run passes when it converged, every edit was seen everywhere, no client ended, and RSS stayed flat (after
+# minute 5 — the undo history's 100 steps fill first —: growth <= max(10 %, 12 MB) and slope <= 1 MB/min; judged in runs
+# of 8 min or more; the gate's clean run lasts 10). Every client runs under prlimit --as=4 GiB and timeout.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/.." && pwd)
@@ -115,7 +116,11 @@ def rss_curve(es):
     if not pts: return {}
     t0 = pts[0][0]
     pts = [((t - t0) / 60000.0, r) for t, r in pts]
-    warm = [p for p in pts if p[0] >= 1.0] or pts
+    # (the first minutes fill what is bounded: the undo history's 100 steps take ~3.5 min at 30 edits/min; RSS is judged
+    # from minute 5, and only when at least 3 min are left after that)
+    warm = [p for p in pts if p[0] >= 5.0]
+    judged = len(warm) >= 2 and warm[-1][0] - warm[0][0] >= 3.0
+    if not judged: warm = [p for p in pts if p[0] >= 1.0] or pts
     n = len(warm)
     mx = sum(p[0] for p in warm) / n; my = sum(p[1] for p in warm) / n
     vx = sum((p[0] - mx) ** 2 for p in warm)
@@ -124,7 +129,7 @@ def rss_curve(es):
     step = max(1, len(pts) // 12)
     return {"first_mb": round(first, 1), "last_mb": round(last, 1), "peak_mb": round(max(p[1] for p in pts), 1),
             "growth_pct": round(100.0 * (last - first) / first, 1) if first > 0 else 0.0, "slope_mb_per_min": round(slope, 2),
-            "curve": [[round(m, 1), round(r, 1)] for m, r in pts[::step]]}
+            "judged": judged, "curve": [[round(m, 1), round(r, 1)] for m, r in pts[::step]]}
 unseen = 0
 for (w, k), ed in edits.items():
     for c in ev:
@@ -169,9 +174,9 @@ if restart_ms is not None:
         reconnect[c] = round(back[0] - restart_ms) if back else None
 for name in ("robust.txt", "rtt.txt"):
     p = os.path.join(d, name)
-    if os.path.exists(p): run[name[:-4]] = open(p).read()[-3000:]
+    if os.path.exists(p): run[name[:-4] + "_log"] = open(p).read()[-3000:]
 ended = sorted(c for c, es in ev.items() if any(e.get("ev") == "inactive" for e in es))  # (the end after the run is the normal one)
-rss_ok = all((not v["rss"]) or ((v["rss"]["last_mb"] - v["rss"]["first_mb"]) <= max(12.0, 0.10 * v["rss"]["first_mb"]) and v["rss"]["slope_mb_per_min"] <= 1.0)
+rss_ok = all((not v["rss"]) or (not v["rss"]["judged"]) or ((v["rss"]["last_mb"] - v["rss"]["first_mb"]) <= max(12.0, 0.10 * v["rss"]["first_mb"]) and v["rss"]["slope_mb_per_min"] <= 1.0)
              for v in per.values())
 reasons = []
 if not converged: reasons.append("not converged")
@@ -195,10 +200,12 @@ gate () {
   local m=$MIN; [ "$MIN_SET" = 1 ] || m=3
   mkdir -p "$OUT"; OUT=$(readlink -f "$OUT"); local G=$OUT/GATE.txt; : > "$G"; local fails=0
   echo "live-soak-gate $(date -Is) bin $BIN, $m min per run" | tee -a "$G"
+  # (clean runs 10 min at least: RSS is judged from minute 5)
   for spec in "clean 2 -" "delay 2 -" "loss 2 -" "outage 2 -" "clean 3 relay-restart" "clean 2 relay-crash" "clean 3 legacy"; do
     set -- $spec; local p=$1 n=$2 r=$3 name=$1-n$2; [ "$r" != - ] && name=$r-n$2
     local extra=(); [ "$r" != - ] && extra=(--robust "$r")
-    "$0" --bin "$BIN" --out "$OUT/$name" --clients "$n" --profile "$p" --minutes "$m" --seed "$SEED" ${VENV:+--venv "$VENV"} "${extra[@]}" > "$OUT/$name.log" 2>&1
+    local mm=$m; [ "$name" = clean-n2 ] && [ "$mm" -lt 10 ] && mm=10
+    "$0" --bin "$BIN" --out "$OUT/$name" --clients "$n" --profile "$p" --minutes "$mm" --seed "$SEED" ${VENV:+--venv "$VENV"} "${extra[@]}" > "$OUT/$name.log" 2>&1
     local rc=$?; [ $rc -ne 0 ] && fails=$((fails + 1))
     echo "$( [ $rc = 0 ] && echo PASS || echo FAIL ) $name: $(tail -1 "$OUT/$name.log" | cut -c1-400)" | tee -a "$G"
   done
