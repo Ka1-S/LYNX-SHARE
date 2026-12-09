@@ -156,3 +156,7 @@ In the [Clip-launch layout](/wiki/layouts/), clips, scenes and buttons can be ma
 - [Channel rack](/wiki/channel-rack/)
 - [Settings](/wiki/settings/)
 - [Shortcuts](/wiki/shortcuts/)
+- [MPE: per-note expression](/wiki/mpe/)
+- [Sync with hardware](/wiki/sync-with-hardware/)
+- [Touch and gamepad](/wiki/touch-and-gamepad/)
+- [Play a hardware synth](/wiki/hardware-synth/)

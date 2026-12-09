@@ -47,6 +47,37 @@ chmod +x LYNX-*.AppImage
 
 `./install.sh` installs LYNX SHARE for your user under `~/.local` with a menu entry. `./install.sh --uninstall` removes it.
 
+### LYNX SHARE does not finish starting
+
+If a start ends before the window is ready (a crash, a hang, or the system ended the program), the next start is a **safe start**. LYNX SHARE does this by itself. You do not need to do anything, and the start after the safe start is a normal one.
+
+A safe start skips what a start reads from the last session and from your plugins:
+
+- the start-up project: an empty default project opens instead. A file you gave on the command line opens without its third-party plugins;
+- the start page;
+- the main window's saved place and size, and the panel layout. Both files are kept, renamed to `main-window (before safe start).txt` and `workspace (before safe start).txt` in the [settings folder](/wiki/install/), and are not read;
+- the start-up plugin scan, and the loading of LV2 plugins inside the program.
+
+A notice named `Safe start` says so. Your projects and other settings are not touched.
+
+If you want a safe start on purpose, for example to find out which plugin stops a start, run:
+
+```
+LYNX.exe --safe-mode
+```
+
+The option is the same on every system. See [Command line](/wiki/command-line/).
+
+### The safe start does not finish either
+
+If a safe start also stops early, the next one is a **clean start**. LYNX SHARE moves the settings files into a folder named `Settings before the clean start <date>` inside the settings folder, and starts as on a new computer. Nothing is deleted. Your language, the finished setup, the crash history, your backups and your projects stay where they were.
+
+The message says that the last two starts did not finish. To find the file that caused it, copy files back from the new folder one at a time and start LYNX SHARE after each. If a clean start still does not work, [report it](#report-a-problem) and attach the crash files.
+
+### A project that keeps LYNX SHARE from opening
+
+If it is one project that crashes, use `File › Open without third-party plugins...`. Each plugin keeps its settings. See [Plugins](/wiki/plugins/).
+
 ## Sound
 
 ### No sound, or the wrong audio device
@@ -166,3 +197,5 @@ You can also open an issue at [github.com/Ka1-S/LYNX-SHARE/issues](https://githu
 - [Install](/wiki/install/)
 - [FAQ](/faq/)
 - [Crash protection](/why/#crash)
+- [Performance tips](/wiki/performance-tips/)
+- [Support the project](/wiki/support/)

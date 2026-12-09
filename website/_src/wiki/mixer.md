@@ -157,3 +157,5 @@ When you pick an external input for an insert that also records other audio, LYN
 - [Automation](/wiki/automation/)
 - [Third-party plugins](/wiki/plugins/)
 - [Instruments and effects](/instruments-and-effects/)
+- [Loudness meters](/wiki/loudness-meters/)
+- [Send to outboard gear](/wiki/hardware-outputs/)

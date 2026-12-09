@@ -85,6 +85,19 @@ With `Pattern blocks (current project)` on in the Playlist's menu, a section und
 - `Ctrl`+wheel zooms, `Alt`+wheel changes the track height.
 - The strip above the ruler shows the whole song. Drag it to scroll, or drag its window's edges to zoom. A plain click there does nothing, so a click meant for the ruler can't move the view.
 
+### File markers in audio clips
+
+A WAV file can carry markers that another program put in it, such as cue points, named regions, a loop and tempo information. LYNX SHARE reads them when the file is a `.wav`:
+
+- **Cue points** show as small flags on the top of the audio clip with a thin line down the clip: orange for a marker, blue for the start of a region and a darker blue for its end. Their names come from the file. Point at a flag and the hint bar names it.
+- **Regions** are cue points with a length. Right-click the clip and open `Region › Select region`: the list has `Full` and every cue point by its name, and choosing one selects that part of the clip.
+- `Copy file markers to the Playlist` in the clip's menu adds the file's markers to the Playlist's own markers (`Alt+T` adds one by hand).
+- The file's **loop** (the first one in its `smpl` chunk) becomes the sample's loop. Its **tempo** information (the `acid` beats) and FL's slice count are read as well.
+
+When you export a WAV, the export window's `Tempo information`, `Loop markers` and `Playlist markers` boxes write them back into the file: the Playlist markers as cue points with their names, the loop, and the tempo. See [Exporting](/wiki/exporting/).
+
+What is not read: markers in other file types (AIFF, FLAC, MP3 and so on), in WAV files whose name does not end in `.wav`, or in 64-bit WAV (RF64) files; and the broadcast time reference and `iXML` data. Such files play, but without their markers.
+
 ## Automation
 
 Right-click a knob or fader and choose `Create automation clip`. The clip appears on the Playlist. With the Pencil, drag its points, and click on the curve to add one. Automation lanes under tracks are optional and off by default. See [Automation](/wiki/automation/).
@@ -137,3 +150,4 @@ The arrangement box in the toolbar switches between arrangements. A project can 
 - [Recording](/wiki/recording/)
 - [Exporting](/wiki/exporting/)
 - [Layouts](/wiki/layouts/)
+- [Stretch and warp modes](/wiki/stretch-and-warp-modes/)

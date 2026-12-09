@@ -144,3 +144,4 @@ A live session connects only while you are in one. Everything goes through the r
 - [Plugins](/wiki/plugins/)
 - [Undo and history](/wiki/undo-history/)
 - [Troubleshooting](/wiki/troubleshooting/)
+- [Several projects at once](/wiki/multi-window/)

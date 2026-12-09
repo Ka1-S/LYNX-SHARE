@@ -80,6 +80,26 @@ At start-up LYNX SHARE asks GitHub for the newest version number. Nothing about 
 
 To turn the check off, open `Options › General settings...` and clear `Check for updates automatically`.
 
+## Files LYNX opens from the desktop
+
+Double-clicking a file in your file manager starts LYNX SHARE with it, when the system knows that LYNX SHARE opens that type. What is registered depends on how you installed it.
+
+| System and install | Double-click opens in LYNX SHARE | Listed under "Open with" only |
+|---|---|---|
+| Windows installer | `.lynx`, and `.lynxpack` (a session package) | `.flp`, if you leave the installer's `Offer LYNX SHARE in "Open with" for FL Studio projects (.flp)` ticked |
+| Windows portable zip | `.lynx` and `.lynxpack`, registered for your user the first time LYNX SHARE starts | none |
+| Microsoft Store | `.lynx`, `.flp`, `.mid` and `.midi`, declared by the package | none |
+| macOS `.dmg` | `.lynx`, `.flp` and `.mid` are declared, so Finder offers LYNX SHARE for them | |
+| Linux `.tar.gz` and AppImage menu entry | `.lynx` | |
+
+Notes:
+
+- FL Studio stays the default program for `.flp`. To change that on Windows, use your system's *Open with* choice.
+- Other types LYNX SHARE can open (`.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.zip`, `.mid` projects and tracker modules) are opened with `File › Open...` or by dragging them into the window. LYNX SHARE does not register them with the system. If you set one by hand in your system, LYNX SHARE opens it when it is started with the file.
+- On Windows and Linux, a double-click while LYNX SHARE is already running starts another LYNX SHARE window with that file. On macOS the file goes to the window that is already open. See [Several projects at once](/wiki/multi-window/).
+- On Linux, the `.tar.gz`'s `install.sh` and `LYNX --menu-entry on` (AppImage) register the `.lynx` type and the menu entry. A Flatpak you build yourself uses the same type.
+- A double-click on a sample or a project inside the Browser is a different thing. See [Browser](/wiki/browser/).
+
 ## Remove
 
 - Windows installer: uninstall LYNX SHARE from the *Apps & features* list of Windows.
@@ -100,3 +120,5 @@ To turn the check off, open `Options › General settings...` and clear `Check f
 - [Troubleshooting](/wiki/troubleshooting/)
 - [Download](/download/)
 - [Updates](/updates/)
+- [Updates, channels and going back](/wiki/updates/)
+- [Privacy and offline mode](/wiki/privacy-offline/)

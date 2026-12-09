@@ -124,3 +124,5 @@ If LYNX SHARE ends while it is opening a device, for example because the driver 
 - [Recording](/wiki/recording/)
 - [MIDI controllers](/wiki/midi-controllers/)
 - [Troubleshooting](/wiki/troubleshooting/)
+- [Performance tips](/wiki/performance-tips/)
+- [Send to outboard gear](/wiki/hardware-outputs/)

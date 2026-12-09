@@ -271,3 +271,5 @@ The comp pieces are plain audio clips, so they save in `.lynx` and `.flp` like a
 - [Automation](/wiki/automation/)
 - [MIDI controllers](/wiki/midi-controllers/)
 - [Troubleshooting](/wiki/troubleshooting/)
+- [Play a hardware synth](/wiki/hardware-synth/)
+- [Performance tips](/wiki/performance-tips/)
