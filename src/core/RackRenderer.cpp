@@ -3119,17 +3119,23 @@ std::atomic<std::uint64_t> nonFiniteBlocks { 0 };
 std::atomic<std::uint64_t> nonFiniteInstrumentBlocksCount { 0 }; // (round 190sm)
 
 // Round 190wv: every sample +0.0f (all bits zero: not −0.0, not a denormal)
+// (in chunks of 16, so that a block of sound — the usual case while playing — stops at its first chunk)
 static bool allBitsZero (const float* l, const float* r, int n) noexcept
 {
-    std::uint32_t any = 0;
-    for (int i = 0; i < n; ++i)
+    for (int from = 0; from < n; from += 16)
     {
-        std::uint32_t a, b;
-        std::memcpy (&a, l + i, sizeof a);
-        std::memcpy (&b, r + i, sizeof b);
-        any |= a | b;
+        std::uint32_t any = 0;
+        for (int i = from, to = std::min (n, from + 16); i < to; ++i)
+        {
+            std::uint32_t a, b;
+            std::memcpy (&a, l + i, sizeof a);
+            std::memcpy (&b, r + i, sizeof b);
+            any |= a | b;
+        }
+        if (any != 0)
+            return false;
     }
-    return any == 0;
+    return true;
 }
 
 // Any sample above `level`? Stops at the first: with sound (the common case) it costs almost nothing.
@@ -6418,7 +6424,7 @@ void RackRenderer::process (const RackState* state,
     };
     if (batched)
         processBatched (*state, playing, numSamples, left, right, meters);
-    else if (tempoSegs > 0) [[unlikely]]
+    else if (tempoSegs > 1) [[unlikely]] // (one stretch: the block's own tempo and start, the loop as it was)
         pieceLoop.template operator()<true>();
     else
         pieceLoop.template operator()<false>();
