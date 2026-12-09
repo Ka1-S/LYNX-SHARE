@@ -1591,8 +1591,9 @@ struct Exporter
     {
         const auto timeOf = [] (const Node& c) {
             double x = 0.0;
-            const auto v = c.get ("Time");
-            std::from_chars (v.data(), v.data() + v.size(), x);
+            std::istringstream in (c.get ("Time")); // (num()'s text, read in the classic locale; libc++ has no from_chars for double)
+            in.imbue (std::locale::classic());
+            in >> x;
             return x;
         };
         for (int r = parent + 1; r < (int) song.playlistTracks.size() && laneOf (r).parent == parent; ++r)
