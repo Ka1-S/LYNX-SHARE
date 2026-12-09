@@ -532,7 +532,7 @@ public:
         detectClipNotes (engine, clipIndex, [self] (std::vector<chordlane::TimedNote> notes, std::int64_t from, std::int64_t to) {
             if (self == nullptr)
                 return;
-            const auto found = chordlane::detect (self->engine.getSong(), notes, from, to, chordlane::Resolution::halfBar);
+            const auto found = chordlane::detect (self->engine.getSong(), notes, from, to, chordlane::Resolution::halfBar, 0.5);
             if (found.empty())
             {
                 juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Chord lane"), tr ("No chords were found in this audio."));

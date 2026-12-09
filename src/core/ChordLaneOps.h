@@ -141,9 +141,10 @@ inline std::optional<SongChord> chordOfWeights (const std::array<double, 12>& we
 }
 
 // The chords of `notes` over [from, to), one per step (a bar, half a bar or a beat of the meter in force), equal
-// neighbours joined; a step with no harmony leaves a gap
+// neighbours joined; a step with no harmony leaves a gap. `minCover` (round 190xh, audio detection): a step needs notes
+// sounding over at least this share of it (0: any note), so a chord that only reaches into a silent step leaves it empty.
 inline std::vector<SongChord> detect (const Song& song, const std::vector<TimedNote>& notes, std::int64_t from, std::int64_t to,
-                                      Resolution resolution = Resolution::bar)
+                                      Resolution resolution = Resolution::bar, double minCover = 0.0)
 {
     std::vector<SongChord> out;
     if (to <= from)
@@ -171,7 +172,26 @@ inline std::vector<SongChord> detect (const Song& song, const std::vector<TimedN
             weight[(std::size_t) pc] += (double) o;
             lowest[(std::size_t) pc] = std::min (lowest[(std::size_t) pc], n.key);
         }
-        if (auto c = chordOfWeights (weight, lowest))
+        auto covered = true;
+        if (minCover > 0.0 && wb > wa)
+        {
+            // the share of the step some note sounds in
+            std::vector<std::pair<std::int64_t, std::int64_t>> spans;
+            for (const auto& n : notes)
+                if (std::min (n.end, wb) > std::max (n.start, wa))
+                    spans.emplace_back (std::max (n.start, wa), std::min (n.end, wb));
+            std::sort (spans.begin(), spans.end());
+            std::int64_t sum = 0, reach = wa;
+            for (const auto& [s0, e0] : spans)
+            {
+                const auto s1 = std::max (s0, reach);
+                if (e0 > s1)
+                    sum += e0 - s1;
+                reach = std::max (reach, e0);
+            }
+            covered = (double) sum >= minCover * (double) (wb - wa);
+        }
+        if (auto c = covered ? chordOfWeights (weight, lowest) : std::nullopt)
         {
             c->start = wa;
             c->length = wb - wa;

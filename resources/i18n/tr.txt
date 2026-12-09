@@ -14212,3 +14212,5 @@ countries: tr
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0}, LYNX SHARE {1} kullanıyor: Diptych efektinin eşit kalması için güncelleyin"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "Ev sahibi LYNX SHARE {0} kullanıyor: Diptych efektinin eşit kalması için ev sahibinden güncellemesini isteyin"
 "The Diptych effect is missing there too." = "Diptych efekti orada da yok."
+"Detecting chords..." = "Akorlar algılanıyor..."
+"Unsure ({0} %): check it by ear" = "Emin değil ({0} %): kulakla kontrol edin"

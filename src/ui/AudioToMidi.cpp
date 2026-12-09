@@ -12,6 +12,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "core/AudioEdit.h"
+#include "core/ChordDetect.h"
 #include "core/ClipOps.h"
 #include "core/StemSplit.h"
 #include "ui/I18n.h"
@@ -190,6 +191,7 @@ struct Request
 {
     a2m::Mode mode = a2m::Mode::harmony;
     std::optional<a2m::ConvertOptions> options;
+    bool chords = false; // (round 190xh) the Chord lane's detection: chords of the audio (core/ChordDetect), as notes
 };
 
 Request requestOf (const a2m::ConvertOptions& options)
@@ -205,6 +207,26 @@ std::vector<a2m::Note> analyse (const std::vector<float>& mono, double rate, con
 {
     if (mono.empty() || rate <= 0.0)
         return {};
+    if (request.chords)
+    {
+        // round 190xh (audit W2 gap #2): the chords of the audio itself (chroma, triads, Viterbi) instead of the
+        // harmony transcription's notes (own progressions: majmin recall 0.78 -> 0.99), handed on as the chords' notes
+        // (root, third, fifth and the root an octave lower) so the Chord lane names them on its own grid
+        std::vector<a2m::Note> notes;
+        for (const auto& c : chorddetect::detect (mono.data(), mono.size(), rate, {}, cancelled))
+            if (c.root >= 0)
+                for (const auto key : { 48 + c.root, 48 + c.root + (c.minor ? 3 : 4), 48 + c.root + 7, 36 + c.root })
+                {
+                    a2m::Note n;
+                    n.start = c.start;
+                    n.end = c.end;
+                    n.key = key;
+                    notes.push_back (n);
+                }
+        if (progress)
+            progress (1.0);
+        return cancelled && cancelled() ? std::vector<a2m::Note> {} : notes;
+    }
     if (request.mode == a2m::Mode::drums)
         return a2m::drumHits (mono.data(), (std::int64_t) mono.size(), rate);
     if (model == nullptr)
@@ -238,7 +260,8 @@ public:
         : juce::Thread ("LYNX audio to MIDI"), mono (std::move (audio)), rate (sampleRate), request (std::move (r)), onResult (std::move (done))
     {
         active() = this;
-        window = std::make_unique<juce::AlertWindow> (tr ("Convert to MIDI"), tr ("Converting to MIDI..."), juce::MessageBoxIconType::NoIcon);
+        window = request.chords ? std::make_unique<juce::AlertWindow> (tr ("Chord lane"), tr ("Detecting chords..."), juce::MessageBoxIconType::NoIcon)
+                                : std::make_unique<juce::AlertWindow> (tr ("Convert to MIDI"), tr ("Converting to MIDI..."), juce::MessageBoxIconType::NoIcon);
         window->addProgressBarComponent (shownProgress);
         window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         juce::Component::SafePointer<juce::AlertWindow> alive (window.get());
@@ -275,7 +298,7 @@ private:
     void run() override
     {
         basicpitch::Session local;
-        if (request.mode != a2m::Mode::drums)
+        if (request.mode != a2m::Mode::drums && ! request.chords)
         {
             if (! local.open (error))
                 return;
@@ -341,7 +364,7 @@ bool startJob (std::vector<float> mono, double rate, const Request& request, Con
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Convert to MIDI"), tr ("Audio is still being converted to MIDI. Try again when that has finished."));
         return false;
     }
-    if (mode != a2m::Mode::drums)
+    if (mode != a2m::Mode::drums && ! request.chords)
     {
         // the runtime first: a computer that can't run it gets the reason at once (unloaded again right away)
         onnx::Runtime runtime;
@@ -474,6 +497,7 @@ void detectClip (AudioEngine& engine, int clipIndex, std::function<void (std::ve
 {
     Request request;
     request.mode = a2m::Mode::harmony;
+    request.chords = true;
     auto work = prepareClip (engine, clipIndex, request);
     if (! work)
         return;
@@ -503,7 +527,7 @@ void detectClip (AudioEngine& engine, int clipIndex, std::function<void (std::ve
                 out.push_back (t);
         }
         if (out.empty())
-            noNotes();
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Chord lane"), tr ("No chords were found in this audio."));
         else
             done (std::move (out), clip.start, clip.end());
     });

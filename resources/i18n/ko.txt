@@ -14212,3 +14212,5 @@ countries: kr
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0}님이 LYNX SHARE {1}을(를) 사용 중입니다. Diptych 이펙트가 맞춰지도록 업데이트하세요"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "호스트가 LYNX SHARE {0}을(를) 사용 중입니다. Diptych 이펙트가 맞춰지도록 호스트에게 업데이트를 요청하세요"
 "The Diptych effect is missing there too." = "그쪽에는 Diptych 이펙트도 없습니다."
+"Detecting chords..." = "코드를 감지하는 중..."
+"Unsure ({0} %): check it by ear" = "불확실 ({0} %): 귀로 확인하세요"

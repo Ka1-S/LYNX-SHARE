@@ -14382,3 +14382,5 @@ countries: br
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} usa o LYNX SHARE {1}: atualize-o para que o efeito Diptych fique sincronizado"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "Quem criou a sessão usa o LYNX SHARE {0}: peça para atualizá-lo, para que o efeito Diptych fique sincronizado"
 "The Diptych effect is missing there too." = "O efeito Diptych também não existe lá."
+"Detecting chords..." = "Detectando acordes..."
+"Unsure ({0} %): check it by ear" = "Incerto ({0} %): confira de ouvido"

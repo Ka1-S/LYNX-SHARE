@@ -14212,3 +14212,5 @@ countries: pl
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} używa LYNX SHARE {1}: zaktualizuj go, aby efekt Diptych pozostał zsynchronizowany"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "Gospodarz używa LYNX SHARE {0}: poproś gospodarza o aktualizację, aby efekt Diptych pozostał zsynchronizowany"
 "The Diptych effect is missing there too." = "Efektu Diptych też tam brakuje."
+"Detecting chords..." = "Wykrywanie akordów..."
+"Unsure ({0} %): check it by ear" = "Niepewne ({0} %): sprawdź na słuch"

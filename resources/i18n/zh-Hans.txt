@@ -14212,3 +14212,5 @@ countries: cn sg
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} 使用的是 LYNX SHARE {1}：请更新，以便 Diptych 效果器保持同步"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "主持人使用的是 LYNX SHARE {0}：请让主持人更新，以便 Diptych 效果器保持同步"
 "The Diptych effect is missing there too." = "对方的版本也没有 Diptych 效果器。"
+"Detecting chords..." = "正在检测和弦..."
+"Unsure ({0} %): check it by ear" = "不确定（{0} %）：请用耳朵确认"

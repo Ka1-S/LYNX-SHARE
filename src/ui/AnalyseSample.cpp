@@ -556,7 +556,7 @@ private:
                 r = *cached;
             else
             {
-                r = sampleanalysis::analyse (*sample, file.getFileName().toStdString());
+                r = sampleanalysis::analyse (*sample, file.getFileName().toStdString(), [this] { return threadShouldExit(); });
                 if (r.valid)
                     sampleanalysis::ReportCache::shared().put (stamp, r);
             }
@@ -822,8 +822,9 @@ private:
                 const auto rel = sampleanalysis::relativeKey (*r.key);
                 keyValue.setText (keyText (*r.key) + "  " + juce::String (sampleanalysis::camelot (*r.key)) + "  " + tr ("relative: {0}", { keyText (rel) }),
                                   juce::dontSendNotification);
-                keySure.setText (tr ("{0} % sure, {1}", { juce::String (juce::roundToInt (r.keyConfidence * 100.0f)),
-                                                           r.keySource == loopanalysis::KeySource::name ? tr ("from the file name") : tr ("detected") }),
+                const auto percent = juce::String (juce::roundToInt (r.keyConfidence * 100.0f));
+                keySure.setText (report->keyUnsure ? tr ("Unsure ({0} %): check it by ear", { percent }) // (round 190xh)
+                                                   : tr ("{0} % sure, {1}", { percent, r.keySource == loopanalysis::KeySource::name ? tr ("from the file name") : tr ("detected") }),
                                  juce::dontSendNotification);
                 const auto t = sampleanalysis::tuneHint (*r.key);
                 hint.setText (tr ("Pitch correction (NewTone, Auto-Tune): Key {0}, Scale {1}", { juce::String (t.key), r.key->minor ? tr ("Minor") : tr ("Major") }),
