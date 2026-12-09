@@ -109,8 +109,13 @@ struct Tempo
 };
 Tempo detectTempo (const SampleData& audio);
 
-// The key detector for loops (a key, or none for drums / noise / one-shots).
+// The key detector for loops (a key, or none for drums / noise / one-shots / when not sure). Since round 190xh it is
+// core/KeyDetect's (one detector for the clip menu, the Browser, Analyse sample and Simple drops).
 keyfollow::Detection detectKey (const SampleData& audio);
+
+// The loop key detector of rounds 190kx–0.1.34 (spectral peaks, Sapp's profile, tonic test; `keyOptions()`): kept for
+// comparisons (tests, tools/loop_accuracy.cpp).
+keyfollow::Detection detectKeyPeaks (const SampleData& audio);
 
 // Everything for a file of `fileName` (without folder; the extension is ignored). `useNameAndAcid` = false reads the
 // audio only (the accuracy tool). Reads the audio: call it on a worker thread.

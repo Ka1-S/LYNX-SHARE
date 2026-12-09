@@ -16,6 +16,7 @@
 // item) with the checks a downloaded file must pass. Tests: tests/AnalyseSample190vjTests.inc.
 
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -69,6 +70,9 @@ struct Report
     double excerptStart = 0.0, excerptSeconds = 0.0;
     Loudness loudness;
     bool valid = false;        // the file could be read
+    // (round 190xh) the key shown was detected but the detector is not sure of it (the panel says "unsure"); a sure or
+    // named key leaves this false. Loops: only sure keys go to the Browser and the drop paths.
+    bool keyUnsure = false;
 };
 
 // The stretch of a long file the detectors read: up to loopanalysis::maxSeconds + 5 s from a quarter of the way in (an
@@ -80,7 +84,11 @@ struct Span
 Span excerptOf (double totalSeconds) noexcept;
 
 // Everything for `audio` (the whole file as loaded) named `fileName`. Reads the audio: call it on a worker thread.
-Report analyse (const SampleData& audio, const std::string& fileName);
+// Round 190xh: the key is read from the whole file (core/KeyDetect, up to 4 minutes) and always named when the audio
+// has pitched content (an unsure key flagged `keyUnsure`); a file up to loopanalysis::maxSeconds that is no loop of
+// whole beats gets the "Detect tempo" detector's tempo when it finds a clear pulse. `cancelled` (may be empty) stops
+// the analysis early (the result is then not valid).
+Report analyse (const SampleData& audio, const std::string& fileName, const std::function<bool()>& cancelled = {});
 
 // The cache key of a file (path + size + modification time): the panel opens at once on a file it analysed before
 struct CacheEntry

@@ -21,7 +21,9 @@
 #endif
 
 #include "core/AudioEditTools.h"
+#include "core/AudioFeatures.h"
 #include "core/Instruments.h"
+#include "core/KeyDetect.h"
 #include "core/PreviewTempo.h"
 #include "core/TempoDetect.h"
 
@@ -460,7 +462,7 @@ KeyOptions& keyOptions()
 // estimation by profile correlation), scored against key profiles on the 12 roots. The bass (below ~200 Hz) is also
 // kept as its own profile and added with a weight, since a loop's bass mostly plays the chords' roots (Pauws 2004,
 // "Musical key extraction from audio", ISMIR: a low-frequency emphasis for the tonic).
-keyfollow::Detection detectKey (const SampleData& audio)
+keyfollow::Detection detectKeyPeaks (const SampleData& audio)
 {
     const auto& o = keyOptions();
     keyfollow::Detection out;
@@ -652,6 +654,18 @@ keyfollow::Detection detectKey (const SampleData& audio)
     return out;
 }
 
+// Round 190xh: the key detector of every audio path (core/KeyDetect: tuning, the harmonic pitch class profile with the
+// bass, LYNX's fitted key profile). The key is kept only when the detector is sure (a loop's key is applied without
+// asking); keydetect::detect itself also names an unsure key (Analyse sample shows it as such).
+keyfollow::Detection detectKey (const SampleData& audio)
+{
+    const features::Mono mono { audio.leftData(), audio.isStereo() ? audio.rightData() : nullptr, audio.frames(), audio.sampleRate };
+    auto d = keydetect::asDetection (keydetect::detect (mono));
+    if (! d.sure)
+        d.key.reset();
+    return d;
+}
+
 Result analyse (const SampleData& audio, const std::string& fileName, bool useNameAndAcid)
 {
     Result out;
@@ -695,7 +709,7 @@ Result analyse (const SampleData& audio, const std::string& fileName, bool useNa
         if (d.key)
         {
             out.key = d.key;
-            out.keyConfidence = std::clamp (d.margin * 5.0f, 0.0f, 1.0f);
+            out.keyConfidence = std::clamp (d.margin * 4.0f, 0.0f, 1.0f); // (as keydetect rates it)
             out.keySource = KeySource::detected;
         }
     }

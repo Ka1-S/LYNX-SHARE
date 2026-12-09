@@ -9,7 +9,9 @@
 
 #include "core/AutoWarp.h"
 #include "core/ClipWarp.h"
+#include "core/AudioFeatures.h"
 #include "core/Instruments.h"
+#include "core/KeyDetect.h"
 #include "core/Loudness.h"
 #include "core/Song.h"
 #include "core/TempoDetect.h"
@@ -107,7 +109,7 @@ Span excerptOf (double totalSeconds) noexcept
     return { start, length };
 }
 
-Report analyse (const SampleData& audio, const std::string& fileName)
+Report analyse (const SampleData& audio, const std::string& fileName, const std::function<bool()>& cancelled)
 {
     Report out;
     const auto frames = audio.frames();
@@ -132,9 +134,40 @@ Report analyse (const SampleData& audio, const std::string& fileName)
     for (std::size_t i = 0; i < count; ++i)
         mono.left[i] = 0.5f * (l[i] + r[i]);
 
+    // the key of the whole file (up to 4 minutes, from its start: a key is heard over the whole piece), sure or not
+    const auto wholeKey = [&] (loopanalysis::Result& res) {
+        if (res.key)
+            return;
+        const features::Mono all { audio.leftData(), audio.isStereo() ? audio.rightData() : nullptr, frames, audio.sampleRate };
+        if (const auto k = keydetect::detect (all, {}, cancelled); k.key)
+        {
+            res.key = k.key;
+            res.keyConfidence = k.confidence;
+            res.keySource = loopanalysis::KeySource::detected;
+            out.keyUnsure = ! k.sure;
+        }
+    };
     if (out.seconds <= loopanalysis::maxSeconds)
     {
         out.loop = loopanalysis::analyse (mono, fileName);
+        // no loop of whole beats (an excerpt, a take): the "Detect tempo" detector's tempo when its pulse is clear
+        if (out.loop.bpm <= 0.0 && out.seconds >= 8.0 && ! (cancelled && cancelled()))
+        {
+            tempodetect::Options o;
+            o.snapToLength = false;
+            o.cancelled = cancelled;
+            if (const auto t = tempodetect::detect (mono.left.data(), nullptr, mono.left.size(), mono.sampleRate, o); t.bpm > 0.0 && t.confidence >= 0.35)
+            {
+                out.loop.bpm = t.bpm;
+                out.loop.tempoConfidence = t.confidence;
+                out.loop.tempoSource = loopanalysis::TempoSource::detected;
+                out.loop.beats = out.seconds * t.bpm / 60.0;
+                out.loop.wholeBeats = false;
+            }
+        }
+        if (! (cancelled && cancelled()))
+            wholeKey (out.loop);
+        out.valid = ! (cancelled && cancelled());
         return out;
     }
 
@@ -163,6 +196,7 @@ Report analyse (const SampleData& audio, const std::string& fileName)
         // "Detect tempo" detector, core/TempoDetect, as its dialog reads any clip: its estimate whenever it finds a pulse)
         tempodetect::Options o;
         o.snapToLength = false; // (the stretch's length means nothing)
+        o.cancelled = cancelled;
         const auto t = tempodetect::detect (mono.left.data(), nullptr, mono.left.size(), mono.sampleRate, o);
         if (t.bpm > 0.0)
         {
@@ -179,12 +213,9 @@ Report analyse (const SampleData& audio, const std::string& fileName)
         res.keyConfidence = 1.0f;
         res.keySource = loopanalysis::KeySource::name;
     }
-    else if (const auto d = loopanalysis::detectKey (mono); d.key)
-    {
-        res.key = d.key;
-        res.keyConfidence = std::clamp (d.margin * 5.0f, 0.0f, 1.0f); // (as loopanalysis::analyse rates it)
-        res.keySource = loopanalysis::KeySource::detected;
-    }
+    else if (! (cancelled && cancelled()))
+        wholeKey (res);
+    out.valid = ! (cancelled && cancelled());
     return out;
 }
 

@@ -191,7 +191,11 @@ void sortMarkers (Document& doc);
 // The zero crossing (sign change of the channels' sum) nearest to `frame` within `radius` frames (or `frame`).
 std::int64_t nearestZeroCrossing (const Audio& audio, std::int64_t frame, std::int64_t radius);
 // Onsets (attacks) for auto-slicing: sensitivity 0 (dull, only big hits) .. 1 (sharp, many). Frames, sorted.
+// Since round 190xh: core/OnsetDetect (the slicers' detector).
 std::vector<std::int64_t> detectOnsets (const Audio& audio, float sensitivity = 0.5f);
+// The energy-rise detector before round 190xh (5.8 ms energy hops, a jump over the recent average): the drum loop
+// stretcher keeps it (its slices are part of its sound).
+std::vector<std::int64_t> detectOnsetsEnergy (const Audio& audio, float sensitivity = 0.5f);
 
 // --- history -----------------------------------------------------------------------------------------------------
 // A list of states, the first being the opened audio. Each edit commits the new state with a label; undo/redo

@@ -50,14 +50,18 @@ struct Detection
     float correlation = 0.0f;   // the best key's profile correlation (−1 … 1)
     float margin = 0.0f;        // over the best key with other notes (a different relative-major root)
     std::vector<float> chroma;  // the 12 pitch-class weights, C first, normalised to a sum of 1
+    bool sure = true;           // (round 190xh) the detector is sure of `key` (detectKey keeps only sure keys)
 };
 
-// The key of the audio itself: up to 30 s of it, mixed to mono, as a pitch-class profile (8192-point spectra every
-// 4096 frames, 55 Hz – 2.1 kHz, each bin's magnitude above its neighbourhood's median added to its pitch class), scored
-// against the Krumhansl–Kessler major and minor profiles on the 12 roots. A key is given when the best correlation is
-// at least 0.6 and at least 0.08 above every key with other notes (its relative major / minor has the same notes and
-// the same move, so it doesn't count against it).
+// The key of the audio itself. Since round 190xh: core/KeyDetect (the one key detector of LYNX: tuning, the harmonic
+// pitch class profile with the bass, LYNX's fitted key profile); a key only when the detector is sure.
 Detection detectKey (const SampleData& audio);
+
+// The detector before round 190xh: up to 30 s of the audio, mixed to mono, as a pitch-class profile (8192-point
+// spectra every 4096 frames, 55 Hz – 2.1 kHz, each bin's magnitude above its neighbourhood's median added to its pitch
+// class), scored against the Krumhansl–Kessler major and minor profiles on the 12 roots. A key is given when the best
+// correlation is at least 0.6 and at least 0.08 above every key with other notes. Kept for comparisons (tests).
+Detection detectKeyKrumhansl (const SampleData& audio);
 
 // The loop key of channel `channel` (nullopt when not known)
 std::optional<LoopKey> loopKeyOf (const Song& song, int channel);
