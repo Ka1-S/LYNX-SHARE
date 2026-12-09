@@ -1605,6 +1605,14 @@ public:
     // Shows the waiting view once `hostWindow` has a native window that is on the screen: tried at the next message turn,
     // then every 25 ms for about a second. A host that never gets a native window never attaches the view (JUCE would
     // find no handle to attach to); a host that stays hidden (minimised) shows it after the second as before.
+    // An editor shown without the wrapper is the window's content itself: setContentOwned / addAndMakeVisible made it
+    // visible again; it waits hidden all the same (called right after the host adds its content)
+    void keepViewWaiting()
+    {
+        if (auto* editor = shownEditor.getComponent(); editor != nullptr && (bool) editor->getProperties()["lynxAttachDeferred"])
+            editor->setVisible (false);
+    }
+
     void revealEditorWhenReady (juce::Component& hostWindow)
     {
         auto* editor = shownEditor.getComponent();
@@ -1914,6 +1922,7 @@ public:
             getProperties().set ("lynxPluginWindow", true);
         shownContent = content.get();
         setContentOwned (content.release(), true);
+        keepViewWaiting(); // (round 190xd)
         setResizable (editorResizable, false);
         centreWithSize (getWidth(), getHeight());
         setVisible (true);
@@ -2178,6 +2187,7 @@ public:
 
         shownContent = content.get();
         addAndMakeVisible (*content);
+        keepViewWaiting(); // (round 190xd)
         content->addMouseListener (this, true); // a click anywhere in it brings the frame in front
         // round 190in (design190ia FW-5): FL's title strip holds the preset ◀ name ▶ (the strip under it gives them up)
         addAndMakeVisible (headerToggle);

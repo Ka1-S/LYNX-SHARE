@@ -18,7 +18,24 @@
     // metronome on, Play. Each click's onset (first sample above -80 dBFS after 2,000 quiet ones) mapped to a song tick
     // through the transport position after each callback. Returns the largest |onset - beat - Master PDC| in samples (the
     // click should leave with the music: the Master's delay compensation late), -1 when nothing was heard.
-    static int stab190xdClickTiming (double rate, int block, juce::String& log)
+    // `mode` 0: the stand-in device opens at `rate`; 1: then the engine moves to another device type at the same rate
+    // before the song is set (audit W6's route); 2: the song plays first on a 44.1 kHz device, then the engine moves to
+    // one at `rate` (a sample rate change in Settings › Audio)
+    struct Stab190xdSwitchType final : juce::AudioIODeviceType
+    {
+        Stab190xdSwitchType (double r, int b, lynx::standin::Device::Tap t)
+            : juce::AudioIODeviceType ("LYNX 190xd switch"), rate (r), block (b), tap (std::move (t)) {}
+        void scanForDevices() override {}
+        juce::StringArray getDeviceNames (bool input) const override { return input ? juce::StringArray() : juce::StringArray ("Stand-in device"); }
+        int getDefaultDeviceIndex (bool input) const override { return input ? -1 : 0; }
+        int getIndexOfDevice (juce::AudioIODevice* d, bool input) const override { return d != nullptr && ! input ? 0 : -1; }
+        bool hasSeparateInputsAndOutputs() const override { return false; }
+        juce::AudioIODevice* createDevice (const juce::String&, const juce::String&) override { return new lynx::standin::Device (rate, block, 0, tap); }
+        const double rate;
+        const int block;
+        const lynx::standin::Device::Tap tap;
+    };
+    static int stab190xdClickTiming (double rate, int block, juce::String& log, int mode = 0)
     {
         using namespace lynx;
         struct Shared
@@ -26,15 +43,20 @@
             std::vector<float> out;
             struct Block { std::int64_t end; double posAfter; bool playing; };
             std::vector<Block> blocks;
-            std::atomic<std::int64_t> frames { 0 };
+            std::atomic<std::int64_t> frames { 0 }, playingFrames { 0 };
+            std::atomic<bool> armed { false }; // (from Play on: before it a fast device would fill the buffer with silence)
             AudioEngine* engine = nullptr;
         } shared;
         shared.out.reserve ((std::size_t) (rate * 8.0) + 8192);
         shared.blocks.reserve (16384);
         AudioEngine e (false);
         shared.engine = &e;
-        const auto opened = e.openStandInDevice (rate, block, [&shared] (const juce::AudioBuffer<float>& b) {
+        const standin::Device::Tap tap = [&shared] (const juce::AudioBuffer<float>& b) {
             const auto n = b.getNumSamples();
+            if (! shared.armed.load())
+                return;
+            if (shared.engine->getTransport().callbackPlaying.load())
+                shared.playingFrames.fetch_add (n);
             if (shared.out.size() + (std::size_t) n <= shared.out.capacity() && shared.blocks.size() < shared.blocks.capacity())
             {
                 shared.out.insert (shared.out.end(), b.getReadPointer (0), b.getReadPointer (0) + n);
@@ -42,19 +64,7 @@
                 shared.blocks.push_back ({ (std::int64_t) shared.out.size(), t.positionTicks.load(), t.callbackPlaying.load() });
             }
             shared.frames.fetch_add (n);
-        }, 0);
-        if (opened.isNotEmpty())
-        {
-            log << "click timing " << rate << "/" << block << ": no device (" << opened << ")\n";
-            return -1;
-        }
-        auto song = Song::makeDefault();
-        song.bpm = 120.0;
-        song.mode = PlayMode::song;
-        song.playlist.clear();
-        for (auto& p : song.patterns)
-            p.notes.clear();
-        e.setSong (song);
+        };
         const auto pump = [&e] (int times) {
             for (int i = 0; i < times; ++i)
             {
@@ -62,15 +72,52 @@
                 juce::Thread::sleep (5);
             }
         };
+        auto song = Song::makeDefault();
+        song.bpm = 120.0;
+        song.mode = PlayMode::song;
+        song.playlist.clear();
+        for (auto& p : song.patterns)
+            p.notes.clear();
+        const auto opened = e.openStandInDevice (mode == 2 ? 44100.0 : rate, block, mode == 0 ? tap : standin::Device::Tap {}, 0);
+        if (opened.isNotEmpty())
+        {
+            log << "click timing " << rate << "/" << block << ": no device (" << opened << ")\n";
+            return -1;
+        }
+        if (mode == 2)
+        {
+            e.setSong (song);
+            pump (20);
+        }
+        if (mode != 0)
+        {
+            auto& dm = e.getDeviceManager();
+            dm.addAudioDeviceType (std::make_unique<Stab190xdSwitchType> (rate, block, tap));
+            dm.setCurrentAudioDeviceType ("LYNX 190xd switch", true);
+            auto setup = dm.getAudioDeviceSetup();
+            setup.outputDeviceName = "Stand-in device";
+            setup.sampleRate = rate;
+            setup.bufferSize = block;
+            if (const auto err = dm.setAudioDeviceSetup (setup, true); err.isNotEmpty() || dm.getCurrentAudioDevice() == nullptr
+                                                                         || dm.getCurrentAudioDevice()->getCurrentSampleRate() != rate)
+            {
+                log << "click timing " << rate << "/" << block << " mode " << mode << ": the switch failed (" << err << ")\n";
+                e.closeStandInDevice();
+                return -1;
+            }
+            pump (5);
+        }
+        if (mode != 2)
+            e.setSong (song);
         pump (20);
         e.getTransport().metronome.store (true);
         e.stop();
         e.rewind();
         pump (3);
-        const auto startFrames = shared.frames.load();
+        shared.armed.store (true);
         e.startPlayback();
         const auto since = juce::Time::getMillisecondCounter();
-        while (shared.frames.load() - startFrames < (std::int64_t) (4.0 * rate) && juce::Time::getMillisecondCounter() - since < 30000)
+        while (shared.playingFrames.load() < (std::int64_t) (4.0 * rate) && juce::Time::getMillisecondCounter() - since < 30000)
             pump (1);
         e.stop();
         pump (3);
@@ -100,8 +147,12 @@
             }
             quiet = loud ? 0 : quiet + 1;
         }
-        log << "click timing " << rate << "/" << block << ": " << onsets << " clicks, late " << errors << "samples, Master PDC "
-            << pdc << "\n";
+        float peak = 0.0f;
+        for (const auto v : shared.out)
+            peak = std::max (peak, std::abs (v));
+        const auto playingBlocks = std::count_if (shared.blocks.begin(), shared.blocks.end(), [] (const Shared::Block& b) { return b.playing; });
+        log << "click timing " << rate << "/" << block << " mode " << mode << ": " << onsets << " clicks, late " << errors << "samples, Master PDC "
+            << pdc << " (" << (int) shared.blocks.size() << " callbacks, " << (int) playingBlocks << " playing, peak " << peak << ")\n";
         return onsets >= 4 ? worst : -1;
     }
 
@@ -176,6 +227,15 @@
             file.replaceWithText ("{\"c\":\"ab\"}");
             check ("#12: a file that differs still fails the read-back", ! ProjectFile::readsBackAs (file, text));
             file.deleteFile();
+        }
+
+        // #13 (audit W6 F-metronome): the live click leaves with the music, the Master's delay compensation after the beat
+        // (within 3 samples: the sound's own first samples sit under the onset threshold), at 96 kHz and after a move to another device
+        for (const auto& [rate, block, mode] : { std::tuple { 96000.0, 256, 0 }, std::tuple { 48000.0, 64, 1 } })
+        {
+            const auto worst = stab190xdClickTiming (rate, block, log, mode);
+            check ("#13: the click at " + juce::String (rate / 1000.0, 1) + " kHz leaves with the music", worst >= 0 && worst <= 3,
+                   "|click - beat - PDC| " + juce::String (worst) + " samples");
         }
 
 #if ! (JUCE_LINUX || JUCE_WINDOWS)
@@ -270,8 +330,8 @@
                        && bar.otherButtonForChecks().getButtonText() == tr ("Skip this version"));
                 bar.closeButtonForChecks().triggerClick();
                 settle (30);
-                check ("#4: ✕ hides the bar", ! bar.isVisible());
-                check ("#4: ✕ skips no version (the bar comes back at the next start)", updater::skippedVersion().isEmpty(), updater::skippedVersion());
+                check ("#4: the close button hides the bar", ! bar.isVisible());
+                check ("#4: the close button skips no version (the bar comes back at the next start)", updater::skippedVersion().isEmpty(), updater::skippedVersion());
                 bar.showForSnapshot (0);
                 bar.otherButtonForChecks().triggerClick();
                 settle (30);

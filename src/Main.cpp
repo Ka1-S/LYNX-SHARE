@@ -1,5 +1,6 @@
 #include <cfenv>
 #include <random> // round 190sp (src/Undo190spCheck.inc)
+#include <tuple> // round 190xd (src/Stab190xdCheck.inc)
 #if defined(__linux__)
  #include <malloc.h> // round 190sp: mallinfo2 (src/Undo190spCheck.inc)
 #endif
@@ -372,6 +373,7 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "ui/MissingFilesDialog.h"
 #include "ui/SettingsDialog.h"
 #include "engine/SafeParse.h" // (round 190xd: --selftest "stab190xd")
+#include "engine/StandInAudioDevice.h" // (round 190xd: --clicktiming190xd)
 
 // round 190xd: runSelfTest's blocks each in a function of their own (selfTestBlock); never inlined back into it
 #if defined (_MSC_VER) && ! defined (__clang__)
@@ -2646,12 +2648,13 @@ public:
             juce::String log;
             const auto i = args.indexOf ("--clicktiming190xd");
             auto worst = 0;
-            for (const auto rate : { 44100.0, 48000.0, 96000.0 })
-                for (const auto block : { 64, 256, 1024 })
-                {
-                    const auto w = stab190xdClickTiming (rate, block, log);
-                    worst = w < 0 ? 1000000 : std::max (worst, w);
-                }
+            for (const auto mode : { 0, 1, 2 })
+                for (const auto rate : { 44100.0, 48000.0, 96000.0 })
+                    for (const auto block : { 64, 256, 1024 })
+                    {
+                        const auto w = stab190xdClickTiming (rate, block, log, mode);
+                        worst = w < 0 ? 1000000 : std::max (worst, w);
+                    }
             log << "worst |click - beat - PDC| " << worst << " samples\n";
             juce::File (args[i + 1].unquoted()).replaceWithText (log);
             setApplicationReturnValue (worst <= 1 ? 0 : 1);
