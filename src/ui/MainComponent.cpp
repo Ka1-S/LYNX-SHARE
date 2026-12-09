@@ -204,6 +204,7 @@
 #include "core/RackSelection190ta.h" // round 190ta: FL's Channel rack menu items on the selected channels
 #include "ui/LynxWindows.h"     // issue #232 stage 2 (round 190nz)
 #include "ui/WindowClipboard.h"
+#include "core/SafeNumbers.h"
 
 #if JUCE_PLUGINHOST_VST3
 namespace juce
@@ -327,12 +328,22 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     {
         windows::Entry me;
         me.project = projectName;
-        windows::start (me, [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::String& verb, int from, const juce::String&) {
-            if (safe != nullptr)
+        windows::start (me, [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::String& verb, int from, const juce::String& argument) {
+            if (safe == nullptr)
+                return;
+            if (verb == "open-file") // (round 190xd: a file double-clicked while this window runs, windows::handOff)
+                safe->openHandedOffFile (juce::File (argument));
+            else
                 safe->windowMessage (verb, from);
         });
         windowMenuShown = ! windows::others().empty();
     }
+    handOffWait.tick = [this] { // (round 190xd: a handed-over file that waited for the recording to stop)
+        if (engine.isRecording() || engine.isRecordingAudioTakes())
+            return;
+        handOffWait.stopTimer();
+        openHandedOffFile (std::exchange (pendingHandedOff, juce::File()));
+    };
     if (restoreUserSettings) // (the real window: Update saves the project as on quit and reopens it)
         updater::setHost ({ [safe = juce::Component::SafePointer<MainComponent> (this)] (std::function<void()> then) {
                                if (safe != nullptr)
@@ -1676,6 +1687,7 @@ void MainComponent::resized()
     // issue #322 (round 190sw): with the menus in macOS's menu bar, every layout below leaves the window's row out
     const juce::ScopeGuard hideMenuRow { [this] { if (menuRowHidden) menuBar.setVisible (false); } };
     placeTouchSuggestion(); // (round 190pm)
+    placeLatencyCard();     // (round 190xd)
     using toolbarlayout::Group;
     if (const auto size = toolbarlayout::effectiveIconSize (toolbarLayout.iconSize, getWidth()); size != appliedIconSize)
         applyIconSizing (size);
@@ -3533,7 +3545,7 @@ bool MainComponent::runAction (const std::string& id)
         showPanel (Panel::browser);
         browser.revealProjectPattern (engine.getSong().currentPattern);
     }
-    else if (id.rfind ("pattern.select", 0) == 0) selectPattern (std::stoi (id.substr (14)) - 1);
+    else if (id.rfind ("pattern.select", 0) == 0) { if (const auto n = safenum::readInt (id.substr (14)); n.has_value() && *n >= 1) selectPattern (*n - 1); } // (round 190xd: never throws on a hand-edited key)
     else if (is ("view.pluginPicker")) togglePluginPicker();
     else if (is ("view.projectPicker")) toggleProjectPicker();
     else if (is ("panel.quickAdd"))
@@ -3872,8 +3884,8 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("browser.paste")) return browser.pasteSystemFiles(); // (round 190tp; false: the key goes on as before)
     else if (is ("file.importAudio")) importAudioFile(); // (round 190tp)
     else if (is ("rack.sendToInserts")) rack.sendSelectedToInserts();
-    else if (id.rfind ("rack.mute", 0) == 0) rack.toggleMute (std::stoi (id.substr (9)) - 1);
-    else if (id.rfind ("rack.solo", 0) == 0) rack.solo (std::stoi (id.substr (9)) - 1);
+    else if (id.rfind ("rack.mute", 0) == 0) { if (const auto n = safenum::readInt (id.substr (9)); n.has_value() && *n >= 1) rack.toggleMute (*n - 1); }
+    else if (id.rfind ("rack.solo", 0) == 0) { if (const auto n = safenum::readInt (id.substr (9)); n.has_value() && *n >= 1) rack.solo (*n - 1); }
     else
         return false;
 
@@ -4153,7 +4165,19 @@ void MainComponent::loadKeyMap()
     if (file.existsAsFile())
     {
         std::vector<std::string> errors;
-        if (! keyMap.loadJson (file.loadFileAsString().toStdString(), &errors))
+        // round 190xd (W6-L-4): whatever is in a hand-edited keys.json, a start never stops on it
+        bool read = false;
+        try
+        {
+            read = keyMap.loadJson (file.loadFileAsString().toStdString(), &errors);
+        }
+        catch (const std::exception& e)
+        {
+            keyMap.resetToDefaults();
+            errors = { std::string ("unreadable (") + e.what() + "); the default keys are used" };
+            read = true;
+        }
+        if (! read)
             juce::Logger::writeToLog ("keys.json is not a JSON object; using the default keys");
         for (const auto& e : errors)
             juce::Logger::writeToLog ("keys.json: " + juce::String (e));
@@ -5693,6 +5717,9 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     }
     if (style == from && partsReady (style))
         return;
+    // round 190ws: a layout switch is a session step, so a crash report shows the switches before it (the 0.1.32-0.1.34
+    // Clip-launch re-entry crash could not be recognised in the reports without them)
+    crashguard::note (std::string ("layout ") + layoutstyle::id (from) + " -> " + layoutstyle::id (style) + (partsReady (style) ? "" : " (first visit)"));
     // each style's own parts are made the first time it is chosen (nothing of them exists in Pattern workflow)
     if (style == Style::clipLaunch && clipGridView == nullptr)
     {
@@ -9895,6 +9922,7 @@ void MainComponent::timerCallback()
     // CPU / memory / polyphony, a few times a second
     if (++meterTicks >= toolbar::PerformanceMeter::refreshTicks() && perfMeter.isVisible() && ! hintsFrozen)
     {
+        checkLatencyOffer(); // (round 190xd: a new audio device pair's latency ping offer)
         const uitrace::Scope part ("timer: performance meter", false);
         meterTicks = 0;
         // round 190oa (DF-29, owner decision F5; REA 190oa R1): FL's voices being mixed — every channel's sounding and
@@ -10263,9 +10291,30 @@ juce::String MainComponent::simpleSaveStatusText (bool modified, bool hasFile, j
     return minutes < 1 ? tr ("Backed up just now") : tr ("Backed up {0} min ago", { juce::String (minutes) });
 }
 
+namespace
+{
+// (round 190xd) this LYNX's start: a save's temporary file older than this was left by an earlier session
+const juce::int64 sessionStartMs = juce::Time::currentTimeMillis();
+} // namespace
+
+int MainComponent::sweepSaveTemps (const juce::File& folder, const juce::String& stem)
+{
+    if (! folder.isDirectory())
+        return 0;
+    int removed = 0;
+    for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, ".*_temp*" + juce::String (ProjectFile::extension)))
+        if (safety::isStaleSaveTemp (f.getFileName().toStdString(), stem.toStdString())
+            && f.getLastModificationTime().toMilliseconds() < sessionStartMs && f.deleteFile())
+            ++removed;
+    if (removed > 0)
+        juce::Logger::writeToLog ("removed " + juce::String (removed) + " temporary file(s) of interrupted saves in " + folder.getFullPathName());
+    return removed;
+}
+
 void MainComponent::rotateBackups (const juce::String& stem)
 {
     const auto folder = autosaveFolder();
+    sweepSaveTemps (folder, {}); // (round 190xd: interrupted autosaves' temporary files, any project's)
     // (round 190ap: a backup the user labelled in the Versions panel is one to find again: it is left alone and does
     // not count toward the number kept; without labels the rotation is exactly as before)
     const auto files = safety::versions::withoutLabelled (backupFiles (folder), backupLabels (folder, stem));
@@ -11449,6 +11498,7 @@ bool MainComponent::openInNewWindow (const juce::File& file)
     args.add (program.getFullPathName());
     if (file != juce::File())
         args.add (file.getFullPathName());
+    args.add ("--new-window"); // (round 190xd: a window of its own, not handed to this one; after the file, which is the first argument)
    #endif
     // kept until this window closes (the other window is a program of its own: it keeps running after this one)
     static std::vector<std::unique_ptr<juce::ChildProcess>> started;
@@ -11531,6 +11581,8 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
         engine.setSong (std::move (*song));
     }
     currentFile = file;
+    // round 190xd: the temporary files interrupted saves of this project left beside it
+    sweepSaveTemps (file.getParentDirectory(), file.getFileNameWithoutExtension());
     // issue #231 (round 190ns): a project saved without a date (the start-up song before 0.1.31) shows the file's
     // creation date as Project info › Created, kept by the next save
     engine.markCreatedFrom (file);
@@ -11674,6 +11726,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.startupSound = safe->startup.sound;
         o.scanAtStart = backgroundScanAtStart();
         o.supportNote = support::noteEnabled();
+        o.openInRunning = windows::handOffEnabled(); // (round 190xd)
         o.defaultTemplate = juce::String::fromUTF8 (defaultTemplate().toText().c_str());
         o.startupProject = (int) startupProject();
         o.typingPiano = safe->typingPiano;
@@ -11815,6 +11868,8 @@ SettingsHooks MainComponent::settingsHooks()
         self.startup.splash = o.splash;
         if (o.supportNote != support::noteEnabled())
             support::setNoteEnabled (o.supportNote);
+        if (o.openInRunning != windows::handOffEnabled()) // (round 190xd)
+            windows::setHandOffEnabled (o.openInRunning);
         self.startup.sound = o.startupSound;
         self.engine.setUndoLevels (o.undoLevels);
         self.autosaveMinutes = prefs::clampAutosaveMinutes (o.autosaveMinutes);
@@ -13003,6 +13058,32 @@ juce::PopupMenu MainComponent::windowMenu()
     return menu;
 }
 
+void MainComponent::openHandedOffFile (const juce::File& file)
+{
+    if (! juce::File::isAbsolutePath (file.getFullPathName()) || ! file.existsAsFile())
+        return;
+    // Round 190xd: never while recording (no window to the front, no "save changes?" over the take): the file waits, named
+    // in the hint bar, and opens once the recording stops
+    if (engine.isRecording() || engine.isRecordingAudioTakes())
+    {
+        pendingHandedOff = file;
+        ui::postNotice ({ tr ("{0} opens when the recording stops", { file.getFileName() }) }, 6000);
+        if (! handOffWait.isTimerRunning())
+            handOffWait.startTimer (500);
+        return;
+    }
+    if (auto* top = getTopLevelComponent())
+    {
+        if (auto* peer = top->getPeer(); peer != nullptr && peer->isMinimised())
+            peer->setMinimised (false);
+        juce::Process::makeForegroundProcess();
+        top->toFront (true);
+    }
+    if (platform::testMode())
+        platform::testModeLog ("file handed over by another start: " + file.getFileName());
+    openFileRequest (file);
+}
+
 void MainComponent::windowMessage (const juce::String& verb, int from)
 {
     if (verb == "activate")
@@ -13840,6 +13921,80 @@ supportnote::Moment MainComponent::supportNoteMoment()
 void MainComponent::startSupportNote (bool quietRun)
 {
     supportNoteForSnapshot().begin (quietRun);
+}
+
+// Round 190xd (audit W6 gap 14): once per new pair of audio devices with an input and nothing measured for it, a card offers
+// the latency ping (Settings › Audio › Recording); in a quiet moment only, never over the support note, never the ping itself
+void MainComponent::checkLatencyOffer()
+{
+    if (latencyCard != nullptr)
+    {
+        const auto m = supportNoteMoment();
+        if (m.playing || m.recording || m.dialogOpen || ! m.windowShowing)
+        {
+            closeLatencyCard();      // (playback, recording or a dialog started: the card steps aside...)
+            latencyCheckedPair = {}; // (... and comes back at the next quiet moment)
+        }
+        return;
+    }
+    if (! persistent || platform::testMode())
+        return;
+    auto* device = engine.getDeviceManager().getCurrentAudioDevice();
+    if (device == nullptr)
+        return;
+    const auto setup = engine.getDeviceManager().getAudioDeviceSetup();
+    const auto type = device->getTypeName();
+    const auto pair = type + "|" + setup.outputDeviceName + "|" + setup.inputDeviceName;
+    if (pair == latencyCheckedPair) // (decided for this pair: no file read a few times a second)
+        return;
+    const auto m = supportNoteMoment();
+    if (m.playing || m.recording || m.dialogOpen || ! m.windowShowing || (supportNote != nullptr && supportNote->isCardShowing()))
+        return;
+    latencyCheckedPair = pair;
+    if (! latencynotice::shouldOffer (type, setup.outputDeviceName, setup.inputDeviceName, engine.getRecordingSettings().measured))
+        return;
+    const auto devices = setup.outputDeviceName == setup.inputDeviceName ? setup.outputDeviceName
+                                                                          : setup.outputDeviceName + " / " + setup.inputDeviceName;
+    latencyCard = std::make_unique<latencynotice::Card> (devices, [this, type, out = setup.outputDeviceName, in = setup.inputDeviceName] (bool measure) {
+        latencynotice::markOffered (type, out, in);
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this), measure] {
+            if (safe == nullptr)
+                return;
+            safe->closeLatencyCard();
+            if (measure)
+                safe->openSettings (4); // (Settings › Audio: the ping is in its Recording part; nothing plays until Measure there)
+        });
+    });
+    addAndMakeVisible (*latencyCard);
+    latencyCard->toFront (false);
+    placeLatencyCard();
+}
+
+latencynotice::Card* MainComponent::showLatencyNoticeForSnapshot (const juce::String& devices)
+{
+    closeLatencyCard();
+    latencyCard = std::make_unique<latencynotice::Card> (devices, [this] (bool) {
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this)] {
+            if (safe != nullptr)
+                safe->closeLatencyCard();
+        });
+    });
+    addAndMakeVisible (*latencyCard);
+    placeLatencyCard();
+    return latencyCard.get();
+}
+
+void MainComponent::closeLatencyCard()
+{
+    if (latencyCard != nullptr)
+        removeChildComponent (latencyCard.get());
+    latencyCard.reset();
+}
+
+void MainComponent::placeLatencyCard()
+{
+    if (latencyCard != nullptr)
+        latencyCard->setTopLeftPosition (getWidth() - latencynotice::Card::width - 16, getHeight() - latencynotice::Card::height - 12);
 }
 
 std::unique_ptr<juce::AlertWindow> MainComponent::makeAboutWindow()

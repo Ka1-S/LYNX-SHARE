@@ -11,6 +11,7 @@
 #include <cstring>
 #include <limits>
 #include <sstream>
+#include "core/SafeNumbers.h"
 
 #if defined(_WIN32)
  #include <io.h>
@@ -1080,6 +1081,13 @@ bool parseJournal (const std::string& text, Journal& j)
         if (eq == std::string::npos)
             continue;
         const auto key = line.substr (0, eq), v = line.substr (eq + 1);
+        // (round 190xd: the whole numbers without std::stoi; a damaged one still rejects the journal, below)
+        struct Damaged {};
+        const auto whole = [] (const std::string& text) {
+            if (const auto n = safenum::readInt (text))
+                return *n;
+            throw Damaged {};
+        };
         try
         {
             if (key == "lynxrec")
@@ -1093,13 +1101,13 @@ bool parseJournal (const std::string& text, Journal& j)
             else if (key == "sampleRate")
                 j.sampleRate = std::stod (v);
             else if (key == "latency")
-                j.latency = std::stoi (v);
+                j.latency = whole (v);
             else if (key == "insert" && ! through) // (older journals: 0 = a new insert)
-                j.insert = std::stoi (v) > 0 ? std::stoi (v) : -1;
+                j.insert = whole (v) > 0 ? whole (v) : -1;
             else if (key == "playsThrough")
-                j.insert = std::stoi (v), through = true;
+                j.insert = whole (v), through = true;
             else if (key == "playlistTrack")
-                j.playlistTrack = std::stoi (v);
+                j.playlistTrack = whole (v);
             else if (key == "project")
                 j.project = v;
         }

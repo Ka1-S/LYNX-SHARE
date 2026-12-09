@@ -11,6 +11,7 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include "core/SafeNumbers.h"
 
 namespace lynx::copyname
 {
@@ -24,7 +25,7 @@ inline int copyNumber (const std::string& name, std::string& base)
     const auto digits = name.substr (hash + 2);
     if (digits.empty() || digits.size() > 6 || ! std::all_of (digits.begin(), digits.end(), [] (char c) { return c >= '0' && c <= '9'; }))
         return 0;
-    const auto n = std::stoi (digits);
+    const auto n = safenum::toInt (digits);
     if (n < 1)
         return 0;
     base = name.substr (0, hash);
@@ -49,6 +50,6 @@ inline int defaultPatternNumber (const std::string& name)
     const auto digits = name.substr (prefix.size());
     if (digits[0] == '0' || ! std::all_of (digits.begin(), digits.end(), [] (char c) { return c >= '0' && c <= '9'; }))
         return 0;
-    return std::stoi (digits);
+    return safenum::toInt (digits);
 }
 } // namespace lynx::copyname

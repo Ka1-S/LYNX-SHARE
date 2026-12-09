@@ -71,6 +71,12 @@ std::int64_t newestEndedSession (const std::vector<SessionMarker>& markers, cons
 
 // True for juce::TemporaryFile's name of a file being saved: "<name>_temp" + 1-8 hex digits (no extension).
 bool isTemporarySaveName (const std::string& name);
+// Round 190xd (audit W6 J-saveSafety / J-cleanup: 150 interrupted saves left 110 hidden temporary files, as large as the
+// project each, never removed): whether `fileName` (with its extension) is a .lynx save's own temporary file that a save
+// cut short left behind: "." + <stem> + "_temp" + 1-8 hex digits (juce::TemporaryFile's hidden name), with the number
+// juce::File::getNonexistentChildFile may add ("2", "(2)"), + ".lynx". `stem` empty: any project's. Never a user's file:
+// the leading dot, the "_temp<hex>" and the .lynx extension all have to be there.
+bool isStaleSaveTemp (const std::string& fileName, const std::string& stem);
 
 // --- names ----------------------------------------------------------------------------------------------------------
 // `stem` if `taken` says it is free, else stem + "_2", "_3"... (FL's rule for backup and collected file names).

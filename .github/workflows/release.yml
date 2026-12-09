@@ -493,6 +493,28 @@ jobs:
       - name: SBOM
         run: src/scripts/make-sbom.sh "$LABEL" "dist/LYNX-$LABEL-sbom.spdx.json"
 
+      # Round 190xd (audit W6 gap 10: the crash server could not name the frames of most 0.1.31-0.1.34 reports): the symbols
+      # of every build of this release in one asset, LYNX-<label>-symbols.zip: windows/LYNX.pdb (with windows/LYNX.exe from
+      # the zip, `LYNX.exe --symbolize`), linux-x86_64.debug, linux-aarch64.debug, macos-universal.sym (symbol tables),
+      # commit.txt (the commit crash reports name). scripts/crash-symbols-fetch.sh lays them out for the crash ranking.
+      # Its name ends in none of the updater's suffixes below, and the crash ranking skips assets named "symbols".
+      - name: Download the symbols
+        uses: actions/download-artifact@v8
+        with:
+          pattern: LYNX-symbols*
+          path: symbols
+      - name: Symbols archive
+        run: |
+          mkdir -p sym/windows
+          [ -f symbols/LYNX-symbols/LYNX.pdb ] && cp symbols/LYNX-symbols/LYNX.pdb sym/windows/
+          for f in symbols/LYNX-symbols-linux-x86_64/LYNX-linux-x86_64.debug symbols/LYNX-symbols-linux-aarch64/LYNX-linux-aarch64.debug \
+                   symbols/LYNX-symbols-macos-universal/LYNX-macos-universal.sym; do
+            [ -f "$f" ] && cp "$f" "sym/$(basename "$f" | sed 's/^LYNX-//')"
+          done
+          echo "${GITHUB_SHA:0:10}" > sym/commit.txt
+          ls -la sym sym/windows
+          (cd sym && zip -9 -r "../dist/LYNX-$LABEL-symbols.zip" .)
+
       # The in-app updater (src/core/UpdateCheck.cpp, round 166b) picks the release files by these names: keep them stable.
       # LYNX-<label>-setup-x64.exe, LYNX-<label>-windows-x64.zip, LYNX-<label>-macos-universal.dmg (any *.dmg),
       # LYNX-<label>-x86_64.AppImage (+ .zsync; versions up to 0.1.24 find it by this name, later ones through scripts/publish-appimage-update.sh), LYNX-<label>-linux-x86_64.tar.gz,

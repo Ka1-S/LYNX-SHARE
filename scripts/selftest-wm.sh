@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# The second Linux self-test leg (round 190xd, audit W6 gap 6: every CI self-test ran on a bare Xvfb at 100 % with one
+# screen and no window manager, while the field crashes came from window stacking, modal state and scaled screens):
+#
+#   scripts/selftest-wm.sh <LYNX binary> <output folder> [display number, default 97]
+#
+#   1. one 2560x1440 screen, openbox as the window manager, the interface at 200 % (xsettingsd's Gdk/WindowScalingFactor 2
+#      when xsettingsd is installed, the way GNOME's 200 % reaches JUCE; LYNX_UI_SCALE=200 otherwise), GDK_SCALE=2 for
+#      plugin UIs: the whole --selftest (it cycles the layouts: Pattern, Clip-launch, Simple, in every order);
+#   2. two screens side by side (1920x1080 + 1280x1024, Xinerama) with openbox at 100 %: --stab190xdtest (window order
+#      under a modal component, the layout cycle and the quit after Clip-launch, a plugin window's attach) and the menu
+#      sweep (--menuwindows190sktest: every File-menu window opens and closes).
+#
+# Runs the way CI runs the self-test: no LYNX_TEST_MODE, a fresh settings folder. Exit 0 only when every part says OK.
+# env: XVFB=<Xvfb binary> OPENBOX=<openbox binary> (default: from PATH), APP_LD_LIBRARY_PATH (LYNX's libraries), TMO (s, 2400)
+set -u
+app="$(realpath "$1")"; out="$(mkdir -p "$2" && realpath "$2")"; dn="${3:-97}"
+xvfb="${XVFB:-$(command -v Xvfb)}"; openbox="${OPENBOX:-$(command -v openbox)}"; tmo="${TMO:-2400}"
+[ -x "$app" ] && [ -n "$xvfb" ] || { echo "selftest-wm: needs the LYNX binary and Xvfb" >&2; exit 2; }
+[ -e "/tmp/.X11-unix/X$dn" ] || [ -e "/tmp/.X$dn-lock" ] && { echo "selftest-wm: display :$dn is taken" >&2; exit 2; }
+pids=()
+stop_x() { for p in "${pids[@]}"; do kill "$p" 2> /dev/null; done; for p in "${pids[@]}"; do wait "$p" 2> /dev/null; done; pids=(); sleep 1; }
+trap stop_x EXIT
+start_x() { # <log name> <Xvfb arguments...>
+    local name="$1"; shift
+    "$xvfb" ":$dn" -nolisten tcp "$@" > "$out/xvfb-$name.log" 2>&1 & pids+=($!)
+    for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$dn" ] && break; sleep 0.2; done
+    if [ -n "$openbox" ]; then DISPLAY=":$dn" "$openbox" --sm-disable > "$out/openbox-$name.log" 2>&1 & pids+=($!); sleep 2; fi
+}
+fresh() { # a fresh settings folder per part
+    rm -rf "$out/$1-home"; mkdir -p "$out/$1-home/cfg" "$out/$1-home/prof"
+    echo "HOME=$out/$1-home XDG_CONFIG_HOME=$out/$1-home/cfg LYNX_PROFILE_DIR=$out/$1-home/prof"
+}
+run() { # <part> <timeout> <LYNX arguments...>
+    local part="$1" t="$2"; shift 2
+    env -u LYNX_TEST_MODE -u WAYLAND_DISPLAY DISPLAY=":$dn" $(fresh "$part") LD_LIBRARY_PATH="${APP_LD_LIBRARY_PATH:-${LD_LIBRARY_PATH:-}}" \
+        $extra timeout -k 10 "$t" "$app" "$@" > "$out/$part.out" 2>&1
+    echo "$part: exit $?"
+}
+ok=1
+
+# 1. 200 %, one screen, openbox
+start_x scale2 -screen 0 2560x1440x24 -dpi 192
+extra="GDK_SCALE=2 GDK_DPI_SCALE=0.5"
+if command -v xsettingsd > /dev/null; then
+    printf 'Gdk/WindowScalingFactor 2\nXft/DPI 196608\n' > "$out/xsettingsd.conf"
+    DISPLAY=":$dn" xsettingsd -c "$out/xsettingsd.conf" > "$out/xsettingsd.log" 2>&1 & pids+=($!); sleep 1
+else
+    extra="$extra LYNX_UI_SCALE=200"
+fi
+run selftest-200 "$tmo" --selftest "$out/selftest-200.txt" "$out/selftest-200-demo.lynx"
+grep -q '^result=OK' "$out/selftest-200.txt" 2> /dev/null || { ok=0; grep -v '=OK$' "$out/selftest-200.txt" 2> /dev/null | head -20; }
+stop_x
+
+# 2. two screens, openbox, 100 %
+start_x twoscreens +xinerama -screen 0 1920x1080x24 -screen 1 1280x1024x24
+extra=""
+run stab190xd 600 --stab190xdtest "$out/stab190xd-2screens.txt"
+grep -q '^stab190xd=OK' "$out/stab190xd-2screens.txt" 2> /dev/null || { ok=0; grep -E '^FAIL|^stab190xd=' "$out/stab190xd-2screens.txt" 2> /dev/null | head -20; }
+run menusweep 900 --menuwindows190sktest "$out/menusweep-2screens.txt"
+grep -q '^menuwindows190sk=OK' "$out/menusweep-2screens.txt" 2> /dev/null || { ok=0; grep -E '^FAIL|^menuwindows190sk=' "$out/menusweep-2screens.txt" 2> /dev/null | head -20; }
+stop_x
+
+[ $ok = 1 ] && echo "selftest-wm: OK" || echo "selftest-wm: FAILED (reports in $out)"
+[ $ok = 1 ]

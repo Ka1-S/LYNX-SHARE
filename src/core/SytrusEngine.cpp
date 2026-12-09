@@ -21,6 +21,7 @@
 #include <map>
 
 #include "core/Inflate.h"
+#include "core/SafeNumbers.h"
 
 #if defined(__SSE__) || defined(_M_X64) || defined(__x86_64__) || defined(__aarch64__) || defined(_M_ARM64) // x86 SSE2, or ARM64 through core/Simd.h (sse2neon)
  #include "core/Simd.h"
@@ -327,7 +328,7 @@ std::vector<std::uint16_t> rtfPlainText (const std::vector<std::uint8_t>& raw)
                 const auto hex = t.substr (i + 1, 2);
                 i += 3;
                 if (! skipping() && hex.size() == 2 && std::isxdigit ((unsigned char) hex[0]) && std::isxdigit ((unsigned char) hex[1]))
-                    out.push_back (ansi ((unsigned) std::stoi (hex, nullptr, 16)));
+                    out.push_back (ansi ((unsigned) safenum::toInt (hex, 0, 16)));
                 continue;
             }
             if (c == '*')

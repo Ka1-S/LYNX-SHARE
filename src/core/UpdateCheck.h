@@ -69,6 +69,18 @@ std::vector<Release> parseReleases (const std::string& json, std::string* error 
 // The newest non-draft release newer than `running`, or -1.
 int newestIndex (const std::vector<Release>& releases, const Version& running);
 
+// --- crash fixes a release names (round 190xd) --------------------------------------------------------------------
+// After a crash the start-up dialog offers the update, and says "fixed in <version>" when a newer release names that
+// crash. A release names the crash classes it fixes with lines in its notes (inside an HTML comment, which GitHub does
+// not show): "fixes-crash: <version> <frame> [<frame> ...]", e.g. "fixes-crash: 0.1.34 LYNX+0x1eda915 LYNX.exe+0xe6563".
+// <version> is the version that crashed (its stage ignored: "0.1.34" = "0.1.34-beta"); a <frame> is a module+offset as
+// that version's crash files list it ("N: LYNX.exe+0xe6563"), taken from the crash review (RELEASE-CHECKLIST, Quality
+// gates). A frame matches a whole module+offset of the crash text (case-insensitive, never a prefix of a longer offset).
+bool fixesCrash (const Release& release, const Version& crashed, const std::string& crashText);
+// The release to offer after a crash of `running`: the newest newer non-draft release that names the crash (`named` true),
+// else the newest newer one (`named` false); -1 when no newer release is known.
+int releaseForCrash (const std::vector<Release>& releases, const Version& running, const std::string& crashText, bool& named);
+
 // --- build flavours ---------------------------------------------------------------------------------------------
 enum class Flavour
 {

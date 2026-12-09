@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/Song.h"
+#include "core/SafeNumbers.h"
 
 namespace lynx
 {
@@ -248,7 +249,7 @@ MarkerCommand parseCommand (const Song& song, const std::string& name)
         // a bar number, else a marker's name (the rest of the text, as typed)
         if (allDigits (w[1]))
         {
-            const auto bar = std::stoi (w[1]);
+            const auto bar = safenum::toInt (w[1], -1); // (round 190xd: "goto 99999999999" is no bar, never a throw)
             const auto tick = bar >= 1 && bar <= 9999 ? barTick (song, bar) : -1;
             if (tick < 0)
                 return {};

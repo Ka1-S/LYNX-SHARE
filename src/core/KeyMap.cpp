@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include "core/SafeNumbers.h"
 
 namespace lynx::keys
 {
@@ -820,7 +821,8 @@ std::optional<Chord> parseChord (const std::string& text)
 
     if (name.size() >= 2 && name[0] == 'f' && std::all_of (name.begin() + 1, name.end(), [] (char ch) { return std::isdigit ((unsigned char) ch); }))
     {
-        const auto n = std::stoi (name.substr (1));
+        // round 190xd (W6-L-4: "F99999999999" in keys.json threw std::out_of_range and stopped every start)
+        const auto n = safenum::readInt (name.substr (1)).value_or (0);
         if (n < 1 || n > 12)
             return std::nullopt;
         c.key = f1 + n - 1;
@@ -1211,7 +1213,7 @@ bool typingpiano::parseScr (const std::string& text, std::array<TypingKey, 47>& 
             p = q + 1;
             int n = -1;
             if (! part.empty() && std::isdigit ((unsigned char) part[0]))
-                n = std::atoi (part.c_str());
+                n = (int) std::clamp (safenum::toLongLong (part, -1), -1LL, 128LL); // (round 190xd: no overflow on long digits)
             else if (! part.empty() && part[0] >= 'A' && part[0] <= 'G')
             {
                 static const int pcs[] = { 9, 11, 0, 2, 4, 5, 7 }; // A B C D E F G
@@ -1221,8 +1223,16 @@ bool typingpiano::parseScr (const std::string& text, std::array<TypingKey, 47>& 
                     ++pc, ++j;
                 else if (j < part.size() && part[j] == 'B')
                     --pc, ++j;
+                // (round 190xd, UBSan: a long octave number overflowed 12 * octave; any octave outside -2..12 is no MIDI note)
                 if (j < part.size() && (std::isdigit ((unsigned char) part[j]) || part[j] == '-'))
-                    n = 12 * std::atoi (part.c_str() + j) + pc;
+                {
+                    // (as std::atoi: no digits after the sign reads 0; a number too long for 64 bits is no octave)
+                    const auto rest = part.substr (j);
+                    const auto digits = rest.find_first_of ("0123456789") != std::string::npos;
+                    const auto octave = digits ? safenum::toLongLong (rest, 1000) : 0LL;
+                    if (octave >= -2 && octave <= 12)
+                        n = 12 * (int) octave + pc;
+                }
             }
             if (n < 0 || n > 127)
                 ok = false;

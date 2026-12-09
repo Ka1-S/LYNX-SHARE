@@ -42,6 +42,7 @@
 #include "ui/Theme.h"
 #include "ui/TouchKeyboard.h"
 #include "ui/TouchInput.h"
+#include "engine/SafeParse.h"
 
 namespace lynx
 {
@@ -2662,7 +2663,7 @@ public:
         const auto target = kitFile.getSiblingFile (name + ".lynxkit");
         if (name.length() < 2 || name.length() > 50 || target.exists() || ! kitFile.existsAsFile())
             return false;
-        auto json = juce::JSON::parse (kitFile.loadFileAsString());
+        auto json = safeparse::parseJson (kitFile.loadFileAsString()); // (round 190xd: depth limit)
         if (auto* o = json.getDynamicObject())
             o->setProperty ("name", name);
         return safewrite::replaceWithText (target, juce::JSON::toString (json)) && kitFile.deleteFile();
@@ -2708,7 +2709,7 @@ public:
 
     bool openKit (const juce::File& file)
     {
-        const auto json = juce::JSON::parse (file.loadFileAsString());
+        const auto json = safeparse::parseJson (file.loadFileAsString()); // (round 190xd: depth limit)
         if ((int) json.getProperty ("lynxSamplerKit", 0) != 1)
             return false;
         struct Loaded

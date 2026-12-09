@@ -106,7 +106,7 @@ jobs:
         run: |
           for i in 1 2 3 4 5 6; do
             sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev \
-              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev && break
+              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev openbox xsettingsd && break
             [ $i = 6 ] && exit 1; sleep 30
           done
 
@@ -165,6 +165,24 @@ jobs:
           "${run[@]}" "$bin" --selftest "$PWD/selftest.txt" "$PWD/selftest-demo.lynx" || true
           cat selftest.txt
           grep -q '^result=OK' selftest.txt
+
+      # Round 190xd (audit W6 gap 6): the second Linux self-test leg: openbox as the window manager, the interface at 200 %
+      # (Gdk/WindowScalingFactor 2 through xsettingsd, GDK_SCALE=2), then two screens (Xinerama) for the window-order, layout
+      # cycle, quit-after-Clip-launch and menu-sweep checks (scripts/selftest-wm.sh; reports uploaded below)
+      - name: Self-test (window manager, 200 %, two screens)
+        if: runner.os == 'Linux'
+        run: scripts/selftest-wm.sh build/LYNX_artefacts/Release/LYNX "$PWD/selftest-wm"
+
+      - name: Upload the window-manager self-test reports
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-wm
+          path: |
+            selftest-wm/*.txt
+            selftest-wm/*.out
+            selftest-wm/*.log
+          if-no-files-found: ignore
 
       # Round perfgate190id (community slice B12): the big-project performance gate on the synthetic projects
       # (core/PerfProjects.h): audio CPU per block size, load / rebuild time, memory, .lynx save / load, open time and

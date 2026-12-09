@@ -103,6 +103,7 @@
 #include "engine/PluginSandbox.h"
 #include "core/PluginPresets.h"
 #include "flp/Flp.h"
+#include "engine/SafeParse.h"
 
 #if JUCE_WINDOWS
  #include <windows.h>
@@ -809,7 +810,7 @@ void AudioEngine::openAudioDevice()
 
     // 0 inputs, 2 outputs; the device of the last session (Settings › Audio) if it is still there, else the default.
     // (round 190rp: not after a session that hung or ended inside this open: skipSavedDevice)
-    const auto saved = skipSavedDevice ? std::unique_ptr<juce::XmlElement>() : juce::XmlDocument::parse (audioDeviceFile());
+    const auto saved = skipSavedDevice ? std::unique_ptr<juce::XmlElement>() : safeparse::parseXml (audioDeviceFile()); // (round 190xd: depth limit)
     // (round 190go) the MIDI ports the saved setup names open with the MIDI devices (openMidiDevices: LYNX's MIDI
     // settings decide which inputs are open anyway), not on the audio device's way: JUCE opened them here (~0.1-0.2 s)
     if (saved != nullptr)
@@ -2239,7 +2240,7 @@ double AudioEngine::playheadAdvanceTicks() const noexcept
 LiveClock AudioEngine::liveClock() const noexcept
 {
     LiveClock c;
-    c.timeMs = blockTimeMs.load (std::memory_order_acquire);
+    c.timeMs = blockTimeMs.load (std::memory_order_acquire) > 0.0 ? clockTimeMs.load (std::memory_order_relaxed) : 0.0; // (round 190xd)
     c.tick = clockTick.load (std::memory_order_relaxed);
     c.ticksPerMs = clockTicksPerMs.load (std::memory_order_relaxed);
     c.running = clockRunning.load (std::memory_order_relaxed);
@@ -7286,7 +7287,7 @@ void AudioEngine::timerCallback()
 
 juce::String AudioEngine::retryHungAudioDevice()
 {
-    const auto xml = juce::XmlDocument::parse (hungDeviceSetup);
+    const auto xml = safeparse::parseXml (hungDeviceSetup);
     if (xml == nullptr)
         return "no device to try again";
     const auto type = xml->getStringAttribute ("deviceType");
@@ -9234,6 +9235,10 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
         const auto counting = left > 0.0 && ! nowPlaying;
         const auto position = transport.positionTicks.load (std::memory_order_relaxed);
         clockTick.store (counting ? position - left : position, std::memory_order_relaxed);
+        // round 190xd (audit W6 F-midiInput: recorded MIDI landed early by this callback's own run time, 0.5 ms idle, up to a
+        // buffer under load): the clock's time is when this callback started, the moment its block was due, not when the
+        // processing ended
+        clockTimeMs.store (callbackStart, std::memory_order_relaxed);
         clockTicksPerMs.store (tps * transport.sampleRate.load (std::memory_order_relaxed) * 0.001, std::memory_order_relaxed);
         clockRunning.store (nowPlaying || counting, std::memory_order_relaxed);
     }

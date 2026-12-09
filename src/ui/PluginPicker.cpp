@@ -15,6 +15,7 @@
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
 #include "platform/Paths.h"
+#include "core/SafeNumbers.h"
 
 namespace lynx
 {
@@ -684,7 +685,7 @@ private:
         if (e.id.rfind (builtInPrefix, 0) == 0)
         {
             ChannelDef c;
-            vfx::makeChannel (c, (vfx::Kind) std::stoi (e.id.substr (builtInPrefix.size())));
+            vfx::makeChannel (c, (vfx::Kind) safenum::toInt (e.id.substr (builtInPrefix.size())));
             auto chosen = std::move (onBuiltIn);
             onChosen = nullptr;
             closeToolWindowOf (*this);
