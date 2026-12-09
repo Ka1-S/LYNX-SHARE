@@ -62,6 +62,8 @@
 //   Cabinet                        → Facet EQ (a speaker's band per cabinet and mic position)
 //   Pedal                          → Ember Saturator (tube / transistor / fuzz, the tone stack on band 1)
 //   Dynamic Tube                   → Ember Saturator (tube)
+//   Auto Pan-Tremolo (AutoPan2)    → Auto-pan (the panner, a rate in Hz or sixteenths; the tremolo stays untranslated)
+//   Spectrum                       → Wave Candy (its spectrum view; not approximated: neither touches the sound)
 
 #include <array>
 #include <functional>
@@ -431,6 +433,8 @@ CabinetCurve cabinetCurve (int cabinet, int micPosition, bool condenser) noexcep
 bool cabinetToFacet (const xml::Element& device, Translated& out);
 bool pedalToEmber (const xml::Element& device, Translated& out);
 bool tubeToEmber (const xml::Element& device, Translated& out);
+bool autoPan2ToAutoPan (const xml::Element& device, double bpm, Translated& out);
+bool spectrumToWaveCandy (const xml::Element& device, Translated& out);
 
 // nullopt: not one of the devices above, or its element lacks the parameters (then the importer does what it did
 // before: the device is dropped and listed)

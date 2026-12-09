@@ -226,4 +226,62 @@ bool tubeToEmber (const Element& device, Translated& out)
         out.notes.dropped.push_back ("Envelope (the bias following the level)");
     return true;
 }
+// ================================================================================================ Auto Pan-Tremolo → Auto-pan
+// Live 12's Auto Pan-Tremolo (AutoPan2) [DATA: the Core Library's 23 presets]: Mode 0 pans (Modulation_Phase 180°: the
+// right side's LFO against the left's, as the legacy Auto Pan's Phase), Mode 1 is the tremolo. Modulation_TimeMode 0 =
+// Modulation_Frequency in Hz (the legacy device's Frequency: "Pan Subtle Panning" 0.26 Hz = "Subtle Stereo (Legacy)"
+// 0.261 Hz), 2 = Modulation_Sixteenth sixteenth notes per cycle [ASSUMED from the name: "Pan Sixteenth Stutter" 16];
+// Modulation_Amount 0 … 1 as the legacy LfoAmount. Only the panner with a rate in Hz or in sixteenths is translated: the
+// tremolo, other phases and the synced rates keep the device untranslated (LYNX's Auto-pan cannot do them).
+bool autoPan2ToAutoPan (const Element& device, double bpm, Translated& out)
+{
+    if (! has (device, "Mode") || ! has (device, "Modulation_Amount") || ! has (device, "Modulation_TimeMode"))
+        return false;
+    if ((int) manual (device, "Mode", 0) != 0 || std::abs (manual (device, "Modulation_Phase", 180.0) - 180.0) > 1.0)
+        return false;
+    const auto timeMode = (int) manual (device, "Modulation_TimeMode", 0);
+    if (timeMode != 0 && timeMode != 2)
+        return false;
+    out.slot = makeEffectSlot (EffectKind::autoPan);
+    auto& p = out.slot.params;
+    const Put put { device, out };
+    if (timeMode == 2)
+    {
+        p[autopan::source] = 0.0f; // the song-locked LFO: a period in beats (v · 64)
+        p[0] = unit (std::max (1.0, manual (device, "Modulation_Sixteenth", 4.0)) / 4.0 / 64.0);
+    }
+    else
+    {
+        p[autopan::source] = 0.5f; // the free LFO: a rate in Hz
+        const auto hz = manual (device, "Modulation_Frequency", 1.0);
+        put ("Modulation_Frequency", autopan::rate, [] (double v) { return autopan::rateValue (v); }, 1.0);
+        if (hz > 10.0)
+            out.notes.approximated.push_back (text ("rate %.1f Hz (Auto-pan: up to 10 Hz)", hz));
+        p[0] = unit (std::max (bpm, 1.0) / 60.0 / std::max (hz, 0.01) / 64.0);
+    }
+    put ("Modulation_Amount", 1, [] (double v) { return unit (0.5 + 0.5 * v); }, 1.0); // depth: ±100 % around the centre
+    p[2] = 0.0f;
+    p[3] = 0.5f;
+    out.notes.approximated.push_back ("LFO shape (Auto-pan moves in a triangle)");
+    if (manual (device, "Modulation_PhaseOffset", 0.0) > 0.5)
+        out.notes.dropped.push_back ("LFO offset");
+    if ((int) manual (device, "Modulation_StereoMode", 0) != 0 || manual (device, "Modulation_Spin", 0.0) > 1.0e-3)
+        out.notes.dropped.push_back ("Spin");
+    if (manualBool (device, "Modulation_Invert", false))
+        out.notes.dropped.push_back ("Invert");
+    if (manual (device, "AttackTime", 0.0) > 1.0e-3)
+        out.notes.dropped.push_back ("Attack (the LFO fading in)");
+    return true;
+}
+
+// ================================================================================================ Spectrum → Wave Candy
+// Live's Spectrum (SpectrumAnalyzer) only shows the sound: Wave Candy in its spectrum view (its default) passes it the
+// same way. Its display settings (block size, channel, refresh, average, scale) are not carried over.
+bool spectrumToWaveCandy (const Element& device, Translated& out)
+{
+    (void) device;
+    out.slot = makeEffectSlot (EffectKind::waveCandy);
+    out.notes.dropped.push_back ("display settings (block size, refresh, average, scale)");
+    return true;
+}
 } // namespace lynx::alsdev

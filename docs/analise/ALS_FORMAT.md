@@ -795,8 +795,11 @@ Measured on 41 sets (Live's 26, 12 earlier probes, 3 of this round saved by Live
 ## 31. Envelopes as Live 12.4.16 plays them, translated devices back to Live, take lanes out (round 190xe, 2026-12-09) [LIVE renders, DATA]
 Window-by-window compares of LYNX's renders against Live 12.4.16's cached renders of round 190ug's probe sets
 (`/mnt/e/lynx-work/ableton034_190ug/live/renders`; 50 ms windows; numbers in `/mnt/e/lynx-work/als035_190xe/`).
-- **An envelope's first event is its "before the song" event, whatever its time [LIVE renders s6 w0 / w1 / w5, s2-synth
-  clip 2].** Sets Live writes put it at −63072000; generated sets put it at 0. Live plays a 1 → 0 ramp stored as
+- **A clip modulation envelope's first event is its "before the song" event, whatever its time [LIVE renders s6 w0 / w1 /
+  w5, s2-synth clip 2: all modulation envelopes].** Sets Live writes put it at −63072000; generated sets put it at 0, and
+  Live keeps that 0 when it saves (s1-live). Arrangement envelopes Live saves hold a point at 0 besides the "before the
+  song" one (s2-live, s5-devauto-live), so theirs stay points; absolute clip envelopes starting at 0 were not rendered and
+  keep the first event as a point too. Live plays a 1 → 0 ramp stored as
   (0, 1), (8, 0) at the second value from the start (s6 w0: −17 dB throughout, m = 0), a Pan modulation (0, −1), (8, 1)
   hard right throughout (s6 w5). The import moves the first event before the song; a ramp keeps the value it has at
   time 0 on the straight line from the first event to the second (`firstEventBeforeSong`).
@@ -812,7 +815,7 @@ Window-by-window compares of LYNX's renders against Live 12.4.16's cached render
   w3 / w4, s2-synth clip 2].** Now pattern events (the values Live plays: Volume at p0 (1 + m) / 2, Pan at base + m,
   Utility Gain at q0 (1 + m) / 2 on its knob law below), on a 1/32-beat grid; a clip that also has an absolute envelope
   on the control keeps the old listing. **Utility's Gain knob law [FITTED on s6 / s6b, Gain at 0 dB]:** dB = 70 q − 35
-  for q ≥ 0.25 (0 dB at ½, +35 at 1), −17.5 + 40 log10 (q / 0.25) below (gain ∝ q², the same slope at 0.25): m = ½, 0,
+  for q ≥ 0.25 (0 dB at ½, +35 at 1), −17.5 + 40 log10 (q / 0.25) below (gain ∝ q², nearly the same slope at 0.25: 69.5 dB per unit): m = ½, 0,
   −½, −1 → −8.75, −17.5, −29.6 dB, silence.
 - **Presets' samples [DATA: Core Library .adv, Live 12.4.16's Library.cfg].** A Simpler / Sampler preset's
   `SampleRef/FileRef` has `RelativePathType` 5 and `RelativePath` from its library's root ("Samples/One Shots/…"), `Path`
@@ -830,6 +833,11 @@ Window-by-window compares of LYNX's renders against Live 12.4.16's cached render
   −4.3 … +12.1 dB, PostDrive, Bias, AutoBias (Envelope), AutoBiasAttack / Release, Tone, DryWet}. Translations:
   core/AlsDevicesLot7.cpp (Fret Channel's amp, a Facet EQ speaker band, Ember Saturator), all reported as approximated
   until Live can render them.
+  Auto Pan-Tremolo (Live 12's `AutoPan2`) [DATA: 23 Core Library presets]: `Mode` 0 pans, 1 is the tremolo;
+  `Modulation_Phase` (180 = a panner), `Modulation_TimeMode` 0 = `Modulation_Frequency` in Hz ("Pan Subtle Panning" 0.26 Hz,
+  the legacy "Subtle Stereo" 0.261 Hz), 2 = `Modulation_Sixteenth` [ASSUMED from the name], `Modulation_Amount` 0 … 1,
+  `Modulation_Waveform`, `Modulation_Spin`, `AttackTime`, `VintageMode`. The panner goes to Auto-pan as the legacy Auto
+  Pan does; the tremolo and the synced rates stay untranslated. Spectrum (`SpectrumAnalyzer`) → Wave Candy's spectrum view.
 - **Export: translated devices go back as themselves.** The import keeps each translated device's element
   (`EffectSlot::liveOrigin`, saved in .lynx) and a fingerprint of the slot after the import; the export writes that
   element back (its `On`, the slot's name as `UserName`, every `*Target` renumbered with the rest of the set). An edited

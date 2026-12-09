@@ -72,9 +72,9 @@ TEST (als190xe_utility_gain_knob_law)
     CHECK (std::isinf (utilityGainDb (0.0)) && utilityGainAt (0.0) == 0.0);
     for (const auto db : { -60.0, -29.6, -17.5, -3.0, 0.0, 12.0, 35.0 }) // (the inverse)
         CHECK (std::abs (utilityGainDb (utilityPosition (std::pow (10.0, db / 20.0))) - db) < 1e-6);
-    // the two pieces meet with the same slope (70 dB per unit) at 0.25
+    // the two pieces meet at 0.25 with nearly the same slope (70 dB per unit above, 40 / (0.25 ln 10) = 69.5 below)
     const auto below = (utilityGainDb (0.25) - utilityGainDb (0.25 - 1e-6)) / 1e-6;
-    CHECK (std::abs (below - 70.0) < 0.5);
+    CHECK (std::abs (below - 160.0 / std::log (10.0)) < 0.01);
 }
 
 // A MIDI clip's Track Volume modulation plays as pattern events of the track's volume, Live's values: m = 1 → the fader,
@@ -282,6 +282,32 @@ inline bool exportedDevice (const std::string& xml, const std::string& tag, cons
     return false;
 }
 } // namespace als190xe
+
+// Auto Pan-Tremolo's panner (rate in Hz, and in sixteenths) → Auto-pan; its tremolo stays untranslated; Spectrum → Wave Candy
+TEST (als190xe_autopan2_and_spectrum_translate)
+{
+    using namespace lynx;
+    const auto pan = [] (int mode, int timeMode) {
+        return als190xe::device ("AutoPan2", "<Mode><Manual Value=\"" + std::to_string (mode) + "\" /></Mode>"
+                                             "<Modulation_Amount><Manual Value=\"0.33\" /></Modulation_Amount>"
+                                             "<Modulation_TimeMode><Manual Value=\"" + std::to_string (timeMode) + "\" /></Modulation_TimeMode>"
+                                             "<Modulation_Frequency><Manual Value=\"0.26\" /></Modulation_Frequency>"
+                                             "<Modulation_Sixteenth><Manual Value=\"16\" /></Modulation_Sixteenth>"
+                                             "<Modulation_Phase><Manual Value=\"180\" /></Modulation_Phase>");
+    };
+    const auto a = pan (0, 0);
+    CHECK (a.has_value() && a->slot.kind == EffectKind::autoPan);
+    if (a)
+    {
+        CHECK (std::abs (autopan::rateHz (a->slot.params[autopan::rate]) - 0.26) < 0.01);
+        CHECK (std::abs (a->slot.params[1] - 0.665f) < 1e-3);
+    }
+    const auto b = pan (0, 2); // 16 sixteenths = 4 beats a cycle
+    CHECK (b.has_value() && b->slot.params[autopan::source] == 0.0f && std::abs (b->slot.params[0] - 4.0f / 64.0f) < 1e-6);
+    CHECK (! pan (1, 0).has_value()); // the tremolo
+    const auto c = als190xe::device ("SpectrumAnalyzer", "");
+    CHECK (c.has_value() && c->slot.kind == EffectKind::waveCandy && ! c->approximate);
+}
 
 TEST (als190xe_live_devices_go_back_as_live_devices)
 {

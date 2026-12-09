@@ -907,6 +907,19 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
         t.approximate = true;
         ok = tubeToEmber (device, t);
     }
+    else if (tag == "AutoPan2")
+    {
+        t.from = "Auto Pan-Tremolo";
+        t.to = "Auto-pan";
+        t.approximate = true;
+        ok = autoPan2ToAutoPan (device, context.bpm, t);
+    }
+    else if (tag == "SpectrumAnalyzer")
+    {
+        t.from = "Spectrum";
+        t.to = "Wave Candy";
+        ok = spectrumToWaveCandy (device, t);
+    }
     if (! ok)
         return std::nullopt;
     t.slot.enabled = device.boolean ("On/Manual", true);

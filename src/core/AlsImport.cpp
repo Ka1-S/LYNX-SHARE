@@ -2460,8 +2460,10 @@ struct LiveEvent
     double x1 = 0.0, y1 = 0.0, x2 = 1.0, y2 = 1.0;
 };
 
-// Round 190xe [LIVE 12.4.16 renders of 190ug's s6-modulation / s2-synth, ALS_FORMAT.md §31]: an envelope's first event IS its
-// "before the song" event, whatever time it holds. Live plays a clip envelope saved as (0 → 1), (8 → 0) at 0 from the
+// Round 190xe [LIVE 12.4.16 renders of 190ug's s6-modulation / s2-synth, ALS_FORMAT.md §31]: a clip's modulation envelope's
+// first event IS its "before the song" event, whatever time it holds (every render with one at 0 was of a modulation
+// envelope; arrangement envelopes Live saves keep a point at 0 besides the "before the song" one, and absolute clip
+// envelopes starting at 0 were not rendered: those keep the first event as a point). Live plays a clip envelope saved as (0 → 1), (8 → 0) at 0 from the
 // clip's start (s6 w0: −17.0 dB, the fader at half its travel, for the whole clip; w5: Track Panning hard right), as a
 // line from −63072000 to the next event. So the first event (in time order) moves to −63072000, and a float envelope's
 // value at time 0 is that line's (≈ the next event's value; exactly it when the next event sits at 0, as Live saves).
@@ -2480,7 +2482,7 @@ void firstEventBeforeSong (std::vector<Event>& events, bool stepped)
     }
 }
 
-std::vector<LiveEvent> eventsOf (const Element& events, bool& stepped)
+std::vector<LiveEvent> eventsOf (const Element& events, bool& stepped, bool firstIsBefore = false)
 {
     std::vector<LiveEvent> out;
     stepped = false;
@@ -2514,7 +2516,8 @@ std::vector<LiveEvent> eventsOf (const Element& events, bool& stepped)
     }
     // in time order; events at one time keep the set's order (Live writes a jump as the value before, then after)
     std::stable_sort (out.begin(), out.end(), [] (const LiveEvent& a, const LiveEvent& b) { return a.time < b.time; });
-    firstEventBeforeSong (out, stepped);
+    if (firstIsBefore)
+        firstEventBeforeSong (out, stepped);
     return out;
 }
 
@@ -2821,7 +2824,7 @@ bool addModulationLane (Ctx& ctx, Pattern& pattern, const Ctx::PendingClipEnvelo
     else
         return false;
     bool stepped = false;
-    auto events = eventsOf (env.path ("Automation/Events"), stepped);
+    auto events = eventsOf (env.path ("Automation/Events"), stepped, true); // (round 190xe: a modulation envelope's first event is its "before the song" one)
     if (events.empty())
         return false;
     bool curved = false;
