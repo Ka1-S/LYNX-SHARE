@@ -2901,6 +2901,15 @@ public:
             return;
         }
        #if LYNX_DOWNLOADER
+        if (args.contains ("--round190xclive"))
+        {
+            // LYNX --round190xclive <link> <report> (round 190xc, by hand): the real downloader and JavaScript runtime, a page
+            // with Opus / WebM audio, ffmpeg hidden
+            const auto i = args.indexOf ("--round190xclive");
+            setApplicationReturnValue (runRound190xcLive (args[i + 1].unquoted(), juce::File (args[i + 2].unquoted())) ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round190xcshot"))
         {
             // LYNX --round190xcshot <prefix> (round 190xc): the JavaScript runtime's offer and Settings › Downloader

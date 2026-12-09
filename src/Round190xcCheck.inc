@@ -556,3 +556,87 @@
         return true;
     }
 #endif
+
+#if LYNX_DOWNLOADER
+    // LYNX --round190xclive <link> <report> (round 190xc, by hand): the real downloader and the real JavaScript runtime from
+    // their GitHub releases (checksums checked), then a page with Opus / WebM audio, with ffmpeg hidden: kept as it is,
+    // opened by LYNX's own reader and analysed
+    bool runRound190xcLive (const juce::String& link, const juce::File& report)
+    {
+        using namespace lynx;
+        juce::String log;
+        bool ok = false;
+#if JUCE_LINUX || JUCE_WINDOWS
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const auto settle = [] (int ms) {
+            const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+            do
+            {
+                for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                juce::Thread::sleep (2);
+            } while (juce::Time::getMillisecondCounter() < end);
+        };
+        const auto field = [] (const juce::String& state, const juce::String& name) {
+            return state.fromFirstOccurrenceOf (";" + name + "=", false, false).upToFirstOccurrenceOf (";", false, false);
+        };
+        auto folder = report.getParentDirectory().getChildFile ("live190xc");
+        folder.createDirectory();
+        downloader::setFoldersForCheck (folder.getChildFile ("profile"));
+        const auto downloaded = folder.getChildFile ("Downloaded");
+        analysesample::setLinkFolderForCheck (downloaded);
+        auto t0 = juce::Time::getMillisecondCounterHiRes();
+        const auto error = downloader::installBlocking();
+        log << "downloader: " << (error.isEmpty() ? juce::String ("OK") : error) << " " << juce::String (downloader::loadSettings().installedTag) << " in "
+            << juce::String ((juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0, 1) << " s, version " << downloader::queryVersion (downloader::ownProgram()) << "\n";
+        t0 = juce::Time::getMillisecondCounterHiRes();
+        const auto jsError = downloader::installJsRuntimeBlocking();
+        const auto js = downloader::ownJsRuntime();
+        log << "JavaScript runtime: " << (jsError.isEmpty() ? juce::String ("OK") : jsError) << " " << juce::String (downloader::loadSettings().jsInstalledTag) << " in "
+            << juce::String ((juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0, 1) << " s, " << js.getFullPathName() << " ("
+            << juce::String (js.getSize() / 1048576.0, 1) << " MB), version " << downloader::queryJsRuntimeVersion (js) << "\n";
+        if (error.isEmpty())
+        {
+            hideFfmpegForTests (true);
+            AudioEngine offline (false);
+            offline.setSong (makeNewProject());
+            auto panel = analysesample::makePanel (offline, {});
+            downloader::answerConsentForCheck (1);
+            downloader::answerJsConsentForCheck (1);
+            analysesample::setLinkForCheck (*panel, link);
+            const auto t1 = juce::Time::getMillisecondCounterHiRes();
+            analysesample::pressForCheck (*panel, "get");
+            for (int t = 0; t < 600000; t += 50)
+            {
+                settle (50);
+                const auto s = analysesample::panelState (*panel);
+                if (analysesample::panelReady (*panel))
+                    break;
+                if (t > 3000 && field (s, "fetching") == "0" && ! s.contains ("file=") && ! juce::ModalComponentManager::getInstance()->getNumModalComponents())
+                    break;
+            }
+            const auto state = analysesample::panelState (*panel);
+            log << "get (ffmpeg hidden): " << juce::String ((juce::Time::getMillisecondCounterHiRes() - t1) / 1000.0, 1) << " s\n" << state << "\n";
+            ok = analysesample::panelReady (*panel) && field (state, "bpm").getDoubleValue() > 0.0;
+            for (const auto& f : downloaded.findChildFiles (juce::File::findFiles, false))
+            {
+                juce::AudioFormatManager formats;
+                registerAudioFormats (formats);
+                std::unique_ptr<juce::AudioFormatReader> r (formats.createReaderFor (f));
+                log << "saved: " << f.getFileName() << " (" << f.getSize() << " bytes), read by " << (r != nullptr ? r->getFormatName() : juce::String ("nothing"))
+                    << (r != nullptr ? ", " + r->metadataValues.getValue ("Codec", "?") + " in " + r->metadataValues.getValue ("Container", "?") : juce::String()) << "\n";
+            }
+            downloader::answerConsentForCheck (-1);
+            downloader::answerJsConsentForCheck (-1);
+            panel.reset();
+            hideFfmpegForTests (false);
+        }
+        downloader::setFoldersForCheck ({});
+        analysesample::setLinkFolderForCheck ({});
+#else
+        juce::ignoreUnused (link);
+        log << "not on this platform\n";
+#endif
+        report.replaceWithText (log + "round190xclive=" + (ok ? "OK" : "FAILED") + "\n");
+        return ok;
+    }
+#endif
