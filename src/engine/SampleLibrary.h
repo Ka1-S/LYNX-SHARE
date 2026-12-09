@@ -108,6 +108,9 @@ public:
     // user is told why). Set once at start-up.
     using SoundFileDecoder = juce::File (*) (const juce::File& file);
     static void setSoundFileDecoder (SoundFileDecoder decoder) noexcept;
+    // round 190wx (L-1, L-9): the most frames `file` can hold for what `reader` reads (PCM: its bytes; compressed: far
+    // more); createReader cuts a header's claimed length to it. Public for the checks.
+    static juce::int64 framesFileCanHold (const juce::File& file, const juce::AudioFormatReader& reader);
 
 private:
     std::unique_ptr<juce::AudioFormatReader> createReader (const juce::File& file);

@@ -292,25 +292,23 @@ std::atomic<SampleLibrary::SoundFileDecoder> soundFileDecoder { nullptr };
 
 void SampleLibrary::setSoundFileDecoder (SoundFileDecoder decoder) noexcept { soundFileDecoder.store (decoder); }
 
-namespace
-{
 // Round 190wx (L-1, L-9): how many frames a file of this size can really hold. A header's length is never compared with
 // the file by JUCE: a 22 KB WAV whose data chunk claims 2 GB wrote 4.29 GB of stream cache (FLAC STREAMINFO and RF64's
 // ds64 the same). PCM stores every frame; a compressed stream costs at least a few bytes per 4,096 frames even for
 // digital silence (FLAC's constant subframes), so 2,048 frames per byte is far above any real file.
-juce::int64 framesFileCanHold (const juce::File& file, const juce::AudioFormatReader& reader)
+juce::int64 SampleLibrary::framesFileCanHold (const juce::File& file, const juce::AudioFormatReader& reader)
 {
     const auto bytes = std::max<juce::int64> (0, file.getSize());
     const auto format = reader.getFormatName();
     // (an M4A / AAC file off macOS is read from the WAV the system decoder wrote: the WAV reader, the small AAC file;
     // the Windows self-test's 1.5 s tone came out 0.1 s long with the PCM bound)
-    const bool pcm = (format.containsIgnoreCase ("WAV") || format.containsIgnoreCase ("AIFF"))
+    // (JUCE's own two names exactly: "WavPack" contains "WAV", and FL's packed .wv samples were cut to an eighth or so)
+    const bool pcm = (format == "WAV file" || format == "AIFF file")
                      && ! isSystemDecodedExtension (file.getFileExtension().toStdString());
     const auto frameBytes = (juce::int64) std::max (1, (int) reader.numChannels) * std::max (1, (int) reader.bitsPerSample / 8);
     const auto bound = pcm ? bytes / frameBytes : bytes * 2048;
     return std::min<juce::int64> (bound, (juce::int64) saferead::maxStreamFrames);
 }
-} // namespace
 
 std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce::File& file)
 {

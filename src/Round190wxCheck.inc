@@ -134,5 +134,28 @@
             check ("a session frame that is not UTF-8 is dropped",
                    LiveSessionManager::frameMessage ('J', reinterpret_cast<const std::uint8_t*> (overlong.data()), overlong.size()).isVoid());
         }
+        // 9. the length bound a sample file gets (L-1, L-9): PCM by its bytes, everything else far above. "WavPack" is not
+        // PCM (it contains "WAV": FL's .wv pack samples were cut short, and 7 FL demo songs rendered differently)
+        {
+            struct Named final : juce::AudioFormatReader
+            {
+                explicit Named (const juce::String& name) : juce::AudioFormatReader (nullptr, name)
+                {
+                    sampleRate = 44100.0;
+                    numChannels = 2;
+                    bitsPerSample = 16;
+                    lengthInSamples = 1000000;
+                }
+                bool readSamples (int* const*, int, int, juce::int64, int) override { return false; }
+            };
+            const auto file = dir.getChildFile ("sample-40000.bin");
+            file.replaceWithData (std::string (40000, '\0').data(), 40000);
+            const auto pcm = SampleLibrary::framesFileCanHold (file, Named ("WAV file"));
+            const auto wv = SampleLibrary::framesFileCanHold (file, Named ("WavPack"));
+            const auto ogg = SampleLibrary::framesFileCanHold (file, Named ("Ogg Vorbis (FL)"));
+            check ("a WAV's length is bounded by its bytes; WavPack and Ogg are not read as PCM",
+                   pcm == 10000 && wv == 40000ll * 2048 && ogg == 40000ll * 2048,
+                   juce::String (pcm) + " / " + juce::String (wv) + " / " + juce::String (ogg));
+        }
         return result;
     }
