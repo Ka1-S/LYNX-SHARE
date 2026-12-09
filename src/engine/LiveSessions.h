@@ -80,6 +80,8 @@ public:
         bool inlineWork = false;              // command-line runs without a message loop: stand-ins render in pump()
         // tests: whether a plugin is missing on this computer (default: the plugin host's own list)
         std::function<bool (const PluginRef&)> missing;
+        // tests (round 190xf): a guest that sends no key exchange, like a copy before 0.1.35
+        bool noExchange = false;
     };
 
     // What a host's journal says (the start-up question "resume the session?").
@@ -166,6 +168,8 @@ public:
     // What the session's confirmed song is, as a hash every computer in it computes the same way (sample paths as
     // their content hashes): two computers that print the same digest at the same revision hold the same song.
     juce::String digest();
+    // the session's confirmed song (the host's authority, a guest's replica); nothing outside a session (the soak's check)
+    std::optional<Song> sharedSong() const;
 
     // --- P5-A1, remote plugins (round 190ai; core/RemotePlugins.h, engine/LiveRemotePlugins.cpp) ---------------------
     // The host shares one of its plugins with the session (opt-in per plugin, off by default, gone when the session
@@ -199,7 +203,7 @@ public:
 
     // tests: the connection drops as if the network went away (the manager reconnects by itself); abandon() stops
     // everything without a word to anyone, keeping the journal (what a crash of LYNX SHARE does)
-    void dropConnection();
+    void dropConnection (bool relayRestarting = false); // (round 190xf: true = as the relay's close 4004 "restarting")
     void abandon();
 
     State getState() const noexcept { return state; }
@@ -248,8 +252,13 @@ public:
         int mediaRefused = 0, rejoined = 0;
         int mediaResumed = 0; // round 190oh: transfers that went on from a piece after a drop (sender side)
         int hostedRendered = 0, valueEditsRefused = 0; // P5-A1: parts rendered for their owners, proposals over the rate limit
+        // round 190xf: frames dropped before they were read (a peer not let in, or outside its channel: anything but a
+        // small control message), forward-secret channels opened, guests / a host without them (before 0.1.35)
+        int droppedUnadmitted = 0, channelsOpened = 0, legacyPeers = 0;
     };
     Stats getStats() const noexcept { return stats; }
+    // host: the commits kept to replay to someone who comes back, and their bytes (about; round 190xf, the soak's curve)
+    std::pair<std::size_t, std::size_t> replayLog() const noexcept { return authority != nullptr ? std::make_pair (authority->replayCount(), authority->replayBytes()) : std::make_pair (std::size_t {}, std::size_t {}); }
     // Does what the timer does (network events, local edits, presence, media): command-line runs without a message
     // loop call it themselves.
     void pump();
@@ -264,6 +273,13 @@ public:
     // body is not canonical UTF-8, inflates past the size limit or nests past saferead::maxNesting (one frame of 20,000
     // '[' overflowed the stack of the host and of every guest). handleFrame reads through it; also used by the checks.
     static juce::var frameMessage (std::uint8_t type, const std::uint8_t* body, std::size_t size);
+    // round 190xf (rest of W6-I-1): what a peer that is not let in yet may send (and what a peer with a forward-secret
+    // channel may still send outside it): one small 'J' message of these kinds. Anything else is dropped before JSON.
+    static constexpr std::size_t controlBytes = 4096; // (= liveadmission::controlBytes)
+    static juce::var controlMessage (const std::uint8_t* plain, std::size_t size, bool toHost);
+    // whether this computer talks to `relayPeer` over a forward-secret channel (tests, the session window)
+    bool hasChannel (int relayPeer) const { return channels.count (relayPeer) != 0; }
+    int hostRelayPeer() const noexcept { return host ? myPeer : hostPeer; }
 
 private:
     struct Peer
@@ -281,6 +297,10 @@ private:
         std::set<live::Key> need;     // parts it cannot play
         bool lostRev = false;         // it saw commits this host lost (a restart from an older journal)
         juce::int64 awaySinceMs = 0;  // when its connection dropped (the longest away gives its place up first)
+        // round 190xf: its half of the key exchange (from its hello); a guest without one (before 0.1.35) is "legacy":
+        // everything to it stays sealed with the invite code's key
+        livecrypto::PublicKey exchange {};
+        bool forwardSecret = false;
     };
     struct Want
     {
@@ -357,8 +377,32 @@ private:
     livecrypto::Seed hostSeed {};               // host: its identity
     livecrypto::PublicKey hostKey {};           // guest: the host's
     juce::String resumeToken, seekNonce;        // guest
+    // round 190xf: forward secrecy (core/LiveCrypto.h): a channel per connection, by relay peer (the host: one per
+    // guest; a guest: the one with its host), its keys wiped when the connection ends
+    struct Channel
+    {
+        std::unique_ptr<livecrypto::Sealer> sealer;
+        std::unique_ptr<livecrypto::Opener> opener;
+    };
+    std::map<int, Channel> channels;
+    std::unique_ptr<livecrypto::Ephemeral> myExchange; // guest: its half of the exchange it asked for (hello / resume)
+    bool legacyHost = false;                           // guest: the host answered without an exchange (before 0.1.35)
+    enum class Trust
+    {
+        control, // not let in (or outside its channel): small control messages only
+        full
+    };
+    Trust trustOf (int from) const;
+    void addExchange (juce::var& message);             // guest: a fresh half into a hello / resume
+    void sendExchange (int to, const livecrypto::PublicKey& guestHalf); // host
+    void onExchange (int from, const juce::var& m);    // guest
     juce::int64 droppedAtMs = 0, reconnectAtMs = 0, lastSeekMs = 0;
     int reconnectDelayMs = 1000;
+    // round 190xf: the relay restarts (close 4004) or lost the room (a crash: 404 when connecting again). The host
+    // registers its room again under the same id (once per drop); guests keep trying for relayGoneWaitMs.
+    bool relayRestarting = false, reRegistering = false, reRegisterTried = false;
+    juce::int64 relayGoneSinceMs = 0;
+    void registerRoomAgain();
     bool resuming = false, abandoned = false;
     // journal (host)
     juce::File journalFile;
@@ -367,6 +411,7 @@ private:
     // chat, transport, permissions
     std::deque<ChatLine> chat;
     int unread = 0;
+    std::deque<juce::String> chatOutbox; // round 190xf: a guest's lines typed while its connection is down (sent when back)
     bool following = false;
     live::HostTransport hostTransport;
     bool haveHostTransport = false;
@@ -391,6 +436,7 @@ private:
     {
         bool done = false;
         juce::String room, hostToken, error;
+        bool retry = false; // (round 190xf: registering the room again found no relay yet: try again later)
     };
     std::mutex roomLock;
     RoomAnswer roomAnswer;

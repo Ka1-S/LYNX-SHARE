@@ -63,6 +63,9 @@ bool missesDiptych (const std::string& otherVersion, const std::string& ownVersi
 std::string savedByOf (const std::string& projectJsonHead);
 // how many commits the host keeps to replay to someone who reconnects (§1.5; older: a fresh snapshot)
 constexpr std::size_t replayLimit = 4096;
+// Round 190xf (audit W6-I, RSS +5 MB/min in a two-client soak): the kept commits are bounded in bytes too (about, as
+// core/SongBytes.h counts a carrier); past it the oldest go, and a peer that far behind gets a fresh snapshot
+constexpr std::size_t replayBytesLimit = 24u << 20;
 
 enum class Kind : std::uint8_t
 {
@@ -207,6 +210,9 @@ public:
     // The host changes the participants (join, leave, colours): a commit like any other.
     Commit setParticipants (const std::vector<SessionParticipant>& participants);
 
+    std::size_t replayBytes() const noexcept { return logBytes; } // what the kept commits hold (about; round 190xf)
+    std::size_t replayCount() const noexcept { return log.size(); }
+
 private:
     Song state;
     std::uint64_t rev = 0, startRevision = 0, epochId = 0;
@@ -214,6 +220,8 @@ private:
     std::map<std::uint32_t, Permissions> perms;
     std::map<Key, Change> lastChange;
     std::deque<Commit> log; // the last replayLimit commits that changed something
+    std::deque<std::size_t> logSizes; // (round 190xf) each kept commit's bytes, about
+    std::size_t logBytes = 0;
     Commit commitPatch (std::uint32_t origin, std::uint32_t seq, Patch patch);
 };
 

@@ -28,7 +28,11 @@ user or the person installing or operating it.
      project), **end-to-end encrypted** with a key that comes from the invite code: the relay passes the frames on
      without being able to read them (the project, your edits, your samples, your name), and it never receives the
      code's secret part. It sees what any server sees: your IP address, when you were connected and how many bytes
-     went through; it keeps no log of the frames and forgets a room when the session ends. The other people in the
+     went through; it keeps no log of the frames and forgets a room when the session ends (when the relay itself
+     restarts, it writes the open rooms — their ids, token hashes and limits, no frames, names or addresses — to its
+     disk for the seconds of the restart and deletes that file when it is back, so the sessions go on). Since 0.1.35
+     each connection also agrees new keys (X25519): a code that leaks after the session no longer opens a recording
+     of its traffic. The other people in the
      session see your name, your edits, the samples your part uses and whether you are playing or recording; they
      do not see your IP address (nobody connects to your computer directly).
   Links in the program (*Help*, *Support LYNX SHARE*, a web link in Project info, the translation link) open in your web

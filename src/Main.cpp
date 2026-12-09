@@ -211,6 +211,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
 #include "core/Sha256.h"
 #include "engine/SessionPack.h"
 #include "engine/LiveSessions.h"
+#include "engine/LiveSoak.h"
 #include "engine/LiveTest.h"
 #include "engine/ShortExportTest.h"
 #include "engine/Export397Test.h" // (round 190uz, issue #397)
@@ -1698,6 +1699,14 @@ public:
         {
             // LYNX --timertest report.txt (round 174f): ui::TimerWhileShowing through hide / show / minimise (opens a small window)
             runTimerTest (juce::File (args[args.indexOf ("--timertest") + 1].unquoted()));
+            return;
+        }
+
+        if (args.contains ("--livesoak") || args.contains ("--sessionraw") || args.contains ("--live190xftest"))
+        {
+            // round 190xf: the live-session soak client, a raw peer, the live checks (engine/LiveSoak.h; scripts/live-soak-gate.sh)
+            setApplicationReturnValue (lynx::livesoak::run (args));
+            quit();
             return;
         }
 

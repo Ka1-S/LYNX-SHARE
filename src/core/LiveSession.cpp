@@ -1,4 +1,5 @@
 #include "core/LiveSession.h"
+#include "core/SongBytes.h"
 #include "core/ProjectSafety.h"
 
 #include <algorithm>
@@ -1095,6 +1096,16 @@ std::uint32_t ownerOf (const Key& key, const Song& song)
 
 // --- Authority -------------------------------------------------------------------------------------------------------
 
+namespace
+{
+// about how many heap bytes a kept commit holds (its carrier as SongBytes counts a song, plus the fixed parts)
+std::size_t commitBytes (const Commit& c)
+{
+    return sizeof (Commit) + songbytes::song (c.patch.carrier) + (c.patch.changed.size() + c.patch.removed.size() + c.rejected.size()) * sizeof (Key)
+           + c.reason.size();
+}
+} // namespace
+
 Authority::Authority (Song initial, Codec c, std::uint64_t startRev, std::uint64_t e)
     : state (std::move (initial)), rev (startRev), startRevision (startRev), epochId (e), codec (std::move (c))
 {
@@ -1122,8 +1133,14 @@ Commit Authority::commitPatch (std::uint32_t origin, std::uint32_t seq, Patch pa
         for (const auto& k : c.patch.keys())
             lastChange[k] = { rev, origin };
         log.push_back (c);
+        logSizes.push_back (commitBytes (log.back()));
+        logBytes += logSizes.back();
         if (log.size() > replayLimit)
+        {
+            logBytes -= logSizes.front();
             log.pop_front();
+            logSizes.pop_front();
+        }
     }
     return c;
 }
