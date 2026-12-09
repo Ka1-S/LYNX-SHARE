@@ -445,6 +445,7 @@ Release toRelease (const Json& j)
                 asset.name = a.str ("name");
                 asset.url = a.str ("browser_download_url");
                 asset.size = (std::int64_t) a.num ("size");
+                asset.digest = a.str ("digest");
                 if (! asset.name.empty() && ! asset.url.empty())
                     r.assets.push_back (std::move (asset));
             }

@@ -52,6 +52,7 @@ struct Asset
 {
     std::string name, url; // url = browser_download_url
     std::int64_t size = 0;
+    std::string digest; // GitHub's "sha256:<hex>" of the file, when the API gives it (round 190xc)
 };
 
 struct Release

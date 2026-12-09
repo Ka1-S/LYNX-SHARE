@@ -41,9 +41,37 @@ std::string programFileName (const std::string& os);
 // option. `why` (optional) gets an English reason.
 bool validLink (const std::string& url, std::string* why = nullptr);
 
+// --- the JavaScript runtime (round 190xc) ----------------------------------------------------------------------------
+// Some sites' newest extractors need a JavaScript runtime: Deno (MIT), offered like the downloader itself (one click,
+// from its official GitHub release, SHA-256 checked, kept in the tools folder, updated on the same daily rule) when the
+// downloader says it needs one, or from Settings › Downloader. LYNX hands it to the downloader with --js-runtimes.
+constexpr const char* jsRuntimeReleaseUrl = "https://api.github.com/repos/denoland/deno/releases/latest";
+constexpr const char* jsRuntimePage = "https://github.com/denoland/deno";
+constexpr const char* jsRuntimeName = "Deno";
+constexpr const char* jsRuntimeLicence = "MIT";
+// The release file (a zip holding the one program) for an OS and a CPU: "deno-x86_64-pc-windows-msvc.zip",
+// "deno-aarch64-apple-darwin.zip", "deno-x86_64-unknown-linux-gnu.zip"...; "" when there is none
+std::string jsRuntimeAssetFor (const std::string& os, const std::string& cpu);
+// Its checksum file in the release: "<asset>.sha256sum"
+std::string jsRuntimeSumsAsset (const std::string& asset);
+// The program's name: "deno.exe" on Windows, else "deno" (also its name inside the zip)
+std::string jsRuntimeFileName (const std::string& os);
+// The SHA-256 in a one-file checksum listing, in either form the release uses ("<hex>  <name>", or PowerShell's
+// "Hash : <HEX>"), lower case; "" when there is none
+std::string checksumInText (const std::string& text);
+// GitHub's own digest of a release file ("sha256:<hex>"), lower case; "" when it is something else
+std::string sha256FromDigest (const std::string& digest);
+// "deno 2.9.8 (stable, release, ...)" -> "2.9.8"; "" when it is not Deno's answer
+std::string jsRuntimeVersionFromOutput (const std::string& output);
+// The downloader's output says a JavaScript runtime is missing (its warning, or its error)
+bool needsJsRuntime (const std::string& output);
+// The downloader is too old for --js-runtimes (it answers "no such option")
+bool refusedJsRuntimeOption (const std::string& output);
+
 // --- running it ----------------------------------------------------------------------------------------------------
-// The format choice: audio only, best first among what LYNX opens without help. `canDecodeM4a`: the system (Windows,
-// macOS) or the user's ffmpeg (Linux) reads M4A / AAC; without it MP3, FLAC, WAV and Ogg Vorbis come first.
+// The format choice: audio only, best first among what LYNX opens without help. Opus (WebM, Ogg) and Vorbis are read by
+// LYNX itself on every OS (round 190xc), so they come right after lossless. `canDecodeM4a`: the system (Windows, macOS)
+// or the user's ffmpeg (Linux) reads M4A / AAC; then M4A comes before MP3, else after it.
 std::string formatSelector (bool canDecodeM4a);
 
 // What the downloader's output says about the saved file and the progress (the arguments below ask for these lines)
@@ -54,7 +82,9 @@ constexpr const char* progressMarker = "LYNXPROG ";
 // (the title cut at 100 bytes), at most `maxBytes`. --ignore-config (no user configuration can add commands), no
 // playlist, no thumbnails or subtitles, and the lines above for the file and the progress. The link comes last, after
 // "--", so it can never be read as an option.
-std::vector<std::string> downloadArguments (const std::string& url, const std::string& folder, bool canDecodeM4a, std::int64_t maxBytes);
+// `jsRuntime`: the JavaScript runtime's program to hand over ("--js-runtimes deno:<path>"), "" for none.
+std::vector<std::string> downloadArguments (const std::string& url, const std::string& folder, bool canDecodeM4a, std::int64_t maxBytes,
+                                            const std::string& jsRuntime = {});
 // The version query ("--version") and its answer's first line ("2026.12.06"), "" when it is not a version
 std::vector<std::string> versionArguments();
 std::string versionFromOutput (const std::string& output);
@@ -80,7 +110,8 @@ enum class ErrorKind
     tooLarge,      // over the size limit
     noFormat,      // nothing LYNX can open
     network,       // no connection
-    other
+    other,
+    jsRuntime      // the site needs a JavaScript runtime the downloader doesn't have (round 190xc)
 };
 // The kind of error the output's "ERROR:" lines describe (the last one counts), and that line without its prefix
 ErrorKind classifyError (const std::string& output, std::string* errorLine = nullptr);
@@ -99,6 +130,8 @@ struct Settings
     std::string customPath;     // Settings › Downloader › Use a custom path; "" = LYNX's copy, else one found
     std::int64_t lastCheckMs = 0; // when the newest release was last asked for
     std::string installedTag;   // the release LYNX's own copy came from ("2026.12.06"); "" = none installed by LYNX
+    std::int64_t jsLastCheckMs = 0; // the JavaScript runtime's: when its newest release was last asked for
+    std::string jsInstalledTag;     // and the release LYNX's copy came from ("v2.9.8"); "" = none installed by LYNX
 };
 Settings parseSettings (const std::string& text);
 std::string formatSettings (const Settings& s);
@@ -107,6 +140,8 @@ std::string formatSettings (const Settings& s);
 // in the future: a clock that went back)
 constexpr std::int64_t checkIntervalMs = 24LL * 60 * 60 * 1000;
 bool updateDue (const Settings& s, bool ownCopyInstalled, std::int64_t nowMs);
+// The same rule for LYNX's copy of the JavaScript runtime (the same "keep up to date" switch)
+bool jsRuntimeUpdateDue (const Settings& s, bool ownCopyInstalled, std::int64_t nowMs);
 // The release `latestTag` is newer than `installedTag` (dates as versions: "2026.12.06" > "2026.11.12"); an empty or
 // unreadable installed tag counts as older
 bool isNewer (const std::string& latestTag, const std::string& installedTag);

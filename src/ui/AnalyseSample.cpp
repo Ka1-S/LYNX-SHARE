@@ -199,8 +199,8 @@ juce::String fetchLink (const juce::String& url, const juce::File& folder, juce:
     const auto ext = juce::File (finalName).getFileExtension().substring (1).toLowerCase();
     const auto sig = juce::String (signature);
     const auto agrees = ext == sig || (sig == "aiff" && ext == "aif") || (sig == "ogg" && (ext == "oga" || ext == "opus")) || (sig == "m4a" && ext == "aac")
-                        || (sig == "aac" && ext == "m4a");
-    if (! agrees || ! isSampleExtension (ext.toStdString()))
+                        || (sig == "aac" && ext == "m4a") || (sig == "webm" && (ext == "weba" || ext == "mka" || ext == "mkv"));
+    if (! agrees || (! isSampleExtension (ext.toStdString()) && sig != "webm"))
         finalName = juce::File (finalName).getFileNameWithoutExtension() + "." + sig;
     const auto dest = folder.getNonexistentChildFile (juce::File (finalName).getFileNameWithoutExtension(), juce::File (finalName).getFileExtension(), false);
     if (! temp.moveFileTo (dest))
@@ -847,6 +847,12 @@ private:
            #if LYNX_DOWNLOADER
             if (errorKind == (int) downloader::ErrorKind::extractor)
                 offerUpdateAndRetry (url, error);
+            // round 190xc: the site needs a JavaScript runtime: the offer, then the same link again
+            if (errorKind == (int) downloader::ErrorKind::jsRuntime)
+                downloader::offerJsRuntime ([safe = juce::Component::SafePointer<Panel> (this), url] (bool installed) {
+                    if (installed && safe != nullptr)
+                        safe->startToolFetch (url);
+                });
            #else
             juce::ignoreUnused (errorKind);
            #endif

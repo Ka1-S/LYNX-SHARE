@@ -21,6 +21,7 @@
 #include "core/ContentShare.h"
 #include "core/SampleFiles.h"
 #include "core/OggVorbis.h"
+#include "engine/OpusFormat.h"
 #include "core/Mp3Decoder.h"
 #include "core/TimeStretch.h"
 #include "core/VideoTrack.h"
@@ -240,7 +241,8 @@ SampleLibrary::SampleLibrary()
 
 bool SampleLibrary::isSampleFile (const juce::File& file)
 {
-    return isSampleExtension (file.getFileExtension().toStdString());
+    // (round 190xc: a .webm / .mkv with only audio in it, e.g. what the downloader saves, is a sample; a video is not)
+    return isSampleExtension (file.getFileExtension().toStdString()) || (file.hasFileExtension ("webm;mkv") && isAudioOnlyMatroska (file));
 }
 
 bool SampleLibrary::readMono (const juce::File& file, double seconds, std::vector<float>& mono, double& sampleRate)
@@ -292,8 +294,9 @@ void SampleLibrary::setSoundFileDecoder (SoundFileDecoder decoder) noexcept { so
 
 std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce::File& file)
 {
-    // a video file: its sound track, decoded by the system into a cached WAV (round als190ka, issue #193)
-    if (videotrack::isVideoPath (file.getFullPathName().toStdString()))
+    // a video file: its sound track, decoded by the system into a cached WAV (round als190ka, issue #193); a WebM /
+    // Matroska file with only Opus or Vorbis audio in it is read by LYNX itself (round 190xc)
+    if (videotrack::isVideoPath (file.getFullPathName().toStdString()) && ! isAudioOnlyMatroska (file))
     {
         if (const auto decoder = videoSoundDecoder.load(); decoder != nullptr)
             if (const auto wav = decoder (file); wav.existsAsFile())
@@ -1497,7 +1500,7 @@ std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& pat
 
     // a video's sound track (round als190ka): read from its decoded WAV, which also keys the disk cache (a cache keyed on
     // the video would outlive a better decode of the same file)
-    if (videotrack::isVideoPath (file.getFullPathName().toStdString()))
+    if (videotrack::isVideoPath (file.getFullPathName().toStdString()) && ! isAudioOnlyMatroska (file)) // (round 190xc: audio-only WebM is a sample)
     {
         const auto decoder = videoSoundDecoder.load();
         const auto wav = decoder != nullptr ? decoder (file) : juce::File();

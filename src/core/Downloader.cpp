@@ -45,6 +45,93 @@ std::string assetFor (const std::string& os, const std::string& cpu)
 
 std::string programFileName (const std::string& os) { return os == "windows" ? "yt-dlp.exe" : "yt-dlp"; }
 
+std::string jsRuntimeAssetFor (const std::string& os, const std::string& cpu)
+{
+    const auto arm = cpu == "arm64" || cpu == "aarch64";
+    const auto x64 = cpu == "x86_64" || cpu == "x64" || cpu == "amd64";
+    if (! arm && ! x64)
+        return {};
+    const std::string arch = arm ? "aarch64" : "x86_64";
+    if (os == "windows")
+        return "deno-" + arch + "-pc-windows-msvc.zip";
+    if (os == "macos")
+        return "deno-" + arch + "-apple-darwin.zip";
+    if (os == "linux")
+        return "deno-" + arch + "-unknown-linux-gnu.zip";
+    return {};
+}
+
+std::string jsRuntimeSumsAsset (const std::string& asset) { return asset + ".sha256sum"; }
+
+std::string jsRuntimeFileName (const std::string& os) { return os == "windows" ? "deno.exe" : "deno"; }
+
+std::string checksumInText (const std::string& text)
+{
+    // the first run of exactly 64 hex digits
+    std::size_t run = 0;
+    for (std::size_t i = 0; i <= text.size(); ++i)
+    {
+        const auto hex = i < text.size() && std::isxdigit ((unsigned char) text[i]);
+        if (hex)
+        {
+            ++run;
+            continue;
+        }
+        if (run == 64)
+            return lower (text.substr (i - 64, 64));
+        run = 0;
+    }
+    return {};
+}
+
+std::string sha256FromDigest (const std::string& digest)
+{
+    const std::string lead = "sha256:";
+    if (digest.size() != lead.size() + 64 || lower (digest.substr (0, lead.size())) != lead)
+        return {};
+    const auto hex = digest.substr (lead.size());
+    return std::all_of (hex.begin(), hex.end(), [] (char c) { return std::isxdigit ((unsigned char) c) != 0; }) ? lower (hex) : std::string();
+}
+
+std::string jsRuntimeVersionFromOutput (const std::string& output)
+{
+    std::istringstream in (output);
+    std::string line;
+    while (std::getline (in, line))
+    {
+        line = trim (line);
+        if (line.empty())
+            continue;
+        if (line.rfind ("deno ", 0) != 0)
+            return {};
+        auto v = line.substr (5);
+        v = v.substr (0, v.find_first_of (" \t("));
+        return update::parseVersion (v).valid ? v : std::string();
+    }
+    return {};
+}
+
+bool needsJsRuntime (const std::string& output)
+{
+    std::istringstream in (output);
+    std::string line;
+    while (std::getline (in, line))
+    {
+        const auto l = lower (trim (line));
+        if ((l.rfind ("warning:", 0) == 0 || l.rfind ("error:", 0) == 0)
+            && (contains (l, "no supported javascript runtime") || contains (l, "supported javascript runtime and")
+                || contains (l, "js runtime") || contains (l, "javascript runtime could")))
+            return true;
+    }
+    return false;
+}
+
+bool refusedJsRuntimeOption (const std::string& output)
+{
+    const auto l = lower (output);
+    return contains (l, "no such option") && contains (l, "--js-runtimes");
+}
+
 bool validLink (const std::string& url, std::string* why)
 {
     const auto fail = [why] (const char* reason) {
@@ -84,17 +171,20 @@ bool validLink (const std::string& url, std::string* why)
 std::string formatSelector (bool canDecodeM4a)
 {
     // (no conversion: one audio file as the site has it. "bestaudio" alone last: anything else is converted with the
-    // user's ffmpeg when there is one, else refused with what to do)
+    // user's ffmpeg when there is one, else refused with what to do. Opus and Vorbis in WebM or Ogg are LYNX's own reader's,
+    // round 190xc; never in an MPEG-4 file, which LYNX doesn't read for them)
     const std::string lossless = "bestaudio[ext=flac]/bestaudio[ext=wav]";
-    const std::string mp3 = "bestaudio[ext=mp3]", vorbis = "bestaudio[ext=ogg][acodec=vorbis]", m4a = "bestaudio[ext=m4a]";
+    const std::string opus = "bestaudio[acodec=opus][ext!=mp4][ext!=m4a]", vorbis = "bestaudio[acodec=vorbis][ext!=mp4][ext!=m4a]";
+    const std::string mp3 = "bestaudio[ext=mp3]", m4a = "bestaudio[ext=m4a]";
     if (canDecodeM4a)
-        return lossless + "/" + m4a + "/" + mp3 + "/" + vorbis + "/bestaudio/best";
-    return lossless + "/" + mp3 + "/" + vorbis + "/" + m4a + "/bestaudio/best";
+        return lossless + "/" + opus + "/" + vorbis + "/" + m4a + "/" + mp3 + "/bestaudio/best";
+    return lossless + "/" + opus + "/" + vorbis + "/" + mp3 + "/" + m4a + "/bestaudio/best";
 }
 
-std::vector<std::string> downloadArguments (const std::string& url, const std::string& folder, bool canDecodeM4a, std::int64_t maxBytes)
+std::vector<std::string> downloadArguments (const std::string& url, const std::string& folder, bool canDecodeM4a, std::int64_t maxBytes,
+                                            const std::string& jsRuntime)
 {
-    return { "--ignore-config",
+    std::vector<std::string> args { "--ignore-config",
              "--no-playlist",
              "--no-write-thumbnail",
              "--no-write-subs",
@@ -114,9 +204,15 @@ std::vector<std::string> downloadArguments (const std::string& url, const std::s
              "-P",
              folder,
              "-o",
-             "%(title).100B.%(ext)s",
-             "--",
-             url };
+             "%(title).100B.%(ext)s" };
+    if (! jsRuntime.empty())
+    {
+        args.push_back ("--js-runtimes");
+        args.push_back ("deno:" + jsRuntime);
+    }
+    args.push_back ("--");
+    args.push_back (url);
+    return args;
 }
 
 std::vector<std::string> versionArguments() { return { "--ignore-config", "--version" }; }
@@ -228,6 +324,10 @@ Settings parseSettings (const std::string& text)
             s.lastCheckMs = std::strtoll (trim (value).c_str(), nullptr, 10);
         else if (key == "installedTag")
             s.installedTag = trim (value);
+        else if (key == "jsLastCheckMs")
+            s.jsLastCheckMs = std::strtoll (trim (value).c_str(), nullptr, 10);
+        else if (key == "jsInstalledTag")
+            s.jsInstalledTag = trim (value);
     }
     return s;
 }
@@ -239,7 +339,9 @@ std::string formatSettings (const Settings& s)
         << "autoUpdate=" << (s.autoUpdate ? 1 : 0) << "\n"
         << "customPath=" << s.customPath << "\n"
         << "lastCheckMs=" << s.lastCheckMs << "\n"
-        << "installedTag=" << s.installedTag << "\n";
+        << "installedTag=" << s.installedTag << "\n"
+        << "jsLastCheckMs=" << s.jsLastCheckMs << "\n"
+        << "jsInstalledTag=" << s.jsInstalledTag << "\n";
     return out.str();
 }
 
@@ -248,6 +350,13 @@ bool updateDue (const Settings& s, bool ownCopyInstalled, std::int64_t nowMs)
     if (! ownCopyInstalled || ! s.autoUpdate)
         return false;
     return s.lastCheckMs <= 0 || nowMs < s.lastCheckMs || nowMs - s.lastCheckMs >= checkIntervalMs;
+}
+
+bool jsRuntimeUpdateDue (const Settings& s, bool ownCopyInstalled, std::int64_t nowMs)
+{
+    if (! ownCopyInstalled || ! s.autoUpdate)
+        return false;
+    return s.jsLastCheckMs <= 0 || nowMs < s.jsLastCheckMs || nowMs - s.jsLastCheckMs >= checkIntervalMs;
 }
 
 bool isNewer (const std::string& latestTag, const std::string& installedTag)

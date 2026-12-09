@@ -14,6 +14,7 @@
 #include "core/SessionIds.h"
 #include "core/Song.h"
 #include "engine/AudioEngine.h"
+#include "engine/OpusFormat.h"
 #include "platform/Paths.h"
 #include "ui/Dialogs.h"
 #include "ui/FileChoosers.h"
@@ -438,7 +439,8 @@ namespace videotracks
 {
 bool isVideoFile (const juce::File& file)
 {
-    return videoExtensions.contains (file.getFileExtension().trimCharactersAtStart (".").toLowerCase());
+    // (round 190xc: a .webm / .mkv with no video track is a sample, engine/OpusFormat)
+    return videoExtensions.contains (file.getFileExtension().trimCharactersAtStart (".").toLowerCase()) && ! isAudioOnlyMatroska (file);
 }
 
 namespace

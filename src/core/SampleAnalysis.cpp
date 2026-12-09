@@ -398,7 +398,7 @@ std::string percentDecode (const std::string& s)
 
 bool isArchiveHost (const std::string& host) { return host == "archive.org" || host == "www.archive.org"; }
 
-const char* const linkAudioExtensions[] { "wav", "mp3", "flac", "ogg", "oga", "m4a", "aif", "aiff", "opus", "wv" };
+const char* const linkAudioExtensions[] { "wav", "mp3", "flac", "ogg", "oga", "m4a", "aif", "aiff", "opus", "wv", "weba", "mka" };
 
 // the parts of a path after "/<word>/" ("/details/abc/x.mp3" -> {"abc", "x.mp3"})
 std::vector<std::string> partsAfter (const std::string& path, const std::string& word)
@@ -477,7 +477,7 @@ std::vector<ArchiveFile> archiveAudioFiles (const std::vector<ArchiveFile>& file
         const auto ext = lower (extensionOf (name));
         if (ext == "flac" || ext == "wav" || ext == "aif" || ext == "aiff") return 0;
         if (ext == "mp3") return 1;
-        if (ext == "ogg" || ext == "oga" || ext == "opus" || ext == "m4a") return 2;
+        if (ext == "ogg" || ext == "oga" || ext == "opus" || ext == "weba" || ext == "m4a") return 2;
         return -1;
     };
     auto stem = [] (const std::string& name) {
@@ -574,6 +574,8 @@ std::string audioSignature (const unsigned char* b, std::size_t n)
         return "ogg";
     if (at (0, "wvpk"))
         return "wv";
+    if (n >= 4 && b[0] == 0x1A && b[1] == 0x45 && b[2] == 0xDF && b[3] == 0xA3) // EBML: WebM / Matroska (round 190xc)
+        return "webm";
     if (at (4, "ftyp"))
         return "m4a";
     if (at (0, "ID3"))

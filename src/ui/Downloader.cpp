@@ -10,6 +10,7 @@
 #include "core/SampleAnalysis.h"
 #include "core/SampleFiles.h"
 #include "core/UpdateCheck.h"
+#include "engine/OpusFormat.h"
 #include "platform/Paths.h"
 #include "ui/FileChoosers.h"
 #include "ui/I18n.h"
@@ -73,6 +74,20 @@ juce::String releaseUrl()
     return latestReleaseUrl;
 }
 
+juce::String& jsReleaseUrlOverride()
+{
+    static juce::String url;
+    return url;
+}
+juce::String jsReleaseUrl()
+{
+    if (jsReleaseUrlOverride().isNotEmpty())
+        return jsReleaseUrlOverride();
+    if (const auto e = env ("LYNX_JS_RUNTIME_RELEASE_URL"); e.isNotEmpty() && platform::testMode())
+        return e;
+    return jsRuntimeReleaseUrl;
+}
+
 juce::File& checkBase()
 {
     static juce::File base;
@@ -81,6 +96,12 @@ juce::File& checkBase()
 juce::File settingsPath (const juce::String& name) { return checkBase() != juce::File() ? checkBase().getChildFile (name) : platform::settingsFile (name); }
 
 std::atomic<int>& consentAnswer()
+{
+    static std::atomic<int> a { -1 };
+    return a;
+}
+
+std::atomic<int>& jsConsentAnswer()
 {
     static std::atomic<int> a { -1 };
     return a;
@@ -737,6 +758,182 @@ bool removeOwnCopy()
     return true;
 }
 
+// --- the JavaScript runtime (round 190xc) --------------------------------------------------------------------------------
+juce::File ownJsRuntime() { return toolsFolder().getChildFile (fromUtf8 (jsRuntimeFileName (osName()))); }
+
+JsRuntime currentJsRuntime()
+{
+    if (ownJsRuntime().existsAsFile())
+        return { ownJsRuntime(), Source::own };
+    const auto name = fromUtf8 (jsRuntimeFileName (osName()));
+    juce::StringArray path;
+   #if JUCE_WINDOWS
+    path.addTokens (env ("PATH"), ";", "\"");
+   #else
+    path.addTokens (env ("PATH"), ":", "");
+   #endif
+    path.add (juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".deno").getChildFile ("bin").getFullPathName());
+    for (const auto& dir : path)
+        if (dir.trim().isNotEmpty() && juce::File::isAbsolutePath (dir.trim()))
+            if (const auto f = juce::File (dir.trim()).getChildFile (name); f.existsAsFile() && f != ownJsRuntime())
+                return { f, Source::found };
+    return {};
+}
+
+juce::String queryJsRuntimeVersion (const juce::File& program)
+{
+    ToolProcess p;
+    if (! p.start ({ program.getFullPathName(), "--version" }))
+        return {};
+    std::string out;
+    const auto started = juce::Time::getMillisecondCounter();
+    while (p.running())
+    {
+        out += p.read();
+        if (out.size() > 4096 || juce::Time::getMillisecondCounter() - started > 60000)
+        {
+            p.stop();
+            return {};
+        }
+        juce::Thread::sleep (20);
+    }
+    out += p.read();
+    return p.exitCode() == 0 ? fromUtf8 (jsRuntimeVersionFromOutput (out)) : juce::String();
+}
+
+juce::String installJsRuntimeBlocking (const std::function<bool()>& cancelled, const std::function<void (double)>& progress, bool onlyIfNewer)
+{
+    const std::lock_guard<std::mutex> lock (installLock());
+    if (offline::enabled())
+        return tr ("LYNX SHARE is in offline mode (LYNX_OFFLINE or --offline), so nothing is downloaded.");
+    const auto asset = jsRuntimeAssetFor (osName(), cpuName());
+    if (asset.empty())
+        return trd ("The JavaScript runtime has no release file for this computer.");
+    toolsFolder().createDirectory();
+    auto settings = loadSettings();
+    settings.jsLastCheckMs = juce::Time::currentTimeMillis();
+    saveSettings (settings); // (a failed check is not retried at every start: once a day)
+
+    juce::String json;
+    if (const auto error = fetchText (jsReleaseUrl(), 4 << 20, json, cancelled); error.isNotEmpty())
+        return error;
+    const auto releases = update::parseReleases (json.toStdString());
+    if (releases.empty())
+        return trd ("GitHub's answer about the JavaScript runtime's release could not be read.");
+    const auto& release = releases.front();
+    if (onlyIfNewer && ownJsRuntime().existsAsFile() && ! isNewer (release.tag, settings.jsInstalledTag))
+    {
+        logLine ("JavaScript runtime up to date: " + fromUtf8 (release.tag));
+        return {};
+    }
+    const update::Asset *file = nullptr, *sums = nullptr;
+    for (const auto& a : release.assets)
+    {
+        if (a.name == asset)
+            file = &a;
+        else if (a.name == jsRuntimeSumsAsset (asset))
+            sums = &a;
+    }
+    if (file == nullptr)
+        return trd ("The JavaScript runtime's release has no file for this computer ({0}).", { fromUtf8 (asset) });
+    // the checksum: the release's own file and GitHub's digest; both must agree when both are there, one is needed
+    std::string fromSums;
+    if (sums != nullptr)
+    {
+        juce::String sumsText;
+        if (const auto error = fetchText (fromUtf8 (sums->url), 64 << 10, sumsText, cancelled); error.isNotEmpty())
+            return error;
+        fromSums = checksumInText (sumsText.toStdString());
+    }
+    const auto fromDigest = sha256FromDigest (file->digest);
+    if (fromSums.empty() && fromDigest.empty())
+        return trd ("The JavaScript runtime's release has no checksum for {0}, so nothing was installed.", { fromUtf8 (asset) });
+    if (! fromSums.empty() && ! fromDigest.empty() && fromSums != fromDigest)
+        return trd ("The JavaScript runtime's release lists two different checksums for {0}, so nothing was installed.", { fromUtf8 (asset) });
+    const auto expected = fromSums.empty() ? fromDigest : fromSums;
+    const auto zip = toolsFolder().getChildFile (fromUtf8 (asset) + ".part");
+    if (const auto error = httpGet (fromUtf8 (file->url), zip, 300LL << 20, cancelled, progress, file->size); error.isNotEmpty())
+    {
+        zip.deleteFile();
+        return error;
+    }
+    const auto actual = sha256Of (zip);
+    if (! update::checksumMatches (expected, actual))
+    {
+        zip.deleteFile();
+        logLine ("JavaScript runtime checksum mismatch for " + fromUtf8 (asset) + ": expected " + fromUtf8 (expected) + ", got " + fromUtf8 (actual));
+        return trd ("The downloaded file does not match the release's SHA-256 checksum, so it was deleted and nothing was installed.");
+    }
+    // the one program out of the zip (by its name at the zip's top level; at most 600 MB unpacked)
+    const auto dest = ownJsRuntime();
+    const auto part = toolsFolder().getChildFile (dest.getFileName() + ".part");
+    juce::String error;
+    {
+        juce::ZipFile archive (zip);
+        const auto* entry = archive.getEntry (dest.getFileName());
+        if (entry == nullptr || entry->isSymbolicLink)
+            error = trd ("The JavaScript runtime's release file does not hold {0}.", { dest.getFileName() });
+        else if (entry->uncompressedSize <= 0 || entry->uncompressedSize > (juce::int64) 600 << 20)
+            error = trd ("The file is larger than expected.");
+        else
+        {
+            std::unique_ptr<juce::InputStream> in (archive.createStreamForEntry (*entry));
+            part.deleteFile();
+            juce::FileOutputStream out (part);
+            if (in == nullptr || ! out.openedOk())
+                error = tr ("can't write {0}", { part.getFullPathName() });
+            else
+            {
+                juce::HeapBlock<char> buffer (1 << 16);
+                juce::int64 written = 0;
+                for (int n; error.isEmpty() && (n = in->read (buffer, 1 << 16)) > 0;)
+                {
+                    written += n;
+                    if (written > entry->uncompressedSize || ! out.write (buffer, (std::size_t) n))
+                        error = trd ("The file is larger than expected.");
+                    else if (cancelled && cancelled())
+                        error = tr ("Cancelled");
+                }
+                out.flush();
+                if (error.isEmpty() && (written != entry->uncompressedSize || ! out.getStatus().wasOk()))
+                    error = tr ("can't write {0}", { part.getFullPathName() });
+            }
+        }
+    }
+    zip.deleteFile();
+    if (error.isNotEmpty())
+    {
+        part.deleteFile();
+        return error;
+    }
+   #if ! JUCE_WINDOWS
+    chmod (part.getFullPathName().toRawUTF8(), 0755);
+   #endif
+    if ((dest.existsAsFile() && ! dest.deleteFile()) || ! part.moveFileTo (dest))
+    {
+        part.deleteFile();
+        return tr ("can't write {0}", { dest.getFullPathName() });
+    }
+    settings = loadSettings();
+    settings.jsInstalledTag = release.tag;
+    settings.jsLastCheckMs = juce::Time::currentTimeMillis();
+    saveSettings (settings);
+    logLine ("installed JavaScript runtime " + fromUtf8 (release.tag) + " " + fromUtf8 (asset) + " sha256 " + fromUtf8 (actual));
+    return {};
+}
+
+bool removeOwnJsRuntime()
+{
+    const std::lock_guard<std::mutex> lock (installLock());
+    if (! ownJsRuntime().existsAsFile() || ! ownJsRuntime().deleteFile())
+        return false;
+    auto s = loadSettings();
+    s.jsInstalledTag.clear();
+    saveSettings (s);
+    logLine ("removed LYNX's copy of the JavaScript runtime");
+    return true;
+}
+
 namespace
 {
 // The install with a progress window (Cancel ends it at once; the thread winds down behind it)
@@ -744,9 +941,12 @@ class InstallJob final : private juce::Thread,
                          private juce::Timer
 {
 public:
-    explicit InstallJob (std::function<void (bool)> d) : juce::Thread ("LYNX downloader install"), done (std::move (d))
+    explicit InstallJob (std::function<void (bool)> d, bool javascript = false)
+        : juce::Thread ("LYNX downloader install"), done (std::move (d)), js (javascript)
     {
-        window = std::make_unique<juce::AlertWindow> (trd ("Install the downloader"), trd ("Getting the downloader from its official GitHub release..."),
+        window = std::make_unique<juce::AlertWindow> (js ? trd ("Install the JavaScript runtime") : trd ("Install the downloader"),
+                                                      js ? trd ("Getting the JavaScript runtime from its official GitHub release...")
+                                                         : trd ("Getting the downloader from its official GitHub release..."),
                                                       juce::MessageBoxIconType::NoIcon);
         window->addProgressBarComponent (shown);
         window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
@@ -768,7 +968,9 @@ public:
 private:
     void run() override
     {
-        error = installBlocking ([this] { return cancelled.load() || threadShouldExit(); }, [this] (double p) { progress = p; });
+        const auto stop = [this] { return cancelled.load() || threadShouldExit(); };
+        const auto shown = [this] (double p) { progress = p; };
+        error = js ? installJsRuntimeBlocking (stop, shown) : installBlocking (stop, shown);
     }
     void timerCallback() override
     {
@@ -779,8 +981,9 @@ private:
         window.reset();
         const auto ok = error.isEmpty() && ! cancelled.load();
         if (! ok && ! cancelled.load())
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, trd ("Install the downloader"),
-                                                    trd ("The downloader was not installed: {0}", { error }));
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, js ? trd ("Install the JavaScript runtime") : trd ("Install the downloader"),
+                                                    js ? trd ("The JavaScript runtime was not installed: {0}", { error })
+                                                       : trd ("The downloader was not installed: {0}", { error }));
         auto d = std::move (done);
         juce::MessageManager::callAsync ([this] { delete this; });
         if (d)
@@ -793,6 +996,7 @@ private:
     std::atomic<double> progress { -1.0 };
     std::atomic<bool> cancelled { false };
     juce::String error;
+    bool js = false;
 };
 
 juce::String consentText (bool found, const juce::String& foundPath)
@@ -818,7 +1022,61 @@ std::unique_ptr<juce::AlertWindow> makeConsentWindow (bool found, const juce::St
     w->setComponentID ("downloader.consent");
     return w;
 }
+
+std::unique_ptr<juce::AlertWindow> makeJsConsentWindow()
+{
+    auto text = trd ("This site needs a JavaScript runtime for the downloader.");
+    text << "\n\n"
+         << trd ("The JavaScript runtime is Deno: free, open-source software by a third party (licence: MIT). The downloader runs the site's scripts with it. It is not part of LYNX SHARE.")
+         << "\n\n"
+         << trd ("Install gets it from its official GitHub release, checks its SHA-256 checksum, keeps it in LYNX's tools folder and keeps it up to date.");
+    auto w = std::make_unique<juce::AlertWindow> (trd ("Install a JavaScript runtime?"), text, juce::MessageBoxIconType::QuestionIcon);
+    w->addButton (trd ("Install"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton (trd ("Open official page"), 2);
+    w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w->setComponentID ("downloader.jsConsent");
+    return w;
+}
 } // namespace
+
+void installJsRuntimeWithProgress (std::function<void (bool ok)> done)
+{
+    if (offline::enabled())
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, trd ("Install the JavaScript runtime"),
+                                                tr ("LYNX SHARE is in offline mode (LYNX_OFFLINE or --offline), so nothing is downloaded."));
+        if (done)
+            done (false);
+        return;
+    }
+    new InstallJob (std::move (done), true); // (deletes itself)
+}
+
+void offerJsRuntime (std::function<void (bool installed)> then)
+{
+    auto answered = [then] (int choice) {
+        if (choice == 2)
+        {
+            juce::URL (jsRuntimePage).launchInDefaultBrowser();
+            then (false);
+            return;
+        }
+        if (choice != 1)
+        {
+            then (false);
+            return;
+        }
+        installJsRuntimeWithProgress ([then] (bool ok) { then (ok && ownJsRuntime().existsAsFile()); });
+    };
+    if (const auto preset = jsConsentAnswer().exchange (-1); preset >= 0)
+    {
+        answered (preset);
+        return;
+    }
+    auto* w = makeJsConsentWindow().release();
+    w->enterModalState (true, juce::ModalCallbackFunction::create (answered), true);
+    keepAboveMainWindow (*w);
+}
 
 void installWithProgress (std::function<void (bool ok)> done)
 {
@@ -898,16 +1156,25 @@ private:
             return;
         }
         stopTimer();
-        if (! updateDue (loadSettings(), ownProgram().existsAsFile(), juce::Time::currentTimeMillis()))
+        const auto s = loadSettings();
+        const auto now = juce::Time::currentTimeMillis();
+        if (! updateDue (s, ownProgram().existsAsFile(), now) && ! jsRuntimeUpdateDue (s, ownJsRuntime().existsAsFile(), now))
             return;
         startThread (juce::Thread::Priority::background);
     }
     void run() override
     {
         // the song started meanwhile: the download stops and the next start tries again
-        const auto error = installBlocking ([this] { return threadShouldExit() || (busy && busy()); }, {}, true);
-        if (error.isNotEmpty())
-            logLine ("automatic update: " + error);
+        const auto stop = [this] { return threadShouldExit() || (busy && busy()); };
+        const auto s = loadSettings();
+        const auto now = juce::Time::currentTimeMillis();
+        if (updateDue (s, ownProgram().existsAsFile(), now))
+            if (const auto error = installBlocking (stop, {}, true); error.isNotEmpty())
+                logLine ("automatic update: " + error);
+        // (round 190xc: LYNX's copy of the JavaScript runtime, the same rule)
+        if (! stop() && jsRuntimeUpdateDue (loadSettings(), ownJsRuntime().existsAsFile(), now))
+            if (const auto error = installJsRuntimeBlocking (stop, {}, true); error.isNotEmpty())
+                logLine ("automatic update of the JavaScript runtime: " + error);
     }
 
     std::function<bool()> busy; // (atomic reads of the transport: any thread)
@@ -942,6 +1209,7 @@ juce::String messageFor (ErrorKind kind, const juce::String& line)
         case ErrorKind::tooLarge: return tr ("The file is larger than 1 GB.");
         case ErrorKind::noFormat: return trd ("This page offers no audio LYNX can open.");
         case ErrorKind::network: return tr ("no connection");
+        case ErrorKind::jsRuntime: return trd ("This site needs a JavaScript runtime for the downloader.");
         case ErrorKind::other: break;
     }
     return line.isNotEmpty() ? trd ("The downloader stopped: {0}", { line.substring (0, 300) }) : trd ("The downloader stopped without saving a file.");
@@ -974,14 +1242,12 @@ Result download (const Tool& tool, const juce::String& url, const juce::File& fo
         ~Clean() { f.deleteRecursively(); }
     } clean { work };
 
-    juce::StringArray args { tool.program.getFullPathName() };
-    for (const auto& a : downloadArguments (url.toStdString(), work.getFullPathName().toStdString(), decodesM4a(), maxFileBytes))
-        args.add (fromUtf8 (a));
-    ToolProcess p;
-    if (! p.start (args))
-        return fail (ErrorKind::other, trd ("The downloader could not be started: {0}", { tool.program.getFullPathName() }));
-    std::string output, pending, savedPath;
+    // (round 190xc: LYNX's copy of the JavaScript runtime goes to the downloader by path; an old downloader that doesn't
+    // know the option runs again without it)
+    auto jsRuntime = ownJsRuntime().existsAsFile() ? ownJsRuntime().getFullPathName().toStdString() : std::string();
     const auto started = juce::Time::currentTimeMillis();
+    std::string output, pending, savedPath;
+    int exitCode = -1;
     const auto consume = [&] (const std::string& chunk) {
         pending += chunk;
         for (auto nl = pending.find_first_of ("\r\n"); nl != std::string::npos; nl = pending.find_first_of ("\r\n"))
@@ -1003,29 +1269,51 @@ Result download (const Tool& tool, const juce::String& url, const juce::File& fo
         if (pending.size() > maxOutputChars) // (a line without an end)
             pending.erase (0, pending.size() - maxOutputChars);
     };
-    while (p.running())
+    for (int attempt = 0; attempt < 2; ++attempt)
     {
-        consume (p.read());
-        if (cancelled && cancelled())
+        output.clear();
+        pending.clear();
+        savedPath.clear();
+        juce::StringArray args { tool.program.getFullPathName() };
+        for (const auto& a : downloadArguments (url.toStdString(), work.getFullPathName().toStdString(), decodesM4a(), maxFileBytes, jsRuntime))
+            args.add (fromUtf8 (a));
+        ToolProcess p;
+        if (! p.start (args))
+            return fail (ErrorKind::other, trd ("The downloader could not be started: {0}", { tool.program.getFullPathName() }));
+        while (p.running())
         {
-            p.stop();
-            return fail (ErrorKind::none, tr ("Cancelled"));
+            consume (p.read());
+            if (cancelled && cancelled())
+            {
+                p.stop();
+                return fail (ErrorKind::none, tr ("Cancelled"));
+            }
+            if (juce::Time::currentTimeMillis() - started > maxRunMs)
+            {
+                p.stop();
+                return fail (ErrorKind::other, trd ("The downloader took more than 30 minutes, so it was stopped."));
+            }
+            juce::Thread::sleep (50);
         }
-        if (juce::Time::currentTimeMillis() - started > maxRunMs)
-        {
-            p.stop();
-            return fail (ErrorKind::other, trd ("The downloader took more than 30 minutes, so it was stopped."));
-        }
-        juce::Thread::sleep (50);
+        consume (p.read() + "\n");
+        exitCode = p.exitCode();
+        if (exitCode == 0 || jsRuntime.empty() || ! refusedJsRuntimeOption (output))
+            break;
+        logLine ("the downloader does not know --js-runtimes: running it again without");
+        jsRuntime.clear();
     }
-    consume (p.read() + "\n");
     std::string errorLine;
-    const auto kind = classifyError (output, &errorLine);
-    if (p.exitCode() != 0 || savedPath.empty())
+    auto kind = classifyError (output, &errorLine);
+    if (exitCode != 0 || savedPath.empty())
     {
-        logLine ("download failed (exit " + juce::String (p.exitCode()) + "): " + fromUtf8 (errorLine));
+        logLine ("download failed (exit " + juce::String (exitCode) + "): " + fromUtf8 (errorLine));
+        // (round 190xc: the site needs a JavaScript runtime and LYNX has none to give: the panel offers one)
+        if (needsJsRuntime (output) && ! ownJsRuntime().existsAsFile())
+            kind = ErrorKind::jsRuntime;
         return fail (kind == ErrorKind::none ? ErrorKind::other : kind, messageFor (kind == ErrorKind::none ? ErrorKind::other : kind, fromUtf8 (errorLine)));
     }
+    if (needsJsRuntime (output))
+        logLine ("the downloader asked for a JavaScript runtime (the file was saved anyway)");
     const juce::File got (fromUtf8 (savedPath));
     if (! got.existsAsFile() || ! got.isAChildOf (work))
         return fail (ErrorKind::other, trd ("The downloader stopped without saving a file."));
@@ -1033,7 +1321,8 @@ Result download (const Tool& tool, const juce::String& url, const juce::File& fo
     // what came: a format LYNX opens as it is, else converted with the user's ffmpeg
     auto ext = got.getFileExtension().trimCharactersAtStart (".").toLowerCase();
     auto audio = got;
-    const auto opensAsIs = isSampleExtension (ext.toStdString()) && ext != "speech" && ext != "ncw" && ((ext != "m4a" && ext != "aac") || decodesM4a());
+    const auto opensAsIs = (isSampleExtension (ext.toStdString()) && ext != "speech" && ext != "ncw" && ((ext != "m4a" && ext != "aac") || decodesM4a()))
+                           || ((ext == "webm" || ext == "mkv") && isAudioOnlyMatroska (got)); // (round 190xc: Opus / Vorbis in WebM)
     if (! opensAsIs)
     {
         const auto ffmpeg = findFfmpeg();
@@ -1072,7 +1361,8 @@ Result download (const Tool& tool, const juce::String& url, const juce::File& fo
     auto name = juce::File::createLegalFileName (audio.getFileNameWithoutExtension());
     if (name.isEmpty())
         name = "download";
-    const auto agrees = ext == signature || (signature == "aiff" && ext == "aif") || (signature == "m4a" && ext == "aac") || (signature == "aac" && ext == "m4a");
+    const auto agrees = ext == signature || (signature == "aiff" && ext == "aif") || (signature == "m4a" && ext == "aac") || (signature == "aac" && ext == "m4a")
+                        || (signature == "ogg" && (ext == "opus" || ext == "oga")) || (signature == "webm" && (ext == "weba" || ext == "mka" || ext == "mkv"));
     const auto finalExt = "." + (agrees ? ext : signature);
     const auto dest = folder.getNonexistentChildFile (name, finalExt, false);
     if (! audio.moveFileTo (dest))
@@ -1147,6 +1437,36 @@ public:
             saveSettings (st);
         };
         add (autoUpdate);
+        // round 190xc: the JavaScript runtime the downloader needs for some sites (Deno)
+        add (jsTitle);
+        jsTitle.setComponentID ("downloader.jsTitle");
+        settingsui::styleNote (jsIntro, trd ("Some sites need a JavaScript runtime for the downloader. It is Deno: free, open-source software by a third party (licence: MIT), not part of LYNX SHARE. LYNX offers it when a site needs it."));
+        add (jsIntro);
+        for (auto* l : { &jsStatusCaption, &jsPathCaption })
+            add (settingsui::styleLabel (*l, {}, false));
+        jsStatusCaption.setText (trd ("Status"), juce::dontSendNotification);
+        jsPathCaption.setText (trd ("Program"), juce::dontSendNotification);
+        for (auto* l : { &jsStatusValue, &jsPathValue })
+        {
+            settingsui::styleLabel (*l, {}, true);
+            l->setMinimumHorizontalScale (1.0f);
+            add (*l);
+        }
+        button (jsInstallButton, "jsInstall", [this] {
+            installJsRuntimeWithProgress ([safe = juce::Component::SafePointer<DownloaderPage> (this)] (bool) {
+                if (safe != nullptr)
+                    safe->refresh (true);
+            });
+        });
+        button (jsRemoveButton, "jsRemove", [this] {
+            removeOwnJsRuntime();
+            refresh (true);
+        });
+        button (jsPageButton, "jsOfficial", [] { juce::URL (jsRuntimePage).launchInDefaultBrowser(); });
+        jsRemoveButton.setButtonText (trd ("Remove"));
+        jsPageButton.setButtonText (trd ("Open official page"));
+        jsInstallButton.setTooltip (trd ("Gets the newest release of Deno from its official GitHub release, checked against its SHA-256 checksum"));
+        jsRemoveButton.setTooltip (trd ("Deletes LYNX's copy of the JavaScript runtime from the tools folder"));
         settingsui::styleNote (privacy, trd ("LYNX only contacts github.com for the downloader once you installed it, or when you choose Install or Update now. Offline mode stops it."));
         add (privacy);
         refresh (true);
@@ -1157,6 +1477,8 @@ public:
         stopTimer();
         if (versionThread != nullptr)
             versionThread->waitForThreadToExit (65000);
+        if (jsVersionThread != nullptr)
+            jsVersionThread->waitForThreadToExit (65000);
     }
 
     int layout (int width) override
@@ -1204,6 +1526,24 @@ public:
                 clearButton.setBounds (r.removeFromLeft (theme::font (theme::type::body).getStringWidth (clearButton.getButtonText()) + 28));
         }
         autoUpdate.setBounds (row (updatesCaption, 26));
+        // the JavaScript runtime (round 190xc)
+        y += 10;
+        jsTitle.setBounds (x, y, w, 30);
+        y += 34;
+        jsIntro.setBounds (x, y, w, noteHeight (jsIntro));
+        y = jsIntro.getBottom() + 6;
+        jsStatusValue.setBounds (row (jsStatusCaption));
+        jsPathValue.setBounds (row (jsPathCaption));
+        {
+            auto r = juce::Rectangle<int> (x + labelW, y, w - labelW, 28);
+            y += 34;
+            for (auto* b : { &jsInstallButton, &jsRemoveButton, &jsPageButton })
+                if (b->isVisible())
+                {
+                    b->setBounds (r.removeFromLeft (theme::font (theme::type::body).getStringWidth (b->getButtonText()) + 28));
+                    r.removeFromLeft (8);
+                }
+        }
         y += 4;
         privacy.setBounds (x, y, w, noteHeight (privacy));
         return privacy.getBottom() + 14;
@@ -1240,7 +1580,50 @@ private:
         installButton.setEnabled (! offline);
         if (queryAgain || tool.program != versionOf)
             startVersionQuery (tool.program);
+        // the JavaScript runtime
+        const auto js = currentJsRuntime();
+        const auto jsOwn = js.source == Source::own;
+        if (! js.ready())
+            jsStatusValue.setText (trd ("Not installed. LYNX offers it when a site needs it."), juce::dontSendNotification);
+        else
+        {
+            const auto v = jsVersion.isNotEmpty() ? jsVersion : (jsOwn && ! st.jsInstalledTag.empty() ? fromUtf8 (st.jsInstalledTag).trimCharactersAtStart ("v") : juce::String ("..."));
+            jsStatusValue.setText (jsOwn ? trd ("LYNX's copy, version {0}", { v }) : trd ("Found on this computer, version {0}", { v }), juce::dontSendNotification);
+        }
+        jsPathValue.setText (js.program.getFullPathName(), juce::dontSendNotification);
+        jsInstallButton.setButtonText (jsOwn ? trd ("Update now") : trd ("Install"));
+        jsInstallButton.setEnabled (! offline);
+        jsRemoveButton.setVisible (jsOwn);
+        if (queryAgain || js.program != jsVersionOf)
+            startJsVersionQuery (js.program);
         resized();
+    }
+
+    void startJsVersionQuery (const juce::File& program)
+    {
+        jsVersionOf = program;
+        jsVersion.clear();
+        if (! program.existsAsFile() || (jsVersionThread != nullptr && jsVersionThread->isThreadRunning()))
+            return;
+        struct Query final : public juce::Thread
+        {
+            juce::Component::SafePointer<DownloaderPage> page;
+            juce::File program;
+            Query (DownloaderPage& p, juce::File f) : juce::Thread ("LYNX JavaScript runtime version"), page (&p), program (std::move (f)) {}
+            void run() override
+            {
+                const auto v = queryJsRuntimeVersion (program);
+                juce::MessageManager::callAsync ([safe = page, v, f = program] {
+                    if (safe != nullptr && safe->jsVersionOf == f)
+                    {
+                        safe->jsVersion = v.isNotEmpty() ? v : trd ("unknown (it did not start)");
+                        safe->refresh (false);
+                    }
+                });
+            }
+        };
+        jsVersionThread = std::make_unique<Query> (*this, program);
+        jsVersionThread->startThread (juce::Thread::Priority::low);
     }
 
     void startVersionQuery (const juce::File& program)
@@ -1293,6 +1676,13 @@ private:
     juce::File versionOf;
     juce::String version;
     std::unique_ptr<juce::Thread> versionThread;
+    // round 190xc: the JavaScript runtime
+    settingsui::SectionTitle jsTitle { trd ("Helper: JavaScript runtime") };
+    juce::Label jsIntro, jsStatusCaption, jsStatusValue, jsPathCaption, jsPathValue;
+    juce::TextButton jsInstallButton, jsRemoveButton, jsPageButton;
+    juce::File jsVersionOf;
+    juce::String jsVersion;
+    std::unique_ptr<juce::Thread> jsVersionThread;
 };
 } // namespace
 
@@ -1314,6 +1704,9 @@ void setEnvForCheck (const char* name, const juce::String& value)
    #endif
 }
 void answerConsentForCheck (int answer) { consentAnswer() = answer; }
+void answerJsConsentForCheck (int answer) { jsConsentAnswer() = answer; }
+void setJsReleaseUrlForCheck (const juce::String& url) { jsReleaseUrlOverride() = url; }
+std::unique_ptr<juce::Component> makeJsConsentForShot() { return makeJsConsentWindow(); }
 int runningProcessesForCheck() { return runningCount().load(); }
 
 std::unique_ptr<juce::Component> makeConsentForShot (bool found, const juce::String& foundPath) { return makeConsentWindow (found, foundPath); }
@@ -1350,10 +1743,37 @@ bool runFakeIfAsked (const juce::String& commandLine, int& exitCode)
     // the record of what it was given (the check compares the link: one argument, as pasted)
     if (const auto record = env ("LYNX_FAKE_DOWNLOADER_ARGS"); record.isNotEmpty())
         juce::File (record).replaceWithText (args.joinIntoString ("\n"));
+    if (args.size() == 1 && args[0] == "--version") // (round 190xc: asked as the JavaScript runtime)
+    {
+        say ("deno 2.9.8 (stable, release, x86_64-unknown-linux-gnu)");
+        say ("v8 14.0.0");
+        exitCode = 0;
+        return true;
+    }
     if (args.contains ("--version"))
     {
         say ("2026.12.06");
         exitCode = 0;
+        return true;
+    }
+    // round 190xc: the JavaScript runtime. "jsruntime": a site that needs one (it works once LYNX hands over a runtime that
+    // exists); "oldjs": a downloader from before --js-runtimes
+    const auto jsAt = args.indexOf ("--js-runtimes");
+    if (mode == "oldjs" && jsAt >= 0)
+    {
+        say ("Usage: yt-dlp [OPTIONS] URL [URL...]");
+        say ("");
+        say ("yt-dlp: error: no such option: --js-runtimes");
+        exitCode = 2;
+        return true;
+    }
+    if (mode == "jsruntime" && ! (jsAt >= 0 && args[jsAt + 1].unquoted().startsWith ("deno:")
+                                  && juce::File (args[jsAt + 1].unquoted().fromFirstOccurrenceOf ("deno:", false, false)).existsAsFile()))
+    {
+        say ("[generic] Extracting URL: " + args[args.size() - 1].unquoted());
+        say ("WARNING: [generic] No supported JavaScript runtime could be found. Only deno is enabled by default; to use another runtime add  --js-runtimes RUNTIME[:PATH]  to your command/config.");
+        say ("ERROR: [generic] Requested format is not available. Use --list-formats for a list of available formats");
+        exitCode = 1;
         return true;
     }
     if (mode == "extractor")

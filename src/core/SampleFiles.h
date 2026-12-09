@@ -16,7 +16,9 @@ namespace lynx
 // (".m4a" / ".aac": AAC in MPEG-4 or ADTS, and Apple Lossless in .m4a; round 190ud, issue #375. LYNX has no decoder of its
 // own for them: macOS reads them with the system's Core Audio, Windows with Media Foundation, Linux with the ffmpeg the
 // user installed; ui/VideoMedia isCompressedSoundFile, engine/SampleLibrary)
-inline constexpr std::array<std::string_view, 11> sampleFileExtensions { "wav", "aif", "aiff", "flac", "ogg", "mp3", "wv", "speech", "ncw", "m4a", "aac" };
+// (".opus", ".weba", ".mka": Ogg Opus and WebM / Matroska audio, LYNX's own reader on every OS, engine/OpusFormat; round
+// 190xc. A ".webm" / ".mkv" with no video track counts as a sample too: SampleLibrary::isSampleFile looks inside)
+inline constexpr std::array<std::string_view, 14> sampleFileExtensions { "wav", "aif", "aiff", "flac", "ogg", "mp3", "wv", "speech", "ncw", "m4a", "aac", "opus", "weba", "mka" };
 
 // `extension` (with or without its dot, any case) is one the system's decoder reads for the sample library (M4A / AAC)
 inline bool isSystemDecodedExtension (std::string_view extension)

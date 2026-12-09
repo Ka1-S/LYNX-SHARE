@@ -167,7 +167,8 @@ std::string archiveDownloadUrl (const std::string& identifier, const std::string
 // The file name a download is saved as: the link's last path part, percent-decoded, without characters file systems
 // refuse, at most 120 characters; "download.<ext>" when nothing is left. `fallbackExt` without the dot.
 std::string fileNameForLink (const std::string& url, const std::string& fallbackExt = "wav");
-// What the first bytes of a file say it is: "wav", "aiff", "flac", "ogg", "mp3", "m4a", "wv", or "" (not audio: an HTML
+// What the first bytes of a file say it is: "wav", "aiff", "flac", "ogg", "mp3", "m4a", "wv", "webm" (WebM / Matroska: its
+// tracks are looked at by engine/OpusFormat), or "" (not audio: an HTML
 // page, an error text...). A downloaded file that isn't audio is not kept.
 std::string audioSignature (const unsigned char* bytes, std::size_t count);
 

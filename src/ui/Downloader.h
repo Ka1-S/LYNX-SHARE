@@ -78,6 +78,30 @@ void stopAutomaticUpdate(); // (app shutdown)
 // The downloader's version ("2026.12.06"), or "" (it doesn't start). Blocking (up to 60 s): a worker thread's call.
 juce::String queryVersion (const juce::File& program);
 
+// --- the JavaScript runtime (round 190xc; core/Downloader.h) ---------------------------------------------------------------
+// LYNX's copy (the tools folder) first, else one found on the computer (PATH, ~/.deno/bin). Only LYNX's copy is handed to
+// the downloader by path; one found in PATH the downloader finds itself.
+struct JsRuntime
+{
+    juce::File program;
+    Source source = Source::none; // own or found
+    bool ready() const { return source != Source::none && program.existsAsFile(); }
+};
+juce::File ownJsRuntime();
+JsRuntime currentJsRuntime();
+// Installs or updates LYNX's copy from Deno's official GitHub release: the zip for this computer, checked against the
+// release's "<zip>.sha256sum" and GitHub's own digest of it (both when there are both; one of them at least), the program
+// taken out of it into the tools folder. Blocking. "" or the reason.
+juce::String installJsRuntimeBlocking (const std::function<bool()>& cancelled = {}, const std::function<void (double)>& progress = {}, bool onlyIfNewer = false);
+// The same with a progress window (Cancel)
+void installJsRuntimeWithProgress (std::function<void (bool ok)> done = {});
+bool removeOwnJsRuntime();
+// "2.9.8", or "" (it doesn't start). Blocking (up to 60 s).
+juce::String queryJsRuntimeVersion (const juce::File& program);
+// The offer when the downloader said a site needs a JavaScript runtime: "Install a JavaScript runtime?" (Install / Open
+// official page / Cancel); `then(true)` once it is installed
+void offerJsRuntime (std::function<void (bool installed)> then);
+
 // --- a download (blocking: a worker thread's job) -----------------------------------------------------------------------
 struct Result
 {
@@ -109,8 +133,15 @@ juce::String installBlocking (const std::function<bool()>& cancelled = {}, const
 std::unique_ptr<juce::Component> makeConsentForShot (bool found, const juce::String& foundPath = {});
 std::unique_ptr<juce::Component> makeProgressForShot (double fraction);
 void answerConsentForCheck (int answer);
+// The JavaScript runtime's offer, answered at once the same way (1 Install, 2 Open official page, 0 Cancel; -1 = show it)
+void answerJsConsentForCheck (int answer);
+// Deno's release list's address (a local server in the check; "" = GitHub's)
+void setJsReleaseUrlForCheck (const juce::String& url);
+std::unique_ptr<juce::Component> makeJsConsentForShot();
 // LYNX itself as a stand-in downloader (the check: no network, no third-party program): when LYNX_FAKE_DOWNLOADER is
-// set ("ok", "extractor", "hang", "flood", "webm"), the process acts as the downloader would for the arguments above
+// set ("ok", "extractor", "hang", "flood", "webm"; "jsruntime": needs --js-runtimes with a program
+// that exists, else says a JavaScript runtime is missing; "oldjs": refuses --js-runtimes as an old downloader does; round
+// 190xc), the process acts as the downloader would for the arguments above
 // and returns true with the exit code. Called first thing at start.
 bool runFakeIfAsked (const juce::String& commandLine, int& exitCode);
 // The process runner's own count of started and still-running processes (the check: Cancel left none)

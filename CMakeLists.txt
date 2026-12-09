@@ -361,6 +361,7 @@ add_library(lynx_core STATIC
     src/core/DirectWave.cpp
     src/core/DirectWaveState.cpp
     src/core/OggVorbis.cpp
+    src/core/OpusDecode.cpp
     src/core/BeepMap.cpp
     src/core/Sawer.cpp
     src/core/Inflate.cpp
@@ -540,6 +541,17 @@ target_compile_options(vorbis_decoder PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:-ff
     $<IF:$<C_COMPILER_ID:MSVC>,/FI${CMAKE_CURRENT_SOURCE_DIR}/third_party/vorbis/include/lynx_vorbis_prefix.h,-include${CMAKE_CURRENT_SOURCE_DIR}/third_party/vorbis/include/lynx_vorbis_prefix.h>)
 target_link_libraries(lynx_core PUBLIC vorbis_decoder)
 
+# libopus 1.5.2 (BSD; third_party/opus, the release's float sources without SIMD, DNN or demos; round 190xc) for Ogg
+# Opus (.opus) and WebM / Matroska audio (core/OpusDecode): the downloader's Opus pages need no ffmpeg. The encoder
+# sources are only linked by the tests (they make the Opus test files).
+file(GLOB OPUS_SOURCES third_party/opus/celt/*.c third_party/opus/silk/*.c third_party/opus/silk/float/*.c third_party/opus/src/*.c)
+add_library(opus_codec STATIC ${OPUS_SOURCES})
+target_include_directories(opus_codec PUBLIC third_party/opus/include
+    PRIVATE third_party/opus/celt third_party/opus/silk third_party/opus/silk/float third_party/opus/src third_party/opus)
+target_compile_definitions(opus_codec PRIVATE OPUS_BUILD USE_ALLOCA PACKAGE_VERSION="1.5.2" $<$<NOT:$<C_COMPILER_ID:MSVC>>:HAVE_LRINTF=1 HAVE_LRINT=1>)
+target_compile_options(opus_codec PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:-w -fvisibility=hidden>)
+target_link_libraries(lynx_core PUBLIC opus_codec)
+
 # Developer-only executables. Both default ON (CI and the release builds use them); a package build from source can
 # switch them off to skip their links: -DLYNX_BUILD_TESTS=OFF -DLYNX_BUILD_TOOLS=OFF (issue #368). The app is unaffected.
 option(LYNX_BUILD_TESTS "Build the test executables (lynx_tests, lynx_remote_*_tests, lynx_crossclipboard_tests) and register them with ctest" ON)
@@ -654,6 +666,7 @@ if(LYNX_BUILD_APP)
     src/engine/WavPackFormat.cpp
     src/engine/NcwFormat.cpp
     src/engine/Mp3Format.cpp
+    src/engine/OpusFormat.cpp
         src/engine/ProjectFile.cpp
         src/engine/ProjectDowngrade.cpp
         src/engine/ProjectPackage.cpp

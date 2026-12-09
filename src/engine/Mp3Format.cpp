@@ -2,6 +2,7 @@
 
 #include "core/Mp3Decoder.h"
 #include "engine/NcwFormat.h"
+#include "engine/OpusFormat.h"
 
 namespace lynx
 {
@@ -91,5 +92,6 @@ void registerAudioFormats (juce::AudioFormatManager& formats)
     formats.registerFormat (new Mp3AudioFormat(), false);
     formats.registerBasicFormats();
     formats.registerFormat (new NcwAudioFormat(), false); // Kontakt's NCW samples (round 190ii, issue #149)
+    formats.registerFormat (new OpusAudioFormat(), false); // Ogg Opus, WebM / Matroska audio (round 190xc)
 }
 } // namespace lynx
