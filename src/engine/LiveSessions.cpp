@@ -3519,7 +3519,7 @@ void LiveSessionManager::addChat (ChatLine line)
     while (chat.size() > live::chatKeep)
         chat.pop_front();
     if (! line.mine)
-        ++unread;
+        unread = std::min (unread + 1, (int) chat.size()); // (round 190xf: never more than the lines kept)
     if (onChat)
         onChat (line);
     if (onChange)

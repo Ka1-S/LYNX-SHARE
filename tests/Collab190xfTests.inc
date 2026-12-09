@@ -139,7 +139,12 @@ TEST (collab190xf_commits_arrive_in_order_once)
     }
     CHECK (authority.revision() == 6);
     // in order: each moves the replica one revision
-    CHECK (! guest.onCommit (commits[0], working).gap && guest.revision() == 1);
+    {
+        auto first = guest.onCommit (commits[0], working);
+        CHECK (! first.gap && guest.revision() == 1);
+        if (first.working)
+            working = *first.working;
+    }
     // the same commit again (a duplicate on the way): nothing changes
     CHECK (! guest.onCommit (commits[0], working).gap && guest.revision() == 1);
     // one missing (2 skipped): the replica says so (the manager asks for a fresh snapshot) and does not apply it

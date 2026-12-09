@@ -170,7 +170,7 @@ if restart_ms is not None:
 for name in ("robust.txt", "rtt.txt"):
     p = os.path.join(d, name)
     if os.path.exists(p): run[name[:-4]] = open(p).read()[-3000:]
-ended = sorted(c for c, v in per.items() if v["ended"])
+ended = sorted(c for c, es in ev.items() if any(e.get("ev") == "inactive" for e in es))  # (the end after the run is the normal one)
 rss_ok = all((not v["rss"]) or ((v["rss"]["last_mb"] - v["rss"]["first_mb"]) <= max(12.0, 0.10 * v["rss"]["first_mb"]) and v["rss"]["slope_mb_per_min"] <= 1.0)
              for v in per.values())
 reasons = []

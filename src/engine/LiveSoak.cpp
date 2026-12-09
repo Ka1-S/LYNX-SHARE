@@ -286,6 +286,9 @@ int runSoak (const juce::StringArray& args)
     double lastStat = 0;
     auto pumpOnce = [&] {
         live->pump();
+        // what the message loop does in the app (this mode runs without one): the racks each edit's publish replaced
+        // are freed (round 190xf: without this the soak measured them, ~5 MB/min, as the session's own growth)
+        engine.freeRetiredRacks();
         if (live->getState() != lastState || live->getStatus() != lastStatus)
         {
             lastState = live->getState();
@@ -840,7 +843,10 @@ int runCheck (const juce::StringArray& args)
         while (juce::Time::getMillisecondCounter() < until)
         {
             for (auto& p : peers)
+            {
                 p->live->pump();
+                p->engine->freeRetiredRacks(); // (the app's message loop does this)
+            }
             if (done())
                 return true;
             juce::Thread::sleep (3);
@@ -961,6 +967,8 @@ int runCheck (const juce::StringArray& args)
         for (auto& p : peers)
             trimmed = trimmed && p->live->getChat().size() == live::chatKeep && p->live->getChat().front().text == "t 21" && p->live->getChat().back().text == "t 320";
         check (trimmed, "chat: every copy keeps the last 300 lines (t 21 ... t 320)");
+        check (lia.live->unreadChat() <= (int) lia.live->getChat().size() && host.live->unreadChat() <= (int) host.live->getChat().size(),
+               "chat: the unread count never passes the lines kept (" + juce::String (lia.live->unreadChat()) + ")");
     }
 
     // 5. a line typed while the connection is down goes out when it is back (the drop as a relay restart: 4004)
@@ -1010,10 +1018,14 @@ int runCheck (const juce::StringArray& args)
     check (back && arrived, "chat: the line Ana typed while reconnecting reached Lia");
     check (ana.live->hasChannel (ana.live->hostRelayPeer()) && ana.live->getStats().channelsOpened == 2, "Ana's new connection has a new channel");
 
-    // 6. a peer with the code that was never let in: what it sends is dropped before it is read
+    // 6. a peer with the code that was never let in: what it sends is dropped before it is read (Rui leaves first: a
+    // room holds 4 connections)
+    rui.live->leave();
+    check (pumpUntil ([&] { return ! rui.live->isActive(); }, 15000), "Rui left (room for one more connection)");
+    pumpUntil ([] { return false; }, 1500); // (the relay frees his place when his socket closes)
     {
-        int before[4];
-        for (int k = 0; k < 4; ++k)
+        int before[3];
+        for (int k = 0; k < 3; ++k)
             before[k] = peers[(std::size_t) k]->live->getStats().droppedUnadmitted;
         const auto rev = host.live->revision();
         const auto invite = livecrypto::parseCode (code.toStdString());
@@ -1023,7 +1035,7 @@ int runCheck (const juce::StringArray& args)
         livelink::Connection link;
         link.open ((ws + "/v1/rooms/" + u8 (invite->room) + "/ws").toStdString(), keys.relayToken, "LYNX-SHARE/raw-peer");
         livecrypto::Sealer sealer (keys.key);
-        pumpUntil ([&] { return link.isOpen(); }, 10000);
+        check (pumpUntil ([&] { return link.isOpen(); }, 10000), "the raw peer is in the room (the relay let it connect with the token)");
         auto sendPlain = [&] (const std::vector<std::uint8_t>& plain, std::uint8_t kind) {
             const auto sealed = sealer.seal (plain);
             std::vector<std::uint8_t> frame { 0, kind };
@@ -1047,19 +1059,20 @@ int runCheck (const juce::StringArray& args)
         link.close();
         juce::String counts;
         bool all = true;
-        for (int k = 0; k < 4; ++k)
+        for (int k = 0; k < 3; ++k)
         {
             const auto now = peers[(std::size_t) k]->live->getStats().droppedUnadmitted - before[k];
             counts << peers[(std::size_t) k]->name << " " << now << " ";
             all = all && now >= 5;
         }
         check (all, "5 frames from a peer never let in are dropped before JSON on every computer (" + counts.trim() + ")");
-        check (host.live->revision() == rev && allLive(), "the session goes on unchanged");
+        check (host.live->revision() == rev && host.live->getState() == S::live && ana.live->getState() == S::live && lia.live->getState() == S::live,
+               "the session goes on unchanged");
     }
 
     // 7. the host ends: the guests are told the host ended it (the relay's own close says nothing about the host)
     host.live->leave();
-    pumpUntil ([&] { return ! ana.live->isActive() && ! lia.live->isActive() && ! rui.live->isActive(); }, 15000);
+    pumpUntil ([&] { return ! ana.live->isActive() && ! lia.live->isActive(); }, 15000);
     check (ana.ended.joinIntoString ("|").contains ("The host ended the live session"), "a guest is told the host ended: " + ana.ended.joinIntoString ("|"));
     dir.deleteRecursively();
     line (failures == 0 ? "RESULT OK" : "RESULT FAIL (" + juce::String (failures) + ")");

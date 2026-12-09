@@ -1135,7 +1135,8 @@ Commit Authority::commitPatch (std::uint32_t origin, std::uint32_t seq, Patch pa
         log.push_back (c);
         logSizes.push_back (commitBytes (log.back()));
         logBytes += logSizes.back();
-        if (log.size() > replayLimit)
+        // (round 190xf: by count and by bytes; the newest always stays)
+        while (log.size() > 1 && (log.size() > replayLimit || logBytes > replayBytesLimit))
         {
             logBytes -= logSizes.front();
             log.pop_front();
