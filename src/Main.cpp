@@ -460,6 +460,7 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "core/VocalPitch.h" // round 190xa (--round190xatest: LYNX Tune's scale)
 #include "core/OpusDecode.h" // round 190xc (--round190xctest: Opus / WebM test files)
 #include "engine/OpusFormat.h" // round 190xc
+#include "engine/Mp3Format.h" // round 190xc (registerAudioFormats)
 #include "core/Details190mv.h" // (round 190mv)
 #include "platform/CrashGuard.h"
 #include "platform/ChildHygiene.h"

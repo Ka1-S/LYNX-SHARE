@@ -105,6 +105,7 @@
         auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx-check190xc", "", false);
         folder.createDirectory();
 
+        const auto seconds = [] (const SampleData& s) { return s.sampleRate > 0 ? (double) s.left.size() / s.sampleRate : 0.0; };
         // 1. reading Opus and WebM
         const auto opusFile = folder.getChildFile ("tone.opus");
         opusFile.replaceWithData (round190xcOpusFixture().data(), round190xcOpusFixture().size());
@@ -119,32 +120,33 @@
             const auto asOgg = folder.getChildFile ("tone in ogg.ogg");
             opusFile.copyFileTo (asOgg);
             SampleLibrary library;
-            const auto viaLibrary = library.createReader (asOgg);
-            check ("Opus in a .ogg file opens through the sample library", viaLibrary != nullptr && viaLibrary->lengthInSamples == 24000);
+            const auto viaLibrary = library.load (asOgg.getFullPathName());
+            check ("Opus in a .ogg file loads through the sample library", viaLibrary != nullptr && seconds (*viaLibrary) > 0.49 && seconds (*viaLibrary) < 0.51,
+                   viaLibrary != nullptr ? juce::String (seconds (*viaLibrary)) : juce::String ("not loaded"));
         }
         SampleData loop;
         sampleanalysis::makeTestLoop (loop, 120.0, 8, 44100.0);
-        juce::MemoryOutputStream oggBytes;
+        juce::MemoryBlock oggBytes;
         {
             juce::OggVorbisAudioFormat vorbis;
             auto* stream = new juce::MemoryOutputStream (oggBytes, false);
             std::unique_ptr<juce::AudioFormatWriter> w (vorbis.createWriterFor (stream, 44100.0, 2, 16, {}, 8));
             if (w != nullptr)
             {
-                const float* chans[] = { loop.left.data(), loop.right.data() };
+                const float* chans[] = { loop.left.data(), loop.right.empty() ? loop.left.data() : loop.right.data() };
                 w->writeFromFloatArrays (chans, 2, (int) loop.left.size());
             }
             else
                 delete stream;
         }
-        const auto packets = opusdecode::testfiles::oggPackets (static_cast<const std::uint8_t*> (oggBytes.getData()), oggBytes.getDataSize());
+        const auto packets = opusdecode::testfiles::oggPackets (static_cast<const std::uint8_t*> (oggBytes.getData()), oggBytes.getSize());
         check ("JUCE's Vorbis encoder gave packets", packets.size() > 10, juce::String ((int) packets.size()));
         opusdecode::testfiles::Track vorbisTrack;
         vorbisTrack.codecId = "A_VORBIS";
         vorbisTrack.sampleRate = 44100.0;
         if (packets.size() > 3)
         {
-            vorbisTrack.codecPrivate = opusdecode::testfiles::xiphLaced ({ packets[0], packets[1], packets[2] });
+            vorbisTrack.codecPrivate = opusdecode::testfiles::xiphLaced (std::vector<std::vector<std::uint8_t>> { packets[0], packets[1], packets[2] });
             vorbisTrack.packets.assign (packets.begin() + 3, packets.end());
         }
         const auto writeFile = [] (const juce::File& f, const std::vector<std::uint8_t>& b) { return f.replaceWithData (b.data(), b.size()); };
@@ -162,18 +164,18 @@
             check (".opus, .weba and .mka are sample files", SampleLibrary::isSampleFile (opusFile) && SampleLibrary::isSampleFile (juce::File ("/x/a.weba"))
                                                                 && SampleLibrary::isSampleFile (juce::File ("/x/a.MKA")));
             SampleLibrary library;
-            const auto r = library.createReader (webm);
-            const auto expected = (juce::int64) loop.left.size();
-            check ("the WebM Vorbis loop opens at its length", r != nullptr && r->sampleRate == 44100.0 && r->numChannels == 2
-                                                                    && std::abs (r->lengthInSamples - expected) <= 2048,
-                   r != nullptr ? juce::String (r->lengthInSamples) + " of " + juce::String (expected) : juce::String ("no reader"));
+            const auto r = library.load (webm.getFullPathName());
+            const auto expected = seconds (loop);
+            check ("the WebM Vorbis loop loads at its length", r != nullptr && ! r->right.empty() && std::abs (seconds (*r) - expected) < 0.05,
+                   r != nullptr ? juce::String (seconds (*r)) + " s of " + juce::String (expected) : juce::String ("not loaded"));
             check ("a damaged .webm does not open", [&] {
                 const auto bad = folder.getChildFile ("bad.webm");
                 juce::MemoryBlock b;
                 webm.loadFileAsData (b);
                 b.setSize (200);
                 bad.replaceWithData (b.getData(), b.getSize());
-                return library.createReader (bad) == nullptr;
+                const auto s = library.load (bad.getFullPathName());
+                return s == nullptr || s->left.empty();
             }());
         }
 
@@ -242,10 +244,10 @@
             AudioEngine offline (false);
             offline.setSong (makeNewProject());
             auto panel = analysesample::makePanel (offline, { r.saved, -1, {} });
-            check ("the panel analyses the WebM (120 BPM, A minor)", waitFor ([&] { return analysesample::panelReady (*panel); }, 30000)
-                                                                       && std::abs (field (analysesample::panelState (*panel), "bpm").getDoubleValue() - 120.0) <= 0.5
-                                                                       && field (analysesample::panelState (*panel), "key") == "A minor",
-                   analysesample::panelState (*panel).substring (0, 160));
+            const auto ready = waitFor ([&] { return analysesample::panelReady (*panel); }, 30000);
+            const auto state = analysesample::panelState (*panel);
+            check ("the panel analyses the WebM (120 BPM, A minor)", ready && std::abs (field (state, "bpm").getDoubleValue() - 120.0) <= 0.5 && field (state, "key") == "A minor",
+                   state.substring (0, 160));
             panel.reset();
             settle (50);
         }
@@ -344,7 +346,7 @@
                 const auto url = "http://127.0.0.1:" + juce::String (port);
                 const auto publish = [&] (const juce::String& tag, const juce::MemoryBlock& zipBytes, const juce::String& sums, const juce::String& digest) {
                     const auto json = "{\"tag_name\":\"" + tag + "\",\"name\":\"" + tag + "\",\"html_url\":\"" + url + "/r\",\"draft\":false,\"prerelease\":false,"
-                                      + "\"assets\":[{\"name\":\"" + asset + ".sha256sum\",\"size\":100,\"digest\":null,\"browser_download_url\":\"" + url + "/dl/" + asset + ".sha256sum\"},"
+                                      + "\"assets\":[" + (sums.isEmpty() ? juce::String() : "{\"name\":\"" + asset + ".sha256sum\",\"size\":100,\"digest\":null,\"browser_download_url\":\"" + url + "/dl/" + asset + ".sha256sum\"},")
                                       + "{\"name\":\"" + asset + "\",\"size\":" + juce::String ((int) zipBytes.getSize()) + ",\"digest\":" + (digest.isEmpty() ? juce::String ("null") : "\"" + digest + "\"")
                                       + ",\"browser_download_url\":\"" + url + "/dl/" + asset + "\"},"
                                       + "{\"name\":\"deno_src.tar.gz\",\"size\":1,\"browser_download_url\":\"" + url + "/dl/deno_src.tar.gz\"}]}";
@@ -361,21 +363,21 @@
                 // checksum file and digest disagree: nothing
                 publish ("v2.9.8", zip, zipHash + "  " + asset + "\n", "sha256:" + zero);
                 auto error = downloader::installJsRuntimeBlocking();
-                check ("two checksums that disagree install nothing", error.isNotEmpty() && ! own.exists(), error);
+                check ("two checksums that disagree install nothing", error.contains ("two different") && ! own.exists(), error);
                 // the checksum file's hash is wrong: nothing, no partial file
                 publish ("v2.9.8", zip, zero + "  " + asset + "\n", {});
                 error = downloader::installJsRuntimeBlocking();
-                check ("a checksum that doesn't match installs nothing", error.isNotEmpty() && ! own.exists(), error);
+                check ("a checksum that doesn't match installs nothing", error.contains ("SHA-256") && ! own.exists(), error);
                 check ("no partial file is left", downloader::toolsFolder().findChildFiles (juce::File::findFiles, false, "*.part").isEmpty());
                 // neither a checksum file nor a digest: nothing
                 publish ("v2.9.8", zip, {}, {});
                 error = downloader::installJsRuntimeBlocking();
-                check ("a release without any checksum installs nothing", error.isNotEmpty() && ! own.exists(), error);
+                check ("a release without any checksum installs nothing", error.contains ("checksum") && ! own.exists(), error);
                 // a zip without the program: nothing
                 const auto wrong = makeZip ("other-program", program);
                 publish ("v2.9.8", wrong, {}, "sha256:" + juce::String (sha256Hex ((const std::uint8_t*) wrong.getData(), wrong.getSize())));
                 error = downloader::installJsRuntimeBlocking();
-                check ("a zip without the program installs nothing", error.isNotEmpty() && ! own.exists(), error);
+                check ("a zip without the program installs nothing", error.contains (programName) && ! own.exists(), error);
                 // PowerShell's form of the checksum file (Windows) and GitHub's digest, both right: installed
                 publish ("v2.9.8", zip, "\r\nAlgorithm : SHA256\r\nHash      : " + zipHash.toUpperCase() + "\r\nPath      : C:\\a\\" + asset + "\r\n", "sha256:" + zipHash);
                 error = downloader::installJsRuntimeBlocking();
@@ -418,7 +420,8 @@
                     check ("Install, then the same link again: saved and analysed", done && own.existsAsFile() && state.contains ("file=Fake title"), state.substring (0, 160));
                     const auto f = argsGiven();
                     check ("the runtime is handed over (--js-runtimes deno:<LYNX's copy>)",
-                           f.contains ("--js-runtimes") && f[f.indexOf ("--js-runtimes") + 1].unquoted() == "deno:" + own.getFullPathName(), f.joinIntoString (" ").substring (0, 300));
+                           f.contains ("--js-runtimes") && f[f.indexOf ("--js-runtimes") + 1].unquoted() == "deno:" + own.getFullPathName(),
+                           f.contains ("--js-runtimes") ? f[f.indexOf ("--js-runtimes") + 1] : juce::String ("not given"));
                     panel.reset();
                     settle (100);
                 }

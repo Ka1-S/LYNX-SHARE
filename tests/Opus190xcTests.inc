@@ -148,7 +148,7 @@ TEST (opus190xc_ogg_opus_mono_gain_and_pages)
     }
     CHECK (a > 0.0 && std::abs (b / a - 2.0) < 0.05);
     // an Ogg Vorbis file is not this reader's (the "OpusHead" isn't there)
-    Bytes vorbisLike { 'O', 'g', 'g', 'S', 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 30, 1, 'v', 'o', 'r', 'b', 'i', 's' };
+    opus190xc::Bytes vorbisLike { 'O', 'g', 'g', 'S', 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 30, 1, 'v', 'o', 'r', 'b', 'i', 's' };
     vorbisLike.resize (64, 0);
     CHECK (od::sniff (vorbisLike.data(), vorbisLike.size()) == od::Container::none);
 }
@@ -218,7 +218,7 @@ TEST (opus190xc_webm_with_video_is_not_audio_only)
     CHECK (! od::audioOnly (od::probeMatroska (other.data(), other.size())));
     CHECK (! decodes (other, d));
     // not WebM at all
-    const Bytes wav { 'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E' };
+    const opus190xc::Bytes wav { 'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E' };
     CHECK (od::sniff (wav.data(), wav.size()) == od::Container::none && ! od::probeMatroska (wav.data(), wav.size()).matroska);
     CHECK (! decodes (wav, d) && d.channels == 0 && d.data.empty());
 }
@@ -235,13 +235,13 @@ TEST (opus190xc_damaged_files_never_crash_hang_or_balloon)
     laced.packetsPerCluster = 7;
     od::testfiles::Layout unknown;
     unknown.unknownSizeClusters = unknown.unknownSizeSegment = true;
-    const std::vector<Bytes> sources { od::testfiles::oggOpus (e.packets, e.frames, 2, e.preSkip, e.sourceFrames), od::testfiles::matroska (webmTrack (e, 2)),
+    const std::vector<opus190xc::Bytes> sources { od::testfiles::oggOpus (e.packets, e.frames, 2, e.preSkip, e.sourceFrames), od::testfiles::matroska (webmTrack (e, 2)),
                                        od::testfiles::matroska (webmTrack (e, 2), laced), od::testfiles::matroska (webmTrack (e, 2), unknown) };
     constexpr std::size_t cap = (std::size_t) 1 << 22; // (16 MB of floats: a small file may not ask for more here)
     std::mt19937 random (190);
     int runs = 0, decoded = 0;
     bool bounded = true, sane = true;
-    const auto run = [&] (const Bytes& b) {
+    const auto run = [&] (const opus190xc::Bytes& b) {
         od::Decoded d;
         const auto ok = od::decode (b.data(), b.size(), d, nullptr, cap);
         ++runs;
@@ -264,7 +264,7 @@ TEST (opus190xc_damaged_files_never_crash_hang_or_balloon)
     {
         // cut anywhere (a download that stopped)
         for (std::size_t cut = 0; cut < src.size(); cut += std::max<std::size_t> (1, src.size() / 150))
-            run (Bytes (src.begin(), src.begin() + (std::ptrdiff_t) cut));
+            run (opus190xc::Bytes (src.begin(), src.begin() + (std::ptrdiff_t) cut));
         // bytes changed: one to sixteen, anywhere, and in the first 200 (headers, sizes)
         for (int k = 0; k < 400; ++k)
         {
@@ -292,7 +292,7 @@ TEST (opus190xc_damaged_files_never_crash_hang_or_balloon)
     // noise with the right first bytes
     for (int k = 0; k < 200; ++k)
     {
-        Bytes b (64 + random() % 4000);
+        opus190xc::Bytes b (64 + random() % 4000);
         for (auto& v : b)
             v = (std::uint8_t) random();
         if (k % 2 == 0)
@@ -324,7 +324,7 @@ TEST (opus190xc_hostile_headers_and_memory_bombs)
         od::testfiles::Track t;
         t.channels = 2;
         t.codecPrivate = od::testfiles::opusHead (2, 312);
-        t.packets.assign (200000, Bytes { (std::uint8_t) ((3 << 3) | 0x04 | 3), 2 });
+        t.packets.assign (200000, opus190xc::Bytes { (std::uint8_t) ((3 << 3) | 0x04 | 3), 2 });
         od::testfiles::Layout layout;
         layout.lacing = 1;
         layout.packetsPerCluster = 5000;
@@ -363,7 +363,7 @@ TEST (opus190xc_hostile_headers_and_memory_bombs)
         {
             od::testfiles::Track t;
             t.codecPrivate = h;
-            t.packets.assign (10, Bytes { 0xFC, 0xFF, 0xFE });
+            t.packets.assign (10, opus190xc::Bytes { 0xFC, 0xFF, 0xFE });
             const auto file = od::testfiles::matroska (t);
             CHECK (! od::decode (file.data(), file.size(), d) && d.data.empty());
         }
@@ -377,7 +377,7 @@ TEST (opus190xc_hostile_headers_and_memory_bombs)
         for (std::size_t i = 0; i + 4 < file.size(); ++i)
             if (file[i] == 0x1F && file[i + 1] == 0x43 && file[i + 2] == 0xB6 && file[i + 3] == 0x75)
             {
-                Bytes lie { 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFE };
+                opus190xc::Bytes lie { 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFE };
                 file.insert (file.begin() + (std::ptrdiff_t) i + 4, lie.begin(), lie.end());
                 file.erase (file.begin() + (std::ptrdiff_t) i + 12); // (the old one-byte size... whatever it was, the rest shifts)
                 break;
@@ -386,7 +386,7 @@ TEST (opus190xc_hostile_headers_and_memory_bombs)
         od::testfiles::Track t;
         t.channels = 1;
         t.codecPrivate = od::testfiles::opusHead (1, 312);
-        Bytes laced { 0x81, 0, 0, 0x06, 255 }; // (track 1, fixed lacing, 256 frames of what is left)
+        opus190xc::Bytes laced { 0x81, 0, 0, 0x06, 255 }; // (track 1, fixed lacing, 256 frames of what is left)
         laced.resize (laced.size() + 256, 0xF8);
         t.packets = { laced };
         const auto lacedFile = od::testfiles::matroska (t);
