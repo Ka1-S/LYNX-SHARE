@@ -2657,7 +2657,7 @@ public:
                     }
             log << "worst |click - beat - PDC| " << worst << " samples\n";
             juce::File (args[i + 1].unquoted()).replaceWithText (log);
-            setApplicationReturnValue (worst <= 1 ? 0 : 1);
+            setApplicationReturnValue (worst <= 3 ? 0 : 1); // (the sound's first samples sit under the onset threshold: 1-2)
             quit();
             return;
         }

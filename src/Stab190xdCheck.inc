@@ -472,7 +472,7 @@
                 save (ui, "-latency-notice-window.png");
             if (auto general = makeSettingsPanel (offline, SettingsPage::general))
             {
-                general->setSize (general->getWidth(), juce::jmax (general->getHeight(), 900));
+                general->setSize (general->getWidth(), juce::jmax (general->getHeight(), 2600)); // (tall: the Start-up section with its new switch in view)
                 save (*general, "-settings-general.png");
             }
         }
