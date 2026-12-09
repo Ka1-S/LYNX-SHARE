@@ -844,6 +844,10 @@ Window-by-window compares of LYNX's renders against Live 12.4.16's cached render
   slot goes back with the changed settings mapped through the translator's links, each law inverted numerically over the
   parameter's `MidiControllerRange`; LYNX settings with no Live counterpart are listed. Automation of such a slot's
   parameter becomes an `AutomationEnvelope` on the device's own `AutomationTarget`, values through the same inversion.
+  **The header must know the device's class [LIVE 12.4.16]:** the round trip of s5-devauto, written with the 12.0 skeleton's
+  `MinorVersion="12.0_12117"`, was refused ("Unknown class 'AutoFilter2' encountered"); the same file saying
+  `12.0_12402` / `SchemaChangeCount="1"` (as 190ug's probe sets, which Live opened) opened with Auto Filter "Beat Mosaic
+  V2" as Live's own device and its Freq automated. A set that carries Live devices back therefore says 12.0_12402.
 - **Export: take lanes [LIVE: 190ug's s9-takelanes-live.als, saved by Live 12.4.16].** Track `TakeLanes{TakeLanes/TakeLane
   {LomId 0, Height 51, IsContentSelectedInDocument, ClipAutomation/Events (arrangement clips), Name ("Take N"),
   Annotation, Audition, ArrangementClipsListWrapper LomId 0}, AreTakeLanesFolded}`; each lane clip's `TakeId` is its

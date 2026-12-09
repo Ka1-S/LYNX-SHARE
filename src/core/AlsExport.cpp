@@ -3002,6 +3002,14 @@ struct Exporter
         scan (set);
         set.value ("NextPointeeId", num (maxId + 10));
 
+        // round 190xe [LIVE 12.4.16]: a Live device written back as it came (liveOriginDevice) may be a class the 12.0
+        // skeleton's schema does not know: Live refused the set ("Unknown class 'AutoFilter2' encountered"). Such a set
+        // says 12.4's schema, as 190ug's probe sets did (12.0_12402, SchemaChangeCount 1: Live 12.4.16 opened them)
+        if (result.liveDevicesWritten > 0 && ! live11)
+        {
+            root.set ("MinorVersion", "12.0_12402");
+            root.set ("SchemaChangeCount", "1");
+        }
         root.kids.clear();
         root.add (std::move (set));
         result.xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
