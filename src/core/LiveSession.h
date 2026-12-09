@@ -63,9 +63,10 @@ bool missesDiptych (const std::string& otherVersion, const std::string& ownVersi
 std::string savedByOf (const std::string& projectJsonHead);
 // how many commits the host keeps to replay to someone who reconnects (§1.5; older: a fresh snapshot)
 constexpr std::size_t replayLimit = 4096;
-// Round 190xf (audit W6-I, RSS +5 MB/min in a two-client soak): the kept commits are bounded in bytes too (about, as
-// core/SongBytes.h counts a carrier); past it the oldest go, and a peer that far behind gets a fresh snapshot
-constexpr std::size_t replayBytesLimit = 24u << 20;
+// Round 190xf (audit W6-I, RSS growth in a two-client soak): the kept commits are bounded in bytes too (about, as
+// core/SongBytes.h counts a carrier: ~20 KB for a small edit, so ~400 commits, minutes of busy editing); past it the
+// oldest go, and a peer that far behind gets a fresh snapshot (as one past replayLimit always did)
+constexpr std::size_t replayBytesLimit = 8u << 20;
 
 enum class Kind : std::uint8_t
 {
