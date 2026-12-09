@@ -16,6 +16,17 @@ status: short
 - **Time signature**: the top bar sets the song's time signature, and a right-click on the ruler (`Change time signature here...`) changes it from a bar on.
 - **First song**: the Welcome screen offers a seven-step first-song tour, a demo song or an empty project (`Help › Welcome screen...`).
 
+## Pads: record into a pad and save a kit
+
+A Sampler track has 16 pads in the dock's `Pads` tab. Each pad holds one sound and how it plays. Play them with the keys shown on the pads.
+
+1. Add a track with `+ Add track` and choose the Sampler.
+2. On an empty pad, click `Record` to record a sound from the input (wear headphones, so the microphone does not hear the playback), `Import...` to put an audio file on the pad, or `Browse sounds` to drag one from the sample browser.
+3. Set how the pad plays: `One-shot` or not, a `Group` (pads of the same group cut each other off, as an open and a closed hi-hat do), and the tone and filter.
+4. Use the `Kit` menu to save the 16 pads as a kit (`Save the pads as a kit...`), open one of `My kits`, rename or delete a kit, or fill the pads from a folder.
+
+A pad holds up to 60 seconds of recording. Deleting a kit moves its file to the system's trash.
+
 ## Good to know
 
 - Nothing is taken away: the Channel rack, Piano roll, Playlist and Mixer stay one click away.

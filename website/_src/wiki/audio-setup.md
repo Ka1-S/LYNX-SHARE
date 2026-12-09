@@ -34,6 +34,8 @@ The `Driver` box lists the driver types of your system.
 
 On Linux the first start opens the first of PipeWire, JACK and ALSA that has devices. A saved choice is kept.
 
+`JACK / PipeWire` needs a running JACK server (jackd or jackdbus), or PipeWire with `pipewire-jack`. Pick `ALSA` and a `hw:` device for the lowest latency straight to the sound card. The Linux guide, [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md), has the details: the real-time priority setup, the Flatpak note (it has no standalone JACK client) and how LYNX SHARE shows in PipeWire's tools.
+
 ## The settings on the page
 
 | Setting | What it does |
@@ -53,6 +55,29 @@ On Linux the first start opens the first of PipeWire, JACK and ALSA that has dev
 | `Play truncated notes on transport` | Plays notes that cross the start position |
 | `Reset plugins on transport` | Clears the effects' tails when playback starts or jumps |
 
+## Render ahead
+
+`Render ahead (lower CPU at small buffers)` is on by default. It is in the `CPU` section of the Audio page, with `Smart disable` and the multithreaded options. It is a LYNX SHARE extra, not a setting of FL Studio.
+
+A small buffer is good for playing, but it leaves the computer very little time for each piece of sound. A heavy project can then crackle, even though its average load is low. Render ahead gives the slow parts more room.
+
+With it on, the parts of the project that nobody plays live are rendered a little earlier, on another thread, and put in a waiting line. The audio callback, the code the sound device calls, then only has to play the live part and mix in what is ready. The sound is the same bit for bit as without it. It only changes when the work is done.
+
+Some things always stay real-time, so you hear them at once:
+
+- inserts with an audio input, a hardware output or a hardware insert, and inserts that are recording
+- the channels you are playing: the selected channels, the notes from a MIDI keyboard, anything you just played
+- the Master and everything the live parts feed, such as sends
+- the metronome and the plugin windows that show live meters
+
+For the rest, a change made while it plays is heard a little late: a knob move, a fader move, a note you edit in a pattern, or a plugin's own window. At most about 25 ms. While you keep turning a knob, the delay shrinks to about one buffer, and it grows back a quarter of a second after you stop.
+
+Stopping or jumping around the song throws away what was rendered ahead. Offline exports never use render ahead.
+
+Turn it off if you need an edit to be heard in the same instant at a large buffer, or if you want to test something against the plain real-time path. If your project already runs well at your buffer size, you will not see a difference.
+
+There is no on-screen mark yet that shows when render ahead is working.
+
 ## When there is no sound
 
 - Look at `Status` first. If no device is open, choose an output device.
@@ -60,6 +85,29 @@ On Linux the first start opens the first of PipeWire, JACK and ALSA that has dev
 - Check the Master fader in the [Mixer](/wiki/mixer/) and the `MASTER` knob in the toolbar.
 - In Pattern mode only the current pattern plays. If it is empty you hear nothing. Press `L` for Song mode.
 - On Linux, if the sound breaks up, `Status` shows whether the audio thread got real-time priority. [Troubleshooting](/wiki/troubleshooting/) has the fix.
+
+## If the audio device stops
+
+An audio interface can disappear in the middle of a session: a USB cable comes out, a driver restarts or the system removes the device. LYNX SHARE watches for this and does not leave you guessing.
+
+What happens:
+
+1. LYNX SHARE shows a notice, `The audio device {name} stopped`, with the name of the device.
+2. If you were recording, the recording stops and the take is kept. The notice says so: `Recording stopped and the take is kept.` What reached the file before the device went away is in the take.
+3. The system may switch to its default output meanwhile. LYNX SHARE does not treat that as your choice.
+4. When the device is listed again, LYNX SHARE opens it again with the driver, sample rate and buffer size it had. It tries about every 2 seconds and gives up after about 20 seconds. A second notice says `{name} is back: LYNX SHARE uses it again`.
+
+If you choose another device yourself in `Options › Audio settings...` while the first is gone, that choice stays. LYNX SHARE does not switch back by itself.
+
+If it does not reopen on its own:
+
+- Check that the device shows in `Output device`. Pick it again and click `Play a test sound`.
+- Try the cable and another USB port, then `Refresh device list` on the MIDI page for MIDI gear.
+- With a driver that needs a restart (after an update, for example), choose the device again after restarting the driver or the computer.
+
+MIDI devices follow the same idea. A keyboard that you plug in later shows up in the `Input devices` list without restarting.
+
+If LYNX SHARE ends while it is opening a device, for example because the driver hangs, the next start notes it after the message about an unexpected end: `It stopped while the audio device {name} was opening, so LYNX SHARE started with the default device this time.` Choose the device again in `Options › Audio settings...` when its driver works. [Troubleshooting](/wiki/troubleshooting/) has more.
 
 ## Good to know
 

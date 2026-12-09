@@ -2976,11 +2976,20 @@
     [
      "Rotations",
      "Number of whole turns added to the wave position."
+    ],
+    [
+     "Timecode type",
+     "Picks the timecode record or CD (DVS) that drives the platter from the insert's input: Serato Mk2 side A or B, Serato CD, or Traktor Skratch Mk1 side A or B. The Traktor Skratch Mk2 sides and Timecode CD are listed as not decoded yet."
+    ],
+    [
+     "RIAA preamp",
+     "Switch on when the turntable goes straight into a line input, without a mixer or phono preamp."
     ]
    ],
    "tips": [
     "Drop an audio file on the editor or use Load sample to change the sample.",
-    "A still platter in hold mode is silent, only its movement makes sound."
+    "A still platter in hold mode is silent, only its movement makes sound.",
+    "To scratch with real turntables, plug them into the insert's input, choose the Timecode type of your record and set RIAA preamp if needed. The platter then follows the record."
    ]
   }
  },
@@ -11001,6 +11010,1092 @@
     "At the end of the curve the last 256 output samples play backwards with a fade out.",
     "Samples that are not 16-bit at 44.1 kHz go through LYNX SHARE's own conversion.",
     "Live playback uses a 6-point polynomial interpolation; export uses a windowed sinc."
+   ]
+  }
+ },
+ {
+  "id": "gen-sampler",
+  "name": "Sampler",
+  "cat": "sampler",
+  "flp": "",
+  "desc": "The basic sample player: one sample per channel, played from the keyboard or the Piano roll, with time stretching, precomputed effects, loop points and a LYNX extras section for envelope, filter and gain.",
+  "img": "",
+  "wiki": {
+   "intro": "Sampler is the channel type you get when you drop a sample into the Channel Rack. The channel plays the sample across the keyboard, transposed from the root note C5. The Sample page is laid out like FL Studio's Sampler page: a File row, Content, Playback, Time stretching and Precomputed effects boxes, and the waveform underneath. A LYNX extras box adds gain, an ADSR envelope, a filter and portamento.",
+   "controls": [
+    [
+     "File: load, locate, remove",
+     "Load a sample (or drop one on the waveform), show it in the Browser, or remove it."
+    ],
+    [
+     "Keep on disk, Resample, Load regions, Load slice markers",
+     "FL's load options. They are kept for FL projects; LYNX streams long samples and resamples in real time by itself."
+    ],
+    [
+     "Declicking mode",
+     "How fast a cut note fades out, from a 10 ms fade to a 200 ms crossfade."
+    ],
+    [
+     "Start offset",
+     "Where notes start inside the sample."
+    ],
+    [
+     "Start and End",
+     "Loop start and end positions, used when Use loop points is on."
+    ],
+    [
+     "Use loop points",
+     "Plays the loop that is stored in the sample file."
+    ],
+    [
+     "Ping pong loop",
+     "The loop plays forward and then backward."
+    ],
+    [
+     "Pitch",
+     "Pitch shift of the stretch, -1200 to +1200 cents."
+    ],
+    [
+     "Mul and Time",
+     "Time stretch: Time is the length in beats, and Mul scales it."
+    ],
+    [
+     "Mode",
+     "How the stretch is made: Resample, or keeping the pitch with General, Drums / transients, Vocal / mono, Beats, Tones, Texture or Complex."
+    ],
+    [
+     "Precomputed effects",
+     "Remove DC offset, Normalize, Reverse, Reverse polarity, Fade stereo and Swap stereo, plus Smp start, Length, In, Out, Crossfade and Trim knobs."
+    ],
+    [
+     "Legacy effects",
+     "Boost, EQ, RM mix, RM freq, Cut, Res, Reverb, Stereo delay, Pogo and Clip, behind the effects target selector."
+    ],
+    [
+     "Gain",
+     "LYNX extra: boosts or cuts the sample by -24 to +24 dB before the channel volume."
+    ],
+    [
+     "Attack, Decay, Sustain, Release",
+     "LYNX extra: the volume envelope. With Release at 0 the whole sample plays as a one-shot."
+    ],
+    [
+     "Cutoff, Resonance, filter type",
+     "LYNX extra: a channel filter (low-pass, band-pass, high-pass or notch). At 20 kHz with no resonance it is off."
+    ],
+    [
+     "Cut itself",
+     "A new note cuts the one before it, useful for hi-hats and 808s."
+    ],
+    [
+     "Porta",
+     "Portamento: the note starts from the previous note's pitch. With Cut itself it gives the 808 glide."
+    ],
+    [
+     "Modulation (envelopes and LFOs)...",
+     "Opens the envelopes and LFOs of the channel."
+    ]
+   ],
+   "tips": [
+    "Click the waveform to preview the sample and use the mouse wheel to zoom.",
+    "For an 808, switch Cut itself and Porta on and set Release above 0.",
+    "Pitch the sample with the keys; to play it at its own pitch every time, use an Audio clip channel instead."
+   ]
+  }
+ },
+ {
+  "id": "gen-audio-clip",
+  "name": "Audio clip",
+  "cat": "sampler",
+  "flp": "",
+  "desc": "A channel that plays one audio file in full, without transposing it. Audio clips on the Playlist use the same page.",
+  "img": "",
+  "wiki": {
+   "intro": "Audio clip is the channel type for loops, vocals and other audio that you place on the Playlist. It plays the whole file at its own pitch and stops at the end of the clip. The page is the Sampler page without its Playback box and without the LYNX extras, so you only see the file, the Content options, Time stretching and the Precomputed effects.",
+   "controls": [
+    [
+     "File: load, locate, remove",
+     "Load an audio file (or drop one on the waveform), show it in the Browser, or remove it."
+    ],
+    [
+     "Content options",
+     "Keep on disk, Resample, Load regions and Load slice markers: FL's options, kept for FL projects. LYNX streams long files and resamples in real time itself."
+    ],
+    [
+     "Declicking mode",
+     "How fast a cut clip fades out."
+    ],
+    [
+     "Pitch",
+     "Pitch shift of the stretch, -1200 to +1200 cents."
+    ],
+    [
+     "Mul and Time",
+     "Time stretch: Time is the length in beats, and Mul scales it. The file then follows the project tempo."
+    ],
+    [
+     "Mode",
+     "How the stretch is made: Resample, or keeping the pitch with General, Drums / transients, Vocal / mono, Beats, Tones, Texture or Complex."
+    ],
+    [
+     "Precomputed effects",
+     "Remove DC offset, Normalize, Reverse, Reverse polarity, Fade stereo and Swap stereo, plus Smp start, Length, In, Out, Crossfade and Trim knobs."
+    ],
+    [
+     "Legacy effects",
+     "Boost, EQ, RM mix, RM freq, Cut, Res, Reverb, Stereo delay, Pogo and Clip, behind the effects target selector."
+    ]
+   ],
+   "tips": [
+    "Right-click the waveform area of the page for the audio editing menu (edit, copy and paste audio, detect tempo).",
+    "Notes on an audio clip channel play the whole clip from C5, like a Sampler note; the clip's own key is the root.",
+    "To stretch a loop to the project tempo, set Time to the loop's length in beats and pick a Mode that keeps the pitch."
+   ]
+  }
+ },
+ {
+  "id": "gen-fruity-drumsynth-live",
+  "name": "Fruity DrumSynth Live",
+  "cat": "drums",
+  "flp": "Fruity DrumSynth Live",
+  "desc": "Drum synthesizer with 120 patches, one per key, each built from two oscillators, a recorded waveform with a noise mix, a retrigger section and velocity routing.",
+  "img": "",
+  "wiki": {
+   "intro": "Fruity DrumSynth Live gives every key its own drum patch, so one channel can play a whole kit. Each patch is made of two oscillators, a recorded waveform with its own tune and mix, a click and a retrigger section. The knobs always edit the patch of the key selected on the keyboard at the bottom of the window, and a morph control blends it towards another patch.",
+   "controls": [
+    [
+     "Wave",
+     "Waveform picks one of the recorded waves; Tune sets its pitch; Mix sets how much of it you hear. Vel sets how much velocity changes the tune."
+    ],
+    [
+     "Trig",
+     "Voice mode: Mono, Poly or Group 1 to 4 (voices in the same group cut each other). Count, Rate and Dec set the retrigger: how many repeats, how fast and how quickly they fade. Vel sets how much velocity changes the tone."
+    ],
+    [
+     "Osc 1",
+     "A frequency slider and a width slider, plus Harm, Sweep, Dec and Mix knobs. Noise and Invert switches change its source and polarity. The Vel knobs set how much velocity changes the frequency, harmonics and level."
+    ],
+    [
+     "Osc 2",
+     "A frequency slider and a width slider, plus Ring, Click, Tone, Att, Dec, Shape, Rel and Mix knobs. The Vel knobs set how much velocity changes the frequency and level."
+    ],
+    [
+     "Main out",
+     "Vol and Pan of the patch, and Send to with Lvl, which sends the patch to a mixer insert number."
+    ],
+    [
+     "Selected",
+     "The key whose patch the knobs are editing."
+    ],
+    [
+     "Keyboard",
+     "Click a key to select its patch and to hear it."
+    ],
+    [
+     "Morph to",
+     "Pick another patch and use the vertical Morph amount slider to blend the selected patch towards it."
+    ]
+   ],
+   "tips": [
+    "Patches follow the keys, so a kit can be played from a single pattern.",
+    "Put two hats in the same Group so the closed hat cuts the open one.",
+    "Without an FL Studio installation the noise differs slightly from the original; it keeps the same character."
+   ]
+  }
+ },
+ {
+  "id": "gen-autogun",
+  "name": "Autogun",
+  "cat": "synth",
+  "flp": "Autogun",
+  "desc": "Additive synthesizer on the Ogun engine, with a Magic Dust stage, spectral timbre controls, unison, filter, three-band EQ and chorus, delay and reverb.",
+  "img": "",
+  "wiki": {
+   "intro": "Autogun is a sibling of Ogun and runs on the same additive engine: each voice builds its spectrum from partials with seeded random weights, then goes through a filter, a three-band EQ and the chorus, delay and reverb. It adds one knob, Dust, which controls the Magic Dust stage. Dust needs the Autogun data file from an FL Studio installation, so it works only when FL Studio is found.",
+   "controls": [
+    [
+     "Master: Vol, Crs, Fine",
+     "Master volume, coarse pitch and fine pitch."
+    ],
+    [
+     "Modulation: X, Y",
+     "Modulation X and Y values. The pad sets both together."
+    ],
+    [
+     "Quality",
+     "Rendering quality. Higher settings read the wave tables with better interpolation."
+    ],
+    [
+     "Dust",
+     "The amount of the Magic Dust stage."
+    ],
+    [
+     "Rich",
+     "Richness: how many partials the spectrum has."
+    ],
+    [
+     "Pre, Dec, Rel",
+     "Pre-decay, decay time and release time of the spectrum."
+    ],
+    [
+     "Full, Morph",
+     "Fullness shaping and morph of the spectrum."
+    ],
+    [
+     "Seed 1, Seed 2",
+     "Seeds for the random weights of the partials."
+    ],
+    [
+     "Unison: Ord, Pan, Vol, Pitch, Phase",
+     "Unison order, and the panning, volume, pitch and phase spread of the unison voices."
+    ],
+    [
+     "Filter: Freq, Res",
+     "Filter frequency and resonance."
+    ],
+    [
+     "EQ",
+     "Three bands, each with a level fader and Freq and Width knobs."
+    ],
+    [
+     "Chorus",
+     "Ord, Dep, Spd, Del, Spr, Crs and Mix."
+    ],
+    [
+     "Delay",
+     "On switch, Mode, Tempo, Fb, Time, Ofs and Vol."
+    ],
+    [
+     "Reverb",
+     "On switch, Col, LC, HC, Pre, Size, Diff, Dec, HD and Wet."
+    ]
+   ],
+   "tips": [
+    "The delay and the reverb run only while their On switches are lit.",
+    "If a project from FL Studio opens without the Dust effect, the Autogun data file was not found on this computer.",
+    "Changing a setting rebuilds the instrument, so change seeds and richness before you play, not while holding a note."
+   ]
+  }
+ },
+ {
+  "id": "gen-directwave",
+  "name": "DirectWave",
+  "cat": "sampler",
+  "flp": "DirectWave",
+  "desc": "Multisample player built from zones, each with its own key and velocity range, loop, two filters, envelopes, LFOs and a 16-slot modulation matrix, plus delay, chorus, reverb and two distortions on the program.",
+  "img": "",
+  "wiki": {
+   "intro": "DirectWave plays programs: sets of zones, where each zone is a sample with its own key and velocity range and its own voice settings. It opens its own programs and banks (.dwp, .dwb) and also reads SFZ, SoundFont (.sf2, .sf3), GigaStudio (.gig) and unprotected Kontakt (.nki) instruments as programs. The window has a zone map and keyboard on top, a file browser, and the SAMPLE, ZONE and PROGRAM pages.",
+   "controls": [
+    [
+     "Zone map and keyboard",
+     "Drag a zone to move its keys and velocities (hold Alt to move the root too), or drag its corners to resize it. Click the keyboard to play."
+    ],
+    [
+     "Program menu",
+     "Open program or bank, save a program (.dwp) or a bank (.dwb), flush, and step through the memory programs."
+    ],
+    [
+     "Browser: FOLDERS and OPTIONS",
+     "Browse a folder, preview samples and double-click one to add it as a zone. Right-click for Add or Replace sample(s). Options has Clip volume and Compatible velocity."
+    ],
+    [
+     "Zone menu",
+     "New zone, Delete, Duplicate, Automap, Remap as drumkit, Copy to all or selected zones, Lock and Unlock."
+    ],
+    [
+     "SAMPLE page: Start, Loop start, Loop end, Loop type",
+     "Where the sample starts and loops. Loop types are Disabled, One-Shot, Forward, Sustained and Bounce."
+    ],
+    [
+     "ZONE page: MAIN",
+     "Pitch tune, Gain, Panning and Post gain, filter 1 and 2 with Type, Cutoff, Resonance and Shape, serial or parallel routing, and the AMP, ENV 1 and ENV 2 envelopes with Attack, Decay, Sustain and Release."
+    ],
+    [
+     "ZONE page: TIME",
+     "Time stretching with Time, Grain and Smooth."
+    ],
+    [
+     "ZONE page: TRIGGER",
+     "Trigger Group and Type (Normal, Cycle, Random, Avoid prev.) with Frequency and Overlap, for round-robin and alternating samples."
+    ],
+    [
+     "Zone LFO 1 and 2",
+     "Waveform (Sine, Abs Sine, Triangle, Square, Saw, Inv Saw, Random, LP Random), Rate, Phase and Attack, with a tempo sync switch."
+    ],
+    [
+     "MOD MATRIX",
+     "Four pages of four slots. Each slot has a source, a destination and an Amount. Sources include key, velocity, mod wheel, pitch bend, the LFOs and envelopes, sample position and random value."
+    ],
+    [
+     "Zone effects",
+     "RINGMOD, DECIMATOR, QUANTIZER and PHASER, plus the Delay, Chorus and Reverb sends."
+    ],
+    [
+     "PROGRAM page",
+     "Play mode (Poly, Mono, Legato), Volume, Glide, program LFO 1 and 2, FX DRIVE A and B, FX DELAY, FX REVERB and FX CHORUS."
+    ]
+   ],
+   "tips": [
+    "Drop a folder of one-shots, select the zones and use Remap as drumkit to spread them over the keys.",
+    "Open an .sfz, .sf2 or .gig file from Open program / bank to play it, then edit its zones like any other.",
+    "Use Trigger Group and Type to cycle through several samples of the same note so repeated hits do not sound identical."
+   ]
+  }
+ },
+ {
+  "id": "gen-tetra",
+  "name": "Tetra",
+  "cat": "synth",
+  "flp": "",
+  "desc": "LYNX's own four-operator FM synthesizer with eleven algorithms, operator waves, shaped envelopes with loop modes, a filter, an LFO, a pitch envelope and a wave shaper.",
+  "img": "",
+  "wiki": {
+   "intro": "Tetra makes sound with four operators, A to D, that modulate each other in phase. You pick how they connect from an algorithm strip, then shape each operator with its own wave, frequency ratio or fixed frequency, level, feedback and envelope. A filter, an LFO, a pitch envelope and a wave shaper finish the voice. Ableton Live Operator sets import onto it.",
+   "controls": [
+    [
+     "Algorithm",
+     "Click one of the routings to choose how the four operators modulate each other."
+    ],
+    [
+     "A, B, C, D switches",
+     "Turn each operator on or off."
+    ],
+    [
+     "Coarse and Fine",
+     "Frequency ratio of the operator."
+    ],
+    [
+     "Level",
+     "Output level of the operator."
+    ],
+    [
+     "Feedback",
+     "How much the operator modulates itself."
+    ],
+    [
+     "Vel and Key",
+     "How much velocity and key position scale the operator."
+    ],
+    [
+     "Phase",
+     "Start phase of the operator."
+    ],
+    [
+     "Fixed and Freq",
+     "Fixed makes the operator ignore the key and play the frequency set with Freq."
+    ],
+    [
+     "Retrig",
+     "Restarts the wave's phase on every note."
+    ],
+    [
+     "LFO and Pitch Env (operator)",
+     "Let the LFO or the pitch envelope move this operator."
+    ],
+    [
+     "Envelope tabs A, B, C, D, Filter, Pitch, LFO",
+     "One drawn envelope editor for each operator, the filter, the pitch and the LFO, with Attack, Initial, A Slope, Decay, Peak, D Slope, Sustain, Release, End, R Slope, Loop, Loop Time, Repeat and Time < Vel."
+    ],
+    [
+     "Filter",
+     "On switch, Type (low-pass, high-pass, band-pass, notch, morph), Slope (12 or 24 dB), Circuit (Clean, OSR, MS2, SMP, PRD), Freq, Res, Morph, Drive, Envelope, Key and Vel."
+    ],
+    [
+     "LFO",
+     "On switch, Wave (Sine, Square, Triangle, Saw Up, Saw Down, S&H, Noise), Range (Low, High, Sync), Sync Rate, Rate, Amount, Amount A, Retrig and Filter."
+    ],
+    [
+     "Pitch Env",
+     "On switch with Amount and Amount A."
+    ],
+    [
+     "Shaper",
+     "Off, Soft, Hard, Sine or 4 Bit, with Drive and Dry/Wet."
+    ],
+    [
+     "Global",
+     "Volume, Pan, Transpose, Tone, Spread, Time, Glide, Voices, a Glide switch and Retrig."
+    ],
+    [
+     "Operator waves",
+     "Sine, quantised sines, additive saws, squares and triangle, two noises and a user wave of 64 harmonics."
+    ]
+   ],
+   "tips": [
+    "For bell and electric piano sounds, keep a modulator at a ratio near 1 or 14 and let its envelope decay faster than the carrier's.",
+    "Fixed with a low Freq on a modulator adds a steady, key-independent rumble to a bass.",
+    "Every knob can be automated."
+   ]
+  }
+ },
+ {
+  "id": "gen-helix",
+  "name": "Helix",
+  "cat": "synth",
+  "flp": "",
+  "desc": "LYNX's own wavetable synthesizer with two table oscillators plus a third, a sub, a sample, granular and spectral sources, two filters, envelopes, LFOs, a modulation matrix, unison and an effects rack.",
+  "img": "",
+  "wiki": {
+   "intro": "Helix reads wave tables: you choose a table and move the position to morph the sound. It has two wavetable oscillators and a sub oscillator, two filters, an amp envelope and two more envelopes, two LFOs, and a modulation matrix. A Helix+ extension block adds a third oscillator, a sample oscillator with granular and spectral modes, four extra warps, macros, drawn LFOs and a rack with distortion, chorus, delay and reverb. Ableton Live Wavetable sets import onto it.",
+   "controls": [
+    [
+     "Oscillator 1, 2, 3",
+     "Table, Position, effect (FM, Classic with pulse width and sync, Modern with warp and fold), Transpose, Detune, Pan and Gain. Oscillator 3 and the second warp belong to Helix+."
+    ],
+    [
+     "Table editor",
+     "Draw a table, build it from Harmonics, run a Formula over the 64 frames, import audio as a wave table or slice a file into frames, and export the table as a WAV file."
+    ],
+    [
+     "Sub",
+     "A sub oscillator with Tone, Gain and Transpose."
+    ],
+    [
+     "Sample",
+     "Plays the channel's sample with Transpose, Detune, Gain, Pan, Start, Loop, a warp and a root key. Granular and Spectral modes turn it into grains or resynthesised partials."
+    ],
+    [
+     "Noise",
+     "Adds noise with Level and Color."
+    ],
+    [
+     "Filter 1 and 2",
+     "On switch, Type (low-pass, high-pass, band-pass, notch, morph), Slope (12 or 24 dB), Freq, Res, Drive and Morph, with serial, parallel or split routing."
+    ],
+    [
+     "Amp, Env 2, Env 3",
+     "Envelopes with Attack, Decay, Sustain, Release and slopes, and loop modes."
+    ],
+    [
+     "LFO 1 and 2",
+     "Shape, Rate or tempo sync, Amount, Phase and Attack, with Retrigger. LFO Draw plays a shape you draw."
+    ],
+    [
+     "Modulation: Mod Sources, Matrix, MIDI, MPE, Macros",
+     "Drag a source onto a knob to modulate it, or set amounts in the Matrix. MIDI and MPE tabs add velocity, key, wheels, per-note pitch, slide and pressure. Macros 1 to 8 are extra sources."
+    ],
+    [
+     "Unison",
+     "Mode (Classic, Shimmer, Noise, Phase Sync, Position Spread, Random Note), Voices and Amount. Unison+ adds a Stack of octaves or fifths, Blend and Width."
+    ],
+    [
+     "Global",
+     "Volume, Transpose, Glide, Poly or Mono, Voices and a high-quality switch."
+    ],
+    [
+     "Rack",
+     "Distortion, Chorus, Delay and Reverb, plus frequency shifter, EQ and multiband compressor."
+    ]
+   ],
+   "tips": [
+    "Drag a modulation source from Mod Sources onto a knob; drag the amount on the knob to set it.",
+    "Drop an audio file on the table section to turn it into a wave table.",
+    "Helix+ controls are off by default, so a new Helix sounds like a plain two-oscillator wavetable synth until you use them."
+   ]
+  }
+ },
+ {
+  "id": "gen-braid",
+  "name": "Braid",
+  "cat": "synth",
+  "flp": "",
+  "desc": "LYNX's own macro synthesizer with two engines, each with a 25-algorithm oscillator, a 17-type filter, envelopes and two LFOs, plus a modulation matrix, unison and a per-voice drive and limiter.",
+  "img": "",
+  "wiki": {
+   "intro": "Braid has two engines, A and B, that play together. Each engine has a macro oscillator with 25 algorithms (shapes, swarms, FM, noises, textures and chords) with two macro knobs, a filter with 17 types and two macros, an amp envelope, a modulation envelope and two LFOs. The engines are mixed and driven in each voice, and a modulation matrix moves the knobs. Ableton Live Meld sets import onto it. The channel window lists its parameters as knobs.",
+   "controls": [
+    [
+     "A On, B On",
+     "Switch an engine on or off."
+    ],
+    [
+     "A Osc Type, B Osc Type",
+     "The oscillator algorithm."
+    ],
+    [
+     "Osc Macro 1, Osc Macro 2",
+     "The two macros of the chosen algorithm, for example Shape and Tone, or Motion and Spacing."
+    ],
+    [
+     "Transpose, Octave, Scale Degrees, Detune",
+     "Pitch of the engine."
+    ],
+    [
+     "Key Track and Osc Reset",
+     "Follow the key, and restart the oscillator on every note."
+    ],
+    [
+     "Filter On, Type, Freq, Macro 1, Macro 2",
+     "The engine's filter and the two macros of its type (for example Q, Drive or Feedb)."
+    ],
+    [
+     "LFO 1 Type, Rate, Sync Rate, Phase, Macro 1 and 2",
+     "The first LFO with a generator type, and two transformers (LFO 1 FX 1 and 2) with their macros."
+    ],
+    [
+     "LFO 2 Wave, Rate, Sync Rate, Phase",
+     "The second LFO: Sine, Tri, Saw Up, Saw Down, Rectangle or Random S&H."
+    ],
+    [
+     "Amp Attack, Decay, Release, Sustain, slopes, Loop",
+     "The amp envelope."
+    ],
+    [
+     "Mod Attack, Decay, Release, Initial, Peak, Sustain, Final, slopes, Loop",
+     "The modulation envelope."
+    ],
+    [
+     "Tone, Pan, Volume, Glide Mode, Glide Time",
+     "Tone filter, position, level and glide of the engine."
+    ],
+    [
+     "B Delay",
+     "Delays engine B against engine A."
+    ],
+    [
+     "Drive, Limiter, Link Envelopes",
+     "Drive and a limiter for each voice, and linking the two amp envelopes."
+    ],
+    [
+     "Spread",
+     "Detunes and pans stacked voices apart."
+    ],
+    [
+     "Volume, Poly, Legato, Voices, Stacked Voices",
+     "Output level, mono or poly mode, legato, the voice count (2 to 12) and the number of stacked voices."
+    ],
+    [
+     "Modulation matrix",
+     "Sources: each engine's envelopes and LFOs, velocity, key, pitch bend, pressure, mod wheel, random and MPE note pitch, slide and pressure. Targets: the knobs of both engines."
+    ]
+   ],
+   "tips": [
+    "Start from the oscillator type, then use its two macros before reaching for the filter.",
+    "Turn B off to hear one engine alone, then bring B back with a different oscillator type for layering.",
+    "Every value in the list can be automated."
+   ]
+  }
+ },
+ {
+  "id": "gen-lynx-model",
+  "name": "LYNX Model",
+  "cat": "synth",
+  "flp": "",
+  "desc": "LYNX's own physical-modelling instrument for mallet sounds: marimba, vibraphone, xylophone, glockenspiel, tubular bells and kalimba, played by a struck bar model instead of samples.",
+  "img": "",
+  "wiki": {
+   "intro": "LYNX Model plays a bank of ringing modes that a synthesised mallet strikes, so no recorded audio is played. The sound of each instrument comes from a small table of values fitted to recordings. You choose the instrument, drag the strike point along the bar and shape the mallet, the bar and the output with knobs.",
+   "controls": [
+    [
+     "Model",
+     "Marimba, Vibraphone, Xylophone, Glockenspiel, Tubular Bells or Kalimba."
+    ],
+    [
+     "Strike point",
+     "Drag along the drawn bar to set Position. At a mode's node that mode is not excited."
+    ],
+    [
+     "Hardness",
+     "How hard the mallet is. Harder mallets excite the high modes more and click more."
+    ],
+    [
+     "Position",
+     "Where the bar is struck."
+    ],
+    [
+     "Velocity",
+     "How much the velocity changes the sound."
+    ],
+    [
+     "Noise",
+     "Level of the strike noise."
+    ],
+    [
+     "Damping",
+     "Shortens or lengthens the ring of every mode."
+    ],
+    [
+     "Resonator",
+     "The tubes under the marimba and vibraphone: louder and shorter."
+    ],
+    [
+     "Motor",
+     "Turns the vibraphone's rotating discs for the tremolo."
+    ],
+    [
+     "Release",
+     "How quickly the bars are damped when the note ends."
+    ],
+    [
+     "Tone",
+     "Tilts the spectrum darker or brighter."
+    ],
+    [
+     "Volume",
+     "Output level."
+    ]
+   ],
+   "tips": [
+    "Move Position towards the end of the bar for a thinner, more bell-like tone; towards the centre it is rounder.",
+    "Raise Motor on the vibraphone model for the slow tremolo.",
+    "Every knob can be automated."
+   ]
+  }
+ },
+ {
+  "id": "fx-anvil-bus",
+  "name": "Anvil Bus",
+  "cat": "dynamics",
+  "flp": "",
+  "desc": "Drum-bus processor: a drive stage with three types, crunch, damp, a transient shaper, a tuned low boom and a fixed drum compressor, with meters.",
+  "img": "",
+  "wiki": {
+   "intro": "Anvil Bus is a native LYNX SHARE effect for a drum group. One device colours, drives, shapes and glues the drums: Trim and a fixed drum compressor come first, then the drive stage, a top cut, a mid crunch and a tuned low resonance, then a transient shaper and the output. The drive stage is oversampled 4 times. A little colour is always present, so the device is never fully transparent.",
+   "controls": [
+    [
+     "Drive",
+     "Amount of drive into the drive stage."
+    ],
+    [
+     "Drive type",
+     "Soft folds the loudest peaks over. Medium and Hard clip them, each with its own tone."
+    ],
+    [
+     "Crunch",
+     "Lifts and roughens the mids and highs."
+    ],
+    [
+     "Damp",
+     "A gentle top cut, 500 Hz to 20 kHz, that softens harsh highs."
+    ],
+    [
+     "Transients",
+     "More attack and sustain to the right, a tighter and shorter sound to the left. Centre is neutral."
+    ],
+    [
+     "Boom",
+     "How much of the tuned low resonance is added."
+    ],
+    [
+     "Boom freq.",
+     "Pitch of the low resonance, 30 to 90 Hz."
+    ],
+    [
+     "Boom decay",
+     "How long the low resonance rings."
+    ],
+    [
+     "Comp",
+     "Switch for a fixed drum compressor (about 4:1) with make-up gain."
+    ],
+    [
+     "Trim",
+     "Level into the device, -70 dB to 0 dB."
+    ],
+    [
+     "Output",
+     "Level out of the effect, -40 dB to +12 dB."
+    ],
+    [
+     "Dry/Wet",
+     "Blend of the processed drums with the dry input."
+    ],
+    [
+     "Meters",
+     "Input and output peak, the compressor's gain reduction and the transient gain at this moment."
+    ]
+   ],
+   "tips": [
+    "Put it on a drum group and raise Drive a little at a time, then use Output to bring the level back.",
+    "Turn Boom up and set Boom freq. to the key of the song to give a kick more weight.",
+    "Use Dry/Wet at about half for parallel drum crush."
+   ]
+  }
+ },
+ {
+  "id": "fx-corrode",
+  "name": "Corrode",
+  "cat": "distortion",
+  "flp": "",
+  "desc": "Degrader that moves a very short delay with a sine or band-passed noise, adding buzz, grit and blur that grow with frequency.",
+  "img": "",
+  "wiki": {
+   "intro": "Corrode is a native LYNX SHARE effect. It runs the signal through a very short delay, about 1 ms, and moves the delay time with a sine wave or with band-passed noise. The input picks up phase noise and grit that get stronger towards the highs. At Amount 0 the sound passes through unchanged, and silence stays silent. The effect adds 1 ms of latency, which is reported to the host.",
+   "controls": [
+    [
+     "Amount",
+     "How far the tiny delay swings: more grit, buzz and blur on high notes."
+    ],
+    [
+     "Frequency",
+     "Rate of the sine, or centre of the noise band, that moves the delay. 20 Hz to 18 kHz."
+    ],
+    [
+     "Width",
+     "How wide the noise band is, 0.1 to 2.5 octaves. Wider is rougher."
+    ],
+    [
+     "Noise",
+     "Blend from a pure sine (metallic sidebands) to noise (hiss and grit)."
+    ],
+    [
+     "Stereo",
+     "Moves the right channel's modulation away from the left's for a wider image. At 100 % the sine is in opposite phase and the noise is independent."
+    ]
+   ],
+   "tips": [
+    "Start with Noise at 100 % and Frequency near 2 kHz, then raise Amount until the highs get gritty.",
+    "Pull Noise down for a metallic, ring-modulated colour from the sine.",
+    "Raise Stereo to widen the effect on a mono source."
+   ]
+  }
+ },
+ {
+  "id": "fx-soundboard",
+  "name": "Soundboard",
+  "cat": "eq",
+  "flp": "",
+  "desc": "Resonant body: the input rings a bank of tuned modes laid out like a beam, marimba bar, string, membrane, plate, pipe or tube.",
+  "img": "",
+  "wiki": {
+   "intro": "Soundboard is a native LYNX SHARE resonator. The input excites a bank of tuned modes that behave like one of seven objects, so a drum loop or a voice can ring like a plate, a string or a tube. Each channel rings its own bank, and the effect is linear at any level. The ringing body is limited at 0 dBFS.",
+   "controls": [
+    [
+     "Type",
+     "The object that rings: Beam, Marimba, String, Membrane, Plate, Pipe or Tube."
+    ],
+    [
+     "Quality",
+     "Eco, Mid, High or Full: 4, 16, 31 or 72 modes. More modes sound richer and cost more CPU."
+    ],
+    [
+     "Tune",
+     "Pitch of the body's first mode, about C0 to C8."
+    ],
+    [
+     "Decay",
+     "How long the body rings, from 0.1 s to 31 s."
+    ],
+    [
+     "Material",
+     "Left: the high modes die first (wood). Right: the low modes die first (metal, glass)."
+    ],
+    [
+     "Brightness",
+     "Tilts the modes' levels towards the highs or the lows."
+    ],
+    [
+     "Inharmonics",
+     "Moves the modes away from their natural positions, up to all modes landing on the first."
+    ],
+    [
+     "Radius",
+     "Shapes the pipe and tube: it changes their pitch and how fast the higher harmonics fade."
+    ],
+    [
+     "Opening",
+     "For Pipe and Tube: closed at one end gives odd harmonics only, open gives every harmonic."
+    ],
+    [
+     "Ratio",
+     "Shape ratio of the Membrane and Plate."
+    ],
+    [
+     "Hit",
+     "Where the body is struck: changes which modes sound."
+    ],
+    [
+     "Listen L / Listen R",
+     "Where each channel picks up the sound from the body."
+    ],
+    [
+     "Spread",
+     "Detunes the left and right banks apart, up to one semitone."
+    ],
+    [
+     "Gain",
+     "Level of the ringing body, 0 to +30 dB."
+    ],
+    [
+     "Bleed",
+     "Lets some of the dry input's highs through."
+    ],
+    [
+     "Dry/Wet",
+     "Blend of the dry input and the ringing body."
+    ],
+    [
+     "Width",
+     "Stereo width of the two banks. At 0 they are summed to mono."
+    ],
+    [
+     "Filter",
+     "Switch for a band filter on the ringing body."
+    ],
+    [
+     "Filter freq.",
+     "Centre of the filter, 50 Hz to 18 kHz."
+    ],
+    [
+     "Filter width",
+     "Width of the filter, 0.5 to 9 octaves."
+    ]
+   ],
+   "tips": [
+    "Tune the body to the key of the song and use short, percussive input such as drums.",
+    "Turn Decay up and Dry/Wet down to add a ringing tail under a hit.",
+    "Set Type to String or Tube for a clear pitch, and to Plate or Membrane for a metallic or drum-like colour."
+   ]
+  }
+ },
+ {
+  "id": "fx-platter",
+  "name": "Platter",
+  "cat": "distortion",
+  "flp": "",
+  "desc": "Record-wear effect: stylus tracing error and pinch distortion on two bands of the input, plus surface crackle.",
+  "img": "",
+  "wiki": {
+   "intro": "Platter is a native LYNX SHARE effect that imitates a worn record. Two bands of the input are distorted: Tracing adds a rectified copy of its band, opposite on the two channels, and Pinch adds its own distortion, the same on both channels. A crackle generator adds clicks that ring around 1 kHz. While Drive is 0 nothing is added and the input passes through unchanged.",
+   "controls": [
+    [
+     "Drive",
+     "Overall amount of distortion for both bands. At 0 nothing is added."
+    ],
+    [
+     "Tracing drive",
+     "How hard the tracing band is driven."
+    ],
+    [
+     "Tracing freq.",
+     "Centre of the tracing band, 50 Hz to 18 kHz."
+    ],
+    [
+     "Tracing width",
+     "Width of the tracing band."
+    ],
+    [
+     "Tracing",
+     "Switch for the tracing distortion."
+    ],
+    [
+     "Pinch drive",
+     "How hard the pinch band is driven."
+    ],
+    [
+     "Pinch freq.",
+     "Centre of the pinch band, 50 Hz to 18 kHz."
+    ],
+    [
+     "Pinch width",
+     "Width of the pinch band."
+    ],
+    [
+     "Pinch",
+     "Switch for the pinch distortion."
+    ],
+    [
+     "Hard",
+     "Soft: a gentle, constant colour. Hard: grit that grows with the level."
+    ],
+    [
+     "Mono",
+     "Gives the tracing distortion the same sign on both channels, so it no longer cancels in a mono sum."
+    ],
+    [
+     "Crackle volume",
+     "Level of the surface crackle."
+    ],
+    [
+     "Crackle density",
+     "How many crackles per second, 0 to 50."
+    ]
+   ],
+   "tips": [
+    "Raise Drive first, then set the two band frequencies to the part of the sound you want worn.",
+    "Use Soft for steady colour and Hard for grit that follows the playing.",
+    "Turn on Mono if the tracing distortion thins out when you check the mix in mono."
+   ]
+  }
+ },
+ {
+  "id": "fx-timeprism",
+  "name": "Timeprism",
+  "cat": "delay",
+  "flp": "",
+  "desc": "Spectral delay and freezer: every frequency gets its own delay time, with tilt, spray, shift, feedback and a freezer that holds the sound.",
+  "img": "",
+  "wiki": {
+   "intro": "Timeprism is a native LYNX SHARE effect that works on the spectrum of the sound. The spectral delay sends every frequency through its own delay time, which you can tilt towards the highs or lows, scatter at random, mask to one side of the spectrum and spread between left and right. The repeats can move up or down in frequency. The freezer holds the sound of one moment and keeps playing it, by hand, at a set interval or at each detected onset. The delay time follows the project tempo in the note modes. Latency depends on Resolution and is reported to the host.",
+   "controls": [
+    [
+     "Time",
+     "Delay time every frequency starts from, 10 ms to 3 s."
+    ],
+    [
+     "Feedback",
+     "How much of the delayed sound goes round again."
+    ],
+    [
+     "Shift",
+     "Moves each repeat up or down in frequency, -400 to +400 Hz."
+    ],
+    [
+     "Tilt",
+     "Right: the highs come back later. Left: the lows come back later."
+    ],
+    [
+     "Spray",
+     "Scatters the delay times of the frequencies at random, up to 400 ms."
+    ],
+    [
+     "Delay mix",
+     "Blend of the spectral delay and the frozen sound."
+    ],
+    [
+     "Dry/Wet",
+     "Blend of the dry input and the effect."
+    ],
+    [
+     "Mask",
+     "Keeps Tilt and Spray to the highs (right) or to the lows (left)."
+    ],
+    [
+     "Stereo",
+     "Spreads the delay times between left and right."
+    ],
+    [
+     "Input",
+     "Level of the sound that enters the effect."
+    ],
+    [
+     "Delay",
+     "Switch for the spectral delay."
+    ],
+    [
+     "Time mode",
+     "Sets the delay time in Time (ms), Notes, 16th, 16th T (triplet) or 16th D (dotted)."
+    ],
+    [
+     "Notes / 16ths",
+     "Note division or number of sixteenths used by the tempo-synced time modes."
+    ],
+    [
+     "Freezer",
+     "Switch for the freezer."
+    ],
+    [
+     "Freeze",
+     "Holds the sound of this moment and keeps playing it."
+    ],
+    [
+     "Freeze mode",
+     "Manual freezes while Freeze is on. Retrigger takes a new freeze again and again."
+    ],
+    [
+     "Retrigger",
+     "In Retrigger mode: Onsets freezes at each detected onset, Sync freezes at every Interval."
+    ],
+    [
+     "Sensitivity",
+     "How easily an onset is detected."
+    ],
+    [
+     "Interval / Interval beats / Sync units",
+     "How often a Sync freeze is taken, in milliseconds or in note lengths."
+    ],
+    [
+     "Fade type / Fade in / Fade out / X-fade",
+     "Crossfade joins one freeze into the next. Envelope gives each freeze its own fade in and fade out."
+    ],
+    [
+     "Resolution",
+     "Low, Mid, High or Ultra. Bigger gives finer frequencies but blurrier timing and more latency."
+    ],
+    [
+     "Order",
+     "Frz > Dly puts the freezer before the delay, Dly > Frz after it."
+    ]
+   ],
+   "tips": [
+    "Raise Feedback and move Shift a little to get repeats that climb or fall in pitch.",
+    "Set Tilt to the right and the lows land first and the highs trail behind, which gives a smeared tail.",
+    "Use Freeze in Manual mode as a quick drone: freeze a chord, then mix it under the track."
+   ]
+  }
+ },
+ {
+  "id": "fx-harmonia",
+  "name": "Harmonia",
+  "cat": "eq",
+  "flp": "",
+  "desc": "Spectral resonator: the input excites up to 256 partials of a chosen frequency, with stretch, shift, damping, modulation and unison.",
+  "img": "",
+  "wiki": {
+   "intro": "Harmonia is a native LYNX SHARE resonator. The spectrum of the input excites a bank of partials, the harmonics of a frequency you choose, and they ring on with a decay. The partials can be stretched or squeezed, damped at the high or low end, chorused, made to wander or broken into grains, and doubled by detuned unison copies. The result is limited and mixed with the dry sound. The partials sound at their exact frequencies. Latency is reported to the host.",
+   "controls": [
+    [
+     "Frequency",
+     "Pitch of the first partial the input makes ring, 8.2 Hz to 2 kHz."
+    ],
+    [
+     "Decay",
+     "How long the partials ring, 1 ms to 20 s."
+    ],
+    [
+     "Stretch",
+     "Squeezes the partials together (left) or spreads them apart (right). At the far right only odd harmonics remain."
+    ],
+    [
+     "Shift",
+     "Moves the input's pitch before it reaches the partials, -48 to +48 semitones."
+    ],
+    [
+     "HF damp",
+     "Makes the high partials die sooner."
+    ],
+    [
+     "LF damp",
+     "Makes the low partials die sooner."
+    ],
+    [
+     "Dry/Wet",
+     "Blend of the dry input and the ringing partials."
+    ],
+    [
+     "Mod",
+     "Modulation of the partials: None, Chorus, Wander or Granular."
+    ],
+    [
+     "Mod rate",
+     "Speed of the modulation."
+    ],
+    [
+     "Pitch mod",
+     "Depth of the pitch modulation, up to 4 semitones."
+    ],
+    [
+     "Harmonics",
+     "How many partials ring, 1 to 256."
+    ],
+    [
+     "Unison",
+     "Detuned copies of the partials: 1, 3, 5 or 9."
+    ],
+    [
+     "Unison amount",
+     "How far the unison copies are detuned."
+    ],
+    [
+     "Input",
+     "Level of the sound that excites the partials, -24 dB to +24 dB."
+    ]
+   ],
+   "tips": [
+    "Set Frequency to a note of the song and put the effect on drums or noise to turn them into a pitched resonance.",
+    "Lower Decay for a short metallic ring, raise it for a long drone.",
+    "Add HF damp when the ring gets too bright."
    ]
   }
  }

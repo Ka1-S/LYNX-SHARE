@@ -73,6 +73,16 @@ The `File › Online session` menu has these commands while a session runs:
 
 In `People and permissions...`, each person gets one of four roles: `Their own channels, patterns, inserts and rows`, `Their own parts + tempo and project settings`, `Everything` or `Listen only (no edits)`. Turning a permission off never deletes anything. The fifth choice, `Remove from the session`, takes the person out of the session. By default the session then gets a new invite code for new joins, and the people still in it keep going; `Keep the same code` keeps the old one.
 
+### Chat limits
+
+`Session chat...` is a plain text chat for the people in the session. Its limits:
+
+- One message holds at most 600 bytes. Longer text is cut, never in the middle of a character. Letters such as ä or 例 take more than one byte, so a message in those scripts holds fewer characters.
+- Control characters are removed, and spaces and empty lines at the start and the end are dropped.
+- Each computer keeps the last 300 lines. A guest who joins late is given the most recent 60.
+- Nothing is saved. The chat is not part of the project, and it is gone when the session ends or you leave. Copy anything you want to keep.
+- A guest's message goes to the host first and comes back to everyone in the host's order. If you are not connected, the chat says that the message was not sent.
+
 ## Plugins the others do not have
 
 A channel or insert whose plugin is not installed on your computer plays a stand-in, and shows an amber `R` badge in the Channel rack and the Mixer.
@@ -100,6 +110,14 @@ A guest does this:
 - While the host is away, the last render plays. Sharing stops when the session ends, and the last render stays.
 - A guest with the `Listen only (no edits)` role cannot use shared plugins.
 - Some plugin licenses do not allow other people to operate the plugin, even remotely. Check each license before you share.
+
+Cost and limits:
+
+- The host's computer does all the work. It plays each guest's notes through the shared plugin and renders the sound, then sends the audio to the guest. A slow host or a heavy plugin slows the render for everyone who uses it, and it uses CPU on the host while the guests edit.
+- A guest's slider moves are collected and written a few times a second, not on every mouse move. The host accepts at most 40 parameter changes per second from each guest, with a short burst of up to 120. Beyond that, changes are refused until the allowance refills, so a very fast sweep may arrive in steps.
+- The host can share at most 32 plugins at once. A plugin lists at most 1024 parameters.
+- Only notes, automation and parameter values from 0 to 1 travel to the host. A plugin's own saved state, presets and files do not.
+- The guest hears a render, so a change is heard after a moment. The editor shows `Played by <host>`, and its status line shows `Updating...` while the host renders.
 
 ## What goes over the network
 

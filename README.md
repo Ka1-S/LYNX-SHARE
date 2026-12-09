@@ -367,6 +367,10 @@ compensation.
   (`.nki`, `.ncw`) instruments and samples, and SoundFont (`.sf2`, `.sf3`) presets as DirectWave programs; video files on the Playlist. Details in [Opens your projects](#opens-your-projects).
 - **Samples and audio clips:** WAV, AIFF, FLAC, OGG, MP3, WavPack (`.wv`), Kontakt `.ncw` and M4A / AAC (`.m4a`, `.aac`:
   the system's decoder on Windows and macOS, ffmpeg on Linux when it is installed), all listed in the Browser.
+  A WAV's cue points and regions show as flags on the clip and can be copied to the Playlist as song markers. SFZ
+  instruments (`.sfz`) are listed too and play on a LYNX Soundfont channel.
+- **Presets:** FL Studio native plugin presets (`.fst`), and third-party plugin presets (`.fxp`, `.fxb` for VST2,
+  `.vstpreset` for VST3, `.lynxpreset`) with *Load preset file...* and *Save preset...* in a hosted plugin's preset menu.
 - **Export audio:** WAV (16/24/32-bit float), MP3, FLAC, OGG, AIFF (16/24-bit) and M4A (AAC, with the system's encoder
   on Windows and macOS): the song, one pattern, one file per marker or section, or stems (all mixer stems from one
   render), or one multichannel file with a channel per audio device output (the export window's *Channels* box:

@@ -65,7 +65,8 @@ inline bool hasPage (const std::string& id)
         "gen-pocket-supersaw gen-poizone gen-sakura gen-sawer gen-simsynth gen-slicex gen-synth gen-sytrus "
         "gen-toxic-biohazard gen-transistor-bass gen-vfx-color-mapper gen-vfx-envelope gen-vfx-key-mapper "
         "gen-vfx-keyboard-splitter gen-vfx-level-scaler gen-vfx-script gen-vfx-sequencer gen-voltage-controller "
-        "gen-wave-traveller ";
+        "gen-wave-traveller gen-sampler gen-audio-clip gen-fruity-drumsynth-live gen-autogun gen-directwave gen-tetra "
+        "gen-helix gen-braid gen-lynx-model fx-anvil-bus fx-corrode fx-soundboard fx-platter fx-timeprism fx-harmonia ";
     return ! id.empty() && ids.find (" " + id + " ") != std::string::npos;
 }
 

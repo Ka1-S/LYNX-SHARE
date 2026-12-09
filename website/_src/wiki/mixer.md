@@ -39,6 +39,29 @@ Moving, inserting or deleting inserts keeps sends, sidechains and automation on 
 
 The insert menu's `Mixer` section and `Options › Mixer` have two more commands. `Arrange inserts like the Playlist` moves the inserts linked to Playlist tracks to the front, in the Playlist's order. With `Keep links to deleted inserts, grayed (LYNX)` on, the sends that went into a deleted insert stay, grayed, so you can connect them again.
 
+## Pan law
+
+The pan knob of an insert follows FL Studio's panning law. The project keeps the choice in `Options › Project settings (tempo, time signature)...`, under `Panning law`. New projects start on `Circular`. A project imported from FL Studio keeps the law it was saved with.
+
+| Law | Centre | Panned to one side |
+|---|---|---|
+| `Circular` | Both sides at 0 dB | The side you pan towards rises, to +3 dB at the edge. The other side falls and is silent at the edge |
+| `Triangular` | Both sides at 0 dB | The louder side stays at 0 dB, the other falls in a straight line to silence |
+
+Some values, for a mono sound panned to the right:
+
+| Knob | `Circular` left / right | `Triangular` left / right |
+|---|---|---|
+| Centre | 0 dB / 0 dB | 0 dB / 0 dB |
+| 50 % right | -5.3 dB / +2.3 dB | -6.0 dB / 0 dB |
+| 100 % right | silent / +3.0 dB | silent / 0 dB |
+
+The law is used by the Mixer inserts and by the Sampler channels. It also sets the pan of the channels that host plugins in projects with FL's levels. For those, the pan moves in steps of 1/64, as in FL Studio.
+
+LYNX SHARE has FL Studio's two laws only. There is no list of other laws (-2.5 dB, -4.5 dB, -6 dB) and no per-track pan mode yet. If a mix sounds louder at the sides than you expected, try `Triangular`.
+
+See [Mixing basics](/learn/mixing-basics/) for a beginner's view of pan.
+
 ## Mute and solo
 
 Click the mute light to mute an insert. Right-click or `Ctrl`+click it to solo. `S` solos the selected inserts, and `Alt+S` solos them together with the inserts that feed them.

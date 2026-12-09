@@ -6,6 +6,7 @@ summary: Add a Voice track in the Simple layout, record a take over the beat, pu
 
 - Plug in a microphone or a headset, and choose it in `Options › Audio settings...` as the input device.
 - Wear headphones, so the microphone does not pick up the playback.
+- Tune first. Click `Tuner` in the top bar and sing one note, or play one string. The needle shows how far you are from the note and turns green when you are within 3 cents. Drag the reference number to change it from 440 Hz, and double-click it to go back.
 
 ## Add a Voice track
 

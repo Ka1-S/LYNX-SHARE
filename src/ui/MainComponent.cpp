@@ -11613,6 +11613,8 @@ juce::Component* MainComponent::guideAnchor (howto::Window w)
         case howto::Window::simple: c = &playlist; break; // (the Simple timeline is the Playlist)
         case howto::Window::tracker: c = findToolWindow ("tracker"); break;
         case howto::Window::settings: c = findToolWindow ("settings"); break;
+        case howto::Window::channelSettings: // (round 190xj: tool windows with several keys; the card sits at the centre)
+        case howto::Window::audioEditor: break;
     }
     return c != nullptr && c->isShowing() ? c : nullptr;
 }
