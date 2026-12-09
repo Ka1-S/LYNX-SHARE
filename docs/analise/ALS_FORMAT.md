@@ -882,4 +882,7 @@ checks on a Windows drive seen from WSL; 62.8 s of decoding and 38 s of stretchi
 - leaves the files only the clip grid plays (no Playlist clip, no other channel) out of the open when there are at least
   256 of them; a background thread reads them afterwards from the memory-mapped disk cache (`SampleLibrary::loadMapped`),
   stretches the warped ones there, and hands them to their channels in batches (one rack build each). Until its batch
-  arrives such a clip is silent.
+  arrives such a clip is silent;
+- prepares no pitch shifters for a sampler that has no sample yet (its voice plan counted all 8 for it: 1.7 GB here).
+After [measured 2026-12-09, cold cache, /mnt/c]: open 2.0 s, 615 MB RSS once open; the background read of the 2,677
+files takes about 6 minutes cold (seconds warm) and ends at 1.33 GB (the 209 warped clips' stretched copies ≈ 0.6 GB).
