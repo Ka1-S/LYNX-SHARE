@@ -39,18 +39,6 @@ VST3 and CLAP plugins load on every system. VST2 loads on Windows and Linux, Aud
 
 JSFX scripts, REAPER's effect and instrument format, run on every system too; 31 free scripts come with LYNX SHARE.
 
-## Does it work with a screen reader?
-
-Not yet. LYNX SHARE is not usable with a screen reader such as NVDA, Narrator or JAWS, today. VoiceOver on macOS has not been tested. We would rather say so than let you find out.
-
-What a screen reader can reach on Windows: some of the standard controls of the main window, such as buttons, check boxes, sliders and boxes. Fewer than half of them have a readable name; the others are announced by an internal identifier. The tool buttons report whether they are selected.
-
-What it cannot reach: the working content. The Channel rack rows, the Playlist clips, the Mixer strips, the Piano roll notes and most knobs are drawn by the program itself and are not described to the screen reader. LYNX SHARE also does not announce the transport, recording or errors. So a core task such as opening a project, picking a channel and hearing its name cannot be done with a screen reader. On Linux the toolkit LYNX SHARE uses has no screen-reader support yet, so Orca sees nothing.
-
-What may help meanwhile: `Help › Search actions...` finds a command by typing its name, and [Shortcuts](/wiki/shortcuts/) lists the keys. `Options › General settings...` has `Interface size` for low vision. This is not a replacement for screen-reader support.
-
-Naming the controls and describing the Channel rack and the Mixer is still to be done, so please do not count on it yet. If you work with a screen reader and want to help us test, open an [issue on GitHub](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose).
-
 ## Is it stable?
 
 It is a beta. It opens, plays and exports whole projects, but it is not yet a replacement for the DAW you rely on every day. Save often and report what breaks.
@@ -106,3 +94,15 @@ Yes. The LYNX plugin pack has 39 of LYNX SHARE's own effects and instruments, fr
 ## Can several people work on one project?
 
 Yes. `File › Online session` sends a project to a friend as one file with its samples, or starts a live session for up to four people who edit the same project at once, end-to-end encrypted. The host decides what each guest may change, and can share plugins with guests who do not have them. See [Online sessions](/wiki/online-sessions/) and the [tutorial](/learn/online-session/).
+
+## Does it work with a screen reader?
+
+Not yet. LYNX SHARE is not usable with a screen reader such as NVDA, Narrator or JAWS, today. VoiceOver on macOS has not been tested. We would rather say so than let you find out.
+
+What a screen reader can reach on Windows: some of the standard controls of the main window, such as buttons, check boxes, sliders and boxes. Fewer than half of them have a readable name; the others are announced by an internal identifier. The tool buttons report whether they are selected.
+
+What it cannot reach: the working content. The Channel rack rows, the Playlist clips, the Mixer strips, the Piano roll notes and most knobs are drawn by the program itself and are not described to the screen reader. LYNX SHARE also does not announce the transport, recording or errors. So a core task such as opening a project, picking a channel and hearing its name cannot be done with a screen reader. On Linux the toolkit LYNX SHARE uses has no screen-reader support yet, so Orca sees nothing.
+
+What may help meanwhile: `Help › Search actions...` finds a command by typing its name, and [Shortcuts](/wiki/shortcuts/) lists the keys. `Options › General settings...` has `Interface size` for low vision. This is not a replacement for screen-reader support.
+
+Naming the controls and describing the Channel rack and the Mixer is still to be done, so please do not count on it yet. If you work with a screen reader and want to help us test, open an [issue on GitHub](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose).

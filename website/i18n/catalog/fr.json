@@ -204,5 +204,20 @@
 "c.gen-vfx-script": "Un processeur de notes Patcher piloté par un script Python qui peut modifier, créer et retarder des notes. Fonctionne avec le Python intégré de LYNX SHARE.",
 "c.gen-vfx-sequencer": "Un processeur de notes Patcher qui transforme les notes tenues en arpèges et en séquences de pas, avec une banque de 128 programmes à six lanes de 64 pas.",
 "c.gen-voltage-controller": "Transforme les notes en tensions de contrôle et en impulsions d'horloge pour du matériel modulaire, via une interface audio à couplage DC. Il ne produit lui-même aucun son audible.",
-"c.gen-wave-traveller": "Joue un sample chargé en déplaçant une position de lecture le long d'une courbe dessinée, avec une seconde courbe pour le volume. Il joue les canaux Wave Traveller de FL Studio importés."
+"c.gen-wave-traveller": "Joue un sample chargé en déplaçant une position de lecture le long d'une courbe dessinée, avec une seconde courbe pour le volume. Il joue les canaux Wave Traveller de FL Studio importés.",
+"c.gen-sampler": "Le lecteur de samples de base : un sample par canal, joué au clavier ou depuis le Piano roll, avec time stretching, effets précalculés, points de loop et une section d'extras LYNX pour l'enveloppe, le filtre et le gain.",
+"c.gen-audio-clip": "Un canal qui lit un fichier audio en entier, sans le transposer. Les clips audio de la Playlist utilisent la même page.",
+"c.gen-fruity-drumsynth-live": "Synthétiseur de batterie avec 120 patches, un par touche, chacun fait de deux oscillateurs, d'une forme d'onde enregistrée avec mélange de bruit, d'une section de retrigger et d'un routage de vélocité.",
+"c.gen-autogun": "Synthétiseur additif sur le moteur Ogun, avec un étage Magic Dust, des contrôles de timbre spectral, unison, filtre, EQ trois bandes et chorus, delay et reverb.",
+"c.gen-directwave": "Lecteur multisample construit à partir de zones, chacune avec sa propre plage de touches et de vélocité, loop, deux filtres, enveloppes, LFOs et une matrice de modulation à 16 slots, plus delay, chorus, reverb et deux distorsions sur le programme.",
+"c.gen-tetra": "Synthétiseur FM à quatre opérateurs propre à LYNX, avec onze algorithmes, formes d'onde d'opérateur, enveloppes modelées avec modes de loop, un filtre, un LFO, une enveloppe de pitch et un wave shaper.",
+"c.gen-helix": "Synthétiseur wavetable propre à LYNX, avec deux oscillateurs à table plus un troisième, un sub, un sample, des sources granulaires et spectrales, deux filtres, enveloppes, LFOs, une matrice de modulation, unison et un rack d'effets.",
+"c.gen-braid": "Synthétiseur macro propre à LYNX, avec deux moteurs, chacun avec un oscillateur à 25 algorithmes, un filtre à 17 types, des enveloppes et deux LFOs, plus une matrice de modulation, unison et un drive et limiter par voix.",
+"c.gen-lynx-model": "Instrument de modélisation physique propre à LYNX pour les sons de mallet : marimba, vibraphone, xylophone, glockenspiel, cloches tubulaires et kalimba, joués par un modèle de lame frappée au lieu de samples.",
+"c.fx-anvil-bus": "Processeur de bus de batterie : un étage de drive à trois types, crunch, damp, un transient shaper, un boom grave accordé et un compresseur de batterie fixe, avec indicateurs.",
+"c.fx-corrode": "Dégradeur qui déplace un très court delay avec un sinus ou un bruit passe-bande, ajoutant bourdonnement, grain et flou qui augmentent avec la fréquence.",
+"c.fx-soundboard": "Corps résonant : l'entrée fait sonner une banque de modes accordés disposés comme une poutre, une lame de marimba, une corde, une membrane, une plaque, un tuyau ou un tube.",
+"c.fx-platter": "Effet d'usure de disque : erreur de lecture du stylet et distorsion de pinch sur deux bandes de l'entrée, plus craquements de surface.",
+"c.fx-timeprism": "Delay et freezer spectral : chaque fréquence a son propre temps de delay, avec tilt, spray, shift, feedback et un freezer qui fige le son.",
+"c.fx-harmonia": "Résonateur spectral : l'entrée excite jusqu'à 256 partiels d'une fréquence choisie, avec stretch, shift, damping, modulation et unison."
 }
