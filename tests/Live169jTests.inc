@@ -129,8 +129,10 @@ TEST (live169j_replay_log_since)
         p.patch = live::diff (a.confirmed(), w);
         a.propose (1, p);
     }
-    CHECK (! a.since (4).has_value() && a.since (a.revision() - live::replayLimit).has_value()
-           && ! a.since (a.revision() - live::replayLimit - 1).has_value());
+    // (round 190xf: the log also stops at replayBytesLimit; what it keeps is replayCount() <= replayLimit commits)
+    CHECK (a.replayCount() <= live::replayLimit && a.replayBytes() <= live::replayBytesLimit);
+    CHECK (! a.since (4).has_value() && a.since (a.revision() - a.replayCount()).has_value()
+           && ! a.since (a.revision() - a.replayCount() - 1).has_value());
     // a host restarted at revision 30 goes on from there
     live::Authority again (a.confirmed(), {}, 30);
     CHECK (again.revision() == 30 && again.since (30)->empty() && ! again.since (29).has_value());

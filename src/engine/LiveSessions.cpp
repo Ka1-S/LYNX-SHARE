@@ -903,8 +903,10 @@ void LiveSessionManager::handleEvent (const livelink::Event& e)
     if (e.type == T::text)
     {
         // round 190wx (W6-I-2): only canonical UTF-8 reaches JUCE (LiveLink already closes on a frame that is not)
+        if (! remote_json::canonicalUtf8 (e.text))
+            return;
         // round 190xf: the relay's control messages are small and flat (welcome / join / leave / pong / peers, 4 KiB at
-        // most at the relay): anything bigger or nested deeper is not the relay's, and a peer number outside 1…4 is ignored
+        // most): anything bigger or nested deeper is not the relay's, and a peer number outside 1..255 is ignored
         if (! liveadmission::relayShape (e.text))
             return;
         const auto ctl = lynx::safejson::parse (str (e.text));
