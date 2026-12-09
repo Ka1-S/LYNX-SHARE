@@ -60,6 +60,7 @@
 #include <map>
 #include <mutex>
 #include <set>
+#include <filesystem>
 #include <thread>
 #if defined(__GLIBC__)
  #include <malloc.h>
@@ -3958,6 +3959,7 @@ void AudioEngine::startLazySamples (std::vector<std::string> paths, const Song& 
     const auto generation = lazyGeneration.load();
     lazyReader = std::thread ([this, generation, bpm, paths = std::move (paths), stretches = std::move (stretches)] {
         powerhints::lowerWorkerThread();
+        const stretchdetail::CancelScope cancel (&lazyStop); // (a stretch under way gives up when the project goes)
         SampleLibrary library; // (the process's one cache: the rack finds what this reads)
         std::vector<std::string> batch;
         std::vector<std::shared_ptr<const SampleData>> held; // kept until the rack that plays them is built
@@ -4437,10 +4439,13 @@ std::vector<std::string> songSamplePaths (const Song& song)
 // Round perfgate190id (community slice B12, the big-project gate): the samples of a song decoded in parallel (as an
 // .flp import does, round 112), so the rack build that follows finds them decoded instead of decoding them one by one
 // on the message thread. Keep the result alive until the song is published.
-std::vector<std::shared_ptr<const SampleData>> decodeSamplesInParallel (SampleLibrary& samples, const Song& forSong)
+std::vector<std::shared_ptr<const SampleData>> decodeSamplesInParallel (SampleLibrary& samples, const Song& forSong,
+                                                                      const std::function<bool (const std::string&)>& skip = {})
 {
     std::vector<std::shared_ptr<const SampleData>> decoded;
-    const auto paths = songSamplePaths (forSong);
+    auto paths = songSamplePaths (forSong);
+    if (skip) // (round 190xe: the samples read after the open)
+        paths.erase (std::remove_if (paths.begin(), paths.end(), skip), paths.end());
     if (paths.size() < 2) // (one file: the rack build decodes it as fast)
         return decoded;
     const loadtrace::Scope timing ("samples_parallel");
@@ -4507,7 +4512,8 @@ void AudioEngine::setSong (Song newSong)
 
     // (round perfgate190id: a .lynx with 24 one-minute takes froze the window for 5-50 s while the rack build decoded
     // them one after the other into the stream cache)
-    const auto decoded = parallelSampleDecode ? decodeSamplesInParallel (samples, song) : std::vector<std::shared_ptr<const SampleData>> {};
+    const auto decoded = parallelSampleDecode ? decodeSamplesInParallel (samples, song, [this] (const std::string& p) { return isLazySample (p); })
+                                              : std::vector<std::shared_ptr<const SampleData>> {};
     publishSong();
 }
 
@@ -5553,7 +5559,14 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
             if (! roots->rootAvailable (path))
                 return false;
             const auto t = std::chrono::steady_clock::now();
-            const auto file = platform::localFile (path);
+            // (the path as it is when it is a plain absolute one: platform::localFile's own check of it, a file system
+            // round trip per sample on Linux / macOS, is what the folder's listing answers)
+            const auto raw = juce::String::fromUTF8 (path.c_str());
+#if JUCE_WINDOWS
+            const auto file = platform::localFile (raw);
+#else
+            const auto file = ! raw.containsChar ('\\') && juce::File::isAbsolutePath (raw) ? juce::File (raw) : platform::localFile (raw);
+#endif
             const auto folder = file.getParentDirectory().getFullPathName().toStdString();
             const auto name = file.getFileName();
             int answer = -1; // −1: ask the file system
@@ -5562,18 +5575,39 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
                 auto it = folders->names.find (folder);
                 if (it == folders->names.end() && ++folders->asked[folder] >= 2)
                 {
+                    // (std::filesystem: names and types from the directory read itself; JUCE's iterator asks every
+                    // entry's size and times, one round trip each on a network or WSL drive)
                     auto& lists = folders->names[folder];
-                    for (const auto& entry : juce::RangedDirectoryIterator (file.getParentDirectory(), false, "*", juce::File::findFiles))
+                    std::error_code ec;
+#if JUCE_WINDOWS
+                    const std::filesystem::path dir (file.getParentDirectory().getFullPathName().toWideCharPointer());
+#else
+                    const std::filesystem::path dir (folder);
+#endif
+                    for (std::filesystem::directory_iterator it (dir, ec), end; ! ec && it != end; it.increment (ec))
                     {
-                        lists.first.insert (entry.getFile().getFileName().toStdString());
-                        lists.second.insert (entry.getFile().getFileName().toLowerCase().toStdString());
+                        std::error_code typeError;
+                        if (it->is_directory (typeError))
+                            continue;
+#if JUCE_WINDOWS
+                        const juce::String entry (it->path().filename().wstring().c_str());
+#else
+                        const auto entry = juce::String::fromUTF8 (it->path().filename().string().c_str());
+#endif
+                        lists.first.insert (entry.toStdString());
+                        lists.second.insert (entry.toLowerCase().toStdString());
+                    }
+                    if (ec) // (a folder not read to its end: its files are asked one by one, as before, and it is not listed again)
+                    {
+                        folders->names.erase (folder);
+                        folders->asked[folder] = std::numeric_limits<int>::min() / 2;
                     }
                     it = folders->names.find (folder);
                 }
                 if (it != folders->names.end())
                     answer = it->second.first.count (name.toStdString()) > 0 ? 1 : it->second.second.count (name.toLowerCase().toStdString()) > 0 ? -1 : 0;
             }
-            const auto exists = answer >= 0 ? answer == 1 : file.existsAsFile();
+            const auto exists = answer >= 0 ? answer == 1 : platform::localFile (raw).existsAsFile();
             loadtrace::add (answer >= 0 ? "probe_listed" : "probe_file", loadtrace::msSince (t));
             return exists;
         };

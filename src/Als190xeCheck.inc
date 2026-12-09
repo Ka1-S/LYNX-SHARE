@@ -61,5 +61,40 @@
         check ("a preset's samples are looked up in its own library first",
                ! options.libraryRoots.empty() && juce::File (juce::String::fromUTF8 (options.libraryRoots.front().c_str())) == root.getChildFile ("My Pack"));
         root.deleteRecursively();
+        // a translated instrument's Live device through a .lynx save too (ChannelDef::liveOrigin: Operator / Meld)
+        {
+            Song withOrigin = *song;
+            ChannelDef c;
+            c.name = "FM";
+            c.instrument = InstrumentKind::tetra;
+            c.liveOrigin.device = std::make_shared<const std::string> ("<Operator Id=\"0\" />");
+            c.liveOrigin.fingerprint = liveOriginFingerprint (c);
+            withOrigin.channels.push_back (c);
+            juce::String e2;
+            const auto saved = ProjectFile::fromJson (ProjectFile::toJson (withOrigin), e2);
+            check ("an instrument's Live device comes back from a .lynx save",
+                   saved.has_value() && ! saved->channels.empty() && saved->channels.back().liveOrigin == c.liveOrigin, e2);
+        }
+        // the samples read after an open (Live's Sample Reference.als): only files no Playlist clip plays, and only many
+        {
+            Song big;
+            for (int i = 0; i < 300; ++i)
+            {
+                ChannelDef c;
+                c.instrument = InstrumentKind::audioClip;
+                c.samplePath = "/samples/s" + std::to_string (i) + ".wav";
+                big.channels.push_back (c);
+            }
+            check ("300 Session-only samples are read after the open", AudioEngine::lazySamplesOf (big).size() == 300,
+                   juce::String ((int) AudioEngine::lazySamplesOf (big).size()));
+            Clip clip;
+            clip.kind = ClipKind::audio;
+            clip.channel = 0;
+            clip.length = 960;
+            big.playlist.push_back (clip);
+            check ("a file a Playlist clip plays is read with the open", AudioEngine::lazySamplesOf (big).size() == 299);
+            big.channels.resize (100);
+            check ("a hundred are all read with the open", AudioEngine::lazySamplesOf (big).empty());
+        }
         return result;
     }
