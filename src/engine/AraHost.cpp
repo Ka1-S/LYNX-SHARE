@@ -64,6 +64,7 @@ bool AraHost::available() noexcept { return false; }
 bool AraHost::isAraInstrument (const Instrument*) noexcept { return false; }
 void AraHost::sync (const Song&, double) {}
 void AraHost::reset() {}
+void AraHost::flush() {}
 std::shared_ptr<Instrument> AraHost::instrumentFor (const ChannelDef&, double) { return nullptr; }
 juce::AudioPluginInstance* AraHost::pluginOf (std::uint64_t) { return nullptr; }
 std::shared_ptr<void> AraHost::ownerOf (std::uint64_t) { return nullptr; }
@@ -525,6 +526,28 @@ ARA::ARAPlaybackRegionProperties regionProps (const ara::Region& r, const Doc& d
     return p;
 }
 
+// Round 190xk (gap S7): what the documents should hold, worked out from the song without a call into any plugin. sync
+// compares it with what the plugins have and tells them only what changed; region moves during a gesture wait (Plan kept)
+struct ChanPlan
+{
+    std::uint64_t uid = 0;
+    std::string path, name;
+    std::vector<ara::Region> regions; // (not yet cut to the sample: its length is known once it is loaded)
+};
+struct DocPlan
+{
+    std::string pluginId;
+    juce::String pluginName; // (for a message when it is not installed)
+    std::vector<ChanPlan> channels;
+};
+struct Plan
+{
+    ara::TimeMap map;
+    std::vector<ara::TempoEntry> tempos;
+    std::vector<ara::BarSignature> bars;
+    std::vector<DocPlan> docs;
+};
+
 // ARA wants a PlugInExtensionInstance's raw pointer for the editor view (JUCE's wrapper keeps it private and holds
 // nothing else)
 const ARA::ARAPlugInExtensionInstance* rawOf (const HM::PlugInExtensionInstance& e)
@@ -651,20 +674,17 @@ struct AraHost::Impl : private juce::Timer
 
     // round 190oq (issue #243): the tempo map (tempo entries) and the time signature markers (bar signatures), and the
     // map the instances' play heads use
-    void setTimeline (Doc& doc, const Song& song)
+    void setTimeline (Doc& doc, const Plan& plan)
     {
         bool changed = false;
-        auto map = ara::timeMap (song);
-        const auto mapChanged = ! (map == *doc.map);
+        const auto mapChanged = ! (plan.map == *doc.map);
         if (mapChanged)
-            doc.map = std::make_shared<const ara::TimeMap> (std::move (map));
+            doc.map = std::make_shared<const ara::TimeMap> (plan.map);
         {
             const std::lock_guard<std::mutex> hold (doc.timeline->lock);
-            const auto tempos = ara::tempoEntries (*doc.map);
-            const auto bars = ara::barSignatures (song);
-            changed = tempos != doc.timeline->tempos || bars != doc.timeline->bars;
-            doc.timeline->tempos = tempos;
-            doc.timeline->bars = bars;
+            changed = plan.tempos != doc.timeline->tempos || plan.bars != doc.timeline->bars;
+            doc.timeline->tempos = plan.tempos;
+            doc.timeline->bars = plan.bars;
         }
         if (changed)
             ++stats.contextUpdates;
@@ -679,21 +699,29 @@ struct AraHost::Impl : private juce::Timer
                 }
     }
 
+    bool sameTimeline (Doc& doc, const Plan& plan)
+    {
+        if (! (plan.map == *doc.map))
+            return false;
+        const std::lock_guard<std::mutex> hold (doc.timeline->lock);
+        return plan.tempos == doc.timeline->tempos && plan.bars == doc.timeline->bars;
+    }
+
     // the channel's model objects (in an edit); false: its sample is not there
-    bool makeChannel (Doc& doc, Chan& c, const ChannelDef& def, int order)
+    bool makeChannel (Doc& doc, Chan& c, const ChanPlan& def, int order)
     {
         auto& dc = doc.controller->get();
         c.uid = def.uid;
-        c.path = def.samplePath;
+        c.path = def.path;
         c.name = def.name;
         c.order = order;
         c.stretchOk = (doc.transformations & ARA::kARAPlaybackTransformationTimestretch) != 0;
-        auto sample = samples ? samples (def.samplePath) : nullptr;
+        auto sample = samples ? samples (def.path) : nullptr;
         if (sample == nullptr || sample->frames() == 0)
             return false;
         c.data = std::make_unique<SourceData>();
         c.data->sample = sample;
-        const auto sourceId = ara::sourceId (def), modId = ara::modificationId (def);
+        const auto sourceId = ara::sourceId (def.uid), modId = ara::modificationId (def.uid);
         auto sp = HM::AudioSource::getEmptyProperties();
         sp.name = def.name.c_str();
         sp.persistentID = sourceId.c_str();
@@ -728,7 +756,7 @@ struct AraHost::Impl : private juce::Timer
             const auto props = regionProps (r, doc, c, c.name.c_str());
             if (auto it = c.regions.find (r.clipUid); it != c.regions.end())
             {
-                if (c.placed[r.clipUid] != r)
+                if (! ara::samePlace (c.placed[r.clipUid], r)) // (round 190xk: not its Playlist index, gap S7)
                 {
                     it->second->update (props);
                     ++stats.regionsChanged;
@@ -789,11 +817,154 @@ struct AraHost::Impl : private juce::Timer
         }
         return out;
     }
+
+    // ---- round 190xk (gap S7): the plan, the comparison, the held changes -------------------------------------------
+    Plan makePlan (const Song& song) const
+    {
+        Plan plan;
+        plan.map = ara::timeMap (song);
+        plan.tempos = ara::tempoEntries (plan.map);
+        plan.bars = ara::barSignatures (song);
+        std::map<std::string, std::size_t> at;
+        for (int i = 0; i < (int) song.channels.size(); ++i)
+        {
+            const auto& c = song.channels[(std::size_t) i];
+            if (! ara::isAraChannel (song, i) || failed.contains (c.ara.pluginId))
+                continue;
+            auto [it, made] = at.try_emplace (c.ara.pluginId, plan.docs.size());
+            if (made)
+                plan.docs.push_back ({ c.ara.pluginId, juce::String::fromUTF8 (c.ara.pluginName.c_str()), {} });
+            plan.docs[it->second].channels.push_back ({ c.uid, c.samplePath, c.name, ara::regionsOf (song, i, 0.0, &plan.map) });
+        }
+        std::sort (plan.docs.begin(), plan.docs.end(), [] (const DocPlan& x, const DocPlan& y) { return x.pluginId < y.pluginId; });
+        return plan;
+    }
+
+    static double sampleSeconds (const Chan& c)
+    {
+        const auto& s = *c.data->sample;
+        return s.sampleRate > 0.0 ? (double) s.frames() / s.sampleRate : 0.0;
+    }
+    static std::vector<ara::Region> regionsFor (const Chan& c, const ChanPlan& p)
+    {
+        auto r = p.regions;
+        ara::clipToSource (r, sampleSeconds (c));
+        return r;
+    }
+
+    // whether the plugin has channel `c`'s regions as `wanted`
+    static bool sameRegions (const Chan& c, const std::vector<ara::Region>& wanted)
+    {
+        if (wanted.size() != c.regions.size())
+            return false;
+        for (const auto& r : wanted)
+        {
+            const auto it = c.placed.find (r.clipUid);
+            if (! c.regions.contains (r.clipUid) || it == c.placed.end() || ! ara::samePlace (it->second, r))
+                return false;
+        }
+        return true;
+    }
+
+    // what a plan changes: nothing; only regions or the timeline (may wait during a gesture); documents, channels or
+    // instances (now)
+    enum class Change
+    {
+        none,
+        regions,
+        structure
+    };
+    Change compare (const Plan& plan)
+    {
+        auto change = Change::none;
+        std::size_t known = 0;
+        for (const auto& d : plan.docs)
+        {
+            const auto it = docs.find (d.pluginId);
+            if (it == docs.end())
+                return Change::structure;
+            ++known;
+            auto& doc = *it->second;
+            if (d.channels.size() != doc.channels.size())
+                return Change::structure;
+            for (const auto& p : d.channels)
+            {
+                const auto c = doc.channels.find (p.uid);
+                if (c == doc.channels.end() || c->second->path != p.path || c->second->binding == nullptr || c->second->data == nullptr)
+                    return Change::structure;
+                if (change == Change::none && ! sameRegions (*c->second, regionsFor (*c->second, p)))
+                    change = Change::regions;
+            }
+            if (change == Change::none && ! sameTimeline (doc, plan))
+                change = Change::regions;
+        }
+        return known != docs.size() ? Change::structure : change;
+    }
+
+    // whether a mouse gesture is going on
+    static bool gesture (const std::function<bool()>& hook)
+    {
+        if (hook)
+            return hook();
+        return juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown();
+    }
+    // whether region changes may go to the plugins now
+    bool dueNow (bool inGesture) const
+    {
+        return juce::Time::getMillisecondCounterHiRes() - lastApplyEnd >= ara::regionUpdateGapMs (lastApplyMs, inGesture);
+    }
+
+    // a plan held back: sent by the timer when it is due (the gesture over: at once), or by flush
+    std::unique_ptr<Plan> held;
+    bool heldInGesture = false;
+    struct Later final : juce::Timer
+    {
+        std::function<void()> due;
+        void timerCallback() override
+        {
+            if (due)
+                due();
+        }
+    };
+    Later later;
+    std::function<bool()>* gestureHook = nullptr;
+
+    void dropHeld()
+    {
+        held.reset();
+        heldInGesture = false;
+        later.stopTimer();
+    }
+
+    void hold (Plan plan, bool inGesture, std::function<void()> send)
+    {
+        held = std::make_unique<Plan> (std::move (plan));
+        heldInGesture = heldInGesture || inGesture;
+        ++stats.heldBack;
+        later.due = [this, send = std::move (send)] {
+            if (held == nullptr)
+            {
+                later.stopTimer();
+                return;
+            }
+            const auto now = gesture (*gestureHook);
+            if (now ? dueNow (true) : (heldInGesture || dueNow (false)))
+                send();
+        };
+        if (! later.isTimerRunning())
+            later.startTimer (30);
+    }
+
+    double lastApplyEnd = -1.0e12, lastApplyMs = 0.0; // (the last change sent: when it ended, how long it took)
+
+    // ---- sends a plan to the plugins: documents, channels, regions, timeline (round 190kx's sync, from a plan) --------
+    void apply (const Plan& plan, juce::String& hostError);
 };
 
 AraHost::AraHost (PluginHost& plugins, SampleProvider samples) : impl (std::make_unique<Impl> (plugins, std::move (samples)))
 {
     impl->playbackHook = &onPlaybackRequest;
+    impl->gestureHook = &gestureActive;
 }
 
 AraHost::~AraHost() { reset(); }
@@ -804,6 +975,7 @@ bool AraHost::isAraInstrument (const Instrument* instrument) noexcept { return d
 
 void AraHost::reset()
 {
+    impl->dropHeld();
     impl->docs.clear();
     impl->failed.clear();
     impl->pendingArchives.clear();
@@ -812,8 +984,6 @@ void AraHost::reset()
 void AraHost::sync (const Song& song, double sampleRate)
 {
     JUCE_ASSERT_MESSAGE_THREAD
-    const auto syncStart = juce::Time::getMillisecondCounterHiRes();
-    const auto statsBefore = impl->stats;
     ++impl->stats.syncs;
     if (sampleRate > 0.0)
         impl->sampleRate = sampleRate;
@@ -828,45 +998,98 @@ void AraHost::sync (const Song& song, double sampleRate)
                 *it = a;
         }
 
-    for (auto& [id, doc] : impl->docs)
+    // round 190xk (gap S7): what the documents should hold, then only what changed goes to the plugins. Before, every
+    // edit of the song (a clip drag: one per mouse move) opened an edit in every document and told the plugin about each
+    // region whose Playlist index had moved; Melodyne stalled the UI thread for seconds (hang reports, 0.1.34)
+    auto plan = impl->makePlan (song);
+    switch (impl->compare (plan))
+    {
+        case Impl::Change::none:
+            ++impl->stats.unchanged;
+            impl->dropHeld(); // (an edit undone before it went: nothing to send)
+            break;
+        case Impl::Change::regions:
+            // region moves: sent now, or held while a gesture goes on (and while a slow plugin's last update is recent)
+            if (impl->held != nullptr || ! impl->dueNow (impl->gesture (gestureActive)))
+            {
+                impl->hold (std::move (plan), impl->gesture (gestureActive), [this] { flush(); });
+                break;
+            }
+            impl->apply (plan, error);
+            break;
+        case Impl::Change::structure:
+            impl->dropHeld();
+            impl->apply (plan, error);
+            break;
+    }
+}
+
+void AraHost::flush()
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    if (impl->held == nullptr)
+        return;
+    auto plan = std::move (impl->held);
+    impl->dropHeld();
+    ++impl->stats.appliedLater;
+    // (a document or channel may have gone meanwhile, a plugin failed: the plan is compared again; nothing changed:
+    // nothing is sent)
+    if (impl->compare (*plan) != Impl::Change::none)
+        impl->apply (*plan, error);
+}
+
+void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
+{
+    const auto applyStart = juce::Time::getMillisecondCounterHiRes();
+    for (auto& [id, doc] : docs)
         for (auto& [uid, c] : doc->channels)
             c->seen = false;
 
-    // the ARA channels by plugin
-    std::map<std::string, std::vector<int>> byPlugin;
-    for (int i = 0; i < (int) song.channels.size(); ++i)
-        if (ara::isAraChannel (song, i) && ! impl->failed.contains (song.channels[(std::size_t) i].ara.pluginId))
-            byPlugin[song.channels[(std::size_t) i].ara.pluginId].push_back (i);
-
-    for (const auto& [pluginId, indices] : byPlugin)
+    for (const auto& d : plan.docs)
     {
-        auto description = impl->plugins.find (juce::String::fromUTF8 (pluginId.c_str()));
+        const auto& pluginId = d.pluginId;
+        if (failed.contains (pluginId)) // (it failed in this pass: the plan was made before)
+            continue;
+        // a document whose channels, regions and timeline are what the plan says: nothing to tell its plugin (round
+        // 190xk: no empty edit cycle per document and song edit)
+        if (auto it = docs.find (pluginId); it != docs.end() && d.channels.size() == it->second->channels.size() && sameTimeline (*it->second, plan)
+            && std::all_of (d.channels.begin(), d.channels.end(), [&it] (const ChanPlan& p) {
+                   const auto c = it->second->channels.find (p.uid);
+                   return c != it->second->channels.end() && c->second->path == p.path && c->second->binding != nullptr
+                          && sameRegions (*c->second, regionsFor (*c->second, p));
+               }))
+        {
+            for (auto& [uid, c] : it->second->channels)
+                c->seen = true;
+            continue;
+        }
+        auto description = plugins.find (juce::String::fromUTF8 (pluginId.c_str()));
         if (description == nullptr)
         {
             // (not failed for good: the plugin list may still be loading, or a scan may add it; asked again next time)
-            error = juce::String::fromUTF8 (song.channels[(std::size_t) indices.front()].ara.pluginName.c_str()) + ": not installed";
-            logLine (error);
+            hostError = d.pluginName + ": not installed";
+            logLine (hostError);
             continue;
         }
         Doc* doc = nullptr;
         std::unique_ptr<juce::AudioPluginInstance> first;
         bool fresh = false; // (the document is made in this sync: the song's archive of it is given back)
-        if (auto it = impl->docs.find (pluginId); it != impl->docs.end())
+        if (auto it = docs.find (pluginId); it != docs.end())
             doc = it->second.get();
         else
         {
             fresh = true;
             juce::String why;
-            first = impl->createInstance (*description, why);
-            if (first == nullptr || (doc = impl->docFor (pluginId, *description, first)) == nullptr)
+            first = createInstance (*description, why);
+            if (first == nullptr || (doc = docFor (pluginId, *description, first)) == nullptr)
             {
-                error = impl->error.isNotEmpty() ? impl->error : description->name + ": " + why;
-                logLine (error);
-                impl->failed.insert (pluginId);
+                hostError = error.isNotEmpty() ? error : description->name + ": " + why;
+                logLine (hostError);
+                failed.insert (pluginId);
                 continue;
             }
         }
-        impl->setTimeline (*doc, song);
+        setTimeline (*doc, plan);
 
         // the model: channels and their regions, in one edit (with the archive given back in it for a fresh document)
         struct Pending
@@ -879,16 +1102,15 @@ void AraHost::sync (const Song& song, double sampleRate)
         std::vector<Chan*> unbound;
         {
             const juce::ARAEditGuard guard (doc->controller->get());
-            ++impl->stats.editCycles;
+            ++stats.editCycles;
             int order = 0;
-            for (const auto i : indices)
+            for (const auto& def : d.channels)
             {
-                const auto& def = song.channels[(std::size_t) i];
                 auto& slot = doc->channels[def.uid];
-                if (slot != nullptr && slot->path != def.samplePath)
+                if (slot != nullptr && slot->path != def.path)
                 {
                     // another sample: the channel starts over (its edits were for the old audio)
-                    impl->stats.reprepared += slot->binding != nullptr ? 1 : 0;
+                    stats.reprepared += slot->binding != nullptr ? 1 : 0;
                     if (slot->binding != nullptr)
                         slot->binding->unprepared ([&slot] { slot->regions.clear(); });
                     slot.reset();
@@ -896,25 +1118,24 @@ void AraHost::sync (const Song& song, double sampleRate)
                 if (slot == nullptr)
                 {
                     slot = std::make_unique<Chan>();
-                    if (! impl->makeChannel (*doc, *slot, def, order))
+                    if (! makeChannel (*doc, *slot, def, order))
                     {
-                        logLine ("channel " + juce::String::fromUTF8 (def.name.c_str()) + ": its sample is not loaded (" + juce::String::fromUTF8 (def.samplePath.c_str()) + ")");
+                        logLine ("channel " + juce::String::fromUTF8 (def.name.c_str()) + ": its sample is not loaded (" + juce::String::fromUTF8 (def.path.c_str()) + ")");
                         doc->channels.erase (def.uid);
                         continue;
                     }
                 }
                 auto& c = *slot;
                 c.seen = true;
-                const auto seconds = c.data->sample->sampleRate > 0.0 ? (double) c.data->sample->frames() / c.data->sample->sampleRate : 0.0;
                 Pending p { &c, {}, {} };
-                if (impl->placeRegions (*doc, c, ara::regionsOf (song, i, seconds, doc->map.get()), p.added, p.removed))
+                if (placeRegions (*doc, c, regionsFor (c, def), p.added, p.removed))
                     changes.push_back (std::move (p));
                 if (c.binding == nullptr)
                     unbound.push_back (&c);
                 ++order;
             }
             if (fresh)
-                for (auto it = impl->pendingArchives.begin(); it != impl->pendingArchives.end(); ++it)
+                for (auto it = pendingArchives.begin(); it != pendingArchives.end(); ++it)
                     if (it->pluginId == pluginId)
                     {
                         juce::MemoryOutputStream decoded;
@@ -925,9 +1146,9 @@ void AraHost::sync (const Song& song, double sampleRate)
                             // (an archive saved without its id: the plugin's own, the only one it can be from)
                             block.archiveId = ! it->archiveId.empty() ? it->archiveId : doc->archiveId;
                             if (! doc->controller->get().restoreObjectsFromArchive (reinterpret_cast<ARA::ARAArchiveReaderHostRef> (&block), nullptr))
-                                error = description->name + ": its saved edits could not be read";
+                                hostError = description->name + ": its saved edits could not be read";
                         }
-                        impl->pendingArchives.erase (it);
+                        pendingArchives.erase (it);
                         break;
                     }
         }
@@ -945,8 +1166,8 @@ void AraHost::sync (const Song& song, double sampleRate)
                     }
                 {
                     const juce::ARAEditGuard guard (doc->controller->get());
-                    ++impl->stats.editCycles;
-                    impl->stats.regionsRemoved += p.removed.size();
+                    ++stats.editCycles;
+                    stats.regionsRemoved += p.removed.size();
                     for (const auto uid : p.removed)
                     {
                         c.regions.erase (uid); // (its registries take it out of the renderers as it goes)
@@ -956,7 +1177,7 @@ void AraHost::sync (const Song& song, double sampleRate)
             };
             if (c.binding != nullptr)
             {
-                ++impl->stats.reprepared;
+                ++stats.reprepared;
                 c.binding->unprepared (apply);
             }
             else
@@ -970,21 +1191,21 @@ void AraHost::sync (const Song& song, double sampleRate)
             if (instance == nullptr)
             {
                 juce::String why;
-                instance = impl->createInstance (*description, why);
+                instance = createInstance (*description, why);
                 if (instance == nullptr)
                 {
-                    error = description->name + ": " + why;
+                    hostError = description->name + ": " + why;
                     continue;
                 }
             }
-            c->binding = impl->bind (*doc, *c, std::move (instance));
-            logLine (description->name + " bound to channel " + juce::String::fromUTF8 (c->name.c_str()) + (c->binding != nullptr ? ": ok" : ": " + impl->error)
+            c->binding = bind (*doc, *c, std::move (instance));
+            logLine (description->name + " bound to channel " + juce::String::fromUTF8 (c->name.c_str()) + (c->binding != nullptr ? ": ok" : ": " + error)
                      + " (" + juce::String ((int) c->regions.size()) + " region(s))");
         }
     }
 
     // channels that are no longer ARA channels (or gone), then documents without channels
-    for (auto it = impl->docs.begin(); it != impl->docs.end();)
+    for (auto it = docs.begin(); it != docs.end();)
     {
         auto& doc = *it->second;
         for (auto c = doc.channels.begin(); c != doc.channels.end();)
@@ -996,9 +1217,9 @@ void AraHost::sync (const Song& song, double sampleRate)
             }
             {
                 const juce::ARAEditGuard guard (doc.controller->get());
-                ++impl->stats.editCycles;
+                ++stats.editCycles;
                 auto& chan = *c->second;
-                impl->stats.reprepared += chan.binding != nullptr ? 1 : 0;
+                stats.reprepared += chan.binding != nullptr ? 1 : 0;
                 if (chan.binding != nullptr)
                     chan.binding->unprepared ([&chan] { chan.regions.clear(); });
                 chan.regions.clear();
@@ -1009,19 +1230,17 @@ void AraHost::sync (const Song& song, double sampleRate)
             c = doc.channels.erase (c);
         }
         if (doc.channels.empty())
-            it = impl->docs.erase (it);
+            it = docs.erase (it);
         else
             ++it;
     }
-    impl->heartbeat();
-    auto& st = impl->stats;
-    if (st.regionsMade == statsBefore.regionsMade && st.regionsChanged == statsBefore.regionsChanged && st.regionsRemoved == statsBefore.regionsRemoved
-        && st.reprepared == statsBefore.reprepared && st.contextUpdates == statsBefore.contextUpdates && st.editCycles <= statsBefore.editCycles + impl->docs.size())
-        ++st.unchanged;
-    const auto took = juce::Time::getMillisecondCounterHiRes() - syncStart;
-    st.modelMs += took;
-    st.longestMs = std::max (st.longestMs, took);
+    heartbeat();
+    lastApplyEnd = juce::Time::getMillisecondCounterHiRes();
+    lastApplyMs = lastApplyEnd - applyStart;
+    stats.modelMs += lastApplyMs;
+    stats.longestMs = std::max (stats.longestMs, lastApplyMs);
 }
+
 
 AraHost::Stats AraHost::stats() const { return impl->stats; }
 
@@ -1074,6 +1293,7 @@ std::shared_ptr<void> AraHost::ownerOf (std::uint64_t channelUid)
 
 void AraHost::showInEditor (std::uint64_t channelUid, const std::vector<std::uint64_t>& clipUids)
 {
+    flush(); // (round 190xk: the editor shows the regions as the song has them)
     for (auto& [id, doc] : impl->docs)
         if (auto it = doc->channels.find (channelUid); it != doc->channels.end() && it->second->binding != nullptr)
         {
@@ -1100,6 +1320,7 @@ void AraHost::showInEditor (std::uint64_t channelUid, const std::vector<std::uin
 
 void AraHost::showChannelsInEditor (std::uint64_t editorChannel, const std::vector<std::uint64_t>& channelUids)
 {
+    flush();
     for (auto& [id, doc] : impl->docs)
         if (auto it = doc->channels.find (editorChannel); it != doc->channels.end() && it->second->binding != nullptr)
         {
@@ -1129,6 +1350,7 @@ void AraHost::showChannelsInEditor (std::uint64_t editorChannel, const std::vect
 
 std::vector<AraDocumentArchive> AraHost::archives()
 {
+    flush(); // (round 190xk: region moves held during a gesture are in the document a save writes)
     auto out = impl->archives();
     for (const auto& p : impl->pendingArchives) // (a document not made again keeps what the project had)
         if (std::none_of (out.begin(), out.end(), [&p] (const auto& a) { return a.pluginId == p.pluginId; }))
@@ -1140,7 +1362,10 @@ bool AraHost::analysing()
 {
     // (on the message thread it asks the plugins now; elsewhere it reads what the heartbeat last found)
     if (juce::MessageManager::existsAndIsCurrentThread())
+    {
+        flush(); // (round 190xk: an export renders the regions as the song has them)
         return impl->busy = impl->poll();
+    }
     return impl->busy.load();
 }
 

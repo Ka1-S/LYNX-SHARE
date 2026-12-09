@@ -235,6 +235,8 @@ std::shared_ptr<Instrument> LiveExportHold::lendInstrument (const ChannelDef& ch
     // round 190kx: an audio clip channel edited in an ARA plugin renders with the live instance (its edits as they are now)
     if (channel.instrument == InstrumentKind::audioClip && channel.ara.active())
     {
+        if (auto* host = live.getAraHost(); host != nullptr && juce::MessageManager::existsAndIsCurrentThread())
+            host->flush(); // (round 190xk: region moves still held after a drag are in the render)
         if (! AraHost::isAraInstrument (unit.get()) || ara::effectiveLink (song, (int) at) != channel.ara // (round 190oq: or its ARA insert's)
             || live.getTransport().sampleRate.load() != sampleRate)
         {

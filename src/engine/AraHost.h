@@ -47,12 +47,17 @@ public:
     static bool isAraInstrument (const Instrument* instrument) noexcept;
 
     // Brings the documents in line with `song` (its ARA channels, their clips, the tempo): creates what is new, updates
-    // what moved, removes what went. The first time a document is made for a plugin, the song's archive of it
+    // what moved, removes what went. Round 190xk (gap S7): only what changed is sent (a song edit that moves no ARA clip
+    // costs no plugin call), and region moves during a mouse gesture are held and sent together (at most four times a
+    // second, all at the drop; flush sends them at once). The first time a document is made for a plugin, the song's archive of it
     // (Song::araDocuments) is given back to the plugin. Message thread, before the rack is built from `song`.
     void sync (const Song& song, double sampleRate);
     // A new project: every document and instance goes (the instruments still playing keep theirs until the rack drops
     // them). Message thread.
     void reset();
+    // Round 190xk (gap S7): region moves held back during a gesture (a clip drag) go to the plugins now (a save, an
+    // export and the plugin's editor call it themselves). Message thread.
+    void flush();
 
     // The instrument of an ARA channel (the rack's factory; after sync). nullptr: the plugin is missing or failed (the
     // rack then plays the channel's clips as usual).
