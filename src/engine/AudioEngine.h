@@ -1586,7 +1586,11 @@ private:
     juce::AudioProcessorGraph graph;
     juce::AudioProcessorPlayer player;
     Transport transport;
-    MidiSyncIo midiSync; // (before the MIDI callbacks and the audio callback use it)
+    // Round 190xd (audit W6 L-sanitizers): the five largest members live on the heap, so an AudioEngine is 0.3 MB, not
+    // 1.5 MB (the self-test and the command-line tests keep engines on the main thread's stack: frames of 3 to 8 MB).
+    // Each reference keeps every use as it was.
+    std::unique_ptr<MidiSyncIo> midiSyncStore = std::make_unique<MidiSyncIo>();
+    MidiSyncIo& midiSync = *midiSyncStore; // (before the MIDI callbacks and the audio callback use it)
     AbletonLink abletonLink; // (round 190gl; before the audio callback uses it)
     ControllerIo controllerIo; // (before the MIDI callbacks use it)
     SampleLibrary samples;
@@ -1606,10 +1610,12 @@ private:
     std::atomic<std::uint32_t> liveNote { 0 };                  // (lastLiveNote)
     std::array<std::atomic<std::uint8_t>, 128> liveNoteVelocities {}; // each key's last note-on velocity
     KeyLedger playedKeys;        // UI thread: the keys the typing piano started (after the scale snap)
-    SpscQueue<RecordedEvent, 4096> midiRecordQueue; // MIDI thread -> UI (recording)
+    std::unique_ptr<SpscQueue<RecordedEvent, 4096>> midiRecordStore = std::make_unique<SpscQueue<RecordedEvent, 4096>>();
+    SpscQueue<RecordedEvent, 4096>& midiRecordQueue = *midiRecordStore; // MIDI thread -> UI (recording)
     // a controller's pitch wheel while recording (MIDI thread -> UI): key = its MIDI channel 0…15, velocity = 0..1;
     // written as the channel's pitch bend automation like a moved knob (issue #12: the bend was heard, not recorded)
-    SpscQueue<RecordedEvent, 2048> bendRecordQueue;
+    std::unique_ptr<SpscQueue<RecordedEvent, 2048>> bendRecordStore = std::make_unique<SpscQueue<RecordedEvent, 2048>>();
+    SpscQueue<RecordedEvent, 2048>& bendRecordQueue = *bendRecordStore;
     std::map<int, float> liveBends; // UI thread: the last recorded bend of each channel (its "current value")
     void takeRecordedBends();
 
@@ -1736,7 +1742,8 @@ private:
     bool sessionOverdub = false, overdubHasUndoStep = false;
     std::vector<std::pair<int, RecordedEvent>> overdubEvents; // (track, event) not yet written
     int slotRecordBars = 0;
-    SpscQueue<RecordedEvent, 1024> slotRecordQueue; // MIDI thread -> UI: notes while a slot records (tick: song position)
+    std::unique_ptr<SpscQueue<RecordedEvent, 1024>> slotRecordStore = std::make_unique<SpscQueue<RecordedEvent, 1024>>();
+    SpscQueue<RecordedEvent, 1024>& slotRecordQueue = *slotRecordStore; // MIDI thread -> UI: notes while a slot records (tick: song position)
     std::vector<RecordedEvent> uiSlotRecorded;
     std::atomic<bool> slotTaking { false };       // a slot records or overdubs MIDI: the played notes are queued
     bool slotAudioWanted = false;                 // a slot records audio: the armed inserts' takes run
@@ -1858,7 +1865,8 @@ private:
         RecordedEvent event;
         bool take = false, slot = false;
     };
-    SpscQueue<PluginRecorded, 1024> pluginRecordQueue; // audio thread -> UI
+    std::unique_ptr<SpscQueue<PluginRecorded, 1024>> pluginRecordStore = std::make_unique<SpscQueue<PluginRecorded, 1024>>();
+    SpscQueue<PluginRecorded, 1024>& pluginRecordQueue = *pluginRecordStore; // audio thread -> UI
     std::array<RackRenderer::OwnNoteEvent, RackRenderer::ownNoteCapacity> ownNotesTaken {}; // audio thread
     std::array<std::uint64_t, RackRenderer::ownNoteWords> ownNoteChannels {};             // UI thread (last published)
     void publishOwnNoteChannels();
