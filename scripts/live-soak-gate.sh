@@ -161,17 +161,21 @@ if os.path.exists(rs):
     rows = [l.split("\t") for l in open(rs).read().split("\n")[1:] if l.strip()]
     if rows:
         relay = {"cpu_s": float(rows[-1][1]), "rss_peak_mb": round(max(float(r[2]) for r in rows) / 1024, 1), "samples": len(rows)}
-restart_ms = None
+restart_ms = up_ms = None
 rb = os.path.join(d, "robust.txt")
 if os.path.exists(rb):
     for line in open(rb):
         if line.startswith("relay down at "):
             restart_ms = float(line.split()[3])
+        if line.startswith("relay up at "):
+            up_ms = float(line.split()[3])
 reconnect = {}
 if restart_ms is not None:
     for c, es in ev.items():
         back = [float(e["t"]) for e in es if e.get("ev") == "state" and e.get("state") == "live" and float(e.get("t", 0)) > restart_ms]
         reconnect[c] = round(back[0] - restart_ms) if back else None
+        if back and up_ms is not None:
+            reconnect[c + " after up"] = round(back[0] - up_ms)  # (from the moment the relay answered again)
 for name in ("robust.txt", "rtt.txt"):
     p = os.path.join(d, name)
     if os.path.exists(p): run[name[:-4] + "_log"] = open(p).read()[-3000:]
@@ -332,6 +336,7 @@ log "guest pids $GPIDS"
       kind=restart; [ "$ROBUST" = relay-crash ] && kind=crash
       echo "relay down at $(date +%s%3N) ($kind)" >> "$OUT/robust.txt"; log "relay $kind"
       relay_cmd $kind
+      for i in $(seq 1 120); do curl -s -m 1 "http://127.0.0.1:$PORT/health" 2> /dev/null | grep -q '"ok":true' && break; sleep 0.25; done
       echo "relay up at $(date +%s%3N)" >> "$OUT/robust.txt";;
     version)
       for kind in hello-old hello-v033 unadmitted; do
@@ -365,7 +370,8 @@ if [ "$VPS" = 1 ]; then
   RPID=$(ssh -o BatchMode=yes lynx-vps "cd ~/$RDIR && setsid bash -c 'LYNX_RELAY_PORT=$PORT LYNX_RELAY_ROOMS_PER_HOUR=10000 LYNX_RELAY_STATE=\$HOME/$RDIR/relay-restart.json python3 lynx_relay.py > relay.log 2>&1 < /dev/null & echo \$! > relay.pid'; sleep 0.5; cat relay.pid")
   echo "$RPID" > "$OUT/relay.pid"; echo "vps relay pid $RPID port $PORT" >> "$OUT/run.log"
   ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -N -L 127.0.0.1:$PORT:127.0.0.1:$PORT lynx-vps & TUN=$!
-  sleep 3
+  # (the relay's Python takes a few seconds to listen on a small VPS: wait for its /health through the tunnel)
+  for i in $(seq 1 60); do curl -s -m 2 "http://127.0.0.1:$PORT/health" 2> /dev/null | grep -q '"ok":true' && break; sleep 0.5; done
   ( for i in 1 2 3 4 5; do /usr/bin/time -f %e curl -s -o /dev/null -m 5 "http://127.0.0.1:$PORT/health"; done ) 2> "$OUT/rtt.txt"
   bash "$OUT/inner.sh" "$OUT" "$BIN" "$N" "$PROFILE" "$MIN" "$RATE" "$SEED" "$ROBUST" 1 "$PY" "$REPO" "$LIBS" "$PORT"
   # (aiohttp shuts down gracefully: give it up to 5 s, then the relay's log comes back for the report)
