@@ -14222,3 +14222,10 @@ countries: ru by kz
 "Crash-prone plugins run in a separate process (LYNX)" = "Плагины, склонные к сбоям, работают в отдельном процессе (LYNX)"
 "Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "Плагины, которые уже давали сбой на этом компьютере, и те немногие, что чаще всего падают в отчётах о сбоях LYNX, работают в собственном процессе: сбой закрывает только этот плагин, а не ваш проект. Выкл., как в FL Studio: каждый плагин работает внутри LYNX, если вы не запустите его через мост. Переключается только здесь."
 "Cancelling... Your current project stays open." = "Отмена... Текущий проект остаётся открытым."
+
+# --- Live sessions: relay restarts, forward secrecy (round 190xf)
+"The LYNX SHARE relay is restarting." = "Ретранслятор LYNX SHARE перезапускается."
+"The LYNX SHARE relay restarted." = "Ретранслятор LYNX SHARE перезапущен."
+"The LYNX SHARE relay restarted: the session goes on." = "Ретранслятор LYNX SHARE перезапущен: сессия продолжается."
+"The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "Ретранслятор LYNX SHARE перезапустился, пока вы подключались. Попробуйте ещё раз чуть позже."
+"{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0} использует LYNX SHARE {1}: обновите его, чтобы сессия получила новое шифрование (новые ключи для каждого подключения)"

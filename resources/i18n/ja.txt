@@ -14222,3 +14222,10 @@ countries: jp
 "Crash-prone plugins run in a separate process (LYNX)" = "クラッシュしやすいプラグインを別プロセスで実行 (LYNX)"
 "Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "このコンピューターで以前クラッシュしたプラグインと、LYNX のクラッシュレポートで特によくクラッシュする少数のプラグインは、専用のプロセスで実行されます。クラッシュしてもそのプラグインだけが閉じ、プロジェクトは閉じません。オフ (FL Studio と同じ): ブリッジにしない限り、すべてのプラグインは LYNX の中で実行されます。切り替えはここだけです。"
 "Cancelling... Your current project stays open." = "キャンセル中... 現在のプロジェクトは開いたままです。"
+
+# --- Live sessions: relay restarts, forward secrecy (round 190xf)
+"The LYNX SHARE relay is restarting." = "LYNX SHARE リレーを再起動しています。"
+"The LYNX SHARE relay restarted." = "LYNX SHARE リレーが再起動しました。"
+"The LYNX SHARE relay restarted: the session goes on." = "LYNX SHARE リレーが再起動しました: セッションは続きます。"
+"The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "参加中に LYNX SHARE リレーが再起動しました。少ししてからもう一度お試しください。"
+"{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0} は LYNX SHARE {1} を使っています: 更新すると、セッションに新しい暗号化が使われます（接続ごとに新しい鍵）"

@@ -14222,3 +14222,10 @@ countries: tw hk mo
 "Crash-prone plugins run in a separate process (LYNX)" = "容易崩潰的外掛在獨立的處理程序中執行 (LYNX)"
 "Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "曾在這台電腦上崩潰過的外掛，以及在 LYNX 崩潰報告中最常崩潰的少數外掛，會在自己的處理程序中執行，因此崩潰只會關閉該外掛，而不會關閉你的專案。關閉時與 FL Studio 相同：除非設為橋接，所有外掛都在 LYNX 內執行。只能在這裡切換。"
 "Cancelling... Your current project stays open." = "正在取消... 目前的專案保持開啟。"
+
+# --- Live sessions: relay restarts, forward secrecy (round 190xf)
+"The LYNX SHARE relay is restarting." = "LYNX SHARE 中繼正在重新啟動。"
+"The LYNX SHARE relay restarted." = "LYNX SHARE 中繼已重新啟動。"
+"The LYNX SHARE relay restarted: the session goes on." = "LYNX SHARE 中繼已重新啟動：工作階段繼續進行。"
+"The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "你加入時 LYNX SHARE 中繼重新啟動了。請稍後再試。"
+"{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0} 使用的是 LYNX SHARE {1}：請更新，讓工作階段使用較新的加密（每次連線都用新金鑰）"

@@ -14222,3 +14222,10 @@ countries: cn sg
 "Crash-prone plugins run in a separate process (LYNX)" = "易崩溃的插件在单独的进程中运行 (LYNX)"
 "Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "曾在这台电脑上崩溃过的插件，以及在 LYNX 崩溃报告中最常崩溃的少数插件，会在自己的进程中运行，因此崩溃只会关闭该插件，而不会关闭你的项目。关闭时与 FL Studio 相同：除非设为桥接，所有插件都在 LYNX 内运行。只能在这里切换。"
 "Cancelling... Your current project stays open." = "正在取消... 当前项目保持打开。"
+
+# --- Live sessions: relay restarts, forward secrecy (round 190xf)
+"The LYNX SHARE relay is restarting." = "LYNX SHARE 中继正在重启。"
+"The LYNX SHARE relay restarted." = "LYNX SHARE 中继已重启。"
+"The LYNX SHARE relay restarted: the session goes on." = "LYNX SHARE 中继已重启：会话继续进行。"
+"The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "你加入时 LYNX SHARE 中继重启了。请稍后再试。"
+"{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0} 使用的是 LYNX SHARE {1}：请更新，让会话使用更新的加密（每次连接都用新密钥）"

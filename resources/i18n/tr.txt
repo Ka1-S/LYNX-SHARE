@@ -14222,3 +14222,10 @@ countries: tr
 "Crash-prone plugins run in a separate process (LYNX)" = "Çökmeye yatkın pluginler ayrı bir süreçte çalışır (LYNX)"
 "Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here." = "Bu bilgisayarda daha önce çökmüş pluginler ve LYNX çökme raporlarında en sık çöken birkaç plugin kendi süreçlerinde çalışır; böylece bir çökme projenizi değil yalnızca o plugini kapatır. Kapalı, FL Studio'daki gibi: köprülü yapmadığınız sürece her plugin LYNX içinde çalışır. Tek anahtarı burada."
 "Cancelling... Your current project stays open." = "İptal ediliyor... Mevcut projeniz açık kalır."
+
+# --- Live sessions: relay restarts, forward secrecy (round 190xf)
+"The LYNX SHARE relay is restarting." = "LYNX SHARE aktarıcısı yeniden başlatılıyor."
+"The LYNX SHARE relay restarted." = "LYNX SHARE aktarıcısı yeniden başlatıldı."
+"The LYNX SHARE relay restarted: the session goes on." = "LYNX SHARE aktarıcısı yeniden başlatıldı: oturum devam ediyor."
+"The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "Siz katılırken LYNX SHARE aktarıcısı yeniden başlatıldı. Birazdan tekrar deneyin."
+"{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0}, LYNX SHARE {1} kullanıyor: oturumun daha yeni şifrelemeyi alması için güncelleyin (her bağlantı için yeni anahtarlar)"
