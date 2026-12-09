@@ -90,8 +90,9 @@ TEST (downloader190xa_arguments)
     // the format: audio only; without M4A, MP3 / FLAC / WAV / Vorbis before M4A; with it, M4A ahead of MP3
     const auto plain = dl::formatSelector (false), m4a = dl::formatSelector (true);
     CHECK (plain.find ("bestaudio") != std::string::npos);
-    CHECK (plain.find ("mp3") != std::string::npos && plain.find ("mp3") < plain.find ("m4a"));
-    CHECK (m4a.find ("m4a") < m4a.find ("mp3"));
+    // (round 190xc: Opus / Vorbis first, with [ext!=m4a] in their filters, so look at the ext= choices)
+    CHECK (plain.find ("ext=mp3") != std::string::npos && plain.find ("ext=mp3") < plain.find ("ext=m4a"));
+    CHECK (m4a.find ("ext=m4a") < m4a.find ("ext=mp3"));
     CHECK (plain.find ("flac") < plain.find ("mp3"));
     CHECK (dl::versionArguments().back() == "--version");
     CHECK (dl::versionFromOutput ("2026.12.06\n") == "2026.12.06");
