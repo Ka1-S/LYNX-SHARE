@@ -651,6 +651,8 @@ private:
     void importMidiFile (const juce::File& file, const MidiFileIo::ImportOptions& options);
     static float& lastTweakedClipboard();
     void setTweakedValue (const AutomationTarget& target, float value);
+    // (round 190xd, UBSan selftest: declared before menuBar, whose constructor already asks getMenuBarNames for it)
+    bool windowMenuShown = false;
     juce::MenuBarComponent menuBar { this };
     juce::RecentlyOpenedFilesList recent;
     // The main toolbar is two rows high, laid out the way FL Studio arranges its panels (docs/WORKFLOW_FL.md,
@@ -1440,7 +1442,6 @@ private:
     // window the one that plays" (ui/WindowAudio.h); the Window menu while other LYNX SHARE windows are open
     windowaudio::Bar windowAudioBar;
     std::unique_ptr<windowaudio::Link> windowAudio;
-    bool windowMenuShown = false;
     juce::PopupMenu windowMenu();
     std::unique_ptr<juce::Component> danceStage; // the dance channels' dancers over the workspace (ui/DanceView.h, round 165e)
 
