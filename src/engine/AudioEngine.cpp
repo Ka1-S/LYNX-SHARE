@@ -94,6 +94,7 @@
 #include "engine/PipeWireDevice.h"
 #include "platform/LinuxRealtime.h"
 #include "engine/PowerHints.h"
+#include "core/Utf8Path.h"
 #include "platform/PowerThrottling.h"
 #include "engine/Metronome.h"
 #include "core/NoteTools.h"
@@ -5579,21 +5580,13 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
                     // entry's size and times, one round trip each on a network or WSL drive)
                     auto& lists = folders->names[folder];
                     std::error_code ec;
-#if JUCE_WINDOWS
-                    const std::filesystem::path dir (file.getParentDirectory().getFullPathName().toWideCharPointer());
-#else
-                    const std::filesystem::path dir (folder);
-#endif
+                    const auto dir = upath::fromUtf8 (folder); // (UTF-16 on Windows: core/Utf8Path.h)
                     for (std::filesystem::directory_iterator it (dir, ec), end; ! ec && it != end; it.increment (ec))
                     {
                         std::error_code typeError;
                         if (it->is_directory (typeError))
                             continue;
-#if JUCE_WINDOWS
-                        const juce::String entry (it->path().filename().wstring().c_str());
-#else
-                        const auto entry = juce::String::fromUTF8 (it->path().filename().string().c_str());
-#endif
+                        const auto entry = juce::String::fromUTF8 (upath::toUtf8 (it->path().filename()).c_str());
                         lists.first.insert (entry.toStdString());
                         lists.second.insert (entry.toLowerCase().toStdString());
                     }
