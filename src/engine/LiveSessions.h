@@ -260,6 +260,10 @@ public:
     static live::Patch roundTrip (const live::Patch& patch);
     static juce::var patchToVar (const live::Patch& patch);
     static live::Patch patchFromVar (const juce::var& v);
+    // round 190wx (W6-I-1, W6-I-2): the JSON message of an opened frame ('J' text, 'Z' gzipped text): a void var when the
+    // body is not canonical UTF-8, inflates past the size limit or nests past saferead::maxNesting (one frame of 20,000
+    // '[' overflowed the stack of the host and of every guest). handleFrame reads through it; also used by the checks.
+    static juce::var frameMessage (std::uint8_t type, const std::uint8_t* body, std::size_t size);
 
 private:
     struct Peer

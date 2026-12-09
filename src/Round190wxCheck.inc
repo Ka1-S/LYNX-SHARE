@@ -114,5 +114,25 @@
             const std::string withNul ("ab\0cd", 5);
             check ("text stops at a NUL as before", utf8text::toJuce (withNul) == "ab" && utf8text::toJuce ((const char*) nullptr).isEmpty());
         }
+        // 8. W6-I-1: a live-session frame of 20,000 '[' (any invite-code holder could send it: the host and every guest
+        // overflowed the stack in JUCE's JSON parser), as text and gzipped, is dropped; an ordinary message still reads
+        {
+            const std::string deep (20000, '[');
+            const auto* bytes = reinterpret_cast<const std::uint8_t*> (deep.data());
+            juce::MemoryOutputStream zipped;
+            {
+                juce::GZIPCompressorOutputStream gz (zipped, 9, juce::GZIPCompressorOutputStream::windowBitsGZIP);
+                gz.write (deep.data(), deep.size());
+            }
+            const std::string hello = R"({"type":"hello","name":"Ana"})";
+            const auto ok = LiveSessionManager::frameMessage ('J', reinterpret_cast<const std::uint8_t*> (hello.data()), hello.size());
+            check ("a session frame nested 20,000 deep is dropped (text and gzipped); an ordinary one reads",
+                   LiveSessionManager::frameMessage ('J', bytes, deep.size()).isVoid()
+                       && LiveSessionManager::frameMessage ('Z', static_cast<const std::uint8_t*> (zipped.getData()), zipped.getDataSize()).isVoid()
+                       && ok["type"].toString() == "hello" && ok["name"].toString() == "Ana");
+            const std::string overlong = "{\"type\":\"welcome\",\"name\":\"\xC1\x81\"}";
+            check ("a session frame that is not UTF-8 is dropped",
+                   LiveSessionManager::frameMessage ('J', reinterpret_cast<const std::uint8_t*> (overlong.data()), overlong.size()).isVoid());
+        }
         return result;
     }

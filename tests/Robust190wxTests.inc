@@ -333,4 +333,13 @@ TEST (robust190wx_no_unbounded_fromutf8_on_outside_bytes)
     const auto parse = live.find ("lynx::safejson::parse (str (e.text))", handle);
     CHECK (handle != std::string::npos && guard < parse && parse != std::string::npos);
     CHECK (live.find ("juce::String str (const std::string& s) { return lynx::utf8text::toJuce (s); }") != std::string::npos);
+    // W6-I-1: every opened session frame goes through frameMessage (canonical UTF-8, then the depth-checked parse)
+    const auto frame = live.find ("void LiveSessionManager::handleFrame (int from, std::vector<std::uint8_t> payload)");
+    const auto frameEnd = live.find ("\n}\n", frame);
+    CHECK (frame != std::string::npos && live.find ("frameMessage (type, plain->data() + 1, plain->size() - 1)", frame) < frameEnd);
+    const auto reader = live.find ("juce::var LiveSessionManager::frameMessage (");
+    const auto readerEnd = live.find ("\n}\n", reader);
+    const auto utf8 = live.find ("! remote_json::canonicalUtf8 (text)", reader);
+    const auto parsed = live.find ("lynx::safejson::parse (utf8text::toJuce (text))", reader);
+    CHECK (reader != std::string::npos && utf8 < parsed && parsed < readerEnd);
 }

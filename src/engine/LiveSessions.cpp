@@ -1029,31 +1029,37 @@ void LiveSessionManager::handleFrame (int from, std::vector<std::uint8_t> payloa
     const auto type = (*plain)[0];
     if (type == 'M' || type == 'F')
         return handleMediaChunk (from, plain->data() + 1, plain->size() - 1, type == 'F');
-    juce::String text;
+    const auto m = frameMessage (type, plain->data() + 1, plain->size() - 1);
+    if (m.isObject())
+        handleMessage (from, m);
+}
+
+juce::var LiveSessionManager::frameMessage (std::uint8_t type, const std::uint8_t* body, std::size_t size)
+{
+    std::string_view text;
+    juce::MemoryOutputStream inflated;
     if (type == 'J')
-        text = juce::String::fromUTF8 ((const char*) plain->data() + 1, (int) plain->size() - 1);
+        text = std::string_view ((const char*) body, size);
     else if (type == 'Z')
     {
-        juce::GZIPDecompressorInputStream gz (new juce::MemoryInputStream (plain->data() + 1, plain->size() - 1, false), true,
-                                              juce::GZIPDecompressorInputStream::gzipFormat);
-        juce::MemoryOutputStream out;
+        juce::GZIPDecompressorInputStream gz (new juce::MemoryInputStream (body, size, false), true, juce::GZIPDecompressorInputStream::gzipFormat);
         char buffer[65536];
         for (;;)
         {
             const auto n = gz.read (buffer, sizeof buffer);
             if (n <= 0)
                 break;
-            out.write (buffer, (size_t) n);
-            if (out.getDataSize() > maxJsonBytes)
-                return;
+            inflated.write (buffer, (size_t) n);
+            if (inflated.getDataSize() > maxJsonBytes)
+                return {};
         }
-        text = out.toUTF8();
+        text = std::string_view ((const char*) inflated.getData(), inflated.getDataSize());
     }
     else
-        return;
-    const auto m = lynx::safejson::parse (text);
-    if (m.isObject())
-        handleMessage (from, m);
+        return {};
+    if (text.size() > maxJsonBytes || ! remote_json::canonicalUtf8 (text))
+        return {};
+    return lynx::safejson::parse (utf8text::toJuce (text)); // (void past saferead::maxNesting levels)
 }
 
 void LiveSessionManager::handleMessage (int from, const juce::var& m)
