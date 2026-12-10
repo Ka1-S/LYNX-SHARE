@@ -177,15 +177,30 @@
             return std::array<std::uint64_t, 4> { e.effectUnitNanoseconds (1, 0), e.effectUnitNanoseconds (1, 1), e.effectUnitNanoseconds (1, 2),
                                                   e.channelUnitNanoseconds (0) };
         };
-        const auto a0 = unitsNow (*a), b0 = unitsNow (*b);
-        for (int k = 0; k < 200; ++k)
-            both();
-        const auto a1 = unitsNow (*a), b1 = unitsNow (*b);
+        // (round 190xv: the Patcher slot's share is a time ratio, so one preemption inside A's window (~2 ms seen on a loaded
+        // CI runner) could fail it; up to 5 windows of 200 blocks, the first one that holds counts. The two "never run" parts
+        // must hold in every window.)
+        auto a0 = unitsNow (*a), b0 = unitsNow (*b), a1 = a0, b1 = b0;
+        bool asleep = false, neverRun = true;
+        int windows = 0;
+        while (windows < 5 && ! asleep)
+        {
+            ++windows;
+            a0 = unitsNow (*a);
+            b0 = unitsNow (*b);
+            for (int k = 0; k < 200; ++k)
+                both();
+            a1 = unitsNow (*a);
+            b1 = unitsNow (*b);
+            neverRun = neverRun && a1[0] == a0[0] && a1[3] == a0[3];
+            asleep = neverRun && (a1[1] - a0[1]) * 4 < (b1[1] - b0[1]) + 1;
+            if (! neverRun)
+                break;
+        }
         const auto detail = "A reverb " + juce::String ((juce::int64) (a1[0] - a0[0])) + " ns, Patcher slot " + juce::String ((juce::int64) (a1[1] - a0[1]))
                             + " ns, Wave Candy " + juce::String ((juce::int64) (a1[2] - a0[2])) + " ns, channel " + juce::String ((juce::int64) (a1[3] - a0[3]))
-                            + " ns; B reverb " + juce::String ((juce::int64) (b1[0] - b0[0])) + " ns";
-        check ("stopped and silent: the built-in reverb sleeps, the Patcher slot's graph and the generator Patcher sleep",
-               a1[0] == a0[0] && a1[3] == a0[3] && (a1[1] - a0[1]) * 4 < (b1[1] - b0[1]) + 1, detail);
+                            + " ns; B reverb " + juce::String ((juce::int64) (b1[0] - b0[0])) + " ns; window " + juce::String (windows) + " of 5";
+        check ("stopped and silent: the built-in reverb sleeps, the Patcher slot's graph and the generator Patcher sleep", asleep, detail);
         check ("... Wave Candy (an analyser) keeps running, and B runs everything", a1[2] > a0[2] && b1[0] > b0[0] && b1[3] > b0[3], detail);
         // an editor open on the reverb keeps it awake
         if (auto* times = a->getProcessTimes())
