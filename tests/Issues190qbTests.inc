@@ -16,8 +16,8 @@ TEST (issues190qb_215_folders_in_the_export_name)
     c.format = "WAV";
     c.track = "Master";
     // the issue's two templates: without and with a folder (a leading "/" = inside the export folder)
-    CHECK (resolve ("$project_D$day-M$month-Y$year_$bpm-BPM_$samplerateHz-$bitdepth", c) == "LYNX SHARE_D20-M11-Y2026_130-BPM_48000Hz-24bit");
-    CHECK (resolve ("/BOUNCE/$project_D$day-M$month-Y$year_$bpm-BPM_$samplerateHz-$bitdepth", c) == "BOUNCE/LYNX SHARE_D20-M11-Y2026_130-BPM_48000Hz-24bit");
+    CHECK (resolve ("$project_D$day-M$month-Y$year_$bpm-BPM_$samplerateHz-$bitdepthunit", c) == "LYNX SHARE_D20-M11-Y2026_130-BPM_48000Hz-24bit"); // (issue #483)
+    CHECK (resolve ("/BOUNCE/$project_D$day-M$month-Y$year_$bpm-BPM_$samplerateHz-$bitdepthunit", c) == "BOUNCE/LYNX SHARE_D20-M11-Y2026_130-BPM_48000Hz-24bit"); // (issue #483)
     CHECK (resolve ("BOUNCE/$project", c) == "BOUNCE/LYNX SHARE");
     CHECK (resolve ("BOUNCE\\$project", c) == "BOUNCE/LYNX SHARE"); // (a backslash too, always "/" out)
     // wildcards in folders, nested

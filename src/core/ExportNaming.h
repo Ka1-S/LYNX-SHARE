@@ -43,11 +43,16 @@ inline constexpr Wildcard wildcards[] = {
     { "$hour", TR_NOOP ("Hour (00-23)"), "21" },
     { "$minute", TR_NOOP ("Minute"), "35" },
     { "$second", TR_NOOP ("Second"), "07" },
+    // Issue #483 (round 190xm): the numbers alone, each with a twin that adds the unit
     { "$bpm", TR_NOOP ("Tempo (BPM)"), "128" },
+    { "$bpmunit", TR_NOOP ("Tempo with its unit"), "128BPM" },
     { "$key", TR_NOOP ("Project key"), "A minor" },
     { "$samplerate", TR_NOOP ("Sample rate (Hz)"), "48000" },
+    { "$samplerateunit", TR_NOOP ("Sample rate with its unit (Hz)"), "48000Hz" },
     { "$sampleratekhz", TR_NOOP ("Sample rate (kHz)"), "48" }, // (issue #392: 44.1, 48, 88.2, 96)
-    { "$bitdepth", TR_NOOP ("Bit depth or bitrate"), "24bit" },
+    { "$sampleratekhzunit", TR_NOOP ("Sample rate with its unit (kHz)"), "48kHz" },
+    { "$bitdepth", TR_NOOP ("Bit depth or bitrate"), "24" },
+    { "$bitdepthunit", TR_NOOP ("Bit depth or bitrate with its unit"), "24bit" },
     { "$format", TR_NOOP ("Format"), "WAV" },
     { "$track", TR_NOOP ("Stem name (mixer track or channel; Master for one file)"), "Master" },
     { "$insert", TR_NOOP ("Mixer track of the stem (same as $track)"), "Master" },
@@ -63,7 +68,7 @@ struct Context
     double bpm = 120.0;
     std::string key;            // "A minor" (empty: no key set)
     int sampleRate = 44100;
-    std::string bitDepth;       // "24bit", "320kbps"...
+    std::string bitDepth;       // "24bit", "320kbps"... (with its unit; $bitdepth gives the number alone, issue #483)
     std::string format = "WAV";
     std::string track = "Master";
     std::string pattern;
@@ -112,6 +117,15 @@ inline std::string khzText (int hz)
     return s;
 }
 
+// Issue #483: the leading number of "24bit" / "320kbps" ("24", "320"); the text itself when it has no number
+inline std::string numberPart (const std::string& withUnit)
+{
+    std::size_t n = 0;
+    while (n < withUnit.size() && ((withUnit[n] >= '0' && withUnit[n] <= '9') || withUnit[n] == '.'))
+        ++n;
+    return n > 0 ? withUnit.substr (0, n) : withUnit;
+}
+
 inline bool valueOf (std::string_view token, const Context& c, int take, std::string& out)
 {
     if (token == "project") out = c.project;
@@ -126,10 +140,14 @@ inline bool valueOf (std::string_view token, const Context& c, int take, std::st
     else if (token == "minute") out = twoDigits (c.minute);
     else if (token == "second") out = twoDigits (c.second);
     else if (token == "bpm") out = bpmText (c.bpm);
+    else if (token == "bpmunit") out = bpmText (c.bpm) + "BPM";
     else if (token == "key") out = c.key;
     else if (token == "samplerate") out = std::to_string (c.sampleRate);
+    else if (token == "samplerateunit") out = std::to_string (c.sampleRate) + "Hz";
     else if (token == "sampleratekhz") out = khzText (c.sampleRate);
-    else if (token == "bitdepth") out = c.bitDepth;
+    else if (token == "sampleratekhzunit") out = khzText (c.sampleRate) + "kHz";
+    else if (token == "bitdepth") out = numberPart (c.bitDepth);
+    else if (token == "bitdepthunit") out = c.bitDepth;
     else if (token == "format") out = c.format;
     else if (token == "track" || token == "insert") out = c.track;
     else if (token == "pattern") out = c.pattern;
@@ -218,6 +236,39 @@ inline std::string sanitise (std::string name)
         if (upper == r)
             return "_" + clean;
     return clean;
+}
+
+// Issue #483 (round 190xm): "$bitdepth" used to give "24bit" / "320kbps"; it now gives the number and "$bitdepthunit" the
+// old text. A template saved before (export settings and presets without "nameTemplateV=2") gets every "$bitdepth" turned
+// into "$bitdepthunit", so the names it gives stay the same ("$bitdepthX" -> "$bitdepthunitX": the longest wildcard still
+// wins; "$$bitdepth" is a literal "$" and stays).
+inline std::string migrateBitDepth483 (std::string_view text)
+{
+    std::string out;
+    for (std::size_t i = 0; i < text.size();)
+    {
+        if (text[i] == '$' && i + 1 < text.size() && text[i + 1] == '$')
+        {
+            out += "$$";
+            i += 2;
+            continue;
+        }
+        if (text[i] == '$' && i + 9 <= text.size())
+        {
+            std::string lower;
+            for (auto k = i + 1; k < i + 9; ++k)
+                lower += (char) ((text[k] >= 'A' && text[k] <= 'Z') ? text[k] - 'A' + 'a' : text[k]);
+            if (lower == "bitdepth")
+            {
+                out += text.substr (i, 9);
+                out += "unit";
+                i += 9;
+                continue;
+            }
+        }
+        out += text[i++];
+    }
+    return out;
 }
 
 inline bool hasStemWildcard (std::string_view text)

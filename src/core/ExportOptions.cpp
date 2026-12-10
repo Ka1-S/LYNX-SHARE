@@ -435,7 +435,8 @@ std::string toText (const Options& o)
       << "masterLufs=" << o.masterLufs << "\n"
       << "sections=" << (o.sections ? 1 : 0) << "\n"
       << "songSections=" << (o.songSections ? 1 : 0) << "\n"
-      << "nameTemplate=" << o.nameTemplate << "\n"; // (issue #215, round 190ng)
+      << "nameTemplate=" << o.nameTemplate << "\n" // (issue #215, round 190ng)
+      << "nameTemplateV=2\n"; // (issue #483, round 190xm: "$bitdepth" is the number alone; older templates are migrated)
     return s.str();
 }
 
@@ -479,6 +480,8 @@ Options fromText (const std::string& text)
     o.songSections = toInt (kv, "songSections", d.songSections ? 1 : 0) != 0; // (round 190ol)
     if (const auto it = kv.find ("nameTemplate"); it != kv.end() && ! it->second.empty())
         o.nameTemplate = it->second;
+    if (kv.find ("nameTemplateV") == kv.end()) // (issue #483: saved before 0.1.35, "$bitdepth" meant "24bit")
+        o.nameTemplate = exportnaming::migrateBitDepth483 (o.nameTemplate);
     return clamped (o);
 }
 
