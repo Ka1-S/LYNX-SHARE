@@ -139,12 +139,34 @@
             {
                 check ("it is off on this page's defaults", ! toggle->getToggleState());
                 check ("its tooltip says what is sent", toggle->getTooltip().contains (tr ("Off by default.")) || toggle->getTooltip().length() > 80);
+                // the note under it is tall enough for every line it wraps to (text-fit: de / ru wrap to three)
+                juce::Label* note = nullptr;
+                std::function<void (juce::Component&)> findNote = [&] (juce::Component& c) {
+                    for (auto* child : c.getChildren())
+                    {
+                        if (auto* l = dynamic_cast<juce::Label*> (child); l != nullptr && l->getText() == toggle->getTooltip())
+                            note = l;
+                        findNote (*child);
+                    }
+                };
+                findNote (*page);
+                if (note != nullptr)
+                {
+                    juce::AttributedString text (note->getText());
+                    text.setFont (note->getFont());
+                    juce::TextLayout fitted;
+                    fitted.createLayout (text, (float) (note->getWidth() - note->getBorderSize().getLeftAndRight()));
+                    check ("the note is not cut (its box holds every line)", fitted.getHeight() <= (float) (note->getHeight() - note->getBorderSize().getTopAndBottom()) + 1.0f,
+                           juce::String (fitted.getNumLines()) + " lines, " + juce::String (fitted.getHeight(), 1) + " px in " + juce::String (note->getHeight()));
+                }
+                else
+                    check ("the note is not cut (its box holds every line)", false, "no note label");
                 if (shots.isNotEmpty())
                 {
                     settle (60);
                     const auto at = page->getLocalArea (toggle, toggle->getLocalBounds());
                     const auto top = juce::jmax (0, at.getY() - 140);
-                    savePng (onBackground (lynx::shot::snapshot (*page, juce::Rectangle<int> (0, top, page->getWidth(), at.getBottom() + 60 - top))),
+                    savePng (onBackground (lynx::shot::snapshot (*page, juce::Rectangle<int> (0, top, page->getWidth(), at.getBottom() + 84 - top))),
                              shots + "-settings-crash-reports.png");
                 }
             }

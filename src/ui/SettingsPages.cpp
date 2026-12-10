@@ -922,7 +922,14 @@ private:
         crashBox.setBounds (r.row (crashLabel, 260));
         crashNote.setBounds (r.full (46).translated (0, -3));
         sessionCounter.setBounds (r.full (24)); // (round 190xv)
-        sessionCounterNote.setBounds (r.full (32).translated (0, -1));
+        {
+            // (round 190xv: as many lines as the note wraps to at this width: de / ru need three, en two)
+            juce::AttributedString text (sessionCounterNote.getText());
+            text.setFont (theme::font (theme::type::small));
+            juce::TextLayout fitted;
+            fitted.createLayout (text, (float) juce::jmax (40, width - 40 - juce::jmax (8, sessionCounterNote.getBorderSize().getLeftAndRight() + 2)));
+            sessionCounterNote.setBounds (r.full (juce::jmax (32, 4 + 15 * fitted.getNumLines())).translated (0, -1));
+        }
         r.section (remoteTitle);
         remoteControl.setBounds (r.full (24));
         remoteStatus.setBounds (r.full (36));
