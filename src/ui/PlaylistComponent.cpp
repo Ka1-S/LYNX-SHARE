@@ -1345,6 +1345,7 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
     tools.onChange = [this] (EditTool) { updateCursor (juce::ModifierKeys::currentModifiers); };
     // (round 190xw: the "More tools" menu's switch: saved, and every Playlist follows, through the extras' hook)
     tools.onShowAll = [] (bool all) { workflowextras::setExtra ("playlist.shortToolSets", ! all); };
+    tools.onRazorChange = [this] (bool on) { setRazorSwitch (on); }; // round 190y0 (issue #426)
     tools.onZoomMenu = [this] (juce::Component& button) { // (round 190mp, DE-74)
         quickZoomMenu ("playlist.", [this] (const std::string& id) { return runAction (id); }, shortcutText,
                        engine.getSong().performanceZoneEnd() > 0)
@@ -11547,6 +11548,9 @@ void PlaylistComponent::updateToolSet()
         tools.setShownTools ({ EditTool::pencil, EditTool::knife, EditTool::eraser, EditTool::lasso });
     else
         tools.setShownTools ({ EditTool::pencil, EditTool::lasso });
+    // round 190y0 (issue #426): the Razor switch where it is offered (Simple; Pattern with the extra; core/RangeEdit.h)
+    tools.setRazorOffered (rangeedit::razorOffered (rangeLayout()));
+    tools.setRazorOn (rangeedit::razorSwitch());
     // the snap box's first entry follows the toolbar's snap: "Main: Line" in FL's layout; the other layouts have no main
     // snap to follow, so it reads "Snap: Line" there
     snapBox.refreshMainText();

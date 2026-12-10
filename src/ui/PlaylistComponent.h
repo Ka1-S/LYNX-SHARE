@@ -1513,7 +1513,9 @@ private:
     // round 190pa (research190oe P14, core/RangeEdit.h; PlaylistRange190pa.inc): a range on chosen tracks (REAPER's razor
     // edit). A plain drag on empty space draws it in the Clip-launch Arrangement (Live's time selection, rollup 0.1.31 step 7);
     // Ctrl+Alt+drag in the Pattern layout with Settings › LYNX extras "Range edits on chosen tracks"; a drag inside it moves its content, Delete / Ctrl+X / C / V / B / D / E act on it,
-    // a right-click opens its menu, Esc or a press elsewhere clears it. Song::trackRange holds it.
+    // a right-click opens its menu, Esc or a press elsewhere clears it. Song::trackRange holds it. Round 190y0 (issue #426):
+    // also in the Simple layout (Ctrl+Alt+drag, or any drag with the tool strip's Razor switch on, REAPER's razor button),
+    // Ctrl+drag inside it copies, every command is one named undo step.
 public:
     enum class RangeCommand { cut, copy, paste, clear, duplicate, split, render, deselect };
     bool rangeEditsOn() const;
@@ -1522,6 +1524,10 @@ public:
     juce::PopupMenu rangeMenuForSnapshot() { return makeRangeMenu(); }
     // the drawn range at a corner pair as the gesture leaves it (tests / shots: Ctrl+Alt+drag from `a` to `b`)
     void drawRangeForSnapshot (juce::Point<int> a, juce::Point<int> b);
+    // round 190y0 (issue #426): the layout as core/RangeEdit.h names it, and the Razor switch on the tool strip
+    rangeedit::Layout rangeLayout() const;
+    void setRazorSwitch (bool on);
+    rangeedit::RangeClip& rangeClipboardForCheck() { return rangeClipboard(); }
 private:
     bool rangeMouseDown (const juce::MouseEvent& e);
     void rangeMouseDrag (const juce::MouseEvent& e);
@@ -1537,6 +1543,7 @@ private:
     juce::Point<int> rangeDownPos;
     // (rollup 0.1.31 step 7) the Clip-launch Arrangement's plain drag on empty space: its press, replayed when it was a click
     bool rangePlainPress = false, rangeReplaying = false;
+    bool rangeCopying = false; // (round 190y0: Ctrl+drag inside the range lays a copy, REAPER / Live)
     std::optional<juce::MouseEvent> rangePress;
     static rangeedit::RangeClip& rangeClipboard();
     static bool& rangeClipboardNewest();

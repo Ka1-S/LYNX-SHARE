@@ -111,6 +111,15 @@ public:
     std::function<void (bool showAll)> onShowAll;
     juce::PopupMenu moreToolsMenu();
     juce::Component& moreButtonForSnapshot() noexcept { return moreButton; }
+    // Round 190y0 (issue #426): the Playlist's Razor switch (REAPER's razor edit button, core/RangeEdit.h razorSwitch), a
+    // switch of its own after the tools (not a tool: the wheel, FL's "Mode" column and toolList() leave it out) and a
+    // ticked entry in "More tools". Shown only where the owner offers it (`offered`); without it the strip is as before.
+    void setRazorOffered (bool offered);
+    bool isRazorOffered() const noexcept { return razorOffered; }
+    void setRazorOn (bool on); // (no callback)
+    bool isRazorOn() const noexcept { return razorButton.getToggleState(); }
+    std::function<void (bool on)> onRazorChange;
+    IconButton& razorButtonForCheck() noexcept { return razorButton; }
 
 private:
     bool toolShown (EditTool t) const noexcept { return shownTools.empty() || std::find (shownTools.begin(), shownTools.end(), t) != shownTools.end(); }
@@ -121,6 +130,8 @@ private:
     std::vector<EditTool> shownTools; // (round 190xw: empty = all)
     std::map<EditTool, juce::String> keyCaptions; // (round 190xw: refreshKeys' keys, for the "More tools" menu)
     IconButton moreButton { "moreTools", Icon::more };
+    IconButton razorButton { "razor", Icon::razor }; // (round 190y0)
+    bool razorOffered = false;
     std::vector<juce::Rectangle<int>> wells; // one per tool group (round 170e3)
     bool flPlaylistLook = false;
 };

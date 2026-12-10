@@ -158,6 +158,35 @@ ToolStrip::ToolStrip (bool includeSlip)
         moreToolsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&moreButton));
     };
     addChildComponent (moreButton);
+    // round 190y0 (issue #426): the Razor switch (hidden until offered)
+    razorButton.setFlat (true);
+    razorButton.setClickingTogglesState (true);
+    razorButton.setWantsKeyboardFocus (false);
+    razorButton.setMouseClickGrabsKeyboardFocus (false);
+    razorButton.setOnColour (theme::colour::accent.withAlpha (0.3f));
+    razorButton.setIconColourWhenOn (theme::colour::accentHover);
+    razorButton.setTooltip (tr ("Razor edits") + "\n" + tr ("On: a drag over the tracks draws a range (clips and automation), whatever the tool; drag inside it to move it, Ctrl+drag to copy it, Delete to clear it"));
+    ui::setQuickTip (razorButton, tr ("Razor edits"), {});
+    razorButton.onClick = [this] {
+        if (onRazorChange)
+            onRazorChange (razorButton.getToggleState());
+    };
+    addChildComponent (razorButton);
+}
+
+void ToolStrip::setRazorOffered (bool offered)
+{
+    if (offered == razorOffered)
+        return;
+    razorOffered = offered;
+    razorButton.setVisible (offered);
+    resized();
+    repaint();
+}
+
+void ToolStrip::setRazorOn (bool on)
+{
+    razorButton.setToggleState (on, juce::dontSendNotification);
 }
 
 void ToolStrip::setShownTools (std::vector<EditTool> shown)
@@ -193,6 +222,14 @@ juce::PopupMenu ToolStrip::moreToolsMenu()
                           if (safe != nullptr)
                               safe->setTool (t);
                       });
+    }
+    if (razorOffered) // (round 190y0, issue #426)
+    {
+        menu.addSeparator();
+        menu.addItem (tr ("Razor edits"), true, razorButton.getToggleState(), [safe = juce::Component::SafePointer<ToolStrip> (this)] {
+            if (safe != nullptr && safe->onRazorChange != nullptr)
+                safe->onRazorChange (! safe->razorButton.getToggleState());
+        });
     }
     menu.addSeparator();
     menu.addItem (tr ("Show every tool on the toolbar"), true, ! isCompact(), [safe = juce::Component::SafePointer<ToolStrip> (this), all = isCompact()] {
@@ -256,6 +293,11 @@ int ToolStrip::getIdealWidth (int height) const
         ++shown;
         ++groups;
     }
+    if (razorOffered) // (round 190y0: the Razor switch, a group of its own)
+    {
+        ++shown;
+        ++groups;
+    }
     return shown * toolbarlayout::toolButtonWidth (iconSize, height) + juce::jmax (0, groups - 1) * toolGroupGap;
 }
 
@@ -267,8 +309,8 @@ void ToolStrip::resized()
 
     wells.clear();
     int x = 0, lastGroup = -1;
-    // (round 190xw: a compact strip keeps room for its "More tools" button at the end)
-    const auto end = getWidth() - (isCompact() ? width + toolGroupGap : 0);
+    // (round 190xw: a compact strip keeps room for its "More tools" button at the end; round 190y0: and the Razor switch)
+    const auto end = getWidth() - (isCompact() ? width + toolGroupGap : 0) - (razorOffered ? width + toolGroupGap : 0);
     for (std::size_t i = 0; i < buttons.size(); ++i)
     {
         if (! toolShown (tools[i]))
@@ -290,6 +332,19 @@ void ToolStrip::resized()
         x += width;
         if (fits)
             wells.back().setRight (x);
+    }
+    if (razorOffered) // (round 190y0: the Razor switch in its own well, after the tools)
+    {
+        if (lastGroup >= 0)
+            x += toolGroupGap;
+        lastGroup = 99;
+        razorButton.setIconSizing (1.0f, icon);
+        razorButton.setBounds (x, 0, width, size);
+        const auto fits = x + width <= getWidth();
+        razorButton.setVisible (fits);
+        if (fits)
+            wells.push_back ({ x, 0, width, size });
+        x += width;
     }
     if (isCompact())
     {

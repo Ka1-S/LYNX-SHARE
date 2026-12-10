@@ -614,6 +614,15 @@ Shape make (Icon icon)
             fi.addTriangle (4.0f, 12.0f, 11.0f, 7.0f, 11.0f, 17.0f);
             fi.addRectangle (10.0f, 10.8f, 9.0f, 2.4f);
             break;
+        case Icon::razor: // round 190y0 (issue #426): an area over two tracks, the clips on them cut at its edges
+            st.addRectangle (9.0f, 3.5f, 6.0f, 17.0f);
+            fi.addRoundedRectangle (2.5f, 6.0f, 5.0f, 4.0f, 1.0f);
+            fi.addRoundedRectangle (16.5f, 6.0f, 5.0f, 4.0f, 1.0f);
+            fi.addRoundedRectangle (2.5f, 14.0f, 5.0f, 4.0f, 1.0f);
+            fi.addRoundedRectangle (16.5f, 14.0f, 5.0f, 4.0f, 1.0f);
+            fi.addRectangle (10.5f, 6.0f, 3.0f, 4.0f);
+            fi.addRectangle (10.5f, 14.0f, 3.0f, 4.0f);
+            break;
         case Icon::overflow: // round 190qg: "»", two chevrons pointing right
             polyline (st, { { 6.0f, 7.0f }, { 11.0f, 12.0f }, { 6.0f, 17.0f } });
             polyline (st, { { 13.0f, 7.0f }, { 18.0f, 12.0f }, { 13.0f, 17.0f } });

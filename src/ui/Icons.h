@@ -80,9 +80,10 @@ enum class Icon
     overflow,          // round 190qg: the toolbar's overflow button, "»" (two chevrons pointing right; FL's is a ▸)
     pin,               // round 190ss (#352): a push pin (pinned palette actions)
     clock,             // round 190ss (#306): a clock face (the working time)
-    locate             // round 190tc: an arrow into a ring (an automation clip's target links: "Locate target link parameter")
+    locate,            // round 190tc: an arrow into a ring (an automation clip's target links: "Locate target link parameter")
+    razor              // round 190y0 (issue #426): the Razor switch, an area over two tracks, their clips cut at its edges
 };
-constexpr int iconCount = (int) Icon::locate + 1; // (round 190ss: + pin, clock; round 190tc: + locate)
+constexpr int iconCount = (int) Icon::razor + 1; // (round 190ss: + pin, clock; round 190tc: + locate; round 190y0: + razor)
 
 namespace icons
 {

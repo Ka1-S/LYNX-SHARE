@@ -268,13 +268,13 @@
             engine.dispatchPendingMessages();
         }
 
-        // ---- Simple: no range gesture (BandLab has none); the badge on its Record
+        // ---- Simple: the badge on its Record (round 190y0, issue #426: ranges are on in the Simple layout now)
         {
             ui.setLayoutStyle (layoutstyle::Style::simple);
             ui.setAutomationWriteModeForSnapshot (1);
             engine.dispatchPendingMessages();
             ui.resized();
-            check ("simple_no_range", ! ui.getPlaylistForSnapshot().rangeEditsOn());
+            check ("simple_range_on", ui.getPlaylistForSnapshot().rangeEditsOn()); // (round 190y0; was simple_no_range)
             write (ui, "13-simple-touch-armed");
             auto* rec = find (ui, "toolbar.record");
             zoom (ui, around (rec), 2.0f, "14-simple-record-touch@2x");
