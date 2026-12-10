@@ -11960,6 +11960,7 @@ void MainComponent::showShortcutManager (const std::string& changeAction)
         safe->loadKeyMap();
         safe->setControlHints();
         safe->menuItemsChanged();
+        safe->pinStatesStamp = 0; // (round 190xm, #425: the pins' shortcuts follow on the timer's next look)
     }, keyMap.flFileKeys(), changeAction);
 }
 
