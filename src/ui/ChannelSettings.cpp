@@ -8147,7 +8147,10 @@ public:
             const auto font = theme::font (theme::type::body, true);
             const auto text = juce::GlyphArrangement::getStringWidthInt (font, getName());
             const auto border = getBorderThickness();
-            const auto width = juce::jlimit (160, juce::jmax (160, fullSize.x), 44 + text + 12 + captionWidth + 28 + border.getLeftAndRight());
+            // the whole name in the caption, as FL's: the title's left room (6 + 44 + 4), the name, the "-", and the close
+            // button, whose left 1/8 JUCE keeps off the title (DocumentWindow::paint)
+            const auto title = 6 + 44 + 4 + text + captionWidth + 4;
+            const auto width = juce::jlimit (160, juce::jmax (160, fullSize.x), title * 8 / 7 + 32 + border.getLeftAndRight());
             setBounds (now.getRight() - width, now.getY(), width, getTitleBarHeight() + border.getTopAndBottom());
         }
         else
