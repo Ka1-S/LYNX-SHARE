@@ -78,8 +78,12 @@ toolsguide::Guide& MainComponent::getToolsGuide()
             {
                 if (what == "panel:playlist" && shownGridView == PlaylistArea::GridView::grid)
                     setClipGridView (PlaylistArea::GridView::song);
-                else if (what == "panel:clipGrid" && shownGridView == PlaylistArea::GridView::song)
-                    setClipGridView (PlaylistArea::GridView::grid);
+                else if (what == "panel:clipGrid")
+                {
+                    showPanel (Panel::playlist); // (the grid lives in the Playlist panel)
+                    if (shownGridView == PlaylistArea::GridView::song)
+                        setClipGridView (PlaylistArea::GridView::grid);
+                }
             }
         }
         else if (what.rfind ("action:", 0) == 0)
