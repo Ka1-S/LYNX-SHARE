@@ -379,7 +379,10 @@ float lfoTransform (int fx, float x, float m, float t, Lfo1State& s, Rng& rng) n
 // names in BraidParams' fxNames]. lfoTransform above played a list of LYNX's own (saturate, gain, offset, smooth...) at
 // those indices, so an imported Meld with Slew Down played an inverted LFO, an Unipolarizer a skew. Live's renders of
 // the 19 types (190ko's l1 fxNN tracks) routed the raw LFO, so their laws are not measured: [MODEL] each type does what
-// its name and macro say; the defaults (Attenuverter, Fade In at macro 0) stay neutral as before.
+// its name and macro say; the defaults (Attenuverter, Fade In at macro 0) stay neutral as before. The ranges were chosen
+// on Live's renders of the 84 Core Library Melds (190ko's m2 set; 190xo scored variants of Attenuverter, Unipolarizer,
+// Skew, Fade In / Out, Slew and Trig Env and kept the best: Fade Out as a unipolar fade scored 5.318 against 5.282 for a
+// bipolar one; the other choices moved the mean by less than 0.02).
 struct LfoFxState
 {
     float y = 0.0f, held = 0.0f, clock = 0.0f, since = 0.0f, prevX = 0.0f;
@@ -431,17 +434,17 @@ float lfoTransformLive (int fx, float x, float m, float t, bool wrapped, float d
             return s.held;
         }
         case 10: return clampBi (x * (1.0f + 7.0f * m));    // Clipper: Gain up to ×8 into the ±1 clip
-        case 11:                                             // Fade In: the LFO fades in over Ramp (0…5 s) after the note starts
-            return m <= 0.0f ? x : x * std::min (1.0f, age / (5.0f * m));
-        case 12:                                             // Fade Out: the LFO fades out over Ramp after the note starts
-            return x * std::max (0.0f, 1.0f - age / (0.005f + 5.0f * m));
+        case 11:                                             // Fade In: the LFO fades in over Ramp (0…20 s) after the note starts
+            return m <= 0.0f ? x : x * std::min (1.0f, age / (20.0f * m));
+        case 12:                                             // Fade Out: the LFO, unipolar, fades out over Ramp (0…30 s)
+            return (x * 0.5f + 0.5f) * std::max (0.0f, 1.0f - age / (0.005f + 30.0f * m));
         case 13:                                             // Slew Down / Up / Up & Down: the falls / rises / both limited (Slope:
         case 14:                                             // 0 = none, 1 = a full ±1 swing takes 2 s)
         case 15:
         {
             if (! s.started)
                 s.y = x, s.started = true;
-            const auto maxStep = m <= 0.0f ? 2.0f : dt / (2.0f * m * m + 1.0e-4f) * 2.0f;
+            const auto maxStep = m <= 0.0f ? 2.0f : dt / m;
             const auto d = x - s.y;
             const auto limitUp = fx != 13, limitDown = fx != 14;
             if (d > 0.0f)

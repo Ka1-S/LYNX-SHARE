@@ -85,7 +85,6 @@ const std::vector<Allowed>& allowed()
         { "Ember Saturator", "B* state", "silent", "behaviour: a band's mute option" },
         { "Apex Limiter", "Audition", "silent", "behaviour: plays what the limiter removes; nothing at −18 dBFS" },
         { "Fruity Flanger", "Invert wet", "click", "behaviour: flips the wet's polarity at once, as FL's switch does" },
-        { "Echoform", "Note *", "click", "behaviour: the tape glide; a jump to an 8-bar time sweeps the read head over 0.12 s (a pitch dive)" },
         { "Lattice Mod", "Delay sync", "click", "behaviour: the taps glide to a new time over Smoothing (100 ms by default); a jump to a 1–2 bar time sweeps the read heads (a pitch sweep, not a step)" },
         { "Lattice Mod", "Sync", "click", "behaviour: the same tap glide (Smoothing) on a jump to a long synced time" },
         { "Vocoder", "Bands", "clip", "behaviour: FL's Fruity Vocoder, 4 wide bands sum hotter (exact engine)" },
