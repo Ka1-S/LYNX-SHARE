@@ -391,7 +391,7 @@ class Monkey:
     def lynx_windows(self):
         """The ids of LYNX's mapped X windows (JUCE sets _NET_WM_PID on each)."""
         try:
-            r = subprocess.run([self.a.xdotool, "search", "--onlyvisible", "--pid", str(self.proc.pid), ""],
+            r = subprocess.run([self.a.xdotool, "search", "--onlyvisible", "--pid", str(self.proc.pid)],
                                env={**os.environ, "DISPLAY": self.a.display}, capture_output=True, text=True, timeout=20)
             return set(r.stdout.split())
         except (subprocess.TimeoutExpired, OSError):

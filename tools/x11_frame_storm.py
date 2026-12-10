@@ -35,6 +35,7 @@ def main():
     p.add_argument("--windows", type=int, default=50)
     p.add_argument("--moves", type=int, default=400)
     p.add_argument("--xdotool", default="xdotool")
+    p.add_argument("--settle", type=float, default=25, help="seconds for the project to load before the windows open")
     a = p.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -45,7 +46,7 @@ def main():
     env.pop("WAYLAND_DISPLAY", None)
     xenv = {**os.environ, "DISPLAY": a.display}
     log = open(out / "lynx.out", "ab")
-    proc = subprocess.Popen([a.app, "--demo"] + ([a.project] if a.project else []), env=env, stdin=subprocess.DEVNULL,
+    proc = subprocess.Popen([a.app, "--demo"], env=env, stdin=subprocess.DEVNULL,
                             stdout=log, stderr=subprocess.STDOUT, cwd=str(out))
     result = {"status": "start failed"}
     try:
@@ -66,10 +67,15 @@ def main():
             client.call("ui.welcome", {"choice": "skip"})
         except Exception:
             pass
-        time.sleep(3)
+        if a.project:  # (through the API, after the welcome card: a project on the command line can be replaced by it)
+            try:
+                client.call("ui.open", {"file": str(Path(a.project).resolve())})
+            except Exception as e:
+                print(f"ui.open: {e}", file=sys.stderr)
+        time.sleep(a.settle)  # (the project loads in the background)
 
         def lynx_windows():
-            r = subprocess.run([a.xdotool, "search", "--onlyvisible", "--pid", str(proc.pid), ""], env=xenv, capture_output=True, text=True, timeout=30)
+            r = subprocess.run([a.xdotool, "search", "--onlyvisible", "--pid", str(proc.pid)], env=xenv, capture_output=True, text=True, timeout=30)
             return r.stdout.split()
 
         # many windows: channel editors, then every insert slot's editor
@@ -112,6 +118,15 @@ def main():
             g = dict(l.split("=", 1) for l in r.stdout.split() if "=" in l)
             return int(g.get("WIDTH", 0)) * int(g.get("HEIGHT", 0))
         target = max(wins, key=area) if wins else None
+        def geom(w):
+            r = subprocess.run([a.xdotool, "getwindowgeometry", w], env=xenv, capture_output=True, text=True, timeout=30)
+            return " ".join(r.stdout.split()[2:])
+        g0 = geom(target) if target else ""
+        try:
+            subprocess.run([a.xdotool, "windowmove", "--sync", target, "333", "222"], env=xenv, capture_output=True, timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
+        g1 = geom(target) if target else ""
         lat = []
         w0, r0 = io()
         t0 = time.time()
@@ -131,7 +146,7 @@ def main():
         hangs = sorted(set(str(f) for f in prof.rglob("hang *.txt")) - hangs0)
         result = {"status": "ok", "editors_opened": opened, "lynx_windows": len(wins), "moves": a.moves, "seconds": round(took, 2),
                   "write_syscalls": w1 - w0, "read_syscalls": r1 - r0, "api_ms_max": round(max(lat) * 1000, 1),
-                  "api_ms_median": round(sorted(lat)[len(lat) // 2] * 1000, 1), "hang_files": len(hangs), "alive": proc.poll() is None, "notes": notes[:12]}
+                  "api_ms_median": round(sorted(lat)[len(lat) // 2] * 1000, 1), "hang_files": len(hangs), "alive": proc.poll() is None, "notes": notes[:12], "target": target, "geometry": [g0, g1]}
         try:
             client.call("app.quit", {})
         except Exception:
