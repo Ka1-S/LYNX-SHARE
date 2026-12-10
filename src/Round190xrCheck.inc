@@ -64,6 +64,13 @@
             juce::PopupMenu::dismissAllActiveMenus();
             settle (30);
         };
+        const auto onBackground = [] (const juce::Image& picture) {
+            juce::Image out (juce::Image::ARGB, picture.getWidth(), picture.getHeight(), true);
+            juce::Graphics g (out);
+            g.fillAll (theme::colour::bg1); // (the Settings window's background: a page itself is transparent)
+            g.drawImageAt (picture, 0, 0);
+            return out;
+        };
         const auto layoutBefore = layoutstyle::current();
         layoutstyle::setCurrent (layoutstyle::Style::pattern);
         // the app's look (the --round190xrtest route runs before any window set it), back as it was at the end
@@ -182,13 +189,10 @@
             if (shots.isNotEmpty() && toggle != nullptr)
             {
                 // the end of the page: Remote control, Updates (when this build has them) and Offline mode
-                page->setVisible (true);
-                settle (1500);
-                log << "     offline switch: enabled " << (toggle->isEnabled() ? "yes" : "no") << ", showing " << (toggle->isShowing() ? "yes" : "no")
-                    << ", text colour " << toggle->findColour (juce::ToggleButton::textColourId).toDisplayString (true) << "\n";
+                settle (60);
                 const auto at = page->getLocalArea (toggle, toggle->getLocalBounds());
                 const auto top = juce::jmax (0, at.getY() - 300);
-                savePng (lynx::shot::snapshot (*page, juce::Rectangle<int> (0, top, page->getWidth(), at.getBottom() + 60 - top)), shots + "-settings-general.png");
+                savePng (onBackground (lynx::shot::snapshot (*page, juce::Rectangle<int> (0, top, page->getWidth(), at.getBottom() + 60 - top))), shots + "-settings-general.png");
             }
             if (toggle != nullptr && ! offline::forced())
             {
@@ -288,7 +292,7 @@
                 check ("Settings › Audio shows the input latency and the round trip (row 800)",
                        line == tr ("Input latency {0} ms", { "7.3" }) + juce::String::fromUTF8 ("   \xc2\xb7   ") + tr ("round trip {0} ms (driver's figures)", { "14.7" }), line);
                 if (shots.isNotEmpty())
-                    savePng (lynx::shot::snapshot (*page, juce::Rectangle<int> (0, 0, 760, 560)), shots + "-settings-audio.png");
+                    savePng (onBackground (lynx::shot::snapshot (*page, juce::Rectangle<int> (0, 0, 760, 560))), shots + "-settings-audio.png");
             }
             devices.closeAudioDevice();
         }
