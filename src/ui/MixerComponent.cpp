@@ -567,7 +567,7 @@ void MixerStrips::layoutStrips()
             }
             stripXs[(std::size_t) t] = x;
             x += stripWidthOf (t);
-            if (t == 0 && showLoudness) // the loudness panel: right of the Master, in its dock (round 190am)
+            if (t == 0 && loudnessOn()) // the loudness panel: right of the Master, in its dock (round 190am)
             {
                 loudnessX = x;
                 x += loudnessWidth;
@@ -2084,7 +2084,7 @@ void MixerStrips::mouseMove (const juce::MouseEvent& e)
         setHover (vcaPartAt (i, e.getPosition()), vcaStrip (i));
         return;
     }
-    if (const auto over = showLoudness && loudnessResetArea().contains (e.getPosition()); over != loudnessResetHovered)
+    if (const auto over = loudnessOn() && loudnessResetArea().contains (e.getPosition()); over != loudnessResetHovered)
     {
         loudnessResetHovered = over;
         repaint (loudnessResetArea().expanded (2));
@@ -2709,7 +2709,7 @@ void MixerStrips::paint (juce::Graphics& g)
         paintCurrentStrip (g); // (round 190mv)
         for (int i = 0; i < (int) vcaXs.size(); ++i)
             paintVcaStrip (g, i);
-        if (showLoudness && g.clipRegionIntersects (loudnessArea().expanded (3)))
+        if (loudnessOn() && g.clipRegionIntersects (loudnessArea().expanded (3)))
         {
             paintLoudnessPanel (g);
             if (! cachePainting) // (cached: drawn over the picture, paintMeterLevels)
@@ -2776,7 +2776,7 @@ void MixerStrips::mouseDown (const juce::MouseEvent& e)
         vcaMouseDown (e, i);
         return;
     }
-    if (showLoudness && loudnessArea().contains (e.getPosition())) // round 190am: Reset, or the panel's menu
+    if (loudnessOn() && loudnessArea().contains (e.getPosition())) // round 190am: Reset, or the panel's menu
     {
         if (flmods::popup (e.mods))
             showLoudnessMenu();
@@ -3752,7 +3752,7 @@ ui::Hint MixerStrips::hintAt (juce::Point<int> p)
     }
     if (const auto i = vcaAt (p.x); i >= 0 && dragPart == Part::none)
         return vcaHint (i, p);
-    if (showLoudness && dragPart == Part::none && loudnessArea().contains (p))
+    if (loudnessOn() && dragPart == Part::none && loudnessArea().contains (p))
     {
         ui::Hint h;
         h.hasMenu = true;
@@ -5621,6 +5621,23 @@ void MixerStrips::toggleInputMonitoring()
 void MixerStrips::setShowLoudness (bool on)
 {
     showLoudness = on;
+    applyLoudness();
+}
+
+void MixerStrips::setShowLoudnessSimple (bool on)
+{
+    showLoudnessSimple = on;
+    applyLoudness();
+}
+
+bool MixerStrips::loudnessOn() noexcept
+{
+    return layoutstyle::current() == layoutstyle::Style::simple ? showLoudnessSimple : showLoudness;
+}
+
+void MixerStrips::applyLoudness()
+{
+    const auto on = loudnessOn();
     engine.getMeters().loudness.setEnabled (on); // (off: the audio thread measures nothing)
     loudnessShown = {};
     updateSize();
@@ -5636,7 +5653,7 @@ void MixerStrips::resetLoudness()
 
 juce::Rectangle<int> MixerStrips::loudnessArea() const noexcept
 {
-    if (! showLoudness || loudnessX == hiddenX)
+    if (! loudnessOn() || loudnessX == hiddenX)
         return {};
     return { loudnessX + pinOffset (dockOf (0)), 2, loudnessWidth - spec().gap, laneTop() - 2 };
 }
@@ -5746,7 +5763,10 @@ void MixerStrips::showLoudnessMenu()
     menu.addItem (tr ("Reset"), [this] { resetLoudness(); });
     menu.addSeparator();
     menu.addItem (tr ("Loudness meter beside the Master (LYNX)"), true, true, [] {
-        if (mixeroptions::setShowLoudness)
+        const auto simple = layoutstyle::current() == layoutstyle::Style::simple; // (round 190y1: the Simple layout's own switch)
+        if (simple && mixeroptions::setShowLoudnessSimple)
+            mixeroptions::setShowLoudnessSimple (false);
+        else if (! simple && mixeroptions::setShowLoudness)
             mixeroptions::setShowLoudness (false);
         if (mixeroptions::changed)
             mixeroptions::changed();
@@ -5943,7 +5963,7 @@ void MixerStrips::paintMeterLevels (juce::Graphics& g) const
                     g.excludeClipRegion (r);
             paintVcaMeter (g, i);
         }
-    if (showLoudness && loudnessArea().intersects (clip))
+    if (loudnessOn() && loudnessArea().intersects (clip))
     {
         const juce::Graphics::ScopedSaveState state (g);
         if (dockOf (0) == MixerDock::middle)
@@ -6089,7 +6109,7 @@ bool MixerStrips::liveFrame (double nowMs)
         moving = moving || std::any_of (waveQuiet.begin(), waveQuiet.end(), [] (int q) { return q < waveRows; });
     }
     // the loudness panel (round 190am; nothing while it is off): repainted when a shown number or the bar changes
-    if (showLoudness && showing)
+    if (loudnessOn() && showing)
         if (const auto now = meters.loudness.read(); ! (now == loudnessShown))
         {
             const auto same = [] (float a, float b) { return formatLoudness (a) == formatLoudness (b); };
@@ -6761,6 +6781,7 @@ namespace mixeroptions
 std::function<void()> changed;
 std::function<void (bool)> setShowUsedOnly;
 std::function<void (bool)> setShowLoudness;
+std::function<void (bool)> setShowLoudnessSimple; // round 190y1
 std::function<void (bool)> setShowStripInserts;
 std::function<void (bool)> setShowPeakValues, setShowCorrelation; // (rollup 0.1.32 step 2)
 std::function<void (std::vector<int>, std::function<void (const std::vector<juce::File>&, const exportopts::Options&)>)> renderTracks;
@@ -6872,9 +6893,17 @@ void addItems (juce::PopupMenu& menu, AudioEngine& engine, bool newProjects)
         notifyChanged();
     });
     // LYNX's own (round 190am; off = FL's mixer): the Master's loudness in LUFS and its true peak, beside the Master
-    menu.addItem (tr ("Loudness meter beside the Master (LYNX)"), true, MixerStrips::showLoudness, [] {
-        const auto on = ! MixerStrips::showLoudness;
-        if (setShowLoudness)
+    // (round 190y1: in the Simple layout the item is that layout's own switch, on by default)
+    menu.addItem (tr ("Loudness meter beside the Master (LYNX)"), true, MixerStrips::loudnessOn(), [] {
+        const auto on = ! MixerStrips::loudnessOn();
+        if (layoutstyle::current() == layoutstyle::Style::simple)
+        {
+            if (setShowLoudnessSimple)
+                setShowLoudnessSimple (on);
+            else
+                MixerStrips::showLoudnessSimple = on;
+        }
+        else if (setShowLoudness)
             setShowLoudness (on);
         else
             MixerStrips::showLoudness = on;

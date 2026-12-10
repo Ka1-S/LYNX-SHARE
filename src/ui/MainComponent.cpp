@@ -377,6 +377,10 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         if (safe != nullptr)
             safe->mixer.getStripsForSnapshot().setShowLoudness (on);
     };
+    mixeroptions::setShowLoudnessSimple = [safe = juce::Component::SafePointer<MainComponent> (this)] (bool on) { // (round 190y1)
+        if (safe != nullptr)
+            safe->mixer.getStripsForSnapshot().setShowLoudnessSimple (on);
+    };
     mixeroptions::setShowStripInserts = [safe = juce::Component::SafePointer<MainComponent> (this)] (bool on) {
         if (safe != nullptr)
             safe->mixer.getStripsForSnapshot().setShowStripInserts (on);
@@ -4908,6 +4912,8 @@ void MainComponent::loadUiSettings()
             audioEditorWheelScrollsLynx() = on;
         else if (key == "mixerLoudness") // round 190am (also starts the measurement)
             mixer.getStripsForSnapshot().setShowLoudness (on);
+        else if (key == "mixerLoudnessSimple") // round 190y1: the Simple layout's own switch (on by default)
+            mixer.getStripsForSnapshot().setShowLoudnessSimple (on);
         else if (key == "grossBeatFlLocator") // round 190jd: Gross Beat's locator in FL's colours
             gblocator::setFlStyle (on);
         else if (key == "mixerStripInserts") // round 190io (issue #154 part 2)
@@ -5163,7 +5169,7 @@ void MainComponent::saveUiSettings()
                                       + "\nmetronomeOn=" + juce::String (engine.getTransport().metronome.load() ? 1 : 0)
                                       + "\nrecordCatchWindow=" + juce::String (engine.getRecordOptions().catchWindow)
                                       + "\nrecordCompensateOutput=" + juce::String (engine.getRecordOptions().compensateOutput ? 1 : 0)
-                                      + "\nrecordPostRoll=" + juce::String (engine.getRecordOptions().postRollBars) + "\nmixerUsedOnly=" + juce::String (MixerStrips::showUsedOnly ? 1 : 0) + "\nmixerWaveforms=" + juce::String (MixerStrips::meterWaveforms ? 1 : 0) + "\nmixerPeakValues=" + juce::String (MixerStrips::showPeakValues ? 1 : 0) + "\nmixerCorrelation=" + juce::String (MixerStrips::showCorrelation ? 1 : 0) + "\naudioEditorWheelScrolls=" + juce::String (audioEditorWheelScrollsLynx() ? 1 : 0) + "\nmixerLoudness=" + juce::String (MixerStrips::showLoudness ? 1 : 0) + "\nmixerStripInserts=" + juce::String (MixerStrips::showStripInserts ? 1 : 0) + "\ngrossBeatFlLocator=" + juce::String (gblocator::flStyle() ? 1 : 0) + "\nmixerKeepLostLinks=" + juce::String (MixerStrips::keepLostLinks ? 1 : 0) + "\nmixerFollowPlaylist=" + juce::String (MixerStrips::followPlaylist ? 1 : 0) + "\nmixerLayout=" + juce::String ((int) MixerStrips::layout)
+                                      + "\nrecordPostRoll=" + juce::String (engine.getRecordOptions().postRollBars) + "\nmixerUsedOnly=" + juce::String (MixerStrips::showUsedOnly ? 1 : 0) + "\nmixerWaveforms=" + juce::String (MixerStrips::meterWaveforms ? 1 : 0) + "\nmixerPeakValues=" + juce::String (MixerStrips::showPeakValues ? 1 : 0) + "\nmixerCorrelation=" + juce::String (MixerStrips::showCorrelation ? 1 : 0) + "\naudioEditorWheelScrolls=" + juce::String (audioEditorWheelScrollsLynx() ? 1 : 0) + "\nmixerLoudness=" + juce::String (MixerStrips::showLoudness ? 1 : 0) + "\nmixerLoudnessSimple=" + juce::String (MixerStrips::showLoudnessSimple ? 1 : 0) + "\nmixerStripInserts=" + juce::String (MixerStrips::showStripInserts ? 1 : 0) + "\ngrossBeatFlLocator=" + juce::String (gblocator::flStyle() ? 1 : 0) + "\nmixerKeepLostLinks=" + juce::String (MixerStrips::keepLostLinks ? 1 : 0) + "\nmixerFollowPlaylist=" + juce::String (MixerStrips::followPlaylist ? 1 : 0) + "\nmixerLayout=" + juce::String ((int) MixerStrips::layout)
                                       + "\nquantizeSongJumps=" + juce::String (engine.quantizeSongJumps.load()) + "\n"
                                       + juce::String (newProjectDefaults().toText()));
     // round 190qk (core/ExtrasDefaults.h): the LYNX extras the user set, so the others follow a new default
@@ -5939,6 +5945,7 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     engine.layoutStyleChanged(); // (round 190us: Clip-launch plays on past the song's end, as Live; Pattern / Simple loop there, as FL)
     if (meterLawChanged) // (round 190mf: FL's meter law in Pattern, the straight axis in the other layouts)
         mixer.repaint();
+    mixer.getStripsForSnapshot().applyLoudness(); // (round 190y1: the Simple layout's loudness panel has its own switch)
     BrowserComponent::layoutStyleChanged(); // (round 190ke: "LYNX content" and its tags in the Simple layout)
     if (! clipLaunch && getMapMode() != remotemap::Mode::off) // (round 190ef: the map modes belong to the Clip-launch layout)
         setMapMode (remotemap::Mode::off);
@@ -6666,6 +6673,15 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                     playlist.headerOptionsChanged();
                     saveUiSettings();
                 });
+                // round 190y1 (pro audit C35, LYNX extra): the waveforms' vertical zoom (also Alt+Shift+wheel over an audio clip)
+                {
+                    juce::PopupMenu waves;
+                    waves.addItem (tr ("Zoom in") + "\tAlt+Shift+" + tr ("wheel"), PlaylistComponent::waveZoom < PlaylistComponent::waveZoomMax, false,
+                                   [this] { playlist.setWaveZoom (PlaylistComponent::waveZoom * 1.5f); });
+                    waves.addItem (tr ("Zoom out"), PlaylistComponent::waveZoom > 1.0f, false, [this] { playlist.setWaveZoom (PlaylistComponent::waveZoom / 1.5f); });
+                    waves.addItem (tr ("Reset (100 %)"), PlaylistComponent::waveZoom != 1.0f, false, [this] { playlist.setWaveZoom (1.0f); });
+                    view.addSubMenu (tr ("Waveform zoom (LYNX)"), waves);
+                }
                 view.addSectionHeader (tr ("Track headers"));
                 option (tr ("Show controls on audio tracks"), PlaylistComponent::showAudioTrackControls);
                 option (tr ("Show levels on audio tracks"), PlaylistComponent::showAudioTrackLevels);

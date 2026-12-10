@@ -4399,6 +4399,7 @@ void PlaylistComponent::addSmallClip (SmallClips& batch, float physicalScale, co
         auto style = ui::currentWaveStyle (colour, juce::jmin (ui::normalisingGain (*summary), 4.0f) * c.gain);
         if (! style.spectral && c.gain > 1.0f)
             style.gain = juce::jmin (style.gain, 8.0f);
+        style.gain *= waveZoom; // (round 190y1: the waveform zoom, 1 = as before)
         if (! style.spectral)
             ui::appendWaveformPath (batch.waves[colour.getARGB()], physicalScale, wave, wave, *summary, startFrame,
                                     (forward ? perTick : -perTick) / pixelsPerTick, style);
@@ -4501,6 +4502,7 @@ void PlaylistComponent::paintAudioClip (juce::Graphics& g, const Clip& c, juce::
                                            juce::jmin (ui::normalisingGain (*summary), 4.0f) * c.gain);
         if (! style.spectral && c.gain > 1.0f) // louder clip gain: the shape may hit the top, which is honest
             style.gain = juce::jmin (style.gain, 8.0f);
+        style.gain *= waveZoom; // (round 190y1: the waveform zoom, 1 = as before)
         if (fl || liveLook)
             style.silenceLine = style.classic; // FL's 1 px silence line, in the waveform's colour (Live draws one too: audiolane y 476)
         // issue #277 (round 190qr): zoomed in under ui::sampleDetailFrames frames a pixel (FL's deeper zoom), the samples
@@ -18008,6 +18010,14 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
         if (nudgeWithWheel (e.getPosition(), wheel.deltaY))
             return;
 
+    // round 190y1 (pro audit C35, LYNX extra): Alt+Shift+wheel over an audio clip zooms the waveforms vertically (FL's
+    // Shift+Alt+wheel nudge below keeps the selected clips: in the Pattern layout this needs an empty selection)
+    if (shift && alt && ! ctrl && wheel.deltaY != 0.0f && waveZoomWheelAt (e.getPosition()))
+    {
+        setWaveZoom (waveZoom * (float) gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth));
+        return;
+    }
+
     if (shift && alt) // nudge the selected clips by the grid
     {
         if (wheel.deltaY != 0.0f && ! selection.empty())
@@ -18588,6 +18598,32 @@ juce::Rectangle<int> PlaylistComponent::wideMeterWell (int track) const
     if (h < 8)
         return {};
     return { headerWidth - widemeter::width, trackToY (track) + 1, widemeter::width - trackhdr::selectionStripWidth - 1, h - 3 };
+}
+
+bool PlaylistComponent::waveZoomWheelAt (juce::Point<int> p) const
+{
+    if (p.x < headerWidth || (layoutstyle::current() == layoutstyle::Style::pattern && ! selection.empty()))
+        return false;
+    bool right = false, left = false;
+    const auto hit = clipAt (p.x, p.y, right, left);
+    const auto& clips = engine.getSong().playlist;
+    return hit >= 0 && hit < (int) clips.size() && clips[(std::size_t) hit].kind == ClipKind::audio;
+}
+
+void PlaylistComponent::setWaveZoom (float zoom, bool showHint)
+{
+    // (round 190y1: snapped to 1 near it, so the wheel finds the plain view again)
+    zoom = juce::jlimit (1.0f, waveZoomMax, std::isfinite (zoom) ? zoom : 1.0f);
+    if (std::abs (zoom - 1.0f) < 0.04f)
+        zoom = 1.0f;
+    const auto changed = zoom != waveZoom;
+    waveZoom = zoom;
+    if (showHint)
+        ui::postHint ({ tr ("Waveform zoom"), tr ("{0} % (Alt+Shift+wheel over an audio clip; Playlist › View › Waveform zoom › Reset)",
+                                                  { juce::String (juce::roundToInt (zoom * 100.0f)) }) },
+                      1500);
+    if (changed)
+        repaint();
 }
 
 void PlaylistComponent::headerOptionsChanged()

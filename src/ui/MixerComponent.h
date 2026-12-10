@@ -98,6 +98,8 @@ extern std::function<void()> changed;
 extern std::function<void (bool)> setShowUsedOnly;
 // Shows or hides the loudness panel beside the Master and starts or stops its measurement (round 190am).
 extern std::function<void (bool)> setShowLoudness;
+// The same for the Simple layout's own switch (round 190y1, on by default).
+extern std::function<void (bool)> setShowLoudnessSimple;
 // Shows or hides the insert effects list on the strips (issue #154 part 2, round 190io).
 extern std::function<void (bool)> setShowStripInserts;
 // Shows or hides the peak values / correlation bars under the meters (round 190qh; Settings › LYNX extras, rollup 0.1.32).
@@ -217,6 +219,13 @@ public:
     // (LUFS) and the true peak (dBTP) of the Master's output, and a Reset button (core/MasterLoudness.h).
     static inline bool showLoudness = false;
     void setShowLoudness (bool on);
+    // Round 190y1 (pro audit C34, the owner's decision; extras-default-on: Simple isn't FL): the same panel in the Simple
+    // layout has its own switch, ON by default (ui-options.txt "mixerLoudnessSimple", Settings › LYNX extras
+    // "mixer.loudnessSimple"); showLoudness stays the Pattern and Clip-launch layouts' switch (off = FL's mixer).
+    static inline bool showLoudnessSimple = true;
+    void setShowLoudnessSimple (bool on);
+    static bool loudnessOn() noexcept; // the switch of the layout shown now
+    void applyLoudness();              // the measurement and the panel follow loudnessOn() (also after a layout switch)
     // Round 190qh (LYNX extras, off by default: on in rollup 0.1.32 steps 2-4, off again since round 190ro — together
     // they make every strip's fader and meter 19 px shorter, so FL's 0 dB spot and dB per pixel move, and the bars cost
     // +1.6 % a playhead column; ui-options.txt "mixerPeakValues" / "mixerCorrelation"): View › "Peak

@@ -2825,7 +2825,7 @@ public:
         const auto lit = on ? accent : textDisabled;
         const auto dim = textDisabled.withAlpha (0.55f);
         const auto line = [&g] (float x1, float y1, float x2, float y2, float t = 1.0f) { g.drawLine (x1, y1, x2, y2, t); };
-        if (id == "mixer.loudness")
+        if (id == "mixer.loudness" || id == "mixer.loudnessSimple")
         {
             for (int i = 0; i < 3; ++i) // three strips, then the loudness panel
             {
@@ -3361,6 +3361,7 @@ bool lynxExtraOn (AudioEngine& engine, const SettingsHooks& hooks, std::string_v
 {
     if (const auto own = workflowextras::extraOn (id)) return *own; // round 190iu (ui/WorkflowExtras.h)
     if (id == "mixer.loudness") return MixerStrips::showLoudness;
+    if (id == "mixer.loudnessSimple") return MixerStrips::showLoudnessSimple; // (round 190y1)
     if (id == "mixer.stripInserts") return MixerStrips::showStripInserts;
     if (id == "mixer.usedOnly") return MixerStrips::showUsedOnly;
     if (id == "mixer.keepLostLinks") return MixerStrips::keepLostLinks;
@@ -3454,6 +3455,14 @@ void setLynxExtra (AudioEngine& engine, const SettingsHooks& hooks, std::string_
             mixeroptions::setShowLoudness (on);
         else
             MixerStrips::showLoudness = on;
+        saved();
+    }
+    else if (id == "mixer.loudnessSimple") // round 190y1
+    {
+        if (mixeroptions::setShowLoudnessSimple)
+            mixeroptions::setShowLoudnessSimple (on);
+        else
+            MixerStrips::showLoudnessSimple = on;
         saved();
     }
     else if (id == "mixer.stripInserts") // round 190io (issue #154 part 2)
