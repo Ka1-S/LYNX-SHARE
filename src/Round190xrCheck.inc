@@ -7,7 +7,8 @@
     //     stopped, and pass the key on otherwise (the key map's record.stepSkip / record.stepBack);
     //  3. Settings › General › Offline mode: the switch turns offline mode on and off at once (not written: the page is
     //     not persistent here); a web link in offline mode opens no browser and shows the address instead;
-    //  4. the new texts are translated in every language.
+    //  4. the new texts are translated in every language;
+    //  5. Settings › Audio's input latency / round trip line on a stand-in device with inputs.
     juce::String round190xrCheck (juce::String& log, const juce::String& shots = {})
     {
         using namespace lynx;
@@ -196,6 +197,87 @@
             if (shots.isNotEmpty())
                 savePng (lynx::shot::snapshot (*page), shots + "-settings-general.png");
             offline::setFromSettings (was);
+        }
+
+        // ---- 5. Settings › Audio: the input latency and round trip line (row 800) on a stand-in device with two inputs
+        //         (it never calls back: the page only reads the device's figures)
+        {
+            struct StandIn final : juce::AudioIODevice
+            {
+                StandIn() : juce::AudioIODevice ("Stand-in 2x2", "190xr stand-in") {}
+                juce::StringArray getOutputChannelNames() override { return { "Out 1", "Out 2" }; }
+                juce::StringArray getInputChannelNames() override { return { "In 1", "In 2" }; }
+                juce::Array<double> getAvailableSampleRates() override { return { 48000.0 }; }
+                juce::Array<int> getAvailableBufferSizes() override { return { 256 }; }
+                int getDefaultBufferSize() override { return 256; }
+                juce::String open (const juce::BigInteger& in, const juce::BigInteger& out, double, int) override
+                {
+                    ins = in;
+                    outs = out;
+                    opened = true;
+                    return {};
+                }
+                void close() override { opened = false; }
+                bool isOpen() override { return opened; }
+                void start (juce::AudioIODeviceCallback* cb) override { playing = cb != nullptr; }
+                void stop() override { playing = false; }
+                bool isPlaying() override { return playing; }
+                juce::String getLastError() override { return {}; }
+                int getCurrentBufferSizeSamples() override { return 256; }
+                double getCurrentSampleRate() override { return 48000.0; }
+                int getCurrentBitDepth() override { return 32; }
+                juce::BigInteger getActiveOutputChannels() const override { return outs; }
+                juce::BigInteger getActiveInputChannels() const override { return ins; }
+                int getOutputLatencyInSamples() override { return 96; }
+                int getInputLatencyInSamples() override { return 96; }
+                juce::BigInteger ins, outs;
+                bool opened = false, playing = false;
+            };
+            struct StandInType final : juce::AudioIODeviceType
+            {
+                StandInType() : juce::AudioIODeviceType ("190xr stand-in") {}
+                void scanForDevices() override {}
+                juce::StringArray getDeviceNames (bool) const override { return juce::StringArray ("Stand-in 2x2"); }
+                int getDefaultDeviceIndex (bool) const override { return 0; }
+                int getIndexOfDevice (juce::AudioIODevice* d, bool) const override { return d != nullptr ? 0 : -1; }
+                bool hasSeparateInputsAndOutputs() const override { return false; }
+                juce::AudioIODevice* createDevice (const juce::String& out, const juce::String&) override
+                {
+                    return out == "Stand-in 2x2" ? new StandIn() : nullptr;
+                }
+            };
+            AudioEngine audio (false);
+            auto& devices = audio.getDeviceManager();
+            devices.addAudioDeviceType (std::make_unique<StandInType>());
+            devices.setCurrentAudioDeviceType ("190xr stand-in", true);
+            auto setup = devices.getAudioDeviceSetup();
+            setup.outputDeviceName = setup.inputDeviceName = "Stand-in 2x2";
+            setup.useDefaultInputChannels = setup.useDefaultOutputChannels = false;
+            setup.inputChannels.setRange (0, 2, true);
+            setup.outputChannels.setRange (0, 2, true);
+            const auto opened = devices.setAudioDeviceSetup (setup, true);
+            check ("the stand-in device opens with two inputs", opened.isEmpty() && devices.getCurrentAudioDevice() != nullptr, opened);
+            {
+                auto page = makeAudioPage (audio, false);
+                page->setSize (760, 1400);
+                settle (60);
+                juce::String line;
+                std::function<void (juce::Component&)> walk = [&] (juce::Component& c) {
+                    for (auto* child : c.getChildren())
+                    {
+                        if (auto* l = dynamic_cast<juce::Label*> (child); l != nullptr && l->getText().startsWith (tr ("Input latency {0} ms").upToFirstOccurrenceOf ("{0}", false, false)))
+                            line = l->isVisible() ? l->getText() : "(hidden) " + l->getText();
+                        walk (*child);
+                    }
+                };
+                walk (*page);
+                // 96 + 256 samples at 48 kHz = 7.3 ms each way; with no ping the round trip is the two together
+                check ("Settings › Audio shows the input latency and the round trip (row 800)",
+                       line == tr ("Input latency {0} ms", { "7.3" }) + juce::String::fromUTF8 ("   \xc2\xb7   ") + tr ("round trip {0} ms (driver's figures)", { "14.7" }), line);
+                if (shots.isNotEmpty())
+                    savePng (lynx::shot::snapshot (*page, juce::Rectangle<int> (0, 0, 760, 420)), shots + "-settings-audio.png");
+            }
+            devices.closeAudioDevice();
         }
 
         // ---- 4. translations

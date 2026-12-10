@@ -1544,12 +1544,13 @@ private:
                         juce::dontSendNotification);
         status.setColour (juce::Label::textColourId, theme::colour::textPrimary);
         // round 190xr (audit F-asio): the input side and the round trip too, measured when Recording latency has a ping for
-        // this setup, else the driver's figures
+        // this setup (and "Use the measured round trip" is on), else the sum of the driver's input and output figures
         if (device->getActiveInputChannels().countNumberOfSetBits() > 0)
         {
             const auto l = engine.currentLatency();
             const auto inMs = prefs::bufferLatencyMs (device->getInputLatencyInSamples() + device->getCurrentBufferSizeSamples(), rate);
-            const auto tripMs = 1000.0 * l.roundTrip() / juce::jmax (1.0, rate);
+            // (the driver's case: the two figures shown, each with its buffer, as the measured ping counts them)
+            const auto tripMs = l.measured >= 0 ? 1000.0 * l.measured / juce::jmax (1.0, rate) : inMs + latency;
             ioLatency.setText (tr ("Input latency {0} ms", { juce::String (inMs, 1) }) + juce::String::fromUTF8 ("   \xc2\xb7   ")
                                    + (l.measured >= 0 ? tr ("round trip {0} ms (measured)", { juce::String (tripMs, 1) })
                                                       : tr ("round trip {0} ms (driver's figures)", { juce::String (tripMs, 1) })),
