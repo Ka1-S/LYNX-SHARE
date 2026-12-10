@@ -3681,6 +3681,7 @@ struct Patch
     std::vector<float> declick;
     std::vector<std::string> fallbacks;
     std::shared_ptr<harmor::FxHook> rack; // the effects rack (this patch's own instance), null when every unit is off
+    std::vector<double> rackKey;          // the rack's settings (round 190xs: a live edit that keeps them keeps the rack running)
 };
 
 // Round 190pr: FL's automation of the parameters harmor::automatable lists, as FL's ProcessParam stores them [DECOMP
@@ -3715,6 +3716,7 @@ public:
         rack.process (l, r, fl, fr, n, voices);
     }
     void advance (int n) noexcept override { rack.advance (n); }
+    int latency() const noexcept override { return rack.latency(); }
 
 private:
     hlfx::HarmorRack rack;
@@ -3807,6 +3809,11 @@ std::shared_ptr<Patch> buildPatch (const StateData& S, double fs, double bpm, co
         auto hook = std::make_shared<RackHook> (rs);
         if (hook->enabled())
             P->rack = std::move (hook);
+        P->rackKey.assign (rs.g.begin(), rs.g.end());
+        P->rackKey.insert (P->rackKey.end(), rs.order.begin(), rs.order.end());
+        P->rackKey.insert (P->rackKey.end(), { (double) rs.distortion, (double) rs.precision, rs.fs, rs.bpm, (double) rs.compMix,
+                                                (double) (S.GI (52) > 0 ? 1 : 0) });
+        P->rackKey.insert (P->rackKey.end(), compState.begin(), compState.end());
     }
     return P;
 }
@@ -4088,6 +4095,57 @@ public:
     }
 
     const Patch* patch() const noexcept { return P; }
+
+    // Round 190xs (B4 part 2; open since REA_rodada170i3c §3.1): a live edit (a knob of the editor) builds a new patch.
+    // When it has the playing one's layout (the parts, unison voices, the articulators' curves, the tables the records
+    // index), the sounding records go on with the new patch's values instead of stopping dead with a click (setPatch).
+    // Only while something sounds: a song's render, a load or an edit in silence still restart as before. False: the
+    // caller restarts with setPatch.
+    bool swapPatchKeepingVoices (const Patch* p) noexcept
+    {
+        if (P == nullptr || p == nullptr || p == P || liveCount == 0 || ! sameLayout (*P, *p))
+            return false;
+        for (auto& r : records)
+            if (r.used)
+                for (std::size_t k = 0; k < r.arts.size(); ++k)
+                    if (r.arts[k].a != nullptr)
+                    {
+                        r.arts[k].a = &p->parts[(std::size_t) r.part].arts[k]; // (the same articulator of the new patch)
+                        r.arts[k].cached.fill (false);                          // (its maps may have changed)
+                    }
+        P = p;
+        fx = p->rack.get();
+        return true;
+    }
+
+    static bool sameLayout (const Patch& a, const Patch& b) noexcept
+    {
+        if (a.fs != b.fs || a.B != b.B || a.prec != b.prec || a.monoMode != b.monoMode || a.vrmode != b.vrmode || a.maxrk != b.maxrk
+            || a.legato != b.legato || a.present != b.present || a.act != b.act || a.actCount != b.actCount || a.declick.size() != b.declick.size())
+            return false;
+        for (std::size_t k = 0; k < 2; ++k)
+        {
+            const auto& x = a.parts[k];
+            const auto& y = b.parts[k];
+            if (x.B != y.B || x.prec != y.prec || x.nuni != y.nuni || x.unitype != y.unitype || x.hrSt != y.hrSt || x.hrCnt != y.hrCnt
+                || x.protEnd != y.protEnd || x.protSt != y.protSt || x.clipSt != y.clipSt || x.clipCnt != y.clipCnt || x.clipC != y.clipC
+                || x.chainLen != y.chainLen || x.firstF != y.firstF || x.phTab.size() != y.phTab.size() || x.fadeIn.size() != y.fadeIn.size()
+                || (x.img == nullptr) != (y.img == nullptr) || x.arts.size() != y.arts.size() || x.arts.size() < 43)
+                return false;
+            if (x.img != nullptr && (x.img->cols != y.img->cols || x.img->rows != y.img->rows || x.img->stride != y.img->stride))
+                return false;
+            for (std::size_t i = 0; i < x.arts.size(); ++i)
+            {
+                const auto& u = x.arts[i];
+                const auto& v = y.arts[i];
+                if (u.hasEnv != v.hasEnv || u.envGlobal != v.envGlobal || u.lfoOn != v.lfoOn || u.lfoGlobal != v.lfoGlobal
+                    || u.env.c.size() != v.env.c.size() || u.lfoEnv.c.size() != v.lfoEnv.c.size() || u.env.arp.size() != v.env.arp.size()
+                    || u.lfoEnv.arp.size() != v.lfoEnv.arp.size())
+                    return false;
+            }
+        }
+        return true;
+    }
 
     // a new patch (same layout or not): voices stop, the plugin-wide state restarts as at state load
     void setPatch (const Patch* p) noexcept
@@ -6697,6 +6755,7 @@ public:
                     current = buildPatch (*S, sr, bpm, compState);
                 }
             retired.reset();
+            reportedLatency.store (engineRev >= 10 && current != nullptr && current->rack != nullptr ? current->rack->latency() : 0);
         }
         engine.setPoolSize (current.get());
         engine.setPatch (current.get());
@@ -6725,6 +6784,9 @@ public:
         }
         if (channel.pluginState == state && b == bpm && comp == compState && channel.engineRev == engineRev)
             return;
+        // round 190xs: only the state changed (an edit of the editor's knobs): the sounding notes may go on with the new
+        // patch (take); a new tempo, compressor or revision restarts the engine as before (a song's render stays the same)
+        const bool edit = b == bpm && comp == compState && channel.engineRev == engineRev;
         state = channel.pluginState;
         engineRev = channel.engineRev;
         compState = std::move (comp);
@@ -6735,7 +6797,14 @@ public:
             if (auto S = parseState (state))
             {
                 S->engineRev = engineRev;
-                built = buildPatch (*S, preparedRate.load(), bpm, compState);
+                auto fresh = buildPatch (*S, preparedRate.load(), bpm, compState);
+                // round 190xs: an edit that leaves the effects rack's settings as they are keeps the running rack (its
+                // delay / reverb tails go on), as FL's own rack does
+                const auto& playing = pending != nullptr ? pending : current;
+                if (edit && fresh != nullptr && playing != nullptr && fresh->rack != nullptr && playing->rack != nullptr && fresh->fs == playing->fs
+                    && fresh->rackKey == playing->rackKey)
+                    fresh->rack = playing->rack;
+                built = std::move (fresh);
             }
         }
         catch (...)
@@ -6743,8 +6812,14 @@ public:
             built.reset();
         }
         pending = std::move (built);
+        pendingIsEdit = edit && (pendingIsEdit || ! hasPending.load()); // (a restart still waiting stays a restart)
+        // round 190xs (ChannelDef::engineRev 10 on): the rack compressor's latency goes to the host, which compensates it as
+        // FL does (FL's /R renders start 153 samples earlier than LYNX's with compression type 2: Piano, Bonze, Tronic_2…)
+        reportedLatency.store (engineRev >= 10 && pending != nullptr && pending->rack != nullptr ? pending->rack->latency() : 0);
         hasPending.store (true);
     }
+
+    int latencySamples() const noexcept override { return reportedLatency.load(); }
 
     void setNextNoteExpression (float pan, float cents, bool) noexcept override
     {
@@ -6856,7 +6931,9 @@ private:
         retired = std::move (current);
         current = std::move (pending);
         pending.reset();
-        engine.setPatch (current.get());
+        // (round 190xs: an edit of the state keeps the sounding notes when the new patch has the same layout)
+        if (! pendingIsEdit || ! engine.swapPatchKeepingVoices (current.get()))
+            engine.setPatch (current.get());
         reapplyAutomation();
     }
 
@@ -6885,6 +6962,8 @@ private:
     std::mutex mutex;
     std::shared_ptr<const Patch> current, pending, retired;
     std::atomic<bool> hasPending { false };
+    std::atomic<int> reportedLatency { 0 };
+    bool pendingIsEdit = false; // (under `mutex`: the pending patch comes from an edit of the state only, round 190xs)
     std::atomic<double> preparedRate { 44100.0 };
     std::atomic<float> pitchCents { 0.0f };
     LiveChannelPitch live; // (audio thread)

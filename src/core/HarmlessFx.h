@@ -96,6 +96,9 @@ public:
     // true once the rack's output has stayed below −140 dB for longer than its longest internal delay
     bool quiet() const noexcept { return ! on || quietFor >= quietNeeded; }
 
+    // the latency the rack's compressor reports to the host (0 without one), known after prepare() (round 190xs)
+    int latency() const noexcept;
+
     static constexpr int maxBlock = 512;
 
 private:
@@ -146,6 +149,7 @@ public:
     // no records and the rack is quiet: only the free-running phases, ramps and counters advance
     void advance (int n) noexcept;
     bool quiet() const noexcept;
+    int latency() const noexcept; // (round 190xs: the compressor's reported latency, 0 without one)
 
     static constexpr int maxBlock = 512;
 

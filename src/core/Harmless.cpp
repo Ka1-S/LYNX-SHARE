@@ -2396,6 +2396,7 @@ public:
         s.bpm = bpm > 0.0 ? bpm : 120.0;
         s.pitchCents = channel.sampler.pitch * 100.0f;
         noteModulation.store (channel.engineRev >= 6);
+        reportsLatency.store (channel.engineRev >= 10);
         const auto& mp = channel.modelParams;
         if (mp.size() > (std::size_t) harmlessCompIndex)
         {
@@ -2594,6 +2595,7 @@ private:
         if (! rackBuilt || rackNow != rackInputs || settings.comp != rackComp || rate != rackRate)
         {
             engine.rack.prepare (engine.P.p, engine.P.t, rate, settings.bpm, settings.comp);
+            rackLatency.store (engine.rack.latency());
             rackInputs = rackNow;
             rackComp = settings.comp;
             rackRate = rate;
@@ -2615,7 +2617,14 @@ private:
     float nextPan = 0.0f, nextCents = 0.0f;
     float nextModX = 0.5f, nextModY = 0.5f;
     std::atomic<bool> noteModulation { false };
+    // round 190xs (ChannelDef::engineRev 10 on): the rack compressor's latency goes to the host, which compensates it as FL
+    // does (FL's /R renders start 88 / 153 samples earlier than LYNX's with compression type 1 / 2: Venise, Boulder…)
+    std::atomic<bool> reportsLatency { false };
+    std::atomic<int> rackLatency { 0 };
     LiveChannelPitch live; // (audio thread)
+
+public:
+    int latencySamples() const noexcept override { return reportsLatency.load() ? rackLatency.load() : 0; }
 };
 } // namespace
 

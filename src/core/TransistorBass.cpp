@@ -3207,8 +3207,19 @@ private:
             if (! a.usable)
                 return false;
         }
-        auto expected = base;
         std::vector<std::pair<int, float>> changed;
+        // round 190xs: a new Sequence number for the edited program — the steps are then the other sequence's, which
+        // the engine already holds; it takes the number first and the step values are compared in that sequence
+        if (const auto sa = seqValue (a, tbprog::sequence), sb = seqValue (b, tbprog::sequence); sa && sb && *sa != *sb)
+        {
+            if (! seqWriteInPlace (base, a, tbprog::sequence, *sb))
+                return false;
+            a = parseState (base);
+            if (! a.usable)
+                return false;
+            changed.emplace_back (tbprog::sequence, *sb);
+        }
+        auto expected = base;
         for (const auto& p : transistorBassParams())
         {
             const auto va = anyValue (a, base, p.index), vb = anyValue (b, after, p.index);

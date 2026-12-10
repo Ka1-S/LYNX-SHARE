@@ -2132,6 +2132,8 @@ void Rack::process (float* left, float* right, int n, bool voices) noexcept
         quietFor += n;
 }
 
+int Rack::latency() const noexcept { return comp != nullptr ? comp->latency() : 0; }
+
 void Rack::advance (int n) noexcept
 {
     if (! on || n <= 0)
@@ -2824,6 +2826,7 @@ void HarmorRack::process (float* left, float* right, const float* fxL, const flo
 }
 void HarmorRack::advance (int n) noexcept { d->advance (n); }
 bool HarmorRack::quiet() const noexcept { return ! d->on || d->quietFor >= d->quietNeeded; }
+int HarmorRack::latency() const noexcept { return d->comp != nullptr ? d->comp->latency() : 0; }
 } // namespace lynx::hlfx
 
 namespace lynx::hlfx

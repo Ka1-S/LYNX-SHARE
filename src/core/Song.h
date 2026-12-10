@@ -1079,7 +1079,9 @@ struct ChannelDef
     // Live's menu at their indices (before: a list of LYNX's own, so e.g. Slew Down played an inverted LFO); Tetra: an
     // envelope looping in Sync mode behaves like Beat while the transport is stopped (before: it never restarted; a
     // song's first block runs "stopped" too).
-    int engineRev = 9;
+    // Harmless / Harmor 10 (round 190xs): the rack compressor's latency is reported to the host, which compensates it as
+    // FL does (FL's renders start 88 / 153 samples earlier with compression type 1 / 2; before: reported 0).
+    int engineRev = 10;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1416,8 +1418,10 @@ struct EffectSlot
     // Peak Controller sends nothing to its links until it has processed a block (a slot bypassed from the start leaves its
     // targets at their own values, as in FL; before: 0 from the start). 8 (round 190xo; 4…7 are taken by rounds 190wp /
     // 190wv): Echoform's delay-time glide is bounded, so a large jump of the time (1/4 -> 8/1) no longer runs the read
-    // head backwards at ~128x through the line (a burst of noise); before: a plain 0.12 s one-pole glide.
-    int engineRev = 8;
+    // head backwards at ~128x through the line (a burst of noise); before: a plain 0.12 s one-pole glide. 9 (round 190xs):
+    // Echoform's Hybrid engine (both laws) and Tape voicings glide a new time the same way, reading between samples while
+    // it moves; before, their reads jumped to the new whole-sample times (a step in the echoes).
+    int engineRev = 9;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot
