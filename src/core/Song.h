@@ -1076,7 +1076,9 @@ struct ChannelDef
     // Envelope Controller 6 (round 190qz): an output sends nothing to its links before
     // a note has reached it, so their targets keep their own values, as in FL (before: the output's base from the start).
     // Braid 9 (round 190xo; 7 and 8 are taken by rounds 190wp / 190wv): LFO 1's two transformers play the types of
-    // Live's menu at their indices (before: a list of LYNX's own, so e.g. Slew Down played an inverted LFO).
+    // Live's menu at their indices (before: a list of LYNX's own, so e.g. Slew Down played an inverted LFO); Tetra: an
+    // envelope looping in Sync mode behaves like Beat while the transport is stopped (before: it never restarted; a
+    // song's first block runs "stopped" too).
     int engineRev = 9;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth

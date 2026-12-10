@@ -129,7 +129,8 @@ public:
     void setPitchBend (float semitones) noexcept;   // the MIDI wheel in semitones
     void allNotesOff() noexcept;
     void reset() noexcept;
-    // adds n samples; songBeats ≥ 0 = the transport plays (Sync loop mode, synced LFO)
+    // adds n samples; songBeats ≥ 0 = the transport plays (Sync loop mode, synced LFO); −1 stopped (a Sync loop then
+    // behaves like Beat, round 190xo); −2 stopped on a channel of engine revision < 9 (a Sync loop never restarts)
     void render (float* left, float* right, int n, double tempo, double songBeats) noexcept;
     bool idle() const noexcept;
     int activeVoices() const noexcept;

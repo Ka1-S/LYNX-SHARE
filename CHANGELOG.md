@@ -11,7 +11,8 @@ The short version of each release. The full notes, with measurements, known issu
   Before, most entries played a different transformer, so an imported Meld preset with Slew Down played an inverted LFO.
   Braid channels of projects saved before keep playing as they did.
 - Tetra: an envelope looping in Sync mode now repeats while the song is stopped (playing the keyboard), as Beat mode
-  does, which is what Live's Operator does. It used to stay still.
+  does, which is what Live's Operator does. It used to stay still. Tetra channels of projects saved before keep the
+  old behaviour.
 - Echoform: a large jump of the delay time (for example from 1/4 to 8 bars) now glides like tape instead of sweeping the
   echo line backwards in a burst of noise. Echoform slots of projects saved before keep their old glide.
 - Transistor Bass: changing a step's octave while a pattern plays no longer cuts the sounding note.

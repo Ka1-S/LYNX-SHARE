@@ -89,29 +89,30 @@ TEST (engine190xo_braid_lfo1_transformers_follow_lives_menu)
 }
 
 // Live's Operator: a Sync loop "only works if the song is playing, and otherwise it will behave like Beat Mode". Tetra's
-// instrument renders with the transport stopped (songBeats −1): Sync = Beat there, and its Repeat moves the sound
+// engine stopped (songBeats −1): Sync = Beat, and its Repeat moves the sound; −2 (a channel of revision < 9): as before
 TEST (engine190xo_tetra_sync_loop_behaves_like_beat_while_stopped)
 {
     using namespace lynx;
-    const auto render = [] (float mode, float repeat) {
-        ChannelDef c;
-        c.instrument = InstrumentKind::tetra;
-        c.modelParams = tetraDefaults();
-        c.modelParams[25] = mode;   // A Env loop mode (2 Beat, 3 Sync)
-        c.modelParams[21] = 0.3f;   // A sustain
-        c.modelParams[27] = repeat; // A Env repeat
-        auto inst = makeInstrument (InstrumentKind::tetra);
-        inst->prepare (48000.0);
-        inst->configure (c, 120.0);
-        inst->noteOn (60, 0.8f);
-        std::vector<float> l (96000, 0.0f), r (96000, 0.0f);
-        for (int pos = 0; pos < 96000; pos += 512)
-            inst->render (l.data() + pos, r.data() + pos, 512, 1.0f, 1.0f);
+    const auto render = [] (double mode, double repeat, double songBeats) {
+        auto s = tetraState (ChannelDef {});
+        s[25] = mode;   // A Env loop mode (2 Beat, 3 Sync)
+        s[21] = 0.3;    // A sustain
+        s[27] = repeat; // A Env repeat
+        fm::Engine e;
+        e.prepare (48000.0);
+        e.setState (s.data());
+        e.note (60, 0.8f);
+        std::vector<float> l (98304, 0.0f), r (98304, 0.0f); // (192 blocks of 512)
+        for (int pos = 0; pos < 98304; pos += 512)
+            e.render (l.data() + pos, r.data() + pos, 512, 120.0, songBeats);
         return l;
     };
-    const auto beat = render (2.0f, 3.0f), sync = render (3.0f, 3.0f), syncOther = render (3.0f, 8.0f);
+    const auto beat = render (2.0, 3.0, -1.0), sync = render (3.0, 3.0, -1.0), syncOther = render (3.0, 8.0, -1.0);
     CHECK (sync == beat);
     CHECK (engine190xo::maxAbsDiff (sync, syncOther) > 1.0e-3);
+    // revision < 9 (−2): Sync never restarts while stopped, whatever its Repeat
+    CHECK (render (3.0, 3.0, -2.0) == render (3.0, 8.0, -2.0));
+    CHECK (render (3.0, 3.0, -2.0) != beat);
 }
 
 // Echoform (EffectSlot::engineRev 8): a jump of the delay time (1/4 -> 8/1 at 120 BPM) glides with the read head between

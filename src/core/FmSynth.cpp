@@ -474,9 +474,10 @@ void stepEnv (Env& v, const EnvParams& e, float dt, float timeScale, double song
         {
             bool restart = false;
             const auto period = (float) (repeatBeats (e.repeat) / std::max (beatsPerMs, 1.0e-9));
-            // Beat; Sync while the transport is stopped behaves like Beat (Live's Operator manual: Sync "only works if the
-            // song is playing, and otherwise it will behave like Beat Mode"; round 190xo: before, it never looped then)
-            if (e.loopMode == 2 || songBeats < 0.0)
+            // Beat; Sync while the transport is stopped (songBeats −1) behaves like Beat (Live's Operator manual: Sync "only
+            // works if the song is playing, and otherwise it will behave like Beat Mode"; round 190xo, ChannelDef::engineRev
+            // 9 on). −2: stopped on a channel saved before, where Sync never looped then (as LYNX did)
+            if (e.loopMode == 2 || (songBeats < 0.0 && songBeats > -1.5))
                 restart = v.since >= period;
             else
             {
@@ -1167,7 +1168,7 @@ struct Engine::Impl
             {
                 if (v.counter <= 0)
                 {
-                    const auto beat = songBeats >= 0.0 ? songBeats + tempo / 60.0 * pos / rate : -1.0;
+                    const auto beat = songBeats >= 0.0 ? songBeats + tempo / 60.0 * pos / rate : songBeats; // (−1 / −2: stopped)
                     control (v, controlRate, tempo, beat);
                     v.counter = controlRate;
                 }
@@ -1655,6 +1656,7 @@ public:
     void configure (const ChannelDef& channel, double bpm) noexcept override
     {
         tempo.store (bpm > 0.0 ? (float) bpm : 120.0f);
+        revision.store (channel.engineRev);
         pitchCents.store (channel.sampler.pitch * 100.0f);
         const auto& d = fm::defaults();
         bool changed = false, harmonicsChanged = false;
@@ -1732,7 +1734,7 @@ public:
             const auto c = std::min (chunk, n - pos);
             std::fill (bufL, bufL + c, 0.0f);
             std::fill (bufR, bufR + c, 0.0f);
-            engine.render (bufL, bufR, c, bpm, playing ? songBeats + (double) pos * bpm / (60.0 * rate) : -1.0);
+            engine.render (bufL, bufR, c, bpm, playing ? songBeats + (double) pos * bpm / (60.0 * rate) : revision.load() >= 9 ? -1.0 : -2.0);
             for (int i = 0; i < c; ++i)
             {
                 left[pos + i] += bufL[i] * gainLeft;
@@ -1785,6 +1787,7 @@ private:
     std::atomic<std::uint32_t> version { 1 }, tableVersion { 1 };
     std::uint32_t taken = 0, tablesTaken = 0;
     std::atomic<float> tempo { 120.0f }, pitchCents { 0.0f };
+    std::atomic<int> revision { 9 }; // ChannelDef::engineRev (9: a Sync loop behaves like Beat while stopped)
     LiveChannelPitch live;
     float nextCents = 0.0f;
     double rate = 48000.0, lastTicks = -1.0, songBeats = 0.0;
