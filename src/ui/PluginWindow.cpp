@@ -7,6 +7,7 @@
 #include "ui/PluginThumbs.h"
 
 #include <algorithm>
+#include <array>
 #include <map>
 
 #if JUCE_WINDOWS
@@ -58,14 +59,62 @@ namespace lynx
 {
 namespace
 {
-// Round 190xt (190xk finding): the keyboard focus to the plugin's own view inside `window` (Windows: the first child
-// window of the editor that is not one of JUCE's; elsewhere the plugin's view takes it on its own click). True: given.
+#if JUCE_WINDOWS
+// Round 190xw (Melodyne check on Windows: after the header press the keys went to the plugin's top window, which
+// Melodyne does not read; its own key window takes them only after a click inside the view): the windows that took
+// the keyboard focus last in this process, newest first, so a frame gives the focus back where the plugin had it, as
+// Windows does for a top-level plugin window (FL's) when it is activated again
+std::array<HWND, 16>& recentFocus()
+{
+    static std::array<HWND, 16> recent {};
+    return recent;
+}
+
+void CALLBACK focusEvent (HWINEVENTHOOK, DWORD, HWND h, LONG object, LONG, DWORD, DWORD)
+{
+    if (h == nullptr || object != OBJID_CLIENT)
+        return;
+    auto& recent = recentFocus();
+    auto* end = std::remove (recent.begin(), recent.end(), h);
+    std::fill (end, recent.end(), nullptr);
+    std::move_backward (recent.begin(), recent.end() - 1, recent.end());
+    recent[0] = h;
+}
+#endif
+
+// Starts the focus watch (once; the message thread). Out of context: the calls come through this thread's message loop
+void watchPluginFocus()
+{
+   #if JUCE_WINDOWS
+    static bool started = false;
+    if (started)
+        return;
+    started = true;
+    SetWinEventHook (EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, nullptr, focusEvent, GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
+   #endif
+}
+
+// Round 190xt (190xk finding): the keyboard focus to the plugin's own view inside `window` (Windows: the window inside
+// it that had the focus last (190xw), else the first child window of the editor that is not one of JUCE's; elsewhere
+// the plugin's view takes it on its own click). True: given.
 bool focusPluginViewIn (juce::Component& window)
 {
    #if JUCE_WINDOWS
     auto* own = static_cast<HWND> (window.getWindowHandle());
     if (own == nullptr)
         return false;
+    for (auto* h : recentFocus())
+    {
+        if (h == nullptr)
+            break;
+        wchar_t cls[64] = {};
+        GetClassNameW (h, cls, 63);
+        if (IsWindow (h) && IsChild (own, h) && IsWindowVisible (h) && std::wcsncmp (cls, L"JUCE_", 5) != 0)
+        {
+            SetFocus (h);
+            return true;
+        }
+    }
     struct Find
     {
         HWND found = nullptr;
@@ -2170,6 +2219,7 @@ public:
         setName (title);
         setOpaque (true);
         setWantsKeyboardFocus (true);
+        watchPluginFocus(); // (round 190xw: a header press gives the focus back where the plugin had it)
         for (auto* b : { &minimiseButton, &closeButton })
         {
             b->setFlat (true);

@@ -137,6 +137,18 @@
             check ("the Simple layout shows a short tool set", tools.isCompact());
             check ("Snap, not FL's Main", grid::mainText().startsWith (tr ("Snap: {0}", { "" }).trim()), grid::mainText());
             {
+                juce::String boxText;
+                std::function<void (juce::Component&)> scan = [&] (juce::Component& c) {
+                    if (auto* box = dynamic_cast<juce::ComboBox*> (&c); box != nullptr && (box->getText().startsWith ("Main") || box->getText().startsWith ("Snap")))
+                        boxText << box->getText() << " [" << (box->isShowing() ? "shown " : "hidden ") << box->getItemText (0) << " / "
+                                << box->getParentComponent()->getName() << "] ";
+                    for (auto* child : c.getChildren())
+                        scan (*child);
+                };
+                scan (ui.getPlaylistForSnapshot());
+                check ("the Playlist's snap box says Snap", boxText.startsWith (tr ("Snap: {0}", { "" }).trim()), boxText);
+            }
+            {
                 const auto more = tools.moreToolsMenu();
                 check ("More tools lists every tool", itemCount (more) >= (int) tools.toolList().size() + 1, juce::String (itemCount (more)));
                 check ("and the way back to the whole strip", has (more, tr ("Show every tool on the toolbar"), false));
@@ -203,6 +215,7 @@
             {
                 window->setBounds (100, 100, juce::jmax (300, window->getWidth()), juce::jmax (200, window->getHeight()));
                 const auto before = window->getBounds();
+                xwSnap (*window, { 0, 0, window->getWidth(), 40 }, "channel-whole-title");
                 const auto on = pressChannelCaptionize (*window);
                 const auto small = window->getBounds();
                 check ("Captionize leaves the caption alone", on == std::optional<bool> (true) && small.getHeight() < 60 && small.getWidth() < before.getWidth(),
