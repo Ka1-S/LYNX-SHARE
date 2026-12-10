@@ -2390,7 +2390,6 @@ public:
         rebuild();
         engine.reset();
         songTicks = -1.0;
-        preRollDue = true;
     }
 
     void configure (const ChannelDef& channel, double bpm) noexcept override
@@ -2403,7 +2402,6 @@ public:
         s.pitchCents = channel.sampler.pitch * 100.0f;
         noteModulation.store (channel.engineRev >= 6);
         reportsLatency.store (channel.engineRev >= 10);
-        preRoll.store (channel.engineRev >= 11);
         relVelocity.store (channel.engineRev >= 11);
         const auto& mp = channel.modelParams;
         if (mp.size() > (std::size_t) harmlessCompIndex)
@@ -2547,22 +2545,9 @@ public:
         sinceTicks += n;
         if (n <= 0)
             return;
-        // round 190xx (ChannelDef::engineRev 11 on): FL's render runs the plugin 256 samples before the song's first one
-        // (its sample counter, the LFO / vibrato / phaser phases and the rack: the 7 notes of Default and Boulder each equal
-        // FL's after a shift of -558 … 369 samples without it, at shift 0 with it; Basic Organ corr 0.69 -> 0.96). Before:
-        // the song started on a fresh plugin
-        if (preRollDue)
-        {
-            preRollDue = false;
-            if (preRoll.load())
-                for (int done = 0; done < flPreRoll; done += Engine::maxHostBlock)
-                {
-                    const auto m = std::min (Engine::maxHostBlock, flPreRoll - done);
-                    engine.G.advance (engine.P, m);
-                    engine.N += m;
-                    engine.rack.advance (m);
-                }
-        }
+        // (round 190xx tried a 256-sample pre-roll here: FL's lone /R renders of the bank presets need it, Default / Boulder
+        // then equal FL's, but two demo songs with a tempo automation clip, Ookay - Thief and nucleon - Harmless Galactic,
+        // match FL only without it. The condition is open, so nothing runs before the song: round 190xx HANDOFF "X3")
         if (engine.idle() && engine.rack.quiet())
         {
             // nothing sounds: only the plugin-wide phases and counters run (the rack's included)
@@ -2652,11 +2637,8 @@ private:
     // round 190xs (ChannelDef::engineRev 10 on): the rack compressor's latency goes to the host, which compensates it as FL
     // does (FL's /R renders start 88 / 153 samples earlier than LYNX's with compression type 1 / 2: Venise, Boulder…)
     std::atomic<bool> reportsLatency { false };
-    std::atomic<bool> preRoll { false };
     std::atomic<bool> relVelocity { false };
     float nextRelease = 0.5f; // (audio thread: the next noteOff's release velocity, 0…1)
-    static constexpr int flPreRoll = 256; // [EXEC 190xx: FL /R renders of the bank presets against LYNX's, per-note shifts]
-    bool preRollDue = true; // (audio thread: set by prepare(), taken by the first render)
     std::atomic<int> rackLatency { 0 };
     LiveChannelPitch live; // (audio thread)
 

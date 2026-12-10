@@ -1,5 +1,5 @@
 // Round 190xx (0.1.35, engine parity batch B4 part 3): an audio clip sliced while it plays, the Ogun / Autogun bank data,
-// Harmless's pre-roll and release velocity (ChannelDef::engineRev 11), the Live-row laws (Auto Filter, Glue, Delay,
+// Harmless's release velocity (ChannelDef::engineRev 11), the Live-row laws (Auto Filter, Glue, Delay,
 // Reverb, Simpler).
 
 #include "core/LynxBanks.h"
@@ -150,11 +150,10 @@ inline int harmlessReleaseSamples (lynx::ChannelDef c, int rev, float release, s
 }
 } // namespace engine190xx
 
-// Harmless (ChannelDef::engineRev 11): FL's render runs the plugin 256 samples before the song (presets triage X3: the
-// notes of Default / Boulder then match FL's at shift 0), and with Release velocity on a note's release velocity scales
-// its release time 2 − 2 × velocity (FL's /R renders, round 190xx: 490 / 240 / 40 ms to −40 dB at 0 / 64 / 128).
-// Revision 10 (a song saved before) plays as before: no pre-roll, every release as at 64
-TEST (engine190xx_harmless_pre_roll_and_release_velocity)
+// Harmless (ChannelDef::engineRev 11): with Release velocity on a note's release velocity scales its release time
+// 2 − 2 × velocity (FL's /R renders, round 190xx: 490 / 240 / 40 ms to −40 dB at 0 / 64 / 128). Revision 10 (a song
+// saved before) plays as before, every release as at 64. Nothing else changes: no pre-roll (round 190xx HANDOFF "X3")
+TEST (engine190xx_harmless_release_velocity)
 {
     using namespace lynx;
     if (realFlpDir.empty())
@@ -178,13 +177,8 @@ TEST (engine190xx_harmless_pre_roll_and_release_velocity)
     CHECK (std::abs (t11mid - t10mid) <= 441);
     CHECK (t11lo > 1.6 * t11mid && t11lo < 2.4 * t11mid);
     CHECK (t11hi < 0.4 * t11mid);
-    // the pre-roll: revision 11's note is revision 10's waveform, not shifted in level (the same envelope)
-    double e10 = 0.0, e11 = 0.0, diff = 0.0;
-    for (std::size_t i = 0; i < 441 * 20; ++i)
-        e10 += (double) a10[i] * a10[i], e11 += (double) a11[i] * a11[i], diff += ((double) a10[i] - a11[i]) * ((double) a10[i] - a11[i]);
-    std::printf ("  Harmless pre-roll: energy %.4f / %.4f (revision 10 / 11), difference %.1f dB\n", e10, e11, 10.0 * std::log10 (diff / e10 + 1e-30));
-    CHECK (std::abs (10.0 * std::log10 (e11 / e10)) < 0.5);
-    CHECK (diff > 1e-6 * e10); // (Default's running phase randomness: a different draw)
+    // before the release, revision 11's note is revision 10's, sample for sample (no pre-roll)
+    CHECK (a10.size() >= 441 * 25 && a11.size() >= 441 * 25 && std::equal (a10.begin(), a10.begin() + 441 * 25, a11.begin()));
 }
 
 // Live's Auto Filter on the Filter's Live law (hidden filterLiveLaw / filterLiveGain): the band pass peaks at its Q and the

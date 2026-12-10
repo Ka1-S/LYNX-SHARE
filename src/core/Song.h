@@ -1085,10 +1085,8 @@ struct ChannelDef
     // song's first block runs "stopped" too).
     // Harmless / Harmor 10 (round 190xs): the rack compressor's latency is reported to the host, which compensates it as
     // FL does (FL's renders start 88 / 153 samples earlier with compression type 1 / 2; before: reported 0).
-    // Harmless 11 (round 190xx): the plugin runs 256 samples before the song's first one, as FL's render runs it (its
-    // sample counter drives the "running" phase randomness, and the LFO / vibrato / phaser phases run; before: a song
-    // started on a fresh plugin, each note's waveform shifted against FL's); with Release velocity on, a note's release
-    // velocity scales its release time as in FL (2 - 2 x velocity; before: as released at the default 64).
+    // Harmless 11 (round 190xx): with Release velocity on, a note's release velocity scales its release time as in FL
+    // (2 - 2 x velocity; before: as released at the default 64).
     int engineRev = 11;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth

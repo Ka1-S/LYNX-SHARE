@@ -12998,7 +12998,6 @@ TEST (harmless_engine)
     c.instrument = lynx::InstrumentKind::harmless;
     c.modelParams = *parsed;
     c.modelParams[lynx::harmlessCustomFlagIndex] = 0.0f; // colour 0 (Saw): the custom table is not read
-    c.engineRev = 10; // (round 190xx) the reference model is the DLL harness's: no FL render pre-roll (rev 11)
     auto render = [] (const lynx::ChannelDef& def, int total, float gl, float gr, int offAt) {
         auto inst = lynx::makeInstrument (lynx::InstrumentKind::harmless);
         inst->configure (def, 120.0);
