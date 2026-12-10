@@ -377,8 +377,10 @@ public:
     int pagePartAt (juce::Point<int> p) const;
     juce::Rectangle<int> pagePartBounds (int part) const;
     bool keyShownForCheck (int chip) const noexcept { return juce::isPositiveAndBelow (chip, (int) keyShown.size()) && keyShown[(std::size_t) chip]; }
+    bool keyRoomForCheck (int chip) const; // (shown, and its room holds the whole text)
     float flashLevelForCheck (int chip) const;
     int pageControlWidth() const;               // 0: no page control
+    int captionLead() const;                    // (round 190xm) the "PINNED" caption's room (its translation's width)
 
     void paint (juce::Graphics& g) override;
     void resized() override;

@@ -135,7 +135,8 @@
             Xm190Kit::settle (40);
             ui.refreshPinStatesForSnapshot();
             Xm190Kit::settle (20);
-            kit.check ("#425 the pins show in their row", bar.isShowing() && bar.hasPins() && bar.firstHidden() < 0);
+            kit.check ("#425 the pins show in their row", bar.isVisible() && bar.hasPins() && bar.firstHidden() < 0,
+                       juce::String (bar.isVisible() ? "visible" : "hidden") + ", first hidden " + juce::String (bar.firstHidden()));
             kit.check ("#425 a pin with a shortcut shows it (Alt+C)", bar.keyShownForCheck (0) && bar.keyShownForCheck (1));
             kit.check ("#425 ... a pin without one shows none", ! bar.keyShownForCheck (4));
             // the text fits: the shortcut's room is its whole text, the chips stay apart and inside the row
@@ -143,6 +144,7 @@
             for (int c = 0; c + 1 < 5; ++c)
                 fits = fits && bar.chipBounds (c).getRight() < bar.chipBounds (c + 1).getX() && bar.chipBounds (c + 1).getRight() <= bar.getWidth();
             kit.check ("#425 the chips with their shortcuts stay apart, inside the row", fits);
+            kit.check ("#425 a caption's whole key fits (Alt+C, Ctrl+Shift+Alt+H: no letter cut)", bar.keyRoomForCheck (0) && bar.keyRoomForCheck (1));
             kit.snap (ui, barArea(), "pins-keys");
             setLayout ([] (toolbarlayout::Layout& l) { l.pinKeys = false; });
             kit.check ("#425 the bar's menu › Show their shortcuts off: none shows", ! bar.keyShownForCheck (0));
@@ -288,7 +290,7 @@
             kit.check ("#458 a right-click on the page control opens the pages' menu", juce::Component::getCurrentlyModalComponent() != nullptr);
             Xm190Kit::closeModals();
             // narrow: a page that does not fit keeps the » for its last pins
-            ui.setSize (760, 900);
+            ui.setSize (400, 900);
             Xm190Kit::settle (60);
             kit.check ("#458 narrow window: the page control stays, the page's last pins go to the »", bar.pageControlWidth() > 0 && bar.firstHidden() >= 0,
                        "first hidden " + juce::String (bar.firstHidden()));

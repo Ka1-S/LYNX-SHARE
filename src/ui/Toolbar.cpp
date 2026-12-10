@@ -3964,10 +3964,17 @@ static int chipWidth (const juce::String& name)
     return juce::jlimit (36, 220, juce::roundToInt (textcache::stringWidth (chipFont(), name)) + 18);
 }
 
-// round 190xm (#425): the room the shortcut takes after the name (its text and the gap before it; 0: none)
+// round 190xm (#425): the room the shortcut takes after the name (its text, a pixel or two to spare, and the gap before it;
+// 0: none). The text's own room is chipKeyWidth - 8.
 static int chipKeyWidth (const juce::String& keys)
 {
-    return keys.isEmpty() ? 0 : juce::roundToInt (textcache::stringWidth (chipKeyFont(), keys)) + 8;
+    return keys.isEmpty() ? 0 : (int) std::ceil (textcache::stringWidth (chipKeyFont(), keys)) + 2 + 8;
+}
+
+// round 190xm: the row's caption and the room before the first chip (64 px, more for a longer translation: "ANGEHEFTET")
+int PinnedBar::captionLead() const
+{
+    return juce::jmax (64, (int) std::ceil (textcache::stringWidth (theme::font (theme::type::caption - 1.0f, true), tr ("PINNED"))) + 2 + 22);
 }
 
 // the page control's width for `count` pages (#458): two arrows and the page numbers (from 7 pages: "3/12" instead)
@@ -3985,7 +3992,7 @@ int PinnedBar::pageControlWidth() const { return pageControlWidthFor (pageCount,
 
 int PinnedBar::idealWidth (int) const
 {
-    const auto lead = rows == 1 && caption ? 64 : 0; // (the row's "PINNED" caption)
+    const auto lead = rows == 1 && caption ? captionLead() : 0; // (the row's "PINNED" caption)
     const auto pagesW = pageControlWidth() > 0 ? pageControlWidth() + 6 : 0;
     const auto keyW = [this] (int i) { return showKeys && i < (int) states.size() ? chipKeyWidth (states[(std::size_t) i].keys) : 0; };
     if (rows == 1)
@@ -4013,7 +4020,7 @@ void PinnedBar::layoutChips()
     pageParts.clear();
     firstCut = -1;
     const auto h = rows == 1 ? juce::jmin (24, getHeight() - 4) : juce::jmax (12, (getHeight() - 6) / 2);
-    const auto lead = rows == 1 && caption ? 64 : 0;
+    const auto lead = rows == 1 && caption ? captionLead() : 0;
     // #458: the page control at the right end (arrows round a page's number), the chips left of it
     auto room = getWidth();
     if (const auto pw = pageControlWidth(); pw > 0)
@@ -4108,6 +4115,15 @@ juce::Rectangle<int> PinnedBar::pagePartBounds (int part) const
     return {};
 }
 
+bool PinnedBar::keyRoomForCheck (int chip) const
+{
+    if (! keyShownForCheck (chip) || ! juce::isPositiveAndBelow (chip, (int) states.size()))
+        return false;
+    const auto& keys = states[(std::size_t) chip].keys;
+    return (float) (chipKeyWidth (keys) - 8) >= textcache::stringWidth (chipKeyFont(), keys) + 1.0f
+           && chips[(std::size_t) chip].getWidth() >= chipWidth (names[chip]) + chipKeyWidth (keys);
+}
+
 float PinnedBar::flashLevelForCheck (int chip) const
 {
     const auto pin = pinIndexOf (chip);
@@ -4165,7 +4181,7 @@ void PinnedBar::paint (juce::Graphics& g)
         }
         g.setColour (colour::textSecondary);
         g.setFont (font (type::caption - 1.0f, true));
-        g.drawText (tr ("PINNED"), juce::Rectangle<int> (10, 0, 52, getHeight()), juce::Justification::centredLeft, true);
+        g.drawText (tr ("PINNED"), juce::Rectangle<int> (10, 0, captionLead() - 12, getHeight()), juce::Justification::centredLeft, true);
     }
     // #458: the page control (‹ 1 2 3 ›): the shown page's number lit in the accent, as a lit pin
     for (const auto& [part, r] : pageParts)
@@ -4199,7 +4215,7 @@ void PinnedBar::paint (juce::Graphics& g)
     if (names.isEmpty()) // (the panel shown with nothing pinned yet: how to pin; #458: an empty page says so)
     {
         g.setColour (colour::textSecondary);
-        auto area = getLocalBounds().reduced (4, 2).withTrimmedLeft (rows == 1 && caption ? 64 : 0);
+        auto area = getLocalBounds().reduced (4, 2).withTrimmedLeft (rows == 1 && caption ? captionLead() : 0);
         if (! pageArea.isEmpty())
             area.setRight (pageArea.getX() - 4);
         g.drawFittedText (pageCount > 1 ? tr ("This page is empty: pin actions from the command palette") : tr ("Pin actions from the command palette"), area,
@@ -4259,9 +4275,7 @@ void PinnedBar::paint (juce::Graphics& g)
         const auto light = fill.getPerceivedBrightness() > 0.62f && level < 0.3f; // (a light own colour: dark text)
         const auto textColour = light ? juce::Colours::black.withAlpha (st.enabled ? 0.85f : 0.45f)
                                       : (! st.enabled ? colour::textDisabled : st.lit || under || level > 0.0f ? colour::textPrimary : colour::textPrimary.withAlpha (0.88f));
-        auto text = r.reduced (8, 0);
-        if (coloured)
-            text.removeFromLeft (2);
+        auto text = r.reduced (8, 0); // (the colour's 4 px stripe sits in the left padding)
         // #425: the shortcut after the name, dimmer (as the command palette's right column)
         if (i < keyShown.size() && keyShown[i])
         {
@@ -4269,7 +4283,7 @@ void PinnedBar::paint (juce::Graphics& g)
             text.removeFromRight (8);
             g.setFont (chipKeyFont());
             g.setColour (light ? juce::Colours::black.withAlpha (0.6f) : (st.enabled ? colour::textSecondary : colour::textDisabled));
-            g.drawText (st.keys, keyArea, juce::Justification::centredRight, false);
+            g.drawText (st.keys, keyArea.withTrimmedLeft (-4), juce::Justification::centredRight, false); // (right-aligned: half the gap spare)
             g.setFont (chipFont());
         }
         g.setColour (textColour);
