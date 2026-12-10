@@ -217,7 +217,8 @@ TEST (als190cf_delay_and_echo_become_echoform)
         CHECK (near (feedbackGain (p[feedback]), 0.5) && p[mix] == 0.3f && p[lynx::echosuite::echoform::freeze] == 0.0f && p[modDepth] == 0.0f && near (modRateHz (p[modRate]), 0.5, 1.0e-3));
         // the band-pass: two octaves either side of 1 kHz
         CHECK (near (lowCutHz (p[lowCut]), 250.0, 0.5) && near (highCutHz (p[highCut]), 4000.0, 0.5));
-        CHECK (als190cf::hasNote (synced->notes.approximated, "filter") && synced->notes.dropped.empty());
+        // (round 190xx) Live's filter exactly: the hidden liveFilter (2nd-order Butterworth at the labels), no note
+        CHECK (p[liveFilter] == 1.0f && ! als190cf::hasNote (synced->notes.approximated, "filter") && synced->notes.dropped.empty());
         // the routes for automation and macros, with the same laws
         const auto* fb = als190cf::linkOf (*synced, "Feedback");
         const auto* dw = als190cf::linkOf (*synced, "DryWet");

@@ -544,7 +544,7 @@ TEST (als190fm_auto_filter_other_types)
         namespace em = mixsuite::ember;
         const auto& e = als190fm::nodeOf (driven->slot.patcher, *dr, 0, 0);
         const auto& f = als190fm::nodeOf (driven->slot.patcher, *dr, 0, 1);
-        CHECK (e.kind == EffectKind::ember && near (em::driveDb (e.params[em::drive]), 12.0, 0.01) && f.kind == EffectKind::filter);
+        CHECK (e.kind == EffectKind::ember && near (em::driveDb (e.params[em::drive]), 18.0, 0.01) && f.kind == EffectKind::filter);
         const auto* freq = als190cf::linkOf (*driven, "Filter_Frequency");
         CHECK (freq != nullptr && freq->param >= 0 && freq->param < rackMacroCount);
         if (freq != nullptr && freq->param >= 0 && freq->param < rackMacroCount)
@@ -553,7 +553,7 @@ TEST (als190fm_auto_filter_other_types)
             CHECK (m.mappings.size() == 1 && m.mappings[0].param == 1 && near (m.value / 127.0, f.params[1], 1.0e-6));
         }
         CHECK (driven->modulator.has_value() && driven->modulator && driven->modulator->param == freq->param);
-        CHECK (als190cf::linkOf (*driven, "Filter_Drive") != nullptr && als190fm::hasNote (driven->notes.approximated, "drive 12.0 dB"));
+        CHECK (als190cf::linkOf (*driven, "Filter_Drive") != nullptr && als190fm::hasNote (driven->notes.approximated, "drive 18.0 dB"));
     }
     // a notch under an LFO: the Peak Controller's curve moved onto Facet's frequency scale
     const auto wobble = als190fm::translate ("<AutoFilter2 Id=\"5\">" + als190fm::on() + par ("Filter_Type", 3) + par ("Filter_Frequency", 1000.0) +

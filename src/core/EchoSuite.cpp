@@ -1368,7 +1368,12 @@ public:
         else
         {
             hyb.dirty = true;
-            echoProcess (l, r, n, p, bpm);
+            // round 190xx: Live's Delay filter (hidden liveFilter) in its own copy of the loop: the usual one is the
+            // code it was (a test per sample cost +0.3 % instructions)
+            if (p[liveFilter] >= 0.5f)
+                echoProcess<true> (l, r, n, p, bpm);
+            else
+                echoProcess<false> (l, r, n, p, bpm);
         }
         float outPeak = 0.0f;
         for (int i = 0; i < n; ++i)
@@ -1379,6 +1384,7 @@ public:
 private:
     std::atomic<float> meterIn { 0.0f }, meterOut { 0.0f };
 
+    template <bool liveCut>
     void echoProcess (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept
     {
         // round 147: a measured echo voicing replaces the mode's character (its read path is the clean one), and the
@@ -1490,8 +1496,7 @@ private:
         // round 190dl: the measured tape stage (Law = Measured, the Tape character without a voicing)
         measuredTape = md == Mode::tape && p[engineLaw] >= 0.5f;
         configure (md, tL, ageV, eraOf (p[era]));
-        const bool liveCut = p[liveFilter] >= 0.5f; // round 190xx: Live's Delay filter (a local: kept in a register in the loop)
-        if (liveCut)
+        if constexpr (liveCut) // round 190xx: Live's Delay filter
         {
             liveHp.filter (sr, 1, lowCutHz (p[lowCut]), 0.70710678118654752);
             liveLp.filter (sr, 0, highCutHz (p[highCut]), 0.70710678118654752);
@@ -1878,7 +1883,10 @@ private:
                 }
                 else if (! (lineLawOn && md == Mode::clean && ageV <= 0.0f && driveGain <= 1.0f)) // round 190kw: a clean line
                     u = character (s, c, u, md, ageV, driveGain);
-                u = liveCut ? liveLp.process (liveHp.process (u, c), c) : s.highCut.lp (s.lowCut.hp (u));
+                if constexpr (liveCut) // round 190xx: Live's Delay filter
+                    u = liveLp.process (liveHp.process (u, c), c);
+                else
+                    u = s.highCut.lp (s.lowCut.hp (u));
                 if (loopEq) // round 144: the loop EQ shapes every repeat again
                     u = eqTreble.process (eqMid.process (eqBass.process (u, c), c), c);
                 if (lofiOn)

@@ -722,7 +722,8 @@ struct AmpEnv
         lastOut = 1.0;
     }
 
-    // factor: FL's answer to voice event 5 (the release time's factor when Release velocity, p30, is on), the note's
+    // factor: FL's answer to voice event 5 (the release time's factor when Release velocity, p30, is on): the note's own,
+    // 2 − 2 × its release velocity (round 190xx, FL /R renders)
     void release (double factor = 1.0) noexcept
     {
         if (state < 6)

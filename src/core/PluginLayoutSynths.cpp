@@ -466,11 +466,12 @@ Layout ogunLayout (bool autogun)
     // FILTER (round 190xx, FL 2026's window r169h/fl-ogun-x0.png): the type row LP / BP / BS / HP and the order row OF /
     // x1 / x2 / x3 at the top right, FLAT at the bottom left, the cutoff and resonance knobs
     p.section (398, 100, 158, 116, TR_NOOP ("Filter"));
-    p.tabs (450, 104, 102, 14, "Filter type", "LP|BP|BS|HP");
-    p.tabs (450, 119, 102, 14, "Filter order", "OF|x1|x2|x3");
-    p.toggle (402, 190, 40, 16, "Filter flat", TR_NOOP ("Flat"), boxed);
-    p.knob (452, 146, 40, "Filter frequency", TR_NOOP ("Freq"), big);
-    p.knob (506, 152, 32, "Filter resonance", TR_NOOP ("Res"));
+    // (the rows under the section's centred title, where LYNX's sections start their controls)
+    p.tabs (448, 116, 104, 14, "Filter type", "LP|BP|BS|HP");
+    p.tabs (448, 131, 104, 14, "Filter order", "OF|x1|x2|x3");
+    p.toggle (402, 194, 40, 16, "Filter flat", TR_NOOP ("Flat"), boxed);
+    p.knob (452, 152, 40, "Filter frequency", TR_NOOP ("Freq"), big);
+    p.knob (506, 158, 32, "Filter resonance", TR_NOOP ("Res"));
     // EQ: three bands (level fader, frequency and width knobs), a strip across the page where FL has the articulator
     // editor and the EQ column (round 172a: the articulators' curves are not editable in LYNX, so no panel for them)
     p.section (4, 220, 552, 98, TR_NOOP ("EQ"));
