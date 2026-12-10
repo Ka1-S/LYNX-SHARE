@@ -170,6 +170,7 @@
 #include "engine/Vst3NoteTuning.h"
 #include "engine/PluginSandbox.h"
 #include "platform/HelperDock.h" // (round 190ur: #385)
+#include "platform/DisplayCheck.h" // (round 190xq: audit W6-L-1, no X display)
 #include "core/HelperDock.h"
 #include "engine/Bridge32Test.h"
 #include "engine/ClapFormat.h"
@@ -7326,6 +7327,18 @@ public:
         {
             const auto i = args.indexOf ("--render");
             runRender (args[i + 1].unquoted(), args[i + 2].unquoted(), args[i + 3].getDoubleValue());
+            return;
+        }
+
+        // Round 190xq (audit W6-L-1): the normal start with no usable X display (a Wayland session without XWayland, SSH
+        // without X forwarding, a stale DISPLAY) crashed in createMainWindow (no screen to centre on). Now a clear message
+        // (stderr, and a desktop notification where one can be sent) and exit code 1, before the session breadcrumb, so the
+        // next start reports no "closed unexpectedly". The command-line modes above open no window and never get here.
+        if (! lynx::platform::displayUsable())
+        {
+            lynx::platform::reportNoDisplay();
+            setApplicationReturnValue (1);
+            quit();
             return;
         }
 

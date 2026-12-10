@@ -2,6 +2,7 @@
 # Build the current work tree for Windows on GitHub Actions and put the result in OUT (default build-win).
 # Run it from the root of a checkout. The build covers committed work, changes to tracked files and new files under
 # the source folders; nothing else in the tree is sent. Exits with the run's result.
+# LYNX_CI_SELFTEST=1 also runs the Windows self-test on the build; LYNX_CI_CHECK=<name> runs --<name>test after it (see below).
 # The pushed tree is public: don't use this for anything that must stay private.
 set -euo pipefail
 repo="${LYNX_CI_REPO:-Ka1-S/LYNX-SHARE}"
@@ -28,6 +29,18 @@ unset GIT_INDEX_FILE
 # LYNX_CI_RELEASE_OPT=1: the release's code generation (real -O3 + ThinLTO, round 190kz) instead of the fast default
 msg="Round build of $(git rev-parse --short HEAD)"
 [[ "${LYNX_CI_RELEASE_OPT:-0}" == 1 ]] && msg="$msg [release-opt]"
+# Round 190xq (NOTES-SWEEP B46: this script never asked for it, so rounds' Windows self-tests were silently skipped):
+# LYNX_CI_SELFTEST=1 adds "[selftest]": round-build.yml then runs release.yml's Windows self-test on the build (no
+# LYNX_TEST_MODE, a fresh profile, ~10 runner-minutes) and the run, so this script's exit code, fails when it fails.
+# LYNX_CI_CHECK=<name> (implies the self-test) also runs `--<name>test` alone after it, e.g. LYNX_CI_CHECK=stab190xd.
+# The report (selftest.txt, focused.txt) is downloaded into $out/selftest-report/.
+selftest=""
+if [[ -n "${LYNX_CI_CHECK:-}" ]]; then
+    [[ "$LYNX_CI_CHECK" =~ ^[A-Za-z0-9_]+$ ]] || { echo "round build: LYNX_CI_CHECK must be a check name ([A-Za-z0-9_])" >&2; exit 2; }
+    selftest=1; msg="$msg [selftest] [check:$LYNX_CI_CHECK]"
+elif [[ "${LYNX_CI_SELFTEST:-0}" == 1 ]]; then
+    selftest=1; msg="$msg [selftest]"
+fi
 sha="$(git commit-tree "$tree" -p HEAD -m "$msg")"
 
 # LYNX_CI_FORBIDDEN (optional, set on the machine): a text that must never leave it. Never put its value in this file.
@@ -66,6 +79,15 @@ echo "https://github.com/$repo/actions/runs/$run"
 
 until [[ "$(gh run view "$run" -R "$repo" --json status -q .status 2>/dev/null || true)" == completed ]]; do sleep 30; done
 conclusion="$(gh run view "$run" -R "$repo" --json conclusion -q .conclusion)"
+if [[ -n "$selftest" ]]; then
+    mkdir -p "$out/selftest-report"
+    if gh run download "$run" -R "$repo" -n selftest-report -D "$out/selftest-report" 2>/dev/null; then
+        echo "self-test: $(grep -m1 '^result=' "$out/selftest-report/selftest.txt" 2>/dev/null || echo 'no result line') ($out/selftest-report)"
+        grep -E '=(FAIL|ERROR)|^result=' "$out/selftest-report/selftest.txt" 2>/dev/null | grep -v '^result=OK' | tail -20 >&2 || true
+    else
+        echo "self-test: no report (the build or the self-test job did not run)" >&2
+    fi
+fi
 if [[ "$conclusion" != success ]]; then
     gh run view "$run" -R "$repo" --log-failed 2>/dev/null | grep -E 'error:|Error |FAILED|fatal' | tail -40 >&2 || true
     echo "round build: $conclusion" >&2
