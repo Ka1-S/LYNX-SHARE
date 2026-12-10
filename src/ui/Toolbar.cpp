@@ -3672,21 +3672,11 @@ void SaveStatus::paint (juce::Graphics& g)
         g.setColour (colour::bg4);
         g.fillRoundedRectangle (pill, pill.getHeight() / 2.0f);
     }
-    auto content = pill.reduced (10.0f, 0.0f);
-    const auto iconBox = content.removeFromLeft (14.0f).withSizeKeepingCentre (14.0f, 14.0f);
-    switch (state)
-    {
-        case SaveState::saved: icons::draw (g, Icon::cloudCheck, iconBox.withSizeKeepingCentre (18.0f, 18.0f), colour::ledOn); break;
-        case SaveState::backedUp: icons::draw (g, Icon::cloud, iconBox.withSizeKeepingCentre (18.0f, 18.0f), colour::textSecondary); break;
-        case SaveState::unsaved:
-            g.setColour (colour::warning);
-            g.fillEllipse (iconBox.withSizeKeepingCentre (8.0f, 8.0f));
-            break;
-        case SaveState::fresh: icons::draw (g, Icon::cloud, iconBox.withSizeKeepingCentre (18.0f, 18.0f), colour::textDisabled); break;
-    }
-    content.removeFromLeft (6.0f);
+    // issue #442 (round 190xm): no icon (the cloud read as an upload that never happens, and a disk would sit beside the
+    // Save button's): the words say it, in the warning colour while there are unsaved changes
+    const auto content = pill.reduced (10.0f, 0.0f);
     g.setFont (font (type::small));
-    g.setColour (state == SaveState::fresh ? colour::textSecondary : colour::textPrimary);
+    g.setColour (state == SaveState::fresh ? colour::textSecondary : state == SaveState::unsaved ? colour::warning : colour::textPrimary);
     g.drawFittedText (text, content.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
 }
 
