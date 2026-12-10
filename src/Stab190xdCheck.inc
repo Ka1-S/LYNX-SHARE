@@ -424,7 +424,7 @@
         // file chooser up. Before: the modal manager deleted the chooser's dialog box, a member of the chooser (ASan:
         // "attempting free on address which was not malloc()-ed"; release builds: heap corruption at quit)
         {
-            auto chooser = std::make_unique<juce::FileChooser> ("190xd", juce::File(), "*", false);
+            auto chooser = lynx::ui::makeBuiltInFileChooser ("190xd", juce::File(), "*");
             int calls = 0;
             chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                                   [&calls] (const juce::FileChooser&) { ++calls; });
@@ -439,7 +439,7 @@
         // the same chooser dismissed (Escape) as the quit starts: the manager's update that ends it never comes (JUCE posts
         // no message once the quit is posted; dropped here the same way), the box still in its stack, inactive
         {
-            auto chooser = std::make_unique<juce::FileChooser> ("190xd", juce::File(), "*", false);
+            auto chooser = lynx::ui::makeBuiltInFileChooser ("190xd", juce::File(), "*");
             int calls = 0;
             chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                                   [&calls] (const juce::FileChooser&) { ++calls; });
