@@ -11,12 +11,13 @@ namespace xm190eng
 {
 using namespace lynx;
 
-// `notes` back-to-back 1/8 notes of a monophonic line (keys cycling over five) on one channel of `kind`, playing a
-// 4 s sine when it is a Sampler; the most voices the renderer reported in any block, and the count at the end
-inline int peakPolyphony (InstrumentKind kind, int notes, int* last = nullptr)
+// `notes` back-to-back 1/8 notes (0.25 s) of a monophonic line (keys cycling over five) on one channel of `kind`,
+// playing a sine of `seconds` when it is a Sampler; the most voices the renderer reported in any block, and the count
+// at the end
+inline int peakPolyphony (InstrumentKind kind, int notes, int* last = nullptr, double seconds = 4.0)
 {
     auto data = std::make_shared<SampleData>();
-    const int total = 48000 * 4;
+    const int total = (int) (48000 * seconds);
     data->sampleRate = 48000.0;
     data->left.resize ((std::size_t) total);
     data->right.resize ((std::size_t) total);
@@ -61,22 +62,27 @@ inline int peakPolyphony (InstrumentKind kind, int notes, int* last = nullptr)
 }
 } // namespace xm190eng
 
-// a Sampler playing a monophonic line on a sample longer than the notes: one voice per note, plus the one releasing
-// (its declick); before, every note off added one until the end (64 notes: ~64)
+// a Sampler playing a monophonic line: FL's Sampler without a volume envelope plays each note's sample on to its end
+// after the note's end (REA_rodada76 §6), so its voices overlap for as long as the sample lasts — a 0.2 s sample: one
+// voice (two at a change, with the declick), a 4 s sample under 0.25 s notes: 16 voices at most —, and the count is
+// that, whatever the song's length; before, every note off was counted until the channel fell silent (64 notes: 64)
 TEST (xm190eng_496_a_monophonic_sampler_line_keeps_a_small_polyphony)
 {
     using namespace xm190eng;
-    int last = 0;
-    const auto peak = peakPolyphony (InstrumentKind::sampler, 64, &last);
-    if (peak > 3)
-        std::printf ("  sampler: peak polyphony %d, at the end %d\n", peak, last);
-    CHECK (peak >= 1 && peak <= 3);
-    CHECK (last <= 3);
-    // an audio clip channel's notes (FL's "Audio clip" channel in the Channel rack) the same
-    const auto clip = peakPolyphony (InstrumentKind::audioClip, 64, &last);
-    if (clip > 3)
-        std::printf ("  audio clip channel: peak polyphony %d, at the end %d\n", clip, last);
-    CHECK (clip >= 1 && clip <= 3);
+    for (const auto kind : { InstrumentKind::sampler, InstrumentKind::audioClip }) // (and an audio clip channel's notes)
+    {
+        int last = 0;
+        const auto shortSample = peakPolyphony (kind, 64, &last, 0.2);
+        if (shortSample > 2 || last > 2)
+            std::printf ("  kind %d, 0.2 s sample: peak polyphony %d, at the end %d\n", (int) kind, shortSample, last);
+        CHECK (shortSample >= 1 && shortSample <= 2);
+        CHECK (last <= 2);
+        const auto longSample = peakPolyphony (kind, 64, &last, 4.0);
+        if (longSample > 17 || last > 17)
+            std::printf ("  kind %d, 4 s sample: peak polyphony %d, at the end %d\n", (int) kind, longSample, last);
+        CHECK (longSample >= 1 && longSample <= 17); // (4 s / 0.25 s, + the one starting)
+        CHECK (last <= 17);
+    }
 }
 
 // the count doesn't grow with the song's length: 16 notes and 128 notes of the same line peak alike
@@ -86,10 +92,10 @@ TEST (xm190eng_496_polyphony_does_not_grow_with_the_song)
     for (const auto kind : { InstrumentKind::sampler, InstrumentKind::synth, InstrumentKind::sakura })
     {
         const auto shortLine = peakPolyphony (kind, 16), longLine = peakPolyphony (kind, 128);
-        if (longLine > shortLine || longLine > 6)
+        if (longLine > shortLine + 1 || longLine > 17)
             std::printf ("  kind %d: peak %d over 16 notes, %d over 128\n", (int) kind, shortLine, longLine);
-        CHECK (longLine <= shortLine);
-        CHECK (longLine <= 6); // (an instrument that doesn't count its voices: the keys held + the 5 keys releasing)
+        CHECK (longLine <= shortLine + 1);
+        CHECK (longLine <= 17);
     }
 }
 
@@ -417,6 +423,8 @@ TEST (xm190eng_493_split_and_undo_while_playing_never_play_twice)
             const auto a = rms (outL, w, w + 4410), b = rms (refL, w, w + 4410);
             if (b > 0.01 && (a > b * 1.03 || a < b * 0.97))
             {
+                if (std::getenv ("XM190ENG_VERBOSE") != nullptr)
+                    std::printf ("    %s%s %.2f s: %.2fx\n", ahead ? "ahead" : "plain", follow ? "" : " (0.1.34)", (double) w / 44100.0, a / b);
                 ++worse;
                 worst = std::abs (a / b - 1.0) > std::abs (worst - 1.0) ? a / b : worst;
             }
