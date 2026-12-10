@@ -164,7 +164,7 @@
             auto changed = 0;
             hooks.offlineChanged = [&changed] { ++changed; };
             auto page = makeGeneralPage (eng, hooks, false);
-            page->setSize (760, 3000);
+            page->setSize (760, 4200); // (taller than the page: every row is laid out, nothing scrolls)
             juce::ToggleButton* toggle = nullptr;
             std::function<void (juce::Component&)> walk = [&] (juce::Component& c) {
                 for (auto* child : c.getChildren())
@@ -194,8 +194,13 @@
                 settle (20);
                 check ("and off again", ! offline::enabled() && ! offline::fromSettings() && changed == 2);
             }
-            if (shots.isNotEmpty())
-                savePng (lynx::shot::snapshot (*page), shots + "-settings-general.png");
+            if (shots.isNotEmpty() && toggle != nullptr)
+            {
+                // the end of the page: Crash reports, Remote control, Updates (when this build has them) and Offline mode
+                const auto at = page->getLocalArea (toggle, toggle->getLocalBounds());
+                const auto top = juce::jmax (0, at.getY() - 300);
+                savePng (lynx::shot::snapshot (*page, juce::Rectangle<int> (0, top, page->getWidth(), at.getBottom() + 60 - top)), shots + "-settings-general.png");
+            }
             offline::setFromSettings (was);
         }
 
@@ -275,7 +280,7 @@
                 check ("Settings › Audio shows the input latency and the round trip (row 800)",
                        line == tr ("Input latency {0} ms", { "7.3" }) + juce::String::fromUTF8 ("   \xc2\xb7   ") + tr ("round trip {0} ms (driver's figures)", { "14.7" }), line);
                 if (shots.isNotEmpty())
-                    savePng (lynx::shot::snapshot (*page, juce::Rectangle<int> (0, 0, 760, 420)), shots + "-settings-audio.png");
+                    savePng (lynx::shot::snapshot (*page, juce::Rectangle<int> (0, 0, 760, 560)), shots + "-settings-audio.png");
             }
             devices.closeAudioDevice();
         }
@@ -294,7 +299,10 @@
                                          "Step edit: step back", "Offline mode", "Offline mode (no network connection at all)",
                                          "Input latency {0} ms", "round trip {0} ms (measured)", "round trip {0} ms (driver's figures)",
                                          "The last automatic check failed on {0} ({1}). Check now tries again.",
-                                         "On for this run: LYNX SHARE was started with LYNX_OFFLINE or --eng." })
+                                         "On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline.",
+                                         "Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:",
+                                         "PipeWire did not connect LYNX SHARE to {0}",
+                                         "Nothing plays or records. Is the session manager (WirePlumber) running? Start it, or choose ALSA in Settings › Audio." })
                     if (tr (key) == juce::String (key))
                         untranslated.add (lang + ": " + key);
             }
