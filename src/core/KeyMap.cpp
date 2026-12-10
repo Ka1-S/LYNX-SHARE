@@ -224,6 +224,12 @@ std::vector<Action> makeActions()
         // first free one: Ctrl+Shift+Y — in no list of Live 12's (its manual's chapter 42), nothing in FL 2026 with the
         // Playlist, Channel rack, Piano roll, Mixer or Browser focused (live check 190on), free in LYNX
         { "view.commandPalette", TR_NOOP ("Command palette: find and run any command, menu item, LYNX extra or setting"), Context::global, { chord ('Y', ctrl | shift) } },
+        // round 190xm (LYNX's own, no default keys): #449 File › Start page... and #453 Options › Manage shortcuts... as actions
+        // to bind and pin (again: closes them), #458 the pin pages
+        { "view.startPage", TR_NOOP ("Start page: the recent projects and templates (press again to close)"), Context::global, {} },
+        { "view.shortcutManager", TR_NOOP ("Manage shortcuts (press again to close)"), Context::global, {} },
+        { "view.pinPageNext", TR_NOOP ("Pinned actions: next page"), Context::global, {} },
+        { "view.pinPagePrevious", TR_NOOP ("Pinned actions: previous page"), Context::global, {} },
         { "browser.search", TR_NOOP ("Search the Browser"), Context::global, { chord ('F', ctrl) } },
 
         // Channel Rack (focused)
@@ -565,6 +571,10 @@ std::vector<Action> makeActions()
         // issue #285 (round 190rc, LYNX extra): FL slices with the Slice tool only (no command, no key); Live's Split is
         // Ctrl+E in the Clip-launch layout. No default key, so FL's list stays as it is
         { "playlist.splitAtPlayhead", TR_NOOP ("Cut clips at the song position (the selected ones, else every clip there)"), Context::playlist, {} },
+        // issue #424 (round 190xm, LYNX's own: FL has the gain handle's menu only): its Type in value... and Reset gain as actions
+        // on the selected audio clips; no default keys
+        { "playlist.clipGainSet", TR_NOOP ("Set clip gain... (the selected audio clips: type a value in dB)"), Context::playlist, {} },
+        { "playlist.clipGainReset", TR_NOOP ("Reset clip gain (the selected audio clips back to 0 dB)"), Context::playlist, {} },
         // round 190cg: Live's arrangement commands on the time selection (no default keys: FL's stay as they are)
         { "playlist.loopSwitch", TR_NOOP ("Loop the time selection on/off (the range stays)"), Context::playlist, {} },
         { "playlist.loopHalve", TR_NOOP ("Halve the time selection"), Context::playlist, {} },

@@ -6434,7 +6434,9 @@ juce::PopupMenu PlaylistComponent::gainMenu (int index)
 
     // FL 2026's gain handle menu [SHOT round 166e]
     menu.addSectionHeader (tr ("Gain: {0}", { gainText (song.playlist[(std::size_t) index].gain) }));
-    menu.addItem (tr ("Reset gain"), [setDb] { setDb (0.0); });
+    // (issue #424, round 190xm: the keys of the actions that do the same on the selected clips)
+    const auto keyOf = [] (const char* id) { return shortcutText != nullptr ? shortcutText (id) : juce::String(); };
+    menu.addItem (tr ("Reset gain") + keyOf ("playlist.clipGainReset"), [setDb] { setDb (0.0); });
     // FL's popup (FUN_00cfcdf0, handle kind 5): with two or more clips selected and the clicked one among them, Normalize
     // reads "Normalize selection individually" and "Normalize selection as a group" appears (round 189n)
     const auto many = selection.size() >= 2 && isSelected (index);
@@ -6444,26 +6446,48 @@ juce::PopupMenu PlaylistComponent::gainMenu (int index)
     menu.addSeparator();
     menu.addItem (tr ("Copy value"), [db] { copiedGainDb = db; hasCopiedGain = true; });
     menu.addItem (tr ("Paste value"), hasCopiedGain, false, [setDb] { setDb (copiedGainDb); });
-    menu.addItem (tr ("Type in value..."), [db, setDb] {
-        auto* window = new juce::AlertWindow (tr ("Clip gain"), tr ("Decibels ({0} to {1})", { juce::String (clipops::clipGainMinDb, 1), "+" + juce::String (clipops::clipGainMaxDb, 0) }),
-                                              juce::MessageBoxIconType::NoIcon);
-        window->addTextEditor ("value", juce::String (db, 2));
-        window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
-        window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        window->enterModalState (true, juce::ModalCallbackFunction::create ([window, setDb] (int result) {
-                                     if (result != 1)
-                                         return;
-                                     const auto typed = window->getTextEditorContents ("value").trim();
-                                     setDb (typed.containsIgnoreCase ("inf") ? clipops::clipGainMinDb
-                                                                             : typed.retainCharacters ("0123456789.,-+").replaceCharacter (',', '.').getDoubleValue());
-                                 }),
-                                 true);
-    });
+    menu.addItem (tr ("Type in value...") + keyOf ("playlist.clipGainSet"), [this, db, targets] { askClipGain (targets, db); });
     // issue #274 (round 190qr): the LYNX extra's switch
     menu.addSeparator();
     menu.addItem (tr ("The clip gain handle stays in view") + " (LYNX)", true, cliphandle::gainFollowsView(),
                   [] { workflowextras::setExtra ("playlist.gainHandleFollowsView", ! cliphandle::gainFollowsView()); });
     return menu;
+}
+
+// Issue #424 (round 190xm): the gain handle's "Type in value..." box (FL 2026's), also the key-map action "Set clip gain..."
+void PlaylistComponent::askClipGain (std::vector<int> targets, double db)
+{
+    auto* window = new juce::AlertWindow (tr ("Clip gain"), tr ("Decibels ({0} to {1})", { juce::String (clipops::clipGainMinDb, 1), "+" + juce::String (clipops::clipGainMaxDb, 0) }),
+                                          juce::MessageBoxIconType::NoIcon);
+    window->addTextEditor ("value", juce::String (db, 2));
+    window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    clipGainBox = window;
+    const juce::Component::SafePointer<PlaylistComponent> safe (this);
+    window->enterModalState (true, juce::ModalCallbackFunction::create ([window, safe, targets] (int result) {
+                                 if (result != 1 || safe == nullptr)
+                                     return;
+                                 const auto typed = window->getTextEditorContents ("value").trim();
+                                 const auto value = typed.containsIgnoreCase ("inf") ? clipops::clipGainMinDb
+                                                                                     : typed.retainCharacters ("0123456789.,-+").replaceCharacter (',', '.').getDoubleValue();
+                                 const auto g = clipops::clipGainFromDb (value);
+                                 safe->engine.editSong ([targets, g] (Song& s) {
+                                     for (auto i : targets)
+                                         if (i < (int) s.playlist.size())
+                                             s.playlist[(std::size_t) i].gain = g;
+                                 });
+                             }),
+                             true);
+}
+
+std::vector<int> PlaylistComponent::selectedAudioClips() const
+{
+    std::vector<int> out;
+    const auto& list = engine.getSong().playlist;
+    for (const auto i : selection)
+        if (i >= 0 && i < (int) list.size() && list[(std::size_t) i].kind == ClipKind::audio)
+            out.push_back (i);
+    return out;
 }
 
 // FL's fade handle menu (EventEditForm PLFadeHandleMenu, PLFadeHandleMenuClick 0xea9040 -> FUN_00d01bc0; checks from its
@@ -15719,6 +15743,29 @@ bool PlaylistComponent::runAction (const std::string& id)
     else if (is ("playlist.sliceInsertSpace")) sliceInsertTimeSelection();
     else if (is ("playlist.trimSpace")) trimTimeSelection();
     else if (is ("playlist.splitAtPlayhead")) splitAtPlayhead();
+    else if (is ("playlist.clipGainSet") || is ("playlist.clipGainReset")) // issue #424 (round 190xm): the gain handle's menu as actions
+    {
+        const auto targets = selectedAudioClips();
+        if (targets.empty())
+            ui::postHint ({ is ("playlist.clipGainSet") ? tr ("Set clip gain...") : tr ("Reset clip gain"), tr ("Select audio clips first") }, 3000);
+        else if (is ("playlist.clipGainReset"))
+            engine.editSong ([targets, g = clipops::clipGainFromDb (0.0)] (Song& s) {
+                for (auto i : targets)
+                    if (i < (int) s.playlist.size())
+                        s.playlist[(std::size_t) i].gain = g;
+            });
+        else
+        {
+            // the box starts at the clips' gain when they share one, else at 0 dB
+            const auto& list = engine.getSong().playlist;
+            auto db = clipops::clipGainToDb (list[(std::size_t) targets.front()].gain);
+            for (const auto i : targets)
+                if (std::abs (clipops::clipGainToDb (list[(std::size_t) i].gain) - db) > 0.005)
+                    db = 0.0;
+            askClipGain (targets, db);
+        }
+        repaint();
+    }
     else if (is ("playlist.loopSwitch")) setLoopSwitch (! engine.getSong().loopPlays());
     else if (is ("playlist.loopHalve") || is ("playlist.loopDouble"))
     {
