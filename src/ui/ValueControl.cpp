@@ -21,6 +21,7 @@ constexpr const char* hintMenuProperty = "lynxHintMenu";
 constexpr const char* hintAutoProperty = "lynxHintAuto";
 constexpr const char* ownContractProperty = "lynxOwnContract";
 constexpr const char* ownMenuProperty = "lynxOwnMenu";
+constexpr const char* ownReadoutProperty = "lynxOwnReadout"; // (issue #445)
 constexpr const char* configuredProperty = "lynxContract";
 constexpr const char* sensitivityProperty = "lynxDragPixels";
 
@@ -839,7 +840,8 @@ void configure (juce::Slider& s)
 bool wantsValueTip (juce::Slider& s)
 {
     // (issue #299, round 190ri: a slider showing JUCE's own value bubble — setPopupDisplayEnabled — gets no second one)
-    return s.getTextBoxPosition() == juce::Slider::NoTextBox && s.getCurrentPopupDisplay() == nullptr;
+    // (issue #445, round 190xm: nor one whose owner shows its value beside it)
+    return s.getTextBoxPosition() == juce::Slider::NoTextBox && s.getCurrentPopupDisplay() == nullptr && ! s.getProperties().contains (ownReadoutProperty);
 }
 
 // `scale` = controls::fineScale: 1 plain, fineFactor with Ctrl, ultraFineFactor with Ctrl+Shift
@@ -942,6 +944,11 @@ void showSliderMenu (juce::Slider& slider, AudioEngine* engine, const std::optio
 void setOwnMenu (juce::Slider& slider)
 {
     slider.getProperties().set (ownMenuProperty, true);
+}
+
+void setOwnReadout (juce::Slider& slider)
+{
+    slider.getProperties().set (ownReadoutProperty, true);
 }
 
 Hint hintFor (juce::Component* component, juce::Point<int> position)
