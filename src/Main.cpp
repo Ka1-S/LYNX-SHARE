@@ -20,6 +20,8 @@
 #include "engine/AraHost.h"
 #include "engine/FileSort.h"
 #include "platform/Paths.h"
+#include "core/WorkClock.h" // round 190xm (src/Round190xmUi.inc, #498)
+#include "core/ClipCues.h" // round 190xm (src/Round190xmUi.inc, #376 / #377)
 #include "core/ModifierMap.h" // (rollup 0.1.33: round190tp's key names per platform)
 #include "core/CacheCheck.h" // round 190tg (src/CacheCheck190tgCheck.inc)
 #include "core/SongBytes.h" // round 190rn (src/Perf190rnCheck.inc)

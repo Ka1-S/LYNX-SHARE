@@ -177,7 +177,7 @@
         Xm190Kit::closeModals();
     }
 
-    void check498 (Xm190Kit& kit, AudioEngine& engine)
+    void check498 (Xm190Kit& kit, lynx::AudioEngine& engine)
     {
         using namespace lynx;
         kit.check ("#498 the clock runs by default (FL)", engine.isWorkClockRunning() && ! workclock::activeOnly);
