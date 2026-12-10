@@ -7,7 +7,8 @@
     //     built-in file chooser as the menu check does (src/MenuWindows190skCheck.inc), each window cancelled again.
     // One row per window: its size, the first and the second open (wall ms; message-thread instructions on Linux, from the
     // call to its first frame painted), the instructions of that first frame's paint alone, and a hash of the window's
-    // pixels (a menu's window after the message loop ran). With a shots folder each window is also saved as
+    // pixels once the window settled (its opening animation over: the message loop runs 250-400 ms first). With a shots
+    // folder each window is also saved as
     // <name>@<scale %>.png. scripts/window-gate.sh runs a build and its baseline at 100 % and 150 % and compares them
     // (scripts/window_gate.py). No network (offline), no audio device. Included in the app class of Main.cpp.
     bool runWindowGate190xq (const juce::String& reportPath, const juce::String& shotsPath)
@@ -105,6 +106,16 @@
             }
         };
 
+        // the message loop for `ms` (a window's opening animation, its lists, its pictures), by hand as the menu check does
+        const auto pumpFor = [] (int ms) {
+            const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+            while (juce::Time::getMillisecondCounter() < end)
+            {
+                for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                juce::Thread::sleep (10);
+            }
+        };
+
         // 1. the built-in effect and instrument windows (as --windowopentime opens them): open + first frame, twice
         {
             AudioEngine engine (false);
@@ -123,7 +134,13 @@
                     ms[pass] = juce::Time::getMillisecondCounterHiRes() - w0;
                     instr[pass] = i0 >= 0 && i1 >= i0 ? i1 - i0 : -1;
                     if (pass == 0)
-                        first = std::move (frame);
+                    {
+                        // the picture and its hash: the window once its opening animation ended (the first frame's paint cost kept)
+                        engine.dispatchPendingMessages();
+                        pumpFor (400);
+                        first = paintNew (before, nullptr, {});
+                        first.paint = frame.paint;
+                    }
                     close();
                 }
                 row (name, first, ms, instr);
