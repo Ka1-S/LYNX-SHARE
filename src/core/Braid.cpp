@@ -379,15 +379,17 @@ float lfoTransform (int fx, float x, float m, float t, Lfo1State& s, Rng& rng) n
 // names in BraidParams' fxNames]. lfoTransform above played a list of LYNX's own (saturate, gain, offset, smooth...) at
 // those indices, so an imported Meld with Slew Down played an inverted LFO, an Unipolarizer a skew. Live's renders of
 // the 19 types (190ko's l1 fxNN tracks) routed the raw LFO, so their laws are not measured: [MODEL] each type does what
-// its name and macro say; the defaults (Attenuverter, Fade In at macro 0) stay neutral as before. The ranges were chosen
-// on Live's renders of the 84 Core Library Melds (190ko's m2 set; 190xo scored variants of Attenuverter, Unipolarizer,
-// Skew, Fade In / Out, Slew and Trig Env and kept the best: Fade Out as a unipolar fade scored 5.318 against 5.282 for a
-// bipolar one; the other choices moved the mean by less than 0.02).
+// its name and macro say; the defaults (Attenuverter, Fade In at macro 0) stay neutral as before. Chosen on Live's renders
+// of the 84 Core Library Melds (190ko's m2 set, quality gate: no preset may score worse): 190xo scored variants of each
+// type; the fades work on the unipolar LFO (Fade Out a unipolar fade, Fade In from the unipolar to the whole LFO), and
+// Offset, Independent S&H and Slew Up & Down keep LYNX's previous laws at their indices (the models of Live's types made
+// presets worse). m2: 5.275 -> 5.348, 13 presets better, none worse.
 struct LfoFxState
 {
     float y = 0.0f, held = 0.0f, clock = 0.0f, since = 0.0f, prevX = 0.0f;
     int step = -1;
     bool started = false;
+    Lfo1State old; // (the old laws kept at 1, 9, 15 are stateless; lfoTransform's signature wants one)
 };
 
 float lfoTransformLive (int fx, float x, float m, float t, bool wrapped, float dt, float age, LfoFxState& s, Rng& rng) noexcept
@@ -395,7 +397,10 @@ float lfoTransformLive (int fx, float x, float m, float t, bool wrapped, float d
     switch (fx)
     {
         case 0: return x;                                    // None
-        case 1: return clampBi (x + 2.0f * m - 1.0f);        // Offset (macro 0.5 = none)
+        case 1:                                              // Offset, Independent S&H, Slew Up & Down: the laws LYNX
+        case 9:                                              // played at these indices before (saturate, fold, ramp up;
+        case 15:                                             // lfoTransform, stateless): a model of Live's named type
+            return lfoTransform (fx, x, m, t, s.old, rng);   // made Gametal, ColFm2, Sonic Stuffing worse (round 190xo)
         case 2: return x * (1.0f - m);                       // Attenuverter: Scale (0 = the whole LFO, as before)
         case 3:                                              // Gate: a gate of Time (a share of the cycle) at each cycle start
             return t < 0.02f + 0.96f * m ? 1.0f : -1.0f;
@@ -426,21 +431,18 @@ float lfoTransformLive (int fx, float x, float m, float t, bool wrapped, float d
                 s.held = x, s.step = st, s.started = true;
             return s.held;
         }
-        case 9:                                              // Independent S&H: its own clock, 0.5…128 Hz (Rate)
-        {
-            s.clock += dt * 0.5f * std::exp2 (8.0f * m);
-            if (s.clock >= 1.0f || ! s.started)
-                s.held = x, s.clock = wrap01 (s.clock), s.started = true;
-            return s.held;
-        }
         case 10: return clampBi (x * (1.0f + 7.0f * m));    // Clipper: Gain up to ×8 into the ±1 clip
-        case 11:                                             // Fade In: the LFO fades in over Ramp (0…20 s) after the note starts
-            return m <= 0.0f ? x : x * std::min (1.0f, age / (20.0f * m));
+        case 11:                                             // Fade In: from the unipolar LFO to the whole one over Ramp (0…5 s)
+        {
+            if (m <= 0.0f)
+                return x;
+            const auto g = std::min (1.0f, age / (5.0f * m));
+            return g * x + (1.0f - g) * (x * 0.5f + 0.5f);
+        }
         case 12:                                             // Fade Out: the LFO, unipolar, fades out over Ramp (0…30 s)
             return (x * 0.5f + 0.5f) * std::max (0.0f, 1.0f - age / (0.005f + 30.0f * m));
-        case 13:                                             // Slew Down / Up / Up & Down: the falls / rises / both limited (Slope:
-        case 14:                                             // 0 = none, 1 = a full ±1 swing takes 2 s)
-        case 15:
+        case 13:                                             // Slew Down / Up: the falls / rises limited (Slope: 0 = none,
+        case 14:                                             // 1 = a full ±1 swing takes 2 s)
         {
             if (! s.started)
                 s.y = x, s.started = true;
