@@ -2877,6 +2877,13 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--round190xhshot"))
+        {
+            // LYNX --round190xhshot <prefix> (round 190xh): Analyse sample naming an unsure key, 100 % and 150 %
+            setApplicationReturnValue (runRound190xhShot (args[args.indexOf ("--round190xhshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round190vgtest"))
         {
             // LYNX --round190vgtest report.txt (round 190vg, 0.1.34 block D: the Tools guide, Show me and the tour of the main
@@ -24417,6 +24424,7 @@ private:
 #include "Round190veCheck.inc" // round 190ve (rollup 0.1.34): JUCE fix 66, the arrow keys scroll a long menu
 #include "Round190vgCheck.inc" // round 190vg (0.1.34 block D): the Tools guide, Show me and the tour of the main windows
 #include "Round190vjCheck.inc" // round 190vj (0.1.34 block C): the Analyse sample panel, Recent downloads, Get from a link
+#include "Round190xhCheck.inc" // round 190xh (0.1.35): Analyse sample naming an unsure key (--round190xhshot)
 #include "Round190voCheck.inc" // round 190vo (rollup 0.1.34): Save a copy for LYNX SHARE 0.1.33
 #include "Round190vkCheck.inc" // round 190vk (issue #398): Diptych, the dimension chorus
 #include "Round190uvCheck.inc" // round 190uv: #393 every text naming a key shows the platform's key

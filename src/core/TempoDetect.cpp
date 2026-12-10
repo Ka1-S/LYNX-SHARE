@@ -275,22 +275,32 @@ Result detect (const float* left, const float* right, std::size_t frames, double
                    + w.full1 * at (r, p) / r0 + w.low1 * at (rl, p) / rl0 + w.half * at (r, p * 0.5) / r0 + w.low2 * at (rl, p * 2.0) / rl0
                    + w.lowHalf * at (rl, p * 0.5) / rl0 + w.lowThird * at (rl, p * 1.5) / rl0 + w.backbeat * backbeat + w.octave2 * octaves * octaves;
     }
-    // 3. the best candidate in the range asked for (none there: the best one, its octaves folded into the range)
-    std::size_t best = candidates.size();
-    for (std::size_t c = 0; c < candidates.size(); ++c)
-        if (candidates[c] >= minBpm * 0.995 && candidates[c] <= maxBpm * 1.005 && (best == candidates.size() || value[c] > value[best]))
-            best = c;
-    double bpm = 0.0;
-    if (best < candidates.size())
-        bpm = candidates[best];
-    else
+    // 3. the best candidate; outside the range asked for, its octave in the range (the same pulse, counted twice as fast
+    //    or half as fast: 75 BPM with off-beat hats is 150 in 90-180); a range narrower than an octave that misses it:
+    //    the best candidate in the range, else the best one folded towards it
+    const auto inRange = [&] (double t) { return t >= minBpm * 0.995 && t <= maxBpm * 1.005; };
+    auto best = (std::size_t) (std::max_element (value.begin(), value.end()) - value.begin());
+    double bpm = candidates[best];
+    if (! inRange (bpm))
     {
-        best = (std::size_t) (std::max_element (value.begin(), value.end()) - value.begin());
-        bpm = candidates[best];
-        while (bpm < minBpm)
-            bpm *= 2.0;
-        while (bpm > maxBpm)
-            bpm *= 0.5;
+        auto folded = bpm;
+        while (folded < minBpm * 0.995)
+            folded *= 2.0;
+        while (folded > maxBpm * 1.005)
+            folded *= 0.5;
+        if (inRange (folded))
+            bpm = folded;
+        else
+        {
+            std::size_t inside = candidates.size();
+            for (std::size_t c = 0; c < candidates.size(); ++c)
+                if (inRange (candidates[c]) && (inside == candidates.size() || value[c] > value[inside]))
+                    inside = c;
+            if (inside < candidates.size())
+                best = inside, bpm = candidates[inside];
+            else
+                bpm = folded < minBpm ? folded * 2.0 : folded;
+        }
     }
     // how sure: the candidates' softmax share of this tempo (within 4 %)
     {

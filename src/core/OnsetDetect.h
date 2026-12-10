@@ -19,6 +19,10 @@ struct Options
     double minGapSeconds = 0.03;   // two onsets at least this far apart
     features::FluxOptions flux;
     double leadSeconds = 0.002;    // each onset placed this much before the attack (a slice keeps its whole attack)
+    // (round 190xh) each onset moved to where its attack begins in the samples: within half an analysis window of the
+    // curve's peak, the loudest moment, then back to where the level rises past `refineRise` of the way from the floor
+    // before it (0: off; the curve's own timing then, which runs early on the first hit after a silence)
+    double refineRise = 0.35;
 };
 
 struct Onset
