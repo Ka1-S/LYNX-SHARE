@@ -268,6 +268,12 @@ double glueRatio (int index) noexcept
     static constexpr double r[3] { 2.0, 4.0, 10.0 };
     return r[std::clamp (index, 0, 2)];
 }
+GlueStatic glueStatic (int index) noexcept
+{
+    // [MEASURED 190cz z2 / z3, the 190xs triage's fit of a soft knee to Live's 1 kHz stair (peak dBFS), rms 0.02 … 0.22 dB]
+    static constexpr GlueStatic g[3] { { -6.5, 2.3, 30.0 }, { 1.25, 4.5, 10.0 }, { 3.9, 11.0, 3.5 } };
+    return g[std::clamp (index, 0, 2)];
+}
 double compressorLookaheadMs (int index) noexcept
 {
     static constexpr double ms[3] { 0.0, 1.0, 10.0 };
@@ -337,14 +343,18 @@ bool glueToCrest (const Element& device, EffectSlot& slot, Notes& notes, SideInp
     p[revision] = 0.0f; // round 190kw: this map was measured on the fitted laws (revision 0)
     p[style] = styleValue (Style::bus);
     p[voicing] = 0.0f;
-    p[threshold] = linValue (manual (device, "Threshold", 0.0), -60.0, 0.0); // [DATA: −40 … 0 dB]
-    p[ratio] = ratioValue (glueRatio ((int) manual (device, "Ratio", 1)));
+    // round 190xx: Glue's static curve per ratio button (glueStatic: Live's threshold offset, effective ratio and knee;
+    // before: the button's ratio, the set threshold and a hard knee: 2:1 up to 6.2 dB short of Live's reduction, 10:1
+    // 3.3 dB over). Crest's Bus style is that curve (Giannoulis' knee, no offset), so the values go in as they are
+    const auto glue = glueStatic ((int) manual (device, "Ratio", 1));
+    p[threshold] = linValue (manual (device, "Threshold", 0.0) + glue.thresholdOffsetDb, -60.0, 0.0); // [DATA: −40 … 0 dB]
+    p[ratio] = ratioValue (glue.ratio);
     p[attack] = attackValue (glueAttackMs ((int) manual (device, "Attack", 3)));
     const auto releaseIndex = (int) manual (device, "Release", 3);
     p[autoRelease] = releaseIndex >= 6 ? 1.0f : 0.0f;
     p[release] = releaseValue (releaseIndex >= 6 ? 600.0 : glueReleaseMs (releaseIndex));
     p[range] = linValue (glueRangeDb (manual (device, "Range", 70.0)), 0.0, 60.0);
-    p[knee] = 0.0f;
+    p[knee] = linValue (glue.kneeDb, 0.0, 72.0);
     p[output] = linValue (manual (device, "Makeup", 0.0), -36.0, 36.0); // [DATA: 0 … 20 dB]
     p[autoGain] = 0.0f;
     p[mix] = unit (manual (device, "DryWet", 1.0));
@@ -573,9 +583,8 @@ bool reverbToAtrium (const Element& device, EffectSlot& slot, Notes& notes)
     if ((int) manual (device, "HighFilterType", 0) != 0)
         notes.approximated.push_back ("high filter as a low pass (Atrium damps with a decay multiplier)");
     // [MEASURED 190cz r00–r03: Live's tail energy grows with Decay, −16.7 / −11.5 / −8.3 dB at 1 / 2.5 / 5 s (fully
-    // wet); Atrium's stays at −3.7 dB; Atrium has no wet level of its own]
-    if (manual (device, "MixDirect", 0.55) > 0.0)
-        notes.approximated.push_back ("wet level (Atrium's fully wet tail is louder than Live's: measured +13 / +8 / +4.5 dB at Decay 1 / 2.5 / 5 s)");
+    // wet); Atrium's stays at −3.7 dB] → round 190xx: Atrium's Live law (hidden liveLaw) trims the wet level with Decay
+    p[(std::size_t) verbs::atrium::liveLaw] = 1.0f;
     return true;
 }
 
@@ -657,7 +666,9 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
         t.approximate = true;
         ok = glueToCrest (device, t.slot, t.notes, t.side);
         t.sideParam = scExternal;
-        link ("Threshold", threshold, [] (double db) { return linValue (db, -60.0, 0.0); });
+        link ("Threshold", threshold, [offset = glueStatic ((int) manual (device, "Ratio", 1)).thresholdOffsetDb] (double db) {
+            return linValue (db + offset, -60.0, 0.0);
+        });
         link ("Makeup", output, [] (double db) { return linValue (db, -36.0, 36.0); });
         link ("Range", range, [] (double db) { return linValue (glueRangeDb (db), 0.0, 60.0); });
         link ("DryWet", mix, [] (double v) { return unit (v); });
@@ -1018,8 +1029,11 @@ SimplerResult applySimpler (const Element& device, ChannelDef& channel, double b
         notes.dropped.push_back ("Spread");
     if (manual (device, "VolumeAndPan/PanoramaRnd", 0.0) != 0.0)
         notes.dropped.push_back ("random pan");
-    // (velocity > volume is LYNX's own fixed law: listed once per device)
-    notes.approximated.push_back ("velocity sensitivity (LYNX's own velocity law)");
+    // round 190xx: Vel > Vol through the sampler's Live law (SamplerSettings::liveVelVol) [MEASURED 190ug s14 at 100 %;
+    // DOC at 0 %]; the amounts between follow the assumed form (listed)
+    s.liveVelVol = (float) std::clamp (manual (device, "VolumeAndPan/VolumeVelScale", 0.35), 0.0, 1.0);
+    if (s.liveVelVol > 0.001f && s.liveVelVol < 0.999f)
+        notes.approximated.push_back ("velocity sensitivity between 0 and 100 % (Live's law measured at 100 %)");
 
     // The part's region, as fractions of the file (a single sample only: zones play whole files)
     const auto partStart = part.number ("SampleStart", 0), partEnd = part.number ("SampleEnd", frames);

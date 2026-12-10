@@ -182,6 +182,7 @@ double filterQOfResonance (double resonance, bool legacy) noexcept
 float filterTypeValue (int type) noexcept { return ((float) std::clamp (type, 0, 2) + 0.5f) / 3.0f; }
 float filterCutoffValue (double hz) noexcept { return logValue (hz, 20.0, 20000.0); }
 float filterQValue (double q) noexcept { return logValue (q, 0.5, 12.0); }
+float filterQValueLive (double q) noexcept { return logValue (q, 0.5, 48.0); }
 float lofiRateValue (double hz) noexcept
 {
     const auto hold = 44100.0 / std::clamp (hz, 1.0, 44100.0); // samples held
@@ -306,8 +307,10 @@ bool delayToEchoform (const Element& device, const Context& context, Translated&
     p[freeze] = onOff (manualBool (device, "Freeze", false));
     if (manualBool (device, "Filter_On", false))
     {
+        // round 190xx: Echoform's Live filter (hidden liveFilter): the cuts as Live's 2nd-order Butterworth pair at their
+        // labelled Hz (before: one-pole cuts, the high cut at about half its label; listed)
         echoBandPass (out, manual (device, "Filter_Frequency", 1000.0), manual (device, "Filter_Bandwidth", 8.0));
-        out.notes.approximated.push_back ("filter (the band-pass as a low cut and a high cut)");
+        p[liveFilter] = 1.0f;
     }
     else
     {
@@ -529,24 +532,20 @@ bool autoFilterToFilter (const Element& device, Translated& out)
     // resonance → Q [MEASURED 190cz: both tags are cookbook biquads at the cutoff, Q = 0.5 + 2x / (1 − x); low, high and
     // band pass share it; Q does not depend on the cutoff]
     const auto legacy = ! newer;
-    put (newer ? "Filter_Resonance" : "Resonance", 2, [legacy] (double r) { return filterQValue (filterQOfResonance (r, legacy)); }, 0.0);
+    // round 190xx: the Filter's Live law (hidden filterLiveLaw): Q up to 48, the band pass peaking at Q, the Output gain
+    p[filterLiveLaw] = 1.0f;
+    put (newer ? "Filter_Resonance" : "Resonance", 2, [legacy] (double r) { return filterQValueLive (filterQOfResonance (r, legacy)); }, 0.0);
     if (newer)
         put ("DryWet", 3, [] (double v) { return unit (v); }, 1.0);
     else
         p[3] = 1.0f;
-    const auto resonance = manual (device, newer ? "Filter_Resonance" : "Resonance", 0.0);
-    const auto q = filterQOfResonance (resonance, legacy);
-    if (q > 12.005)
-        out.notes.approximated.push_back (text ("resonance %.2f as Q 12 (Live: Q %.1f; the Filter reaches 12)", resonance, q));
-    // the band pass: Live's peaks at its Q (the cookbook "constant skirt" form, +7.92 dB at 0.5), the Filter's at 0 dB
-    // [MEASURED 190cz a07 / b07]
-    if (type == 2)
-        out.notes.approximated.push_back (text ("band pass %.1f dB lower (Live's band pass peaks at its Q, the Filter's at 0 dB)", dbOfGain (std::min (q, 12.0))));
-    // Output [MEASURED 190cw r18, 190cz a05: a linear gain, 0.5 = −6.02 dB, 0.25 = −12.04 dB at every frequency; DATA: 1
-    // in every saved device]
-    const auto outputGain = newer ? manual (device, "Output", 1.0) : 1.0;
-    if (std::abs (outputGain - 1.0) > 1.0e-3)
-        out.notes.dropped.push_back (text ("output gain %.1f dB", dbOfGain (outputGain)));
+    // the band pass: Live's peaks at its Q (the cookbook "constant skirt" form, +7.92 dB at 0.5) [MEASURED 190cz a07 / b07]:
+    // the law's band pass. Output [MEASURED 190cw r18, 190cz a05: a linear gain, 0.5 = −6.02 dB, 0.25 = −12.04 dB at every
+    // frequency; DATA: 1 in every saved device; 0 … 2 assumed]: the law's gain, Output / 2
+    if (newer)
+        put ("Output", filterLiveGain, [] (double v) { return (float) std::clamp (v * 0.5, 0.0, 1.0); }, 1.0);
+    else
+        p[filterLiveGain] = 0.5f;
     // (190ed) the LFO, the envelope follower and its side chain: autoFilterModulation (lot 3) — a Peak Controller linked
     // to the cutoff, or the importer's line where no link can be made
     // (round 190fm) the drive and the circuit: autoFilterDrive (lot 4), after the modulation

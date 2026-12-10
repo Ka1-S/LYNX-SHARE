@@ -1186,7 +1186,9 @@ void autoFilterDrive (const Element& device, Translated& out)
 {
     namespace em = mixsuite::ember;
     const auto newer = device.name() == "AutoFilter2";
-    const auto driveDb = newer ? 24.0 * std::clamp (manual (device, "Filter_Drive", 0.0), 0.0, 1.0) : std::clamp (manual (device, "Drive", 0.0), 0.0, 24.0);
+    // (round 190xx) Filter_Drive is about 36 dB per unit [MEASURED 190ug s5 w1, one point (0.1905, circuit 2): Live's net
+    // −0.61 dB = Output −7.50 dB + drive +6.89 dB; 24 dB per unit before]
+    const auto driveDb = newer ? 36.0 * std::clamp (manual (device, "Filter_Drive", 0.0), 0.0, 1.0) : std::clamp (manual (device, "Drive", 0.0), 0.0, 24.0);
     const auto circuit = (int) manual (device, newer ? "Filter_Circuit" : "CircuitLpHp", 0);
     if (driveDb < 0.05)
     {

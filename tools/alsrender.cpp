@@ -3,7 +3,12 @@
 // "<prefix> <track name>.wav", the song from its start for `seconds`.
 // Usage: alsrender set.als out-folder [prefix] [seconds] [track-name-filter]
 // LYNX_BLOCK=n: block size (default 256). Prints each channel's instrument kind and the render time per track.
+// Round 190xx (the 190xs triage's H1 / H2): only the inserts the track's channel reaches run (their own and those its
+// sends feed: Live's per-track export hears no other track's effects; before, a self-generating effect such as Platter's
+// crackle on any track leaked into every render) and the song's delay compensation is trimmed at the start (before:
+// every track started late by the set's total latency, 55 samples in z1, 4096 in k1). LYNX_ALS_OLD=1: as before.
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -74,6 +79,28 @@ int main (int argc, char** argv)
         auto solo = *song;
         for (std::size_t j = 0; j < solo.channels.size(); ++j)
             solo.channels[j].muted = j != c;
+        const bool old = std::getenv ("LYNX_ALS_OLD") != nullptr;
+        if (! old)
+        {
+            // the inserts this channel reaches: its own, the ones its inserts send to, and Master
+            std::vector<bool> reached (solo.mixer.size(), false);
+            std::vector<int> todo { std::clamp (solo.channels[c].mixerTrack, 0, (int) solo.mixer.size() - 1) };
+            while (! todo.empty())
+            {
+                const auto t = todo.back();
+                todo.pop_back();
+                if (t < 0 || t >= (int) solo.mixer.size() || reached[(std::size_t) t])
+                    continue;
+                reached[(std::size_t) t] = true;
+                for (const auto& s : solo.mixer[(std::size_t) t].sends)
+                    todo.push_back (s.target);
+                if (solo.mixer[(std::size_t) t].toMaster)
+                    todo.push_back (0);
+            }
+            for (std::size_t t = 0; t < solo.mixer.size(); ++t)
+                if (! reached[t])
+                    solo.mixer[t].effects.clear();
+        }
         std::int64_t songTicks = 0;
         solo = lynx::makeExportSong (solo, true, (std::int64_t) std::ceil (lynx::ticksPerSample (solo.bpm, rate) * rate), songTicks);
         lynx::RackState::Factories factories;
@@ -81,19 +108,23 @@ int main (int argc, char** argv)
         auto state = lynx::RackState::build (solo, nullptr, rate, factories);
         lynx::RackRenderer renderer;
         renderer.prepare (rate, std::max (2048, block));
-        std::vector<float> l (total), r (total);
+        const auto trim = old ? (std::size_t) 0 : (std::size_t) std::max (0, state->pdc.total);
+        const auto frames = total + trim;
+        std::vector<float> l (frames), r (frames);
         const auto tps = lynx::ticksPerSample (solo.bpm, rate);
         double tick = 0.0;
         const auto t0 = std::chrono::steady_clock::now();
-        for (std::size_t pos = 0; pos < total; pos += (std::size_t) block)
+        for (std::size_t pos = 0; pos < frames; pos += (std::size_t) block)
         {
-            const auto n = (int) std::min<std::size_t> ((std::size_t) block, total - pos);
+            const auto n = (int) std::min<std::size_t> ((std::size_t) block, frames - pos);
             renderer.process (state.get(), tick < (double) songTicks, tick, n, l.data() + pos, r.data() + pos);
             tick += n * tps;
         }
         const auto ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count();
         std::printf ("%-44s kind %3d  %.1f ms (%.2f %% of real time)\n", name.c_str(), (int) song->channels[c].instrument, ms,
                      100.0 * ms / (seconds * 1000.0));
+        l.erase (l.begin(), l.begin() + (std::ptrdiff_t) trim);
+        r.erase (r.begin(), r.begin() + (std::ptrdiff_t) trim);
         writeWav (out + "/" + prefix + " " + name + ".wav", l, r, rate);
     }
     return 0;

@@ -67,6 +67,9 @@ const char* hiddenEffectParamName (EffectKind kind, int index) noexcept;
 // round 190mg: Compressor's hidden law (after its named parameters; saved only while non-zero): 1 = the vintage voicing's
 // Renaissance law (core/VoiceMatch.h progcomp::Renaissance), set only by the Renaissance Compressor translator
 constexpr int compressorRenLaw = 20;
+// round 190xx: Filter's Live Auto Filter law (hidden after its named parameters, saved while non-zero; set only by the
+// Auto Filter translator): [5] 1 = on (Q 0.5 … 48, the band pass peaking at its Q, the output gain), [6] Output / 2
+constexpr int filterLiveLaw = 5, filterLiveGain = 6;
 // round 190mm (sub-round dyn): the one-knob vocal compressor's law (core/RenDynamics.h rendyn::Vox; 1 = on, set only by
 // the Renaissance Vox translator) and its own values, hidden and saved while non-zero: the gate (0 = off, else −80 … 0 dB),
 // the gate's release (10 … 250 ms) and the output gain (0 … −36 dB); its threshold knob is Threshold [0]

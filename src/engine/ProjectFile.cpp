@@ -2337,6 +2337,8 @@ juce::var channelToVar (const ChannelDef& c)
             sampler->setProperty ("useLoopPoints", false);
         if (c.sampler.flVelocityLaw)
             sampler->setProperty ("flVelocityLaw", true);
+        if (c.sampler.liveVelVol >= 0.0f) // round 190xx
+            sampler->setProperty ("liveVelVol", (double) c.sampler.liveVelVol);
         if (c.sampler.clipNoteLegacy) // round 190lq: an audio clip channel's notes on LYNX's pre-0.1.30 law
             sampler->setProperty ("clipNoteLegacy", true);
         if (c.sampler.declickMode != 0)
@@ -2744,6 +2746,7 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
         }
         def.sampler.useLoopPoints = (bool) s.getProperty ("useLoopPoints", true);
         def.sampler.flVelocityLaw = (bool) s.getProperty ("flVelocityLaw", false);
+        def.sampler.liveVelVol = s.hasProperty ("liveVelVol") ? juce::jlimit (0.0f, 1.0f, (float) (double) s.getProperty ("liveVelVol")) : -1.0f;
         def.sampler.clipNoteLegacy = (bool) s.getProperty ("clipNoteLegacy", false);
         def.sampler.declickMode = juce::jlimit (0, 5, (int) s.getProperty ("declickMode", 0));
         def.sampler.stretchMul = juce::jlimit (-20000, 20000, (int) s.getProperty ("stretchMul", 0));

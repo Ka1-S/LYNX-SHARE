@@ -201,6 +201,8 @@ constexpr int revision = paramCount; // round 190it, hidden (no control, saved w
 constexpr int reaLaw = paramCount + 1; // round 190ls, hidden (read only with the engine law and revision 1): 1 = the
                                        //   ValhallaRoom role on the dense late tank (32 lines, the reference's count, static REA)
                                        //   with its laws refitted (new instances, translated states); 0 = revision 1 as before
+constexpr int liveLaw = paramCount + 2; // round 190xx, hidden (saved while non-zero; set only by the Live Reverb translator):
+                                       //   1 = the wet level follows Decay as Live's; 0 = as before
 constexpr int typeCount = 12;
 const char* typeName (int index) noexcept;
 double decaySec (float v) noexcept;

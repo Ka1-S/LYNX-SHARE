@@ -1479,11 +1479,17 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& params, double) noexcept override
     {
-        if (params[0] != last[0] || params[1] != last[1] || params[2] != last[2] || params[4] != last[4])
+        if (params[0] != last[0] || params[1] != last[1] || params[2] != last[2] || params[4] != last[4]
+            || params[filterLiveLaw] != last[filterLiveLaw])
         {
             const auto wasSteep = filterSteep (last[4]);
             last = params;
-            const auto q = filterQ (params[2]);
+            // round 190xx: Live's Auto Filter law (hidden [filterLiveLaw], set only by its translator): Q 0.5 … 48 where
+            // the Filter stops at 12 (Live's resonance 1.0 is Q 35.8), and its band pass is the cookbook "constant skirt"
+            // one, peaking at Q [MEASURED 190cz a07 / b07: Live = this Filter × Q, residual −92 / −99 dB]
+            live = params[filterLiveLaw] >= 0.5f;
+            const auto q = live ? (double) logRange (params[2], 0.5f, 48.0f) : (double) filterQ (params[2]);
+            skirt = live && filterType (params[0]) == 2 ? (float) q : 1.0f;
             biquad.filter (sampleRate, filterType (params[0]), filterHz (params[1]), q);
             steep = filterSteep (params[4]);
             if (steep)
@@ -1496,6 +1502,20 @@ public:
         }
 
         const auto mix = params[3];
+        if (live)
+        {
+            // (Live's law) the band pass's peak and the Output knob [MEASURED 190cw r18, 190cz a05: a linear gain, 0.25 =
+            // −12.04 dB at every frequency] after the mix ([filterLiveGain] = Output / 2)
+            const auto out = 2.0f * params[filterLiveGain];
+            for (int i = 0; i < n; ++i)
+            {
+                const auto wl = steep ? second.process (biquad.process (l[i], 0), 0) : biquad.process (l[i], 0);
+                const auto wr = steep ? second.process (biquad.process (r[i], 1), 1) : biquad.process (r[i], 1);
+                l[i] = (l[i] + (skirt * (float) wl - l[i]) * mix) * out;
+                r[i] = (r[i] + (skirt * (float) wr - r[i]) * mix) * out;
+            }
+            return;
+        }
 
         if (steep)
         {
@@ -1519,7 +1539,8 @@ public:
 private:
     double sampleRate = 44100.0;
     Biquad biquad, second;
-    bool steep = false;
+    bool steep = false, live = false;
+    float skirt = 1.0f;
     EffectParams last {};
     int tail = -1;
 };
@@ -4375,6 +4396,12 @@ const EffectInfo& effectInfoOf (EffectKind kind)
 
 std::string formatEffectParam (EffectKind kind, int param, float v, double bpm, const EffectParams& context)
 {
+    if (kind == EffectKind::filter && param == 2 && context[(std::size_t) filterLiveLaw] >= 0.5f) // round 190xx: Live's Q range
+    {
+        char text[32];
+        std::snprintf (text, sizeof (text), "Q %.2f", logRange (v, 0.5f, 48.0f));
+        return text;
+    }
     if (kind == EffectKind::pocketCompressor && param == 4) // round 189h: FLM's Level reads 20 dB less with Auto gain on
         return pocket::compressorLevelText (v, context[6] >= 0.5f);
     if (kind == EffectKind::ridgeStrip && param == mixsuite::ridge::driveAmount) // round tp172c6: the model's own dial

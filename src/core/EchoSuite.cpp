@@ -1299,6 +1299,8 @@ public:
         }
         steep.reset();
         lofiLp.reset();
+        liveHp.reset();
+        liveLp.reset();
         recChain.reset(); // round 190dl
         fbChain.reset();
         tapeEnv = tapeEnvAt = 0.0;
@@ -1488,6 +1490,12 @@ private:
         // round 190dl: the measured tape stage (Law = Measured, the Tape character without a voicing)
         measuredTape = md == Mode::tape && p[engineLaw] >= 0.5f;
         configure (md, tL, ageV, eraOf (p[era]));
+        liveCut = p[liveFilter] >= 0.5f; // round 190xx: Live's Delay filter
+        if (liveCut)
+        {
+            liveHp.filter (sr, 1, lowCutHz (p[lowCut]), 0.70710678118654752);
+            liveLp.filter (sr, 0, highCutHz (p[highCut]), 0.70710678118654752);
+        }
         for (auto& c : ch)
         {
             c.lowCut.set (lowCutHz (p[lowCut]), sr);
@@ -1870,7 +1878,7 @@ private:
                 }
                 else if (! (lineLawOn && md == Mode::clean && ageV <= 0.0f && driveGain <= 1.0f)) // round 190kw: a clean line
                     u = character (s, c, u, md, ageV, driveGain);
-                u = s.highCut.lp (s.lowCut.hp (u));
+                u = liveCut ? liveLp.process (liveHp.process (u, c), c) : s.highCut.lp (s.lowCut.hp (u));
                 if (loopEq) // round 144: the loop EQ shapes every repeat again
                     u = eqTreble.process (eqMid.process (eqBass.process (u, c), c), c);
                 if (lofiOn)
@@ -2801,6 +2809,8 @@ private:
     std::array<SecondLoop, 2> bpath;
     std::array<Biquad, 4> loopQB {};
     Biquad eqBassB, eqMidB, eqTrebleB;
+    Biquad liveHp, liveLp; // round 190xx (liveFilter)
+    bool liveCut = false;
     Butter8 lofiLpB, multLpB1, multLpB2;
     double compEnvB[2] {};
     std::array<Biquad, 6> pairQ {};

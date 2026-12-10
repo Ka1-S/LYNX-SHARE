@@ -464,7 +464,8 @@ struct Patch
     double lfoAttack = 0, lfoInc = 0, lfoP13 = 0, lfoPitch = 0, vib = 0, vibInc = 0, vibR = 0;
     int unison = 1;
     double uniGain = 1, uniS = 0, uniPhase = 0, phRand = 0, kamp = 0;
-    double hostEv5 = 1.0, hostEv4 = 0.0; // host answers to voice events 5 / 4 (FL's not observed; the reference's 1 and 0)
+    double hostEv4 = 0.0; // host answer to voice event 4 (FL's not observed; the reference's 0). Event 5: the note's own
+                          // release factor (round 190xx, Envelope::release)
     double pluckT = -1, pluckNum = 0;
     int pluckStart = 0;
     double porta = 0, trem = 0, tremInc = 0, tremS = 0, maxStep = 0;
@@ -691,6 +692,7 @@ struct AmpEnv
     double fs = 44100.0, slope = 0.0, last = 0.0, lastOut = 1.0;
     long long n30 = 0, cnt = 1, end = 0;
     int state = 1;
+    double relFactor = 1.0;
 
     void start (const Patch& patch, double vel, double variation) noexcept
     {
@@ -720,10 +722,11 @@ struct AmpEnv
         lastOut = 1.0;
     }
 
-    void release() noexcept
+    // factor: FL's answer to voice event 5 (the release time's factor when Release velocity, p30, is on), the note's
+    void release (double factor = 1.0) noexcept
     {
         if (state < 6)
-            state = 6, end = -1;
+            state = 6, end = -1, relFactor = factor;
     }
 
     void kill() noexcept // the 30 ms declick fade, after which the record is removed
@@ -743,7 +746,7 @@ struct AmpEnv
                 if (end == -1)
                 {
                     out.setN ((double) n30);
-                    dec.setN (P->R * (P->p[30] > 0 ? P->hostEv5 : 1.0));
+                    dec.setN (P->R * (P->p[30] > 0 ? relFactor : 1.0));
                 }
                 else if (state < 9)
                 {
@@ -1148,7 +1151,8 @@ public:
         return index;
     }
 
-    void noteOff (int index) noexcept
+    // releaseFactor: the release time's factor of the note's release velocity (Release velocity on, p30)
+    void noteOff (int index, double releaseFactor = 1.0) noexcept
     {
         auto& nt = notes[(std::size_t) index];
         nt.released = true;
@@ -1188,7 +1192,7 @@ public:
             }
         }
         for (int k = 0; k < nt.count; ++k)
-            releaseRecord (records[(std::size_t) nt.records[(std::size_t) k]]);
+            releaseRecord (records[(std::size_t) nt.records[(std::size_t) k]], releaseFactor);
         if (nt.stamped)
             nt.stamp = N + std::numeric_limits<long long>::min();
         if (nt.count == 0)
@@ -1627,9 +1631,9 @@ private:
         v.lf0 = v.f0 = v.pos = v.ph70 = v.phPh = 0.0;
     }
 
-    void releaseRecord (Record& v) noexcept
+    void releaseRecord (Record& v, double releaseFactor = 1.0) noexcept
     {
-        v.env.release();
+        v.env.release (releaseFactor);
         if (P.pluckT >= 0.0 && (P.p[35] == 0 || v.env.state > 5))
             v.pluckOn = true, v.pluckCnt = std::max<long long> (v.pluckCnt, 0);
         if (v.feInc > 0.0)
@@ -2385,6 +2389,7 @@ public:
         rebuild();
         engine.reset();
         songTicks = -1.0;
+        preRollDue = true;
     }
 
     void configure (const ChannelDef& channel, double bpm) noexcept override
@@ -2397,6 +2402,8 @@ public:
         s.pitchCents = channel.sampler.pitch * 100.0f;
         noteModulation.store (channel.engineRev >= 6);
         reportsLatency.store (channel.engineRev >= 10);
+        preRoll.store (channel.engineRev >= 11);
+        relVelocity.store (channel.engineRev >= 11);
         const auto& mp = channel.modelParams;
         if (mp.size() > (std::size_t) harmlessCompIndex)
         {
@@ -2492,9 +2499,17 @@ public:
     {
         take();
         // (round 190ej: the note's own; FL's Harmless plays on the other note of the key [EXEC: /R render])
+        // round 190xx (ChannelDef::engineRev 11 on): with Release velocity on (p30) the note's release velocity scales the
+        // release time as FL's answer to voice event 5 does, 2 - 2 x release (0 / 16 / 32 / 64 / 96 / 128 of FL's byte:
+        // 2, 1.75, 1.5, 1, 0.5, 0; FL's /R renders: the release down 40 dB after 490 / 420 / 370 / 240 / 130 / 40 ms,
+        // 240 ms with p30 off). Before: 1 for every note, as a note released at the default 64
+        const auto factor = relVelocity.load() ? 2.0 - 2.0 * (double) std::clamp (nextRelease, 0.0f, 1.0f) : 1.0;
+        nextRelease = 0.5f;
         if (const auto i = engine.findHeld (key, endingNoteId()); i >= 0)
-            engine.noteOff (i);
+            engine.noteOff (i, factor);
     }
+
+    void setNextNoteRelease (float velocity) noexcept override { nextRelease = std::isfinite (velocity) ? velocity : 0.5f; }
 
     void allNotesOff() noexcept override { engine.allNotesOff(); }
 
@@ -2531,6 +2546,22 @@ public:
         sinceTicks += n;
         if (n <= 0)
             return;
+        // round 190xx (ChannelDef::engineRev 11 on): FL's render runs the plugin 256 samples before the song's first one
+        // (its sample counter, the LFO / vibrato / phaser phases and the rack: the 7 notes of Default and Boulder each equal
+        // FL's after a shift of -558 … 369 samples without it, at shift 0 with it; Basic Organ corr 0.69 -> 0.96). Before:
+        // the song started on a fresh plugin
+        if (preRollDue)
+        {
+            preRollDue = false;
+            if (preRoll.load())
+                for (int done = 0; done < flPreRoll; done += Engine::maxHostBlock)
+                {
+                    const auto m = std::min (Engine::maxHostBlock, flPreRoll - done);
+                    engine.G.advance (engine.P, m);
+                    engine.N += m;
+                    engine.rack.advance (m);
+                }
+        }
         if (engine.idle() && engine.rack.quiet())
         {
             // nothing sounds: only the plugin-wide phases and counters run (the rack's included)
@@ -2620,6 +2651,11 @@ private:
     // round 190xs (ChannelDef::engineRev 10 on): the rack compressor's latency goes to the host, which compensates it as FL
     // does (FL's /R renders start 88 / 153 samples earlier than LYNX's with compression type 1 / 2: Venise, Boulder…)
     std::atomic<bool> reportsLatency { false };
+    std::atomic<bool> preRoll { false };
+    std::atomic<bool> relVelocity { false };
+    float nextRelease = 0.5f; // (audio thread: the next noteOff's release velocity, 0…1)
+    static constexpr int flPreRoll = 256; // [EXEC 190xx: FL /R renders of the bank presets against LYNX's, per-note shifts]
+    bool preRollDue = true; // (audio thread: set by prepare(), taken by the first render)
     std::atomic<int> rackLatency { 0 };
     LiveChannelPitch live; // (audio thread)
 

@@ -72,7 +72,11 @@ struct Ogun
         for (int k : { 43, 44, 45, 46, 47, 48 })
             P[(std::size_t) k] = 32768;
         P[52] = 12, P[54] = 2; // richness (4095 partials), quality
-        P[62] = 0x1ae, P[63] = 0;
+        // P62 holds the packed flag bytes +0x224…+0x227 (ALT DECAY, normalise, 1/sqrt(h)) and P63 is Magic dust (0…1000,
+        // FL's default 430: REA_rodada57 §1.4). Round 190xx: the two were swapped (0x1ae = 430 landed in P62, so ALT DECAY
+        // was on in every bank preset and Autogun's Magic Dust stage never ran). byte (0x225, 1) below makes P62 0x100,
+        // the value of FL's own Ogun states
+        P[62] = 0, P[63] = 430;
     }
     void byte (int pluginOffset, int v)
     {
@@ -135,15 +139,16 @@ struct Ogun
     }
 };
 
-// Autogun plays the same state at a quarter of the level: its bank is written 12 dB louder, as far as the knob goes
-thread_local double extraDb = 0.0;
+// Autogun plays the same state at a quarter of the level, then its Magic Dust stage: its bank has trims of its own
+// (BankTrims.inc rows "Autogun", round 190xx), as loud as the level knob goes
+thread_local const char* trimEngine = "Ogun";
 
 Preset make (const char* name, const char* category, const std::function<void (Ogun&)>& design, std::vector<std::string> tags = {})
 {
     Ogun o;
     design (o);
-    // (the level knob's law: (3^(v / 128) - 1) / 2)
-    o.P[0] = (int) std::lround (std::clamp (128.0 * std::log (((std::pow (3.0, o.P[0] / 128.0) - 1.0) * std::pow (10.0, (trimDb ("Ogun", name) + extraDb) / 20.0)) + 1.0) / std::log (3.0), 1.0, 128.0));
+    // (the level knob's law: (3^(v / 128) - 1) / 2, 0 … 256 = up to +12 dB; round 190xx: the clamp stopped at 128, 0 dB)
+    o.P[0] = (int) std::lround (std::clamp (128.0 * std::log (((std::pow (3.0, o.P[0] / 128.0) - 1.0) * std::pow (10.0, trimDb (trimEngine, name) / 20.0)) + 1.0) / std::log (3.0), 1.0, 256.0));
     Preset p;
     p.name = name;
     p.category = category;
@@ -191,13 +196,17 @@ std::vector<Preset> ogunBank()
 // Autogun is Ogun's engine on the same state (REA_rodada57), at a quarter of its level: the same sounds, the level knob up
 std::vector<Preset> autogunBank()
 {
-    extraDb = 12.0;
+    // (round 190xx) two levels per preset: with FL's SG.dat the Magic Dust stage adds its loudness (about 7 dB), without
+    // it the stage is skipped: each is trimmed to the bank's level
+    trimEngine = "Autogun";
     auto bank = ogunBank();
-    extraDb = 0.0;
-    for (auto& p : bank)
-        p.apply = [ogun = p.apply] (ChannelDef& c) {
+    trimEngine = "Autogun without Magic Dust";
+    const auto plain = ogunBank();
+    trimEngine = "Ogun";
+    for (std::size_t k = 0; k < bank.size() && k < plain.size(); ++k)
+        bank[k].apply = [dust = bank[k].apply, without = plain[k].apply] (ChannelDef& c) {
             const auto path = c.samplePath; // (FL's SG.dat: the Magic Dust stage)
-            ogun (c);
+            (path.empty() ? without : dust) (c);
             c.samplePath = path;
         };
     return bank;

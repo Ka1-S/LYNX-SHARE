@@ -129,6 +129,13 @@ bool eqEightToFacet (const xml::Element& device, EffectSlot& slot, Notes& notes)
 double glueAttackMs (int index) noexcept;
 double glueReleaseMs (int index) noexcept; // 0 for Auto (index 6)
 double glueRatio (int index) noexcept;
+// round 190xx: Glue's static curve per ratio button (2, 4, 10): the threshold's offset from the set value, the effective
+// ratio and the knee width (dB), a soft knee fitted to Live's 1 kHz stair [MEASURED 190cz]
+struct GlueStatic
+{
+    double thresholdOffsetDb, ratio, kneeDb;
+};
+GlueStatic glueStatic (int index) noexcept;
 // Compressor's look-ahead choices [DOC]: 0, 1, 10 ms
 double compressorLookaheadMs (int index) noexcept;
 // A side-chain input the device names: the set's track id (−1 = none or not a track), and whether Live taps it
@@ -256,6 +263,7 @@ double filterQOfResonance (double resonance, bool legacy) noexcept;
 float filterTypeValue (int type) noexcept;
 float filterCutoffValue (double hz) noexcept;
 float filterQValue (double q) noexcept;
+float filterQValueLive (double q) noexcept; // (round 190xx) Q 0.5 … 48 log, the Filter's Live law (filterLiveLaw on)
 float lofiRateValue (double hz) noexcept;
 float lofiBitsValue (double bits) noexcept;
 float eqGainValue (double db) noexcept;

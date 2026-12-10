@@ -2689,6 +2689,14 @@ protected:
             if (p[atrium::reaLaw] >= 0.5f)
                 applyRoomLaw (p, s);
         }
+        // round 190xx (hidden liveLaw, set only by the Live Reverb translator): Live's wet level grows with Decay where
+        // Atrium holds it [MEASURED 190cz r00 / r02 / r03: −12.5 / −7.3 / −3.7 dB needed at Decay 1 / 2.5 / 5 s, fitted
+        // −12.4 + 12.6 log10 (Live's decay)]; the trim follows the Decay automation (it is part of the settings)
+        if (p[atrium::liveLaw] >= 0.5f)
+        {
+            const auto rtLive = atriumDecaySec (p[2]) / 0.94;
+            s.gain *= std::pow (10.0, std::clamp (-12.4 + 12.6 * std::log10 (std::max (rtLive, 0.01)), -24.0, 3.0) / 20.0);
+        }
     }
 };
 

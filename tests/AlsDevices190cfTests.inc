@@ -410,7 +410,7 @@ TEST (als190cf_filter_saturation_eq_chorus_pan_redux)
     using als190cf::par;
     using als190cf::flag;
     using als190cf::v;
-    const auto shown = [] (const EffectSlot& slot, int param) { return formatEffectParam (slot.kind, param, slot.params[(std::size_t) param], 120.0); };
+    const auto shown = [] (const EffectSlot& slot, int param) { return formatEffectParam (slot.kind, param, slot.params[(std::size_t) param], 120.0, slot.params); };
     // the older Auto Filter: high-pass at pitch 81 (880 Hz), resonance 0.75, an LFO and a 24 dB slope → listed
     const auto filter = als190cf::translate ("<AutoFilter Id=\"1\">" + als190cf::on() + par ("FilterType", 1) + par ("Cutoff", 81.0) + par ("Resonance", 0.75) + flag ("Slope", true) +
                                              par ("LfoAmount", 5.0) + par ("ModHub", 0.0) + par ("Drive", 0.0) + par ("CircuitLpHp", 0) + "</AutoFilter>");
@@ -431,11 +431,13 @@ TEST (als190cf_filter_saturation_eq_chorus_pan_redux)
                                               par ("Lfo_Amount", 0.0) + par ("Envelope_Amount", 0.0) + par ("DryWet", 0.5) + "</AutoFilter2>");
     CHECK (filter2 && shown (filter2->slot, 0) == "Low-pass" && shown (filter2->slot, 1) == "8000 Hz" && filter2->slot.params[3] == 0.5f && filter2->notes.dropped.empty() &&
            shown (filter2->slot, 4) == "12 dB/oct" && filter2->notes.approximated.empty());
-    // above the Filter's Q 12 (new device r 1 = Q 35.8) and the band pass (Live's peaks at Q) are listed
+    // round 190xx: the Filter's Live law reaches Live's Q (new device r 1 = Q 35.8) and its band pass peaks at Q, as Live's
+    // (before: Q 12 and a 0 dB band pass, both listed)
     const auto sharp = als190cf::translate ("<AutoFilter2 Id=\"1\">" + als190cf::on() + par ("Filter_Type", 2) + par ("Filter_Frequency", 1000.0) +
                                             par ("Filter_Resonance", 1.0) + par ("Filter_Slope", 1) + "</AutoFilter2>");
-    CHECK (sharp && shown (sharp->slot, 2) == "Q 12.00" && als190cf::hasNote (sharp->notes.approximated, "resonance 1.00 as Q 12 (Live: Q 35.8") &&
-           als190cf::hasNote (sharp->notes.approximated, "band pass 21.6 dB lower") && als190cf::hasNote (sharp->notes.approximated, "24 dB/oct band pass"));
+    CHECK (sharp && shown (sharp->slot, 2).rfind ("Q 35.", 0) == 0 && sharp->slot.params[(std::size_t) filterLiveLaw] == 1.0f &&
+           ! als190cf::hasNote (sharp->notes.approximated, "as Q 12") && ! als190cf::hasNote (sharp->notes.approximated, "dB lower") &&
+           als190cf::hasNote (sharp->notes.approximated, "24 dB/oct band pass"));
 
     // Saturator: 12 dB of drive, Hard Curve (type 4: the order seen in Live 12.4, round 190cw), −6 dB out, 80 % wet
     const auto sat = als190cf::translate ("<Saturator Id=\"2\">" + als190cf::on() + par ("PreDrive", 12.0) + par ("Type", 4) + flag ("ColorOn", true) + par ("BaseDrive", 0.0) +
@@ -737,7 +739,9 @@ TEST (als190cx_auto_filter_matches_the_live_renders)
     CHECK (older.has_value() && af2.has_value());
     if (! older || ! af2)
         return;
-    CHECK (als190cf::hasNote (af2->notes.dropped, "output gain -6.0 dB") && ! als190cf::hasNote (older->notes.approximated, "resonance"));
+    // (round 190xx: Output is the Filter's Live-law gain, no longer dropped)
+    CHECK (! als190cf::hasNote (af2->notes.dropped, "output gain") && af2->slot.params[(std::size_t) filterLiveGain] == 0.25f
+           && ! als190cf::hasNote (older->notes.approximated, "resonance"));
     for (int which = 0; which < 2; ++which)
     {
         const auto& slot = which == 0 ? older->slot : af2->slot;
@@ -753,7 +757,7 @@ TEST (als190cx_auto_filter_matches_the_live_renders)
             std::complex<double> sum = 0.0;
             for (int n = 0; n < 8192; ++n)
                 sum += (double) l[(std::size_t) n] * std::polar (1.0, -2.0 * 3.14159265358979323846 * hz[k] * n / 48000.0);
-            const auto live = which == 0 ? legacy[k] : newer[k] + 6.0206; // (LYNX's Filter has no output gain: listed)
+            const auto live = which == 0 ? legacy[k] : newer[k]; // (round 190xx: with Live's Output 0.5, −6.02 dB)
             worst = std::max (worst, std::abs (20.0 * std::log10 (std::abs (sum)) - live));
         }
         std::printf ("  Auto Filter %s, LP 1 kHz, resonance 0.5: worst %.3f dB\n", which == 0 ? "(older)" : "(new)", worst);

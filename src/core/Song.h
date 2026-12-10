@@ -574,6 +574,10 @@ struct SamplerSettings
     // FL's Init.Vol law (11^(v·0.01) − 1)/10, unity at velocity 100, instead of LYNX's linear velocity (REA_rodada76 §1,
     // REA_rodada170i §6)
     bool flVelocityLaw = false;
+    // round 190xx: Live Simpler's Vel > Vol amount (0 … 1; −1 = unset: LYNX's linear velocity, every project saved before):
+    // the level is (1 − a + a · velocity)^1.27 [MEASURED 190ug s14: −15.20 dB at amount 1, velocity 32; DOC: amount 0 =
+    // no velocity response; the amounts between assumed on that form]. Set only by the Simpler translator
+    float liveVelVol = -1.0f;
     // FL's "Declicking mode" (.flp 0xD7 byte 0x53, REA_rodada167h §3): 0 out only, 1 transient (no bleeding),
     // 2 transient, 3 generic, 4 smooth, 5 crossfade — how fast a cut voice fades out (10 / 10 / 20 / 20 / 100 / 200 ms)
     int declickMode = 0;
@@ -1081,7 +1085,11 @@ struct ChannelDef
     // song's first block runs "stopped" too).
     // Harmless / Harmor 10 (round 190xs): the rack compressor's latency is reported to the host, which compensates it as
     // FL does (FL's renders start 88 / 153 samples earlier with compression type 1 / 2; before: reported 0).
-    int engineRev = 10;
+    // Harmless 11 (round 190xx): the plugin runs 256 samples before the song's first one, as FL's render runs it (its
+    // sample counter drives the "running" phase randomness, and the LFO / vibrato / phaser phases run; before: a song
+    // started on a fresh plugin, each note's waveform shifted against FL's); with Release velocity on, a note's release
+    // velocity scales its release time as in FL (2 - 2 x velocity; before: as released at the default 64).
+    int engineRev = 11;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL

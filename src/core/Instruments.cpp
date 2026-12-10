@@ -2289,6 +2289,7 @@ public:
         cutSelf.store (s.cut);
         useLoops.store (s.useLoopPoints);
         flVelocityLaw.store (s.flVelocityLaw);
+        liveVelVol.store (s.liveVelVol);
         clipNoteLegacy.store (s.clipNoteLegacy);
         declickMode.store (std::clamp (s.declickMode, 0, 5));
         // with "keep pitch" the sample arrives already stretched (RackState): play at normal speed; the keys then
@@ -2491,6 +2492,7 @@ public:
         // curve is relative to that point for clips (REA_rodada89 §4.2 [EXEC]: +5.2 dB at every volume and pan)
         target->velocity = asClip                                           ? velocity * audioClipUnity()
                            : flVelocityLaw.load (std::memory_order_relaxed) ? flInitVolume (velocity)
+                           : liveVelVol.load (std::memory_order_relaxed) >= 0.0f ? liveVelocityLevel (velocity)
                                                                             : velocity;
         target->data = data;
         target->zoneGain = (zone != nullptr ? zone->zone.gain : 1.0f) * noteGain;
@@ -3040,7 +3042,9 @@ public:
                 }
                 else if (prop == (int) vfx::Prop::velocity)
                 {
-                    v.velocity = flVelocityLaw.load (std::memory_order_relaxed) ? flInitVolume (value) : std::clamp (value, 0.0f, 1.0f);
+                    v.velocity = flVelocityLaw.load (std::memory_order_relaxed) ? flInitVolume (value)
+                                 : liveVelVol.load (std::memory_order_relaxed) >= 0.0f ? liveVelocityLevel (value)
+                                                                                     : std::clamp (value, 0.0f, 1.0f);
                     if (v.flVoice) // (issue #236: FL's native voice plays InitLevels.Vol · channel volume, the host's Final.Vol)
                         v.initVol = flInitVolume (std::clamp (value, 0.0f, 1.0f));
                 }
@@ -4267,6 +4271,13 @@ private:
     std::atomic<bool> padOn { false }, padHold { false };
     std::atomic<float> padAttack { 0.0f }, padDecay { 1.0f }, padSustain { 1.0f }, padRelease { 1.0f }, padLength { 0.0f }, padStart { 0.5f };
     std::atomic<bool> flVelocityLaw { false }; // SamplerSettings::flVelocityLaw
+    std::atomic<float> liveVelVol { -1.0f };   // SamplerSettings::liveVelVol (round 190xx)
+    // Live Simpler's Vel > Vol law: (1 − a + a · velocity)^1.27
+    float liveVelocityLevel (float velocity) const noexcept
+    {
+        const auto a = std::clamp (liveVelVol.load (std::memory_order_relaxed), 0.0f, 1.0f);
+        return std::pow (1.0f - a + a * std::clamp (velocity, 0.0f, 1.0f), 1.27f);
+    }
     std::atomic<bool> clipNoteLegacy { false }; // SamplerSettings::clipNoteLegacy (round 190lq)
     std::atomic<int> declickMode { 0 };
 };
