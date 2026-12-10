@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -28,4 +29,9 @@ void closeAllToolWindows();
 
 // The open tool window with this key, or nullptr.
 juce::DocumentWindow* findToolWindow (const juce::String& key);
+
+// Round 190xm (#438, #453): closes the open tool window with this key (false: none was open)
+bool closeToolWindow (const juce::String& key);
+// A number that changes whenever a tool window opens or closes (the pinned actions' lit states follow their windows)
+std::uint64_t toolWindowsStamp() noexcept;
 } // namespace lynx

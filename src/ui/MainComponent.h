@@ -265,6 +265,8 @@ public:
     // Issue #252 (round 190oq, LYNX extra; core/StartPage.h): the start page over the window — recent projects and
     // templates; at start-up when switched on (never over the welcome card), and File › Start page... at any time.
     void showStartPage();
+    bool isStartPageShowing() const; // (issue #449, round 190xm: the Start page action closes it when it is up)
+    void closeStartPage();
     // issue #433 (round 190vu): what openStartupProject did at this start ("default project", "last project", "last project
     // gone", "default template", "template missing", "template unreadable", "safe start: the default project"; for checks)
     const juce::String& startupOutcomeForCheck() const noexcept { return startupOutcome; }
@@ -1185,6 +1187,15 @@ private:
     void migratePins();                                      // (round 190ss: translated menu paths -> English, once)
     bool pinsMigrated = false;
     void placePinnedRow();                                   // the own row under the toolbar (or hides it)
+    // round 190xm (#458 pin pages, #425 their shortcuts, #430 colours, #438 the flash): the shown page's pins to the bar
+    void pinsToBar();
+    void stepPinPage (int delta);                            // (the bar's arrows, the key-map actions)
+    void showPinPage (int page);
+    void showPinPagesMenu();
+    void addPinPageItems (juce::PopupMenu& menu);            // New page, Rename / Delete this page, the pages
+    void addPinItems190xm (juce::PopupMenu& menu, int index); // a pin's menu: Set color, Move to page
+    int keyActionOn (const std::string& id) const;           // a key-map action's on state: 1 on, 0 off, -1 none (#438)
+    std::uint64_t pinWindowsStamp = 0;                       // (toolWindowsStamp when the pins' states were asked)
     void showWorkTimeMenu();
     void openPlayedInstrument();                             // #307: the typing keyboard's instrument, else the Channel rack
     int handWidth (toolbarlayout::Group g, int natural, int least) const; // a width set by hand, or `natural`
@@ -1207,6 +1218,9 @@ public:
     toolbar::CustomizePanel::Host customizeHostForSnapshot() { return customizeHost(); }
     void openPlayedInstrumentForSnapshot() { openPlayedInstrument(); }
     int pinRowHeightForSnapshot() const noexcept { return pinRowHeight; }
+    void showPinMenuForCheck (int index) { showPinMenu (index); } // (round 190xm)
+    juce::PopupMenu pinPagesMenuForCheck() { juce::PopupMenu m; addPinPageItems (m); return m; }
+    void runPinForCheck (int index) { runPin (index); }
     juce::Rectangle<int> panelBoundsForSnapshot (toolbarlayout::Group g) const { return panelBounds[(std::size_t) g]; }
     juce::Rectangle<int> fixedToolbarAreaForSnapshot() const { return fixedToolbarArea; }
     PaletteItem resolvePaletteEntry (const std::string& id); // a palette entry by its id (run / state), without the whole list

@@ -267,6 +267,21 @@ void MainComponent::showStartPage()
     hostSetupOverlayNatively();
 }
 
+// issue #449 (round 190xm): the Start page action shows the page, or closes it when it is up (as its × does)
+bool MainComponent::isStartPageShowing() const
+{
+    return setupOverlay != nullptr && setupOverlay->getComponentID() == "startpage.overlay";
+}
+
+void MainComponent::closeStartPage()
+{
+    if (! isStartPageShowing())
+        return;
+    setupOverlay.reset();
+    if (isShowing())
+        grabKeyboardFocus();
+}
+
 void MainComponent::applyWelcomeChoice (Choice choice)
 {
     onboarding::answer (onboard, choice);

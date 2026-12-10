@@ -2416,7 +2416,7 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
     downButton.onClick = [this] { move (1); };
     resetButton.onClick = [this] {
         auto d = toolbarlayout::Layout::makeDefault();
-        d.pins = layout.pins; // (the pinned actions are the user's: Unpin removes them)
+        d.keepPinsOf (layout); // (the pinned actions are the user's: Unpin removes them)
         d.uiScale = layout.uiScale;
         layout = d;
         rebuild();
@@ -2543,10 +2543,21 @@ CustomizePanel::CustomizePanel (Host h, int startTab) : host (std::move (h))
     showTab (juce::jlimit (0, tabCount - 1, startTab));
 }
 
+juce::String CustomizePanel::pinKeysOf (const std::string& id)
+{
+    // (round 190xm, #425: asked once per pin, not on every paint; a pin of a menu item builds its menu)
+    for (const auto& [pin, keys] : pinKeyCache)
+        if (pin == id)
+            return keys;
+    pinKeyCache.push_back ({ id, host.pinKeys != nullptr ? host.pinKeys (id) : juce::String() });
+    return pinKeyCache.back().second;
+}
+
 void CustomizePanel::refresh()
 {
     if (host.layout)
         layout = host.layout();
+    pinKeyCache.clear(); // (round 190xm: the shortcuts may have changed too)
     rebuild();
 }
 
@@ -2849,15 +2860,31 @@ void CustomizePanel::paint (juce::Graphics& g)
                 g.setColour (colour::accent.withAlpha (0.18f));
                 g.fillRoundedRectangle (row.reduced (2).toFloat(), radius::md);
             }
+            // round 190xm: the pin's colour as a mark at the row's left (#430), its shortcut at the right (#425), its page (#458)
+            const auto& pin = layout.pins[(std::size_t) i];
+            if (pin.colour != 0)
+            {
+                g.setColour (juce::Colour (pin.colour));
+                g.fillRoundedRectangle (row.reduced (3, 5).withWidth (4).toFloat(), 1.5f);
+            }
             g.setColour (colour::textPrimary);
-            g.drawText (juce::String::fromUTF8 (layout.pins[(std::size_t) i].name.c_str()), row.reduced (10, 0).withTrimmedRight (row.getWidth() / 2),
+            g.drawText (juce::String::fromUTF8 (pin.name.c_str()), row.reduced (10, 0).withTrimmedRight (row.getWidth() / 2),
                         juce::Justification::centredLeft, true);
             g.setColour (colour::textSecondary);
             g.setFont (font (type::small));
-            auto id = juce::String::fromUTF8 (layout.pins[(std::size_t) i].id.c_str());
+            auto id = juce::String::fromUTF8 (pin.id.c_str());
             if (id.startsWith ("menu:"))
                 id = id.substring (5);
-            g.drawText (id, row.reduced (10, 0).withTrimmedLeft (row.getWidth() / 2), juce::Justification::centredLeft, true);
+            if (layout.pinPageCount() > 1)
+                id = tr ("Page {0}", { juce::String (juce::jlimit (0, layout.pinPageCount() - 1, pin.page) + 1) }) + " · " + id;
+            auto idArea = row.reduced (10, 0).withTrimmedLeft (row.getWidth() / 2);
+            if (const auto keys = pinKeysOf (pin.id); keys.isNotEmpty())
+            {
+                const auto w = juce::jmin (idArea.getWidth() / 2, juce::roundToInt (textcache::stringWidth (font (type::small), keys)) + 4);
+                g.drawText (keys, idArea.removeFromRight (w), juce::Justification::centredRight, true);
+                idArea.removeFromRight (8);
+            }
+            g.drawText (id, idArea, juce::Justification::centredLeft, true);
             g.setFont (font (type::body));
         }
     }
@@ -2958,7 +2985,7 @@ EditOverlay::EditOverlay (Host h, int height) : host (std::move (h)), toolbarHei
         const auto now = host.layout();
         l.iconSize = now.iconSize;
         l.uiScale = now.uiScale;
-        l.pins = now.pins; // (round 190ss: the pinned actions are the user's)
+        l.keepPinsOf (now); // (round 190ss: the pinned actions are the user's)
         apply (l);
     };
     ui::setHint (resetButton, tr ("Every panel back, in the default order"));
@@ -3846,18 +3873,35 @@ ui::Hint WorkTimePanel::hintAt (juce::Point<int>)
 }
 
 // --- round 190ss (#352): the pinned actions ----------------------------------------------------------------------------
-void PinnedBar::setPins (const std::vector<toolbarlayout::Pin>& pins)
+void PinnedBar::setPins (const std::vector<toolbarlayout::Pin>& pins, std::vector<int> indices)
 {
     juce::StringArray n, i;
+    std::vector<juce::Colour> c;
     for (const auto& p : pins)
     {
         n.add (juce::String::fromUTF8 (p.name.c_str()));
         i.add (juce::String::fromUTF8 (p.id.c_str()));
+        c.push_back (p.colour != 0 ? juce::Colour (p.colour) : juce::Colours::transparentBlack);
     }
-    if (n == names && i == ids)
+    if (indices.size() != pins.size())
+    {
+        indices.resize (pins.size());
+        for (std::size_t k = 0; k < indices.size(); ++k)
+            indices[k] = (int) k;
+    }
+    if (n == names && i == ids && indices == pinIndex)
+    {
+        if (c != colours) // (round 190xm, #430: only a colour changed)
+        {
+            colours = std::move (c);
+            repaint();
+        }
         return;
+    }
     names = n;
     ids = i;
+    colours = std::move (c);
+    pinIndex = std::move (indices);
     states.assign ((std::size_t) names.size(), {});
     hover = pressed = -1;
     layoutChips();
@@ -3878,36 +3922,84 @@ void PinnedBar::setRows (int r)
 void PinnedBar::setStates (std::vector<State> s)
 {
     s.resize ((std::size_t) names.size());
-    bool same = s.size() == states.size();
+    bool same = s.size() == states.size(), sameKeys = same;
     for (std::size_t i = 0; same && i < s.size(); ++i)
-        same = s[i].enabled == states[i].enabled && s[i].lit == states[i].lit;
+        same = s[i].enabled == states[i].enabled && s[i].lit == states[i].lit && s[i].keys == states[i].keys;
+    for (std::size_t i = 0; sameKeys && i < s.size(); ++i)
+        sameKeys = s[i].keys == states[i].keys;
     states = std::move (s);
+    if (! sameKeys) // (#425: a shortcut changes the chip's width)
+        layoutChips();
     if (! same)
         repaint();
 }
 
+void PinnedBar::setPages (int count, int shown, juce::StringArray n)
+{
+    count = juce::jlimit (1, toolbarlayout::maxPinPages, count);
+    shown = juce::jlimit (0, count - 1, shown);
+    if (count == pageCount && shown == pageShown && n == pageNames)
+        return;
+    pageCount = count;
+    pageShown = shown;
+    pageNames = std::move (n);
+    layoutChips();
+    repaint();
+}
+
+void PinnedBar::setShowKeys (bool on)
+{
+    if (on == showKeys)
+        return;
+    showKeys = on;
+    layoutChips();
+    repaint();
+}
+
 static juce::Font chipFont() { return theme::font (theme::type::small); }
+static juce::Font chipKeyFont() { return theme::font (theme::type::caption); } // (round 190xm, #425)
 
 static int chipWidth (const juce::String& name)
 {
     return juce::jlimit (36, 220, juce::roundToInt (textcache::stringWidth (chipFont(), name)) + 18);
 }
 
+// round 190xm (#425): the room the shortcut takes after the name (its text and the gap before it; 0: none)
+static int chipKeyWidth (const juce::String& keys)
+{
+    return keys.isEmpty() ? 0 : juce::roundToInt (textcache::stringWidth (chipKeyFont(), keys)) + 8;
+}
+
+// the page control's width for `count` pages (#458): two arrows and the page numbers (from 7 pages: "3/12" instead)
+static int pageControlWidthFor (int count, int rows)
+{
+    if (count <= 1)
+        return 0;
+    if (rows == 2)
+        return 40;
+    const auto numbers = count <= 6 ? count * 20 : juce::roundToInt (textcache::stringWidth (chipKeyFont(), "16/16")) + 12;
+    return 18 + 2 + numbers + 2 + 18;
+}
+
+int PinnedBar::pageControlWidth() const { return pageControlWidthFor (pageCount, rows); }
+
 int PinnedBar::idealWidth (int) const
 {
     const auto lead = rows == 1 && caption ? 64 : 0; // (the row's "PINNED" caption)
+    const auto pagesW = pageControlWidth() > 0 ? pageControlWidth() + 6 : 0;
+    const auto keyW = [this] (int i) { return showKeys && i < (int) states.size() ? chipKeyWidth (states[(std::size_t) i].keys) : 0; };
     if (rows == 1)
     {
-        auto w = lead;
-        for (const auto& n : names)
-            w += chipWidth (n) + 6;
-        return names.isEmpty() ? 120 : w;
+        auto w = lead + pagesW;
+        for (int i = 0; i < names.size(); ++i)
+            w += chipWidth (names[i]) + keyW (i) + 6;
+        return names.isEmpty() ? 120 + pagesW : w;
     }
     // two rows: the chips in order, top, bottom, top...
     int top = 0, bottom = 0;
     for (int i = 0; i < names.size(); ++i)
-        (i % 2 == 0 ? top : bottom) += chipWidth (names[i]) + 4;
-    return names.isEmpty() ? 120 : juce::jmax (60, juce::jmax (top, bottom));
+        (i % 2 == 0 ? top : bottom) += chipWidth (names[i]) + keyW (i) + 4;
+    return names.isEmpty() ? 120 + pagesW : juce::jmax (60, juce::jmax (top, bottom) + pagesW);
 }
 
 void PinnedBar::resized() { layoutChips(); }
@@ -3915,15 +4007,49 @@ void PinnedBar::resized() { layoutChips(); }
 void PinnedBar::layoutChips()
 {
     chips.clear();
+    keyShown.clear();
     moreChip = {};
+    pageArea = {};
+    pageParts.clear();
     firstCut = -1;
     const auto h = rows == 1 ? juce::jmin (24, getHeight() - 4) : juce::jmax (12, (getHeight() - 6) / 2);
     const auto lead = rows == 1 && caption ? 64 : 0;
+    // #458: the page control at the right end (arrows round a page's number), the chips left of it
+    auto room = getWidth();
+    if (const auto pw = pageControlWidth(); pw > 0)
+    {
+        room = juce::jmax (lead + 40, getWidth() - pw - 6);
+        pageArea = { getWidth() - pw - 2, rows == 1 ? (getHeight() - h) / 2 : 2, pw, rows == 1 ? h : getHeight() - 4 };
+        auto r = pageArea;
+        if (rows == 1)
+        {
+            pageParts.push_back ({ -10, r.removeFromLeft (18) });
+            const auto next = r.removeFromRight (18);
+            r.reduce (2, 0);
+            if (pageCount <= 6)
+                for (int p = 0; p < pageCount; ++p)
+                    pageParts.push_back ({ -100 - p, r.removeFromLeft (20).reduced (1, 0) });
+            else
+                pageParts.push_back ({ -100 - pageShown, r });
+            pageParts.push_back ({ -11, next });
+        }
+        else
+        {
+            auto top = r.removeFromTop (r.getHeight() / 2);
+            pageParts.push_back ({ -10, top.removeFromLeft (top.getWidth() / 2).reduced (1) });
+            pageParts.push_back ({ -11, top.reduced (1) });
+            pageParts.push_back ({ -100 - pageShown, r.reduced (1) });
+        }
+    }
     int x = lead, x2 = 0;
     for (int i = 0; i < names.size(); ++i)
     {
-        // (a chip is never wider than the panel: a long name is squeezed or cut, so a panel never shows only a » chip)
-        const auto w = juce::jmin (chipWidth (names[i]), juce::jmax (36, getWidth() - lead - (names.size() > 1 ? 30 : 0)));
+        const auto keyW = showKeys && i < (int) states.size() ? chipKeyWidth (states[(std::size_t) i].keys) : 0;
+        const auto full = chipWidth (names[i]) + keyW;
+        // (a chip is never wider than the panel: a long name is squeezed or cut, so a panel never shows only a » chip;
+        // round 190xm: a squeezed chip leaves its shortcut out first)
+        const auto w = juce::jmin (full, juce::jmax (36, room - lead - (names.size() > 1 ? 30 : 0)));
+        keyShown.push_back (keyW > 0 && w == full);
         if (rows == 1)
         {
             chips.push_back ({ x, (getHeight() - h) / 2, w, h });
@@ -3939,7 +4065,7 @@ void PinnedBar::layoutChips()
     // the chips that do not fit go into a "»" chip's menu at the right end (nothing hidden silently, as the toolbar's »)
     constexpr int moreWidth = 26;
     for (std::size_t i = 0; i < chips.size(); ++i)
-        if (chips[i].getRight() > getWidth() - (i + 1 < chips.size() ? moreWidth + 4 : 0))
+        if (chips[i].getRight() > room - (i + 1 < chips.size() ? moreWidth + 4 : 0))
         {
             firstCut = (int) i;
             break;
@@ -3947,9 +4073,9 @@ void PinnedBar::layoutChips()
     if (firstCut >= 0)
     {
         const auto& last = chips[(std::size_t) firstCut];
-        moreChip = { juce::jmin (last.getX(), getWidth() - moreWidth), last.getY(), moreWidth, last.getHeight() };
+        moreChip = { juce::jmin (last.getX(), room - moreWidth), last.getY(), moreWidth, last.getHeight() };
         if (rows == 2 && firstCut + 1 < (int) chips.size()) // (a two-row panel: the » on the row that ran out)
-            moreChip.setX (getWidth() - moreWidth);
+            moreChip.setX (room - moreWidth);
     }
 }
 
@@ -3964,6 +4090,65 @@ int PinnedBar::chipAt (juce::Point<int> p) const
         if (chips[i].contains (p) && (firstCut < 0 || (int) i < firstCut))
             return (int) i;
     return -1;
+}
+
+int PinnedBar::pagePartAt (juce::Point<int> p) const
+{
+    for (const auto& [part, r] : pageParts)
+        if (r.contains (p))
+            return part;
+    return -1;
+}
+
+juce::Rectangle<int> PinnedBar::pagePartBounds (int part) const
+{
+    for (const auto& [id, r] : pageParts)
+        if (id == part)
+            return r;
+    return {};
+}
+
+float PinnedBar::flashLevelForCheck (int chip) const
+{
+    const auto pin = pinIndexOf (chip);
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    for (const auto& [index, start] : flashes)
+        if (index == pin)
+            return (float) juce::jlimit (0.0, 1.0, 1.0 - (now - start) / 1000.0);
+    return 0.0f;
+}
+
+void PinnedBar::flash (int pin)
+{
+    // #438 (round 190xm): the chip lights in the accent and fades over a second (a timer only while a chip fades)
+    flashes.erase (std::remove_if (flashes.begin(), flashes.end(), [pin] (const auto& f) { return f.first == pin; }), flashes.end());
+    flashes.push_back ({ pin, juce::Time::getMillisecondCounterHiRes() });
+    if (! isTimerRunning())
+        startTimerHz (30);
+    repaint();
+}
+
+void PinnedBar::timerCallback()
+{
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    flashes.erase (std::remove_if (flashes.begin(), flashes.end(), [now] (const auto& f) { return now - f.second >= 1000.0; }), flashes.end());
+    if (flashes.empty())
+        stopTimer();
+    for (std::size_t i = 0; i < chips.size(); ++i) // (only the chips that fade, and the one that just stopped)
+        repaint (chips[i].expanded (2));
+}
+
+static void drawPageArrow (juce::Graphics& g, juce::Rectangle<float> r, bool left, juce::Colour c)
+{
+    const auto centre = r.getCentre();
+    juce::Path p;
+    const auto s = 3.5f;
+    if (left)
+        p.addTriangle (centre.x + s * 0.6f, centre.y - s, centre.x + s * 0.6f, centre.y + s, centre.x - s * 0.7f, centre.y);
+    else
+        p.addTriangle (centre.x - s * 0.6f, centre.y - s, centre.x - s * 0.6f, centre.y + s, centre.x + s * 0.7f, centre.y);
+    g.setColour (c);
+    g.fillPath (p);
 }
 
 void PinnedBar::paint (juce::Graphics& g)
@@ -3982,13 +4167,46 @@ void PinnedBar::paint (juce::Graphics& g)
         g.setFont (font (type::caption - 1.0f, true));
         g.drawText (tr ("PINNED"), juce::Rectangle<int> (10, 0, 52, getHeight()), juce::Justification::centredLeft, true);
     }
+    // #458: the page control (‹ 1 2 3 ›): the shown page's number lit in the accent, as a lit pin
+    for (const auto& [part, r] : pageParts)
+    {
+        const auto box = r.toFloat().reduced (0.5f);
+        const auto under = hover == part || dragPage == part;
+        if (part <= -100)
+        {
+            const auto page = -100 - part;
+            const auto current = page == pageShown;
+            g.setColour (current ? colour::accentMuted : (under ? colour::bg5 : colour::bg3));
+            g.fillRoundedRectangle (box, radius::sm);
+            g.setColour (current || dragPage == part ? colour::accent : colour::borderStrong);
+            g.drawRoundedRectangle (box, radius::sm, 1.0f);
+            g.setColour (current || under ? colour::textPrimary : colour::textSecondary);
+            g.setFont (chipKeyFont());
+            const auto text = pageCount > 6 || rows == 2 ? juce::String (pageShown + 1) + "/" + juce::String (pageCount) : juce::String (page + 1);
+            g.drawFittedText (text, r, juce::Justification::centred, 1, 1.0f);
+        }
+        else
+        {
+            if (under)
+            {
+                g.setColour (colour::bg5);
+                g.fillRoundedRectangle (box, radius::sm);
+            }
+            drawPageArrow (g, box, part == -10, under ? colour::textPrimary : colour::textSecondary);
+        }
+    }
     g.setFont (chipFont());
-    if (names.isEmpty()) // (the panel shown with nothing pinned yet: how to pin)
+    if (names.isEmpty()) // (the panel shown with nothing pinned yet: how to pin; #458: an empty page says so)
     {
         g.setColour (colour::textSecondary);
-        g.drawFittedText (tr ("Pin actions from the command palette"), getLocalBounds().reduced (4, 2), juce::Justification::centred, 2, 1.0f);
+        auto area = getLocalBounds().reduced (4, 2).withTrimmedLeft (rows == 1 && caption ? 64 : 0);
+        if (! pageArea.isEmpty())
+            area.setRight (pageArea.getX() - 4);
+        g.drawFittedText (pageCount > 1 ? tr ("This page is empty: pin actions from the command palette") : tr ("Pin actions from the command palette"), area,
+                          rows == 1 && caption ? juce::Justification::centredLeft : juce::Justification::centred, 2, 1.0f);
         return;
     }
+    const auto now = flashes.empty() ? 0.0 : juce::Time::getMillisecondCounterHiRes();
     for (std::size_t i = 0; i < chips.size(); ++i)
     {
         const auto r = chips[i];
@@ -4007,14 +4225,57 @@ void PinnedBar::paint (juce::Graphics& g)
         auto box = r.toFloat().reduced (0.5f);
         if (dragging && (int) i == pressed)
             box = box.translated (0.0f, 1.0f);
-        g.setColour (st.lit ? colour::accentMuted : (under ? colour::bg5 : colour::bg3));
+        // #430: the pin's own colour tints the chip and marks its left edge (lit: the accent's fill, the colour's edge)
+        const auto own = i < colours.size() ? colours[i] : juce::Colours::transparentBlack;
+        const auto coloured = ! own.isTransparent();
+        auto fill = st.lit ? colour::accentMuted : (under ? colour::bg5 : colour::bg3);
+        if (coloured && ! st.lit)
+            fill = fill.interpolatedWith (own.withAlpha (1.0f), under ? 0.42f : 0.30f);
+        g.setColour (fill);
         g.fillRoundedRectangle (box, radius::sm);
-        g.setColour (st.lit ? colour::accent : colour::borderStrong);
+        // #438: a run lights the chip in the accent and fades it out (~1 s)
+        float level = 0.0f;
+        if (! flashes.empty())
+            for (const auto& [pin, start] : flashes)
+                if (pin == pinIndexOf ((int) i))
+                    level = (float) juce::jlimit (0.0, 1.0, 1.0 - (now - start) / 1000.0);
+        if (level > 0.0f)
+        {
+            g.setColour (colour::accent.withAlpha (0.85f * level * level));
+            g.fillRoundedRectangle (box, radius::sm);
+        }
+        if (coloured)
+        {
+            g.saveState();
+            juce::Path clip;
+            clip.addRoundedRectangle (box, radius::sm);
+            g.reduceClipRegion (clip);
+            g.setColour (own.withAlpha (st.enabled ? 1.0f : 0.5f));
+            g.fillRect (box.withWidth (4.0f));
+            g.restoreState();
+        }
+        g.setColour (st.lit || level > 0.0f ? colour::accent : (coloured ? own.withAlpha (0.75f) : colour::borderStrong));
         g.drawRoundedRectangle (box, radius::sm, 1.0f);
-        g.setColour (! st.enabled ? colour::textDisabled : st.lit || under ? colour::textPrimary : colour::textPrimary.withAlpha (0.88f));
-        g.drawFittedText (names[(int) i], r.reduced (8, 0), juce::Justification::centred, 1, 1.0f);
+        const auto light = fill.getPerceivedBrightness() > 0.62f && level < 0.3f; // (a light own colour: dark text)
+        const auto textColour = light ? juce::Colours::black.withAlpha (st.enabled ? 0.85f : 0.45f)
+                                      : (! st.enabled ? colour::textDisabled : st.lit || under || level > 0.0f ? colour::textPrimary : colour::textPrimary.withAlpha (0.88f));
+        auto text = r.reduced (8, 0);
+        if (coloured)
+            text.removeFromLeft (2);
+        // #425: the shortcut after the name, dimmer (as the command palette's right column)
+        if (i < keyShown.size() && keyShown[i])
+        {
+            const auto keyArea = text.removeFromRight (chipKeyWidth (st.keys) - 8);
+            text.removeFromRight (8);
+            g.setFont (chipKeyFont());
+            g.setColour (light ? juce::Colours::black.withAlpha (0.6f) : (st.enabled ? colour::textSecondary : colour::textDisabled));
+            g.drawText (st.keys, keyArea, juce::Justification::centredRight, false);
+            g.setFont (chipFont());
+        }
+        g.setColour (textColour);
+        g.drawFittedText (names[(int) i], text, juce::Justification::centred, 1, 1.0f);
     }
-    if (dragging && dragTo >= 0 && dragTo <= (int) chips.size() && ! chips.empty())
+    if (dragging && dragTo >= 0 && dragTo <= (int) chips.size() && ! chips.empty() && dragPage == -1)
     {
         const auto x = dragTo < (int) chips.size() ? chips[(std::size_t) dragTo].getX() - 3 : chips.back().getRight() + 3;
         g.setColour (colour::accent);
@@ -4031,7 +4292,10 @@ void PinnedBar::mouseEnter (const juce::MouseEvent& e)
 
 void PinnedBar::mouseMove (const juce::MouseEvent& e)
 {
-    if (const auto at = moreChip.contains (e.getPosition()) ? -2 : chipAt (e.getPosition()); at != hover)
+    auto at = moreChip.contains (e.getPosition()) ? -2 : chipAt (e.getPosition());
+    if (at == -1)
+        at = pagePartAt (e.getPosition());
+    if (at != hover)
     {
         hover = at;
         repaint();
@@ -4040,7 +4304,7 @@ void PinnedBar::mouseMove (const juce::MouseEvent& e)
 
 void PinnedBar::mouseExit (const juce::MouseEvent&)
 {
-    if (hover >= 0)
+    if (hover != -1)
     {
         hover = -1;
         repaint();
@@ -4055,11 +4319,23 @@ void PinnedBar::mouseDown (const juce::MouseEvent& e)
             onMore (firstCut);
         return;
     }
+    if (const auto part = pagePartAt (e.getPosition()); part != -1) // #458
+    {
+        if (e.mods.isPopupMenu())
+        {
+            if (onPageMenu != nullptr)
+                onPageMenu();
+        }
+        else if (onPage != nullptr)
+            onPage (part == -10 ? (pageShown + pageCount - 1) % pageCount : part == -11 ? (pageShown + 1) % pageCount
+                    : pageCount > 6 || rows == 2 ? (pageShown + 1) % pageCount : -100 - part); // (a "3/12" box: the next one)
+        return;
+    }
     const auto at = chipAt (e.getPosition());
     if (e.mods.isPopupMenu())
     {
         if (at >= 0 && onMenu != nullptr)
-            onMenu (at);
+            onMenu (pinIndexOf (at));
         else if (at < 0 && onBarMenu != nullptr)
             onBarMenu();
         return;
@@ -4067,6 +4343,7 @@ void PinnedBar::mouseDown (const juce::MouseEvent& e)
     pressed = at;
     dragging = false;
     dragTo = -1;
+    dragPage = -1;
 }
 
 void PinnedBar::mouseDrag (const juce::MouseEvent& e)
@@ -4074,6 +4351,10 @@ void PinnedBar::mouseDrag (const juce::MouseEvent& e)
     if (pressed < 0 || (! dragging && e.getDistanceFromDragStart() < 5))
         return;
     dragging = true;
+    // #458: over a page's number (not the shown one), the pin goes to that page
+    auto page = pagePartAt (e.getPosition());
+    if (page > -100 || -100 - page == pageShown || pageCount > 6 || rows == 2)
+        page = -1;
     int to = (int) chips.size();
     for (std::size_t i = 0; i < chips.size(); ++i)
         if (e.x < chips[i].getCentreX())
@@ -4081,9 +4362,10 @@ void PinnedBar::mouseDrag (const juce::MouseEvent& e)
             to = (int) i;
             break;
         }
-    if (to != dragTo)
+    if (to != dragTo || page != dragPage)
     {
         dragTo = to;
+        dragPage = page;
         repaint();
     }
 }
@@ -4095,9 +4377,15 @@ void PinnedBar::mouseUp (const juce::MouseEvent& e)
     if (dragging)
     {
         dragging = false;
-        const auto to = dragTo;
-        dragTo = -1;
+        const auto to = dragTo, page = dragPage;
+        dragTo = dragPage = -1;
         repaint();
+        if (page <= -100)
+        {
+            if (onPinToPage != nullptr)
+                onPinToPage (pinIndexOf (from), -100 - page);
+            return;
+        }
         if (onMove != nullptr && to >= 0 && to != from && to != from + 1)
             onMove (from, to > from ? to - 1 : to);
         return;
@@ -4106,20 +4394,45 @@ void PinnedBar::mouseUp (const juce::MouseEvent& e)
     {
         if (juce::isPositiveAndBelow (from, (int) states.size()) && ! states[(std::size_t) from].enabled)
             return;
-        onRun (from);
+        onRun (pinIndexOf (from));
     }
+}
+
+void PinnedBar::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    // #458: the wheel over the page control turns the pages
+    if (pageCount > 1 && pageArea.expanded (2).contains (e.getPosition()) && onPage != nullptr)
+    {
+        const auto delta = std::abs (wheel.deltaY) >= std::abs (wheel.deltaX) ? wheel.deltaY : -wheel.deltaX;
+        if (delta != 0.0f)
+            onPage ((pageShown + ((delta > 0.0f) != wheel.isReversed ? pageCount - 1 : 1)) % pageCount);
+        return;
+    }
+    juce::Component::mouseWheelMove (e, wheel);
 }
 
 ui::Hint PinnedBar::hintAt (juce::Point<int> p)
 {
     if (moreChip.contains (p))
         return { tr ("More pinned actions: the ones this row has no room for"), {}, false, true };
+    if (const auto part = pagePartAt (p); part != -1) // #458
+    {
+        const auto pageText = [this] (int page) {
+            const auto name = pageNames[page];
+            return tr ("Page {0} of {1}", { juce::String (page + 1), juce::String (pageCount) }) + (name.isNotEmpty() ? ": " + name : juce::String());
+        };
+        if (part == -10 || part == -11)
+            return { (part == -10 ? tr ("Previous pin page") : tr ("Next pin page")) + "  " + tr ("[LMB] [Wheel] turn the page  [RMB] pages menu"), pageText (pageShown), false, true };
+        return { pageText (-100 - part) + "  " + tr ("[LMB] show  drag a pin here to move it  [RMB] pages menu"), {}, false, true };
+    }
     const auto at = chipAt (p);
     if (at < 0)
         return { tr ("Pinned actions: right-click a row of the command palette › Pin to toolbar to add one  [RMB] pinned actions menu"), {}, false, true };
     const auto st = juce::isPositiveAndBelow (at, (int) states.size()) ? states[(std::size_t) at] : State {};
     if (! st.enabled)
         return { tr ("{0}: can't run now", { names[at] }) + (st.why.isNotEmpty() ? " (" + st.why + ")" : juce::String()), {}, false, true };
-    return { tr ("Pinned: {0}  [LMB] run  drag to move  [RMB] rename, unpin", { names[at] }), st.lit ? tr ("on") : juce::String(), false, true };
+    // #425: its shortcut in the hint too (the chip may have no room for it)
+    const auto value = st.keys.isNotEmpty() ? (st.lit ? tr ("on") + "   " : juce::String()) + st.keys : (st.lit ? tr ("on") : juce::String());
+    return { tr ("Pinned: {0}  [LMB] run  drag to move  [RMB] rename, unpin", { names[at] }), value, false, true };
 }
 } // namespace lynx::toolbar

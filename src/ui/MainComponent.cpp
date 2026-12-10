@@ -2513,7 +2513,7 @@ void MainComponent::setToolbarLayout (const toolbarlayout::Layout& layout, bool 
     if (save && layout.isShown (toolbarlayout::Group::link) != toolbarLayout.isShown (toolbarlayout::Group::link))
         linkToggleFollowsStyle = false; // (round 190gl, the same for the Link toggle)
     toolbarLayout = layout;
-    pinnedBar.setPins (toolbarextras::pinnedActions ? toolbarLayout.pins : std::vector<toolbarlayout::Pin>()); // (round 190ss)
+    pinsToBar(); // (round 190ss; round 190xm: the shown pin page)
     applyIconSizing (toolbarlayout::effectiveIconSize (toolbarLayout.iconSize, getWidth()));
 
     if (save && scaleChanged)
@@ -2624,7 +2624,7 @@ juce::PopupMenu MainComponent::makeToolbarMenu()
     menu.addItem (tr ("Customize toolbar..."), [this] { showCustomizeToolbar(); });
     menu.addItem (tr ("Reset toolbar to default"), ! toolbarLayout.isDefault(), false, [this] {
         auto layout = toolbarlayout::Layout::makeDefault();
-        layout.pins = toolbarLayout.pins; // (round 190ss: the pinned actions are the user's; Unpin removes them)
+        layout.keepPinsOf (toolbarLayout); // (round 190ss: the pinned actions are the user's; Unpin removes them)
         layout.uiScale = toolbarLayout.uiScale;
         setToolbarLayout (layout);
     });
@@ -2804,6 +2804,10 @@ toolbar::CustomizePanel::Host MainComponent::customizeHost()
         if (auto* top = safe->getTopLevelComponent())
             top->toFront (true);
         safe->showActionSearch (true);
+    };
+    host.pinKeys = [safe] (const std::string& id) { // (round 190xm, #425: the list shows the pins' shortcuts)
+        return safe != nullptr ? juce::String::fromUTF8 (safe->resolvePaletteEntry (id).entry.keys.c_str()).upToFirstOccurrenceOf ("   ", false, false).trim()
+                               : juce::String();
     };
     host.renamePin = [safe] (int i) {
         if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->toolbarLayout.pins.size()))
@@ -3854,6 +3858,20 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("audioEditor.extendToPrevTransient")) return audioEditorTransient (-1, true);
     else if (is ("help.toolsGuide")) // round 190vg
         showToolsGuide();
+    else if (is ("view.startPage")) // issue #449 (round 190xm): File › Start page... as an action; again: closes it
+    {
+        if (isStartPageShowing())
+            closeStartPage();
+        else
+            showStartPage();
+    }
+    else if (is ("view.shortcutManager")) // issue #453 (round 190xm): Options › Manage shortcuts... as an action; again: closes it
+    {
+        if (! closeToolWindow ("shortcuts"))
+            showShortcutManager();
+    }
+    else if (is ("view.pinPageNext") || is ("view.pinPagePrevious")) // issue #458 (round 190xm)
+        stepPinPage (is ("view.pinPageNext") ? 1 : -1);
     else if (is ("tools.analyseSample")) // round 190vj
         openAnalyseSample ({});
     else if (is ("help.shortcuts"))
@@ -4747,6 +4765,8 @@ void MainComponent::loadUiSettings()
             toolbarlayout::widthsFromString (toolbarLayout, line.fromFirstOccurrenceOf ("=", false, false).trim().toStdString());
         else if (key == "toolbarPins") // round 190ss (#352): the pinned palette actions
             toolbarLayout.pins = toolbarlayout::pinsFromString (line.fromFirstOccurrenceOf ("=", false, false).trim().toStdString());
+        else if (key == "toolbarPinOptions") // round 190xm (#458 pin pages, #425 the pins' shortcuts)
+            toolbarlayout::pinOptionsFromString (toolbarLayout, line.fromFirstOccurrenceOf ("=", false, false).trim().toStdString());
         else if (key == "menuDensity")
             theme::menus::setCompact (line.fromFirstOccurrenceOf ("=", false, false).trim() != "comfortable");
         else if (key == "uiScale")
@@ -5098,6 +5118,7 @@ void MainComponent::saveUiSettings()
                                       + "\ntoolbarGrouped=" + juce::String (toolbarLayout.grouped ? 1 : 0)
                                       + "\ntoolbarWidths=" + juce::String (toolbarlayout::widthsToString (toolbarLayout)) // (round 190ss)
                                       + "\ntoolbarPins=" + juce::String::fromUTF8 (toolbarlayout::pinsToString (toolbarLayout.pins).c_str())
+                                      + "\ntoolbarPinOptions=" + juce::String::fromUTF8 (toolbarlayout::pinOptionsToString (toolbarLayout).c_str()) // (round 190xm)
                                       + "\nautosaveMinutes=" + juce::String (autosaveMinutes) + "\nautosaveKeep=" + juce::String (autosaveKeep)
                                       + "\naskUnusedRecordings=" + juce::String (askUnusedRecordings ? 1 : 0)
                                       + "\naskSaveWindow=" + juce::String (askSaveWindow ? 1 : 0)
@@ -9645,7 +9666,8 @@ void MainComponent::timerCallback()
         snapToggleButton.setToggleState (EditorGlobals::get().getGridOption() != grid::noneOption, juce::dontSendNotification);
     }
     // round 190ss (#352): the pinned actions' states (lit / greyed) after the song changed, at most every 0.8 s, only while they show
-    if (pinnedBar.isShowing() && ! toolbarLayout.pins.empty() && engine.getPublishCount() != pinStatesStamp)
+    // (round 190xm, #438: and after a tool window opened or closed: a pin of Manage shortcuts is lit while it is open)
+    if (pinnedBar.isShowing() && ! toolbarLayout.pins.empty() && (engine.getPublishCount() != pinStatesStamp || toolWindowsStamp() != pinWindowsStamp))
         if (const auto now = juce::Time::getMillisecondCounterHiRes(); now - pinStatesAtMs > 800.0)
         {
             pinStatesAtMs = now;
@@ -11923,6 +11945,14 @@ void MainComponent::showPluginManager()
 
 void MainComponent::showShortcutManager (const std::string& changeAction)
 {
+    // issue #438 (round 190xm): open already (its pin, its menu item): brought to the front. It was closed and opened again,
+    // a flicker that dropped what the window showed
+    if (changeAction.empty())
+        if (auto* open = findToolWindow ("shortcuts"))
+        {
+            open->toFront (true);
+            return;
+        }
     lynx::showShortcutManager ([safe = juce::Component::SafePointer<MainComponent> (this)] {
         if (safe == nullptr)
             return;
@@ -13274,7 +13304,7 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             menu.addSubMenu (tr ("Open in new window"), newWindow);
         }
         // issue #252 (round 190oq, LYNX extra): the recent projects and templates on one page
-        menu.addItem (tr ("Start page..."), [this] { showStartPage(); });
+        menu.addItem (tr ("Start page...") + shortcutText ("view.startPage"), [this] { showStartPage(); }); // (#449: its key)
         if (engine.pluginsOff())
             menu.addItem (tr ("Switch plugins back on..."), [this] { showPluginsOff(); });
         menu.addSeparator();
@@ -13579,7 +13609,9 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
             else
                 engine.getPluginHost().startBackgroundScan(); // progress in the hint bar; LYNX stays usable
         });
-        menu.addItem (tr ("Manage shortcuts..."), [this] { showShortcutManager(); });
+        // (issue #438, round 190xm: ticked while its window is open, as a pin of it is lit; its key as the action's)
+        menu.addItem (tr ("Manage shortcuts...") + shortcutText ("view.shortcutManager"), true, findToolWindow ("shortcuts") != nullptr,
+                      [this] { showShortcutManager(); });
         menu.addItem (tr ("Plugin performance monitor..."), [this] { showPluginMonitor (engine); });
         menu.addSeparator();
         menu.addItem (tr ("Record input audio"), true, engine.isAudioRecordingArmed(), [this] {
@@ -14575,6 +14607,7 @@ void MainComponent::gamepadChanges (const gamepad::Changes& c, const gamepad::St
 #include "ui/ToolbarLooks.inc"
 #include "ui/ToolbarOverflow.inc" // round 190qg
 #include "ui/Customise190ss.inc"  // round 190ss (0.1.33 block C)
+#include "ui/Pins190xm.inc"       // round 190xm (#424 #425 #430 #438 #449 #453 #458: the pins and their actions)
 #include "ui/Menus190tr.inc"       // round 190tr (#300: Customize › Menus)
 
 // Round 190ta (the 0.1.33 REA gap-hunt of FL Studio 2026): FL's Channel rack menu (SSMenu) items on the selected channels that

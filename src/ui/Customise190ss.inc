@@ -80,6 +80,8 @@ void MainComponent::initCustomise()
                 safe->showActionSearch();
         });
         menu.addSeparator();
+        safe->addPinPageItems (menu); // (round 190xm: #458 the pages, #425 the shortcuts)
+        menu.addSeparator();
         menu.addItem (tr ("Show them as a toolbar panel"), true, safe->toolbarLayout.isShown (toolbarlayout::Group::pinned), [safe] {
             if (safe == nullptr)
                 return;
@@ -96,12 +98,9 @@ void MainComponent::initCustomise()
     pinnedBar.onMove = [safe] (int from, int to) {
         if (safe == nullptr)
             return;
+        // (round 190xm, #458: the places on the shown page; the other pages' pins keep theirs)
         auto layout = safe->toolbarLayout;
-        if (! juce::isPositiveAndBelow (from, (int) layout.pins.size()) || ! juce::isPositiveAndBelow (to, (int) layout.pins.size()))
-            return;
-        const auto pin = layout.pins[(std::size_t) from];
-        layout.pins.erase (layout.pins.begin() + from);
-        layout.pins.insert (layout.pins.begin() + to, pin);
+        layout.movePinOnPage (layout.shownPinPage(), from, to);
         safe->setToolbarLayout (layout);
     };
     pinnedBar.onMore = [safe] (int first) {
@@ -109,11 +108,31 @@ void MainComponent::initCustomise()
             return;
         juce::PopupMenu menu;
         const auto all = safe->pinnedActionsMenu();
+        // (round 190xm, #458: the shown page's pins from the chip `first` on; the menu has one item per pin, in order)
+        const auto onPage = safe->toolbarLayout.pinsOnPage (safe->toolbarLayout.shownPinPage());
         int index = 0;
         for (juce::PopupMenu::MenuItemIterator it (all); it.next();)
-            if (it.getItem().action != nullptr && index++ >= first)
-                menu.addItem (it.getItem());
+            if (it.getItem().action != nullptr)
+                if (const auto at = std::find (onPage.begin(), onPage.end(), index++); at != onPage.end() && at - onPage.begin() >= first)
+                    menu.addItem (it.getItem());
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&safe->pinnedBar).withMousePosition());
+    };
+    // round 190xm (#458): the pin pages
+    pinnedBar.onPage = [safe] (int page) {
+        if (safe != nullptr)
+            safe->showPinPage (page);
+    };
+    pinnedBar.onPageMenu = [safe] {
+        if (safe != nullptr)
+            safe->showPinPagesMenu();
+    };
+    pinnedBar.onPinToPage = [safe] (int pin, int page) {
+        if (safe == nullptr || ! juce::isPositiveAndBelow (pin, (int) safe->toolbarLayout.pins.size()))
+            return;
+        auto layout = safe->toolbarLayout;
+        layout.pins[(std::size_t) pin].page = juce::jlimit (0, layout.pinPageCount() - 1, page);
+        safe->setToolbarLayout (layout);
+        ui::postHint ({ tr ("Moved to page {0}: {1}", { juce::String (page + 1), juce::String::fromUTF8 (layout.pins[(std::size_t) pin].name.c_str()) }) }, 2500);
     };
     // the palette's row menu and its pins
     ActionSearchOverlay::rowMenuHook() = [safe] (juce::PopupMenu& menu, const actionsearch::Entry& e) {
@@ -238,6 +257,7 @@ void MainComponent::pinAction (const std::string& id, const juce::String& name)
     else
     {
         layout.pins.push_back ({ id, name.toStdString(), false });
+        layout.pins.back().page = layout.shownPinPage(); // (round 190xm, #458: on the page shown)
         layout.visible = true;
         ui::postHint ({ tr ("Pinned to the toolbar: {0}", { name }) }, 3000);
     }
@@ -318,6 +338,8 @@ PaletteItem MainComponent::resolvePaletteEntry (const std::string& id)
             {
                 PaletteItem p;
                 p.entry = std::move (e);
+                if (const auto on = keyActionOn (id); on >= 0) // (round 190xm, #438: a window it opens is open: the pin is lit)
+                    p.entry.state = (on == 1 ? tr ("on") : tr ("off")).toStdString();
                 const juce::Component::SafePointer<MainComponent> safe (this);
                 p.run = [safe, id] { return safe != nullptr && safe->runAction (id); };
                 return p;
@@ -341,6 +363,7 @@ void MainComponent::runPin (int index)
         ui::postHint ({ tr ("{0}: can't run now", { name }), {}, false, false }, 3000);
     else
     {
+        pinnedBar.flash (index); // (round 190xm, #438: the chip lights in the accent and fades)
         auto& recent = ActionSearchOverlay::recentIds(); // (as a run from the palette: it goes first there)
         recent.erase (std::remove (recent.begin(), recent.end(), pin.id), recent.end());
         recent.insert (recent.begin(), pin.id);
@@ -390,12 +413,15 @@ void MainComponent::refreshPinStates()
     if (! std::exchange (pinsMigrated, true))
         migratePins();
     std::vector<toolbar::PinnedBar::State> states;
-    for (const auto& pin : toolbarLayout.pins)
+    // (round 190xm: the shown page's pins only, #458; with their shortcuts, #425)
+    for (const auto index : toolbarLayout.pinsOnPage (toolbarLayout.shownPinPage()))
     {
+        const auto& pin = toolbarLayout.pins[(std::size_t) index];
         const auto item = resolvePaletteEntry (pin.id);
         toolbar::PinnedBar::State st;
         st.enabled = item.run != nullptr && item.entry.enabled;
         st.lit = item.entry.state == tr ("on").toStdString();
+        st.keys = juce::String::fromUTF8 (item.entry.keys.c_str()).upToFirstOccurrenceOf ("   ", false, false).trim(); // (the first one)
         if (item.run == nullptr)
             st.why = tr ("this action isn't there now: its menu item, LYNX extra or setting may be off");
         else if (! item.entry.enabled)
@@ -404,6 +430,7 @@ void MainComponent::refreshPinStates()
     }
     pinnedBar.setStates (std::move (states));
     pinStatesStamp = engine.getPublishCount();
+    pinWindowsStamp = toolWindowsStamp(); // (round 190xm, #438)
 }
 
 juce::PopupMenu MainComponent::pinnedActionsMenu()
@@ -460,9 +487,13 @@ void MainComponent::showPinMenu (int index)
                      });
                  });
     });
-    menu.addItem (tr ("Move left"), index > 0, false, [edit, index] { edit ([index] (toolbarlayout::Layout& l) { std::swap (l.pins[(std::size_t) index], l.pins[(std::size_t) index - 1]); }); });
-    menu.addItem (tr ("Move right"), index + 1 < count, false,
-                  [edit, index] { edit ([index] (toolbarlayout::Layout& l) { std::swap (l.pins[(std::size_t) index], l.pins[(std::size_t) index + 1]); }); });
+    // (round 190xm, #458: beside it on its page)
+    const auto left = toolbarLayout.pinNeighbour (index, -1), right = toolbarLayout.pinNeighbour (index, 1);
+    juce::ignoreUnused (count);
+    menu.addItem (tr ("Move left"), left >= 0, false, [edit, index, left] { edit ([index, left] (toolbarlayout::Layout& l) { std::swap (l.pins[(std::size_t) index], l.pins[(std::size_t) left]); }); });
+    menu.addItem (tr ("Move right"), right >= 0, false,
+                  [edit, index, right] { edit ([index, right] (toolbarlayout::Layout& l) { std::swap (l.pins[(std::size_t) index], l.pins[(std::size_t) right]); }); });
+    addPinItems190xm (menu, index); // (round 190xm: #430 Set color, #458 Move to page)
     menu.addSeparator();
     menu.addItem (tr ("Unpin"), [edit, index] { edit ([index] (toolbarlayout::Layout& l) { l.pins.erase (l.pins.begin() + index); }); });
     menu.addSeparator();

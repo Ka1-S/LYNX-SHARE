@@ -333,30 +333,52 @@ private:
 // toolbar (`rows` = 1; shown only while something is pinned) or as the "Pinned actions" toolbar panel (`rows` = 2). The
 // chips are painted here (no child per pin); their states (lit = a switch that is on, greyed = can't run now) are asked
 // for when the bar shows, when the mouse comes over it, after a click, and when the song changes (MainComponent).
+// Round 190xm (LYNX's own): #425 a chip shows its action's shortcut after its name (dimmer, as the command palette; the
+// first thing left out when the chip is squeezed), #430 a pin's own colour, #438 a run flashes the chip in the accent
+// (a ~1 s fade; a timer only while one fades), #458 pin pages: the bar shows one page's pins (setPins with their indices
+// in the layout), with the page arrows and numbers at its right end while there are two or more pages.
 class PinnedBar final : public juce::Component,
-                        public ui::HintSource
+                        public ui::HintSource,
+                        private juce::Timer
 {
 public:
     struct State
     {
         bool enabled = true, lit = false;
-        juce::String why; // the hint when it can't run
+        juce::String why;  // the hint when it can't run
+        juce::String keys; // round 190xm (#425): its shortcut ("" = none)
     };
-    void setPins (const std::vector<toolbarlayout::Pin>& pins);
+    // the pins the bar shows (one page's); `indices`: their places in the layout's pins (empty: 0, 1, 2...). The callbacks
+    // get those places (onRun, onMenu, onPinToPage); onMove and onMore get the chips' places on the page.
+    void setPins (const std::vector<toolbarlayout::Pin>& pins, std::vector<int> indices = {});
     void setRows (int rows);
-    void setStates (std::vector<State> states);
+    void setStates (std::vector<State> states); // (one per chip shown)
+    // round 190xm (#458): `count` pages (1: no page control), `shown` the page shown, their names ("" = "Page N")
+    void setPages (int count, int shown, juce::StringArray names = {});
+    void setShowKeys (bool on); // (#425: Layout::pinKeys)
+    void flash (int pinIndex);  // (#438: the pin just ran)
     bool hasPins() const noexcept { return ! names.isEmpty(); }
     int idealWidth (int height) const;          // the one-row bar: every chip; the panel: its two rows
     int chipAt (juce::Point<int> p) const;      // -1: none
     juce::Rectangle<int> chipBounds (int index) const;
+    int pinIndexOf (int chip) const noexcept { return juce::isPositiveAndBelow (chip, (int) pinIndex.size()) ? pinIndex[(std::size_t) chip] : -1; }
     std::function<void (int)> onRun, onMenu;    // a pin's index
     std::function<void()> onBarMenu;            // a right-click beside the chips
     std::function<void()> onWantStates;         // asks the owner to call setStates
     std::function<void (int from, int to)> onMove; // a chip dragged sideways
     std::function<void (int first)> onMore;     // the "»" chip: the pins from `first` on did not fit
+    std::function<void (int page)> onPage;      // (#458) a page arrow or number clicked, or the wheel over them
+    std::function<void()> onPageMenu;           // (#458) a right-click on the page control
+    std::function<void (int pin, int page)> onPinToPage; // (#458) a chip dropped on a page number
     bool framed = false;                        // the Grouped look: the row in a raised frame
     bool caption = true;                        // the row's "PINNED" caption (not on the one-row toolbar's panel)
     int firstHidden() const noexcept { return firstCut; } // -1: every chip shows
+    // (checks) the page control's parts: -10 previous, -11 next, -100 - n page n; -1 none
+    int pagePartAt (juce::Point<int> p) const;
+    juce::Rectangle<int> pagePartBounds (int part) const;
+    bool keyShownForCheck (int chip) const noexcept { return juce::isPositiveAndBelow (chip, (int) keyShown.size()) && keyShown[(std::size_t) chip]; }
+    float flashLevelForCheck (int chip) const;
+    int pageControlWidth() const;               // 0: no page control
 
     void paint (juce::Graphics& g) override;
     void resized() override;
@@ -366,15 +388,25 @@ public:
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseDrag (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override; // (#458: over the pages)
     ui::Hint hintAt (juce::Point<int> position) override;
 
 private:
     void layoutChips();
+    void timerCallback() override;
     juce::StringArray names, ids;
+    std::vector<int> pinIndex;              // chip -> the pin's index in the layout
+    std::vector<juce::Colour> colours;      // (#430) transparent: none
     std::vector<State> states;
     std::vector<juce::Rectangle<int>> chips;
-    int rows = 1, hover = -1, pressed = -1, dragTo = -1, firstCut = -1;
-    juce::Rectangle<int> moreChip;
+    std::vector<bool> keyShown;             // (#425) the chip has room for its shortcut
+    std::vector<std::pair<int, double>> flashes; // (#438) pin index, start (ms)
+    int rows = 1, hover = -1, pressed = -1, dragTo = -1, firstCut = -1, dragPage = -1;
+    int pageCount = 1, pageShown = 0;
+    juce::StringArray pageNames;
+    bool showKeys = true;
+    juce::Rectangle<int> moreChip, pageArea;
+    std::vector<std::pair<int, juce::Rectangle<int>>> pageParts; // (#458) part id, bounds
     bool dragging = false;
 };
 
@@ -656,6 +688,7 @@ public:
         std::function<void (int, std::function<void()>)> renamePreset; // asks the new name; then
         std::function<void()> openPalette;                    // Pinned actions › Add...
         std::function<void (int)> renamePin;                  // asks the pin's name
+        std::function<juce::String (const std::string&)> pinKeys; // a pin's shortcut, by its id (round 190xm, #425; may be empty)
         std::function<void()> headerChanged;                  // trackheader::current() changed (the Playlist, the settings)
         std::function<bool (const char*)> extraOn;            // the LYNX extras the pages switch (their own settings)
         std::function<void (const char*, bool)> setExtra;
@@ -685,6 +718,8 @@ private:
     void refreshHeader();
     juce::Rectangle<int> listArea() const;
     juce::Rectangle<int> pinListArea() const;
+    juce::String pinKeysOf (const std::string& id); // (round 190xm, #425: Host::pinKeys, kept per pin)
+    std::vector<std::pair<std::string, juce::String>> pinKeyCache;
     juce::Rectangle<int> pageArea() const;
     static constexpr int rowHeight = 24;
     Host host;
