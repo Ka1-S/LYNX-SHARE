@@ -110,6 +110,11 @@ inline constexpr std::string_view onSince0134[] = {
     // round 190vq (issue #407, the owner's brief): Clone leaves the other patterns' names; "FL-exact" turns it off
     "patterns.cloneKeepsNames",
 };
+// On by default since 0.1.35 (round 190xm): the Simple layout's wheel scrolls a track a notch (issues #488 / #489; no FL
+// gesture: the Pattern layout keeps FL's wheel)
+inline constexpr std::string_view onSince0135[] = {
+    "simple.wheelByTrack",
+};
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)
 inline constexpr std::string_view onBefore0132[] = { "general.escCloses", "general.startPage", "simple.loopDetect", "general.stretchedClipsLoop" };
@@ -127,7 +132,8 @@ constexpr bool listed (std::string_view id, const std::string_view* first, const
 constexpr bool defaultOn (std::string_view id) noexcept
 {
     return listed (id, std::begin (onSince0132), std::end (onSince0132)) || listed (id, std::begin (onSince0133), std::end (onSince0133))
-           || listed (id, std::begin (onSince0134), std::end (onSince0134)) || listed (id, std::begin (onBefore0132), std::end (onBefore0132));
+           || listed (id, std::begin (onSince0134), std::end (onSince0134)) || listed (id, std::begin (onSince0135), std::end (onSince0135))
+           || listed (id, std::begin (onBefore0132), std::end (onBefore0132));
 }
 // the default through 0.1.31 (files without the user-set list)
 constexpr bool defaultOnBefore0132 (std::string_view id) noexcept { return listed (id, std::begin (onBefore0132), std::end (onBefore0132)); }

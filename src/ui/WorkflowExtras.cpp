@@ -57,6 +57,7 @@
 #include "ui/SlotCopyDrag.h" // round 190ua (issue #370)
 #include "core/RackGroup.h" // round 190ut (issue #390)
 #include "core/RackOps.h"   // round 190vq (issue #407: patternclone::keepNames)
+#include "core/PlaylistMouseExtras.h" // round 190xm (#477, #489, #490)
 #include "engine/AudioEngine.h"
 #include "engine/MidiFileIo.h"
 #include "ui/HintBar.h"
@@ -296,6 +297,12 @@ bool readUiOption (const juce::String& key, bool on)
         markers::commandMarkersOn() = on;
     else if (key == "rangeMarkers") // issue #304 (round 190sv, LYNX extra)
         markers::rangeMarkersOn() = on;
+    else if (key == "simpleWheelByTrack") // round 190xm (#488, #489)
+        plmouse::simpleWheelByTrack = on;
+    else if (key == "zoomKeepsTrackTop") // round 190xm (#490)
+        plmouse::zoomKeepsTrackTop = on;
+    else if (key == "rightClickDeletesClips") // round 190xm (#477)
+        plmouse::rightClickDeletesEverywhere = on;
     else
         return false;
     return true;
@@ -399,7 +406,10 @@ juce::String uiOptionsText()
            + "\nlatencyTransport=" + juce::String (latencytransport::patternOn.load() ? 1 : 0) // (round 190te, issue #356)
            + "\nlatencyTransportOther=" + juce::String (latencytransport::otherOn.load() ? 1 : 0)
            + "\ncommandMarkers=" + juce::String (markers::commandMarkersOn() ? 1 : 0) // (round 190sv, issue #304)
-           + "\nrangeMarkers=" + juce::String (markers::rangeMarkersOn() ? 1 : 0);
+           + "\nrangeMarkers=" + juce::String (markers::rangeMarkersOn() ? 1 : 0)
+           // (round 190xm: #488 / #489, #490, #477)
+           + "\nsimpleWheelByTrack=" + juce::String (plmouse::simpleWheelByTrack ? 1 : 0) + "\nzoomKeepsTrackTop=" + juce::String (plmouse::zoomKeepsTrackTop ? 1 : 0)
+           + "\nrightClickDeletesClips=" + juce::String (plmouse::rightClickDeletesEverywhere ? 1 : 0);
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -511,6 +521,12 @@ std::optional<bool> extraOn (std::string_view id)
         return markerjump::numberKeys;
     if (id == "general.emptyDoubleClick")
         return emptyworkspace::doubleClick;
+    if (id == "simple.wheelByTrack") // round 190xm (#488, #489)
+        return plmouse::simpleWheelByTrack;
+    if (id == "playlist.zoomKeepsTrackTop") // round 190xm (#490)
+        return plmouse::zoomKeepsTrackTop;
+    if (id == "playlist.rightClickDeletes") // round 190xm (#477)
+        return plmouse::rightClickDeletesEverywhere;
     if (id == "playlist.sliceEscape") // round 190st (#339)
         return sliceextras::escapeCancels;
     if (id == "playlist.sliceHoverLine") // round 190st (#340)
@@ -677,6 +693,12 @@ bool setExtra (std::string_view id, bool on)
         markerjump::numberKeys = on;
     else if (id == "general.emptyDoubleClick") // round 190so (#305)
         emptyworkspace::doubleClick = on;
+    else if (id == "simple.wheelByTrack") // round 190xm (#488, #489)
+        plmouse::simpleWheelByTrack = on;
+    else if (id == "playlist.zoomKeepsTrackTop") // round 190xm (#490)
+        plmouse::zoomKeepsTrackTop = on;
+    else if (id == "playlist.rightClickDeletes") // round 190xm (#477)
+        plmouse::rightClickDeletesEverywhere = on;
     else if (id == "playlist.sliceEscape") // round 190st (#339)
         sliceextras::escapeCancels = on;
     else if (id == "playlist.sliceHoverLine") // round 190st (#340)
