@@ -74,7 +74,7 @@ The Settings window has eight pages: Audio, MIDI, General, Theme, Files, LYNX ex
 | `Limit the number of open plugin editors` | At most 25 plugin editor windows stay open. On by default |
 | `Crash reports` | Ask after a crash or freeze (default), always send or never send |
 | `Check for updates automatically` | The start-up update check, with `Check now`. When the last automatic check failed, a line under it says when and why |
-| `Offline mode (no network connection at all)` | No update check, crash report upload, model download or live session, from the moment you switch it on and at every start. The window title says `(offline)`. `LYNX_OFFLINE=1` or `--offline` turn it on for one run |
+| `Offline mode (no network connection at all)` | No update check, crash report upload, model download or live session, from the moment you switch it on and at every start. The window title says `(offline)`, and web links are copied instead of opening your browser. `LYNX_OFFLINE=1` or `--offline` turn it on for one run |
 
 ## Theme
 

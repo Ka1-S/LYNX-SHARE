@@ -1,4 +1,5 @@
 #include "core/SampleFiles.h"
+#include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "engine/SafeText.h"
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "ui/KeyText.h" // round 190uv (issue #393)
@@ -9489,7 +9490,7 @@ void EffectsPanel::showSlotMenu (int slot)
     // wrapper menu, round 190oa); a hosted plugin has none of LYNX's
     if (! isPlugin)
         menu.addItem (tr ("Help"), [url = pluginhelp::pageFor (effectInfo (fx.kind).name, false)] {
-            juce::URL (lynx::utf8text::toJuce (url)).launchInDefaultBrowser();
+            lynx::openWebLink (lynx::utf8text::toJuce (url));
         });
     else
         menu.addItem (tr ("Help"), false, false, [] {});

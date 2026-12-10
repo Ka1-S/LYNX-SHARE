@@ -1,4 +1,5 @@
 #include "ui/HowTo.h"
+#include "ui/OpenLink.h" // round 190xr: links in offline mode
 
 #include "ui/I18n.h"
 #include "ui/Theme.h"
@@ -95,7 +96,7 @@ public:
         watch.setTooltip (tutorialUrl (w));
         watch.setColour (juce::TextButton::buttonColourId, theme::colour::accent);
         watch.setColour (juce::TextButton::textColourOffId, theme::colour::onAccent);
-        watch.onClick = [w] { juce::URL (tutorialUrl (w)).launchInDefaultBrowser(); };
+        watch.onClick = [w] { lynx::openWebLink (tutorialUrl (w)); };
         closeButton.setButtonText (tr ("Close"));
         closeButton.setComponentID ("howto.close");
         closeButton.setColour (juce::TextButton::buttonColourId, theme::colour::bg4);

@@ -1,4 +1,5 @@
 #include "ui/ToolsGuide.h"
+#include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "engine/SafeText.h"
 
 #include "engine/SafeWrite.h"
@@ -530,7 +531,7 @@ public:
         wikiButton.setComponentID ("toolsGuide.wiki");
         wikiButton.onClick = [this] {
             if (const auto* r = selected(); r != nullptr && ! r->wiki.empty())
-                juce::URL (str (r->wiki)).launchInDefaultBrowser();
+                lynx::openWebLink (str (r->wiki));
         };
         footerHint.setText (tr ("Enter or a double-click: Show me"), juce::dontSendNotification);
         footerHint.setColour (juce::Label::textColourId, theme::colour::textSecondary);

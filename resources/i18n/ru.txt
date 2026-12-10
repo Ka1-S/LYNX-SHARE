@@ -14244,3 +14244,4 @@ countries: ru by kz
 "(offline)" = "(автономно)"
 "On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "Включён для этого запуска: LYNX SHARE запущен с LYNX_OFFLINE или --offline."
 "No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "Без проверки обновлений, отправки отчётов о сбоях, загрузки моделей и онлайн-сессий. Проекты, плагины и Remote Control API на этом компьютере продолжают работать."
+"Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:" = "Автономный режим включён, поэтому LYNX SHARE не открыл браузер. Ссылка скопирована, её можно вставить куда угодно:"

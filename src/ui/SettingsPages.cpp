@@ -2,6 +2,7 @@
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h" // round 190xr: offline-mode.txt
 #include "core/Offline.h"
+#include "ui/OpenLink.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/RemoteControl.h"
 #include "core/KnobWheel.h" // (issue #302, round 190sr)
@@ -1071,10 +1072,14 @@ private:
                               juce::dontSendNotification);
         languageNote.setColour (juce::Label::textColourId, noFont ? theme::colour::warning : theme::colour::textDisabled); // (round 190sc: a missing item, not the accent)
         translationLink.setButtonText (tr ("New translation — suggestions welcome"));
+        // (round 190xr: opened by lynx::openWebLink, so offline mode copies it instead; the button itself holds no URL)
+        const auto link = juce::URL ("https://github.com/Ka1-S/LYNX-SHARE/issues/new")
+                              .withParameter ("title", "Translation (" + id + "): ")
+                              .withParameter ("labels", "translation")
+                              .toString (true);
+        translationLink.setURL ({}); // (JUCE sets the URL as tooltip: the text below is set after it)
         translationLink.setTooltip (tr ("Opens a GitHub issue to suggest a better translation"));
-        translationLink.setURL (juce::URL ("https://github.com/Ka1-S/LYNX-SHARE/issues/new")
-                                    .withParameter ("title", "Translation (" + id + "): ")
-                                    .withParameter ("labels", "translation"));
+        translationLink.onClick = [link] { lynx::openWebLink (link); };
     }
 
     AudioEngine& engine;

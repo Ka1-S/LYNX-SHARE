@@ -1,5 +1,6 @@
 #include <optional>
 #include "engine/SafeText.h"
+#include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "engine/SafeWrite.h"
 #include "ui/ModRing.h"
@@ -7436,7 +7437,7 @@ juce::PopupMenu ChannelFrame::buildWrapperMenu()
         }
         else
             spec.help = [url = pluginhelp::pageFor (genpresets::engineName (d->instrument), true)] {
-                juce::URL (lynx::utf8text::toJuce (url)).launchInDefaultBrowser();
+                lynx::openWebLink (lynx::utf8text::toJuce (url));
             };
     }
     // round 190ti: Slicex's Parameters section as FL's (live check 11-30, its wrapper menu): Link all parameters... and

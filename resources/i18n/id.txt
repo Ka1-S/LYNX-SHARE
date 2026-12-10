@@ -14244,3 +14244,4 @@ countries: id
 "(offline)" = "(offline)"
 "On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "Aktif untuk sesi ini: LYNX SHARE dijalankan dengan LYNX_OFFLINE atau --offline."
 "No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "Tanpa pemeriksaan pembaruan, unggahan laporan crash, unduhan model, atau sesi langsung. Proyek, plugin, dan Remote Control API di komputer ini tetap berfungsi."
+"Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:" = "Mode offline aktif, jadi LYNX SHARE tidak membuka browser web. Tautan sudah disalin untuk ditempel di mana saja:"

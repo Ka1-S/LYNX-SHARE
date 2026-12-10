@@ -6,7 +6,7 @@
     //  2. step edit: Numpad * / Numpad / move the step-edit position only while step edit is on and the transport is
     //     stopped, and pass the key on otherwise (the key map's record.stepSkip / record.stepBack);
     //  3. Settings › General › Offline mode: the switch turns offline mode on and off at once (not written: the page is
-    //     not persistent here);
+    //     not persistent here); a web link in offline mode opens no browser and shows the address instead;
     //  4. the new texts are translated in every language.
     juce::String round190xrCheck (juce::String& log, const juce::String& shots = {})
     {
@@ -174,6 +174,14 @@
                 toggle->triggerClick();
                 settle (20);
                 check ("switching it on turns offline mode on at once", offline::enabled() && offline::fromSettings() && changed == 1);
+                // a web link in offline mode: no browser, a box with the address (copied), closed again here
+                const auto opened = openWebLink ("https://lynx-share.com/wiki/");
+                settle (30);
+                auto* box = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent());
+                check ("a web link in offline mode starts no browser and says so", ! opened && box != nullptr && box->getName() == tr ("Offline mode")
+                                                                                       && offlineLinkText ("https://lynx-share.com/wiki/").contains ("https://lynx-share.com/wiki/"));
+                closeModals();
+                check ("no box is left open", juce::Component::getCurrentlyModalComponent() == nullptr);
                 toggle->triggerClick();
                 settle (20);
                 check ("and off again", ! offline::enabled() && ! offline::fromSettings() && changed == 2);

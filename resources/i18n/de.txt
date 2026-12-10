@@ -14244,3 +14244,4 @@ countries: de at ch li lu
 "(offline)" = "(offline)"
 "On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "Für diesen Start an: LYNX SHARE wurde mit LYNX_OFFLINE oder --offline gestartet."
 "No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "Keine Update-Suche, kein Hochladen von Absturzberichten, kein Modell-Download und keine Live-Session. Projekte, Plugins und die Fernsteuerungs-API auf diesem Computer funktionieren weiter."
+"Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:" = "Der Offline-Modus ist an, daher hat LYNX SHARE den Webbrowser nicht geöffnet. Der Link ist kopiert und kann eingefügt werden:"

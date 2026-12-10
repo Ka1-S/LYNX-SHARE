@@ -14244,3 +14244,4 @@ countries: cn sg
 "(offline)" = "(离线)"
 "On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "本次运行已开启：LYNX SHARE 以 LYNX_OFFLINE 或 --offline 启动。"
 "No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "不检查更新、不上传崩溃报告、不下载模型、不进行在线会话。本机上的工程、插件和 Remote Control API 照常工作。"
+"Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:" = "离线模式已开启，因此 LYNX SHARE 没有打开网页浏览器。链接已复制，可粘贴到任意位置："

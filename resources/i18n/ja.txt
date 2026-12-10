@@ -14244,3 +14244,4 @@ countries: jp
 "(offline)" = "(オフライン)"
 "On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "今回の起動ではオン: LYNX SHARE は LYNX_OFFLINE または --offline で起動されました。"
 "No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "アップデートの確認、クラッシュレポートの送信、モデルのダウンロード、ライブセッションは行いません。このコンピューター上のプロジェクト、プラグイン、Remote Control API は引き続き使えます。"
+"Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:" = "オフラインモードがオンのため、LYNX SHARE は Web ブラウザーを開きませんでした。リンクはコピー済みなので、好きな場所に貼り付けられます:"

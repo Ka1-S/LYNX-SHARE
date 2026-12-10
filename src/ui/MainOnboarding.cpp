@@ -3,6 +3,7 @@
 // Part of MainComponent (its members are defined here to keep MainComponent.cpp's hooks short).
 
 #include "ui/MainComponent.h"
+#include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
@@ -355,7 +356,7 @@ void MainComponent::showGettingStarted()
             const auto slug = style == layoutstyle::Style::clipLaunch ? "learn/clip-launch-tour/"
                               : style == layoutstyle::Style::simple   ? "learn/simple-beat/"
                                                                       : "learn/pattern-tour/";
-            juce::URL (howto::siteUrl (slug)).launchInDefaultBrowser();
+            lynx::openWebLink (howto::siteUrl (slug));
         };
     }
     if (persistent)
