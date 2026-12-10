@@ -1357,6 +1357,17 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         n.holdMs = recordingStopped ? 10 * 60 * 1000 : 0;
         ui::notify (std::move (n));
     };
+    // round 190xr (audit F-pipewire, row 633): PipeWire opened the device but never asked for audio (no session manager)
+    engine.onAudioDeviceNoCallbacks = [] (const juce::String& device) {
+        platform::testModeLog ("audio device silent: " + device);
+        ui::Notice n;
+        n.kind = ui::Notice::Kind::problem;
+        n.id = "audio.noCallbacks";
+        n.text = tr ("PipeWire did not connect LYNX SHARE to {0}", { device });
+        n.detail = tr ("Nothing plays or records. Is the session manager (WirePlumber) running? Start it, or choose ALSA in Settings › Audio.");
+        n.holdMs = 60 * 1000;
+        ui::notify (std::move (n));
+    };
     // round 190rp (crash group G1, engine/DeviceGuard.h): the saved device's driver did not answer within the time limit
     engine.onAudioDeviceHung = [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::String& hung) {
         if (safe == nullptr)
@@ -1494,6 +1505,7 @@ MainComponent::~MainComponent()
     engine.onSessionUndoSkipped = nullptr;
     engine.onMidiDevicesChanged = nullptr;
     engine.onAudioDeviceLost = nullptr;
+    engine.onAudioDeviceNoCallbacks = nullptr;
     engine.onAudioDeviceBack = nullptr;
     engine.onAudioDeviceHung = nullptr;
     PianoRollComponent::onSelectedKeys = nullptr;

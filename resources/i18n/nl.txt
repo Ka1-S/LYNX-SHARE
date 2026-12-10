@@ -14245,3 +14245,5 @@ countries: nl be
 "On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "Aan voor deze start: LYNX SHARE is gestart met LYNX_OFFLINE of --offline."
 "No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "Geen updatecontrole, upload van crashrapporten, download van modellen of livesessie. Projecten, plugins en de Remote Control API op deze computer blijven werken."
 "Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:" = "De offlinemodus staat aan, dus LYNX SHARE heeft de webbrowser niet geopend. De link is gekopieerd om te plakken waar je wilt:"
+"PipeWire did not connect LYNX SHARE to {0}" = "PipeWire heeft LYNX SHARE niet met {0} verbonden"
+"Nothing plays or records. Is the session manager (WirePlumber) running? Start it, or choose ALSA in Settings › Audio." = "Er wordt niets afgespeeld of opgenomen. Draait de sessiebeheerder (WirePlumber)? Start hem, of kies ALSA in Instellingen › Audio."

@@ -7358,6 +7358,11 @@ void AudioEngine::watchAudioDevice()
             }
         return false;
     };
+    // round 190xr: PipeWire with no session manager opens and never calls back (core/DeviceLoss.h SilenceWatch)
+    if (silenceWatch.update (now, device != nullptr && device->isPlaying(), blockTimeMs.load (std::memory_order_acquire),
+                             juce::Time::getMillisecondCounterHiRes())
+        && now.type == "PipeWire" && onAudioDeviceNoCallbacks)
+        onAudioDeviceNoCallbacks (lynx::utf8text::toJuce (now.name));
     switch (deviceWatch.update (now, listed))
     {
         case deviceloss::Event::none:

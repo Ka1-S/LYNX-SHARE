@@ -6,6 +6,7 @@
 
 #include "core/FlTrackMenus.h"
 #include "core/TakeRecording.h"
+#include "core/DeviceLoss.h"
 
 namespace recio190xr
 {
@@ -161,4 +162,27 @@ TEST (recio190xr_step_edit_keys_are_fl_numpad_keys)
     // Alt+* / Alt+/ stay the marker jumps
     CHECK (has ("transport.nextMarker", { keys::numpadMultiply, keys::alt }) && has ("transport.previousMarker", { keys::numpadDivide, keys::alt }));
     CHECK (m.conflicts().empty());
+}
+
+// row 633: PipeWire opened with no session manager never calls back; told once per opening, after 1.5 s without a block
+TEST (recio190xr_silent_device_is_told_once_per_opening)
+{
+    using namespace lynx::deviceloss;
+    SilenceWatch w;
+    const Device pw { "PipeWire", "Built-in Audio" };
+    CHECK (! w.update (pw, true, 0.0, 1000.0));  // opened
+    CHECK (! w.update (pw, true, 0.0, 2000.0));  // 1 s: still waiting
+    CHECK (w.update (pw, true, 0.0, 2600.0));    // 1.6 s without a block: say so
+    CHECK (! w.update (pw, true, 0.0, 9000.0));  // once
+    CHECK (! w.update (pw, false, 0.0, 9500.0)); // stopped (Settings › Audio), then started again: a new opening
+    CHECK (! w.update (pw, true, 0.0, 10000.0));
+    CHECK (w.update (pw, true, 0.0, 11600.0));
+    SilenceWatch running;
+    CHECK (! running.update (pw, true, 500.0, 1000.0));
+    CHECK (! running.update (pw, true, 1010.0, 1500.0)); // a block came: nothing to say, ever, for this opening
+    CHECK (! running.update (pw, true, 1010.0, 9000.0));
+    const Device other { "ALSA", "hw:1" };
+    CHECK (! running.update (other, true, 1010.0, 9000.0)); // another device: a new opening
+    CHECK (running.update (other, true, 1010.0, 10600.0));
+    CHECK (! running.update ({}, true, 0.0, 20000.0)); // none open
 }

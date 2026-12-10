@@ -14245,3 +14245,5 @@ countries: es mx ar co cl pe ve
 "On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "Activado en esta ejecución: LYNX SHARE se inició con LYNX_OFFLINE o --offline."
 "No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "Sin búsqueda de actualizaciones, envío de informes de fallos, descarga de modelos ni sesión en vivo. Los proyectos, los plugins y la API de control remoto de este equipo siguen funcionando."
 "Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:" = "El modo sin conexión está activado, así que LYNX SHARE no abrió el navegador. El enlace está copiado para pegarlo donde quieras:"
+"PipeWire did not connect LYNX SHARE to {0}" = "PipeWire no conectó LYNX SHARE a {0}"
+"Nothing plays or records. Is the session manager (WirePlumber) running? Start it, or choose ALSA in Settings › Audio." = "No se reproduce ni se graba nada. ¿Está en marcha el gestor de sesión (WirePlumber)? Inícialo o elige ALSA en Ajustes › Audio."

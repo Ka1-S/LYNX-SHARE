@@ -14245,3 +14245,5 @@ countries: kr
 "On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "이번 실행에서 켜짐: LYNX SHARE가 LYNX_OFFLINE 또는 --offline으로 시작되었습니다."
 "No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "업데이트 확인, 충돌 보고서 업로드, 모델 다운로드, 라이브 세션을 하지 않습니다. 이 컴퓨터의 프로젝트, 플러그인, Remote Control API는 계속 작동합니다."
 "Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:" = "오프라인 모드가 켜져 있어 LYNX SHARE가 웹 브라우저를 열지 않았습니다. 링크가 복사되었으니 원하는 곳에 붙여 넣으세요:"
+"PipeWire did not connect LYNX SHARE to {0}" = "PipeWire가 LYNX SHARE를 {0}에 연결하지 않았습니다"
+"Nothing plays or records. Is the session manager (WirePlumber) running? Start it, or choose ALSA in Settings › Audio." = "재생도 녹음도 되지 않습니다. 세션 관리자(WirePlumber)가 실행 중인가요? 실행하거나 설정 › 오디오에서 ALSA를 선택하세요."

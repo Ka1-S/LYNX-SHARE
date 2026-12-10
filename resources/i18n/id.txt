@@ -14245,3 +14245,5 @@ countries: id
 "On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "Aktif untuk sesi ini: LYNX SHARE dijalankan dengan LYNX_OFFLINE atau --offline."
 "No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "Tanpa pemeriksaan pembaruan, unggahan laporan crash, unduhan model, atau sesi langsung. Proyek, plugin, dan Remote Control API di komputer ini tetap berfungsi."
 "Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:" = "Mode offline aktif, jadi LYNX SHARE tidak membuka browser web. Tautan sudah disalin untuk ditempel di mana saja:"
+"PipeWire did not connect LYNX SHARE to {0}" = "PipeWire tidak menghubungkan LYNX SHARE ke {0}"
+"Nothing plays or records. Is the session manager (WirePlumber) running? Start it, or choose ALSA in Settings › Audio." = "Tidak ada yang diputar atau direkam. Apakah pengelola sesi (WirePlumber) berjalan? Jalankan, atau pilih ALSA di Pengaturan › Audio."

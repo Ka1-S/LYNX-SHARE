@@ -959,6 +959,9 @@ public:
     // onAudioDeviceBack gets its name. Checked twice a second from the engine's timer. UI thread.
     std::function<void (const juce::String& device, bool recordingStopped)> onAudioDeviceLost;
     std::function<void (const juce::String& device)> onAudioDeviceBack;
+    // Round 190xr (audit F-pipewire, row 633): the PipeWire device opened but asked for no audio in 1.5 s (no session
+    // manager linked its streams: nothing plays and nothing records). Once per opening, with the device's name. UI thread.
+    std::function<void (const juce::String& device)> onAudioDeviceNoCallbacks;
     // Round 190rp (crash group G1, engine/DeviceGuard.h): the saved device's driver did not answer within the time limit
     // at start ("<type>: <name>"); the default device is open instead. retryHungAudioDevice: one more bounded attempt
     // with the saved setup ("" = it opened; else why not, and the default device is open again). Message thread.
@@ -1834,6 +1837,7 @@ private:
     // round 190rp: the audio device in use going away and coming back (watchAudioDevice, from the timer)
     void watchAudioDevice();
     deviceloss::Watch deviceWatch;
+    deviceloss::SilenceWatch silenceWatch; // round 190xr: PipeWire opened but never called back
     juce::AudioDeviceManager::AudioDeviceSetup runningDeviceSetup, lostDeviceSetup;
     juce::String hungDeviceSetup; // (round 190rp: the saved setup whose open hung, for retryHungAudioDevice)
     int deviceWatchTicks = 0, deviceReopenTries = 0;
