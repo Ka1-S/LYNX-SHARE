@@ -436,6 +436,23 @@
                    up && calls == 1 && juce::Component::getCurrentlyModalComponent() == nullptr,
                    juce::String ("open ") + (up ? "yes" : "no") + ", callbacks " + juce::String (calls));
         }
+        // the same chooser dismissed (Escape) just before the quit: the manager's update that ends it never ran (the message
+        // loop had stopped), the box still in its stack, inactive
+        {
+            auto chooser = std::make_unique<juce::FileChooser> ("190xd", juce::File(), "*", false);
+            int calls = 0;
+            chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                                  [&calls] (const juce::FileChooser&) { ++calls; });
+            settle (5);
+            auto* box = dynamic_cast<juce::FileChooserDialogBox*> (juce::Component::getCurrentlyModalComponent());
+            if (box != nullptr)
+                box->exitModalState (0); // (no message turn after it)
+            lynx::closeModalWindows();
+            chooser = nullptr;
+            check ("#8b: the quit right after the built-in file chooser was dismissed (its update still queued)",
+                   box != nullptr && calls == 1 && juce::Component::getCurrentlyModalComponent() == nullptr,
+                   juce::String ("open ") + (box != nullptr ? "yes" : "no") + ", callbacks " + juce::String (calls));
+        }
         check ("no modal state left behind", juce::Component::getCurrentlyModalComponent() == nullptr);
         return result;
 #endif

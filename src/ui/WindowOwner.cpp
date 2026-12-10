@@ -1071,12 +1071,16 @@ void closeModalWindows()
     // heap corruption of seeds 3212 / 3213 / 3214 / 3201): JUCE's built-in file chooser (FileChooser::NonNative, used
     // when no system dialog exists) puts its dialog box in the modal stack with deleteWhenDismissed, although the box is
     // a member of the chooser. JUCE's own dismissal first ends the chooser (its callback deletes the box, which clears
-    // that flag); deleting the manager with the box still up deleted the member. Such boxes are dismissed that way first
-    // (a box dismissed within a second of opening can open the built-in one again: up to 4 rounds).
+    // that flag); deleting the manager with the box still up, or dismissed but with the manager's update still queued
+    // (a quit right after Escape: the message loop had stopped), deleted the member. So the manager's pending update runs
+    // first (its callbacks end the dismissed choosers), then the boxes still up are dismissed the same way (a box
+    // dismissed within a second of opening can open the built-in one again: up to 4 rounds).
     if (auto* manager = juce::ModalComponentManager::getInstanceWithoutCreating())
     {
+        auto* pendingUpdate = (juce::AsyncUpdater*) manager; // (a private base of the manager, hence the C cast)
         for (int round = 0; round < 4; ++round)
         {
+            pendingUpdate->handleUpdateNowIfNeeded();
             bool dismissed = false;
             for (int i = manager->getNumModalComponents(); --i >= 0;)
                 if (auto* box = dynamic_cast<juce::FileChooserDialogBox*> (manager->getModalComponent (i)))
@@ -1086,9 +1090,8 @@ void closeModalWindows()
                 }
             if (! dismissed)
                 break;
-            // (the manager's pending update, now: its callbacks end the choosers. A private base, hence the C cast)
-            ((juce::AsyncUpdater*) manager)->handleUpdateNowIfNeeded();
         }
+        pendingUpdate->handleUpdateNowIfNeeded();
     }
     juce::ModalComponentManager::deleteInstance();
 }
