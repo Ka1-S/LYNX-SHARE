@@ -40,7 +40,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:mixerLoudnessSimple" },
     // round 190y1 (pro audit C35, the owner's decision): off by default (it widens the Master's dock; FL has no such meter)
     { "mixer.phase", TR_NOOP ("Mixer"), TR_NOOP ("Phase meter beside the Master (LYNX)"),
-      TR_NOOP ("The stereo correlation of the Master's output, from -1 to +1 (a number and a bar), and a goniometer you can hide with its Scope button. Measured only while it shows. Also in the Mixer menu."),
+      TR_NOOP ("The stereo correlation of the Master's output, from -1 to +1 (a number and a bar), and a goniometer, which the button under it hides. Measured only while it shows. Also in the Mixer menu."),
       "ui-options.txt:mixerPhase" },
     { "mixer.stripInserts", TR_NOOP ("Mixer"), TR_NOOP ("Insert effects on the strips (LYNX)"),
       TR_NOOP ("Each Mixer strip lists its insert's effects under its header: click one to open it, its dot to bypass it, drag to reorder or onto another strip (Ctrl: a copy), right-click for the slot menu. Also in the Mixer menu."),

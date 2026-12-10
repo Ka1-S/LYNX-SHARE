@@ -253,6 +253,8 @@ public:
                     : tr ("Rides the clip's volume towards a steady loudness, before the mixer's effects. A compressor after it then has less to do.");
         if (! src.lane.empty())
             intro << " " << tr ("It adds to the volume envelope the clip has.");
+        // round 190y1 (#315): this clip only; a whole mixer track's pre-FX ride is the mixer track menu's item
+        intro << " " << tr ("For a whole mixer track, use \"Create pre-FX volume automation\" in its menu.");
         setSize (width, 10);
         setSize (width, layoutHeight());
     }

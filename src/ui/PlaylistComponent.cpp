@@ -18619,7 +18619,7 @@ void PlaylistComponent::setWaveZoom (float zoom, bool showHint)
     const auto changed = zoom != waveZoom;
     waveZoom = zoom;
     if (showHint)
-        ui::postHint ({ tr ("Waveform zoom"), tr ("{0} % (Alt+Shift+wheel over an audio clip; Playlist › View › Waveform zoom › Reset)",
+        ui::postHint ({ tr ("Waveform zoom"), tr ("{0} % (Alt+Shift+wheel over an audio clip)",
                                                   { juce::String (juce::roundToInt (zoom * 100.0f)) }) },
                       1500);
     if (changed)

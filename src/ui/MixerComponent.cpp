@@ -2802,7 +2802,7 @@ void MixerStrips::mouseDown (const juce::MouseEvent& e)
             resetLoudness();
         return;
     }
-    if (showPhase && phaseArea().contains (e.getPosition())) // round 190y1: the Scope button, or the panel's menu
+    if (showPhase && phaseArea().contains (e.getPosition())) // round 190y1: the goniometer button, or the panel's menu
     {
         if (flmods::popup (e.mods))
             showPhaseMenu();
@@ -5919,7 +5919,7 @@ void MixerStrips::paintPhasePanel (juce::Graphics& g) const
     textcache::drawText (g, "0", labels, juce::Justification::centred, false);
     textcache::drawText (g, "+1", labels, juce::Justification::centredRight, false);
 
-    // the Scope button (lit while the goniometer shows)
+    // the goniometer's button (lit while the goniometer shows)
     const auto button = phaseButtonArea().toFloat();
     theme::fillRoundRect (g, button, radius::sm, phaseButtonHovered ? colour::bg5 : colour::bg0);
     if (phaseGoniometer)
@@ -5927,9 +5927,12 @@ void MixerStrips::paintPhasePanel (juce::Graphics& g) const
         g.setColour (colour::accent.withAlpha (0.6f));
         g.drawRoundedRectangle (button.reduced (0.5f), radius::sm, 1.0f);
     }
+    // (a small goniometer glyph instead of a word: no text to fit in 14 languages)
     g.setColour (phaseGoniometer || phaseButtonHovered ? colour::textPrimary : colour::textSecondary);
-    g.setFont (font (type::caption));
-    textcache::drawFittedText (g, tr ("Scope"), button.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 1.0f);
+    const auto glyph = juce::Rectangle<float> (9.0f, 9.0f).withCentre (button.getCentre());
+    g.drawRect (glyph, 1.0f);
+    g.drawLine (glyph.getCentreX(), glyph.getY() + 1.5f, glyph.getCentreX(), glyph.getBottom() - 1.5f, 1.0f);
+    g.drawLine (glyph.getX() + 1.5f, glyph.getY() + 1.5f, glyph.getRight() - 1.5f, glyph.getBottom() - 1.5f, 1.0f);
 }
 
 void MixerStrips::paintPhaseValues (juce::Graphics& g) const

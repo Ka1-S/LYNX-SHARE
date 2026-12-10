@@ -231,7 +231,7 @@ public:
     // Round 190y1 (pro audit C35, the owner's decision; a LYNX extra, off by default: FL's Master has no such meter): the
     // Mixer menu's "Phase meter beside the Master (LYNX)" (ui-options.txt "mixerPhase"; Settings › LYNX extras
     // "mixer.phase"): a narrow panel right of the Master (and of the loudness panel) with the stereo correlation of the
-    // Master's output (-1 ... +1, a number and a bar) and, with its Scope button lit ("mixerGoniometer", on by default), a
+    // Master's output (-1 ... +1, a number and a bar) and, with its goniometer button lit ("mixerGoniometer", on by default), a
     // goniometer of the same signal. Nothing is measured while it is off or not on screen (core/MasterScope.h); it
     // repaints only while it shows a change.
     static inline bool showPhase = false;
