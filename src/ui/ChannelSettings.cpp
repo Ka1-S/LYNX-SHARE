@@ -103,6 +103,7 @@
 #include "ui/TetraEditor.h"
 #include "ui/LynxModelEditor.h"
 #include "ui/HelixEditor.h"
+#include "ui/BraidMatrix.h"
 #include "ui/FruitySlicerEditor.h"
 #include "ui/FlVoicePanel.h"
 #include "core/FruitySlicer.h"
@@ -7164,6 +7165,11 @@ public:
                      pluginVoice ? tr ("The voice's envelopes and LFOs (Panning, Volume, Mod X, Mod Y, Pitch) and its filter")
                                  : tr ("Envelope / instrument settings: the filter and pitch envelopes and the LFOs"),
                      Icon::envelope);
+        // round 190xs (owner decision, 0.1.35): Braid's modulation matrix (Live's Meld matrix) on a tab of its own, after
+        // the instrument's pages (Braid has no Envelope / instrument page: Plugin, Modulation matrix, Misc; Misc stays last)
+        if (const auto* d = c.get (e); d != nullptr && d->instrument == InstrumentKind::braid && instrumentPageFirst)
+            addPage (makeBraidMatrixPage (e, c.locate, c.index), tr ("Modulation matrix"),
+                     tr ("Which envelope, LFO or MIDI source moves which of Braid's knobs, and how much"), Icon::graph);
         if (node)
         {
             showTab (0); // sizes itself to tab 0's own recorded size

@@ -774,6 +774,7 @@ if(LYNX_BUILD_APP)
         src/ui/LynxModelEditor.cpp
         src/ui/DirectWaveEditor.cpp
         src/ui/HelixEditor.cpp
+        src/ui/BraidMatrix.cpp # round 190xs: Braid's modulation matrix page
         src/ui/FruitySlicerEditor.cpp
         src/ui/FlVoicePanel.cpp
         src/ui/SlicexEditor.cpp
