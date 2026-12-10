@@ -368,6 +368,8 @@ APP_SOURCES+=(src/ui/NewProjectDialog.cpp src/ui/SaveProjectDialog.cpp src/ui/Cl
 APP_SOURCES+=(src/core/PluginLayout.cpp src/core/StateParams.cpp src/ui/PluginEditors.cpp src/ui/PatcherEditor.cpp src/ui/RackEditor.cpp src/ui/DrumRackShot.cpp)
 # crash / freeze reports: consent, anonymiser, upload, GitHub form (round 159)
 APP_SOURCES+=(src/core/CrashReport.cpp src/ui/CrashReporter.cpp)
+# opt-in anonymous session counter (round 190xv)
+APP_SOURCES+=(src/ui/SessionCounter.cpp)
 # in-app update check + Update button (round 166b)
 APP_SOURCES+=(src/core/UpdateCheck.cpp src/ui/Updater.cpp)
 APP_SOURCES+=(src/core/AudioCheck.cpp src/ui/AudioCheck.cpp)

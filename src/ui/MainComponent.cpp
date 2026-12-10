@@ -83,6 +83,7 @@
 
 #include "core/TransportEdit.h"
 #include "ui/CrashReporter.h"
+#include "ui/SessionCounter.h" // round 190xv
 #include "ui/DanceView.h"
 #include "engine/AudioLogger.h"
 #include "engine/JsfxFormat.h"
@@ -11790,6 +11791,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.sampleAccurateAutomation = sampleAccurateAutomation();
         o.limitEditors = editorlimit::enabled();
         o.crashReports = (int) crashreporter::consent();
+        o.sessionCounter = sessioncounter::enabled(); // (round 190xv)
         o.checkUpdates = updater::automatic();
         o.remoteControl = remoteui::enabled();
         return o;
@@ -11863,6 +11865,8 @@ SettingsHooks MainComponent::settingsHooks()
             setPluginSubstitutesEnabled (o.pluginSubstitutes);
         if (o.crashReports != (int) crashreporter::consent())
             crashreporter::setConsent ((crashreport::Consent) juce::jlimit (0, 2, o.crashReports));
+        if (o.sessionCounter != sessioncounter::enabled()) // (round 190xv)
+            sessioncounter::setEnabled (o.sessionCounter);
         updater::setAutomatic (o.checkUpdates);
         remoteui::setEnabled (o.remoteControl);
         ChannelRackComponent::keepEditorsOpen = o.keepEditorsOpen;

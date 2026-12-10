@@ -75,6 +75,7 @@ struct GeneralOptions
     bool sampleAccurateAutomation = true; // round 190jg: automation at its own sample for CLAP / VST3 plugins (core/Instruments.h)
     bool limitEditors = true; // FL's "Limit the number of open plugin editors" (round 189o, core/EditorLimit.h; on as FL)
     int crashReports = 0;          // crashreport::Consent: 0 ask, 1 always send, 2 never (round 159)
+    bool sessionCounter = false;   // round 190xv: the opt-in anonymous session counter (ui/SessionCounter.h), off by default
     bool checkUpdates = true;      // "Check for updates automatically" (ui/Updater.h, round 166b)
     bool remoteControl = false;   // opt-in local control API
     bool reducedEffects = false;

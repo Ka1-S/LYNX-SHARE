@@ -463,6 +463,7 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "platform/CrashGuard.h"
 #include "platform/ChildHygiene.h"
 #include "ui/CrashReporter.h"
+#include "ui/SessionCounter.h" // round 190xv: the opt-in anonymous session counter
 #include "ui/Updater.h"
 #include "ui/AudioCheck.h"
 #include "ui/StemExtract.h"
@@ -785,6 +786,8 @@ juce::String collectUncleanSessions()
 
         lynx::PluginHost::settingsFolder().getChildFile ("crash-history.log")
             .appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  previous session ended without closing\n" + text + "\n");
+        // round 190xv: how it ended, for the opt-in session counter (sent only for sessions it counted, and only when on)
+        lynx::sessioncounter::noteUncleanSession (pid, lynx::crashreporter::parseSession (text).kind(), file.getLastModificationTime().toMilliseconds());
         file.deleteFile();
 
         if (const auto modified = file.getLastModificationTime(); lastStep.isEmpty() || modified > newest)
@@ -6754,6 +6757,7 @@ public:
             startUpdateCheck();
             startSupportNote(); // (round 190fq)
         }
+        lynx::sessioncounter::begin(); // (round 190xv: opt-in, off by default; quiet in test mode, offline, --demo and CI)
         startupTrace.mark ("after the window: probes, update check scheduled");
         juce::MessageManager::callAsync ([] { startupTrace.mark ("first message loop turn"); });
         markSettled(); // (round 190gd)
@@ -7321,6 +7325,7 @@ public:
             return; // the copy that ran owns the session (its crash notes stay for the next start)
 
         lynx::crashguard::note ("closing");
+        lynx::sessioncounter::endStart(); // (round 190xv: the opt-in counter's "clean" goes on a worker during the quit)
         // round 190rn: with LYNX_TRACE_STARTUP the quit's steps go to startup.log too (where a slow quit's time goes)
         const auto quitMark = [] (const char* step) { if (startupTrace.eachStep) startupTrace.mark (step); };
         quitMark ("quit: starts");
@@ -7349,6 +7354,7 @@ public:
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
         heartbeat.stopTimer();
         lynx::crashreporter::shutdown(); // (an upload in flight gets a moment, never long)
+        lynx::sessioncounter::endFinish(); // (round 190xv: at most 2 s after the quit began, never longer)
         lynx::crashguard::stopHangWatch();
         lynx::crashguard::stopMainProfiler();
         lynx::crashguard::endSession(); // a clean exit: no breadcrumb left behind

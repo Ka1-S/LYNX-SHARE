@@ -1777,6 +1777,7 @@ std::function<void()> resetPage (AudioEngine& engine, const SettingsHooks& hooks
             fresh.layoutStyle = before.layoutStyle;
             fresh.menuEntry = before.menuEntry;
             fresh.crashReports = before.crashReports;
+            fresh.sessionCounter = before.sessionCounter; // (round 190xv)
             fresh.checkUpdates = before.checkUpdates;
             hooks.setGeneral (fresh);
             const flsettings::Options defaults;

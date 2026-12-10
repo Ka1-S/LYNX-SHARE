@@ -898,6 +898,7 @@ if(LYNX_BUILD_APP)
         src/ui/PluginThumbs.cpp
         src/ui/PluginPicker.cpp
         src/ui/CrashReporter.cpp
+        src/ui/SessionCounter.cpp
         src/ui/Updater.cpp
         src/ui/AudioCheck.cpp
         src/ui/StemExtract.cpp

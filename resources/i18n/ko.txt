@@ -14247,3 +14247,6 @@ countries: kr
 "Offline mode is on, so LYNX SHARE did not open your web browser. The link is copied, to paste where you like:" = "오프라인 모드가 켜져 있어 LYNX SHARE가 웹 브라우저를 열지 않았습니다. 링크가 복사되었으니 원하는 곳에 붙여 넣으세요:"
 "PipeWire did not connect LYNX SHARE to {0}" = "PipeWire가 LYNX SHARE를 {0}에 연결하지 않았습니다"
 "Nothing plays or records. Is the session manager (WirePlumber) running? Start it, or choose ALSA in Settings › Audio." = "재생도 녹음도 되지 않습니다. 세션 관리자(WirePlumber)가 실행 중인가요? 실행하거나 설정 › 오디오에서 ALSA를 선택하세요."
+# round 190xv: the opt-in anonymous session counter (Settings › General › Crash reports)
+"Count sessions (anonymous, helps measure stability)" = "세션 수 세기 (익명, 안정성 측정에 도움)"
+"When a session ends, LYNX SHARE sends only its version, the system family (Windows, macOS or Linux), the processor type, how it ended (closed, crashed, froze or stopped otherwise) and its rough length. No ID, no name, no file; your address is not stored. Off by default." = "세션이 끝나면 LYNX SHARE는 버전, 시스템 계열(Windows, macOS 또는 Linux), 프로세서 종류, 끝난 방식(정상 종료, 충돌, 멈춤 또는 기타 중단)과 대략적인 길이만 보냅니다. ID, 이름, 파일은 없으며 주소는 저장되지 않습니다. 기본값은 꺼짐입니다."
