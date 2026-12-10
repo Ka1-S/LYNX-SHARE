@@ -1041,6 +1041,7 @@ void AraHost::flush()
 void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
 {
     const auto applyStart = juce::Time::getMillisecondCounterHiRes();
+    bool made = false; // (a document, channel or instance made: its cost says nothing about the next region change)
     for (auto& [id, doc] : docs)
         for (auto& [uid, c] : doc->channels)
             c->seen = false;
@@ -1078,7 +1079,7 @@ void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
             doc = it->second.get();
         else
         {
-            fresh = true;
+            fresh = made = true;
             juce::String why;
             first = createInstance (*description, why);
             if (first == nullptr || (doc = docFor (pluginId, *description, first)) == nullptr)
@@ -1117,6 +1118,7 @@ void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
                 }
                 if (slot == nullptr)
                 {
+                    made = true;
                     slot = std::make_unique<Chan>();
                     if (! makeChannel (*doc, *slot, def, order))
                     {
@@ -1198,6 +1200,7 @@ void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
                     continue;
                 }
             }
+            made = true;
             c->binding = bind (*doc, *c, std::move (instance));
             logLine (description->name + " bound to channel " + juce::String::fromUTF8 (c->name.c_str()) + (c->binding != nullptr ? ": ok" : ": " + error)
                      + " (" + juce::String ((int) c->regions.size()) + " region(s))");
@@ -1236,9 +1239,11 @@ void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
     }
     heartbeat();
     lastApplyEnd = juce::Time::getMillisecondCounterHiRes();
-    lastApplyMs = lastApplyEnd - applyStart;
-    stats.modelMs += lastApplyMs;
-    stats.longestMs = std::max (stats.longestMs, lastApplyMs);
+    const auto took = lastApplyEnd - applyStart;
+    if (! made) // (the cost of telling the plugin about changes, which paces the next ones)
+        lastApplyMs = took;
+    stats.modelMs += took;
+    stats.longestMs = std::max (stats.longestMs, took);
 }
 
 

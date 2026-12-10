@@ -57,7 +57,9 @@ TEST (ara190xk_a_clip_deleted_ahead_moves_no_region)
     }
     // a clip moved by a 1/16 step is a change; another clip is not the same region
     auto moved = s;
-    moved.playlist[3].start += 240;
+    for (auto& c : moved.playlist)
+        if (c.uid == 100)
+            c.start += 240;
     CHECK (! ara::samePlace (ara::regionsOf (s, 0)[0], ara::regionsOf (moved, 0)[0]));
     CHECK (! ara::samePlace (after[0], after[1]));
 }
@@ -76,8 +78,9 @@ TEST (ara190xk_regions_cut_to_the_sample_later_are_the_same)
         for (const auto& r : now)
             CHECK (seconds <= 0.0 || r.sourceStart + r.sourceDuration <= seconds + 1e-12);
     }
-    auto r = ara::regionsOf (s, 0, 1.0);
-    CHECK (! r.empty() && r[0].stretch == 2.0 && std::abs (r[0].playDuration - 2.0 * r[0].sourceDuration) < 1e-12);
+    const auto r = ara::regionsOf (s, 0, 1.0);
+    const auto it = std::find_if (r.begin(), r.end(), [] (const ara::Region& x) { return x.clipUid == 101; });
+    CHECK (it != r.end() && it->stretch == 2.0 && std::abs (it->playDuration - 2.0 * it->sourceDuration) < 1e-12);
 }
 
 TEST (ara190xk_region_updates_wait_during_a_gesture)
