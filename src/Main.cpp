@@ -20807,12 +20807,44 @@ private:
                 engine->rewind();
                 engine->play();
             };
-            auto browserWheel = [wheelAt, ui, none] (int f) { wheelAt (ui->getBrowserForSnapshot(), 0.0f, f < 40 ? -0.15f : 0.15f, none); };
+            // (round 190xz, audit row 557: the Browser's folders were all closed: 16 rows that fit its view, nothing to scroll,
+            // so the wheel steps measured nothing. The Plugin database is open now (its 1,475 entries), and the report says
+            // how many wheel events moved the list and its range)
+            auto browserScroll = std::make_shared<std::array<int, 4>>(); // moves, events, lowest y, highest y
+            auto browserWheel = [wheelAt, ui, none, browserScroll] (int f) {
+                auto* tree = ui->getBrowserForSnapshot().treeViewForTests();
+                const auto before = tree != nullptr ? tree->getViewPositionY() : 0;
+                wheelAt (tree != nullptr && tree->isShowing() ? static_cast<juce::Component&> (*tree) : ui->getBrowserForSnapshot(), 0.0f,
+                         f < 40 ? -0.15f : 0.15f, none);
+                const auto after = tree != nullptr ? tree->getViewPositionY() : 0;
+                auto& r = *browserScroll;
+                r[0] += after != before ? 1 : 0;
+                ++r[1];
+                r[2] = juce::jmin (r[2], after);
+                r[3] = juce::jmax (r[3], after);
+            };
+            auto browserReport = [ui, browserScroll] {
+                auto* tree = ui->getBrowserForSnapshot().treeViewForTests();
+                const auto& r = *browserScroll;
+                // (what the wheel lands on: the component under the list's centre)
+                juce::String under ("none");
+                if (tree != nullptr && tree->isShowing())
+                    if (auto* c = juce::Desktop::getInstance().findComponentAt (tree->localPointToGlobal (tree->getLocalBounds().getCentre())))
+                        under = juce::String (typeid (*c).name()) + " \"" + c->getComponentID() + "\"";
+                const auto text = "    wheel events that moved the Browser's list: " + juce::String (r[0]) + " of " + juce::String (r[1]) + ", view y "
+                                  + juce::String (r[2]) + " .. " + juce::String (r[3]) + " (content "
+                                  + juce::String (tree != nullptr && tree->getViewedComponent() != nullptr ? tree->getViewedComponent()->getHeight() : 0)
+                                  + " px, view " + juce::String (tree != nullptr ? tree->getViewHeight() : 0) + " px), under the wheel " + under + "\n";
+                *browserScroll = { 0, 0, 1 << 30, -1 };
+                return text;
+            };
+            *browserScroll = { 0, 0, 1 << 30, -1 };
             run->steps.push_back ({ "q35 browser scroll down/up, stopped", [this, ui] {
                                        engine->stop();
                                        ui->showDesktopForSnapshot (false);
-                                   }, browserWheel, 80 });
-            run->steps.push_back ({ "q35 browser scroll down/up, song playing", [playSong] { playSong (true); }, browserWheel, 80 });
+                                       ui->getBrowserForSnapshot().showPluginDatabaseForSnapshot();
+                                   }, browserWheel, 80, browserReport });
+            run->steps.push_back ({ "q35 browser scroll down/up, song playing", [playSong] { playSong (true); }, browserWheel, 80, browserReport });
             auto workspaceBounds = std::make_shared<juce::Rectangle<int>>();
             run->steps.push_back ({ "q35 panels resized (the workspace narrower, then wider), song playing", [ui, workspaceBounds] {
                                        *workspaceBounds = ui->getWorkspaceForSnapshot().getBounds();
