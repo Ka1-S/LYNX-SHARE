@@ -14274,7 +14274,6 @@ countries: fr be ch ca lu
 "How to use Channel settings" = "Comment utiliser les Réglages du canal"
 "How to use the Audio editor" = "Comment utiliser l'éditeur audio"
 "In the Clip-launch layout this is the Arrangement: Live-style lanes and locators, and Back to Arrangement returns to it after a clip was launched." = "Dans la disposition de lancement de clips, c'est l'Arrangement : lanes et locators à la manière de Live, et Back to Arrangement y revient après le lancement d'un clip."
-"Shift+Tab switches to the Clip view: the selected clip's notes or audio, with its launch settings." = "Shift+Tab passe à la vue Clip : les notes ou l'audio du clip sélectionné, avec ses réglages de lancement."
 "TRACK is the Mixer insert the channel plays through; PITCH tunes it and RANGE sets how far the pitch wheel bends." = "TRACK est l'insert du Mixer par lequel passe le canal ; PITCH l'accorde et RANGE règle l'amplitude de la molette de pitch."
 "The LYNX extras are grouped under their own heading, apart from FL's controls." = "Les extras LYNX sont regroupés sous leur propre titre, à part des contrôles de FL."
 "The Sampler page holds the sample, its envelope and filter; Cut itself makes a new note cut the one before it." = "La page Sampler contient le sample, son enveloppe et son filtre ; Cut itself fait qu'une nouvelle note coupe la précédente."
@@ -14299,3 +14298,4 @@ countries: fr be ch ca lu
 "Live devices in an opened set" = "Devices Live dans un set ouvert"
 "Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest." = "Ouvrir un set Live (.als) transforme chaque device Live en un device propre à LYNX, par exemple EQ Eight en Facet EQ et Operator en Tetra ; le rapport d'import liste les autres."
 "When an opened set sounds different from Live: check the report." = "Quand un set ouvert sonne différemment de Live : consultez le rapport."
+"The other half is the Clip view: the selected clip's notes or audio, with its launch settings." = "L'autre moitié est la vue Clip : les notes ou l'audio du clip sélectionné, avec ses réglages de lancement."

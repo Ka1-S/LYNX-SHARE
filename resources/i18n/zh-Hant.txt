@@ -14274,7 +14274,6 @@ countries: tw hk mo
 "How to use Channel settings" = "如何使用通道設定"
 "How to use the Audio editor" = "如何使用音訊編輯器"
 "In the Clip-launch layout this is the Arrangement: Live-style lanes and locators, and Back to Arrangement returns to it after a clip was launched." = "在片段啟動版面中，這就是編排：Live 風格的通道道和定位點，啟動片段後用 Back to Arrangement 返回這裡。"
-"Shift+Tab switches to the Clip view: the selected clip's notes or audio, with its launch settings." = "Shift+Tab 切換到片段檢視：所選片段的音符或音訊及其啟動設定。"
 "TRACK is the Mixer insert the channel plays through; PITCH tunes it and RANGE sets how far the pitch wheel bends." = "TRACK 是通道所經過的混音器插入槽；PITCH 為其調音，RANGE 設定彎音輪的彎曲範圍。"
 "The LYNX extras are grouped under their own heading, apart from FL's controls." = "LYNX 擴充功能歸在自己的標題下，與 FL 的控制項分開。"
 "The Sampler page holds the sample, its envelope and filter; Cut itself makes a new note cut the one before it." = "取樣器頁面包含取樣、其波封和濾波器；Cut itself 讓新音符切斷前一個音符。"
@@ -14299,3 +14298,4 @@ countries: tw hk mo
 "Live devices in an opened set" = "已開啟專案中的 Live 裝置"
 "Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest." = "開啟 Live 專案（.als）會把每個 Live 裝置換成 LYNX 自己的裝置，例如 EQ Eight 變成 Facet EQ，Operator 變成 Tetra；其餘的列在匯入報告中。"
 "When an opened set sounds different from Live: check the report." = "當開啟的專案聽起來與 Live 不同時：請查看報告。"
+"The other half is the Clip view: the selected clip's notes or audio, with its launch settings." = "另一半是片段檢視：所選片段的音符或音訊及其啟動設定。"

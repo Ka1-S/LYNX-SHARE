@@ -14274,7 +14274,6 @@ countries: nl be
 "How to use Channel settings" = "Kanaalinstellingen gebruiken"
 "How to use the Audio editor" = "De audio-editor gebruiken"
 "In the Clip-launch layout this is the Arrangement: Live-style lanes and locators, and Back to Arrangement returns to it after a clip was launched." = "In de clip-launch-indeling is dit het Arrangement: lanes en locators in Live-stijl, en Back to Arrangement brengt je hier terug nadat een clip is gelanceerd."
-"Shift+Tab switches to the Clip view: the selected clip's notes or audio, with its launch settings." = "Shift+Tab schakelt naar de Clipweergave: de noten of audio van de geselecteerde clip, met de launch-instellingen."
 "TRACK is the Mixer insert the channel plays through; PITCH tunes it and RANGE sets how far the pitch wheel bends." = "TRACK is de Mixer-insert waarlangs het kanaal speelt; PITCH stemt hem en RANGE bepaalt hoe ver het pitchwiel buigt."
 "The LYNX extras are grouped under their own heading, apart from FL's controls." = "De LYNX-extra's staan onder een eigen kop, los van de regelaars van FL."
 "The Sampler page holds the sample, its envelope and filter; Cut itself makes a new note cut the one before it." = "De pagina Sampler bevat de sample, zijn envelope en filter; Cut itself laat een nieuwe noot de vorige afkappen."
@@ -14299,3 +14298,4 @@ countries: nl be
 "Live devices in an opened set" = "Live-devices in een geopende set"
 "Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest." = "Als je een Live-set (.als) opent, wordt elk Live-device vervangen door een eigen LYNX-device, zoals EQ Eight door Facet EQ en Operator door Tetra; het importrapport vermeldt de rest."
 "When an opened set sounds different from Live: check the report." = "Als een geopende set anders klinkt dan in Live: controleer het rapport."
+"The other half is the Clip view: the selected clip's notes or audio, with its launch settings." = "De andere helft is de Clipweergave: de noten of audio van de geselecteerde clip, met de launch-instellingen."

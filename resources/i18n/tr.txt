@@ -14274,7 +14274,6 @@ countries: tr
 "How to use Channel settings" = "Kanal ayarları nasıl kullanılır"
 "How to use the Audio editor" = "Ses düzenleyici nasıl kullanılır"
 "In the Clip-launch layout this is the Arrangement: Live-style lanes and locators, and Back to Arrangement returns to it after a clip was launched." = "Klip başlatma düzeninde burası Arrangement'tır: Live tarzı lane'ler ve locator'lar; Back to Arrangement, bir klip başlatıldıktan sonra buraya döner."
-"Shift+Tab switches to the Clip view: the selected clip's notes or audio, with its launch settings." = "Shift+Tab Klip görünümüne geçer: seçili klibin notaları veya sesi ve başlatma ayarları."
 "TRACK is the Mixer insert the channel plays through; PITCH tunes it and RANGE sets how far the pitch wheel bends." = "TRACK, kanalın çaldığı Mixer insert'üdür; PITCH onu akort eder, RANGE pitch tekerleğinin ne kadar büküleceğini belirler."
 "The LYNX extras are grouped under their own heading, apart from FL's controls." = "LYNX ekstraları, FL'nin kontrollerinden ayrı olarak kendi başlığı altında toplanmıştır."
 "The Sampler page holds the sample, its envelope and filter; Cut itself makes a new note cut the one before it." = "Sampler sayfası sample'ı, envelope'unu ve filtresini içerir; Cut itself yeni bir notanın öncekini kesmesini sağlar."
@@ -14299,3 +14298,4 @@ countries: tr
 "Live devices in an opened set" = "Açılan sette Live aygıtları"
 "Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest." = "Bir Live set'ini (.als) açmak, her Live aygıtını LYNX'in kendi aygıtına çevirir; örneğin EQ Eight Facet EQ'ya, Operator Tetra'ya dönüşür; geri kalanı içe aktarma raporunda listelenir."
 "When an opened set sounds different from Live: check the report." = "Açılan bir set Live'dan farklı ses verdiğinde: raporu kontrol et."
+"The other half is the Clip view: the selected clip's notes or audio, with its launch settings." = "Diğer yarı Klip görünümüdür: seçili klibin notaları veya sesi ve başlatma ayarları."

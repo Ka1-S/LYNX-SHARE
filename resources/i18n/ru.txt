@@ -14274,7 +14274,6 @@ countries: ru by kz
 "How to use Channel settings" = "Как пользоваться Настройками канала"
 "How to use the Audio editor" = "Как пользоваться аудиоредактором"
 "In the Clip-launch layout this is the Arrangement: Live-style lanes and locators, and Back to Arrangement returns to it after a clip was launched." = "В раскладке запуска клипов это Аранжировка: линии и локаторы в стиле Live, а Back to Arrangement возвращает к ней после запуска клипа."
-"Shift+Tab switches to the Clip view: the selected clip's notes or audio, with its launch settings." = "Shift+Tab переключает на вид Клип: ноты или аудио выбранного клипа с его настройками запуска."
 "TRACK is the Mixer insert the channel plays through; PITCH tunes it and RANGE sets how far the pitch wheel bends." = "TRACK — вставка Mixer, через которую играет канал; PITCH настраивает его высоту, а RANGE задаёт диапазон колеса pitch."
 "The LYNX extras are grouped under their own heading, apart from FL's controls." = "Дополнения LYNX собраны под собственным заголовком, отдельно от органов управления FL."
 "The Sampler page holds the sample, its envelope and filter; Cut itself makes a new note cut the one before it." = "Страница Сэмплер содержит сэмпл, его огибающую и фильтр; Cut itself заставляет новую ноту обрывать предыдущую."
@@ -14299,3 +14298,4 @@ countries: ru by kz
 "Live devices in an opened set" = "Устройства Live в открытом сете"
 "Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest." = "Открытие сета Live (.als) превращает каждое устройство Live в собственное устройство LYNX, например EQ Eight в Facet EQ, а Operator в Tetra; остальные перечислены в отчёте импорта."
 "When an opened set sounds different from Live: check the report." = "Когда открытый сет звучит иначе, чем в Live: проверьте отчёт."
+"The other half is the Clip view: the selected clip's notes or audio, with its launch settings." = "Другая половина — вид Клип: ноты или аудио выбранного клипа с его настройками запуска."

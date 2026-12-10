@@ -65,7 +65,7 @@ const Guide guides[windowCount] = {
         TR_NOOP ("Click a device to select it, double-click its title to fold it, drag it to move it (Ctrl+drag: a copy)."),
         TR_NOOP ("Right-click a device for its menu: its window, presets, delete."),
         // round 190xj (C-detailView): the other half of the detail view
-        TR_NOOP ("Shift+Tab switches to the Clip view: the selected clip's notes or audio, with its launch settings.") } },
+        TR_NOOP ("The other half is the Clip view: the selected clip's notes or audio, with its launch settings.") } },
     { "simple", TR_NOOP ("How to use the Simple layout"), "simple-beat",
       { TR_NOOP ("+ Add track picks a voice to record, an instrument, drums or a sampler."),
         TR_NOOP ("The dock under the tracks has the selected track's instrument, keyboard, editor and effects."),

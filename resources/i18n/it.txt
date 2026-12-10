@@ -14274,7 +14274,6 @@ countries: it ch sm
 "How to use Channel settings" = "Come usare le Impostazioni del canale"
 "How to use the Audio editor" = "Come usare l'editor audio"
 "In the Clip-launch layout this is the Arrangement: Live-style lanes and locators, and Back to Arrangement returns to it after a clip was launched." = "Nel layout di lancio dei clip questo è l'Arrangement: lane e locator in stile Live, e Back to Arrangement vi ritorna dopo che un clip è stato lanciato."
-"Shift+Tab switches to the Clip view: the selected clip's notes or audio, with its launch settings." = "Shift+Tab passa alla vista Clip: le note o l'audio del clip selezionato, con le sue impostazioni di lancio."
 "TRACK is the Mixer insert the channel plays through; PITCH tunes it and RANGE sets how far the pitch wheel bends." = "TRACK è l'insert del Mixer attraverso cui suona il canale; PITCH lo accorda e RANGE imposta quanto piega la rotella del pitch."
 "The LYNX extras are grouped under their own heading, apart from FL's controls." = "Gli extra di LYNX sono raggruppati sotto un titolo proprio, separati dai controlli di FL."
 "The Sampler page holds the sample, its envelope and filter; Cut itself makes a new note cut the one before it." = "La pagina Sampler contiene il sample, il suo inviluppo e il filtro; Cut itself fa sì che una nuova nota tagli la precedente."
@@ -14299,3 +14298,4 @@ countries: it ch sm
 "Live devices in an opened set" = "Device di Live in un set aperto"
 "Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest." = "Aprire un set di Live (.als) trasforma ogni device di Live in uno proprio di LYNX, come EQ Eight in Facet EQ e Operator in Tetra; il rapporto di importazione elenca il resto."
 "When an opened set sounds different from Live: check the report." = "Quando un set aperto suona diverso da Live: controlla il rapporto."
+"The other half is the Clip view: the selected clip's notes or audio, with its launch settings." = "L'altra metà è la vista Clip: le note o l'audio del clip selezionato, con le sue impostazioni di lancio."

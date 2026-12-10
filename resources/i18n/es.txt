@@ -14274,7 +14274,6 @@ countries: es mx ar co cl pe ve
 "How to use Channel settings" = "Cómo usar la Configuración del canal"
 "How to use the Audio editor" = "Cómo usar el editor de audio"
 "In the Clip-launch layout this is the Arrangement: Live-style lanes and locators, and Back to Arrangement returns to it after a clip was launched." = "En el diseño de lanzamiento de clips este es el Arrangement: lanes y locators al estilo de Live, y Back to Arrangement vuelve a él tras lanzar un clip."
-"Shift+Tab switches to the Clip view: the selected clip's notes or audio, with its launch settings." = "Shift+Tab cambia a la vista de Clip: las notas o el audio del clip seleccionado, con sus ajustes de lanzamiento."
 "TRACK is the Mixer insert the channel plays through; PITCH tunes it and RANGE sets how far the pitch wheel bends." = "TRACK es el insert del Mixer por el que suena el canal; PITCH lo afina y RANGE fija cuánto dobla la rueda de pitch."
 "The LYNX extras are grouped under their own heading, apart from FL's controls." = "Los extras de LYNX están agrupados bajo su propio encabezado, aparte de los controles de FL."
 "The Sampler page holds the sample, its envelope and filter; Cut itself makes a new note cut the one before it." = "La página Sampler contiene el sample, su envolvente y filtro; Cut itself hace que una nota nueva corte la anterior."
@@ -14299,3 +14298,4 @@ countries: es mx ar co cl pe ve
 "Live devices in an opened set" = "Devices de Live en un set abierto"
 "Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest." = "Abrir un set de Live (.als) convierte cada device de Live en uno propio de LYNX, como EQ Eight en Facet EQ y Operator en Tetra; el informe de importación enumera el resto."
 "When an opened set sounds different from Live: check the report." = "Cuando un set abierto suena distinto a Live: revisa el informe."
+"The other half is the Clip view: the selected clip's notes or audio, with its launch settings." = "La otra mitad es la vista de Clip: las notas o el audio del clip seleccionado, con sus ajustes de lanzamiento."

@@ -14444,7 +14444,6 @@ countries: br
 "How to use Channel settings" = "Como usar as Configurações do canal"
 "How to use the Audio editor" = "Como usar o editor de áudio"
 "In the Clip-launch layout this is the Arrangement: Live-style lanes and locators, and Back to Arrangement returns to it after a clip was launched." = "No layout de lançamento de clipes, este é o Arranjo: lanes e locators no estilo do Live, e Back to Arrangement volta a ele depois que um clipe foi lançado."
-"Shift+Tab switches to the Clip view: the selected clip's notes or audio, with its launch settings." = "Shift+Tab alterna para a visualização de Clipe: as notas ou o áudio do clipe selecionado, com suas configurações de lançamento."
 "TRACK is the Mixer insert the channel plays through; PITCH tunes it and RANGE sets how far the pitch wheel bends." = "TRACK é o insert do Mixer pelo qual o canal toca; PITCH o afina e RANGE define até onde o pitch wheel dobra."
 "The LYNX extras are grouped under their own heading, apart from FL's controls." = "Os extras do LYNX ficam agrupados sob um título próprio, separados dos controles do FL."
 "The Sampler page holds the sample, its envelope and filter; Cut itself makes a new note cut the one before it." = "A página Sampler reúne o sample, seu envelope e filtro; Cut itself faz uma nota nova cortar a anterior."
@@ -14469,3 +14468,4 @@ countries: br
 "Live devices in an opened set" = "Devices do Live em um set aberto"
 "Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest." = "Abrir um set do Live (.als) transforma cada device do Live em um do próprio LYNX, como EQ Eight em Facet EQ e Operator em Tetra; o relatório de importação lista o restante."
 "When an opened set sounds different from Live: check the report." = "Quando um set aberto soa diferente do Live: confira o relatório."
+"The other half is the Clip view: the selected clip's notes or audio, with its launch settings." = "A outra metade é a visualização de Clipe: as notas ou o áudio do clipe selecionado, com suas configurações de lançamento."

@@ -14274,7 +14274,6 @@ countries: jp
 "How to use Channel settings" = "チャンネル設定の使い方"
 "How to use the Audio editor" = "オーディオエディターの使い方"
 "In the Clip-launch layout this is the Arrangement: Live-style lanes and locators, and Back to Arrangement returns to it after a clip was launched." = "クリップ起動レイアウトではこれがアレンジメントです。Live 風のレーンとロケーターがあり、クリップを起動した後は Back to Arrangement でここに戻ります。"
-"Shift+Tab switches to the Clip view: the selected clip's notes or audio, with its launch settings." = "Shift+Tab でクリップビューに切り替わります。選択したクリップのノートまたはオーディオと、その起動設定が表示されます。"
 "TRACK is the Mixer insert the channel plays through; PITCH tunes it and RANGE sets how far the pitch wheel bends." = "TRACK はチャンネルが通るミキサーインサートです。PITCH でチューニングし、RANGE でピッチホイールの振れ幅を設定します。"
 "The LYNX extras are grouped under their own heading, apart from FL's controls." = "LYNX の追加機能は、FL のコントロールとは別に専用の見出しの下にまとめられています。"
 "The Sampler page holds the sample, its envelope and filter; Cut itself makes a new note cut the one before it." = "サンプラーページにはサンプルとそのエンベロープ、フィルターがあります。Cut itself は新しいノートが前のノートを切るようにします。"
@@ -14299,3 +14298,4 @@ countries: jp
 "Live devices in an opened set" = "開いたセット内の Live デバイス"
 "Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest." = "Live セット（.als）を開くと、各 Live デバイスが LYNX 独自のものに置き換わります。たとえば EQ Eight は Facet EQ、Operator は Tetra になり、残りはインポートレポートに一覧表示されます。"
 "When an opened set sounds different from Live: check the report." = "開いたセットが Live と違って聞こえるとき：レポートを確認してください。"
+"The other half is the Clip view: the selected clip's notes or audio, with its launch settings." = "もう半分はクリップビューです。選択したクリップのノートまたはオーディオと、その起動設定が表示されます。"

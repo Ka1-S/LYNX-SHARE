@@ -14274,7 +14274,6 @@ countries: kr
 "How to use Channel settings" = "채널 설정 사용법"
 "How to use the Audio editor" = "오디오 편집기 사용법"
 "In the Clip-launch layout this is the Arrangement: Live-style lanes and locators, and Back to Arrangement returns to it after a clip was launched." = "클립 런치 레이아웃에서는 이것이 어레인지먼트입니다. Live 스타일의 레인과 로케이터가 있고, 클립을 실행한 뒤에는 Back to Arrangement로 돌아옵니다."
-"Shift+Tab switches to the Clip view: the selected clip's notes or audio, with its launch settings." = "Shift+Tab은 클립 보기로 전환합니다. 선택한 클립의 노트나 오디오와 실행 설정이 보입니다."
 "TRACK is the Mixer insert the channel plays through; PITCH tunes it and RANGE sets how far the pitch wheel bends." = "TRACK은 채널이 거쳐 가는 믹서 인서트입니다. PITCH는 튜닝하고 RANGE는 피치 휠이 휘는 폭을 정합니다."
 "The LYNX extras are grouped under their own heading, apart from FL's controls." = "LYNX 추가 기능은 FL의 컨트롤과 따로 자체 제목 아래에 모여 있습니다."
 "The Sampler page holds the sample, its envelope and filter; Cut itself makes a new note cut the one before it." = "샘플러 페이지에는 샘플과 그 엔벨로프, 필터가 있습니다. Cut itself는 새 노트가 이전 노트를 끊게 합니다."
@@ -14299,3 +14298,4 @@ countries: kr
 "Live devices in an opened set" = "열린 세트의 Live 디바이스"
 "Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest." = "Live 세트(.als)를 열면 각 Live 디바이스가 LYNX 자체 디바이스로 바뀝니다. 예를 들어 EQ Eight는 Facet EQ로, Operator는 Tetra로 바뀌며, 나머지는 가져오기 보고서에 나열됩니다."
 "When an opened set sounds different from Live: check the report." = "열린 세트가 Live와 다르게 들릴 때: 보고서를 확인하세요."
+"The other half is the Clip view: the selected clip's notes or audio, with its launch settings." = "나머지 절반은 클립 보기입니다. 선택한 클립의 노트나 오디오와 실행 설정이 보입니다."
