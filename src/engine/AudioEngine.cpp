@@ -2221,6 +2221,11 @@ double AudioEngine::songPlayheadTicks() const noexcept
     const auto tick = juce::jmax (0.0, transport.positionTicks.load (std::memory_order_relaxed));
     if (song.loopPlays() || liveInput.linearSong.load (std::memory_order_relaxed))
         return tick;
+    // issue #431 (round 190xm): stopped, a position past the end of an arranged song is shown where it is. FL 2026's ruler
+    // click sets the song position there unclamped (the ruler's handler FUN_00e57670 -> FUN_011e7a10) and Play goes back to
+    // the start at once (FUN_00d0d4c0; LYNX's audio thread does the same, transportReached -> songWrap)
+    if (! transport.playing.load (std::memory_order_relaxed) && song.mode == PlayMode::song && songwrap::arranged (song))
+        return tick;
     // round 190uq: with nothing arranged the transport runs on (core/SongWrap.h). The Clip-launch layout shows it running
     // on, as Live's empty Arrangement does; the Pattern and Simple layouts show FL's empty song looping its bar
     if (! songwrap::arranged (song) && layoutstyle::current() == layoutstyle::Style::clipLaunch)

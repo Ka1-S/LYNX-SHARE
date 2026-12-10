@@ -9,6 +9,7 @@
 #include "core/NoteTools.h"
 #include "core/NoteRepeat.h"
 #include "core/NoteConditions.h"
+#include "core/PlaylistMouseExtras.h" // round 190xm (#477)
 #include "ui/PianoRollComponent.h"
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
@@ -380,8 +381,10 @@ juce::String actionHint (gesture::Action action, bool playlist)
                    + "  " + common;
         case A::move:
             // (round 190rw: in the Clip-launch and Simple layouts a right-click on a clip opens its menu, as Live and BandLab)
-            return (playlist ? (layoutstyle::current() == layoutstyle::Style::pattern ? tr ("Clip: [LMB] drag moves  [Shift][LMB] copies  [2xLMB] opens  [RMB] deletes")
-                                                                                      : tr ("Clip: [LMB] drag moves  [Shift][LMB] copies  [2xLMB] opens  [RMB] menu"))
+            // (#477, round 190xm: the LYNX extra "Right-click deletes Playlist clips in every layout")
+            return (playlist ? (layoutstyle::current() == layoutstyle::Style::pattern || plmouse::rightClickDeletesEverywhere
+                                    ? tr ("Clip: [LMB] drag moves  [Shift][LMB] copies  [2xLMB] opens  [RMB] deletes")
+                                    : tr ("Clip: [LMB] drag moves  [Shift][LMB] copies  [2xLMB] opens  [RMB] menu"))
                              : tr ("Note: [LMB] drag moves  [Shift][LMB] copies  [2xLMB] properties  [RMB] deletes  [Alt][Wheel] velocity"));
         case A::copyMove: return playlist ? tr ("[Shift][LMB] drags a copy of the clip (selection)") : tr ("[Shift][LMB] drags a copy of the note (selection)");
         case A::resizeRight:

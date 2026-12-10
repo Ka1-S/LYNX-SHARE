@@ -145,6 +145,11 @@ inline constexpr Item items[] = {
     { "simple.touchMode", TR_NOOP ("Simple workflow"), TR_NOOP ("Touch mode"),
       TR_NOOP ("For a touch screen: in the Simple layout the controls are finger-sized, two fingers scroll the timeline and the editor and a pinch zooms them, and a long press on a knob opens a value pop-up with - and +. In every layout a long press opens the menu of what is under the finger. A mouse works as before. Suggested once when a finger is first used. Also in the View menu of the Simple layout."),
       "ui-options.txt:touchMode" },
+    // issues #488 / #489 (round 190xm, core/PlaylistMouseExtras.h): BandLab's track list; on by default (the Simple layout
+    // only, no FL gesture there)
+    { "simple.wheelByTrack", TR_NOOP ("Simple workflow"), TR_NOOP ("The mouse wheel scrolls one track at a time"),
+      TR_NOOP ("In the Simple layout each notch of the mouse wheel scrolls the Playlist by exactly one track, whatever the tracks' heights, so a track's top always lines up with the top of the pane. Off: the wheel scrolls freely by a fixed distance. A trackpad always scrolls freely. Its only switch is here."),
+      "ui-options.txt:simpleWheelByTrack" },
     { "record.lastLoopPassPlays", TR_NOOP ("Recording"), TR_NOOP ("After loop recording, only the last pass plays"),
       TR_NOOP ("The earlier passes stay under it, muted, to pick from. Also in the recording options menu."),
       "ui-options.txt:recordLastPassPlays" },
@@ -392,6 +397,14 @@ inline constexpr Item items[] = {
     { "playlist.sliceHoverLine", TR_NOOP ("Playlist"), TR_NOOP ("The Slice tool shows its line before you click (LYNX)"),
       TR_NOOP ("With the Slice tool, a faint line follows the mouse over the clips and shows where a click would cut, snapped to the grid as the cut will be. FL Studio shows its line only while the button is held. Its only switch is here."),
       "ui-options.txt:sliceHoverLine" },
+    // issue #490 (round 190xm): FL 2026's Alt+wheel zooms the track heights around the mouse; off by default
+    { "playlist.zoomKeepsTrackTop", TR_NOOP ("Playlist"), TR_NOOP ("Vertical zoom keeps the hovered track's top in place (LYNX)"),
+      TR_NOOP ("Alt+wheel over the Playlist changes the track heights while the top of the track under the mouse stays where it is, so that track grows downwards. Off, as in FL Studio: the zoom centres on the mouse. Its only switch is here."),
+      "ui-options.txt:zoomKeepsTrackTop" },
+    // issue #477 (round 190xm): FL's right click deletes in the Pattern layout; Live's and BandLab's opens the clip menu
+    { "playlist.rightClickDeletes", TR_NOOP ("Playlist"), TR_NOOP ("Right-click deletes Playlist clips in every layout (FL)"),
+      TR_NOOP ("In the Clip-launch and Simple layouts a right click on a Playlist clip deletes it, and a right drag deletes every clip it crosses, as in FL Studio and the Pattern layout. The clip menu stays on the small menu icon at the clip's top left. The clip grid keeps its own menu. Off: a right click on a clip opens its menu there. Its only switch is here."),
+      "ui-options.txt:rightClickDeletesClips" },
     // #316 (round 190st): FL 2026 draws a WAV's cue points on the clip without names (live check 190st fl-04)
     { "playlist.fileMarkerHints", TR_NOOP ("Playlist"), TR_NOOP ("Name a file's markers in the hint bar (LYNX)"),
       TR_NOOP ("Pointing at a marker or region flag of a WAV on an audio clip shows its name and time in the hint bar. FL Studio draws the flags without names. Its only switch is here."),

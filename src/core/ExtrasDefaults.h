@@ -111,11 +111,13 @@ inline constexpr std::string_view onSince0134[] = {
     "patterns.cloneKeepsNames",
 };
 // On by default since 0.1.35 (round 190xm): visual only, drawn only in the case they name (a channel at -inf dB, a solo the
-// Playlist doesn't show)
+// Playlist doesn't show), the areas' tones; and the Simple layout's wheel scrolls a track a notch (issues #488 / #489; no
+// FL gesture: the Pattern layout keeps FL's wheel)
 inline constexpr std::string_view onSince0135[] = {
     "playlist.channelVolumeCue", // issue #376
     "playlist.insertSoloCue",    // issue #377
     "appearance.areaTones",      // issue #422: the areas' own tones (Theme.h colour::areas)
+    "simple.wheelByTrack",       // issues #488 / #489
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

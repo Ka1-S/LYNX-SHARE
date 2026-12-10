@@ -460,6 +460,12 @@ public:
     juce::Rectangle<int> trackLaneArrowForSnapshot (int track) const { return trackLaneArrow (track); }
     double xOfTickForSnapshot (double tick) const { return tickToX (tick); }
     juce::Rectangle<int> clipBoundsForSnapshot (int clip) const { return clipBounds (clip); } // (round 190gi)
+    // round 190xm (part pl): #485 the edge grip the hovered edge shows, #477 a clip's menu icon
+    bool edgeGripForCheck() const
+    {
+        return drag == Drag::none && (hover.target == gesture::Target::leftEdge || hover.target == gesture::Target::rightEdge) && edgeResizesHere (hover.target);
+    }
+    juce::Rectangle<int> clipMenuButtonForCheck (int clip) const { return clipMenuButton (clip); }
     ui::DeleteFade& deleteFadeForSnapshot() noexcept { return deleteFade; } // (round 190oq, issue #250)
     void deleteSelectionForSnapshot() { deleteSelection(); }
     // round 190nx (--demo, ui.clipmenu): selects the clip and opens its context menu at the clip, as a right-click on it does,
@@ -979,6 +985,7 @@ private:
     Clip makeSourceClip (ClipKind kind, int index, int track, std::int64_t start) const; // a Picker entry's plain clip
     // FL's Slice (round 190st, live check raw/g-s*): a plain drag cuts every track from the press's to the pointer's at the
     // pointer's x; `slanted` (Shift held, as FL) cuts each track where the line from the press point passes its middle
+    bool edgeResizesHere (gesture::Target edge) const; // #485 (round 190xm): the edge grip shows only then
     gesture::Action leftActionFor (gesture::Target target, gesture::Mods mods) const; // (round 190ut: the press's action, per layout)
     void cutWithKnife (juce::Point<int> from, juce::Point<int> to, bool snapOn, bool slanted = true);
     // the rows a plain Slice drag cuts (the press's track to the pointer's), as y from / to (round 190st)
@@ -1418,7 +1425,8 @@ private:
     juce::ModifierKeys downMods;
     bool startedOnEmpty = false, erasedSomething = false, holdExpired = false;
     std::vector<int> touchedClips;
-    std::int64_t nextPaintTick = 0;
+    std::int64_t paintAnchor = 0; // #439 (round 190xm): the paint stroke's last slot, and the track of its last copy
+    int paintTrack = -1;
     Clip paintClip;
     juce::Point<int> knifeFrom, knifeTo;
     // issue #340 (round 190st, LYNX extra sliceextras::hoverLine): the x where a click of the Slice tool would cut, while
@@ -1648,7 +1656,8 @@ private:
     juce::uint32 lastWheelEdit = 0;
     magiclasso::Trail lassoPath; // FL's Magic lasso (round 189g): the mouse trail while the option is on
     void feedMagicLasso (juce::Point<int> p, bool buttonDown);
-    bool nudgeWithWheel (juce::Point<int> p, float deltaY); // FL's Shift+wheel nudge (round 189g); true = handled
+    bool nudgeWithWheel (juce::Point<int> p, float deltaY);
+    double wheelTrackStop (int direction) const; // #488 / #489 (round 190xm): the Simple layout's wheel, a track a notch // FL's Shift+wheel nudge (round 189g); true = handled
     double zoomBeforeAll = 0.0, scrollBeforeAll = 0.0; // Ctrl+right-click: zoom to everything and back
 
     // smooth wheel scrolling

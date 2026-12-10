@@ -147,6 +147,7 @@
 #include "core/LoopAnalysis.h" // round 190kx
 #include "core/TrackClips.h" // round 190ne
 #include "core/SliceExtras.h" // round 190st (#339, #340)
+#include "core/PlaylistMouseExtras.h" // round 190xm (#439, #477, #484, #488-#490)
 #include "core/StretchGrip.h" // round 190st (#291)
 #include "ui/LoopInfo.h"
 
@@ -2908,7 +2909,9 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
             g.setColour (colour::textPrimary.withAlpha (isSelected (hover.clip) ? 0.0f : 0.55f));
             g.drawRoundedRectangle (r.reduced (0.5f), radius::sm, 1.2f);
 
-            if (hover.target == gesture::Target::leftEdge || hover.target == gesture::Target::rightEdge)
+            // (#485, round 190xm: only where a plain press resizes: Draw, Paint, Select with its LYNX extra; the Slice, Erase,
+            // Mute, Slip, Zoom and Play tools leave the edges alone, and FL draws no edge mark for them either)
+            if ((hover.target == gesture::Target::leftEdge || hover.target == gesture::Target::rightEdge) && edgeResizesHere (hover.target))
             {
                 const auto x = hover.target == gesture::Target::rightEdge ? r.getRight() - 4.0f : r.getX() + 1.0f;
                 g.setColour (colour::textPrimary);
@@ -7627,8 +7630,10 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         // on the clip menu icon (top left): the clip menu; anywhere else on a clip: delete, as in FL
         // (press and hold on empty space: Knife). Round 190rw (Q1): in the Clip-launch layout (Live 12: a right-click on
         // an Arrangement clip opens its context menu) and the Simple layout (BandLab: a region's context menu) the whole
-        // clip opens its menu (Delete is in it); FL's right-click delete stays in the Pattern layout
-        if (hit >= 0 && (clipMenuButton (hit).contains (e.getPosition()) || layoutstyle::current() != layoutstyle::Style::pattern))
+        // clip opens its menu (Delete is in it); FL's right-click delete stays in the Pattern layout. Issue #477 (round 190xm,
+        // LYNX extra plmouse::rightClickDeletesEverywhere, off by default): FL's delete in every layout, the menu on its icon
+        if (hit >= 0 && (clipMenuButton (hit).contains (e.getPosition())
+                         || (layoutstyle::current() != layoutstyle::Style::pattern && ! plmouse::rightClickDeletesEverywhere)))
         {
             showClipMenu (hit);
             return;
@@ -8075,7 +8080,8 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         {
             drag = Drag::paint;
             paintClip = c;
-            nextPaintTick = c.start + noteedit::paintStride (c.length, snapOn ? gridTicks() : 1); // (issue #348: the next copy on the grid)
+            paintAnchor = c.start; // (#439: the copies go on the grid of strides from here, issue #348)
+            paintTrack = c.track;
             return;
         }
         drag = Drag::move;
@@ -8115,7 +8121,8 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
     {
         drag = Drag::paint;
         paintClip = c;
-        nextPaintTick = c.start + noteedit::paintStride (c.length, snapOn ? gridTicks() : 1); // (issue #348: the next copy on the grid, FL)
+        paintAnchor = c.start; // (#439: the copies go on the grid of strides from here, issue #348)
+        paintTrack = c.track;
         return;
     }
 
@@ -8869,15 +8876,19 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
         {
             // copies of the painted clip on the track under the mouse; issue #348 (round 190sq, FL 2026): with snap on each
             // one starts on the grid (the clip's length rounded up to whole snap steps), with snap off end to end
+            // #439 (round 190xm): in every direction, left and up / down too (it painted only rightwards)
             const auto tick = snap (xToTick (e.x), snapOn);
             const auto length = noteedit::paintStride (paintClip.length, snapOn ? gridTicks() : 1);
+            const auto track = yToTrack (e.y);
+            const auto step = plmouse::paintSlots (paintAnchor, length, (double) tick, track != paintTrack);
+            paintAnchor = step.anchor;
+            paintTrack = track;
 
-            for (int guard = 0; tick >= nextPaintTick && guard < 64; ++guard)
+            for (const auto start : step.starts)
             {
                 auto c = paintClip;
-                c.start = nextPaintTick;
-                c.track = yToTrack (e.y);
-                nextPaintTick += length;
+                c.start = start;
+                c.track = track;
                 if (projection.isChild (c.track)) // (round 190jq: an automation clip lane takes no painted copies)
                     continue;
                 if (noteedit::paintWouldStack (engine.getSong().playlist, c))
@@ -9682,6 +9693,13 @@ int PlaylistComponent::splitAtPlayhead()
     return (int) targets.size();
 }
 
+// #485 (round 190xm): a plain press on this edge resizes the clip with the tool in use (the edge's grip shows only then)
+bool PlaylistComponent::edgeResizesHere (gesture::Target edge) const
+{
+    const auto action = leftActionFor (edge, {});
+    return action == gesture::Action::resizeLeft || action == gesture::Action::resizeRight;
+}
+
 gesture::Action PlaylistComponent::leftActionFor (gesture::Target target, gesture::Mods m) const
 {
     // round 190ut: FL's Ctrl+click selects a clip alone in the Pattern layout; the Clip-launch and Simple layouts keep the
@@ -9695,15 +9713,16 @@ void PlaylistComponent::cutWithKnife (juce::Point<int> from, juce::Point<int> to
 {
     const auto& playlist = engine.getSong().playlist;
     std::vector<std::pair<int, std::int64_t>> cuts;
-    const auto round = snapOn ? gridTicks() / 2.0 : 0.0;
+    const auto round = plmouse::sliceRounding (snapOn, gridTicks()); // (#484, round 190xm: with Alt too the nearest tick)
 
     if (from.getDistanceFrom (to) < 3)
     {
         bool edge = false;
         // (round 190rw: only inside the clip, as the line cut below: a click whose snap lands on the clip's edge cut a
         // 1-tick sliver off it, or a 0-length piece off a 1-tick clip)
+        // (#484, round 190xm: at the release's x, where the line was drawn; a press moved by 1-2 px zoomed far in crossed a tick)
         if (const auto hit = clipAt (from.x, from.y, edge); hit >= 0)
-            if (const auto tick = snap (xToTick (from.x) + round, snapOn);
+            if (const auto tick = snap (xToTick (to.x) + round, snapOn);
                 tick > playlist[(std::size_t) hit].start && tick < playlist[(std::size_t) hit].end())
                 cuts.push_back ({ hit, tick });
     }
@@ -9766,7 +9785,7 @@ void PlaylistComponent::cutWithKnife (juce::Point<int> from, juce::Point<int> to
 // over the whole arrangement.
 int PlaylistComponent::sliceCutX (int x, bool snapOn) const
 {
-    const auto round = snapOn ? gridTicks() / 2.0 : 0.0;
+    const auto round = plmouse::sliceRounding (snapOn, gridTicks()); // (#484, round 190xm)
     return (int) std::lround (tickToX ((double) snap (xToTick (x) + round, snapOn)));
 }
 
@@ -18079,10 +18098,12 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
     if (alt && ! shift) // Alt+wheel (and Ctrl+Alt+wheel, as in the Piano Roll) zooms vertically: the track heights, around the mouse
     {
         gliding = false;
+        // #490 (round 190xm, LYNX extra plmouse::zoomKeepsTrackTop, off): the hovered track's top stays, the track grows down
+        const auto anchorY = plmouse::zoomKeepsTrackTop && e.y >= tracksTop() ? trackToY (yToTrack (e.y)) : e.y;
         if (flZoomLevels() && ! wheel.isSmooth && wheel.deltaY != 0.0f) // (round 190td, item 74: FL's 3 levels a notch)
-            stepFlZoomLevel (wheel.deltaY > 0 ? 3 : -3, e.y);
+            stepFlZoomLevel (wheel.deltaY > 0 ? 3 : -3, anchorY);
         else
-            setTrackZoom (trackZoom * gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth), e.y);
+            setTrackZoom (trackZoom * gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth), anchorY);
         return;
     }
 
@@ -18106,12 +18127,36 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
         return;
     }
 
+    // #488 / #489 (round 190xm, LYNX extra plmouse::simpleWheelByTrack, on): in the Simple layout a notch scrolls one track,
+    // whatever the tracks' heights, and that track's top meets the pane's top (a trackpad's smooth scroll stays free)
+    if (! shift && simpleHeaders && plmouse::simpleWheelByTrack && ! wheel.isSmooth && wheel.deltaY != 0.0f && wheel.deltaX == 0.0f)
+    {
+        glideBy (0.0, wheelTrackStop (wheel.deltaY > 0.0f ? -1 : 1) - (gliding ? glideY.target : (double) scrollY));
+        return;
+    }
+
     // plain wheel: up/down (Shift: left/right); a horizontal wheel or trackpad swipe scrolls sideways (a trackpad at once)
     if (shift)
         glideBy (gesture::wheelScrollPixels (wheel.deltaY, wheel.isSmooth, 120.0) / pixelsPerTick, 0.0, wheel.isSmooth);
     else
         glideBy (gesture::wheelScrollPixels (wheel.deltaX, wheel.isSmooth, 80.0) / pixelsPerTick,
                  gesture::wheelScrollPixels (wheel.deltaY, wheel.isSmooth, 2.0 * defaultRowHeight()), wheel.isSmooth);
+}
+
+// #488 / #489 (round 190xm): the scroll position that puts the next (`direction` 1) or previous (-1) track's top at the
+// pane's top, from where the view is going (rows of no height, folded or hidden, are skipped)
+double PlaylistComponent::wheelTrackStop (int direction) const
+{
+    const auto rows = (int) trackTops.size() - 1;
+    const auto first = juce::jlimit (0, juce::jmax (0, rows), pinnedRows); // (the pinned band's rows do not scroll)
+    const auto base = (double) (mixerRowsScrolledTop() - (pinnedRows > 0 ? pinnedTotal : 0));
+    std::vector<double> stops;
+    stops.reserve ((std::size_t) juce::jmax (0, rows - first));
+    for (int r = first; r < rows; ++r)
+        if (trackTops[(std::size_t) r + 1] > trackTops[(std::size_t) r])
+            stops.push_back (base + trackTops[(std::size_t) r]);
+    const auto maxScroll = (double) (tracksHeight() - pinnedTotal + mixerRowsScrolledExtra() - (gridArea().getHeight() - pinnedBand()));
+    return plmouse::wheelStop (stops, gliding ? glideY.target : (double) scrollY, direction, maxScroll);
 }
 
 bool PlaylistComponent::nudgeWithWheel (juce::Point<int> p, float deltaY)
