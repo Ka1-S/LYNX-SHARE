@@ -29,6 +29,7 @@
             if (! ok && result == "OK")
                 result = "ERROR " + what;
         };
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel); // (LYNX's look in the shots: the channel window's title)
         const auto plain = [] (juce::String t) { return t.upToFirstOccurrenceOf ("\t", false, false).removeCharacters ("&").removeCharacters (juce::String::charToString (1)); };
         const auto has = [&plain] (const juce::PopupMenu& menu, const juce::String& text, bool deep) {
             for (juce::PopupMenu::MenuItemIterator it (menu, deep); it.next();)

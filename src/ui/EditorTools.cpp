@@ -658,8 +658,10 @@ void SnapBox::refreshMainText()
 {
     if (! editor || getNumItems() == 0)
         return;
+    // (round 190xw: read the pick first; JUCE's getSelectedId() is 0 once the label no longer matches the item's text)
+    const auto following = getSelectedId() == grid::followId;
     changeItemText (grid::followId, grid::mainText());
-    if (getSelectedId() == grid::followId) // the label shows the new name
+    if (following) // the label shows the new name
         setSelectedId (grid::followId, juce::dontSendNotification);
     repaint();
 }
