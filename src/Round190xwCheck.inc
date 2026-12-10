@@ -116,7 +116,7 @@
                 pump();
             };
             to (layoutstyle::Style::pattern);
-            const auto patternNames = ui.getMenuBarNames();
+            const auto patternNames = ui.getMenuNamesForSnapshot();
             check ("the Pattern layout keeps FL's Patterns menu", patternNames.contains (tr ("Patterns")), patternNames.joinIntoString ("|"));
             auto& tools = ui.getPlaylistForSnapshot().toolStripForCheck();
             check ("the Pattern layout shows FL's whole tool strip", ! tools.isCompact());
@@ -126,7 +126,7 @@
             xwSnap (ui, { 0, 0, 1400, 140 }, "pattern-top");
 
             to (layoutstyle::Style::simple);
-            auto names = ui.getMenuBarNames();
+            auto names = ui.getMenuNamesForSnapshot();
             check ("the Simple layout has no Patterns menu", ! names.contains (tr ("Patterns")) && names.contains (tr ("Edit")) && names.contains (tr ("View")), names.joinIntoString ("|"));
             {
                 // the menu after Edit is View's (the bar's indexes skip the hidden menu)
@@ -163,7 +163,7 @@
             pump();
 
             to (layoutstyle::Style::clipLaunch);
-            names = ui.getMenuBarNames();
+            names = ui.getMenuNamesForSnapshot();
             check ("the Clip-launch layout has no Patterns menu", ! names.contains (tr ("Patterns")), names.joinIntoString ("|"));
             check ("the Clip-launch layout shows a short tool set", tools.isCompact());
             {
