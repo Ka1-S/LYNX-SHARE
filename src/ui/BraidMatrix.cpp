@@ -19,7 +19,7 @@ namespace braidmatrix
 namespace
 {
 namespace b = braid;
-constexpr int topBar = 32, header = 20, rowHeight = 22, nameWidth = 128, footer = 22;
+constexpr int topBar = 32, header = 20, rowHeight = 22, nameWidth = 128, footer = 32; // (the hint may wrap to two lines: French, German, Russian...)
 
 bool isPitchRow (int target) noexcept
 {
@@ -343,7 +343,7 @@ void Page::resized()
     bar.removeFromRight (4);
     copyButton.setBounds (bar.removeFromRight (fit (copyButton, 98)));
     bar.removeFromRight (4);
-    addButton.setBounds (bar.removeFromRight (std::min (120, std::max (80, bar.getWidth() - 8))));
+    addButton.setBounds (bar.removeFromRight (std::min (bar.getWidth() - 8, fit (addButton, 80))));
     engineA.setConnectedEdges (juce::Button::ConnectedOnRight);
     engineB.setConnectedEdges (juce::Button::ConnectedOnLeft);
     matrixButton.setConnectedEdges (juce::Button::ConnectedOnRight);
@@ -428,7 +428,7 @@ void Page::paint (juce::Graphics& g)
     g.setColour (theme::colour::textSecondary);
     g.setFont (theme::font (theme::type::caption));
     g.drawFittedText (tr ("Drag a cell up or down to set how much it moves the knob (Shift: fine); double-click or Delete sets it to 0."),
-                      getLocalBounds().reduced (8, 0).removeFromBottom (footer), juce::Justification::centredLeft, 1, 1.0f);
+                      getLocalBounds().reduced (8, 0).removeFromBottom (footer), juce::Justification::centredLeft, 2, 1.0f);
 }
 
 void Page::mouseDown (const juce::MouseEvent& e)
@@ -574,11 +574,11 @@ void Page::changeListenerCallback (juce::ChangeBroadcaster*)
 juce::StringArray Page::cutTexts() const
 {
     juce::StringArray cut;
-    const auto test = [&cut] (const juce::Font& font, const juce::String& text, juce::Rectangle<int> r) {
+    const auto test = [&cut] (const juce::Font& font, const juce::String& text, juce::Rectangle<int> r, int lines = 1) {
         if (text.isEmpty() || r.getWidth() <= 4)
             return;
         juce::GlyphArrangement fitted, full;
-        fitted.addFittedText (font, text, 0.0f, 0.0f, (float) r.getWidth(), (float) r.getHeight(), juce::Justification::centredLeft, 1, 1.0f);
+        fitted.addFittedText (font, text, 0.0f, 0.0f, (float) r.getWidth(), (float) r.getHeight(), juce::Justification::centredLeft, lines, 1.0f);
         full.addLineOfText (font, text, 0.0f, 0.0f);
         auto visible = [] (juce::GlyphArrangement& ga) {
             int n = 0;
@@ -586,7 +586,8 @@ juce::StringArray Page::cutTexts() const
                 n += ga.getGlyph (i).isWhitespace() ? 0 : 1;
             return n;
         };
-        if (visible (fitted) < visible (full) || full.getBoundingBox (0, -1, true).getWidth() > (float) r.getWidth() + 0.5f)
+        if (visible (fitted) < visible (full) || (lines == 1 && full.getBoundingBox (0, -1, true).getWidth() > (float) r.getWidth() + 0.5f)
+            || fitted.getBoundingBox (0, -1, true).getHeight() > (float) r.getHeight() + 0.5f)
             cut.add (text);
     };
     const auto small = theme::font (theme::type::small), bold = small.withStyle (juce::Font::bold);
@@ -605,7 +606,7 @@ juce::StringArray Page::cutTexts() const
     test (theme::font (theme::type::small), tr ("Target"), { 0, 0, nameWidth - 12, header });
     test (theme::font (theme::type::caption),
           tr ("Drag a cell up or down to set how much it moves the knob (Shift: fine); double-click or Delete sets it to 0."),
-          { 0, 0, getWidth() - 16, footer });
+          { 0, 0, getWidth() - 16, footer }, 2);
     for (auto* button : { &engineA, &engineB, &matrixButton, &midiButton, &mpeButton, &addButton, &copyButton, &clearButton })
     {
         auto& lf = const_cast<juce::TextButton*> (button)->getLookAndFeel();
