@@ -176,6 +176,15 @@
             };
             walk (*page);
             check ("Settings › General has the Offline mode switch", toggle != nullptr && toggle->isVisible());
+            if (shots.isNotEmpty() && toggle != nullptr)
+            {
+                // the end of the page: Remote control, Updates (when this build has them) and Offline mode, once the rows'
+                // fade-in is over
+                settle (500);
+                const auto at = page->getLocalArea (toggle, toggle->getLocalBounds());
+                const auto top = juce::jmax (0, at.getY() - 300);
+                savePng (lynx::shot::snapshot (*page, juce::Rectangle<int> (0, top, page->getWidth(), at.getBottom() + 60 - top)), shots + "-settings-general.png");
+            }
             if (toggle != nullptr && ! offline::forced())
             {
                 check ("it is off and can be switched", ! toggle->getToggleState() && toggle->isEnabled());
@@ -194,13 +203,7 @@
                 settle (20);
                 check ("and off again", ! offline::enabled() && ! offline::fromSettings() && changed == 2);
             }
-            if (shots.isNotEmpty() && toggle != nullptr)
-            {
-                // the end of the page: Crash reports, Remote control, Updates (when this build has them) and Offline mode
-                const auto at = page->getLocalArea (toggle, toggle->getLocalBounds());
-                const auto top = juce::jmax (0, at.getY() - 300);
-                savePng (lynx::shot::snapshot (*page, juce::Rectangle<int> (0, top, page->getWidth(), at.getBottom() + 60 - top)), shots + "-settings-general.png");
-            }
+
             offline::setFromSettings (was);
         }
 
@@ -265,7 +268,7 @@
             {
                 auto page = makeAudioPage (audio, false);
                 page->setSize (760, 1400);
-                settle (60);
+                settle (500); // (the status rows fade in)
                 juce::String line;
                 std::function<void (juce::Component&)> walk = [&] (juce::Component& c) {
                     for (auto* child : c.getChildren())

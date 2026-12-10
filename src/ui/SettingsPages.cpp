@@ -669,7 +669,7 @@ public:
         for (auto* c : std::initializer_list<juce::Component*> { &updatesTitle, &checkUpdates, &checkNow, &updatesNote, &previousLabel, &goBack })
             c->setVisible (updater::offered());
         // round 190xr (audit I-updateCheck): a failed automatic check is said here, until a good check clears it
-        styleNote (lastCheckNote, persistent ? updater::lastAutomaticFailure() : juce::String());
+        styleNote (lastCheckNote, updater::lastAutomaticFailure()); // (read only: test pages show it too)
         lastCheckNote.setColour (juce::Label::textColourId, theme::colour::warning);
         lastCheckNote.setVisible (updater::offered() && lastCheckNote.getText().isNotEmpty());
 
