@@ -12934,6 +12934,7 @@ countries: id
 "Remove an effect from it, or select another insert in the Mixer." = "Hapus satu efek darinya, atau pilih insert lain di Mixer."
 "The backup copy could not be written" = "Salinan cadangan tidak bisa ditulis"
 "{0}. Your changes are not saved yet: save the project ({1})." = "{0}. Perubahanmu belum disimpan: simpan proyek ({1})."
+"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}. Proyek sudah disimpan, tetapi salinan versi sebelumnya tidak ada; cadangan yang lebih lama tetap disimpan."
 "Saved as a new version" = "Disimpan sebagai versi baru"
 "Saved in its own folder" = "Disimpan di foldernya sendiri"
 "Saved to Clipboard files" = "Disimpan ke File clipboard"
@@ -14212,6 +14213,3 @@ countries: id
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} memakai LYNX SHARE {1}: perbarui agar efek Diptych tetap selaras"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "Host memakai LYNX SHARE {0}: minta host memperbaruinya agar efek Diptych tetap selaras"
 "The Diptych effect is missing there too." = "Efek Diptych juga tidak ada di sana."
-
-# --- round 190xu: a save whose copy of the replaced version failed (audit J-saveSafety 1336)
-"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}. Proyek sudah disimpan, tetapi salinan versi sebelumnya tidak ada; cadangan yang lebih lama tetap disimpan."

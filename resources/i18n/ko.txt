@@ -12934,6 +12934,7 @@ countries: kr
 "Remove an effect from it, or select another insert in the Mixer." = "이펙트를 하나 제거하거나 믹서에서 다른 인서트를 선택하세요."
 "The backup copy could not be written" = "백업 사본을 쓸 수 없었습니다"
 "{0}. Your changes are not saved yet: save the project ({1})." = "{0}. 변경 사항이 아직 저장되지 않았습니다. 프로젝트를 저장하세요({1})."
+"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}. 프로젝트는 저장되었지만 이전 버전의 사본이 없습니다. 이전 백업은 그대로 유지됩니다."
 "Saved as a new version" = "새 버전으로 저장했습니다"
 "Saved in its own folder" = "전용 폴더에 저장했습니다"
 "Saved to Clipboard files" = "클립보드 파일에 저장했습니다"
@@ -14212,6 +14213,3 @@ countries: kr
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0}님이 LYNX SHARE {1}을(를) 사용 중입니다. Diptych 이펙트가 맞춰지도록 업데이트하세요"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "호스트가 LYNX SHARE {0}을(를) 사용 중입니다. Diptych 이펙트가 맞춰지도록 호스트에게 업데이트를 요청하세요"
 "The Diptych effect is missing there too." = "그쪽에는 Diptych 이펙트도 없습니다."
-
-# --- round 190xu: a save whose copy of the replaced version failed (audit J-saveSafety 1336)
-"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}. 프로젝트는 저장되었지만 이전 버전의 사본이 없습니다. 이전 백업은 그대로 유지됩니다."

@@ -13099,6 +13099,7 @@ countries: br
 "Remove an effect from it, or select another insert in the Mixer." = "Remova um efeito dela ou selecione outro insert no Mixer."
 "The backup copy could not be written" = "Não foi possível gravar a cópia de backup"
 "{0}. Your changes are not saved yet: save the project ({1})." = "{0}. Suas alterações ainda não foram salvas: salve o projeto ({1})."
+"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}. O projeto foi salvo, mas a cópia da versão anterior não existe; os backups mais antigos foram mantidos."
 "Saved as a new version" = "Salvo como uma nova versão"
 "Saved in its own folder" = "Salvo em sua própria pasta"
 "Saved to Clipboard files" = "Salvo em Arquivos da área de transferência"
@@ -14382,6 +14383,3 @@ countries: br
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} usa o LYNX SHARE {1}: atualize-o para que o efeito Diptych fique sincronizado"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "Quem criou a sessão usa o LYNX SHARE {0}: peça para atualizá-lo, para que o efeito Diptych fique sincronizado"
 "The Diptych effect is missing there too." = "O efeito Diptych também não existe lá."
-
-# --- round 190xu: a save whose copy of the replaced version failed (audit J-saveSafety 1336)
-"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}. O projeto foi salvo, mas a cópia da versão anterior não existe; os backups mais antigos foram mantidos."

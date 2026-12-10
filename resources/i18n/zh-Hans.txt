@@ -12934,6 +12934,7 @@ countries: cn sg
 "Remove an effect from it, or select another insert in the Mixer." = "从中移除一个效果器，或在混音台中选择另一个插入轨。"
 "The backup copy could not be written" = "无法写入备份副本"
 "{0}. Your changes are not saved yet: save the project ({1})." = "{0}。你的更改尚未保存：请保存工程 ({1})。"
+"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}。工程已保存，但缺少其上一版本的副本；较早的备份仍保留。"
 "Saved as a new version" = "已另存为新版本"
 "Saved in its own folder" = "已保存到其专属文件夹"
 "Saved to Clipboard files" = "已保存到剪贴板文件"
@@ -14212,6 +14213,3 @@ countries: cn sg
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0} 使用的是 LYNX SHARE {1}：请更新，以便 Diptych 效果器保持同步"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "主持人使用的是 LYNX SHARE {0}：请让主持人更新，以便 Diptych 效果器保持同步"
 "The Diptych effect is missing there too." = "对方的版本也没有 Diptych 效果器。"
-
-# --- round 190xu: a save whose copy of the replaced version failed (audit J-saveSafety 1336)
-"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}。项目已保存，但缺少其上一版本的副本；较早的备份仍保留。"
