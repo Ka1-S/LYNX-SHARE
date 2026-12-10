@@ -32,3 +32,6 @@ b70dd61541b8 Sawer.flp
 4e0487745608 Sytrus.flp
 98b375b6b7dc Vocodex.flp
 7830961bbd6e try_lynx_its_cool.lynx
+5da7dd9ff1d3 patience.als
+f88537fd0757 myst-2020.als
+18d7fca8f1a0 jammur-test-set.als

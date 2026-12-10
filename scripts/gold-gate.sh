@@ -6,7 +6,7 @@
 #
 #   scripts/gold-gate.sh <LYNX> <out folder> [--list <list.tsv>] [--baseline <baseline.txt>] [--update]
 #
-#   --list      tests/gold/gold-list.tsv (default: the 32 of the release checklist; FL demos, FL render tests, one .lynx)
+#   --list      tests/gold/gold-list.tsv (default: the 35 of the release checklist; FL demos, FL render tests, one .lynx, 3 Live sets)
 #               or tests/gold/ci-list.tsv (CI: the repository's demos and core/PerfProjects.h's synthetic songs)
 #   --baseline  "<12-hex md5 prefix> <file name>" lines (default tests/gold/baseline-local.txt = the 0.1.34 release)
 #   --update    write the run's hashes into the baseline file (after the owner approved every CHANGED render)
