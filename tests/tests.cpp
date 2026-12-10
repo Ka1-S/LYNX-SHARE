@@ -17793,6 +17793,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Helix190ocTests.inc" // round 190oc: Helix round 4 (grain / spectral unison, reverse grains)
 #include "AlsDevices190fmTests.inc"
 #include "Als190xeTests.inc" // round 190xe: envelopes as Live plays them, lot 7 guitar devices (after the Als / AlsDevices helpers)
+#include "Formats190xpTests.inc" // round 190xp: LV2_PATH, AIFF / FLAC / RF64 markers, the WAV marker round trip
 #include "Merge180cTests.inc"
 #include "Slicer180cTests.inc"
 #include "Slicer190fTests.inc"
