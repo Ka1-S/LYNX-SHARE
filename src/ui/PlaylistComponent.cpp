@@ -16891,6 +16891,10 @@ void PlaylistComponent::refreshToolKeys (const std::function<juce::String (const
 void PlaylistComponent::mouseMove (const juce::MouseEvent& e)
 {
     updateHover (e.getPosition(), e.mods);
+    // round 190y0 (issue #426): a range's edge can be dragged (PlaylistRange190pa.inc)
+    if (! engine.getSong().trackRange.empty() && rangeEditsOn() && rangeLayout() != rangeedit::Layout::clipLaunch && ! e.mods.isAnyModifierKeyDown()
+        && rangeEdgeAt (e.getPosition()) != 0)
+        setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
     updateSliceHover (e.getPosition(), ! e.mods.isAltDown()); // issue #340 (round 190st)
     updateWarpHover (e.getPosition());                         // issue #314 (round 190st): the speed readout
     feedMagicLasso (e.getPosition(), false);

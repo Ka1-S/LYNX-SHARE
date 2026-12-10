@@ -1544,6 +1544,10 @@ private:
     // (rollup 0.1.31 step 7) the Clip-launch Arrangement's plain drag on empty space: its press, replayed when it was a click
     bool rangePlainPress = false, rangeReplaying = false;
     bool rangeCopying = false; // (round 190y0: Ctrl+drag inside the range lays a copy, REAPER / Live)
+    // (round 190y0: a drag of the range's left (1) or right (2) edge moves that edge, REAPER's "Move razor selection
+    // edges"; the other edge's tick stays in rangeEdgeFixed, -1 = no edge drag)
+    std::int64_t rangeEdgeFixed = -1;
+    int rangeEdgeAt (juce::Point<int> p) const;
     std::optional<juce::MouseEvent> rangePress;
     static rangeedit::RangeClip& rangeClipboard();
     static bool& rangeClipboardNewest();

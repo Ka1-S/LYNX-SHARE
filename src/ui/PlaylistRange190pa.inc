@@ -100,6 +100,20 @@ std::vector<juce::Rectangle<int>> PlaylistComponent::rangeRects (const TrackRang
     return out;
 }
 
+int PlaylistComponent::rangeEdgeAt (juce::Point<int> p) const
+{
+    // round 190y0: within 3 px of a band's left or right edge, on its rows
+    for (const auto& r : rangeRects (engine.getSong().trackRange))
+        if (p.y >= r.getY() && p.y < r.getBottom())
+        {
+            if (std::abs (p.x - r.getX()) <= 3)
+                return 1;
+            if (std::abs (p.x - r.getRight()) <= 3)
+                return 2;
+        }
+    return 0;
+}
+
 bool PlaylistComponent::rangeHit (juce::Point<int> p) const
 {
     for (const auto& r : rangeRects (engine.getSong().trackRange))
@@ -180,6 +194,19 @@ bool PlaylistComponent::rangeMouseDown (const juce::MouseEvent& e)
         return true;
     }
     const auto& song = engine.getSong();
+    rangeEdgeFixed = -1;
+    // round 190y0 (issue #426): a drag of an edge moves that edge (REAPER's "Move razor selection edges: Left drag either
+    // edge"); the tracks stay. Not in the Clip-launch Arrangement: Live's time selection has no edge handles (Shift+click
+    // extends it there, and a press near its edge starts a new one)
+    if (left && ! clipLaunch && ! e.mods.isAnyModifierKeyDown() && ! song.trackRange.empty())
+        if (const auto edge = rangeEdgeAt (e.getPosition()); edge != 0)
+        {
+            drag = Drag::range;
+            rangeEdgeFixed = edge == 1 ? song.trackRange.to : song.trackRange.from;
+            rangeDownPos = e.getPosition();
+            rangeDraft = song.trackRange;
+            return true;
+        }
     if (! song.trackRange.empty() && ! e.mods.isMiddleButtonDown() && rangeHit (e.getPosition()))
     {
         if (flmods::popup (e.mods))
@@ -250,6 +277,15 @@ bool PlaylistComponent::rangeMouseDown (const juce::MouseEvent& e)
 
 void PlaylistComponent::rangeMouseDrag (const juce::MouseEvent& e)
 {
+    if (drag == Drag::range && rangeEdgeFixed >= 0) // (round 190y0: an edge's drag)
+    {
+        const auto t = juce::jmax<std::int64_t> (0, snapLine (xToTick (e.x)));
+        rangeDraft = engine.getSong().trackRange;
+        rangeDraft.from = std::min (rangeEdgeFixed, t);
+        rangeDraft.to = std::max (rangeEdgeFixed, t);
+        repaint();
+        return;
+    }
     if (drag == Drag::range)
     {
         rangeDraft = rangeAt (rangeDownPos, e.getPosition());
@@ -288,6 +324,18 @@ void PlaylistComponent::rangeMouseUp (const juce::MouseEvent& e)
     }
     rangePlainPress = false;
     rangePress.reset();
+    if (drag == Drag::range && rangeEdgeFixed >= 0) // (round 190y0: an edge's drag; a selection, no undo step)
+    {
+        const auto t = juce::jmax<std::int64_t> (0, snapLine (xToTick (e.x)));
+        auto r = engine.getSong().trackRange;
+        r.from = std::min (rangeEdgeFixed, t);
+        r.to = std::max (rangeEdgeFixed, t);
+        rangeEdgeFixed = -1;
+        rangeDraft = {};
+        setTrackRange (r.empty() ? TrackRange {} : r);
+        repaint();
+        return;
+    }
     if (drag == Drag::range)
     {
         const auto r = rangeAt (rangeDownPos, e.getPosition());

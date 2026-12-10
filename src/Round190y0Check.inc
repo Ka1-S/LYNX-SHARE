@@ -233,6 +233,18 @@
                 offline.undo();
                 pump();
 
+                // a drag of its right edge moves that edge (REAPER), the tracks stay; no clip changes
+                {
+                    pl.setTrackRangeForSnapshot (rangeedit::fromCorners (2 * bar, 5 * bar, 0, 1));
+                    pump();
+                    const auto clipsBefore = offline.getSong().playlist;
+                    gesture ({ x (5.0), y (0) }, { x (7.0), y (0) }, {});
+                    const auto e = offline.getSong().trackRange;
+                    check ("an edge's drag resizes the range", e.from == 2 * bar && e.to == 7 * bar && e.tracks == std::vector<int> ({ 0, 1 }),
+                           juce::String (e.from) + ".." + juce::String (e.to));
+                    check ("and changes no clip", offline.getSong().playlist == clipsBefore);
+                }
+
                 // Delete, Split, Cut, Paste, Duplicate: one named step each; the automation clip on track 3 follows
                 pl.setTrackRangeForSnapshot (rangeedit::fromCorners (2 * bar, 5 * bar, 0, 2));
                 pump();
