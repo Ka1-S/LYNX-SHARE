@@ -479,7 +479,7 @@ void stepEnv (Env& v, const EnvParams& e, float dt, float timeScale, double song
             // 9 on). −2: stopped on a channel saved before, where Sync never looped then (as LYNX did)
             if (e.loopMode == 2 || (songBeats < 0.0 && songBeats > -1.5))
                 restart = v.since >= period;
-            else
+            else if (songBeats >= 0.0)
             {
                 const auto rb = repeatBeats (e.repeat);
                 const auto before = std::floor ((songBeats - beatsPerMs * dt) / rb), now = std::floor (songBeats / rb);
