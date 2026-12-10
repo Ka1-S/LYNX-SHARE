@@ -166,6 +166,11 @@
             names = ui.getMenuBarNames();
             check ("the Clip-launch layout has no Patterns menu", ! names.contains (tr ("Patterns")), names.joinIntoString ("|"));
             check ("the Clip-launch layout shows a short tool set", tools.isCompact());
+            {
+                const auto& t = offline.getSong().playlistTracks;
+                const auto linked = std::count_if (t.begin(), t.end(), [] (const PlaylistTrack& p) { return p.mode != PlaylistTrackMode::unassigned; });
+                check ("a new song switched to Clip-launch gets a mixer strip per column", linked >= 4, juce::String ((int) linked));
+            }
             check ("a new song opens in LYNX's Both view", ui.shownGridViewForCheck() == PlaylistArea::GridView::beside && ui.projectGridViewForCheck() == -1);
             check ("the panel says Arrangement (Live's name)", ui.playlistTitleForCheck() == "Arrangement", ui.playlistTitleForCheck());
             ui.setClipGridView (PlaylistArea::GridView::grid);

@@ -5994,6 +5994,15 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
         });
     const bool meterLawChanged = layoutstyle::current() != style && ! meterscale::alternate();
     layoutstyle::setCurrent (style); // (round 190cm: the clip grid's and the audio editor's Ableton-style keys follow it)
+    // round 190xw (B8, K-layoutClipLaunch / C-clipGrid B01: a first step for a new song): an untouched new song switched to
+    // the Clip-launch layout (the Welcome card's choice, View > Layout) gets what a song made in this layout gets, a mixer
+    // strip on every column (withClipLaunchStrips) instead of grey tracks with "No mixer track"
+    if (style == Style::clipLaunch && from != style && ! engine.isModified() && currentFile == juce::File() && importedSuffix.isEmpty()
+        && engine.getSong().playlist.empty() && ! demo::active())
+        if (auto linked = withClipLaunchStrips (engine.getSong()); linked.playlistTracks.size() != engine.getSong().playlistTracks.size()
+                                                                     || ! std::equal (linked.playlistTracks.begin(), linked.playlistTracks.end(), engine.getSong().playlistTracks.begin(),
+                                                                                      [] (const PlaylistTrack& a, const PlaylistTrack& b) { return a.mode == b.mode; }))
+            engine.setSong (std::move (linked));
     engine.layoutStyleChanged(); // (round 190us: Clip-launch plays on past the song's end, as Live; Pattern / Simple loop there, as FL)
     if (meterLawChanged) // (round 190mf: FL's meter law in Pattern, the straight axis in the other layouts)
         mixer.repaint();
