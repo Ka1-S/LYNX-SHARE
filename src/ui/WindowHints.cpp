@@ -40,14 +40,19 @@ Limits limitsOf (juce::Component& window, juce::ComponentPeer& peer)
 {
     Limits l;
     l.bounds = juce::Desktop::getInstance().getDisplays().logicalToPhysical (peer.getBounds());
-    if ((peer.getStyleFlags() & juce::ComponentPeer::windowIsResizable) == 0)
+    // (JUCE never gives a Linux peer windowIsResizable: Desktop::supportsBorderlessNonClientResize is false there, and
+    // the window draws its own resize border. A ResizableWindow says itself whether it can be resized.)
+    auto* resizable = dynamic_cast<juce::ResizableWindow*> (&window);
+    const auto canResize = resizable != nullptr ? resizable->isResizable() : (peer.getStyleFlags() & juce::ComponentPeer::windowIsResizable) != 0;
+    if (! canResize)
     {
         l.min = l.max = { l.bounds.getWidth(), l.bounds.getHeight() };
         return l;
     }
     l.min = { 1, 1 };
     l.max = { 32767, 32767 };
-    if (auto* c = peer.getConstrainer())
+    auto* c = resizable != nullptr && resizable->getConstrainer() != nullptr ? resizable->getConstrainer() : peer.getConstrainer();
+    if (c != nullptr)
     {
         const auto frame = peer.getFrameSize();
         const auto factor = peer.getPlatformScaleFactor();
@@ -56,7 +61,6 @@ Limits limitsOf (juce::Component& window, juce::ComponentPeer& peer)
         l.max = { std::max (l.min.x, (int) (factor * c->getMaximumWidth()) - frame.getLeftAndRight()),
                   std::max (l.min.y, (int) (factor * c->getMaximumHeight()) - frame.getTopAndBottom()) };
     }
-    juce::ignoreUnused (window);
     return l;
 }
 
