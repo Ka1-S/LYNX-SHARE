@@ -90,10 +90,11 @@ TEST (ara190xk_region_updates_wait_during_a_gesture)
     CHECK (ara::regionUpdateGapMs (0.0, true) == 250.0);
     CHECK (ara::regionUpdateGapMs (10.0, true) == 250.0);
     CHECK (ara::regionUpdateGapMs (500.0, true) == 2000.0);
-    // otherwise at once, unless the plugin is slow
-    CHECK (ara::regionUpdateGapMs (0.0, false) == 0.0);
-    CHECK (ara::regionUpdateGapMs (3.0, false) == 6.0);
-    CHECK (ara::regionUpdateGapMs (std::numeric_limits<double>::quiet_NaN(), false) == 0.0);
+    // otherwise bursts at most five times a second, and a slow plugin at most half of the time
+    CHECK (ara::regionUpdateGapMs (0.0, false) == 200.0);
+    CHECK (ara::regionUpdateGapMs (3.0, false) == 200.0);
+    CHECK (ara::regionUpdateGapMs (400.0, false) == 800.0);
+    CHECK (ara::regionUpdateGapMs (std::numeric_limits<double>::quiet_NaN(), false) == 200.0);
     CHECK (ara::regionUpdateGapMs (-5.0, true) == 250.0);
 }
 

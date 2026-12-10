@@ -76,11 +76,13 @@ inline void clipToSource (std::vector<Region>& regions, double sourceSeconds)
 // Round 190xk (gap S7): how long after the plugin was last told about region changes (which took `lastCostMs` on the UI
 // thread) the next ones may go to it. During a gesture (a clip drag: one edit per mouse move) they are held and sent
 // together, at most four times a second and at most a fifth of the UI thread's time; the drop sends what is left at
-// once. Otherwise at once, unless the plugin is slow, then at most half of the UI thread's time (key repeats).
+// once. Otherwise a change after a pause goes at once, and a burst (key repeats, an undo after a drop) at most five times
+// a second and at most half of the UI thread's time: an open Melodyne editor redraws for ~0.1 s after each change, which
+// the plugin's model calls (`lastCostMs`) do not show.
 inline double regionUpdateGapMs (double lastCostMs, bool gesture) noexcept
 {
     const auto cost = std::isfinite (lastCostMs) ? std::max (0.0, lastCostMs) : 0.0;
-    return gesture ? std::max (250.0, 4.0 * cost) : 2.0 * cost;
+    return gesture ? std::max (250.0, 4.0 * cost) : std::max (200.0, 2.0 * cost);
 }
 
 inline double secondsPerTick (const Song& song) noexcept
