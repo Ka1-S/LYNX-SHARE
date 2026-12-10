@@ -155,6 +155,28 @@ SibilanceFeatures analyseSibilance (const AudioView& audio, const Progress& prog
         std::nth_element (loud.begin(), loud.begin() + (std::ptrdiff_t) at, loud.end());
         f.loudDb = loud[at];
     }
+    // the voice around each frame: the loudest frame within ±0.75 s (a sliding maximum), within loudDb − 20 … loudDb
+    f.refDb.assign (count, f.loudDb);
+    {
+        const auto reach = (std::size_t) std::llround (0.75 / f.hopSeconds);
+        std::vector<std::size_t> window; // frame indices, their levels falling (a monotonic deque)
+        std::size_t head = 0, added = 0;
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            for (; added < count && added <= i + reach; ++added)
+            {
+                while (window.size() > head && f.levelDb[window.back()] <= f.levelDb[added])
+                    window.pop_back();
+                if (window.size() < head)
+                    head = window.size();
+                window.push_back (added);
+            }
+            while (head < window.size() && window[head] + reach < i)
+                ++head;
+            const auto local = head < window.size() ? f.levelDb[window[head]] : silentDb;
+            f.refDb[i] = std::clamp (local, f.loudDb - 20.0f, f.loudDb);
+        }
+    }
     return f;
 }
 
@@ -164,6 +186,7 @@ void reverse (SibilanceFeatures& f)
     std::reverse (f.zcr.begin(), f.zcr.end());
     std::reverse (f.levelDb.begin(), f.levelDb.end());
     std::reverse (f.bandDb.begin(), f.bandDb.end());
+    std::reverse (f.refDb.begin(), f.refDb.end());
 }
 
 bool sibilantFrame (const SibilanceFeatures& f, std::size_t i, float sensitivity) noexcept
@@ -171,9 +194,10 @@ bool sibilantFrame (const SibilanceFeatures& f, std::size_t i, float sensitivity
     if (i >= f.size() || f.levelDb[i] < -60.0f)
         return false;
     const auto rel = relativeDb (sensitivity);
-    if (f.ratio[i] >= ratioThreshold (sensitivity) && f.zcr[i] >= sibilanceZcr && f.bandDb[i] >= f.loudDb - rel - 10.0f)
+    const auto ref = i < f.refDb.size() ? f.refDb[i] : f.loudDb;
+    if (f.ratio[i] >= ratioThreshold (sensitivity) && f.zcr[i] >= sibilanceZcr && f.bandDb[i] >= ref - rel - 10.0f)
         return true; // (a) on its own
-    return f.ratio[i] >= overVoiceShare && f.bandDb[i] >= f.loudDb - rel; // (b) over a held vowel
+    return f.ratio[i] >= overVoiceShare && f.bandDb[i] >= ref - rel; // (b) over a held vowel
 }
 
 std::vector<Region> findSibilance (const SibilanceFeatures& f, const SibilanceOptions& o)
@@ -196,7 +220,7 @@ std::vector<Region> findSibilance (const SibilanceFeatures& f, const SibilanceOp
         // how far over its rule a frame is: 0 at the edge, 1 a quarter of the share or 6 dB past it
         const auto strengthOf = [&] (std::size_t k) {
             const auto byShare = (f.ratio[k] - threshold) / 0.25f;
-            const auto byLevel = (f.bandDb[k] - (f.loudDb - rel)) / 6.0f;
+            const auto byLevel = (f.bandDb[k] - ((k < f.refDb.size() ? f.refDb[k] : f.loudDb) - rel)) / 6.0f;
             return std::clamp (std::max (byShare, byLevel), 0.0f, 1.0f);
         };
         auto peak = strengthOf (i);

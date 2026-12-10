@@ -51,6 +51,9 @@ struct SibilanceFeatures
     std::vector<float> levelDb; // per frame: RMS of the whole band (dBFS; −120 for silence)
     std::vector<float> bandDb;  // per frame: RMS of the 5–10 kHz band (dBFS)
     float loudDb = -120.0f;     // the voice's loud level: the 95th percentile of the frames above −70 dBFS
+    std::vector<float> refDb;   // per frame: the voice's level around it (the loudest frame within ±0.75 s), kept
+                                // within 20 dB under loudDb and not over it: a quiet passage's esses are judged
+                                // against that passage
     double hopSeconds = sibilanceHop; // a frame's exact length (a whole number of samples)
     bool cancelled = false;
     std::size_t size() const noexcept { return ratio.size(); }
@@ -70,9 +73,9 @@ struct SibilanceOptions
 // What a frame needs at `sensitivity` (0..100; higher finds more):
 //  (a) an ess on its own (the voice stops for it, as speech does): the band's share at least ratioThreshold (0.60 …
 //      0.15, 0.30 at the default 50), at least 3000 zero crossings per second, and the band no more than
-//      relativeDb + 10 under the voice's loud level (quieter ones need no taming);
+//      relativeDb + 10 under the voice's level around it (refDb; quieter ones need no taming);
 //  (b) an ess over a held vowel (singing, a bleed): the band no more than relativeDb (8 … 20 dB, 14 at 50) under the
-//      voice's loud level, and at least 5 % of the frame's energy.
+//      voice's level around it, and at least 5 % of the frame's energy.
 // Frames under −60 dBFS never count.
 float ratioThreshold (float sensitivity) noexcept;
 float relativeDb (float sensitivity) noexcept;

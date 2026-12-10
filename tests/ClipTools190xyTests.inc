@@ -56,6 +56,7 @@ struct Burst
 // bursts of band-passed noise (esses round 6.5 kHz, shes round 4.5 kHz), 25…160 ms:
 //  - 10 esses where the voice stops for them (as speech does), 6…20 dB under the vowel: to find;
 //  - 6 esses over the held vowel (singing, a bleed), 4…10 dB under it: to find;
+//  The last phrase (9.2…11.6 s, three esses over the vowel) is 18 dB quieter than the rest.
 //  - not esses, never to find: 2 quiet esses (32 dB under the vowel on their own, 28 dB under it on the tone: nothing to
 //    tame), a breath-like low noise (0.3…1.2 kHz) in a pause, and a hiss at −66 dBFS everywhere.
 struct Take
@@ -126,6 +127,9 @@ Take synthetic()
         }
         t.bursts.push_back ({ sp.at, sp.at + sp.length, sp.sib });
     }
+    // the last phrase sung 18 dB quieter, its esses with it: they are judged against that phrase, not the loud ones
+    for (auto i = (std::size_t) (9.0 * t.rate); i < (std::size_t) (11.8 * t.rate) && i < n; ++i)
+        t.audio[i] *= 0.125893f;
     return t;
 }
 
@@ -325,7 +329,11 @@ TEST (c190xy_speech_voice_words_with_esses)
         for (const auto& r : regions)
             hit = hit || (r.end > w.start && r.start < w.end);
         if (c190xy::report() && hit != w.sibilant)
-            std::printf ("  [190xy]   speech: \"%s\" at %.2f s %s\n", (w.sibilant ? withEss : without)[(&w - words.data()) / 2], w.start, hit ? "hit" : "missed");
+        {
+            const auto pair = (std::size_t) (&w - words.data()) / 2;
+            const char* name = w.sibilant ? withEss[pair] : without[pair];
+            std::printf ("  [190xy]   speech: \"%s\" at %.2f s %s\n", name, w.start, hit ? "hit" : "missed");
+        }
         if (w.sibilant)
         {
             ++sibWords;
