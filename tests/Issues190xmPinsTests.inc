@@ -96,10 +96,12 @@ TEST (issues190xm_pins_458_page_edits)
     for (int i = 0; i < maxPinPages + 3; ++i)
         l.addPinPage();
     CHECK (l.pinPageCount() == maxPinPages && ! l.addPinPage());
-    // a page name of "" is no name; trailing empty names are dropped
+    // a page name of "" is no name; trailing empty names are dropped ("C page" went to the first page's name above)
+    CHECK (l.pinPageNames.size() == 1 && l.pinPageName (0) == "C page");
     l.setPinPageName (3, "x");
+    CHECK (l.pinPageNames.size() == 4);
     l.setPinPageName (3, "");
-    CHECK (l.pinPageNames.empty());
+    CHECK (l.pinPageNames.size() == 1);
 }
 
 TEST (issues190xm_pins_424_449_453_key_map_actions)
@@ -118,7 +120,9 @@ TEST (issues190xm_pins_424_449_453_key_map_actions)
     CHECK (findAction ("view.startPage")->context == Context::global && findAction ("view.shortcutManager")->context == Context::global);
     // bindable: a key given to one of them is kept and found
     KeyMap map;
-    const Chord ctrlAltG { 'G', (std::uint8_t) (ctrl | alt) };
-    map.setChords ("playlist.clipGainSet", { ctrlAltG });
-    CHECK (map.find (ctrlAltG, Context::playlist, false) == "playlist.clipGainSet");
+    const Chord free { 'G', (std::uint8_t) (ctrl | alt | shift) }; // (Ctrl+Alt+G is Merge automation clips)
+    CHECK (map.find (free, Context::playlist, false).empty());
+    map.setChords ("playlist.clipGainSet", { free });
+    CHECK (map.chordsFor ("playlist.clipGainSet").size() == 1);
+    CHECK (map.find (free, Context::playlist, false) == "playlist.clipGainSet");
 }
