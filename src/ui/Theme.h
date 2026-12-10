@@ -129,12 +129,15 @@ inline void fillToolbarBand (juce::Graphics& g, juce::Rectangle<int> bar)
         g.fillRect (bar);
         return;
     }
+    const auto shown = g.getClipBounds().getIntersection (bar); // (only the rows being repainted: a playhead column's
+    if (shown.isEmpty())                                        //  repaint below the bar paints none)
+        return;
     const auto top = toolbarTop(), foot = toolbarFoot();
     const auto rows = bar.getHeight();
-    for (int y = 0; y < rows; ++y)
+    for (int y = shown.getY() - bar.getY(); y < shown.getBottom() - bar.getY(); ++y)
     {
         g.setColour (top.interpolatedWith (foot, ((float) y + 0.5f) / (float) rows));
-        g.fillRect (bar.getX(), bar.getY() + y, bar.getWidth(), 1);
+        g.fillRect (shown.getX(), bar.getY() + y, shown.getWidth(), 1);
     }
 }
 } // namespace colour::areas

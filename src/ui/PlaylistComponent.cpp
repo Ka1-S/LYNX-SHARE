@@ -3755,7 +3755,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
             }
 
             // issue #421 (round 190xm): the LYNX headers (Simple, Clip-launch) frame each group so it reads at a glance: a
-            // 1.5 px outline round the header and its members and a bar down the members' indent, in the group's colour
+            // 2 px outline round the header and its members and a bar down the members' indent, in the group's colour
             // (the accent when it has none). FL's headers keep FL's own block (above).
             if (! flHeaders())
                 for (int t = 0; t < tracks; ++t)
@@ -3771,11 +3771,12 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                     const auto c = colourOf (t);
                     const auto edge = c != 0 ? tame (juce::Colour (c)).brighter (0.5f) : colour::accent;
                     const auto x0 = noteedit::folderDepth (song, t) > 0 ? (float) headerIndent (song, t) : 0.0f;
+                    // (solid rectangles, no paths: a stroked rounded outline as tall as the group cost the paint gate +2 % a frame)
+                    const auto ix = juce::roundToInt (x0);
                     g.setColour (edge.withAlpha (0.9f));
-                    g.drawRoundedRectangle (juce::Rectangle<float> (x0 + 0.75f, (float) top + 0.75f, (float) (headerWidth - rightColumn()) - x0 - 1.5f, (float) (bottom - top) - 1.5f),
-                                            radius::md, 1.5f);
+                    g.drawRect (juce::Rectangle<int> (ix, top, headerWidth - rightColumn() - ix, bottom - top), 2);
                     if (bottom > headerBottom + 2)
-                        g.fillRoundedRectangle (juce::Rectangle<float> (x0 + 2.0f, (float) headerBottom + 1.0f, 3.0f, (float) (bottom - headerBottom) - 3.0f), 1.5f);
+                        g.fillRect (ix + 2, headerBottom + 1, 3, bottom - headerBottom - 3);
                 }
 
             paintTrackStateMarks (g, headers, headerRows); // round 190op (P4: hidden tracks shown, deactivated tracks)
