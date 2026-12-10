@@ -3773,8 +3773,13 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                     const auto x0 = noteedit::folderDepth (song, t) > 0 ? (float) headerIndent (song, t) : 0.0f;
                     // (solid rectangles, no paths: a stroked rounded outline as tall as the group cost the paint gate +2 % a frame)
                     const auto ix = juce::roundToInt (x0);
-                    g.setColour (edge.withAlpha (0.9f));
-                    g.drawRect (juce::Rectangle<int> (ix, top, headerWidth - rightColumn() - ix, bottom - top), 2);
+                    // (opaque integer rectangles: the renderer's fast path; drawRect's float list went through an edge table)
+                    const auto w = headerWidth - rightColumn() - ix, h = bottom - top;
+                    g.setColour (edge);
+                    g.fillRect (ix, top, w, 2);
+                    g.fillRect (ix, bottom - 2, w, 2);
+                    g.fillRect (ix, top + 2, 2, h - 4);
+                    g.fillRect (ix + w - 2, top + 2, 2, h - 4);
                     if (bottom > headerBottom + 2)
                         g.fillRect (ix + 2, headerBottom + 1, 3, bottom - headerBottom - 3);
                 }

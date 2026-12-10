@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace lynx
 {
@@ -119,8 +120,30 @@ inline juce::Colour toolbarTop() { return tones ? bg3.brighter (0.06f) : bg3; }
 inline juce::Colour toolbarFoot() { return tones ? bg3.darker (0.18f) : bg3; }
 inline juce::Colour mixer() { return tones ? bg1.darker (0.22f) : bg1; }
 inline juce::Colour mixerEdge() { return bg5; } // (the lit top edge, drawn only with the tones)
-// The top bar's band: a vertical gradient is one colour a row, so it is filled as solid rows (a solid fill costs a fraction
-// of JUCE's per-pixel gradient fill over the full-width bar: the paint gate measured that at +5..13 % a frame). Off: bg3.
+// The top bar's band: a vertical gradient is one colour a row, and over the bar's height its 8-bit colours repeat, so it is
+// filled as a few solid runs of equal rows (cached per size and theme), not with JUCE's per-pixel gradient fill over the
+// full-width bar (the paint gate measured that at +5..13 % a frame), and only where the repaint is. Off: bg3.
+struct BandRun { int y0, y1; juce::Colour colour; };
+inline const std::vector<BandRun>& toolbarBandRuns (juce::Colour top, juce::Colour foot, int rows)
+{
+    static std::vector<BandRun> runs;
+    static juce::uint32 keyTop = 0, keyFoot = 0;
+    static int keyRows = -1;
+    if (keyTop != top.getARGB() || keyFoot != foot.getARGB() || keyRows != rows)
+    {
+        keyTop = top.getARGB(); keyFoot = foot.getARGB(); keyRows = rows;
+        runs.clear();
+        for (int y = 0; y < rows; ++y)
+        {
+            const auto c = top.interpolatedWith (foot, ((float) y + 0.5f) / (float) rows);
+            if (! runs.empty() && runs.back().colour == c)
+                runs.back().y1 = y + 1;
+            else
+                runs.push_back ({ y, y + 1, c });
+        }
+    }
+    return runs;
+}
 inline void fillToolbarBand (juce::Graphics& g, juce::Rectangle<int> bar)
 {
     if (! tones || bar.getHeight() <= 1)
@@ -129,15 +152,16 @@ inline void fillToolbarBand (juce::Graphics& g, juce::Rectangle<int> bar)
         g.fillRect (bar);
         return;
     }
-    const auto shown = g.getClipBounds().getIntersection (bar); // (only the rows being repainted: a playhead column's
-    if (shown.isEmpty())                                        //  repaint below the bar paints none)
+    const auto shown = g.getClipBounds().getIntersection (bar);
+    if (shown.isEmpty())
         return;
-    const auto top = toolbarTop(), foot = toolbarFoot();
-    const auto rows = bar.getHeight();
-    for (int y = shown.getY() - bar.getY(); y < shown.getBottom() - bar.getY(); ++y)
+    for (const auto& run : toolbarBandRuns (toolbarTop(), toolbarFoot(), bar.getHeight()))
     {
-        g.setColour (top.interpolatedWith (foot, ((float) y + 0.5f) / (float) rows));
-        g.fillRect (shown.getX(), bar.getY() + y, shown.getWidth(), 1);
+        const auto row = juce::Rectangle<int> (shown.getX(), bar.getY() + run.y0, shown.getWidth(), run.y1 - run.y0).getIntersection (shown);
+        if (row.isEmpty())
+            continue;
+        g.setColour (run.colour);
+        g.fillRect (row);
     }
 }
 } // namespace colour::areas
