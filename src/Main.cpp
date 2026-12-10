@@ -35,6 +35,7 @@
 #include "core/GrooveAudio.h"
 #include "core/SmartDisableTip.h" // (round 190ok: --smarttipshot190ok)
 #include "core/SimpleTracks.h" // (round 190ot: --simpleduck190otshot)
+#include "core/PlaylistMouseExtras.h" // (round 190xm part pl: Round190xmPl.inc)
 #include "core/TrackImport.h"   // (round 190pe: --tracks190peshot, --selftest tracks190pe)
 #include "core/TrackVersions.h"
 #include "ui/TrackImportDialog.h"
