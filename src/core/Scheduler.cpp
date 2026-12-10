@@ -1231,4 +1231,45 @@ void scheduleSongAround (const Song& song, const TrackMask& taken, const TrackMa
     });
     out.sortByOffset();
 }
+
+int followClipsAt (const Song& song, double startTick, double tps, EventBuffer& out, std::int64_t songLength, bool wrap,
+                   int (*sounding) (void*, int, int), void* context) noexcept
+{
+    if (tps <= 0.0 || song.playlist.empty() || sounding == nullptr)
+        return 0;
+    auto loop = songLength;
+    if (! wrap)
+        loop = std::max<std::int64_t> (loop, (std::int64_t) std::ceil (startTick + tps) + 1) * 2;
+    if (loop <= 0)
+        return 0;
+    const auto at = std::fmod (startTick, (double) loop);
+    const auto zoneEnd = song.performanceZoneEnd();
+    int added = 0;
+    for (std::size_t i = 0; i < song.playlist.size(); ++i) // (once per edit that changed audio clips while playing)
+    {
+        const auto& clip = song.playlist[i];
+        if (clip.kind != ClipKind::audio || clip.channel < 0 || clip.channel >= (int) song.channels.size() || at <= (double) clip.start)
+            continue;
+        const auto key = audioClipKey (i);
+        if (at >= (double) clip.end()) // (over: a voice still sounding was cut short behind the play head)
+        {
+            if (sounding (context, clip.channel, key) == 1)
+            {
+                NoteEvent off;
+                off.type = NoteEvent::Type::off;
+                off.channel = clip.channel;
+                off.key = key;
+                off.sampleOffset = 0;
+                out.add (off);
+                ++added;
+            }
+            continue;
+        }
+        if (clip.length <= 0 || ! clipPlaysInSong (song, clip, zoneEnd) || sounding (context, clip.channel, key) != 0)
+            continue;
+        if (resumeAudioClipAt (song, clip, i, at, tps, out))
+            ++added;
+    }
+    return added;
+}
 } // namespace lynx

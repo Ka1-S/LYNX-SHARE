@@ -211,6 +211,13 @@ public:
     // release has ended —, as FL's POLY readout counts its voice pool (REA 190oa R1); −1: it doesn't count them (the
     // rack counts the keys held and released until the channel's tail dies away). Audio thread, after render().
     virtual int voicesSounding() const noexcept { return -1; }
+    // Issue #493 (round 190xm, core/ClipFollow.h): the Playlist's audio clips changed while playing: each voice of a
+    // Playlist clip (key audioClipKeyBase + previous index o, o < count) takes the key of its clip now (to[o] >= 0) or
+    // clipfollow::goneKey (o), and a gone clip's voice ends there (its declick). Instruments that never play Playlist
+    // clips have nothing to do. Audio thread, no allocation.
+    virtual void moveClipKeys (const std::int32_t* /*to*/, int /*count*/) noexcept {}
+    // whether a voice plays Playlist clip key `key` now (not ending): 1 / 0, −1 = it doesn't say (core/ClipFollow.h)
+    virtual int clipKeySounding (int /*key*/) const noexcept { return -1; }
     // Round 190ts: as Effect::setStoppedSleep (a generator Patcher's graph may sleep; asleep, idle() says so)
     virtual void setStoppedSleep (bool /*on*/) noexcept {}
     // The notes it sent out in its renders since the last call (a hosted plugin's MIDI output, FL's wrapper "Output

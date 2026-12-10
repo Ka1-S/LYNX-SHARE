@@ -5,6 +5,7 @@
 // count of its voice pool (REA 190oa R1): each voice from its note on until its release has ended.
 
 #include "core/StripSilence.h"
+#include "core/ClipFollow.h"
 
 namespace xm190eng
 {
@@ -280,8 +281,10 @@ TEST (xm190eng_493_clips_deleted_while_playing_never_play_louder)
     stripSilence (split);
     const int block = 512, blocks = 520; // (~6 s)
     const auto tps = ticksPerSample (split.bpm, 44100.0);
+    for (const auto follow : { false, true })
     for (const auto ahead : { false, true })
     {
+        clipfollow::enabled().store (follow); // (false: as 0.1.34 played it)
         auto song = split;
         std::vector<std::unique_ptr<const RackState>> kept;
         auto current = RackState::build (song, nullptr, 44100.0, stems.provide);
@@ -334,9 +337,11 @@ TEST (xm190eng_493_clips_deleted_while_playing_never_play_louder)
             full = std::max (full, rms (fullL, w, w + 4410));
         }
         if (loud > full * 1.02)
-            std::printf ("  %s: loudest 0.1 s %.4f with clips deleted while playing, %.4f with all of them\n", ahead ? "render-ahead" : "real-time", loud, full);
-        CHECK (loud <= full * 1.02);
+            std::printf ("  %s%s: loudest 0.1 s %.4f with clips deleted while playing, %.4f with all of them\n", ahead ? "render-ahead" : "real-time", follow ? "" : " (0.1.34)", loud, full);
+        if (follow)
+            CHECK (loud <= full * 1.02);
     }
+    clipfollow::enabled().store (true);
 }
 
 // Split at silence WHILE the stems play, then Undo while they still play: the song is heard as it is after each edit
@@ -359,8 +364,10 @@ TEST (xm190eng_493_split_and_undo_while_playing_never_play_twice)
         for (int k = 0; k < blocks; ++k)
             fresh.process (st.get(), true, k * block * tps, block, refL.data() + (std::size_t) k * block, refR.data() + (std::size_t) k * block);
     }
+    for (const auto follow : { false, true })
     for (const auto ahead : { false, true })
     {
+        clipfollow::enabled().store (follow); // (false: as 0.1.34 played it)
         std::vector<std::unique_ptr<const RackState>> kept;
         auto current = RackState::build (original, nullptr, 44100.0, stems.provide);
         ra190gq::AheadRig rig (original, 0, { 1 });
@@ -373,14 +380,26 @@ TEST (xm190eng_493_split_and_undo_while_playing_never_play_twice)
         {
             if (k == splitAt || k == undoAt)
             {
+                // (the split, then the Playlist's sort by start right after it, PlaylistComponent::sortClips: two snapshots
+                // published between two blocks, the renderer only plays the second)
                 const auto& s = k == splitAt ? split : original;
+                auto sorted = s;
+                std::stable_sort (sorted.playlist.edit().begin(), sorted.playlist.edit().end(),
+                                  [] (const Clip& a, const Clip& b) { return a.start < b.start; });
                 if (ahead)
-                    rig.exchange.publish (RackState::build (s, rig.ahead.currentState(), 44100.0, stems.provide));
+                {
+                    auto first = RackState::build (s, rig.ahead.currentState(), 44100.0, stems.provide);
+                    auto second = RackState::build (sorted, first.get(), 44100.0, stems.provide);
+                    rig.exchange.publish (std::move (first));
+                    rig.exchange.publish (std::move (second));
+                }
                 else
                 {
                     auto st = RackState::build (s, current.get(), 44100.0, stems.provide);
+                    auto st2 = RackState::build (sorted, st.get(), 44100.0, stems.provide);
                     kept.push_back (std::move (current));
-                    current = std::move (st);
+                    kept.push_back (std::move (st));
+                    current = std::move (st2);
                 }
             }
             const auto position = k * block * tps;
@@ -403,7 +422,9 @@ TEST (xm190eng_493_split_and_undo_while_playing_never_play_twice)
             }
         }
         if (worse > 0)
-            std::printf ("  %s: %d windows of 0.1 s off the fresh render after the edits, the worst %.2fx\n", ahead ? "render-ahead" : "real-time", worse, worst);
-        CHECK (worse == 0);
+            std::printf ("  %s%s: %d windows of 0.1 s off the fresh render after the edits, the worst %.2fx\n", ahead ? "render-ahead" : "real-time", follow ? "" : " (0.1.34)", worse, worst);
+        if (follow)
+            CHECK (worse == 0);
     }
+    clipfollow::enabled().store (true);
 }
