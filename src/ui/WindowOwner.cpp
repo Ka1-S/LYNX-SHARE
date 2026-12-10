@@ -13,6 +13,7 @@
 #include "ui/Theme.h"
 #include "ui/ImageCaches.h"
 #include "platform/Paths.h"
+#include "platform/CrashGuard.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -1064,7 +1065,37 @@ LRESULT CALLBACK pluginKeyProc (int code, WPARAM removal, LPARAM data)
 } // namespace
 #endif
 
-void closeModalWindows() { juce::ModalComponentManager::deleteInstance(); }
+void closeModalWindows()
+{
+    // Round 190xd (UI monkey under ASan, seed 3212: "attempting free on address which was not malloc()-ed" at quit, the
+    // heap corruption of seeds 3212 / 3213 / 3214 / 3201): JUCE's built-in file chooser (FileChooser::NonNative, used
+    // when no system dialog exists) puts its dialog box in the modal stack with deleteWhenDismissed, although the box is
+    // a member of the chooser. JUCE's own dismissal is the manager's update: it runs the box's callback, which ends the
+    // chooser (the box's deletion clears that flag), before it deletes anything. At quit that update never comes (JUCE
+    // posts no message once the quit is posted: a dismissed component stays in the stack), so deleting the manager
+    // deleted the member. So here the boxes still up are dismissed and the manager's update runs now, directly (a box
+    // dismissed within a second of opening can open the built-in one again: up to 4 rounds); then the manager goes.
+    if (auto* manager = juce::ModalComponentManager::getInstanceWithoutCreating())
+    {
+        auto* updates = (juce::AsyncUpdater*) manager; // (a private base of the manager, hence the C cast)
+        for (int round = 0; round < 4; ++round)
+        {
+            updates->handleAsyncUpdate(); // (removes the dismissed components after their callbacks; nothing else)
+            bool dismissed = false;
+            for (int i = manager->getNumModalComponents(); --i >= 0;)
+                if (auto* box = dynamic_cast<juce::FileChooserDialogBox*> (manager->getModalComponent (i)))
+                {
+                    box->exitModalState (0);
+                    dismissed = true;
+                }
+            if (! dismissed)
+                break;
+        }
+        updates->handleAsyncUpdate();
+        updates->cancelPendingUpdate();
+    }
+    juce::ModalComponentManager::deleteInstance();
+}
 
 bool modalDialogOpen()
 {
@@ -1377,11 +1408,87 @@ std::unique_ptr<juce::Component> fitContentToScreen (std::unique_ptr<juce::Compo
     return std::make_unique<ScrollingContent> (std::move (content));
 }
 
+namespace
+{
+int& windowOrderDepth() noexcept
+{
+    static int depth = 0;
+    return depth;
+}
+
+int& windowOrderTrips() noexcept
+{
+    static int trips = 0;
+    return trips;
+}
+
+// The crash guard's breadcrumb (sessions/session-<pid>.txt) when the order keeper refuses to run: a crash report with
+// it shows a window-order loop was being held off. Rate-limited (a modal dialog makes every bring-to-front of the main
+// window refuse; the steps are written synchronously).
+void noteWindowOrderRefused (const char* why)
+{
+    ++windowOrderTrips();
+    static double lastMs = -1.0e9;
+    static const char* lastWhy = nullptr;
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    if (why == lastWhy && now - lastMs < 10000.0)
+        return;
+    lastWhy = why;
+    lastMs = now;
+    crashguard::note (std::string ("window order (a07c8bfb guard): ") + why);
+}
+
+// Skipped while a modal component was up: matched again from the message loop once it is gone (not from inside any
+// bring-to-front, so never part of the loop above; a dialog closing does not always bring the main window to the front)
+void matchWindowOrderAfterModal()
+{
+    static bool pending = false;
+    if (pending)
+        return;
+    pending = true;
+    juce::Timer::callAfterDelay (250, [] {
+        pending = false;
+        if (juce::Component::getCurrentlyModalComponent() != nullptr)
+            matchWindowOrderAfterModal();
+        else
+            matchWindowOrderToScreen();
+    });
+}
+} // namespace
+
+int windowOrderDepthForTest() noexcept { return windowOrderDepth(); }
+int windowOrderTripsForTest() noexcept { return windowOrderTrips(); }
+
 void matchWindowOrderToScreen()
 {
     auto* owner = mainWindow().getComponent();
     if (owner == nullptr)
         return;
+    // Crash a07c8bfb (0.1.34 Linux, opening a .lynx; round 190wq's UI monkey hit it within a minute under load: plain
+    // clicks, Esc, a drag): with a modal component up this was endless. Raising a window above the main window brings
+    // JUCE's modal components to the front (Component::internalBroughtToFront -> ModalComponentManager::
+    // bringModalComponentsToFront), which brings the main window (or another window) to the front again, whose
+    // brought-to-front listener (OrderKeeper) called this again, until the stack overflowed. Structurally:
+    // - never re-entered: a call made while one runs is that one's own echo;
+    // - no toFront at all while any modal component is up: JUCE keeps the modal one in front and would undo the order
+    //   at once anyway. The order is matched again at the next bring-to-front after the modal one is gone (the main
+    //   window coming back to the front when the dialog closes).
+    if (windowOrderDepth() > 0)
+    {
+        noteWindowOrderRefused ("re-entry refused");
+        return;
+    }
+    if (juce::Component::getCurrentlyModalComponent() != nullptr)
+    {
+        noteWindowOrderRefused ("skipped, a modal component is up");
+        matchWindowOrderAfterModal();
+        return;
+    }
+    struct Depth
+    {
+        Depth() noexcept { ++windowOrderDepth(); }
+        ~Depth() { --windowOrderDepth(); }
+    } const reentry;
 
     // the windows above the main window, from the lowest up (raising them in that order keeps their order). Issue #188
     // (round 190ir): a minimised window is not on the screen, so it is not put back above the main window in JUCE's list

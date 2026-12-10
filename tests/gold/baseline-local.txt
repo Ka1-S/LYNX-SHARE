@@ -1,0 +1,37 @@
+# Gold renders vs the last release (round 190xq: from the coordinator's gold.sh, rounds 190wp/190wr). <hash> <project file name>
+# 0.1.34 release = gold-033 (rollup 0.1.34: 32 identical). An approved change of a render updates its line (owner approval: RELEASE-CHECKLIST).
+e52e99186285 Astes - Bien Duro.flp
+ae0ab49cb2c1 Atthar Feat Mehran Abbasi & Elise Chantelle - Right Night feeling.flp
+72f841bf0b4f Bombs Away ft KARRA - I'm Awake.flp
+6f99dc2e755f Edlan & Ella Noël - Song For You.flp
+53649d1cba37 Eric Kauffmann & NrgMind - Exoplanet.flp
+73dd9589b116 Ookay - Thief.flp
+1f561b92cf3b Purps On The Beat Feat Luclover - Stroll Up.flp
+5027169c86e2 Sid De La Cruz - Secret Agent Rendezvous.flp
+dd0e74bc19e1 Square a Saw - Lightning (VEELA Vocals Resynthesized).flp
+1cef9631b136 Vocodex demo.flp
+93069d2c859c JuiceBass - SeamlessR - Menagerie.flp
+08a171ffadba Treben - Gimbal and Sinan - RawFL.flp
+b33b87bccc1c Autogun.flp
+34b4487dd244 Bassdrum.flp
+974847f1d114 Boobass.flp
+0dcd4c1554a3 Drumsynth Live.flp
+8d47878baa0c EQUO.flp
+ec672f6f8d90 FL Keys.flp
+4067b17ae548 Fruity Convolver.flp
+c1a3d29e9467 Fruity Love Philter.flp
+e0d343c94263 GMS.flp
+914e2e8e53d5 Gross Beat.flp
+032eee0b3be1 Hardcore.flp
+7d7d768fb9a1 Harmor.flp
+989d835ec501 Maximus.flp
+00334aa5f186 MiniSynth.flp
+a61e41a25b59 Ogun.flp
+b70dd61541b8 Sawer.flp
+3794d2c546b7 Soundgoodizer.flp
+4e0487745608 Sytrus.flp
+98b375b6b7dc Vocodex.flp
+7830961bbd6e try_lynx_its_cool.lynx
+5da7dd9ff1d3 patience.als
+f88537fd0757 myst-2020.als
+18d7fca8f1a0 jammur-test-set.als

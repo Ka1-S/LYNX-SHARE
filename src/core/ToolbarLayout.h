@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "core/LayoutStyle.h"
+#include "core/SafeNumbers.h"
 
 #ifndef TR_NOOP
 #define TR_NOOP(text) text // marks the names for translation (ui/I18n.h defines the same)
@@ -754,7 +755,7 @@ inline void widthsFromString (Layout& l, const std::string& line)
         if (parts.size() != 2 || parts[1].empty() || parts[1].size() > 4
             || ! std::all_of (parts[1].begin(), parts[1].end(), [] (char c) { return c >= '0' && c <= '9'; }))
             continue;
-        const auto px = std::min (std::stoi (parts[1]), maxPanelWidth);
+        const auto px = std::min (safenum::toInt (parts[1]), maxPanelWidth);
         if (parts[0] == "hint")
             l.hintWidth = px;
         for (int g = 0; g < groupCount; ++g)

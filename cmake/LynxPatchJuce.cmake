@@ -499,6 +499,15 @@
 #    key press of its key (no text character). Text fields are not concerned: they take keys through the input context
 #    before this point, and the dead key still composes there. Applied by a macOS configure only.
 
+# 71. (round 190xq, the 0.1.35 Clip-launch monkey gate; number checked against every 0.1.35 branch: 68-70 are taken by
+#    perf035_190wv / tempo035_190xg) Linux/BSD only, juce_gui_basics/native/juce_XWindowSystem_linux.cpp: a ConfigureNotify
+#    of a window that is no peer (a window manager's frame) made JUCE ask, for every peer, whether that window is one of its
+#    parents: isParentWindowOf walks up with XQueryTree, one round trip per level, so each frame move or restack cost
+#    peers x depth round trips. With the ~50 windows the monkey leaves open (openbox, Xvfb) the message thread stalled
+#    2-6 s inside XQueryTree (7 of 8 seeds, round 190xd). The answer only matters when the frame moved or changed size
+#    (the issue #45 patch) and a menu-like (temporary) window is the modal one (dismissBlockingModals does nothing
+#    otherwise): both are checked first, once per event, without asking the server; then the walk runs as before.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 
@@ -807,6 +816,17 @@ function(lynx_patch_juce_file file)
             "                }|NL|            }|NL||NL|            if (auto* peer = dynamic_cast<LinuxComponentPeer*> (getPeerFor (event.xany.window)))"
             "                }|NL|            }|NL||NL|            // LYNX patch (fix 60, issue #334): a plugin's reply to the XDND relay window|NL|            if (event.xany.type == ClientMessage && lynxXdndRelayReceive (event.xclient))|NL|                return;|NL||NL|            if (auto* peer = dynamic_cast<LinuxComponentPeer*> (getPeerFor (event.xany.window)))")
         # --- fix 60 end
+        # --- fix 71 (round 190xq; the 0.1.35 monkey gate's UI stalls > 2 s in isParentWindowOf -> XQueryTree)
+        lynx_juce_fix("frame moves: no window tree query without a menu (fix 71) part 1" "LYNX patch (fix 71): is a menu-like window the modal one"
+            "void XWindowSystem::dismissBlockingModals (LinuxComponentPeer* peer, const XConfigureEvent& configure) const|NL|{"
+            "// LYNX patch (fix 71): is a menu-like window the modal one (the only case where dismissBlockingModals does something)|NL|static bool lynxTemporaryModalShowing()|NL|{|NL|    if (auto* modal = Component::getCurrentlyModalComponent())|NL|        if (auto* modalPeer = modal->getPeer())|NL|            return (modalPeer->getStyleFlags() & ComponentPeer::windowIsTemporary) != 0;|NL||NL|    return false;|NL|}|NL||NL|void XWindowSystem::dismissBlockingModals (LinuxComponentPeer* peer, const XConfigureEvent& configure) const|NL|{")
+        lynx_juce_fix("frame moves: no window tree query without a menu (fix 71) part 2" "LYNX patch (fix 71): moved or resized is decided once"
+            "    if (configure.window != peerHandle && isParentWindowOf (configure.window, peerHandle) && lynxWindowMovedOrResized (configure))|NL|        dismissBlockingModals (peer);"
+            "    // LYNX patch (fix 71): moved or resized is decided once per event, by the caller (windowMessageReceive)|NL|    if (configure.window != peerHandle && isParentWindowOf (configure.window, peerHandle))|NL|        dismissBlockingModals (peer);")
+        lynx_juce_fix("frame moves: no window tree query without a menu (fix 71) part 3" "LYNX patch (fix 71): a ConfigureNotify of a window that is no peer"
+            "            if (event.type != ConfigureNotify)|NL|                return;|NL||NL|            for (auto i = ComponentPeer::getNumPeers(); --i >= 0;)"
+            "            if (event.type != ConfigureNotify)|NL|                return;|NL||NL|            // LYNX patch (fix 71): a ConfigureNotify of a window that is no peer (a window manager's frame) asked the X|NL|            // server for the window tree of every peer (XQueryTree per level, one round trip each) on every move and|NL|            // restack, to find the peer it frames: with ~50 windows open the message thread waited seconds. Only a frame|NL|            // that moved or changed size, while a menu-like window is the modal one, can dismiss anything: nothing is|NL|            // asked otherwise|NL|            if (! lynxWindowMovedOrResized (event.xconfigure) || ! lynxTemporaryModalShowing())|NL|                return;|NL||NL|            for (auto i = ComponentPeer::getNumPeers(); --i >= 0;)")
+        # --- fix 71 end
     elseif(file MATCHES "juce_audio_plugin_client_LV2.cpp$")
         lynx_juce_fix("LV2: optional audio inputs may stay unconnected (fix 50)" "LYNX patch (fix 50): an input port"
             "        for (auto i = 0, end = processor->getTotalNumInputChannels(); i < end; ++i)|NL|            audio.copyFrom (i, 0, ports.getBufferForAudioInput (i), audio.getNumSamples());|NL|"

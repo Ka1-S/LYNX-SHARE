@@ -23,6 +23,9 @@ jobs:
       # (the runners' package mirror sometimes fails to resolve for a minute: try again instead of failing the job)
       # (python3-numpy: LYNX Model's timbre-score tests, tools/physmod; Ubuntu's system Python takes packages from apt, not pip)
       - run: for i in 1 2 3 4 5 6; do sudo apt-get update -q && sudo apt-get install -y -q python3-aiohttp python3-numpy && break; [ $i = 6 ] && exit 1; sleep 30; done
+      # round 190xq: a .cpp in CMakeLists.txt but not in scripts/build-windows-zig.sh fails the Windows link (3 times in 0.1.35)
+      - name: CMake sources are in the Windows build
+        run: python3 scripts/check-zig-sources.py
       - run: /usr/bin/python3 -m unittest discover -s server/tests -p 'test_*.py' -v
       - run: /usr/bin/python3 -m unittest discover -s tools/physmod -p 'test_*.py' -v
 
@@ -64,8 +67,18 @@ jobs:
           CXX: ccache ${{ matrix.compiler }}
           LYNX_TEST_JOBS: auto
         run: |
+          set -o pipefail
           ccache --zero-stats > /dev/null # (after the restore: the statistics live in the cache folder)
-          ./scripts/build-local.sh
+          ./scripts/build-local.sh 2>&1 | tee "$RUNNER_TEMP/suite.txt"
+      # Round 190xq (audit L-unitSuite): the run's numbers and its failing tests by name, in the run's summary and in the
+      # test logs (suite-summary.json, suite-flakes.tsv): a re-run that goes green then still names the test that failed
+      - name: Suite summary
+        if: always()
+        run: |
+          mkdir -p build-local/lynx_tests.shards
+          python3 scripts/suite-summary.py "$RUNNER_TEMP/suite.txt" --label "$GITHUB_REF_NAME ${GITHUB_SHA::10} run $GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" \
+            --json build-local/lynx_tests.shards/suite-summary.json --flakes build-local/lynx_tests.shards/suite-flakes.tsv \
+            | tee -a "$GITHUB_STEP_SUMMARY" || true
       - name: ccache statistics
         if: always()
         run: ccache --show-stats || true
@@ -106,7 +119,7 @@ jobs:
         run: |
           for i in 1 2 3 4 5 6; do
             sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build pkg-config xvfb libasound2-dev libjack-jackd2-dev libx11-dev libxrandr-dev \
-              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev && break
+              libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev openbox xsettingsd && break
             [ $i = 6 ] && exit 1; sleep 30
           done
 
@@ -166,6 +179,30 @@ jobs:
           cat selftest.txt
           grep -q '^result=OK' selftest.txt
 
+      # Round 190xd (audit W6 gap 6): the second Linux self-test leg: openbox as the window manager, the interface at 200 %
+      # (Gdk/WindowScalingFactor 2 through xsettingsd, GDK_SCALE=2), then two screens (Xinerama) for the window-order, layout
+      # cycle, quit-after-Clip-launch and menu-sweep checks (scripts/selftest-wm.sh; reports uploaded below)
+      # Not blocking yet: its first run (wip/stab035_190xd, 9 Dec) found three checks that pass on a bare Xvfb and fail with
+      # openbox at 200 %: issues330sk 337 (a new window's first paint), round190te 357 (Ctrl+Shift+L routes the row in a
+      # window), round190ur #387 (the palette's keys while a DocumentWindow has the focus). The two-screen part passed.
+      # Once those are fixed, drop continue-on-error so the leg gates like the self-test above.
+      - name: Self-test (window manager, 200 %, two screens)
+        id: selftestwm
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        run: scripts/selftest-wm.sh build/LYNX_artefacts/Release/LYNX "$PWD/selftest-wm"
+
+      - name: Upload the window-manager self-test reports
+        if: always() && runner.os == 'Linux' && steps.selftestwm.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-wm
+          path: |
+            selftest-wm/*.txt
+            selftest-wm/*.out
+            selftest-wm/*.log
+          if-no-files-found: ignore
+
       # Round perfgate190id (community slice B12): the big-project performance gate on the synthetic projects
       # (core/PerfProjects.h): audio CPU per block size, load / rebuild time, memory, .lynx save / load, open time and
       # paint per frame of every view, against tests/perf/baseline-ci-ubuntu.json (scripts/perf-gate.sh; times are
@@ -189,6 +226,59 @@ jobs:
             perfgate/*.json
             perfgate/*.md
           retention-days: 30
+          if-no-files-found: ignore
+
+      # Round 190xq (audit 0.1.35 L-goldRenders): the gold gate in the repository (scripts/gold-gate.sh) on what CI can render
+      # without FL Studio's data: the repository's demo songs and core/PerfProjects.h's synthetic songs (tests/gold/ci-list.tsv),
+      # each exported with an empty render cache and its WAV's hash compared with tests/gold/baseline-ci-ubuntu.txt (this
+      # runner's GCC build; the local release gate keeps its own baseline with FL's demos and render tests). A CHANGED
+      # render fails: an intended sound change updates its line in the same commit (scripts/gold-gate.sh ... --update).
+      - name: Gold renders (no FL data)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          scripts/gold-gate.sh build/LYNX_artefacts/Release/LYNX "$PWD/gold" --list tests/gold/ci-list.tsv \
+            --baseline tests/gold/baseline-ci-ubuntu.txt
+
+      - name: Upload the gold renders that changed
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gold-mismatch
+          path: |
+            gold/gold.txt
+            gold/gold-mismatch/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # Round 190xq (audit J-multiWindow): the two-window harness of issue #232 (round 190nz) per push. Two LYNX processes
+      # on one X display, A copies, B pastes through the system clipboard, then the windows' registry and the device
+      # hand-over; both share one settings folder. Every wait inside is bounded; the step has its own time limit.
+      - name: Two windows (copy and paste, device hand-over)
+        if: runner.os == 'Linux'
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          d="$PWD/twowin"; mkdir -p "$d/config/LYNX"
+          echo '<?xml version="1.0" encoding="UTF-8"?><DEVICESETUP deviceType="ASIO" audioOutputDeviceName="Test interface" audioInputDeviceName="" audioDeviceRate="48000.0" audioDeviceBufferSize="256"/>' \
+            > "$d/config/LYNX/audio-device.xml"
+          XDG_CONFIG_HOME="$d/config" LYNX_TEST_MODE=1 LYNX_SYSTEM_CLIPBOARD=1 LYNX_WINDOWS=1 BIN=build/LYNX_artefacts/Release/LYNX D="$d" \
+            xvfb-run -a bash -c '
+              timeout 300 "$BIN" --tabs2test190nz a "$D" > "$D/a.log" 2>&1 & a=$!
+              timeout 300 "$BIN" --tabs2test190nz b "$D" > "$D/b.log" 2>&1; b=$?
+              wait $a; ra=$?
+              echo "A exit $ra, B exit $b"; cat "$D/a-checks.txt" "$D/b-checks.txt" 2> /dev/null | grep FAIL
+              [ $ra = 0 ] && [ $b = 0 ]'
+
+      - name: Upload the two-window reports
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: twowin
+          path: |
+            twowin/*.txt
+            twowin/*.log
+          retention-days: 14
           if-no-files-found: ignore
 
       # Issue #85: no LV2 child while nothing changed, one when something did; a child that fails changes nothing

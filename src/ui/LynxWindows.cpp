@@ -3,8 +3,11 @@
 
 #include <juce_events/juce_events.h>
 
+#include <algorithm>
+
 #include "platform/CrashGuard.h"
 #include "platform/Paths.h"
+#include "engine/SafeParse.h"
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -43,6 +46,7 @@ juce::var toVar (const Entry& e)
     o->setProperty ("deviceType", e.deviceType);
     o->setProperty ("deviceName", e.deviceName);
     o->setProperty ("started", e.started);
+    o->setProperty ("opensFiles", e.opensFiles);
     return juce::var (o.release());
 }
 
@@ -55,6 +59,7 @@ Entry fromVar (const juce::var& v)
     e.deviceType = v["deviceType"].toString();
     e.deviceName = v["deviceName"].toString();
     e.started = (double) v.getProperty ("started", 0.0);
+    e.opensFiles = (bool) v.getProperty ("opensFiles", false); // (0.1.34 and older ignore "open-file": never hand a file to them)
     return e;
 }
 
@@ -334,7 +339,7 @@ std::vector<Entry> others()
     const auto me = processId();
     for (const auto& file : folder().findChildFiles (juce::File::findFiles, false, "*.json"))
     {
-        const auto e = fromVar (juce::JSON::parse (file.loadFileAsString()));
+        const auto e = fromVar (safeparse::parseJson (file.loadFileAsString())); // (round 190xd: depth limit)
         if (e.pid <= 0 || e.pid == me)
             continue;
 #if JUCE_WINDOWS
@@ -360,7 +365,7 @@ bool send (int pid, const juce::String& verb, const juce::String& argument)
     const auto file = entryFile (pid);
     if (! file.existsAsFile())
         return false;
-    const auto e = fromVar (juce::JSON::parse (file.loadFileAsString()));
+    const auto e = fromVar (safeparse::parseJson (file.loadFileAsString()));
     auto line = verb + " " + juce::String (processId());
     if (argument.isNotEmpty())
         line << " " << argument.replaceCharacters ("\r\n", "  ");
@@ -376,6 +381,37 @@ void broadcast (const juce::String& verb, const juce::String& argument)
 {
     for (const auto& e : others())
         send (e.pid, verb, argument);
+}
+
+bool handOffEnabled()
+{
+    const auto f = platform::settingsFolder().getChildFile ("open-in-running.txt");
+    return ! f.existsAsFile() || f.loadFileAsString().trim() != "0";
+}
+
+void setHandOffEnabled (bool on)
+{
+    const auto f = platform::settingsFolder().getChildFile ("open-in-running.txt");
+    if (on)
+        f.deleteFile(); // (the default)
+    else
+        f.replaceWithText ("0\n");
+}
+
+bool handOff (const juce::File& file)
+{
+    if (! enabled() || ! handOffEnabled() || file == juce::File())
+        return false;
+    auto list = others();
+    list.erase (std::remove_if (list.begin(), list.end(), [] (const Entry& e) { return ! e.opensFiles; }), list.end());
+    if (list.empty())
+        return false;
+    const auto& target = list.front(); // (the oldest window that takes files: the one a single-instance program would have)
+    const auto line = "open-file " + juce::String (processId()) + " " + file.getFullPathName() + "\n";
+    if (file.getFullPathName().containsAnyOf ("\r\n") || line.getNumBytesAsUTF8() > (size_t) maxLine + 1)
+        return false;
+    allowToFront (target.pid); // (it comes to the front unless it is recording)
+    return deliverTo (target, line);
 }
 
 void allowToFront ([[maybe_unused]] int pid)

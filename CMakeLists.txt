@@ -862,6 +862,7 @@ if(LYNX_BUILD_APP)
         src/ui/StartFromPanel.cpp
         src/ui/FirstSongTour.cpp
         src/ui/SupportLynx.cpp
+        src/ui/LatencyNotice.cpp
         src/ui/PluginsOffPanel.cpp
         src/ui/MissingFilesDialog.cpp
         src/ui/SettingsDialog.cpp

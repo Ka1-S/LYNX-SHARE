@@ -117,6 +117,19 @@ jobs:
       - name: Package
         run: ./scripts/package-linux.sh build/LYNX_artefacts/Release/LYNX "$LABEL" dist Demo.lynx
 
+      # round 190xd (audit W6 gap 10): the arm64 build's symbol table, as release.yml keeps the x86_64 one (the package strips
+      # LYNX); release.yml's publish job puts it in LYNX-<label>-symbols.zip
+      - name: Keep the symbols
+        run: objcopy --only-keep-debug build/LYNX_artefacts/Release/LYNX LYNX-linux-aarch64.debug
+
+      - name: Upload symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: LYNX-symbols-linux-aarch64
+          path: LYNX-linux-aarch64.debug
+          retention-days: 90
+          if-no-files-found: warn
+
       - name: AppImage starts offline and shows its window
         run: REQUIRE_OFFLINE=1 ./scripts/check-appimage-start.sh "dist/LYNX-$LABEL-aarch64.AppImage" 20
 

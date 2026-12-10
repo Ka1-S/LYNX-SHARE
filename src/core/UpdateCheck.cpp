@@ -502,6 +502,98 @@ int newestIndex (const std::vector<Release>& releases, const Version& running)
 }
 
 // ================================================================================================================
+// crash fixes a release names (round 190xd)
+// ================================================================================================================
+namespace
+{
+std::string lowerAscii (std::string s)
+{
+    for (auto& ch : s)
+        if (ch >= 'A' && ch <= 'Z')
+            ch = (char) (ch - 'A' + 'a');
+    return s;
+}
+
+bool isFrameChar (char ch) noexcept
+{
+    return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '.' || ch == '_' || ch == '-' || ch == '+';
+}
+
+// `frame` ("lynx.exe+0xe6563", lower case) as a whole token of `text` (lower case)
+bool containsFrame (const std::string& text, const std::string& frame)
+{
+    if (frame.size() < 4 || frame.find ("+0x") == std::string::npos)
+        return false;
+    for (auto at = text.find (frame); at != std::string::npos; at = text.find (frame, at + 1))
+    {
+        const auto before = at == 0 ? ' ' : text[at - 1];
+        const auto end = at + frame.size();
+        const auto after = end < text.size() ? text[end] : ' ';
+        if (! isFrameChar (before) && ! isFrameChar (after))
+            return true;
+    }
+    return false;
+}
+} // namespace
+
+bool fixesCrash (const Release& release, const Version& crashed, const std::string& crashText)
+{
+    if (! crashed.valid || crashText.empty())
+        return false;
+    const auto text = lowerAscii (crashText);
+    const auto body = lowerAscii (release.body);
+    static const std::string key = "fixes-crash:";
+    for (auto at = body.find (key); at != std::string::npos; at = body.find (key, at + 1))
+    {
+        auto end = body.find_first_of ("\r\n", at);
+        const auto line = body.substr (at + key.size(), end == std::string::npos ? std::string::npos : end - at - key.size());
+        std::vector<std::string> words;
+        std::string word;
+        for (const auto ch : line + " ")
+        {
+            if (ch == ' ' || ch == '\t' || ch == ',' || ch == ';')
+            {
+                if (! word.empty())
+                    words.push_back (word);
+                word.clear();
+            }
+            else
+                word += ch;
+        }
+        // (a line may end the HTML comment: "-->" is not a frame)
+        if (words.size() < 2)
+            continue;
+        const auto version = parseVersion (words[0]);
+        if (! version.valid || compare (version, crashed) != 0)
+            continue;
+        for (std::size_t i = 1; i < words.size(); ++i)
+            if (containsFrame (text, lowerAscii (words[i])))
+                return true;
+    }
+    return false;
+}
+
+int releaseForCrash (const std::vector<Release>& releases, const Version& running, const std::string& crashText, bool& named)
+{
+    named = false;
+    int bestNamed = -1;
+    for (int i = 0; i < (int) releases.size(); ++i)
+    {
+        const auto& r = releases[(std::size_t) i];
+        if (r.draft || ! r.version.valid || compare (r.version, running) <= 0 || ! fixesCrash (r, running, crashText))
+            continue;
+        if (bestNamed < 0 || compare (r.version, releases[(std::size_t) bestNamed].version) > 0)
+            bestNamed = i;
+    }
+    if (bestNamed >= 0)
+    {
+        named = true;
+        return bestNamed;
+    }
+    return newestIndex (releases, running);
+}
+
+// ================================================================================================================
 // flavours
 // ================================================================================================================
 const char* flavourId (Flavour f)

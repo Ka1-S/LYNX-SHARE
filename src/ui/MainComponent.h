@@ -38,6 +38,7 @@
 #include "ui/SessionDialogs.h"
 #include "ui/SimpleWorkflow.h"
 #include "ui/SupportLynx.h"
+#include "ui/LatencyNotice.h"
 #include "ui/LiveSessionUi.h"
 #include "ui/HintBar.h"
 #include "ui/Splash.h"
@@ -320,6 +321,15 @@ public:
     juce::Component& windowAudioBarForSnapshot() { return windowAudioBar; }
     // a message from another LYNX SHARE window (ui/LynxWindows.h): activate, the audio device's hand-over, hello / bye
     void windowMessage (const juce::String& verb, int from);
+    // Round 190xd: a file another start of LYNX SHARE handed to this window (ui/LynxWindows.h handOff); waits while recording
+    void openHandedOffFile (const juce::File& file);
+    juce::File pendingHandedOff;
+    const juce::File& currentFileForChecks() const noexcept { return currentFile; }
+    struct HandOffWait final : juce::Timer
+    {
+        std::function<void()> tick;
+        void timerCallback() override { tick(); }
+    } handOffWait;
     juce::PopupMenu getPanelMenuForSnapshot (workspace::Panel panel)
     {
         juce::PopupMenu menu;
@@ -401,6 +411,10 @@ public:
     // round 190fq: the start-up support note (ui/SupportLynx.h), once per normal start; `quietRun` = test mode / CI
     void startSupportNote (bool quietRun);
     support::StartupNote& supportNoteForSnapshot();
+    // Round 190xd (core/LatencyOffer.h): the latency ping offered once per new audio device pair (a card, never the ping)
+    void checkLatencyOffer();
+    latencynotice::Card* showLatencyNoticeForSnapshot (const juce::String& devices); // (shots and checks: the card alone)
+    latencynotice::Card* latencyNoticeCard() const noexcept { return latencyCard.get(); }
     supportnote::Moment supportNoteMoment(); // a dialog / overlay in front, playing, recording
     std::unique_ptr<juce::AlertWindow> makeConfirmDiscardWindow();
     PianoRollComponent& getPianoRollForSnapshot() { return pianoRoll; }
@@ -637,6 +651,8 @@ private:
     void importMidiFile (const juce::File& file, const MidiFileIo::ImportOptions& options);
     static float& lastTweakedClipboard();
     void setTweakedValue (const AutomationTarget& target, float value);
+    // (round 190xd, UBSan selftest: declared before menuBar, whose constructor already asks getMenuBarNames for it)
+    bool windowMenuShown = false;
     juce::MenuBarComponent menuBar { this };
     juce::RecentlyOpenedFilesList recent;
     // The main toolbar is two rows high, laid out the way FL Studio arranges its panels (docs/WORKFLOW_FL.md,
@@ -690,6 +706,10 @@ private:
     void toggleProjectPicker(); // (round 190my, DF-143)
     std::unique_ptr<juce::Component> setupOverlay; // the first-start / Options > Setup wizard, over everything
     std::unique_ptr<support::StartupNote> supportNote; // round 190fq (made on first use)
+    std::unique_ptr<latencynotice::Card> latencyCard;   // round 190xd
+    juce::String latencyCheckedPair;                    // (the device pair checkLatencyOffer last decided for)
+    void closeLatencyCard();
+    void placeLatencyCard();
     void hostSetupOverlayNatively(); // issue #116: in front of the native panels (ui/NativeChild.h)
     toolbar::EditOverlay::Bounds panelBounds {}; // each shown toolbar panel (for the edit mode)
     juce::Rectangle<int> fixedToolbarArea;       // the menu and the hint bar
@@ -785,6 +805,13 @@ private:
     void startLiveFromCommandLine();     // --live-host code.txt / --live-join CODE|@code.txt (scripted GUI checks)
     void collectSamples();
     void rotateBackups (const juce::String& stem);
+public:
+    // Round 190xd (audit W6 J-saveSafety): deletes the hidden ".<stem>_temp<hex>.lynx" files a save cut short left in
+    // `folder` (stem "" = any project's; safety::isStaleSaveTemp) that are older than this session's start (a save running
+    // now, here or in another LYNX window, is newer). On open (beside the project) and in the backup rotation (the backup
+    // folder). Returns how many went.
+    static int sweepSaveTemps (const juce::File& folder, const juce::String& stem);
+private:
     // unused recordings (REA round 134, FL's "Delete unused recorded files" / "Delete unused files and save project")
     void offerToDeleteUnusedRecordings (bool keepsCurrentState, std::function<void()> then);
     void deleteUnusedRecordingsAndSave();
@@ -1415,7 +1442,6 @@ private:
     // window the one that plays" (ui/WindowAudio.h); the Window menu while other LYNX SHARE windows are open
     windowaudio::Bar windowAudioBar;
     std::unique_ptr<windowaudio::Link> windowAudio;
-    bool windowMenuShown = false;
     juce::PopupMenu windowMenu();
     std::unique_ptr<juce::Component> danceStage; // the dance channels' dancers over the workspace (ui/DanceView.h, round 165e)
 

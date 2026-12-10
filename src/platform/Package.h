@@ -5,7 +5,8 @@
 // package changes what is right:
 // - settings folder: the real path of the package's redirected %APPDATA% (core/StorePackage.h explains why), with a
 //   one-time copy of the installer build's preferences;
-// - no per-user file-type registration (the package manifest declares .lynx, .flp, .mid and audio files);
+// - no per-user file-type registration (the package manifest declares .lynx, .flp, .mid and .midi; no audio types:
+//   resources/msix/AppxManifest.xml.in, audit J-fileAssociation);
 // - no relaunch through the 8.3 short path (WindowsApps paths are plain ASCII);
 // - a restart goes through the package (shell:AppsFolder) so it keeps the package identity;
 // - LYNX ASIO is not offered for registration with other programs (the package folder changes with every update).

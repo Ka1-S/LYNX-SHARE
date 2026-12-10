@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <sstream>
+#include "core/SafeNumbers.h"
 
 namespace lynx::prefs
 {
@@ -222,7 +223,7 @@ std::string pipewireChannelName (const std::string& position, int index)
         return "Channel " + std::to_string (index + 1);
     if (position.rfind ("AUX", 0) == 0 && position.size() > 3
         && std::all_of (position.begin() + 3, position.end(), [] (char c) { return std::isdigit ((unsigned char) c) != 0; }))
-        return "Aux " + std::to_string (std::stoi (position.substr (3)) + 1);
+        return "Aux " + std::to_string ((long long) safenum::toInt (position.substr (3), 0) + 1); // (round 190xd: no throw on a long number)
     static const std::pair<const char*, const char*> names[] = {
         { "MONO", "Mono" }, { "FL", "Left" }, { "FR", "Right" }, { "FC", "Center" }, { "LFE", "LFE" },
         { "SL", "Side left" }, { "SR", "Side right" }, { "RL", "Rear left" }, { "RR", "Rear right" },

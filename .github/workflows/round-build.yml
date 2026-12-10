@@ -19,6 +19,9 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
+      # round 190xq: a .cpp in CMakeLists.txt only fails this build's link late; say which one at once
+      - name: CMake sources are in the Windows build
+        run: python3 scripts/check-zig-sources.py
 
       - name: Zig and JUCE (checksums verified)
         run: |
@@ -94,10 +97,28 @@ jobs:
           Get-Content selftest.txt
           if ($p.ExitCode -ne 0 -or -not (Select-String -Path selftest.txt -Pattern '^result=OK' -Quiet)) { throw "self-test failed (exit $($p.ExitCode))" }
 
+      # Round 190xq: "[check:<name>]" in the commit message (tools/ci-round-build.sh with LYNX_CI_CHECK=<name>) runs that
+      # check alone after the self-test, as windows-selftest.yml does
+      - name: Focused check
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[check:') }}
+        shell: pwsh
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if ($env:MESSAGE -notmatch '\[check:([A-Za-z0-9_]+)\]') { "no focused check named"; exit 0 }
+          $check = $Matches[1]
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $p = Start-Process bin\LYNX.exe -ArgumentList "--${check}test", "$PWD\focused.txt", "$PWD\shots\$check" -Wait -PassThru
+          Get-Content focused.txt
+          if ($p.ExitCode -ne 0) { throw "--${check}test failed (exit $($p.ExitCode))" }
+
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: selftest-report
           retention-days: 14
           if-no-files-found: warn
-          path: selftest.txt
+          path: |
+            selftest.txt
+            focused.txt
+            shots/

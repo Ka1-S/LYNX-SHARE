@@ -15,6 +15,16 @@ API stopped answering for --hang-seconds: SIGABRT, so ASan prints the main threa
   ui_monkey.py --app LYNX --display :190 --seed 7 --minutes 5 --layout pattern --project song.flp --out runs/s7
   ui_monkey.py --app LYNX --display :190 --replay runs/s7/actions.jsonl --out runs/s7-replay
 
+Hover-dwell sweep (round 190xq, the 0.1.33 bubble crash class: QUALITY-SCORECARD gap 1, NOTES-SWEEP A7 / C11):
+`--hover-sweep` rests the real X pointer on every showing control that has a component ID (Remote Control `ui.list`), in
+each layout and with each main panel shown, for --dwell seconds (1.6 s: past the hint bubble's delay), then, when a new
+LYNX window (a bubble, a tooltip) came up, moves onto that window and rests there too. After each point it times an API
+round trip (a stall: more than --stall-seconds) and checks LYNX is alive. <out>/hover.json lists the points, the ones
+that brought a window, the stalls and the end; every point is in actions.jsonl as an x_hover action, so --replay repeats
+it. LYNX's own hang watch samples (ui_stalls) and crash files end up in result.json as for the monkey.
+
+  ui_monkey.py --app LYNX --display :190 --hover-sweep --out runs/hover
+
 Windows (round 190rf): `--windows` (with the embeddable Python for Windows; --display is then unused) starts LYNX.exe on
 a desktop of its own that is never shown, as a low-integrity process that can write only to the run folder
 (tools/winsandbox.py), and drives it with the Remote Control / --demo operations only (no operating-system input at
@@ -148,6 +158,10 @@ class Monkey:
         f = Path(__file__).resolve().parent.parent / "src/core/KeyMap.cpp"
         import re
         ids = sorted(set(re.findall(r'\{\s*"([a-z]+\.[A-Za-z0-9.]+)"', f.read_text(errors="replace")))) if f.exists() else []
+        # (round 190wq: actions that end the session on purpose are not drawn at random: a W3 run "crashed" on file.exit,
+        # which only quit; closing / quitting stays covered by save_reload and the harness's own app.quit)
+        quits = {"file.exit", "file.quit", "app.quit", "file.close", "window.close"}
+        ids = [i for i in ids if i not in quits]
         return ids or ["edit.undo", "edit.redo"]
 
     def xdo(self, *args):
@@ -177,7 +191,8 @@ class Monkey:
 
     # --- one random action, resolved to a replayable record --------------------------------------------------------
     def plan(self, rng):
-        weights = {k: (0 if self.a.api_only and (k.startswith("x_") or k == "escape") else v) for k, v in WEIGHTS.items()}
+        skip = set(self.a.skip or [])  # (round 190wq: --skip layout keeps a known crash from ending every run)
+        weights = {k: (0 if k in skip or (self.a.api_only and (k.startswith("x_") or k == "escape")) else v) for k, v in WEIGHTS.items()}
         kind = rng.choices(list(weights), weights=list(weights.values()))[0]
         if kind == "api_click":
             c = self.control(rng)
@@ -201,7 +216,7 @@ class Monkey:
                     "button": rng.choice([1, 1, 3]), "mod": rng.choice(["", "", "ctrl", "shift", "alt"]), "steps": rng.randint(2, 12)}
         if kind == "x_wheel":
             x, y = self.point(rng)
-            return {"k": kind, "x": x, "y": y, "button": rng.choice([4, 5, 6, 7]), "n": rng.randint(1, 8),
+            return {"k": kind, "x": x, "y": y, "button": rng.choice([4, 5, 6, 7]), "clicks": rng.randint(1, 8),
                     "mod": rng.choice(["", "", "ctrl", "shift", "alt"])}
         if kind == "x_key":
             return {"k": kind, "key": rng.choice(KEYS)}
@@ -252,11 +267,16 @@ class Monkey:
             self.xdo("mousemove", act["x"], act["y"])
             if act["mod"]:
                 self.xdo("keydown", act["mod"])
-            self.xdo("click", "--repeat", act["n"], "--delay", 30, act["button"])
+            # (round 190wq: the wheel count was logged as "n", which is also the action's index: results named the wrong
+            # action; older logs still replay, their "n" is the count)
+            self.xdo("click", "--repeat", act.get("clicks", act.get("n", 1)), "--delay", 30, act["button"])
             if act["mod"]:
                 self.xdo("keyup", act["mod"])
         elif k == "x_key":
             self.xdo("key", "--clearmodifiers", act["key"])
+        elif k == "x_hover":  # (round 190xq: the hover-dwell sweep's points, replayable)
+            self.xdo("mousemove", act["x"], act["y"])
+            time.sleep(act.get("dwell", 1.6))
         elif k == "escape":
             if self.a.api_only:
                 self.call("ui.window")  # (no operating-system input in an API-only run)
@@ -351,15 +371,128 @@ class Monkey:
             reports += sorted(str(p.relative_to(self.out)) for p in self.profile.rglob("crash *.txt"))
             if hasattr(self.proc, "close"):
                 self.proc.close()
+        # (round 190wq: LYNX's own crash report and its hang watch's samples, on Linux too: a release build has no sanitizer
+        # report, and a message-thread stall of more than ~2 s that recovers is no "hang" for the harness but a finding)
+        own_crashes = sorted(str(p.relative_to(self.out)) for p in self.profile.rglob("crash *.txt"))
+        stalls = sorted(str(p.relative_to(self.out)) for p in self.profile.rglob("hang *.txt"))
+        if not self.a.windows:
+            reports += own_crashes
         result = {"status": status, "detail": detail, "actions": self.count, "rc": rc, "seed": self.a.seed,
                   "layout": self.a.layout, "project": self.a.project, "sanitizer_reports": reports,
-                  "seconds": round(time.time() - self.t0, 1)}
+                  "ui_stalls": stalls, "seconds": round(time.time() - self.t0, 1)}
         (self.out / "result.json").write_text(json.dumps(result, indent=1))
         if self.a.windows:  # (the run's caches, hundreds of MB on the system drive: the logs and crash files stay)
             import shutil
             shutil.rmtree(self.profile / "cache", ignore_errors=True)
         print(json.dumps(result))
         return 0 if status == "timeout" and not reports else 1  # (a quit that crashed or hung is a failure too)
+
+    # --- the hover-dwell sweep (round 190xq) --------------------------------------------------------------------------
+    def lynx_windows(self):
+        """The ids of LYNX's mapped X windows (JUCE sets _NET_WM_PID on each)."""
+        try:
+            r = subprocess.run([self.a.xdotool, "search", "--onlyvisible", "--pid", str(self.proc.pid)],
+                               env={**os.environ, "DISPLAY": self.a.display}, capture_output=True, text=True, timeout=20)
+            return set(r.stdout.split())
+        except (subprocess.TimeoutExpired, OSError):
+            return set()
+
+    def geometry(self, wid):
+        try:
+            r = subprocess.run([self.a.xdotool, "getwindowgeometry", "--shell", wid], env={**os.environ, "DISPLAY": self.a.display},
+                               capture_output=True, text=True, timeout=20)
+            g = dict(l.split("=", 1) for l in r.stdout.split() if "=" in l)
+            return int(g["X"]), int(g["Y"]), int(g["WIDTH"]), int(g["HEIGHT"])
+        except (subprocess.TimeoutExpired, OSError, KeyError, ValueError):
+            return None
+
+    def round_trip(self):
+        """Seconds for one API answer (the message thread's latency); None when LYNX did not answer at all."""
+        t = time.time()
+        try:
+            self.client.call("ui.window", {})
+        except RuntimeError:
+            pass
+        except OSError:
+            return None
+        return time.time() - t
+
+    def hover_point(self, x, y, info, report):
+        act = {"k": "x_hover", "x": x, "y": y, "dwell": self.a.dwell, "n": self.count, "t": round(time.time() - self.t0, 2), **info}
+        self.log.write(json.dumps(act) + "\n")
+        self.count += 1
+        before = self.lynx_windows()
+        self.run_action(act)
+        lat = self.round_trip()
+        point = {"x": x, "y": y, **info, "latency": round(lat, 3) if lat is not None else None}
+        new = sorted(self.lynx_windows() - before)
+        if new and self.alive():
+            point["window"] = True
+            g = self.geometry(new[0])
+            if g:  # onto the bubble, as a user moving towards it does (the 0.1.33 crash class)
+                bx, by = g[0] + g[2] // 2, g[1] + g[3] // 2
+                on = {"k": "x_hover", "x": bx, "y": by, "dwell": 0.5, "n": self.count, "t": round(time.time() - self.t0, 2), "onto": info.get("id", "")}
+                self.log.write(json.dumps(on) + "\n")
+                self.count += 1
+                self.run_action(on)
+                lat2 = self.round_trip()
+                point["onto_latency"] = round(lat2, 3) if lat2 is not None else None
+                lat = None if lat is None or lat2 is None else max(lat, lat2)  # (no answer at either point: a stall)
+        report["points"].append(point)
+        if lat is None or lat > self.a.stall_seconds:
+            report["stalls"].append(point)
+        # away from every control before the next point (a hint bubble closes when the pointer leaves)
+        self.xdo("mousemove", 0, 0)
+        time.sleep(0.15)
+
+    def hover_main(self):
+        report = {"points": [], "stalls": [], "layouts": self.a.sweep_layouts, "dwell": self.a.dwell}
+        out = self.out / "hover.json"
+        self.call("ui.welcome", {"choice": "skip"})
+        panels = {"pattern": [None, "channelRack", "pianoRoll", "playlist", "mixer", "browser"],
+                  "clipLaunch": [None, "mixer", "browser"], "simple": [None, "dock", "loops"]}
+        seen = set()
+        status = "timeout"
+        end = self.t0 + self.a.minutes * 60
+        for layout in self.a.sweep_layouts:
+            self.call("ui.layout", {"style": layout})
+            time.sleep(0.8)
+            for panel in panels.get(layout, [None]):
+                if panel:
+                    self.call("ui.show", {"panel": panel})
+                    time.sleep(0.6)
+                scale = (self.call("ui.window") or {}).get("scale", 1.0) or 1.0
+                r = self.call("ui.list", {"limit": 2000})
+                controls = [c for c in (r.get("controls") or []) if isinstance(c, dict) and c.get("id") and c.get("showing", True) and c.get("enabled", True)] if isinstance(r, dict) else []
+                for c in controls:
+                    key = (layout, c["id"])
+                    sc = c.get("screen") or {}
+                    w, h = sc.get("width", 0), sc.get("height", 0)
+                    if key in seen or w < 4 or h < 4:
+                        continue
+                    seen.add(key)
+                    x, y = int((sc.get("x", 0) + w / 2) * scale), int((sc.get("y", 0) + h / 2) * scale)
+                    self.hover_point(x, y, {"id": c["id"], "layout": layout, "panel": panel or ""}, report)
+                    if not self.alive():
+                        status = "crash"
+                        break
+                    if self.a.max_points and len(report["points"]) >= self.a.max_points or time.time() > end:
+                        break
+                    if len(report["points"]) % 25 == 0:
+                        out.write_text(json.dumps(report, indent=1))
+                if status != "timeout" or (self.a.max_points and len(report["points"]) >= self.a.max_points) or time.time() > end:
+                    break
+            if status != "timeout" or (self.a.max_points and len(report["points"]) >= self.a.max_points) or time.time() > end:
+                break
+        report["windows"] = sum(1 for p in report["points"] if p.get("window"))
+        report["status"] = status
+        out.write_text(json.dumps(report, indent=1))
+        print(f"hover sweep: {len(report['points'])} points, {report['windows']} brought a window, {len(report['stalls'])} stalls")
+        if status == "crash":
+            last = report["points"][-1] if report["points"] else {}
+            return self.finish("crash", f"died while hovering {last.get('id', '?')} ({last.get('layout', '?')})")
+        rc = self.finish("timeout", "hover sweep done")
+        return 1 if report["stalls"] else rc
 
     def main(self):
         self.t0 = time.time()
@@ -368,6 +501,8 @@ class Monkey:
                 self.proc.kill()  # (a start that never answered: ended, its files kept)
                 return self.finish("start-failed", "no API answer after start")
             return self.finish("crash", "no API answer after start")
+        if self.a.hover_sweep and not self.a.replay:
+            return self.hover_main()
         replay = None
         if self.a.replay:
             replay = [json.loads(l) for l in open(self.a.replay) if l.strip()]
@@ -393,6 +528,11 @@ class Monkey:
                 pass
             time.sleep(self.a.delay)
             if not self.alive():
+                # (round 190wq: a process that exited with code 0 quit through the UI, e.g. a random menu click on Exit or a key
+                # chord bound to it: report it as "quit", not as a crash; a signal or a non-zero code stays a crash)
+                rc = self.proc.poll() if self.proc is not None else None
+                if rc == 0:
+                    return self.finish("quit", f"quit with code 0 after action {act['n']} ({act['k']})")
                 return self.finish("crash", f"died after action {act['n']} ({act['k']})")
             if self.count % 10 == 0 and not self.responsive():
                 return self.finish("hang", f"no API answer for {self.a.hang_seconds} s after action {act['n']}")
@@ -411,15 +551,26 @@ def parse():
     p.add_argument("--project", default="")
     p.add_argument("--projects", nargs="*", default=[], help="files the 'open' action picks from")
     p.add_argument("--replay", default="")
+    p.add_argument("--skip", nargs="*", default=[], choices=sorted(WEIGHTS),
+                   help="action kinds never drawn (e.g. layout while a known layout-switch crash is open)")
     p.add_argument("--delay", type=float, default=0.08, help="seconds after each action")
     p.add_argument("--hang-seconds", type=float, default=45)
     p.add_argument("--start-seconds", type=float, default=240)
     p.add_argument("--quit-seconds", type=float, default=120)
     p.add_argument("--xdotool", default="xdotool")
+    p.add_argument("--hover-sweep", action="store_true", help="round 190xq: rest the pointer on every control (see above)")
+    p.add_argument("--dwell", type=float, default=1.6, help="hover sweep: seconds on each control")
+    p.add_argument("--stall-seconds", type=float, default=2.0, help="hover sweep: an API answer slower than this is a stall")
+    p.add_argument("--sweep-layouts", nargs="*", default=LAYOUTS, choices=LAYOUTS)
+    p.add_argument("--max-points", type=int, default=0, help="hover sweep: stop after this many points (0: all)")
     a = p.parse_args()
     a.api_only = a.api_only or a.windows
     if not a.windows and not a.display:
         p.error("--display is needed (or --windows)")
+    if a.hover_sweep and (a.windows or a.api_only):
+        p.error("--hover-sweep moves the X pointer: Linux / X11 only")
+    if a.hover_sweep and a.minutes == 5:
+        a.minutes = 60  # (the sweep ends when every control was visited; the time limit is a safety net)
     return a
 
 

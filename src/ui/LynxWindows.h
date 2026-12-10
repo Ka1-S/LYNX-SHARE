@@ -26,6 +26,7 @@ struct Entry
     juce::String deviceType;  // the audio device it plays through ("" = none open)
     juce::String deviceName;
     double started = 0.0;     // when the window started (seconds since 1970)
+    bool opensFiles = true;   // round 190xd: it takes "open-file" (handOff); an older LYNX SHARE's entry has no such field
 };
 
 // The other windows' messages: "<verb> <from pid> <argument>" (verbs: hello, bye, changed, activate, release-audio,
@@ -53,4 +54,16 @@ void allowToFront (int pid);
 
 // The folder of the entries (the settings folder's "Windows").
 juce::File folder();
+
+// Round 190xd (audit W6 J-fileAssociation; FL opens a double-clicked project in the running FL): a second start of LYNX
+// SHARE with a file hands the file to the LYNX SHARE window already running (the oldest one) as an "open-file <path>"
+// message through that window's inbox (a FIFO in XDG_RUNTIME_DIR on Linux and macOS, a named pipe on Windows) and then
+// quits. Needs no entry or inbox of its own. False when no window took it: none running, the setting off, test runs
+// (unless LYNX_WINDOWS=1), a path too long for one message, or the window gone; the second start then opens the file in a
+// window of its own, as before.
+bool handOff (const juce::File& file);
+// Settings › General › Start-up › "Open projects in the LYNX SHARE window already running" (on by default; the
+// settings folder's open-in-running.txt, read before any window exists).
+bool handOffEnabled();
+void setHandOffEnabled (bool on);
 } // namespace lynx::windows

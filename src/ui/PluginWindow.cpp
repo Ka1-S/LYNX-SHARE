@@ -50,6 +50,10 @@ extern void (*lynxDispatchMessageHook) (const void*);
 } // namespace juce
 #endif
 
+#if JUCE_LINUX || JUCE_WINDOWS
+namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); } // (round 190xd's check pumps the queue)
+#endif
+
 namespace lynx
 {
 namespace
@@ -1430,6 +1434,11 @@ private:
 
     int currentHeaderHeight() const noexcept { return headerCollapsed ? 0 : headerHeight(); }
 
+public:
+    bool showsEditor() const noexcept { return ! settings && ! down; } // (round 190xd)
+
+private:
+
     void show (bool showSettings)
     {
         settings = showSettings;
@@ -1439,7 +1448,8 @@ private:
         notice.setVisible (down && ! settings);
         if (editor != nullptr)
         {
-            editor->setVisible (! settings && ! down);
+            // (round 190xd: a VST3 view waiting for its window's native window is shown by EditorHost, not here)
+            editor->setVisible (! settings && ! down && ! (bool) editor->getProperties()["lynxAttachDeferred"]);
             // A plugin editor embedded as a native child window (VST3 / LV2 through JUCE's XEmbedComponent and CLAP /
             // VST2 through NativeEmbed on Linux) is not unmapped when its component is hidden: it stayed over the
             // Wrapper settings page and made it unreachable (issue #8). Moving it outside the window clips it away on
@@ -1566,9 +1576,83 @@ public:
         }
         else
             content.reset (editor);
+        // round 190xd (crash class "attachPluginWindow <- PluginWindows::open", 6 machines since 0.1.32, Waves H-Delay on
+        // 0.1.34): JUCE attaches a VST3 view to its native window the moment the editor first counts as showing. Shown
+        // with its window, that was inside the window's setVisible, before the native window itself was shown (JUCE
+        // sends the visibility message first), or with no native window yet in a docked frame on its way to the
+        // desktop. The view waits hidden until the host's native window exists and is on the screen, one message
+        // turn later (revealEditorWhenReady)
+        if (attachDeferred (plugin))
+        {
+            editor->setVisible (false);
+            editor->getProperties().set ("lynxAttachDeferred", true);
+            ++deferredAttachCount();
+        }
     }
 
     virtual ~EditorHost() override { stopHost(); }
+
+    // round 190xd: whose view waits for its host's native window (a VST3 editor in this process)
+    static bool attachDeferred (juce::AudioPluginInstance& p)
+    {
+        return p.getPluginDescription().pluginFormatName == "VST3" && sandboxedPluginProcessId (p) == 0 && ! isSandboxedPluginDead (p);
+    }
+    // (tests: editors whose attach waited / was made with the host's native window on the screen / without one)
+    static int& deferredAttachCount() noexcept { static int n = 0; return n; }
+    static int& revealedOnScreenCount() noexcept { static int n = 0; return n; }
+    static int& revealedWithoutWindowCount() noexcept { static int n = 0; return n; }
+
+    // Shows the waiting view once `hostWindow` has a native window that is on the screen: tried at the next message turn,
+    // then every 25 ms for about a second. A host that never gets a native window never attaches the view (JUCE would
+    // find no handle to attach to); a host that stays hidden (minimised) shows it after the second as before.
+    // An editor shown without the wrapper is the window's content itself: setContentOwned / addAndMakeVisible made it
+    // visible again; it waits hidden all the same (called right after the host adds its content)
+    void keepViewWaiting()
+    {
+        if (auto* editor = shownEditor.getComponent(); editor != nullptr && (bool) editor->getProperties()["lynxAttachDeferred"])
+            editor->setVisible (false);
+    }
+
+    void revealEditorWhenReady (juce::Component& hostWindow)
+    {
+        auto* editor = shownEditor.getComponent();
+        if (editor == nullptr || ! (bool) editor->getProperties()["lynxAttachDeferred"])
+            return;
+        reveal ({ &hostWindow }, { editor }, { shownContent }, 0);
+    }
+
+private:
+    static void reveal (juce::Component::SafePointer<juce::Component> host, juce::Component::SafePointer<juce::Component> editor,
+                        juce::Component::SafePointer<juce::Component> wrapper, int attempt)
+    {
+        const auto again = [=] {
+            if (attempt == 0)
+                juce::MessageManager::callAsync ([=] { reveal (host, editor, wrapper, attempt + 1); });
+            else
+                juce::Timer::callAfterDelay (25, [=] { reveal (host, editor, wrapper, attempt + 1); });
+        };
+        if (attempt == 0)
+            return again(); // (never inside the window's own setVisible: one message turn later at least)
+        if (host == nullptr || editor == nullptr)
+            return;
+        auto* peer = host->getPeer();
+        const auto onScreen = peer != nullptr && host->isShowing() && ! peer->isMinimised();
+        if (! onScreen && attempt < 40)
+            return again();
+        if (peer == nullptr)
+        {
+            ++revealedWithoutWindowCount();
+            crashguard::note ("plugin editor: no native window to attach the view to; left hidden (round 190xd)");
+            return;
+        }
+        editor->getProperties().remove ("lynxAttachDeferred");
+        ++revealedOnScreenCount();
+        // the page the wrapper shows now decides (its Wrapper settings page or a crashed plugin's notice keep it hidden)
+        const auto* wrapped = dynamic_cast<WrappedEditor*> (wrapper.getComponent());
+        editor->setVisible (wrapped == nullptr || wrapped->showsEditor());
+    }
+
+public:
 
     virtual juce::Component& hostComponent() = 0;
     virtual bool hostActive() = 0;
@@ -1838,9 +1922,11 @@ public:
             getProperties().set ("lynxPluginWindow", true);
         shownContent = content.get();
         setContentOwned (content.release(), true);
+        keepViewWaiting(); // (round 190xd)
         setResizable (editorResizable, false);
         centreWithSize (getWidth(), getHeight());
         setVisible (true);
+        revealEditorWhenReady (*this); // (round 190xd: the VST3 view attaches once this window is on the screen)
         keepAboveMainWindow (*this);
         startHost();
         // round 190ao: LYNX's "Pin on top", remembered with the plugin in the project
@@ -2101,6 +2187,7 @@ public:
 
         shownContent = content.get();
         addAndMakeVisible (*content);
+        keepViewWaiting(); // (round 190xd)
         content->addMouseListener (this, true); // a click anywhere in it brings the frame in front
         // round 190in (design190ia FW-5): FL's title strip holds the preset ◀ name ▶ (the strip under it gives them up)
         addAndMakeVisible (headerToggle);
@@ -2142,6 +2229,7 @@ public:
         toFront (false);
         noteEditorRaised (*this); // (issue #191: opened by a press in a panel, it stays in front of that panel)
         nativechild::raiseOverlays();
+        revealEditorWhenReady (*this); // (round 190xd: the VST3 view attaches once the frame's native window is on the screen)
         startHost();
     }
 
@@ -3077,6 +3165,110 @@ int editorCrashCount()
 std::vector<EditorCrash> editorCrashes()
 {
     return editorCrashList();
+}
+namespace
+{
+// (round 190xd's check) a plugin in this process that says it is VST3, with an editor that notes when it first counts as
+// showing, the moment JUCE's VST3 host attaches the plugin's view (a ComponentMovementWatcher, as JUCE's VST3 editor)
+class AttachProbePlugin final : public juce::AudioPluginInstance
+{
+public:
+    AttachProbePlugin()
+        : AudioPluginInstance (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)) {}
+    struct Seen
+    {
+        bool shown = false, insideOpen = false, hadPeer = false;
+    } seen;
+    bool opening = false;
+    const juce::String getName() const override { return "LYNX attach probe"; }
+    void fillInPluginDescription (juce::PluginDescription& d) const override
+    {
+        d.name = getName();
+        d.pluginFormatName = "VST3";
+        d.fileOrIdentifier = "lynx-attach-probe";
+    }
+    void prepareToPlay (double, int) override {}
+    void releaseResources() override {}
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override { b.clear(); }
+    double getTailLengthSeconds() const override { return 0.0; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    juce::AudioProcessorEditor* createEditor() override { return new Editor (*this); }
+    bool hasEditor() const override { return true; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override {}
+    void setStateInformation (const void*, int) override {}
+
+private:
+    struct Editor final : juce::AudioProcessorEditor
+    {
+        explicit Editor (AttachProbePlugin& p) : juce::AudioProcessorEditor (p), probe (p), watcher (*this) { setSize (320, 200); }
+        void paint (juce::Graphics& g) override { g.fillAll (juce::Colours::darkslategrey); }
+        struct Watcher final : juce::ComponentMovementWatcher
+        {
+            explicit Watcher (Editor& e) : juce::ComponentMovementWatcher (&e), editor (e) {}
+            using juce::ComponentMovementWatcher::componentMovedOrResized;
+            void componentMovedOrResized (bool, bool) override {}
+            void componentPeerChanged() override {}
+            void componentVisibilityChanged() override
+            {
+                auto& seen = editor.probe.seen;
+                if (seen.shown || ! editor.isShowing())
+                    return;
+                seen.shown = true;
+                seen.insideOpen = editor.probe.opening;
+                seen.hadPeer = editor.getPeer() != nullptr;
+            }
+            Editor& editor;
+        };
+        AttachProbePlugin& probe;
+        Watcher watcher;
+    };
+};
+} // namespace
+
+juce::String deferredAttachCheck (juce::String& log)
+{
+    juce::String result = "OK";
+    const auto check = [&] (const juce::String& what, bool ok, const juce::String& detail = {}) {
+        log << (ok ? "ok   " : "FAIL ") << what << (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()) << "\n";
+        if (! ok && result == "OK")
+            result = "ERROR " + what;
+    };
+   #if ! (JUCE_LINUX || JUCE_WINDOWS)
+    log << "skipped on this platform (the check pumps the message queue)\n";
+    return result;
+   #else
+    const auto settle = [] (int ms) {
+        const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+        do
+        {
+            for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+            juce::Thread::sleep (1);
+        } while (juce::Time::getMillisecondCounter() < end);
+    };
+    auto probe = std::make_shared<AttachProbePlugin>();
+    const auto deferredBefore = EditorHost::deferredAttachCount(), shownBefore = EditorHost::revealedOnScreenCount();
+    probe->opening = true;
+    open (probe, *probe, "LYNX attach probe");
+    probe->opening = false;
+    check ("the window opened", isOpen (*probe));
+    check ("a VST3 editor in this process waits for its window", EditorHost::deferredAttachCount() == deferredBefore + 1);
+    check ("its view was not attached inside open()", ! probe->seen.insideOpen && ! probe->seen.shown);
+    for (int k = 0; k < 60 && ! probe->seen.shown; ++k)
+        settle (20);
+    check ("the view attached from the message loop afterwards", probe->seen.shown && ! probe->seen.insideOpen);
+    check ("with the window's native window there", probe->seen.hadPeer);
+    check ("the reveal counted it on the screen", EditorHost::revealedOnScreenCount() == shownBefore + 1);
+    close (*probe);
+    settle (100);
+    check ("the window closed", ! isOpen (*probe));
+    return result;
+   #endif
 }
 } // namespace PluginWindows
 

@@ -18257,6 +18257,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Q1a190rwTests.inc" // round 190rw (0.1.32 stage Q1 part A: Playlist, Piano roll, Channel rack): the defects it found and fixed
 #include "Q1c190rzTests.inc" // round 190rz (0.1.32 Q1 part C): the rows parts A and B left not exercised
 #include "Q1b190rxTests.inc" // round 190rx (0.1.32 Q1 part B): the defects the feature audit found and fixed
+#include "ZigSources190xqTests.inc" // round 190xq: CMake's sources are all in the Windows zig build (scripts/check-zig-sources.py)
 #include "Q3190ryTests.inc" // round 190ry (0.1.32 stage Q3, fluidity): native engines offered without listing FL's folders; the big UI project
 #include "Issues190seTests.inc" // round 190se: #324 a looped time selection past the song's end plays its clips once, #323 the Browser's double click
 #include "Issue325Tests.inc" // round 190sg (issue #325): a sample dropped on an audio clip replaces its channel's sample (FL 2026)
@@ -18297,3 +18298,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Round190vqTests.inc" // round 190vq (issues #411, #407, #412): Chopper Group notes, Clone keeps names, the shortcut set
 #include "QuickWins190vtTests.inc" // round 190vt: the 0.1.34 REA quick wins (FL, Live, FL Studio Mobile)
 #include "Startup190vuTests.inc" // round 190vu (issue #433): a start that does not finish makes the next one a safe start (core/StartupGuard.h)
+#include "Stab190xdTests.inc" // round 190xd (0.1.35 stability batch 8): safe numbers, settings depth cap, crash classes, save temps

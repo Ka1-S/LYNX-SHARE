@@ -1,4 +1,5 @@
 #include "engine/DllAsioDevice.h"
+#include "engine/SafeParse.h"
 #include "engine/DeviceGuard.h" // round 190rp
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -533,7 +534,7 @@ void prewarmAsioDevice (const juce::File& savedSetup)
 {
     if (juce::SystemStats::getEnvironmentVariable ("LYNX_ASIO_THREAD", {}) == "0") // (no ASIO thread: nothing ahead)
         return;
-    const auto xml = juce::XmlDocument::parse (savedSetup);
+    const auto xml = safeparse::parseXml (savedSetup); // (round 190xd: depth limit)
     if (xml == nullptr || xml->getStringAttribute ("deviceType") != "ASIO")
         return;
     auto name = xml->getStringAttribute ("audioOutputDeviceName");

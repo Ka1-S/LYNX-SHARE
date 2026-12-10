@@ -14,6 +14,7 @@
 #include "ui/SettingsPages.h"
 #include "ui/Theme.h"
 #include "ui/WindowOwner.h"
+#include "engine/SafeParse.h"
 
 namespace lynx::themeui
 {
@@ -215,7 +216,7 @@ juce::String toJson (const themes::Spec& spec)
 
 std::optional<themes::Spec> fromJson (const juce::String& json)
 {
-    const auto v = juce::JSON::parse (json);
+    const auto v = safeparse::parseJson (json); // (round 190xd: depth limit)
     if (! v.isObject())
         return std::nullopt;
     themes::Spec spec;

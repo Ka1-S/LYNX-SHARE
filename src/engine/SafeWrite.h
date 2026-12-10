@@ -22,6 +22,11 @@
 #include <functional>
 #include <memory>
 
+#if ! defined(_WIN32)
+ #include <fcntl.h>
+ #include <unistd.h>
+#endif
+
 namespace lynx::safewrite
 {
 // The reason of a failed write, for a message (English; the UI translates the fixed parts with tr()).
@@ -84,6 +89,16 @@ inline bool writeWith (const juce::File& target, const std::function<bool (juce:
         error = "the file could not be replaced (in use by another program, or the folder can't be written to)";
         return false;
     }
+#if ! defined(_WIN32)
+    // the rename itself to the disk (round 190xq, audit J-saveSafety): POSIX keeps a rename in the folder's own entry,
+    // which a power cut can lose though the file's bytes were flushed; best effort (some file systems refuse a folder's
+    // fsync, and the file is in place either way). Windows' MoveFileEx is written through by NTFS's journal.
+    if (const auto dir = ::open (target.getParentDirectory().getFullPathName().toRawUTF8(), O_RDONLY | O_DIRECTORY | O_CLOEXEC); dir >= 0)
+    {
+        ::fsync (dir);
+        ::close (dir);
+    }
+#endif
     return true;
 }
 

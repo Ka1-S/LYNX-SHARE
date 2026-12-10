@@ -1,18 +1,28 @@
-# Windows self-test on a GitHub-hosted runner, the release's way, with no signing, packaging or publishing (round 190vc).
+# Windows self-test and plugin hosting gate on a GitHub-hosted runner, the release's way, with no signing, packaging or
+# publishing (round 190vc; per push and the hosting job since round 190xq).
 #
 # Until 0.1.33, release.yml was the only workflow that ran `LYNX.exe --selftest` on a hosted Windows runner. A check that
 # failed only there (round190us on the release runner: a 1024 x 720 screen and 90 font families) was first seen when the
-# release ran, after the tag. This workflow runs the same build and the same self-test step on any branch first.
-#   build     (ubuntu)   LYNX.exe cross-compiled exactly as release.yml's build job (Zig 0.14.1 + JUCE 8.0.4, real -O3 + ThinLTO)
+# release ran, after the tag. This workflow runs the same build and the same self-test step on every push.
+#   build     (ubuntu)   LYNX.exe cross-compiled exactly as release.yml's build job (Zig 0.14.1 + JUCE 8.0.4, real -O3 + ThinLTO),
+#                        and LYNX's own test plugins for Windows (tools/testplugin, zig cc)
 #   selftest  (windows)  release.yml's "Self-test" step (no LYNX_TEST_MODE, a fresh profile), then, when one is named, one
 #                        check alone with its shots (`--<name>test <report> <shots>`); the reports and shots are artifacts
-# Runs on a push to selftest/** (a commit message with "[check:round190us]" names the focused check) and by hand
-# (workflow_dispatch, once this file is on the default branch). Read-only: contents: read, no secrets, no release.
+#   hosting   (windows)  round 190xq (audit 0.1.35 L-hostingGate, QUALITY-SCORECARD gap 4: Windows, most users, had no
+#                        automatic hosting check; #450 and the FabFilter CLAP crash shipped unseen): the Linux App job's
+#                        hosting steps on Windows with the same test plugins: crashing plugin guard (CLAP + VST3, process
+#                        and memcpy), inactive sidechain bus (VST3), short export of a booting synth and export with the
+#                        live instances (VST3), CLAP extensions, sample-accurate automation (VST3), VST2 64-bit and 32-bit
+#                        (LYNX-bridge32.exe). Each case one process with a timeout; the summary lists every case.
+# Runs on every push to main, wip/** and selftest/** (code changes only: docs, site and Markdown pushes skip it; a newer
+# push to the same branch cancels the older run, main keeps every run), and by hand (workflow_dispatch). A commit message
+# with "[check:round190us]" names the focused check. Read-only: contents: read, no secrets, no release.
 name: Windows self-test
 
 on:
   push:
-    branches: ['selftest/**']
+    branches: [main, 'wip/**', 'selftest/**']
+    paths-ignore: ['website/**', 'docs/**', '**/*.md', 'store/**']
   workflow_dispatch:
     inputs:
       check:
@@ -24,7 +34,7 @@ permissions:
 
 concurrency:
   group: windows-selftest-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   ZIG_VERSION: 0.14.1
@@ -39,6 +49,9 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
+      # round 190xq: a .cpp in CMakeLists.txt only fails this build's link late; say which one at once
+      - name: CMake sources are in the Windows build
+        run: python3 scripts/check-zig-sources.py
 
       # the same toolchain cache as release.yml (checksums verified on download)
       - name: Cache toolchain
@@ -60,6 +73,15 @@ jobs:
           echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
           tar xzf juce.tar.gz && mv "JUCE-$JUCE_VERSION" "juce-$JUCE_VERSION" && rm juce.tar.gz
 
+      # (round 190xq: per push) the object cache of scripts/build-windows-zig.sh: unchanged sources are copied, not
+      # compiled. Every run starts from the newest cache; main and wip/rollup* save theirs (other branches only read).
+      - name: Restore the object cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/lynx-objcache
+          key: winselftest-objcache-${{ github.run_id }}
+          restore-keys: winselftest-objcache-
+
       # release.yml's build step as it is (real -O3 + ThinLTO, two compiles at a time)
       - name: Build (Zig cross compile)
         shell: bash
@@ -72,6 +94,20 @@ jobs:
           sha256sum build-win/LYNX.exe
           ./scripts/fetch-onnxruntime.sh windows build-win
 
+      - name: Save the object cache
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/wip/rollup')
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/lynx-objcache
+          key: winselftest-objcache-${{ github.run_id }}
+
+      # Round 190xq: LYNX's own test plugins for the hosting job (as the Linux App job builds them; scripts/ci-test-plugins.sh)
+      - name: Test plugins (CLAP, VST3, VST2 64 / 32-bit)
+        shell: bash
+        run: |
+          ZIG="$HOME/opt/zig-x86_64-linux-$ZIG_VERSION/zig" VST3_SDK="$HOME/opt/juce-$JUCE_VERSION/modules/juce_audio_processors/format_types/VST3_SDK" \
+            scripts/ci-test-plugins.sh windows build-win/fixtures
+
       - uses: actions/upload-artifact@v7
         with:
           name: LYNX-selftest-bin
@@ -83,6 +119,7 @@ jobs:
             build-win/lynx-asio32.dll
             build-win/LYNX-bridge32.exe
             build-win/onnxruntime.dll
+            build-win/fixtures/
 
   selftest:
     name: Self-test (windows-latest)
@@ -138,3 +175,31 @@ jobs:
             selftest.txt
             focused.txt
             shots/
+
+  # Round 190xq (audit 0.1.35 L-hostingGate): the plugin hosting gate on Windows, every case in its own process with a
+  # time limit and a fresh profile (scripts/ci-hosting-gate.ps1); a case fails on a missing "result=OK" (or its own pass
+  # line), a non-zero exit or the time limit. hosting-summary.md lists them; the reports are an artifact.
+  hosting:
+    name: Plugin hosting (windows-latest)
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: LYNX-selftest-bin
+          path: bin
+
+      - name: Hosting cases
+        shell: pwsh
+        run: scripts/ci-hosting-gate.ps1 -Exe bin\LYNX.exe -Fixtures bin\fixtures -Out hosting
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: hosting-report
+          retention-days: 14
+          if-no-files-found: warn
+          path: hosting/

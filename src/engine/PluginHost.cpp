@@ -35,6 +35,7 @@
 #include "core/Denormals.h"
 #include "core/HostSlide.h"
 #include "ui/I18n.h"
+#include "engine/SafeParse.h"
 
 #if JUCE_WINDOWS
  #include <windows.h>
@@ -2466,7 +2467,7 @@ PluginHost::PluginHost (bool keep)
                 format->searchPathsForPlugins (lv2Folders (lv2SearchFolders()), true, false);
     if (persistent)
     {
-        if (auto xml = juce::XmlDocument::parse (settingsFolder().getChildFile ("plugins.xml")))
+        if (auto xml = safeparse::parseXml (settingsFolder().getChildFile ("plugins.xml"))) // (round 190xd, W6-L-3: depth limit)
             known.recreateFromXml (*xml);
         favouriteIds = prefs::parseFavourites (settingsFolder().getChildFile ("plugin-favourites.txt").loadFileAsString().toStdString());
         recentKeys = pluginpicks::parseRecent (settingsFolder().getChildFile ("plugin-recent.txt").loadFileAsString().toStdString());
@@ -2745,7 +2746,7 @@ bool scanResultComplete (const juce::File& result)
 {
     if (! result.existsAsFile())
         return false;
-    const auto xml = juce::XmlDocument::parse (result);
+    const auto xml = safeparse::parseXml (result);
     return xml != nullptr && xml->hasTagName ("PLUGINS") && xml->getNumChildElements() > 0;
 }
 
@@ -2823,7 +2824,7 @@ bool PluginHost::scanOne (juce::AudioPluginFormat& format, const juce::String& f
             logScanFailure (file, "exit code " + juce::String ((int) child.getExitCode()), juce::Time::getMillisecondCounter() - started);
     }
     ok = ok && (child.isRunning() || child.getExitCode() == 0 || scanResultComplete (result));
-    const auto xml = ok ? juce::XmlDocument::parse (result) : nullptr;
+    const auto xml = ok ? safeparse::parseXml (result) : nullptr;
     if (xml != nullptr)
     {
         auto added = 0;

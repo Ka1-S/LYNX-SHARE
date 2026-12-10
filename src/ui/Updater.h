@@ -6,7 +6,8 @@
 //   up to date). One version query to the GitHub API, nothing about the user (PRIVACY.md). The list is cached for a
 //   few hours. The Microsoft Store build never checks (the Store updates it), and neither do LYNX_TEST_MODE runs,
 //   unless LYNX_UPDATE_URL points them at a test fixture; command-line modes (--selftest, --scantest...) never start one;
-// - a slim bar under the toolbar: "LYNX SHARE x.y.z is available · What's new · Update · ✕" (✕ skips that version);
+// - a slim bar under the toolbar: "LYNX SHARE x.y.z is available · What's new · Skip this version · Update · ✕" (round
+//   190xd: ✕ hides it until the next start; "Skip this version" keeps the automatic check quiet about that version);
 // - Update, by build: the Windows installer build downloads the new setup.exe, checks it against the release's
 //   SHA256SUMS.txt, asks to save the project (as on quit), closes, installs it silently over itself (a copy of
 //   LYNX.exe runs `--apply-update` and waits for this process to end) and starts again; the portable zip and macOS
@@ -29,6 +30,25 @@ bool offered(); // this build looks for updates at all (false: the Store build) 
 
 bool automatic();
 void setAutomatic (bool on);
+juce::String skippedVersion(); // the version the bar's "Skip this version" skipped ("" none); for crash reports
+void setSkippedVersionForChecks (const juce::String& version); // (round 190xd's check puts the user's value back)
+
+// Round 190xd (audit W6 J-updater): after a crash, the start-up dialog offers the update. From the cached release list
+// (update-cache.json, no network): the release to offer, and whether it names this crash ("fixes-crash:" lines in its
+// notes, core/UpdateCheck.h fixesCrash). `available` false: no newer release known (or the Store build).
+struct CrashOffer
+{
+    bool available = false, named = false;
+    juce::String version;
+};
+CrashOffer offerForCrash (const juce::String& crashText);
+// The dialog's "Update now": installs the newest release as the bar's Update does (asks to save first), skipped or not.
+void updateAfterCrash();
+// A quiet check when the cached list is old (no-op offline, in test mode without a fixture, with automatic checks off);
+// listeners hear when it is done.
+void refreshReleaseList();
+void addListener (juce::ChangeListener*);
+void removeListener (juce::ChangeListener*);
 
 // What the main window lends the updater: "save the project, then go on" (the quit prompt) and the project to reopen.
 struct Host
@@ -79,6 +99,8 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void showForSnapshot (int state); // --snapshot: 0 available, 1 downloading, 2 failed, 3 ready, 4 going back, 5 went back, 6 AppImage updated (old copy)
+    juce::Button& closeButtonForChecks() { return closeButton; } // (round 190xd: --selftest "stab190xd")
+    juce::Button& otherButtonForChecks() { return otherButton; }
 
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;

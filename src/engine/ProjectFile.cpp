@@ -1,4 +1,6 @@
 #include "engine/ProjectFile.h"
+
+#include <cstring>
 #include "ui/I18n.h"
 #include "engine/SafeWrite.h"
 #include "core/AutomationModes.h" // round 190pa (P21)
@@ -5473,6 +5475,15 @@ bool save (const Song& song, const juce::File& file, juce::String& error)
     return save (song, file, error, WindowLayout {});
 }
 
+bool readsBackAs (const juce::File& file, const juce::String& text)
+{
+    // (safewrite::writeText without a line-feed conversion writes the string's UTF-8 bytes as they are)
+    const auto* bytes = text.toRawUTF8();
+    const auto size = std::strlen (bytes);
+    juce::MemoryBlock written;
+    return file.loadFileAsData (written) && written.getSize() == size && (size == 0 || std::memcmp (written.getData(), bytes, size) == 0);
+}
+
 bool save (const Song& song, const juce::File& file, juce::String& error, const WindowLayout& layout)
 {
     // Write to a temp file and swap, so a mid-write error doesn't destroy the previous project. Round 190rm: through
@@ -5486,10 +5497,14 @@ bool save (const Song& song, const juce::File& file, juce::String& error, const 
         return false;
     }
 
-    // a save that "worked" on a full disk, a sync folder or a failing drive must not look like a save (D#92, round 180a)
-    if (file.loadFileAsString() != json)
+    // a save that "worked" on a full disk, a sync folder or a failing drive must not look like a save (D#92, round 180a).
+    // Round 190xd (audit W6 J-saveSafety, 190we B4-1): the bytes on disk against the bytes written. Comparing the file
+    // read back as text failed for every good save of a project whose text held a lone UTF-16 surrogate (an imported FL
+    // comment): decoding the file again changed that character, so the save said "could not be read back" after the
+    // file had already replaced the old one.
+    if (! readsBackAs (file, json))
     {
-        error = utf8 ("the saved file could not be read back correctly: ") + file.getFullPathName();
+        error = tr ("The saved file could not be read back correctly: {0}", { file.getFullPathName() });
         return false;
     }
 

@@ -1,0 +1,8 @@
+# Gold renders on the CI runner (tests.yml App ubuntu-24.04, GCC, -DLYNX_LTO=OFF): <hash> <project>. Made by scripts/gold-gate.sh
+# --update from a CI run (round 190xq); an approved sound change updates its line in the same commit.
+# first run: Tests 48515372059 (wip/ci035_190xq 1cf386a881, 2026-12-10)
+54628cedf262 LYNX Demo - Late Bus.lynx
+d0d867905486 LYNX Demo - Sunrise.lynx
+cb1702d1c73a synth100.lynx
+11e17c11cb3c inserts50.lynx
+927f93ad8a0f automation.lynx

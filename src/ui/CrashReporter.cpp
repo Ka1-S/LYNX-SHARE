@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cmath>
 #include <mutex>
+#include <optional>
 
 #include "platform/CrashGuard.h"
 #include "platform/Paths.h"
@@ -17,6 +18,7 @@
 #include "ui/ImageReadback.h"
 #include "ui/SettingsPages.h"
 #include "ui/Theme.h"
+#include "ui/Updater.h"
 #include "ui/WindowOwner.h"
 
 #if __has_include("lynx_build.h")
@@ -222,6 +224,11 @@ cr::ReportInput makeInput (const Session& session, const juce::String& kind, juc
    #endif
     in.commit = LYNX_GIT_COMMIT;
     in.language = utf8 (i18n::current());
+    // round 190xd: how this install is updated (the reports could not tell a Store install from a portable zip, nor
+    // whether the user had skipped the version that fixed the crash)
+    in.flavour = update::flavourId (updater::flavour());
+    in.updateCheck = ! updater::offered() ? "store" : updater::automatic() ? "auto" : "off";
+    in.updateSkipped = utf8 (updater::skippedVersion());
     in.os = utf8 (juce::SystemStats::getOperatingSystemName());
     in.osVersion = utf8 (osVersion());
     in.cpu = utf8 (juce::SystemStats::getCpuModel().trim());
@@ -578,10 +585,12 @@ void watchAudioDevice (juce::AudioDeviceManager& devices)
 // ================================================================================================================
 namespace
 {
-class ReportPanel final : public juce::Component
+class ReportPanel final : public juce::Component,
+                          private juce::ChangeListener
 {
 public:
-    ReportPanel (Session s, juce::String notice, juce::String plugin, std::function<void()> separateFn, juce::AudioDeviceManager* d, bool isManual)
+    ReportPanel (Session s, juce::String notice, juce::String plugin, std::function<void()> separateFn, juce::AudioDeviceManager* d, bool isManual,
+                 std::optional<updater::CrashOffer> offerForShot = std::nullopt)
         : session (std::move (s)), separatePlugin (std::move (plugin)), onSeparate (std::move (separateFn)), devices (d), manual (isManual)
     {
         input = makeInput (session, manual ? juce::String ("manual") : session.kind(), devices);
@@ -664,9 +673,37 @@ public:
         preview.setFont (juce::Font (theme::monoFont (theme::type::small)));
         preview.setColour (juce::TextEditor::backgroundColourId, theme::colour::bg0);
         addChildComponent (preview);
+
+        // round 190xd (audit W6: 27 machines still ran a crashing 0.1.33 two days after 0.1.34): after a crash, the update
+        // when a newer version is known, and "Fixed in ..." when that release names this crash (UpdateCheck.h fixesCrash)
+        updateText.setColour (juce::Label::textColourId, theme::colour::textPrimary);
+        updateText.setFont (theme::font (theme::type::body));
+        updateText.setMinimumHorizontalScale (1.0f);
+        addChildComponent (updateText);
+        updateNow.setButtonText (tr ("Update now"));
+        ui::dialog::styleButton (updateNow, true);
+        addChildComponent (updateNow);
+        updateNow.onClick = [this] {
+            updater::updateAfterCrash();
+            updateNow.setEnabled (false);
+            updateNow.setButtonText (tr ("Updating..."));
+        };
+        if (! manual)
+        {
+            if (offerForShot.has_value())
+                showOffer (*offerForShot);
+            else
+            {
+                refreshOffer();
+                updater::addListener (this);
+                updater::refreshReleaseList(); // (an old cached list: a quiet check, heard in changeListenerCallback)
+            }
+        }
         setSize (640, 10);
         resizeToFit();
     }
+
+    ~ReportPanel() override { updater::removeListener (this); }
 
     void resized() override
     {
@@ -674,6 +711,15 @@ public:
         auto r = ui::dialog::bodyOf (getLocalBounds()).reduced (16);
         message.setBounds (r.removeFromTop (messageHeight()));
         r.removeFromTop (8);
+        if (offerShown)
+        {
+            updateStrip = r.removeFromTop (updateStripHeight);
+            auto inner = updateStrip.reduced (0, 5).withTrimmedLeft (12).withTrimmedRight (5);
+            updateNow.setBounds (inner.removeFromRight (juce::jmax (110, updateNow.getBestWidthForHeight (inner.getHeight()) + 16)));
+            inner.removeFromRight (8);
+            updateText.setBounds (inner);
+            r.removeFromTop (8);
+        }
         if (manual)
         {
             descriptionLabel.setBounds (r.removeFromTop (20));
@@ -709,9 +755,47 @@ public:
         }
     }
 
-    void paint (juce::Graphics& g) override { ui::dialog::paintFrame (g, getLocalBounds().toFloat(), ui::dialog::Kind::window); }
+    void paint (juce::Graphics& g) override
+    {
+        ui::dialog::paintFrame (g, getLocalBounds().toFloat(), ui::dialog::Kind::window);
+        if (offerShown) // (the update bar's look: a bg3 strip with the accent edge)
+        {
+            theme::fillRoundRect (g, updateStrip.toFloat(), 4.0f, theme::colour::bg3);
+            g.setColour (theme::colour::accent);
+            g.fillRect (updateStrip.withWidth (3).reduced (0, 3));
+        }
+    }
+
+    // round 190xd (tests): what the update strip says now ("" when it is hidden)
+    juce::String offerTextForTest() const { return offerShown ? updateText.getText() : juce::String(); }
 
 private:
+    static constexpr int updateStripHeight = 40;
+
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { refreshOffer(); }
+
+    void refreshOffer()
+    {
+        const auto text = input.crashText.empty() ? input.hangText : input.crashText;
+        showOffer (updater::offerForCrash (fromUtf8 (text)));
+    }
+
+    void showOffer (const updater::CrashOffer& offer)
+    {
+        const auto was = offerShown;
+        offerShown = offer.available;
+        updateText.setText (! offer.available ? juce::String()
+                            : offer.named     ? tr ("Fixed in LYNX SHARE {0}. Update now to get the fix.", { offer.version })
+                                              : tr ("LYNX SHARE {0} is available. Updating may fix this crash.", { offer.version }),
+                            juce::dontSendNotification);
+        updateText.setVisible (offerShown);
+        updateNow.setVisible (offerShown);
+        if (was != offerShown && getWidth() > 0)
+            resizeToFit();
+        resized();
+        repaint();
+    }
+
     int messageHeight() const
     {
         juce::AttributedString text;
@@ -727,7 +811,8 @@ private:
     void resizeToFit()
     {
         const int rows = (manual ? 20 + 90 + 6 + 20 + 26 + 8 + 24 : 0) + (separatePlugin.isNotEmpty() ? 24 : 0) + 24 + (manual ? 0 : 24);
-        const int height = ui::dialog::titleRowHeight + 1 + 16 + messageHeight() + 8 + rows + 10 + 30 + 8 + 26 + (previewShown ? 10 + 320 : 0) + 16;
+        const int height = ui::dialog::titleRowHeight + 1 + 16 + messageHeight() + 8 + (offerShown ? updateStripHeight + 8 : 0) + rows + 10 + 30 + 8 + 26
+                           + (previewShown ? 10 + 320 : 0) + 16;
         setSize (getWidth(), height);
         preview.setVisible (previewShown);
         if (auto* w = findParentComponentOfClass<juce::DialogWindow>())
@@ -815,7 +900,10 @@ private:
     juce::String separatePlugin;
     std::function<void()> onSeparate;
     juce::AudioDeviceManager* devices;
-    bool manual, previewShown = false;
+    bool manual, previewShown = false, offerShown = false;
+    juce::Rectangle<int> updateStrip;
+    juce::Label updateText;
+    juce::TextButton updateNow;
     cr::ReportInput input;
     juce::String json;
     juce::Label titleLabel, message, descriptionLabel, emailLabel;
@@ -849,7 +937,7 @@ void showManualReport (juce::AudioDeviceManager* devices)
     launch (std::make_unique<ReportPanel> (Session {}, juce::String(), juce::String(), nullptr, devices, true), tr ("Report a problem"));
 }
 
-std::unique_ptr<juce::Component> makeDialogForSnapshot (bool manual)
+std::unique_ptr<juce::Component> makeDialogForSnapshot (bool manual, int updateOffer)
 {
     Session s;
     s.version = JUCE_APPLICATION_VERSION_STRING;
@@ -859,6 +947,18 @@ std::unique_ptr<juce::Component> makeDialogForSnapshot (bool manual)
     return std::make_unique<ReportPanel> (s, tr ("The last session ended without closing normally. Last step: {0}. Backup copies of your project are in "
                                                  "LYNX SHARE's autosave folder; details in crash-history.log.",
                                                  { "opening the editor of Example" }),
-                                          "Example", nullptr, nullptr, false);
+                                          "Example", nullptr, nullptr, false,
+                                          // (0: no newer release; a shot never reads the cached list or starts a check)
+                                          updater::CrashOffer { updateOffer != 0, updateOffer == 2, updateOffer != 0 ? "0.1.35" : "" });
+}
+
+juce::String updateOfferTextOf (juce::Component& dialog)
+{
+    if (auto* panel = dynamic_cast<ReportPanel*> (&dialog))
+        return panel->offerTextForTest();
+    for (auto* child : dialog.getChildren())
+        if (auto text = updateOfferTextOf (*child); text.isNotEmpty())
+            return text;
+    return {};
 }
 } // namespace lynx::crashreporter

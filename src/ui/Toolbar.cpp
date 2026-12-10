@@ -1092,16 +1092,19 @@ void PerformanceMeter::setValues (double cpu01, std::int64_t memoryBytes, int po
     // draws the same flat graph update after update)
     const auto graph = graphArea();
     const auto rows = juce::jmax (1.0f, graph.getHeight() - 1.0f);
-    juce::int64 sig = juce::roundToInt (cpuSmoothed * 100.0);
-    sig = sig * 31 + juce::roundToInt (cpuSmoothed * (double) barBox().getWidth());
-    sig = sig * 31 + (juce::int64) (memory / (1024 * 1024));
-    sig = sig * 31 + (secondView == framesPerSecond ? 100000 + fps : voices);
-    sig = sig * 31 + juce::jmin (cpuHistoryCount, 2);
+    // (round 190xd, UBSan: the hash overflowed a signed 64-bit value on every update; unsigned arithmetic wraps by definition,
+    // the same bits as before on every compiler LYNX uses)
+    using U = std::uint64_t;
+    auto sig = (U) (juce::int64) juce::roundToInt (cpuSmoothed * 100.0);
+    sig = sig * 31u + (U) (juce::int64) juce::roundToInt (cpuSmoothed * (double) barBox().getWidth());
+    sig = sig * 31u + (U) (juce::int64) (memory / (1024 * 1024));
+    sig = sig * 31u + (U) (juce::int64) (secondView == framesPerSecond ? 100000 + fps : voices);
+    sig = sig * 31u + (U) (juce::int64) juce::jmin (cpuHistoryCount, 2);
     for (std::size_t i = 0; i < cpuHistory.size(); ++i)
-        sig = sig * 1000003 + (juce::int64) std::round (cpuHistory[i] * rows) * 7 + (juce::int64) i;
-    if (sig != paintedSignature)
+        sig = sig * 1000003u + (U) (juce::int64) std::round (cpuHistory[i] * rows) * 7u + (U) i;
+    if ((juce::int64) sig != paintedSignature)
     {
-        paintedSignature = sig;
+        paintedSignature = (juce::int64) sig;
         repaint();
     }
 }

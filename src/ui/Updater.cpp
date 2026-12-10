@@ -649,6 +649,7 @@ void restartInto (const juce::File& program)
         juce::StringArray args { program.getFullPathName() };
         if (const auto project = c.host.currentProject ? c.host.currentProject() : juce::File(); project.existsAsFile())
             args.add (project.getFullPathName());
+        args.add ("--new-window"); // (round 190xd: its own window, never handed to this one, which is quitting)
         juce::ChildProcess child;
         if (! child.start (args, 0))
         {
@@ -870,6 +871,21 @@ void readyAction()
     else
         restartInto (c.result);
 }
+
+// Round 190xd: the bar's "Skip this version": the automatic check stays quiet about it (and older ones) for good; Help ›
+// Check for updates... still offers it
+void skipOfferedVersion()
+{
+    auto& c = controller();
+    if (c.phase != Phase::available)
+        return;
+    auto s = loadSettings();
+    s.skipped = c.release.version.text();
+    saveSettings (s);
+    log ("skipped " + versionText (c.release));
+    c.hidden = true;
+    c.sendChangeMessage();
+}
 } // namespace
 
 // ================================================================================================================
@@ -899,6 +915,74 @@ update::Flavour flavour()
 bool offered() { return update::checksForUpdates (flavour()); }
 
 bool automatic() { return loadSettings().automatic; }
+
+juce::String skippedVersion() { return fromUtf8 (loadSettings().skipped); }
+
+void setSkippedVersionForChecks (const juce::String& version)
+{
+    auto s = loadSettings();
+    s.skipped = version.toStdString();
+    saveSettings (s);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// round 190xd: after a crash
+// ---------------------------------------------------------------------------------------------------------------------
+CrashOffer offerForCrash (const juce::String& crashText)
+{
+    CrashOffer offer;
+    if (! offered())
+        return offer;
+    const auto list = update::parseReleases (utf8 (cachePath().loadFileAsString()));
+    bool named = false;
+    const auto best = update::releaseForCrash (list, runningVersion(), utf8 (crashText), named);
+    if (best < 0)
+        return offer;
+    offer.available = true;
+    offer.named = named;
+    offer.version = versionText (list[(std::size_t) best]);
+    return offer;
+}
+
+void updateAfterCrash()
+{
+    auto& c = controller();
+    if (! offered() || c.busy() || c.phase == Phase::downloading || c.phase == Phase::working)
+        return;
+    if (c.phase == Phase::ready)
+    {
+        readyAction();
+        return;
+    }
+    const auto list = update::parseReleases (utf8 (cachePath().loadFileAsString()));
+    bool named = false;
+    const auto best = update::releaseForCrash (list, runningVersion(), {}, named);
+    if (best < 0)
+    {
+        checkNow(); // (no list yet: the manual check fetches it and shows the bar)
+        return;
+    }
+    c.release = list[(std::size_t) best];
+    c.rollingBack = false;
+    c.error.clear();
+    c.hidden = false; // (a skipped version too: the user asked for it now)
+    c.setPhase (Phase::available);
+    log ("update after a crash: " + versionText (c.release));
+    startUpdate();
+}
+
+void refreshReleaseList()
+{
+    if (offered() && ! offline::enabled() && automatic() && ! (platform::testMode() && overrideUrl().isEmpty()))
+        check (false);
+}
+
+void addListener (juce::ChangeListener* l) { controller().addChangeListener (l); }
+void removeListener (juce::ChangeListener* l)
+{
+    if (auto& p = instancePtr(); p != nullptr)
+        p->removeChangeListener (l);
+}
 
 void setAutomatic (bool on)
 {
@@ -1162,7 +1246,7 @@ bool runApplyHelper (const juce::StringArray& args)
         // LYNX SHARE starts again (the old one when the installation failed: it shows why)
         const auto exe = folder.getChildFile ("LYNX.exe");
         if (exe.existsAsFile())
-            exe.startAsProcess (juce::File::isAbsolutePath (project) ? project.quoted() : juce::String());
+            exe.startAsProcess (juce::File::isAbsolutePath (project) ? project.quoted() + " --new-window" : juce::String()); // (round 190xd: never handed over)
     };
     log ("helper: waiting for process " + juce::String ((int) pid) + ", then " + setup.getFullPathName() + " into " + folder.getFullPathName());
     if (! setup.existsAsFile() || ! folder.isDirectory())
@@ -1274,16 +1358,16 @@ UpdateBar::UpdateBar()
             juce::URL (releasePage (c.release)).launchInDefaultBrowser();
         else if (c.phase == Phase::updated)
             askToDeleteOldCopy(); // (round 190sr)
+        else if (c.phase == Phase::available) // round 190xd: "Skip this version", its own button
+            skipOfferedVersion();
     };
+    // Round 190xd (audit W6 J-updater: 27 machines stayed on a crashing 0.1.33 two days after 0.1.34; the ✕, whose tooltip
+    // said "Hide", skipped the version for good): ✕ hides the bar until LYNX starts again; skipping a version is the bar's
+    // own "Skip this version" button.
     closeButton.onClick = [] {
         auto& c = controller();
-        if (c.phase == Phase::available) // ✕ = skip this version
-        {
-            auto s = loadSettings();
-            s.skipped = c.release.version.text();
-            saveSettings (s);
-            log ("skipped " + versionText (c.release));
-        }
+        if (c.phase == Phase::available)
+            log ("bar hidden until the next start (" + versionText (c.release) + ")");
         c.hidden = true;
         c.sendChangeMessage();
     };
@@ -1320,7 +1404,9 @@ void UpdateBar::refresh()
             notesButton.setVisible (true);
             updateButton.setButtonText (update::methodFor (flavour()) == update::Method::openPage ? tr ("Download...") : tr ("Update"));
             updateButton.setVisible (true);
-            closeButton.setTooltip (tr ("Skip this version"));
+            otherButton.setButtonText (tr ("Skip this version"));
+            otherButton.setVisible (true);
+            closeButton.setTooltip (tr ("Hide until LYNX SHARE starts again"));
             break;
         case Phase::downloading:
             progress = c.progress.load();

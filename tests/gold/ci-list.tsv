@@ -1,0 +1,6 @@
+# The CI gold list (tests.yml App ubuntu, scripts/gold-gate.sh): only projects that need no FL Studio data.
+repo	resources/demos/LYNX Demo - Late Bus.lynx
+repo	resources/demos/LYNX Demo - Sunrise.lynx
+perf	synth100
+perf	inserts50
+perf	automation

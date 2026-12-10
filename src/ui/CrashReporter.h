@@ -66,6 +66,9 @@ void showStartupDialog (const Session& session, const juce::String& notice, cons
                         std::function<void()> onSeparate, juce::AudioDeviceManager* devices);
 // Help › Report a problem…
 void showManualReport (juce::AudioDeviceManager* devices);
-// For --snapshot: the two dialogs' contents
-std::unique_ptr<juce::Component> makeDialogForSnapshot (bool manual);
+// For --snapshot: the two dialogs' contents. `updateOffer` (round 190xd, the start-up dialog only): 0 as the cached
+// release list says, 1 "LYNX SHARE 0.1.35 is available", 2 "Fixed in LYNX SHARE 0.1.35"
+std::unique_ptr<juce::Component> makeDialogForSnapshot (bool manual, int updateOffer = 0);
+// (tests: the update line of a crash dialog's content, "" when none shows)
+juce::String updateOfferTextOf (juce::Component& dialog);
 } // namespace lynx::crashreporter
