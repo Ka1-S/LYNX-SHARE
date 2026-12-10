@@ -85,8 +85,9 @@
             auto song = Song::makeDefault();
             song.mixer = Song::defaultMixer (4);
             song.mixer[1].name = "Vocals";
-            // slot 1 EQ, slot 2 compressor, slot 4 delay (a gap at slot 3)
-            for (const auto& [kind, row] : { std::pair { EffectKind::eq, 0 }, std::pair { EffectKind::compressor, 1 }, std::pair { EffectKind::delay, 3 } })
+            // FL's own effects: slot 1 Fruity Compressor, slot 2 Fruity Limiter, slot 4 Fruity Delay 3 (a gap at slot 3)
+            for (const auto& [kind, row] : { std::pair { EffectKind::fruityCompressor, 0 }, std::pair { EffectKind::fruityLimiter, 1 },
+                                             std::pair { EffectKind::fruityDelay3, 3 } })
             {
                 auto fx = makeEffectSlot (kind);
                 fx.row = row;
@@ -148,9 +149,9 @@
             const auto& song = eng.getSong();
             const auto& fx = song.mixer[1].effects;
             const auto rows = mixerops::effectRows (fx);
-            check ("Fruity Balance in slot 1, the EQ and the compressor one slot down, the delay after the gap stays",
-                   fx.size() == 4 && fx[0].kind == EffectKind::fruityBalance && fx[1].kind == EffectKind::eq && fx[2].kind == EffectKind::compressor
-                       && fx[3].kind == EffectKind::delay && rows == std::vector<int> { 0, 1, 2, 3 },
+            check ("Fruity Balance in slot 1, the compressor and the limiter one slot down, the delay after the gap stays",
+                   fx.size() == 4 && fx[0].kind == EffectKind::fruityBalance && fx[1].kind == EffectKind::fruityCompressor
+                       && fx[2].kind == EffectKind::fruityLimiter && fx[3].kind == EffectKind::fruityDelay3 && rows == std::vector<int> { 0, 1, 2, 3 },
                    juce::String ((int) fx.size()) + " effects");
             const auto& autos = song.automations;
             check ("the automation clip of its Volume, named, at the knob's value",
@@ -169,13 +170,18 @@
                 shotOf (mixerPanel, mixerPanel.getLocalBounds(), "prefx-mixer");
                 shotOf (playlist, playlist.getLocalBounds().withHeight (juce::jmin (playlist.getHeight(), 260)), "prefx-playlist");
             }
+            if (shots.isNotEmpty()) // (the result as a project, for the FL comparison: --export-flp of it opens in FL Studio)
+            {
+                juce::String error;
+                ProjectFile::save (eng.getSong(), juce::File (shots + "-prefx.lynx"), error);
+            }
             closeAutomationEditors();
             settle (30);
             // ONE undo step back to the song before
             eng.undo();
             settle (30);
             const auto& undone = eng.getSong();
-            check ("one undo step takes both back", undone.mixer[1].effects.size() == 3 && undone.mixer[1].effects[0].kind == EffectKind::eq
+            check ("one undo step takes both back", undone.mixer[1].effects.size() == 3 && undone.mixer[1].effects[0].kind == EffectKind::fruityCompressor
                                                         && undone.automations.empty() && undone.playlist.size() == before.playlist.size()
                                                         && mixerops::effectRows (undone.mixer[1].effects) == std::vector<int> { 0, 1, 3 });
             eng.redo();
