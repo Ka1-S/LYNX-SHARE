@@ -16526,7 +16526,7 @@ juce::Rectangle<int> PlaylistComponent::clipMenuButton (int index) const
     // with "Keep labels on screen" the title stays at the visible left edge, so the button follows it;
     // with it off the title scrolls away with the clip, so the button does too
     const auto full = clipBounds (index);
-    const auto visible = keepLabels::on ? full..getIntersection (gridArea()) : full; 
+    const auto visible = keeplabels::on ? full.getIntersection (gridArea()) : full;
 
     // shrink the button to fit short clips or the last sliver of a scrolled clip, instead of hiding it;
     // 4px stay free on the right so the clip's right edge can still be grabbed
