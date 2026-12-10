@@ -4742,6 +4742,8 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
         else
             openAudioEditorRecording (engine);
     });
+    // issue #315 (round 190y1, LYNX extra): Fruity Balance in slot 1 + an automation clip of its Volume, in one step
+    menu.addItem (tr ("Create pre-FX volume automation"), ! isCurrent, false, [this, t] { createPreFxVolumeAutomation (engine, t); });
     menu.addSeparator(); // (FL: a line before Reset)
     menu.addItem (tr ("Reset selected track(s) to default"), [this, targets] {
         // FL warns first: the reset removes the plugins (FUN_012a39c0)

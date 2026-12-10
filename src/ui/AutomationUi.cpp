@@ -11,6 +11,7 @@
 #include "ui/DemoMode.h" // round 190pl
 #include "ui/RemoteControl.h"
 #include "core/PlaylistOps.h"
+#include "core/PreFxVolume.h" // round 190y1 (#315)
 #include "core/LastTweaked.h"
 #include "core/RackAutomation.h" // round 190ow (DE-123)
 #include "engine/SafeWrite.h"
@@ -1731,26 +1732,59 @@ void addAutomationClip (AudioEngine& engine, const AutomationTarget& target, con
     // FL's placement (round 177b, REA FUN_01191a50): the time selection, else the playback position (Options › General
     // "Create automation clips at the playback position", Song mode) or the song start; the first free track
     const auto playTick = engine.getSong().mode == PlayMode::song ? (std::int64_t) engine.getTransport().positionTicks.load() : 0;
-    engine.editSong ([&] (Song& s) {
-        const auto place = autoclipplace::forNewClip (s, autoclipplace::atPlayback(), playTick);
-
-        Automation a;
-        a.name = name;
-        a.target = target;
-        a.points = { { 0, value, 0.0f }, { place.length, value, 0.0f } };
-        a.colour = autoclipplace::colourFor (target); // FL: by parameter (round 190jd)
-        s.automations.push_back (std::move (a));
-
-        Clip clip;
-        clip.kind = ClipKind::automation;
-        clip.automation = (int) s.automations.size() - 1;
-        clip.track = place.track;
-        clip.start = place.start;
-        clip.length = place.length;
-        s.playlist.push_back (clip);
-    });
+    engine.editSong ([&] (Song& s) { prefx::appendAutomationClip (s, target, name, value, autoclipplace::atPlayback(), playTick); });
 
     openAutomationEditor (engine, (int) engine.getSong().automations.size() - 1);
+}
+
+juce::String preFxVolumeItemText (const AudioEngine& engine, const AutomationTarget& target)
+{
+    if (target.kind == AutomationTargetKind::mixerVolume)
+        return tr ("Create pre-FX volume automation");
+    // a channel's Volume knob: the pre-FX volume of the mixer track it plays into (named, as other channels may play there)
+    const auto& song = engine.getSong();
+    if (target.kind == AutomationTargetKind::channelVolume && target.index >= 0 && target.index < (int) song.channels.size())
+        if (const auto insert = song.channels[(std::size_t) target.index].mixerTrack; insert > 0 && insert < (int) song.mixer.size())
+            return tr ("Create pre-FX volume automation ({0})", { nameOf (song.mixer[(std::size_t) insert].name) });
+    return {};
+}
+
+int preFxVolumeTrackOf (const AudioEngine& engine, const AutomationTarget& target)
+{
+    const auto& song = engine.getSong();
+    if (target.kind == AutomationTargetKind::mixerVolume)
+        return target.index >= 0 && target.index < (int) song.mixer.size() ? target.index : -1;
+    if (target.kind == AutomationTargetKind::channelVolume && target.index >= 0 && target.index < (int) song.channels.size())
+        if (const auto insert = song.channels[(std::size_t) target.index].mixerTrack; insert > 0 && insert < (int) song.mixer.size())
+            return insert;
+    return -1;
+}
+
+int createPreFxVolumeAutomation (AudioEngine& engine, int track)
+{
+    // issue #315 (round 190y1, LYNX extra; core/PreFxVolume.h): Fruity Balance in slot 1 + "Create automation clip" on its
+    // Volume, as ONE undo step (a structural edit: effects may move down a slot, their live settings go into the step)
+    const auto& song = engine.getSong();
+    if (track < 0 || track >= (int) song.mixer.size())
+        return -1;
+    const auto trackName = nameOf (song.mixer[(std::size_t) track].name);
+    const auto name = (trackName + " - " + tr ("Pre-FX volume")).toStdString();
+    const auto playTick = song.mode == PlayMode::song ? (std::int64_t) engine.getTransport().positionTicks.load() : 0;
+    prefx::Created made;
+    engine.editSongStructural ([&] (Song& s) { made = prefx::create (s, track, name, autoclipplace::atPlayback(), playTick); });
+    if (made.automation < 0)
+    {
+        ui::postHint ({ tr ("Create pre-FX volume automation"), tr ("{0} has no free effect slot for Fruity Balance.", { trackName }) }, 4000);
+        return -1;
+    }
+    const auto slot = juce::String (mixerops::effectRows (engine.getSong().mixer[(std::size_t) track].effects)[(std::size_t) made.balance.slot] + 1);
+    ui::postHint ({ tr ("Pre-FX volume"),
+                    made.balance.shifted ? tr ("Fruity Balance put in slot 1 of {0}; the effects that were there moved down one slot. Its Volume is automated before every other effect.", { trackName })
+                    : made.balance.added ? tr ("Fruity Balance put in slot 1 of {0}. Its Volume is automated before every other effect.", { trackName })
+                                         : tr ("The Fruity Balance in slot {0} of {1} is automated before every other effect.", { slot, trackName }) },
+                  5000);
+    openAutomationEditor (engine, made.automation);
+    return made.automation;
 }
 
 void createUnlinkedAutomationClip (AudioEngine& engine)
@@ -2848,6 +2882,9 @@ void addAutomationItem (juce::PopupMenu& menu, AudioEngine& engine, const Automa
         engine.editSong ([target] (Song& s) { s.removeInitialValue (target); });
     });
     menu.addItem (tr ("Create automation clip"), [&engine, target] { createAutomationClip (engine, target); });
+    // issue #315 (round 190y1, LYNX extra): right under FL's item, as the issue asked: the same clip, but before the effects
+    if (const auto preFx = preFxVolumeItemText (engine, target); preFx.isNotEmpty())
+        menu.addItem (preFx, [&engine, track = preFxVolumeTrackOf (engine, target)] { createPreFxVolumeAutomation (engine, track); });
     if (autolanes::shown()) // round 177b: only while Playlist › Automation lanes is on (FL's menu is unchanged otherwise)
         menu.addItem (tr ("Automate in lane"), [&engine, target] { createAutomationLane (engine, target); });
     {

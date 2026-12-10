@@ -19,6 +19,15 @@ void createAutomationClip (AudioEngine& engine, const AutomationTarget& target);
 void createAutomationLane (AudioEngine& engine, const AutomationTarget& target, int track = -1);
 // The same with a given name and value (a flat line), for any target (none: an unlinked clip).
 void addAutomationClip (AudioEngine& engine, const AutomationTarget& target, const std::string& name, float value);
+// Issue #315 (round 190y1, a LYNX extra; core/PreFxVolume.h): "Create pre-FX volume automation" on mixer track `track`:
+// Fruity Balance in slot 1 (the one already there is used; a taken slot 1 moves the effects down one slot), then FL's
+// "Create automation clip" on its Volume, named "<track> - Pre-FX volume", as one undo step; opens the clip. Returns the
+// automation's index, -1 when the insert has no free slot (a hint says so).
+int createPreFxVolumeAutomation (AudioEngine& engine, int track);
+// The item's caption for a control's menu (mixer track volume; a channel's volume on an insert names that insert), and
+// the mixer track it acts on; "" / -1 for other controls.
+juce::String preFxVolumeItemText (const AudioEngine& engine, const AutomationTarget& target);
+int preFxVolumeTrackOf (const AudioEngine& engine, const AutomationTarget& target);
 // FL's "Automation Clip" generator (Plugin picker, round 175b): an automation linked to nothing, its clip on a free
 // Playlist track, its editor open.
 void createUnlinkedAutomationClip (AudioEngine& engine);
