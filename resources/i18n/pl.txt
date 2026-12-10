@@ -14250,3 +14250,7 @@ countries: pl
 # round 190xv: the opt-in anonymous session counter (Settings › General › Crash reports)
 "Count sessions (anonymous, helps measure stability)" = "Licz sesje (anonimowo, pomaga mierzyć stabilność)"
 "When a session ends, LYNX SHARE sends only its version, the system family (Windows, macOS or Linux), the processor type, how it ended (closed, crashed, froze or stopped otherwise) and its rough length. No ID, no name, no file; your address is not stored. Off by default." = "Gdy sesja się kończy, LYNX SHARE wysyła tylko swoją wersję, rodzinę systemu (Windows, macOS lub Linux), typ procesora, sposób zakończenia (zamknięta, awaria, zawieszenie lub inne zatrzymanie) i przybliżoną długość. Bez identyfikatora, bez nazwy, bez plików; Twój adres nie jest zapisywany. Domyślnie wyłączone."
+# round 190xv: pro-audit details (Master loudness M / LRA, the CPU hint's buffer, the backup line)
+"M = momentary (400 ms, LUFS), LRA = loudness range (LU)" = "M = chwilowa (400 ms, LUFS), LRA = zakres głośności (LU)"
+"Audio buffer: {0} samples = {1} ms at {2} Hz" = "Bufor audio: {0} próbek = {1} ms przy {2} Hz"
+"Backup saved {0}" = "Kopia zapasowa zapisana {0}"

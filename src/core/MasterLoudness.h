@@ -1,7 +1,7 @@
 #pragma once
 
 // The Master's loudness readout (round 190am, LYNX's own; off by default): short-term and integrated loudness in LUFS
-// and the true peak in dBTP of what leaves the Master, measured by the meter the export and Apex Limiter already use
+// and the true peak in dBTP (round 190xv: also the momentary loudness and the loudness range, LRA) of what leaves the Master, measured by the meter the export and Apex Limiter already use
 // (core/Loudness.h, ITU-R BS.1770-4 / EBU R 128).
 //
 // Real-time rules:
@@ -31,6 +31,9 @@ public:
         float shortTerm = (float) loudness::silence;  // LUFS, the last 3 s
         float integrated = (float) loudness::silence; // LUFS, gated, since the last reset
         float truePeak = (float) loudness::silence;   // dBTP, the highest since the last reset
+        // round 190xv (pro audit C34): the loudness range (EBU Tech 3342, LU) of the short-term values since the last
+        // reset; "silence" until the integrated loudness is known
+        float range = (float) loudness::silence;
         bool operator== (const Reading&) const = default;
     };
 
@@ -56,7 +59,7 @@ public:
     Reading read() const noexcept
     {
         return { momentary.load (std::memory_order_relaxed), shortTerm.load (std::memory_order_relaxed),
-                 integrated.load (std::memory_order_relaxed), truePeak.load (std::memory_order_relaxed) };
+                 integrated.load (std::memory_order_relaxed), truePeak.load (std::memory_order_relaxed), range.load (std::memory_order_relaxed) };
     }
 
     // --- audio thread ---
@@ -79,8 +82,9 @@ public:
         sinceUpdate %= period;
         if (wanted.load (std::memory_order_relaxed) != done)
             return; // a reset arrived during this block: the cleared reading stays until the next measurement
-        publish ({ (float) meter.momentary(), (float) meter.shortTermLoudness(), (float) meter.integratedLoudness(),
-                   (float) meter.truePeakDb() });
+        const auto integratedNow = (float) meter.integratedLoudness();
+        publish ({ (float) meter.momentary(), (float) meter.shortTermLoudness(), integratedNow, (float) meter.truePeakDb(),
+                   measured (integratedNow) ? (float) meter.loudnessRange() : (float) loudness::silence });
     }
 
 private:
@@ -90,12 +94,13 @@ private:
         shortTerm.store (r.shortTerm, std::memory_order_relaxed);
         integrated.store (r.integrated, std::memory_order_relaxed);
         truePeak.store (r.truePeak, std::memory_order_relaxed);
+        range.store (r.range, std::memory_order_relaxed);
     }
 
     std::atomic<bool> enabled { false };
     std::atomic<unsigned> wanted { 1 }; // the measurement asked for; `done` is the one the audio thread runs
     std::atomic<float> momentary { (float) loudness::silence }, shortTerm { (float) loudness::silence },
-        integrated { (float) loudness::silence }, truePeak { (float) loudness::silence };
+        integrated { (float) loudness::silence }, truePeak { (float) loudness::silence }, range { (float) loudness::silence };
     // audio thread only
     loudness::Meter meter;
     unsigned done = 0;

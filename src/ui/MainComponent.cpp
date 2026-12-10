@@ -9991,6 +9991,7 @@ void MainComponent::timerCallback()
             if (heaviest.size() < 3 && u.load >= 0.01)
                 heaviest.add (u.name + " " + juce::String (juce::roundToInt (u.load * 100.0)) + "%");
         auto* device = engine.getDeviceManager().getCurrentAudioDevice();
+        perfMeter.setDeviceBuffer (device != nullptr ? device->getCurrentBufferSizeSamples() : 0, device != nullptr ? device->getCurrentSampleRate() : 0.0);
         perfMeter.setRealtime (rt.overBudget, rt.lateCalls, engine.getRtStats().takeWindowMaxLoad(), heaviest,
                                device != nullptr ? device->getXRunCount() : -1);
         perfMeter.setDropouts (describeDropouts (engine)); // (round 190gg: how many, when, why)
@@ -10322,6 +10323,11 @@ void MainComponent::autosave()
                 safe->rotateBackups (stem);
                 safe->lastBackupMs = juce::Time::currentTimeMillis(); // (the Simple workflow's "Backed up ... ago")
                 safe->lastBackupProject = safe->engine.getSong().projectId;
+                // round 190xv (pro audit DET:82 / UX:37): the hint bar says it once, for 2.5 s ("Backup saved 14:19"), then
+                // the hover hints come back
+                ui::Hint saved;
+                saved.text = tr ("Backup saved {0}", { juce::Time::getCurrentTime().formatted ("%H:%M") });
+                ui::postHint (saved, 2500);
             }
         });
     });

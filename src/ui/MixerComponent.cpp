@@ -3761,7 +3761,10 @@ ui::Hint MixerStrips::hintAt (juce::Point<int> p)
         else
         {
             h.text = tr ("Loudness of the Master: S = short-term (3 s), I = integrated since the last reset (LUFS), TP = true peak (dBTP)");
-            h.value = "S " + juce::String (formatLoudness (loudnessShown.shortTerm)) + "  I " + juce::String (formatLoudness (loudnessShown.integrated))
+            // round 190xv (pro audit C34): the momentary loudness and the loudness range too (shown as rows when they fit)
+            h.text << "  " << tr ("M = momentary (400 ms, LUFS), LRA = loudness range (LU)");
+            h.value = "M " + juce::String (formatLoudness (loudnessShown.momentary)) + "  S " + juce::String (formatLoudness (loudnessShown.shortTerm))
+                      + "  I " + juce::String (formatLoudness (loudnessShown.integrated)) + "  LRA " + juce::String (formatLoudness (loudnessShown.range))
                       + "  TP " + juce::String (formatLoudness (loudnessShown.truePeak));
         }
         return h;
@@ -5381,6 +5384,38 @@ float loudnessBarPosition (float lufs) noexcept
     return juce::jlimit (0.0f, 1.0f, (lufs - loudnessBarBottom) / (loudnessBarTop - loudnessBarBottom));
 }
 constexpr int loudnessRowsTop = 24, loudnessRowHeight = 16;
+
+// Round 190xv (pro audit C34): the panel's value rows. With room above the faders: M (momentary), S, I, LRA, TP; else
+// the three of round 190am (S, I, TP). `which`: 0 M, 1 S, 2 I, 3 LRA, 4 TP.
+struct LoudnessRow
+{
+    const char* caption;
+    int which;
+};
+struct LoudnessRows
+{
+    std::array<LoudnessRow, 5> rows;
+    int count;
+    int size() const noexcept { return count; }
+    const LoudnessRow& operator[] (size_t i) const noexcept { return rows[i]; }
+};
+LoudnessRows loudnessRows (int faderTop) noexcept // (no allocation: called from paint)
+{
+    if (loudnessRowsTop + 5 * loudnessRowHeight + 2 <= faderTop)
+        return { { { { "M", 0 }, { "S", 1 }, { "I", 2 }, { "LRA", 3 }, { "TP", 4 } } }, 5 };
+    return { { { { "S", 1 }, { "I", 2 }, { "TP", 4 }, { "", 4 }, { "", 4 } } }, 3 };
+}
+float loudnessValue (const MasterLoudness::Reading& v, int which) noexcept
+{
+    switch (which)
+    {
+        case 0: return v.momentary;
+        case 1: return v.shortTerm;
+        case 2: return v.integrated;
+        case 3: return v.range;
+        default: return v.truePeak;
+    }
+}
 } // namespace
 
 void MixerStrips::paintCorrelation (juce::Graphics& g, int t) const
@@ -5631,11 +5666,13 @@ void MixerStrips::paintLoudnessPanel (juce::Graphics& g) const
     g.setFont (font (type::caption, true));
     textcache::drawFittedText (g, "LUFS", juce::Rectangle<int> (area.getX(), 4, area.getWidth(), 13), juce::Justification::centred, 1, 1.0f);
 
-    // the captions of the three values (EBU R 128's letters; the hint bar spells them out)
+    // the captions of the values (EBU R 128's letters; the hint bar spells them out)
     g.setFont (font (9.0f, true));
-    const char* captions[] = { "S", "I", "TP" };
-    for (int i = 0; i < 3; ++i)
-        textcache::drawText (g, captions[i], juce::Rectangle<int> (area.getX() + 5, loudnessRowsTop + i * loudnessRowHeight, 14, loudnessRowHeight),
+    const auto shownRows = loudnessRows (rows().faderTop);
+    for (int i = 0; i < shownRows.size(); ++i)
+        textcache::drawText (g, shownRows[(size_t) i].caption,
+                             juce::Rectangle<int> (area.getX() + 5, loudnessRowsTop + i * loudnessRowHeight, shownRows[(size_t) i].which == 3 ? 22 : 14,
+                                                   loudnessRowHeight),
                              juce::Justification::centredLeft, false);
 
     // the short-term bar's well and scale (LUFS, 6 LU apart, as many as fit)
@@ -5670,15 +5707,18 @@ void MixerStrips::paintLoudnessValues (juce::Graphics& g) const
     using namespace theme;
     const auto area = loudnessArea();
     const auto& v = loudnessShown;
-    const float values[] = { v.shortTerm, v.integrated, v.truePeak };
     g.setFont (font (type::small, true));
-    for (int i = 0; i < 3; ++i)
+    const auto shownRows = loudnessRows (rows().faderTop);
+    for (int i = 0; i < shownRows.size(); ++i)
     {
-        const auto known = MasterLoudness::measured (values[i]);
+        const auto which = shownRows[(size_t) i].which;
+        const auto value = loudnessValue (v, which);
+        const auto known = MasterLoudness::measured (value);
         // the true peak warns like the peak meters: amber from -1 dBTP, red above 0 dBTP
+        const auto peak = which == 4;
         g.setColour (! known ? colour::textDisabled
-                             : i == 2 && values[i] > 0.0f ? colour::meterClip : i == 2 && values[i] > -1.0f ? colour::meterMid : colour::textPrimary);
-        textcache::drawFittedText (g, juce::String (formatLoudness (values[i])),
+                             : peak && value > 0.0f ? colour::meterClip : peak && value > -1.0f ? colour::meterMid : colour::textPrimary);
+        textcache::drawFittedText (g, juce::String (formatLoudness (value)),
                                    juce::Rectangle<int> (area.getX() + 18, loudnessRowsTop + i * loudnessRowHeight, area.getWidth() - 23, loudnessRowHeight),
                                    juce::Justification::centredRight, 1, 1.0f);
     }
@@ -6052,7 +6092,10 @@ bool MixerStrips::liveFrame (double nowMs)
         {
             const auto same = [] (float a, float b) { return formatLoudness (a) == formatLoudness (b); };
             const auto changed = ! same (now.shortTerm, loudnessShown.shortTerm) || ! same (now.integrated, loudnessShown.integrated)
-                                 || ! same (now.truePeak, loudnessShown.truePeak);
+                                 || ! same (now.truePeak, loudnessShown.truePeak)
+                                 // (round 190xv: the momentary and LRA rows, when they are shown)
+                                 || (loudnessRows (rows().faderTop).size() == 5
+                                     && (! same (now.momentary, loudnessShown.momentary) || ! same (now.range, loudnessShown.range)));
             loudnessShown = now;
             if (changed)
             {
