@@ -380,6 +380,7 @@ APP_SOURCES+=(src/core/FlExtraFx.cpp src/core/Scratcher.cpp src/core/Dvs.cpp src
 APP_SOURCES+=(src/core/VisualFx.cpp src/core/FruityDance.cpp src/ui/VisualEditors.cpp src/ui/VisualGl.cpp src/ui/DanceView.cpp)
 APP_SOURCES+=(src/ui/CoachFind.cpp src/ui/ToolsGuide.cpp src/ui/MainToolsGuide.cpp) # round 190vg (the Tools guide)
 APP_SOURCES+=(src/core/SampleAnalysis.cpp src/ui/AnalyseSample.cpp src/ui/RecentDownloads.cpp) # round 190vj (Analyse sample, Recent downloads)
+APP_SOURCES+=(src/core/ClipTools.cpp src/ui/ClipToolsDialog.cpp) # round 190xy (#367: Tame sibilance, Level the clip)
 
 for lib in wavpack vorbis lame pocketpy monocypher; do declare "TP_KEY_$lib=$(tree_hash third_party/$lib)"; done
 TP_KEY_libxmp_lite="$(tree_hash third_party/libxmp-lite)"

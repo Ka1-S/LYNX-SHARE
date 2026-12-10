@@ -20,6 +20,7 @@
 #include "ui/PolyEditor.h"
 #include "ui/AraMenu.h"
 #include "ui/TempoDetectionDialog.h"
+#include "ui/ClipToolsDialog.h"
 #include "ui/ClipGridComponent.h"
 #include "ui/CleanVoiceMenu.h"
 #include "ui/FlMods.h"
@@ -14446,6 +14447,11 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
         }
         menu.addSubMenu (tr ("Clip envelope"), env);
     }
+    // round 190xy (#367, ui/ClipToolsDialog): two tools that write that volume envelope (the clip's pre-FX volume)
+    menu.addItem (tr ("Tame sibilance..."), cliptoolsdlg::canUse (engine, index), false,
+                  [this, index] { cliptoolsdlg::open (engine, index, cliptoolsdlg::Tool::sibilance, [this] { repaint(); }); });
+    menu.addItem (tr ("Level the clip..."), cliptoolsdlg::canUse (engine, index), false,
+                  [this, index] { cliptoolsdlg::open (engine, index, cliptoolsdlg::Tool::level, [this] { repaint(); }); });
     // round 190kc: Live's Extract Groove on an Arrangement audio clip (its attacks' timing and levels; Clip-launch layout)
     if (layoutstyle::current() == layoutstyle::Style::clipLaunch && sample != nullptr)
         menu.addItem (tr ("Extract Groove(s)"), [this, index, sample, name = juce::File (path).getFileNameWithoutExtension().toStdString()] {
