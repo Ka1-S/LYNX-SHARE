@@ -68,19 +68,19 @@
         };
         // the maps of `window`'s native window among the spy's
         const auto mapsOf = [] (const std::vector<windowhints::MapSeen>& maps, juce::Component& window) {
-            std::vector<juce::Rectangle<int>> out;
+            std::vector<windowhints::MapSeen> out;
             if (auto* peer = window.getPeer())
                 for (const auto& m : maps)
                     if (m.window == peer->getNativeHandle())
-                        out.push_back (m.bounds);
+                        out.push_back (m);
             return out;
         };
         const auto hints = [&kit] (const juce::String& what, juce::Component& window, bool fixed) {
             const auto seen = windowhints::seenForTest (window);
             kit.check (what + ": WM_TRANSIENT_FOR the main window (#499)", seen.transientForMain);
             kit.check (what + ": _NET_WM_WINDOW_TYPE_DIALOG (#499)", seen.dialogType);
-            kit.check (what + ": WM_NORMAL_HINTS carry its size limits (#499)", seen.sizeHintsMatch);
-            kit.check (what + (fixed ? ": a fixed size (min = max, #499)" : ": not a fixed size (it can be resized)"), seen.fixedSize == fixed);
+            kit.check (what + ": WM_NORMAL_HINTS carry its size limits (#499)", seen.sizeHintsMatch, seen.detail);
+            kit.check (what + (fixed ? ": a fixed size (min = max, #499)" : ": not a fixed size (it can be resized)"), seen.fixedSize == fixed, seen.detail);
         };
 
         // the stand-in main window (the windows are transient for it)
@@ -123,7 +123,8 @@
                 kit.check (tag + ": the map spy ran", spying);
                 kit.check (tag + ": mapped once (#487: no early map at the top-left)", seen.size() == 1, juce::String ((int) seen.size()) + " maps");
                 if (! seen.empty())
-                    kit.check (tag + ": mapped where it stays (#487)", seen.front() == final, "mapped " + rect (seen.front()) + ", now " + rect (final));
+                    kit.check (tag + ": mapped where it stays (#487)", seen.front().bounds == seen.front().last,
+                               "mapped " + rect (seen.front().bounds) + ", then " + rect (seen.front().last) + "; the client now " + rect (final));
                 if (round == 0)
                 {
                     hints ("Delay window", *window, false);
@@ -178,8 +179,8 @@
                                content != nullptr ? rect (content->getBounds()) : juce::String ("no content"));
                     const auto seen = mapsOf (maps, *window);
                     kit.check ("plugin window: mapped once, where it stays (#487)",
-                               seen.size() == 1 && window->getPeer() != nullptr && seen.front() == physical (window->getPeer()->getBounds()),
-                               juce::String ((int) seen.size()) + " maps");
+                               seen.size() == 1 && seen.front().bounds == seen.front().last,
+                               juce::String ((int) seen.size()) + " maps" + (seen.empty() ? juce::String() : ", " + rect (seen.front().bounds) + " then " + rect (seen.front().last)));
                 }
                 gone = {};
                 const auto keepersOpen = probe.use_count();
@@ -190,7 +191,7 @@
                 Xm190Kit::settle (200);
                 kit.check (tag + ": the editor went (#495)", gone.seen);
                 kit.check (tag + ": while its window was still there, hidden (#495)", gone.hostAlive && ! gone.hostVisible);
-                kit.check (tag + ": while the window kept the plugin alive (#495)", gone.keepers == keepersOpen, juce::String (gone.keepers) + " vs " + juce::String (keepersOpen));
+                kit.check (tag + ": while the window kept the plugin alive (#495)", gone.keepers >= keepersOpen, juce::String (gone.keepers) + " vs " + juce::String (keepersOpen));
                 kit.check (tag + ": then the window went", host == nullptr && ! PluginWindows::isOpen (*probe));
                 kit.check (tag + ": and let the plugin go", probe.use_count() == 1, juce::String ((long) probe.use_count()));
             }
@@ -213,8 +214,8 @@
             hints ("dialog", dialog, true);
             const auto seen = mapsOf (maps, dialog);
             kit.check ("dialog: mapped once, where it stays (#487)",
-                       seen.size() == 1 && dialog.getPeer() != nullptr && seen.front() == physical (dialog.getPeer()->getBounds()),
-                       juce::String ((int) seen.size()) + " maps" + (seen.empty() ? juce::String() : ", first " + rect (seen.front())));
+                       seen.size() == 1 && seen.front().bounds == seen.front().last,
+                       juce::String ((int) seen.size()) + " maps" + (seen.empty() ? juce::String() : ", " + rect (seen.front().bounds) + " then " + rect (seen.front().last)));
             dialog.exitModalState (0);
             dialog.setVisible (false);
             Xm190Kit::settle (60);

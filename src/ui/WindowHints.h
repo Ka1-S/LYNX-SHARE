@@ -58,14 +58,16 @@ struct Seen
 {
     bool transientForMain = false, dialogType = false, fixedSize = false, sizeHintsMatch = false, frameKnown = false;
     juce::Rectangle<int> frame; // left, top, right, bottom in x, y, width, height
+    juce::String detail;        // the size limits read and wanted
 };
 Seen seenForTest (juce::Component& window);
 // (checks, Linux) the maps of top-level windows the X server saw between start and stop, in order: the native window
-// (a peer's handle) and its bounds at that moment, physical px. False / empty elsewhere.
+// (a peer's handle) and the mapped window's bounds at that moment and at the stop (the window manager's frame when
+// there is one), physical px. False / empty elsewhere.
 struct MapSeen
 {
     void* window = nullptr;
-    juce::Rectangle<int> bounds;
+    juce::Rectangle<int> bounds, last; // (under a reparenting window manager: its frame's)
 };
 bool startMapSpyForTest();
 std::vector<MapSeen> stopMapSpyForTest();

@@ -81,6 +81,9 @@ void withdraw (void* window)
         return;
     juce::XWindowSystemUtilities::ScopedXLock lock;
     auto* x = juce::X11Symbols::getInstance();
+    XWindowAttributes attributes {};
+    if (x->xGetWindowAttributes (d, idOf (window), &attributes) == 0 || attributes.map_state == IsUnmapped)
+        return; // (never mapped: nothing to take back)
     x->xUnmapWindow (d, idOf (window));
     // ICCCM 4.1.4: a synthetic UnmapNotify tells a window manager that may have the map request pending already
     XEvent ev {};
@@ -135,6 +138,20 @@ void setSizeHints (void* window, juce::Rectangle<int> bounds, juce::Point<int> m
         x->xSetWMNormalHints (d, idOf (window), hints);
         x->xFree (hints);
     }
+}
+
+bool hasSizeLimits (void* window)
+{
+    auto* d = display();
+    if (d == nullptr || window == nullptr)
+        return true;
+    juce::XWindowSystemUtilities::ScopedXLock lock;
+    juce::XWindowSystemUtilities::GetXProperty prop (d, idOf (window), XA_WM_NORMAL_HINTS, 0, 1, false, XA_WM_SIZE_HINTS);
+    if (! prop.success || prop.data == nullptr || prop.actualFormat != 32 || prop.numItems < 1)
+        return false;
+    long flags = 0;
+    std::memcpy (&flags, prop.data, sizeof (flags));
+    return (flags & PMinSize) != 0 && (flags & PMaxSize) != 0;
 }
 
 bool requestFrame (void* window, int timeoutMs)
@@ -239,7 +256,8 @@ struct Spy
 {
     ::Display* display = nullptr;
     std::map<::Window, juce::Rectangle<int>> geometry;
-    std::vector<Map> maps;
+    std::map<::Window, ::Window> clientOf; // a window manager's frame -> the window it holds
+    std::vector<std::pair<::Window, Map>> maps; // (the window mapped: the client's frame under a reparenting window manager)
 };
 Spy& spy()
 {
@@ -260,8 +278,13 @@ void drainSpy()
             s.geometry[e.xcreatewindow.window] = { e.xcreatewindow.x, e.xcreatewindow.y, e.xcreatewindow.width, e.xcreatewindow.height };
         else if (e.type == ConfigureNotify)
             s.geometry[e.xconfigure.window] = { e.xconfigure.x, e.xconfigure.y, e.xconfigure.width, e.xconfigure.height };
+        else if (e.type == ReparentNotify && e.xreparent.parent != rootOf (s.display))
+            s.clientOf[e.xreparent.parent] = e.xreparent.window;
         else if (e.type == MapNotify)
-            s.maps.push_back ({ (juce::pointer_sized_uint) e.xmap.window, s.geometry[e.xmap.window] });
+        {
+            const auto client = s.clientOf.count (e.xmap.window) != 0 ? s.clientOf[e.xmap.window] : e.xmap.window;
+            s.maps.push_back ({ e.xmap.window, { (juce::pointer_sized_uint) client, s.geometry[e.xmap.window], {} } });
+        }
     }
 }
 } // namespace
@@ -295,7 +318,16 @@ std::vector<Map> stopMapSpy()
     drainSpy();
     juce::X11Symbols::getInstance()->xCloseDisplay (s.display);
     s.display = nullptr;
-    return std::move (s.maps);
+    std::vector<Map> out;
+    for (auto& [mapped, m] : s.maps)
+    {
+        // (a frame made before the client was reparented into it: the client is known by now)
+        if (s.clientOf.count (mapped) != 0)
+            m.window = (juce::pointer_sized_uint) s.clientOf[mapped];
+        m.last = s.geometry[mapped];
+        out.push_back (m);
+    }
+    return out;
 }
 } // namespace lynx::windowhints::x11
 #endif

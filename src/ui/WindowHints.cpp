@@ -69,21 +69,48 @@ void applySizeHints (juce::Component& window)
     }
 }
 
-// JUCE writes WM_NORMAL_HINTS again (position and size only) on every move or resize it asks for: the limits follow
-class SizeHintFollower final : public juce::ComponentListener
+// JUCE writes WM_NORMAL_HINTS again (position and size only) on every move or resize it asks for, and once more after
+// the window's first paint (LinuxRepaintManager's forceSetBounds when it makes its image, no move message then): the
+// limits follow the moves, and are checked a while after the window is shown
+class SizeHintFollower final : public juce::ComponentListener,
+                               private juce::Timer
 {
 public:
+    explicit SizeHintFollower (juce::Component& w) : window (w) {}
     void componentMovedOrResized (juce::Component& c, bool, bool) override { applySizeHints (c); }
+    void componentVisibilityChanged (juce::Component& c) override
+    {
+        if (c.isVisible())
+            watchAWhile();
+    }
     void componentBeingDeleted (juce::Component& c) override
     {
+        stopTimer();
         c.removeComponentListener (this);
         all().erase (&c); // deletes this
+    }
+    void watchAWhile()
+    {
+        ticks = 0;
+        startTimer (40);
     }
     static std::map<juce::Component*, std::unique_ptr<SizeHintFollower>>& all()
     {
         static std::map<juce::Component*, std::unique_ptr<SizeHintFollower>> list;
         return list;
     }
+
+private:
+    void timerCallback() override
+    {
+        if (++ticks > 50) // (2 s)
+            stopTimer();
+        if (auto* peer = window.getPeer(); peer != nullptr && window.isVisible() && ! x11::hasSizeLimits (peer->getNativeHandle()))
+            applySizeHints (window);
+    }
+
+    juce::Component& window;
+    int ticks = 0;
 };
 
 void followSize (juce::Component& window)
@@ -91,8 +118,10 @@ void followSize (juce::Component& window)
     auto& list = SizeHintFollower::all();
     if (list.count (&window) != 0)
         return;
-    auto follower = std::make_unique<SizeHintFollower>();
+    auto follower = std::make_unique<SizeHintFollower> (window);
     window.addComponentListener (follower.get());
+    if (window.isVisible())
+        follower->watchAWhile();
     list[&window] = std::move (follower);
 }
 
@@ -171,6 +200,8 @@ Seen seenForTest (juce::Component& window)
     seen.fixedSize = r.fixedSize;
     const auto l = limitsOf (window, *peer);
     seen.sizeHintsMatch = r.minMax && r.minW == l.min.x && r.minH == l.min.y && r.maxW == l.max.x && r.maxH == l.max.y;
+    seen.detail << "hints " << (r.minMax ? "" : "(no min/max) ") << r.minW << "x" << r.minH << " .. " << r.maxW << "x" << r.maxH << ", wanted "
+                << l.min.x << "x" << l.min.y << " .. " << l.max.x << "x" << l.max.y;
     seen.frameKnown = frameKnown (*peer);
     if (r.hasFrame)
         seen.frame = { r.frameLeft, r.frameTop, r.frameRight, r.frameBottom };
@@ -182,7 +213,7 @@ std::vector<MapSeen> stopMapSpyForTest()
 {
     std::vector<MapSeen> out;
     for (const auto& m : x11::stopMapSpy())
-        out.push_back ({ (void*) m.window, m.bounds });
+        out.push_back ({ (void*) m.window, m.bounds, m.last });
     return out;
 }
 #else
