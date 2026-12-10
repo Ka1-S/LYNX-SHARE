@@ -68,13 +68,14 @@
                loudnessSimpleBefore && ! phaseBefore && gonioBefore && extras::defaultOn ("mixer.loudnessSimple") && ! extras::defaultOn ("mixer.phase")
                    && ! extras::defaultOn ("mixer.loudness"));
 
-        // a short take (2 s of a 220 Hz tone, -12 dBFS) for the audio clip
+        // a short take for the audio clip: 2 s of a 220 Hz tone that fades from -6 dBFS to about -50 dBFS (the waveform is
+        // drawn to its peak, so the zoom shows on the quiet end)
         const double rate = 44100.0;
         const auto wav = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx-190y1-take", ".wav", false);
         {
             juce::AudioBuffer<float> buffer (1, (int) (rate * 2.0));
             for (int i = 0; i < buffer.getNumSamples(); ++i)
-                buffer.setSample (0, i, (float) (0.25 * std::sin (juce::MathConstants<double>::twoPi * 220.0 * i / rate)));
+                buffer.setSample (0, i, (float) (0.5 * std::exp (-2.6 * i / rate) * std::sin (juce::MathConstants<double>::twoPi * 220.0 * i / rate)));
             juce::WavAudioFormat format;
             if (auto out = std::unique_ptr<juce::AudioFormatWriter> (format.createWriterFor (wav.createOutputStream().release(), rate, 1, 24, {}, 0)))
                 out->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
@@ -113,6 +114,7 @@
         MainComponent mainUi (eng, false);
         mainUi.setSize (1600, 900);
         mainUi.setVisible (true);
+        mainUi.setLayoutStyle (layoutstyle::Style::pattern, false); // (FL's layout, whatever the profile says)
         mainUi.showPanelsForSnapshot ({ workspace::Panel::playlist, workspace::Panel::mixer });
         mainUi.resized();
         settle (60);
@@ -136,8 +138,10 @@
             check ("a channel's volume menu names the insert it plays into",
                    under ({ AutomationTargetKind::channelVolume, channel }) == tr ("Create pre-FX volume automation ({0})", { "Vocals" }),
                    under ({ AutomationTargetKind::channelVolume, channel }));
-            check ("a channel straight to the Master: no such item", under ({ AutomationTargetKind::channelVolume, 0 }) != item
-                                                                     && ! under ({ AutomationTargetKind::channelVolume, 0 }).startsWith (item));
+            eng.editSong ([] (Song& s) { s.channels[0].mixerTrack = 0; }, false); // (the default song routes it to insert 1)
+            eng.dispatchPendingMessages();
+            check ("a channel straight to the Master: no such item", ! under ({ AutomationTargetKind::channelVolume, 0 }).startsWith (item),
+                   under ({ AutomationTargetKind::channelVolume, 0 }));
             check ("a pan menu: no such item", under ({ AutomationTargetKind::mixerPan, 1 }) != item);
 
             // the mixer track menu, run as the menu runs it (the selected track's)
@@ -288,6 +292,7 @@
             const auto centre = box.getCentre().translated (0, box.getHeight() / 4);
             playlist.selectForSnapshot ({});
             PlaylistComponent::waveZoom = 1.0f;
+            settle (300); // (the waveform's peaks are read in the background)
             shotOf (playlist, box.expanded (40, 8), "wavezoom-100");
             for (int k = 0; k < 12; ++k)
                 wheelAt (centre, 0.25f);
@@ -307,8 +312,15 @@
             // Pattern layout, a clip selected: FL's Shift+Alt+wheel nudge, no zoom
             playlist.selectForSnapshot ({ audioIndex });
             wheelAt (centre, 0.25f);
-            check ("with a selection (Pattern layout): FL's nudge moves the clip, the zoom stays",
-                   PlaylistComponent::waveZoom == 4.0f && eng.getSong().playlist[(std::size_t) audioIndex].start != clipStart);
+            settle (40);
+            eng.dispatchPendingMessages();
+            {
+                const auto movedTo = eng.getSong().playlist[(std::size_t) audioIndex].start;
+                check ("with a selection (Pattern layout): FL's nudge moves the clip, the zoom stays",
+                       PlaylistComponent::waveZoom == 4.0f && movedTo != clipStart,
+                       "zoom " + juce::String (PlaylistComponent::waveZoom, 2) + ", start " + juce::String ((juce::int64) clipStart) + " -> "
+                           + juce::String ((juce::int64) movedTo));
+            }
             eng.undo();
             settle (30);
             playlist.selectForSnapshot ({});
@@ -345,7 +357,7 @@
             const auto before = i18n::current();
             juce::StringArray untranslated;
             const char* keys[] = { "Create pre-FX volume automation", "Create pre-FX volume automation ({0})", "Pre-FX volume",
-                                   "{0} has no free effect slot for Fruity Balance.", "Phase meter beside the Master (LYNX)", "Goniometer",
+                                   "{0} has no free effect slot for Fruity Balance.", "Phase meter beside the Master (LYNX)", // ("Goniometer" is the same word in de, nl, id)
                                    "Show or hide the goniometer", "Waveform zoom", "Waveform zoom (LYNX)", "Reset (100 %)",
                                    "{0} % (Alt+Shift+wheel over an audio clip)", "Loudness meter beside the Master in the Simple layout (LYNX)",
                                    "For a whole mixer track, use \"Create pre-FX volume automation\" in its menu." };
