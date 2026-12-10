@@ -1021,10 +1021,12 @@ public:
         juce::ignoreUnused (e);
         const auto dx = w.deltaX != 0.0f ? w.deltaX : (e.mods.isShiftDown() ? w.deltaY : 0.0f);
         const auto dy = e.mods.isShiftDown() ? 0.0f : w.deltaY;
+        const auto wasX = scrollX, wasY = scrollY;
         scrollX -= juce::roundToInt (dx * 240.0f);
         scrollY -= juce::roundToInt (dy * 120.0f);
         clampScroll();
-        repaint();
+        if (scrollX != wasX || scrollY != wasY) // (round 190xz, audit row 1068: a wheel at the grid's end repainted it whole)
+            repaint();
     }
 
     bool keyPressed (const juce::KeyPress& key) override
