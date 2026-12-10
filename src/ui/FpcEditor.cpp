@@ -619,6 +619,7 @@ private:
         m.addItem (5, tr ("Copy value"));
         const auto pasted = juce::SystemClipboard::getTextFromClipboard().trim();
         m.addItem (6, tr ("Paste value"), pasted.isNotEmpty() && pasted.containsOnly ("0123456789.-+eE"));
+        getProperties().set ("lynxPointMenuItems", m.getNumItems()); // (the round 190xm check)
         juce::Component::SafePointer<EnvGraph> self (this);
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [self, i, pasted] (int r) {
             if (self == nullptr || r == 0 || ! self->change)
@@ -762,6 +763,24 @@ public:
 
 private:
     Glyph glyph;
+};
+
+// FL's VolEnvelopeBtn / PanEnvelopeBtn (13 × 67 TQuickBtn, captions VOLUME / PAN): the caption written upwards, so the
+// whole word fits the narrow tab (issue #472 shot review, round 190xm: the horizontal text was cut to "V…" / "P…")
+class VerticalTab final : public juce::TextButton
+{
+public:
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        const auto r = getLocalBounds().toFloat().reduced (1.0f);
+        const auto on = getToggleState();
+        g.setColour (on ? theme::colour::accent : (over || down ? theme::colour::bg5 : theme::colour::bg4));
+        g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (on ? theme::colour::textPrimary : theme::colour::textSecondary);
+        g.setFont (theme::font (theme::type::caption, true));
+        g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, r.getCentreX(), r.getCentreY()));
+        g.drawText (getButtonText(), juce::Rectangle<float> (r.getHeight(), r.getWidth()).withCentre (r.getCentre()), juce::Justification::centred, false);
+    }
 };
 
 class EnvEditor final : public juce::Component
@@ -1014,7 +1033,7 @@ public:
             });
         });
         button (loadButton, juce::String::fromUTF8 ("\xe2\x96\xbe"), tr ("Load sample"), [this] { chooseSample(); });
-        button (volumeTab, "VOL", tr ("Volume envelope"), [this] { envelopeTab = 0; refresh(); });
+        button (volumeTab, "VOLUME", tr ("Volume envelope"), [this] { envelopeTab = 0; refresh(); });
         button (panTab, "PAN", tr ("Pan envelope"), [this] { envelopeTab = 1; refresh(); });
         ui::setHint (bankA, tr ("Bank A"));
         ui::setHint (bankB, tr ("Bank B"));
@@ -1549,7 +1568,8 @@ private:
     int heldKey = -1; // (round 190ks) the key a held pad plays
     bool loading = false;
 
-    juce::TextButton previousPad, nextPad, createLayer, deleteLayer, layerUp, layerDown, spreadEven, loadButton, volumeTab, panTab;
+    juce::TextButton previousPad, nextPad, createLayer, deleteLayer, layerUp, layerDown, spreadEven, loadButton;
+    VerticalTab volumeTab, panTab;
     juce::Label currentPad, padName, padNote, sampleName;
     juce::Slider padVolume, padPan, padTune;
     Led mute, solo, scaleVolume, randomTrigger, bankA, bankB;

@@ -215,8 +215,15 @@ TEST (issues190xm_fpc_envelope_edit_is_heard)
     auto faster = edited;
     E::setKnob (E::envelopeOf (faster.pads[0], 0), E::attack, 64);
     const auto quick = play (faster, 44100);
-    const auto attackEnd = (int) (0.75 * 0.5 * 44100.0); // (0.75 units of 0.5 s)
-    CHECK (quick[attackEnd / 2 + 2000] > on[attackEnd / 2 + 2000] + 0.05f * level); // (ATT ×0.5: the peak at half the time)
+    // (ATT 64 = ×0.5: the attack reaches its top in half the time)
+    const auto reach = [level] (const std::vector<float>& out) {
+        for (std::size_t i = 0; i < out.size(); ++i)
+            if (out[i] >= 0.98f * level)
+                return (int) i;
+        return -1;
+    };
+    const auto full = reach (on), half = reach (quick);
+    CHECK (full > 1000 && half > 0 && std::abs ((double) half / full - 0.5) < 0.03);
 
     auto lifted = edited;
     E::movePoint (E::envelopeOf (lifted.pads[0], 0), 2, E::startOf (E::envelopeOf (lifted.pads[0], 0), 2), 0.8, true);

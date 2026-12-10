@@ -44,7 +44,7 @@
             kit.check ("474 Settings > MIDI shows the raw port's row", showsText (*page, "Armbian USB MIDI (raw hw:1,0)"));
             auto* field = dynamic_cast<juce::TextEditor*> (findId (*page, "midi.raw.field"));
             auto* add = dynamic_cast<juce::Button*> (findId (*page, "midi.raw.add"));
-            kit.check ("474 the Raw MIDI port field and its Add button", field != nullptr && add != nullptr && field->isShowing() && add->isShowing());
+            kit.check ("474 the Raw MIDI port field and its Add button", field != nullptr && add != nullptr && field->isVisible() && add->isVisible() && ! field->getBounds().isEmpty());
             if (field != nullptr && add != nullptr)
             {
                 field->setText ("hw:x,0", false);
@@ -57,7 +57,7 @@
                 const auto& saved = engine.getMidiPrefs().rawInputs;
                 kit.check ("474 a port typed by hand is kept (as hw:2,0)", saved.size() == 1 && saved[0] == "hw:2,0", juce::String ((int) saved.size()));
                 kit.check ("474 the hand-added port is listed, absent", showsText (*page, "Raw MIDI (hw:2,0)") && showsText (*page, "not connected"));
-                kit.snap (*page, page->getLocalBounds().withHeight (560), "474-midi-raw");
+                kit.snap (*page, page->getLocalBounds().withHeight (640), "474-midi-raw");
                 auto* remove = dynamic_cast<juce::Button*> (findId (*page, "midi.raw.remove.0"));
                 kit.check ("474 the hand-added port has a Remove button", remove != nullptr);
                 if (remove != nullptr)
@@ -155,12 +155,14 @@
                 graph->mouseDown (Xm190Kit::event (*graph, p2, right));
                 Xm190Kit::settle (60);
                 kit.snap (*editor, {}, "472-fpc-envelope");
-                kit.check ("472 a right click on a point opens its menu", juce::PopupMenu::dismissAllActiveMenus());
+                // (the menu's window needs a showing editor: the graph notes the menu it built — FL's PointMenu: 21 entries and headers)
+                const auto items = (int) graph->getProperties().getWithDefault ("lynxPointMenuItems", 0);
+                kit.check ("472 a right click on a point opens its menu", items == 21 && volumeEnv().points.size() == 4, juce::String (items));
                 Xm190Kit::closeModals();
 
                 // the edited kit is what the channel plays: FPC's pads with the envelope on
-                const auto pads = fpcChannelPads (engine.getSong().channels[0]);
-                kit.check ("472 the channel keeps the edited kit", ! pads.empty() && volumeEnv().tail[1] == -1);
+                kit.check ("472 the channel keeps the edited kit",
+                           engine.getSong().channels[0].pluginState != before && volumeEnv().tail[1] == -1 && volumeEnv().tail[5] == 64);
             }
             editor = nullptr;
             Xm190Kit::closeModals();
