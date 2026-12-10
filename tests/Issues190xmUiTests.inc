@@ -125,3 +125,64 @@ TEST (issues190xm_422_area_tones_extra)
         listed = listed || item.id == "appearance.areaTones";
     CHECK (listed);
 }
+
+#include "core/MacUpdateSwap.h"
+#include <filesystem>
+#include <fstream>
+
+TEST (issues190xm_441_mac_swap_script_quotes_and_order)
+{
+    using namespace lynx::macupdate;
+    CHECK (shellQuote ("a b") == "'a b'");
+    CHECK (shellQuote ("it's") == "'it'\\''s'");
+    SwapPlan p;
+    p.pid = 42;
+    p.target = "/Applications/LYNX.app";
+    p.staged = stagedPathFor (p.target);
+    p.project = "/Users/me/My 'song'.lynx";
+    p.log = "/tmp/x.log";
+    const auto s = swapScript (p);
+    CHECK (p.staged == "/Applications/LYNX.app.update");
+    CHECK (s.find ("kill -0 42") != std::string::npos);
+    // waits, then moves the old app away before the new one comes in, then opens it with the project
+    const auto wait = s.find ("kill -0"), away = s.find ("mv '/Applications/LYNX.app' '/Applications/LYNX.app.old'"),
+               in = s.find ("mv '/Applications/LYNX.app.update' '/Applications/LYNX.app'"), open = s.find ("/usr/bin/open -n '/Applications/LYNX.app' --args '/Users/me/My '\\''song'\\''.lynx'");
+    CHECK (wait != std::string::npos && away != std::string::npos && in != std::string::npos && open != std::string::npos);
+    CHECK (wait < away && away < in && in < open);
+}
+
+#if ! defined(_WIN32)
+TEST (issues190xm_441_mac_swap_script_runs)
+{
+    namespace fs = std::filesystem;
+    using namespace lynx::macupdate;
+    const auto dir = fs::temp_directory_path() / "lynx190xm-swap";
+    fs::remove_all (dir);
+    fs::create_directories (dir / "LYNX.app");
+    fs::create_directories (dir / "LYNX.app.update");
+    std::ofstream (dir / "LYNX.app" / "v") << "old";
+    std::ofstream (dir / "LYNX.app.update" / "v") << "new";
+    SwapPlan p;
+    p.pid = 4194000; // (no such process: the script goes on at once)
+    p.target = (dir / "LYNX.app").string();
+    p.staged = stagedPathFor (p.target);
+    p.log = (dir / "swap.log").string();
+    p.openCommand = "echo opened";
+    std::ofstream (dir / "swap.sh") << swapScript (p);
+    CHECK (std::system (("/bin/sh " + shellQuote ((dir / "swap.sh").string())).c_str()) == 0);
+    std::string v, log;
+    std::getline (std::ifstream (dir / "LYNX.app" / "v"), v);
+    {
+        std::ifstream in (dir / "swap.log");
+        log.assign (std::istreambuf_iterator<char> (in), {});
+    }
+    CHECK (v == "new");
+    CHECK (! fs::exists (dir / "LYNX.app.update") && ! fs::exists (dir / "LYNX.app.old"));
+    CHECK (log.find ("swapped") != std::string::npos && log.find ("opened") != std::string::npos);
+    // no staged app: nothing moves
+    CHECK (std::system (("/bin/sh " + shellQuote ((dir / "swap.sh").string())).c_str()) != 0);
+    std::getline (std::ifstream (dir / "LYNX.app" / "v"), v);
+    CHECK (v == "new");
+    fs::remove_all (dir);
+}
+#endif

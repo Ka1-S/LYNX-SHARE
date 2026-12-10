@@ -1,4 +1,5 @@
 #include "ui/Updater.h"
+#include "ui/MacUpdateInstall.h" // (issue #441)
 #include "engine/SafeWrite.h"
 
 #include <atomic>
@@ -818,6 +819,69 @@ void appImageUpdate()
     });
 }
 
+// --- issue #441 (round 190xm): the macOS app updates in place (ui/MacUpdateInstall.h, core/MacUpdateSwap.h) ------------
+// The dmg (checked against SHA256SUMS.txt by downloadThen) is staged beside the installed app; "Restart now" asks to save,
+// then a detached script swaps the bundles once LYNX has ended and opens the new one with the project. When the app's
+// folder can't be written (an /Applications this user doesn't own) or staging fails, the dmg goes to Downloads as before.
+bool stageMacUpdate (const juce::File& dmg)
+{
+    if (flavour() != update::Flavour::macos || platform::testMode() || ! macupdate::canReplace (macupdate::installedApp()))
+        return false;
+    auto& c = controller();
+    c.progress = -1.0f;
+    c.setPhase (Phase::working);
+    log ("staging " + dmg.getFullPathName() + " beside " + macupdate::installedApp().getFullPathName());
+    const auto started = c.run ([&c, dmg] {
+        const auto staged = macupdate::stage (dmg, macupdate::installedApp(), [&c] { return c.isCancelled(); });
+        const auto cancelled = c.isCancelled();
+        c.post ([staged, dmg, cancelled] {
+            auto& ctl = controller();
+            if (staged.app != juce::File())
+            {
+                dmg.deleteFile(); // (staged: the dmg is not needed)
+                ctl.result = staged.app;
+                recordSwitch();
+                writeAppImageNote ({}, {}, false); // ("was updated to" after the restart; no old copy to offer)
+                ctl.setPhase (Phase::ready);
+                return;
+            }
+            if (cancelled)
+            {
+                ctl.setPhase (Phase::available);
+                return;
+            }
+            log ("staging failed (" + staged.error + "): the dmg stays in " + dmg.getParentDirectory().getFullPathName());
+            ctl.result = dmg;
+            recordSwitch();
+            ctl.setPhase (Phase::saved);
+            dmg.revealToUser();
+        });
+    });
+    if (! started)
+        c.setPhase (Phase::available);
+    return started;
+}
+
+void swapMacUpdate()
+{
+    auto& c = controller();
+    if (! c.host.confirmDiscard)
+        return;
+    c.host.confirmDiscard ([] {
+        auto& c = controller();
+        const auto project = c.host.currentProject ? c.host.currentProject() : juce::File();
+        juce::String error;
+        const auto logFile = platform::settingsFile ("update-swap.log");
+        if (! macupdate::startSwap (c.result, macupdate::installedApp(), project, logFile, error))
+        {
+            fail (error);
+            return;
+        }
+        log ("swap script started (" + logFile.getFullPathName() + ")");
+        juce::JUCEApplication::quit();
+    });
+}
+
 void startUpdate()
 {
     if (offline::enabled())
@@ -839,6 +903,8 @@ void startUpdate()
         case update::Method::downloadAndReveal:
             downloadsFolder().createDirectory();
             downloadThen (downloadsFolder(), [] (const juce::File& file) {
+                if (stageMacUpdate (file)) // issue #441 (round 190xm): the macOS app updates in place
+                    return;
                 controller().result = file;
                 recordSwitch();
                 controller().setPhase (Phase::saved);
@@ -865,6 +931,11 @@ void startUpdate()
 void readyAction()
 {
     auto& c = controller();
+    if (macupdate::isStaged (c.result)) // issue #441 (round 190xm)
+    {
+        swapMacUpdate();
+        return;
+    }
     if (update::methodFor (flavour()) == update::Method::runInstaller)
         installAndRestart (c.result);
     else
@@ -1335,7 +1406,8 @@ void UpdateBar::refresh()
             closeButton.setVisible (false);
             break;
         case Phase::working:
-            text = tr ("Updating the AppImage to LYNX SHARE {0}...", { v });
+            text = flavour() == update::Flavour::macos ? tr ("Preparing LYNX SHARE {0} to install...", { v }) // (issue #441)
+                                                       : tr ("Updating the AppImage to LYNX SHARE {0}...", { v });
             otherButton.setButtonText (tr ("Cancel"));
             otherButton.setVisible (true);
             closeButton.setVisible (false);
