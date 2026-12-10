@@ -8,6 +8,8 @@ namespace lynx
 {
 namespace
 {
+std::uint64_t windowsStamp = 0; // (round 190xm: toolWindowsStamp)
+
 class ToolWindow final : public juce::DocumentWindow
 {
 public:
@@ -16,9 +18,14 @@ public:
     {
         setUsingNativeTitleBar (true);
         all().add (this);
+        ++windowsStamp;
     }
 
-    ~ToolWindow() override { all().removeFirstMatchingValue (this); }
+    ~ToolWindow() override
+    {
+        all().removeFirstMatchingValue (this);
+        ++windowsStamp;
+    }
 
     void closeButtonPressed() override { closeSoon(); }
 
@@ -68,6 +75,7 @@ public:
         if (isActiveWindow())
             activateMainWindow();
         setVisible (false);
+        ++windowsStamp;
         juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<juce::Component> (this)] { delete safe.getComponent(); });
     }
 
@@ -161,4 +169,16 @@ juce::DocumentWindow* findToolWindow (const juce::String& key)
             return w;
     return nullptr;
 }
+
+bool closeToolWindow (const juce::String& key)
+{
+    if (auto* w = dynamic_cast<ToolWindow*> (findToolWindow (key)))
+    {
+        w->closeSoon();
+        return true;
+    }
+    return false;
+}
+
+std::uint64_t toolWindowsStamp() noexcept { return windowsStamp; }
 } // namespace lynx
