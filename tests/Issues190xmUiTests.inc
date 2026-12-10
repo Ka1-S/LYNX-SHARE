@@ -27,11 +27,15 @@ TEST (issues190xm_483_wildcards_numbers_and_unit_twins)
     CHECK (resolve ("$bitdepthunit", c) == "320kbps");
     c.bpm = 87.5;
     CHECK (resolve ("$bpmunit", c) == "87.5BPM");
-    // every twin is offered in the list, right after its number
+    // every twin is offered in the list next to its number (before or after: #392 keeps kHz right after Hz)
     int twins = 0;
-    for (std::size_t i = 1; i < std::size (wildcards); ++i)
+    const auto n = std::size (wildcards);
+    for (std::size_t i = 0; i < n; ++i)
         if (wildcards[i].token.size() > 4 && wildcards[i].token.substr (wildcards[i].token.size() - 4) == "unit")
-            twins += wildcards[i].token.substr (0, wildcards[i].token.size() - 4) == wildcards[i - 1].token;
+        {
+            const auto base = wildcards[i].token.substr (0, wildcards[i].token.size() - 4);
+            twins += (i > 0 && base == wildcards[i - 1].token) || (i + 1 < n && base == wildcards[i + 1].token);
+        }
     CHECK (twins == 4);
 }
 

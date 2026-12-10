@@ -9,6 +9,7 @@
 #include <thread>
 
 #include <juce_core/juce_core.h>
+#include "core/Utf8Path.h"
 
 #if JUCE_LINUX && JUCE_ALSA
  #include <alsa/asoundlib.h>
@@ -96,7 +97,7 @@ std::vector<std::pair<rawmidi::Address, std::string>> systemPorts()
     std::vector<std::string> entries;
     std::error_code ec;
     for (std::filesystem::directory_iterator it ("/dev/snd", ec), end; ! ec && it != end; it.increment (ec))
-        entries.push_back (it->path().filename().string());
+        entries.push_back (upath::toUtf8 (it->path().filename()));
     for (const auto& a : rawmidi::portsIn (entries))
         out.push_back ({ a, cardName (a.card) });
 #endif

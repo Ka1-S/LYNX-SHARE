@@ -47,8 +47,8 @@ inline constexpr Wildcard wildcards[] = {
     { "$bpm", TR_NOOP ("Tempo (BPM)"), "128" },
     { "$bpmunit", TR_NOOP ("Tempo with its unit"), "128BPM" },
     { "$key", TR_NOOP ("Project key"), "A minor" },
-    { "$samplerate", TR_NOOP ("Sample rate (Hz)"), "48000" },
-    { "$samplerateunit", TR_NOOP ("Sample rate with its unit (Hz)"), "48000Hz" },
+    { "$samplerateunit", TR_NOOP ("Sample rate with its unit (Hz)"), "48000Hz" }, // (#483: the twins sit next to their numbers,
+    { "$samplerate", TR_NOOP ("Sample rate (Hz)"), "48000" },                         //  and #392's kHz right after the Hz one)
     { "$sampleratekhz", TR_NOOP ("Sample rate (kHz)"), "48" }, // (issue #392: 44.1, 48, 88.2, 96)
     { "$sampleratekhzunit", TR_NOOP ("Sample rate with its unit (kHz)"), "48kHz" },
     { "$bitdepth", TR_NOOP ("Bit depth or bitrate"), "24" },
