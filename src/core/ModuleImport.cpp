@@ -1084,12 +1084,12 @@ std::optional<Song> importModule (const std::vector<std::uint8_t>& bytes, const 
         return fail ("not a module LYNX can read (.mod, .xm, .s3m, .it)");
     Context ctx;
     if (xmp_load_module_from_memory (ctx.c, bytes.data(), (long) bytes.size()) != 0)
-        return fail ("not a module LYNX can read (.mod, .xm, .s3m, .it), or a damaged one");
+        return fail ("this module is damaged or not a module LYNX can read (.mod, .xm, .s3m, .it); try opening it in OpenMPT and saving it again");
     ctx.loaded = true;
     xmp_module_info info {};
     xmp_get_module_info (ctx.c, &info);
     if (info.mod == nullptr || info.mod->chn <= 0)
-        return fail ("the module has no channels");
+        return fail ("this module is damaged: it has no channels; try opening it in OpenMPT and saving it again");
     const auto& mod = *info.mod;
     auto* report = options.report;
     ModuleImportSummary summary;

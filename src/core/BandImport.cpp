@@ -451,6 +451,12 @@ std::optional<Song> importBandPackage (const BandImportOptions& options, std::st
     // the name the user gave the file (GarageBand for iOS keeps "My Song N" as the summary's title)
     if (auto name = stemOf (folder); ! name.empty())
         project->title = name;
-    return importBand (*project, options);
+    // round 190xp (audit 0.1.35 G-band): song data that walks but yields no track LYNX can read (14 of 25 damaged files:
+    // truncated, garbage, wrong chunk sizes) opened as an empty song without a word; refused, with a next step
+    auto imported = importBand (*project, options);
+    if (imported.channels.empty() && imported.playlist.empty())
+        return fail ("the GarageBand song data is damaged or in a layout LYNX cannot read: no track could be read. Open the "
+                     "project in GarageBand and save it again, or export its tracks as audio files");
+    return imported;
 }
 } // namespace lynx
