@@ -27304,7 +27304,10 @@ private:
                     }
             }
 
-            if (input.hasFileExtension ("flp;als;mod;xm;s3m;it;mmp;mmpz")) // a Live set opens through the same import (round 182b); a module too (190nw)
+            // a Live set opens through the same import (round 182b); a module too (190nw). Round 190xu: every project File ›
+            // Open imports (MainComponent::openFile's list: .flm, .dawproject, .blx and a .band package as well); before,
+            // a .dawproject went to the .lynx reader and the export ended with code 1
+            if (input.hasFileExtension ("flp;als;flm;songtmpl;dawproject;blx;mod;xm;s3m;it;mmp;mmpz") || lynx::ProjectPackage::garageBandPackage (input) == input)
                 ok = loader.importFlpFile (input, error);
             else if (auto song = lynx::ProjectFile::load (input, error))
             {
@@ -27447,6 +27450,10 @@ private:
 
         report << "result=" << (ok ? "OK" : "ERROR " + error) << "\n";
         juce::File (outputPath + ".txt").replaceWithText (report);
+        // round 190xu: a failed export says why on stderr too (before, only <output>.txt held it: exit code 1, no message)
+        if (! ok)
+            std::fprintf (stderr, "LYNX --export: %s could not be exported: %s (report: %s.txt)\n", inputPath.toRawUTF8(),
+                          (error.isNotEmpty() ? error : juce::String ("unknown error")).toRawUTF8(), outputPath.toRawUTF8());
         setApplicationReturnValue (ok ? 0 : 1);
         quit();
     }
