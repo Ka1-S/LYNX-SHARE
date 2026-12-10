@@ -14212,3 +14212,6 @@ countries: tr
 "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync" = "{0}, LYNX SHARE {1} kullanıyor: Diptych efektinin eşit kalması için güncelleyin"
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "Ev sahibi LYNX SHARE {0} kullanıyor: Diptych efektinin eşit kalması için ev sahibinden güncellemesini isteyin"
 "The Diptych effect is missing there too." = "Diptych efekti orada da yok."
+
+# --- round 190xu: a save whose copy of the replaced version failed (audit J-saveSafety 1336)
+"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}. Proje kaydedildi, ancak önceki sürümünün kopyası eksik; daha eski yedekler korunuyor."

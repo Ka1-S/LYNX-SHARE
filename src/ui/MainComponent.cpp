@@ -12433,8 +12433,8 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
     juce::Thread::launch ([job, copy, layout = std::move (layout), safe = juce::Component::SafePointer<MainComponent> (this)]() mutable {
         if (job->backup != juce::File())
         {
-            juce::String why; // (a copy that fails keeps the older backups: no rotation, as before)
-            job->backupOk = safewrite::copyFile (job->file, job->backup, why);
+            // (a copy that fails keeps the older backups: no rotation, as before; finishSave says so, round 190xu)
+            job->backupOk = safewrite::copyFile (job->file, job->backup, job->backupError);
         }
         job->ok = ProjectFile::save (*copy, job->file, job->error, layout);
         copy.reset(); // (the song's copy is freed here, not on the message thread)
@@ -12468,6 +12468,19 @@ void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
         engine.markModified(); // (not on disk: Save changes? asks again)
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save"), job->error);
         return;
+    }
+    // round 190xu (audit J-saveSafety row 1336): the copy of the version this save replaced could not be written. The
+    // project itself is saved; say so once, as a failed autosave does, instead of losing the copy silently
+    if (job->backup != juce::File() && ! job->backupOk)
+    {
+        ui::Notice n;
+        n.kind = ui::Notice::Kind::problem;
+        n.id = "save.copyFailed";
+        n.text = tr ("The backup copy could not be written");
+        n.detail = trKeys ("{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept.",
+                           { (job->backupError.isNotEmpty() ? job->backupError : job->backup.getFullPathName()).trimCharactersAtEnd (".") });
+        n.holdMs = 10 * 60 * 1000;
+        ui::notify (std::move (n));
     }
     if (job->onSaved)
         job->onSaved();

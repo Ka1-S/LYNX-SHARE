@@ -719,7 +719,7 @@ private:
         juce::String stem;       // the backups' name (rotated once the copy is good)
         std::function<void()> onSaved; // message thread, after a good write
         bool ok = false, backupOk = false, finished = false;
-        juce::String error;
+        juce::String error, backupError; // (backupError: why the copy failed; round 190xu, audit J-saveSafety row 1336)
         juce::WaitableEvent written { true }; // (manual reset: it stays signalled once the file is written)
     };
     std::shared_ptr<SaveJob> pendingSave;
