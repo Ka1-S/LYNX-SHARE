@@ -380,8 +380,10 @@
             const auto rightClick = [&] (juce::Point<int> p) {
                 playlist.mouseDown (Xm190Kit::event (playlist, p, right));
                 playlist.mouseUp (Xm190Kit::event (playlist, p, {}));
-                Xm190Kit::settle (30);
+                // (the menu's window is made in the press; asked at once: on a bare X server a menu opened while the app
+                // is not yet the foreground one closes itself in its first timer tick)
                 const auto menu = juce::PopupMenu::dismissAllActiveMenus();
+                Xm190Kit::settle (30);
                 Xm190Kit::closeModals();
                 return menu;
             };
