@@ -229,7 +229,7 @@ struct RackState
     int crossfaderAutomation = -1; // round 190kc: Live's crossfader automation, if any
     bool tempoMap = false;    // the tempo moves while playing (tempo automation or pattern Tempo events, core/TempoMap.h)
     // round 190wv: the playlist indices of the clips tempoAt reads (tempomap::tempoClips), for the tick-by-tick tempo of
-    // Song::tempoRev 1 (RackRenderer::planTempoSegments); empty otherwise
+    // Song::tempoRev 1 (RackRenderer::planTempoSegments) and (round 190xz) each block's tempo; empty without a tempo map
     std::vector<int> tempoClipIndex;
 
     // PDC: per-edge delays (nullptr = no delay) and the latencies used to build the plan.

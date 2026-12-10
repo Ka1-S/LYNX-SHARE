@@ -2764,7 +2764,7 @@ void RackState::buildAutomationTables()
     // the tempo can move while playing: tempo automation or FL's pattern Tempo events (issue #86)
     tempoMap = tempoAutomation >= 0 || tempomap::hasTempoEvents (song);
     tempoClipIndex.clear();
-    if (tempoMap && song.tempoRev >= 1)
+    if (tempoMap) // (round 190xz: every tempoRev: the block's own tempo reads it too, RackRenderer::process)
         for (const auto* c : tempomap::tempoClips (song))
             tempoClipIndex.push_back ((int) (c - song.playlist.vec().data()));
 
@@ -6030,7 +6030,11 @@ void RackRenderer::process (const RackState* state,
     {
         const auto songMode = state->song.mode == PlayMode::song;
         const auto length = (double) std::max<std::int64_t> (1, state->schedule.songLength);
-        ownBpm = tempomap::tempoAt (state->song, songMode ? linearSongTick (liveInput, startTick, length) : std::max (0.0, startTick));
+        // round 190xz (audit P8): over the snapshot's tempo clips only (tempomap::tempoAtIn over tempomap::tempoClips is
+        // tempoAt); tempoAt read every playlist clip at every block: ~10,000 instructions a block in Thief (1,495 clips)
+        const auto at = songMode ? linearSongTick (liveInput, startTick, length) : std::max (0.0, startTick);
+        ownBpm = songMode ? tempomap::tempoAtIn (state->song, TempoClipsView { &state->song.playlist.vec(), &state->tempoClipIndex }, at)
+                          : tempomap::tempoAt (state->song, at);
     }
     bpm = (tempoOverride > 0.0 ? tempoOverride : ownBpm) * playSpeed; // (round 190mp: FL's Half speed)
     // round 190wv (W4 E-tempoMap): from Song::tempoRev 1 the moving tempo holds over each FL tick, not over the block
