@@ -8,7 +8,8 @@
 //  - Cache: results kept per file (path + size + modification time), shared by the Browser and the drop paths, so a file
 //    is analysed once per session; the analysis itself runs on a worker thread (the UI's job), never on idle.
 // The detectors are LYNX's own implementations of published methods (references at each function in LoopAnalysis.cpp);
-// keyfollow::detectKey and tempodetect::detect stay as they are (FL's "Detect tempo" dialog and Auto-warp use them).
+// round 190xh: keyfollow::detectKey is this detectKey (one rule for every loop path); tempodetect::detect is the new
+// candidate model (the "Detect tempo" dialog, Auto-warp), the octave rule here keeps tempodetect::detectLegacy.
 
 #include <atomic>
 #include <condition_variable>
