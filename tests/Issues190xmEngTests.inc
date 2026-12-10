@@ -408,9 +408,18 @@ TEST (xm190eng_493_split_and_undo_while_playing_never_play_twice)
                     current = std::move (st2);
                 }
             }
-            const auto position = k * block * tps;
+            // (the position as the device callback carries it: block after block, as render-ahead foresees it; k * block * tps
+            // drifts from that by rounding and render-ahead then drops what it rendered ahead)
+            const auto position = cb.position;
+            cb.position += block * tps;
             if (ahead)
+            {
+                const auto flushes = rig.ahead.stats().flushes.load(), drains = rig.ahead.stats().drains.load();
                 rig.block (cb, position, block, tps, l.data(), r.data(), true);
+                if (std::getenv ("XM190ENG_VERBOSE") != nullptr && (rig.ahead.stats().flushes.load() != flushes || rig.ahead.stats().drains.load() != drains))
+                    std::printf ("    block %d (%.2f s): flushes %d drains %d\n", k, k * block / 44100.0, (int) rig.ahead.stats().flushes.load(),
+                                 (int) rig.ahead.stats().drains.load());
+            }
             else
                 plain.process (current.get(), true, position, block, l.data(), r.data());
             outL.insert (outL.end(), l.begin(), l.end());
