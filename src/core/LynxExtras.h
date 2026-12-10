@@ -458,7 +458,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:cloneKeepsNames" },
     // issue #422 (round 190xm, ui/Theme.h colour::areas): visual only, on by default
     { "appearance.areaTones", TR_NOOP ("Appearance"), TR_NOOP ("Each area keeps a tone of its own (LYNX)"),
-      TR_NOOP ("The top bar gets a baked-in band, the Browser a slightly deeper, cooler tint behind its names and the Mixer a deeper well with a lit top edge, so the areas stand apart. Worked out from the theme's colors. Off: one surface everywhere."),
+      TR_NOOP ("The top bar gets a baked-in band, the Browser a slightly deeper, cooler tint behind its names and the Mixer a deeper well with a lit top edge, so the areas stand apart. Worked out from the theme's colors. Off: one surface everywhere. Its only switch is here."),
       "ui-options.txt:areaTones" },
     // issues #376 / #377 (round 190xm, core/ClipCues.h): visual only, on by default
     { "playlist.channelVolumeCue", TR_NOOP ("Playlist"), TR_NOOP ("Clips say when their channel is at -inf dB (LYNX)"),

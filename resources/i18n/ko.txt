@@ -14241,7 +14241,7 @@ countries: kr
 "Show a Mixer solo that no Playlist track shows (LYNX)" = "어떤 플레이리스트 트랙에도 보이지 않는 믹서 솔로 표시 (LYNX)"
 "Solo in the Mixer: {0}" = "믹서에서 솔로: {0}"
 "Tempo with its unit" = "단위가 붙은 템포"
-"The top bar gets a baked-in band, the Browser a slightly deeper, cooler tint behind its names and the Mixer a deeper well with a lit top edge, so the areas stand apart. Worked out from the theme's colors. Off: one surface everywhere." = "상단 바에는 안으로 들어간 띠, 브라우저에는 이름 뒤에 조금 더 깊고 차가운 색조, 믹서에는 위쪽 가장자리가 밝은 더 깊은 홈이 생겨 영역이 구분됩니다. 테마 색상으로 계산합니다. 끄면 모든 곳이 한 면입니다."
+"The top bar gets a baked-in band, the Browser a slightly deeper, cooler tint behind its names and the Mixer a deeper well with a lit top edge, so the areas stand apart. Worked out from the theme's colors. Off: one surface everywhere. Its only switch is here." = "상단 바에는 안으로 들어간 띠, 브라우저에는 이름 뒤에 조금 더 깊고 차가운 색조, 믹서에는 위쪽 가장자리가 밝은 더 깊은 홈이 생겨 영역이 구분됩니다. 테마 색상으로 계산합니다. 끄면 모든 곳이 한 면입니다. 스위치는 여기에만 있습니다."
 "When an insert is soloed in the Mixer and no Playlist track is linked to it, a tag in the Playlist's top-right corner names it: everything else is silent. FL Studio has no such tag. Its only switch is here." = "믹서에서 인서트가 솔로이고 거기에 연결된 플레이리스트 트랙이 없으면, 플레이리스트 오른쪽 위의 태그가 그 이름을 보여 줍니다: 나머지는 모두 무음입니다. FL Studio에는 이 태그가 없습니다. 스위치는 여기에만 있습니다."
 "Working time counts only while you work (LYNX)" = "작업 시간은 작업하는 동안만 계산 (LYNX)"
 "Start page: the recent projects and templates (press again to close)" = "시작 페이지: 최근 프로젝트와 템플릿 (다시 누르면 닫힘)"
