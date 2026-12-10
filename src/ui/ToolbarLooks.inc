@@ -934,11 +934,7 @@ void MainComponent::paintLookToolbar (juce::Graphics& g)
     }
     else
     {
-        if (colour::areas::tones) // issue #422 (round 190xm): the top bar's baked-in band
-            g.setGradientFill (juce::ColourGradient::vertical (colour::areas::toolbarTop(), (float) bar.getY(), colour::areas::toolbarFoot(), (float) bar.getBottom()));
-        else
-            g.setColour (colour::bg3);
-        g.fillRect (bar);
+        colour::areas::fillToolbarBand (g, bar); // issue #422 (round 190xm): the top bar's baked-in band
         g.setColour (colour::border);
         g.fillRect (bar.withHeight (1).withY (bar.getBottom() - 1));
         // BandLab's capsules: bg4, fully round, 1 px darker lines between the segments (SG-1)

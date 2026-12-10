@@ -119,6 +119,24 @@ inline juce::Colour toolbarTop() { return tones ? bg3.brighter (0.06f) : bg3; }
 inline juce::Colour toolbarFoot() { return tones ? bg3.darker (0.18f) : bg3; }
 inline juce::Colour mixer() { return tones ? bg1.darker (0.22f) : bg1; }
 inline juce::Colour mixerEdge() { return bg5; } // (the lit top edge, drawn only with the tones)
+// The top bar's band: a vertical gradient is one colour a row, so it is filled as solid rows (a solid fill costs a fraction
+// of JUCE's per-pixel gradient fill over the full-width bar: the paint gate measured that at +5..13 % a frame). Off: bg3.
+inline void fillToolbarBand (juce::Graphics& g, juce::Rectangle<int> bar)
+{
+    if (! tones || bar.getHeight() <= 1)
+    {
+        g.setColour (bg3);
+        g.fillRect (bar);
+        return;
+    }
+    const auto top = toolbarTop(), foot = toolbarFoot();
+    const auto rows = bar.getHeight();
+    for (int y = 0; y < rows; ++y)
+    {
+        g.setColour (top.interpolatedWith (foot, ((float) y + 0.5f) / (float) rows));
+        g.fillRect (bar.getX(), bar.getY() + y, bar.getWidth(), 1);
+    }
+}
 } // namespace colour::areas
 
 // User themes (round 162d): the tokens above hold LYNX's built-in look until a theme replaces them (ui/ThemeSettings.h

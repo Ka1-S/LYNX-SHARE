@@ -1576,11 +1576,7 @@ void MainComponent::paint (juce::Graphics& g)
 
     // the toolbar: one band, its panels separated by hairlines
     const auto bar = juce::Rectangle<int> (0, 0, getWidth(), toolbarHeight);
-    if (colour::areas::tones) // issue #422 (round 190xm): the top bar's baked-in band
-        g.setGradientFill (juce::ColourGradient::vertical (colour::areas::toolbarTop(), (float) bar.getY(), colour::areas::toolbarFoot(), (float) bar.getBottom()));
-    else
-        g.setColour (colour::bg3);
-    g.fillRect (bar);
+    colour::areas::fillToolbarBand (g, bar); // issue #422 (round 190xm): the top bar's baked-in band
     g.setColour (colour::border);
     g.fillRect (bar.withHeight (1).withY (bar.getBottom() - 1));
 
