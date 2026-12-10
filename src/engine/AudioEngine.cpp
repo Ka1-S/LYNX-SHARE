@@ -2,6 +2,7 @@
 #include "platform/CrashGuard.h" // round 190rp: session steps around the device open
 #include "engine/DeviceGuard.h" // round 190rp: bounded device opens
 #include "engine/SafeWrite.h"
+#include "engine/RawMidiInput.h" // issue #474 (round 190xm)
 #include <cstring> // (round 190nw: the module import's sample files)
 #include "core/AutomationModes.h" // round 190pa (P21)
 #include "core/History.h" // (keepProjectClock: round 190re)
@@ -884,6 +885,12 @@ void AudioEngine::openMidiDevices()
                 deviceManager.setDefaultMidiOutputDevice (out.identifier);
                 break;
             }
+    // issue #474 (round 190xm): LYNX's raw MIDI inputs (Linux), opened with the others by enableAllMidiInputs
+    if (rawMidi == nullptr)
+        rawMidi = std::make_unique<RawMidiInputs> ([this] (const std::string& name, const juce::MidiMessage& m) {
+            const juce::SpinLock::ScopedLockType lock (midiInputLock);
+            handleMidiInput (nullptr, name, m, true);
+        });
     enableAllMidiInputs();
     configureMidiOutputs();
     midiSync.sendAllNotesOff(); // FL's "Send all notes off": on init and after a render
@@ -949,6 +956,7 @@ AudioEngine::~AudioEngine()
     mark ("quit:   engine: previews, racks, takes, record thread");
     prefetcher = nullptr;
     midiDevicesChanged = {};
+    rawMidi = nullptr; // (issue #474: its readers stop before the queues they feed go)
     deviceStateSaver = nullptr;
     deviceManager.removeMidiInputDeviceCallback ({}, this);
     deviceManager.removeAudioCallback (this);
@@ -3351,10 +3359,11 @@ void AudioEngine::setInsertRecordDryToo (int track, bool on)
 
 void AudioEngine::handleIncomingMidiMessage (juce::MidiInput* source, const juce::MidiMessage& m)
 {
+    const juce::SpinLock::ScopedLockType lock (midiInputLock); // (issue #474: the raw ports' readers are MIDI threads too)
     handleMidiInput (source, source != nullptr ? source->getName().toStdString() : std::string(), m);
 }
 
-void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& deviceName, const juce::MidiMessage& m)
+void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& deviceName, const juce::MidiMessage& m, bool rawPort)
 {
     // MIDI thread: queues and atomics only (and a short copy of the device settings)
     prefs::MidiInputPrefs device;
@@ -3390,7 +3399,8 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
         return;
 
     // the external clock LYNX follows (round 165f): clock, start / stop / continue, song position
-    if (m.getRawDataSize() > 0 && (m.getRawData()[0] >= 0xf2) && source != nullptr && midiSync.handleInput (source->getName(), m))
+    if (m.getRawDataSize() > 0 && (m.getRawData()[0] >= 0xf2) && (source != nullptr || rawPort)
+        && midiSync.handleInput (source != nullptr ? source->getName() : juce::String::fromUTF8 (deviceName.c_str()), m))
         return;
 
     midiActivity.fetch_add (1, std::memory_order_relaxed); // the toolbar's MIDI input light
@@ -3705,21 +3715,42 @@ void AudioEngine::enableAllMidiInputs()
         if (deviceManager.isMidiInputDeviceEnabled (device.identifier))
             open.push_back (device.identifier.toStdString());
     }
+    // issue #474 (round 190xm): LYNX's raw MIDI ports (ids "raw:hw:X,Y") go through the same plan
+    const auto rawPorts = getRawMidiPorts();
+    for (const auto& port : rawPorts)
+    {
+        const auto id = RawMidiInputs::idOf (port);
+        available.push_back ({ id, port.name });
+        if (rawMidi != nullptr && rawMidi->isOpen (id))
+            open.push_back (id);
+    }
+    const auto isOpenNow = [this] (const std::string& id) {
+        return RawMidiInputs::isRawId (id) ? rawMidi != nullptr && rawMidi->isOpen (id) : deviceManager.isMidiInputDeviceEnabled (juce::String (id));
+    };
+    const auto setOpen = [this, &rawPorts] (const std::string& id, bool on) {
+        if (! RawMidiInputs::isRawId (id))
+            deviceManager.setMidiInputDeviceEnabled (juce::String (id), on);
+        else if (rawMidi != nullptr && ! on)
+            rawMidi->close (id);
+        else if (rawMidi != nullptr)
+            for (const auto& port : rawPorts)
+                if (RawMidiInputs::idOf (port) == id)
+                    rawMidi->open (port);
+    };
     // round 190gh (B8): an input that was open and is no longer listed (unplugged) is closed at once
     for (const auto& id : lastMidiInputIds)
-        if (std::none_of (available.begin(), available.end(), [&id] (const prefs::MidiPort& p) { return p.id == id; })
-            && deviceManager.isMidiInputDeviceEnabled (juce::String (id)))
+        if (std::none_of (available.begin(), available.end(), [&id] (const prefs::MidiPort& p) { return p.id == id; }) && isOpenNow (id))
             open.push_back (id);
 
     const auto plan = prefs::planMidiInputs (midiPrefs, available, lastMidiInputIds, open);
     for (const auto* list : { &plan.close, &plan.gone })
         for (const auto& id : *list)
-            deviceManager.setMidiInputDeviceEnabled (juce::String (id), false);
+            setOpen (id, false);
     for (const auto& id : plan.reopen) // it went away and came back: the old handle may be dead
-        deviceManager.setMidiInputDeviceEnabled (juce::String (id), false);
+        setOpen (id, false);
     for (const auto* list : { &plan.reopen, &plan.open })
         for (const auto& id : *list)
-            deviceManager.setMidiInputDeviceEnabled (juce::String (id), true);
+            setOpen (id, true);
 
     lastMidiInputIds.clear();
     for (const auto& port : available)
@@ -3784,7 +3815,35 @@ void AudioEngine::reconnectMidiInputs()
     for (const auto& device : juce::MidiInput::getAvailableDevices())
         if (deviceManager.isMidiInputDeviceEnabled (device.identifier))
             deviceManager.setMidiInputDeviceEnabled (device.identifier, false);
+    if (rawMidi != nullptr) // (issue #474: the raw ports too)
+        rawMidi->closeAll();
     enableAllMidiInputs();
+}
+
+std::vector<rawmidi::Port> AudioEngine::getRawMidiPorts() const
+{
+    return RawMidiInputs::list (midiPrefs.rawInputs, midiPrefs.rawAlways);
+}
+
+rawmidi::Error AudioEngine::getRawMidiError (const std::string& name) const
+{
+    return rawMidi != nullptr ? rawMidi->error (name) : rawmidi::Error::none;
+}
+
+void AudioEngine::standInRawMidi (std::function<std::vector<std::pair<rawmidi::Address, std::string>>()> ports, std::function<bool()> sequencer)
+{
+    RawMidiInputs::stand().ports = std::move (ports);
+    RawMidiInputs::stand().sequencer = std::move (sequencer);
+}
+
+juce::StringArray AudioEngine::getMidiInputNames() const
+{
+    juce::StringArray names;
+    for (const auto& d : juce::MidiInput::getAvailableDevices())
+        names.add (d.name);
+    for (const auto& port : getRawMidiPorts())
+        names.addIfNotAlreadyThere (juce::String::fromUTF8 (port.name.c_str()));
+    return names;
 }
 
 void AudioEngine::configureMidiOutputs()
@@ -3932,6 +3991,9 @@ juce::StringArray AudioEngine::getActiveMidiInputs() const
     for (const auto& device : juce::MidiInput::getAvailableDevices())
         if (deviceManager.isMidiInputDeviceEnabled (device.identifier))
             names.add (device.name);
+    if (rawMidi != nullptr) // (issue #474)
+        for (const auto& name : rawMidi->openNames())
+            names.add (juce::String::fromUTF8 (name.c_str()));
 
     return names;
 }

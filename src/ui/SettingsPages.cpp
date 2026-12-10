@@ -26,6 +26,7 @@
 #include "core/ToolbarLayout.h"
 #include "engine/AudioEngine.h"
 #include "engine/PluginHost.h"
+#include "engine/RawMidiInput.h" // issue #474 (round 190xm)
 #include "platform/LinuxRealtime.h"
 #include "ui/AutomationUi.h"
 #include "ui/DetailView.h"
@@ -2199,6 +2200,7 @@ public:
             folder.revealToUser();
         };
         add (profilesFolder);
+        buildRawSection();
 
         styleLabel (velocityLabel, tr ("Velocity"));
         velocityBox.addItem (tr ("As played"), 1);
@@ -2374,6 +2376,26 @@ private:
             buttons.removeFromLeft (8);
             profilesFolder.setBounds (buttons.removeFromLeft (210));
         }
+        if (rawShown) // issue #474: raw MIDI ports (Linux)
+        {
+            auto row = r.row (rawLabel, 0);
+            rawAdd.setBounds (row.removeFromRight (std::max (150, rawAdd.getBestWidthForHeight (row.getHeight()))));
+            row.removeFromRight (8);
+            rawField.setBounds (row.withWidth (std::min (row.getWidth(), 260)));
+            for (std::size_t i = 0; i < rawManualLabels.size(); ++i)
+            {
+                auto line = r.indented (26);
+                rawRemoveButtons[i]->setBounds (line.removeFromRight (90).reduced (0, 1));
+                line.removeFromRight (8);
+                rawManualLabels[i]->setBounds (line);
+            }
+            if (rawMessage.getText().isNotEmpty())
+                rawMessage.setBounds (r.indentedNote (rawMessage, 16));
+            else
+                rawMessage.setBounds ({});
+            rawAlways.setBounds (r.full (24));
+            rawNote.setBounds (r.note (rawNote, 32));
+        }
 
         r.section (outputsTitle);
         outputsNote.setBounds (r.note (outputsNote, 32, 4));
@@ -2473,10 +2495,14 @@ private:
         rows.clear();
         juce::StringArray names;
         if (persistent)
-            for (const auto& d : juce::MidiInput::getAvailableDevices())
-                names.add (d.name);
+            names = engine.getMidiInputNames(); // (issue #474: the system's devices, then the raw MIDI ports)
         else
+        {
             names = sampleDevices;
+            if (RawMidiInputs::stand().ports) // (the round 190xm check's stand-in raw ports)
+                for (const auto& port : engine.getRawMidiPorts())
+                    names.addIfNotAlreadyThere (juce::String::fromUTF8 (port.name.c_str()));
+        }
         if (persistent && demo::active()) // round 190pl: --demo's virtual input (midi.input plays it), listed as a device
             names.addIfNotAlreadyThere (demo::virtualKeyboardName());
 
@@ -2506,6 +2532,9 @@ private:
                 const auto output = persistent ? controllers.outputOf (name.toStdString()) : sampleFeedback (name);
                 types.status = output.empty() ? tr ("No output port for its lights and display") : tr ("Feedback to {0}", { juce::String::fromUTF8 (output.c_str()) });
             }
+            // issue #474: a raw MIDI port that did not open says why (busy: another program holds it)
+            if (const auto why = rawErrorText (engine.getRawMidiError (name.toStdString())); settings.enabled && why.isNotEmpty())
+                types.status = why;
             auto row = std::make_unique<MidiInputRow> (name, settings, channels, types,
                                                        [this] (const prefs::MidiInputPrefs& in) {
                                                            auto p = engine.getMidiPrefs();
@@ -2526,6 +2555,7 @@ private:
             rows.push_back (std::move (row));
         }
         noDevices.setVisible (rows.empty());
+        rebuildRawList();
 
         // the clock input list: off, then the inputs (a saved one missing now stays listed)
         clockInputs = names;
@@ -2703,6 +2733,120 @@ private:
     juce::ToggleButton pickup, footPedal, gamepadToggle;
     juce::Label gamepadNote;
     juce::ListBox links;
+
+    // ---- issue #474 (round 190xm): raw MIDI ports on Linux (engine/RawMidiInput.h). When ALSA's sequencer is missing
+    // (Armbian's kernel) the /dev/snd/midiC*D* ports are listed among the input devices by themselves; a port can be
+    // added by hand (hw:1,0 or /dev/snd/midiC1D0, as LMMS's "ALSA Raw-MIDI" device field), and "Always list" shows the
+    // raw ports beside the sequencer's devices too. LYNX's own addition: FL has no Linux build.
+    bool rawShown = RawMidiInputs::supported() || (bool) RawMidiInputs::stand().ports;
+    juce::Label rawLabel, rawNote, rawMessage;
+    juce::TextEditor rawField;
+    juce::TextButton rawAdd { tr ("Add raw device") };
+    juce::ToggleButton rawAlways;
+    std::vector<std::unique_ptr<juce::Label>> rawManualLabels;
+    std::vector<std::unique_ptr<juce::TextButton>> rawRemoveButtons;
+
+    static juce::String rawErrorText (rawmidi::Error e)
+    {
+        switch (e)
+        {
+            case rawmidi::Error::busy: return tr ("Busy: another program is using this port. Close it, then click Refresh device list.");
+            case rawmidi::Error::notFound: return tr ("Not found: check the card and device numbers (ls /dev/snd/midi*).");
+            case rawmidi::Error::permission: return tr ("No permission: add your user to the \"audio\" group, then log in again.");
+            case rawmidi::Error::other: return tr ("This port could not be opened.");
+            case rawmidi::Error::none: break;
+        }
+        return {};
+    }
+
+    void buildRawSection()
+    {
+        if (! rawShown)
+            return;
+        for (auto* c : std::initializer_list<juce::Component*> { &rawLabel, &rawNote, &rawMessage, &rawField, &rawAdd, &rawAlways })
+            add (*c);
+        styleLabel (rawLabel, tr ("Raw MIDI port"));
+        styleEditor (rawField);
+        rawField.setTextToShowWhenEmpty ("hw:1,0", theme::colour::textDisabled);
+        rawField.setTooltip (tr ("A raw MIDI port: hw:card,device (such as hw:1,0) or its device file (/dev/snd/midiC1D0)"));
+        rawField.onReturnKey = [this] { addRawPort(); };
+        rawField.setComponentID ("midi.raw.field");
+        rawAdd.setComponentID ("midi.raw.add");
+        rawAdd.setTooltip (rawField.getTooltip());
+        rawAdd.onClick = [this] { addRawPort(); };
+        styleNote (rawMessage, {});
+        styleToggle (rawAlways, tr ("Always list raw MIDI ports"));
+        rawAlways.setComponentID ("midi.raw.always");
+        rawAlways.onClick = [this] {
+            if (loading)
+                return;
+            auto p = engine.getMidiPrefs();
+            p.rawAlways = rawAlways.getToggleState();
+            set (p);
+            rebuildInputs();
+        };
+        styleNote (rawNote, tr ("Linux: without ALSA's sequencer (no /dev/snd/seq, as on some ARM boards) the raw ports are listed above by "
+                                "themselves. A raw port works in one program at a time: close the other program first."));
+        rawLabel.getProperties().set ("lynxSearchText", "raw MIDI ALSA rawmidi hw:1,0 /dev/snd/midi Armbian sequencer");
+    }
+
+    void addRawPort()
+    {
+        auto p = engine.getMidiPrefs();
+        const auto text = rawField.getText().trim().toStdString();
+        if (! rawmidi::parse (text))
+            rawMessage.setText (tr ("Not a raw MIDI port: type hw:1,0 or /dev/snd/midiC1D0."), juce::dontSendNotification);
+        else if (! rawmidi::addManual (p.rawInputs, text))
+            rawMessage.setText (tr ("{0} is listed already.", { juce::String (rawmidi::alsaName (*rawmidi::parse (text))) }), juce::dontSendNotification);
+        else
+        {
+            rawMessage.setText ({}, juce::dontSendNotification);
+            rawField.clear();
+            set (p);
+        }
+        rebuildInputs();
+    }
+
+    // the hand-added ports, each with its state and a Remove button
+    void rebuildRawList()
+    {
+        if (! rawShown)
+            return;
+        rawManualLabels.clear();
+        rawRemoveButtons.clear();
+        rawAlways.setToggleState (engine.getMidiPrefs().rawAlways, juce::dontSendNotification);
+        const auto ports = engine.getRawMidiPorts();
+        for (const auto& text : engine.getMidiPrefs().rawInputs)
+        {
+            const auto address = rawmidi::parse (text);
+            juce::String state = tr ("listed above");
+            for (const auto& port : ports)
+                if (address && port.address.card == address->card && port.address.device == address->device)
+                {
+                    if (! port.present)
+                        state = tr ("not connected");
+                    if (const auto why = rawErrorText (engine.getRawMidiError (port.name)); why.isNotEmpty())
+                        state = why;
+                }
+            auto label = std::make_unique<juce::Label>();
+            styleLabel (*label, juce::String::fromUTF8 (text.c_str()) + juce::String::fromUTF8 ("  \xc2\xb7  ") + state, false);
+            auto remove = std::make_unique<juce::TextButton> (tr ("Remove"));
+            remove->setComponentID ("midi.raw.remove." + juce::String ((int) rawRemoveButtons.size()));
+            remove->onClick = [this, text] {
+                auto p = engine.getMidiPrefs();
+                if (rawmidi::removeManual (p.rawInputs, text))
+                    set (p);
+                juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MidiPage> (this)] {
+                    if (safe != nullptr)
+                        safe->rebuildInputs();
+                });
+            };
+            add (*label);
+            add (*remove);
+            rawManualLabels.push_back (std::move (label));
+            rawRemoveButtons.push_back (std::move (remove));
+        }
+    }
 };
 
 // ================================================================================================================

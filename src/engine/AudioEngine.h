@@ -23,6 +23,7 @@
 #include "core/RecordLoop.h"
 #include "core/StepEdit.h"
 #include "core/Preferences.h"
+#include "core/RawMidi.h"
 #include "core/LiveEventQueue.h"
 #include "core/LiveInput.h"
 #include "core/VisualFx.h"
@@ -61,6 +62,7 @@
 namespace lynx
 {
 class AudioLogger;
+class RawMidiInputs;
 
 // Owns the audio device, the processing graph and the document (Song).
 // Sits between the driver and the AudioProcessorPlayer to advance the transport
@@ -905,6 +907,16 @@ public:
     // MIDI inputs: every device is enabled and plays the selected channels unless the MIDI settings say otherwise
     // (Settings › MIDI: device off, one MIDI channel only, a fixed Channel Rack channel; velocity curve; pickup).
     juce::StringArray getActiveMidiInputs() const;
+    // Issue #474 (round 190xm, Linux): the raw MIDI ports listed beside the system's devices (engine/RawMidiInput.h: the
+    // /dev/snd/midiC*D* ports when ALSA's sequencer is missing, or always with MidiPrefs::rawAlways, and the ones added
+    // by hand), why one did not open (none = fine), and every input device name the MIDI settings list (the system's,
+    // then the raw ports)
+    std::vector<rawmidi::Port> getRawMidiPorts() const;
+    rawmidi::Error getRawMidiError (const std::string& name) const;
+    juce::StringArray getMidiInputNames() const;
+    // (the round 190xm check: stand-in system raw ports with their card names, and whether the sequencer exists; empty
+    // functions = the system's again)
+    static void standInRawMidi (std::function<std::vector<std::pair<rawmidi::Address, std::string>>()> ports, std::function<bool()> sequencer);
     // Counts the messages received from the enabled MIDI inputs (the toolbar's MIDI activity light).
     std::uint32_t getMidiActivity() const noexcept { return midiActivity.load (std::memory_order_relaxed); }
     // round 190ld (Simple › Finish, details DS-44): a gain on what the device plays only (never in a render or an
@@ -1491,7 +1503,8 @@ private:
     void timerCallback() override;
     void handleIncomingMidiMessage (juce::MidiInput* source, const juce::MidiMessage& message) override;
     // the input's handling; `deviceName` is the source's name (an injected message: given, or none)
-    void handleMidiInput (juce::MidiInput* source, const std::string& deviceName, const juce::MidiMessage& message);
+    // `rawPort`: from one of LYNX's raw MIDI ports (issue #474: the external clock follows it too)
+    void handleMidiInput (juce::MidiInput* source, const std::string& deviceName, const juce::MidiMessage& message, bool rawPort = false);
     void enableAllMidiInputs();
     void saveAudioDeviceState();
     void updateRecording();
@@ -1819,6 +1832,10 @@ private:
     std::atomic<int> scopeWrite { 0 };
     std::array<std::atomic<float>, 2> outputPeak {}; // (round 190kn) raised by audio, taken by the toolbar
     juce::MidiDeviceListConnection midiDevicesChanged;
+    // issue #474 (round 190xm): LYNX's raw MIDI inputs (Linux) and the lock that keeps one MIDI thread at a time in
+    // handleMidiInput (its queues have one producer; JUCE's inputs and each raw port's reader take it)
+    std::unique_ptr<RawMidiInputs> rawMidi;
+    juce::SpinLock midiInputLock;
     std::vector<std::string> lastMidiInputIds;       // the MIDI inputs available at the last check (UI thread)
     std::vector<prefs::MidiPort> lastMidiPorts;       // inputs and outputs at the last check (ids "in:" / "out:"; UI thread)
     bool midiPortsKnown = false;                     // lastMidiPorts was filled once (no hint for the start-up list)

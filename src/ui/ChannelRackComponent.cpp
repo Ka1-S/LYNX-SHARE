@@ -4537,19 +4537,19 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
                 s.channels[(std::size_t) channel].receiveMidiChannel = midiChannel;
             });
         };
-        const auto devices = juce::MidiInput::getAvailableDevices();
+        const auto devices = engine.getMidiInputNames(); // (issue #474: the raw MIDI ports too)
         for (const auto& d : devices)
         {
-            const auto name = d.name.toStdString();
+            const auto name = d.toStdString();
             juce::PopupMenu channels;
             channels.addItem (tr ("Any MIDI channel"), true, c.receiveFrom == name && c.receiveMidiChannel == 0, [lockTo, name] { lockTo (name, 0); });
             for (int m = 1; m <= 16; ++m)
                 channels.addItem (tr ("MIDI channel {0}", { juce::String (m) }), true, c.receiveFrom == name && c.receiveMidiChannel == m,
                                   [lockTo, name, m] { lockTo (name, m); });
-            receive.addSubMenu (d.name, channels, true, nullptr, c.receiveFrom == name);
+            receive.addSubMenu (d, channels, true, nullptr, c.receiveFrom == name);
         }
         // a device of the project that is not connected now stays listed
-        if (! c.receiveFrom.empty() && std::none_of (devices.begin(), devices.end(), [&c] (const juce::MidiDeviceInfo& d) { return d.name.toStdString() == c.receiveFrom; }))
+        if (! c.receiveFrom.empty() && ! devices.contains (juce::String::fromUTF8 (c.receiveFrom.c_str())))
             receive.addItem (juce::String::fromUTF8 (c.receiveFrom.c_str()) + " (" + tr ("not connected") + ")", false, true, [] {});
         if (devices.isEmpty() && c.receiveFrom.empty())
             receive.addItem (tr ("No MIDI input device"), false, false, [] {});

@@ -186,6 +186,8 @@ add_library(lynx_core STATIC
     src/core/Fpc.cpp
     src/core/FpcInstrument.cpp
     src/core/FpcEnvelope.cpp
+    src/core/FpcEnvelopeEdit.cpp
+    src/core/RawMidi.cpp
     src/core/FlSynths.cpp
     src/core/FlSytrus.cpp
     src/core/FlGenerators.cpp
@@ -712,6 +714,7 @@ if(LYNX_BUILD_APP)
         src/engine/MidiFileIo.cpp
         src/engine/AudioLogger.cpp
         src/engine/MidiSyncIo.cpp
+        src/engine/RawMidiInput.cpp
         src/engine/AbletonLink.cpp
         src/engine/ControllerIo.cpp
         src/engine/PreviewPlayer.cpp

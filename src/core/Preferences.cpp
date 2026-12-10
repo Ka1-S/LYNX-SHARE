@@ -487,6 +487,11 @@ std::string MidiPrefs::toText() const
         out += "abletonLink=1\n";
     if (linkStartStopSync)
         out += "abletonLinkStartStopSync=1\n";
+    // rawinput=<hw:X,Y> (issue #474, round 190xm: a raw MIDI port added by hand); rawalways=1 lists the raw ports always
+    for (const auto& r : rawInputs)
+        out += "rawinput=" + r + "\n";
+    if (rawAlways)
+        out += "rawalways=1\n";
     // input=<enabled>|<midi channel>|<target>|<device name>
     for (const auto& i : inputs)
     {
@@ -585,6 +590,13 @@ MidiPrefs MidiPrefs::fromText (const std::string& text)
             p.link = trim (value) == "1";
         else if (key == "abletonLinkStartStopSync")
             p.linkStartStopSync = trim (value) == "1";
+        else if (key == "rawinput")
+        {
+            if (const auto r = trim (value); ! r.empty() && std::find (p.rawInputs.begin(), p.rawInputs.end(), r) == p.rawInputs.end())
+                p.rawInputs.push_back (r);
+        }
+        else if (key == "rawalways")
+            p.rawAlways = trim (value) == "1";
         else if (key == "input")
         {
             const auto parts = split (value, '|', 4);
