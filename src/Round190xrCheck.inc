@@ -122,6 +122,13 @@
                     t.positionTicks.store (target);
                 return t.positionTicks.load();
             };
+            const auto noteCount = [&eng] {
+                std::size_t n = 0;
+                for (const auto& pat : eng.getSong().patterns)
+                    n += pat.notes.size();
+                return n;
+            };
+            const auto notesBefore = noteCount();
             eng.setStepEdit (false);
             const auto before = pos();
             check ("Numpad * does nothing with step edit off (the key goes on)", ! mainUi.runActionForSnapshot ("record.stepSkip") && pos() == before);
@@ -143,7 +150,7 @@
             mainUi.keyPressed (juce::KeyPress (juce::KeyPress::numberPadDivide));
             settle (20);
             check ("Numpad / stops at the start", pos() <= before + 0.5, juce::String (pos()));
-            check ("the pattern got no notes from skips", eng.getSong().patterns.empty() || eng.getSong().patterns[0].notes.empty());
+            check ("skips (rests) add no notes", noteCount() == notesBefore);
             mainUi.runActionForSnapshot ("record.stepEdit");
             check ("step edit is off again", ! eng.isStepEdit());
         }
