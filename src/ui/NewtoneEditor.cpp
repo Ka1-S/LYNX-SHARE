@@ -1,6 +1,7 @@
 #include "core/ModifierMap.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
+#include "ui/WindowHints.h"
 #include "ui/SlotWatch.h"
 #include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "core/KeyMap.h"
@@ -3360,7 +3361,7 @@ class NewtoneWindow final : public juce::DocumentWindow
 {
 public:
     NewtoneWindow (AudioEngine& engine, int track, int slot, const juce::String& title)
-        : DocumentWindow (title, theme::colour::bg2, DocumentWindow::closeButton),
+        : DocumentWindow (title, theme::colour::bg2, DocumentWindow::closeButton, windowhints::addToDesktopNow),
           gone (engine, track, slot, [this] { closeButtonPressed(); })
     {
         setUsingNativeTitleBar (true);
@@ -3368,7 +3369,7 @@ public:
         setResizable (true, false);
         setResizeLimits (600, 400, 4000, 2000); // (round 190kj: FL's Newtone window is 735 px wide)
         centreWithSize (getWidth(), getHeight());
-        setVisible (true);
+        windowhints::show (*this, windowplaces::slotKey (track, slot)); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
         dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
     }
 

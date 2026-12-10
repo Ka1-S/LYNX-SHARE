@@ -1,6 +1,7 @@
 #include <optional>
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "engine/SafeWrite.h"
+#include "ui/WindowHints.h"
 #include "ui/ModRing.h"
 #include "ui/DemoMode.h" // round 190pl
 #include "ui/WindowOwner.h"
@@ -7858,7 +7859,7 @@ class SettingsWindow final : public juce::DocumentWindow, private juce::ChangeLi
 public:
     // `shot` (round 190in): off the desktop, in the docked look (LYNX's title bar), for the snapshot routes
     SettingsWindow (AudioEngine& engine, int c, bool modulationWindow, bool shot = false)
-        : juce::DocumentWindow (tr ("Channel settings"), theme::colour::bg2, DocumentWindow::closeButton, ! shot),
+        : juce::DocumentWindow (tr ("Channel settings"), theme::colour::bg2, DocumentWindow::closeButton, ! shot && windowhints::addToDesktopNow),
           channel (c),
           modulation (modulationWindow),
           engineRef (engine),
@@ -7913,7 +7914,11 @@ public:
             if (! modulation)
                 if (const auto& at = alignedChannelEditorPosition(); at.has_value())
                     setTopLeftPosition (*at); // "Align all channel editors" set every channel's place (round 169k)
-            setVisible (true);
+            // round 190xm (issue #487): on the desktop, placed (its kept place) and sized before it is shown (Linux)
+            juce::String placeKey;
+            if (const auto& channels = engine.getSong().channels; ! modulation && channel >= 0 && channel < (int) channels.size())
+                placeKey = windowplaces::channelKey (channels[(std::size_t) channel].uid, channel);
+            windowhints::show (*this, placeKey);
             markLinkedWindow (*this, channel, -1); // FL's Auto select linked modules (round 187a)
             docked = dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
         }

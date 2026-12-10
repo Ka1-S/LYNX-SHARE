@@ -1,3 +1,4 @@
+#include "ui/WindowHints.h"
 #include "ui/OtherAppsExport.h"
 #include "engine/SafeWrite.h"
 
@@ -389,7 +390,7 @@ void showReport (const otherapps::Result& result)
     options.dialogBackgroundColour = theme::colour::bg2;
     options.useNativeTitleBar = true;
     options.resizable = true;
-    if (auto* dialog = options.launchAsync())
+    if (auto* dialog = windowhints::launchAsync (options))
         keepAboveMainWindow (*dialog);
 }
 
@@ -715,7 +716,7 @@ void showOtherAppsExportDialog (AudioEngine& engine, const juce::File& suggested
     options.dialogBackgroundColour = theme::colour::bg2;
     options.useNativeTitleBar = true;
     options.resizable = false;
-    if (auto* dialog = options.launchAsync())
+    if (auto* dialog = windowhints::launchAsync (options))
         keepAboveMainWindow (*dialog);
 }
 

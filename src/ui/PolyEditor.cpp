@@ -1,3 +1,4 @@
+#include "ui/WindowHints.h"
 #include "ui/PolyEditor.h"
 #include "core/KeyMap.h"
 
@@ -1727,14 +1728,14 @@ class PolyEditorWindow final : public juce::DocumentWindow
 public:
     PolyEditorWindow (AudioEngine& engine, int channel, const juce::String& title, std::shared_ptr<const SampleData> buffer = nullptr,
                       PolyEditor::Apply apply = {})
-        : DocumentWindow (title, theme::colour::bg2, DocumentWindow::closeButton)
+        : DocumentWindow (title, theme::colour::bg2, DocumentWindow::closeButton, windowhints::addToDesktopNow)
     {
         setUsingNativeTitleBar (true);
         setContentOwned (new PolyEditor (engine, channel, false, std::move (buffer), std::move (apply)), true);
         setResizable (true, false);
         setResizeLimits (720, 360, 4000, 2400);
         centreWithSize (getWidth(), getHeight());
-        setVisible (true);
+        windowhints::show (*this); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
         dockOrKeepAbove (*this);
     }
     void closeButtonPressed() override;

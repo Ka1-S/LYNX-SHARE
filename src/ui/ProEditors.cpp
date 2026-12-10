@@ -1,3 +1,4 @@
+#include "ui/WindowHints.h"
 #include "ui/SlotWatch.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "ui/WindowPlaces.h"
@@ -4243,7 +4244,7 @@ class ProEditorWindow final : public juce::DocumentWindow
 {
 public:
     ProEditorWindow (std::unique_ptr<ProEditor> editor, const juce::String& title, AudioEngine& engine, int track, int slot)
-        : DocumentWindow (title, colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton),
+        : DocumentWindow (title, colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton, windowhints::addToDesktopNow),
           gone (engine, track, slot, [this] { closeButtonPressed(); })
     {
         setUsingNativeTitleBar (true);
@@ -4255,7 +4256,7 @@ public:
         setConstrainer (aspect.get());
         setResizable (true, false);
         centreWithSize (w, h);
-        setVisible (true);
+        windowhints::show (*this, windowplaces::slotKey (track, slot)); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
         dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
         // round 126: fade / scale in — on the holder: the editor's own transform is the holder's scale (round 190bj)
         if (content != nullptr)

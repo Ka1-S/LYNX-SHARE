@@ -4,6 +4,7 @@
 // pitch", "Map note color to MIDI channel", the Options menu (what a reset sends) and FL's presets. LYNX's own extras
 // stay: "Send to a plugin...", "Automate MIDI controller..." and the list of the plugins its port plays.
 
+#include "ui/WindowHints.h"
 #include "ui/ControllerEditors.h"
 #include "engine/SafeWrite.h"
 
@@ -660,7 +661,7 @@ private:
         o.useNativeTitleBar = true;
         o.resizable = false;
         // like LYNX's other dialogs (Export, Customize toolbar...): modal, above the LYNX windows, LYNX title bar
-        if (auto* w = o.launchAsync())
+        if (auto* w = windowhints::launchAsync (o))
         {
             keepAboveMainWindow (*w);
             // On Windows the native title bar's height came out added to the client area once the window was shown,

@@ -1,3 +1,4 @@
+#include "ui/WindowHints.h"
 #include "ui/SlotWatch.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "ui/HintBar.h"
@@ -293,14 +294,14 @@ class FormulaWindow final : public juce::DocumentWindow
 {
 public:
     FormulaWindow (AudioEngine& engine, int track, int slot, const juce::String& title)
-        : DocumentWindow (title, theme::colour::bg2, DocumentWindow::closeButton),
+        : DocumentWindow (title, theme::colour::bg2, DocumentWindow::closeButton, windowhints::addToDesktopNow),
           gone (engine, track, slot, [this] { closeButtonPressed(); })
     {
         setUsingNativeTitleBar (true);
         setContentOwned (new FormulaEditor (engine, track, slot), true);
         setResizable (true, false);
         centreWithSize (getWidth(), getHeight());
-        setVisible (true);
+        windowhints::show (*this, windowplaces::slotKey (track, slot)); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
         dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
     }
 

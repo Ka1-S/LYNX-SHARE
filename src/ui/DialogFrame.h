@@ -9,6 +9,7 @@
 
 #include "core/DialogRules.h"
 #include "ui/Theme.h"
+#include "ui/WindowHints.h"
 
 // One dialog system for LYNX's own dialogs (round 190jp, design190ia slice 20 X-DIALOG = SG-20/21/22 + FW-17).
 //
@@ -490,6 +491,15 @@ public:
         return juce::AlertWindow::keyPressed (key);
     }
 
+    // Round 190xm (issue #499, Linux): a dialog window on the desktop gets its window hints (transient for the main
+    // window, the dialog type, its size) before it is shown, so a tiling window manager floats it (ui/WindowHints.h)
+    void setVisible (bool shouldBeVisible) override
+    {
+        if (shouldBeVisible && ! isVisible() && isOnDesktop())
+            windowhints::prepare (*this);
+        juce::AlertWindow::setVisible (shouldBeVisible);
+    }
+
     void lookAndFeelChanged() override
     {
         juce::AlertWindow::lookAndFeelChanged(); // (JUCE's own layout sizes the window: ours follows)
@@ -737,6 +747,15 @@ public:
         for (int i = 0; i < getNumCustomComponents(); ++i)
             if (auto* c = getCustomComponent (i); c != nullptr && c->isVisible() && c->getName().isNotEmpty())
                 g.drawFittedText (c->getName(), partsOffset.x + c->getX(), partsOffset.y + c->getY() - 17, c->getWidth(), 15, juce::Justification::centredLeft, 1);
+    }
+
+    // Round 190xm (issue #499, Linux): a dialog window on the desktop gets its window hints (transient for the main
+    // window, the dialog type, its size) before it is shown, so a tiling window manager floats it (ui/WindowHints.h)
+    void setVisible (bool shouldBeVisible) override
+    {
+        if (shouldBeVisible && ! isVisible() && isOnDesktop())
+            windowhints::prepare (*this);
+        juce::AlertWindow::setVisible (shouldBeVisible);
     }
 
     void lookAndFeelChanged() override

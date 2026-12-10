@@ -1,3 +1,4 @@
+#include "ui/WindowHints.h"
 #include "ui/ExportDialog.h"
 #include "engine/SafeWrite.h"
 
@@ -2512,7 +2513,7 @@ void showClipRenderWindow (AudioEngine& engine, const juce::String& title, std::
     options.useNativeTitleBar = true;
     options.resizable = false;
     options.escapeKeyTriggersCloseButton = true;
-    if (auto* dialog = options.launchAsync())
+    if (auto* dialog = windowhints::launchAsync (options))
         keepAboveMainWindow (*dialog);
 }
 
@@ -3092,7 +3093,7 @@ void showExportDialogForTracks (AudioEngine& engine, const juce::File& suggested
     options.useNativeTitleBar = true;
     options.resizable = false;
     options.escapeKeyTriggersCloseButton = true;
-    if (auto* dialog = options.launchAsync())
+    if (auto* dialog = windowhints::launchAsync (options))
         keepAboveMainWindow (*dialog);
 }
 
@@ -3113,7 +3114,7 @@ void showMasterDialog (AudioEngine& engine, const juce::File& suggestedFolder, c
     options.useNativeTitleBar = true;
     options.resizable = false;
     options.escapeKeyTriggersCloseButton = true;
-    if (auto* dialog = options.launchAsync())
+    if (auto* dialog = windowhints::launchAsync (options))
         keepAboveMainWindow (*dialog);
 }
 
@@ -3149,7 +3150,7 @@ void showExportDialog (AudioEngine& engine, const juce::File& suggestedFolder, c
     options.useNativeTitleBar = true;
     options.resizable = false;
     options.escapeKeyTriggersCloseButton = true;
-    if (auto* dialog = options.launchAsync())
+    if (auto* dialog = windowhints::launchAsync (options))
         keepAboveMainWindow (*dialog);
 }
 } // namespace lynx

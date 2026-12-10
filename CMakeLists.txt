@@ -803,6 +803,8 @@ if(LYNX_BUILD_APP)
         src/ui/MotionOverlay.cpp
         src/ui/ExternalDrag.cpp
         src/ui/ExternalDragX11.cpp
+        src/ui/WindowHints.cpp # issues #487 / #499 (round 190xm): secondary windows on X11
+        src/ui/WindowHintsX11.cpp
         src/platform/OsClipboardFiles.cpp # issue #366 (round 190tp): files copied in the file manager, for Ctrl+V
         src/ui/ValueControl.cpp
         src/ui/Dialogs.cpp

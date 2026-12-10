@@ -2,6 +2,7 @@
 #include "ui/ToolWindow.h"
 
 #include "ui/Theme.h"
+#include "ui/WindowHints.h"
 #include "ui/WindowOwner.h"
 
 namespace lynx
@@ -12,7 +13,7 @@ class ToolWindow final : public juce::DocumentWindow
 {
 public:
     ToolWindow (const juce::String& title, const juce::String& k)
-        : juce::DocumentWindow (title, theme::colour::bg2, juce::DocumentWindow::closeButton), key (k)
+        : juce::DocumentWindow (title, theme::colour::bg2, juce::DocumentWindow::closeButton, windowhints::addToDesktopNow), key (k)
     {
         setUsingNativeTitleBar (true);
         all().add (this);
@@ -129,7 +130,7 @@ juce::DocumentWindow* openToolWindow (std::unique_ptr<juce::Component> content, 
     else
         window->centreWithSize (window->getWidth(), window->getHeight());
 
-    window->setVisible (true);
+    windowhints::show (*window); // (round 190xm, issues #487 / #499: hints and place before it is shown)
     keepAboveMainWindow (*window);
     window->toFront (true);
     // issue #244: a window with a search box opens with the caret in it (the "Find an effect" and "Manage shortcuts"
