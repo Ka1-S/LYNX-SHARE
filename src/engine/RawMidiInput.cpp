@@ -3,6 +3,8 @@
 // Issue #474 (round 190xm): see the header.
 
 #include <atomic>
+#include <cerrno>
+#include <cstdlib>
 #include <filesystem>
 #include <thread>
 
@@ -187,6 +189,7 @@ bool RawMidiInputs::open (const rawmidi::Port& port)
     readers[id] = std::move (reader);
     return true;
 #else
+    juce::ignoreUnused (id);
     const std::lock_guard<std::mutex> guard (lock);
     errors[port.name] = rawmidi::Error::other;
     return false;
