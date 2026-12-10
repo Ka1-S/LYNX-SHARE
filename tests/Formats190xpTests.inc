@@ -327,7 +327,7 @@ TEST (formats190xp_damaged_band_blx_module_refused_with_a_next_step)
         else
             std::fill (bytes.begin() + (std::ptrdiff_t) (bytes.size() / 4), bytes.end() - (std::ptrdiff_t) (bytes.size() / 4), 0);
         std::map<std::string, band190ic::Bytes> files;
-        files["/songs/Cut.band/projectData"] = band190ic::keyedArchive (bytes);
+        files["/songs/Jingle.band/Alternatives/000/ProjectData"] = band190ic::keyedArchive (bytes);
         FlpImportReport report;
         std::string error;
         const auto song = importBandPackage (band190ic::options (&report, &files), &error);
@@ -339,6 +339,19 @@ TEST (formats190xp_damaged_band_blx_module_refused_with_a_next_step)
         }
     }
     (void) refused;
+    // the main song file damaged, a readable root song file beside it: that one opens (it has tracks); the main file
+    // there but empty, nothing beside it: refused
+    {
+        std::map<std::string, band190ic::Bytes> files;
+        files["/songs/Jingle.band/Alternatives/000/ProjectData"] = band190ic::Bytes (64, 0x5a);
+        files["/songs/Jingle.band/projectData"] = band190ic::keyedArchive (whole);
+        std::string error;
+        const auto song = importBandPackage (band190ic::options (nullptr, &files), &error);
+        CHECK (song.has_value() && ! song->channels.empty());
+        files.erase ("/songs/Jingle.band/projectData");
+        files["/songs/Jingle.band/Alternatives/000/ProjectData"] = {};
+        CHECK (! importBandPackage (band190ic::options (nullptr, &files), &error) && ! error.empty());
+    }
     // .blx: garbage and a JSON without tracks name the next step
     std::string error;
     CHECK (! blx::parse (blx190jr::bytesOf ("{ \"tracks\": [ }"), &error) && error.find ("damaged") != std::string::npos && error.find ("Download") != std::string::npos);

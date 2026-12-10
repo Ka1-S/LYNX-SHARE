@@ -431,14 +431,21 @@ std::optional<Song> importBandPackage (const BandImportOptions& options, std::st
     const auto& folder = options.packageFolder;
     std::optional<std::vector<std::uint8_t>> song;
     std::string why;
+    bool mainUnreadable = false; // (round 190xp) Alternatives/000/ProjectData is there but does not read
     for (const auto* name : { "Alternatives/000/ProjectData", "projectData" })
     {
         const auto bytes = options.common.readFile (joinPath (folder, name));
         if (bytes.empty())
+        {
+            // (an empty song file that is there: as unreadable as a damaged one)
+            mainUnreadable = mainUnreadable
+                             || (std::string (name) == "Alternatives/000/ProjectData" && options.common.fileExists && options.common.fileExists (joinPath (folder, name)));
             continue;
+        }
         song = band::songFromProjectData (bytes, &why);
         if (song)
             break;
+        mainUnreadable = mainUnreadable || std::string (name) == "Alternatives/000/ProjectData";
     }
     if (! song)
         return fail (why.empty() ? "no GarageBand song in this folder" : why);
@@ -451,10 +458,12 @@ std::optional<Song> importBandPackage (const BandImportOptions& options, std::st
     // the name the user gave the file (GarageBand for iOS keeps "My Song N" as the summary's title)
     if (auto name = stemOf (folder); ! name.empty())
         project->title = name;
-    // round 190xp (audit 0.1.35 G-band): song data that walks but yields no track LYNX can read (14 of 25 damaged files:
-    // truncated, garbage, wrong chunk sizes) opened as an empty song without a word; refused, with a next step
+    // round 190xp (audit 0.1.35 G-band): when the song file (Alternatives/000/ProjectData) is damaged, the package's
+    // root "projectData" (a stub: one empty track) was read instead, and 13 of the 190ww damaged files opened as an
+    // empty song with result OK; refused, with a next step. (A package with only the root file, e.g. a template with
+    // empty tracks, still opens.)
     auto imported = importBand (*project, options);
-    if (imported.channels.empty() && imported.playlist.empty())
+    if (mainUnreadable && imported.channels.empty() && imported.playlist.empty())
         return fail ("the GarageBand song data is damaged or in a layout LYNX cannot read: no track could be read. Open the "
                      "project in GarageBand and save it again, or export its tracks as audio files");
     return imported;
