@@ -140,7 +140,8 @@
         {
             const std::set<std::string> known { "view.typingPiano @ Playlist = playlist.markerAuto", "view.typingPiano @ Piano roll = pianoRoll.markerAuto",
                                                 "file.saveAs @ Mixer = mixer.saveTrackState", "panel.maximisePlaylist @ Browser = browser.load",
-                                                "file.export @ Browser = browser.reread" }; // (FL's Browser menu: Reread structure Ctrl+R, REA 165z-a 9.1; issue #440)
+                                                "file.exportWav @ Browser = browser.reread" }; // (FL's Browser menu: Reread structure Ctrl+R, REA 165z-a 9.1; issue #440;
+                                                                                       // Ctrl+R elsewhere = Export Wave file, round 190xt)
             juce::String got;
             for (const auto& k : panelOwn)
                 got << k << "; ";
