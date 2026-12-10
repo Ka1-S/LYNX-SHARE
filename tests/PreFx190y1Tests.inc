@@ -199,7 +199,7 @@ TEST (prefx190y1_flp_export_writes_the_balance_and_its_clip)
     }
     lynx::flpexport::Options options;
     lynx::flpexport::Report report;
-    const auto project = lynx::flp::parseProject (lynx::flpexport::exportFlp (s, options, report));
+    const auto project = flp::parseProject (lynx::flpexport::exportFlp (s, options, report));
     bool slotOne = false;
     for (const auto& m : project.mixer)
         for (const auto& slot : m.slots)
