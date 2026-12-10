@@ -138,7 +138,7 @@
             if (toggle != nullptr)
             {
                 check ("it is off on this page's defaults", ! toggle->getToggleState());
-                check ("its tooltip says what is sent", toggle->getTooltip().contains (tr ("Off by default.")) || toggle->getTooltip().length() > 80);
+                check ("its tooltip says what is sent", toggle->getTooltip().length() > 80 && toggle->getTooltip().contains ("Windows"));
                 // the note under it is tall enough for every line it wraps to (text-fit: de / ru wrap to three)
                 juce::Label* note = nullptr;
                 std::function<void (juce::Component&)> findNote = [&] (juce::Component& c) {
