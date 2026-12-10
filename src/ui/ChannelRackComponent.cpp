@@ -5212,8 +5212,8 @@ juce::Rectangle<int> ChannelRackComponent::selectorBounds (int row) const
 // round 190ih (PLAN R4, DC-8 / DE-6): one step of every channel's activity light; only the selectors whose shade
 // changed repaint, so a rack where nothing sounds costs one counter read per channel and no paint; true while a light
 // still changes (activity::resting). Round 190xz (audit
-// row 294): on the rack's frames (ui/FrameTicker.h), not the 30 Hz timer: the lights fade at the display's rate, and a
-// rack covered by other panels presents nothing (its 30 Hz timer kept its docked window presenting ~7 frames a second
+// row 294): on the rack's frames (ui/FrameTicker.h, at most ~30 steps a second), not the 30 Hz timer: a new note wakes
+// them on the next frame, and a rack covered by other panels presents nothing (its 30 Hz timer kept its docked window presenting ~7 frames a second
 // under the maximised Playlist)
 bool ChannelRackComponent::updateActivityLights (double elapsedMs)
 {
@@ -5280,11 +5280,16 @@ bool ChannelRackComponent::playheadFrame (double nowMs)
 {
     // the activity lights first (round 190xz): per second of display time since their last step (a gap longer than a
     // few frames is the ticker waking from rest, or a covered panel showing again: one 30 Hz tick, so a new note's flash
-    // is not faded away by the time the lights rested)
+    // is not faded away by the time the lights rested). At most about 30 steps a second, on the display's frames: at the
+    // display's rate a rack full of playing channels presented 2-3x the frames (8 x Surge XT on Windows: 37 -> 81 frames
+    // a second, +6 % of a core) for a fade the eye does not tell from the 30 Hz one
     const auto gap = nowMs - lastLightsMs;
-    const auto lightsElapsed = lastLightsMs > 0.0 && gap >= 0.0 && gap <= 100.0 ? gap : activity::tickMs;
-    lastLightsMs = nowMs;
-    const auto lightsMoving = updateActivityLights (lightsElapsed);
+    if (lastLightsMs <= 0.0 || gap < 0.0 || gap >= activity::tickMs - 2.0) // (2 ms: the frames' own jitter)
+    {
+        const auto lightsElapsed = lastLightsMs > 0.0 && gap >= 0.0 && gap <= 100.0 ? gap : activity::tickMs;
+        lastLightsMs = nowMs;
+        lightsMoving = updateActivityLights (lightsElapsed);
+    }
 
     auto& transport = engine.getTransport();
     auto step = -1;
