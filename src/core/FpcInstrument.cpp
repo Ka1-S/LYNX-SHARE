@@ -296,6 +296,20 @@ public:
                     return false;
         return true;
     }
+    int voicesSounding() const noexcept override // (issue #496: its pads' sampler voices)
+    {
+        int voices = 0;
+        for (const auto& p : pads)
+            for (const auto& l : p.layers)
+                if (l.sampler != nullptr)
+                {
+                    const auto v = l.sampler->voicesSounding();
+                    if (v < 0)
+                        return -1;
+                    voices += v;
+                }
+        return voices;
+    }
 
     // ---- notes ----
     void setNextNoteExpression (float pan, float cents, bool porta) noexcept override { next.pan = pan, next.cents = cents, next.porta = porta; }

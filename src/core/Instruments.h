@@ -207,6 +207,10 @@ public:
     virtual void setTempoRatio (double /*ratio*/, bool /*moves*/) noexcept {}
     // No voice sounding: render would only produce silence (the mixer skips the channel until a note arrives).
     virtual bool idle() const noexcept { return false; }
+    // Issue #496 (round 190xm): how many voices it mixes now — notes held and voices still releasing, each until its
+    // release has ended —, as FL's POLY readout counts its voice pool (REA 190oa R1); −1: it doesn't count them (the
+    // rack counts the keys held and released until the channel's tail dies away). Audio thread, after render().
+    virtual int voicesSounding() const noexcept { return -1; }
     // Round 190ts: as Effect::setStoppedSleep (a generator Patcher's graph may sleep; asleep, idle() says so)
     virtual void setStoppedSleep (bool /*on*/) noexcept {}
     // The notes it sent out in its renders since the last call (a hosted plugin's MIDI output, FL's wrapper "Output

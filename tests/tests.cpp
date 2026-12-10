@@ -18299,3 +18299,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues190xmPlTests.inc" // round 190xm part pl (#439, #477, #484, #488-#490): the Playlist's mouse, wheel and zoom extras
 #include "Issues190xmDevTests.inc" // round 190xm part dev: issues #474 (raw MIDI on Linux), #472 (FPC envelope editor)
 #include "Issues190xmPinsTests.inc" // round 190xm part pins: #430 pin colours, #458 pin pages, #425 the shortcuts switch, #424 #449 #453 key-map actions
+#include "Issues190xmEngTests.inc" // round 190xm part eng (0.1.35): #496 polyphony counts voices, #493 track delete / undo silence
