@@ -166,7 +166,7 @@
                 kit.snap (*shown, {}, "pin-menu");
             Xm190Kit::closeModals();
             {
-                const auto colours = ui::colourMenu (0xff3a7bd5u, [] (std::uint32_t) {}, {});
+                auto colours = ui::colourMenu (0xff3a7bd5u, [] (std::uint32_t) {}, {});
                 bool none = false;
                 for (juce::PopupMenu::MenuItemIterator it (colours); it.next();)
                     none = none || it.getItem().text == tr ("Default");
