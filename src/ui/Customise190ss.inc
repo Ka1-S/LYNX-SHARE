@@ -281,6 +281,7 @@ PaletteItem MainComponent::resolvePaletteEntry (const std::string& id)
         // (round 190ss: the path is English since the coordinator's review; a name of the bar is matched by its English key)
         const auto path = juce::String::fromUTF8 (id.c_str() + 5);
         const auto top = path.upToFirstOccurrenceOf (" > ", false, false);
+        const juce::ScopedValueSetter<bool> indexingNames (indexingMenusForPalette, true); // (round 190xw: PATTERNS too)
         const auto names = getMenuBarNames();
         auto index = -1;
         for (int i = 0; i < names.size() && index < 0; ++i)
@@ -288,7 +289,6 @@ PaletteItem MainComponent::resolvePaletteEntry (const std::string& id)
                 index = i;
         if (index >= 0)
         {
-            const juce::ScopedValueSetter<bool> indexing (indexingMenusForPalette, true);
             addMenuItems (items, getMenuForIndex (index, names[index]), names[index]);
             menuBar.getProperties().set ("lynxOneColumnMenu", false); // (as the palette: getMenuForIndex set it for the View menu)
         }

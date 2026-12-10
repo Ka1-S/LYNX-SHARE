@@ -1,3 +1,4 @@
+#include <cstring> // (round 190xw: alsSavedView)
 #include "ui/WindowHints.h"
 #include "ui/AutoLookEditor.h"
 #include "core/WorkClock.h"
@@ -219,6 +220,35 @@ extern void (*lynxVst3ParamMenuHook) (AudioPluginInstance&, int, PopupMenu&);
 namespace lynx
 {
 // round 177b: the engine LYNX's VST3 parameter-menu hook uses (set while the main window lives)
+// Round 190xw (B8): the view a Live set was saved in (Live writes <SelectedDocumentViewInMainWindow Value="1" /> for the
+// Session view, "0" for the Arrangement; Live's own new set, DefaultLiveSet.als, has 1): 1 = Session, 2 = Arrangement
+// (PlaylistArea::GridView grid / song), -1 = not found. The set is gzip XML; the element sits near its end, so it is read
+// in chunks without keeping the whole text.
+static int alsSavedView (const juce::File& file)
+{
+    juce::FileInputStream raw (file);
+    if (! raw.openedOk())
+        return -1;
+    juce::GZIPDecompressorInputStream in (&raw, false, juce::GZIPDecompressorInputStream::gzipFormat);
+    static constexpr const char* tag = "<SelectedDocumentViewInMainWindow Value=\"";
+    const auto tagLength = (int) std::strlen (tag);
+    std::string window;
+    std::vector<char> chunk (1 << 20);
+    int found = -1;
+    while (! in.isExhausted())
+    {
+        const auto got = in.read (chunk.data(), (int) chunk.size());
+        if (got <= 0)
+            break;
+        window.append (chunk.data(), (std::size_t) got);
+        if (const auto at = window.rfind (tag); at != std::string::npos && at + (std::size_t) tagLength < window.size())
+            found = window[at + (std::size_t) tagLength] == '1' ? 1 : window[at + (std::size_t) tagLength] == '0' ? 2 : -1;
+        if (window.size() > (std::size_t) tagLength + 2) // (keep a tail that may hold the start of the tag)
+            window.erase (0, window.size() - (std::size_t) tagLength - 2);
+    }
+    return found;
+}
+
 static AudioEngine*& vst3MenuEngine()
 {
     static AudioEngine* engine = nullptr;
@@ -3239,9 +3269,9 @@ std::vector<PaletteItem> MainComponent::commandPaletteItems()
         items.push_back (std::move (p));
     }
     // 2. the main menus' items (the recent projects come below, once)
-    const auto names = getMenuBarNames();
     {
         const juce::ScopedValueSetter<bool> indexing (indexingMenusForPalette, true);
+        const auto names = getMenuBarNames(); // (round 190xw: every menu, PATTERNS too in the Simple / Clip-launch layouts)
         for (int i = 0; i < names.size(); ++i)
         {
             const auto menu = getMenuForIndex (i, names[i]);
@@ -5521,9 +5551,14 @@ public:
         const std::pair<juce::TextButton*, PlaylistArea::GridView> buttons[] { { &both, PlaylistArea::GridView::beside },
                                                                                { &grid, PlaylistArea::GridView::grid },
                                                                                { &song, PlaylistArea::GridView::song } };
+        // round 190xw (B8, C-clipGrid A06, K-layoutClipLaunch): Live's names for the two views it has; "Both" (the grid
+        // beside the Arrangement) is LYNX's own
         both.setButtonText (tr ("Both"));
-        grid.setButtonText (tr ("Grid"));
-        song.setButtonText (tr ("Song"));
+        grid.setButtonText (tr ("Session"));
+        song.setButtonText (tr ("Arrangement"));
+        both.setTooltip (tr ("The Session view's clip grid beside the Arrangement"));
+        grid.setTooltip (tr ("Session view: the clip grid (Tab)"));
+        song.setTooltip (tr ("Arrangement view: the Playlist (Tab)"));
         both.setComponentID ("clipLaunch.both"); // (round 190pg: --demo)
         grid.setComponentID ("clipLaunch.grid");
         song.setComponentID ("clipLaunch.song");
@@ -5949,6 +5984,8 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     if (! clipLaunch && detailView != nullptr) // (round 183a: a docked Piano roll goes back to its panel)
         detailView->releaseEditor();
     layoutStyle = style;
+    if (style != from && (style == Style::pattern || from == Style::pattern))
+        menuItemsChanged(); // (round 190xw: the bar shows PATTERNS in the Pattern layout only)
     ui::touchmode::simpleLayout() = style == Style::simple; // (round 190pm, P23: two-finger gestures, knob pop-ups)
     if (style == Style::simple && from != Style::simple && ui::touchmode::touchScreenPoints() > 0) // (a touch screen: suggest Touch mode)
         juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this)] {
@@ -5970,8 +6007,10 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     EditorGlobals::get().sendChangeMessage(); // (round 190el: the Piano roll's Drum Rack pad rows follow the layout)
     if (clipGridView != nullptr || clipLaunch)
     {
-        playlistArea.setClipGrid (clipLaunch ? clipGridView.get() : nullptr, PlaylistArea::GridView::beside);
-        shownGridView = PlaylistArea::GridView::beside;
+        // (round 190xw: the project's own view, as Live; "Both" until one is picked)
+        const auto view = projectGridViewOr (PlaylistArea::GridView::beside);
+        playlistArea.setClipGrid (clipLaunch ? clipGridView.get() : nullptr, view);
+        shownGridView = view;
         // the detail view docks under the grid and the Playlist (round 183a); other workflows: nothing docked
         if (detailView != nullptr)
             detailView->setVisible (clipLaunch && DetailView::shownSetting);
@@ -5979,7 +6018,7 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
                                     [this] (int available) { return detailView != nullptr ? detailView->heightFor (available) : 0; });
         auto* flip = dynamic_cast<ClipGridSwitch*> (clipGridSwitch.get());
         if (flip != nullptr)
-            flip->show (PlaylistArea::GridView::beside);
+            flip->show (view);
         workspace.setTitleAccessory (Panel::playlist, clipLaunch ? clipGridSwitch.get() : nullptr, clipLaunch && flip != nullptr ? flip->neededCompactWidth() : 0); // (round 190iv; 190sc: its texts' width)
     }
     // the Simple workflow's track headers and no pattern picker (no-ops for the other two styles: nothing changes there)
@@ -5987,6 +6026,7 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     if (style != Style::simple)
         playlist.setSimpleAutomation (false); // (round 190jr: the Simple automation view belongs to the Simple layout)
     playlist.setLiveStyle (style == Style::clipLaunch);
+    titlePlaylistPanel(); // (round 190xw)
     playlistArea.setPickerHidden (style == Style::simple || ! pickerPanelOn);
     if (style == Style::simple && simpleWorkflow != nullptr)
         simpleWorkflow->entered(); // (after the grid's title accessory is gone: the Add track button takes its place)
@@ -6368,12 +6408,36 @@ void MainComponent::openGridClip (int track, int scene)
 void MainComponent::setClipGridView (PlaylistArea::GridView view)
 {
     shownGridView = view;
+    projectGridView = (int) view; // (round 190xw: kept with the project, shown on the next entry)
     if (clipGridView != nullptr)
         playlistArea.setClipGrid (clipGridView.get(), view);
     if (auto* flip = dynamic_cast<ClipGridSwitch*> (clipGridSwitch.get()))
         flip->show (view);
+    titlePlaylistPanel();
     if (toolbarLook != toolbarlayout::Look::fl)
         updateLookFields(); // (round 190iv: the control bar's view selector shows the new view at once)
+}
+
+void MainComponent::projectGridViewChanged()
+{
+    if (layoutStyle != layoutstyle::Style::clipLaunch || clipGridView == nullptr)
+        return;
+    const auto view = projectGridViewOr (PlaylistArea::GridView::beside);
+    const auto picked = projectGridView;
+    setClipGridView (view);
+    projectGridView = picked; // (showing the project's view is no pick: a project without one keeps none)
+}
+
+juce::String MainComponent::playlistTitleForCheck() const { return workspace.getTitle (Panel::playlist); }
+int MainComponent::alsSavedViewForCheck (const juce::File& file) { return alsSavedView (file); }
+
+void MainComponent::titlePlaylistPanel()
+{
+    // round 190xw (B8, K-layoutClipLaunch / C-clipGrid A06): Live's names for its two views; FL's "Playlist" elsewhere
+    const auto title = layoutStyle != layoutstyle::Style::clipLaunch || clipGridView == nullptr ? juce::String ("Playlist")
+                       : shownGridView == PlaylistArea::GridView::grid                          ? juce::String ("Session")
+                                                                                                 : juce::String ("Arrangement");
+    workspace.setTitle (Panel::playlist, title);
 }
 
 void MainComponent::selectTabForSnapshot (int tab)
@@ -7261,13 +7325,18 @@ ProjectFile::WindowLayout MainComponent::currentWindowLayout() const
 {
     if (! persistent && ! layoutInSaves) // (the command-line modes: no layout of their own to keep)
         return {};
-    return { (int) layoutStyle, workspace.getLayoutText(), windowplaces::toVar() }; // (round 190oa: the windows' places)
+    // (round 190oa: the windows' places; round 190xw: the Clip-launch view, once one was picked or read)
+    return { (int) layoutStyle, workspace.getLayoutText(), windowplaces::toVar(), projectGridView };
 }
 
 void MainComponent::applyProjectWindowLayout (const ProjectFile::WindowLayout& layout)
 {
     // FL opens a project with the windows where they were saved; LYNX does so for the layout style the project was saved
     // in (each style keeps a layout of its own), and only when the option is on (on, as FL)
+    // round 190xw (B8): the project's Clip-launch view, as Live opens a set in the view it was saved in (not an FL window
+    // place: it follows the project whatever "projectWindowLayout" says)
+    projectGridView = layout.clipLaunchView;
+    projectGridViewChanged();
     if ((! persistent && ! layoutInSaves) || ! flsettings::options().projectWindowLayout.load())
         return;
     // round 190oa (DF-130; REA 190oa R3: FL's wrapper records keep each window's place and open state): the project's
@@ -7345,7 +7414,9 @@ void MainComponent::showHistory()
         return;
     }
 
-    openToolWindow (makeHistoryPanel (engine), tr ("Undo history"), "history");
+    // (round 190xw, C-history "window fixed 340x420": resizable, its list follows; FL and Live keep the history in a
+    // side panel, so its size is the user's)
+    openToolWindow (makeHistoryPanel (engine), tr ("Undo history"), "history", true);
 }
 
 // --- recording options ---------------------------------------------------------------------------
@@ -10322,11 +10393,15 @@ void MainComponent::autosave()
 juce::String MainComponent::simpleSaveStatus() const
 {
     return simpleSaveStatusText (engine.isModified(), currentFile.existsAsFile(),
-                                 lastBackupProject == engine.getSong().projectId ? lastBackupMs : 0, juce::Time::currentTimeMillis());
+                                 lastBackupProject == engine.getSong().projectId ? lastBackupMs : 0, juce::Time::currentTimeMillis(), importedFileName);
 }
 
-juce::String MainComponent::simpleSaveStatusText (bool modified, bool hasFile, juce::int64 backupMs, juce::int64 nowMs)
+juce::String MainComponent::simpleSaveStatusText (bool modified, bool hasFile, juce::int64 backupMs, juce::int64 nowMs, const juce::String& importedFrom)
 {
+    // round 190xw (B8, UX-simpleTimeline-B02 / A20 / C03): an FL / Live / MIDI song just opened is not "nothing": it is
+    // not in a LYNX song file yet (BandLab: "Last Saved Never")
+    if (! modified && ! hasFile && importedFrom.isNotEmpty())
+        return tr ("Opened from {0}", { importedFrom }); // (the pill's hint: "Click to save the project")
     if (! modified) // (round 190oo, CS-32 / design190ia SG-17: the fourth state has the top bar's own text, never blank)
         return hasFile ? tr ("All changes saved") : tr ("Nothing to save yet");
     if (backupMs <= 0)
@@ -10386,6 +10461,7 @@ void MainComponent::saveNewVersion()
         currentFile = file;
         projectName = file.getFileNameWithoutExtension();
         importedSuffix = {};
+        importedFileName = {};
         updateTitle();
         ui::savedFile (tr ("Saved as a new version"), file); // (round 190qx: a notice with Show in folder)
     });
@@ -10444,6 +10520,7 @@ void MainComponent::openProjectAsCopy (const juce::File& file, const juce::Strin
     importedFlpFile = juce::File();
     projectName = name;
     importedSuffix = {};
+    importedFileName = {};
     updateTitle();
     playlist.showSongAfterOpen();
     ui::postHint ({ tr ("Opened as a copy: {0}", { file.getFileName() }), tr ("Save asks where to keep it; the original file is untouched") }, 7000);
@@ -10878,6 +10955,7 @@ void MainComponent::saveToNewProjectFolder()
         self.currentFile = file;
         self.projectName = name;
         self.importedSuffix = {};
+        self.importedFileName = {};
         self.updateTitle();
         ui::savedFile (tr ("Saved in its own folder"), folder); // (round 190qx)
     });
@@ -11131,9 +11209,12 @@ void MainComponent::startNewProject (Song song, const juce::File& file)
     engine.rewind();
     engine.setSong (withClipLaunchStrips (std::move (song)));
     engine.markCreatedNow(); // Project info › created (a template's own date is kept, as FL does)
+    projectGridView = -1; // (round 190xw: a new song has no Clip-launch view of its own yet)
+    projectGridViewChanged();
     currentFile = juce::File();
     projectName = {};
     importedSuffix = {};
+    importedFileName = {};
 
     if (file != juce::File())
     {
@@ -11408,6 +11489,7 @@ void MainComponent::openFile (const juce::File& file)
         rememberRecent (file);
 
         importedSuffix = " " + tr ("(imported from MIDI)");
+        importedFileName = file.getFileName(); // (round 190xw: the Simple save status)
         updateTitle();
         return;
     }
@@ -11476,6 +11558,11 @@ void MainComponent::flpImported (const juce::File& file)
     {
         currentFile = juce::File(); // imported: "Save" asks where to write the .lynx
         importedFlpFile = file;
+        importedFileName = file.getFileName(); // (round 190xw: the Simple save status)
+        // round 190xw (B8): a Live set opens in the view it was saved in (its SelectedDocumentViewInMainWindow); other
+        // imports have no Clip-launch view of their own
+        projectGridView = file.hasFileExtension ("als") ? alsSavedView (file) : -1;
+        projectGridViewChanged();
         projectName = file.getFileNameWithoutExtension();
         rememberRecent (file);
         importedSuffix = " " + (file.hasFileExtension ("als")            ? tr ("(imported from .als)")
@@ -11612,6 +11699,7 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
     if (const auto queued = PolyEditorWindows::prepareEditedClips (engine); queued > 0)
         platform::testModeLog ("polyphonic edits prepared in the background: " + juce::String (queued) + " clips");
     importedSuffix = {};
+    importedFileName = {};
     rememberRecent (file);
     updateTitle();
     playlist.showSongAfterOpen();
@@ -12450,6 +12538,7 @@ void MainComponent::importMidiFile (const juce::File& file, const MidiFileIo::Im
             currentFile = juce::File();
             projectName = file.getFileNameWithoutExtension();
             importedSuffix = " " + tr ("(imported from MIDI)");
+            importedFileName = file.getFileName(); // (round 190xw: the Simple save status)
             updateTitle();
         });
         return;
@@ -12710,6 +12799,7 @@ void MainComponent::writeProjectFile (const juce::File& file, std::function<void
         currentFile = file;
         projectName = file.getFileNameWithoutExtension();
         importedSuffix = {};
+        importedFileName = {};
         updateTitle();
         if (afterSaved)
             afterSaved();
@@ -13049,9 +13139,12 @@ juce::StringArray MainComponent::getMenuBarNames()
     // round 190pb (WG-11): the ADD title has its own key ("Add" is also every Add button): German takes Live's term for
     // this menu, "Erzeugen", so the German toolbar keeps every panel at 1920 px; the other languages keep their "Add"
     const auto add = trc ("@menu bar: Add");
+    juce::StringArray names { tr ("File"), tr ("Edit"), add, tr ("Patterns"), tr ("View"), tr ("Options"), tr ("Tools"), tr ("Help") };
     if (windowMenuShown)
-        return { tr ("File"), tr ("Edit"), add, tr ("Patterns"), tr ("View"), tr ("Options"), tr ("Tools"), tr ("Window"), tr ("Help") };
-    return { tr ("File"), tr ("Edit"), add, tr ("Patterns"), tr ("View"), tr ("Options"), tr ("Tools"), tr ("Help") };
+        names.insert (7, tr ("Window"));
+    if (patternsMenuHidden()) // (round 190xw: the Simple and Clip-launch layouts have no PATTERNS menu)
+        names.remove (3);
+    return names;
 }
 
 // The open LYNX SHARE windows (this one ticked): a click brings that window to the front (ui/LynxWindows.h)
@@ -13115,6 +13208,7 @@ void MainComponent::windowMessage (const juce::String& verb, int from)
 juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
 {
     juce::PopupMenu menu;
+    barIndex = fullBarIndex (barIndex); // (round 190xw: the bar's index without PATTERNS in Simple / Clip-launch)
     // the bar's position → the menu built below (0 File, 1 Edit, 2 View, 3 Patterns, 4 Options, 5 Help, 10 Add, 11 Tools)
     static constexpr int menus[] = { 0, 1, 10, 3, 2, 4, 11, 5 };
     if (windowMenuShown) // (issue #232: WINDOW sits before HELP)

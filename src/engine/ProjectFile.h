@@ -37,6 +37,10 @@ struct WindowLayout
     juce::String text;
     // round 190oa (DF-130): the places of the project's channel / plugin windows (ui/WindowPlaces.h toVar; void = none)
     juce::var places;
+    // round 190xw (B8, C-clipGrid A05 / A06 / C03): the Clip-launch layout's view, kept with the project as a Live set keeps
+    // its Session / Arrangement view (ui/PlaylistComponent.h PlaylistArea::GridView: 0 both, 1 session, 2 arrangement;
+    // -1 = none: every project before this round). JSON "clipLaunchView": "both" / "session" / "arrangement".
+    int clipLaunchView = -1;
 };
 bool save (const Song& song, const juce::File& file, juce::String& error, const WindowLayout& layout);
 std::optional<Song> load (const juce::File& file, juce::String& error, juce::String* savedBy, WindowLayout* layout);

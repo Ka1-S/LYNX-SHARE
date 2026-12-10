@@ -1037,7 +1037,10 @@ void MainComponent::refreshSaveStatus()
     if (saveStatusFrozen || toolbarLook != Look::simple)
         return;
     const auto backedUp = lastBackupProject == engine.getSong().projectId && lastBackupMs > 0;
-    const auto state = toolbarlayout::saveState (engine.isModified(), currentFile.existsAsFile(), backedUp);
+    auto state = toolbarlayout::saveState (engine.isModified(), currentFile.existsAsFile(), backedUp);
+    // round 190xw (B8): an imported song is not "fresh": it is not in a LYNX song file yet (the "not saved" look)
+    if (state == toolbarlayout::SaveState::fresh && importedFileName.isNotEmpty())
+        state = toolbarlayout::SaveState::unsaved;
     const auto text = state == toolbarlayout::SaveState::fresh ? tr ("Nothing to save yet") : simpleSaveStatus();
     saveStatus.set (state, text);
 }

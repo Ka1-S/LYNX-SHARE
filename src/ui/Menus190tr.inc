@@ -12,6 +12,7 @@ namespace lynx
 std::string MainComponent::barMenuId (int barIndex) const
 {
     // the bar's order (getMenuBarNames): File Edit Add Patterns View Options Tools [Window] Help
+    barIndex = fullBarIndex (barIndex); // (round 190xw: no PATTERNS in the Simple / Clip-launch layouts' bar)
     if (windowMenuShown)
     {
         if (barIndex == 7)

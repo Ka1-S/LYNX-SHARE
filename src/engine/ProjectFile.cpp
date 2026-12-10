@@ -5407,13 +5407,15 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
 juce::String withWindowLayout (const juce::String& json, const WindowLayout& layout)
 {
     const auto end = json.lastIndexOfChar ('}');
-    if ((layout.text.isEmpty() && layout.places.isVoid()) || end < 0)
+    if ((layout.text.isEmpty() && layout.places.isVoid() && layout.clipLaunchView < 0) || end < 0)
         return json;
     juce::String add;
     if (layout.text.isNotEmpty())
         add << ",\n  \"windowLayout\": " << juce::JSON::toString (juce::var (juce::Array<juce::var> { layout.style, layout.text }), true);
     if (! layout.places.isVoid()) // (round 190oa, DF-130)
         add << ",\n  \"windowPlaces\": " << juce::JSON::toString (layout.places, true);
+    if (layout.clipLaunchView >= 0 && layout.clipLaunchView <= 2) // (round 190xw)
+        add << ",\n  \"clipLaunchView\": \"" << (layout.clipLaunchView == 1 ? "session" : layout.clipLaunchView == 2 ? "arrangement" : "both") << "\"";
     return json.substring (0, end).trimEnd() + add + "\n" + json.substring (end);
 }
 
@@ -5426,6 +5428,8 @@ WindowLayout windowLayoutOf (const juce::var& root)
         layout.text = v[1].toString();
     }
     layout.places = root["windowPlaces"]; // (round 190oa, DF-130)
+    if (const auto view = root["clipLaunchView"].toString(); view.isNotEmpty()) // (round 190xw)
+        layout.clipLaunchView = view == "session" ? 1 : view == "arrangement" ? 2 : view == "both" ? 0 : -1;
     return layout;
 }
 

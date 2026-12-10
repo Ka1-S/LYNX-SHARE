@@ -416,6 +416,11 @@ public:
     // the Multilink button's right-click menu (round 190ey: shown by it, and the shot route's)
     juce::PopupMenu getMultilinkMenuForSnapshot();
     PlaylistComponent& getPlaylistForSnapshot() { return playlist; }
+    // round 190xw (checks): the Clip-launch view shown / kept with the project, the Playlist panel's title, a Live set's view
+    PlaylistArea::GridView shownGridViewForCheck() const noexcept { return shownGridView; }
+    int projectGridViewForCheck() const noexcept { return projectGridView; }
+    juce::String playlistTitleForCheck() const;
+    static int alsSavedViewForCheck (const juce::File& file);
     // round 190sq (issue #251 follow-up): Save / Save as with the dialog's answer given (no dialog), the dialog's title,
     // and the project file now
     void saveForCheck (bool askForFile, const juce::File& answer = {}) { saveChoiceForCheck = answer; save (askForFile); }
@@ -618,6 +623,11 @@ private:
     // its id ("File", ... "Help", "Window"), and any menu Customize › Menus lists, built as it would open now
     juce::PopupMenu buildBarMenu (int index, const juce::String& name);
     std::string barMenuId (int index) const;
+    // round 190xw (B8, UX-simpleTimeline-A19 / K-layoutClipLaunch): the Simple and Clip-launch layouts have no PATTERNS
+    // menu (FL's pattern model; Live and BandLab have none). The bar's index of a menu → its index in the Pattern layout's
+    // order (File Edit Add Patterns View Options Tools [Window] Help). The palette and Customize › Menus still list it.
+    bool patternsMenuHidden() const noexcept { return layoutStyle != layoutstyle::Style::pattern && ! indexingMenusForPalette; }
+    int fullBarIndex (int barIndex) const noexcept { return patternsMenuHidden() && barIndex >= 3 ? barIndex + 1 : barIndex; }
     juce::PopupMenu menuForCustomize (const std::string& id);
     void menuItemSelected (int, int) override {}
     void rememberRecent (const juce::File& file);
@@ -819,7 +829,7 @@ private:
     juce::String simpleSaveStatus() const;
 public:
     // --simpleshot: the status texts as drawn (saved, not saved yet, backed up now / minutes ago)
-    static juce::String simpleSaveStatusText (bool modified, bool hasFile, juce::int64 backupMs, juce::int64 nowMs);
+    static juce::String simpleSaveStatusText (bool modified, bool hasFile, juce::int64 backupMs, juce::int64 nowMs, const juce::String& importedFrom = {});
 private:
     bool backupWaitsForQuiet = true;              // (round 177d) also while playing / right after MIDI input
     int backupLongestWaitMinutes = prefs::defaultBackupLongestWaitMinutes; // ...but a backup is written after this long
@@ -858,6 +868,16 @@ private:
     void openRecent (int index); // round 190ih: Alt+1 … Alt+0
     bool runLiveKey (livekeys::Command command); // round 190ih: Live's keys in the Clip-launch layout
     PlaylistArea::GridView shownGridView = PlaylistArea::GridView::beside;
+    // round 190xw (B8, C-clipGrid A05 / A06 / C03): the project's Clip-launch view, as a Live set keeps its view: picked by
+    // the user (or read from the project / the .als), saved with the project (ProjectFile::WindowLayout::clipLaunchView),
+    // shown again on every entry to the Clip-launch layout; -1 = none yet (LYNX's "Both")
+    int projectGridView = -1;
+    PlaylistArea::GridView projectGridViewOr (PlaylistArea::GridView fallback) const noexcept
+    {
+        return projectGridView >= 0 && projectGridView <= 2 ? (PlaylistArea::GridView) projectGridView : fallback;
+    }
+    void projectGridViewChanged(); // the project's view now shows (in the Clip-launch layout)
+    void titlePlaylistPanel();     // "Playlist" (FL), or Live's "Session" / "Arrangement" in the Clip-launch layout
     void updateSaveReminder();   // round 190ih: backups off = a reminder every 10 min, Save blinks
     int saveReminderTicks = 0;
 public:
@@ -1441,6 +1461,7 @@ private:
     juce::String saveDialogTitleForCheck; // round 190sq: the last save dialog's title
     juce::File importedFlpFile; // the .flp the current project was imported from (until another project is opened)
     juce::String importedSuffix; // " (imported from FL Studio)" in the title until saved as .lynx
+    juce::String importedFileName; // round 190xw: that file's name ("Ookay - Thief.flp"), for the Simple save status
     juce::String projectName; // suggested name for export (also from an imported .flp)
     juce::String startupOutcome; // issue #433 (round 190vu): what openStartupProject did (startupOutcomeForCheck)
     HeldNotes heldKeys; // notes the typing piano is playing (tag: the key code)
