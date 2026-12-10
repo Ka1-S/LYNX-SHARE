@@ -1010,7 +1010,16 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         if (panel == Panel::channelRack)
             showPatternMenu();
     };
-    workspace.onDefaultLayout = [this] { fitChannelRack (true); };
+    workspace.onDefaultLayout = [this] {
+        fitChannelRack (true);
+        // round 190y0 (part A1): a first start in the Simple or Clip-launch layout (no workspace saved yet) gets that
+        // layout's own first look, as a switch to it does: FL's Channel rack stays closed (one click away)
+        if (layoutStyle != layoutstyle::Style::pattern)
+        {
+            applyStyleDefaultPanels (layoutStyle);
+            refreshPanelButtons();
+        }
+    };
     workspace.setPersistent (persistent);
     playlist.onOpenPattern = [this] { showPanel (Panel::channelRack); };
     playlist.onOpenPianoRoll = [this] {
@@ -5970,6 +5979,13 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
         if (isShowing())
             grabKeyboardFocus(); // (the new layout must not leave the keys in the Browser's search box)
     }
+    else if (! persistent && style != from && style != Style::pattern && workspace.isPanelVisible (Panel::channelRack))
+    {
+        // round 190y0 (part A1): without saved layouts (the command-line modes, the checks' windows) a switch away from
+        // the Pattern layout still leaves FL's Channel rack closed, as the layout's first look does
+        workspace.hide (Panel::channelRack);
+        refreshPanelButtons();
+    }
 
     // Clip-launch workflow shows the automation lanes; going back restores the user's setting
     const auto clipLaunch = style == Style::clipLaunch;
@@ -6017,8 +6033,9 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     EditorGlobals::get().sendChangeMessage(); // (round 190el: the Piano roll's Drum Rack pad rows follow the layout)
     if (clipGridView != nullptr || clipLaunch)
     {
-        // (round 190xw: the project's own view, as Live; "Both" until one is picked)
-        const auto view = projectGridViewOr (PlaylistArea::GridView::beside);
+        // (round 190xw: the project's own view, as Live; round 190y0: until one is picked, Session for a new song as
+        // Live's new set, "Both" for an opened one)
+        const auto view = projectGridViewOr (unpickedGridView());
         playlistArea.setClipGrid (clipLaunch ? clipGridView.get() : nullptr, view);
         shownGridView = view;
         // the detail view docks under the grid and the Playlist (round 183a); other workflows: nothing docked
@@ -6432,7 +6449,7 @@ void MainComponent::projectGridViewChanged()
 {
     if (layoutStyle != layoutstyle::Style::clipLaunch || clipGridView == nullptr)
         return;
-    const auto view = projectGridViewOr (PlaylistArea::GridView::beside);
+    const auto view = projectGridViewOr (unpickedGridView()); // (round 190y0)
     const auto picked = projectGridView;
     setClipGridView (view);
     projectGridView = picked; // (showing the project's view is no pick: a project without one keeps none)
@@ -7350,6 +7367,7 @@ void MainComponent::applyProjectWindowLayout (const ProjectFile::WindowLayout& l
     // round 190xw (B8): the project's Clip-launch view, as Live opens a set in the view it was saved in (not an FL window
     // place: it follows the project whatever "projectWindowLayout" says)
     projectGridView = layout.clipLaunchView;
+    gridViewNewSong = false; // (round 190y0: an opened project)
     projectGridViewChanged();
     if ((! persistent && ! layoutInSaves) || ! flsettings::options().projectWindowLayout.load())
         return;
@@ -11224,6 +11242,7 @@ void MainComponent::startNewProject (Song song, const juce::File& file)
     engine.setSong (withClipLaunchStrips (std::move (song)));
     engine.markCreatedNow(); // Project info › created (a template's own date is kept, as FL does)
     projectGridView = -1; // (round 190xw: a new song has no Clip-launch view of its own yet)
+    gridViewNewSong = true; // (round 190y0: so it shows Session, as Live's new set)
     projectGridViewChanged();
     currentFile = juce::File();
     projectName = {};
@@ -11576,6 +11595,7 @@ void MainComponent::flpImported (const juce::File& file)
         // round 190xw (B8): a Live set opens in the view it was saved in (its SelectedDocumentViewInMainWindow); other
         // imports have no Clip-launch view of their own
         projectGridView = file.hasFileExtension ("als") ? alsSavedView (file) : -1;
+        gridViewNewSong = false; // (round 190y0: an imported song keeps "Both" until a view is picked)
         projectGridViewChanged();
         projectName = file.getFileNameWithoutExtension();
         rememberRecent (file);

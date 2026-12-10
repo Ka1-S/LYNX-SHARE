@@ -184,8 +184,12 @@
                 const auto linked = std::count_if (t.begin(), t.end(), [] (const PlaylistTrack& p) { return p.mode != PlaylistTrackMode::unassigned; });
                 check ("a new song switched to Clip-launch gets a mixer strip per column", linked >= 4, juce::String ((int) linked));
             }
-            check ("a new song opens in LYNX's Both view", ui.shownGridViewForCheck() == PlaylistArea::GridView::beside && ui.projectGridViewForCheck() == -1);
-            check ("the panel says Arrangement (Live's name)", ui.playlistTitleForCheck() == "Arrangement", ui.playlistTitleForCheck());
+            // (round 190y0, part A2: a new song opens in Session, as Live's new set; was LYNX's Both)
+            check ("a new song opens in Live's Session view", ui.shownGridViewForCheck() == PlaylistArea::GridView::grid && ui.projectGridViewForCheck() == -1);
+            check ("the panel says Session (Live's name)", ui.playlistTitleForCheck() == "Session", ui.playlistTitleForCheck());
+            ui.setClipGridView (PlaylistArea::GridView::beside);
+            pump();
+            check ("Both picked: the panel says Arrangement", ui.playlistTitleForCheck() == "Arrangement", ui.playlistTitleForCheck());
             ui.setClipGridView (PlaylistArea::GridView::grid);
             pump();
             check ("Session picked: the panel says Session", ui.playlistTitleForCheck() == "Session", ui.playlistTitleForCheck());
@@ -204,7 +208,7 @@
             }
             ui.startNewProjectForSnapshot (Song::makeDefault());
             pump();
-            check ("File > New: no view of its own yet (Both)", ui.projectGridViewForCheck() == -1 && ui.shownGridViewForCheck() == PlaylistArea::GridView::beside);
+            check ("File > New: no view of its own yet (Session, round 190y0)", ui.projectGridViewForCheck() == -1 && ui.shownGridViewForCheck() == PlaylistArea::GridView::grid);
             to (layoutstyle::Style::pattern);
         }
 

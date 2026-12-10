@@ -872,6 +872,11 @@ private:
     // the user (or read from the project / the .als), saved with the project (ProjectFile::WindowLayout::clipLaunchView),
     // shown again on every entry to the Clip-launch layout; -1 = none yet (LYNX's "Both")
     int projectGridView = -1;
+    // round 190y0 (part A2, owner rule: Clip-launch = Live-exact): a song without a view of its own shows Live's Session
+    // when it is a new song (Live 12 opens a new set in Session, 190xw l05), LYNX's "Both" when it was opened or imported
+    // (an older .lynx, an .flp: its arrangement stays in sight)
+    bool gridViewNewSong = true;
+    PlaylistArea::GridView unpickedGridView() const noexcept { return gridViewNewSong ? PlaylistArea::GridView::grid : PlaylistArea::GridView::beside; }
     PlaylistArea::GridView projectGridViewOr (PlaylistArea::GridView fallback) const noexcept
     {
         return projectGridView >= 0 && projectGridView <= 2 ? (PlaylistArea::GridView) projectGridView : fallback;
