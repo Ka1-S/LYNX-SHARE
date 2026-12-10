@@ -24,9 +24,11 @@ nobrowser="$out/no-browser"; mkdir -p "$nobrowser"
 for b in xdg-open x-www-browser sensible-browser wslview; do printf '#!/bin/sh\nexit 0\n' > "$nobrowser/$b"; chmod +x "$nobrowser/$b"; done
 
 one() { # <app> <name> <scale> <run>
-    local app="$1" name="$2" scale="$3" k="$4" prof="$out/profile-$2-$3-$4" shots=()
+    # (one profile path for every run, emptied first: a path in a window, e.g. the Plugin manager's File column, then
+    # reads the same for head and baseline)
+    local app="$1" name="$2" scale="$3" k="$4" prof="$out/profile" shots=()
     [[ "$k" == 1 ]] && shots=("$out/shots-$name-$scale")
-    mkdir -p "$prof"
+    mkdir -p "$prof"; find "$prof" -mindepth 1 -delete
     env -u WAYLAND_DISPLAY PATH="$nobrowser:$PATH" LD_LIBRARY_PATH="${APP_LD_LIBRARY_PATH:-${LD_LIBRARY_PATH:-}}" \
         LYNX_PROFILE_DIR="$prof" XDG_CONFIG_HOME="$prof/config" XDG_CACHE_HOME="$prof/cache" LYNX_TEST_MODE=1 LYNX_OFFLINE=1 \
         LYNX_UI_SCALE="$scale" timeout -k 30 "${TMO:-1800}" "$app" --windowgate190xq "$out/$name-$scale-$k.tsv" "${shots[@]}" \

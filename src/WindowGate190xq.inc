@@ -73,7 +73,7 @@
                 juce::Graphics g (f.image);
                 g.addTransform (juce::AffineTransform::scale (scale));
                 const auto i0 = instructions.now();
-                biggest->paintEntireComponent (g, false);
+                biggest->paintEntireComponent (g, true); // (true: without the window's fade-in alpha, the frame as it ends up)
                 const auto i1 = instructions.now();
                 f.paint = i0 >= 0 && i1 >= i0 ? i1 - i0 : -1;
             }
