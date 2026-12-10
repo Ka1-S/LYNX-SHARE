@@ -52,7 +52,7 @@ retunes single notes inside chords, and audio converts to MIDI.
 • Works offline: no account, and nothing goes online until you say so.
 • Interface in 15 languages: English, Portuguese (Brazil), Spanish, French, German, Italian, Dutch, Polish, Russian, Turkish, Indonesian, Japanese, Korean and Chinese (Simplified and Traditional).
 
-No account, no subscription, no ads and no telemetry. LYNX SHARE is free software (GNU AGPL-3.0); the source code is on
+No account, no subscription, no ads and no telemetry. An anonymous session counter exists only as an opt-in switch, off by default. LYNX SHARE is free software (GNU AGPL-3.0); the source code is on
 GitHub.
 
 LYNX SHARE is an independent project, not affiliated with or endorsed by Image-Line or Ableton. FL Studio and FL

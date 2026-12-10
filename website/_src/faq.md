@@ -49,7 +49,7 @@ The Windows executable is not code-signed yet, so SmartScreen may warn: click `M
 
 ## Does it send any data?
 
-There is no telemetry, analytics, account or license check. By itself LYNX SHARE makes one connection: a few seconds after start-up it asks GitHub for the newest version number, which you can switch off on the first start or in `Settings › General › Updates`. Everything else goes online only when you ask for it: a crash report you agree to send, the stem model download, or a live online session. The [privacy policy](https://github.com/Ka1-S/LYNX-SHARE/blob/main/PRIVACY.md) lists every address it contacts.
+There is no telemetry, analytics, account or license check. By itself LYNX SHARE makes one connection: a few seconds after start-up it asks GitHub for the newest version number, which you can switch off on the first start or in `Settings › General › Updates`. Everything else goes online only when you ask for it: a crash report you agree to send, the stem model download, or a live online session. The [privacy policy](https://github.com/Ka1-S/LYNX-SHARE/blob/main/PRIVACY.md) lists every address it contacts. The one exception you can choose is Count sessions (Settings › General › Crash reports, off by default): an anonymous count of how sessions end, with no ID.
 
 ## How do updates arrive?
 

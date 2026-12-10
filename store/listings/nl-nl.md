@@ -39,7 +39,7 @@ tracker bewerkt de noten.
 • Werkt offline: geen account, en niets gaat online voordat jij het zegt.
 • Interface in 15 talen, waaronder Nederlands, Engels, Portugees, Spaans, Frans, Duits, Italiaans, Pools, Russisch, Turks, Japans, Koreaans en Chinees.
 
-Geen account, geen abonnement, geen advertenties en geen telemetrie. LYNX SHARE is vrije software (GNU AGPL-3.0); de broncode staat op GitHub.
+Geen account, geen abonnement, geen advertenties en geen telemetrie. Een anonieme sessieteller bestaat alleen als schakelaar die je zelf aanzet, standaard uit. LYNX SHARE is vrije software (GNU AGPL-3.0); de broncode staat op GitHub.
 
 LYNX SHARE is een onafhankelijk project, niet verbonden aan of goedgekeurd door Image-Line of Ableton. FL Studio en FL
 Studio Mobile zijn handelsmerken van Image-Line Software; Ableton en Live zijn handelsmerken van Ableton AG. Andere

@@ -39,7 +39,7 @@ mengedit not-notnya.
 • Bekerja offline: tanpa akun, dan tidak ada yang online sampai kamu mengizinkannya.
 • Antarmuka dalam 15 bahasa, termasuk bahasa Indonesia, Inggris, Portugis, Spanyol, Prancis, Jerman, Italia, Belanda, Polandia, Rusia, Turki, Jepang, Korea, dan Tionghoa.
 
-Tanpa akun, tanpa langganan, tanpa iklan, dan tanpa telemetri. LYNX SHARE adalah perangkat lunak bebas (GNU AGPL-3.0); kode sumbernya ada di GitHub.
+Tanpa akun, tanpa langganan, tanpa iklan, dan tanpa telemetri. Penghitung sesi anonim hanya ada sebagai sakelar opsional, nonaktif secara bawaan. LYNX SHARE adalah perangkat lunak bebas (GNU AGPL-3.0); kode sumbernya ada di GitHub.
 
 LYNX SHARE adalah proyek independen, tidak berafiliasi dengan atau didukung oleh Image-Line maupun Ableton. FL Studio
 dan FL Studio Mobile adalah merek dagang Image-Line Software; Ableton dan Live adalah merek dagang Ableton AG. Nama

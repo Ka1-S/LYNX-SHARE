@@ -39,7 +39,7 @@ tracker notaları düzenler.
 • Çevrimdışı çalışır: hesap yok ve siz izin verene kadar hiçbir şey çevrimiçi olmaz.
 • Türkçe, İngilizce, Portekizce, İspanyolca, Fransızca, Almanca, İtalyanca, Felemenkçe, Lehçe, Rusça, Japonca, Korece ve Çince dahil 15 dilde arayüz.
 
-Hesap yok, abonelik yok, reklam yok, telemetri yok. LYNX SHARE özgür bir yazılımdır (GNU AGPL-3.0); kaynak kodu GitHub'dadır.
+Hesap yok, abonelik yok, reklam yok, telemetri yok. Anonim bir oturum sayacı yalnızca varsayılan olarak kapalı, isteğe bağlı bir anahtar olarak vardır. LYNX SHARE özgür bir yazılımdır (GNU AGPL-3.0); kaynak kodu GitHub'dadır.
 
 LYNX SHARE bağımsız bir projedir; Image-Line veya Ableton ile bağlantılı değildir ve onlar tarafından onaylanmamıştır.
 FL Studio ve FL Studio Mobile, Image-Line Software'in; Ableton ve Live, Ableton AG'nin ticari markalarıdır. Diğer ürün

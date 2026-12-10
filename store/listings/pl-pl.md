@@ -39,7 +39,7 @@ edytuje nuty.
 • Działa offline: bez konta i nic nie łączy się z siecią, dopóki na to nie pozwolisz.
 • Interfejs w 15 językach, w tym po polsku, angielsku, portugalsku, hiszpańsku, francusku, niemiecku, włosku, niderlandzku, rosyjsku, turecku, japońsku, koreańsku i chińsku.
 
-Bez konta, bez subskrypcji, bez reklam i bez telemetrii. LYNX SHARE to wolne oprogramowanie (GNU AGPL-3.0); kod źródłowy jest dostępny na GitHubie.
+Bez konta, bez subskrypcji, bez reklam i bez telemetrii. Anonimowy licznik sesji istnieje tylko jako przełącznik do włączenia, domyślnie wyłączony. LYNX SHARE to wolne oprogramowanie (GNU AGPL-3.0); kod źródłowy jest dostępny na GitHubie.
 
 LYNX SHARE to niezależny projekt, niepowiązany z Image-Line ani Ableton i przez nie niepopierany. FL Studio i FL
 Studio Mobile to znaki towarowe Image-Line Software; Ableton i Live to znaki towarowe Ableton AG. Inne nazwy produktów

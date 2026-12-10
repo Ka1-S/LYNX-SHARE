@@ -35,7 +35,7 @@ LYNX SHARE是一款免费开源的数字音频工作站，用来制作节拍和�
 • 离线可用：无需账号，在你同意之前不会联网。
 • 界面语言：简体中文、繁体中文、英语、葡萄牙语、西班牙语、法语、德语、日语、韩语等 15 种语言。
 
-无需账号，没有订阅，没有广告，也没有遥测。LYNX SHARE 是自由软件（GNU AGPL-3.0），源代码托管在 GitHub 上。
+无需账号，没有订阅，没有广告，也没有遥测。匿名会话计数器只是一个需要你自己打开的开关，默认关闭。LYNX SHARE 是自由软件（GNU AGPL-3.0），源代码托管在 GitHub 上。
 
 LYNX SHARE是独立项目，与Image-Line或Ableton无关联，也未获其认可。FL Studio和FL Studio Mobile是Image-Line Software的商标；Ableton和Live是Ableton AG的商标。其他产品名称是其各自所有者的商标。
 

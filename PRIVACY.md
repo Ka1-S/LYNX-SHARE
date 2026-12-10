@@ -5,9 +5,10 @@ user or the person installing or operating it.
 
 ## What LYNX SHARE does and does not do
 
-- **Four network connections, all disclosed and under your control.** LYNX SHARE contains no telemetry, analytics,
-  advertising, online account or licence check, and nothing in it "phones home". Only the first item below can happen
-  without a click of yours, and you choose it on the first start:
+- **Five network connections, all disclosed and under your control.** LYNX SHARE contains no analytics, advertising,
+  online account or licence check, and nothing in it "phones home". Only the first item below can happen without a
+  click of yours, and you choose it on the first start; the anonymous session counter (since 0.1.35) is off unless you
+  switch it on:
 
   | What | Address | When | Turn it off |
   |---|---|---|---|
@@ -16,6 +17,7 @@ user or the person installing or operating it.
   | Crash report | `https://lynx-share.com/api/crash.php` | only when you click *Send* (or chose *Always send*), and a report that could not be sent is retried once at the next start | *Settings › General › Crash reports › Never send* |
   | Stem model | `https://huggingface.co/...` | only after you choose *Extract stems from sample* and agree to the download, once | — |
   | Live session | `https://relay.lynx-share.com` | only while you are in a live session you started or joined | leave the session |
+  | Session counter (opt-in, off by default) | `https://api.lynx-share.com/v1/session` | only if you switched on *Settings › General › Crash reports › Count sessions*: once when a session ends (or, for a session that ended unexpectedly, at the next start) | the same switch (off), or offline mode |
 
   1. **The update check** (below): a version query to GitHub.
   2. **Crash reports**: sending a crash / freeze report to `https://lynx-share.com/api/crash.php`, only with your
@@ -140,6 +142,31 @@ outside the website (not reachable from the web), read only by the LYNX SHARE ma
 A report that could not be sent (offline) is tried once more at the next start, then deleted. The ids of sent reports
 are listed in `crash-reports\sent.log` in LYNX SHARE's settings folder. To have a report deleted, open an issue with its id
 at <https://github.com/Ka1-S/LYNX-SHARE/issues>.
+
+## Session counter (opt-in, off by default)
+
+To measure how often LYNX SHARE crashes (the share of sessions that end cleanly, per version and system), you can switch
+on **Settings › General › Crash reports › Count sessions (anonymous, helps measure stability)**. It is **off** unless
+you switch it on. When it is on, each session that started with the switch on sends **one** small message to
+`https://api.lynx-share.com/v1/session` when it ends (a normal quit), or at the next start when it ended unexpectedly.
+The message has exactly these six fields and nothing else:
+
+| Field | Values |
+|---|---|
+| `schema` | `1` (the format of the message) |
+| `version` | LYNX SHARE's version number, e.g. `0.1.35` (a development build sends `other`) |
+| `os` | `windows`, `macos` or `linux` (the family only, no version) |
+| `arch` | `x86_64` or `arm64` |
+| `ended` | `clean` (you quit), `crash`, `hang` (it froze) or `unclean` (it stopped without a word: killed, power loss) |
+| `minutes` | how long the session lasted, as a range: `0-5`, `5-30`, `30-120` or `120+` |
+
+There is **no ID of any kind** (no machine, installation, session or user id), no time stamp (the server counts per
+day), no file names, projects, plugins or settings. The server does not store your IP address or any other request
+data: it only adds 1 to the count of that day and those six values. To limit abuse it counts messages per address for
+an hour under a salted hash kept in memory only, never written and never next to a count; its access log has no
+addresses. Nothing is sent in offline mode, and nothing about a session from before you switched it on: turning it
+off deletes the markers of the sessions it was counting at once. The code: `src/core/SessionCounter.h`,
+`src/ui/SessionCounter.cpp` and `server/app/lynx_session.py`.
 
 ## Third-party plugins
 

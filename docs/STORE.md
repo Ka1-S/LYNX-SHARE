@@ -130,7 +130,9 @@ over Partner Center's limits.
 - **Third-party plugin hosting** is allowed: LYNX SHARE loads VST3 / CLAP / VST2 the user installed themself; it downloads
   no code (Store policy 10.2.2: no dynamic code from the network).
 - **No surprises:** no telemetry, ads, accounts or purchases; the Store build's only network use is the crash report,
-  **opt-in** (asked after a crash; *Settings › General › Crash reports*). Say so in the privacy questions. (The other
+  **opt-in** (asked after a crash; *Settings › General › Crash reports*), and since 0.1.35 the anonymous session counter,
+  **off by default** (*Settings › General › Crash reports › Count sessions*: six fields, no ID, PRIVACY.md). Say so in
+  the privacy questions. (The other
   builds also have an update check, a version query to GitHub; a packaged LYNX never runs it, so the Store privacy
   answers stay as they are.)
 - **`runFullTrust`** is a restricted capability; the submission asks why. Answer: *"LYNX SHARE is a desktop digital audio

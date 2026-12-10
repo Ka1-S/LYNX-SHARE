@@ -45,7 +45,7 @@ exclusivo.
 • Funciona offline: sem conta, e nada vai para a internet até você permitir.
 • Interface em 15 idiomas: português do Brasil, inglês, espanhol, francês, alemão, italiano, holandês, polonês, russo, turco, indonésio, japonês, coreano e chinês (simplificado e tradicional).
 
-Sem conta, sem assinatura, sem anúncios e sem telemetria. O LYNX SHARE é software livre (GNU AGPL-3.0); o código-fonte
+Sem conta, sem assinatura, sem anúncios e sem telemetria. Um contador anônimo de sessões existe só como opção que você liga, desligada por padrão. O LYNX SHARE é software livre (GNU AGPL-3.0); o código-fonte
 está no GitHub.
 
 LYNX SHARE é um projeto independente, sem afiliação ou endosso da Image-Line ou da Ableton. FL Studio e FL Studio
