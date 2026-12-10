@@ -3093,7 +3093,10 @@ void AudioEngine::finishAudioTake()
 
     // FL: Loop record over a loop region, without a punch
     const auto loopRecorded = recordOptions.loopRecord && ! keepPunch.has_value() && song.mode == PlayMode::song && song.loopPlays();
-    const takes::TakeOptions takeOptions { loopRecorded, recordOptions.mode == RecordMode::overdub, recordOptions.lastLoopPassPlays };
+    // (FL sets its group / name flags only with "Auto-create audio clip" on, FUN_0126e690: round 190xr)
+    const takes::TakeOptions takeOptions { loopRecorded, recordOptions.mode == RecordMode::overdub, recordOptions.lastLoopPassPlays,
+                                           recordOptions.autoCreateClip && recordOptions.groupLoopTakes,
+                                           recordOptions.autoCreateClip && recordOptions.autoNameTracks };
     // (one undo step for every take of the recording; placeTakeClips places each file on its own, in this order)
     editSong ([made, takeOptions] (Song& s) {
         for (const auto& [file, parts] : made)
@@ -3537,6 +3540,19 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
     {
         const auto cc = m.getControllerNumber();
         controllerQueue.push ({ cc, m.getChannel() - 1, m.getControllerValue(), device.port });
+        // round 190xr: FL's step edit, "If you have a sustain pedal, press it to skip steps" (manual "Step edit"): the
+        // pedal going down is a skip (MainComponent::applyStepEdit); a half-pedal's stream of values counts once
+        if (cc == 64 && stepEditOn.load (std::memory_order_relaxed))
+        {
+            if (m.getControllerValue() < 64)
+                stepPedalDown.store (false, std::memory_order_relaxed);
+            else if (! stepPedalDown.exchange (true, std::memory_order_relaxed))
+            {
+                const juce::SpinLock::ScopedLockType lock (scoreLogLock);
+                if (stepEditQueue.size() < 512)
+                    stepEditQueue.push_back ({ -1, 0, 0.0f, true, true });
+            }
+        }
         // FL's "Foot pedal controls note off" (round 187a [DECOMP FUN_00fdb260]): with it on, CC 64 / CC 66 hold the
         // played channels' notes and don't reach the plugins
         if (const auto mode = PedalHold::modeFor (cc, m.getControllerValue()); mode >= 0 && footPedalNoteOff.load (std::memory_order_relaxed))

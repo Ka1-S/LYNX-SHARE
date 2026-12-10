@@ -1,6 +1,7 @@
 #include "ui/AutoLookEditor.h"
 #include "engine/SafeText.h"
 #include "core/StartupGuard.h" // round 190vu (issue #433): the safe start
+#include "core/Offline.h" // round 190xr: the "(offline)" title tag
 #include "ui/FlMods.h"
 #include "ui/ReusedPaths.h" // round 190vf (QUEUE-0.1.34 #16)
 #include "ui/UndoNameText.h" // round 190td
@@ -3645,6 +3646,8 @@ bool MainComponent::runAction (const std::string& id)
         stepSeekTick = stepPrevTick = -1.0; // starts at the position shown now
         refreshRecordOptionButtons();
     }
+    else if (is ("record.stepSkip") || is ("record.stepBack"))
+        return stepEditKey (is ("record.stepSkip")); // (false while step edit is off or playing: the key goes on)
     else if (is ("rack.graphEditor")) rack.toggleGraphLanes();
     else if (is ("rack.pianoRollView"))
     {
@@ -4803,10 +4806,11 @@ void MainComponent::loadUiSettings()
             engine.setUndoLevels (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "askWhatToRecord" || key == "recordNotes" || key == "recordAudio" || key == "recordStartsPlayback" || key == "disarmOnStop"
                  || key == "recordOffOnStop" || key == "unarmAfterRender" || key == "renderAutoClip" || key == "lowLatencyRecording"
-                 || key == "recLatencyCompensation")
+                 || key == "recLatencyCompensation" || key == "AutoNamePLTracksFromRec" || key == "AutoGroupLoopRecordedTakes")
         {
             auto o = engine.getRecordOptions();
-            (key == "askWhatToRecord" ? o.askWhatToRecord : key == "recordNotes" ? o.recordNotes : key == "recordAudio" ? o.recordAudio
+            (key == "AutoNamePLTracksFromRec" ? o.autoNameTracks : key == "AutoGroupLoopRecordedTakes" ? o.groupLoopTakes
+             : key == "askWhatToRecord" ? o.askWhatToRecord : key == "recordNotes" ? o.recordNotes : key == "recordAudio" ? o.recordAudio
              : key == "lowLatencyRecording" ? o.lowLatencyRecording : key == "recLatencyCompensation" ? o.latencyCompensation
              : key == "disarmOnStop" ? o.disarmOnStop : key == "recordOffOnStop" ? o.recordOffOnStop : key == "unarmAfterRender" ? o.unarmAfterRender
              : key == "renderAutoClip"                                                                                         ? o.autoCreateClip
@@ -5122,6 +5126,8 @@ void MainComponent::saveUiSettings()
                                       + "\nunarmAfterRender=" + juce::String (engine.getRecordOptions().unarmAfterRender ? 1 : 0)
                                       + "\nrenderAutoClip=" + juce::String (engine.getRecordOptions().autoCreateClip ? 1 : 0)
                                       + "\nrecLatencyCompensation=" + juce::String (engine.getRecordOptions().latencyCompensation ? 1 : 0)
+                                      + "\nAutoNamePLTracksFromRec=" + juce::String (engine.getRecordOptions().autoNameTracks ? 1 : 0)
+                                      + "\nAutoGroupLoopRecordedTakes=" + juce::String (engine.getRecordOptions().groupLoopTakes ? 1 : 0)
                                       + "\nrecordQuantiseStarts=" + juce::String (recordQuantiseOn ? 1 : 0)
                                       + "\nrecordNoteEnd=" + juce::String ((int) engine.getRecordOptions().noteEnd)
                                       + "\nrecordToStepSequencer=" + juce::String (engine.getRecordOptions().toStepSequencer ? 1 : 0)
@@ -9173,12 +9179,8 @@ void MainComponent::setQuickTips()
 // FL's Step edit (round 170e3): the notes played since the last tick go into the current pattern at the position, a
 // snap step of the Piano Roll long; when every key is up the position moves on a step (core/StepEdit.h). While the
 // transport plays they are left to the recording, as in FL.
-void MainComponent::applyStepEdit()
+void MainComponent::syncStepWriter()
 {
-    auto played = engine.takeStepEditNotes();
-    if (played.empty() || engine.getTransport().playing.load())
-        return;
-
     const auto now = engine.getTransport().positionTicks.load();
     // the position moved by anything else (a click on a ruler, Stop): start from there
     if (now != stepSeekTick && now != stepPrevTick)
@@ -9188,30 +9190,85 @@ void MainComponent::applyStepEdit()
         stepWriter.reset (at >= 0.0 ? (std::int64_t) std::llround (at) : 0);
         stepSeekTick = stepPrevTick = now;
     }
+}
 
+std::int64_t MainComponent::stepEditStep() const
+{
     // the toolbar (main) snap is FL's step-edit step (round 170e5)
     const auto& mainSnap = grid::options()[(std::size_t) juce::jlimit (0, (int) grid::options().size() - 1, EditorGlobals::get().getGridOption())];
     const auto mainTicks = mainSnap.kind == grid::Kind::ticks ? (std::int64_t) mainSnap.ticks
                            : mainSnap.kind == grid::Kind::bar ? engine.getSong().barTicks()
                                                               : 0;
-    const auto step = stepedit::stepLength (mainTicks, pianoRoll.gridForSnapshot());
+    return stepedit::stepLength (mainTicks, pianoRoll.gridForSnapshot());
+}
+
+void MainComponent::seekToStepWriter()
+{
+    const auto& song = engine.getSong();
+    const auto target = transportedit::patternSeekTarget (song, song.currentPattern, (double) stepWriter.getPosition(),
+                                                          engine.getTransport().positionTicks.load());
+    if (target >= 0.0)
+    {
+        stepPrevTick = engine.getTransport().positionTicks.load();
+        stepSeekTick = target;
+        engine.seek (target);
+    }
+}
+
+void MainComponent::stepEditSkip (std::int64_t step)
+{
+    if (stepWriter.heldKeys() <= 0) // a rest: nothing in the pattern changes
+    {
+        Pattern none;
+        stepWriter.skip (none, step);
+        return;
+    }
+    engine.editSong ([&] (Song& s) { // the held notes get longer: one undo step
+        if (! s.patterns.empty())
+            stepWriter.skip (s.patterns[(std::size_t) juce::jlimit (0, (int) s.patterns.size() - 1, s.currentPattern)], step);
+    });
+}
+
+// Round 190xr: FL's Number pad * (skip forward: a rest, or a longer note while keys are held; the sustain pedal does the
+// same) and / (step back). Only while step edit is on and the transport is stopped.
+bool MainComponent::stepEditKey (bool forward)
+{
+    if (! engine.isStepEdit() || engine.getTransport().playing.load())
+        return false;
+    applyStepEdit(); // (notes still queued go first, so a skip lengthens what was just played)
+    syncStepWriter();
+    const auto step = stepEditStep();
+    if (forward)
+        stepEditSkip (step);
+    else if (! stepWriter.back (step))
+        return true;
+    seekToStepWriter();
+    return true;
+}
+
+void MainComponent::applyStepEdit()
+{
+    auto played = engine.takeStepEditNotes();
+    if (played.empty() || engine.getTransport().playing.load())
+        return;
+
+    syncStepWriter();
+    const auto step = stepEditStep();
     for (const auto& p : played)
     {
+        if (p.skip) // the sustain pedal (round 190xr)
+        {
+            stepEditSkip (step);
+            seekToStepWriter();
+            continue;
+        }
         auto moved = false;
         engine.editSong ([&] (Song& s) {
             if (! s.patterns.empty())
                 moved = stepWriter.play (p, s.patterns[(std::size_t) juce::jlimit (0, (int) s.patterns.size() - 1, s.currentPattern)], step);
         }, p.on);
-        if (! moved)
-            continue;
-        const auto& song = engine.getSong();
-        const auto target = transportedit::patternSeekTarget (song, song.currentPattern, (double) stepWriter.getPosition(), now);
-        if (target >= 0.0)
-        {
-            stepPrevTick = engine.getTransport().positionTicks.load();
-            stepSeekTick = target;
-            engine.seek (target);
-        }
+        if (moved)
+            seekToStepWriter();
     }
 }
 
@@ -10007,8 +10064,11 @@ void MainComponent::updateTitle()
         }
         // round 190ap: opened without third-party plugins, while some are still off
         const auto pluginsOff = engine.pluginsOff() ? " " + tr ("(third-party plugins off)") : juce::String();
+        // round 190xr (audit I-offline): offline mode is visible (Settings › General, LYNX_OFFLINE or --offline)
+        const auto offlineTag = offline::enabled() ? " " + tr ("(offline)") : juce::String();
         window->setName ((engine.isModified() ? "* " : "")
-                         + (projectName.isNotEmpty() ? "LYNX SHARE - " + projectName : juce::String ("LYNX SHARE")) + importedSuffix + pluginsOff + liveState);
+                         + (projectName.isNotEmpty() ? "LYNX SHARE - " + projectName : juce::String ("LYNX SHARE")) + importedSuffix + pluginsOff
+                         + offlineTag + liveState);
     }
 }
 
@@ -11868,6 +11928,10 @@ SettingsHooks MainComponent::settingsHooks()
             safe->showPluginManager();
     };
     hooks.runAction = [safe] (const std::string& id) { return safe != nullptr && safe->runAction (id); };
+    hooks.offlineChanged = [safe] { // round 190xr: the title says "(offline)"
+        if (safe != nullptr)
+            safe->updateTitle();
+    };
     hooks.linkToggleShown = [safe] { return safe != nullptr && safe->toolbarLayout.isShown (toolbarlayout::Group::link); };
     hooks.toolbarGrouped = [safe] { return safe != nullptr && safe->toolbarLayout.grouped; }; // (rollup 0.1.32 step 2: the extras page)
     hooks.setToolbarGrouped = [safe] (bool on) {

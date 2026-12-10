@@ -159,6 +159,10 @@ std::vector<Action> makeActions()
         { "record.blend", TR_NOOP ("Blend recorded notes on/off (off: replace)"), Context::global, { chord ('B', ctrl) } },
         { "record.loop", TR_NOOP ("Loop record on/off"), Context::global, {} },
         { "record.stepEdit", TR_NOOP ("Step edit on/off"), Context::global, { chord ('E', ctrl) } },
+        // round 190xr: FL's step edit keys (manual "Step edit": Number pad * skips forward, / steps back); they act only
+        // while Step edit is on and the transport is stopped, and pass the key on otherwise
+        { "record.stepSkip", TR_NOOP ("Step edit: skip forward a step (a rest; held notes get longer)"), Context::global, { chord (numpadMultiply) } },
+        { "record.stepBack", TR_NOOP ("Step edit: step back"), Context::global, { chord (numpadDivide) } },
         { "record.punch", TR_NOOP ("Punch in/out on the loop region on/off"), Context::global, {} },
         { "record.quickAudio", TR_NOOP ("Record audio now: arm the selected insert and record (press again to stop)"), Context::global, { chord ('R', shift) } },
         { "record.captureMidi", TR_NOOP ("Capture MIDI: the notes just played without recording into the pattern"), Context::global, { chord ('R', ctrl | shift | alt) } },

@@ -5094,6 +5094,13 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
         // (LYNX caption: the owner's wording, 11-25; FL's name stays in core/FlTrackMenus.h)
         disk.addItem (tr ("Line up recordings with the audio latency"), true, ro.latencyCompensation,
                       [setRecord] { setRecord ([] (AudioEngine::RecordOptions& r) { r.latencyCompensation = ! r.latencyCompensation; }); });
+        // FL 2026's next two (RecAutoNamePLTracksMenu / RecAutoGroupTakesMenu, round 190xr): ticked by default, greyed while
+        // "Auto-create audio clip" is off (FUN_0129d440). FL's "Ignore silent takes" and "Apply track level and mute when
+        // recording" sit between them in its form but FL 2026 hides both every time the menu opens, so LYNX shows neither.
+        disk.addItem (tr ("Auto name playlist tracks"), ro.autoCreateClip, ro.autoNameTracks,
+                      [setRecord] { setRecord ([] (AudioEngine::RecordOptions& r) { r.autoNameTracks = ! r.autoNameTracks; }); });
+        disk.addItem (tr ("Group loop recorded takes"), ro.autoCreateClip, ro.groupLoopTakes,
+                      [setRecord] { setRecord ([] (AudioEngine::RecordOptions& r) { r.groupLoopTakes = ! r.groupLoopTakes; }); });
         disk.addItem (tr ("Disarm the inserts when recording stops"), true, ro.disarmOnStop,
                       [setRecord] { setRecord ([] (AudioEngine::RecordOptions& r) { r.disarmOnStop = ! r.disarmOnStop; }); });
         // LYNX's own (round 190aq): also in the record button's menu

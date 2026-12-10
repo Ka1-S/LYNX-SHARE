@@ -112,6 +112,7 @@ struct SettingsHooks
     // round 190qx: Settings › General › Hints and warnings "Show tips" (the main window keeps it with its onboarding state)
     std::function<bool()> tipsShown;
     std::function<void (bool)> showTips;
+    std::function<void()> offlineChanged; // round 190xr: Settings › General › Offline mode switched (the title says it)
 };
 
 // Settings pages (Settings window, ui/SettingsDialog.cpp)

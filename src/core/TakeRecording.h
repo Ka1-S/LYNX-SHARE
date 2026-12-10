@@ -124,8 +124,9 @@ inline int tapLatency (const PdcPlan& plan, int track, bool compensation) noexce
 
 // Puts recorded takes on the Playlist: one audio channel per file (through its insert; -1 = a new free insert) and a
 // clip per part. Loop passes land as FL 26 leaves them (observed, REA round 177c): one track per pass, each on the next track
-// with no clip in its range. The first keeps what it was, usually the header of a new open group; the others join it and take
-// its name if it has one, else they stay "Track N". With Blend off every pass is muted, with Blend on every pass plays.
+// with no clip in its range. The first keeps what it was, usually the header of a new open group; the others join it
+// (TakeOptions::groupPasses) and take its name and colour (TakeOptions::namePasses; no name = "Track N"). With Blend off
+// every pass is muted, with Blend on every pass plays.
 // Comping is a later, explicit step (comp::compTakes).
 struct TakeFile
 {
@@ -141,6 +142,12 @@ struct TakeOptions
     // LYNX's own option (round 163's result): the last pass on top, playing, the earlier ones muted below it, newest
     // first, folded
     bool lastPassPlays = false;
+    // FL's Mixer › Disk recording › "Group loop recorded takes" and "Auto name playlist tracks" (both on in FL 2026,
+    // REA round 190xr: the take's flags 0x04 / 0x10, set only in Song mode with "Auto-create audio clip" on, are read
+    // when a later pass starts: 0x04 marks its track grouped, 0x10 copies the first pass's track name and colour onto
+    // it, FUN_012aac70 / FUN_012e60f0). Off, the passes still land one per track, ungrouped and keeping their names.
+    bool groupPasses = true;
+    bool namePasses = true;
 };
 void placeTakeClips (Song& song, const std::vector<TakeFile>& files, const std::vector<Part>& parts, TakeOptions options = {});
 

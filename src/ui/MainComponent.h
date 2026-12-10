@@ -902,6 +902,12 @@ private:
     stepedit::Writer stepWriter;               // Step edit: where the next played note goes (core/StepEdit.h)
     double stepSeekTick = -1.0, stepPrevTick = -1.0; // the position step edit last moved to / moved from
     void applyStepEdit();
+    // round 190xr: FL's step edit keys (Number pad * / /) and the helpers applyStepEdit shares with them
+    bool stepEditKey (bool forward);
+    void stepEditSkip (std::int64_t step);
+    void syncStepWriter();
+    std::int64_t stepEditStep() const;
+    void seekToStepWriter();
     void refreshRecordOptionButtons();
     void showRecordMenu();
     juce::PopupMenu buildRecordMenu(); // (what showRecordMenu shows)

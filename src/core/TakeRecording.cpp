@@ -397,10 +397,12 @@ void placeTakeClips (Song& song, const std::vector<TakeFile>& files, const std::
         }
 
         // one track per pass, in order, each on the next track free in its own range. The first keeps what it was (the header
-        // of a new group, or a member of the group it landed in); the others join it, open, and take its name if it has one
-        // (FL shows "Track N" otherwise: the insert's name is not used)
+        // of a new group, or a member of the group it landed in); the others join it, open ("Group loop recorded takes"),
+        // and take its name and colour ("Auto name playlist tracks": FL's FUN_012e60f0 sets both, also an empty name, so
+        // FL shows "Track N" then; the insert's name is not used)
         auto previous = -1;
         std::string firstName;
+        std::uint32_t firstColour = 0;
         for (std::size_t k = 0; k < parts.size(); ++k)
         {
             const auto& part = parts[k];
@@ -411,12 +413,13 @@ void placeTakeClips (Song& song, const std::vector<TakeFile>& files, const std::
             auto& pt = song.playlistTracks[(std::size_t) track];
             pt.collapsed = false;
             if (k == 0)
-                firstName = pt.name;
+                firstName = pt.name, firstColour = pt.colour;
             else
             {
-                pt.grouped = true;
-                if (pt.name.empty())
-                    pt.name = firstName;
+                if (options.groupPasses)
+                    pt.grouped = true;
+                if (options.namePasses)
+                    pt.name = firstName, pt.colour = firstColour;
             }
             previous = track;
         }

@@ -58,10 +58,17 @@ inline std::string assignInstrumentTrackText (bool hasInstrumentTrack)
     return hasInstrumentTrack ? "Unassign from instrument track" : "Assign to new instrument track";
 }
 
-// Mixer › Disk recording › Options, FL's order (RecordingMenu [FORM]); LYNX lists the ones it has, in this order
+// Mixer › Disk recording › Options, FL's order (RecordingMenu [FORM]); LYNX lists the ones it has, in this order. FL 2026
+// hides "Ignore silent takes" and "Apply track level and mute when recording" whenever the menu opens (REA round 190xr,
+// FUN_0129d440 sets their Visible to false), so the menu shows the five in diskRecordingOptionsShown().
 inline std::vector<std::string> diskRecordingOptions()
 {
     return { "Auto-unarm", "Auto-create audio clip", "Latency compensation", "Ignore silent takes", "Auto name playlist tracks",
              "Group loop recorded takes", "Apply track level and mute when recording" };
+}
+
+inline std::vector<std::string> diskRecordingOptionsShown()
+{
+    return { "Auto-unarm", "Auto-create audio clip", "Latency compensation", "Auto name playlist tracks", "Group loop recorded takes" };
 }
 } // namespace lynx::fltrackmenus

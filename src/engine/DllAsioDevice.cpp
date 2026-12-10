@@ -310,7 +310,10 @@ private:
             {
                 auto* cb = d->callback;
                 const auto ins = d->activeIns, outs = d->activeOuts;
-                const auto rate = d->currentRate;
+                // a rate the driver changed itself (its own panel, a clock source; round 190xr, audit F-asio): reopen
+                // at that rate instead of setting the old one back
+                const auto changed = d->driverRate.exchange (0.0);
+                const auto rate = changed > 0.0 ? changed : d->currentRate;
                 const auto size = d->currentSize;
                 d->callback = nullptr;
                 d->stop();
@@ -331,7 +334,16 @@ private:
         bufferSwitch (index, ASIOTrue);
         return nullptr;
     }
-    static void sampleRateChanged (ASIOSampleRate) {}
+    static void sampleRateChanged (ASIOSampleRate rate)
+    {
+        // round 190xr (audit F-asio, was ignored): as JUCE's own ASIO type does, a reset; the device is opened again at the
+        // driver's new rate on the message thread, and the engine prepares for it (audioDeviceAboutToStart)
+        if (auto* d = activeDevice.load(); d != nullptr && rate > 0.0 && std::abs (rate - d->currentRate) > 0.5)
+        {
+            d->driverRate.store ((double) rate);
+            d->requestReset();
+        }
+    }
     static long asioMessage (long selector, long value, void*, double*)
     {
         switch (selector)
@@ -371,6 +383,7 @@ private:
     int preferredSize = 512, currentSize = 512;
     std::atomic<int> inputLatency { 0 }, outputLatency { 0 };
     double currentRate = 48000.0;
+    std::atomic<double> driverRate { 0.0 }; // round 190xr: the rate the driver reported changing to (0 = none pending)
     juce::BigInteger activeIns, activeOuts;
     std::vector<ASIOBufferInfo> infos;
     std::vector<ASIOSampleType> types;

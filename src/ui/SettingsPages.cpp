@@ -1,5 +1,7 @@
 #include "ui/AutoLookEditor.h"
 #include "engine/SafeText.h"
+#include "engine/SafeWrite.h" // round 190xr: offline-mode.txt
+#include "core/Offline.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/RemoteControl.h"
 #include "core/KnobWheel.h" // (issue #302, round 190sr)
@@ -190,7 +192,7 @@ public:
                                                                  &undoBox, &alternateUndo, &hintsTitle, &manageMessages, &messagesNote, &autosaveLabel, &autosaveBox, &keepLabel, &keepBox, &openBackups, &backupQuiet, &longestWaitLabel, &longestWaitBox, &unusedTakes, &saveWindow, &detachNew,
                                                                  &sandboxLabel, &sandboxBox, &sandboxNote, &substitutes, &substitutesNote, &sampleAccurate, &limitEditors, &managePlugins, &manageShortcuts, &shortcutsNote, &shortcutSetLabel, &shortcutSetBox,
                                                                  &reportsTitle, &crashLabel, &crashBox, &crashNote, &updatesTitle, &checkUpdates, &checkNow, &updatesNote,
-                                                                 &previousLabel, &goBack, &autoNameChannels, &restoreAfterSolo, &readSampleTempo, &historyNewestFirst, &projectLayout, &historyOnUndo, &undoKnobTweaks, &dataSizeLabel, &dataSizeBox, &clickHold, &bothButtons })
+                                                                 &previousLabel, &goBack, &lastCheckNote, &offlineTitle, &offlineMode, &offlineNote, &autoNameChannels, &restoreAfterSolo, &readSampleTempo, &historyNewestFirst, &projectLayout, &historyOnUndo, &undoKnobTweaks, &dataSizeLabel, &dataSizeBox, &clickHold, &bothButtons })
             add (*c);
 
         setupFontRow();
@@ -665,6 +667,29 @@ public:
         }
         for (auto* c : std::initializer_list<juce::Component*> { &updatesTitle, &checkUpdates, &checkNow, &updatesNote, &previousLabel, &goBack })
             c->setVisible (updater::offered());
+        // round 190xr (audit I-updateCheck): a failed automatic check is said here, until a good check clears it
+        styleNote (lastCheckNote, persistent ? updater::lastAutomaticFailure() : juce::String());
+        lastCheckNote.setColour (juce::Label::textColourId, theme::colour::warning);
+        lastCheckNote.setVisible (updater::offered() && lastCheckNote.getText().isNotEmpty());
+
+        // round 190xr (audit I-offline): offline mode as a switch, not only LYNX_OFFLINE / --offline. At once for every
+        // new connection and kept for the next start (offline-mode.txt, read before anything can connect: Main.cpp)
+        styleToggle (offlineMode, tr ("Offline mode (no network connection at all)"));
+        offlineMode.setToggleState (offline::enabled(), juce::dontSendNotification);
+        offlineMode.setEnabled (! offline::forced());
+        offlineMode.onClick = [this] {
+            const auto on = offlineMode.getToggleState();
+            offline::setFromSettings (on);
+            if (persistent)
+                safewrite::replaceWithText (platform::settingsFile ("offline-mode.txt"), on ? "1\n" : "0\n");
+            if (hooks.offlineChanged)
+                hooks.offlineChanged();
+        };
+        styleNote (offlineNote, offline::forced() ? tr ("On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline.")
+                                                  : tr ("No update check, crash report upload, model download or live session. Projects, plugins and "
+                                                        "the Remote Control API on this computer keep working."));
+        offlineMode.setTooltip (offlineNote.getText());
+        offlineMode.getProperties().set ("lynxSearchText", "offline network internet privacy no connection airplane");
 
         // round 190qx: a one-line tooltip on every control that had neither a tooltip nor a note, and the words people from
         // FL Studio, Live, BandLab or GarageBand type into Settings' find bar (English, not translated)
@@ -900,7 +925,12 @@ private:
             row = r.full (24);
             goBack.setBounds (row.removeFromRight (juce::jmin (row.getWidth() / 3, 150)));
             previousLabel.setBounds (row.withTrimmedRight (8));
+            if (lastCheckNote.isVisible())
+                lastCheckNote.setBounds (r.full (32).translated (0, -1));
         }
+        r.section (offlineTitle); // (round 190xr)
+        offlineMode.setBounds (r.full (24));
+        offlineNote.setBounds (r.full (32).translated (0, -1));
         displayTitle.setVisible (false);
         return r.bottom();
     }
@@ -1058,8 +1088,9 @@ private:
     juce::ComboBox alsSessionBox;
     SectionTitle languageTitle { tr ("Language and display") }, displayTitle, startupTitle { tr ("Startup") }, editingTitle { tr ("Editing") },
         inputTitle { tr ("Input") }, miscTitle { tr ("Miscellaneous") }, undoTitle { tr ("Undo history") }, // (round 190qx)
-        backupTitle { tr ("Backup") }, hintsTitle { tr ("Hints and warnings") }, pluginsTitle { tr ("Plugins and shortcuts") }, reportsTitle { tr ("Crash reports") }, updatesTitle { tr ("Updates") }, remoteTitle { tr ("Remote control") };
-    juce::Label longestWaitLabel, animationLabel, animationNote, languageLabel, languageNote, scaleLabel, menuLabel, wavesLabel, noteNamesLabel, blackNotesLabel, pluginStyleLabel, editInLabel, knobWheelLabel, macMenuLabel, undoLabel, autosaveLabel, keepLabel, sandboxLabel, sandboxNote, substitutesNote, shortcutsNote, crashLabel, crashNote, updatesNote, previousLabel;
+        backupTitle { tr ("Backup") }, hintsTitle { tr ("Hints and warnings") }, pluginsTitle { tr ("Plugins and shortcuts") }, reportsTitle { tr ("Crash reports") }, updatesTitle { tr ("Updates") }, remoteTitle { tr ("Remote control") },
+        offlineTitle { tr ("Offline mode") };
+    juce::Label longestWaitLabel, animationLabel, animationNote, languageLabel, languageNote, scaleLabel, menuLabel, wavesLabel, noteNamesLabel, blackNotesLabel, pluginStyleLabel, editInLabel, knobWheelLabel, macMenuLabel, undoLabel, autosaveLabel, keepLabel, sandboxLabel, sandboxNote, substitutesNote, shortcutsNote, crashLabel, crashNote, updatesNote, previousLabel, lastCheckNote, offlineNote;
     juce::Label fontLabel, fontPreview, fontNote, textSizeLabel, boldLabel;
     juce::ComboBox fontBox, textSizeBox, boldBox;
     juce::ToggleButton condensedLabels;
@@ -1072,7 +1103,7 @@ private:
     juce::Label remoteStatus;
     juce::HyperlinkButton translationLink;
     juce::ComboBox animationBox, crashBox, languageBox, scaleBox, menuBox, wavesBox, noteNamesBox, blackNotesBox, pluginStyleBox, editInBox, knobWheelBox, macMenuBox, undoBox, autosaveBox, keepBox, longestWaitBox, sandboxBox;
-    juce::ToggleButton detachNew, editorsInMain, stereoWaves, everyKeyNames, rackColumn, rackStepColour, artMotion, reducedEffects, uiAnimations, gpuRendering, splash, startupSound, scanAtStart, supportNoteBox, menuEntry, typingPiano, keepEditors, rememberSeek, clipsLoop, autoClipsAtPlayback, firstChannel, monoPaint, altMeterScale, hoverValues, alternateUndo, substitutes, sampleAccurate, limitEditors, backupQuiet, unusedTakes, checkUpdates, noTypingPriority, autoSelectLinked;
+    juce::ToggleButton detachNew, editorsInMain, stereoWaves, everyKeyNames, rackColumn, rackStepColour, artMotion, reducedEffects, uiAnimations, gpuRendering, splash, startupSound, scanAtStart, supportNoteBox, menuEntry, typingPiano, keepEditors, rememberSeek, clipsLoop, autoClipsAtPlayback, firstChannel, monoPaint, altMeterScale, hoverValues, alternateUndo, substitutes, sampleAccurate, limitEditors, backupQuiet, unusedTakes, checkUpdates, noTypingPriority, autoSelectLinked, offlineMode;
     juce::ToggleButton autoNameChannels, restoreAfterSolo, readSampleTempo, historyNewestFirst; // FL's options of round 190bx (core/FlSettings.h)
     juce::ToggleButton projectLayout, historyOnUndo; // round 190mr (DF-141, DF-135)
     juce::ToggleButton undoKnobTweaks; // round 190mv (DF-134)
@@ -1101,7 +1132,7 @@ public:
     {
         for (auto* c : std::initializer_list<juce::Component*> { &deviceTitle, &statusTitle, &recordTitle, &driverLabel, &driverBox, &driverNote, &outputLabel,
                                                                  &outputBox, &inputLabel, &inputBox, &rateLabel, &rateBox, &bufferLabel, &bufferBox,
-                                                                 &bufferNote, &panelButton, &testButton, &status, &load, &outputChannels, &realtime, &recordInput, &recordNote, &inputChannels,
+                                                                 &bufferNote, &panelButton, &testButton, &status, &ioLatency, &load, &outputChannels, &realtime, &recordInput, &recordNote, &inputChannels,
                                                                  &formatLabel, &formatBox, &takeNames, &latencyTitle, &latencyText, &pingOutLabel, &pingOutBox,
                                                                  &pingInLabel, &pingInBox, &measureButton, &pingNote, &useMeasured, &offsetLabel, &offsetSlider, &offsetNote,
                                                                  &mixerTitle, &metronomeTrackLabel, &metronomeTrackBox, &metronomeTrackNote, &playTruncated, &resetPlugins,
@@ -1119,11 +1150,13 @@ public:
         styleNote (driverNote, {});
         styleNote (bufferNote, tr ("Smaller buffers answer faster when you play; larger ones give the CPU more room (fewer clicks)."));
         styleNote (realtime, {});
-        for (auto* l : { &status, &load })
+        for (auto* l : { &status, &ioLatency, &load })
         {
             styleLabel (*l, {}, false);
             l->setJustificationType (juce::Justification::centredLeft);
         }
+        ioLatency.setColour (juce::Label::textColourId, theme::colour::textSecondary);
+        ioLatency.setVisible (false);
         for (auto* b : { &driverBox, &outputBox, &inputBox, &rateBox, &bufferBox })
         {
             styleCombo (*b);
@@ -1240,6 +1273,8 @@ private:
         safeOverloads.setBounds (r.indented (24)); // (round 190ok: FL's "Safe overloads", the same panel)
         r.section (statusTitle);
         status.setBounds (r.full (22));
+        if (ioLatencyShown) // (round 190xr: only with an input open)
+            ioLatency.setBounds (r.full (22));
         load.setBounds (r.full (22));
         outputChannels.setBounds (r.full (22));
        #if JUCE_LINUX
@@ -1493,6 +1528,8 @@ private:
             status.setText (error.isNotEmpty() ? error : tr ("No audio device is open: choose an output device."), juce::dontSendNotification);
             status.setColour (juce::Label::textColourId, theme::colour::warning);
             load.setText ({}, juce::dontSendNotification);
+            ioLatency.setText ({}, juce::dontSendNotification);
+            showIoLatency();
             return;
         }
         const auto rate = device->getCurrentSampleRate();
@@ -1501,6 +1538,21 @@ private:
                             { device->getName(), juce::String ((int) rate), juce::String (latency, 1) }),
                         juce::dontSendNotification);
         status.setColour (juce::Label::textColourId, theme::colour::textPrimary);
+        // round 190xr (audit F-asio): the input side and the round trip too, measured when Recording latency has a ping for
+        // this setup, else the driver's figures
+        if (device->getActiveInputChannels().countNumberOfSetBits() > 0)
+        {
+            const auto l = engine.currentLatency();
+            const auto inMs = prefs::bufferLatencyMs (device->getInputLatencyInSamples() + device->getCurrentBufferSizeSamples(), rate);
+            const auto tripMs = 1000.0 * l.roundTrip() / juce::jmax (1.0, rate);
+            ioLatency.setText (tr ("Input latency {0} ms", { juce::String (inMs, 1) }) + juce::String::fromUTF8 ("   \xc2\xb7   ")
+                                   + (l.measured >= 0 ? tr ("round trip {0} ms (measured)", { juce::String (tripMs, 1) })
+                                                      : tr ("round trip {0} ms (driver's figures)", { juce::String (tripMs, 1) })),
+                               juce::dontSendNotification);
+        }
+        else
+            ioLatency.setText ({}, juce::dontSendNotification);
+        showIoLatency();
         const auto xruns = device->getXRunCount();
         const auto rt = engine.getRtStats().snapshot();
         const auto dot = juce::String::fromUTF8 ("   \xc2\xb7   ");
@@ -1513,6 +1565,17 @@ private:
        #if JUCE_LINUX
         updateRealtime();
        #endif
+    }
+
+    void showIoLatency()
+    {
+        const auto shown = ioLatency.getText().isNotEmpty();
+        ioLatency.setVisible (shown);
+        if (shown != ioLatencyShown)
+        {
+            ioLatencyShown = shown;
+            resized();
+        }
     }
 
     // Linux: whether the audio thread got real-time priority (round 161), and how to get it when it did not
@@ -1757,6 +1820,8 @@ private:
     juce::String error;
     SectionTitle deviceTitle { tr ("Audio device") }, statusTitle { tr ("Status") }, recordTitle { tr ("Recording") };
     juce::Label driverLabel, driverNote, outputLabel, inputLabel, rateLabel, bufferLabel, bufferNote, status, load, outputChannels, realtime, recordNote, inputChannels;
+    juce::Label ioLatency; // round 190xr: input latency and the round trip, under the status
+    bool ioLatencyShown = false;
     bool realtimeDenied = false;
     juce::ComboBox driverBox, outputBox, inputBox, rateBox, bufferBox;
     juce::TextButton panelButton { tr ("Driver settings...") }, testButton { tr ("Play a test sound") };

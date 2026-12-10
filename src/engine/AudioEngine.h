@@ -391,6 +391,13 @@ public:
         // FL's Mixer › Disk recording › "Latency compensation" (round 190dx; checked by default in FL's form): off, takes
         // are placed with no latency compensation at all (takes::compensation)
         bool latencyCompensation = true;
+        // FL's Mixer › Disk recording › "Auto name playlist tracks" and "Group loop recorded takes" (round 190xr; both on
+        // in FL 2026's globals and its menu, enabled only while "Auto-create audio clip" is on, REA FUN_0129d440): a loop
+        // record's later passes take the first pass's track name and colour / join its track group
+        // (takes::TakeOptions). Saved in the UI settings as FL names them in its own (AutoNamePLTracksFromRec,
+        // AutoGroupLoopRecordedTakes).
+        bool autoNameTracks = true;
+        bool groupLoopTakes = true;
         // FL's record menu "Quantize" section (REA round 139); `quantise` is the grid. quantiseStarts = "Note start
         // time", noteEnd = "Note end time" (quantize) / "Leave note duration" (keepLength) / neither (keepEnd),
         // toStepSequencer = "Record to step sequencer"
@@ -1892,6 +1899,7 @@ private:
     scorelog::Log scoreLog;
     std::atomic<bool> stepEditOn { false };
     std::vector<stepedit::Played> stepEditQueue;     // under scoreLogLock
+    std::atomic<bool> stepPedalDown { false };       // round 190xr: the sustain pedal's last state while step editing
     std::map<std::tuple<int, int, int, int, int, int>, prefs::PickupState> pickups; // (cc, channel, target) -> takeover
     // settings / log files written off the message thread (issue #13's freezes); declared before the saver so it
     // outlives it, and its destructor writes what is still queued
