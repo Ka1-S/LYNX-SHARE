@@ -1,3 +1,4 @@
+#include "core/RuntimeLibraryNames.h"
 #include "platform/CrashGuard.h"
 #include "core/Utf8Path.h"
 #include "platform/CvWait.h"
@@ -1157,7 +1158,14 @@ bool winSystemModule (const wchar_t* path) noexcept
 {
     wchar_t windows[MAX_PATH] = {};
     const auto n = GetWindowsDirectoryW (windows, MAX_PATH);
-    return n > 0 && n < MAX_PATH && CompareStringOrdinal (path, (int) n, windows, (int) n, TRUE) == CSTR_EQUAL;
+    if (n > 0 && n < MAX_PATH && CompareStringOrdinal (path, (int) n, windows, (int) n, TRUE) == CSTR_EQUAL)
+        return true;
+    // round 190xp (H-2): a C / C++ runtime DLL a plugin carries in its own folder counts as the system's copy would
+    const wchar_t* name = path;
+    for (const wchar_t* c = path; *c != 0; ++c)
+        if (*c == L'\\' || *c == L'/')
+            name = c + 1;
+    return runtimenames::isRuntimeLibrary (name);
 }
 
 // the frames of `context` (SEH frame: a broken stack ends the walk, no C++ objects here)

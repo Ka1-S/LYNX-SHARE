@@ -1,5 +1,6 @@
 #include "engine/PluginHost.h"
 #include "engine/SafeWrite.h"
+#include "core/Lv2Path.h"
 #include "core/PluginPicks.h"
 #include "core/StartupGuard.h" // round 190vu (issue #433): the safe start
 #include "core/FlSettings.h"
@@ -2367,6 +2368,10 @@ juce::FileSearchPath lv2Folders (const juce::FileSearchPath& paths)
 juce::FileSearchPath lv2SearchFolders()
 {
     auto folders = platform::standardPluginFolders();
+    // round 190xp (W5 K5): LV2_PATH's folders too, as other Linux hosts read them (Nix, Guix, custom prefixes); the scan
+    // and the separate-process child both come here
+    for (const auto& folder : lv2path::entries (std::getenv ("LV2_PATH"), juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName().toStdString()))
+        folders.addIfNotAlreadyThere (juce::File (juce::String::fromUTF8 (folder.c_str())));
     juce::StringArray lines;
     lines.addLines (platform::settingsFile ("plugin-folders.txt").loadFileAsString());
     for (const auto& line : lines)
