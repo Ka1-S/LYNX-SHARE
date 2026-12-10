@@ -185,7 +185,8 @@
                 const auto* e = clipenv::of (song, song.playlist[(std::size_t) index]);
                 check ("the clip has its volume envelope, shown", e != nullptr && e->shown == clipenv::volumeLane && e->volume.size() >= 6 * 3,
                        e != nullptr ? juce::String ((int) e->volume.size()) + " points" : juce::String ("none"));
-                auto dipped = 0, deepest = 0.0f;
+                int dipped = 0;
+                float deepest = 0.0f;
                 for (const auto& [a, b] : esses)
                 {
                     const auto db = envelopeDbAt ((a + b) / 2.0);
