@@ -38,9 +38,9 @@ $cases = @(
     @{ Name = 'clap-extensions'; Args = @('--clapext', (Join-Path $Fixtures 'LYNX Test Ext.clap'), '{r}') }
     # sample-accurate automation reaches a plugin parameter at the right sample (CLAP: LYNX Test Ext; VST3: LYNX Test Param)
     @{ Name = 'automation-timing-clap'; Args = @('--automationtimingtest', (Join-Path $Fixtures 'LYNX Test Ext.clap'), '{r}') }
-    # Known = reported, not counted (round 190xq, first run 48515371943: "plugin not found" for this bundle on Windows
-    # only; it passes on Linux, its exports are the same as the other test VST3s' -> hosting round 190xp to look at)
-    @{ Name = 'automation-timing-vst3'; Args = @('--automationtimingtest', (Join-Path $Fixtures 'LYNX Test Param.vst3'), '{r}'); Known = 'Windows only: plugin not found (190xq)' }
+    # (round 190xu: the Windows "plugin not found" was the test's lookup, which missed a bundle described by its inner
+    # module; fixed in engine/HostingTests.cpp firstType, so the case counts again)
+    @{ Name = 'automation-timing-vst3'; Args = @('--automationtimingtest', (Join-Path $Fixtures 'LYNX Test Param.vst3'), '{r}') }
     # LYNX's own VST2 host, 64-bit and 32-bit (LYNX-bridge32.exe next to LYNX.exe)
     @{ Name = 'vst2-64'; Args = @('--vst2test', (Join-Path $Fixtures 'LYNX Test Synth.dll'), '{r}') }
     @{ Name = 'vst2-32-bridge'; Args = @('--vst2test', (Join-Path $Fixtures 'LYNX Test Synth 32.dll'), '{r}') }
