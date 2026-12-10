@@ -81,13 +81,27 @@ juce::Path glyphPath (Glyph glyph)
             p.addRectangle (0.14f, 0.7f, 0.72f, 0.16f);
             break;
         }
-        case Glyph::guitar: // a body and a neck
-            p.addEllipse (0.1f, 0.5f, 0.34f, 0.34f);
-            p.addEllipse (0.22f, 0.36f, 0.26f, 0.26f);
-            p.startNewSubPath (0.38f, 0.56f);
-            p.lineTo (0.84f, 0.1f);
-            p.addEllipse (0.24f, 0.62f, 0.08f, 0.08f);
+        case Glyph::guitar: // issue #443 (round 190xm): one guitar outline (two bouts and a waist), sound hole, bridge, neck
+        {                   // and head, drawn upright and turned 45 degrees (the Rename menu's Acoustic guitar, as one shape)
+            const auto pi = juce::MathConstants<float>::pi;
+            // bouts: the lower (0, 0.17) r 0.2 and the upper (0, -0.12) r 0.15 meet at (+-0.0964, -0.0052)
+            const auto lowerFrom = std::atan2 (0.0964f, 0.1752f), upperFrom = 2.0f * pi - (pi - std::atan2 (0.0964f, 0.1148f));
+            juce::Path g;
+            g.addCentredArc (0.0f, 0.17f, 0.2f, 0.2f, 0.0f, lowerFrom, 2.0f * pi - lowerFrom, true);
+            g.addCentredArc (0.0f, -0.12f, 0.15f, 0.15f, 0.0f, upperFrom, 4.0f * pi - upperFrom, false); // (over the top)
+            g.closeSubPath();
+            g.addEllipse (-0.055f, 0.02f, 0.11f, 0.11f); // the sound hole
+            g.startNewSubPath (-0.07f, 0.25f);           // the bridge
+            g.lineTo (0.07f, 0.25f);
+            g.startNewSubPath (0.0f, -0.27f);            // the neck
+            g.lineTo (0.0f, -0.6f);
+            g.startNewSubPath (-0.05f, -0.66f);          // the head
+            g.lineTo (0.05f, -0.56f);
+            g.applyTransform (juce::AffineTransform::rotation (pi / 4.0f));
+            g.applyTransform (g.getTransformToScaleToFit (0.1f, 0.06f, 0.8f, 0.88f, true));
+            p = g;
             break;
+        }
         case Glyph::import: // an arrow into a tray
             p.startNewSubPath (0.5f, 0.1f);
             p.lineTo (0.5f, 0.6f);
@@ -99,12 +113,18 @@ juce::Path glyphPath (Glyph glyph)
             p.lineTo (0.86f, 0.86f);
             p.lineTo (0.86f, 0.62f);
             break;
-        case Glyph::loops: // a circle of arrows
-            p.addCentredArc (0.5f, 0.5f, 0.32f, 0.32f, 0.0f, 0.4f, 5.6f, true);
-            p.startNewSubPath (0.62f, 0.12f);
-            p.lineTo (0.7f, 0.22f);
-            p.lineTo (0.56f, 0.28f);
+        case Glyph::loops: // issue #443 (round 190xm): a circular arrow whose head sits at the arc's end and points the way
+        {                  // the arc runs (it pointed back into the arc)
+            const auto from = 0.75f, to = 5.75f, r = 0.32f;
+            p.addCentredArc (0.5f, 0.5f, r, r, 0.0f, from, to, true);
+            const juce::Point<float> tip { 0.5f + r * std::sin (to), 0.5f - r * std::cos (to) };
+            const juce::Point<float> along { std::cos (to), std::sin (to) }, across { -along.y, along.x };
+            const auto back = tip - along * 0.13f;
+            p.startNewSubPath (back + across * 0.11f);
+            p.lineTo (tip + along * 0.02f);
+            p.lineTo (back - across * 0.11f);
             break;
+        }
     }
     return p;
 }
@@ -574,7 +594,9 @@ public:
     static constexpr int width = 110 + 6 + automationWidth + 6 + 80 + 6 + sectionsWidth + 6 + 80 + 10;
     void resized() override
     {
-        auto r = getLocalBounds();
+        // issue #461 (round 190xm): as tall as the Playlist bar's Arrangement box (24 px) and centred in the bar, with the
+        // same room above as below (they filled the bar from its top)
+        auto r = getLocalBounds().withSizeKeepingCentre (getWidth(), juce::jmin (getHeight(), 24));
         add.setBounds (r.removeFromLeft (110));
         r.removeFromLeft (6);
         automation.setBounds (r.removeFromLeft (automationWidth)); // (BandLab: the automation switch beside Add Track)
