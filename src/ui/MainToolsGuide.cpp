@@ -72,6 +72,15 @@ toolsguide::Guide& MainComponent::getToolsGuide()
         {
             if (const auto p = workspace::panelFromId (what.substr (6)))
                 showPanel (*p);
+            // round 190y0: the Clip-launch layout's new song opens in Live's Session view, where the Arrangement (the
+            // Playlist) is out of sight: showing one of the two views switches to it, as Live's Tab does
+            if (layoutStyle == layoutstyle::Style::clipLaunch && clipGridView != nullptr)
+            {
+                if (what == "panel:playlist" && shownGridView == PlaylistArea::GridView::grid)
+                    setClipGridView (PlaylistArea::GridView::song);
+                else if (what == "panel:clipGrid" && shownGridView == PlaylistArea::GridView::song)
+                    setClipGridView (PlaylistArea::GridView::grid);
+            }
         }
         else if (what.rfind ("action:", 0) == 0)
             runAction (what.substr (7));

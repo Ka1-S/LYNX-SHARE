@@ -79,6 +79,8 @@
             const juce::String name = style == layoutstyle::Style::simple ? "simple" : style == layoutstyle::Style::clipLaunch ? "cliplaunch" : "pattern";
             ui.setLayoutStyle (style);
             offline.setSong (groupSong());
+            if (style == layoutstyle::Style::clipLaunch) // (round 190y0: a new song opens in Live's Session view; the Arrangement is wanted here)
+                ui.setClipGridView (PlaylistArea::GridView::beside);
             settle();
             if (style == layoutstyle::Style::pattern)
                 ui.selectTabForSnapshot (2);
