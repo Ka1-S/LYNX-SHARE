@@ -14229,3 +14229,18 @@ countries: id
 "The LYNX SHARE relay restarted: the session goes on." = "Relay LYNX SHARE telah dimulai ulang: sesi berlanjut."
 "The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "Relay LYNX SHARE dimulai ulang saat Anda bergabung. Coba lagi sebentar lagi."
 "{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0} memakai LYNX SHARE {1}: perbarui agar sesi mendapat enkripsi yang lebih baru (kunci baru untuk setiap koneksi)"
+
+# round 190xr: Disk recording options, step-edit keys, input latency, offline mode, failed update check
+"Auto name playlist tracks" = "Beri nama track playlist otomatis"
+"Group loop recorded takes" = "Kelompokkan take rekaman loop"
+"Step edit: skip forward a step (a rest; held notes get longer)" = "Input per langkah: lompat satu langkah (jeda; not yang ditahan jadi lebih panjang)"
+"Step edit: step back" = "Input per langkah: mundur satu langkah"
+"Input latency {0} ms" = "Latensi input {0} ms"
+"round trip {0} ms (measured)" = "round trip {0} ms (terukur)"
+"round trip {0} ms (driver's figures)" = "round trip {0} ms (angka driver)"
+"The last automatic check failed on {0} ({1}). Check now tries again." = "Pemeriksaan otomatis terakhir gagal pada {0} ({1}). Periksa sekarang mencoba lagi."
+"Offline mode" = "Mode offline"
+"Offline mode (no network connection at all)" = "Mode offline (tanpa koneksi jaringan sama sekali)"
+"(offline)" = "(offline)"
+"On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "Aktif untuk sesi ini: LYNX SHARE dijalankan dengan LYNX_OFFLINE atau --offline."
+"No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "Tanpa pemeriksaan pembaruan, unggahan laporan crash, unduhan model, atau sesi langsung. Proyek, plugin, dan Remote Control API di komputer ini tetap berfungsi."

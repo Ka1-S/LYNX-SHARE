@@ -14229,3 +14229,18 @@ countries: kr
 "The LYNX SHARE relay restarted: the session goes on." = "LYNX SHARE 릴레이가 다시 시작되었습니다: 세션은 계속됩니다."
 "The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "참가하는 동안 LYNX SHARE 릴레이가 다시 시작되었습니다. 잠시 후 다시 시도하세요."
 "{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0}님은 LYNX SHARE {1}을(를) 사용합니다: 업데이트하면 세션에 새 암호화가 적용됩니다(연결마다 새 키)"
+
+# round 190xr: Disk recording options, step-edit keys, input latency, offline mode, failed update check
+"Auto name playlist tracks" = "플레이리스트 트랙 이름 자동 지정"
+"Group loop recorded takes" = "루프 녹음 테이크 그룹화"
+"Step edit: skip forward a step (a rest; held notes get longer)" = "스텝 입력: 한 스텝 건너뛰기 (쉼표; 누르고 있는 노트는 길어짐)"
+"Step edit: step back" = "스텝 입력: 한 스텝 뒤로"
+"Input latency {0} ms" = "입력 지연 {0} ms"
+"round trip {0} ms (measured)" = "왕복 {0} ms (측정값)"
+"round trip {0} ms (driver's figures)" = "왕복 {0} ms (드라이버 값)"
+"The last automatic check failed on {0} ({1}). Check now tries again." = "마지막 자동 확인이 {0}에 실패했습니다 ({1}). 지금 확인으로 다시 시도할 수 있습니다."
+"Offline mode" = "오프라인 모드"
+"Offline mode (no network connection at all)" = "오프라인 모드 (네트워크 연결 전혀 없음)"
+"(offline)" = "(오프라인)"
+"On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "이번 실행에서 켜짐: LYNX SHARE가 LYNX_OFFLINE 또는 --offline으로 시작되었습니다."
+"No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "업데이트 확인, 충돌 보고서 업로드, 모델 다운로드, 라이브 세션을 하지 않습니다. 이 컴퓨터의 프로젝트, 플러그인, Remote Control API는 계속 작동합니다."

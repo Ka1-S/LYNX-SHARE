@@ -14229,3 +14229,18 @@ countries: es mx ar co cl pe ve
 "The LYNX SHARE relay restarted: the session goes on." = "El relay de LYNX SHARE se reinició: la sesión continúa."
 "The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "El relay de LYNX SHARE se reinició mientras te unías. Inténtalo de nuevo en un momento."
 "{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0} usa LYNX SHARE {1}: actualízalo para que la sesión tenga el cifrado nuevo (claves nuevas en cada conexión)"
+
+# round 190xr: Disk recording options, step-edit keys, input latency, offline mode, failed update check
+"Auto name playlist tracks" = "Nombrar pistas de la playlist automáticamente"
+"Group loop recorded takes" = "Agrupar tomas grabadas en bucle"
+"Step edit: skip forward a step (a rest; held notes get longer)" = "Edición por pasos: saltar un paso (un silencio; las notas mantenidas se alargan)"
+"Step edit: step back" = "Edición por pasos: retroceder un paso"
+"Input latency {0} ms" = "Latencia de entrada {0} ms"
+"round trip {0} ms (measured)" = "ida y vuelta {0} ms (medida)"
+"round trip {0} ms (driver's figures)" = "ida y vuelta {0} ms (cifras del driver)"
+"The last automatic check failed on {0} ({1}). Check now tries again." = "La última búsqueda automática falló el {0} ({1}). Buscar ahora lo intenta de nuevo."
+"Offline mode" = "Modo sin conexión"
+"Offline mode (no network connection at all)" = "Modo sin conexión (ninguna conexión de red)"
+"(offline)" = "(sin conexión)"
+"On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "Activado en esta ejecución: LYNX SHARE se inició con LYNX_OFFLINE o --offline."
+"No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "Sin búsqueda de actualizaciones, envío de informes de fallos, descarga de modelos ni sesión en vivo. Los proyectos, los plugins y la API de control remoto de este equipo siguen funcionando."

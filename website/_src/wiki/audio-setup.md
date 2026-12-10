@@ -67,8 +67,19 @@ On Linux the first start opens the first of PipeWire, JACK and ALSA that has dev
 - With `Windows Audio (shared)` the smallest buffer is the system's mixing step. The note under the `Driver` box gives the figure for your device. For lower latency use the exclusive mode or an ASIO driver.
 - With PipeWire the buffer goes from 32 to 2048 samples and the sample rate from 44.1 to 192 kHz. If PipeWire keeps its own rate, it resamples LYNX SHARE's stream.
 - With PipeWire, when a named device is unplugged LYNX SHARE falls back to `System default` and keeps the buffer size.
-- `Status` also shows the audio CPU load and counts dropouts (buffer underruns).
+- `Status` also shows the audio CPU load and counts dropouts (buffer underruns). With an input open it shows the input latency and the round trip: the measured one when `Measure the round trip` has a result for this setup, else the driver's figures.
 - You can list the drivers and devices without opening the window. See `--devices` in [Command line](/wiki/command-line/).
+
+## Coming from FL Studio: its buffer options
+
+FL Studio's audio settings have four buffer switches. LYNX SHARE has none of them, for these reasons:
+
+| FL Studio | In LYNX SHARE |
+|---|---|
+| `Mix in buffer switch` (ASIO) | Always on: LYNX SHARE mixes inside the driver's buffer switch |
+| `Triple buffer` (ASIO) | Use `Render ahead (lower CPU at small buffers)` (on by default) or a larger buffer. Both keep clicks away near full CPU |
+| `Use hardware buffer` (Primary Sound Driver) | Windows has not mixed DirectSound in hardware since Vista |
+| `Use 32-bit buffer` (Primary Sound Driver) | `Windows Audio` and ASIO already run in 32-bit float. `DirectSound (legacy)` stays 16-bit |
 
 ## Related
 

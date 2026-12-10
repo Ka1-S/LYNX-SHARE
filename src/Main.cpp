@@ -1045,6 +1045,8 @@ public:
         // round 190nx: --offline (or LYNX_OFFLINE=1) = no network connection of LYNX's own, before anything can start one
         if (juce::StringArray::fromTokens (commandLine, true).contains ("--offline"))
             lynx::offline::set (true);
+        // round 190xr: Settings › General › Offline mode, kept for the next start (ui/SettingsPages.cpp)
+        lynx::offline::setFromSettings (lynx::platform::settingsFile ("offline-mode.txt").loadFileAsString().trim() == "1");
         // round 166b: the copy of LYNX.exe that installs an update (ui/Updater.h) waits, installs, starts LYNX again
         if (commandLine.contains ("--apply-update") && lynx::updater::runApplyHelper (juce::StringArray::fromTokens (commandLine, true)))
         {
@@ -3025,6 +3027,19 @@ public:
             const auto i = args.indexOf ("--round190uytest");
             const auto result = round190uyCheck (log);
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190uy=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--round190xrtest"))
+        {
+            // LYNX --round190xrtest report.txt [shot prefix] (round 190xr, 0.1.35 batch B10: FL's Disk recording options,
+            // the step-edit Numpad keys, Settings › General › Offline mode; also in --selftest): src/Round190xrCheck.inc
+            juce::String log;
+            const auto i = args.indexOf ("--round190xrtest");
+            const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            const auto result = round190xrCheck (log, shots);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190xr=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -12273,6 +12288,9 @@ private:
         // round 190wx: 0.1.35 robustness, damaged files refused with a reason (src/Round190wxCheck.inc)
         juce::String round190wxLog;
         const auto round190wxResult = round190wxCheck (round190wxLog);
+        // round 190xr: 0.1.35 batch B10, FL's Disk recording options, step-edit keys, offline mode (src/Round190xrCheck.inc)
+        juce::String round190xrLog;
+        const auto round190xrResult = round190xrCheck (round190xrLog);
         // round 190uo: issue #383, a plain click on the overview strip above the ruler leaves the view (src/Round190uoCheck.inc)
         juce::String round190uoLog;
         const auto round190uoResult = round190uoCheck (round190uoLog);
@@ -13762,7 +13780,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190wxResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190wxResult == "OK" && round190xrResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -13943,6 +13961,7 @@ private:
                << "round190uy=" << round190uyResult << (round190uyResult == "OK" ? juce::String() : " | " + round190uyLog.replace ("\n", "; ")) << "\n"
                << "round190vz=" << round190vzResult << (round190vzResult == "OK" ? juce::String() : " | " + round190vzLog.replace ("\n", "; ")) << "\n"
                << "round190wx=" << round190wxResult << (round190wxResult == "OK" ? juce::String() : " | " + round190wxLog.replace ("\n", "; ")) << "\n"
+               << "round190xr=" << round190xrResult << (round190xrResult == "OK" ? juce::String() : " | " + round190xrLog.replace ("\n", "; ")) << "\n"
                << "round190uo=" << round190uoResult << (round190uoResult == "OK" ? juce::String() : " | " + round190uoLog.replace ("\n", "; ")) << "\n"
                << "round190up=" << round190upResult << (round190upResult == "OK" ? juce::String() : " | " + round190upLog.replace ("\n", "; ")) << "\n"
                << "round190uq=" << round190uqResult << (round190uqResult == "OK" ? juce::String() : " | " + round190uqLog.replace ("\n", "; ")) << "\n"
@@ -24457,6 +24476,7 @@ private:
 #include "Round190ulCheck.inc" // round 190ul: issue #379, text that doesn't fit is cut with "…", never squeezed
 #include "Round190uyCheck.inc" // round 190uy: the Online session version notice for 0.1.32 guests and hosts
 #include "Round190vzCheck.inc" // round 190vz: the Online session version notice for a 0.1.33 peer (Diptych), the gate follows the downgrade steps
+#include "Round190xrCheck.inc" // round 190xr: 0.1.35 batch B10, FL's Disk recording options, step-edit Numpad keys, offline mode
 #include "Round190wxCheck.inc" // round 190wx: 0.1.35 robustness, damaged files refused with a reason, crash-prone plugins in a separate process
 #include "Round190uoCheck.inc" // round 190uo: issue #383, a plain click on the overview strip leaves the view
 #include "Round190upCheck.inc" // round 190up: PR #384, FL's Shift / Ctrl selection in the Piano roll and the PR's Shift extra

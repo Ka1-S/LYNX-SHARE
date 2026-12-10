@@ -73,7 +73,8 @@ The Settings window has eight pages: Audio, MIDI, General, Theme, Files, LYNX ex
 | `Substitute missing plugins with LYNX SHARE equivalents` | On by default. When a project uses a third-party plugin that is not installed, LYNX SHARE's stand-in loads with matching settings where it has one. The project keeps the original plugin and uses it again once it is installed |
 | `Limit the number of open plugin editors` | At most 25 plugin editor windows stay open. On by default |
 | `Crash reports` | Ask after a crash or freeze (default), always send or never send |
-| `Check for updates automatically` | The start-up update check, with `Check now` |
+| `Check for updates automatically` | The start-up update check, with `Check now`. When the last automatic check failed, a line under it says when and why |
+| `Offline mode (no network connection at all)` | No update check, crash report upload, model download or live session, from the moment you switch it on and at every start. The window title says `(offline)`. `LYNX_OFFLINE=1` or `--offline` turn it on for one run |
 
 ## Theme
 

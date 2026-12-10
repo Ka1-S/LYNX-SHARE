@@ -14229,3 +14229,18 @@ countries: tw hk mo
 "The LYNX SHARE relay restarted: the session goes on." = "LYNX SHARE 中繼已重新啟動：工作階段繼續進行。"
 "The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "你加入時 LYNX SHARE 中繼重新啟動了。請稍後再試。"
 "{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0} 使用的是 LYNX SHARE {1}：請更新，讓工作階段使用較新的加密（每次連線都用新金鑰）"
+
+# round 190xr: Disk recording options, step-edit keys, input latency, offline mode, failed update check
+"Auto name playlist tracks" = "自動命名播放清單軌道"
+"Group loop recorded takes" = "將循環錄音的錄音片段編組"
+"Step edit: skip forward a step (a rest; held notes get longer)" = "步進輸入：跳過一步 (休止；按住的音符變長)"
+"Step edit: step back" = "步進輸入：後退一步"
+"Input latency {0} ms" = "輸入延遲 {0} ms"
+"round trip {0} ms (measured)" = "往返 {0} ms (實測)"
+"round trip {0} ms (driver's figures)" = "往返 {0} ms (驅動程式給出的數值)"
+"The last automatic check failed on {0} ({1}). Check now tries again." = "上次自動檢查於 {0} 失敗 ({1})。按「立即檢查」可再試一次。"
+"Offline mode" = "離線模式"
+"Offline mode (no network connection at all)" = "離線模式 (完全不連線網路)"
+"(offline)" = "(離線)"
+"On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "本次執行已開啟：LYNX SHARE 以 LYNX_OFFLINE 或 --offline 啟動。"
+"No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "不檢查更新、不上傳當機報告、不下載模型、不進行線上工作階段。本機上的專案、外掛程式和 Remote Control API 照常運作。"

@@ -14229,3 +14229,18 @@ countries: it ch sm
 "The LYNX SHARE relay restarted: the session goes on." = "Il relay di LYNX SHARE si è riavviato: la sessione continua."
 "The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "Il relay di LYNX SHARE si è riavviato mentre entravi. Riprova tra un momento."
 "{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0} usa LYNX SHARE {1}: aggiornalo perché la sessione abbia la crittografia più recente (chiavi nuove a ogni connessione)"
+
+# round 190xr: Disk recording options, step-edit keys, input latency, offline mode, failed update check
+"Auto name playlist tracks" = "Nomina automaticamente le tracce della playlist"
+"Group loop recorded takes" = "Raggruppa le take registrate in loop"
+"Step edit: skip forward a step (a rest; held notes get longer)" = "Inserimento a passi: avanza di un passo (una pausa; le note tenute si allungano)"
+"Step edit: step back" = "Inserimento a passi: indietro di un passo"
+"Input latency {0} ms" = "Latenza in ingresso {0} ms"
+"round trip {0} ms (measured)" = "andata e ritorno {0} ms (misurata)"
+"round trip {0} ms (driver's figures)" = "andata e ritorno {0} ms (valori del driver)"
+"The last automatic check failed on {0} ({1}). Check now tries again." = "L'ultima ricerca automatica non è riuscita il {0} ({1}). Cerca ora riprova."
+"Offline mode" = "Modalità offline"
+"Offline mode (no network connection at all)" = "Modalità offline (nessuna connessione di rete)"
+"(offline)" = "(offline)"
+"On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "Attiva per questa esecuzione: LYNX SHARE è stato avviato con LYNX_OFFLINE o --offline."
+"No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "Nessuna ricerca di aggiornamenti, invio di rapporti sui crash, download di modelli o sessione live. Progetti, plugin e la Remote Control API su questo computer continuano a funzionare."

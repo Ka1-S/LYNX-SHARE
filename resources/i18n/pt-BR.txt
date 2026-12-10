@@ -14399,3 +14399,18 @@ countries: br
 "The LYNX SHARE relay restarted: the session goes on." = "O relay do LYNX SHARE reiniciou: a sessão continua."
 "The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "O relay do LYNX SHARE reiniciou enquanto você entrava. Tente de novo daqui a pouco."
 "{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0} usa o LYNX SHARE {1}: atualize-o para a sessão ter a criptografia nova (chaves novas a cada conexão)"
+
+# round 190xr: Disk recording options, step-edit keys, input latency, offline mode, failed update check
+"Auto name playlist tracks" = "Nomear faixas da playlist automaticamente"
+"Group loop recorded takes" = "Agrupar takes gravados em loop"
+"Step edit: skip forward a step (a rest; held notes get longer)" = "Edição por passos: pular um passo (uma pausa; notas seguradas ficam mais longas)"
+"Step edit: step back" = "Edição por passos: voltar um passo"
+"Input latency {0} ms" = "Latência de entrada {0} ms"
+"round trip {0} ms (measured)" = "ida e volta {0} ms (medida)"
+"round trip {0} ms (driver's figures)" = "ida e volta {0} ms (valores do driver)"
+"The last automatic check failed on {0} ({1}). Check now tries again." = "A última procura automática falhou em {0} ({1}). Procurar agora tenta de novo."
+"Offline mode" = "Modo offline"
+"Offline mode (no network connection at all)" = "Modo offline (nenhuma conexão de rede)"
+"(offline)" = "(offline)"
+"On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "Ligado nesta execução: o LYNX SHARE foi aberto com LYNX_OFFLINE ou --offline."
+"No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "Sem procura de atualizações, envio de relatórios de falha, download de modelos ou sessão ao vivo. Projetos, plugins e a API de controle remoto neste computador continuam funcionando."

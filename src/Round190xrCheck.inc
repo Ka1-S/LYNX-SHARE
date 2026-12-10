@@ -1,0 +1,212 @@
+    // Round 190xr (0.1.35 batch B10: recording, I/O and collaboration). Included in the app class of Main.cpp;
+    // --round190xrtest <report> [<shot prefix>] and --selftest "round190xr". No audio device, no network.
+    //  1. Mixer › Disk recording: FL 2026's "Auto name playlist tracks" / "Group loop recorded takes" after Latency
+    //     compensation, ticked by default, greyed while Auto-create audio clip is off; the two items FL hides are absent
+    //     (REA round 190xr, docs/analise/REA_rodada190xr.md);
+    //  2. step edit: Numpad * / Numpad / move the step-edit position only while step edit is on and the transport is
+    //     stopped, and pass the key on otherwise (the key map's record.stepSkip / record.stepBack);
+    //  3. Settings › General › Offline mode: the switch turns offline mode on and off at once (not written: the page is
+    //     not persistent here);
+    //  4. the new texts are translated in every language.
+    juce::String round190xrCheck (juce::String& log, const juce::String& shots = {})
+    {
+        using namespace lynx;
+        juce::String result = "OK";
+        const auto check = [&] (const juce::String& what, bool ok, const juce::String& detail = {}) {
+            log << (ok ? "ok   " : "FAIL ") << what << (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()) << "\n";
+            if (! ok && result == "OK")
+                result = "ERROR " + what;
+        };
+        const auto plain = [] (juce::String t) { return t.upToFirstOccurrenceOf ("\t", false, false).removeCharacters ("&").removeCharacters (juce::String::charToString (1)); };
+        struct Found
+        {
+            int index = -1;
+            bool ticked = false, enabled = false;
+            std::function<void()> action;
+        };
+        const auto find = [&plain] (const juce::PopupMenu& menu, const juce::String& text) {
+            Found f;
+            int k = 0;
+            for (juce::PopupMenu::MenuItemIterator it (menu); it.next(); ++k)
+                if (plain (it.getItem().text) == text)
+                {
+                    f.index = k;
+                    f.ticked = it.getItem().isTicked;
+                    f.enabled = it.getItem().isEnabled;
+                    f.action = it.getItem().action;
+                    break;
+                }
+            return f;
+        };
+        const auto subMenu = [&plain] (const juce::PopupMenu& menu, const juce::String& text) -> const juce::PopupMenu* {
+            for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                if (plain (it.getItem().text) == text && it.getItem().subMenu != nullptr)
+                    return it.getItem().subMenu.get();
+            return nullptr;
+        };
+#if ! (JUCE_LINUX || JUCE_WINDOWS)
+        log << "skipped on this platform (the check pumps the message queue)\n";
+        return result;
+#else
+        const auto settle = [] (int ms) {
+            const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+            while (juce::Time::getMillisecondCounter() < end)
+            {
+                for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                juce::Thread::sleep (2);
+            }
+        };
+        const auto closeModals = [&settle] {
+            for (int k = 0; k < 20; ++k)
+                if (auto* modal = juce::Component::getCurrentlyModalComponent())
+                    modal->exitModalState (0);
+            juce::PopupMenu::dismissAllActiveMenus();
+            settle (30);
+        };
+        const auto layoutBefore = layoutstyle::current();
+        layoutstyle::setCurrent (layoutstyle::Style::pattern);
+        AudioEngine eng (false);
+        eng.setSong (Song::makeDefault());
+        MainComponent mainUi (eng, false);
+        mainUi.setSize (1600, 900);
+        closeModals();
+
+        // ---- 1. Mixer › Disk recording
+        {
+            auto o = eng.getRecordOptions();
+            check ("Disk recording: FL 2026's defaults (auto name on, group on, auto-create clip on)", o.autoNameTracks && o.groupLoopTakes && o.autoCreateClip);
+            auto& strips = mainUi.getMixerForSnapshot().getStripsForSnapshot();
+            const auto menu = strips.buildMenu (1);
+            const auto* disk = subMenu (menu, tr ("Disk recording"));
+            check ("the Mixer menu has Disk recording", disk != nullptr);
+            if (disk != nullptr)
+            {
+                if (shots.isNotEmpty())
+                    saveMenus (juce::StringArray { "Disk recording" }, std::vector<juce::PopupMenu> { *disk }, shots + "-disk-recording.png");
+                const auto lat = find (*disk, tr ("Line up recordings with the audio latency"));
+                const auto name = find (*disk, tr ("Auto name playlist tracks"));
+                const auto group = find (*disk, tr ("Group loop recorded takes"));
+                check ("Auto name playlist tracks / Group loop recorded takes follow Latency compensation, in FL's order",
+                       lat.index >= 0 && name.index == lat.index + 1 && group.index == name.index + 1,
+                       juce::String (lat.index) + " " + juce::String (name.index) + " " + juce::String (group.index));
+                check ("both ticked and enabled", name.ticked && group.ticked && name.enabled && group.enabled);
+                check ("FL 2026's hidden items are not shown", find (*disk, "Ignore silent takes").index < 0
+                                                                     && find (*disk, "Apply track level and mute when recording").index < 0);
+                if (group.action != nullptr)
+                    group.action();
+                check ("Group loop recorded takes switches off", ! eng.getRecordOptions().groupLoopTakes);
+                if (name.action != nullptr)
+                    name.action();
+                check ("Auto name playlist tracks switches off", ! eng.getRecordOptions().autoNameTracks);
+            }
+            o = eng.getRecordOptions();
+            o.autoCreateClip = false;
+            eng.setRecordOptions (o);
+            const auto greyMenu = strips.buildMenu (1);
+            if (const auto* grey = subMenu (greyMenu, tr ("Disk recording")); grey != nullptr)
+            {
+                const auto name = find (*grey, tr ("Auto name playlist tracks"));
+                const auto group = find (*grey, tr ("Group loop recorded takes"));
+                check ("greyed while Auto-create audio clip is off (FL's popup)", name.index >= 0 && group.index >= 0 && ! name.enabled && ! group.enabled);
+            }
+            o.autoCreateClip = o.autoNameTracks = o.groupLoopTakes = true;
+            eng.setRecordOptions (o);
+        }
+
+        // ---- 2. step edit keys
+        {
+            // (no audio device here: the seek the keys ask for is taken as the audio thread would take it)
+            const auto pos = [&eng] {
+                auto& t = eng.getTransport();
+                if (const auto target = t.seekRequest.exchange (-1.0); target >= 0.0)
+                    t.positionTicks.store (target);
+                return t.positionTicks.load();
+            };
+            eng.setStepEdit (false);
+            const auto before = pos();
+            check ("Numpad * does nothing with step edit off (the key goes on)", ! mainUi.runActionForSnapshot ("record.stepSkip") && pos() == before);
+            mainUi.runActionForSnapshot ("record.stepEdit");
+            check ("step edit is on", eng.isStepEdit());
+            const auto star = mainUi.keyPressed (juce::KeyPress (juce::KeyPress::numberPadMultiply));
+            settle (20);
+            const auto afterSkip = pos();
+            check ("Numpad * skips one step forward", star && afterSkip > before, juce::String (before) + " -> " + juce::String (afterSkip));
+            mainUi.keyPressed (juce::KeyPress (juce::KeyPress::numberPadMultiply));
+            settle (20);
+            const auto two = pos();
+            check ("a second Numpad * skips another step of the same size", two > afterSkip && std::abs ((two - afterSkip) - (afterSkip - before)) < 0.5,
+                   juce::String (afterSkip) + " -> " + juce::String (two));
+            const auto slash = mainUi.keyPressed (juce::KeyPress (juce::KeyPress::numberPadDivide));
+            settle (20);
+            check ("Numpad / steps back one step", slash && std::abs (pos() - afterSkip) < 0.5, juce::String (pos()));
+            mainUi.keyPressed (juce::KeyPress (juce::KeyPress::numberPadDivide));
+            mainUi.keyPressed (juce::KeyPress (juce::KeyPress::numberPadDivide));
+            settle (20);
+            check ("Numpad / stops at the start", pos() <= before + 0.5, juce::String (pos()));
+            check ("the pattern got no notes from skips", eng.getSong().patterns.empty() || eng.getSong().patterns[0].notes.empty());
+            mainUi.runActionForSnapshot ("record.stepEdit");
+            check ("step edit is off again", ! eng.isStepEdit());
+        }
+
+        // ---- 3. Settings › General › Offline mode
+        {
+            const auto was = offline::fromSettings();
+            offline::setFromSettings (false);
+            SettingsHooks hooks;
+            auto changed = 0;
+            hooks.offlineChanged = [&changed] { ++changed; };
+            auto page = makeGeneralPage (eng, hooks, false);
+            page->setSize (760, 3000);
+            juce::ToggleButton* toggle = nullptr;
+            std::function<void (juce::Component&)> walk = [&] (juce::Component& c) {
+                for (auto* child : c.getChildren())
+                {
+                    if (auto* t = dynamic_cast<juce::ToggleButton*> (child); t != nullptr && t->getButtonText() == tr ("Offline mode (no network connection at all)"))
+                        toggle = t;
+                    walk (*child);
+                }
+            };
+            walk (*page);
+            check ("Settings › General has the Offline mode switch", toggle != nullptr && toggle->isVisible());
+            if (toggle != nullptr && ! offline::forced())
+            {
+                check ("it is off and can be switched", ! toggle->getToggleState() && toggle->isEnabled());
+                toggle->triggerClick();
+                settle (20);
+                check ("switching it on turns offline mode on at once", offline::enabled() && offline::fromSettings() && changed == 1);
+                toggle->triggerClick();
+                settle (20);
+                check ("and off again", ! offline::enabled() && ! offline::fromSettings() && changed == 2);
+            }
+            if (shots.isNotEmpty())
+                savePng (lynx::shot::snapshot (*page), shots + "-settings-general.png");
+            offline::setFromSettings (was);
+        }
+
+        // ---- 4. translations
+        {
+            const auto before = i18n::current();
+            juce::StringArray untranslated;
+            for (const auto& language : i18n::languages())
+            {
+                const juce::String lang (language.id);
+                if (lang == "en")
+                    continue;
+                i18n::apply (lang);
+                for (const char* key : { "Auto name playlist tracks", "Group loop recorded takes", "Step edit: skip forward a step (a rest; held notes get longer)",
+                                         "Step edit: step back", "Offline mode", "Offline mode (no network connection at all)",
+                                         "Input latency {0} ms", "round trip {0} ms (measured)", "round trip {0} ms (driver's figures)",
+                                         "The last automatic check failed on {0} ({1}). Check now tries again.",
+                                         "On for this run: LYNX SHARE was started with LYNX_OFFLINE or --eng." })
+                    if (tr (key) == juce::String (key))
+                        untranslated.add (lang + ": " + key);
+            }
+            i18n::apply (before);
+            check ("the new texts are translated in every language", untranslated.isEmpty(), untranslated.joinIntoString (", "));
+        }
+
+        closeModals();
+        layoutstyle::setCurrent (layoutBefore);
+        return result;
+#endif
+    }

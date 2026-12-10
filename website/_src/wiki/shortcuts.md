@@ -44,6 +44,7 @@ LYNX SHARE leaves the keys of macOS, GNOME and KDE Plasma to the system. Where t
 | `Ctrl+I` | Recording waits for the first note, on or off |
 | `Ctrl+B` | Blend recorded notes on or off |
 | `Ctrl+E` | Step edit on or off |
+| `Numpad *` / `Numpad /` | Step edit: skip a step (a rest, or a longer held note) / go back a step |
 | `Ctrl+H` | Stop sound (all notes off) |
 | `Ctrl+T` | Typing keyboard to piano on or off |
 | `Alt+Numpad *` / `Alt+Numpad /` | Jump to the next or previous song marker |

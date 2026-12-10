@@ -14229,3 +14229,18 @@ countries: tr
 "The LYNX SHARE relay restarted: the session goes on." = "LYNX SHARE aktarıcısı yeniden başlatıldı: oturum devam ediyor."
 "The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "Siz katılırken LYNX SHARE aktarıcısı yeniden başlatıldı. Birazdan tekrar deneyin."
 "{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0}, LYNX SHARE {1} kullanıyor: oturumun daha yeni şifrelemeyi alması için güncelleyin (her bağlantı için yeni anahtarlar)"
+
+# round 190xr: Disk recording options, step-edit keys, input latency, offline mode, failed update check
+"Auto name playlist tracks" = "Playlist kanallarını otomatik adlandır"
+"Group loop recorded takes" = "Döngü kaydı çekimlerini grupla"
+"Step edit: skip forward a step (a rest; held notes get longer)" = "Adım adım giriş: bir adım atla (es; basılı tutulan notalar uzar)"
+"Step edit: step back" = "Adım adım giriş: bir adım geri"
+"Input latency {0} ms" = "Giriş gecikmesi {0} ms"
+"round trip {0} ms (measured)" = "gidiş-dönüş {0} ms (ölçülen)"
+"round trip {0} ms (driver's figures)" = "gidiş-dönüş {0} ms (sürücünün değerleri)"
+"The last automatic check failed on {0} ({1}). Check now tries again." = "Son otomatik denetim {0} tarihinde başarısız oldu ({1}). Şimdi denetle yeniden dener."
+"Offline mode" = "Çevrimdışı mod"
+"Offline mode (no network connection at all)" = "Çevrimdışı mod (hiçbir ağ bağlantısı yok)"
+"(offline)" = "(çevrimdışı)"
+"On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "Bu çalıştırmada açık: LYNX SHARE, LYNX_OFFLINE veya --offline ile başlatıldı."
+"No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "Güncelleme denetimi, çökme raporu gönderme, model indirme veya canlı oturum yok. Bu bilgisayardaki projeler, eklentiler ve Remote Control API çalışmaya devam eder."

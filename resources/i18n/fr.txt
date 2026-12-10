@@ -14229,3 +14229,18 @@ countries: fr be ch ca lu
 "The LYNX SHARE relay restarted: the session goes on." = "Le relais LYNX SHARE a redémarré : la session continue."
 "The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "Le relais LYNX SHARE a redémarré pendant que vous rejoigniez la session. Réessayez dans un instant."
 "{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0} utilise LYNX SHARE {1} : mettez-le à jour pour que la session ait le nouveau chiffrement (de nouvelles clés à chaque connexion)"
+
+# round 190xr: Disk recording options, step-edit keys, input latency, offline mode, failed update check
+"Auto name playlist tracks" = "Nommer automatiquement les pistes de la playlist"
+"Group loop recorded takes" = "Grouper les prises enregistrées en boucle"
+"Step edit: skip forward a step (a rest; held notes get longer)" = "Saisie pas à pas : avancer d'un pas (un silence ; les notes tenues s'allongent)"
+"Step edit: step back" = "Saisie pas à pas : reculer d'un pas"
+"Input latency {0} ms" = "Latence d'entrée {0} ms"
+"round trip {0} ms (measured)" = "aller-retour {0} ms (mesuré)"
+"round trip {0} ms (driver's figures)" = "aller-retour {0} ms (valeurs du pilote)"
+"The last automatic check failed on {0} ({1}). Check now tries again." = "La dernière recherche automatique a échoué le {0} ({1}). Rechercher maintenant réessaie."
+"Offline mode" = "Mode hors ligne"
+"Offline mode (no network connection at all)" = "Mode hors ligne (aucune connexion réseau)"
+"(offline)" = "(hors ligne)"
+"On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "Activé pour cette session : LYNX SHARE a été lancé avec LYNX_OFFLINE ou --offline."
+"No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "Pas de recherche de mises à jour, d'envoi de rapports de plantage, de téléchargement de modèles ni de session en direct. Les projets, les plugins et l'API de contrôle à distance sur cet ordinateur continuent de fonctionner."

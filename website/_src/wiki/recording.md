@@ -61,7 +61,7 @@ Notes come from a MIDI keyboard, the typing keyboard (`Ctrl+T`) or the touch key
 
 - `Blend recorded notes` (`Ctrl+B`) decides between overdub and replace. On, new notes join the pattern's notes. Off, the old notes of a recorded channel are cleared.
 - `Quantize recorded notes to the global snap` is in the recording options.
-- `Step edit` (`Ctrl+E`) works while stopped: each note you play goes into the pattern one snap step after the other.
+- `Step edit` (`Ctrl+E`) works while stopped: each note you play goes into the pattern one snap step after the other. As in FL Studio, `Numpad *` skips a step (a rest) and `Numpad /` goes back one. Hold a note and press `Numpad *` to make it a step longer each time. The sustain pedal skips a step too.
 - `Capture MIDI` (`Ctrl+Shift+Alt+R`) puts the notes you just played into the pattern, even though recording was off.
 - The sustain pedal (CC 64) and the sostenuto pedal (CC 66) hold the notes you play, and a recorded note lasts until the pedal comes up. A Layer channel passes the pedal on to its channels. With `Foot pedal controls note off` off in `Options › MIDI settings...`, the pedal goes to the plugins as a controller instead.
 - In Song mode, notes recorded into a pattern clip that is longer than its pattern stay where you played them, and the pattern grows. The take is not folded back over the pattern's first bars. With `Stretched pattern clips loop their pattern (LYNX)` on, only notes played over bars that already had notes go into the loop.
@@ -101,7 +101,7 @@ In the [Clip-launch layout](/wiki/layouts/), takes can go into the clip grid ins
 
 With `Loop record` on, recording loops over the loop region in Song mode, or over the pattern in Pattern mode. With it off, recording plays straight on.
 
-Each pass of an audio loop recording lands on the next free Playlist track, and the tracks form a group. `Blend recorded notes` decides what plays after you stop: off mutes every pass, on plays them all. Right-click a track of the group and choose `Comp these takes` to build one take out of the passes. `After loop recording, only the last pass plays` in the recording options goes back to a single track.
+Each pass of an audio loop recording lands on the next free Playlist track, and the tracks form a group. Two switches in the Mixer's `Disk recording` menu decide this, both on by default as in FL Studio: `Group loop recorded takes` puts the later passes in the first pass's group, and `Auto name playlist tracks` gives them the first pass's track name and color. They apply while `Auto-create audio clip` is on. `Blend recorded notes` decides what plays after you stop: off mutes every pass, on plays them all. Right-click a track of the group and choose `Comp these takes` to build one take out of the passes. `After loop recording, only the last pass plays` in the recording options goes back to a single track.
 
 ## Where recordings are saved
 

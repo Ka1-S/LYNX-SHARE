@@ -14229,3 +14229,18 @@ countries: de at ch li lu
 "The LYNX SHARE relay restarted: the session goes on." = "Das LYNX SHARE-Relay wurde neu gestartet: die Session läuft weiter."
 "The LYNX SHARE relay restarted while you were joining. Try again in a moment." = "Das LYNX SHARE-Relay wurde neu gestartet, während du beigetreten bist. Versuche es gleich noch einmal."
 "{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)" = "{0} nutzt LYNX SHARE {1}: aktualisiere es, damit die Session die neuere Verschlüsselung bekommt (neue Schlüssel für jede Verbindung)"
+
+# round 190xr: Disk recording options, step-edit keys, input latency, offline mode, failed update check
+"Auto name playlist tracks" = "Playlist-Spuren automatisch benennen"
+"Group loop recorded takes" = "Loop-Aufnahmen gruppieren"
+"Step edit: skip forward a step (a rest; held notes get longer)" = "Schritteingabe: einen Schritt vorspringen (eine Pause; gehaltene Noten werden länger)"
+"Step edit: step back" = "Schritteingabe: einen Schritt zurück"
+"Input latency {0} ms" = "Eingangslatenz {0} ms"
+"round trip {0} ms (measured)" = "Round Trip {0} ms (gemessen)"
+"round trip {0} ms (driver's figures)" = "Round Trip {0} ms (Treiberangaben)"
+"The last automatic check failed on {0} ({1}). Check now tries again." = "Die letzte automatische Suche ist am {0} fehlgeschlagen ({1}). Jetzt suchen versucht es erneut."
+"Offline mode" = "Offline-Modus"
+"Offline mode (no network connection at all)" = "Offline-Modus (keinerlei Netzwerkverbindung)"
+"(offline)" = "(offline)"
+"On for this run: LYNX SHARE was started with LYNX_OFFLINE or --offline." = "Für diesen Start an: LYNX SHARE wurde mit LYNX_OFFLINE oder --offline gestartet."
+"No update check, crash report upload, model download or live session. Projects, plugins and the Remote Control API on this computer keep working." = "Keine Update-Suche, kein Hochladen von Absturzberichten, kein Modell-Download und keine Live-Session. Projekte, Plugins und die Fernsteuerungs-API auf diesem Computer funktionieren weiter."
