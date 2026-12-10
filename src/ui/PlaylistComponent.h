@@ -173,6 +173,8 @@ public:
     // Round 190rs (G-01, queue item 92), a LYNX extra on by default (text only): an unassigned track's header hint says
     // where its clips are heard ("plays Kick → insert 1 (KICK)"); off = FL's bare name ("routingHints")
     static inline bool routingHints = true;
+    // Round 190xw (B8): the Simple and Clip-launch layouts' short tool set (core/LayoutStyle.h layoutstyle::shortToolSets)
+    void updateToolSet(); // the strip for the layout shown now (and the snap box's "Main" / "Snap" entry)
     static juce::String routeHintFor (const Song& song, int track);
     void headerOptionsChanged(); // repaints and saves
     std::function<void()> onViewOptionChanged; // an app-wide view option changed (round 177b: Automation lanes): save it
@@ -434,6 +436,9 @@ public:
     // round 190ef (--drawshot190ef): where a lane's curve is drawn, and the x of a tick
     juce::Rectangle<float> laneBodyForSnapshot (int track, int lane) const { return laneBody (track, lane); }
     juce::Rectangle<int> trackRowForSnapshot (int track) const { return { 0, trackToY (track), getWidth(), heightOf (track) }; } // (round 190fc)
+    // round 190xw (checks): the toolbar's tool strip, the track menu (as a right-click on a header builds it)
+    ToolStrip& toolStripForCheck() noexcept { return tools; }
+    juce::PopupMenu trackMenuForCheck (int track) { return buildTrackMenu (track); }
     void setTrackHeightsForTest (std::vector<int> tracks, int height) { setTrackHeights (std::move (tracks), height); } // (round 190ng, issue #222)
     std::vector<int> selectedTracksForSnapshot() const { return sortedTrackSelection(); } // (round 190ft)
     void selectTracksForSnapshot (std::vector<int> tracks) { selectedTracks = std::move (tracks); } // (round 190ri)
@@ -1212,6 +1217,10 @@ private:
     void freezeTrackChannels (std::vector<std::uint64_t> uids); // round 190fo: the Simple track menu's Freeze
     void showTrackMenu (int track);
     juce::PopupMenu buildTrackMenu (int track);
+    // round 190xw (B8, UX-simpleTimeline-C01): FL's whole Playlist track menu (the Pattern and Clip-launch layouts' menu;
+    // the Simple layout's "More" submenu), and the Simple track's own items (Export, Freeze, Reset all, Unsolo all)
+    juce::PopupMenu buildFlTrackMenu (int track);
+    void addSimpleTrackItems (juce::PopupMenu& menu, int track);
     void openClipSource (int clip, bool other); // double click: the clip's pattern / automation (Alt: the other editor)
     juce::Rectangle<int> trackLed (int track) const;   // the mute LED on the right of a header (Simple headers: the M button)
     // the Simple headers' controls (round 184a): empty with FL's headers, a row too short or a track without an insert

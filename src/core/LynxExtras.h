@@ -405,6 +405,11 @@ inline constexpr Item items[] = {
     { "playlist.rightClickDeletes", TR_NOOP ("Playlist"), TR_NOOP ("Right-click deletes Playlist clips in every layout (FL)"),
       TR_NOOP ("In the Clip-launch and Simple layouts a right click on a Playlist clip deletes it, and a right drag deletes every clip it crosses, as in FL Studio and the Pattern layout. The clip menu stays on the small menu icon at the clip's top left. The clip grid keeps its own menu. Off: a right click on a clip opens its menu there. Its only switch is here."),
       "ui-options.txt:rightClickDeletesClips" },
+    // round 190xw (B8): the Simple / Clip-launch Playlist's short tool set (core/LayoutStyle.h); on by default, FL's
+    // Pattern layout keeps its whole strip
+    { "playlist.shortToolSets", TR_NOOP ("Playlist"), TR_NOOP ("Short tool sets in the Simple and Clip-launch layouts"),
+      TR_NOOP ("The Simple layout's Playlist toolbar shows Draw, Slice, Delete and Select, the Clip-launch layout's Draw and Select, and a More tools button lists every tool. Every tool key works as before. Off: FL Studio's whole tool strip in every layout. Also in the More tools menu."),
+      "ui-options.txt:shortToolSets" },
     // #316 (round 190st): FL 2026 draws a WAV's cue points on the clip without names (live check 190st fl-04)
     { "playlist.fileMarkerHints", TR_NOOP ("Playlist"), TR_NOOP ("Name a file's markers in the hint bar (LYNX)"),
       TR_NOOP ("Pointing at a marker or region flag of a WAV on an audio clip shows its name and time in the hint bar. FL Studio draws the flags without names. Its only switch is here."),

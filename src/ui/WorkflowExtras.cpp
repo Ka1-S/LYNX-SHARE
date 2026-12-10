@@ -314,6 +314,8 @@ bool readUiOption (const juce::String& key, bool on)
         plmouse::zoomKeepsTrackTop = on;
     else if (key == "rightClickDeletesClips") // round 190xm (#477)
         plmouse::rightClickDeletesEverywhere = on;
+    else if (key == "shortToolSets") // round 190xw (B8)
+        layoutstyle::shortToolSets = on;
     else
         return false;
     return true;
@@ -423,7 +425,8 @@ juce::String uiOptionsText()
            + "\nrangeMarkers=" + juce::String (markers::rangeMarkersOn() ? 1 : 0)
            // (round 190xm: #488 / #489, #490, #477)
            + "\nsimpleWheelByTrack=" + juce::String (plmouse::simpleWheelByTrack ? 1 : 0) + "\nzoomKeepsTrackTop=" + juce::String (plmouse::zoomKeepsTrackTop ? 1 : 0)
-           + "\nrightClickDeletesClips=" + juce::String (plmouse::rightClickDeletesEverywhere ? 1 : 0);
+           + "\nrightClickDeletesClips=" + juce::String (plmouse::rightClickDeletesEverywhere ? 1 : 0)
+           + "\nshortToolSets=" + juce::String (layoutstyle::shortToolSets ? 1 : 0); // (round 190xw, B8)
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -541,6 +544,8 @@ std::optional<bool> extraOn (std::string_view id)
         return plmouse::zoomKeepsTrackTop;
     if (id == "playlist.rightClickDeletes") // round 190xm (#477)
         return plmouse::rightClickDeletesEverywhere;
+    if (id == "playlist.shortToolSets") // round 190xw (B8)
+        return layoutstyle::shortToolSets;
     if (id == "playlist.sliceEscape") // round 190st (#339)
         return sliceextras::escapeCancels;
     if (id == "playlist.sliceHoverLine") // round 190st (#340)
@@ -721,6 +726,8 @@ bool setExtra (std::string_view id, bool on)
         plmouse::zoomKeepsTrackTop = on;
     else if (id == "playlist.rightClickDeletes") // round 190xm (#477)
         plmouse::rightClickDeletesEverywhere = on;
+    else if (id == "playlist.shortToolSets") // round 190xw (B8): the Playlist toolbars follow at the next layout (setExtra's caller repaints)
+        layoutstyle::shortToolSets = on;
     else if (id == "playlist.sliceEscape") // round 190st (#339)
         sliceextras::escapeCancels = on;
     else if (id == "playlist.sliceHoverLine") // round 190st (#340)

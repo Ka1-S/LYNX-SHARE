@@ -199,6 +199,8 @@ private:
     Host host;
     bool active = false;
     std::string dismissedFor; // the project (Song::projectId) whose chooser was closed by hand
+    std::string firstTrackFor; // round 190xw: the project whose first track was selected on open (once per project)
+    void selectFirstTrackOnOpen();
     std::unique_ptr<juce::Component> startFrom, lyricsButton; // round 190ch
     std::unique_ptr<juce::Component> automationButton;        // round 190jr
     std::unique_ptr<juce::Component> loopsButton;             // round 190lx (DS-42)

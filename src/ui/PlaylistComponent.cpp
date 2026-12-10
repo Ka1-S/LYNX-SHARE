@@ -1343,6 +1343,8 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
     snapBox.onChange = [this] { repaint(); };
     addAndMakeVisible (snapBox);
     tools.onChange = [this] (EditTool) { updateCursor (juce::ModifierKeys::currentModifiers); };
+    // (round 190xw: the "More tools" menu's switch: saved, and every Playlist follows, through the extras' hook)
+    tools.onShowAll = [] (bool all) { workflowextras::setExtra ("playlist.shortToolSets", ! all); };
     tools.onZoomMenu = [this] (juce::Component& button) { // (round 190mp, DE-74)
         quickZoomMenu ("playlist.", [this] (const std::string& id) { return runAction (id); }, shortcutText,
                        engine.getSong().performanceZoneEnd() > 0)
@@ -1971,6 +1973,7 @@ void PlaylistComponent::paintClipLaneHeader (juce::Graphics& g, int t, int y, in
 void PlaylistComponent::refreshViewOptions()
 {
     pointerButton.setToggleState (pointerclick::on, juce::dontSendNotification);
+    updateToolSet(); // (round 190xw: Settings › LYNX extras "playlist.shortToolSets")
     updateMeterColumn(); // (round 190so: wide or thin header meters)
     projectionStamp = ~(std::uint64_t) 0; // (round 190so: the pins' switch)
     headerWidth = -1; // (laid out again: the dragged width, or the layout's own)
@@ -9969,6 +9972,7 @@ void PlaylistComponent::setLiveStyle (bool on)
     if (on == liveStyle)
         return;
     liveStyle = on;
+    updateToolSet(); // (round 190xw)
     foldLanesAfterOpen(); // round 190oo (CS O-3: a project opened in another layout folds when the arrangement first shows it)
     refreshTrackLayout(); // (round 190gw: the Clip-launch layout keeps LYNX's 38 px default row; round 190jn: Live's 19 px in its look)
     updateHeaderWidth();  // (round 190jn: Live's header row is wider)
@@ -11533,11 +11537,29 @@ bool PlaylistComponent::insertsDrop (int track, juce::Point<int> p, EffectSlot f
     return true;
 }
 
+void PlaylistComponent::updateToolSet()
+{
+    // round 190xw (B8: UX-simpleTimeline-A18 / B01, C-liveArrangement A15, owner rows: recommended option, reversible):
+    // BandLab's timeline has select, split and delete (+ drawing MIDI); Live's Arrangement a pointer and Draw Mode
+    if (! layoutstyle::shortToolSets || (! simpleHeaders && ! liveStyle))
+        tools.setShownTools ({});
+    else if (simpleHeaders)
+        tools.setShownTools ({ EditTool::pencil, EditTool::knife, EditTool::eraser, EditTool::lasso });
+    else
+        tools.setShownTools ({ EditTool::pencil, EditTool::lasso });
+    // the snap box's first entry follows the toolbar's snap: "Main: Line" in FL's layout; the other layouts have no main
+    // snap to follow, so it reads "Snap: Line" there
+    snapBox.refreshMainText();
+    resized();
+    repaint();
+}
+
 void PlaylistComponent::setSimpleHeaders (bool on)
 {
     if (on == simpleHeaders)
         return;
     simpleHeaders = on;
+    updateToolSet(); // (round 190xw)
     hover = {};
     headerWidth = -1; // (always laid out again)
     updateHeaderWidth();
@@ -11980,6 +12002,99 @@ void PlaylistComponent::showTrackMenu (int track)
 
 juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
 {
+    if (! simpleHeaders || ! simpletracks::kindOf (engine.getSong(), track).has_value())
+        return buildFlTrackMenu (track);
+    // round 190xw (B8, UX-simpleTimeline-C01, BandLab-exact): the Simple layout's track menu is BandLab's short list (its
+    // Mix Editor track menu: rename, colour, freeze, export, reset all, delete; cov190gf/SCREENS.md row 816), FL's whole
+    // menu under "More" (add, never remove)
+    const auto& song = engine.getSong();
+    const auto info = track < (int) song.playlistTracks.size() ? song.playlistTracks[(std::size_t) track] : PlaylistTrack {};
+    juce::PopupMenu menu;
+    ui::addItemHeader (menu, tr ("Track"), ! info.name.empty() ? juce::String::fromUTF8 (info.name.c_str()) : tr ("Track {0}", { juce::String (track + 1) }),
+                       info.colour != 0 ? juce::Colour (info.colour) : juce::Colour());
+    menu.addItem (tr ("Rename, color and icon..."), [this, track] { renameTrack (track); });
+    {
+        const auto mouse = juce::Rectangle<int> (juce::Desktop::getMousePosition().x, juce::Desktop::getMousePosition().y, 1, 1);
+        menu.addItem (tr ("Change color..."), [this, tracks = tracksForMenu (track), mouse, current = info.colour] {
+            ui::showColourPickerPopup (mouse, tr ("Change color..."), current != 0 ? juce::Colour (current) : juce::Colour (lynxPalette()[0]), {},
+                                       [this, tracks] (juce::Colour c) { colourTracks (tracks, c.getARGB()); }, {},
+                                       [this, tracks] { colourTracks (tracks, 0); });
+        });
+    }
+    menu.addSeparator();
+    addSimpleTrackItems (menu, track);
+    if (const auto insert = simpletracks::insertOf (song, track); insert > 0)
+        menu.addSubMenu (tr ("Clean voice"), ui::cleanVoiceMenu (engine, insert));
+    menu.addSeparator();
+    menu.addItem (tr ("Delete"), [this, tracks = tracksForMenu (track)] { deleteTracksAsked (tracks); });
+    menu.addSeparator();
+    menu.addSubMenu (tr ("More"), buildFlTrackMenu (track));
+    return menu;
+}
+
+void PlaylistComponent::addSimpleTrackItems (juce::PopupMenu& menu, int track)
+{
+    const auto& song = engine.getSong();
+    const auto kind = simpletracks::kindOf (song, track);
+    if (! kind.has_value())
+        return;
+    const auto targets = tracksForMenu (track);
+    bool hasClips = false, notes = false;
+    for (const auto& c : song.playlist)
+        if (std::find (targets.begin(), targets.end(), c.track) != targets.end())
+        {
+            hasClips = true;
+            notes = notes || (c.track == track && c.kind == ClipKind::pattern);
+        }
+    if (onExportTrack)
+    {
+        // round 190fo (Simple workflow, as the original's track menu): the track as a WAV, a note track's notes as MIDI
+        juce::PopupMenu exportTrack;
+        exportTrack.addItem (tr ("As audio (WAV)..."), hasClips, false, [this, track] { onExportTrack (track, false); });
+        exportTrack.addItem (tr ("As MIDI..."), notes && ! simpletracks::isAudioKind (*kind) && kind != simpletracks::Kind::audio, false,
+                             [this, track] { onExportTrack (track, true); });
+        menu.addSubMenu (tr ("Export this track"), exportTrack, hasClips);
+    }
+    if (! simpletracks::isAudioKind (*kind) && kind != simpletracks::Kind::audio)
+    {
+        // round 190fo (Simple workflow, as the original's track menu): Freeze / Unfreeze the track — its instrument
+        // channels (a Drums or Sampler track: all of them), with the Channel Rack's own freeze (round 190ay)
+        std::vector<std::uint64_t> uids;
+        bool anyFrozen = false;
+        const auto insert = simpletracks::insertOf (song, track);
+        for (const auto& c : song.channels)
+            if (c.mixerTrack == insert && c.instrument != InstrumentKind::audioClip && c.instrument != InstrumentKind::controller
+                && (c.instrument != InstrumentKind::sampler || ! c.samplePath.empty() || c.simplePad.index < 0) && c.uid != 0)
+            {
+                uids.push_back (c.uid);
+                anyFrozen = anyFrozen || c.freeze.on();
+            }
+        if (anyFrozen)
+            menu.addItem (tr ("Unfreeze track"), [this, uids] {
+                for (auto uid : uids)
+                    for (int c = 0; c < (int) engine.getSong().channels.size(); ++c)
+                        if (engine.getSong().channels[(std::size_t) c].uid == uid && engine.getSong().channels[(std::size_t) c].freeze.on())
+                            unfreezeChannel (engine, c);
+            });
+        else
+            menu.addItem (tr ("Freeze track"), ! uids.empty() && hasClips, false, [this, uids] { freezeTrackChannels (uids); });
+    }
+    // round 190fo (the original's mobile app: "Reset all tracks"): every Simple track's level and pan back to the start
+    menu.addItem (tr ("Reset all tracks (level and pan)"), [this] {
+        engine.editSong ([] (Song& s) { simpletracks::resetLevels (s); });
+    });
+    // round 190vt (QW-S1, FL Studio Mobile 5.0.0's track menu): "Unsolo all" — every soloed track un-soloed, one undo
+    // step; greyed while none is soloed
+    menu.addItem (tr ("Unsolo all"), mixerops::anySolo (song), false, [this] {
+        engine.editSong ([] (Song& s) {
+            for (std::size_t i = 1; i < s.mixer.size(); ++i)
+                s.mixer[i].solo = false;
+        });
+    });
+}
+
+juce::PopupMenu PlaylistComponent::buildFlTrackMenu (int track)
+{
     const auto& song = engine.getSong();
     const auto count = numTracks();
     const auto info = track < (int) song.playlistTracks.size() ? song.playlistTracks[(std::size_t) track] : PlaylistTrack {};
@@ -12369,57 +12484,8 @@ juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
             consolidate.addItem (theme::mnemonic (tr ("From song start"), 's'), hasClips, false, [this, track] { consolidatePlaylistTrack (engine, track, true); });
             menu.addSubMenu (theme::mnemonic (tr ("Consolidate track"), 'o'), consolidate, hasClips);
         }
-        if (simpleHeaders && onExportTrack && simpletracks::kindOf (song, track).has_value())
-        {
-            // round 190fo (Simple workflow, as the original's track menu): the track as a WAV, a note track's notes as MIDI
-            const auto kind = simpletracks::kindOf (song, track);
-            const auto notes = std::any_of (seen.begin(), seen.end(), [] (const std::pair<ClipKind, int>& k) { return k.first == ClipKind::pattern; });
-            juce::PopupMenu exportTrack;
-            exportTrack.addItem (tr ("As audio (WAV)..."), hasClips, false, [this, track] { onExportTrack (track, false); });
-            exportTrack.addItem (tr ("As MIDI..."), notes && ! simpletracks::isAudioKind (*kind) && kind != simpletracks::Kind::audio, false,
-                                 [this, track] { onExportTrack (track, true); });
-            menu.addSubMenu (tr ("Export this track"), exportTrack, hasClips);
-        }
-        if (simpleHeaders && simpletracks::kindOf (song, track).has_value() && ! simpletracks::isAudioKind (*simpletracks::kindOf (song, track))
-            && simpletracks::kindOf (song, track) != simpletracks::Kind::audio)
-        {
-            // round 190fo (Simple workflow, as the original's track menu): Freeze / Unfreeze the track — its instrument
-            // channels (a Drums or Sampler track: all of them), with the Channel Rack's own freeze (round 190ay)
-            std::vector<std::uint64_t> uids;
-            bool anyFrozen = false;
-            const auto insert = simpletracks::insertOf (song, track);
-            for (const auto& c : song.channels)
-                if (c.mixerTrack == insert && c.instrument != InstrumentKind::audioClip && c.instrument != InstrumentKind::controller
-                    && (c.instrument != InstrumentKind::sampler || ! c.samplePath.empty() || c.simplePad.index < 0) && c.uid != 0)
-                {
-                    uids.push_back (c.uid);
-                    anyFrozen = anyFrozen || c.freeze.on();
-                }
-            if (anyFrozen)
-                menu.addItem (tr ("Unfreeze track"), [this, uids] {
-                    for (auto uid : uids)
-                        for (int c = 0; c < (int) engine.getSong().channels.size(); ++c)
-                            if (engine.getSong().channels[(std::size_t) c].uid == uid && engine.getSong().channels[(std::size_t) c].freeze.on())
-                                unfreezeChannel (engine, c);
-                });
-            else
-                menu.addItem (tr ("Freeze track"), ! uids.empty() && hasClips, false, [this, uids] { freezeTrackChannels (uids); });
-        }
-        if (simpleHeaders && simpletracks::kindOf (song, track).has_value())
-            // round 190fo (the original's mobile app: "Reset all tracks"): every Simple track's level and pan back to the start
-        {
-            menu.addItem (tr ("Reset all tracks (level and pan)"), [this] {
-                engine.editSong ([] (Song& s) { simpletracks::resetLevels (s); });
-            });
-            // round 190vt (QW-S1, FL Studio Mobile 5.0.0's track menu): "Unsolo all" — every soloed track un-soloed, one undo
-            // step; greyed while none is soloed
-            menu.addItem (tr ("Unsolo all"), mixerops::anySolo (song), false, [this] {
-                engine.editSong ([] (Song& s) {
-                    for (std::size_t i = 1; i < s.mixer.size(); ++i)
-                        s.mixer[i].solo = false;
-                });
-            });
-        }
+        if (simpleHeaders)
+            addSimpleTrackItems (menu, track); // (round 190fo / 190vt's Simple items; round 190xw: one helper with the short menu)
         menu.addItem (tr ("Merge clips"), hasClips, false, [this, track] {
             setSelection ({});
             engine.editSong ([track] (Song& s) { clipops::mergeTrackClips (s, track); });

@@ -1101,6 +1101,7 @@ void SimpleWorkflow::songChanged()
         static_cast<FinishDock&> (*finishDock).refresh();
     if (host.saveStatusChanged) // (round 190iv: the top bar's "Last saved")
         host.saveStatusChanged();
+    selectFirstTrackOnOpen();
     updateDock();
     if (tour != nullptr)
         tour->songChanged(); // (round 190dv: a step the song shows done moves the tour on)
@@ -1120,6 +1121,25 @@ void SimpleWorkflow::songChanged()
         if (tour != nullptr && tour->isWelcomeShowing())
             tour->hideWelcome();
     }
+}
+
+// Round 190xw (B8, UX-simpleDock B01 / A22 / C02, K-layoutSimple: BandLab-exact): a song opened (or the layout entered)
+// with no track selected gets its first track selected, so the dock shows that track's controls instead of a quarter of
+// the window of dimmed ones; once per project, and never over the user's own pick
+void SimpleWorkflow::selectFirstTrackOnOpen()
+{
+    const auto& song = engine.getSong();
+    if (! active || song.projectId == firstTrackFor || host.selectedTrack == nullptr || host.trackAdded == nullptr)
+        return;
+    firstTrackFor = song.projectId;
+    if (host.selectedTrack() >= 0)
+        return;
+    for (int t = 0; t < (int) song.playlistTracks.size(); ++t)
+        if (simpletracks::kindOf (song, t).has_value())
+        {
+            host.trackAdded (t); // (the Playlist selects it, as after "+ Add track")
+            return;
+        }
 }
 
 void SimpleWorkflow::showChooser()
