@@ -323,4 +323,13 @@ struct WavExtras
     int sliceMarkers = 0; // round 190ey: the entries of FL's "strc" slice list after its first (0 = no list)
 };
 WavExtras decodeWavExtras (const std::uint8_t* data, std::size_t size, std::int64_t frames);
+// Round 190xp (audit 0.1.35 G-fileMarkers): the markers of other sample files, as WAV cue points. `data` holds the
+// file's header and its marker chunks / blocks (the audio may be left out: sizes are only checked against `size`).
+//   AIFF / AIFC: the MARK chunk's markers (frame, name); the INST chunk's sustain and release loops (their begin and end
+//                markers) become regions named "Sustain loop" / "Release loop".
+//   FLAC: the CUESHEET block's tracks (each track's offset plus its index 01, or its first index), "Track N" unless
+//         lead-out.
+// Everything clamped to `frames`; anything malformed ends the read with what was read so far.
+WavExtras decodeAiffMarkers (const std::uint8_t* data, std::size_t size, std::int64_t frames);
+WavExtras decodeFlacCues (const std::uint8_t* data, std::size_t size, std::int64_t frames);
 } // namespace lynx::audioedit

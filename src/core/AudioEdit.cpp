@@ -1661,4 +1661,146 @@ WavExtras decodeWavExtras (const std::uint8_t* data, std::size_t size, std::int6
     }
     return x;
 }
+
+namespace
+{
+std::uint32_t be32 (const std::uint8_t* p) noexcept { return ((std::uint32_t) p[0] << 24) | ((std::uint32_t) p[1] << 16) | ((std::uint32_t) p[2] << 8) | p[3]; }
+std::uint16_t be16 (const std::uint8_t* p) noexcept { return (std::uint16_t) ((p[0] << 8) | p[1]); }
+std::uint64_t be64 (const std::uint8_t* p) noexcept { return ((std::uint64_t) be32 (p) << 32) | be32 (p + 4); }
+
+// the cues as decodeWavExtras gives them: clamped to the frames, sorted by start, markerStarts the starts
+void finishCues (WavExtras& x, std::int64_t frames)
+{
+    for (auto& c : x.cues)
+    {
+        c.start = std::clamp<std::int64_t> (c.start, 0, frames - 1);
+        c.end = std::clamp<std::int64_t> (c.end, c.start, frames);
+    }
+    std::stable_sort (x.cues.begin(), x.cues.end(), [] (const WavExtras::Cue& a, const WavExtras::Cue& b) { return a.start < b.start; });
+    for (const auto& c : x.cues)
+        x.markerStarts.push_back (c.start);
+}
+} // namespace
+
+WavExtras decodeAiffMarkers (const std::uint8_t* data, std::size_t size, std::int64_t frames)
+{
+    WavExtras x;
+    if (data == nullptr || size < 12 || frames <= 0 || std::memcmp (data, "FORM", 4) != 0
+        || (std::memcmp (data + 8, "AIFF", 4) != 0 && std::memcmp (data + 8, "AIFC", 4) != 0))
+        return x;
+    struct Mark
+    {
+        std::uint16_t id = 0;
+        std::int64_t at = 0;
+        std::string name;
+    };
+    std::vector<Mark> marks;
+    struct Loop
+    {
+        std::uint16_t mode = 0, begin = 0, end = 0;
+    } loops[2];
+    bool haveInst = false;
+    for (std::size_t p = 12; p + 8 <= size;)
+    {
+        const auto len = (std::size_t) be32 (data + p + 4);
+        const auto body = p + 8;
+        if (len > size || body + len > size)
+            break;
+        if (std::memcmp (data + p, "MARK", 4) == 0 && len >= 2)
+        {
+            const auto count = be16 (data + body);
+            auto q = body + 2;
+            for (int i = 0; i < count && q + 7 <= body + len; ++i)
+            {
+                Mark m;
+                m.id = be16 (data + q);
+                m.at = (std::int64_t) be32 (data + q + 2);
+                const auto n = (std::size_t) data[q + 6];
+                if (q + 7 + n > body + len)
+                    break;
+                m.name.assign (reinterpret_cast<const char*> (data + q + 7), n);
+                marks.push_back (std::move (m));
+                q += 7 + n + ((1 + n) & 1); // (the count byte and the text: an even total)
+            }
+        }
+        else if (std::memcmp (data + p, "INST", 4) == 0 && len >= 20)
+        {
+            haveInst = true;
+            for (int k = 0; k < 2; ++k)
+                loops[k] = { be16 (data + body + 8 + 6 * k), be16 (data + body + 10 + 6 * k), be16 (data + body + 12 + 6 * k) };
+        }
+        p = body + len + (len & 1);
+    }
+    std::vector<bool> used (marks.size(), false);
+    auto find = [&marks] (std::uint16_t id) -> int {
+        for (std::size_t i = 0; i < marks.size(); ++i)
+            if (marks[i].id == id)
+                return (int) i;
+        return -1;
+    };
+    if (haveInst)
+        for (int k = 0; k < 2; ++k)
+            if (loops[k].mode != 0) // (0 = no loop)
+            {
+                const auto b = find (loops[k].begin), e = find (loops[k].end);
+                if (b >= 0 && e >= 0 && marks[(std::size_t) e].at > marks[(std::size_t) b].at)
+                {
+                    x.cues.push_back ({ marks[(std::size_t) b].at, marks[(std::size_t) e].at, k == 0 ? "Sustain loop" : "Release loop" });
+                    used[(std::size_t) b] = used[(std::size_t) e] = true;
+                }
+            }
+    for (std::size_t i = 0; i < marks.size(); ++i)
+        if (! used[i])
+            x.cues.push_back ({ marks[i].at, marks[i].at, marks[i].name });
+    finishCues (x, frames);
+    return x;
+}
+
+WavExtras decodeFlacCues (const std::uint8_t* data, std::size_t size, std::int64_t frames)
+{
+    WavExtras x;
+    if (data == nullptr || size < 4 || frames <= 0 || std::memcmp (data, "fLaC", 4) != 0)
+        return x;
+    for (std::size_t p = 4; p + 4 <= size;)
+    {
+        const auto last = (data[p] & 0x80) != 0;
+        const auto type = data[p] & 0x7f;
+        const auto len = ((std::size_t) data[p + 1] << 16) | ((std::size_t) data[p + 2] << 8) | data[p + 3];
+        const auto body = p + 4;
+        if (body + len > size)
+            break;
+        // CUESHEET: catalog 128, lead-in 8, CD flag + reserved 1 + 258, track count 1, then the tracks
+        if (type == 5 && len >= 396)
+        {
+            const auto tracks = (int) data[body + 395];
+            auto q = body + 396;
+            for (int t = 0; t < tracks && q + 36 <= body + len; ++t)
+            {
+                const auto offset = be64 (data + q);
+                const auto number = (int) data[q + 8];
+                const auto indexes = (int) data[q + 35];
+                auto r = q + 36;
+                std::uint64_t at = offset;
+                bool found = false;
+                for (int i = 0; i < indexes && r + 12 <= body + len; ++i, r += 12)
+                {
+                    const auto indexOffset = be64 (data + r);
+                    const auto indexNumber = (int) data[r + 8];
+                    if (! found || indexNumber == 1)
+                        at = offset + indexOffset;
+                    found = found || indexNumber == 1;
+                }
+                // (lead-out: 170 on CD-DA, 255 otherwise; it marks the end, not a track)
+                if (number != 170 && number != 255 && at < (std::uint64_t) frames)
+                    x.cues.push_back ({ (std::int64_t) at, (std::int64_t) at, "Track " + std::to_string (number) });
+                q = q + 36 + (std::size_t) indexes * 12;
+            }
+        }
+        if (last)
+            break;
+        p = body + len;
+    }
+    finishCues (x, frames);
+    return x;
+}
 } // namespace lynx::audioedit

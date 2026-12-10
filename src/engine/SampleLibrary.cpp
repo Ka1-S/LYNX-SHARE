@@ -1391,27 +1391,88 @@ std::shared_ptr<const SampleData> SampleLibrary::loadVia (const juce::String& pa
 
 namespace
 {
-// A WAV's cue points / regions and ACID beats (core/AudioEdit decodeWavExtras): its chunks read without the audio
+// A WAV's cue points / regions and ACID beats (core/AudioEdit decodeWavExtras): its chunks read without the audio.
+// Round 190xp (audit 0.1.35 G-fileMarkers): known by its content, not its name (a WAV named .aif or without an
+// extension kept no markers), RF64 / BW64 too (their data chunk's real size is in ds64), and the markers of AIFF / AIFC
+// (MARK, INST loops) and FLAC (CUESHEET) files.
 void readWavExtras (const juce::File& file, SampleData& data)
 {
-    if (! file.hasFileExtension ("wav"))
-        return;
     juce::FileInputStream in (file);
     if (! in.openedOk())
         return;
-    std::vector<std::uint8_t> riff (12);
-    if (in.read (riff.data(), 12) != 12 || std::memcmp (riff.data(), "RIFF", 4) != 0 || std::memcmp (riff.data() + 8, "WAVE", 4) != 0)
+    std::vector<std::uint8_t> head (12);
+    if (in.read (head.data(), 12) != 12)
         return;
     const auto total = in.getTotalLength();
+    const auto frames = (std::int64_t) data.frames();
+    const auto is = [&head] (const char* tag, int at = 0) { return std::memcmp (head.data() + at, tag, 4) == 0; };
+    auto useCues = [&data] (const audioedit::WavExtras& x) {
+        data.markerStarts = x.markerStarts;
+        data.fileMarkers.clear();
+        for (const auto& c : x.cues)
+            data.fileMarkers.push_back ({ c.start, c.end, c.name });
+    };
+    if (is ("fLaC"))
+    {
+        // the metadata blocks (the cue sheet is small; a picture block is skipped, not read)
+        std::vector<std::uint8_t> blocks (head.begin(), head.begin() + 4);
+        in.setPosition (4);
+        for (int guard = 0; guard < 128 && in.getPosition() + 4 <= total; ++guard)
+        {
+            std::uint8_t h[4];
+            if (in.read (h, 4) != 4)
+                break;
+            const auto len = ((std::int64_t) h[1] << 16) | ((std::int64_t) h[2] << 8) | h[3];
+            const auto next = in.getPosition() + len;
+            if ((h[0] & 0x7f) == 5 && len <= (1 << 20) && next <= total)
+            {
+                const auto at = blocks.size();
+                blocks.insert (blocks.end(), h, h + 4);
+                blocks[at] |= 0x80; // (the last block read here)
+                blocks.resize (at + 4 + (std::size_t) len);
+                if (in.read (blocks.data() + at + 4, (int) len) != (int) len)
+                    return;
+                break;
+            }
+            if ((h[0] & 0x80) != 0 || next > total || ! in.setPosition (next))
+                break;
+        }
+        if (blocks.size() > 4)
+            useCues (audioedit::decodeFlacCues (blocks.data(), blocks.size(), frames));
+        return;
+    }
+    const auto aiff = is ("FORM") && (is ("AIFF", 8) || is ("AIFC", 8));
+    const auto wav = (is ("RIFF") || is ("RF64") || is ("BW64")) && is ("WAVE", 8);
+    if (! aiff && ! wav)
+        return;
+    std::vector<std::uint8_t> riff (head);
+    if (wav)
+        std::memcpy (riff.data(), "RIFF", 4); // (decodeWavExtras reads the chunks the same way)
+    std::int64_t ds64Data = -1; // RF64's real data chunk size
     for (int guard = 0; guard < 256 && in.getPosition() + 8 <= total; ++guard)
     {
         std::uint8_t h[8];
         if (in.read (h, 8) != 8)
             break;
-        const auto len = (std::int64_t) ((std::uint32_t) h[4] | ((std::uint32_t) h[5] << 8) | ((std::uint32_t) h[6] << 16) | ((std::uint32_t) h[7] << 24));
+        auto len = aiff ? (std::int64_t) (((std::uint32_t) h[4] << 24) | ((std::uint32_t) h[5] << 16) | ((std::uint32_t) h[6] << 8) | (std::uint32_t) h[7])
+                        : (std::int64_t) ((std::uint32_t) h[4] | ((std::uint32_t) h[5] << 8) | ((std::uint32_t) h[6] << 16) | ((std::uint32_t) h[7] << 24));
+        if (wav && std::memcmp (h, "ds64", 4) == 0 && len >= 16 && len <= 4096)
+        {
+            std::uint8_t d[16];
+            if (in.read (d, 16) != 16)
+                break;
+            std::uint64_t size = 0;
+            for (int b = 7; b >= 0; --b)
+                size = (size << 8) | d[8 + b];
+            ds64Data = (std::int64_t) std::min<std::uint64_t> (size, (std::uint64_t) total);
+            in.setPosition (in.getPosition() - 16);
+        }
+        if (wav && std::memcmp (h, "data", 4) == 0 && len == 0xffffffffLL && ds64Data >= 0)
+            len = ds64Data;
         const auto next = in.getPosition() + len + (len & 1);
-        const auto wanted = std::memcmp (h, "cue ", 4) == 0 || std::memcmp (h, "LIST", 4) == 0 || std::memcmp (h, "acid", 4) == 0
-                            || std::memcmp (h, "strc", 4) == 0;
+        const auto wanted = aiff ? (std::memcmp (h, "MARK", 4) == 0 || std::memcmp (h, "INST", 4) == 0)
+                                 : (std::memcmp (h, "cue ", 4) == 0 || std::memcmp (h, "LIST", 4) == 0 || std::memcmp (h, "acid", 4) == 0
+                                    || std::memcmp (h, "strc", 4) == 0);
         if (wanted && len <= (1 << 20) && in.getPosition() + len <= total)
         {
             const auto at = riff.size();
@@ -1425,11 +1486,13 @@ void readWavExtras (const juce::File& file, SampleData& data)
     }
     if (riff.size() <= 12)
         return;
-    const auto x = audioedit::decodeWavExtras (riff.data(), riff.size(), (std::int64_t) data.frames());
-    data.markerStarts = x.markerStarts;
-    data.fileMarkers.clear();
-    for (const auto& c : x.cues) // (issue #316, round 190st)
-        data.fileMarkers.push_back ({ c.start, c.end, c.name });
+    if (aiff)
+    {
+        useCues (audioedit::decodeAiffMarkers (riff.data(), riff.size(), frames));
+        return;
+    }
+    const auto x = audioedit::decodeWavExtras (riff.data(), riff.size(), frames);
+    useCues (x);
     data.sliceMarkers = x.sliceMarkers;
     // (FL's General › "Read sample tempo information", round 190bx: off = the tempo stored in the file is ignored)
     data.acidBeats = flsettings::sampleTempoBeats (x.acidBeats);
