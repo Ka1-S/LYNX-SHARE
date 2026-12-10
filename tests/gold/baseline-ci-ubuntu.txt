@@ -1,0 +1,2 @@
+# Gold renders on the CI runner (tests.yml App ubuntu-24.04, GCC, -DLYNX_LTO=OFF): <hash> <project>. Made by scripts/gold-gate.sh
+# --update from a CI run (round 190xq); an approved sound change updates its line in the same commit.

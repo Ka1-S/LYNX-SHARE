@@ -2692,6 +2692,18 @@ public:
             wentOn = true; }))
                 return;
         }
+        if (args.contains ("--windowgate190xq"))
+        {
+            // LYNX --windowgate190xq report.tsv [shots folder] (round 190xq, the per-release regression gate for every window:
+            // every built-in effect / instrument window and every menu's "..." window opened twice, measured and pictured at
+            // the run's interface scale; scripts/window-gate.sh compares a build with its baseline): src/WindowGate190xq.inc
+            const auto i = args.indexOf ("--windowgate190xq");
+            setApplicationReturnValue (runWindowGate190xq (args[i + 1].unquoted(),
+                                                           i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String())
+                                           ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--details190tdshot"))
         {
             // LYNX --details190tdshot <prefix> (round 190td): the pictures of the visible changes (src/Details190tdCheck.inc)
@@ -25297,6 +25309,7 @@ private:
 #include "HostMem190ts.inc" // round 190ts: the memory of N instances of one hosted plugin (LYNX's wrapper vs JUCE alone)
 #include "Undo190spCheck.inc" // round 190sp: the undo history shares the song's big containers (core/CowVector.h)
 #include "MenuWindows190skCheck.inc" // round 190sk: the File menu's "..." items open their windows (DAWproject export did nothing)
+#include "WindowGate190xq.inc" // round 190xq: the per-release regression gate for every window (scripts/window-gate.sh)
 #include "Issues330skCheck.inc" // round 190sk: audio2000's Linux issues #330-#342
 #include "Yannik190sqCheck.inc" // round 190sq: yannik's issues #346, #251 follow-up, #347
 #include "Batch334svCheck.inc" // round 190sv: #334 drops into plugin editors (XDND relay), #290 touchpad pinch, #304 command markers

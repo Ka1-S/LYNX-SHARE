@@ -215,6 +215,29 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
+      # Round 190xq (audit 0.1.35 L-goldRenders): the gold gate in the repository (scripts/gold-gate.sh) on what CI can render
+      # without FL Studio's data: the repository's demo songs and core/PerfProjects.h's synthetic songs (tests/gold/ci-list.tsv),
+      # each exported with an empty render cache and its WAV's hash compared with tests/gold/baseline-ci-ubuntu.txt (this
+      # runner's GCC build; the local release gate keeps its own baseline with FL's demos and render tests). A CHANGED
+      # render fails: an intended sound change updates its line in the same commit (scripts/gold-gate.sh ... --update).
+      - name: Gold renders (no FL data)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          scripts/gold-gate.sh build/LYNX_artefacts/Release/LYNX "$PWD/gold" --list tests/gold/ci-list.tsv \
+            --baseline tests/gold/baseline-ci-ubuntu.txt
+
+      - name: Upload the gold renders that changed
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gold-mismatch
+          path: |
+            gold/gold.txt
+            gold/gold-mismatch/
+          retention-days: 14
+          if-no-files-found: ignore
+
       # Issue #85: no LV2 child while nothing changed, one when something did; a child that fails changes nothing
       - name: LV2 scan
         if: runner.os == 'Linux'
