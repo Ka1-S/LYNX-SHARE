@@ -619,6 +619,8 @@ std::vector<Action> makeActions()
         { "browser.historyForward", TR_NOOP ("Next location"), Context::browser, { chord (backspace, shift), chord (']', ctrl) } },
         // round 190ta (the 0.1.33 REA gap-hunt): FL's Browser collapse button, hint "Ctrl+Up Collapse structure" (SBCollapseBtn)
         { "browser.collapseAll", TR_NOOP ("Collapse structure (close every folder)"), Context::browser, { chord (up, ctrl) } },
+        // issue #440 (round 190xm): FL's Browser menu "Reread structure", Ctrl+R (REA_rodada165z-a 9.1); Shift+F5 as asked
+        { "browser.reread", TR_NOOP ("Reread structure (list the open folders again)"), Context::browser, { chord ('R', ctrl), chord (f5, shift) } },
         // issue #366 (round 190tp, LYNX's own; FL 2026's Browser pastes nothing): files copied in the file manager are copied
         // into the selected folder, as a drop there; with nothing such on the clipboard Ctrl+V does what it did before
         { "browser.paste", TR_NOOP ("Paste files copied in the file manager into the selected folder"), Context::browser, { chord ('V', ctrl) } },

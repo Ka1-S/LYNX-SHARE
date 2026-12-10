@@ -259,6 +259,7 @@ public:
     bool walkHistory (int delta);
     // round 190ta: FL's "Collapse structure" (the Browser's collapse button, hint "Ctrl+Up Collapse structure"): every folder closes
     void collapseStructure();
+    void rereadStructure(); // issue #440 (round 190xm): FL's "Reread structure" (Ctrl+R in the Browser): open folders listed again
     // issue #366 (round 190tp): Ctrl+V's files copied in the file manager, copied into the selected folder (folders join
     // the Browser's list), as a drop there; false when the system clipboard holds no files
     bool pasteSystemFiles();
