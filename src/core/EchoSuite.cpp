@@ -480,6 +480,8 @@ struct Glide
     {
         if (value < 0.0)
             value = target;
+        if (value == target) // (round 190xo: at rest the step is 0: the same value, without the work)
+            return value;
         // (round 190ok: the coefficient kept while the time and the rate stay: it was an exp per sample; the same value)
         if (seconds != lastSeconds || sr != lastSr)
         {
@@ -494,10 +496,17 @@ struct Glide
     // the read head at 1 ± maxStep times the tape speed at most, as a tape's capstan would)
     double nextBounded (double target, double seconds, double sr, double maxStep) noexcept
     {
-        const auto before = value;
-        next (target, seconds, sr);
-        if (before >= 0.0)
-            value = std::clamp (value, before - maxStep, before + maxStep);
+        if (value < 0.0)
+            value = target;
+        if (value == target)
+            return value;
+        if (seconds != lastSeconds || sr != lastSr)
+        {
+            lastSeconds = seconds;
+            lastSr = sr;
+            lastA = 1.0 - std::exp (-1.0 / std::max (1.0, seconds * sr));
+        }
+        value += std::clamp ((target - value) * lastA, -maxStep, maxStep);
         return value;
     }
     double lastSeconds = -1.0, lastSr = -1.0, lastA = 0.0;
