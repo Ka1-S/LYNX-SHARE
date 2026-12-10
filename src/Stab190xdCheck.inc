@@ -4,7 +4,8 @@
     //    stack overflowed);
     //  - #8 quit after Clip-launch: a main window switched Pattern → Clip-launch → Pattern → Clip-launch with the empty-state
     //    hints on is deleted there (the quit); the hint cards hold no view registration afterwards (before round 190ws's fix,
-    //    taken here, ~ClipGridComponent called the freed hint card: the crash at quit);
+    //    taken here, ~ClipGridComponent called the freed hint card: the crash at quit); #8b the quit with JUCE's built-in
+    //    file chooser open (the modal manager deleted its dialog box, a member of the chooser);
     //  - #7 a VST3 editor's view attaches from the message loop once its window's native window is there, never inside
     //    PluginWindows::open (crash class attachPluginWindow ← PluginWindows::open);
     //  - #4 the update bar: ✕ hides it until the next start and skips nothing; "Skip this version" skips; the crash dialog
@@ -418,6 +419,22 @@
             check ("#8: after the quit no hint card is a listener of a view", onboardui::EmptyHintCard::listeningForChecks() == baseline,
                    juce::String (onboardui::EmptyHintCard::listeningForChecks() - baseline) + " left");
             closeModals();
+        }
+        // #8b (UI monkey under ASan, seeds 3212 / 3213 / 3214 / 3201): the quit's closeModalWindows with JUCE's built-in
+        // file chooser up. Before: the modal manager deleted the chooser's dialog box, a member of the chooser (ASan:
+        // "attempting free on address which was not malloc()-ed"; release builds: heap corruption at quit)
+        {
+            auto chooser = std::make_unique<juce::FileChooser> ("190xd", juce::File(), "*", false);
+            int calls = 0;
+            chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                                  [&calls] (const juce::FileChooser&) { ++calls; });
+            settle (5);
+            const auto up = dynamic_cast<juce::FileChooserDialogBox*> (juce::Component::getCurrentlyModalComponent()) != nullptr;
+            lynx::closeModalWindows();
+            chooser = nullptr;
+            check ("#8b: the quit closes JUCE's built-in file chooser like a cancel (its box is the chooser's, not the manager's)",
+                   up && calls == 1 && juce::Component::getCurrentlyModalComponent() == nullptr,
+                   juce::String ("open ") + (up ? "yes" : "no") + ", callbacks " + juce::String (calls));
         }
         check ("no modal state left behind", juce::Component::getCurrentlyModalComponent() == nullptr);
         return result;
