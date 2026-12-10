@@ -490,6 +490,16 @@ struct Glide
         value += (target - value) * lastA;
         return value;
     }
+    // the same glide with its change limited to ±maxStep per call (round 190xo: a delay time read per sample then moves
+    // the read head at 1 ± maxStep times the tape speed at most, as a tape's capstan would)
+    double nextBounded (double target, double seconds, double sr, double maxStep) noexcept
+    {
+        const auto before = value;
+        next (target, seconds, sr);
+        if (before >= 0.0)
+            value = std::clamp (value, before - maxStep, before + maxStep);
+        return value;
+    }
     double lastSeconds = -1.0, lastSr = -1.0, lastA = 0.0;
 };
 
@@ -1628,7 +1638,11 @@ private:
             for (int c = 0; c < 2; ++c)
             {
                 auto& s = ch[(std::size_t) c];
-                d[c] = std::max (2.0, s.time.next (target[c], 0.12, sr) + modMs[c] * 0.001 * sr);
+                // (EffectSlot::engineRev 8 on, round 190xo: the glide moves at most 0.9 sample per sample, so the read
+                // head runs between 0.1x and 1.9x the tape speed; before, a 1/4 -> 8/1 jump swept 1.4 s of the line
+                // backwards in 12 ms: fxaudit's click on Note L / Note R, 10.8 / 10.1 dB)
+                const auto glided = engineRev >= 8 ? s.time.nextBounded (target[c], 0.12, sr, 0.9) : s.time.next (target[c], 0.12, sr);
+                d[c] = std::max (2.0, glided + modMs[c] * 0.001 * sr);
                 // round 190is (revision 1): a Schroeder allpass of small gain passes its input mostly delayed by its
                 // length, so the voicing's loop diffusion made every pass 33 ms (× size) longer than the echo time —
                 // the reference's diffused styles keep the time (refcap030 EchoBoy, irlv): read that much earlier

@@ -1075,7 +1075,9 @@ struct ChannelDef
     // Player does (before: the pitch only).
     // Envelope Controller 6 (round 190qz): an output sends nothing to its links before
     // a note has reached it, so their targets keep their own values, as in FL (before: the output's base from the start).
-    int engineRev = 6;
+    // Braid 9 (round 190xo; 7 and 8 are taken by rounds 190wp / 190wv): LFO 1's two transformers play the types of
+    // Live's menu at their indices (before: a list of LYNX's own, so e.g. Slew Down played an inverted LFO).
+    int engineRev = 9;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1410,8 +1412,10 @@ struct EffectSlot
     // plugin quality gate): LYNX's own devices compute their per-sample tanh / exp / log / pow / sin with core/FastMath.h
     // (Effect::setEngineRev; a project saved with 0 or 1 keeps the C library's results, bit for bit). 3 (round 190qz): the
     // Peak Controller sends nothing to its links until it has processed a block (a slot bypassed from the start leaves its
-    // targets at their own values, as in FL; before: 0 from the start).
-    int engineRev = 3;
+    // targets at their own values, as in FL; before: 0 from the start). 8 (round 190xo; 4…7 are taken by rounds 190wp /
+    // 190wv): Echoform's delay-time glide is bounded, so a large jump of the time (1/4 -> 8/1) no longer runs the read
+    // head backwards at ~128x through the line (a burst of noise); before: a plain 0.12 s one-pole glide.
+    int engineRev = 8;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot

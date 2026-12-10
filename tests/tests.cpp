@@ -18295,3 +18295,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Round190vqTests.inc" // round 190vq (issues #411, #407, #412): Chopper Group notes, Clone keeps names, the shortcut set
 #include "QuickWins190vtTests.inc" // round 190vt: the 0.1.34 REA quick wins (FL, Live, FL Studio Mobile)
 #include "Startup190vuTests.inc" // round 190vu (issue #433): a start that does not finish makes the next one a safe start (core/StartupGuard.h)
+#include "Engine190xoTests.inc" // round 190xo (0.1.35 batch B4 part 1): Braid's LFO 1 transformers, Tetra's Sync loop, Echoform's glide

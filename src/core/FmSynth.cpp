@@ -474,9 +474,11 @@ void stepEnv (Env& v, const EnvParams& e, float dt, float timeScale, double song
         {
             bool restart = false;
             const auto period = (float) (repeatBeats (e.repeat) / std::max (beatsPerMs, 1.0e-9));
-            if (e.loopMode == 2)
+            // Beat; Sync while the transport is stopped behaves like Beat (Live's Operator manual: Sync "only works if the
+            // song is playing, and otherwise it will behave like Beat Mode"; round 190xo: before, it never looped then)
+            if (e.loopMode == 2 || songBeats < 0.0)
                 restart = v.since >= period;
-            else if (songBeats >= 0.0)
+            else
             {
                 const auto rb = repeatBeats (e.repeat);
                 const auto before = std::floor ((songBeats - beatsPerMs * dt) / rb), now = std::floor (songBeats / rb);

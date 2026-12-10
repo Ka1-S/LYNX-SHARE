@@ -375,6 +375,106 @@ float lfoTransform (int fx, float x, float m, float t, Lfo1State& s, Rng& rng) n
     }
 }
 
+// Round 190xo (revision 9 on): LFO 1's transformers in the order of Live's menu [SHOT meld190ko/raw/lf2.png; the
+// names in BraidParams' fxNames]. lfoTransform above played a list of LYNX's own (saturate, gain, offset, smooth...) at
+// those indices, so an imported Meld with Slew Down played an inverted LFO, an Unipolarizer a skew. Live's renders of
+// the 19 types (190ko's l1 fxNN tracks) routed the raw LFO, so their laws are not measured: [MODEL] each type does what
+// its name and macro say; the defaults (Attenuverter, Fade In at macro 0) stay neutral as before.
+struct LfoFxState
+{
+    float y = 0.0f, held = 0.0f, clock = 0.0f, since = 0.0f, prevX = 0.0f;
+    int step = -1;
+    bool started = false;
+};
+
+float lfoTransformLive (int fx, float x, float m, float t, bool wrapped, float dt, float age, LfoFxState& s, Rng& rng) noexcept
+{
+    switch (fx)
+    {
+        case 0: return x;                                    // None
+        case 1: return clampBi (x + 2.0f * m - 1.0f);        // Offset (macro 0.5 = none)
+        case 2: return x * (1.0f - m);                       // Attenuverter: Scale (0 = the whole LFO, as before)
+        case 3:                                              // Gate: a gate of Time (a share of the cycle) at each cycle start
+            return t < 0.02f + 0.96f * m ? 1.0f : -1.0f;
+        case 4:                                              // Skew Unipolar: a curve on the 0…1 range (Shape)
+        {
+            const auto u = std::pow (std::clamp (x * 0.5f + 0.5f, 0.0f, 1.0f), std::exp2 (3.0f * (2.0f * m - 1.0f)));
+            return u * 2.0f - 1.0f;
+        }
+        case 5:                                              // Skew Bipolar: the same curve on each half, around 0
+        {
+            const auto e = std::exp2 (3.0f * (2.0f * m - 1.0f));
+            return x >= 0.0f ? std::pow (std::min (x, 1.0f), e) : -std::pow (std::min (-x, 1.0f), e);
+        }
+        case 6:                                              // Unipolarizer: 0…1 from the offset (0) to the rectified wave (1)
+            return (1.0f - m) * (x * 0.5f + 0.5f) + m * std::abs (x);
+        case 7:                                              // Quantizer: Amount 1 = 2 levels, 0 = smooth
+        {
+            if (m <= 0.0f)
+                return x;
+            const auto steps = 1.0f + std::floor ((1.0f - m) * 15.0f);
+            return clampBi (std::round (x * steps) / steps);
+        }
+        case 8:                                              // S&H: 1…16 holds per LFO cycle (Rate)
+        {
+            const auto n = 1 + (int) std::floor (m * 15.0f);
+            const auto st = std::min ((int) (t * (float) n), n - 1);
+            if (st != s.step || wrapped || ! s.started)
+                s.held = x, s.step = st, s.started = true;
+            return s.held;
+        }
+        case 9:                                              // Independent S&H: its own clock, 0.5…128 Hz (Rate)
+        {
+            s.clock += dt * 0.5f * std::exp2 (8.0f * m);
+            if (s.clock >= 1.0f || ! s.started)
+                s.held = x, s.clock = wrap01 (s.clock), s.started = true;
+            return s.held;
+        }
+        case 10: return clampBi (x * (1.0f + 7.0f * m));    // Clipper: Gain up to ×8 into the ±1 clip
+        case 11:                                             // Fade In: the LFO fades in over Ramp (0…5 s) after the note starts
+            return m <= 0.0f ? x : x * std::min (1.0f, age / (5.0f * m));
+        case 12:                                             // Fade Out: the LFO fades out over Ramp after the note starts
+            return x * std::max (0.0f, 1.0f - age / (0.005f + 5.0f * m));
+        case 13:                                             // Slew Down / Up / Up & Down: the falls / rises / both limited (Slope:
+        case 14:                                             // 0 = none, 1 = a full ±1 swing takes 2 s)
+        case 15:
+        {
+            if (! s.started)
+                s.y = x, s.started = true;
+            const auto maxStep = m <= 0.0f ? 2.0f : dt / (2.0f * m * m + 1.0e-4f) * 2.0f;
+            const auto d = x - s.y;
+            const auto limitUp = fx != 13, limitDown = fx != 14;
+            if (d > 0.0f)
+                s.y += limitUp ? std::min (d, maxStep) : d;
+            else
+                s.y += limitDown ? std::max (d, -maxStep) : d;
+            return s.y;
+        }
+        case 16:                                             // Trig Env: a decaying envelope (Decay 5 ms…2 s) on each upward zero crossing
+        {
+            if ((s.prevX <= 0.0f && x > 0.0f) || ! s.started)
+                s.since = 0.0f, s.started = true;
+            else
+                s.since += dt;
+            s.prevX = x;
+            return 2.0f * std::exp (-s.since / (0.005f + 2.0f * m * m)) - 1.0f;
+        }
+        case 17: return x > 2.0f * m - 1.0f ? 1.0f : -1.0f; // Comparator: Threshold over −1…+1
+        default:                                             // Scrambler: Permute swaps the cycle's 8 steps (a fixed shuffle per step)
+        {
+            if (m <= 0.0f)
+                return x;
+            const auto st = std::min ((int) (t * 8.0f), 7);
+            if (st != s.step || ! s.started)
+            {
+                s.step = st, s.started = true;
+                s.held = (float) ((rng.next() >> 8) & 0xffff) / 65535.0f < m ? -1.0f : 1.0f;
+            }
+            return x * s.held;
+        }
+    }
+}
+
 // ------------------------------------------------------------------------------------------------ the macro oscillator
 struct OscState
 {
@@ -827,6 +927,8 @@ struct EngineVoice
     FilterState flt;
     Env amp, mod;
     Lfo1State l1;
+    std::array<LfoFxState, 2> l1Fx {}; // (revision 9 on) the two transformers' states
+    float l1Age = 0.0f;                // seconds since the note started (Fade In / Fade Out)
     float l1Phase = 0.0f, l2Phase = 0.0f, l2Held = 0.0f;
     float l1Out = 0.0f, l1FxOut = 0.0f, l2Out = 0.0f;
     OnePole toneLp, toneHp, toneLpR, toneHpR, dc;
@@ -869,6 +971,9 @@ struct Engine::Impl
     float pitchOffset = 0.0f, bend = 0.0f, bendRange = 2.0f, wheel = 0.0f, chanPressure = 0.0f;
     float lastKeyPitch = -1.0f;
     float limiterGain = 1.0f;
+    // the channel's engine revision (ChannelDef::engineRev; Engine::setRevision). 9 on (round 190xo): LFO 1's
+    // transformers in the order of Live's menu (lfoTransformLive)
+    int revision = 9;
 
     // the matrix's non-zero amounts per target (rebuilt when the values change: the audio thread then sums only those)
     struct Route
@@ -898,6 +1003,11 @@ struct Engine::Impl
     }
     double v (int i) const noexcept { return p[(std::size_t) i]; }
     double ev (int k, int i) const noexcept { return p[(std::size_t) (engineBase (k) + i)]; }
+    // whose Mod envelope engine k plays: Link Envelopes gives engine B engine A's Mod envelope too. (Round 190xo tried B
+    // keeping its own, after Live's name MeldVoice_LinkAmpEnvelopes: Live's renders of the Core Library disagree. Of the
+    // 15 linked presets that route B's M Env, 5 scored worse (One Way Chords 7.21 -> 5.67, Bully Bass 5.71 -> 5.07,
+    // HyperGlass Lead 4.33 -> 0) and 2 better (FM Organ +0.27, Myloacid +0.07): Live links both envelopes.)
+    int modEnvOwner (int k) const noexcept { return on (linkAmp) ? 0 : k; }
     bool on (int i) const noexcept { return p[(std::size_t) i] >= 0.5; }
 
     EnvSet envOf (int k, bool modEnv) const noexcept
@@ -940,7 +1050,7 @@ struct Engine::Impl
         for (int k = 0; k < 2; ++k)
         {
             auto& e = vo.e[(std::size_t) k];
-            const auto amp = envOf (on (linkAmp) ? 0 : k, false), mod = envOf (on (linkAmp) ? 0 : k, true);
+            const auto amp = envOf (on (linkAmp) ? 0 : k, false), mod = envOf (modEnvOwner (k), true);
             e.amp.start (amp, legatoKeep);
             e.mod.start (mod, legatoKeep);
             if (! legatoKeep)
@@ -950,6 +1060,8 @@ struct Engine::Impl
                 e.osc.env = 1.0f;
                 if (ev (k, eng::lfo1Retrig) >= 0.5)
                     e.l1Phase = (float) (ev (k, eng::lfo1Phase) / 360.0);
+                e.l1Fx = {};
+                e.l1Age = 0.0f;
                 if (ev (k, eng::lfo2Retrig) >= 0.5)
                     e.l2Phase = (float) (ev (k, eng::lfo2Phase) / 360.0);
                 e.delay = k == 1 ? (float) (v (bDelay) * laws.bDelaySeconds) : 0.0f;
@@ -1121,7 +1233,7 @@ struct Engine::Impl
         {
             auto& e = vo.e[(std::size_t) k];
             const auto t0 = k * tgt::perEngine;
-            const auto amp = envOf (on (linkAmp) ? 0 : k, false), modE = envOf (on (linkAmp) ? 0 : k, true);
+            const auto amp = envOf (on (linkAmp) ? 0 : k, false), modE = envOf (modEnvOwner (k), true);
             const auto tm = [&] (int t) { return modded (t0 + t) ? (float) std::exp2 (modSum (vo, t0 + t) * laws.envTimeOctaves) : 1.0f; };
             if (e.delay > 0.0f)
             {
@@ -1151,10 +1263,21 @@ struct Engine::Impl
                 const auto m2 = clamp01 ((float) ev (k, eng::lfo1Macro2) + modSum (vo, t0 + tgt::lfo1Macro2));
                 const auto g = lfo1Generator ((int) std::lround (ev (k, eng::lfo1Gen)), e.l1Phase, m1, m2, e.l1, wrapped, rng);
                 e.l1Out = g;
-                auto y = lfoTransform ((int) std::lround (ev (k, eng::lfo1Fx1)), g, clamp01 ((float) ev (k, eng::lfo1Fx1Macro) + modSum (vo, t0 + tgt::lfo1Fx1)),
-                                       e.l1Phase, e.l1, rng);
-                y = lfoTransform ((int) std::lround (ev (k, eng::lfo1Fx2)), y, clamp01 ((float) ev (k, eng::lfo1Fx2Macro) + modSum (vo, t0 + tgt::lfo1Fx2)),
-                                  e.l1Phase, e.l1, rng);
+                const auto fx1 = (int) std::lround (ev (k, eng::lfo1Fx1)), fx2 = (int) std::lround (ev (k, eng::lfo1Fx2));
+                const auto mx1 = clamp01 ((float) ev (k, eng::lfo1Fx1Macro) + modSum (vo, t0 + tgt::lfo1Fx1)),
+                           mx2 = clamp01 ((float) ev (k, eng::lfo1Fx2Macro) + modSum (vo, t0 + tgt::lfo1Fx2));
+                float y;
+                if (revision >= 9)
+                {
+                    e.l1Age += dt;
+                    y = lfoTransformLive (fx1, g, mx1, e.l1Phase, wrapped, dt, e.l1Age, e.l1Fx[0], rng);
+                    y = lfoTransformLive (fx2, y, mx2, e.l1Phase, wrapped, dt, e.l1Age, e.l1Fx[1], rng);
+                }
+                else
+                {
+                    y = lfoTransform (fx1, g, mx1, e.l1Phase, e.l1, rng);
+                    y = lfoTransform (fx2, y, mx2, e.l1Phase, e.l1, rng);
+                }
                 e.l1FxOut = y;
             }
         }
@@ -1362,6 +1485,7 @@ void Engine::setParam (int index, double value) noexcept
             impl->rebuildRoutes();
     }
 }
+void Engine::setRevision (int revision) noexcept { impl->revision = revision; }
 double Engine::param (int index) const noexcept { return index >= 0 && index < stateSize ? impl->p[(std::size_t) index] : 0.0; }
 void Engine::note (int key, float velocity, float pitch, float slide, float pressure) noexcept { impl->note (key, velocity, pitch, slide, pressure); }
 void Engine::notePitch (int key, float semitones) noexcept
@@ -1433,10 +1557,11 @@ int Engine::activeVoices() const noexcept
 void Engine::seed (std::uint32_t s) noexcept { impl->rng.s = s != 0 ? s : 1u; }
 
 std::vector<float> renderReference (const std::vector<double>& state, const std::vector<RefNote>& notes, double sampleRate, int length, int block,
-                                    double bpm)
+                                    double bpm, int revision)
 {
     Engine e;
     e.prepare (sampleRate);
+    e.setRevision (revision);
     std::vector<double> s (defaults().begin(), defaults().end());
     for (std::size_t i = 0; i < s.size() && i < state.size(); ++i)
         s[i] = state[i];
@@ -1488,6 +1613,8 @@ public:
     void configure (const ChannelDef& channel, double bpm) noexcept override
     {
         tempo.store (bpm > 0.0 ? (float) bpm : 120.0f);
+        if (revision.exchange (channel.engineRev) != channel.engineRev)
+            version.fetch_add (1);
         pitchCents.store (channel.sampler.pitch * 100.0f);
         bendRange.store ((float) std::max (1, channel.misc.pitchRange));
         const auto& d = braid::defaults();
@@ -1593,6 +1720,7 @@ private:
         taken = v;
         for (int i = 0; i < braid::stateSize; ++i)
             state[(std::size_t) i] = values[(std::size_t) i].load (std::memory_order_relaxed);
+        engine.setRevision (revision.load (std::memory_order_relaxed));
         engine.setValues (state.data());
     }
 
@@ -1603,6 +1731,7 @@ private:
     std::atomic<std::uint32_t> version { 1 };
     std::uint32_t taken = 0;
     std::atomic<float> tempo { 120.0f }, pitchCents { 0.0f }, bendRange { 2.0f };
+    std::atomic<int> revision { 9 }; // ChannelDef::engineRev
     LiveChannelPitch live;
     float nextCents = 0.0f, nextModX = 0.5f, nextModY = 0.5f;
     double rate = 48000.0;

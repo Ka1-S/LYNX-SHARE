@@ -2,7 +2,8 @@
 // instrument (state), the running one (live: the editor's path) and automation (setParameter). See tools/CtlAudit.h.
 // Usage: ctlaudit --fl <FL Studio's Data folder> [--only <engine name>] [--all]   (--all: list every control, not only
 // the ones that don't move)
-// Contexts (round 190xo, to prove a control that needs a performance or a mode): --set index=raw (repeatable),
+// Contexts (round 190xo, to prove a control that needs a performance or a mode): --set index=raw (repeatable; an index
+// no control lists is written into the channel's raw model parameters when it has that many, e.g. a matrix route),
 // --controls i,j,… and the pattern's performance: --keys a,b,… --keys2 a,b,… --velocity v --bend st --channel-pitch cents
 // --modwheel v --relvel v --first-off block --second-block block --held blocks --bpm tempo --offline (rendered as an export);
 // --contexts n: how many random settings of the other controls the context pass tries (default 6)
@@ -122,9 +123,16 @@ int main (int argc, char** argv)
         }
         auto controls = lynx::ctlaudit::editorControls (*c);
         for (const auto& [index, raw] : sets)
+        {
+            bool listed = false;
             for (const auto& k : controls)
                 if (k.index == index)
-                    k.set (*c, raw);
+                    listed = true, k.set (*c, raw);
+            // (round 190xo) a value no editor control shows, e.g. a modulation-matrix cell of a model-parameter engine:
+            // written into the channel's raw parameters, so a route can be switched on for the audit
+            if (! listed && index >= 0 && (std::size_t) index < c->modelParams.size())
+                c->modelParams[(std::size_t) index] = raw;
+        }
         if (! pick.empty())
             controls.erase (std::remove_if (controls.begin(), controls.end(),
                                             [&pick] (const lynx::ctlaudit::Control& k) { return std::find (pick.begin(), pick.end(), k.index) == pick.end(); }),

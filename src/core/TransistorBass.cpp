@@ -2928,7 +2928,10 @@ bool seqWriteInPlace (std::vector<std::uint8_t>& b, const State& st, int index, 
     switch ((index - tbseq::firstStep) % 5)
     {
         case 0: poke<std::int32_t> (b, at.note, std::clamp (v, 0, 131)); return true;
-        case 1: poke<std::int32_t> (b, at.note, std::min (131, std::clamp (q.steps[k].note, 0, 131) % 12 + 12 * std::clamp (v, 0, 10))); return true;
+        case 1: // (round 190xo: the note as the buffer holds it now, so an octave written after its note keeps that note;
+                // the parsed one undid a note write of the same edit, and the live edit then rebuilt the engine)
+            poke<std::int32_t> (b, at.note, std::min (131, std::clamp (peek<std::int32_t> (b, at.note), 0, 131) % 12 + 12 * std::clamp (v, 0, 10)));
+            return true;
         case 2: poke<std::int8_t> (b, at.gate, (std::int8_t) (v != 0 ? 1 : 0)); return true;
         case 3: poke<std::int8_t> (b, at.slide, (std::int8_t) (v != 0 ? 1 : 0)); return true;
         default:
