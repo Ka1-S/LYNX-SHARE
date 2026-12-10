@@ -1,0 +1,409 @@
+// Round 190xm, part "eng" (0.1.35 GitHub issues): engine bugs.
+// #496 "Abnormally high polyphony count": the toolbar's POLY (RackRenderer::voicesSounding) counted every note off of a
+// channel as a releasing voice until the whole channel fell silent; a channel that never does (a melody on a long
+// sample, a pad) made it climb for ever (167 at the end of a beat that FL 11 showed at 13-16). FL's readout is the
+// count of its voice pool (REA 190oa R1): each voice from its note on until its release has ended.
+
+#include "core/StripSilence.h"
+
+namespace xm190eng
+{
+using namespace lynx;
+
+// `notes` back-to-back 1/8 notes of a monophonic line (keys cycling over five) on one channel of `kind`, playing a
+// 4 s sine when it is a Sampler; the most voices the renderer reported in any block, and the count at the end
+inline int peakPolyphony (InstrumentKind kind, int notes, int* last = nullptr)
+{
+    auto data = std::make_shared<SampleData>();
+    const int total = 48000 * 4;
+    data->sampleRate = 48000.0;
+    data->left.resize ((std::size_t) total);
+    data->right.resize ((std::size_t) total);
+    for (int i = 0; i < total; ++i)
+        data->left[(std::size_t) i] = data->right[(std::size_t) i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 440.0 * i / 48000.0);
+    Song song;
+    song.bpm = 120.0;
+    song.mixer = Song::defaultMixer (1);
+    ChannelDef ch;
+    ch.instrument = kind;
+    ch.samplePath = "/xm190eng/sine.wav";
+    ch.mixerTrack = 1;
+    song.channels.push_back (ch);
+    auto& p = song.patterns.emplace_back();
+    const std::int64_t eighth = ppq / 2;
+    p.lengthTicks = std::max<std::int64_t> (4 * ppq, ((notes * eighth + 4 * ppq - 1) / (4 * ppq)) * 4 * ppq);
+    static constexpr int keys[] = { 60, 62, 64, 65, 67 };
+    for (int k = 0; k < notes; ++k)
+        p.notes.push_back ({ k * eighth, eighth, 0, keys[k % 5], 0.8f });
+    Clip c;
+    c.kind = ClipKind::pattern;
+    c.pattern = 0;
+    c.length = p.lengthTicks;
+    song.playlist.push_back (c);
+    song.mode = PlayMode::song;
+    const auto provide = [&] (const std::string&) { return std::shared_ptr<const SampleData> (data); };
+    std::shared_ptr<const RackState> state = RackState::build (song, nullptr, 48000.0, provide);
+    RackRenderer renderer;
+    renderer.prepare (48000.0, 512);
+    const auto tps = ticksPerSample (song.bpm, 48000.0);
+    std::vector<float> l (512), r (512);
+    int peak = 0;
+    const auto end = (int) ((double) (notes * eighth) / tps);
+    for (int pos = 0; pos < end; pos += 512)
+    {
+        renderer.process (state.get(), true, pos * tps, 512, l.data(), r.data());
+        peak = std::max (peak, renderer.voicesSounding());
+    }
+    if (last != nullptr)
+        *last = renderer.voicesSounding();
+    return peak;
+}
+} // namespace xm190eng
+
+// a Sampler playing a monophonic line on a sample longer than the notes: one voice per note, plus the one releasing
+// (its declick); before, every note off added one until the end (64 notes: ~64)
+TEST (xm190eng_496_a_monophonic_sampler_line_keeps_a_small_polyphony)
+{
+    using namespace xm190eng;
+    int last = 0;
+    const auto peak = peakPolyphony (InstrumentKind::sampler, 64, &last);
+    if (peak > 3)
+        std::printf ("  sampler: peak polyphony %d, at the end %d\n", peak, last);
+    CHECK (peak >= 1 && peak <= 3);
+    CHECK (last <= 3);
+    // an audio clip channel's notes (FL's "Audio clip" channel in the Channel rack) the same
+    const auto clip = peakPolyphony (InstrumentKind::audioClip, 64, &last);
+    if (clip > 3)
+        std::printf ("  audio clip channel: peak polyphony %d, at the end %d\n", clip, last);
+    CHECK (clip >= 1 && clip <= 3);
+}
+
+// the count doesn't grow with the song's length: 16 notes and 128 notes of the same line peak alike
+TEST (xm190eng_496_polyphony_does_not_grow_with_the_song)
+{
+    using namespace xm190eng;
+    for (const auto kind : { InstrumentKind::sampler, InstrumentKind::synth, InstrumentKind::sakura })
+    {
+        const auto shortLine = peakPolyphony (kind, 16), longLine = peakPolyphony (kind, 128);
+        if (longLine > shortLine || longLine > 6)
+            std::printf ("  kind %d: peak %d over 16 notes, %d over 128\n", (int) kind, shortLine, longLine);
+        CHECK (longLine <= shortLine);
+        CHECK (longLine <= 6); // (an instrument that doesn't count its voices: the keys held + the 5 keys releasing)
+    }
+}
+
+// #493 "Complete loss of playlist/mixer audio output after Strip Silence + Ctrl+Z + deleting a track": the Simple layout's
+// stems (audio clip channels on audio tracks linked to inserts 1…7), Split at silence on all of them, Undo, Delete of
+// track 6, Play; and clips deleted while playing. The renderer is fed the snapshots the engine publishes (each built from
+// the running one), as the device callback plays them: the real-time path and render-ahead.
+namespace xm190eng
+{
+// stem `c`: a 6 s file at 44.1 kHz, a tone for the first half of each second, silence in the other half
+inline std::shared_ptr<SampleData> stemData (int c)
+{
+    auto data = std::make_shared<SampleData>();
+    const int total = 44100 * 6;
+    data->sampleRate = 44100.0;
+    data->left.resize ((std::size_t) total);
+    data->right.resize ((std::size_t) total);
+    const auto hz = 110.0 * (c + 2);
+    for (int i = 0; i < total; ++i)
+        data->left[(std::size_t) i] = data->right[(std::size_t) i]
+            = (i % 44100) < 22050 ? 0.2f * (float) std::sin (2.0 * 3.141592653589793 * hz * i / 44100.0) : 0.0f;
+    return data;
+}
+
+struct Stems
+{
+    Song song;
+    std::vector<std::shared_ptr<SampleData>> data;
+    std::function<std::shared_ptr<const SampleData> (const std::string&)> provide;
+};
+
+// 7 Simple audio tracks (track t linked to insert t + 1), a stem on each, 120 BPM (1 s = 2 beats); 11 inserts
+inline Stems makeStems()
+{
+    Stems s;
+    s.song.bpm = 120.0;
+    s.song.mixer = Song::defaultMixer (11);
+    s.song.linkTracksToMixer = true;
+    for (int t = 0; t < 7; ++t)
+    {
+        s.data.push_back (stemData (t));
+        ChannelDef ch;
+        ch.name = "Stem " + std::to_string (t + 1);
+        ch.instrument = InstrumentKind::audioClip;
+        ch.samplePath = "/xm190eng/stem" + std::to_string (t) + ".wav";
+        ch.mixerTrack = t + 1;
+        s.song.channels.push_back (ch);
+        PlaylistTrack pt;
+        pt.name = "Track " + std::to_string (t + 1);
+        pt.mode = PlaylistTrackMode::audio;
+        pt.mixerTrack = t + 1;
+        s.song.playlistTracks.push_back (pt);
+        s.song.mixer[(std::size_t) t + 1].name = pt.name;
+        Clip c;
+        c.kind = ClipKind::audio;
+        c.channel = t;
+        c.track = t;
+        c.start = 0;
+        c.length = 12 * ppq; // (6 s)
+        s.song.playlist.push_back (c);
+    }
+    s.song.mode = PlayMode::song;
+    auto files = s.data;
+    s.provide = [files] (const std::string& path) -> std::shared_ptr<const SampleData> {
+        for (std::size_t c = 0; c < files.size(); ++c)
+            if (path == "/xm190eng/stem" + std::to_string (c) + ".wav")
+                return files[c];
+        return nullptr;
+    };
+    return s;
+}
+
+// Split at silence on every stem clip: the tone halves of each second kept (beats 0-1, 2-3, ...)
+inline void stripSilence (Song& song)
+{
+    const auto clips = (int) song.playlist.size();
+    for (int i = 0; i < clips; ++i)
+    {
+        std::vector<stripsilence::Span> pieces;
+        for (std::int64_t b = 0; b < 12; b += 2)
+            pieces.push_back ({ b * ppq, (b + 1) * ppq });
+        stripsilence::splitClip (song.playlist.edit(), i, pieces);
+    }
+}
+
+inline double rms (const std::vector<float>& x, std::size_t from, std::size_t to)
+{
+    double e = 0.0;
+    to = std::min (to, x.size());
+    for (auto i = from; i < to; ++i)
+        e += (double) x[i] * x[i];
+    return to > from ? std::sqrt (e / (double) (to - from)) : 0.0;
+}
+} // namespace xm190eng
+
+// Strip silence, Undo, delete track 6 (index 5) while stopped, then Play: everything left sounds as a fresh build of the
+// same song does (real-time path and render-ahead)
+TEST (xm190eng_493_strip_silence_undo_delete_track_then_play_is_heard)
+{
+    using namespace xm190eng;
+    auto stems = makeStems();
+    const auto original = stems.song;
+    auto edited = original;
+    noteedit::removeTrack (edited, 5);
+    // the reference: the final song built fresh, played from the start
+    const int block = 512, blocks = 400; // (~4.6 s)
+    const auto tps = ticksPerSample (original.bpm, 44100.0);
+    std::vector<float> refL, refR;
+    {
+        auto st = RackState::build (edited, nullptr, 44100.0, stems.provide);
+        RackRenderer r;
+        r.prepare (44100.0, 2048);
+        refL.assign ((std::size_t) block * blocks, 0.0f);
+        refR = refL;
+        for (int k = 0; k < blocks; ++k)
+            r.process (st.get(), true, k * block * tps, block, refL.data() + (std::size_t) k * block, refR.data() + (std::size_t) k * block);
+    }
+    CHECK (rms (refL, 0, 22050) > 0.01);
+
+    for (const auto ahead : { false, true })
+    {
+        // the engine's snapshots, each from the one before: open, play 1 s, stop, split, undo, delete, play from 0
+        std::vector<std::unique_ptr<const RackState>> kept;
+        auto current = RackState::build (original, nullptr, 44100.0, stems.provide);
+        ra190gq::AheadRig rig (original, 0, {});
+        rig.exchange.publish (RackState::build (original, nullptr, 44100.0, stems.provide));
+        RackRenderer plain;
+        plain.prepare (44100.0, 2048);
+        ra190gq::Callback cb (original, block, 0.0);
+        std::vector<float> l (block), r (block), outL, outR;
+        double position = 0.0;
+        const auto run = [&] (int count, bool playing, bool keep) {
+            for (int k = 0; k < count; ++k)
+            {
+                if (ahead)
+                {
+                    cb.position = position;
+                    rig.block (cb, position, block, tps, l.data(), r.data(), playing);
+                }
+                else
+                    plain.process (current.get(), playing, position, block, l.data(), r.data());
+                if (playing)
+                    position += block * tps;
+                if (keep)
+                {
+                    outL.insert (outL.end(), l.begin(), l.end());
+                    outR.insert (outR.end(), r.begin(), r.end());
+                }
+            }
+        };
+        const auto publish = [&] (const Song& s) {
+            if (ahead)
+                rig.exchange.publish (RackState::build (s, rig.ahead.currentState(), 44100.0, stems.provide));
+            else
+            {
+                auto next = RackState::build (s, current.get(), 44100.0, stems.provide);
+                kept.push_back (std::move (current));
+                current = std::move (next);
+            }
+        };
+        run (86, true, false);  // play ~1 s
+        run (8, false, false);  // stop
+        auto split = original;
+        stripSilence (split);
+        CHECK (split.playlist.size() == 7 * 6);
+        publish (split);
+        run (8, false, false);
+        publish (original);     // Ctrl+Z: the song before the split
+        run (8, false, false);
+        publish (edited);       // track 6 deleted
+        run (8, false, false);
+        position = 0.0;         // Play from the start
+        run (blocks, true, true);
+        const auto a = rms (outL, 0, outL.size()), b = rms (refL, 0, refL.size());
+        if (std::abs (a - b) > 0.05 * b)
+            std::printf ("  %s: rms %.4f after the edits, %.4f for the same song built fresh\n", ahead ? "render-ahead" : "real-time", a, b);
+        CHECK (a > 0.5 * b);
+        CHECK (std::abs (a - b) <= 0.05 * b);
+    }
+}
+
+// clips deleted while the song plays (the second symptom: "the volume jumps louder and stays so"): what is left plays
+// at the level a fresh build of the same song plays it, never louder
+TEST (xm190eng_493_clips_deleted_while_playing_never_play_louder)
+{
+    using namespace xm190eng;
+    auto stems = makeStems();
+    auto split = stems.song;
+    stripSilence (split);
+    const int block = 512, blocks = 520; // (~6 s)
+    const auto tps = ticksPerSample (split.bpm, 44100.0);
+    for (const auto ahead : { false, true })
+    {
+        auto song = split;
+        std::vector<std::unique_ptr<const RackState>> kept;
+        auto current = RackState::build (song, nullptr, 44100.0, stems.provide);
+        ra190gq::AheadRig rig (song, 0, { 0 });
+        rig.exchange.publish (RackState::build (song, nullptr, 44100.0, stems.provide));
+        RackRenderer plain;
+        plain.prepare (44100.0, 2048);
+        ra190gq::Callback cb (song, block, 0.0);
+        std::vector<float> l (block), r (block), outL;
+        double position = 0.0;
+        for (int k = 0; k < blocks; ++k)
+        {
+            if (k > 0 && k % 40 == 0 && song.playlist.size() > 7) // every ~0.46 s: the first clip of the list deleted
+            {
+                auto next = song;
+                next.playlist.edit().erase (next.playlist.edit().begin());
+                song = next;
+                if (ahead)
+                    rig.exchange.publish (RackState::build (song, rig.ahead.currentState(), 44100.0, stems.provide));
+                else
+                {
+                    auto st = RackState::build (song, current.get(), 44100.0, stems.provide);
+                    kept.push_back (std::move (current));
+                    current = std::move (st);
+                }
+            }
+            if (ahead)
+            {
+                cb.position = position;
+                rig.block (cb, position, block, tps, l.data(), r.data(), true);
+            }
+            else
+                plain.process (current.get(), true, position, block, l.data(), r.data());
+            position += block * tps;
+            outL.insert (outL.end(), l.begin(), l.end());
+        }
+        // the loudest 0.1 s against the loudest a single fresh render of the full split song reaches (every stem sounding)
+        std::vector<float> fullL ((std::size_t) block * blocks), fullR (fullL.size());
+        {
+            auto st = RackState::build (split, nullptr, 44100.0, stems.provide);
+            RackRenderer fresh;
+            fresh.prepare (44100.0, 2048);
+            for (int k = 0; k < blocks; ++k)
+                fresh.process (st.get(), true, k * block * tps, block, fullL.data() + (std::size_t) k * block, fullR.data() + (std::size_t) k * block);
+        }
+        double loud = 0.0, full = 0.0;
+        for (std::size_t w = 0; w + 4410 <= outL.size(); w += 4410)
+        {
+            loud = std::max (loud, rms (outL, w, w + 4410));
+            full = std::max (full, rms (fullL, w, w + 4410));
+        }
+        if (loud > full * 1.02)
+            std::printf ("  %s: loudest 0.1 s %.4f with clips deleted while playing, %.4f with all of them\n", ahead ? "render-ahead" : "real-time", loud, full);
+        CHECK (loud <= full * 1.02);
+    }
+}
+
+// Split at silence WHILE the stems play, then Undo while they still play: the song is heard as it is after each edit
+// (the parts cut away go quiet, nothing plays twice), real-time path and render-ahead
+TEST (xm190eng_493_split_and_undo_while_playing_never_play_twice)
+{
+    using namespace xm190eng;
+    auto stems = makeStems();
+    const auto original = stems.song;
+    auto split = original;
+    stripSilence (split);
+    const int block = 512, blocks = 480, splitAt = 60, undoAt = 240; // (~5.6 s; split at ~0.7 s, undo at ~2.8 s)
+    const auto tps = ticksPerSample (original.bpm, 44100.0);
+    // the reference: a fresh build of the full song (the split keeps exactly what sounds: the tones)
+    std::vector<float> refL ((std::size_t) block * blocks), refR (refL.size());
+    {
+        auto st = RackState::build (original, nullptr, 44100.0, stems.provide);
+        RackRenderer fresh;
+        fresh.prepare (44100.0, 2048);
+        for (int k = 0; k < blocks; ++k)
+            fresh.process (st.get(), true, k * block * tps, block, refL.data() + (std::size_t) k * block, refR.data() + (std::size_t) k * block);
+    }
+    for (const auto ahead : { false, true })
+    {
+        std::vector<std::unique_ptr<const RackState>> kept;
+        auto current = RackState::build (original, nullptr, 44100.0, stems.provide);
+        ra190gq::AheadRig rig (original, 0, { 1 });
+        rig.exchange.publish (RackState::build (original, nullptr, 44100.0, stems.provide));
+        RackRenderer plain;
+        plain.prepare (44100.0, 2048);
+        ra190gq::Callback cb (original, block, 0.0);
+        std::vector<float> l (block), r (block), outL;
+        for (int k = 0; k < blocks; ++k)
+        {
+            if (k == splitAt || k == undoAt)
+            {
+                const auto& s = k == splitAt ? split : original;
+                if (ahead)
+                    rig.exchange.publish (RackState::build (s, rig.ahead.currentState(), 44100.0, stems.provide));
+                else
+                {
+                    auto st = RackState::build (s, current.get(), 44100.0, stems.provide);
+                    kept.push_back (std::move (current));
+                    current = std::move (st);
+                }
+            }
+            const auto position = k * block * tps;
+            if (ahead)
+                rig.block (cb, position, block, tps, l.data(), r.data(), true);
+            else
+                plain.process (current.get(), true, position, block, l.data(), r.data());
+            outL.insert (outL.end(), l.begin(), l.end());
+        }
+        // 0.1 s windows from 0.2 s after each edit: within 3 % of the fresh render
+        int worse = 0;
+        double worst = 1.0;
+        for (std::size_t w = (std::size_t) (splitAt * block + 8820); w + 4410 <= outL.size(); w += 4410)
+        {
+            const auto a = rms (outL, w, w + 4410), b = rms (refL, w, w + 4410);
+            if (b > 0.01 && (a > b * 1.03 || a < b * 0.97))
+            {
+                ++worse;
+                worst = std::abs (a / b - 1.0) > std::abs (worst - 1.0) ? a / b : worst;
+            }
+        }
+        if (worse > 0)
+            std::printf ("  %s: %d windows of 0.1 s off the fresh render after the edits, the worst %.2fx\n", ahead ? "render-ahead" : "real-time", worse, worst);
+        CHECK (worse == 0);
+    }
+}

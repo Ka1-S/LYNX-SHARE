@@ -1354,9 +1354,15 @@ private:
     void stepPropSlide (Instrument& instrument, int channel, int step) noexcept;
     std::array<NoteMask, maxChannels> publishedNotes {};     // what soundingKeys holds (stored only on a change)
     std::atomic<bool> keepReleasedOnPlay { false };         // (round 190oa, DL-58)
-    // round 190oa (DF-29): per channel, the notes released since the channel last fell silent (their voices still
-    // release; renderChannel zeroes it once the channel is idle / below −100 dB), and the block's total
-    std::array<std::uint16_t, maxChannels> releasingVoices {};
+    // round 190oa (DF-29): per channel, the keys released since the channel last fell silent (their voices still
+    // release; renderChannel clears them once the channel is idle / below −100 dB), and the block's total.
+    // Issue #496 (round 190xm): a key mask, not a count of every note off — a channel that never falls silent (a
+    // melody on a long sample, a pad) made the count climb for ever (167 voices where FL showed 13-16); only for
+    // instruments that don't count their own voices (Instrument::voicesSounding() −1)
+    std::array<NoteMask, maxChannels> releasingKeys {};
+    // issue #496: the voices the channel's instrument said it was mixing after its last render, + 1 (0 = it doesn't
+    // say, or wasn't rendered: the held / releasing keys count instead)
+    std::array<std::int16_t, maxChannels> instrumentVoices {};
     std::atomic<int> voicesNow { 0 };
     int publishedTop = 0;                                   // channels past it have nothing published
     void publishSoundingKeys (int channels) noexcept;

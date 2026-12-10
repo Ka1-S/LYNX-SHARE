@@ -283,6 +283,10 @@ public:
     {
         return std::none_of (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
     }
+    int voicesSounding() const noexcept override // (issue #496)
+    {
+        return (int) std::count_if (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
+    }
 
 private:
     float nextSample (DrumVoice& v) noexcept
@@ -1767,6 +1771,10 @@ public:
     bool idle() const noexcept override
     {
         return chorusTail <= 0 && std::none_of (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
+    }
+    int voicesSounding() const noexcept override // (issue #496: the chorus tail is not a voice)
+    {
+        return (int) std::count_if (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
     }
 
 private:
@@ -4088,6 +4096,10 @@ public:
     bool idle() const noexcept override
     {
         return std::none_of (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
+    }
+    int voicesSounding() const noexcept override // (issue #496)
+    {
+        return (int) std::count_if (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
     }
 
 public:

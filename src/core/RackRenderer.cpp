@@ -4590,7 +4590,8 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
 {
     if (foreignChannel (i)) // (render-ahead: the other renderer renders it; the boundary brings it here)
     {
-        releasingVoices[(std::size_t) i] = 0; // (round 190oa: its tail isn't heard here)
+        releasingKeys[(std::size_t) i] = {}; // (round 190oa: its tail isn't heard here)
+        instrumentVoices[(std::size_t) i] = 1; // (issue #496: the other renderer counts its voices)
         importChannel (i, n);
         return;
     }
@@ -4660,7 +4661,8 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
         && std::none_of (events.begin(), events.end(), [&] (const NoteEvent& e) { return e.channel == i || routed (e.channel); }))
     {
         channelSilent[(std::size_t) i] = 1;
-        releasingVoices[(std::size_t) i] = 0; // (round 190oa: no tail left)
+        releasingKeys[(std::size_t) i] = {}; // (round 190oa: no tail left)
+        instrumentVoices[(std::size_t) i] = 1;  // (issue #496: none)
         return;
     }
     channelSilent[(std::size_t) i] = 0;
@@ -5019,7 +5021,13 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
 
     // round 190oa (DF-29): released voices count until the channel's tail has died away (−100 dB); looked at only
     // while there are some
-    if (auto& releasing = releasingVoices[(std::size_t) i]; releasing != 0)
+    // issue #496 (round 190xm): an instrument that counts its own voices says how many it mixes (FL's POLY counts its
+    // voice pool: a voice from its note on until its release has ended)
+    const auto own = instrument.voicesSounding();
+    instrumentVoices[(std::size_t) i] = (std::int16_t) (own >= 0 ? std::min (own, 30000) + 1 : 0);
+    if (auto& releasing = releasingKeys[(std::size_t) i]; own >= 0)
+        releasing = {};
+    else if ((releasing[0] | releasing[1]) != 0)
     {
         const auto quiet = [n] (const float* x) {
             float peak = 0.0f;
@@ -5028,7 +5036,7 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
             return peak < 1.0e-5f;
         };
         if (instrument.idle() || (quiet (l) && quiet (r)))
-            releasing = 0;
+            releasing = {};
     }
 
     // PDC: this channel arrives before the track's others; delay until aligned
@@ -6408,14 +6416,18 @@ void RackRenderer::publishSoundingKeys (int channels) noexcept
                 strikes[(std::size_t) i].store (strikes[(std::size_t) i].load (std::memory_order_relaxed) + 1u, std::memory_order_relaxed);
             struck = {};
         }
-        auto& releasing = releasingVoices[(std::size_t) i];
-        if (now != was) // the keys let go of this block start releasing
-            releasing = (std::uint16_t) std::min (999, (int) releasing + bits ({ was[0] & ~now[0], was[1] & ~now[1] }));
+        auto& releasing = releasingKeys[(std::size_t) i];
+        if (now != was) // the keys let go of this block start releasing (issue #496: a key struck again is held, not both)
+            releasing = { (releasing[0] | (was[0] & ~now[0])) & ~now[0], (releasing[1] | (was[1] & ~now[1])) & ~now[1] };
+        auto& own = instrumentVoices[(std::size_t) i];
         if (i >= channels)
-            releasing = 0;
-        voices += bits (now) + releasing;
-        if (now[0] != 0 || now[1] != 0 || releasing != 0)
+            releasing = {}, own = 0;
+        // issue #496: the instrument's own count when it keeps one (its voices, released ones until their end), else
+        // the keys held and the keys still releasing
+        voices += own > 0 ? own - 1 : bits (now) + bits (releasing);
+        if (now[0] != 0 || now[1] != 0 || releasing[0] != 0 || releasing[1] != 0 || own > 1)
             publishedTop = i + 1;
+        own = 0; // (read once: a channel not rendered in the next block counts its keys)
         if (now == was)
             continue;
         was = now;
