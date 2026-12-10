@@ -2,6 +2,10 @@
 // instrument (state), the running one (live: the editor's path) and automation (setParameter). See tools/CtlAudit.h.
 // Usage: ctlaudit --fl <FL Studio's Data folder> [--only <engine name>] [--all]   (--all: list every control, not only
 // the ones that don't move)
+// Contexts (round 190xo, to prove a control that needs a performance or a mode): --set index=raw (repeatable),
+// --controls i,j,… and the pattern's performance: --keys a,b,… --keys2 a,b,… --velocity v --bend st --channel-pitch cents
+// --modwheel v --relvel v --first-off block --second-block block --held blocks --bpm tempo --offline (rendered as an export);
+// --contexts n: how many random settings of the other controls the context pass tries (default 6)
 
 #include <cstdio>
 #include <filesystem>
@@ -63,6 +67,8 @@ int main (int argc, char** argv)
     bool all = false;
     std::vector<std::pair<int, float>> sets; // --set index=raw (a context before the audit)
     std::vector<int> pick;                   // --controls i,j,… (only these)
+    int contexts = 6;                        // --contexts n: random settings tried for the silent controls (round 190xo)
+    std::vector<std::string> perf;           // the pattern's performance options (round 190xo), applied per engine
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -79,6 +85,14 @@ int main (int argc, char** argv)
             if (eq != std::string::npos)
                 sets.push_back ({ std::atoi (v.substr (0, eq).c_str()), (float) std::atof (v.substr (eq + 1).c_str()) });
         }
+        else if ((a == "--keys" || a == "--keys2" || a == "--velocity" || a == "--bend" || a == "--channel-pitch" || a == "--modwheel"
+                  || a == "--relvel" || a == "--first-off" || a == "--second-block" || a == "--held" || a == "--bpm")
+                 && i + 1 < argc)
+            perf.push_back (a), perf.push_back (argv[++i]);
+        else if (a == "--contexts" && i + 1 < argc)
+            contexts = std::max (1, std::atoi (argv[++i]));
+        else if (a == "--offline")
+            perf.push_back (a), perf.push_back ("1");
         else if (a == "--controls" && i + 1 < argc)
         {
             std::string v = argv[++i];
@@ -120,7 +134,34 @@ int main (int argc, char** argv)
             std::printf ("== %s: no editor controls\n", e.name);
             continue;
         }
-        const auto p = lynx::ctlaudit::patternFor (e.kind);
+        auto p = lynx::ctlaudit::patternFor (e.kind);
+        for (std::size_t k = 0; k + 1 < perf.size(); k += 2)
+        {
+            const auto& o = perf[k];
+            const auto& v = perf[k + 1];
+            auto ints = [&v] {
+                std::vector<int> out;
+                for (std::size_t at = 0; at < v.size();)
+                {
+                    const auto comma = v.find (',', at);
+                    out.push_back (std::atoi (v.substr (at, comma == std::string::npos ? std::string::npos : comma - at).c_str()));
+                    at = comma == std::string::npos ? v.size() : comma + 1;
+                }
+                return out;
+            };
+            if (o == "--keys") p.keys = ints();
+            else if (o == "--keys2") p.keys2 = ints();
+            else if (o == "--velocity") p.velocity = (float) std::atof (v.c_str());
+            else if (o == "--bend") p.bend = (float) std::atof (v.c_str());
+            else if (o == "--channel-pitch") p.channelPitch = (float) std::atof (v.c_str());
+            else if (o == "--modwheel") p.modWheel = (float) std::atof (v.c_str());
+            else if (o == "--relvel") p.releaseVelocity = (float) std::atof (v.c_str());
+            else if (o == "--first-off") p.firstOffBlock = std::atoi (v.c_str());
+            else if (o == "--second-block") p.secondBlock = std::atoi (v.c_str());
+            else if (o == "--held") p.heldBlocks = std::atoi (v.c_str());
+            else if (o == "--offline") p.offline = true;
+            else if (o == "--bpm") p.bpm = std::atof (v.c_str());
+        }
         const auto rep = lynx::ctlaudit::audit (*c, controls, p, samples);
         int dead = 0;
         for (const auto& r : rep.results)
@@ -150,7 +191,7 @@ int main (int argc, char** argv)
                     silent.push_back ((int) i);
         if (! silent.empty())
         {
-            const auto left = lynx::ctlaudit::stillDead (*c, controls, silent, p, samples);
+            const auto left = lynx::ctlaudit::stillDead (*c, controls, silent, p, samples, contexts);
             std::printf ("  context pass: %zu of %zu silent controls move with other settings; never moved:", silent.size() - left.size(), silent.size());
             for (const auto i : left)
                 std::printf (" %d %s;", controls[(std::size_t) i].index, controls[(std::size_t) i].name.c_str());
