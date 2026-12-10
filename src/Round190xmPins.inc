@@ -290,10 +290,14 @@
             kit.check ("#458 a right-click on the page control opens the pages' menu", juce::Component::getCurrentlyModalComponent() != nullptr);
             Xm190Kit::closeModals();
             // narrow: a page that does not fit keeps the » for its last pins
+            // (the bar itself made narrow: on Windows the main window keeps a minimum width, so a 400 px window still fit page 1;
+            //  the bar's own width is what the rule reads, on every platform)
             ui.setSize (400, 900);
             Xm190Kit::settle (60);
+            if (bar.firstHidden() < 0)
+                bar.setSize (juce::jmin (bar.getWidth(), 300), bar.getHeight());
             kit.check ("#458 narrow window: the page control stays, the page's last pins go to the »", bar.pageControlWidth() > 0 && bar.firstHidden() >= 0,
-                       "first hidden " + juce::String (bar.firstHidden()));
+                       "first hidden " + juce::String (bar.firstHidden()) + ", bar " + juce::String (bar.getWidth()) + " px");
             kit.snap (ui, barArea(), "pins-pages-narrow");
             ui.setSize (1600, 900);
             Xm190Kit::settle (40);
