@@ -1,5 +1,266 @@
-    // Round 190xm, part "win" (see Round190xmCheck.inc). Included in the app class of Main.cpp.
+    // Round 190xm, part "win" (see Round190xmCheck.inc): secondary windows on Linux / X11 and closing a plugin's editor.
+    // #495: a plugin window closes in two steps (the editor while its window and its plugin are alive, then the empty
+    // window, then the plugin's keep-alive). #487: a built-in effect's window (Delay) opened and closed again is mapped
+    // once, where it ends up (no map at the top-left, no move after it), and comes back where it was, every time. #499:
+    // those windows, a plugin window and a dialog say WM_TRANSIENT_FOR the main window, the dialog window type and their
+    // size limits (a fixed size for the ones that can't be resized); a scrolled tool window made wider than its content
+    // gives the room to the content (the Chord progression tool's empty bar). The X server is asked directly (a second
+    // connection sees the maps). A stand-in main window owns the windows; everything opened is closed again.
+    // Included in the app class of Main.cpp.
+    struct Xm190WinProbe final : juce::AudioPluginInstance
+    {
+        Xm190WinProbe() : AudioPluginInstance (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)) {}
+        std::function<void()> onEditorGone;
+        const juce::String getName() const override { return "LYNX window check"; }
+        void fillInPluginDescription (juce::PluginDescription& d) const override
+        {
+            d.name = getName();
+            d.pluginFormatName = "LYNX check";
+            d.fileOrIdentifier = "lynx-window-check";
+        }
+        void prepareToPlay (double, int) override {}
+        void releaseResources() override {}
+        void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&) override { b.clear(); }
+        double getTailLengthSeconds() const override { return 0.0; }
+        bool acceptsMidi() const override { return false; }
+        bool producesMidi() const override { return false; }
+        juce::AudioProcessorEditor* createEditor() override { return new Editor (*this); }
+        bool hasEditor() const override { return true; }
+        int getNumPrograms() override { return 1; }
+        int getCurrentProgram() override { return 0; }
+        void setCurrentProgram (int) override {}
+        const juce::String getProgramName (int) override { return {}; }
+        void changeProgramName (int, const juce::String&) override {}
+        void getStateInformation (juce::MemoryBlock&) override {}
+        void setStateInformation (const void*, int) override {}
+
+        struct Editor final : juce::AudioProcessorEditor
+        {
+            explicit Editor (Xm190WinProbe& p) : juce::AudioProcessorEditor (p), probe (p) { setSize (360, 220); }
+            ~Editor() override
+            {
+                if (probe.onEditorGone)
+                    probe.onEditorGone();
+            }
+            void paint (juce::Graphics& g) override { g.fillAll (juce::Colours::darkslategrey); }
+            Xm190WinProbe& probe;
+        };
+    };
+
     void round190xmWin (Xm190Kit& kit)
     {
+        using namespace lynx;
+#if JUCE_LINUX || JUCE_BSD
+        const auto physical = [] (juce::Rectangle<int> r) { return juce::Desktop::getInstance().getDisplays().logicalToPhysical (r); };
+        const auto rect = [] (juce::Rectangle<int> r) { return r.toString(); };
+        const auto onDesktop = [] {
+            std::vector<juce::Component*> list;
+            for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i)
+                list.push_back (juce::Desktop::getInstance().getComponent (i));
+            return list;
+        };
+        const auto newWindow = [] (const std::vector<juce::Component*>& before) -> juce::DocumentWindow* {
+            for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i)
+                if (auto* w = dynamic_cast<juce::DocumentWindow*> (juce::Desktop::getInstance().getComponent (i)))
+                    if (std::find (before.begin(), before.end(), w) == before.end())
+                        return w;
+            return nullptr;
+        };
+        // the maps of `window`'s native window among the spy's
+        const auto mapsOf = [] (const std::vector<windowhints::MapSeen>& maps, juce::Component& window) {
+            std::vector<juce::Rectangle<int>> out;
+            if (auto* peer = window.getPeer())
+                for (const auto& m : maps)
+                    if (m.window == peer->getNativeHandle())
+                        out.push_back (m.bounds);
+            return out;
+        };
+        const auto hints = [&kit] (const juce::String& what, juce::Component& window, bool fixed) {
+            const auto seen = windowhints::seenForTest (window);
+            kit.check (what + ": WM_TRANSIENT_FOR the main window (#499)", seen.transientForMain);
+            kit.check (what + ": _NET_WM_WINDOW_TYPE_DIALOG (#499)", seen.dialogType);
+            kit.check (what + ": WM_NORMAL_HINTS carry its size limits (#499)", seen.sizeHintsMatch);
+            kit.check (what + (fixed ? ": a fixed size (min = max, #499)" : ": not a fixed size (it can be resized)"), seen.fixedSize == fixed);
+        };
+
+        // the stand-in main window (the windows are transient for it)
+        auto* mainBefore = mainWindowComponent();
+        juce::DocumentWindow standIn ("LYNX (window check)", juce::Colours::black, 0, true);
+        standIn.setBounds (40, 40, 1000, 700);
+        standIn.setVisible (true);
+        setMainWindowForOwnership (&standIn);
+        Xm190Kit::settle (150);
+        const auto placesBefore = windowplaces::all();
+
+        // --- #487 / #499: the Delay's window, opened and closed again
+        {
+            AudioEngine engine (false);
+            auto song = Song::makeDefault();
+            song.mixer.resize (2);
+            song.mixer[0].name = "Master";
+            song.mixer[1].name = "Insert 1";
+            song.mixer[1].effects.assign (1, makeEffectSlot (EffectKind::delay));
+            engine.setSong (std::move (song));
+            engine.dispatchPendingMessages();
+            windowplaces::all().erase (windowplaces::slotKey (1, 0));
+            const juce::Point<int> movedTo (310, 230);
+            juce::Rectangle<int> kept;
+            for (int round = 0; round < 4; ++round)
+            {
+                const auto before = onDesktop();
+                const auto spying = windowhints::startMapSpyForTest();
+                NativeEffectWindows::open (engine, 1, 0);
+                Xm190Kit::settle (250);
+                auto* window = newWindow (before);
+                const auto maps = spying ? windowhints::stopMapSpyForTest() : std::vector<windowhints::MapSeen>();
+                const auto tag = "Delay window, opening " + juce::String (round + 1);
+                kit.check (tag + ": it opened", window != nullptr && window->isShowing());
+                if (window == nullptr)
+                    break;
+                auto* peer = window->getPeer();
+                const auto final = peer != nullptr ? physical (peer->getBounds()) : juce::Rectangle<int>();
+                const auto seen = mapsOf (maps, *window);
+                kit.check (tag + ": the map spy ran", spying);
+                kit.check (tag + ": mapped once (#487: no early map at the top-left)", seen.size() == 1, juce::String ((int) seen.size()) + " maps");
+                if (! seen.empty())
+                    kit.check (tag + ": mapped where it stays (#487)", seen.front() == final, "mapped " + rect (seen.front()) + ", now " + rect (final));
+                if (round == 0)
+                {
+                    hints ("Delay window", *window, false);
+                    window->setTopLeftPosition (movedTo); // (the user moves it: the place is kept)
+                    Xm190Kit::settle (120);
+                    kept = window->getScreenBounds();
+                }
+                else
+                    kit.check (tag + ": back where it was (#487: no drift)", window->getScreenBounds() == kept,
+                               rect (window->getScreenBounds()) + " vs " + rect (kept));
+                window->closeButtonPressed();
+                Xm190Kit::settle (150);
+                kit.check (tag + ": closed", newWindow (before) == nullptr);
+            }
+            NativeEffectWindows::closeAll();
+            Xm190Kit::settle (60);
+        }
+
+        // --- #495 / #499: a plugin window (a stand-in plugin, a fixed-size editor)
+        {
+            auto probe = std::make_shared<Xm190WinProbe>();
+            juce::Component::SafePointer<juce::Component> host;
+            struct Gone
+            {
+                bool seen = false, hostAlive = false, hostVisible = false;
+                long keepers = 0;
+            } gone;
+            probe->onEditorGone = [&] {
+                gone.seen = true;
+                gone.hostAlive = host != nullptr;
+                gone.hostVisible = host != nullptr && host->isVisible();
+                gone.keepers = probe.use_count();
+            };
+            for (int round = 0; round < 2; ++round)
+            {
+                const auto tag = juce::String (round == 0 ? "plugin window, closed by its close button" : "plugin window, closed by LYNX");
+                const auto before = onDesktop();
+                const auto spying = windowhints::startMapSpyForTest();
+                PluginWindows::open (probe, *probe, "LYNX window check");
+                Xm190Kit::settle (250);
+                auto* window = newWindow (before);
+                const auto maps = spying ? windowhints::stopMapSpyForTest() : std::vector<windowhints::MapSeen>();
+                kit.check (tag + ": it opened", window != nullptr && PluginWindows::isOpen (*probe));
+                if (window == nullptr)
+                    break;
+                host = window;
+                if (round == 0)
+                {
+                    hints ("plugin window", *window, true);
+                    const auto* content = window->getContentComponent();
+                    kit.check ("plugin window: the editor's own size (#499)", content != nullptr && content->getWidth() >= 360 && content->getHeight() >= 220,
+                               content != nullptr ? rect (content->getBounds()) : juce::String ("no content"));
+                    const auto seen = mapsOf (maps, *window);
+                    kit.check ("plugin window: mapped once, where it stays (#487)",
+                               seen.size() == 1 && window->getPeer() != nullptr && seen.front() == physical (window->getPeer()->getBounds()),
+                               juce::String ((int) seen.size()) + " maps");
+                }
+                gone = {};
+                const auto keepersOpen = probe.use_count();
+                if (round == 0)
+                    window->closeButtonPressed(); // (closes after this callback: the window on a later turn)
+                else
+                    PluginWindows::close (*probe);
+                Xm190Kit::settle (200);
+                kit.check (tag + ": the editor went (#495)", gone.seen);
+                kit.check (tag + ": while its window was still there, hidden (#495)", gone.hostAlive && ! gone.hostVisible);
+                kit.check (tag + ": while the window kept the plugin alive (#495)", gone.keepers == keepersOpen, juce::String (gone.keepers) + " vs " + juce::String (keepersOpen));
+                kit.check (tag + ": then the window went", host == nullptr && ! PluginWindows::isOpen (*probe));
+                kit.check (tag + ": and let the plugin go", probe.use_count() == 1, juce::String ((long) probe.use_count()));
+            }
+            probe->onEditorGone = nullptr;
+            PluginWindows::closeAll();
+        }
+
+        // --- #499: a dialog (fixed size), shown once at its place
+        {
+            const auto spying = windowhints::startMapSpyForTest();
+            ui::dialog::Dialog dialog ("Window check", 380);
+            dialog.setSentence (juce::String ("A dialog of the window check."));
+            dialog.addDialogButton ("OK", 1, true);
+            dialog.layout();
+            dialog.centreAroundComponent (&standIn, dialog.getWidth(), dialog.getHeight());
+            dialog.enterModalState (true, nullptr, false);
+            Xm190Kit::settle (200);
+            const auto maps = spying ? windowhints::stopMapSpyForTest() : std::vector<windowhints::MapSeen>();
+            kit.check ("dialog: shown", dialog.isShowing());
+            hints ("dialog", dialog, true);
+            const auto seen = mapsOf (maps, dialog);
+            kit.check ("dialog: mapped once, where it stays (#487)",
+                       seen.size() == 1 && dialog.getPeer() != nullptr && seen.front() == physical (dialog.getPeer()->getBounds()),
+                       juce::String ((int) seen.size()) + " maps" + (seen.empty() ? juce::String() : ", first " + rect (seen.front())));
+            dialog.exitModalState (0);
+            dialog.setVisible (false);
+            Xm190Kit::settle (60);
+        }
+
+        // --- #499: a scrolled tool window made wider and taller than its content gives the room to the content
+        {
+            struct Tall final : juce::Component
+            {
+                void paint (juce::Graphics& g) override
+                {
+                    g.fillAll (juce::Colours::darkslategrey);
+                    g.setColour (juce::Colours::orange);
+                    g.drawRect (getLocalBounds(), 3);
+                }
+            };
+            auto tall = std::make_unique<Tall>();
+            tall->setSize (600, 4000); // (taller than any screen: it scrolls)
+            juce::Component::SafePointer<juce::Component> content (tall.get());
+            auto* window = openToolWindow (std::move (tall), "Window check", "xm190win", true);
+            Xm190Kit::settle (200);
+            kit.check ("tool window: opened, its content scrolls", window != nullptr && content != nullptr && content->getParentComponent() != window->getContentComponent());
+            if (window != nullptr && content != nullptr)
+            {
+                const auto start = window->getBounds();
+                window->setSize (start.getWidth() + 400, start.getHeight());
+                Xm190Kit::settle (120);
+                auto* viewport = content->findParentComponentOfClass<juce::Viewport>();
+                const auto room = viewport != nullptr ? viewport->getMaximumVisibleWidth() : -1;
+                kit.check ("tool window wider: the content takes the width (#499, no empty bar)", content->getWidth() == room && room > 600,
+                           juce::String (content->getWidth()) + " of " + juce::String (room));
+                kit.snap (*window, {}, "tool-wider");
+                window->setSize (start.getWidth(), start.getHeight());
+                Xm190Kit::settle (120);
+                kit.check ("tool window back: the content at its own size again", content->getWidth() == 600 && content->getHeight() == 4000,
+                           rect (content->getBounds()));
+                closeToolWindowOf (*content);
+                Xm190Kit::settle (120);
+            }
+        }
+
+        windowplaces::all() = placesBefore;
+        setMainWindowForOwnership (mainBefore);
+        standIn.setVisible (false);
+        Xm190Kit::settle (60);
+#else
         juce::ignoreUnused (kit);
+#endif
     }
