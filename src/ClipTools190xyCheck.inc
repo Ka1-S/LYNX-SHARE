@@ -8,7 +8,7 @@
     //  3. Level the clip: the target starts at the clip's loudness, a higher one raises the clip volume (the envelope
     //     only turns down) and rides the quiet phrase up, one undo step;
     //  4. Cancel stops the worker; the real dialog window opens modal, fits the screen, and closes with nothing left;
-    //  5. the new texts are translated in every language.
+    //  5. the new texts are translated in every language; in German and Russian (the longest) the panels fit (shots).
     juce::String round190xyCheck (juce::String& log, const juce::String& shots = {})
     {
         using namespace lynx;
@@ -317,6 +317,23 @@
             }
             i18n::apply (before);
             check ("the new texts are translated in every language", untranslated.isEmpty(), untranslated.joinIntoString (", "));
+
+            // the longest tables: the panels grow with their wrapped texts and still fit a 1366 x 768 screen
+            for (const char* lang : { "de", "ru" })
+            {
+                i18n::apply (lang);
+                for (const auto tool : { ui::cliptoolsdlg::Tool::sibilance, ui::cliptoolsdlg::Tool::level })
+                    if (auto panel = ui::cliptoolsdlg::makePanel (eng, index, tool, false))
+                    {
+                        ui::cliptoolsdlg::waitForAnalysis (*panel, 30000);
+                        settle (5);
+                        const auto name = juce::String (lang) + (tool == ui::cliptoolsdlg::Tool::sibilance ? "-tame-sibilance" : "-level-the-clip");
+                        check (name + ": the panel fits a 1366 x 768 screen", panel->getWidth() <= 1366 && panel->getHeight() <= 768 - 40,
+                               juce::String (panel->getWidth()) + " x " + juce::String (panel->getHeight()));
+                        shot (*panel, name);
+                    }
+            }
+            i18n::apply (before);
         }
 
         closeModals();
