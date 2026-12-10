@@ -14275,3 +14275,6 @@ countries: kr
 "Alt+wheel over the Playlist changes the track heights while the top of the track under the mouse stays where it is, so that track grows downwards. Off, as in FL Studio: the zoom centres on the mouse. Its only switch is here." = "Playlist 위에서 Alt+휠은 마우스 아래 트랙의 위쪽 끝을 그대로 둔 채 트랙 높이를 바꾸므로, 그 트랙은 아래로 커집니다. 끄면 FL Studio처럼: 확대/축소가 마우스를 중심으로 합니다. 스위치는 여기에만 있습니다."
 "Right-click deletes Playlist clips in every layout (FL)" = "오른쪽 클릭으로 모든 레이아웃에서 Playlist 클립 삭제 (FL)"
 "In the Clip-launch and Simple layouts a right click on a Playlist clip deletes it, and a right drag deletes every clip it crosses, as in FL Studio and the Pattern layout. The clip menu stays on the small menu icon at the clip's top left. The clip grid keeps its own menu. Off: a right click on a clip opens its menu there. Its only switch is here." = "Clip-launch 및 Simple 레이아웃에서 Playlist 클립을 오른쪽 클릭하면 삭제되고, 오른쪽 버튼으로 끌면 지나가는 모든 클립이 삭제됩니다 (FL Studio와 Pattern 레이아웃처럼). 클립 메뉴는 클립 왼쪽 위의 작은 메뉴 아이콘에 남습니다. 클립 그리드는 자체 메뉴를 유지합니다. 끄면: 클립을 오른쪽 클릭하면 그 메뉴가 열립니다. 스위치는 여기에만 있습니다."
+
+# round 190xm (0.1.35 GitHub issues batch)
+"On: the raw MIDI ports are listed even when ALSA's sequencer lists the same devices" = "켜기: ALSA 시퀀서가 같은 장치를 표시해도 raw MIDI 포트를 표시합니다"

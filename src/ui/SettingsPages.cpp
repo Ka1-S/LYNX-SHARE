@@ -2777,6 +2777,7 @@ private:
         styleNote (rawMessage, {});
         styleToggle (rawAlways, tr ("Always list raw MIDI ports"));
         rawAlways.setComponentID ("midi.raw.always");
+        rawAlways.setTooltip (tr ("On: the raw MIDI ports are listed even when ALSA's sequencer lists the same devices"));
         rawAlways.onClick = [this] {
             if (loading)
                 return;

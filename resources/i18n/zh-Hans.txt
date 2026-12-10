@@ -14275,3 +14275,6 @@ countries: cn sg
 "Alt+wheel over the Playlist changes the track heights while the top of the track under the mouse stays where it is, so that track grows downwards. Off, as in FL Studio: the zoom centres on the mouse. Its only switch is here." = "在 Playlist 上按 Alt+滚轮会改变轨道高度，同时鼠标下轨道的顶部保持不动，因此该轨道向下变大。关闭（与 FL Studio 相同）：缩放以鼠标为中心。它的唯一开关在这里。"
 "Right-click deletes Playlist clips in every layout (FL)" = "右键在所有布局中删除 Playlist 片段 (FL)"
 "In the Clip-launch and Simple layouts a right click on a Playlist clip deletes it, and a right drag deletes every clip it crosses, as in FL Studio and the Pattern layout. The clip menu stays on the small menu icon at the clip's top left. The clip grid keeps its own menu. Off: a right click on a clip opens its menu there. Its only switch is here." = "在 Clip-launch 和 Simple 布局中，右键单击 Playlist 片段会将其删除，按住右键拖动会删除经过的每个片段，与 FL Studio 和 Pattern 布局相同。片段菜单仍在片段左上角的小菜单图标上。片段网格保留自己的菜单。关闭：右键单击片段会打开它的菜单。它的唯一开关在这里。"
+
+# round 190xm (0.1.35 GitHub issues batch)
+"On: the raw MIDI ports are listed even when ALSA's sequencer lists the same devices" = "开启：即使 ALSA 音序器已列出相同设备，也列出 raw MIDI 端口"

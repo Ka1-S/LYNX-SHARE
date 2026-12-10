@@ -14275,3 +14275,6 @@ countries: jp
 "Alt+wheel over the Playlist changes the track heights while the top of the track under the mouse stays where it is, so that track grows downwards. Off, as in FL Studio: the zoom centres on the mouse. Its only switch is here." = "Playlist 上で Alt+ホイールを使うと、マウス下のトラックの上端をその場に保ったままトラックの高さが変わり、そのトラックは下に向かって伸びます。オフ (FL Studio と同じ): ズームはマウスを中心に行われます。スイッチはここだけです。"
 "Right-click deletes Playlist clips in every layout (FL)" = "右クリックですべてのレイアウトの Playlist クリップを削除 (FL)"
 "In the Clip-launch and Simple layouts a right click on a Playlist clip deletes it, and a right drag deletes every clip it crosses, as in FL Studio and the Pattern layout. The clip menu stays on the small menu icon at the clip's top left. The clip grid keeps its own menu. Off: a right click on a clip opens its menu there. Its only switch is here." = "Clip-launch と Simple レイアウトで、Playlist のクリップを右クリックすると削除し、右ドラッグで通過したクリップをすべて削除します (FL Studio と Pattern レイアウトと同じ)。クリップメニューはクリップ左上の小さなメニューアイコンに残ります。クリップグリッドは独自のメニューのままです。オフ: クリップを右クリックするとそのメニューが開きます。スイッチはここだけです。"
+
+# round 190xm (0.1.35 GitHub issues batch)
+"On: the raw MIDI ports are listed even when ALSA's sequencer lists the same devices" = "オン: ALSA のシーケンサーが同じ機器を表示していても raw MIDI ポートを表示します"

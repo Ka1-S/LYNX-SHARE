@@ -24,6 +24,7 @@
 
 #include "core/AutoWarp.h"
 #include "core/ClipLauncher.h"
+#include "core/ClipFollow.h"
 #include "core/ClipOps.h"
 #include "core/StretchDefer.h"
 #include "core/TimeStretch.h"
@@ -642,6 +643,9 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
         double oAuto = 0.0;
         int oMarkers = 0;
         stretchdefer::setResumeEnabled (false);
+        // (round 190xm, #493: the clip follow restarts any playing clip whose voice went, which covers this case too; the
+        //  "before" path is the one without both)
+        const auto followWas = clipfollow::enabled().exchange (false);
         auto live = start (songOf (warped (short48, shortSeconds, StretchMethod::general, 0, oAuto, oMarkers), false), true);
         if (live.engine != nullptr)
         {
@@ -674,6 +678,7 @@ juce::String AudioEngine::tempoStretch190unSelfTest (const std::function<void (c
         TempoDevice::capture = nullptr;
         finish (live);
         stretchdefer::setResumeEnabled (true);
+        clipfollow::enabled() = followWas;
     }
 
     // D. tempo automation while playing: no rebuild at all (the tempo hook follows it in real time)

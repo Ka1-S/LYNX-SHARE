@@ -139,7 +139,8 @@
         // Ctrl+Shift+S in the Mixer (Save the mixer track state), Enter in the Browser (load the selected file)
         {
             const std::set<std::string> known { "view.typingPiano @ Playlist = playlist.markerAuto", "view.typingPiano @ Piano roll = pianoRoll.markerAuto",
-                                                "file.saveAs @ Mixer = mixer.saveTrackState", "panel.maximisePlaylist @ Browser = browser.load" };
+                                                "file.saveAs @ Mixer = mixer.saveTrackState", "panel.maximisePlaylist @ Browser = browser.load",
+                                                "file.export @ Browser = browser.reread" }; // (FL's Browser menu: Reread structure Ctrl+R, REA 165z-a 9.1; issue #440)
             juce::String got;
             for (const auto& k : panelOwn)
                 got << k << "; ";
