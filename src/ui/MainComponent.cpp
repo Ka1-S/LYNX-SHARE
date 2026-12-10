@@ -381,6 +381,10 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         if (safe != nullptr)
             safe->mixer.getStripsForSnapshot().setShowLoudnessSimple (on);
     };
+    mixeroptions::setShowPhase = [safe = juce::Component::SafePointer<MainComponent> (this)] (bool on) { // (round 190y1)
+        if (safe != nullptr)
+            safe->mixer.getStripsForSnapshot().setShowPhase (on);
+    };
     mixeroptions::setShowStripInserts = [safe = juce::Component::SafePointer<MainComponent> (this)] (bool on) {
         if (safe != nullptr)
             safe->mixer.getStripsForSnapshot().setShowStripInserts (on);
@@ -4914,6 +4918,10 @@ void MainComponent::loadUiSettings()
             mixer.getStripsForSnapshot().setShowLoudness (on);
         else if (key == "mixerLoudnessSimple") // round 190y1: the Simple layout's own switch (on by default)
             mixer.getStripsForSnapshot().setShowLoudnessSimple (on);
+        else if (key == "mixerPhase") // round 190y1: the phase panel beside the Master
+            mixer.getStripsForSnapshot().setShowPhase (on);
+        else if (key == "mixerGoniometer")
+            mixer.getStripsForSnapshot().setPhaseGoniometer (on);
         else if (key == "grossBeatFlLocator") // round 190jd: Gross Beat's locator in FL's colours
             gblocator::setFlStyle (on);
         else if (key == "mixerStripInserts") // round 190io (issue #154 part 2)
@@ -5169,7 +5177,7 @@ void MainComponent::saveUiSettings()
                                       + "\nmetronomeOn=" + juce::String (engine.getTransport().metronome.load() ? 1 : 0)
                                       + "\nrecordCatchWindow=" + juce::String (engine.getRecordOptions().catchWindow)
                                       + "\nrecordCompensateOutput=" + juce::String (engine.getRecordOptions().compensateOutput ? 1 : 0)
-                                      + "\nrecordPostRoll=" + juce::String (engine.getRecordOptions().postRollBars) + "\nmixerUsedOnly=" + juce::String (MixerStrips::showUsedOnly ? 1 : 0) + "\nmixerWaveforms=" + juce::String (MixerStrips::meterWaveforms ? 1 : 0) + "\nmixerPeakValues=" + juce::String (MixerStrips::showPeakValues ? 1 : 0) + "\nmixerCorrelation=" + juce::String (MixerStrips::showCorrelation ? 1 : 0) + "\naudioEditorWheelScrolls=" + juce::String (audioEditorWheelScrollsLynx() ? 1 : 0) + "\nmixerLoudness=" + juce::String (MixerStrips::showLoudness ? 1 : 0) + "\nmixerLoudnessSimple=" + juce::String (MixerStrips::showLoudnessSimple ? 1 : 0) + "\nmixerStripInserts=" + juce::String (MixerStrips::showStripInserts ? 1 : 0) + "\ngrossBeatFlLocator=" + juce::String (gblocator::flStyle() ? 1 : 0) + "\nmixerKeepLostLinks=" + juce::String (MixerStrips::keepLostLinks ? 1 : 0) + "\nmixerFollowPlaylist=" + juce::String (MixerStrips::followPlaylist ? 1 : 0) + "\nmixerLayout=" + juce::String ((int) MixerStrips::layout)
+                                      + "\nrecordPostRoll=" + juce::String (engine.getRecordOptions().postRollBars) + "\nmixerUsedOnly=" + juce::String (MixerStrips::showUsedOnly ? 1 : 0) + "\nmixerWaveforms=" + juce::String (MixerStrips::meterWaveforms ? 1 : 0) + "\nmixerPeakValues=" + juce::String (MixerStrips::showPeakValues ? 1 : 0) + "\nmixerCorrelation=" + juce::String (MixerStrips::showCorrelation ? 1 : 0) + "\naudioEditorWheelScrolls=" + juce::String (audioEditorWheelScrollsLynx() ? 1 : 0) + "\nmixerLoudness=" + juce::String (MixerStrips::showLoudness ? 1 : 0) + "\nmixerLoudnessSimple=" + juce::String (MixerStrips::showLoudnessSimple ? 1 : 0) + "\nmixerPhase=" + juce::String (MixerStrips::showPhase ? 1 : 0) + "\nmixerGoniometer=" + juce::String (MixerStrips::phaseGoniometer ? 1 : 0) + "\nmixerStripInserts=" + juce::String (MixerStrips::showStripInserts ? 1 : 0) + "\ngrossBeatFlLocator=" + juce::String (gblocator::flStyle() ? 1 : 0) + "\nmixerKeepLostLinks=" + juce::String (MixerStrips::keepLostLinks ? 1 : 0) + "\nmixerFollowPlaylist=" + juce::String (MixerStrips::followPlaylist ? 1 : 0) + "\nmixerLayout=" + juce::String ((int) MixerStrips::layout)
                                       + "\nquantizeSongJumps=" + juce::String (engine.quantizeSongJumps.load()) + "\n"
                                       + juce::String (newProjectDefaults().toText()));
     // round 190qk (core/ExtrasDefaults.h): the LYNX extras the user set, so the others follow a new default
@@ -9703,6 +9711,7 @@ void MainComponent::timerCallback()
     smartTipTick(); // (round 190ok, D1)
     engine.getMeters().expirePower (juce::Time::getMillisecondCounter()); // (round 190lr: the RMS sums stop with their reader)
     engine.getMeters().expireCorrelation (juce::Time::getMillisecondCounter()); // (round 190qh: the correlation sums too)
+    engine.getMeters().scope.expire (juce::Time::getMillisecondCounter()); // (round 190y1: the phase panel's tap too)
     {
         const uitrace::Scope part ("timer: toolbar displays", false);
         masterVolume.update();

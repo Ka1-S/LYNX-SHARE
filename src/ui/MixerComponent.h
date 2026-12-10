@@ -100,6 +100,8 @@ extern std::function<void (bool)> setShowUsedOnly;
 extern std::function<void (bool)> setShowLoudness;
 // The same for the Simple layout's own switch (round 190y1, on by default).
 extern std::function<void (bool)> setShowLoudnessSimple;
+// Shows or hides the phase panel beside the Master (round 190y1) and starts or stops its tap.
+extern std::function<void (bool)> setShowPhase;
 // Shows or hides the insert effects list on the strips (issue #154 part 2, round 190io).
 extern std::function<void (bool)> setShowStripInserts;
 // Shows or hides the peak values / correlation bars under the meters (round 190qh; Settings › LYNX extras, rollup 0.1.32).
@@ -226,6 +228,19 @@ public:
     void setShowLoudnessSimple (bool on);
     static bool loudnessOn() noexcept; // the switch of the layout shown now
     void applyLoudness();              // the measurement and the panel follow loudnessOn() (also after a layout switch)
+    // Round 190y1 (pro audit C35, the owner's decision; a LYNX extra, off by default: FL's Master has no such meter): the
+    // Mixer menu's "Phase meter beside the Master (LYNX)" (ui-options.txt "mixerPhase"; Settings › LYNX extras
+    // "mixer.phase"): a narrow panel right of the Master (and of the loudness panel) with the stereo correlation of the
+    // Master's output (-1 ... +1, a number and a bar) and, with its Scope button lit ("mixerGoniometer", on by default), a
+    // goniometer of the same signal. Nothing is measured while it is off or not on screen (core/MasterScope.h); it
+    // repaints only while it shows a change.
+    static inline bool showPhase = false;
+    static inline bool phaseGoniometer = true;
+    void setShowPhase (bool on);
+    void setPhaseGoniometer (bool on);
+    juce::Rectangle<int> phaseArea() const noexcept;      // the panel's plate; empty while it is off
+    juce::Rectangle<int> phaseScopeArea() const noexcept; // the goniometer's square (empty: no room, or its view is off)
+    void feedPhaseForSnapshot (const float* left, const float* right, int n); // (--snapshot / checks: no audio runs)
     // Round 190qh (LYNX extras, off by default: on in rollup 0.1.32 steps 2-4, off again since round 190ro — together
     // they make every strip's fader and meter 19 px shorter, so FL's 0 dB spot and dB per pixel move, and the bars cost
     // +1.6 % a playhead column; ui-options.txt "mixerPeakValues" / "mixerCorrelation"): View › "Peak
@@ -374,6 +389,23 @@ private:
     static constexpr int loudnessWidth = 58;
     int loudnessX = hiddenX;
     MasterLoudness::Reading loudnessShown;
+    // the phase panel (round 190y1): its layout x, the correlation shown (smoothed), the goniometer's points this frame
+    static constexpr int phaseWidth = 76;
+    int phaseX = hiddenX;
+    float phaseCorrelation = 0.0f, phaseEnvelope = 0.0f;
+    bool phaseHeard = false; // (any sound in the last frame: the goniometer shows points)
+    int phaseShownPx = 0;
+    juce::String phaseShownText;
+    std::vector<juce::Point<float>> phasePoints; // (-1..1 in the square, x = side, y = mid)
+    std::vector<float> phaseLeft, phaseRight;     // (the frames read this tick)
+    bool phaseButtonHovered = false;
+    juce::Rectangle<int> phaseBarArea() const noexcept;
+    juce::Rectangle<int> phaseButtonArea() const noexcept;
+    void paintPhasePanel (juce::Graphics& g) const;  // the plate, caption, bar well and scale, button (kept in the picture)
+    void paintPhaseValues (juce::Graphics& g) const; // the number, the bar and the goniometer (drawn over the picture)
+    void takePhaseFrames (const float* left, const float* right, int n, double elapsedMs);
+    void advancePhase (double elapsedMs, juce::Rectangle<int>& dirty, bool showing);
+    void showPhaseMenu();
     bool loudnessResetHovered = false;
     juce::Rectangle<int> loudnessResetArea() const noexcept;
     juce::Rectangle<int> loudnessBarArea() const noexcept;

@@ -6,6 +6,9 @@
 //   - a plain Fruity Balance already first is used as it is (no second one); one in a Master look / goal knob is not;
 //   - a full insert (every slot taken) changes nothing;
 //   - the Balance's Volume really scales the insert's audio before the next effect (the engine's own effect).
+// And the Master phase panel's tap and measures (core/MasterScope.h): nothing copied while not wanted, the newest frames
+// read, the want lapsing after a second; the correlation of mono / wide / out-of-phase signals; the goniometer's axes.
+#include "core/MasterScope.h"
 #include "core/PreFxVolume.h"
 
 namespace c190y1
@@ -169,4 +172,49 @@ TEST (prefx190y1_balance_volume_scales_before_the_next_effect)
         fxp->process (l.data(), r.data(), 64, slot.params, 120.0);
     }
     CHECK (l[63] < 0.5f * 0.8f && r[63] < 0.5f * 0.8f && l[63] > 0.0f);
+}
+
+TEST (prefx190y1_master_scope_tap_and_measures)
+{
+    auto scope = std::make_unique<lynx::MasterScope>();
+    std::vector<float> l (512), r (512), outL (lynx::MasterScope::readMax), outR (lynx::MasterScope::readMax);
+    for (int i = 0; i < 512; ++i)
+    {
+        l[(std::size_t) i] = std::sin ((float) i * 0.05f);
+        r[(std::size_t) i] = -l[(std::size_t) i];
+    }
+    // not wanted: nothing is copied
+    scope->push (l.data(), r.data(), 512);
+    CHECK (! scope->isWanted() && scope->read (outL.data(), outR.data(), 512) == 0);
+    // wanted: the frames since the last read, in order
+    scope->want (1000);
+    scope->push (l.data(), r.data(), 512);
+    CHECK (scope->read (outL.data(), outR.data(), lynx::MasterScope::readMax) == 512);
+    CHECK (outL[10] == l[10] && outR[511] == r[511]);
+    CHECK (scope->read (outL.data(), outR.data(), 512) == 0); // (nothing new)
+    // more than half the ring since the last read: the newest half
+    for (int k = 0; k < 10; ++k)
+        scope->push (l.data(), r.data(), 512);
+    CHECK (scope->read (outL.data(), outR.data(), lynx::MasterScope::readMax) == lynx::MasterScope::readMax);
+    CHECK (outL[(std::size_t) lynx::MasterScope::readMax - 1] == l[511]);
+    // the want lapses a second after the last read
+    scope->expire (1900);
+    CHECK (scope->isWanted());
+    scope->expire (2100);
+    CHECK (! scope->isWanted());
+
+    namespace sc = lynx::scope;
+    CHECK (std::abs (sc::correlation (l.data(), l.data(), 512) - 1.0f) < 1e-4f);  // mono
+    CHECK (std::abs (sc::correlation (l.data(), r.data(), 512) + 1.0f) < 1e-4f);  // out of phase
+    std::vector<float> c (512), z (512, 0.0f);
+    for (int i = 0; i < 512; ++i)
+        c[(std::size_t) i] = std::cos ((float) i * 0.05f * 7.0f);
+    CHECK (std::abs (sc::correlation (l.data(), c.data(), 512)) < 0.1f); // unrelated
+    CHECK (sc::correlation (l.data(), z.data(), 512) == 0.0f);           // one side silent
+    // goniometer: mono vertical, left-only leans left, right-only right, out of phase horizontal
+    const auto mono = sc::goniometer (0.5f, 0.5f), leftOnly = sc::goniometer (0.5f, 0.0f), rightOnly = sc::goniometer (0.0f, 0.5f),
+               anti = sc::goniometer (0.5f, -0.5f);
+    CHECK (std::abs (mono.x) < 1e-6f && mono.y > 0.7f);
+    CHECK (leftOnly.x < 0.0f && leftOnly.y > 0.0f && rightOnly.x > 0.0f && rightOnly.y > 0.0f);
+    CHECK (std::abs (anti.y) < 1e-6f && std::abs (anti.x) > 0.7f);
 }

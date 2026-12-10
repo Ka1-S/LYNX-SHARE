@@ -2840,6 +2840,20 @@ public:
             for (int i = 0; i < 3; ++i)
                 g.fillRect (panel.getX() + 3.0f, panel.getY() + 4.0f + (float) i * 9.0f, panel.getWidth() * (0.8f - 0.2f * (float) i) - 6.0f, 3.0f);
         }
+        else if (id == "mixer.phase") // round 190y1: a strip, then the panel with the goniometer and the correlation bar
+        {
+            g.setColour (dim);
+            g.fillRoundedRectangle (r.getX(), r.getY(), 8.0f, r.getHeight(), 1.5f);
+            auto panel = r.withTrimmedLeft (14.0f);
+            g.setColour (lit.withAlpha (0.25f));
+            g.fillRoundedRectangle (panel, 2.0f);
+            const auto side = juce::jmin (panel.getWidth() - 8.0f, panel.getHeight() - 12.0f);
+            const auto sq = juce::Rectangle<float> (panel.getCentreX() - side * 0.5f, panel.getY() + 3.0f, side, side);
+            g.setColour (lit);
+            g.drawLine (sq.getCentreX(), sq.getY(), sq.getCentreX(), sq.getBottom(), 1.0f);
+            g.drawLine (sq.getCentreX() - side * 0.12f, sq.getY() + side * 0.2f, sq.getCentreX() + side * 0.1f, sq.getBottom() - side * 0.2f, 1.5f);
+            g.fillRect (panel.getCentreX(), panel.getBottom() - 6.0f, panel.getWidth() * 0.3f, 3.0f);
+        }
         else if (id == "mixer.stripInserts" || id == "playlist.trackInserts")
         {
             const auto strip = id == "mixer.stripInserts";
@@ -3362,6 +3376,7 @@ bool lynxExtraOn (AudioEngine& engine, const SettingsHooks& hooks, std::string_v
     if (const auto own = workflowextras::extraOn (id)) return *own; // round 190iu (ui/WorkflowExtras.h)
     if (id == "mixer.loudness") return MixerStrips::showLoudness;
     if (id == "mixer.loudnessSimple") return MixerStrips::showLoudnessSimple; // (round 190y1)
+    if (id == "mixer.phase") return MixerStrips::showPhase; // (round 190y1)
     if (id == "mixer.stripInserts") return MixerStrips::showStripInserts;
     if (id == "mixer.usedOnly") return MixerStrips::showUsedOnly;
     if (id == "mixer.keepLostLinks") return MixerStrips::keepLostLinks;
@@ -3455,6 +3470,14 @@ void setLynxExtra (AudioEngine& engine, const SettingsHooks& hooks, std::string_
             mixeroptions::setShowLoudness (on);
         else
             MixerStrips::showLoudness = on;
+        saved();
+    }
+    else if (id == "mixer.phase") // round 190y1
+    {
+        if (mixeroptions::setShowPhase)
+            mixeroptions::setShowPhase (on);
+        else
+            MixerStrips::showPhase = on;
         saved();
     }
     else if (id == "mixer.loudnessSimple") // round 190y1

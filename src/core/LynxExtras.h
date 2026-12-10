@@ -38,6 +38,10 @@ inline constexpr Item items[] = {
     { "mixer.loudnessSimple", TR_NOOP ("Mixer"), TR_NOOP ("Loudness meter beside the Master in the Simple layout (LYNX)"),
       TR_NOOP ("The same loudness panel beside the Master while the Simple layout is shown: on by default there. The Mixer menu's item switches the panel of the layout shown."),
       "ui-options.txt:mixerLoudnessSimple" },
+    // round 190y1 (pro audit C35, the owner's decision): off by default (it widens the Master's dock; FL has no such meter)
+    { "mixer.phase", TR_NOOP ("Mixer"), TR_NOOP ("Phase meter beside the Master (LYNX)"),
+      TR_NOOP ("The stereo correlation of the Master's output, from -1 to +1 (a number and a bar), and a goniometer you can hide with its Scope button. Measured only while it shows. Also in the Mixer menu."),
+      "ui-options.txt:mixerPhase" },
     { "mixer.stripInserts", TR_NOOP ("Mixer"), TR_NOOP ("Insert effects on the strips (LYNX)"),
       TR_NOOP ("Each Mixer strip lists its insert's effects under its header: click one to open it, its dot to bypass it, drag to reorder or onto another strip (Ctrl: a copy), right-click for the slot menu. Also in the Mixer menu."),
       "ui-options.txt:mixerStripInserts" },
@@ -473,7 +477,7 @@ constexpr int sectionRank (std::string_view section) noexcept
 }
 
 // Round 190qx: the extras that only change what you see (the page draws a small picture of each beside its switch)
-inline constexpr std::string_view visualIds[] = { "mixer.loudness",        "mixer.loudnessSimple", "mixer.stripInserts",     "playlist.trackInserts", "playlist.sectionsLane",
+inline constexpr std::string_view visualIds[] = { "mixer.loudness",        "mixer.loudnessSimple", "mixer.phase", "mixer.stripInserts",     "playlist.trackInserts", "playlist.sectionsLane",
                                                   "playlist.chordLane",    "playlist.shadeFadedAudio", "pianoRoll.chordHighlight", "simple.projectName",
                                                   "controlBar.liveScale",  "general.hoverValues",    "pianoRoll.songBarsRuler", "mixer.peakValues",
                                                   "mixer.correlation",     "playlist.dimUnselectedTracks", "playlist.darkenMutedTracks", "toolbar.grouped",
