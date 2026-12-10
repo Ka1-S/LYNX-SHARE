@@ -14274,6 +14274,8 @@ countries: de at ch li lu
 "Measuring the clip..." = "Clip wird gemessen..."
 "No esses found at this sensitivity." = "Bei dieser Empfindlichkeit keine Zischlaute gefunden."
 "{0} esses found, turned down {1} to {2} dB." = "{0} Zischlaute gefunden, um {1} bis {2} dB abgesenkt."
+"One ess found, turned down {0} dB." = "Ein Zischlaut gefunden, um {0} dB abgesenkt."
+"{0} esses found, each turned down {1} dB." = "{0} Zischlaute gefunden, jeder um {1} dB abgesenkt."
 "Nothing to level: the clip is silent." = "Nichts auszugleichen: der Clip ist still."
 "Volume rides {0} to {1} dB; loudness {2} to {3} LUFS." = "Die Lautstärke bewegt sich von {0} bis {1} dB; Lautheit von {2} auf {3} LUFS."
 "The clip volume goes up {0} dB (the envelope only turns down)." = "Die Clip-Lautstärke steigt um {0} dB (die Hüllkurve senkt nur ab)."

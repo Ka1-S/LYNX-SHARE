@@ -14274,6 +14274,8 @@ countries: jp
 "Measuring the clip..." = "クリップを測定中..."
 "No esses found at this sensitivity." = "この感度では歯擦音は見つかりませんでした。"
 "{0} esses found, turned down {1} to {2} dB." = "歯擦音 {0} 個、{1}〜{2} dB 下げました。"
+"One ess found, turned down {0} dB." = "歯擦音 1 個、{0} dB 下げました。"
+"{0} esses found, each turned down {1} dB." = "歯擦音 {0} 個、それぞれ {1} dB 下げました。"
 "Nothing to level: the clip is silent." = "ならすものがありません: クリップは無音です。"
 "Volume rides {0} to {1} dB; loudness {2} to {3} LUFS." = "音量 {0}〜{1} dB、ラウドネス {2} → {3} LUFS。"
 "The clip volume goes up {0} dB (the envelope only turns down)." = "クリップの音量が {0} dB 上がります (エンベロープは下げるだけです)。"

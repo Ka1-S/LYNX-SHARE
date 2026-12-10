@@ -310,7 +310,7 @@
                                          "Rides the clip's volume towards a steady loudness, before the mixer's effects. A compressor after it then has less to do.",
                                          "It adds to the volume envelope the clip has.", "Tame sibilance: {0} dips in the clip's volume envelope",
                                          "Level the clip: the clip's volume envelope rides it to {0} LUFS", "Measuring the clip...",
-                                         "No esses found at this sensitivity.", "{0} esses found, turned down {1} to {2} dB.", "Nothing to level: the clip is silent.",
+                                         "No esses found at this sensitivity.", "{0} esses found, turned down {1} to {2} dB.", "One ess found, turned down {0} dB.", "{0} esses found, each turned down {1} dB.", "Nothing to level: the clip is silent.",
                                          "Volume rides {0} to {1} dB; loudness {2} to {3} LUFS.", "The clip volume goes up {0} dB (the envelope only turns down)." })
                     if (tr (key) == juce::String (key))
                         untranslated.add (lang + ": " + key);

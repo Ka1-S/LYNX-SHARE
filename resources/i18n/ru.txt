@@ -14274,6 +14274,8 @@ countries: ru by kz
 "Measuring the clip..." = "Измерение клипа..."
 "No esses found at this sensitivity." = "При этой чувствительности шипящих не найдено."
 "{0} esses found, turned down {1} to {2} dB." = "Найдено шипящих: {0}, приглушены на {1}–{2} дБ."
+"One ess found, turned down {0} dB." = "Найден один шипящий, приглушён на {0} дБ."
+"{0} esses found, each turned down {1} dB." = "Найдено шипящих: {0}, каждый приглушён на {1} дБ."
 "Nothing to level: the clip is silent." = "Нечего выравнивать: клип беззвучен."
 "Volume rides {0} to {1} dB; loudness {2} to {3} LUFS." = "Громкость меняется от {0} до {1} дБ; громкость звучания с {2} до {3} LUFS."
 "The clip volume goes up {0} dB (the envelope only turns down)." = "Громкость клипа поднимается на {0} дБ (огибающая только приглушает)."

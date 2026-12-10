@@ -14274,6 +14274,8 @@ countries: pl
 "Measuring the clip..." = "Mierzenie klipu..."
 "No esses found at this sensitivity." = "Przy tej czułości nie znaleziono sybilant."
 "{0} esses found, turned down {1} to {2} dB." = "Znaleziono sybilanty: {0}, ściszone o {1} do {2} dB."
+"One ess found, turned down {0} dB." = "Znaleziono jedną sybilantę, ściszoną o {0} dB."
+"{0} esses found, each turned down {1} dB." = "Znaleziono sybilanty: {0}, każda ściszona o {1} dB."
 "Nothing to level: the clip is silent." = "Nie ma czego wyrównywać: klip jest cichy."
 "Volume rides {0} to {1} dB; loudness {2} to {3} LUFS." = "Głośność zmienia się od {0} do {1} dB; głośność odczuwalna z {2} do {3} LUFS."
 "The clip volume goes up {0} dB (the envelope only turns down)." = "Głośność klipu rośnie o {0} dB (obwiednia może tylko ściszać)."

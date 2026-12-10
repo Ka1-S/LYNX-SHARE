@@ -14274,6 +14274,8 @@ countries: tw hk mo
 "Measuring the clip..." = "正在測量片段..."
 "No esses found at this sensitivity." = "在此靈敏度下未找到齒音。"
 "{0} esses found, turned down {1} to {2} dB." = "找到 {0} 個齒音，壓低 {1} 至 {2} dB。"
+"One ess found, turned down {0} dB." = "找到 1 個齒音，壓低 {0} dB。"
+"{0} esses found, each turned down {1} dB." = "找到 {0} 個齒音，各壓低 {1} dB。"
 "Nothing to level: the clip is silent." = "無需平整：片段是靜音的。"
 "Volume rides {0} to {1} dB; loudness {2} to {3} LUFS." = "音量變化 {0} 至 {1} dB；響度 {2} → {3} LUFS。"
 "The clip volume goes up {0} dB (the envelope only turns down)." = "片段音量提高 {0} dB（包絡只能壓低）。"

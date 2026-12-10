@@ -14274,6 +14274,8 @@ countries: kr
 "Measuring the clip..." = "클립 측정 중..."
 "No esses found at this sensitivity." = "이 감도에서는 치찰음을 찾지 못했습니다."
 "{0} esses found, turned down {1} to {2} dB." = "치찰음 {0}개를 찾아 {1}~{2} dB 줄였습니다."
+"One ess found, turned down {0} dB." = "치찰음 1개를 찾아 {0} dB 줄였습니다."
+"{0} esses found, each turned down {1} dB." = "치찰음 {0}개를 찾아 각각 {1} dB 줄였습니다."
 "Nothing to level: the clip is silent." = "고를 것이 없습니다: 클립이 무음입니다."
 "Volume rides {0} to {1} dB; loudness {2} to {3} LUFS." = "볼륨 {0}~{1} dB, 라우드니스 {2} → {3} LUFS."
 "The clip volume goes up {0} dB (the envelope only turns down)." = "클립 볼륨이 {0} dB 올라갑니다 (엔벨로프는 줄이기만 합니다)."

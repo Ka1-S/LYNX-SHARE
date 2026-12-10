@@ -14274,6 +14274,8 @@ countries: nl be
 "Measuring the clip..." = "Clip meten..."
 "No esses found at this sensitivity." = "Geen sisklanken gevonden bij deze gevoeligheid."
 "{0} esses found, turned down {1} to {2} dB." = "{0} sisklanken gevonden, {1} tot {2} dB verlaagd."
+"One ess found, turned down {0} dB." = "Eén sisklank gevonden, {0} dB verlaagd."
+"{0} esses found, each turned down {1} dB." = "{0} sisklanken gevonden, elk {1} dB verlaagd."
 "Nothing to level: the clip is silent." = "Niets te egaliseren: de clip is stil."
 "Volume rides {0} to {1} dB; loudness {2} to {3} LUFS." = "Volume gaat van {0} tot {1} dB; luidheid van {2} naar {3} LUFS."
 "The clip volume goes up {0} dB (the envelope only turns down)." = "Het clipvolume gaat {0} dB omhoog (de envelop kan alleen verlagen)."

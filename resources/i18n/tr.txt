@@ -14274,6 +14274,8 @@ countries: tr
 "Measuring the clip..." = "Klip ölçülüyor..."
 "No esses found at this sensitivity." = "Bu hassasiyette tıslama bulunamadı."
 "{0} esses found, turned down {1} to {2} dB." = "{0} tıslama bulundu, {1} ile {2} dB arası kısıldı."
+"One ess found, turned down {0} dB." = "Bir tıslama bulundu, {0} dB kısıldı."
+"{0} esses found, each turned down {1} dB." = "{0} tıslama bulundu, her biri {1} dB kısıldı."
 "Nothing to level: the clip is silent." = "Dengelenecek bir şey yok: klip sessiz."
 "Volume rides {0} to {1} dB; loudness {2} to {3} LUFS." = "Ses düzeyi {0} ile {1} dB arasında değişir; ses yüksekliği {2} → {3} LUFS."
 "The clip volume goes up {0} dB (the envelope only turns down)." = "Klip ses düzeyi {0} dB yükselir (zarf yalnızca kısar)."

@@ -14274,6 +14274,8 @@ countries: es mx ar co cl pe ve
 "Measuring the clip..." = "Midiendo el clip..."
 "No esses found at this sensitivity." = "No se encontraron sibilantes con esta sensibilidad."
 "{0} esses found, turned down {1} to {2} dB." = "{0} sibilantes encontradas, bajadas de {1} a {2} dB."
+"One ess found, turned down {0} dB." = "Una sibilante encontrada, bajada {0} dB."
+"{0} esses found, each turned down {1} dB." = "{0} sibilantes encontradas, cada una bajada {1} dB."
 "Nothing to level: the clip is silent." = "Nada que nivelar: el clip está en silencio."
 "Volume rides {0} to {1} dB; loudness {2} to {3} LUFS." = "El volumen va de {0} a {1} dB; sonoridad de {2} a {3} LUFS."
 "The clip volume goes up {0} dB (the envelope only turns down)." = "El volumen del clip sube {0} dB (la envolvente solo baja)."

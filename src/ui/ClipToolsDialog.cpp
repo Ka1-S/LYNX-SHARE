@@ -523,7 +523,12 @@ private:
                     lo = std::min (lo, r.dipDb);
                     hi = std::max (hi, r.dipDb);
                 }
-                summaryText = tr ("{0} esses found, turned down {1} to {2} dB.", { juce::String ((int) regions.size()), juce::String (lo, 1), juce::String (hi, 1) });
+                if (regions.size() == 1)
+                    summaryText = tr ("One ess found, turned down {0} dB.", { juce::String (lo, 1) });
+                else if (hi - lo < 0.05f)
+                    summaryText = tr ("{0} esses found, each turned down {1} dB.", { juce::String ((int) regions.size()), juce::String (lo, 1) });
+                else
+                    summaryText = tr ("{0} esses found, turned down {1} to {2} dB.", { juce::String ((int) regions.size()), juce::String (lo, 1), juce::String (hi, 1) });
             }
             rangeDb = (float) controlValue ("depth");
         }
@@ -620,17 +625,21 @@ void Preview::paint (juce::Graphics& g)
     const auto marks = 8.0f; // (the esses' strip on top)
     const auto wave = r.withTrimmedTop (marks + 2.0f).reduced (1.0f, 4.0f);
     const auto mid = wave.getCentreY(), half = wave.getHeight() * 0.5f;
-    // the waveform's peak scale: the loudest column
-    auto top = 1.0e-4f;
-    for (auto p : m->peaks)
-        top = std::max (top, p);
+    // the waveform's peak scale: the loudest column, before or after (a levelling boost must not run off the top)
     const auto cols = (int) std::floor (wave.getWidth());
+    auto top = 1.0e-4f;
+    for (int x = 0; x < cols; ++x)
+    {
+        const auto t = ((double) x + 0.5) / (double) cols * seconds;
+        const auto p = m->peaks[std::min (m->peaks.size() - 1, (std::size_t) ((double) x / (double) cols * (double) m->peaks.size()))];
+        top = std::max (top, p * std::max (1.0f, std::pow (10.0f, panel.gainDbAt (t) / 20.0f)));
+    }
     for (int x = 0; x < cols; ++x)
     {
         const auto t = ((double) x + 0.5) / (double) cols * seconds;
         const auto at = std::min (m->peaks.size() - 1, (std::size_t) ((double) x / (double) cols * (double) m->peaks.size()));
         const auto before = m->peaks[at] / top;
-        const auto after = before * std::pow (10.0f, panel.gainDbAt (t) / 20.0f);
+        const auto after = std::min (1.0f, before * std::pow (10.0f, panel.gainDbAt (t) / 20.0f));
         const auto px = wave.getX() + (float) x;
         g.setColour (textSecondary.withAlpha (0.22f));
         g.drawVerticalLine ((int) px, mid - before * half, mid + before * half);
