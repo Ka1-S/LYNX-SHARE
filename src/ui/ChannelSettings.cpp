@@ -7647,9 +7647,13 @@ public:
         fitToPage();
     }
 
+    // round 190xw (FL's Captionize): while the window shows its caption alone, the page keeps its scale (the window's
+    // tiny content area is no new size)
+    bool frozen = false;
+
     void resized() override
     {
-        if (fitting)
+        if (fitting || frozen)
             return;
         const auto size = pageSize();
         const auto factor = juce::jmax (0.05, juce::jmin ((double) getWidth() / size.x, (double) getHeight() / size.y));
@@ -7851,6 +7855,34 @@ public:
     }
 };
 
+// Round 190xw (C-workspace / C-channelSettings A01; FL 2026 on screen, raw/f11-f17): FL's "-" in a channel window's
+// title bar, hint "Captionize": the window shrinks to its caption (the right edge stays), shows so when opened again,
+// and the same button gives the whole window back. Drawn as FL's: a short line, lit while the window is a caption.
+class CaptionToggle final : public juce::Button
+{
+public:
+    CaptionToggle() : juce::Button ("captionize")
+    {
+        setComponentID ("channelWindow.captionize");
+        setWantsKeyboardFocus (false);
+        setMouseClickGrabsKeyboardFocus (false);
+        setClickingTogglesState (true);
+        setTooltip (tr ("Captionize"));
+    }
+
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        const auto b = getLocalBounds().toFloat().withSizeKeepingCentre (14.0f, 14.0f);
+        if (getToggleState() || down)
+        {
+            g.setColour (theme::colour::accent.withAlpha (0.9f));
+            g.drawRoundedRectangle (b.reduced (0.5f), 2.5f, 1.2f);
+        }
+        g.setColour (getToggleState() || over ? theme::colour::accent : theme::colour::textSecondary);
+        g.fillRect (juce::Rectangle<float> (b.getX() + 4.0f, b.getCentreY() - 1.0f, b.getWidth() - 8.0f, 2.0f));
+    }
+};
+
 class SettingsWindow;
 std::vector<std::unique_ptr<SettingsWindow>>& windows();
 
@@ -7956,8 +7988,18 @@ public:
                 frame->setHeaderCollapsed (headerToggle.getToggleState());
                 frame->movePresetsToTitleBar (*this);
                 titlePresets = frame->presetComponent();
-                getProperties().set ("lynxTitleRight", titlePresets != nullptr ? titlePresetsWidth + 6 : 0);
+                getProperties().set ("lynxTitleRight", (titlePresets != nullptr ? titlePresetsWidth + 6 : 0) + captionWidth);
+                // FL's Captionize (round 190xw): each channel's window keeps the choice with the window places
+                if (headerMemory.isNotEmpty())
+                    captionMemory = "caption" + headerMemory.fromFirstOccurrenceOf ("|", true, false);
+                captionToggle.onClick = [this] { setCaptionized (captionToggle.getToggleState()); };
+                Component::addAndMakeVisible (captionToggle);
                 resized();
+                if (windowplaces::headerHidden (captionMemory))
+                {
+                    captionToggle.setToggleState (true, juce::dontSendNotification);
+                    setCaptionized (true);
+                }
             }
         }
     }
@@ -7970,11 +8012,15 @@ public:
             titleMenu.setBounds (bar.getX() + 2, bar.getY(), 18, bar.getHeight());
         if (headerToggle.isVisible())
             headerToggle.setBounds (bar.getX() + 24, bar.getY(), 18, bar.getHeight());
+        auto closeX = bar.getRight();
+        if (auto* close = getCloseButton())
+            closeX = close->getX();
+        if (captionToggle.isVisible())
+            captionToggle.setBounds (closeX - captionWidth, bar.getY(), captionWidth - 2, bar.getHeight());
         if (titlePresets != nullptr && titlePresets->getParentComponent() == this)
         {
-            auto right = bar.getRight();
-            if (auto* close = getCloseButton())
-                right = close->getX() - 6;
+            titlePresets->setVisible (! captionized);
+            auto right = closeX - 6 - (captionToggle.isVisible() ? captionWidth : 0);
             if (auto* min = getMinimiseButton(); min != nullptr && min->isVisible())
                 right = juce::jmin (right, min->getX() - 6);
             titlePresets->setBounds (right - titlePresetsWidth, bar.getY() + 2, titlePresetsWidth, bar.getHeight() - 4);
@@ -8074,6 +8120,47 @@ public:
         remember (stored);
     }
 
+    bool isCaptionized() const noexcept { return captionized; }
+    void captionizeForCheck (bool on)
+    {
+        captionToggle.setToggleState (on, juce::dontSendNotification); // (as a click: the state, then its action)
+        setCaptionized (on);
+    }
+
+    // FL's Captionize: the caption alone (the name, ▸, the buttons), right edge kept; off: the whole window again
+    void setCaptionized (bool on)
+    {
+        if (on == captionized || scaled == nullptr)
+            return;
+        captionized = on;
+        windowplaces::setHeaderHidden (captionMemory, on);
+        const auto now = getBounds();
+        if (on)
+        {
+            fullSize = now.getWidth() > 0 ? juce::Point<int> (now.getWidth(), now.getHeight()) : fullSize;
+            scaled->frozen = true;
+            scaled->setVisible (false);
+            setConstrainer (nullptr);
+            setResizable (false, false);
+            const auto font = theme::font (theme::type::body, true);
+            const auto text = juce::GlyphArrangement::getStringWidthInt (font, getName());
+            const auto border = getBorderThickness();
+            const auto width = juce::jlimit (160, juce::jmax (160, fullSize.x), 44 + text + 12 + captionWidth + 28 + border.getLeftAndRight());
+            setBounds (now.getRight() - width, now.getY(), width, getTitleBarHeight() + border.getTopAndBottom());
+        }
+        else
+        {
+            setBounds (now.getRight() - fullSize.x, now.getY(), fullSize.x, fullSize.y);
+            setConstrainer (&aspect);
+            setResizable (true, false);
+            scaled->setVisible (true);
+            scaled->frozen = false;
+            setContentComponentSize (scaled->getWidth(), scaled->getHeight());
+        }
+        resized();
+        repaint();
+    }
+
 private:
     void remember (int stored)
     {
@@ -8097,6 +8184,11 @@ private:
     juce::Component* titlePresets = nullptr;        // the frame's preset bar, moved into the title bar (owned by the frame)
     HeaderToggle headerToggle; // shows/hides the frame's own header strip (docked only; lit while it is hidden)
     juce::String headerMemory; // (its key in windowplaces' hidden headers; empty: not remembered)
+    CaptionToggle captionToggle;   // FL's "-" Captionize (docked only, round 190xw)
+    juce::String captionMemory;    // ("caption|<place key>" in the same list; empty: not remembered)
+    bool captionized = false;
+    juce::Point<int> fullSize;     // (the whole window's size, for the way back)
+    static constexpr int captionWidth = 22;
     static constexpr int titlePresetsWidth = 190; // the frame's preset bar, moved into the title bar (owned by the frame)
 };
 
@@ -8324,6 +8416,16 @@ bool pressChannelHeaderGear (juce::Component& root)
         if (pressChannelHeaderGear (*child))
             return true;
     return false;
+}
+
+std::optional<bool> pressChannelCaptionize (juce::Component& root)
+{
+    if (auto* window = dynamic_cast<SettingsWindow*> (&root))
+    {
+        window->captionizeForCheck (! window->isCaptionized());
+        return window->isCaptionized();
+    }
+    return std::nullopt;
 }
 
 bool showChannelWindowTab (juce::Component& root, int tab)

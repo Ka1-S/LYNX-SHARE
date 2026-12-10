@@ -1170,8 +1170,10 @@ void toggleTouchKeyboard (AudioEngine& engine)
             closeToolWindowOf (*content);
         return;
     }
-    if (auto* window = openToolWindow (std::make_unique<TouchKeyboardPanel> (engine, true), tr ("Touch keyboard"), "touch-keyboard"))
-        if (auto* main = juce::TopLevelWindow::getTopLevelWindow (0))
+    // (round 190xw, C-touchKeyboard "fixed 900x240": resizable, wider / taller keys, never narrower than its bar of
+    // controls; FL's Touch controller is a window of its own too, raw/f28)
+    if (auto* window = openToolWindow (std::make_unique<TouchKeyboardPanel> (engine, true), tr ("Touch keyboard"), "touch-keyboard", true))
+        if (window->setResizeLimits (window->getWidth(), window->getHeight(), 8192, 8192); auto* main = juce::TopLevelWindow::getTopLevelWindow (0))
         {
             // along the bottom of the main window, where an on-screen keyboard is expected
             const auto area = main->getScreenBounds();

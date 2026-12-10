@@ -467,9 +467,14 @@ public:
             return;
         if (dragHandle >= 0)
         {
-            // up bends the curve up; Ctrl finer (FL: "move tension")
-            const auto per = flmods::ctrl (e.mods) ? 400.0f : 100.0f;
-            const auto t = std::clamp (tensionFrom + tensionSign * (float) -e.getDistanceFromDragStartY() / per, -1.0f, 1.0f);
+            // up bends the curve up; Ctrl finer (FL: "move tension"). Round 190xw (FL 2026's FPC on screen, raw/t-sheet):
+            // one pixel is FL's 0.5 % step (the hint's "Point 2 to 3 tension 20.00%" moved 20 -> 16.5 -> 13 -> 4 up, to
+            // 30.5 down), so the whole range takes 200 px and the values stay on FL's 0.5 % grid; Ctrl stays 4x finer
+            const auto fine = flmods::ctrl (e.mods);
+            const auto per = fine ? 800.0f : 200.0f;
+            auto t = std::clamp (tensionFrom + tensionSign * (float) -e.getDistanceFromDragStartY() / per, -1.0f, 1.0f);
+            if (! fine)
+                t = std::round (t * 200.0f) / 200.0f;
             const auto i = dragHandle;
             change ([i, t] (fpc::Envelope& k) { fpcenv::setTension (k, i, t); }, ! std::exchange (moved, true));
             return;

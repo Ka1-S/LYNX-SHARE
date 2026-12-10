@@ -82,6 +82,9 @@ std::optional<juce::PopupMenu> channelWrapperMenu (juce::Component& root);
 // and a press of the gear in its title bar (false: none; docked windows only)
 std::optional<bool> channelWindowHeaderShown (juce::Component& root);
 bool pressChannelHeaderGear (juce::Component& root);
+// Round 190xw (tests): a press of FL's "-" Captionize in the docked channel window `root` (makeChannelWindowForShot);
+// the window's new state (true: its caption alone), nullopt when `root` is no channel window
+std::optional<bool> pressChannelCaptionize (juce::Component& root);
 // Round 190pw (PR #259, tests): the channel window or frame inside `root` shows tab `tab` (< 0 = Misc), as a click on
 // the tab does; false: no channel frame there
 bool showChannelWindowTab (juce::Component& root, int tab);

@@ -456,11 +456,9 @@ private:
             toggleHidden (row);
     }
 
-    void cellDoubleClicked (int row, int column, const juce::MouseEvent&) override
-    {
-        if (column != favouriteColumn && column != separateColumn && column != hiddenColumn)
-            toggleFavourite (row);
-    }
+    // round 190xw (C-pluginManager, UX-pluginManager-D02; FL 2026's Plugin Manager on screen, raw/f25-f26): a double-click
+    // on a name only selects the row, as FL's (its star stays as it was); the Favourite is the star column's click alone
+    void cellDoubleClicked (int, int, const juce::MouseEvent&) override {}
 
     void backgroundClicked (const juce::MouseEvent&) override { table.deselectAllRows(); }
 
