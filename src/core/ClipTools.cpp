@@ -155,10 +155,10 @@ SibilanceFeatures analyseSibilance (const AudioView& audio, const Progress& prog
         std::nth_element (loud.begin(), loud.begin() + (std::ptrdiff_t) at, loud.end());
         f.loudDb = loud[at];
     }
-    // the voice around each frame: the loudest frame within ±0.75 s (a sliding maximum), within loudDb − 20 … loudDb
+    // the voice around each frame: the loudest frame within ±0.4 s (a sliding maximum), within loudDb − 20 … loudDb
     f.refDb.assign (count, f.loudDb);
     {
-        const auto reach = (std::size_t) std::llround (0.75 / f.hopSeconds);
+        const auto reach = (std::size_t) std::llround (0.4 / f.hopSeconds);
         std::vector<std::size_t> window; // frame indices, their levels falling (a monotonic deque)
         std::size_t head = 0, added = 0;
         for (std::size_t i = 0; i < count; ++i)

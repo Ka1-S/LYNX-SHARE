@@ -51,7 +51,7 @@ struct SibilanceFeatures
     std::vector<float> levelDb; // per frame: RMS of the whole band (dBFS; −120 for silence)
     std::vector<float> bandDb;  // per frame: RMS of the 5–10 kHz band (dBFS)
     float loudDb = -120.0f;     // the voice's loud level: the 95th percentile of the frames above −70 dBFS
-    std::vector<float> refDb;   // per frame: the voice's level around it (the loudest frame within ±0.75 s), kept
+    std::vector<float> refDb;   // per frame: the voice's level around it (the loudest frame within ±0.4 s), kept
                                 // within 20 dB under loudDb and not over it: a quiet passage's esses are judged
                                 // against that passage
     double hopSeconds = sibilanceHop; // a frame's exact length (a whole number of samples)
