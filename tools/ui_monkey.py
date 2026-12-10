@@ -463,7 +463,7 @@ class Monkey:
                     time.sleep(0.6)
                 scale = (self.call("ui.window") or {}).get("scale", 1.0) or 1.0
                 r = self.call("ui.list", {"limit": 2000})
-                controls = [c for c in (r.get("controls") or []) if isinstance(c, dict) and c.get("id")] if isinstance(r, dict) else []
+                controls = [c for c in (r.get("controls") or []) if isinstance(c, dict) and c.get("id") and c.get("showing", True) and c.get("enabled", True)] if isinstance(r, dict) else []
                 for c in controls:
                     key = (layout, c["id"])
                     sc = c.get("screen") or {}

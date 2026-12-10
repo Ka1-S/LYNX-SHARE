@@ -11,6 +11,12 @@ limit="${LYNX_CI_LIMIT:-10}"
 workflow="${LYNX_CI_WORKFLOW:-$(dirname "$(readlink -f "$0")")/../.github/workflows/round-build.yml}"
 branch="ci/$(basename "$PWD")-$$"
 
+# round 190xq: a .cpp in CMakeLists.txt but not in scripts/build-windows-zig.sh only fails the link, 20 minutes in
+if [[ -f scripts/check-zig-sources.py ]] && ! python3 scripts/check-zig-sources.py; then
+    echo "round build: not pushed (fix the source list first)" >&2
+    exit 1
+fi
+
 # the tree to build, made with a private index so the work tree and its staging stay as they are
 index="$(mktemp)"
 trap 'rm -f "$index"' EXIT

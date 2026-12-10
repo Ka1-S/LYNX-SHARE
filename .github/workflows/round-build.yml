@@ -19,6 +19,9 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
+      # round 190xq: a .cpp in CMakeLists.txt only fails this build's link late; say which one at once
+      - name: CMake sources are in the Windows build
+        run: python3 scripts/check-zig-sources.py
 
       - name: Zig and JUCE (checksums verified)
         run: |
