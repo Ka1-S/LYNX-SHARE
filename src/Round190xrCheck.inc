@@ -66,6 +66,9 @@
         };
         const auto layoutBefore = layoutstyle::current();
         layoutstyle::setCurrent (layoutstyle::Style::pattern);
+        // the app's look (the --round190xrtest route runs before any window set it), back as it was at the end
+        const bool hadLook = &juce::LookAndFeel::getDefaultLookAndFeel() == &lookAndFeel;
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         AudioEngine eng (false);
         eng.setSong (Song::makeDefault());
         MainComponent mainUi (eng, false);
@@ -178,9 +181,8 @@
             check ("Settings › General has the Offline mode switch", toggle != nullptr && toggle->isVisible());
             if (shots.isNotEmpty() && toggle != nullptr)
             {
-                // the end of the page: Remote control, Updates (when this build has them) and Offline mode, once the rows'
-                // fade-in is over
-                settle (500);
+                // the end of the page: Remote control, Updates (when this build has them) and Offline mode
+                settle (60);
                 const auto at = page->getLocalArea (toggle, toggle->getLocalBounds());
                 const auto top = juce::jmax (0, at.getY() - 300);
                 savePng (lynx::shot::snapshot (*page, juce::Rectangle<int> (0, top, page->getWidth(), at.getBottom() + 60 - top)), shots + "-settings-general.png");
@@ -268,7 +270,7 @@
             {
                 auto page = makeAudioPage (audio, false);
                 page->setSize (760, 1400);
-                settle (500); // (the status rows fade in)
+                settle (60);
                 juce::String line;
                 std::function<void (juce::Component&)> walk = [&] (juce::Component& c) {
                     for (auto* child : c.getChildren())
@@ -315,6 +317,8 @@
 
         closeModals();
         layoutstyle::setCurrent (layoutBefore);
+        if (! hadLook)
+            juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
         return result;
 #endif
     }
