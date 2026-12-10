@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cstdio>
 #include <cstring>
 #include <cctype>
 #include <cmath>
@@ -1958,6 +1959,33 @@ struct Exporter
                 pointee = sendPlaceholder + std::to_string (r->second);
                 map = [] (float v) { return std::clamp ((double) faderGain (v), minGain, 1.0); };
             }
+            // round 190xp (audit 0.1.35 G-alsExport): a parameter of an effect on the track's own insert that goes back
+            // as its Live device (190xe's EffectSlot::liveOrigin) → that device parameter's clip envelope, LYNX's values
+            // mapped through the translator's law as the arrangement envelopes are; the device's place on the track is
+            // only known once the track's devices are written (placeholder, clipEnvelopeTargets)
+            else if (track.ownsInsert && t.index == track.insert && t.kind == AutomationTargetKind::effectParam && t.index >= 0
+                     && t.index < (int) song.mixer.size() && t.slot >= 0 && t.slot < (int) song.mixer[(std::size_t) t.index].effects.size())
+            {
+                const auto& fx = song.mixer[(std::size_t) t.index].effects[(std::size_t) t.slot];
+                auto parsed = std::make_shared<xml::Document>();
+                if (! fx.liveOrigin.empty() && parsed->parse (fx.liveOrigin.xml()) && parsed->root())
+                {
+                    alsdev::Context context;
+                    context.bpm = song.bpm;
+                    if (const auto tr = alsdev::effectFromLiveDevice (parsed->root(), context))
+                        if (const auto link = std::find_if (tr->links.begin(), tr->links.end(),
+                                                            [&] (const alsdev::ParamLink& l) { return l.param == t.param && (bool) l.value; });
+                            link != tr->links.end())
+                        {
+                            pointee = devicePlaceholder + std::to_string (t.index) + ":" + std::to_string (t.slot) + ":" + link->live;
+                            map = [parsed, l = *link] (float v) {
+                                double x = 0.0;
+                                liveValueFor (l, parsed->root(), (double) v, x);
+                                return x;
+                            };
+                        }
+                }
+            }
             if (pointee.empty())
             {
                 note ("Pattern events on a device or another track's control are not written into Live's Session clips: " + p.name);
@@ -2036,6 +2064,7 @@ struct Exporter
     static constexpr const char* sendPlaceholder = "@lynx-send-";
     static constexpr const char* clipVolumePlaceholder = "@lynx-clip-volume";
     static constexpr const char* clipPanPlaceholder = "@lynx-clip-pan";
+    static constexpr const char* devicePlaceholder = "@lynx-device-"; // (round 190xp) + "<insert>:<slot>:<the parameter's path>"
 
     // after the renumbering: each track's clip envelope placeholders → its own targets' ids
     void clipEnvelopeTargets (Node& track)
@@ -2047,6 +2076,7 @@ struct Exporter
         const auto* mixVol = track.at ("DeviceChain/Mixer/Volume/AutomationTarget");
         const auto* mixPan = track.at ("DeviceChain/Mixer/Pan/AutomationTarget");
         auto* sends = track.at ("DeviceChain/Mixer/Sends");
+        auto* devices = track.at ("DeviceChain/DeviceChain/Devices");
         std::function<void (Node&)> walk = [&] (Node& n) {
             if (n.name == "PointeeId")
             {
@@ -2066,11 +2096,35 @@ struct Exporter
                         if (const auto* at = sends->kids[(std::size_t) k].at ("Send/AutomationTarget"))
                             n.set ("Value", at->get ("Id"));
                 }
+                else if (v.rfind (devicePlaceholder, 0) == 0 && devices != nullptr) // (round 190xp)
+                {
+                    int insert = -1, slot = -1, used = 0;
+                    if (std::sscanf (v.c_str() + std::strlen (devicePlaceholder), "%d:%d:%n", &insert, &slot, &used) == 2 && used > 0)
+                        if (const auto d = liveDeviceAt.find ({ insert, slot }); d != liveDeviceAt.end() && d->second < (int) devices->kids.size())
+                            if (const auto* at = devices->kids[(std::size_t) d->second].at (
+                                    v.substr (std::strlen (devicePlaceholder) + (std::size_t) used) + "/AutomationTarget"))
+                                n.set ("Value", at->get ("Id"));
+                }
             }
             for (auto& k : n.kids)
                 walk (k);
         };
         walk (track);
+        // (round 190xp) a device envelope whose device did not go back as a Live device: dropped, and listed
+        std::function<void (Node&)> drop = [&] (Node& n) {
+            if (n.name == "Envelopes")
+                for (auto k = n.kids.begin(); k != n.kids.end();)
+                    if (const auto* id = k->at ("EnvelopeTarget/PointeeId"); k->name == "ClipEnvelope" && id != nullptr && id->get ("Value").rfind (devicePlaceholder, 0) == 0)
+                    {
+                        note ("A clip envelope of a device that is not written back as a Live device is not exported");
+                        k = n.kids.erase (k);
+                    }
+                    else
+                        ++k;
+            for (auto& k : n.kids)
+                drop (k);
+        };
+        drop (track);
     }
 
     // ---- the clip grid → Session view (round 181c). Launch numbers as read in Live 12's Clip View [LIVE: REA_rodada181a.md]
