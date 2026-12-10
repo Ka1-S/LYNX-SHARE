@@ -188,7 +188,10 @@ std::vector<Action> makeActions()
         { "file.recent8", TR_NOOP ("Open recent project 8"), Context::global, { chord ('8', alt) } },
         { "file.recent9", TR_NOOP ("Open recent project 9"), Context::global, { chord ('9', alt) } },
         { "file.recent10", TR_NOOP ("Open recent project 10"), Context::global, { chord ('0', alt) } },
-        { "file.export", TR_NOOP ("Export audio"), Context::global, { chord ('R', ctrl) } },
+        // round 190xt (audit UX-exportDialog-A23): FL's Ctrl+R renders a Wave file (File › Export › Wave file...);
+        // "Last exported format(s)..." (file.export) has no key in FL (REA_rodada139 B1, REA_rodada167j-gaps)
+        { "file.export", TR_NOOP ("Export audio"), Context::global, {} },
+        { "file.exportWav", TR_NOOP ("Export a Wave file"), Context::global, { chord ('R', ctrl) } },
         { "file.exportMp3", TR_NOOP ("Export an MP3 file"), Context::global, { chord ('R', ctrl | shift) } },
         { "file.exportMidi", TR_NOOP ("Export a MIDI file"), Context::global, { chord ('M', ctrl | shift) } },
         // FL's File › Export › Master... (FileExportMasterAction, Ctrl+Alt+M; REA round 168e)
@@ -1902,7 +1905,7 @@ const std::vector<Row>& rows()
         { S::general, "", { "edit.undo", "edit.redo" }, TR_NOOP ("Undo / redo") },
         { S::general, "", { "file.new", "file.open" }, TR_NOOP ("New project / open") },
         { S::general, "", { "file.save", "file.saveAs" }, TR_NOOP ("Save / save as") },
-        { S::general, "", { "file.export" }, TR_NOOP ("Export audio") },
+        { S::general, "", { "file.exportWav" }, TR_NOOP ("Export a Wave file") }, // (round 190xt: FL's Ctrl+R)
         { S::general, "", { "panel.maximisePlaylist" }, TR_NOOP ("Maximize or restore the Playlist") },
         { S::general, "", { "transport.toggleMode" }, TR_NOOP ("Pattern / song mode") },
         { S::general, "", { "view.typingPiano" }, TR_NOOP ("Typing keyboard to piano on/off") },

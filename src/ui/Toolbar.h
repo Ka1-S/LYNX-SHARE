@@ -701,6 +701,10 @@ public:
     std::function<void (const toolbarlayout::Layout&)> onChange;   // (with the second constructor)
     void paint (juce::Graphics& g) override;
     void resized() override;
+    // round 190xt (audit C-customize "no hover"): the row under the mouse gets a faint tint (Panels and Pinned actions)
+    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseExit (const juce::MouseEvent& e) override;
+    int hoverRowForCheck() const noexcept { return hoverRow; } // (round 190xt: checks / shots)
     void mouseDown (const juce::MouseEvent& e) override;
     bool keyPressed (const juce::KeyPress& key) override;
     void select (toolbarlayout::Group g);
@@ -727,6 +731,7 @@ private:
     Host host;
     toolbarlayout::Layout layout;
     toolbarlayout::Group selected = toolbarlayout::Group::transport;
+    int hoverRow = -1; // (round 190xt: the list row under the mouse, -1 none)
     int tab = 0, selectedPin = 0;
     std::array<juce::TextButton, tabCount> tabButtons;
     // Toolbar

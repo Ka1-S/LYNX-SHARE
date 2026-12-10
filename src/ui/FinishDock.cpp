@@ -370,6 +370,21 @@ FinishDock::FinishDock (AudioEngine& e, std::function<void()> close, Saving s)
             saveRows[i]->onClick = [this, i] { save (saveRowFormat (i)); };
             addAndMakeVisible (*saveRows[i]);
         }
+        if (saving.exportQuick) // (round 190xt: the rows save at once; the full Export window from here)
+        {
+            moreOptions.setButtonText (tr ("More options..."));
+            moreOptions.setTooltip (tr ("The Export window: sample rate, bit depth, quality and more"));
+            moreOptions.setComponentID ("simple.finish.moreOptions");
+            moreOptions.onClick = [this] {
+                if (looks::bypassed (engine.getSong()))
+                {
+                    engine.editSong ([] (Song& s) { looks::setBypassed (s, false); });
+                    refresh();
+                }
+                saving.exportAudio (0);
+            };
+            addAndMakeVisible (moreOptions);
+        }
         if (saving.exportOtherApps)
         {
             otherApps.setButtonText (tr ("For other apps..."));
@@ -391,6 +406,8 @@ void FinishDock::save (int format)
     }
     if (format < 0 && saving.exportOtherApps)
         saving.exportOtherApps();
+    else if (format >= 0 && saving.exportQuick)
+        saving.exportQuick (format);
     else if (format >= 0 && saving.exportAudio)
         saving.exportAudio (format);
 }
@@ -675,7 +692,7 @@ void FinishDock::resized()
     status.setBounds (r.removeFromTop (34));
     r.removeFromTop (4);
     // (a short window: the look tiles give way so that the Save rows stay in view)
-    const auto saveH = (saveRows[0] != nullptr ? 22 + saveRowCount() * 36 + (otherApps.isVisible() ? 34 : 0) + 10 : 0) + (matchButton.isVisible() ? 34 : 0)
+    const auto saveH = (saveRows[0] != nullptr ? 22 + saveRowCount() * 36 + (otherApps.isVisible() || moreOptions.isVisible() ? 34 : 0) + 10 : 0) + (matchButton.isVisible() ? 34 : 0)
                        + fadeRowHeight; // (round 190ke: the fade-out row)
     const auto gap = 6;
     const auto tileH = juce::jlimit (46, 76, (r.getHeight() - 306 - saveH) / 4 - gap); // (round 190jc, SG-16: up to 76 px)
@@ -738,8 +755,19 @@ void FinishDock::resized()
             saveRows[i]->setBounds (r.removeFromTop (32));
             r.removeFromTop (4);
         }
-        if (otherApps.isVisible())
-            otherApps.setBounds (r.removeFromTop (30));
+        // (round 190xt: "More options..." and "For other apps..." share one row, each half of it)
+        if (otherApps.isVisible() || moreOptions.isVisible())
+        {
+            auto row = r.removeFromTop (30);
+            if (otherApps.isVisible() && moreOptions.isVisible())
+            {
+                moreOptions.setBounds (row.removeFromLeft ((row.getWidth() - 6) / 2));
+                row.removeFromLeft (6);
+                otherApps.setBounds (row);
+            }
+            else
+                (otherApps.isVisible() ? otherApps : moreOptions).setBounds (row);
+        }
     }
 }
 } // namespace lynx

@@ -1306,6 +1306,10 @@ void PianoRollComponent::scrollToNotes (bool fitPattern)
     }
     const auto centreKey = high >= 0 ? (low + high) / 2 : 66;
     scrollY = rowFor (centreKey) * rowHeight - gridArea().getHeight() / 2;
+    // round 190xt (audit C-pianoRoll A02 / C04: the first view hid the top note under the ruler): the highest note keeps
+    // one free row above it, as FL's first view; a range taller than the view shows from its top down
+    if (high >= 0)
+        scrollY = juce::jmin (scrollY, (rowFor (high) - 1) * rowHeight);
     scrollTicks = 0.0;
 
     // FL opens the Piano Roll with the whole pattern across the view (at least one bar)

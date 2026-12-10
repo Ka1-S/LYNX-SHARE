@@ -963,6 +963,12 @@ void setTimeLimit (double milliseconds) noexcept
     py_lynx_out_of_memory = 0;
 }
 
+void interrupt() noexcept
+{
+    if (host().deadline.load() != 0) // (only while limited code runs: a flag left set would stop the next code at once)
+        py_lynx_interrupt = 1;
+}
+
 std::string takeError()
 {
     char* text = py_formatexc();

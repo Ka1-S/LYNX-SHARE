@@ -328,7 +328,7 @@ LoopCheck explainLoopingRoutes (const Song& song, const std::vector<int>& from, 
     notice.text = tr ("{0} can't be routed to {1}: that would make a loop", { name (loops.front().first), name (loops.front().second) });
     notice.detail = tr ("The sound of {0} already reaches {1}.", { name (loops.front().second), name (loops.front().first) });
     if (loops.size() > 1)
-        notice.detail += " " + tr ("{0} more route(s) would make a loop too.", { juce::String ((int) loops.size() - 1) });
+        notice.detail += " " + (loops.size() == 2 ? tr ("1 more route would make a loop too.") : tr ("{0} more routes would make a loop too.", { juce::String ((int) loops.size() - 1) })); // (round 190xt: no "(s)")
     ui::notify (notice);
     return check;
 }
@@ -3012,7 +3012,7 @@ void MixerStrips::mouseDown (const juce::MouseEvent& e)
     if (part == Part::mute && e.mods.isRightButtonDown() && flmods::ctrl (e.mods))
     {
         engine.editSong ([] (Song& s) { mixerops::unmuteAll (s); });
-        ui::postHint ({ tr ("Unmute all: every mixer track unmuted and every solo cleared (locked tracks keep their state)"), {}, false, false }, 3000);
+        ui::postHint ({ tr ("Un-mute all: every mixer track unmuted and every solo cleared (locked tracks keep their state)") /* round 190xt: FL's spelling, one in LYNX */, {}, false, false }, 3000);
         return;
     }
     if (part == Part::mute && e.mods.isAltDown() && ! flmods::popup (e.mods) && t > 0)
@@ -3494,7 +3494,7 @@ void MixerStrips::deleteTracks (std::vector<int> tracks)
         const auto first = mixerops::selectionAfterDelete (safe->engine.getSong(), safe->revealed, *std::min_element (tracks.begin(), tracks.end()),
                                                           MixerStrips::showUsedOnly);
         safe->setSelection ({ first }, first);
-        ui::postHint ({ tr ("Deleted {0} mixer track(s)", { juce::String (deleted) }), {}, false, false }, 3000);
+        ui::postHint ({ deleted == 1 ? tr ("Deleted 1 mixer track") : tr ("Deleted {0} mixer tracks", { juce::String (deleted) }), {}, false, false }, 3000);
     };
     auto confirmed = [safe, tracks, run] {
         if (safe == nullptr)
@@ -3564,7 +3564,7 @@ void MixerStrips::trimUnusedTracks()
             // FL keeps the selected number, the last track when it is past the end now (FUN_0128fa20)
             const auto at = juce::jlimit (0, (int) safe->engine.getSong().mixer.size() - 1, safe->selected);
             safe->setSelection ({ at }, at);
-            ui::postHint ({ tr ("Removed {0} unused insert(s)", { juce::String (removed) }), {}, false, false }, 3000);
+            ui::postHint ({ removed == 1 ? tr ("Removed 1 unused insert") : tr ("Removed {0} unused inserts", { juce::String (removed) }), {}, false, false }, 3000);
         };
         if (! messages::shown ("TrimUnusedMixerTracks"))
         {
@@ -6835,7 +6835,7 @@ void addItems (juce::PopupMenu& menu, AudioEngine& engine, bool newProjects)
     menu.addItem (tr ("Remove unused inserts at the end"), song.mixer.size() > 1 && ! song.insertInUse ((int) song.mixer.size() - 1), false, [&engine] {
         int removed = 0;
         engine.editSong ([&removed] (Song& s) { removed = mixerops::removeUnusedTrailingInserts (s); });
-        ui::postHint ({ tr ("Removed {0} unused insert(s)", { juce::String (removed) }), {}, false, false }, 3000);
+        ui::postHint ({ removed == 1 ? tr ("Removed 1 unused insert") : tr ("Removed {0} unused inserts", { juce::String (removed) }), {}, false, false }, 3000);
     });
     // LYNX's option (round 186c, pain point 1; off = FL, which drops them): a deleted insert's incoming sends stay greyed
     menu.addItem (tr ("Keep links to deleted inserts, greyed (LYNX)"), true, MixerStrips::keepLostLinks, [] {
@@ -7429,7 +7429,11 @@ void EffectsPanel::paint (juce::Graphics& g)
     const auto& song = engine.getSong();
     g.setColour (colour::textPrimary);
     g.setFont (font (type::title, true));
-    textcache::drawText (g, tr ("Effects: {0}", { juce::String::fromUTF8 (song.mixer[(std::size_t) track].name.c_str()) }), 10, 4,
+    // round 190xt (audit UX-mixer-A03, FL-exact in the Pattern layout): FL titles this panel "Mixer - <track>" and its
+    // input box says "(none)" (design190ia/shots/ref/fl-mixer.png: "Mixer - Master", "(none)"); the other layouts keep theirs
+    const auto flTitles = layoutstyle::current() == layoutstyle::Style::pattern;
+    const auto trackName = juce::String::fromUTF8 (song.mixer[(std::size_t) track].name.c_str());
+    textcache::drawText (g, flTitles ? tr ("Mixer - {0}", { trackName }) : tr ("Effects: {0}", { trackName }), 10, 4,
                 getWidth() - 70, panelHeader - 8, juce::Justification::centredLeft, true);
 
     // input row: arm switch (inserts) and the audio input source with its level (the Master has one too, as in FL;
@@ -7483,6 +7487,7 @@ void EffectsPanel::paint (juce::Graphics& g)
         const auto names = engine.getInputChannelNames();
         const auto label = mt.inputChannel >= 0 ? juce::String::fromUTF8 (inputSourceName (mt.inputChannel, mt.inputStereo, names).c_str())
                            : armedNoInput         ? tr ("Choose an input to record")
+                           : flTitles             ? tr ("(none)") // (round 190xt: FL's word, Pattern layout)
                                                   : tr ("No audio input");
         g.setColour (mt.inputChannel >= 0 ? colour::textPrimary : armedNoInput ? colour::record : colour::textSecondary);
         g.setFont (font (type::body));

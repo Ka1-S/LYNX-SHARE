@@ -1050,7 +1050,7 @@ public:
             edit ([this, name] (fpc::Kit& k) { k.pads[(std::size_t) selectedPad].name = name; });
         };
         ui::setHint (padName, tr ("Pad name (double click to rename)"));
-        padNote.setJustificationType (juce::Justification::centred);
+        padNote.setJustificationType (juce::Justification::centredLeft); // (round 190xt)
         padNote.addMouseListener (this, false);
         ui::setHint (padNote, tr ("Click to select a note to trigger this pad"), true);
         sampleName.setJustificationType (juce::Justification::centredLeft);
@@ -1223,7 +1223,9 @@ public:
         mute.setBounds (fl (415, 40, 19, 18));
         solo.setBounds (fl (447, 40, 19, 18));
         scaleVolume.setBounds (fl (479, 40, 19, 18));
-        padNote.setBounds (fl (594, 44, 42, 13));
+        // (round 190xt, 190xm leftover: "C#3" centred in FL's 42 px box ran into "Cut" with LYNX's wider body text; left
+        // aligned after "Midi Note" and ending before "Cut", as FL shows it: "Midi Note C#3 Cut ---")
+        padNote.setBounds (fl (597, 44, 28, 13));
         cutGroup.setBounds (fl (648, 42, 19, 14));
         cutBy.setBounds (fl (702, 42, 19, 14));
         output.setBounds (fl (754, 42, 26, 14));

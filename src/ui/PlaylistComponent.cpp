@@ -3685,7 +3685,10 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                             g.fillRect (juce::Rectangle<float> (left + 6.0f + (float) k * 3.0f, (float) (y + trackHeight) - 7.0f, 1.5f, 1.5f));
                     }
                     g.setColour (muted ? colour::textDisabled : flHeaderInk (plate));
-                    const auto nameFont = labelFont (type::body, true); // (round 190je: condensed with FL-style labels on)
+                    // round 190xt (audit UX-playlist-A01 / B01 / C01, FL-exact): FL's header names are condensed at the
+                    // body size (design190ia/shots/ref/fl-playlist.png: "BASSES", "MAIN VOX", "MELODICS #2" whole), not the
+                    // wide bold face ("BA..ES", "M..ICS") nor the option's 1.15x step; still FL's middle ellipsis after it
+                    const auto nameFont = condensedFont (type::body, false);
                     g.setFont (nameFont);
                     const auto name = custom ? juce::String::fromUTF8 (song.playlistTracks[(std::size_t) t].name.c_str()) : tr ("Track {0}", { juce::String (t + 1) });
                     auto nameLeft = (int) left + 6;

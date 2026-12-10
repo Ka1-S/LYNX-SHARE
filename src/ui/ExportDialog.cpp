@@ -708,6 +708,8 @@ public:
         addAndMakeVisible (exportButton);
         addAndMakeVisible (cancelButton);
         exportButton.onClick = [this] { chooseFile(); };
+        // round 190xt (audit C-exportDialog A24): Enter presses Export... / Start, as FL's render window's Start button
+        exportButton.addShortcut (juce::KeyPress (juce::KeyPress::returnKey));
         cancelButton.onClick = [this] { close(); };
 
         if (clip != nullptr)
@@ -723,7 +725,6 @@ public:
             // round 190gk)
             exportButton.setButtonText (clip->button);
             exportButton.setTooltip (tr ("Start rendering"));
-            exportButton.addShortcut (juce::KeyPress (juce::KeyPress::returnKey));
             exportButton.onClick = [this] { renderClip(); };
         }
 
@@ -3139,6 +3140,58 @@ juce::String exportAudioNow (AudioEngine& engine, int format, const juce::File& 
     seconds = job.getMusicSeconds();
     peak = job.getPeak();
     return {};
+}
+
+namespace
+{
+// the song (or the pattern, as the Export window picks the range) in one format, with the window's remembered choices
+exportopts::Options quickOptions (const AudioEngine& engine, int format)
+{
+    using namespace exportopts;
+    auto o = withSingleFormat (withOfferedFormats (fromText (exportSettingsFile().loadFileAsString().toStdString())), (Format) format);
+    const auto& song = engine.getSong();
+    o.stems = Stems::none;
+    o.sections = o.songSections = false;
+    o.range = song.mode == PlayMode::song && (! song.playlist.empty() || patternblocks::active (song)) ? Range::song : Range::pattern;
+    o.showWhenDone = false;
+    return o;
+}
+} // namespace
+
+void exportAudioQuick (AudioEngine& engine, const juce::File& suggestedFolder, const juce::String& suggestedName, int format)
+{
+    if (format < 0 || format >= offeredFormats())
+    {
+        showExportDialog (engine, suggestedFolder, suggestedName, format);
+        return;
+    }
+    static juce::File lastQuickFolder; // (this session's last folder for the quick saves)
+    static std::unique_ptr<juce::FileChooser> chooser;
+    const auto folder = lastQuickFolder.isDirectory() ? lastQuickFolder
+                        : suggestedFolder.isDirectory() ? suggestedFolder
+                                                        : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
+    const auto extension = juce::String (exportopts::extension ((exportopts::Format) format));
+    const auto name = suggestedName.isNotEmpty() ? suggestedName : juce::String ("LYNX SHARE");
+    chooser = lynx::ui::makeFileChooser (tr ("Save the song as a file"), folder.getChildFile (name + extension), "*" + extension);
+    auto* enginePtr = &engine;
+    lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
+                             [enginePtr, format, extension] (const juce::FileChooser& fc) {
+                                 auto file = fc.getResult();
+                                 if (file == juce::File())
+                                     return;
+                                 if (! file.hasFileExtension (extension))
+                                     file = file.withFileExtension (extension);
+                                 lastQuickFolder = file.getParentDirectory();
+                                 auto& e = *enginePtr;
+                                 const auto o = quickOptions (e, format);
+                                 e.capturePluginStates(); // the copy carries the current plugin state
+                                 auto liveHold = LiveExportHold::open (e); // (round 190jb: FL renders with the plugins that play)
+                                 auto job = std::make_unique<ExportJob> (e.getSong(), o, file);
+                                 job->setExtraData (true);
+                                 auto* thread = new ExportThread (std::move (job), file);
+                                 thread->liveHold = std::move (liveHold);
+                                 thread->launchThread();
+                             });
 }
 
 void showExportDialog (AudioEngine& engine, const juce::File& suggestedFolder, const juce::String& suggestedName, int format)

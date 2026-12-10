@@ -10,6 +10,7 @@
 #include <map>
 
 #if JUCE_WINDOWS
+ #include <cwchar>
  #include <windows.h>
 #endif
 
@@ -32,6 +33,7 @@
 #include "ui/I18n.h"
 #include "ui/Icons.h"
 #include "ui/NativeChild.h"
+#include "ui/Notices.h"
 #include "ui/LiveRemoteUi.h"
 #include "ui/PluginHeader.h"
 #include "ui/RemoteControl.h"
@@ -56,6 +58,41 @@ namespace lynx
 {
 namespace
 {
+// Round 190xt (190xk finding): the keyboard focus to the plugin's own view inside `window` (Windows: the first child
+// window of the editor that is not one of JUCE's; elsewhere the plugin's view takes it on its own click). True: given.
+bool focusPluginViewIn (juce::Component& window)
+{
+   #if JUCE_WINDOWS
+    auto* own = static_cast<HWND> (window.getWindowHandle());
+    if (own == nullptr)
+        return false;
+    struct Find
+    {
+        HWND found = nullptr;
+        static BOOL CALLBACK each (HWND h, LPARAM data)
+        {
+            auto& f = *reinterpret_cast<Find*> (data);
+            wchar_t cls[64] = {};
+            GetClassNameW (h, cls, 63);
+            if (IsWindowVisible (h) && std::wcsncmp (cls, L"JUCE_", 5) != 0)
+            {
+                f.found = h;
+                return FALSE;
+            }
+            return TRUE;
+        }
+    } find;
+    EnumChildWindows (own, &Find::each, reinterpret_cast<LPARAM> (&find));
+    if (find.found == nullptr)
+        return false;
+    SetFocus (find.found);
+    return true;
+   #else
+    juce::ignoreUnused (window);
+    return false;
+   #endif
+}
+
 // FL's "Spare state" of a hosted plugin [PluginMenu Sparestate1] (the wrapper ▸ menu and the preset menu, round
 // 190in): the kept state belongs to this plugin instance and is only flipped into the same plugin
 std::map<const void*, juce::String>& spareKeptFor()
@@ -2237,7 +2274,13 @@ public:
     {
         if (minimised)
             setMinimisedFrame (false);
+        // round 190xt (190xk finding: "Open Melodyne editor" on an open editor did not bring it back): a hidden frame shows
+        // again, and it comes in front of the panels the way a click on it does (a native child: toFront asks the system)
+        if (! isVisible())
+            setVisible (true);
         toFront (true);
+        if (nativechild::isAttached (*this))
+            toFront (false);
         noteEditorRaised (*this); // (issue #191)
         nativechild::raiseOverlays();
         lastUsed() = key();
@@ -2247,7 +2290,12 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        toFront (false);
+        // round 190xt (190xk finding: Ctrl+Z did not reach the docked Melodyne view after a click on the header): a press on
+        // the frame itself (its title strip) gives it the keyboard focus, as FL's plugin windows take it when activated;
+        // presses inside the editor keep the editor's own focus handling
+        toFront (e.eventComponent == this);
+        if (e.eventComponent == this && e.y < titleHeight && ! e.mods.isPopupMenu() && nativechild::isAttached (*this))
+            focusPluginViewIn (*this); // (its own native window: only its own plugin's views are inside)
         nativechild::raiseOverlays();
         lastUsed() = key();
         editorlimit::touch (key()); // (round 189o: the limit closes the least recently used editors)
@@ -3074,8 +3122,22 @@ int reload (AudioEngine& engine, const std::vector<AudioEngine::HostedSlot>& whi
         for (std::size_t i = 0; i < which.size(); ++i)
             if (instanceAt (engine, which[i]) == nullptr || engine.hostedPluginDown (which[i]))
                 failed.addIfNotAlreadyThere (names[(int) i]);
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Plugin"),
-                                                tr ("{0} could not be started again.", { failed.joinIntoString (", ") }));
+        // round 190xt (audit C-pluginWrapper B02, "a dead end"): a notice that says what to do next, with the Plugin
+        // manager one click away (as the "Couldn't open" notice), not a box with only OK
+        ui::Notice n;
+        n.kind = ui::Notice::Kind::problem;
+        n.id = "plugin.notRestarted";
+        n.text = tr ("{0} could not be started again.", { failed.joinIntoString (", ") });
+        n.detail = tr ("Its slot keeps its settings. Check it in the Plugin manager, or save and open the project again.");
+        if (ui::openPluginManager)
+        {
+            n.actionText = tr ("Plugin manager...");
+            n.action = [] {
+                if (ui::openPluginManager)
+                    ui::openPluginManager();
+            };
+        }
+        ui::notify (std::move (n));
     }
     return running;
 }

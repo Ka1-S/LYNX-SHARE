@@ -6489,7 +6489,14 @@ void BrowserComponent::showFileMenu (const juce::File& file)
 juce::PopupMenu BrowserComponent::buildFileMenu (const juce::File& file)
 {
     juce::PopupMenu menu;
-    menu.addSectionHeader (file.getFileName());
+    // round 190xt (audit C-browser C02): a right-click on one of several marked files acts on them all (tags), so the
+    // title says how many, not the one file's name
+    auto marked = 0;
+    for (auto* list : { tree.get(), results.get() })
+        if (list != nullptr && list->marked.size() > 1
+            && std::find (list->marked.begin(), list->marked.end(), file.getFullPathName().toStdString()) != list->marked.end())
+            marked = (int) list->marked.size();
+    menu.addSectionHeader (marked > 1 ? tr ("{0} files selected", { juce::String (marked) }) : file.getFileName());
 
     if (isAudio (file))
     {

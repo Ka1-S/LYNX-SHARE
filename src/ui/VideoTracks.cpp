@@ -25,6 +25,7 @@
 #include "ui/Theme.h"
 #include "ui/VideoMedia.h"
 #include "ui/VisualEditors.h"
+#include "ui/WindowPlaces.h"
 
 namespace lynx
 {
@@ -226,6 +227,9 @@ public:
         centreWithSize (640, 360);
         decoder.startThread (juce::Thread::Priority::low);
         setVisible (true);
+        // round 190xt (audit C-videoTracks "always 640x360 centred"): back where it was, at its size, kept with the
+        // project as the other windows' places (ui/WindowPlaces.h)
+        windowplaces::tag (*this, "video:" + juce::String (track));
         startTimerHz (60);
         timerCallback();
     }

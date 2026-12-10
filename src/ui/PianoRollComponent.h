@@ -868,11 +868,18 @@ private:
     void scriptStep (std::shared_ptr<ScriptJob> job, std::vector<scriptform::Form> answers, bool preview);
     void scriptFinished (std::shared_ptr<ScriptJob> job, ScriptResult& result, bool preview, std::uint64_t ticket);
     bool scriptTargetStill (const ScriptJob& job) const;
+    void showScriptError (const ScriptJob& job, const juce::String& error); // (round 190xt)
     void showScriptPattern (const Pattern& pattern, const std::vector<int>& select, bool undoable);
     void commitScript (const ScriptJob& job, const Pattern& result, const std::vector<int>& select, std::int64_t from, std::int64_t to, bool takeTimeSelection);
     void showScriptText (const juce::String& title, const juce::String& text);
     ScriptRef lastScript;
     bool scriptBusy = false;
+    std::shared_ptr<ScriptJob> runningScript; // (round 190xt: the run Stop ends)
+public:
+    // round 190xt (audit UX-scriptPanel-D01): Tools › "Stop the running script" (also --selftest)
+    void stopRunningScript();
+    bool isScriptRunning() const noexcept { return scriptBusy; }
+private:
     std::uint64_t scriptTicket = 0;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::PopupMenu midiMenu();

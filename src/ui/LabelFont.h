@@ -10,6 +10,10 @@ namespace lynx::theme
 // same width. Off (the default): labelFont is font() itself, pixel for pixel. Saved in the profile
 // (ui-condensed-labels.txt), applied at start-up like the interface font; --condensedlabels turns it on for one run.
 juce::Font labelFont (float size, bool bold = false);
+// Open Sans Condensed (SemiBold, or Bold) at `size` itself, whatever the option says; the interface font if the face is
+// missing. Round 190xt: FL's Playlist track header names (FL 2026 draws them condensed at the body size, so "BASSES",
+// "VOCALS", "MELODICS #2" show whole in a 95 px header; design190ia/shots/ref/fl-playlist.png).
+juce::Font condensedFont (float size, bool bold = false);
 void setCondensedLabels (bool on);
 bool condensedLabels();
 bool savedCondensedLabels();

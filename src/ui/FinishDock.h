@@ -33,6 +33,9 @@ public:
         std::function<void()> exportOtherApps;
         // round 190ch: the Reference match window (ui/ReferenceMatchPanel.h); without it the button is not shown
         std::function<void()> referenceMatch;
+        // round 190xt (audit UX-exportDialog-A27): the rows save at once in their format (save dialog, then the render;
+        // BandLab's Mixdown As), "More options..." opens the Export window (exportAudio); without it the rows open that
+        std::function<void (int format)> exportQuick;
     };
 
     FinishDock (AudioEngine& engine, std::function<void()> onClose, Saving saving = {});
@@ -69,7 +72,7 @@ private:
     int saveRowCount() const noexcept { return saveRows[2] != nullptr ? 3 : 2; }
     static int saveRowFormat (int row) noexcept { return row == 0 ? 0 : row == 1 ? 1 : 5; } // (exportopts::Format: wav, mp3, aac)
     juce::Label title, status, intensityLabel, toneLabel, levelInfo, peakHint, saveLabel;
-    juce::TextButton closeButton, hearWithout, autoButton, removeButton, otherApps, matchButton;
+    juce::TextButton closeButton, hearWithout, autoButton, removeButton, otherApps, matchButton, moreOptions;
     juce::Slider intensity, tone[3];
     juce::Label toneNames[3], marks[3];
     // round 190ke (owner decision D5, GarageBand's Mix › Fade Out): "Fade out the end" and its length

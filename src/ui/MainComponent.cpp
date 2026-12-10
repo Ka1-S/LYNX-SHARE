@@ -190,6 +190,7 @@
 #include "core/NativeEngines.h"
 #include "ui/ParametricEqEditor.h"
 #include "ui/PluginWindow.h"
+#include "ui/WrapperMenu.h"
 #include "ui/I18n.h"
 #include "ui/CouldNotOpen.h"
 #include "core/TextFit.h"
@@ -965,6 +966,11 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     };
     workspace.onKeyInDetachedWindow = [this] (const juce::KeyPress& key) { return keyPressed (key); };
     PluginWindows::setDockWorkspace (&workspace); // FL's docked plugin windows float there (issue #116, developer switch)
+    // round 190xt (audit UX-pluginWrapper-C02): the wrapper menu's key captions from this key map, not literals
+    wrappermenu::keyCaptionLookup() = [this] (const char* actionId) {
+        const auto& chords = keyMap.chordsFor (actionId);
+        return chords.empty() ? juce::String() : juce::String (keys::displayString (chords.front()));
+    };
     setEditorDock (&workspace); // and LYNX's own editor windows (round 190ev)
     workspace.onTitleWheel = [this] (Panel panel, const juce::MouseEvent& ev, const juce::MouseWheelDetails& wheel) {
         if (panel == Panel::channelRack && ev.mods.isShiftDown())
@@ -1552,6 +1558,7 @@ MainComponent::~MainComponent()
     engine.nameAutomation = nullptr;
     PluginWindows::closeAll(); // plugin UIs before the engine
     PluginWindows::setDockWorkspace (nullptr); // (issue #116: the docked ones were in the workspace)
+    wrappermenu::keyCaptionLookup() = nullptr; // (round 190xt)
     setEditorDock (nullptr);
     ParametricEqWindows::closeAll();
     closeAutomationEditors();
@@ -3841,6 +3848,7 @@ bool MainComponent::runAction (const std::string& id)
             app->systemRequestedQuit();
     }
     else if (is ("file.exportMp3")) exportAudio (1);
+    else if (is ("file.exportWav")) exportAudio (0); // (round 190xt: FL's Ctrl+R)
     else if (is ("file.exportMidi")) exportMidiFile();
     else if (is ("tools.consolidateSelection")) consolidatePlaylistSelection (engine, playlist.getSelectedClips(), false);
     else if (is ("tools.consolidateSelectionSongStart")) consolidatePlaylistSelection (engine, playlist.getSelectedClips(), true);
@@ -5385,11 +5393,13 @@ void MainComponent::fitChannelRack (bool width)
 {
     rack.updateSize();
     const auto scrollbar = rackViewport.getScrollBarThickness();
-    // compact like FL's rack: at most two bars of steps are shown, longer patterns scroll sideways, so the
-    // rack does not cover the Playlist after a project with long patterns is opened
+    // compact like FL's rack: one bar of steps is shown, longer patterns scroll sideways, so the rack does not cover
+    // the Playlist after a project with long patterns is opened (round 190xt, audit UX-channelRack-A01 / C01: FL 2026
+    // opens Thief's rack 16 steps wide with a horizontal scroll bar, design190ia/shots/ref/fl-channelrack.png; LYNX
+    // fitted two bars, ~890 px over the Playlist at 1600 px)
     // and never past the desktop's right edge from where the rack is (the default layout keeps the Playlist's track
     // names uncovered on a small desktop, round 167v)
-    const auto maxWidth = juce::jmin (juce::jmax (300, workspace.getWidth() - 16 - workspace.getPanelBounds (Panel::channelRack).getX() - scrollbar - 8), rack.widthForSteps (32));
+    const auto maxWidth = juce::jmin (juce::jmax (300, workspace.getWidth() - 16 - workspace.getPanelBounds (Panel::channelRack).getX() - scrollbar - 8), rack.widthForSteps (16));
     const auto contentWidth = juce::jmin (rack.naturalWidth(), maxWidth); // the ghost steps only fill a wider rack
     const auto needsHorizontal = rack.naturalWidth() > contentWidth;
     workspace.fitPanelContent (Panel::channelRack, width ? contentWidth + scrollbar : 0, rack.getHeight() + (needsHorizontal ? scrollbar : 0));
@@ -5800,6 +5810,10 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
         // round 190t: the Sampler tile's start folder, the Finish dock's "Save the song as a file", the backup status
         host.sampleFolder = [this] { return browser.firstSampleFolder(); };
         host.exportAudio = [this] (int format) { exportAudio (format); };
+        host.exportQuick = [this] (int format) { // (round 190xt, audit UX-exportDialog-A27: no settings window from Simple)
+            mixer.selectTrack (0); // (as exportAudio: the Master renders)
+            exportAudioQuick (engine, currentFile.getParentDirectory(), projectName, format);
+        };
         host.exportOtherApps = [this] { exportForOtherApps(); };
         host.saveStatus = [this] { return simpleSaveStatus(); };
         host.saveStatusChanged = [this] { refreshSaveStatus(); }; // (round 190iv: the top bar's "Last saved")
@@ -9033,7 +9047,22 @@ juce::String MainComponent::idleHint() const
         return tr ("Scanning for plugins in the background: {0}% {1}", { juce::String (juce::roundToInt (scan.progress * 100.0f)), scan.file });
 
     // round 170e3: one line at 1920 (the typing piano's state shows on its own button)
-    return tr ("Point at anything for help  [F1] shortcuts  [F5]-[F9] windows  [Space] play/stop");
+    // round 190xt (audit UX-hintBar-D02 / D03): the keys come from the key map (the Live / REAPER key set or a remap),
+    // the text with FL's keys stays the one translated; the Simple layout's narrow box leaves the windows out (it wrapped)
+    const auto shortcuts = keyMarkup ("help.shortcuts"), play = keyMarkup ("transport.playStop");
+    const auto first = keyMarkup ("panel.playlist"), last = keyMarkup ("panel.mixer");
+    const auto windows = first.isNotEmpty() && last.isNotEmpty() ? first + "-" + last : first + last;
+    const auto simple = layoutStyle == layoutstyle::Style::simple;
+    if (shortcuts == "[F1]" && play == "[Space]" && windows == "[F5]-[F9]" && ! simple)
+        return tr ("Point at anything for help  [F1] shortcuts  [F5]-[F9] windows  [Space] play/stop");
+    juce::String text = tr ("Point at anything for help");
+    if (shortcuts.isNotEmpty())
+        text << "  " << tr ("{0} shortcuts", { shortcuts });
+    if (windows.isNotEmpty() && ! simple)
+        text << "  " << tr ("{0} windows", { windows });
+    if (play.isNotEmpty())
+        text << "  " << tr ("{0} play/stop", { play });
+    return text;
 }
 
 juce::String MainComponent::keyMarkup (const char* actionId) const
@@ -13349,7 +13378,9 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         {
             // FL's File › Export (REA round 139): one entry per format, then the formats of the last export
             juce::PopupMenu exports;
-            exports.addItem (tr ("Wave file..."), [this] { exportAudio (0); });
+            // round 190xt (audit UX-exportDialog-A23): FL's Ctrl+R is "Wave file..." (REA_rodada167j-gaps, File › Export);
+            // "Last exported format(s)..." has no key in FL
+            exports.addItem (tr ("Wave file...") + shortcutText ("file.exportWav"), [this] { exportAudio (0); });
             exports.addItem (tr ("MP3 file...") + shortcutText ("file.exportMp3"), [this] { exportAudio (1); });
             exports.addItem (tr ("OGG file..."), [this] { exportAudio (2); });
             exports.addItem (tr ("FLAC file..."), [this] { exportAudio (3); });

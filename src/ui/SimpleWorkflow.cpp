@@ -703,7 +703,9 @@ SimpleWorkflow::SimpleWorkflow (AudioEngine& e, Host h) : engine (e), host (std:
             showChooser(); // (the first step's control: the Drums tile)
     };
     t.saveSong = [this] {
-        if (host.exportAudio)
+        if (host.exportQuick) // (round 190xt: as the Finish dock's WAV row, no settings window)
+            host.exportQuick (0);
+        else if (host.exportAudio)
             host.exportAudio (0);
     };
     t.songIsEmpty = [this] { return simpletracks::isEmptySong (engine.getSong()); };
@@ -795,7 +797,7 @@ juce::Component* SimpleWorkflow::startFromForSnapshot()
 void SimpleWorkflow::showFinish()
 {
     if (finishDock == nullptr)
-        finishDock = std::make_unique<FinishDock> (engine, [this] { hideFinish(); }, FinishDock::Saving { host.exportAudio, host.exportOtherApps, host.showReferenceMatch });
+        finishDock = std::make_unique<FinishDock> (engine, [this] { hideFinish(); }, FinishDock::Saving { host.exportAudio, host.exportOtherApps, host.showReferenceMatch, host.exportQuick });
     static_cast<FinishDock&> (*finishDock).refresh();
     if (host.setSideDock)
         host.setSideDock (finishDock.get(), FinishDock::width);

@@ -3704,7 +3704,7 @@ public:
         addAndMakeVisible (filterType);
         toggle (cut, TR_NOOP ("Cut itself"), nullptr);
         cut.setTooltip (tr ("A new note cuts the previous one (good for hi-hats and 808s)"));
-        porta.setButtonText ("Porta");
+        porta.setButtonText (tr ("Porta")); // (round 190xt, audit UX-channelSettings-B04: translated as the third one)
         porta.setTooltip (tr ("Portamento: the note starts from the previous note's pitch (with Cut itself, the 808 glide)"));
         porta.onClick = [this] { apply (&porta); };
         addAndMakeVisible (porta);
@@ -4950,7 +4950,7 @@ public:
         knob (porta, 0.0, 2.0, 0.005, " t");
         porta.setSkewFactorFromMidPoint (0.25);
         porta.setTooltip (tr ("Portamento time, in beats (applies to the Porta button and to notes marked porta)"));
-        portaOn.setButtonText ("Porta");
+        portaOn.setButtonText (tr ("Porta")); // (round 190xt, audit UX-channelSettings-B04)
         portaOn.setTooltip (tr ("Portamento: the new note glides from the previous one (notes marked porta invert this)"));
         portaOn.onClick = [this] { apply(); };
         addAndMakeVisible (portaOn);

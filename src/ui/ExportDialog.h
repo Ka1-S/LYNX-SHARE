@@ -15,6 +15,11 @@ void showExportDialog (AudioEngine& engine, const juce::File& suggestedFolder, c
 // 1 MP3...) with the Export window's remembered choices, on the calling (message) thread, without a window. `seconds` and
 // `peak` (linear) of the render. Empty = written, else why not.
 juce::String exportAudioNow (AudioEngine& engine, int format, const juce::File& file, double& seconds, float& peak);
+// Round 190xt (audit UX-exportDialog-A27, the Simple layout's Finish dock): BandLab's "Mixdown As" way, one format
+// picked and the song saved: the system's save dialog (named after the project, in the last folder used here), then the
+// render with the Export window's remembered choices for that one format, in the progress window as every export; no
+// settings window. The Finish dock's "More options..." still opens the full Export window.
+void exportAudioQuick (AudioEngine& engine, const juce::File& suggestedFolder, const juce::String& suggestedName, int format);
 // File › Export › "Master..." (Ctrl+Alt+M; round 168e): the Export window with the render mastered on the computer
 // (core/Mastering.h: a loudness target, −1 dBTP ceiling) where FL sends it to FL Cloud; "<project> (mastered)".
 // File › Export › "Project bones..." (REA round 168e, FUN_011edb50): the project's parts as files in a sub-folder of a

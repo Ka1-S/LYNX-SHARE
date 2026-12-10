@@ -48,6 +48,9 @@ void use (int vm);
 // The time limit of the Python code run from now on (ms; 0 = none): past it the code raises TimeoutError. It counts the
 // Python thread's CPU time (a busy machine doesn't stop a good script), with 4x the limit of wall time as a backstop.
 void setTimeLimit (double milliseconds) noexcept;
+// Round 190xt (audit UX-scriptPanel-D01): stops the Python code running now as its time limit would (TimeoutError);
+// any thread (the UI's Stop). Nothing when no code runs; the next setTimeLimit clears it.
+void interrupt() noexcept;
 // The pending exception as text (traceback, last line = type and message), cleared
 std::string takeError();
 // Where print() of the current VM goes (per VM; null = nowhere)

@@ -2564,6 +2564,7 @@ void CustomizePanel::refresh()
 void CustomizePanel::showTab (int t)
 {
     tab = t;
+    hoverRow = -1; // (round 190xt)
     for (int i = 0; i < tabCount; ++i)
         tabButtons[(std::size_t) i].setToggleState (i == tab, juce::dontSendNotification);
     const auto on = [this] (std::initializer_list<juce::Component*> parts, int page) {
@@ -2826,6 +2827,11 @@ void CustomizePanel::paint (juce::Graphics& g)
         g.drawText (tr ("Menu and hint bar (always first)"), first.withTrimmedLeft (28), juce::Justification::centredLeft);
         if (layout.hintWidth > 0)
             g.drawText (juce::String (layout.hintWidth) + " px", first.withTrimmedLeft (first.getWidth() - 92), juce::Justification::centredLeft);
+        if (hoverRow >= 0 && hoverRow < (int) layout.entries.size() && hoverRow != layout.indexOf (selected)) // (round 190xt: hover tint)
+        {
+            g.setColour (colour::textPrimary.withAlpha (0.06f));
+            g.fillRoundedRectangle (list.withY (list.getY() + hoverRow * rowHeight).withHeight (rowHeight).reduced (2).toFloat(), radius::md);
+        }
         if (const auto at = layout.indexOf (selected); at >= 0)
         {
             g.setColour (colour::accent.withAlpha (0.18f));
@@ -2855,6 +2861,11 @@ void CustomizePanel::paint (juce::Graphics& g)
         for (int i = 0; i < (int) layout.pins.size() && (i + 1) * rowHeight <= list.getHeight(); ++i)
         {
             const auto row = list.withY (list.getY() + i * rowHeight).withHeight (rowHeight);
+            if (i == hoverRow && i != selectedPin) // (round 190xt: hover tint)
+            {
+                g.setColour (colour::textPrimary.withAlpha (0.06f));
+                g.fillRoundedRectangle (row.reduced (2).toFloat(), radius::md);
+            }
             if (i == selectedPin)
             {
                 g.setColour (colour::accent.withAlpha (0.18f));
@@ -2892,6 +2903,37 @@ void CustomizePanel::paint (juce::Graphics& g)
     {
         g.drawFittedText (tr ("What the linked Playlist track headers show (Playlist tracks linked to mixer tracks: Settings › LYNX extras). FL's own track headers keep FL's look."),
                           page.withHeight (36), juce::Justification::topLeft, 2, 1.0f);
+    }
+}
+
+void CustomizePanel::mouseMove (const juce::MouseEvent& e)
+{
+    // round 190xt (audit C-customize): the hovered row of the Panels list (tab 0) or the Pinned actions list (tab 1)
+    auto row = -1;
+    if (tab == 0)
+    {
+        auto list = listArea();
+        list.removeFromTop (rowHeight);
+        if (list.contains (e.getPosition()))
+            if (const auto r = (e.y - list.getY()) / rowHeight; r >= 0 && r < (int) layout.entries.size())
+                row = r;
+    }
+    else if (tab == 1 && pinListArea().contains (e.getPosition()))
+        if (const auto r = (e.y - pinListArea().getY()) / rowHeight; juce::isPositiveAndBelow (r, (int) layout.pins.size()))
+            row = r;
+    if (row != hoverRow)
+    {
+        hoverRow = row;
+        repaint (tab == 0 ? listArea() : pinListArea());
+    }
+}
+
+void CustomizePanel::mouseExit (const juce::MouseEvent&)
+{
+    if (hoverRow >= 0)
+    {
+        hoverRow = -1;
+        repaint (tab == 0 ? listArea() : pinListArea());
     }
 }
 
