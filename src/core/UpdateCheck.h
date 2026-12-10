@@ -166,6 +166,10 @@ struct Settings
     // or saves an update); Help › "Go back to <version>..." offers it. Empty: none recorded (an update made by a
     // version without this field, or none yet).
     std::string previous;
+    // Round 190xr (audit I-updateCheck: a silently failed automatic check was invisible until a manual one): when the
+    // last automatic check could not reach or read the release list, and why (one line). A good check clears both.
+    std::int64_t lastFailMs = 0;
+    std::string lastFailure;
 };
 Settings parseSettings (const std::string& text);
 std::string formatSettings (const Settings&);

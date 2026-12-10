@@ -49,6 +49,9 @@ void checkNow();            // Help › Check for updates...
 // The version it would install as far as known without the network (the recorded one, else from the cached release
 // list); empty when none is known yet.
 juce::String previousVersion();
+// Round 190xr: a sentence when the last automatic check failed ("The last automatic check failed on <date> (<why>).
+// Check now tries again."), else empty. Cleared by the next good check.
+juce::String lastAutomaticFailure();
 // Asks first, then fetches the release list, downloads, checks and installs the older version. LYNX_UPDATE_URL /
 // LYNX_UPDATE_VERSION / LYNX_UPDATE_FLAVOUR apply as for an update (test fixtures).
 void goBack();

@@ -436,6 +436,15 @@ void check (bool manual)
         {
             safewrite::replaceWithText (cachePath(), text);
             settings.lastCheckMs = now;
+            settings.lastFailMs = 0; // (round 190xr: a good check clears the last failure)
+            settings.lastFailure.clear();
+            saveSettings (settings);
+        }
+        else if (failure.isNotEmpty() && ! manual && ! fixture)
+        {
+            // round 190xr: an automatic check that failed is remembered, so Settings › General › Updates can say so
+            settings.lastFailMs = now;
+            settings.lastFailure = utf8 (failure);
             saveSettings (settings);
         }
         const auto running = runningVersion();
@@ -955,6 +964,17 @@ void checkNow()
 // ---------------------------------------------------------------------------------------------------------------------
 // round 190gh (B2): going back to the previous version
 // ---------------------------------------------------------------------------------------------------------------------
+juce::String lastAutomaticFailure()
+{
+    if (! offered())
+        return {};
+    const auto settings = loadSettings();
+    if (settings.lastFailMs <= 0)
+        return {};
+    return tr ("The last automatic check failed on {0} ({1}). Check now tries again.",
+               { juce::Time (settings.lastFailMs).formatted ("%Y-%m-%d %H:%M"), fromUtf8 (settings.lastFailure) });
+}
+
 juce::String previousVersion()
 {
     if (! offered())

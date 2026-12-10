@@ -939,7 +939,13 @@ Settings parseSettings (const std::string& text)
             s.lastCheckMs = allDigits (value) ? std::strtoll (value.c_str(), nullptr, 10) : 0;
         else if (key == "previous")
             s.previous = parseVersion (value).valid ? value : std::string();
+        else if (key == "lastFail")
+            s.lastFailMs = allDigits (value) ? std::strtoll (value.c_str(), nullptr, 10) : 0;
+        else if (key == "lastFailure")
+            s.lastFailure = value.substr (0, 300);
     }
+    if (s.lastFailMs <= 0)
+        s.lastFailure.clear();
     return s;
 }
 
@@ -952,6 +958,14 @@ std::string formatSettings (const Settings& s)
         out += "lastCheck=" + std::to_string (s.lastCheckMs) + "\n";
     if (! s.previous.empty())
         out += "previous=" + s.previous + "\n";
+    if (s.lastFailMs > 0)
+    {
+        auto why = s.lastFailure.substr (0, 300); // (one line: the reader splits on line ends)
+        for (auto& c : why)
+            if (c == '\n' || c == '\r')
+                c = ' ';
+        out += "lastFail=" + std::to_string (s.lastFailMs) + "\nlastFailure=" + why + "\n";
+    }
     return out;
 }
 
