@@ -144,6 +144,17 @@
             else
                 kit.check ("#452 the Simple top bar shows the metronome", false);
 
+            // #443: the New-track chooser's Guitar / bass and Loops tiles draw the track icons
+            if (auto* simple = ui.getSimpleWorkflowForSnapshot())
+                if (auto* chooser = simple->chooserForSnapshot())
+                {
+                    if (chooser->getWidth() <= 0)
+                        chooser->setSize (760, 520);
+                    settle();
+                    kit.snap (*chooser, {}, "ui-443-new-track");
+                }
+            Xm190Kit::closeModals();
+
             ui.setLayoutStyle (layoutstyle::Style::pattern);
             settle();
             if (auto* status = ui.toolbarPartForSnapshot ("status"); status != nullptr && status->isShowing())

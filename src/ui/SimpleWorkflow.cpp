@@ -1,3 +1,4 @@
+#include "ui/TrackIcons.h" // (issue #443)
 #include "ui/SimpleWorkflow.h"
 #include "ui/DemoMode.h"
 
@@ -137,10 +138,18 @@ void drawGlyph (juce::Graphics& g, Glyph glyph, juce::Rectangle<float> box, juce
     g.setColour (tint);
     g.fillRoundedRectangle (box, box.getWidth() * 0.19f);
     const auto inner = box.reduced (box.getWidth() * 0.22f);
+    const auto white = ui::simplelook::contrast (juce::Colours::white, tint) >= 3.0f;
+    const auto ink = white ? juce::Colours::white : juce::Colour (0xff0e0f12);
+    // issue #443 (round 190xm, the reporter's suggestion): Guitar / bass and Loops draw the track icons of the same name
+    // (Rename track's "Acoustic guitar" and "Loop"), so the two pictures match the ones the new track then shows
+    if (glyph == Glyph::guitar || glyph == Glyph::loops)
+    {
+        ui::drawTrackIcon (g, glyph == Glyph::guitar ? trackicons::Icon::acousticGuitar : trackicons::Icon::loop, inner, ink);
+        return;
+    }
     auto path = glyphPath (glyph);
     path.applyTransform (juce::AffineTransform::scale (inner.getWidth(), inner.getHeight()).translated (inner.getX(), inner.getY()));
-    const auto white = ui::simplelook::contrast (juce::Colours::white, tint) >= 3.0f;
-    g.setColour (white ? juce::Colours::white : juce::Colour (0xff0e0f12));
+    g.setColour (ink);
     g.strokePath (path, juce::PathStrokeType (juce::jmax (1.6f, box.getWidth() / 28.0f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
