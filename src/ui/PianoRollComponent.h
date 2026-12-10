@@ -224,6 +224,11 @@ public:
     std::function<void()> onBrowseScores;
     // "Note names on every key" was switched in the menu (the main window saves its settings)
     std::function<void()> onNoteNamesChanged;
+    // Issue #481 (round 190xm): a right-click on the channel box opens the channel's instrument window (FL's Target
+    // channel: "Right-Click to open the target Channel instrument's interface"); the main window opens it as the Channel
+    // rack's button does
+    std::function<void (int channel)> onOpenChannelInstrument;
+    void openTargetChannelInstrument();
     // round 190im (R13): set by the Clip View while this editor is docked for a clip of the grid: the clip's pattern
     // position while it is launched (−1: not playing); the playhead shows it
     std::function<double()> launchedPlayhead;
@@ -457,6 +462,16 @@ private:
     {
     public:
         std::function<void (int direction, bool all)> onStep;
+        std::function<void()> onRightClick; // (issue #481)
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu() && onRightClick)
+            {
+                onRightClick();
+                return;
+            }
+            juce::ComboBox::mouseDown (e);
+        }
         void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
         {
             if (onStep && wheel.deltaY != 0.0f)

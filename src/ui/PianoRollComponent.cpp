@@ -358,7 +358,8 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     };
     addAndMakeVisible (tools);
 
-    channelBox.setTooltip (tr ("Channel being edited (marked: has notes in this pattern); \"All\" at the top edits every channel's notes at once. Wheel: channels with notes; Ctrl+wheel: all"));
+    channelBox.setTooltip (tr ("Channel being edited (marked: has notes in this pattern); \"All\" at the top edits every channel's notes at once. Wheel: channels with notes; Ctrl+wheel: all; right-click: open the channel's instrument"));
+    channelBox.onRightClick = [this] { openTargetChannelInstrument(); }; // (issue #481)
     channelBox.setWantsKeyboardFocus (false);
     channelBox.setMouseClickGrabsKeyboardFocus (false);
     channelBox.onChange = [this] {
@@ -6646,6 +6647,15 @@ PianoRollComponent::NoteOnScreen PianoRollComponent::firstVisibleNoteForSnapshot
         }
     }
     return best;
+}
+
+// Issue #481 (round 190xm): FL's Target channel, right-click: the channel's instrument window (its plugin, or its channel
+// settings for FL's own generators), the channel being edited ("All": the selected channel)
+void PianoRollComponent::openTargetChannelInstrument()
+{
+    const auto channel = engine.getSelectedChannel();
+    if (onOpenChannelInstrument && channel >= 0 && channel < (int) engine.getSong().channels.size())
+        onOpenChannelInstrument (channel);
 }
 
 void PianoRollComponent::showToolModeMenu()
