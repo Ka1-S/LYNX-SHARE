@@ -21,8 +21,8 @@ summary=$(python3 -c '
 import json, sys
 r = json.load(open(sys.argv[1] + "/result.json")); h = json.load(open(sys.argv[1] + "/hover.json"))
 bad = r.get("sanitizer_reports") or r.get("ui_stalls")
-print(f"{len(h[\"points\"])} points, {h.get(\"windows\", 0)} brought a window, {len(h[\"stalls\"])} slow answers, status {r.get(\"status\")}"
-      + (" +reports" if bad else ""))
+print("%d points, %d brought a window, %d slow answers, status %s%s"
+      % (len(h["points"]), h.get("windows", 0), len(h["stalls"]), r.get("status"), " +reports" if bad else ""))
 sys.exit(0 if r.get("status") == "timeout" and not bad and not h["stalls"] else 1)' "$out" 2>&1)
 ok=$?
 echo "hover sweep: $summary"
