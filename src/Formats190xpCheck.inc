@@ -86,6 +86,9 @@
             le (b, rf64 ? 0xffffffffu : 88200u, 4);
             b.resize (b.size() + 88200, 0);
             b.insert (b.end(), chunks.begin(), chunks.end());
+            if (rf64) // (ds64's RIFF size: readers bound the chunk walk with it)
+                for (int k = 0; k < 4; ++k)
+                    b[12 + (std::size_t) k] = (std::uint8_t) (b.size() >> (8 * k));
             tag (file, rf64 ? "RF64" : "RIFF");
             le (file, rf64 ? 0xffffffffu : (std::uint32_t) b.size(), 4);
             file.insert (file.end(), b.begin(), b.end());

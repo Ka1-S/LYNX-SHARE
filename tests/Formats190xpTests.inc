@@ -158,6 +158,9 @@ inline std::vector<std::uint8_t> wav (std::uint32_t frames, const std::vector<st
     le32 (body, rf64 ? 0xffffffffu : frames * 2);
     body.resize (body.size() + frames * 2, 0);
     body.insert (body.end(), extra.begin(), extra.end());
+    if (rf64) // (ds64's RIFF size)
+        for (int k = 0; k < 4; ++k)
+            body[12 + (std::size_t) k] = (std::uint8_t) (body.size() >> (8 * k));
     std::vector<std::uint8_t> file;
     tag (file, rf64 ? "RF64" : "RIFF");
     le32 (file, rf64 ? 0xffffffffu : (std::uint32_t) body.size());
