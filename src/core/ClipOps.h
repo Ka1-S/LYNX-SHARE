@@ -941,6 +941,32 @@ inline int declickChoice (const Clip& c, int side) noexcept
     return (int) ((c.flFadeFlags >> (side == 0 ? 2 : 14)) & 7u);
 }
 
+// Round 190xx: the clip that continues Playlist clip `index` with no seam, as FL's Slice tool leaves the two pieces (the
+// same channel, track, gain, pitch and stretch; the right piece starts where the left one ends and reads on from where it
+// stopped; no fade or crossfade at the cut; FL's "joined seamlessly" on a side of the cut), else −1. FL plays such a cut
+// of a playing clip on without a gap (190xt's shots fl-slice-playing-clip*.png: polyphony stays 1, the level unchanged):
+// a voice that sounds the left piece goes on as the right piece's (the live engine's clip follow hands it over rather
+// than ending it and starting the right piece anew). Reversed clips read backwards: never.
+inline int seamlessContinuation (const std::vector<Clip>& playlist, std::size_t index) noexcept
+{
+    if (index >= playlist.size())
+        return -1;
+    const auto& a = playlist[index];
+    if (a.kind != ClipKind::audio || a.reversed || a.fadeOut > 0 || a.crossfadeOut > 0)
+        return -1;
+    for (std::size_t j = 0; j < playlist.size(); ++j)
+    {
+        const auto& b = playlist[j];
+        if (j == index || b.kind != ClipKind::audio || b.channel != a.channel || b.track != a.track || b.start != a.end()
+            || b.offset != a.offset + a.length || b.offsetFraction != a.offsetFraction || b.reversed || b.pitch != a.pitch
+            || b.stretch != a.stretch || b.gain != a.gain || b.muted != a.muted || b.fadeIn > 0 || b.crossfadeIn > 0)
+            continue;
+        if (declickChoice (a, 1) == declickJoined || declickChoice (b, 0) == declickJoined)
+            return (int) j;
+    }
+    return -1;
+}
+
 inline void setDeclickChoice (Clip& c, int side, int choice) noexcept
 {
     const auto shift = side == 0 ? 2u : 14u;

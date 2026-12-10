@@ -84,7 +84,7 @@ int main (int argc, char** argv)
         {
             // the inserts this channel reaches: its own, the ones its inserts send to, and Master
             std::vector<bool> reached (solo.mixer.size(), false);
-            std::vector<int> todo { std::clamp (solo.channels[c].mixerTrack, 0, (int) solo.mixer.size() - 1) };
+            std::vector<int> todo { std::clamp (song->channels[c].mixerTrack, 0, (int) solo.mixer.size() - 1) }; // (song: round 190wl renders an audio track as a song of its one channel)
             while (! todo.empty())
             {
                 const auto t = todo.back();

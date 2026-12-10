@@ -287,6 +287,9 @@ bool delayToEchoform (const Element& device, const Context& context, Translated&
     auto& p = out.slot.params;
     const Put put { device, out };
     p[mode] = modeValue (Mode::clean);
+    // round 190xx: Age 0 (a new Echoform's 50 % is the Clean mode's steep low pass at 5.3 kHz; Live's Delay has none:
+    // 190cw r21 bw 6 at 16 kHz, Live -19.1 dB, LYNX -108.6 before, -19.1 at age 0)
+    p[age] = 0.0f;
     const auto pingPong = manualBool (device, "DelayLine_PingPong", false);
     p[style] = styleValue (pingPong ? Style::pingPong : Style::dual);
     // each side: Sync + one of 1, 2, 3, 4, 5, 6, 8, 16 sixteenths with an offset of up to a third, or a time in seconds

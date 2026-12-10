@@ -1490,7 +1490,7 @@ private:
         // round 190dl: the measured tape stage (Law = Measured, the Tape character without a voicing)
         measuredTape = md == Mode::tape && p[engineLaw] >= 0.5f;
         configure (md, tL, ageV, eraOf (p[era]));
-        liveCut = p[liveFilter] >= 0.5f; // round 190xx: Live's Delay filter
+        const bool liveCut = p[liveFilter] >= 0.5f; // round 190xx: Live's Delay filter (a local: kept in a register in the loop)
         if (liveCut)
         {
             liveHp.filter (sr, 1, lowCutHz (p[lowCut]), 0.70710678118654752);
@@ -2810,7 +2810,6 @@ private:
     std::array<Biquad, 4> loopQB {};
     Biquad eqBassB, eqMidB, eqTrebleB;
     Biquad liveHp, liveLp; // round 190xx (liveFilter)
-    bool liveCut = false;
     Butter8 lofiLpB, multLpB1, multLpB2;
     double compEnvB[2] {};
     std::array<Biquad, 6> pairQ {};

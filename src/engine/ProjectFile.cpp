@@ -2746,7 +2746,7 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
         }
         def.sampler.useLoopPoints = (bool) s.getProperty ("useLoopPoints", true);
         def.sampler.flVelocityLaw = (bool) s.getProperty ("flVelocityLaw", false);
-        def.sampler.liveVelVol = s.hasProperty ("liveVelVol") ? juce::jlimit (0.0f, 1.0f, (float) (double) s.getProperty ("liveVelVol")) : -1.0f;
+        def.sampler.liveVelVol = s.hasProperty ("liveVelVol") ? juce::jlimit (0.0f, 1.0f, (float) (double) s.getProperty ("liveVelVol", -1.0)) : -1.0f;
         def.sampler.clipNoteLegacy = (bool) s.getProperty ("clipNoteLegacy", false);
         def.sampler.declickMode = juce::jlimit (0, 5, (int) s.getProperty ("declickMode", 0));
         def.sampler.stretchMul = juce::jlimit (-20000, 20000, (int) s.getProperty ("stretchMul", 0));
