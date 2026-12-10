@@ -14213,4 +14213,4 @@ countries: es mx ar co cl pe ve
 "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync" = "El anfitrión usa LYNX SHARE {0}: pídele que lo actualice para que el efecto Diptych siga sincronizado"
 "The Diptych effect is missing there too." = "El efecto Diptych tampoco está allí."
 "Detecting chords..." = "Detectando acordes..."
-"Unsure ({0} %): check it by ear" = "Inseguro ({0} %): compruébalo de oído"
+"Unsure ({0} %): check it by ear" = "Dudoso ({0} %): verifícalo a oído"
