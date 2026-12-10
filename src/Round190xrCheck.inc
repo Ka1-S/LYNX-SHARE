@@ -182,7 +182,10 @@
             if (shots.isNotEmpty() && toggle != nullptr)
             {
                 // the end of the page: Remote control, Updates (when this build has them) and Offline mode
-                settle (60);
+                page->setVisible (true);
+                settle (1500);
+                log << "     offline switch: enabled " << (toggle->isEnabled() ? "yes" : "no") << ", showing " << (toggle->isShowing() ? "yes" : "no")
+                    << ", text colour " << toggle->findColour (juce::ToggleButton::textColourId).toDisplayString (true) << "\n";
                 const auto at = page->getLocalArea (toggle, toggle->getLocalBounds());
                 const auto top = juce::jmax (0, at.getY() - 300);
                 savePng (lynx::shot::snapshot (*page, juce::Rectangle<int> (0, top, page->getWidth(), at.getBottom() + 60 - top)), shots + "-settings-general.png");
