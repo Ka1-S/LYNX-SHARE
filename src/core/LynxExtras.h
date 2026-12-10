@@ -231,7 +231,7 @@ inline constexpr Item items[] = {
     // round 190pa (research190oe P14): REAPER's razor edits; FL's Playlist has no range on some tracks only (round 190y0,
     // issue #426: the Razor switch, Ctrl+drag copies, the Simple layout always)
     { "playlist.rangeEdits", TR_NOOP ("Playlist"), TR_NOOP ("Range edits on chosen tracks (Ctrl+Alt+drag)"),
-      TR_NOOP ("Ctrl+Alt+drag in the Playlist draws a time range over only the tracks (or the one automation lane) it crosses: Delete, Cut, Copy, Paste, Duplicate, Split and Render to audio then act on just that part, clips and automation lanes; a drag inside it moves it, Ctrl+drag copies it. The tool strip also gets the Razor switch: while it is on, any drag draws a range (REAPER's razor edits). The other tracks stay as they are. Always on in the Simple layout and in the Clip-launch layout's Arrangement."),
+      TR_NOOP ("Ctrl+Alt+drag in the Playlist draws a time range over only the tracks (or the one automation lane) it crosses: Delete, Cut, Copy, Paste, Duplicate, Split and Render to audio then act on just that part, clips and automation lanes; a drag inside it moves it, Ctrl+drag copies it. The tool strip also gets the Razor switch: while it is on, any drag draws a range (REAPER's razor edits). The other tracks stay as they are. Also always on in the Simple layout and in the Clip-launch layout's Arrangement."),
       "ui-options.txt:rangeEdits" },
     // round 190qo (issue #251): Live's Collect All and Save on every save; FL and Live save the project where it is
     { "file.alwaysCollect", TR_NOOP ("Files"), TR_NOOP ("Always collect and save"),
