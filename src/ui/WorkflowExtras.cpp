@@ -3,6 +3,7 @@
 #include <utility>
 #include "core/WorkClock.h" // (issue #498)
 #include "core/ClipCues.h" // (issues #376, #377)
+#include "ui/Theme.h" // (issue #422)
 #include "core/EscClose.h"
 #include "core/MarkerPlan.h" // round 190sv (#304)
 #include "core/RulerGestures.h" // round 190nq (#227)

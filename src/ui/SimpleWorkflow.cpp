@@ -1,5 +1,5 @@
-#include "ui/TrackIcons.h" // (issue #443)
 #include "ui/SimpleWorkflow.h"
+#include "ui/TrackIcons.h" // (issue #443)
 #include "ui/DemoMode.h"
 
 #include <algorithm>
