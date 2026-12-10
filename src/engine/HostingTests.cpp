@@ -59,16 +59,47 @@ void setEnv (const char* name, const juce::String& value)
    #endif
 }
 
+// A known type from this plugin file or bundle: on Windows a VST3 bundle's type names the module inside it
+// (<bundle>/Contents/x86_64-win/<name>.vst3), so the bundle folder itself never matched (round 190wi, found by the
+// hosting-windows CI job: Surge XT's and the test plugins' VST3 bundles were "not found by the scan")
+bool typeIsFrom (const juce::PluginDescription& t, const juce::String& path)
+{
+    if (t.fileOrIdentifier == path)
+        return true;
+    // an LV2 bundle: its types are known by URI, the ones its manifest names (round 190ww: every .lv2 bundle of the
+    // Linux matrix was "not found by the scan" although PluginHost::addPluginFile had added it)
+    if (t.pluginFormatName == "LV2" && ! juce::File::isAbsolutePath (t.fileOrIdentifier))
+    {
+        const juce::File bundle (path);
+        if (! bundle.isDirectory())
+            return false;
+        const auto manifest = bundle.getChildFile ("manifest.ttl").loadFileAsString();
+        if (manifest.contains ("<" + t.fileOrIdentifier + ">"))
+            return true;
+        // a prefixed name (`@prefix lsp_p: <http://lsp-plug.in/plugins/lv2/> .` then `lsp_p:comp_delay_mono`)
+        for (const auto& line : juce::StringArray::fromLines (manifest))
+            if (const auto l = line.trim(); l.startsWithIgnoreCase ("@prefix"))
+            {
+                const auto prefix = l.fromFirstOccurrenceOf ("@prefix", false, true).upToFirstOccurrenceOf (":", false, false).trim();
+                const auto ns = l.fromFirstOccurrenceOf ("<", false, false).upToFirstOccurrenceOf (">", false, false);
+                if (ns.isNotEmpty() && t.fileOrIdentifier.startsWith (ns)
+                    && manifest.contains (prefix + ":" + t.fileOrIdentifier.substring (ns.length())))
+                    return true;
+            }
+        return false;
+    }
+    if (! juce::File::isAbsolutePath (t.fileOrIdentifier) || ! juce::File::isAbsolutePath (path))
+        return false;
+    const juce::File f (t.fileOrIdentifier), p (path);
+    return f == p || (p.isDirectory() && f.isAChildOf (p));
+}
+
 std::optional<juce::PluginDescription> firstType (PluginHost& host, const juce::String& path, bool preferEffect = false)
 {
     host.addPluginFile (juce::File (path));
     std::optional<juce::PluginDescription> any, effect;
-    // (round 190xu: on Windows a VST3 bundle's description names its inner module, <bundle>\Contents\x86_64-win\<name>.vst3,
-    // not the bundle folder the test was given: the hosting gate's "LYNX Test Param.vst3" case was "plugin not found" there)
-    const juce::File given (path);
     for (const auto& t : host.getKnownPlugins().getTypes())
-        if (juce::File (t.fileOrIdentifier) == given || t.fileOrIdentifier == path
-            || (given.isDirectory() && juce::File (t.fileOrIdentifier).isAChildOf (given)))
+        if (typeIsFrom (t, path))
         {
             if (! any)
                 any = t;
