@@ -228,6 +228,7 @@ public:
     // channel: "Right-Click to open the target Channel instrument's interface"); the main window opens it as the Channel
     // rack's button does
     std::function<void (int channel)> onOpenChannelInstrument;
+    juce::Component& channelBoxForSnapshot() noexcept { return channelBox; } // (--round190xmtest ui, issue #481)
     void openTargetChannelInstrument();
     // round 190im (R13): set by the Clip View while this editor is docked for a clip of the grid: the clip's pattern
     // position while it is launched (−1: not playing); the playhead shows it
