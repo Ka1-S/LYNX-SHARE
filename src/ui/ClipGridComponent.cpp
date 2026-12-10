@@ -26,6 +26,7 @@
 #include "ui/PluginDropUi.h"
 #include "core/Groove.h"
 #include "core/GrooveAudio.h"
+#include "core/AlsImport.h"
 #include "core/SessionKeys.h"
 #include "core/SessionOps.h"
 #include "core/NoteEdit.h"
@@ -448,22 +449,53 @@ public:
 
     // Round 190lr (DL-29, Live manual 7.4 "click into an empty slot and 'rubber-band' select from there"; capture
     // live-multisel-L21..23): Shift+click selects the rectangle from the selected slot to the clicked one, a drag from an
-    // empty slot (outside its button) selects the slots it covers; Delete clears them all. Ctrl+click replaces the
-    // selection as in Live 12.4.16 (filmed). The rectangle: tracks rangeTrack0..selectedTrack, scenes rangeScene0..selectedScene
+    // empty slot (outside its button) selects the slots it covers; Delete clears them all. Ctrl+click adds or removes single
+    // slots (round 190xt, Live 12.4.16 verified on screen; see pickSlot). The rectangle: tracks rangeTrack0..selectedTrack, scenes rangeScene0..selectedScene
     // (−1: one slot).
     int rangeTrack0 = -1, rangeScene0 = -1;
     bool rubberBand = false;
     bool rangeLive() const noexcept { return rangeTrack0 >= 0 && ! sceneSelected && rangeEndTrack == selectedTrack && rangeEndScene == selectedScene; }
     int rangeEndTrack = -1, rangeEndScene = -1; // (the selection the rectangle was made with: any other selection ends it)
     void markRangeEnd() noexcept { rangeEndTrack = selectedTrack, rangeEndScene = selectedScene; }
+    // Round 190xt (190xe KLM gap 1, Live 12.4.16 verified on screen [als035_190xe live15: Beat + Lead G Minor picked,
+    // Bassline not]): Ctrl+click adds a slot to the selection or takes it out — scattered slots, not a rectangle. The
+    // picked slots hold while the selection stays on the last one picked; Delete clears them all.
+    std::set<std::pair<int, int>> picked;
+    int pickEndTrack = -1, pickEndScene = -1;
+    bool pickedLive() const noexcept { return ! picked.empty() && ! sceneSelected && pickEndTrack == selectedTrack && pickEndScene == selectedScene; }
+    void pickSlot (int t, int row)
+    {
+        if (! pickedLive())
+        {
+            picked.clear();
+            if (! sceneSelected && ! titleSelected && selectedTrack >= 0 && selectedScene >= 0)
+                for (int ct = 0; ct < columnCount(); ++ct) // (the selection so far: one slot or a rectangle)
+                    for (int r = 0; r < rowCount(); ++r)
+                        if (inRange (ct, r))
+                            picked.insert ({ ct, r });
+        }
+        clearRange();
+        sceneSelected = titleSelected = false;
+        if (picked.erase ({ t, row }) == 0)
+            picked.insert ({ t, row }), selectedTrack = t, selectedScene = row;
+        else if (! picked.empty())
+            selectedTrack = picked.begin()->first, selectedScene = picked.begin()->second;
+        else
+            selectedTrack = t, selectedScene = row; // (the last one taken out: that slot stays the plain selection)
+        pickEndTrack = selectedTrack, pickEndScene = selectedScene;
+        repaint();
+        notify (GridPick::select);
+    }
     bool inRange (int t, int row) const noexcept
     {
+        if (pickedLive())
+            return picked.count ({ t, row }) != 0;
         if (! rangeLive())
             return t == selectedTrack && row == selectedScene && ! sceneSelected;
         return t >= juce::jmin (rangeTrack0, selectedTrack) && t <= juce::jmax (rangeTrack0, selectedTrack) && row >= juce::jmin (rangeScene0, selectedScene)
                && row <= juce::jmax (rangeScene0, selectedScene);
     }
-    void clearRange() noexcept { rangeTrack0 = rangeScene0 = -1; }
+    void clearRange() noexcept { rangeTrack0 = rangeScene0 = -1; picked.clear(); }
     void selectRangeForSnapshot (int t0, int s0, int t1, int s1)
     {
         sceneSelected = titleSelected = false;
@@ -589,6 +621,12 @@ public:
             markRangeEnd();
             repaint();
             notify (GridPick::select);
+            return;
+        }
+        // round 190xt (190xe KLM gap 1): Ctrl+click on a slot (not its launch button) adds it to the selection / takes it out
+        if (e.mods.isCommandDown() && ! e.mods.isShiftDown() && ! e.mods.isAltDown() && e.mods.isLeftButtonDown() && e.x - columnX (hit.track) >= launchZone)
+        {
+            pickSlot (hit.track, hit.scene);
             return;
         }
         // round 190ta (the 0.1.33 REA gap-hunt; Live 12's clip menu "Select on Launch (Pref)", details2_190ld capture A4): with
@@ -1101,6 +1139,16 @@ public:
         }
         if (code == juce::KeyPress::deleteKey)
         {
+            if (pickedLive()) // round 190xt: every Ctrl+click-picked slot, one undo step
+            {
+                const auto slots = picked;
+                engine.editSong ([slots] (Song& s) {
+                    for (const auto& [t, r] : slots)
+                        launcher::clearClip (s, t, r);
+                });
+                repaint();
+                return true;
+            }
             if (rangeLive()) // round 190lr (DL-29): every slot of the rectangle, one undo step
             {
                 const auto t0 = juce::jmin (rangeTrack0, selectedTrack), t1 = juce::jmax (rangeTrack0, selectedTrack);
@@ -2913,9 +2961,6 @@ public:
                               [this, t0, s0, t1, s1] { followChain (t0, s0, t1, s1); });
                 menu.addSeparator();
             }
-            menu.addSubMenu (tr ("Change color"), ui::colourMenu (slot->colour, [this, track, scene] (std::uint32_t c) {
-                editSlot (track, scene, [c] (ClipGridSlot& s) { s.colour = c; });
-            }, mouseArea()));
             menu.addSeparator();
             addClipOptions (menu, track, scene, false);
             addEditInTracker (menu, track, scene);
@@ -2927,6 +2972,11 @@ public:
                 if (onSceneFieldsChanged != nullptr)
                     onSceneFieldsChanged(); // (saved with the UI settings)
             });
+            // round 190xt (190xe KLM gap 2): Live's colours inline at the menu's end [SHOT als035_190xe/shots/klm-live05.png]
+            menu.addSeparator();
+            ui::addColourSwatches (menu, slot->colour, [this, track, scene] (std::uint32_t c) {
+                editSlot (track, scene, [c] (ClipGridSlot& s) { s.colour = c; });
+            }, [] (int i) { return alsLiveColour (i); }, 70, 14, mouseArea());
             menu.addSeparator();
             addGridOptions (menu);
             return menu;
@@ -3345,6 +3395,16 @@ public:
         menu.addItem (tr ("Capture and Insert Scene") + sessionkeys::menuKey (sessionkeys::Command::gridCaptureInsertScene),
                       [this, scene] { captureAndInsertScene (scene); });
         menu.addSeparator();
+        // round 190xt (190xe KLM gap 4, Live 12.4.16's scene menu [SHOT als035_190xe/shots/klm-live12c.png]): every slot
+        // of the scene's row (the grid's rectangle selection, as Select Track Content does for a column)
+        menu.addItem (tr ("Select All Slots in Scene"), columnCount() > 0, false, [this, scene] {
+            sceneSelected = titleSelected = false;
+            rangeTrack0 = 0, rangeScene0 = scene, selectedTrack = juce::jmax (0, columnCount() - 1), selectedScene = scene;
+            markRangeEnd();
+            repaint();
+            notify (GridPick::select);
+        });
+        menu.addSeparator();
         menu.addItem (tr ("Cancel Scene Launch"), [this] { cancelSceneLaunch(); }); // (Live: enabled whether or not a scene waits)
         menu.addSeparator();
         menu.addItem (tr ("Select Next Scene on Launch (Pref)"), true, selectNextOnLaunch, [this] {
@@ -3360,16 +3420,6 @@ public:
         menu.addSeparator();
         static const ClipGridScene unnamed;
         const auto& info = grid != nullptr && scene < (int) grid->scenes.size() ? grid->scenes[(std::size_t) scene] : unnamed;
-        menu.addSubMenu (tr ("Change color"), ui::colourMenu (info.colour, [this, scene] (std::uint32_t c) {
-            engine.editSong ([scene, c] (Song& s) {
-                auto& g = launcher::ensureGrid (s);
-                while ((int) g.scenes.size() <= scene)
-                    g.scenes.emplace_back();
-                g.scenes[(std::size_t) scene].colour = c;
-            });
-            repaint();
-        }, mouseArea()));
-        menu.addSeparator();
         menu.addItem (tr ("Add scene below"), [this, scene] { insertSceneBelow (scene); });
         const auto tempo = engine.getSong().bpm;
         menu.addItem (info.tempo > 0.0 ? tr ("Scene tempo: {0} (remove)", { juce::String (info.tempo, 2) })
@@ -3380,6 +3430,17 @@ public:
         if (info.beatsPerBar > 0)
             menu.addItem (tr ("Disable scene time signature"), [this, scene] { engine.editSong ([scene] (Song& s) { session::setSceneBeats (s, scene, 0); }); });
         menu.addSubMenu (tr ("Follow Action"), sceneFollowMenu (scene)); // round 190lr (DL-14)
+        // round 190xt (190xe KLM gap 2): Live's colours inline at the scene menu's end [SHOT als035_190xe/shots/klm-live12c.png]
+        menu.addSeparator();
+        ui::addColourSwatches (menu, info.colour, [this, scene] (std::uint32_t c) {
+            engine.editSong ([scene, c] (Song& s) {
+                auto& g = launcher::ensureGrid (s);
+                while ((int) g.scenes.size() <= scene)
+                    g.scenes.emplace_back();
+                g.scenes[(std::size_t) scene].colour = c;
+            });
+            repaint();
+        }, [] (int i) { return alsLiveColour (i); }, 70, 14, mouseArea());
         menu.addSeparator();
         addGridOptions (menu);
         return menu;
@@ -3657,6 +3718,44 @@ private:
         }), false);
     }
     // round 190kn (DL-24): the clip's own name (empty = the pattern's or the sample's name again)
+    // Round 190xt: a name edited in place over `cell` (Live's rename): its text selected; Enter or the focus going elsewhere
+    // keeps it (`commit`, after the editor is gone), Esc drops it. False when the cell is not in view (nothing done).
+    std::unique_ptr<juce::TextEditor> inlineName;
+    bool editNameInPlace (juce::Rectangle<int> cell, const juce::String& text, std::function<void (const juce::String&)> commit)
+    {
+        if (cell.isEmpty() || ! getLocalBounds().contains (cell.getCentre()) || ! isShowing())
+            return false;
+        inlineName = std::make_unique<juce::TextEditor>();
+        auto& editor = *inlineName;
+        editor.setFont (theme::font (theme::type::small));
+        editor.setIndents (3, 2);
+        editor.setText (text, false);
+        editor.setBounds (cell.reduced (1).withHeight (juce::jmax (18, juce::jmin (cell.getHeight() - 2, 22))));
+        auto done = std::make_shared<bool> (false);
+        juce::Component::SafePointer<ClipGridComponent> self (this);
+        auto finish = [self, done, commit] (bool keep) {
+            if (self == nullptr || *done || self->inlineName == nullptr)
+                return;
+            *done = true;
+            const auto value = self->inlineName->getText();
+            juce::MessageManager::callAsync ([self, keep, value, commit] {
+                if (self == nullptr)
+                    return;
+                self->inlineName = nullptr;
+                if (keep)
+                    commit (value);
+                self->grabKeyboardFocus();
+            });
+        };
+        editor.onReturnKey = [finish] { finish (true); };
+        editor.onEscapeKey = [finish] { finish (false); };
+        editor.onFocusLost = [finish] { finish (true); };
+        addAndMakeVisible (editor);
+        editor.grabKeyboardFocus();
+        editor.selectAll();
+        return true;
+    }
+
     void renameClip (int track, int scene)
     {
         const auto* grid = gridOf();
@@ -3665,6 +3764,21 @@ private:
         const auto* clip = launcher::clipAt (*grid, track, scene);
         if (clip == nullptr)
             return;
+        // round 190xt (190xe KLM gap 3, Live 12.4.16 [SHOT als035_190xe live14]): Ctrl+R edits the name in place on the
+        // slot, the name selected; Enter or a click elsewhere keeps it, Esc drops it. A slot out of view: the dialog.
+        {
+            juce::Component::SafePointer<ClipGridComponent> self (this);
+            if (editNameInPlace (cellForSnapshot (0, track, scene), clipName (engine.getSong(), *grid, *clip), [self, track, scene] (const juce::String& text) {
+                    if (self == nullptr)
+                        return;
+                    const auto name = text.trim().toStdString();
+                    self->editSlot (track, scene, [name] (ClipGridSlot& s) {
+                        s.name = name;
+                        s.blankName = false;
+                    });
+                }))
+                return;
+        }
         auto* window = new juce::AlertWindow (tr ("Rename clip"), {}, juce::MessageBoxIconType::NoIcon, this);
         window->addTextEditor ("name", clipName (engine.getSong(), *grid, *clip));
         window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
@@ -3704,6 +3818,24 @@ private:
         const auto* grid = gridOf();
         if (grid == nullptr || scene < 0 || scene >= launcher::maxScenes)
             return;
+        // round 190xt (190xe KLM gap 3): in place on the scene's cell, as Live (a scene out of view: the dialog)
+        {
+            juce::Component::SafePointer<ClipGridComponent> self (this);
+            if (editNameInPlace (cellForSnapshot (2, 0, scene), scene < (int) grid->scenes.size() ? utf8 (grid->scenes[(std::size_t) scene].name) : juce::String(),
+                                 [self, scene] (const juce::String& text) {
+                                     if (self == nullptr)
+                                         return;
+                                     const auto name = text.toStdString();
+                                     self->engine.editSong ([=] (Song& s) {
+                                         auto& g = launcher::ensureGrid (s); // (a row shown under the last scene becomes one)
+                                         while ((int) g.scenes.size() <= scene)
+                                             g.scenes.emplace_back();
+                                         g.scenes[(std::size_t) scene].name = name;
+                                     });
+                                     self->repaint();
+                                 }))
+                return;
+        }
         auto* window = new juce::AlertWindow (tr ("Rename scene"), {}, juce::MessageBoxIconType::NoIcon, this);
         window->addTextEditor ("name", scene < (int) grid->scenes.size() ? utf8 (grid->scenes[(std::size_t) scene].name) : juce::String());
         window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
@@ -4332,6 +4464,12 @@ void clipGridSelectRangeForSnapshot (juce::Component& grid, int track0, int scen
 {
     if (auto* g = dynamic_cast<ClipGridComponent*> (&grid))
         g->selectRangeForSnapshot (track0, scene0, track1, scene1);
+}
+
+void clipGridPickSlotForSnapshot (juce::Component& grid, int track, int scene)
+{
+    if (auto* g = dynamic_cast<ClipGridComponent*> (&grid))
+        g->pickSlot (track, scene);
 }
 
 int clipGridSelectedCountForSnapshot (juce::Component& grid)

@@ -368,6 +368,91 @@ void showColourPickerPopup (juce::Rectangle<int> screenArea, const juce::String&
     juce::CallOutBox::launchAsynchronously (std::move (content), screenArea, nullptr);
 }
 
+namespace
+{
+// Live's swatch grid inside a popup menu (round 190xt): one cell per colour, the current one framed, the hovered one lit
+class SwatchGrid final : public juce::PopupMenu::CustomComponent
+{
+public:
+    SwatchGrid (std::uint32_t current, std::function<void (std::uint32_t)> setColour, std::function<std::uint32_t (int)> colourAt, int count, int columns)
+        : juce::PopupMenu::CustomComponent (false), now (current), set (std::move (setColour)), at (std::move (colourAt)), cells (count), across (juce::jmax (1, columns))
+    {
+    }
+
+    void getIdealSize (int& width, int& height) override
+    {
+        width = pad * 2 + across * cell;
+        height = pad * 2 + rows() * cell;
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        for (int i = 0; i < cells; ++i)
+        {
+            const auto r = cellBounds (i);
+            const auto c = juce::Colour (at (i));
+            g.setColour (c);
+            g.fillRect (r.reduced (2));
+            if (i == hover || (c.getARGB() | 0xff000000u) == (now | 0xff000000u))
+            {
+                g.setColour (theme::colour::textPrimary);
+                g.drawRect (r.reduced (1), 1);
+            }
+        }
+    }
+
+    void mouseMove (const juce::MouseEvent& e) override { setHover (indexAt (e.getPosition())); }
+    void mouseDrag (const juce::MouseEvent& e) override { setHover (indexAt (e.getPosition())); }
+    void mouseExit (const juce::MouseEvent&) override { setHover (-1); }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        const auto i = indexAt (e.getPosition());
+        if (i < 0)
+            return;
+        const auto colour = at (i);
+        auto apply = set;
+        triggerMenuItem(); // (closes the menu)
+        juce::MessageManager::callAsync ([apply, colour] { apply (colour); });
+    }
+
+private:
+    static constexpr int cell = 16, pad = 4;
+    int rows() const noexcept { return (cells + across - 1) / across; }
+    juce::Rectangle<int> cellBounds (int i) const noexcept { return { pad + (i % across) * cell, pad + (i / across) * cell, cell, cell }; }
+    int indexAt (juce::Point<int> p) const noexcept
+    {
+        for (int i = 0; i < cells; ++i)
+            if (cellBounds (i).contains (p))
+                return i;
+        return -1;
+    }
+    void setHover (int i)
+    {
+        if (i != hover)
+        {
+            hover = i;
+            repaint();
+        }
+    }
+
+    std::uint32_t now;
+    std::function<void (std::uint32_t)> set;
+    std::function<std::uint32_t (int)> at;
+    int cells, across, hover = -1;
+};
+} // namespace
+
+void addColourSwatches (juce::PopupMenu& menu, std::uint32_t current, std::function<void (std::uint32_t)> set, std::function<std::uint32_t (int)> paletteAt,
+                        int count, int columns, juce::Rectangle<int> screenArea)
+{
+    menu.addItem (tr ("No Color"), true, current == 0, [set] { set (0); });
+    menu.addCustomItem (0x190f7, std::make_unique<SwatchGrid> (current, set, std::move (paletteAt), count, columns), nullptr, tr ("Change color"));
+    menu.addItem (tr ("Custom color..."), [set, current, screenArea] {
+        showColourPickerPopup (screenArea, tr ("Custom color"), current != 0 ? juce::Colour (current) : juce::Colour (lynxPalette()[0]), {},
+                               [set] (juce::Colour c) { set (c.getARGB()); });
+    });
+}
+
 juce::PopupMenu colourMenu (std::uint32_t current, std::function<void (std::uint32_t)> set, juce::Rectangle<int> screenArea)
 {
     juce::PopupMenu colours;
