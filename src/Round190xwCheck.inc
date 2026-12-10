@@ -144,7 +144,7 @@
             {
                 auto s = offline.getSong();
                 simpletracks::Request request;
-                request.kind = simpletracks::Kind::instrument;
+                request.kind = simpletracks::Kind::voice; // (no channel needed)
                 const auto added = simpletracks::addTrack (s, request);
                 offline.setSong (s);
                 pump();

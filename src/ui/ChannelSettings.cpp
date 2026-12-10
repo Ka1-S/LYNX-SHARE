@@ -8134,6 +8134,8 @@ public:
             return;
         captionized = on;
         windowplaces::setHeaderHidden (captionMemory, on);
+        // (the title's room on the right: the button alone while the presets are hidden)
+        getProperties().set ("lynxTitleRight", (on || titlePresets == nullptr ? 0 : titlePresetsWidth + 6) + captionWidth);
         const auto now = getBounds();
         if (on)
         {
@@ -8155,7 +8157,7 @@ public:
             setResizable (true, false);
             scaled->setVisible (true);
             scaled->frozen = false;
-            setContentComponentSize (scaled->getWidth(), scaled->getHeight());
+            scaled->resized(); // (the page's scale for the size it has again)
         }
         resized();
         repaint();

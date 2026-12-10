@@ -5994,6 +5994,7 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
         });
     const bool meterLawChanged = layoutstyle::current() != style && ! meterscale::alternate();
     layoutstyle::setCurrent (style); // (round 190cm: the clip grid's and the audio editor's Ableton-style keys follow it)
+    playlist.updateToolSet(); // (round 190xw: the tool set and "Snap" / FL's "Main" follow the style now in effect)
     // round 190xw (B8, K-layoutClipLaunch / C-clipGrid B01: a first step for a new song): an untouched new song switched to
     // the Clip-launch layout (the Welcome card's choice, View > Layout) gets what a song made in this layout gets, a mixer
     // strip on every column (withClipLaunchStrips) instead of grey tracks with "No mixer track"
@@ -7332,8 +7333,12 @@ void MainComponent::revealPanelUnderDrag()
 
 ProjectFile::WindowLayout MainComponent::currentWindowLayout() const
 {
-    if (! persistent && ! layoutInSaves) // (the command-line modes: no layout of their own to keep)
-        return {};
+    if (! persistent && ! layoutInSaves) // (the command-line modes: no layout of their own to keep; the song's view stays)
+    {
+        ProjectFile::WindowLayout viewOnly;
+        viewOnly.clipLaunchView = projectGridView;
+        return viewOnly;
+    }
     // (round 190oa: the windows' places; round 190xw: the Clip-launch view, once one was picked or read)
     return { (int) layoutStyle, workspace.getLayoutText(), windowplaces::toVar(), projectGridView };
 }
