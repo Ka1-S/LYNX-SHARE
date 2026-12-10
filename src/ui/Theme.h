@@ -111,7 +111,7 @@ inline juce::Colour softened (juce::Colour c)
 // of its own, worked out from the theme's tokens (so every theme gets them): the top bar a baked-in band (lighter at its
 // top edge, darker at its foot), the Browser a cool, slightly deeper tint behind its names (more contrast for the text),
 // the Mixer a deeper well with a lit top edge, so it stands apart as a unit (Bitwig's areas). Off = one surface everywhere.
-namespace areas
+namespace colour::areas
 {
 inline bool tones = true;
 inline juce::Colour browser() { return tones ? bg2.interpolatedWith (info, 0.035f).darker (0.12f) : bg2; }
@@ -119,7 +119,7 @@ inline juce::Colour toolbarTop() { return tones ? bg3.brighter (0.06f) : bg3; }
 inline juce::Colour toolbarFoot() { return tones ? bg3.darker (0.18f) : bg3; }
 inline juce::Colour mixer() { return tones ? bg1.darker (0.22f) : bg1; }
 inline juce::Colour mixerEdge() { return bg5; } // (the lit top edge, drawn only with the tones)
-} // namespace areas
+} // namespace colour::areas
 
 // User themes (round 162d): the tokens above hold LYNX's built-in look until a theme replaces them (ui/ThemeSettings.h
 // applies one live). Code reads the tokens when it paints, so never copy one into a member or a static.
