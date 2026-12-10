@@ -1070,17 +1070,17 @@ void closeModalWindows()
     // Round 190xd (UI monkey under ASan, seed 3212: "attempting free on address which was not malloc()-ed" at quit, the
     // heap corruption of seeds 3212 / 3213 / 3214 / 3201): JUCE's built-in file chooser (FileChooser::NonNative, used
     // when no system dialog exists) puts its dialog box in the modal stack with deleteWhenDismissed, although the box is
-    // a member of the chooser. JUCE's own dismissal first ends the chooser (its callback deletes the box, which clears
-    // that flag); deleting the manager with the box still up, or dismissed but with the manager's update still queued
-    // (a quit right after Escape: the message loop had stopped), deleted the member. So the manager's pending update runs
-    // first (its callbacks end the dismissed choosers), then the boxes still up are dismissed the same way (a box
-    // dismissed within a second of opening can open the built-in one again: up to 4 rounds).
+    // a member of the chooser. JUCE's own dismissal is the manager's update: it runs the box's callback, which ends the
+    // chooser (the box's deletion clears that flag), before it deletes anything. At quit that update never comes (JUCE
+    // posts no message once the quit is posted: a dismissed component stays in the stack), so deleting the manager
+    // deleted the member. So here the boxes still up are dismissed and the manager's update runs now, directly (a box
+    // dismissed within a second of opening can open the built-in one again: up to 4 rounds); then the manager goes.
     if (auto* manager = juce::ModalComponentManager::getInstanceWithoutCreating())
     {
-        auto* pendingUpdate = (juce::AsyncUpdater*) manager; // (a private base of the manager, hence the C cast)
+        auto* updates = (juce::AsyncUpdater*) manager; // (a private base of the manager, hence the C cast)
         for (int round = 0; round < 4; ++round)
         {
-            pendingUpdate->handleUpdateNowIfNeeded();
+            updates->handleAsyncUpdate(); // (removes the dismissed components after their callbacks; nothing else)
             bool dismissed = false;
             for (int i = manager->getNumModalComponents(); --i >= 0;)
                 if (auto* box = dynamic_cast<juce::FileChooserDialogBox*> (manager->getModalComponent (i)))
@@ -1091,7 +1091,8 @@ void closeModalWindows()
             if (! dismissed)
                 break;
         }
-        pendingUpdate->handleUpdateNowIfNeeded();
+        updates->handleAsyncUpdate();
+        updates->cancelPendingUpdate();
     }
     juce::ModalComponentManager::deleteInstance();
 }
