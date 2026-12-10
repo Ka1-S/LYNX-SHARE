@@ -32,7 +32,8 @@ TEST (loop190kx_tempo_beats_the_old_detector_in_every_class)
             continue;
         ++loops;
         const auto a = loopanalysis::analyse (*it.audio, it.name + ".wav", false);
-        const auto l = tempodetect::detect (it.audio->leftData(), it.audio->isStereo() ? it.audio->rightData() : nullptr, it.audio->frames(), it.audio->sampleRate);
+        // (round 190xh: the detector before round 190kx's loop analysis is detectLegacy; detect is the new candidate model)
+        const auto l = tempodetect::detectLegacy (it.audio->leftData(), it.audio->isStereo() ? it.audio->rightData() : nullptr, it.audio->frames(), it.audio->sampleRate);
         const auto legacyOk = sameTempo (l.bpm, it.bpm) && l.confidence >= 0.35;
         auto& e = exact[group (it)];
         e.first += sameTempo (a.bpm, it.bpm), e.second += legacyOk;
@@ -57,11 +58,17 @@ TEST (loop190kx_key_beats_the_old_detector_and_drums_get_no_key)
     using namespace lynx;
     using namespace loop190kx;
     int fresh = 0, old = 0, keyed = 0, falseNew = 0, falseOld = 0, unkeyed = 0;
+    int peaksExact = 0, peaksFalse = 0;
     std::map<std::string, std::pair<int, int>> exact;
     for (const auto& it : loopcorpus::corpus (true))
     {
         const auto d = loopanalysis::detectKey (*it.audio);
-        const auto l = keyfollow::detectKey (*it.audio);
+        const auto pk = loopanalysis::detectKeyPeaks (*it.audio); // (round 190xh: round 190kx's detector alone)
+        if (it.keyRoot >= 0)
+            peaksExact += sameKey (pk.key, it);
+        else
+            peaksFalse += pk.key.has_value();
+        const auto l = keyfollow::detectKeyKrumhansl (*it.audio); // (round 190xh: the pre-190kx detector by its new name)
         if (it.keyRoot >= 0)
         {
             ++keyed;
@@ -86,6 +93,11 @@ TEST (loop190kx_key_beats_the_old_detector_and_drums_get_no_key)
     std::printf ("  loop190kx: key exact %d of %d (legacy %d); a key given to %d of %d drum loops / hits (legacy %d)\n", fresh, keyed, old, falseNew, unkeyed,
                  falseOld);
     CHECK (fresh > old);
+    // round 190xh: KeyDetect only adds keys where round 190kx's detector finds none: never fewer right keys, at most one
+    // more drum loop with a key (measured: 31 vs 30 of 46, 2 vs 1 of 27)
+    std::printf ("  loop190kx: round 190kx's detector alone: key exact %d, drum loops keyed %d\n", peaksExact, peaksFalse);
+    CHECK (fresh >= peaksExact);
+    CHECK (falseNew <= peaksFalse + 1);
     CHECK (falseNew <= falseOld && falseNew * 5 <= unkeyed); // percussion: at most one in five gets a key (the whole corpus: 6 of 130)
 }
 

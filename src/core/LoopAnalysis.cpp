@@ -379,7 +379,8 @@ Tempo detectTempo (const SampleData& audio)
         // no backbeat: the octave tempodetect::detect (FL's "Detect tempo" in LYNX) reads, when it found this pulse
         if (chosen <= 0.0 && o.detectorOctave)
         {
-            const auto legacy = tempodetect::detect (audio.leftData(), audio.isStereo() ? audio.rightData() : nullptr, frames, rate).bpm;
+            // (round 190xh: the detector this rule was tuned with, now tempodetect::detectLegacy)
+            const auto legacy = tempodetect::detectLegacy (audio.leftData(), audio.isStereo() ? audio.rightData() : nullptr, frames, rate).bpm;
             for (const auto b : family)
                 if (legacy > 0.0 && b >= minBpm * 0.99 && b <= maxBpm * 1.01 && std::abs (legacy / b - 1.0) < 0.02)
                     chosen = b;
@@ -654,14 +655,21 @@ keyfollow::Detection detectKeyPeaks (const SampleData& audio)
     return out;
 }
 
-// Round 190xh: the key detector of every audio path (core/KeyDetect: tuning, the harmonic pitch class profile with the
-// bass, LYNX's fitted key profile). The key is kept only when the detector is sure (a loop's key is applied without
-// asking); keydetect::detect itself also names an unsure key (Analyse sample shows it as such).
+// Round 190xh: the key every loop path applies without asking (Browser, clip menu, Simple drops): this detector's key
+// when it finds one (round 190kx's rules, tuned on LYNX's own loop corpus), else core/KeyDetect's (tuning, the harmonic
+// pitch class profile with the bass, LYNX's fitted profile) when it is sure and its profile fits well (correlation
+// >= 0.75). Measured: the loop corpus 30 -> 31 of 46 keys, drum loops given a key 1 -> 2 of 27; GiantSteps dev 30-s
+// excerpts (200, apart from the audit's) MIREX 0.337 -> 0.440. keydetect::detect alone also names an unsure key
+// (Analyse sample shows it as such).
 keyfollow::Detection detectKey (const SampleData& audio)
 {
+    auto peaks = detectKeyPeaks (audio);
+    if (peaks.key)
+        return peaks;
     const features::Mono mono { audio.leftData(), audio.isStereo() ? audio.rightData() : nullptr, audio.frames(), audio.sampleRate };
-    auto d = keydetect::asDetection (keydetect::detect (mono));
-    if (! d.sure)
+    const auto r = keydetect::detect (mono);
+    auto d = keydetect::asDetection (r);
+    if (! r.sure || r.correlation < 0.75f)
         d.key.reset();
     return d;
 }
@@ -709,7 +717,7 @@ Result analyse (const SampleData& audio, const std::string& fileName, bool useNa
         if (d.key)
         {
             out.key = d.key;
-            out.keyConfidence = std::clamp (d.margin * 4.0f, 0.0f, 1.0f); // (as keydetect rates it)
+            out.keyConfidence = std::clamp (d.margin * 5.0f, 0.0f, 1.0f);
             out.keySource = KeySource::detected;
         }
     }

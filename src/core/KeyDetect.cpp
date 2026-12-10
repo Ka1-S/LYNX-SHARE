@@ -152,6 +152,7 @@ keyfollow::Detection asDetection (const Result& r)
     d.key = r.key;
     d.correlation = r.correlation;
     d.margin = r.margin;
+    d.sure = r.sure;
     d.chroma.assign (r.chroma.begin(), r.chroma.end());
     return d;
 }

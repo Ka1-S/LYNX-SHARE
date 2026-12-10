@@ -9,6 +9,7 @@
 #include "core/AudioEditTools.h"
 #include "core/AudioFeatures.h"
 #include "core/KeyDetect.h"
+#include "core/LoopAnalysis.h"
 #include "core/Instruments.h"
 
 namespace lynx::keyfollow
@@ -304,13 +305,10 @@ projectkey::Key projectKeyFor (const LoopKey& key)
     const auto order = projectkey::commonFirst(); // Major (Ionian), Minor Natural (Aeolian) first
     return { ((key.root % 12) + 12) % 12, order[key.minor ? 1u : 0u] };
 }
-// Round 190xh: one key detector for every path (core/KeyDetect); a key only when it is sure.
+// Round 190xh: one key detector for every loop path: loopanalysis::detectKey (round 190kx's loop detector, then
+// core/KeyDetect when that one finds none and KeyDetect is sure).
 Detection detectKey (const SampleData& audio)
 {
-    const features::Mono mono { audio.leftData(), audio.isStereo() ? audio.rightData() : nullptr, audio.frames(), audio.sampleRate };
-    auto d = keydetect::asDetection (keydetect::detect (mono));
-    if (! d.sure)
-        d.key.reset();
-    return d;
+    return loopanalysis::detectKey (audio);
 }
 } // namespace lynx::keyfollow
