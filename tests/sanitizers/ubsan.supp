@@ -1,2 +1,8 @@
 # UndefinedBehaviorSanitizer suppressions for the sanitizer build (round 190rb): third-party code only, one line each
 # with the reason. Never LYNX code: fix the UB instead.
+# third_party/lame and third_party/vorbis shift negative values left (two's complement on every target LYNX builds for;
+# audit W6 L-sanitizers: every MP3 / Ogg test printed it, burying LYNX's own reports). Round 190xq.
+shift-base:third_party/lame/
+shift-exponent:third_party/lame/
+shift-base:third_party/vorbis/
+shift-exponent:third_party/vorbis/

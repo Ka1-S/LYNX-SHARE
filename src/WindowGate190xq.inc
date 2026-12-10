@@ -78,7 +78,11 @@
                 f.paint = i0 >= 0 && i1 >= i0 ? i1 - i0 : -1;
             }
             const juce::Image::BitmapData data (f.image, juce::Image::BitmapData::readOnly);
-            f.hash = juce::MD5 (data.data, (size_t) data.lineStride * (size_t) data.height).toHexString().substring (0, 12);
+            std::uint64_t h = 1469598103934665603ull; // (FNV-1a over the pixels, row by row)
+            for (int y = 0; y < data.height; ++y)
+                for (const auto* b = data.getLinePointer (y), * end = b + (size_t) data.width * (size_t) data.pixelStride; b < end; ++b)
+                    h = (h ^ *b) * 1099511628211ull;
+            f.hash = juce::String::toHexString ((juce::int64) h).paddedLeft ('0', 16).substring (0, 12);
             return f;
         };
         const auto safeName = [] (const juce::String& name) {

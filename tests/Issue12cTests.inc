@@ -118,5 +118,10 @@ TEST (issue12c_display_refresh_is_cheap)
     std::printf ("  automation display: %.1f us per refresh (300 automated targets, 3000 clips)\n", us);
     CHECK (shown.automatedTargets().size() == 300);
     CHECK (shown.valueOf ({ AutomationTargetKind::mixerPan, 0 }).has_value());
-    CHECK (us < 2000.0); // well under a frame (33 ms) even in a debug build
+#if defined(LYNX_SANITIZER_BUILD)
+    constexpr double limit = 20000.0; // (ASan / UBSan builds run 5-15x slower; audit W6 L-sanitizers, round 190xq)
+#else
+    constexpr double limit = 2000.0;
+#endif
+    CHECK (us < limit); // well under a frame (33 ms) even in a debug build
 }
