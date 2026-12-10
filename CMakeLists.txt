@@ -427,6 +427,7 @@ target_sources(lynx_core PRIVATE
     src/core/ModulatorExport.cpp
     src/core/QuickRender.cpp
     src/core/TempoDetect.cpp
+    src/core/ClipTools.cpp
     src/core/AutoWarp.cpp
     src/core/ScoreLog.cpp
     src/core/ChannelLoops.cpp

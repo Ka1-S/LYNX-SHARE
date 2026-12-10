@@ -18299,3 +18299,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Robust190wxTests.inc" // round 190wx (0.1.35 robustness batch 7): nesting, size clamps, SFZ budgets, scan licence windows
 #include "Recio190xrTests.inc" // round 190xr (0.1.35 batch B10): Disk recording options, step edit keys, I/O and collaboration small features
 #include "Sweep190xvTests.inc" // round 190xv (0.1.35 NOTES-SWEEP): the opt-in anonymous session counter (core/SessionCounter.h)
+#include "ClipTools190xyTests.inc" // round 190xy (issue #367): Tame sibilance / Level the clip, the clip's pre-FX volume envelope
