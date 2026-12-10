@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/FruityBasicFx.h"
 #include "core/FruityDynamics.h"
 #include "core/FruityMultiband.h"
 #include "core/FruityShapers.h"
@@ -43,6 +44,17 @@ inline std::vector<std::uint8_t> softClipper (const EffectParams& p)
     std::vector<std::uint8_t> d;
     putI32 (d, 0, s.threshold);
     putI32 (d, 4, s.post);
+    return d;
+}
+
+// Fruity Balance: two i32 (pan -128…128, volume 0…320, 256 = unity), no version word: the state FL 2026 itself plays
+// (tests/FlQ170iTests.inc, wrappedFruityState). Round 190y1 (#315): the Balance "Create pre-FX volume automation" adds.
+inline std::vector<std::uint8_t> balance (const EffectParams& p)
+{
+    const auto s = flbasic::balanceFromParams (p.data());
+    std::vector<std::uint8_t> d;
+    putI32 (d, 0, s.pan);
+    putI32 (d, 4, s.vol);
     return d;
 }
 

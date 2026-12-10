@@ -414,6 +414,11 @@ std::vector<std::uint8_t> parametricEq2DefaultState()
 
 std::optional<std::pair<std::string, std::vector<std::uint8_t>>> nativeLookState (const EffectSlot& s)
 {
+    // round 190y1 (#315): a Fruity Balance LYNX made (Create pre-FX volume automation, the effect picker) is FL's own
+    // plugin with an 8-byte state, so it goes to FL as itself with its automation instead of being rendered into the insert
+    // (one imported from an .flp keeps FL's own bytes: originMatches)
+    if (s.kind == EffectKind::fruityBalance && ! originMatches (s))
+        return std::pair { std::string ("Fruity Balance"), flstate::balance (s.params) };
     if (s.look == 0)
         return std::nullopt;
     switch (s.kind)

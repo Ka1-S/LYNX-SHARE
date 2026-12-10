@@ -8,6 +8,9 @@
 //   - the Balance's Volume really scales the insert's audio before the next effect (the engine's own effect).
 // And the Master phase panel's tap and measures (core/MasterScope.h): nothing copied while not wanted, the newest frames
 // read, the want lapsing after a second; the correlation of mono / wide / out-of-phase signals; the goniometer's axes.
+#include "core/FlpExport.h"
+#include "core/FlpImport.h"
+#include "flp/Flp.h"
 #include "core/MasterScope.h"
 #include "core/PreFxVolume.h"
 
@@ -172,6 +175,53 @@ TEST (prefx190y1_balance_volume_scales_before_the_next_effect)
         fxp->process (l.data(), r.data(), 64, slot.params, 120.0);
     }
     CHECK (l[63] < 0.5f * 0.8f && r[63] < 0.5f * 0.8f && l[63] > 0.0f);
+}
+
+// The .flp export: the Balance this made is FL's own Fruity Balance in slot 1 (its 8-byte state, FL 2026's layout), the
+// effects it moved down keep their slots, and the clip drives the Balance's Volume in FL; the import reads all of it back.
+// Before round 190y1 a Balance LYNX made had no FL state and was rendered into the insert with its clip left out.
+TEST (prefx190y1_flp_export_writes_the_balance_and_its_clip)
+{
+    using K = lynx::EffectKind;
+    auto s = c190y1::song (3);
+    const auto made = lynx::prefx::create (s, 1, "Insert 1 - Pre-FX volume", true, 0);
+    CHECK (made.automation == 0);
+    // a ride: down to half the volume over the bar
+    if (s.automations.size() != 1)
+        return;
+    s.automations[0].points[1].value = 0.4f;
+    const auto native = lynx::flpexport::nativeLookState (s.mixer[1].effects[0]);
+    CHECK (native && native->first == "Fruity Balance" && native->second.size() == 8);
+    if (native && native->second.size() == 8)
+    {
+        // pan 0, volume 256 (= 0.8 of 0..320, unity), little-endian
+        CHECK ((native->second == std::vector<std::uint8_t> { 0, 0, 0, 0, 0, 1, 0, 0 }));
+    }
+    lynx::flpexport::Options options;
+    lynx::flpexport::Report report;
+    const auto project = lynx::flp::parseProject (lynx::flpexport::exportFlp (s, options, report));
+    bool slotOne = false;
+    for (const auto& m : project.mixer)
+        for (const auto& slot : m.slots)
+            if (m.index == 1 && slot.index == 0 && slot.plugin == "Fruity Balance")
+                slotOne = true;
+    CHECK (slotOne);
+    lynx::FlpImportOptions io;
+    io.fileExists = [] (const std::string&) { return true; };
+    const auto back = lynx::importFlp (project, io);
+    CHECK (back.mixer.size() > 1 && ! back.mixer[1].effects.empty() && back.mixer[1].effects[0].kind == K::fruityBalance);
+    bool clip = false;
+    for (const auto& a : back.automations)
+        if (a.target.kind == lynx::AutomationTargetKind::effectParam && a.target.index == 1 && a.target.slot == 0
+            && a.target.param == lynx::prefx::balanceVolumeParam && a.points.size() >= 2)
+            clip = std::abs (a.points.front().value - 0.8f) < 0.01f && std::abs (a.points.back().value - 0.4f) < 0.01f;
+    CHECK (clip);
+    // an imported Balance keeps FL's own bytes (its origin), as before
+    auto imported = lynx::makeEffectSlot (K::fruityBalance);
+    imported.flOrigin.plugin = "Fruity Balance";
+    imported.flOrigin.state = { 9, 9, 9, 9, 9, 9, 9, 9, 9 };
+    imported.flOrigin.fingerprint = lynx::flpexport::fingerprint (imported);
+    CHECK (! lynx::flpexport::nativeLookState (imported));
 }
 
 TEST (prefx190y1_master_scope_tap_and_measures)
