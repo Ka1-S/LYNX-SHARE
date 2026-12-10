@@ -78,10 +78,13 @@ while IFS=$'\t' read -r -u 4 kind name; do
     fi
     # an empty profile and render cache for every export (no cached render can hide a change)
     find "$run" -mindepth 1 -delete 2>/dev/null
-    mkdir -p "$run/profile" "$run/cache" "$run/config"
+    mkdir -p "$run/profile" "$run/cache" "$run/config" "$run/home"
     wav="$run/head.wav"
-    LYNX_PROFILE_DIR="$run/profile" XDG_CACHE_HOME="$run/cache" XDG_CONFIG_HOME="$run/config" LYNX_TEST_MODE=1 \
-        timeout -k 30 "${TMO:-1800}" nice -n 10 "$app" --export "$file" "$wav" > "$out/last-export.out" 2>&1
+    # FL's data when FL_DIR is given (FL's own instruments read their samples / presets from it, as the release baseline
+    # did), else none at all (LYNX_NO_FL: a CI runner and a desktop with FL installed render the same)
+    if [[ -n "${FL_DIR:-}" ]]; then flenv=(LYNX_FL_INSTALL="$FL_DIR"); else flenv=(LYNX_NO_FL=1); fi
+    env -u LYNX_FL_INSTALL -u LYNX_NO_FL HOME="$run/home" LYNX_PROFILE_DIR="$run/profile" XDG_CACHE_HOME="$run/cache" XDG_CONFIG_HOME="$run/config" \
+        LYNX_TEST_MODE=1 "${flenv[@]}" timeout -k 30 "${TMO:-1800}" nice -n 10 "$app" --export "$file" "$wav" > "$out/last-export.out" 2>&1
     rc=$?
     h="$(md5sum < "$wav" 2>/dev/null | cut -c1-12)"
     [[ -s "$wav" ]] || h=""
