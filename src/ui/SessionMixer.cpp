@@ -504,15 +504,18 @@ bool SessionMixerComponent::tick()
             take (insertFor (returnColumn (k)));
         // round 190ge: only the meters that moved are repainted (their fader part: bars, scale and handle), not the
         // whole mixer — it was repainted whole 30 times a second while the song played (most of the message thread)
+        // round 190xz (audit row 295): each moved strip's own meter, not one box joining them (the Main strip, the returns
+        // and every track between: the falling meters after Stop repainted the mixer's whole width each step)
         if (moved && ui::paintSavings())
         {
-            juce::Rectangle<int> dirty;
             const auto add = [&] (int column) {
                 if (const auto insert = insertFor (column); insert >= 0 && insert < maxMixerTracks && movedInsert[(std::size_t) insert])
                 {
-                    dirty = dirty.getUnion (partBounds (column, Part::fader).expanded (1));
+                    auto dirty = partBounds (column, Part::fader).expanded (1);
                     if (const auto pill = partBounds (column, Part::peak); ! pill.isEmpty()) // (Live's look: the peak pill)
                         dirty = dirty.getUnion (pill);
+                    if (! dirty.isEmpty())
+                        repaint (dirty);
                 }
             };
             add (mainColumn);
@@ -520,8 +523,6 @@ bool SessionMixerComponent::tick()
                 add (returnColumn (k));
             for (int t = std::max (0, scroll / std::max (1, columnWidth)); t < columns && stripX (t) < tracksWidth; ++t)
                 add (t);
-            if (! dirty.isEmpty())
-                repaint (dirty);
         }
     }
     // (the arm buttons follow the grid's arms, which can change without a song edit: the mixer is repainted then)
