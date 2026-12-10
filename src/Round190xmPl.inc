@@ -376,7 +376,7 @@
             playlist.setVisible (true);
             playlist.setViewForSnapshot (120.0, 0, 0);
             const auto layout = juce::String (style == layoutstyle::Style::simple ? "Simple" : "Clip-launch");
-            const auto body = [&] (int clip) { return playlist.clipBoundsForSnapshot (clip).getCentre().translated (0, 6); };
+            const auto body = [&] (int clip) { return playlist.clipBoundsForSnapshot (clip).getCentre(); };
             const auto rightClick = [&] (juce::Point<int> p) {
                 playlist.mouseDown (Xm190Kit::event (playlist, p, right));
                 playlist.mouseUp (Xm190Kit::event (playlist, p, {}));
