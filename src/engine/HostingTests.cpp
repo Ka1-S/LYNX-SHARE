@@ -27,6 +27,7 @@
 #include "engine/ClapFormat.h"
 #include "engine/PluginHost.h"
 #include "engine/PluginSandbox.h"
+#include "platform/CrashGuard.h"
 #include "platform/PowerThrottling.h"
 
 #include "platform/ThreadInstructions.h"
@@ -2119,7 +2120,12 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
                 return createSandboxedPlugin (*type, rate, block, {}, err);
             auto inst = createRightInstance (host.getFormats(), *type, rate, block, err);
             if (inst != nullptr)
+            {
+                // (round 190xu: as PluginHost::createInstance does, so a fault on the plugin's own thread is parked as in
+                // the app instead of ending this route; 190xp found Waves H-2 "ended LYNX" only here)
+                crashguard::watchPluginModule (type->fileOrIdentifier.toStdString());
                 preparePlugin (*inst, rate, block);
+            }
             return inst;
         };
         if (type)
@@ -2132,7 +2138,10 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
                 {
                     p = createRightInstance (host.getFormats(), *type, rate, block, error);
                     if (p != nullptr)
+                    {
+                        crashguard::watchPluginModule (type->fileOrIdentifier.toStdString()); // (round 190xu, as above)
                         preparePlugin (*p, rate, block);
+                    }
                 }
             });
             if (wanted.contains ("load"))
@@ -2494,6 +2503,7 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
                     auto local = createRightInstance (host.getFormats(), *type, rate, block, e5);
                     if (local != nullptr)
                     {
+                        crashguard::watchPluginModule (type->fileOrIdentifier.toStdString()); // (round 190xu, as above)
                         preparePlugin (*local, rate, block);
                         local->setStateInformation (state.getData(), (int) state.getSize());
                     }

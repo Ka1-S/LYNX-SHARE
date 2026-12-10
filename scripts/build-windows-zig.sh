@@ -306,6 +306,7 @@ APP_SOURCES+=(src/engine/RenderAgainTest.cpp) # round 190ou: offline renders mad
 APP_SOURCES+=(src/engine/Determinism190poTest.cpp) # round 190po: one render on any threads (--determinismtest190po, --selftest)
 APP_SOURCES+=(src/ui/ModRing.cpp src/engine/Modulators190oxTest.cpp) # round 190ox: modulation rings, --selftest modulators190ox (rollup 0.1.31 step 6)
 APP_SOURCES+=(src/engine/HostingTests.cpp) # (round 190jg: --sandboxgrouptest, --sandboxbench, --clapext, --automationtimingtest)
+APP_SOURCES+=(src/engine/AuditW6.cpp src/engine/AuditW6F.cpp src/engine/AuditW6I.cpp src/engine/AuditW6J.cpp src/engine/AuditW6L.cpp) # (round 190wy: the audit W6 routes; added by round 190xu, the Windows link missed them)
 # LYNX substitutes for missing third-party plugins (round 98)
 APP_SOURCES+=(src/core/PluginSubstitutes.cpp)
 # settings pages (General/Audio/MIDI), plugin manager, shortcut manager (round 82)
