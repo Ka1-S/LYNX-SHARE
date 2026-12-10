@@ -254,6 +254,11 @@ public:
     // FL's gain handle menu of clip `index` (round 166e; Normalize items round 189n): what showGainMenu opens; public for
     // --snapshot, which also sets the selection it reads (selectForSnapshot)
     juce::PopupMenu gainMenu (int index);
+    // issue #424 (round 190xm): the gain handle's "Type in value..." box for `targets` (audio clips), starting at `db`; and the
+    // key-map actions' targets: the selected audio clips
+    void askClipGain (std::vector<int> targets, double db);
+    std::vector<int> selectedAudioClips() const;
+    juce::Component* clipGainBoxForCheck() const { return clipGainBox.getComponent(); }
     void selectForSnapshot (std::vector<int> indices) { setSelection (std::move (indices)); }
     juce::PopupMenu selectMenu();
     // The shortcut text of a key map action for menus ("\tShift+C"; empty when unbound), set by the main window.
@@ -1156,6 +1161,7 @@ public:
 private:
     void pasteClips (std::int64_t at = -1);
     void normalizeClips (const std::vector<int>& targets, bool asGroup = false);
+    juce::Component::SafePointer<juce::Component> clipGainBox; // (round 190xm: the open Clip gain box, for the checks)
     juce::PopupMenu buildClipMenu (int index, int mouseX);
     void addKeyFollowItems (juce::PopupMenu& menu, int index, const std::vector<int>& targets); // round 190ds
     void addGrooveItems (juce::PopupMenu& menu, int index, const std::vector<int>& targets); // round 190fm: Playlist clip grooves
